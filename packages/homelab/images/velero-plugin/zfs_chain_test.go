@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
-	"github.com/sirupsen/logrus"
-	"gocloud.dev/blob/memblob"
 	"reflect"
 	"testing"
+
+	"github.com/sirupsen/logrus"
+	"gocloud.dev/blob/memblob"
 )
 
 func TestCloudLineageRotationAndPublication(t *testing.T) {
@@ -98,6 +99,7 @@ func TestZFSChain(t *testing.T) {
 		}
 	}
 }
+
 func TestZFSHeader(t *testing.T) {
 	for _, order := range []binary.ByteOrder{binary.LittleEndian, binary.BigEndian} {
 		data := make([]byte, 312)

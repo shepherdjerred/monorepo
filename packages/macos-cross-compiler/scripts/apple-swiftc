@@ -7,7 +7,7 @@
 # through clang, whose per-triple configuration selects ld64.
 set -euo pipefail
 target=$(apple-target "$0" "$@")
-read -r arch os triple sdk <<<"$target"
+read -r _ os triple sdk <<<"$target"
 arguments=(-target "$triple" -sdk "$sdk" -resource-dir /opt/apple/swift-resource
   -load-plugin-executable "/opt/apple/plugins/AppleMacros#SwiftUIMacros,PreviewsMacros")
 if [ "$os" = macabi ]; then

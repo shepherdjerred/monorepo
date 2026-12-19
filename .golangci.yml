@@ -1,16 +1,23 @@
 version: "2"
 
+# The one golangci-lint configuration for every Go module in the repository
+# (the two Terraform providers lint with it; `bun run golangci-fmt` formats
+# every tracked Go file with its formatters). golangci-lint has no `extends`, so
+# per-module copies would drift: add rules here, never beside a module.
 run:
   timeout: 5m
 
 linters:
   default: none
   enable:
+    # Error-prone (non-negotiable)
     - errcheck
     - govet
     - ineffassign
     - staticcheck
     - unused
+
+    # Bugs & correctness
     - bodyclose
     - durationcheck
     - errorlint
@@ -19,6 +26,29 @@ linters:
     - noctx
     - sqlclosecheck
     - nilerr
+    - forcetypeassert
+    - contextcheck
+    - containedctx
+    - fatcontext
+    - nilnesserr
+    - gochecksumtype
+    - musttag
+    - reassign
+    - recvcheck
+    - predeclared
+    - makezero
+    - asasalint
+    - rowserrcheck
+    - nosprintfhostport
+    - exptostd
+    - iotamixing
+    - bidichk
+    - gocheckcompilerdirectives
+    - gomoddirectives
+    - gochecknoinits
+    - canonicalheader
+
+    # Style & consistency
     - gocritic
     - revive
     - godot
@@ -28,22 +58,43 @@ linters:
     - whitespace
     - asciicheck
     - dupword
+    - misspell
+    - dogsled
+    - iface
+    - interfacebloat
+    - nakedret
+
+    # Complexity
     - cyclop
     - gocognit
     - nestif
+
+    # Security
     - gosec
+
+    # Performance
     - perfsprint
     - prealloc
     - intrange
+
+    # Error handling
     - wrapcheck
+
+    # Best practices
     - nolintlint
     - forbidigo
     - depguard
     - mirror
     - usestdlibvars
     - wastedassign
+    - sloglint
+
+    # Testing
     - testifylint
     - tparallel
+    - testableexamples
+    - usetesting
+    - thelper
 
   settings:
     cyclop:
@@ -52,6 +103,10 @@ linters:
       min-complexity: 15
     nestif:
       min-complexity: 4
+    interfacebloat:
+      max: 5
+    nakedret:
+      max-func-lines: 0
     gocritic:
       enabled-tags:
         - diagnostic
@@ -98,12 +153,19 @@ linters:
         - name: var-declaration
         - name: var-naming
         - name: waitgroup-by-value
-    gosec:
-      excludes:
-        - G104
-        - G117
-        - G204
-        - G704
+        - name: unchecked-type-assertion
+        - name: max-control-nesting
+          arguments: [4]
+        - name: datarace
+        - name: modifies-parameter
+        - name: modifies-value-receiver
+        - name: import-shadowing
+        - name: confusing-results
+        - name: use-any
+        - name: atomic
+        - name: string-of-int
+        - name: time-equal
+        - name: struct-tag
     depguard:
       rules:
         main:
@@ -132,6 +194,7 @@ linters:
     nolintlint:
       require-explanation: true
       require-specific: true
+      allow-unused: false
     testifylint:
       enable-all: true
 
@@ -146,7 +209,18 @@ linters:
           - nestif
           - wrapcheck
           - gocritic
+      # The Apple provider's tests have always run without gosec.
+      - path: ^packages/terraform-provider-apple/.*_test\.go$
+        linters:
           - gosec
+      # The Apple provider runs the operator-configured asc binary; asuswrt
+      # runs no subprocess and keeps G204 on.
+      - path: ^packages/terraform-provider-apple/
+        text: "G204"
+        linters:
+          - gosec
+      # Terraform plugin framework imposes method signatures with large value
+      # receivers and unused receiver names.
       - path: internal/(provider|resources)/
         text: "hugeParam"
         linters:
@@ -167,7 +241,7 @@ formatters:
         clothe-returns: true
     goimports:
       local-prefixes:
-        - github.com/shepherdjerred/monorepo/packages/terraform-provider-apple
+        - github.com/shepherdjerred/monorepo
 
 issues:
   max-issues-per-linter: 0

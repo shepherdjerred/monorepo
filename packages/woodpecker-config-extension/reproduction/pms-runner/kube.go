@@ -77,6 +77,7 @@ func matchesImagePullSecrets(actual []core.LocalObjectReference, expected []stri
 	}
 	return true
 }
+
 func (k *kubeResources) UID(ctx context.Context, r Record) (string, error) {
 	var uid types.UID
 	switch r.Resource {
@@ -131,6 +132,7 @@ func (k *kubeResources) UID(ctx context.Context, r Record) (string, error) {
 	}
 	return string(uid), nil
 }
+
 func (k *kubeResources) validPod(p *core.Pod) error {
 	var expected *PlannedStep
 	for i := range k.plan.Steps {
@@ -193,6 +195,7 @@ func (k *kubeResources) validPod(p *core.Pod) error {
 	}
 	return nil
 }
+
 func (k *kubeResources) Completed(ctx context.Context, r Record) error {
 	if r.State != "owned" || r.UID == "" {
 		return errors.New("terminal step has no owned UID")
@@ -212,6 +215,7 @@ func (k *kubeResources) Completed(ctx context.Context, r Record) error {
 	}
 	return nil
 }
+
 func (k *kubeResources) Delete(ctx context.Context, r Record) error {
 	if r.State != "owned" || r.UID == "" || slices.Contains(k.plan.caches(), r.Name) {
 		return errors.New("delete requires request-owned UID")
@@ -247,6 +251,7 @@ func (k *kubeResources) Delete(ctx context.Context, r Record) error {
 		return false, nil
 	})
 }
+
 func rejectBackendEnvironment() error {
 	for _, env := range os.Environ() {
 		if strings.HasPrefix(env, "WOODPECKER_") {

@@ -31,7 +31,7 @@ esac
 # missing credential. Mapping the name here keeps that guardrail intact while
 # still giving cf a token.
 if [ -z "${CF_API_TOKEN:-}" ]; then
-  printf 'cf: CF_API_TOKEN is unset; run `chezmoi apply` with the op CLI available\n' >&2
+  printf "cf: CF_API_TOKEN is unset; run \`chezmoi apply\` with the op CLI available\n" >&2
   exit 1
 fi
 

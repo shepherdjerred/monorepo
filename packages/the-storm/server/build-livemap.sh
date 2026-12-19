@@ -80,7 +80,7 @@ mv -- "$out/lang" "$out/$language_dir"
 
 # Replace only BlueMap's Vue #app mount inside load() so BlueMapApp initializes
 # #map-container, exposes window.bluemap/window.BlueMap, and notifies storm-livemap.
-vue_boot='const e=createApp(App,{i18nModule,render:n=>n(App)});e.config.globalProperties.$bluemap=i,e.use(i18nModule),await loadLanguageSettings(),await e.mount("#app").$nextTick(),await i.load()'
+vue_boot='const e=createApp(App,{i18nModule,render:n=>n(App)});e.config.globalProperties.'"$"'bluemap=i,e.use(i18nModule),await loadLanguageSettings(),await e.mount("#app").'"$"'nextTick(),await i.load()'
 storm_boot='await loadLanguageSettings();window.dispatchEvent(new CustomEvent("storm:livemap-engine-ready",{detail:{bluemap:i,BlueMap}}));await i.load();window.dispatchEvent(new CustomEvent("storm:livemap-engine-loaded",{detail:{bluemap:i,BlueMap}}))'
 grep -qF "$vue_boot" "$script" || fail "unexpected viewer Vue bootstrap"
 

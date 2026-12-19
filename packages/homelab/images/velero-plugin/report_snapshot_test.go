@@ -2,8 +2,9 @@ package main
 
 import (
 	"errors"
-	"k8s.io/apimachinery/pkg/runtime"
 	"testing"
+
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 type snapshotStub struct{ err error }
@@ -12,6 +13,7 @@ func (s snapshotStub) Init(map[string]string) error { return s.err }
 func (s snapshotStub) CreateVolumeFromSnapshot(string, string, string, *int64) (string, error) {
 	return "volume", s.err
 }
+
 func (s snapshotStub) GetVolumeInfo(string, string) (string, *int64, error) {
 	return "type", nil, s.err
 }
@@ -24,6 +26,7 @@ func (s snapshotStub) GetVolumeID(runtime.Unstructured) (string, error) { return
 func (s snapshotStub) SetVolumeID(p runtime.Unstructured, _ string) (runtime.Unstructured, error) {
 	return p, s.err
 }
+
 func TestSnapshotWrapperPreservesError(t *testing.T) {
 	original := errors.New("private")
 	p := &reportedSnapshotter{snapshotStub{original}}

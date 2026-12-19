@@ -86,6 +86,7 @@
     },
     "lint": {
       "inputs": [
+        "$TURBO_ROOT$/clippy.toml",
         "**/*.rs",
         "**/Cargo.toml",
         "Cargo.lock",

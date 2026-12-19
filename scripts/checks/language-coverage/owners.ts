@@ -12,7 +12,12 @@
  */
 
 import { isHadolintCandidate } from "../../tools/hadolint.ts";
-import { isShellcheckCandidate } from "../../misc/migration-core.ts";
+import {
+  isShellcheckNamed,
+  isShellcheckShebang,
+  isShellcheckShebangCandidate,
+} from "../../tools/shellcheck.ts";
+import { isGoFormatCandidate } from "../../tools/golangci-fmt.ts";
 import { selectSchemas } from "../prisma/check-prisma-schemas.ts";
 import {
   extensionOf,
@@ -40,8 +45,6 @@ export type ReachContext = {
   ) =>
     | { readonly dir: string; readonly commands: readonly string[] }
     | undefined;
-  /** Workspaces whose `.golangci.yml` enables formatters. */
-  readonly golangciFormatters: ReadonlySet<string>;
   /** Gradle build roots that apply a ktfmt convention, with its globs. */
   readonly spotlessKotlin: ReadonlyMap<string, SpotlessKotlin>;
 };
@@ -52,7 +55,12 @@ export type Tool = {
   readonly types: readonly FileType[];
   /** Root script CI runs for a repository-wide tool. */
   readonly rootScript?: string;
-  readonly reaches: (path: string, context: ReachContext) => boolean;
+  /** `firstLine` is the first line of a file only a shebang can type. */
+  readonly reaches: (
+    path: string,
+    context: ReachContext,
+    firstLine?: string,
+  ) => boolean;
 };
 
 const OXFMT_EXTENSIONS = new Set([
@@ -77,10 +85,6 @@ const OXFMT_EXTENSIONS = new Set([
   "yaml",
   "yml",
 ]);
-
-const SHELLCHECK_EXTRA = new Bun.Glob(
-  "packages/dotfiles/dot_local/share/agent-bin/executable_*",
-);
 
 /** A tool a workspace runs when one of its CI commands matches `command`. */
 function workspaceTool(
@@ -158,9 +162,11 @@ export const TOOLS: readonly Tool[] = [
     aspect: "lint",
     types: ["shell"],
     rootScript: "shellcheck",
-    reaches: (path) =>
-      (extensionOf(path) === "sh" || SHELLCHECK_EXTRA.match(path)) &&
-      isShellcheckCandidate(path),
+    reaches: (path, _context, firstLine) =>
+      isShellcheckNamed(path) ||
+      (isShellcheckShebangCandidate(path) &&
+        firstLine !== undefined &&
+        isShellcheckShebang(firstLine)),
   },
   {
     name: "hadolint",
@@ -204,17 +210,13 @@ export const TOOLS: readonly Tool[] = [
       !context.ruffExcluded(path),
   },
   {
-    name: "gofumpt (golangci-lint)",
+    // `golangci-lint fmt --diff` over every tracked Go file, from the root
+    // `.golangci.yml` formatters (gofumpt, goimports).
+    name: "gofumpt, goimports (golangci-lint fmt)",
     aspect: "format",
     types: ["go"],
-    reaches: (path, context) => {
-      const workspace = context.workspace(path);
-      return (
-        workspace !== undefined &&
-        context.golangciFormatters.has(workspace.dir) &&
-        workspace.commands.some((line) => /\bgolangci-lint run\b/u.test(line))
-      );
-    },
+    rootScript: "golangci-fmt",
+    reaches: (path) => isGoFormatCandidate(path),
   },
   workspaceTool("golangci-lint", "lint", ["go"], /\bgolangci-lint run\b/u),
   workspaceTool("go vet", "lint", ["go"], /\bgo vet\b/u),
@@ -280,18 +282,26 @@ export const TOOLS: readonly Tool[] = [
 ];
 
 /** The tools of one aspect that reach `path`. */
+/** A tracked file, with its first line when only a shebang can type it. */
+export type ReachedFile = {
+  readonly path: string;
+  readonly firstLine?: string | undefined;
+};
+
 export function toolsReaching(
-  path: string,
+  file: string | ReachedFile,
   type: FileType | undefined,
   aspect: Aspect,
   context: ReachContext,
 ): string[] {
   if (type === undefined) return [];
+  const path = typeof file === "string" ? file : file.path;
+  const firstLine = typeof file === "string" ? undefined : file.firstLine;
   return TOOLS.filter(
     (tool) =>
       tool.aspect === aspect &&
       tool.types.includes(type) &&
-      tool.reaches(path, context),
+      tool.reaches(path, context, firstLine),
   ).map((tool) => tool.name);
 }
 

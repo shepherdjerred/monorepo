@@ -119,7 +119,7 @@ catalog_versions="$(mise exec --cd /tmp "bun@$BUN_VERSION" -- bun -e '
   const version = (name) => {
     const entry = catalog.entries.find((candidate) => candidate.name === name);
     if (entry === undefined || typeof entry.value !== "string") {
-      throw new Error(`Missing version catalog entry: ${name}`);
+      throw new Error("Missing version catalog entry: " + name);
     }
     return entry.value;
   };
@@ -128,7 +128,7 @@ catalog_versions="$(mise exec --cd /tmp "bun@$BUN_VERSION" -- bun -e '
   if (agent === null || plugin === null) {
     throw new Error("Invalid Woodpecker agent or plugin-git catalog pin");
   }
-  console.log(`${agent[1]} ${plugin[1]} ${plugin[2]}`);
+  console.log([agent[1], plugin[1], plugin[2]].join(" "));
 ' "$REPO_ROOT/packages/version-catalog/src/catalog.json")"
 read -r WOODPECKER_AGENT_VERSION PLUGIN_GIT_VERSION PLUGIN_GIT_SHA256 <<< "$catalog_versions"
 

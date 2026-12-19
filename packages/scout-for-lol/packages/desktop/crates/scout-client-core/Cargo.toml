@@ -10,7 +10,6 @@ publish.workspace = true
 [dependencies]
 base64.workspace = true
 chrono.workspace = true
-errors-rust = { path = "../../../../../errors-rust" }
 hex.workspace = true
 keyring.workspace = true
 reqwest.workspace = true
@@ -25,6 +24,7 @@ url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+errors-rust = { path = "../../../../../errors-rust" }
 tokio = { workspace = true, features = ["net"] }
 
 [build-dependencies]

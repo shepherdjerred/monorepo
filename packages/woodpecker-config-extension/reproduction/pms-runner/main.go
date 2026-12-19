@@ -26,8 +26,10 @@ import (
 )
 
 // Set only by the reviewed build. This binary accepts one plan, not arbitrary YAML.
-var runnerSource string
-var reviewedPlanSHA256 string
+var (
+	runnerSource       string
+	reviewedPlanSHA256 string
+)
 
 func compilePlan(p Plan, yaml []byte) (*backend.Config, error) {
 	m := metadata.Metadata{
@@ -79,6 +81,7 @@ func compilePlan(p Plan, yaml []byte) (*backend.Config, error) {
 	}
 	return config, nil
 }
+
 func validateStep(p Plan, expected PlannedStep, s *backend.Step) error {
 	expectedType := backend.StepTypeCommands
 	if expected.Name == "clear-golden" || expected.Name == "clone" || expected.Name == "finalize-clone" {
@@ -138,8 +141,10 @@ func validateStep(p Plan, expected PlannedStep, s *backend.Step) error {
 	}
 	return nil
 }
+
 func backendArguments(p Plan) []string {
-	return []string{"pms-runner", "--backend-k8s-namespace=woodpecker-ci", "--backend-k8s-namespace-per-org=false",
+	return []string{
+		"pms-runner", "--backend-k8s-namespace=woodpecker-ci", "--backend-k8s-namespace-per-org=false",
 		"--backend-k8s-storage-class=ci-workspace", "--backend-k8s-volume-size=32G", "--backend-k8s-storage-rwx=true",
 		"--backend-k8s-priority-class=batch-low", "--backend-k8s-allow-native-secrets=false",
 		"--backend-k8s-pod-labels={\"kueue.x-k8s.io/queue-name\":\"default\"}",
@@ -147,8 +152,10 @@ func backendArguments(p Plan) []string {
 		"--backend-k8s-pod-tolerations=[{\"key\":\"ci\",\"operator\":\"Equal\",\"value\":\"only\",\"effect\":\"NoSchedule\"}]",
 		"--backend-k8s-pod-labels-allow-from-step=true", "--backend-k8s-pod-annotations-allow-from-step=true",
 		"--backend-k8s-pod-node-selector-allow-from-step=true", "--backend-k8s-pod-tolerations-allow-from-step=true",
-		"--backend-k8s-service-account-name-allow-from-step=true", "--backend-k8s-permission-init-image=" + p.PermissionImage}
+		"--backend-k8s-service-account-name-allow-from-step=true", "--backend-k8s-permission-init-image=" + p.PermissionImage,
+	}
 }
+
 func run(ctx context.Context, args []string) (result error) {
 	if len(args) != 4 || (args[0] != "run" && args[0] != "cleanup") {
 		return errors.New("usage: pms-runner run|cleanup PLAN YAML LEDGER")
@@ -225,6 +232,7 @@ func run(ctx context.Context, args []string) (result error) {
 	defer cancel()
 	return errors.Join(err, b.DestroyWorkflow(cleanupCtx, config, p.RequestID), b.cleanupErr)
 }
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

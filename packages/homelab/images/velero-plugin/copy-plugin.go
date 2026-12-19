@@ -23,7 +23,7 @@ func installPlugin() error {
 	}
 	defer os.Remove(file.Name())
 	defer file.Close()
-	if err := file.Chmod(0755); err != nil {
+	if err := file.Chmod(0o755); err != nil {
 		return err
 	}
 	if _, err := file.Write(data); err != nil {

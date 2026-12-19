@@ -11,14 +11,16 @@ import (
 	errorsgo "github.com/shepherdjerred/monorepo/packages/errors-go"
 )
 
-var slots = make(chan struct{}, 8)
-var client = &http.Client{Timeout: 2 * time.Second}
-var pending = struct {
-	sync.Mutex
-	count   int
-	done    chan struct{}
-	closing bool
-}{}
+var (
+	slots   = make(chan struct{}, 8)
+	client  = &http.Client{Timeout: 2 * time.Second}
+	pending = struct {
+		sync.Mutex
+		count   int
+		done    chan struct{}
+		closing bool
+	}{}
+)
 
 // Report emits fixed operation names only, and never affects the operation.
 func Report(operation string) {

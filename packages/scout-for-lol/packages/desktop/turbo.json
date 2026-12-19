@@ -146,6 +146,7 @@
         "CARGO_PROFILE_TEST_DEBUG"
       ],
       "inputs": [
+        "$TURBO_ROOT$/clippy.toml",
         "**/*.rs",
         "**/Cargo.toml",
         "Cargo.lock",

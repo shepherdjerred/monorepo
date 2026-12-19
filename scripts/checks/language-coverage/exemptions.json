@@ -117,7 +117,7 @@
       "reason": "application configuration in that application's own format"
     },
     {
-      "pattern": "**/{config,private_config,private_dot_gitconfig,create_dot_gitconfig-theme,ripgreprc,fish_plugins,.Brewfile_*,dot_default-*,dot_duckdbrc,.editorconfig,.npmrc,.swift-format}",
+      "pattern": "**/{config,private_config,private_dot_gitconfig,create_dot_gitconfig-theme,ripgreprc,.shellcheckrc,fish_plugins,.Brewfile_*,dot_default-*,dot_duckdbrc,.editorconfig,.npmrc,.swift-format}",
       "aspect": "both",
       "reason": "application configuration in that application's own format"
     },
@@ -256,15 +256,6 @@
     "fish|lint": {
       "closes": "B5, D-H1: fish --no-execute"
     },
-    "go|format": {
-      "closes": "A4, D-G1: package and Turbo tasks for every Go module, golangci-lint fmt",
-      "files": {
-        "packages/errors-go": 2,
-        "packages/homelab": 28,
-        "packages/ops-model": 1,
-        "packages/woodpecker-config-extension": 6
-      }
-    },
     "go|lint": {
       "closes": "A4, D-G1: package and Turbo tasks for every Go module, golangci-lint",
       "files": {
@@ -395,9 +386,7 @@
     "shell|lint": {
       "closes": "A5: select shell by shebang and name",
       "files": {
-        "packages/dotfiles": 9,
-        "packages/macos-cross-compiler": 3,
-        "packages/windows-cross-compiler": 2
+        "packages/dotfiles": 6
       }
     },
     "sql|lint": {

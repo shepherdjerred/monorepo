@@ -20,8 +20,7 @@ import (
 	clienttesting "k8s.io/client-go/testing"
 )
 
-var brokenRead = errors.New("uncertain readback")
-var brokenDelete = errors.New("delete denied")
+var brokenRead, brokenDelete = errors.New("uncertain readback"), errors.New("delete denied")
 
 type fakeResources struct {
 	uids               map[string]string
@@ -32,6 +31,7 @@ type fakeResources struct {
 func (a *fakeResources) UID(_ context.Context, r Record) (string, error) {
 	return a.uids[key(r)], a.readErr[key(r)]
 }
+
 func (a *fakeResources) Delete(_ context.Context, r Record) error {
 	if err := a.deleteErr[key(r)]; err != nil {
 		return err
@@ -43,6 +43,7 @@ func (a *fakeResources) Delete(_ context.Context, r Record) error {
 	delete(a.uids, key(r))
 	return nil
 }
+
 func (a *fakeResources) Completed(ctx context.Context, r Record) error {
 	uid, err := a.UID(ctx, r)
 	if err != nil {
@@ -61,9 +62,11 @@ type fakeBackend struct {
 }
 
 func (f *fakeBackend) SetupWorkflow(context.Context, *backend.Config, string) error { return f.setup() }
+
 func (f *fakeBackend) WaitStep(context.Context, *backend.Step, string) (*backend.State, error) {
 	return f.wait()
 }
+
 func testPlan() Plan {
 	p := Plan{Kind: "pms-plan", SchemaVersion: 1, Source: strings.Repeat("a", 40), Branch: "feature/media", RequestID: "d10ddcc4-2245-4774-b49a-a4a51abcfaf8", JobImagePullSecrets: []string{"dockerhub-pull-woodpecker-ci"}}
 	for i, name := range []string{"clear-golden", "clone", "finalize-clone", "media-pms-wire", "media-pms-native"} {
@@ -71,6 +74,7 @@ func testPlan() Plan {
 	}
 	return p
 }
+
 func harness(t *testing.T) (*ownedBackend, *fakeResources, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "ledger.jsonl")
@@ -87,12 +91,19 @@ func harness(t *testing.T) (*ownedBackend, *fakeResources, string) {
 	b := &ownedBackend{api: a, ledger: l, plan: testPlan(), hash: strings.Repeat("b", 64)}
 	return b, a, path
 }
-func TestPartialSetupBeforePodIsOwnedAndCleaned(t *testing.T) {
+
+func reservedHarness(t *testing.T) (*ownedBackend, *fakeResources, context.Context) {
+	t.Helper()
 	b, a, _ := harness(t)
 	ctx := context.Background()
 	if err := b.reserve(ctx); err != nil {
 		t.Fatal(err)
 	}
+	return b, a, ctx
+}
+
+func TestPartialSetupBeforePodIsOwnedAndCleaned(t *testing.T) {
+	b, a, ctx := reservedHarness(t)
 	pvc := b.plan.resources(b.hash)[len(b.plan.Steps)+1]
 	failure := errors.New("service create failed")
 	b.Backend = &fakeBackend{setup: func() error { a.uids[key(pvc)] = "workspace-original"; return failure }}
@@ -106,12 +117,9 @@ func TestPartialSetupBeforePodIsOwnedAndCleaned(t *testing.T) {
 		t.Fatalf("wrong deletion: %+v", a.deleted)
 	}
 }
+
 func TestUncertainReadbackNeverAdoptsAnUnknownUID(t *testing.T) {
-	b, a, _ := harness(t)
-	ctx := context.Background()
-	if err := b.reserve(ctx); err != nil {
-		t.Fatal(err)
-	}
+	b, a, ctx := reservedHarness(t)
 	pvc := b.plan.resources(b.hash)[len(b.plan.Steps)+1]
 	b.Backend = &fakeBackend{setup: func() error { a.uids[key(pvc)] = "unknown"; a.readErr[key(pvc)] = brokenRead; return brokenRead }}
 	if err := b.SetupWorkflow(ctx, nil, b.plan.RequestID); !errors.Is(err, brokenRead) {
@@ -125,14 +133,11 @@ func TestUncertainReadbackNeverAdoptsAnUnknownUID(t *testing.T) {
 		t.Fatal("deleted an unrecorded UID")
 	}
 }
+
 func TestChangedPodUIDProtectsReplacementAndWorkspace(t *testing.T) {
 	for index, step := range testPlan().Steps {
 		t.Run(step.Name, func(t *testing.T) {
-			b, a, _ := harness(t)
-			ctx := context.Background()
-			if err := b.reserve(ctx); err != nil {
-				t.Fatal(err)
-			}
+			b, a, ctx := reservedHarness(t)
 			resources := b.plan.resources(b.hash)
 			pod, pvc := resources[index], resources[len(b.plan.Steps)+1]
 			for _, r := range []Record{pod, pvc} {
@@ -151,12 +156,9 @@ func TestChangedPodUIDProtectsReplacementAndWorkspace(t *testing.T) {
 		})
 	}
 }
+
 func TestCleanupFailureIsJoinedAndDoesNotSkipIndependentResources(t *testing.T) {
-	b, a, _ := harness(t)
-	ctx := context.Background()
-	if err := b.reserve(ctx); err != nil {
-		t.Fatal(err)
-	}
+	b, a, ctx := reservedHarness(t)
 	resources := b.plan.resources(b.hash)
 	for _, r := range resources[len(b.plan.Steps):] {
 		a.uids[key(r)] = r.Name
@@ -173,6 +175,7 @@ func TestCleanupFailureIsJoinedAndDoesNotSkipIndependentResources(t *testing.T) 
 		t.Fatal("independent workspace cleanup skipped")
 	}
 }
+
 func TestExistingNameAndCreateConflictDoNotGrantOwnership(t *testing.T) {
 	b, a, _ := harness(t)
 	ctx := context.Background()
@@ -194,6 +197,7 @@ func TestExistingNameAndCreateConflictDoNotGrantOwnership(t *testing.T) {
 		t.Fatal("conflict adopted")
 	}
 }
+
 func TestLedgerRestartCleansOnlyOriginalUIDAndNeverSharedCaches(t *testing.T) {
 	b, a, path := harness(t)
 	ctx := context.Background()
@@ -224,6 +228,7 @@ func TestLedgerRestartCleansOnlyOriginalUIDAndNeverSharedCaches(t *testing.T) {
 		t.Fatal("cleanup crossed ownership")
 	}
 }
+
 func TestDisappearedStepCannotBecomeSuccess(t *testing.T) {
 	b, _, _ := harness(t)
 	b.Backend = &fakeBackend{wait: func() (*backend.State, error) { return &backend.State{Exited: true, ExitCode: 0}, nil }}
@@ -231,6 +236,7 @@ func TestDisappearedStepCannotBecomeSuccess(t *testing.T) {
 		t.Fatal("missing pod accepted")
 	}
 }
+
 func TestActualKubernetesDeleteCarriesExactUIDPrecondition(t *testing.T) {
 	p := testPlan()
 	r := p.resources(strings.Repeat("b", 64))[len(p.Steps)+1]
@@ -259,6 +265,7 @@ func TestActualKubernetesDeleteCarriesExactUIDPrecondition(t *testing.T) {
 		t.Fatalf("expected one owned delete, got %d", deletes)
 	}
 }
+
 func TestCompiledPolicyRejectsCredentialPlacementAndResourceDrift(t *testing.T) {
 	p := testPlan()
 	e := p.Steps[3]

@@ -519,13 +519,47 @@
         "!**/.venv/**"
       ]
     },
+    // Selects shell by name and shebang over `git ls-files`, so like the other
+    // tree scanners it never caches and hashes only its own files (see
+    // //#check-language-coverage).
     "//#shellcheck": {
+      "cache": false,
       "inputs": [
-        "**/*.sh",
-        "packages/dotfiles/dot_local/share/agent-bin/executable_*",
-        "!**/node_modules/**",
-        "scripts/tools/shellcheck.ts"
+        ".shellcheckrc",
+        "scripts/tools/shellcheck.ts",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/misc/migration-core.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts"
       ]
+    },
+    "//#check-shell-strict-mode": {
+      "cache": false,
+      "inputs": [
+        "scripts/checks/shell/**",
+        "scripts/tools/shellcheck.ts",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/misc/migration-core.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts"
+      ]
+    },
+    "//#golangci-fmt": {
+      "inputs": [
+        "**/*.go",
+        ".golangci.yml",
+        "!sandbox/**",
+        "!**/node_modules/**",
+        "scripts/tools/golangci-fmt.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts"
+      ]
+    },
+    // Reads every tracked Cargo.toml and package.json, so like the other tree
+    // scanners it never caches and hashes only its own files.
+    "//#check-rust-lints": {
+      "cache": false,
+      "inputs": ["scripts/checks/rust/**", "scripts/lib/run.ts"]
     },
     "//#hadolint": {
       "inputs": [

@@ -39,6 +39,7 @@ func (b *restoreInterruptedBody) Read(p []byte) (int, error) {
 	}
 	return b.ReadCloser.Read(p)
 }
+
 func (b *restoreInterruptedBody) Close() error {
 	err := b.ReadCloser.Close()
 	if err == nil && b.closeFailure {
