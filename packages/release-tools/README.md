@@ -18,5 +18,8 @@ merged `autorelease: pending` pull requests exist on the target branch.
 Revision checks still reject main movement during manifest loading or around
 release mutations; a failed check remains a release failure.
 
-Run its tests with `bun run --cwd packages/release-tools test`. The consuming
-root scripts' typecheck also checks the runner and its regression fixtures.
+Run its tests with `bun run --cwd packages/release-tools test`. `lint` runs the
+shared oxlint preset over the package and `typecheck` runs `tsc --noEmit`; the
+consuming root scripts' typecheck also checks the runner and its regression
+fixtures. GitHub REST reads (branch SHA, merged pending release pull requests)
+live in `github-api.ts`, which validates responses with Zod.
