@@ -18,6 +18,9 @@ const DeploymentSpec = z.object({
   }),
 });
 
+// Workloads whose dedicated capped key is live; the rest share OPENAI_API_KEY.
+const SCOPED = new Set(["REDDIT_OUTREACH", "STORM_PROMOTION"]);
+
 test("Temporal workers receive only their staged workload credentials", () => {
   const resources = synthesizeTemporalResources(
     ".test-synth-temporal-openai-workloads",
@@ -51,7 +54,7 @@ test("Temporal workers receive only their staged workload credentials", () => {
           valueFrom: {
             secretKeyRef: {
               name: "temporal-temporal-worker-1p",
-              key: "OPENAI_API_KEY",
+              key: SCOPED.has(workload) ? name : "OPENAI_API_KEY",
             },
           },
         };

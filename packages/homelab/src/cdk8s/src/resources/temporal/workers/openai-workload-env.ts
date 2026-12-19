@@ -7,9 +7,13 @@ type OpenAiWorkload<
   Account = keyof typeof openAiDesiredState.openai_service_accounts,
 > = Account extends `temporal-workload-${infer Workload}` ? Workload : never;
 
-// Add renovate-enrichment and reddit-outreach together after their capped
-// keys are handed off and read back. Add the remaining workloads as verified.
-const SCOPED_WORKLOADS: readonly OpenAiWorkload[] = [];
+// A workload moves here once its dedicated 1Password field holds a key that
+// reads back as its own capped OpenAI project. Every other workload still
+// shares the worker's generic key and the legacy Temporal project's budget.
+const SCOPED_WORKLOADS: readonly OpenAiWorkload[] = [
+  "reddit-outreach",
+  "storm-promotion",
+];
 
 /** Keep the runtime's workload env names stable through the credential rollout. */
 export function temporalWorkloadOpenAiEnv(
