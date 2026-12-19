@@ -13,7 +13,6 @@ import {
   type AgentTaskSdkRunInput,
 } from "#activities/agent/agent-task-sdk.ts";
 import { AgentTurnExecutionError } from "#lib/agent-runner/errors.ts";
-import { codexApiAuth } from "#lib/agent-runner/llm-gateway-route.ts";
 import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
 import { deferAiProviderBudget } from "#observability/metrics-ai-budget.ts";
 import {
@@ -258,9 +257,7 @@ async function runAgent(
       try {
         result = await sdkRunner({
           config,
-          // The child environment first: it refuses legacy Claude tasks.
           env: envForProvider(provider, input.workdir),
-          auth: codexApiAuth("agent-task"),
           signal: cancellationSignal,
           redactTokens: secretTokenState.tokens,
           beforeEvent: async () =>

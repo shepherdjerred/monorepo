@@ -1,11 +1,24 @@
+import { hostname } from "node:os";
 import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import {
   requireOpenAiWorkloadKey,
   type OpenAiWorkload,
 } from "#shared/agent/openai-workload-credentials.ts";
-import type { ClaudeLlmProxyRoute, CodexApiAuth } from "./contract.ts";
+import type { CodexApiAuth } from "./contract.ts";
 
 type SourceEnvironment = Readonly<Record<string, string | undefined>>;
+
+/**
+ * Route the Claude Code CLI through the LLM gateway's CONNECT proxy, which
+ * intercepts `api.anthropic.com` to record and attribute subscription traffic
+ * and blindly tunnels every other host.
+ */
+export type ClaudeLlmProxyRoute = {
+  /** `http://<caller-host>@<proxy>:<port>`; the username is the trace's host. */
+  readonly url: string;
+  /** PEM file holding only the gateway's public CA certificate. */
+  readonly caCertificateFile: string;
+};
 
 /**
  * The gateway caller for every provider subprocess the agent runner launches.
@@ -58,6 +71,29 @@ export function codexApiAuth(
   };
 }
 
+type CodexCredential =
+  | { apiKey: string }
+  | {
+      gateway: { url: string; apiKey: string; caller: string };
+      attribution: { host: string; workload: string };
+    };
+
+/**
+ * The `createCodexConfig` credential for an API-billed turn: a gateway turn is
+ * attributed to the agent runner, this pod, and the job's workload.
+ */
+export function codexCredentialInput(auth: CodexApiAuth): CodexCredential {
+  if (auth.kind === "openai-api-key") return { apiKey: auth.apiKey };
+  return {
+    gateway: {
+      url: auth.url,
+      apiKey: auth.apiKey,
+      caller: AGENT_RUNNER_GATEWAY_CALLER,
+    },
+    attribution: { host: hostname(), workload: auth.workload },
+  };
+}
+
 function configured(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
@@ -92,20 +128,6 @@ export function claudeLlmProxyRoute(
 }
 
 /**
- * The proxy route as spreadable Claude turn input, read before provider
- * admission so a misconfigured worker fails before it claims the turn. Codex
- * chats sign in with ChatGPT and never take the route.
- */
-export function claudeLlmProxyInput(
-  config: { readonly provider: string },
-  env: SourceEnvironment = Bun.env,
-): { llmProxy?: ClaudeLlmProxyRoute } {
-  if (config.provider !== "claude") return {};
-  const llmProxy = claudeLlmProxyRoute(env);
-  return llmProxy === undefined ? {} : { llmProxy };
-}
-
-/**
  * The variables that send the Claude CLI through the proxy. `NODE_EXTRA_CA_CERTS`
  * is replaced, not appended: the CLI needs only the public roots plus the
  * gateway CA, and the worker's own value names a file the provider uid cannot
@@ -124,5 +146,25 @@ export function claudeLlmProxyEnvironment(
     HTTPS_PROXY: route.url,
     NO_PROXY: [...bypass].join(","),
     NODE_EXTRA_CA_CERTS: route.caCertificateFile,
+  };
+}
+
+/**
+ * A durable chat's provider environment, with a Claude CLI sent through the
+ * proxy when the worker defines a route. Read before provider admission, so a
+ * misconfigured worker fails before it claims the turn. Codex chats sign in
+ * with ChatGPT and are unchanged.
+ */
+export function withClaudeLlmProxy(
+  provider: string,
+  environment: Record<string, string>,
+  sourceEnv: SourceEnvironment,
+): Record<string, string> {
+  const route =
+    provider === "claude" ? claudeLlmProxyRoute(sourceEnv) : undefined;
+  if (route === undefined) return environment;
+  return {
+    ...environment,
+    ...claudeLlmProxyEnvironment(route, environment["NO_PROXY"]),
   };
 }
