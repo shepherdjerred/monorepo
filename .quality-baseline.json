@@ -561,6 +561,7 @@
       "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
     },
     "packages/discord-plays-pokemon/oxlint.config.ts": {
+      "ignore packages/**": "the nested backend, common and frontend workspaces lint themselves with their own configs (#6525)",
       "off no-console @ scripts/**/*.ts": "legacy: unreviewed"
     },
     "packages/discord-plays-pokemon/packages/backend/oxlint.config.ts": {
