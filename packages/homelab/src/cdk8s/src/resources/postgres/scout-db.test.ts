@@ -4,7 +4,7 @@ import { createScoutPostgreSQLDatabase } from "./scout-db.ts";
 
 describe("Scout PostgreSQL certificate", () => {
   test.each(["beta", "prod"] as const)(
-    "serves the certificate for the %s database service",
+    "serves the certificate and requires TLS over TCP for %s",
     (stage) => {
       const namespace = `scout-${stage}`;
       const service = `${namespace}-postgresql`;
@@ -26,6 +26,14 @@ describe("Scout PostgreSQL certificate", () => {
           expect.objectContaining({
             kind: "postgresql",
             spec: expect.objectContaining({
+              patroni: expect.objectContaining({
+                pg_hba: [
+                  "hostssl postgres postgres all md5",
+                  "hostssl scout scout all scram-sha-256",
+                  "hostssl replication standby all scram-sha-256",
+                  "local all all trust",
+                ],
+              }),
               spiloFSGroup: 103,
               tls: {
                 secretName: `${service}-tls`,
