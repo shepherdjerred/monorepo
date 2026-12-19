@@ -21,7 +21,7 @@ const browser = await Bun.build({
   target: "browser",
   naming: "errors.js",
   define: {
-    "process.env.TURBO_HASH": JSON.stringify(process.env["TURBO_HASH"] ?? ""),
+    TURBO_HASH: JSON.stringify(Bun.env["TURBO_HASH"] ?? ""),
   },
 });
 if (!browser.success)

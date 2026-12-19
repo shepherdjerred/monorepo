@@ -3,8 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#public/*": "./public/*"
+  },
   "scripts": {
     "build": "bun run scripts/build.ts",
+    "lint": "oxlint-run .",
+    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test",
     "deploy": "bun ../../scripts/release/deploy-site.ts glitter",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
@@ -14,7 +19,14 @@
     "@shepherdjerred/glitter-context": "workspace:*"
   },
   "devDependencies": {
-    "vitest": "5.1.2",
-    "@vitest/coverage-istanbul": "5.1.2"
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@tsconfig/node-lts": "^24.0.0",
+    "@tsconfig/recommended": "^1.0.13",
+    "@tsconfig/strictest": "^2.0.8",
+    "@types/bun": "1.4.5",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "@vitest/coverage-istanbul": "5.1.2",
+    "typescript": "^6.0.3",
+    "vitest": "5.1.2"
   }
 }
