@@ -1,7 +1,6 @@
 import { parseArgs } from "node:util";
-import { resolveCredentialValues } from "#lib/credentials.ts";
+import { handleQuotas } from "#commands/llm-quotas.ts";
 import { syncGatewayCa, type ProxyCommandRunner } from "#lib/llm/proxy-ca.ts";
-import { listQuotas, pushGrokUsage } from "#lib/llm/quotas.ts";
 import {
   buildGatewayProxyEnv,
   disableGatewayProxy,
@@ -328,73 +327,6 @@ async function handleProxySubcommand(
   }
 }
 
-async function adminToken(deps: LlmCommandDeps): Promise<string> {
-  if (deps.adminToken !== undefined && deps.adminToken.length > 0)
-    return deps.adminToken;
-  const values = await resolveCredentialValues(["LLM_GATEWAY_ADMIN_TOKEN"]);
-  const token = values["LLM_GATEWAY_ADMIN_TOKEN"];
-  if (token === undefined || token.length === 0) {
-    throw new Error("LLM gateway admin token is empty.");
-  }
-  return token;
-}
-
-async function handleQuotas(
-  args: readonly string[],
-  deps: LlmCommandDeps,
-): Promise<void> {
-  const action = args[0];
-  const writeOut = deps.stdout ?? defaultStdout;
-  if (action === undefined || action === "--help" || action === "-h") {
-    writeOut(LLM_HELP);
-    return;
-  }
-  const status = await gatewayProxyStatus({
-    paths: getPaths(deps),
-    env: deps.env,
-  });
-  const token = await adminToken(deps);
-  if (action === "list") {
-    const quotas = await listQuotas({
-      adminUrl: status.adminUrl,
-      token,
-      fetchImpl: deps.fetchImpl,
-    });
-    writeOut(JSON.stringify(quotas));
-    return;
-  }
-  if (action === "push-grok") {
-    const body = deps.grokUsage ? await deps.grokUsage() : grokUsageJson();
-    await pushGrokUsage({
-      adminUrl: status.adminUrl,
-      token,
-      body,
-      fetchImpl: deps.fetchImpl,
-    });
-    writeOut(JSON.stringify({ status: "recorded" }));
-    return;
-  }
-  throw new Error(
-    `Unknown llm quotas action "${action}". Expected list or push-grok.`,
-  );
-}
-
-function grokUsageJson(): string {
-  const result = Bun.spawnSync(["grok", "usage", "--json"], {
-    stdout: "pipe",
-    stderr: "pipe",
-    windowsHide: true,
-  });
-  const stdout = result.stdout.toString();
-  if (result.exitCode !== 0) {
-    const stderr = result.stderr.toString().trim();
-    throw new Error(
-      `grok usage --json exited ${String(result.exitCode)}: ${stderr || stdout.trim()}`,
-    );
-  }
-  return stdout;
-}
-
 export async function handleLlmCommand(
   subcommand: string | undefined,
   args: string[],
@@ -414,7 +346,7 @@ export async function handleLlmCommand(
     return;
   }
   if (subcommand === "quotas") {
-    await handleQuotas(args, deps);
+    await handleQuotas(args, deps, LLM_HELP);
     return;
   }
   throw new Error(

@@ -1,0 +1,99 @@
+import { resolveCredentialValues } from "#lib/credentials.ts";
+import { listQuotas, pushGrokUsage } from "#lib/llm/quotas.ts";
+import {
+  gatewayProxyStatus,
+  resolveGatewayProxyPaths,
+  type GatewayProxyPaths,
+} from "#lib/llm/proxy-env.ts";
+
+type QuotaCommandDeps = {
+  readonly paths?: GatewayProxyPaths | undefined;
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+  readonly platform?: NodeJS.Platform | undefined;
+  readonly fetchImpl?:
+    | ((input: string, init?: RequestInit) => Promise<Response>)
+    | undefined;
+  readonly stdout?: ((line: string) => void) | undefined;
+  readonly adminToken?: string | undefined;
+  readonly grokUsage?: (() => Promise<string>) | undefined;
+};
+
+function quotaPaths(deps: QuotaCommandDeps): GatewayProxyPaths {
+  return (
+    deps.paths ??
+    resolveGatewayProxyPaths({ platform: deps.platform, env: deps.env })
+  );
+}
+
+async function adminToken(deps: QuotaCommandDeps): Promise<string> {
+  if (deps.adminToken !== undefined && deps.adminToken.length > 0) {
+    return deps.adminToken;
+  }
+  const values = await resolveCredentialValues(["LLM_GATEWAY_ADMIN_TOKEN"]);
+  const token = values["LLM_GATEWAY_ADMIN_TOKEN"];
+  if (token === undefined || token.length === 0) {
+    throw new Error("LLM gateway admin token is empty.");
+  }
+  return token;
+}
+
+function writeStdout(line: string): void {
+  console.log(line);
+}
+
+function grokUsageJson(): string {
+  const result = Bun.spawnSync(["grok", "usage", "--json"], {
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
+  const stdout = result.stdout.toString();
+  if (result.exitCode !== 0) {
+    const stderr = result.stderr.toString().trim();
+    throw new Error(
+      `grok usage --json exited ${String(result.exitCode)}: ${stderr || stdout.trim()}`,
+    );
+  }
+  return stdout;
+}
+
+export async function handleQuotas(
+  args: readonly string[],
+  deps: QuotaCommandDeps,
+  helpText: string,
+): Promise<void> {
+  const action = args[0];
+  const writeOut = deps.stdout ?? writeStdout;
+  if (action === undefined || action === "--help" || action === "-h") {
+    writeOut(helpText);
+    return;
+  }
+  const status = await gatewayProxyStatus({
+    paths: quotaPaths(deps),
+    env: deps.env,
+  });
+  const token = await adminToken(deps);
+  if (action === "list") {
+    const quotas = await listQuotas({
+      adminUrl: status.adminUrl,
+      token,
+      fetchImpl: deps.fetchImpl,
+    });
+    writeOut(JSON.stringify(quotas));
+    return;
+  }
+  if (action === "push-grok") {
+    const body = deps.grokUsage ? await deps.grokUsage() : grokUsageJson();
+    await pushGrokUsage({
+      adminUrl: status.adminUrl,
+      token,
+      body,
+      fetchImpl: deps.fetchImpl,
+    });
+    writeOut(JSON.stringify({ status: "recorded" }));
+    return;
+  }
+  throw new Error(
+    `Unknown llm quotas action "${action}". Expected list or push-grok.`,
+  );
+}

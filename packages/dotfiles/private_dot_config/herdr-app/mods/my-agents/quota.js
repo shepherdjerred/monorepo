@@ -48,31 +48,25 @@ function durationOf(window) {
 }
 
 function herdrProvider(snapshot) {
-  switch (String(snapshot?.provider ?? "").toLowerCase()) {
-    case "anthropic":
-    case "claude":
-    case "claude-code":
-      return "claude-code";
-    case "openai":
-    case "codex":
-      return "codex";
-    case "google":
-    case "gemini":
-    case "antigravity":
-    case "agy":
-      return "antigravity";
-    case "xai":
-    case "grok":
-      return "grok";
-    case "moonshot":
-    case "kimi":
-      return "kimi";
-    case "meta":
-    case "muse":
-      return "muse";
-    default:
-      return null;
-  }
+  const provider = String(snapshot?.provider ?? "").toLowerCase();
+  if (
+    provider === "anthropic" ||
+    provider === "claude" ||
+    provider === "claude-code"
+  )
+    return "claude-code";
+  if (provider === "openai" || provider === "codex") return "codex";
+  if (
+    provider === "google" ||
+    provider === "gemini" ||
+    provider === "antigravity" ||
+    provider === "agy"
+  )
+    return "antigravity";
+  if (provider === "xai" || provider === "grok") return "grok";
+  if (provider === "moonshot" || provider === "kimi") return "kimi";
+  if (provider === "meta" || provider === "muse") return "muse";
+  return null;
 }
 
 function agyPool(window) {
@@ -132,7 +126,7 @@ export function exhaustedFromQuotas(snapshots) {
   const out = {};
   for (const snapshot of snapshots ?? []) {
     for (const group of groupsFor(snapshot)) {
-      if (!group.windows.length) continue;
+      if (group.windows.length === 0) continue;
       const limit = poolLimit(group.windows);
       if (limit) out[group.id] = limit;
     }
@@ -144,7 +138,7 @@ export function quotaCards(snapshots, names = {}) {
   const cards = [];
   for (const snapshot of snapshots ?? []) {
     for (const group of groupsFor(snapshot)) {
-      if (!group.windows.length) continue;
+      if (group.windows.length === 0) continue;
       const weekly = group.windows.find((w) => {
         const duration = durationOf(w);
         return duration === "weekly" || duration === "monthly";
