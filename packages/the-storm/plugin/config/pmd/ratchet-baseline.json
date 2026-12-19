@@ -767,6 +767,7 @@
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/domain/CombatClassifier.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/domain/ConnectionFunnel.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/domain/KickEvidence.java": 1,
+    "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/domain/KickExemptionConfig.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/domain/MovePacketGuard.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/domain/SessionLedger.java": 7,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/domain/WorldChanges.java": 1,

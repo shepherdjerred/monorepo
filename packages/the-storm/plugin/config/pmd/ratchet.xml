@@ -6,7 +6,8 @@
   package's scripts/pmd-ratchet.ts compares their XML reports with
   ratchet-baseline.json: a new (rule, file) pair or a higher count fails, and a
   lower count fails until the baseline is tightened with the script's update
-  flag. A rule moves into ruleset.xml once its baseline is empty.
+  flag. A count rises only through the script's allow-increase flag, whose baseline
+  diff is the approval surface. A rule moves into ruleset.xml once its baseline is empty.
 
   File length is not here: the root quality ratchet's file-length entry already
   pins every Java file over 500 lines.

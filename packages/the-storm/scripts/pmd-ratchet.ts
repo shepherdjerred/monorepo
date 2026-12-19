@@ -9,6 +9,10 @@
  * slack never stays behind for later code to grow into. `--update` refuses to
  * write while anything grew: the baseline may only fall.
  *
+ * A count rises only through `--update --allow-increase`, which writes the
+ * measured counts and prints every increase. The baseline diff is then the
+ * approval surface. `--allow-increase` without `--update` is an error.
+ *
  * A file PMD cannot analyse is recorded under the `ProcessingError` pseudo-rule,
  * so it can only leave the baseline, never join it.
  *
@@ -194,39 +198,84 @@ export async function measure(pluginDir: string): Promise<RatchetCounts> {
   return counts;
 }
 
-async function main(argv: readonly string[]): Promise<number> {
+export type Options = { update: boolean; allowIncrease: boolean };
+
+export function parseOptions(argv: readonly string[]): Options {
   const update = argv.includes("--update");
+  const allowIncrease = argv.includes("--allow-increase");
+  if (allowIncrease && !update) {
+    throw new Error("--allow-increase only applies together with --update.");
+  }
+  return { update, allowIncrease };
+}
+
+export type Outcome = {
+  exitCode: number;
+  write: boolean;
+  /** Printed to stderr, in order. */
+  messages: string[];
+};
+
+/** Decide whether the measured counts pass, fail, or replace the baseline. */
+export function decide(options: Options, comparison: Comparison): Outcome {
+  const { increases, decreases } = comparison;
+  if (increases.length > 0) {
+    if (options.update && options.allowIncrease) {
+      return {
+        exitCode: 0,
+        write: true,
+        messages: [
+          "PMD ratchet findings grew; --allow-increase writes them into the baseline for review:",
+          ...increases.map((change) => describe(change)),
+        ],
+      };
+    }
+    return {
+      exitCode: 1,
+      write: false,
+      messages: [
+        "PMD ratchet findings grew. Fix them; the baseline may only fall:",
+        ...increases.map((change) => describe(change)),
+      ],
+    };
+  }
+  if (decreases.length === 0) {
+    return { exitCode: 0, write: false, messages: [] };
+  }
+  if (options.update) {
+    return { exitCode: 0, write: true, messages: [] };
+  }
+  return {
+    exitCode: 1,
+    write: false,
+    messages: [
+      "PMD ratchet findings fell. Run `bun scripts/pmd-ratchet.ts --update` and commit the tighter baseline:",
+      ...decreases.map((change) => describe(change)),
+    ],
+  };
+}
+
+async function main(argv: readonly string[]): Promise<number> {
+  const options = parseOptions(argv);
   const pluginDir = path.resolve(import.meta.dir, "../plugin");
   const baselinePath = path.join(pluginDir, "config/pmd/ratchet-baseline.json");
   const baseline = parseBaseline(
     JSON.parse(await readFile(baselinePath, "utf8")),
   );
   const current = await measure(pluginDir);
-  const { increases, decreases } = compareCounts(baseline, current);
+  const comparison = compareCounts(baseline, current);
 
   process.stdout.write(`pmd-ratchet: ${totals(current)}\n`);
-  if (increases.length > 0) {
-    console.error(
-      "PMD ratchet findings grew. Fix them; the baseline may only fall:",
-    );
-    for (const change of increases) console.error(describe(change));
-    return 1;
-  }
-  if (decreases.length === 0) {
-    return 0;
-  }
-  if (update) {
+  const outcome = decide(options, comparison);
+  for (const message of outcome.messages) console.error(message);
+  if (outcome.write) {
     await writeFile(baselinePath, serializeBaseline(current));
+    const changed = comparison.increases.length + comparison.decreases.length;
     process.stdout.write(
-      `Tightened ${String(decreases.length)} entries in ${baselinePath}.\n`,
+      `Rewrote ${String(changed)} entries in ${baselinePath}.\n`,
     );
-    return 0;
   }
-  console.error(
-    "PMD ratchet findings fell. Run `bun scripts/pmd-ratchet.ts --update` and commit the tighter baseline:",
-  );
-  for (const change of decreases) console.error(describe(change));
-  return 1;
+  return outcome.exitCode;
 }
 
 if (import.meta.main) {

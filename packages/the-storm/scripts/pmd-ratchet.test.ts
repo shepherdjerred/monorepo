@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   addReport,
   compareCounts,
+  decide,
   parseBaseline,
+  parseOptions,
   PROCESSING_ERROR,
   serializeBaseline,
   type RatchetCounts,
@@ -134,5 +136,50 @@ describe("pmd ratchet", () => {
 
   it("rejects a baseline entry that is not a positive count", () => {
     expect(() => parseBaseline({ MethodLength: { [RUNNER]: 0 } })).toThrow();
+  });
+
+  describe("increase path", () => {
+    const grown = compareCounts(
+      baseline,
+      measure(
+        report({
+          [RUNNER]: [
+            "AvoidCatchingGenericException",
+            "AvoidCatchingGenericException",
+            "MethodLength",
+          ],
+          [SHOP]: ["MethodLength"],
+        }),
+      ),
+    );
+
+    it("fails an increase by default, even under --update", () => {
+      for (const argv of [[], ["--update"]]) {
+        const outcome = decide(parseOptions(argv), grown);
+        expect(outcome.exitCode).toBe(1);
+        expect(outcome.write).toBe(false);
+        expect(outcome.messages.join("\n")).toContain(
+          `MethodLength ${SHOP}: 0 -> 1`,
+        );
+      }
+    });
+
+    it("writes an increase under --update --allow-increase and names it", () => {
+      const outcome = decide(
+        parseOptions(["--update", "--allow-increase"]),
+        grown,
+      );
+      expect(outcome.exitCode).toBe(0);
+      expect(outcome.write).toBe(true);
+      expect(outcome.messages.join("\n")).toContain(
+        `MethodLength ${SHOP}: 0 -> 1`,
+      );
+    });
+
+    it("rejects --allow-increase without --update", () => {
+      expect(() => parseOptions(["--allow-increase"])).toThrow(
+        /--allow-increase only applies together with --update/u,
+      );
+    });
   });
 });

@@ -2106,8 +2106,11 @@ until the ledger or database can be reconciled.
   `lint` also runs one `pmdRatchet<SourceSet>` task per source set, and
   `lint:jvm` then runs `scripts/pmd-ratchet.ts`, which fails when a (rule,
   file) count rises above `plugin/config/pmd/ratchet-baseline.json` or falls
-  below it without `bun scripts/pmd-ratchet.ts --update`. Java files over 500
-  lines are held by the root quality ratchet instead.
+  below it without `bun scripts/pmd-ratchet.ts --update`. A count rises only
+  through `bun scripts/pmd-ratchet.ts --update --allow-increase`, which prints
+  each increase and writes it into the baseline, so the baseline diff is the
+  review surface. Java files over 500 lines are held by the root quality
+  ratchet instead.
 - ktfmt via Spotless formats every `*.gradle.kts` and the build-logic Kotlin;
   Kotlin build-script and Gradle warnings fail the build.
 - Expected failures return `Result`; exceptions mean a broken invariant.
