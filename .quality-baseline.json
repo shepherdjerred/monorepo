@@ -1468,8 +1468,6 @@
       "exempt packages/dotfiles:build": "legacy: unreviewed",
       "exempt packages/facet-protocol:build": "legacy: unreviewed",
       "exempt packages/facet-protocol:typecheck": "legacy: unreviewed",
-      "exempt packages/glitter:lint": "legacy: unreviewed",
-      "exempt packages/glitter:typecheck": "legacy: unreviewed",
       "exempt packages/hkctl:build": "legacy: unreviewed",
       "exempt packages/hkctl:test": "legacy: unreviewed",
       "exempt packages/hkctl:typecheck": "legacy: unreviewed",
@@ -1554,5 +1552,5 @@
       "off no-console @ *": "legacy: unreviewed"
     }
   },
-  "config-suppressions-unreviewed": 683
+  "config-suppressions-unreviewed": 681
 }
