@@ -44,6 +44,25 @@ selects exactly those under the workspace's Vitest root.
 extended steps. Every other workspace has only `ci` steps. The Storm's Paper,
 load and native client suites are `excludedSuites`, outside both tiers.
 
+## Store contract runners
+
+A store with an in-memory twin and a PostgreSQL implementation runs one
+contract, `describe<Store>Contract(label, make)` in `<store>.contract.ts`, in
+both tiers. The harness and the full convention are in the
+[`@shepherdjerred/test-postgres` README](https://github.com/shepherdjerred/monorepo/blob/main/packages/test-postgres/README.md).
+
+| File                                            | Tier       | `make`                                                 |
+| ----------------------------------------------- | ---------- | ------------------------------------------------------ |
+| `<store>.memory.contract.test.ts`               | `ci`       | `memoryStoreHarness(build)`                            |
+| `<store>.postgres.contract.integration.test.ts` | `extended` | `postgresStoreHarness({ packageRoot, prefix, build })` |
+| `<store>.contract-proof.test.ts`                | `ci`       | Wrong twins the contract must reject                   |
+
+A workspace whose `extended` step names files instead of selecting
+`.integration.test.ts` lists the PostgreSQL runner in that step's `args`.
+Each case title starts with one tag: `[order]`, `[unique]`, `[txn]`, `[case]`,
+`[time]` or `[page]`. `@shepherdjerred/experiments` (`ExperimentStore`) is the
+first store with a contract.
+
 ## Commands
 
 | Command                                                                      | Scope                                                                                                                                              |
