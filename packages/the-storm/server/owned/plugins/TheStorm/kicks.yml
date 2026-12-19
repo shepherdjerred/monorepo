@@ -1,6 +1,7 @@
-# The three vanilla kicks The Storm forgives. Every value is required.
-# Each forgiven kick counts on thestorm_kick_exemptions_total{cause} and is
-# logged once per incident as kick-exempted with the player's kick evidence.
+# The vanilla kicks The Storm forgives. Every value is required.
+# Each forgiven kick counts on thestorm_kick_exemptions_total{cause,exemption}
+# and is logged once per incident as kick-exempted with the player's kick
+# evidence. A floating kick that is not forgiven records exemptionDenied=<why>.
 #
 # A Bedrock (Geyser/Floodgate) player whose client is left floating after an
 # explosion knocks them back is not kicked for floating within this many
@@ -13,3 +14,33 @@ bedrockExplosionWindowMillis: 6000
 creativeSpamCeiling: 500
 # A burst ends once this many milliseconds pass without a spam kick.
 creativeSpamBurstGapMillis: 5000
+# Floating-too-long kicks forgiven for known players, whose laggy connections
+# trip vanilla's check. Each player has a token bucket: its size and hourly
+# refill are the tier rate for their vanilla play time (PLAY_ONE_MINUTE).
+# Below the first tier nothing is forgiven. One token covers one floating
+# episode: vanilla repeats the kick every tick until the client lands, and
+# repeats within incidentMillis of the first forgiven kick are free. A Grim
+# flag from a movementChecks check (matched like Grim's punishment groups,
+# case-insensitively anywhere in the check name) stops forgiveness and empties
+# the bucket for movementFindingCooldownMinutes; it refills from the end of
+# the cooldown. Buckets and cooldowns survive quitting and rejoining until the
+# server restarts. The Bedrock explosion rule above is checked first and
+# spends no token.
+trustedFloating:
+  tiers:
+    - afterHours: 2
+      perHour: 1
+    - afterHours: 10
+      perHour: 2
+    - afterHours: 20
+      perHour: 3
+  # The hard cap; no tier may exceed it, and it may not exceed 3.
+  maxPerHour: 3
+  incidentMillis: 5000
+  movementFindingCooldownMinutes: 60
+  movementChecks:
+    - Simulation
+    - GroundSpoof
+    - Timer
+    - Phase
+    - NoFall

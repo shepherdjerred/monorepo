@@ -9,12 +9,14 @@ import com.shepherdjerred.thestorm.stats.domain.KickExemptions;
 import com.shepherdjerred.thestorm.stats.domain.Platform;
 import com.shepherdjerred.thestorm.stats.domain.WorldClassifier;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import net.kyori.adventure.text.TranslatableComponent;
+import org.bukkit.Statistic;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -27,9 +29,10 @@ import org.bukkit.inventory.view.BeaconView;
 import org.slf4j.Logger;
 
 /**
- * Cancels the three vanilla kicks {@link KickExemptions} forgives, counts each one on {@value
- * #EXEMPTIONS}, adds it to the player's kick evidence, and logs each incident once with that
- * evidence. Every other kick is left alone.
+ * Cancels the vanilla kicks {@link KickExemptions} forgives, counts each one on {@value
+ * #EXEMPTIONS} by kick cause and exemption, adds it to the player's kick evidence, and logs each
+ * incident once with that evidence. A floating kick it does not forgive gets an {@code
+ * exemptionDenied} evidence entry saying why. Every other kick is left alone.
  */
 public final class KickExemptionListener implements Listener {
 
@@ -37,6 +40,8 @@ public final class KickExemptionListener implements Listener {
 
   /** The reason vanilla gives when it rejects a beacon packet; no other ILLEGAL_ACTION uses it. */
   static final String BEACON_KICK_KEY = "multiplayer.disconnect.generic";
+
+  private static final long MILLIS_PER_TICK = 50L;
 
   private final KickExemptions exemptions;
   private final KickEvidenceTracker evidence;
@@ -55,7 +60,9 @@ public final class KickExemptionListener implements Listener {
         sinks
             .metrics()
             .counter(
-                EXEMPTIONS, "Vanilla kicks of human players the server forgave.", List.of("cause"));
+                EXEMPTIONS,
+                "Vanilla kicks of human players the server forgave.",
+                List.of("cause", "exemption"));
     this.time = time;
     this.logger = sinks.logger();
   }
@@ -93,7 +100,7 @@ public final class KickExemptionListener implements Listener {
     var now = time.instant();
     Optional<KickExemptions.Decision> decision =
         switch (event.getCause()) {
-          case FLYING_PLAYER -> exemptions.floating(player.getUniqueId(), platform(player), now);
+          case FLYING_PLAYER -> floating(player, now);
           case SPAM ->
               exemptions.spam(
                   player.getUniqueId(),
@@ -108,7 +115,7 @@ public final class KickExemptionListener implements Listener {
     var forgiven = decision.orElseThrow();
     event.setCancelled(true);
     var cause = event.getCause().name().toLowerCase(Locale.ROOT);
-    counter.increment(cause);
+    counter.increment(cause, forgiven.reason().wire());
     if (forgiven.firstOfIncident()) {
       var found = evidence.snapshot(player.getUniqueId());
       logger.info(
@@ -124,6 +131,24 @@ public final class KickExemptionListener implements Listener {
     }
     evidence.recordExemption(
         player.getUniqueId(), forgiven.reason().wire() + " " + forgiven.detail());
+  }
+
+  private Optional<KickExemptions.Decision> floating(Player player, Instant now) {
+    var verdict =
+        exemptions.floating(player.getUniqueId(), platform(player), playtime(player), now);
+    return switch (verdict) {
+      case KickExemptions.FloatingVerdict.Forgiven forgiven -> Optional.of(forgiven.decision());
+      case KickExemptions.FloatingVerdict.Denied denied -> {
+        evidence.recordExemptionDenied(player.getUniqueId(), denied.denial().wire());
+        yield Optional.empty();
+      }
+    };
+  }
+
+  /** Vanilla's play-time statistic, which counts ticks despite its name. */
+  private static Duration playtime(Player player) {
+    var ticks = player.getStatistic(Statistic.PLAY_ONE_MINUTE);
+    return Duration.ofMillis(ticks * MILLIS_PER_TICK);
   }
 
   private static Optional<KickExemptions.Decision> beaconKick(PlayerKickEvent event) {
