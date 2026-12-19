@@ -12,9 +12,9 @@ import (
 )
 
 type ResourceAPI interface {
-	UID(context.Context, Record) (string, error)
-	Delete(context.Context, Record) error
-	Completed(context.Context, Record) error
+	UID(context.Context, *Record) (string, error)
+	Delete(context.Context, *Record) error
+	Completed(context.Context, *Record) error
 }
 type ownedBackend struct {
 	backend.Backend
@@ -27,31 +27,32 @@ type ownedBackend struct {
 }
 
 func (b *ownedBackend) reserve(ctx context.Context) error {
-	for _, r := range b.plan.resources(b.hash) {
-		uid, err := b.api.UID(ctx, r)
+	resources := b.plan.resources(b.hash)
+	for i := range resources {
+		uid, err := b.api.UID(ctx, &resources[i])
 		if err != nil {
-			return err
+			return fmt.Errorf("read %s: %w", resources[i].key(), err)
 		}
 		if uid != "" {
-			return fmt.Errorf("resource already exists: %s", key(r))
+			return fmt.Errorf("resource already exists: %s", resources[i].key())
 		}
 	}
 	for _, name := range b.plan.caches() {
 		r := Record{"pms-resource", 1, b.plan.RequestID, b.hash, "persistentvolumeclaims", name, "", "shared"}
-		uid, err := b.api.UID(ctx, r)
+		uid, err := b.api.UID(ctx, &r)
 		if err != nil {
-			return err
+			return fmt.Errorf("read shared cache %s: %w", name, err)
 		}
 		if uid == "" {
 			return errors.New("required shared cache missing")
 		}
 		r.UID = uid
-		if err = b.ledger.append(r); err != nil {
+		if err := b.ledger.append(&r); err != nil {
 			return err
 		}
 	}
-	for _, r := range b.plan.resources(b.hash) {
-		if err := b.ledger.append(r); err != nil {
+	for i := range resources {
+		if err := b.ledger.append(&resources[i]); err != nil {
 			return err
 		}
 	}
@@ -67,12 +68,12 @@ func (b *ownedBackend) capture(ctx context.Context, resources []Record, createEr
 	defer b.mu.Unlock()
 	var errs []error
 	for _, expected := range resources {
-		r := b.ledger.records[key(expected)]
+		r := b.ledger.records[expected.key()]
 		if r.State != "intent" {
 			errs = append(errs, errors.New("create without original intent"))
 			continue
 		}
-		uid, err := b.api.UID(ctx, r)
+		uid, err := b.api.UID(ctx, &r)
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -84,9 +85,12 @@ func (b *ownedBackend) capture(ctx context.Context, resources []Record, createEr
 			continue
 		}
 		r.State, r.UID = "owned", uid
-		errs = append(errs, b.ledger.append(r))
+		errs = append(errs, b.ledger.append(&r))
 	}
-	return errors.Join(append(errs, createErr)...)
+	if err := errors.Join(append(errs, createErr)...); err != nil {
+		return fmt.Errorf("capture created resources: %w", err)
+	}
+	return nil
 }
 
 func (b *ownedBackend) SetupWorkflow(ctx context.Context, config *backend.Config, task string) error {
@@ -118,29 +122,29 @@ func (b *ownedBackend) StartStep(ctx context.Context, step *backend.Step, task s
 func (b *ownedBackend) WaitStep(ctx context.Context, step *backend.Step, task string) (*backend.State, error) {
 	state, err := b.Backend.WaitStep(ctx, step, task)
 	if err != nil {
-		return state, err
+		return state, fmt.Errorf("wait for step %s: %w", step.Name, err)
 	}
 	// Upstream reports a disappeared pod as success. Require this owned pod's real terminal state.
 	b.mu.Lock()
 	r := b.ledger.records["pods/wp-"+step.UUID]
 	b.mu.Unlock()
-	if err = b.api.Completed(ctx, r); err != nil {
-		return state, err
+	if err := b.api.Completed(ctx, &r); err != nil {
+		return state, fmt.Errorf("verify step %s: %w", step.Name, err)
 	}
 	return state, nil
 }
 
-func (b *ownedBackend) remove(ctx context.Context, expected Record) error {
-	r, ok := b.ledger.records[key(expected)]
+func (b *ownedBackend) remove(ctx context.Context, expected *Record) error {
+	r, ok := b.ledger.records[expected.key()]
 	if !ok {
 		return errors.New("missing cleanup intent")
 	}
 	if r.RequestID != b.plan.RequestID || r.PlanSHA256 != b.hash || r.State == "shared" {
 		return errors.New("foreign cleanup record")
 	}
-	uid, err := b.api.UID(ctx, r)
+	uid, err := b.api.UID(ctx, &r)
 	if err != nil {
-		return err
+		return fmt.Errorf("read %s: %w", r.key(), err)
 	}
 	if r.State == "absent" {
 		if uid != "" {
@@ -148,16 +152,26 @@ func (b *ownedBackend) remove(ctx context.Context, expected Record) error {
 		}
 		return nil
 	}
-	if uid != "" {
-		if r.State != "owned" || r.UID == "" || uid != r.UID {
-			return fmt.Errorf("unresolved or changed UID: %s", key(r))
-		}
-		if err = b.api.Delete(ctx, r); err != nil {
-			return err
-		}
+	if err := b.deleteOwned(ctx, &r, uid); err != nil {
+		return err
 	}
 	r.State = "absent"
-	return b.ledger.append(r)
+	return b.ledger.append(&r)
+}
+
+// deleteOwned deletes a live resource only when it carries the UID the ledger
+// recorded as owned; an absent resource (empty uid) needs no deletion.
+func (b *ownedBackend) deleteOwned(ctx context.Context, r *Record, uid string) error {
+	if uid == "" {
+		return nil
+	}
+	if r.State != "owned" || r.UID == "" || uid != r.UID {
+		return fmt.Errorf("unresolved or changed UID: %s", r.key())
+	}
+	if err := b.api.Delete(ctx, r); err != nil {
+		return fmt.Errorf("delete %s: %w", r.key(), err)
+	}
+	return nil
 }
 
 func (b *ownedBackend) DestroyStep(ctx context.Context, step *backend.Step, task string) error {
@@ -167,7 +181,7 @@ func (b *ownedBackend) DestroyStep(ctx context.Context, step *backend.Step, task
 		return errors.New("wrong cleanup task")
 	}
 	r := Record{Resource: "pods", Name: "wp-" + step.UUID}
-	err := b.remove(ctx, r)
+	err := b.remove(ctx, &r)
 	b.cleanupErr = errors.Join(b.cleanupErr, err)
 	return err
 }
@@ -186,17 +200,17 @@ func (b *ownedBackend) DestroyWorkflow(ctx context.Context, _ *backend.Config, t
 	}
 	var podErr, otherErr error
 	resources := b.plan.resources(b.hash)
-	for _, r := range resources[:len(b.plan.Steps)] {
-		podErr = errors.Join(podErr, b.remove(ctx, r))
+	for i := range resources[:len(b.plan.Steps)] {
+		podErr = errors.Join(podErr, b.remove(ctx, &resources[i]))
 	}
-	otherErr = errors.Join(otherErr, b.remove(ctx, resources[len(b.plan.Steps)]))
+	otherErr = errors.Join(otherErr, b.remove(ctx, &resources[len(b.plan.Steps)]))
 	// A workspace is not deleted until every owned pod is confirmed absent.
 	if podErr == nil {
-		otherErr = errors.Join(otherErr, b.remove(ctx, resources[len(b.plan.Steps)+1]))
+		otherErr = errors.Join(otherErr, b.remove(ctx, &resources[len(b.plan.Steps)+1]))
 	}
 	for _, r := range b.ledger.records {
 		if r.State == "shared" {
-			uid, err := b.api.UID(ctx, r)
+			uid, err := b.api.UID(ctx, &r)
 			otherErr = errors.Join(otherErr, err)
 			if uid != r.UID {
 				otherErr = errors.Join(otherErr, fmt.Errorf("shared cache UID changed: %s", r.Name))
@@ -205,13 +219,16 @@ func (b *ownedBackend) DestroyWorkflow(ctx context.Context, _ *backend.Config, t
 	}
 	err := errors.Join(podErr, otherErr)
 	b.cleanupErr = errors.Join(b.cleanupErr, err)
-	return err
+	if err != nil {
+		return fmt.Errorf("destroy workflow %s: %w", task, err)
+	}
+	return nil
 }
 
 func (b *ownedBackend) validateLedger() error {
 	expected := map[string]bool{}
 	for _, r := range b.plan.resources(b.hash) {
-		expected[key(r)] = false
+		expected[r.key()] = false
 	}
 	for _, name := range b.plan.caches() {
 		expected["persistentvolumeclaims/"+name] = true

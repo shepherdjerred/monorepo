@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	errorsgo "github.com/shepherdjerred/monorepo/packages/errors-go"
 )
 
 type transportFunc func(*http.Request) (*http.Response, error)
@@ -23,7 +25,21 @@ func TestMissingOrInvalidDSNDoesNotSend(t *testing.T) {
 	defer func() { client = old }()
 	for _, dsn := range []string{"", "not-a-dsn", "http://publickey:password@errors.test/46", "http://publickey@errors.test/not-a-project", "http://publickey@errors.test/46?extra=1"} {
 		t.Setenv("BUGSINK_DSN", dsn)
-		send("object.get")
+		if err := send("object.get"); !errors.Is(err, errorsgo.ErrInvalidDSN) {
+			t.Errorf("DSN %q: expected ErrInvalidDSN, got %v", dsn, err)
+		}
+	}
+}
+
+func TestRejectedReportIsAnError(t *testing.T) {
+	t.Setenv("BUGSINK_DSN", "http://publickey@errors.test/46")
+	old := client
+	client = &http.Client{Transport: transportFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusInternalServerError, Body: io.NopCloser(strings.NewReader("{}")), Header: make(http.Header)}, nil
+	})}
+	defer func() { client = old }()
+	if err := send("object.get"); !errors.Is(err, errorsgo.ErrEnvelopeRejected) {
+		t.Fatalf("expected ErrEnvelopeRejected, got %v", err)
 	}
 }
 

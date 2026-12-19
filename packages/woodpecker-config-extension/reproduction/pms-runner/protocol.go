@@ -57,7 +57,7 @@ func digest(b []byte) string { sum := sha256.Sum256(b); return hex.EncodeToStrin
 func decode(b []byte, into any) error {
 	result, err := gojsonschema.Validate(gojsonschema.NewBytesLoader(protocolSchema), gojsonschema.NewBytesLoader(b))
 	if err != nil {
-		return err
+		return fmt.Errorf("validate PMS protocol: %w", err)
 	}
 	if !result.Valid() {
 		return fmt.Errorf("invalid PMS protocol: %v", result.Errors())
@@ -73,38 +73,60 @@ func decode(b []byte, into any) error {
 	return nil
 }
 
-func loadPlan(path, yamlPath string) (Plan, []byte, string, error) {
-	var p Plan
-	b, err := os.ReadFile(path)
+// openArtifacts opens the one operator artifact directory that holds the
+// plan, YAML and ledger. Every later read and write goes through the returned
+// root, so neither a name nor a symlink can reach outside that directory.
+func openArtifacts(planPath, yamlPath, ledgerPath string) (*os.Root, error) {
+	dir := filepath.Dir(planPath)
+	if filepath.Dir(yamlPath) != dir || filepath.Dir(ledgerPath) != dir {
+		return nil, errors.New("plan, YAML and ledger must share one artifact directory")
+	}
+	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return p, nil, "", err
+		return nil, fmt.Errorf("open artifact directory: %w", err)
+	}
+	return root, nil
+}
+
+// loadedPlan is a validated plan with its exact YAML and the plan file digest.
+type loadedPlan struct {
+	plan Plan
+	yaml []byte
+	hash string
+}
+
+func loadPlan(root *os.Root, planName, yamlName string) (loadedPlan, error) {
+	var p Plan
+	b, err := root.ReadFile(planName)
+	if err != nil {
+		return loadedPlan{}, fmt.Errorf("read plan: %w", err)
 	}
 	if len(b) > 1<<20 {
-		return p, nil, "", errors.New("oversized plan")
+		return loadedPlan{}, errors.New("oversized plan")
 	}
-	if err = decode(b, &p); err != nil {
-		return p, nil, "", err
+	if err := decode(b, &p); err != nil {
+		return loadedPlan{}, err
 	}
-	y, err := os.ReadFile(yamlPath)
+	y, err := root.ReadFile(yamlName)
 	if err != nil {
-		return p, nil, "", err
+		return loadedPlan{}, fmt.Errorf("read YAML: %w", err)
 	}
 	if len(y) > 1<<20 || digest(y) != p.YAMLSHA256 {
-		return p, nil, "", errors.New("YAML digest mismatch")
+		return loadedPlan{}, errors.New("YAML digest mismatch")
 	}
 	for i, name := range []string{"clear-golden", "clone", "finalize-clone", "media-pms-wire", "media-pms-native"} {
 		if p.Steps[i].Name != name || p.Steps[i].UUID != fmt.Sprintf("%s-%d", p.RequestID, i) {
-			return p, nil, "", errors.New("step identity/order mismatch")
+			return loadedPlan{}, errors.New("step identity/order mismatch")
 		}
 	}
-	return p, y, digest(b), nil
+	return loadedPlan{plan: p, yaml: y, hash: digest(b)}, nil
 }
 
-func (p Plan) resources(hash string) []Record {
+func (p *Plan) resources(hash string) []Record {
 	makeRecord := func(resource, name string) Record {
 		return Record{"pms-resource", 1, p.RequestID, hash, resource, name, "", "intent"}
 	}
-	result := []Record{}
+	result := make([]Record, 0, len(p.Steps)+2)
 	for _, step := range p.Steps {
 		result = append(result, makeRecord("pods", "wp-"+step.UUID))
 	}
@@ -112,7 +134,7 @@ func (p Plan) resources(hash string) []Record {
 	return result
 }
 
-func (p Plan) caches() []string {
+func (p *Plan) caches() []string {
 	var result []string
 	for _, step := range p.Steps {
 		for _, volume := range step.Volumes {
@@ -128,83 +150,133 @@ type Ledger struct {
 	records map[string]Record
 }
 
-func key(r Record) string { return r.Resource + "/" + r.Name }
-func openLedger(path string, resume bool) (*Ledger, error) {
+func (r *Record) key() string { return r.Resource + "/" + r.Name }
+
+// openLedger opens the ledger named in root: a new exclusive file, or with
+// resume the existing one, replayed through the ownership transitions.
+func openLedger(root *os.Root, name string, resume bool) (*Ledger, error) {
 	flags := os.O_RDWR | os.O_APPEND
 	if !resume {
 		flags |= os.O_CREATE | os.O_EXCL
 	}
-	f, err := os.OpenFile(path, flags, 0o600)
+	f, err := root.OpenFile(name, flags, 0o600)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open ledger: %w", err)
 	}
 	l := &Ledger{f, map[string]Record{}}
 	if resume {
-		s := bufio.NewScanner(f)
-		s.Buffer(make([]byte, 4096), 1<<20)
-		for s.Scan() {
-			var r Record
-			if err = decode(s.Bytes(), &r); err != nil {
-				break
-			}
-			if err = l.transition(r); err != nil {
-				break
-			}
-		}
-		err = errors.Join(err, s.Err())
+		err = l.replay()
 	}
 	if err == nil {
-		var dir *os.File
-		dir, err = os.Open(filepath.Dir(path))
-		if err == nil {
-			err = errors.Join(dir.Sync(), dir.Close())
-		}
+		err = syncDirectory(root)
 	}
 	if err != nil {
-		return nil, errors.Join(err, f.Close())
+		return nil, fmt.Errorf("open ledger: %w", errors.Join(err, f.Close()))
 	}
 	return l, nil
 }
 
-func (l *Ledger) transition(r Record) error {
-	old, exists := l.records[key(r)]
-	if exists && (r.RequestID != old.RequestID || r.PlanSHA256 != old.PlanSHA256 || (old.UID != "" && r.UID != old.UID) || old.State == "shared" || old.State == "absent" || (old.State == "owned" && r.State != "absent")) {
-		return errors.New("invalid ownership transition")
+func (l *Ledger) replay() error {
+	s := bufio.NewScanner(l.file)
+	s.Buffer(make([]byte, 4096), 1<<20)
+	var err error
+	for s.Scan() {
+		var r Record
+		if err = decode(s.Bytes(), &r); err != nil {
+			break
+		}
+		if err = l.transition(&r); err != nil {
+			break
+		}
 	}
-	if exists && old.State == "intent" && r.State != "owned" && r.State != "absent" {
-		return errors.New("intent can only be resolved once")
+	if err := errors.Join(err, s.Err()); err != nil {
+		return fmt.Errorf("replay ledger: %w", err)
 	}
-	if !exists && r.State != "intent" && r.State != "shared" {
+	return nil
+}
+
+// syncDirectory makes a newly created ledger's directory entry durable.
+func syncDirectory(root *os.Root) error {
+	dir, err := root.Open(".")
+	if err != nil {
+		return fmt.Errorf("open artifact directory: %w", err)
+	}
+	if err := errors.Join(dir.Sync(), dir.Close()); err != nil {
+		return fmt.Errorf("sync artifact directory: %w", err)
+	}
+	return nil
+}
+
+func (l *Ledger) transition(r *Record) error {
+	old, exists := l.records[r.key()]
+	if exists {
+		if err := resolveTransition(&old, r); err != nil {
+			return err
+		}
+	} else if r.State != "intent" && r.State != "shared" {
 		return errors.New("missing durable resource intent")
 	}
 	if (r.State == "owned" || r.State == "shared") && r.UID == "" {
 		return errors.New("missing resource UID")
 	}
-	l.records[key(r)] = r
+	l.records[r.key()] = *r
 	return nil
 }
 
-func (l *Ledger) append(r Record) error {
+// resolveTransition checks that r may follow the recorded state old: the same
+// request and plan, the same UID once one is known, and only intent to owned
+// or absent, or owned to absent.
+func resolveTransition(old, r *Record) error {
+	if !sameOwnership(old, r) || !leavesState(old, r) {
+		return errors.New("invalid ownership transition")
+	}
+	if old.State == "intent" && r.State != "owned" && r.State != "absent" {
+		return errors.New("intent can only be resolved once")
+	}
+	return nil
+}
+
+// sameOwnership reports whether r keeps old's request, plan and known UID.
+func sameOwnership(old, r *Record) bool {
+	return r.RequestID == old.RequestID && r.PlanSHA256 == old.PlanSHA256 && (old.UID == "" || r.UID == old.UID)
+}
+
+// leavesState reports whether old's state may change at all: shared and
+// absent are final, and owned may only become absent.
+func leavesState(old, r *Record) bool {
+	return old.State != "shared" && old.State != "absent" && (old.State != "owned" || r.State == "absent")
+}
+
+func (l *Ledger) append(r *Record) error {
 	b, err := json.Marshal(r)
 	if err != nil {
 		return err
 	}
-	if err = decode(b, new(Record)); err != nil {
+	if err := decode(b, new(Record)); err != nil {
 		return err
 	}
-	before, existed := l.records[key(r)]
-	if err = l.transition(r); err != nil {
+	before, existed := l.records[r.key()]
+	if err := l.transition(r); err != nil {
 		return err
 	}
-	if _, err = l.file.Write(append(b, '\n')); err == nil {
-		err = l.file.Sync()
-	}
-	if err != nil {
+	if err := l.persist(b); err != nil {
 		if existed {
-			l.records[key(r)] = before
+			l.records[r.key()] = before
 		} else {
-			delete(l.records, key(r))
+			delete(l.records, r.key())
 		}
+		return err
 	}
-	return err
+	return nil
+}
+
+// persist appends one encoded record and fsyncs it before ownership proceeds.
+func (l *Ledger) persist(b []byte) error {
+	if _, err := l.file.Write(append(b, '\n')); err != nil {
+		return fmt.Errorf("write ledger: %w", err)
+	}
+	if err := l.file.Sync(); err != nil {
+		return fmt.Errorf("sync ledger: %w", err)
+	}
+	return nil
 }

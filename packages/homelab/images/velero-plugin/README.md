@@ -17,7 +17,9 @@ provider messages, object names, request data, or credentials. Ordinary
 reports are asynchronous and bounded; a panic gets a two-second bounded
 attempt before it is rethrown. At shutdown the plugin waits at most three
 seconds for queued reports; reports beyond the concurrency limit are dropped.
-Errors does not change backup outcomes.
+Errors does not change backup outcomes. A report that fails to send, or that
+the Errors endpoint answers with a non-2xx status, is logged on the plugin's
+stderr with its operation name.
 
 S3 restores freeze the object size and ETag before sending bytes. A mid-body
 unexpected EOF or connection reset can reopen that same conditional object at

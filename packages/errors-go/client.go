@@ -5,8 +5,10 @@ package errorsgo
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,10 +16,13 @@ import (
 	"strings"
 )
 
-var projectIDPattern = regexp.MustCompile(`^[0-9]+$`)
+var projectIDPattern = regexp.MustCompile(`^\d+$`)
 
 // ErrInvalidDSN indicates a malformed Errors DSN.
 var ErrInvalidDSN = errors.New("invalid errors DSN")
+
+// ErrEnvelopeRejected indicates the Errors endpoint answered with a non-2xx status.
+var ErrEnvelopeRejected = errors.New("errors envelope rejected")
 
 // ParsedDSN holds validated components of a Sentry-compatible Errors DSN.
 type ParsedDSN struct {
@@ -45,10 +50,7 @@ func ResolveDSNWith(lookup func(string) string) string {
 // ParseDSN strictly parses and validates a Sentry-compatible Errors DSN.
 func ParseDSN(raw string) (ParsedDSN, error) {
 	dsn, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || dsn == nil || (dsn.Scheme != "http" && dsn.Scheme != "https") || dsn.Host == "" || dsn.User == nil || dsn.User.Username() == "" {
-		return ParsedDSN{}, ErrInvalidDSN
-	}
-	if _, hasPassword := dsn.User.Password(); hasPassword || dsn.RawQuery != "" || dsn.Fragment != "" {
+	if err != nil || !hasPublicKeyOnly(dsn) {
 		return ParsedDSN{}, ErrInvalidDSN
 	}
 	projectID := strings.TrimPrefix(dsn.Path, "/")
@@ -66,13 +68,25 @@ func ParseDSN(raw string) (ParsedDSN, error) {
 	}, nil
 }
 
+// hasPublicKeyOnly reports whether dsn is an absolute HTTP(S) URL carrying a
+// public key and no password, query or fragment.
+func hasPublicKeyOnly(dsn *url.URL) bool {
+	if dsn == nil || (dsn.Scheme != "http" && dsn.Scheme != "https") || dsn.Host == "" || dsn.User == nil || dsn.User.Username() == "" {
+		return false
+	}
+	_, hasPassword := dsn.User.Password()
+	return !hasPassword && dsn.RawQuery == "" && dsn.Fragment == ""
+}
+
 // FormatEnvelope wraps a serialized event JSON object in a minimal Sentry envelope.
 func FormatEnvelope(eventJSON []byte) []byte {
 	return append([]byte("{}\n{\"type\":\"event\"}\n"), eventJSON...)
 }
 
 // SendMessage posts a fixed, privacy-safe message event to the parsed Errors DSN.
-func SendMessage(httpClient *http.Client, rawDSN, message, environment string) error {
+// A transport failure or a non-2xx response is an error; the latter wraps
+// ErrEnvelopeRejected.
+func SendMessage(ctx context.Context, httpClient *http.Client, rawDSN, message, environment string) error {
 	parsed, err := ParseDSN(rawDSN)
 	if err != nil {
 		return err
@@ -90,16 +104,22 @@ func SendMessage(httpClient *http.Client, rawDSN, message, environment string) e
 		return err
 	}
 	payload := FormatEnvelope(event)
-	req, err := http.NewRequest(http.MethodPost, parsed.EnvelopeURL, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, parsed.EnvelopeURL, bytes.NewReader(payload))
 	if err != nil {
-		return err
+		return fmt.Errorf("build errors envelope request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-sentry-envelope")
 	req.Header.Set("X-Sentry-Auth", "Sentry sentry_version=7, sentry_key="+parsed.PublicKey)
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return err
+		return fmt.Errorf("send errors envelope: %w", err)
 	}
-	_ = resp.Body.Close()
+	closeErr := resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return fmt.Errorf("%w: HTTP %d", ErrEnvelopeRejected, resp.StatusCode)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("close errors response body: %w", closeErr)
+	}
 	return nil
 }

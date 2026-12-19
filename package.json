@@ -144,6 +144,7 @@
     "packages/docs/wiki",
     "packages/dotfiles",
     "packages/errors",
+    "packages/errors-go",
     "packages/experiments",
     "packages/feature-flags",
     "packages/feeds",
