@@ -288,15 +288,16 @@ flowchart TB
 
 Required environment variables by component:
 
-| Variable         | Component | Required               |
-| ---------------- | --------- | ---------------------- |
-| `DISCORD_TOKEN`  | Backend   | Yes                    |
-| `APPLICATION_ID` | Backend   | Yes                    |
-| `RIOT_API_KEY`   | Backend   | Yes                    |
-| `DATABASE_URL`   | Backend   | Yes                    |
-| `OPENAI_API_KEY` | Backend   | No (disables AI)       |
-| `S3_BUCKET_NAME` | Backend   | No (disables storage)  |
-| `BUGSINK_DSN`    | Backend   | No (disables tracking) |
+| Variable                                  | Component | Required                                 |
+| ----------------------------------------- | --------- | ---------------------------------------- |
+| `DISCORD_TOKEN`                           | Backend   | Yes                                      |
+| `APPLICATION_ID`                          | Backend   | Yes                                      |
+| `RIOT_API_KEY`                            | Backend   | Yes                                      |
+| `DATABASE_URL`                            | Backend   | Yes                                      |
+| `LLM_GATEWAY_URL` + `LLM_GATEWAY_API_KEY` | Backend   | No (AI needs these or `OPENAI_API_KEY`)  |
+| `OPENAI_API_KEY`                          | Backend   | No (direct fallback without the gateway) |
+| `S3_BUCKET_NAME`                          | Backend   | No (disables storage)                    |
+| `BUGSINK_DSN`                             | Backend   | No (disables tracking)                   |
 
 ## Next Steps
 

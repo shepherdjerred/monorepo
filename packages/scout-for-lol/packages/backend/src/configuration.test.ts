@@ -1,5 +1,6 @@
 import { describe, test, expect, afterEach } from "vitest";
 import configuration, {
+  canReachOpenAi,
   parseOperationsTokenDigest,
   parseProductAnalyticsConfiguration,
   parseVoiceAssistantConfiguration,
@@ -302,6 +303,27 @@ describe("report DuckDB configuration", () => {
     expect(configuration.reportDuckDbMemoryLimit).toBe("3GB");
     expect(configuration.reportDuckDbTempDir).toBe("/scratch/duckdb");
     expect(configuration.reportDuckDbMaxTempSize).toBe("7GiB");
+  });
+});
+
+describe("canReachOpenAi", () => {
+  test("a gateway virtual key alone configures inference", () => {
+    expect(
+      canReachOpenAi({
+        gateway: { url: "http://llm-gateway.test:7480", apiKey: "vk" },
+      }),
+    ).toBe(true);
+  });
+
+  test("a direct OpenAI key still configures inference without a gateway", () => {
+    expect(canReachOpenAi({ openai: { apiKey: "sk-test" } })).toBe(true);
+  });
+
+  test("Anthropic credentials alone do not reach Scout's OpenAI models", () => {
+    expect(canReachOpenAi({ anthropic: { kind: "apiKey", apiKey: "k" } })).toBe(
+      false,
+    );
+    expect(canReachOpenAi({})).toBe(false);
   });
 });
 
