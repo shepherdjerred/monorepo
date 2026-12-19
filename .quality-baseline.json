@@ -471,6 +471,18 @@
       "allowlist regex ^sjw_[A-Za-z0-9]+$": "public first-party browser write tokens embedded in static HTML",
       "allowlist regex ^xdstbl5gobpao35rjprlp3hzgi$": "public 1Password item reference for the Storm production release"
     },
+    ".golangci.yml": {
+      "exclusion cyclop path=_test\\.go$": "carried over unchanged from both providers' configs when #6547 merged them: complexity, nesting, error-wrapping and style caps gate production code, while table-driven tests keep their setup inline; review in D-G3",
+      "exclusion gocognit path=_test\\.go$": "carried over unchanged from both providers' configs when #6547 merged them: complexity, nesting, error-wrapping and style caps gate production code, while table-driven tests keep their setup inline; review in D-G3",
+      "exclusion gocritic path=_test\\.go$": "carried over unchanged from both providers' configs when #6547 merged them: complexity, nesting, error-wrapping and style caps gate production code, while table-driven tests keep their setup inline; review in D-G3",
+      "exclusion gocritic path=internal/(provider|resources)/ text=hugeParam": "the Terraform plugin framework imposes method signatures with large value receivers and unused receiver names",
+      "exclusion gosec path=^packages/terraform-provider-apple/ text=G204": "the Apple provider runs the operator-configured asc binary by design; asuswrt runs no subprocess and keeps G204 on",
+      "exclusion gosec path=^packages/terraform-provider-apple/.*_test\\.go$": "carried over unchanged from the Apple provider's config when #6547 merged the providers' configs: its tests have always run without gosec; review in D-G3",
+      "exclusion nestif path=_test\\.go$": "carried over unchanged from both providers' configs when #6547 merged them: complexity, nesting, error-wrapping and style caps gate production code, while table-driven tests keep their setup inline; review in D-G3",
+      "exclusion revive path=internal/(provider|resources)/ text=unused-receiver": "the Terraform plugin framework imposes method signatures with large value receivers and unused receiver names",
+      "exclusion wrapcheck path=_test\\.go$": "carried over unchanged from both providers' configs when #6547 merged them: complexity, nesting, error-wrapping and style caps gate production code, while table-driven tests keep their setup inline; review in D-G3",
+      "exclusion-preset comments": "golangci's comments preset drops doc-comment requirements on exported identifiers; both providers' configs used it before #6547 merged them, and their internal packages are not a public API"
+    },
     ".hadolint.yaml": {
       "ignored DL3003": "image builds run one command inside a workspace (`RUN cd packages/x && ...`); a WORKDIR would leak into every later instruction"
     },
@@ -1372,34 +1384,6 @@
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "off no-console @ *": "legacy: unreviewed"
     },
-    "packages/terraform-provider-apple/.golangci.yml": {
-      "exclusion cyclop path=_test\\.go$": "legacy: unreviewed",
-      "exclusion gocognit path=_test\\.go$": "legacy: unreviewed",
-      "exclusion gocritic path=_test\\.go$": "legacy: unreviewed",
-      "exclusion gocritic path=internal/(provider|resources)/ text=hugeParam": "the Terraform plugin framework imposes method signatures with large value receivers and unused receiver names",
-      "exclusion gosec path=_test\\.go$": "legacy: unreviewed",
-      "exclusion nestif path=_test\\.go$": "legacy: unreviewed",
-      "exclusion revive path=internal/(provider|resources)/ text=unused-receiver": "the Terraform plugin framework imposes method signatures with large value receivers and unused receiver names",
-      "exclusion wrapcheck path=_test\\.go$": "legacy: unreviewed",
-      "exclusion-preset comments": "legacy: unreviewed",
-      "setting gosec.excludes G104": "legacy: unreviewed",
-      "setting gosec.excludes G117": "legacy: unreviewed",
-      "setting gosec.excludes G204": "legacy: unreviewed",
-      "setting gosec.excludes G704": "legacy: unreviewed"
-    },
-    "packages/terraform-provider-asuswrt/.golangci.yml": {
-      "exclusion cyclop path=_test\\.go$": "legacy: unreviewed",
-      "exclusion gocognit path=_test\\.go$": "legacy: unreviewed",
-      "exclusion gocritic path=_test\\.go$": "legacy: unreviewed",
-      "exclusion gocritic path=internal/provider/ text=hugeParam": "the Terraform plugin framework imposes method signatures with large value receivers and unused receiver names",
-      "exclusion nestif path=_test\\.go$": "legacy: unreviewed",
-      "exclusion revive path=internal/provider/ text=unused-receiver": "the Terraform plugin framework imposes method signatures with large value receivers and unused receiver names",
-      "exclusion wrapcheck path=_test\\.go$": "legacy: unreviewed",
-      "exclusion-preset comments": "legacy: unreviewed",
-      "setting gosec.excludes G104": "legacy: unreviewed",
-      "setting gosec.excludes G117": "legacy: unreviewed",
-      "setting gosec.excludes G704": "legacy: unreviewed"
-    },
     "packages/test-engine/oxlint.config.ts": {
       "ignore coverage/**": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
@@ -1515,7 +1499,6 @@
       "exempt packages/starlight-karma-bot:build": "legacy: unreviewed",
       "exempt packages/stocks-sjer-red:test": "legacy: unreviewed",
       "exempt packages/tasknotes-macos:build": "legacy: unreviewed",
-      "exempt packages/tasknotes-macos:typecheck": "legacy: unreviewed",
       "exempt packages/tasks-for-obsidian:build": "legacy: unreviewed",
       "exempt packages/temporal-observability:build": "legacy: unreviewed",
       "exempt packages/temporal:build": "legacy: unreviewed",
@@ -1553,7 +1536,7 @@
       "exempt both **/{.gitignore,dot_gitignore,.gitattributes,.npmignore,.dockerignore,*.dockerignore,.chezmoiignore,.chezmoiremove,.csharpierignore,.lycheeignore,.trivyignore,.largeignore,.conflictignore,.git-blame-ignore-revs,.gitkeep,.keep}": "stated in the config",
       "exempt both **/{DIGEST,PACKAGE_VERSION,.xcode-version,ARCHIVE_LAYOUT}": "stated in the config",
       "exempt both **/{LICENSE,NOTICE,COPYING-*}": "stated in the config",
-      "exempt both **/{config,private_config,private_dot_gitconfig,create_dot_gitconfig-theme,ripgreprc,fish_plugins,.Brewfile_*,dot_default-*,dot_duckdbrc,.editorconfig,.npmrc,.swift-format}": "stated in the config",
+      "exempt both **/{config,private_config,private_dot_gitconfig,create_dot_gitconfig-theme,ripgreprc,.shellcheckrc,fish_plugins,.Brewfile_*,dot_default-*,dot_duckdbrc,.editorconfig,.npmrc,.swift-format}": "stated in the config",
       "exempt both packages/discord-video-stream/**": "stated in the config",
       "exempt both packages/dotfiles/dot_agents/skills/**": "stated in the config",
       "exempt both packages/llm-observability/test/fixtures/**": "stated in the config",
@@ -1570,10 +1553,7 @@
       "off custom-rules/no-relative-packages @ *": "legacy: unreviewed",
       "off custom-rules/no-type-guards @ **/ci/scripts/macos/macos-native-preflight.ts": "legacy: unreviewed",
       "off no-console @ *": "legacy: unreviewed"
-    },
-    "scripts/tools/shellcheck.ts": {
-      "flag shellcheck --severity=warning": "legacy: unreviewed"
     }
   },
-  "config-suppressions-unreviewed": 705
+  "config-suppressions-unreviewed": 683
 }
