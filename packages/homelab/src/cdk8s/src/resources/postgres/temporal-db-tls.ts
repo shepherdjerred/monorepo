@@ -1,5 +1,9 @@
 import type { Chart } from "cdk8s";
 import {
+  HOMELAB_CLUSTER_ISSUER_NAME,
+  HOMELAB_PKI_LIFETIMES,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
+import {
   Certificate,
   CertificateSpecPrivateKeyAlgorithm,
   CertificateSpecPrivateKeyRotationPolicy,
@@ -10,13 +14,8 @@ import {
 export const TEMPORAL_POSTGRES_TLS_SECRET = "temporal-postgresql-tls";
 export const TEMPORAL_POSTGRES_TLS_CERTIFICATE_FILE = "tls.crt";
 export const TEMPORAL_POSTGRES_TLS_PRIVATE_KEY_FILE = "tls.key";
-// cert-manager populates `ca.crt` in every Certificate issued by a `ca`-typed
-// Issuer with that issuer's (stable) CA certificate — not the leaf's own
-// certificate. Clients must trust THIS file, not
-// TEMPORAL_POSTGRES_TLS_CERTIFICATE_FILE: the leaf rotates its key on every
-// renewal (rotationPolicy: Always), so a client trusting the leaf cert itself
-// would lose its trust anchor the moment the leaf rotates, with no
-// coordinated reload between the PostgreSQL and Temporal pods.
+// PostgreSQL reads cert-manager's CA output from this path for its own TLS
+// configuration. The Temporal clients read the independent root bundle.
 export const TEMPORAL_POSTGRES_TLS_CA_FILE = "ca.crt";
 export const TEMPORAL_POSTGRES_TLS_SERVER_NAME =
   "temporal-postgresql.temporal.svc.cluster.local";
@@ -92,9 +91,11 @@ export function createTemporalPostgreSQLCertificate(chart: Chart) {
       secretName: TEMPORAL_POSTGRES_TLS_SECRET,
       commonName: TEMPORAL_POSTGRES_TLS_SERVER_NAME,
       dnsNames: POSTGRES_DNS_NAMES,
-      duration: "8760h",
-      renewBefore: "720h",
-      issuerRef: { name: caIssuerName, kind: "Issuer" },
+      duration: HOMELAB_PKI_LIFETIMES.leaf.duration,
+      renewBefore: HOMELAB_PKI_LIFETIMES.leaf.renewBefore,
+      // The cluster PKI's issuing intermediate. Temporal trusts the cluster CA
+      // bundle, and Spilo reloads a changed certificate within five minutes.
+      issuerRef: { name: HOMELAB_CLUSTER_ISSUER_NAME, kind: "ClusterIssuer" },
       privateKey: {
         algorithm: CertificateSpecPrivateKeyAlgorithm.ECDSA,
         size: 256,

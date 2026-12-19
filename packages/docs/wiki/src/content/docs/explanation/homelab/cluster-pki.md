@@ -3,8 +3,9 @@ title: Cluster PKI and CA rotation
 description: Why the homelab's private CAs are root generations reviewed in Git, plus an issuing intermediate that rotates automatically, and how clients trust them through one bundle.
 ---
 
-The homelab runs a private PKI for in-cluster TLS: the mail broker's STARTTLS
-listener and Temporal's PostgreSQL. A CA that never rotates is a trust anchor
+The homelab runs a private PKI for the mail broker's STARTTLS listener,
+Temporal's PostgreSQL, and Delivery's image-refresh attestation endpoint. A CA
+that never rotates is a trust anchor
 nobody can replace safely, and replacing it is what the post-quantum
 migration needs. The PKI is therefore built so that rotation is routine. The
 issuing key changes automatically. A root changes through three small
@@ -85,9 +86,9 @@ copy of `ca.crt` from some leaf secret. That keeps its trust independent of
 any one certificate, and it never mounts a private key.
 
 During the move to this model the bundle also carries the two CAs from
-before it: the ten-year `homelab-cluster-ca`, which still backs
-`homelab-ca-issuer`, and Temporal PostgreSQL's namespace CA. Both leave the
-bundle once nothing they signed is still in use.
+before it: the ten-year `homelab-cluster-ca` and Temporal PostgreSQL's
+namespace CA. Neither signs anything new. Both leave the bundle once every
+leaf they signed has been reissued.
 
 ## Related
 

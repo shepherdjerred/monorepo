@@ -117,11 +117,9 @@ export function createTemporalPostgreSQLDatabase(chart: Chart) {
         secretName: TEMPORAL_POSTGRES_TLS_SECRET,
         certificateFile: TEMPORAL_POSTGRES_TLS_CERTIFICATE_FILE,
         privateKeyFile: TEMPORAL_POSTGRES_TLS_PRIVATE_KEY_FILE,
-        // ca.crt in this same secret is cert-manager's copy of the stable CA
-        // certificate (see temporal-db-tls.ts) — not this leaf's own
-        // certificate, which rotates on every renewal. Because it already
-        // ships inside `secretName`, it is mounted at /tls with the leaf and
-        // a relative caFile resolves against that same mount.
+        // cert-manager writes its CA output into the server Secret. The
+        // operator mounts that Secret at /tls, so the relative caFile
+        // resolves in the same mount as the certificate and key.
         //
         // Deliberately NO caSecretName. The operator's generateTlsMounts
         // supports that field only for the "ca.crt resides in a DIFFERENT
