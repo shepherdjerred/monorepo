@@ -97,6 +97,15 @@ pub struct NormalizedUsage {
     pub service_tier: Option<String>,
     pub web_search_requests: u64,
     pub provider_reported_cost_usd: Option<f64>,
+    /// Audio input tokens (a subset of `input_tokens`), billed at the audio input rate.
+    #[serde(default)]
+    pub audio_input_tokens: u64,
+    /// Cached audio input tokens (a subset of both `audio_input_tokens` and `cached_input_tokens`).
+    #[serde(default)]
+    pub cached_audio_input_tokens: u64,
+    /// Audio output tokens (a subset of `output_tokens`), billed at the audio output rate.
+    #[serde(default)]
+    pub audio_output_tokens: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -363,6 +372,30 @@ pub struct SpendSummaryRow {
     pub request_count: i64,
 }
 
+/// One UTC day of spend for a provider and billing mode.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DailySpendRow {
+    /// UTC calendar day, formatted `YYYY-MM-DD`.
+    pub day: String,
+    pub provider: String,
+    pub billing_mode: String,
+    pub cost_usd: f64,
+    pub input_tokens: i64,
+    pub output_tokens: i64,
+    pub request_count: i64,
+}
+
+/// Counts returned by [`GatewayStore::import_legacy_traces`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TraceImportOutcome {
+    /// Rows whose `(trace_id, span_id)` was not yet indexed.
+    pub inserted_traces: u64,
+    /// Rows that replaced an existing `(trace_id, span_id)` index entry.
+    pub updated_traces: u64,
+    /// Spend events written for newly inserted rows.
+    pub inserted_spend_events: u64,
+}
+
 #[async_trait]
 pub trait GatewayStore: Send + Sync {
     async fn health_check(&self) -> Result<(), GatewayError>;
@@ -409,6 +442,24 @@ pub trait GatewayStore: Send + Sync {
     async fn set_priority(&self, provider: Provider, priority: i32) -> Result<(), GatewayError>;
     async fn record_trace_archive(&self, row: TraceArchiveRow) -> Result<(), GatewayError>;
     async fn query_traces(&self, query: TraceQuery) -> Result<Vec<TraceArchiveRow>, GatewayError>;
+}
+
+/// Spend reporting and legacy import for the admin API, kept apart from [`GatewayStore`] so
+/// request-path test doubles need not implement it.
+#[async_trait]
+pub trait SpendLedger: Send + Sync {
+    /// Roll `spend_events` in `[since, until)` up by UTC day, provider, and billing mode.
+    async fn daily_spend(
+        &self,
+        since: DateTime<Utc>,
+        until: DateTime<Utc>,
+    ) -> Result<Vec<DailySpendRow>, GatewayError>;
+    /// Upsert legacy archive index rows keyed on `(trace_id, span_id)`. Each pair carries the
+    /// spend event to write when the row is newly inserted, so a re-run never double-counts.
+    async fn import_legacy_traces(
+        &self,
+        rows: Vec<(TraceArchiveRow, SpendEventRecord)>,
+    ) -> Result<TraceImportOutcome, GatewayError>;
 }
 
 #[async_trait]

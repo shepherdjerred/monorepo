@@ -517,6 +517,36 @@
       }
     }
   },
+  "gpt-realtime-2.1": {
+    "id": "gpt-realtime-2.1",
+    "provider": "openai",
+    "pricingOnly": true,
+    "displayName": "GPT-Realtime 2.1",
+    "description": "Speech-to-speech reasoning model behind streambot's Realtime voice turns. Reached over the Realtime WebSocket (directly or through llm-gateway), never through llm-runtime, so it is priced but declares no route.",
+    "pricing": {
+      "modality": "text",
+      "input": 4,
+      "cachedInput": 0.4,
+      "output": 24,
+      "audioInput": 32,
+      "cachedAudioInput": 0.4,
+      "audioOutput": 64
+    },
+    "contextWindow": 128000,
+    "capabilities": {
+      "inputModalities": ["text", "image", "audio"],
+      "outputModalities": ["text", "audio"],
+      "tools": true,
+      "structuredOutputs": false,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": false,
+      "supportsTopP": false,
+      "maxTokens": 32000
+    },
+    "status": "current",
+    "routes": {}
+  },
   "text-embedding-3-small": {
     "id": "text-embedding-3-small",
     "provider": "openai",

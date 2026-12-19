@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { UplotChart } from "#client/charts/uplot-chart.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
 
-import { llmSpendQuery, llmTracesQuery } from "./api.ts";
+import { llmDailySpendQuery, llmSpendQuery } from "./api.ts";
 import { LlmConsoleShell } from "./layout.tsx";
 import {
   billingModeLabel,
@@ -24,12 +24,14 @@ import {
   summarizeSpendMetrics,
 } from "./presentation.ts";
 
+const DAILY_CHART_LABEL = "Daily UTC reconciliation · last 30 days";
+
 export function LlmSpendPage(): React.JSX.Element {
   const spendQuery = useQuery(llmSpendQuery());
-  const tracesQuery = useQuery(llmTracesQuery({ limit: 500 }));
+  const dailyQuery = useQuery(llmDailySpendQuery());
 
   const loadedSpend = Loaded.fromQuery(spendQuery, ["spend"]);
-  const loadedTraces = Loaded.fromQuery(tracesQuery, ["traces"]);
+  const loadedDaily = Loaded.fromQuery(dailyQuery, ["daily"]);
 
   return (
     <LlmConsoleShell title="Spend & Billing" currentPath="/llm/spend">
@@ -54,7 +56,7 @@ export function LlmSpendPage(): React.JSX.Element {
         )}
       >
         {({ spend }, meta) => {
-          const summary = summarizeSpendMetrics(spend, tracesQuery.data ?? []);
+          const summary = summarizeSpendMetrics(spend, []);
 
           return (
             <>
@@ -92,34 +94,32 @@ export function LlmSpendPage(): React.JSX.Element {
 
               <Section
                 title="API Cash Spend vs. Subscription Equivalent Value"
-                actions={
-                  <span className="llm-muted">Daily UTC reconciliation</span>
-                }
+                actions={<span className="llm-muted">{DAILY_CHART_LABEL}</span>}
               >
                 <LoadingBlock
-                  values={{ traces: loadedTraces }}
+                  values={{ daily: loadedDaily }}
                   fallback={
                     <State kind="loading">Loading daily spend chart…</State>
                   }
-                  renderError={(traceErrors) => (
+                  renderError={(dailyErrors) => (
                     <State
                       kind="error"
                       action={
                         <Button
                           onClick={() => {
-                            void tracesQuery.refetch();
+                            void dailyQuery.refetch();
                           }}
                         >
                           Retry
                         </Button>
                       }
                     >
-                      {`Unable to load daily spend chart: ${Loaded.messageOf(traceErrors[0].error)}`}
+                      {`Unable to load daily spend chart: ${Loaded.messageOf(dailyErrors[0].error)}`}
                     </State>
                   )}
                 >
-                  {({ traces }, traceMeta) => {
-                    const dailySeries = buildDailySpendSeries(traces);
+                  {({ daily }, dailyMeta) => {
+                    const dailySeries = buildDailySpendSeries(daily);
                     const hasPoints = dailySeries.some(
                       (series) => series.points.length > 0,
                     );
@@ -130,8 +130,8 @@ export function LlmSpendPage(): React.JSX.Element {
                     return (
                       <>
                         <StaleNotice
-                          errors={traceMeta.errors}
-                          label="Daily spend traces"
+                          errors={dailyMeta.errors}
+                          label="Daily spend rollup"
                         />
                         <div className="llm-chart-wrap">
                           {hasPoints ? (
@@ -144,7 +144,7 @@ export function LlmSpendPage(): React.JSX.Element {
                             />
                           ) : (
                             <State kind="empty">
-                              No trace samples available to plot daily spend.
+                              No spend recorded in the last 30 days.
                             </State>
                           )}
                         </div>

@@ -105,6 +105,20 @@ fn parse_generate_content(
     }))
 }
 
+/// Thinking-level suffixes Antigravity appends to model ids (`claude-opus-5-5-medium`,
+/// `gemini-4-neon-high`); the pricing catalog keys the base model.
+const THINKING_LEVEL_SUFFIXES: [&str; 6] =
+    ["-minimal", "-low", "-medium", "-high", "-xhigh", "-max"];
+
+/// The catalog id for an Antigravity model name: the name without its thinking-level suffix.
+#[must_use]
+pub fn catalog_model_id(model: &str) -> &str {
+    THINKING_LEVEL_SUFFIXES
+        .iter()
+        .find_map(|suffix| model.strip_suffix(suffix))
+        .unwrap_or(model)
+}
+
 fn strip_models_prefix(raw: &str) -> &str {
     raw.strip_prefix("models/").unwrap_or(raw)
 }
@@ -151,6 +165,7 @@ fn extract_gemini_usage(um: &serde_json::Value) -> NormalizedUsage {
         service_tier: None,
         web_search_requests: 0,
         provider_reported_cost_usd: None,
+        ..NormalizedUsage::default()
     }
 }
 
@@ -375,6 +390,21 @@ mod tests {
         assert_eq!(turn.usage.reasoning_tokens, 180);
         assert_eq!(turn.usage.output_tokens, 320);
         assert_eq!(turn.usage.total_tokens, 1220);
+
+        // Thinking-level model names price as their base catalog model.
+        let catalog = crate::catalog::ModelCatalog::from_file(
+            &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../llm-models/src/catalog.json"),
+        )?;
+        let mut leveled = turn;
+        leveled.model = "claude-opus-5-5-medium".to_owned();
+        let base_cost =
+            catalog.compute_cost_usd("claude-opus-5-5", &leveled.usage, leveled.ended_at);
+        assert!(base_cost.is_some_and(|cost| cost > 0.0));
+        assert_eq!(
+            crate::parsers::price_captured_turn(&catalog, &leveled),
+            base_cost
+        );
         Ok(())
     }
 
@@ -430,5 +460,18 @@ mod tests {
             Some("1200")
         );
         Ok(())
+    }
+
+    #[test]
+    fn catalog_model_id_strips_thinking_level_suffixes() {
+        assert_eq!(
+            catalog_model_id("claude-opus-5-5-medium"),
+            "claude-opus-5-5"
+        );
+        assert_eq!(catalog_model_id("gemini-4-neon-high"), "gemini-4-neon");
+        assert_eq!(
+            catalog_model_id("gemini-3.5-flash-lite"),
+            "gemini-3.5-flash-lite"
+        );
     }
 }

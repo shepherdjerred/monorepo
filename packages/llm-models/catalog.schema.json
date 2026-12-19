@@ -188,7 +188,7 @@
             "outputModalities": {
               "type": "array",
               "items": {
-                "enum": ["text", "image", "embedding"]
+                "enum": ["text", "image", "audio", "embedding"]
               }
             },
             "tools": {
@@ -253,6 +253,21 @@
               "minimum": 0
             },
             "cacheWrite": {
+              "type": "number",
+              "minimum": 0
+            },
+            "audioInput": {
+              "description": "USD per 1M audio input tokens, for models that bill audio separately (OpenAI Realtime).",
+              "type": "number",
+              "minimum": 0
+            },
+            "cachedAudioInput": {
+              "description": "USD per 1M cached audio input tokens.",
+              "type": "number",
+              "minimum": 0
+            },
+            "audioOutput": {
+              "description": "USD per 1M audio output tokens.",
               "type": "number",
               "minimum": 0
             },
