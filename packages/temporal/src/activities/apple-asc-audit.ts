@@ -36,6 +36,12 @@ export const CERT_EXPIRING_SOON_DAYS = 30;
 export const PROFILE_EXPIRING_SOON_DAYS = 30;
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+// Apple enables these on every explicit App ID at registration and never lets
+// them be removed, so they are not drift from packages/homelab/src/apple-apps.json.
+export const APPLE_IMPLICIT_CAPABILITIES: ReadonlySet<string> = new Set([
+  "IN_APP_PURCHASE",
+]);
 const LEGACY_DEVELOPER_ID_G1_TYPE = "DEVELOPER_ID_APPLICATION";
 
 export type ExpiringCertificateSummary = {
@@ -245,7 +251,9 @@ function diffCapabilitySets(
     .map((capability) => ({ bundleId, capability }));
   const unexpected = [...liveCaps]
     .toSorted()
-    .filter((cap) => !declaredCaps.has(cap))
+    .filter(
+      (cap) => !declaredCaps.has(cap) && !APPLE_IMPLICIT_CAPABILITIES.has(cap),
+    )
     .map((capability) => ({ bundleId, capability }));
   return { missing, unexpected };
 }
