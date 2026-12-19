@@ -8,9 +8,10 @@ import {
   EnvValue,
   Secret,
   type ISecret,
-  type ServiceAccount,
+  ServiceAccount,
   Volume,
 } from "cdk8s-plus-31";
+import { addAnthropicFederation } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
 import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { createTemporalDomainWorker } from "./domain-worker.ts";
@@ -374,6 +375,14 @@ export function createTemporalOperationsWorkers(
 
   const scoutDeployment = createTemporalDomainWorker(chart, {
     name: "temporal-scout-worker",
+    serviceAccount: new ServiceAccount(
+      chart,
+      "temporal-scout-worker-service-account",
+      {
+        metadata: { name: "temporal-scout-worker" },
+        automountToken: false,
+      },
+    ),
     component: "scout-worker",
     cpuRequest: Cpu.millis(250),
     cpuLimit: Cpu.millis(1500),
@@ -404,6 +413,15 @@ export function createTemporalOperationsWorkers(
         key: "TEST_ENGINE_INGEST_TOKEN",
       }),
     },
+  });
+
+  // Scout's content jobs run here: the weekly Data Dragon refresh shells out to
+  // `update-data-dragon`, whose patch analysis calls Anthropic, and the
+  // splash-classification and generated-tips jobs do the same. The identity is
+  // federated, so the pod holds no Anthropic secret; the subprocess inherits
+  // the worker's environment and the projected token file.
+  addAnthropicFederation(scoutDeployment, {
+    workload: "temporal-scout-worker",
   });
 
   return {
