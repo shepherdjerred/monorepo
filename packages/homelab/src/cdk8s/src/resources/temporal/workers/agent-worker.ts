@@ -8,7 +8,7 @@ import {
   Cpu,
   Deployment,
   DeploymentStrategy,
-  type EnvValue,
+  EnvValue,
   type k8s,
   Pods,
   Service,
@@ -23,7 +23,14 @@ import {
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { temporalWorkerHealthProbes } from "./worker-health.ts";
 import { temporalErrorReportingEnvironment } from "./error-reporting.ts";
-import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  ERRORS_INGEST_ENDPOINT,
+  LLM_PROXY_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  createLlmGatewayCaConfigMap,
+  LLM_GATEWAY_CA_FILE,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/public-ca.ts";
 import {
   NET_ADMIN_FIREWALL_RESOURCES,
   netAdminFirewallSecurityContext,
@@ -39,10 +46,46 @@ type CreateTemporalAgentWorkerProps = {
   terminationGraceSeconds?: number;
   mountKubernetesAuditAccess?: boolean;
   additionalProviderBlockedTcpPorts?: readonly number[];
+  /**
+   * Send provider subscription HTTPS through the LLM gateway's CONNECT proxy,
+   * recorded under this caller host. Admits the provider uid to exactly the
+   * proxy Service, though its port is otherwise rejected.
+   */
+  providerLlmProxyCaller?: string;
 };
 
 const AGENT_WORKER_UID = 1000;
 const AGENT_PROVIDER_UID = 1001;
+const LLM_GATEWAY_CA_DIRECTORY = "/etc/llm-gateway-ca";
+
+/**
+ * Admit the provider uid to the LLM proxy Service before the port rejections.
+ * kube-proxy DNATs the ClusterIP before the filter chain runs, so the rule
+ * matches conntrack's original destination: the Service, not whichever gateway
+ * pod answers. The rejection of the same port for every other destination
+ * (Temporal UI) still applies.
+ */
+function providerLlmProxyAllowance(): string {
+  const uid = AGENT_PROVIDER_UID.toString();
+  const port = LLM_PROXY_ENDPOINT.port.toString();
+  return `addresses="$(getent ahosts ${LLM_PROXY_ENDPOINT.host} | awk '{print $1}' | sort -u)"
+if [ -z "$addresses" ]; then
+  echo "unable to resolve ${LLM_PROXY_ENDPOINT.host} for the provider firewall" >&2
+  exit 1
+fi
+for address in $addresses; do
+  case "$address" in
+    *:*) firewall=ip6tables ;;
+    *) firewall=iptables ;;
+  esac
+  if "$firewall" -C OUTPUT -p tcp -m owner --uid-owner ${uid} -m conntrack --ctorigdst "$address" --ctorigdstport ${port} -j ACCEPT; then
+    echo "provider firewall already admits the LLM proxy at $address"
+  else
+    "$firewall" -I OUTPUT 1 -p tcp -m owner --uid-owner ${uid} -m conntrack --ctorigdst "$address" --ctorigdstport ${port} -j ACCEPT
+  fi
+done
+`;
+}
 
 export const TEMPORAL_AGENT_POD_SECURITY_ENFORCEMENT = "privileged";
 
@@ -133,6 +176,10 @@ if [ ! -d /tmp ] || [ -L /tmp ] || [ "$(stat -c '%u:%a' /tmp)" != 0:1777 ]; then
 fi
 `
       : "";
+  const llmProxyAllowance =
+    props.providerLlmProxyCaller === undefined
+      ? ""
+      : providerLlmProxyAllowance();
   deployment.addInitContainer(
     withCommonProps({
       name: "install-provider-firewall",
@@ -140,7 +187,7 @@ fi
       command: ["/bin/sh", "-c"],
       args: [
         `set -eu
-${stickyTmpBootstrap}for firewall in iptables ip6tables; do
+${stickyTmpBootstrap}${llmProxyAllowance}for firewall in iptables ip6tables; do
   for port in ${blockedProviderPorts}; do
     if "$firewall" -C OUTPUT -p tcp -m owner --uid-owner ${AGENT_PROVIDER_UID.toString()} --dport "$port" -j REJECT --reject-with tcp-reset; then
       echo "provider firewall already rejects tcp/$port via $firewall"
@@ -237,9 +284,30 @@ ip6tables -L OUTPUT -n`,
       envVariables: {
         ...props.envVariables,
         ...temporalErrorReportingEnvironment(),
+        ...(props.providerLlmProxyCaller === undefined
+          ? {}
+          : {
+              AGENT_LLM_PROXY_URL: EnvValue.fromValue(
+                `http://${props.providerLlmProxyCaller}@${LLM_PROXY_ENDPOINT.host}:${LLM_PROXY_ENDPOINT.port.toString()}`,
+              ),
+              AGENT_LLM_PROXY_CA_FILE: EnvValue.fromValue(
+                `${LLM_GATEWAY_CA_DIRECTORY}/${LLM_GATEWAY_CA_FILE}`,
+              ),
+            }),
       },
     }),
   );
+
+  if (props.providerLlmProxyCaller !== undefined) {
+    // Public certificate only, readable by the provider uid.
+    const caVolume = Volume.fromConfigMap(
+      chart,
+      `${name}-llm-gateway-ca`,
+      createLlmGatewayCaConfigMap(chart),
+      { name: "llm-gateway-ca", defaultMode: 0o444 },
+    );
+    container.mount(LLM_GATEWAY_CA_DIRECTORY, caVolume, { readOnly: true });
+  }
 
   if (props.mountKubernetesAuditAccess !== false) {
     const publicClusterCa = Volume.fromConfigMap(

@@ -126,7 +126,13 @@ When `ca.pem` and `ca-key.pem` in 1Password item `llm-gateway`
 (`7kw3hhk64c5dwsmzgb2yf6usbi`) are rotated, every workstation using the `:8080`
 forward proxy must refresh `~/.toolkit/llm-gateway/ca.pem` and `ca-bundle.pem`.
 
-1. Wait for `deployment/llm-gateway` in namespace `llm-gateway` to finish
+1. Include the new public certificate in the gateway rollout change at
+   `packages/homelab/src/cdk8s/src/resources/llm-gateway/public-ca.pem`.
+   The Temporal agent worker mounts this certificate from the
+   `llm-gateway-public-ca` ConfigMap so durable Claude chats can trust the
+   proxy. Keep the signing key in the gateway's 1Password item.
+
+2. Wait for `deployment/llm-gateway` in namespace `llm-gateway` to finish
    rolling out the new mounted CA volume, then verify `/ca.pem` serves the new
    certificate:
 
@@ -134,7 +140,7 @@ forward proxy must refresh `~/.toolkit/llm-gateway/ca.pem` and `ca-bundle.pem`.
    curl -fsS https://llm-gateway.tailnet-1a49.ts.net/ca.pem | openssl x509 -noout -subject -dates -fingerprint
    ```
 
-2. On each workstation (macOS, Linux, or Windows), refresh the local CA bundle
+3. On each workstation (macOS, Linux, or Windows), refresh the local CA bundle
    and verify proxy status:
 
    ```bash
@@ -146,7 +152,7 @@ forward proxy must refresh `~/.toolkit/llm-gateway/ca.pem` and `ca-bundle.pem`.
    `~/.toolkit/llm-gateway/ca.pem`, and rebuilds
    `~/.toolkit/llm-gateway/ca-bundle.pem` with the host OS root certificates.
 
-3. Restart any running coding-agent CLI session (`claude`, `codex`, `grok`,
+4. Restart any running coding-agent CLI session (`claude`, `codex`, `grok`,
    `agy`, `muse`, or `kimi`) so it loads the refreshed bundle,
    then confirm a new subscription turn appears in Hub `/llm/traces`.
 

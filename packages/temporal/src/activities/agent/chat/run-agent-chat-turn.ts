@@ -3,6 +3,7 @@ import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod/v4";
 import { runAgentTurn } from "#lib/agent-runner/run.ts";
+import { claudeLlmProxyInput } from "#lib/agent-runner/llm-gateway-route.ts";
 import {
   AgentChatTurnResultSchema,
   AGENT_CHAT_PROVIDER_EXECUTION_TIMEOUT_MS,
@@ -260,6 +261,7 @@ export async function runAgentChatTurnWithDependencies(
       sessionHome: paths.sessionHome,
       sourceEnv: dependencies.sourceEnv,
     });
+    const llmProxy = claudeLlmProxyInput(input.config, dependencies.sourceEnv);
     await prepareProviderRuntime({
       provider: input.config.provider,
       sessionHome: paths.sessionHome,
@@ -341,9 +343,7 @@ export async function runAgentChatTurnWithDependencies(
             ...common,
             ...(input.providerSessionId === undefined
               ? {}
-              : {
-                  resumeWorkspacePath: paths.workspacePath,
-                }),
+              : { resumeWorkspacePath: paths.workspacePath }),
             auth: {
               kind: "claude-subscription",
               oauthToken: requiredEnvironment(
@@ -352,6 +352,7 @@ export async function runAgentChatTurnWithDependencies(
               ),
             },
             permissionPolicy: "acceptEdits",
+            ...llmProxy,
           });
     if (outcome.finalText === undefined || outcome.sessionId === undefined) {
       throw new Error(

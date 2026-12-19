@@ -1,12 +1,5 @@
 import type { AgentTaskProvider } from "#shared/agent/agent-task.ts";
-import {
-  isProviderCredentialKey,
-  PROVIDER_CREDENTIAL_KEYS,
-} from "#shared/agent/provider-credentials.ts";
-import {
-  requireOpenAiWorkloadKey,
-  type OpenAiWorkload,
-} from "#shared/agent/openai-workload-credentials.ts";
+import { isProviderCredentialKey } from "#shared/agent/provider-credentials.ts";
 import { z } from "zod/v4";
 
 const CodexCredentialTokensSchema = z.object({
@@ -283,15 +276,15 @@ function filterSourceEnv(
 
 // Build the deliberately small environment for a native agent SDK run. The SDK
 // child process inherits nothing by default: only basic process/TLS settings,
-// non-secret evidence endpoints, the dedicated read-only Kubernetes identity,
-// and the one provider credential its own SDK needs. Every other
-// worker credential — Mail, S3, GitHub, Temporal, Talos — stays out, so a
-// prompt-injected agent has nothing to exfiltrate from its own environment.
+// non-secret evidence endpoints, and the dedicated read-only Kubernetes
+// identity. Its inference credential travels separately, as the run's explicit
+// `auth` (see `codexApiAuth`). Every worker credential — Mail, S3, GitHub,
+// Temporal, Talos, inference — stays out, so a prompt-injected agent has
+// nothing to exfiltrate from its own environment.
 export function envForProvider(
   provider: AgentTaskProvider,
   workdir: string,
   sourceEnv: Readonly<Record<string, string | undefined>> = Bun.env,
-  workload: OpenAiWorkload = "agent-task",
 ): Record<string, string> {
   const env = filterSourceEnv(sourceEnv, isAgentTaskCommonEnvironmentKey);
   env["HOME"] = workdir;
@@ -300,8 +293,6 @@ export function envForProvider(
       "Legacy Claude agent tasks can be decoded for replay but cannot execute; resubmit with provider codex",
     );
   }
-  const credentialKey = PROVIDER_CREDENTIAL_KEYS[provider];
-  env[credentialKey] = requireOpenAiWorkloadKey(workload, sourceEnv);
   return env;
 }
 

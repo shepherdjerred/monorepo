@@ -264,6 +264,19 @@ export const LLM_GATEWAY_ENDPOINT = defineEndpoint({
 });
 
 /**
+ * The same gateway pods' CONNECT interception proxy (`resources/llm-gateway`),
+ * which records subscription coding-harness traffic. Clients name their host
+ * as the proxy URL's username.
+ */
+export const LLM_PROXY_ENDPOINT = defineEndpoint({
+  namespace: "llm-gateway",
+  app: "llm-gateway",
+  service: "llm-proxy",
+  port: 8080,
+  portName: "proxy",
+});
+
+/**
  * Streambot's Prometheus metrics and its `GET /busy` playback reading
  * (`resources/streambot`). Delivery's stream-idle gate reads
  * `<url>/busy`; its Temporal activity names this same URL.

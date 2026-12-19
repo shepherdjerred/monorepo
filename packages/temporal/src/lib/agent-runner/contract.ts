@@ -37,13 +37,24 @@ export const LinuxSandboxHelperSchema = z.literal("bundled-codex");
 export type LinuxSandboxHelper = z.infer<typeof LinuxSandboxHelperSchema>;
 
 /**
- * Codex authentication is explicit: automation authenticates with the owning
- * OpenAI project's API key, while durable chats pass the complete short-lived
+ * Codex authentication is explicit. Deployed automation authenticates to the
+ * in-cluster LLM gateway with a virtual key, attributed to the job it runs for;
+ * a worker without gateway configuration (local development) uses the owning
+ * OpenAI project's API key. Durable chats pass the complete short-lived
  * ChatGPT subscription auth document. The adapter passes its access token to
  * the official App Server over private stdin with ephemeral credential storage.
  * It never writes subscription credentials into the provider's session home.
  */
 export type CodexAgentTurnAuth =
+  | {
+      readonly kind: "llm-gateway";
+      /** Gateway root, e.g. `http://llm-gateway.llm-gateway.svc.cluster.local:7480`. */
+      readonly url: string;
+      /** The gateway virtual key; never a provider key. */
+      readonly apiKey: string;
+      /** Gateway `X-LLM-Workload` attribution for the turn. */
+      readonly workload: string;
+    }
   | {
       readonly kind: "openai-api-key";
       readonly apiKey: string;
@@ -52,6 +63,24 @@ export type CodexAgentTurnAuth =
       readonly kind: "chatgpt-subscription";
       readonly authJson: string;
     };
+
+/** API-billed Codex credentials: everything but the ChatGPT subscription. */
+export type CodexApiAuth = Exclude<
+  CodexAgentTurnAuth,
+  { readonly kind: "chatgpt-subscription" }
+>;
+
+/**
+ * Route the Claude Code CLI through the LLM gateway's CONNECT proxy, which
+ * intercepts `api.anthropic.com` to record and attribute subscription traffic
+ * and blindly tunnels every other host.
+ */
+export type ClaudeLlmProxyRoute = {
+  /** `http://<caller-host>@<proxy>:<port>`; the username is the trace's host. */
+  readonly url: string;
+  /** PEM file holding only the gateway's public CA certificate. */
+  readonly caCertificateFile: string;
+};
 
 export type ClaudeAgentTurnAuth = {
   readonly kind: "claude-subscription";
@@ -122,6 +151,8 @@ export type ClaudePermissionPolicy = z.infer<
 export type RunClaudeAgentTurnInput = AgentTurnCommonInput & {
   readonly auth: ClaudeAgentTurnAuth;
   readonly permissionPolicy: ClaudePermissionPolicy;
+  /** Send the CLI's HTTPS through the LLM gateway proxy; absent locally. */
+  readonly llmProxy?: ClaudeLlmProxyRoute;
   /** Original checkpoint's cwd; mandatory when resuming cwd-indexed Claude state. */
   readonly resumeWorkspacePath?: string;
 };

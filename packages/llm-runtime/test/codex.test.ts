@@ -6,9 +6,8 @@ import {
 
 describe("Codex SDK configuration", () => {
   test("uses the catalog's native model id and OpenAI's own endpoint", () => {
-    // Under the gateway this rewrote the model to `openai/gpt-5.6-luna` and
-    // overrode the base URL. Against OpenAI the catalog id IS the API name, and
-    // no base URL is set at all.
+    // Against OpenAI the catalog id IS the API name, and no base URL or model
+    // provider is set at all.
     const config = createCodexConfig({
       apiKey: "sk-test",
       modelId: "gpt-5.6-luna",
@@ -17,6 +16,7 @@ describe("Codex SDK configuration", () => {
     expect(config.routeModelId).toBe("gpt-5.6-luna");
     expect(config.codexOptions.apiKey).toBe("sk-test");
     expect(config.codexOptions).not.toHaveProperty("baseUrl");
+    expect(config.codexOptions).not.toHaveProperty("config");
   });
 
   test("passes caller env through untouched", () => {
@@ -47,6 +47,103 @@ describe("Codex SDK configuration", () => {
     expect(() =>
       createCodexConfig({ apiKey: "   ", modelId: "gpt-5.6-luna" }),
     ).toThrow("must not be empty");
+  });
+});
+
+describe("Codex SDK configuration through the LLM gateway", () => {
+  const gateway = {
+    url: "http://llm-gateway.llm-gateway.svc.cluster.local:7480/",
+    apiKey: "gw_fixture_virtualkey",
+    caller: "temporal-agent-runner",
+  };
+
+  test("routes Codex through a Responses provider that carries the virtual key", () => {
+    const config = createCodexConfig({
+      gateway,
+      attribution: { host: "agent-worker-0", workload: "agent-task" },
+      modelId: "gpt-5.6-luna",
+      env: { CODEX_HOME: "/tmp/codex" },
+    });
+    expect(config.routeModelId).toBe("gpt-5.6-luna");
+    expect(config.codexOptions).toEqual({
+      // The SDK exports `apiKey` as CODEX_API_KEY, which `env_key` names.
+      apiKey: "gw_fixture_virtualkey",
+      env: { CODEX_HOME: "/tmp/codex" },
+      config: {
+        model_provider: "llm-gateway",
+        model_providers: {
+          "llm-gateway": {
+            name: "llm-gateway",
+            base_url:
+              "http://llm-gateway.llm-gateway.svc.cluster.local:7480/openai/v1",
+            env_key: "CODEX_API_KEY",
+            wire_api: "responses",
+            http_headers: {
+              "X-LLM-Caller": "temporal-agent-runner",
+              "X-LLM-Host": "agent-worker-0",
+              "X-LLM-Workload": "agent-task",
+            },
+          },
+        },
+      },
+    });
+    // `openai_base_url` would keep the built-in provider's WebSocket attempts.
+    expect(config.codexOptions).not.toHaveProperty("baseUrl");
+  });
+
+  test("omits attribution headers nobody supplied", () => {
+    const config = createCodexConfig({
+      gateway: { url: gateway.url, apiKey: gateway.apiKey },
+      modelId: "gpt-5.6-luna",
+    });
+    expect(config.codexOptions.config).toMatchObject({
+      model_providers: { "llm-gateway": { http_headers: {} } },
+    });
+    expect(config.codexOptions).not.toHaveProperty("env");
+  });
+
+  test("refuses incomplete gateway credentials and non-OpenAI models", () => {
+    expect(() =>
+      createCodexConfig({
+        gateway: { url: " ", apiKey: gateway.apiKey },
+        modelId: "gpt-5.6-luna",
+      }),
+    ).toThrow("non-empty url and apiKey");
+    expect(() =>
+      createCodexConfig({ gateway, modelId: "claude-sonnet-5" }),
+    ).toThrow("routes to anthropic");
+  });
+
+  test("checks model access through the gateway with its virtual key", async () => {
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json({ id: "gpt-5.6-luna" }));
+    await checkCodexModelAccess({ gateway, modelId: "gpt-5.6-luna" }, request);
+    expect(request).toHaveBeenCalledWith(
+      "http://llm-gateway.llm-gateway.svc.cluster.local:7480/openai/v1/models/gpt-5.6-luna",
+      expect.objectContaining({
+        headers: {
+          Authorization: "Bearer gw_fixture_virtualkey",
+          "X-LLM-Caller": "temporal-agent-runner",
+        },
+      }),
+    );
+  });
+
+  test("does not expose the virtual key in gateway errors", async () => {
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(gateway.apiKey, { status: 403 }));
+    const check = checkCodexModelAccess(
+      { gateway, modelId: "gpt-5.6-luna" },
+      request,
+    );
+    await expect(check).rejects.toThrow(
+      "OpenAI model access through the LLM gateway failed (HTTP 403)",
+    );
+    await expect(
+      checkCodexModelAccess({ gateway, modelId: "gpt-5.6-luna" }, request),
+    ).rejects.not.toThrow(gateway.apiKey);
   });
 });
 

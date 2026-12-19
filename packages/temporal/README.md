@@ -771,7 +771,7 @@ part of that cutover, rather than leaving two permanent release owners.
 Temporal workflow worker for the monorepo. It consolidates what used to be K8s
 CronJobs, in-process cron, and custom job queues into one durable, observable
 scheduler: declarative schedules (home automation, reports, maintenance),
-generic report-only Codex SDK agent tasks on an OpenAI project key, including the daily
+generic report-only Codex SDK agent tasks through the LLM gateway, including the daily
 homelab audit, deterministic PR-opening refresh jobs, and webhook ingress
 (GitHub merge-conflict check and build cancel, Xcode Cloud, iOS sleep).
 Closed PR cleanup matches Woodpecker pull-request refs or source-branch pushes

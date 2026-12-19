@@ -4,6 +4,7 @@ import {
   FLAGS_EVALUATION_ENDPOINT,
   FLAGS_MANAGEMENT_ENDPOINT,
   LLM_GATEWAY_ENDPOINT,
+  LLM_PROXY_ENDPOINT,
   OTLP_GATEWAY_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
@@ -125,6 +126,14 @@ export function llmGatewayEgress() {
   return {
     to: [LLM_GATEWAY_ENDPOINT.peer()],
     ports: [LLM_GATEWAY_ENDPOINT.tcp()],
+  };
+}
+
+/** In-cluster LLM CONNECT proxy (`llm-proxy.llm-gateway`, HTTP 8080). */
+export function llmProxyEgress() {
+  return {
+    to: [LLM_PROXY_ENDPOINT.peer()],
+    ports: [LLM_PROXY_ENDPOINT.tcp()],
   };
 }
 

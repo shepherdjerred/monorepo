@@ -16,7 +16,7 @@ import {
   type PromotionTarget,
 } from "#shared/promotion/model.ts";
 import { envForProvider } from "#activities/agent/agent-task-env.ts";
-import { requireOpenAiWorkloadKey } from "#shared/agent/openai-workload-credentials.ts";
+import { codexApiAuth } from "#lib/agent-runner/llm-gateway-route.ts";
 import { redactSecrets } from "#shared/redact.ts";
 import { redactAgentTaskPayloadStrings } from "#activities/agent/agent-task-result.ts";
 import {
@@ -322,7 +322,7 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
     for (const [name, body] of Object.entries(files))
       await Bun.write(path.join(workdir, name), body);
     const env = {
-      ...envForProvider("codex", workdir, Bun.env, credentialWorkload),
+      ...envForProvider("codex", workdir),
       PROMOTION_SOCKET: socket,
     };
     progress.start();
@@ -340,10 +340,7 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
       turnBudgetKind: "tool-steps",
       cwd: workdir,
       env,
-      auth: {
-        kind: "openai-api-key",
-        apiKey: requireOpenAiWorkloadKey(credentialWorkload),
-      },
+      auth: codexApiAuth(credentialWorkload),
       signal,
       sandboxPolicy: {
         sandboxMode: "workspace-write",

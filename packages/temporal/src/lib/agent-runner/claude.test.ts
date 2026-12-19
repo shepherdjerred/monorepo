@@ -93,6 +93,7 @@ function input(resumeWorkspacePath: string | null = "/work/session") {
       GEMINI_API_KEY: "must-not-forward",
       GOOGLE_GENERATIVE_AI_API_KEY: "must-not-forward",
       GROQ_API_KEY: "must-not-forward",
+      LLM_GATEWAY_API_KEY: "must-not-forward",
       OPENAI_API_KEY: "must-not-forward",
       OPENAI_API_KEY_SCOUT_SEASON_REFRESH: "must-not-forward-scoped",
       XAI_API_KEY: "must-not-forward",
@@ -285,6 +286,7 @@ describe("runClaudeAgentTurn resume and workspace handling", () => {
                 { name: "GEMINI_API_KEY", mode: "deny" },
                 { name: "GOOGLE_GENERATIVE_AI_API_KEY", mode: "deny" },
                 { name: "GROQ_API_KEY", mode: "deny" },
+                { name: "LLM_GATEWAY_API_KEY", mode: "deny" },
                 { name: "OPENAI_API_KEY", mode: "deny" },
                 ...Object.values(OPENAI_WORKLOAD_CREDENTIALS).map((name) => ({
                   name,
@@ -305,6 +307,42 @@ describe("runClaudeAgentTurn resume and workspace handling", () => {
       }),
     });
     expect(JSON.stringify(tracedMessages)).not.toContain("oauth-secret");
+  });
+
+  test("sends the CLI's HTTPS through the LLM gateway proxy", async () => {
+    queryMock.mockReturnValue(successfulMessages());
+    const { resumeSessionId: _resume, ...fresh } = input(null);
+
+    await runClaudeAgentTurn({
+      ...fresh,
+      env: {
+        ...fresh.env,
+        NO_PROXY: "metadata.internal",
+        NODE_EXTRA_CA_CERTS:
+          "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt",
+      },
+      redactTokens: [],
+      llmProxy: {
+        url: "http://temporal-agent-runner@llm-proxy.llm-gateway.svc.cluster.local:8080",
+        caCertificateFile: "/etc/llm-gateway-ca/ca.pem",
+      },
+    });
+
+    expect(queryMock).toHaveBeenCalledWith({
+      prompt: "continue",
+      options: expect.objectContaining({
+        env: {
+          PATH: "/bin",
+          HTTPS_PROXY:
+            "http://temporal-agent-runner@llm-proxy.llm-gateway.svc.cluster.local:8080",
+          NO_PROXY:
+            "localhost,127.0.0.1,::1,.svc,.cluster.local,metadata.internal",
+          // Only the public gateway CA: the worker's own bundle is owner-only.
+          NODE_EXTRA_CA_CERTS: "/etc/llm-gateway-ca/ca.pem",
+          CLAUDE_CODE_OAUTH_TOKEN: "oauth-secret",
+        },
+      }),
+    });
   });
 });
 

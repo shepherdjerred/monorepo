@@ -17,7 +17,7 @@ import {
   createTemporalAgentEventHandler,
 } from "#lib/agent-runner/callbacks.ts";
 import { runCodexAgentTurn } from "#lib/agent-runner/codex.ts";
-import { requireOpenAiWorkloadKey } from "#shared/agent/openai-workload-credentials.ts";
+import { codexApiAuth } from "#lib/agent-runner/llm-gateway-route.ts";
 import {
   AgentTurnExecutionError,
   deferredProviderBudget,
@@ -58,7 +58,7 @@ function safeHeartbeat(payload: Record<string, unknown>): void {
 export async function runSeasonAgent(
   input: SeasonAgentRunInput,
 ): Promise<SeasonAgentRunResult> {
-  const openAiApiKey = requireOpenAiWorkloadKey("scout-season-refresh");
+  const auth = codexApiAuth("scout-season-refresh");
   const prompt = buildSeasonRefreshPrompt({
     today: new Date().toISOString().slice(0, 10),
     workdir: input.workdir,
@@ -109,7 +109,7 @@ export async function runSeasonAgent(
       maxTurns: input.maxTurns,
       turnBudgetKind: "turns",
       cwd: input.workdir,
-      auth: { kind: "openai-api-key", apiKey: openAiApiKey },
+      auth,
       env: envForTrustedAgent({}),
       signal,
       sandboxPolicy: {

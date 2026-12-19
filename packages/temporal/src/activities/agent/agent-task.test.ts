@@ -430,11 +430,12 @@ describe("agent task environment boundary", () => {
     );
   });
 
-  it("allows only the OpenAI key and non-secret read-only runtime configuration", () => {
+  it("allows only non-secret read-only runtime configuration", () => {
     const environment = envForProvider("codex", "/tmp/agent-home", {
       PATH: "/usr/bin",
       HOME: "/home/worker",
       OPENAI_API_KEY: "codex-credential",
+      LLM_GATEWAY_API_KEY: "gateway-credential",
       ALERT_DASHBOARD_URL: "http://alerts.local",
       MAIL_API_TOKEN: "mail-secret",
       MAIL_API_URL: "http://mail.mail.svc:7371",
@@ -447,12 +448,14 @@ describe("agent task environment boundary", () => {
       GITHUB_APP_PRIVATE_KEY: "private-key",
     });
 
+    // The inference credential travels as the run's explicit `auth`.
     expect(environment).toEqual({
       PATH: "/usr/bin",
       HOME: "/tmp/agent-home",
-      OPENAI_API_KEY: "codex-credential",
       ALERT_DASHBOARD_URL: "http://alerts.local",
     });
+    expect(environment).not.toHaveProperty("OPENAI_API_KEY");
+    expect(environment).not.toHaveProperty("LLM_GATEWAY_API_KEY");
     expect(environment).not.toHaveProperty("CLAUDE_CODE_OAUTH_TOKEN");
     expect(environment).not.toHaveProperty("GH_TOKEN");
     expect(environment).not.toHaveProperty("GITHUB_APP_PRIVATE_KEY");
@@ -480,6 +483,7 @@ describe("agent task environment boundary", () => {
         // by a mistaken or injected command.
         OPENAI_API_KEY: "worker-openai-key",
         ANTHROPIC_API_KEY: "anthropic-key",
+        LLM_GATEWAY_API_KEY: "worker-gateway-key",
         // Replaced by the minted installation token.
         GH_TOKEN: "worker-token",
         GITHUB_APP_PRIVATE_KEY: "private-key",
@@ -502,16 +506,11 @@ describe("agent task environment boundary", () => {
     });
     expect(environment).toHaveProperty("OPENAI_API_KEY", "openai-agent-key");
     expect(environment).not.toHaveProperty("ANTHROPIC_API_KEY");
+    expect(environment).not.toHaveProperty("LLM_GATEWAY_API_KEY");
     expect(environment).not.toHaveProperty("GITHUB_APP_PRIVATE_KEY");
     expect(environment).not.toHaveProperty("MAIL_API_TOKEN");
     expect(environment).not.toHaveProperty("MAIL_API_URL");
     expect(environment).not.toHaveProperty("MAIL_FROM");
     expect(environment).not.toHaveProperty("RECIPIENT_EMAIL");
-  });
-
-  it("fails fast when the provider's credential is missing", () => {
-    expect(() =>
-      envForProvider("codex", "/tmp/agent-home", { PATH: "/usr/bin" }),
-    ).toThrow("OPENAI_API_KEY_AGENT_TASK is required for agent-task");
   });
 });

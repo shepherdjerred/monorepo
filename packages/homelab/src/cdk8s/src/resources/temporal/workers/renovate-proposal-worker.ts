@@ -3,7 +3,6 @@ import { EnvValue, ServiceAccount, type ISecret } from "cdk8s-plus-31";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
   FLAGS_EVALUATION_ENDPOINT,
-  LLM_GATEWAY_ENDPOINT,
   OTLP_GATEWAY_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { telemetryEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
@@ -45,9 +44,10 @@ export function createTemporalRenovateProposalWorker(
     sandboxSeccompProfile: `profiles/${promotionPolicy.selected}`,
     initializeStickyTmpDirectory: true,
     mountKubernetesAuditAccess: false,
+    // The provider reaches the LLM gateway with its own virtual key; the
+    // poller's flag and telemetry endpoints stay closed to it.
     additionalProviderBlockedTcpPorts: [
       FLAGS_EVALUATION_ENDPOINT.port,
-      LLM_GATEWAY_ENDPOINT.port,
       OTLP_GATEWAY_ENDPOINT.port,
     ],
     serviceAccount,

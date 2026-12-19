@@ -21,6 +21,7 @@ import {
   restoreProviderHomeParentMode,
 } from "./provider-home.ts";
 import { createAgentTurnProgress, type AgentTurnProgress } from "./progress.ts";
+import { claudeLlmProxyEnvironment } from "./llm-gateway-route.ts";
 import {
   prepareProviderWorkspace,
   restoreProviderWorkspace,
@@ -145,6 +146,12 @@ function queryOptions(
     cwd: input.cwd,
     env: {
       ...childEnvironment,
+      ...(input.llmProxy === undefined
+        ? {}
+        : claudeLlmProxyEnvironment(
+            input.llmProxy,
+            childEnvironment["NO_PROXY"],
+          )),
       CLAUDE_CODE_OAUTH_TOKEN: input.auth.oauthToken,
     },
     maxTurns: input.maxTurns,

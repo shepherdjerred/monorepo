@@ -4,6 +4,7 @@ import {
   dnsEgressRule,
   nsPeer,
   tcp,
+  llmProxyEgress,
   lokiOtlpEgress,
   otlpEgress,
   seaweedfsEgress,
@@ -48,6 +49,8 @@ export function createTemporalAgentWorkerNetworkPolicy(chart: Chart): void {
         otlpEgress(),
         lokiOtlpEgress(),
         seaweedfsEgress(),
+        // Claude subscription chats reach Anthropic through the LLM proxy.
+        llmProxyEgress(),
         // Flags evaluation egress (7361, for temporalFeatureFlagEnvironment()'s
         // temporal-call-graph-tracing check) is granted by the shared
         // temporal-workers-flags-egress policy in worker-network-policies.ts,
