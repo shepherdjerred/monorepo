@@ -1,4 +1,4 @@
-import { Connection } from "@temporalio/client";
+import { connectInClusterTemporal } from "#lib/delivery/temporal-connection.ts";
 import type { DeploymentDetail } from "@shepherdjerred/delivery/contract";
 import {
   proveWorkerRetirement,
@@ -11,10 +11,7 @@ export async function workerRetirementClaim(detail: DeploymentDetail) {
   if (pool?.workerOperation !== "retire") return {};
   if (pool.retiringWorkerId === null)
     throw new Error("Missing retirement worker identity");
-  const connection = await Connection.connect({
-    address: "temporal-temporal-server-service.temporal.svc.cluster.local:7233",
-    connectTimeout: "10 seconds",
-  });
+  const connection = await connectInClusterTemporal();
   try {
     return await connection.withDeadline(
       Date.now() + 45_000,

@@ -1,5 +1,6 @@
 import path from "node:path";
-import { Client, Connection } from "@temporalio/client";
+import { Client } from "@temporalio/client";
+import { connectInClusterTemporal } from "#lib/delivery/temporal-connection.ts";
 import { z } from "zod";
 import { WORKFLOW_TASK_QUEUES } from "#shared/task-queues.ts";
 import { WorkerDeploymentRolloutTargetSchema } from "#lib/worker-deployment-target.ts";
@@ -97,9 +98,7 @@ export async function workerReplayArguments(directory: string, target: Target) {
   const types = registeredWorkerWorkflowTypes(
     await Bun.file(path.join(directory, route.entrypoint)).text(),
   );
-  const connection = await Connection.connect({
-    address: "temporal-temporal-server-service.temporal.svc.cluster.local:7233",
-  });
+  const connection = await connectInClusterTemporal();
   try {
     const client = new Client({ connection, namespace: route.namespace });
     const started = performance.now();

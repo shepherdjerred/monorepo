@@ -1,4 +1,4 @@
-import { Connection } from "@temporalio/client";
+import { connectInClusterTemporal } from "#lib/delivery/temporal-connection.ts";
 import { z } from "zod";
 import type {
   DeploymentDetail,
@@ -50,11 +50,7 @@ const external: WorkerBaselineEffects = {
     await workerApplicationResources(application, kind, argoRequest),
   pollers: verifyWorkerPoolPollers,
   async routing(pool) {
-    const connection = await Connection.connect({
-      address:
-        "temporal-temporal-server-service.temporal.svc.cluster.local:7233",
-      connectTimeout: "10 seconds",
-    });
+    const connection = await connectInClusterTemporal();
     try {
       return await connection.withDeadline(Date.now() + 30_000, async () => {
         const effects = retirementEffects(connection);

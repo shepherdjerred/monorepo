@@ -1,4 +1,4 @@
-import { Connection } from "@temporalio/client";
+import { connectInClusterTemporal } from "#lib/delivery/temporal-connection.ts";
 import { log } from "@temporalio/activity";
 import { z } from "zod";
 import { WorkerPoolSnapshotSchema } from "@shepherdjerred/delivery/contract";
@@ -178,10 +178,7 @@ export async function retireDrainedWorkerHosts(): Promise<AutoRetirementResult> 
   );
   if (candidates.environments.length === 0)
     return { requested: [], skipped: [] };
-  const connection = await Connection.connect({
-    address: "temporal-temporal-server-service.temporal.svc.cluster.local:7233",
-    connectTimeout: "10 seconds",
-  });
+  const connection = await connectInClusterTemporal();
   try {
     const effects = retirementEffects(connection);
     const result = await connection.withDeadline(

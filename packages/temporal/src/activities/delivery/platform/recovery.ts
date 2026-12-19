@@ -1,4 +1,4 @@
-import { Connection } from "@temporalio/client";
+import { connectInClusterTemporal } from "#lib/delivery/temporal-connection.ts";
 import { KubeConfig } from "@kubernetes/client-node";
 import { z } from "zod";
 import { executePlatformRecoveryAction } from "#lib/delivery/platform/recovery/execute.ts";
@@ -12,10 +12,7 @@ import { deliveryRequest } from "#lib/delivery/client.ts";
 import { dispatchRecoveryIntents } from "#activities/delivery/workers/worker-recovery-dispatch.ts";
 
 export async function inspectDeliveryPlatformRecovery(id: string) {
-  const connection = await Connection.connect({
-    address: "temporal-temporal-server-service.temporal.svc.cluster.local:7233",
-    connectTimeout: "10 seconds",
-  });
+  const connection = await connectInClusterTemporal();
   const kubernetes = new KubeConfig();
   kubernetes.loadFromCluster();
   try {

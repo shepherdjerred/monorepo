@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Connection } from "@temporalio/client";
+import { connectInClusterTemporal } from "#lib/delivery/temporal-connection.ts";
 import type { DeploymentDetail } from "@shepherdjerred/delivery/contract";
 import type { DeliverySelection } from "homelab/scripts/argocd/argocd-delivery.ts";
 import { deliveryWorkerPool } from "#lib/delivery/workers/worker-pool.ts";
@@ -98,10 +98,7 @@ const external: WorkerBootstrapEffects = {
 export async function requireLiveRoutingCoverage(
   pool: NonNullable<DeploymentDetail["deployment"]["workerSnapshot"]>,
 ): Promise<void> {
-  const connection = await Connection.connect({
-    address: "temporal-temporal-server-service.temporal.svc.cluster.local:7233",
-    connectTimeout: "10 seconds",
-  });
+  const connection = await connectInClusterTemporal();
   try {
     await connection.withDeadline(Date.now() + 30_000, async () => {
       await requirePoolRoutingCoverage(
