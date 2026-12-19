@@ -53,6 +53,7 @@
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
+    "@shepherdjerred/mail": "workspace:*",
     "@shepherdjerred/experiments": "workspace:*",
     "@tanstack/react-form": "catalog:",
     "@tanstack/react-query": "catalog:",
