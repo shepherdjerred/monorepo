@@ -5,10 +5,10 @@ import { Database } from "bun:sqlite";
 import { z } from "zod";
 import { resumeArgv, validSessionId } from "./resume-command.ts";
 import {
-  defaultAgentReporterPaths,
-  LocalSessionRecordSchema,
-  sanitizeStateFileKey,
-} from "./state.ts";
+  claimGrokPid,
+  resolveFromIdentityRecord as identitySession,
+  resolveHookedAgent,
+} from "./resume-session.ts";
 
 /**
  * herdr-core relaunches a program after a reboot or core loss only when the
@@ -174,96 +174,11 @@ export function chooseOwnSession(
   return unique.length === 1 ? (unique[0] ?? null) : ctx.explicitId;
 }
 
-type IdentityClaim = "none" | "ambiguous" | { readonly sessionId: string };
-
-function claimSession(ids: readonly string[]): IdentityClaim {
-  const unique = [...new Set(ids)];
-  const sessionId = unique[0];
-  if (sessionId !== undefined && unique.length === 1) return { sessionId };
-  return unique.length === 0 ? "none" : "ambiguous";
-}
-
-/**
- * Claude Code, Cursor, and Codex publish the foreground conversation in
- * `<terminal>.json` (`identity-hook --local-only`) and in
- * `identity-<harness>-<session>.json` (the hook macOS runs). The terminal
- * file matches on `AGENT_LAUNCH_ID`. An identity file must also name this
- * terminal. Several sessions for one launch are not a guess.
- */
+/** A matching identity record's session id, or null when none or several match. */
 export async function resolveFromIdentityRecord(
   ctx: ResolveContext,
 ): Promise<string | null> {
-  const claimed = await claimIdentityRecord(ctx);
-  return typeof claimed === "object" ? claimed.sessionId : null;
-}
-
-async function claimIdentityRecord(
-  ctx: ResolveContext,
-): Promise<IdentityClaim> {
-  const terminal = ctx.env["HC_TERMINAL_ID"];
-  const launchId = ctx.env["AGENT_LAUNCH_ID"];
-  if (
-    terminal === undefined ||
-    terminal === "" ||
-    launchId === undefined ||
-    launchId === ""
-  ) {
-    return "none";
-  }
-  const sessionsDir = defaultAgentReporterPaths(ctx.home).sessionsDir;
-  const terminalFile = path.join(
-    sessionsDir,
-    `${sanitizeStateFileKey(terminal)}.json`,
-  );
-  try {
-    const parsed = LocalSessionRecordSchema.safeParse(
-      JSON.parse(await Bun.file(terminalFile).text()),
-    );
-    // A record left by an earlier launch in this terminal must not be reported.
-    if (parsed.success && parsed.data.launchId === launchId) {
-      return { sessionId: parsed.data.sessionId };
-    }
-  } catch {
-    // The local-only hook has not run yet.
-  }
-  let names: string[];
-  try {
-    names = await readdir(sessionsDir);
-  } catch {
-    return "none";
-  }
-  const matched: string[] = [];
-  for (const name of names) {
-    if (!name.startsWith("identity-") || !name.endsWith(".json")) continue;
-    try {
-      const parsed = LocalSessionRecordSchema.safeParse(
-        JSON.parse(await Bun.file(path.join(sessionsDir, name)).text()),
-      );
-      if (
-        !parsed.success ||
-        parsed.data.hcTerminal !== terminal ||
-        parsed.data.launchId !== launchId
-      ) {
-        continue;
-      }
-      matched.push(parsed.data.sessionId);
-    } catch {
-      // A partial write is skipped.
-    }
-  }
-  return claimSession(matched);
-}
-
-/**
- * Claude and Cursor keep the launch line's `--resume` id until a hook record
- * for this process exists. A later record replaces it, including after
- * `/resume` or `/new`. Several records for one launch stay unreported.
- */
-async function resolveHookedAgent(ctx: ResolveContext): Promise<string | null> {
-  const claimed = await claimIdentityRecord(ctx);
-  if (claimed === "ambiguous") return null;
-  if (claimed !== "none") return claimed.sessionId;
-  return ctx.explicitId;
+  return identitySession(ctx);
 }
 
 const AgyHistoryLineSchema = z.object({
@@ -315,43 +230,6 @@ const GrokSummarySchema = z.looseObject({
   agent_id: z.string().optional(),
   created_at: z.string().optional(),
 });
-
-const GrokActiveSessionSchema = z.looseObject({
-  session_id: z.string(),
-  pid: z.number(),
-});
-
-/**
- * Current Grok writes `~/.grok/active_sessions.json` with this process's pid.
- * One entry is the live conversation, including after a new chat. Several
- * entries for the same pid are not a guess. No entry leaves the older
- * `summary.json` rule in place.
- */
-async function claimGrokPid(
-  ctx: ResolveContext,
-): Promise<string | null | undefined> {
-  if (ctx.pid === undefined || !Number.isInteger(ctx.pid) || ctx.pid <= 0) {
-    return undefined;
-  }
-  const file = path.join(ctx.home, ".grok", "active_sessions.json");
-  let json: unknown;
-  try {
-    json = JSON.parse(await Bun.file(file).text());
-  } catch {
-    return undefined;
-  }
-  const parsed = z.array(GrokActiveSessionSchema).safeParse(json);
-  if (!parsed.success) return undefined;
-  const ids: string[] = [];
-  for (const row of parsed.data) {
-    if (row.pid !== ctx.pid) continue;
-    const sessionId = validSessionId(row.session_id);
-    if (sessionId !== null) ids.push(sessionId);
-  }
-  const claimed = claimSession(ids);
-  if (claimed === "none") return undefined;
-  return claimed === "ambiguous" ? null : claimed.sessionId;
-}
 
 /**
  * Grok stores every session, including subagents, under the URL-encoded
@@ -427,7 +305,7 @@ export function resolveMuse(ctx: ResolveContext): Promise<string | null> {
 export async function resolveCodex(
   ctx: ResolveContext,
 ): Promise<string | null> {
-  const fromHook = await resolveFromIdentityRecord(ctx);
+  const fromHook = await identitySession(ctx);
   if (fromHook !== null) return fromHook;
   let created: string[] = [];
   try {

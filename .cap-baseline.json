@@ -2222,7 +2222,6 @@
     "packages/toolkit/src/lib/agent/daemon.ts": 412,
     "packages/toolkit/src/lib/agent/identity-hook.ts": 488,
     "packages/toolkit/src/lib/agent/identity-subagent.ts": 404,
-    "packages/toolkit/src/lib/agent/resume-report.ts": 412,
     "packages/toolkit/src/lib/ci/github.ts": 486,
     "packages/toolkit/src/lib/ci/github/budget.ts": 459,
     "packages/toolkit/src/lib/ci/scorecard/scorecard.ts": 424,
