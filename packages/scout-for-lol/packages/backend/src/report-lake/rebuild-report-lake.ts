@@ -67,7 +67,10 @@ import { createS3RawErasureObjects } from "#src/report-lake/crawl/crawl-raw-eras
 
 const logger = createLogger("report-lake-rebuild");
 const GC_KEEP_BUILDS = 2;
-const REBUILD_TIMEOUT_MINUTES = 45;
+// Gzip-staged rebuild temp files trade ~25-30% more CPU time (prod ~40 min on
+// 2026-12-19) for ~85% fewer NVMe writes; the deadline keeps headroom for
+// daily lake growth inside the activity's 2-hour start-to-close budget.
+const REBUILD_TIMEOUT_MINUTES = 75;
 
 export async function rebuildReportLake(
   prisma: ExtendedPrismaClient,
