@@ -17,7 +17,8 @@ export const APPLE_ASC_AUDIT_SCHEDULE: ScheduleDefinition = {
   overlap: ScheduleOverlapPolicy.SKIP,
   // Covers 3 × 3-minute Activity attempts plus exponential retry backoff with margin.
   workflowExecutionTimeout: "15 minutes",
-  initialPauseNote:
+  retiredPauseNotes: [
     "Awaiting Temporal workflow/infra-worker rollout with runAppleAscAudit and App Store Connect credentials",
+  ],
   memo: "Daily App Store Connect REST API v1 audit of signing certificates, provisioning profiles, and Bundle ID capability drift against packages/homelab/src/apple-apps.json",
 };

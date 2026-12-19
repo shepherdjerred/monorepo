@@ -23,6 +23,7 @@ import {
 } from "#observability/apple/metrics-apple-asc.ts";
 import {
   buildAppleAscDriftAlert,
+  diffCapabilitySets,
   type AppleAscBundleIdDriftSummary,
   type AppleAscCapabilityDrift,
 } from "#shared/alerts/apple-asc-drift-alert.ts";
@@ -36,6 +37,7 @@ export const CERT_EXPIRING_SOON_DAYS = 30;
 export const PROFILE_EXPIRING_SOON_DAYS = 30;
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
 const LEGACY_DEVELOPER_ID_G1_TYPE = "DEVELOPER_ID_APPLICATION";
 
 export type ExpiringCertificateSummary = {
@@ -229,25 +231,6 @@ function mapLiveCapabilitiesByIdentifier(
     liveByIdentifier.set(live.attributes.identifier, enabled);
   }
   return liveByIdentifier;
-}
-
-function diffCapabilitySets(
-  bundleId: string,
-  declaredCaps: ReadonlySet<string>,
-  liveCaps: ReadonlySet<string>,
-): {
-  missing: AppleAscCapabilityDrift[];
-  unexpected: AppleAscCapabilityDrift[];
-} {
-  const missing = [...declaredCaps]
-    .toSorted()
-    .filter((cap) => !liveCaps.has(cap))
-    .map((capability) => ({ bundleId, capability }));
-  const unexpected = [...liveCaps]
-    .toSorted()
-    .filter((cap) => !declaredCaps.has(cap))
-    .map((capability) => ({ bundleId, capability }));
-  return { missing, unexpected };
 }
 
 export function auditBundleIds(

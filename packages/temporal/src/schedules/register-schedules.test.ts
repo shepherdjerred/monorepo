@@ -1114,7 +1114,7 @@ describe("site health daily audit schedule config", () => {
 });
 
 describe("Apple ASC daily audit schedule config", () => {
-  test("runs daily in UTC on the shared Workflow queue and starts paused for rollout", () => {
+  test("runs daily in UTC on the shared Workflow queue and lifts its rollout pause", () => {
     const schedule = findScheduleById("apple-asc-audit-daily");
     expect(schedule).toMatchObject({
       namespace: "prod",
@@ -1129,10 +1129,20 @@ describe("Apple ASC daily audit schedule config", () => {
       overlap: ScheduleOverlapPolicy.SKIP,
       workflowExecutionTimeout: "15 minutes",
     });
-    expect(buildScheduleState(schedule, {})).toEqual({
-      paused: true,
-      note: schedule.initialPauseNote,
-    });
+    expect(buildScheduleState(schedule, {})).toEqual({ paused: false });
+    expect(
+      buildScheduleState(
+        schedule,
+        {},
+        {
+          paused: true,
+          note: "Awaiting Temporal workflow/infra-worker rollout with runAppleAscAudit and App Store Connect credentials",
+        },
+      ),
+    ).toEqual({ paused: false });
+    expect(
+      buildScheduleState(schedule, {}, { paused: true, note: "operator hold" }),
+    ).toEqual({ paused: true, note: "operator hold" });
   });
 });
 
