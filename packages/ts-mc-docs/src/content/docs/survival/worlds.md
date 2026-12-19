@@ -43,4 +43,4 @@ Round border, radius 5,000 blocks.
 
 ## The End
 
-Round border, radius 1,750 blocks.
+Round border, radius 4,000 blocks.

@@ -25,7 +25,7 @@ borders:
       world: world_the_end,
       centerX: 0.0,
       centerZ: 0.0,
-      size: 3500.0,
+      size: 8000.0,
       shape: circle,
     }
   - {
