@@ -346,7 +346,7 @@ test("aggregate: a quota window that has reset is informational, not an error", 
   await page.setViewportSize(VIEWPORTS.desktop);
   await serveVolume(page, "aggregate");
   await page.goto("/ai");
-  await expect(quotaTable(page).locator("tbody")).toHaveCount(7);
+  await expect(quotaTable(page).locator("tbody")).toHaveCount(5);
   await expect(quotaTable(page).getByRole("meter")).toHaveCount(14);
 
   // Its last reading was 100%, and its reset time has passed.
@@ -404,8 +404,8 @@ test("the AI page ranks tools by API-equivalent spend with a total", async ({
     "Claude",
     "Codex",
     "Antigravity",
-    "Cursor",
-    "Kimi",
+    "Grok",
+    "Muse",
   ]);
   await expect(tools.locator("tfoot td")).toHaveText("$690.01");
   // What is left is the provider-billed signal, in one list.

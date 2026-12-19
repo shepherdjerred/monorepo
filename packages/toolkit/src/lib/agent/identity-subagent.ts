@@ -274,14 +274,13 @@ async function endSubagent(
 }
 
 async function subagentParentKey(input: {
-  readonly harness: "claude-code" | "cursor" | "codex";
+  readonly harness: "claude-code" | "codex";
   readonly parsed: SubagentPayload;
   readonly environment: Readonly<Record<string, string | undefined>>;
 }): Promise<string | undefined> {
   if (input.harness === "claude-code") {
     return `claude-code:${input.parsed.session_id}`;
   }
-  if (input.harness !== "codex") return undefined;
   return codexParentKey({
     childThreadId: input.parsed.agent_id,
     transcriptPath:
@@ -294,7 +293,7 @@ async function subagentParentKey(input: {
 
 async function registerSubagent(input: {
   readonly client: SubagentHookClient;
-  readonly harness: "claude-code" | "cursor" | "codex";
+  readonly harness: "claude-code" | "codex";
   readonly childKey: string;
   readonly parsed: SubagentPayload;
   readonly parentKey: string | undefined;
@@ -337,7 +336,7 @@ async function registerSubagent(input: {
 
 async function reportChildWorktree(input: {
   readonly client: SubagentHookClient;
-  readonly harness: "claude-code" | "cursor" | "codex";
+  readonly harness: "claude-code" | "codex";
   readonly childKey: string;
   readonly parsed: SubagentPayload;
   readonly environment: Readonly<Record<string, string | undefined>>;
@@ -374,7 +373,7 @@ async function reportChildWorktree(input: {
 }
 
 export async function runSubagentIdentity(input: {
-  readonly harness: "claude-code" | "cursor" | "codex";
+  readonly harness: "claude-code" | "codex";
   readonly kind: "subagent-start" | "subagent-stop";
   readonly payload: unknown;
   readonly environment: Readonly<Record<string, string | undefined>>;

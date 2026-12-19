@@ -1,4 +1,0 @@
-{{- $prefs := include "agent-policy/agent-preferences.json" | fromJson -}}
-{{- $script := joinPath .chezmoi.homeDir ".local/share/agent-statusline.mjs" -}}
-{{- $_ := set $prefs.kimi.tuiToml.sections "status_line" (dict "command" (printf "bun %s kimi" (quote $script) | toJson)) -}}
-{{- template "modify-toml.py.tmpl" $prefs.kimi.tuiToml -}}

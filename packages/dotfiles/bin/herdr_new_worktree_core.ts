@@ -66,9 +66,7 @@ const PROVIDER_COMMAND: Readonly<Record<string, string>> = {
   "claude-code": "claude",
   codex: "codex",
   antigravity: "agy",
-  cursor: "cursor-agent",
   grok: "grok",
-  kimi: "kimi",
   muse: "muse",
 };
 
@@ -344,7 +342,7 @@ function codexPlanCommand(request: Request, args: string[]): string[] {
  * How the first message reaches each agent. Herdr appends `task` to argv as
  * one argument, the initial prompt for most agents; a second `--` keeps a
  * message that starts with "-" from parsing as a flag. Antigravity takes it
- * only as -i, and Kimi has no initial-prompt argument, so it is typed in.
+ * only as -i.
  */
 export function launch(
   request: Request,
@@ -375,13 +373,12 @@ export function launch(
       typed: false,
     };
   if (provider === "antigravity") extra.push("-i", message);
-  const typed = provider === "kimi";
-  const asTask = provider !== "antigravity" && !typed;
+  const asTask = provider !== "antigravity";
   const argv = agentCommand(request, provider, [
     ...extra,
     ...(asTask ? ["--"] : []),
   ]);
-  return { argv, task: asTask ? message : null, typed };
+  return { argv, task: asTask ? message : null, typed: false };
 }
 
 function firstLine(result: ExecResult, fallback: string): string {

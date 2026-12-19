@@ -29,3 +29,12 @@ bin/codex_theme_restart_status.ts
 bin/codex_theme_restart_terminal.ts
 Library/LaunchAgents/com.jerred.chatgpt.plist
 .config/turbo-cache
+.local/share/agent-bin/kimi
+.local/share/agent-bin/cursor-agent
+.local/share/agent-bin/agent
+.local/bin/hc-agent-status
+.cursor/hooks.json
+.cursor/mcp.json
+.cursor/rules/agent-guidance.mdc
+Library/Application Support/Cursor/User/settings.json
+.config/herdr-app/mods/my-status/icons/kimi.svg

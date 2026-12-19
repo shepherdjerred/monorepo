@@ -437,39 +437,11 @@ describe("native pricing dimensions", () => {
 
 describe("pricingOnly models", () => {
   const PRICING_ONLY = [
-    "kimi-k3.1-pro",
-    "kimi-k3.1-pro-highspeed",
     "grok-4.7",
     "muse-wonder-1.0",
     "muse-spark-1.3",
     "muse-spark-1.3-contributor",
   ];
-
-  test("Kimi K3.1 Pro is priced from Moonshot's published rates", () => {
-    expect(getModel("kimi-k3.1-pro")).toMatchObject({
-      provider: "moonshot",
-      pricingOnly: true,
-      routes: {},
-    });
-    // 1,000 uncached input at $2, 5,000 cache reads at $0.20, 300 5-minute
-    // cache writes at $2, and 200 output at $10, per 1M.
-    expect(
-      costForTextUsage("kimi-k3.1-pro", {
-        inputTokens: 1000,
-        outputTokens: 200,
-        cacheReadTokens: 5000,
-        cacheWriteTokens: 300,
-      }),
-    ).toBeCloseTo(5600e-6, 12);
-    expect(
-      costForTextUsage("kimi-k3.1-pro-highspeed", {
-        inputTokens: 1000,
-        outputTokens: 200,
-        cacheReadTokens: 5000,
-        cacheWriteTokensByTtl: { "1h": 300 },
-      }),
-    ).toBeCloseTo((4000 + 1000 + 2400 + 4000) * 1e-6, 12);
-  });
 
   test("the runtime can never resolve a pricingOnly model", () => {
     for (const id of PRICING_ONLY) {
@@ -484,21 +456,21 @@ describe("pricingOnly models", () => {
   });
 
   test("a pricingOnly entry that declares a route is rejected", () => {
-    const kimi = getModel("kimi-k3.1-pro");
+    const grok = getModel("grok-4.7");
     expect(
       ModelEntrySchema.safeParse({
-        ...kimi,
+        ...grok,
         routes: {
           native: {
             provider: "openai",
-            modelId: "kimi-k3.1-pro",
+            modelId: "grok-4.7",
             endpoint: "language",
           },
         },
       }).success,
     ).toBe(false);
     expect(
-      ModelEntrySchema.safeParse({ ...kimi, pricingOnly: false }).success,
+      ModelEntrySchema.safeParse({ ...grok, pricingOnly: false }).success,
     ).toBe(false);
   });
 
@@ -537,17 +509,6 @@ describe("pricingOnly models", () => {
         outputTokens: 0,
       }),
     ).toBeCloseTo(0.002, 6);
-  });
-
-  test("a moonshot creator never reaches the transport provider enum", () => {
-    expect(
-      modelsByProvider("moonshot")
-        .map((model) => model.id)
-        .sort(),
-    ).toEqual(PRICING_ONLY.filter((id) => id.startsWith("kimi-")));
-    for (const model of modelsByProvider("moonshot")) {
-      expect(model.pricingOnly).toBe(true);
-    }
   });
 });
 

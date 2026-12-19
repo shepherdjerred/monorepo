@@ -20,9 +20,6 @@ const PROVIDER_TITLES: ReadonlyMap<string, string> = new Map([
   ["groq", "Groq"],
   ["xai", "xAI"],
   ["meta", "Meta"],
-  ["moonshot", "Moonshot"],
-  ["cursor", "Cursor"],
-  ["kimi", "Kimi"],
   ["claude", "Claude"],
   ["codex", "Codex"],
   ["agy", "Antigravity"],
@@ -44,9 +41,6 @@ const HARNESS_TITLES: ReadonlyMap<string, string> = new Map([
   ["xai", "Grok"],
   ["meta", "Muse"],
   ["groq", "Groq"],
-  ["moonshot", "Kimi"],
-  ["cursor", "Cursor"],
-  ["kimi", "Kimi"],
 ]);
 
 /** Approximate USD-per-1M-token rates used to estimate notional value for flat subscription calls. */
@@ -60,7 +54,6 @@ const NOTIONAL_RATES_PER_MILLION: ReadonlyMap<
   ["xai", { input: 3, output: 15 }],
   ["groq", { input: 0.59, output: 0.79 }],
   ["meta", { input: 0.4, output: 0.8 }],
-  ["moonshot", { input: 0.6, output: 2.5 }],
 ]);
 
 const usdStandardFormatter = new Intl.NumberFormat("en-US", {

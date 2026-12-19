@@ -59,10 +59,6 @@ function validFixture(): GuidanceEntry[] {
       "packages/dotfiles/dot_gemini/config/symlink_skills",
       "../../.agents/skills\n",
     ),
-    file(
-      "packages/dotfiles/private_dot_cursor/rules/agent-guidance.mdc",
-      "---\ndescription: Use the canonical personal and repository agent guidance\nalwaysApply: true\n---\n\nFollow `~/AGENTS.md`, then the nearest repository `AGENTS.md`. Load matching\nskills from `.agents/skills`; do not duplicate their instructions here.\n",
-    ),
     skill(".agents/skills/delivery/SKILL.md", "delivery"),
   ];
 }
@@ -254,31 +250,20 @@ describe("agent guidance guard", () => {
     expect(rules(entries)).toContain("repository-symlink");
   });
 
-  test("rejects a missing nested Claude link and a missing Cursor adapter", () => {
-    const entries = validFixture().filter(
-      ({ path }) =>
-        path !==
-        "packages/dotfiles/private_dot_cursor/rules/agent-guidance.mdc",
-    );
+  test("rejects a missing nested Claude link", () => {
+    const entries = validFixture();
     entries.push(file("packages/app/AGENTS.md", "# App\n"));
-    const found = rules(entries);
-    expect(found).toContain("claude-compatibility");
-    expect(found).toContain("cursor-adapter");
+    expect(rules(entries)).toContain("claude-compatibility");
   });
 
-  test("rejects repository Cursor prose and client-specific skill copies", () => {
+  test("rejects repository Gemini prose and client-specific skill copies", () => {
     const entries = validFixture();
     entries.push(
-      file("packages/app/.cursor/rules/local.mdc", "duplicated prose"),
       file("packages/app/GEMINI.md", "duplicated guidance"),
       file(".claude/skills/delivery/SKILL.md", "duplicated skill"),
       skill(
         "packages/app/.claude/skills/package-copy/SKILL.md",
         "package-copy",
-      ),
-      skill(
-        "packages/dotfiles/private_dot_cursor/skills/cursor-copy/SKILL.md",
-        "cursor-copy",
       ),
       skill(
         "packages/dotfiles/dot_gemini/config/skills/gemini-copy/SKILL.md",
@@ -291,21 +276,10 @@ describe("agent guidance guard", () => {
       skill(".gemini/config/skills/literal-copy/SKILL.md", "literal-copy"),
     );
     const found = rules(entries);
-    expect(found).toEqual(expect.arrayContaining(["repository-cursor-rule"]));
     expect(found).toContain("repository-gemini-guidance");
     expect(
       found.filter((rule) => rule === "duplicate-client-skill"),
-    ).toHaveLength(6);
-  });
-
-  test("rejects policy appended to the Cursor adapter", () => {
-    const entries = validFixture().map((entry) =>
-      entry.path ===
-      "packages/dotfiles/private_dot_cursor/rules/agent-guidance.mdc"
-        ? { ...entry, contents: `${entry.contents}Extra policy.\n` }
-        : entry,
-    );
-    expect(rules(entries)).toContain("cursor-adapter");
+    ).toHaveLength(5);
   });
 
   test("rejects an oversized personal skill catalog", () => {
@@ -331,10 +305,7 @@ describe("agent guidance guard", () => {
 
   test("ignores archived sandbox guidance", () => {
     const entries = validFixture();
-    entries.push(
-      file("sandbox/archive/old/AGENTS.md", "x\n".repeat(1000)),
-      file("sandbox/archive/old/.cursor/rules/old.mdc", "old"),
-    );
+    entries.push(file("sandbox/archive/old/AGENTS.md", "x\n".repeat(1000)));
     expect(validateAgentGuidance(entries)).toEqual([]);
   });
 });

@@ -114,11 +114,9 @@ describe("targeted environment detectors", () => {
     const cases: readonly (readonly [string, string])[] = [
       ["CODEX_THREAD_ID", "codex"],
       ["CLAUDE_CODE_SESSION_ID", "claude-code"],
-      ["CURSOR_CONVERSATION_ID", "cursor"],
       ["GROK_SESSION_ID", "grok"],
       ["ANTIGRAVITY_CONVERSATION_ID", "antigravity"],
       ["ANTIGRAVITY_TRAJECTORY_ID", "antigravity"],
-      ["KIMI_SESSION_ID", "kimi"],
       ["MUSE_SESSION_ID", "muse"],
     ];
 
@@ -139,10 +137,10 @@ describe("targeted environment detectors", () => {
     expect(
       detectNativeSession({
         CODEX_THREAD_ID: "parent",
-        CURSOR_CONVERSATION_ID: "child",
-        TRACKER_ACTOR_HARNESS: "cursor",
+        MUSE_SESSION_ID: "child",
+        TRACKER_ACTOR_HARNESS: "muse",
       }),
-    ).toEqual({ harness: "cursor", sessionId: "child" });
+    ).toEqual({ harness: "muse", sessionId: "child" });
 
     expect(
       detectNativeSession({
@@ -155,19 +153,12 @@ describe("targeted environment detectors", () => {
     expect(() =>
       detectNativeSession({
         CODEX_THREAD_ID: "parent",
-        TRACKER_ACTOR_HARNESS: "cursor",
+        TRACKER_ACTOR_HARNESS: "muse",
       }),
-    ).toThrow("Missing native session for cursor");
+    ).toThrow("Missing native session for muse");
   });
 
-  test("kimi and muse fall back to AGENT_LAUNCH_ID while other harnesses do not", () => {
-    expect(
-      detectNativeSession({
-        AGENT_CLI: "kimi",
-        AGENT_LAUNCH_ID: "launch-1",
-      }),
-    ).toEqual({ harness: "kimi", sessionId: "launch-1" });
-
+  test("muse falls back to AGENT_LAUNCH_ID while other harnesses do not", () => {
     expect(
       detectNativeSession({
         AI_AGENT: "muse",
@@ -175,7 +166,7 @@ describe("targeted environment detectors", () => {
       }),
     ).toEqual({ harness: "muse", sessionId: "launch-2" });
 
-    for (const cli of ["claude", "codex", "cursor-agent", "grok", "agy"]) {
+    for (const cli of ["claude", "codex", "grok", "agy"]) {
       expect(
         detectNativeSession({
           AGENT_CLI: cli,
@@ -213,7 +204,7 @@ describe("isAgentEnvironment", () => {
     expect(isAgentEnvironment({ CI: "true" })).toBe(true);
     expect(isAgentEnvironment({ TRACKER_ACTOR_KIND: "runner" })).toBe(true);
     expect(isAgentEnvironment({ AGENT_KIND: "system" })).toBe(true);
-    expect(isAgentEnvironment({ TRACKER_ACTOR_HARNESS: "cursor" })).toBe(true);
+    expect(isAgentEnvironment({ TRACKER_ACTOR_HARNESS: "grok" })).toBe(true);
   });
 });
 

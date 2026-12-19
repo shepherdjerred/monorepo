@@ -34,15 +34,11 @@ const WINDOWS_KNOWN_AGENTS = [
     installed: true,
     run: ["agy"],
   },
-  {
-    key: "cursor",
-    name: "Cursor",
-    installed: true,
-    run: ["cursor-agent"],
-  },
+  // Herdr knows agents these dotfiles do not support; they are never offered.
+  { key: "opencode", name: "OpenCode", installed: true, run: ["opencode"] },
   { key: "grok", name: "Grok", installed: true, run: ["grok"] },
   { key: "muse", name: "Meta Muse", installed: true, run: ["muse"] },
-  { key: "kimi", name: "Kimi", installed: false, run: ["kimi"] },
+  { key: "gemini", name: "Gemini", installed: false, run: ["gemini"] },
 ];
 
 const SAMPLE_BRIM_JSON = JSON.stringify({
@@ -52,13 +48,6 @@ const SAMPLE_BRIM_JSON = JSON.stringify({
       displayName: "Claude Code",
       available: true,
       budgetUsed: 20,
-      budgetKind: "weekly",
-    },
-    {
-      provider: "antigravity",
-      displayName: "Antigravity",
-      available: true,
-      budgetUsed: 35,
       budgetKind: "weekly",
     },
   ],
@@ -80,28 +69,27 @@ const SAMPLE_BRIM_JSON = JSON.stringify({
       budgetResetsIn: "2h",
     },
     {
-      provider: "cursor",
-      displayName: "Cursor",
+      provider: "antigravity",
+      displayName: "Antigravity",
       available: false,
       reason: "subscription account is not verified on this device",
     },
     {
-      provider: "kimi",
-      displayName: "Kimi",
+      provider: "grok",
+      displayName: "Grok",
       available: false,
       reason: "5-hour exhausted (100% used)",
     },
   ],
 });
 
-test("programs.json configures Cursor (cursor-agent) and Meta Muse", async () => {
+test("programs.json configures Meta Muse", async () => {
   const raw: unknown = await Bun.file(
     path.join(herdrDir, "programs.json"),
   ).json();
   const parsed = z
     .object({
       programs: z.object({
-        cursor: z.object({ run: z.array(z.string()) }),
         muse: z.object({
           name: z.string(),
           icon: z.string(),
@@ -112,7 +100,6 @@ test("programs.json configures Cursor (cursor-agent) and Meta Muse", async () =>
     })
     .parse(raw);
 
-  expect(parsed.programs.cursor.run).toEqual(["cursor-agent"]);
   expect(parsed.programs.muse.run).toEqual(["muse"]);
   expect(parsed.programs.muse.agent).toBe(true);
 });
@@ -186,16 +173,16 @@ test("my-agents hides exhausted chats across local and remote machines and match
         "export const winCodexProvider = providerOf({ address: 't-win-codex', app: null, program: { key: 'pwsh' } }, argvOf);",
         "export const winCodexLimited = atLimit({ address: 't-win-codex', app: null, program: { key: 'pwsh' } }, argvOf);",
         "export const remoteCodexLimited = atLimit({ address: 'macbook/t9c', app: 'codex', program: { key: 'codex' } }, argvOf);",
-        "export const remoteCursorLimited = atLimit({ address: 'karpathy/t5d', app: 'cursor', program: { key: 'cursor' } }, argvOf);",
+        "export const remoteAntigravityLimited = atLimit({ address: 'karpathy/t5d', app: 'antigravity', program: { key: 'agy' } }, argvOf);",
         "export const localClaudeLimited = atLimit({ address: 't3p', app: 'claude-code', program: { key: 'claude' } }, argvOf);",
         "// Manual hide before exhaustion survives exhaustion and subsequent quota reset.",
         "export const syncedPreHiddenExhausted = syncExhaustedFilter({}, exhausted, ['codex'], []);",
         "export const syncedPreHiddenReset = syncExhaustedFilter(exhausted, {}, syncedPreHiddenExhausted.hidden, syncedPreHiddenExhausted.autoHidden);",
         "// Manual re-enable of codex while still exhausted is preserved on next poll.",
-        "export const syncedManualOverride = syncExhaustedFilter(exhausted, exhausted, ['kimi'], ['kimi']);",
-        "// Quota reset restores auto-hidden kimi while keeping manually hidden claude-code.",
-        "export const syncedAfterReset = syncExhaustedFilter(exhausted, {}, ['kimi', 'claude-code'], ['kimi']);",
-        "setShared('agents.providerHidden', ['codex', 'kimi', 'claude-code', 'unknown-provider']);",
+        "export const syncedManualOverride = syncExhaustedFilter(exhausted, exhausted, ['grok'], ['grok']);",
+        "// Quota reset restores auto-hidden grok while keeping manually hidden claude-code.",
+        "export const syncedAfterReset = syncExhaustedFilter(exhausted, {}, ['grok', 'claude-code'], ['grok']);",
+        "setShared('agents.providerHidden', ['codex', 'grok', 'claude-code', 'unknown-provider']);",
         "export const manualClaudeLimited = atLimit({ address: 't3p', app: 'claude-code', program: { key: 'claude' } }, argvOf);",
         "export const manualLimitsKeys = Object.keys(limits());",
       ].join("\n"),
@@ -228,29 +215,29 @@ test("my-agents hides exhausted chats across local and remote machines and match
         winCodexProvider: z.string(),
         winCodexLimited: z.boolean(),
         remoteCodexLimited: z.boolean(),
-        remoteCursorLimited: z.boolean(),
+        remoteAntigravityLimited: z.boolean(),
         localClaudeLimited: z.boolean(),
         manualClaudeLimited: z.boolean(),
         manualLimitsKeys: z.array(z.string()),
       })
       .parse(mod);
 
-    expect(Object.keys(parsed.exhausted)).toEqual(["codex", "kimi"]);
+    expect(Object.keys(parsed.exhausted)).toEqual(["codex", "grok"]);
     expect(parsed.syncedInitial).toEqual({
-      hidden: ["codex", "kimi"],
-      autoHidden: ["codex", "kimi"],
+      hidden: ["codex", "grok"],
+      autoHidden: ["codex", "grok"],
     });
     expect(parsed.syncedPreHiddenExhausted).toEqual({
-      hidden: ["codex", "kimi"],
-      autoHidden: ["kimi"],
+      hidden: ["codex", "grok"],
+      autoHidden: ["grok"],
     });
     expect(parsed.syncedPreHiddenReset).toEqual({
       hidden: ["codex"],
       autoHidden: [],
     });
     expect(parsed.syncedManualOverride).toEqual({
-      hidden: ["kimi"],
-      autoHidden: ["kimi"],
+      hidden: ["grok"],
+      autoHidden: ["grok"],
     });
     expect(parsed.syncedAfterReset).toEqual({
       hidden: ["claude-code"],
@@ -259,10 +246,10 @@ test("my-agents hides exhausted chats across local and remote machines and match
     expect(parsed.winCodexProvider).toBe("codex");
     expect(parsed.winCodexLimited).toBe(true);
     expect(parsed.remoteCodexLimited).toBe(true);
-    expect(parsed.remoteCursorLimited).toBe(false);
+    expect(parsed.remoteAntigravityLimited).toBe(false);
     expect(parsed.localClaudeLimited).toBe(false);
     expect(parsed.manualClaudeLimited).toBe(true);
-    expect(parsed.manualLimitsKeys).toEqual(["codex", "kimi", "claude-code"]);
+    expect(parsed.manualLimitsKeys).toEqual(["codex", "grok", "claude-code"]);
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }
@@ -480,7 +467,6 @@ test("my-worktree lists installed agents including antigravity and muse", async 
     "claude-code",
     "codex",
     "antigravity",
-    "cursor",
     "grok",
     "muse",
     null,
@@ -726,7 +712,6 @@ test("my-takeover lists all installed providers and marks the current provider",
     expect(parsed.loaded.choices.map((entry) => entry.provider)).toEqual([
       "claude-code",
       "antigravity",
-      "cursor",
       "grok",
       "muse",
       "codex",

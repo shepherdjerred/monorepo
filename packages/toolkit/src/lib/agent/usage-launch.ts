@@ -7,11 +7,7 @@ const PROVIDERS: ReadonlyMap<string, string> = new Map([
   ["claude", "claude-code"],
   ["claude-code", "claude-code"],
   ["codex", "codex"],
-  ["cursor", "cursor"],
-  ["cursor-agent", "cursor"],
   ["grok", "grok"],
-  ["kimi", "kimi"],
-  ["kimi-code", "kimi"],
   ["muse", "muse"],
 ]);
 
@@ -39,10 +35,7 @@ function argumentsBelongToProvider(
   argv: readonly string[],
   provider: string,
 ): boolean {
-  const executable = providerName(argv[0]);
-  return (
-    executable === provider || (executable === "grok" && provider === "cursor")
-  );
+  return providerName(argv[0]) === provider;
 }
 
 export function readTerminalProgram(

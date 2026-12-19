@@ -26,7 +26,7 @@ Usage:
   toolkit llm proxy status [--json]
 
 Supported CLIs:
-  claude, codex, grok, agy, muse, kimi, cursor-agent
+  claude, codex, grok, agy, muse
 
 Notes:
   - Config lives at ~/.toolkit/llm-gateway/config.json; CA files live at

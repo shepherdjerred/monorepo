@@ -41,7 +41,6 @@ const inspectedKeys = [
   "GROK_FEEDBACK_ENABLED",
   "GROK_TELEMETRY_MIXPANEL_ENABLED",
   "GROK_TELEMETRY_TRACE_UPLOAD",
-  "KIMI_DISABLE_TELEMETRY",
   "AGENT_EFFORT",
   "AGENT_HARNESS_VERSION",
   "GIT_CONFIG_GLOBAL",
@@ -53,9 +52,6 @@ const inspectedKeys = [
   "GOOGLE_API_KEY",
   "XAI_API_KEY",
   "GROK_API_KEY",
-  "MOONSHOT_API_KEY",
-  "KIMI_API_KEY",
-  "CURSOR_API_KEY",
   "OP_SERVICE_ACCOUNT_TOKEN",
 ] as const;
 
@@ -153,9 +149,6 @@ async function createHarness(cliName: string, options: HarnessOptions = {}) {
             GOOGLE_API_KEY: "sk-google-secret",
             XAI_API_KEY: "sk-xai-secret",
             GROK_API_KEY: "sk-grok-secret",
-            MOONSHOT_API_KEY: "sk-moonshot-secret",
-            KIMI_API_KEY: "sk-kimi-secret",
-            CURSOR_API_KEY: "sk-cursor-secret",
             OP_SERVICE_ACCOUNT_TOKEN: "ops-secret",
             ...extraEnv,
           },
@@ -180,7 +173,7 @@ describe.skipIf(process.platform === "win32")(
   "agent-exec POSIX wrappers",
   () => {
     test("exports agent identity, fresh lowercase launch UUIDs, and scrubs API keys and stale GH_CONFIG_DIR", async () => {
-      const harness = await createHarness("kimi");
+      const harness = await createHarness("grok");
       const first = harness.run({
         AGENT_LAUNCH_ID: "stale-parent-uuid",
         CLAUDE_CODE_DISABLE_AUTO_MEMORY: "0",
@@ -193,14 +186,13 @@ describe.skipIf(process.platform === "win32")(
         GROK_FEEDBACK_ENABLED: "1",
         GROK_TELEMETRY_MIXPANEL_ENABLED: "1",
         GROK_TELEMETRY_TRACE_UPLOAD: "1",
-        KIMI_DISABLE_TELEMETRY: "0",
         GH_CONFIG_DIR: "/stale/gh-agent",
       });
       const second = harness.run();
 
       expect(first.args).toEqual(["--auto", "hello"]);
-      expect(first.env["AGENT_CLI"]).toBe("kimi");
-      expect(first.env["AI_AGENT"]).toBe("kimi");
+      expect(first.env["AGENT_CLI"]).toBe("grok");
+      expect(first.env["AI_AGENT"]).toBe("grok");
       expect(first.env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]).toBe("1");
       expect(first.env["GROK_MEMORY"]).toBe("0");
       for (const key of [
@@ -208,7 +200,6 @@ describe.skipIf(process.platform === "win32")(
         "DISABLE_TELEMETRY",
         "DISABLE_ERROR_REPORTING",
         "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY",
-        "KIMI_DISABLE_TELEMETRY",
       ]) {
         expect(first.env[key], key).toBe("1");
       }
@@ -238,9 +229,6 @@ describe.skipIf(process.platform === "win32")(
         "GOOGLE_API_KEY",
         "XAI_API_KEY",
         "GROK_API_KEY",
-        "MOONSHOT_API_KEY",
-        "KIMI_API_KEY",
-        "CURSOR_API_KEY",
         "OP_SERVICE_ACCOUNT_TOKEN",
       ]) {
         expect(first.env[scrubbed]).toBeNull();
@@ -393,22 +381,16 @@ describe.skipIf(process.platform === "win32")(
       expect(
         codex.run({ AGENT_SAFE: "1" }, ["Explain sandbox_mode"]).args.at(-1),
       ).toBe("Explain sandbox_mode");
-      const kimi = await createHarness("kimi");
-      for (const flag of ["--auto", "-y", "--yolo"]) {
-        expect(() => kimi.run({ AGENT_SAFE: "1" }, [flag])).toThrow(
+      const muse = await createHarness("muse");
+      for (const flag of ["--yolo", "--disable-sandbox"]) {
+        expect(() => muse.run({ AGENT_SAFE: "1" }, [flag])).toThrow(
           "conflicts with AGENT_SAFE",
         );
       }
       // Bun consumes a leading `--` before passing arguments to the test inspector.
-      expect(kimi.run({ AGENT_SAFE: "1" }, ["--", "--auto"]).args).toEqual([
-        "--auto",
+      expect(muse.run({ AGENT_SAFE: "1" }, ["--", "--yolo"]).args).toEqual([
+        "--yolo",
       ]);
-      const muse = await createHarness("muse");
-      expect(() =>
-        muse.run({ AGENT_SAFE: "1" }, ["--disable-sandbox"]),
-      ).toThrow("conflicts with AGENT_SAFE");
-      const cursor = await createHarness("cursor-agent");
-      expect(() => cursor.run({ AGENT_SAFE: "1" })).toThrow("refusing launch");
     });
 
     test("parses AGENT_EFFORT from CLI args when unset and preserves explicit AGENT_EFFORT", async () => {
@@ -519,35 +501,6 @@ test("Claude hooks wire the identity command", async () => {
     "toolkit agent identity-hook claude-code",
   );
   expect(subagentStart?.timeout).toBe(8);
-});
-
-test("Cursor hooks wire the identity command", async () => {
-  const cursorHooks = z
-    .object({
-      hooks: z.object({
-        preToolUse: z.array(
-          z.object({ command: z.string(), matcher: z.string().optional() }),
-        ),
-        sessionEnd: z.array(z.object({ command: z.string() })),
-      }),
-    })
-    .parse(
-      await Bun.file(
-        path.join(dotfilesRoot(), "private_dot_cursor/hooks.json.tmpl"),
-      ).json(),
-    );
-  expect(
-    cursorHooks.hooks.preToolUse.some(
-      (entry) =>
-        entry.matcher === "Shell" &&
-        entry.command.includes("toolkit agent identity-hook cursor"),
-    ),
-  ).toBe(true);
-  expect(
-    cursorHooks.hooks.sessionEnd.some((entry) =>
-      entry.command.includes("toolkit agent identity-hook cursor"),
-    ),
-  ).toBe(true);
 });
 
 test("Codex hooks wire the identity command", async () => {

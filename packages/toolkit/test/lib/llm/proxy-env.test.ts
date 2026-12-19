@@ -141,16 +141,6 @@ describe("buildGatewayProxyEnv", () => {
       expect(env["no_proxy"]).toBe(GATEWAY_NO_PROXY);
     }
   });
-
-  it("emits NODE_EXTRA_CA_CERTS and NODE_USE_ENV_PROXY=1 for kimi and cursor-agent", () => {
-    for (const cli of ["kimi", "cursor-agent"] as const) {
-      const env = buildGatewayProxyEnv(cli, { paths: posixPaths });
-      expect(env["NODE_EXTRA_CA_CERTS"]).toBe(
-        "/home/dev/.toolkit/llm-gateway/ca.pem",
-      );
-      expect(env["NODE_USE_ENV_PROXY"]).toBe("1");
-    }
-  });
 });
 
 describe("formatGatewayProxyEnv", () => {

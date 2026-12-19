@@ -59,18 +59,6 @@ const MODELS_DEV_FIXTURE = {
       },
     },
   },
-  moonshotai: {
-    models: {
-      "kimi-k3.1-pro": {
-        cost: { input: 2, output: 10 },
-        limit: { context: 1_048_576 },
-      },
-      "kimi-k3.1-pro-highspeed": {
-        cost: { input: 4, output: 20 },
-        limit: { context: 1_048_576 },
-      },
-    },
-  },
   xai: {
     models: {
       "grok-4.7": {
@@ -79,41 +67,8 @@ const MODELS_DEV_FIXTURE = {
       },
     },
   },
-  // Regional CN pricing (CNY-converted decimals), subscription plans ($0), and
-  // third-party gateways/resellers — listed after first parties as models.dev
+  // Third-party gateways/resellers — listed after first parties as models.dev
   // orders them, and all excluded from the index.
-  "moonshotai-cn": {
-    models: {
-      "kimi-k3.1-pro": {
-        cost: { input: 1.9437, output: 10.1671 },
-        limit: { context: 1_048_576 },
-      },
-      "kimi-k3.1-pro-highspeed": {
-        cost: { input: 3.8874, output: 20.3342 },
-        limit: { context: 1_048_576 },
-      },
-    },
-  },
-  "kimi-code-plan-global": {
-    models: {
-      "k3.1-pro": {
-        cost: { input: 0, output: 0 },
-        limit: { context: 1_048_576 },
-      },
-      "kimi-k3.1-pro": {
-        cost: { input: 0, output: 0 },
-        limit: { context: 1_048_576 },
-      },
-    },
-  },
-  "kimi-code-plan-cn": {
-    models: {
-      "k3.1-pro-highspeed": {
-        cost: { input: 0, output: 0 },
-        limit: { context: 1_048_576 },
-      },
-    },
-  },
   cortecs: {
     models: {
       "claude-opus-5": {
@@ -123,10 +78,6 @@ const MODELS_DEV_FIXTURE = {
       "gpt-5.6-sol": {
         cost: { input: 5.5, output: 32.998 },
         limit: { context: 1_050_000 },
-      },
-      "kimi-k3.1-pro": {
-        cost: { input: 2.042, output: 10.209 },
-        limit: { context: 1_048_576 },
       },
     },
   },
@@ -143,16 +94,6 @@ const MODELS_DEV_FIXTURE = {
       "grok-4.7": {
         cost: { input: 0.3892, output: 1.95 },
         limit: { context: 500_000 },
-      },
-    },
-  },
-  // An unmapped gateway claiming our internal `"moonshot"` name must not bind
-  // over `moonshotai -> moonshot`.
-  moonshot: {
-    models: {
-      "kimi-k3.1-pro": {
-        cost: { input: 99, output: 99 },
-        limit: { context: 8192 },
       },
     },
   },
@@ -201,31 +142,15 @@ const SHARED_FIRST_PARTY_ROWS: readonly [string, string, Upstream][] = [
     "gemini-3.8-flash",
     { input: 0.75, output: 3.75, contextWindow: 1_048_576 },
   ],
-  [
-    "moonshot",
-    "kimi-k3.1-pro",
-    { input: 2, output: 10, contextWindow: 1_048_576 },
-  ],
-  [
-    "moonshot",
-    "kimi-k3.1-pro-highspeed",
-    { input: 4, output: 20, contextWindow: 1_048_576 },
-  ],
   ["xai", "grok-4.7", { input: 2, output: 6, contextWindow: 500_000 }],
 ];
 
 // Shapes taken from the live dataset: attribution lives in `litellm_provider`;
 // rows may be bare (`claude-opus-5`) or carry their own `vendor/` prefix
-// (`openai/gpt-5.5`, `moonshot/kimi-k3.1-pro`, `xai/grok-4.7`).
+// (`openai/gpt-5.5`, `xai/grok-4.7`).
 const LITELLM_FIXTURE = {
   // Resellers placed BEFORE first-party rows so first-wins would pick them if
   // vendor filtering ever regressed.
-  "kyma/kimi-k3.1-pro": {
-    litellm_provider: "kyma",
-    input_cost_per_token: 0.0000027,
-    output_cost_per_token: 0.0000135,
-    max_input_tokens: 1_048_576,
-  },
   "kyma/grok-4.7": {
     litellm_provider: "kyma",
     input_cost_per_token: 0.00000216,
@@ -256,18 +181,6 @@ const LITELLM_FIXTURE = {
     output_cost_per_token: 0.00000375,
     max_input_tokens: 1_048_576,
   },
-  "moonshot/kimi-k3.1-pro": {
-    litellm_provider: "moonshot",
-    input_cost_per_token: 0.000002,
-    output_cost_per_token: 0.00001,
-    max_input_tokens: 1_048_576,
-  },
-  "moonshot/kimi-k3.1-pro-highspeed": {
-    litellm_provider: "moonshot",
-    input_cost_per_token: 0.000004,
-    output_cost_per_token: 0.00002,
-    max_input_tokens: 1_048_576,
-  },
   "xai/grok-4.7": {
     litellm_provider: "xai",
     input_cost_per_token: 0.000002,
@@ -280,23 +193,17 @@ const LITELLM_FIXTURE = {
     output_cost_per_token: 0.00003,
     max_input_tokens: 200_000,
   },
-  "together_ai/moonshotai/Kimi-K3.1-Pro": {
+  "together_ai/xai/grok-4.7": {
     litellm_provider: "together_ai",
-    input_cost_per_token: 0.000002,
-    output_cost_per_token: 0.00001,
-    max_input_tokens: 1_048_576,
+    input_cost_per_token: 0.0000021,
+    output_cost_per_token: 0.0000063,
+    max_input_tokens: 500_000,
   },
   "us.xai.grok-4.7": {
     litellm_provider: "bedrock_converse",
     input_cost_per_token: 0.0000022,
     output_cost_per_token: 0.0000066,
     max_input_tokens: 524_288,
-  },
-  "moonshotai.kimi-k3.1": {
-    litellm_provider: "bedrock_converse",
-    input_cost_per_token: 0.0000044,
-    output_cost_per_token: 0.000022,
-    max_input_tokens: 868_928,
   },
   // Unattributable: no `litellm_provider` at all.
   "some-random-model": {
@@ -315,47 +222,35 @@ describe("indexModelsDev provider scoping", () => {
   const index = indexModelsDev(MODELS_DEV_FIXTURE);
 
   test.each(SHARED_FIRST_PARTY_ROWS)(
-    "indexes %s:%s under our catalog creator id (mapping moonshotai -> moonshot)",
+    "indexes %s:%s under our catalog creator id",
     (provider, id, expected) => {
       expect(index.get(providerKey(provider, id))).toEqual(expected);
     },
   );
 
-  test("indexes openai entries and leaves raw moonshotai unindexed", () => {
+  test("indexes openai entries", () => {
     expect(index.get(providerKey("openai", "gpt-5.6-sol"))).toEqual({
       input: 5,
       output: 30,
       contextWindow: 1_050_000,
     });
-    expect(
-      index.get(providerKey("moonshotai", "kimi-k3.1-pro")),
-    ).toBeUndefined();
   });
 
-  test("excludes moonshotai-cn, kimi-code-plan-*, and third-party gateways", () => {
+  test("excludes third-party gateways", () => {
     for (const [vendor, id] of [
-      ["moonshotai-cn", "kimi-k3.1-pro"],
-      ["kimi-code-plan-global", "k3.1-pro"],
-      ["kimi-code-plan-cn", "k3.1-pro-highspeed"],
       ["cortecs", "claude-opus-5"],
       ["jiekou", "claude-haiku-4-5-20251001"],
       ["jzstoken", "grok-4.7"],
-      ["moonshot", "k3.1-pro"],
     ] as const) {
       expect(index.get(providerKey(vendor, id))).toBeUndefined();
     }
-    // Neither `moonshotai-cn`, `kimi-code-plan-global`, `cortecs`, nor an
-    // unmapped `moonshot` provider on models.dev overwrote `moonshotai`.
-    expect(index.get(providerKey("moonshot", "kimi-k3.1-pro"))?.input).toBe(2);
+    // Neither `cortecs` nor `jzstoken` overwrote the first-party rows.
+    expect(index.get(providerKey("anthropic", "claude-opus-5"))?.input).toBe(5);
+    expect(index.get(providerKey("xai", "grok-4.7"))?.input).toBe(2);
   });
 
   test("a bare model id resolves to nothing", () => {
-    for (const bareId of [
-      "claude-opus-5",
-      "gpt-5.6-sol",
-      "kimi-k3.1-pro",
-      "grok-4.7",
-    ]) {
+    for (const bareId of ["claude-opus-5", "gpt-5.6-sol", "grok-4.7"]) {
       expect(index.get(bareId)).toBeUndefined();
     }
   });
@@ -389,21 +284,18 @@ describe("indexLiteLlm provider scoping", () => {
     // own prices and context limits. None may bind to our creator keys or
     // appear under reseller keys.
     expect(index.get(providerKey("anthropic", "claude-opus-5"))?.input).toBe(5);
-    expect(index.get(providerKey("moonshot", "kimi-k3.1-pro"))?.input).toBe(2);
     expect(index.get(providerKey("xai", "grok-4.7"))?.input).toBe(2);
     expect(
       index.get(providerKey("anthropic", "anthropic.claude-opus-5")),
     ).toBeUndefined();
     expect(index.get(providerKey("openai", "claude-opus-5"))).toBeUndefined();
-    expect(index.get(providerKey("kyma", "kimi-k3.1-pro"))).toBeUndefined();
     expect(index.get(providerKey("kyma", "grok-4.7"))).toBeUndefined();
     expect(
-      index.get(providerKey("together_ai", "moonshotai/Kimi-K3.1-Pro")),
+      index.get(providerKey("together_ai", "xai/grok-4.7")),
     ).toBeUndefined();
     expect(
       index.get(providerKey("bedrock_converse", "us.xai.grok-4.7")),
     ).toBeUndefined();
-    expect(index.get(providerKey("moonshot", "kimi-k3.1"))).toBeUndefined();
   });
 
   test("skips keys it cannot attribute rather than guessing", () => {
@@ -940,15 +832,13 @@ describe("applicable fields for an embedding model", () => {
   });
 });
 
-function pricingOnly(provider: "moonshot" | "xai" = "moonshot"): ModelEntry {
+function pricingOnly(provider: "meta" | "xai" = "xai"): ModelEntry {
   return entry({ provider, pricingOnly: true });
 }
 
 describe("pricingOnly entries", () => {
   test("are not reported as missing a native route", () => {
-    expect(
-      missingNativeRoute("subject", pricingOnly("moonshot")),
-    ).toBeUndefined();
+    expect(missingNativeRoute("subject", pricingOnly("meta"))).toBeUndefined();
     expect(missingNativeRoute("subject", pricingOnly("xai"))).toBeUndefined();
     expect(missingNativeRoute("subject", entry({}))).toBe(
       "subject (current) has no native route",
@@ -958,7 +848,7 @@ describe("pricingOnly entries", () => {
   test("include their creators in crossCheckedProviders alongside routable text models", () => {
     const catalog = CatalogSchema.parse({
       routed: { ...entry({}), id: "routed" },
-      kimi: { ...pricingOnly("moonshot"), id: "kimi" },
+      muse: { ...pricingOnly("meta"), id: "muse" },
       grok: { ...pricingOnly("xai"), id: "grok" },
       imageOnly: {
         ...entry({
@@ -974,38 +864,34 @@ describe("pricingOnly entries", () => {
       },
     });
     expect(crossCheckedProviders(catalog)).toEqual(
-      new Set(["anthropic", "moonshot", "xai"]),
+      new Set(["anthropic", "meta", "xai"]),
     );
     expect(crossCheckedProviders(MODELS)).toEqual(
-      new Set(["openai", "anthropic", "google", "moonshot", "xai", "meta"]),
+      new Set(["openai", "anthropic", "google", "xai", "meta"]),
     );
   });
 
-  test("require upstream coverage for moonshot and xai", () => {
-    const withoutMoonshot = merge(
+  test("require upstream coverage for xai", () => {
+    const withoutXai = merge(
       healthy("openai"),
       healthy("anthropic"),
       healthy("google"),
-      healthy("xai"),
+      healthy("meta"),
     );
     expect(() => {
       assertUpstreamCoverage(
-        withoutMoonshot,
+        withoutXai,
         new Map(),
         crossCheckedProviders(MODELS),
       );
-    }).toThrow(/moonshot/);
+    }).toThrow(/xai/);
   });
 
-  test("cross-check kimi-k3.1-pro, kimi-k3.1-pro-highspeed, and grok-4.7 across both upstreams", () => {
+  test("cross-check grok-4.7 across both upstreams", () => {
     const modelsDev = indexModelsDev(MODELS_DEV_FIXTURE);
     const liteLlm = indexLiteLlm(LITELLM_FIXTURE);
 
-    for (const id of [
-      "kimi-k3.1-pro",
-      "kimi-k3.1-pro-highspeed",
-      "grok-4.7",
-    ] as const) {
+    for (const id of ["grok-4.7"] as const) {
       const catalogEntry = structuredClone(MODELS[id]);
       if (catalogEntry === undefined) {
         throw new Error(`${id} missing from catalog`);

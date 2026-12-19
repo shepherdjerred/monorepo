@@ -69,7 +69,7 @@ Commands:
   link ls [TARGET] [--json]              List links for current or target agent
   daemon install|uninstall|status|run [--once] [--interval-sec 20] [--json]
                                          Manage the com.jerred.agent-reporter host daemon
-  identity-hook <claude-code|cursor|codex> [--event start|end] [--local-only]
+  identity-hook <claude-code|codex> [--event start|end] [--local-only]
                                          Native harness identity hook (JSON on stdin)
   resume-report --pid PID --name WRAPPER [-- AGENT_ARGS... | --windows-wrapper]
                                          Keep hc's OSC 7577 resume record current for a running
@@ -424,10 +424,7 @@ export async function handleIdentityHookSubcommand(
       "local-only": { type: "boolean", default: false },
     },
   });
-  const harness = required(
-    positionals[0],
-    "Harness (claude-code|cursor|codex)",
-  );
+  const harness = required(positionals[0], "Harness (claude-code|codex)");
   const eventRaw = values.event;
   if (eventRaw !== "start" && eventRaw !== "end") {
     throw new Error(`--event must be "start" or "end" (got "${eventRaw}")`);

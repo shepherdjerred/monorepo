@@ -106,8 +106,6 @@ brew "innoextract", args: ["HEAD"]
 brew "john-jumbo"
 # Lightweight and flexible command-line JSON processor
 brew "jq"
-# AI coding agent for your terminal
-brew "kimi-code"
 # Static analysis tool for Kubernetes YAML files and Helm charts
 brew "kube-linter"
 # Kubernetes command-line interface
@@ -238,8 +236,6 @@ cask "claude-code@latest"
 cask "cleanshot"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
-# Write, edit, and chat about your code with AI
-cask "cursor"
 # Disk space visualiser
 cask "daisydisk"
 # Voice and text chat software

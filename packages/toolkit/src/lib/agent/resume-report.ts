@@ -169,7 +169,7 @@ export function chooseOwnSession(
   return unique.length === 1 ? (unique[0] ?? null) : ctx.explicitId;
 }
 
-/** Claude Code, Codex, and Cursor identity hooks write one record per terminal. */
+/** Claude Code and Codex identity hooks write one record per terminal. */
 export async function resolveFromIdentityRecord(
   ctx: ResolveContext,
 ): Promise<string | null> {
@@ -351,7 +351,6 @@ export function resolveSession(
 ): Promise<string | null> {
   switch (wrapperName) {
     case "claude":
-    case "cursor-agent":
       return resolveFromIdentityRecord(ctx);
     case "codex":
       return resolveCodex(ctx);

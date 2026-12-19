@@ -67,9 +67,8 @@ Use symlinks or a short pointer only.
 - Root `.claude/skills` points to `../.agents/skills`.
 - Global Claude and Codex instruction paths point to `~/AGENTS.md`.
 - Antigravity's instruction and skill paths point to the same global sources.
-- Cursor's user rule tells it to read the canonical files.
 
-Never add repository `.cursor/rules` or a copied client skill tree.
+Never add a copied client skill tree.
 
 ## 5. Run the guard and focused checks
 
@@ -93,7 +92,7 @@ Open a new session in the home directory, repository root, and a package with
 local guidance. Ask the agent which instructions and skills apply before giving
 it a representative task.
 
-Repeat this in Codex, Claude, Cursor, and Antigravity. Then test one
+Repeat this in Codex, Claude, and Antigravity. Then test one
 Codex session through each wrapper in use. Existing sessions may retain old
 context, so they are not valid discovery tests.
 

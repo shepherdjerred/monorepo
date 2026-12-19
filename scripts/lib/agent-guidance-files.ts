@@ -23,32 +23,17 @@ function isMissingPath(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
-function hasPathPrefix(entryPath: string, prefix: string): boolean {
-  return (
-    entryPath === prefix ||
-    entryPath.startsWith(`${prefix}/`) ||
-    entryPath.includes(`/${prefix}/`)
-  );
-}
-
 function isGuidancePath(
   entryPath: string,
   extraTrackedPaths: ReadonlySet<string>,
 ): boolean {
-  const cursorRule = [
-    ".cursor/rules",
-    "dot_cursor/rules",
-    "private_dot_cursor/rules",
-  ].some((prefix) => hasPathPrefix(entryPath, prefix));
   return (
     entryPath.endsWith("AGENTS.md") ||
     entryPath.endsWith("CLAUDE.md") ||
     entryPath.endsWith("GEMINI.md") ||
     entryPath.endsWith("SKILL.md") ||
     entryPath === ".claude/skills" ||
-    cursorRule ||
     entryPath.startsWith(".claude/skills/") ||
-    entryPath.startsWith(".cursor/skills/") ||
     extraTrackedPaths.has(entryPath)
   );
 }
@@ -189,13 +174,8 @@ export function validateHomeAgentDrift(
 export const PERSONAL_AGENT_PATH = "packages/dotfiles/AGENTS.md";
 export const PERSONAL_SKILLS_PATH = "packages/dotfiles/dot_agents/skills";
 export const ARCHIVE_PREFIX = "sandbox/archive/";
-export const CURSOR_ADAPTER_PATH =
-  "packages/dotfiles/private_dot_cursor/rules/agent-guidance.mdc";
 export const GEMINI_SOURCE_ADAPTER_PATH =
   "packages/dotfiles/dot_gemini/symlink_GEMINI.md";
-export const CURSOR_ADAPTER_CONTENT =
-  "---\ndescription: Use the canonical personal and repository agent guidance\nalwaysApply: true\n---\n\n" +
-  "Follow `~/AGENTS.md`, then the nearest repository `AGENTS.md`. Load matching\nskills from `.agents/skills`; do not duplicate their instructions here.";
 export const REQUIRED_SOURCE_ADAPTERS = new Map([
   ["packages/dotfiles/private_dot_claude/symlink_CLAUDE.md", "../AGENTS.md"],
   ["packages/dotfiles/private_dot_claude/symlink_skills", "../.agents/skills"],
@@ -258,9 +238,9 @@ export const gitPath = path.posix;
 
 export const CLIENT_SKILL_DIRECTORIES = new Set(
   [
-    ".claude .codex .cursor .gemini",
-    "dot_claude dot_codex dot_cursor",
-    "private_dot_claude private_dot_codex private_dot_cursor",
+    ".claude .codex .gemini",
+    "dot_claude dot_codex",
+    "private_dot_claude private_dot_codex",
   ].flatMap((group) => group.split(" ")),
 );
 

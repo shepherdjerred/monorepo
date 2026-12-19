@@ -10,7 +10,7 @@ import { trackerContext } from "#lib/tracker/context.ts";
 const HELP = `toolkit tracker <COMMAND> [OPTIONS]
 
 whoami                              Show the mutation actor without writing
-identity-hook claude-code|cursor     Native harness hook (JSON on stdin)
+identity-hook claude-code|codex     Native harness hook (JSON on stdin)
 team|state|label|project list        List catalog entries (--team AI|SJ)
 label create --team --name           Create a label (--color optional)
 project view <slug>                  Show a project

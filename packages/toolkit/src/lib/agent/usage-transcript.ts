@@ -31,13 +31,11 @@ function transcriptFingerprint(stat: {
 
 export async function readLiveTranscriptUsage({
   home,
-  provider,
   terminalId,
   filePath,
   read,
 }: {
   home: string;
-  provider: "kimi" | "muse";
   terminalId: string;
   filePath: string;
   read: () => Promise<Partial<AgentUsage>>;
@@ -50,7 +48,7 @@ export async function readLiveTranscriptUsage({
   const cachePath = path.join(
     defaultAgentReporterPaths(home).root,
     "usage-cache",
-    `${provider}-${id}.json`,
+    `muse-${id}.json`,
   );
   const cacheFile = Bun.file(cachePath);
   if (await cacheFile.exists()) {

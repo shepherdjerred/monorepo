@@ -292,7 +292,6 @@ test("upgrades managed non-game winget packages, refreshes shims, updates CLIs a
     String.raw`C:\msys64\usr\bin\bash.exe`,
     String.raw`C:\msys64\usr\bin\fish.exe`,
     String.raw`C:\Users\Jerred\.grok\bin\grok.exe`,
-    String.raw`C:\Users\Jerred\AppData\Local\cursor-agent\cursor-agent.ps1`,
     String.raw`C:\Users\Jerred\.local\bin\claude.exe`,
     String.raw`C:\Users\Jerred\Git\monorepo\packages\toolkit\package.json`,
   ];
@@ -367,18 +366,6 @@ test("upgrades managed non-game winget packages, refreshes shims, updates CLIs a
   expect(ranCommands).toContainEqual({
     executable: String.raw`C:\Users\Jerred\.grok\bin\grok.exe`,
     args: ["update"],
-  });
-  expect(ranCommands).toContainEqual({
-    executable: "pwsh",
-    args: [
-      "-NoLogo",
-      "-NoProfile",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      String.raw`C:\Users\Jerred\AppData\Local\cursor-agent\cursor-agent.ps1`,
-      "update",
-    ],
   });
   // Claude is winget-managed so native `claude update` is skipped.
   expect(ranCommands.some((c) => c.executable.endsWith("claude.exe"))).toBe(

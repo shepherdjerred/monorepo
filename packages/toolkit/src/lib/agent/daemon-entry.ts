@@ -40,12 +40,9 @@ const APP_HARNESS_MAP: Readonly<Record<string, string>> = {
   claude: "claude-code",
   "claude-code": "claude-code",
   codex: "codex",
-  cursor: "cursor",
-  "cursor-agent": "cursor",
   antigravity: "antigravity",
   agy: "antigravity",
   grok: "grok",
-  kimi: "kimi",
   muse: "muse",
 };
 
