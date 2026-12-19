@@ -259,7 +259,6 @@
     "go|lint": {
       "closes": "A4, D-G1: package and Turbo tasks for every Go module, golangci-lint",
       "files": {
-        "packages/homelab": 28,
         "packages/ops-model": 1
       }
     },

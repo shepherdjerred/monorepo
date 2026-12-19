@@ -217,6 +217,15 @@ linters:
         text: "G204"
         linters:
           - gosec
+      # The promotion seccomp generator probes the Codex version by running
+      # `bun <--codex-cli entrypoint> --version`; the operator names the
+      # installed worker-image entrypoint, so the argument is non-constant by
+      # design. G204 flags every such subprocess, so it stays off for this
+      # module only.
+      - path: ^packages/homelab/src/talos/seccomp/
+        text: "G204"
+        linters:
+          - gosec
       # Terraform plugin framework imposes method signatures with large value
       # receivers and unused receiver names.
       - path: internal/(provider|resources)/
