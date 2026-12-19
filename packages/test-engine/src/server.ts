@@ -10,7 +10,6 @@ import type { Hono } from "hono";
 import type { TestEngineBootstrap } from "./config.ts";
 import { createPrismaClient } from "./db.ts";
 import { createIngestEvalHandler, createIngestRunHandler } from "./ingest.ts";
-import { InMemoryTestEngineRepository } from "./repository-memory.ts";
 import { PrismaTestEngineRepository } from "./repository-prisma.ts";
 import type { TestEngineRepository } from "./repository.ts";
 import { appRouter } from "./router.ts";
@@ -19,7 +18,9 @@ export type AppOptions = {
   /** A built client directory to serve; the API answers alone when unset. */
   readonly clientRoot?: string;
   /** Repository backing tRPC queries and run ingestion. */
-  readonly repository?: TestEngineRepository;
+  readonly repository: TestEngineRepository;
+  /** `/readyz` answers 200 only while this resolves true (the database ping). */
+  readonly ready: () => Promise<boolean>;
   /** Optional Bearer token required by `POST /api/ingest/run` and `POST /api/ingest/eval`. */
   readonly ingestToken?: string | undefined;
   /** Optional runtime gate controlling ingest endpoints. */
@@ -37,12 +38,13 @@ export type AppOptions = {
  */
 export function createTestEngineServer({
   clientRoot,
-  repository = new InMemoryTestEngineRepository(),
+  repository,
+  ready,
   ingestToken,
   ingestEnabled,
   port = 0,
   hostname = "0.0.0.0",
-}: AppOptions = {}): ConsoleServer {
+}: AppOptions): ConsoleServer {
   const rawProxies = Bun.env["TRUSTED_PROXIES"];
   const trustedProxies: readonly string[] =
     rawProxies !== undefined && rawProxies.trim().length > 0
@@ -58,6 +60,7 @@ export function createTestEngineServer({
     idleTimeout: 120,
     onError: reportServerError,
     identity: [tailscaleIdentity({ trustedProxies })],
+    health: { ready: { database: ready } },
     ...(clientRoot === undefined ? {} : { staticDir: clientRoot }),
     trpc: {
       router: appRouter,
@@ -86,35 +89,31 @@ export function createTestEngineServer({
  * The console's HTTP surface: `/healthz`, `/readyz`, `/metrics`,
  * `POST /api/ingest/run`, `POST /api/ingest/eval`, `/trpc`, and the built client.
  */
-export function createApp(options: AppOptions = {}): Hono<ConsoleEnv> {
+export function createApp(options: AppOptions): Hono<ConsoleEnv> {
   return createTestEngineServer(options).app;
 }
 
 export function startServer(
   port: number,
   hostname: string,
-  bootstrap?: Pick<
+  bootstrap: Pick<
     TestEngineBootstrap,
     "DATABASE_URL" | "TEST_ENGINE_INGEST_TOKEN"
   >,
   ingestEnabled?: () => Promise<boolean>,
 ) {
-  const databaseUrl = bootstrap?.DATABASE_URL ?? Bun.env["DATABASE_URL"];
-  const ingestToken =
-    bootstrap?.TEST_ENGINE_INGEST_TOKEN ?? Bun.env["TEST_ENGINE_INGEST_TOKEN"];
-  const prisma =
-    databaseUrl !== undefined && databaseUrl.length > 0
-      ? createPrismaClient(databaseUrl)
-      : undefined;
-  const repository: TestEngineRepository =
-    prisma === undefined
-      ? new InMemoryTestEngineRepository()
-      : new PrismaTestEngineRepository(prisma);
+  const prisma = createPrismaClient(bootstrap.DATABASE_URL);
+  const repository = new PrismaTestEngineRepository(prisma);
+  const ready = async () => {
+    await prisma.$queryRaw`SELECT 1`;
+    return true;
+  };
 
   const consoleServer = createTestEngineServer({
     clientRoot: "./dist/client",
     repository,
-    ingestToken,
+    ready,
+    ingestToken: bootstrap.TEST_ENGINE_INGEST_TOKEN,
     ...(ingestEnabled === undefined ? {} : { ingestEnabled }),
     port,
     hostname,
@@ -125,9 +124,7 @@ export function startServer(
     server,
     close: async () => {
       await consoleServer.stop();
-      if (prisma !== undefined) {
-        await prisma.$disconnect();
-      }
+      await prisma.$disconnect();
     },
   };
 }

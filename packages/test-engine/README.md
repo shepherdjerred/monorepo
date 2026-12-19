@@ -19,7 +19,8 @@ Standalone test analytics, 3-scope coverage, and evaluation ops console for the 
 
 ```bash
 bun run --cwd packages/test-engine generate
-bun run --cwd packages/test-engine dev        # API on :7420
+DATABASE_URL=postgresql://... bun run --cwd packages/test-engine dev  # API on :7420 (needs PostgreSQL)
+bun run --cwd packages/test-engine dev:fixture [port]  # console on seeded in-memory runs, no database
 bun run --cwd packages/test-engine dev:client # Vite on :7421
 
 # Opt-in upload of a local test/coverage run (tagged trigger="local"):
@@ -42,6 +43,6 @@ bun run --cwd packages/test-engine test:browser
 
 | Variable                   | Purpose                                                                       |
 | -------------------------- | ----------------------------------------------------------------------------- |
-| `DATABASE_URL`             | PostgreSQL connection string (in-memory fallback if unset)                    |
+| `DATABASE_URL`             | PostgreSQL connection string (required; startup exits without it)             |
 | `PORT` / `HOST`            | HTTP bind address (defaults to `0.0.0.0:7420`)                                |
 | `TEST_ENGINE_INGEST_TOKEN` | Bearer token required on `POST /api/ingest/run` and `/api/ingest/eval` if set |

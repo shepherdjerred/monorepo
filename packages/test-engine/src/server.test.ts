@@ -8,6 +8,7 @@ import { buildSampleRuns, createSeededRepository } from "./fixtures.ts";
 import { InMemoryTestEngineRepository } from "./repository-memory.ts";
 import { createApp } from "./server.ts";
 
+const alwaysReady = () => Promise.resolve(true);
 const fixedNow = new Date("2026-12-06T20:00:00.000Z");
 
 const IngestResultSchema = z.object({
@@ -23,7 +24,10 @@ const TrpcEnvelopeSchema = z.object({
 
 describe("test-engine HTTP server", () => {
   test("reports health, readiness, metrics, and security headers", async () => {
-    const app = createApp();
+    const app = createApp({
+      repository: new InMemoryTestEngineRepository(),
+      ready: alwaysReady,
+    });
     const response = await app.request("/healthz");
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("ok");
@@ -39,13 +43,20 @@ describe("test-engine HTTP server", () => {
   });
 
   test("answers 404 for an unknown path", async () => {
-    const response = await createApp().request("/nope");
+    const response = await createApp({
+      repository: new InMemoryTestEngineRepository(),
+      ready: alwaysReady,
+    }).request("/nope");
     expect(response.status).toBe(404);
   });
 
   test("enforces Bearer auth and validates payloads on POST /api/ingest/run", async () => {
     const repository = new InMemoryTestEngineRepository(() => fixedNow);
-    const app = createApp({ repository, ingestToken: "secret-token-123" });
+    const app = createApp({
+      repository,
+      ready: alwaysReady,
+      ingestToken: "secret-token-123",
+    });
     const [payload] = buildSampleRuns(fixedNow);
 
     const unauth = await app.request("/api/ingest/run", {
@@ -94,7 +105,7 @@ describe("test-engine HTTP server", () => {
 
   test("serves overview, flakes, slowest, coverage, and runs over tRPC", async () => {
     const { repository, runIds } = await createSeededRepository(fixedNow);
-    const app = createApp({ repository });
+    const app = createApp({ repository, ready: alwaysReady });
 
     async function trpcGet<T extends z.ZodType>(
       procedure: string,
@@ -162,7 +173,11 @@ describe("test-engine HTTP server", () => {
 
   test("enforces Bearer auth on POST /api/ingest/eval and serves matrix, workspaces, and evals over tRPC", async () => {
     const repository = new InMemoryTestEngineRepository(() => fixedNow);
-    const app = createApp({ repository, ingestToken: "eval-secret" });
+    const app = createApp({
+      repository,
+      ready: alwaysReady,
+      ingestToken: "eval-secret",
+    });
     const [evalPayload] = buildSampleEvalRuns(fixedNow);
 
     const unauth = await app.request("/api/ingest/eval", {
@@ -202,7 +217,10 @@ describe("test-engine HTTP server", () => {
     expect(ingested.casesIngested).toBe(2);
 
     const rich = await createRichSeededRepository(fixedNow);
-    const richApp = createApp({ repository: rich.repository });
+    const richApp = createApp({
+      repository: rich.repository,
+      ready: alwaysReady,
+    });
 
     const matrixRes = await richApp.request(
       `/trpc/overview.matrix?input=${encodeURIComponent(JSON.stringify({ windowDays: 14 }))}`,

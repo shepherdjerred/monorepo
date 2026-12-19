@@ -195,6 +195,7 @@ describe("test-engine PostgreSQL integration", () => {
     const repo = new PrismaTestEngineRepository(handle.prisma, () => fixedNow);
     const app = createApp({
       repository: repo,
+      ready: () => Promise.resolve(true),
       ingestToken: "pg-integration-token",
     });
 
