@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { createFacetApp } from "../app.ts";
 import {
@@ -275,12 +275,16 @@ describe("Voice Notes Upload & Audio Range Streaming", () => {
 });
 
 describe("Voice Notes Async Processing & Recovery", () => {
-  test("fails loudly when OPENAI_API_KEY is absent and succeeds after reprocess", async () => {
+  test("fails loudly when no provider or gateway credentials are configured and succeeds after reprocess", async () => {
     const store = new InMemoryFacetStore();
     let shouldFail = true;
     const { transcriber: okTranscriber, analyzer: okAnalyzer } = makeFakeAi();
-    const missingKeyTranscriber = new OpenAiAudioTranscriber({ apiKey: "" });
-    const missingKeyAnalyzer = new LlmRuntimeVoiceNoteAnalyzer({ apiKey: "" });
+    const missingKeyTranscriber = new OpenAiAudioTranscriber({
+      credentials: {},
+    });
+    const missingKeyAnalyzer = new LlmRuntimeVoiceNoteAnalyzer({
+      credentials: {},
+    });
 
     await expect(
       missingKeyAnalyzer.analyze({
@@ -833,5 +837,79 @@ describe("Voice Notes Boot Recovery & Concurrency", () => {
       },
     );
     expect(reprocessRes.status).toBe(503);
+  });
+});
+
+describe("Voice note provider routing", () => {
+  const gatewayCredentials = {
+    gateway: {
+      url: "http://llm-gateway.test:7480",
+      apiKey: "tasknotes-virtual-key",
+      caller: "tasknotes",
+    },
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test("transcription goes through the gateway with its virtual key", async () => {
+    const calls: { url: string; headers: Headers }[] = [];
+    const transcriber = new OpenAiAudioTranscriber({
+      credentials: gatewayCredentials,
+      fetchFn: async (input, init) => {
+        calls.push({
+          url: input instanceof Request ? input.url : String(input),
+          headers: new Headers(init?.headers),
+        });
+        return Response.json({ text: "buy milk" });
+      },
+    });
+
+    const result = await transcriber.transcribe({
+      audioBytes: new Uint8Array([1, 2, 3]),
+      audioMimeType: "audio/mp4",
+      voiceNoteId: "vn-gateway",
+    });
+
+    expect(result.rawTranscript).toBe("buy milk");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(
+      "http://llm-gateway.test:7480/openai/v1/audio/transcriptions",
+    );
+    expect(calls[0]?.headers.get("authorization")).toBe(
+      "Bearer tasknotes-virtual-key",
+    );
+    expect(calls[0]?.headers.get("x-llm-caller")).toBe("tasknotes");
+  });
+
+  test("analysis goes through the gateway with its virtual key", async () => {
+    const urls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      urls.push(input instanceof Request ? input.url : String(input));
+      return Response.json(
+        { error: { message: "fixture stop" } },
+        { status: 400 },
+      );
+    });
+    const analyzer = new LlmRuntimeVoiceNoteAnalyzer({
+      credentials: gatewayCredentials,
+    });
+
+    await expect(
+      analyzer.analyze({
+        rawTranscript: "buy milk",
+        recordedAt: "2026-12-07T00:00:00Z",
+        projectNames: ["Inbox"],
+        voiceNoteId: "vn-gateway",
+      }),
+    ).rejects.toThrow();
+
+    expect(urls.length).toBeGreaterThan(0);
+    for (const url of urls) {
+      expect(url.startsWith("http://llm-gateway.test:7480/openai/v1/")).toBe(
+        true,
+      );
+    }
   });
 });
