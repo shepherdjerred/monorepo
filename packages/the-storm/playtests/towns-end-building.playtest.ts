@@ -3,15 +3,16 @@ import { defineScenario } from "@shepherdjerred/mc-harness/playtest/define.ts";
 
 // Regression: towns gave the End a full-height SAFE arrival region around its
 // spawn (the dragon island at 0,0) and around the obsidian arrival platform
-// (100,0), so players in the dragon fight could not place blocks or water.
-// The End now has no arrival region; both spots accept ordinary building.
+// (100,0). Players could not place blocks or water there, and the region's
+// hostile-spawn ban cancelled the ender dragon itself. The End now has no
+// arrival region: the dragon spawns and both spots accept ordinary building.
 // Each actor stands on a levelled 5x5 pad (floor y=60) at these columns.
 const pads = { islander: { x: 6, z: 6 }, arriver: { x: 76, z: 0 } };
 
 export default defineScenario({
-  name: "storm towns: survival players can build in the End",
+  name: "storm towns: the End has a dragon and survival players can build",
   description:
-    "Survival players on the dragon island and beside the arrival platform each place a block that stays",
+    "The ender dragon spawns for players in the End, and survival players on the dragon island and beside the arrival platform each place a block that stays",
   requires: {
     profiles: ["storm-dev"],
     plugins: ["TheStorm"],
@@ -24,7 +25,7 @@ export default defineScenario({
     arriver: { at: { ...pads.arriver, y: 61 }, gameMode: "SURVIVAL" },
   },
   timeoutMs: 120_000,
-  async setup({ command, we, sleep }) {
+  async setup({ command, we }) {
     // Each sandbox has its own seed, so level a pad under each actor.
     await we(
       Object.values(pads).flatMap(({ x, z }) => [
@@ -46,11 +47,24 @@ export default defineScenario({
         `execute in minecraft:the_end run tp ${name} ${String(x)}.5 61 ${String(z)}.5`,
       );
     }
-    // The dragon would knock actors around mid-step.
-    await command("kill @e[type=minecraft:ender_dragon]");
-    await sleep(1000);
   },
-  async run({ actors: { islander, arriver }, step, expect }) {
+  async run({ actors: { islander, arriver }, command, step, expect, sleep }) {
+    await step("the ender dragon spawns for players in the End", async () => {
+      const probe = "execute if entity @e[type=minecraft:ender_dragon]";
+      let found = false;
+      for (let tries = 0; !found && tries < 30; tries += 1) {
+        const { output } = await command(probe);
+        found = output.some((line) => /Count: [1-9]/u.test(line));
+        if (!found) {
+          await sleep(1000);
+        }
+      }
+      expect.that("an ender dragon exists within 30s", found);
+      // The dragon would knock actors around mid-step.
+      await command("kill @e[type=minecraft:ender_dragon]");
+      await sleep(1000);
+    });
+
     async function buildsAbove(
       actor: ActorHandle,
       pad: { x: number; z: number },
