@@ -228,7 +228,7 @@ beforeEach(() => {
     discordUsername: "owner",
   });
   mocks.exploreAccess.mockResolvedValue([SHARED_GUILD]);
-  mocks.voiceCredential.mockResolvedValue("sk-test-voice");
+  mocks.voiceCredential.mockResolvedValue({ apiKey: "sk-test-voice" });
   mocks.reserveAudio.mockImplementation(
     (input: { model: string; audioMs: number }) =>
       Promise.resolve({

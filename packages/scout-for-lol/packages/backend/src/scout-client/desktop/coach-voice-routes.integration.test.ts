@@ -80,7 +80,7 @@ vi.doMock(
   }),
 );
 vi.doMock("#src/voice-assistant/runtime.ts", () => ({
-  resolveVoiceCredential: async () => "sk-test-voice",
+  resolveVoiceCredential: async () => ({ apiKey: "sk-test-voice" }),
 }));
 
 const trpc = await createOfflineTrpcHarness("scout-client-desktop-voice-turns");

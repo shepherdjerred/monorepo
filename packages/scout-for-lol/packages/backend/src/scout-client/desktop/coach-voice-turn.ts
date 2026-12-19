@@ -18,7 +18,11 @@ import { prisma } from "#src/database/index.ts";
 import { awaitExploreRunResult } from "#src/explore/runs/await-outcome.ts";
 import { exploreRunManager } from "#src/explore/runs/run-manager.ts";
 import { classifyExploreStartError } from "#src/explore/runs/start-refusal.ts";
-import { speakHeld, transcribeHeld } from "#src/lib/voice-audio-spend.ts";
+import {
+  speakHeld,
+  transcribeHeld,
+  type VoiceCredential,
+} from "#src/lib/voice-audio-spend.ts";
 import type { DesktopExploreCaller } from "./auth.ts";
 import { pcmChunks } from "./coach-speech.ts";
 
@@ -119,7 +123,7 @@ export function emitVoiceError(
 
 export type VoiceTurnInput = {
   readonly caller: DesktopExploreCaller;
-  readonly apiKey: string;
+  readonly credential: VoiceCredential;
   readonly utterance: VoiceUtterance;
   readonly trigger: ScoutDesktopVoiceTrigger;
   readonly conversationId: string | null;
@@ -161,7 +165,7 @@ async function hearQuestion(
   };
   const heard = await transcribeHeld({
     ownerId: input.caller.userId,
-    apiKey: input.apiKey,
+    credential: input.credential,
     pcm16k: input.utterance.pcm16k,
     durationMs: input.utterance.durationMs,
     deferSettle: true,
@@ -216,7 +220,7 @@ async function speak(
 ): Promise<void> {
   const spoken = await speakHeld({
     ownerId: input.caller.userId,
-    apiKey: input.apiKey,
+    credential: input.credential,
     runId,
     text,
     signal: input.signal,
