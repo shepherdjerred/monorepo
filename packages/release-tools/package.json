@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "release-please": "release-please",
-    "lint": "oxlint-run .",
+    "lint": "oxlint-run . && check-architecture",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
@@ -15,9 +15,10 @@
     "zod": "catalog:"
   },
   "exports": {
-    "./runner": "./runner.ts"
+    "./runner": "./src/runner.ts"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.0",
     "@tsconfig/recommended": "^1.0.13",

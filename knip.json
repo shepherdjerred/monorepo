@@ -614,6 +614,10 @@
       "entry": ["test/setup.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
     },
+    "packages/release-tools": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
     "packages/resume": {
       // The LaTeX toolchain (xelatex) is installed by the resume CI image.
       "ignoreBinaries": ["xelatex"]
