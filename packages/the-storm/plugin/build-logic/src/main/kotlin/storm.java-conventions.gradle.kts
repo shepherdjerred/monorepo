@@ -107,6 +107,29 @@ tasks.withType<Pmd>().configureEach {
   exclude(InsideDirectory(generatedSources.resolve("copy")))
 }
 
+// config/pmd/ratchet.xml holds rules that existing code still breaks. One task per
+// source set writes its findings as XML for scripts/pmd-ratchet.ts, which fails when
+// a (rule, file) count rises above ratchet-baseline.json. These are the only PMD
+// tasks that ignore failures; the ratchet script is their gate.
+sourceSets.configureEach {
+  val sourceSet = this
+  tasks.register<Pmd>("pmdRatchet${sourceSet.name.replaceFirstChar(Char::uppercaseChar)}") {
+    group = "verification"
+    description = "Reports ratchet.xml findings in the ${sourceSet.name} source set."
+    ruleSets = emptyList()
+    ruleSetFiles = rootProject.files("config/pmd/ratchet.xml")
+    source = sourceSet.allJava
+    classpath = sourceSet.output + sourceSet.compileClasspath
+    ignoreFailures = true
+    isConsoleOutput = false
+    reports {
+      xml.required = true
+      xml.outputLocation = layout.buildDirectory.file("reports/pmd-ratchet/${sourceSet.name}.xml")
+      html.required = false
+    }
+  }
+}
+
 // Spotless and PMD over every source set (main, test, e2e, gametest, ...), so a
 // new source set is linted without editing the lint:jvm script.
 tasks.register("lint") {
