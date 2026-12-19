@@ -303,7 +303,9 @@ async function main(): Promise<void> {
     `judging ${records.length.toString()} cases from ${manifest.runId} with ${EXPLORE_JUDGE_MODEL}\n`,
   );
   const runtime = createLlmRuntime({
-    credentials: providerCredentialsFromEnv(),
+    credentials: providerCredentialsFromEnv(Bun.env, {
+      caller: "scout-explore-replay-judge",
+    }),
     service: "scout-explore-replay-judge",
     appName: "Scout Explore Replay Judge",
   });

@@ -1,5 +1,8 @@
-import { Codex } from "@openai/codex-sdk";
-import { createCodexConfig } from "@shepherdjerred/llm-runtime";
+import { Codex, type CodexOptions } from "@openai/codex-sdk";
+import {
+  createCodexConfig,
+  type GatewayCredentials,
+} from "@shepherdjerred/llm-runtime";
 import { z } from "zod";
 
 import { runAllowExit, type RunOptions, type RunResult } from "./run.ts";
@@ -15,6 +18,7 @@ const AGENT_CREDENTIAL_ENVIRONMENT = [
   "CODEX_API_KEY",
   "CODEX_ID_TOKEN",
   "CODEX_REFRESH_TOKEN",
+  "LLM_GATEWAY_API_KEY",
   "OPENAI_API_KEY",
 ];
 const OUTPUT_TAIL_LIMIT = 16_384;
@@ -92,7 +96,8 @@ export type RunReleaseRefinerInput = {
   root: string;
   prompt: string;
   env: Record<string, string>;
-  openAiApiKey: string;
+  /** The `ci-release-refiner` llm-gateway virtual key and its attribution. */
+  gateway: GatewayCredentials;
   execute?: RefinerCommandRunner;
   runCodex?: ReleaseAgentRunner;
 };
@@ -190,8 +195,9 @@ const AGENT_PROCESS_ENVIRONMENT_KEYS = new Set([
  * The SDK replaces the child environment wholesale rather than layering onto
  * `process.env` the way `run()` does, so passing only the git-auth env would
  * drop the CI image's mise `PATH`. Copy only the allowlisted process/TLS
- * settings, then add the git auth this run needs. The OpenAI key is passed
- * through the Codex SDK constructor and never inherited by tool subprocesses.
+ * settings, then add the git auth this run needs. The gateway virtual key is
+ * passed through the Codex SDK constructor and never inherited by tool
+ * subprocesses.
  */
 export function refinerSdkEnv(
   input: Pick<RunReleaseRefinerInput, "env">,
@@ -207,17 +213,55 @@ export function refinerSdkEnv(
   return { ...env, ...input.env, ...credentials };
 }
 
+const GATEWAY_CODEX_PROVIDER = "llm-gateway";
+
+/**
+ * Codex configuration that sends every model request through llm-gateway.
+ *
+ * Codex will not let configuration override its built-in `openai` provider, and
+ * that provider has no static headers, so the gateway is declared as its own
+ * Responses provider. It reads `CODEX_API_KEY`, which the SDK sets from
+ * `apiKey` in the Codex process; the shell policy keeps that and every other
+ * inference credential out of the agent's tool subprocesses.
+ */
+export function gatewayCodexConfig(
+  gateway: GatewayCredentials,
+): NonNullable<CodexOptions["config"]> {
+  const url = gateway.url.trim().replace(/\/+$/u, "");
+  const caller = gateway.caller?.trim();
+  const host = gateway.host?.trim();
+  return {
+    model_provider: GATEWAY_CODEX_PROVIDER,
+    model_providers: {
+      [GATEWAY_CODEX_PROVIDER]: {
+        name: GATEWAY_CODEX_PROVIDER,
+        base_url: `${url}/openai/v1`,
+        wire_api: "responses",
+        env_key: "CODEX_API_KEY",
+        http_headers: {
+          ...(caller === undefined || caller === ""
+            ? {}
+            : { "X-LLM-Caller": caller }),
+          ...(host === undefined || host === "" ? {} : { "X-LLM-Host": host }),
+        },
+      },
+    },
+    shell_environment_policy: { exclude: AGENT_CREDENTIAL_ENVIRONMENT },
+  };
+}
+
 async function runCodexSdk(
   input: RunReleaseRefinerInput,
 ): Promise<ReleaseAgentOutcome> {
   const codexConfig = createCodexConfig({
-    apiKey: input.openAiApiKey,
+    apiKey: input.gateway.apiKey,
     modelId: CODEX_MODEL,
     env: refinerSdkEnv(input, {}),
   });
   const codex = new Codex({
     ...codexConfig.codexOptions,
     config: {
+      ...gatewayCodexConfig(input.gateway),
       project_doc_max_bytes: 0,
       features: { apps: false, plugins: false, multi_agent: false },
     },

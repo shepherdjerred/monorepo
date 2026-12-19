@@ -81,6 +81,29 @@ describe("provider credentials from the environment", () => {
     });
   });
 
+  test("reads LLM_GATEWAY_HOST and lets a process default its own caller", () => {
+    const env = {
+      LLM_GATEWAY_URL: "https://llm-gateway.example.ts.net",
+      LLM_GATEWAY_API_KEY: "gw-test-key",
+      LLM_GATEWAY_HOST: " jerred-desktop ",
+    };
+    expect(
+      providerCredentialsFromEnv(env, { caller: "monarch" }).gateway,
+    ).toEqual({
+      url: "https://llm-gateway.example.ts.net",
+      apiKey: "gw-test-key",
+      caller: "monarch",
+      host: "jerred-desktop",
+    });
+    expect(
+      providerCredentialsFromEnv(
+        { ...env, LLM_GATEWAY_CALLER: "monarch-override" },
+        { caller: "monarch" },
+      ).gateway?.caller,
+    ).toBe("monarch-override");
+    expect(providerCredentialsFromEnv({}, { caller: "monarch" })).toEqual({});
+  });
+
   test("fails loudly when only one of LLM_GATEWAY_URL or LLM_GATEWAY_API_KEY is set", () => {
     expect(() =>
       providerCredentialsFromEnv({

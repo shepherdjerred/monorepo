@@ -242,7 +242,10 @@ provider capture requires a reachable Flags provider.
 
 Bundles retain full tool inputs, outputs, and materialized datasets in private
 case files. `explore:judge` reads the captured analysis outputs alongside the
-bounded trace. Harness integrity, model grading, and independent factual checks
+bounded trace. The local judge and eval scripts (`explore:judge`,
+`test:explore:capability-eval`, `test:explore:scenarios`) call models
+through `llm-gateway` when started under
+`toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST --`. Harness integrity, model grading, and independent factual checks
 are separate results. From this package, check the curated streak and Ezreal
 regressions against independent SQL over the pinned lake with:
 

@@ -69,6 +69,30 @@ function discordCredentialsFor(args: readonly string[]): readonly string[] {
     : ["DISCORD_BOT_TOKEN", "DISCORD_USER_TOKEN"];
 }
 
+/** llm-gateway developer access for a local model-calling child process. */
+export const LLM_GATEWAY_CREDENTIALS = [
+  "LLM_GATEWAY_URL",
+  "LLM_GATEWAY_API_KEY",
+  "LLM_GATEWAY_HOST",
+] as const;
+
+/**
+ * `mc build` verbs that ask a vision model (judge, critique, candidate
+ * knockout) get gateway access; recording scores by eye needs none.
+ */
+function mcCredentialsFor(
+  subcommand: string | undefined,
+  args: readonly string[],
+): readonly string[] {
+  if (subcommand !== "build") return [];
+  const verb = args[1];
+  const callsModel =
+    verb === "judge" ||
+    (verb === "critique" && !args.includes("--scores")) ||
+    (verb === "candidate" && args[3] === "knockout");
+  return callsModel ? LLM_GATEWAY_CREDENTIALS : [];
+}
+
 export function requiredCredentialsFor(
   command: string,
   subcommand: string | undefined,
@@ -86,6 +110,8 @@ export function requiredCredentialsFor(
       return subcommand === "local" ? [] : ["GOOGLE_WEB_INSIGHTS_API_KEY"];
     case "discord":
       return discordCredentialsFor(args);
+    case "mc":
+      return mcCredentialsFor(subcommand, args);
     case "pr":
       return subcommand === "health" || subcommand === "land"
         ? ["WOODPECKER_TOKEN"]

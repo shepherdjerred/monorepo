@@ -6,7 +6,7 @@
  * minted from env creds.
  *
  * Pipeline order: release-pr → refine → github-release.
- * The refine step runs Codex SDK with GPT-5.6 Luna on OpenAI using
+ * The refine step runs Codex SDK with GPT-5.6 Luna through llm-gateway using
  * scripts/prompts/refine-release-please.md. It
  * rewrites the just-generated CHANGELOG entries into a consumer-focused view
  * and pushes a cleanup commit to the release PR. It exits 0 with a status
@@ -16,7 +16,7 @@
  *   bun scripts/release/release.ts [--dry-run] [--phase release-notes|github-release]
  *
  * Env: GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID, GITHUB_APP_PRIVATE_KEY,
- *      OPENAI_API_KEY (refine step)
+ *      LLM_GATEWAY_URL, LLM_GATEWAY_API_KEY, LLM_GATEWAY_HOST (refine step)
  */
 
 import { requireEnv, run } from "../lib/run.ts";
@@ -146,7 +146,13 @@ async function main(): Promise<void> {
     }
     if (phase !== "github-release" && releasePr?.isDraft !== false) {
       // Validate the inference credential before release-please mutates the PR.
-      const openAiApiKey = requireEnv("OPENAI_API_KEY");
+      // The refiner's only inference credential is its llm-gateway virtual key.
+      const gateway = {
+        url: requireEnv("LLM_GATEWAY_URL"),
+        apiKey: requireEnv("LLM_GATEWAY_API_KEY"),
+        caller: "ci-release-refiner",
+        host: requireEnv("LLM_GATEWAY_HOST"),
+      };
       // Codex runs tool calls through a login shell. Verify that exact boundary,
       // not only this process's mise-aware PATH, before release-please mutates a PR.
       await run(["/bin/bash", "-lc", "gh --version"], {
@@ -187,7 +193,7 @@ async function main(): Promise<void> {
         // auth.env carries GH_TOKEN + the GIT_ASKPASS helper the agent's
         // git clone/push needs (the old helper's withAskpass: true).
         env,
-        openAiApiKey,
+        gateway,
       });
       console.log(`--- CHANGELOG refinement complete (provider=${provider})`);
       maintenanceDeferred = provider === "deferred";

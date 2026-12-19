@@ -289,10 +289,10 @@ export async function scoreAbsolute(
 
 /** The llm-runtime a judge or critic call goes through; fails fast without the provider's credentials. */
 export function judgeRuntime(model: string): LlmRuntime {
-  const credentials = providerCredentialsFromEnv();
-  requireCredentialsFor(model, credentials);
+  const creds = providerCredentialsFromEnv(Bun.env, { caller: "mc-harness" });
+  requireCredentialsFor(model, creds);
   return createLlmRuntime({
-    credentials,
+    credentials: creds,
     service: "mc-harness",
     appName: "Minecraft build judge",
   });

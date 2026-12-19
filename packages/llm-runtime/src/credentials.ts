@@ -84,7 +84,10 @@ function googleFromEnv(env: CredentialEnv): GoogleCredentials | undefined {
   return apiKey === undefined ? undefined : { apiKey };
 }
 
-function gatewayFromEnv(env: CredentialEnv): GatewayCredentials | undefined {
+function gatewayFromEnv(
+  env: CredentialEnv,
+  defaults: GatewayAttributionDefaults,
+): GatewayCredentials | undefined {
   const rawUrl = trimmed(env["LLM_GATEWAY_URL"]);
   const apiKey = trimmed(env["LLM_GATEWAY_API_KEY"]);
   if (rawUrl === undefined && apiKey === undefined) {
@@ -98,13 +101,24 @@ function gatewayFromEnv(env: CredentialEnv): GatewayCredentials | undefined {
         : "LLM_GATEWAY_API_KEY";
     throw new Error(`LLM gateway is partially configured; missing ${missing}`);
   }
-  const caller = trimmed(env["LLM_GATEWAY_CALLER"]);
+  const caller = trimmed(env["LLM_GATEWAY_CALLER"]) ?? defaults.caller;
+  const host = trimmed(env["LLM_GATEWAY_HOST"]);
   return {
     url,
     apiKey,
     ...(caller === undefined ? {} : { caller }),
+    ...(host === undefined ? {} : { host }),
   };
 }
+
+/**
+ * Attribution a process supplies for itself. A local tool names its own caller
+ * so traces stay distinct when several tools share one developer virtual key;
+ * an explicit `LLM_GATEWAY_CALLER` still wins.
+ */
+export type GatewayAttributionDefaults = {
+  readonly caller?: string | undefined;
+};
 
 /**
  * Read whichever providers this workload is configured for. A provider with no
@@ -113,8 +127,9 @@ function gatewayFromEnv(env: CredentialEnv): GatewayCredentials | undefined {
  */
 export function providerCredentialsFromEnv(
   env: CredentialEnv = Bun.env,
+  defaults: GatewayAttributionDefaults = {},
 ): ProviderCredentials {
-  const gateway = gatewayFromEnv(env);
+  const gateway = gatewayFromEnv(env, defaults);
   const openaiKey = trimmed(env["OPENAI_API_KEY"]);
   const anthropic = anthropicFromEnv(env);
   const google = googleFromEnv(env);

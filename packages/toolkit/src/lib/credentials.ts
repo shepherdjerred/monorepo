@@ -358,14 +358,15 @@ async function resolveRegistryValue(
   spec: CredentialSpec,
   ctx: ResolutionContext,
 ): Promise<Resolved> {
-  if (spec.source.kind === "keychain") {
+  if (spec.source.kind === "value")
+    return { value: spec.source.resolve(), backend: "env" };
+  if (spec.source.kind === "keychain")
     return resolveKeychainRegistryValue(
       name,
       spec.description,
       spec.source.service,
       ctx,
     );
-  }
   const read = await readServiceAccountRef(
     name,
     spec.description,
