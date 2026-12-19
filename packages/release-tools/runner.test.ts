@@ -3,9 +3,9 @@ import { describe, expect, test } from "vitest";
 
 import {
   applyExcludedPathsToConfig,
-  hasMergedPendingReleasePullRequest,
   validateReleaseCandidatePaths,
 } from "./runner.ts";
+import { hasMergedPendingReleasePullRequest } from "./github-api.ts";
 
 test("applies the same component exclusions to the in-memory manifest", () => {
   const repositoryConfig = {
@@ -57,6 +57,15 @@ test("component exclusions cover descendant files in release-please", () => {
 
   expect(filtered["packages/webring"]).toHaveLength(0);
 });
+
+function makeMergedPulls(count: number, startNumber: number) {
+  const emptyLabels: readonly { readonly name: string }[] = [];
+  return Array.from({ length: count }, (_, index) => ({
+    number: startNumber + index,
+    merged_at: "2026-11-21T10:00:00Z",
+    labels: emptyLabels,
+  }));
+}
 
 describe("release-please candidate validation", () => {
   test("accepts candidates for eligible packages", () => {
@@ -116,15 +125,6 @@ describe("hasMergedPendingReleasePullRequest", () => {
       "X-GitHub-Api-Version": "2022-11-28",
     });
   });
-
-  function makeMergedPulls(count: number, startNumber: number) {
-    const emptyLabels: readonly { readonly name: string }[] = [];
-    return Array.from({ length: count }, (_, index) => ({
-      number: startNumber + index,
-      merged_at: "2026-11-21T10:00:00Z",
-      labels: emptyLabels,
-    }));
-  }
 
   async function queryWithPages(pages: readonly unknown[]) {
     const capturedUrls: string[] = [];

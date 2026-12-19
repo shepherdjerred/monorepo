@@ -3,6 +3,7 @@ import { LocalGitHub } from "release-please/build/src/local-github.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { branchSha, hasMergedPendingReleasePullRequest } from "./github-api.ts";
 
 export type ReleasePleasePhase = "release-pr" | "github-release";
 
@@ -59,16 +60,16 @@ export function applyExcludedPathsToConfig(
   repositoryConfig: Record<string, ReleaseConfig>,
   excludedPaths: readonly string[],
 ): void {
-  for (const path of excludedPaths) {
-    const config = repositoryConfig[path];
+  for (const packagePath of excludedPaths) {
+    const config = repositoryConfig[packagePath];
     if (config === undefined) {
       throw new Error(
-        `Release policy tried to exclude unconfigured package path ${path}`,
+        `Release policy tried to exclude unconfigured package path ${packagePath}`,
       );
     }
     // release-please normalizes this directory prefix before matching changed
     // files, so every descendant of the ineligible component is excluded.
-    const descendantPath = `${path}/`;
+    const descendantPath = `${packagePath}/`;
     config.excludePaths = [
       ...new Set([...(config.excludePaths ?? []), descendantPath]),
     ];
@@ -115,51 +116,12 @@ async function pinLocalRepository(
   ]);
 }
 
-async function branchSha(
-  repository: { readonly owner: string; readonly repo: string },
-  token: string,
-  branch: string,
-): Promise<string> {
-  const response = await fetch(
-    `https://api.github.com/repos/${repository.owner}/${repository.repo}/git/ref/heads/${encodeURIComponent(branch)}`,
-    {
-      headers: {
-        Accept: "application/vnd.github+json",
-        Authorization: `Bearer ${token}`,
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-    },
-  );
-  if (!response.ok) {
-    throw new Error(
-      `Could not resolve ${branch} on GitHub (${String(response.status)} ${response.statusText})`,
-    );
-  }
-  const payload: unknown = await response.json();
-  if (
-    typeof payload !== "object" ||
-    payload === null ||
-    Array.isArray(payload)
-  ) {
-    throw new Error(`GitHub returned an invalid ref response for ${branch}`);
-  }
-  const object = Object.entries(payload).find(([key]) => key === "object")?.[1];
-  if (typeof object !== "object" || object === null || Array.isArray(object)) {
-    throw new Error(`GitHub returned no commit SHA for ${branch}`);
-  }
-  const sha = Object.entries(object).find(([key]) => key === "sha")?.[1];
-  if (typeof sha !== "string") {
-    throw new Error(`GitHub returned no commit SHA for ${branch}`);
-  }
-  return sha;
-}
-
 export function validateReleaseCandidatePaths(
   candidatePaths: readonly string[],
   excludedPaths: readonly string[],
 ): void {
   const excluded = new Set(excludedPaths);
-  const invalid = candidatePaths.filter((path) => excluded.has(path));
+  const invalid = candidatePaths.filter((candidate) => excluded.has(candidate));
   if (invalid.length > 0) {
     throw new Error(
       `Release-please proposed ineligible package(s): ${invalid.join(", ")}. ` +
@@ -232,125 +194,6 @@ export async function initializePartialClone(
     targetBranch,
     `refs/remotes/origin/${targetBranch}`,
   ]);
-}
-
-export type FetchLike = (
-  input: string,
-  init?: RequestInit,
-) => Promise<Response>;
-
-const PENDING_RELEASE_LABEL = "autorelease: pending";
-const CLOSED_PR_PAGE_SIZE = 100;
-// Matches release-please's own Manifest.findMergedReleasePullRequests() scan
-// bound (`pullRequestIterator(targetBranch, "MERGED", 200, false)`), which
-// counts merged PRs (`merged_at` present) rather than unmerged closed PRs
-// while reading GitHub's primary pulls store instead of the Search API.
-const MERGED_PR_SCAN_LIMIT = 200;
-
-type ClosedPullRequestInspection = {
-  readonly merged: boolean;
-  readonly pendingRelease: boolean;
-};
-
-function inspectClosedPullRequest(item: unknown): ClosedPullRequestInspection {
-  if (typeof item !== "object" || item === null || Array.isArray(item)) {
-    throw new Error(
-      "GitHub returned an invalid pull request entry when checking release pull requests",
-    );
-  }
-  const fields = new Map(Object.entries(item));
-  const mergedAt = fields.get("merged_at");
-  if (mergedAt !== null && typeof mergedAt !== "string") {
-    throw new Error(
-      "GitHub returned an invalid merged_at field when checking release pull requests",
-    );
-  }
-  const labels = fields.get("labels");
-  if (!Array.isArray(labels)) {
-    throw new Error(
-      "GitHub returned an invalid labels list when checking release pull requests",
-    );
-  }
-  const hasPendingLabel = labels.some((label) => {
-    if (typeof label !== "object" || label === null || Array.isArray(label)) {
-      throw new Error(
-        "GitHub returned an invalid label entry when checking release pull requests",
-      );
-    }
-    const name = new Map(Object.entries(label)).get("name");
-    if (typeof name !== "string") {
-      throw new Error(
-        "GitHub returned a label without a string name when checking release pull requests",
-      );
-    }
-    return name === PENDING_RELEASE_LABEL;
-  });
-  const merged = typeof mergedAt === "string" && mergedAt !== "";
-  return { merged, pendingRelease: merged && hasPendingLabel };
-}
-
-function hasMoreClosedPullRequestPages(
-  response: Response,
-  pageLength: number,
-): boolean {
-  if (pageLength === 0) {
-    return false;
-  }
-  const linkHeader = response.headers.get("link");
-  if (linkHeader !== null) {
-    return /<[^<>]+>;\s*rel="next"/i.test(linkHeader);
-  }
-  return pageLength >= CLOSED_PR_PAGE_SIZE;
-}
-
-export async function hasMergedPendingReleasePullRequest(
-  repository: { readonly owner: string; readonly repo: string },
-  token: string,
-  targetBranch: string,
-  fetchImpl?: FetchLike,
-): Promise<boolean> {
-  const fetcher = fetchImpl ?? globalThis.fetch;
-  let mergedInspected = 0;
-  for (let page = 1; mergedInspected < MERGED_PR_SCAN_LIMIT; page += 1) {
-    const response = await fetcher(
-      `https://api.github.com/repos/${repository.owner}/${repository.repo}/pulls?state=closed&base=${encodeURIComponent(targetBranch)}&sort=updated&direction=desc&per_page=${String(CLOSED_PR_PAGE_SIZE)}&page=${String(page)}`,
-      {
-        headers: {
-          Accept: "application/vnd.github+json",
-          Authorization: `Bearer ${token}`,
-          "X-GitHub-Api-Version": "2022-11-28",
-        },
-      },
-    );
-    if (!response.ok) {
-      throw new Error(
-        `Could not query merged release pull requests on GitHub (${String(response.status)} ${response.statusText})`,
-      );
-    }
-    const payload: unknown = await response.json();
-    if (!Array.isArray(payload)) {
-      throw new Error(
-        "GitHub returned a non-array pulls response for merged release pull requests",
-      );
-    }
-    for (const item of payload) {
-      const inspection = inspectClosedPullRequest(item);
-      if (!inspection.merged) {
-        continue;
-      }
-      if (inspection.pendingRelease) {
-        return true;
-      }
-      mergedInspected += 1;
-      if (mergedInspected >= MERGED_PR_SCAN_LIMIT) {
-        return false;
-      }
-    }
-    if (!hasMoreClosedPullRequestPages(response, payload.length)) {
-      return false;
-    }
-  }
-  return false;
 }
 
 async function createManifest(
@@ -459,8 +302,8 @@ async function createValidatedReleases(
   // release-please 17.11.1 discovers candidates again inside createReleases.
   // Freeze that public method to the validated set for this call so a stale
   // release PR cannot become publishable between validation and tagging.
-  const originalBuildReleases = manifest.buildReleases;
-  manifest.buildReleases = async () => candidates;
+  const originalBuildReleases = manifest.buildReleases.bind(manifest);
+  manifest.buildReleases = () => Promise.resolve(candidates);
   try {
     return await manifest.createReleases();
   } finally {
@@ -475,8 +318,8 @@ async function createPinnedPullRequests(
   const candidates = await manifest.buildPullRequests();
   if (canUpdateDraft !== undefined && !(await canUpdateDraft())) return [];
 
-  const originalBuildPullRequests = manifest.buildPullRequests;
-  manifest.buildPullRequests = async () => candidates;
+  const originalBuildPullRequests = manifest.buildPullRequests.bind(manifest);
+  manifest.buildPullRequests = () => Promise.resolve(candidates);
   try {
     return await manifest.createPullRequests();
   } finally {
@@ -498,8 +341,9 @@ export async function runReleasePlease(
         options.targetBranch,
       );
       if (!hasPending) {
-        console.log(
-          `No merged autorelease: pending pull requests on ${options.targetBranch}; skipping local clone`,
+        await Bun.write(
+          Bun.stdout,
+          `No merged autorelease: pending pull requests on ${options.targetBranch}; skipping local clone\n`,
         );
         return { phase: "github-release", count: 0 };
       }

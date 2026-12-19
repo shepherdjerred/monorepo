@@ -6,7 +6,15 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { Manifest } from "release-please";
 import { LocalGitHub } from "release-please/build/src/local-github.js";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+  type MockInstance,
+} from "vitest";
 import {
   initializePartialClone,
   runReleasePlease,
@@ -33,6 +41,10 @@ let searchStatus: number;
 let movementStage: MovementStage | undefined;
 let loadedManifest: Manifest | undefined;
 let onManifestLoaded: (() => Promise<void>) | undefined;
+let createLocalGitHubSpy: MockInstance<typeof LocalGitHub.create>;
+let fromManifestSpy: MockInstance<typeof Manifest.fromManifest>;
+let createPullRequestsSpy: MockInstance<Manifest["createPullRequests"]>;
+let createReleasesSpy: MockInstance<Manifest["createReleases"]>;
 
 async function advanceMain(): Promise<void> {
   await Bun.write(
@@ -106,14 +118,16 @@ beforeEach(async () => {
   initialSha = await git(origin, "rev-parse", "HEAD");
 
   const createLocalGitHub = LocalGitHub.create.bind(LocalGitHub);
-  vi.spyOn(LocalGitHub, "create").mockImplementation(async (configuration) => {
-    const localPath = configuration.localRepoPath;
-    if (localPath === undefined) throw new Error("Missing temporary clone");
-    clonePath = localPath;
-    const github = await createLocalGitHub(configuration);
-    if (advanceDuringClone) await advanceMain();
-    return github;
-  });
+  createLocalGitHubSpy = vi
+    .spyOn(LocalGitHub, "create")
+    .mockImplementation(async (configuration) => {
+      const localPath = configuration.localRepoPath;
+      if (localPath === undefined) throw new Error("Missing temporary clone");
+      clonePath = localPath;
+      const github = await createLocalGitHub(configuration);
+      if (advanceDuringClone) await advanceMain();
+      return github;
+    });
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = requestUrl(input);
     if (url.includes("/pulls?state=closed")) {
@@ -136,20 +150,26 @@ beforeEach(async () => {
     });
   });
   const fromManifest = Manifest.fromManifest.bind(Manifest);
-  vi.spyOn(Manifest, "fromManifest").mockImplementation(async (...args) => {
-    if (onManifestLoaded !== undefined) await onManifestLoaded();
-    loadedManifest = await fromManifest(...args);
-    if (movementStage === "manifest") await advanceMain();
-    return loadedManifest;
-  });
+  fromManifestSpy = vi
+    .spyOn(Manifest, "fromManifest")
+    .mockImplementation(async (...args) => {
+      if (onManifestLoaded !== undefined) await onManifestLoaded();
+      loadedManifest = await fromManifest(...args);
+      if (movementStage === "manifest") await advanceMain();
+      return loadedManifest;
+    });
   vi.spyOn(Manifest.prototype, "buildPullRequests").mockResolvedValue([]);
   vi.spyOn(Manifest.prototype, "buildReleases").mockResolvedValue([]);
   const mutate = async () => {
     if (movementStage === "mutation") await advanceMain();
     return [];
   };
-  vi.spyOn(Manifest.prototype, "createPullRequests").mockImplementation(mutate);
-  vi.spyOn(Manifest.prototype, "createReleases").mockImplementation(mutate);
+  createPullRequestsSpy = vi
+    .spyOn(Manifest.prototype, "createPullRequests")
+    .mockImplementation(mutate);
+  createReleasesSpy = vi
+    .spyOn(Manifest.prototype, "createReleases")
+    .mockImplementation(mutate);
 });
 
 afterEach(async () => {
@@ -181,7 +201,7 @@ test("github-release rejects main movement during cloning because preflight boun
     "before release-please loaded its manifest",
   );
   expect(resolveTarget).toHaveBeenCalledOnce();
-  expect(Manifest.prototype.createReleases).not.toHaveBeenCalled();
+  expect(createReleasesSpy).not.toHaveBeenCalled();
   expect(await Bun.file(path.join(clonePath, ".git/config")).exists()).toBe(
     false,
   );
@@ -206,15 +226,15 @@ test.each(guardCases)(
       expectedMessage,
     );
     if (stage === "mutation") {
-      const method =
-        phase === "release-pr" ? "createPullRequests" : "createReleases";
-      expect(Manifest.prototype[method]).toHaveBeenCalledOnce();
+      const mutationSpy =
+        phase === "release-pr" ? createPullRequestsSpy : createReleasesSpy;
+      expect(mutationSpy).toHaveBeenCalledOnce();
     } else {
-      expect(Manifest.prototype.createPullRequests).not.toHaveBeenCalled();
-      expect(Manifest.prototype.createReleases).not.toHaveBeenCalled();
+      expect(createPullRequestsSpy).not.toHaveBeenCalled();
+      expect(createReleasesSpy).not.toHaveBeenCalled();
     }
     if (phase === "github-release" && stage === "resolve") {
-      expect(LocalGitHub.create).not.toHaveBeenCalled();
+      expect(createLocalGitHubSpy).not.toHaveBeenCalled();
     } else {
       expect(await Bun.file(path.join(clonePath, ".git/config")).exists()).toBe(
         false,
@@ -226,7 +246,7 @@ test.each(guardCases)(
 describe("github-release pending-PR preflight", () => {
   test("skips local clone while still verifying target SHA when zero merged pending PRs exist", async () => {
     pendingMergedCount = 0;
-    const logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const writeSpy = vi.spyOn(Bun, "write");
 
     expect(await runReleasePlease(options("github-release"))).toEqual({
       phase: "github-release",
@@ -234,11 +254,12 @@ describe("github-release pending-PR preflight", () => {
     });
 
     expect(resolveTarget).toHaveBeenCalledOnce();
-    expect(LocalGitHub.create).not.toHaveBeenCalled();
-    expect(Manifest.fromManifest).not.toHaveBeenCalled();
-    expect(Manifest.prototype.createReleases).not.toHaveBeenCalled();
-    expect(logSpy).toHaveBeenCalledWith(
-      "No merged autorelease: pending pull requests on main; skipping local clone",
+    expect(createLocalGitHubSpy).not.toHaveBeenCalled();
+    expect(fromManifestSpy).not.toHaveBeenCalled();
+    expect(createReleasesSpy).not.toHaveBeenCalled();
+    expect(writeSpy).toHaveBeenCalledWith(
+      Bun.stdout,
+      "No merged autorelease: pending pull requests on main; skipping local clone\n",
     );
   });
 
@@ -249,7 +270,7 @@ describe("github-release pending-PR preflight", () => {
     await expect(runReleasePlease(options("github-release"))).rejects.toThrow(
       "during release-please",
     );
-    expect(LocalGitHub.create).not.toHaveBeenCalled();
+    expect(createLocalGitHubSpy).not.toHaveBeenCalled();
   });
 
   test("fails closed on non-200 search API response without cloning", async () => {
@@ -259,7 +280,7 @@ describe("github-release pending-PR preflight", () => {
       "Could not query merged release pull requests on GitHub (503",
     );
     expect(resolveTarget).toHaveBeenCalledOnce();
-    expect(LocalGitHub.create).not.toHaveBeenCalled();
+    expect(createLocalGitHubSpy).not.toHaveBeenCalled();
   });
 
   test("proceeds with a single target resolution when merged pending PRs exist", async () => {
@@ -286,8 +307,8 @@ describe("github-release pending-PR preflight", () => {
       count: 1,
     });
     expect(resolveTarget).toHaveBeenCalledOnce();
-    expect(LocalGitHub.create).toHaveBeenCalledOnce();
-    expect(Manifest.prototype.createReleases).toHaveBeenCalledOnce();
+    expect(createLocalGitHubSpy).toHaveBeenCalledOnce();
+    expect(createReleasesSpy).toHaveBeenCalledOnce();
   });
 
   test("bypasses GitHub pulls API when repoUrl uses file://", async () => {
@@ -325,7 +346,7 @@ describe("github-release pending-PR preflight", () => {
       count: 0,
     });
     expect(pullsCalls).toEqual([]);
-    expect(LocalGitHub.create).toHaveBeenCalledOnce();
+    expect(createLocalGitHubSpy).toHaveBeenCalledOnce();
   });
 });
 
@@ -409,9 +430,8 @@ describe("blobless partial clone initialization", () => {
     const targetDir = await mkdtemp(path.join(fixtureRoot, "sparse-partial-"));
     await initializePartialClone(targetDir, pathToFileURL(origin).href, "main");
 
-    const onDisk = (await readdir(targetDir)).filter(
-      (entry) => entry !== ".git",
-    );
+    const entries = await readdir(targetDir);
+    const onDisk = entries.filter((entry) => entry !== ".git");
     expect(onDisk.toSorted()).toEqual([
       ".release-please-manifest.json",
       "release-please-config.json",
@@ -427,8 +447,9 @@ describe("blobless partial clone initialization", () => {
     // A later `checkout` and `reset --hard`, as LocalGitHub runs them, keep it.
     await git(targetDir, "checkout", "main");
     await git(targetDir, "reset", "--hard", "origin/main");
-    expect(
-      (await readdir(targetDir)).filter((entry) => entry !== ".git"),
-    ).toHaveLength(2);
+    const entriesAfterReset = await readdir(targetDir);
+    expect(entriesAfterReset.filter((entry) => entry !== ".git")).toHaveLength(
+      2,
+    );
   });
 });

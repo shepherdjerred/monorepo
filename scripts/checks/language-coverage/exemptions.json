@@ -460,7 +460,6 @@
         "packages/monarch": 18,
         "packages/pr-fleet-controller": 9,
         "packages/pr-fleet-controller/packages/web": 2,
-        "packages/release-tools": 3,
         "packages/scout-for-lol": 1,
         "packages/scout-for-lol/packages/app": 4,
         "packages/scout-for-lol/packages/backend": 18,

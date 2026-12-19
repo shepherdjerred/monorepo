@@ -93,8 +93,6 @@ packages/macos-machine-vitals:test
 packages/macos-machine-vitals:lint
 packages/macos-machine-vitals:typecheck
 packages/release-tools:build
-packages/release-tools:lint
-packages/release-tools:typecheck
 packages/temporal:build
 packages/temporal-observability:build
 packages/discord-plays-pokemon/packages/backend:build
