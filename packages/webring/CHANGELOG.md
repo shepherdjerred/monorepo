@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0](https://github.com/shepherdjerred/monorepo/compare/webring-v1.12.0...webring-v1.13.0) (2026-12-17)
+
+
+### Features
+
+* **analytics:** send product events with the native capture contract ([#6081](https://github.com/shepherdjerred/monorepo/issues/6081)) ([f6a8d8e](https://github.com/shepherdjerred/monorepo/commit/f6a8d8ef20b1df3c233d17799d8b2175952b0d69))
+* **oxlint-config:** enable 37 strict native Rust bug, cycle, promise, and vitest rules ([#5906](https://github.com/shepherdjerred/monorepo/issues/5906)) ([d64c021](https://github.com/shepherdjerred/monorepo/commit/d64c021bef6c6f9984c83d7d4379d5e198e59a4c))
+* **static-sites:** report browser failures ([#6195](https://github.com/shepherdjerred/monorepo/issues/6195)) ([a5ed2d6](https://github.com/shepherdjerred/monorepo/commit/a5ed2d6571d74fb5ceac2f9c144df5d1a20178d2))
+
 ## [1.12.0](https://github.com/shepherdjerred/monorepo/compare/webring-v1.11.0...webring-v1.12.0) (2026-10-09)
 
 Safer feed previews and a small runtime dependency update.

@@ -2,6 +2,13 @@
 
 All notable changes to this package are documented in this file.
 
+## [0.2.0](https://github.com/shepherdjerred/monorepo/compare/home-assistant-v0.1.1...home-assistant-v0.2.0) (2026-12-17)
+
+
+### Features
+
+* **oxlint:** achieve 100% programmatic ESLint parity (import, unicorn, jsx-a11y, TypeChecker zod-schema-naming) ([#5899](https://github.com/shepherdjerred/monorepo/issues/5899)) ([ed74423](https://github.com/shepherdjerred/monorepo/commit/ed7442322ddb1213b99b7c72747e098f49a52499))
+
 ## [0.1.1](https://github.com/shepherdjerred/monorepo/compare/home-assistant-v0.1.0...home-assistant-v0.1.1) (2026-10-09)
 
 New typed REST coverage and clearer WebSocket connection health for consumers.

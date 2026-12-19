@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.20.5](https://github.com/shepherdjerred/monorepo/compare/astro-opengraph-images-v1.20.4...astro-opengraph-images-v1.20.5) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ci:** build astro-opengraph-images for glitter-boys in sites lane ([#5916](https://github.com/shepherdjerred/monorepo/issues/5916)) ([a7dabdb](https://github.com/shepherdjerred/monorepo/commit/a7dabdb0a1fb5c9b6599017936b9d7778528c7a8))
+* **seo:** add per-page OG images and metadata across 6 first-party sites ([#5835](https://github.com/shepherdjerred/monorepo/issues/5835)) ([98cb1b4](https://github.com/shepherdjerred/monorepo/commit/98cb1b45ae776e086c6459f3acff644807fd67c9))
+
 ## [1.20.4](https://github.com/shepherdjerred/monorepo/compare/astro-opengraph-images-v1.20.3...astro-opengraph-images-v1.20.4) (2026-10-09)
 
 Small rendering compatibility and dependency improvements for the built-in presets.
