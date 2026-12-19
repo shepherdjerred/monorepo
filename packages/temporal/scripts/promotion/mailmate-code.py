@@ -1,4 +1,5 @@
 """Read a fresh BuiltByBit confirmation code; stdout is a private parent pipe."""
+
 import json
 import re
 import subprocess
@@ -15,7 +16,9 @@ def find_code(root: Path, recipient: str, after: datetime) -> str | None:
         raise ValueError("MailMate message directory is unavailable")
     result = subprocess.run(
         ["rg", "-l", "-i", "--glob", "*.eml", r"builtbybit\.com|mc-market\.org", str(root)],
-        capture_output=True, text=True, check=False,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if result.returncode not in (0, 1):
         raise ValueError("MailMate message search failed")

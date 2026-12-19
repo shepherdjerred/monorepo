@@ -2,7 +2,6 @@
 description = "Set up development environment"
 run = "bun install"
 
-
 [tasks.check]
 description = "Run all checks"
 run = ["bun run lint", "bun run build", "bun run test"]

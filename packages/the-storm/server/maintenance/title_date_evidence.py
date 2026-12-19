@@ -117,9 +117,7 @@ def paper_logs(directory: Path) -> PaperLogs:
     return PaperLogs(resolve_names(joins, identities), resolve_names(advancements, identities))
 
 
-def resolve_names(
-    records: dict[str, list[Evidence]], identities: dict[str, set[str]]
-) -> dict[str, list[Evidence]]:
+def resolve_names(records: dict[str, list[Evidence]], identities: dict[str, set[str]]) -> dict[str, list[Evidence]]:
     resolved = defaultdict(list)
     for name, evidence in records.items():
         if len(players := identities[name]) == 1:

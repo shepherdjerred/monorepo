@@ -51,7 +51,9 @@ serde_json.workspace = true
 [dev-dependencies]
 # The golden Explore fixtures played through a chat session, so the view
 # models and the offscreen render start from the server's contract frames.
-scout-explore-client = { path = "../scout-explore-client", features = ["golden"] }
+scout-explore-client = { path = "../scout-explore-client", features = [
+  "golden",
+] }
 serde_json.workspace = true
 
 # The offscreen renderer behind `tests/render_pages.rs`. Dev-only, so release
@@ -65,7 +67,10 @@ async-channel.workspace = true
 # links this version.
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 gpui = { workspace = true, features = ["test-support"] }
-gpui-platform = { workspace = true, features = ["runtime_shaders", "test-support"] }
+gpui-platform = { workspace = true, features = [
+  "runtime_shaders",
+  "test-support",
+] }
 
 [[test]]
 name = "render_pages"

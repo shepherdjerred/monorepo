@@ -8,12 +8,7 @@ run = "cd packages/backend && bun run db:generate"
 
 [tasks.check]
 depends = ["generate"]
-run = [
-    "bun run typecheck",
-    "bun run lint",
-    "bun run format",
-    "bun run test",
-]
+run = ["bun run typecheck", "bun run lint", "bun run format", "bun run test"]
 
 [tasks.typecheck]
 description = "Run TypeScript type checking for all packages"

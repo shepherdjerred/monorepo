@@ -25,7 +25,12 @@ tracing-subscriber.workspace = true
 zip.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-winsafe = { version = "0.0.29", default-features = false, features = ["user", "advapi", "version", "kernel"] }
+winsafe = { version = "0.0.29", default-features = false, features = [
+  "user",
+  "advapi",
+  "version",
+  "kernel",
+] }
 
 [lints]
 workspace = true

@@ -23,11 +23,7 @@ def needed(path: pathlib.Path) -> list[str]:
         capture_output=True,
         text=True,
     )
-    return [
-        line.split("[", 1)[1].split("]", 1)[0]
-        for line in result.stdout.splitlines()
-        if "(NEEDED)" in line
-    ]
+    return [line.split("[", 1)[1].split("]", 1)[0] for line in result.stdout.splitlines() if "(NEEDED)" in line]
 
 
 def toolchain_libraries(roots: list[pathlib.Path]) -> dict[str, pathlib.Path]:
@@ -38,9 +34,7 @@ def toolchain_libraries(roots: list[pathlib.Path]) -> dict[str, pathlib.Path]:
     return found
 
 
-def missing_toolchain_libraries(
-    output: pathlib.Path, toolchain_roots: list[pathlib.Path]
-) -> dict[str, pathlib.Path]:
+def missing_toolchain_libraries(output: pathlib.Path, toolchain_roots: list[pathlib.Path]) -> dict[str, pathlib.Path]:
     """Transitive closure of toolchain libraries the shipped files need but do not ship."""
     toolchain = toolchain_libraries(toolchain_roots)
     shipped = {path.name for path in (output / "lib").iterdir()}
@@ -62,9 +56,7 @@ def missing_toolchain_libraries(
 if __name__ == "__main__":
     if len(sys.argv) < 3:
         raise SystemExit("Usage: verify-runtime-libraries.py <runtime-root> <toolchain-library-root>...")
-    absent = missing_toolchain_libraries(
-        pathlib.Path(sys.argv[1]), [pathlib.Path(root) for root in sys.argv[2:]]
-    )
+    absent = missing_toolchain_libraries(pathlib.Path(sys.argv[1]), [pathlib.Path(root) for root in sys.argv[2:]])
     if absent:
         print(
             "SwiftLint links Swift toolchain libraries that runtime-libraries.txt does not ship."

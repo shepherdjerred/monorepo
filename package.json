@@ -66,6 +66,7 @@
     "guard:migration": "bun run scripts/checks/guard-no-package-exclusions.ts",
     "ruff": "bun scripts/tools/ruff-check.ts",
     "pyright": "bun scripts/tools/pyright-check.ts",
+    "check-prisma-schemas": "bun scripts/checks/prisma/check-prisma-schemas.ts",
     "tunnel-dns-coverage": "bun scripts/checks/ci/check-tunnel-dns-coverage.ts",
     "check-suppressions": "bun scripts/checks/check-suppressions.ts --ci",
     "check-agent-guidance": "bun scripts/checks/check-agent-guidance.ts",

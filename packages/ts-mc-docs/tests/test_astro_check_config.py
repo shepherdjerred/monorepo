@@ -39,7 +39,10 @@ class AstroCheckConfigTests(unittest.TestCase):
             (shared_cache / "sentinel").write_text("shared")
             dead = subprocess.run(
                 ["node", "-e", "console.log(process.pid)"],
-                check=True, capture_output=True, text=True, timeout=10,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=10,
             )
             abandoned = cache_root / f"astro-{int(dead.stdout.strip())}"
             abandoned.mkdir()
@@ -47,7 +50,9 @@ class AstroCheckConfigTests(unittest.TestCase):
 
             result = subprocess.run(
                 [
-                    "node", "--input-type=module", "-e",
+                    "node",
+                    "--input-type=module",
+                    "-e",
                     "import { mkdirSync, writeFileSync } from 'node:fs';"
                     " import { createAstroCacheDir } from './src/astro-cache.mjs';"
                     " const cache = createAstroCacheDir(process.argv[1]);"
@@ -56,7 +61,10 @@ class AstroCheckConfigTests(unittest.TestCase):
                     " console.log(cache);",
                     root,
                 ],
-                check=True, capture_output=True, text=True, timeout=10,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=10,
             )
             owned = Path(result.stdout.strip())
             self.assertFalse(owned.exists(), "exiting process left its cache behind")

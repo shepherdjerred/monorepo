@@ -7,8 +7,10 @@ edition = "2021"
 
 [dependencies]
 bevy = "0.8.1"
-bevy_rapier2d = { version = "0.17.0", features = [ "simd-stable", "debug-render" ] }
-
+bevy_rapier2d = { version = "0.17.0", features = [
+  "simd-stable",
+  "debug-render",
+] }
 
 # Enable a small amount of optimization in debug mode
 [profile.dev]

@@ -21,7 +21,9 @@ async function serverStates(): Promise<string[]> {
   const schema = await source("../../../prisma/schema.prisma");
   const model =
     /model MediaHandoffPlan \{[\s\S]*?\n\}/u.exec(schema)?.[0] ?? "";
-  for (const found of model.matchAll(/state String @default\("(\w+)"\)/gu)) {
+  for (const found of model.matchAll(
+    /state\s+String\s+@default\("(\w+)"\)/gu,
+  )) {
     states.add(found[1] ?? "");
   }
   for (const file of [

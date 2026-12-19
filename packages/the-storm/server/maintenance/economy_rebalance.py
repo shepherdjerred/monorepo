@@ -180,8 +180,10 @@ def settle_wallets(db: sqlite3.Connection, applied_at: int) -> None:
               VALUES (?,?,'server','server','crystals',?,?,?)""",
             (kind, identity, balance - converted, REASON, applied_at),
         )
-        db.execute("UPDATE economy_account SET balance=? WHERE kind=? AND id=? AND currency='crystals'",
-                   (converted, kind, identity))
+        db.execute(
+            "UPDATE economy_account SET balance=? WHERE kind=? AND id=? AND currency='crystals'",
+            (converted, kind, identity),
+        )
 
 
 def has_transfer(db: sqlite3.Connection, name: str) -> bool:
@@ -201,9 +203,11 @@ def convert_seasonal(db: sqlite3.Connection) -> None:
             if has_transfer(db, name):
                 continue  # This payout took effect earlier and was converted in the wallet.
             rewards[index] = f"crystals:{max(1, scale(int(reward.split(':')[1])))}"
-        db.execute("""UPDATE seasonal_reward_claims SET rewards=?
+        db.execute(
+            """UPDATE seasonal_reward_claims SET rewards=?
                       WHERE event_id=? AND year=? AND player_id=? AND reward_key=?""",
-                   (";".join(rewards), event, year, player, key))
+            (";".join(rewards), event, year, player, key),
+        )
 
 
 def convert(db: sqlite3.Connection, plan: ConversionPlan, applied_at: int, receipt_ddl: str) -> None:
@@ -216,8 +220,10 @@ def convert(db: sqlite3.Connection, plan: ConversionPlan, applied_at: int, recei
     convert_seasonal(db)
     if sum(balance for _, _, balance in crystal_accounts(db)) != plan["balance_after"]:
         raise ValueError("Converted account balances differ from the approved total")
-    db.execute(f"INSERT INTO {RECEIPT} VALUES (1,?,?,?,?)",
-               (applied_at, plan["source_sha256"], plan["candidate_sha256"], plan["candidate_image"]))
+    db.execute(
+        f"INSERT INTO {RECEIPT} VALUES (1,?,?,?,?)",
+        (applied_at, plan["source_sha256"], plan["candidate_sha256"], plan["candidate_image"]),
+    )
 
 
 def run(data: Path, candidate: Path, image: str, plan_path: Path, apply: bool, *, preserve: bool = False) -> None:

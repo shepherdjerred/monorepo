@@ -65,7 +65,7 @@
     "**/e2e/fixtures/**",
     "packages/the-storm/server/owned/plugins/TheStorm/rwf/maps/**/details.json",
     "packages/scout-for-lol/packages/backend/src/explore/skills/content/",
-    "**/*.toml",
+    "sandbox/practice/Exercism/gleam/*/manifest.toml",
     "**/Pipfile"
   ]
 }

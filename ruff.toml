@@ -4,24 +4,26 @@
 target-version = "py312"
 line-length = 120
 
-exclude = [
-  "sandbox",
-  "node_modules",
-  ".venv",
-  ".claude",
-]
+exclude = ["sandbox", "node_modules", ".venv", ".claude"]
 
 [lint]
 select = [
-  "E",   # pycodestyle errors (incl. E722 bare except)
-  "F",   # pyflakes
-  "W",   # pycodestyle warnings
-  "I",   # isort
-  "UP",  # pyupgrade
-  "B",   # flake8-bugbear
+  "E", # pycodestyle errors (incl. E722 bare except)
+  "F", # pyflakes
+  "W", # pycodestyle warnings
+  "I", # isort
+  "UP", # pyupgrade
+  "B", # flake8-bugbear
   "SIM", # flake8-simplify
-  "RUF", # ruff-specific
+  "RUF", # ruff-specific (RUF100 fails an unused or stale `# noqa`)
+  "PGH003", # blanket `# type: ignore`
+  "PGH004", # blanket `# noqa`
 ]
+
+[format]
+# `ruff format` also reformats Python fences inside Markdown. Markdown is owned
+# by oxfmt and markdownlint, and the vendored agent skills must stay verbatim.
+exclude = ["*.md"]
 
 [lint.per-file-ignores]
 # E501 long lines in inline uv-script dependency headers are fine.

@@ -1,4 +1,5 @@
 """Local MailMate parser acceptance tests using synthetic messages only."""
+
 import runpy
 import tempfile
 import unittest

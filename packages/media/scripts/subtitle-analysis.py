@@ -19,7 +19,7 @@ def speech_frames(detector: webrtcvad.Vad, chunk: bytes) -> np.ndarray:
     measured = []
     for start in range(0, samples, 480):
         stop = min(start + 480, samples)
-        frame = chunk[start * 2:stop * 2]
+        frame = chunk[start * 2 : stop * 2]
         if len(frame) < 960:
             measured.append(0.0)
         else:
@@ -29,13 +29,34 @@ def speech_frames(detector: webrtcvad.Vad, chunk: bytes) -> np.ndarray:
 
 def audio(video: str, output: str, runtime_ms: int) -> None:
     detector = webrtcvad.Vad(3)
-    command = ["ffmpeg", "-v", "error", "-nostdin", "-protocol_whitelist", "file,pipe",
-               "-i", video, "-map", "0:a:0", "-t", str(runtime_ms / 1000),
-               "-f", "s16le", "-ac", "1", "-acodec", "pcm_s16le", "-ar", "48000", "pipe:1"]
+    command = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-nostdin",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-i",
+        video,
+        "-map",
+        "0:a:0",
+        "-t",
+        str(runtime_ms / 1000),
+        "-f",
+        "s16le",
+        "-ac",
+        "1",
+        "-acodec",
+        "pcm_s16le",
+        "-ar",
+        "48000",
+        "pipe:1",
+    ]
     parts = []
     frame_count = 0
-    with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL) as process:
+    with subprocess.Popen(
+        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+    ) as process:
         if process.stdout is None:
             raise RuntimeError("Audio pipe unavailable")
         while True:
@@ -64,9 +85,13 @@ def coverage(reference: str, cue_file: str, runtime_ms: int) -> None:
     intervals = []
     last_start = -1
     for cue in cues:
-        if (not isinstance(cue, list) or len(cue) != 2 or
-                any(type(n) is not int for n in cue) or
-                not 0 <= cue[0] < cue[1] <= runtime_ms + 1000 or cue[0] < last_start):
+        if (
+            not isinstance(cue, list)
+            or len(cue) != 2
+            or any(type(n) is not int for n in cue)
+            or not 0 <= cue[0] < cue[1] <= runtime_ms + 1000
+            or cue[0] < last_start
+        ):
             raise ValueError("Invalid caption timing")
         last_start = cue[0]
         if cue[1] - cue[0] > 15_000:
@@ -94,9 +119,15 @@ def coverage(reference: str, cue_file: str, runtime_ms: int) -> None:
         window["speechMs"] += weight
         if covered:
             window["coveredSpeechMs"] += weight
-    print(json.dumps({"speechMs": sum(w["speechMs"] for w in windows),
-                      "coveredSpeechMs": sum(w["coveredSpeechMs"] for w in windows),
-                      "windows": windows}))
+    print(
+        json.dumps(
+            {
+                "speechMs": sum(w["speechMs"] for w in windows),
+                "coveredSpeechMs": sum(w["coveredSpeechMs"] for w in windows),
+                "windows": windows,
+            }
+        )
+    )
 
 
 if __name__ == "__main__":

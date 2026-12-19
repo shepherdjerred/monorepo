@@ -20,9 +20,7 @@ from pathlib import Path
 from typing import TextIO, TypedDict
 from uuid import UUID
 
-CONTRACT = Path(__file__).resolve().parents[3] / (
-    "plugin/modules/sndbots/src/main/resources/rwf-combat-v1.tsv"
-)
+CONTRACT = Path(__file__).resolve().parents[3] / ("plugin/modules/sndbots/src/main/resources/rwf-combat-v1.tsv")
 CONTRACT_ID = "rwf-combat-v1"
 # Matches rwfbots.app.Loadouts: fuse 0, sword 1, apples/bow 2.
 SWORD_SLOT = 1
@@ -117,14 +115,30 @@ class Controls:
     def parse(cls, row: list[str]) -> Controls:
         if len(row) != 12:
             raise ValueError("schema 3 requires complete input rows")
-        value = cls(int(row[1]), row[2], int(row[3]), int(row[4]), int(row[5]),
-                    boolean(row[6]), boolean(row[7]), int(row[8]), int(row[9]),
-                    int(row[10]), row[11])
-        if (value.tick < 0 or not 0 <= value.keys <= 127 or not 0 <= value.yaw < 36000
-                or not -9000 <= value.pitch <= 9000 or not 0 <= value.slot <= 8
-                or value.sequence < -1 or not -1 <= value.observation_tick <= value.tick
-                or value.source not in ("HUMAN", "AUTOMATED", "MISSING")
-                or (value.source == "MISSING") != (value.sequence == -1)):
+        value = cls(
+            int(row[1]),
+            row[2],
+            int(row[3]),
+            int(row[4]),
+            int(row[5]),
+            boolean(row[6]),
+            boolean(row[7]),
+            int(row[8]),
+            int(row[9]),
+            int(row[10]),
+            row[11],
+        )
+        if (
+            value.tick < 0
+            or not 0 <= value.keys <= 127
+            or not 0 <= value.yaw < 36000
+            or not -9000 <= value.pitch <= 9000
+            or not 0 <= value.slot <= 8
+            or value.sequence < -1
+            or not -1 <= value.observation_tick <= value.tick
+            or value.source not in ("HUMAN", "AUTOMATED", "MISSING")
+            or (value.source == "MISSING") != (value.sequence == -1)
+        ):
             raise ValueError("invalid input controls or provenance")
         return value
 
@@ -193,8 +207,11 @@ def read(stream: TextIO) -> Recording:
             elif record is None:
                 raise ValueError("row before header")
             elif tag == "R":
-                if (len(row) != 5 or row[1] in record.roster
-                        or row[2] not in ("RED", "BLUE", "GREEN", "YELLOW", "PURPLE")):
+                if (
+                    len(row) != 5
+                    or row[1] in record.roster
+                    or row[2] not in ("RED", "BLUE", "GREEN", "YELLOW", "PURPLE")
+                ):
                     raise ValueError("invalid or duplicate roster row")
                 record.roster[row[1]] = (row[2], row[3], boolean(row[4]))
             elif tag == "N":
@@ -215,19 +232,27 @@ def read(stream: TextIO) -> Recording:
                     raise ValueError("invalid or duplicate frame")
                 record.frames[key] = (yaw, health)
             elif tag == "X":
-                if (ended or len(row) != 4
-                        or row[2] not in ("RED", "BLUE", "GREEN", "YELLOW", "PURPLE", "-")
-                        or int(row[1]) < 0
-                        or row[3] not in ("LAST_TEAM_STANDING", "DRAW", "STOPPED")
-                        or (row[2] != "-") != (row[3] == "LAST_TEAM_STANDING")):
+                if (
+                    ended
+                    or len(row) != 4
+                    or row[2] not in ("RED", "BLUE", "GREEN", "YELLOW", "PURPLE", "-")
+                    or int(row[1]) < 0
+                    or row[3] not in ("LAST_TEAM_STANDING", "DRAW", "STOPPED")
+                    or (row[2] != "-") != (row[3] == "LAST_TEAM_STANDING")
+                ):
                     raise ValueError("invalid or duplicate end row")
                 record.winner, record.reason = row[2], row[3]
                 record.end_tick = int(row[1])
                 ended = True
             elif tag == "P":
-                if (not ended or len(row) != 3 or row[1] not in record.roster
-                        or record.roster[row[1]][2] or row[1] in paid
-                        or not -(2**63) <= int(row[2]) < 2**63):
+                if (
+                    not ended
+                    or len(row) != 3
+                    or row[1] not in record.roster
+                    or record.roster[row[1]][2]
+                    or row[1] in paid
+                    or not -(2**63) <= int(row[2]) < 2**63
+                ):
                     raise ValueError("invalid or duplicate settlement row")
                 paid.add(row[1])
             elif tag in OCCURRENCE_FIELDS:
@@ -239,8 +264,12 @@ def read(stream: TextIO) -> Recording:
                     raise ValueError("invalid recording capabilities")
                 record.capabilities.update(row[4].split(","))
             elif tag == "E" and row[2:3] == ["server-input"]:
-                if (len(row) != 5 or row[3] not in record.roster or record.roster[row[3]][2]
-                        or row[4] not in ("present", "absent")):
+                if (
+                    len(row) != 5
+                    or row[3] not in record.roster
+                    or record.roster[row[3]][2]
+                    or row[4] not in ("present", "absent")
+                ):
                     raise ValueError("invalid server input status")
                 key = (row[3], int(row[1]))
                 if key[1] < 0 or key in record.server_input:
@@ -256,16 +285,16 @@ def read(stream: TextIO) -> Recording:
             raise ValueError(f"line {number}: {error}") from error
     if record is None or not ended or not record.roster:
         raise ValueError("incomplete recording")
-    if record.server_input and ("server-input-v1" not in record.capabilities
-                                or any(tick > record.end_tick for _, tick in record.server_input)):
+    if record.server_input and (
+        "server-input-v1" not in record.capabilities or any(tick > record.end_tick for _, tick in record.server_input)
+    ):
         raise ValueError("server input status outside its declared recording")
     for key in (*record.observations, *record.frames):
         if key[0] not in record.roster:
             raise ValueError("sample refers to an unknown actor")
         if key[1] > record.end_tick:
             raise ValueError("sample extends beyond the match end")
-    if record.winner != "-" and not any(
-            team == record.winner for team, _, _ in record.roster.values()):
+    if record.winner != "-" and not any(team == record.winner for team, _, _ in record.roster.values()):
         raise ValueError("winner is not a rostered team")
     last: dict[str, Controls] = {}
     last_sequence: dict[str, int] = {}
@@ -275,8 +304,9 @@ def read(stream: TextIO) -> Recording:
         if control.actor not in record.roster or record.roster[control.actor][2]:
             raise ValueError("input actor must be a rostered human")
         previous = last.get(control.actor)
-        if ((previous and control.tick <= previous.tick)
-                or (control.sequence >= 0 and control.sequence <= last_sequence.get(control.actor, -1))):
+        if (previous and control.tick <= previous.tick) or (
+            control.sequence >= 0 and control.sequence <= last_sequence.get(control.actor, -1)
+        ):
             raise ValueError("duplicate or out-of-order human inputs")
         last[control.actor] = control
         if control.sequence >= 0:
@@ -300,9 +330,13 @@ def action(control: Controls, observed_yaw: int) -> Action:
         sector = math.floor(math.atan2(s, f) / (math.pi / 4) + 0.5)
         f, s = round(math.cos(sector * math.pi / 4)), round(math.sin(sector * math.pi / 4))
         move = (f + 1) * 3 + s + 1
-    return {"move": move, "jump": int(bool(control.keys & 16)),
-            "sneak": int(bool(control.keys & 32)), "sprint": int(bool(control.keys & 64)),
-            "attack": int(control.attack)}
+    return {
+        "move": move,
+        "jump": int(bool(control.keys & 16)),
+        "sneak": int(bool(control.keys & 32)),
+        "sprint": int(bool(control.keys & 64)),
+        "attack": int(control.attack),
+    }
 
 
 def sequences(record: Recording, *, combatants: int = 2) -> tuple[list[CombatSequence], Counter[str]]:
@@ -319,10 +353,17 @@ def sequences(record: Recording, *, combatants: int = 2) -> tuple[list[CombatSeq
     def finish(actor: str) -> None:
         samples = current.pop(actor, [])
         if len(samples) >= 2:
-            chunks.append({"match": record.match, "map_id": record.map_id,
-                           "map_sha256": record.map_sha256, "actor": actor,
-                           "won": record.roster[actor][0] == record.winner,
-                           "reason": record.reason, "samples": samples})
+            chunks.append(
+                {
+                    "match": record.match,
+                    "map_id": record.map_id,
+                    "map_sha256": record.map_sha256,
+                    "actor": actor,
+                    "won": record.roster[actor][0] == record.winner,
+                    "reason": record.reason,
+                    "samples": samples,
+                }
+            )
             counts["accepted"] += len(samples)
         else:
             counts["isolated"] += len(samples)
@@ -345,8 +386,12 @@ def sequences(record: Recording, *, combatants: int = 2) -> tuple[list[CombatSeq
             reason = "observation_gap"
         elif obs[hp] <= 0 or obs[known] != 1:
             reason = "outside_combat"
-        elif (control.use or control.slot != SWORD_SLOT
-              or obs[names.index("USING_ITEM")] > 0 or obs[names.index("SLOT")] != SWORD_SLOT / 8):
+        elif (
+            control.use
+            or control.slot != SWORD_SLOT
+            or obs[names.index("USING_ITEM")] > 0
+            or obs[names.index("SLOT")] != SWORD_SLOT / 8
+        ):
             reason = "authored_item_action"
         if reason:
             counts[reason] += 1
@@ -354,16 +399,23 @@ def sequences(record: Recording, *, combatants: int = 2) -> tuple[list[CombatSeq
             previous.pop(actor, None)
             continue
         old = previous.get(actor)
-        if old and (control.tick != old.tick + 1 or control.sequence != old.sequence + 1
-                    or not 0 <= control.observation_tick - old.observation_tick <= 1):
+        if old and (
+            control.tick != old.tick + 1
+            or control.sequence != old.sequence + 1
+            or not 0 <= control.observation_tick - old.observation_tick <= 1
+        ):
             counts["sequence_breaks"] += 1
             finish(actor)
         assert obs is not None and frame is not None
-        current.setdefault(actor, []).append({
-            "tick": control.tick, "sequence": control.sequence,
-            "observation_tick": control.observation_tick, "observation": obs,
-            "action": action(control, frame[0]),
-        })
+        current.setdefault(actor, []).append(
+            {
+                "tick": control.tick,
+                "sequence": control.sequence,
+                "observation_tick": control.observation_tick,
+                "observation": obs,
+                "action": action(control, frame[0]),
+            }
+        )
         previous[actor] = control
     for actor in list(current):
         finish(actor)
@@ -371,20 +423,28 @@ def sequences(record: Recording, *, combatants: int = 2) -> tuple[list[CombatSeq
 
 
 def action_counts(chunks: list[CombatSequence]) -> dict[str, dict[str, int]]:
-    counts = {head: {str(index): 0 for index in range(size)}
-              for head, size in (("move", 9), ("jump", 2), ("sneak", 2), ("sprint", 2), ("attack", 2))}
+    counts = {
+        head: {str(index): 0 for index in range(size)}
+        for head, size in (("move", 9), ("jump", 2), ("sneak", 2), ("sprint", 2), ("attack", 2))
+    }
     for chunk in chunks:
         for sample in chunk["samples"]:
             value = sample["action"]
-            for head, index in (("move", value["move"]), ("jump", value["jump"]),
-                                ("sneak", value["sneak"]), ("sprint", value["sprint"]),
-                                ("attack", value["attack"])):
+            for head, index in (
+                ("move", value["move"]),
+                ("jump", value["jump"]),
+                ("sneak", value["sneak"]),
+                ("sprint", value["sprint"]),
+                ("attack", value["attack"]),
+            ):
                 counts[head][str(index)] += 1
     return counts
 
 
 def movement_sequences(
-    record: Recording, *, verified: bool,
+    record: Recording,
+    *,
+    verified: bool,
 ) -> tuple[list[MovementSequence], Counter[str]]:
     counts: Counter[str] = Counter()
     if not verified:
@@ -408,8 +468,7 @@ def movement_sequences(
     def finish(actor: str) -> None:
         samples = pending.pop(actor, [])
         if len(samples) >= 2:
-            chunks.append({"match": record.match, "actor": actor,
-                           "kit": record.roster[actor][1], "samples": samples})
+            chunks.append({"match": record.match, "actor": actor, "kit": record.roster[actor][1], "samples": samples})
             counts["accepted"] += len(samples)
         else:
             counts["isolated"] += len(samples)
@@ -433,11 +492,19 @@ def movement_sequences(
             if samples and samples[-1]["tick"] + 1 != control.tick:
                 finish(actor)
             labels = action(control, frame[0])
-            pending.setdefault(actor, []).append({
-                "tick": control.tick, "observation_tick": previous[1], "observation": observation,
-                "action": {"move": labels["move"], "jump": labels["jump"],
-                           "sneak": labels["sneak"], "sprint": labels["sprint"]},
-            })
+            pending.setdefault(actor, []).append(
+                {
+                    "tick": control.tick,
+                    "observation_tick": previous[1],
+                    "observation": observation,
+                    "action": {
+                        "move": labels["move"],
+                        "jump": labels["jump"],
+                        "sneak": labels["sneak"],
+                        "sprint": labels["sprint"],
+                    },
+                }
+            )
             continue
         finish(actor)
     for actor in list(pending):
@@ -446,11 +513,9 @@ def movement_sequences(
 
 
 def movement_dataset(paths: list[Path], args: argparse.Namespace) -> None:
-    verified = {} if args.verified_manifest is None else json.loads(
-        args.verified_manifest.read_text(encoding="utf-8"))
+    verified = {} if args.verified_manifest is None else json.loads(args.verified_manifest.read_text(encoding="utf-8"))
     if not isinstance(verified, dict) or any(
-        not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
-        for digest in verified.values()
+        not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None for digest in verified.values()
     ):
         raise ValueError("verified manifest must map match IDs to reviewed recording SHA-256 values")
     chunks: list[MovementSequence] = []
@@ -472,21 +537,24 @@ def movement_dataset(paths: list[Path], args: argparse.Namespace) -> None:
         humans = {actor for actor, (_, _, bot) in record.roster.items() if not bot}
         coverage["human_roster_entries"] += len(humans)
         coverage["humans_with_inputs"] += len({control.actor for control in record.inputs})
-        coverage["humans_with_observations"] += len(
-            humans.intersection(actor for actor, _ in record.observations)
+        coverage["humans_with_observations"] += len(humans.intersection(actor for actor, _ in record.observations))
+        coverage["humans_with_server_movement"] += len(
+            {actor for (actor, _), present in record.server_input.items() if present}
         )
-        coverage["humans_with_server_movement"] += len({
-            actor for (actor, _), present in record.server_input.items() if present
-        })
         coverage.update(f"inputs_{control.source.lower()}" for control in record.inputs)
         coverage.update(record.server_actions)
         sequences, rejected = movement_sequences(record, verified=approved == digest)
         chunks.extend(sequences)
         counts.update(rejected)
     usable = sorted({chunk["match"] for chunk in chunks})
-    report = {"matches": len(sources), "usable_matches": len(usable),
-              "segments": len(chunks), "counts": dict(counts),
-              "usable_seconds": counts["accepted"] / 20, "coverage": dict(coverage)}
+    report = {
+        "matches": len(sources),
+        "usable_matches": len(usable),
+        "segments": len(chunks),
+        "counts": dict(counts),
+        "usable_seconds": counts["accepted"] / 20,
+        "coverage": dict(coverage),
+    }
     if args.mode == "export":
         if args.output is None or args.verified_manifest is None:
             raise ValueError("server-movement export requires --output and --verified-manifest")
@@ -502,16 +570,26 @@ def movement_dataset(paths: list[Path], args: argparse.Namespace) -> None:
                     if split[chunk["match"]] == name:
                         stream.write(json.dumps(chunk, allow_nan=False) + "\n")
             files[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
-        manifest = {"schema": 1, "provenance": "server-movement-v1", "contract": CONTRACT_ID,
-                    "contract_sha256": hashlib.sha256(CONTRACT.read_bytes()).hexdigest(),
-                    "features": features(), "tick_hz": 20, "observation_lag_ticks": 1,
-                    "action": {"move": 9, "jump": 2, "sneak": 2, "sprint": 2},
-                    "masked_actions": ["attack", "use"], "seed": args.seed, "split": split,
-                    "sources_sha256": {match: sources[match] for match in usable},
-                    "maps": {match: maps[match] for match in usable}, "files_sha256": files,
-                    "report": report}
+        manifest = {
+            "schema": 1,
+            "provenance": "server-movement-v1",
+            "contract": CONTRACT_ID,
+            "contract_sha256": hashlib.sha256(CONTRACT.read_bytes()).hexdigest(),
+            "features": features(),
+            "tick_hz": 20,
+            "observation_lag_ticks": 1,
+            "action": {"move": 9, "jump": 2, "sneak": 2, "sprint": 2},
+            "masked_actions": ["attack", "use"],
+            "seed": args.seed,
+            "split": split,
+            "sources_sha256": {match: sources[match] for match in usable},
+            "maps": {match: maps[match] for match in usable},
+            "files_sha256": files,
+            "report": report,
+        }
         (args.output / "manifest.json").write_text(
-            json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+            json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
     print(json.dumps(report, indent=2, allow_nan=False))
 
 
@@ -521,9 +599,10 @@ def split_matches(matches: list[str], seed: int) -> dict[str, str]:
     ordered = sorted(matches)
     random.Random(seed).shuffle(ordered)
     held_out = max(1, len(ordered) // 10)
-    return {match: ("test" if index < held_out else "validation"
-                   if index < 2 * held_out else "train")
-            for index, match in enumerate(ordered)}
+    return {
+        match: ("test" if index < held_out else "validation" if index < 2 * held_out else "train")
+        for index, match in enumerate(ordered)
+    }
 
 
 def main() -> None:
@@ -538,8 +617,9 @@ def main() -> None:
     args = parser.parse_args()
     if args.combatants < 2:
         parser.error("--combatants must be at least 2")
-    paths = sorted({path for item in args.recordings for path in (
-        item.rglob("*.rwfrec.gz") if item.is_dir() else [item])})
+    paths = sorted(
+        {path for item in args.recordings for path in (item.rglob("*.rwfrec.gz") if item.is_dir() else [item])}
+    )
     if not paths:
         parser.error("no recordings found")
     if args.source == "server-movement":
@@ -564,10 +644,14 @@ def main() -> None:
         sources[record.match] = hashlib.sha256(path.read_bytes()).hexdigest()
         maps[record.match] = {"id": record.map_id, "sha256": record.map_sha256}
     usable = sorted({str(chunk["match"]) for chunk in all_chunks})
-    report = {"matches": len(matches), "usable_matches": len(usable),
-              "segments": len(all_chunks), "counts": dict(totals),
-              "usable_seconds": totals["accepted"] / 20,
-              "action_counts": action_counts(all_chunks)}
+    report = {
+        "matches": len(matches),
+        "usable_matches": len(usable),
+        "segments": len(all_chunks),
+        "counts": dict(totals),
+        "usable_seconds": totals["accepted"] / 20,
+        "action_counts": action_counts(all_chunks),
+    }
     if args.mode == "export":
         if args.output is None:
             parser.error("export requires --output")
@@ -581,20 +665,32 @@ def main() -> None:
                 for chunk in all_chunks:
                     if split[str(chunk["match"])] == name:
                         stream.write(json.dumps(chunk, allow_nan=False) + "\n")
-        manifest = {"schema": 3, "contract": CONTRACT_ID,
-                    "contract_sha256": hashlib.sha256(CONTRACT.read_bytes()).hexdigest(),
-                    "features": features(), "tick_hz": 20, "max_ack_age_ticks": 2,
-                    "action": {"move": 9, "jump": 2, "sneak": 2, "sprint": 2, "attack": 2},
-                    "kit": "trooper", "sword_slot": SWORD_SLOT, "combatants": args.combatants,
-                    "seed": args.seed, "split": split, "sources_sha256": sources,
-                    "maps": maps, "evaluation_scope": "new-matches-on-known-maps",
-                    "provenance": "human-control-schema-3",
-                    "files_sha256": {f"{name}.jsonl": hashlib.sha256(
-                        (args.output / f"{name}.jsonl").read_bytes()).hexdigest()
-                        for name in ("train", "validation", "test")},
-                    "report": report}
+        manifest = {
+            "schema": 3,
+            "contract": CONTRACT_ID,
+            "contract_sha256": hashlib.sha256(CONTRACT.read_bytes()).hexdigest(),
+            "features": features(),
+            "tick_hz": 20,
+            "max_ack_age_ticks": 2,
+            "action": {"move": 9, "jump": 2, "sneak": 2, "sprint": 2, "attack": 2},
+            "kit": "trooper",
+            "sword_slot": SWORD_SLOT,
+            "combatants": args.combatants,
+            "seed": args.seed,
+            "split": split,
+            "sources_sha256": sources,
+            "maps": maps,
+            "evaluation_scope": "new-matches-on-known-maps",
+            "provenance": "human-control-schema-3",
+            "files_sha256": {
+                f"{name}.jsonl": hashlib.sha256((args.output / f"{name}.jsonl").read_bytes()).hexdigest()
+                for name in ("train", "validation", "test")
+            },
+            "report": report,
+        }
         (args.output / "manifest.json").write_text(
-            json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+            json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
     print(json.dumps(report, indent=2, allow_nan=False))
 
 

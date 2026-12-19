@@ -29,29 +29,29 @@ model Service {
 }
 
 model Build {
-  id                     String                   @id
-  requestId              String                   @unique
-  serviceId              String
-  service                Service                  @relation(fields: [serviceId], references: [id])
-  sourceRevision         String
-  sourceKind             String                   @default("ci")
-  ciUrl                  String?
-  verifiedAt             DateTime
-  status                 String                   @default("pending")
-  qualificationReason    String?
-  qualificationCheckedAt DateTime?
-  platformChanges        Json?
-  repositoryId           Int?
-  pipelineNumber         Int?
-  imageRefreshIntentId   String?
-  imageRefreshIntent     ImageRefreshIntent?      @relation(fields: [imageRefreshIntentId], references: [id], onDelete: Restrict)
+  id                         String                        @id
+  requestId                  String                        @unique
+  serviceId                  String
+  service                    Service                       @relation(fields: [serviceId], references: [id])
+  sourceRevision             String
+  sourceKind                 String                        @default("ci")
+  ciUrl                      String?
+  verifiedAt                 DateTime
+  status                     String                        @default("pending")
+  qualificationReason        String?
+  qualificationCheckedAt     DateTime?
+  platformChanges            Json?
+  repositoryId               Int?
+  pipelineNumber             Int?
+  imageRefreshIntentId       String?
+  imageRefreshIntent         ImageRefreshIntent?           @relation(fields: [imageRefreshIntentId], references: [id], onDelete: Restrict)
   /// Global registration order; the order key of an `attested` build (B4). Null only for rows older than the sequence.
-  registrationSequence   Int?                     @default(dbgenerated("nextval('\"Build_registrationSequence_seq\"'::regclass)"))
-  createdAt              DateTime                 @default(now())
-  artifacts              Artifact[]
-  selections             BuildArtifactSelection[]
-  platformDeployments    Deployment[]             @relation("PlatformSource")
-  triggeredReferenceSets VersionSet[]            @relation("QualifiedReferenceTrigger")
+  registrationSequence       Int?                          @default(dbgenerated("nextval('\"Build_registrationSequence_seq\"'::regclass)"))
+  createdAt                  DateTime                      @default(now())
+  artifacts                  Artifact[]
+  selections                 BuildArtifactSelection[]
+  platformDeployments        Deployment[]                  @relation("PlatformSource")
+  triggeredReferenceSets     VersionSet[]                  @relation("QualifiedReferenceTrigger")
   qualifiedReferenceRequests QualifiedReferenceRecompose[]
 
   @@index([serviceId, createdAt])
@@ -63,26 +63,26 @@ model Build {
 
 /// Single-flight authorization for a scheduled, exact-source image refresh.
 model ImageRefreshIntent {
-  id             String   @id
-  serviceId      String
-  sourceRevision String
-  sourceCiUrl    String
+  id                   String   @id
+  serviceId            String
+  sourceRevision       String
+  sourceCiUrl          String
   sourcePipelineNumber Int
-  runnerImage    String
-  originalArtifacts Json
-  targets        String[]
-  jobNamespace   String?
-  jobName        String?
-  jobUid         String?  @unique
-  attestedPodUid String?
-  attestedPodName String?
-  scanReport Json?
-  specFingerprint String?
-  state          String   @default("requested")
-  requestedBy    String
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  builds         Build[]
+  runnerImage          String
+  originalArtifacts    Json
+  targets              String[]
+  jobNamespace         String?
+  jobName              String?
+  jobUid               String?  @unique
+  attestedPodUid       String?
+  attestedPodName      String?
+  scanReport           Json?
+  specFingerprint      String?
+  state                String   @default("requested")
+  requestedBy          String
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  builds               Build[]
 
   @@index([state])
 }
@@ -526,13 +526,13 @@ model ComponentReference {
 
 /// Durable retry of an optional pinned-reference update after source qualification.
 model QualifiedReferenceRecompose {
-  sourceBuildId  String
-  sourceBuild    Build @relation(fields: [sourceBuildId], references: [id], onDelete: Restrict)
+  sourceBuildId   String
+  sourceBuild     Build    @relation(fields: [sourceBuildId], references: [id], onDelete: Restrict)
   targetServiceId String
-  state          String @default("pending")
-  attempts       Int @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  state           String   @default("pending")
+  attempts        Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   @@id([sourceBuildId, targetServiceId])
   @@index([state, updatedAt])

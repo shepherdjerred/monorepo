@@ -30,15 +30,11 @@ from pathlib import Path
 UBOL_VERSION = "2026.1204.2038"
 UBOL_SHA256 = "d50802f5ebbcd4b3a7d346f1e062e000db2bcf0557d9a314594383419d6038d4"
 UBOL_URL = (
-    "https://github.com/uBlockOrigin/uBOL-home/releases/download/"
-    f"{UBOL_VERSION}/uBOLite_{UBOL_VERSION}.chromium.zip"
+    f"https://github.com/uBlockOrigin/uBOL-home/releases/download/{UBOL_VERSION}/uBOLite_{UBOL_VERSION}.chromium.zip"
 )
 ANTICAPTCHA_VERSION = "0.83"
 ANTICAPTCHA_SHA256 = "4b8f433df512a1a112c444293dbb9c06cfab646bc2cd7e6cf101f6e33ccf12ff"
-ANTICAPTCHA_URL = (
-    "https://antcpt.com/downloads/anticaptcha/chrome/"
-    f"anticaptcha-plugin_v{ANTICAPTCHA_VERSION}.zip"
-)
+ANTICAPTCHA_URL = f"https://antcpt.com/downloads/anticaptcha/chrome/anticaptcha-plugin_v{ANTICAPTCHA_VERSION}.zip"
 
 UBOL_DIR_NAME = "ublock-origin-lite"
 ANTICAPTCHA_DIR_NAME = "anticaptcha"
@@ -119,9 +115,7 @@ def enable_cookie_ruleset(ubol: Path) -> None:
 
     manifest_path = ubol / "manifest.json"
     manifest = json.loads(read_text(manifest_path))
-    resources = manifest.get("declarative_net_request", {}).get(
-        "rule_resources", []
-    )
+    resources = manifest.get("declarative_net_request", {}).get("rule_resources", [])
     matched = False
     for resource in resources:
         if resource.get("id") == "annoyances-cookies":
@@ -153,11 +147,7 @@ def inject_anti_captcha_key(plugin: Path, api_key: str) -> None:
     end = source.find("';", marker)
     if end == -1:
         fail("anti-captcha config key assignment is not a single-quoted string")
-    updated = (
-        source[: marker + len(KEY_PATTERN_PREFIX)]
-        + api_key
-        + source[end:]
-    )
+    updated = source[: marker + len(KEY_PATTERN_PREFIX)] + api_key + source[end:]
     write_text(config_path, updated)
 
 
@@ -169,10 +159,7 @@ def versions_match(dest: Path) -> bool:
         recorded = json.loads(read_text(stamp))
     except json.JSONDecodeError:
         return False
-    return (
-        recorded.get("ublockOriginLite") == UBOL_VERSION
-        and recorded.get("anticaptcha") == ANTICAPTCHA_VERSION
-    )
+    return recorded.get("ublockOriginLite") == UBOL_VERSION and recorded.get("anticaptcha") == ANTICAPTCHA_VERSION
 
 
 def install(dest: Path) -> tuple[Path, Path]:

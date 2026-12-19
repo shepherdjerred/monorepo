@@ -310,8 +310,9 @@ ratchet folds the types into the comment syntax its patterns read. For each
 aspect, format and lint, the check works out
 which tools CI actually runs on it. It reads that from the same places the
 tools do: the root `format:check`, `markdownlint`, `shellcheck`, `hadolint`,
-`ruff` and `pyright` scripts with their ignore lists (`.oxfmtrc.json`,
-`.markdownlint-cli2.jsonc`, `ruff.toml`, `pyrightconfig.json`); each workspace's
+`ruff`, `pyright` and `check-prisma-schemas` scripts with their ignore lists
+(`.oxfmtrc.json`, `.markdownlint-cli2.jsonc`, `ruff.toml`,
+`pyrightconfig.json`); each workspace's
 scripts that CI reaches from `VERIFY_TASKS`, its own `turbo.json` and the
 Woodpecker lanes; and, for oxlint, the paths each `oxlint-run` names minus the
 ignore list of the config that applies. Nothing is declared twice, so a

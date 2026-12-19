@@ -94,12 +94,12 @@ model SecurityPoint {
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  project         Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  submodule       Submodule         @relation(fields: [submoduleId], references: [id], onDelete: Cascade)
-  verifiedBy      Actor?            @relation("PointVerifier", fields: [verifiedByActorId], references: [id], onDelete: SetNull)
-  outgoing        PointConnection[] @relation("ConnectionFrom")
-  incoming        PointConnection[] @relation("ConnectionTo")
-  findingLinks    FindingPoint[]
+  project      Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submodule    Submodule         @relation(fields: [submoduleId], references: [id], onDelete: Cascade)
+  verifiedBy   Actor?            @relation("PointVerifier", fields: [verifiedByActorId], references: [id], onDelete: SetNull)
+  outgoing     PointConnection[] @relation("ConnectionFrom")
+  incoming     PointConnection[] @relation("ConnectionTo")
+  findingLinks FindingPoint[]
 
   @@unique([projectId, key])
   @@index([projectId, submoduleId, lane])

@@ -377,50 +377,11 @@
     "powershell|lint": {
       "closes": "D-N7: PSScriptAnalyzer"
     },
-    "prisma|format": {
-      "closes": "B2: prisma format --check"
-    },
-    "prisma|lint": {
-      "closes": "B2: prisma validate for every schema",
-      "files": {
-        "packages/agents": 1,
-        "packages/alert-dashboard": 1,
-        "packages/analytics": 1,
-        "packages/artifacts": 1,
-        "packages/delivery": 1,
-        "packages/discord-plays-mario-kart/packages/backend": 1,
-        "packages/errors": 1,
-        "packages/experiments": 1,
-        "packages/feeds": 1,
-        "packages/golink": 1,
-        "packages/incidents": 1,
-        "packages/media": 1,
-        "packages/scout-for-lol/packages/backend": 1,
-        "packages/security": 1,
-        "packages/starlight-karma-bot": 1,
-        "packages/tasknotes-server": 1,
-        "packages/test-engine": 1,
-        "packages/tracker": 1
-      }
-    },
     "python|format": {
       "closes": "B1: ruff format --check",
       "files": {
-        "ci": 6,
-        "packages/arcade": 1,
-        "packages/dotfiles": 9,
-        "packages/dotfiles-windows": 1,
-        "packages/fonts": 1,
-        "packages/glitter-context": 1,
-        "packages/homelab": 1,
-        "packages/homelab/src/cdk8s": 12,
-        "packages/llm-models": 1,
-        "packages/media": 2,
-        "packages/temporal": 4,
-        "packages/the-storm": 40,
-        "packages/ts-mc-docs": 8,
-        "scripts": 2,
-        "typings": 10
+        "packages/dotfiles": 5,
+        "packages/dotfiles-windows": 1
       }
     },
     "python|lint": {
@@ -482,51 +443,6 @@
     },
     "terraform|lint": {
       "closes": "B6: tofu validate"
-    },
-    "toml|format": {
-      "closes": "B2: drop **/*.toml from the oxfmt ignore list",
-      "files": {
-        ".": 6,
-        "packages/agents": 1,
-        "packages/alert-dashboard": 1,
-        "packages/analytics": 1,
-        "packages/anki": 1,
-        "packages/arcade": 1,
-        "packages/artifacts": 1,
-        "packages/astro-opengraph-images": 3,
-        "packages/better-skill-capped": 1,
-        "packages/charts": 1,
-        "packages/ci-cache": 1,
-        "packages/delivery": 1,
-        "packages/discord-plays-mario-kart": 1,
-        "packages/discord-plays-pokemon": 2,
-        "packages/dotfiles": 8,
-        "packages/dotfiles-windows": 2,
-        "packages/errors": 1,
-        "packages/errors-rust": 1,
-        "packages/experiments": 1,
-        "packages/facet-protocol": 1,
-        "packages/feeds": 1,
-        "packages/glitter-boys-launcher": 4,
-        "packages/golink": 1,
-        "packages/homelab": 1,
-        "packages/incidents": 1,
-        "packages/llm-gateway": 1,
-        "packages/macos-cross-compiler": 1,
-        "packages/media": 1,
-        "packages/scout-for-lol": 1,
-        "packages/scout-for-lol/packages/backend": 1,
-        "packages/scout-for-lol/packages/desktop": 10,
-        "packages/security": 1,
-        "packages/sjer.red": 1,
-        "packages/starlight-karma-bot": 1,
-        "packages/tasknotes-server": 1,
-        "packages/test-engine": 1,
-        "packages/the-storm": 2,
-        "packages/tracker": 1,
-        "packages/webring": 1,
-        "packages/windows-cross-compiler": 1
-      }
     },
     "toml|lint": {
       "closes": "B2: TOML validation (taplo or oxfmt parse)"

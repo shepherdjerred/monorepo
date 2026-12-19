@@ -29,7 +29,9 @@ async function serverStates(): Promise<string[]> {
   ).text();
   const model =
     /model NativeRecoveryPlan \{[\s\S]*?\n\}/u.exec(schema)?.[0] ?? "";
-  for (const found of model.matchAll(/state String @default\("(\w+)"\)/gu)) {
+  for (const found of model.matchAll(
+    /state\s+String\s+@default\("(\w+)"\)/gu,
+  )) {
     states.add(found[1] ?? "");
   }
   for (const file of await serverFiles()) {

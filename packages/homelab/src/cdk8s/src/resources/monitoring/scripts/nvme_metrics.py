@@ -27,52 +27,72 @@ metrics: dict[str, Any] = {
     "avail_spare": Gauge(
         "available_spare_ratio",
         "Device available spare ratio",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "controller_busy_time": Counter(
         "controller_busy_time_seconds",
         "Device controller busy time in seconds",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "critical_warning": Gauge(
         "critical_warning",
         "Device critical warning bitmap field",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "data_units_read": Counter(
         "data_units_read_total",
         "Number of 512-byte data units read by host, reported in thousands",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "data_units_written": Counter(
         "data_units_written_total",
         "Number of 512-byte data units written by host, reported in thousands",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "device_info": Info(
         "device",
         "Device information",
-        ["device", "model", "firmware", "serial"], namespace=namespace, registry=registry,
+        ["device", "model", "firmware", "serial"],
+        namespace=namespace,
+        registry=registry,
     ),
     "host_read_commands": Counter(
         "host_read_commands_total",
         "Device read commands from host",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "host_write_commands": Counter(
         "host_write_commands_total",
         "Device write commands from host",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "media_errors": Counter(
         "media_errors_total",
         "Device media errors total",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "num_err_log_entries": Counter(
         "num_err_log_entries_total",
         "Device error log entry count",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     # FIXME: The "nvmecli" metric ought to be an Info type, not a Gauge. However, making this change
     # will result in the metric having a "_info" suffix automatically appended, which is arguably
@@ -80,52 +100,72 @@ metrics: dict[str, Any] = {
     "nvmecli": Gauge(
         "nvmecli",
         "nvme-cli tool information",
-        ["version"], namespace=namespace, registry=registry,
+        ["version"],
+        namespace=namespace,
+        registry=registry,
     ),
     "percent_used": Gauge(
         "percentage_used_ratio",
         "Device percentage used ratio",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "physical_size": Gauge(
         "physical_size_bytes",
         "Device size in bytes",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "power_cycles": Counter(
         "power_cycles_total",
         "Device number of power cycles",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "power_on_hours": Counter(
         "power_on_hours_total",
         "Device power-on hours",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "sector_size": Gauge(
         "sector_size_bytes",
         "Device sector size in bytes",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "spare_thresh": Gauge(
         "available_spare_threshold_ratio",
         "Device available spare threshold ratio",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "temperature": Gauge(
         "temperature_celsius",
         "Device temperature in degrees Celsius",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "unsafe_shutdowns": Counter(
         "unsafe_shutdowns_total",
         "Device number of unsafe shutdowns",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
     "used_bytes": Gauge(
         "used_bytes",
         "Device used size in bytes",
-        ["device"], namespace=namespace, registry=registry,
+        ["device"],
+        namespace=namespace,
+        registry=registry,
     ),
 }
 
@@ -189,38 +229,20 @@ def main():
                     # discard resolution if converted to a JSON number (i.e., float64_t). Instead,
                     # nvme-cli marshals them as strings. As such, they need to be explicitly cast
                     # to int or float when using them in Counter metrics.
-                    metrics["data_units_read"].labels(device_name).inc(
-                        int(smart_log["data_units_read"])
-                    )
-                    metrics["data_units_written"].labels(device_name).inc(
-                        int(smart_log["data_units_written"])
-                    )
-                    metrics["host_read_commands"].labels(device_name).inc(
-                        int(smart_log["host_read_commands"])
-                    )
-                    metrics["host_write_commands"].labels(device_name).inc(
-                        int(smart_log["host_write_commands"])
-                    )
+                    metrics["data_units_read"].labels(device_name).inc(int(smart_log["data_units_read"]))
+                    metrics["data_units_written"].labels(device_name).inc(int(smart_log["data_units_written"]))
+                    metrics["host_read_commands"].labels(device_name).inc(int(smart_log["host_read_commands"]))
+                    metrics["host_write_commands"].labels(device_name).inc(int(smart_log["host_write_commands"]))
                     metrics["avail_spare"].labels(device_name).set(smart_log["avail_spare"] / 100)
                     metrics["spare_thresh"].labels(device_name).set(smart_log["spare_thresh"] / 100)
                     metrics["percent_used"].labels(device_name).set(smart_log["percent_used"] / 100)
-                    metrics["critical_warning"].labels(device_name).set(
-                        smart_log["critical_warning"]["value"]
-                    )
+                    metrics["critical_warning"].labels(device_name).set(smart_log["critical_warning"]["value"])
                     metrics["media_errors"].labels(device_name).inc(int(smart_log["media_errors"]))
-                    metrics["num_err_log_entries"].labels(device_name).inc(
-                        int(smart_log["num_err_log_entries"])
-                    )
+                    metrics["num_err_log_entries"].labels(device_name).inc(int(smart_log["num_err_log_entries"]))
                     metrics["power_cycles"].labels(device_name).inc(int(smart_log["power_cycles"]))
-                    metrics["power_on_hours"].labels(device_name).inc(
-                        int(smart_log["power_on_hours"])
-                    )
-                    metrics["controller_busy_time"].labels(device_name).inc(
-                        int(smart_log["controller_busy_time"])
-                    )
-                    metrics["unsafe_shutdowns"].labels(device_name).inc(
-                        int(smart_log["unsafe_shutdowns"])
-                    )
+                    metrics["power_on_hours"].labels(device_name).inc(int(smart_log["power_on_hours"]))
+                    metrics["controller_busy_time"].labels(device_name).inc(int(smart_log["controller_busy_time"]))
+                    metrics["unsafe_shutdowns"].labels(device_name).inc(int(smart_log["unsafe_shutdowns"]))
 
                     # NVMe reports temperature in kelvins; convert it to degrees Celsius.
                     metrics["temperature"].labels(device_name).set(smart_log["temperature"] - 273)

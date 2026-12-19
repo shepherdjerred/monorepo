@@ -41,14 +41,14 @@ def extract_content_from_html(html_content: str, url: str) -> tuple[str, str, st
     Returns:
         tuple: (title, description, markdown_content)
     """
-    soup = BeautifulSoup(html_content, 'lxml')
+    soup = BeautifulSoup(html_content, "lxml")
 
     # Extract metadata
-    title_tag = soup.find('title')
+    title_tag = soup.find("title")
     title = title_tag.get_text() if title_tag else "Untitled"
 
-    desc_tag = soup.find('meta', attrs={'name': 'description'})
-    description = str(desc_tag.get('content', '')) if desc_tag else ""
+    desc_tag = soup.find("meta", attrs={"name": "description"})
+    description = str(desc_tag.get("content", "")) if desc_tag else ""
 
     # The HIG pages are Vue.js SPAs, so we need to render them with a headless browser
     # or extract from the initial state. For now, we'll include metadata and note
@@ -91,7 +91,7 @@ async def process_html_with_browser(html_path: Path, url: str) -> tuple[str, str
 
         # Extract meta description
         desc_element = await page.query_selector('meta[name="description"]')
-        description = (await desc_element.get_attribute('content') or "") if desc_element else ""
+        description = (await desc_element.get_attribute("content") or "") if desc_element else ""
 
         # Extract main content
         # HIG pages typically have main content in specific containers
@@ -103,7 +103,7 @@ async def process_html_with_browser(html_path: Path, url: str) -> tuple[str, str
             markdown_content = md(html_content, heading_style="ATX")
         else:
             # Fallback to body
-            body_html = await page.evaluate('document.body.innerHTML')
+            body_html = await page.evaluate("document.body.innerHTML")
             markdown_content = md(body_html, heading_style="ATX")
 
         await browser.close()
@@ -121,12 +121,12 @@ async def process_html_with_browser(html_path: Path, url: str) -> tuple[str, str
 def process_file_simple(html_path: Path, url: str, output_path: Path):
     """Simple processing without browser rendering."""
     try:
-        html_content = html_path.read_text(encoding='utf-8')
+        html_content = html_path.read_text(encoding="utf-8")
         _title, _description, markdown = extract_content_from_html(html_content, url)
 
         # Write markdown file
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(markdown, encoding='utf-8')
+        output_path.write_text(markdown, encoding="utf-8")
 
         print(f"[OK] {html_path.relative_to(html_path.parent.parent.parent)} -> {output_path.name}")
         return True
@@ -142,7 +142,7 @@ async def process_file_with_browser(html_path: Path, url: str, output_path: Path
 
         # Write markdown file
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(markdown, encoding='utf-8')
+        output_path.write_text(markdown, encoding="utf-8")
 
         print(f"[OK] {html_path.relative_to(html_path.parent.parent.parent)} -> {output_path.name}")
         return True
@@ -164,18 +164,18 @@ async def process_all_files(input_dir: Path, output_dir: Path, use_browser: bool
 
     for i, html_file in enumerate(html_files):
         # Skip .visited.json metadata files
-        if html_file.name == '.visited.json':
+        if html_file.name == ".visited.json":
             continue
 
         # Determine relative path
         rel_path = html_file.relative_to(input_dir)
 
         # Create output path (replace .html with .md)
-        output_file = output_dir / rel_path.with_suffix('.md')
+        output_file = output_dir / rel_path.with_suffix(".md")
 
         # Construct URL
-        topic_path = str(rel_path.parent).replace('\\', '/')
-        if topic_path == '.':
+        topic_path = str(rel_path.parent).replace("\\", "/")
+        if topic_path == ".":
             url = "https://developer.apple.com/design/human-interface-guidelines"
         else:
             url = f"https://developer.apple.com/design/human-interface-guidelines/{topic_path}"
@@ -209,19 +209,17 @@ def main():
         "-i",
         type=Path,
         default=Path(__file__).parent / "data",
-        help="Input directory containing HTML files (default: data/)"
+        help="Input directory containing HTML files (default: data/)",
     )
     parser.add_argument(
         "--output",
         "-o",
         type=Path,
         default=Path(__file__).parent / "markdown",
-        help="Output directory for Markdown files (default: markdown/)"
+        help="Output directory for Markdown files (default: markdown/)",
     )
     parser.add_argument(
-        "--simple",
-        action="store_true",
-        help="Use simple processing (metadata only, no browser rendering)"
+        "--simple", action="store_true", help="Use simple processing (metadata only, no browser rendering)"
     )
 
     args = parser.parse_args()

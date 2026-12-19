@@ -64,15 +64,10 @@ class PeopleDocument(DocumentModel):
             if person.id in ids:
                 raise ValueError(f"duplicate person id: {person.id}")
             ids.add(person.id)
-            person_aliases = {
-                alias.lower()
-                for alias in [person.id, person.displayName, *person.aliases]
-            }
+            person_aliases = {alias.lower() for alias in [person.id, person.displayName, *person.aliases]}
             duplicate_aliases = aliases.intersection(person_aliases)
             if duplicate_aliases:
-                raise ValueError(
-                    f"duplicate aliases: {', '.join(sorted(duplicate_aliases))}"
-                )
+                raise ValueError(f"duplicate aliases: {', '.join(sorted(duplicate_aliases))}")
             aliases.update(person_aliases)
             for discord_id in person.discordUserIds:
                 if discord_id in discord_ids:
@@ -121,13 +116,8 @@ class RelationshipsDocument(DocumentModel):
         if len(ids) != len(self.events):
             raise ValueError("duplicate relationship event id")
         for event in self.events:
-            if (
-                event.supersedesEventId is not None
-                and event.supersedesEventId not in ids
-            ):
-                raise ValueError(
-                    f"unknown superseded event: {event.supersedesEventId}"
-                )
+            if event.supersedesEventId is not None and event.supersedesEventId not in ids:
+                raise ValueError(f"unknown superseded event: {event.supersedesEventId}")
         return self
 
 
@@ -263,12 +253,8 @@ def load_json(path: Path) -> object:
 
 def main() -> None:
     people = PeopleDocument.model_validate(load_json(DATA_ROOT / "people.json"))
-    relationships = RelationshipsDocument.model_validate(
-        load_json(DATA_ROOT / "relationships.json")
-    )
-    generation_state = GenerationStateDocument.model_validate(
-        load_json(DATA_ROOT / "generation-state.json")
-    )
+    relationships = RelationshipsDocument.model_validate(load_json(DATA_ROOT / "relationships.json"))
+    generation_state = GenerationStateDocument.model_validate(load_json(DATA_ROOT / "generation-state.json"))
     LoreDocument.model_validate(load_json(DATA_ROOT / "lore.json"))
 
     style_adapter: TypeAdapter[StyleCard] = TypeAdapter(StyleCard)
@@ -282,9 +268,7 @@ def main() -> None:
             raise ValueError(f"relationship references unknown person: {event.id}")
     for state in generation_state.people:
         if state.personId not in people_ids:
-            raise ValueError(
-                f"generation state references unknown person: {state.personId}"
-            )
+            raise ValueError(f"generation state references unknown person: {state.personId}")
 
     print(
         f"OK: {len(people.people)} people, {len(relationships.events)} relationship "

@@ -1,4 +1,7 @@
 {
+  // Inline <!-- markdownlint-disable --> comments are not allowed: configure
+  // rules here, where a suppression is visible in review.
+  "noInlineConfig": true,
   "config": {
     "line-length": false,
     "no-inline-html": false,

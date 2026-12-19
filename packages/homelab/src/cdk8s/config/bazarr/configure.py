@@ -122,11 +122,7 @@ def configure(path: Path, initial_owner: tuple[int, int] | None = None) -> None:
     assrt = config.get("assrt")
     if assrt is not None and not isinstance(assrt, dict):
         raise ValueError("invalid ASSRT configuration")
-    assrt_enabled = (
-        isinstance(assrt, dict)
-        and isinstance(assrt.get("token"), str)
-        and bool(assrt["token"])
-    )
+    assrt_enabled = isinstance(assrt, dict) and isinstance(assrt.get("token"), str) and bool(assrt["token"])
     providers = [provider for provider in providers if provider != "assrt" or assrt_enabled]
     if assrt_enabled and "assrt" not in providers:
         providers.append("assrt")

@@ -20,5 +20,7 @@
   "reportUnknownVariableType": false,
   "reportUnknownParameterType": false,
   "reportUnknownLambdaType": false,
-  "reportMissingTypeStubs": false
+  "reportMissingTypeStubs": false,
+  "enableTypeIgnoreComments": false,
+  "reportUnnecessaryTypeIgnoreComment": "error"
 }

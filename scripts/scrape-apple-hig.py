@@ -88,7 +88,7 @@ def normalize_url(url: str) -> str:
     """
     parsed = urlparse(url)
     # Remove trailing slash unless it's the root path
-    path = parsed.path.rstrip('/') if parsed.path != '/' else parsed.path
+    path = parsed.path.rstrip("/") if parsed.path != "/" else parsed.path
     return f"{parsed.scheme}://{parsed.netloc}{path}"
 
 
@@ -111,7 +111,7 @@ def is_hig_url(url: str, base_url: str, hig_prefix: str) -> bool:
         True if URL is part of HIG, False otherwise
     """
     # Normalize to absolute URL if relative
-    if not url.startswith('http'):
+    if not url.startswith("http"):
         url = urljoin(base_url, url)
 
     parsed = urlparse(url)
@@ -217,7 +217,7 @@ async def fetch_with_retry(
 
             # Rate limiting
             if "429" in str(e) or "rate limit" in error_msg:
-                delay = 10 * (2 ** attempt)
+                delay = 10 * (2**attempt)
                 print(f"  Rate limited, waiting {delay}s...", file=sys.stderr)
                 await asyncio.sleep(delay)
                 continue
@@ -227,7 +227,7 @@ async def fetch_with_retry(
                 if attempt == max_retries - 1:
                     print(f"  Timeout after {max_retries} attempts", file=sys.stderr)
                     return None
-                delay = 2 ** attempt
+                delay = 2**attempt
                 print(f"  Timeout, retry {attempt + 1}/{max_retries} in {delay}s...", file=sys.stderr)
                 await asyncio.sleep(delay)
                 continue
@@ -270,7 +270,7 @@ async def crawl_hig(
         visited=set(),
         queue=deque([start_url]),
         base_url="https://developer.apple.com",
-        hig_path_prefix="/design/human-interface-guidelines"
+        hig_path_prefix="/design/human-interface-guidelines",
     )
 
     # Load resume state
@@ -285,11 +285,11 @@ async def crawl_hig(
         browser = await p.chromium.launch(
             headless=headless,
             args=[
-                '--no-sandbox',
-                '--disable-setuid-sandbox',
-                '--disable-gpu',
-                '--disable-dev-shm-usage',
-            ]
+                "--no-sandbox",
+                "--disable-setuid-sandbox",
+                "--disable-gpu",
+                "--disable-dev-shm-usage",
+            ],
         )
 
         context = await browser.new_context(
@@ -329,7 +329,7 @@ async def crawl_hig(
                 # Save HTML
                 try:
                     filepath.parent.mkdir(parents=True, exist_ok=True)
-                    filepath.write_text(html, encoding='utf-8')
+                    filepath.write_text(html, encoding="utf-8")
                 except OSError as e:
                     stats.failed += 1
                     # Mark as visited to avoid retrying on resume
@@ -338,9 +338,9 @@ async def crawl_hig(
                     continue
 
                 # Parse links
-                soup = BeautifulSoup(html, 'lxml')
-                for link in soup.find_all('a', href=True):
-                    href = str(link['href'])
+                soup = BeautifulSoup(html, "lxml")
+                for link in soup.find_all("a", href=True):
+                    href = str(link["href"])
                     absolute_url = urljoin(url, href)
 
                     if is_hig_url(absolute_url, tracker.base_url, tracker.hig_path_prefix):
@@ -391,7 +391,7 @@ Examples:
 
   # Slower rate limit (more respectful)
   uv run scrape-apple-hig.py --delay 2.0
-        """
+        """,
     )
 
     parser.add_argument(
@@ -426,11 +426,7 @@ Examples:
     args = parser.parse_args()
 
     # Validate start URL is a HIG URL
-    if not is_hig_url(
-        args.start_url,
-        "https://developer.apple.com",
-        "/design/human-interface-guidelines"
-    ):
+    if not is_hig_url(args.start_url, "https://developer.apple.com", "/design/human-interface-guidelines"):
         print("Error: Start URL must be an Apple HIG URL", file=sys.stderr)
         print("Expected: https://developer.apple.com/design/human-interface-guidelines...", file=sys.stderr)
         print(f"Got: {args.start_url}", file=sys.stderr)
@@ -447,13 +443,15 @@ Examples:
     print("=" * 80)
     print()
 
-    stats = asyncio.run(crawl_hig(
-        start_url=args.start_url,
-        output_dir=args.output,
-        rate_limit_delay=args.delay,
-        resume=not args.no_resume,
-        headless=not args.no_headless,
-    ))
+    stats = asyncio.run(
+        crawl_hig(
+            start_url=args.start_url,
+            output_dir=args.output,
+            rate_limit_delay=args.delay,
+            resume=not args.no_resume,
+            headless=not args.no_headless,
+        )
+    )
 
     print()
     print("=" * 80)
@@ -464,7 +462,7 @@ Examples:
     print(f"  Failed: {stats.failed}")
     print(f"  Output: {args.output}")
     elapsed = time.time() - stats.start_time
-    print(f"  Time: {elapsed:.0f}s ({elapsed/60:.1f} minutes)")
+    print(f"  Time: {elapsed:.0f}s ({elapsed / 60:.1f} minutes)")
     print("=" * 80)
 
 
