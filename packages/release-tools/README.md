@@ -19,7 +19,8 @@ Revision checks still reject main movement during manifest loading or around
 release mutations; a failed check remains a release failure.
 
 Run its tests with `bun run --cwd packages/release-tools test`. `lint` runs the
-shared oxlint preset over the package and `typecheck` runs `tsc --noEmit`; the
-consuming root scripts' typecheck also checks the runner and its regression
-fixtures. GitHub REST reads (branch SHA, merged pending release pull requests)
-live in `github-api.ts`, which validates responses with Zod.
+shared oxlint preset over the package and `check-architecture`, and
+`typecheck` runs `tsc --noEmit`; the consuming root scripts' typecheck also
+checks the runner and its regression fixtures. GitHub REST reads (branch SHA,
+merged pending release pull requests) live in `src/github-api.ts`, which
+validates responses with Zod.
