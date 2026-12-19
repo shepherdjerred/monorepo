@@ -1,5 +1,5 @@
 {
-  "id": "cloudflare-operator/prod/4",
+  "id": "cloudflare-operator/prod/5",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -149,20 +149,7 @@
               "ServerSideApply=true",
               "RespectIgnoreDifferences=true"
             ],
-            "ignoreDifferences": [
-              {
-                "group": "networking.cfargotunnel.com",
-                "kind": "TunnelBinding",
-                "jqPathExpressions": [
-                  ".subjects[].kind",
-                  ".subjects[].spec.http2Origin",
-                  ".subjects[].spec.proxyAddress",
-                  ".subjects[].spec.proxyPort",
-                  ".subjects[].spec.proxyType",
-                  ".tunnelRef.disableDNSUpdates"
-                ]
-              }
-            ],
+            "ignoreDifferences": [],
             "revisionHistoryLimit": 5,
             "lifecycle": "retain"
           },

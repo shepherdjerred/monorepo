@@ -7,12 +7,21 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/resources/companions/names.ts";
 import { createFirstPartyApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
-const ARGOCD_TUNNEL_IGNORE_DIFFERENCES = {
-  ...TUNNEL_BINDING_IGNORE_DIFFERENCES,
-  jqPathExpressions: TUNNEL_BINDING_IGNORE_DIFFERENCES.jqPathExpressions.filter(
-    (path) => path !== ".subjects[].spec.noTlsVerify",
-  ),
-};
+/**
+ * Adopting Applications whose charts declare every TunnelBinding subject
+ * default, so their sync must apply the rendered `subjects` list unchanged.
+ * The CRD's `subjects` list is atomic: with RespectIgnoreDifferences, any
+ * ignored field inside it makes ArgoCD copy the whole live list into the
+ * applied object, which keeps the old service (Minecraft) or the old TLS
+ * settings (ArgoCD's `caPool` and `noTlsVerify`) forever.
+ */
+const ARGOCD_TUNNEL = FOLLOWING_COMPANIONS["cloudflare-operator"];
+if (ARGOCD_TUNNEL === undefined)
+  throw new Error("cloudflare-operator has no following companion chart");
+const DECLARED_TUNNEL_SUBJECTS: ReadonlySet<string> = new Set([
+  companionChartName("minecraft-tsmc"),
+  ARGOCD_TUNNEL,
+]);
 
 /**
  * An Application the root never renders: Delivery creates it at the window's
@@ -28,20 +37,12 @@ export function createAdoptingApplication(
   name: string,
   namespace: string,
 ): Application {
-  // The ArgoCD route must apply its TLS verification setting to the live binding.
-  const tunnelIgnoreDifferences =
-    name === FOLLOWING_COMPANIONS["cloudflare-operator"]
-      ? ARGOCD_TUNNEL_IGNORE_DIFFERENCES
-      : TUNNEL_BINDING_IGNORE_DIFFERENCES;
   return createFirstPartyApplication(chart, {
     name,
     namespace,
-    // The Minecraft chart declares all tunnel subject defaults. Ignoring a
-    // field inside its subject list during sync can preserve the old service.
-    ignoreDifferences:
-      name === companionChartName("minecraft-tsmc")
-        ? []
-        : [tunnelIgnoreDifferences],
+    ignoreDifferences: DECLARED_TUNNEL_SUBJECTS.has(name)
+      ? []
+      : [TUNNEL_BINDING_IGNORE_DIFFERENCES],
     syncPolicy: {
       automated: { enabled: true },
       syncOptions: [

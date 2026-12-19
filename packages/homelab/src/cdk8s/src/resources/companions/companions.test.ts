@@ -61,7 +61,10 @@ test("applies the Minecraft companion's declared tunnel subject", () => {
   });
 });
 
-test("reconciles TLS verification for the ArgoCD tunnel", () => {
+test("applies the ArgoCD tunnel's rendered subject list without copying live fields", () => {
+  // With RespectIgnoreDifferences, an ignored path inside the atomic
+  // `subjects` list makes ArgoCD apply the whole live list, so the binding
+  // would keep `noTlsVerify: true` and never gain its `caPool`.
   const application = createAdoptingApplication(
     Testing.chart(),
     "argocd-tunnel",
@@ -75,19 +78,7 @@ test("reconciles TLS verification for the ArgoCD tunnel", () => {
 
   expect(application.toJson()).toMatchObject({
     spec: {
-      ignoreDifferences: [
-        {
-          ...TUNNEL_BINDING_IGNORE_DIFFERENCES,
-          jqPathExpressions: [
-            ".subjects[].kind",
-            ".subjects[].spec.http2Origin",
-            ".subjects[].spec.proxyAddress",
-            ".subjects[].spec.proxyPort",
-            ".subjects[].spec.proxyType",
-            ".tunnelRef.disableDNSUpdates",
-          ],
-        },
-      ],
+      ignoreDifferences: [],
       syncPolicy: {
         syncOptions: expect.arrayContaining(["RespectIgnoreDifferences=true"]),
       },
@@ -96,6 +87,28 @@ test("reconciles TLS verification for the ArgoCD tunnel", () => {
   expect(operator.toJson()).toMatchObject({
     spec: { ignoreDifferences: [TUNNEL_BINDING_IGNORE_DIFFERENCES] },
   });
+});
+
+test("the ArgoCD tunnel declares every operator default the shared ignore rule covers", () => {
+  // Dropping the ignore rule is only safe while the chart renders each
+  // defaulted field itself; otherwise the operator defaults would drift.
+  expect(chartObjects("argocd-tunnel")).toContainEqual(
+    expect.objectContaining({
+      kind: "TunnelBinding",
+      subjects: [
+        expect.objectContaining({
+          kind: "Service",
+          spec: expect.objectContaining({
+            http2Origin: false,
+            proxyAddress: "127.0.0.1",
+            proxyPort: 0,
+            proxyType: "",
+          }),
+        }),
+      ],
+      tunnelRef: expect.objectContaining({ disableDNSUpdates: true }),
+    }),
+  );
 });
 
 test("renders a verified HTTPS origin for the ArgoCD tunnel", () => {
