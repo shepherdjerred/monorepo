@@ -1073,8 +1073,11 @@ Before the stream opens the route refuses, as typed errors: no device or
 one device (`rate_limited`), a body or utterance outside the contract
 (`invalid_request`), a context that breaks it (`invalid_game_context`), and a
 deployment with no voice credential (`unavailable`). The credential is the
-`voiceAssistant` one Discord voice reads (`VOICE_OPENAI_API_KEY_FILE`, the
-`scout-openai` Secret), mounted on the app pods in beta and production. After
+one Discord voice uses: the pod's LLM gateway virtual key
+(`LLM_GATEWAY_URL`, `LLM_GATEWAY_API_KEY`), with speech-to-text and
+text-to-speech sent to the gateway's OpenAI route and tagged
+`X-LLM-Caller: <LLM_GATEWAY_CALLER>-voice`. Without a gateway it falls back to
+`VOICE_OPENAI_API_KEY` or `VOICE_OPENAI_API_KEY_FILE`. After
 the stream opens, a wake phrase the server did not hear, a spent allowance or
 quota, and a failed answer are `error` events. Transcription and speech are held in the Explore spend ledger before the
 provider call and settled or released afterward (`reserveExploreAudio`,
@@ -2379,8 +2382,10 @@ cannot express; the models now load lazily on first `/scout join`
 `voice-smoke` build stage instead. A boot-time gate would also have been a poor
 flag — it only takes effect on the next restart.
 
-The remaining environment surface is credentials and bootstrap only:
-`OPENAI_API_KEY` (direct/local) or `OPENAI_API_KEY_FILE` (mounted Secret),
+The remaining environment surface is credentials and bootstrap only: the LLM
+gateway pair (`LLM_GATEWAY_URL`, `LLM_GATEWAY_API_KEY`), falling back to
+`VOICE_OPENAI_API_KEY` (direct/local) or `VOICE_OPENAI_API_KEY_FILE` (mounted
+Secret) without a gateway,
 `VOICE_ASSETS_DIR` (default `/opt/scout/voice`), and `VOICE_KWS_RUNTIME`
 (`auto`/`native`/`wasm`). Asset filenames are the manifest
 in `src/voice-assistant/constants.ts`.

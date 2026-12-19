@@ -41,7 +41,7 @@ async function waitUntil(
 const FAKE_RUNTIME: VoiceAssistantRuntime = {
   models: fakeLocalVoiceModels(),
   feedbackClips: { retry: new Uint8Array(), prompt: new Uint8Array() },
-  openAiApiKey: "test-key",
+  credential: { apiKey: "test-key" },
 };
 
 function fakeConnection(): AssistantConnection {

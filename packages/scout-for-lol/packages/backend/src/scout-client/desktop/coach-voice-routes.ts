@@ -145,8 +145,8 @@ const voiceTurn: DesktopRouteHandler = async ({ caller, body, request }) => {
   }
   const projection = gateContext(gameContext, flags.policy);
   if (projection instanceof Response) return projection;
-  const apiKey = await resolveVoiceCredential(configuration.voiceAssistant);
-  if (apiKey === undefined) {
+  const credential = await resolveVoiceCredential(configuration.voiceAssistant);
+  if (credential === undefined) {
     return desktopErrorResponse(
       "unavailable",
       "Voice answers are not set up on this Scout server.",
@@ -168,7 +168,7 @@ const voiceTurn: DesktopRouteHandler = async ({ caller, body, request }) => {
       const outcome = await runVoiceTurn(
         {
           caller,
-          apiKey,
+          credential,
           utterance: utterance.utterance,
           trigger,
           conversationId,
