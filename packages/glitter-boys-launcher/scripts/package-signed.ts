@@ -40,14 +40,15 @@ export async function packageSigned(
   const command = nsisSigningCommand(await powershell(), publisher);
   const signed = path.join(sourceDirectory, "installer-signed.nsi");
   await Bun.write(signed, signedInstallerSource(source, installer, command));
-  const local = process.env["LOCALAPPDATA"];
-  if (!local) throw new Error("LOCALAPPDATA is unavailable");
+  const local = Bun.env["LOCALAPPDATA"];
+  if (local === undefined || local === "")
+    throw new Error("LOCALAPPDATA is unavailable");
   await run(
     [
       path.join(local, ".cargo-packager", "NSIS", "makensis.exe"),
       "/V2",
       "/INPUTCHARSET",
-      "UTF8",
+      "utf8",
       signed,
     ],
     sourceDirectory,
