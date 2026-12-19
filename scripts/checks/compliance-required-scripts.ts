@@ -56,8 +56,6 @@ export async function satisfiedByTransitTask(
 
 export const complianceExemptions = new Set(
   `
-packages/glitter:lint
-packages/glitter:typecheck
 packages/resume:test
 packages/resume:lint
 packages/resume:typecheck
