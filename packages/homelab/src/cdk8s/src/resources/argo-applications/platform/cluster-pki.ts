@@ -273,6 +273,8 @@ export type HomelabIssuedCertificateOptions = {
   commonName: string;
   dnsNames: string[];
   annotations?: Record<string, string>;
+  /** Labels cert-manager stamps on the issued Secret. */
+  secretLabels?: Record<string, string>;
 };
 
 /** A leaf issued through `homelab-ca-issuer`. Clients trust the bundle. */
@@ -289,6 +291,9 @@ export function createHomelabIssuedCertificate(
     },
     spec: {
       secretName: options.secretName,
+      ...(options.secretLabels === undefined
+        ? {}
+        : { secretTemplate: { labels: options.secretLabels } }),
       commonName: options.commonName,
       dnsNames: options.dnsNames,
       duration: "8760h",
@@ -373,5 +378,9 @@ export function createClusterCertificateAuthority(chart: Chart): void {
       "argocd-server.argocd.svc",
       "argocd-server.argocd.svc.cluster.local",
     ],
+    // Argo CD's settings informer lists only Secrets labelled part-of=argocd;
+    // without the label the server ignores this leaf and keeps serving its
+    // self-signed bootstrap certificate from argocd-secret.
+    secretLabels: { "app.kubernetes.io/part-of": "argocd" },
   });
 }

@@ -162,6 +162,7 @@ describe("cluster PKI", () => {
         "argocd-server.argocd.svc.cluster.local",
       ],
       issuerRef: { name: HOMELAB_CLUSTER_ISSUER_NAME, kind: "ClusterIssuer" },
+      secretTemplate: { labels: { "app.kubernetes.io/part-of": "argocd" } },
     });
   });
 });
