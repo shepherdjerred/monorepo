@@ -519,6 +519,7 @@ export function toJson_ClusterTunnelSpec(
  */
 export interface ClusterTunnelSpecCloudflare {
   /**
+   * Deprecated: use apiKeyKey instead.
    * Key in the secret to use for Cloudflare API Key, defaults to CLOUDFLARE_API_KEY. Needs Email also to be provided.
    * For Delete operations for new tunnels only, or as an alternate to API Token
    *
@@ -527,6 +528,7 @@ export interface ClusterTunnelSpecCloudflare {
   readonly cloudflareApiKey?: string;
 
   /**
+   * Deprecated: use apiTokenKey instead.
    * Key in the secret to use for Cloudflare API token, defaults to CLOUDFLARE_API_TOKEN
    *
    * @schema ClusterTunnelSpecCloudflare#CLOUDFLARE_API_TOKEN
@@ -562,6 +564,20 @@ export interface ClusterTunnelSpecCloudflare {
   readonly accountName?: string;
 
   /**
+   * Key in the secret to use for Cloudflare API Key, defaults to CLOUDFLARE_API_KEY. Needs Email also to be provided.
+   *
+   * @schema ClusterTunnelSpecCloudflare#apiKeyKey
+   */
+  readonly apiKeyKey?: string;
+
+  /**
+   * Key in the secret to use for Cloudflare API token, defaults to CLOUDFLARE_API_TOKEN
+   *
+   * @schema ClusterTunnelSpecCloudflare#apiTokenKey
+   */
+  readonly apiTokenKey?: string;
+
+  /**
    * Cloudflare Domain to which this tunnel belongs to
    *
    * @schema ClusterTunnelSpecCloudflare#domain
@@ -574,6 +590,13 @@ export interface ClusterTunnelSpecCloudflare {
    * @schema ClusterTunnelSpecCloudflare#email
    */
   readonly email?: string;
+
+  /**
+   * Key in the secret to use for Cloudflare email when Email is not set explicitly, defaults to CLOUDFLARE_EMAIL.
+   *
+   * @schema ClusterTunnelSpecCloudflare#emailKey
+   */
+  readonly emailKey?: string;
 
   /**
    * Secret containing Cloudflare API key/token
@@ -600,8 +623,11 @@ export function toJson_ClusterTunnelSpecCloudflare(
     CLOUDFLARE_TUNNEL_CREDENTIAL_SECRET: obj.cloudflareTunnelCredentialSecret,
     accountId: obj.accountId,
     accountName: obj.accountName,
+    apiKeyKey: obj.apiKeyKey,
+    apiTokenKey: obj.apiTokenKey,
     domain: obj.domain,
     email: obj.email,
+    emailKey: obj.emailKey,
     secret: obj.secret,
   };
   // filter undefined values
@@ -989,6 +1015,7 @@ export function toJson_ClusterTunnelV1Alpha2Spec(
  */
 export interface ClusterTunnelV1Alpha2SpecCloudflare {
   /**
+   * Deprecated: use apiKeyKey instead.
    * Key in the secret to use for Cloudflare API Key, defaults to CLOUDFLARE_API_KEY. Needs Email also to be provided.
    * For Delete operations for new tunnels only, or as an alternate to API Token
    *
@@ -997,6 +1024,7 @@ export interface ClusterTunnelV1Alpha2SpecCloudflare {
   readonly cloudflareApiKey?: string;
 
   /**
+   * Deprecated: use apiTokenKey instead.
    * Key in the secret to use for Cloudflare API token, defaults to CLOUDFLARE_API_TOKEN
    *
    * @schema ClusterTunnelV1Alpha2SpecCloudflare#CLOUDFLARE_API_TOKEN
@@ -1032,6 +1060,20 @@ export interface ClusterTunnelV1Alpha2SpecCloudflare {
   readonly accountName?: string;
 
   /**
+   * Key in the secret to use for Cloudflare API Key, defaults to CLOUDFLARE_API_KEY. Needs Email also to be provided.
+   *
+   * @schema ClusterTunnelV1Alpha2SpecCloudflare#apiKeyKey
+   */
+  readonly apiKeyKey?: string;
+
+  /**
+   * Key in the secret to use for Cloudflare API token, defaults to CLOUDFLARE_API_TOKEN
+   *
+   * @schema ClusterTunnelV1Alpha2SpecCloudflare#apiTokenKey
+   */
+  readonly apiTokenKey?: string;
+
+  /**
    * Cloudflare Domain to which this tunnel belongs to
    *
    * @schema ClusterTunnelV1Alpha2SpecCloudflare#domain
@@ -1044,6 +1086,13 @@ export interface ClusterTunnelV1Alpha2SpecCloudflare {
    * @schema ClusterTunnelV1Alpha2SpecCloudflare#email
    */
   readonly email?: string;
+
+  /**
+   * Key in the secret to use for Cloudflare email when Email is not set explicitly, defaults to CLOUDFLARE_EMAIL.
+   *
+   * @schema ClusterTunnelV1Alpha2SpecCloudflare#emailKey
+   */
+  readonly emailKey?: string;
 
   /**
    * Secret containing Cloudflare API key/token
@@ -1070,8 +1119,11 @@ export function toJson_ClusterTunnelV1Alpha2SpecCloudflare(
     CLOUDFLARE_TUNNEL_CREDENTIAL_SECRET: obj.cloudflareTunnelCredentialSecret,
     accountId: obj.accountId,
     accountName: obj.accountName,
+    apiKeyKey: obj.apiKeyKey,
+    apiTokenKey: obj.apiTokenKey,
     domain: obj.domain,
     email: obj.email,
+    emailKey: obj.emailKey,
     secret: obj.secret,
   };
   // filter undefined values
@@ -1405,6 +1457,7 @@ export function toJson_TunnelSpec(
  */
 export interface TunnelSpecCloudflare {
   /**
+   * Deprecated: use apiKeyKey instead.
    * Key in the secret to use for Cloudflare API Key, defaults to CLOUDFLARE_API_KEY. Needs Email also to be provided.
    * For Delete operations for new tunnels only, or as an alternate to API Token
    *
@@ -1413,6 +1466,7 @@ export interface TunnelSpecCloudflare {
   readonly cloudflareApiKey?: string;
 
   /**
+   * Deprecated: use apiTokenKey instead.
    * Key in the secret to use for Cloudflare API token, defaults to CLOUDFLARE_API_TOKEN
    *
    * @schema TunnelSpecCloudflare#CLOUDFLARE_API_TOKEN
@@ -1448,6 +1502,20 @@ export interface TunnelSpecCloudflare {
   readonly accountName?: string;
 
   /**
+   * Key in the secret to use for Cloudflare API Key, defaults to CLOUDFLARE_API_KEY. Needs Email also to be provided.
+   *
+   * @schema TunnelSpecCloudflare#apiKeyKey
+   */
+  readonly apiKeyKey?: string;
+
+  /**
+   * Key in the secret to use for Cloudflare API token, defaults to CLOUDFLARE_API_TOKEN
+   *
+   * @schema TunnelSpecCloudflare#apiTokenKey
+   */
+  readonly apiTokenKey?: string;
+
+  /**
    * Cloudflare Domain to which this tunnel belongs to
    *
    * @schema TunnelSpecCloudflare#domain
@@ -1460,6 +1528,13 @@ export interface TunnelSpecCloudflare {
    * @schema TunnelSpecCloudflare#email
    */
   readonly email?: string;
+
+  /**
+   * Key in the secret to use for Cloudflare email when Email is not set explicitly, defaults to CLOUDFLARE_EMAIL.
+   *
+   * @schema TunnelSpecCloudflare#emailKey
+   */
+  readonly emailKey?: string;
 
   /**
    * Secret containing Cloudflare API key/token
@@ -1486,8 +1561,11 @@ export function toJson_TunnelSpecCloudflare(
     CLOUDFLARE_TUNNEL_CREDENTIAL_SECRET: obj.cloudflareTunnelCredentialSecret,
     accountId: obj.accountId,
     accountName: obj.accountName,
+    apiKeyKey: obj.apiKeyKey,
+    apiTokenKey: obj.apiTokenKey,
     domain: obj.domain,
     email: obj.email,
+    emailKey: obj.emailKey,
     secret: obj.secret,
   };
   // filter undefined values
@@ -1873,6 +1951,7 @@ export function toJson_TunnelV1Alpha2Spec(
  */
 export interface TunnelV1Alpha2SpecCloudflare {
   /**
+   * Deprecated: use apiKeyKey instead.
    * Key in the secret to use for Cloudflare API Key, defaults to CLOUDFLARE_API_KEY. Needs Email also to be provided.
    * For Delete operations for new tunnels only, or as an alternate to API Token
    *
@@ -1881,6 +1960,7 @@ export interface TunnelV1Alpha2SpecCloudflare {
   readonly cloudflareApiKey?: string;
 
   /**
+   * Deprecated: use apiTokenKey instead.
    * Key in the secret to use for Cloudflare API token, defaults to CLOUDFLARE_API_TOKEN
    *
    * @schema TunnelV1Alpha2SpecCloudflare#CLOUDFLARE_API_TOKEN
@@ -1916,6 +1996,20 @@ export interface TunnelV1Alpha2SpecCloudflare {
   readonly accountName?: string;
 
   /**
+   * Key in the secret to use for Cloudflare API Key, defaults to CLOUDFLARE_API_KEY. Needs Email also to be provided.
+   *
+   * @schema TunnelV1Alpha2SpecCloudflare#apiKeyKey
+   */
+  readonly apiKeyKey?: string;
+
+  /**
+   * Key in the secret to use for Cloudflare API token, defaults to CLOUDFLARE_API_TOKEN
+   *
+   * @schema TunnelV1Alpha2SpecCloudflare#apiTokenKey
+   */
+  readonly apiTokenKey?: string;
+
+  /**
    * Cloudflare Domain to which this tunnel belongs to
    *
    * @schema TunnelV1Alpha2SpecCloudflare#domain
@@ -1928,6 +2022,13 @@ export interface TunnelV1Alpha2SpecCloudflare {
    * @schema TunnelV1Alpha2SpecCloudflare#email
    */
   readonly email?: string;
+
+  /**
+   * Key in the secret to use for Cloudflare email when Email is not set explicitly, defaults to CLOUDFLARE_EMAIL.
+   *
+   * @schema TunnelV1Alpha2SpecCloudflare#emailKey
+   */
+  readonly emailKey?: string;
 
   /**
    * Secret containing Cloudflare API key/token
@@ -1954,8 +2055,11 @@ export function toJson_TunnelV1Alpha2SpecCloudflare(
     CLOUDFLARE_TUNNEL_CREDENTIAL_SECRET: obj.cloudflareTunnelCredentialSecret,
     accountId: obj.accountId,
     accountName: obj.accountName,
+    apiKeyKey: obj.apiKeyKey,
+    apiTokenKey: obj.apiTokenKey,
     domain: obj.domain,
     email: obj.email,
+    emailKey: obj.emailKey,
     secret: obj.secret,
   };
   // filter undefined values
