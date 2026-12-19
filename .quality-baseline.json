@@ -476,6 +476,7 @@
       "exclusion gocognit path=_test\\.go$": "per-case assertions in table-driven tests and mock servers (32 findings in apple tests, 10 in asuswrt); production code stays under the limit",
       "exclusion gocritic path=_test\\.go$": "test helpers return unnamed fixture tuples and write raw bytes to stdout for mock CLIs (unnamedResult, preferStringWriter)",
       "exclusion gocritic path=internal/(provider|resources)/ text=hugeParam": "the Terraform plugin framework imposes method signatures with large value receivers and unused receiver names",
+      "exclusion gosec path=^packages/homelab/src/talos/seccomp/ text=G204": "the promotion seccomp generator runs `bun <--codex-cli entrypoint> --version` against the operator-named installed worker-image Codex entrypoint by design; scoped to this one module so every other Go module keeps G204",
       "exclusion gosec path=^packages/terraform-provider-apple/ text=G204": "the Apple provider runs the operator-configured asc binary by design; scoped to apple so asuswrt keeps G204",
       "exclusion gosec path=^packages/terraform-provider-apple/.*_test\\.go$": "apple tests write fixtures and fake asc binaries under t.TempDir() with test-controlled paths and dummy keys (G304/G306/G703/G101)",
       "exclusion nestif path=_test\\.go$": "mock App Store Connect request routing nests per endpoint in tests; production code keeps nestif on",
