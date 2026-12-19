@@ -250,6 +250,7 @@ pub(crate) fn extract_responses_usage(
         service_tier,
         web_search_requests: 0,
         provider_reported_cost_usd: None,
+        ..NormalizedUsage::default()
     }
 }
 

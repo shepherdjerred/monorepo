@@ -1,3 +1,4 @@
+use crate::db_ledger::{UPSERT_TRACE_ARCHIVE_SQL, insert_spend_event, upsert_trace_archive};
 use crate::types::{
     BillingMode, BudgetPeriod, BudgetPolicy, CreateVirtualKeyInput, GatewayError, GatewayStore,
     KillSwitch, KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot,
@@ -79,7 +80,7 @@ impl MigrationSource<'static> for EmbeddedMigrations {
     }
 }
 
-fn map_sqlx_err(context: &str, err: sqlx::Error) -> GatewayError {
+pub(crate) fn map_sqlx_err(context: &str, err: sqlx::Error) -> GatewayError {
     if let sqlx::Error::Database(ref db_err) = err {
         if db_err.code().as_deref() == Some("23505") {
             return GatewayError::BadRequest(format!("{context}: duplicate record: {db_err}"));
@@ -103,7 +104,7 @@ fn parse_billing_mode(raw: &str) -> Result<BillingMode, GatewayError> {
     }
 }
 
-fn u64_to_i64(val: u64) -> i64 {
+pub(crate) fn u64_to_i64(val: u64) -> i64 {
     i64::try_from(val).unwrap_or(i64::MAX)
 }
 
@@ -478,33 +479,10 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn record_spend(&self, event: SpendEventRecord) -> Result<(), GatewayError> {
-        sqlx::query(
-            "INSERT INTO spend_events \
-             (id, virtual_key_id, caller, host, billing_mode, provider, model, \
-              input_tokens, cached_input_tokens, cache_read_tokens, cache_write_tokens, \
-              output_tokens, reasoning_tokens, cost_usd, status_code, duration_ms, created_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
-        )
-        .bind(event.id)
-        .bind(event.virtual_key_id)
-        .bind(event.caller)
-        .bind(event.host)
-        .bind(event.billing_mode.as_str())
-        .bind(event.provider.as_str())
-        .bind(event.model)
-        .bind(u64_to_i64(event.usage.input_tokens))
-        .bind(u64_to_i64(event.usage.cached_input_tokens))
-        .bind(u64_to_i64(event.usage.cache_read_tokens))
-        .bind(u64_to_i64(event.usage.cache_write_tokens))
-        .bind(u64_to_i64(event.usage.output_tokens))
-        .bind(u64_to_i64(event.usage.reasoning_tokens))
-        .bind(event.cost_usd)
-        .bind(i32::from(event.status_code))
-        .bind(u64_to_i64(event.duration_ms))
-        .bind(event.created_at)
-        .execute(&self.pool)
-        .await
-        .map_err(|err| map_sqlx_err("record_spend", err))?;
+        insert_spend_event(&event, false)
+            .execute(&self.pool)
+            .await
+            .map_err(|err| map_sqlx_err("record_spend", err))?;
 
         Ok(())
     }
@@ -823,49 +801,10 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn record_trace_archive(&self, row: TraceArchiveRow) -> Result<(), GatewayError> {
-        sqlx::query(
-            "INSERT INTO trace_archive_index \
-             (trace_id, span_id, parent_span_id, billing_mode, provider, model, caller, host, \
-              session_id, subject_kind, subject_id, archive_bucket, archive_key, sha256, \
-              compressed_bytes, uncompressed_bytes, input_tokens, output_tokens, cost_usd, \
-              status_code, started_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, \
-                     $17, $18, $19, $20, $21) \
-             ON CONFLICT (trace_id, span_id) DO UPDATE \
-             SET archive_bucket = EXCLUDED.archive_bucket, \
-                 archive_key = EXCLUDED.archive_key, \
-                 sha256 = EXCLUDED.sha256, \
-                 compressed_bytes = EXCLUDED.compressed_bytes, \
-                 uncompressed_bytes = EXCLUDED.uncompressed_bytes, \
-                 input_tokens = EXCLUDED.input_tokens, \
-                 output_tokens = EXCLUDED.output_tokens, \
-                 cost_usd = EXCLUDED.cost_usd, \
-                 status_code = EXCLUDED.status_code",
-        )
-        .bind(row.trace_id)
-        .bind(row.span_id)
-        .bind(row.parent_span_id)
-        .bind(row.billing_mode.as_str())
-        .bind(row.provider.as_str())
-        .bind(row.model)
-        .bind(row.caller)
-        .bind(row.host)
-        .bind(row.session_id)
-        .bind(row.subject_kind)
-        .bind(row.subject_id)
-        .bind(row.archive_bucket)
-        .bind(row.archive_key)
-        .bind(row.sha256)
-        .bind(row.compressed_bytes)
-        .bind(row.uncompressed_bytes)
-        .bind(row.input_tokens)
-        .bind(row.output_tokens)
-        .bind(row.cost_usd)
-        .bind(row.status_code)
-        .bind(row.started_at)
-        .execute(&self.pool)
-        .await
-        .map_err(|err| map_sqlx_err("record_trace_archive", err))?;
+        upsert_trace_archive(UPSERT_TRACE_ARCHIVE_SQL, &row)
+            .execute(&self.pool)
+            .await
+            .map_err(|err| map_sqlx_err("record_trace_archive", err))?;
 
         Ok(())
     }
@@ -910,21 +849,21 @@ impl GatewayStore for PostgresStore {
 }
 
 #[derive(Debug, Default)]
-struct MemoryState {
+pub(crate) struct MemoryState {
     virtual_keys: HashMap<Uuid, VirtualKeyRecord>,
     budgets: HashMap<(Uuid, String), BudgetPolicy>,
-    spend_events: Vec<SpendEventRecord>,
+    pub(crate) spend_events: Vec<SpendEventRecord>,
     aliases: HashMap<String, ModelAlias>,
     kill_switches: HashMap<(String, String), KillSwitch>,
     quotas: HashMap<(String, String), QuotaSnapshot>,
     priorities: HashMap<String, ProviderPriority>,
-    traces: HashMap<(String, String), TraceArchiveRow>,
+    pub(crate) traces: HashMap<(String, String), TraceArchiveRow>,
 }
 
 /// Thread-safe in-memory [`GatewayStore`] for unit/integration tests and local `--smoke` mode.
 #[derive(Debug, Default)]
 pub struct MemoryStore {
-    state: RwLock<MemoryState>,
+    pub(crate) state: RwLock<MemoryState>,
 }
 
 impl MemoryStore {

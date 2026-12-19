@@ -918,3 +918,42 @@ describe("OpenAI Decisions endpoint and pricing", () => {
     ).toBeUndefined();
   });
 });
+
+describe("Realtime audio pricing", () => {
+  test("gpt-realtime-2.1 is priced but never routed through llm-runtime", () => {
+    expect(getModel("gpt-realtime-2.1")).toMatchObject({
+      provider: "openai",
+      pricingOnly: true,
+      routes: {},
+    });
+    expect(() => requireNativeRoute("gpt-realtime-2.1")).toThrow(
+      PricingOnlyModelError,
+    );
+  });
+
+  test("audio tokens bill at the audio rates and text at the remainder", () => {
+    // 1,000 input = 800 audio (100 cached) + 200 text (50 cached);
+    // 500 output = 400 audio + 100 text. OpenAI per 1M: text $4 / $0.40 / $24,
+    // audio $32 / $0.40 / $64.
+    expect(
+      costForTextUsage("gpt-realtime-2.1", {
+        inputTokens: 1000,
+        cachedInputTokens: 150,
+        audioInputTokens: 800,
+        cachedAudioInputTokens: 100,
+        outputTokens: 500,
+        audioOutputTokens: 400,
+      }),
+    ).toBeCloseTo((600 + 20 + 22_400 + 40 + 2400 + 25_600) * 1e-6, 12);
+  });
+
+  test("audio tokens on a model with no audio price are not priced", () => {
+    expect(
+      costForTextUsage("gpt-6-luna", {
+        inputTokens: 100,
+        audioInputTokens: 10,
+        outputTokens: 10,
+      }),
+    ).toBeUndefined();
+  });
+});

@@ -1,18 +1,22 @@
+use crate::admin_reports::{
+    TRACE_IMPORT_BODY_LIMIT_BYTES, daily_spend, import_traces, query_traces, summarize_spend,
+};
 use crate::auth;
+use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::reverse_proxy::error_response;
 use crate::types::{
-    BillingMode, BudgetPeriod, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitchScope,
-    ModelAlias, Provider, QuotaSnapshot, TraceQuery, VirtualKeyRecord,
+    BudgetPeriod, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitchScope, ModelAlias,
+    Provider, QuotaSnapshot, SpendLedger, VirtualKeyRecord,
 };
-use axum::extract::{Path, Query, Request, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::StatusCode;
 use axum::http::header::CONTENT_TYPE;
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use chrono::{DateTime, Duration, Utc};
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::Arc;
@@ -23,16 +27,25 @@ use uuid::Uuid;
 pub struct AdminState {
     pub config: Arc<GatewayConfig>,
     pub store: Arc<dyn GatewayStore>,
+    pub ledger: Arc<dyn SpendLedger>,
+    pub catalog: Arc<ModelCatalog>,
     pub ca_cert_pem: Option<String>,
 }
 
 impl AdminState {
-    /// Construct [`AdminState`] from configuration and store.
+    /// Construct [`AdminState`]; `catalog` prices imported legacy traces.
     #[must_use]
-    pub fn new(config: Arc<GatewayConfig>, store: Arc<dyn GatewayStore>) -> Self {
+    pub fn new(
+        config: Arc<GatewayConfig>,
+        store: Arc<dyn GatewayStore>,
+        ledger: Arc<dyn SpendLedger>,
+        catalog: Arc<ModelCatalog>,
+    ) -> Self {
         Self {
             config,
             store,
+            ledger,
+            catalog,
             ca_cert_pem: None,
         }
     }
@@ -94,20 +107,6 @@ pub struct SetPriorityRequest {
     pub priority: i32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct TraceQueryParams {
-    pub limit: Option<i64>,
-    pub provider: Option<String>,
-    pub billing_mode: Option<String>,
-    pub caller: Option<String>,
-    pub session_id: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct SpendQueryParams {
-    pub since: Option<DateTime<Utc>>,
-}
-
 /// Build the Axum router containing `/healthz`, `/readyz`, and bearer-protected `/admin/v1/*` routes.
 pub fn router(state: Arc<AdminState>) -> Router {
     let admin_routes = Router::new()
@@ -137,7 +136,12 @@ pub fn router(state: Arc<AdminState>) -> Router {
             get(list_priorities).post(set_priority).put(set_priority),
         )
         .route("/traces", get(query_traces))
+        .route(
+            "/traces/import",
+            post(import_traces).layer(DefaultBodyLimit::max(TRACE_IMPORT_BODY_LIMIT_BYTES)),
+        )
         .route("/spend", get(summarize_spend))
+        .route("/spend/daily", get(daily_spend))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             require_admin_auth,
@@ -413,63 +417,8 @@ async fn set_priority(
     }
 }
 
-async fn query_traces(
-    State(state): State<Arc<AdminState>>,
-    Query(params): Query<TraceQueryParams>,
-) -> Response {
-    let provider = match params.provider.as_deref().map(Provider::parse).transpose() {
-        Ok(p) => p,
-        Err(err) => return error_response(&err),
-    };
-    let billing_mode = match params
-        .billing_mode
-        .as_deref()
-        .map(parse_billing_mode_param)
-        .transpose()
-    {
-        Ok(m) => m,
-        Err(err) => return error_response(&err),
-    };
-
-    let query = TraceQuery {
-        limit: params.limit,
-        provider,
-        billing_mode,
-        caller: params.caller,
-        session_id: params.session_id,
-    };
-
-    match state.store.query_traces(query).await {
-        Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
-        Err(err) => error_response(&err),
-    }
-}
-
-async fn summarize_spend(
-    State(state): State<Arc<AdminState>>,
-    Query(params): Query<SpendQueryParams>,
-) -> Response {
-    let since = params
-        .since
-        .unwrap_or_else(|| Utc::now() - Duration::hours(24));
-    match state.store.summarize_spend(since).await {
-        Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
-        Err(err) => error_response(&err),
-    }
-}
-
-fn parse_billing_mode_param(raw: &str) -> Result<BillingMode, GatewayError> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "api" => Ok(BillingMode::Api),
-        "subscription" => Ok(BillingMode::Subscription),
-        other => Err(GatewayError::BadRequest(format!(
-            "invalid billing_mode '{other}'"
-        ))),
-    }
-}
-
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::config::{UpstreamKeys, UpstreamUrls};
     use crate::db::MemoryStore;
@@ -479,7 +428,7 @@ mod tests {
     use std::path::PathBuf;
     use tokio::net::TcpListener;
 
-    fn test_admin_config() -> GatewayConfig {
+    pub(crate) fn test_admin_config() -> GatewayConfig {
         GatewayConfig {
             host: "127.0.0.1".to_owned(),
             port: 0,
@@ -507,10 +456,20 @@ mod tests {
         }
     }
 
+    pub(crate) fn test_catalog() -> Result<Arc<ModelCatalog>, GatewayError> {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json");
+        Ok(Arc::new(ModelCatalog::from_file(&path)?))
+    }
+
     #[tokio::test]
     async fn health_ready_and_admin_crud_endpoints() -> Result<(), Box<dyn std::error::Error>> {
         let store = Arc::new(MemoryStore::new());
-        let state = Arc::new(AdminState::new(Arc::new(test_admin_config()), store));
+        let state = Arc::new(AdminState::new(
+            Arc::new(test_admin_config()),
+            store.clone(),
+            store,
+            test_catalog()?,
+        ));
         let app = router(state);
 
         let listener = TcpListener::bind("127.0.0.1:0").await?;
@@ -657,8 +616,13 @@ mod tests {
         let store = Arc::new(MemoryStore::new());
         let sample_pem = "-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n";
         let state = Arc::new(
-            AdminState::new(Arc::new(test_admin_config()), store)
-                .with_ca_cert_pem(sample_pem.to_owned()),
+            AdminState::new(
+                Arc::new(test_admin_config()),
+                store.clone(),
+                store,
+                test_catalog()?,
+            )
+            .with_ca_cert_pem(sample_pem.to_owned()),
         );
         let app = router(state);
 

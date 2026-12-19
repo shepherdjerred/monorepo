@@ -6,6 +6,9 @@ use crate::types::{
     BillingMode, CallerContext, CapturedTurn, GatewayError, GatewayStore, NormalizedUsage,
     Provider, SpendEventRecord, TelemetrySink,
 };
+use crate::usage::{
+    accumulate_usage, extract_usage_from_value, finalize_total_tokens, merge_usage_json,
+};
 use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::extract::ws::{Message as AxumWsMessage, WebSocket, WebSocketUpgrade};
@@ -331,10 +334,14 @@ async fn handle_realtime_ws(
     key: &crate::types::VirtualKeyRecord,
     meta: RealtimeSessionMeta,
 ) -> Response {
-    let requested_model = query_param(parts.uri.query(), "model");
+    let Some(requested_model) = query_param(parts.uri.query(), "model") else {
+        return error_response(&GatewayError::BadRequest(
+            "realtime sessions require a ?model= query parameter".to_owned(),
+        ));
+    };
     if let Err(err) = state
         .policy
-        .evaluate_request(key, Provider::Openai, requested_model.as_deref(), 0)
+        .evaluate_request(key, Provider::Openai, Some(&requested_model), 0)
         .await
     {
         if matches!(
@@ -392,12 +399,11 @@ async fn handle_realtime_ws(
         }
     };
 
-    let effective_model = requested_model.unwrap_or_else(|| "gpt-realtime".to_owned());
     let captured_req_headers = sanitize_headers_for_capture(&parts.headers);
     let bridge_ctx = RealtimeBridgeContext {
         state,
         meta,
-        model: effective_model,
+        model: requested_model,
         request_headers: captured_req_headers,
     };
 
@@ -807,151 +813,6 @@ fn extract_model_name(val: &Value) -> Option<String> {
         .or_else(|| val.pointer("/response/model").and_then(Value::as_str))
         .or_else(|| val.pointer("/message/model").and_then(Value::as_str))
         .map(ToOwned::to_owned)
-}
-
-fn extract_usage_from_value(usage: &mut NormalizedUsage, val: &Value) {
-    if let Some(u) = val.get("usage") {
-        merge_usage_json(usage, u);
-    }
-    if let Some(u) = val.pointer("/x_groq/usage") {
-        merge_usage_json(usage, u);
-    }
-    if let Some(u) = val.pointer("/response/usage") {
-        merge_usage_json(usage, u);
-    }
-    if let Some(u) = val.pointer("/message/usage") {
-        merge_usage_json(usage, u);
-    }
-    if let Some(u) = val.get("usageMetadata") {
-        merge_usage_json(usage, u);
-    }
-}
-
-fn merge_usage_json(usage: &mut NormalizedUsage, val: &Value) {
-    if let Some(v) = val.get("input_tokens").and_then(Value::as_u64) {
-        usage.input_tokens = usage.input_tokens.max(v);
-    } else if let Some(v) = val.get("prompt_tokens").and_then(Value::as_u64) {
-        usage.input_tokens = usage.input_tokens.max(v);
-    } else if let Some(v) = val.get("promptTokenCount").and_then(Value::as_u64) {
-        usage.input_tokens = usage.input_tokens.max(v);
-    }
-
-    if let Some(v) = val.get("cached_input_tokens").and_then(Value::as_u64) {
-        usage.cached_input_tokens = usage.cached_input_tokens.max(v);
-    } else if let Some(v) = val
-        .pointer("/prompt_tokens_details/cached_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.cached_input_tokens = usage.cached_input_tokens.max(v);
-    } else if let Some(v) = val
-        .pointer("/input_tokens_details/cached_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.cached_input_tokens = usage.cached_input_tokens.max(v);
-    } else if let Some(v) = val.get("cachedContentTokenCount").and_then(Value::as_u64) {
-        usage.cached_input_tokens = usage.cached_input_tokens.max(v);
-    }
-
-    if let Some(v) = val.get("cache_read_tokens").and_then(Value::as_u64) {
-        usage.cache_read_tokens = usage.cache_read_tokens.max(v);
-    } else if let Some(v) = val.get("cache_read_input_tokens").and_then(Value::as_u64) {
-        usage.cache_read_tokens = usage.cache_read_tokens.max(v);
-    }
-
-    if let Some(v) = val.get("cache_write_tokens").and_then(Value::as_u64) {
-        usage.cache_write_tokens = usage.cache_write_tokens.max(v);
-    } else if let Some(v) = val
-        .get("cache_creation_input_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.cache_write_tokens = usage.cache_write_tokens.max(v);
-    }
-
-    if let Some(v) = val
-        .pointer("/cache_creation/ephemeral_5m_input_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.cache_write_5m_tokens = usage.cache_write_5m_tokens.max(v);
-    }
-    if let Some(v) = val
-        .pointer("/cache_creation/ephemeral_1h_input_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.cache_write_1h_tokens = usage.cache_write_1h_tokens.max(v);
-    }
-
-    if let Some(v) = val.get("output_tokens").and_then(Value::as_u64) {
-        usage.output_tokens = usage.output_tokens.max(v);
-    } else if let Some(v) = val.get("completion_tokens").and_then(Value::as_u64) {
-        usage.output_tokens = usage.output_tokens.max(v);
-    } else if let Some(v) = val.get("candidatesTokenCount").and_then(Value::as_u64) {
-        usage.output_tokens = usage.output_tokens.max(v);
-    }
-
-    if let Some(v) = val.get("reasoning_tokens").and_then(Value::as_u64) {
-        usage.reasoning_tokens = usage.reasoning_tokens.max(v);
-    } else if let Some(v) = val
-        .pointer("/completion_tokens_details/reasoning_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.reasoning_tokens = usage.reasoning_tokens.max(v);
-    } else if let Some(v) = val
-        .pointer("/output_tokens_details/reasoning_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.reasoning_tokens = usage.reasoning_tokens.max(v);
-    } else if let Some(v) = val.get("thoughtsTokenCount").and_then(Value::as_u64) {
-        usage.reasoning_tokens = usage.reasoning_tokens.max(v);
-    }
-
-    if let Some(v) = val.get("total_tokens").and_then(Value::as_u64) {
-        usage.total_tokens = usage.total_tokens.max(v);
-    } else if let Some(v) = val.get("totalTokenCount").and_then(Value::as_u64) {
-        usage.total_tokens = usage.total_tokens.max(v);
-    }
-
-    if let Some(tier) = val.get("service_tier").and_then(Value::as_str) {
-        usage.service_tier = Some(tier.to_owned());
-    }
-    if let Some(ws) = val
-        .pointer("/server_tool_use/web_search_requests")
-        .and_then(Value::as_u64)
-    {
-        usage.web_search_requests = usage.web_search_requests.max(ws);
-    }
-    if let Some(cost) = val.get("cost").and_then(Value::as_f64) {
-        usage.provider_reported_cost_usd = Some(cost);
-    }
-}
-
-fn finalize_total_tokens(usage: &mut NormalizedUsage) {
-    if usage.total_tokens == 0 {
-        usage.total_tokens = usage
-            .input_tokens
-            .saturating_add(usage.cache_read_tokens)
-            .saturating_add(usage.cache_write_tokens)
-            .saturating_add(usage.output_tokens);
-    }
-}
-
-fn accumulate_usage(acc: &mut NormalizedUsage, add: &NormalizedUsage) {
-    acc.input_tokens = acc.input_tokens.saturating_add(add.input_tokens);
-    acc.cached_input_tokens = acc
-        .cached_input_tokens
-        .saturating_add(add.cached_input_tokens);
-    acc.cache_read_tokens = acc.cache_read_tokens.saturating_add(add.cache_read_tokens);
-    acc.cache_write_tokens = acc
-        .cache_write_tokens
-        .saturating_add(add.cache_write_tokens);
-    acc.cache_write_5m_tokens = acc
-        .cache_write_5m_tokens
-        .saturating_add(add.cache_write_5m_tokens);
-    acc.cache_write_1h_tokens = acc
-        .cache_write_1h_tokens
-        .saturating_add(add.cache_write_1h_tokens);
-    acc.output_tokens = acc.output_tokens.saturating_add(add.output_tokens);
-    acc.reasoning_tokens = acc.reasoning_tokens.saturating_add(add.reasoning_tokens);
-    acc.total_tokens = acc.total_tokens.saturating_add(add.total_tokens);
 }
 
 fn parse_request_json(headers: &HeaderMap, bytes: &[u8]) -> (Option<Value>, Option<String>) {

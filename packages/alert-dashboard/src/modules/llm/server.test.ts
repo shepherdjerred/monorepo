@@ -10,6 +10,7 @@ import { createFixtureLlmServerModule } from "./fixtures.ts";
 import { FIXTURE_LLM_TRACE_IDS } from "./fixtures-tempo.ts";
 import {
   CreateVirtualKeyResponseSchema,
+  DailySpendRowSchema,
   ModelAliasSchema,
   QuotaSnapshotSchema,
   SpendSummaryRowSchema,
@@ -294,6 +295,7 @@ describe("LLM Gateway Hub server module auth, readiness, and errors", () => {
       "/api/llm/traces?limit=0",
       "/api/llm/traces?provider=unknown",
       "/api/llm/spend?since=not-iso",
+      "/api/llm/spend/daily?until=yesterday",
       `/api/llm/traces/${TRACE_ID}/payload?archive_key=../secret`,
     ];
     for (const path of paths) {
@@ -494,6 +496,16 @@ describe("LLM Gateway Hub server module route forwarding", () => {
     expect(forward.mock.calls.at(-1)?.[0].toString()).toBe(
       "http://llm-gateway.llm.svc:7490/admin/v1/spend?since=2026-12-16T00%3A00%3A00Z",
     );
+
+    expect(
+      await reqStatus(
+        app,
+        `/api/llm/spend/daily?since=${encodeURIComponent("2026-11-16T00:00:00Z")}&until=${encodeURIComponent("2026-12-16T00:00:00Z")}`,
+      ),
+    ).toBe(200);
+    expect(forward.mock.calls.at(-1)?.[0].toString()).toBe(
+      "http://llm-gateway.llm.svc:7490/admin/v1/spend/daily?since=2026-11-16T00%3A00%3A00Z&until=2026-12-16T00%3A00%3A00Z",
+    );
   });
 });
 
@@ -672,6 +684,14 @@ describe("LLM Gateway dev fixture server module", () => {
     expect(
       SpendSummaryRowSchema.array().parse(spendRes.body).length,
     ).toBeGreaterThan(0);
+
+    const dailyRes = await reqJson(app, "/api/llm/spend/daily");
+    const daily = DailySpendRowSchema.array().parse(dailyRes.body);
+    const allTracesRes = await reqJson(app, "/api/llm/traces");
+    expect(new Set(daily.map((row) => row.day)).size).toBeGreaterThan(1);
+    expect(daily.reduce((sum, row) => sum + row.request_count, 0)).toBe(
+      TraceArchiveRowSchema.array().parse(allTracesRes.body).length,
+    );
   });
 
   it("supports live POST/PUT/DELETE/toggle mutations", async () => {
