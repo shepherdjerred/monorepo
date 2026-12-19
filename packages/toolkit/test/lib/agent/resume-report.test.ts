@@ -14,6 +14,7 @@ import {
   resolveFromIdentityRecord,
   resolveGrok,
   resolveMuse,
+  resolveSession,
   runResumeReportLoop,
   type ResolveContext,
   type ResumeReportDeps,
@@ -36,6 +37,29 @@ async function tempHome(): Promise<string> {
 async function writeJson(file: string, value: unknown): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true });
   await Bun.write(file, JSON.stringify(value));
+}
+
+function writeGrokSummary(input: {
+  readonly home: string;
+  readonly cwd: string;
+  readonly id: string;
+  readonly agentId: string;
+  readonly createdAt: number;
+}): Promise<void> {
+  return writeJson(
+    path.join(
+      input.home,
+      ".grok/sessions",
+      encodeURIComponent(input.cwd),
+      input.id,
+      "summary.json",
+    ),
+    {
+      info: { id: input.id, cwd: input.cwd },
+      agent_id: input.agentId,
+      created_at: new Date(input.createdAt).toISOString(),
+    },
+  );
 }
 
 describe("encodeResumeFrame", () => {
@@ -351,6 +375,167 @@ describe("session resolvers", () => {
     );
     const env = { HC_TERMINAL_ID: "t9", AGENT_LAUNCH_ID: "L1" };
     expect(await resolveCodex(ctxFor(home, "/w", { env }))).toBe("from-hook");
+  });
+});
+
+describe("hook and pid resume registration", () => {
+  test("an identity file matches this terminal and launch", async () => {
+    const home = await tempHome();
+    const sessions = path.join(home, ".local/state/agent-reporter/sessions");
+    const record = {
+      agentKey: "claude-code:s1",
+      harness: "claude-code",
+      sessionId: "s1",
+      launchId: "launch-a",
+      hcTerminal: "t5y",
+    };
+    await writeJson(
+      path.join(sessions, "identity-claude-code-s1.json"),
+      record,
+    );
+    await writeJson(
+      path.join(sessions, "identity-claude-code-s1-again.json"),
+      record,
+    );
+    await writeJson(path.join(sessions, "t5y.json"), {
+      ...record,
+      sessionId: "stale",
+      launchId: "old-launch",
+    });
+    const env = { HC_TERMINAL_ID: "t5y", AGENT_LAUNCH_ID: "launch-a" };
+    expect(await resolveFromIdentityRecord(ctxFor(home, "/w", { env }))).toBe(
+      "s1",
+    );
+    expect(
+      await resolveFromIdentityRecord(
+        ctxFor(home, "/w", {
+          env: { HC_TERMINAL_ID: "t5y", AGENT_LAUNCH_ID: "launch-b" },
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      await resolveFromIdentityRecord(
+        ctxFor(home, "/w", {
+          env: { HC_TERMINAL_ID: "t9", AGENT_LAUNCH_ID: "launch-a" },
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  test("the terminal file wins when its launch id matches", async () => {
+    const home = await tempHome();
+    const sessions = path.join(home, ".local/state/agent-reporter/sessions");
+    const env = { HC_TERMINAL_ID: "t5y", AGENT_LAUNCH_ID: "launch-a" };
+    await writeJson(path.join(sessions, "t5y.json"), {
+      agentKey: "claude-code:from-terminal",
+      harness: "claude-code",
+      sessionId: "from-terminal",
+      launchId: "launch-a",
+    });
+    await writeJson(path.join(sessions, "identity-claude-code-other.json"), {
+      agentKey: "claude-code:from-identity",
+      harness: "claude-code",
+      sessionId: "from-identity",
+      launchId: "launch-a",
+      hcTerminal: "t5y",
+    });
+    expect(await resolveFromIdentityRecord(ctxFor(home, "/w", { env }))).toBe(
+      "from-terminal",
+    );
+  });
+
+  test("several identity files for one launch are not a guess", async () => {
+    const home = await tempHome();
+    const sessions = path.join(home, ".local/state/agent-reporter/sessions");
+    const env = { HC_TERMINAL_ID: "t5y", AGENT_LAUNCH_ID: "launch-a" };
+    for (const sessionId of ["s1", "s2"]) {
+      await writeJson(
+        path.join(sessions, `identity-claude-code-${sessionId}.json`),
+        {
+          agentKey: `claude-code:${sessionId}`,
+          harness: "claude-code",
+          sessionId,
+          launchId: "launch-a",
+          hcTerminal: "t5y",
+        },
+      );
+    }
+    const ctx = ctxFor(home, "/w", { env, explicitId: "s1" });
+    expect(await resolveFromIdentityRecord(ctx)).toBeNull();
+    expect(await resolveSession("claude", ctx)).toBeNull();
+  });
+
+  test("claude keeps --resume until a matching record exists", async () => {
+    const home = await tempHome();
+    const named = ctxFor(home, "/w", { explicitId: "named" });
+    expect(await resolveSession("claude", named)).toBe("named");
+    expect(await resolveSession("cursor-agent", named)).toBe("named");
+    await writeJson(
+      path.join(
+        home,
+        ".local/state/agent-reporter/sessions/identity-claude-code-live.json",
+      ),
+      {
+        agentKey: "claude-code:live",
+        harness: "claude-code",
+        sessionId: "live",
+        launchId: "launch-a",
+        hcTerminal: "t5y",
+      },
+    );
+    expect(
+      await resolveSession(
+        "claude",
+        ctxFor(home, "/w", {
+          explicitId: "named",
+          env: { HC_TERMINAL_ID: "t5y", AGENT_LAUNCH_ID: "launch-a" },
+        }),
+      ),
+    ).toBe("live");
+  });
+
+  test("grok claims the active session for its pid", async () => {
+    const home = await tempHome();
+    const cwd = "/w/proj.x";
+    await writeJson(path.join(home, ".grok/active_sessions.json"), [
+      { session_id: "other", pid: 9, cwd: "/elsewhere" },
+      { session_id: "mine", pid: 42, cwd },
+    ]);
+    await writeGrokSummary({
+      home,
+      cwd,
+      id: "from-summary",
+      agentId: "ag1.other",
+      createdAt: START_MS + 1000,
+    });
+    expect(await resolveGrok(ctxFor(home, cwd, { pid: 42 }))).toBe("mine");
+    expect(
+      await resolveGrok(ctxFor(home, cwd, { pid: 42, explicitId: "old" })),
+    ).toBe("mine");
+    expect(await resolveGrok(ctxFor(home, cwd, { pid: 7 }))).toBe(
+      "from-summary",
+    );
+  });
+
+  test("grok does not guess when one pid lists two sessions", async () => {
+    const home = await tempHome();
+    const cwd = "/w/proj.x";
+    await writeJson(path.join(home, ".grok/active_sessions.json"), [
+      { session_id: "a", pid: 42 },
+      { session_id: "b", pid: 42 },
+    ]);
+    await writeGrokSummary({
+      home,
+      cwd,
+      id: "from-summary",
+      agentId: "ag1.other",
+      createdAt: START_MS + 1000,
+    });
+    expect(
+      await resolveGrok(
+        ctxFor(home, cwd, { pid: 42, explicitId: "from-summary" }),
+      ),
+    ).toBeNull();
   });
 });
 

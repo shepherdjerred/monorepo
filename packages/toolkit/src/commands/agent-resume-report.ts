@@ -117,6 +117,7 @@ export async function handleResumeReportSubcommand(
           env: Bun.env,
           startedAtMs,
           explicitId,
+          pid,
         }),
       emit: writeToTerminal,
       log: (message) => appendLog(logFile, `pid=${String(pid)} ${message}`),

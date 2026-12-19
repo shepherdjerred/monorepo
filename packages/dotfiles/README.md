@@ -367,18 +367,28 @@ for a normal launch. The reporter exits when the agent does, and does nothing
 for one-shot launches (`-p`, `codex exec`) and Kimi. Windows recovery uses
 the [PowerShell profile wrappers](../dotfiles-windows/README.md#agent-wrappers).
 
-The conversation comes from the identity hooks for Claude Code and Cursor
-(matched on `AGENT_LAUNCH_ID`). Codex uses its hook record when the live
-`~/.codex/config.toml` runs `toolkit agent identity-hook codex`, and its
-`state_5.sqlite` thread table otherwise. Antigravity (`history.jsonl`), Grok
-(`~/.grok/sessions`, root sessions only), and Muse (`session-index.db`) have no
-hook, and two agents can share a working directory, so "the newest conversation
-here" could be the other agent's. They claim a conversation only when it is the
-single one created since this agent started, or when the launch line named it
-(`--resume <id>`, `resume <id>`). With two candidates the reporter sends nothing
-and the last record stands, so a terminal never reopens another agent's chat; a
-second agent started in the same directory within seconds of the first, or a
-`/new` inside one, is the case that goes unreported.
+Claude Code and Cursor register from the identity hook, matched on
+`AGENT_LAUNCH_ID`. The reporter reads
+`~/.local/state/agent-reporter/sessions/<terminal>.json` (written by
+`toolkit agent identity-hook <harness> --local-only`, which Windows installs)
+and `identity-<harness>-<session>.json` (written by the hook macOS runs). An
+`identity-*` file also has to name this terminal in `hcTerminal`. One match
+wins, and several matches send nothing. Until a record matches, a launch line
+`--resume <id>` is registered, and a later matching record replaces it.
+
+Codex uses its hook record when the live `~/.codex/config.toml` runs
+`toolkit agent identity-hook codex`, and its `state_5.sqlite` thread table
+otherwise. Grok uses the `~/.grok/active_sessions.json` entry whose pid is this
+agent, which follows a new chat in the same process. Older Grok builds still
+use `~/.grok/sessions/<cwd>/<id>/summary.json` (root sessions only). Antigravity
+(`history.jsonl`), Muse (`session-index.db`), and those older Grok summaries
+have no process id. They can share a working directory, so "the newest
+conversation here" could be the other agent's. They claim a conversation only
+when it is the single one created since this agent started, or when the launch
+line named it (`--resume <id>`, `resume <id>`). With two candidates the
+reporter sends nothing and the last record stands, so a terminal never reopens
+another agent's chat; a second agent started in the same directory within
+seconds of the first, or a `/new` inside one, is the case that goes unreported.
 
 Check a terminal by reading `resume.words` for its address in
 `~/.local/state/herdr-core/default/terminals.json` (`hc get` does not show it): it holds the registered argv
