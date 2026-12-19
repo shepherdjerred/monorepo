@@ -119,7 +119,7 @@ export function createCloudflareTunnelBinding(
           fqdn,
           http2Origin: false,
           noTlsVerify: props.noTlsVerify ?? false,
-          ...(props.caPool === undefined ? {} : { caPool: props.caPool }),
+          caPool: props.caPool,
           proxyAddress: "127.0.0.1",
           proxyPort: 0,
           proxyType: "",

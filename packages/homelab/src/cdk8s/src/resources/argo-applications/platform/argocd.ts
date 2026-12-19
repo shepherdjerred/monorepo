@@ -10,11 +10,8 @@ import {
   DELIVERY_ARGO_SERVER_SETTINGS,
 } from "./delivery-rbac.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { createArgoCdTunnel } from "./argocd-tunnel.ts";
 import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
-import {
-  ARGOCD_ORIGIN_CA_FILENAME,
-  createCloudflareTunnelBinding,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import {
   humanArgoCdPolicyRows,
@@ -200,33 +197,6 @@ export function createArgoCdResources(chart: Chart): void {
     probeModule: "https_2xx_insecure",
   });
   createArgoCdNetworkPolicies(chart);
-}
-
-/**
- * ArgoCD's public tunnel. A TunnelBinding is cloudflare-operator's custom
- * resource and ArgoCD precedes every other Application environment, so from
- * the cutover the cloudflare-operator environment deploys it after the
- * operator; the root keeps rendering it right after ArgoCD's other objects.
- */
-export function createArgoCdTunnel(chart: Chart): void {
-  // argocd-server defaults to HTTPS-only on its single pod port (8080 with TLS
-  // auto-detection). The Service exposes port 80 → 8080 which returns 307
-  // redirect-to-HTTPS for plain HTTP — and cloudflared's default origin is
-  // http://, producing an infinite 307 loop and breaking the CI ArgoCD health
-  // check. Target HTTPS explicitly.
-  //
-  // Apply this after the CA file is mounted in every connector and the
-  // origin is serving its issued certificate.
-  createCloudflareTunnelBinding(chart, "argocd-cf-tunnel", {
-    serviceName: "argocd-server",
-    namespace: "argocd",
-    protocol: "https",
-    caPool: ARGOCD_ORIGIN_CA_FILENAME,
-    noTlsVerify: false,
-    port: 443,
-    // The Ingress registers the same backend probe.
-    probeModule: "https_2xx_insecure",
-  });
 }
 
 export function createArgoCdApp(chart: Chart) {
