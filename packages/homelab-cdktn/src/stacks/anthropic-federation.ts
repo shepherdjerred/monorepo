@@ -16,9 +16,10 @@ import { encryptStateAndPlans } from "#src/encryption.ts";
 
 /**
  * Anthropic workload identity federation: the cluster's token issuer, and
- * one service account and federation rule per workload. Operator-only: see
- * the provider note below and `src/tofu/README.md`. The values come from the
- * stack's `desired-state.json`, which the stack runner injects as variables.
+ * one service account and federation rule per workload. Reviewed-plan in
+ * Delivery: see the provider note below and `src/tofu/README.md`. The values
+ * come from the stack's `desired-state.json`, which the stack runner injects
+ * as variables.
  */
 export class AnthropicFederationStack extends HomelabStack {
   constructor(scope: Construct) {
@@ -95,16 +96,18 @@ export class AnthropicFederationStack extends HomelabStack {
         "Anthropic federation requires an exact namespace and a dedicated Kubernetes service account name.",
     });
 
-    // Workload identity federation is administered only with a short-lived
+    // Workload identity federation is administered with a short-lived
     // `org:admin` OAuth token (ANTHROPIC_AUTH_TOKEN); the Admin API key that
     // the `anthropic` stack uses is rejected by these endpoints, for reads as
-    // well as writes. That token has to be minted interactively, which is why
-    // this stack is operator-applied and never planned in CI. Workspaces
-    // still authenticate with ANTHROPIC_ADMIN_API_KEY, so a run needs both.
+    // well as writes. In Delivery, `delivery-stack.ts` exchanges the projected
+    // JWT from `delivery-anthropic-federation-admin` via RFC 7523 into an
+    // in-memory `ANTHROPIC_AUTH_TOKEN` passed only to the `tofu` child process.
+    // Workspaces still authenticate with ANTHROPIC_ADMIN_API_KEY, so a run
+    // needs both.
     new AnthropicProvider(this, "anthropic");
 
-    // Writes each workload's identifiers into its own 1Password item, through
-    // the 1Password desktop app for the account named by OP_ACCOUNT.
+    // Writes each workload's identifiers into its own 1Password item using
+    // the stack's dedicated machine `OP_SERVICE_ACCOUNT_TOKEN`.
     new OnepasswordProvider(this, "onepassword");
 
     new DataAnthropicOrganization(this, "current");
@@ -152,6 +155,9 @@ export class AnthropicFederationStack extends HomelabStack {
       // token's lifetime, so disabling this would only hide a
       // misconfiguration.
       checkJti: true,
+      // Guard against accidental issuer replacement/lockout if admin
+      // federation shares `homelab-talos`.
+      lifecycle: { preventDestroy: true },
     });
 
     // Three resource types share the HCL name `workload`, but construct ids

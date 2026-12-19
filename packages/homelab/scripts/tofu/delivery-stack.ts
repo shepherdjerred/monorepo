@@ -18,6 +18,10 @@ import {
   platformDesiredStateVariables,
 } from "#scripts/platform-desired-state.ts";
 import { hasLiveCompletionStatus } from "./github-ruleset-ready.ts";
+import {
+  exchangeAnthropicFederationAdminToken,
+  type AnthropicFederationAdminAuthDeps,
+} from "./anthropic-federation-auth.ts";
 
 export const DeliveryTofuStateSchema = z.object({
   lineage: z.string().min(1),
@@ -176,6 +180,22 @@ async function environment(
   const desired = await desiredStateVariables(stack, stackDirectory, options);
   for (const [key, value] of Object.entries(desired))
     env[`TF_VAR_${key}`] = desiredStateVariableValue(value);
+  if (stack === "anthropic-federation") {
+    const minted = await exchangeAnthropicFederationAdminToken({
+      ...(options.anthropicFederationAuth?.identityTokenFile === undefined
+        ? {}
+        : {
+            config: {
+              identityTokenFile:
+                options.anthropicFederationAuth.identityTokenFile,
+            },
+          }),
+      ...(options.anthropicFederationAuth === undefined
+        ? {}
+        : { deps: options.anthropicFederationAuth }),
+    });
+    env["ANTHROPIC_AUTH_TOKEN"] = minted.accessToken;
+  }
   if (stack === "github") {
     const token = z.string().min(1).parse(env["TF_VAR_github_token"]);
     if (!(await hasLiveCompletionStatus(token)))
@@ -186,7 +206,13 @@ async function environment(
   return env;
 }
 
-export type DeliveryTofuOptions = { directory?: string; desiredState?: string };
+export type DeliveryTofuOptions = {
+  directory?: string;
+  desiredState?: string;
+  anthropicFederationAuth?: AnthropicFederationAdminAuthDeps & {
+    readonly identityTokenFile?: string;
+  };
+};
 
 /**
  * One saved plan, one stack, and native state locking; callers cannot supply

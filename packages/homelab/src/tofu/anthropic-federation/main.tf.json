@@ -10,6 +10,7 @@
           "keys": "${var.anthropic_federation_issuer.jwks_keys_json}",
           "type": "inline"
         },
+        "lifecycle": { "prevent_destroy": true },
         "max_jwt_lifetime_seconds": "${var.anthropic_federation_issuer.max_jwt_lifetime_seconds}",
         "name": "${var.anthropic_federation_issuer.name}"
       }

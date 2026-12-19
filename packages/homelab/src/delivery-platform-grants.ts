@@ -7,6 +7,14 @@ import {
   STATE_CREDENTIALS,
 } from "#scripts/tofu/tofu-stack-manifest.ts";
 
+export const ANTHROPIC_FEDERATION_ADMIN_SERVICE_ACCOUNT =
+  "delivery-anthropic-federation-admin";
+export const ANTHROPIC_FEDERATION_ADMIN_TOKEN_DIR =
+  "/var/run/secrets/anthropic-federation-admin";
+export const ANTHROPIC_FEDERATION_ADMIN_TOKEN_PATH = `${ANTHROPIC_FEDERATION_ADMIN_TOKEN_DIR}/token`;
+export const ANTHROPIC_FEDERATION_AUDIENCE = "https://api.anthropic.com";
+export const ANTHROPIC_FEDERATION_ADMIN_TOKEN_EXPIRATION_SECONDS = 600;
+
 export type DeliveryPlatformGrant = {
   env: string;
   secret: string;
@@ -27,6 +35,13 @@ export const DELIVERY_PLATFORM_ITEMS = {
   "sonarr-api-credentials": { itemId: "ou5byilomqmlx7askklqonyxfi" },
   "openai-tofu-credentials": { itemId: "jkqhgshctzikhed3vwgogtkmuy" },
   "anthropic-tofu-credentials": { itemId: "a3limlclcej76wmf3kftiqex4u" },
+  // ANTHROPIC_ADMIN_API_KEY, TOFU_STATE_ENCRYPTION_PASSPHRASE, dedicated machine
+  // OP_SERVICE_ACCOUNT_TOKEN, and the admin federation identifiers
+  // (ANTHROPIC_ADMIN_ORGANIZATION_ID, ANTHROPIC_ADMIN_FEDERATION_RULE_ID,
+  // ANTHROPIC_ADMIN_SERVICE_ACCOUNT_ID) isolated strictly to anthropic-federation.
+  "anthropic-federation-tofu-credentials": {
+    itemId: "mh4bog6tvxqe6izdn6bxfsjdty",
+  },
   "discord-tofu-credentials": { itemId: "z2tt5eswusadzfsztg4uwr6vay" },
   "cloudflare-tokens-tofu-credentials": {
     itemId: "rzxdklctncniksfcywoypt3fs4",
@@ -58,6 +73,7 @@ const providerSecrets: Readonly<Record<string, Secret>> = {
   cloudflare: "ci-cloudflare-credentials",
   openai: "openai-tofu-credentials",
   anthropic: "anthropic-tofu-credentials",
+  "anthropic-federation": "anthropic-federation-tofu-credentials",
   discord: "discord-tofu-credentials",
   "cloudflare-tokens": "cloudflare-tokens-tofu-credentials",
   dockerhub: "dockerhub-tofu-credentials",
@@ -95,6 +111,11 @@ export function deliveryTofuGrants(rawStack: unknown): DeliveryPlatformGrant[] {
           : stack === "arr" && source === "SONARR_API_KEY"
             ? "sonarr-api-credentials"
             : secret,
+      key: source,
+    })),
+    ...(definition.runnerCredentials ?? []).map((source) => ({
+      env: source,
+      secret,
       key: source,
     })),
     ...Object.values(definition.secretObject?.entries ?? {}).map((source) => {

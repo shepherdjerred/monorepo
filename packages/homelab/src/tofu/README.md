@@ -27,7 +27,7 @@ tofu/
 ├── github/              # Repository settings and branch rulesets
 ├── openai/              # OpenAI projects, users, roles, alerts, and service accounts
 ├── anthropic/           # Anthropic workspaces, members, and imported API-key metadata
-├── anthropic-federation/ # Anthropic workload identity federation (operator-applied)
+├── anthropic-federation/ # Anthropic workload identity federation (staged for Delivery reviewed-plan)
 ├── google/              # Per-workload Gemini API projects and budgets (operator-applied)
 ├── seaweedfs/           # SeaweedFS S3 bucket management (AWS provider, custom endpoint)
 └── tailscale/           # Tailnet ACL policy (deny-by-default access control)
@@ -110,7 +110,7 @@ To add a stack, follow `packages/homelab-cdktn/README.md`.
   - `discord` — one bot token per imported application plus `TOFU_STATE_ENCRYPTION_PASSPHRASE`
   - `openai` — `OPENAI_ADMIN_KEY`, `OPENAI_CERTIFICATE_VALUES_JSON`, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
   - `anthropic` — `ANTHROPIC_ADMIN_API_KEY` and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
-  - `anthropic-federation` — `ANTHROPIC_ADMIN_API_KEY`, an `org:admin` OAuth token as `ANTHROPIC_AUTH_TOKEN`, `OP_ACCOUNT` for the 1Password provider's desktop-app auth, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
+  - `anthropic-federation` — `ANTHROPIC_ADMIN_API_KEY`, dedicated machine `OP_SERVICE_ACCOUNT_TOKEN`, `TOFU_STATE_ENCRYPTION_PASSPHRASE`, and admin federation identifiers (`ANTHROPIC_ADMIN_ORGANIZATION_ID`, `ANTHROPIC_ADMIN_FEDERATION_RULE_ID`, `ANTHROPIC_ADMIN_SERVICE_ACCOUNT_ID`) isolated in `anthropic-federation-tofu-credentials`. Delivery Jobs mount a projected JWT from `delivery-anthropic-federation-admin` at `/var/run/secrets/anthropic-federation-admin/token` (`audience: https://api.anthropic.com`, `expirationSeconds: 600`) and exchange it via RFC 7523 into an in-memory `org:admin` `ANTHROPIC_AUTH_TOKEN` passed only to the `tofu` child process. Local `tofu-stack.ts` runs accept either an explicit `ANTHROPIC_AUTH_TOKEN` (`ant auth login --scope org:admin`) or the projected token file when present.
   - `google` — the operator's Application Default Credentials, `OP_ACCOUNT` for the 1Password provider's desktop-app auth, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`. A plan alone can instead use `google-plan.env`: the viewer-only `tofu-plan-reader` service account key as `GOOGLE_CREDENTIALS` and the read-only `tofu-reader` service account token
   - `cloudflare-tokens` — a bootstrap `CLOUDFLARE_API_TOKEN` and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
 
@@ -488,13 +488,35 @@ workload's organization, rule, service account, and workspace IDs into a
 dedicated 1Password item named by its `onepassword_item_title`, which CDK8s
 syncs into the workload's namespace, so an apply needs no follow-up commit.
 
-The federation admin endpoints accept only an `org:admin` OAuth token, so this
-stack is operator-applied. When changing the account name, release the pod
-identity first, confirm all callers use it, then apply the exact rule. Each
-workspace's `monthly_spend_limit_cents` defines its Claude Console cap. With
-verified spend-limit API access, `anthropic_federation_manage_workspace_spend_limits`
-adopts the cap on the same workspace object. Otherwise set and verify the cap
-in the Console.
+`anthropic-federation` is staged for Delivery `reviewed-plan` mode (kept at
+`operator-only` in `platform-policy.json` during Phase 1 until the ServiceAccount,
+1Password fields, and Claude Console admin federation rule are bootstrapped):
+only `tofu-plan` and `tofu-apply` Jobs for this stack use the dedicated RBAC-less
+`delivery-anthropic-federation-admin` ServiceAccount in `delivery-platform-jobs`
+and mount its projected Anthropic-audience JWT (`600s` TTL) at
+`/var/run/secrets/anthropic-federation-admin/token`. At runtime,
+`delivery-stack.ts` exchanges that JWT via RFC 7523 (`POST /v1/oauth/token`) for
+a short-lived `org:admin` `ANTHROPIC_AUTH_TOKEN` held only in memory for the
+`tofu` child process (never logged, stored in state/plans, or exposed to other
+stacks). The `anthropic_federation_issuer.cluster` resource sets
+`prevent_destroy = true` so an unintended replacement cannot lock out admin
+federation or live workloads sharing `homelab-talos`. When changing a workload's
+account name, release the pod identity first, confirm all callers use it, then
+approve and apply the exact rule. Each workspace's `monthly_spend_limit_cents`
+defines its Claude Console cap. Keep
+`anthropic_federation_manage_workspace_spend_limits` false while early access is
+unconfirmed; run `bun packages/homelab/scripts/tofu/anthropic-spend-limit-probe.ts`
+for a read-only capability check reporting each cap as `api-managed`,
+`manually-verified`, or `unverified`.
+
+If Delivery admin federation is ever broken (for example during an inline JWKS
+signing-key rotation or after revoking the admin federation rule), recover by
+running `tofu-stack.ts anthropic-federation apply` locally with an interactive
+`ant auth login --scope org:admin` `ANTHROPIC_AUTH_TOKEN` and the stack's
+machine `OP_SERVICE_ACCOUNT_TOKEN`. To revoke Delivery's admin authority
+immediately without affecting inference workloads, disable or delete the
+`delivery-anthropic-federation-admin` rule/service account in the Claude Console
+and rotate `OP_SERVICE_ACCOUNT_TOKEN` in `anthropic-federation-tofu-credentials`.
 
 ### Google
 

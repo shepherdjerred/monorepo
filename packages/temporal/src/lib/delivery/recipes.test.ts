@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { TOFU_STACK_POLICIES } from "@shepherdjerred/ops-model/platform-policy.ts";
 import { deliveryTofuGrants } from "homelab/src/delivery-platform-grants.ts";
 import { deliveryJobManifest } from "./job-manifest.ts";
 import {
@@ -51,7 +52,73 @@ describe("reviewed isolated deployment Job recipes", () => {
       secret: "ci-cloudflare-credentials",
       key: "CLOUDFLARE_API_TOKEN",
     });
+    const originalPolicy = TOFU_STACK_POLICIES["anthropic-federation"];
+    TOFU_STACK_POLICIES["anthropic-federation"] = {
+      mode: "reviewed-plan",
+      prerequisites: [],
+    };
+    try {
+      expect(deliveryTofuGrants("anthropic-federation")).toEqual([
+        {
+          env: "SEAWEEDFS_TOFU_STATE_ACCESS_KEY_ID",
+          secret: "ci-seaweedfs-credentials",
+          key: "SEAWEEDFS_TOFU_STATE_ACCESS_KEY_ID",
+        },
+        {
+          env: "SEAWEEDFS_TOFU_STATE_SECRET_ACCESS_KEY",
+          secret: "ci-seaweedfs-credentials",
+          key: "SEAWEEDFS_TOFU_STATE_SECRET_ACCESS_KEY",
+        },
+        {
+          env: "ANTHROPIC_ADMIN_API_KEY",
+          secret: "anthropic-federation-tofu-credentials",
+          key: "ANTHROPIC_ADMIN_API_KEY",
+        },
+        {
+          env: "OP_SERVICE_ACCOUNT_TOKEN",
+          secret: "anthropic-federation-tofu-credentials",
+          key: "OP_SERVICE_ACCOUNT_TOKEN",
+        },
+        {
+          env: "TOFU_STATE_ENCRYPTION_PASSPHRASE",
+          secret: "anthropic-federation-tofu-credentials",
+          key: "TOFU_STATE_ENCRYPTION_PASSPHRASE",
+        },
+        {
+          env: "ANTHROPIC_ADMIN_ORGANIZATION_ID",
+          secret: "anthropic-federation-tofu-credentials",
+          key: "ANTHROPIC_ADMIN_ORGANIZATION_ID",
+        },
+        {
+          env: "ANTHROPIC_ADMIN_FEDERATION_RULE_ID",
+          secret: "anthropic-federation-tofu-credentials",
+          key: "ANTHROPIC_ADMIN_FEDERATION_RULE_ID",
+        },
+        {
+          env: "ANTHROPIC_ADMIN_SERVICE_ACCOUNT_ID",
+          secret: "anthropic-federation-tofu-credentials",
+          key: "ANTHROPIC_ADMIN_SERVICE_ACCOUNT_ID",
+        },
+        {
+          env: "DELIVERY_PLAN_ENCRYPTION_PASSPHRASE",
+          secret: "delivery-plan-encryption",
+          key: "DELIVERY_PLAN_ENCRYPTION_PASSPHRASE",
+        },
+      ]);
+    } finally {
+      TOFU_STACK_POLICIES["anthropic-federation"] = originalPolicy;
+    }
+    expect(
+      deliveryTofuGrants("anthropic").some(
+        (grant) =>
+          grant.env === "OP_SERVICE_ACCOUNT_TOKEN" ||
+          grant.env.startsWith("ANTHROPIC_ADMIN_FEDERATION_") ||
+          grant.env.startsWith("ANTHROPIC_ADMIN_ORGANIZATION_") ||
+          grant.env.startsWith("ANTHROPIC_ADMIN_SERVICE_ACCOUNT_"),
+      ),
+    ).toBe(false);
     for (const stack of [
+      "anthropic-federation",
       "apple",
       "apple-portal",
       "argocd",

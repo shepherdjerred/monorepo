@@ -36,7 +36,12 @@ import {
   type DeliveryJobRequest,
 } from "#shared/delivery-job.ts";
 import { model } from "#lib/k8s-model.ts";
-import { jobGrants } from "./job-grants.ts";
+import {
+  jobGrants,
+  jobIdentityVolumeMounts,
+  jobIdentityVolumes,
+  jobServiceAccountName,
+} from "./job-grants.ts";
 import { PREVIOUS_DELIVERY_JOB_BOOTSTRAPS } from "./previous-job-bootstraps.ts";
 import { deliveryJobNativeAddonEnv } from "./job-swc-env.ts";
 
@@ -85,10 +90,7 @@ export function deliveryJobManifest(raw: DeliveryJobRequest): V1Job {
         metadata: model(V1ObjectMeta, { labels: { app: "delivery-stage" } }),
         spec: model(V1PodSpec, {
           restartPolicy: "Never",
-          serviceAccountName:
-            input.recipe === "platform-recovery"
-              ? "delivery-recovery-inspector"
-              : "delivery-stage",
+          serviceAccountName: jobServiceAccountName(input),
           automountServiceAccountToken: false,
           priorityClassName: "batch-low",
           nodeSelector: { "kubernetes.io/hostname": "liskov" },
@@ -135,7 +137,7 @@ export function deliveryJobManifest(raw: DeliveryJobRequest): V1Job {
                 ],
               }),
             }),
-            ...recoveryVolumes(input),
+            ...jobIdentityVolumes(input),
           ],
           containers: [
             model(V1Container, {
@@ -158,16 +160,7 @@ export function deliveryJobManifest(raw: DeliveryJobRequest): V1Job {
                   mountPath: "/var/run/delivery/docker",
                   readOnly: true,
                 }),
-                ...(input.recipe === "platform-recovery"
-                  ? [
-                      {
-                        name: "kubernetes",
-                        mountPath:
-                          "/var/run/secrets/kubernetes.io/serviceaccount",
-                        readOnly: true,
-                      },
-                    ]
-                  : []),
+                ...jobIdentityVolumeMounts(input),
               ],
               env: [
                 model(V1EnvVar, { name: "HOME", value: "/workspace/home" }),
@@ -253,39 +246,6 @@ export function deliveryJobManifest(raw: DeliveryJobRequest): V1Job {
       }),
     }),
   });
-}
-
-function recoveryVolumes(input: DeliveryJobRequest) {
-  return input.recipe === "platform-recovery"
-    ? [
-        {
-          name: "kubernetes",
-          projected: {
-            sources: [
-              {
-                serviceAccountToken: { path: "token", expirationSeconds: 3600 },
-              },
-              {
-                configMap: {
-                  name: "kube-root-ca.crt",
-                  items: [{ key: "ca.crt", path: "ca.crt" }],
-                },
-              },
-              {
-                downwardAPI: {
-                  items: [
-                    {
-                      path: "namespace",
-                      fieldRef: { fieldPath: "metadata.namespace" },
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        },
-      ]
-    : [];
 }
 
 /** Kubernetes defaults are ignored; every execution-controlling input is compared. */

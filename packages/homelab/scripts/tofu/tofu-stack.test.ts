@@ -1116,6 +1116,7 @@ describe("service-account plan credentials (AI-892)", () => {
         ...new Set([
           ...STATE_SOURCES,
           ...definition.credentials.map(({ source }) => source),
+          ...(definition.runnerCredentials ?? []),
           ...objectSources,
         ]),
       ].toSorted();
@@ -1159,6 +1160,27 @@ describe("service-account plan credentials (AI-892)", () => {
       "seaweedfs",
       "plan",
       "--expect-no-changes",
+    ]);
+    expect(
+      serviceAccountPlanCommand({
+        repoRoot: "/repo",
+        envFilePath: "/tmp/private/stack.env",
+        stack: "anthropic-federation",
+        expectNoChanges: false,
+        bunExecutable: "/usr/local/bin/bun",
+        scriptPath: "/repo/packages/homelab/scripts/tofu/tofu-stack.ts",
+      }),
+    ).toEqual([
+      "/repo/scripts/onepassword/with-service-account.sh",
+      "op",
+      "run",
+      "--env-file",
+      "/tmp/private/stack.env",
+      "--",
+      "/usr/local/bin/bun",
+      "/repo/packages/homelab/scripts/tofu/tofu-stack.ts",
+      "anthropic-federation",
+      "plan",
     ]);
   });
 

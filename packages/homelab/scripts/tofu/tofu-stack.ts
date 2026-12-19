@@ -36,6 +36,7 @@ import {
   type TofuAction,
 } from "./dockerhub-tokens.ts";
 import { runServiceAccountPlan } from "./tofu-service-account.ts";
+import { resolveLocalAnthropicFederationAuthToken } from "./anthropic-federation-auth.ts";
 
 const STACKS_REL = "src/tofu";
 
@@ -273,9 +274,9 @@ function usage(): never {
       "  plan flags: [--service-account] [--expect-no-changes]",
       "    --service-account     Resolve homelab-vault op:// references from deliveryTofuGrants(stack)",
       "                          via scripts/onepassword/with-service-account.sh (automatic and",
-      "                          reviewed-plan stacks; operator-only stacks anthropic-federation,",
-      "                          argocd, asuswrt, backblaze, dockerhub-tokens, google, and",
-      "                          application-secrets require desktop or operator credentials).",
+      "                          reviewed-plan stacks; operator-only stacks argocd, asuswrt,",
+      "                          backblaze, dockerhub-tokens, google, and application-secrets",
+      "                          require desktop or operator credentials).",
       "    --expect-no-changes   Fail with a non-zero exit when tofu plan detects changes (exit 2).",
       "  backblaze and google plan with read-only credentials when OP_SERVICE_ACCOUNT_TOKEN is",
       "  set and OP_ACCOUNT is not (ONEPASSWORD_SERVICE_ACCOUNT=tofu-reader, <stack>-plan.env).",
@@ -358,48 +359,47 @@ export function interpretPlanExit(
   throw new Error(message);
 }
 
-async function runPlanAction(options: {
+async function runStackAction(options: {
   stack: TofuStack;
+  action: "plan" | "apply";
   definition: StackDefinition;
   root: string;
   env: Record<string, string>;
   expectNoChanges: boolean;
 }): Promise<void> {
-  const dataRoot = await temporaryDirectory("tofu-plan", options.env);
-  options.env["TF_DATA_DIR"] = dataRoot;
+  const { stack, action, definition, root, env, expectNoChanges } = options;
+  const dataRoot =
+    action === "plan"
+      ? await temporaryDirectory("tofu-plan", ambientEnvironment())
+      : null;
+  if (dataRoot !== null) env["TF_DATA_DIR"] = dataRoot;
   let localProviderRoot: string | null = null;
   try {
-    if (options.definition.localProvider !== undefined) {
-      localProviderRoot = await prepareLocalProviders(options.env, {
-        sources: [options.definition.localProvider],
+    if (definition.localProvider !== undefined) {
+      localProviderRoot = await prepareLocalProviders(env, {
+        sources: [definition.localProvider],
       });
     }
-    const runOpts = isolatedOptions(options.env, options.root);
-    await run(
-      ["tofu", `-chdir=${STACKS_REL}/${options.stack}`, "init", "-input=false"],
-      runOpts,
-    );
-    const result = await runAllowExit(
-      [
-        "tofu",
-        `-chdir=${STACKS_REL}/${options.stack}`,
-        "plan",
-        "-input=false",
-        "-detailed-exitcode",
-      ],
-      runOpts,
-    );
-    interpretPlanExit(
-      options.stack,
-      options.definition,
-      result,
-      options.expectNoChanges,
-    );
-  } finally {
-    if (localProviderRoot !== null) {
-      await removeTemporaryDirectory(localProviderRoot);
+    const runOpts = isolatedOptions(env, root);
+    const chdir = `-chdir=${STACKS_REL}/${stack}`;
+    await run(["tofu", chdir, "init", "-input=false"], runOpts);
+    if (action === "plan") {
+      const result = await runAllowExit(
+        ["tofu", chdir, "plan", "-input=false", "-detailed-exitcode"],
+        runOpts,
+      );
+      interpretPlanExit(stack, definition, result, expectNoChanges);
+      return;
     }
-    await removeTemporaryDirectory(dataRoot);
+    await run(
+      ["tofu", chdir, "apply", "-auto-approve", "-input=false"],
+      runOpts,
+    );
+    console.log(`--- applied: ${stack}`);
+  } finally {
+    if (localProviderRoot !== null)
+      await removeTemporaryDirectory(localProviderRoot);
+    if (dataRoot !== null) await removeTemporaryDirectory(dataRoot);
   }
 }
 
@@ -448,6 +448,10 @@ async function main(): Promise<void> {
     );
   }
   const env = buildTofuEnvironment(stack, requireEnv, credentials);
+  if (stack === "anthropic-federation") {
+    env["ANTHROPIC_AUTH_TOKEN"] =
+      await resolveLocalAnthropicFederationAuthToken();
+  }
   if (definition.platform !== undefined) {
     await addDesiredStateEnvironment(stackDir, definition.platform, env);
   }
@@ -456,43 +460,14 @@ async function main(): Promise<void> {
       expectNoChanges: flags.expectNoChanges,
     });
   }
-  if (action === "plan") {
-    return runPlanAction({
-      stack,
-      definition,
-      root,
-      env,
-      expectNoChanges: flags.expectNoChanges,
-    });
-  }
-  let localProviderRoot: string | null = null;
-  try {
-    if (definition.localProvider !== undefined) {
-      localProviderRoot = await prepareLocalProviders(env, {
-        sources: [definition.localProvider],
-      });
-    }
-    const options = isolatedOptions(env, root);
-    await run(
-      ["tofu", `-chdir=${STACKS_REL}/${stack}`, "init", "-input=false"],
-      options,
-    );
-    await run(
-      [
-        "tofu",
-        `-chdir=${STACKS_REL}/${stack}`,
-        "apply",
-        "-auto-approve",
-        "-input=false",
-      ],
-      options,
-    );
-    console.log(`--- applied: ${stack}`);
-  } finally {
-    if (localProviderRoot !== null) {
-      await removeTemporaryDirectory(localProviderRoot);
-    }
-  }
+  return runStackAction({
+    stack,
+    action,
+    definition,
+    root,
+    env,
+    expectNoChanges: flags.expectNoChanges,
+  });
 }
 
 if (import.meta.main) await runMain(main);
