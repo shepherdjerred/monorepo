@@ -968,6 +968,12 @@ scopes `read` and `attest`) is an entry of `DELIVERY_MACHINE_CREDENTIALS`.
 A deployment of a self-hosted service (`delivery`, `delivery-control-plane`,
 `temporal`, `argocd`) first acquires the global dispatch barrier: new claims
 stop and queues drain before the effect ([D8](docs/model.md#412-deployment)).
+The drain does not wait on a deployment parked at a gate that may wait
+indefinitely and changes nothing meanwhile: a saved plan awaiting its human
+decision, an operator-run awaiting attestation, or a `players-offline` or
+`stream-idle` gate whose stage is its only running one. While the barrier is
+held, such a plan's `step-apply` and such a gate's settlement answer `BUSY`,
+so the gate keeps waiting and passes once the self-hosted release finishes.
 A deployment is never owned by a different executor identity (D7). After
 applying, its executor calls `POST /deployments/:id/handoff`, leaving it owned
 with a handoff marker and a frozen lease. Its one successor Workflow,

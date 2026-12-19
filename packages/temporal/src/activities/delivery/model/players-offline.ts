@@ -5,7 +5,7 @@ import {
   kubectl,
   type Command,
 } from "#activities/homelab/mining-reset-kubectl.ts";
-import { recordStage, stageOf } from "./stages.ts";
+import { recordStage, settleGate, stageOf } from "./stages.ts";
 
 /** The TSMC server the gate holds; the reviewed target is fixed. */
 const POD = "minecraft-tsmc-0";
@@ -192,7 +192,7 @@ export async function runPlayersOfflineStep(
     return await wait(
       `waiting for ${String(reading.online)} player(s) to leave`,
     );
-  await effects.record(current, key, "succeeded", {
+  return await settleGate(effects.record, current, key, {
     operationId,
     evidence: [
       {
@@ -202,5 +202,4 @@ export async function runPlayersOfflineStep(
       },
     ],
   });
-  return { waiting: false };
 }

@@ -37,7 +37,9 @@ import {
 } from "#infrastructure/platform/lifecycle.ts";
 import { requireNoContentBarrier } from "#infrastructure/content-recovery/ownership.ts";
 import {
+  admitExternalConditionExit,
   defersPlatformLockToApply,
+  leavesExternalCondition,
   requireNoSelfHostedBarrierHolder,
 } from "#infrastructure/execution/admission.ts";
 import { validateControlPlaneSuccess } from "#infrastructure/control-plane/lifecycle.ts";
@@ -89,6 +91,11 @@ function refuseReservedStage(key: string) {
     );
 }
 
+/** Stage writes that admission arbitrates under `delivery:claim` (AI-907, D8). */
+function admitsUnderClaim(input: { key: string; status: string }) {
+  return input.key === APPLY_STEP_KEY || leavesExternalCondition(input);
+}
+
 async function acquireDeferredApplyLock(
   tx: Transaction,
   row: { id: string; pipelineRevisionId: string },
@@ -127,7 +134,7 @@ export async function stage(
   refuseReservedStage(input.key);
   const leaseSeconds = await this.policy.leaseSeconds();
   return this.database.$transaction(async (tx) => {
-    if (input.key === APPLY_STEP_KEY) await lock(tx, "delivery:claim");
+    if (admitsUnderClaim(input)) await lock(tx, "delivery:claim");
     const row = await runningDeployment(
       tx,
       deploymentId,
@@ -157,7 +164,7 @@ export async function recordStageIn(
   input: StageInput,
   { actor, leaseSeconds }: { actor: Principal; leaseSeconds: number | null },
 ) {
-  if (input.key === APPLY_STEP_KEY) await lock(tx, "delivery:claim");
+  if (admitsUnderClaim(input)) await lock(tx, "delivery:claim");
   const row = await runningDeployment(
     tx,
     deploymentId,
@@ -183,6 +190,7 @@ export async function recordStageIn(
   )
     throw new DeliveryError("CONFLICT", "Completed stage cannot be rewritten");
   await acquireDeferredApplyLock(tx, row, existing, input);
+  await admitExternalConditionExit(tx, row, existing, input);
   const { evidence: items, ...data } = input;
   // A preservation attempt's evidence is append-only for a Minecraft
   // upgrade, whether a v1 pipeline or a model recipe's verified-restore

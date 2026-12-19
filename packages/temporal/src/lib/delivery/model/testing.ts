@@ -1,4 +1,5 @@
 import { gzipSync } from "node:zlib";
+import { ApplicationFailure } from "@temporalio/common";
 import {
   DeploymentDetailSchema,
   EvidenceInputSchema,
@@ -33,6 +34,22 @@ export function stageRecorder(calls: string[]) {
         .filter((part) => part !== "")
         .join(" | "),
     );
+  };
+}
+
+/**
+ * `stageRecorder` while a self-hosted release holds the dispatch barrier: the
+ * server refuses a gate's settlement with BUSY (D8), which is not recorded.
+ */
+export function barrierHeldRecorder(calls: string[]) {
+  const record = stageRecorder(calls);
+  return async (...args: Parameters<typeof record>) => {
+    if (args[2] === "succeeded")
+      throw ApplicationFailure.nonRetryable(
+        "Delivery API deployments/deployment%2F1/stages returned HTTP 409 BUSY: Self-hosted deployment d8 of delivery/prod holds the dispatch barrier",
+        "DeliveryApi:BUSY",
+      );
+    await record(...args);
   };
 }
 

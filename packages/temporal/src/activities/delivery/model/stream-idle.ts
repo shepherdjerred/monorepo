@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { DeploymentDetail } from "@shepherdjerred/delivery/contract";
 import { deliveryOperationId } from "#lib/delivery/selection.ts";
-import { recordStage, stageOf } from "./stages.ts";
+import { recordStage, settleGate, stageOf } from "./stages.ts";
 
 /**
  * Streambot's metrics Service; the reviewed target is fixed, and the Delivery
@@ -146,8 +146,8 @@ export async function runStreamIdleStep(
     );
   const limit = formatMinutes(holdLimitMinutes);
   const reading = await effects.busy();
-  const succeed = async (summary: Record<string, unknown>, message: string) => {
-    await effects.record(current, key, "succeeded", {
+  const succeed = async (summary: Record<string, unknown>, message: string) =>
+    await settleGate(effects.record, current, key, {
       operationId,
       message: `${key}: ${message}`,
       evidence: [
@@ -158,8 +158,6 @@ export async function runStreamIdleStep(
         },
       ],
     });
-    return { waiting: false };
-  };
   if (reading.kind === "absent")
     return await succeed(
       { streambot: "absent", reason: reading.reason, active: 0 },

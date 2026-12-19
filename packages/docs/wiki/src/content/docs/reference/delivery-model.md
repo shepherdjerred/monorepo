@@ -78,7 +78,10 @@ A `kubernetes-application` recipe can hold its sync behind read-only gate
 steps, at most one of each kind, placed before `sync`. A gate that passes
 records `runtime` evidence; otherwise its running stage names why, and the
 executor checks again each minute. Cancelling the held deployment is the
-escape hatch: it ends at the gate's next check, before any sync. Defined in
+escape hatch: it ends at the gate's next check, before any sync. A held gate
+does not hold a self-hosted release's drain ([D8](packages/delivery/docs/model.md#412-deployment));
+while that release holds the dispatch barrier, a gate that would pass keeps
+waiting until the barrier is released. Defined in
 the [recipe contract](packages/delivery/src/shared/model/recipe-contract.ts)
 and the catalog's `PLAYER_GATED_ENVIRONMENTS` and `STREAM_GATED_ENVIRONMENTS`.
 

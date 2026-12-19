@@ -35,6 +35,31 @@ export function attestationStageKey(stage: string): string {
 }
 
 /**
+ * Read-only gate steps that park a release on an external condition before
+ * its restarting sync: nobody connected, no stream playing. While one runs,
+ * the executor only re-reads that condition, which may hold indefinitely.
+ */
+export const EXTERNAL_CONDITION_STEP_KINDS = [
+  "players-offline",
+  "stream-idle",
+] as const;
+
+/** The gates' top-level stage keys, `step-<kind>`. */
+export const EXTERNAL_CONDITION_STEP_KEYS = EXTERNAL_CONDITION_STEP_KINDS.map(
+  (kind) => stepStageKey("step", kind),
+);
+
+const EXTERNAL_CONDITION_STAGE_KEY = new RegExp(
+  `^(?:sub[1-9]\\d*-)?(?:${EXTERNAL_CONDITION_STEP_KEYS.join("|")})$`,
+  "u",
+);
+
+/** Whether a stage is an external-condition gate's, at the top level or in a compound sub-recipe. */
+export function isExternalConditionStageKey(key: string): boolean {
+  return EXTERNAL_CONDITION_STAGE_KEY.test(key);
+}
+
+/**
  * Pure mirror of `AWAITING_HUMAN_GATE`: a running deployment parked solely on
  * a human saved-plan decision or an operator-run attestation gate, with no
  * active in-cluster step running.

@@ -10,6 +10,7 @@ import {
   AdmissionSnapshotSchema,
 } from "#shared/model/admission-contract.ts";
 import { RecipeDefinitionSchema } from "#shared/model/recipe-contract.ts";
+import { isExternalConditionStageKey } from "#shared/model/stage-keys.ts";
 import {
   recipeInstances,
   recipeRunners,
@@ -336,4 +337,31 @@ export async function requireNoSelfHostedBarrierHolder(
       "BUSY",
       `Self-hosted deployment ${holder.id} of ${holder.environmentId} holds the dispatch barrier`,
     );
+}
+
+/**
+ * Settling a read-only external-condition gate lets its deployment go on to
+ * change its target. A deployment parked at such a gate does not hold a
+ * self-hosted release's drain (D8), so the gate settles only under
+ * `delivery:claim` while no self-hosted deployment holds the dispatch
+ * barrier; on BUSY the executor keeps waiting at the gate.
+ */
+export function leavesExternalCondition(input: {
+  key: string;
+  status: string;
+}) {
+  return input.status === "succeeded" && isExternalConditionStageKey(input.key);
+}
+
+/** Refuses an external-condition gate's settlement under the dispatch barrier (D8). */
+export async function admitExternalConditionExit(
+  tx: Transaction,
+  row: { id: string },
+  existing: { status: string } | null,
+  input: { key: string; status: string },
+) {
+  // A replay of the settlement it already recorded changes nothing.
+  if (!leavesExternalCondition(input) || existing?.status === "succeeded")
+    return;
+  await requireNoSelfHostedBarrierHolder(tx, row.id);
 }

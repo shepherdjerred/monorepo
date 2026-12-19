@@ -13,7 +13,11 @@ import {
   RecipeDefinitionSchema,
 } from "#shared/model/recipe-contract.ts";
 import type { KubernetesStep } from "#shared/model/recipe-steps.ts";
-import { stepStageKey, subRecipeStageKey } from "#shared/model/stage-keys.ts";
+import {
+  EXTERNAL_CONDITION_STEP_KINDS,
+  stepStageKey,
+  subRecipeStageKey,
+} from "#shared/model/stage-keys.ts";
 import type { StoredRecipeDefinition } from "#shared/model/record-contract.ts";
 import { DeliveryError } from "#domain/error.ts";
 import type { DeploymentDetail, EvidenceInput } from "#shared/contract.ts";
@@ -89,10 +93,9 @@ function requireSettled(
 }
 
 /** Pre-sync Application steps that read live state without mutating external targets. */
-const READ_ONLY_PRE_SYNC_STEPS: ReadonlySet<KubernetesStep["kind"]> = new Set([
-  "players-offline",
-  "stream-idle",
-]);
+const READ_ONLY_PRE_SYNC_STEPS: ReadonlySet<KubernetesStep["kind"]> = new Set(
+  EXTERNAL_CONDITION_STEP_KINDS,
+);
 
 function modelSyncTarget(
   recipe: Extract<RecipeDefinition, { kind: "kubernetes-application" }>,

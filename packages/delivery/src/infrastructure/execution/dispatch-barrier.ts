@@ -6,6 +6,7 @@ import {
 } from "#infrastructure/delivery-data.ts";
 import { PLATFORM_LOCK } from "#infrastructure/delivery-records.ts";
 import { staleSource } from "#infrastructure/selection/selection.ts";
+import { AWAITING_EXTERNAL_CONDITION } from "#infrastructure/selection/external-condition.ts";
 import { AWAITING_HUMAN_GATE } from "#infrastructure/selection/views.ts";
 import {
   admissionDefinition,
@@ -308,12 +309,16 @@ export async function requireDispatchBarrier(
     );
   }
 
-  // Human-gated running deployments have no active in-cluster step (AI-572).
+  // A deployment parked on a human gate (AI-572) or a read-only
+  // external-condition gate has no active step and may wait indefinitely.
+  // While a self-hosted deployment holds the barrier, a saved plan's apply
+  // and an external-condition gate's settlement both answer BUSY
+  // (`recordStageIn`), so neither goes on to change anything under it.
   const blockers = await tx.deployment.findMany({
     where: {
       id: { not: row.id },
       status: "running",
-      NOT: AWAITING_HUMAN_GATE,
+      NOT: { OR: [AWAITING_HUMAN_GATE, AWAITING_EXTERNAL_CONDITION] },
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: { id: true, environmentId: true },

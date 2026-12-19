@@ -1,4 +1,5 @@
 import { Context } from "@temporalio/activity";
+import { ApplicationFailure } from "@temporalio/common";
 import { z } from "zod";
 import {
   DeploymentDetailSchema,
@@ -66,6 +67,37 @@ export async function recordStage(
       },
     ),
   );
+}
+
+/**
+ * Settles a read-only gate that held a release on an external condition
+ * (`players-offline`, `stream-idle`). A deployment parked at such a gate does
+ * not hold a self-hosted release's drain, so while a self-hosted release
+ * holds the dispatch barrier the server refuses the settlement with BUSY
+ * (D8). The gate then says why it still holds and keeps waiting; a later
+ * tick reads the condition again and settles once the barrier is released.
+ */
+export async function settleGate(
+  record: typeof recordStage,
+  current: DeploymentDetail,
+  key: string,
+  receipt: { operationId: string; evidence: EvidenceInput[]; message?: string },
+): Promise<{ waiting: boolean }> {
+  try {
+    await record(current, key, "succeeded", receipt);
+    return { waiting: false };
+  } catch (error) {
+    if (
+      !(error instanceof ApplicationFailure) ||
+      error.type !== "DeliveryApi:BUSY"
+    )
+      throw error;
+  }
+  await record(current, key, "running", {
+    operationId: receipt.operationId,
+    message: `${key}: clear; held while a self-hosted release holds the dispatch barrier`,
+  });
+  return { waiting: true };
 }
 
 /** The executor names itself with its Workflow execution (D7). */

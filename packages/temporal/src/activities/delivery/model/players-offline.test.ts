@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   artifact,
+  barrierHeldRecorder,
   detail,
   recipe,
   stageRecorder,
@@ -94,6 +95,23 @@ describe("players-offline step", () => {
       `record ${KEY} running`,
       "pods",
       `record ${KEY} succeeded | {"adapter":"players-offline","server":"asleep","online":0}`,
+    ]);
+  });
+
+  test("an empty server keeps the gate waiting while a self-hosted release holds the dispatch barrier (D8)", async () => {
+    const run = effects([pod(true)], EMPTY);
+    run.effects.record = barrierHeldRecorder(run.calls);
+    expect(
+      await runPlayersOfflineStep(
+        current([{ key: KEY, status: "running" }]),
+        KEY,
+        run.effects,
+      ),
+    ).toEqual({ waiting: true });
+    expect(run.calls).toEqual([
+      "pods",
+      "exec -n minecraft-tsmc minecraft-tsmc-0 -c minecraft-tsmc -- rcon-cli minecraft:list",
+      `record ${KEY} running | ${KEY}: clear; held while a self-hosted release holds the dispatch barrier`,
     ]);
   });
 

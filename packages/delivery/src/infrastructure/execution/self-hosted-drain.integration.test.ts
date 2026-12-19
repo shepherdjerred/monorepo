@@ -4,6 +4,7 @@ import { RecipeDefinitionSchema } from "#shared/model/recipe-contract.ts";
 import { deliveryWorkflowId } from "#shared/contract.ts";
 import { useDeliveryFixture } from "#testing/delivery-fixture.ts";
 import {
+  arcadeCompoundRecipe,
   arcadePipeline,
   arcadeRegistration,
   publishCiRunner,
@@ -359,6 +360,221 @@ test("an inadmissible queued self-hosted deployment does not block the prerequis
   // Because selfHosted is waiting on prereq-svc/prod, drain mode does not block prereq-svc/prod.
   const claimedPrereq = await context.delivery.claim(prereq.id, testExecutor);
   expect(claimedPrereq.deployment.status).toBe("running");
+});
+
+/** Records one executor stage of a claimed deployment. */
+async function recordGateStage(
+  deploymentId: string,
+  key: string,
+  status: "running" | "succeeded",
+  message = `${key}: ${status}`,
+) {
+  return context.delivery.stage(
+    deploymentId,
+    {
+      key,
+      status,
+      operationId: `${deploymentId}:${key}`,
+      message,
+      evidence: [],
+    },
+    testExecutor,
+  );
+}
+
+/**
+ * arcade/prod shaped like minecraft/tsmc: a compound whose second sub-recipe
+ * leads with a players-offline gate. The first sub-recipe has already synced,
+ * and the gate is running while players stay connected.
+ */
+async function parkAtPlayersOffline() {
+  const compound = arcadeCompoundRecipe();
+  const [companion, server] = compound.subRecipes;
+  const serverRecipe = server?.definition;
+  if (serverRecipe?.kind !== "kubernetes-application")
+    throw new Error("Expected a Kubernetes sub-recipe");
+  const definition = RecipeDefinitionSchema.parse({
+    ...compound,
+    subRecipes: [
+      companion,
+      {
+        ...server,
+        definition: {
+          ...serverRecipe,
+          steps: [
+            {
+              kind: "players-offline",
+              instance: "application:arcade-server",
+            },
+            ...serverRecipe.steps,
+          ],
+        },
+      },
+    ],
+  });
+  const db = context.cluster.database;
+  await db.pipeline.create({ data: { id: "arcade/gated", definition } });
+  await db.environment.update({
+    where: { id: "arcade/prod" },
+    data: { pipelineRevisionId: "arcade/gated", automatic: false },
+  });
+  const deployment = await requestOnProd(context, "deploy");
+  await context.delivery.claim(deployment.id, testExecutor);
+  for (const key of ["sub1-step-apply-safety", "sub1-step-sync"])
+    await recordGateStage(deployment.id, key, "succeeded");
+  await recordGateStage(
+    deployment.id,
+    "sub2-step-players-offline",
+    "running",
+    "sub2-step-players-offline: waiting for 2 player(s) to leave",
+  );
+  return deployment;
+}
+
+/** A claimed streambot/prod deployment whose leading stream-idle gate is running. */
+async function parkAtStreamIdle() {
+  const app = await registerNamedApp("streambot", "media", {
+    pipelineNumber: 97,
+    recipeOverride: (base) => {
+      if (base.kind !== "kubernetes-application")
+        throw new Error("Expected a Kubernetes recipe");
+      return {
+        ...base,
+        steps: [
+          {
+            kind: "stream-idle",
+            instance: "application:media",
+            holdLimitMinutes: 180,
+          },
+          ...base.steps,
+        ],
+      };
+    },
+  });
+  const deployment = await queueOrdinaryDeploy(
+    "streambot",
+    app.envId,
+    app.set.id,
+  );
+  await context.delivery.claim(deployment.id, testExecutor);
+  await recordGateStage(deployment.id, "step-stream-idle", "running");
+  return deployment;
+}
+
+async function queueSelfHosted(serviceId: string, pipelineNumber: number) {
+  const env = await registerNamedApp(serviceId, serviceId, { pipelineNumber });
+  return context.delivery.createDeployment(
+    {
+      requestId: `self-hosted/${serviceId}`,
+      environmentId: env.envId,
+      versionSetRevisionId: env.set.id,
+      expectedGeneration: 0,
+      kind: "deploy",
+    },
+    testOperator,
+  );
+}
+
+const holdsBarrier = {
+  code: "BUSY",
+  message: expect.stringMatching(/holds the dispatch barrier/u),
+};
+
+test("a deployment parked at an external-condition gate does not hold the self-hosted drain, and its gate cannot settle while the barrier is held (D8)", async () => {
+  await publishCiRunner(context.delivery);
+  const players = await parkAtPlayersOffline();
+  const stream = await parkAtStreamIdle();
+  const selfHosted = await queueSelfHosted("delivery-control-plane", 98);
+
+  // Both gates only re-read their condition, so the self-hosted release
+  // claims at once instead of draining behind them.
+  await expect(
+    context.delivery.claim(selfHosted.id, testExecutor),
+  ).resolves.toMatchObject({
+    deployment: { id: selfHosted.id, status: "running" },
+  });
+
+  // The gates keep waiting, and renew their leases, under the barrier ...
+  await expect(
+    recordGateStage(
+      players.id,
+      "sub2-step-players-offline",
+      "running",
+      "sub2-step-players-offline: waiting for 1 player(s) to leave",
+    ),
+  ).resolves.toMatchObject({ status: "running" });
+  // ... but neither settles and goes on to sync while it is held.
+  await expect(
+    recordGateStage(players.id, "sub2-step-players-offline", "succeeded"),
+  ).rejects.toMatchObject(holdsBarrier);
+  await expect(
+    recordGateStage(stream.id, "step-stream-idle", "succeeded"),
+  ).rejects.toMatchObject(holdsBarrier);
+  const db = context.cluster.database;
+  expect(
+    await db.stage.findMany({
+      where: {
+        deploymentId: { in: [players.id, stream.id] },
+        key: { in: ["sub2-step-players-offline", "step-stream-idle"] },
+      },
+      select: { key: true, status: true },
+      orderBy: { key: "asc" },
+    }),
+  ).toEqual([
+    { key: "step-stream-idle", status: "running" },
+    { key: "sub2-step-players-offline", status: "running" },
+  ]);
+
+  await succeedNamed(selfHosted);
+  await expect(
+    recordGateStage(players.id, "sub2-step-players-offline", "succeeded"),
+  ).resolves.toMatchObject({ status: "succeeded" });
+  await expect(
+    recordGateStage(stream.id, "step-stream-idle", "succeeded"),
+  ).resolves.toMatchObject({ status: "succeeded" });
+  // A replayed settlement stays idempotent whoever holds the barrier.
+  const next = await queueSelfHosted("temporal", 99);
+  await expect(
+    recordGateStage(players.id, "sub2-step-players-offline", "succeeded"),
+  ).resolves.toMatchObject({ status: "succeeded" });
+  // Past its gate, the deployment is ordinary running work the drain waits on.
+  await expect(
+    context.delivery.claim(next.id, testExecutor),
+  ).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringContaining(players.id),
+  });
+});
+
+test("only a deployment whose sole running stage is an external-condition gate is exempt from the self-hosted drain (D8)", async () => {
+  await publishCiRunner(context.delivery);
+  const players = await parkAtPlayersOffline();
+  // A suite named after a gate is still an in-cluster test stage.
+  const suite = await queueNamedApp("lookalike", 100);
+  await context.delivery.claim(suite.id, testExecutor);
+  await recordGateStage(suite.id, "sub2-test-step-players-offline", "running");
+  const selfHosted = await queueSelfHosted("argocd", 101);
+  await expect(
+    context.delivery.claim(selfHosted.id, testExecutor),
+  ).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.not.stringContaining(players.id),
+  });
+  await expect(
+    context.delivery.claim(selfHosted.id, testExecutor),
+  ).rejects.toMatchObject({
+    message: expect.stringContaining(suite.id),
+  });
+  await succeedNamed(suite);
+
+  // A gate running beside another step is not parked.
+  await recordGateStage(players.id, "sub2-step-apply-safety", "running");
+  await expect(
+    context.delivery.claim(selfHosted.id, testExecutor),
+  ).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringContaining(players.id),
+  });
 });
 
 async function queueOrdinaryDeploy(

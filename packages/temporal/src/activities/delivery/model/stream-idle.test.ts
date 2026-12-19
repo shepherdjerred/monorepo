@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   artifact,
+  barrierHeldRecorder,
   detail,
   recipe,
   stageRecorder,
@@ -42,7 +43,11 @@ const running = () => current([{ key: KEY, status: "running" }]);
 /** Runs the gate against one `/busy` reading at a moment after the stage started. */
 async function gate(
   reading: BusyReading,
-  options: { at?: number; detail?: ReturnType<typeof current> } = {},
+  options: {
+    at?: number;
+    detail?: ReturnType<typeof current>;
+    barrierHeld?: boolean;
+  } = {},
 ) {
   const calls: string[] = [];
   const result = await runStreamIdleStep(
@@ -50,7 +55,10 @@ async function gate(
     KEY,
     HOLD_LIMIT,
     {
-      record: stageRecorder(calls),
+      record:
+        options.barrierHeld === true
+          ? barrierHeldRecorder(calls)
+          : stageRecorder(calls),
       busy: async () => {
         calls.push("busy");
         return reading;
@@ -146,6 +154,25 @@ describe("stream-idle gate", () => {
         { at: minutes(200) },
       ),
     ).toMatchObject({ result: { waiting: false } });
+  });
+
+  test("an idle or capped gate keeps waiting while a self-hosted release holds the dispatch barrier (D8)", async () => {
+    const held = {
+      result: { waiting: true },
+      calls: [
+        "busy",
+        `record ${KEY} running | ${KEY}: clear; held while a self-hosted release holds the dispatch barrier`,
+      ],
+    };
+    expect(
+      await gate({ kind: "answered", active: 0 }, { barrierHeld: true }),
+    ).toEqual(held);
+    expect(
+      await gate(
+        { kind: "answered", active: 1 },
+        { at: minutes(200), barrierHeld: true },
+      ),
+    ).toEqual(held);
   });
 
   test("a running stage with no recorded start breaks the contract", async () => {

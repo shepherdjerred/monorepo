@@ -572,7 +572,11 @@ which releases them (D11).
 - D8. A deployment of a `self-hosted` service acquires a global dispatch
   barrier before effects: no other deployment is claimed while the barrier
   is held, running deployments finish first (a recovery-required deployment
-  of another, non-self-hosted service does not hold it), and the
+  of another, non-self-hosted service does not hold it; nor does one parked
+  at a gate that changes nothing while it waits: a saved plan awaiting its
+  decision, an operator-run awaiting attestation, or a read-only
+  `players-offline` or `stream-idle` gate. A saved plan's apply and a
+  read-only gate's settlement wait while the barrier is held), and the
   deployment's evidence source is
   frozen before applying. After applying, the outgoing executor leaves the
   deployment `owned` with a `handoff` marker and a frozen lease that does
