@@ -11,6 +11,7 @@ import {
   readRedditReplyReservations,
   type RedditReplyRecord,
 } from "#activities/promotion/reddit-outreach/ledger.ts";
+import { readRedditAccountHoldDetail } from "#activities/promotion/reddit-outreach/account-hold.ts";
 import { readRedditPromotionAccount } from "#activities/promotion/reddit-outreach/ownership.ts";
 import {
   readRedditSweep,
@@ -27,6 +28,22 @@ type ReplyObservations = {
   verifiedReceipts: string[];
   unresolvedReplies: number;
 };
+
+async function projectAccountOverview(
+  store: PromotionStore,
+  account: Awaited<ReturnType<typeof readRedditPromotionAccount>>,
+  now: number,
+) {
+  const activeCooldown =
+    account.retryAt !== null && Date.parse(account.retryAt) > now;
+  const detail = await readRedditAccountHoldDetail(store, account);
+  return {
+    hold: account.hold,
+    retryAt: activeCooldown ? account.retryAt : null,
+    since: account.hold === null ? null : account.lastFailureAt,
+    detail,
+  };
+}
 
 export async function readRedditOutreachOverview(
   store: PromotionStore,
@@ -59,11 +76,11 @@ export async function readRedditOutreachOverview(
       .filter((audit) => !audit.preview)
       .map((audit) => [audit.occurrenceId, audit]),
   );
-  const { replyRecords, unauditedReplyRuns } = await readReservationClaims(
-    store,
-    reservations.flat(),
-    audits,
-  );
+  const [accountStatus, { replyRecords, unauditedReplyRuns }] =
+    await Promise.all([
+      projectAccountOverview(store, account, now),
+      readReservationClaims(store, reservations.flat(), audits),
+    ]);
   const native = await readSchedule(
     yesterday,
     new Set(audits.keys()),
@@ -143,13 +160,7 @@ export async function readRedditOutreachOverview(
         ? "enabled"
         : "disabled"
       : "unavailable",
-    account: {
-      hold: account.hold,
-      retryAt:
-        account.retryAt !== null && Date.parse(account.retryAt) > now
-          ? account.retryAt
-          : null,
-    },
+    account: accountStatus,
     today: {
       day,
       inspected: completedToday.reduce(

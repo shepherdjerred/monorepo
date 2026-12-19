@@ -1,21 +1,12 @@
+import {
+  RedditAccountHoldSignalSchema,
+  type RedditAccountHoldDetail,
+  type RedditAccountHoldSignal,
+} from "@shepherdjerred/ops-model/promotion/reddit-outreach.ts";
 import { z } from "zod/v4";
 import { promotionPublicUrl } from "#activities/promotion/redaction.ts";
 import type { RedditAccountFailureDetail } from "#activities/promotion/access/browser-profile.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
-
-const RedditAccountHoldSignalSchema = z.enum([
-  "site-challenge",
-  "visible-recaptcha",
-  "logged-out",
-  "wrong-account",
-]);
-type RedditAccountHoldSignal = z.infer<typeof RedditAccountHoldSignalSchema>;
-type RedditAccountHoldDetail = {
-  source: string;
-  url: string | null;
-  signal: RedditAccountHoldSignal;
-  message: string;
-};
 
 const HOLD_DETAIL_KEY = "reddit-outreach/account-hold-detail.json";
 const SESSION_RECHECK_KEY = "reddit-outreach/session-recheck-at.json";
