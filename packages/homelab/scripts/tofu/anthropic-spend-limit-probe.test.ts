@@ -96,7 +96,10 @@ test("classifies caps as api-managed, manually-verified, or unverified when the 
               scope: { type: "organization" },
             },
             {
-              amount: "2500",
+              amount:
+                anthropicDesired.anthropic_workspace_spend_limits[
+                  "hermes-monthly"
+                ].amount,
               period: "monthly",
               scope: { type: "workspace", workspace_id: "wrkspc_hermes" },
             },
