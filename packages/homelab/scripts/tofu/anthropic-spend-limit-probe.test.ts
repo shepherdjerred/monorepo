@@ -133,10 +133,10 @@ test("classifies caps as api-managed, manually-verified, or unverified when the 
   expect(report.apiCapability).toBe("available");
   expect(report.apiHttpStatus).toBe(200);
   expect(report.summary).toEqual({
-    total: 5,
+    total: 6,
     apiManaged: 2,
     manuallyVerified: 1,
-    unverified: 2,
+    unverified: 3,
   });
   const byKey = new Map(
     report.caps.map((entry) => [`${entry.stack}:${entry.key}`, entry]),
@@ -153,6 +153,8 @@ test("classifies caps as api-managed, manually-verified, or unverified when the 
     reason: "api-matches-console-cap-tofu-flag-disabled",
     tofuManaged: false,
   });
+  // The gateway workspace is declared but absent from the fixture's listing.
+  expect(byKey.get("anthropic:llm-gateway-monthly")?.status).toBe("unverified");
   expect(byKey.get("anthropic-federation:prod")).toMatchObject({
     status: "unverified",
     reason: "limit-not-found",
