@@ -47,6 +47,15 @@ export function createVoiceDecisionsRuntime(
   });
 }
 
+/** The shared production runtime for an access, or none when OpenAI is not configured. */
+export function voiceDecisionsRuntimeFor(
+  access: VoiceOpenAiAccess | undefined,
+): LlmRuntime | undefined {
+  return access === undefined
+    ? undefined
+    : getOrCreateVoiceDecisionsRuntime({ access });
+}
+
 export function getOrCreateVoiceDecisionsRuntime(
   options: CreateVoiceDecisionsRuntimeOptions,
 ): LlmRuntime {

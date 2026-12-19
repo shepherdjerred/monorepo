@@ -5,7 +5,10 @@ import {
   OpenAiSyntheticTtsClient,
 } from "@shepherdjerred/streambot/voice/corpus-generator.ts";
 import { resolveVoiceWakePhrase } from "@shepherdjerred/streambot/voice/corpus-phrases.ts";
-import { requireVoiceOpenAiAccessFromEnv } from "@shepherdjerred/streambot/voice/openai-access.ts";
+import {
+  openAiSdkOptions,
+  requireVoiceOpenAiAccessFromEnv,
+} from "@shepherdjerred/streambot/voice/openai-access.ts";
 
 const { values } = parseArgs({
   args: Bun.argv.slice(2),
@@ -33,7 +36,7 @@ say voice plus ffmpeg.
 }
 
 const phrase = resolveVoiceWakePhrase(values.phrase);
-const openAi = requireVoiceOpenAiAccessFromEnv();
+const openAi = openAiSdkOptions(requireVoiceOpenAiAccessFromEnv());
 const manifest = await generateVoiceCorpus({
   refresh: values.refresh,
   spec: phrase.spec,

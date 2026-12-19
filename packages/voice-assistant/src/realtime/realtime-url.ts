@@ -1,3 +1,13 @@
+/** `session.connect` options; `url` is present only when the caller configured one. */
+export function realtimeConnectOptions(
+  apiKey: string,
+  options: { readonly model: string; readonly url?: string | undefined },
+): { apiKey: string; model: string; url?: string } {
+  return options.url === undefined
+    ? { apiKey, model: options.model }
+    : { apiKey, model: options.model, url: options.url };
+}
+
 /**
  * The Realtime WebSocket URL behind an OpenAI-compatible HTTP base.
  *

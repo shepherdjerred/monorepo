@@ -1,4 +1,3 @@
-import type { VoiceOpenAiAccess } from "@shepherdjerred/streambot/voice/openai-access.ts";
 import type { LlmRuntime } from "@shepherdjerred/llm-runtime";
 import type { MediaHistoryStore } from "@shepherdjerred/streambot/history/media-history.ts";
 import type {
@@ -59,8 +58,7 @@ export type RadioCuratorDeps = {
   ) => Promise<readonly YtdlpSearchResult[]>;
   readonly ytDlpPath?: string | undefined;
   readonly runMixSubprocess?: typeof runSubprocess | undefined;
-  /** OpenAI access for the LLM suggestions; absent disables them. */
-  readonly openAi?: VoiceOpenAiAccess | undefined;
+  readonly openAi?: Parameters<typeof suggestRadioTracks>[0]["openAi"];
   readonly llmRuntime?: LlmRuntime | undefined;
   readonly random?: (() => number) | undefined;
 };

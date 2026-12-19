@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { openAiRealtimeUrl } from "@shepherdjerred/voice-assistant";
+import {
+  openAiRealtimeUrl,
+  realtimeConnectOptions,
+} from "@shepherdjerred/voice-assistant";
 
 describe("openAiRealtimeUrl", () => {
   test("maps an in-cluster http gateway base to a ws Realtime route", () => {
@@ -34,5 +37,24 @@ describe("openAiRealtimeUrl", () => {
     expect(() => openAiRealtimeUrl("ftp://gateway/openai", "m")).toThrow(
       /must be http or https/u,
     );
+  });
+});
+
+describe("realtimeConnectOptions", () => {
+  test("omits url unless one is configured", () => {
+    expect(realtimeConnectOptions("k", { model: "m" })).toEqual({
+      apiKey: "k",
+      model: "m",
+    });
+    expect(
+      realtimeConnectOptions("k", {
+        model: "m",
+        url: "ws://gw/openai/v1/realtime?model=m",
+      }),
+    ).toEqual({
+      apiKey: "k",
+      model: "m",
+      url: "ws://gw/openai/v1/realtime?model=m",
+    });
   });
 });

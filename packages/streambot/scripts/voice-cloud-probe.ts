@@ -8,7 +8,7 @@
  * (the legacy OPENAI_API_KEY still works when no gateway is set)
  */
 import path from "node:path";
-import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
+import { voiceCredentialsFromEnv } from "@shepherdjerred/streambot/voice/openai-access.ts";
 import { VoiceConfigSchema } from "@shepherdjerred/streambot/config/schema.ts";
 import {
   decodeDiscordOpusContainer,
@@ -37,8 +37,7 @@ const assetsDir = path.resolve(
 );
 const config = VoiceConfigSchema.parse({
   enabled: true,
-  gateway: providerCredentialsFromEnv().gateway,
-  openAiApiKey: Bun.env["OPENAI_API_KEY"],
+  ...voiceCredentialsFromEnv(),
   assetsDir,
   runtime: "auto",
 });

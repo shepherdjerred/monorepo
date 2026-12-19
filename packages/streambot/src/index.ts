@@ -249,7 +249,6 @@ async function main(): Promise<void> {
     sports,
     plexArtwork,
   });
-  const voiceOpenAi = resolveVoiceOpenAiAccess(config.voice);
   const sessions = new SessionManager({
     prepareSportsInput: sportsResolver.prepare.bind(sportsResolver),
     config,
@@ -285,7 +284,7 @@ async function main(): Promise<void> {
         searchYoutube: (query, signal, limit) =>
           searchYoutube(config, query, signal, limit),
         ytDlpPath: config.ytDlpPath,
-        openAi: voiceOpenAi,
+        openAi: resolveVoiceOpenAiAccess(config.voice),
       }),
       tv: createTvCurator({
         history,
@@ -295,7 +294,7 @@ async function main(): Promise<void> {
         searchYoutube: (query, signal, limit) =>
           searchYoutube(config, query, signal, limit),
         ytDlpPath: config.ytDlpPath,
-        openAi: voiceOpenAi,
+        openAi: resolveVoiceOpenAiAccess(config.voice),
       }),
     },
   });

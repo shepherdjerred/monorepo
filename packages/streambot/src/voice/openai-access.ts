@@ -43,6 +43,17 @@ export function resolveVoiceOpenAiAccess(
     : { kind: "direct", apiKey: voice.openAiApiKey };
 }
 
+/** The voice config's credential fields, read the same way `loadConfig` reads them. */
+export function voiceCredentialsFromEnv(
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): Pick<Config["voice"], "gateway" | "openAiApiKey"> {
+  const credentials = providerCredentialsFromEnv(env);
+  return {
+    gateway: credentials.gateway,
+    openAiApiKey: credentials.openai?.apiKey,
+  };
+}
+
 /**
  * The same resolution for local scripts, straight from the environment: `LLM_GATEWAY_*` first,
  * then the legacy direct key. Throws when neither is set.
@@ -50,11 +61,7 @@ export function resolveVoiceOpenAiAccess(
 export function requireVoiceOpenAiAccessFromEnv(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): VoiceOpenAiAccess {
-  const credentials = providerCredentialsFromEnv(env);
-  const access = resolveVoiceOpenAiAccess({
-    gateway: credentials.gateway,
-    openAiApiKey: credentials.openai?.apiKey,
-  });
+  const access = resolveVoiceOpenAiAccess(voiceCredentialsFromEnv(env));
   if (access === undefined) {
     throw new Error("Set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY");
   }

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { canonicalWorkKey } from "@shepherdjerred/streambot/discovery/same-work.ts";
 import { isBlockedText } from "@shepherdjerred/streambot/moderation/adult-block.ts";
 import { VOICE_DECISIONS_MODEL } from "@shepherdjerred/streambot/voice/constants.ts";
-import { getOrCreateVoiceDecisionsRuntime } from "@shepherdjerred/streambot/voice/decisions-runtime.ts";
+import { voiceDecisionsRuntimeFor } from "@shepherdjerred/streambot/voice/decisions-runtime.ts";
 
 const RADIO_LLM_TIMEOUT_MS = 12_000;
 const RADIO_LLM_WORKLOAD = "streambot.radio.curate";
@@ -86,12 +86,8 @@ function buildCuratorPrompt(input: SuggestRadioTracksInput): string {
 export async function suggestRadioTracks(
   input: SuggestRadioTracksInput,
 ): Promise<RadioSuggestionTrack[]> {
-  const runtime =
-    input.runtime ??
-    (input.openAi === undefined
-      ? null
-      : getOrCreateVoiceDecisionsRuntime({ access: input.openAi }));
-  if (runtime === null) return [];
+  const runtime = input.runtime ?? voiceDecisionsRuntimeFor(input.openAi);
+  if (runtime === undefined) return [];
 
   const timeoutSignal = AbortSignal.timeout(RADIO_LLM_TIMEOUT_MS);
   const abortSignal =

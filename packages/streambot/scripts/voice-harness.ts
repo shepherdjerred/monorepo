@@ -1,7 +1,7 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
+import { voiceCredentialsFromEnv } from "@shepherdjerred/streambot/voice/openai-access.ts";
 import { VoiceConfigSchema } from "@shepherdjerred/streambot/config/schema.ts";
 import {
   initializeLocalVoiceModels,
@@ -182,8 +182,7 @@ async function main(): Promise<void> {
   );
   const config = VoiceConfigSchema.parse({
     enabled: true,
-    gateway: providerCredentialsFromEnv().gateway,
-    openAiApiKey: Bun.env["OPENAI_API_KEY"],
+    ...voiceCredentialsFromEnv(),
     assetsDir,
     runtime: "auto",
   });
