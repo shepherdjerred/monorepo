@@ -102,13 +102,11 @@ const commands: Record<string, SmokeCommand> = {
   },
   golink: {
     command: spaProbeSmoke("golink", 17_352),
-    env: {
-      DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/golink",
-      HOST: "127.0.0.1",
-      PORT: "17352",
+    env: localEnv(17_352, {
+      DATABASE_URL: `${SMOKE_POSTGRES}golink`,
       ENVIRONMENT: "test",
       FEATURE_FLAGS_MODE: "disabled",
-    },
+    }),
   },
   media: {
     command:
@@ -186,17 +184,15 @@ const commands: Record<string, SmokeCommand> = {
   },
   tracker: {
     command: spaProbeSmoke("tracker", 17_351, "/issues/AI-1"),
-    env: {
-      DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/tracker",
-      HOST: "127.0.0.1",
-      PORT: "17351",
+    env: localEnv(17_351, {
+      DATABASE_URL: `${SMOKE_POSTGRES}tracker`,
       ENVIRONMENT: "test",
       FEATURE_FLAGS_MODE: "disabled",
       S3_ENDPOINT: "http://127.0.0.1:18333",
       S3_BUCKET: "tracker-smoke",
       AWS_ACCESS_KEY_ID: "smoke",
       AWS_SECRET_ACCESS_KEY: "smoke",
-    },
+    }),
   },
   "storm-brain": {
     command: backgroundProbeSmoke(
@@ -490,7 +486,10 @@ const commands: Record<string, SmokeCommand> = {
       "src/index.ts",
       `const h1 = await fetch("http://127.0.0.1:17460/healthz"); const h2 = await fetch("http://127.0.0.1:17461/healthz"); const tjs = await fetch("http://127.0.0.1:17461/t.js"); const body = await tjs.text(); if (!h1.ok || !h2.ok || !tjs.ok || tjs.headers.get("cross-origin-resource-policy") !== "cross-origin" || !body.includes("sjAnalytics")) process.exit(1);`,
     ),
-    env: localEnv(17_460, { ANALYTICS_INGEST_PORT: "17461" }),
+    env: localEnv(17_460, {
+      ANALYTICS_INGEST_PORT: "17461",
+      DATABASE_URL: `${SMOKE_POSTGRES}analytics`,
+    }),
   },
   "test-engine": {
     command: healthProbeSmoke("test-engine", 17_466),

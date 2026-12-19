@@ -2,6 +2,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { IngestBatchSchema } from "../../../packages/storm-stats/src/shared/ingest-events.ts";
 import { readConfig } from "../../../packages/alert-dashboard/src/infrastructure/config.ts";
+import { BootstrapSchema as AnalyticsBootstrapSchema } from "../../../packages/analytics/src/infrastructure/config.ts";
 import { loadTestEngineBootstrap } from "../../../packages/test-engine/src/config.ts";
 import { APPLICATION_IMAGE_TARGETS } from "./image-targets.ts";
 import { imageSmokeCommand } from "./smoke-app-in-image.ts";
@@ -33,6 +34,15 @@ test("test-engine in-image smoke env satisfies the production bootstrap contract
   // Production test-engine exits without DATABASE_URL, so the smoke hands it an
   // unreachable PostgreSQL URL and probes /healthz only.
   expect(loadTestEngineBootstrap(env).DATABASE_URL).toMatch(
+    /^postgres(?:ql)?:\/\//u,
+  );
+});
+
+test("analytics in-image smoke env satisfies the production bootstrap contract", () => {
+  const { env } = imageSmokeCommand("analytics");
+  // Production analytics exits without DATABASE_URL, so the smoke hands it an
+  // unreachable PostgreSQL URL and probes /healthz only.
+  expect(AnalyticsBootstrapSchema.parse(env).DATABASE_URL).toMatch(
     /^postgres(?:ql)?:\/\//u,
   );
 });

@@ -21,7 +21,7 @@ import {
 } from "#shared/ingest-contract.ts";
 
 function emptyToUndefined(value: unknown): unknown {
-  return value === "" ? undefined : value;
+  return typeof value === "string" && value.trim() === "" ? undefined : value;
 }
 
 const optionalNonEmptyString = z.preprocess(
@@ -30,8 +30,14 @@ const optionalNonEmptyString = z.preprocess(
 );
 const tcpPortNumber = z.coerce.number().int().min(0).max(65_535);
 
+export const DATABASE_URL_REQUIRED_MESSAGE =
+  "DATABASE_URL is required: analytics stores events in PostgreSQL (use `bun run dev -- --fixture` for the in-memory console)";
+
 export const BootstrapSchema = z.object({
-  DATABASE_URL: z.preprocess(emptyToUndefined, z.url().optional()),
+  DATABASE_URL: z.preprocess(
+    emptyToUndefined,
+    z.string({ error: DATABASE_URL_REQUIRED_MESSAGE }).pipe(z.url()),
+  ),
   HOST: z.string().min(1).default("0.0.0.0"),
   PORT: tcpPortNumber.default(DEFAULT_ADMIN_PORT),
   ANALYTICS_INGEST_PORT: z.preprocess(
