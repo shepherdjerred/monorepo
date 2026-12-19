@@ -1,5 +1,10 @@
 import path from "node:path";
 import { z } from "zod";
+import {
+  defaultExtendedRuntime,
+  receiptInstructions,
+  type ExtendedRuntime,
+} from "./checks/extended-verification/producer.ts";
 
 /**
  * Runs the extended test tier: every `test:extended` task in the Turbo graph,
@@ -14,6 +19,11 @@ import { z } from "zod";
  * `[tools]` entry used by extended suites: `.mise.toml` stays in root
  * `turbo.json` `globalDependencies` for task caching, so we narrow the filter
  * to the non-`.mise.toml` changed workspaces (or exit 0 when none changed).
+ *
+ * After a passing run it prints an `Extended-Verified:` trailer naming the
+ * tree that was tested and the extended tasks that ran; the committer copies
+ * it into the commit message, where `check-extended-verification` reads it on
+ * the pull request (scripts/checks/extended-verification/).
  */
 export const EXTENDED_TASK = "test:extended";
 export const EXTENDED_CONCURRENCY = 1;
@@ -101,7 +111,7 @@ async function runGitText(
   return exitCode === 0 ? text : undefined;
 }
 
-function createDefaultGitRangeReader(
+export function createDefaultGitRangeReader(
   repositoryRoot = path.resolve(import.meta.dirname, ".."),
 ): ExtendedGitRangeReader {
   return {
@@ -346,6 +356,7 @@ export async function main(
   argv: readonly string[] = process.argv.slice(2),
   environment: Readonly<Record<string, string | undefined>> = Bun.env,
   reader?: ExtendedGitRangeReader,
+  runtime: ExtendedRuntime = defaultExtendedRuntime,
 ): Promise<number> {
   const forwardedArgs = argv.filter((argument) => argument !== "--");
   const resolved = await resolveExtendedForwardedArgs(forwardedArgs, reader);
@@ -353,14 +364,21 @@ export async function main(
     console.log(resolved.reason);
     return 0;
   }
-  const turbo = Bun.spawn(extendedTurboCommand(resolved.args), {
-    stdin: "inherit",
-    stdout: "inherit",
-    stderr: "inherit",
-    env: extendedEnvironment(environment),
-    windowsHide: true,
-  });
-  return turbo.exited;
+  const treeBefore = await runtime.treeHash();
+  const steps = await runtime.selectTasks(resolved.args);
+  const exitCode = await runtime.runTurbo(
+    extendedTurboCommand(resolved.args),
+    extendedEnvironment(environment),
+  );
+  if (exitCode !== 0 || steps.length === 0) return exitCode;
+  if ((await runtime.treeHash()) !== treeBefore) {
+    console.error(
+      "[verify:extended] Passed, but the working tree changed during the run, so no Extended-Verified trailer is printed. Re-run on a stable tree.",
+    );
+    return 0;
+  }
+  for (const line of receiptInstructions(treeBefore, steps)) console.log(line);
+  return 0;
 }
 
 if (import.meta.main) process.exitCode = await main();

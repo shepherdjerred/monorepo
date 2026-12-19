@@ -34,6 +34,7 @@ export const VERIFY_TASKS = [
   "jscpd",
   "quality-ratchet",
   "cap-ratchet",
+  "check-extended-verification",
   "compliance-check",
   "lockfile-check",
   "check-image-install-projection",
