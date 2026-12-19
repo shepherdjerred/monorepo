@@ -8,7 +8,10 @@ import {
 } from "#src/configuration/runtime-role.ts";
 import { createLogger } from "#src/logger.ts";
 import { ScoutStageSchema } from "@scout-for-lol/temporal";
-import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
+import {
+  type ProviderCredentials,
+  providerCredentialsFromEnv,
+} from "@shepherdjerred/llm-runtime";
 import "dotenv/config";
 import env from "env-var";
 import { z } from "zod";
@@ -188,6 +191,15 @@ export function parseProductAnalyticsConfiguration(
  * {@link resetConfigurationForTests} to force a re-read, which is why the
  * values live behind getters instead of being snapshotted at import time.
  */
+/**
+ * Whether Scout's OpenAI-routed models can run. The gateway counts on its own:
+ * the runtime sends every provider through it when it is configured, so a
+ * workload holding only a gateway virtual key is fully configured.
+ */
+export function canReachOpenAi(credentials: ProviderCredentials): boolean {
+  return credentials.gateway !== undefined || credentials.openai !== undefined;
+}
+
 function computeConfiguration() {
   const environment = resolveEnvironment();
   // Which shape of the one backend image this process is. Bootstrap config by
@@ -322,9 +334,11 @@ function computeConfiguration() {
       .default("7GiB")
       .asString(),
     // Scout's Explore and report models are OpenAI, so "inference is
-    // configured" means the runtime can see OpenAI credentials. Asked of the
-    // runtime's own resolver so the environment contract has one home.
-    inferenceConfigured: providerCredentialsFromEnv().openai !== undefined,
+    // configured" means the runtime can reach OpenAI: through the LLM gateway
+    // (preferred, and what the runtime picks first) or a direct OpenAI key.
+    // Asked of the runtime's own resolver so the environment contract has one
+    // home.
+    inferenceConfigured: canReachOpenAi(providerCredentialsFromEnv()),
     reportAiModel: getOptionalEnvVar("REPORT_AI_MODEL", "gpt-6.1-sol"),
     // expose that route.
     exploreModel: env.get("EXPLORE_MODEL").default("gpt-6-luna").asString(),

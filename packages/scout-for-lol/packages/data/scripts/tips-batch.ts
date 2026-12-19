@@ -18,7 +18,10 @@ import {
   createAnthropicBatchClient,
   toStructuredOutputSchema,
 } from "@shepherdjerred/llm-runtime/batch";
-import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
+import {
+  type ProviderCredentials,
+  providerCredentialsFromEnv,
+} from "@shepherdjerred/llm-runtime";
 import { z } from "zod";
 import {
   type GenerationBudget,
@@ -543,16 +546,27 @@ export async function runBatchJobs<T>(
   }));
 }
 
-export function createTipBatchClient(): BatchClient {
-  const credentials = providerCredentialsFromEnv().anthropic;
-  if (credentials === undefined) {
+/**
+ * The tip pipeline's Anthropic batch client. With `LLM_GATEWAY_URL` and
+ * `LLM_GATEWAY_API_KEY` set it goes through the gateway's
+ * `/anthropic/v1/messages/batches`; direct Anthropic credentials remain only
+ * as the fallback for an environment without a gateway virtual key.
+ */
+export function createTipBatchClient(
+  credentials: ProviderCredentials = providerCredentialsFromEnv(),
+  fetcher: typeof retryingFetch = retryingFetch,
+): BatchClient {
+  if (
+    credentials.gateway === undefined &&
+    credentials.anthropic === undefined
+  ) {
     throw new Error(
-      "no Anthropic credentials are configured; see the header of generate-tips.ts for the credential setup",
+      "no LLM gateway or Anthropic credentials are configured; see the header of generate-tips.ts for the credential setup",
     );
   }
   return createAnthropicBatchClient({
     credentials,
-    fetch: retryingFetch,
+    fetch: fetcher,
     service: "scout-data",
     workload: "scout.tips",
   });
