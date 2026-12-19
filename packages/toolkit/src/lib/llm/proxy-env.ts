@@ -17,7 +17,6 @@ const GATEWAY_PROXY_CLIS = [
   "agy",
   "muse",
   "kimi",
-  "cursor-agent",
 ] as const;
 
 export const GatewayProxyCliSchema = z.enum(GATEWAY_PROXY_CLIS);
@@ -250,7 +249,6 @@ export function requiredTrustFileForCli(
     case "claude":
     case "kimi":
     case "codex":
-    case "cursor-agent":
       return paths.caCert;
   }
 }
@@ -290,7 +288,6 @@ export function buildGatewayProxyEnv(
       result["NODE_EXTRA_CA_CERTS"] = paths.caCert;
       break;
     case "kimi":
-    case "cursor-agent":
       result["NODE_EXTRA_CA_CERTS"] = paths.caCert;
       result["NODE_USE_ENV_PROXY"] = "1";
       break;

@@ -22,7 +22,8 @@ const ICON = {
   "claude-code": "mods/my-status/icons/claude.svg",
   codex: "mods/my-status/icons/codex.svg",
   antigravity: "mods/my-status/icons/antigravity.svg",
-  cursor: "icons/cursor.svg",
+  "antigravity-gemini": "mods/my-status/icons/antigravity.svg",
+  "antigravity-3p": "mods/my-status/icons/antigravity.svg",
   grok: "icons/grok.svg",
   kimi: "mods/my-status/icons/kimi.svg",
   muse: "icons/muse.svg",
@@ -40,16 +41,25 @@ function poolLine(p) {
 
 // What Brim knows about a provider, one line each: the hover card's lines.
 function details(q, out) {
+  const windowLines =
+    Array.isArray(q.windows) && q.windows.length > 0
+      ? q.windows.map(
+          (w) =>
+            `${w.id}: ${w.used == null ? "unknown" : pct(w.used)} used${w.resetsAt ? ` · resets ${w.resetsAt}` : ""}`,
+        )
+      : null;
   const poolLines =
     Array.isArray(q.pools) && q.pools.length > 0 ? q.pools.map(poolLine) : null;
   return [
     q.accountLabel && `Account: ${q.accountLabel}`,
-    ...(poolLines ?? [
-      q.fiveHourUsed != null && `5-hour: ${pct(q.fiveHourUsed)} used`,
-      q.budgetUsed != null &&
-        `${q.budgetKind === "monthly" ? "Monthly" : q.budgetKind === "weekly" ? "Weekly" : "Budget"}: ${pct(q.budgetUsed)} used`,
-      q.budgetResetsIn && `Resets in ${q.budgetResetsIn}`,
-    ]),
+    q.plan && `Plan: ${q.plan}`,
+    ...(windowLines ??
+      poolLines ?? [
+        q.fiveHourUsed != null && `5-hour: ${pct(q.fiveHourUsed)} used`,
+        q.budgetUsed != null &&
+          `${q.budgetKind === "monthly" ? "Monthly" : q.budgetKind === "weekly" ? "Weekly" : "Budget"}: ${pct(q.budgetUsed)} used`,
+        q.budgetResetsIn && `Resets in ${q.budgetResetsIn}`,
+      ]),
     out && `At limit: ${out.reason}`,
     !out && q.reason && `Brim: ${q.reason}`,
     q.snapshotAge && `Snapshot ${q.snapshotAge}`,

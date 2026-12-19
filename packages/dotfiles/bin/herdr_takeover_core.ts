@@ -48,7 +48,7 @@ export type Outcome = {
 };
 
 const PROVIDER_COMMAND: Readonly<Record<string, string>> = {
-  "claude-code": "claude", codex: "codex", antigravity: "agy", cursor: "cursor-agent", grok: "grok", kimi: "kimi", muse: "muse",
+  "claude-code": "claude", codex: "codex", antigravity: "agy", grok: "grok", kimi: "kimi", muse: "muse",
 };
 const PORCELAIN_ARGS = ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain"];
 const UNPUSHED_ARGS = ["--no-optional-locks", "rev-list", "-n1", "HEAD", "--not", "--remotes=origin"];

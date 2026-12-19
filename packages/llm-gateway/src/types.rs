@@ -120,6 +120,30 @@ pub struct QuotaSnapshot {
     pub captured_at: DateTime<Utc>,
 }
 
+/// `source_cli` for a `grok usage --json` reading. A `cli-chat-proxy` settings
+/// snapshot is not the live plan while one of these is at least as new.
+pub const GROK_USAGE_SOURCE_CLI: &str = "grok-usage";
+
+/// Whether `incoming` should replace the plan recorded on `current`.
+/// A usage reading wins ties and stays while it is newer than settings.
+#[must_use]
+pub fn prefer_incoming_quota_plan(
+    current_source: &str,
+    current_at: DateTime<Utc>,
+    incoming_source: &str,
+    incoming_at: DateTime<Utc>,
+) -> bool {
+    let incoming_usage = incoming_source == GROK_USAGE_SOURCE_CLI;
+    let current_usage = current_source == GROK_USAGE_SOURCE_CLI;
+    if incoming_usage && incoming_at >= current_at {
+        return true;
+    }
+    if current_usage && current_at >= incoming_at {
+        return false;
+    }
+    incoming_at > current_at
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CapturedTurn {
     pub trace_id: String,

@@ -199,10 +199,9 @@ test("on Windows an agent starts as its profile wrapper, agent-safe for plan mod
     "Fix the cache",
     "--",
   ]);
-  expect(launch({ ...windows, provider: "cursor" }, named).argv).toEqual([
-    "cursor-agent",
-    "--",
-  ]);
+  expect(() => launch({ ...windows, provider: "cursor" }, named)).toThrow(
+    "cursor",
+  );
   expect(() => launch({ ...windows, provider: "nope" }, named)).toThrow("nope");
 });
 

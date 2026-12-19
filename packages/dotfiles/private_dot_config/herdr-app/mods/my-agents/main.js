@@ -31,19 +31,26 @@ import {
   registryAgentItems,
   registrySubagents,
 } from "./registry-subagents.js";
+import {
+  exhaustedFromQuotas,
+  mergeGrokUsage,
+  parseGrokUsage,
+  quotaCards,
+} from "./quota.js";
 
 // Providers hidden in the filter menu ("agents.providerHidden") are excluded
-// from both my-agents and my-spaces. pollBrim() polls Brim into
-// "brim.exhausted" and automatically adds newly-limited providers to
+// from both my-agents and my-spaces. pollQuotas() reads llm-gateway quotas
+// into "brim.exhausted" and automatically adds newly-limited providers to
 // "agents.providerHidden" (and removes them once their quota resets, unless
 // overridden manually).
+const knownProvider = (p) => p in PROVIDER_LABELS || p in FILTER_LABELS;
 const hiddenProviderList = () => {
   const raw = shared("agents.providerHidden");
-  return Array.isArray(raw) ? raw.filter((p) => p in PROVIDER_LABELS) : [];
+  return Array.isArray(raw) ? raw.filter(knownProvider) : [];
 };
 const autoHiddenList = () => {
   const raw = shared("brim.autoHidden");
-  return Array.isArray(raw) ? raw.filter((p) => p in PROVIDER_LABELS) : [];
+  return Array.isArray(raw) ? raw.filter(knownProvider) : [];
 };
 const limits = () => {
   const exhausted = shared("brim.exhausted") ?? {};
@@ -58,15 +65,13 @@ function syncExhaustedFilter(prev, next, hidden, autoHidden) {
   const prevSet = new Set(Object.keys(prev ?? {}));
   const nextSet = new Set(Object.keys(next ?? {}));
   const nextHidden = new Set(
-    Array.isArray(hidden) ? hidden.filter((p) => p in PROVIDER_LABELS) : [],
+    Array.isArray(hidden) ? hidden.filter(knownProvider) : [],
   );
   const nextAuto = new Set(
-    Array.isArray(autoHidden)
-      ? autoHidden.filter((p) => p in PROVIDER_LABELS)
-      : [],
+    Array.isArray(autoHidden) ? autoHidden.filter(knownProvider) : [],
   );
   for (const p of nextSet) {
-    if (!prevSet.has(p) && p in PROVIDER_LABELS && !nextHidden.has(p)) {
+    if (!prevSet.has(p) && knownProvider(p) && !nextHidden.has(p)) {
       nextHidden.add(p);
       nextAuto.add(p);
     }
@@ -87,8 +92,6 @@ const PROVIDER = {
   antigravity: "antigravity",
   agy: "antigravity",
   gemini: "antigravity",
-  cursor: "cursor",
-  "cursor-agent": "cursor",
   grok: "grok",
   "grok-build": "grok",
   kimi: "kimi",
@@ -98,7 +101,15 @@ const PROVIDER_LABELS = {
   "claude-code": "Claude Code",
   codex: "Codex",
   antigravity: "Antigravity",
-  cursor: "Cursor",
+  grok: "Grok",
+  kimi: "Kimi Code",
+  muse: "Meta Muse",
+};
+const FILTER_LABELS = {
+  "claude-code": "Claude Code",
+  codex: "Codex",
+  "antigravity-gemini": "Antigravity Gemini",
+  "antigravity-3p": "Antigravity Claude/GPT",
   grok: "Grok",
   kimi: "Kimi Code",
   muse: "Meta Muse",
@@ -107,7 +118,8 @@ const PROVIDER_ICONS = {
   "claude-code": "mods/my-status/icons/claude.svg",
   codex: "mods/my-status/icons/codex.svg",
   antigravity: "mods/my-status/icons/antigravity.svg",
-  cursor: "icons/cursor.svg",
+  "antigravity-gemini": "mods/my-status/icons/antigravity.svg",
+  "antigravity-3p": "mods/my-status/icons/antigravity.svg",
   grok: "icons/grok.svg",
   kimi: "mods/my-status/icons/kimi.svg",
   muse: "icons/muse.svg",
@@ -198,25 +210,6 @@ function quiet(listed, all) {
       },
     ];
   });
-}
-
-// Positive evidence only: a spent weekly/monthly budget, or a window Brim calls
-// exhausted ("5-hour exhausted (95% used)"). Not "no usable usage window".
-function spent(brim) {
-  const out = {};
-  for (const e of [...(brim.ranked ?? []), ...(brim.other ?? [])])
-    if (e.budgetUsed >= 100)
-      out[e.provider] = {
-        reason: `${e.budgetKind ?? "budget"} ${Math.round(e.budgetUsed)}%`,
-        resetsIn: e.budgetResetsIn ?? null,
-      };
-  for (const e of brim.unavailable ?? [])
-    if (/^[\w-]+ exhausted/i.test(e.reason ?? ""))
-      out[e.provider] = {
-        reason: e.reason,
-        resetsIn: e.budgetResetsIn ?? null,
-      };
-  return out;
 }
 
 function find(node, id) {
@@ -636,6 +629,8 @@ export default class Agents extends View {
     // Off the render path. A failed poll keeps the last rows and hides nothing.
     cx.timer.every(10000, (cx) => this.pollRegistry(cx));
     this.pollRegistry(cx);
+    cx.timer.every(60000, (cx) => this.pollQuotas(cx));
+    this.pollQuotas(cx);
     // Machines can be renamed or added while the app runs; their icons follow.
     const aliases = (cx) =>
       cx.spawn(async (cx) => {
@@ -649,7 +644,7 @@ export default class Agents extends View {
         const cmd = await nextCommand();
         if (cmd === "toggle-exhausted") {
           const exhausted = Object.keys(shared("brim.exhausted") ?? {}).filter(
-            (p) => p in PROVIDER_LABELS,
+            knownProvider,
           );
           if (exhausted.length) {
             const now = new Set(hiddenProviderList());
@@ -696,8 +691,54 @@ export default class Agents extends View {
     writePriority(address, level);
   }
 
-  // Active registry agents (status active, idle, or blocked). A non-zero exit
-  // or bad payload leaves the previous list in place.
+  // A failed list or a bad payload leaves the previous quota reading in place.
+  pollQuotas(cx) {
+    if (this.quotaPoll) return;
+    this.quotaPoll = true;
+    cx.spawn(async (cx) => {
+      try {
+        const listed = await exec("toolkit", [
+          "llm",
+          "quotas",
+          "list",
+          "--json",
+        ]);
+        const grok = await exec("grok", ["usage", "--json"]);
+        if (listed.code !== 0 || !listed.stdout.trim()) return;
+        const snapshots = JSON.parse(listed.stdout);
+        if (!Array.isArray(snapshots)) return;
+        let current = snapshots;
+        if (grok.code === 0) {
+          const usage = parseGrokUsage(grok.stdout);
+          if (usage) {
+            current = mergeGrokUsage(current, usage);
+            await exec("toolkit", ["llm", "quotas", "push-grok"]);
+          }
+        }
+        const prev = shared("brim.exhausted") ?? {};
+        const next = exhaustedFromQuotas(current);
+        const synced = syncExhaustedFilter(
+          prev,
+          next,
+          hiddenProviderList(),
+          autoHiddenList(),
+        );
+        setShared("brim.exhausted", next);
+        setShared(
+          "brim.quotas",
+          quotaCards(current, { ...PROVIDER_LABELS, ...FILTER_LABELS }),
+        );
+        setShared("agents.providerHidden", synced.hidden);
+        setShared("brim.autoHidden", synced.autoHidden);
+        cx.notify();
+      } catch {
+        // Keep the last quota reading. A failed poll hides nothing new.
+      } finally {
+        this.quotaPoll = false;
+      }
+    });
+  }
+
   pollRegistry(cx) {
     if (this.registryPoll) return;
     this.registryPoll = true;
@@ -1070,7 +1111,7 @@ export default class Agents extends View {
   filterMenu(t) {
     const hiddenProviders = new Set(hiddenProviderList());
     const exhausted = shared("brim.exhausted") ?? {};
-    const providerRows = Object.entries(PROVIDER_LABELS).map(([id, label]) => ({
+    const providerRows = Object.entries(FILTER_LABELS).map(([id, label]) => ({
       id,
       label,
       icon: PROVIDER_ICONS[id],

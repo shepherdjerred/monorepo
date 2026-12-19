@@ -11,6 +11,13 @@ const herdrDir = path.join(
 );
 const modsDir = path.join(herdrDir, "mods");
 
+async function writeQuotaModule(tempDir: string): Promise<void> {
+  await Bun.write(
+    path.join(tempDir, "quota.js"),
+    await Bun.file(path.join(modsDir, "my-agents/quota.js")).text(),
+  );
+}
+
 async function writeRegistrySubagents(tempDir: string): Promise<void> {
   await Bun.write(
     path.join(tempDir, "registry-subagents.js"),
@@ -34,87 +41,136 @@ const WINDOWS_KNOWN_AGENTS = [
     installed: true,
     run: ["agy"],
   },
-  {
-    key: "cursor",
-    name: "Cursor",
-    installed: true,
-    run: ["cursor-agent"],
-  },
   { key: "grok", name: "Grok", installed: true, run: ["grok"] },
   { key: "muse", name: "Meta Muse", installed: true, run: ["muse"] },
   { key: "kimi", name: "Kimi", installed: false, run: ["kimi"] },
 ];
 
-const SAMPLE_BRIM_JSON = JSON.stringify({
-  ranked: [
-    {
-      provider: "claude-code",
-      displayName: "Claude Code",
-      available: true,
-      budgetUsed: 20,
-      budgetKind: "weekly",
-    },
-    {
-      provider: "antigravity",
-      displayName: "Antigravity",
-      available: true,
-      budgetUsed: 35,
-      budgetKind: "weekly",
-    },
-  ],
-  other: [
-    {
-      provider: "muse",
-      displayName: "Meta Muse",
-      available: true,
-      budgetUsed: 50,
-      budgetKind: "monthly",
-    },
-  ],
-  unavailable: [
-    {
-      provider: "codex",
-      displayName: "Codex",
-      available: false,
-      reason: "5-hour exhausted (100% used)",
-      budgetResetsIn: "2h",
-    },
-    {
-      provider: "cursor",
-      displayName: "Cursor",
-      available: false,
-      reason: "subscription account is not verified on this device",
-    },
-    {
-      provider: "kimi",
-      displayName: "Kimi",
-      available: false,
-      reason: "5-hour exhausted (100% used)",
-    },
-  ],
-});
+const SAMPLE_QUOTAS = [
+  {
+    provider: "anthropic",
+    windows: [
+      {
+        window_id: "7d",
+        window_kind: "weekly",
+        used_percent: 20,
+        resets_at: "2026-12-24T00:00:00Z",
+      },
+    ],
+  },
+  {
+    provider: "openai",
+    windows: [
+      {
+        window_id: "5h",
+        window_kind: "5h",
+        used_percent: 100,
+        resets_at: "2026-12-20T03:00:00Z",
+      },
+    ],
+  },
+  {
+    provider: "moonshot",
+    windows: [{ window_id: "5h", window_kind: "5h", used_percent: 95 }],
+  },
+  {
+    provider: "google",
+    windows: [
+      {
+        window_id: "antigravity-gemini-5h",
+        window_kind: "5h",
+        used_percent: 0.013,
+      },
+      {
+        window_id: "antigravity-gemini-weekly",
+        window_kind: "weekly",
+        used_percent: 99.27,
+      },
+      {
+        window_id: "antigravity-3p-5h",
+        window_kind: "5h",
+        used_percent: 0.28,
+      },
+      {
+        window_id: "antigravity-3p-weekly",
+        window_kind: "weekly",
+        used_percent: 99.33,
+      },
+    ],
+  },
+];
 
-test("programs.json configures Cursor (cursor-agent) and Meta Muse", async () => {
+const AGY_WEEKLY_SPENT_QUOTAS = [
+  {
+    provider: "google",
+    windows: [
+      {
+        window_id: "antigravity-gemini-weekly",
+        window_kind: "weekly",
+        used_percent: 100,
+      },
+      {
+        window_id: "antigravity-gemini-5h",
+        window_kind: "5h",
+        used_percent: 0,
+      },
+      {
+        window_id: "antigravity-3p-weekly",
+        window_kind: "weekly",
+        used_percent: 99,
+      },
+      {
+        window_id: "antigravity-3p-5h",
+        window_kind: "5h",
+        used_percent: 0,
+      },
+    ],
+  },
+];
+
+const CLAUDE_SPENT_QUOTAS = [
+  {
+    provider: "anthropic",
+    plan_tier: "Max 20x",
+    windows: [
+      {
+        window_id: "7d",
+        window_kind: "weekly",
+        used_percent: 100,
+        resets_at: "2026-12-24T00:00:00Z",
+      },
+      {
+        window_id: "7d_sonnet",
+        window_kind: "7d_sonnet",
+        used_percent: 72,
+        resets_at: "2026-12-24T00:00:00Z",
+      },
+    ],
+  },
+];
+
+test("programs.json configures Meta Muse and does not launch Cursor", async () => {
   const raw: unknown = await Bun.file(
     path.join(herdrDir, "programs.json"),
   ).json();
   const parsed = z
     .object({
-      programs: z.object({
-        cursor: z.object({ run: z.array(z.string()) }),
-        muse: z.object({
-          name: z.string(),
-          icon: z.string(),
-          agent: z.boolean(),
-          run: z.array(z.string()),
-        }),
-      }),
+      programs: z
+        .object({
+          muse: z.object({
+            name: z.string(),
+            icon: z.string(),
+            agent: z.boolean(),
+            run: z.array(z.string()),
+          }),
+        })
+        .strict(),
     })
     .parse(raw);
 
-  expect(parsed.programs.cursor.run).toEqual(["cursor-agent"]);
   expect(parsed.programs.muse.run).toEqual(["muse"]);
   expect(parsed.programs.muse.agent).toBe(true);
+  expect(raw).not.toHaveProperty("programs.cursor");
 });
 
 test("my-agents hides exhausted chats across local and remote machines and matches Windows PowerShell argv", async () => {
@@ -129,7 +185,7 @@ test("my-agents hides exhausted chats across local and remote machines and match
       .replace(
         'from "herdr"',
         'from "./herdr.js"',
-      )}\nexport { spent, providerOf, atLimit, limits, syncExhaustedFilter };\n`;
+      )}\nexport { exhaustedFromQuotas, quotaCards, parseGrokUsage, providerOf, atLimit, limits, syncExhaustedFilter };\n`;
 
     await Bun.write(
       path.join(tempDir, "gpui-kit.js"),
@@ -164,6 +220,7 @@ test("my-agents hides exhausted chats across local and remote machines and match
         "export const hc = () => Promise.resolve({ code: 0, stdout: '{}', stderr: '' });",
       ].join("\n"),
     );
+    await writeQuotaModule(tempDir);
     await Bun.write(path.join(tempDir, "main.js"), instrumented);
     await writeRegistrySubagents(tempDir);
 
@@ -172,9 +229,13 @@ test("my-agents hides exhausted chats across local and remote machines and match
       runnerPath,
       [
         "import { setShared } from './herdr.js';",
-        "import { spent, providerOf, atLimit, limits, syncExhaustedFilter } from './main.js';",
-        `const brim = ${SAMPLE_BRIM_JSON};`,
-        "export const exhausted = spent(brim);",
+        "import { exhaustedFromQuotas, quotaCards, parseGrokUsage, providerOf, atLimit, limits, syncExhaustedFilter } from './main.js';",
+        `const quotas = ${JSON.stringify(SAMPLE_QUOTAS)};`,
+        "export const exhausted = exhaustedFromQuotas(quotas);",
+        `export const claudeSpent = exhaustedFromQuotas(${JSON.stringify(CLAUDE_SPENT_QUOTAS)});`,
+        `export const claudeWindows = quotaCards(${JSON.stringify(CLAUDE_SPENT_QUOTAS)})[0].windows.map((w) => w.id);`,
+        `export const agyWeeklySpent = Object.keys(exhaustedFromQuotas(${JSON.stringify(AGY_WEEKLY_SPENT_QUOTAS)}));`,
+        "export const grokUsage = parseGrokUsage(JSON.stringify({ status: 'ok', plan: 'Premium', period: 'weekly', usedPercent: 20.5, resetsAt: '2026-12-25T04:43:42Z', partialFailure: null }));",
         "setShared('brim.exhausted', exhausted);",
         "export const syncedInitial = syncExhaustedFilter({}, exhausted, [], []);",
         "setShared('agents.providerHidden', syncedInitial.hidden);",
@@ -205,6 +266,19 @@ test("my-agents hides exhausted chats across local and remote machines and match
     const parsed = z
       .object({
         exhausted: z.record(z.string(), z.unknown()),
+        claudeSpent: z.record(z.string(), z.unknown()),
+        claudeWindows: z.array(z.string()),
+        agyWeeklySpent: z.array(z.string()),
+        grokUsage: z.object({
+          plan_tier: z.string(),
+          windows: z.array(
+            z.object({
+              window_id: z.string(),
+              used_percent: z.number(),
+              resets_at: z.string(),
+            }),
+          ),
+        }),
         syncedInitial: z.object({
           hidden: z.array(z.string()),
           autoHidden: z.array(z.string()),
@@ -236,6 +310,15 @@ test("my-agents hides exhausted chats across local and remote machines and match
       .parse(mod);
 
     expect(Object.keys(parsed.exhausted)).toEqual(["codex", "kimi"]);
+    expect(Object.keys(parsed.claudeSpent)).toEqual(["claude-code"]);
+    expect(parsed.claudeWindows).toEqual(["7d"]);
+    expect(parsed.agyWeeklySpent).toEqual(["antigravity-gemini"]);
+    expect(parsed.grokUsage.plan_tier).toBe("Premium");
+    expect(parsed.grokUsage.windows[0]).toMatchObject({
+      window_id: "weekly",
+      used_percent: 20.5,
+      resets_at: "2026-12-25T04:43:42Z",
+    });
     expect(parsed.syncedInitial).toEqual({
       hidden: ["codex", "kimi"],
       autoHidden: ["codex", "kimi"],
@@ -314,6 +397,7 @@ test("my-spaces hides remote and antigravity exhausted spaces and loads Windows 
         "export const checking = () => true;",
       ].join("\n"),
     );
+    await writeQuotaModule(tempDir);
     await Bun.write(path.join(tempDir, "main.js"), instrumented);
 
     const runnerPath = path.join(tempDir, "runner.js");
@@ -480,7 +564,6 @@ test("my-worktree lists installed agents including antigravity and muse", async 
     "claude-code",
     "codex",
     "antigravity",
-    "cursor",
     "grok",
     "muse",
     null,
@@ -670,7 +753,7 @@ test("my-takeover lists all installed providers and marks the current provider",
         "export const agents = () => [];",
         "export const terminals = () => [{ address: 't3n', state: 'live' }];",
         "export const focused = () => null;",
-        `export const exec = (command) => Promise.resolve(command === 'brim' ? { code: 0, stdout: ${JSON.stringify(SAMPLE_BRIM_JSON)}, stderr: '' } : { code: 1, stdout: '', stderr: '' });`,
+        "export const exec = (command) => Promise.resolve(command === 'brim' ? { code: 0, stdout: '[]', stderr: '' } : { code: 1, stdout: '', stderr: '' });",
         "export const hc = () => Promise.resolve({ code: 0, stdout: '{}', stderr: '' });",
         "export const readTextFile = () => Promise.resolve(null);",
         "export const home = () => 'C:/Users/Jerred';",
@@ -726,7 +809,6 @@ test("my-takeover lists all installed providers and marks the current provider",
     expect(parsed.loaded.choices.map((entry) => entry.provider)).toEqual([
       "claude-code",
       "antigravity",
-      "cursor",
       "grok",
       "muse",
       "codex",
@@ -788,6 +870,7 @@ test("my-agents synced status overrides persist via hc label and auto-expire whe
         "export const hc = (args) => { hcCalls.push(args); return hcHandler(args); };",
       ].join("\n"),
     );
+    await writeQuotaModule(tempDir);
     await Bun.write(path.join(tempDir, "main.js"), instrumented);
     await writeRegistrySubagents(tempDir);
 

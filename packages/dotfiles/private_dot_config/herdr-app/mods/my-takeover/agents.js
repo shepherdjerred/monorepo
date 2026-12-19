@@ -51,15 +51,6 @@ export const AGENTS = {
     model: (m) => ["--model", m],
     effort: (e) => ["--effort", e],
   },
-  cursor: {
-    modes: [
-      { id: "plan", label: "Plan", args: ["--mode", "plan"], safe: true },
-      { id: "ask", label: "Ask", args: ["--mode", "ask"], safe: true },
-    ],
-    efforts: [],
-    model: (m) => ["--model", m],
-    effort: null,
-  },
   grok: {
     modes: [
       {

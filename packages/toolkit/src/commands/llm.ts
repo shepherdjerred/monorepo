@@ -1,5 +1,7 @@
 import { parseArgs } from "node:util";
+import { resolveCredentialValues } from "#lib/credentials.ts";
 import { syncGatewayCa, type ProxyCommandRunner } from "#lib/llm/proxy-ca.ts";
+import { listQuotas, pushGrokUsage } from "#lib/llm/quotas.ts";
 import {
   buildGatewayProxyEnv,
   disableGatewayProxy,
@@ -24,9 +26,11 @@ Usage:
   toolkit llm proxy enable [--proxy-url <url>] [--admin-url <url>] [--json]
   toolkit llm proxy disable [--json]
   toolkit llm proxy status [--json]
+  toolkit llm quotas list --json
+  toolkit llm quotas push-grok
 
 Supported CLIs:
-  claude, codex, grok, agy, muse, kimi, cursor-agent
+  claude, codex, grok, agy, muse, kimi
 
 Notes:
   - Config lives at ~/.toolkit/llm-gateway/config.json; CA files live at
@@ -41,13 +45,17 @@ type LlmCommandDeps = {
   readonly paths?: GatewayProxyPaths | undefined;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   readonly platform?: NodeJS.Platform | undefined;
-  readonly fetchImpl?: ((url: string) => Promise<Response>) | undefined;
+  readonly fetchImpl?:
+    | ((input: string, init?: RequestInit) => Promise<Response>)
+    | undefined;
   readonly runner?: ProxyCommandRunner | undefined;
   readonly readFileText?:
     | ((filePath: string) => Promise<string | null>)
     | undefined;
   readonly stdout?: ((line: string) => void) | undefined;
   readonly stderr?: ((line: string) => void) | undefined;
+  readonly adminToken?: string | undefined;
+  readonly grokUsage?: (() => Promise<string>) | undefined;
 };
 
 function defaultStdout(line: string): void {
@@ -320,6 +328,73 @@ async function handleProxySubcommand(
   }
 }
 
+async function adminToken(deps: LlmCommandDeps): Promise<string> {
+  if (deps.adminToken !== undefined && deps.adminToken.length > 0)
+    return deps.adminToken;
+  const values = await resolveCredentialValues(["LLM_GATEWAY_ADMIN_TOKEN"]);
+  const token = values["LLM_GATEWAY_ADMIN_TOKEN"];
+  if (token === undefined || token.length === 0) {
+    throw new Error("LLM gateway admin token is empty.");
+  }
+  return token;
+}
+
+async function handleQuotas(
+  args: readonly string[],
+  deps: LlmCommandDeps,
+): Promise<void> {
+  const action = args[0];
+  const writeOut = deps.stdout ?? defaultStdout;
+  if (action === undefined || action === "--help" || action === "-h") {
+    writeOut(LLM_HELP);
+    return;
+  }
+  const status = await gatewayProxyStatus({
+    paths: getPaths(deps),
+    env: deps.env,
+  });
+  const token = await adminToken(deps);
+  if (action === "list") {
+    const quotas = await listQuotas({
+      adminUrl: status.adminUrl,
+      token,
+      fetchImpl: deps.fetchImpl,
+    });
+    writeOut(JSON.stringify(quotas));
+    return;
+  }
+  if (action === "push-grok") {
+    const body = deps.grokUsage ? await deps.grokUsage() : grokUsageJson();
+    await pushGrokUsage({
+      adminUrl: status.adminUrl,
+      token,
+      body,
+      fetchImpl: deps.fetchImpl,
+    });
+    writeOut(JSON.stringify({ status: "recorded" }));
+    return;
+  }
+  throw new Error(
+    `Unknown llm quotas action "${action}". Expected list or push-grok.`,
+  );
+}
+
+function grokUsageJson(): string {
+  const result = Bun.spawnSync(["grok", "usage", "--json"], {
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
+  const stdout = result.stdout.toString();
+  if (result.exitCode !== 0) {
+    const stderr = result.stderr.toString().trim();
+    throw new Error(
+      `grok usage --json exited ${String(result.exitCode)}: ${stderr || stdout.trim()}`,
+    );
+  }
+  return stdout;
+}
+
 export async function handleLlmCommand(
   subcommand: string | undefined,
   args: string[],
@@ -338,5 +413,11 @@ export async function handleLlmCommand(
     await handleProxySubcommand(args, deps);
     return;
   }
-  throw new Error(`Unknown llm subcommand "${subcommand}". Expected proxy.`);
+  if (subcommand === "quotas") {
+    await handleQuotas(args, deps);
+    return;
+  }
+  throw new Error(
+    `Unknown llm subcommand "${subcommand}". Expected proxy or quotas.`,
+  );
 }

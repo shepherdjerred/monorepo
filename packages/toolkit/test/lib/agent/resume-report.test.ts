@@ -120,7 +120,6 @@ describe("resumeArgv", () => {
     ["agy", ["--resume", "abc-1"]],
     ["grok", ["--resume", "abc-1"]],
     ["muse", ["resume", "abc-1"]],
-    ["cursor-agent", ["--resume", "abc-1"]],
   ])("%s goes through its agent-bin wrapper", (name, args) => {
     expect(resumeArgv(name, "abc-1", "/home/u")).toEqual([
       `/home/u/.local/share/agent-bin/${name}`,
@@ -469,7 +468,7 @@ describe("hook and pid resume registration", () => {
     const home = await tempHome();
     const named = ctxFor(home, "/w", { explicitId: "named" });
     expect(await resolveSession("claude", named)).toBe("named");
-    expect(await resolveSession("cursor-agent", named)).toBe("named");
+    expect(await resolveSession("cursor-agent", named)).toBeNull();
     await writeJson(
       path.join(
         home,

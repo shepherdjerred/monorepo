@@ -1,5 +1,6 @@
 use crate::auth;
 use crate::config::GatewayConfig;
+use crate::parsers::grok::parse_grok_usage_body;
 use crate::reverse_proxy::error_response;
 use crate::types::{
     BillingMode, BudgetPeriod, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitchScope,
@@ -384,8 +385,26 @@ async fn list_quotas(State(state): State<Arc<AdminState>>) -> Response {
 
 async fn upsert_quota(
     State(state): State<Arc<AdminState>>,
-    Json(snapshot): Json<QuotaSnapshot>,
+    Json(body): Json<serde_json::Value>,
 ) -> Response {
+    let snapshot = if body.get("usedPercent").is_some()
+        && body.get("period").is_some()
+        && body.get("status").is_some()
+    {
+        match parse_grok_usage_body(&body, "herdr", Utc::now()) {
+            Ok(snapshot) => snapshot,
+            Err(err) => return error_response(&err),
+        }
+    } else {
+        match serde_json::from_value::<QuotaSnapshot>(body) {
+            Ok(snapshot) => snapshot,
+            Err(err) => {
+                return error_response(&GatewayError::BadRequest(format!(
+                    "quota snapshot is invalid: {err}"
+                )));
+            }
+        }
+    };
     match state.store.upsert_quota_snapshot(snapshot).await {
         Ok(()) => (StatusCode::OK, Json(json!({ "status": "recorded" }))).into_response(),
         Err(err) => error_response(&err),
@@ -674,6 +693,55 @@ mod tests {
             .await?;
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(resp.text().await?, sample_pem);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn grok_usage_body_records_the_weekly_plan() -> Result<(), Box<dyn std::error::Error>> {
+        let store = Arc::new(MemoryStore::new());
+        let state = Arc::new(AdminState::new(Arc::new(test_admin_config()), store));
+        let app = router(state);
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let addr = listener.local_addr()?;
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let client = reqwest::Client::new();
+        let base = format!("http://{addr}");
+        let posted = client
+            .post(format!("{base}/admin/v1/quotas"))
+            .bearer_auth("super-secret-admin")
+            .json(&json!({
+                "status": "ok",
+                "plan": "Premium",
+                "period": "weekly",
+                "usedPercent": 29.28,
+                "resetsAt": "2026-12-25T04:43:42Z",
+                "partialFailure": null
+            }))
+            .send()
+            .await?;
+        assert_eq!(posted.status(), StatusCode::OK);
+
+        let quotas: Vec<QuotaSnapshot> = client
+            .get(format!("{base}/admin/v1/quotas"))
+            .bearer_auth("super-secret-admin")
+            .send()
+            .await?
+            .json()
+            .await?;
+        assert_eq!(quotas.len(), 1);
+        assert_eq!(quotas[0].provider, crate::types::Provider::Xai);
+        assert_eq!(quotas[0].plan_tier.as_deref(), Some("Premium"));
+        assert_eq!(quotas[0].source_cli, "grok-usage");
+        assert_eq!(quotas[0].windows.len(), 1);
+        assert_eq!(quotas[0].windows[0].window_id, "weekly");
+        assert!((quotas[0].windows[0].used_percent - 29.28).abs() < 0.000_001);
+        assert_eq!(
+            quotas[0].windows[0].resets_at.map(|t| t.to_rfc3339()),
+            Some("2026-12-25T04:43:42+00:00".to_owned())
+        );
         Ok(())
     }
 }

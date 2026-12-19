@@ -9,8 +9,6 @@ const PROVIDER_LABELS = {
   codex: "Codex",
   antigravity: "Antigravity",
   agy: "Antigravity",
-  cursor: "Cursor",
-  "cursor-agent": "Cursor",
   grok: "Grok",
   "grok-build": "Grok",
   kimi: "Kimi Code",

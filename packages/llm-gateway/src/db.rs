@@ -2,6 +2,7 @@ use crate::types::{
     BillingMode, BudgetPeriod, BudgetPolicy, CreateVirtualKeyInput, GatewayError, GatewayStore,
     KillSwitch, KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot,
     QuotaWindow, SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
+    prefer_incoming_quota_plan,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -714,6 +715,7 @@ impl GatewayStore for PostgresStore {
         .map_err(|err| map_sqlx_err("list_quotas", err))?;
 
         let mut grouped: BTreeMap<(String, String), QuotaSnapshot> = BTreeMap::new();
+        let mut plan_at: BTreeMap<(String, String), DateTime<Utc>> = BTreeMap::new();
         for row in rows {
             let provider_raw: String = row
                 .try_get("provider")
@@ -743,30 +745,50 @@ impl GatewayStore for PostgresStore {
                     .map_err(|err| GatewayError::Storage(format!("decode resets_at: {err}")))?,
             };
 
+            let source_cli: String = row
+                .try_get("source_cli")
+                .map_err(|err| GatewayError::Storage(format!("decode source_cli: {err}")))?;
+            let host: String = row
+                .try_get("host")
+                .map_err(|err| GatewayError::Storage(format!("decode host: {err}")))?;
+            let plan_tier: Option<String> = row
+                .try_get("plan_tier")
+                .map_err(|err| GatewayError::Storage(format!("decode plan_tier: {err}")))?;
+            let credits_balance: Option<String> = row
+                .try_get("credits_balance")
+                .map_err(|err| GatewayError::Storage(format!("decode credits_balance: {err}")))?;
+
             let key = (provider_raw.clone(), account_key.clone());
             match grouped.get_mut(&key) {
                 Some(existing) => {
                     if updated_at > existing.captured_at {
                         existing.captured_at = updated_at;
                     }
+                    let current_plan_at =
+                        plan_at.get(&key).copied().unwrap_or(existing.captured_at);
+                    if prefer_incoming_quota_plan(
+                        &existing.source_cli,
+                        current_plan_at,
+                        &source_cli,
+                        updated_at,
+                    ) {
+                        existing.source_cli = source_cli;
+                        existing.host = host;
+                        existing.plan_tier = plan_tier;
+                        existing.credits_balance = credits_balance;
+                        plan_at.insert(key.clone(), updated_at);
+                    }
                     existing.windows.push(window);
                 }
                 None => {
+                    plan_at.insert(key.clone(), updated_at);
                     let snapshot = QuotaSnapshot {
                         provider: Provider::parse(&provider_raw)?,
                         account_key,
-                        source_cli: row.try_get("source_cli").map_err(|err| {
-                            GatewayError::Storage(format!("decode source_cli: {err}"))
-                        })?,
-                        host: row
-                            .try_get("host")
-                            .map_err(|err| GatewayError::Storage(format!("decode host: {err}")))?,
-                        plan_tier: row.try_get("plan_tier").map_err(|err| {
-                            GatewayError::Storage(format!("decode plan_tier: {err}"))
-                        })?,
-                        credits_balance: row.try_get("credits_balance").map_err(|err| {
-                            GatewayError::Storage(format!("decode credits_balance: {err}"))
-                        })?,
+                        source_cli,
+                        host,
+                        plan_tier,
+                        credits_balance,
                         windows: vec![window],
                         captured_at: updated_at,
                     };
@@ -1175,11 +1197,18 @@ impl GatewayStore for MemoryStore {
         );
         match guard.quotas.get_mut(&key) {
             Some(existing) => {
-                existing.source_cli = snapshot.source_cli;
-                existing.host = snapshot.host;
-                existing.plan_tier = snapshot.plan_tier;
-                existing.credits_balance = snapshot.credits_balance;
-                existing.captured_at = snapshot.captured_at;
+                if prefer_incoming_quota_plan(
+                    &existing.source_cli,
+                    existing.captured_at,
+                    &snapshot.source_cli,
+                    snapshot.captured_at,
+                ) {
+                    existing.source_cli = snapshot.source_cli;
+                    existing.host = snapshot.host;
+                    existing.plan_tier = snapshot.plan_tier;
+                    existing.credits_balance = snapshot.credits_balance;
+                    existing.captured_at = snapshot.captured_at;
+                }
                 for w in snapshot.windows {
                     if let Some(pos) = existing
                         .windows
@@ -1421,6 +1450,77 @@ mod tests {
             })
             .await?;
         assert_eq!(traces.len(), 1);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn usage_plan_survives_an_older_settings_snapshot() -> Result<(), GatewayError> {
+        let store = MemoryStore::new();
+        let usage_at = Utc::now();
+        let settings_at = usage_at - chrono::Duration::hours(1);
+        store
+            .upsert_quota_snapshot(QuotaSnapshot {
+                provider: Provider::Xai,
+                account_key: "default".to_owned(),
+                source_cli: crate::types::GROK_USAGE_SOURCE_CLI.to_owned(),
+                host: "macbook".to_owned(),
+                plan_tier: Some("Premium".to_owned()),
+                credits_balance: None,
+                windows: vec![QuotaWindow {
+                    window_id: "weekly".to_owned(),
+                    window_label: "Weekly".to_owned(),
+                    window_kind: "weekly".to_owned(),
+                    used_percent: 20.5,
+                    resets_at: Some(usage_at),
+                }],
+                captured_at: usage_at,
+            })
+            .await?;
+        store
+            .upsert_quota_snapshot(QuotaSnapshot {
+                provider: Provider::Xai,
+                account_key: "default".to_owned(),
+                source_cli: "grok-cli".to_owned(),
+                host: "macbook".to_owned(),
+                plan_tier: Some("SuperGrok".to_owned()),
+                credits_balance: None,
+                windows: vec![QuotaWindow {
+                    window_id: "requests".to_owned(),
+                    window_label: "requests limit".to_owned(),
+                    window_kind: "requests".to_owned(),
+                    used_percent: 10.0,
+                    resets_at: None,
+                }],
+                captured_at: settings_at,
+            })
+            .await?;
+
+        let quotas = store.list_quotas().await?;
+        assert_eq!(quotas.len(), 1);
+        assert_eq!(quotas[0].plan_tier.as_deref(), Some("Premium"));
+        assert_eq!(quotas[0].source_cli, crate::types::GROK_USAGE_SOURCE_CLI);
+        assert_eq!(quotas[0].windows.len(), 2);
+
+        store
+            .upsert_quota_snapshot(QuotaSnapshot {
+                provider: Provider::Xai,
+                account_key: "default".to_owned(),
+                source_cli: "grok-cli".to_owned(),
+                host: "macbook".to_owned(),
+                plan_tier: Some("SuperGrok".to_owned()),
+                credits_balance: None,
+                windows: vec![QuotaWindow {
+                    window_id: "requests".to_owned(),
+                    window_label: "requests limit".to_owned(),
+                    window_kind: "requests".to_owned(),
+                    used_percent: 11.0,
+                    resets_at: None,
+                }],
+                captured_at: usage_at + chrono::Duration::minutes(5),
+            })
+            .await?;
+        let replaced = store.list_quotas().await?;
+        assert_eq!(replaced[0].plan_tier.as_deref(), Some("SuperGrok"));
         Ok(())
     }
 }

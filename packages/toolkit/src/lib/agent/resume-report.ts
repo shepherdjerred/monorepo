@@ -334,7 +334,6 @@ export function resolveSession(
 ): Promise<string | null> {
   switch (wrapperName) {
     case "claude":
-    case "cursor-agent":
       return resolveHookedAgent(ctx);
     case "codex":
       return resolveCodex(ctx);

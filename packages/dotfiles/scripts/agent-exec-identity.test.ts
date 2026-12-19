@@ -407,8 +407,6 @@ describe.skipIf(process.platform === "win32")(
       expect(() =>
         muse.run({ AGENT_SAFE: "1" }, ["--disable-sandbox"]),
       ).toThrow("conflicts with AGENT_SAFE");
-      const cursor = await createHarness("cursor-agent");
-      expect(() => cursor.run({ AGENT_SAFE: "1" })).toThrow("refusing launch");
     });
 
     test("parses AGENT_EFFORT from CLI args when unset and preserves explicit AGENT_EFFORT", async () => {
@@ -519,35 +517,6 @@ test("Claude hooks wire the identity command", async () => {
     "toolkit agent identity-hook claude-code",
   );
   expect(subagentStart?.timeout).toBe(8);
-});
-
-test("Cursor hooks wire the identity command", async () => {
-  const cursorHooks = z
-    .object({
-      hooks: z.object({
-        preToolUse: z.array(
-          z.object({ command: z.string(), matcher: z.string().optional() }),
-        ),
-        sessionEnd: z.array(z.object({ command: z.string() })),
-      }),
-    })
-    .parse(
-      await Bun.file(
-        path.join(dotfilesRoot(), "private_dot_cursor/hooks.json.tmpl"),
-      ).json(),
-    );
-  expect(
-    cursorHooks.hooks.preToolUse.some(
-      (entry) =>
-        entry.matcher === "Shell" &&
-        entry.command.includes("toolkit agent identity-hook cursor"),
-    ),
-  ).toBe(true);
-  expect(
-    cursorHooks.hooks.sessionEnd.some((entry) =>
-      entry.command.includes("toolkit agent identity-hook cursor"),
-    ),
-  ).toBe(true);
 });
 
 test("Codex hooks wire the identity command", async () => {

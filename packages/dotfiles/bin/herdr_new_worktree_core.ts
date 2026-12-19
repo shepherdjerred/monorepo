@@ -66,7 +66,6 @@ const PROVIDER_COMMAND: Readonly<Record<string, string>> = {
   "claude-code": "claude",
   codex: "codex",
   antigravity: "agy",
-  cursor: "cursor-agent",
   grok: "grok",
   kimi: "kimi",
   muse: "muse",
