@@ -79,6 +79,38 @@ first store with a contract.
 `test:extended` is `cache: false` in the root `turbo.json`: the run exists to
 execute suites against servers Turbo cannot hash.
 
+## Extended-tier receipt
+
+A passing `bun run verify:extended` prints a commit trailer naming the tree it
+tested and the `test:extended` Turbo tasks that ran:
+
+```text
+Extended-Verified: tree=<tree hash> steps=<task id>,<task id> result=passed
+```
+
+`tree` is the tree `git add --all && git commit` would record at the start of the
+run (tracked edits and untracked, non-ignored files included). No trailer is
+printed when the run fails, selects no extended task, or the working tree
+changes during the run. Commit first, run the affected selection, then add the
+line to that commit:
+`git commit --amend --no-edit --trailer '<line>'` (the tree stays the same).
+
+`check-extended-verification` (`scripts/checks/extended-verification/`, root
+Turbo task, part of `bun run verify`) reads it on pull requests.
+
+| Rule             | Behaviour                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Required tasks   | The `verify:extended` selection for `--filter='...[<merge base>...HEAD]'` (`.mise.toml` narrowing included), read from `turbo run test:extended --dry=json`. A root task with explicit `inputs` and no `dependsOn` (`//#test:extended`) counts only when the change touches one of its inputs or a global Turbo input                                                                                 |
+| Covered          | Every required task appears in the `steps` of some `Extended-Verified` line in a commit in `<merge base>..HEAD`, and the change from the branch commit whose tree is that `tree` to `HEAD` does not select the task. A later commit that touches no covered workspace, dependency or global input (docs, another workspace) keeps the receipt; any change that could alter the task's result voids it |
+| Stale            | A `tree` that is no commit's tree in the branch (uncommitted changes were tested, or the branch was rebased since) covers nothing                                                                                                                                                                                                                                                                     |
+| Waiver           | `Extended-Waived: <reason>` in any branch commit passes; the check prints the reason and the uncovered tasks for the reviewer                                                                                                                                                                                                                                                                         |
+| Where it applies | `CI_PIPELINE_EVENT` `pull_request` or `pull_request_metadata`, and local runs. Main pushes and other events skip it (the nightly covers main), as do pull requests opened by `renovate[bot]` or `long-summer-intern[bot]` (`CI_COMMIT_AUTHOR`)                                                                                                                                                        |
+| Base             | `CI_CHANGED_BASE` (the pull request's merge base in Woodpecker), else `origin/main`; an unresolvable base fails                                                                                                                                                                                                                                                                                       |
+| Enforcement      | Reports without failing until 2026-12-23 (UTC), then fails the pull request. `bun run check-extended-verification -- --enforce` applies the failing behaviour early                                                                                                                                                                                                                                   |
+
+The receipt records that a run was claimed for a tree; it does not prove the
+run happened. It guards against omission, not forgery.
+
 ## Browser and Paper smoke lanes
 
 Woodpecker runs browser and Paper smoke checks in their own workflows.
