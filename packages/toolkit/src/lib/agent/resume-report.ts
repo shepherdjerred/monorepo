@@ -5,10 +5,10 @@ import { Database } from "bun:sqlite";
 import { z } from "zod";
 import { resumeArgv, validSessionId } from "./resume-command.ts";
 import {
-  defaultAgentReporterPaths,
-  LocalSessionRecordSchema,
-  sanitizeStateFileKey,
-} from "./state.ts";
+  claimGrokPid,
+  resolveFromIdentityRecord as identitySession,
+  resolveHookedAgent,
+} from "./resume-session.ts";
 
 /**
  * herdr-core relaunches a program after a reboot or core loss only when the
@@ -133,6 +133,11 @@ export type ResolveContext = {
   readonly startedAtMs: number;
   /** A conversation named on the launch line (`--resume <id>`), if any. */
   readonly explicitId: string | null;
+  /**
+   * The agent process. Current Grok lists that pid in
+   * `~/.grok/active_sessions.json`.
+   */
+  readonly pid?: number;
 };
 
 /** The conversation id a launch line names, e.g. `--resume <id>` or `resume <id>`. */
@@ -169,36 +174,11 @@ export function chooseOwnSession(
   return unique.length === 1 ? (unique[0] ?? null) : ctx.explicitId;
 }
 
-/** Claude Code, Codex, and Cursor identity hooks write one record per terminal. */
+/** A matching identity record's session id, or null when none or several match. */
 export async function resolveFromIdentityRecord(
   ctx: ResolveContext,
 ): Promise<string | null> {
-  const terminal = ctx.env["HC_TERMINAL_ID"];
-  const launchId = ctx.env["AGENT_LAUNCH_ID"];
-  if (
-    terminal === undefined ||
-    terminal === "" ||
-    launchId === undefined ||
-    launchId === ""
-  ) {
-    return null;
-  }
-  const file = path.join(
-    defaultAgentReporterPaths(ctx.home).sessionsDir,
-    `${sanitizeStateFileKey(terminal)}.json`,
-  );
-  try {
-    const parsed = LocalSessionRecordSchema.safeParse(
-      JSON.parse(await Bun.file(file).text()),
-    );
-    // A record left by an earlier launch in this terminal must not be reported.
-    if (parsed.success && parsed.data.launchId === launchId) {
-      return parsed.data.sessionId;
-    }
-  } catch {
-    // The hook has not run yet.
-  }
-  return null;
+  return identitySession(ctx);
 }
 
 const AgyHistoryLineSchema = z.object({
@@ -254,9 +234,12 @@ const GrokSummarySchema = z.looseObject({
 /**
  * Grok stores every session, including subagents, under the URL-encoded
  * workspace. A subagent's `agent_id` is its own session id; the root
- * conversation has a separate `ag1.` agent id.
+ * conversation has a separate `ag1.` agent id. Current builds are claimed by
+ * pid first; this summary scan covers builds that still write `summary.json`.
  */
 export async function resolveGrok(ctx: ResolveContext): Promise<string | null> {
+  const active = await claimGrokPid(ctx);
+  if (active !== undefined) return active;
   const dir = path.join(
     ctx.home,
     ".grok",
@@ -322,7 +305,7 @@ export function resolveMuse(ctx: ResolveContext): Promise<string | null> {
 export async function resolveCodex(
   ctx: ResolveContext,
 ): Promise<string | null> {
-  const fromHook = await resolveFromIdentityRecord(ctx);
+  const fromHook = await identitySession(ctx);
   if (fromHook !== null) return fromHook;
   let created: string[] = [];
   try {
@@ -352,7 +335,7 @@ export function resolveSession(
   switch (wrapperName) {
     case "claude":
     case "cursor-agent":
-      return resolveFromIdentityRecord(ctx);
+      return resolveHookedAgent(ctx);
     case "codex":
       return resolveCodex(ctx);
     case "agy":
