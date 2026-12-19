@@ -325,24 +325,48 @@ describe("AI architecture compatibility exceptions", () => {
             'OPENAI_BASE_URL: "https://api.groq.com/openai/v1"',
           ].join("\n"),
         },
+      ]),
+    ).toEqual([]);
+  });
+
+  test("rejects a direct provider endpoint in the Herdr worktree naming module", () => {
+    expect(
+      findAiArchitectureViolations([
         {
           path: "packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/naming.js",
           contents:
             'export const RESPONSES_URL = "https://api.openai.com/v1/responses";',
         },
-      ]),
-    ).toEqual([]);
+      ]).map((violation) => violation.rule),
+    ).toEqual(["direct-provider-endpoint"]);
   });
 
-  test("allows the provider endpoint only in the Herdr worktree naming module", () => {
+  test("allows a provider base URL only when it points at the LLM gateway", () => {
+    const envFile =
+      "packages/dotfiles/private_dot_config/private_fish/anthropic.env.example";
     expect(
       findAiArchitectureViolations([
         {
-          path: "packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/main.js",
-          contents: 'fetch("https://api.openai.com/v1/responses")',
+          path: envFile,
+          contents: [
+            "ANTHROPIC_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net/anthropic",
+            'export OPENAI_BASE_URL="https://llm-gateway.tailnet-1a49.ts.net/openai/v1"',
+          ].join("\n"),
         },
-      ]).map((violation) => violation.rule),
-    ).toEqual(["direct-provider-endpoint"]);
+      ]),
+    ).toEqual([]);
+    expect(
+      findAiArchitectureViolations([
+        {
+          path: envFile,
+          contents: [
+            "ANTHROPIC_BASE_URL=https://api.anthropic.com",
+            "OPENAI_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net.evil.example/openai",
+            "GROQ_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net/groq # https://api.groq.com",
+          ].join("\n"),
+        },
+      ]).map((violation) => violation.line),
+    ).toEqual([1, 2, 3]);
   });
 
   test("allows subscription authentication only for the Pokémon Codex goal workload", () => {

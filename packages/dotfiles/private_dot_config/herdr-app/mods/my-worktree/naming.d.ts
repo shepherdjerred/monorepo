@@ -2,6 +2,7 @@
 
 export const MODEL: string;
 export const RESPONSES_URL: string;
+export const CALLER: string;
 export const KEY_SERVICE: string;
 export const KEY_REF: string;
 export const TIMEOUT_MS: number;
@@ -28,12 +29,19 @@ export type NamingBody = {
 };
 
 export function namingBody(message: string): NamingBody;
+export function callerHost(hostname: string): string;
 export function namingRequest(
   message: string,
   key: string,
+  hostname: string,
 ): {
   method: "POST";
-  headers: { Authorization: string; "Content-Type": string };
+  headers: {
+    Authorization: string;
+    "Content-Type": string;
+    "X-LLM-Caller": string;
+    "X-LLM-Host": string;
+  };
   body: string;
 };
 export function branchName(text: string): string;

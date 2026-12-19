@@ -27,8 +27,10 @@ fi
 # {{ include "Library/LaunchAgents/com.jerred.chrome-hermes.plist.tmpl" | sha256sum }}
 reload_agent com.jerred.chrome-hermes "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
-# Pushes Hermes state.db LLM cost/token counters to tailnet otlp-metrics every 5m.
-# {{ include "Library/LaunchAgents/com.jerred.hermes-metrics-exporter.plist.tmpl" | sha256sum }}
-reload_agent com.jerred.hermes-metrics-exporter /usr/bin/python3
+# Retire the Hermes metrics exporter: the LLM gateway now records Hermes spend.
+if launchctl print "$GUI_DOMAIN/com.jerred.hermes-metrics-exporter" >/dev/null 2>&1; then
+    launchctl bootout "$GUI_DOMAIN/com.jerred.hermes-metrics-exporter"
+    wait_for_unload "$GUI_DOMAIN/com.jerred.hermes-metrics-exporter"
+fi
 {{- end }}
 {{ end -}}

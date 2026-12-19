@@ -29,3 +29,5 @@ bin/codex_theme_restart_status.ts
 bin/codex_theme_restart_terminal.ts
 Library/LaunchAgents/com.jerred.chatgpt.plist
 .config/turbo-cache
+Library/LaunchAgents/com.jerred.hermes-metrics-exporter.plist
+.hermes/scripts/export-metrics.py

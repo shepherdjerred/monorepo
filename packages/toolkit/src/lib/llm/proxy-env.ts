@@ -2,6 +2,7 @@ import { X509Certificate } from "node:crypto";
 import { chmod, mkdir, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { normalizeMachineId } from "@shepherdjerred/agent-identity/detect";
 import { z } from "zod";
 
 export const DEFAULT_GATEWAY_PROXY_URL =
@@ -9,6 +10,13 @@ export const DEFAULT_GATEWAY_PROXY_URL =
 export const DEFAULT_GATEWAY_ADMIN_URL =
   "https://llm-gateway.tailnet-1a49.ts.net";
 export const GATEWAY_NO_PROXY = "localhost,127.0.0.1,::1,.tailnet-1a49.ts.net";
+/**
+ * The proxy records the Basic `Proxy-Authorization` username as `caller_host`
+ * and ignores the password. Python `urllib` and `requests` send that header
+ * only when the proxy URL also has a password, so every client gets this
+ * placeholder.
+ */
+export const GATEWAY_PROXY_CALLER_PASSWORD = "x";
 
 const GATEWAY_PROXY_CLIS = [
   "claude",
@@ -59,6 +67,7 @@ export type GatewayProxyStatus = {
   readonly effectiveEnabled: boolean;
   readonly envOverrideUrl: string | null;
   readonly proxyUrl: string;
+  readonly callerHost: string;
   readonly adminUrl: string;
   readonly paths: GatewayProxyPaths;
   readonly ca: {
@@ -73,6 +82,29 @@ function nonEmpty(value: string | undefined): string | undefined {
   return value !== undefined && value.trim().length > 0
     ? value.trim()
     : undefined;
+}
+
+/** This device's short hostname as a DNS-label-safe `[a-z0-9-]` tag. */
+export function gatewayCallerHost(hostname: string = os.hostname()): string {
+  return normalizeMachineId(hostname.trim().split(".")[0] ?? "");
+}
+
+/**
+ * Tags a proxy URL with `callerHost` as its userinfo so the gateway can
+ * attribute CONNECT traffic. A URL that already carries a username is kept.
+ */
+export function withGatewayCallerHost(
+  proxyUrl: string,
+  callerHost: string,
+): string {
+  const url = new URL(proxyUrl);
+  if (url.username !== "") return proxyUrl;
+  url.username = callerHost;
+  url.password = GATEWAY_PROXY_CALLER_PASSWORD;
+  const tagged = url.toString();
+  return tagged.endsWith("/") && !proxyUrl.endsWith("/")
+    ? tagged.slice(0, -1)
+    : tagged;
 }
 
 export function resolveGatewayProxyPaths(
@@ -214,6 +246,7 @@ export async function gatewayProxyStatus(
   options: {
     readonly paths?: GatewayProxyPaths | undefined;
     readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+    readonly callerHost?: string | undefined;
   } = {},
 ): Promise<GatewayProxyStatus> {
   const paths = options.paths ?? resolveGatewayProxyPaths({ env: options.env });
@@ -231,6 +264,14 @@ export async function gatewayProxyStatus(
     effectiveEnabled: effective.enabled,
     envOverrideUrl: effective.envOverrideUrl,
     proxyUrl: effective.proxyUrl,
+    callerHost: decodeURIComponent(
+      new URL(
+        withGatewayCallerHost(
+          effective.proxyUrl,
+          options.callerHost ?? gatewayCallerHost(),
+        ),
+      ).username,
+    ),
     adminUrl: effective.adminUrl,
     paths,
     ca: { certExists, bundleExists, notAfter },
@@ -259,6 +300,7 @@ export function buildGatewayProxyEnv(
   cli: GatewayProxyCliName,
   options: {
     readonly proxyUrl?: string | undefined;
+    readonly callerHost?: string | undefined;
     readonly noProxy?: string | undefined;
     readonly paths?: GatewayProxyPaths | undefined;
     readonly homeDir?: string | undefined;
@@ -273,8 +315,9 @@ export function buildGatewayProxyEnv(
       platform: options.platform,
       env: options.env,
     });
-  const proxyUrl = HttpUrlSchema.parse(
-    options.proxyUrl ?? DEFAULT_GATEWAY_PROXY_URL,
+  const proxyUrl = withGatewayCallerHost(
+    HttpUrlSchema.parse(options.proxyUrl ?? DEFAULT_GATEWAY_PROXY_URL),
+    options.callerHost ?? gatewayCallerHost(),
   );
   const noProxy = options.noProxy ?? GATEWAY_NO_PROXY;
   const result: Record<string, string> = {

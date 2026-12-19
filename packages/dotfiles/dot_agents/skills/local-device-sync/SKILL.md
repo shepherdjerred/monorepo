@@ -21,7 +21,7 @@ later manual update.
 | MacBook  | `macbook`    | `packages/dotfiles`                     |
 | Windows  | `desktop`    | `packages/dotfiles-windows`             |
 | Karpathy | `karpathy`   | `packages/dotfiles`, `agent-host`       |
-| Jobs     | `jobs`       | `packages/dotfiles`, `agent-host`       |
+| Jobs     | `jobs`       | `packages/dotfiles`, `assistant-host`   |
 
 Reach a remote device on its existing route, such as `ssh <tailnet name>`
 or its Herdr fleet lane. If no route works, that device is a named gap.

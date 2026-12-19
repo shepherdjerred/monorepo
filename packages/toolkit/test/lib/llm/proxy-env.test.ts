@@ -17,8 +17,10 @@ import {
   enableGatewayProxy,
   formatGatewayProxyEnv,
   GATEWAY_NO_PROXY,
+  gatewayCallerHost,
   gatewayProxyStatus,
   resolveGatewayProxyPaths,
+  withGatewayCallerHost,
 } from "#lib/llm/proxy-env.ts";
 
 const WINDOWS_PROFILE_URL = new URL(
@@ -95,6 +97,38 @@ describe("resolveGatewayProxyPaths", () => {
   });
 });
 
+const TAGGED_PROXY_URL = "http://devbox:x@llm-proxy.tailnet-1a49.ts.net:8080";
+
+describe("gateway caller host", () => {
+  it("normalizes the short hostname to a DNS-label-safe tag", () => {
+    expect(gatewayCallerHost("desktop")).toBe("desktop");
+    expect(gatewayCallerHost("Jerreds-MacBook-Pro.local")).toBe(
+      "jerreds-macbook-pro",
+    );
+    expect(gatewayCallerHost("karpathy.tailnet-1a49.ts.net")).toBe("karpathy");
+    expect(gatewayCallerHost("DESKTOP_01 (old)")).toBe("desktop-01-old");
+    expect(() => gatewayCallerHost("...")).toThrow("machine id");
+  });
+
+  it("tags an untagged proxy URL with a username and placeholder password", () => {
+    expect(withGatewayCallerHost(DEFAULT_GATEWAY_PROXY_URL, "devbox")).toBe(
+      TAGGED_PROXY_URL,
+    );
+    expect(withGatewayCallerHost("http://127.0.0.1:9090/", "devbox")).toBe(
+      "http://devbox:x@127.0.0.1:9090/",
+    );
+  });
+
+  it("keeps a proxy URL that already names a caller", () => {
+    for (const url of [
+      "http://laptop@proxy.internal:8080",
+      "http://laptop:secret@proxy.internal:8080",
+    ]) {
+      expect(withGatewayCallerHost(url, "devbox")).toBe(url);
+    }
+  });
+});
+
 describe("buildGatewayProxyEnv", () => {
   const posixPaths = resolveGatewayProxyPaths({
     homeDir: "/home/dev",
@@ -105,11 +139,16 @@ describe("buildGatewayProxyEnv", () => {
     expect(DEFAULT_GATEWAY_PROXY_URL).toBe(
       "http://llm-proxy.tailnet-1a49.ts.net:8080",
     );
-    expect(buildGatewayProxyEnv("claude", { paths: posixPaths })).toEqual({
-      HTTPS_PROXY: DEFAULT_GATEWAY_PROXY_URL,
-      https_proxy: DEFAULT_GATEWAY_PROXY_URL,
-      HTTP_PROXY: DEFAULT_GATEWAY_PROXY_URL,
-      http_proxy: DEFAULT_GATEWAY_PROXY_URL,
+    expect(
+      buildGatewayProxyEnv("claude", {
+        paths: posixPaths,
+        callerHost: "devbox",
+      }),
+    ).toEqual({
+      HTTPS_PROXY: TAGGED_PROXY_URL,
+      https_proxy: TAGGED_PROXY_URL,
+      HTTP_PROXY: TAGGED_PROXY_URL,
+      http_proxy: TAGGED_PROXY_URL,
       NO_PROXY: GATEWAY_NO_PROXY,
       no_proxy: GATEWAY_NO_PROXY,
       NODE_EXTRA_CA_CERTS: "/home/dev/.toolkit/llm-gateway/ca.pem",
@@ -120,8 +159,9 @@ describe("buildGatewayProxyEnv", () => {
     const env = buildGatewayProxyEnv("codex", {
       paths: posixPaths,
       proxyUrl: "http://127.0.0.1:9090",
+      callerHost: "devbox",
     });
-    expect(env["HTTPS_PROXY"]).toBe("http://127.0.0.1:9090");
+    expect(env["HTTPS_PROXY"]).toBe("http://devbox:x@127.0.0.1:9090");
     expect(env["CODEX_CA_CERTIFICATE"]).toBe(
       "/home/dev/.toolkit/llm-gateway/ca.pem",
     );
@@ -193,7 +233,10 @@ describe("gateway proxy JSON and the Windows profile", () => {
   });
 
   it("emits case-variant proxy keys and the profile parses them with -AsHashTable", async () => {
-    const env = buildGatewayProxyEnv("muse", { paths: posixPaths });
+    const env = buildGatewayProxyEnv("muse", {
+      paths: posixPaths,
+      callerHost: "devbox",
+    });
     const parsed = z
       .record(z.string(), z.string())
       .parse(JSON.parse(formatGatewayProxyEnv(env, "json")));
@@ -202,7 +245,7 @@ describe("gateway proxy JSON and the Windows profile", () => {
       "HTTP_PROXY/http_proxy",
       "NO_PROXY/no_proxy",
     ]);
-    expect(parsed["https_proxy"]).toBe(DEFAULT_GATEWAY_PROXY_URL);
+    expect(parsed["https_proxy"]).toBe(TAGGED_PROXY_URL);
     expect(parsed["SSL_CERT_FILE"]).toBe(posixPaths.caBundle);
     expect(parsed["REQUESTS_CA_BUNDLE"]).toBe(posixPaths.caBundle);
 
@@ -224,7 +267,10 @@ describe("gateway proxy JSON and the Windows profile", () => {
     "PowerShell ConvertFrom-Json",
     () => {
       it("rejects those keys unless -AsHashTable is set", async () => {
-        const env = buildGatewayProxyEnv("muse", { paths: posixPaths });
+        const env = buildGatewayProxyEnv("muse", {
+          paths: posixPaths,
+          callerHost: "devbox",
+        });
         const json = formatGatewayProxyEnv(env, "json");
         const dir = await makeTempHome();
         const jsonPath = path.join(dir, "proxy.json");
@@ -279,8 +325,8 @@ describe("gateway proxy JSON and the Windows profile", () => {
           })
           .parse(JSON.parse(proc.stdout.toString()));
         expect(merged).toEqual({
-          HTTPS_PROXY: DEFAULT_GATEWAY_PROXY_URL,
-          HTTP_PROXY: DEFAULT_GATEWAY_PROXY_URL,
+          HTTPS_PROXY: TAGGED_PROXY_URL,
+          HTTP_PROXY: TAGGED_PROXY_URL,
           NO_PROXY: GATEWAY_NO_PROXY,
           SSL_CERT_FILE: posixPaths.caBundle,
           REQUESTS_CA_BUNDLE: posixPaths.caBundle,
@@ -451,6 +497,16 @@ describe("config enable/disable/status and CLI handler", () => {
       effectiveEnabled: true,
       proxyUrl: "http://override.local:8888",
     });
+
+    const named = await gatewayProxyStatus({
+      paths,
+      env: {
+        ...env,
+        LLM_GATEWAY_PROXY_URL: "http://laptop@override.local:8888",
+      },
+      callerHost: "devbox",
+    });
+    expect(named.callerHost).toBe("laptop");
   });
 
   it("drives toolkit llm proxy CLI verbs end-to-end", async () => {
@@ -502,16 +558,24 @@ describe("config enable/disable/status and CLI handler", () => {
       .parse(JSON.parse(out.join("\n")));
     expect(grokEnv["SSL_CERT_FILE"]).toBe(paths.caBundle);
     expect(grokEnv["REQUESTS_CA_BUNDLE"]).toBe(paths.caBundle);
+    expect(grokEnv["NO_PROXY"]).toBe(GATEWAY_NO_PROXY);
+    const grokProxy = new URL(z.string().parse(grokEnv["HTTPS_PROXY"]));
+    expect(grokProxy.username).toBe(gatewayCallerHost());
+    expect(grokProxy.host).toBe("llm-proxy.tailnet-1a49.ts.net:8080");
 
     out.length = 0;
     await handleLlmCommand("proxy", ["status", "--json"], deps);
     const statusJson = z
       .object({
         enabled: z.boolean(),
+        proxyUrl: z.string(),
+        callerHost: z.string(),
         ca: z.object({ certExists: z.boolean(), bundleExists: z.boolean() }),
       })
       .parse(JSON.parse(out.join("\n")));
     expect(statusJson.enabled).toBe(true);
+    expect(statusJson.proxyUrl).toBe(DEFAULT_GATEWAY_PROXY_URL);
+    expect(statusJson.callerHost).toBe(gatewayCallerHost());
     expect(statusJson.ca.certExists).toBe(true);
     expect(statusJson.ca.bundleExists).toBe(true);
 
