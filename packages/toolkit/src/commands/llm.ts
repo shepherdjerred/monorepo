@@ -36,6 +36,9 @@ Notes:
     ~/.toolkit/llm-gateway/ca.pem and ~/.toolkit/llm-gateway/ca-bundle.pem.
   - Setting LLM_GATEWAY_PROXY_URL overrides config.json and activates proxy
     env output for that shell or command without modifying config.json.
+  - \`proxy env\` tags the proxy URL with this device's short hostname as its
+    username (\`http://<host>:x@...\`) so the gateway records it as
+    caller_host. A URL that already has a username is kept as is.
   - \`proxy env\` prints nothing (or \`{}\` for --format json) when disabled,
     and exits 1 when enabled if the required CA file has not been synced.
 `.trim();
@@ -83,6 +86,7 @@ function formatStatusText(status: GatewayProxyStatus): string {
   return [
     `Gateway proxy: ${effectiveLabel}${overrideNote}`,
     `Proxy URL:     ${status.proxyUrl}`,
+    `Caller host:   ${status.callerHost} (proxy URL username; the gateway's caller_host)`,
     `Admin URL:     ${status.adminUrl}`,
     `Config:        ${status.paths.configFile} (${status.configExists ? (status.enabled ? "enabled" : "disabled") : "not created"})`,
     `CA cert:       ${status.paths.caCert} (${caCertState})`,

@@ -64,7 +64,6 @@ const namingPath = path.join(
 const eventsPath = path.join(home, ".local/state/herdr-worktree/events.jsonl");
 const activeDir = path.join(home, ".local/state/herdr-worktree/active");
 const logTag = "herdr-worktree";
-const defaultKeyService = "monorepo-workstation-herdr-naming-openai-key";
 
 function alive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -121,7 +120,7 @@ type Naming = {
   readonly keyRef: string;
   readonly url: string;
   readonly timeoutMs: number;
-  readonly request: (message: string, key: string) => unknown;
+  readonly request: (message: string, key: string, host: string) => unknown;
   readonly parse: (status: number, body: unknown) => Named;
 };
 
@@ -161,11 +160,7 @@ function named(value: unknown): Named {
 
 async function loadNaming(): Promise<Naming> {
   const module = fields(await import(namingPath), "naming.js");
-  const rawService = module.get("KEY_SERVICE");
-  const keyService =
-    typeof rawService === "string" && rawService !== ""
-      ? rawService
-      : defaultKeyService;
+  const keyService = exported(member(module, "KEY_SERVICE"), "KEY_SERVICE");
   const keyRef = exported(member(module, "KEY_REF"), "KEY_REF");
   const url = exported(member(module, "RESPONSES_URL"), "RESPONSES_URL");
   const timeoutMs = member(module, "TIMEOUT_MS");
@@ -249,7 +244,8 @@ function runtime(): Runtime {
   return {
     async name(message) {
       const naming = await loadNaming();
-      const init = fetchOptions(naming.request(message, await readKey(naming)));
+      const apiKey = await readKey(naming);
+      const init = fetchOptions(naming.request(message, apiKey, hostname()));
       let reply: Response;
       try {
         reply = await fetch(naming.url, {

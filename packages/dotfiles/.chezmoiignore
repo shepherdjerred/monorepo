@@ -173,7 +173,6 @@ HEARTBEAT.md
 PROACTIVE_PREFERENCES.md
 .hermes
 Library/LaunchAgents/com.jerred.chrome-hermes.plist
-Library/LaunchAgents/com.jerred.hermes-metrics-exporter.plist
 chrome-hermes-app.sh
 clone-6035-workspace.sh
 {{- end }}

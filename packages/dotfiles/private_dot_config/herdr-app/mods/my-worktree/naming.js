@@ -1,15 +1,20 @@
 // Names a new worktree from the first message for its agent: one OpenAI
-// Platform call returns a branch and a short chat title. Pure: no Herdr or
-// GPUI imports, so the dotfiles test suite can load it.
+// Responses call through the homelab LLM gateway returns a branch and a short
+// chat title. Pure: no Herdr or GPUI imports, so the dotfiles test suite can
+// load it.
 
 export const MODEL = "gpt-6-luna";
-export const RESPONSES_URL = "https://api.openai.com/v1/responses";
-// The personal OpenAI key: read from the OS workstation secret store first
-// (Windows DPAPI / macOS Keychain via enroll-workstation-secret), falling back
-// to `op read` (1Password Desktop) when not enrolled yet.
-export const KEY_SERVICE = "monorepo-workstation-herdr-naming-openai-key";
+export const RESPONSES_URL =
+  "https://llm-gateway.tailnet-1a49.ts.net/openai/v1/responses";
+// The gateway records spend and traces under this caller and the device tag.
+export const CALLER = "herdr-naming";
+// The herdr-naming gateway virtual key (no provider key): read from the OS
+// workstation secret store first (Windows DPAPI / macOS Keychain via
+// enroll-workstation-secret), falling back to `op read` (1Password Desktop)
+// when not enrolled yet.
+export const KEY_SERVICE = "monorepo-workstation-herdr-naming-llm-gateway-key";
 export const KEY_REF =
-  "op://63lcesgoblzbpkdr4koye66rei/v2kd6fap7kzaaoqcbqqgz64y7m/credential";
+  "op://v64ocnykdqju4ui6j6pua56xw4/herdr-naming-llm-gateway/LLM_GATEWAY_API_KEY";
 export const TIMEOUT_MS = 20_000;
 const BRANCH_MAX = 40;
 
@@ -47,13 +52,31 @@ export function namingBody(message) {
   };
 }
 
-/** The fetch options for that request; the key goes only into the header. */
-export function namingRequest(message, key) {
+/** This device's short hostname as the gateway's `[a-z0-9-]` host tag. */
+export function callerHost(hostname) {
+  const host = String(hostname)
+    .trim()
+    .split(".")[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 63);
+  if (!host) throw new Error(`Cannot derive a host tag from "${hostname}".`);
+  return host;
+}
+
+/**
+ * The fetch options for that request; the key goes only into the header and
+ * the caller headers attribute it in the gateway.
+ */
+export function namingRequest(message, key, hostname) {
   return {
     method: "POST",
     headers: {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
+      "X-LLM-Caller": CALLER,
+      "X-LLM-Host": callerHost(hostname),
     },
     body: JSON.stringify(namingBody(message)),
   };

@@ -1,7 +1,12 @@
 import { expect, test } from "vitest";
 import {
+  CALLER,
+  KEY_REF,
+  KEY_SERVICE,
   MODEL,
+  RESPONSES_URL,
   branchName,
+  callerHost,
   freeBranch,
   namingBody,
   namingRequest,
@@ -26,11 +31,38 @@ test("the request asks the model for a strict branch-and-title schema", () => {
 });
 
 test("the key is only in the Authorization header", () => {
-  const request = namingRequest("hello", "sk-test");
+  const request = namingRequest("hello", "sk-test", "desktop");
   expect(request.method).toBe("POST");
   expect(request.headers.Authorization).toBe("Bearer sk-test");
   expect(request.body).not.toContain("sk-test");
   expect(JSON.parse(request.body)).toEqual(namingBody("hello"));
+});
+
+test("naming goes through the LLM gateway with a virtual key and caller headers", () => {
+  expect(RESPONSES_URL).toBe(
+    "https://llm-gateway.tailnet-1a49.ts.net/openai/v1/responses",
+  );
+  expect(KEY_SERVICE).toBe("monorepo-workstation-herdr-naming-llm-gateway-key");
+  // The homelab vault, by title: the coordinator-created gateway key item.
+  const homelabVault = "op://v64ocnykdqju4ui6j6pua56xw4";
+  expect(KEY_REF).toBe(
+    `${homelabVault}/herdr-naming-llm-gateway/LLM_GATEWAY_API_KEY`,
+  );
+  const { headers } = namingRequest(
+    "hello",
+    "vk-test",
+    "Jerreds-MacBook.local",
+  );
+  expect(headers["X-LLM-Caller"]).toBe(CALLER);
+  expect(CALLER).toBe("herdr-naming");
+  expect(headers["X-LLM-Host"]).toBe("jerreds-macbook");
+});
+
+test("the host tag is a short DNS-label-safe hostname", () => {
+  expect(callerHost("DESKTOP")).toBe("desktop");
+  expect(callerHost("karpathy.tailnet-1a49.ts.net")).toBe("karpathy");
+  expect(callerHost("Jobs_Mac (2)")).toBe("jobs-mac-2");
+  expect(() => callerHost("..")).toThrow("host tag");
 });
 
 test("a completed reply gives a coerced branch and a trimmed title", () => {

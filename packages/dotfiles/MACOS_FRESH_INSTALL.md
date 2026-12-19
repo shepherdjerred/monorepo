@@ -96,10 +96,6 @@ Chezmoi manages the durable Hermes host files on this profile:
   headful Google Chrome profile (`~/.hermes/chrome-main`) with local CDP on
   `127.0.0.1:9222`, plus `~/Applications/Chrome (Hermes).app` for Spotlight
   and Finder launches.
-- `~/Library/LaunchAgents/com.jerred.hermes-metrics-exporter.plist` and
-  `~/.hermes/scripts/export-metrics.py` — pushes cumulative Hermes LLM cost
-  and token counters from `~/.hermes/state.db` to
-  `https://otlp-metrics.tailnet-1a49.ts.net/v1/metrics` every 5 minutes.
 - `~/.hermes/AppleData.app` — Developer ID helper that opens Messages,
   Calendar, Mail, Contacts, and Accounts for the personal-data CLIs.
 - `~/.hermes/bin/` (`_mac.py`, `cal`, `contacts`, `facet`, `mail`, `msgs`) —
@@ -126,11 +122,39 @@ At the console (or KVM) once:
    extension; no agent gets the vault.
 6. Install Hermes from `NousResearch/hermes-agent` into `~/.hermes/hermes-agent`
    (pinned to the `stable` channel; `hermes update --channel stable` upgrades it
-   in place and restarts `com.hermes.dashboard`). Populate `~/.hermes/.env` with
-   the dedicated Hermes-scoped keys from 1Password (`ANTHROPIC_API_KEY` from the
-   `hermes` Anthropic workspace, `OPENAI_API_KEY` / `VOICE_TOOLS_OPENAI_KEY`
-   from the `Hermes` OpenAI project, `MCP_FACET_API_KEY`, and Photon iMessage
-   credentials).
+   in place and restarts `com.hermes.dashboard`). Route every Hermes model and
+   voice call through the homelab LLM gateway, which holds the provider keys
+   and records Hermes spend and traces under its `hermes` virtual key. Set
+   these in `~/.hermes/.env`, copying the key from 1Password at the console
+   (`op://v64ocnykdqju4ui6j6pua56xw4/hermes-llm-gateway/LLM_GATEWAY_API_KEY`):
+
+   ```dotenv
+   OPENAI_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net/openai/v1
+   ANTHROPIC_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net/anthropic
+   OPENAI_API_KEY=<hermes-llm-gateway LLM_GATEWAY_API_KEY>
+   VOICE_TOOLS_OPENAI_KEY=<hermes-llm-gateway LLM_GATEWAY_API_KEY>
+   ANTHROPIC_API_KEY=<hermes-llm-gateway LLM_GATEWAY_API_KEY>
+   ```
+
+   The `openai-api` model provider reads `OPENAI_BASE_URL`, the `anthropic`
+   provider reads `ANTHROPIC_BASE_URL`, and voice tools use
+   `VOICE_TOOLS_OPENAI_KEY`. In `~/.hermes/config.yaml`, point speech at the
+   gateway too, and pin the voice, because Hermes falls back to `alloy` for any
+   base URL other than `api.openai.com`:
+
+   ```yaml
+   tts:
+     openai:
+       base_url: https://llm-gateway.tailnet-1a49.ts.net/openai/v1
+       voice: marin
+   stt:
+     openai:
+       base_url: https://llm-gateway.tailnet-1a49.ts.net/openai/v1
+   ```
+
+   Also add `MCP_FACET_API_KEY` and the Photon iMessage credentials to
+   `~/.hermes/.env`. No provider API key belongs on the host.
+
 7. Run `~/.hermes/scripts/set-dashboard-login.sh` to set the dashboard login
    hash in `~/.hermes/config.yaml`, set `dashboard.public_url` to
    `https://<host>.tailnet-1a49.ts.net`, and publish the local dashboard on the
