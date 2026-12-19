@@ -343,13 +343,16 @@ export function tailnetHttpsEgressRule() {
 }
 
 /**
- * Discord voice and Go Live RTP media egress: UDP `50000-65535` to public
- * internet addresses only (excluding RFC 1918 and Tailscale CGNAT).
+ * Discord voice and Go Live RTP media egress to public internet addresses only
+ * (excluding RFC 1918 and Tailscale CGNAT): UDP `19294-19344`, where Discord's
+ * WebRTC media servers (and the ICE STUN server on 19302) answer, and UDP
+ * `50000-65535`, Discord's legacy voice range. Without the low range ICE never
+ * connects: the voice gateway joins but no audio or video reaches the channel.
  */
 export function discordVoiceRtpEgressRule() {
   return {
     to: [publicAddressPeer()],
-    ports: [udp(50_000, 65_535)],
+    ports: [udp(19_294, 19_344), udp(50_000, 65_535)],
   };
 }
 

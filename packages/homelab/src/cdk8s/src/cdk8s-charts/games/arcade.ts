@@ -33,7 +33,7 @@ export function createArcadeChart(app: App) {
   // The controller is reached only through arcade-edge, and scraped on the
   // same port. Outbound it reaches DNS, Flags, OTLP, SeaweedFS S3 (LLM
   // archive), public HTTPS (Discord, OpenAI/Codex, logging.sjer.red), and
-  // public UDP 50000-65535 for Discord Go Live voice/video RTP.
+  // public UDP 19294-19344 and 50000-65535 for Discord Go Live voice/video RTP.
   new KubeNetworkPolicy(chart, "arcade-netpol", {
     metadata: { name: "arcade-netpol" },
     spec: {

@@ -219,7 +219,10 @@ describe("network policy peer library", () => {
             },
           },
         ],
-        ports: [{ port: 50_000, endPort: 65_535, protocol: "UDP" }],
+        ports: [
+          { port: 19_294, endPort: 19_344, protocol: "UDP" },
+          { port: 50_000, endPort: 65_535, protocol: "UDP" },
+        ],
       },
     ]);
   });
