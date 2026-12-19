@@ -1,9 +1,11 @@
+import { hostname } from "node:os";
 import { describe, expect, test } from "vitest";
 import {
   claudeLlmProxyEnvironment,
-  claudeLlmProxyInput,
   claudeLlmProxyRoute,
   codexApiAuth,
+  codexCredentialInput,
+  withClaudeLlmProxy,
 } from "./llm-gateway-route.ts";
 
 const GATEWAY = {
@@ -109,21 +111,65 @@ describe("claudeLlmProxyRoute", () => {
   });
 });
 
-describe("claudeLlmProxyInput", () => {
+describe("withClaudeLlmProxy", () => {
   const route = {
-    AGENT_LLM_PROXY_URL: "http://temporal-agent-runner@llm-proxy:8080",
+    AGENT_LLM_PROXY_URL:
+      "http://temporal-agent-runner@llm-proxy.llm-gateway.svc.cluster.local:8080",
     AGENT_LLM_PROXY_CA_FILE: "/etc/llm-gateway-ca/ca.pem",
   };
+  const environment = {
+    PATH: "/bin",
+    NO_PROXY: "metadata.internal",
+    NODE_EXTRA_CA_CERTS: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt",
+  };
 
-  test("routes only Claude turns, and only when the worker defines a route", () => {
-    expect(claudeLlmProxyInput({ provider: "claude" }, route)).toEqual({
-      llmProxy: {
-        url: route.AGENT_LLM_PROXY_URL,
-        caCertificateFile: route.AGENT_LLM_PROXY_CA_FILE,
-      },
+  test("sends a Claude chat's HTTPS through the LLM gateway proxy", () => {
+    expect(withClaudeLlmProxy("claude", environment, route)).toEqual({
+      PATH: "/bin",
+      HTTPS_PROXY: route.AGENT_LLM_PROXY_URL,
+      NO_PROXY: "localhost,127.0.0.1,::1,.svc,.cluster.local,metadata.internal",
+      // Only the public gateway CA: the worker's own bundle is owner-only.
+      NODE_EXTRA_CA_CERTS: "/etc/llm-gateway-ca/ca.pem",
     });
-    expect(claudeLlmProxyInput({ provider: "codex" }, route)).toEqual({});
-    expect(claudeLlmProxyInput({ provider: "claude" }, {})).toEqual({});
+  });
+
+  test("leaves Codex chats and workers without a route unchanged", () => {
+    expect(withClaudeLlmProxy("codex", environment, route)).toBe(environment);
+    expect(withClaudeLlmProxy("claude", environment, {})).toBe(environment);
+  });
+
+  test("refuses a partial route before the turn is admitted", () => {
+    expect(() =>
+      withClaudeLlmProxy("claude", environment, {
+        AGENT_LLM_PROXY_URL: route.AGENT_LLM_PROXY_URL,
+      }),
+    ).toThrow("missing AGENT_LLM_PROXY_CA_FILE");
+  });
+});
+
+describe("codexCredentialInput", () => {
+  test("attributes gateway turns to the agent runner and the job", () => {
+    expect(
+      codexCredentialInput({
+        kind: "llm-gateway",
+        url: "http://llm-gateway:7480",
+        apiKey: "gw_fixture_virtualkey",
+        workload: "agent-task",
+      }),
+    ).toEqual({
+      gateway: {
+        url: "http://llm-gateway:7480",
+        apiKey: "gw_fixture_virtualkey",
+        caller: "temporal-agent-runner",
+      },
+      attribution: { host: hostname(), workload: "agent-task" },
+    });
+  });
+
+  test("passes a native key through for local development", () => {
+    expect(
+      codexCredentialInput({ kind: "openai-api-key", apiKey: "sk-fixture" }),
+    ).toEqual({ apiKey: "sk-fixture" });
   });
 });
 

@@ -4,7 +4,6 @@ import {
   type ThreadEvent,
   type Usage,
 } from "@openai/codex-sdk";
-import { hostname } from "node:os";
 import { createCodexJsonlParser } from "@shepherdjerred/llm-observability/codex-jsonl";
 import { attachCodexTrace } from "@shepherdjerred/llm-observability/wrappers/codex";
 import { createCodexConfig } from "@shepherdjerred/llm-runtime";
@@ -38,7 +37,7 @@ import {
 import { providerSubprocessUid } from "#shared/agent/agent-subprocess-identity.ts";
 import { isProviderCredentialKey } from "#shared/agent/provider-credentials.ts";
 import { codexLauncherPath, providerPathOverride } from "./codex-launcher.ts";
-import { AGENT_RUNNER_GATEWAY_CALLER } from "./llm-gateway-route.ts";
+import { codexCredentialInput } from "./llm-gateway-route.ts";
 import { codexScopedPermissions } from "./codex-permissions/policy.ts";
 import {
   codexToolOptions,
@@ -98,31 +97,17 @@ async function prepareCodex(
     Object.entries(input.env).filter(([key]) => !isProviderCredentialKey(key)),
   );
   if (input.auth.kind !== "chatgpt-subscription") {
-    const auth = input.auth;
     const providerHome = await prepareCodexApiKeyHome({
       environment: childEnvironment,
       providerUid,
       resumeSessionId: input.resumeSessionId,
     });
     try {
-      const env = { ...childEnvironment, ...providerHome.environment };
-      const codexConfig =
-        auth.kind === "llm-gateway"
-          ? createCodexConfig({
-              gateway: {
-                url: auth.url,
-                apiKey: auth.apiKey,
-                caller: AGENT_RUNNER_GATEWAY_CALLER,
-              },
-              attribution: { host: hostname(), workload: auth.workload },
-              modelId: input.model,
-              env,
-            })
-          : createCodexConfig({
-              apiKey: auth.apiKey,
-              modelId: input.model,
-              env,
-            });
+      const codexConfig = createCodexConfig({
+        ...codexCredentialInput(input.auth),
+        modelId: input.model,
+        env: { ...childEnvironment, ...providerHome.environment },
+      });
       const providerPath = await providerPathOverride(input);
       return {
         options: {

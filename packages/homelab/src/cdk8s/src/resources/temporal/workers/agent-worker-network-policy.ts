@@ -4,12 +4,12 @@ import {
   dnsEgressRule,
   nsPeer,
   tcp,
-  llmProxyEgress,
   lokiOtlpEgress,
   otlpEgress,
   seaweedfsEgress,
   prometheusIngressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { llmProxyEgress } from "./agent-worker-llm-proxy.ts";
 import { PROMETHEUS_GATEWAY_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import { monitoringEgress } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/worker-network-policies.ts";
 

@@ -264,9 +264,7 @@ export function createTemporalWorkerDeployment(
   const agentServiceAccount = new ServiceAccount(
     chart,
     "temporal-agent-worker-sa",
-    {
-      metadata: { name: "temporal-agent-worker" },
-    },
+    { metadata: { name: "temporal-agent-worker" } },
   );
 
   createTemporalWorkerMaintenanceRbac(chart, [infraServiceAccount]);

@@ -70,18 +70,6 @@ export type CodexApiAuth = Exclude<
   { readonly kind: "chatgpt-subscription" }
 >;
 
-/**
- * Route the Claude Code CLI through the LLM gateway's CONNECT proxy, which
- * intercepts `api.anthropic.com` to record and attribute subscription traffic
- * and blindly tunnels every other host.
- */
-export type ClaudeLlmProxyRoute = {
-  /** `http://<caller-host>@<proxy>:<port>`; the username is the trace's host. */
-  readonly url: string;
-  /** PEM file holding only the gateway's public CA certificate. */
-  readonly caCertificateFile: string;
-};
-
 export type ClaudeAgentTurnAuth = {
   readonly kind: "claude-subscription";
   readonly oauthToken: string;
@@ -151,8 +139,6 @@ export type ClaudePermissionPolicy = z.infer<
 export type RunClaudeAgentTurnInput = AgentTurnCommonInput & {
   readonly auth: ClaudeAgentTurnAuth;
   readonly permissionPolicy: ClaudePermissionPolicy;
-  /** Send the CLI's HTTPS through the LLM gateway proxy; absent locally. */
-  readonly llmProxy?: ClaudeLlmProxyRoute;
   /** Original checkpoint's cwd; mandatory when resuming cwd-indexed Claude state. */
   readonly resumeWorkspacePath?: string;
 };
