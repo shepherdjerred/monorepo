@@ -68,6 +68,9 @@ function spaProbeSmoke(
   return backgroundProbeSmoke(packageDir, "src/server/index.ts", probe);
 }
 
+// Unreachable on purpose: services that require a database start without one.
+const SMOKE_POSTGRES = "postgresql://smoke:smoke@127.0.0.1:15432/";
+
 function localEnv(
   port: number,
   extra: Record<string, string> = {},
@@ -491,13 +494,11 @@ const commands: Record<string, SmokeCommand> = {
   },
   "test-engine": {
     command: healthProbeSmoke("test-engine", 17_466),
-    env: localEnv(17_466),
+    env: localEnv(17_466, { DATABASE_URL: `${SMOKE_POSTGRES}test-engine` }),
   },
   agents: {
     command: spaProbeSmoke("agents", 17_465),
-    env: localEnv(17_465, {
-      AGENTS_DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/agents",
-    }),
+    env: localEnv(17_465, { AGENTS_DATABASE_URL: `${SMOKE_POSTGRES}agents` }),
   },
   "storm-account": {
     command: backgroundProbeSmoke(

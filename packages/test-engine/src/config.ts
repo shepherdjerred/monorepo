@@ -9,10 +9,16 @@ import { z } from "zod";
 const emptyToUndefined = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? undefined : value;
 
+export const DATABASE_URL_REQUIRED_MESSAGE =
+  "DATABASE_URL is required: test-engine stores runs in PostgreSQL (use `bun run dev:fixture` for the in-memory console)";
+
 const BootstrapSchema = z.object({
   HOST: z.string().min(1).default("0.0.0.0"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(7420),
-  DATABASE_URL: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+  DATABASE_URL: z.preprocess(
+    emptyToUndefined,
+    z.string({ error: DATABASE_URL_REQUIRED_MESSAGE }).min(1),
+  ),
   TEST_ENGINE_INGEST_TOKEN: z.preprocess(
     emptyToUndefined,
     z.string().min(1).optional(),

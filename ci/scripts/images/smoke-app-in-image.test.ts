@@ -2,6 +2,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { IngestBatchSchema } from "../../../packages/storm-stats/src/shared/ingest-events.ts";
 import { readConfig } from "../../../packages/alert-dashboard/src/infrastructure/config.ts";
+import { loadTestEngineBootstrap } from "../../../packages/test-engine/src/config.ts";
 import { APPLICATION_IMAGE_TARGETS } from "./image-targets.ts";
 import { imageSmokeCommand } from "./smoke-app-in-image.ts";
 
@@ -25,6 +26,15 @@ test("alert-dashboard in-image smoke env satisfies the Hub config contract", () 
   // smoke env must satisfy the same contract the production server parses.
   expect(() => readConfig(env)).not.toThrow();
   expect(env["SECURITY_DATABASE_URL"]).toMatch(/^postgres(?:ql)?:\/\//u);
+});
+
+test("test-engine in-image smoke env satisfies the production bootstrap contract", () => {
+  const { env } = imageSmokeCommand("test-engine");
+  // Production test-engine exits without DATABASE_URL, so the smoke hands it an
+  // unreachable PostgreSQL URL and probes /healthz only.
+  expect(loadTestEngineBootstrap(env).DATABASE_URL).toMatch(
+    /^postgres(?:ql)?:\/\//u,
+  );
 });
 
 function extractProbeScript(target: string): string {

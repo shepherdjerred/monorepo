@@ -15,7 +15,11 @@ if (!Number.isSafeInteger(port) || port < 0 || port > 65_535) {
   throw new Error("Port must be a valid TCP port");
 }
 const { repository, runIds } = await createSeededRepository();
-const app = createApp({ clientRoot: "./dist/client", repository });
+const app = createApp({
+  clientRoot: "./dist/client",
+  repository,
+  ready: () => Promise.resolve(true),
+});
 // Before listening, so the line is there once the port answers.
 process.stdout.write(`${JSON.stringify({ fixtureRunIds: runIds })}\n`);
 const server = Bun.serve({ hostname: "127.0.0.1", port, fetch: app.fetch });
