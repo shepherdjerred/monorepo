@@ -22,7 +22,6 @@ import { match } from "ts-pattern";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
 import {
-  addAnthropicFederation,
   createAnthropicFederationServiceAccount,
   llmGatewayEnvVars,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
@@ -406,7 +405,6 @@ export function createScoutDeployment(
 
   applyZfsVolumeSelinuxRelabeling(deployment, selinuxLevel);
 
-  addAnthropicFederation(deployment, { workload: `scout-${stage}` });
   setRevisionHistoryLimit(deployment);
 
   // Create Service to expose metrics port

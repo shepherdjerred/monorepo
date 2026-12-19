@@ -16,7 +16,6 @@ import {
   withCommonProps,
   setRevisionHistoryLimit,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { addAnthropicFederation } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import {
   applyZfsVolumeSelinuxRelabeling,
@@ -126,7 +125,6 @@ export function createScoutActivityWorkerDeployment(
 
   // Both writers use identical MCS categories on the same ZFS dataset.
   applyZfsVolumeSelinuxRelabeling(deployment, options.selinuxLevel);
-  addAnthropicFederation(deployment, { workload: `scout-${stage}` });
   setRevisionHistoryLimit(deployment);
 
   new Service(chart, `scout-activity-worker-service-${stage}`, {

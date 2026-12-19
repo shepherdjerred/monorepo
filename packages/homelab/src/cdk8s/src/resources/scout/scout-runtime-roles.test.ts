@@ -112,39 +112,30 @@ function envValue(
 
 describe("Scout runtime role assignment", () => {
   test.each(SCOUT_STAGES)(
-    "binds the %s inference pods to the dedicated Anthropic identity",
+    "sends every %s inference role through the LLM gateway with no Anthropic federation",
     (stage) => {
-      const serviceAccount = findResource(
-        scoutResources(stage),
-        "ServiceAccount",
-        "scout-llm",
-      );
-      expect(serviceAccount).toMatchObject({
-        metadata: { namespace: `scout-${stage}` },
-        automountServiceAccountToken: false,
-      });
-
       for (const role of ["backend", "gateway", "activity-worker"]) {
-        const { spec } = roleDeployment(
+        const deployment = roleDeployment(
           stage,
           `scout-${stage}-scout-${role}`,
-        ).template;
-        expect(spec.serviceAccountName).toBe(serviceAccount.metadata.name);
-        expect(spec.automountServiceAccountToken).toBe(false);
-        expect(spec.volumes).toContainEqual({
-          name: "anthropic-identity",
-          projected: {
-            sources: [
-              {
-                serviceAccountToken: {
-                  audience: "https://api.anthropic.com",
-                  expirationSeconds: 600,
-                  path: "token",
-                },
-              },
-            ],
-          },
-        });
+        );
+        const { spec } = deployment.template;
+        expect(envValue(deployment, "LLM_GATEWAY_CALLER")).toBe(
+          `scout-${stage}`,
+        );
+        expect(
+          spec.containers[0]?.env.some(
+            (entry) => entry.name === "LLM_GATEWAY_API_KEY",
+          ),
+        ).toBe(true);
+        expect(
+          spec.containers[0]?.env
+            .map((entry) => entry.name)
+            .filter((name) => name.startsWith("ANTHROPIC_")),
+        ).toEqual([]);
+        expect(spec.volumes?.map((volume) => volume.name) ?? []).not.toContain(
+          "anthropic-identity",
+        );
       }
     },
   );
