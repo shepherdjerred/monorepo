@@ -53,9 +53,13 @@ traces resolve to a single caller automatically.
    Subscription turns captured over `:8080` always display `$0.00` cash spend
    alongside an estimated catalog-equivalent value so subscription volume never
    inflates paid API totals.
-3. Use the **Per-Workload & Billing Mode Reconciliation** table to break down
+3. The **API Cash Spend vs. Subscription Equivalent Value** chart plots the
+   last 30 UTC days from the gateway's server-side daily rollup
+   (`GET /admin/v1/spend/daily`), so it covers every recorded request rather
+   than a sample of recent traces.
+4. Use the **Per-Workload & Billing Mode Reconciliation** table to break down
    requests, input/output tokens, and USD totals by caller, provider, and mode.
-4. For scripted queries against the gateway or Prometheus:
+5. For scripted queries against the gateway or Prometheus:
 
    ```bash
    # Gateway 24h spend ledger (requires ADMIN_TOKEN via 1Password)

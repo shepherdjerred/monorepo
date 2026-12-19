@@ -3,6 +3,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import {
   ProviderSchema,
   type BillingMode,
+  type DailySpendRow,
   type KillSwitch,
   type ProviderPriority,
   type QuotaSnapshot,
@@ -453,31 +454,24 @@ export type DailySpendSeries = {
 };
 
 export function buildDailySpendSeries(
-  traces: readonly TraceArchiveRow[],
+  rows: readonly DailySpendRow[],
 ): readonly DailySpendSeries[] {
   const buckets = new Map<number, { apiCash: number; subEquiv: number }>();
 
-  for (const trace of traces) {
-    let dayEpochSec: number;
-    try {
-      const date = Temporal.Instant.from(trace.started_at)
-        .toZonedDateTimeISO("UTC")
-        .toPlainDate();
-      dayEpochSec = Math.floor(
-        date.toZonedDateTime({ timeZone: "UTC" }).epochMilliseconds / 1000,
-      );
-    } catch {
-      continue;
-    }
+  for (const row of rows) {
+    const dayEpochSec = Math.floor(
+      Temporal.PlainDate.from(row.day).toZonedDateTime({ timeZone: "UTC" })
+        .epochMilliseconds / 1000,
+    );
     const current = buckets.get(dayEpochSec) ?? { apiCash: 0, subEquiv: 0 };
-    if (trace.billing_mode === "api") {
-      current.apiCash += trace.cost_usd;
+    if (row.billing_mode === "api") {
+      current.apiCash += row.cost_usd;
     } else {
       current.subEquiv += resolveSubEquivUsd(
-        trace.cost_usd,
-        trace.provider,
-        trace.input_tokens,
-        trace.output_tokens,
+        row.cost_usd,
+        row.provider,
+        row.input_tokens,
+        row.output_tokens,
       );
     }
     buckets.set(dayEpochSec, current);

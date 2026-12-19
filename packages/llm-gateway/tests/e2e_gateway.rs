@@ -131,10 +131,15 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
         config.clone(),
         store.clone(),
         policy,
-        catalog,
+        catalog.clone(),
         telemetry_sink,
     )?);
-    let admin_state = Arc::new(AdminState::new(config, store.clone()));
+    let admin_state = Arc::new(AdminState::new(
+        config,
+        store.clone(),
+        store.clone(),
+        catalog,
+    ));
 
     let metrics_pipeline = telemetry.clone();
     let app = Router::new()

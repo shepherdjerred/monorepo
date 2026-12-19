@@ -4,6 +4,7 @@ pub mod codex;
 pub mod grok;
 pub mod muse;
 
+use crate::catalog::ModelCatalog;
 use crate::tls::strip_port;
 use crate::types::{
     BillingMode, CallerContext, CapturedTurn, NormalizedUsage, Provider, QuotaSnapshot,
@@ -86,6 +87,21 @@ pub fn parse_http_exchange(exchange: &HttpExchange<'_>) -> ParsedExchange {
         "api.meta.ai" => muse::parse_http(exchange),
         _ => ParsedExchange::default(),
     }
+}
+
+/// Shadow catalog cost for a captured subscription turn. Antigravity names models with a
+/// thinking-level suffix (`claude-opus-5-5-medium`) the catalog does not carry, so a Google turn
+/// that misses on its raw name is priced as its base model.
+#[must_use]
+pub fn price_captured_turn(catalog: &ModelCatalog, turn: &CapturedTurn) -> Option<f64> {
+    catalog
+        .compute_cost_usd(&turn.model, &turn.usage, turn.ended_at)
+        .or_else(|| {
+            let base = agy::catalog_model_id(&turn.model);
+            (turn.provider == Provider::Google && base != turn.model)
+                .then(|| catalog.compute_cost_usd(base, &turn.usage, turn.ended_at))
+                .flatten()
+        })
 }
 
 /// Dispatch an intercepted WebSocket exchange to the matching provider parser.

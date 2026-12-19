@@ -3,7 +3,7 @@ use crate::attribution::{apply_proxy_caller_identity, spend_event_from_turn};
 use crate::catalog::ModelCatalog;
 use crate::parsers::{
     HttpExchange, ParsedExchange, WsDirection, WsExchange, WsFrame, parse_http_exchange,
-    parse_ws_exchange,
+    parse_ws_exchange, price_captured_turn,
 };
 use crate::tls::{CertAuthority, is_intercepted_host, strip_port};
 use crate::types::{GatewayError, GatewayStore, QuotaSnapshot, TelemetrySink};
@@ -213,6 +213,7 @@ async fn handle_client_connection(
     };
 
     if !is_intercepted_host(&req.bare_host) {
+        tracing::info!(host = %req.bare_host, caller = %req.caller_host, "blind CONNECT tunnel");
         let mut upstream = connect_upstream_tcp(&state, &req.bare_host, req.port).await?;
         let _ = tokio::io::copy_bidirectional(&mut client_stream, &mut upstream).await;
         return Ok(());
@@ -1005,8 +1006,7 @@ async fn emit_parsed_exchange(
         if turn.catalog_cost_usd.is_none()
             && let Some(catalog) = &state.catalog
         {
-            turn.catalog_cost_usd =
-                catalog.compute_cost_usd(&turn.model, &turn.usage, turn.ended_at);
+            turn.catalog_cost_usd = price_captured_turn(catalog, &turn);
         }
         let spend_event = spend_event_from_turn(&turn);
         state.telemetry.record_turn(turn).await;

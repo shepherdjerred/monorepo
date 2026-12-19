@@ -13,7 +13,7 @@ use llm_gateway::reverse_proxy::{
     ReverseProxyState, error_response, router as reverse_proxy_router,
 };
 use llm_gateway::tls::{CertAuthority, INTERCEPTED_HOSTS};
-use llm_gateway::types::{GatewayError, GatewayStore, TelemetrySink};
+use llm_gateway::types::{GatewayError, GatewayStore, SpendLedger, TelemetrySink};
 use std::env;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -64,11 +64,16 @@ async fn run() -> Result<(), GatewayError> {
         "loaded model catalog"
     );
 
-    let store: Arc<dyn GatewayStore> = match &config.database_url {
-        Some(url) => Arc::new(PostgresStore::connect_and_migrate(url).await?),
+    let (store, ledger): (Arc<dyn GatewayStore>, Arc<dyn SpendLedger>) = match &config.database_url
+    {
+        Some(url) => {
+            let pg = Arc::new(PostgresStore::connect_and_migrate(url).await?);
+            (pg.clone(), pg)
+        }
         None => {
             tracing::warn!("DATABASE_URL not set; using ephemeral in-memory store");
-            Arc::new(MemoryStore::new())
+            let memory = Arc::new(MemoryStore::new());
+            (memory.clone(), memory)
         }
     };
 
@@ -96,7 +101,7 @@ async fn run() -> Result<(), GatewayError> {
         telemetry_sink.clone(),
     )?);
     let admin_state = Arc::new(
-        AdminState::new(config.clone(), store.clone())
+        AdminState::new(config.clone(), store.clone(), ledger, catalog.clone())
             .with_ca_cert_pem(cert_authority.ca_cert_pem().to_owned()),
     );
 

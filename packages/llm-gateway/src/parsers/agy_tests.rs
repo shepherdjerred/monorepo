@@ -42,7 +42,34 @@ fn parses_agy_stream_generate_content_sse() -> Result<(), Box<dyn std::error::Er
     assert_eq!(turn.usage.reasoning_tokens, 180);
     assert_eq!(turn.usage.output_tokens, 320);
     assert_eq!(turn.usage.total_tokens, 1220);
+
+    // Thinking-level model names price as their base catalog model.
+    let catalog = crate::catalog::ModelCatalog::from_file(
+        &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../llm-models/src/catalog.json"),
+    )?;
+    let mut leveled = turn;
+    leveled.model = "claude-opus-5-5-medium".to_owned();
+    let base_cost = catalog.compute_cost_usd("claude-opus-5-5", &leveled.usage, leveled.ended_at);
+    assert!(base_cost.is_some_and(|cost| cost > 0.0));
+    assert_eq!(
+        crate::parsers::price_captured_turn(&catalog, &leveled),
+        base_cost
+    );
     Ok(())
+}
+
+#[test]
+fn catalog_model_id_strips_thinking_level_suffixes() {
+    assert_eq!(
+        catalog_model_id("claude-opus-5-5-medium"),
+        "claude-opus-5-5"
+    );
+    assert_eq!(catalog_model_id("gemini-4-neon-high"), "gemini-4-neon");
+    assert_eq!(
+        catalog_model_id("gemini-3.5-flash-lite"),
+        "gemini-3.5-flash-lite"
+    );
 }
 
 #[test]

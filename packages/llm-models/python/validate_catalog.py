@@ -63,6 +63,10 @@ class TextPricing(BaseModel):
     cacheRead: float | None = Field(default=None, ge=0)
     cacheWrite: float | None = Field(default=None, ge=0)
     cacheWriteByTtl: CacheWriteByTtl | None = None
+    # USD per 1M audio tokens, for models that bill audio separately (OpenAI Realtime).
+    audioInput: float | None = Field(default=None, ge=0)
+    cachedAudioInput: float | None = Field(default=None, ge=0)
+    audioOutput: float | None = Field(default=None, ge=0)
     serviceTierMultipliers: ServiceTierMultipliers | None = None
     serverToolPricing: ServerToolPricing | None = None
     longContextSurcharge: LongContextSurcharge | None = None
@@ -105,7 +109,7 @@ class PricingPeriod(BaseModel):
 class Capabilities(BaseModel):
     model_config = {"extra": "forbid"}
     inputModalities: list[Literal["text", "image", "audio", "video"]]
-    outputModalities: list[Literal["text", "image", "embedding"]]
+    outputModalities: list[Literal["text", "image", "audio", "embedding"]]
     tools: bool
     structuredOutputs: bool
     webSearch: bool

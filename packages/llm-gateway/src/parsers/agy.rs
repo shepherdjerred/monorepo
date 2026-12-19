@@ -106,6 +106,20 @@ fn parse_generate_content(
     }))
 }
 
+/// Thinking-level suffixes Antigravity appends to model ids (`claude-opus-5-5-medium`,
+/// `gemini-4-neon-high`); the pricing catalog keys the base model.
+const THINKING_LEVEL_SUFFIXES: [&str; 6] =
+    ["-minimal", "-low", "-medium", "-high", "-xhigh", "-max"];
+
+/// The catalog id for an Antigravity model name: the name without its thinking-level suffix.
+#[must_use]
+pub fn catalog_model_id(model: &str) -> &str {
+    THINKING_LEVEL_SUFFIXES
+        .iter()
+        .find_map(|suffix| model.strip_suffix(suffix))
+        .unwrap_or(model)
+}
+
 fn strip_models_prefix(raw: &str) -> &str {
     raw.strip_prefix("models/").unwrap_or(raw)
 }
@@ -152,6 +166,7 @@ fn extract_gemini_usage(um: &serde_json::Value) -> NormalizedUsage {
         service_tier: None,
         web_search_requests: 0,
         provider_reported_cost_usd: None,
+        ..NormalizedUsage::default()
     }
 }
 

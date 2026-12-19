@@ -113,6 +113,36 @@ function serverToolCost(
 }
 
 /**
+ * Unscaled (per-1M) audio cost, or `undefined` when the turn reports audio
+ * tokens the model has no audio price for — such a turn is left unpriced
+ * rather than billed at a text rate.
+ */
+function audioCost(
+  pricing: TextPricing,
+  usage: TextUsage,
+): { input: number; output: number } | undefined {
+  const audioInput = usage.audioInputTokens ?? 0;
+  const cachedAudio = Math.min(usage.cachedAudioInputTokens ?? 0, audioInput);
+  const audioOutput = usage.audioOutputTokens ?? 0;
+  let input = 0;
+  if (audioInput > 0) {
+    if (pricing.audioInput === undefined) return undefined;
+    if (cachedAudio > 0 && pricing.cachedAudioInput === undefined) {
+      return undefined;
+    }
+    input =
+      (audioInput - cachedAudio) * pricing.audioInput +
+      cachedAudio * (pricing.cachedAudioInput ?? 0);
+  }
+  let output = 0;
+  if (audioOutput > 0) {
+    if (pricing.audioOutput === undefined) return undefined;
+    output = audioOutput * pricing.audioOutput;
+  }
+  return { input, output };
+}
+
+/**
  * Total USD for a text-model turn against an explicit `Catalog`. Useful for
  * callers (e.g. tests or repricing harnesses) passing a custom catalog without
  * duplicating the billing formula.
@@ -141,10 +171,28 @@ export function computeTextUsageCost(
     return undefined;
   }
 
-  const cachedInput = usage.cachedInputTokens ?? 0;
+  const audio = audioCost(pricing, usage);
+  if (audio === undefined) {
+    return undefined;
+  }
+
+  // Audio tokens are subsets of the input/output totals with their own
+  // prices; the text prices apply to the remainder.
+  const textInput = Math.max(
+    0,
+    usage.inputTokens - (usage.audioInputTokens ?? 0),
+  );
+  const cachedInput = Math.max(
+    0,
+    (usage.cachedInputTokens ?? 0) - (usage.cachedAudioInputTokens ?? 0),
+  );
+  const textOutput = Math.max(
+    0,
+    usage.outputTokens - (usage.audioOutputTokens ?? 0),
+  );
   const cacheRead = usage.cacheReadTokens ?? 0;
   const cacheWrite = cacheWriteCost(pricing, usage);
-  const uncachedInput = Math.max(0, usage.inputTokens - cachedInput);
+  const uncachedInput = Math.max(0, textInput - cachedInput);
   const billedInputTokens =
     usage.inputTokens + cacheRead + cacheWrite.billedTokens;
   const longContext = pricing.longContextSurcharge;
@@ -158,9 +206,10 @@ export function computeTextUsageCost(
     (uncachedInput * pricing.input +
       cachedInput * (pricing.cachedInput ?? pricing.input) +
       cacheRead * cacheReadPrice(pricing) +
-      cacheWrite.cost) *
+      cacheWrite.cost +
+      audio.input) *
       inputMultiplier +
-    usage.outputTokens * pricing.output * outputMultiplier;
+    (textOutput * pricing.output + audio.output) * outputMultiplier;
 
   return (tokenCost / 1_000_000 + toolCost) * tierMultiplier;
 }
