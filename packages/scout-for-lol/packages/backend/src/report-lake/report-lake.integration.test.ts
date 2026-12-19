@@ -316,7 +316,7 @@ describe("current-schema rebuild", () => {
           await (interruption === "deadline"
             ? expect(rebuild).rejects.toMatchObject({
                 message: expect.stringMatching(
-                  /45-minute deadline during writing-parquet\/raw_documents \(elapsed \d+ ms\)/u,
+                  /75-minute deadline during writing-parquet\/raw_documents \(elapsed \d+ ms\)/u,
                 ),
                 cause: expect.objectContaining({
                   message: expect.stringContaining(
@@ -325,7 +325,7 @@ describe("current-schema rebuild", () => {
                 }),
               })
             : expect(rebuild).rejects.toBe(reason));
-          expect(timeout).toHaveBeenNthCalledWith(1, 45 * 60 * 1000);
+          expect(timeout).toHaveBeenNthCalledWith(1, 75 * 60 * 1000);
         } finally {
           timeout.mockRestore();
         }
