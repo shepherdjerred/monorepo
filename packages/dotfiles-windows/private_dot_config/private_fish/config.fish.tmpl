@@ -262,7 +262,7 @@ function cursor-agent --description 'Cursor agent CLI'
         CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 GROK_MEMORY=0 \
         "$best/node.exe" "$best/index.js" $bypass $argv
 end
-command -q grok; and function grok --wraps grok; __agent_exec grok --always-approve --no-memory -- $argv; end
+command -q grok; and function grok --wraps grok; __agent_exec grok --permission-mode auto --no-memory -- $argv; end
 command -q kimi; and function kimi --wraps kimi; __agent_exec kimi --auto -- $argv; end
 if command -q muse; or __muse_binary >/dev/null
   function muse --wraps muse
