@@ -1,3 +1,0 @@
-#!/bin/sh
-# kimi, through the agent environment (see agent-exec).
-exec "${0%/*}/agent-exec" kimi --auto -- "$@"

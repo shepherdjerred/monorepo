@@ -147,7 +147,7 @@ forward proxy must refresh `~/.toolkit/llm-gateway/ca.pem` and `ca-bundle.pem`.
    `~/.toolkit/llm-gateway/ca-bundle.pem` with the host OS root certificates.
 
 3. Restart any running coding-agent CLI session (`claude`, `codex`, `grok`,
-   `agy`, `muse`, `kimi`, or `cursor-agent`) so it loads the refreshed bundle,
+   `agy`, or `muse`) so it loads the refreshed bundle,
    then confirm a new subscription turn appears in Hub `/llm/traces`.
 
 :::caution

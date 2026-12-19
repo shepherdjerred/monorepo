@@ -87,29 +87,22 @@ const PROVIDER = {
   antigravity: "antigravity",
   agy: "antigravity",
   gemini: "antigravity",
-  cursor: "cursor",
-  "cursor-agent": "cursor",
   grok: "grok",
   "grok-build": "grok",
-  kimi: "kimi",
   muse: "muse",
 };
 const PROVIDER_LABELS = {
   "claude-code": "Claude Code",
   codex: "Codex",
   antigravity: "Antigravity",
-  cursor: "Cursor",
   grok: "Grok",
-  kimi: "Kimi Code",
   muse: "Meta Muse",
 };
 const PROVIDER_ICONS = {
   "claude-code": "mods/my-status/icons/claude.svg",
   codex: "mods/my-status/icons/codex.svg",
   antigravity: "mods/my-status/icons/antigravity.svg",
-  cursor: "icons/cursor.svg",
   grok: "icons/grok.svg",
-  kimi: "mods/my-status/icons/kimi.svg",
   muse: "icons/muse.svg",
 };
 const providerOf = (a, argvOf) =>

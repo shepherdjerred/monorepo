@@ -135,9 +135,7 @@ describe("flagValueSchemas", () => {
       "claude-code",
       "codex",
       "antigravity",
-      "cursor",
       "grok",
-      "kimi",
       "muse",
     ]) {
       expect(

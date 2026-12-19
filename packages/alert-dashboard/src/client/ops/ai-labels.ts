@@ -6,9 +6,7 @@ const PROVIDER_LABELS: ReadonlyMap<string, string> = new Map([
   ["claude-code", "Claude Code"],
   ["codex", "Codex"],
   ["antigravity", "Antigravity"],
-  ["cursor", "Cursor"],
   ["grok", "Grok"],
-  ["kimi", "Kimi"],
   ["muse", "Muse"],
 ]);
 

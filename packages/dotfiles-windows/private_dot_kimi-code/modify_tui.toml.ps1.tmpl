@@ -1,2 +1,0 @@
-{{- $status := dict "command" ("agent-statusline.cmd kimi" | toJson) -}}
-{{- template "modify-toml.ps1.tmpl" (dict "topLevel" (dict) "sections" (dict "status_line" $status) "remove" (list)) -}}

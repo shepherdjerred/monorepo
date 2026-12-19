@@ -8,7 +8,6 @@ import {
   type LocalSessionRecord,
 } from "./state.ts";
 import { readCodexUsage } from "./usage-codex.ts";
-import { readKimiUsage } from "./usage-kimi.ts";
 import {
   readLaunchSettings,
   readManagedLaunch,
@@ -88,7 +87,6 @@ const ADAPTERS: ReadonlyMap<
   (input: AgentUsageInput) => Promise<Partial<AgentUsage>>
 > = new Map([
   ["codex", readCodexUsage],
-  ["kimi", readKimiUsage],
   ["muse", readMuseUsage],
 ]);
 

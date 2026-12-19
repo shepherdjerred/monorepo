@@ -474,7 +474,7 @@ test("model values outside the catalog, its route, or its current set get a noti
   expect(modelValueNotice(choices, "gpt-7-imaginary")).toBe(
     "Not in the shared model catalog — consumers reject unknown models (storm-brain fails at startup). Add it to @shepherdjerred/llm-models first.",
   );
-  expect(modelValueNotice(choices, "kimi-k3.1-pro")).toContain(
+  expect(modelValueNotice(choices, "grok-4.7")).toContain(
     "pricing-only in the catalog",
   );
   expect(modelValueNotice(choices, "text-embedding-3-small")).toContain(

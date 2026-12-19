@@ -48,7 +48,6 @@ packages:
     - Oracle.VirtualBox
     - Microsoft.VisualStudio.Community
     - Microsoft.VisualStudioCode
-    - Anysphere.Cursor
     - Google.Antigravity
     - SublimeHQ.SublimeText.4
     # AI
@@ -79,11 +78,9 @@ packages:
     - Guru3D.RTSS
   # Excluded from automatic `update` winget upgrades unless `--all` is passed:
   # - Visual Studio Community triggers a multi-GB VS Installer workflow
-  # - Anysphere.Cursor currently collides with Grok Build (User) in ARP
   # - MSYS2 requires explicit winget upgrade; MSYS2 packages update via pacman -Syu
   upgrade_exclude:
     - Microsoft.VisualStudio.Community
-    - Anysphere.Cursor
     - MSYS2.MSYS2
   # Game launchers and overlays: documented only, never auto-installed/upgraded.
   winget_games:
@@ -113,8 +110,6 @@ packages:
       note: MSIX desktop app (Codex CLI itself is managed via winget OpenAI.Codex)
     - name: Grok CLI
       note: "Self-updating native installer: irm https://x.ai/cli/install.ps1 | iex; updated via `grok update`"
-    - name: Cursor Agent CLI
-      note: Per-user install under %LOCALAPPDATA%\cursor-agent; updated via `cursor-agent update`
     - name: Muse
       note: Per-user install under %LOCALAPPDATA%\Programs\muse; self-updates on launch
     - name: herdr-core and herdr-app

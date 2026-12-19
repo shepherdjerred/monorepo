@@ -35,9 +35,7 @@ describe("resolveAgentKey", () => {
     expect(resolveAgentKey({ ANTIGRAVITY_CONVERSATION_ID: "conv-789" })).toBe(
       "antigravity:conv-789",
     );
-    expect(resolveAgentKey({ CURSOR_CONVERSATION_ID: "cursor-1" })).toBe(
-      "cursor:cursor-1",
-    );
+    expect(resolveAgentKey({ GROK_SESSION_ID: "grok-1" })).toBe("grok:grok-1");
   });
 
   test("prefers explicit AGENT_KEY or TRACKER_ACTOR_KEY over native session detection", () => {

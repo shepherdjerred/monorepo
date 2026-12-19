@@ -37,7 +37,6 @@ import {
   parseAgyModels,
   parseCodexModels,
   parseGrokModels,
-  parseKimiModels,
 } from "./agents.js";
 
 // The detached worktree worker can switch modes before the first prompt.
@@ -56,10 +55,6 @@ const CATALOGS = {
   antigravity: async (on) =>
     parseAgyModels(await output("agy", ["models"], on)),
   grok: async (on) => parseGrokModels(await output("grok", ["models"], on)),
-  kimi: async (on, userHome) =>
-    parseKimiModels(
-      (await readTextFile(`${userHome}/.kimi-code/config.toml`, { on })) ?? "",
-    ),
 };
 
 async function output(command, args, on) {
@@ -158,11 +153,8 @@ const PROVIDER = {
   antigravity: "antigravity",
   agy: "antigravity",
   gemini: "antigravity",
-  cursor: "cursor",
-  "cursor-agent": "cursor",
   grok: "grok",
   "grok-build": "grok",
-  kimi: "kimi",
   muse: "muse",
 };
 // One-color icons, the same as my-status's quota chips.
@@ -170,9 +162,7 @@ const ICON = {
   "claude-code": "mods/my-status/icons/claude.svg",
   codex: "mods/my-status/icons/codex.svg",
   antigravity: "mods/my-status/icons/antigravity.svg",
-  cursor: "icons/cursor.svg",
   grok: "icons/grok.svg",
-  kimi: "mods/my-status/icons/kimi.svg",
   muse: "icons/muse.svg",
 };
 const SHELL = {

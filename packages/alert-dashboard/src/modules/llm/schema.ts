@@ -11,21 +11,8 @@ export const ProviderSchema = z.enum([
   "groq",
   "xai",
   "meta",
-  "moonshot",
 ]);
 export type Provider = z.infer<typeof ProviderSchema>;
-
-export const QuotaProviderSchema = z.enum([
-  "openai",
-  "anthropic",
-  "google",
-  "groq",
-  "xai",
-  "meta",
-  "moonshot",
-  "cursor",
-  "kimi",
-]);
 
 export const BillingModeSchema = z.enum(["api", "subscription"]);
 export type BillingMode = z.infer<typeof BillingModeSchema>;
@@ -174,7 +161,7 @@ export const QuotaWindowSchema = z.object({
 export type QuotaWindow = z.infer<typeof QuotaWindowSchema>;
 
 export const QuotaSnapshotSchema = z.object({
-  provider: QuotaProviderSchema,
+  provider: ProviderSchema,
   account_key: z.string(),
   source_cli: z.string(),
   host: z.string(),

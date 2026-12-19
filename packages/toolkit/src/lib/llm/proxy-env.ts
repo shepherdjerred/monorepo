@@ -10,15 +10,7 @@ export const DEFAULT_GATEWAY_ADMIN_URL =
   "https://llm-gateway.tailnet-1a49.ts.net";
 export const GATEWAY_NO_PROXY = "localhost,127.0.0.1,::1,.tailnet-1a49.ts.net";
 
-const GATEWAY_PROXY_CLIS = [
-  "claude",
-  "codex",
-  "grok",
-  "agy",
-  "muse",
-  "kimi",
-  "cursor-agent",
-] as const;
+const GATEWAY_PROXY_CLIS = ["claude", "codex", "grok", "agy", "muse"] as const;
 
 export const GatewayProxyCliSchema = z.enum(GATEWAY_PROXY_CLIS);
 type GatewayProxyCliName = z.infer<typeof GatewayProxyCliSchema>;
@@ -248,9 +240,7 @@ export function requiredTrustFileForCli(
     case "muse":
       return paths.caBundle;
     case "claude":
-    case "kimi":
     case "codex":
-    case "cursor-agent":
       return paths.caCert;
   }
 }
@@ -288,11 +278,6 @@ export function buildGatewayProxyEnv(
   switch (cli) {
     case "claude":
       result["NODE_EXTRA_CA_CERTS"] = paths.caCert;
-      break;
-    case "kimi":
-    case "cursor-agent":
-      result["NODE_EXTRA_CA_CERTS"] = paths.caCert;
-      result["NODE_USE_ENV_PROXY"] = "1";
       break;
     case "codex":
       result["CODEX_CA_CERTIFICATE"] = paths.caCert;

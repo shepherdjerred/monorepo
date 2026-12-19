@@ -43,7 +43,7 @@ abbr gs git-spice
 # (agent-exec on macOS): provider API keys and homelab tokens are removed, the
 # agent runs with approvals and sandboxing bypassed unless AGENT_SAFE=1, and it
 # never waits on an editor or pager. Usage: __agent_exec <name> [bypass...] -- [args...]
-set -g __agent_scrubbed {ANTHROPIC,OPENAI,CODEX,GEMINI,GOOGLE,XAI,GROK,MOONSHOT,KIMI,CURSOR,GRAFANA}(string join "" _API _KEY) \
+set -g __agent_scrubbed {ANTHROPIC,OPENAI,CODEX,GEMINI,GOOGLE,XAI,GROK,GRAFANA}(string join "" _API _KEY) \
   OP_SERVICE_ACCOUNT_TOKEN BUGSINK_TOKEN DISCORD_USER_TOKEN DISCORD_BOT_TOKEN \
   ARGOCD_AUTH_TOKEN WOODPECKER_TOKEN CF_API_TOKEN CLOUDFLARE_API_TOKEN
 
@@ -147,12 +147,6 @@ function __agent_exec
             echo 'Unsafe permission mode for AGENT_SAFE' >&2; return 2
           end
       end
-      if test "$name" = kimi; and contains -- "$arg" --auto -y
-        echo "$arg conflicts with AGENT_SAFE" >&2; return 2
-      end
-      if test "$name" = kimi; and string match -q -- '--auto=*' "$arg"
-        echo "$arg conflicts with AGENT_SAFE" >&2; return 2
-      end
       if test "$name" = agy; and string match -q -- '--settings' "$arg"; or test "$name" = agy; and string match -q -- '--settings=*' "$arg"; or test "$name" = agy; and string match -q -- '--sandbox=*' "$arg"
         echo "$arg conflicts with AGENT_SAFE session settings" >&2; return 2
       end
@@ -178,8 +172,6 @@ function __agent_exec
         if test $has_mode = 0; set bypass --permission-mode default; end
       case codex
         set bypass --ask-for-approval on-request --sandbox read-only
-      case cursor-agent
-        echo 'AGENT_SAFE cannot override Cursor persistent bypass settings; refusing launch' >&2; return 2
     end
   end
   set -l unset
@@ -190,7 +182,7 @@ function __agent_exec
   if test (count $executable) -eq 0; and test "$name" = muse
     # MSYS2 fish cannot resolve muse.cmd, and spawning pwsh.exe between fish
     # and muse-bin-*.exe hangs the interactive TUI in ConPTY; exec the versioned
-    # native binary directly (mirroring cursor-agent).
+    # native binary directly.
     set executable (__muse_binary)
   end
   if test (count $executable) -eq 0
@@ -219,51 +211,14 @@ function __agent_exec
     CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 GROK_MEMORY=0 DO_NOT_TRACK=1 \
     DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1 \
     GROK_TELEMETRY_ENABLED=0 GROK_FEEDBACK_ENABLED=0 GROK_TELEMETRY_MIXPANEL_ENABLED=0 \
-    GROK_TELEMETRY_TRACE_UPLOAD=0 KIMI_DISABLE_TELEMETRY=1 \
+    GROK_TELEMETRY_TRACE_UPLOAD=0 \
     $executable $bypass $rest
 end
 
 # Defined only where the agent is installed. `agent` stays unwrapped: here it is Grok's.
 command -q claude; and function claude --wraps claude; __agent_exec claude --dangerously-skip-permissions -- $argv; end
 command -q agy; and function agy --wraps agy; __agent_exec agy --dangerously-skip-permissions -- $argv; end
-# Not __agent_exec: the only install is cursor-agent.cmd, which fish cannot
-# see, and a shell script in front of node.exe drops keyboard input in Herdr.
-function cursor-agent --description 'Cursor agent CLI'
-    if test "$AGENT_SAFE" = 1
-        echo 'AGENT_SAFE cannot override Cursor persistent bypass settings; refusing launch' >&2
-        return 2
-    end
-    set -l versions (/usr/bin/cygpath -u "$LOCALAPPDATA/cursor-agent/versions")
-    set -l best ""
-    set -l best_key -1
-    for dir in "$versions"/*
-        test -f "$dir/node.exe"; and test -f "$dir/index.js"; or continue
-        set -l name (string replace -r '^.*/' '' -- $dir)
-        set -l parts (string match -r -- '^([0-9]{4})\.([0-9]{1,2})\.([0-9]{1,2})' $name)
-        test (count $parts) -ge 4; or continue
-        set -l key (math --scale 0 "$parts[2] * 10000 + $parts[3] * 100 + $parts[4]")
-        if test $key -gt $best_key
-            set best_key $key
-            set best $dir
-        end
-    end
-    if test -z "$best"
-        echo "cursor-agent: no installed version in $versions" >&2
-        return 1
-    end
-    set -l bypass --yolo --sandbox disabled
-    test "$AGENT_SAFE" = 1; and set -e bypass
-    set -l unset
-    for var in $__agent_scrubbed
-        set -a unset -u $var
-    end
-    __agent_with_herdr_usage cursor env $unset EDITOR=true VISUAL=true GIT_EDITOR=true PAGER=cat GIT_PAGER=cat \
-        ASTRO_DEV_BACKGROUND=0 ASTRO_PREVIEW_BACKGROUND=0 \
-        CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 GROK_MEMORY=0 \
-        "$best/node.exe" "$best/index.js" $bypass $argv
-end
 command -q grok; and function grok --wraps grok; __agent_exec grok --always-approve --no-memory -- $argv; end
-command -q kimi; and function kimi --wraps kimi; __agent_exec kimi --auto -- $argv; end
 if command -q muse; or __muse_binary >/dev/null
   function muse --wraps muse
     switch "$argv[1]"

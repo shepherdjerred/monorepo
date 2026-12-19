@@ -10,8 +10,7 @@ agentHost:
     - 1password-cli
     - android-commandlinetools
     - anthropics/tap/ant
-    # Coding-agent CLIs that the Herdr worktree dialog starts there
-    # (Kimi is the kimi-code formula, which agent hosts keep with every formula).
+    # Coding-agent CLIs that the Herdr worktree dialog starts there.
     - antigravity-cli
     - claude-code@latest
     - codex

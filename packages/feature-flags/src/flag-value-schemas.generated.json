@@ -76,16 +76,7 @@
     "schema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "string",
-      "enum": [
-        "auto",
-        "claude-code",
-        "codex",
-        "antigravity",
-        "cursor",
-        "grok",
-        "kimi",
-        "muse"
-      ]
+      "enum": ["auto", "claude-code", "codex", "antigravity", "grok", "muse"]
     }
   },
   "analytics-daily-row-limit": {

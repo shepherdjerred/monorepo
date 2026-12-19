@@ -22,9 +22,7 @@ const ICON = {
   "claude-code": "mods/my-status/icons/claude.svg",
   codex: "mods/my-status/icons/codex.svg",
   antigravity: "mods/my-status/icons/antigravity.svg",
-  cursor: "icons/cursor.svg",
   grok: "icons/grok.svg",
-  kimi: "mods/my-status/icons/kimi.svg",
   muse: "icons/muse.svg",
 };
 const pct = (n) => `${Math.round(n)}%`;

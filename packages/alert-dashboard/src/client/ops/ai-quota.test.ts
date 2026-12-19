@@ -142,9 +142,9 @@ describe("quotaTable", () => {
   it("marks the windows whose reset has passed", () => {
     const table = quotaTable(
       [
-        quota("kimi", "a", { resetsAt: "2026-11-20T11:57:00Z" }),
-        quota("kimi", "b", { resetsAt: "2026-11-20T13:12:00Z" }),
-        quota("kimi", "c"),
+        quota("grok", "a", { resetsAt: "2026-11-20T11:57:00Z" }),
+        quota("grok", "b", { resetsAt: "2026-11-20T13:12:00Z" }),
+        quota("grok", "c"),
       ],
       GENERATED_AT,
     );

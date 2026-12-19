@@ -30,5 +30,4 @@ export function agentArgs(
 export function parseCodexModels(text: string): CatalogModel[];
 export function parseAgyModels(text: string): CatalogModel[];
 export function parseGrokModels(text: string): CatalogModel[];
-export function parseKimiModels(text: string): CatalogModel[];
 export const CLAUDE_MODELS: CatalogModel[];

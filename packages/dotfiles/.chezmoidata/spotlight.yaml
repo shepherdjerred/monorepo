@@ -45,10 +45,8 @@ spotlight:
 
     # Agent and dev-tool state directories.
     - .codex
-    - .cursor
     - .gemini
     - .copilot
-    - .kimi-code
     - .agents
     - .claude-extra
     - .pinchtab

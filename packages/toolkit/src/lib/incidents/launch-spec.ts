@@ -47,14 +47,6 @@ const LAUNCH_SPECS: Readonly<Record<string, LaunchSpec>> = {
   grok: {
     args: (effort) => ["-m", "grok-4.7", "--reasoning-effort", effort],
   },
-  cursor: {
-    // Cursor's model IDs encode effort; flagship Sol at extra-high.
-    args: () => ["--model", "gpt-5.6-sol-xhigh"],
-  },
-  kimi: {
-    // No stable flagship alias or effort flag: use the configured default.
-    args: () => [],
-  },
   muse: {
     args: (effort) => ["--reasoning-effort", effort],
   },

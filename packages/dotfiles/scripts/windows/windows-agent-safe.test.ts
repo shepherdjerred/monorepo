@@ -58,12 +58,12 @@ async function safeFlags(name: string, args: readonly string[]) {
 test.skipIf(process.platform !== "win32")(
   "Windows safe mode protects prompts and rejects bypass flags",
   async () => {
-    for (const flag of ["--auto", "--auto=true", "-y", "--yolo"]) {
-      const result = await safeFlags("kimi", [flag]);
+    for (const flag of ["--yolo", "--yolo=true", "--disable-sandbox"]) {
+      const result = await safeFlags("muse", [flag]);
       expect(result.code).toBe(2);
       expect(result.error).toContain("conflicts with AGENT_SAFE");
     }
-    const kimiPrompt = await safeFlags("kimi", ["--", "--auto"]);
+    const musePrompt = await safeFlags("muse", ["--", "--yolo"]);
     const codexPrompt = await safeFlags("codex", [
       "--",
       "Explain sandbox_mode",
@@ -76,7 +76,7 @@ test.skipIf(process.platform !== "win32")(
       '--config=sandbox_mode="danger-full-access"',
     ]);
     const museBypass = await safeFlags("muse", ["--disable-sandbox"]);
-    expect(kimiPrompt.code).toBe(0);
+    expect(musePrompt.code).toBe(0);
     expect(codexPrompt.code).toBe(0);
     expect(codexOverride.code).toBe(2);
     expect(codexInlineOverride.code).toBe(2);

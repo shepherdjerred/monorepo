@@ -13,7 +13,6 @@ import {
   ModelAliasSchema,
   ProviderPrioritySchema,
   ProviderSchema,
-  QuotaProviderSchema,
   QuotaSnapshotSchema,
   QuotaWindowSchema,
   SetPriorityRequestSchema,
@@ -44,7 +43,6 @@ describe("LLM Gateway enum and virtual key schemas", () => {
       "groq",
       "xai",
       "meta",
-      "moonshot",
     ]) {
       expect(ProviderSchema.parse(provider)).toBe(provider);
     }
@@ -245,9 +243,9 @@ describe("LLM Gateway policy, quota, and priority schemas", () => {
     });
     expect(quota.windows).toHaveLength(1);
 
-    expect(QuotaProviderSchema.parse("cursor")).toBe("cursor");
-    expect(QuotaProviderSchema.parse("kimi")).toBe("kimi");
-    expect(() => QuotaProviderSchema.parse("bedrock")).toThrow();
+    expect(() =>
+      QuotaSnapshotSchema.parse({ ...quota, provider: "bedrock" }),
+    ).toThrow();
 
     expect(
       QuotaWindowSchema.parse({
@@ -270,7 +268,7 @@ describe("LLM Gateway policy, quota, and priority schemas", () => {
     expect(
       QuotaSnapshotSchema.parse({
         ...quota,
-        provider: "cursor",
+        provider: "xai",
         credits_balance: 48.5,
       }).credits_balance,
     ).toBe("$48.5");

@@ -205,7 +205,7 @@ const PULL_REQUESTS: readonly PullRequestRow[] = [
   },
   {
     number: 4640,
-    title: "feat(toolkit): brim takeover for kimi",
+    title: "feat(toolkit): brim takeover for muse",
     author: "derrej",
     days: 8,
     draft: true,

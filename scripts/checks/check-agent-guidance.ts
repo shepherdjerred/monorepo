@@ -10,8 +10,6 @@ import {
   CATALOG_MAX_BYTES,
   claudeCompatibilityPath as libClaudeCompatibilityPath,
   CLIENT_SKILL_DIRECTORIES,
-  CURSOR_ADAPTER_CONTENT,
-  CURSOR_ADAPTER_PATH,
   GEMINI_SKILL_DIRECTORIES,
   GEMINI_SOURCE_ADAPTER_PATH,
   gitPath,
@@ -135,17 +133,6 @@ function validateClientLayout(
         "required skill adapters need the canonical personal skill catalog",
     });
   }
-  const cursorAdapter = byPath.get(CURSOR_ADAPTER_PATH);
-  if (
-    cursorAdapter?.kind !== "file" ||
-    cursorAdapter.contents.trim() !== CURSOR_ADAPTER_CONTENT
-  ) {
-    violations.push({
-      rule: "cursor-adapter",
-      path: CURSOR_ADAPTER_PATH,
-      message: "must be a minimal pointer to ~/AGENTS.md",
-    });
-  }
   return violations;
 }
 function validateClientSpecificEntry(
@@ -173,21 +160,6 @@ function validateClientSpecificEntry(
   ) {
     violations.push({
       rule: "repository-gemini-guidance",
-      path: entry.path,
-      message: "repository guidance belongs in AGENTS.md or .agents/skills",
-    });
-  }
-  if (
-    (entry.path.startsWith(".cursor/rules/") ||
-      entry.path.includes("/.cursor/rules/") ||
-      entry.path.startsWith("dot_cursor/rules/") ||
-      entry.path.includes("/dot_cursor/rules/") ||
-      entry.path.startsWith("private_dot_cursor/rules/") ||
-      entry.path.includes("/private_dot_cursor/rules/")) &&
-    entry.path !== CURSOR_ADAPTER_PATH
-  ) {
-    violations.push({
-      rule: "repository-cursor-rule",
       path: entry.path,
       message: "repository guidance belongs in AGENTS.md or .agents/skills",
     });
@@ -418,10 +390,7 @@ export async function checkAgentGuidance(
   options?: ValidateAgentGuidanceOptions &
     Readonly<{ repositoryRoot?: string }>,
 ): Promise<void> {
-  const extraTrackedPaths = new Set([
-    ...REQUIRED_SOURCE_ADAPTERS.keys(),
-    "packages/dotfiles/private_dot_cursor/rules/agent-guidance.mdc",
-  ]);
+  const extraTrackedPaths = new Set(REQUIRED_SOURCE_ADAPTERS.keys());
   const stagedPaths =
     readMode === "index"
       ? await listStagedGuidancePaths(

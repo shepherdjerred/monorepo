@@ -2,11 +2,7 @@ import { afterEach, expect, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {
-  claudeIdentityExports,
-  cursorIdentityInput,
-  identityHook,
-} from "#lib/tracker/hooks.ts";
+import { claudeIdentityExports, identityHook } from "#lib/tracker/hooks.ts";
 import { claudeModel } from "#lib/tracker/model.ts";
 
 const directories: string[] = [];
@@ -31,29 +27,6 @@ test("Claude SessionStart appends its native identity while preserving existing 
   await expect(
     identityHook("claude-code", { session_id: "session" }, {}),
   ).rejects.toThrow("CLAUDE_ENV_FILE");
-});
-test("Cursor preserves the shell input and adds identity with quoted values", () => {
-  const command = "printf '%s' \"$HOME\"";
-  expect(
-    cursorIdentityInput({
-      conversation_id: "cursor-session",
-      tool_name: "Shell",
-      tool_input: { command, working_directory: "/repo" },
-      model: "model'$(not-executed)",
-    }),
-  ).toEqual({
-    updated_input: {
-      working_directory: "/repo",
-      command: `export TRACKER_ACTOR_HARNESS='cursor'\nexport CURSOR_CONVERSATION_ID='cursor-session'\nexport TRACKER_ACTOR_MODEL='model'\\''$(not-executed)'\n${command}`,
-    },
-  });
-  expect(() =>
-    cursorIdentityInput({
-      conversation_id: "",
-      tool_name: "Shell",
-      tool_input: { command },
-    }),
-  ).toThrow();
 });
 test("model detection reads only matching assistant records in the exact native transcript", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "tracker-model-"));

@@ -62,8 +62,6 @@ are the open core. Claude consumes the
 [chezmoi adapters](https://github.com/shepherdjerred/monorepo/tree/a5af0efd7258d402c269bc99e6a597dd732edbd2/packages/dotfiles/dot_claude),
 while Codex uses its
 [canonical pointer](https://github.com/shepherdjerred/monorepo/blob/a5af0efd7258d402c269bc99e6a597dd732edbd2/packages/dotfiles/private_dot_codex/symlink_AGENTS.md),
-Cursor uses its
-[minimal adapter](https://github.com/shepherdjerred/monorepo/blob/a5af0efd7258d402c269bc99e6a597dd732edbd2/packages/dotfiles/private_dot_cursor/rules/agent-guidance.mdc),
 and Antigravity uses its
 [Gemini adapters](https://github.com/shepherdjerred/monorepo/tree/a5af0efd7258d402c269bc99e6a597dd732edbd2/packages/dotfiles/dot_gemini).
 The [guidance guard](https://github.com/shepherdjerred/monorepo/blob/a5af0efd7258d402c269bc99e6a597dd732edbd2/scripts/check-agent-guidance.ts)
@@ -95,7 +93,7 @@ forcing a trade between two legitimate skills, while the per-skill
 than shortening the descriptions of the ones that route.
 
 The guard also verifies skill identity, discovery metadata, compatibility
-symlinks, and the absence of repository Cursor rule copies. It does not judge
+symlinks, and the absence of client-specific skill copies. It does not judge
 whether prose is wise. Fresh-session discovery tests remain the behavioral
 proof.
 
