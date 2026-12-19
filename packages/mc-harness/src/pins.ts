@@ -79,7 +79,7 @@ export const multiverseCore: PluginPin = PluginPinSchema.parse({
 /** Exact 26.3 build required by TheStorm's safety module; corrections are separately gated. */
 export const grim: PluginPin = PluginPinSchema.parse({
   name: "GrimAC",
-  version: "2.3.75-76b0fb4",
-  url: "https://cdn.modrinth.com/data/LJNGWSvH/versions/AVxCEvJq/grimac-bukkit-2.3.75-76b0fb4.jar",
-  sha256: "d5a7404a49710976b089d8e71356aee8dedd9beb271b5fe70f07db85f16652ec",
+  version: "2.3.75-9185ebb",
+  url: "https://cdn.modrinth.com/data/LJNGWSvH/versions/iWtmfqjp/grimac-bukkit-2.3.75-9185ebb.jar",
+  sha256: "743549393f1863095b072c48b29d35590691da6ec6792f662c011a7148a4ab88",
 });

@@ -48,17 +48,17 @@ export const thirdPartyPlugins: readonly PluginPin[] = z
     },
     {
       name: "ViaVersion",
-      version: "5.13.0",
-      url: "https://cdn.modrinth.com/data/P1OZGk5p/versions/pUWEudRB/ViaVersion-5.13.0.jar",
+      version: "5.13.2",
+      url: "https://cdn.modrinth.com/data/P1OZGk5p/versions/kKCCUxhD/ViaVersion-5.13.2.jar",
       sha256:
-        "f496d2323d89f16f00fd68cb2935ef7eb6971fd421b38155512bf5b02c7990dc",
+        "76868b1f77c0dfafe844120ff8048e26f899b21e3e8e1653111e4ffdff7cf67e",
     },
     {
       name: "ViaBackwards",
-      version: "5.13.0",
-      url: "https://cdn.modrinth.com/data/NpvuJQoq/versions/LXAcsvtV/ViaBackwards-5.13.0.jar",
+      version: "5.13.2",
+      url: "https://cdn.modrinth.com/data/NpvuJQoq/versions/dEwi3U1a/ViaBackwards-5.13.2.jar",
       sha256:
-        "e4917afcbce7035c4fa8ae1e719ad1230f1827325f9fe2adc4aae1404092dc35",
+        "160582b694ceb3353bcaec726bab11570c52b5349e5dec457f2ce8263c00dc85",
     },
     // TheStorm's required plugins, shared with the mc-harness storm-dev profile.
     luckPerms,

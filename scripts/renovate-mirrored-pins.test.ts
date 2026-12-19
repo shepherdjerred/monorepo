@@ -130,7 +130,7 @@ const UNTRACKED_MINECRAFT_URLS: Record<string, string> = {
     "Storm paperDefaults: reference configs pinned to a commit, refreshed with the Paper family",
   "https://raw.githubusercontent.com/Shonz1/minecraft-default-configs/6aacbe6355508991ad47b07de8dc7ef1c49430a4/26.3/spigot.yml":
     "Storm paperDefaults: reference configs pinned to a commit, refreshed with the Paper family",
-  "https://cdn.modrinth.com/data/LJNGWSvH/versions/AVxCEvJq":
+  "https://cdn.modrinth.com/data/LJNGWSvH/versions/iWtmfqjp":
     "GrimAC Gradle Ivy repository; moved by hand with the GrimAC prBodyNotes",
 };
 
