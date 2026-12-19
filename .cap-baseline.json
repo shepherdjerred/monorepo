@@ -1546,7 +1546,7 @@
     "packages/home-assistant/src/ws/client.ts": 498,
     "packages/homelab-cdktn/src/stacks/openai.ts": 426,
     "packages/homelab/scripts/argocd/argocd-apply-safety.ts": 468,
-    "packages/homelab/scripts/argocd/argocd.ts": 4172,
+    "packages/homelab/scripts/argocd/argocd.ts": 4141,
     "packages/homelab/scripts/helm/helm-delivery-publication.ts": 457,
     "packages/homelab/scripts/helm/helm-push.ts": 463,
     "packages/homelab/scripts/helm/helm-release-core.ts": 465,

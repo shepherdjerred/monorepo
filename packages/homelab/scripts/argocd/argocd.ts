@@ -34,6 +34,11 @@ import { publishVerifiedRootReleaseReceipt } from "./argocd-verified-receipt.ts"
 import { deliveryEnvironment } from "../../src/delivery-ownership.ts";
 import { selectDeliveryRecoverySource } from "./argocd-delivery-recovery.ts";
 import { TransientError } from "../../../../scripts/lib/transient-error.ts";
+import {
+  getApplication,
+  getApplicationWithin,
+  serverUrl,
+} from "./argocd-application-read.ts";
 import { runMain } from "../../../../scripts/lib/transient.ts";
 import {
   applicationReadiness,
@@ -105,7 +110,6 @@ import {
 } from "./argocd-rendered-targets.ts";
 import { z } from "zod";
 
-const DEFAULT_SERVER_URL = "https://argocd.sjer.red";
 const DEFAULT_CHARTMUSEUM_ORIGIN = "https://charts.tailnet-1a49.ts.net";
 const DEFAULT_HEALTH_TIMEOUT_S = 300;
 const DEFAULT_SYNC_TIMEOUT_S = 300;
@@ -316,10 +320,6 @@ type ReleaseReconciliationTarget = {
   readonly wave: number;
 };
 
-function serverUrl(): string {
-  return optionalEnv("ARGOCD_SERVER_URL") ?? DEFAULT_SERVER_URL;
-}
-
 function chartMuseumOrigin(): string {
   return (
     optionalEnv("CHARTMUSEUM_ORIGIN") ?? DEFAULT_CHARTMUSEUM_ORIGIN
@@ -328,53 +328,6 @@ function chartMuseumOrigin(): string {
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
-}
-
-/**
- * GET an ArgoCD application. Fails fast on any non-200 (auth/ingress errors are
- * not transient; looping wastes time), surfacing the status and a body snippet
- * — matching the old helper's `-sS -L` behavior with a redirect cap.
- */
-async function getApplication(
-  appName: string,
-  token: string,
-  refresh?: "hard",
-): Promise<Record<string, unknown>> {
-  const url = new URL(
-    `/api/v1/applications/${encodeURIComponent(appName)}`,
-    serverUrl(),
-  );
-  if (refresh !== undefined) {
-    url.searchParams.set("refresh", refresh);
-  }
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
-    redirect: "follow",
-  });
-  if (res.status !== 200) {
-    const body = (await res.text()).slice(0, 1024);
-    throw new Error(
-      `ERROR: ${url.toString()} returned HTTP ${res.status.toString()}\n` +
-        `Response body (first 1KB): ${body}` +
-        // ArgoCD evaluates RBAC against the application's project, which it
-        // cannot look up for a name that does not exist, so a missing
-        // Application is a 403 and not a 404 on this endpoint. Say so, rather
-        // than leaving a typo'd or already-deleted name looking like a token
-        // problem. (Passing `project` would make it a clean 404, but most
-        // callers here do not know it — `delete-application` does, which is why
-        // its wait loop can rely on the 404.)
-        (res.status === 403
-          ? `\nA 403 here can mean the Application does not exist: the name is ` +
-            `unknown to ArgoCD, so it cannot resolve the project this request ` +
-            `would be authorized against.`
-          : ""),
-    );
-  }
-  const data: unknown = await res.json();
-  if (!isRecord(data)) {
-    throw new Error(`${url.toString()} returned a non-object body`);
-  }
-  return data;
 }
 
 async function getApplications(token: string): Promise<unknown> {
@@ -2840,7 +2793,9 @@ async function waitForIdentifiedOperation(
   const deadline = Date.now() + timeoutSeconds * 1000;
   let exactOperationSeen = false;
   while (Date.now() < deadline) {
-    const current = observeOperation(await getApplication(appName, token));
+    const current = observeOperation(
+      await getApplicationWithin(appName, token, deadline),
+    );
     assertMatchingRevision(current, requestId, revision, appName);
     assertMatchingLiveRevision(current, requestId, revision, appName);
     const isExpected = operationMatches(
@@ -2948,7 +2903,9 @@ async function waitForOperationToClear(
   const deadline = Date.now() + timeoutSeconds * 1000;
   let lastTerminationRejection: string | undefined;
   while (Date.now() < deadline) {
-    const current = observeOperation(await getApplication(appName, token));
+    const current = observeOperation(
+      await getApplicationWithin(appName, token, deadline),
+    );
     assertMatchingRevision(current, requestId, revision, appName);
     assertMatchingLiveRevision(current, requestId, revision, appName);
     const isExpectedLiveOperation = liveOperationMatches(
@@ -3175,7 +3132,7 @@ async function finalizeAsyncSync(
   const deadline = Date.now() + timeoutSeconds * 1000;
   let elapsed = 0;
   while (Date.now() < deadline) {
-    const application = await getApplication(appName, token);
+    const application = await getApplicationWithin(appName, token, deadline);
     const current = observeOperation(application);
     assertMatchingRevision(current, exactRequestId, exactRevision, appName);
     assertMatchingLiveRevision(current, exactRequestId, exactRevision, appName);
@@ -4024,7 +3981,7 @@ async function healthWait(
   const deadline = Date.now() + timeoutSeconds * 1000;
   let elapsed = 0;
   while (Date.now() < deadline) {
-    const app = await getApplication(appName, token);
+    const app = await getApplicationWithin(appName, token, deadline);
     const readiness = applicationReadiness(app, requireSynced);
     console.log(
       `Sync: ${readiness.sync || "(unknown)"}; ` +
@@ -4100,7 +4057,7 @@ async function waitDeletion(opts: {
   const deadline = Date.now() + timeoutSeconds * 1000;
   let elapsed = 0;
   while (Date.now() < deadline) {
-    const app = await getApplication(appName, token);
+    const app = await getApplicationWithin(appName, token, deadline);
     const status = isRecord(app["status"]) ? app["status"] : {};
     const resources = Array.isArray(status["resources"])
       ? status["resources"]
