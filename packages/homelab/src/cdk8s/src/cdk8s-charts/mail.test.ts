@@ -70,6 +70,8 @@ describe("createMailChart", () => {
       secretName: MAIL_SMTP_TLS_SECRET,
       commonName: "mail.mail.svc.cluster.local",
       dnsNames: MAIL_SMTP_DNS_NAMES,
+      duration: "2160h",
+      renewBefore: "720h",
       issuerRef: { name: "homelab-ca-issuer", kind: "ClusterIssuer" },
       privateKey: { rotationPolicy: "Always" },
     });

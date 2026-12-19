@@ -25,7 +25,9 @@ test("image refresh uses a dedicated TLS service and token-review reader only wh
   ).toMatchObject({
     spec: {
       dnsNames: ["delivery-attestation.delivery.svc.cluster.local"],
-      issuerRef: { name: "homelab-ca-issuer" },
+      duration: "2160h",
+      renewBefore: "720h",
+      issuerRef: { name: "homelab-ca-issuer", kind: "ClusterIssuer" },
     },
   });
   expect(

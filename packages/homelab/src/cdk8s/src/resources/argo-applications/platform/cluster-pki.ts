@@ -89,10 +89,9 @@ const SELF_SIGNED_ISSUER = "cert-manager-self-signed";
 /**
  * Trust anchors from before the generation model, kept in the bundle until
  * every leaf they signed has been reissued under a generation root. The
- * 10-year `homelab-cluster-ca` still backs `homelab-ca-issuer`; Temporal's
- * PostgreSQL leaf is still signed by its own namespace CA, whose public
- * certificate is pinned here because trust-manager reads sources only from
- * its trust namespace.
+ * 10-year `homelab-cluster-ca` and Temporal PostgreSQL's namespace CA have
+ * stopped issuing leaves. The PostgreSQL CA's public certificate is pinned
+ * here because trust-manager reads sources from its trust namespace.
  */
 export const HOMELAB_LEGACY_CLUSTER_CA_SECRET = "homelab-cluster-ca";
 export const HOMELAB_LEGACY_TEMPORAL_POSTGRES_CA_PEM = await Bun.file(
@@ -296,8 +295,8 @@ export function createHomelabIssuedCertificate(
         : { secretTemplate: { labels: options.secretLabels } }),
       commonName: options.commonName,
       dnsNames: options.dnsNames,
-      duration: "8760h",
-      renewBefore: "720h",
+      duration: HOMELAB_PKI_LIFETIMES.leaf.duration,
+      renewBefore: HOMELAB_PKI_LIFETIMES.leaf.renewBefore,
       issuerRef: {
         name: HOMELAB_CLUSTER_ISSUER_NAME,
         kind: "ClusterIssuer",
@@ -331,8 +330,8 @@ export function createClusterCertificateAuthority(chart: Chart): void {
     spec: { selfSigned: {} },
   });
 
-  // Legacy 10-year root. It still signs every leaf through homelab-ca-issuer
-  // until the issuing intermediate takes over, so its key must not change.
+  // Legacy 10-year root. It signs nothing new; it stays trusted (and its
+  // key unchanged) until no leaf it signed is still in use.
   new Certificate(chart, "homelab-cluster-ca-certificate", {
     metadata: {
       name: HOMELAB_LEGACY_CLUSTER_CA_SECRET,
@@ -361,7 +360,7 @@ export function createClusterCertificateAuthority(chart: Chart): void {
 
   clusterIssuer(chart, {
     name: HOMELAB_CLUSTER_ISSUER_NAME,
-    secretName: HOMELAB_LEGACY_CLUSTER_CA_SECRET,
+    secretName: HOMELAB_ISSUING_CA_SECRET,
     tier: "issuing",
   });
 
