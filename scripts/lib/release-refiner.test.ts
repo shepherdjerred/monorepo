@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { Thread } from "@openai/codex-sdk";
 
 import {
+  gatewayCodexConfig,
   refinerSdkEnv,
   runReleaseRefiner,
   type RefinerCommandRunner,
@@ -118,10 +119,14 @@ function harness(options: HarnessInput = {}): {
     root: "/workspace",
     prompt: "refine the release notes",
     env: { GH_TOKEN: "github-token", GIT_ASKPASS: "/tmp/askpass" },
-    openAiApiKey: "openai-key",
+    gateway: {
+      url: "https://llm-gateway.example.ts.net",
+      apiKey: "gateway-key",
+      caller: "ci-release-refiner",
+    },
     execute,
     runCodex: (received) => {
-      expect(received.openAiApiKey).toBe("openai-key");
+      expect(received.gateway.apiKey).toBe("gateway-key");
       state.agentCalls += 1;
       if (options.agentError !== undefined) throw options.agentError;
       return Promise.resolve(
@@ -137,6 +142,40 @@ function harness(options: HarnessInput = {}): {
     },
   };
 }
+
+test("routes Codex through llm-gateway with caller and host attribution", () => {
+  expect(
+    gatewayCodexConfig({
+      url: "https://llm-gateway.example.ts.net//",
+      apiKey: "gateway-key",
+      caller: "ci-release-refiner",
+      host: "woodpecker-ci",
+    }),
+  ).toEqual({
+    model_provider: "llm-gateway",
+    model_providers: {
+      "llm-gateway": {
+        name: "llm-gateway",
+        base_url: "https://llm-gateway.example.ts.net/openai/v1",
+        wire_api: "responses",
+        env_key: "CODEX_API_KEY",
+        http_headers: {
+          "X-LLM-Caller": "ci-release-refiner",
+          "X-LLM-Host": "woodpecker-ci",
+        },
+      },
+    },
+    shell_environment_policy: {
+      exclude: expect.arrayContaining(["CODEX_API_KEY", "LLM_GATEWAY_API_KEY"]),
+    },
+  });
+  // The key itself never appears in configuration (it would land in argv).
+  expect(
+    JSON.stringify(
+      gatewayCodexConfig({ url: "https://gw", apiKey: "gateway-key" }),
+    ),
+  ).not.toContain("gateway-key");
+});
 
 describe("release refiner provider selection", () => {
   test("constrains the native Codex response and still verifies GitHub", async () => {
@@ -192,6 +231,7 @@ describe("release refiner provider selection", () => {
     ]);
     for (const call of testHarness.calls) {
       expect(call.unsetEnv).toContain("OPENAI_API_KEY");
+      expect(call.unsetEnv).toContain("LLM_GATEWAY_API_KEY");
       expect(call.unsetEnv).toContain("CLAUDE_CODE_OAUTH_TOKEN");
     }
   });
@@ -343,6 +383,7 @@ describe("refinerSdkEnv", () => {
         WOODPECKER_AGENT_SECRET: "agent-token",
         CLAUDE_CODE_OAUTH_TOKEN: "claude-token",
         OPENAI_API_KEY: "openai-key",
+        LLM_GATEWAY_API_KEY: "gateway-key",
       },
     );
 

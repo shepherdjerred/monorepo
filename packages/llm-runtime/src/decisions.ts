@@ -28,7 +28,7 @@ import {
   type DecisionWireResponse,
   type DecisionWireUsage,
 } from "./decision-schemas.ts";
-import { LLM_CALLER_HEADER, resolveGatewayConfig } from "./gateway.ts";
+import { gatewayAttributionHeaders, resolveGatewayConfig } from "./gateway.ts";
 import { logLlmCallFailure, logLlmResponse, stableModelId } from "./logging.ts";
 import { recordTokenUsageMetrics } from "./metrics.ts";
 import type {
@@ -158,7 +158,7 @@ async function sendDecisionRequest(input: {
   readonly fetcher: RuntimeFetch;
   readonly endpoint: string;
   readonly apiKey: string;
-  readonly caller: string | undefined;
+  readonly attribution: Record<string, string>;
   readonly body: string;
   readonly abortSignal: AbortSignal | undefined;
 }): Promise<
@@ -168,9 +168,7 @@ async function sendDecisionRequest(input: {
   propagation.inject(context.active(), headers);
   headers["Authorization"] = `Bearer ${input.apiKey}`;
   headers["Content-Type"] = "application/json";
-  if (input.caller !== undefined) {
-    headers[LLM_CALLER_HEADER] = input.caller;
-  }
+  Object.assign(headers, input.attribution);
 
   let response: Response;
   try {
@@ -376,7 +374,7 @@ export async function executeDecision(
           fetcher,
           endpoint,
           apiKey,
-          caller: gateway?.caller,
+          attribution: gatewayAttributionHeaders(gateway),
           body,
           abortSignal: input.abortSignal,
         });

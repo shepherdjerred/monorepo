@@ -23,7 +23,7 @@ import {
   type BatchUsageWireSchema,
 } from "./batch-schemas.ts";
 import {
-  LLM_CALLER_HEADER,
+  gatewayAttributionHeaders,
   resolveGatewayConfig,
   type ResolvedGatewayConfig,
 } from "./gateway.ts";
@@ -394,10 +394,7 @@ export function createAnthropicBatchClient(
           ? { "x-api-key": auth.anthropic.apiKey }
           : {}
         : { "x-api-key": auth.gateway.apiKey };
-    const callerHeader =
-      auth.gateway?.caller === undefined
-        ? {}
-        : { [LLM_CALLER_HEADER]: auth.gateway.caller };
+    const callerHeader = gatewayAttributionHeaders(auth.gateway);
     const headers: Record<string, string> = {
       "anthropic-version": ANTHROPIC_VERSION,
       "content-type": "application/json",

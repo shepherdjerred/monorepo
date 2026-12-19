@@ -35,11 +35,14 @@ outside every layer is one no rule can match, in either direction.
 
 ## Run
 
-Configure the key for the model's provider (`OPENAI_API_KEY`,
-`ANTHROPIC_API_KEY`, or `GEMINI_API_KEY`), then:
+Model calls go through `llm-gateway` with the developer virtual key. Start the
+controller through toolkit, which supplies `LLM_GATEWAY_URL`,
+`LLM_GATEWAY_API_KEY` and `LLM_GATEWAY_HOST` to this one process; it reports
+itself as caller `pr-fleet-controller`:
 
 ```bash
-bun run pr:fleet \
+toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST -- \
+  bun run pr:fleet \
   --model <catalog-model-id> \
   --author shepherdjerred
 ```
@@ -50,7 +53,7 @@ The manifest and dashboard show the selected scope.
 
 The model must be a stable ID from `@shepherdjerred/llm-models` with tool and
 structured-output capabilities, such as `gpt-5.6-sol`. The invocation uses that
-exact model throughout, calling its first-party provider directly.
+exact model throughout, on its first-party provider through the gateway.
 
 Every non-help invocation also requires a private local run-bundle directory.
 The default is

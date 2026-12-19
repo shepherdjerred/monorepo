@@ -118,7 +118,7 @@ export async function analyzePatch(
   date: Date = new Date(),
 ): Promise<PatchChangeset> {
   const runtime = createLlmRuntime({
-    credentials: providerCredentialsFromEnv(),
+    credentials: providerCredentialsFromEnv(Bun.env, { caller: "scout-data" }),
     service: "scout-data",
     appName: "scout-patch-analysis/1.0",
   });

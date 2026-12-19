@@ -44,7 +44,7 @@ const CHOICES = [
 
 export function createTipDecisions() {
   const runtime = createLlmRuntime({
-    credentials: providerCredentialsFromEnv(),
+    credentials: providerCredentialsFromEnv(Bun.env, { caller: "scout-data" }),
     service: "scout-data",
     appName: "scout-tips-decisions/1.0",
   });

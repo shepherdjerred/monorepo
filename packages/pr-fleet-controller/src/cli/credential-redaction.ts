@@ -2,11 +2,12 @@
  * Provider credentials visible to this process, for run-bundle redaction.
  *
  * Its own module because `main.ts` is at its line ceiling, and because the set
- * of names is the thing that changes: one gateway key became three provider
- * keys, and a bundle that leaks any of them is as bad as one that leaked the
- * old one.
+ * of names is the thing that changes: the llm-gateway virtual key the controller
+ * runs with, plus any provider key still in the operator's environment, and a
+ * bundle that leaks any of them is as bad as one that leaked another.
  */
 const REDACTED_CREDENTIAL_NAMES = [
+  "LLM_GATEWAY_API_KEY",
   "OPENAI_API_KEY",
   "ANTHROPIC_API_KEY",
   "GOOGLE_API_KEY",

@@ -177,7 +177,9 @@ async function main(): Promise<void> {
   const startedAt = Date.now();
   const { corpus, raw } = await loadCorpus();
   const runtime = createLlmRuntime({
-    credentials: providerCredentialsFromEnv(),
+    credentials: providerCredentialsFromEnv(Bun.env, {
+      caller: "scout-explore-capability-evals",
+    }),
     service: "scout-explore-capability-evals",
     appName: "Scout Explore Capability Evals",
   });

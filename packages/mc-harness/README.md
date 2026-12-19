@@ -955,8 +955,12 @@ WorldEdit, paste and console ops, each with explicit coordinates and a
   from a comparison. `judge --absolute <a> [--rubric micro|map]` scores one
   sheet 0–5 per rubric axis (functional axes first, the overall aesthetic
   question last and separately, so it cannot halo the rest). Both default to
-  `gpt-6.1-sol` and need `OPENAI_API_KEY` in the environment (another
-  provider's model needs that provider's key). A PNG argument is taken as a
+  `gpt-6.1-sol` and call it through `llm-gateway` as caller `mc-harness`:
+  `toolkit mc build judge`, `critique` and `candidate … knockout` supply the
+  developer virtual key (`LLM_GATEWAY_URL`, `LLM_GATEWAY_API_KEY`,
+  `LLM_GATEWAY_HOST`) themselves, and a direct `bun` run (evals, bench) goes
+  through `toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST --`.
+  A PNG argument is taken as a
   judge sheet (`scripts/render.ts --judge-sheet`); a build directory is
   judged by a judge sheet of the rubric rendered from its frozen canvas
   result (`expected.json`, from `build run`) and kept under `<dir>/judge/`,
