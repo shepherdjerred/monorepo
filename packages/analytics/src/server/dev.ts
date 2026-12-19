@@ -1,5 +1,8 @@
 import path from "node:path";
-import { loadSitesCatalog } from "#infrastructure/config.ts";
+import {
+  DATABASE_URL_REQUIRED_MESSAGE,
+  loadSitesCatalog,
+} from "#infrastructure/config.ts";
 import { seedAnalyticsFixture } from "#infrastructure/memory/fixture-seed.ts";
 import { createInMemoryAnalyticsRepository } from "#infrastructure/memory/in-memory-repository.ts";
 import { createAnalyticsMetrics } from "#infrastructure/metrics.ts";
@@ -13,12 +16,16 @@ import { createIngestApp } from "./ingest-app.ts";
 
 const packageRoot = path.resolve(import.meta.dir, "../..");
 const args = new Set(Bun.argv.slice(2));
-const databaseUrl = Bun.env["DATABASE_URL"]?.trim();
 const useFixture =
-  args.has("--fixture") ||
-  Bun.env["ANALYTICS_FIXTURE"] === "1" ||
-  databaseUrl === undefined ||
-  databaseUrl === "";
+  args.has("--fixture") || Bun.env["ANALYTICS_FIXTURE"] === "1";
+
+function requireDatabaseUrl(): string {
+  const databaseUrl = Bun.env["DATABASE_URL"]?.trim();
+  if (databaseUrl === undefined || databaseUrl === "") {
+    throw new Error(DATABASE_URL_REQUIRED_MESSAGE);
+  }
+  return databaseUrl;
+}
 
 const host = Bun.env["HOST"]?.trim() ?? "127.0.0.1";
 const portRaw = Bun.env["PORT"]?.trim();
@@ -35,7 +42,7 @@ const ingestPort =
 const catalog = await loadSitesCatalog(Bun.env["ANALYTICS_SITES_CONFIG_PATH"]);
 const repo = useFixture
   ? createInMemoryAnalyticsRepository()
-  : createPrismaAnalyticsRepository(createDatabaseHandle(databaseUrl));
+  : createPrismaAnalyticsRepository(createDatabaseHandle(requireDatabaseUrl()));
 
 if (useFixture) {
   const seeded = await seedAnalyticsFixture(repo, { catalog });

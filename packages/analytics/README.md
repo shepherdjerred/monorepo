@@ -30,22 +30,22 @@ Layered clean architecture enforced by `architecture.config.ts` and `check-archi
 
 Environment variables are strictly for credentials and bootstrap (`src/infrastructure/config.ts`):
 
-| Variable                        | Default                                 | Description                                                          |
-| ------------------------------- | --------------------------------------- | -------------------------------------------------------------------- |
-| `DATABASE_URL`                  | —                                       | PostgreSQL connection URL (starts memory-unready if omitted in prod) |
-| `HOST`                          | `0.0.0.0`                               | Bind address                                                         |
-| `PORT`                          | `7460`                                  | Admin / tRPC / SPA listener port                                     |
-| `ANALYTICS_INGEST_PORT`         | —                                       | Optional public ingest listener port (conventionally `7461`)         |
-| `ANALYTICS_INTERNAL_TOKEN`      | —                                       | Bearer token for `/api/v1/internal/*` Temporal jobs                  |
-| `ANALYTICS_INGEST_TOKEN`        | —                                       | Shared write token fallback for seeded sites                         |
-| `ANALYTICS_SITES_CONFIG_PATH`   | `config/analytics-sites.json`           | Site catalog JSON path                                               |
-| `ANALYTICS_TRACKER_BUNDLE_PATH` | `../analytics-client/dist/t.js`         | Browser tracker script served by ingest                              |
-| `PUBLIC_INGEST_ORIGIN`          | `https://t.sjer.red`                    | Public ingest origin                                                 |
-| `CONSOLE_PUBLIC_ORIGIN`         | `https://analytics.tailnet-1a49.ts.net` | Tailnet console origin                                               |
-| `FEATURE_FLAGS_MODE`            | —                                       | Optional feature-flag mode (`flags` in prod with `analytics/prod`)   |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`   | —                                       | Optional OTLP HTTP endpoint (auto-initialized via `console-server`)  |
-| `ERRORS_DSN`                    | —                                       | Optional first-party Errors ingest DSN                               |
-| `ENVIRONMENT`                   | `production`                            | Runtime environment (`production`, `beta`, `development`, `test`)    |
+| Variable                        | Default                                 | Description                                                         |
+| ------------------------------- | --------------------------------------- | ------------------------------------------------------------------- |
+| `DATABASE_URL`                  | —                                       | PostgreSQL connection URL (required; startup exits without it)      |
+| `HOST`                          | `0.0.0.0`                               | Bind address                                                        |
+| `PORT`                          | `7460`                                  | Admin / tRPC / SPA listener port                                    |
+| `ANALYTICS_INGEST_PORT`         | —                                       | Optional public ingest listener port (conventionally `7461`)        |
+| `ANALYTICS_INTERNAL_TOKEN`      | —                                       | Bearer token for `/api/v1/internal/*` Temporal jobs                 |
+| `ANALYTICS_INGEST_TOKEN`        | —                                       | Shared write token fallback for seeded sites                        |
+| `ANALYTICS_SITES_CONFIG_PATH`   | `config/analytics-sites.json`           | Site catalog JSON path                                              |
+| `ANALYTICS_TRACKER_BUNDLE_PATH` | `../analytics-client/dist/t.js`         | Browser tracker script served by ingest                             |
+| `PUBLIC_INGEST_ORIGIN`          | `https://t.sjer.red`                    | Public ingest origin                                                |
+| `CONSOLE_PUBLIC_ORIGIN`         | `https://analytics.tailnet-1a49.ts.net` | Tailnet console origin                                              |
+| `FEATURE_FLAGS_MODE`            | —                                       | Optional feature-flag mode (`flags` in prod with `analytics/prod`)  |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`   | —                                       | Optional OTLP HTTP endpoint (auto-initialized via `console-server`) |
+| `ERRORS_DSN`                    | —                                       | Optional first-party Errors ingest DSN                              |
+| `ENVIRONMENT`                   | `production`                            | Runtime environment (`production`, `beta`, `development`, `test`)   |
 
 Operational behavior (including `analytics-ingest-enabled`,
 `analytics-sql-explorer-enabled`, and `analytics-daily-row-limit`) comes from
@@ -87,7 +87,7 @@ The `storm-product` dashboard reads `tsmc` for its Discord tiles (members and ac
 
 ## Local Development (`--fixture` Mode)
 
-Run the admin server with an in-memory seeded fixture repository (no PostgreSQL required) alongside Vite HMR:
+Without `--fixture`, `dev` needs `DATABASE_URL` like production and exits without it. Pass `--fixture` to run the admin server on an in-memory seeded repository (no PostgreSQL required) alongside Vite HMR:
 
 ```bash
 bun --cwd packages/analytics run dev -- --fixture

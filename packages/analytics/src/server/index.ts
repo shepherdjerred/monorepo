@@ -10,7 +10,6 @@ import {
   DEFAULT_TRACKER_BUNDLE_PATH,
   loadSitesCatalog,
 } from "#infrastructure/config.ts";
-import { createInMemoryAnalyticsRepository } from "#infrastructure/memory/in-memory-repository.ts";
 import { createAnalyticsMetrics } from "#infrastructure/metrics.ts";
 import {
   createDatabaseHandle,
@@ -35,12 +34,9 @@ export async function startAnalyticsService(): Promise<void> {
     dailyRowLimit,
   });
 
-  const databaseUrl = config.DATABASE_URL;
-  const hasDatabase = databaseUrl !== undefined;
-  const repo =
-    databaseUrl === undefined
-      ? createInMemoryAnalyticsRepository({ healthy: () => false })
-      : createPrismaAnalyticsRepository(createDatabaseHandle(databaseUrl));
+  const repo = createPrismaAnalyticsRepository(
+    createDatabaseHandle(config.DATABASE_URL),
+  );
 
   let ingestServer: Bun.Server<undefined> | undefined;
 
@@ -89,11 +85,11 @@ export async function startAnalyticsService(): Promise<void> {
       host: config.HOST,
       port: adminListening.port,
       ingestPort: ingestServer?.port ?? null,
-      storage: hasDatabase ? "postgres" : "memory-unready",
+      storage: "postgres",
     }),
   );
 
-  if (hasDatabase && catalog.sites.length > 0) {
+  if (catalog.sites.length > 0) {
     void (async () => {
       try {
         const inserted = await repo.seedSites(
