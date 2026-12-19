@@ -57,14 +57,14 @@ approvals with a read-only sandbox. Conflicting bypass arguments are rejected.
 Cursor's persistent unrestricted approval mode has no verified session-only
 override, so safe launches refuse to start instead of silently bypassing review.
 
-| Wrapper                 | Bypass flags                     |
-| ----------------------- | -------------------------------- |
-| `claude`, `agy`         | `--dangerously-skip-permissions` |
-| `codex`                 | none; `~/.codex/config.toml`     |
-| `cursor-agent`, `agent` | `--yolo --sandbox disabled`      |
-| `grok`                  | `--always-approve`               |
-| `kimi`                  | `--auto`                         |
-| `muse`                  | `--yolo --disable-sandbox`       |
+| Wrapper                 | Bypass flags                                      |
+| ----------------------- | ------------------------------------------------- |
+| `claude`, `agy`         | `--dangerously-skip-permissions`                  |
+| `codex`                 | none; `~/.codex/config.toml`                      |
+| `cursor-agent`, `agent` | `--yolo --sandbox disabled`                       |
+| `grok`                  | `--permission-mode auto` plus `[permission] deny` |
+| `kimi`                  | `--auto`                                          |
+| `muse`                  | `--yolo --disable-sandbox`                        |
 
 Muse selects Catppuccin Latte or Mocha for the current macOS appearance.
 The Codex wrapper passes `--no-daemon` once so commands run inside Herdr.

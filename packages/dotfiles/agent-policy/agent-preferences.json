@@ -127,7 +127,9 @@
   },
   "grok": {
     "toml": {
-      "topLevel": {},
+      "topLevel": {
+        "default_auto_mode": "true"
+      },
       "sections": {
         "keys": {
           "vim": "\"all\""
@@ -136,14 +138,18 @@
           "theme": "\"auto\"",
           "max_thoughts_width": "120",
           "compact_mode": "false",
-          "permission_mode": "\"always-approve\""
+          "permission_mode": "\"auto\""
+        },
+        "permission": {
+          "deny": "[\"Bash(sudo *)\", \"Bash(su *)\", \"Bash(rm -rf / *)\", \"Bash(rm -fr / *)\", \"Bash(rm -Rf / *)\", \"Bash(rm -fR / *)\", \"Bash(diskutil eraseDisk *)\", \"Bash(diskutil eraseVolume *)\", \"Bash(diskutil secureErase *)\", \"Bash(diskutil zeroDisk *)\", \"Bash(kubectl delete namespace *)\", \"Bash(kubectl delete namespaces *)\", \"Bash(kubectl delete ns *)\", \"Bash(kubectl delete customresourcedefinition *)\", \"Bash(kubectl delete customresourcedefinitions *)\", \"Bash(kubectl delete crd *)\", \"Bash(kubectl delete crds *)\", \"Bash(talosctl reset *)\", \"Bash(talosctl wipe *)\", \"Bash(toolkit talosctl reset *)\", \"Bash(toolkit talosctl wipe *)\", \"Bash(argocd cluster rm *)\", \"Bash(toolkit argocd cluster rm *)\", \"Bash(argocd app sync*--prune*)\", \"Bash(toolkit argocd app sync*--prune*)\", \"Bash(gh repo delete *)\", \"Bash(toolkit gh repo delete *)\", \"Bash(op vault delete *)\", \"Bash(security find-generic-password *)\", \"Bash(security find-internet-password *)\", \"Bash(security dump-keychain *)\", \"Bash(security export *)\", \"Bash(cf zones delete *)\", \"Bash(toolkit cf zones delete *)\"]"
         },
         "ui.status_line": {
           "type": "\"command\""
         },
         "features": {
           "telemetry": "false",
-          "feedback": "false"
+          "feedback": "false",
+          "remember_mode": "false"
         },
         "telemetry": {
           "mixpanel_enabled": "false",
@@ -160,6 +166,10 @@
         {
           "section": "ui",
           "key": "vim_mode"
+        },
+        {
+          "section": "ui",
+          "key": "yolo"
         }
       ]
     }

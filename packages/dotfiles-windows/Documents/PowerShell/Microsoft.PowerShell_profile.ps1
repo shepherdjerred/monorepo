@@ -195,7 +195,7 @@ $agentBypass = [ordered]@{
     codex          = @('--dangerously-bypass-approvals-and-sandbox')
     agy            = @('--dangerously-skip-permissions')
     'cursor-agent' = @('--yolo', '--sandbox', 'disabled')
-    grok           = @('--always-approve', '--no-memory')
+    grok           = @('--permission-mode', 'auto', '--no-memory')
     kimi           = @('--auto')
     muse           = @('--yolo', '--disable-sandbox')
 }
