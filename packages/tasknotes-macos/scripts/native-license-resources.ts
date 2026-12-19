@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import path from "node:path";
 
 /** Validate every shipped executable bundle, including app extensions. */
 export async function validateNativeLicenseResources(
@@ -12,14 +12,14 @@ export async function validateNativeLicenseResources(
     "ThirdPartyNotices.txt",
     "native-license-inventory.json",
   ]) {
-    const file = Bun.file(join(resources, name));
+    const file = Bun.file(path.join(resources, name));
     if (!(await file.exists()))
       throw new Error(`Archive is missing native license resource: ${name}.`);
     const actual = await file.arrayBuffer();
     const expected =
       name === "FirstPartyLicense.txt"
         ? expectedLicense
-        : await Bun.file(join(generated, name)).arrayBuffer();
+        : await Bun.file(path.join(generated, name)).arrayBuffer();
     if (
       !actual.byteLength ||
       new Bun.CryptoHasher("sha256").update(actual).digest("hex") !==

@@ -2,9 +2,10 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    // `lint` is the only task this package contributes to the root verify
-    // graph, and that is a deliberate consequence of the plan's testing
-    // strategy rather than an omission.
+    // `lint` and `typecheck` are the only tasks this package contributes to
+    // the root verify graph, and that is a deliberate consequence of the plan's
+    // testing strategy rather than an omission. `typecheck` covers only the
+    // TypeScript under `scripts/` (the Swift build is `mac:typecheck`).
     //
     // SwiftLint ships a static Linux binary (the CI toolchain image already
     // installs it for the iOS app's `lint:swift`), so the semantic gate runs on
@@ -28,6 +29,10 @@
         ".swiftlint.yml",
         "Tests/.swiftlint.yml",
         "ci/no-suppressions.sh",
+        ".swiftlint-appkit-baseline.json",
+        "scripts/**",
+        "oxlint.config.ts",
+        "tsconfig.json",
         "!.build/**"
       ],
       "outputs": []

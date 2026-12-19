@@ -2,16 +2,15 @@ import { describe, expect, test } from "vitest";
 import {
   OwnedSmokeProcesses,
   executableMappingMatches,
-  hasAquaGuiSession,
   parseProcessTable,
-  requireAquaGuiSession,
-  requireStartupMarker,
   SmokeLaunchGate,
   SmokeShutdownWedgedError,
   withSmokeCleanup,
   type SmokeProcess,
   type ExecutableMappingInspection,
-} from "./verify-launch.ts";
+} from "./smoke-processes.ts";
+import { hasAquaGuiSession, requireAquaGuiSession } from "./smoke-session.ts";
+import { requireStartupMarker } from "./verify-launch.ts";
 
 const command =
   "/build with spaces/TaskNotes.app/Contents/MacOS/TaskNotes --facet-release-smoke run-a";
@@ -28,7 +27,7 @@ const mappingInspection: ExecutableMappingInspection = {
   signal: null,
   timedOut: false,
   elapsedMs: 50,
-  budgetMs: 5_000,
+  budgetMs: 5000,
   pidMatches: true,
   pathMatches: true,
 };
@@ -59,7 +58,7 @@ describe("executable inspector evidence", () => {
         status: 137,
         signal: "SIGKILL",
         timedOut: true,
-        elapsedMs: 5_001,
+        elapsedMs: 5001,
       },
       { ...mappingInspection, signal: "SIGTERM" },
       { ...mappingInspection, status: 2 },
@@ -101,8 +100,8 @@ function fixture(
     owner,
     runtime,
     signals,
-    replace(records: readonly SmokeProcess[]) {
-      current = records;
+    replace(next: readonly SmokeProcess[]) {
+      current = next;
     },
   };
 }
@@ -171,7 +170,9 @@ describe("Release startup attribution", () => {
   test("rejects UIDs outside their signed or unsigned 32-bit representations", () => {
     for (const uid of [-2_147_483_649, 4_294_967_296]) {
       expect(() =>
-        parseProcessTable(`123 ${uid} Mon Oct 12 12:00:00 2026 ${command}`),
+        parseProcessTable(
+          `123 ${String(uid)} Mon Oct 12 12:00:00 2026 ${command}`,
+        ),
       ).toThrow("Invalid");
     }
   });
@@ -248,7 +249,7 @@ describe("exact owned shutdown", () => {
       ),
     ).rejects.toBeInstanceOf(SmokeShutdownWedgedError);
     expect(run.signals).toEqual([123]);
-    expect(run.runtime.now()).toBe(5_000);
+    expect(run.runtime.now()).toBe(5000);
   });
 });
 
@@ -299,9 +300,9 @@ describe("ordinary failure cleanup", () => {
       );
       throw new Error("expected failure");
     } catch (error) {
-      expect(error).toBeInstanceOf(AggregateError);
-      expect((error as AggregateError).errors[0]).toBe(failure);
-      expect((error as AggregateError).errors[1]).toEqual(
+      if (!(error instanceof AggregateError)) throw error;
+      expect(error.errors[0]).toBe(failure);
+      expect(error.errors[1]).toEqual(
         expect.objectContaining({
           message:
             "Cannot verify owned Release smoke executable before cleanup",
@@ -314,7 +315,7 @@ describe("ordinary failure cleanup", () => {
   test("successful completion also performs owned cleanup", async () => {
     const run = fixture();
     await withSmokeCleanup(
-      async () => {},
+      () => Promise.resolve(),
       () => run.owner.shutdown(),
     );
     expect(run.signals).toEqual([123]);
@@ -328,7 +329,7 @@ describe("Launch Services cancellation fence", () => {
       async () => {
         starts++;
       },
-      async () => {},
+      () => Promise.resolve(),
     );
     gate.cancel();
     await expect(gate.launch()).rejects.toThrow("cancelled");
@@ -339,12 +340,8 @@ describe("Launch Services cancellation fence", () => {
   test("cleanup waits for in-flight open and the adoption window before inspecting ownership", async () => {
     const run = fixture([]);
     const order: string[] = [];
-    let finishOpen: () => void = () => {
-      throw new Error("launch not started");
-    };
-    const open = new Promise<void>((resolve) => {
-      finishOpen = resolve;
-    });
+    const { promise: open, resolve: finishOpen } =
+      Promise.withResolvers<undefined>();
     const gate = new SmokeLaunchGate(
       () => open,
       async () => {
@@ -363,7 +360,7 @@ describe("Launch Services cancellation fence", () => {
     await Promise.resolve();
     expect(order).toEqual([]);
     expect(run.signals).toEqual([]);
-    finishOpen();
+    finishOpen(undefined);
     await Promise.all([launched, cleaning]);
     expect(order).toEqual(["adopted", "cleanup"]);
     expect(run.signals).toEqual([123]);

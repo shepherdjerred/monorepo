@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { cueNames, synthesizeCue } from "./feedback-synthesis.ts";
 import {
@@ -54,7 +54,9 @@ describe("first-party coordinated feedback palette", () => {
       expect(peak).toBeGreaterThan(5000);
       expect(pcm[0]).toBe(0);
       expect(pcm.at(-1)).toBe(0);
-      expect(Math.max(...pcm.slice(-96).map(Math.abs))).toBeLessThan(10);
+      expect(
+        Math.max(...pcm.slice(-96).map((sample) => Math.abs(sample))),
+      ).toBeLessThan(10);
       expect(
         Math.abs(pcm.reduce((sum, value) => sum + value, 0) / pcm.length),
       ).toBeLessThan(20);
@@ -103,25 +105,26 @@ describe("first-party coordinated feedback palette", () => {
   });
 
   test("normal check verifies committed schema, palette metadata and all four exact assets", async () => {
-    expect((await paletteOutputs()).size).toBe(6);
+    const outputs = await paletteOutputs();
+    expect(outputs.size).toBe(6);
     await expect(producePalette(false)).resolves.toBeUndefined();
   });
 
   test("check fails on modified or missing output without regenerating it", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "facet-feedback-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "facet-feedback-"));
     try {
       await Bun.write(
-        join(directory, "feedback.json"),
+        path.join(directory, "feedback.json"),
         await Bun.file(`${presentationDirectory}/feedback.json`).text(),
       );
       await producePalette(true, directory);
-      const path = join(directory, "audio/create.wav");
-      await Bun.write(path, "damaged");
+      const wavPath = path.join(directory, "audio/create.wav");
+      await Bun.write(wavPath, "damaged");
       await expect(producePalette(false, directory)).rejects.toThrow(
         "producer drift: audio/create.wav",
       );
-      expect(await Bun.file(path).text()).toBe("damaged");
-      await rm(path);
+      expect(await Bun.file(wavPath).text()).toBe("damaged");
+      await rm(wavPath);
       await expect(producePalette(false, directory)).rejects.toThrow();
     } finally {
       await rm(directory, { recursive: true });

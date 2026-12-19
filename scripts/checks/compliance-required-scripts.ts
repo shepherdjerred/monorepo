@@ -69,7 +69,6 @@ packages/starlight-karma-bot:build
 packages/facet-protocol:build
 packages/facet-protocol:typecheck
 packages/tasknotes-macos:build
-packages/tasknotes-macos:typecheck
 packages/windows-cross-compiler:build
 packages/code-review:build
 packages/architecture:build
