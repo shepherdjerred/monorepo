@@ -7,9 +7,9 @@
 # Requires: terraform, jq
 # Note: Run from an initialized Terraform directory (terraform init)
 
-set -e
+set -euo pipefail
 
-PROVIDER=$1
+PROVIDER=${1:-}
 
 # Ensure terraform is initialized
 if [ ! -d ".terraform" ]; then

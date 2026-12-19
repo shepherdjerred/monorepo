@@ -72,6 +72,7 @@ func decode(b []byte, into any) error {
 	}
 	return nil
 }
+
 func loadPlan(path, yamlPath string) (Plan, []byte, string, error) {
 	var p Plan
 	b, err := os.ReadFile(path)
@@ -98,6 +99,7 @@ func loadPlan(path, yamlPath string) (Plan, []byte, string, error) {
 	}
 	return p, y, digest(b), nil
 }
+
 func (p Plan) resources(hash string) []Record {
 	makeRecord := func(resource, name string) Record {
 		return Record{"pms-resource", 1, p.RequestID, hash, resource, name, "", "intent"}
@@ -109,6 +111,7 @@ func (p Plan) resources(hash string) []Record {
 	result = append(result, makeRecord("services", "wp-hsvc-"+p.RequestID), makeRecord("persistentvolumeclaims", "pms-"+p.RequestID+"-default"))
 	return result
 }
+
 func (p Plan) caches() []string {
 	var result []string
 	for _, step := range p.Steps {
@@ -162,6 +165,7 @@ func openLedger(path string, resume bool) (*Ledger, error) {
 	}
 	return l, nil
 }
+
 func (l *Ledger) transition(r Record) error {
 	old, exists := l.records[key(r)]
 	if exists && (r.RequestID != old.RequestID || r.PlanSHA256 != old.PlanSHA256 || (old.UID != "" && r.UID != old.UID) || old.State == "shared" || old.State == "absent" || (old.State == "owned" && r.State != "absent")) {
@@ -179,6 +183,7 @@ func (l *Ledger) transition(r Record) error {
 	l.records[key(r)] = r
 	return nil
 }
+
 func (l *Ledger) append(r Record) error {
 	b, err := json.Marshal(r)
 	if err != nil {

@@ -10,7 +10,7 @@
       "inputs": ["**/*.go", "go.mod", "go.sum"]
     },
     "lint": {
-      "inputs": ["**/*.go", "go.mod", "go.sum", ".golangci.yml"]
+      "inputs": ["**/*.go", "go.mod", "go.sum", "$TURBO_ROOT$/.golangci.yml"]
     },
     "typecheck": {
       "inputs": ["**/*.go", "go.mod", "go.sum"]

@@ -1,0 +1,5 @@
+{
+  "packages/homelab/src/cdk8s/src/resources/configs/qbittorrent/check-config-drift.sh": "Reads the awk program's exit status (3 means drift) after the command substitution; set -e would exit before the handler can report the drifted keys.",
+  "packages/homelab/src/cdk8s/src/resources/monitoring/smartmon.sh": "Textfile collector over smartctl, whose exit status is a bitmask that is non-zero for a healthy drive with logged errors; set -e would drop the metrics.",
+  "packages/homelab/src/cdk8s/src/resources/monitoring/scripts/zfs_zpool.sh": "Pipelines such as `zpool status | grep | head -1` exit non-zero when a pool has no scan line, which pipefail would turn into a failed collection; not verifiable without a ZFS host."
+}

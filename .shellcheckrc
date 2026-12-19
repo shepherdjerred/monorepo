@@ -1,0 +1,10 @@
+# The one shellcheck configuration for every tracked shell script
+# (scripts/tools/shellcheck.ts selects them). Every severity gates: there is no
+# `severity=` line and no `disable=` line. A `disable=` here is a config-level
+# suppression for the whole repository; justify it in review.
+source-path=SCRIPTDIR
+external-sources=true
+
+# Optional checks that report nothing on the tree today; each one keeps it so.
+enable=avoid-nullary-conditions
+enable=useless-use-of-cat

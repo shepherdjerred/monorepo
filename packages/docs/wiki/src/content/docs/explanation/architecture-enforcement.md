@@ -344,7 +344,8 @@ ratchet folds the types into the comment syntax its patterns read. For each
 aspect, format and lint, the check works out
 which tools CI actually runs on it. It reads that from the same places the
 tools do: the root `format:check`, `markdownlint`, `shellcheck`, `hadolint`,
-`ruff`, `pyright` and `check-prisma-schemas` scripts with their ignore lists
+`ruff`, `pyright`, `check-prisma-schemas` and `golangci-fmt` scripts with their
+ignore lists
 (`.oxfmtrc.json`, `.markdownlint-cli2.jsonc`, `ruff.toml`,
 `pyrightconfig.json`); each workspace's
 scripts that CI reaches from `VERIFY_TASKS`, its own `turbo.json` and the
@@ -377,6 +378,26 @@ exemption fails, and so does a type and aspect with no entry. An entry with
 no hole left fails, as does an exemption that matches nothing any more, and a
 root tool missing from `VERIFY_TASKS`. Once `gaps` is empty, every file in the
 repository is formatted and linted or carries a reason it is not.
+
+### One lint configuration per language
+
+Shell, Go and Rust each have a single root configuration, so a tree cannot
+quietly lint to a weaker standard. `.shellcheckrc` holds shellcheck's checks
+with no severity floor, and `shellcheck` selects scripts by name and shebang;
+`check-shell-strict-mode` requires `set -euo pipefail` (`set -eu` under
+`#!/bin/sh`) as the first statement, with the scripts that cannot run under
+strict mode recorded, with a reason, in
+`scripts/checks/shell/strict-mode-exemptions.json`. That file only shrinks: an
+entry for a script that now passes fails the check. `.golangci.yml` configures
+every Go module, `golangci-fmt` formats every tracked Go file with its
+formatters, and `nolintlint` fails a `//nolint` that suppresses nothing. Cargo
+shares lint levels only inside one workspace, so each Rust lint root copies
+`scripts/checks/rust/canonical-lints.toml` (plus the per-tree deltas declared
+there) and `check-rust-lints` fails when a copy differs. Clippy thresholds
+live in the one root `clippy.toml`, and `allow_attributes` makes `#[expect]`
+with a reason the only way to suppress a Rust lint. A lint joins the shared
+configuration only with zero findings in every tree; a lint with findings
+arrives in the slice that fixes them.
 
 ## Related
 

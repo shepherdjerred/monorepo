@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail
 GUI_DOMAIN="gui/$(id -u)"
 
 wait_for_unload() {

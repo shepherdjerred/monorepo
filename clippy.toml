@@ -1,0 +1,21 @@
+# The one clippy configuration for every Rust tree: clippy looks for this file
+# from each crate up to the filesystem root, so a second clippy.toml would
+# shadow it (scripts/checks/rust/check-rust-lints.ts rejects one). Lint levels
+# live in the Cargo.toml lint tables, which copy
+# scripts/checks/rust/canonical-lints.toml. Each cap below is the tightest
+# value every tree passes today; lower one in the change that fixes its
+# worst function, never raise one.
+
+# `clippy::cognitive_complexity`: the highest function today is 43 (scout desktop).
+cognitive-complexity-threshold = 43
+
+# `clippy::excessive_nesting`: counts mod + impl + fn; the deepest block today
+# is 11 (glitter-boys-launcher).
+excessive-nesting-threshold = 11
+
+# `clippy::too_many_arguments` (in `clippy::all`): 7 is the default and the
+# highest count today.
+too-many-arguments-threshold = 7
+
+# `clippy::too_many_lines` (pedantic, scout desktop only): the default.
+too-many-lines-threshold = 100

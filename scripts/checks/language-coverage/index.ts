@@ -123,15 +123,6 @@ async function reachContext(
       .map(async (file) => ({ path: file.path, text: await text(file.path) })),
   );
   errors.push(...staleComputedIgnores(configs));
-  const golangci = await Promise.all(
-    workspaces.map(async (workspace) => {
-      const config = Bun.file(`${ROOT}/${workspace.dir}/.golangci.yml`);
-      return (await config.exists()) &&
-        /^formatters:/mu.test(await config.text())
-        ? [workspace.dir]
-        : [];
-    }),
-  );
   const gradleScripts = await Promise.all(
     files
       .filter((file) => file.path.endsWith(".gradle.kts"))
@@ -159,7 +150,6 @@ async function reachContext(
       configIgnores(await text(PRESET_SOURCE), configs),
     ),
     workspace: (filePath) => ownerWorkspace(workspaces, filePath),
-    golangciFormatters: new Set(golangci.flat()),
     spotlessKotlin: spotlessKotlinRoots(gradleScripts),
   };
 }
@@ -182,17 +172,18 @@ export async function measure(): Promise<Coverage> {
   const regular = tracked.filter((file) => !file.symlink);
   const files = await Promise.all(
     regular.map(async ({ path: filePath }): Promise<ClassifiedFile> => {
-      const type = fileTypeOf(
-        filePath,
-        needsShebang(filePath) ? await firstLine(filePath) : undefined,
-      );
+      const shebang = needsShebang(filePath)
+        ? await firstLine(filePath)
+        : undefined;
+      const type = fileTypeOf(filePath, shebang);
+      const file = { path: filePath, firstLine: shebang };
       return {
         path: filePath,
         type,
         group: groupOf(workspaces, filePath),
         tools: {
-          format: toolsReaching(filePath, type, "format", context),
-          lint: toolsReaching(filePath, type, "lint", context),
+          format: toolsReaching(file, type, "format", context),
+          lint: toolsReaching(file, type, "lint", context),
         },
       };
     }),

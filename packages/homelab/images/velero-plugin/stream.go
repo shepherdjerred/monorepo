@@ -69,7 +69,7 @@ func safeProviderFailure(err error) (status int, provider, transport string) {
 		}
 		err = next
 	}
-	return
+	return status, provider, transport
 }
 func (e *cloudStreamError) Unwrap() error { return e.cause }
 func safeErrorType(err error) string {
@@ -78,6 +78,7 @@ func safeErrorType(err error) string {
 	}
 	return fmt.Sprintf("%T", err)
 }
+
 func safeErrorKind(err error) string {
 	if e, ok := err.(*cloudStreamError); ok {
 		return e.kind

@@ -650,7 +650,6 @@ describe("owners", () => {
             ],
           }
         : undefined,
-    golangciFormatters: new Set(),
     spotlessKotlin: new Map([
       [
         "packages/storm/plugin",
@@ -744,9 +743,52 @@ describe("owners", () => {
     expect(toolsReaching("scripts/a.sh", "shell", "lint", context)).toEqual([
       "shellcheck",
     ]);
+    // An extensionless script is shellcheck's when its shebang says POSIX shell;
+    // zsh, chezmoi templates and sandbox scratch are not.
+    expect(
+      toolsReaching(
+        { path: "bin/tool", firstLine: "#!/usr/bin/env bash" },
+        "shell",
+        "lint",
+        context,
+      ),
+    ).toEqual(["shellcheck"]);
+    expect(
+      toolsReaching(
+        { path: "bin/tool", firstLine: "#!/bin/zsh" },
+        "shell",
+        "lint",
+        context,
+      ),
+    ).toEqual([]);
+    expect(
+      toolsReaching(
+        { path: "bin/tool.tmpl", firstLine: "#!/bin/sh" },
+        "shell",
+        "lint",
+        context,
+      ),
+    ).toEqual([]);
+    expect(
+      toolsReaching(
+        { path: "sandbox/bin/tool", firstLine: "#!/bin/sh" },
+        "shell",
+        "lint",
+        context,
+      ),
+    ).toEqual([]);
     expect(toolsReaching("Dockerfile", "dockerfile", "lint", context)).toEqual([
       "hadolint",
     ]);
+    // The root `golangci-lint fmt --diff` reaches every Go file, module or not.
+    expect(
+      toolsReaching(
+        "packages/homelab/images/velero-plugin/a.go",
+        "go",
+        "format",
+        context,
+      ),
+    ).toEqual(["gofumpt, goimports (golangci-lint fmt)"]);
     expect(toolsReaching("a.png", undefined, "lint", context)).toEqual([]);
   });
 
@@ -759,8 +801,9 @@ describe("owners", () => {
       ruff: "x",
       pyright: "x",
       "check-prisma-schemas": "x",
+      "golangci-fmt": "x",
     };
     expect(unwiredRootTools(scripts, Object.keys(scripts))).toEqual([]);
-    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(8);
+    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(9);
   });
 });

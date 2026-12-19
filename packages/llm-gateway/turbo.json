@@ -29,7 +29,7 @@
     },
     "lint": {
       "dependsOn": ["^build", "^generate", "generate"],
-      "inputs": ["$TURBO_DEFAULT$", "!target/**"],
+      "inputs": ["$TURBO_DEFAULT$", "!target/**", "$TURBO_ROOT$/clippy.toml"],
       "passThroughEnv": [
         "MISE_DATA_DIR",
         "CARGO_PROFILE_DEV_DEBUG",

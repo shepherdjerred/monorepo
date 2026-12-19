@@ -30,8 +30,8 @@ section \
   "1/4  A chart starts as untyped YAML" \
   "Helm accepts values, but your editor cannot tell a boolean from a quoted string."
 printf '%s\n' \
-  '$ helm show values argo-cd \' \
-  '    --repo https://argoproj.github.io/argo-helm \' \
+  "\$ helm show values argo-cd \\" \
+  "    --repo https://argoproj.github.io/argo-helm \\" \
   '    --version 7.7.16 | bat --language yaml'
 values_preview="$(helm show values argo-cd \
   --repo https://argoproj.github.io/argo-helm \
@@ -46,8 +46,8 @@ section \
   "2/4  Generate the matching server type" \
   "helm-types preserves the chart's structure, comments, and boolean fields."
 printf '%s\n' \
-  '$ helm-types --name argo-cd \' \
-  '    --repo https://argoproj.github.io/argo-helm \' \
+  "\$ helm-types --name argo-cd \\" \
+  "    --repo https://argoproj.github.io/argo-helm \\" \
   '    --version 7.7.16 | sed -n 3456,3474p'
 generated_type_preview="$(node dist/cli.js \
   --name argo-cd \

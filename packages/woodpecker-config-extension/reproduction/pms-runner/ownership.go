@@ -57,6 +57,7 @@ func (b *ownedBackend) reserve(ctx context.Context) error {
 	}
 	return nil
 }
+
 func (b *ownedBackend) capture(ctx context.Context, resources []Record, createErr error) error {
 	// A create conflict cannot establish ownership, even when the shape matches.
 	if apierrors.IsAlreadyExists(createErr) {
@@ -87,6 +88,7 @@ func (b *ownedBackend) capture(ctx context.Context, resources []Record, createEr
 	}
 	return errors.Join(append(errs, createErr)...)
 }
+
 func (b *ownedBackend) SetupWorkflow(ctx context.Context, config *backend.Config, task string) error {
 	if task != b.plan.RequestID {
 		return errors.New("wrong workflow identity")
@@ -96,6 +98,7 @@ func (b *ownedBackend) SetupWorkflow(ctx context.Context, config *backend.Config
 	defer cancel()
 	return b.capture(readCtx, b.plan.resources(b.hash)[len(b.plan.Steps):], err)
 }
+
 func (b *ownedBackend) StartStep(ctx context.Context, step *backend.Step, task string) error {
 	if task != b.plan.RequestID {
 		return errors.New("wrong task identity")
@@ -111,6 +114,7 @@ func (b *ownedBackend) StartStep(ctx context.Context, step *backend.Step, task s
 	defer cancel()
 	return b.capture(readCtx, []Record{r}, err)
 }
+
 func (b *ownedBackend) WaitStep(ctx context.Context, step *backend.Step, task string) (*backend.State, error) {
 	state, err := b.Backend.WaitStep(ctx, step, task)
 	if err != nil {
@@ -125,6 +129,7 @@ func (b *ownedBackend) WaitStep(ctx context.Context, step *backend.Step, task st
 	}
 	return state, nil
 }
+
 func (b *ownedBackend) remove(ctx context.Context, expected Record) error {
 	r, ok := b.ledger.records[key(expected)]
 	if !ok {
@@ -154,6 +159,7 @@ func (b *ownedBackend) remove(ctx context.Context, expected Record) error {
 	r.State = "absent"
 	return b.ledger.append(r)
 }
+
 func (b *ownedBackend) DestroyStep(ctx context.Context, step *backend.Step, task string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -165,6 +171,7 @@ func (b *ownedBackend) DestroyStep(ctx context.Context, step *backend.Step, task
 	b.cleanupErr = errors.Join(b.cleanupErr, err)
 	return err
 }
+
 func (b *ownedBackend) DestroyWorkflow(ctx context.Context, _ *backend.Config, task string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 	defer cancel()
@@ -200,6 +207,7 @@ func (b *ownedBackend) DestroyWorkflow(ctx context.Context, _ *backend.Config, t
 	b.cleanupErr = errors.Join(b.cleanupErr, err)
 	return err
 }
+
 func (b *ownedBackend) validateLedger() error {
 	expected := map[string]bool{}
 	for _, r := range b.plan.resources(b.hash) {

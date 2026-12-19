@@ -249,7 +249,7 @@ exec_agent() {
       *) usage_provider=$name ;;
     esac
     # The usage reader checks this PID against Herdr's foreground process.
-    export HERDR_AGENT_USAGE_PROVIDER=$usage_provider
+    export HERDR_AGENT_USAGE_PROVIDER="$usage_provider"
     hc label "$HC_TERMINAL_ID" "sj.usage.launch=$AGENT_LAUNCH_ID" \
       "sj.usage.pid=$$" "sj.usage.provider=$usage_provider" >/dev/null 2>&1 || :
   else

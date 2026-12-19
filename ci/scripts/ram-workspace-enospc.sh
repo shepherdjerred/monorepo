@@ -17,6 +17,8 @@
 # The pool name and quota are CI_RAM_POOL and CI_RAM_WORKSPACE_VOLUME_SIZE in
 # packages/homelab/src/cdk8s/src/misc/storage/storage-classes.ts.
 
+set -eu
+
 status="${1:?usage: ram-workspace-enospc.sh <exit status> [workspace]}"
 workspace="${2:-/woodpecker}"
 [ "$status" != 0 ] || exit 0
