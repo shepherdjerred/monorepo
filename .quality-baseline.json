@@ -439,6 +439,207 @@
     "packages/ts-mc-docs/src/styles/custom.css": 532
   },
   "config-suppressions": {
+    ".gitleaks.toml": {
+      "allowlist path /dist/": "local build or cache output (gitignored, never committed) that the working-tree scan still sees",
+      "allowlist path /target/": "local build or cache output (gitignored, never committed) that the working-tree scan still sees",
+      "allowlist path Manifest\\.lock$": "CocoaPods output: Apple code-signature hashes in the React Native prebuilt xcframeworks flag as generic-api-key",
+      "allowlist path Podfile\\.lock$": "CocoaPods output: Apple code-signature hashes in the React Native prebuilt xcframeworks flag as generic-api-key",
+      "allowlist path \\.build/checkouts/": "generated or vendored code",
+      "allowlist path \\.claude/worktrees/": "other agents' worktree checkouts, scanned in their own runs",
+      "allowlist path \\.lock$": "lock files hold hashes, not secrets",
+      "allowlist path \\.turbo/": "local build or cache output (gitignored, never committed) that the working-tree scan still sees",
+      "allowlist path \\.venv/": "local build or cache output (gitignored, never committed) that the working-tree scan still sees",
+      "allowlist path archive/": "archived projects, not deployed",
+      "allowlist path debug/index/store/": "generated or vendored code",
+      "allowlist path generated/imports/": "generated or vendored code",
+      "allowlist path ios/Pods/": "CocoaPods output: Apple code-signature hashes in the React Native prebuilt xcframeworks flag as generic-api-key",
+      "allowlist path node_modules/": "local build or cache output (gitignored, never committed) that the working-tree scan still sees",
+      "allowlist path packages/discord-plays-pokemon/README\\.md": "an example JWT in documentation",
+      "allowlist path packages/dotfiles(-windows)?/dot_agents/skills/modern-web-guidance/guides/security/client-side-encryption\\.md": "vendored guide: a WebCrypto algorithm name in example code flags as generic-api-key",
+      "allowlist path packages/dotfiles/dot_agents/skills/grafana-helper/SKILL\\.md": "legacy: unreviewed",
+      "allowlist path packages/dotfiles/dot_agents/skills/tailscale-helper/references/": "skill reference docs with example curl commands and API key placeholders",
+      "allowlist path packages/homelab-cdktn/generated/": "generated or vendored code",
+      "allowlist path packages/homelab/src/cdk8s/src/resources/argo-applications/networking/cloudflare-operator\\.ts": "the Cloudflare operator Helm chart URL contains the substring apikey",
+      "allowlist path packages/scout-for-lol/.*/logs/": "Scout logs are gitignored outputs written while the parallel scan runs; staged source still goes through gitleaks protect",
+      "allowlist path packages/scout-for-lol/.*/testdata/spectator-.*\\.json": "Riot spectator test data: encryptionKey is a game session key, not a secret",
+      "allowlist path packages/temporal/src/activities/fetcher\\.ts": "a public Firebase web API key (client-side safe)",
+      "allowlist path src/cdk8s/dist/": "generated or vendored code",
+      "allowlist path storybook-static/": "the Storybook build (gitignored) is written while the parallel scan runs, and its vendor JS trips generic-api-key",
+      "allowlist regex ^160509172704739328$": "The Storm owner's public Discord user snowflake, the recipient of ticket DMs",
+      "allowlist regex ^456226577798135808$": "Discord's public Deleted User placeholder account ID",
+      "allowlist regex ^shepherdjerred/artifacts$": "the artifacts image's Docker Hub repository; its entropy trips generic-api-key",
+      "allowlist regex ^sjw_[A-Za-z0-9]+$": "public first-party browser write tokens embedded in static HTML",
+      "allowlist regex ^xdstbl5gobpao35rjprlp3hzgi$": "public 1Password item reference for the Storm production release"
+    },
+    ".hadolint.yaml": {
+      "ignored DL3003": "image builds run one command inside a workspace (`RUN cd packages/x && ...`); a WORKDIR would leak into every later instruction"
+    },
+    ".jscpd.json": {
+      "ignore **/*.d.ts": "declaration files restate their implementation",
+      "ignore **/archive/**": "legacy: unreviewed",
+      "ignore **/dist/**": "dependencies, generated or build output",
+      "ignore **/generated/**": "dependencies, generated or build output",
+      "ignore **/node_modules/**": "dependencies, generated or build output"
+    },
+    ".markdownlint-cli2.jsonc": {
+      "ignore **/.build/**": "dependencies, generated or build output",
+      "ignore **/.terraform/**": "dependencies, generated or build output",
+      "ignore **/.venv/**": "dependencies, generated or build output",
+      "ignore **/CHANGELOG.md": "changelogs, mostly machine-generated",
+      "ignore **/Pods/**": "dependencies, generated or build output",
+      "ignore **/__tests__/fixtures/**": "test fixtures are content under test, not documentation or code",
+      "ignore **/ai_dev_log/**": "legacy: unreviewed",
+      "ignore **/build/**": "dependencies, generated or build output",
+      "ignore **/dist/**": "dependencies, generated or build output",
+      "ignore **/e2e/fixtures/**": "test fixtures are content under test, not documentation or code",
+      "ignore **/generated/**": "dependencies, generated or build output",
+      "ignore **/node_modules/**": "dependencies, generated or build output",
+      "ignore **/playwright-report/**": "dependencies, generated or build output",
+      "ignore **/target/**": "dependencies, generated or build output",
+      "ignore **/test-results/**": "dependencies, generated or build output",
+      "ignore **/wasm-src/**": "legacy: unreviewed",
+      "ignore .claude/**": "gitignored Claude Code state; worktrees are other branches and lint in their own runs",
+      "ignore packages/discord-video-stream/**": "vendored fork of @dank074/discord-video-stream; upstream source preserved",
+      "ignore packages/dotfiles-windows/dot_agents/skills/**": "vendored agent skills, kept verbatim",
+      "ignore packages/dotfiles/dot_agents/skills/**": "vendored agent skills, kept verbatim",
+      "ignore sandbox/archive/**": "archived projects, not modified",
+      "ignore sandbox/practice/**": "legacy: unreviewed",
+      "off code-block-style": "legacy: unreviewed",
+      "off commands-show-output": "legacy: unreviewed",
+      "off emphasis-style": "legacy: unreviewed",
+      "off fenced-code-language": "legacy: unreviewed",
+      "off first-line-heading": "legacy: unreviewed",
+      "off heading-increment": "legacy: unreviewed",
+      "off line-length": "legacy: unreviewed",
+      "off link-fragments": "legacy: unreviewed",
+      "off no-alt-text": "legacy: unreviewed",
+      "off no-bare-urls": "legacy: unreviewed",
+      "off no-emphasis-as-heading": "legacy: unreviewed",
+      "off no-empty-links": "legacy: unreviewed",
+      "off no-inline-html": "legacy: unreviewed",
+      "off no-trailing-punctuation": "legacy: unreviewed",
+      "off ol-prefix": "legacy: unreviewed",
+      "off single-title": "legacy: unreviewed",
+      "options no-duplicate-heading {\"siblings_only\":true}": "legacy: unreviewed"
+    },
+    ".oxfmtrc.json": {
+      "ignore !packages/architecture/bin/": "re-includes hand-written source the parent pattern would hide",
+      "ignore !packages/dotfiles/bin/": "re-includes hand-written source the parent pattern would hide",
+      "ignore !packages/dotfiles/private_dot_hermes/bin/": "re-includes hand-written source the parent pattern would hide",
+      "ignore !packages/mc-harness/src/build/": "re-includes hand-written source the parent pattern would hide",
+      "ignore !packages/oxlint-config/bin/": "re-includes hand-written source the parent pattern would hide",
+      "ignore !packages/scout-for-lol/packages/design-system/src/build/": "re-includes hand-written source the parent pattern would hide",
+      "ignore !packages/the-storm/plugin/dist/": "re-includes hand-written source the parent pattern would hide",
+      "ignore **/.cache/": "build or tool output, never hand-edited",
+      "ignore **/.terraform/": "Terraform state",
+      "ignore **/AppPackages/": "build or tool output, never hand-edited",
+      "ignore **/CHANGELOG.md": "changelogs, mostly machine-generated",
+      "ignore **/Pipfile": "outside Prettier's language scope, kept out when oxfmt replaced it",
+      "ignore **/__snapshots__/*.png": "test snapshots compared byte for byte",
+      "ignore **/__snapshots__/*.snap": "test snapshots compared byte for byte",
+      "ignore **/__snapshots__/*.svg": "test snapshots compared byte for byte",
+      "ignore **/__tests__/fixtures/**": "test fixtures are content under test, not documentation or code",
+      "ignore **/bin/": "build or tool output, never hand-edited",
+      "ignore **/e2e/fixtures/**": "test fixtures are content under test, not documentation or code",
+      "ignore **/generated/**": "codegen output, never hand-formatted",
+      "ignore **/jscpd-report/": "generated reports",
+      "ignore **/obj/": "build or tool output, never hand-edited",
+      "ignore **/playwright-report/": "generated reports",
+      "ignore **/src-tauri/gen/**": "codegen output, never hand-formatted",
+      "ignore **/test-results/": "generated reports",
+      "ignore *.lock": "lock files written by their package manager",
+      "ignore .astro/": "build or tool output, never hand-edited",
+      "ignore .build/": "build or tool output, never hand-edited",
+      "ignore .cache/": "build or tool output, never hand-edited",
+      "ignore .expo/": "build or tool output, never hand-edited",
+      "ignore .next/": "build or tool output, never hand-edited",
+      "ignore .venv/": "build or tool output, never hand-edited",
+      "ignore Pods/": "build or tool output, never hand-edited",
+      "ignore android/": "legacy: unreviewed",
+      "ignore build/": "build or tool output, never hand-edited",
+      "ignore coverage/": "build or tool output, never hand-edited",
+      "ignore dist/": "build or tool output, never hand-edited",
+      "ignore docker-bake.json": "hand-written, but it selects every image lane, so formatting it (a 379-line diff) is its own PR (language-coverage gap json|format)",
+      "ignore node_modules/": "dependencies",
+      "ignore packages/discord-video-stream/": "vendored fork of @dank074/discord-video-stream; upstream (biome) formatting preserved",
+      "ignore packages/dotfiles/bin/executable_update_windows.ts": "formatting pushes it past max-lines 500; split it, then format (language-coverage gap typescript|format)",
+      "ignore packages/dotfiles/bin/herdr_takeover_core.ts": "formatting pushes it past max-lines 500; split it, then format (language-coverage gap typescript|format)",
+      "ignore packages/dotfiles/bin/herdr_worktree_pool_core.ts": "formatting pushes it past max-lines 500; split it, then format (language-coverage gap typescript|format)",
+      "ignore packages/dotfiles/dot_agents/skills/**": "vendored agent skills; source formatting preserved",
+      "ignore packages/llm-observability/test/fixtures/": "captured CLI stdout that must stay byte-faithful",
+      "ignore packages/scout-for-lol/packages/backend/src/explore/skills/content/": "Explore skill bodies are model instructions that the Markdown printer would restructure",
+      "ignore packages/scout-for-lol/packages/data/patch-notes-archive/": "third-party patch-notes pages archived verbatim",
+      "ignore packages/scout-for-lol/packages/data/src/data-dragon/assets/": "vendored Data Dragon snapshot (League of Legends static data)",
+      "ignore packages/scout-for-lol/packages/frontend/src/lib/champion-meta/__fixtures__/snapshot-v2/": "written compact by scripts/write-champion-meta-fixture.ts; a test compares bytes",
+      "ignore packages/scout-for-lol/packages/frontend/src/pages/whatsnew.astro": "oxfmt 0.82 re-nests this page's markup; restructure it, then format (language-coverage gap astro|format)",
+      "ignore packages/tasks-for-obsidian/ios/*/*.xcassets/": "Xcode-managed asset catalogs; Xcode rewrites their Contents.json in its own layout",
+      "ignore packages/the-storm/plugin/dist/src/main/resources/paper-plugin.yml": "server/Dockerfile greps the built jar for the single-quoted api-version line that oxfmt would double-quote",
+      "ignore packages/the-storm/server/owned/plugins/TheStorm/rwf/maps/**/details.json": "versioned map payloads are byte-hash-bound by details.provenance.json",
+      "ignore pnpm-lock.yaml": "lock files written by their package manager",
+      "ignore sandbox/archive/": "archived projects, marked do-not-modify",
+      "ignore sandbox/practice/Exercism/gleam/*/manifest.toml": "legacy: unreviewed",
+      "ignore sandbox/practice/bevy-experiment/assets/": "Tiled XML tilesets with a .tsx extension",
+      "ignore storybook-site/": "build or tool output, never hand-edited",
+      "ignore storybook-static/": "build or tool output, never hand-edited",
+      "ignore target/": "build or tool output, never hand-edited"
+    },
+    "knip.json": {
+      "ignore **/generated/** @ .": "generated output",
+      "ignore packages/tasknotes-server/src/protocol/generated.ts @ .": "generated output",
+      "ignore sandbox/archive/** @ .": "legacy: unreviewed",
+      "ignore sandbox/poc/** @ .": "legacy: unreviewed",
+      "ignore sandbox/practice/** @ .": "legacy: unreviewed",
+      "ignore scripts/observability/local-stack/** @ .": "legacy: unreviewed",
+      "ignoreBinaries cmake @ .": "legacy: unreviewed",
+      "ignoreBinaries ffmpeg @ .": "legacy: unreviewed",
+      "ignoreBinaries ffprobe @ .": "legacy: unreviewed",
+      "ignoreBinaries go @ .": "legacy: unreviewed",
+      "ignoreBinaries golangci-lint @ .": "legacy: unreviewed",
+      "ignoreBinaries helm @ .": "legacy: unreviewed",
+      "ignoreBinaries kubeconform @ .": "legacy: unreviewed",
+      "ignoreBinaries kubectl @ .": "legacy: unreviewed",
+      "ignoreBinaries mise @ .": "legacy: unreviewed",
+      "ignoreBinaries op @ packages/temporal": "legacy: unreviewed",
+      "ignoreBinaries promtool @ packages/homelab/src/cdk8s": "Prometheus's rule evaluator is pinned in the root mise toolchain",
+      "ignoreBinaries swift @ .": "legacy: unreviewed",
+      "ignoreBinaries swiftlint @ .": "legacy: unreviewed",
+      "ignoreBinaries typeshare @ packages/facet-protocol": "legacy: unreviewed",
+      "ignoreBinaries uv @ .": "legacy: unreviewed",
+      "ignoreBinaries xcodegen @ .": "legacy: unreviewed",
+      "ignoreBinaries xelatex @ packages/resume": "installed by the resume CI image",
+      "ignoreDependencies @eslint/js @ packages/sjer.red": "Twoslash type-checks imports in article code fences during the Astro build",
+      "ignoreDependencies @fontsource-variable/dm-sans @ packages/media": "fonts.css loads these woff2 paths through url(), which knip cannot see",
+      "ignoreDependencies @fontsource-variable/lora @ packages/landing-pages": "Astro's font API resolves these woff2 paths from strings in astro.config.ts",
+      "ignoreDependencies @fontsource-variable/manrope @ packages/media": "fonts.css loads these woff2 paths through url(), which knip cannot see",
+      "ignoreDependencies @fontsource-variable/outfit @ packages/landing-pages": "Astro's font API resolves these woff2 paths from strings in astro.config.ts",
+      "ignoreDependencies @fontsource/roboto @ packages/astro-opengraph-images": "fonts are read by node_modules path when rendering examples",
+      "ignoreDependencies @grafana/grafana-foundation-sdk @ packages/homelab/src/cdk8s": "imported by subpath (/dashboard, /common), which knip does not attribute to the package",
+      "ignoreDependencies @iconify-json/heroicons @ packages/cooklang-rich-preview": "astro-icon loads this icon set by name",
+      "ignoreDependencies @iconify-json/heroicons @ packages/cross-compilers-site": "astro-icon loads this icon set by name",
+      "ignoreDependencies @iconify-json/heroicons @ packages/scout-for-lol/packages/frontend": "astro-icon loads this icon set by name",
+      "ignoreDependencies @iconify-json/mdi @ packages/sjer.red": "astro-icon loads mdi by name",
+      "ignoreDependencies @iconify-json/simple-icons @ packages/scout-for-lol/packages/frontend": "astro-icon loads this icon set by name",
+      "ignoreDependencies @prisma/client-runtime-utils @ .": "the generated Prisma clients import it, and knip ignores generated output",
+      "ignoreDependencies @resvg/resvg-js @ packages/scout-for-lol/packages/frontend": "astro.config.mjs aliases resvg to a browser stub",
+      "ignoreDependencies @resvg/resvg-js @ packages/sjer.red": "astro.config.ts names resvg as an SSR external by string",
+      "ignoreDependencies @svgr/plugin-jsx @ packages/discord-plays-web": "@svgr/core loads this plugin by name",
+      "ignoreDependencies @typescript-eslint/utils @ packages/sjer.red": "Twoslash type-checks imports in article code fences during the Astro build",
+      "ignoreDependencies cdk8s-cli @ packages/homelab/src/cdk8s": "legacy: unreviewed",
+      "ignoreDependencies cdktn-cli @ packages/homelab-cdktn": "scripts/generate-bindings.ts runs the CLI by path under Node",
+      "ignoreDependencies eslint @ packages/sjer.red": "Twoslash type-checks imports in article code fences during the Astro build",
+      "ignoreDependencies eslint-plugin-sonarjs @ packages/oxlint-config": "the S3776 shim resolves its package.json through createRequire",
+      "ignoreDependencies ffmpeg-static @ packages/scout-for-lol/packages/backend": "prism-media loads it with require() for voice playback; the image has no system ffmpeg",
+      "ignoreDependencies lighthouse @ packages/toolkit": "spawned through a Node subprocess so its dynamic audit assets stay outside dist/toolkit",
+      "ignoreDependencies tasknotes-macos @ packages/tasks-for-obsidian": "the iOS archive script runs ../tasknotes-macos/scripts/store-release.ts by path; the dependency orders turbo's graph",
+      "ignoreDependencies tasknotes-server @ packages/tasknotes-windows": "consumed by path: the integration tests spawn the server, and the dependency orders turbo's graph",
+      "ignoreDependencies typescript-eslint @ packages/sjer.red": "Twoslash type-checks imports in article code fences during the Astro build",
+      "ignoreExportsUsedInFile true @ .": "legacy: unreviewed",
+      "playwright false": "each workspace has its own @playwright/test; loading every config in one process makes Playwright throw",
+      "rule duplicates off": "legacy: unreviewed",
+      "rule namespaceMembers off": "legacy: unreviewed",
+      "rule nsExports off": "legacy: unreviewed",
+      "rule nsTypes off": "legacy: unreviewed"
+    },
     "packages/agent-identity/oxlint.config.ts": {
       "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
     },
@@ -452,6 +653,7 @@
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
     },
     "packages/alert-dashboard/oxlint.config.ts": {
+      "exclude-files src/shared/time.ts @ src/**/*.ts,src/**/*.tsx": "#shared/time is the Temporal gateway that alone converts to the Date that ops-model accepts",
       "ignore architecture-fixtures/**": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore generated/**": "legacy: unreviewed",
@@ -477,6 +679,9 @@
     "packages/arcade/oxlint.config.ts": {
       "ignore packages/**": "legacy: unreviewed"
     },
+    "packages/arcade/package.json": {
+      "flag lint oxlint-run --disable-nested-config": "legacy: unreviewed"
+    },
     "packages/artifacts/oxlint.config.ts": {
       "off custom-rules/no-use-effect @ src/client/**": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ playwright.config.ts": "legacy: unreviewed",
@@ -490,6 +695,9 @@
       "ignore vitest.config.mts": "legacy: unreviewed",
       "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed",
       "off unicorn/prefer-export-from @ src/index.ts": "legacy: unreviewed"
+    },
+    "packages/astro-opengraph-images/package.json": {
+      "flag lint oxlint-run --no-astro-check": "legacy: unreviewed"
     },
     "packages/better-skill-capped/oxlint.config.ts": {
       "ignore dist/**": "legacy: unreviewed",
@@ -537,12 +745,18 @@
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "legacy: unreviewed"
     },
+    "packages/cooklang-rich-preview/package.json": {
+      "flag lint oxlint-run --no-error-on-unmatched-pattern": "legacy: unreviewed"
+    },
     "packages/cross-compilers-site/oxlint.config.ts": {
       "ignore .astro/**": "legacy: unreviewed",
       "ignore astro.config.ts": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "legacy: unreviewed"
+    },
+    "packages/cross-compilers-site/package.json": {
+      "flag lint oxlint-run --no-error-on-unmatched-pattern": "legacy: unreviewed"
     },
     "packages/delivery/oxlint.config.ts": {
       "ignore dist/**": "legacy: unreviewed",
@@ -554,6 +768,9 @@
       "ignore packages/**": "legacy: unreviewed",
       "off no-console @ scripts/**/*.ts": "legacy: unreviewed"
     },
+    "packages/discord-plays-mario-kart/package.json": {
+      "flag lint oxlint-run --disable-nested-config": "legacy: unreviewed"
+    },
     "packages/discord-plays-mario-kart/packages/backend/oxlint.config.ts": {
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
     },
@@ -563,6 +780,9 @@
     "packages/discord-plays-pokemon/oxlint.config.ts": {
       "ignore packages/**": "the nested backend, common and frontend workspaces lint themselves with their own configs (#6525)",
       "off no-console @ scripts/**/*.ts": "legacy: unreviewed"
+    },
+    "packages/discord-plays-pokemon/package.json": {
+      "flag lint oxlint-run --disable-nested-config": "legacy: unreviewed"
     },
     "packages/discord-plays-pokemon/packages/backend/oxlint.config.ts": {
       "options max-lines [{\"max\":700,\"skipBlankLines\":false,\"skipComments\":true}] @ scripts/goal-benchmark-worker.ts": "legacy: unreviewed"
@@ -638,6 +858,14 @@
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ vite.config.ts": "legacy: unreviewed"
     },
+    "packages/hkctl/.swiftlint.yml": {
+      "disabled opening_brace": "legacy: unreviewed",
+      "disabled trailing_comma": "legacy: unreviewed",
+      "excluded .build": "SwiftPM and Xcode scratch",
+      "excluded .swiftpm": "SwiftPM and Xcode scratch",
+      "excluded App/Info.plist": "legacy: unreviewed",
+      "excluded hkctl.xcodeproj": "SwiftPM and Xcode scratch"
+    },
     "packages/home-assistant/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ src/**/*.ts": "legacy: unreviewed",
@@ -651,6 +879,12 @@
       "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "off no-console @ *": "legacy: unreviewed"
+    },
+    "packages/homelab/.kube-linter.yaml": {
+      "builtin-checks default-only": "legacy: unreviewed",
+      "exclude latest-tag": "image versions are pinned by versions.ts",
+      "exclude unset-cpu-requirements": "most containers set no explicit CPU request",
+      "exclude unset-memory-requirements": "most containers set no explicit memory limit"
     },
     "packages/homelab/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
@@ -998,6 +1232,9 @@
       "ignore packages/**": "legacy: unreviewed",
       "off no-restricted-imports @ src/runtime/synchronous-file-sink.ts": "legacy: unreviewed"
     },
+    "packages/pr-fleet-controller/package.json": {
+      "flag lint oxlint-run --disable-nested-config": "legacy: unreviewed"
+    },
     "packages/pr-fleet-controller/packages/web/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore vite.config.ts": "legacy: unreviewed"
@@ -1046,6 +1283,10 @@
       "options no-restricted-imports sha256:f9e2a745af41 @ packages/temporal/**/*.ts": "legacy: unreviewed",
       "removed-by-option custom-rules/no-use-effect @ *": "legacy: unreviewed"
     },
+    "packages/scout-for-lol/package.json": {
+      "flag lint oxlint-run --ignore-pattern=packages/**": "the nested Scout workspaces lint themselves with the shared Scout config",
+      "flag lint oxlint-run --no-astro-check": "legacy: unreviewed"
+    },
     "packages/security/oxlint.config.ts": {
       "ignore architecture-fixtures/**": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
@@ -1076,7 +1317,28 @@
       "removed-by-option custom-rules/no-use-effect @ *": "legacy: unreviewed"
     },
     "packages/streambot/oxlint.config.ts": {
+      "exclude-files src/streamer/voice-audio-mixer.ts @ src/**/*.ts": "the mixer is the single writer the single-writer rule protects",
       "off no-console @ *": "legacy: unreviewed"
+    },
+    "packages/tasknotes-macos/.swiftlint-appkit-baseline.json": {
+      "violation discouraged_optional_collection @ Sources/TaskNotesFacetUI/Presentation/FacetWindowCloseGuard.swift x4": "NSWindowDelegate requires these optional-array signatures; returning [] changes native full-screen and sharing behavior"
+    },
+    "packages/tasknotes-macos/.swiftlint.yml": {
+      "baseline .swiftlint-appkit-baseline.json": "four AppKit NSWindowDelegate optional-array signatures are imposed by the external protocol; a source checker pins them",
+      "disabled closure_parameter_position": "swift-format moves closure parameters to the next line when the signature does not fit",
+      "disabled opening_brace": "swift-format's fixed point puts the brace on its own line after multiline return types and if-await calls",
+      "disabled trailing_comma": "swift-format adds the trailing comma this rule removes; swift-format owns layout",
+      "excluded **/*.generated.swift": "generated code",
+      "excluded .build": "SwiftPM and Xcode scratch",
+      "excluded .swiftpm": "SwiftPM and Xcode scratch",
+      "excluded Sources/TaskNotesKit/Generated": "generated code",
+      "excluded TaskNotes.xcodeproj": "SwiftPM and Xcode scratch"
+    },
+    "packages/tasknotes-macos/Tests/.swiftlint.yml": {
+      "disabled force_cast": "in a test a trap is the failing assertion; a guard that returns early would pass silently",
+      "disabled force_try": "in a test a trap is the failing assertion; a guard that returns early would pass silently",
+      "disabled force_unwrapping": "in a test a trap is the failing assertion; a guard that returns early would pass silently",
+      "disabled implicitly_unwrapped_optional": "in a test a trap is the failing assertion; a guard that returns early would pass silently"
     },
     "packages/tasknotes-server/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
@@ -1088,12 +1350,55 @@
     "packages/tasknotes-web/oxlint.config.ts": {
       "removed-by-option custom-rules/no-use-effect @ *": "legacy: unreviewed"
     },
+    "packages/tasknotes-windows/.editorconfig": {
+      "generated-code @ **/FacetProtocol.cs": "FacetProtocol.cs is generated by facet-protocol",
+      "severity CA2007 none @ src/TaskNotes.Windows.App/**/*.cs": "WinUI event and activation continuations require the dispatcher context",
+      "severity CA2007 none @ src/TaskNotes.Windows.Presentation/**/*.cs": "Presentation commands intentionally resume on their captured UI context",
+      "severity CA2007 none @ tests/**/*.cs": "test continuations run on MSTest and WinUI synchronization contexts"
+    },
+    "packages/tasknotes-windows/.jscpd.json": {
+      "ignore **/bin/**": "build or tool output, never hand-edited",
+      "ignore **/obj/**": "build or tool output, never hand-edited",
+      "ignore ../../facet-protocol/**": "legacy: unreviewed"
+    },
+    "packages/tasknotes-windows/src/TaskNotes.Core.Bindings/TaskNotes.Core.Bindings.csproj": {
+      "EnableNETAnalyzers false": "the project only compiles the generated facet-protocol bindings (FacetProtocol.cs)",
+      "EnforceCodeStyleInBuild false": "the project only compiles the generated facet-protocol bindings (FacetProtocol.cs)"
+    },
     "packages/tasks-for-obsidian/oxlint.config.ts": {
       "ignore **/.build/**/*": "legacy: unreviewed",
       "ignore **/coverage/**/*": "legacy: unreviewed",
       "ignore ios/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "off no-console @ *": "legacy: unreviewed"
+    },
+    "packages/terraform-provider-apple/.golangci.yml": {
+      "exclusion cyclop path=_test\\.go$": "legacy: unreviewed",
+      "exclusion gocognit path=_test\\.go$": "legacy: unreviewed",
+      "exclusion gocritic path=_test\\.go$": "legacy: unreviewed",
+      "exclusion gocritic path=internal/(provider|resources)/ text=hugeParam": "the Terraform plugin framework imposes method signatures with large value receivers and unused receiver names",
+      "exclusion gosec path=_test\\.go$": "legacy: unreviewed",
+      "exclusion nestif path=_test\\.go$": "legacy: unreviewed",
+      "exclusion revive path=internal/(provider|resources)/ text=unused-receiver": "the Terraform plugin framework imposes method signatures with large value receivers and unused receiver names",
+      "exclusion wrapcheck path=_test\\.go$": "legacy: unreviewed",
+      "exclusion-preset comments": "legacy: unreviewed",
+      "setting gosec.excludes G104": "legacy: unreviewed",
+      "setting gosec.excludes G117": "legacy: unreviewed",
+      "setting gosec.excludes G204": "legacy: unreviewed",
+      "setting gosec.excludes G704": "legacy: unreviewed"
+    },
+    "packages/terraform-provider-asuswrt/.golangci.yml": {
+      "exclusion cyclop path=_test\\.go$": "legacy: unreviewed",
+      "exclusion gocognit path=_test\\.go$": "legacy: unreviewed",
+      "exclusion gocritic path=_test\\.go$": "legacy: unreviewed",
+      "exclusion gocritic path=internal/provider/ text=hugeParam": "the Terraform plugin framework imposes method signatures with large value receivers and unused receiver names",
+      "exclusion nestif path=_test\\.go$": "legacy: unreviewed",
+      "exclusion revive path=internal/provider/ text=unused-receiver": "the Terraform plugin framework imposes method signatures with large value receivers and unused receiver names",
+      "exclusion wrapcheck path=_test\\.go$": "legacy: unreviewed",
+      "exclusion-preset comments": "legacy: unreviewed",
+      "setting gosec.excludes G104": "legacy: unreviewed",
+      "setting gosec.excludes G117": "legacy: unreviewed",
+      "setting gosec.excludes G704": "legacy: unreviewed"
     },
     "packages/test-engine/oxlint.config.ts": {
       "ignore coverage/**": "legacy: unreviewed",
@@ -1109,6 +1414,12 @@
     "packages/the-storm/oxlint.config.ts": {
       "ignore **/.venv/**": "legacy: unreviewed",
       "off typescript/consistent-type-definitions @ tests/e2e/global-setup.ts": "legacy: unreviewed"
+    },
+    "packages/the-storm/plugin/config/pmd/ruleset.xml": {
+      "violationSuppressXPath ExcessiveParameterList sha256:43571c58e593": "Paper fixes the ChunkGenerator, BlockPopulator and World ray-trace override signatures at five and seven parameters"
+    },
+    "packages/the-storm/tools/learning/pyproject.toml": {
+      "pyright typeCheckingMode standard": "legacy: unreviewed"
     },
     "packages/toolkit/oxlint.config.ts": {
       "off no-console @ *": "legacy: unreviewed",
@@ -1137,13 +1448,132 @@
       "ignore **/example/**": "legacy: unreviewed",
       "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
     },
+    "pyrightconfig.json": {
+      "exclude **/node_modules": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",
+      "exclude .claude": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",
+      "exclude .venv": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",
+      "exclude packages/homelab/src/cdk8s/config/bazarr": "legacy: unreviewed",
+      "exclude sandbox": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",
+      "reportMissingTypeStubs false": "legacy: unreviewed",
+      "reportUnknownArgumentType false": "punishes consumers of untyped third-party libraries (pandas, plotly, bs4, fontTools) rather than our own annotations",
+      "reportUnknownLambdaType false": "punishes consumers of untyped third-party libraries (pandas, plotly, bs4, fontTools) rather than our own annotations",
+      "reportUnknownMemberType false": "punishes consumers of untyped third-party libraries (pandas, plotly, bs4, fontTools) rather than our own annotations",
+      "reportUnknownParameterType false": "punishes consumers of untyped third-party libraries (pandas, plotly, bs4, fontTools) rather than our own annotations",
+      "reportUnknownVariableType false": "punishes consumers of untyped third-party libraries (pandas, plotly, bs4, fontTools) rather than our own annotations"
+    },
+    "ruff.toml": {
+      "exclude .claude": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",
+      "exclude .venv": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",
+      "exclude node_modules": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",
+      "exclude sandbox": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",
+      "format-exclude *.md": "Markdown is owned by oxfmt and markdownlint, and the vendored agent skills must stay verbatim"
+    },
+    "scripts/checks/compliance-required-scripts.ts": {
+      "exempt packages/architecture:build": "legacy: unreviewed",
+      "exempt packages/code-review:build": "legacy: unreviewed",
+      "exempt packages/console-audit:build": "legacy: unreviewed",
+      "exempt packages/cooklang-rich-preview:test": "legacy: unreviewed",
+      "exempt packages/cross-compilers-site:test": "legacy: unreviewed",
+      "exempt packages/discord-plays-core:build": "legacy: unreviewed",
+      "exempt packages/discord-plays-mario-kart/packages/backend:build": "legacy: unreviewed",
+      "exempt packages/discord-plays-mario-kart/packages/common:test": "legacy: unreviewed",
+      "exempt packages/discord-plays-mario-kart:build": "legacy: unreviewed",
+      "exempt packages/discord-plays-pokemon/packages/backend:build": "legacy: unreviewed",
+      "exempt packages/discord-plays-pokemon/packages/common:test": "legacy: unreviewed",
+      "exempt packages/discord-plays-pokemon:build": "legacy: unreviewed",
+      "exempt packages/discord-video-stream:lint": "legacy: unreviewed",
+      "exempt packages/dotfiles:build": "legacy: unreviewed",
+      "exempt packages/facet-protocol:build": "legacy: unreviewed",
+      "exempt packages/facet-protocol:typecheck": "legacy: unreviewed",
+      "exempt packages/glitter:lint": "legacy: unreviewed",
+      "exempt packages/glitter:typecheck": "legacy: unreviewed",
+      "exempt packages/hkctl:build": "legacy: unreviewed",
+      "exempt packages/hkctl:test": "legacy: unreviewed",
+      "exempt packages/hkctl:typecheck": "legacy: unreviewed",
+      "exempt packages/homelab:build": "legacy: unreviewed",
+      "exempt packages/landing-pages:test": "legacy: unreviewed",
+      "exempt packages/llm-observability:build": "legacy: unreviewed",
+      "exempt packages/macos-cross-compiler:build": "legacy: unreviewed",
+      "exempt packages/macos-cross-compiler:test": "legacy: unreviewed",
+      "exempt packages/macos-cross-compiler:typecheck": "legacy: unreviewed",
+      "exempt packages/macos-machine-vitals:build": "legacy: unreviewed",
+      "exempt packages/macos-machine-vitals:lint": "legacy: unreviewed",
+      "exempt packages/macos-machine-vitals:test": "legacy: unreviewed",
+      "exempt packages/macos-machine-vitals:typecheck": "legacy: unreviewed",
+      "exempt packages/monarch:build": "legacy: unreviewed",
+      "exempt packages/release-tools:build": "legacy: unreviewed",
+      "exempt packages/release-tools:lint": "legacy: unreviewed",
+      "exempt packages/release-tools:typecheck": "legacy: unreviewed",
+      "exempt packages/resume:lint": "legacy: unreviewed",
+      "exempt packages/resume:test": "legacy: unreviewed",
+      "exempt packages/resume:typecheck": "legacy: unreviewed",
+      "exempt packages/scout-for-lol/packages/data:build": "legacy: unreviewed",
+      "exempt packages/scout-for-lol/packages/domain:build": "legacy: unreviewed",
+      "exempt packages/scout-for-lol/packages/report:build": "legacy: unreviewed",
+      "exempt packages/scout-for-lol/packages/temporal:build": "legacy: unreviewed",
+      "exempt packages/scout-for-lol:build": "legacy: unreviewed",
+      "exempt packages/starlight-karma-bot:build": "legacy: unreviewed",
+      "exempt packages/stocks-sjer-red:test": "legacy: unreviewed",
+      "exempt packages/tasknotes-macos:build": "legacy: unreviewed",
+      "exempt packages/tasknotes-macos:typecheck": "legacy: unreviewed",
+      "exempt packages/tasks-for-obsidian:build": "legacy: unreviewed",
+      "exempt packages/temporal-observability:build": "legacy: unreviewed",
+      "exempt packages/temporal:build": "legacy: unreviewed",
+      "exempt packages/windows-cross-compiler:build": "legacy: unreviewed"
+    },
+    "scripts/checks/language-coverage/exemptions.json": {
+      "exempt both **/*.ink": "stated in the config",
+      "exempt both **/*.patch": "stated in the config",
+      "exempt both **/*.snap": "stated in the config",
+      "exempt both **/*.tex": "stated in the config",
+      "exempt both **/*.webmanifest": "stated in the config",
+      "exempt both **/*.xcassets/**": "stated in the config",
+      "exempt both **/*.{appxmanifest,manifest}": "stated in the config",
+      "exempt both **/*.{cmd,wsf}": "stated in the config",
+      "exempt both **/*.{conf,theme,sublime-settings,kdl,ini,ghostty,gitconfig,rules,code-workspace,winget,properties,modulemap}": "stated in the config",
+      "exempt both **/*.{lock,lockfile,resolved,sum}": "stated in the config",
+      "exempt both **/*.{mp3,wav,mp4,webm,m4s,mpd,dopus}": "stated in the config",
+      "exempt both **/*.{onnx,bin,db,duckdb,node,gz,pdf,rtf,cast}": "stated in the config",
+      "exempt both **/*.{pbxproj,xcscheme,xcworkspacedata}": "stated in the config",
+      "exempt both **/*.{png,jpg,jpeg,webp,gif,ico,icns,svg}": "stated in the config",
+      "exempt both **/*.{psd,afphoto}": "stated in the config",
+      "exempt both **/*.{schem,sav,dat,mcmeta}": "stated in the config",
+      "exempt both **/*.{sig,pub,pem}": "stated in the config",
+      "exempt both **/*.{ttf,otf,woff,woff2}": "stated in the config",
+      "exempt both **/*.{txt,csv,tsv,list,roots,jsonl,ndjson,in}": "stated in the config",
+      "exempt both **/.terraform.lock.hcl": "stated in the config",
+      "exempt both **/CHANGELOG.md": "stated in the config",
+      "exempt both **/GNUmakefile": "stated in the config",
+      "exempt both **/generated/**": "stated in the config",
+      "exempt both **/go.mod": "stated in the config",
+      "exempt both **/symlink_*": "stated in the config",
+      "exempt both **/third-party-licenses/**": "stated in the config",
+      "exempt both **/{*.env,.env,*.env.example,*.env.tpl,*.env.references}": "stated in the config",
+      "exempt both **/{*.yaml.example,*.mdc}": "stated in the config",
+      "exempt both **/{.gitignore,dot_gitignore,.gitattributes,.npmignore,.dockerignore,*.dockerignore,.chezmoiignore,.chezmoiremove,.csharpierignore,.lycheeignore,.trivyignore,.largeignore,.conflictignore,.git-blame-ignore-revs,.gitkeep,.keep}": "stated in the config",
+      "exempt both **/{DIGEST,PACKAGE_VERSION,.xcode-version,ARCHIVE_LAYOUT}": "stated in the config",
+      "exempt both **/{LICENSE,NOTICE,COPYING-*}": "stated in the config",
+      "exempt both **/{config,private_config,private_dot_gitconfig,create_dot_gitconfig-theme,ripgreprc,fish_plugins,.Brewfile_*,dot_default-*,dot_duckdbrc,.editorconfig,.npmrc,.swift-format}": "stated in the config",
+      "exempt both packages/discord-video-stream/**": "stated in the config",
+      "exempt both packages/dotfiles/dot_agents/skills/**": "stated in the config",
+      "exempt both packages/llm-observability/test/fixtures/**": "stated in the config",
+      "exempt both packages/scout-for-lol/packages/data/patch-notes-archive/**": "stated in the config",
+      "exempt both packages/scout-for-lol/packages/data/src/data-dragon/assets/**": "stated in the config",
+      "exempt both packages/scout-for-lol/packages/frontend/src/lib/champion-meta/__fixtures__/snapshot-v2/**": "stated in the config",
+      "exempt format **/*.sql": "stated in the config",
+      "exempt format **/{Dockerfile,Dockerfile.*,*.Dockerfile,*.dockerfile}": "stated in the config",
+      "exempt lint **/*.{json,jsonc}": "stated in the config"
+    },
     "scripts/oxlint.config.ts": {
       "ignore observability/local-stack/**": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ *": "legacy: unreviewed",
       "off custom-rules/no-relative-packages @ *": "legacy: unreviewed",
       "off custom-rules/no-type-guards @ **/ci/scripts/macos/macos-native-preflight.ts": "legacy: unreviewed",
       "off no-console @ *": "legacy: unreviewed"
+    },
+    "scripts/tools/shellcheck.ts": {
+      "flag shellcheck --severity=warning": "legacy: unreviewed"
     }
   },
-  "config-suppressions-unreviewed": 568
+  "config-suppressions-unreviewed": 705
 }

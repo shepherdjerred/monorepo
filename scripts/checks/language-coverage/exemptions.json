@@ -209,7 +209,7 @@
   ],
   "gaps": {
     "astro|format": {
-      "closes": "oxfmt ignore entry for whatsnew.astro: format it or record why it is ignored (finding, no slice yet)",
+      "closes": "oxfmt ignores whatsnew.astro: oxfmt 0.82 re-nests its markup; restructure the page, then format it (finding, no slice yet)",
       "files": {
         "packages/scout-for-lol/packages/frontend": 1
       }
@@ -291,12 +291,6 @@
         "packages/ts-mc-docs": 2
       }
     },
-    "javascript|format": {
-      "closes": "oxfmt ignore pattern **/bin/ also hides hand-written files (finding, no slice yet)",
-      "files": {
-        "packages/oxlint-config": 1
-      }
-    },
     "javascript|lint": {
       "closes": "D-W2: lint first-party JavaScript",
       "files": {
@@ -318,11 +312,9 @@
       }
     },
     "json|format": {
-      "closes": "oxfmt ignore patterns dist/, windows/ and docker-bake.json also hide hand-written files (finding, no slice yet)",
+      "closes": "oxfmt ignores the hand-written docker-bake.json; it selects every image lane, so formatting it is its own PR (finding, no slice yet)",
       "files": {
-        ".": 1,
-        "packages/native-release": 1,
-        "packages/the-storm": 11
+        ".": 1
       }
     },
     "lua|format": {
@@ -332,24 +324,15 @@
       "closes": "B6: StyLua and a Lua lint"
     },
     "markdown|format": {
-      "closes": "oxfmt ignore entries for hand-written Markdown, **/bin/ among them (finding, no slice yet)",
+      "closes": "oxfmt ignores the Explore skill bodies, model instructions its Markdown printer would restructure (finding, no slice yet)",
       "files": {
-        "packages/dotfiles": 1,
-        "packages/scout-for-lol/packages/backend": 22,
-        "packages/webring": 1
+        "packages/scout-for-lol/packages/backend": 22
       }
     },
     "markdown|lint": {
       "closes": "D-H4: markdownlint ignore list review (**/wasm-src/**)",
       "files": {
         "packages/discord-plays-pokemon": 1
-      }
-    },
-    "mdx|format": {
-      "closes": "oxfmt ignore entries for five sjer.red posts (finding, no slice yet)",
-      "files": {
-        "packages/glitter-boys": 1,
-        "packages/sjer.red": 5
       }
     },
     "mdx|lint": {
@@ -448,13 +431,10 @@
       "closes": "B2: TOML validation (taplo or oxfmt parse)"
     },
     "typescript|format": {
-      "closes": "oxfmt ignore patterns **/bin/, build/, windows/ and macos/ also hide hand-written TypeScript (finding, no slice yet)",
+      "closes": "oxfmt ignores a __tests__ fixture and three dotfiles/bin files that formatting pushes past max-lines 500; split them, then format (finding, no slice yet)",
       "files": {
-        "ci": 5,
-        "packages/architecture": 1,
         "packages/discord-plays-pokemon/packages/backend": 1,
-        "packages/dotfiles": 27,
-        "packages/scout-for-lol/packages/design-system": 2
+        "packages/dotfiles": 3
       }
     },
     "typescript|lint": {
@@ -539,10 +519,9 @@
       "closes": "D-W4: XML and property-list well-formedness check"
     },
     "yaml|format": {
-      "closes": "oxfmt ignore patterns dist/ and ios/ also hide hand-written YAML (finding, no slice yet)",
+      "closes": "oxfmt ignores the Storm paper-plugin.yml: server/Dockerfile greps its single-quoted api-version line (finding, no slice yet)",
       "files": {
-        "packages/tasks-for-obsidian": 1,
-        "packages/the-storm": 2
+        "packages/the-storm": 1
       }
     },
     "yaml|lint": {

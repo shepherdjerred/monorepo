@@ -640,9 +640,7 @@ test("narrows MSYS2 second-pass restart detection to exact core-restart messages
       "To complete this update all MSYS2 processes including this terminal will be closed.",
     ),
   ).toBe(true);
-  expect(
-    isMsys2CoreRestartMessage("Core system packages updated."),
-  ).toBe(true);
+  expect(isMsys2CoreRestartMessage("Core system packages updated.")).toBe(true);
   expect(
     isMsys2CoreRestartMessage(
       "warning: please restart your service after updating",
@@ -711,9 +709,7 @@ test("parses pacman -Qu, MSYS2 core package detection, tasklist CSV, and process
 
 test("zero-dependency validators reject malformed manifests and winget exports", () => {
   expect(() => parsePackagesManifest("not_packages: true\n")).toThrow();
-  expect(() =>
-    parsePackagesManifest("packages:\n  winget: [123]\n"),
-  ).toThrow();
+  expect(() => parsePackagesManifest("packages:\n  winget: [123]\n")).toThrow();
   expect(() => parseWingetExport(null)).toThrow();
   expect(() =>
     parseWingetExport({ Sources: [{ Packages: [{ PackageIdentifier: 1 }] }] }),
@@ -746,9 +742,9 @@ test("Windows updater entrypoints have zero external npm imports and wrappers in
     "bin/update_windows_msys2.ts",
   ]) {
     const source = await Bun.file(path.join(dotfilesRoot, relative)).text();
-    const specifiers = [
-      ...source.matchAll(/\bfrom\s+["']([^"']+)["']/g),
-    ].map((match) => match[1] ?? "");
+    const specifiers = [...source.matchAll(/\bfrom\s+["']([^"']+)["']/g)].map(
+      (match) => match[1] ?? "",
+    );
     for (const specifier of specifiers) {
       const allowed =
         specifier.startsWith("node:") ||

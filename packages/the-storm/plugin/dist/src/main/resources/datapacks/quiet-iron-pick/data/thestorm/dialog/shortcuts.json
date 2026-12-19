@@ -5,10 +5,40 @@
   "pause": false,
   "exit_action": { "label": { "translate": "gui.back" } },
   "actions": [
-    { "label": "Settings", "action": { "type": "minecraft:run_command", "command": "/shortcuts open settings" } },
-    { "label": "Help", "action": { "type": "minecraft:run_command", "command": "/shortcuts open help" } },
-    { "label": "Worlds", "action": { "type": "minecraft:run_command", "command": "/shortcuts open worlds" } },
-    { "label": "Quests", "action": { "type": "minecraft:run_command", "command": "/shortcuts open quests" } },
-    { "label": "Skills", "action": { "type": "minecraft:run_command", "command": "/shortcuts open skills" } }
+    {
+      "label": "Settings",
+      "action": {
+        "type": "minecraft:run_command",
+        "command": "/shortcuts open settings"
+      }
+    },
+    {
+      "label": "Help",
+      "action": {
+        "type": "minecraft:run_command",
+        "command": "/shortcuts open help"
+      }
+    },
+    {
+      "label": "Worlds",
+      "action": {
+        "type": "minecraft:run_command",
+        "command": "/shortcuts open worlds"
+      }
+    },
+    {
+      "label": "Quests",
+      "action": {
+        "type": "minecraft:run_command",
+        "command": "/shortcuts open quests"
+      }
+    },
+    {
+      "label": "Skills",
+      "action": {
+        "type": "minecraft:run_command",
+        "command": "/shortcuts open skills"
+      }
+    }
   ]
 }

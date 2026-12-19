@@ -259,7 +259,25 @@ relaxation as one entry, such as `off no-console @ scripts/**/*.ts` or
 `ignore examples/**`. Importing the config, not parsing its text, sees through
 constants and helpers. The preset's own relaxations (its `warn` rules, the
 rules its override blocks switch off, and its default ignores) are entries
-too, under `packages/oxlint-config/src/index.ts`.
+too, under `packages/oxlint-config/src/index.ts`. An override's `excludeFiles`
+is an entry as well (`exclude-files <glob> @ <files>`): the files it leaves out
+lose the override's rules.
+
+Every other linter and formatter is relaxed in its own config file, and the
+same snapshot reads those too. Each tracked config is parsed with its real
+parser (YAML, TOML, JSONC, XML, or the TypeScript AST for the two checks that
+keep their list in code), and its entries are keyed by the file's path: the
+hadolint, kube-linter, golangci-lint and SwiftLint configs and SwiftLint
+baselines; `.editorconfig` analyzer severities lowered below `warning`, and
+MSBuild `NoWarn` or analyzers switched off; PMD excludes and suppress
+properties; Cargo lints set to `allow`; ruff and pyright excludes, ignored
+rules and quieted reports; markdownlint, oxfmt, jscpd and knip ignores; the
+gitleaks allowlist; `.trivyignore` and `.shellcheckrc`; flags that loosen a
+linter in a package's lint scripts or a `scripts/tools` wrapper (such as
+`--disable-nested-config` or `--severity=warning`); and the compliance check's
+exemptions. The language-coverage exemptions state their reasons in their own
+file, so their entries carry the reference `stated in the config` rather than
+a copy, and the check fails if the file stops stating one.
 
 Each entry is recorded under `config-suppressions` in `.quality-baseline.json`
 with a one-line reason, and the comparison is exact in both directions. A new
@@ -271,8 +289,12 @@ direction cannot be read from the options alone.
 
 The entries that existed when the check arrived carry the reason
 `legacy: unreviewed`, and `config-suppressions-unreviewed` pins how many do.
-The pin must equal the count, so it falls as entries are reviewed or removed
-and a new relaxation cannot be filed as legacy. `--update` rewrites the
+The pin must equal the count, so it falls as entries are reviewed or removed.
+The count alone would let one change delete a legacy entry and file a new
+relaxation as legacy in its place, so the check also compares with the merge
+base (`CI_CHANGED_BASE` in CI, else `origin/main`, as the cap ratchet does): a
+legacy entry must have been legacy there, or, when a tool is first
+snapshotted, must already exist in the base's copy of its config. `--update` rewrites the
 section to match the configs: it keeps reasons, drops vanished entries, lowers
 the pin, and gives a new entry the reason `TODO: reason`, which still fails.
 

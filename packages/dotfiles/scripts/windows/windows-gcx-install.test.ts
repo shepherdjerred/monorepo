@@ -73,10 +73,9 @@ test.skipIf(process.platform !== "win32")(
         ],
         { stdout: "pipe", stderr: "pipe", windowsHide: true },
       );
-      expect(
-        compress.exitCode,
-        new TextDecoder().decode(compress.stderr),
-      ).toBe(0);
+      expect(compress.exitCode, new TextDecoder().decode(compress.stderr)).toBe(
+        0,
+      );
 
       const zipBytes = await Bun.file(zipPath).bytes();
       const zipSha256 = createHash("sha256").update(zipBytes).digest("hex");

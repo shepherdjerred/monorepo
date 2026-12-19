@@ -3,7 +3,10 @@ import { expect, test } from "vitest";
 
 const dotfilesRoot = path.resolve(import.meta.dir, "../..");
 const windowsRoot = path.resolve(dotfilesRoot, "../dotfiles-windows");
-const unixAwsConfigPath = path.join(dotfilesRoot, "private_dot_aws/config.tmpl");
+const unixAwsConfigPath = path.join(
+  dotfilesRoot,
+  "private_dot_aws/config.tmpl",
+);
 const windowsAwsConfigPath = path.join(
   windowsRoot,
   "private_dot_aws/config.tmpl",
@@ -17,9 +20,7 @@ const windowsAwsCredentialsPath = path.join(
   "private_dot_aws/private_credentials.tmpl",
 );
 
-function parseIniSections(
-  content: string,
-): Map<string, Map<string, string>> {
+function parseIniSections(content: string): Map<string, Map<string, string>> {
   const sections = new Map<string, Map<string, string>>();
   let current: Map<string, string> | undefined;
 
@@ -83,12 +84,7 @@ test.skipIf(process.platform !== "win32")(
   async () => {
     const template = await Bun.file(windowsAwsConfigPath).text();
     const result = Bun.spawnSync(
-      [
-        "chezmoi",
-        "--source",
-        windowsRoot,
-        "execute-template",
-      ],
+      ["chezmoi", "--source", windowsRoot, "execute-template"],
       {
         stdin: new TextEncoder().encode(template),
         stdout: "pipe",
