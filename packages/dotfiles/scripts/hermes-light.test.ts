@@ -244,12 +244,21 @@ describe("dotfiles integration for Hermes Light and assistant-host", () => {
     expect(chezmoiRemove).toContain(
       "Library/LaunchAgents/com.jerred.chatgpt.plist",
     );
+    expect(chezmoiRemove).toContain(
+      "Library/LaunchAgents/com.jerred.hermes-metrics-exporter.plist",
+    );
+    expect(chezmoiRemove).toContain(".hermes/scripts/export-metrics.py");
 
     const launchAgentHook = await Bun.file(
       path.join(dotfilesRoot, "run_onchange_after_launchagent.sh.tmpl"),
     ).text();
     expect(launchAgentHook).toContain("com.jerred.chrome-hermes");
-    expect(launchAgentHook).toContain("com.jerred.hermes-metrics-exporter");
+    expect(launchAgentHook).toContain(
+      'bootout "$GUI_DOMAIN/com.jerred.hermes-metrics-exporter"',
+    );
+    expect(launchAgentHook).not.toContain(
+      "reload_agent com.jerred.hermes-metrics-exporter",
+    );
     expect(launchAgentHook).toContain(
       'bootout "$GUI_DOMAIN/com.jerred.chatgpt"',
     );
