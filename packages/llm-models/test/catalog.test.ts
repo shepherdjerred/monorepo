@@ -947,6 +947,24 @@ describe("Realtime audio pricing", () => {
     ).toBeCloseTo((600 + 20 + 22_400 + 40 + 2400 + 25_600) * 1e-6, 12);
   });
 
+  test("an all-cached audio turn needs only the cached audio rate", () => {
+    const realtime = getModel("gpt-realtime-2.1");
+    if (realtime?.pricing.modality !== "text") {
+      throw new Error("gpt-realtime-2.1 must have text pricing");
+    }
+    const { audioInput: _audioInput, ...pricing } = realtime.pricing;
+    const custom = ModelEntrySchema.parse({ ...realtime, pricing });
+    expect(
+      costForTextUsageInCatalog({ [custom.id]: custom }, custom.id, {
+        inputTokens: 100,
+        cachedInputTokens: 100,
+        audioInputTokens: 100,
+        cachedAudioInputTokens: 100,
+        outputTokens: 0,
+      }),
+    ).toBeCloseTo(100 * 0.4e-6, 12);
+  });
+
   test("audio tokens on a model with no audio price are not priced", () => {
     expect(
       costForTextUsage("gpt-6-luna", {

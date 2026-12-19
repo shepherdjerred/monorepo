@@ -124,16 +124,15 @@ function audioCost(
   const audioInput = usage.audioInputTokens ?? 0;
   const cachedAudio = Math.min(usage.cachedAudioInputTokens ?? 0, audioInput);
   const audioOutput = usage.audioOutputTokens ?? 0;
-  let input = 0;
-  if (audioInput > 0) {
-    if (pricing.audioInput === undefined) return undefined;
-    if (cachedAudio > 0 && pricing.cachedAudioInput === undefined) {
-      return undefined;
-    }
-    input =
-      (audioInput - cachedAudio) * pricing.audioInput +
-      cachedAudio * (pricing.cachedAudioInput ?? 0);
+  const uncachedAudio = audioInput - cachedAudio;
+  // Each rate is required only when the turn has tokens billed at it.
+  if (uncachedAudio > 0 && pricing.audioInput === undefined) return undefined;
+  if (cachedAudio > 0 && pricing.cachedAudioInput === undefined) {
+    return undefined;
   }
+  const input =
+    uncachedAudio * (pricing.audioInput ?? 0) +
+    cachedAudio * (pricing.cachedAudioInput ?? 0);
   let output = 0;
   if (audioOutput > 0) {
     if (pricing.audioOutput === undefined) return undefined;

@@ -50,7 +50,10 @@ daily rollup cover history from before the gateway. Each row is upserted into
 `trace_archive_index` keyed on `(trace_id, span_id)`, and a newly inserted row
 also gets a `spend_events` row dated at its `capturedAtMs` (with a stable
 per-span id), so re-running an import never double-counts. At most 500 rows per
-request; any invalid row rejects the whole batch with `400` naming `rows[i]`.
+request. Nothing is written unless every row is valid: a row that fails
+validation rejects the batch with `400` naming `rows[i]`, while malformed JSON
+or a missing or mistyped field is rejected by the JSON extractor (`400` or
+`422`) without a row index.
 
 Each row is an `ArchivedSpanIndexRow` from
 `@shepherdjerred/llm-observability/llm-traces` (what Temporal's
@@ -96,7 +99,7 @@ subject are null: the legacy envelope does not record them.
       "cacheCreationTokens": 0,
       "bytesCompressed": 900,
       "bytesUncompressed": 4000,
-      "sha256": "cdcd…cdcd"
+      "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
     }
   ]
 }
