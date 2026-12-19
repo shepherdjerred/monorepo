@@ -691,6 +691,13 @@
         "CI_COMMIT_AUTHOR"
       ]
     },
+    // Same verdict rules as the cap ratchet, so never cached either. The pass
+    // loads the built custom-rules plugin from packages/oxlint-config/dist.
+    "//#lint-ratchet": {
+      "cache": false,
+      "dependsOn": ["@shepherdjerred/oxlint-config#build"],
+      "passThroughEnv": ["CI_CHANGED_BASE"]
+    },
     // Not cached: the architecture allowlist is compared with its copy at the
     // change base, which no input hash covers.
     "//#compliance-check": {

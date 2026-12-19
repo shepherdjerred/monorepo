@@ -51,7 +51,6 @@ describe("configEntries", () => {
       entriesOf({
         react: true,
         extraIgnores: ["scripts/**"],
-        customRules: { reactRules: false },
         rules: { "no-console": "off" },
         overrides: [
           {
@@ -73,8 +72,20 @@ describe("configEntries", () => {
       "off no-console @ *",
       'options max-lines [{"max":750}] @ src/index.ts',
       'options max-lines [{"max":750}] @ src/main.ts',
-      "removed-by-option custom-rules/no-use-effect @ *",
     ]);
+  });
+
+  test("a preset rule the config drops is recorded", () => {
+    const { "custom-rules/no-re-exports": _dropped, ...rules } =
+      recommended({}).rules ?? {};
+    expect(
+      configEntries(
+        CONFIG,
+        { ...recommended({}), rules },
+        PRESETS,
+        defaultIgnorePatterns,
+      ),
+    ).toStrictEqual(["removed-by-option custom-rules/no-re-exports @ *"]);
   });
 
   test("a stricter setting is not a relaxation", () => {
@@ -157,7 +168,10 @@ describe("configEntries", () => {
       ),
       defaultIgnorePatterns,
     );
-    expect(entries).toContain("warn custom-rules/no-use-effect");
+    expect(entries).toContain("warn typescript/strict-boolean-expressions");
+    expect(entries.some((entry) => entry.includes("no-use-effect"))).toBe(
+      false,
+    );
     expect(entries).toContain("off typescript/no-explicit-any @ **/*.test.ts");
     expect(entries).toContain("ignore **/dist/**/*");
     expect(entries.filter((entry) => entry.startsWith("ignore "))).toHaveLength(

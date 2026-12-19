@@ -35,6 +35,7 @@ export const VERIFY_TASKS = [
   "quality-ratchet",
   "cap-ratchet",
   "check-extended-verification",
+  "lint-ratchet",
   "compliance-check",
   "lockfile-check",
   "check-image-install-projection",
