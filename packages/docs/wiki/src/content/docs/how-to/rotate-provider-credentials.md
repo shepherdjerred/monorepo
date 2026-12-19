@@ -146,7 +146,14 @@ forward proxy must refresh `~/.toolkit/llm-gateway/ca.pem` and `ca-bundle.pem`.
    `~/.toolkit/llm-gateway/ca.pem`, and rebuilds
    `~/.toolkit/llm-gateway/ca-bundle.pem` with the host OS root certificates.
 
-3. Restart any running coding-agent CLI session (`claude`, `codex`, `grok`,
+3. In the same change that rolls the gateway, replace the in-cluster copy at
+   `packages/homelab/src/cdk8s/src/resources/llm-gateway/public-ca.pem` with
+   the new certificate. The Temporal agent worker mounts it from ConfigMap
+   `llm-gateway-public-ca`, so durable Claude chats trust the proxy; the
+   1Password item cannot be mounted there because it also holds the signing
+   key.
+
+4. Restart any running coding-agent CLI session (`claude`, `codex`, `grok`,
    `agy`, `muse`, `kimi`, or `cursor-agent`) so it loads the refreshed bundle,
    then confirm a new subscription turn appears in Hub `/llm/traces`.
 

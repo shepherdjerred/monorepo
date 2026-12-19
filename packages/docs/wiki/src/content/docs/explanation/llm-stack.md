@@ -104,6 +104,23 @@ with the host's root certificates, and injects proxy and CA environment
 variables only for supported CLI wrappers when explicitly enabled or overridden
 with `LLM_GATEWAY_PROXY_URL`.
 
+### In-cluster coding agents
+
+The Temporal agent runner reaches both data planes from inside the cluster
+(`packages/temporal/src/lib/agent-runner/llm-gateway-route.ts`). API-billed
+Codex SDK turns use the worker's gateway virtual key through a custom
+Responses-API model provider pointed at `/openai/v1`, tagged
+`X-LLM-Caller: temporal-agent-runner` and an `X-LLM-Workload` per job; the
+built-in provider's `openai_base_url` would first retry a WebSocket upgrade the
+reverse proxy does not serve. The provider subprocess therefore holds a revocable,
+budgeted virtual key rather than an OpenAI project key. Durable Claude chats
+keep their subscription login and send HTTPS through `llm-proxy` as host
+`temporal-agent-runner`, trusting the public CA pinned in
+`resources/llm-gateway/public-ca.pem`; the 1Password item holding the CA also
+holds its signing key, so it is never synced into a client namespace. The
+agent worker's uid firewall admits the provider uid to the proxy Service only,
+by conntrack's pre-DNAT destination, while the port stays closed elsewhere.
+
 ### Dedicated PostgreSQL store
 
 Following the [one PostgreSQL cluster per application](/explanation/homelab/one-postgresql-per-app/)

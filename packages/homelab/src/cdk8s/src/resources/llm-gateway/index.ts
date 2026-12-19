@@ -39,6 +39,11 @@ const GROQ_VAULT_ITEM_ID = "uaem4aeb4divtzkgtn3azu2wna";
 const LLM_GATEWAY_CA_MOUNT_PATH = "/etc/llm-gateway/ca";
 
 const LLM_PROXY_PORT = 8080;
+/** The Temporal agent worker's Claude CLI, the one in-cluster proxy client. */
+const TEMPORAL_AGENT_WORKER_PEER = {
+  ...nsPeer("temporal"),
+  podSelector: { matchLabels: { component: "agent-worker" } },
+};
 const LLM_GATEWAY_REPLICAS = 2;
 
 const LLM_GATEWAY_RESOURCES = {
@@ -214,7 +219,7 @@ export function createLlmGatewayDeployment(
               ports: [LLM_GATEWAY_ENDPOINT.tcp()],
             },
             {
-              from: [nsPeer("tailscale")],
+              from: [nsPeer("tailscale"), TEMPORAL_AGENT_WORKER_PEER],
               ports: [tcp(LLM_PROXY_PORT)],
             },
           ],

@@ -37,13 +37,24 @@ export const LinuxSandboxHelperSchema = z.literal("bundled-codex");
 export type LinuxSandboxHelper = z.infer<typeof LinuxSandboxHelperSchema>;
 
 /**
- * Codex authentication is explicit: automation authenticates with the owning
- * OpenAI project's API key, while durable chats pass the complete short-lived
+ * Codex authentication is explicit. Deployed automation authenticates to the
+ * in-cluster LLM gateway with a virtual key, attributed to the job it runs for;
+ * a worker without gateway configuration (local development) uses the owning
+ * OpenAI project's API key. Durable chats pass the complete short-lived
  * ChatGPT subscription auth document. The adapter passes its access token to
  * the official App Server over private stdin with ephemeral credential storage.
  * It never writes subscription credentials into the provider's session home.
  */
 export type CodexAgentTurnAuth =
+  | {
+      readonly kind: "llm-gateway";
+      /** Gateway root, e.g. `http://llm-gateway.llm-gateway.svc.cluster.local:7480`. */
+      readonly url: string;
+      /** The gateway virtual key; never a provider key. */
+      readonly apiKey: string;
+      /** Gateway `X-LLM-Workload` attribution for the turn. */
+      readonly workload: string;
+    }
   | {
       readonly kind: "openai-api-key";
       readonly apiKey: string;
@@ -52,6 +63,12 @@ export type CodexAgentTurnAuth =
       readonly kind: "chatgpt-subscription";
       readonly authJson: string;
     };
+
+/** API-billed Codex credentials: everything but the ChatGPT subscription. */
+export type CodexApiAuth = Exclude<
+  CodexAgentTurnAuth,
+  { readonly kind: "chatgpt-subscription" }
+>;
 
 export type ClaudeAgentTurnAuth = {
   readonly kind: "claude-subscription";

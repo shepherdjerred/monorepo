@@ -42,7 +42,8 @@ export type CodexTraceOptions = {
   model: string;
   /** Runtime identity. Historical CLI readers use `codex_cli`; SDK callers use `codex_sdk`. */
   system?: "codex_cli" | "codex_sdk" | undefined;
-  credentialKind?: "openai-api-key" | "chatgpt-subscription" | undefined;
+  /** API-billed runs are `openai-api-key` or `llm-gateway`; chats are subscription. */
+  credentialKind?: "openai-api-key" | "llm-gateway" | "chatgpt-subscription";
   /**
    * Span-name prefix: spans are named `<prefix>.run`, `<prefix>.turn`,
    * `<prefix>.tool`. Defaults to `codex.agent`.

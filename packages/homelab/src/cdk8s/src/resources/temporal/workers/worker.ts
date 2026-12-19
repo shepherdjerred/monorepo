@@ -264,9 +264,7 @@ export function createTemporalWorkerDeployment(
   const agentServiceAccount = new ServiceAccount(
     chart,
     "temporal-agent-worker-sa",
-    {
-      metadata: { name: "temporal-agent-worker" },
-    },
+    { metadata: { name: "temporal-agent-worker" } },
   );
 
   createTemporalWorkerMaintenanceRbac(chart, [infraServiceAccount]);
@@ -351,6 +349,8 @@ export function createTemporalWorkerDeployment(
   );
   const agentDeployment = createTemporalAgentWorker(chart, {
     serviceAccount: agentServiceAccount,
+    // Durable Claude chats run on their subscription; the gateway records them.
+    providerLlmProxyCaller: "temporal-agent-runner",
     envVariables: {
       ...temporalFeatureFlagEnvironment(),
       ...temporalAddressEnv(props.serverServiceName),

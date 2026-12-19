@@ -25,11 +25,16 @@ import { temporalWorkerHealthProbes } from "./worker-health.ts";
 import { temporalErrorReportingEnvironment } from "./error-reporting.ts";
 import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
+  providerLlmProxyAllowance,
+  type ProviderLlmProxyProps,
+  routeProviderThroughLlmProxy,
+} from "./agent-worker-llm-proxy.ts";
+import {
   NET_ADMIN_FIREWALL_RESOURCES,
   netAdminFirewallSecurityContext,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/net-admin-firewall.ts";
 
-type CreateTemporalAgentWorkerProps = {
+type CreateTemporalAgentWorkerProps = ProviderLlmProxyProps & {
   serviceAccount: ServiceAccount;
   envVariables: Record<string, EnvValue>;
   name?: string;
@@ -93,10 +98,7 @@ export function createTemporalAgentWorker(
         "ci.sjer.red/pod-security-enforcement":
           TEMPORAL_AGENT_POD_SECURITY_ENFORCEMENT,
       },
-      labels: {
-        app: name,
-        component,
-      },
+      labels: { app: name, component },
     },
   });
 
@@ -140,7 +142,7 @@ fi
       command: ["/bin/sh", "-c"],
       args: [
         `set -eu
-${stickyTmpBootstrap}for firewall in iptables ip6tables; do
+${stickyTmpBootstrap}${providerLlmProxyAllowance(props, AGENT_PROVIDER_UID)}for firewall in iptables ip6tables; do
   for port in ${blockedProviderPorts}; do
     if "$firewall" -C OUTPUT -p tcp -m owner --uid-owner ${AGENT_PROVIDER_UID.toString()} --dport "$port" -j REJECT --reject-with tcp-reset; then
       echo "provider firewall already rejects tcp/$port via $firewall"
@@ -240,6 +242,8 @@ ip6tables -L OUTPUT -n`,
       },
     }),
   );
+
+  routeProviderThroughLlmProxy(chart, name, container, props);
 
   if (props.mountKubernetesAuditAccess !== false) {
     const publicClusterCa = Volume.fromConfigMap(

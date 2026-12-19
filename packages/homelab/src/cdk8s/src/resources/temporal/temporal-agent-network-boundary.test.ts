@@ -245,7 +245,78 @@ describe("Temporal agent provider network boundary", () => {
     expect(rules).toContain('-d "$address" --dport 443');
     expect(rules).toContain("--reject-with tcp-reset");
   });
+});
 
+describe("Temporal agent LLM proxy route", () => {
+  test("admits Claude subscription traffic to the LLM proxy Service alone", () => {
+    const rendered = resources();
+    const deployment = rendered
+      .flatMap((resource) => {
+        const parsed = DeploymentSchema.safeParse(resource);
+        return parsed.success ? [parsed.data] : [];
+      })
+      .find(
+        (candidate) =>
+          candidate.metadata.name === "temporal-temporal-agent-worker",
+      );
+    const worker = deployment?.spec.template.spec.containers[0];
+    const firewall = deployment?.spec.template.spec.initContainers[0];
+    if (worker === undefined || firewall === undefined) {
+      throw new Error("Temporal agent worker was not synthesized");
+    }
+
+    const rules = firewall.args?.join("\n") ?? "";
+    // Inserted ahead of the port rejections, keyed on the Service address
+    // conntrack saw before kube-proxy's DNAT; 8080 stays closed elsewhere.
+    expect(rules).toContain(
+      "getent ahosts llm-proxy.llm-gateway.svc.cluster.local",
+    );
+    expect(rules).toContain(
+      '-I OUTPUT 1 -p tcp -m owner --uid-owner 1001 -m conntrack --ctorigdst "$address" --ctorigdstport 8080 -j ACCEPT',
+    );
+    expect(rules.indexOf("--ctorigdstport 8080")).toBeLessThan(
+      rules.indexOf("for port in 7233 8080"),
+    );
+    expect(worker.env).toEqual(
+      expect.arrayContaining([
+        {
+          name: "AGENT_LLM_PROXY_URL",
+          value:
+            "http://temporal-agent-runner@llm-proxy.llm-gateway.svc.cluster.local:8080",
+        },
+        {
+          name: "AGENT_LLM_PROXY_CA_FILE",
+          value: "/etc/llm-gateway-ca/ca.pem",
+        },
+      ]),
+    );
+    expect(worker.volumeMounts).toContainEqual(
+      expect.objectContaining({
+        mountPath: "/etc/llm-gateway-ca",
+        readOnly: true,
+      }),
+    );
+    const caConfigMap = rendered.find(
+      (resource) =>
+        JSON.stringify(resource).includes('"kind":"ConfigMap"') &&
+        JSON.stringify(resource).includes('"name":"llm-gateway-public-ca"'),
+    );
+    const caData = JSON.stringify(caConfigMap);
+    expect(caData).toContain("BEGIN CERTIFICATE");
+    expect(caData).not.toContain("PRIVATE KEY");
+
+    const agentPolicy = rendered.find((resource) =>
+      JSON.stringify(resource).includes(
+        '"name":"temporal-agent-worker-netpol"',
+      ),
+    );
+    expect(JSON.stringify(agentPolicy)).toContain(
+      '{"ports":[{"port":8080,"protocol":"TCP"}],"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"llm-gateway"}},"podSelector":{"matchLabels":{"app":"llm-gateway"}}}]}',
+    );
+  });
+});
+
+describe("Temporal agent worker network policies", () => {
   test("keeps agent pods out of the broad infra policy", () => {
     const policies = resources().flatMap((resource) => {
       const parsed = NetworkPolicySchema.safeParse(resource);

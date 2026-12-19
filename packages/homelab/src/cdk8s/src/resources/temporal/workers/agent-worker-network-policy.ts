@@ -9,6 +9,7 @@ import {
   seaweedfsEgress,
   prometheusIngressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { llmProxyEgress } from "./agent-worker-llm-proxy.ts";
 import { PROMETHEUS_GATEWAY_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import { monitoringEgress } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/worker-network-policies.ts";
 
@@ -48,6 +49,8 @@ export function createTemporalAgentWorkerNetworkPolicy(chart: Chart): void {
         otlpEgress(),
         lokiOtlpEgress(),
         seaweedfsEgress(),
+        // Claude subscription chats reach Anthropic through the LLM proxy.
+        llmProxyEgress(),
         // Flags evaluation egress (7361, for temporalFeatureFlagEnvironment()'s
         // temporal-call-graph-tracing check) is granted by the shared
         // temporal-workers-flags-egress policy in worker-network-policies.ts,

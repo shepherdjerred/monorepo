@@ -19,10 +19,8 @@ import {
   deferredProviderBudget,
   nonRetryableGenerationFailure,
 } from "#lib/agent-runner/errors.ts";
-import {
-  requireOpenAiWorkloadKey,
-  type OpenAiWorkload,
-} from "#shared/agent/openai-workload-credentials.ts";
+import type { OpenAiWorkload } from "#shared/agent/openai-workload-credentials.ts";
+import { codexApiAuth } from "#lib/agent-runner/llm-gateway-route.ts";
 import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
 import {
   ReportRemediationV1Schema,
@@ -150,7 +148,7 @@ export async function runRemediationCodexTurn(input: {
   sourceEnv: Readonly<Record<string, string | undefined>>;
 }): Promise<AgentTurnOutcome> {
   input.signal.throwIfAborted();
-  const openAiApiKey = requireOpenAiWorkloadKey(
+  const auth = codexApiAuth(
     REMEDIATION_WORKLOADS[input.callSite],
     input.sourceEnv,
   );
@@ -177,7 +175,7 @@ export async function runRemediationCodexTurn(input: {
       maxTurns: input.maxTurns,
       turnBudgetKind: "tool-steps",
       cwd: input.repoDir,
-      auth: { kind: "openai-api-key", apiKey: openAiApiKey },
+      auth,
       env: remediationAgentEnv(input.sourceEnv),
       signal: input.signal,
       sandboxPolicy: {
