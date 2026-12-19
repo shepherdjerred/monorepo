@@ -1007,6 +1007,14 @@ toolkit credentials references --json # effective op:// locators; no secret read
   overrides) and starts the command with them in its environment only. It
   replaces `with-service-account.sh op run`, whose child also inherits the
   service-account token. Signals are forwarded and the exit status mirrored.
+- `run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST -- CMD`
+  starts a local model-calling tool (Monarch, PR fleet controller, Scout and
+  mc-harness scripts) against `llm-gateway` with the `developer-llm-gateway`
+  virtual key. The URL (the gateway's tailnet address) and host (this
+  machine's id, sent as `X-LLM-Host`) are non-secret values toolkit derives
+  locally rather than reading from 1Password; each tool names its own caller.
+  `mc build judge`, `critique` and `candidate … knockout` resolve the same
+  three automatically.
 - `credentials flush` removes cached reads after a rotation. Without names it
   flushes every registered credential.
 - `credentials references --json` inventories effective 1Password locators from

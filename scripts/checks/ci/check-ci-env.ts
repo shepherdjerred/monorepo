@@ -161,15 +161,15 @@ const STEP_REQUIREMENT_EXCEPTIONS: readonly {
     step: "pr-dryrun",
     script: "scripts/release/release.ts",
     names: [
-      "OPENAI_API_KEY",
+      "LLM_GATEWAY_URL",
+      "LLM_GATEWAY_API_KEY",
+      "LLM_GATEWAY_HOST",
       "GITHUB_APP_ID",
       "GITHUB_APP_INSTALLATION_ID",
       "GITHUB_APP_PRIVATE_KEY",
     ],
     reason:
-      "The step runs release.ts with --dry-run, which returns before provider " +
-      "inference, GitHub App authentication, and the OpenAI credential " +
-      "preflight. The release-please step supplies them and is checked normally.",
+      "Its --dry-run returns before GitHub App auth and gateway inference.",
   },
 ];
 

@@ -640,16 +640,16 @@ release lane.
 
 ## Release refinement has its own authentication boundary
 
-The main-only release refiner can use a ChatGPT subscription for Codex without
-placing a reusable credential in ordinary CI steps. Its step mounts a persistent
-auth bundle that Codex refreshes in place, while other steps do not. The release
-lane is serialized, so a single-writer volume is sufficient. The bundle is
-deliberately excluded from backups because recovery means reauthenticating on a
-trusted operator machine.
+The main-only release refiner is the one CI step that makes model calls, and it
+holds no provider key. Its step receives a dedicated `llm-gateway` virtual key
+(`ci-release-refiner`), and Codex sends every request to the gateway over the
+tailnet, which step pods already reach for the other build services. The
+gateway holds the real OpenAI key, enforces the virtual key's budget, and
+records each call with caller `ci-release-refiner` and host `woodpecker-ci`.
 
-This separates a renewable login session from an extracted short-lived token.
-The distinction lets the release refiner recover normally when its Codex access
-token expires without broadening the rest of the CI credential surface.
+The separate key keeps the release lane's spend and traces apart from every
+other caller, and revoking it in the gateway stops refinement without touching
+any provider account. Publication runs as its own step without the key.
 
 ## Credentials follow issuer and rotation boundaries
 

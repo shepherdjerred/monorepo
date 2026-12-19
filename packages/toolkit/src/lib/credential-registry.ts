@@ -1,3 +1,5 @@
+import os from "node:os";
+import { normalizeMachineId } from "@shepherdjerred/agent-identity/detect";
 import { PINTEREST_CREDENTIALS } from "#lib/pinterest/credential-specs.ts";
 import { AGENT_SHARE_CREDENTIALS } from "#lib/s3/credential-specs.ts";
 import { LIVE_TOKEN_OP_REF } from "@shepherdjerred/mc-harness/protocol/live.ts";
@@ -9,7 +11,10 @@ import { LIVE_TOKEN_OP_REF } from "@shepherdjerred/mc-harness/protocol/live.ts";
 
 export type CredentialSource =
   | { readonly kind: "keychain"; readonly service: string }
-  | { readonly kind: "op"; readonly ref: string };
+  | { readonly kind: "op"; readonly ref: string }
+  // Non-secret bootstrap a credential needs beside it (an endpoint, this
+  // machine's id), derived locally so `run --env` can hand over a complete set.
+  | { readonly kind: "value"; readonly resolve: () => string };
 
 export type CredentialSpec = {
   readonly description: string;
@@ -41,6 +46,10 @@ const CLOUDFLARE_CLI_OP_ITEM = "vp4l6tpe2cly6q4w5aremgvnbe";
 const TEMPORAL_EXTERNAL_AUTH_ITEM = "temporal-external-auth";
 const LLM_GATEWAY_ITEM_ID = "7kw3hhk64c5dwsmzgb2yf6usbi";
 const PROMOTION_OPENAI_ITEM_ID = "mjgnqqh37jxyzseqrddde2jgaq";
+const DEVELOPER_LLM_GATEWAY_ITEM = "developer-llm-gateway";
+/** The `llm-gateway` reverse proxy as tailnet devices reach it. */
+export const LLM_GATEWAY_TAILNET_URL =
+  "https://llm-gateway.tailnet-1a49.ts.net";
 
 export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
   MC_BRIDGE_TOKEN: {
@@ -188,6 +197,23 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       kind: "keychain",
       service: "monorepo-workstation-discord-bot-token",
     },
+  },
+  LLM_GATEWAY_API_KEY: {
+    description:
+      "llm-gateway developer virtual key for local tools (monarch, mc-harness, pr-fleet-controller, scripts)",
+    source: {
+      kind: "op",
+      ref: `${HOMELAB_VAULT_REF}/${DEVELOPER_LLM_GATEWAY_ITEM}/LLM_GATEWAY_API_KEY`,
+    },
+  },
+  LLM_GATEWAY_URL: {
+    description: "llm-gateway reverse proxy URL on the tailnet (not a secret)",
+    source: { kind: "value", resolve: () => LLM_GATEWAY_TAILNET_URL },
+  },
+  LLM_GATEWAY_HOST: {
+    description:
+      "This machine's id, sent to llm-gateway as X-LLM-Host (not a secret)",
+    source: { kind: "value", resolve: () => normalizeMachineId(os.hostname()) },
   },
   HERDR_NAMING_OPENAI_API_KEY: {
     description: "OpenAI API key for Herdr worktree and session naming",

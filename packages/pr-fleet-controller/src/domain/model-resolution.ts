@@ -12,7 +12,9 @@ export type FleetModel = {
 
 export function resolveFleetModel(
   modelId: string,
-  credentials = providerCredentialsFromEnv(),
+  credentials = providerCredentialsFromEnv(Bun.env, {
+    caller: "pr-fleet-controller",
+  }),
 ): FleetModel {
   const runtime = createLlmRuntime({
     credentials,

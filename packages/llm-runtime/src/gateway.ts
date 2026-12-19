@@ -1,11 +1,13 @@
 import type { GatewayCredentials } from "./types.ts";
 
-export const LLM_CALLER_HEADER = "X-LLM-Caller";
+const LLM_CALLER_HEADER = "X-LLM-Caller";
+const LLM_HOST_HEADER = "X-LLM-Host";
 
 export type ResolvedGatewayConfig = {
   readonly url: string;
   readonly apiKey: string;
   readonly caller?: string | undefined;
+  readonly host?: string | undefined;
 };
 
 export function normalizeGatewayUrl(url: string): string {
@@ -25,10 +27,12 @@ export function resolveGatewayOrThrow(
     );
   }
   const caller = gateway.caller?.trim();
+  const host = gateway.host?.trim();
   return {
     url,
     apiKey,
     ...(caller === undefined || caller === "" ? {} : { caller }),
+    ...(host === undefined || host === "" ? {} : { host }),
   };
 }
 
@@ -38,8 +42,14 @@ export function resolveGatewayConfig(
   return resolveGatewayOrThrow(gateway, (message) => new Error(message));
 }
 
-export function gatewayCallerHeaders(
-  caller: string | undefined,
-): Record<string, string> | undefined {
-  return caller === undefined ? undefined : { [LLM_CALLER_HEADER]: caller };
+/** `X-LLM-Caller` and `X-LLM-Host` for whichever attribution the gateway config carries. */
+export function gatewayAttributionHeaders(
+  gateway: Pick<ResolvedGatewayConfig, "caller" | "host"> | undefined,
+): Record<string, string> {
+  return {
+    ...(gateway?.caller === undefined
+      ? {}
+      : { [LLM_CALLER_HEADER]: gateway.caller }),
+    ...(gateway?.host === undefined ? {} : { [LLM_HOST_HEADER]: gateway.host }),
+  };
 }

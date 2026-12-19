@@ -72,6 +72,17 @@ export function scoutSteps(images: CiImages): CiStep[] {
   ];
 }
 
+/**
+ * The release refiner's inference goes through llm-gateway with its own
+ * `ci-release-refiner` virtual key. Step pods reach the gateway over the
+ * tailnet, which their egress policy already admits for every HTTPS build
+ * service.
+ */
+const RELEASE_REFINER_GATEWAY_ENVIRONMENT = {
+  LLM_GATEWAY_URL: "https://llm-gateway.tailnet-1a49.ts.net",
+  LLM_GATEWAY_HOST: "woodpecker-ci",
+};
+
 /** Package/repository release automation remains separate from hosted workload deployment. */
 function releasePleaseStep(images: CiImages): CiStep {
   return {
@@ -89,9 +100,10 @@ function releasePleaseStep(images: CiImages): CiStep {
     resources: MEDIUM_TIER,
     defaultBranchOnly: true,
     concurrency: { limit: 1, group: "release-please" },
+    environment: RELEASE_REFINER_GATEWAY_ENVIRONMENT,
     secrets: [
       GITHUB_DOWNLOAD,
-      grant("ci-release-openai-credentials", "OPENAI_API_KEY"),
+      grant("ci-release-llm-gateway-credentials", "LLM_GATEWAY_API_KEY"),
       grant("ci-github-credentials", "GITHUB_APP_ID"),
       grant("ci-github-credentials", "GITHUB_APP_INSTALLATION_ID"),
       grant("ci-github-credentials", "GITHUB_APP_PRIVATE_KEY"),
@@ -102,8 +114,15 @@ function releasePleaseStep(images: CiImages): CiStep {
 /** Publication has no inference credential when refinement runs separately. */
 export function githubReleaseStep(step: CiStep): CiStep {
   if (step.key !== "release-please") throw new Error("Expected release lane");
+  const { environment, ...rest } = step;
+  const kept = Object.fromEntries(
+    Object.entries(environment ?? {}).filter(
+      ([name]) => !Object.hasOwn(RELEASE_REFINER_GATEWAY_ENVIRONMENT, name),
+    ),
+  );
   return {
-    ...step,
+    ...rest,
+    ...(Object.keys(kept).length === 0 ? {} : { environment: kept }),
     label: "publish GitHub releases",
     commands: step.commands.map((command) =>
       command === "bun --no-install scripts/release/release.ts"
@@ -111,6 +130,7 @@ export function githubReleaseStep(step: CiStep): CiStep {
         : command,
     ),
     secrets:
-      step.secrets?.filter((secret) => secret.env !== "OPENAI_API_KEY") ?? [],
+      step.secrets?.filter((secret) => secret.env !== "LLM_GATEWAY_API_KEY") ??
+      [],
   };
 }

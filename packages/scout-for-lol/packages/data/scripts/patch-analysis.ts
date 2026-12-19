@@ -117,7 +117,9 @@ export async function analyzePatch(
   patch: RiotPatch,
   officialPatchContent: string,
   date: Date = new Date(),
-  credentials: ProviderCredentials = providerCredentialsFromEnv(),
+  credentials: ProviderCredentials = providerCredentialsFromEnv(Bun.env, {
+    caller: "scout-data",
+  }),
 ): Promise<PatchChangeset> {
   requireCredentialsFor(MODEL, credentials);
   const runtime = createLlmRuntime({
