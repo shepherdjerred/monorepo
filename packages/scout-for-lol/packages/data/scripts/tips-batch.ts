@@ -18,10 +18,7 @@ import {
   createAnthropicBatchClient,
   toStructuredOutputSchema,
 } from "@shepherdjerred/llm-runtime/batch";
-import {
-  type ProviderCredentials,
-  providerCredentialsFromEnv,
-} from "@shepherdjerred/llm-runtime";
+import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import { z } from "zod";
 import {
   type GenerationBudget,
@@ -553,17 +550,9 @@ export async function runBatchJobs<T>(
  * as the fallback for an environment without a gateway virtual key.
  */
 export function createTipBatchClient(
-  credentials: ProviderCredentials = providerCredentialsFromEnv(),
-  fetcher: typeof retryingFetch = retryingFetch,
+  credentials = providerCredentialsFromEnv(),
+  fetcher = retryingFetch,
 ): BatchClient {
-  if (
-    credentials.gateway === undefined &&
-    credentials.anthropic === undefined
-  ) {
-    throw new Error(
-      "no LLM gateway or Anthropic credentials are configured; see the header of generate-tips.ts for the credential setup",
-    );
-  }
   return createAnthropicBatchClient({
     credentials,
     fetch: fetcher,
