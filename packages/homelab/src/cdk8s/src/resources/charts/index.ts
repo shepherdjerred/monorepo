@@ -5,6 +5,7 @@ import {
   DeploymentStrategy,
   EnvValue,
   FsGroupChangePolicy,
+  PercentOrAbsolute,
   Secret,
   Volume,
   type ISecret,
@@ -86,7 +87,16 @@ export function createChartsDeployment(chart: Chart) {
     port: CHARTS_PORT,
     probes: { live: "/healthz", ready: "/readyz" },
     deployment: {
-      strategy: DeploymentStrategy.recreate(),
+      // Surge one pod so the old one serves until the new one is Ready: a
+      // Recreate rollout takes the Helm repository offline and fails every
+      // Argo sync, CI upload and Delivery check that lands in it. Overlap is
+      // safe: the PV's node affinity puts both pods on one node, where the
+      // ReadWriteOnce claim mounts twice; SQLite WAL serves two processes, and
+      // the server holds a `flock` on the data dir for every write.
+      strategy: DeploymentStrategy.rollingUpdate({
+        maxSurge: PercentOrAbsolute.absolute(1),
+        maxUnavailable: PercentOrAbsolute.absolute(0),
+      }),
       automountServiceAccountToken: false,
       securityContext: {
         fsGroup: CHARTS_UID,

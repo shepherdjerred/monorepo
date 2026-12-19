@@ -1,5 +1,4 @@
-use std::fs::{self, File};
-use std::io::Write as _;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -9,6 +8,10 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::archive::{ParsedChartArchive, is_valid_archive_filename};
+use crate::data_dir::{
+    DATA_DIR_LOCK_FILE, clean_staging_files, lock_data_dir, probe_staging_dir, sync_directory,
+    write_and_sync_staging,
+};
 use crate::error::AppError;
 use crate::index_yaml::{
     CatalogSummaryResponse, ChartReleaseView, ChartSummaryItem, RenderedIndexYaml,
@@ -51,6 +54,7 @@ pub struct ChartStore {
 }
 
 struct ChartStoreInner {
+    lock_path: PathBuf,
     blobs_dir: PathBuf,
     staging_dir: PathBuf,
     quota_bytes: u64,
@@ -75,6 +79,11 @@ impl ChartStore {
                 staging_dir.display()
             ))
         })?;
+
+        let lock_path = data_dir.join(DATA_DIR_LOCK_FILE);
+        // Held until `open` returns: no other process is mid-upload, so every
+        // `.part` file is orphaned and every committed row has its blob.
+        let _data_dir_lock = lock_data_dir(&lock_path)?;
 
         clean_staging_files(&staging_dir)?;
 
@@ -118,6 +127,7 @@ impl ChartStore {
 
         Ok(Self {
             inner: Arc::new(ChartStoreInner {
+                lock_path,
                 blobs_dir,
                 staging_dir,
                 quota_bytes,
@@ -145,38 +155,25 @@ impl ChartStore {
             }
         }
 
-        let probe_name = format!(
-            ".readyz-{}-{}.probe",
-            std::process::id(),
-            STAGING_COUNTER.fetch_add(1, Ordering::Relaxed)
-        );
-        let probe_path = self.inner.staging_dir.join(probe_name);
-        let mut probe = File::create(&probe_path).map_err(|err| {
-            AppError::Unavailable(format!("staging directory is not writable: {err}"))
-        })?;
-        probe
-            .write_all(b"ok")
-            .map_err(|err| AppError::Unavailable(format!("staging write failed: {err}")))?;
-        fs::remove_file(&probe_path)
-            .map_err(|err| AppError::Unavailable(format!("staging cleanup failed: {err}")))?;
-        Ok(())
+        probe_staging_dir(&self.inner.staging_dir)
     }
 
     pub fn stats(&self) -> Result<RegistryStats, AppError> {
-        let conn = self.lock_db()?;
-        let catalog_revision = query_catalog_revision(&conn)?;
-        let (chart_count, release_count, total_bytes): (i64, i64, i64) = conn
-            .query_row(
-                "SELECT COUNT(DISTINCT name), COUNT(*), COALESCE(SUM(size_bytes), 0) FROM chart_releases",
-                [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-            )
-            .map_err(|err| AppError::Storage(format!("failed querying stats: {err}")))?;
-        Ok(RegistryStats {
-            chart_count,
-            release_count,
-            total_bytes,
-            catalog_revision,
+        self.read_snapshot(|conn| {
+            let catalog_revision = query_catalog_revision(conn)?;
+            let (chart_count, release_count, total_bytes): (i64, i64, i64) = conn
+                .query_row(
+                    "SELECT COUNT(DISTINCT name), COUNT(*), COALESCE(SUM(size_bytes), 0) FROM chart_releases",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                )
+                .map_err(|err| AppError::Storage(format!("failed querying stats: {err}")))?;
+            Ok(RegistryStats {
+                chart_count,
+                release_count,
+                total_bytes,
+                catalog_revision,
+            })
         })
     }
 
@@ -186,6 +183,10 @@ impl ChartStore {
         raw_bytes: &[u8],
     ) -> Result<UploadOutcome, AppError> {
         let _guard = self.inner.write_gate.lock().await;
+        let lock_path = self.inner.lock_path.clone();
+        let _data_dir_lock = tokio::task::spawn_blocking(move || lock_data_dir(&lock_path))
+            .await
+            .map_err(|err| AppError::Internal(format!("data-dir lock task failed: {err}")))??;
 
         let existing = {
             let conn = self.lock_db()?;
@@ -300,18 +301,22 @@ impl ChartStore {
         Ok(UploadOutcome::Created)
     }
 
+    /// The cache is keyed by the `catalog_revision` read from SQLite on every
+    /// call, so an upload committed by another process invalidates it too.
     pub fn rendered_index_yaml(&self) -> Result<RenderedIndexYaml, AppError> {
-        let (catalog_revision, rows) = {
+        let current_revision = {
             let conn = self.lock_db()?;
-            let rev = query_catalog_revision(&conn)?;
-            if let Ok(cache) = self.inner.index_cache.lock()
-                && let Some(cached) = cache.as_ref()
-                && cached.catalog_revision == rev
-            {
-                return Ok(cached.clone());
-            }
-            (rev, query_all_releases(&conn)?)
+            query_catalog_revision(&conn)?
         };
+        if let Ok(cache) = self.inner.index_cache.lock()
+            && let Some(cached) = cache.as_ref()
+            && cached.catalog_revision == current_revision
+        {
+            return Ok(cached.clone());
+        }
+
+        let (catalog_revision, rows) = self
+            .read_snapshot(|conn| Ok((query_catalog_revision(conn)?, query_all_releases(conn)?)))?;
 
         let rendered = render_index_yaml(catalog_revision, rows)?;
         if let Ok(mut cache) = self.inner.index_cache.lock() {
@@ -376,10 +381,8 @@ impl ChartStore {
     }
 
     pub fn catalog_summary(&self) -> Result<CatalogSummaryResponse, AppError> {
-        let (catalog_revision, rows) = {
-            let conn = self.lock_db()?;
-            (query_catalog_revision(&conn)?, query_all_releases(&conn)?)
-        };
+        let (catalog_revision, rows) = self
+            .read_snapshot(|conn| Ok((query_catalog_revision(conn)?, query_all_releases(conn)?)))?;
 
         let release_count = rows.len();
         let total_bytes: u64 = rows.iter().map(|r| r.size_bytes).sum();
@@ -424,38 +427,28 @@ impl ChartStore {
         })
     }
 
+    /// Runs several reads in one SQLite read transaction, so a revision and the
+    /// rows read with it agree even while another process commits.
+    fn read_snapshot<T>(
+        &self,
+        read: impl FnOnce(&Connection) -> Result<T, AppError>,
+    ) -> Result<T, AppError> {
+        let conn = self.lock_db()?;
+        let tx = conn
+            .unchecked_transaction()
+            .map_err(|err| AppError::Storage(format!("failed starting read transaction: {err}")))?;
+        let value = read(&tx)?;
+        tx.commit()
+            .map_err(|err| AppError::Storage(format!("failed ending read transaction: {err}")))?;
+        Ok(value)
+    }
+
     fn lock_db(&self) -> Result<std::sync::MutexGuard<'_, Connection>, AppError> {
         self.inner
             .db
             .lock()
             .map_err(|_| AppError::Internal("sqlite mutex poisoned".to_owned()))
     }
-}
-
-fn clean_staging_files(staging_dir: &Path) -> Result<(), AppError> {
-    let entries = fs::read_dir(staging_dir).map_err(|err| {
-        AppError::Storage(format!(
-            "failed reading staging dir '{}': {err}",
-            staging_dir.display()
-        ))
-    })?;
-    for entry_result in entries {
-        let entry = entry_result
-            .map_err(|err| AppError::Storage(format!("failed reading staging entry: {err}")))?;
-        let path = entry.path();
-        if path
-            .extension()
-            .is_some_and(|ext| ext == "part" || ext == "probe")
-        {
-            fs::remove_file(&path).map_err(|err| {
-                AppError::Storage(format!(
-                    "failed removing orphaned staging file '{}': {err}",
-                    path.display()
-                ))
-            })?;
-        }
-    }
-    Ok(())
 }
 
 fn reconcile_blobs_on_startup(conn: &Connection, blobs_dir: &Path) -> Result<(), AppError> {
@@ -492,38 +485,6 @@ fn reconcile_blobs_on_startup(conn: &Connection, blobs_dir: &Path) -> Result<(),
         }
     }
     Ok(())
-}
-
-fn write_and_sync_staging(staging_path: &Path, raw_bytes: &[u8]) -> Result<(), AppError> {
-    let mut file = File::create(staging_path).map_err(|err| {
-        AppError::Storage(format!(
-            "failed creating staging file '{}': {err}",
-            staging_path.display()
-        ))
-    })?;
-    if let Err(err) = file.write_all(raw_bytes).and_then(|()| file.sync_all()) {
-        let _ = fs::remove_file(staging_path);
-        return Err(AppError::Storage(format!(
-            "failed writing staging file '{}': {err}",
-            staging_path.display()
-        )));
-    }
-    Ok(())
-}
-
-fn sync_directory(dir: &Path) -> Result<(), AppError> {
-    let handle = File::open(dir).map_err(|err| {
-        AppError::Storage(format!(
-            "failed opening directory '{}' for sync: {err}",
-            dir.display()
-        ))
-    })?;
-    handle.sync_all().map_err(|err| {
-        AppError::Storage(format!(
-            "failed syncing directory '{}': {err}",
-            dir.display()
-        ))
-    })
 }
 
 fn current_rfc3339_utc() -> Result<String, AppError> {

@@ -31,6 +31,23 @@ catalog console, replacing ChartMuseum on a single SQLite WAL + blob PVC.
 | `CHARTS_BASIC_AUTH_PASS`      | unset                      | Password required for `POST /api/charts`.                      |
 | `CHARTS_BASIC_AUTH_PASS_FILE` | unset                      | File containing password for `POST /api/charts`.               |
 
+## Rollouts and shared data directories
+
+The Deployment rolls with `maxSurge: 1` and `maxUnavailable: 0`, so the old pod
+serves until the new one is Ready. Both pods mount the same claim on one node,
+so the server tolerates another process on its data directory:
+
+- Every mutation holds an exclusive `flock` on `charts.lock`: an upload from its
+  first lookup through its SQLite commit, and startup's staging cleanup, schema
+  setup and blob reconciliation. Startup therefore waits for an in-flight
+  upload and never removes its staging file. The kernel drops the lock when its
+  holder exits.
+- The readiness probe writes a uniquely named file without the lock, and
+  tolerates another server's startup removing it.
+- Reads that pair `catalog_revision` with rows run in one SQLite read
+  transaction. The `index.yaml` cache compares the revision in SQLite on every
+  request, so it sees uploads from either process.
+
 ## Verification
 
 ```bash

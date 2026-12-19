@@ -57,6 +57,11 @@ test("an activated charts service renders its persistent workload via charts-boo
       selector: {
         matchLabels: { "cdk8s.io/metadata.addr": "charts-c88103a9" },
       },
+      // Zero-downtime rollouts: the old pod serves until the new one is Ready.
+      strategy: {
+        type: "RollingUpdate",
+        rollingUpdate: { maxSurge: 1, maxUnavailable: 0 },
+      },
     },
   });
   expectErrorsEgress(
