@@ -1,12 +1,12 @@
 import { describe, test, expect, afterEach } from "vitest";
 import configuration, {
-  canReachOpenAi,
   parseOperationsTokenDigest,
   parseProductAnalyticsConfiguration,
   parseVoiceAssistantConfiguration,
   resetConfigurationForTests,
   resolveEnvironment,
 } from "#src/configuration.ts";
+import { canReachOpenAi } from "#src/configuration/inference.ts";
 import { SCOUT_RUNTIME_ROLES } from "#src/configuration/runtime-role.ts";
 
 Bun.env["TEMPORAL_NAMESPACE"] ??= "dev";

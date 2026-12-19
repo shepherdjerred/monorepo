@@ -386,7 +386,7 @@ describe("tip batch client routing", () => {
 
   test("refuses to start with neither gateway nor Anthropic credentials", () => {
     expect(() => createTipBatchClient({})).toThrow(
-      "no LLM gateway or Anthropic credentials are configured",
+      "Anthropic batch client requires either gateway or Anthropic credentials",
     );
   });
 });
