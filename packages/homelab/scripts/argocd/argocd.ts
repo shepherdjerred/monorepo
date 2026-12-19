@@ -36,6 +36,7 @@ import { selectDeliveryRecoverySource } from "./argocd-delivery-recovery.ts";
 import { TransientError } from "../../../../scripts/lib/transient-error.ts";
 import {
   getApplication,
+  getApplicationManifests,
   getApplicationWithin,
   serverUrl,
 } from "./argocd-application-read.ts";
@@ -133,10 +134,6 @@ const ExpectedApplicationsSchema = z.array(
     prune: z.boolean().default(false),
   }),
 );
-
-const ManifestResponseSchema = z.object({
-  manifests: z.array(z.string()),
-});
 
 const ApplicationSourceSchema = z
   .object({
@@ -343,30 +340,6 @@ async function getApplications(token: string): Promise<unknown> {
     );
   }
   return response.json();
-}
-
-async function getApplicationManifests(
-  appName: string,
-  revision: string,
-  token: string,
-): Promise<readonly string[]> {
-  const manifestsUrl = new URL(
-    `/api/v1/applications/${encodeURIComponent(appName)}/manifests`,
-    serverUrl(),
-  );
-  manifestsUrl.searchParams.set("revision", revision);
-  const response = await fetch(manifestsUrl, {
-    headers: { Authorization: `Bearer ${token}` },
-    redirect: "follow",
-  });
-  if (!response.ok) {
-    const body = (await response.text()).slice(0, 1024);
-    throw new Error(
-      `Could not render ${appName} from ${manifestsUrl.toString()}: ` +
-        `HTTP ${response.status.toString()}\n${body}`,
-    );
-  }
-  return ManifestResponseSchema.parse(await response.json()).manifests;
 }
 
 function renderedTargetsByIdentity(

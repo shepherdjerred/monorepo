@@ -4,7 +4,8 @@
  * that reached no ArgoCD answer is a missed observation, not a verdict: the
  * Cloudflare tunnel in front of `argocd.sjer.red` answers 502/530 for a few
  * seconds whenever cloudflared reconfigures, which includes the sync of
- * `argocd-tunnel` itself. A one-off read outside a wait still fails fast.
+ * `argocd-tunnel` itself. A one-off read gets the same treatment for
+ * {@link ONE_OFF_READ_WINDOW_MS}, as Delivery's own Argo client does.
  *
  * Only reads are repeated. A 4xx describes the request (token, RBAC, a missing
  * Application) and is never repeated, and every decision is still made from the
@@ -16,6 +17,10 @@ import { z } from "zod";
 const DEFAULT_SERVER_URL = "https://argocd.sjer.red";
 
 const ApplicationBodySchema = z.record(z.string(), z.unknown());
+
+const ManifestResponseSchema = z.object({
+  manifests: z.array(z.string()),
+});
 
 /** An ArgoCD API read that produced no usable answer. */
 export class ArgoReadError extends Error {
@@ -35,6 +40,9 @@ export class ArgoReadError extends Error {
 
 /** Pause between repeated reads inside one wait. */
 export const POLLED_READ_RETRY_MS = 2000;
+
+/** How long a one-off read repeats a transient failure before giving up. */
+export const ONE_OFF_READ_WINDOW_MS = 15_000;
 
 /** A transport failure or a 5xx from ArgoCD or the proxy in front of it. */
 export function isTransientArgoRead(error: unknown): boolean {
@@ -97,13 +105,26 @@ export function serverUrl(): string {
     : configured;
 }
 
+/** A one-off read: transient failures repeat for {@link ONE_OFF_READ_WINDOW_MS}. */
+function readOnce<T>(read: () => Promise<T>): Promise<T> {
+  return readWithinDeadline(read, Date.now() + ONE_OFF_READ_WINDOW_MS);
+}
+
 /**
- * GET an ArgoCD application. One read fails fast on any non-200, surfacing the
- * status and a body snippet as an {@link ArgoReadError}; a deadline-bounded
- * wait reads through {@link getApplicationWithin}, which repeats a transport
- * failure or 5xx until its deadline (see {@link readWithinDeadline}).
+ * GET an ArgoCD application. A transport failure or 5xx is repeated for
+ * {@link ONE_OFF_READ_WINDOW_MS}; any other non-200 fails at once with the
+ * status and a body snippet as an {@link ArgoReadError}. A deadline-bounded
+ * wait reads through {@link getApplicationWithin} instead.
  */
-export async function getApplication(
+export function getApplication(
+  appName: string,
+  token: string,
+  refresh?: "hard",
+): Promise<Record<string, unknown>> {
+  return readOnce(() => fetchApplication(appName, token, refresh));
+}
+
+async function fetchApplication(
   appName: string,
   token: string,
   refresh?: "hard",
@@ -159,5 +180,46 @@ export function getApplicationWithin(
   token: string,
   deadline: number,
 ): Promise<Record<string, unknown>> {
-  return readWithinDeadline(() => getApplication(appName, token), deadline);
+  return readWithinDeadline(() => fetchApplication(appName, token), deadline);
+}
+
+/** Render an Application at `revision`, repeating a transient failure like {@link getApplication}. */
+export function getApplicationManifests(
+  appName: string,
+  revision: string,
+  token: string,
+): Promise<readonly string[]> {
+  return readOnce(() => fetchApplicationManifests(appName, revision, token));
+}
+
+async function fetchApplicationManifests(
+  appName: string,
+  revision: string,
+  token: string,
+): Promise<readonly string[]> {
+  const manifestsUrl = new URL(
+    `/api/v1/applications/${encodeURIComponent(appName)}/manifests`,
+    serverUrl(),
+  );
+  manifestsUrl.searchParams.set("revision", revision);
+  const response = await fetch(manifestsUrl, {
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: "follow",
+  }).catch((error: unknown) => {
+    throw new ArgoReadError(
+      `Could not render ${appName} from ${manifestsUrl.toString()}: no answer: ${String(error)}`,
+      undefined,
+      { cause: error },
+    );
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new ArgoReadError(
+      `Could not render ${appName} from ${manifestsUrl.toString()}: ` +
+        `HTTP ${response.status.toString()}\n${text.slice(0, 1024)}`,
+      response.status,
+    );
+  }
+  const body: unknown = await response.json();
+  return ManifestResponseSchema.parse(body).manifests;
 }
