@@ -13,8 +13,6 @@
 
 import { z } from "zod";
 
-import { optionalEnv } from "@shepherdjerred/root-scripts/lib/run.ts";
-
 const DEFAULT_SERVER_URL = "https://argocd.sjer.red";
 
 const ApplicationBodySchema = z.record(z.string(), z.unknown());
@@ -93,7 +91,10 @@ export async function readWithinDeadline<T>(
 
 /** The ArgoCD API origin: `ARGOCD_SERVER_URL`, else the public route. */
 export function serverUrl(): string {
-  return optionalEnv("ARGOCD_SERVER_URL") ?? DEFAULT_SERVER_URL;
+  const configured = Bun.env["ARGOCD_SERVER_URL"];
+  return configured === undefined || configured === ""
+    ? DEFAULT_SERVER_URL
+    : configured;
 }
 
 /**

@@ -537,6 +537,8 @@ COPY .mise.toml /app/.mise.toml
 RUN ln -s /opt/media-regex/RegexOracle /usr/local/bin/RegexOracle \
     && bun -e 'const request = {protocolVersion: 1, requests: [{pattern: "(?<=Movie[ .])2160p", value: "Movie.2160P.WEB"}, {pattern: "(?<!HD)TV", value: "HDTV"}, {pattern: "(", value: "invalid"}]}; const result = Bun.spawnSync(["RegexOracle"], {stdin: Buffer.from(JSON.stringify(request)), stdout: "pipe", stderr: "pipe"}); if (result.exitCode !== 0) throw new Error("Media regex runtime failed"); const output = JSON.parse(result.stdout.toString()); if (output.protocolVersion !== 1 || output.engine !== "dotnet-ignorecase" || output.culture !== "en-US" || JSON.stringify(output.observations.map(item => item.result)) !== JSON.stringify(["match", "no_match", "unknown"])) throw new Error("Media regex protocol mismatch");'
 
+# Every guarded Argo module, so a new import of argocd.ts ships with it.
+COPY --parents --exclude=**/*.test.ts packages/homelab/scripts/argocd/*.ts ./
 # Scoped source closure (toolkit ships only as the compiled binary below).
 COPY --parents \
   tsconfig.base.json \
@@ -547,24 +549,6 @@ COPY --parents \
   packages/delivery/src/domain/error.ts \
   packages/delivery/src/infrastructure/artifact-stores/oci-registry.ts \
   scripts/lib \
-  packages/homelab/scripts/argocd/argocd-delivery.ts \
-  packages/homelab/scripts/argocd/argocd-apply-safety.ts \
-  packages/homelab/scripts/argocd/argocd-comparison.ts \
-  packages/homelab/scripts/argocd/argocd-field-managers.ts \
-  packages/homelab/scripts/argocd/argocd-rendered-targets.ts \
-  packages/homelab/scripts/argocd/argocd-destructive-changes.ts \
-  packages/homelab/scripts/argocd/argocd-hooks.ts \
-  packages/homelab/scripts/argocd/argocd-json-path.ts \
-  packages/homelab/scripts/argocd/argocd-auto-sync-policy.ts \
-  packages/homelab/scripts/argocd/argocd-sync-policy.ts \
-  packages/homelab/scripts/argocd/argocd-delivery-recovery.ts \
-  packages/homelab/scripts/argocd/argocd-ignored-differences.ts \
-  packages/homelab/scripts/argocd/argocd-media-ingress-prunes.ts \
-  packages/homelab/scripts/argocd/argocd-manifest-overrides.ts \
-  packages/homelab/scripts/argocd/argocd-release-result.ts \
-  packages/homelab/scripts/argocd/argocd-release-scheduling.ts \
-  packages/homelab/scripts/argocd/argocd-verified-receipt.ts \
-  packages/homelab/scripts/argocd/argocd.ts \
   packages/homelab/scripts/helm/helm-release-core.ts \
   packages/homelab/src/application-release-contract.ts \
   packages/homelab/src/cdk8s/scripts/delivery/image-refresh-template.ts \

@@ -47,6 +47,8 @@
     "scripts/homelab-build-inputs.test.ts",
     "scripts/argocd/argocd-verified-receipt.ts",
     "scripts/argocd/argocd-verified-receipt.test.ts",
+    "scripts/argocd/argocd-application-read.ts",
+    "scripts/argocd/argocd-application-read.test.ts",
     "scripts/argocd/argocd-apply-safety.ts",
     "scripts/argocd/argocd-apply-safety.test.ts",
     "scripts/argocd/argocd-comparison.ts",
