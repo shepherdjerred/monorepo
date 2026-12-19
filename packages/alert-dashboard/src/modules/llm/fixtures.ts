@@ -10,11 +10,9 @@ import {
   buildFixtureQuotasAndPriorities,
   sha256Placeholder,
 } from "./fixtures-data.ts";
+import { buildFixtureDailySpend } from "./fixtures-daily-spend.ts";
 import { buildArchiveObject, buildTempoTraces } from "./fixtures-tempo.ts";
-import {
-  buildFixtureDailySpend,
-  buildFixtureTracesAndSpend,
-} from "./fixtures-traces.ts";
+import { buildFixtureTracesAndSpend } from "./fixtures-traces.ts";
 import {
   BillingModeSchema,
   CreateVirtualKeyInputSchema,
