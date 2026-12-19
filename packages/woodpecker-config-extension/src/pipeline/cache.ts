@@ -112,8 +112,9 @@ const TOOLCHAIN_CACHE_ENVIRONMENT: readonly (readonly [
       // MISE_DATA_DIR stays /opt/mise so the image's shims keep working; only
       // new installs and their downloads move onto the claim. The shared
       // install dirs keep every version the image already carries resolvable,
-      // so a stale image reinstalls exactly the versions it lacks. mise's own
-      // lock files sit beside the destination, serializing pods on one node.
+      // so a stale image reinstalls exactly the versions it lacks. toolchain.sh
+      // holds one flock in the claim root around every mise call, because
+      // mise's per-tool locks leave its runtime-symlink rebuild unguarded.
       MISE_INSTALLS_DIR: `${MISE_INSTALLS.path}/installs`,
       MISE_DOWNLOADS_DIR: `${MISE_INSTALLS.path}/downloads`,
       MISE_SHARED_INSTALL_DIRS: IMAGE_MISE_INSTALLS,

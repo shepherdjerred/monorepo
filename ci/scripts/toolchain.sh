@@ -139,12 +139,60 @@ export MISE_DOTNET_ISOLATED=1
 # share the cluster egress IP's 60/hr limit, which CI exhausts immediately.
 # Scope the download-only identity to mise itself instead of exporting a
 # general GitHub token to every command the step runs.
-mise_ci() {
+mise_ci_unlocked() {
   if [ -n "${GITHUB_DOWNLOAD_TOKEN:-}" ]; then
     GITHUB_TOKEN="$GITHUB_DOWNLOAD_TOKEN" mise "$@"
   else
     mise "$@"
   fi
+}
+# Every step that mounts the shared mise install claim runs mise against the
+# same installs directory. mise's per-tool lock files cover one tool's
+# install, but `mise install` and `mise reshim` also rebuild every tool's
+# runtime symlinks (remove, then recreate) outside them, so two pods starting
+# together fail whichever loses the `rm` (pipeline 28378, AI-1850). Hold one
+# exclusive lock on a file in the claim around every mise call instead. The
+# claim is an OpenEBS ZFS LocalPV dataset bound to the CI node, so every pod
+# that mounts it shares one kernel and flock(2) is authoritative there. The
+# kernel drops the lock when its holder exits, so a crashed or evicted pod
+# cannot wedge later steps; the bounded wait covers a holder that hangs alive.
+# flock ships in util-linux, which ci-base and ci-playwright both install.
+MISE_CLAIM_LOCK_WAIT_SECONDS=1200
+# Take the claim lock on fd 9, which mise_ci opened on $mise_claim_lock.
+mise_claim_lock_acquire() {
+  flock --exclusive --nonblock 9 && return 0
+  echo "toolchain: waiting for the shared mise claim lock, held by: $(cat "$mise_claim_lock")" >&2
+  flock --exclusive --wait "$MISE_CLAIM_LOCK_WAIT_SECONDS" 9 && return 0
+  echo "toolchain: gave up after ${MISE_CLAIM_LOCK_WAIT_SECONDS}s waiting for $mise_claim_lock, held by: $(cat "$mise_claim_lock")" >&2
+  return 1
+}
+# Name the holder in the lock file for a waiter's log, or clear the record
+# when no mise arguments follow. Truncating the file does not release the
+# lock, which lives on the open file description.
+mise_claim_lock_note() {
+  if [ "$#" -eq 0 ]; then
+    : >"$mise_claim_lock"
+    return
+  fi
+  printf '%s pid %s step %s pipeline %s since %s: mise %s\n' \
+    "$(uname -n)" "$$" "${CI_STEP_NAME:-unknown}" "${CI_PIPELINE_NUMBER:-unknown}" \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >"$mise_claim_lock"
+}
+mise_ci() {
+  if [ -z "${MISE_INSTALLS_DIR:-}" ]; then
+    # No shared claim: installs land in this container's own data directory.
+    mise_ci_unlocked "$@"
+    return
+  fi
+  mise_claim_lock="$(dirname "$MISE_INSTALLS_DIR")/.toolchain-mise.lock"
+  (
+    mise_claim_lock_acquire || exit 1
+    mise_claim_lock_note "$@"
+    mise_claim_status=0
+    mise_ci_unlocked "$@" || mise_claim_status=$?
+    mise_claim_lock_note
+    exit "$mise_claim_status"
+  ) 9>>"$mise_claim_lock"
 }
 mise trust .mise.toml
 

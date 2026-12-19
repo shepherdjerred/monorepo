@@ -485,8 +485,13 @@ When the typed `woodpecker-mise-shared-installs-enabled` flag is on,
 `MISE_DOWNLOADS_DIR=/woodpecker/mise-installs/downloads` and
 `MISE_SHARED_INSTALL_DIRS=/opt/mise/installs`. `MISE_DATA_DIR` stays
 `/opt/mise`, so the image's shims and versions keep resolving; only the
-versions the image lacks install onto the claim, once per node, serialized by
-mise's own lock files beside the destination. The root `turbo.json` passes the
+versions the image lacks install onto the claim, once per node. mise's own
+lock files guard one tool's install but not its rebuild of every tool's runtime
+symlinks, so `toolchain.sh` holds an exclusive `flock` on
+`/woodpecker/mise-installs/.toolchain-mise.lock` around every mise call. The
+claim is a ZFS LocalPV dataset on the CI node, so every pod shares one kernel
+and the lock is authoritative; it frees when its holder exits, and a waiter
+gives up after 20 minutes naming the holder. The root `turbo.json` passes the
 three variables through so shims inside tasks resolve claim-installed versions.
 The preamble opens the claim root, the installs directory and a Postgres
 installed there to the `nobody` test user the same way it does for `/opt/mise`.

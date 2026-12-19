@@ -76,17 +76,18 @@ carries never appears here, so every listed version is a runtime install.
 ## 4. Delete the versions main no longer pins
 
 Name each directory exactly. Do not pass a tool directory or the claim root to
-a recursive delete.
+a recursive delete. Hold the claim lock that CI steps take around every mise
+call ([`toolchain.sh`](https://github.com/shepherdjerred/monorepo/blob/main/ci/scripts/toolchain.sh)),
+so no step installs or relinks while a version disappears.
 
 ```bash
-rm -rf /woodpecker/mise-installs/installs/<tool>/<version>
-rm -rf /woodpecker/mise-installs/downloads/<tool>/<version>
+flock /woodpecker/mise-installs/.toolchain-mise.lock \
+  rm -rf /woodpecker/mise-installs/installs/<tool>/<version> \
+  /woodpecker/mise-installs/downloads/<tool>/<version>
 ```
 
-Leave the pinned versions and mise's lock files in place. A step that is
-installing while you prune holds a lock file beside its destination; skip any
-version whose directory is still changing and return to it after the step
-finishes.
+Leave the pinned versions, mise's lock files and `.toolchain-mise.lock` in
+place. Waiting steps resume when the delete finishes.
 
 ## 5. Verify the space came back
 

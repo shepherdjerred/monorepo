@@ -11,6 +11,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # hadolint ignore=DL3008
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     ca-certificates curl git minisign unzip xz-utils util-linux libxml2 \
+    && flock --version \
     && rm -rf /var/lib/apt/lists/*
 # Step pods egress only on TCP 443; see ci/ci-image/Dockerfile.
 RUN --mount=type=bind,source=ci/scripts/apt-https.sh,target=/tmp/apt-https.sh \

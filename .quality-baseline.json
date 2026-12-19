@@ -139,7 +139,7 @@
   "test-focus": {},
   "placeholder-assertions": {},
   "file-length": {
-    "ci/scripts/toolchain.test.sh": 665,
+    "ci/scripts/toolchain.test.sh": 575,
     "packages/alert-dashboard/src/styles/engineering.css": 765,
     "packages/alert-dashboard/src/styles/globals.css": 723,
     "packages/alert-dashboard/src/styles/reports.css": 620,
