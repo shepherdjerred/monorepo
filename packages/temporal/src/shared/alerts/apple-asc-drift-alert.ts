@@ -14,6 +14,33 @@ export type AppleAscBundleIdDriftSummary = {
   readonly totalDriftCount: number;
 };
 
+// Apple enables these on every explicit App ID at registration and never lets
+// them be removed, so they are not drift from packages/homelab/src/apple-apps.json.
+export const APPLE_IMPLICIT_CAPABILITIES: ReadonlySet<string> = new Set([
+  "IN_APP_PURCHASE",
+]);
+
+export function diffCapabilitySets(
+  bundleId: string,
+  declaredCaps: ReadonlySet<string>,
+  liveCaps: ReadonlySet<string>,
+): {
+  missing: AppleAscCapabilityDrift[];
+  unexpected: AppleAscCapabilityDrift[];
+} {
+  const missing = [...declaredCaps]
+    .toSorted()
+    .filter((cap) => !liveCaps.has(cap))
+    .map((capability) => ({ bundleId, capability }));
+  const unexpected = [...liveCaps]
+    .toSorted()
+    .filter(
+      (cap) => !declaredCaps.has(cap) && !APPLE_IMPLICIT_CAPABILITIES.has(cap),
+    )
+    .map((capability) => ({ bundleId, capability }));
+  return { missing, unexpected };
+}
+
 function formatList(items: readonly string[]): string {
   return items.length === 0 ? "none" : items.join(", ");
 }
