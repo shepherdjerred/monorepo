@@ -1,6 +1,7 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import { VoiceConfigSchema } from "@shepherdjerred/streambot/config/schema.ts";
 import {
   initializeLocalVoiceModels,
@@ -38,7 +39,7 @@ const help = `Streambot local voice probe
 
 Usage:
   bun run voice:harness --list-devices
-  OPENAI_API_KEY=... bun run voice:harness --device <index>
+  LLM_GATEWAY_URL=... LLM_GATEWAY_API_KEY=... bun run voice:harness --device <index>
 
 Options:
   --device <index>       AVFoundation audio-device index
@@ -179,10 +180,10 @@ async function main(): Promise<void> {
   const recordingsDir = path.resolve(
     values["recordings-dir"] ?? defaultRecordingsDir,
   );
-  const openAiApiKey = z.string().min(1).parse(Bun.env["OPENAI_API_KEY"]);
   const config = VoiceConfigSchema.parse({
     enabled: true,
-    openAiApiKey,
+    gateway: providerCredentialsFromEnv().gateway,
+    openAiApiKey: Bun.env["OPENAI_API_KEY"],
     assetsDir,
     runtime: "auto",
   });

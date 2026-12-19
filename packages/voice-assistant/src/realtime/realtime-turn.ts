@@ -82,6 +82,11 @@ export type RealtimeVerifiedCommandRouter = (
 export type RealtimeTurnOptions = {
   readonly apiKey: string | undefined;
   readonly model: string;
+  /**
+   * Realtime WebSocket URL, including its `?model=` query. Absent means the SDK's direct
+   * `wss://api.openai.com/v1/realtime?model=<model>`; a gateway caller passes its own route.
+   */
+  readonly url?: string | undefined;
   readonly assistantVoice: string;
   readonly agentName: string;
   readonly instructions: string;
@@ -303,6 +308,7 @@ export async function runRealtimeCommandTurn(
         session.connect({
           apiKey,
           model: options.model,
+          ...(options.url === undefined ? {} : { url: options.url }),
         }),
         interruption,
         sessionFailure,

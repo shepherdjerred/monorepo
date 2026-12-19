@@ -151,7 +151,40 @@ describe("loadConfig", () => {
     });
   });
 
-  test("requires a dedicated OpenAI key when voice is enabled", () => {
+  test("reads the llm-gateway credentials and accepts them for voice", () => {
+    const config = loadConfig({
+      ...VALID,
+      VOICE_ASSISTANT_ENABLED: "true",
+      LLM_GATEWAY_URL: "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
+      LLM_GATEWAY_API_KEY: "gw_streambot_test_key",
+      LLM_GATEWAY_CALLER: "streambot",
+    });
+    expect(config.voice.gateway).toEqual({
+      url: "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
+      apiKey: "gw_streambot_test_key",
+      caller: "streambot",
+    });
+    expect(config.voice.openAiApiKey).toBeUndefined();
+  });
+
+  test("a partially configured gateway fails startup", () => {
+    expect(() =>
+      loadConfig({
+        ...VALID,
+        LLM_GATEWAY_URL:
+          "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
+      }),
+    ).toThrow("LLM gateway is partially configured");
+    expect(() =>
+      loadConfig({
+        ...VALID,
+        LLM_GATEWAY_URL: "ftp://llm-gateway",
+        LLM_GATEWAY_API_KEY: "gw_streambot_test_key",
+      }),
+    ).toThrow("Invalid streambot configuration");
+  });
+
+  test("requires gateway or legacy OpenAI credentials when voice is enabled", () => {
     expect(() =>
       loadConfig({ ...VALID, VOICE_ASSISTANT_ENABLED: "true" }),
     ).toThrow("Invalid streambot configuration");

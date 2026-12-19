@@ -33,7 +33,7 @@ bun run voice:harness --list-devices
 ## 3. Speak at it
 
 ```bash
-OPENAI_API_KEY=... bun run voice:harness --device <index>
+LLM_GATEWAY_URL=... LLM_GATEWAY_API_KEY=... bun run voice:harness --device <index>
 ```
 
 Enter starts or stops one recording. The probe prints each stage separately:
@@ -54,7 +54,7 @@ that gates enablement — see
 Nothing is written to disk by default. To capture, add `--save-recordings`:
 
 ```bash
-OPENAI_API_KEY=... bun run voice:harness --device <index> --save-recordings
+LLM_GATEWAY_URL=... LLM_GATEWAY_API_KEY=... bun run voice:harness --device <index> --save-recordings
 ```
 
 | Flag                      | Effect                                                                                 |

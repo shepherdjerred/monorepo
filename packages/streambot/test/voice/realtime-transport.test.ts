@@ -17,7 +17,7 @@ import {
 import {
   createVoiceDecisionsRuntime,
   type VoiceDecisionsRuntimeFetch,
-} from "@shepherdjerred/streambot/voice/voice-command-router.ts";
+} from "@shepherdjerred/streambot/voice/decisions-runtime.ts";
 import {
   createNoopVoiceMetrics,
   PacedAssistantSender,
@@ -978,7 +978,7 @@ describe("OpenAI Decisions pre-response voice command routing", () => {
       );
     };
     const decisionsRuntime = createVoiceDecisionsRuntime({
-      apiKey: "test-key",
+      access: { kind: "direct", apiKey: "test-key" },
       metricsRegister,
       fetch: decisionsFetch,
       logger: () => {

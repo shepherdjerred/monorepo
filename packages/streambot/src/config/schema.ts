@@ -19,6 +19,18 @@ export const LIVE_BUFFER_MIN_MS = 500;
 export const VoiceConfigSchema = z
   .strictObject({
     enabled: z.boolean().default(false),
+    /**
+     * In-cluster `llm-gateway` (`LLM_GATEWAY_URL`, `LLM_GATEWAY_API_KEY`, `LLM_GATEWAY_CALLER`).
+     * When present, every OpenAI call goes through it with the virtual key.
+     */
+    gateway: z
+      .strictObject({
+        url: z.url({ protocol: /^https?$/u }),
+        apiKey: z.string().min(1),
+        caller: z.string().min(1).optional(),
+      })
+      .optional(),
+    /** Legacy direct OpenAI project key, used only when no gateway is configured. */
     openAiApiKey: z.string().min(1).optional(),
     assetsDir: z.string().min(1).default("/opt/streambot/voice"),
     runtime: z.enum(["auto", "native", "wasm"]).default("auto"),
@@ -45,11 +57,16 @@ export const VoiceConfigSchema = z
       }),
   })
   .superRefine((voice, context) => {
-    if (voice.enabled && voice.openAiApiKey === undefined) {
+    if (
+      voice.enabled &&
+      voice.gateway === undefined &&
+      voice.openAiApiKey === undefined
+    ) {
       context.addIssue({
         code: "custom",
-        path: ["openAiApiKey"],
-        message: "OPENAI_API_KEY is required when voice is enabled",
+        path: ["gateway"],
+        message:
+          "LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY are required when voice is enabled",
       });
     }
     if (voice.capture.enabled && !voice.enabled) {

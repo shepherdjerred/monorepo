@@ -15,10 +15,8 @@ import {
   type StationCommandInteraction,
 } from "@shepherdjerred/streambot/discord/commands/station-command-handler.ts";
 import { radioCommand } from "@shepherdjerred/streambot/discord/commands/station-commands.ts";
-import {
-  createStreambotVoiceCommandRouter,
-  createVoiceDecisionsRuntime,
-} from "@shepherdjerred/streambot/voice/voice-command-router.ts";
+import { createStreambotVoiceCommandRouter } from "@shepherdjerred/streambot/voice/voice-command-router.ts";
+import { createVoiceDecisionsRuntime } from "@shepherdjerred/streambot/voice/decisions-runtime.ts";
 import { DryRunVoiceCommandPort } from "@shepherdjerred/streambot/voice/local-voice-probe.ts";
 import type { CuratedStationItem } from "@shepherdjerred/streambot/station/station-types.ts";
 import {
@@ -291,7 +289,7 @@ test("routes closed voice intents radio_start & radio_stop", async () => {
     ["radio_stop", "stop"],
   ] as const) {
     const runtime = createVoiceDecisionsRuntime({
-      apiKey: "sk-voice-radio-test",
+      access: { kind: "direct", apiKey: "sk-voice-radio-test" },
       metricsRegister: new Registry(),
       logger: () => {
         /* silent */

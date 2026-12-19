@@ -44,7 +44,7 @@ Cloud turn — does a wake produce an executed command? No microphone required; 
 decodes a corpus clip and runs the real Realtime turn:
 
 ```bash
-OPENAI_API_KEY=... bun run voice:cloud-probe
+LLM_GATEWAY_URL=... LLM_GATEWAY_API_KEY=... bun run voice:cloud-probe
 ```
 
 Healthy output prints the transcript and the executed tool invocation (for

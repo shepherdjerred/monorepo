@@ -164,7 +164,8 @@ perfection, because the failure modes are asymmetric:
 - A **local false accept** costs one rate-limited transcription of ~2 s of pre-roll plus the
   utterance, which the strict transcript gate then rejects — never an action, never a spoken reply
   from the Realtime model. Per session that is bounded to a burst of two and five per minute, under
-  the spend ceiling on the OpenAI project key.
+  the budget on Streambot's `llm-gateway` virtual key. Every OpenAI call — the Realtime turn,
+  transcription, speech, and Decisions — goes through the gateway, which holds the provider key.
 - A **wrong action** requires the transcript to begin with the normalized wake phrase and the
   model to pick a permission-checked tool — the same authority the speaker already has via slash.
 

@@ -1,3 +1,4 @@
+import type { VoiceOpenAiAccess } from "@shepherdjerred/streambot/voice/openai-access.ts";
 import type { LlmRuntime } from "@shepherdjerred/llm-runtime";
 import type { MediaHistoryStore } from "@shepherdjerred/streambot/history/media-history.ts";
 import type {
@@ -58,7 +59,8 @@ export type RadioCuratorDeps = {
   ) => Promise<readonly YtdlpSearchResult[]>;
   readonly ytDlpPath?: string | undefined;
   readonly runMixSubprocess?: typeof runSubprocess | undefined;
-  readonly openAiApiKey?: string | undefined;
+  /** OpenAI access for the LLM suggestions; absent disables them. */
+  readonly openAi?: VoiceOpenAiAccess | undefined;
   readonly llmRuntime?: LlmRuntime | undefined;
   readonly random?: (() => number) | undefined;
 };
@@ -211,7 +213,7 @@ export class RadioCurator implements StationCurator {
         ? this.resolver.fetchSeedCatalogTracks(seed, context.signal)
         : Promise.resolve([]),
       suggestRadioTracks({
-        apiKey: this.deps.openAiApiKey,
+        openAi: this.deps.openAi,
         runtime: this.deps.llmRuntime,
         seed,
         topArtists: profile.topArtists,
@@ -350,7 +352,7 @@ export class RadioCurator implements StationCurator {
         ? Promise.resolve([])
         : this.resolver.safeArtistRecordings(primaryArtist, context.signal),
       suggestRadioTracks({
-        apiKey: this.deps.openAiApiKey,
+        openAi: this.deps.openAi,
         runtime: this.deps.llmRuntime,
         topArtists: profile.topArtists,
         topTracks: profile.topTracks,

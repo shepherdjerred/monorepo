@@ -1,3 +1,4 @@
+import type { VoiceOpenAiAccess } from "@shepherdjerred/streambot/voice/openai-access.ts";
 import {
   generateValidatedObject,
   type LlmRuntime,
@@ -6,7 +7,7 @@ import { z } from "zod";
 import { canonicalWorkKey } from "@shepherdjerred/streambot/discovery/same-work.ts";
 import { isBlockedText } from "@shepherdjerred/streambot/moderation/adult-block.ts";
 import { VOICE_DECISIONS_MODEL } from "@shepherdjerred/streambot/voice/constants.ts";
-import { getOrCreateVoiceDecisionsRuntime } from "@shepherdjerred/streambot/voice/voice-command-router.ts";
+import { getOrCreateVoiceDecisionsRuntime } from "@shepherdjerred/streambot/voice/decisions-runtime.ts";
 
 const RADIO_LLM_TIMEOUT_MS = 12_000;
 const RADIO_LLM_WORKLOAD = "streambot.radio.curate";
@@ -35,7 +36,7 @@ Rules:
 - Vary artists across the list unless the seed specifically requests a single artist.`;
 
 export type SuggestRadioTracksInput = {
-  readonly apiKey?: string | undefined;
+  readonly openAi?: VoiceOpenAiAccess | undefined;
   readonly runtime?: LlmRuntime | undefined;
   readonly seed?: string | undefined;
   readonly topArtists: readonly string[];
@@ -87,9 +88,9 @@ export async function suggestRadioTracks(
 ): Promise<RadioSuggestionTrack[]> {
   const runtime =
     input.runtime ??
-    (input.apiKey === undefined || input.apiKey.trim() === ""
+    (input.openAi === undefined
       ? null
-      : getOrCreateVoiceDecisionsRuntime({ apiKey: input.apiKey }));
+      : getOrCreateVoiceDecisionsRuntime({ access: input.openAi }));
   if (runtime === null) return [];
 
   const timeoutSignal = AbortSignal.timeout(RADIO_LLM_TIMEOUT_MS);
