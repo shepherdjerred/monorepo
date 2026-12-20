@@ -793,6 +793,14 @@ call gets one attempt. Only acknowledgement of its durable result can be
 retried. After an uncertain write, use read-only reconciliation before
 taking any further action on that batch.
 
+GitHub requires Contents write permission to read an asynchronous merge
+receipt. The worker requests that permission and Pull requests read only
+when checking a known receipt UUID on this repository. The reconciliation
+adapter issues only GET requests. Without a receipt it uses read permissions
+to verify the landed commits. An expired receipt cannot establish rejection.
+An explicit HTTP 400, 403, 404 or 422 from the initial PUT stops that attempt
+for operator action.
+
 GitHub readback of the ordered commits ends the merge wait and releases
 the writer. A separate read-only observation looks up the last commit's
 exact `push` to `refs/heads/main`. It links physical pipeline numbers,

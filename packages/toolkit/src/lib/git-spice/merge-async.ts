@@ -47,11 +47,13 @@ export async function submitNativeMerge(
         bypass_rules: false,
       }),
     );
-    if (response.status === 400)
+    // Only explicit rejections of this PUT prove no work was accepted.
+    // A conflict may identify an in-flight request. A missing GET receipt
+    // can be expired and never proves that a write was rejected.
+    if ([400, 403, 404, 422].includes(response.status))
       return {
         kind: "needs-action",
-        reason:
-          "GitHub declined this PR before dispatch. Check that all members are open and ready.",
+        reason: `GitHub declined the merge request (HTTP ${String(response.status)}). Check App access, PR state and merge eligibility before retrying.`,
       };
     if (response.status === 200) {
       const done = complete.safeParse(await response.json());

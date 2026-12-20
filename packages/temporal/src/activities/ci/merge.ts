@@ -111,6 +111,27 @@ async function postHub(
   return response.json();
 }
 
+function installationScope(work: MergeWork) {
+  if (work.kind === "dispatch") return {};
+  const read = { contents: "read", pull_requests: "read" } as const;
+  if (work.kind === "prepare")
+    return {
+      permissions: {
+        ...read,
+        checks: "read",
+        statuses: "read",
+        administration: "read",
+      } as const,
+    };
+  // GitHub requires Contents:write even for GET merge-async/{uuid}. Only
+  // a known receipt needs it. Reconciliation has no mutation transport.
+  return {
+    permissions: z.uuid().safeParse(work.githubRequestId).success
+      ? ({ contents: "write", pull_requests: "read" } as const)
+      : read,
+  };
+}
+
 async function runAdapter(
   work: MergeWork,
   env: Credentials,
@@ -141,21 +162,7 @@ async function runAdapter(
   const { token } = await (deps.mint ?? createGitHubAppInstallationToken)({
     ...app,
     repositories: ["monorepo"],
-    ...(work.kind === "dispatch"
-      ? {}
-      : {
-          permissions: {
-            contents: "read",
-            pull_requests: "read",
-            ...(work.kind === "prepare"
-              ? ({
-                  checks: "read",
-                  statuses: "read",
-                  administration: "read",
-                } as const)
-              : {}),
-          },
-        }),
+    ...installationScope(work),
   });
   if (
     work.kind === "dispatch" &&

@@ -124,6 +124,31 @@ test.each(["prepare", "reconcile"] as const)(
   },
 );
 
+test.each([
+  [crypto.randomUUID(), "write"],
+  ["invalid-receipt", "read"],
+] as const)(
+  "reconciles %s with only the required installation grants",
+  async (githubRequestId, contents) => {
+    const deps = fixture("reconcile");
+    const work = { ...batch, kind: "reconcile", githubRequestId };
+    deps.request.mockResolvedValueOnce(Response.json({ work }));
+    await claimAndRunMergeImpl(requestId, resultId, deps);
+    expect(deps.mint).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        repositories: ["monorepo"],
+        permissions: { contents, pull_requests: "read" },
+      }),
+    );
+    expect(deps.execute).toHaveBeenCalledExactlyOnceWith(
+      work,
+      { MERGE_GH_TOKEN: "fixture-installation" },
+      expect.any(AbortSignal),
+    );
+    expect(deps.verifyPolicy).not.toHaveBeenCalled();
+  },
+);
+
 test("a renamed or wrong App is stopped before minting a dispatch credential", async () => {
   const deps = fixture("dispatch");
   deps.resolveSlug.mockResolvedValue("other");

@@ -111,9 +111,12 @@ export function workerAdapter(
     baseUrl: WOODPECKER_URL,
     repoId: 1,
   });
-  const send = (path: string, body?: string) =>
+  const send = (
+    path: string,
+    operation: { method: "GET" } | { method: "PUT"; body: string },
+  ) =>
     fetch(`https://api.github.com${path}`, {
-      ...(body === undefined ? {} : { method: "PUT", body }),
+      ...operation,
       headers: {
         Authorization: `Bearer ${token}`,
         "X-GitHub-Api-Version": "2026-03-10",
@@ -130,16 +133,19 @@ export function workerAdapter(
     main: () => readMainTip(github),
     snapshot: (pr) => observer.snapshot(pr, undefined, true, "main"),
     read: async (path) => {
-      const response = await send(path);
+      const response = await send(path, { method: "GET" });
       if (!response.ok)
         throw new Error(`GitHub read failed (${String(response.status)})`);
       return response.json();
     },
-    put: (path, body) => {
-      if (work.kind !== "dispatch")
-        throw new Error("Merge write requires a dispatch");
-      return send(path, body);
-    },
+    // Bind the capability once. GitHub requires Contents:write to read an
+    // async receipt, but only a fresh dispatch can issue a PUT.
+    put:
+      work.kind === "dispatch" && work.githubRequestId === null
+        ? (path, body) => send(path, { method: "PUT", body })
+        : () => {
+            throw new Error("Merge write requires a dispatch");
+          },
   };
 }
 

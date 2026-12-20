@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { checkMergeRoute } from "#lib/git-spice/run.ts";
 import { runMergeWork, workerAdapter } from "#lib/merge/adapter.ts";
 import { commitPath, comparisonPath } from "#lib/merge/preflight.ts";
@@ -207,14 +207,48 @@ test("provider receipts must prove the requested operation even after conflict",
   const { io, work } = candidate();
   for (const [status, body, kind] of [
     [400, {}, "needs-action"],
+    [403, {}, "needs-action"],
+    [404, {}, "needs-action"],
+    [422, {}, "needs-action"],
     [409, pending(CI_HEAD), "submitted"],
     [409, pending(TOP), "unknown"],
+    [409, {}, "unknown"],
+    [408, {}, "unknown"],
+    [429, {}, "unknown"],
     [200, { status: "enqueued" }, "unknown"],
     [202, {}, "unknown"],
     [502, {}, "unknown"],
   ] as const) {
     io.put.mockResolvedValueOnce(Response.json(body, { status }));
     expect(await runMergeWork(work, io)).toMatchObject({ kind });
+  }
+});
+
+test("a known receipt uses GET only and a missing receipt cannot release an open PR", async () => {
+  const { work, bottom } = candidate();
+  const claim = { ...work, kind: "reconcile" as const, githubRequestId: UUID };
+  const request = vi.fn(async (url: string, init: RequestInit) => {
+    if (init.method !== "GET") throw new Error("Unexpected mutation");
+    if (url.endsWith(pullPath(99))) return Response.json(bottom);
+    return new Response(null, { status: 404 });
+  });
+  vi.stubGlobal("fetch", request);
+  try {
+    const adapter = workerAdapter(claim, { MERGE_GH_TOKEN: "ghs_fixture" });
+    expect(await runMergeWork(claim, adapter)).toMatchObject({
+      kind: "unknown",
+    });
+    expect(() => adapter.put(pullPath(99) + "/merge-async", "{}")).toThrow(
+      "requires a dispatch",
+    );
+    expect(request.mock.calls.map(([url, init]) => [url, init.method])).toEqual(
+      [
+        [`https://api.github.com${pullPath(99)}/merge-async/${UUID}`, "GET"],
+        [`https://api.github.com${pullPath(99)}`, "GET"],
+      ],
+    );
+  } finally {
+    vi.unstubAllGlobals();
   }
 });
 
