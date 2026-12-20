@@ -166,7 +166,7 @@ implements a small, pure TypeScript App Store Connect REST API v1 client using
 of extra third-party binaries and gives Temporal deterministic retries.
 
 Each completed run updates six Prometheus gauges in
-[`metrics-apple-asc.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/observability/metrics-apple-asc.ts)
+[`metrics-apple-asc.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/observability/apple/metrics-apple-asc.ts)
 atomically, so a partial API failure never publishes half-updated metrics or
 advances the freshness timestamp. Five `PrometheusRule` alerts in
 [`apple-asc.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/platform/apple-asc.ts)
