@@ -99,9 +99,10 @@ The GC policies bound that copy like any other usage.
 
 ## Rollback
 
-`resources/buildkitd.ts` with `upstream` renders the version catalog's
-`moby/buildkit` image. Rolling back needs no image that the patched daemon
-built.
+`cdk8s-charts/platform/buildkitd.ts` selects `{ image: "rewrite-reuse" }`.
+Switching it back to `upstream` (the default in `resources/buildkitd.ts`)
+renders the version catalog's `moby/buildkit` image. Rolling back needs no image
+that the patched daemon built.
 
 The normal path is a revert through CI. If the daemon cannot build the
 pipeline that would publish that revert:
