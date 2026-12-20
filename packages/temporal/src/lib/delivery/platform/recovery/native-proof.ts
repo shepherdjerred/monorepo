@@ -167,16 +167,16 @@ async function inspectJob(
  */
 async function originalJobs(context: PlatformRecoveryContext) {
   const detail = context.deployment;
-  const canceled = context.canceledPlan;
+  const readOnlyPlan = context.canceledPlan ?? context.failedApprovalPlan;
   const recipe = modelRecipe(detail);
   if (recipe?.kind !== "tofu" || detail.deployment.platformSnapshot !== null) {
-    if (canceled !== undefined)
+    if (readOnlyPlan !== undefined)
       throw new Error(
-        "Canceled saved-plan proof requires a model OpenTofu recipe",
+        "Read-only saved-plan proof requires a model OpenTofu recipe",
       );
     return {
       requests: [platformExecutionJob(detail)],
-      canceledPlanJob: undefined,
+      readOnlyPlanJob: undefined,
     };
   }
   const plan = stepStageKey("step", "plan");
@@ -207,22 +207,23 @@ async function originalJobs(context: PlatformRecoveryContext) {
       }),
     );
   }
-  if (canceled === undefined) return { requests, canceledPlanJob: undefined };
+  if (readOnlyPlan === undefined)
+    return { requests, readOnlyPlanJob: undefined };
   return {
     requests,
-    canceledPlanJob: requireCanceledPlanJob(
+    readOnlyPlanJob: requireReadOnlyPlanJob(
       detail,
       recipe,
-      canceled,
+      readOnlyPlan,
       saved?.receipt,
     ),
   };
 }
 
-function requireCanceledPlanJob(
+function requireReadOnlyPlanJob(
   detail: PlatformRecoveryContext["deployment"],
   recipe: TofuRecipe,
-  canceled: NonNullable<PlatformRecoveryContext["canceledPlan"]>,
+  readOnlyPlan: NonNullable<PlatformRecoveryContext["canceledPlan"]>,
   receipt: TofuPlanReceipt | undefined,
 ) {
   const source = modelTofuSource(detail, recipe);
@@ -232,11 +233,11 @@ function requireCanceledPlanJob(
     receipt.sourceBuildId !== source.sourceBuildId ||
     receipt.sourceRevision !== source.sourceRevision ||
     receipt.stack !== recipe.stack ||
-    receipt.planDigest !== canceled.planDigest ||
-    canonicalJson(receipt.state) !== canonicalJson(canceled.state)
+    receipt.planDigest !== readOnlyPlan.planDigest ||
+    canonicalJson(receipt.state) !== canonicalJson(readOnlyPlan.state)
   )
     throw new Error(
-      "Canceled plan differs from its durable receipt or frozen source",
+      "Read-only plan differs from its durable receipt or frozen source",
     );
   return receipt.nativeJob;
 }
@@ -267,18 +268,18 @@ export async function provePlatformNativeJobs(
   excludeUID?: string,
 ): Promise<NativeProof["nativeJobs"]> {
   const result: NativeProof["nativeJobs"] = [];
-  const { requests, canceledPlanJob } = await originalJobs(context);
+  const { requests, readOnlyPlanJob } = await originalJobs(context);
   for (const request of requests) {
     const original = await inspectOriginal(read, context.deployment, request);
     if (original !== undefined) result.push(original);
   }
   if (
-    canceledPlanJob !== undefined &&
+    readOnlyPlanJob !== undefined &&
     (result.length !== 1 ||
-      !result.some((job) => matchesCompletedPlatformJob(job, canceledPlanJob)))
+      !result.some((job) => matchesCompletedPlatformJob(job, readOnlyPlanJob)))
   )
     throw new Error(
-      "Canceled plan lacks its exact completed native Job or has an observed apply Job",
+      "Read-only plan lacks its exact completed native Job or has an observed apply Job",
     );
   for (const intent of [
     ...context.recoveryHistory.filter(

@@ -19,6 +19,10 @@ import {
   closedPlatformWorkflow,
   provePlatformNativeJobs,
 } from "#lib/delivery/platform/recovery/native-proof.ts";
+import {
+  readApprovalWaitFailure,
+  requireFailedApprovalPlan,
+} from "#lib/delivery/platform/recovery/approval-wait.ts";
 import { recoveryJobReader } from "#lib/delivery/workers/worker-recovery-jobs.ts";
 import { runTofuRecovery } from "#lib/delivery/platform/recovery/tofu.ts";
 import { inspectControlPlaneRecovery } from "#lib/delivery/platform/recovery/target-argo.ts";
@@ -62,6 +66,24 @@ export async function run(request: DeliveryJobRequest) {
     throw new Error(
       "Recovery Job differs from the pending immutable quarantine intent",
     );
+  const failedApproval =
+    context.failedApprovalPlan === undefined
+      ? undefined
+      : requireFailedApprovalPlan(context);
+  const pinned = context.intent.executionSource;
+  if (pinned !== undefined && failedApproval === undefined)
+    throw new Error(
+      "Pinned Job lacks its exact read-only failed approval target",
+    );
+  if (
+    failedApproval !== undefined &&
+    (input.target !== "tofu" ||
+      input.action !== "plan" ||
+      request.sourceRevision !== failedApproval.executionSource.sourceRevision)
+  )
+    throw new Error(
+      "Failed approval Job differs from the pinned read-only plan",
+    );
   const native = DeliveryJobReceiptSchema.parse({
     namespace: "delivery-platform-jobs",
     name: Bun.env["DELIVERY_JOB_NAME"],
@@ -82,6 +104,28 @@ export async function run(request: DeliveryJobRequest) {
     connectTimeout: "10 seconds",
   });
   try {
+    if (failedApproval !== undefined) {
+      const evidence = await readApprovalWaitFailure(
+        connection,
+        failedApproval.deploymentId,
+        failedApproval.runId,
+      );
+      await provePlatformNativeJobs(context, read, native.uid);
+      const current = await load();
+      if (
+        canonicalJson(requireFailedApprovalPlan(current)) !==
+        canonicalJson(failedApproval)
+      )
+        throw new Error(
+          "Failed approval quarantine changed before native inspection",
+        );
+      return await runTofuRecovery(current, "plan", native, {
+        fence: () => {
+          throw new Error("Approval-wait proof cannot apply");
+        },
+        approvalWaitFailure: evidence,
+      });
+    }
     const fence = async () => {
       const current = await load();
       const sourceWorkflow = await closedPlatformWorkflow(
@@ -109,7 +153,7 @@ export async function run(request: DeliveryJobRequest) {
     await closedPlatformWorkflow(connection, context.deployment.deployment.id);
     await provePlatformNativeJobs(context, read, native.uid);
     if (input.target === "tofu")
-      return await runTofuRecovery(context, input.action, native, fence);
+      return await runTofuRecovery(context, input.action, native, { fence });
     if (input.action === "plan")
       throw new Error("Only OpenTofu has a recovery saved-plan action");
     if (input.action === "apply") {

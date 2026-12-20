@@ -81,7 +81,9 @@ export async function recoveryTofuSource(
 export function platformIntentView(row: RecoveryIntent, view?: "deployment") {
   const detail = intentDetail(row);
   const hideProof =
-    view === "deployment" && detail["canceledPlanProof"] === true;
+    view === "deployment" &&
+    (detail["canceledPlanProof"] === true ||
+      detail["executionSource"] !== undefined);
   return PlatformRecoveryIntentSchema.parse(
     wire({
       ...legacyIntentFields(row),
@@ -89,6 +91,12 @@ export function platformIntentView(row: RecoveryIntent, view?: "deployment") {
       planReceipt: hideProof ? null : (detail["planReceipt"] ?? null),
       planFingerprint: hideProof ? null : (detail["planFingerprint"] ?? null),
       planApproval: detail["planApproval"] ?? null,
+      ...(view === "deployment"
+        ? {}
+        : {
+            executionSource: detail["executionSource"],
+            approvalWaitFailure: detail["approvalWaitFailure"],
+          }),
     }),
   );
 }

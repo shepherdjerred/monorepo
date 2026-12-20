@@ -1,0 +1,124 @@
+import { defaultPayloadConverter } from "@temporalio/common";
+import { temporal } from "@temporalio/proto";
+import { describe, expect, it } from "vitest";
+import { proveApprovalWaitHistory } from "./approval-wait.ts";
+
+const id = "deployment/1";
+const runId = "11111111-1111-4111-8111-111111111111";
+const requestId = "3ca12bfc-3f53-47f7-a12f-cb88ca99d17f";
+const activity = { name: "runDeliveryModelPlatformStep" };
+const refusal = {
+  message: `Delivery API deployments/deployment%2F1 returned HTTP 500 INTERNAL: Delivery request failed (request ${requestId})`,
+};
+type HistoryEvent = temporal.api.history.v1.IHistoryEvent;
+const eventNumber = (eventId: number) =>
+  temporal.api.history.v1.HistoryEvent.fromObject({ eventId }).eventId;
+const params = (...args: unknown[]) => ({
+  payloads: args.map((arg) => defaultPayloadConverter.toPayload(arg)),
+});
+
+function step(eventId: number, key: string): HistoryEvent {
+  return {
+    eventId: eventNumber(eventId),
+    activityTaskScheduledEventAttributes: {
+      activityType: activity,
+      activityId: String(eventId),
+      input: params(id, key),
+    },
+  };
+}
+
+function history(): HistoryEvent[] {
+  return [
+    {
+      eventId: eventNumber(1),
+      workflowExecutionStartedEventAttributes: {
+        workflowType: { name: "deliveryDeploymentWorkflow" },
+        taskQueue: { name: "delivery-workflows" },
+        originalExecutionRunId: runId,
+        input: params({ deploymentId: id }),
+      },
+    },
+    step(2, "step-approve"),
+    {
+      eventId: eventNumber(4),
+      activityTaskCompletedEventAttributes: {
+        scheduledEventId: eventNumber(2),
+        result: params({ waiting: true }),
+      },
+    },
+    step(5, "step-approve"),
+    {
+      eventId: eventNumber(6),
+      activityTaskStartedEventAttributes: { scheduledEventId: eventNumber(5) },
+    },
+    {
+      eventId: eventNumber(7),
+      activityTaskFailedEventAttributes: {
+        scheduledEventId: eventNumber(5),
+        startedEventId: eventNumber(6),
+        failure: refusal,
+      },
+    },
+    {
+      eventId: eventNumber(8),
+      workflowExecutionFailedEventAttributes: {
+        failure: {
+          activityFailureInfo: {
+            activityId: "5",
+            activityType: activity,
+            scheduledEventId: eventNumber(5),
+            startedEventId: eventNumber(6),
+          },
+          cause: refusal,
+        },
+      },
+    },
+  ];
+}
+
+describe("native failed approval-wait history", () => {
+  it("binds the exact closed run, activity events and Delivery refusal", () => {
+    const proof = proveApprovalWaitHistory({ events: history() }, id, runId);
+    expect(proof).toMatchObject({
+      workflowId: `delivery/${id}`,
+      runId,
+      requestId,
+      scheduledEventId: "5",
+      failedEventId: "7",
+      closedEventId: "8",
+    });
+    expect(proof.historySha256).toMatch(/^[a-f0-9]{64}$/u);
+    expect(proveApprovalWaitHistory({ events: history() }, id, runId)).toEqual(
+      proof,
+    );
+  });
+
+  it("refuses a different run, disconnected close, or wrong step", () => {
+    const events = history();
+    const prove = () => proveApprovalWaitHistory({ events }, id, runId);
+    expect(() => proveApprovalWaitHistory({ events }, id, requestId)).toThrow(
+      "exact approval wait",
+    );
+    events.splice(3, 1, step(5, "step-plan"));
+    expect(prove).toThrow("outside its approval wait");
+    events.splice(3, 1, step(9, "step-approve"));
+    expect(prove).toThrow("does not match");
+  });
+
+  it("refuses any native apply scheduling or completed approval", () => {
+    const events = history();
+    const prove = () => proveApprovalWaitHistory({ events }, id, runId);
+    events.splice(-1, 0, step(9, "step-apply"));
+    expect(prove).toThrow("possible apply activity");
+    events.splice(-2, 1);
+    events.splice(2, 1, {
+      eventId: eventNumber(4),
+      activityTaskCompletedEventAttributes: {
+        scheduledEventId: eventNumber(2),
+        result: params({ waiting: false }),
+      },
+    });
+    expect(prove).toThrow("completed outside its wait");
+  });
+});

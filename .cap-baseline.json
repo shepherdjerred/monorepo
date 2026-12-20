@@ -1005,7 +1005,6 @@
     "packages/toolkit/src/commands/artifacts/publish.ts#publishOne": 16,
     "packages/toolkit/src/commands/audit/format.ts#formatLighthouseLines": 17,
     "packages/toolkit/src/commands/audit/index.ts#executeAuditChecks": 19,
-    "packages/toolkit/src/commands/deploy/platform.ts#validatePlatformCommand": 16,
     "packages/toolkit/src/commands/deployed/deployed.ts#clusterDetail": 18,
     "packages/toolkit/src/commands/deployed/deployed.ts#evaluateTarget": 16,
     "packages/toolkit/src/commands/forum-actions.ts#secondaryForumCommand": 17,

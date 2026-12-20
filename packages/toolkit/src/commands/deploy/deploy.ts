@@ -57,7 +57,7 @@ sites recover <DEPLOYMENT_ID>          Request exact archive repair under the re
 sites recovery <INTENT_ID>             Inspect frozen site recovery and native evidence
 platform request --file <PATH>         Request exact root inventory, read-only plan, or saved-plan apply
 platform control-plane --file <PATH> --machine  Request isolated explicit controller upgrade
-platform recover <DEPLOYMENT_ID>       Request bounded infrastructure quarantine recovery
+platform recover <DEPLOYMENT_ID> [--failed-approval-proof]  Request bounded infrastructure quarantine recovery
 platform recovery <INTENT_ID>          Inspect frozen recovery, native jobs and saved plan
 platform recovery-approve <INTENT_ID>  Human decision for exact reviewed recovery plan
 diff <FROM|none> <TO>                  Compare component artifacts
@@ -211,7 +211,7 @@ export function validateDeployCommand(
   if (command === "forum") validateForumCommand(positionals, options);
   if (command === "sites")
     validateContentRecovery("sites", positionals, options);
-  if (command === "platform") validatePlatformCommand(positionals, options);
+  validatePlatformCommand(command, positionals, options);
   validateModelCommand(command, positionals, options);
 }
 

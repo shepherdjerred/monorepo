@@ -13,6 +13,7 @@ import {
   encryptDeliveryPlan,
 } from "#lib/delivery/platform/plan-crypto.ts";
 import { legacyTofuTarget, runTofuRecoveryInWorkspace } from "./tofu.ts";
+import { tofuPlanReceipt } from "#lib/delivery/model/tofu-testing.ts";
 import { requireOriginalDiscordTarget } from "./tofu-original.ts";
 import { createHash } from "node:crypto";
 import { STACK_MANIFEST } from "homelab/scripts/tofu/tofu-stack-manifest.ts";
@@ -20,6 +21,48 @@ const secrets = STACK_MANIFEST.discord.secretObject;
 if (secrets === undefined)
   throw new Error("Discord credential fixture requires its real manifest");
 const credentials = Object.entries(secrets.entries);
+
+test("failed-approval native plan refuses apply and a changed original state before provider commands", async () => {
+  const plan = { ...tofuPlanReceipt, stack: "discord" as const };
+  const input = {
+    target: {
+      kind: "tofu-apply" as const,
+      stack: plan.stack,
+      sourceBuildId: plan.sourceBuildId,
+      sourceRevision: plan.sourceRevision,
+      plan,
+    },
+    intentId: "recovery/discord",
+    native: plan.nativeJob,
+    fence: vi.fn().mockResolvedValue(undefined),
+    approvalWaitFailure: {
+      workflowId: "delivery/deployment/1",
+      runId: "11111111-1111-4111-8111-111111111111",
+      historySha256: "a".repeat(64),
+      scheduledEventId: "7264",
+      failedEventId: "7266",
+      closedEventId: "7276",
+      requestId: "3ca12bfc-3f53-47f7-a12f-cb88ca99d17f",
+    },
+  };
+  const tofu = {
+    stack: "discord" as const,
+    workspace: "/unused-read-only-plan-fixture",
+    state: vi.fn(async () => ({
+      ...plan.state,
+      serial: plan.state.serial + 1,
+    })),
+    command: vi.fn(async () => ({ exitCode: 0, stdout: "" })),
+  };
+  await expect(
+    runTofuRecoveryInWorkspace(input, "apply", tofu),
+  ).rejects.toThrow("only supports a read-only plan");
+  await expect(runTofuRecoveryInWorkspace(input, "plan", tofu)).rejects.toThrow(
+    "differs from the unapproved saved plan",
+  );
+  expect(tofu.command).not.toHaveBeenCalled();
+  expect(input.fence).not.toHaveBeenCalled();
+});
 
 function discordBefore() {
   const applications = Object.fromEntries(

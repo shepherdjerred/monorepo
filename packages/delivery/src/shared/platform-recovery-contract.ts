@@ -13,6 +13,32 @@ import {
 } from "./platform-contract.ts";
 const Hash = z.string().regex(/^[a-f0-9]{64}$/u);
 const Generation = z.number().int().nonnegative();
+const EventId = z.string().regex(/^[1-9]\d{0,18}$/u);
+const beforeEvent = (left: string, right: string) =>
+  left.length === right.length ? left < right : left.length < right.length;
+export const PlatformRecoveryExecutionSourceSchema = z.strictObject({
+  artifactId: IdentifierSchema,
+  buildId: IdentifierSchema,
+  sourceRevision: z.string().regex(/^[a-f0-9]{40}$/u),
+  imageDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/u),
+  acceptedDeploymentId: IdentifierSchema,
+});
+export const ApprovalWaitFailureSchema = z
+  .strictObject({
+    workflowId: IdentifierSchema,
+    runId: z.uuid(),
+    historySha256: Hash,
+    scheduledEventId: EventId,
+    failedEventId: EventId,
+    closedEventId: EventId,
+    requestId: z.uuid(),
+  })
+  .refine(
+    (proof) =>
+      beforeEvent(proof.scheduledEventId, proof.failedEventId) &&
+      beforeEvent(proof.failedEventId, proof.closedEventId),
+    "Approval failure evidence must be ordered in the original Workflow history",
+  );
 const StoredPlatformRecoveryPlanReceiptSchema = SavedPlanFieldsSchema.extend({
   schema: z.literal("delivery-tofu-recovery-plan/v1"),
   recoveryIntentId: IdentifierSchema,
@@ -32,6 +58,7 @@ export const RecordPlatformRecoveryPlanSchema = z
   .object({
     receipt: PlatformRecoveryPlanReceiptSchema,
     encryptedPlan: EncryptedTofuPlanSchema,
+    approvalWaitFailure: ApprovalWaitFailureSchema.optional(),
   })
   .strict();
 export type RecordPlatformRecoveryPlan = z.infer<
@@ -66,12 +93,15 @@ export const RequestPlatformRecoverySchema = z
     requestId: IdentifierSchema,
     expectedEnvironmentGeneration: Generation,
     reason: z.string().trim().min(20).max(4000),
+    failedApprovalProof: z.literal(true).optional(),
   })
   .strict();
 export type RequestPlatformRecovery = z.infer<
   typeof RequestPlatformRecoverySchema
 >;
 export const PlatformRecoveryIntentSchema = RecoveryIntentSchema.extend({
+  executionSource: PlatformRecoveryExecutionSourceSchema.optional(),
+  approvalWaitFailure: ApprovalWaitFailureSchema.optional(),
   nativeReceipts: z
     .array(PlatformRecoveryNativeReceiptSchema)
     .max(20)
@@ -103,6 +133,7 @@ export function platformRecoveryContextSchema<Detail extends z.ZodType>(
     deployment,
     expectedSettlements: PlatformSettlementFingerprintsSchema,
     canceledPlan: CanceledPlatformPlanSchema.optional(),
+    failedApprovalPlan: CanceledPlatformPlanSchema.optional(),
     priorDeployment: deployment.nullable(),
     recoveryHistory: z.array(PlatformRecoveryIntentSchema).default([]),
   });
@@ -147,6 +178,12 @@ export const CompletePlatformRecoverySchema = z
           observedTofuState: SavedPlanFieldsSchema.shape.state,
         })
         .strict(),
+      z.strictObject({
+        state: z.literal("failedApprovalPlan"),
+        fingerprint: Hash,
+        observedTofuState: SavedPlanFieldsSchema.shape.state,
+        approvalWaitFailure: ApprovalWaitFailureSchema,
+      }),
     ]),
     proofSummary: z.string().trim().min(20).max(4000),
   })

@@ -9,6 +9,7 @@ type PublishedArtifact = {
   uri: string;
   version: string;
   digest: string;
+  runtimeDigests?: string[];
 };
 
 /**

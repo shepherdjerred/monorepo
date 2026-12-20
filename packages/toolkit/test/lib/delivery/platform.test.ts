@@ -128,6 +128,81 @@ test("human recovery approval forwards only exact plan fingerprint and decision"
   expect(calls).toBe(1);
 });
 
+test.each([false, true])(
+  "platform recovery forwards failed approval evidence mode only when requested (%s)",
+  async (proof) => {
+    const input = {
+      requestId: "reviewed-recovery",
+      expectedEnvironmentGeneration: 8,
+      reason: "Independently prove the original operation outcome",
+      ...(proof ? { failedApprovalProof: true } : {}),
+    };
+    let calls = 0;
+    const client = createDeliveryClient({
+      baseUrl: "https://delivery.invalid",
+      fetch: async (url, init) => {
+        calls++;
+        expect(url instanceof Request ? url.url : url.toString()).toBe(
+          "https://delivery.invalid/api/v1/deployments/failed%2Fsource/platform-recovery",
+        );
+        expect(init?.method).toBe("POST");
+        expect(init?.body).toBe(JSON.stringify(input));
+        return Response.json(
+          PlatformRecoveryIntentSchema.parse({
+            id: input.requestId,
+            deploymentId: "failed/source",
+            requestedBy: "admin",
+            reason: input.reason,
+            expectedEnvironmentGeneration: input.expectedEnvironmentGeneration,
+            snapshotFingerprint: "b".repeat(64),
+            status: "pending",
+            workflowId: "delivery-platform-recovery/reviewed-recovery",
+            submittedAt: null,
+            message: null,
+            createdAt: new Date().toISOString(),
+            finishedAt: null,
+          }),
+        );
+      },
+    });
+    const options = parseDeployArgs([
+      "--machine",
+      "--request-id",
+      input.requestId,
+      "--expected-generation",
+      String(input.expectedEnvironmentGeneration),
+      "--reason",
+      input.reason,
+      ...(proof ? ["--failed-approval-proof"] : []),
+    ]).values;
+    const command = ["recover", "failed/source"];
+    validateDeployCommand("platform", command, options);
+    const result = await runDeployCommand(client, "platform", command, options);
+    expect(result.exitCode).toBe(0);
+    expect(calls).toBe(1);
+  },
+);
+
+test("failed approval proof requires an admin platform recovery command and exact generation", () => {
+  const options = parseDeployArgs([
+    "--failed-approval-proof",
+    "--reason",
+    "Independently prove the original operation outcome",
+  ]).values;
+  expect(() => validateDeployCommand("recover", ["failed"], options)).toThrow(
+    "requires deploy platform recover",
+  );
+  expect(() =>
+    validateDeployCommand("platform", ["recover", "failed"], options),
+  ).toThrow("--machine");
+  expect(() =>
+    validateDeployCommand("platform", ["recover", "failed"], {
+      ...options,
+      machine: true,
+    }),
+  ).toThrow();
+});
+
 test("platform request forwards only the reviewed exact saved plan identity and generation", async () => {
   const filePath = `/tmp/delivery-platform-${crypto.randomUUID()}.json`;
   const file = Bun.file(filePath);

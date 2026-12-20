@@ -17,6 +17,7 @@ export function parseDeployArgs(args: string[]) {
       reason: { type: "string" },
       "operation-id": { type: "string" },
       "plan-fingerprint": { type: "string" },
+      "failed-approval-proof": { type: "boolean" },
       decision: { type: "string" },
       timeout: { type: "string" },
       interval: { type: "string" },

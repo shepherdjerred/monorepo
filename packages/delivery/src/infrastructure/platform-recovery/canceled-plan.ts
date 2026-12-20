@@ -29,7 +29,9 @@ function matchesFrozenPlan(
   );
 }
 
-function stalledAtUnapprovedPlan(stages: { key: string; status: string }[]) {
+export function stalledAtUnapprovedPlan(
+  stages: { key: string; status: string }[],
+) {
   return (
     !stages.some(
       ({ key }) => key === PLAN_APPROVAL_STAGE_KEY || key.endsWith("apply"),
@@ -41,7 +43,7 @@ function stalledAtUnapprovedPlan(stages: { key: string; status: string }[]) {
   );
 }
 
-function recoveryWasReadOnly(
+export function recoveryWasReadOnly(
   history: Parameters<typeof intentDetail>[0][],
   intents: ReturnType<typeof platformIntentView>[],
 ) {
@@ -55,7 +57,7 @@ function recoveryWasReadOnly(
   );
 }
 
-async function verifiedOriginalPlan(
+export async function verifiedOriginalPlan(
   tx: Transaction,
   row: {
     id: string;
@@ -149,7 +151,7 @@ export async function requireRecoveryPlanCanApply(
     );
 }
 
-function requireExactPlanJobs(
+export function requireExactPlanJobs(
   original: TofuPlanReceipt["nativeJob"],
   proof: TofuPlanReceipt["nativeJob"],
   history: ReturnType<typeof platformIntentView>[],

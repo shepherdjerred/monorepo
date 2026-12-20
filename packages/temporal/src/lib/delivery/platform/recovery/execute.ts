@@ -13,6 +13,10 @@ import type { runDeliveryJob } from "#lib/delivery/job.ts";
 import { modelRecipe } from "#lib/delivery/model/recipe.ts";
 import type { DeliveryJobReceipt } from "#shared/delivery-job.ts";
 import {
+  requireFailedApprovalPlan,
+  type ApprovalWaitFailure,
+} from "./approval-wait.ts";
+import {
   isUnappliedModelTofuDeployment,
   matchesCompletedPlatformJob,
   recoveryExecutionJob,
@@ -33,6 +37,11 @@ export type PlatformRecoveryExecutor = {
   nativeJobs: (
     context: PlatformRecoveryContext,
   ) => Promise<CompletePlatformRecovery["nativeJobs"]>;
+  approvalWaitFailure?: (
+    id: string,
+    runId: string,
+  ) => Promise<ApprovalWaitFailure>;
+  verifyExecutorSource?: (sourceRevision: string) => Promise<void>;
 };
 
 async function settleUnappliedModelTofu(
@@ -103,7 +112,7 @@ async function runNativeRecovery(
   );
   if (runId !== undefined && workflow.runId !== runId)
     throw new Error(
-      "Canceled plan's exact source Workflow run is not proved closed",
+      "Original plan's exact source Workflow run is not proved closed",
     );
   await effects.nativeJobs(
     priorIndex < 0
@@ -161,37 +170,95 @@ function requireFreshObservation(observedAt: string) {
     );
 }
 
-/** The frozen Job's existing read-only plan action independently observes native state. */
-async function settleCanceledModelTofu(
+async function beginFailedApprovalProof(
+  context: PlatformRecoveryContext,
+  effects: PlatformRecoveryExecutor,
+) {
+  if (context.failedApprovalPlan === undefined) return;
+  const candidate = requireFailedApprovalPlan(context);
+  const readFailure = effects.approvalWaitFailure;
+  if (readFailure === undefined || effects.verifyExecutorSource === undefined)
+    throw new Error(
+      "Failed approval recovery requires the pinned operator checkout",
+    );
+  await effects.verifyExecutorSource(candidate.executionSource.sourceRevision);
+  const read = async () =>
+    await readFailure(candidate.deploymentId, candidate.runId);
+  return { candidate, read, initial: await read() };
+}
+
+async function recheckFailedApprovalProof(
+  current: PlatformRecoveryContext,
+  proof: NonNullable<Awaited<ReturnType<typeof beginFailedApprovalProof>>>,
+) {
+  if (
+    canonicalJson(requireFailedApprovalPlan(current)) !==
+      canonicalJson(proof.candidate) ||
+    canonicalJson(current.intent.approvalWaitFailure ?? null) !==
+      canonicalJson(proof.initial) ||
+    canonicalJson(await proof.read()) !== canonicalJson(proof.initial)
+  )
+    throw new Error(
+      "Approval-wait proof or pinned executor changed during inspection",
+    );
+}
+
+function requirePlanReadBoundary(
+  context: PlatformRecoveryContext,
+  action: RecoveryAction,
+) {
+  if (action !== "inspect")
+    throw new Error(
+      "Unapplied saved plans only support independent inspection",
+    );
+  const candidate = context.failedApprovalPlan ?? context.canceledPlan;
+  if (
+    candidate === undefined ||
+    [context.intent, ...context.recoveryHistory].some((intent) =>
+      intent.nativeReceipts.some((entry) => entry.action === "apply"),
+    )
+  )
+    throw new Error("Unapplied saved-plan inspection cannot exclude an apply");
+  return candidate;
+}
+
+function requireMatchingPlanObservation(
+  observed: RecordPlatformRecoveryPlan,
+  original: NonNullable<PlatformRecoveryContext["canceledPlan"]>,
+  failure: ApprovalWaitFailure | undefined,
+) {
+  requireFreshObservation(observed.receipt.createdAt);
+  if (canonicalJson(observed.receipt.state) !== canonicalJson(original.state))
+    throw new Error(
+      "OpenTofu lineage or serial changed since the original plan",
+    );
+  if (
+    canonicalJson(observed.approvalWaitFailure ?? null) !==
+    canonicalJson(failure ?? null)
+  )
+    throw new Error(
+      "Native Job did not independently prove the exact approval failure",
+    );
+}
+
+/** A native read-only plan independently observes state without authorizing apply. */
+async function settleUnappliedSavedPlan(
   base: string,
   action: RecoveryAction,
   context: PlatformRecoveryContext,
   effects: PlatformRecoveryExecutor,
 ) {
-  if (action !== "inspect")
-    throw new Error("Canceled saved plans only support independent inspection");
+  const candidate = requirePlanReadBoundary(context, action);
   const { id, workflowRunId } = context.deployment.deployment;
   const runId = z.uuid().parse(workflowRunId);
-  const canceled = context.canceledPlan;
-  if (
-    canceled === undefined ||
-    [context.intent, ...context.recoveryHistory].some((intent) =>
-      intent.nativeReceipts.some((entry) => entry.action === "apply"),
-    )
-  )
-    throw new Error("Canceled saved-plan inspection cannot exclude an apply");
+  const failed = await beginFailedApprovalProof(context, effects);
+  const before = failed?.initial;
   const { result, native } = await runNativeRecovery(base, context, effects, {
     action: "plan",
     runId,
   });
   const observation = RecordPlatformRecoveryPlanSchema.parse(result);
-  requireFreshObservation(observation.receipt.createdAt);
-  if (
-    canonicalJson(observation.receipt.state) !== canonicalJson(canceled.state)
-  )
-    throw new Error(
-      "OpenTofu lineage or serial changed since the canceled plan",
-    );
+  requireMatchingPlanObservation(observation, candidate, before);
   const saved = await recordRecoveryPlan(
     base,
     context.intent.id,
@@ -200,13 +267,13 @@ async function settleCanceledModelTofu(
   );
   const current = await deliveryRequest(base, PlatformRecoveryContextSchema);
   if (
-    current.canceledPlan?.fingerprint !== canceled.fingerprint ||
+    (current.failedApprovalPlan ?? current.canceledPlan)?.fingerprint !==
+      candidate.fingerprint ||
     current.deployment.deployment.workflowRunId !== runId ||
     canonicalJson(current.intent.planReceipt) !== canonicalJson(saved)
   )
-    throw new Error(
-      "Canceled saved-plan recovery evidence changed during inspection",
-    );
+    throw new Error("Saved-plan recovery evidence changed during inspection");
+  if (failed !== undefined) await recheckFailedApprovalProof(current, failed);
   const sourceWorkflow = await effects.closedWorkflow(id, runId);
   const nativeJobs = await effects.nativeJobs(current);
   if (
@@ -215,9 +282,12 @@ async function settleCanceledModelTofu(
     throw new Error(
       "Remote state receipt lacks its exact completed native Job",
     );
-  if (sourceWorkflow.runId !== runId)
+  if (
+    sourceWorkflow.runId !== runId ||
+    (failed !== undefined && sourceWorkflow.status !== "FAILED")
+  )
     throw new Error(
-      "Canceled plan's exact source Workflow run is not proved closed",
+      "Original plan's exact source Workflow run is not proved closed",
     );
   requireFreshObservation(saved.createdAt);
   const proof = CompletePlatformRecoverySchema.parse({
@@ -226,12 +296,20 @@ async function settleCanceledModelTofu(
     observedAt: saved.createdAt,
     sourceWorkflow,
     nativeJobs,
-    settlement: {
-      state: "canceledPlan",
-      fingerprint: canceled.fingerprint,
-      observedTofuState: saved.state,
-    },
-    proofSummary: `Independent read-only OpenTofu ${saved.stack} plan verified unchanged native lineage and serial ${String(saved.state.serial)} against the unapproved canceled plan`,
+    settlement:
+      before === undefined
+        ? {
+            state: "canceledPlan",
+            fingerprint: candidate.fingerprint,
+            observedTofuState: saved.state,
+          }
+        : {
+            state: "failedApprovalPlan",
+            fingerprint: candidate.fingerprint,
+            observedTofuState: saved.state,
+            approvalWaitFailure: before,
+          },
+    proofSummary: `Independent read-only OpenTofu ${saved.stack} plan verified unchanged native lineage and serial ${String(saved.state.serial)} against the unapproved original plan`,
   });
   await deliveryRequest(`${base}/complete`, z.unknown(), proof);
   return {
@@ -250,8 +328,18 @@ export async function executePlatformRecoveryAction(
   const context = await deliveryRequest(base, PlatformRecoveryContextSchema);
   if (context.intent.status !== "pending")
     throw new Error("Recovery intent is not pending");
-  if (context.canceledPlan !== undefined)
-    return await settleCanceledModelTofu(base, action, context, effects);
+  if (
+    context.intent.executionSource !== undefined &&
+    context.failedApprovalPlan === undefined
+  )
+    throw new Error(
+      "Pinned recovery executor lacks its failed approval-wait target",
+    );
+  if (
+    context.canceledPlan !== undefined ||
+    context.failedApprovalPlan !== undefined
+  )
+    return await settleUnappliedSavedPlan(base, action, context, effects);
   if (
     context.expectedSettlements.readonly !== undefined &&
     isUnappliedModelTofuDeployment(context.deployment)

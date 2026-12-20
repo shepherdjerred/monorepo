@@ -140,6 +140,7 @@ async function specializedIntent(
     requestId: string;
     expectedEnvironmentGeneration: number;
     reason: string;
+    failedApprovalProof?: true;
   },
   actor: Principal,
 ): Promise<string> {
@@ -202,10 +203,21 @@ export async function requestRecoveryIntent(
       "INVALID",
       `A ${kind} recovery intent names no sub-step`,
     );
+  if (
+    input.failedApprovalProof === true &&
+    (kind !== "platform" || input.expectedKind !== "platform")
+  )
+    throw new DeliveryError(
+      "INVALID",
+      "Failed approval proof requires explicit platform recovery",
+    );
   const specialized = {
     requestId: input.requestId,
     expectedEnvironmentGeneration: input.expectedGeneration,
     reason: input.reason,
+    ...(input.failedApprovalProof === true
+      ? { failedApprovalProof: true as const }
+      : {}),
   };
   const intentId =
     kind === "argo"

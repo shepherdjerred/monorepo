@@ -38,6 +38,7 @@ import {
   tofuStackOptions,
 } from "#lib/delivery/platform/tofu-input.ts";
 import type { DeliveryJobReceipt } from "#shared/delivery-job.ts";
+import type { ApprovalWaitFailure } from "./approval-wait.ts";
 import {
   isUnappliedModelTofuDeployment,
   type RecoveryAction,
@@ -78,6 +79,7 @@ type Inputs = {
   native: DeliveryJobReceipt;
   fence: () => Promise<void>;
   original?: boolean;
+  approvalWaitFailure?: ApprovalWaitFailure;
 };
 function targetChanged(
   exitCode: number,
@@ -148,6 +150,8 @@ async function saveRecoveryPlan(
     throw new Error("Recovery saved plan exceeds its private byte bound");
   const bytes = new Uint8Array(await file.arrayBuffer());
   const createdAt = new Date();
+  const state = await tofu.state();
+  requireExactApprovalWaitState(input, state);
   const receipt = PlatformRecoveryPlanReceiptSchema.parse({
     schema: "delivery-tofu-recovery-plan/v1",
     recoveryIntentId: input.intentId,
@@ -157,15 +161,21 @@ async function saveRecoveryPlan(
     createdAt: createdAt.toISOString(),
     expiresAt: new Date(createdAt.getTime() + 24 * 60 * 60_000).toISOString(),
     planDigest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
-    state: await tofu.state(),
+    state,
     changes,
     nativeJob: input.native,
   });
-  return encryptRecoveryPlan(
+  const record = encryptRecoveryPlan(
     receipt,
     bytes,
     z.string().parse(Bun.env["DELIVERY_PLAN_ENCRYPTION_PASSPHRASE"]),
   );
+  return input.approvalWaitFailure === undefined
+    ? record
+    : RecordPlatformRecoveryPlanSchema.parse({
+        ...record,
+        approvalWaitFailure: input.approvalWaitFailure,
+      });
 }
 
 async function inspectOriginalTarget(
@@ -270,9 +280,21 @@ export async function runTofuRecovery(
   context: PlatformRecoveryContext,
   action: RecoveryAction,
   native: DeliveryJobReceipt,
-  fence: () => Promise<void>,
+  runtime: {
+    fence: () => Promise<void>;
+    approvalWaitFailure?: ApprovalWaitFailure;
+  },
 ) {
+  const { approvalWaitFailure, fence } = runtime;
   const { target, options } = await recoverySource(context);
+  if (
+    approvalWaitFailure !== undefined &&
+    (context.failedApprovalPlan === undefined ||
+      target.plan?.planDigest !== context.failedApprovalPlan.planDigest ||
+      canonicalJson(target.plan.state) !==
+        canonicalJson(context.failedApprovalPlan.state))
+  )
+    throw new Error("Native plan lost the original failed approval receipt");
   return await withDeliveryTofuStack(
     target.stack,
     async (tofu) =>
@@ -283,6 +305,7 @@ export async function runTofuRecovery(
           native,
           fence,
           original: context.expectedSettlements.original !== undefined,
+          ...(approvalWaitFailure === undefined ? {} : { approvalWaitFailure }),
         },
         action,
         tofu,
@@ -307,14 +330,35 @@ function requireSavedPlanLineage(
     );
 }
 
+function requireExactApprovalWaitState(
+  input: Inputs,
+  state: Awaited<ReturnType<DeliveryTofuContext["state"]>>,
+) {
+  if (
+    input.approvalWaitFailure !== undefined &&
+    (input.target.plan === null ||
+      canonicalJson(input.target.plan.state) !== canonicalJson(state))
+  )
+    throw new Error("OpenTofu state differs from the unapproved saved plan");
+}
+
+function requireReadOnlyApprovalAction(input: Inputs, action: RecoveryAction) {
+  if (action !== "plan" && input.approvalWaitFailure !== undefined)
+    throw new Error(
+      "Failed approval-wait recovery only supports a read-only plan",
+    );
+}
+
 /** Injection boundary verifies actual plan bytes and provider commands without live providers. */
 export async function runTofuRecoveryInWorkspace(
   input: Inputs,
   action: RecoveryAction,
   tofu: DeliveryTofuContext,
 ) {
+  requireReadOnlyApprovalAction(input, action);
   const { target } = input;
   const before = await tofu.state();
+  requireExactApprovalWaitState(input, before);
   requireSavedPlanLineage(target, before);
   const planPath = path.join(tofu.workspace, "recovery.tfplan");
   if (action === "apply") {

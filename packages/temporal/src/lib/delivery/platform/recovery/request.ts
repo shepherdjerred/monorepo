@@ -63,6 +63,25 @@ function jobInput(
   });
 }
 
+function pinnedExecutorRevision(
+  context: PlatformRecoveryContext,
+  model: ReturnType<typeof modelRecipe>,
+  input: { intent: PlatformRecoveryIntent; action: RecoveryAction },
+) {
+  const executor = input.intent.executionSource;
+  if (executor === undefined) return;
+  if (
+    input.action !== "plan" ||
+    model?.kind !== "tofu" ||
+    model.stack !== "discord" ||
+    context.deployment.deployment.platformSnapshot !== null
+  )
+    throw new Error(
+      "Pinned recovery executor only supports a read-only Discord plan",
+    );
+  return executor.sourceRevision;
+}
+
 /** No provider values, encrypted plans, caller-selected commands or mutable context enter a Pod spec. */
 export function recoveryExecutionJob(
   context: PlatformRecoveryContext,
@@ -79,6 +98,7 @@ export function recoveryExecutionJob(
     recipe: "platform-recovery" as const,
   };
   const model = modelRecipe(detail);
+  const revision = pinnedExecutorRevision(context, model, input);
   // A model tofu recipe runs with the runner its admission froze, from the
   // stack archive its selection froze, as its own steps did.
   if (model?.kind === "tofu" && detail.deployment.platformSnapshot === null) {
@@ -86,7 +106,7 @@ export function recoveryExecutionJob(
     return {
       ...job,
       runnerImage: frozenRunnerImage(detail, model.runner),
-      sourceRevision: source.sourceRevision,
+      sourceRevision: revision ?? source.sourceRevision,
       input: jobInput(input, {
         target: "tofu",
         stack: model.stack,

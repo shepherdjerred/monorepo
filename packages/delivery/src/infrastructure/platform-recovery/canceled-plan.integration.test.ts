@@ -2,70 +2,17 @@ import { expect, test } from "vitest";
 import { useDeliveryFixture } from "#testing/delivery-fixture.ts";
 import { testExecutor, testOperator } from "#testing/seed.ts";
 import {
-  requestStackDeployment,
-  savedStackPlan,
+  quarantineSavedStackPlan,
   stackPlanJob,
-  startStackPlan,
 } from "#testing/tofu-stack-fixture.ts";
 
 const context = useDeliveryFixture();
 
 async function quarantineCanceledPlan(approved = false) {
-  const { deployment, buildId } = await requestStackDeployment(context, {
-    stack: "anthropic",
-  });
-  const executor = {
-    workflowId: `delivery/${deployment.id}`,
-    workflowRunId: crypto.randomUUID(),
-  };
-  await startStackPlan(context, deployment.id, executor);
-  const original = savedStackPlan(deployment.id, buildId, "anthropic");
-  await context.delivery.recordTofuPlan(original, testExecutor);
-  await context.delivery.stage(
-    deployment.id,
-    {
-      key: "step-plan",
-      status: "succeeded",
-      operationId: stackPlanJob.name,
-      message: JSON.stringify(original.receipt.nativeJob),
-      evidence: [],
-      executor,
-    },
-    testExecutor,
-  );
-  await context.delivery.stage(
-    deployment.id,
-    {
-      key: "step-approve",
-      status: "running",
-      operationId: original.receipt.planDigest,
-      message: "Waiting for a human decision",
-      evidence: [],
-      executor,
-    },
-    testExecutor,
-  );
-  if (approved)
-    await context.delivery.approveTofuPlan(
-      deployment.id,
-      {
-        decision: "approved",
-        planDigest: original.receipt.planDigest,
-        reason: "Approval before the executor was canceled",
-      },
-      testOperator,
-    );
-  await context.delivery.cancel(deployment.id, testOperator);
-  await context.delivery.finish(
-    deployment.id,
-    {
-      status: "canceled",
-      message: "Executor canceled with its saved plan",
-      recoveryRequired: true,
-      evidence: [],
-      executor,
-    },
-    testExecutor,
+  const { deployment, executor, original } = await quarantineSavedStackPlan(
+    context,
+    "canceled",
+    approved,
   );
   const detail = await context.delivery.detail(deployment.id);
   const intent = await context.delivery.requestRecoveryIntent(

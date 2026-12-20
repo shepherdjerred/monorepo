@@ -23,6 +23,7 @@ import {
   canceledPlatformPlan,
   requireRecoveryPlanCanApply,
 } from "./canceled-plan.ts";
+import { verifyFailedApprovalPlanReceipt } from "./failed-approval-plan.ts";
 
 export async function recordPlatformRecoveryNative(
   this: DeliveryContext,
@@ -33,6 +34,11 @@ export async function recordPlatformRecoveryNative(
   const input = PlatformRecoveryNativeReceiptSchema.parse(raw);
   return this.database.$transaction(async (tx) => {
     const { intent, row, stored } = await pendingRecovery(tx, id);
+    if (intent.executionSource !== undefined && input.action !== "plan")
+      throw new DeliveryError(
+        "FORBIDDEN",
+        "Failed approval recovery can checkpoint only its proof plan",
+      );
     if (input.action === "apply" && row.status === "canceled")
       await requireRecoveryPlanCanApply(tx, row.id, stored);
     if (input.receipt.requestId !== id)
@@ -77,6 +83,7 @@ export async function recordPlatformRecoveryPlan(
   const input = RecordPlatformRecoveryPlanSchema.parse(raw);
   return this.database.$transaction(async (tx) => {
     const { intent, row } = await pendingRecovery(tx, id);
+    await verifyFailedApprovalPlanReceipt(tx, intent, input);
     const digest = fingerprint(input);
     if (intent.planFingerprint !== null) {
       if (intent.planFingerprint !== digest)
@@ -125,6 +132,9 @@ export async function recordPlatformRecoveryPlan(
       planReceipt: receipt,
       encryptedPlan: input.encryptedPlan,
       planFingerprint: digest,
+      ...(input.approvalWaitFailure === undefined
+        ? {}
+        : { approvalWaitFailure: input.approvalWaitFailure }),
       ...(canceledPlan === undefined ? {} : { canceledPlanProof: true }),
     });
     await audit(tx, actor, {
@@ -146,6 +156,7 @@ export async function platformRecoveryPlan(
   return RecordPlatformRecoveryPlanSchema.parse({
     receipt: detail["planReceipt"],
     encryptedPlan: detail["encryptedPlan"],
+    approvalWaitFailure: detail["approvalWaitFailure"],
   });
 }
 export async function approvePlatformRecoveryPlan(
@@ -158,6 +169,11 @@ export async function approvePlatformRecoveryPlan(
   return this.database.$transaction(async (tx) => {
     const { intent, row, stored } = await pendingRecovery(tx, id),
       source = await recoveryTofuSource(tx, row);
+    if (intent.executionSource !== undefined)
+      throw new DeliveryError(
+        "FORBIDDEN",
+        "Failed approval recovery proof cannot be approved for apply",
+      );
     if (row.status === "canceled")
       await requireRecoveryPlanCanApply(tx, row.id, stored);
     if (

@@ -169,6 +169,7 @@ export const RecoveryIntentRequestSchema = z.strictObject({
    * another kind, the request is refused and no intent is opened.
    */
   expectedKind: RecoveryIntentKindSchema.optional(),
+  failedApprovalProof: z.literal(true).optional(),
 });
 export type RecoveryIntentRequest = z.infer<typeof RecoveryIntentRequestSchema>;
 

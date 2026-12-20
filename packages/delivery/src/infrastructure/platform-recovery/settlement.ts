@@ -22,6 +22,10 @@ import {
   verifyCanceledPlanSettlement,
 } from "./canceled-plan.ts";
 import {
+  requireUnpinnedRecoveryApply,
+  verifyFailedApprovalPlanSettlement,
+} from "./failed-approval-plan.ts";
+import {
   findIntent,
   intentDetail,
   updateIntentDetail,
@@ -63,6 +67,11 @@ async function freshOwnershipProof(
     kind: "machine",
     scopes: ["read"],
   });
+  if (admitting && context.intent.executionSource !== undefined)
+    throw new DeliveryError(
+      "FORBIDDEN",
+      "Failed approval recovery proof cannot authorize apply",
+    );
   if (
     input.expectedEnvironmentGeneration !==
       context.intent.expectedEnvironmentGeneration ||
@@ -139,6 +148,7 @@ export async function admitPlatformRecoveryApply(
     const source = await recoveryTofuSource(tx, row);
     if (row.status === "canceled")
       await requireRecoveryPlanCanApply(tx, row.id, stored);
+    requireUnpinnedRecoveryApply(intent);
     if (source !== null) {
       if (
         intent.planReceipt === null ||
@@ -207,12 +217,10 @@ export async function completePlatformRecovery(
     return platformIntentView(existing);
   }
   const context = await freshOwnershipProof(this, input, id);
-  const expected =
-    input.settlement.state === "canceledPlan"
-      ? context.canceledPlan?.fingerprint
-      : platformSettlements(context.deployment, context.priorDeployment)[
-          input.settlement.state
-        ];
+  const expected = recoverySettlementFingerprint(
+    context,
+    input.settlement.state,
+  );
   if (expected === undefined || expected !== input.settlement.fingerprint)
     throw new DeliveryError(
       "CONFLICT",
@@ -229,6 +237,7 @@ export async function completePlatformRecovery(
         "Recovery native checkpoints changed after inspection",
       );
     await verifyCanceledPlanSettlement(tx, row.id, stored, input);
+    await verifyFailedApprovalPlanSettlement(tx, intent, stored, input);
     await settleRecoveryTarget(tx, {
       deploymentId: row.id,
       environmentId: env.id,
@@ -251,6 +260,18 @@ export async function completePlatformRecovery(
     });
     return platformIntentView(result);
   });
+}
+
+function recoverySettlementFingerprint(
+  context: Awaited<ReturnType<typeof platformRecovery>>,
+  state: CompletePlatformRecovery["settlement"]["state"],
+) {
+  if (state === "canceledPlan") return context.canceledPlan?.fingerprint;
+  if (state === "failedApprovalPlan")
+    return context.failedApprovalPlan?.fingerprint;
+  return platformSettlements(context.deployment, context.priorDeployment)[
+    state
+  ];
 }
 export async function failPlatformRecovery(
   this: DeliveryContext,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import path from "node:path";
 import { resolveCredentials } from "@shepherdjerred/toolkit/lib/credentials.ts";
 import { deliveryUrl } from "@shepherdjerred/toolkit/lib/delivery/client.ts";
 import {
@@ -12,6 +13,7 @@ import {
   closedPlatformWorkflow,
   provePlatformNativeJobs,
 } from "#lib/delivery/platform/recovery/native-proof.ts";
+import { readApprovalWaitFailure } from "#lib/delivery/platform/recovery/approval-wait.ts";
 import { recoveryJobReader } from "#lib/delivery/workers/worker-recovery-jobs.ts";
 import { redactSecrets } from "#shared/redact.ts";
 import { openOperatorRecovery } from "./temporal-operator-credentials.ts";
@@ -49,6 +51,20 @@ export function formatPlatformRecoveryFailure(
   return `Independent platform recovery failed${suffix}; original result and quarantine remain unchanged. Inspect the exact intent and native receipts before retrying.`;
 }
 
+async function verifyExecutorSource(sourceRevision: string): Promise<void> {
+  const root = path.resolve(import.meta.dirname, "../../../..");
+  const [head, status] = await Promise.all([
+    Bun.$`git -C ${root} rev-parse HEAD`.quiet().text(),
+    Bun.$`git -C ${root} status --porcelain --untracked-files=no`
+      .quiet()
+      .text(),
+  ]);
+  if (head.trim() !== sourceRevision || status.trim() !== "")
+    throw new Error(
+      "The operator checkout must match the clean qualified recovery revision",
+    );
+}
+
 /** The same fixed native recipes work during a Delivery worker outage; no arbitrary source/stack/command input exists. */
 async function main() {
   const flags = parseFlagArguments(
@@ -79,6 +95,9 @@ async function main() {
         }),
       closedWorkflow: async (deploymentId, runId) =>
         await closedPlatformWorkflow(connection, deploymentId, runId),
+      approvalWaitFailure: async (deploymentId, runId) =>
+        await readApprovalWaitFailure(connection, deploymentId, runId),
+      verifyExecutorSource,
       nativeJobs: async (requested) =>
         await provePlatformNativeJobs(
           requested,

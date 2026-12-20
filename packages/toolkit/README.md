@@ -97,6 +97,13 @@ bounded independent runner inspects the native targets. A partial OpenTofu
 recovery records an encrypted saved plan; the human approval above binds its
 public fingerprint and never accepts replacement bytes. Routine stack policies
 remain automatic. `recovery-approve` rejects `--machine`, including admin tokens.
+If a Discord OpenTofu Workflow failed while awaiting approval, add
+`--failed-approval-proof` to `platform recover` with the reviewed deployment ID
+and exact generation. This requests independent proof of the terminal failure,
+absence of approval or apply, and unchanged OpenTofu state before releasing
+the environment for a fresh deployment. It pins the currently accepted
+`temporal-workers/prod` revision. Request the intent after a worker revision
+that implements this proof has been accepted.
 Control-plane upgrade requests are admin-only and always target the separately
 owned `delivery-control-plane/prod` environment.
 

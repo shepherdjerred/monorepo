@@ -3,6 +3,7 @@ import {
   PlatformRecoveryContextSchema,
   RecordPlatformRecoveryPlanSchema,
   TofuPlanReceiptSchema,
+  type CompletePlatformRecovery,
 } from "@shepherdjerred/delivery/contract";
 import {
   V1JobCondition,
@@ -54,6 +55,22 @@ const runId = "11111111-1111-4111-8111-111111111111";
 const planUid = "22222222-2222-4222-8222-222222222222";
 const readerUid = "33333333-3333-4333-8333-333333333333";
 const applyUid = "44444444-4444-4444-8444-444444444444";
+const approvalWaitFailure = {
+  workflowId: "delivery/deployment/1",
+  runId,
+  historySha256: "b".repeat(64),
+  scheduledEventId: "7264",
+  failedEventId: "7266",
+  closedEventId: "7276",
+  requestId: "3ca12bfc-3f53-47f7-a12f-cb88ca99d17f",
+};
+const executionSource = {
+  artifactId: "image/artifact/1",
+  buildId: "build/executor",
+  sourceRevision: "e".repeat(40),
+  imageDigest: `sha256:${"f".repeat(64)}`,
+  acceptedDeploymentId: "deployment/executor",
+};
 
 function nativeJob(request: DeliveryJobRequest, uid: string) {
   const manifest = deliveryJobManifest(request);
@@ -76,10 +93,26 @@ function nativeJob(request: DeliveryJobRequest, uid: string) {
   return { manifest, receipt };
 }
 
-function canceledPlanFixture() {
-  const value = detail(tofuRecipe, tofuArchive, [
-    { key: "step-plan", status: "succeeded" },
-  ]);
+function canceledPlanFixture(failedApproval = false) {
+  const value = detail(
+    failedApproval
+      ? {
+          ...tofuRecipe,
+          stack: "discord",
+          steps: tofuRecipe.steps.map((step) => ({
+            ...step,
+            instance: "stack:discord",
+          })),
+        }
+      : tofuRecipe,
+    tofuArchive,
+    [
+      { key: "step-plan", status: "succeeded" },
+      ...(failedApproval
+        ? [{ key: "step-approve", status: "running" as const }]
+        : []),
+    ],
+  );
   const recipe = requireModelRecipe(value);
   if (recipe.kind !== "tofu") throw new Error("Expected a tofu recipe");
   const plan = nativeJob(
@@ -93,7 +126,11 @@ function canceledPlanFixture() {
   );
   const saved = {
     ...savedTofuPlan,
-    receipt: { ...savedTofuPlan.receipt, nativeJob: plan.receipt },
+    receipt: {
+      ...savedTofuPlan.receipt,
+      nativeJob: plan.receipt,
+      ...(failedApproval ? { stack: "discord" as const } : {}),
+    },
   };
   const apply = nativeJob(
     modelTofuJobRequest(value, {
@@ -104,6 +141,11 @@ function canceledPlanFixture() {
     }),
     applyUid,
   );
+  const candidate = {
+    fingerprint: "c".repeat(64),
+    planDigest: saved.receipt.planDigest,
+    state: saved.receipt.state,
+  };
   const context = PlatformRecoveryContextSchema.parse({
     intent: {
       id: "recovery/1",
@@ -118,28 +160,31 @@ function canceledPlanFixture() {
       message: null,
       createdAt: timestamp,
       finishedAt: null,
+      ...(failedApproval ? { executionSource } : {}),
     },
     deployment: {
       ...value,
       deployment: {
         ...value.deployment,
-        status: "canceled",
+        status: failedApproval ? "failed" : "canceled",
         workflowRunId: runId,
       },
-      stages: value.stages.map((stage) => ({
-        ...stage,
-        operationId: plan.receipt.name,
-        message: JSON.stringify(plan.receipt),
-      })),
+      stages: value.stages.map((stage) =>
+        stage.key === "step-plan"
+          ? {
+              ...stage,
+              operationId: plan.receipt.name,
+              message: JSON.stringify(plan.receipt),
+            }
+          : stage,
+      ),
     },
     priorDeployment: null,
     recoveryHistory: [],
     expectedSettlements: { desired: "b".repeat(64) },
-    canceledPlan: {
-      fingerprint: "c".repeat(64),
-      planDigest: saved.receipt.planDigest,
-      state: saved.receipt.state,
-    },
+    ...(failedApproval
+      ? { failedApprovalPlan: candidate }
+      : { canceledPlan: candidate }),
   });
   const request = recoveryExecutionJob(context, {
     intent: context.intent,
@@ -162,6 +207,7 @@ function canceledPlanFixture() {
       state: saved.receipt.state,
     },
     encryptedPlan: saved.encryptedPlan,
+    ...(failedApproval ? { approvalWaitFailure } : {}),
   });
   api.responses.set(base, context);
   api.responses.set("platform/plans/deployment%2F1", saved);
@@ -178,13 +224,24 @@ function canceledPlanFixture() {
         { action: "plan", receipt: stateReader.receipt },
       ];
       context.intent.planReceipt = observation.receipt;
+      if (observation.approvalWaitFailure !== undefined)
+        context.intent.approvalWaitFailure = observation.approvalWaitFailure;
       return observation;
     },
   );
-  const closedWorkflow = vi.fn(async (id: string, requestedRunId?: string) => {
-    expect(requestedRunId).toBe(runId);
-    return { workflowId: `delivery/${id}`, runId, status: "CANCELED" as const };
-  });
+  const closedWorkflow = vi.fn(
+    async (
+      id: string,
+      requestedRunId?: string,
+    ): Promise<CompletePlatformRecovery["sourceWorkflow"]> => {
+      expect(requestedRunId).toBe(runId);
+      return {
+        workflowId: `delivery/${id}`,
+        runId,
+        status: failedApproval ? "FAILED" : "CANCELED",
+      };
+    },
+  );
   const reader = {
     job: async (name: string) => {
       const job = jobs.get(name);
@@ -201,6 +258,7 @@ function canceledPlanFixture() {
     apply,
     jobs,
     stateReader,
+    request,
     runJob,
     closedWorkflow,
     effects: {
@@ -320,5 +378,84 @@ describe("pre-approval canceled model OpenTofu recovery", () => {
       executePlatformRecoveryAction("recovery/1", "inspect", fixture.effects),
     ).rejects.toThrow("inspection expired");
     expect(api.requests.map(({ route }) => route)).toEqual([`${base}/native`]);
+  });
+});
+
+describe("failed approval-wait Discord recovery", () => {
+  it("pins the read-only executor while preserving the original archive and native receipt", async () => {
+    const fixture = canceledPlanFixture(true);
+    const readFailure = vi.fn(async () => approvalWaitFailure);
+    const verifyExecutorSource = vi.fn().mockResolvedValue(undefined);
+    const { executionSource: _pin, ...historicalIntent } =
+      fixture.context.intent;
+    const historical = recoveryExecutionJob(fixture.context, {
+      intent: historicalIntent,
+      action: "plan",
+      attempt: 1,
+    });
+    expect(fixture.request).toEqual({
+      ...historical,
+      sourceRevision: executionSource.sourceRevision,
+    });
+    expect(historical.sourceRevision).toBe(
+      fixture.observation.receipt.sourceRevision,
+    );
+    expect(
+      await executePlatformRecoveryAction("recovery/1", "inspect", {
+        ...fixture.effects,
+        approvalWaitFailure: readFailure,
+        verifyExecutorSource,
+      }),
+    ).toEqual({ status: "settled", originalDeploymentResult: "unchanged" });
+    expect(verifyExecutorSource).toHaveBeenCalledWith(
+      executionSource.sourceRevision,
+    );
+    expect(readFailure).toHaveBeenCalledTimes(2);
+    expect(api.requests.map(({ route }) => route)).toEqual([
+      `${base}/native`,
+      `${base}/plan`,
+      `${base}/complete`,
+    ]);
+    expect(api.requests.at(-1)?.body).toMatchObject({
+      sourceWorkflow: { status: "FAILED", runId },
+      nativeJobs: [
+        { uid: planUid, status: "Complete" },
+        { uid: readerUid, status: "Complete" },
+      ],
+      settlement: {
+        state: "failedApprovalPlan",
+        fingerprint: "c".repeat(64),
+        observedTofuState: fixture.observation.receipt.state,
+        approvalWaitFailure,
+      },
+    });
+  });
+
+  it("refuses apply, an unqualified executor, and changed native failure proof", async () => {
+    const fixture = canceledPlanFixture(true);
+    const readFailure = vi.fn(async () => approvalWaitFailure);
+    await expect(
+      executePlatformRecoveryAction("recovery/1", "apply", fixture.effects),
+    ).rejects.toThrow("only support independent inspection");
+    await expect(
+      executePlatformRecoveryAction("recovery/1", "inspect", fixture.effects),
+    ).rejects.toThrow("pinned operator checkout");
+    expect(fixture.runJob).not.toHaveBeenCalled();
+    readFailure
+      .mockResolvedValueOnce(approvalWaitFailure)
+      .mockResolvedValueOnce({
+        ...approvalWaitFailure,
+        historySha256: "0".repeat(64),
+      });
+    await expect(
+      executePlatformRecoveryAction("recovery/1", "inspect", {
+        ...fixture.effects,
+        approvalWaitFailure: readFailure,
+        verifyExecutorSource: vi.fn().mockResolvedValue(undefined),
+      }),
+    ).rejects.toThrow("changed during inspection");
+    expect(api.requests.some(({ route }) => route.endsWith("/complete"))).toBe(
+      false,
+    );
   });
 });

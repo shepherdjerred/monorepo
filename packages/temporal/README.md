@@ -574,6 +574,15 @@ The final inspection requires a no-change plan at the frozen source and stable
 state. It alone releases quarantine. A missing/replaced apply Job is never
 recreated; inspect its exact receipt and use a new admin intent if needed.
 
+For a Discord plan quarantined when its unapproved approval-wait Workflow failed,
+`--action inspect` uses the intent's qualified executor revision. Run it from a
+clean checkout at that revision. The native Job still reads the original frozen
+Discord archive and proves its saved-plan Job. Both the Job and the operator
+driver verify the exact closed failed Workflow history. The Job runs a fresh
+read-only plan, and settlement requires unchanged lineage and serial and no
+apply authority. This evidence cannot approve or apply the original plan or
+the recovery plan.
+
 For an interrupted root attempt,
 `--action inspect-stopped-root` runs the reviewed host source instead of the
 failed Job's frozen source. It verifies terminal original native executors, a

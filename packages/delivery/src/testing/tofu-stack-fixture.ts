@@ -25,7 +25,7 @@ export async function requestStackDeployment(
   options: {
     approvalPolicy?: "none" | "required";
     override?: boolean;
-    stack?: "anthropic" | "cloudflare";
+    stack?: "anthropic" | "cloudflare" | "discord";
   } = {},
 ) {
   const db = context.cluster.database;
@@ -124,7 +124,7 @@ export async function startStackPlan(
 export function savedStackPlan(
   deploymentId: string,
   buildId: string,
-  stack: "anthropic" | "cloudflare" = "cloudflare",
+  stack: "anthropic" | "cloudflare" | "discord" = "cloudflare",
 ) {
   const now = Date.now();
   return {
@@ -149,4 +149,71 @@ export function savedStackPlan(
       ciphertext: btoa("plan"),
     },
   };
+}
+
+/** Ends at a real saved plan and freezes a native approval wait. */
+export async function quarantineSavedStackPlan(
+  context: Context,
+  status: "canceled" | "failed",
+  approved = false,
+  stack: "anthropic" | "discord" = "anthropic",
+) {
+  const { deployment, buildId } = await requestStackDeployment(context, {
+    stack,
+  });
+  const executor = {
+    workflowId: `delivery/${deployment.id}`,
+    workflowRunId: crypto.randomUUID(),
+  };
+  await startStackPlan(context, deployment.id, executor);
+  const original = savedStackPlan(deployment.id, buildId, stack);
+  await context.delivery.recordTofuPlan(original, testExecutor);
+  await context.delivery.stage(
+    deployment.id,
+    {
+      key: "step-plan",
+      status: "succeeded",
+      operationId: stackPlanJob.name,
+      message: JSON.stringify(original.receipt.nativeJob),
+      evidence: [],
+      executor,
+    },
+    testExecutor,
+  );
+  await context.delivery.stage(
+    deployment.id,
+    {
+      key: "step-approve",
+      status: "running",
+      operationId: original.receipt.planDigest,
+      message: "Waiting for a human decision",
+      evidence: [],
+      executor,
+    },
+    testExecutor,
+  );
+  if (approved)
+    await context.delivery.approveTofuPlan(
+      deployment.id,
+      {
+        decision: "approved",
+        planDigest: original.receipt.planDigest,
+        reason: "Approval before the executor ended",
+      },
+      testOperator,
+    );
+  if (status === "canceled")
+    await context.delivery.cancel(deployment.id, testOperator);
+  await context.delivery.finish(
+    deployment.id,
+    {
+      status,
+      message: "Executor ended with its saved plan",
+      recoveryRequired: true,
+      evidence: [],
+      executor,
+    },
+    testExecutor,
+  );
+  return { deployment, executor, original };
 }
