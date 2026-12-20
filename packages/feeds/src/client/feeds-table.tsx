@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { RouterLink } from "@shepherdjerred/console-client";
 import {
   Button,
   Chip,
@@ -18,23 +18,12 @@ import {
   sortFeedsForHealth,
 } from "./model.ts";
 
-function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>): boolean {
-  return (
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
-  );
-}
-
 export type FeedsTableProps = {
   readonly feeds: readonly FeedHealthItem[];
   readonly nowSeconds?: number | undefined;
   readonly deletingId?: number | undefined;
   readonly onEdit: (feed: FeedHealthItem) => void;
   readonly onDelete: (feed: FeedHealthItem) => void;
-  readonly onNavigate?: ((href: string) => void) | undefined;
 };
 
 export function FeedsTable({
@@ -43,7 +32,6 @@ export function FeedsTable({
   deletingId,
   onEdit,
   onDelete,
-  onNavigate,
 }: FeedsTableProps): React.JSX.Element {
   const orderedFeeds = sortFeedsForHealth(feeds);
   return (
@@ -75,21 +63,9 @@ export function FeedsTable({
               <tr key={feed.id}>
                 <th scope="row" className="fd-feed-name" data-wrap>
                   <div className="fd-entry-title-row">
-                    <a
-                      href={feedHref}
-                      className="fd-entry-link"
-                      onClick={(event) => {
-                        if (
-                          onNavigate !== undefined &&
-                          isPlainLeftClick(event)
-                        ) {
-                          event.preventDefault();
-                          onNavigate(feedHref);
-                        }
-                      }}
-                    >
+                    <RouterLink href={feedHref} className="fd-entry-link">
                       {feed.title}
-                    </a>
+                    </RouterLink>
                   </div>
                   <div className="fd-chip-line">
                     {feed.unreadCount > 0 ? (
@@ -201,14 +177,12 @@ export function FeedsSection({
   deletingId,
   onEditFeed,
   onDeleteFeed,
-  onNavigate,
 }: {
   readonly feeds: Loaded<readonly FeedHealthItem[]>;
   readonly onRetry: () => void;
   readonly deletingId: number | undefined;
   readonly onEditFeed: (feed: FeedHealthItem) => void;
   readonly onDeleteFeed: (feed: FeedHealthItem) => void;
-  readonly onNavigate: (href: string) => void;
 }): React.JSX.Element {
   return (
     <Section title="Feeds" count={Loaded.getOrElse(feeds, undefined)?.length}>
@@ -237,7 +211,6 @@ export function FeedsSection({
                 deletingId={deletingId}
                 onEdit={onEditFeed}
                 onDelete={onDeleteFeed}
-                onNavigate={onNavigate}
               />
             )}
           </>

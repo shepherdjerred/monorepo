@@ -1,75 +1,109 @@
 import "@shepherdjerred/console-ui/styles/index.css";
+import "./styles.css";
 
-import { State, createThemeStore } from "@shepherdjerred/console-ui";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { act } from "react";
+import {
+  createTestQueryClient,
+  withTRPCProviders,
+} from "@shepherdjerred/console-client/testing";
+import { createThemeStore } from "@shepherdjerred/console-ui";
 import {
   assertOptionAShellResponsiveAndAccessible,
+  extractRequestUrl,
   mountBrowserNode,
 } from "@shepherdjerred/console-ui/testing/browser.ts";
-import { describe, test, vi } from "vitest";
-import { FeedsHeader, FeedsShell } from "./sidebar.tsx";
+import { describe, expect, test, vi } from "vitest";
+import { createFeedsTRPCClient, TRPCProvider } from "./api.ts";
+import { createFeedsRouter } from "./router.tsx";
 
-const noop = (): void => {
-  // Static shell audit does not invoke action callbacks.
+const MOCK_SUMMARY = {
+  views: { unread: 4, all: 12, starred: 1, autoRead: 0 },
+  stats: {
+    totalFeeds: 2,
+    codeFeeds: 1,
+    userFeeds: 1,
+    failingFeeds: 0,
+    lastPolledAt: null,
+  },
+  categories: [
+    {
+      id: 1,
+      label: "Engineering",
+      managed: false,
+      unreadCount: 4,
+      feedCount: 2,
+    },
+  ],
 };
 
-describe("Feeds Option A shell and accessibility", () => {
-  test("renders Option A rail, sidebar, and ⌘K palette with 0 axe violations and 0 overflow", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-      Promise.resolve(Response.json({ results: [], consoles: {} })),
-    );
-    const theme = createThemeStore();
-    const summary = {
-      views: { unread: 4, all: 12, starred: 1, autoRead: 0 },
-      stats: {
-        totalFeeds: 2,
-        codeFeeds: 1,
-        userFeeds: 1,
-        failingFeeds: 0,
-        lastPolledAt: null,
-      },
-      categories: [
-        {
-          id: 1,
-          label: "Engineering",
-          managed: false,
-          unreadCount: 4,
-          feedCount: 2,
-        },
-      ],
-    };
+const MOCK_ENTRIES = {
+  items: [],
+  totalMatching: 0,
+  nextCursor: null,
+};
 
+function respondToTrpcBatch(url: string): Response {
+  const pathname = new URL(url, "http://feeds.invalid").pathname;
+  const procedures = pathname.replace(/^\/trpc\//u, "").split(",");
+  const payload = procedures.map((proc) => {
+    if (proc === "summary.get") return { result: { data: MOCK_SUMMARY } };
+    if (proc === "entries.list") return { result: { data: MOCK_ENTRIES } };
+    if (proc === "feeds.list") {
+      return {
+        result: { data: { feeds: [], categories: MOCK_SUMMARY.categories } },
+      };
+    }
+    return { result: { data: null } };
+  });
+  return Response.json(payload);
+}
+
+describe("Feeds Option A shell and accessibility", () => {
+  test("renders Option A rail, sidebar, and ⌘K palette over TanStack Router and tRPC with 0 axe violations and 0 overflow", async () => {
+    const trpcUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = extractRequestUrl(input);
+      if (url.includes("/trpc/")) {
+        trpcUrls.push(url);
+        return Promise.resolve(respondToTrpcBatch(url));
+      }
+      return Promise.resolve(Response.json({ results: [], consoles: {} }));
+    });
+
+    const theme = createThemeStore();
+    const queryClient = createTestQueryClient();
+    const wrap = withTRPCProviders({
+      queryClient,
+      trpcClient: createFeedsTRPCClient(),
+      TRPCProvider,
+    });
+    const router = createFeedsRouter(
+      theme,
+      createMemoryHistory({ initialEntries: ["/"] }),
+    );
+    await router.load();
     const unmount = await mountBrowserNode(
-      <FeedsShell
-        summary={summary}
-        route={{ kind: "entries", view: "unread" }}
-        theme={theme}
-        onNavigate={noop}
-      >
-        <main id="main" tabIndex={-1}>
-          <FeedsHeader
-            title="Unread"
-            route={{ kind: "entries", view: "unread" }}
-            summary={summary}
-            query=""
-            hasEntries={false}
-            isRefreshing={false}
-            isMarkingRead={false}
-            onNavigate={noop}
-            onRefresh={noop}
-            onMarkViewRead={noop}
-            onAddFeed={noop}
-          />
-          <State kind="empty">No unread entries.</State>
-        </main>
-      </FeedsShell>,
+      wrap(<RouterProvider router={router} />),
     );
 
     try {
       await assertOptionAShellResponsiveAndAccessible({
         paletteQuery: "Starred",
       });
+      expect(trpcUrls.some((url) => url.includes("summary.get"))).toBe(true);
+      expect(trpcUrls.some((url) => url.includes("entries.list"))).toBe(true);
+
+      // Navigate across routes and verify focusOnNavigate moves focus to #main-heading.
+      await act(async () => {
+        await router.navigate({ to: "/feeds" });
+      });
+      const heading = document.querySelector("#main-heading");
+      expect(heading?.textContent).toBe("Feeds & Health");
+      expect(document.activeElement).toBe(heading);
     } finally {
       await unmount();
+      queryClient.clear();
       vi.restoreAllMocks();
     }
   }, 20_000);
