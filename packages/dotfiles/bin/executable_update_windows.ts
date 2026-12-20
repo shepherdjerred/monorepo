@@ -2,20 +2,22 @@
 
 import path from "node:path";
 import {
-  SHIMMED_WINGET_PACKAGES,
-  WINGET_NO_APPLICABLE_UPDATE,
   defaultDeps,
-  findUntrackedWingetPackages,
   parseCliArgs,
-  parsePackagesManifest,
-  parseWingetExport,
-  parseWingetUpgradeOutput,
-  selectWingetUpgrades,
+  openUpdateTranscript,
+  run,
   type Command,
-  type PackagesManifest,
   type UpdateDeps,
   type UpdateOptions,
 } from "./update_windows_core.ts";
+import {
+  findUntrackedWingetPackages,
+  parsePackagesManifest,
+  parseWingetExport,
+  type PackagesManifest,
+} from "./update_windows_packages.ts";
+import { bindUnelevatedRunners } from "./update_windows_unelevated.ts";
+import { updateWingetPackages } from "./update_windows_winget.ts";
 import {
   findPendingMsys2CorePackages,
   isMsys2CoreRestartMessage,
@@ -54,130 +56,6 @@ async function runOrLog(
     return;
   }
   await deps.runCommand(command);
-}
-
-async function queryWingetUpgradeIds(
-  deps: UpdateDeps,
-  scope?: "user" | "machine",
-): Promise<string[]> {
-  const args = ["upgrade", "--source", "winget", "--accept-source-agreements"];
-  if (scope !== undefined) {
-    args.push("--scope", scope);
-  }
-  const upgradeQuery = await deps.captureCommand({ executable: "winget", args });
-  if (
-    upgradeQuery.exitCode !== 0 &&
-    upgradeQuery.exitCode !== WINGET_NO_APPLICABLE_UPDATE
-  ) {
-    throw new Error(
-      `[winget upgrade] query exited with code ${upgradeQuery.exitCode.toString()}`,
-    );
-  }
-  return parseWingetUpgradeOutput(upgradeQuery.stdout);
-}
-
-async function upgradeSingleWingetPackage(
-  deps: UpdateDeps,
-  options: UpdateOptions,
-  id: string,
-  canUpgradeMachine: boolean,
-): Promise<string | undefined> {
-  const upgradeArgs = [
-    "upgrade",
-    "--id",
-    id,
-    "--exact",
-    "--source",
-    "winget",
-    "--accept-package-agreements",
-    "--accept-source-agreements",
-    "--disable-interactivity",
-    ...(canUpgradeMachine ? [] : ["--scope", "user"]),
-  ];
-  try {
-    await runOrLog(deps, options, {
-      executable: "winget",
-      args: upgradeArgs,
-      allowedExitCodes: [0, WINGET_NO_APPLICABLE_UPDATE],
-    });
-    return undefined;
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    deps.log(`[winget] Failed to upgrade ${id}: ${detail}`);
-    return `${id}: ${detail}`;
-  }
-}
-
-async function updateWingetPackages(
-  deps: UpdateDeps,
-  options: UpdateOptions,
-  sourceDir: string,
-  manifest: PackagesManifest,
-): Promise<string[]> {
-  const canUpgradeMachine = options.includeMachine || (await deps.isElevated());
-  const availableIds = await queryWingetUpgradeIds(
-    deps,
-    canUpgradeMachine ? undefined : "user",
-  );
-  const toUpgrade = selectWingetUpgrades(availableIds, manifest, options.all);
-
-  if (!canUpgradeMachine) {
-    const machineIds = await queryWingetUpgradeIds(deps, "machine");
-    const pendingMachine = selectWingetUpgrades(
-      machineIds,
-      manifest,
-      options.all,
-    );
-    if (pendingMachine.length > 0) {
-      deps.log(
-        `[winget] ${pendingMachine.length.toString()} machine-scope package(s) require Administrator (run 'update' elevated or pass --include-machine): ${pendingMachine.join(", ")}`,
-      );
-    }
-  }
-
-  if (toUpgrade.length === 0) {
-    deps.log("[winget] All managed non-game packages in scope are up to date.");
-    return [];
-  }
-
-  deps.log(
-    `[winget] Upgrading ${toUpgrade.length.toString()} managed package(s): ${toUpgrade.join(", ")}`,
-  );
-
-  const shimmedLower = new Set(
-    SHIMMED_WINGET_PACKAGES.map((id) => id.toLowerCase()),
-  );
-  let upgradedShimmed = false;
-  const failures: string[] = [];
-
-  for (const id of toUpgrade) {
-    const failure = await upgradeSingleWingetPackage(
-      deps,
-      options,
-      id,
-      canUpgradeMachine,
-    );
-    if (failure === undefined) {
-      if (shimmedLower.has(id.toLowerCase())) {
-        upgradedShimmed = true;
-      }
-    } else {
-      failures.push(failure);
-    }
-  }
-
-  if (upgradedShimmed) {
-    const applyArgs =
-      options.sourceDir === undefined
-        ? ["apply", "--include", "scripts"]
-        : ["--source", sourceDir, "apply", "--include", "scripts"];
-    await runOrLog(deps, options, {
-      executable: "chezmoi",
-      args: applyArgs,
-    });
-  }
-
-  return failures;
 }
 
 async function queryPendingPacmanPackages(
@@ -439,7 +317,17 @@ export async function main(
   overrides: Partial<UpdateDeps> = {},
   options: UpdateOptions = parseCliArgs(Bun.argv.slice(2)),
 ): Promise<void> {
-  const deps: UpdateDeps = { ...defaultDeps(), ...overrides };
+  const merged: UpdateDeps = { ...defaultDeps(), ...overrides };
+  const unelevated = bindUnelevatedRunners(
+    merged.runCommand,
+    merged.captureCommand,
+  );
+  const deps: UpdateDeps = {
+    ...merged,
+    runUnelevated: merged.runUnelevated ?? unelevated.runUnelevated,
+    captureUnelevated:
+      merged.captureUnelevated ?? unelevated.captureUnelevated,
+  };
 
   // Phase 1: Pull and apply dotfiles first (fail-fast before package upgrades).
   if (!options.skipChezmoi) {
@@ -474,5 +362,29 @@ export async function main(
 }
 
 if (import.meta.main) {
-  await main();
+  const base = defaultDeps();
+  const transcript = await openUpdateTranscript(base.homeDir());
+  console.log(`update log: ${transcript.path}`);
+  await transcript.write(
+    `# update ${new Date().toISOString()}\nupdate log: ${transcript.path}\n`,
+  );
+  let exitCode = 0;
+  try {
+    await main({
+      log: (message) => {
+        console.log(message);
+        void transcript.write(`${message}\n`);
+      },
+      runCommand: (command) => run(command, (text) => transcript.write(text)),
+    });
+  } catch (error) {
+    exitCode = 1;
+    const detail =
+      error instanceof Error ? (error.stack ?? error.message) : String(error);
+    await transcript.write(`\n# failed\n${detail}\n`);
+    throw error;
+  } finally {
+    await transcript.write(`# exit ${exitCode.toString()}\n`);
+    await transcript.close();
+  }
 }

@@ -4,10 +4,8 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import {
-  findComplianceErrors,
-  invokesAmbiguousTypeScriptCompiler,
-} from "./compliance-check.ts";
+import { findComplianceErrors } from "./compliance-check.ts";
+import { invokesAmbiguousTypeScriptCompiler } from "./compliance/typescript-toolchain.ts";
 import { collectLintTargetErrors } from "./compliance-required-scripts.ts";
 import { isNoopScript } from "../misc/migration-core.ts";
 import type { TestManifest } from "../ci/test-manifest-schema.ts";
@@ -463,6 +461,27 @@ test.each([
     }
   },
 );
+
+test("accepts bunx @typescript/native as the native compiler", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "compliance-check-"));
+  try {
+    await writeRootManifest(root, ["packages/example"]);
+    await writeWorkspacePackage(root, "packages/example", {
+      scripts: {
+        ...compliantScripts,
+        typecheck: "bunx --no-install @typescript/native --noEmit",
+      },
+      devDependencies: {
+        "@typescript/native": "npm:typescript@7.0.2",
+        typescript: "^6.0.3",
+      },
+    });
+
+    expect(await findComplianceErrors(root)).toEqual([]);
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+});
 
 test("rejects native compiler aliases that no script invokes", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "compliance-check-"));

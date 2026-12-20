@@ -45,7 +45,6 @@ packages:
     - Amazon.AWSCLI
     - Microsoft.AzureCLI
     - SumbitLabs.Aptakube
-    - Oracle.VirtualBox
     - Microsoft.VisualStudio.Community
     - Microsoft.VisualStudioCode
     - Google.Antigravity

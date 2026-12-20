@@ -42,6 +42,40 @@ export function laneScripts(source: string): { dir: string; script: string }[] {
   ].map((match) => ({ dir: match[1] ?? "", script: match[2] ?? "" }));
 }
 
+const BUN_TS_FILE = /\bbun (?:--no-install )?([\w./-]+\.ts)\b/gu;
+const BUN_RUN_SCRIPT =
+  /\["run",\s*"([\w:.-]+)"\]|\brunPackageScript\(\s*"([\w:.-]+)"\s*\)/gu;
+
+/** Package scripts a Bun wrapper starts with `["run", "<script>"]`. */
+export function bunRunScripts(source: string): string[] {
+  return [...source.matchAll(BUN_RUN_SCRIPT)]
+    .map((match) => match[1] ?? match[2] ?? "")
+    .filter((name) => name.length > 0);
+}
+
+/**
+ * TypeScript files a workspace runs with `bun <file>.ts`.
+ * Paths that leave the workspace are ignored.
+ */
+export function bunTypeScriptTargets(commands: readonly string[]): string[] {
+  const targets = new Set<string>();
+  for (const command of commands) {
+    for (const match of command.matchAll(BUN_TS_FILE)) {
+      const target = match[1] ?? "";
+      if (
+        target.length === 0 ||
+        target.includes("..") ||
+        target.startsWith("/") ||
+        target.startsWith("\\")
+      ) {
+        continue;
+      }
+      targets.add(target);
+    }
+  }
+  return [...targets];
+}
+
 /** Split a script body into the commands it runs. */
 export function commandSegments(body: string): string[] {
   return body
@@ -121,12 +155,29 @@ export async function loadWorkspaces(
         ...verifyTasks,
         ...lanes.filter((lane) => lane.dir === dir).map((lane) => lane.script),
       ];
+      const scripts = pkg.scripts ?? {};
       const bodies = ciScriptBodies(
-        pkg.scripts ?? {},
+        scripts,
         transitEdges(await readJsonc(`${root}/${dir}/turbo.json`)),
         entries,
       );
-      return { dir, commands: bodies.flatMap((body) => commandSegments(body)) };
+      const commands = bodies.flatMap((body) => commandSegments(body));
+      const wrapped: string[] = [];
+      for (const target of bunTypeScriptTargets(commands)) {
+        const file = Bun.file(`${root}/${dir}/${target}`);
+        if (!(await file.exists())) continue;
+        for (const name of bunRunScripts(await file.text())) {
+          const body = scripts[name];
+          if (body !== undefined) wrapped.push(body);
+        }
+      }
+      return {
+        dir,
+        commands: [
+          ...commands,
+          ...wrapped.flatMap((body) => commandSegments(body)),
+        ],
+      };
     }),
   );
 }

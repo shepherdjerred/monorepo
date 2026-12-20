@@ -10,6 +10,9 @@
     "bin/executable_update_windows.ts",
     "bin/update_windows_core.ts",
     "bin/update_windows_msys2.ts",
+    "bin/update_windows_packages.ts",
+    "bin/update_windows_unelevated.ts",
+    "bin/update_windows_winget.ts",
     "bin/git_cleanup_core.ts",
     "bin/codex_theme_restart_identity.ts",
     "bin/executable_herdr_new_worktree.ts",
@@ -25,6 +28,7 @@
     "bin/executable_install_hermes_light.ts",
     "bin/hermes_light_core.ts",
     "bin/executable_sign_hermes_apple_data.ts",
+    "lint.ts",
     "scripts/**/*.ts"
   ]
 }

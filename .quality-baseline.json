@@ -1,5 +1,7 @@
 {
   "eslint-disable": {
+    "packages/dotfiles/bin/executable_update.ts": 1,
+    "packages/dotfiles/bin/update_windows_core.ts": 1,
     "packages/monarch/src/lib/amazon/charges-scraper.ts": 1
   },
   "ts-suppressions": {},
@@ -847,7 +849,10 @@
       "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/herdr_worker_cli.ts": "legacy: unreviewed",
       "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/hermes_light_core.ts": "legacy: unreviewed",
       "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_core.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_msys2.ts": "legacy: unreviewed"
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_msys2.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_packages.ts": "Windows updater modules use this package's snake_case bin names",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_unelevated.ts": "Windows updater modules use this package's snake_case bin names",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_winget.ts": "Windows updater modules use this package's snake_case bin names"
     },
     "packages/errors/oxlint.config.ts": {
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
