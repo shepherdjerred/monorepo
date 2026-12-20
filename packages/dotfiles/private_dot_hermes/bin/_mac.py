@@ -118,11 +118,15 @@ _HELPER_ENV = "HERMES_APPLE_DATA"
 _SNAPSHOTS: list[str] = []
 
 
+def _unlink_snapshot(snap: str) -> None:
+    for suffix in ("", "-wal", "-shm"):
+        with contextlib.suppress(OSError):
+            os.unlink(snap + suffix)
+
+
 def _cleanup_snapshots() -> None:
     while _SNAPSHOTS:
-        snap = _SNAPSHOTS.pop()
-        with contextlib.suppress(OSError):
-            os.unlink(snap)
+        _unlink_snapshot(_SNAPSHOTS.pop())
 
 
 atexit.register(_cleanup_snapshots)
@@ -188,12 +192,16 @@ class _ReadOnly:
         self._con.close()
         if self._snap in _SNAPSHOTS:
             _SNAPSHOTS.remove(self._snap)
-        with contextlib.suppress(OSError):
-            os.unlink(self._snap)
+        _unlink_snapshot(self._snap)
 
 
 def ro(path: str) -> _ReadOnly:
-    """Open a consistent read-only snapshot. Does not stat the protected path."""
+    """Open a private snapshot of a protected database. Does not stat that database.
+
+    The snapshot is a WAL database. macOS sqlite 3.54 raises "unable to open
+    database file" for mode=ro when the -wal file is absent, so the copy is
+    opened read-write. Python still never opens the protected path.
+    """
     proc = _helper(["snapshot", path])
     if proc.returncode != 0:
         die(_helper_error(proc))
@@ -202,7 +210,7 @@ def ro(path: str) -> _ReadOnly:
         die(f"AppleData.app returned an empty snapshot for {path}")
     _SNAPSHOTS.append(snap)
     try:
-        con = sqlite3.connect(f"file:{snap.replace('?', '%3f')}?mode=ro", uri=True, timeout=10)
+        con = sqlite3.connect(snap, timeout=10)
     except sqlite3.OperationalError as e:
         die(f"can't open snapshot of {path} ({e})")
     con.row_factory = sqlite3.Row

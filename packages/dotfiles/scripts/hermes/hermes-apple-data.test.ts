@@ -1,4 +1,4 @@
-import { chmod, mkdtemp } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
@@ -10,7 +10,7 @@ const helper = path.join(
   "AppleData.app",
   "Contents",
   "MacOS",
-  "apple-data",
+  "executable_apple-data",
 );
 const python = process.platform === "darwin" ? "/usr/bin/python3" : "python3";
 const pythonAvailable =
@@ -118,12 +118,31 @@ describe("hermes apple-data helper", () => {
       const dir = await mkdtemp(path.join(tmpdir(), "apple-data-deny-"));
       const file = path.join(dir, "notes.sqlite");
       await Bun.write(file, "");
+      // Chezmoi stores the signed binary as executable_apple-data. macOS kills
+      // it unless the bundle executable name is apple-data.
+      const bundle = await mkdtemp(path.join(tmpdir(), "apple-data-bundle-"));
+      const contents = path.join(bundle, "AppleData.app", "Contents");
+      const macos = path.join(contents, "MacOS");
+      await mkdir(macos, { recursive: true });
+      await cp(
+        path.join(
+          dotfilesRoot,
+          "private_dot_hermes",
+          "AppleData.app",
+          "Contents",
+          "Info.plist",
+        ),
+        path.join(contents, "Info.plist"),
+      );
+      const runnable = path.join(macos, "apple-data");
+      await cp(helper, runnable);
+      await chmod(runnable, 0o755);
       for (const [command, target] of [
         ["snapshot", file],
         ["read", file],
         ["list", dir],
       ] as const) {
-        const result = Bun.spawnSync([helper, command, target], {
+        const result = Bun.spawnSync([runnable, command, target], {
           stdout: "pipe",
           stderr: "pipe",
           windowsHide: true,
