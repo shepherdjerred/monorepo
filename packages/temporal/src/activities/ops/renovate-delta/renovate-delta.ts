@@ -7,12 +7,12 @@ import { createRenovateStore } from "#activities/renovate/store.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
 import { openAiWorkloadKey } from "#shared/agent/openai-workload-credentials.ts";
+import type { ChangelogEvidence } from "./evidence/changelog-result.ts";
 import {
   CHANGELOG_CONCURRENCY,
   fetchCandidateChangelogEvidence,
   mapWithBoundedConcurrency,
   MAX_CACHE_MISSES_PER_RUN,
-  type ChangelogEvidence,
 } from "./changelog-fetcher.ts";
 import {
   collectLiveClusterSnapshot,

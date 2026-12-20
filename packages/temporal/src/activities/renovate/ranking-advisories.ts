@@ -124,6 +124,26 @@ export function renovateAdvisoryWarnings(
   ];
 }
 
+export function renovateAdvisoryMissingVersions(
+  impacts: ReadonlyMap<LookupTarget, AdvisoryImpact>,
+): string[] {
+  const missing = new Set<string>();
+  for (const [entry, impact] of impacts) {
+    if (impact.state !== "missing-version") continue;
+    const { packageName, filePath, targetVersion } = entry.target;
+    const versions = [
+      ...(entry.installedVersion == null || entry.installedVersion === ""
+        ? ["installed"]
+        : []),
+      ...(targetVersion == null || targetVersion === "" ? ["target"] : []),
+    ];
+    missing.add(
+      `OSV needs the exact ${versions.join(" and ")} version for ${packageName} in ${filePath}.`,
+    );
+  }
+  return [...missing].sort();
+}
+
 export async function readRenovateAdvisories(
   targets: readonly LookupTarget[],
   fetchImpl: typeof fetch = fetch,

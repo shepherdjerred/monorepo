@@ -21,6 +21,8 @@ export const RenovateTargetSchema = z.object({
   updateType: z.string().optional(),
   sourceUrl: UpstreamUrlSchema.optional(),
   changelogUrl: UpstreamUrlSchema.optional(),
+  registryUrl: UpstreamUrlSchema.optional(),
+  versioning: z.string().min(1).optional(),
 });
 export type RenovateTarget = z.infer<typeof RenovateTargetSchema>;
 
@@ -46,6 +48,7 @@ export const RankedRenovateUpdateSchema = z.object({
     reason: z.string().min(1),
   }),
   blockers: z.array(z.string()),
+  manualBlockers: z.array(z.string()).optional(),
 });
 export type RankedRenovateUpdate = z.infer<typeof RankedRenovateUpdateSchema>;
 
@@ -149,4 +152,191 @@ export function compareRankedRenovateUpdates(
     leftEligible - rightEligible ||
     left.id.localeCompare(right.id)
   );
+}
+
+export type RenovateUpdateOption = {
+  readonly target: RenovateTarget;
+  readonly candidate: RankedRenovateUpdate;
+  readonly manual: boolean;
+};
+
+export type RenovateUpdateGroup = {
+  readonly id: string;
+  readonly name: string;
+  readonly ecosystem: string;
+  readonly alternatives: readonly RenovateUpdateOption[];
+  readonly selected?: RenovateUpdateOption;
+};
+
+export function renovateTargetFromVersion(
+  target: RenovateTarget,
+): string | null {
+  const { currentValue } = target;
+  const normalizedPin = currentValue
+    ?.split("@")[0]
+    ?.trim()
+    .replace(/^version-/iu, "")
+    .replace(/^corretto-/iu, "")
+    .replace(/-nonroot$/iu, "")
+    .replace(/^v(?=\d)/iu, "");
+  return (
+    target.installedVersion ??
+    target.currentVersion ??
+    (normalizedPin === "" || normalizedPin === "latest"
+      ? null
+      : (normalizedPin ?? null))
+  );
+}
+
+export function renovateTargetToVersion(target: RenovateTarget): string {
+  return target.targetVersion ?? target.targetValue;
+}
+
+export function renovateEnrichmentMatchesTarget(
+  enrichment: {
+    readonly packageName: string;
+    readonly currentVersion?: string | null | undefined;
+    readonly targetVersion?: string | null | undefined;
+    readonly currentDigest?: string | null | undefined;
+    readonly targetDigest?: string | null | undefined;
+    readonly sourceKey?: string | undefined;
+    readonly delta?:
+      | {
+          readonly effectiveFromVersion: string | null;
+          readonly targetVersion: string;
+        }
+      | undefined;
+  },
+  target: RenovateTarget,
+): boolean {
+  return (
+    enrichment.packageName === target.packageName &&
+    (enrichment.sourceKey === undefined ||
+      enrichment.sourceKey === renovateTargetSourceKey(target)) &&
+    (enrichment.currentVersion ??
+      enrichment.delta?.effectiveFromVersion ??
+      null) === renovateTargetFromVersion(target) &&
+    (enrichment.targetVersion ?? enrichment.delta?.targetVersion) ===
+      renovateTargetToVersion(target) &&
+    (enrichment.currentDigest ?? null) === target.currentDigest &&
+    (enrichment.targetDigest ?? null) === target.digest
+  );
+}
+
+// Dotted numeric tags with a common suffix can be ordered within one track.
+// Ref hashes, opaque versions, and build variants retain exact endpoints.
+function versionParts(
+  version: string,
+): { numbers: number[]; variant: string } | undefined {
+  const match = /^v?(\d+(?:\.\d+){1,3})([-+][\w.+-]+)?$/u.exec(version);
+  if (match?.[1] === undefined) return undefined;
+  const numbers = match[1].split(".").map(Number);
+  return numbers.every((number) => Number.isSafeInteger(number))
+    ? { numbers, variant: match[2] ?? "" }
+    : undefined;
+}
+
+export function renovateTargetSourceKey(target: RenovateTarget): string {
+  return JSON.stringify([
+    target.datasource ?? target.manager,
+    target.packageName,
+    target.lookupName ?? target.packageName,
+    target.registryUrl,
+    target.sourceUrl,
+    target.changelogUrl,
+    target.versioning,
+  ]);
+}
+
+function groupId(target: RenovateTarget): string {
+  const from = renovateTargetFromVersion(target);
+  const to = renovateTargetToVersion(target);
+  const version = target.targetVersion === null ? undefined : versionParts(to);
+  const distinctEndpoint =
+    from === null ||
+    version === undefined ||
+    target.updateType === "digest" ||
+    target.updateType === "pin" ||
+    target.updateType === "replacement" ||
+    from === to;
+  return JSON.stringify([
+    renovateTargetSourceKey(target),
+    from,
+    target.currentDigest,
+    distinctEndpoint ? [to, target.digest, target.updateType] : version.variant,
+    from === null && target.currentDigest === null ? target.filePath : null,
+  ]);
+}
+
+function compareOptions(
+  left: RenovateUpdateOption,
+  right: RenovateUpdateOption,
+): number {
+  const a = versionParts(renovateTargetToVersion(left.target))?.numbers ?? [];
+  const b = versionParts(renovateTargetToVersion(right.target))?.numbers ?? [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const order = (b[i] ?? 0) - (a[i] ?? 0);
+    if (order !== 0) return order;
+  }
+  return (
+    compareRankedRenovateUpdates(left.candidate, right.candidate) ||
+    left.target.filePath.localeCompare(right.target.filePath)
+  );
+}
+
+function isVerifiedOption(
+  { candidate, target }: RenovateUpdateOption,
+  now: number,
+): boolean {
+  const { bake, blockers, manualBlockers = [] } = candidate;
+  return (
+    (target.targetVersion !== null || target.digest !== null) &&
+    (renovateTargetFromVersion(target) !== null ||
+      target.currentDigest !== null) &&
+    blockers.every((blocker) => manualBlockers.includes(blocker)) &&
+    bake.state === "ready" &&
+    bake.latestReleaseAt !== undefined &&
+    bake.eligibleAt !== null &&
+    Date.parse(bake.eligibleAt) >=
+      Date.parse(bake.latestReleaseAt) + RENOVATE_MIN_RELEASE_AGE_MS &&
+    Date.parse(bake.eligibleAt) <= now
+  );
+}
+
+export function groupRenovateUpdates(
+  snapshot: RenovateRankingSnapshot,
+  now: number,
+): RenovateUpdateGroup[] {
+  const grouped = new Map<string, RenovateUpdateOption[]>();
+  for (const candidate of snapshot.candidates) {
+    for (const target of candidate.targets) {
+      const id = groupId(target);
+      const options = grouped.get(id) ?? [];
+      options.push({
+        target,
+        candidate,
+        manual:
+          (candidate.manualBlockers?.length ?? 0) > 0 ||
+          effort.indexOf(candidate.effort) > effort.indexOf("m"),
+      });
+      grouped.set(id, options);
+    }
+  }
+  return [...grouped].flatMap(([id, options]) => {
+    const alternatives = options.sort(compareOptions);
+    const first = alternatives[0];
+    if (first === undefined) return [];
+    const selected = alternatives.find((option) =>
+      isVerifiedOption(option, now),
+    );
+    return [
+      {
+        id,
+        name: first.target.packageName,
+        ecosystem: first.target.datasource ?? first.target.manager,
+        alternatives,
+        ...(selected === undefined ? {} : { selected }),
+      },
+    ];
+  });
 }

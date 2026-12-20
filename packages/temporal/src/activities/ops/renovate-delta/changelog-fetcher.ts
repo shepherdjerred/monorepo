@@ -3,9 +3,12 @@ import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import type {
   RenovateAttempt,
   RenovateEnrichmentReason,
-  RenovateEvidenceSource,
   RenovateLink,
 } from "@shepherdjerred/ops-model/facets.ts";
+import {
+  finalizeChangelogEvidence,
+  type ChangelogEvidence,
+} from "./evidence/changelog-result.ts";
 import { fetchChangelogFileEvidence } from "./changelog-file-fetcher.ts";
 import {
   collectGithubRepoStep,
@@ -39,20 +42,6 @@ export const MAX_CACHE_MISSES_PER_RUN = 40;
 export const CHANGELOG_CONCURRENCY = 4;
 const MAX_LINKS = 6;
 const MAX_ATTEMPTS = 20;
-
-export type ChangelogEvidence = {
-  readonly evidenceSource: RenovateEvidenceSource;
-  readonly text: string;
-  readonly officialAnnouncementText?: string | undefined;
-  readonly compareUrl: string | undefined;
-  readonly releaseUrls: readonly string[];
-  readonly intermediateReleaseCount: number | undefined;
-  readonly complete?: boolean;
-  readonly reason?: RenovateEnrichmentReason | undefined;
-  readonly bestLinks?: readonly RenovateLink[] | undefined;
-  readonly attempts?: readonly RenovateAttempt[] | undefined;
-  readonly noisyEvidence?: boolean | undefined;
-};
 
 const LINK_ORDER: Readonly<Record<RenovateLink["kind"], number>> = {
   announcement: 0,
@@ -203,6 +192,7 @@ async function tryChangelogFileStep(input: {
       ...(current?.releaseUrls ?? []),
     ]),
     intermediateReleaseCount: found.matchedVersions.length,
+    coveredVersions: found.matchedVersions,
     complete: found.complete,
     reason,
   };
@@ -212,9 +202,11 @@ function promoteOfficialEvidence(input: {
   readonly current: GithubEvidenceSlice | undefined;
   readonly article: string;
   readonly primaryUrl: string | undefined;
+  readonly needsRangeEvidence: boolean;
 }): GithubEvidenceSlice {
   const { current, article, primaryUrl } = input;
   const existingText = current?.text ?? "";
+  const complete = !input.needsRangeEvidence || current?.complete === true;
   return {
     evidenceSource: "official-announcement",
     text: existingText === "" ? article : existingText,
@@ -224,8 +216,13 @@ function promoteOfficialEvidence(input: {
       ...(current?.releaseUrls ?? []),
     ]),
     intermediateReleaseCount: current?.intermediateReleaseCount ?? 1,
-    complete: true,
-    reason: current?.reason === "truncated" ? "truncated" : "notes-found",
+    coveredVersions: current?.coveredVersions,
+    verifiedCompareRange: current?.verifiedCompareRange,
+    complete,
+    reason:
+      complete && current?.reason !== "truncated"
+        ? "notes-found"
+        : (current?.reason ?? "notes-empty"),
   };
 }
 
@@ -280,6 +277,8 @@ async function applyOfficialNotesStep(input: {
           current: input.evidence,
           article,
           primaryUrl: official.primaryLink?.url,
+          needsRangeEvidence:
+            (input.candidate.intermediateVersions?.length ?? 0) > 0,
         })
       : input.evidence,
   };
@@ -409,44 +408,15 @@ export async function fetchCandidateChangelogEvidence(input: {
     fetchImpl: input.fetchImpl,
     verifyHttp,
   });
-  const finalAttempts = attempts.slice(0, MAX_ATTEMPTS);
-  if (evidence === undefined) {
-    const fallbackUrls = [
-      candidate.changelogUrl,
-      candidate.sourceUrl,
-      registry.homepageUrl,
-      ...finalLinks.map((l) => l.url),
-    ].flatMap((url) => (url === undefined ? [] : [url]));
-    return {
-      evidenceSource: "none",
-      text: "",
-      compareUrl: undefined,
-      releaseUrls: sanitizeHttpsUrls(fallbackUrls),
-      intermediateReleaseCount: undefined,
-      complete: false,
-      reason: failureReason,
-      bestLinks: finalLinks,
-      attempts: finalAttempts,
-      noisyEvidence: false,
-    };
-  }
-
-  const noisyEvidence =
-    officialAnnouncementText === undefined &&
-    (evidence.evidenceSource === "github-releases" ||
-      evidence.evidenceSource === "github-compare" ||
-      evidence.evidenceSource === "github-tags") &&
-    isNoisyReleaseBody(evidence.text);
-
-  return {
-    ...evidence,
-    ...(officialAnnouncementText === undefined
-      ? {}
-      : { officialAnnouncementText }),
+  return finalizeChangelogEvidence({
+    candidate,
+    evidence,
+    homepageUrl: registry.homepageUrl,
+    officialAnnouncementText,
+    failureReason,
     bestLinks: finalLinks,
-    attempts: finalAttempts,
-    noisyEvidence,
-  };
+    attempts: attempts.slice(0, MAX_ATTEMPTS),
+  });
 }
 
 export async function mapWithBoundedConcurrency<T, R>(

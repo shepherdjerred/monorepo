@@ -22,6 +22,7 @@ const JS_TARGET: RenovateTarget = {
 };
 const READY: RankedRenovateUpdate["bake"] = {
   state: "ready",
+  latestReleaseAt: "2026-10-26T14:00:00Z",
   eligibleAt: "2026-11-25T14:00:00Z",
   reason: "The target release has passed the configured minimum age.",
 };
@@ -29,13 +30,17 @@ const READY: RankedRenovateUpdate["bake"] = {
 function candidate(input: {
   name: string;
   target: Partial<RenovateTarget>;
+  otherTargets?: readonly RenovateTarget[];
   assessment: Partial<Omit<RankedRenovateUpdate, "id" | "name" | "targets">>;
 }): RankedRenovateUpdate {
   return {
     id: input.name,
     name: input.name,
     ecosystem: "npm",
-    targets: [{ ...JS_TARGET, packageName: input.name, ...input.target }],
+    targets: [
+      { ...JS_TARGET, packageName: input.name, ...input.target },
+      ...(input.otherTargets ?? []),
+    ],
     urgency: "medium",
     effort: "s",
     needed: true,
@@ -81,6 +86,17 @@ export const FIXTURE_RENOVATE_RANKING: RenovateRankedQueue = {
           currentVersion: "7.10.1",
           targetVersion: "8.0.0",
         },
+        otherTargets: [
+          {
+            ...JS_TARGET,
+            packageName: "prisma",
+            filePath: "packages/alert-dashboard/package.json",
+            currentValue: "^7.10.1",
+            targetValue: "^8.0.0",
+            currentVersion: "7.10.1",
+            targetVersion: "8.0.0",
+          },
+        ],
         assessment: { effort: "m" },
       }),
       candidate({
@@ -89,9 +105,12 @@ export const FIXTURE_RENOVATE_RANKING: RenovateRankedQueue = {
           packageName: "typescript-eslint",
           filePath: "packages/eslint-config/package.json",
           currentValue: "^8.72.2",
-          targetValue: "^8.74.0",
+          targetValue: "^8.72.2",
           currentVersion: "8.72.2",
-          targetVersion: "8.74.0",
+          targetVersion: "8.72.2",
+          currentDigest: "sha256:aaa111",
+          digest: "sha256:bbb222",
+          updateType: "digest",
         },
         assessment: { urgency: "low", effort: "m" },
       }),
@@ -107,21 +126,35 @@ export const FIXTURE_RENOVATE_RANKING: RenovateRankedQueue = {
         },
       }),
       candidate({
-        name: "Vitest",
+        name: "Hono patch",
         target: {
-          currentValue: "^5.0.5",
-          targetValue: "^5.1.0",
-          currentVersion: "5.0.5",
-          targetVersion: "5.1.0",
-          filePath: "packages/alert-dashboard/package.json",
+          ...JS_TARGET,
+          targetValue: "^4.12.19",
+          targetVersion: "4.12.19",
         },
+        assessment: {},
+      }),
+      candidate({
+        name: "Hono major",
+        target: { ...JS_TARGET, targetValue: "^5.0.0", targetVersion: "5.0.0" },
         assessment: {
           bake: {
             state: "waiting",
-            eligibleAt: "2026-12-08T14:00:00Z",
+            eligibleAt: "2030-12-08T14:00:00Z",
             reason: "Waiting for the configured release age.",
           },
         },
+      }),
+      candidate({
+        name: "Vitest",
+        target: {
+          currentValue: "^5.0.5",
+          targetValue: "^5.0.9",
+          currentVersion: "5.0.5",
+          targetVersion: "5.0.9",
+          filePath: "packages/alert-dashboard/package.json",
+        },
+        assessment: {},
       }),
       candidate({
         name: ANALYTICS_SDK,

@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { GitHubClient } from "@shepherdjerred/ops-clients/github.ts";
 import type { RenovateCandidateEnrichment } from "@shepherdjerred/ops-model/facets.ts";
 import {
+  RENOVATE_MIN_RELEASE_AGE_MS,
   RenovateRankingSnapshotSchema,
   type RankedRenovateUpdate,
   type RenovateRankingSnapshot,
@@ -123,7 +124,14 @@ function buildGoldenSnapshot(
     needed: true,
     rationale: `Golden eval corpus case (${item.cohort})`,
     evidenceUrls: [],
-    bake: { state: "ready", eligibleAt: null, reason: "golden-eval" },
+    bake: {
+      state: "ready",
+      latestReleaseAt: new Date(
+        now.getTime() - RENOVATE_MIN_RELEASE_AGE_MS,
+      ).toISOString(),
+      eligibleAt: now.toISOString(),
+      reason: "golden-eval",
+    },
     blockers: [],
   }));
   return RenovateRankingSnapshotSchema.parse({

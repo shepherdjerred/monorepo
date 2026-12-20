@@ -55,6 +55,8 @@ export type GithubEvidenceSlice = {
   readonly compareUrl: string | undefined;
   readonly releaseUrls: readonly string[];
   readonly intermediateReleaseCount: number | undefined;
+  readonly coveredVersions?: readonly string[] | undefined;
+  readonly verifiedCompareRange?: boolean | undefined;
   readonly complete: boolean;
   readonly reason: RenovateEnrichmentReason;
 };
@@ -274,6 +276,9 @@ async function extractReleasesWindow(input: {
         }),
       ),
       intermediateReleaseCount: inWindow.length,
+      coveredVersions: withNotes.map((release) =>
+        effectiveReleaseVersion(release, targetVersion),
+      ),
       complete,
       reason,
     },
@@ -478,6 +483,7 @@ export async function fetchGithubCompareStep(input: {
     releaseUrls: input.releases?.releaseUrls ?? [],
     intermediateReleaseCount: input.releases?.intermediateReleaseCount,
     complete,
+    verifiedCompareRange: complete,
     reason:
       complete && input.releases?.reason !== "truncated"
         ? "notes-found"

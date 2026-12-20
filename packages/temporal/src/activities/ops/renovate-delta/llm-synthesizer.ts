@@ -24,7 +24,7 @@ import {
 import { z } from "zod";
 import { temporalLlmRuntime } from "#activities/agent/synthesis-runtime.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
-import type { ChangelogEvidence } from "./changelog-fetcher.ts";
+import type { ChangelogEvidence } from "./evidence/changelog-result.ts";
 import {
   clampLlmDeltaPayload,
   stripJsonCodeFence,
@@ -329,6 +329,10 @@ function buildSynthesisPrompt(
     pinnedVersion: candidate.pinnedVersion,
     effectiveFromVersion: candidate.effectiveFromVersion,
     targetVersion: candidate.targetVersion,
+    ...(candidate.intermediateVersions === undefined ||
+    candidate.intermediateVersions.length === 0
+      ? {}
+      : { intermediateVersions: candidate.intermediateVersions }),
     consumers: candidate.consumers,
     repositoryNotes: candidate.repoPin?.overrideNotes,
     evidenceSource: evidence.evidenceSource,
@@ -347,7 +351,7 @@ function buildSynthesisPrompt(
     "- Write clear, plain-English notes for an engineer reviewing a dependency queue.",
     "- Translate raw PR titles, issue numbers, and commit dumps into meaningful user or operator outcomes. NEVER echo raw 'by @author in #123', 'Full Changelog:', or commit SHAs as highlights.",
     "- Group multi-version jumps into cohesive themes across the full effectiveFromVersion → targetVersion range rather than attributing range-wide changes solely to targetVersion.",
-    "- Prefer officialAnnouncementText prose over raw PR lists when both are provided; summarize the target release's headline features and breaking changes from the announcement even if the post also includes later patch addenda.",
+    "- Prefer officialAnnouncementText prose over raw PR lists. Use evidenceText for earlier releases in the range and retain their relevant changes and migration requirements. Ignore later addenda beyond targetVersion.",
     "- Never mention that a deployed version is unspecified when runningVersion is null; simply state which package/manifest consumes the dependency and the version update.",
     "- headline (<=160 chars), summary (1-3 crisp sentences), impactLevel ('breaking' only for concrete breaking changes), breakingChanges, migrationNotes (up to 6 concrete steps), categorizedHighlights (up to 8), highlights (plain-string mirror), repoRelevance (1 crisp sentence grounded in consumers, repositoryNotes, and runningVersion).",
     JSON.stringify(payload),

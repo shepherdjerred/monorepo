@@ -110,17 +110,20 @@ export function extractReleaseEvidence(
   };
 }
 
+const LIVE_CLUSTER_UPGRADE_PACKAGES = new Set([
+  "siderolabs/talos",
+  "siderolabs/kubelet",
+  "siderolabs/installer-liskov",
+  "siderolabs/installer-torvalds",
+  "ghcr.io/siderolabs/installer",
+  "kubernetes/kubernetes",
+]);
+
 function platformProof(entry: LookupTarget): string | null {
   const { lookupName, target } = entry;
   if (
-    [
-      "siderolabs/talos",
-      "siderolabs/kubelet",
-      "siderolabs/installer-liskov",
-      "siderolabs/installer-torvalds",
-      "ghcr.io/siderolabs/installer",
-      "kubernetes/kubernetes",
-    ].includes(lookupName)
+    LIVE_CLUSTER_UPGRADE_PACKAGES.has(lookupName) ||
+    LIVE_CLUSTER_UPGRADE_PACKAGES.has(target.packageName)
   ) {
     return "Talos and Kubernetes require the coordinated live cluster upgrade procedure.";
   }
@@ -290,17 +293,23 @@ function classifyGroup(input: {
     const impact = evidence.releases.get(entry);
     return impact === undefined ? [] : [impact];
   });
+  const manualBlockers = [
+    ...new Set(
+      entries.flatMap((entry) =>
+        [manualOnlyReason(entry.target) ?? null, platformProof(entry)].filter(
+          (message) => message !== null,
+        ),
+      ),
+    ),
+  ];
   const blockers = [
     ...new Set([
-      ...entries.flatMap((entry) => {
-        const proof = platformProof(entry);
-        return [
-          entry.blocker,
-          manualOnlyReason(entry.target) ?? null,
-          proof,
-          advisoryBlocker(evidence.advisories.get(entry)),
-        ].filter((message) => message !== null);
-      }),
+      ...manualBlockers,
+      ...entries.flatMap((entry) =>
+        [entry.blocker, advisoryBlocker(evidence.advisories.get(entry))].filter(
+          (message) => message !== null,
+        ),
+      ),
       ...(groupTargetsConflict(targets)
         ? [
             "Renovate returned conflicting exact targets for a declaration in this group.",
@@ -373,6 +382,7 @@ function classifyGroup(input: {
     ].slice(0, 12),
     bake: combinedBake(entries),
     blockers,
+    ...(manualBlockers.length === 0 ? {} : { manualBlockers }),
   };
 }
 

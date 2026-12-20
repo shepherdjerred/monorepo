@@ -9,10 +9,14 @@ import {
   RenovateCandidateEnrichmentSchema,
   type RenovateCandidateEnrichment,
 } from "@shepherdjerred/ops-model/facets.ts";
-import type { RenovateRankingSnapshot } from "@shepherdjerred/ops-model/renovate-ranking.ts";
+import {
+  renovateEnrichmentMatchesTarget,
+  renovateTargetFromVersion,
+  renovateTargetSourceKey,
+  renovateTargetToVersion,
+  type RenovateRankingSnapshot,
+} from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod";
-
-import { normalizeVersionString } from "./semver-utils.ts";
 
 const ROOT = "renovate-deltas/v2";
 const LAG_CARRYOVER_MAX_AGE_MS = 48 * 60 * 60 * 1000;
@@ -160,6 +164,7 @@ function summaryWithCheckedAt(
 
 function carryoverKey(input: {
   readonly packageName: string;
+  readonly sourceKey?: string | undefined;
   readonly currentVersion?: string | null | undefined;
   readonly targetVersion?: string | null | undefined;
   readonly currentDigest?: string | null | undefined;
@@ -171,6 +176,7 @@ function carryoverKey(input: {
     input.targetVersion ?? null,
     input.currentDigest ?? null,
     input.targetDigest ?? null,
+    input.sourceKey,
   ]);
 }
 
@@ -178,10 +184,18 @@ function indexPriorByRange(
   index: RenovateDeltaIndex,
 ): Map<string, CachedEnrichment> {
   const byRange = new Map<string, CachedEnrichment>();
-  for (const entries of Object.values(index.byCandidate)) {
+  for (const [id, entries] of Object.entries(index.byCandidate)) {
     for (const entry of entries) {
       if (entry.summary.state === "pending") continue;
-      const key = carryoverKey(entry.summary);
+      const key = carryoverKey({
+        ...entry.summary,
+        currentVersion:
+          entry.summary.currentVersion ??
+          entry.summary.delta?.effectiveFromVersion,
+        targetVersion:
+          entry.summary.targetVersion ?? entry.summary.delta?.targetVersion,
+        sourceKey: entry.summary.sourceKey ?? id,
+      });
       const existing = byRange.get(key);
       if (existing === undefined || entry.checkedAt > existing.checkedAt) {
         byRange.set(key, entry);
@@ -198,20 +212,24 @@ function matchCandidateCarryover(
   const seen = new Set<string>();
   const matched: RenovateCandidateEnrichment[] = [];
   for (const target of candidate.targets) {
-    const effectiveFrom =
-      target.installedVersion ??
-      target.currentVersion ??
-      normalizeVersionString(target.currentValue);
-    const key = carryoverKey({
+    const endpoint = {
       packageName: target.packageName,
-      currentVersion: effectiveFrom,
-      targetVersion: target.targetVersion ?? target.targetValue,
+      currentVersion: renovateTargetFromVersion(target),
+      targetVersion: renovateTargetToVersion(target),
       currentDigest: target.currentDigest,
       targetDigest: target.digest,
+    };
+    const key = carryoverKey({
+      ...endpoint,
+      sourceKey: renovateTargetSourceKey(target),
     });
     if (seen.has(key)) continue;
     seen.add(key);
-    const entry = byRange.get(key);
+    const entry =
+      byRange.get(key) ??
+      (target.registryUrl === undefined
+        ? byRange.get(carryoverKey({ ...endpoint, sourceKey: candidate.id }))
+        : undefined);
     if (entry !== undefined) matched.push(summaryWithCheckedAt(entry));
   }
   return matched;
@@ -383,10 +401,16 @@ export async function readLatestRenovateEnrichment(
     return carryOverEnrichment(snapshot, index);
   }
   const summaries: Record<string, RenovateCandidateEnrichment[]> = {};
-  for (const { id } of snapshot.candidates) {
+  for (const { id, targets } of snapshot.candidates) {
     const entries = index.byCandidate[id];
     if (entries !== undefined) {
-      summaries[id] = entries.map((entry) => summaryWithCheckedAt(entry));
+      summaries[id] = entries
+        .filter(({ summary }) =>
+          targets.some((target) =>
+            renovateEnrichmentMatchesTarget(summary, target),
+          ),
+        )
+        .map((entry) => summaryWithCheckedAt(entry));
     }
   }
   return summaries;

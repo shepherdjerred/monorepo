@@ -4,10 +4,8 @@ import type {
   RenovateCandidateEnrichment,
   RenovateEnrichmentReason,
 } from "@shepherdjerred/ops-model/facets.ts";
-import {
-  dedupeRenovateLinks,
-  type ChangelogEvidence,
-} from "./changelog-fetcher.ts";
+import type { ChangelogEvidence } from "./evidence/changelog-result.ts";
+import { dedupeRenovateLinks } from "./changelog-fetcher.ts";
 import {
   synthesizeRenovateVersionDelta,
   type LlmTextGenerator,
@@ -38,6 +36,9 @@ export function pendingSummary(
 ): RenovateCandidateEnrichment {
   return {
     packageName: candidate.packageName,
+    ...(candidate.sourceKey === undefined
+      ? {}
+      : { sourceKey: candidate.sourceKey }),
     currentVersion: candidate.effectiveFromVersion,
     targetVersion: candidate.targetVersion,
     currentDigest: candidate.currentDigest ?? null,
@@ -179,6 +180,9 @@ function buildFoundResearchEvidence(input: {
     ...research.bestLinks,
     ...existingLinks,
   ]);
+  const complete =
+    (job.candidate.intermediateVersions?.length ?? 0) === 0 ||
+    job.evidence?.complete === true;
   return {
     evidenceSource: research.evidenceSource,
     text: job.evidence?.text ?? research.text,
@@ -192,8 +196,11 @@ function buildFoundResearchEvidence(input: {
       job.evidence?.intermediateReleaseCount ??
       job.current.summary.delta?.versionsBehindCount ??
       1,
-    complete: true,
-    reason: job.evidence?.reason === "truncated" ? "truncated" : "notes-found",
+    complete,
+    reason:
+      complete && job.evidence?.reason !== "truncated"
+        ? "notes-found"
+        : (job.evidence?.reason ?? "notes-empty"),
     bestLinks: mergedLinks,
     attempts: mergedAttempts,
     noisyEvidence: false,

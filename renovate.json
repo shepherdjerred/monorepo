@@ -850,6 +850,24 @@
       "enabled": false
     },
     {
+      "description": "The dotfiles intentionally use mise's floating Java LTS alias. There is no pinned version to update.",
+      "matchManagers": ["mise"],
+      "matchDepNames": ["java"],
+      "matchFileNames": [
+        "packages/dotfiles/private_dot_config/mise/config.toml"
+      ],
+      "matchCurrentValue": "lts",
+      "enabled": false
+    },
+    {
+      "description": "Historical MinIO Community Edition image pins. The upstream repositories are archived and Docker Hub no longer publishes these images.",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["minio/mc", "minio/minio"],
+      "matchFileNames": ["packages/version-catalog/src/catalog.json"],
+      "enabled": false
+    },
+    {
       "description": "mise opentofu and the Temporal worker TOFU_VERSION must be equal (scripts/checks/deps/check-toolchain-version-sync.ts).",
       "groupName": "OpenTofu",
       "matchDatasources": ["github-releases"],

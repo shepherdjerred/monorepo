@@ -5,8 +5,7 @@ import type {
   RenovateScanExclusion,
   RenovateTarget,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
-import { z } from "zod";
-import { manualOnlyReason } from "./manual-only.ts";
+import type { z } from "zod";
 
 import {
   AgeConfigSchema,
@@ -20,64 +19,23 @@ import {
   releaseEvidenceUrls,
   safeRenovateRepoPath,
 } from "./ranking-diagnostics.ts";
+import type { InstalledVersionResolver } from "./ranking-evidence/ranking-lock-evidence.ts";
 import {
-  installedVersionFor,
-  type BunInstalledVersionResolver,
-} from "./ranking-versions.ts";
+  disabledByExactRule,
+  isNativeDotnet,
+  lookupMember,
+  matchingGroups,
+  skipLookupDeclaration,
+} from "./ranking-lookup/ranking-lookup-policy.ts";
+import { installedVersionFor } from "./ranking-versions.ts";
 
-const UpdateSchema = z.object({
-  branchName: z.string().optional(),
-  updateType: z.string().optional(),
-  newValue: z.string().nullish(),
-  newVersion: z.string().nullish(),
-  newDigest: z.string().nullish(),
-  currentVersion: z.string().nullish(),
-  releaseTimestamp: z.string().nullish(),
-  pendingChecks: z.boolean().optional(),
-  pendingVersions: z.array(z.string()).optional(),
-  isBreaking: z.boolean().optional(),
-  isLockfileUpdate: z.boolean().optional(),
-  newName: z.string().nullish(),
-});
-
-const DependencySchema = z.object({
-  depName: z.string().optional(),
-  packageName: z.string().optional(),
-  datasource: z.string().optional(),
-  depType: z.string().optional(),
-  currentValue: z.string().nullish(),
-  currentVersion: z.string().nullish(),
-  lockedVersion: z.string().nullish(),
-  fixedVersion: z.string().nullish(),
-  currentDigest: z.string().nullish(),
-  sourceUrl: z.string().nullish(),
-  changelogUrl: z.string().nullish(),
-  deprecationMessage: z.string().nullish(),
-  replacementName: z.string().nullish(),
-  skipReason: z.string().optional(),
-  lookupFailed: z.boolean().optional(),
-  warnings: z.array(z.unknown()).optional(),
-  updates: z.array(UpdateSchema).optional(),
-});
-
-const RepositoryReportSchema = z.object({
-  packageFiles: z.record(
-    z.string(),
-    z.array(
-      z.object({
-        packageFile: z.string().min(1),
-        lockFiles: z.array(z.string()).optional(),
-        deps: z.array(DependencySchema),
-      }),
-    ),
-  ),
-  problems: z.array(z.unknown()).optional(),
-});
-
-const ReportSchema = z.object({
-  repositories: z.record(z.string(), RepositoryReportSchema),
-  problems: z.array(z.unknown()).optional(),
-});
+import {
+  ReportSchema,
+  type Dependency,
+  type LookupUpdate,
+  type RenovateSourceLookup,
+  type RepositoryReportSchema,
+} from "./ranking-lookup/ranking-report-schema.ts";
 
 const INCOMPLETE_LOOKUP_REASONS = new Set([
   "github-token-required",
@@ -88,16 +46,7 @@ const INCOMPLETE_LOOKUP_REASONS = new Set([
   "unsupported-datasource",
 ]);
 
-type Dependency = z.infer<typeof DependencySchema>;
-type LookupUpdate = z.infer<typeof UpdateSchema>;
 type Bake = RankedRenovateUpdate["bake"];
-type Declaration = {
-  readonly manager: string;
-  readonly name: string;
-  readonly lookupName: string;
-  readonly datasource: string | null;
-};
-
 export type LookupTarget = {
   readonly target: RenovateTarget;
   readonly branch: string;
@@ -120,60 +69,11 @@ export type LookupInventory = {
   readonly exclusions: RenovateScanExclusion[];
 };
 
-function declaration(manager: string, dependency: Dependency): Declaration {
-  const name = dependency.depName ?? dependency.packageName ?? "";
-  return {
-    manager,
-    name,
-    lookupName: dependency.packageName ?? name,
-    datasource: dependency.datasource ?? null,
-  };
-}
-
-const GroupRuleSchema = z.object({
-  groupName: z.string().min(1),
-  matchDepNames: z.array(z.string()).optional(),
-  matchPackageNames: z.array(z.string()).optional(),
-  matchDatasources: z.array(z.string()).optional(),
-  matchManagers: z.array(z.string()).optional(),
-});
-
-function matchesGroupField(
-  value: string | null,
-  selectors: readonly string[] | undefined,
-): boolean {
-  if (selectors === undefined || value === null || value === "") return true;
-  return selectors.some((selector) => {
-    const regex = /^\/(.+)\/(i?)$/u.exec(selector);
-    // Ignore negative selectors here to conservatively include groups that
-    // could have a missing member. Renovate still chooses the exact branches.
-    return regex?.[1] === undefined
-      ? selector === "*" ||
-          selector.startsWith("!") ||
-          new Bun.Glob(selector.toLowerCase()).match(value.toLowerCase())
-      : new RegExp(regex[1], regex[2]).test(value);
-  });
-}
-
-function matchingGroups(config: AgeConfig, member: Declaration): string[] {
-  return (config.packageRules ?? []).flatMap((raw) => {
-    const rule = GroupRuleSchema.safeParse(raw);
-    if (!rule.success) return [];
-    const group = rule.data;
-    return matchesGroupField(member.name, group.matchDepNames) &&
-      matchesGroupField(member.lookupName, group.matchPackageNames) &&
-      matchesGroupField(member.manager, group.matchManagers) &&
-      matchesGroupField(member.datasource, group.matchDatasources)
-      ? [group.groupName]
-      : [];
-  });
-}
-
 type LookupDeclaration = {
   readonly manager: string;
   readonly filePath: string;
   readonly dependency: Dependency;
-  readonly resolveBunVersion: BunInstalledVersionResolver | undefined;
+  readonly resolveInstalledVersion: InstalledVersionResolver | undefined;
 };
 
 function earlyBlocker(
@@ -183,6 +83,9 @@ function earlyBlocker(
 ): string | null {
   if (dependency.skipReason === "malicious-update-proposed") {
     return "Renovate flagged the target as malicious.";
+  }
+  if (update.sourceLookupFailed === true) {
+    return "The upstream release timestamp or installer manifest could not be verified.";
   }
   if (update.branchName === undefined) {
     return "Renovate did not assign a branch to this proposal.";
@@ -214,13 +117,24 @@ function installedVersionForLookup(
   return installedVersionFor({
     ...dependency,
     currentVersion,
-    bunVersion: source.resolveBunVersion?.({
+    lockVersion: source.resolveInstalledVersion?.({
       ...dependency,
       filePath,
+      manager: source.manager,
       packageName: name,
       lookupName,
     }),
   });
+}
+
+function registryMetadata(dependency: Dependency) {
+  return {
+    registryUrl:
+      dependency.registryUrls?.length === 1
+        ? publicEvidenceUrl(dependency.registryUrls[0])
+        : undefined,
+    versioning: dependency.versioning,
+  };
 }
 
 function targetForLookup(
@@ -230,7 +144,7 @@ function targetForLookup(
   now: Date,
 ): LookupTarget | null {
   const { manager, filePath, dependency } = source;
-  const { name, lookupName } = declaration(manager, dependency);
+  const { name, lookupName } = lookupMember(manager, dependency);
   const targetValue = update.newValue ?? update.newVersion;
   if (
     name === "" ||
@@ -269,6 +183,7 @@ function targetForLookup(
     sourceUrl:
       sourceOverride ?? publicEvidenceUrl(dependency.sourceUrl ?? undefined),
     changelogUrl: publicEvidenceUrl(dependency.changelogUrl ?? undefined),
+    ...registryMetadata(dependency),
   };
   return {
     target,
@@ -290,8 +205,7 @@ function targetForLookup(
       update,
       now,
     }),
-    blocker:
-      manualOnlyReason(target) ?? earlyBlocker(dependency, update, lookupName),
+    blocker: earlyBlocker(dependency, update, lookupName),
   };
 }
 
@@ -322,7 +236,10 @@ export function parseRenovateLookupInventory(
   raw: unknown,
   rawConfig: unknown,
   now: Date,
-  bunVersion?: BunInstalledVersionResolver,
+  evidence: {
+    resolveInstalledVersion?: InstalledVersionResolver;
+    sourceLookups?: readonly RenovateSourceLookup[];
+  } = {},
 ): LookupInventory {
   const report = ReportSchema.parse(raw);
   const repository = Object.values(report.repositories);
@@ -337,16 +254,24 @@ export function parseRenovateLookupInventory(
     );
   }
   const config = AgeConfigSchema.parse(rawConfig);
-  const declarations = lookupDeclarations(lookup.packageFiles, bunVersion);
-  if (declarations.length === 0)
+  const reported = lookupDeclarations(
+    lookup.packageFiles,
+    evidence.resolveInstalledVersion,
+  );
+  if (reported.length === 0)
     throw new Error("Renovate returned an empty dependency inventory.");
+  const declarations = applySourceLookups(
+    reported,
+    evidence.sourceLookups ?? [],
+  );
   const incompleteIdentities = new Set<string>();
   const incompleteGroups = new Set<string>();
   const results = declarations.map((item) =>
-    collectDeclarationTargets(item, config, now),
+    collectDeclarationTargets(item, config, now, declarations),
   );
   const incomplete = results.filter((result) => result.incomplete);
   for (const result of incomplete) {
+    if (!result.blocksRelatedLookups) continue;
     const member = result.member;
     if (member.lookupName !== "") {
       incompleteIdentities.add(
@@ -414,9 +339,36 @@ export function parseRenovateLookupInventory(
   };
 }
 
+function applySourceLookups(
+  reported: readonly LookupDeclaration[],
+  sources: readonly RenovateSourceLookup[],
+): LookupDeclaration[] {
+  const declarations = [...reported];
+  for (const source of sources) {
+    const index = declarations.findIndex(
+      ({ manager, filePath, dependency }) =>
+        source.manager === manager &&
+        source.filePath === filePath &&
+        (source.replaces ?? source.dependency.depName) === dependency.depName,
+    );
+    const current = declarations[index];
+    const skipReason = current?.dependency.skipReason;
+    if (
+      skipReason === "malicious-update-proposed" ||
+      skipReason === "ignored" ||
+      (skipReason === "disabled" && source.manager !== "mise")
+    )
+      continue;
+    const replacement = { ...source, resolveInstalledVersion: undefined };
+    if (index === -1) declarations.push(replacement);
+    else declarations[index] = replacement;
+  }
+  return declarations;
+}
+
 function lookupDeclarations(
   packageFiles: z.infer<typeof RepositoryReportSchema>["packageFiles"],
-  bunVersion: BunInstalledVersionResolver | undefined,
+  resolveInstalledVersion: InstalledVersionResolver | undefined,
 ): LookupDeclaration[] {
   return Object.entries(packageFiles).flatMap(([reportManager, files]) => {
     const manager =
@@ -428,13 +380,7 @@ function lookupDeclarations(
         filePath: file.packageFile,
         manager,
         dependency,
-        resolveBunVersion:
-          manager === "bun" &&
-          dependency.datasource === "npm" &&
-          file.lockFiles?.length === 1 &&
-          file.lockFiles[0] === "bun.lock"
-            ? bunVersion
-            : undefined,
+        resolveInstalledVersion,
       })),
     );
   });
@@ -444,27 +390,35 @@ function collectDeclarationTargets(
   item: LookupDeclaration,
   config: AgeConfig,
   now: Date,
+  declarations: readonly LookupDeclaration[],
 ) {
   const { dependency, manager } = item;
-  const member = declaration(manager, dependency);
+  const member = lookupMember(manager, dependency);
   const { skipReason } = dependency;
   const targets: LookupTarget[] = [];
-  if (skipReason === "disabled" || skipReason === "ignored")
+  if (skipLookupDeclaration(item, config, declarations))
     return {
       incomplete: false,
+      blocksRelatedLookups: false,
       member,
       targets,
       filePath: item.filePath,
       skipReason,
     };
-  let incomplete =
+  let blocksRelatedLookups =
+    isNativeDotnet(item) ||
     dependency.lookupFailed === true ||
     (skipReason !== undefined && INCOMPLETE_LOOKUP_REASONS.has(skipReason)) ||
     (dependency.warnings?.length ?? 0) > 0;
   for (const update of dependency.updates ?? []) {
+    if (
+      update.updateType === "replacement" &&
+      disabledByExactRule(config, item, "replacement")
+    )
+      continue;
     const entry = targetForLookup(item, update, config, now);
     if (entry === null) {
-      incomplete = true;
+      blocksRelatedLookups = true;
       continue;
     }
     targets.push(entry);
@@ -473,7 +427,16 @@ function collectDeclarationTargets(
         targets.push(pendingAlternative(entry, version));
     }
   }
-  return { incomplete, member, targets, filePath: item.filePath, skipReason };
+  return {
+    incomplete:
+      blocksRelatedLookups ||
+      dependency.updates?.some((update) => update.sourceLookupFailed) === true,
+    blocksRelatedLookups,
+    member,
+    targets,
+    filePath: item.filePath,
+    skipReason,
+  };
 }
 
 export function targetKey(target: RenovateTarget): string {
