@@ -76,12 +76,7 @@ function sameBranches(original: Pull[], current: Pull[]) {
     );
 }
 
-async function observe(members: MergeMember[], read: GitHubRead) {
-  const top = members.at(-1);
-  if (top === undefined) throw new Error("Missing top PR");
-  const pulls = await Promise.all(
-    members.map(async (m) => Pull.parse(await read(pullPath(m.pr)))),
-  );
+function verifyPublishedMembers(pulls: Pull[], members: MergeMember[]) {
   for (const [index, pull] of pulls.entries()) {
     const prior = pulls[index - 1];
     const expected = members[index];
@@ -97,6 +92,15 @@ async function observe(members: MergeMember[], read: GitHubRead) {
         "PR identity, branch, parent or head changed. Review the published stack.",
       );
   }
+}
+
+async function observe(members: MergeMember[], read: GitHubRead) {
+  const top = members.at(-1);
+  if (top === undefined) throw new Error("Missing top PR");
+  const pulls = await Promise.all(
+    members.map(async (m) => Pull.parse(await read(pullPath(m.pr)))),
+  );
+  verifyPublishedMembers(pulls, members);
   if (members.length > 1) {
     const native = await resolveMembers(top.pr, true, read);
     if (
