@@ -1,10 +1,14 @@
+mod dispatch;
+
 use crate::archive::ArchiveClient;
 use crate::config::GatewayConfig;
 use crate::otel::OtlpTraceExporter;
 use crate::types::{
-    CapturedTurn, GatewayError, GatewayStore, Provider, QuotaSnapshot, TelemetrySink,
+    AgyQuotaResponse, CapturedTurn, GatewayError, GatewayStore, Provider, QuotaSnapshot,
+    TelemetrySink,
 };
 use async_trait::async_trait;
+use dispatch::dispatch_event;
 use prometheus_client::encoding::EncodeLabelSet;
 use prometheus_client::encoding::prometheus_text::encode;
 use prometheus_client::metrics::counter::Counter;
@@ -71,6 +75,7 @@ pub struct GatewayMetrics {
     cost_usd: Family<TurnDimensionLabels, Counter<f64, AtomicU64>>,
     quota_used_ratio: Family<QuotaLabels, Gauge<f64, AtomicU64>>,
     quota_reset_timestamp_seconds: Family<QuotaLabels, Gauge<f64, AtomicU64>>,
+    agy_quota_responses: Family<AgyQuotaResponse, Counter>,
     budget_rejected: Family<BudgetRejectedLabels, Counter>,
 }
 
@@ -94,6 +99,7 @@ impl GatewayMetrics {
         let cost_usd = Family::<TurnDimensionLabels, Counter<f64, AtomicU64>>::default();
         let quota_used_ratio = Family::<QuotaLabels, Gauge<f64, AtomicU64>>::default();
         let quota_reset_timestamp_seconds = Family::<QuotaLabels, Gauge<f64, AtomicU64>>::default();
+        let agy_quota_responses = Family::<AgyQuotaResponse, Counter>::default();
         let budget_rejected = Family::<BudgetRejectedLabels, Counter>::default();
 
         registry.register(
@@ -127,6 +133,11 @@ impl GatewayMetrics {
             quota_reset_timestamp_seconds.clone(),
         );
         registry.register(
+            "gateway_antigravity_quota_responses",
+            "Antigravity quota-related HTTP responses by RPC, status category and structure",
+            agy_quota_responses.clone(),
+        );
+        registry.register(
             "gateway_budget_rejected",
             "Total requests rejected by budget or policy checks",
             budget_rejected.clone(),
@@ -140,6 +151,7 @@ impl GatewayMetrics {
             cost_usd,
             quota_used_ratio,
             quota_reset_timestamp_seconds,
+            agy_quota_responses,
             budget_rejected,
         }
     }
@@ -228,6 +240,10 @@ impl GatewayMetrics {
             GatewayError::Internal(format!("failed to encode Prometheus metrics: {err}"))
         })?;
         Ok(buffer)
+    }
+
+    pub(crate) fn record_agy_quota_response(&self, response: AgyQuotaResponse) {
+        self.agy_quota_responses.get_or_create(&response).inc();
     }
 
     fn record_token_count(&self, dims: &TurnDimensionLabels, token_type: &str, count: u64) {
@@ -360,6 +376,10 @@ impl TelemetrySink for TelemetryPipeline {
         }
     }
 
+    fn record_agy_quota_response(&self, response: AgyQuotaResponse) {
+        self.metrics.record_agy_quota_response(response);
+    }
+
     async fn record_budget_rejected(&self, caller: &str, provider: Provider, reason: &str) {
         self.metrics
             .record_budget_rejected(caller, provider, reason);
@@ -370,45 +390,6 @@ impl TelemetrySink for TelemetryPipeline {
         }) {
             tracing::warn!(error = %err, "telemetry queue full or closed; dropping budget rejection event");
         }
-    }
-}
-
-async fn dispatch_event(
-    store: &Arc<dyn GatewayStore>,
-    archive: &ArchiveClient,
-    otlp: &OtlpTraceExporter,
-    event: TelemetryEvent,
-) {
-    match event {
-        TelemetryEvent::Turn(turn) => {
-            let archive_result = match archive.archive_and_record(&turn, store.as_ref()).await {
-                Ok(res) => Some(res),
-                Err(err) => {
-                    tracing::warn!(
-                        trace_id = %turn.trace_id,
-                        span_id = %turn.span_id,
-                        error = %err,
-                        "failed to archive LLM turn"
-                    );
-                    None
-                }
-            };
-
-            if let Err(err) = otlp.export_turn(&turn, archive_result.as_ref()).await {
-                tracing::warn!(
-                    trace_id = %turn.trace_id,
-                    span_id = %turn.span_id,
-                    error = %err,
-                    "failed to export OTLP span"
-                );
-            }
-        }
-        TelemetryEvent::Quota(snapshot) => {
-            if let Err(err) = store.upsert_quota_snapshot(snapshot).await {
-                tracing::warn!(error = %err, "failed to persist quota snapshot");
-            }
-        }
-        TelemetryEvent::BudgetRejected { .. } => {}
     }
 }
 

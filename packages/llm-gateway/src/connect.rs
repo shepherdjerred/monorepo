@@ -6,7 +6,7 @@ use crate::parsers::{
     parse_ws_exchange,
 };
 use crate::tls::{CertAuthority, is_intercepted_host, strip_port};
-use crate::types::{GatewayError, GatewayStore, QuotaSnapshot, TelemetrySink};
+use crate::types::{GatewayError, GatewayStore, TelemetrySink};
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use futures_util::{SinkExt, StreamExt};
@@ -1011,15 +1011,15 @@ async fn emit_parsed_exchange(
         }
     }
 
-    for quota in parsed.quotas {
-        emit_quota_snapshot(state, quota).await;
+    if let Some(response) = parsed.agy_quota_response {
+        state.telemetry.record_agy_quota_response(response);
     }
-}
 
-async fn emit_quota_snapshot(state: &ConnectProxyState, snapshot: QuotaSnapshot) {
-    state.telemetry.record_quota(snapshot.clone()).await;
-    if let Err(err) = state.store.upsert_quota_snapshot(snapshot).await {
-        tracing::warn!(error = %err, "failed to persist proxy quota snapshot");
+    for snapshot in parsed.quotas {
+        state.telemetry.record_quota(snapshot.clone()).await;
+        if let Err(err) = state.store.upsert_quota_snapshot(snapshot).await {
+            tracing::warn!(error = %err, "failed to persist proxy quota snapshot");
+        }
     }
 }
 
@@ -1110,10 +1110,9 @@ mod tests {
     use crate::tls::INTERCEPTED_HOSTS;
     use crate::types::{
         BudgetPeriod, BudgetPolicy, CapturedTurn, CreateVirtualKeyInput, KillSwitch,
-        KillSwitchScope, ModelAlias, Provider, ProviderPriority, SpendEventRecord, SpendSummaryRow,
-        TraceArchiveRow, TraceQuery, VirtualKeyRecord,
+        KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot, SpendEventRecord,
+        SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
     };
-    use crate::types::{CapturedTurn, SpendEventRecord};
     use async_trait::async_trait;
     use rcgen::{CertificateParams, DnType, KeyPair};
     use rustls::pki_types::PrivatePkcs8KeyDer;

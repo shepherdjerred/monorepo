@@ -1,5 +1,7 @@
 use super::*;
+use crate::metrics::GatewayMetrics;
 use crate::parsers::parse_http_exchange;
+use crate::types::AgyQuotaShape;
 use std::collections::HashMap;
 
 #[test]
@@ -30,6 +32,7 @@ fn parses_agy_stream_generate_content_sse() -> Result<(), Box<dyn std::error::Er
     };
 
     let parsed = parse_http_exchange(&ex);
+    assert!(parsed.agy_quota_response.is_none());
     let turn = parsed.turn.ok_or("expected agy turn")?;
     assert_eq!(turn.provider, Provider::Google);
     assert_eq!(turn.model, "gemini-2.5-pro");
@@ -103,6 +106,10 @@ fn parses_agy_quota_summary_and_load_code_assist() -> Result<(), Box<dyn std::er
         ended_at: t0,
     };
     let q_parsed = parse_http_exchange(&q_ex);
+    assert_eq!(
+        q_parsed.agy_quota_response.map(|response| response.shape),
+        Some(AgyQuotaShape::GroupedQuota)
+    );
     assert_eq!(q_parsed.quotas.len(), 1);
     let q = &q_parsed.quotas[0];
     assert_eq!(q.provider, Provider::Google);
@@ -167,6 +174,10 @@ fn parses_agy_quota_summary_and_load_code_assist() -> Result<(), Box<dyn std::er
         ended_at: t0,
     };
     let lca_parsed = parse_http_exchange(&lca_ex);
+    assert_eq!(
+        lca_parsed.agy_quota_response.map(|response| response.shape),
+        Some(AgyQuotaShape::PlanMetadata)
+    );
     assert_eq!(lca_parsed.quotas.len(), 1);
     assert_eq!(
         lca_parsed.quotas[0].plan_tier.as_deref(),
@@ -176,5 +187,61 @@ fn parses_agy_quota_summary_and_load_code_assist() -> Result<(), Box<dyn std::er
         lca_parsed.quotas[0].credits_balance.as_deref(),
         Some("1200")
     );
+    Ok(())
+}
+
+#[test]
+fn observes_model_quota_shape_without_publishing_a_snapshot()
+-> Result<(), Box<dyn std::error::Error>> {
+    let headers = HashMap::new();
+    let now = Utc::now();
+    let exchange = HttpExchange {
+        host: "daily-cloudcode-pa.googleapis.com",
+        method: "POST",
+        path: "/v1internal:fetchAvailableModels?project=opaque-test-project",
+        status_code: 200,
+        request_headers: &headers,
+        response_headers: &headers,
+        request_body: b"{}",
+        response_body: br#"{
+            "models": {
+                "opaque-test-model": {
+                    "quotaInfo": {"remainingFraction": 0.9753, "resetTime": "opaque-test-timestamp"}
+                }
+            }
+        }"#,
+        caller_host: "opaque-test-host",
+        started_at: now,
+        ended_at: now,
+    };
+
+    let parsed = parse_http_exchange(&exchange);
+    assert!(parsed.turn.is_none());
+    assert!(parsed.quotas.is_empty());
+    let metrics = GatewayMetrics::new();
+    metrics.record_agy_quota_response(parsed.agy_quota_response.ok_or("expected response shape")?);
+    let throttled = parse_http_exchange(&HttpExchange {
+        status_code: 429,
+        response_body: b"opaque-test-error",
+        ..exchange.clone()
+    });
+    metrics.record_agy_quota_response(throttled.agy_quota_response.ok_or("expected error shape")?);
+    let unknown = parse_http_exchange(&HttpExchange {
+        path: "/v1internal:opaque-test-rpc",
+        ..exchange
+    });
+    assert!(unknown.agy_quota_response.is_none());
+
+    let output = metrics.render_metrics()?;
+    assert!(output.contains(concat!(
+        "gateway_antigravity_quota_responses_total",
+        "{rpc=\"FetchAvailableModels\",status=\"Success\",shape=\"ModelQuotaInfo\"} 1"
+    )));
+    assert!(output.contains(concat!(
+        "gateway_antigravity_quota_responses_total",
+        "{rpc=\"FetchAvailableModels\",status=\"RateLimited\",shape=\"NonObject\"} 1"
+    )));
+    assert!(!output.contains("opaque-test"));
+    assert!(!output.contains("0.9753"));
     Ok(())
 }

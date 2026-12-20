@@ -1,3 +1,4 @@
+pub use crate::agy_quota::{AgyQuotaResponse, AgyQuotaRpc, AgyQuotaShape, AgyQuotaStatus};
 use crate::db_usage::{SessionUsageQuery, SessionUsageSummary};
 pub use crate::pricing::{CostBasis, DailySpendRow, SpendSummaryRow};
 use async_trait::async_trait;
@@ -496,5 +497,6 @@ pub trait SpendLedger: Send + Sync {
 pub trait TelemetrySink: Send + Sync {
     async fn record_turn(&self, turn: CapturedTurn);
     async fn record_quota(&self, snapshot: QuotaSnapshot);
+    fn record_agy_quota_response(&self, _response: AgyQuotaResponse) {}
     async fn record_budget_rejected(&self, caller: &str, provider: Provider, reason: &str);
 }

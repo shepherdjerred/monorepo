@@ -7,7 +7,8 @@ pub mod muse;
 use crate::catalog::{ModelCatalog, PricedCost};
 use crate::tls::strip_port;
 use crate::types::{
-    BillingMode, CallerContext, CapturedTurn, CostBasis, NormalizedUsage, Provider, QuotaSnapshot,
+    AgyQuotaResponse, BillingMode, CallerContext, CapturedTurn, CostBasis, NormalizedUsage,
+    Provider, QuotaSnapshot,
 };
 use chrono::{DateTime, TimeZone, Utc};
 use flate2::read::GzDecoder;
@@ -24,6 +25,8 @@ const MAX_DECOMPRESSED_BYTES: usize = 8 * 1024 * 1024;
 pub struct ParsedExchange {
     pub turn: Option<CapturedTurn>,
     pub quotas: Vec<QuotaSnapshot>,
+    #[serde(skip)]
+    pub agy_quota_response: Option<AgyQuotaResponse>,
 }
 
 /// Borrowed HTTP request/response pair passed to provider parsers.
