@@ -79,6 +79,7 @@
     "packages/homelab/images/redlib/Dockerfile": 3,
     "packages/homelab/images/velero-plugin/Dockerfile": 1,
     "packages/macos-cross-compiler/Dockerfile": 2,
+    "packages/mail/Dockerfile": 1,
     "packages/media/Dockerfile": 1,
     "packages/scout-for-lol/packages/backend/Dockerfile": 2,
     "packages/storm-forum/Dockerfile": 1,
