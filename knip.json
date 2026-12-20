@@ -234,6 +234,10 @@
       "project": ["src/**/*.{ts,tsx,css}"],
       "vite": false
     },
+    "packages/better-skill-capped-manifest": {
+      "entry": ["architecture.config.ts", "src/**/*.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
     "packages/sjer.red": {
       "entry": ["playwright.config.ts", "src/**/*.astro"],
       "project": ["src/**/*.{ts,tsx,astro,css,mdx,sass,scss}"],
