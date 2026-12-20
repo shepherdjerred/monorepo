@@ -2067,7 +2067,6 @@
     "packages/temporal/src/activities/agent/chat/run-agent-chat-turn.ts": 499,
     "packages/temporal/src/activities/agent/chat/session-bundle.ts": 492,
     "packages/temporal/src/activities/agent/model-version-proposal.ts": 449,
-    "packages/temporal/src/activities/apple-asc-audit.ts": 415,
     "packages/temporal/src/activities/ci/code-review-github.ts": 467,
     "packages/temporal/src/activities/data-dragon/data-dragon.ts": 488,
     "packages/temporal/src/activities/delivery/model/kubernetes.ts": 451,

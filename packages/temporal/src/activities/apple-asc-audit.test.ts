@@ -476,7 +476,7 @@ describe("auditBundleIds", () => {
     ],
   };
 
-  test("detects missing Bundle IDs, missing capabilities, and unexpected capability drift", () => {
+  test("detects missing Bundle IDs, missing capabilities, and unexpected capability drift, ignoring Apple-implicit In-App Purchase", () => {
     const drift = auditBundleIds(
       [
         {
@@ -490,6 +490,7 @@ describe("auditBundleIds", () => {
               data: [
                 { id: "cap-1", type: "bundleIdCapabilities" },
                 { id: "cap-2", type: "bundleIdCapabilities" },
+                { id: "cap-iap-1", type: "bundleIdCapabilities" },
               ],
             },
           },
@@ -499,7 +500,9 @@ describe("auditBundleIds", () => {
           type: "bundleIds",
           attributes: { identifier: "red.sjer.hkctl" },
           relationships: {
-            bundleIdCapabilities: { data: [] },
+            bundleIdCapabilities: {
+              data: [{ id: "cap-iap-2", type: "bundleIdCapabilities" }],
+            },
           },
         },
         {
@@ -518,6 +521,16 @@ describe("auditBundleIds", () => {
           id: "cap-2",
           type: "bundleIdCapabilities",
           attributes: { capabilityType: "PUSH_NOTIFICATIONS" },
+        },
+        {
+          id: "cap-iap-1",
+          type: "bundleIdCapabilities",
+          attributes: { capabilityType: "IN_APP_PURCHASE" },
+        },
+        {
+          id: "cap-iap-2",
+          type: "bundleIdCapabilities",
+          attributes: { capabilityType: "IN_APP_PURCHASE" },
         },
       ],
       testRegistry,
