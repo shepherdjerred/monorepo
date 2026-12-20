@@ -29,7 +29,7 @@ test("/renovate shows scan health, release-note evidence, and dependency history
     name: "Ranked dependency updates",
   });
   await queue
-    .getByRole("button", { name: "Expand details for Hono" })
+    .getByRole("button", { name: "Expand details for hono" })
     .press("Space");
   const drawer = queue.getByRole("region", { name: "Release-note evidence" });
   await expect(drawer).toContainText("4.12.18 → 4.13.0");
@@ -106,7 +106,7 @@ test("/renovate preserves saved summaries with unverified coverage", async ({
     .getByRole("combobox", { name: "Evidence" })
     .selectOption("partial");
   await expect(
-    page.getByRole("button", { name: "Expand details for Hono" }),
+    page.getByRole("button", { name: "Expand details for hono" }),
   ).toBeVisible();
 });
 
@@ -116,21 +116,26 @@ test("/renovate ranks tracked updates and filters by effective effort and execut
   await page.goto("/renovate");
   const queue = page.getByRole("table", { name: "Ranked dependency updates" });
   const rows = queue.locator("tbody tr");
-  await expect(rows).toHaveCount(5);
-  await expect(rows.first()).toContainText("Hono");
-  await expect(queue).toContainText("Baking");
+  await expect(rows).toHaveCount(6);
+  await expect(rows.first()).toContainText("hono");
+  await expect(rows.first()).toContainText("4.12.18 → 4.13.0");
+  await expect(queue).not.toContainText("4.12.18 → 5.0.0");
   await expect(queue.getByRole("link", { name: "PR #5165" })).toBeVisible();
   await expect(page.getByText("Partial lookup", { exact: true })).toBeVisible();
 
-  await queue.getByRole("button", { name: "Expand details for Hono" }).click();
+  await queue.getByRole("button", { name: "Expand details for hono" }).click();
   await expect(queue.getByText("packages/golink/package.json")).toBeVisible();
+  await expect(
+    queue.getByText("4.12.18 → 5.0.0", { exact: true }),
+  ).toBeVisible();
+  await expect(queue).toContainText("Baking");
   await expect(
     queue.getByRole("link", { name: "github.com/honojs/hono/releases" }),
   ).toBeVisible();
 
   await page.getByLabel("Effort", { exact: true }).selectOption("l");
-  await expect(rows).toHaveCount(1);
-  await expect(queue).toContainText("Prisma");
+  await expect(rows).toHaveCount(2);
+  await expect(queue).toContainText("@prisma/client");
   await expect(queue).toContainText("Blocked");
 
   await page.getByLabel("Effort", { exact: true }).selectOption("all");
