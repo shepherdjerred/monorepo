@@ -10,13 +10,17 @@ import { createObjectStore } from "#infrastructure/object-store.ts";
 import { startServer } from "#server/server.ts";
 import * as Sentry from "@sentry/bun";
 import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
+import { sanitizeConsoleError } from "@shepherdjerred/console-server";
 
-Sentry.init(
-  privateServerErrorOptions(
+const errorReplacement = "Artifacts error (details redacted)";
+Sentry.init({
+  ...privateServerErrorOptions(
     Bun.env["ENVIRONMENT"] ?? "production",
-    "Artifacts error (details redacted)",
+    errorReplacement,
   ),
-);
+  beforeSend: (event, hint) =>
+    sanitizeConsoleError(event, hint.originalException, errorReplacement),
+});
 
 const config = BootstrapSchema.parse(Bun.env);
 await initFeatureFlags({

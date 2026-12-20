@@ -3,6 +3,7 @@ import { createPrivateKey } from "node:crypto";
 import { access } from "node:fs/promises";
 import * as Sentry from "@sentry/bun";
 import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
+import { sanitizeConsoleError } from "@shepherdjerred/console-server";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,
@@ -39,12 +40,15 @@ import { createEndpointDrainObserver } from "#infrastructure/kubernetes/endpoint
 import { approvedImageRefreshRunner } from "#infrastructure/image-refresh/image-refresh-config.ts";
 import { createImageRefreshServices } from "#infrastructure/image-refresh/image-refresh-services.ts";
 
-Sentry.init(
-  privateServerErrorOptions(
+const errorReplacement = "Delivery error (details redacted)";
+Sentry.init({
+  ...privateServerErrorOptions(
     Bun.env["ENVIRONMENT"] ?? "production",
-    "Delivery error (details redacted)",
+    errorReplacement,
   ),
-);
+  beforeSend: (event, hint) =>
+    sanitizeConsoleError(event, hint.originalException, errorReplacement),
+});
 const bootstrap = BootstrapSchema.parse(Bun.env);
 await initFeatureFlags({
   onInitializationFailure: () => {
