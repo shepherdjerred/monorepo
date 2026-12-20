@@ -659,16 +659,16 @@ final class MatchRunner implements MatchView, MatchEvents {
     if (is instanceof Phase.Lobby && was instanceof Phase.Resetting) {
       nextMatch();
     }
+    if (is instanceof Phase.Lobby && humans() == 0 && !showcase()) {
+      current = HeldMaps.releaseIdle(rotation, current);
+    }
   }
 
   /** The chosen map is the one the match runs on now; the one played before is let go. */
   private void play(String mapId) {
-    var map = rotation.byId(mapId).orElseThrow();
-    current = map;
-    if (preparing == map) {
-      preparing = null;
-    }
-    rotation.play(map);
+    var held = HeldMaps.play(rotation, mapId, preparing);
+    current = held.map();
+    preparing = held.preparing();
   }
 
   /** Bots whose time has come walk into the lobby, while the countdown or preview runs. */

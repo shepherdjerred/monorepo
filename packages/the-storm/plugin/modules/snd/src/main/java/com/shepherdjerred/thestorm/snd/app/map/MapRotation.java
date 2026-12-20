@@ -261,6 +261,19 @@ public final class MapRotation<T extends MapRotation.Entry> implements AutoClose
     }
   }
 
+  /**
+   * Lets the map last played go. A map still loading for the next match, or one on the open visit
+   * ballot, stays. The next vote loads a map again.
+   */
+  public void releasePlayed() {
+    var played = active;
+    if (played == null || same(played, preparing) || visits.contains(played)) {
+      return;
+    }
+    active = null;
+    releaseHeld(played);
+  }
+
   /** {@code played} is the map the match now runs on; the one before it is let go. */
   public void play(T played) {
     var previous = active;

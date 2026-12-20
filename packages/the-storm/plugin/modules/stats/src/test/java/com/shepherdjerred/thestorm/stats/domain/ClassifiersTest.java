@@ -46,6 +46,9 @@ final class ClassifiersTest {
     assertThat(WorldClassifier.classifyWorld("creative", false)).isEqualTo(WorldBucket.CREATIVE);
     assertThat(WorldClassifier.classifyWorld("rwf", false)).isEqualTo(WorldBucket.RWF);
     assertThat(WorldClassifier.classifyWorld("rwf_lobby", false)).isEqualTo(WorldBucket.RWF);
+    assertThat(WorldClassifier.loadLabel("rwf")).isEqualTo("rwf");
+    assertThat(WorldClassifier.loadLabel("rwf_lobby")).isEqualTo("rwf_lobby");
+    assertThat(WorldClassifier.loadLabel("frontier")).isEqualTo("frontier");
     assertThat(WorldClassifier.classifyWorld("world", true)).isEqualTo(WorldBucket.ARENA);
     assertThat(WorldClassifier.classifyWorld("arena_colosseum", false))
         .isEqualTo(WorldBucket.ARENA);

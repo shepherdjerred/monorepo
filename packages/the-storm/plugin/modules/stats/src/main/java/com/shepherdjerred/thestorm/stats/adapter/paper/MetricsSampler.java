@@ -38,7 +38,7 @@ public final class MetricsSampler {
     var worlds = new HashMap<String, LiveGauges.WorldLoad>();
     for (var world : snapshot.worlds()) {
       worlds.merge(
-          WorldClassifier.classifyWorld(world.world(), false).wire(),
+          WorldClassifier.loadLabel(world.world()),
           new LiveGauges.WorldLoad(world.players(), world.loadedChunks(), world.entities()),
           LiveGauges.WorldLoad::plus);
     }
