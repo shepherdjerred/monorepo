@@ -8,8 +8,8 @@ const BootstrapSchema = z.object({
 });
 
 const ReconciliationSchema = z.object({
-  completed: z.number().int().nonnegative(),
-  in_progress: z.number().int().nonnegative(),
+  started: z.number().int().nonnegative(),
+  active: z.number().int().nonnegative(),
   failed: z.array(z.uuid()),
   unresolved_submissions: z.number().int().nonnegative(),
 });
@@ -34,7 +34,7 @@ async function reconcileAnthropicBatches() {
     },
     signal: AbortSignal.any([
       Context.current().cancellationSignal,
-      AbortSignal.timeout(8 * 60_000),
+      AbortSignal.timeout(20_000),
     ]),
   });
   if (!response.ok) {

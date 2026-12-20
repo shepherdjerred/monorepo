@@ -5,10 +5,10 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 const { reconcileAnthropicBatches } =
   proxyActivities<AnthropicBatchReconciliationActivities>({
     taskQueue: TASK_QUEUES.INFRA,
-    startToCloseTimeout: "9 minutes",
+    startToCloseTimeout: "30 seconds",
     retry: {
-      // A later scheduled run resumes anything left in the durable ledger.
-      maximumAttempts: 1,
+      // A retry observes in-flight leases and can dispatch work into free slots.
+      maximumAttempts: 3,
     },
   });
 

@@ -67,14 +67,28 @@ async fn postgres_batch_ledger_replays_results_and_preserves_the_submitting_owne
         Err(GatewayError::NotFound(_))
     ));
     let batch = ledger.find_owned(owner.id, &provider_id).await?;
-    let claimed = ledger.claim_due().await?;
-    assert!(claimed.is_some_and(|row| row.id == batch_id));
-    assert!(
-        ledger
-            .claim_due()
-            .await?
-            .is_none_or(|row| row.id != batch_id)
-    );
+    let initial = ledger
+        .claim_due()
+        .await?
+        .ok_or_else(|| std::io::Error::other("expected the new batch to be due"))?;
+    assert_eq!(initial.batch.id, batch_id);
+    assert!(ledger.claim_due().await?.is_none());
+    ledger.renew_reconciliation(&initial).await?;
+    sqlx::query(
+        "UPDATE anthropic_batches SET reconcile_lease_until = NOW() - INTERVAL '1 second'
+         WHERE id = $1",
+    )
+    .bind(batch_id)
+    .execute(store.pool())
+    .await?;
+    let claimed = ledger
+        .claim_due()
+        .await?
+        .ok_or_else(|| std::io::Error::other("expected the expired lease to become due"))?;
+    assert_eq!(claimed.batch.id, batch_id);
+    assert!(ledger.renew_reconciliation(&initial).await.is_err());
+    ledger.finish_reconciliation(&initial, false).await?;
+    ledger.renew_reconciliation(&claimed).await?;
     let at = Utc::now();
     let since = at - chrono::Duration::minutes(1);
     assert!(store.spend_since(owner.id, since).await?.abs() < f64::EPSILON);
@@ -121,6 +135,7 @@ async fn postgres_batch_ledger_replays_results_and_preserves_the_submitting_owne
         )
         .await?;
     ledger.complete(batch_id, at).await?;
+    ledger.finish_reconciliation(&claimed, false).await?;
     ledger.settle_result(&batch, item(), &catalog, at).await?;
     let charges = sqlx::query_as::<_, (String, String, String)>(
         "SELECT caller, host, model FROM spend_events WHERE virtual_key_id = $1",
@@ -173,5 +188,37 @@ async fn postgres_batch_ledger_replays_results_and_preserves_the_submitting_owne
         (store.budget_debit_since(owner.id, since).await? - spend_before_cancellation).abs()
             < 1e-12
     );
+
+    store
+        .upsert_budget(owner.id, BudgetPeriod::Daily, None, 1.6)
+        .await?;
+    let mut due = Vec::new();
+    for _ in 0..3 {
+        let id = ledger.reserve(reserve()).await?;
+        let provider_id = format!("msgbatch_{}", Uuid::new_v4().simple());
+        ledger.accept(id, &provider_id).await?;
+        due.push(id);
+    }
+    let replicas = BatchLedger::new(store.pool().clone());
+    let (first, second, third) =
+        tokio::join!(ledger.claim_due(), replicas.claim_due(), ledger.claim_due());
+    let active = [first?, second?, third?]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>();
+    assert_eq!(active.len(), 2);
+    assert_ne!(active[0].batch.id, active[1].batch.id);
+    assert!(
+        active
+            .iter()
+            .all(|lease| due[..2].contains(&lease.batch.id))
+    );
+    for lease in active {
+        ledger.finish_reconciliation(&lease, false).await?;
+    }
+    sqlx::query("DELETE FROM anthropic_batches WHERE id = ANY($1)")
+        .bind(&due)
+        .execute(store.pool())
+        .await?;
     Ok(())
 }

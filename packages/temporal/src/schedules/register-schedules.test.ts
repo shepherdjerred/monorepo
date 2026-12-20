@@ -607,7 +607,7 @@ describe("ops overview schedules", () => {
       timing: { kind: "interval", every: "15 minutes" },
       taskQueue: TASK_QUEUES.WORKFLOWS,
       overlap: ScheduleOverlapPolicy.SKIP,
-      workflowExecutionTimeout: "12 minutes",
+      workflowExecutionTimeout: "3 minutes",
     });
     expect(buildScheduleState(schedule, {})).toEqual({
       paused: true,

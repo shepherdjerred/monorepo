@@ -9,11 +9,12 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Utc};
 use futures_util::stream;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use sqlx::PgPool;
 use std::sync::Arc;
 use std::time::Duration;
 
+mod reconciliation;
 mod recovery;
 mod results;
 mod upstream;
@@ -24,8 +25,6 @@ use upstream::{read_metadata, response_headers};
 const BATCH_PATH: &str = "v1/messages/batches";
 const MAX_METADATA_BYTES: usize = 128 * 1024;
 const MAX_RESULT_LINE_BYTES: usize = 16 * 1024 * 1024;
-const BATCH_RECONCILE_TIMEOUT: Duration = Duration::from_secs(75);
-const MAX_BATCHES_PER_RECONCILIATION: usize = 5;
 
 pub(crate) enum BatchRoute {
     Create,
@@ -118,14 +117,6 @@ impl MetadataResponse {
 struct ProviderVersion<'a> {
     version: &'a str,
     beta: Option<&'a str>,
-}
-
-#[derive(Debug, Default, Serialize)]
-pub(crate) struct BatchReconciliation {
-    pub(crate) completed: usize,
-    pub(crate) in_progress: usize,
-    pub(crate) failed: Vec<uuid::Uuid>,
-    pub(crate) unresolved_submissions: i64,
 }
 
 impl BatchProxy {
@@ -352,57 +343,6 @@ impl BatchProxy {
             None,
         )
         .await
-    }
-
-    pub(crate) async fn reconcile_due(&self) -> Result<BatchReconciliation, GatewayError> {
-        let mut report = BatchReconciliation {
-            unresolved_submissions: self.ledger.unresolved_submissions().await?,
-            ..Default::default()
-        };
-        for _ in 0..MAX_BATCHES_PER_RECONCILIATION {
-            let Some(batch) = self.ledger.claim_due().await? else {
-                break;
-            };
-            let id = batch.id;
-            match tokio::time::timeout(BATCH_RECONCILE_TIMEOUT, self.reconcile_batch(batch)).await {
-                Ok(Ok(true)) => report.completed += 1,
-                Ok(Ok(false)) => report.in_progress += 1,
-                Ok(Err(error)) => {
-                    tracing::error!(%id, %error, "Anthropic batch settlement deferred");
-                    report.failed.push(id);
-                }
-                Err(_) => {
-                    tracing::warn!(%id, "Anthropic batch exceeded its reconciliation attempt deadline");
-                    report.failed.push(id);
-                }
-            }
-        }
-        Ok(report)
-    }
-
-    async fn reconcile_batch(&self, batch: OwnedBatch) -> Result<bool, GatewayError> {
-        let metadata = self.get_metadata(&batch).await?;
-        if !metadata.status.is_success() {
-            return Err(GatewayError::Upstream(format!(
-                "Anthropic batch metadata HTTP {}",
-                metadata.status
-            )));
-        }
-        let Some(ended_at) = metadata.batch()?.ended_at else {
-            return Ok(false);
-        };
-        let response = self.open_results(&batch).await?;
-        if !response.status().is_success() {
-            return Err(GatewayError::Upstream(format!(
-                "Anthropic batch results HTTP {}",
-                response.status()
-            )));
-        }
-        let mut results = self.settling_results(batch, ended_at, response).await?;
-        while let Some((_, next)) = results.next_chunk().await? {
-            results = next;
-        }
-        Ok(true)
     }
 
     async fn get_metadata(&self, batch: &OwnedBatch) -> Result<MetadataResponse, GatewayError> {

@@ -13,16 +13,16 @@ use crate::types::{
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use sqlx::migrate::{Migration, MigrationSource, MigrationType, Migrator};
+use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgPoolOptions, PgRow};
 use sqlx::types::Json;
 use sqlx::{PgPool, Row};
-use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
-use std::future::Future;
-use std::pin::Pin;
 use tokio::sync::RwLock;
 use uuid::Uuid;
+
+mod migrations;
+use migrations::EmbeddedMigrations;
 
 /// PostgreSQL-backed implementation of [`GatewayStore`] using runtime `sqlx` queries.
 #[derive(Debug, Clone)]
@@ -60,52 +60,6 @@ impl PostgresStore {
     #[must_use]
     pub const fn pool(&self) -> &PgPool {
         &self.pool
-    }
-}
-
-#[derive(Debug)]
-struct EmbeddedMigrations;
-
-impl MigrationSource<'static> for EmbeddedMigrations {
-    fn resolve(
-        self,
-    ) -> Pin<
-        Box<
-            dyn Future<Output = Result<Vec<Migration>, Box<dyn std::error::Error + Send + Sync>>>
-                + Send,
-        >,
-    > {
-        Box::pin(async move {
-            Ok([
-                (1, "init", include_str!("../migrations/0001_init.sql")),
-                (
-                    2,
-                    "agent_attribution",
-                    include_str!("../migrations/0002_agent_attribution.sql"),
-                ),
-                (
-                    3,
-                    "cost basis",
-                    include_str!("../migrations/0003_cost_basis.sql"),
-                ),
-                (
-                    4,
-                    "anthropic_batches",
-                    include_str!("../migrations/0004_anthropic_batches.sql"),
-                ),
-            ]
-            .into_iter()
-            .map(|(version, description, sql)| {
-                Migration::new(
-                    version,
-                    Cow::Borrowed(description),
-                    MigrationType::Simple,
-                    Cow::Borrowed(sql),
-                    false,
-                )
-            })
-            .collect())
-        })
     }
 }
 

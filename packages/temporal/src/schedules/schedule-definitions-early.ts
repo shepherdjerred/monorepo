@@ -339,7 +339,7 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     timing: { kind: "interval", every: "15 minutes" },
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
-    workflowExecutionTimeout: "12 minutes",
+    workflowExecutionTimeout: "3 minutes",
     memo: "Settle Anthropic batch usage in the LLM gateway ledger",
     initialPauseNote:
       "Approve rollout after the scoped reconciliation credential and gateway endpoint are verified",

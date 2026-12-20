@@ -159,13 +159,20 @@ the original charge and attribution. The gateway releases the reserve for
 unbilled items when their terminal results arrive. Batch metadata and accounting
 are kept in PostgreSQL, while result bodies pass through as a stream.
 
-The admin endpoint `POST /admin/v1/anthropic-batches/reconcile` processes a
-bounded set of due batches, including those whose clients disconnected.
+The admin endpoint `POST /admin/v1/anthropic-batches/reconcile` dispatches
+due batches, including those whose clients disconnected. A `202` acknowledges
+newly started attempts and a `200` reports a pass with no new starts. The JSON
+response counts attempts started by that request and includes a snapshot of
+active leases, failed or expired attempts, and unresolved submissions. A
+transfer that keeps making progress renews its PostgreSQL lease after the
+HTTP response. Gateway replicas share two active reconciliation slots and the
+next scheduled pass can recover a lease after a process restarts.
 Temporal's `anthropic-batch-reconciliation` Schedule uses the dedicated bearer
 token for `POST /internal/v1/anthropic-batches/reconcile`. Before deploying the
 charts, create the Homelab vault item `llm-gateway-batch-reconciliation` with
-field `LLM_GATEWAY_BATCH_RECONCILE_TOKEN` and refresh the vault snapshot. Verify
-the Schedule can complete a pass before enabling a batch caller. The scheduled
+field `LLM_GATEWAY_BATCH_RECONCILE_TOKEN` and refresh the vault snapshot. Trigger
+the paused Schedule against a controlled batch and verify its settled spend in
+the ledger before unpausing the Schedule and enabling Scout. The scheduled
 endpoint reads accepted IDs from the ledger and fetches them through the
 gateway's configured workspace. Monitor failed settlements and unresolved
 submissions in its response. Anthropic keeps result downloads for 29 days after

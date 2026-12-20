@@ -34,7 +34,14 @@ pub(super) async fn reconcile_anthropic_batches(State(state): State<Arc<AdminSta
         return unavailable();
     };
     match proxy.reconcile_due().await {
-        Ok(report) => Json(report).into_response(),
+        Ok(report) => {
+            let status = if report.started == 0 {
+                StatusCode::OK
+            } else {
+                StatusCode::ACCEPTED
+            };
+            (status, Json(report)).into_response()
+        }
         Err(error) => error_response(&error),
     }
 }

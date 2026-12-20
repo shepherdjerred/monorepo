@@ -10,7 +10,9 @@ use sqlx::{Executor, PgPool, Postgres};
 use std::collections::HashMap;
 use uuid::Uuid;
 
+mod reconciliation;
 mod recovery;
+pub(crate) use reconciliation::{ReconciliationLease, ReconciliationStatus};
 pub(crate) use recovery::UnresolvedBatch;
 
 pub(crate) struct BatchReservationItem {
@@ -30,7 +32,7 @@ pub(crate) struct BatchLedger {
     pool: PgPool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct OwnedBatch {
     pub(crate) id: Uuid,
     pub(crate) owner: Uuid,
@@ -200,25 +202,6 @@ impl BatchLedger {
             .ok_or_else(|| GatewayError::NotFound("Anthropic batch not found".to_owned()))
     }
 
-    pub(crate) async fn claim_due(&self) -> Result<Option<OwnedBatch>, GatewayError> {
-        // Move leases forward before performing network I/O. A failed
-        // reconciliation is retryable and must not starve the batch behind it.
-        sqlx::query_as::<_, OwnedBatchRow>(
-            "WITH due AS (
-               SELECT id FROM anthropic_batches
-               WHERE provider_batch_id IS NOT NULL AND settled_at IS NULL AND next_probe_at <= NOW()
-                ORDER BY next_probe_at LIMIT 1 FOR UPDATE SKIP LOCKED
-            ) UPDATE anthropic_batches batch SET next_probe_at = NOW() + INTERVAL '15 minutes'
-            FROM due WHERE batch.id = due.id
-            RETURNING batch.id, batch.virtual_key_id, batch.caller, batch.host, batch.anthropic_version,
-                      batch.anthropic_beta, batch.provider_batch_id, batch.ended_at, batch.settled_at",
-        )
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(db_error)
-        .map(|row| row.map(OwnedBatch::from))
-    }
-
     pub(crate) async fn result_snapshot(
         &self,
         id: Uuid,
@@ -231,17 +214,6 @@ impl BatchLedger {
         .await
         .map_err(db_error)
         .map(|rows| rows.into_iter().collect())
-    }
-
-    pub(crate) async fn unresolved_submissions(&self) -> Result<i64, GatewayError> {
-        sqlx::query_scalar(
-            "SELECT COUNT(*) FROM anthropic_batches
-             WHERE provider_batch_id IS NULL AND released_at IS NULL
-             AND reserved_at < NOW() - INTERVAL '5 minutes'",
-        )
-        .fetch_one(&self.pool)
-        .await
-        .map_err(db_error)
     }
 
     pub(crate) async fn settle_result(

@@ -3,39 +3,59 @@ use super::*;
 use crate::auth::generate_virtual_key;
 use crate::types::CreateVirtualKeyInput;
 use axum::routing::post;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 use tokio::net::TcpListener;
 
 #[tokio::test]
-async fn postgres_batch_proxy_reconciles_without_a_result_download()
+async fn postgres_batch_proxy_reconciles_a_long_result_stream_after_http_acknowledgement()
 -> Result<(), Box<dyn std::error::Error>> {
     use crate::admin::{AdminState, router as admin_router};
     use crate::anthropic_batch::test_store::postgres_batch_test_store;
     use axum::routing::get;
 
+    const FIRST_LINE: &str = "{\"custom_id\":\"canceled\",\"result\":{\"type\":\"canceled\"}}\n";
+    const CHARGE_PREFIX: &str = "{\"custom_id\":\"charged\",\"result\":{\"type\":\"succeeded\",";
+    const CHARGE_SUFFIX: &str = "\"message\":{\"model\":\"claude-haiku-4-5-20251001\",\"usage\":{\"input_tokens\":100,\"output_tokens\":80}}}}\n";
     let store = Arc::new(postgres_batch_test_store().await?);
     let provider_id = format!("msgbatch_{}", Uuid::new_v4().simple());
     let metadata = json!({"id": provider_id, "ended_at": Utc::now()});
     let create_metadata = metadata.clone();
-    let expected_results = concat!(
-        "{\"custom_id\":\"canceled\",\"result\":{\"type\":\"canceled\"}}\n",
-        "{\"custom_id\":\"charged\",\"result\":{\"type\":\"succeeded\",\"message\":{\"model\":\"claude-haiku-4-5-20251001\",\"usage\":{\"input_tokens\":100,\"output_tokens\":80}}}}\n"
-    );
-    let upstream =
-        Router::new()
-            .route(
-                "/v1/messages/batches",
-                post(move || async move { axum::Json(create_metadata) }),
-            )
-            .route(
-                "/v1/messages/batches/{id}",
-                get(move || async move { axum::Json(metadata) }),
-            )
-            .route(
-                "/v1/messages/batches/{id}/results",
-                get(move || async move {
-                    ([("content-type", "application/x-ndjson")], expected_results)
-                }),
-            );
+    let expected_results = [FIRST_LINE, CHARGE_PREFIX, CHARGE_SUFFIX].concat();
+    let replay = expected_results.clone();
+    let downloads = Arc::new(AtomicUsize::new(0));
+    let upstream_downloads = downloads.clone();
+    let upstream = Router::new()
+        .route(
+            "/v1/messages/batches",
+            post(move || async move { axum::Json(create_metadata) }),
+        )
+        .route(
+            "/v1/messages/batches/{id}",
+            get(move || async move { axum::Json(metadata) }),
+        )
+        .route(
+            "/v1/messages/batches/{id}/results",
+            get(move || {
+                let body = if upstream_downloads.fetch_add(1, Ordering::Relaxed) == 0 {
+                    // Each chunk arrives before the read idle timeout. The
+                    // billed line arrives after the old 75-second attempt limit.
+                    let chunks = futures_util::stream::iter([
+                        (Duration::ZERO, FIRST_LINE),
+                        (Duration::from_secs(40), CHARGE_PREFIX),
+                        (Duration::from_secs(40), CHARGE_SUFFIX),
+                    ])
+                    .then(|(delay, chunk)| async move {
+                        tokio::time::sleep(delay).await;
+                        Ok::<_, std::convert::Infallible>(Bytes::from_static(chunk.as_bytes()))
+                    });
+                    Body::from_stream(chunks)
+                } else {
+                    Body::from(replay.clone())
+                };
+                async move { ([("content-type", "application/x-ndjson")], body) }
+            }),
+        );
     let upstream_listener = TcpListener::bind("127.0.0.1:0").await?;
     let mut config = test_config("http://127.0.0.1:9".to_owned());
     config.upstream_urls.anthropic = format!("http://{}", upstream_listener.local_addr()?);
@@ -110,19 +130,38 @@ async fn postgres_batch_proxy_reconciles_without_a_result_download()
     assert_eq!(denied.status(), StatusCode::NOT_FOUND);
     let list = client.get(&path).bearer_auth(&keys[0].0).send().await?;
     assert_eq!(list.status(), StatusCode::FORBIDDEN);
-    let reconcile = client
-        .post(format!("{base}/internal/v1/anthropic-batches/reconcile"))
-        .bearer_auth("local-test-reconcile-credential")
-        .send()
-        .await?
-        .error_for_status()?
-        .json::<Value>()
-        .await?;
-    assert!(
-        reconcile["completed"]
-            .as_u64()
-            .is_some_and(|count| count > 0)
-    );
+    let dispatch = || {
+        client
+            .post(format!("{base}/internal/v1/anthropic-batches/reconcile"))
+            .bearer_auth("local-test-reconcile-credential")
+            .timeout(Duration::from_secs(5))
+            .send()
+    };
+    let response = dispatch().await?;
+    assert_eq!(response.status(), StatusCode::ACCEPTED);
+    let reconcile = response.json::<Value>().await?;
+    assert_eq!(reconcile["started"], 1);
+    assert_eq!(reconcile["active"], 1);
+    let repeated = dispatch().await?;
+    assert_eq!(repeated.status(), StatusCode::OK);
+    assert_eq!(repeated.json::<Value>().await?["started"], 0);
+
+    tokio::time::timeout(Duration::from_secs(115), async {
+        loop {
+            let settled: bool = sqlx::query_scalar(
+                "SELECT settled_at IS NOT NULL FROM anthropic_batches WHERE provider_batch_id = $1",
+            )
+            .bind(&provider_id)
+            .fetch_one(store.pool())
+            .await?;
+            if settled {
+                return Ok::<_, sqlx::Error>(());
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    })
+    .await??;
+    assert_eq!(downloads.load(Ordering::Relaxed), 1);
     for _ in 0..2 {
         let downloaded = client
             .get(&results)
