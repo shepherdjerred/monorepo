@@ -43,6 +43,7 @@ const SpicePrRefSchema = z.looseObject({
   gqlID: z.string().optional(),
 });
 const SpiceBranchRawSchema = z.looseObject({
+  upstream: z.looseObject({ branch: z.string().optional() }).optional(),
   base: z
     .looseObject({ name: z.string().optional(), hash: z.string().optional() })
     .optional(),
@@ -56,6 +57,7 @@ const SpiceBranchRawSchema = z.looseObject({
 
 export type SpiceBranchMetadata = {
   readonly name: string;
+  readonly upstreamBranch?: string | undefined;
   readonly baseName?: string | undefined;
   readonly baseHash?: string | undefined;
   readonly prNumber?: number | undefined;
@@ -125,6 +127,7 @@ function decodeSpiceBranchBlob(
     );
     return {
       name: branchName,
+      upstreamBranch: parsed.data.upstream?.branch,
       baseName: parsed.data.base?.name,
       baseHash: parsed.data.base?.hash,
       prNumber: pr?.number,

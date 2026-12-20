@@ -2,6 +2,7 @@ import { agentsClientModule } from "../modules/agents/client.tsx";
 import { experimentsClientModule } from "../modules/experiments/client.tsx";
 import { incidentsClientModule } from "../modules/incidents/client.tsx";
 import { llmClientModule } from "../modules/llm/client.tsx";
+import { mergeClientModule } from "../modules/merge/client.tsx";
 import { securityClientModule } from "../modules/security/client.tsx";
 import { tracesClientModule } from "../modules/traces/client.tsx";
 import { trackerClientModule } from "../modules/tracker/client.tsx";
@@ -20,6 +21,7 @@ export function createClientRegistry(experimentsEnabled: boolean) {
           coreModule,
           trackerClientModule,
           incidentsClientModule,
+          mergeClientModule,
           tracesClientModule,
           agentsClientModule,
           llmClientModule,
@@ -30,6 +32,7 @@ export function createClientRegistry(experimentsEnabled: boolean) {
           coreModule,
           trackerClientModule,
           incidentsClientModule,
+          mergeClientModule,
           tracesClientModule,
           agentsClientModule,
           llmClientModule,

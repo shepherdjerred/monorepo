@@ -2,7 +2,7 @@ import type {
   DataDragonUpdateInput,
   DataDragonUpdateResult,
 } from "#shared/data-dragon-types.ts";
-import { recordRun } from "./data-dragon-metrics.ts";
+import { recordRun, recordAutoMergeFailure } from "./data-dragon-metrics.ts";
 
 export function jsonLog(
   level: "info" | "warning" | "error",
@@ -17,6 +17,22 @@ export function jsonLog(
       ...fields,
     }),
   );
+}
+
+export function logAutoMergeFailure(
+  input: DataDragonUpdateInput,
+  prUrl: string,
+  details: { branch: string } | { reason: "pr-already-open" },
+) {
+  return (error: unknown) => {
+    recordAutoMergeFailure(input.mode);
+    jsonLog("warning", "Data Dragon PR auto-merge setup failed", {
+      ...input,
+      prUrl,
+      ...details,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  };
 }
 
 export function noDiffResult(

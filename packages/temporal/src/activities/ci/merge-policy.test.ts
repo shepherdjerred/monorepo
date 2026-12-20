@@ -1,0 +1,78 @@
+import { expect, test } from "vitest";
+import { verifyMergePolicy } from "./merge-policy.ts";
+
+const config = {
+  default_branch: "main",
+  allow_auto_merge: false,
+  allow_squash_merge: true,
+};
+const source = {
+  ruleset_id: 1,
+  ruleset_source_type: "Repository",
+  ruleset_source: "shepherdjerred/monorepo",
+};
+const pull = {
+  ...source,
+  type: "pull_request",
+  parameters: { allowed_merge_methods: ["squash"] },
+};
+const checks = {
+  ...source,
+  type: "required_status_checks",
+  parameters: {
+    required_status_checks: [
+      { context: "ci/code-review" },
+      { context: "ci/woodpecker/pr/ci-complete" },
+      { context: "ci/merge-conflict" },
+    ],
+  },
+};
+const update = { ...source, type: "update", ruleset_id: 2 };
+const writer = {
+  id: 2,
+  target: "branch",
+  name: "merge-writer",
+  enforcement: "active",
+  rules: [{ type: "update" }],
+};
+const all = [pull, checks, update];
+
+function check(
+  rules: unknown[],
+  repository: unknown = config,
+  details: unknown = writer,
+) {
+  return verifyMergePolicy(
+    "fixture",
+    new AbortController().signal,
+    async (url, init) => {
+      expect(init.redirect).toBe("error");
+      switch (new URL(url).pathname) {
+        case "/repos/shepherdjerred/monorepo":
+          return Response.json(repository);
+        case "/repos/shepherdjerred/monorepo/rules/branches/main":
+          return Response.json(rules);
+        case "/repos/shepherdjerred/monorepo/rulesets/2":
+          return Response.json(details);
+        default:
+          throw new Error("unexpected request");
+      }
+    },
+  );
+}
+
+test("only an independent update-only rule and all mandatory checks allow dispatch", async () => {
+  expect(await check(all)).toBe(true);
+  expect(await check([pull, checks])).toBe(false);
+  expect(await check([checks, update])).toBe(false);
+  expect(await check([pull, { ...checks, ruleset_id: 2 }, update])).toBe(false);
+  expect(
+    await check([pull, checks, { ...update, ruleset_source: "other" }]),
+  ).toBe(false);
+  expect(
+    await check(all, config, { ...writer, rules: [...writer.rules, pull] }),
+  ).toBe(false);
+  expect(await check(all, config, { ...writer, id: 3 })).toBe(false);
+  expect(await check(all, { ...config, allow_auto_merge: true })).toBe(false);
+  expect(await check(all, {})).toBe(false);
+});

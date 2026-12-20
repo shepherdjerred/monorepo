@@ -1,4 +1,10 @@
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { mergeCiIngress } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/producers.ts";
+import { hubMergeResources } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/hub.ts";
+import {
+  MERGE_RELEASE,
+  type MergeRelease,
+} from "@shepherdjerred/ops-model/merge-release.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import type { Chart } from "cdk8s";
 import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
@@ -123,43 +129,28 @@ function incidentsDatabaseEnv(
   return { ...credentials, INCIDENTS_DATABASE_URL: url };
 }
 
-/** Applies the Incidents module's Prisma migrations before Hub starts. */
-function incidentsMigrateContainer(
-  incidentsEnv: Record<string, EnvValue>,
+function migrateDatabase(
+  module: "alert-dashboard" | "incidents" | "security",
+  env: Record<string, EnvValue>,
 ): FirstPartyInitContainer {
   return {
-    name: "incidents-prisma-migrate",
+    name:
+      module === "alert-dashboard"
+        ? "prisma-migrate"
+        : module + "-prisma-migrate",
     image: IMAGE,
     command: ["/bin/sh", "-c"],
     args: [
-      "cd /app/packages/incidents && bunx --no-install prisma migrate deploy",
+      "cd /app/packages/" +
+        module +
+        " && bunx --no-install prisma migrate deploy",
     ],
     resources: {
       cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
       memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
     },
     securityContext: restrictedContainer(1000),
-    envVariables: { ...incidentsEnv, HOME: EnvValue.fromValue("/tmp") },
-  };
-}
-
-/** Applies the Security module's Prisma migrations before Hub starts. */
-function securityMigrateContainer(
-  securityEnv: Record<string, EnvValue>,
-): FirstPartyInitContainer {
-  return {
-    name: "security-prisma-migrate",
-    image: IMAGE,
-    command: ["/bin/sh", "-c"],
-    args: [
-      "cd /app/packages/security && bunx --no-install prisma migrate deploy",
-    ],
-    resources: {
-      cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-      memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
-    },
-    securityContext: restrictedContainer(1000),
-    envVariables: { ...securityEnv, HOME: EnvValue.fromValue("/tmp") },
+    envVariables: { ...env, HOME: EnvValue.fromValue("/tmp") },
   };
 }
 
@@ -167,8 +158,10 @@ export function createAlertDashboardDeployment(
   chart: Chart,
   incidentsDatabase: SingleAppDatabase,
   securityDatabase: SingleAppDatabase,
-  agentsEnabled = AGENTS_ACTIVE,
+  options: { agentsEnabled?: boolean; merge?: MergeRelease } = {},
 ) {
+  const agentsEnabled = options.agentsEnabled ?? AGENTS_ACTIVE;
+  const merge = hubMergeResources(chart, options.merge ?? MERGE_RELEASE);
   const incidentsEnv = incidentsDatabaseEnv(incidentsDatabase);
   const web = new FirstPartyWebService(chart, "alert-dashboard-web-service", {
     name: "alert-dashboard",
@@ -221,28 +214,12 @@ export function createAlertDashboardDeployment(
       );
       return {
         init: [
-          {
-            name: "prisma-migrate",
-            image: IMAGE,
-            command: ["/bin/sh", "-c"],
-            args: [
-              "cd /app/packages/alert-dashboard && bunx --no-install prisma migrate deploy",
-            ],
-            resources: {
-              cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-              memory: {
-                request: Size.mebibytes(64),
-                limit: Size.mebibytes(256),
-              },
-            },
-            securityContext: restrictedContainer(1000),
-            envVariables: {
-              DATABASE_URL: EnvValue.fromValue("file:/data/alert-dashboard.db"),
-              HOME: EnvValue.fromValue("/tmp"),
-            },
-          },
-          incidentsMigrateContainer(incidentsEnv),
-          securityMigrateContainer(securityDatabase.env),
+          migrateDatabase("alert-dashboard", {
+            DATABASE_URL: EnvValue.fromValue("file:/data/alert-dashboard.db"),
+          }),
+          migrateDatabase("incidents", incidentsEnv),
+          migrateDatabase("security", securityDatabase.env),
+          ...merge.init,
         ],
         server: {
           image: IMAGE,
@@ -264,6 +241,7 @@ export function createAlertDashboardDeployment(
             DATABASE_URL: EnvValue.fromValue("file:/data/alert-dashboard.db"),
             ...incidentsEnv,
             ...securityDatabase.env,
+            ...merge.env,
             HOME: EnvValue.fromValue("/tmp"),
             HOST: EnvValue.fromValue("0.0.0.0"),
             PORT: EnvValue.fromValue("7341"),
@@ -370,6 +348,7 @@ export function createAlertDashboardDeployment(
           tailscaleIngressRule([7341]),
           prometheusIngressRule([7341]),
           blackboxProbeIngressRule(7341),
+          ...mergeCiIngress(options.merge ?? MERGE_RELEASE),
           {
             from: [alertmanagerPeer()],
             ports: [tcp(7341)],
@@ -392,6 +371,7 @@ export function createAlertDashboardDeployment(
           dnsEgressRule(),
           incidentsDatabase.egress,
           securityDatabase.egress,
+          ...merge.egress,
           // Grafana, Alertmanager, and the ops series presets proxied from
           // Prometheus. NetworkPolicy matches the destination pod port, not
           // the Service's 80, 9090 or 9093: Grafana's named backend and the

@@ -1307,6 +1307,99 @@ Secrets and terminal control sequences are removed before truncation.
 `ready: false`. SIGINT and SIGTERM cancel the foreground wait with exits 130
 and 143. The command does not merge or mutate the PR.
 
+### Submit to Hub Merge
+
+Only submit PRs you are authorized to merge. A submission pins the open PR
+heads and returns one durable batch ID. For a stack, run the command from the
+top git-spice branch after submitting it and registering it with GitHub.
+Merge checks that the complete ordered list of 2–15 live PRs matches local
+git-spice metadata. The worker checks those identities again before landing.
+
+```sh
+toolkit merge submit 6501 --json
+toolkit merge submit --stack --atomic --json
+toolkit merge status MB-123
+toolkit merge wait MB-123 --json
+toolkit merge list --needs-action
+toolkit merge retry MB-123 --expected-attempt 2
+toolkit merge wait MB-123 --after 2 --json
+toolkit merge cancel MB-123 --expected-attempt 3
+toolkit merge timing MB-123 --service agents --json
+toolkit merge timing MB-123 --service agents --component image:agents --json
+```
+
+Multiple clients can wait independently. A wait reads snapshots until landing,
+cancellation, or an actionable failure in an attempt newer than `--after`
+(default 0). Interrupting a wait or reaching `--timeout 30m` leaves the batch
+intact. Wait exits 0 on verified GitHub landing, 1 on cancellation or a
+blocking failure, 2 on usage or service errors, and 6 on timeout. A `landed`
+receipt is terminal for the waiter. Check `status` separately for the resulting
+main pipeline, duplicates, and any follow-up action. A successful wait proves
+neither CI on main nor production health.
+
+Review the failure reason, affected PR, and CI link. Repair with git-spice,
+resubmit, and retry to pin new heads in the same PR order. Use
+`--expected-attempt` to reject a stale repair or cancellation. For a lost
+write response, reuse the returned `--request-id UUID` with unchanged inputs
+and the original attempt number. Merge never starts or contacts an agent,
+files issues, or joins incident response. A single recovery PR may include
+`--incident INC-N`. Red main requires a separate Hub authorization for that
+specific recovery PR under current incident command.
+
+Agents may coordinate repairs voluntarily in Tracker. Share the batch ID,
+attempt number, affected PR and CI link, agree who owns each repair, then
+have one agent retry that attempt. Other agents can keep a passive wait open
+with `--after` set to that attempt. Merge creates no Tracker issues or messages.
+
+For a stale operator submission, one owner can explicitly restack and publish
+the same PRs from the clean git-spice worktree checked out at the top.
+
+```sh
+toolkit merge retry MB-123 --refresh --expected-attempt 2
+```
+
+Local `main` must already match the remote. The command verifies all local
+and published heads, tracking refs, PR identities and the complete downstack.
+Another worktree owning a member, extra dependents or a changed attempt
+block the refresh. Git-spice restacks only this downstack. Each resulting
+tree must match a clean merge of its previous head onto current main. The
+command checks the old heads again before an update-only submission, then
+reads back every new head before requesting a full retry. It never syncs the
+repository, updates main or resolves conflicts.
+
+A conflict or interrupted submission can leave local edits or some branches
+already pushed. Check `git status`, `toolkit git-spice log short --no-prompt`
+and `toolkit merge status MB-123`. After confirming the complete published
+stack, retry without `--refresh` using the original attempt and request ID.
+
+`timing` reports attempt-level queue, verification, landing and main proof
+times. CI measures the completed top PR pipeline and can overlap verification.
+`--service ID` additionally reads GitHub and Delivery using the operator's
+existing access. It matches the exact landed tip to every artifact in the
+same immutable version set and the earliest successful deploy or promotion to
+`ID/prod`. The duration runs from GitHub's merge timestamp through deployment
+completion. Incomplete evidence, reused older source, or history beyond three
+Delivery pages yields `null`. For mixed revisions, add `--component KEY`
+to time one exact component. For example, a new image paired with a retained
+chart can prove deployment of that image. The key, artifact component,
+service, and source revision must match. Runtime acceptance is a separate check.
+
+`toolkit pr land [PR] --merge` submits a single PR and waits. There is no
+local merge fallback. Until the shared Merge release is active, omitting
+`--merge` retains the legacy path below. At cutover the Hub route becomes the
+default, local git-spice merge commands for this repository are blocked, and
+automated publishers use dedicated submit-only identities. Existing direct
+auto-merge requests must be cleared before activating those identities.
+
+The private `toolkit merge execute --json` worker reads one Hub work item
+on stdin. Prepare and dispatch verify exact heads, diff parents, protected
+main rules, fresh CI and the integrated top receipt. A dispatch requires a
+previously recorded base, tree, and native stack identity. It performs one
+GitHub asynchronous squash request for the authorized top, with no bypass.
+Only an installation token injected by the worker can authorize that request.
+Reconciliation reads the provider receipt and verifies the ordered squash
+commits and trees on main. An uncertain result never authorizes another write.
+
 ### Wait, then merge
 
 `toolkit pr land [PR] [--head <SHA>] [--timeout <duration>] [--allow-red-main [--incident <INC-N>]] [--force-allow-red-main --reason <text>] [--allow-stale-base] [--json]`

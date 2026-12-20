@@ -1,0 +1,262 @@
+import { expect, test, vi } from "vitest";
+import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
+import { parseMergeOptions, runMerge } from "#commands/merge.ts";
+import { reportMerge } from "#handlers/merge.ts";
+import { MergeClient, waitForMerge } from "#lib/merge/client.ts";
+
+const base = "https://hub.example";
+const id = "MB-123";
+const signal = new AbortController().signal;
+const headSha = "a".repeat(40);
+const members = [{ pr: 6501, headSha }];
+const requestId = crypto.randomUUID();
+function payload(body: RequestInit["body"]) {
+  if (typeof body !== "string") throw new TypeError("Missing JSON body");
+  const result: unknown = JSON.parse(body);
+  return result;
+}
+function batch(fields: Partial<MergeStatus> = {}): MergeStatus {
+  const now = new Date().toISOString();
+  return {
+    id,
+    attempt: 2,
+    revision: 4,
+    mode: "single",
+    members,
+    prepared: null,
+    githubRequestId: null,
+    state: "queued",
+    terminal: false,
+    needsAction: false,
+    reason: null,
+    commits: [],
+    queuePosition: 1,
+    createdAt: now,
+    updatedAt: now,
+    ...fields,
+  };
+}
+
+test("command grammar is strict about targets, authorization and attempts", () => {
+  expect(parseMergeOptions("submit", ["--atomic", "--stack"])).toMatchObject({
+    stack: true,
+    target: undefined,
+  });
+  expect(
+    parseMergeOptions("wait", [id, "--after", "2", "--json"]),
+  ).toMatchObject({ after: 2 });
+  expect(parseMergeOptions("list", ["--needs-action"])).toMatchObject({
+    needsAction: true,
+  });
+  expect(() => parseMergeOptions("wait", [id, "--after", "-1"])).toThrow();
+  expect(() => parseMergeOptions("submit", ["1", "--atomic"])).toThrow();
+  expect(() =>
+    parseMergeOptions("submit", ["--stack", "--atomic", "--incident", "INC-1"]),
+  ).toThrow();
+  expect(() => parseMergeOptions("list", [id])).toThrow();
+  expect(() =>
+    parseMergeOptions("submit", ["1", "--allow-red-main"], true),
+  ).toThrow();
+  expect(() =>
+    parseMergeOptions("submit", ["1", "--allow-stale-base"], true),
+  ).toThrow();
+  expect(() => parseMergeOptions("cancel", ["6501"])).toThrow();
+});
+
+test("submit pins the authorized head in one operator request and does not wait", async () => {
+  const request = vi.fn((_url: string, _init: RequestInit) =>
+    Promise.resolve(Response.json(batch())),
+  );
+  const runtime = {
+    client: new MergeClient(base, request),
+    signal,
+    members: () => Promise.resolve(members),
+  };
+  const options = parseMergeOptions("submit", [
+    "6501",
+    "--incident",
+    "INC-1",
+    "--request-id",
+    requestId,
+  ]);
+  await runMerge(options, runtime);
+  const call = request.mock.calls.at(0);
+  expect(call?.[0]).toBe(base + "/api/merge/v1");
+  expect(call?.[1].method).toBe("POST");
+  expect(new Headers(call?.[1].headers).get("Origin")).toBe(base);
+  expect(new Headers(call?.[1].headers).has("Authorization")).toBe(false);
+  expect(payload(call?.[1].body)).toEqual({
+    mode: "single",
+    incidentId: "INC-1",
+    requestId,
+    members,
+  });
+  await expect(
+    runMerge({ ...options, head: "f".repeat(40) }, runtime),
+  ).rejects.toThrow("head changed");
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+test("concurrent waiters do not consume an event or issue mutations", async () => {
+  const prior = batch({ needsAction: true, state: "needs-action" });
+  const next = batch({ ...prior, attempt: 3 });
+  const request = vi
+    .fn((_url: string, _init: RequestInit) =>
+      Promise.resolve(Response.json(next)),
+    )
+    .mockResolvedValueOnce(Response.json(prior))
+    .mockResolvedValueOnce(Response.json(prior));
+  const client = new MergeClient(base, request);
+  const results = await Promise.all([
+    waitForMerge(client, id, 2, signal),
+    waitForMerge(client, id, 2, signal),
+  ]);
+  expect(results).toEqual([next, next]);
+  expect(request.mock.calls).toHaveLength(4);
+  for (const [url, init] of request.mock.calls) {
+    expect(url).toBe(base + "/api/merge/v1/MB-123?after=2");
+    expect(init.body).toBeUndefined();
+    expect(init.method ?? "GET").toBe("GET");
+  }
+});
+
+test("passive waits resume a broken connection and never hide terminal states", async () => {
+  const done = batch({ terminal: true, state: "cancelled" });
+  const request = vi
+    .fn(() => Promise.resolve(Response.json(done)))
+    .mockRejectedValueOnce(new Error("reset"));
+  expect(
+    await waitForMerge(new MergeClient(base, request), id, 10, signal),
+  ).toEqual(done);
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(reportMerge(done, false, false, true).exit).toBe(1);
+});
+
+test("a retry refreshes pinned heads in order, cancel does not touch GitHub", async () => {
+  const request = vi.fn((_url: string, _init: RequestInit) =>
+    Promise.resolve(Response.json(batch())),
+  );
+  const newMembers = [{ pr: 6501, headSha: "b".repeat(40) }];
+  const runtime = {
+    client: new MergeClient(base, request),
+    signal,
+    members: vi.fn(() => Promise.resolve(newMembers)),
+  };
+  await expect(
+    runMerge(
+      parseMergeOptions("cancel", [id, "--expected-attempt", "1"]),
+      runtime,
+    ),
+  ).rejects.toThrow("attempt");
+  await runMerge(parseMergeOptions("cancel", [id]), runtime);
+  expect(runtime.members).not.toHaveBeenCalled();
+  await runMerge(
+    parseMergeOptions("retry", [id, "--request-id", requestId]),
+    runtime,
+  );
+  const call = request.mock.calls.at(-1);
+  expect(call?.[0]).toBe(base + "/api/merge/v1/MB-123/retry");
+  expect(payload(call?.[1].body)).toEqual({
+    requestId,
+    expectedAttempt: 2,
+    members: newMembers,
+  });
+  runtime.members.mockResolvedValue([{ pr: 7, headSha }]);
+  await expect(
+    runMerge(parseMergeOptions("retry", [id]), runtime),
+  ).rejects.toThrow("ordered PRs");
+});
+
+test("pr land compatibility submits once, waits for the same ID and emits a safe receipt", async () => {
+  const done = batch({
+    terminal: true,
+    state: "merged",
+    commits: [headSha],
+    reason: "TOKEN=secret-value",
+  });
+  const request = vi
+    .fn(() => Promise.resolve(Response.json(done)))
+    .mockResolvedValueOnce(Response.json(batch()));
+  const result = await runMerge(parseMergeOptions("submit", ["6501"], true), {
+    client: new MergeClient(base, request),
+    signal,
+    members: () => Promise.resolve(members),
+  });
+  expect(request).toHaveBeenCalledTimes(2);
+  const report = reportMerge(result, true, true, true);
+  expect(report.exit).toBe(0);
+  expect(JSON.parse(report.text)).toMatchObject({
+    id,
+    mergeCommitSha: headSha,
+    outcome: "merged",
+    ready: true,
+  });
+  expect(report.text).not.toContain("secret-value");
+});
+
+test("a mismatched response never completes another batch and service credentials stay private", async () => {
+  const wrong = new MergeClient(base, () =>
+    Promise.resolve(Response.json(batch({ id: "MB-4" }))),
+  );
+  await expect(wrong.status(id, signal)).rejects.toThrow("identity");
+  const denied = new MergeClient(base, () =>
+    Promise.resolve(
+      Response.json({ error: "Bearer something-sensitive" }, { status: 403 }),
+    ),
+  );
+  await expect(denied.status(id, signal)).rejects.toThrow("Bearer [REDACTED]");
+});
+test("landed is terminal before CI, and multiple pipelines remain visible in a merged receipt", () => {
+  const landed = batch({ state: "landed", terminal: true, commits: [headSha] });
+  expect(reportMerge(landed, true, true, true).exit).toBe(0);
+  const settled = batch({
+    ...landed,
+    state: "merged",
+    needsAction: true,
+    mainPipeline: {
+      status: "ambiguous",
+      reason: "Two pipelines",
+      duplicateCount: 1,
+      urls: [base + "/a", base + "/b"],
+    },
+  });
+  const report = reportMerge(settled, false, false, true);
+  expect(report.exit).toBe(0);
+  expect(report.text).toContain("Two pipelines");
+  expect(report.text).toContain(base + "/b");
+});
+
+test("timing is read only and service selection is explicit", async () => {
+  expect(
+    parseMergeOptions("timing", [
+      id,
+      "--service",
+      "agents",
+      "--component",
+      "image:agents",
+    ]),
+  ).toMatchObject({ service: "agents", component: "image:agents" });
+  expect(() =>
+    parseMergeOptions("timing", [id, "--component", "image"]),
+  ).toThrow();
+  const timing = { id, attempts: [] };
+  const request = vi.fn((_url: string, _init: RequestInit) =>
+    Promise.resolve(Response.json(timing)),
+  );
+  const runtime = {
+    client: new MergeClient(base, request),
+    signal,
+    members: () => Promise.resolve(members),
+  };
+  expect(await runMerge(parseMergeOptions("timing", [id]), runtime)).toEqual(
+    timing,
+  );
+  expect(request.mock.calls[0]?.[0]).toBe(base + "/api/merge/v1/MB-123/timing");
+  expect(parseMergeOptions("timing", [id, "--service", "api"])).toMatchObject({
+    service: "api",
+  });
+  expect(() =>
+    parseMergeOptions("timing", [id, "--service", "api/beta"]),
+  ).toThrow();
+  expect(() => parseMergeOptions("wait", [id, "--service", "api"])).toThrow();
+});

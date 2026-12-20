@@ -56,6 +56,7 @@ import {
   stormNewsControlActivities,
 } from "./activities/promotion/news/index.ts";
 import { renovateProposalActivities } from "#activities/renovate/proposal.ts";
+import { mergeActivities } from "#activities/ci/merge.ts";
 import { renovateVerificationActivities } from "#activities/renovate/native-verification/activity.ts";
 
 export type QueueWorkerRole =
@@ -74,6 +75,7 @@ export type QueueWorkerRole =
   | "media-network"
   | "media-files"
   | "repo"
+  | "merge"
   | "renovate-proposal"
   | "reports"
   | "promotion"
@@ -233,6 +235,13 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     role: "repo",
     taskQueue: TASK_QUEUES.REPO_AUTOMATION,
     activities: repoActivities,
+    maxConcurrentActivityTaskExecutions: 1,
+  },
+  {
+    kind: "activity",
+    role: "merge",
+    taskQueue: TASK_QUEUES.MERGE,
+    activities: mergeActivities,
     maxConcurrentActivityTaskExecutions: 1,
   },
   {

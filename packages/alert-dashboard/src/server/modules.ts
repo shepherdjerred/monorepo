@@ -19,6 +19,8 @@ import {
   type ExperimentsUpstream,
 } from "../modules/experiments/server.ts";
 import { createIncidentsServerModule } from "../modules/incidents/server.ts";
+import { authorizesMainRepair } from "../modules/merge/recovery.ts";
+import { createMergeServerModule } from "../modules/merge/server.ts";
 import {
   createLlmGatewayOperatorCheck,
   createLlmGatewayServerModule,
@@ -107,15 +109,38 @@ export function createServerModules(
   const experiments = configuredExperiments(config, verifyOperator);
   const agentsUpstream = resolveAgentsUpstreamConfig(config);
   const llmGatewayUpstream = resolveLlmGatewayUpstreamConfig(config);
+  const incidents = createIncidentsServerModule({
+    databaseUrl: config.INCIDENTS_DATABASE_URL,
+    webhookToken: config.ALERT_DASHBOARD_WEBHOOK_TOKEN,
+    opsIngestToken: config.OPS_INGEST_TOKEN,
+    publicOrigin: APP_HOSTS.hub,
+  });
   return [
-    // Flags come from the module's default reader: Hub's process-wide flag
-    // client (`alert-dashboard/prod`), initialised before this runs.
-    createIncidentsServerModule({
-      databaseUrl: config.INCIDENTS_DATABASE_URL,
-      webhookToken: config.ALERT_DASHBOARD_WEBHOOK_TOKEN,
-      opsIngestToken: config.OPS_INGEST_TOKEN,
-      publicOrigin: APP_HOSTS.hub,
-    }),
+    incidents,
+    ...(config.MERGE_DATABASE_URL === undefined ||
+    config.MERGE_WORKER_TOKEN === undefined
+      ? []
+      : [
+          createMergeServerModule({
+            databaseUrl: config.MERGE_DATABASE_URL,
+            workerToken: config.MERGE_WORKER_TOKEN,
+            producerTokens: config.mergeProducerTokens,
+            verifyOperator,
+            activeIncident: async (id, pr) => {
+              const open = await incidents.service.check({ system: "main-ci" });
+              if (
+                !open.incidents.some(
+                  ({ incident }) => incident.identifier === id,
+                )
+              )
+                return false;
+              return authorizesMainRepair(
+                await incidents.service.byRef(id),
+                pr,
+              );
+            },
+          }),
+        ]),
     createSecurityServerModule({
       databaseUrl: config.SECURITY_DATABASE_URL,
     }),

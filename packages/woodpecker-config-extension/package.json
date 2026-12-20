@@ -24,6 +24,7 @@
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
+    "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/version-catalog": "workspace:*",
     "hono": "^4.12.18",
     "http-message-signatures": "^1.0.6",

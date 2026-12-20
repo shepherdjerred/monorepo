@@ -1,4 +1,5 @@
 import type { CiImages } from "#src/images.ts";
+import { mergeProducerGrants } from "#src/pipeline/merge/producer.ts";
 import {
   DOCKERHUB_PUBLISH,
   DOCKERHUB_PUBLISH_LOGIN,
@@ -72,7 +73,12 @@ function refreshStep(
     resources: IMAGE_ORCHESTRATION_TIER,
     defaultBranchOnly: true,
     concurrency: { limit: 1, group: `${lane}-refresh` },
-    secrets: [GITHUB_DOWNLOAD, ...DOCKERHUB_PUBLISH, ...GITHUB_APP],
+    secrets: [
+      GITHUB_DOWNLOAD,
+      ...DOCKERHUB_PUBLISH,
+      ...GITHUB_APP,
+      ...mergeProducerGrants("ci-image-pin"),
+    ],
   };
 }
 

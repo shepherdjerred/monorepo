@@ -18,6 +18,10 @@
  */
 
 import type { Pipeline } from "#src/schemas.ts";
+import {
+  MERGE_RELEASE,
+  type MergeRelease,
+} from "@shepherdjerred/ops-model/merge-release.ts";
 import { isPrVerificationEvent } from "#src/pr-event.ts";
 
 const REPOSITORY_BOT = "long-summer-intern[bot]";
@@ -104,12 +108,26 @@ export function requiresPrHeadApproval(
  * and the owner works from branches in the repository itself, so the rule
  * costs nothing it needs to permit.
  */
-export function authorizePipeline(pipeline: Pipeline): AuthorizationResult {
+export function authorizePipeline(
+  pipeline: Pipeline,
+  release: MergeRelease = MERGE_RELEASE,
+): AuthorizationResult {
   if (pipeline.from_fork) {
     return { allowed: false, reason: "pipeline originates from a fork" };
   }
 
   const trusted = new Set(TRUSTED_ACTORS);
+  // The isolated merger can originate only a real main push. Its identity
+  // does not admit a PR, fork, manual run, or push with an unsigned sender.
+  if (
+    release.stage !== "prepared" &&
+    pipeline.event === "push" &&
+    pipeline.branch === "main" &&
+    pipeline.ref === "refs/heads/main" &&
+    pipeline.sender === release.appLogin
+  ) {
+    trusted.add(release.appLogin);
+  }
   if (!trusted.has(pipeline.author)) {
     return { allowed: false, reason: "pipeline author is not a trusted actor" };
   }

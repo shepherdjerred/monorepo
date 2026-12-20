@@ -5,6 +5,7 @@ export type SelectionContext = {
   readonly branch: string;
   readonly defaultBranch: string;
   readonly changedFiles: readonly string[];
+  readonly unknownStackDiff?: boolean;
 };
 
 function matchesAny(patterns: readonly string[], file: string): boolean {
@@ -90,9 +91,10 @@ function directlySelected(step: CiStep, context: SelectionContext): boolean {
     return (
       context.event === "pull_request" &&
       step.pullRequestInclude !== undefined &&
-      context.changedFiles.some((file) =>
-        matchesAny(step.pullRequestInclude ?? [], file),
-      )
+      (context.unknownStackDiff === true ||
+        context.changedFiles.some((file) =>
+          matchesAny(step.pullRequestInclude ?? [], file),
+        ))
     );
   }
   if (step.events !== undefined) {

@@ -43,6 +43,7 @@ COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig
 COPY --parents \
   tsconfig.base.json \
   packages/version-catalog/src \
+  packages/ops-model/src \
   packages/config/src packages/feature-flags/src packages/bugsink-config/src \
   packages/woodpecker-config-extension \
   ./

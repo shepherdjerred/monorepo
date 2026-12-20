@@ -1,4 +1,9 @@
 import type { Construct } from "constructs";
+import {
+  MERGE_RELEASE,
+  MERGE_WRITER_RULESET,
+  type MergeRelease,
+} from "@shepherdjerred/ops-model/merge-release.ts";
 import { Fn, Op, TerraformVariable } from "cdktn";
 import { GithubProvider } from "#generated/providers/github/provider/index.ts";
 import { Repository } from "#generated/providers/github/repository/index.ts";
@@ -8,10 +13,15 @@ import { HomelabStack } from "#src/homelab-stack.ts";
 
 const TOKEN_PREFIXES = ["github_pat_", "ghp_", "ghs_", "ghu_"];
 const CI_STATUS_CONTEXT = "ci/woodpecker/pr/ci-complete";
+const adminRecovery = {
+  actorId: 5,
+  actorType: "RepositoryRole",
+  bypassMode: "pull_request",
+};
 
 /** Repository settings, the `main` ruleset and the pr-bot webhook. */
 export class GithubStack extends HomelabStack {
-  constructor(scope: Construct) {
+  constructor(scope: Construct, release: MergeRelease = MERGE_RELEASE) {
     super(scope, "github", {
       requiredVersion: ">= 1.6.0",
       providerConstraints: { github: "~> 6.12" },
@@ -63,7 +73,7 @@ export class GithubStack extends HomelabStack {
       hasProjects: false,
       hasWiki: false,
       deleteBranchOnMerge: true,
-      allowAutoMerge: true,
+      allowAutoMerge: release.stage !== "active",
       allowUpdateBranch: true,
       allowSquashMerge: true,
       allowMergeCommit: false,
@@ -87,7 +97,13 @@ export class GithubStack extends HomelabStack {
       allowRebaseMerge: true,
     });
 
-    this.addMainRuleset(monorepo, requiredCiStatusContext.stringValue);
+    this.addMainRuleset(
+      monorepo,
+      requiredCiStatusContext.stringValue,
+      release.stage === "active",
+    );
+    if (release.stage === "active")
+      this.addWriterRuleset(monorepo, release.appId);
     this.addWebhooks(monorepo);
   }
 
@@ -95,7 +111,11 @@ export class GithubStack extends HomelabStack {
    * Branch protection is a ruleset rather than `github_branch_protection`:
    * the old resource used GraphQL and hung on refresh; rulesets use REST.
    */
-  private addMainRuleset(monorepo: Repository, ciStatusContext: string): void {
+  private addMainRuleset(
+    monorepo: Repository,
+    ciStatusContext: string,
+    exclusive: boolean,
+  ): void {
     const ruleset = new RepositoryRuleset(this, "monorepo_main", {
       name: "main",
       repository: monorepo.name,
@@ -108,6 +128,9 @@ export class GithubStack extends HomelabStack {
         deletion: true,
         nonFastForward: true,
         requiredLinearHistory: true,
+        ...(exclusive
+          ? { pullRequest: { allowedMergeMethods: ["squash"] } }
+          : {}),
         requiredStatusChecks: {
           strictRequiredStatusChecksPolicy: false,
           requiredCheck: [
@@ -152,11 +175,30 @@ export class GithubStack extends HomelabStack {
       },
       // A repository admin can merge a reviewed PR during a CI control-plane
       // bootstrap without gaining an exemption for direct pushes.
-      bypassActors: [
-        { actorId: 5, actorType: "RepositoryRole", bypassMode: "pull_request" },
-      ],
+      bypassActors: [adminRecovery],
     });
     ruleset.importFrom("monorepo:11098884");
+  }
+
+  /** Only the update restriction has an App exception. The separate main
+   * ruleset still requires a PR and all checks for this installation. */
+  private addWriterRuleset(monorepo: Repository, appId: number) {
+    new RepositoryRuleset(this, "monorepo_merge_writer", {
+      name: MERGE_WRITER_RULESET,
+      repository: monorepo.name,
+      target: "branch",
+      enforcement: "active",
+      conditions: { refName: { include: ["~DEFAULT_BRANCH"], exclude: [] } },
+      rules: { update: true },
+      bypassActors: [
+        {
+          actorId: appId,
+          actorType: "Integration",
+          bypassMode: "pull_request",
+        },
+        adminRecovery,
+      ],
+    });
   }
 
   /**

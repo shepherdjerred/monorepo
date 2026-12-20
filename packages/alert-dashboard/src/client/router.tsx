@@ -3,6 +3,7 @@ import { Button, State } from "@shepherdjerred/console-ui";
 import { IncidentsPages } from "@shepherdjerred/incidents/hub-client";
 import { incidentListSearch } from "@shepherdjerred/incidents/hub-search";
 import { experimentsListSearch } from "@shepherdjerred/experiments/browser/search";
+import { MergePage } from "#modules/merge/client.tsx";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { PlusIcon } from "lucide-react";
 import {
@@ -124,6 +125,10 @@ function route<TPath extends string>(path: TPath) {
   return { getParentRoute: () => rootRoute, path } as const;
 }
 
+function pageRoute<TPath extends string>(path: TPath, page: ComponentType) {
+  return createRoute({ ...route(path), component: routePage(page) });
+}
+
 const homeRoute = createRoute({
   ...route("/"),
   validateSearch: homeSearch,
@@ -134,23 +139,14 @@ const overviewRoute = createRoute({
   ...route("/overview"),
   component: movedTo("/"),
 });
-const investigateRoute = createRoute({
-  ...route("/investigate"),
-  component: routePage(Page.InvestigatePage),
-});
+const investigateRoute = pageRoute("/investigate", Page.InvestigatePage);
 const clusterRoute = createRoute({
   ...route("/cluster"),
   validateSearch: clusterSearch,
   component: routePage(Page.ClusterPage),
 });
-const servicesRoute = createRoute({
-  ...route("/services"),
-  component: routePage(Page.ServicesPage),
-});
-const newServiceRoute = createRoute({
-  ...route("/services/new"),
-  component: routePage(Page.NewServicePage),
-});
+const servicesRoute = pageRoute("/services", Page.ServicesPage);
+const newServiceRoute = pageRoute("/services/new", Page.NewServicePage);
 const serviceRoute = createRoute({
   ...route("/services/$id"),
   validateSearch: serviceSearch,
@@ -261,10 +257,7 @@ const historyRoute = createRoute({
   validateSearch: historySearch,
   component: routePage(Page.HistoryPage),
 });
-const systemRoute = createRoute({
-  ...route("/system"),
-  component: routePage(Page.SystemPage),
-});
+const systemRoute = pageRoute("/system", Page.SystemPage);
 const theStormRoute = createRoute({
   ...route("/the-storm"),
   validateSearch: rangeSearch,
@@ -275,14 +268,8 @@ const promotionRoute = createRoute({
   validateSearch: promotionSearch,
   component: routePage(Page.PromotionPage),
 });
-const kitRoute = createRoute({
-  ...route("/kit"),
-  component: routePage(Page.KitPage),
-});
-const kitDetailRoute = createRoute({
-  ...route("/kit/detail"),
-  component: routePage(Page.KitDetailPage),
-});
+const kitRoute = pageRoute("/kit", Page.KitPage);
+const kitDetailRoute = pageRoute("/kit/detail", Page.KitDetailPage);
 
 // Incidents: pages from `@shepherdjerred/incidents`.
 const incidentsRoute = createRoute({
@@ -334,6 +321,8 @@ const incidentRoute = createRoute({
     );
   },
 });
+
+const mergeRoute = pageRoute("/merge", MergePage);
 
 // Traces.
 const tracesRoute = createRoute({
@@ -441,6 +430,7 @@ export const routeTree = rootRoute.addChildren([
   incidentHistoryRoute,
   declareIncidentRoute,
   incidentRoute,
+  mergeRoute,
   tracesRoute,
   traceRoute,
   agentsRoute,

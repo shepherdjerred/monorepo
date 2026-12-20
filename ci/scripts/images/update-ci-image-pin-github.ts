@@ -1,3 +1,4 @@
+import { submitProducer } from "../../../scripts/lib/merge/producer.ts";
 import { run } from "../../../scripts/lib/run.ts";
 import type { CiImageDefinition } from "./build-ci-image-core.ts";
 import type { CiImagePinState } from "./update-ci-image-pin-core.ts";
@@ -13,7 +14,17 @@ export const MONOREPO_REPO = "shepherdjerred/monorepo";
 async function enableAutoMerge(
   prNumber: string,
   env: Record<string, string>,
+  headSha: string,
 ): Promise<void> {
+  if (
+    await submitProducer({
+      producer: "ci-image-pin",
+      pr: prNumber,
+      githubToken: env["GH_TOKEN"],
+      headSha,
+    })
+  )
+    return;
   await run(
     [
       "gh",
@@ -55,7 +66,8 @@ export async function deferReadyPromotion(
     ],
     { env, capture: true },
   );
-  if (viewed.stdout.trim() !== "true") await enableAutoMerge(prNumber, env);
+  if (viewed.stdout.trim() !== "true")
+    await enableAutoMerge(prNumber, env, pr.headRefOid);
   return deferReadyMaintenancePr(pr);
 }
 
@@ -154,7 +166,11 @@ export async function openOrUpdatePullRequest(options: {
   // runtime, onto the CI node's OS disk, until the promotion lands. Required
   // checks still gate the merge; a red promotion stays open and defers later
   // candidates until it is fixed or closed.
-  await enableAutoMerge(prNumber, env);
+  const commit = await run(["git", "-C", cloneDir, "rev-parse", "HEAD"], {
+    env,
+    capture: true,
+  });
+  await enableAutoMerge(prNumber, env, commit.stdout.trim());
   return state;
 }
 

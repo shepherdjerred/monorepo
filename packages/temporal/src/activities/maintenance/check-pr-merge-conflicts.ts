@@ -1,5 +1,6 @@
 import { Context } from "@temporalio/activity";
 import { Octokit } from "octokit";
+import { pullRequestTarget } from "#lib/pull-request-target.ts";
 import { captureActivityException } from "#observability/activity-errors.ts";
 import {
   createGitHubAppInstallationToken,
@@ -71,7 +72,6 @@ export type ConflictCheckClient = {
   listOpenPrs: (params: {
     owner: string;
     repo: string;
-    base: string;
   }) => Promise<ConflictCheckPullRef[]>;
   readCommitStatus: (ref: CommitStatusRef) => Promise<CommitStatus | null>;
   createCommitStatus: (params: CommitStatusWrite) => Promise<void>;
@@ -143,14 +143,9 @@ function defaultCreateClient(token: string): ConflictCheckClient {
         owner: params.owner,
         repo: params.repo,
         state: "open",
-        base: params.base,
         per_page: 100,
       });
-      return data.map((pr) => ({
-        number: pr.number,
-        head: { sha: pr.head.sha, ref: pr.head.ref },
-        base: { ref: pr.base.ref },
-      }));
+      return data;
     },
     async readCommitStatus({ owner, repo, sha, context }) {
       for (let page = 1; ; page += 1) {
@@ -370,14 +365,17 @@ async function enumeratePrs(
     const refs = await client.listOpenPrs({
       owner: input.owner,
       repo: input.repo,
-      base: "main",
     });
-    return refs.map((pr) => ({
-      number: pr.number,
-      headSha: pr.head.sha,
-      headRef: pr.head.ref,
-      baseRef: pr.base.ref,
-    }));
+    // GitHub's base filter matches the immediate parent only. The webhook
+    // and the whole-repository sweep must check the same PR heads vs main.
+    return refs
+      .filter((pr) => pullRequestTarget(pr) === "main")
+      .map((pr) => ({
+        number: pr.number,
+        headSha: pr.head.sha,
+        headRef: pr.head.ref,
+        baseRef: "main",
+      }));
   }
   if (input.baseRef !== "main") {
     return { skipped: true, reason: "base-not-main" };

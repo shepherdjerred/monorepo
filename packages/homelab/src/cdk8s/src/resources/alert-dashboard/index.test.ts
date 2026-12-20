@@ -3,6 +3,8 @@ import { App, Chart } from "cdk8s";
 import { z } from "zod";
 import { createAlertDashboardChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/alert-dashboard.ts";
 import { createAlertDashboardDeployment } from "./index.ts";
+import type { MergeRelease } from "@shepherdjerred/ops-model/merge-release.ts";
+import { fixtureMergeRelease } from "@shepherdjerred/ops-model/merge-release.testing.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 import {
   buildPostgresUrlExpr,
@@ -111,7 +113,11 @@ function synthesizeDeployment(): z.infer<typeof DeploymentSchema> {
   return deployment;
 }
 
-function synthesizeManifestsWithAgents(agentsEnabled: boolean) {
+const preparedRelease: MergeRelease = { stage: "prepared" };
+function synthesizeManifestsWithAgents(
+  agentsEnabled: boolean,
+  merge: MergeRelease = preparedRelease,
+) {
   resetProbeRegistry();
   const chart = new Chart(new App(), "alert-dashboard", {
     namespace: "alert-dashboard",
@@ -128,18 +134,60 @@ function synthesizeManifestsWithAgents(agentsEnabled: boolean) {
     userFlags: [PostgresqlSpecUsers.CREATEDB],
     envPrefix: "SECURITY_",
   });
-  createAlertDashboardDeployment(
-    chart,
-    incidentsDatabase,
-    securityDatabase,
+  createAlertDashboardDeployment(chart, incidentsDatabase, securityDatabase, {
     agentsEnabled,
-  );
+    merge,
+  });
   const manifests = chart.toJson();
   const pod = DeploymentSchema.parse(
     manifests.find((resource) => resource.kind === "Deployment"),
   ).spec.template.spec;
   return { manifests, pod };
 }
+
+test("Merge provisions only its module database and auth field, with migration before Hub startup", () => {
+  const prepared = synthesizeManifestsWithAgents(true);
+  expect(JSON.stringify(prepared.manifests)).not.toContain("MERGE_");
+  const { manifests, pod } = synthesizeManifestsWithAgents(
+    true,
+    fixtureMergeRelease("provisioned"),
+  );
+  const text = JSON.stringify(manifests);
+  expect(text).not.toContain("MERGE_GITHUB");
+  expect(text).not.toContain("MERGE_WOODPECKER");
+  expect(text).toContain("merge-pg-netpol");
+  expect(text).toContain("merge-postgresql");
+  const init = pod.initContainers.find(
+    (container) => container.name === "merge-migrate",
+  );
+  expect(init).toMatchObject({
+    command: [
+      "bun",
+      "run",
+      "--cwd",
+      "/app/packages/alert-dashboard",
+      "migrate:merge",
+    ],
+  });
+  expect(init?.env?.map((entry) => entry.name)).toEqual([
+    "TZ",
+    "MERGE_DB_USER",
+    "MERGE_DB_PASSWORD",
+    "MERGE_DATABASE_URL",
+    "HOME",
+  ]);
+  const server = pod.containers[0];
+  expect(server?.env).toContainEqual({
+    name: "MERGE_DATABASE_URL",
+    value: buildPostgresUrlExpr("merge-postgresql:5432", "merge_db", "MERGE_"),
+  });
+  expect(server?.env).toContainEqual({
+    name: "MERGE_WORKER_TOKEN",
+    valueFrom: {
+      secretKeyRef: { name: "merge-auth", key: "MERGE_WORKER_TOKEN" },
+    },
+  });
+});
 
 test("Agents uses a projected token and read-only ingress observation after activation", () => {
   const { manifests, pod } = synthesizeManifestsWithAgents(true);

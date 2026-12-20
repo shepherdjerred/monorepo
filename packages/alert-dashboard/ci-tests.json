@@ -5,6 +5,18 @@
     {
       "runner": "vitest",
       "args": ["src"]
+    },
+    {
+      "runner": "vitest",
+      "name": "merge-postgres",
+      "tier": "extended",
+      "args": [
+        "integration/merge.integration.test.ts",
+        "--testTimeout",
+        "60000",
+        "--hookTimeout",
+        "60000"
+      ]
     }
   ],
   "excludedSuites": [

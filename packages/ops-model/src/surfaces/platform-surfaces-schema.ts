@@ -35,6 +35,7 @@ export type PlatformIconKey = z.infer<typeof PlatformIconKeySchema>;
 
 export const HubModuleIdSchema = z.enum([
   "core",
+  "merge",
   "incidents",
   "traces",
   "agents",

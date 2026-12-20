@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { MERGE_RELEASE } from "@shepherdjerred/ops-model/merge-release.ts";
 import { assetCommand } from "#commands/pr/asset.ts";
 import {
   reviewHarvestCommand,
@@ -21,6 +22,10 @@ function printHealthUsage(): void {
 }
 
 const LAND_USAGE = `Usage: toolkit pr land [PR] [--head <SHA>] [--timeout <duration>] [--allow-red-main [--incident <INC-N>]] [--force-allow-red-main --reason <text>] [--allow-stale-base] [--json]
+       toolkit pr land [PR] --merge [--head <SHA>] [--timeout <duration>] [--incident <INC-N>] [--json]
+
+--merge submits to Hub Merge and passively waits. See toolkit merge --help
+for Merge exits. No local landing fallback or incident dispatch.
 
 Wait for exact-head merge readiness, verify that main has not advanced with
 overlapping workspace or global changes since merge-base, then squash-merge
@@ -140,7 +145,20 @@ export function parseLandRequest(args: string[]): {
 
 async function handleLand(args: string[]): Promise<void> {
   if (helpRequested(args)) {
-    console.log(LAND_USAGE);
+    console.log(
+      MERGE_RELEASE.stage === "active"
+        ? "Usage: toolkit pr land [PR] [--head SHA] [--incident INC-N] [--timeout 30m] [--json]\nSubmits to Hub Merge and passively waits. See toolkit merge --help."
+        : LAND_USAGE,
+    );
+    return;
+  }
+  if (MERGE_RELEASE.stage === "active" || args.includes("--merge")) {
+    const { handleMergeCommand } = await import("./merge.ts");
+    await handleMergeCommand(
+      "submit",
+      args.filter((arg) => arg !== "--merge"),
+      true,
+    );
     return;
   }
   const json = args.includes("--json");
@@ -283,6 +301,7 @@ Options:
   --repo <owner/repo>   (review) Repository (default: auto-detect)
   --json                Output as JSON
   --head <SHA>          (land) Pin the full PR head SHA
+  --merge               (land) Submit one PR to Hub and wait without local fallback
   --timeout <duration>  (land) Optional deadline (e.g. 2h); default: unlimited
   --allow-red-main      (land) Merge while main is red (requires active main-ci
                         incident commandership)

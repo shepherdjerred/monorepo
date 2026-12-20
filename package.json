@@ -176,6 +176,7 @@
     "packages/mc-build",
     "packages/mc-harness",
     "packages/media",
+    "packages/merge",
     "packages/ops-clients",
     "packages/ops-model",
     "packages/oxlint-config",

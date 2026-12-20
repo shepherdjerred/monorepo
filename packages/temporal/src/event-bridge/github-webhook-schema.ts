@@ -8,6 +8,7 @@ const PrUserSchema = z.object({
 const PrRefSchema = z.object({
   ref: z.string(),
   sha: z.string(),
+  repo: z.unknown().optional(),
 });
 
 const PrSchema = z.object({
@@ -17,6 +18,7 @@ const PrSchema = z.object({
   title: z.string(),
   base: PrRefSchema,
   head: PrRefSchema,
+  stack: z.unknown().optional(),
   user: PrUserSchema,
 });
 

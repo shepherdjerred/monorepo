@@ -1,0 +1,72 @@
+import { App } from "cdktn";
+import { expect, test } from "vitest";
+import { fixtureMergeRelease } from "@shepherdjerred/ops-model/merge-release.testing.ts";
+import { ResourcesSchema } from "#src/testing.ts";
+import { withoutGeneratorMetadata } from "#scripts/synth.ts";
+import { GithubStack } from "./github.ts";
+
+function synthesize(stage: "active" | "provisioned") {
+  const app = new App({
+    context: {
+      excludeStackIdFromLogicalIds: "true",
+      allowSepCharsInLogicalIds: "true",
+    },
+  });
+  const stack = new GithubStack(app, fixtureMergeRelease(stage));
+  const { resource } = stack.toTerraform();
+  return ResourcesSchema.parse(withoutGeneratorMetadata(resource));
+}
+
+test("provisioning credentials alone cannot switch off current merging", () => {
+  const provisioned = synthesize("provisioned");
+  expect(provisioned["github_repository"]?.["monorepo"]).toMatchObject({
+    allow_auto_merge: true,
+  });
+  expect(
+    provisioned["github_repository_ruleset"]?.["monorepo_merge_writer"],
+  ).toBeUndefined();
+});
+
+test("the active App has only an update exception on PRs and cannot skip any check", () => {
+  const active = synthesize("active");
+  const rules = active["github_repository_ruleset"];
+  const admin = {
+    actor_id: 5,
+    actor_type: "RepositoryRole",
+    bypass_mode: "pull_request",
+  };
+  expect(active["github_repository"]?.["monorepo"]).toMatchObject({
+    allow_auto_merge: false,
+  });
+  expect(active["github_repository"]?.["shepherdjerred"]).toMatchObject({
+    allow_auto_merge: true,
+  });
+  expect(rules?.["monorepo_merge_writer"]).toEqual({
+    repository: "${github_repository.monorepo.name}",
+    name: "merge-writer",
+    target: "branch",
+    enforcement: "active",
+    conditions: { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } },
+    bypass_actors: [
+      { actor_id: 123, actor_type: "Integration", bypass_mode: "pull_request" },
+      admin,
+    ],
+    rules: { update: true },
+  });
+  expect(rules?.["monorepo_main"]).toMatchObject({
+    bypass_actors: [admin],
+    rules: {
+      deletion: true,
+      non_fast_forward: true,
+      required_linear_history: true,
+      pull_request: { allowed_merge_methods: ["squash"] },
+      required_status_checks: {
+        required_check: [
+          { context: "ci/merge-conflict" },
+          { context: "ci/code-review" },
+          { context: "${var.required_ci_status_context}" },
+        ],
+      },
+    },
+  });
+});

@@ -17,10 +17,10 @@ import {
 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import {
   buildRemediationPrBody,
-  configureRemediationPrAutoMerge,
   remediationBranchName,
   unifiedDiffForFiles,
 } from "./codex-pr-remediation-git.ts";
+import { configureRemediationPrAutoMerge } from "./codex-pr-remediation-auto-merge.ts";
 
 const REPO_SLUG = "shepherdjerred/monorepo";
 const MAIN_BRANCH = "main";
@@ -30,6 +30,7 @@ export type RemediationPublishDependencies = {
   findOpenPr?: (locator: SeasonRefreshPrLocator) => Promise<string | undefined>;
   openPr?: (input: OpenPrInput) => Promise<OpenPrResult>;
   configureAutoMerge?: (input: {
+    headSha?: string;
     repoDir: string;
     repoSlug: string;
     prUrl: string;
@@ -152,6 +153,7 @@ export async function publishVerifiedRemediationPr(input: {
   });
   input.signal.throwIfAborted();
   const autoMergeEnabled = await configureAutoMerge({
+    headSha: commitHash,
     repoDir: input.repoDir,
     repoSlug: REPO_SLUG,
     prUrl,

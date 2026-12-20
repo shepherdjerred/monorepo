@@ -77,6 +77,7 @@ export type PlatformSurfaces = {
 export const DEFAULT_PLATFORM_SURFACES: PlatformSurfaces = {
   hubModules: [
     { id: "core", label: "Home", path: "/", icon: "layout-grid" },
+    { id: "merge", label: "Merge", path: "/merge", icon: "workflow" },
     {
       id: "incidents",
       label: "Incidents",

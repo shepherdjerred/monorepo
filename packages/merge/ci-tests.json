@@ -1,0 +1,5 @@
+{
+  "$schema": "../../scripts/ci-tests.schema.json",
+  "package": "@shepherdjerred/merge",
+  "steps": [{ "runner": "vitest", "args": ["src"] }]
+}

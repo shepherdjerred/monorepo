@@ -167,6 +167,7 @@ export const lanePriorActivities = {
         "Ran the lane-prior generator and generated-file preflight. Full CI and automated review must pass before merge. Live report acceptance has not run.",
       ].join("\n");
       const published = await publishGeneratedRefresh({
+        producer: "scout-lane-priors",
         repoDir,
         githubToken,
         gitEnv,

@@ -1,3 +1,4 @@
+import { submitQueueWindow } from "./scout-queue-windows-submit.ts";
 import {
   GetObjectCommand,
   NoSuchKey,
@@ -400,24 +401,7 @@ export const scoutQueueWindowsActivities = {
 
       if (autoMerge) {
         try {
-          await runCommand(
-            [
-              "gh",
-              "pr",
-              "merge",
-              "--repo",
-              REPO_SLUG,
-              "--auto",
-              "--squash",
-              prUrl,
-            ],
-            {
-              cwd: repoDir,
-              env: { GH_TOKEN: githubToken },
-              redactOutput: true,
-              operation: "pr-enable-auto-merge",
-            },
-          );
+          await submitQueueWindow({ repoDir, prUrl, githubToken, commitHash });
           autoMergeConfigured = true;
         } catch (error: unknown) {
           // Non-fatal: the PR still exists and can be merged manually.

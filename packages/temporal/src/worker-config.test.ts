@@ -243,10 +243,30 @@ describe("Temporal worker role contracts", () => {
       "infra",
       "maintenance",
       "repo",
+      "merge",
       "scout",
     ];
     for (const serialRole of serialRoles) {
       expect(concurrency.get(serialRole)).toBe(1);
+    }
+  });
+});
+
+describe("Merge activity isolation", () => {
+  it("does not share claims or acknowledgements with agents and review workers", () => {
+    const merge = getWorkerRoleContract("merge");
+    expect(merge.workers).toMatchObject([
+      { taskQueue: TASK_QUEUES.MERGE, maxConcurrentActivityTaskExecutions: 1 },
+    ]);
+    expect(activityNamesFor("merge")).toEqual([
+      "claimAndRunMerge",
+      "recordMergeResult",
+    ]);
+    for (const worker of QUEUE_WORKER_DEFINITIONS) {
+      if (worker.kind === "activity" && worker.role !== "merge") {
+        expect(worker.activities).not.toHaveProperty("claimAndRunMerge");
+        expect(worker.activities).not.toHaveProperty("recordMergeResult");
+      }
     }
   });
 });

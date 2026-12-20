@@ -1,4 +1,8 @@
 import { MailboxAddressSchema } from "@shepherdjerred/ops-model/email/mailbox.ts";
+import {
+  MergeProducerSchema,
+  mergeProducerTokenName,
+} from "@shepherdjerred/ops-model/merge.ts";
 import { z } from "zod";
 
 const BooleanTextSchema = z
@@ -38,6 +42,15 @@ const EnvironmentSchema = z
     INCIDENTS_DATABASE_URL: z
       .string()
       .regex(/^postgres(?:ql)?:\/\//u, "must be a postgres:// URL"),
+    MERGE_DATABASE_URL: z
+      .string()
+      .regex(/^postgres(?:ql)?:\/\//u)
+      .optional(),
+    MERGE_WORKER_TOKEN: z.string().trim().min(32).optional(),
+    mergeProducerTokens: z.partialRecord(
+      MergeProducerSchema,
+      z.string().trim().min(32),
+    ),
     // Security keeps its own PostgreSQL database (`security_db`). It has no
     // default: a production Hub without it must refuse to boot, not run the
     // security module against nothing.
@@ -88,6 +101,49 @@ const EnvironmentSchema = z
     AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   })
   .superRefine((value, context) => {
+    const producerTokens = Object.values(value.mergeProducerTokens);
+    if (
+      producerTokens.length > 0 &&
+      (value.MERGE_WORKER_TOKEN === undefined ||
+        new Set(producerTokens).size !== producerTokens.length ||
+        producerTokens.some((token) =>
+          [
+            value.OPS_INGEST_TOKEN,
+            value.ALERT_DASHBOARD_WEBHOOK_TOKEN,
+            value.MERGE_WORKER_TOKEN,
+          ].includes(token),
+        ))
+    ) {
+      context.addIssue({
+        code: "custom",
+        message:
+          "Each Merge producer requires a separate credential and a configured worker",
+        path: ["mergeProducerTokens"],
+      });
+    }
+    if (
+      (value.MERGE_DATABASE_URL === undefined) !==
+      (value.MERGE_WORKER_TOKEN === undefined)
+    ) {
+      context.addIssue({
+        code: "custom",
+        message:
+          "MERGE_DATABASE_URL and MERGE_WORKER_TOKEN must be configured together",
+        path: ["MERGE_DATABASE_URL"],
+      });
+    }
+    if (
+      value.MERGE_WORKER_TOKEN !== undefined &&
+      [value.OPS_INGEST_TOKEN, value.ALERT_DASHBOARD_WEBHOOK_TOKEN].includes(
+        value.MERGE_WORKER_TOKEN,
+      )
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "Merge requires a dedicated worker credential",
+        path: ["MERGE_WORKER_TOKEN"],
+      });
+    }
     const agentsKeys = [
       "AGENTS_INTERNAL_URL",
       "AGENTS_HUB_TOKEN",
@@ -206,5 +262,11 @@ export type AlertDashboardConfig = z.infer<typeof EnvironmentSchema>;
 export function readConfig(
   environment: Record<string, string | undefined>,
 ): AlertDashboardConfig {
-  return EnvironmentSchema.parse(environment);
+  const mergeProducerTokens = Object.fromEntries(
+    MergeProducerSchema.options.flatMap((producer) => {
+      const value = environment[mergeProducerTokenName(producer)];
+      return value === undefined ? [] : [[producer, value]];
+    }),
+  );
+  return EnvironmentSchema.parse({ ...environment, mergeProducerTokens });
 }

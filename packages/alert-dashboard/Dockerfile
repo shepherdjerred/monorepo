@@ -45,6 +45,7 @@ COPY --parents \
   packages/bugsink-config \
   packages/console-ui \
   packages/incidents \
+  packages/merge \
   packages/security \
   packages/oxlint-config \
   packages/experiments \
@@ -108,6 +109,7 @@ COPY --parents \
   packages/feature-flags \
   packages/flags \
   packages/incidents \
+  packages/merge \
   packages/security \
   ./
 # Bake Prisma's migration engines into the production dependency tree. Bun's
