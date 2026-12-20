@@ -666,7 +666,12 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn grok_usage_body_records_the_weekly_plan() -> Result<(), Box<dyn std::error::Error>> {
         let store = Arc::new(MemoryStore::new());
-        let state = Arc::new(AdminState::new(Arc::new(test_admin_config()), store));
+        let state = Arc::new(AdminState::new(
+            Arc::new(test_admin_config()),
+            store.clone(),
+            store,
+            test_catalog()?,
+        ));
         let app = router(state);
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let addr = listener.local_addr()?;
