@@ -25,9 +25,12 @@ file). The ISC text and original copyright are retained in [`LICENSE`](./LICENSE
    BGRA canvas uploaded and blended with `overlay_vaapi` on the GPU pipeline; either way
    PTS-compensated for `startTime`. `fontsDir` adds an ASS track's attached fonts. An image track
    (`{ kind: "image", subtitleStreamIndex }`: PGS, VobSub, DVB) overlays the input's own
-   `0:s:<i>` stream, fitted to the picture — `overlay` on the software path, `hwupload` +
-   `overlay_vaapi` on the GPU pipeline. The input `-ss` seeks that stream with the video, so it
-   needs no compensation, but a cue already on screen at the seek point is not redrawn.
+   `0:s:<i>` stream, rate-limited with `fps=` ahead of `scale`/`hwupload` (so FFmpeg's
+   `sub2video_heartbeat` on high-packet-rate audio tracks like TrueHD cannot flood the overlay
+   with full-HD BGRA frames/surfaces) and fitted to the picture — `overlay` on the software path,
+   `hwupload` + `overlay_vaapi` on the GPU pipeline. The input `-ss` seeks that stream with the
+   video, so it needs no compensation, but a cue already on screen at the seek point is not
+   redrawn.
 4. **Voice-gateway close surfacing** (`src/client/voice/BaseMediaConnection.ts`) — every voice ws
    close is logged (`conn` namespace) with its close code, and a non-resumable close now emits a
    typed `close` event (`MediaConnectionCloseInfo { code, canResume, deliberate }`, where

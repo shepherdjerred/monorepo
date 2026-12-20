@@ -74,7 +74,7 @@ describe("prepareStream subtitleBurn mapping", () => {
     });
     expect(optionValue(args, "-filter_complex")).toBe(
       "[0:v]scale=1920:804[main];" +
-        "[0:s:2]scale=1920:804:force_original_aspect_ratio=decrease," +
+        "[0:s:2]fps=25,scale=1920:804:force_original_aspect_ratio=decrease," +
         "pad=1920:804:-1:-1:color=black@0,format=bgra[subs];" +
         "[main][subs]overlay=eof_action=pass[vout]",
     );
@@ -90,13 +90,14 @@ describe("prepareStream subtitleBurn mapping", () => {
     const args = argsFor({
       width: 1920,
       height: 1080,
+      frameRate: 24_000 / 1001,
       hardwareAcceleratedDecoding: true,
       encoder: Encoders.vaapi({ device: "/dev/dri/renderD128" }),
       subtitleBurn: { kind: "image", subtitleStreamIndex: 0 },
     });
     expect(optionValue(args, "-filter_complex")).toBe(
       "[0:v]scale_vaapi=w=1920:h=1080:format=nv12[base];" +
-        "[0:s:0]scale=1920:1080:force_original_aspect_ratio=decrease," +
+        "[0:s:0]fps=24000/1001,scale=1920:1080:force_original_aspect_ratio=decrease," +
         "pad=1920:1080:-1:-1:color=black@0,format=bgra,hwupload[subs];" +
         "[base][subs]overlay_vaapi=eof_action=pass[vout]",
     );

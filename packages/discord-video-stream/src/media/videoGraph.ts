@@ -22,8 +22,10 @@ export type VideoGraphSpec = {
   /** Output height (concrete positive). */
   height: number;
   /**
-   * Frame rate for the subtitle canvas branch. Should match the output rate so `overlay_vaapi`'s
-   * framesync doesn't duplicate/drop overlay frames; omitted → lavfi `color` default (25fps).
+   * Frame rate for the subtitle branch (both the VAAPI text-subtitle `color` canvas and the
+   * image-subtitle `fps=` rate limiter). Should match the output rate so `overlay`/`overlay_vaapi`
+   * framesync doesn't duplicate/drop overlay frames and `sub2video_heartbeat` cannot flood the
+   * graph on high-packet-rate audio tracks; omitted → 25fps (matching lavfi `color`'s default).
    * Rendered with {@link formatFrameRate}, the same spelling `-r` gets.
    */
   frameRate?: number;
@@ -162,19 +164,34 @@ function videoInputLabel(
 }
 
 /**
- * The image-subtitle branch: the input's subtitle stream decoded to BGRA frames, fitted inside the
- * picture without distortion (a Blu-ray's 1920x1080 PGS canvas over a 1920x804 scope encode keeps
- * its shape and every cue stays visible) and centered on a transparent `canvas`-sized frame so the
- * overlay composites at 0,0. A subtitle canvas that already matches the picture passes through
- * unscaled. BGRA is what `hwupload` → `overlay_vaapi` accepts on the GPU path.
+ * Default rate limit for image-subtitle `sub2video` streams when `VideoGraphSpec.frameRate` is
+ * omitted, matching lavfi `color`'s 25fps default.
+ */
+const DEFAULT_IMAGE_SUBTITLE_FPS = 25;
+
+/**
+ * The image-subtitle branch: the input's subtitle stream decoded to BGRA frames, rate-limited by
+ * `fps=`, fitted inside the picture without distortion (a Blu-ray's 1920x1080 PGS canvas over a
+ * 1920x804 scope encode keeps its shape and every cue stays visible), and centered on a
+ * transparent `canvas`-sized frame so the overlay composites at 0,0. A subtitle canvas that
+ * already matches the picture passes through unscaled. BGRA is what `hwupload` → `overlay_vaapi`
+ * accepts on the GPU path.
+ *
+ * Leading with `fps=` bounds FFmpeg's `sub2video_heartbeat`, which pushes a full subtitle frame
+ * into `[0:s:<i>]` on demuxed packets from other streams. High-packet-rate audio tracks such as
+ * TrueHD (~1,200 packets/s vs ~94/s for DTS) otherwise flood `scale`, `pad`, `format=bgra`, and
+ * VAAPI `hwupload` → `overlay_vaapi` with ~1,200 full-HD BGRA surfaces/s, causing unbounded shmem
+ * / anon memory growth and OOM.
  */
 function imageSubtitleBranch(
   streamIndex: number,
   fit: { width: number; height: number },
   canvas: { width: number; height: number },
+  frameRate?: number,
 ): string {
+  const fps = formatFrameRate(frameRate ?? DEFAULT_IMAGE_SUBTITLE_FPS);
   return (
-    `[0:s:${String(streamIndex)}]` +
+    `[0:s:${String(streamIndex)}]fps=${fps},` +
     `scale=${String(fit.width)}:${String(fit.height)}:force_original_aspect_ratio=decrease,` +
     `pad=${String(canvas.width)}:${String(canvas.height)}:-1:-1:color=black@0,format=bgra`
   );
@@ -217,7 +234,7 @@ export function buildSoftwareVideoGraph(
       kind: "filterComplex",
       graph: [
         `${videoInputLabel(spec)}${picture.join(",")}[main]`,
-        `${imageSubtitleBranch(subtitle.streamIndex, { width, height }, canvas)}[subs]`,
+        `${imageSubtitleBranch(subtitle.streamIndex, { width, height }, canvas, spec.frameRate)}[subs]`,
         `[main][subs]${["overlay=eof_action=pass", ...outFilters].join(",")}[vout]`,
       ],
       mapLabel: "vout",
@@ -247,10 +264,12 @@ export function buildSoftwareVideoGraph(
  *   `overlay_vaapi`. BGRA is deliberate: it's libass's native composition format and iHD
  *   `hwupload` accepts it, while planar YUV+alpha has no VAAPI surface format. `shortest=1` ends
  *   the graph with the video, since the canvas source is infinite.
- * - Image subtitles: the input's subtitle stream replaces the canvas — decoded to BGRA, fitted and
- *   padded to the picture size in software (only the subtitle frames, never the video), then
- *   uploaded and blended with the same `overlay_vaapi`. The subtitle stream ends before the video,
- *   so `eof_action=pass` (not `shortest`) keeps the picture going after the last cue.
+ * - Image subtitles: the input's subtitle stream replaces the canvas — decoded to BGRA,
+ *   rate-limited with `fps=` ahead of `scale`/`hwupload` so `sub2video_heartbeat` cannot flood
+ *   the GPU surface pool on high-packet-rate audio tracks, fitted and padded to the picture size
+ *   in software (only the subtitle frames, never the video), then uploaded and blended with the
+ *   same `overlay_vaapi`. The subtitle stream ends before the video, so `eof_action=pass` (not
+ *   `shortest`) keeps the picture going after the last cue.
  */
 export function buildVaapiVideoGraph(spec: VideoGraphSpec): VideoGraph {
   const { width, height, frameRate, inputColor, subtitle, uploadInput } = spec;
@@ -278,7 +297,7 @@ export function buildVaapiVideoGraph(spec: VideoGraphSpec): VideoGraph {
       kind: "filterComplex",
       graph: [
         baseBranch,
-        `${imageSubtitleBranch(subtitle.streamIndex, size, size)},hwupload[subs]`,
+        `${imageSubtitleBranch(subtitle.streamIndex, size, size, frameRate)},hwupload[subs]`,
         "[base][subs]overlay_vaapi=eof_action=pass[vout]",
       ],
       mapLabel: "vout",
