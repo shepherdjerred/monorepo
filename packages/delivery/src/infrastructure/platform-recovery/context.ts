@@ -78,14 +78,16 @@ export async function recoveryTofuSource(
 }
 
 /** The platform-kind view of a unified recovery intent row. */
-export function platformIntentView(row: RecoveryIntent) {
+export function platformIntentView(row: RecoveryIntent, view?: "deployment") {
   const detail = intentDetail(row);
+  const hideProof =
+    view === "deployment" && detail["canceledPlanProof"] === true;
   return PlatformRecoveryIntentSchema.parse(
     wire({
       ...legacyIntentFields(row),
       nativeReceipts: detail["nativeReceipts"] ?? [],
-      planReceipt: detail["planReceipt"] ?? null,
-      planFingerprint: detail["planFingerprint"] ?? null,
+      planReceipt: hideProof ? null : (detail["planReceipt"] ?? null),
+      planFingerprint: hideProof ? null : (detail["planFingerprint"] ?? null),
       planApproval: detail["planApproval"] ?? null,
     }),
   );

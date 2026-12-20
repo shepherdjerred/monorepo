@@ -18,6 +18,10 @@ import { requireControlPlaneOwner } from "#infrastructure/control-plane/policy.t
 import { requireNoSelfHostedBarrierHolder } from "#infrastructure/execution/admission.ts";
 import { holdPlatformLock } from "#infrastructure/platform/lifecycle.ts";
 import {
+  requireRecoveryPlanCanApply,
+  verifyCanceledPlanSettlement,
+} from "./canceled-plan.ts";
+import {
   findIntent,
   intentDetail,
   updateIntentDetail,
@@ -133,6 +137,8 @@ export async function admitPlatformRecoveryApply(
         "Recovery native checkpoints changed after inspection",
       );
     const source = await recoveryTofuSource(tx, row);
+    if (row.status === "canceled")
+      await requireRecoveryPlanCanApply(tx, row.id, stored);
     if (source !== null) {
       if (
         intent.planReceipt === null ||
@@ -201,17 +207,19 @@ export async function completePlatformRecovery(
     return platformIntentView(existing);
   }
   const context = await freshOwnershipProof(this, input, id);
-  const expected = platformSettlements(
-    context.deployment,
-    context.priorDeployment,
-  )[input.settlement.state];
+  const expected =
+    input.settlement.state === "canceledPlan"
+      ? context.canceledPlan?.fingerprint
+      : platformSettlements(context.deployment, context.priorDeployment)[
+          input.settlement.state
+        ];
   if (expected === undefined || expected !== input.settlement.fingerprint)
     throw new DeliveryError(
       "CONFLICT",
       "Recovery target does not match an exact frozen allowed settlement",
     );
   return this.database.$transaction(async (tx) => {
-    const { intent, row, env } = await pendingRecovery(tx, id);
+    const { intent, row, env, stored } = await pendingRecovery(tx, id);
     if (
       fingerprint(intent.nativeReceipts) !==
       fingerprint(context.intent.nativeReceipts)
@@ -220,6 +228,7 @@ export async function completePlatformRecovery(
         "CONFLICT",
         "Recovery native checkpoints changed after inspection",
       );
+    await verifyCanceledPlanSettlement(tx, row.id, stored, input);
     await settleRecoveryTarget(tx, {
       deploymentId: row.id,
       environmentId: env.id,

@@ -501,7 +501,12 @@ separate admin intent freezes that identity. Its independent native recipe
 rechecks the closed original Workflow, every recorded Job UID/spec fingerprint,
 and terminal owned executor Pods, including earlier recovery attempts. An absent
 Job never proves absence of effects. Completion requires a fresh complete target
-inspection and the original generation/snapshot/lock CAS. Root recovery verifies
+inspection and the original generation/snapshot/lock CAS. For a model OpenTofu
+release canceled before saved-plan approval, the inspector also requires its
+exact closed Workflow run and completed original plan Job. The frozen recovery
+Job performs a fresh read-only plan. Settlement requires unchanged lineage and
+serial and a completed Job that owns the observation. The proof plan cannot
+authorize an apply. Root recovery verifies
 the durable owned root termination and every frozen child source and health.
 Only that receipt-bound root observation permits aggregated `Progressing` health;
 each frozen child must still be `Synced` and `Healthy`. A legacy floating root

@@ -77,8 +77,8 @@ async function main() {
             /* Foreground native Job polling is the operator progress mechanism. */
           },
         }),
-      closedWorkflow: async (deploymentId) =>
-        await closedPlatformWorkflow(connection, deploymentId),
+      closedWorkflow: async (deploymentId, runId) =>
+        await closedPlatformWorkflow(connection, deploymentId, runId),
       nativeJobs: async (requested) =>
         await provePlatformNativeJobs(
           requested,

@@ -16,6 +16,7 @@ import {
   required,
 } from "#infrastructure/delivery-records.ts";
 import { createIntent, findIntent } from "#infrastructure/recovery-intents.ts";
+import { canceledPlatformPlan } from "./canceled-plan.ts";
 import {
   heldPlatformRecovery,
   platformIntentView,
@@ -109,12 +110,25 @@ export async function platformRecovery(
     where: { deploymentId: row.deploymentId, kind: "platform" },
     orderBy: { createdAt: "asc" },
   });
+  const canceled =
+    detail.deployment.status === "canceled"
+      ? await canceledPlatformPlan(this.database, row.deploymentId)
+      : undefined;
   return PlatformRecoveryContextSchema.parse({
     intent: platformIntentView(row),
     deployment: detail,
     priorDeployment: prior,
     recoveryHistory: recoveryHistory.map((entry) => platformIntentView(entry)),
     expectedSettlements: platformSettlements(detail, prior),
+    ...(canceled === undefined
+      ? {}
+      : {
+          canceledPlan: {
+            fingerprint: canceled.fingerprint,
+            planDigest: canceled.receipt.planDigest,
+            state: canceled.receipt.state,
+          },
+        }),
   });
 }
 

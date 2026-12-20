@@ -1,11 +1,14 @@
 import { z } from "zod";
 import type {
+  CompletePlatformRecovery,
   PlatformRecoveryContext,
   PlatformRecoveryIntent,
 } from "@shepherdjerred/delivery/contract";
+import { canonicalJson } from "homelab/scripts/canonical-json.ts";
 import { stepStageKey } from "@shepherdjerred/delivery/model-contract";
 import {
   DeliveryJobArchiveSchema,
+  type DeliveryJobReceipt,
   type DeliveryJobRequest,
 } from "#shared/delivery-job.ts";
 import { modelRecipe } from "#lib/delivery/model/recipe.ts";
@@ -25,6 +28,19 @@ export const RecoveryJobInputSchema = z.strictObject({
   archive: DeliveryJobArchiveSchema.optional(),
 });
 export type RecoveryAction = z.infer<typeof RecoveryActionSchema>;
+
+export function matchesCompletedPlatformJob(
+  {
+    status,
+    podsAbsent: _podsAbsent,
+    ...receipt
+  }: CompletePlatformRecovery["nativeJobs"][number],
+  expected: DeliveryJobReceipt,
+): boolean {
+  return (
+    status === "Complete" && canonicalJson(receipt) === canonicalJson(expected)
+  );
+}
 
 function jobInput(
   input: {

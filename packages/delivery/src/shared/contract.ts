@@ -347,13 +347,8 @@ export const ForumBaselineContextSchema = z.object({
   bundle: ArtifactVersionSchema,
 });
 export type ForumBaselineContext = z.infer<typeof ForumBaselineContextSchema>;
-export const PlatformRecoveryContextSchema = z.object({
-  intent: PlatformRecoveryIntentSchema,
-  deployment: DeploymentDetailSchema,
-  expectedSettlements: platformRecovery.PlatformSettlementFingerprintsSchema,
-  priorDeployment: DeploymentDetailSchema.nullable(),
-  recoveryHistory: z.array(PlatformRecoveryIntentSchema).default([]),
-});
+export const PlatformRecoveryContextSchema =
+  platformRecovery.platformRecoveryContextSchema(DeploymentDetailSchema);
 export type PlatformRecoveryContext = z.infer<
   typeof PlatformRecoveryContextSchema
 >;

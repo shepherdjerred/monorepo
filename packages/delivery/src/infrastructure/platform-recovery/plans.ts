@@ -19,6 +19,10 @@ import {
 } from "#infrastructure/recovery-intents.ts";
 import { pendingRecovery } from "./ownership.ts";
 import { platformIntentView, recoveryTofuSource } from "./context.ts";
+import {
+  canceledPlatformPlan,
+  requireRecoveryPlanCanApply,
+} from "./canceled-plan.ts";
 
 export async function recordPlatformRecoveryNative(
   this: DeliveryContext,
@@ -28,7 +32,9 @@ export async function recordPlatformRecoveryNative(
   requireScope(actor, "execute");
   const input = PlatformRecoveryNativeReceiptSchema.parse(raw);
   return this.database.$transaction(async (tx) => {
-    const { intent } = await pendingRecovery(tx, id);
+    const { intent, row, stored } = await pendingRecovery(tx, id);
+    if (input.action === "apply" && row.status === "canceled")
+      await requireRecoveryPlanCanApply(tx, row.id, stored);
     if (input.receipt.requestId !== id)
       throw new DeliveryError(
         "INVALID",
@@ -49,7 +55,7 @@ export async function recordPlatformRecoveryNative(
         "CONFLICT",
         "Recovery native action identity is immutable and bounded",
       );
-    const row = await updateIntentDetail(tx, id, {
+    const updated = await updateIntentDetail(tx, id, {
       nativeReceipts: [...receipts, input],
     });
     await audit(tx, actor, {
@@ -58,7 +64,7 @@ export async function recordPlatformRecoveryNative(
       requestId: input.receipt.uid,
       metadata: input,
     });
-    return platformIntentView(row);
+    return platformIntentView(updated);
   });
 }
 
@@ -111,10 +117,15 @@ export async function recordPlatformRecoveryPlan(
         "CONFLICT",
         "Recovery plan is outside its execution window",
       );
+    const canceledPlan =
+      row.status === "canceled"
+        ? await canceledPlatformPlan(tx, row.id)
+        : undefined;
     await updateIntentDetail(tx, id, {
       planReceipt: receipt,
       encryptedPlan: input.encryptedPlan,
       planFingerprint: digest,
+      ...(canceledPlan === undefined ? {} : { canceledPlanProof: true }),
     });
     await audit(tx, actor, {
       action: "platform.recovery_plan",
@@ -145,8 +156,10 @@ export async function approvePlatformRecoveryPlan(
   requireScope(actor, "approve");
   const input = ApprovePlatformRecoveryPlanSchema.parse(raw);
   return this.database.$transaction(async (tx) => {
-    const { intent, row } = await pendingRecovery(tx, id),
+    const { intent, row, stored } = await pendingRecovery(tx, id),
       source = await recoveryTofuSource(tx, row);
+    if (row.status === "canceled")
+      await requireRecoveryPlanCanApply(tx, row.id, stored);
     if (
       source === null ||
       tofuStackPolicy(source.stack).mode !== "reviewed-plan"

@@ -5,6 +5,7 @@ import {
   deliveryWorkflowId,
   type CompletePlatformRecovery,
   type PlatformRecoveryContext,
+  type TofuPlanReceipt,
 } from "@shepherdjerred/delivery/contract";
 import { stepStageKey } from "@shepherdjerred/delivery/model-contract";
 import type { V1Job } from "@kubernetes/client-node";
@@ -21,13 +22,17 @@ import {
 import type { RecoveryJobReader } from "#lib/delivery/workers/worker-recovery-jobs.ts";
 import { platformExecutionJob } from "#lib/delivery/platform/job-request.ts";
 import { deliveryRequest } from "#lib/delivery/client.ts";
-import { modelRecipe } from "#lib/delivery/model/recipe.ts";
+import { modelRecipe, type TofuRecipe } from "#lib/delivery/model/recipe.ts";
 import {
   modelApplyInput,
   modelPlanInput,
   modelTofuJobRequest,
+  modelTofuSource,
 } from "#lib/delivery/model/tofu.ts";
-import { recoveryExecutionJob } from "./request.ts";
+import {
+  matchesCompletedPlatformJob,
+  recoveryExecutionJob,
+} from "./request.ts";
 
 type NativeProof = Pick<
   CompletePlatformRecovery,
@@ -37,15 +42,20 @@ type NativeProof = Pick<
 export async function closedPlatformWorkflow(
   connection: Connection,
   id: string,
+  runId?: string,
 ): Promise<NativeProof["sourceWorkflow"]> {
   const workflowId = deliveryWorkflowId(id);
   const observed = await new Client({ connection, namespace: "prod" }).workflow
-    .getHandle(workflowId)
+    .getHandle(workflowId, runId)
     .describe();
-  if (observed.type !== "deliveryDeploymentWorkflow")
+  if (
+    observed.type !== "deliveryDeploymentWorkflow" ||
+    (runId !== undefined && observed.runId !== runId)
+  )
     throw new Error("Platform source Workflow identity changed");
   return {
     workflowId,
+    ...(runId === undefined ? {} : { runId }),
     status: z
       .enum(["COMPLETED", "FAILED", "CANCELED", "TERMINATED", "TIMED_OUT"])
       .parse(observed.status.name),
@@ -155,12 +165,20 @@ async function inspectJob(
  * deployment's one Job, or a model tofu recipe's plan Job and, once its
  * plan was saved, its apply Job.
  */
-async function originalJobs(
-  detail: PlatformRecoveryContext["deployment"],
-): Promise<DeliveryJobRequest[]> {
+async function originalJobs(context: PlatformRecoveryContext) {
+  const detail = context.deployment;
+  const canceled = context.canceledPlan;
   const recipe = modelRecipe(detail);
-  if (recipe?.kind !== "tofu" || detail.deployment.platformSnapshot !== null)
-    return [platformExecutionJob(detail)];
+  if (recipe?.kind !== "tofu" || detail.deployment.platformSnapshot !== null) {
+    if (canceled !== undefined)
+      throw new Error(
+        "Canceled saved-plan proof requires a model OpenTofu recipe",
+      );
+    return {
+      requests: [platformExecutionJob(detail)],
+      canceledPlanJob: undefined,
+    };
+  }
   const plan = stepStageKey("step", "plan");
   const requests = [
     modelTofuJobRequest(detail, {
@@ -171,15 +189,15 @@ async function originalJobs(
     }),
   ];
   // The apply step runs only after its plan step saved the plan it applies.
-  if (
-    detail.stages.some(
-      (stage) => stage.key === plan && stage.status === "succeeded",
-    )
-  ) {
-    const saved = await deliveryRequest(
-      `platform/plans/${encodeURIComponent(detail.deployment.id)}`,
-      RecordTofuPlanSchema,
-    );
+  const saved = detail.stages.some(
+    (stage) => stage.key === plan && stage.status === "succeeded",
+  )
+    ? await deliveryRequest(
+        `platform/plans/${encodeURIComponent(detail.deployment.id)}`,
+        RecordTofuPlanSchema,
+      )
+    : undefined;
+  if (saved !== undefined) {
     requests.push(
       modelTofuJobRequest(detail, {
         recipe,
@@ -189,7 +207,38 @@ async function originalJobs(
       }),
     );
   }
-  return requests;
+  if (canceled === undefined) return { requests, canceledPlanJob: undefined };
+  return {
+    requests,
+    canceledPlanJob: requireCanceledPlanJob(
+      detail,
+      recipe,
+      canceled,
+      saved?.receipt,
+    ),
+  };
+}
+
+function requireCanceledPlanJob(
+  detail: PlatformRecoveryContext["deployment"],
+  recipe: TofuRecipe,
+  canceled: NonNullable<PlatformRecoveryContext["canceledPlan"]>,
+  receipt: TofuPlanReceipt | undefined,
+) {
+  const source = modelTofuSource(detail, recipe);
+  if (
+    receipt === undefined ||
+    receipt.deploymentId !== detail.deployment.id ||
+    receipt.sourceBuildId !== source.sourceBuildId ||
+    receipt.sourceRevision !== source.sourceRevision ||
+    receipt.stack !== recipe.stack ||
+    receipt.planDigest !== canceled.planDigest ||
+    canonicalJson(receipt.state) !== canonicalJson(canceled.state)
+  )
+    throw new Error(
+      "Canceled plan differs from its durable receipt or frozen source",
+    );
+  return receipt.nativeJob;
 }
 
 /** One original Job, against the receipt its stage recorded. */
@@ -218,10 +267,19 @@ export async function provePlatformNativeJobs(
   excludeUID?: string,
 ): Promise<NativeProof["nativeJobs"]> {
   const result: NativeProof["nativeJobs"] = [];
-  for (const request of await originalJobs(context.deployment)) {
+  const { requests, canceledPlanJob } = await originalJobs(context);
+  for (const request of requests) {
     const original = await inspectOriginal(read, context.deployment, request);
     if (original !== undefined) result.push(original);
   }
+  if (
+    canceledPlanJob !== undefined &&
+    (result.length !== 1 ||
+      !result.some((job) => matchesCompletedPlatformJob(job, canceledPlanJob)))
+  )
+    throw new Error(
+      "Canceled plan lacks its exact completed native Job or has an observed apply Job",
+    );
   for (const intent of [
     ...context.recoveryHistory.filter(
       (entry) => entry.id !== context.intent.id,

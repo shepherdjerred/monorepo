@@ -18,8 +18,8 @@ export async function inspectDeliveryPlatformRecovery(id: string) {
   try {
     await executePlatformRecoveryAction(id, "inspect", {
       runJob: runDeliveryJob,
-      closedWorkflow: async (deploymentId) =>
-        await closedPlatformWorkflow(connection, deploymentId),
+      closedWorkflow: async (deploymentId, runId) =>
+        await closedPlatformWorkflow(connection, deploymentId, runId),
       nativeJobs: async (context) =>
         await provePlatformNativeJobs(
           context,

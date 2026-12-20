@@ -5,6 +5,7 @@ import {
   RecordPlatformRecoveryPlanSchema,
   type CompletePlatformRecovery,
   type PlatformRecoveryContext,
+  type RecordPlatformRecoveryPlan,
 } from "@shepherdjerred/delivery/contract";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
 import { deliveryRequest } from "#lib/delivery/client.ts";
@@ -13,6 +14,7 @@ import { modelRecipe } from "#lib/delivery/model/recipe.ts";
 import type { DeliveryJobReceipt } from "#shared/delivery-job.ts";
 import {
   isUnappliedModelTofuDeployment,
+  matchesCompletedPlatformJob,
   recoveryExecutionJob,
   type RecoveryAction,
 } from "./request.ts";
@@ -26,6 +28,7 @@ export type PlatformRecoveryExecutor = {
   runJob: typeof runDeliveryJob;
   closedWorkflow: (
     id: string,
+    runId?: string,
   ) => Promise<CompletePlatformRecovery["sourceWorkflow"]>;
   nativeJobs: (
     context: PlatformRecoveryContext,
@@ -73,21 +76,13 @@ async function settleUnappliedModelTofu(
   };
 }
 
-/** Activity and outage CLI use this same receipt, saved-plan and final independent CAS boundary. */
-export async function executePlatformRecoveryAction(
-  id: string,
-  action: RecoveryAction,
+async function runNativeRecovery(
+  base: string,
+  context: PlatformRecoveryContext,
   effects: PlatformRecoveryExecutor,
+  execution: { action: RecoveryAction; runId?: string },
 ) {
-  const base = `platform-recovery/${encodeURIComponent(id)}`;
-  const context = await deliveryRequest(base, PlatformRecoveryContextSchema);
-  if (context.intent.status !== "pending")
-    throw new Error("Recovery intent is not pending");
-  if (
-    context.expectedSettlements.readonly !== undefined &&
-    isUnappliedModelTofuDeployment(context.deployment)
-  )
-    return await settleUnappliedModelTofu(base, action, context, effects);
+  const { action, runId } = execution;
   const priorIndex =
     action === "inspect"
       ? -1
@@ -102,7 +97,14 @@ export async function executePlatformRecoveryAction(
     attempt,
   });
   const existing = context.intent.nativeReceipts[priorIndex]?.receipt;
-  await effects.closedWorkflow(context.deployment.deployment.id);
+  const workflow = await effects.closedWorkflow(
+    context.deployment.deployment.id,
+    runId,
+  );
+  if (runId !== undefined && workflow.runId !== runId)
+    throw new Error(
+      "Canceled plan's exact source Workflow run is not proved closed",
+    );
   await effects.nativeJobs(
     priorIndex < 0
       ? context
@@ -129,31 +131,151 @@ export async function executePlatformRecoveryAction(
   );
   if (native === undefined)
     throw new Error("Recovery result has no durable native execution receipt");
-  if (action === "plan") {
-    const record = RecordPlatformRecoveryPlanSchema.parse(result);
-    if (
-      record.receipt.recoveryIntentId !== id ||
-      canonicalJson(record.receipt.nativeJob) !== canonicalJson(native)
+  return { result, native };
+}
+
+async function recordRecoveryPlan(
+  base: string,
+  id: string,
+  record: RecordPlatformRecoveryPlan,
+  native: DeliveryJobReceipt,
+) {
+  if (
+    record.receipt.recoveryIntentId !== id ||
+    canonicalJson(record.receipt.nativeJob) !== canonicalJson(native)
+  )
+    throw new Error(
+      "Recovery plan differs from its actual native producer identity",
+    );
+  await deliveryRequest(`${base}/plan`, z.unknown(), record);
+  return record.receipt;
+}
+
+function requireFreshObservation(observedAt: string) {
+  if (
+    Date.now() - Date.parse(observedAt) > 60_000 ||
+    Date.parse(observedAt) > Date.now() + 5000
+  )
+    throw new Error(
+      "Recovery target inspection expired; repeat an independent inspection",
+    );
+}
+
+/** The frozen Job's existing read-only plan action independently observes native state. */
+async function settleCanceledModelTofu(
+  base: string,
+  action: RecoveryAction,
+  context: PlatformRecoveryContext,
+  effects: PlatformRecoveryExecutor,
+) {
+  if (action !== "inspect")
+    throw new Error("Canceled saved plans only support independent inspection");
+  const { id, workflowRunId } = context.deployment.deployment;
+  const runId = z.uuid().parse(workflowRunId);
+  const canceled = context.canceledPlan;
+  if (
+    canceled === undefined ||
+    [context.intent, ...context.recoveryHistory].some((intent) =>
+      intent.nativeReceipts.some((entry) => entry.action === "apply"),
     )
-      throw new Error(
-        "Recovery plan differs from its actual native producer identity",
-      );
-    await deliveryRequest(`${base}/plan`, z.unknown(), record);
+  )
+    throw new Error("Canceled saved-plan inspection cannot exclude an apply");
+  const { result, native } = await runNativeRecovery(base, context, effects, {
+    action: "plan",
+    runId,
+  });
+  const observation = RecordPlatformRecoveryPlanSchema.parse(result);
+  requireFreshObservation(observation.receipt.createdAt);
+  if (
+    canonicalJson(observation.receipt.state) !== canonicalJson(canceled.state)
+  )
+    throw new Error(
+      "OpenTofu lineage or serial changed since the canceled plan",
+    );
+  const saved = await recordRecoveryPlan(
+    base,
+    context.intent.id,
+    observation,
+    native,
+  );
+  const current = await deliveryRequest(base, PlatformRecoveryContextSchema);
+  if (
+    current.canceledPlan?.fingerprint !== canceled.fingerprint ||
+    current.deployment.deployment.workflowRunId !== runId ||
+    canonicalJson(current.intent.planReceipt) !== canonicalJson(saved)
+  )
+    throw new Error(
+      "Canceled saved-plan recovery evidence changed during inspection",
+    );
+  const sourceWorkflow = await effects.closedWorkflow(id, runId);
+  const nativeJobs = await effects.nativeJobs(current);
+  if (
+    !nativeJobs.some((job) => matchesCompletedPlatformJob(job, saved.nativeJob))
+  )
+    throw new Error(
+      "Remote state receipt lacks its exact completed native Job",
+    );
+  if (sourceWorkflow.runId !== runId)
+    throw new Error(
+      "Canceled plan's exact source Workflow run is not proved closed",
+    );
+  requireFreshObservation(saved.createdAt);
+  const proof = CompletePlatformRecoverySchema.parse({
+    expectedEnvironmentGeneration: current.intent.expectedEnvironmentGeneration,
+    snapshotFingerprint: current.intent.snapshotFingerprint,
+    observedAt: saved.createdAt,
+    sourceWorkflow,
+    nativeJobs,
+    settlement: {
+      state: "canceledPlan",
+      fingerprint: canceled.fingerprint,
+      observedTofuState: saved.state,
+    },
+    proofSummary: `Independent read-only OpenTofu ${saved.stack} plan verified unchanged native lineage and serial ${String(saved.state.serial)} against the unapproved canceled plan`,
+  });
+  await deliveryRequest(`${base}/complete`, z.unknown(), proof);
+  return {
+    status: "settled" as const,
+    originalDeploymentResult: "unchanged" as const,
+  };
+}
+
+/** Activity and outage CLI use this same receipt, saved-plan and final independent CAS boundary. */
+export async function executePlatformRecoveryAction(
+  id: string,
+  action: RecoveryAction,
+  effects: PlatformRecoveryExecutor,
+) {
+  const base = `platform-recovery/${encodeURIComponent(id)}`;
+  const context = await deliveryRequest(base, PlatformRecoveryContextSchema);
+  if (context.intent.status !== "pending")
+    throw new Error("Recovery intent is not pending");
+  if (context.canceledPlan !== undefined)
+    return await settleCanceledModelTofu(base, action, context, effects);
+  if (
+    context.expectedSettlements.readonly !== undefined &&
+    isUnappliedModelTofuDeployment(context.deployment)
+  )
+    return await settleUnappliedModelTofu(base, action, context, effects);
+  const { result, native } = await runNativeRecovery(base, context, effects, {
+    action,
+  });
+  if (action === "plan") {
+    const receipt = await recordRecoveryPlan(
+      base,
+      id,
+      RecordPlatformRecoveryPlanSchema.parse(result),
+      native,
+    );
     return {
       status: "planned" as const,
-      planDigest: record.receipt.planDigest,
+      planDigest: receipt.planDigest,
     };
   }
   if (action === "apply")
     return { status: "applied-needs-inspection" as const };
   const observed = Inspection.parse(result);
-  if (
-    Date.now() - Date.parse(observed.observedAt) > 60_000 ||
-    Date.parse(observed.observedAt) > Date.now() + 5000
-  )
-    throw new Error(
-      "Recovery target inspection expired; repeat an independent inspection",
-    );
+  requireFreshObservation(observed.observedAt);
   const current = await deliveryRequest(base, PlatformRecoveryContextSchema);
   const fingerprint = current.expectedSettlements[observed.state];
   if (fingerprint === undefined)

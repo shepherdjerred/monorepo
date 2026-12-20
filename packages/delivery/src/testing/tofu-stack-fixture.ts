@@ -3,6 +3,7 @@ import { publishCiRunner } from "./model-fixture.ts";
 import { registerTestService } from "./services.ts";
 import { publishVerifiedSet } from "./published-set.ts";
 import { testExecutor, testOperator } from "./seed.ts";
+import type { ExecutorIdentity } from "#shared/contract.ts";
 
 type Context = ReturnType<typeof useDeliveryFixture>;
 
@@ -15,56 +16,65 @@ export const stackPlanJob = {
 };
 
 /**
- * Requests a deploy of tofu-cloudflare/prod, a model tofu recipe (plan,
+ * Requests a deploy of a model tofu recipe (plan,
  * approve, apply) from its stack archive. `override` moves the service's
  * lineage first, so the selection is non-eligible and needs one (H4).
  */
 export async function requestStackDeployment(
   context: Context,
-  options: { approvalPolicy?: "none" | "required"; override?: boolean } = {},
+  options: {
+    approvalPolicy?: "none" | "required";
+    override?: boolean;
+    stack?: "anthropic" | "cloudflare";
+  } = {},
 ) {
   const db = context.cluster.database;
-  await registerTestService(db, "tofu-cloudflare");
+  const stack = options.stack ?? "cloudflare";
+  const service = `tofu-${stack}`;
+  const revision = `${service}/1`;
+  const environment = `${service}/prod`;
+  const component = `archive:${service}`;
+  await registerTestService(db, service);
   await publishCiRunner(context.delivery);
   await db.pipeline.create({
     data: {
-      id: "tofu-cloudflare/1",
+      id: revision,
       definition: {
         kind: "tofu",
-        stack: "cloudflare",
-        archiveComponent: "archive:tofu-cloudflare",
+        stack,
+        archiveComponent: component,
         runner: { service: "ci", component: "image:ci-base" },
         steps: ["plan", "approve", "apply"].map((kind) => ({
           kind,
-          instance: "stack:cloudflare",
+          instance: `stack:${stack}`,
         })),
         sharedLock: "platform",
       },
     },
   });
   await db.configuration.create({
-    data: { id: "tofu-cloudflare/1", content: {} },
+    data: { id: revision, content: {} },
   });
   await db.environment.create({
     data: {
-      id: "tofu-cloudflare/prod",
-      serviceId: "tofu-cloudflare",
+      id: environment,
+      serviceId: service,
       name: "prod",
-      pipelineRevisionId: "tofu-cloudflare/1",
-      declaredConfigurationId: "tofu-cloudflare/1",
+      pipelineRevisionId: revision,
+      declaredConfigurationId: revision,
       approvalPolicy: options.approvalPolicy ?? "none",
     },
   });
   const { set, buildId } = await publishVerifiedSet(context, {
-    serviceId: "tofu-cloudflare",
+    serviceId: service,
     pipelineNumber: 91,
     sourceRevision: "c".repeat(40),
     artifacts: [
       {
-        id: "tofu-cloudflare/archive",
-        component: "archive:tofu-cloudflare",
+        id: `${service}/archive`,
+        component,
         kind: "archive",
-        uri: `s3://delivery-artifacts/tofu/cloudflare/${"c".repeat(64)}.tar`,
+        uri: `s3://delivery-artifacts/tofu/${stack}/${"c".repeat(64)}.tar`,
         version: "c".repeat(40),
         digest: `sha256:${"c".repeat(64)}`,
       },
@@ -72,13 +82,13 @@ export async function requestStackDeployment(
   });
   if (options.override === true)
     await db.service.update({
-      where: { id: "tofu-cloudflare" },
+      where: { id: service },
       data: { lineage: "f".repeat(64) },
     });
   const deployment = await context.delivery.createDeployment(
     {
       requestId: crypto.randomUUID(),
-      environmentId: "tofu-cloudflare/prod",
+      environmentId: environment,
       versionSetRevisionId: set.id,
       expectedGeneration: 0,
       kind: "deploy",
@@ -90,8 +100,12 @@ export async function requestStackDeployment(
 }
 
 /** Claims a queued stack deployment and records its plan step's native Job. */
-export async function startStackPlan(context: Context, deploymentId: string) {
-  await context.delivery.claim(deploymentId, testExecutor);
+export async function startStackPlan(
+  context: Context,
+  deploymentId: string,
+  executor?: ExecutorIdentity,
+) {
+  await context.delivery.claim(deploymentId, testExecutor, undefined, executor);
   await context.delivery.stage(
     deploymentId,
     {
@@ -100,13 +114,18 @@ export async function startStackPlan(context: Context, deploymentId: string) {
       operationId: stackPlanJob.name,
       message: JSON.stringify({ ...stackPlanJob, requestId: deploymentId }),
       evidence: [],
+      ...(executor === undefined ? {} : { executor }),
     },
     testExecutor,
   );
 }
 
 /** The saved plan the plan step's Job reports for a stack deployment. */
-export function savedStackPlan(deploymentId: string, buildId: string) {
+export function savedStackPlan(
+  deploymentId: string,
+  buildId: string,
+  stack: "anthropic" | "cloudflare" = "cloudflare",
+) {
   const now = Date.now();
   return {
     receipt: {
@@ -114,7 +133,7 @@ export function savedStackPlan(deploymentId: string, buildId: string) {
       deploymentId,
       sourceBuildId: buildId,
       sourceRevision: "c".repeat(40),
-      stack: "cloudflare" as const,
+      stack,
       createdAt: new Date(now).toISOString(),
       expiresAt: new Date(now + 60 * 60 * 1000).toISOString(),
       planDigest: `sha256:${"7".repeat(64)}`,

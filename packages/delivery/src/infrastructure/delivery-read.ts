@@ -313,7 +313,7 @@ export async function detail(this: DeliveryContext, deploymentId: string) {
       stages: row.stages,
       selfHeals: selfHealingApplications(recipe.definition, service).length > 0,
       platformRecoveries: intents("platform").map((intent) =>
-        platformIntentView(intent),
+        platformIntentView(intent, "deployment"),
       ),
       contentRecoveries: intents("content").map((intent) =>
         contentIntentView(intent),

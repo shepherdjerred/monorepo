@@ -91,6 +91,22 @@ export const PlatformSettlementFingerprintsSchema = z
     original: Hash.optional(),
   })
   .strict();
+export const CanceledPlatformPlanSchema = SavedPlanFieldsSchema.pick({
+  planDigest: true,
+  state: true,
+}).extend({ fingerprint: Hash });
+export function platformRecoveryContextSchema<Detail extends z.ZodType>(
+  deployment: Detail,
+) {
+  return z.object({
+    intent: PlatformRecoveryIntentSchema,
+    deployment,
+    expectedSettlements: PlatformSettlementFingerprintsSchema,
+    canceledPlan: CanceledPlatformPlanSchema.optional(),
+    priorDeployment: deployment.nullable(),
+    recoveryHistory: z.array(PlatformRecoveryIntentSchema).default([]),
+  });
+}
 export const CompletePlatformRecoverySchema = z
   .object({
     expectedEnvironmentGeneration: Generation,
@@ -99,6 +115,7 @@ export const CompletePlatformRecoverySchema = z
     sourceWorkflow: z
       .object({
         workflowId: z.string().min(1),
+        runId: z.uuid().optional(),
         status: z.enum([
           "COMPLETED",
           "FAILED",
@@ -116,12 +133,21 @@ export const CompletePlatformRecoverySchema = z
         }),
       )
       .max(20),
-    settlement: z
-      .object({
-        state: z.enum(["desired", "prior", "readonly", "original"]),
-        fingerprint: Hash,
-      })
-      .strict(),
+    settlement: z.discriminatedUnion("state", [
+      z
+        .object({
+          state: z.enum(["desired", "prior", "readonly", "original"]),
+          fingerprint: Hash,
+        })
+        .strict(),
+      z
+        .object({
+          state: z.literal("canceledPlan"),
+          fingerprint: Hash,
+          observedTofuState: SavedPlanFieldsSchema.shape.state,
+        })
+        .strict(),
+    ]),
     proofSummary: z.string().trim().min(20).max(4000),
   })
   .strict();
