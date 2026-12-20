@@ -158,7 +158,7 @@ model OpsSnapshot {
   severity      String
   payload       Json
 
-  @@index([generatedAtNs])
+  @@index([generatedAtNs, id])
 }
 
 model ChangeEvent {

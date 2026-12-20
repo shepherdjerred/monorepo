@@ -5,6 +5,7 @@ import {
   type CiDashboardSample,
 } from "@shepherdjerred/ops-model/ci-dashboard.ts";
 import { Hono } from "hono";
+import { z } from "zod";
 
 import { AsyncMutex } from "#infrastructure/async-mutex";
 import { PrismaCiDashboardRepository } from "#infrastructure/prisma-ci-dashboard-repository";
@@ -71,6 +72,42 @@ afterAll(disconnectDatabase);
 
 registerOpsRepositoryCases();
 registerWriteEfficiencyCases();
+
+it("uses the ordering index to select the latest payload with a stable tie-break", async () => {
+  const timestamp = "2026-09-24T11:05:00Z";
+  const generatedAtNs = nanoseconds(timestamp);
+  const payload = fixtureOpsIngest(timestamp).snapshot;
+  const selected = { id: "b", generatedAtNs, receivedAtNs: generatedAtNs };
+  await prisma.opsSnapshot.createMany({
+    data: [
+      { ...selected, id: "z", generatedAtNs: generatedAtNs - 1n },
+      { ...selected, id: "a", receivedAtNs: generatedAtNs + 1n },
+      selected,
+    ].map((row) => ({ ...row, payload, severity: payload.severity })),
+  });
+
+  expect(await opsRepository.latestSnapshot()).toEqual({
+    ...selected,
+    snapshot: payload,
+  });
+  expect(await opsRepository.snapshotAtOrBefore(generatedAtNs)).toEqual({
+    ...selected,
+    snapshot: payload,
+  });
+  expect(await opsRepository.latestSnapshotReceivedAtNs()).toBe(
+    selected.receivedAtNs,
+  );
+  const plan = z.array(z.object({ detail: z.string() })).parse(
+    await prisma.$queryRaw`
+    EXPLAIN QUERY PLAN
+    SELECT id, generatedAtNs, receivedAtNs, payload
+    FROM OpsSnapshot ORDER BY generatedAtNs DESC, id DESC
+    LIMIT ${1} OFFSET ${0}
+  `,
+  );
+  expect(plan).toHaveLength(1);
+  expect(plan[0]?.detail).toContain("OpsSnapshot_generatedAtNs_id_idx");
+});
 
 describe("CI dashboard ingest and reads", () => {
   it("keeps newer samples and preserves last-known sources independently of timing history", async () => {
