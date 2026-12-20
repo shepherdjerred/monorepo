@@ -1,5 +1,4 @@
 import { retryAgentWriteConflict } from "#infrastructure/prisma-transaction.ts";
-import { PrismaPg } from "@prisma/adapter-pg";
 import {
   AgentEnvelopeSchema,
   AgentStatusSchema,
@@ -26,7 +25,7 @@ import {
 } from "#shared/contract.ts";
 import { toPriorityState } from "#domain/priorities.ts";
 import { LIVE_AGENT_STATUSES, staleCutoffDate } from "#domain/staleness.ts";
-import { PrismaClient } from "#generated/prisma/client.ts";
+import type { PrismaClient } from "#generated/prisma/client.ts";
 import {
   createAgentIfAbsentInTx,
   markVanishedTerminalsInTx,
@@ -65,10 +64,6 @@ import {
   sortAgentsByLiveness,
   type AgentsRepository,
 } from "#infrastructure/repository.ts";
-
-export function createAgentsDatabase(connectionString: string): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
-}
 
 export function createPrismaAgentsRepository(
   prisma: PrismaClient,

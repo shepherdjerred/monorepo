@@ -1,4 +1,5 @@
-import { Prisma, type PrismaClient } from "#generated/prisma/client.ts";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Prisma, PrismaClient } from "#generated/prisma/client.ts";
 import { TRANSACTION_OPTIONS } from "#infrastructure/prisma-mapping.ts";
 
 export async function retryAgentWriteConflict<T>(
@@ -18,4 +19,8 @@ export async function retryAgentWriteConflict<T>(
     }
     return prisma.$transaction(write, TRANSACTION_OPTIONS);
   }
+}
+
+export function createAgentsDatabase(connectionString: string): PrismaClient {
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 }

@@ -1,3 +1,4 @@
+import { createAgentsDatabase } from "#infrastructure/prisma-transaction.ts";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import {
@@ -9,10 +10,7 @@ import {
 } from "@shepherdjerred/test-postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Prisma, type PrismaClient } from "#generated/prisma/client.ts";
-import {
-  createAgentsDatabase,
-  createPrismaAgentsRepository,
-} from "#infrastructure/prisma-repository.ts";
+import { createPrismaAgentsRepository } from "#infrastructure/prisma-repository.ts";
 import type { AgentsRepository } from "#infrastructure/repository.ts";
 
 const packageRoot = path.resolve(import.meta.dir, "../..");
