@@ -3151,6 +3151,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-simulation-governor-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-simulation-governor",
+      "purpose": "Step survival simulation distance and monster and animal caps between vanilla and today's ceilings when the server thread stays hot.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-shop-rentals-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",

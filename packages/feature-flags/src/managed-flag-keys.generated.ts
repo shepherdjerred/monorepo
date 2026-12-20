@@ -416,6 +416,7 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
   "the-storm-seasonal-presence-enabled",
   "the-storm-survival-enabled",
   "the-storm-merchant-enabled",
+  "the-storm-simulation-governor-enabled",
   "the-storm-shop-rentals-enabled",
   "the-storm-skylands-launch-enabled",
   "the-storm-snd-enabled",
