@@ -104,6 +104,8 @@ describe("TSMC game health dashboard", () => {
 
   test("ping p95 and unexpected world changes evaluate against contract series", async () => {
     const scope = 'namespace="minecraft-tsmc"';
+    // One observation per second gives rate() an exact value on every platform.
+    const observationsPerMinute = 60;
     const bucket = (le: string, perMinute: number) => ({
       series: `thestorm_player_ping_milliseconds_bucket{${scope},le="${le}"}`,
       values: `0+${String(perMinute)}x30`,
@@ -115,9 +117,9 @@ describe("TSMC game health dashboard", () => {
           interval: "1m",
           input_series: [
             bucket("50", 0),
-            bucket("100", 4),
-            bucket("200", 4),
-            bucket("+Inf", 4),
+            bucket("100", observationsPerMinute),
+            bucket("200", observationsPerMinute),
+            bucket("+Inf", observationsPerMinute),
             {
               series: `thestorm_world_changes_total{${scope},from="world",to="world_nether",cause="nether_portal",route="none",unexpected="false"}`,
               values: "0+1x30",
