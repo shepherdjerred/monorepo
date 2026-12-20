@@ -72,12 +72,7 @@ public final class SimulationGovernor {
    */
   public int observe(Instant now, double meanTickMilliseconds, boolean humans) {
     if (!humans) {
-      hotSince = null;
-      coolSince = null;
-      if (level < CEILING && gapElapsed(now)) {
-        step(1, now);
-      }
-      return level;
+      return observeEmpty(now);
     }
     if (meanTickMilliseconds > HOT_MILLISECONDS) {
       coolSince = null;
@@ -101,6 +96,16 @@ public final class SimulationGovernor {
     }
     hotSince = null;
     coolSince = null;
+    return level;
+  }
+
+  /** Nobody is on a governed world, so tick time does not matter. */
+  private int observeEmpty(Instant now) {
+    hotSince = null;
+    coolSince = null;
+    if (level < CEILING && gapElapsed(now)) {
+      step(1, now);
+    }
     return level;
   }
 

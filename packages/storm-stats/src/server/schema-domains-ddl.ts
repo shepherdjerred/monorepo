@@ -375,11 +375,7 @@ CREATE TABLE IF NOT EXISTS server_health_samples (
   windmill_raining INTEGER NOT NULL,
   windmill_thundering INTEGER NOT NULL,
   moon_phase INTEGER NOT NULL,
-  worlds_json TEXT NOT NULL DEFAULT '[]',
-  simulation_level INTEGER,
-  simulation_distance INTEGER,
-  monster_cap INTEGER,
-  animal_cap INTEGER
+  worlds_json TEXT NOT NULL DEFAULT '[]', simulation_level INTEGER, simulation_distance INTEGER, monster_cap INTEGER, animal_cap INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_health_captured ON server_health_samples(captured_at DESC);

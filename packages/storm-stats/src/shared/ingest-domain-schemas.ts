@@ -8,6 +8,10 @@ import {
   NonNegativeMsSchema,
   PlayerUuidSchema,
 } from "./contract.ts";
+import {
+  simulationCapFields,
+  simulationSampleFields,
+} from "./simulation-sample-fields.ts";
 
 export const TOWN_KINDS = ["town", "camp", "heritage"] as const;
 export type TownKind = (typeof TOWN_KINDS)[number];
@@ -248,18 +252,6 @@ export const TownSummarySnapshotSchema = z.strictObject({
   stargates: NonNegIntSchema,
 });
 export type TownSummarySnapshot = z.infer<typeof TownSummarySnapshotSchema>;
-
-const simulationCapFields = {
-  simulationDistance: z.number().int().nonnegative().nullish(),
-  monsterCap: z.number().int().nonnegative().nullish(),
-  animalCap: z.number().int().nonnegative().nullish(),
-};
-
-/** Level and caps recorded on a health sample. Key order is the ingest contract. */
-export const simulationSampleFields = {
-  simulationLevel: z.number().int().min(0).max(5).nullish(),
-  ...simulationCapFields,
-};
 
 export const WorldHealthSnapshotSchema = z.strictObject({
   world: z.string().min(1).max(64),

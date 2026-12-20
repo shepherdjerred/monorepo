@@ -178,3 +178,50 @@ export function findNearestXIndex(
   }
   return bestIdx;
 }
+
+export function buildSeriesCoords(
+  points: readonly ServerHealthSamplePoint[],
+  xCoords: readonly number[],
+  getValue: (point: ServerHealthSamplePoint) => number,
+  frame: {
+    readonly min: number;
+    readonly max: number;
+    readonly x: number;
+    readonly y: number;
+    readonly height: number;
+  },
+): readonly { readonly x: number; readonly y: number }[] {
+  const span = Math.max(0.001, frame.max - frame.min);
+  return points.map((point, index) => ({
+    x: xCoords[index] ?? frame.x,
+    y:
+      frame.y +
+      frame.height *
+        (1 - Math.min(1, Math.max(0, (getValue(point) - frame.min) / span))),
+  }));
+}
+
+/** Straight segments, or a step that holds the previous value until the next sample. */
+export function healthSeriesPolyline(
+  coords: readonly { readonly x: number; readonly y: number }[],
+  step: boolean,
+): string {
+  const first = coords[0];
+  if (first === undefined) {
+    return "";
+  }
+  if (!step || coords.length < 2) {
+    return coords
+      .map((coord) => `${coord.x.toFixed(1)},${coord.y.toFixed(1)}`)
+      .join(" ");
+  }
+  const parts = [`${first.x.toFixed(1)},${first.y.toFixed(1)}`];
+  for (let index = 1; index < coords.length; index += 1) {
+    const previous = coords[index - 1];
+    const current = coords[index];
+    if (previous === undefined || current === undefined) continue;
+    parts.push(`${current.x.toFixed(1)},${previous.y.toFixed(1)}`);
+    parts.push(`${current.x.toFixed(1)},${current.y.toFixed(1)}`);
+  }
+  return parts.join(" ");
+}

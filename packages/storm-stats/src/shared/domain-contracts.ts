@@ -15,12 +15,12 @@ import {
   RwfMapSnapshotSchema,
   RwfMatchPlayerSchema,
   ServerHealthSnapshotSchema,
-  simulationSampleFields,
   ShopMarketSnapshotSchema,
   ShopMerchantSnapshotSchema,
   StargateNetworkSnapshotSchema,
   TownSummarySnapshotSchema,
 } from "./ingest-domain-schemas.ts";
+import { simulationSampleFields } from "./simulation-sample-fields.ts";
 import {
   AdvancementFeedItemSchema,
   CreativePlotViewSchema,
