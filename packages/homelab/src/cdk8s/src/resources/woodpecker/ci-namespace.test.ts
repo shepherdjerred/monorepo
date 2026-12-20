@@ -320,7 +320,7 @@ describe("Woodpecker CI namespace", () => {
    * binds there with it.
    */
   it.each(AGENT_DEPLOYMENTS)(
-    "%s sends every pod to liskov at batch priority",
+    "%s sends every pod to liskov at CI step priority",
     (name) => {
       const env = agentEnvironment(name);
       expect(env.get("WOODPECKER_BACKEND_K8S_NAMESPACE")).toBe("woodpecker-ci");
@@ -332,9 +332,7 @@ describe("Woodpecker CI namespace", () => {
       ).toEqual([
         { key: "ci", operator: "Equal", value: "only", effect: "NoSchedule" },
       ]);
-      expect(env.get("WOODPECKER_BACKEND_K8S_PRIORITY_CLASS")).toBe(
-        "batch-low",
-      );
+      expect(env.get("WOODPECKER_BACKEND_K8S_PRIORITY_CLASS")).toBe("ci-step");
       // A RAM workspace pool's claims ask for the RAM pool; the workspace
       // route policy keeps each there or moves it to NVMe.
       expect(env.get("WOODPECKER_BACKEND_K8S_STORAGE_CLASS")).toBe(

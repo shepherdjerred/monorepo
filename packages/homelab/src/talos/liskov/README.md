@@ -540,8 +540,8 @@ and the same for the `validatingadmissionpolicy`
 
 #### Canary the RAM workspace routing before routing work to it
 
-`woodpecker-ram-workspace-enabled` ships off in production. Run this canary
-after the RAM workspace changes sync and before turning the flag on: the pool
+`woodpecker-ram-workspace-enabled` is enabled only after this canary passes.
+Run it after the RAM workspace changes sync and before turning the flag on: the pool
 pod Running with `zfspv-pool-ram` ONLINE, the RAM golden seeded, and the
 `woodpecker-woodpecker-agent-pr-ram` and `-main-ram` agents Ready and connected. An operator
 creates canary claims and reads back what the routing policy made of them. The
@@ -576,8 +576,8 @@ canary() {  # canary <state> <route> <class> <size> <snapshot> <claim>
   kubectl -n "$NS" create configmap ci-workspace-route-canary --dry-run=client -o yaml \
     --from-literal=state="$1" --from-literal=reason="operator canary" \
     --from-literal=route="$2" --from-literal=storageClassName="$3" \
-    --from-literal=storage="$4" --from-literal=snapshot="$5" | kubectl apply -f -
-  kubectl apply -f - <<YAML
+    --from-literal=storage="$4" --from-literal=snapshot="$5" | kubectl apply -f - || return
+  claim_yaml=$(cat <<YAML
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -592,13 +592,21 @@ spec:
     requests:
       storage: 12Gi
 YAML
+)
+  # Admission caches the new binding and parameter asynchronously. Prove that
+  # this claim is mutated as requested before creating the real PVC.
+  printf '%s\n' "$claim_yaml" | kubectl apply --dry-run=server -o json -f - |
+    jq -e --arg class "$3" --arg size "$4" --arg snapshot "$5" --arg route "$2" \
+      '.spec.storageClassName == $class and .spec.resources.requests.storage == $size and (if $snapshot == "" then .spec.dataSource == null else .spec.dataSource.name == $snapshot end) and .metadata.labels["ci.sjer.red/workspace-route"] == $route' >/dev/null ||
+    { echo "Canary binding/parameter not ready; retry before creating the PVC" >&2; return 1; }
+  printf '%s\n' "$claim_yaml" | kubectl apply -f -
   kubectl -n "$NS" get pvc "$6" -o jsonpath='{.spec.storageClassName} {.spec.resources.requests.storage} {.spec.dataSource.name} {.metadata.labels.ci\.sjer\.red/workspace-route} {.metadata.labels.ci\.sjer\.red/workspace-route-state} {.metadata.labels.velero\.io/backup} {.metadata.annotations.ci\.sjer\.red/workspace-route-reason}{"\n"}'
 }
 
 # ready, expect: ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram ready disabled
 canary ready ram ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram-route-canary-ready
-# absent, expect: ci-workspace 32Gi <NVME> nvme-degraded absent disabled absent: operator canary
-canary absent nvme-degraded ci-workspace 32Gi "$NVME" ram-route-canary-absent
+# absent, expect: ci-workspace 64Gi <NVME> nvme-degraded absent disabled absent: operator canary
+canary absent nvme-degraded ci-workspace 64Gi "$NVME" ram-route-canary-absent
 # back to ready, expect the ready line again
 canary ready ram ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram-route-canary-ready-again
 
@@ -607,7 +615,10 @@ kubectl -n "$NS" delete configmap ci-workspace-route-canary
 kubectl delete mutatingadmissionpolicybinding woodpecker-workspace-route-canary.sjer.red
 ```
 
-Any other output, or a rejected claim, means the routing policy is wrong. Keep
+If the server dry run rejects a claim just after the binding or ConfigMap was
+created, retry that canary call after admission observes them; the function
+does not create the PVC until the dry run shows the intended route. Any
+persistent rejection or wrong readback means the routing policy is wrong. Keep
 the flag off and fix the policy first. `disabled` is the Velero backup label
 the PVC backup policy gives a disposable workspace claim; a `ready` claim
 rejected as "absent from the explicit backup policy" means that policy does
