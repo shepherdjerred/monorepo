@@ -296,6 +296,27 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
       },
     ]);
 
+    const retentionIncludingIncomplete = await r.getRetention(
+      {
+        days: 60,
+        siteKey: "ts-mc",
+        source: "minecraft",
+        stage: "prod",
+        cohortEvent: "storm_session_started",
+        returnEvent: null,
+        period: "week",
+        periods: 3,
+        timezone: "America/Los_Angeles",
+        firstSeenOnly: true,
+        excludeIncompleteFollowingPeriod: false,
+        filters: [],
+      },
+      FIXED_NOW,
+    );
+    expect(retentionIncludingIncomplete.cohorts.length).toBeGreaterThanOrEqual(
+      1,
+    );
+
     await r.upsertPinterestSync({
       entities: [
         {

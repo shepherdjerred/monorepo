@@ -201,11 +201,10 @@ export async function prismaGetFunnel(
   });
 }
 
-export async function prismaGetRetention(
-  pool: Pool,
+export function buildRetentionQuery(
   input: RetentionInput,
   now = new Date(),
-): Promise<RetentionOutput> {
+): { sql: string; values: unknown[]; tz: string } {
   const { start, end } = resolveTimeWindow(input, now);
   const tz = sanitizeTimezone(input.timezone);
   const pb = new SqlParamBuilder();
@@ -223,7 +222,6 @@ export async function prismaGetRetention(
     input.returnEvent === null
       ? ""
       : `AND "event" = ${pb.add(input.returnEvent)}`;
-  const nowParam = pb.add(now);
   const truncUnit = input.period === "week" ? "week" : "day";
   const stepDays = input.period === "week" ? 7 : 1;
 
@@ -248,16 +246,11 @@ export async function prismaGetRetention(
     : `MIN(date_trunc('${truncUnit}', "occurred_at" AT TIME ZONE ${tzParam})::date)`;
 
   const incompleteFilter = input.excludeIncompleteFollowingPeriod
-    ? `WHERE c.cohort_start < (date_trunc('${truncUnit}', ${nowParam}::timestamptz AT TIME ZONE ${tzParam})::date - ${String(stepDays)})`
+    ? `WHERE c.cohort_start < (date_trunc('${truncUnit}', ${pb.add(now)}::timestamptz AT TIME ZONE ${tzParam})::date - ${String(stepDays)})`
     : "";
 
-  const res = await pool.query<{
-    cohort_start: string;
-    cohort_size: string;
-    period_offset: number | null;
-    returned_count: string;
-  }>(
-    `WITH base AS (
+  return {
+    sql: `WITH base AS (
        SELECT "person_id", "event", "occurred_at", "properties"
        FROM "resolved_events"
        WHERE ${whereBase}
@@ -295,8 +288,23 @@ export async function prismaGetRetention(
      ${incompleteFilter}
      GROUP BY c.cohort_start, cs.cohort_size, period_offset
      ORDER BY c.cohort_start ASC, period_offset ASC`,
-    pb.values,
-  );
+    values: pb.values,
+    tz,
+  };
+}
+
+export async function prismaGetRetention(
+  pool: Pool,
+  input: RetentionInput,
+  now = new Date(),
+): Promise<RetentionOutput> {
+  const { sql, values, tz } = buildRetentionQuery(input, now);
+  const res = await pool.query<{
+    cohort_start: string;
+    cohort_size: string;
+    period_offset: number | null;
+    returned_count: string;
+  }>(sql, values);
 
   const cohortMap = new Map<string, { cohortSize: number; counts: number[] }>();
   for (const row of res.rows) {

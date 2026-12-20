@@ -8,6 +8,7 @@
         "src/shared",
         "src/domain",
         "src/infrastructure/memory/in-memory-repository.test.ts",
+        "src/infrastructure/prisma/prisma-analytics.test.ts",
         "src/server",
         "src/client",
         "src/architecture-boundaries.test.ts",
