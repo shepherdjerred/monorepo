@@ -71,8 +71,7 @@ function consolePackageJson(options: ResolvedServiceScaffoldSpec): string {
         "test:browser":
           "bun --no-install --bun vitest --config vitest.browser.config.ts run",
         "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
-        typecheck:
-          "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+        typecheck: "bun --no-install run tsrs --noEmit",
         lint: "oxlint-run . --max-warnings=0",
       },
       dependencies: sorted(dependencies),
@@ -89,12 +88,12 @@ function consolePackageJson(options: ResolvedServiceScaffoldSpec): string {
         "@types/bun": "1.4.5",
         "@types/react": CATALOG,
         "@types/react-dom": CATALOG,
-        "@typescript/native": "npm:typescript@7.0.2",
         "@vitejs/plugin-react": CATALOG,
         "@vitest/browser-playwright": "5.1.2",
         "@vitest/coverage-istanbul": CATALOG,
         "lucide-react": CATALOG,
         playwright: "1.65.2",
+        tsrs: CATALOG,
         typescript: CATALOG,
         vite: CATALOG,
         vitest: CATALOG,

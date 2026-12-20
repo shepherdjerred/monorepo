@@ -6,7 +6,7 @@
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run scripts",
     "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage scripts/build-wasm.test.ts --coverage.thresholds.lines=90 --coverage.thresholds.functions=90 --coverage.thresholds.statements=90",
     "lint": "oxlint-run . --disable-nested-config",
-    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    "typecheck": "bun --no-install run tsrs --noEmit",
     "build:wasm": "bun scripts/build-wasm.ts",
     "generate:knowledge": "bun scripts/generate-knowledge.ts",
     "generate:battle-data": "bun scripts/generate-battle-data.ts",
@@ -20,7 +20,7 @@
     "csv-parse": "^7.0.1",
     "typescript": "^6.0.3",
     "zod": "^4.4.3",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "tsrs": "catalog:",
     "vitest": "5.1.2",
     "@vitest/coverage-istanbul": "5.1.2"
   }

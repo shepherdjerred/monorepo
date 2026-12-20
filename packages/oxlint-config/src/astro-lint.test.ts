@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { convertToTsx } from "@astrojs/astro2tsx";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { lintAstroFiles } from "./astro-lint.js";
 import {
   buildLineStarts,
@@ -20,6 +20,7 @@ import {
   remapVirtualUtf16Offset,
   utf8ByteOffsetToUtf16,
 } from "./astro-remap.js";
+import { spawnOxlintProcess } from "./astro-shadow.js";
 
 const localRequire = createRequire(import.meta.url);
 const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -141,10 +142,41 @@ function createAstroFixture(files: Record<string, string>): string {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const dir of tmpDirs) {
     rmSync(dir, { recursive: true, force: true });
   }
   tmpDirs.length = 0;
+});
+
+describe("Oxlint backend selection", () => {
+  it.each([undefined, "custom-tsgolint"])(
+    "passes an explicit backend with OXLINT_TSGOLINT_PATH set to %s",
+    async (override) => {
+      vi.stubEnv("OXLINT_TSGOLINT_PATH", override);
+      const dir = createAstroFixture({
+        "print-backend.cjs":
+          "process.stdout.write(process.env.OXLINT_TSGOLINT_PATH ?? '');",
+      });
+      const result = await spawnOxlintProcess(
+        path.join(dir, "print-backend.cjs"),
+        oxlintConfigBinDir,
+        [],
+        dir,
+        "capture",
+      );
+
+      expect(result.exitCode).toBe(0);
+      if (override === undefined) {
+        const executable =
+          process.platform === "win32" ? "tsgolint.exe" : "tsgolint";
+        expect(path.basename(result.stdout)).toBe(executable);
+        expect(existsSync(result.stdout)).toBe(true);
+      } else {
+        expect(result.stdout).toBe(override);
+      }
+    },
+  );
 });
 
 describe("lintAstroFiles end-to-end", () => {

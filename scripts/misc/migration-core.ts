@@ -51,15 +51,14 @@ export function packageFiles(name: string): Readonly<Record<string, string>> {
           build: "bun build src/index.ts --outdir dist",
           test: "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
           "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
-          typecheck:
-            "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+          typecheck: "bun --no-install run tsrs --noEmit",
           lint: "oxlint-run .",
         },
         devDependencies: {
           "@shepherdjerred/oxlint-config": "workspace:*",
           "@types/bun": "1.4.5",
-          "@typescript/native": "npm:typescript@7.0.2",
           "@vitest/coverage-istanbul": "5.1.2",
+          tsrs: "catalog:",
           typescript: "^6.0.3",
           vitest: "5.1.2",
         },

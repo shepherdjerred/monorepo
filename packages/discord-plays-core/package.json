@@ -15,7 +15,7 @@
   ],
   "scripts": {
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/",
-    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run .",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
@@ -50,7 +50,7 @@
     "@types/node": "^26.1.1",
     "socket.io-client": "^4.8.1",
     "typescript": "^6.0.3",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "tsrs": "catalog:",
     "vitest": "5.1.2",
     "@vitest/coverage-istanbul": "5.1.2",
     "@types/ws": "^8.18.1"

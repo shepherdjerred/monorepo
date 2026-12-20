@@ -7,6 +7,7 @@ const nativeTypeScriptPathAssignment =
   "PATH=node_modules/@typescript/native/bin:$PATH";
 const nativeTypeScriptCommand = `${nativeTypeScriptPathAssignment} tsc`;
 const nativeTypeScriptVersion = "npm:typescript@7.0.2";
+const tsrsCommand = "bun --no-install run tsrs";
 type ShellTokenizerState = {
   commands: string[][];
   tokens: string[];
@@ -212,6 +213,51 @@ function invokesBunxNativeTypeScript(script: string): boolean {
   });
 }
 
+// Bun flags before `run` or `x` can include future options. A value option
+// in space form (`--cwd .`) stops the scan on its value.
+function findBunSubcommandIndex(
+  tokens: string[],
+  executableIndex: number,
+): number {
+  let index = executableIndex + 1;
+  while (tokens[index]?.startsWith("-") === true) index += 1;
+  return index;
+}
+
+function invokesBunBinary(
+  tokens: string[],
+  executableIndex: number,
+  binary: string,
+  declaredScriptNames: ReadonlySet<string>,
+): boolean {
+  const executable = tokens[executableIndex];
+  if (executable === "bunx") {
+    return findBunxExecutable(tokens, executableIndex + 1) === binary;
+  }
+  if (executable !== "bun") return false;
+
+  const index = findBunSubcommandIndex(tokens, executableIndex);
+  const subcommand = tokens[index];
+  // `bun run` prefers a declared script of this name to the binary.
+  return (
+    (subcommand === "x" ||
+      (subcommand === "run" && !declaredScriptNames.has(binary))) &&
+    findBunxExecutable(tokens, index + 1) === binary
+  );
+}
+
+function isPinnedTsrsCheck(tokens: string[], executableIndex: number): boolean {
+  const command = tokens.slice(executableIndex, executableIndex + 4).join(" ");
+  const args = tokens.slice(executableIndex + 4);
+  return (
+    command === tsrsCommand &&
+    args.some(
+      (arg, index) => arg === "--noEmit" && args[index + 1] !== "false",
+    ) &&
+    !args.some((arg) => ["--watch", "-w", "--build", "-b"].includes(arg))
+  );
+}
+
 export function invokesAmbiguousTypeScriptCompiler(
   script: string,
   declaredScriptNames: ReadonlySet<string> = new Set<string>(),
@@ -223,26 +269,47 @@ export function invokesAmbiguousTypeScriptCompiler(
     if (executable === "tsc") {
       return !usesNativeTypeScriptPath(tokens, executableIndex);
     }
-    if (executable === "bunx") {
-      return findBunxExecutable(tokens, executableIndex + 1) === "tsc";
-    }
-    if (executable !== "bun") return false;
-
-    // Skip Bun's global flags (any leading `-`-prefixed token, including
-    // future ones like `--if-present`) to reach the `x`/`run` subcommand. A
-    // value option in space form (`--cwd .`) stops the scan on its value,
-    // which is not a subcommand, so such commands are treated as non-matches.
-    let index = executableIndex + 1;
-    while (tokens[index]?.startsWith("-") === true) index += 1;
-    const subcommand = tokens[index];
-    // `bun run tsc` runs a declared script named "tsc" when one exists
-    // (checked on its own); otherwise Bun resolves the `tsc` binary.
-    return (
-      (subcommand === "x" || subcommand === "run") &&
-      findBunxExecutable(tokens, index + 1) === "tsc" &&
-      (subcommand === "x" || !declaredScriptNames.has("tsc"))
+    return invokesBunBinary(
+      tokens,
+      executableIndex,
+      "tsc",
+      declaredScriptNames,
     );
   });
+}
+
+function collectTsrsErrors(
+  directory: string,
+  scripts: Readonly<Record<string, string>>,
+  declaredScriptNames: ReadonlySet<string>,
+  dependency: string | undefined,
+): string[] {
+  const errors: string[] = [];
+  let usesTsrs = false;
+  for (const [name, command] of Object.entries(scripts)) {
+    for (const rawTokens of tokenizeShellCommands(command)) {
+      const tokens = unwrapEnvWrapper(rawTokens);
+      const executableIndex = findShellExecutableIndex(tokens);
+      if (
+        tokens[executableIndex] !== "tsrs" &&
+        !invokesBunBinary(tokens, executableIndex, "tsrs", declaredScriptNames)
+      )
+        continue;
+      usesTsrs = true;
+      if (!isPinnedTsrsCheck(tokens, executableIndex)) {
+        errors.push(
+          `${directory} script ${name} must invoke tsrs as ${tsrsCommand} --noEmit`,
+        );
+      }
+    }
+  }
+  if (usesTsrs && dependency !== "catalog:") {
+    errors.push(`${directory} must declare tsrs as catalog:`);
+  }
+  if (!usesTsrs && dependency !== undefined) {
+    errors.push(`${directory} declares tsrs without invoking the compiler`);
+  }
+  return errors;
 }
 
 export function collectTypeScriptToolchainErrors(
@@ -286,5 +353,13 @@ export function collectTypeScriptToolchainErrors(
       );
     }
   }
-  return errors;
+  return [
+    ...errors,
+    ...collectTsrsErrors(
+      directory,
+      scripts,
+      declaredScriptNames,
+      packageJson.devDependencies?.["tsrs"],
+    ),
+  ];
 }

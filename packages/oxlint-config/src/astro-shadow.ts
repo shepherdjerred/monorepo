@@ -20,6 +20,16 @@ export type SpawnOxlintResult = {
 
 export type SpawnOxlintMode = "inherit" | "capture" | "tee";
 
+function resolveTsgolintBinary(): string {
+  const tsgolintRequire = createRequire(
+    localRequire.resolve("oxlint-tsgolint/package.json"),
+  );
+  const executable = process.platform === "win32" ? "tsgolint.exe" : "tsgolint";
+  return tsgolintRequire.resolve(
+    `@oxlint-tsgolint/${process.platform}-${process.arch}/${executable}`,
+  );
+}
+
 export function spawnOxlintProcess(
   oxlintJsBin: string,
   oxlintConfigBinDir: string,
@@ -32,6 +42,9 @@ export function spawnOxlintProcess(
     const env = {
       ...process.env,
       PATH: `${oxlintConfigBinDir}${path.delimiter}${currentPath}`,
+      // Installing tsrs for type checking can change Oxlint's auto-discovered backend.
+      OXLINT_TSGOLINT_PATH:
+        process.env["OXLINT_TSGOLINT_PATH"] ?? resolveTsgolintBinary(),
     };
 
     const child = spawn(process.execPath, [oxlintJsBin, ...args], {

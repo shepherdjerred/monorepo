@@ -15,7 +15,7 @@
   ],
   "scripts": {
     "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc -p tsconfig.build.json",
-    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run .",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
@@ -39,6 +39,7 @@
     "@types/dom-webcodecs": "^0.1.18",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "tsrs": "catalog:",
     "@typescript/native": "npm:typescript@7.0.2",
     "typescript": "^6.0.3",
     "vitest": "5.1.2",

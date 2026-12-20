@@ -31,7 +31,7 @@
     "lint": "node ./dist/oxlint-run.js . --max-warnings=0",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
-    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit"
+    "typecheck": "bun --no-install run tsrs --noEmit"
   },
   "dependencies": {
     "@astrojs/astro2tsx": "^0.1.4",
@@ -51,6 +51,7 @@
   "devDependencies": {
     "@types/node": "^26.1.1",
     "@typescript-eslint/rule-tester": "^8.74.0",
+    "tsrs": "catalog:",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-istanbul": "catalog:",
     "vitest": "catalog:"

@@ -10,7 +10,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "typecheck": "astro check && PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    "typecheck": "astro check && bun --no-install run tsrs --noEmit",
     "test": "bun --no-install --bun vitest --config ../../../vitest.config.ts run src",
     "test:ci": "bun ../../../scripts/ci/run-ci-test.ts",
     "test:e2e": "bun --no-install --bun playwright test",
@@ -33,7 +33,7 @@
   "devDependencies": {
     "@playwright/test": "^1.61.1",
     "@shepherdjerred/oxlint-config": "workspace:*",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "tsrs": "catalog:",
     "@types/bun": "1.4.5",
     "typescript": "^6.0.3",
     "vitest": "5.1.2",
