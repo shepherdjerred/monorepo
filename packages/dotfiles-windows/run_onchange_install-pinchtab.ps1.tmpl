@@ -427,10 +427,20 @@ if ($LASTEXITCODE -ne 0) { throw "pinchtab config validate failed" }
 
 $action = New-ScheduledTaskAction -Execute $Pythonw -Argument "-I `"$Launcher`" `"$PinchTab`""
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $account
+# Limited + Interactive so an Admin shell does not register an elevated task.
+$principal = New-ScheduledTaskPrincipal -UserId $account -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
     -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
+try {
+    Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Principal $principal `
+        -Settings $settings -Force -ErrorAction Stop | Out-Null
+} catch {
+    if ($_.Exception.Message -match 'Access is denied') {
+        throw "Access is denied registering scheduled task '$task'. Run ./bin/update.ts from an elevated PowerShell."
+    }
+    throw
+}
 Start-ScheduledTask -TaskName $task
 
 $healthy = $false

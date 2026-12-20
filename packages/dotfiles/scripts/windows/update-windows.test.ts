@@ -1,3 +1,5 @@
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { main } from "../../bin/executable_update_windows.ts";
@@ -5,11 +7,14 @@ import {
   WINGET_NO_APPLICABLE_UPDATE,
   findUntrackedWingetPackages,
   isWindowsRuntimeWingetId,
+  openUpdateTranscript,
   parseCliArgs,
   parsePackagesManifest,
   parseWingetExport,
   parseWingetUpgradeOutput,
+  run,
   selectWingetUpgrades,
+  updateLogDir,
   type Command,
   type CommandOutput,
   type UpdateDeps,
@@ -60,6 +65,7 @@ type MockDepsOptions = {
   manifestYaml?: string;
   upgradeStdout?: string;
   machineUpgradeStdout?: string;
+  userUpgradeQueryExitCode?: number;
   elevated?: boolean;
   exportPackages?: readonly string[];
   existingFiles?: readonly string[];
@@ -77,6 +83,17 @@ function handleMockWinget(
   if (command.args[0] === "upgrade") {
     const scopeIdx = command.args.indexOf("--scope");
     const scope = scopeIdx === -1 ? undefined : command.args[scopeIdx + 1];
+    if (
+      scope === "user" &&
+      options?.userUpgradeQueryExitCode !== undefined &&
+      !command.args.includes("--id")
+    ) {
+      return {
+        stdout: "",
+        stderr: "",
+        exitCode: options.userUpgradeQueryExitCode,
+      };
+    }
     return {
       stdout:
         scope === "machine"
@@ -160,6 +177,13 @@ function createMockDeps(options?: MockDepsOptions): {
   const deps: UpdateDeps = {
     isElevated: async () => options?.elevated ?? true,
     listMsys2Processes: async () => options?.msys2Processes ?? [],
+    runUnelevated: async (command) => {
+      ranCommands.push(command);
+    },
+    captureUnelevated: async (command) => {
+      capturedCommands.push(command);
+      return handleMockCapture(command, options, createdTempFiles, sourceDir);
+    },
     runCommand: async (command) => {
       ranCommands.push(command);
       if (
@@ -298,6 +322,11 @@ test("upgrades managed non-game winget packages, refreshes shims, updates CLIs a
   const { deps, ranCommands, logs } = createMockDeps({
     existingFiles,
     exportPackages: ["twpayne.chezmoi", "Valve.Steam", "Example.UntrackedApp"],
+    machineUpgradeStdout: `
+Name       Id         Version Available Source
+----------------------------------------------
+GitHub CLI GitHub.cli 2.93.0  2.106.1 winget
+`,
   });
 
   await main(deps, parseCliArgs([]));
@@ -311,21 +340,6 @@ test("upgrades managed non-game winget packages, refreshes shims, updates CLIs a
     args: [
       "upgrade",
       "--id",
-      "twpayne.chezmoi",
-      "--exact",
-      "--source",
-      "winget",
-      "--accept-package-agreements",
-      "--accept-source-agreements",
-      "--disable-interactivity",
-    ],
-    allowedExitCodes: [0, WINGET_NO_APPLICABLE_UPDATE],
-  });
-  expect(ranCommands).toContainEqual({
-    executable: "winget",
-    args: [
-      "upgrade",
-      "--id",
       "GitHub.cli",
       "--exact",
       "--source",
@@ -333,10 +347,33 @@ test("upgrades managed non-game winget packages, refreshes shims, updates CLIs a
       "--accept-package-agreements",
       "--accept-source-agreements",
       "--disable-interactivity",
+      "--scope",
+      "machine",
     ],
-    allowedExitCodes: [0, WINGET_NO_APPLICABLE_UPDATE],
+    allowedExitCodes: [0, WINGET_NO_APPLICABLE_UPDATE, 43],
   });
-  // Shim refresh runs because twpayne.chezmoi upgraded.
+  expect(ranCommands).toContainEqual({
+    executable: "winget",
+    args: [
+      "upgrade",
+      "--id",
+      "twpayne.chezmoi",
+      "--exact",
+      "--source",
+      "winget",
+      "--accept-package-agreements",
+      "--accept-source-agreements",
+      "--disable-interactivity",
+      "--scope",
+      "user",
+    ],
+    allowedExitCodes: [0, WINGET_NO_APPLICABLE_UPDATE, 43],
+  });
+  expect(
+    logs.some((line) =>
+      line.includes("Running user-scope upgrades with the non-admin token"),
+    ),
+  ).toBe(true);
   expect(ranCommands).toContainEqual({
     executable: "chezmoi",
     args: ["apply", "--include", "scripts"],
@@ -447,7 +484,7 @@ test("dry-run logs planned commands without executing mutations", async () => {
   ).toBe(true);
   expect(
     logs.some((line) =>
-      line.includes("[dry-run] winget upgrade --id twpayne.chezmoi"),
+      line.includes("[dry-run] unelevated winget upgrade --id twpayne.chezmoi"),
     ),
   ).toBe(true);
   expect(logs.some((line) => line.includes("[dry-run] mise upgrade"))).toBe(
@@ -458,6 +495,13 @@ test("dry-run logs planned commands without executing mutations", async () => {
 test("continues upgrading remaining winget packages and maintenance when one package fails, then throws summary", async () => {
   const { deps, ranCommands } = createMockDeps({
     existingFiles: [String.raw`C:\msys64\usr\bin\fish.exe`],
+    upgradeStdout: "No installed package found matching input criteria.\n",
+    machineUpgradeStdout: `
+Name       Id              Version Available Source
+---------------------------------------------------
+GitHub CLI GitHub.cli      2.93.0  2.106.1 winget
+chezmoi    twpayne.chezmoi 2.73.0  2.74.2  winget
+`,
   });
   const baseRun = deps.runCommand;
   const wrappedDeps: UpdateDeps = {
@@ -517,9 +561,13 @@ GitHub CLI GitHub.cli 2.93.0  2.106.1
       "--scope",
       "user",
     ],
-    allowedExitCodes: [0, WINGET_NO_APPLICABLE_UPDATE],
+    allowedExitCodes: [0, WINGET_NO_APPLICABLE_UPDATE, 43],
   });
   expect(ranCommands.some((c) => c.args.includes("GitHub.cli"))).toBe(false);
+  expect(ranCommands).toContainEqual({
+    executable: "chezmoi",
+    args: ["apply", "--include", "scripts"],
+  });
   expect(
     logs.some(
       (line) =>
@@ -527,6 +575,38 @@ GitHub CLI GitHub.cli 2.93.0  2.106.1
         line.includes("GitHub.cli"),
     ),
   ).toBe(true);
+});
+
+test("elevated run still upgrades machine-scope packages when the user-scope list fails", async () => {
+  const { deps, ranCommands } = createMockDeps({
+    userUpgradeQueryExitCode: 125,
+    machineUpgradeStdout: `
+Name       Id         Version Available Source
+----------------------------------------------
+GitHub CLI GitHub.cli 2.93.0  2.106.1 winget
+`,
+  });
+
+  await expect(main(deps, parseCliArgs([]))).rejects.toThrow(
+    "Winget upgrades failed for 1 package(s)",
+  );
+  expect(ranCommands).toContainEqual({
+    executable: "winget",
+    args: [
+      "upgrade",
+      "--id",
+      "GitHub.cli",
+      "--exact",
+      "--source",
+      "winget",
+      "--accept-package-agreements",
+      "--accept-source-agreements",
+      "--disable-interactivity",
+      "--scope",
+      "machine",
+    ],
+    allowedExitCodes: [0, WINGET_NO_APPLICABLE_UPDATE, 43],
+  });
 });
 
 test("real packages/dotfiles-windows/.chezmoidata/packages.yaml parses cleanly", async () => {
@@ -774,4 +854,38 @@ test("Windows updater entrypoints have zero external npm imports and wrappers in
     expect(tmpl, label).not.toContain("bin/update.ts");
   }
   expect(shTemplate).not.toMatch(/(?<!\/usr\/bin\/)cygpath\b/);
+});
+
+test("update transcript tees command output and drops logs older than the newest 30", async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), "dotfiles-update-log-"));
+  try {
+    const dir = updateLogDir(home);
+    await mkdir(dir, { recursive: true });
+    for (let index = 0; index < 32; index += 1) {
+      const name = `update-20000101-000000-${index.toString().padStart(2, "0")}.log`;
+      await Bun.write(path.join(dir, name), "old\n");
+    }
+
+    const transcript = await openUpdateTranscript(home);
+    await run(
+      {
+        executable: process.execPath,
+        args: ["-e", "console.log('alpha'); console.error('beta')"],
+      },
+      (text) => transcript.write(text),
+    );
+    await transcript.write("# exit 0\n");
+    await transcript.close();
+
+    const text = await Bun.file(transcript.path).text();
+    expect(text).toContain("alpha");
+    expect(text).toContain("beta");
+    expect(text).toContain("# exit 0");
+    const entries = await readdir(dir);
+    const remaining = entries.filter((name) => name.endsWith(".log"));
+    expect(remaining).toHaveLength(30);
+    expect(remaining).toContain(path.basename(transcript.path));
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
 });

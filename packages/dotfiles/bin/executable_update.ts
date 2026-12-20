@@ -12,10 +12,16 @@ const isLinux = process.platform === "linux";
 export async function run({ executable, args }: Command): Promise<void> {
   const prefix = `[${executable} ${args.join(" ")}]`;
 
+  // Prompts such as chezmoi's "changed since chezmoi last wrote it" read
+  // stdin. Piping only stdout leaves that prompt on screen and drops
+  // keystrokes. Inherit stdin and keep the console attached.
+  // Chezmoi's conflict prompt needs the console attached. Hiding the window
+  // swallows that prompt, so this spawn is exempt from windowsHide.
+  // oxlint-disable-next-line custom-rules/require-windows-hide
   const proc = Bun.spawn([executable, ...args], {
+    stdin: "inherit",
     stdout: "pipe",
     stderr: "pipe",
-    windowsHide: true,
   });
 
   await Promise.all([

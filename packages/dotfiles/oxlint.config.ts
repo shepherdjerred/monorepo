@@ -17,6 +17,8 @@ export default recommended({
         "bin/executable_update_windows.ts",
         "bin/update_windows_core.ts",
         "bin/update_windows_msys2.ts",
+        "bin/update_windows_unelevated.ts",
+        "bin/update_windows_winget.ts",
         "bin/executable_git_cleanup.ts",
         "bin/git_cleanup_core.ts",
         "bin/codex_theme_restart_identity.ts",

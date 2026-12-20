@@ -1,5 +1,7 @@
 {
   "eslint-disable": {
+    "packages/dotfiles/bin/executable_update.ts": 1,
+    "packages/dotfiles/bin/update_windows_core.ts": 1,
     "packages/monarch/src/lib/amazon/charges-scraper.ts": 1
   },
   "ts-suppressions": {},

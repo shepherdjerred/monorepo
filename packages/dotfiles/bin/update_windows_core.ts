@@ -1,3 +1,4 @@
+import { appendFile, mkdir, readdir, unlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -26,6 +27,10 @@ export type UpdateDeps = {
   readonly captureCommand: CaptureCommand;
   readonly listMsys2Processes: () => Promise<readonly Msys2Process[]>;
   readonly isElevated: () => Promise<boolean>;
+  // Present on the real updater. Runs the command with the interactive
+  // desktop token so user-scope winget is not rejected on an Admin shell.
+  readonly runUnelevated?: RunCommand;
+  readonly captureUnelevated?: CaptureCommand;
   readonly fileExists: (filePath: string) => Promise<boolean>;
   readonly readTextFile: (filePath: string) => Promise<string>;
   readonly deleteFile: (filePath: string) => Promise<void>;
@@ -62,6 +67,18 @@ export type WingetExport = {
 
 // Winget exits with 0x8A15002B when a targeted package has no applicable update.
 export const WINGET_NO_APPLICABLE_UPDATE = -1_978_335_189;
+
+// 0x8A15007D: an Administrator token cannot install or upgrade a user-scope
+// package. Windows process status keeps only the low 8 bits (125).
+export const WINGET_ADMIN_CONTEXT_PROHIBITED = -1_978_335_107;
+const WINGET_ADMIN_CONTEXT_PROHIBITED_EXIT = 125;
+
+export function isWingetAdminContextProhibited(exitCode: number): boolean {
+  return (
+    exitCode === WINGET_ADMIN_CONTEXT_PROHIBITED ||
+    exitCode === WINGET_ADMIN_CONTEXT_PROHIBITED_EXIT
+  );
+}
 
 export const SHIMMED_WINGET_PACKAGES: readonly string[] = [
   "twpayne.chezmoi",
@@ -316,36 +333,119 @@ async function pipeThrough(
   prefix: string,
   readable: ReadableStream<Uint8Array>,
   writable: typeof Bun.stdout,
+  record?: (text: string) => Promise<void>,
 ): Promise<void> {
   const decoder = new TextDecoder();
   for await (const chunk of readable) {
-    await writable.write(
-      new TextEncoder().encode(`${prefix} ${decoder.decode(chunk)}`),
-    );
+    const text = `${prefix} ${decoder.decode(chunk)}`;
+    if (record !== undefined) {
+      await record(text);
+    }
+    await writable.write(new TextEncoder().encode(text));
   }
 }
 
-export async function run({
-  executable,
-  args,
-  cwd,
-  allowedExitCodes = [0],
-}: Command): Promise<void> {
+export async function run(
+  { executable, args, cwd, allowedExitCodes = [0] }: Command,
+  record?: (text: string) => Promise<void>,
+): Promise<void> {
   const prefix = `[${executable} ${args.join(" ")}]`;
+  // Chezmoi reads prompts from stdin ("changed since chezmoi last wrote it").
+  // A hidden console plus a piped stdout shows the prompt and then never
+  // receives keystrokes. Inherit stdin and keep the console attached.
+  // Chezmoi's conflict prompt needs the console attached. Hiding the window
+  // swallows that prompt, so this spawn is exempt from windowsHide.
+  // oxlint-disable-next-line custom-rules/require-windows-hide
   const proc = Bun.spawn([executable, ...args], {
+    stdin: "inherit",
     stdout: "pipe",
     stderr: "pipe",
     ...(cwd === undefined ? {} : { cwd }),
-    windowsHide: true,
   });
   await Promise.all([
-    pipeThrough(prefix, proc.stdout, Bun.stdout),
-    pipeThrough(prefix, proc.stderr, Bun.stderr),
+    pipeThrough(prefix, proc.stdout, Bun.stdout, record),
+    pipeThrough(prefix, proc.stderr, Bun.stderr, record),
   ]);
   const exitCode = await proc.exited;
   if (!allowedExitCodes.includes(exitCode)) {
     throw new Error(`${prefix} exited with code ${exitCode.toString()}`);
   }
+}
+
+const UPDATE_LOG_KEEP = 30;
+
+function pad2(value: number): string {
+  return value.toString().padStart(2, "0");
+}
+
+function updateLogStamp(date: Date): string {
+  return [
+    date.getFullYear().toString(),
+    pad2(date.getMonth() + 1),
+    pad2(date.getDate()),
+    "-",
+    pad2(date.getHours()),
+    pad2(date.getMinutes()),
+    pad2(date.getSeconds()),
+  ].join("");
+}
+
+export function updateLogDir(homeDir: string): string {
+  return path.join(homeDir, ".local", "state", "dotfiles-update");
+}
+
+async function pruneUpdateLogs(dir: string, keep: number): Promise<void> {
+  const entries = await readdir(dir);
+  const names = entries
+    .filter((name) => /^update-.*\.log$/u.test(name))
+    .toSorted((a, b) => a.localeCompare(b));
+  const extra = names.length - keep;
+  if (extra <= 0) {
+    return;
+  }
+  await Promise.all(
+    names.slice(0, extra).map((name) => unlink(path.join(dir, name))),
+  );
+}
+
+export type UpdateTranscript = {
+  readonly path: string;
+  readonly write: (text: string) => Promise<void>;
+  readonly close: () => Promise<void>;
+};
+
+/** One transcript per run. Older files beyond the newest 30 are removed. */
+export async function openUpdateTranscript(
+  homeDir: string,
+): Promise<UpdateTranscript> {
+  const dir = updateLogDir(homeDir);
+  await mkdir(dir, { recursive: true });
+  const filePath = path.join(
+    dir,
+    `update-${updateLogStamp(new Date())}-${process.pid.toString()}.log`,
+  );
+  await appendFile(filePath, "");
+  await pruneUpdateLogs(dir, UPDATE_LOG_KEEP);
+  let pending = Promise.resolve();
+  return {
+    path: filePath,
+    write: async (text: string): Promise<void> => {
+      const previous = pending;
+      let release: (() => void) | undefined;
+      pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await previous;
+      try {
+        await appendFile(filePath, text);
+      } finally {
+        release?.();
+      }
+    },
+    close: async (): Promise<void> => {
+      await pending;
+    },
+  };
 }
 
 export async function capture({
