@@ -1,6 +1,4 @@
-import * as k8s from "@kubernetes/client-node";
 import { Context } from "@temporalio/activity";
-import { model } from "#lib/k8s-model.ts";
 import { log } from "#observability/log.ts";
 import { ciWorkspaceGoldenRamEnabled } from "#config/ci-maintenance.ts";
 import type {
@@ -8,33 +6,30 @@ import type {
   MaintenanceRequest,
 } from "#shared/ci-maintenance.ts";
 import {
-  CI_WORKSPACE_ROUTE_CONFIG_MAP,
   livePoolGuid,
   type WorkspaceRoute,
 } from "#shared/ci-ram/ci-workspace-route.ts";
-import { CI_NAMESPACE } from "#activities/maintenance/ci-workspace-reaper.ts";
+import { CI_WORKSPACE_STORAGE_CLASS } from "#activities/maintenance/ci-workspace-reaper.ts";
 import {
-  apiCode,
   CI_RAM_GOLDEN_CLAIM,
-  CI_RAM_GOLDEN_STORAGE_CLASS,
-  CI_RAM_WORKSPACE_VOLUME_SIZE,
-  CI_WORKSPACE_GOLDEN_CONFIG_MAP,
-  kubernetesCiWorkspaceGoldenClient,
+  CI_WORKSPACE_VOLUME_SIZE,
   NVME_GOLDEN,
   ownsGoldenSnapshot,
   publishTargetSnapshot,
   RAM_GOLDEN,
-  type CiWorkspaceGoldenClient,
 } from "#activities/maintenance/ci-workspace-golden.ts";
-
-/** The RAM pool generation the RAM golden claim was provisioned on. */
-export const CI_RAM_POOL_GUID_ANNOTATION = "ci.sjer.red/ram-pool-guid";
-/** Must match DISPOSABLE_CACHE_LABELS in the homelab CI caches. */
-const DISPOSABLE_LABELS = {
-  "velero.io/backup": "disabled",
-  "velero.io/exclude-from-backup": "true",
-} as const;
-const DELETE_POLL_MS = 5000;
+import {
+  clusterClient,
+  type CiRamGoldenClaimClient,
+  type CiRamGoldenClient,
+} from "./ci-workspace-golden-ram-kubernetes.ts";
+import {
+  awaitReclaimedSpace,
+  DELETE_POLL_MS,
+  ROUTE_POLL_ATTEMPTS,
+  routeEpoch,
+} from "./ci-workspace-golden-ram-space.ts";
+import { retireGoldenSnapshots } from "./ci-workspace-golden-ram-retirement.ts";
 
 /**
  * The RAM golden seed, when there is an NVMe golden to copy and an ONLINE pool
@@ -81,24 +76,9 @@ export async function inspectGoldenRam(
   return planGoldenRamCandidate(source, nvmeSnapshot, route);
 }
 
-export type GoldenRamClaim = {
-  /** The pool GUID annotation, if the claim has one. */
-  poolGuid: string | undefined;
-  deleting: boolean;
-};
-
-export type CiRamGoldenClaimClient = {
-  /** The NVMe golden snapshot the NVMe clone parameter names, if any. */
-  nvmeSnapshot: () => Promise<string | undefined>;
-  route: () => Promise<WorkspaceRoute>;
-  readClaim: () => Promise<GoldenRamClaim | null>;
-  /** Deletes the claim; one already gone is not an error. */
-  deleteClaim: () => Promise<void>;
-  /** Creates the claim on a pool; one that already exists is left as it is. */
-  createClaim: (poolGuid: string) => Promise<void>;
-};
-export type CiRamGoldenClient = CiWorkspaceGoldenClient &
-  CiRamGoldenClaimClient;
+export type GoldenRamSeedPreparation =
+  | { status: "ready"; deleted: string[] }
+  | { status: "deferred"; reason: string };
 
 function requireLivePoolGuid(route: WorkspaceRoute): string {
   const poolGuid = livePoolGuid(route);
@@ -135,6 +115,110 @@ export async function ensureGoldenRamClaim(
   return { poolGuid, action };
 }
 
+async function awaitFallbackRoute(
+  client: CiRamGoldenClient,
+  options: {
+    poolGuid: string;
+    beforeEpoch: number;
+    selected: string | undefined;
+    wait: (ms: number) => Promise<void>;
+    heartbeat: (progress: Record<string, unknown>) => void;
+  },
+): Promise<string | undefined> {
+  for (let attempt = 0; attempt < ROUTE_POLL_ATTEMPTS; attempt++) {
+    const route = await client.route();
+    if (
+      route.poolGuid !== options.poolGuid ||
+      livePoolGuid(route) === undefined
+    )
+      return "RAM pool changed while preparing seed";
+    if (
+      route.state === "seeding" &&
+      (routeEpoch(route) ?? 0) > options.beforeEpoch
+    )
+      return undefined;
+    options.heartbeat({
+      route: route.state,
+      selectedSnapshot: options.selected,
+    });
+    await options.wait(DELETE_POLL_MS);
+  }
+  return "RAM route has not published NVMe fallback for the seed";
+}
+
+async function verifyAdmissionFallback(
+  client: CiRamGoldenClient,
+): Promise<string | undefined> {
+  // Admission parameter caches may lag a ConfigMap read. Prove the API server
+  // actually mutates a production-shaped RAM claim to the NVMe golden before
+  // retiring the snapshot a stale admission decision could still name.
+  const nvmeSnapshot = await client.nvmeSnapshot();
+  if (
+    nvmeSnapshot === undefined ||
+    !ownsGoldenSnapshot(NVME_GOLDEN, nvmeSnapshot)
+  )
+    return "NVMe golden snapshot is unavailable";
+  const probe = await client.probeFallback();
+  if (
+    probe.storageClass !== CI_WORKSPACE_STORAGE_CLASS ||
+    probe.storage !== CI_WORKSPACE_VOLUME_SIZE ||
+    probe.source !== nvmeSnapshot ||
+    probe.sourceRef !== nvmeSnapshot ||
+    probe.route !== "nvme-degraded" ||
+    probe.state !== "seeding"
+  )
+    return "API admission has not observed the NVMe fallback";
+  return undefined;
+}
+
+/**
+ * Makes room for an in-place RAM golden refresh. A large golden plus its old
+ * snapshot can exceed the 12Gi claim quota. Withdraw selection, prove new
+ * claims route to NVMe, let old clone references drain, then retire snapshots.
+ * A restart can repeat each stage safely and leaves NVMe fallback active.
+ */
+export async function prepareGoldenRamSeed(
+  client: CiRamGoldenClient,
+  wait: (ms: number) => Promise<void>,
+  heartbeat: (progress: Record<string, unknown>) => void,
+): Promise<GoldenRamSeedPreparation> {
+  const initialRoute = await client.route();
+  const poolGuid = requireLivePoolGuid(initialRoute);
+  const beforeEpoch = routeEpoch(initialRoute);
+  if (beforeEpoch === undefined)
+    return { status: "deferred", reason: "RAM route has no publication time" };
+  const claim = await client.readClaim();
+  if (claim === null || claim.deleting || claim.poolGuid !== poolGuid)
+    return { status: "deferred", reason: "RAM golden claim changed pools" };
+
+  const selected = await client.selectedSnapshot();
+  if (selected !== undefined && selected !== "")
+    await client.clearSelectedSnapshot(selected);
+  const routeReason = await awaitFallbackRoute(client, {
+    poolGuid,
+    beforeEpoch,
+    selected,
+    wait,
+    heartbeat,
+  });
+  if (routeReason !== undefined)
+    return { status: "deferred", reason: routeReason };
+  const admissionReason = await verifyAdmissionFallback(client);
+  if (admissionReason !== undefined)
+    return { status: "deferred", reason: admissionReason };
+  const retired = await retireGoldenSnapshots(client, wait, heartbeat);
+  if (retired.status === "deferred") return retired;
+  const spaceReason = await awaitReclaimedSpace(
+    client,
+    poolGuid,
+    wait,
+    heartbeat,
+  );
+  return spaceReason === undefined
+    ? retired
+    : { status: "deferred", reason: spaceReason };
+}
+
 export type GoldenRamPublication =
   | { snapshot: string; deleted: string[]; poolGuid: string }
   | { abandoned: string };
@@ -166,88 +250,6 @@ export async function publishGoldenRamSnapshot(
   return { ...published, poolGuid: claim.poolGuid };
 }
 
-export function kubernetesCiRamGoldenClient(
-  objects: k8s.CustomObjectsApi,
-  core: k8s.CoreV1Api,
-): CiRamGoldenClient {
-  const configMapData = async (name: string) => {
-    try {
-      const map = await core.readNamespacedConfigMap({
-        name,
-        namespace: CI_NAMESPACE,
-      });
-      return map.data ?? {};
-    } catch (error: unknown) {
-      if (apiCode(error) === 404) return {};
-      throw error;
-    }
-  };
-  const claimName = { name: CI_RAM_GOLDEN_CLAIM, namespace: CI_NAMESPACE };
-  return {
-    ...kubernetesCiWorkspaceGoldenClient(objects, core, RAM_GOLDEN),
-    async nvmeSnapshot() {
-      const data = await configMapData(CI_WORKSPACE_GOLDEN_CONFIG_MAP);
-      return data["snapshot"];
-    },
-    async route() {
-      const data = await configMapData(CI_WORKSPACE_ROUTE_CONFIG_MAP);
-      return { state: data["state"], poolGuid: data["poolGuid"] };
-    },
-    async readClaim() {
-      try {
-        const claim = await core.readNamespacedPersistentVolumeClaim(claimName);
-        return {
-          poolGuid: claim.metadata?.annotations?.[CI_RAM_POOL_GUID_ANNOTATION],
-          deleting: claim.metadata?.deletionTimestamp !== undefined,
-        };
-      } catch (error: unknown) {
-        if (apiCode(error) === 404) return null;
-        throw error;
-      }
-    },
-    async deleteClaim() {
-      try {
-        await core.deleteNamespacedPersistentVolumeClaim(claimName);
-      } catch (error: unknown) {
-        if (apiCode(error) !== 404) throw error;
-      }
-    },
-    async createClaim(poolGuid) {
-      try {
-        await core.createNamespacedPersistentVolumeClaim({
-          namespace: CI_NAMESPACE,
-          body: model(k8s.V1PersistentVolumeClaim, {
-            metadata: model(k8s.V1ObjectMeta, {
-              ...claimName,
-              labels: { ...DISPOSABLE_LABELS },
-              annotations: { [CI_RAM_POOL_GUID_ANNOTATION]: poolGuid },
-            }),
-            spec: model(k8s.V1PersistentVolumeClaimSpec, {
-              accessModes: ["ReadWriteMany"],
-              storageClassName: CI_RAM_GOLDEN_STORAGE_CLASS,
-              resources: model(k8s.V1VolumeResourceRequirements, {
-                requests: { storage: CI_RAM_WORKSPACE_VOLUME_SIZE },
-              }),
-            }),
-          }),
-        });
-      } catch (error: unknown) {
-        // A retried create after a lost response; the next ensure verifies it.
-        if (apiCode(error) !== 409) throw error;
-      }
-    },
-  };
-}
-
-function clusterClient(): CiRamGoldenClient {
-  const kc = new k8s.KubeConfig();
-  kc.loadFromCluster();
-  return kubernetesCiRamGoldenClient(
-    kc.makeApiClient(k8s.CustomObjectsApi),
-    kc.makeApiClient(k8s.CoreV1Api),
-  );
-}
-
 export type CiWorkspaceGoldenRamActivities =
   typeof ciWorkspaceGoldenRamActivities;
 
@@ -271,6 +273,18 @@ export const ciWorkspaceGoldenRamActivities = {
     );
     if (result.action !== "kept")
       log("info", "CI RAM golden workspace claim provisioned", result);
+    return result;
+  },
+  async prepareCiWorkspaceGoldenRamSeed(): Promise<GoldenRamSeedPreparation> {
+    const context = Context.current();
+    const result = await prepareGoldenRamSeed(
+      clusterClient(),
+      (ms) => context.sleep(ms),
+      (progress) => {
+        context.heartbeat(progress);
+      },
+    );
+    log("info", "CI RAM golden seed prepared", result);
     return result;
   },
   async publishCiWorkspaceGoldenRamSnapshot(

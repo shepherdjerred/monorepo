@@ -54,6 +54,8 @@ const CI_MAINTENANCE_INSPECTION_TRACKING_PATCH =
  * claim, and its snapshot. Executions recorded before it replay without them.
  */
 export const GOLDEN_RAM_PATCH = "ci-maintenance-golden-ram-v1";
+/** Withdraws the old RAM golden before a reseed to keep its 12Gi quota safe. */
+export const GOLDEN_RAM_RENEWAL_PATCH = "ci-maintenance-golden-ram-renewal-v1";
 /**
  * Ends every tick with the RAM pool trim check: observe liskov's RAM pool and
  * request a `zpool trim` when its drift warrants one. Executions recorded
@@ -243,6 +245,12 @@ async function withGoldenRamCandidate(
   }
 }
 
+async function ramSeedDeferral(): Promise<string | undefined> {
+  if (!patched(GOLDEN_RAM_RENEWAL_PATCH)) return undefined;
+  const prepared = await goldenRamClaim.prepareCiWorkspaceGoldenRamSeed();
+  return prepared.status === "deferred" ? prepared.reason : undefined;
+}
+
 /**
  * The next candidate to submit. A RAM seed first needs its claim on the live
  * pool; when that fails, the tick moves on to the other kinds, so a RAM
@@ -258,6 +266,15 @@ async function submittableCandidate(
   if (patched(GOLDEN_RAM_PATCH)) {
     try {
       await goldenRamClaim.ensureCiWorkspaceGoldenRamClaim();
+      const reason = await ramSeedDeferral();
+      if (reason !== undefined) {
+        state.observation = `RAM golden workspace seed deferred: ${reason}`;
+        return nextMaintenanceCandidate(
+          state,
+          candidates.filter((other) => other.kind !== "workspace-golden-ram"),
+          policy,
+        );
+      }
       return candidate;
     } catch {
       state.observation =

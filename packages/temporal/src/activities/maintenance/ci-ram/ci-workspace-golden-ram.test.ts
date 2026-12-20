@@ -1,4 +1,6 @@
-import { expect, test } from "vitest";
+import * as k8s from "@kubernetes/client-node";
+import { expect, test, vi } from "vitest";
+import { model } from "#lib/k8s-model.ts";
 import {
   CI_RAM_WORKSPACE_VOLUME_BYTES,
   goldenSnapshotName,
@@ -6,12 +8,16 @@ import {
   type GoldenSnapshot,
 } from "#activities/maintenance/ci-workspace-golden.ts";
 import {
+  kubernetesCiRamGoldenClient,
+  type CiRamGoldenClient,
+  type GoldenRamClaim,
+} from "./ci-workspace-golden-ram-kubernetes.ts";
+import {
   ensureGoldenRamClaim,
   inspectGoldenRam,
   planGoldenRamCandidate,
+  prepareGoldenRamSeed,
   publishGoldenRamSnapshot,
-  type CiRamGoldenClient,
-  type GoldenRamClaim,
 } from "./ci-workspace-golden-ram.ts";
 import type { WorkspaceRoute } from "#shared/ci-ram/ci-workspace-route.ts";
 
@@ -63,9 +69,15 @@ function fakeCluster(options: {
   let claim = options.claim ?? null;
   let lingering = options.lingering ?? 0;
   let deleted = claim?.deleting === true;
+  let publishedAt = 100;
   const client: CiRamGoldenClient = {
     nvmeSnapshot: () => Promise.resolve(options.nvme),
-    route: () => Promise.resolve(options.route),
+    route: () =>
+      Promise.resolve({
+        ...options.route,
+        publishedAt: String(++publishedAt),
+        freeBytes: "16000000000",
+      }),
     readClaim: () => {
       if (deleted && claim !== null) {
         if (lingering === 0) claim = null;
@@ -85,6 +97,19 @@ function fakeCluster(options: {
       deleted = false;
       return Promise.resolve();
     },
+    clearSelectedSnapshot: (expected) => {
+      calls.push(`clear ${expected}`);
+      return Promise.resolve();
+    },
+    probeFallback: () =>
+      Promise.resolve({
+        storageClass: "ci-workspace",
+        storage: "64Gi",
+        source: options.nvme,
+        sourceRef: options.nvme,
+        route: "nvme-degraded",
+        state: "seeding",
+      }),
     claimCapacityBytes: () => Promise.resolve(CI_RAM_WORKSPACE_VOLUME_BYTES),
     selectedSnapshot: () => Promise.resolve(undefined),
     createSnapshot: (name, source) => {
@@ -104,6 +129,23 @@ function fakeCluster(options: {
     },
   };
   return { client, calls };
+}
+
+function snapshotDeletion(
+  client: CiRamGoldenClient,
+  calls: string[],
+  old: string,
+) {
+  let deleted = false;
+  client.deleteSnapshot = (name) => {
+    calls.push(`delete ${name}`);
+    deleted = true;
+    return Promise.resolve();
+  };
+  client.listSnapshots = () =>
+    Promise.resolve(deleted ? [] : [snapshot(old, 19)]);
+  client.getSnapshot = () =>
+    Promise.resolve(deleted ? null : snapshot(old, 19));
 }
 
 test("a RAM seed is a candidate only with an NVMe golden and an ONLINE pool", () => {
@@ -263,6 +305,286 @@ test("no RAM claim is touched while the pool is not ONLINE", async () => {
     ).rejects.toThrow("The RAM pool is not ONLINE");
     expect(absent.calls).toEqual([]);
   }
+});
+
+test("a RAM seed withdraws its snapshot, proves admission fallback, then retires unreferenced snapshots", async () => {
+  const old = "ci-workspace-golden-ram-old";
+  const { client, calls } = fakeCluster({
+    route: { state: "ready", poolGuid: POOL_A },
+    nvme: NVME,
+    claim: { poolGuid: POOL_A, deleting: false },
+  });
+  let routeState = "ready";
+  let publishedAt = 100;
+  let selected: string | undefined = old;
+  client.route = () =>
+    Promise.resolve({
+      state: routeState,
+      poolGuid: POOL_A,
+      publishedAt: String(++publishedAt),
+      freeBytes: "16000000000",
+    });
+  client.selectedSnapshot = () => Promise.resolve(selected);
+  client.clearSelectedSnapshot = (expected) => {
+    calls.push(`clear ${expected}`);
+    selected = undefined;
+    return Promise.resolve();
+  };
+  client.probeFallback = () => {
+    calls.push("dry-run NVMe fallback");
+    return Promise.resolve({
+      storageClass: "ci-workspace",
+      storage: "64Gi",
+      source: NVME,
+      sourceRef: NVME,
+      route: "nvme-degraded",
+      state: "seeding",
+    });
+  };
+  client.referencedSnapshots = () => {
+    calls.push("read claim references");
+    return Promise.resolve(new Set());
+  };
+  snapshotDeletion(client, calls, old);
+  await expect(
+    prepareGoldenRamSeed(
+      client,
+      () => {
+        routeState = "seeding";
+        return Promise.resolve();
+      },
+      noHeartbeat,
+    ),
+  ).resolves.toEqual({ status: "ready", deleted: [old] });
+  expect(calls).toEqual([
+    `clear ${old}`,
+    "dry-run NVMe fallback",
+    "read claim references",
+    `delete ${old}`,
+  ]);
+});
+
+test("a RAM seed leaves snapshots intact until both the route and admission have switched", async () => {
+  const old = "ci-workspace-golden-ram-old";
+  const { client, calls } = fakeCluster({
+    route: { state: "ready", poolGuid: POOL_A },
+    nvme: NVME,
+    claim: { poolGuid: POOL_A, deleting: false },
+    snapshots: [snapshot(old, 19)],
+  });
+  client.selectedSnapshot = () => Promise.resolve(old);
+  await expect(
+    prepareGoldenRamSeed(client, noWait, noHeartbeat),
+  ).resolves.toMatchObject({ status: "deferred" });
+  expect(calls).toEqual([`clear ${old}`]);
+
+  let publishedAt = 100;
+  client.route = () =>
+    Promise.resolve({
+      state: "seeding",
+      poolGuid: POOL_A,
+      publishedAt: String(++publishedAt),
+      freeBytes: "16000000000",
+    });
+  client.probeFallback = () =>
+    Promise.resolve({
+      storageClass: "ci-workspace-ram",
+      storage: "12Gi",
+      source: old,
+      sourceRef: old,
+      route: "ram",
+      state: "ready",
+    });
+  await expect(
+    prepareGoldenRamSeed(client, noWait, noHeartbeat),
+  ).resolves.toEqual({
+    status: "deferred",
+    reason: "API admission has not observed the NVMe fallback",
+  });
+  expect(calls).toEqual([`clear ${old}`, `clear ${old}`]);
+});
+
+test("a seeding route from before withdrawal cannot authorize snapshot retirement", async () => {
+  const old = "ci-workspace-golden-ram-old";
+  const { client, calls } = fakeCluster({
+    route: { state: "seeding", poolGuid: POOL_A },
+    nvme: NVME,
+    claim: { poolGuid: POOL_A, deleting: false },
+    snapshots: [snapshot(old, 19)],
+  });
+  client.selectedSnapshot = () => Promise.resolve(old);
+  client.route = () =>
+    Promise.resolve({
+      state: "seeding",
+      poolGuid: POOL_A,
+      publishedAt: "100",
+      freeBytes: "16000000000",
+    });
+  await expect(
+    prepareGoldenRamSeed(client, noWait, noHeartbeat),
+  ).resolves.toEqual({
+    status: "deferred",
+    reason: "RAM route has not published NVMe fallback for the seed",
+  });
+  expect(calls).toEqual([`clear ${old}`]);
+});
+
+test("a seed waits for ZFS to release old snapshot blocks after deletion", async () => {
+  const old = "ci-workspace-golden-ram-old";
+  const { client, calls } = fakeCluster({
+    route: { state: "seeding", poolGuid: POOL_A },
+    nvme: NVME,
+    claim: { poolGuid: POOL_A, deleting: false },
+    snapshots: [snapshot(old, 19)],
+  });
+  let publishedAt = 100;
+  let freeBytes = "11661115392";
+  client.route = () =>
+    Promise.resolve({
+      state: "seeding",
+      poolGuid: POOL_A,
+      publishedAt: String(++publishedAt),
+      freeBytes,
+    });
+  snapshotDeletion(client, calls, old);
+  await expect(
+    prepareGoldenRamSeed(client, noWait, noHeartbeat),
+  ).resolves.toEqual({
+    status: "deferred",
+    reason: "RAM pool has not reclaimed space for the seed",
+  });
+  expect(calls).toEqual([`delete ${old}`]);
+  freeBytes = "16000000000";
+  await expect(
+    prepareGoldenRamSeed(client, noWait, noHeartbeat),
+  ).resolves.toEqual({ status: "ready", deleted: [] });
+  expect(calls).toEqual([`delete ${old}`]);
+});
+
+test("selection withdrawal uses ConfigMap resourceVersion and rejects a changed selection", async () => {
+  const old = "ci-workspace-golden-ram-old";
+  const { core, objects } = testKubernetesApis();
+  vi.spyOn(core, "readNamespacedConfigMap").mockResolvedValue(
+    model(k8s.V1ConfigMap, {
+      metadata: model(k8s.V1ObjectMeta, {
+        resourceVersion: "44",
+        labels: { owner: "temporal" },
+      }),
+      data: { snapshot: old, restoreSize: "12Gi", poolGuid: POOL_A },
+    }),
+  );
+  const replaceNamespacedConfigMap = vi
+    .spyOn(core, "replaceNamespacedConfigMap")
+    .mockRejectedValue(new Error("Conflict"));
+  const client = kubernetesCiRamGoldenClient(objects, core);
+  await expect(client.clearSelectedSnapshot("other-snapshot")).rejects.toThrow(
+    `RAM golden selection changed from other-snapshot to ${old}`,
+  );
+  expect(replaceNamespacedConfigMap).not.toHaveBeenCalled();
+  await expect(client.clearSelectedSnapshot(old)).rejects.toThrow("Conflict");
+  expect(replaceNamespacedConfigMap).toHaveBeenCalledWith({
+    name: "ci-workspace-golden-ram",
+    namespace: "woodpecker-ci",
+    body: expect.objectContaining({
+      metadata: expect.objectContaining({
+        resourceVersion: "44",
+        labels: { owner: "temporal" },
+      }),
+      data: { snapshot: "", restoreSize: "12Gi", poolGuid: POOL_A },
+    }),
+  });
+});
+
+test("admission fallback probe uses a named production RAM claim and dry run", async () => {
+  const { core, objects } = testKubernetesApis();
+  const createNamespacedPersistentVolumeClaim = vi
+    .spyOn(core, "createNamespacedPersistentVolumeClaim")
+    .mockResolvedValue(
+      model(k8s.V1PersistentVolumeClaim, {
+        metadata: model(k8s.V1ObjectMeta, {
+          labels: {
+            "ci.sjer.red/workspace-route": "nvme-degraded",
+            "ci.sjer.red/workspace-route-state": "seeding",
+          },
+        }),
+        spec: model(k8s.V1PersistentVolumeClaimSpec, {
+          accessModes: ["ReadWriteMany"],
+          storageClassName: "ci-workspace",
+          resources: model(k8s.V1VolumeResourceRequirements, {
+            requests: { storage: "64Gi" },
+          }),
+          dataSource: model(k8s.V1TypedLocalObjectReference, { name: NVME }),
+          dataSourceRef: model(k8s.V1TypedObjectReference, { name: NVME }),
+        }),
+      }),
+    );
+  const client = kubernetesCiRamGoldenClient(objects, core);
+  await expect(client.probeFallback()).resolves.toMatchObject({
+    storageClass: "ci-workspace",
+    source: NVME,
+    state: "seeding",
+  });
+  const input = createNamespacedPersistentVolumeClaim.mock.calls[0]?.[0];
+  expect(input).toMatchObject({
+    namespace: "woodpecker-ci",
+    dryRun: "All",
+    body: { spec: { storageClassName: "ci-workspace-ram" } },
+  });
+  const metadata = input?.body.metadata;
+  expect(metadata?.name).toMatch(/^ci-ram-golden-probe-[\da-f-]{36}$/);
+  expect(metadata?.labels).toBeUndefined();
+  expect(metadata?.generateName).toBeUndefined();
+});
+
+function testKubernetesApis() {
+  const config = new k8s.KubeConfig();
+  config.loadFromOptions({
+    clusters: [{ name: "test", server: "http://localhost" }],
+    contexts: [{ name: "test", cluster: "test", user: "test" }],
+    users: [{ name: "test" }],
+    currentContext: "test",
+  });
+  return {
+    core: config.makeApiClient(k8s.CoreV1Api),
+    objects: config.makeApiClient(k8s.CustomObjectsApi),
+  };
+}
+
+test("a seed defers for live clone references and resumes after they drain", async () => {
+  const old = "ci-workspace-golden-ram-old";
+  const { client, calls } = fakeCluster({
+    route: { state: "seeding", poolGuid: POOL_A },
+    nvme: NVME,
+    claim: { poolGuid: POOL_A, deleting: false },
+    snapshots: [snapshot(old, 19)],
+  });
+  let selected: string | undefined = old;
+  let referenced = true;
+  let deleted = false;
+  client.selectedSnapshot = () => Promise.resolve(selected);
+  client.clearSelectedSnapshot = (expected) => {
+    calls.push(`clear ${expected}`);
+    selected = undefined;
+    return Promise.resolve();
+  };
+  client.referencedSnapshots = () =>
+    Promise.resolve(new Set(referenced ? [old] : []));
+  client.deleteSnapshot = (name) => {
+    calls.push(`delete ${name}`);
+    deleted = true;
+    return Promise.resolve();
+  };
+  client.getSnapshot = () =>
+    Promise.resolve(deleted ? null : snapshot(old, 19));
+  await expect(
+    prepareGoldenRamSeed(client, noWait, noHeartbeat),
+  ).resolves.toMatchObject({ status: "deferred" });
+  expect(calls).toEqual([`clear ${old}`]);
+  referenced = false;
+  await expect(
+    prepareGoldenRamSeed(client, noWait, noHeartbeat),
+  ).resolves.toEqual({ status: "ready", deleted: [old] });
+  expect(calls).toEqual([`clear ${old}`, `delete ${old}`]);
 });
 
 test("a seeded RAM claim is snapshotted and selected with its pool GUID, keeping its predecessor", async () => {
