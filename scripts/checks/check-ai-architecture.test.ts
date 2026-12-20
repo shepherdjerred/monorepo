@@ -341,36 +341,12 @@ describe("AI architecture compatibility exceptions", () => {
           contents:
             'export const RESPONSES_URL = "https://api.openai.com/v1/responses";',
         },
+        {
+          path: "packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/main.js",
+          contents: 'fetch("https://api.openai.com/v1/responses")',
+        },
       ]).map((violation) => violation.rule),
-    ).toEqual(["direct-provider-endpoint"]);
-  });
-
-  test("allows a provider base URL only when it points at the LLM gateway", () => {
-    const envFile =
-      "packages/dotfiles/private_dot_config/private_fish/anthropic.env.example";
-    expect(
-      findAiArchitectureViolations([
-        {
-          path: envFile,
-          contents: [
-            "ANTHROPIC_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net/anthropic",
-            'export OPENAI_BASE_URL="https://llm-gateway.tailnet-1a49.ts.net/openai/v1"',
-          ].join("\n"),
-        },
-      ]),
-    ).toEqual([]);
-    expect(
-      findAiArchitectureViolations([
-        {
-          path: envFile,
-          contents: [
-            "ANTHROPIC_BASE_URL=https://api.anthropic.com",
-            "OPENAI_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net.evil.example/openai",
-            "GROQ_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net/groq # https://api.groq.com",
-          ].join("\n"),
-        },
-      ]).map((violation) => violation.line),
-    ).toEqual([1, 2, 3]);
+    ).toEqual(["direct-provider-endpoint", "direct-provider-endpoint"]);
   });
 
   test("allows subscription authentication only for the Pokémon Codex goal workload", () => {

@@ -210,11 +210,6 @@ const LLM_BILLING_RECONCILIATION_PATHS = new Set([
   "packages/temporal/src/shared/llm-billing/openai.ts",
   "packages/temporal/src/shared/llm-billing/anthropic.ts",
 ]);
-// A provider SDK's base URL pointed at the homelab LLM gateway is the
-// gateway-only path, not a direct provider endpoint: the whole line must
-// assign a `*_BASE_URL` to the gateway's tailnet origin.
-const GATEWAY_BASE_URL_LINE =
-  /^\s*(?:export\s+)?[A-Z]+_BASE_URL\s*=\s*(["']?)https:\/\/llm-gateway\.tailnet-1a49\.ts\.net\/[\w./-]*\1\s*$/;
 // The federation audience is Anthropic's API origin by definition; the pod
 // never calls it from here.
 const WORKLOAD_IDENTITY_MANIFEST_PATH =
@@ -335,7 +330,6 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
     isTestOrFixture,
     isPath(WHISPER_TRANSCRIPTION_ADAPTER),
     inSet(LLM_BILLING_RECONCILIATION_PATHS),
-    (_filePath, source) => GATEWAY_BASE_URL_LINE.test(source),
     isPath(WORKLOAD_IDENTITY_MANIFEST_PATH),
     isProviderAdminEndpointLine,
     inSet(OPENAI_NATIVE_VOICE_AUDIO_PATHS),

@@ -33,12 +33,9 @@ hook can load its agents.
 ## Anthropic API access in Fish
 
 On the workstation, run `with-anthropic <command> [args...]` for an external
-tool that calls Anthropic. It sets `ANTHROPIC_BASE_URL` to the homelab LLM
-gateway's `/anthropic` route and `ANTHROPIC_API_KEY` to the `developer` gateway
-virtual key, which 1Password resolves for that command only; no provider key
-leaves the gateway. It also sets `LLM_GATEWAY_URL` and `LLM_GATEWAY_API_KEY`
-for tools built on `@shepherdjerred/llm-runtime`, which ignore
-`ANTHROPIC_BASE_URL`. Coding-agent wrappers still use subscription logins.
+tool that needs the Anthropic API key. 1Password resolves the workstation
+credential for that command. Coding-agent wrappers still use subscription
+logins.
 
 ## Agent wrappers
 
