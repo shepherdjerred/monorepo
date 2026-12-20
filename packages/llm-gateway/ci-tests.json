@@ -5,6 +5,12 @@
     {
       "runner": "cargo",
       "args": ["--workspace", "--locked"]
+    },
+    {
+      "runner": "command",
+      "name": "anthropic-batch-postgres",
+      "tier": "extended",
+      "command": ["bun", "scripts/test-batch-postgres.ts"]
     }
   ]
 }

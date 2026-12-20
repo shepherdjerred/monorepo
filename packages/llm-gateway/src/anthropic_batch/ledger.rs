@@ -1,0 +1,385 @@
+use crate::anthropic_batch::results::{BatchItemOutcome, BatchItemResult};
+use crate::catalog::ModelCatalog;
+use crate::db::map_sqlx_err;
+use crate::db_ledger::insert_spend_event;
+use crate::types::{
+    BillingMode, CallerContext, CostBasis, GatewayError, Provider, SpendEventRecord,
+};
+use chrono::{DateTime, Utc};
+use sqlx::{Executor, PgPool, Postgres};
+use std::collections::HashMap;
+use uuid::Uuid;
+
+mod recovery;
+pub(crate) use recovery::UnresolvedBatch;
+
+pub(crate) struct BatchReservationItem {
+    pub(crate) custom_id: String,
+    pub(crate) cost_usd: f64,
+}
+
+pub(crate) struct BatchReservation<'a> {
+    pub(crate) caller: &'a CallerContext,
+    pub(crate) version: &'a str,
+    pub(crate) beta: Option<&'a str>,
+    pub(crate) items: &'a [BatchReservationItem],
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct BatchLedger {
+    pool: PgPool,
+}
+
+#[derive(Debug)]
+pub(crate) struct OwnedBatch {
+    pub(crate) id: Uuid,
+    pub(crate) owner: Uuid,
+    pub(crate) caller: String,
+    pub(crate) host: String,
+    pub(crate) version: String,
+    pub(crate) beta: Option<String>,
+    pub(crate) provider_id: String,
+    pub(crate) ended_at: Option<DateTime<Utc>>,
+    pub(crate) settled_at: Option<DateTime<Utc>>,
+}
+
+type OwnedBatchRow = (
+    Uuid,
+    Uuid,
+    String,
+    String,
+    String,
+    Option<String>,
+    String,
+    Option<DateTime<Utc>>,
+    Option<DateTime<Utc>>,
+);
+
+impl From<OwnedBatchRow> for OwnedBatch {
+    fn from(
+        (id, owner, caller, host, version, beta, provider_id, ended_at, settled_at): OwnedBatchRow,
+    ) -> Self {
+        Self {
+            id,
+            owner,
+            caller,
+            host,
+            version,
+            beta,
+            provider_id,
+            ended_at,
+            settled_at,
+        }
+    }
+}
+
+impl BatchLedger {
+    pub(crate) const fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+
+    pub(crate) async fn reserve(
+        &self,
+        reservation: BatchReservation<'_>,
+    ) -> Result<Uuid, GatewayError> {
+        let key_id = reservation.caller.virtual_key_id.ok_or_else(|| {
+            GatewayError::Internal("Anthropic batch reservation has no owner".to_owned())
+        })?;
+        let mut tx = self.pool.begin().await.map_err(db_error)?;
+        // Serialize new reservations for this exact virtual key across replicas.
+        let key_enabled = sqlx::query_scalar::<_, Uuid>(
+            "SELECT id FROM virtual_keys WHERE id = $1 AND enabled AND revoked_at IS NULL FOR UPDATE",
+        )
+        .bind(key_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db_error)?;
+        if key_enabled.is_none() {
+            return Err(GatewayError::Forbidden(
+                "virtual key is disabled or revoked".to_owned(),
+            ));
+        }
+
+        let estimate = reservation
+            .items
+            .iter()
+            .map(|item| item.cost_usd)
+            .sum::<f64>();
+        let limits = sqlx::query_as::<_, (f64, DateTime<Utc>)>(
+            "SELECT hard_limit_usd, date_trunc(
+               CASE period WHEN 'daily' THEN 'day' WHEN 'weekly' THEN 'week' ELSE 'month' END,
+               now(), 'UTC') FROM budgets WHERE virtual_key_id = $1",
+        )
+        .bind(key_id)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db_error)?;
+        for (limit, since) in limits {
+            let committed = budget_debit_since(&mut *tx, key_id, since).await?;
+            if committed + estimate > limit {
+                return Err(GatewayError::BudgetExceeded(format!(
+                    "Anthropic batch estimate ${estimate:.4} exceeds remaining budget ${:.4}",
+                    (limit - committed).max(0.0),
+                )));
+            }
+        }
+
+        let id = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO anthropic_batches (id, virtual_key_id, caller, host, anthropic_version, anthropic_beta)
+            VALUES ($1, $2, $3, $4, $5, $6)",
+        )
+        .bind(id)
+        .bind(key_id)
+        .bind(&reservation.caller.caller)
+        .bind(&reservation.caller.host)
+        .bind(reservation.version)
+        .bind(reservation.beta)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+        let custom_ids: Vec<_> = reservation
+            .items
+            .iter()
+            .map(|item| item.custom_id.as_str())
+            .collect();
+        let costs: Vec<_> = reservation.items.iter().map(|item| item.cost_usd).collect();
+        sqlx::query(
+            "INSERT INTO anthropic_batch_items (batch_id, custom_id, reserved_cost_usd)
+            SELECT $1, custom_id, cost FROM UNNEST($2::text[], $3::double precision[]) AS item(custom_id, cost)",
+        )
+        .bind(id)
+        .bind(custom_ids)
+        .bind(costs)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+        tx.commit().await.map_err(db_error)?;
+        Ok(id)
+    }
+
+    pub(crate) async fn accept(&self, id: Uuid, provider_id: &str) -> Result<(), GatewayError> {
+        let applied = sqlx::query(
+            "UPDATE anthropic_batches SET provider_batch_id = $2 WHERE id = $1 AND provider_batch_id IS NULL",
+        )
+        .bind(id)
+        .bind(provider_id)
+        .execute(&self.pool)
+        .await
+        .map_err(db_error)?;
+        require_batch(applied.rows_affected())
+    }
+
+    pub(crate) async fn reject(&self, id: Uuid) -> Result<(), GatewayError> {
+        let released = sqlx::query(
+            "DELETE FROM anthropic_batches WHERE id = $1 AND provider_batch_id IS NULL",
+        )
+        .bind(id)
+        .execute(&self.pool)
+        .await
+        .map_err(db_error)?;
+        require_batch(released.rows_affected())
+    }
+
+    pub(crate) async fn find_owned(
+        &self,
+        owner: Uuid,
+        provider_id: &str,
+    ) -> Result<OwnedBatch, GatewayError> {
+        const FIND: &str =
+            "SELECT id, virtual_key_id, caller, host, anthropic_version, anthropic_beta,
+            provider_batch_id, ended_at, settled_at FROM anthropic_batches
+            WHERE virtual_key_id = $1 AND provider_batch_id = $2";
+        sqlx::query_as::<_, OwnedBatchRow>(FIND)
+            .bind(owner)
+            .bind(provider_id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(db_error)?
+            .map(OwnedBatch::from)
+            .ok_or_else(|| GatewayError::NotFound("Anthropic batch not found".to_owned()))
+    }
+
+    pub(crate) async fn claim_due(&self) -> Result<Option<OwnedBatch>, GatewayError> {
+        // Move leases forward before performing network I/O. A failed
+        // reconciliation is retryable and must not starve the batch behind it.
+        sqlx::query_as::<_, OwnedBatchRow>(
+            "WITH due AS (
+               SELECT id FROM anthropic_batches
+               WHERE provider_batch_id IS NOT NULL AND settled_at IS NULL AND next_probe_at <= NOW()
+                ORDER BY next_probe_at LIMIT 1 FOR UPDATE SKIP LOCKED
+            ) UPDATE anthropic_batches batch SET next_probe_at = NOW() + INTERVAL '15 minutes'
+            FROM due WHERE batch.id = due.id
+            RETURNING batch.id, batch.virtual_key_id, batch.caller, batch.host, batch.anthropic_version,
+                      batch.anthropic_beta, batch.provider_batch_id, batch.ended_at, batch.settled_at",
+        )
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(db_error)
+        .map(|row| row.map(OwnedBatch::from))
+    }
+
+    pub(crate) async fn result_snapshot(
+        &self,
+        id: Uuid,
+    ) -> Result<HashMap<String, Option<String>>, GatewayError> {
+        sqlx::query_as::<_, (String, Option<String>)>(
+            "SELECT custom_id, outcome FROM anthropic_batch_items WHERE batch_id = $1",
+        )
+        .bind(id)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db_error)
+        .map(|rows| rows.into_iter().collect())
+    }
+
+    pub(crate) async fn unresolved_submissions(&self) -> Result<i64, GatewayError> {
+        sqlx::query_scalar(
+            "SELECT COUNT(*) FROM anthropic_batches
+             WHERE provider_batch_id IS NULL AND released_at IS NULL
+             AND reserved_at < NOW() - INTERVAL '5 minutes'",
+        )
+        .fetch_one(&self.pool)
+        .await
+        .map_err(db_error)
+    }
+
+    pub(crate) async fn settle_result(
+        &self,
+        batch: &OwnedBatch,
+        result: BatchItemResult,
+        catalog: &ModelCatalog,
+        ended_at: DateTime<Utc>,
+    ) -> Result<(), GatewayError> {
+        let mut tx = self.pool.begin().await.map_err(db_error)?;
+        let previous = sqlx::query_scalar::<_, Option<String>>(
+            "SELECT outcome FROM anthropic_batch_items WHERE batch_id = $1 AND custom_id = $2 FOR UPDATE",
+        )
+        .bind(batch.id)
+        .bind(&result.custom_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db_error)?
+        .ok_or_else(|| GatewayError::Upstream("Anthropic returned an unregistered batch item".to_owned()))?;
+        let outcome = result.outcome.as_str();
+        if let Some(previous) = previous {
+            if previous != outcome {
+                return Err(GatewayError::Upstream(
+                    "Anthropic batch item changed terminal outcome".to_owned(),
+                ));
+            }
+            tx.rollback().await.map_err(db_error)?;
+            return Ok(());
+        }
+
+        let event_id = if let BatchItemOutcome::Succeeded(billed) = result.outcome {
+            let amount = billed.cost_usd(catalog, ended_at).ok_or_else(|| {
+                GatewayError::Upstream(format!(
+                    "no batch price for Anthropic model '{}'",
+                    billed.model
+                ))
+            })?;
+            let event = SpendEventRecord {
+                id: Uuid::new_v4(),
+                virtual_key_id: Some(batch.owner),
+                caller: batch.caller.clone(),
+                host: batch.host.clone(),
+                billing_mode: BillingMode::Api,
+                provider: Provider::Anthropic,
+                model: billed.model,
+                usage: billed.usage,
+                cost_usd: amount,
+                cost_basis: Some(CostBasis::Catalog),
+                status_code: 200,
+                duration_ms: 0,
+                created_at: ended_at,
+                launch_id: None,
+                hc_terminal: None,
+                agent_key: None,
+                session_id: None,
+                trace_id: None,
+            };
+            let event_id = event.id;
+            insert_spend_event(&event, false)
+                .execute(&mut *tx)
+                .await
+                .map_err(db_error)?;
+            Some(event_id)
+        } else {
+            None
+        };
+        sqlx::query(
+            "UPDATE anthropic_batch_items SET outcome = $3, spend_event_id = $4
+            WHERE batch_id = $1 AND custom_id = $2",
+        )
+        .bind(batch.id)
+        .bind(result.custom_id)
+        .bind(outcome)
+        .bind(event_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+        tx.commit().await.map_err(db_error)?;
+        Ok(())
+    }
+
+    pub(crate) async fn complete(
+        &self,
+        id: Uuid,
+        ended_at: DateTime<Utc>,
+    ) -> Result<(), GatewayError> {
+        let completed = sqlx::query(
+            "UPDATE anthropic_batches SET ended_at = $2, settled_at = COALESCE(settled_at, NOW())
+            WHERE id = $1 AND NOT EXISTS (
+                SELECT 1 FROM anthropic_batch_items WHERE batch_id = $1 AND outcome IS NULL
+            )",
+        )
+        .bind(id)
+        .bind(ended_at)
+        .execute(&self.pool)
+        .await
+        .map_err(db_error)?;
+        if completed.rows_affected() == 0 {
+            return Err(GatewayError::Upstream(
+                "Anthropic batch results ended with missing items".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+pub(crate) async fn budget_debit_since<'a>(
+    executor: impl Executor<'a, Database = Postgres>,
+    key: Uuid,
+    since: DateTime<Utc>,
+) -> Result<f64, GatewayError> {
+    sqlx::query_scalar(
+        "SELECT (
+           COALESCE((SELECT SUM(cost_usd) FROM spend_events WHERE virtual_key_id = $1 AND created_at >= $2), 0) +
+           COALESCE((SELECT SUM(item.reserved_cost_usd) FROM anthropic_batch_items item
+                     JOIN anthropic_batches batch ON batch.id = item.batch_id
+                      WHERE batch.virtual_key_id = $1 AND batch.released_at IS NULL AND item.outcome IS NULL), 0)
+       )::DOUBLE PRECISION",
+    )
+    .bind(key)
+    .bind(since)
+    .fetch_one(executor)
+    .await
+    .map_err(db_error)
+}
+
+fn require_batch(updated: u64) -> Result<(), GatewayError> {
+    if updated != 1 {
+        return Err(GatewayError::Storage(
+            "Anthropic batch reservation changed before update".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+fn db_error(err: sqlx::Error) -> GatewayError {
+    map_sqlx_err("Anthropic batch ledger", err)
+}
+
+#[cfg(all(test, feature = "postgres-tests"))]
+mod tests;

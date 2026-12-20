@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 use uuid::Uuid;
-
+mod anthropic_batch;
 const RATE_LIMIT_WINDOW: Duration = Duration::from_secs(60);
 
 /// Result of evaluating gateway policy for an incoming request.
@@ -119,7 +119,7 @@ impl PolicyEngine {
 
         for budget in budgets {
             let since = period_start_utc(budget.period, now);
-            let spent = self.store.spend_since(key.id, since).await?;
+            let spent = self.store.budget_debit_since(key.id, since).await?;
             if spent >= budget.hard_limit_usd {
                 return Err(GatewayError::BudgetExceeded(format!(
                     "{} budget hard limit (${:.4}) reached for key '{}' (spent ${:.4})",

@@ -3,11 +3,12 @@ use crate::admin_reports::{
 };
 use crate::admin_usage;
 pub use crate::admin_usage::{SessionUsageQueryParams, TraceQueryParams};
+use crate::anthropic_batch::proxy::BatchProxy;
 use crate::auth;
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::parsers::grok::parse_grok_usage_body;
-use crate::reverse_proxy::error_response;
+use crate::reverse_proxy::{ReverseProxyState, error_response};
 use crate::types::{
     BudgetPeriod, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitchScope, ModelAlias,
     Provider, QuotaSnapshot, SpendLedger, VirtualKeyRecord,
@@ -25,6 +26,12 @@ use serde_json::json;
 use std::sync::Arc;
 use uuid::Uuid;
 
+mod batch;
+use batch::{
+    list_unresolved_batches, reconcile_anthropic_batches, reconcile_anthropic_batches_scoped,
+    recover_unresolved_batch,
+};
+
 /// Shared state for the gateway health and admin HTTP API.
 #[derive(Clone)]
 pub struct AdminState {
@@ -33,6 +40,7 @@ pub struct AdminState {
     pub ledger: Arc<dyn SpendLedger>,
     pub catalog: Arc<ModelCatalog>,
     pub ca_cert_pem: Option<String>,
+    batches: Option<BatchProxy>,
 }
 
 impl AdminState {
@@ -50,7 +58,15 @@ impl AdminState {
             ledger,
             catalog,
             ca_cert_pem: None,
+            batches: None,
         }
+    }
+
+    /// Reconcile batch usage on the same ledger as the public gateway.
+    #[must_use]
+    pub fn with_anthropic_batch_proxy(mut self, proxy: &ReverseProxyState) -> Self {
+        self.batches.clone_from(&proxy.batches);
+        self
     }
 
     /// Attach the public CA certificate PEM served on `GET /ca.pem`.
@@ -146,6 +162,18 @@ pub fn router(state: Arc<AdminState>) -> Router {
         .route("/spend", get(summarize_spend))
         .route("/spend/daily", get(daily_spend))
         .route("/usage/sessions", get(admin_usage::summarize_session_usage))
+        .route(
+            "/anthropic-batches/reconcile",
+            post(reconcile_anthropic_batches),
+        )
+        .route(
+            "/anthropic-batches/unresolved",
+            get(list_unresolved_batches),
+        )
+        .route(
+            "/anthropic-batches/unresolved/{id}/recover",
+            post(recover_unresolved_batch),
+        )
         .layer(middleware::from_fn_with_state(
             state.clone(),
             require_admin_auth,
@@ -155,6 +183,10 @@ pub fn router(state: Arc<AdminState>) -> Router {
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route("/ca.pem", get(ca_pem))
+        .route(
+            "/internal/v1/anthropic-batches/reconcile",
+            post(reconcile_anthropic_batches_scoped),
+        )
         .nest("/admin/v1", admin_routes)
         .with_state(state)
 }
@@ -440,255 +472,4 @@ async fn set_priority(
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
-    use crate::db::MemoryStore;
-    use crate::types::{
-        BudgetPolicy, KillSwitch, ProviderPriority, SpendSummaryRow, TraceArchiveRow,
-    };
-    use std::path::PathBuf;
-    use tokio::net::TcpListener;
-
-    pub(crate) fn test_admin_config() -> GatewayConfig {
-        GatewayConfig::test_default("super-secret-admin", "llm-gateway-admin-test")
-    }
-
-    pub(crate) fn test_catalog() -> Result<Arc<ModelCatalog>, GatewayError> {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json");
-        Ok(Arc::new(ModelCatalog::from_file(&path)?))
-    }
-
-    #[tokio::test]
-    async fn health_ready_and_admin_crud_endpoints() -> Result<(), Box<dyn std::error::Error>> {
-        let store = Arc::new(MemoryStore::new());
-        let state = Arc::new(AdminState::new(
-            Arc::new(test_admin_config()),
-            store.clone(),
-            store,
-            test_catalog()?,
-        ));
-        let app = router(state);
-
-        let listener = TcpListener::bind("127.0.0.1:0").await?;
-        let addr = listener.local_addr()?;
-        tokio::spawn(async move {
-            let _ = axum::serve(listener, app).await;
-        });
-
-        let client = reqwest::Client::new();
-        let base = format!("http://{addr}");
-
-        let health = client.get(format!("{base}/healthz")).send().await?;
-        assert_eq!(health.status(), StatusCode::OK);
-        let ready = client.get(format!("{base}/readyz")).send().await?;
-        assert_eq!(ready.status(), StatusCode::OK);
-        let ca_missing = client.get(format!("{base}/ca.pem")).send().await?;
-        assert_eq!(ca_missing.status(), StatusCode::NOT_FOUND);
-
-        // Unauthorized without bearer token
-        let unauth = client.get(format!("{base}/admin/v1/keys")).send().await?;
-        assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
-
-        // Create key
-        let created_resp = client
-            .post(format!("{base}/admin/v1/keys"))
-            .bearer_auth("super-secret-admin")
-            .json(&json!({
-                "name": "admin-created",
-                "workload": "cli",
-                "owner": "jerred",
-                "allowed_providers": ["openai"],
-                "allowed_models": ["gpt-5"],
-                "rpm_limit": 30,
-                "tpm_limit": 10000
-            }))
-            .send()
-            .await?;
-        assert_eq!(created_resp.status(), StatusCode::CREATED);
-        let created: CreateVirtualKeyResponse = created_resp.json().await?;
-        assert!(created.plaintext_key.starts_with("gw_"));
-
-        // Toggle key off
-        let toggle_resp = client
-            .post(format!("{base}/admin/v1/keys/{}/toggle", created.key.id))
-            .bearer_auth("super-secret-admin")
-            .json(&json!({ "enabled": false }))
-            .send()
-            .await?;
-        assert_eq!(toggle_resp.status(), StatusCode::OK);
-
-        // Upsert budget
-        let budget_resp = client
-            .post(format!("{base}/admin/v1/budgets"))
-            .bearer_auth("super-secret-admin")
-            .json(&json!({
-                "virtual_key_id": created.key.id,
-                "period": "daily",
-                "soft_limit_usd": 1.0,
-                "hard_limit_usd": 5.0
-            }))
-            .send()
-            .await?;
-        assert_eq!(budget_resp.status(), StatusCode::OK);
-        let budget: BudgetPolicy = budget_resp.json().await?;
-        assert_eq!(budget.period, BudgetPeriod::Daily);
-
-        // Upsert & delete alias
-        let alias_resp = client
-            .post(format!("{base}/admin/v1/aliases"))
-            .bearer_auth("super-secret-admin")
-            .json(&json!({
-                "alias": "smart",
-                "target_provider": "anthropic",
-                "target_model": "claude-sonnet-4-5"
-            }))
-            .send()
-            .await?;
-        assert_eq!(alias_resp.status(), StatusCode::OK);
-
-        let del_resp = client
-            .delete(format!("{base}/admin/v1/aliases/smart"))
-            .bearer_auth("super-secret-admin")
-            .send()
-            .await?;
-        assert_eq!(del_resp.status(), StatusCode::OK);
-
-        // Kill switch
-        let ks_resp = client
-            .post(format!("{base}/admin/v1/kill-switches"))
-            .bearer_auth("super-secret-admin")
-            .json(&json!({
-                "scope": "provider",
-                "target": "groq",
-                "reason": "outage",
-                "active": true
-            }))
-            .send()
-            .await?;
-        assert_eq!(ks_resp.status(), StatusCode::OK);
-        let ks: KillSwitch = ks_resp.json().await?;
-        assert!(ks.active);
-
-        // Priorities, quotas, traces, spend
-        let prio_resp = client
-            .post(format!("{base}/admin/v1/priorities"))
-            .bearer_auth("super-secret-admin")
-            .json(&json!({ "provider": "anthropic", "priority": 1 }))
-            .send()
-            .await?;
-        assert_eq!(prio_resp.status(), StatusCode::OK);
-        let prios: Vec<ProviderPriority> = client
-            .get(format!("{base}/admin/v1/priorities"))
-            .bearer_auth("super-secret-admin")
-            .send()
-            .await?
-            .json()
-            .await?;
-        assert_eq!(prios.len(), 1);
-
-        let traces: Vec<TraceArchiveRow> = client
-            .get(format!("{base}/admin/v1/traces"))
-            .bearer_auth("super-secret-admin")
-            .send()
-            .await?
-            .json()
-            .await?;
-        assert!(traces.is_empty());
-
-        let spend: Vec<SpendSummaryRow> = client
-            .get(format!("{base}/admin/v1/spend"))
-            .bearer_auth("super-secret-admin")
-            .send()
-            .await?
-            .json()
-            .await?;
-        assert!(spend.is_empty());
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn ca_pem_endpoint_serves_configured_certificate()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let store = Arc::new(MemoryStore::new());
-        let sample_pem = "-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n";
-        let state = Arc::new(
-            AdminState::new(
-                Arc::new(test_admin_config()),
-                store.clone(),
-                store,
-                test_catalog()?,
-            )
-            .with_ca_cert_pem(sample_pem.to_owned()),
-        );
-        let app = router(state);
-
-        let listener = TcpListener::bind("127.0.0.1:0").await?;
-        let addr = listener.local_addr()?;
-        tokio::spawn(async move {
-            let _ = axum::serve(listener, app).await;
-        });
-
-        let resp = reqwest::Client::new()
-            .get(format!("http://{addr}/ca.pem"))
-            .send()
-            .await?;
-        assert_eq!(resp.status(), StatusCode::OK);
-        assert_eq!(resp.text().await?, sample_pem);
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn grok_usage_body_records_the_weekly_plan() -> Result<(), Box<dyn std::error::Error>> {
-        let store = Arc::new(MemoryStore::new());
-        let state = Arc::new(AdminState::new(
-            Arc::new(test_admin_config()),
-            store.clone(),
-            store,
-            test_catalog()?,
-        ));
-        let app = router(state);
-        let listener = TcpListener::bind("127.0.0.1:0").await?;
-        let addr = listener.local_addr()?;
-        tokio::spawn(async move {
-            let _ = axum::serve(listener, app).await;
-        });
-
-        let client = reqwest::Client::new();
-        let base = format!("http://{addr}");
-        let posted = client
-            .post(format!("{base}/admin/v1/quotas"))
-            .bearer_auth("super-secret-admin")
-            .json(&json!({
-                "status": "ok",
-                "plan": "Premium",
-                "period": "weekly",
-                "usedPercent": 29.28,
-                "resetsAt": "2026-12-25T04:43:42Z",
-                "partialFailure": null
-            }))
-            .send()
-            .await?;
-        assert_eq!(posted.status(), StatusCode::OK);
-
-        let quotas: Vec<QuotaSnapshot> = client
-            .get(format!("{base}/admin/v1/quotas"))
-            .bearer_auth("super-secret-admin")
-            .send()
-            .await?
-            .json()
-            .await?;
-        assert_eq!(quotas.len(), 1);
-        assert_eq!(quotas[0].provider, crate::types::Provider::Xai);
-        assert_eq!(quotas[0].plan_tier.as_deref(), Some("Premium"));
-        assert_eq!(quotas[0].source_cli, "grok-usage");
-        assert_eq!(quotas[0].windows.len(), 1);
-        assert_eq!(quotas[0].windows[0].window_id, "weekly");
-        assert!((quotas[0].windows[0].used_percent - 29.28).abs() < 0.000_001);
-        assert_eq!(
-            quotas[0].windows[0].resets_at.map(|t| t.to_rfc3339()),
-            Some("2026-12-25T04:43:42+00:00".to_owned())
-        );
-        Ok(())
-    }
-}
+pub(crate) mod tests;

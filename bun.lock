@@ -1654,6 +1654,9 @@
     "packages/llm-gateway": {
       "name": "@shepherdjerred/llm-gateway",
       "version": "0.1.0",
+      "devDependencies": {
+        "@shepherdjerred/test-postgres": "workspace:*",
+      },
     },
     "packages/llm-models": {
       "name": "@shepherdjerred/llm-models",

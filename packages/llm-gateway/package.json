@@ -9,6 +9,10 @@
     "typecheck": "mise exec rust sccache -- cargo check --workspace --all-targets --locked",
     "lint": "mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --locked -- -D warnings",
     "test": "mise exec rust sccache -- cargo test --workspace --locked",
-    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended"
+  },
+  "devDependencies": {
+    "@shepherdjerred/test-postgres": "workspace:*"
   }
 }

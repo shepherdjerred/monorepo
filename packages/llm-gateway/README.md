@@ -137,6 +137,51 @@ the Standard `muse-wonder-1.0` rates. Meta publishes $4 per million uncached
 input tokens, $0.20 per million cached input tokens, and $20 per million output
 tokens. These estimates stay in the subscription billing group. [Meta pricing](https://dev.meta.ai/docs/pricing-rate-limits)
 
+## Anthropic Message Batches
+
+The `/anthropic/v1/messages/batches` route requires PostgreSQL. It records the
+submitting virtual key and uses that identity for status, results, cancellation
+and deletion. The provider's workspace-wide list is unavailable with virtual
+keys. Bring up the gateway's dedicated Anthropic workspace before enabling
+Scout batch admission. An upstream key rotation can use the same workspace.
+Before a workspace move, drain or explicitly reconcile all outstanding and
+unresolved submissions while the earlier workspace remains accessible.
+
+Batch creation checks each model against the key's policy and reserves estimated
+charges in the ledger before sending the batch. The estimate uses the request
+size, cache-write rates, requested output cap and capped web-search usage.
+Budget admission includes unsettled item reservations. Actual provider usage
+can differ from the estimate.
+
+Results settle by batch and item ID. Successful items use the response model's
+catalog batch-token rate and the standard web-search fee. A replay preserves
+the original charge and attribution. The gateway releases the reserve for
+unbilled items when their terminal results arrive. Batch metadata and accounting
+are kept in PostgreSQL, while result bodies pass through as a stream.
+
+The admin endpoint `POST /admin/v1/anthropic-batches/reconcile` processes a
+bounded set of due batches, including those whose clients disconnected.
+Temporal's `anthropic-batch-reconciliation` Schedule uses the dedicated bearer
+token for `POST /internal/v1/anthropic-batches/reconcile`. Before deploying the
+charts, create the Homelab vault item `llm-gateway-batch-reconciliation` with
+field `LLM_GATEWAY_BATCH_RECONCILE_TOKEN` and refresh the vault snapshot. Verify
+the Schedule can complete a pass before enabling a batch caller. The scheduled
+endpoint reads accepted IDs from the ledger and fetches them through the
+gateway's configured workspace. Monitor failed settlements and unresolved
+submissions in its response. Anthropic keeps result downloads for 29 days after
+creation. [Anthropic batch processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing)
+
+When acceptance is uncertain, the reservation stays open. Use the admin
+endpoint `GET /admin/v1/anthropic-batches/unresolved` to identify the reservation
+and confirm the upstream outcome in the original workspace. Submit the
+`expected_virtual_key_id`, an `evidence` reference, and one of these actions to
+`POST /admin/v1/anthropic-batches/unresolved/{id}/recover`.
+
+- Use `attach` with the `provider_batch_id` when the batch exists. The gateway
+  validates the provider creation window and the full set of result IDs before
+  recording the attachment and queuing settlement.
+- Use `release` when upstream evidence confirms the create did not take effect.
+
 ## Configuration
 
 Configured via environment variables (`src/config.rs`):
@@ -161,4 +206,12 @@ bun --cwd packages/llm-gateway run build
 bun --cwd packages/llm-gateway run typecheck
 bun --cwd packages/llm-gateway run lint
 bun --cwd packages/llm-gateway run test
+```
+
+The extended tier uses the shared test harness to provision a disposable
+loopback PostgreSQL database for batch ownership, reconciliation, concurrency
+and replay tests.
+
+```bash
+bun --cwd packages/llm-gateway run test:extended
 ```
