@@ -210,6 +210,65 @@ function estimatedCardHeight(lines) {
   return 74 + wrapped * 20;
 }
 
+const BACKPRESSURE_KEY = "herdr.backpressure";
+const BACKPRESSURE_WARN = { inFlight: 6, waiting: 3, total: 10 };
+const BACKPRESSURE_HIGH = { inFlight: 10, waiting: 5, total: 14 };
+
+export function backpressureSummary(list, overrides = {}, spaceCount = 0) {
+  const safeList = Array.isArray(list) ? list : [];
+  const safeOverrides =
+    overrides && typeof overrides === "object" ? overrides : {};
+  const listedAddrs = new Set(safeList.map((a) => a.address));
+  let working = 0;
+  let waiting = 0;
+  let done = 0;
+  for (const a of safeList) {
+    const s = safeOverrides[a.address] ?? a.status;
+    if (s === "working") working++;
+    else if (s === "blocked") waiting++;
+    else if (s === "done") done++;
+  }
+  for (const [addr, s] of Object.entries(safeOverrides)) {
+    if (!listedAddrs.has(addr) && s === "blocked") waiting++;
+  }
+  const inFlight = working + waiting + done;
+  const total = safeList.length;
+  const level =
+    inFlight >= BACKPRESSURE_HIGH.inFlight ||
+    waiting >= BACKPRESSURE_HIGH.waiting ||
+    total >= BACKPRESSURE_HIGH.total
+      ? "high"
+      : inFlight >= BACKPRESSURE_WARN.inFlight ||
+          waiting >= BACKPRESSURE_WARN.waiting ||
+          total >= BACKPRESSURE_WARN.total
+        ? "warn"
+        : null;
+  if (!level) return { level: null, inFlight, working, waiting, done, total };
+  const parts = [
+    working > 0 && `${working} working`,
+    waiting > 0 && `${waiting} waiting`,
+    done > 0 && `${done} done`,
+  ].filter(Boolean);
+  const breakdown = parts.join(", ") || `${total} active`;
+  const where = spaceCount > 0 ? ` across ${spaceCount} spaces` : "";
+  const title = level === "high" ? "Backpressure" : "High WIP";
+  const advice =
+    level === "high"
+      ? "finish or review existing work before starting new tasks"
+      : "consider finishing existing work before starting new tasks";
+  return {
+    level,
+    inFlight,
+    working,
+    waiting,
+    done,
+    total,
+    badge: `${title} · ${inFlight} in flight`,
+    banner: `${title}: ${inFlight} in flight (${breakdown}) — ${advice}.`,
+    detail: `${title}: ${breakdown} (${total} agents${where}) — ${advice}`,
+  };
+}
+
 export default class WorkspaceStatus extends View {
   init() {
     if (props()?.card) return;
@@ -277,18 +336,19 @@ export default class WorkspaceStatus extends View {
     const t = theme();
     if (props()?.card) return card(props().card, t);
     if (!window()?.active && this.card) this.dismiss();
-    const space = spaces().find((s) => s.active);
+    const allSpaces = spaces();
+    const space = allSpaces.find((s) => s.active);
     const list = agents();
     const rawOverrides = shared("agents.effectiveStatus");
     const overrides =
       rawOverrides && typeof rawOverrides === "object" ? rawOverrides : {};
-    const listedAddrs = new Set(list.map((a) => a.address));
-    const needs =
-      list.filter((a) => (overrides[a.address] ?? a.status) === "blocked")
-        .length +
-      Object.entries(overrides).filter(
-        ([addr, status]) => !listedAddrs.has(addr) && status === "blocked",
-      ).length;
+    const bp = backpressureSummary(list, overrides, allSpaces.length);
+    const needs = bp.waiting;
+    if (
+      JSON.stringify(bp) !== JSON.stringify(shared(BACKPRESSURE_KEY) ?? null)
+    ) {
+      setShared(BACKPRESSURE_KEY, bp);
+    }
     const label = (icon, text) =>
       h_flex()
         .gap(6)
@@ -341,7 +401,26 @@ export default class WorkspaceStatus extends View {
                   div().text_color(t.blocked).child(`· ${needs} waiting`),
                 ),
               ),
-          ),
+          )
+          .when(Boolean(bp.level), (el) => {
+            const color = bp.level === "high" ? t.blocked : t.working;
+            return el.child(
+              h_flex()
+                .id("backpressure-warning")
+                .gap(5)
+                .px(7)
+                .py(1.5)
+                .rounded(999)
+                .border(1)
+                .border_color(color)
+                .text_size(11)
+                .font_semibold()
+                .text_color(color)
+                .tooltip(bp.detail)
+                .child(div().size(6).rounded(3).bg(color))
+                .child(bp.badge),
+            );
+          }),
       )
       .child(
         div()
