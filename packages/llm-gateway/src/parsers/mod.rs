@@ -4,10 +4,10 @@ pub mod codex;
 pub mod grok;
 pub mod muse;
 
-use crate::catalog::ModelCatalog;
+use crate::catalog::{ModelCatalog, PricedCost};
 use crate::tls::strip_port;
 use crate::types::{
-    BillingMode, CallerContext, CapturedTurn, NormalizedUsage, Provider, QuotaSnapshot,
+    BillingMode, CallerContext, CapturedTurn, CostBasis, NormalizedUsage, Provider, QuotaSnapshot,
 };
 use chrono::{DateTime, TimeZone, Utc};
 use flate2::read::GzDecoder;
@@ -94,14 +94,41 @@ pub fn parse_http_exchange(exchange: &HttpExchange<'_>) -> ParsedExchange {
 /// that misses on its raw name is priced as its base model.
 #[must_use]
 pub fn price_captured_turn(catalog: &ModelCatalog, turn: &CapturedTurn) -> Option<f64> {
-    catalog
-        .compute_cost_usd(&turn.model, &turn.usage, turn.ended_at)
-        .or_else(|| {
-            let base = agy::catalog_model_id(&turn.model);
-            (turn.provider == Provider::Google && base != turn.model)
-                .then(|| catalog.compute_cost_usd(base, &turn.usage, turn.ended_at))
-                .flatten()
-        })
+    price_subscription_usage(
+        catalog,
+        turn.provider,
+        &turn.model,
+        &turn.usage,
+        turn.ended_at,
+    )
+    .map(|price| price.usd)
+}
+
+pub(crate) fn price_subscription_usage(
+    catalog: &ModelCatalog,
+    provider: Provider,
+    model: &str,
+    usage: &NormalizedUsage,
+    at: DateTime<Utc>,
+) -> Option<PricedCost> {
+    if provider == Provider::Meta && model == "muse-wonder-1.0-contributor" {
+        // Meta publishes a Standard API rate for Wonder and no Contributor API rate.
+        let basis_model = "muse-wonder-1.0";
+        let mut price = catalog.price_usage(basis_model, usage, at)?;
+        if price.basis == CostBasis::Catalog {
+            price.basis = CostBasis::ApiEquivalent;
+            price.basis_model = Some(basis_model);
+        }
+        return Some(price);
+    }
+    catalog.price_usage(model, usage, at).or_else(|| {
+        let base = agy::catalog_model_id(model);
+        if provider == Provider::Google && base != model {
+            catalog.price_usage(base, usage, at)
+        } else {
+            None
+        }
+    })
 }
 
 /// Dispatch an intercepted WebSocket exchange to the matching provider parser.
@@ -378,6 +405,8 @@ pub(crate) fn build_subscription_turn(input: SubscriptionTurnInput<'_>) -> Captu
         duration_ms: duration_ms_between(input.started_at, input.ended_at),
         usage: input.usage,
         catalog_cost_usd: None,
+        cost_basis: None,
+        cost_basis_model: None,
         request_headers: sanitize_headers(input.request_headers),
         response_headers: sanitize_headers(input.response_headers),
         request_body: input.request_body,

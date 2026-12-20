@@ -1,9 +1,9 @@
 pub use crate::attribution::{ProxyCallerIdentity, extract_caller_identity_from_proxy_auth};
-use crate::attribution::{apply_proxy_caller_identity, spend_event_from_turn};
+use crate::attribution::apply_proxy_caller_identity;
 use crate::catalog::ModelCatalog;
 use crate::parsers::{
     HttpExchange, ParsedExchange, WsDirection, WsExchange, WsFrame, parse_http_exchange,
-    parse_ws_exchange, price_captured_turn,
+    parse_ws_exchange,
 };
 use crate::tls::{CertAuthority, is_intercepted_host, strip_port};
 use crate::types::{GatewayError, GatewayStore, QuotaSnapshot, TelemetrySink};
@@ -1003,12 +1003,8 @@ async fn emit_parsed_exchange(
 ) {
     if let Some(mut turn) = parsed.turn.take() {
         apply_proxy_caller_identity(&mut turn, caller_identity);
-        if turn.catalog_cost_usd.is_none()
-            && let Some(catalog) = &state.catalog
-        {
-            turn.catalog_cost_usd = price_captured_turn(catalog, &turn);
-        }
-        let spend_event = spend_event_from_turn(&turn);
+        turn.price_subscription(state.catalog.as_deref());
+        let spend_event = turn.spend_event(&turn.model);
         state.telemetry.record_turn(turn).await;
         if let Err(err) = state.store.record_spend(spend_event).await {
             tracing::warn!(error = %err, "failed to record proxy spend event");
@@ -1117,6 +1113,7 @@ mod tests {
         KillSwitchScope, ModelAlias, Provider, ProviderPriority, SpendEventRecord, SpendSummaryRow,
         TraceArchiveRow, TraceQuery, VirtualKeyRecord,
     };
+    use crate::types::{CapturedTurn, SpendEventRecord};
     use async_trait::async_trait;
     use rcgen::{CertificateParams, DnType, KeyPair};
     use rustls::pki_types::PrivatePkcs8KeyDer;

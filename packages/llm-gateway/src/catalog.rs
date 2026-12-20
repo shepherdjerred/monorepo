@@ -1,4 +1,4 @@
-use crate::types::{GatewayError, NormalizedUsage, Provider};
+use crate::types::{CostBasis, GatewayError, NormalizedUsage, Provider};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -85,6 +85,13 @@ pub struct ModelCatalog {
     entries: HashMap<String, ModelEntry>,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PricedCost {
+    pub usd: f64,
+    pub basis: CostBasis,
+    pub basis_model: Option<&'static str>,
+}
+
 impl ModelCatalog {
     pub fn from_file(path: &Path) -> Result<Self, GatewayError> {
         let raw = fs::read_to_string(path).map_err(|err| {
@@ -143,6 +150,26 @@ impl ModelCatalog {
             }
         }
         &entry.pricing
+    }
+
+    pub(crate) fn price_usage(
+        &self,
+        model_id: &str,
+        usage: &NormalizedUsage,
+        at: DateTime<Utc>,
+    ) -> Option<PricedCost> {
+        let basis = if usage.provider_reported_cost_usd.is_some() {
+            CostBasis::ProviderReported
+        } else if usage.has_priceable_usage() {
+            CostBasis::Catalog
+        } else {
+            return None;
+        };
+        Some(PricedCost {
+            usd: self.compute_cost_usd(model_id, usage, at)?,
+            basis,
+            basis_model: None,
+        })
     }
 
     #[must_use]

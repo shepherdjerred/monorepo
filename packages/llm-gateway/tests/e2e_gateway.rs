@@ -16,8 +16,8 @@ use llm_gateway::reverse_proxy::{
 };
 use llm_gateway::tls::{CertAuthority, INTERCEPTED_HOSTS};
 use llm_gateway::types::{
-    BudgetPeriod, CreateVirtualKeyInput, GatewayStore, ModelAlias, Provider, TelemetrySink,
-    TraceQuery,
+    BillingMode, BudgetPeriod, CostBasis, CreateVirtualKeyInput, GatewayStore, ModelAlias,
+    Provider, TelemetrySink, TraceQuery,
 };
 use rcgen::{CertificateParams, DnType, KeyPair, SanType};
 use rustls::RootCertStore;
@@ -332,7 +332,7 @@ async fn e2e_connect_proxy_captures_muse_quota_and_trace() -> Result<(), Box<dyn
             let _ = tls_stream.read(&mut buf).await;
             let sse = concat!(
                 "event: response.completed\n",
-                "data: {\"type\":\"response.completed\",\"response\":{\"model\":\"muse-spark-1.3\",\"usage\":{\"input_tokens\":100,\"input_tokens_details\":{\"cached_tokens\":20},\"output_tokens\":25,\"output_tokens_details\":{\"reasoning_tokens\":5},\"total_tokens\":125}}}\n\n",
+                "data: {\"type\":\"response.completed\",\"response\":{\"model\":\"muse-wonder-1.0-contributor\",\"usage\":{\"input_tokens\":100,\"input_tokens_details\":{\"cached_tokens\":20},\"output_tokens\":25,\"output_tokens_details\":{\"reasoning_tokens\":5},\"total_tokens\":125}}}\n\n",
                 "event: response.subscription_usage\n",
                 "data: {\"type\":\"response.subscription_usage\",\"tier\":\"Muse Code High Usage\",\"window\":{\"used_percent\":11,\"window_duration_mins\":300,\"resets_at\":1797417112},\"weekly\":{\"used_percent\":19,\"resets_at\":1797811200}}\n\n"
             );
@@ -406,7 +406,7 @@ async fn e2e_connect_proxy_captures_muse_quota_and_trace() -> Result<(), Box<dyn
     let server_name = ServerName::try_from("api.meta.ai")?;
     let mut tls_stream = connector.connect(server_name, tcp).await?;
 
-    let req_body = r#"{"model":"muse-spark-1.3","input":"ok"}"#;
+    let req_body = r#"{"model":"muse-wonder-1.0-contributor","input":"ok"}"#;
     let http_req = format!(
         "POST /v1/responses HTTP/1.1\r\nHost: api.meta.ai\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         req_body.len(),
@@ -450,8 +450,23 @@ async fn e2e_connect_proxy_captures_muse_quota_and_trace() -> Result<(), Box<dyn
         traces[0].agent_key.as_deref(),
         Some("antigravity:e2e-agent")
     );
+    assert_eq!(traces[0].billing_mode, BillingMode::Subscription);
+    assert_eq!(traces[0].model, "muse-wonder-1.0-contributor");
+    assert_eq!(traces[0].cost_basis, Some(CostBasis::ApiEquivalent));
+    assert_eq!(
+        traces[0].cost_basis_model.as_deref(),
+        Some("muse-wonder-1.0")
+    );
+    assert!((traces[0].cost_usd - 0.000824).abs() < 1e-12);
     assert_eq!(traces[0].input_tokens, 100);
     assert_eq!(traces[0].output_tokens, 25);
+    let spend = store
+        .summarize_spend(chrono::Utc::now() - chrono::Duration::minutes(1))
+        .await?;
+    assert_eq!(spend.len(), 1);
+    assert_eq!(spend[0].billing_mode, "subscription");
+    assert_eq!(spend[0].unpriced_request_count, 0);
+    assert!((spend[0].total_cost_usd - 0.000824).abs() < 1e-12);
 
     let usage = store
         .summarize_session_usage(SessionUsageQuery::with_since(
@@ -463,7 +478,7 @@ async fn e2e_connect_proxy_captures_muse_quota_and_trace() -> Result<(), Box<dyn
     assert_eq!(usage[0].hc_terminal.as_deref(), Some("t16w"));
     assert_eq!(usage[0].agent_key.as_deref(), Some("antigravity:e2e-agent"));
     assert_eq!(usage[0].host, "desktop");
-    assert_eq!(usage[0].latest_model, "muse-spark-1.3");
+    assert_eq!(usage[0].latest_model, "muse-wonder-1.0-contributor");
     assert_eq!(usage[0].turn_count, 1);
     assert_eq!(usage[0].input_tokens, 100);
     assert_eq!(usage[0].cached_input_tokens, 20);

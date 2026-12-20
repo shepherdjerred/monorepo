@@ -14,6 +14,7 @@ pub mod metrics;
 pub mod otel;
 pub mod parsers;
 pub mod policy;
+mod pricing;
 pub mod redact;
 pub mod reverse_proxy;
 pub mod tls;

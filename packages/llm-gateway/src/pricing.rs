@@ -1,0 +1,243 @@
+//! How an observed turn acquired, or did not acquire, a monetary value.
+
+use crate::catalog::ModelCatalog;
+use crate::parsers::price_subscription_usage;
+use crate::types::{CapturedTurn, GatewayError, NormalizedUsage, SpendEventRecord};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CostBasis {
+    Unknown,
+    Catalog,
+    ProviderReported,
+    ApiEquivalent,
+    Recorded,
+}
+
+impl CostBasis {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Unknown => "unknown",
+            Self::Catalog => "catalog",
+            Self::ProviderReported => "provider_reported",
+            Self::ApiEquivalent => "api_equivalent",
+            Self::Recorded => "recorded",
+        }
+    }
+
+    pub(crate) fn parse_stored(raw: &str) -> Result<Self, GatewayError> {
+        match raw {
+            "unknown" => Ok(Self::Unknown),
+            "catalog" => Ok(Self::Catalog),
+            "provider_reported" => Ok(Self::ProviderReported),
+            "api_equivalent" => Ok(Self::ApiEquivalent),
+            "recorded" => Ok(Self::Recorded),
+            other => Err(GatewayError::Storage(format!(
+                "invalid cost basis: {other}"
+            ))),
+        }
+    }
+}
+
+impl NormalizedUsage {
+    pub(crate) fn has_priceable_usage(&self) -> bool {
+        [
+            self.input_tokens,
+            self.cached_input_tokens,
+            self.cache_read_tokens,
+            self.cache_write_tokens,
+            self.cache_write_5m_tokens,
+            self.cache_write_1h_tokens,
+            self.output_tokens,
+            self.audio_input_tokens,
+            self.cached_audio_input_tokens,
+            self.audio_output_tokens,
+            self.web_search_requests,
+        ]
+        .into_iter()
+        .any(|count| count > 0)
+    }
+}
+
+impl CapturedTurn {
+    pub(crate) fn price_subscription(&mut self, catalog: Option<&ModelCatalog>) {
+        if self.catalog_cost_usd.is_none()
+            && let Some(price) = catalog.and_then(|catalog| {
+                price_subscription_usage(
+                    catalog,
+                    self.provider,
+                    &self.model,
+                    &self.usage,
+                    self.ended_at,
+                )
+            })
+        {
+            self.catalog_cost_usd = Some(price.usd);
+            self.cost_basis_model = price.basis_model.map(str::to_owned);
+            self.cost_basis = Some(price.basis);
+        }
+        self.cost_basis = Some(self.effective_cost_basis());
+    }
+
+    pub(crate) fn spend_event(&self, model: &str) -> SpendEventRecord {
+        SpendEventRecord {
+            id: Uuid::new_v4(),
+            virtual_key_id: self.caller.virtual_key_id,
+            caller: self.caller.caller.clone(),
+            host: self.caller.host.clone(),
+            billing_mode: self.billing_mode,
+            provider: self.provider,
+            model: model.to_owned(),
+            usage: self.usage.clone(),
+            cost_usd: self.cost_usd().unwrap_or(0.0),
+            cost_basis: self.cost_basis,
+            status_code: self.status_code,
+            duration_ms: self.duration_ms,
+            created_at: self.ended_at,
+            launch_id: self.caller.launch_id.clone(),
+            hc_terminal: self.caller.hc_terminal.clone(),
+            agent_key: self.caller.agent_key.clone(),
+            session_id: self.caller.session_id.clone(),
+            trace_id: Some(self.trace_id.clone()),
+        }
+    }
+
+    pub(crate) fn cost_usd(&self) -> Option<f64> {
+        self.usage
+            .provider_reported_cost_usd
+            .or(self.catalog_cost_usd)
+    }
+
+    pub(crate) fn effective_cost_basis(&self) -> CostBasis {
+        self.cost_basis.unwrap_or_else(|| {
+            if self.usage.provider_reported_cost_usd.is_some() {
+                CostBasis::ProviderReported
+            } else if self.catalog_cost_usd.is_some() {
+                CostBasis::Catalog
+            } else {
+                CostBasis::Unknown
+            }
+        })
+    }
+}
+
+impl SpendEventRecord {
+    pub(crate) fn is_unpriced(&self) -> bool {
+        match self.cost_basis {
+            Some(CostBasis::Unknown) => true,
+            Some(_) => false,
+            None => {
+                self.cost_usd == 0.0
+                    && [
+                        self.usage.input_tokens,
+                        self.usage.cached_input_tokens,
+                        self.usage.cache_read_tokens,
+                        self.usage.cache_write_tokens,
+                        self.usage.output_tokens,
+                        self.usage.reasoning_tokens,
+                    ]
+                    .into_iter()
+                    .any(|count| count > 0)
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SpendSummaryRow {
+    pub caller: String,
+    pub provider: String,
+    pub billing_mode: String,
+    pub total_cost_usd: f64,
+    pub total_input_tokens: i64,
+    pub total_output_tokens: i64,
+    pub request_count: i64,
+    #[serde(default)]
+    pub unpriced_request_count: i64,
+}
+
+/// One UTC day of spend for a provider and billing mode.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DailySpendRow {
+    /// UTC calendar day, formatted `YYYY-MM-DD`.
+    pub day: String,
+    pub provider: String,
+    pub billing_mode: String,
+    pub cost_usd: f64,
+    pub input_tokens: i64,
+    pub output_tokens: i64,
+    pub request_count: i64,
+    #[serde(default)]
+    pub unpriced_request_count: i64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::ModelCatalog;
+    use crate::parsers::price_subscription_usage;
+    use crate::types::Provider;
+    use chrono::Utc;
+    use std::path::Path;
+
+    #[test]
+    fn wonder_contributor_uses_the_standard_wonder_rate_for_subscription_estimates()
+    -> Result<(), GatewayError> {
+        let catalog = ModelCatalog::from_file(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json"),
+        )?;
+        let usage = NormalizedUsage {
+            input_tokens: 1_800,
+            cached_input_tokens: 600,
+            output_tokens: 350,
+            ..Default::default()
+        };
+        let now = Utc::now();
+        let alias = "muse-wonder-1.0-contributor";
+        let price = price_subscription_usage(&catalog, Provider::Meta, alias, &usage, now)
+            .ok_or_else(|| GatewayError::Internal("missing Wonder estimate".to_owned()))?;
+        assert!((price.usd - 0.01192).abs() < 1e-12);
+        assert_eq!(price.basis, CostBasis::ApiEquivalent);
+        assert_eq!(price.basis_model, Some("muse-wonder-1.0"));
+        assert!(catalog.price_usage(alias, &usage, now).is_none());
+        assert!(
+            price_subscription_usage(
+                &catalog,
+                Provider::Meta,
+                "muse-wonder-full-1.0-contributor",
+                &usage,
+                now
+            )
+            .is_none()
+        );
+        assert!(price_subscription_usage(&catalog, Provider::Google, alias, &usage, now).is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn unobserved_usage_is_unpriced_but_a_reported_zero_is_known() -> Result<(), GatewayError> {
+        let catalog = ModelCatalog::from_file(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json"),
+        )?;
+        let model = "muse-wonder-1.0";
+        let now = Utc::now();
+        assert!(
+            catalog
+                .price_usage(model, &NormalizedUsage::default(), now)
+                .is_none()
+        );
+        let usage = NormalizedUsage {
+            provider_reported_cost_usd: Some(0.0),
+            ..Default::default()
+        };
+        let price = catalog
+            .price_usage(model, &usage, now)
+            .ok_or_else(|| GatewayError::Internal("missing reported zero".to_owned()))?;
+        assert_eq!(price.basis, CostBasis::ProviderReported);
+        assert_eq!(price.usd, 0.0);
+        Ok(())
+    }
+}

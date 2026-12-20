@@ -265,15 +265,13 @@ impl ArchiveClient {
             uncompressed_bytes: result.uncompressed_bytes,
             input_tokens: i64::try_from(turn.usage.input_tokens).unwrap_or(i64::MAX),
             output_tokens: i64::try_from(turn.usage.output_tokens).unwrap_or(i64::MAX),
-            cost_usd: turn
-                .catalog_cost_usd
-                .or(turn.usage.provider_reported_cost_usd)
-                .unwrap_or(0.0),
+            cost_usd: turn.cost_usd().unwrap_or(0.0),
+            cost_basis: Some(turn.effective_cost_basis()),
+            cost_basis_model: turn.cost_basis_model.clone(),
             status_code: i32::from(turn.status_code),
             started_at: turn.started_at,
         };
-        store.record_trace_archive(row).await?;
-        Ok(result)
+        store.record_trace_archive(row).await.map(|()| result)
     }
 }
 
@@ -608,6 +606,8 @@ mod tests {
                 ..Default::default()
             },
             catalog_cost_usd: Some(0.0012),
+            cost_basis: None,
+            cost_basis_model: None,
             request_headers: req_headers,
             response_headers: HashMap::new(),
             request_body: json!({

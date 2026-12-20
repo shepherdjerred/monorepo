@@ -193,6 +193,7 @@ mod tests {
                 ..NormalizedUsage::default()
             },
             cost_usd,
+            cost_basis: None,
             status_code: 200,
             duration_ms: 5,
             created_at: DateTime::parse_from_rfc3339(created_at)?.with_timezone(&Utc),
@@ -269,6 +270,7 @@ mod tests {
                     input_tokens: 100,
                     output_tokens: 10,
                     request_count: 1,
+                    unpriced_request_count: 1,
                 },
                 DailySpendRow {
                     day: "2026-12-01".to_owned(),
@@ -278,6 +280,7 @@ mod tests {
                     input_tokens: 200,
                     output_tokens: 20,
                     request_count: 2,
+                    unpriced_request_count: 0,
                 },
                 DailySpendRow {
                     day: "2026-12-02".to_owned(),
@@ -287,6 +290,7 @@ mod tests {
                     input_tokens: 100,
                     output_tokens: 10,
                     request_count: 1,
+                    unpriced_request_count: 0,
                 },
             ]
         );
@@ -367,10 +371,23 @@ mod tests {
             }
         );
 
+        let mut native = store
+            .query_traces(TraceQuery::default())
+            .await?
+            .pop()
+            .ok_or("first import missing from trace index")?;
+        native.host = "native-gateway".to_owned();
+        native.session_id = Some("native-session".to_owned());
+        native.archive_key = "native/request-response.json.gz".to_owned();
+        store.record_trace_archive(native).await?;
+
+        let mut changed_replay = body.clone();
+        changed_replay["rows"][0]["costUsd"] = json!(9.0);
+        changed_replay["rows"][0]["s3Key"] = json!("legacy/replayed.json.gz");
         let second: TraceImportResponse = client
             .post(format!("{base}/admin/v1/traces/import"))
             .bearer_auth("super-secret-admin")
-            .json(&body)
+            .json(&changed_replay)
             .send()
             .await?
             .error_for_status()?
@@ -383,6 +400,10 @@ mod tests {
         let traces = store.query_traces(TraceQuery::default()).await?;
         assert_eq!(traces.len(), 1);
         assert_eq!(traces[0].caller, "temporal");
+        assert_eq!(traces[0].host, "native-gateway");
+        assert_eq!(traces[0].session_id.as_deref(), Some("native-session"));
+        assert_eq!(traces[0].archive_key, "native/request-response.json.gz");
+        assert!((traces[0].cost_usd - 0.000332).abs() < 1e-12);
 
         let rows: Vec<DailySpendRow> = client
             .get(format!(

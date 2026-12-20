@@ -38,7 +38,8 @@ Rolls `spend_events` up by UTC day, provider and billing mode over
     "cost_usd": 0.0124,
     "input_tokens": 125000,
     "output_tokens": 8300,
-    "request_count": 2
+    "request_count": 2,
+    "unpriced_request_count": 0
   }
 ]
 ```
@@ -46,10 +47,9 @@ Rolls `spend_events` up by UTC day, provider and billing mode over
 ### `POST /admin/v1/traces/import`
 
 Imports legacy client-side `llm-archive` index rows so the trace list and the
-daily rollup cover history from before the gateway. Each row is upserted into
-`trace_archive_index` keyed on `(trace_id, span_id)`, and a newly inserted row
-also gets a `spend_events` row dated at its `capturedAtMs` (with a stable
-per-span id), so re-running an import never double-counts. At most 500 rows per
+daily rollup cover history from before the gateway. New `(trace_id, span_id)`
+identities receive a trace index row and a spend event dated at `capturedAtMs`.
+Re-running an import preserves existing identity pairs. At most 500 rows per
 request. Nothing is written unless every row is valid: a row that fails
 validation rejects the batch with `400` naming `rows[i]`, while malformed JSON
 or a missing or mistyped field is rejected by the JSON extractor (`400` or
@@ -117,8 +117,25 @@ Response:
 }
 ```
 
-`unpriced_rows` counts rows without `costUsd` whose model the catalog cannot
-price; they are recorded at `$0`.
+`updated_traces` is the compatibility field for skipped identities. Import
+preserves both the existing trace and spend for an already indexed span.
+`unpriced_rows` counts rows without an available cost, including rows without
+enough usage to price. The numeric `cost_usd` field remains zero for those rows.
+
+### Cost basis and spend coverage
+
+Trace records expose `cost_basis` when the gateway knows how it obtained the
+amount. `provider_reported` comes from the provider, `catalog` uses the rate
+catalog, and `recorded` preserves a cost supplied by a trace import.
+`api_equivalent` is a comparison at a published standard API rate, and
+`cost_basis_model` identifies the rate used. `unknown` means cost was
+unavailable. Older records can omit the basis. Both spend endpoints expose
+`unpriced_request_count` so consumers can identify partial totals.
+
+Muse Code's `muse-wonder-1.0-contributor` gets an API-equivalent estimate from
+the Standard `muse-wonder-1.0` rates. Meta publishes $4 per million uncached
+input tokens, $0.20 per million cached input tokens, and $20 per million output
+tokens. These estimates stay in the subscription billing group. [Meta pricing](https://dev.meta.ai/docs/pricing-rate-limits)
 
 ## Configuration
 

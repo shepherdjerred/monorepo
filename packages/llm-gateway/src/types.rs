@@ -1,4 +1,5 @@
 use crate::db_usage::{SessionUsageQuery, SessionUsageSummary};
+pub use crate::pricing::{CostBasis, DailySpendRow, SpendSummaryRow};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -172,6 +173,10 @@ pub struct CapturedTurn {
     pub duration_ms: u64,
     pub usage: NormalizedUsage,
     pub catalog_cost_usd: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_basis: Option<CostBasis>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_basis_model: Option<String>,
     pub request_headers: HashMap<String, String>,
     pub response_headers: HashMap<String, String>,
     pub request_body: serde_json::Value,
@@ -249,6 +254,8 @@ pub struct SpendEventRecord {
     pub model: String,
     pub usage: NormalizedUsage,
     pub cost_usd: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_basis: Option<CostBasis>,
     pub status_code: u16,
     pub duration_ms: u64,
     pub created_at: DateTime<Utc>,
@@ -344,6 +351,10 @@ pub struct TraceArchiveRow {
     pub input_tokens: i64,
     pub output_tokens: i64,
     pub cost_usd: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_basis: Option<CostBasis>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_basis_model: Option<String>,
     pub status_code: i32,
     pub started_at: DateTime<Utc>,
 }
@@ -400,36 +411,12 @@ pub struct CreateVirtualKeyInput {
     pub tpm_limit: Option<i32>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SpendSummaryRow {
-    pub caller: String,
-    pub provider: String,
-    pub billing_mode: String,
-    pub total_cost_usd: f64,
-    pub total_input_tokens: i64,
-    pub total_output_tokens: i64,
-    pub request_count: i64,
-}
-
-/// One UTC day of spend for a provider and billing mode.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct DailySpendRow {
-    /// UTC calendar day, formatted `YYYY-MM-DD`.
-    pub day: String,
-    pub provider: String,
-    pub billing_mode: String,
-    pub cost_usd: f64,
-    pub input_tokens: i64,
-    pub output_tokens: i64,
-    pub request_count: i64,
-}
-
 /// Counts returned by [`GatewayStore::import_legacy_traces`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TraceImportOutcome {
     /// Rows whose `(trace_id, span_id)` was not yet indexed.
     pub inserted_traces: u64,
-    /// Rows that replaced an existing `(trace_id, span_id)` index entry.
+    /// Identities already present and left untouched, under the legacy response field name.
     pub updated_traces: u64,
     /// Spend events written for newly inserted rows.
     pub inserted_spend_events: u64,
@@ -497,8 +484,8 @@ pub trait SpendLedger: Send + Sync {
         since: DateTime<Utc>,
         until: DateTime<Utc>,
     ) -> Result<Vec<DailySpendRow>, GatewayError>;
-    /// Upsert legacy archive index rows keyed on `(trace_id, span_id)`. Each pair carries the
-    /// spend event to write when the row is newly inserted, so a re-run never double-counts.
+    /// Insert legacy archive index rows and their spend events for new `(trace_id, span_id)`
+    /// identities. Existing traces and spend events are preserved on replay.
     async fn import_legacy_traces(
         &self,
         rows: Vec<(TraceArchiveRow, SpendEventRecord)>,

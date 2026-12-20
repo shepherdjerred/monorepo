@@ -1,11 +1,10 @@
-use crate::attribution::{NewSpendEvent, build_spend_event};
 use crate::auth;
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::policy::PolicyEngine;
 use crate::types::{
-    BillingMode, CallerContext, CapturedTurn, GatewayError, GatewayStore, NormalizedUsage,
-    Provider, TelemetrySink,
+    BillingMode, CallerContext, CapturedTurn, CostBasis, GatewayError, GatewayStore,
+    NormalizedUsage, Provider, TelemetrySink,
 };
 use crate::usage::{
     accumulate_usage, extract_usage_from_value, finalize_total_tokens, merge_usage_json,
@@ -485,34 +484,14 @@ async fn bridge_realtime_websocket(
     let ended_at = Utc::now();
     let duration_ms = u64::try_from(timer.elapsed().as_millis()).unwrap_or(u64::MAX);
     let model_for_cost = response_model.as_deref().unwrap_or(&model);
-    let cost_usd = state
+    let price = state
         .catalog
-        .compute_cost_usd(model_for_cost, &total_usage, ended_at)
-        .or_else(|| {
-            state
-                .catalog
-                .compute_cost_usd(&model, &total_usage, ended_at)
-        });
-
-    let spend_event = build_spend_event(NewSpendEvent {
-        caller: &caller,
-        trace_id: Some(trace_id.clone()),
-        billing_mode: BillingMode::Api,
-        provider: Provider::Openai,
-        model: model_for_cost.to_owned(),
-        usage: total_usage.clone(),
-        cost_usd: cost_usd.unwrap_or(0.0),
-        status_code: 101,
-        duration_ms,
-        created_at: ended_at,
-    });
-    if let Err(err) = state.store.record_spend(spend_event).await {
-        tracing::error!(error = %err, "failed to record realtime ws spend event");
-    }
-
-    state
-        .telemetry
-        .record_turn(CapturedTurn {
+        .price_usage(model_for_cost, &total_usage, ended_at)
+        .or_else(|| state.catalog.price_usage(&model, &total_usage, ended_at));
+    record_api_turn(
+        state.store.as_ref(),
+        state.telemetry.as_ref(),
+        CapturedTurn {
             trace_id,
             span_id,
             parent_span_id: caller.parent_span_id.clone(),
@@ -526,15 +505,18 @@ async fn bridge_realtime_websocket(
             status_code: 101,
             duration_ms,
             usage: total_usage,
-            catalog_cost_usd: cost_usd,
+            catalog_cost_usd: price.map(|p| p.usd),
+            cost_basis: Some(price.map_or(CostBasis::Unknown, |p| p.basis)),
+            cost_basis_model: None,
             request_headers,
             response_headers: HashMap::new(),
             request_body: Value::Null,
             response_body: Value::Null,
             started_at,
             ended_at,
-        })
-        .await;
+        },
+    )
+    .await;
 }
 
 fn axum_to_tungstenite(msg: AxumWsMessage) -> Option<TungsteniteMessage> {
@@ -664,30 +646,14 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
     );
 
     let model_for_cost = response_model.as_deref().unwrap_or(&ctx.model);
-    let catalog_cost_usd = ctx
+    let price = ctx
         .catalog
-        .compute_cost_usd(model_for_cost, &usage, ended_at)
-        .or_else(|| ctx.catalog.compute_cost_usd(&ctx.model, &usage, ended_at));
-
-    let spend_event = build_spend_event(NewSpendEvent {
-        caller: &ctx.caller,
-        trace_id: Some(ctx.trace_id.clone()),
-        billing_mode: BillingMode::Api,
-        provider: ctx.provider,
-        model: model_for_cost.to_owned(),
-        usage: usage.clone(),
-        cost_usd: catalog_cost_usd.unwrap_or(0.0),
-        status_code: ctx.status_code,
-        duration_ms,
-        created_at: ended_at,
-    });
-
-    if let Err(err) = ctx.store.record_spend(spend_event).await {
-        tracing::error!(error = %err, "failed to record spend event");
-    }
-
-    ctx.telemetry
-        .record_turn(CapturedTurn {
+        .price_usage(model_for_cost, &usage, ended_at)
+        .or_else(|| ctx.catalog.price_usage(&ctx.model, &usage, ended_at));
+    record_api_turn(
+        ctx.store.as_ref(),
+        ctx.telemetry.as_ref(),
+        CapturedTurn {
             trace_id: ctx.trace_id,
             span_id: ctx.span_id,
             parent_span_id: ctx.caller.parent_span_id.clone(),
@@ -701,15 +667,30 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
             status_code: ctx.status_code,
             duration_ms,
             usage,
-            catalog_cost_usd,
+            catalog_cost_usd: price.map(|p| p.usd),
+            cost_basis: Some(price.map_or(CostBasis::Unknown, |p| p.basis)),
+            cost_basis_model: None,
             request_headers: ctx.request_headers,
             response_headers: ctx.response_headers,
             request_body: ctx.request_body,
             response_body,
             started_at: ctx.started_at,
             ended_at,
-        })
-        .await;
+        },
+    )
+    .await;
+}
+
+async fn record_api_turn(
+    store: &dyn GatewayStore,
+    telemetry: &dyn TelemetrySink,
+    turn: CapturedTurn,
+) {
+    let model = turn.response_model.as_deref().unwrap_or(&turn.model);
+    if let Err(err) = store.record_spend(turn.spend_event(model)).await {
+        tracing::error!(error = %err, operation = %turn.operation, "failed to record spend event");
+    }
+    telemetry.record_turn(turn).await;
 }
 
 fn decode_body_bytes(raw: &[u8], content_encoding: Option<&str>) -> Vec<u8> {
@@ -1170,6 +1151,7 @@ mod tests {
     use crate::db::MemoryStore;
     use crate::types::{
         BudgetPeriod, CreateVirtualKeyInput, KillSwitchScope, ModelAlias, QuotaSnapshot,
+        SpendEventRecord,
     };
     use async_trait::async_trait;
     use axum::routing::post;
@@ -1455,6 +1437,7 @@ mod tests {
                 model: "gpt-5".to_owned(),
                 usage: NormalizedUsage::default(),
                 cost_usd: 1.5,
+                cost_basis: None,
                 status_code: 200,
                 duration_ms: 10,
                 created_at: Utc::now(),

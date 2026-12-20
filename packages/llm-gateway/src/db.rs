@@ -1,4 +1,6 @@
-use crate::db_ledger::{UPSERT_TRACE_ARCHIVE_SQL, insert_spend_event, upsert_trace_archive};
+use crate::db_ledger::{
+    UPSERT_TRACE_ARCHIVE_SQL, insert_spend_event, unpriced_request_count_sql, upsert_trace_archive,
+};
 use crate::db_usage::{
     SessionUsageQuery, SessionUsageSummary, query_traces_mem, query_traces_pg,
     summarize_session_usage_mem, summarize_session_usage_pg,
@@ -74,22 +76,30 @@ impl MigrationSource<'static> for EmbeddedMigrations {
         >,
     > {
         Box::pin(async move {
-            Ok(vec![
-                Migration::new(
-                    1,
-                    Cow::Borrowed("init"),
-                    MigrationType::Simple,
-                    Cow::Borrowed(include_str!("../migrations/0001_init.sql")),
-                    false,
-                ),
-                Migration::new(
+            Ok([
+                (1, "init", include_str!("../migrations/0001_init.sql")),
+                (
                     2,
-                    Cow::Borrowed("agent_attribution"),
-                    MigrationType::Simple,
-                    Cow::Borrowed(include_str!("../migrations/0002_agent_attribution.sql")),
-                    false,
+                    "agent_attribution",
+                    include_str!("../migrations/0002_agent_attribution.sql"),
                 ),
-            ])
+                (
+                    3,
+                    "cost basis",
+                    include_str!("../migrations/0003_cost_basis.sql"),
+                ),
+            ]
+            .into_iter()
+            .map(|(version, description, sql)| {
+                Migration::new(
+                    version,
+                    Cow::Borrowed(description),
+                    MigrationType::Simple,
+                    Cow::Borrowed(sql),
+                    false,
+                )
+            })
+            .collect())
         })
     }
 }
@@ -424,17 +434,18 @@ impl GatewayStore for PostgresStore {
         &self,
         since: DateTime<Utc>,
     ) -> Result<Vec<SpendSummaryRow>, GatewayError> {
-        let rows = sqlx::query(
+        let rows = sqlx::query(concat!(
             "SELECT caller, provider, billing_mode, \
              COALESCE(SUM(cost_usd), 0.0)::DOUBLE PRECISION AS total_cost_usd, \
              COALESCE(SUM(input_tokens), 0)::BIGINT AS total_input_tokens, \
              COALESCE(SUM(output_tokens), 0)::BIGINT AS total_output_tokens, \
-             COUNT(*)::BIGINT AS request_count \
-             FROM spend_events \
+             COUNT(*)::BIGINT AS request_count, ",
+            unpriced_request_count_sql!(),
+            " FROM spend_events \
              WHERE created_at >= $1 \
              GROUP BY caller, provider, billing_mode \
              ORDER BY total_cost_usd DESC",
-        )
+        ))
         .bind(since)
         .fetch_all(&self.pool)
         .await
@@ -442,28 +453,30 @@ impl GatewayStore for PostgresStore {
 
         rows.iter()
             .map(|row| {
+                let decode = |column, err| GatewayError::Storage(format!("decode {column}: {err}"));
                 Ok(SpendSummaryRow {
-                    caller: row
-                        .try_get("caller")
-                        .map_err(|err| GatewayError::Storage(format!("decode caller: {err}")))?,
+                    caller: row.try_get("caller").map_err(|err| decode("caller", err))?,
                     provider: row
                         .try_get("provider")
-                        .map_err(|err| GatewayError::Storage(format!("decode provider: {err}")))?,
-                    billing_mode: row.try_get("billing_mode").map_err(|err| {
-                        GatewayError::Storage(format!("decode billing_mode: {err}"))
-                    })?,
-                    total_cost_usd: row.try_get("total_cost_usd").map_err(|err| {
-                        GatewayError::Storage(format!("decode total_cost_usd: {err}"))
-                    })?,
-                    total_input_tokens: row.try_get("total_input_tokens").map_err(|err| {
-                        GatewayError::Storage(format!("decode total_input_tokens: {err}"))
-                    })?,
-                    total_output_tokens: row.try_get("total_output_tokens").map_err(|err| {
-                        GatewayError::Storage(format!("decode total_output_tokens: {err}"))
-                    })?,
-                    request_count: row.try_get("request_count").map_err(|err| {
-                        GatewayError::Storage(format!("decode request_count: {err}"))
-                    })?,
+                        .map_err(|err| decode("provider", err))?,
+                    billing_mode: row
+                        .try_get("billing_mode")
+                        .map_err(|err| decode("billing_mode", err))?,
+                    total_cost_usd: row
+                        .try_get("total_cost_usd")
+                        .map_err(|err| decode("total_cost_usd", err))?,
+                    total_input_tokens: row
+                        .try_get("total_input_tokens")
+                        .map_err(|err| decode("total_input_tokens", err))?,
+                    total_output_tokens: row
+                        .try_get("total_output_tokens")
+                        .map_err(|err| decode("total_output_tokens", err))?,
+                    request_count: row
+                        .try_get("request_count")
+                        .map_err(|err| decode("request_count", err))?,
+                    unpriced_request_count: row
+                        .try_get("unpriced_request_count")
+                        .map_err(|err| decode("unpriced_request_count", err))?,
                 })
             })
             .collect()
@@ -963,6 +976,7 @@ impl GatewayStore for MemoryStore {
                 total_input_tokens: 0,
                 total_output_tokens: 0,
                 request_count: 0,
+                unpriced_request_count: 0,
             });
             entry.total_cost_usd += ev.cost_usd;
             entry.total_input_tokens = entry
@@ -972,6 +986,7 @@ impl GatewayStore for MemoryStore {
                 .total_output_tokens
                 .saturating_add(u64_to_i64(ev.usage.output_tokens));
             entry.request_count = entry.request_count.saturating_add(1);
+            entry.unpriced_request_count += i64::from(ev.is_unpriced());
         }
 
         let mut rows: Vec<SpendSummaryRow> = grouped.into_values().collect();
@@ -1185,6 +1200,7 @@ mod tests {
                     ..Default::default()
                 },
                 cost_usd: 3.25,
+                cost_basis: None,
                 status_code: 200,
                 duration_ms: 120,
                 created_at: now,
@@ -1281,6 +1297,8 @@ mod tests {
                 input_tokens: 10,
                 output_tokens: 20,
                 cost_usd: 0.01,
+                cost_basis: None,
+                cost_basis_model: None,
                 status_code: 200,
                 started_at: now,
             })

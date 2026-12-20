@@ -488,14 +488,14 @@ mod tests {
                 model: "gpt-5".to_owned(),
                 usage: NormalizedUsage::default(),
                 cost_usd: 5.50,
+                cost_basis: None,
                 status_code: 200,
                 duration_ms: 40,
                 created_at: Utc::now(),
             }))
             .await?;
 
-        let fresh_engine = PolicyEngine::new(store);
-        let budget_err = fresh_engine
+        let budget_err = PolicyEngine::new(store)
             .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 10)
             .await;
         assert!(matches!(budget_err, Err(GatewayError::BudgetExceeded(_))));

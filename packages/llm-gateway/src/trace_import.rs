@@ -2,9 +2,11 @@
 //! `trace_archive_index` rows plus matching `spend_events`, so the trace list and the daily
 //! spend rollup cover history recorded before the gateway existed.
 
-use crate::catalog::ModelCatalog;
+use crate::catalog::{ModelCatalog, PricedCost};
+use crate::parsers::price_subscription_usage;
 use crate::types::{
-    BillingMode, GatewayError, NormalizedUsage, Provider, SpendEventRecord, TraceArchiveRow,
+    BillingMode, CostBasis, GatewayError, NormalizedUsage, Provider, SpendEventRecord,
+    TraceArchiveRow,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -58,9 +60,10 @@ pub struct LegacyTraceRow {
 pub struct TraceImportResponse {
     pub received: u64,
     pub inserted_traces: u64,
+    /// Historical wire name for identities already present and left untouched.
     pub updated_traces: u64,
     pub inserted_spend_events: u64,
-    /// Rows with no `costUsd` whose model the catalog cannot price; recorded at $0.
+    /// Rows whose cost was unavailable. Their numeric compatibility value is $0.
     pub unpriced_rows: u64,
 }
 
@@ -129,9 +132,19 @@ fn prepare_row(
         .to_owned();
     let billing_mode = row.billing_mode.unwrap_or(BillingMode::Api);
     let usage = legacy_usage(provider, &row);
-    let cost = row
-        .cost_usd
-        .or_else(|| catalog.compute_cost_usd(&model, &usage, started_at));
+    let price = match row.cost_usd {
+        Some(usd) => Some(PricedCost {
+            usd,
+            basis: CostBasis::Recorded,
+            basis_model: None,
+        }),
+        None if billing_mode == BillingMode::Subscription => {
+            price_subscription_usage(catalog, provider, &model, &usage, started_at)
+        }
+        None => catalog.price_usage(&model, &usage, started_at),
+    };
+    let cost_usd = price.map_or(0.0, |p| p.usd);
+    let cost_basis = Some(price.map_or(CostBasis::Unknown, |p| p.basis));
 
     let trace = TraceArchiveRow {
         trace_id: trace_id.to_owned(),
@@ -152,7 +165,9 @@ fn prepare_row(
         uncompressed_bytes: to_i64(row.bytes_uncompressed, "bytesUncompressed")?,
         input_tokens: to_i64(row.input_tokens, "inputTokens")?,
         output_tokens: to_i64(row.output_tokens, "outputTokens")?,
-        cost_usd: cost.unwrap_or(0.0),
+        cost_usd,
+        cost_basis,
+        cost_basis_model: price.and_then(|p| p.basis_model.map(str::to_owned)),
         status_code: 200,
         started_at,
     };
@@ -165,7 +180,8 @@ fn prepare_row(
         provider,
         model,
         usage,
-        cost_usd: cost.unwrap_or(0.0),
+        cost_usd,
+        cost_basis,
         status_code: 200,
         duration_ms: 0,
         created_at: started_at,
@@ -173,7 +189,7 @@ fn prepare_row(
     Ok(PreparedImportRow {
         trace,
         spend,
-        priced: cost.is_some(),
+        priced: price.is_some(),
     })
 }
 

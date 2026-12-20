@@ -176,19 +176,15 @@ impl GatewayMetrics {
         self.record_token_count(&dims, "input", turn.usage.input_tokens);
         self.record_token_count(&dims, "cached_input", turn.usage.cached_input_tokens);
         self.record_token_count(&dims, "cache_read", turn.usage.cache_read_tokens);
-        let cache_write = if turn.usage.cache_write_tokens > 0 {
-            turn.usage.cache_write_tokens
-        } else {
-            turn.usage.cache_write_5m_tokens + turn.usage.cache_write_1h_tokens
+        let cache_write = match turn.usage.cache_write_tokens {
+            0 => turn.usage.cache_write_5m_tokens + turn.usage.cache_write_1h_tokens,
+            tokens => tokens,
         };
         self.record_token_count(&dims, "cache_write", cache_write);
         self.record_token_count(&dims, "output", turn.usage.output_tokens);
         self.record_token_count(&dims, "reasoning", turn.usage.reasoning_tokens);
 
-        let cost = turn
-            .catalog_cost_usd
-            .or(turn.usage.provider_reported_cost_usd)
-            .unwrap_or(0.0);
+        let cost = turn.cost_usd().unwrap_or(0.0);
         if cost.is_finite() && cost > 0.0 {
             self.cost_usd.get_or_create(&dims).inc_by(cost);
         }
@@ -470,6 +466,8 @@ mod tests {
                 ..Default::default()
             },
             catalog_cost_usd: Some(0.0025),
+            cost_basis: None,
+            cost_basis_model: None,
             request_headers: HashMap::new(),
             response_headers: HashMap::new(),
             request_body: json!({}),
@@ -554,6 +552,8 @@ mod tests {
                 ..Default::default()
             },
             catalog_cost_usd: Some(0.01),
+            cost_basis: None,
+            cost_basis_model: None,
             request_headers: HashMap::new(),
             response_headers: HashMap::new(),
             request_body: json!({"messages": [{"role": "user", "content": "hi"}]}),
