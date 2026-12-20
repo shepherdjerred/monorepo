@@ -131,6 +131,7 @@ At the console (or KVM) once:
    ```dotenv
    OPENAI_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net/openai/v1
    ANTHROPIC_BASE_URL=https://llm-gateway.tailnet-1a49.ts.net/anthropic
+   ANTHROPIC_CUSTOM_HEADERS="X-LLM-Host: jobs"
    OPENAI_API_KEY=<hermes-llm-gateway LLM_GATEWAY_API_KEY>
    VOICE_TOOLS_OPENAI_KEY=<hermes-llm-gateway LLM_GATEWAY_API_KEY>
    ANTHROPIC_API_KEY=<hermes-llm-gateway LLM_GATEWAY_API_KEY>
@@ -138,11 +139,19 @@ At the console (or KVM) once:
 
    The `openai-api` model provider reads `OPENAI_BASE_URL`, the `anthropic`
    provider reads `ANTHROPIC_BASE_URL`, and voice tools use
-   `VOICE_TOOLS_OPENAI_KEY`. In `~/.hermes/config.yaml`, point speech at the
-   gateway too, and pin the voice, because Hermes falls back to `alloy` for any
-   base URL other than `api.openai.com`:
+   `VOICE_TOOLS_OPENAI_KEY`. Use the Hermes machine's hostname in
+   `ANTHROPIC_CUSTOM_HEADERS` and `model.default_headers.X-LLM-Host` so gateway
+   traces identify the host. The Anthropic gateway attributes the caller from
+   the Hermes virtual key.
+
+   Set the OpenAI headers and speech endpoints in `~/.hermes/config.yaml`.
+   Specify the voice because Hermes defaults to `alloy` for a custom endpoint.
 
    ```yaml
+   model:
+     default_headers:
+       X-LLM-Caller: hermes
+       X-LLM-Host: jobs
    tts:
      openai:
        base_url: https://llm-gateway.tailnet-1a49.ts.net/openai/v1
