@@ -6,10 +6,8 @@ import {
 import { readAnalyticsSites } from "./analytics-sites-registry.ts";
 import { CLUSTER_FIXTURE_FACETS } from "./ops-facets-cluster.ts";
 import { PLATFORM_FIXTURE_FACETS } from "./ops-facets-platform.ts";
-import {
-  FIXTURE_RENOVATE_ENRICHMENT,
-  FIXTURE_RENOVATE_RANKING,
-} from "./renovate-ranking.ts";
+import { FIXTURE_RENOVATE_ENRICHMENT } from "./renovate-enrichment.ts";
+import { FIXTURE_RENOVATE_RANKING } from "./renovate-ranking.ts";
 
 const GITHUB_REPO = "https://github.com/shepherdjerred/monorepo";
 const BUGSINK_BASE = "https://bugsink.sjer.red";

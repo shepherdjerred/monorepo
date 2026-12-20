@@ -13,6 +13,8 @@ export type RepoPinEntry = {
 
 export type ResolvedRenovateCandidate = {
   readonly packageName: string;
+  readonly sourceKey?: string | undefined;
+  readonly intermediateVersions?: readonly string[] | undefined;
   readonly lookupName?: string | undefined;
   readonly sourceUrl?: string | undefined;
   readonly changelogUrl?: string | undefined;

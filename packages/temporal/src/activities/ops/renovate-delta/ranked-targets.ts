@@ -1,6 +1,10 @@
 import {
   compareRankedRenovateUpdates,
+  groupRenovateUpdates,
   isRenovateUpdateEligible,
+  renovateTargetFromVersion,
+  renovateTargetSourceKey,
+  renovateTargetToVersion,
   type RenovateRankingSnapshot,
   type RenovateTarget,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
@@ -9,54 +13,65 @@ import {
   type LiveClusterSnapshot,
 } from "./cluster-versions.ts";
 import { lookupRepoPin, type MainRepoManifests } from "./repo-pins.ts";
-import { normalizeVersionString } from "./semver-utils.ts";
-import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
+import type {
+  RepoPinEntry,
+  ResolvedRenovateCandidate,
+} from "./version-resolver.ts";
 
 export type RankedReleaseRange = {
   readonly target: RenovateTarget;
   readonly candidateIds: Set<string>;
   readonly filePaths: Set<string>;
+  readonly intermediateVersions: readonly string[];
 };
 
 export function collectRankedReleaseRanges(
   snapshot: RenovateRankingSnapshot,
   now: number,
 ): RankedReleaseRange[] {
-  const queue = snapshot.candidates.toSorted(
-    (left, right) =>
-      Number(isRenovateUpdateEligible(right, now)) -
-        Number(isRenovateUpdateEligible(left, now)) ||
-      compareRankedRenovateUpdates(left, right),
+  const groups = groupRenovateUpdates(snapshot, now).toSorted((left, right) =>
+    compareSelected(left.selected?.candidate, right.selected?.candidate, now),
   );
-  const ranges = new Map<string, RankedReleaseRange>();
-  for (const candidate of queue) {
-    for (const target of candidate.targets) {
-      const effectiveFromVersion =
-        target.installedVersion ??
-        target.currentVersion ??
-        normalizeVersionString(target.currentValue);
-      const key = JSON.stringify([
-        target.datasource,
-        target.packageName,
-        target.lookupName,
-        target.sourceUrl,
-        target.changelogUrl,
-        effectiveFromVersion,
-        target.currentDigest,
-        target.targetVersion ?? target.targetValue,
-        target.digest,
-      ]);
-      const range = ranges.get(key) ?? {
-        target,
-        candidateIds: new Set<string>(),
-        filePaths: new Set<string>(),
-      };
-      range.candidateIds.add(candidate.id);
-      range.filePaths.add(target.filePath);
-      ranges.set(key, range);
-    }
+  return groups.flatMap(({ alternatives, selected }) => {
+    if (selected === undefined) return [];
+    const endpoint = renovateTargetToVersion(selected.target);
+    const exact = alternatives.filter(
+      ({ target }) =>
+        renovateTargetToVersion(target) === endpoint &&
+        target.digest === selected.target.digest,
+    );
+    const intermediateVersions = [
+      ...new Set(
+        alternatives
+          .slice(alternatives.indexOf(selected) + 1)
+          .map(({ target }) => renovateTargetToVersion(target))
+          .filter((version) => version !== endpoint),
+      ),
+    ].sort();
+    return [
+      {
+        target: selected.target,
+        candidateIds: new Set(exact.map(({ candidate }) => candidate.id)),
+        filePaths: new Set(exact.map(({ target }) => target.filePath)),
+        intermediateVersions,
+      },
+    ];
+  });
+}
+
+function compareSelected(
+  left: RenovateRankingSnapshot["candidates"][number] | undefined,
+  right: RenovateRankingSnapshot["candidates"][number] | undefined,
+  now: number,
+): number {
+  if (left === undefined || right === undefined) {
+    return Number(left === undefined) - Number(right === undefined);
   }
-  return [...ranges.values()];
+  return (
+    Number(isRenovateUpdateEligible(right, now)) -
+      Number(isRenovateUpdateEligible(left, now)) ||
+    compareRankedRenovateUpdates(left, right)
+  );
 }
 
 function updateType(
@@ -81,6 +96,27 @@ function hashRangeKey(parts: readonly unknown[]): string {
     .digest("hex");
 }
 
+function sourceCacheKeyParts(
+  target: RenovateTarget,
+  repoPin: RepoPinEntry | undefined,
+  fromVersion: string | null,
+): readonly unknown[] {
+  const source = [
+    target.datasource ?? target.manager,
+    target.packageName,
+    target.lookupName ?? target.packageName,
+    target.sourceUrl,
+    target.changelogUrl,
+    repoPin?.upstreamGithubRepo,
+    repoPin?.overrideNotes,
+    repoPin?.overrideUrl,
+    fromVersion,
+  ];
+  return target.registryUrl === undefined && target.versioning === undefined
+    ? source
+    : [...source, target.registryUrl ?? null, target.versioning ?? null];
+}
+
 export function resolveRankedReleaseRange(
   range: RankedReleaseRange,
   manifests: MainRepoManifests,
@@ -92,12 +128,9 @@ export function resolveRankedReleaseRange(
     lookupRepoPin(manifests, lookupName) ??
     lookupRepoPin(manifests, target.packageName);
   const ecosystem = target.datasource ?? target.manager;
-  const effectiveFromVersion =
-    target.installedVersion ??
-    target.currentVersion ??
-    normalizeVersionString(target.currentValue);
+  const effectiveFromVersion = renovateTargetFromVersion(target);
   const pinnedVersion = target.currentVersion ?? target.currentValue;
-  const targetVersion = target.targetVersion ?? target.targetValue;
+  const targetVersion = renovateTargetToVersion(target);
   const runningVersion = resolveRunningVersion({
     packageName: lookupName,
     ...(repoPin?.aliases === undefined ? {} : { aliases: repoPin.aliases }),
@@ -107,17 +140,7 @@ export function resolveRankedReleaseRange(
   const consumers = [
     ...new Set([...range.filePaths, ...(repoPin?.consumers ?? [])]),
   ].toSorted();
-  const sourceKey = [
-    ecosystem,
-    target.packageName,
-    lookupName,
-    target.sourceUrl,
-    target.changelogUrl,
-    repoPin?.upstreamGithubRepo,
-    repoPin?.overrideNotes,
-    repoPin?.overrideUrl,
-    effectiveFromVersion,
-  ];
+  const sourceKey = sourceCacheKeyParts(target, repoPin, effectiveFromVersion);
   const rangeKey = [
     target.currentDigest,
     targetVersion,
@@ -125,9 +148,14 @@ export function resolveRankedReleaseRange(
     runningVersion,
     target.updateType,
     consumers,
+    ...(range.intermediateVersions.length === 0
+      ? []
+      : [range.intermediateVersions]),
   ];
   return {
     packageName: target.packageName,
+    intermediateVersions: range.intermediateVersions,
+    sourceKey: renovateTargetSourceKey(target),
     lookupName,
     sourceUrl: target.sourceUrl,
     changelogUrl: target.changelogUrl,

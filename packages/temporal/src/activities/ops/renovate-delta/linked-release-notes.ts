@@ -2,8 +2,9 @@ import type {
   GitHubClient,
   GitHubReleaseNote,
 } from "@shepherdjerred/ops-clients/github.ts";
+import type { RenovateLink } from "@shepherdjerred/ops-model/facets.ts";
 import type { UpstreamRepoIdentity } from "./registry-resolver.ts";
-import { normalizeVersionString } from "./semver-utils.ts";
+import { normalizeVersionString, sanitizeHttpsUrl } from "./semver-utils.ts";
 import { effectiveReleaseVersion } from "./tag-matching.ts";
 
 const MAX_CHANGELOG_BYTES = 512 * 1024;
@@ -31,6 +32,50 @@ type LinkedChangelog = {
   readonly anchor: string;
   readonly version: string;
 };
+
+export function buildReleaseEvidenceLinks(
+  releases: readonly GitHubReleaseNote[],
+  changelogs: ReadonlyMap<string, { readonly href: string }>,
+  repo: UpstreamRepoIdentity,
+  targetVersion: string,
+): RenovateLink[] {
+  const newestNotes = releases.toReversed();
+  const links: RenovateLink[] = newestNotes.flatMap((release) => {
+    const source = changelogs.get(release.tagName);
+    return source === undefined
+      ? []
+      : [
+          {
+            kind: "changelog",
+            label: `${release.tagName} changelog`,
+            url: source.href,
+          },
+        ];
+  });
+  const inlineNotes = newestNotes.filter(
+    (release) => !changelogs.has(release.tagName),
+  );
+  links.push(
+    ...inlineNotes.slice(0, 2).flatMap((release): RenovateLink[] => {
+      const safe = sanitizeHttpsUrl(release.url);
+      if (safe === undefined) return [];
+      const version = effectiveReleaseVersion(release, targetVersion);
+      const label =
+        version === release.tagName
+          ? `${release.tagName} release`
+          : `${release.tagName} (${version}) release`;
+      return [{ kind: "release", label, url: safe }];
+    }),
+  );
+  if (releases.length > 2) {
+    links.push({
+      kind: "changelog",
+      label: `All ${repo.name} releases`,
+      url: `https://github.com/${repo.owner}/${repo.name}/releases`,
+    });
+  }
+  return links;
+}
 
 function githubMarkdownPath(
   pathname: string,

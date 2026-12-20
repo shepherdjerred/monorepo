@@ -23,6 +23,7 @@ import { compareSemver } from "#activities/ops/renovate-delta/semver-utils.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import {
   readRenovateAdvisories,
+  renovateAdvisoryMissingVersions,
   renovateAdvisoryWarnings,
 } from "./ranking-advisories.ts";
 import {
@@ -35,7 +36,8 @@ import {
   parseRenovateLookupInventory,
   type LookupTarget,
 } from "./ranking-report.ts";
-import { bunInstalledVersionResolver } from "./ranking-versions.ts";
+import { readInstalledVersionEvidence } from "./ranking-evidence/ranking-lock-evidence.ts";
+import { readRenovateSourceLookups } from "./ranking-lookup/ranking-source-lookups.ts";
 import {
   readXenforoSecurity,
   retainXenforoSecurityNotices,
@@ -92,6 +94,24 @@ async function readReleaseEvidence(
   const failed: string[] = [];
   await mapWithBoundedConcurrency(targets, 4, async (entry) => {
     signal?.throwIfAborted();
+    if (
+      entry.target.datasource === "git-refs" &&
+      entry.target.currentValue === "HEAD" &&
+      entry.target.currentDigest !== null &&
+      entry.target.digest !== null &&
+      entry.target.targetVersion === entry.target.digest &&
+      entry.target.sourceUrl !== undefined
+    ) {
+      evidence.set(entry, {
+        breaking: false,
+        urls: [
+          `${entry.target.sourceUrl}/compare/${entry.target.currentDigest}...${entry.target.digest}`,
+        ],
+        complete: true,
+        sourceStatus: "digest-only",
+      });
+      return;
+    }
     if (isDigestOnlyTarget(entry)) {
       evidence.set(entry, {
         breaking: false,
@@ -243,13 +263,17 @@ async function collectRenovateRanking(
       },
     },
   );
+  const [reportText, resolveInstalledVersion, sourceLookups] =
+    await Promise.all([
+      Bun.file(reportPath).text(),
+      readInstalledVersionEvidence(repoDir, run),
+      readRenovateSourceLookups({ repoDir, githubToken: token, signal }),
+    ]);
   const inventory = parseRenovateLookupInventory(
-    await Bun.file(reportPath).json(),
+    JSON.parse(reportText),
     config,
     scannedAt,
-    bunInstalledVersionResolver(
-      await Bun.file(path.join(repoDir, "bun.lock")).text(),
-    ),
+    { resolveInstalledVersion, sourceLookups },
   );
   const warnings = [...inventory.warnings];
   safeHeartbeat({
@@ -269,7 +293,10 @@ async function collectRenovateRanking(
     );
   }
   const advisoryWarnings = renovateAdvisoryWarnings(advisories.values());
-  warnings.push(...advisoryWarnings);
+  warnings.push(
+    ...advisoryWarnings,
+    ...renovateAdvisoryMissingVersions(advisories),
+  );
   if (xenforoSecurity.candidates === null)
     warnings.push(XENFORO_SECURITY_UNAVAILABLE);
   const partialReleaseNotes = [...releases.evidence.values()].some(

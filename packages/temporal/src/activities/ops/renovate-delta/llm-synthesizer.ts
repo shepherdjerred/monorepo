@@ -15,16 +15,14 @@ import {
   RenovateHighlightSchema,
   RenovateImpactLevelSchema,
   RenovateVersionDeltaSchema,
-  type RenovateAttempt,
   type RenovateEnrichmentReason,
   type RenovateImpactLevel,
-  type RenovateLink,
   type RenovateVersionDelta,
 } from "@shepherdjerred/ops-model/facets.ts";
 import { z } from "zod";
 import { temporalLlmRuntime } from "#activities/agent/synthesis-runtime.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
-import type { ChangelogEvidence } from "./changelog-fetcher.ts";
+import type { ChangelogEvidence } from "./evidence/changelog-result.ts";
 import {
   clampLlmDeltaPayload,
   stripJsonCodeFence,
@@ -37,13 +35,6 @@ export const RENOVATE_LLM_DELTA_FLAG_KEY =
 const SYNTHESIS_MODEL = "gpt-6.1-sol";
 const SYNTHESIS_MAX_OUTPUT_TOKENS = 3000;
 const log = createStructuredLogger("ops.renovate-delta.llm");
-
-export type SynthesisEvidenceInput = ChangelogEvidence & {
-  readonly reason?: RenovateEnrichmentReason | undefined;
-  readonly bestLinks?: readonly RenovateLink[] | undefined;
-  readonly attempts?: readonly RenovateAttempt[] | undefined;
-  readonly officialAnnouncementText?: string | undefined;
-};
 
 const LlmDeltaOutputSchema = z.object({
   headline: z.string().min(1).max(160).optional(),
@@ -225,7 +216,7 @@ function formatRepoRelevance(
 
 function specialReasonCopy(
   candidate: ResolvedRenovateCandidate,
-  evidence: SynthesisEvidenceInput,
+  evidence: ChangelogEvidence,
 ): { readonly headline: string; readonly summary: string } | undefined {
   if (evidence.reason === "digest-only") {
     return {
@@ -255,7 +246,7 @@ function specialReasonCopy(
 
 export function buildDeterministicDeltaFallback(
   candidate: ResolvedRenovateCandidate,
-  evidence: SynthesisEvidenceInput,
+  evidence: ChangelogEvidence,
 ): NormalizedDeltaOutput {
   const repoRelevance = formatRepoRelevance(candidate, evidence.reason);
   const fromDesc = formatFromDescription(candidate);
@@ -319,7 +310,7 @@ export function buildDeterministicDeltaFallback(
 
 function buildSynthesisPrompt(
   candidate: ResolvedRenovateCandidate,
-  evidence: SynthesisEvidenceInput,
+  evidence: ChangelogEvidence,
 ): string {
   const payload = {
     packageName: candidate.packageName,
@@ -329,6 +320,10 @@ function buildSynthesisPrompt(
     pinnedVersion: candidate.pinnedVersion,
     effectiveFromVersion: candidate.effectiveFromVersion,
     targetVersion: candidate.targetVersion,
+    ...(candidate.intermediateVersions === undefined ||
+    candidate.intermediateVersions.length === 0
+      ? {}
+      : { intermediateVersions: candidate.intermediateVersions }),
     consumers: candidate.consumers,
     repositoryNotes: candidate.repoPin?.overrideNotes,
     evidenceSource: evidence.evidenceSource,
@@ -347,7 +342,7 @@ function buildSynthesisPrompt(
     "- Write clear, plain-English notes for an engineer reviewing a dependency queue.",
     "- Translate raw PR titles, issue numbers, and commit dumps into meaningful user or operator outcomes. NEVER echo raw 'by @author in #123', 'Full Changelog:', or commit SHAs as highlights.",
     "- Group multi-version jumps into cohesive themes across the full effectiveFromVersion → targetVersion range rather than attributing range-wide changes solely to targetVersion.",
-    "- Prefer officialAnnouncementText prose over raw PR lists when both are provided; summarize the target release's headline features and breaking changes from the announcement even if the post also includes later patch addenda.",
+    "- Prefer officialAnnouncementText prose over raw PR lists. Use evidenceText for earlier releases in the range and retain their relevant changes and migration requirements. Ignore later addenda beyond targetVersion.",
     "- Never mention that a deployed version is unspecified when runningVersion is null; simply state which package/manifest consumes the dependency and the version update.",
     "- headline (<=160 chars), summary (1-3 crisp sentences), impactLevel ('breaking' only for concrete breaking changes), breakingChanges, migrationNotes (up to 6 concrete steps), categorizedHighlights (up to 8), highlights (plain-string mirror), repoRelevance (1 crisp sentence grounded in consumers, repositoryNotes, and runningVersion).",
     JSON.stringify(payload),
@@ -367,7 +362,7 @@ function normalizeLlmOutput(output: LlmDeltaOutput): NormalizedDeltaOutput {
 }
 
 function deriveEnrichmentReason(
-  evidence: SynthesisEvidenceInput,
+  evidence: ChangelogEvidence,
   synthesisSucceeded: boolean,
 ): RenovateEnrichmentReason {
   if (
@@ -424,7 +419,7 @@ export async function generateRenovateSummary(
 
 export async function synthesizeRenovateVersionDelta(input: {
   readonly candidate: ResolvedRenovateCandidate;
-  readonly evidence: SynthesisEvidenceInput;
+  readonly evidence: ChangelogEvidence;
   readonly now?: Date;
   readonly generateLlmText?: LlmTextGenerator;
 }): Promise<RenovateVersionDelta & { synthesisSucceeded: boolean }> {

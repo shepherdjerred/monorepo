@@ -96,7 +96,7 @@ describe("Bun installed-version evidence", () => {
       raw,
       {},
       new Date("2026-11-29"),
-      resolveInstalled,
+      { resolveInstalledVersion: resolveInstalled },
     );
     expect(
       inventory.targets.map(({ installedVersion, target }) => ({

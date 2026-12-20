@@ -210,6 +210,7 @@ export type RenovateVersionDelta = z.infer<typeof RenovateVersionDeltaSchema>;
 
 export const RenovateCandidateEnrichmentSchema = z.object({
   packageName: z.string().min(1),
+  sourceKey: z.string().optional(),
   state: z.enum(["pending", "complete", "partial", "unavailable"]),
   checkedAt: z.iso.datetime().optional(),
   reason: RenovateEnrichmentReasonSchema.optional(),
@@ -470,6 +471,5 @@ export const OpsFacetsSchema = OpsFacetsObjectSchema.transform(
 export type OpsFacets = z.infer<typeof OpsFacetsSchema>;
 export type OpsFacetsInput = z.input<typeof OpsFacetsSchema>;
 
-export function parseOpsFacets(value: unknown): OpsFacets {
-  return OpsFacetsSchema.parse(value);
-}
+export const parseOpsFacets = (value: unknown): OpsFacets =>
+  OpsFacetsSchema.parse(value);

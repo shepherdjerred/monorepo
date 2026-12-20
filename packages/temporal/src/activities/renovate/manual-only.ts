@@ -31,6 +31,45 @@ const MANUAL_PACKAGES = new Set([
   "Homebrew/install",
 ]);
 
+const LIVE_CLUSTER_UPGRADE_PACKAGES = new Set([
+  "siderolabs/talos",
+  "siderolabs/kubelet",
+  "siderolabs/installer-liskov",
+  "siderolabs/installer-torvalds",
+  "ghcr.io/siderolabs/installer",
+  "kubernetes/kubernetes",
+]);
+
+export function platformVerificationReason(
+  lookupName: string,
+  target: Pick<RenovateTarget, "packageName" | "filePath">,
+): string | null {
+  if (
+    LIVE_CLUSTER_UPGRADE_PACKAGES.has(lookupName) ||
+    LIVE_CLUSTER_UPGRADE_PACKAGES.has(target.packageName)
+  ) {
+    return "Talos and Kubernetes require the coordinated live cluster upgrade procedure.";
+  }
+  if (
+    lookupName.startsWith("shepherdjerred/") &&
+    lookupName.endsWith("/prod")
+  ) {
+    return "First-party production promotion requires the owning release procedure.";
+  }
+  if (lookupName === "gpui-kit" || lookupName.startsWith("gpui-pre")) {
+    return "Scout Desktop GPUI needs a separate PR and the required Windows interaction check.";
+  }
+  if (
+    lookupName === "Microsoft.WindowsAppSDK" ||
+    lookupName === "Microsoft.Windows.SDK.BuildTools"
+  ) {
+    return "The Windows App SDK requires a native Windows build and packaging check.";
+  }
+  return target.filePath.startsWith(".github/workflows/")
+    ? "GitHub workflow changes require a publisher with workflow permissions."
+    : null;
+}
+
 export function manualOnlyReason(
   target: Pick<
     RenovateTarget,

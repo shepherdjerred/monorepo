@@ -2415,11 +2415,20 @@ download marks coverage partial and retains an unresolved prior observation as
 stale. This supplemental artifact check does not provide a Renovate release
 version or publish an update.
 
-`renovate-delta-enrichment` reads that queue every 30 minutes and fetches
-upstream evidence for exact version or digest ranges. Hub shows the resulting
-release-note summaries and marks partial or unavailable evidence. The
-Dependency Dashboard issue is no longer a tracking input. To exclude an
-update, add a scoped rule and a reason to `renovate.json`.
+`renovate-delta-enrichment` reads that queue every 30 minutes. Hub groups
+compatible options for the same dependency and installed version, then shows
+the highest version that passes the age and evidence checks. Manual upgrades
+qualify after those checks and carry a Manual label. The details show other
+targets and their status. Enrichment summarizes the selected range once and
+includes intervening releases. Hub marks partial or unavailable notes.
+
+The hosted Dependency Dashboard issue is independent of tracking. Before
+removing the Mend installation's access to this repository, verify a fresh
+production ranking, compare actionable updates with the hosted dashboard, and
+confirm the selected ranges and evidence in Hub. Read back GitHub repository
+access and run ranking and enrichment again after removal. Restore the repo
+grant if tracking regresses. Use the same `renovate.json` for first-party
+lookup and add a scoped rule and explanation when excluding a declaration.
 
 `renovate-bundle-dispatch` drains the same backlog as Woodpecker has room.
 Updates needing manually coordinated assets, checksums, or companion changes

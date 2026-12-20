@@ -56,7 +56,7 @@ export function bunLockOccurrence(
     : (lock.packages[`${name}/${packageName}`] ?? lock.packages[packageName]);
 }
 
-type Occurrence = {
+export type BunVersionOccurrence = {
   readonly filePath: string;
   readonly packageName: string;
   readonly lookupName: string;
@@ -68,7 +68,7 @@ const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/u;
 
 function declaredRange(
   lock: BunLock,
-  input: Occurrence,
+  input: BunVersionOccurrence,
   declaration: string,
 ): string | undefined {
   const catalogName = declaration.slice("catalog:".length);
@@ -94,40 +94,69 @@ function declaredRange(
     : undefined;
 }
 
-export function bunInstalledVersionResolver(
-  lockText: string,
-): (input: Occurrence) => string | null {
-  const lock = parseBunLock(lockText);
-  return (input) => {
-    const depType = DependencyTypeSchema.safeParse(input.depType);
-    if (!depType.success) return null;
-    const workspacePath = input.filePath.replace(/(?:^|\/)package\.json$/u, "");
-    if (workspacePath === input.filePath) return null;
-    const workspace = lock.workspaces[workspacePath];
-    const specs = workspace?.[depType.data];
-    const declaration = specs?.[input.packageName];
-    if (typeof declaration !== "string") return null;
-    const range = declaredRange(lock, input, declaration);
-    if (range === undefined) return null;
-
-    const resolution = bunLockOccurrence(
-      lock,
-      workspacePath,
-      input.packageName,
-    )?.[0];
-    const prefix = `${input.lookupName}@`;
-    if (typeof resolution !== "string" || !resolution.startsWith(prefix))
-      return null;
-    const version = resolution.slice(prefix.length);
-    return EXACT_VERSION.test(version) && Bun.semver.satisfies(version, range)
-      ? version
-      : null;
-  };
+function resolveBunDeclaration(
+  lock: BunLock,
+  workspacePath: string,
+  input: BunVersionOccurrence,
+  declaration: string,
+): string | null {
+  const range = declaredRange(lock, input, declaration);
+  if (range === undefined) return null;
+  const resolution = bunLockOccurrence(
+    lock,
+    workspacePath,
+    input.packageName,
+  )?.[0];
+  const prefix = `${input.lookupName}@`;
+  if (typeof resolution !== "string" || !resolution.startsWith(prefix))
+    return null;
+  const version = resolution.slice(prefix.length);
+  return EXACT_VERSION.test(version) && Bun.semver.satisfies(version, range)
+    ? version
+    : null;
 }
 
-export type BunInstalledVersionResolver = ReturnType<
-  typeof bunInstalledVersionResolver
->;
+export function resolveBunInstalledVersion(
+  lock: BunLock,
+  input: BunVersionOccurrence,
+): string | null {
+  const depType = DependencyTypeSchema.safeParse(input.depType);
+  if (!depType.success) return null;
+  const workspacePath = input.filePath.replace(/(?:^|\/)package\.json$/u, "");
+  if (workspacePath === input.filePath) return null;
+  const declaration =
+    lock.workspaces[workspacePath]?.[depType.data]?.[input.packageName];
+  return declaration === undefined
+    ? null
+    : resolveBunDeclaration(lock, workspacePath, input, declaration);
+}
+
+export function resolveBunCatalogVersion(
+  lock: BunLock,
+  input: BunVersionOccurrence,
+): string | null {
+  if (lock.catalog?.[input.packageName] !== input.currentValue) return null;
+  const versions = new Set<string | null>();
+  for (const [workspacePath, workspace] of Object.entries(lock.workspaces)) {
+    if (
+      bunWorkspaceDependencySpecs(workspace, input.packageName).includes(
+        "catalog:",
+      )
+    ) {
+      versions.add(
+        resolveBunDeclaration(lock, workspacePath, input, "catalog:"),
+      );
+    }
+  }
+  return versions.size === 1 ? (versions.values().next().value ?? null) : null;
+}
+
+export function bunInstalledVersionResolver(
+  lockText: string,
+): (input: BunVersionOccurrence) => string | null {
+  const lock = parseBunLock(lockText);
+  return (input) => resolveBunInstalledVersion(lock, input);
+}
 
 export function installedVersionFor(input: {
   readonly datasource?: string | undefined;
@@ -135,12 +164,12 @@ export function installedVersionFor(input: {
   readonly currentVersion: string | null;
   readonly lockedVersion?: string | null | undefined;
   readonly fixedVersion?: string | null | undefined;
-  readonly bunVersion: string | null | undefined;
+  readonly lockVersion: string | null | undefined;
 }): string | null {
-  const { currentVersion, currentValue, datasource, bunVersion } = input;
+  const { currentVersion, currentValue, datasource, lockVersion } = input;
   const resolved = input.lockedVersion ?? input.fixedVersion;
   if (resolved != null) return resolved;
-  if (bunVersion !== undefined) return bunVersion;
+  if (lockVersion !== undefined) return lockVersion;
   if (currentVersion === null || currentValue == null) return null;
   const value = currentValue.trim();
   // Bare Cargo and NuGet declarations can resolve to a newer version.

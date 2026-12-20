@@ -97,6 +97,112 @@ function inMemoryStore() {
   return { store: createS3RenovateDeltaStore({ client }), objects };
 }
 
+describe("Aggregate Renovate release range", () => {
+  test.each([true, false])(
+    "enriches one range with honest coverage (intermediate notes available: %s)",
+    async (hasIntermediateNotes) => {
+      const { store } = inMemoryStore();
+      const source = target("pkg", "packages/pkg/package.json");
+      const previous = candidate("minor", [source], true);
+      const latest = candidate(
+        "major",
+        [
+          {
+            ...source,
+            targetValue: "^2.0.0",
+            targetVersion: "2.0.0",
+          },
+        ],
+        true,
+      );
+      const manual = "Upgrade cluster in order.";
+      const blocked = candidate(
+        "newest",
+        [
+          {
+            ...source,
+            targetValue: "^3.0.0",
+            targetVersion: "3.0.0",
+          },
+        ],
+        true,
+      );
+      const snapshot = RenovateRankingSnapshotSchema.parse({
+        baseSha: "a".repeat(40),
+        scannedAt: NOW.toISOString(),
+        coverage: "complete",
+        warnings: [],
+        candidates: [
+          previous,
+          { ...latest, blockers: [manual], manualBlockers: [manual] },
+          { ...blocked, blockers: ["The target introduces an advisory."] },
+        ],
+      });
+      const prompts: string[] = [];
+      await expect(
+        runRenovateDeltaEnrichmentPipeline({
+          store,
+          isFlagEnabled: async () => true,
+          readRanking: async () => snapshot,
+          loadManifests: async () => EMPTY_REPO_MANIFESTS,
+          loadClusterSnapshot: async () => EMPTY_CLUSTER_SNAPSHOT,
+          now: () => NOW,
+          enableWebResearch: false,
+          github: {
+            releasesBetweenWithCoverage: async () => ({
+              complete: true,
+              releases: [
+                "3.0.0",
+                "2.0.0",
+                "1.4.0",
+                ...(hasIntermediateNotes ? ["1.3.0"] : []),
+              ].map((version) => ({
+                tagName: `v${version}`,
+                name: `Release ${version}`,
+                body: `Unique changes for ${version}.`,
+                url: `https://github.com/acme/pkg/releases/tag/v${version}`,
+                prerelease: false,
+                publishedAt: NOW.toISOString(),
+              })),
+            }),
+            compareCommits: async () => {
+              throw new Error(
+                "Complete release history should avoid comparisons",
+              );
+            },
+          },
+          generateLlmText: async (prompt) => {
+            prompts.push(prompt);
+            return JSON.stringify({
+              summary: "Includes all supported release changes.",
+              impactLevel: "low",
+              breakingChanges: [],
+              highlights: [],
+              repoRelevance: "Used by the parser.",
+            });
+          },
+        }),
+      ).resolves.toMatchObject({ totalCandidates: 1, synthesizedCount: 1 });
+      expect(prompts).toHaveLength(1);
+      if (hasIntermediateNotes) {
+        expect(prompts[0]).toContain("Unique changes for 1.3.0.");
+      } else {
+        expect(prompts[0]).not.toContain("Unique changes for 1.3.0.");
+      }
+      expect(prompts[0]).toContain("Unique changes for 1.4.0.");
+      expect(prompts[0]).toContain("Unique changes for 2.0.0.");
+      expect(prompts[0]).not.toContain("Unique changes for 3.0.0.");
+      const summaries = await readLatestRenovateEnrichment(snapshot, store);
+      expect(Object.keys(summaries)).toEqual(["major"]);
+      expect(summaries["major"]?.[0]).toMatchObject({
+        currentVersion: "1.2.0",
+        targetVersion: "2.0.0",
+        state: hasIntermediateNotes ? "complete" : "partial",
+      });
+    },
+  );
+});
+
 describe("Ranked Renovate summary enrichment", () => {
   test("prioritizes dispatch-ready groups, deduplicates matching ranges, and attaches only to the scanned snapshot", async () => {
     const { store, objects } = inMemoryStore();
@@ -269,6 +375,7 @@ describe("Range deduplication and web research stage", () => {
           evidenceUrls: [],
           bake: {
             state: "ready",
+            latestReleaseAt: "2026-10-21T00:00:00.000Z",
             eligibleAt: "2026-11-20T00:00:00.000Z",
             reason: "Aged.",
           },

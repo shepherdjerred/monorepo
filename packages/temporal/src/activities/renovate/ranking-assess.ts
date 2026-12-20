@@ -11,7 +11,7 @@ import {
   parseSemver,
 } from "#activities/ops/renovate-delta/semver-utils.ts";
 import { filterReleasesForComponent } from "#activities/ops/renovate-delta/tag-matching.ts";
-import { manualOnlyReason } from "./manual-only.ts";
+import { manualOnlyReason, platformVerificationReason } from "./manual-only.ts";
 import type { AdvisoryImpact } from "./ranking-advisories.ts";
 import { publicEvidenceUrl } from "./ranking-diagnostics.ts";
 import { candidateId, targetKey, type LookupTarget } from "./ranking-report.ts";
@@ -108,40 +108,6 @@ export function extractReleaseEvidence(
         return url === undefined ? [] : [url];
       }),
   };
-}
-
-function platformProof(entry: LookupTarget): string | null {
-  const { lookupName, target } = entry;
-  if (
-    [
-      "siderolabs/talos",
-      "siderolabs/kubelet",
-      "siderolabs/installer-liskov",
-      "siderolabs/installer-torvalds",
-      "ghcr.io/siderolabs/installer",
-      "kubernetes/kubernetes",
-    ].includes(lookupName)
-  ) {
-    return "Talos and Kubernetes require the coordinated live cluster upgrade procedure.";
-  }
-  if (
-    lookupName.startsWith("shepherdjerred/") &&
-    lookupName.endsWith("/prod")
-  ) {
-    return "First-party production promotion requires the owning release procedure.";
-  }
-  if (lookupName === "gpui-kit" || lookupName.startsWith("gpui-pre")) {
-    return "Scout Desktop GPUI needs a separate PR and the required Windows interaction check.";
-  }
-  if (
-    lookupName === "Microsoft.WindowsAppSDK" ||
-    lookupName === "Microsoft.Windows.SDK.BuildTools"
-  ) {
-    return "The Windows App SDK requires a native Windows build and packaging check.";
-  }
-  return target.filePath.startsWith(".github/workflows/")
-    ? "GitHub workflow changes require a publisher with workflow permissions."
-    : null;
 }
 
 function combinedBake(
@@ -290,17 +256,24 @@ function classifyGroup(input: {
     const impact = evidence.releases.get(entry);
     return impact === undefined ? [] : [impact];
   });
+  const manualBlockers = [
+    ...new Set(
+      entries.flatMap((entry) =>
+        [
+          manualOnlyReason(entry.target) ?? null,
+          platformVerificationReason(entry.lookupName, entry.target),
+        ].filter((message) => message !== null),
+      ),
+    ),
+  ];
   const blockers = [
     ...new Set([
-      ...entries.flatMap((entry) => {
-        const proof = platformProof(entry);
-        return [
-          entry.blocker,
-          manualOnlyReason(entry.target) ?? null,
-          proof,
-          advisoryBlocker(evidence.advisories.get(entry)),
-        ].filter((message) => message !== null);
-      }),
+      ...manualBlockers,
+      ...entries.flatMap((entry) =>
+        [entry.blocker, advisoryBlocker(evidence.advisories.get(entry))].filter(
+          (message) => message !== null,
+        ),
+      ),
       ...(groupTargetsConflict(targets)
         ? [
             "Renovate returned conflicting exact targets for a declaration in this group.",
@@ -373,6 +346,7 @@ function classifyGroup(input: {
     ].slice(0, 12),
     bake: combinedBake(entries),
     blockers,
+    ...(manualBlockers.length === 0 ? {} : { manualBlockers }),
   };
 }
 

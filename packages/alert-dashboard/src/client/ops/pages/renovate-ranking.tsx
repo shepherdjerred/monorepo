@@ -6,12 +6,8 @@ import {
   Chip,
   Field,
 } from "@shepherdjerred/console-ui";
-import type { RenovateFacet } from "@shepherdjerred/ops-model/facets.ts";
 import {
-  compareRankedRenovateUpdates,
   RENOVATE_MAX_SCAN_AGE_MS,
-  type RankedRenovateUpdate,
-  type RenovateDisposition,
   type RenovateRankedQueue,
   type RenovateScanAttempt,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
@@ -26,16 +22,20 @@ import {
   systemClock,
 } from "#shared/time";
 
-import { CandidateReleaseNotes } from "./renovate-drawer.tsx";
 import {
-  candidateEvidenceBucket,
   EVIDENCE_BUCKET_CHIP,
   EVIDENCE_FILTER_OPTIONS,
-  hasBreakingChanges,
-  hasPrimaryAnnouncement,
   type EvidenceBucket,
 } from "./renovate-evidence.ts";
 import { ExtLink } from "./renovate-helpers.tsx";
+import { RankingDetails } from "./renovate-ranking-details.tsx";
+import {
+  buildRankedRows,
+  STATUS,
+  versionRange,
+  type Enrichment,
+  type RankedRow,
+} from "./renovate-ranking-rows.ts";
 
 const URGENCY = { high: "High", medium: "Medium", low: "Low" };
 const EFFORT = {
@@ -51,58 +51,18 @@ const BAKE = {
   waiting: "Baking",
   unknown: "Age unverified",
 };
-const STATUS = {
-  ready: "Ready",
-  stale: "Waiting for scan",
-  baking: "Baking",
-  unverified: "Age unverified",
-  review: "Needs review",
-  optional: "Optional",
-  queued: "Queued",
-  blocked: "Blocked",
-  published: "PR open",
-  merged: "Merged",
-  closed: "PR closed",
-  landed: "On main",
-};
-
-type RankedRow = {
-  readonly candidate: RankedRenovateUpdate;
-  readonly disposition: RenovateDisposition | undefined;
-  readonly status: keyof typeof STATUS;
-  readonly evidence: EvidenceBucket;
-  readonly hasOfficialPost: boolean;
-  readonly hasBreaking: boolean;
-};
-
-function executionStatus(
-  candidate: RankedRenovateUpdate,
-  disposition: RenovateDisposition | undefined,
-  stale: boolean,
-): RankedRow["status"] {
-  if (disposition !== undefined) return disposition.status;
-  if (candidate.blockers.length > 0) return "blocked";
-  if (!candidate.needed) return "optional";
-  if (candidate.bake.state === "waiting") return "baking";
-  if (candidate.bake.state === "unknown") return "unverified";
-  if (
-    candidate.effort !== "xs" &&
-    candidate.effort !== "s" &&
-    candidate.effort !== "m"
-  ) {
-    return "review";
-  }
-  return stale ? "stale" : "ready";
-}
-
 const COLUMNS: readonly DataTableColumn<RankedRow>[] = [
   {
     key: "update",
     header: "Update",
-    render: ({ candidate }) => (
+    render: ({ group }) => (
       <div className="eng-pkg-cell">
-        <strong className="eng-pkg-name">{candidate.name}</strong>
-        <span className="eng-pkg-sub">{candidate.ecosystem}</span>
+        <strong className="eng-pkg-name">{group.name}</strong>
+        <span className="eng-pkg-sub">
+          {group.selected === undefined
+            ? "No verified upgrade"
+            : versionRange(group.selected.target)}
+        </span>
       </div>
     ),
   },
@@ -149,9 +109,12 @@ const COLUMNS: readonly DataTableColumn<RankedRow>[] = [
   {
     key: "execution",
     header: "Execution",
-    render: ({ status, disposition }) => (
+    render: ({ status, disposition, group }) => (
       <div className="eng-pill-row">
         <Chip>{STATUS[status]}</Chip>
+        {status !== "manual" && group.selected?.manual === true ? (
+          <Chip>Manual</Chip>
+        ) : null}
         {disposition?.prUrl === undefined ? null : (
           <ExtLink href={disposition.prUrl}>
             {`PR #${new URL(disposition.prUrl).pathname.split("/").at(-1) ?? ""}`}
@@ -161,81 +124,6 @@ const COLUMNS: readonly DataTableColumn<RankedRow>[] = [
     ),
   },
 ];
-
-type Enrichment = RenovateFacet["enrichmentByCandidate"];
-
-function RankingDetails({
-  candidate,
-  disposition,
-  enrichment,
-}: RankedRow & { readonly enrichment: Enrichment }): React.JSX.Element {
-  return (
-    <div className="eng-delta-drawer eng-renovate-assessment">
-      <div className="eng-delta-box">
-        <strong>Assessment</strong>
-        <p>{candidate.rationale}</p>
-        <p>{candidate.bake.reason}</p>
-        {disposition === undefined ? null : (
-          <p>
-            {disposition.reason}
-            {" · "}
-            <time dateTime={disposition.updatedAt}>
-              {formatInstant(disposition.updatedAt)}
-            </time>
-          </p>
-        )}
-        {candidate.blockers.length === 0 ? null : (
-          <ul>
-            {candidate.blockers.map((blocker) => (
-              <li key={blocker}>{blocker}</li>
-            ))}
-          </ul>
-        )}
-        {candidate.evidenceUrls.length === 0 ? null : (
-          <ul className="eng-renovate-evidence">
-            {[...new Set(candidate.evidenceUrls)].map((href) => {
-              const url = new URL(href);
-              return (
-                <li key={href}>
-                  <ExtLink href={href}>
-                    {url.hostname}
-                    {url.pathname}
-                  </ExtLink>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-      <div className="eng-delta-box">
-        <strong>Target changes</strong>
-        <ul>
-          {candidate.targets.map((target) => (
-            <li
-              key={`${target.filePath}:${target.packageName}:${target.targetValue}:${target.digest ?? ""}`}
-            >
-              <code className="eng-renovate-code">{target.filePath}</code>
-              {" · "}
-              {target.packageName}{" "}
-              <code className="eng-renovate-code">
-                {target.currentValue ?? "Unpinned"}
-              </code>
-              {" → "}
-              <code className="eng-renovate-code">{target.targetValue}</code>
-              {target.digest === null ? null : (
-                <>
-                  {" "}
-                  <code className="eng-renovate-code">{target.digest}</code>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <CandidateReleaseNotes entries={enrichment?.[candidate.id]} />
-    </div>
-  );
-}
 
 function ScanFailure({
   attempt,
@@ -319,33 +207,6 @@ function CoverageSummary({
   return <span className="eng-renovate-coverage">{parts.join(" · ")}</span>;
 }
 
-function buildRankedRows(
-  ranking: RenovateRankedQueue,
-  enrichment: Enrichment,
-  stale: boolean,
-): readonly RankedRow[] {
-  const { snapshot, dispositions } = ranking;
-  return snapshot.candidates
-    .map((candidate): RankedRow => {
-      const disposition = dispositions[candidate.id];
-      const entries = enrichment?.[candidate.id];
-      return {
-        candidate: {
-          ...candidate,
-          effort: disposition?.revisedEffort ?? candidate.effort,
-        },
-        disposition,
-        status: executionStatus(candidate, disposition, stale),
-        evidence: candidateEvidenceBucket(entries),
-        hasOfficialPost: hasPrimaryAnnouncement(entries),
-        hasBreaking: hasBreakingChanges(entries),
-      };
-    })
-    .sort((left, right) =>
-      compareRankedRenovateUpdates(left.candidate, right.candidate),
-    );
-}
-
 export function RenovateRanking({
   ranking,
   latestAttempt,
@@ -354,7 +215,7 @@ export function RenovateRanking({
 }: {
   readonly ranking: RenovateRankedQueue | undefined;
   readonly latestAttempt: RenovateScanAttempt | undefined;
-  readonly enrichment: Enrichment;
+  readonly enrichment: Enrichment | undefined;
   readonly expandedIds: readonly string[];
 }): React.JSX.Element {
   const [urgency, setUrgency] = useState("all");
@@ -374,18 +235,33 @@ export function RenovateRanking({
 
   const { snapshot } = ranking;
   const attempt = ranking.latestAttempt ?? latestAttempt;
+  const now = systemClock.now();
   const stale =
     durationMilliseconds(
       instantTextToEpochNanoseconds(
         InstantTextSchema.parse(snapshot.scannedAt),
       ),
-      systemClock.now().epochNanoseconds,
+      now.epochNanoseconds,
     ) > RENOVATE_MAX_SCAN_AGE_MS;
   const warnings = new Set([
     ...snapshot.warnings,
     ...(snapshot.lookupWarnings ?? []),
   ]);
-  const allRows = buildRankedRows(ranking, enrichment, stale);
+  const allRows = buildRankedRows(
+    ranking,
+    enrichment,
+    stale,
+    now.epochMilliseconds,
+  );
+  const expandedGroups = allRows
+    .filter(({ group }) =>
+      expandedIds.some(
+        (id) =>
+          id === group.id ||
+          group.alternatives.some(({ candidate }) => candidate.id === id),
+      ),
+    )
+    .map(({ group }) => group.id);
   const rows = allRows.filter(
     (row) =>
       (urgency === "all" || row.candidate.urgency === urgency) &&
@@ -423,7 +299,7 @@ export function RenovateRanking({
         {snapshot.renovateVersion === undefined ? null : (
           <span>Renovate {snapshot.renovateVersion}</span>
         )}
-        <span>{snapshot.candidates.length} tracked updates</span>
+        <span>{allRows.length} tracked updates</span>
         {enrichment === undefined ? null : <CoverageSummary rows={allRows} />}
         {stale ? (
           <strong>Stale scan · new PRs require a fresh scan</strong>
@@ -471,18 +347,22 @@ export function RenovateRanking({
         caption="Ranked dependency updates"
         hideCaption
         rows={rows}
-        rowKey={(row) => row.candidate.id}
-        rowLabel={(row) => row.candidate.name}
+        rowKey={(row) => row.group.id}
+        rowLabel={(row) => row.group.name}
         columns={COLUMNS}
         searchPlaceholder="Search package or file…"
-        searchText={({ candidate }) =>
-          `${candidate.name} ${candidate.ecosystem} ${candidate.targets.map((target) => `${target.packageName} ${target.filePath}`).join(" ")}`
+        searchText={({ group }) =>
+          `${group.name} ${group.ecosystem} ${group.alternatives.map(({ target }) => target.filePath).join(" ")}`
         }
         initialCap={20}
         renderExpanded={(row) => (
-          <RankingDetails {...row} enrichment={enrichment} />
+          <RankingDetails
+            {...row}
+            dispositions={ranking.dispositions}
+            stale={stale}
+          />
         )}
-        initialExpandedKeys={expandedIds}
+        initialExpandedKeys={expandedGroups}
         emptyMessage={
           snapshot.candidates.length === 0
             ? "No dependency updates in this assessment."

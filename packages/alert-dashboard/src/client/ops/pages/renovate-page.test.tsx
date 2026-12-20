@@ -65,7 +65,7 @@ describe("Renovate dependency page", () => {
 
     // Coverage summary in .eng-renovate-meta
     expect(html).toContain("Notes found (1)");
-    expect(html).toContain("Verified no notes (1)");
+    expect(html).toContain("Verified no notes (2)");
     expect(html).toContain("Digest-only (1)");
     expect(html).toContain("Partial (1)");
     expect(html).toContain("Pending (1)");
@@ -79,6 +79,38 @@ describe("Renovate dependency page", () => {
     // Evidence filter and options
     expect(html).toContain("Evidence");
     expect(html).toContain("Pending / Needs attention");
+  });
+
+  it("shows one verified range while keeping newer and older targets in its details", () => {
+    const fixture = requireFixtureFacet("renovate");
+    const ranking = fixture.ranking;
+    if (ranking === undefined) throw new Error("Missing ranking fixture");
+    const manual = "This upgrade requires manual verification.";
+    const data = {
+      ...fixture,
+      ranking: {
+        ...ranking,
+        snapshot: {
+          ...ranking.snapshot,
+          candidates: ranking.snapshot.candidates.map((candidate) =>
+            candidate.id === "Hono"
+              ? { ...candidate, blockers: [manual], manualBlockers: [manual] }
+              : candidate,
+          ),
+        },
+      },
+    };
+    const collapsed = renderPage("/renovate", data);
+    expect(collapsed).toContain("6 tracked updates");
+    expect(collapsed).toContain("4.12.18 → 4.13.0");
+    expect(collapsed).toContain(">Manual<");
+    expect(collapsed).not.toContain("4.12.18 → 5.0.0");
+    expect(collapsed).not.toContain("4.12.18 → 4.12.19");
+
+    const expanded = renderPage("/renovate?expand=Hono", data);
+    expect(expanded).toContain("4.12.18 → 5.0.0");
+    expect(expanded).toContain("4.12.18 → 4.12.19");
+    expect(expanded.match(/Hono v4\.13 release post/gu)).toHaveLength(1);
   });
 
   it("renders editorial release-note evidence, hero links, callout, and provenance", () => {
