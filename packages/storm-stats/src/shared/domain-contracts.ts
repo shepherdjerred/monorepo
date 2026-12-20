@@ -15,6 +15,7 @@ import {
   RwfMapSnapshotSchema,
   RwfMatchPlayerSchema,
   ServerHealthSnapshotSchema,
+  simulationSampleFields,
   ShopMarketSnapshotSchema,
   ShopMerchantSnapshotSchema,
   StargateNetworkSnapshotSchema,
@@ -350,6 +351,7 @@ export const ServerHealthSamplePointSchema = z.strictObject({
   entities: NonNegIntSchema,
   onlinePlayers: NonNegIntSchema,
   activeBots: NonNegIntSchema,
+  ...simulationSampleFields,
 });
 export type ServerHealthSamplePoint = z.infer<
   typeof ServerHealthSamplePointSchema

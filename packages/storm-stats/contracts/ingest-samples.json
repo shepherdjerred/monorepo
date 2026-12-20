@@ -287,9 +287,16 @@
             "entities": 900,
             "dayTime": 6000,
             "raining": true,
-            "thundering": false
+            "thundering": false,
+            "simulationDistance": 15,
+            "monsterCap": 200,
+            "animalCap": 50
           }
-        ]
+        ],
+        "simulationLevel": 5,
+        "simulationDistance": 15,
+        "monsterCap": 200,
+        "animalCap": 50
       },
       "economy": {
         "totalPlayerCrystals": 50000,

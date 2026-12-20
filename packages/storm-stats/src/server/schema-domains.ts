@@ -272,4 +272,8 @@ export type ServerHealthSampleRow = {
   readonly windmill_thundering: number;
   readonly moon_phase: number;
   readonly worlds_json: string;
+  readonly simulation_level: number | null;
+  readonly simulation_distance: number | null;
+  readonly monster_cap: number | null;
+  readonly animal_cap: number | null;
 };

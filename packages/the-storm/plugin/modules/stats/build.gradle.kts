@@ -21,6 +21,7 @@ dependencies {
   implementation(project(":mobs"))
   implementation(project(":discord"))
   implementation(project(":qol"))
+  implementation(project(":world"))
   compileOnly(libs.findLibrary("luckperms-api").get())
   compileOnly(libs.findLibrary("grim").get()) { isTransitive = false }
   testImplementation(libs.findLibrary("luckperms-api").get())

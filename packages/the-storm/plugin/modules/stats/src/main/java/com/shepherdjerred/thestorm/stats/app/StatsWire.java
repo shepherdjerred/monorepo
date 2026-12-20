@@ -267,19 +267,11 @@ public final class StatsWire {
       if (pingMs != null && pingMs < 0) {
         throw new IllegalArgumentException("bounce context ping must be non-negative");
       }
-      world = world.isBlank() ? "unknown" : bounded(world, MAX_LABEL_LENGTH);
-      clientVersion = optional(clientVersion, MAX_LABEL_LENGTH);
-      clientBrand = optional(clientBrand, MAX_LABEL_LENGTH);
-      lastTeleport = optional(lastTeleport, MAX_TELEPORT_LENGTH);
-      evidence = optional(evidence, MAX_EVIDENCE_LENGTH);
-    }
-
-    private static @Nullable String optional(@Nullable String value, int max) {
-      return value == null || value.isBlank() ? null : bounded(value, max);
-    }
-
-    private static String bounded(String value, int max) {
-      return value.length() <= max ? value : value.substring(0, max);
+      world = world.isBlank() ? "unknown" : WireText.bounded(world, MAX_LABEL_LENGTH);
+      clientVersion = WireText.optional(clientVersion, MAX_LABEL_LENGTH);
+      clientBrand = WireText.optional(clientBrand, MAX_LABEL_LENGTH);
+      lastTeleport = WireText.optional(lastTeleport, MAX_TELEPORT_LENGTH);
+      evidence = WireText.optional(evidence, MAX_EVIDENCE_LENGTH);
     }
   }
 
@@ -643,7 +635,10 @@ public final class StatsWire {
       int entities,
       long dayTime,
       boolean raining,
-      boolean thundering) {}
+      boolean thundering,
+      @Nullable Integer simulationDistance,
+      @Nullable Integer monsterCap,
+      @Nullable Integer animalCap) {}
 
   public record ServerHealthSnapshot(
       double tps1m,
@@ -660,7 +655,11 @@ public final class StatsWire {
       boolean windmillRaining,
       boolean windmillThundering,
       int moonPhase,
-      List<WorldHealthSnapshot> worlds) {
+      List<WorldHealthSnapshot> worlds,
+      @Nullable Integer simulationLevel,
+      @Nullable Integer simulationDistance,
+      @Nullable Integer monsterCap,
+      @Nullable Integer animalCap) {
     public ServerHealthSnapshot {
       worlds = List.copyOf(worlds);
     }

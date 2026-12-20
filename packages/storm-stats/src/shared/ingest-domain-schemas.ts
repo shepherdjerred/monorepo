@@ -249,6 +249,18 @@ export const TownSummarySnapshotSchema = z.strictObject({
 });
 export type TownSummarySnapshot = z.infer<typeof TownSummarySnapshotSchema>;
 
+const simulationCapFields = {
+  simulationDistance: z.number().int().nonnegative().nullish(),
+  monsterCap: z.number().int().nonnegative().nullish(),
+  animalCap: z.number().int().nonnegative().nullish(),
+};
+
+/** Level and caps recorded on a health sample. Key order is the ingest contract. */
+export const simulationSampleFields = {
+  simulationLevel: z.number().int().min(0).max(5).nullish(),
+  ...simulationCapFields,
+};
+
 export const WorldHealthSnapshotSchema = z.strictObject({
   world: z.string().min(1).max(64),
   players: NonNegIntSchema,
@@ -257,6 +269,7 @@ export const WorldHealthSnapshotSchema = z.strictObject({
   dayTime: NonNegIntSchema,
   raining: z.boolean(),
   thundering: z.boolean(),
+  ...simulationCapFields,
 });
 export type WorldHealthSnapshot = z.infer<typeof WorldHealthSnapshotSchema>;
 
@@ -276,6 +289,7 @@ export const ServerHealthSnapshotSchema = z.strictObject({
   windmillThundering: z.boolean(),
   moonPhase: z.number().int().min(0).max(7),
   worlds: z.array(WorldHealthSnapshotSchema).max(64),
+  ...simulationSampleFields,
 });
 export type ServerHealthSnapshot = z.infer<typeof ServerHealthSnapshotSchema>;
 

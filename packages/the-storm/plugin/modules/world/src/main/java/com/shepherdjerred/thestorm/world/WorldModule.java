@@ -6,10 +6,13 @@ import com.shepherdjerred.thestorm.world.adapter.livemap.LiveMapBorders;
 import com.shepherdjerred.thestorm.world.adapter.paper.AmbientBarks;
 import com.shepherdjerred.thestorm.world.adapter.paper.EmptyServerArrival;
 import com.shepherdjerred.thestorm.world.adapter.paper.NetherReturns;
+import com.shepherdjerred.thestorm.world.adapter.paper.SimulationLoad;
 import com.shepherdjerred.thestorm.world.adapter.paper.WindmillMerchant;
 import com.shepherdjerred.thestorm.world.adapter.paper.WorldPaper;
 import com.shepherdjerred.thestorm.world.adapter.remote.FlagsMerchantGate;
+import com.shepherdjerred.thestorm.world.adapter.remote.FlagsSimulationGate;
 import com.shepherdjerred.thestorm.world.app.MerchantGate;
+import com.shepherdjerred.thestorm.world.app.SimulationState;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
 import com.shepherdjerred.thestorm.world.domain.BorderOutline;
 import com.shepherdjerred.thestorm.world.domain.WorldConfig;
@@ -23,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 public final class WorldModule implements StormModule {
 
   private @Nullable FlagsMerchantGate merchantGate;
+  private @Nullable SimulationLoad simulation;
   private @Nullable LiveMapBorders borders;
 
   @Override
@@ -66,6 +70,15 @@ public final class WorldModule implements StormModule {
     }
     var base = System.getenv("FLAGS_URL");
     var deployment = System.getenv("FLAGS_DEPLOYMENT");
+    FlagsSimulationGate simulationGate = null;
+    if (base != null && !base.isBlank() && deployment != null && !deployment.isBlank()) {
+      simulationGate = new FlagsSimulationGate(URI.create(base), deployment);
+    }
+    simulation =
+        new SimulationLoad(
+            context.plugin().getServer(), context.scheduler(), simulationGate, context.time());
+    simulation.start();
+    context.services().provide(SimulationState.class, simulation);
     // The Nether return world lives in vanilla player data, which the account reset erases.
     context.database().migrate(id(), WorldModule.class.getClassLoader());
     context
@@ -117,6 +130,10 @@ public final class WorldModule implements StormModule {
     if (merchantGate != null) {
       merchantGate.close();
       merchantGate = null;
+    }
+    if (simulation != null) {
+      simulation.close();
+      simulation = null;
     }
   }
 }

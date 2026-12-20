@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.stats.app;
 
 import java.time.Instant;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Server health read on the main thread for the metrics endpoint: tick rate and times over the last
@@ -20,7 +21,11 @@ public record LiveGauges(
     int botsOnline,
     int playersMax,
     int pingMaxMs,
-    Map<String, WorldLoad> worlds) {
+    Map<String, WorldLoad> worlds,
+    @Nullable Integer simulationLevel,
+    @Nullable Integer simulationDistance,
+    @Nullable Integer monsterCap,
+    @Nullable Integer animalCap) {
 
   public LiveGauges {
     worlds = Map.copyOf(worlds);

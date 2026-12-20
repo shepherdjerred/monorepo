@@ -122,6 +122,99 @@ export function ServerTpsMsptChart({
   );
 }
 
+const SIMULATION_MIN = 10;
+const SIMULATION_MAX = 15;
+
+const SIMULATION_SERIES: readonly LineSeriesConfig[] = [
+  {
+    key: "simulationDistance",
+    label: "Simulation distance",
+    color: SERIES_PRIMARY,
+    axis: "left",
+    step: true,
+    getValue: (point) => point.simulationDistance ?? SIMULATION_MIN,
+  },
+];
+
+export function SimulationDistanceChart({
+  points,
+}: {
+  readonly points: readonly ServerHealthSamplePoint[];
+}) {
+  const governed = points.filter((point) => point.simulationDistance != null);
+
+  return (
+    <HealthLineChartFrame
+      points={governed}
+      caption="Survival simulation distance (10 vanilla – 15 today). The readout names the level and both caps."
+      emptyMessage="No simulation samples recorded in this window."
+      series={SIMULATION_SERIES}
+      leftMin={SIMULATION_MIN}
+      leftMax={SIMULATION_MAX}
+      rightMax={SIMULATION_MAX}
+      formatLeftTick={(ratio) => {
+        const value =
+          SIMULATION_MIN + (SIMULATION_MAX - SIMULATION_MIN) * ratio;
+        return Number.isInteger(value)
+          ? formatInt(value)
+          : formatDecimal(value, 1);
+      }}
+      formatRightTick={() => ""}
+      renderReadout={(point) => (
+        <>
+          <strong>{formatDateTime(point.capturedAt)}</strong>
+          <span>
+            Level <strong>{point.simulationLevel ?? "—"}</strong> · distance{" "}
+            <strong>{point.simulationDistance}</strong> · monsters{" "}
+            <strong>{point.monsterCap ?? "—"}</strong> · animals{" "}
+            <strong>{point.animalCap ?? "—"}</strong>
+          </span>
+        </>
+      )}
+      renderTable={(recentSlice) => (
+        <ResponsiveTable caption="Simulation sample history" compact>
+          <thead>
+            <tr>
+              <th scope="col">Captured</th>
+              <th scope="col" className="num-col">
+                Level
+              </th>
+              <th scope="col" className="num-col">
+                Distance
+              </th>
+              <th scope="col" className="num-col">
+                Monsters
+              </th>
+              <th scope="col" className="num-col">
+                Animals
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {recentSlice.map((row) => (
+              <tr key={row.capturedAt}>
+                <th scope="row">{formatDateTime(row.capturedAt)}</th>
+                <td data-label="Level" className="num-col">
+                  {row.simulationLevel ?? "—"}
+                </td>
+                <td data-label="Distance" className="num-col">
+                  {row.simulationDistance ?? "—"}
+                </td>
+                <td data-label="Monsters" className="num-col">
+                  {row.monsterCap ?? "—"}
+                </td>
+                <td data-label="Animals" className="num-col">
+                  {row.animalCap ?? "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </ResponsiveTable>
+      )}
+    />
+  );
+}
+
 const RESOURCES_SERIES: readonly LineSeriesConfig[] = [
   {
     key: "loadedChunks",

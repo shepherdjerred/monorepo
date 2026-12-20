@@ -85,6 +85,27 @@ public final class PrometheusText {
       worldSamples("thestorm_world_loaded_chunks", worlds, LiveGauges.WorldLoad::loadedChunks);
       header("thestorm_world_entities", "gauge", "Entities per world.");
       worldSamples("thestorm_world_entities", worlds, LiveGauges.WorldLoad::entities);
+      if (gauges.simulationLevel() != null
+          && gauges.simulationDistance() != null
+          && gauges.monsterCap() != null
+          && gauges.animalCap() != null) {
+        gauge(
+            "thestorm_simulation_level",
+            "Survival governor level, 0 vanilla through 5 today's ceilings.",
+            gauges.simulationLevel().intValue());
+        gauge(
+            "thestorm_simulation_distance",
+            "Simulation distance the governor is applying to survival worlds.",
+            gauges.simulationDistance().intValue());
+        gauge(
+            "thestorm_monster_spawn_limit",
+            "Per-player monster cap the governor is applying.",
+            gauges.monsterCap().intValue());
+        gauge(
+            "thestorm_animal_spawn_limit",
+            "Per-player animal cap the governor is applying.",
+            gauges.animalCap().intValue());
+      }
     }
 
     private void worldSamples(

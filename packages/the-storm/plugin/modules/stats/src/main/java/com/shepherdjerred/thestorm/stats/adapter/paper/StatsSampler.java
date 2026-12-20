@@ -82,7 +82,7 @@ public final class StatsSampler {
     this.healthSampler =
         context.healthSampler() != null
             ? context.healthSampler()
-            : new ServerHealthSampler(server, ports, () -> 0);
+            : new ServerHealthSampler(server, ports, () -> 0, java.util.Optional::empty);
     this.time = time;
     this.logger = logger;
   }

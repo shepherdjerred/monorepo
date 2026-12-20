@@ -254,7 +254,7 @@ public final class StatsModule implements StormModule {
             context.logger());
     var signalListener = new StatsSignalListener(server, service, ports, context.logger());
     signalListener.subscribeAll();
-    var healthSampler = new ServerHealthSampler(server, ports, signalListener::activeRwfMatches);
+    var healthSampler = ServerHealthSampler.of(server, ports, signalListener, context.services());
     var sampler =
         new StatsSampler(
             new StatsSampler.Context(server, service, ports, stateReader, assembler, healthSampler),

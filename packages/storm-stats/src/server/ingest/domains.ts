@@ -199,8 +199,9 @@ export function applyServerHealthSample(
       captured_at, tps_1m, tps_5m, tps_15m, mspt_avg, mspt_p95, mspt_max,
       heap_used_mb, heap_max_mb, loaded_chunks, entities, online_players,
       active_bots, active_rwf_matches, active_arena_runs,
-      windmill_raining, windmill_thundering, moon_phase, worlds_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      windmill_raining, windmill_thundering, moon_phase, worlds_json,
+      simulation_level, simulation_distance, monster_cap, animal_cap
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     capturedAt,
     health.tps1m,
@@ -221,6 +222,10 @@ export function applyServerHealthSample(
     health.windmillThundering ? 1 : 0,
     health.moonPhase,
     JSON.stringify(health.worlds),
+    health.simulationLevel ?? null,
+    health.simulationDistance ?? null,
+    health.monsterCap ?? null,
+    health.animalCap ?? null,
   );
 
   const maxRow = db

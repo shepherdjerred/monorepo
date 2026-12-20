@@ -40,6 +40,10 @@ function rowToSamplePoint(row: ServerHealthSampleRow): ServerHealthSamplePoint {
     entities: row.entities,
     onlinePlayers: row.online_players,
     activeBots: row.active_bots,
+    simulationLevel: row.simulation_level,
+    simulationDistance: row.simulation_distance,
+    monsterCap: row.monster_cap,
+    animalCap: row.animal_cap,
   };
 }
 
@@ -61,6 +65,10 @@ function rowToHealthDetail(row: ServerHealthSampleRow): ServerHealthDetail {
     windmillThundering: row.windmill_thundering === 1,
     moonPhase: row.moon_phase,
     worlds: parseWorldHealthArrayJson(row.worlds_json),
+    simulationLevel: row.simulation_level,
+    simulationDistance: row.simulation_distance,
+    monsterCap: row.monster_cap,
+    animalCap: row.animal_cap,
   };
 }
 

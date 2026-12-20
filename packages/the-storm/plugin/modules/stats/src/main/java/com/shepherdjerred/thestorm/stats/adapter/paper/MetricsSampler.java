@@ -67,7 +67,11 @@ public final class MetricsSampler {
             snapshot.activeBots(),
             server.getMaxPlayers(),
             pingMax,
-            worlds));
+            worlds,
+            snapshot.simulationLevel(),
+            snapshot.simulationDistance(),
+            snapshot.monsterCap(),
+            snapshot.animalCap()));
   }
 
   /** The latest sample, or null before the first. Any thread. */

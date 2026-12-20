@@ -641,7 +641,11 @@
     "windmillRaining",
     "windmillThundering",
     "moonPhase",
-    "worlds"
+    "worlds",
+    "simulationLevel",
+    "simulationDistance",
+    "monsterCap",
+    "animalCap"
   ],
   "worldHealthFields": [
     "world",
@@ -650,7 +654,10 @@
     "entities",
     "dayTime",
     "raining",
-    "thundering"
+    "thundering",
+    "simulationDistance",
+    "monsterCap",
+    "animalCap"
   ],
   "economySummaryFields": [
     "totalPlayerCrystals",
