@@ -2279,7 +2279,6 @@
     "scripts/checks/check-ai-architecture.ts": 474,
     "scripts/checks/check-analytics-sites.ts": 445,
     "scripts/checks/ci/check-ci-env.ts": 440,
-    "scripts/checks/compliance-check.ts": 445,
     "scripts/checks/dockerfile-workspace-copies.ts": 466,
     "scripts/checks/platform-conventions/gates-core.ts": 475,
     "scripts/checks/platform-conventions/gates-infra.ts": 440,

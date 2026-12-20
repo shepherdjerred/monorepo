@@ -4,10 +4,8 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import {
-  findComplianceErrors,
-  invokesAmbiguousTypeScriptCompiler,
-} from "./compliance-check.ts";
+import { findComplianceErrors } from "./compliance-check.ts";
+import { invokesAmbiguousTypeScriptCompiler } from "./compliance/typescript-toolchain.ts";
 import { collectLintTargetErrors } from "./compliance-required-scripts.ts";
 import { isNoopScript } from "../misc/migration-core.ts";
 import type { TestManifest } from "../ci/test-manifest-schema.ts";
