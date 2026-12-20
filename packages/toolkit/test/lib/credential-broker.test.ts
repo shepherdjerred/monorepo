@@ -25,6 +25,7 @@ import {
 } from "#lib/spawn-forwarding.ts";
 import { findSecrets } from "#test/support/secret-scan.ts";
 import {
+  brokeredTalosEnvironment,
   hasExplicitTalosconfig,
   isCredentialFreeTalosctl,
   refusalFor,
@@ -446,6 +447,27 @@ describe("talosctl", () => {
       true,
     );
     expect(hasExplicitTalosconfig(["health"], {})).toBe(false);
+  });
+
+  test("the brokered Talos child preserves proxy settings and excludes the resolved endpoint", () => {
+    expect(
+      brokeredTalosEnvironment({
+        HTTPS_PROXY: "http://proxy.example:8080",
+        NO_PROXY: "localhost,.tailnet-1a49.ts.net",
+        no_proxy: "127.0.0.1,100.102.88.88",
+      }),
+    ).toEqual({
+      HTTPS_PROXY: "http://proxy.example:8080",
+      NO_PROXY: "localhost,.tailnet-1a49.ts.net,100.102.88.88",
+      no_proxy: "127.0.0.1,100.102.88.88",
+    });
+  });
+
+  test("adding an uppercase exclusion does not shadow the lowercase list", () => {
+    expect(brokeredTalosEnvironment({ no_proxy: "localhost" })).toEqual({
+      NO_PROXY: "localhost,100.102.88.88",
+      no_proxy: "localhost,100.102.88.88",
+    });
   });
 
   test("builds a single-context talosconfig", () => {

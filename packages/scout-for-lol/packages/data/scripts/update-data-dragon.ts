@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import nodePath from "node:path";
 import { z } from "zod";
 import { first } from "remeda";
 import { $ } from "bun";
@@ -40,15 +41,21 @@ import {
   type PatchChangeset,
 } from "#src/data-dragon/patch-notes.ts";
 
-const ASSETS_DIR = `${import.meta.dir}/../src/data-dragon/assets`;
+const ASSETS_DIR = nodePath.resolve(
+  import.meta.dir,
+  "../src/data-dragon/assets",
+);
 const IMG_DIR = `${ASSETS_DIR}/img`;
-// scout-for-lol/packages/data/scripts → scout-for-lol/packages/frontend/...
-const CHANGELOG_FILE = `${import.meta.dir}/../../frontend/src/data/changelog.tsx`;
+// oxfmt rejects paths containing parent-directory segments.
+export const CHANGELOG_FILE = nodePath.resolve(
+  import.meta.dir,
+  "../../frontend/src/data/changelog.tsx",
+);
 // Structured patch changeset consumed by Explore (bundled asset).
-const PATCH_NOTES_ASSET = `${ASSETS_DIR}/patch-notes.json`;
-const PATCH_NOTES_HISTORY_ASSET = `${ASSETS_DIR}/patch-notes-history.json`;
+export const PATCH_NOTES_ASSET = `${ASSETS_DIR}/patch-notes.json`;
+export const PATCH_NOTES_HISTORY_ASSET = `${ASSETS_DIR}/patch-notes-history.json`;
 // scout-for-lol/packages/data/scripts → monorepo root (for resolving oxfmt).
-const MONOREPO_ROOT = `${import.meta.dir}/../../../../..`;
+const MONOREPO_ROOT = nodePath.resolve(import.meta.dir, "../../../../..");
 const BASE_URL = "https://ddragon.leagueoflegends.com";
 const BYTES_PER_MIB = 1024 * 1024;
 const MAX_LOADING_SCREEN_IMAGE_BYTES = 1 * BYTES_PER_MIB;

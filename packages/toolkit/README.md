@@ -923,6 +923,8 @@ anonymous pipe; nothing is written to disk. It refuses `config`, `kubeconfig`,
 `gen`, and `cluster`, which write talosconfigs, kubeconfigs, or secrets. An
 explicit `--talosconfig` or `TALOSCONFIG` runs talosctl unchanged without
 brokered credentials. `--help` and `version --client` need no credentials.
+The brokered command adds the control plane's Tailscale IP to the child's
+proxy exclusions because gRPC dials the resolved address.
 
 `turbo` (invoked either as `toolkit turbo â€¦` or as a multi-call `turbo` /
 `turbo.exe` shim through `TURBO_BINARY_PATH`) resolves `TURBO_TOKEN` and

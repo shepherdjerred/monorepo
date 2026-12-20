@@ -7,6 +7,7 @@ import {
 } from "@temporalio/client";
 import { defineSearchAttributeKey } from "@temporalio/common";
 import { Context } from "@temporalio/activity";
+import { temporal } from "@temporalio/proto";
 import { createTemporalReadClient } from "#client";
 import {
   withScheduleReads,
@@ -88,6 +89,74 @@ const SCHEDULED_START_TIME = defineSearchAttributeKey(
   "DATETIME",
 );
 const SCHEDULE_AUDIT_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+const MAX_HISTORICAL_RUNS = 8;
+
+type ScheduleRunDescription = {
+  runId: string;
+  raw: { workflowExecutionInfo?: { firstRunId?: string | null } | null };
+  status: { name: WorkflowExecutionStatusName };
+  closeTime?: Date;
+};
+
+function summarizeRun(description: ScheduleRunDescription) {
+  return {
+    status: description.status.name,
+    ...(description.closeTime === undefined
+      ? {}
+      : { closedAt: description.closeTime.toISOString() }),
+  };
+}
+
+export async function readScheduledExecution(
+  workflowId: string,
+  firstExecutionRunId: string,
+  describe: (runId?: string) => Promise<ScheduleRunDescription>,
+  closeEvent: (
+    runId: string,
+  ) => Promise<temporal.api.history.v1.IHistoryEvent | undefined>,
+): ReturnType<ScheduleHealthReader["describeExecution"]> {
+  try {
+    const belongsToAction = (description: ScheduleRunDescription) =>
+      description.runId === firstExecutionRunId ||
+      description.raw.workflowExecutionInfo?.firstRunId === firstExecutionRunId;
+    const latest = await describe();
+    if (belongsToAction(latest)) return summarizeRun(latest);
+
+    // A reused workflow ID points to a different action. Follow only explicit
+    // retry and Continue-As-New links starting from the scheduled run.
+    const visited = new Set<string>();
+    let runId = firstExecutionRunId;
+    while (visited.size < MAX_HISTORICAL_RUNS) {
+      if (visited.has(runId)) {
+        throw new Error(
+          `Temporal schedule execution ${workflowId} contains a run chain cycle`,
+        );
+      }
+      visited.add(runId);
+      const description = await describe(runId);
+      if (description.runId !== runId || !belongsToAction(description))
+        return { status: "UNKNOWN" };
+      if (description.status.name === "RUNNING")
+        return summarizeRun(description);
+
+      const close = await closeEvent(runId);
+      if (close === undefined) return { status: "UNKNOWN" };
+      const nextRunId =
+        close.workflowExecutionContinuedAsNewEventAttributes
+          ?.newExecutionRunId ??
+        close.workflowExecutionFailedEventAttributes?.newExecutionRunId ??
+        close.workflowExecutionTimedOutEventAttributes?.newExecutionRunId ??
+        close.workflowExecutionCompletedEventAttributes?.newExecutionRunId;
+      if (nextRunId == null || nextRunId === "")
+        return summarizeRun(description);
+      runId = nextRunId;
+    }
+    return { status: "UNKNOWN" };
+  } catch (error: unknown) {
+    if (error instanceof WorkflowNotFoundError) return { status: "MISSING" };
+    throw error;
+  }
+}
 
 export async function listCompletedScheduleActions(
   list: (options: {
@@ -138,34 +207,24 @@ export function scheduleHealthReader(client: Client): ScheduleHealthReader {
       ),
     list: () => client.schedule.list(),
     describeSchedule: (id) => client.schedule.getHandle(id).describe(),
-    async describeExecution(workflowId, firstExecutionRunId) {
-      try {
-        // Schedule actions have distinct workflow IDs. Omitting runId reads the
-        // latest retry/continue-as-new run, rather than the first failed run.
-        const description = await client.workflow
-          .getHandle(workflowId)
-          .describe();
-        if (
-          description.runId !== firstExecutionRunId &&
-          description.raw.workflowExecutionInfo?.firstRunId !==
-            firstExecutionRunId
-        ) {
-          throw new Error(
-            `Schedule execution ${workflowId} no longer belongs to its original run chain`,
-          );
-        }
-        return {
-          status: description.status.name,
-          ...(description.closeTime === undefined
-            ? {}
-            : { closedAt: description.closeTime.toISOString() }),
-        };
-      } catch (error: unknown) {
-        if (error instanceof WorkflowNotFoundError)
-          return { status: "MISSING" };
-        throw error;
-      }
-    },
+    describeExecution: (workflowId, firstExecutionRunId) =>
+      readScheduledExecution(
+        workflowId,
+        firstExecutionRunId,
+        (runId) => client.workflow.getHandle(workflowId, runId).describe(),
+        async (runId) => {
+          const response =
+            await client.workflowService.getWorkflowExecutionHistory({
+              namespace: client.options.namespace,
+              execution: { workflowId, runId },
+              historyEventFilterType:
+                temporal.api.enums.v1.HistoryEventFilterType
+                  .HISTORY_EVENT_FILTER_TYPE_CLOSE_EVENT,
+              waitNewEvent: false,
+            });
+          return response.history?.events?.[0];
+        },
+      ),
     listCompletedActions: (since, firstForSchedule) =>
       listCompletedScheduleActions(
         (options) => client.workflow.list(options),
@@ -264,12 +323,24 @@ async function inspectScheduleHealthInScope(
           },
         ),
       );
-      const describedIds = new Set(actions.map((action) => action.workflowId));
+      const recentRuns = new Set(
+        actions.map((action) =>
+          JSON.stringify([action.workflowId, action.firstExecutionRunId]),
+        ),
+      );
       // Running actions can outlive the recent-action ring. Describe these
       // separately without inventing a scheduledAt ordering for them.
       const olderRunning = await Promise.all(
         description.info.runningActions
-          .filter((action) => !describedIds.has(action.workflow.workflowId))
+          .filter(
+            ({ workflow }) =>
+              !recentRuns.has(
+                JSON.stringify([
+                  workflow.workflowId,
+                  workflow.firstExecutionRunId,
+                ]),
+              ),
+          )
           .map((action) =>
             describeExecution(
               action.workflow.workflowId,

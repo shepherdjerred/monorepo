@@ -13,6 +13,7 @@ import { spawnForwardingSignals } from "#lib/spawn-forwarding.ts";
  */
 
 export const TALOS_ENDPOINT = "torvalds.tailnet-1a49.ts.net";
+const TALOS_ENDPOINT_IP = "100.102.88.88";
 
 /** Subcommands that write a talosconfig, kubeconfig, or secrets to disk. */
 const REFUSED_SUBCOMMANDS = new Map([
@@ -109,6 +110,28 @@ export function talosconfigDocument(material: {
   ].join("\n");
 }
 
+function excludeTalosEndpoint(value: string): string {
+  if (value === "") return TALOS_ENDPOINT_IP;
+  if (value.split(",").some((entry) => entry.trim() === TALOS_ENDPOINT_IP)) {
+    return value;
+  }
+  return `${value},${TALOS_ENDPOINT_IP}`;
+}
+
+export function brokeredTalosEnvironment(
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string | undefined> {
+  // gRPC evaluates proxy exclusions against the resolved address. The
+  // tailnet DNS suffix alone does not exclude the Talos control plane.
+  const upper = env["NO_PROXY"] ?? "";
+  const lower = env["no_proxy"] ?? "";
+  return {
+    ...env,
+    NO_PROXY: excludeTalosEndpoint(upper === "" ? lower : upper),
+    no_proxy: excludeTalosEndpoint(lower === "" ? upper : lower),
+  };
+}
+
 export async function runTalosctl(
   args: readonly string[],
   deps?: CredentialDeps,
@@ -146,6 +169,6 @@ export async function runTalosctl(
   });
   return spawnForwardingSignals(
     [executable, "--talosconfig", "/dev/fd/3", ...args],
-    { env, extraFiles: [document] },
+    { env: brokeredTalosEnvironment(env), extraFiles: [document] },
   );
 }

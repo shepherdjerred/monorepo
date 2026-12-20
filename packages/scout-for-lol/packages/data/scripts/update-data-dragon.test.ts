@@ -1,15 +1,39 @@
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   assertSnapshotUpdateSucceeded,
+  CHANGELOG_FILE,
   classicCatalogEntryFromCDragon,
   getCDragonCenteredSplashUrl,
   getCDragonAugmentNamesUrl,
   getCommunityDragonVersion,
   mergeClassicChampionEntries,
+  PATCH_NOTES_ASSET,
+  PATCH_NOTES_HISTORY_ASSET,
   resolveCDragonAssetUrl,
   validateClassicMetadata,
 } from "./update-data-dragon.ts";
 import { ChampionListSchema } from "./update-data-dragon-schemas.ts";
+
+describe("Data Dragon formatter paths", () => {
+  test("the changelog path is normalized for the data-only fallback", () => {
+    expect(CHANGELOG_FILE).toBe(
+      path.resolve(import.meta.dir, "../../frontend/src/data/changelog.tsx"),
+    );
+  });
+
+  test("the patch changeset paths are normalized when analysis succeeds", () => {
+    const assetsDir = path.resolve(
+      import.meta.dir,
+      "../src/data-dragon/assets",
+    );
+
+    expect(PATCH_NOTES_ASSET).toBe(path.resolve(assetsDir, "patch-notes.json"));
+    expect(PATCH_NOTES_HISTORY_ASSET).toBe(
+      path.resolve(assetsDir, "patch-notes-history.json"),
+    );
+  });
+});
 
 describe("resolveCDragonAssetUrl", () => {
   test("pins recorded augment names to the English client catalog", () => {
