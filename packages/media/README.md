@@ -2585,6 +2585,9 @@ account token. The operator listener binds to pod loopback. Use an existing
 Kubernetes identity allowed to forward Media pods and mint a token for the
 `media-operator` service account.
 
+The cluster platform chart owns the TokenReview grant for Media's API service
+account. The Media workload chart owns the service accounts and API pod.
+
 ```bash
 kubectl -n media port-forward deployment/media-media-api 17353:7353
 ```

@@ -3472,7 +3472,7 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "streambot/prod/9",
+      "recipeRevisionId": "streambot/prod/10",
       "configurationRevisionId": "streambot/prod/1"
     },
     {
@@ -3915,7 +3915,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/39"
+      "configurationRevisionId": "argocd/prod/40"
     },
     {
       "id": "tofu-anthropic/prod",

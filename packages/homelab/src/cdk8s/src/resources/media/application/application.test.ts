@@ -423,26 +423,9 @@ test("limits Media operator authentication to a credential mounted only in the A
     { name: "media-api", automountServiceAccountToken: false },
     { name: "media-operator", automountServiceAccountToken: false },
   ]);
-  expect(
-    manifests
-      .filter(({ kind }) => kind === "ClusterRole")
-      .map(({ rules }) => rules),
-  ).toEqual([
-    [
-      {
-        apiGroups: ["authentication.k8s.io"],
-        resources: ["tokenreviews"],
-        verbs: ["create"],
-      },
-    ],
-  ]);
-  expect(
-    manifests
-      .filter(({ kind }) => kind === "ClusterRoleBinding")
-      .map(({ subjects }) => subjects),
-  ).toEqual([
-    [{ kind: "ServiceAccount", name: "media-api", namespace: "media" }],
-  ]);
+  expect(manifests.some(({ kind }) => kind.startsWith("ClusterRole"))).toBe(
+    false,
+  );
   const api = manifests.find(
     ({ kind, metadata }) =>
       kind === "Deployment" && metadata.name === "media-media-api",

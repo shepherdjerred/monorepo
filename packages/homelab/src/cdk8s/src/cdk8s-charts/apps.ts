@@ -47,6 +47,7 @@ import { createGrafanaDbApp } from "@shepherdjerred/homelab/cdk8s/src/resources/
 import { createDeliveryDataApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/delivery-data.ts";
 import { createTemporalDataApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/temporal-data.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
+import { createMediaTokenReviewGrant } from "@shepherdjerred/homelab/cdk8s/src/resources/media/application/operator-auth.ts";
 import { createS3StaticSitesApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/s3-static-sites.ts";
 import { createKueueApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/kueue.ts";
 import { createKueueConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/kueue-config.ts";
@@ -139,6 +140,7 @@ export async function createAppsChart(app: App) {
   createKueueConfig(chart);
   createCpuPowerCapGuard(chart);
   createCoreDnsCorefile(chart);
+  createMediaTokenReviewGrant(chart);
   createCiRamPool(chart);
   createVeleroApp(chart);
   createPostgresOperatorApp(chart);
