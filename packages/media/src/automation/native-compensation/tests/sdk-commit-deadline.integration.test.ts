@@ -8,6 +8,7 @@ import {
 } from "#automation/native-compensation/fixtures/test-harness.ts";
 import { compensationInvocation } from "#automation/native-compensation/execution.ts";
 import { executeNativeCompensation } from "#automation/native-compensation/execute.ts";
+import { testCompensationExecution } from "#automation/native-compensation/test-fixture.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { publicationReferences } from "#automation/publication-proof/participants.ts";
 import { inspectPublicationRecords } from "#filesystem/publication-proof/records.ts";
@@ -16,6 +17,37 @@ import type { NativeCompensationExecutionContext } from "#shared/native-recovery
 import { readCompletedNativeCompensationState } from "#infrastructure/native-compensation/state.ts";
 
 const { harness, current: currentCompensation } = observedCompensationHarness();
+
+async function prepareDurableInverse() {
+  const { f, input, db } = currentCompensation();
+  const interrupted = new Error(
+    "Interrupt final SQL commit after durable inverse",
+  );
+  const context = {
+    ...f.context,
+    files: {
+      ...f.context.files,
+      checkpoint: async (phase: string) => {
+        await f.context.files.checkpoint(phase);
+        if (phase === "native-compensation-before-commit") throw interrupted;
+      },
+    },
+  };
+  await expect(
+    executeNativeCompensation(
+      compensationInvocation(context, testCompensationExecution()),
+      input,
+    ),
+  ).rejects.toBe(interrupted);
+  const pending =
+    await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
+      where: { id: input.continuationId },
+    });
+  expect(pending.executionEvidence).not.toBeNull();
+  expect(pending.completion).toBeNull();
+  await f.observe(input);
+  return pending.executionEvidence;
+}
 
 /** A short original SDK clock, born after actual preparation; never refreshed. */
 function originalExecution(): NativeCompensationExecutionContext {
@@ -61,6 +93,9 @@ async function installCommitObservation(delay: boolean) {
         IF NEW."deadlineMs" <> original_deadline OR
           current_setting('media.plex_deadline_ms')::numeric <> original_deadline THEN
           RAISE EXCEPTION 'Compensation commit did not retain the original SDK minimum';
+        END IF;
+        IF extract(epoch FROM clock_timestamp()) * 1000 >= original_deadline THEN
+          RAISE EXCEPTION 'Compensation reached deferred COMMIT after the original SDK deadline';
         END IF;
         PERFORM nextval('compensation_sdk_commit_visits');
         IF ${delay ? "TRUE" : "FALSE"} THEN
@@ -194,6 +229,10 @@ test.each([false, true])(
       },
     };
     try {
+      // Prepare the native journal on a prior interrupted attempt. The retry
+      // still captures its original SDK deadline before discovery and uses it
+      // through the final PostgreSQL commit.
+      const preparedEvidence = await prepareDurableInverse();
       await installCommitObservation(delay);
       const execution = originalExecution();
       const deadline = z.number().int().positive().parse(execution.expiresAtMs);
@@ -222,7 +261,7 @@ test.each([false, true])(
         });
       expect(current.descriptor).toEqual(before.descriptor);
       expect(current.descriptorHash).toBe(before.descriptorHash);
-      expect(current.executionEvidence).not.toBeNull();
+      expect(current.executionEvidence).toEqual(preparedEvidence);
       const completed = await db.$transaction((tx) =>
         readCompletedNativeCompensationState(tx, activity),
       );
