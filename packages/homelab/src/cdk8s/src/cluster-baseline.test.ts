@@ -98,6 +98,8 @@ const psaNamespaces = [
 ];
 
 const CLUSTER_PLATFORM_INVENTORY = [
+  "rbac.authorization.k8s.io/v1/ClusterRole//media-token-review",
+  "rbac.authorization.k8s.io/v1/ClusterRoleBinding//media-token-review",
   "storage.k8s.io/v1/StorageClass/argocd/zfs-ssd",
   "storage.k8s.io/v1/StorageClass/argocd/zfs-ssd-lz4",
   "storage.k8s.io/v1/StorageClass/argocd/ci-workspace",
@@ -294,6 +296,35 @@ function chartObjects(chart: string): Manifest[] {
 }
 
 describe("cluster baseline charts", () => {
+  test("grants Media TokenReview only to its API service account", () => {
+    const cluster = chartObjects(CLUSTER_PLATFORM_CHART);
+    const role = cluster.find(
+      ({ kind, metadata }) =>
+        kind === "ClusterRole" && metadata.name === "media-token-review",
+    );
+    const binding = cluster.find(
+      ({ kind, metadata }) =>
+        kind === "ClusterRoleBinding" && metadata.name === "media-token-review",
+    );
+    expect(role?.["rules"]).toEqual([
+      {
+        apiGroups: ["authentication.k8s.io"],
+        resources: ["tokenreviews"],
+        verbs: ["create"],
+      },
+    ]);
+    expect(binding).toMatchObject({
+      roleRef: {
+        apiGroup: "rbac.authorization.k8s.io",
+        kind: "ClusterRole",
+        name: "media-token-review",
+      },
+      subjects: [
+        { kind: "ServiceAccount", name: "media-api", namespace: "media" },
+      ],
+    });
+  });
+
   test("the switch names every baseline chart exactly once", () => {
     expect([...BASELINE_CHART_APPLICATIONS].sort()).toEqual(
       Object.keys(INVENTORIES).sort(),

@@ -6,6 +6,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 
 const VOLUME_NAME = "media-token-review";
+const REVIEWER_ACCOUNT = "media-api";
 
 export function createMediaOperatorAccounts(chart: Chart): ServiceAccount {
   // The operator account is an identity for Media, with no Kubernetes grants.
@@ -13,10 +14,14 @@ export function createMediaOperatorAccounts(chart: Chart): ServiceAccount {
     metadata: { name: "media-operator" },
     automountToken: false,
   });
-  const reviewer = new ServiceAccount(chart, "media-api-account", {
-    metadata: { name: "media-api" },
+  return new ServiceAccount(chart, "media-api-account", {
+    metadata: { name: REVIEWER_ACCOUNT },
     automountToken: false,
   });
+}
+
+/** TokenReview is cluster-scoped, so the platform chart owns this grant. */
+export function createMediaTokenReviewGrant(chart: Chart): void {
   const role = new KubeClusterRole(chart, "media-token-review-role", {
     metadata: { name: VOLUME_NAME, namespace: "" },
     rules: [
@@ -35,10 +40,9 @@ export function createMediaOperatorAccounts(chart: Chart): ServiceAccount {
       name: role.name,
     },
     subjects: [
-      { kind: "ServiceAccount", name: reviewer.name, namespace: "media" },
+      { kind: "ServiceAccount", name: REVIEWER_ACCOUNT, namespace: "media" },
     ],
   });
-  return reviewer;
 }
 
 /** Only the API server container reviews tokens. The database migration has no mount. */

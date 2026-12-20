@@ -39,6 +39,7 @@ import {
   createMcRouterNetworkPolicy,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/mc-router.ts";
 import { createCoreDnsCorefile } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/coredns.ts";
+import { createMediaTokenReviewGrant } from "@shepherdjerred/homelab/cdk8s/src/resources/media/application/operator-auth.ts";
 
 /** Pod-Security-labelled namespaces the root declares directly. */
 export function createBaselineNamespaces(chart: Chart): void {
@@ -121,4 +122,5 @@ export function createClusterPlatform(chart: Chart): void {
   createPostgresOperatorNetworkPolicy(chart);
   createSeaweedfsNamespace(chart);
   createCoreDnsCorefile(chart);
+  createMediaTokenReviewGrant(chart);
 }
