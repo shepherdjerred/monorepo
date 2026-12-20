@@ -8,7 +8,6 @@ const RESUME_ARGS: Readonly<
   agy: (id) => ["--resume", id],
   grok: (id) => ["--resume", id],
   muse: (id) => ["resume", id],
-  "cursor-agent": (id) => ["--resume", id],
 };
 
 export function validSessionId(value: string | undefined): string | null {

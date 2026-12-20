@@ -174,20 +174,6 @@
       ]
     }
   },
-  "cursorCli": {
-    "json": {
-      "set": {
-        "editor": {
-          "vimMode": true
-        },
-        "approvalMode": "unrestricted",
-        "sandbox": {
-          "mode": "disabled"
-        }
-      },
-      "remove": []
-    }
-  },
   "muse": {
     "json": {
       "set": {

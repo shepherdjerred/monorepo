@@ -58,7 +58,6 @@ function Get-AgentSafeFlags {
         'agy' { return @('--settings', '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}') }
         { $_ -in @('claude', 'grok') } { if (-not $hasMode) { return @('--permission-mode', 'default') } }
         'codex' { return @('--ask-for-approval', 'on-request', '--sandbox', 'read-only') }
-        'cursor-agent' { throw 'AGENT_SAFE cannot override Cursor persistent bypass settings; refusing launch' }
     }
 }
 
@@ -143,7 +142,6 @@ function Invoke-AgentCli {
         $set['HERDR_AGENT_USAGE_PROVIDER'] = switch ($Name) {
             'claude' { 'claude-code' }
             'agy' { 'antigravity' }
-            'cursor-agent' { 'cursor' }
             default { $Name }
         }
     }
@@ -194,7 +192,6 @@ $agentBypass = [ordered]@{
     claude         = @('--dangerously-skip-permissions')
     codex          = @('--dangerously-bypass-approvals-and-sandbox')
     agy            = @('--dangerously-skip-permissions')
-    'cursor-agent' = @('--yolo', '--sandbox', 'disabled')
     grok           = @('--permission-mode', 'auto', '--no-memory')
     kimi           = @('--auto')
     muse           = @('--yolo', '--disable-sandbox')

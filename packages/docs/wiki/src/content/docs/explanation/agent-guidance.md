@@ -62,8 +62,6 @@ are the open core. Claude consumes the
 [chezmoi adapters](https://github.com/shepherdjerred/monorepo/tree/a5af0efd7258d402c269bc99e6a597dd732edbd2/packages/dotfiles/dot_claude),
 while Codex uses its
 [canonical pointer](https://github.com/shepherdjerred/monorepo/blob/a5af0efd7258d402c269bc99e6a597dd732edbd2/packages/dotfiles/private_dot_codex/symlink_AGENTS.md),
-Cursor uses its
-[minimal adapter](https://github.com/shepherdjerred/monorepo/blob/a5af0efd7258d402c269bc99e6a597dd732edbd2/packages/dotfiles/private_dot_cursor/rules/agent-guidance.mdc),
 and Antigravity uses its
 [Gemini adapters](https://github.com/shepherdjerred/monorepo/tree/a5af0efd7258d402c269bc99e6a597dd732edbd2/packages/dotfiles/dot_gemini).
 The [guidance guard](https://github.com/shepherdjerred/monorepo/blob/a5af0efd7258d402c269bc99e6a597dd732edbd2/scripts/check-agent-guidance.ts)

@@ -238,8 +238,6 @@ cask "claude-code@latest"
 cask "cleanshot"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
-# Write, edit, and chat about your code with AI
-cask "cursor"
 # Disk space visualiser
 cask "daisydisk"
 # Voice and text chat software

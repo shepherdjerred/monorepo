@@ -38,6 +38,7 @@ const GRAFANA_API_TOKEN_ITEM = "Grafana API token";
 // breaks op:// path parsing; keep the item ID until the item is renamed.
 const CLOUDFLARE_CLI_OP_ITEM = "vp4l6tpe2cly6q4w5aremgvnbe";
 const TEMPORAL_EXTERNAL_AUTH_ITEM = "temporal-external-auth";
+const LLM_GATEWAY_ITEM_ID = "7kw3hhk64c5dwsmzgb2yf6usbi";
 
 export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
   MC_BRIDGE_TOKEN: {
@@ -132,6 +133,13 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     source: {
       kind: "op",
       ref: `${HOMELAB_VAULT_REF}/experiments-auth/EXPERIMENTS_MACHINE_TOKEN`,
+    },
+  },
+  LLM_GATEWAY_ADMIN_TOKEN: {
+    description: "llm-gateway admin bearer token",
+    source: {
+      kind: "op",
+      ref: `${HOMELAB_VAULT_REF}/${LLM_GATEWAY_ITEM_ID}/ADMIN_TOKEN`,
     },
   },
   GRAFANA_API_KEY: {

@@ -4,7 +4,9 @@ use crate::parsers::{
     parse_json_or_null, parse_sse_json_events, parse_timestamp_str, sse_events_to_json_array,
     strip_query,
 };
-use crate::types::{NormalizedUsage, Provider, QuotaSnapshot, QuotaWindow};
+use crate::types::{
+    GROK_USAGE_SOURCE_CLI, GatewayError, NormalizedUsage, Provider, QuotaSnapshot, QuotaWindow,
+};
 use chrono::{DateTime, Duration, Utc};
 use std::collections::HashMap;
 
@@ -126,6 +128,78 @@ pub fn parse_http(exchange: &HttpExchange<'_>) -> ParsedExchange {
     }
 
     parsed
+}
+
+/// Parse a `grok usage --json` body into one weekly or monthly window.
+///
+/// `status` must be `ok`, `partialFailure` must be null, and `period` must be
+/// `weekly` or `monthly`. Anything else is refused.
+pub fn parse_grok_usage_body(
+    json: &serde_json::Value,
+    host: &str,
+    captured_at: DateTime<Utc>,
+) -> Result<QuotaSnapshot, GatewayError> {
+    let status = json
+        .get("status")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| GatewayError::BadRequest("grok usage status is missing".to_owned()))?;
+    if status != "ok" {
+        return Err(GatewayError::BadRequest(format!(
+            "grok usage status is {status}"
+        )));
+    }
+    if json.get("partialFailure").is_some_and(|v| !v.is_null()) {
+        return Err(GatewayError::BadRequest(
+            "grok usage reported a partial failure".to_owned(),
+        ));
+    }
+    let plan = json
+        .get("plan")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| GatewayError::BadRequest("grok usage plan is missing".to_owned()))?;
+    let period = json
+        .get("period")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| GatewayError::BadRequest("grok usage period is missing".to_owned()))?;
+    let (window_id, window_label, window_kind) = match period {
+        "weekly" => ("weekly", "Weekly", "weekly"),
+        "monthly" => ("monthly", "Monthly", "monthly"),
+        other => {
+            return Err(GatewayError::BadRequest(format!(
+                "grok usage period is {other}"
+            )));
+        }
+    };
+    let used_percent = json
+        .get("usedPercent")
+        .and_then(|v| v.as_f64())
+        .filter(|n| n.is_finite() && (0.0..=100.0).contains(n))
+        .ok_or_else(|| GatewayError::BadRequest("grok usage usedPercent is invalid".to_owned()))?;
+    let resets_raw = json
+        .get("resetsAt")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| GatewayError::BadRequest("grok usage resetsAt is missing".to_owned()))?;
+    let resets_at = parse_timestamp_str(resets_raw)
+        .ok_or_else(|| GatewayError::BadRequest("grok usage resetsAt is invalid".to_owned()))?;
+
+    Ok(QuotaSnapshot {
+        provider: Provider::Xai,
+        account_key: "default".to_owned(),
+        source_cli: GROK_USAGE_SOURCE_CLI.to_owned(),
+        host: host.to_owned(),
+        plan_tier: Some(plan.to_owned()),
+        credits_balance: None,
+        windows: vec![QuotaWindow {
+            window_id: window_id.to_owned(),
+            window_label: window_label.to_owned(),
+            window_kind: window_kind.to_owned(),
+            used_percent,
+            resets_at: Some(resets_at),
+        }],
+        captured_at,
+    })
 }
 
 fn extract_grok_usage(u: &serde_json::Value, response_obj: &serde_json::Value) -> NormalizedUsage {
@@ -324,6 +398,53 @@ mod tests {
             parsed.quotas[0].plan_tier.as_deref(),
             Some("SuperGrok Heavy")
         );
+        assert_eq!(parsed.quotas[0].source_cli, "grok-cli");
+        Ok(())
+    }
+
+    #[test]
+    fn parses_grok_usage_json_as_the_weekly_plan() -> Result<(), GatewayError> {
+        let body = serde_json::json!({
+            "status": "ok",
+            "plan": "Premium",
+            "period": "weekly",
+            "usedPercent": 20.5,
+            "resetsAt": "2026-12-25T04:43:42Z",
+            "payAsYouGo": { "mode": "unlimited", "usedCents": 0 },
+            "partialFailure": null
+        });
+        let captured_at = Utc::now();
+        let snapshot = parse_grok_usage_body(&body, "macbook", captured_at)?;
+        assert_eq!(snapshot.provider, Provider::Xai);
+        assert_eq!(snapshot.plan_tier.as_deref(), Some("Premium"));
+        assert_eq!(snapshot.source_cli, GROK_USAGE_SOURCE_CLI);
+        assert_eq!(snapshot.windows.len(), 1);
+        assert_eq!(snapshot.windows[0].window_id, "weekly");
+        assert_eq!(snapshot.windows[0].window_kind, "weekly");
+        assert!((snapshot.windows[0].used_percent - 20.5).abs() < 1e-9);
+        assert_eq!(
+            snapshot.windows[0].resets_at.map(|t| t.to_rfc3339()),
+            Some("2026-12-25T04:43:42+00:00".to_owned())
+        );
+
+        let partial = serde_json::json!({
+            "status": "ok",
+            "plan": "Premium",
+            "period": "weekly",
+            "usedPercent": 20.5,
+            "resetsAt": "2026-12-25T04:43:42Z",
+            "partialFailure": "usage endpoint timed out"
+        });
+        assert!(parse_grok_usage_body(&partial, "macbook", captured_at).is_err());
+        let unknown = serde_json::json!({
+            "status": "ok",
+            "plan": "Premium",
+            "period": "daily",
+            "usedPercent": 1,
+            "resetsAt": "2026-12-25T04:43:42Z",
+            "partialFailure": null
+        });
+        assert!(parse_grok_usage_body(&unknown, "macbook", captured_at).is_err());
         Ok(())
     }
 }

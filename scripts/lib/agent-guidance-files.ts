@@ -189,13 +189,8 @@ export function validateHomeAgentDrift(
 export const PERSONAL_AGENT_PATH = "packages/dotfiles/AGENTS.md";
 export const PERSONAL_SKILLS_PATH = "packages/dotfiles/dot_agents/skills";
 export const ARCHIVE_PREFIX = "sandbox/archive/";
-export const CURSOR_ADAPTER_PATH =
-  "packages/dotfiles/private_dot_cursor/rules/agent-guidance.mdc";
 export const GEMINI_SOURCE_ADAPTER_PATH =
   "packages/dotfiles/dot_gemini/symlink_GEMINI.md";
-export const CURSOR_ADAPTER_CONTENT =
-  "---\ndescription: Use the canonical personal and repository agent guidance\nalwaysApply: true\n---\n\n" +
-  "Follow `~/AGENTS.md`, then the nearest repository `AGENTS.md`. Load matching\nskills from `.agents/skills`; do not duplicate their instructions here.";
 export const REQUIRED_SOURCE_ADAPTERS = new Map([
   ["packages/dotfiles/private_dot_claude/symlink_CLAUDE.md", "../AGENTS.md"],
   ["packages/dotfiles/private_dot_claude/symlink_skills", "../.agents/skills"],

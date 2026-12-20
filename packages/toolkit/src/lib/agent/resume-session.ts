@@ -135,7 +135,7 @@ export async function resolveFromIdentityRecord(
 }
 
 /**
- * Claude and Cursor keep the launch line's `--resume` id until a hook record
+ * Claude keeps the launch line's `--resume` id until a hook record
  * for this process exists. A later record replaces it, including after
  * `/resume` or `/new`. Several records for one launch stay unreported.
  */

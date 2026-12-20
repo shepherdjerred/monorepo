@@ -11,15 +11,7 @@ import {
 
 test("every Brim provider has a capability entry", () => {
   expect(Object.keys(AGENTS).sort()).toEqual(
-    [
-      "antigravity",
-      "claude-code",
-      "codex",
-      "cursor",
-      "grok",
-      "kimi",
-      "muse",
-    ].sort(),
+    ["antigravity", "claude-code", "codex", "grok", "kimi", "muse"].sort(),
   );
 });
 
@@ -64,8 +56,6 @@ test.each([
   ["antigravity", "plan"],
   ["antigravity", "accept-edits"],
   ["antigravity", "auto"],
-  ["cursor", "plan"],
-  ["cursor", "ask"],
   ["kimi", "plan"],
 ])("%s %s bypasses default wrapper flags", (provider, mode) => {
   expect(agentArgs(provider, { mode, model: null, effort: null }).safe).toBe(

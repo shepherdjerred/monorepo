@@ -33,8 +33,8 @@ logins.
 ## Agent wrappers
 
 `~/.local/share/agent-bin` holds one POSIX `sh` wrapper per coding-agent CLI:
-`claude`, `codex`, `agy`, `cursor-agent` and its `agent` alias, `grok`, `kimi`,
-and `muse`. fish, zsh (`.zshenv` and `.zlogin`), and bash (`.bash_env`) move
+`claude`, `codex`, `agy`, `grok`, `kimi`, and `muse`. fish, zsh (`.zshenv`
+and `.zlogin`), and bash (`.bash_env`) move
 the directory to the front of `PATH`, so typed commands, scripts, and Herdr
 panes all run the same wrapper.
 
@@ -54,17 +54,14 @@ Each wrapper execs `agent-exec`, which:
 request-review and the terminal sandbox, Claude and Grok use their explicitly
 selected permission mode or default to asking, and Codex uses on-request
 approvals with a read-only sandbox. Conflicting bypass arguments are rejected.
-Cursor's persistent unrestricted approval mode has no verified session-only
-override, so safe launches refuse to start instead of silently bypassing review.
 
-| Wrapper                 | Bypass flags                                      |
-| ----------------------- | ------------------------------------------------- |
-| `claude`, `agy`         | `--dangerously-skip-permissions`                  |
-| `codex`                 | none; `~/.codex/config.toml`                      |
-| `cursor-agent`, `agent` | `--yolo --sandbox disabled`                       |
-| `grok`                  | `--permission-mode auto` plus `[permission] deny` |
-| `kimi`                  | `--auto`                                          |
-| `muse`                  | `--yolo --disable-sandbox`                        |
+| Wrapper         | Bypass flags                                      |
+| --------------- | ------------------------------------------------- |
+| `claude`, `agy` | `--dangerously-skip-permissions`                  |
+| `codex`         | none; `~/.codex/config.toml`                      |
+| `grok`          | `--permission-mode auto` plus `[permission] deny` |
+| `kimi`          | `--auto`                                          |
+| `muse`          | `--yolo --disable-sandbox`                        |
 
 Muse selects Catppuccin Latte or Mocha for the current macOS appearance.
 The Codex wrapper passes `--no-daemon` once so commands run inside Herdr.
@@ -91,9 +88,6 @@ The values come from the active session, so changes made with `/model` or
   displays the reported model, effort, and context used, and shows estimated
   USD cost once the provider reports a positive estimate. Grok measures cost
   from the start of the current process, including when resuming a session.
-- Cursor Agent uses the Grok formatter when its executable is the unified
-  Grok binary. The standalone Windows Cursor CLI uses its native footer,
-  including the approval indicators it supplies.
 - The Codex footer shows model, reasoning effort, and context used. Estimated
   thread cost appears when Enterprise billing data is available.
 - Kimi Code uses its native model, thinking effort, and context indicators.
@@ -367,7 +361,7 @@ for a normal launch. The reporter exits when the agent does, and does nothing
 for one-shot launches (`-p`, `codex exec`) and Kimi. Windows recovery uses
 the [PowerShell profile wrappers](../dotfiles-windows/README.md#agent-wrappers).
 
-Claude Code and Cursor register from the identity hook, matched on
+Claude Code registers from the identity hook, matched on
 `AGENT_LAUNCH_ID`. The reporter reads
 `~/.local/state/agent-reporter/sessions/<terminal>.json` (written by
 `toolkit agent identity-hook <harness> --local-only`, which Windows installs)

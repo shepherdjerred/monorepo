@@ -61,9 +61,9 @@ const WINDOWS: readonly Signal[] = [
     usedRatio: 0.97,
     resetsAt: "2026-11-22T16:00:00Z",
   }),
-  quota("ai:quota:antigravity:antigravity-claude-5h", "info", {
+  quota("ai:quota:antigravity:antigravity-3p-5h", "info", {
     provider: "antigravity",
-    windowId: "antigravity-claude-5h",
+    windowId: "antigravity-3p-5h",
     windowKind: "modelScoped",
     usedRatio: 0.91,
     resetsAt: "2026-11-20T13:12:00Z",
@@ -127,7 +127,7 @@ describe("QuotaTable", () => {
 
     // 91% is past the error threshold, but the collector capped the window
     // at info because it resets soon; the page does not second-guess that.
-    const capped = rowWith(html, "Claude · 5h");
+    const capped = rowWith(html, "Third-party · 5h");
     expect(capped).toContain('class="quota-row" data-sev="info"');
     expect(capped).toContain('class="ui-meter" data-sev="info"');
     expect(capped).toContain('<span class="ui-glyph-label">Info</span>');

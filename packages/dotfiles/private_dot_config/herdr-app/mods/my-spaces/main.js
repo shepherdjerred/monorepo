@@ -58,8 +58,6 @@ const PROVIDER = {
   antigravity: "antigravity",
   agy: "antigravity",
   gemini: "antigravity",
-  cursor: "cursor",
-  "cursor-agent": "cursor",
   grok: "grok",
   "grok-build": "grok",
   kimi: "kimi",

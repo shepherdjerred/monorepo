@@ -1,6 +1,8 @@
 import { recommended } from "@shepherdjerred/oxlint-config";
 
 export default recommended({
+  // Herdr mods are plain JS. Lint the quota reader; the rest stay unlinted.
+  extraIgnores: ["!private_dot_config/herdr-app/mods/my-agents/quota.js"],
   overrides: [
     {
       files: ["bin/*.ts", "scripts/*.ts", "scripts/**/*.ts"],
@@ -29,6 +31,20 @@ export default recommended({
       ],
       rules: {
         "unicorn/filename-case": ["error", { case: "snakeCase" }],
+      },
+    },
+    {
+      // quota.js is untyped Herdr JS. Type-aware rules treat every value as
+      // any; the JS rules still run.
+      files: ["private_dot_config/herdr-app/mods/my-agents/quota.js"],
+      rules: {
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/restrict-template-expressions": "off",
+        "typescript/strict-boolean-expressions": "off",
       },
     },
     {

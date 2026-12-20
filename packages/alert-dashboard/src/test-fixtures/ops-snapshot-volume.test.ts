@@ -112,8 +112,8 @@ describe.each(VARIANTS)("the %s volume fixture", (variant) => {
     });
   });
 
-  test("has fourteen quota windows and the AI spend signals", () => {
-    expect(ofKind(snapshot, "quota-window")).toHaveLength(14);
+  test("has fifteen quota windows and the AI spend signals", () => {
+    expect(ofKind(snapshot, "quota-window")).toHaveLength(15);
     expect(ofKind(snapshot, "tool-usage")).toHaveLength(5);
     expect(ofKind(snapshot, "provider-cost")).toHaveLength(1);
     const exhausted = signalById(snapshot, "ai:quota:claude-code:five-hour");
@@ -192,8 +192,7 @@ describe("the per-update volume fixture", () => {
       title: "claude-code rolling: 100% used",
     });
     expect(
-      signalById(snapshot, "ai:quota:antigravity:antigravity-claude-5h")
-        .severity,
+      signalById(snapshot, "ai:quota:antigravity:antigravity-3p-5h").severity,
     ).toBe("warning");
     expect(
       findMetric(findSection(snapshot, "ai"), METRIC_IDS.aiQuotaMaxUsedRatio),
@@ -262,7 +261,7 @@ describe("the aggregate volume fixture", () => {
     });
     // A window that resets within six hours is capped at info, title unchanged.
     expect(
-      signalById(snapshot, "ai:quota:antigravity:antigravity-claude-5h"),
+      signalById(snapshot, "ai:quota:antigravity:antigravity-3p-5h"),
     ).toMatchObject({
       severity: "info",
       title: "antigravity modelScoped: 91% used",

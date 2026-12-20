@@ -2373,7 +2373,7 @@ toolkit audit https://sjer.red/ --skip-site-health [--json]
 
 ## LLM gateway proxy (`toolkit llm proxy`)
 
-`toolkit llm proxy` manages opt-in routing of coding-agent CLIs (`claude`, `codex`, `grok`, `agy`, `muse`, `kimi`, `cursor-agent`) through the homelab LLM gateway forward proxy and syncs its CA certificate cross-platform (macOS, Linux, Windows). It requires no credentials.
+`toolkit llm proxy` manages opt-in routing of coding-agent CLIs (`claude`, `codex`, `grok`, `agy`, `muse`, `kimi`) through the homelab LLM gateway forward proxy and syncs its CA certificate cross-platform (macOS, Linux, Windows). It requires no credentials.
 
 ```bash
 toolkit llm proxy sync-ca [--url https://llm-gateway.tailnet-1a49.ts.net] [--json]
@@ -2385,7 +2385,7 @@ toolkit llm proxy env <cli> [--format sh|fish|powershell|json]
 
 State lives under `~/.toolkit/llm-gateway/`: `config.json` (`enabled`, `proxyUrl`, `adminUrl`), `ca.pem` (the gateway CA), and `ca-bundle.pem` (OS system root certificates plus `ca.pem`). `sync-ca` fetches `${adminUrl}/ca.pem`, validates PEM certificate boundaries, writes `ca.pem`, and builds `ca-bundle.pem` from macOS `SystemRootCertificates.keychain`, Linux `/etc/ssl/certs/ca-certificates.crt` (or `/etc/pki/tls/certs/ca-bundle.crt`), or Windows `Cert:\LocalMachine\Root`.
 
-`proxy env` emits `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`, `NO_PROXY=localhost,127.0.0.1,::1,.tailnet-1a49.ts.net`, `no_proxy`, and the CLI's CA trust variable (`NODE_EXTRA_CA_CERTS` for `claude`/`kimi`/`cursor-agent` plus `NODE_USE_ENV_PROXY=1` for `kimi`/`cursor-agent`, `CODEX_CA_CERTIFICATE` for `codex`, and `SSL_CERT_FILE` + `REQUESTS_CA_BUNDLE` pointing to `ca-bundle.pem` for `grok`/`agy`/`muse`). When disabled and `LLM_GATEWAY_PROXY_URL` is unset, `proxy env` emits nothing (`{}` for `--format json`) and exits 0; when enabled with a missing CA file it exits 1 with remediation instructions. Setting `LLM_GATEWAY_PROXY_URL` activates proxy env generation for a single shell or command without editing `config.json`. The agent shell wrappers (`agent-exec`, PowerShell `Invoke-AgentCli`, and Windows MSYS2 fish `__agent_exec`) activate automatically only when `config.json` is enabled or `LLM_GATEWAY_PROXY_URL` is set.
+`proxy env` emits `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`, `NO_PROXY=localhost,127.0.0.1,::1,.tailnet-1a49.ts.net`, `no_proxy`, and the CLI's CA trust variable (`NODE_EXTRA_CA_CERTS` for `claude`/`kimi` plus `NODE_USE_ENV_PROXY=1` for `kimi`, `CODEX_CA_CERTIFICATE` for `codex`, and `SSL_CERT_FILE` + `REQUESTS_CA_BUNDLE` pointing to `ca-bundle.pem` for `grok`/`agy`/`muse`). When disabled and `LLM_GATEWAY_PROXY_URL` is unset, `proxy env` emits nothing (`{}` for `--format json`) and exits 0; when enabled with a missing CA file it exits 1 with remediation instructions. Setting `LLM_GATEWAY_PROXY_URL` activates proxy env generation for a single shell or command without editing `config.json`. The agent shell wrappers (`agent-exec`, PowerShell `Invoke-AgentCli`, and Windows MSYS2 fish `__agent_exec`) activate automatically only when `config.json` is enabled or `LLM_GATEWAY_PROXY_URL` is set.
 
 ## Configuration
 

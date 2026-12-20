@@ -5,6 +5,7 @@ use crate::parsers::{
 };
 use crate::types::{NormalizedUsage, Provider, QuotaSnapshot, QuotaWindow};
 use chrono::Utc;
+use std::collections::HashSet;
 
 const SOURCE_CLI: &str = "antigravity";
 
@@ -154,60 +155,30 @@ fn extract_gemini_usage(um: &serde_json::Value) -> NormalizedUsage {
     }
 }
 
+struct AgyBucket<'a> {
+    pool_hint: Option<&'a str>,
+    item: &'a serde_json::Value,
+}
+
 fn parse_quota_summary(
     json: &serde_json::Value,
     caller_host: &str,
     captured_at: chrono::DateTime<Utc>,
 ) -> Option<QuotaSnapshot> {
-    let root = json.get("quotaSummary").unwrap_or(json);
-    let mut windows = Vec::new();
-
-    // Named keys (5h / fiveHour / five_hour, weekly / sevenDay / seven_day / 7d)
-    for (keys, id, label, kind) in [
-        (
-            &["5h", "fiveHour", "five_hour"][..],
-            "5h",
-            "5h window",
-            "5h",
-        ),
-        (
-            &["weekly", "sevenDay", "seven_day", "7d"][..],
-            "weekly",
-            "weekly window",
-            "weekly",
-        ),
-    ] {
-        for key in keys {
-            if let Some(obj) = root.get(*key)
-                && let Some(w) = parse_fraction_window(id, label, kind, obj)
-            {
-                windows.push(w);
-                break;
-            }
+    let root = if json.pointer("/command/data/groups").is_some() {
+        json.pointer("/command/data")?
+    } else {
+        json.get("quotaSummary").unwrap_or(json)
+    };
+    let buckets = collect_agy_buckets(root)?;
+    let mut windows = Vec::with_capacity(buckets.len());
+    let mut seen = HashSet::with_capacity(buckets.len());
+    for bucket in buckets {
+        let window = parse_classified_bucket(&bucket)?;
+        if !seen.insert(window.window_id.clone()) {
+            return None;
         }
-    }
-
-    // Array buckets (`buckets`, `quotaBuckets`, `windows`, `quotas`)
-    for array_key in ["buckets", "quotaBuckets", "windows", "quotas"] {
-        if let Some(arr) = root.get(array_key).and_then(|v| v.as_array()) {
-            for (idx, item) in arr.iter().enumerate() {
-                let raw_win = item
-                    .get("window")
-                    .or_else(|| item.get("windowId"))
-                    .or_else(|| item.get("windowKind"))
-                    .or_else(|| item.get("modelId"))
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("");
-                let (id, label, kind) = classify_agy_window(raw_win, idx);
-                if let Some(w) = parse_fraction_window(&id, &label, &kind, item) {
-                    windows.push(w);
-                }
-            }
-        }
-    }
-
-    if windows.is_empty() {
-        return None;
+        windows.push(window);
     }
 
     let plan_tier = root
@@ -228,41 +199,150 @@ fn parse_quota_summary(
     })
 }
 
-fn classify_agy_window(raw: &str, idx: usize) -> (String, String, String) {
-    let lower = raw.to_ascii_lowercase();
-    if lower == "5h" || lower.contains("five_hour") || lower.contains("5h") {
-        ("5h".to_owned(), "5h window".to_owned(), "5h".to_owned())
-    } else if lower == "weekly" || lower == "7d" || lower.contains("week") {
-        (
-            "weekly".to_owned(),
-            "weekly window".to_owned(),
-            "weekly".to_owned(),
-        )
-    } else if raw.is_empty() {
-        let id = format!("bucket_{idx}");
-        (id.clone(), id, "quota".to_owned())
-    } else {
-        (raw.to_owned(), raw.to_owned(), raw.to_owned())
+/// Groups name the pool. A flat bucket names it with `pool` or `model`.
+fn collect_agy_buckets(root: &serde_json::Value) -> Option<Vec<AgyBucket<'_>>> {
+    if let Some(groups) = root.get("groups").and_then(|v| v.as_array()) {
+        if groups.is_empty() {
+            return None;
+        }
+        let mut out = Vec::new();
+        for group in groups {
+            let name = group.get("name").and_then(|v| v.as_str());
+            let items = group.get("buckets").and_then(|v| v.as_array())?;
+            if items.is_empty() {
+                return None;
+            }
+            for item in items {
+                out.push(AgyBucket {
+                    pool_hint: name,
+                    item,
+                });
+            }
+        }
+        return Some(out);
+    }
+
+    for key in ["buckets", "quotaBuckets", "windows", "quotas"] {
+        if let Some(items) = root.get(key).and_then(|v| v.as_array())
+            && !items.is_empty()
+        {
+            return Some(
+                items
+                    .iter()
+                    .map(|item| AgyBucket {
+                        pool_hint: item
+                            .get("pool")
+                            .or_else(|| item.get("model"))
+                            .or_else(|| item.get("modelId"))
+                            .or_else(|| item.get("group"))
+                            .and_then(|v| v.as_str()),
+                        item,
+                    })
+                    .collect(),
+            );
+        }
+    }
+    None
+}
+
+fn parse_classified_bucket(bucket: &AgyBucket<'_>) -> Option<QuotaWindow> {
+    let pool = resolve_agy_pool(bucket.pool_hint, bucket.item)?;
+    let raw_window = bucket
+        .item
+        .get("window")
+        .or_else(|| bucket.item.get("windowId"))
+        .or_else(|| bucket.item.get("windowKind"))
+        .and_then(|v| v.as_str())?;
+    let duration = classify_agy_duration(raw_window)?;
+    let (window_id, window_label, window_kind) = agy_window_identity(pool, duration)?;
+    let remaining = remaining_fraction(bucket.item)?;
+    let resets_at = reset_at(bucket.item)?;
+    Some(QuotaWindow {
+        window_id,
+        window_label,
+        window_kind,
+        used_percent: ((1.0 - remaining) * 100.0).clamp(0.0, 100.0),
+        resets_at,
+    })
+}
+
+fn resolve_agy_pool(hint: Option<&str>, item: &serde_json::Value) -> Option<&'static str> {
+    let explicit = item
+        .get("pool")
+        .or_else(|| item.get("model"))
+        .or_else(|| item.get("modelId"))
+        .or_else(|| item.get("group"))
+        .and_then(|v| v.as_str());
+    let hinted = hint.and_then(classify_agy_pool);
+    let named = explicit.and_then(classify_agy_pool);
+    match (hinted, named) {
+        (Some(pool), Some(other)) if pool != other => None,
+        (Some(pool), _) => Some(pool),
+        (None, Some(pool)) => Some(pool),
+        (None, None) => None,
     }
 }
 
-fn parse_fraction_window(
-    window_id: &str,
-    window_label: &str,
-    window_kind: &str,
-    obj: &serde_json::Value,
-) -> Option<QuotaWindow> {
-    let remaining_fraction = obj.get("remainingFraction").and_then(|v| v.as_f64())?;
-    let used_percent = ((1.0 - remaining_fraction) * 100.0).clamp(0.0, 100.0);
-    let resets_at = obj.get("resetTime").and_then(parse_timestamp_value);
+fn classify_agy_pool(raw: &str) -> Option<&'static str> {
+    let lower = raw.to_ascii_lowercase();
+    let gemini = lower.contains("gemini")
+        || lower == "1p"
+        || lower.contains("first-party")
+        || lower.contains("first_party");
+    let third = lower.contains("claude")
+        || lower.contains("gpt")
+        || lower == "3p"
+        || lower.contains("third-party")
+        || lower.contains("third_party");
+    match (gemini, third) {
+        (true, false) => Some("gemini"),
+        (false, true) => Some("3p"),
+        _ => None,
+    }
+}
 
-    Some(QuotaWindow {
-        window_id: window_id.to_owned(),
-        window_label: window_label.to_owned(),
-        window_kind: window_kind.to_owned(),
-        used_percent,
-        resets_at,
-    })
+fn classify_agy_duration(raw: &str) -> Option<&'static str> {
+    match raw.to_ascii_lowercase().as_str() {
+        "5h" | "five_hour" | "five-hour" | "fivehour" => Some("5h"),
+        "weekly" | "7d" | "seven_day" | "seven-day" => Some("weekly"),
+        _ => None,
+    }
+}
+
+fn agy_window_identity(pool: &str, duration: &str) -> Option<(String, String, String)> {
+    let (pool_id, pool_label) = match pool {
+        "gemini" => ("gemini", "Gemini"),
+        "3p" => ("3p", "Third-party"),
+        _ => return None,
+    };
+    let (duration_label, kind) = match duration {
+        "5h" => ("5h", "5h"),
+        "weekly" => ("Weekly", "weekly"),
+        _ => return None,
+    };
+    Some((
+        format!("antigravity-{pool_id}-{duration}"),
+        format!("{pool_label} {duration_label}"),
+        kind.to_owned(),
+    ))
+}
+
+fn remaining_fraction(obj: &serde_json::Value) -> Option<f64> {
+    let value = obj
+        .get("remainingFraction")
+        .or_else(|| obj.get("remaining_fraction"))?
+        .as_f64()?;
+    (0.0..=1.0).contains(&value).then_some(value)
+}
+
+fn reset_at(obj: &serde_json::Value) -> Option<Option<chrono::DateTime<Utc>>> {
+    let Some(value) = obj.get("resetTime").or_else(|| obj.get("reset_time")) else {
+        return Some(None);
+    };
+    if value.is_null() {
+        return Some(None);
+    }
+    parse_timestamp_value(value).map(Some)
 }
 
 fn parse_load_code_assist(
@@ -330,105 +410,5 @@ fn format_credits(val: &serde_json::Value) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::parsers::parse_http_exchange;
-    use std::collections::HashMap;
-
-    #[test]
-    fn parses_agy_stream_generate_content_sse() -> Result<(), Box<dyn std::error::Error>> {
-        let req_headers = HashMap::new();
-        let mut resp_headers = HashMap::new();
-        resp_headers.insert("content-type".to_owned(), "text/event-stream".to_owned());
-
-        let req_body = br#"{"model":"gemini-2.5-pro","project":"proj-1","request":{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}}"#;
-        let sse_body = concat!(
-            "data: {\"response\":{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hello\"}]}}],\"usageMetadata\":{\"promptTokenCount\":900,\"candidatesTokenCount\":10,\"thoughtsTokenCount\":50,\"totalTokenCount\":960},\"modelVersion\":\"gemini-2.5-pro-preview-06-05\"}}\n\n",
-            "data: {\"response\":{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\" world\"}]}}],\"usageMetadata\":{\"promptTokenCount\":900,\"candidatesTokenCount\":140,\"thoughtsTokenCount\":180,\"cachedContentTokenCount\":300,\"totalTokenCount\":1220},\"modelVersion\":\"gemini-2.5-pro-preview-06-05\"}}\n\n"
-        );
-
-        let t0 = Utc::now();
-        let ex = HttpExchange {
-            host: "daily-cloudcode-pa.googleapis.com",
-            method: "POST",
-            path: "/v1internal:streamGenerateContent?alt=sse",
-            status_code: 200,
-            request_headers: &req_headers,
-            response_headers: &resp_headers,
-            request_body: req_body,
-            response_body: sse_body.as_bytes(),
-            caller_host: "macbook",
-            started_at: t0,
-            ended_at: t0 + chrono::Duration::milliseconds(300),
-        };
-
-        let parsed = parse_http_exchange(&ex);
-        let turn = parsed.turn.ok_or("expected agy turn")?;
-        assert_eq!(turn.provider, Provider::Google);
-        assert_eq!(turn.model, "gemini-2.5-pro");
-        assert_eq!(
-            turn.response_model.as_deref(),
-            Some("gemini-2.5-pro-preview-06-05")
-        );
-        assert_eq!(turn.usage.input_tokens, 900);
-        assert_eq!(turn.usage.cached_input_tokens, 300);
-        assert_eq!(turn.usage.reasoning_tokens, 180);
-        assert_eq!(turn.usage.output_tokens, 320);
-        assert_eq!(turn.usage.total_tokens, 1220);
-        Ok(())
-    }
-
-    #[test]
-    fn parses_agy_quota_summary_and_load_code_assist() -> Result<(), Box<dyn std::error::Error>> {
-        let headers = HashMap::new();
-        let t0 = Utc::now();
-
-        let quota_body = br#"{"5h":{"remainingFraction":0.625,"resetTime":"2026-12-16T11:00:00Z"},"weekly":{"remainingFraction":0.85,"resetTime":"2026-12-23T00:00:00Z"}}"#;
-        let q_ex = HttpExchange {
-            host: "daily-cloudcode-pa.googleapis.com",
-            method: "POST",
-            path: "/v1internal:retrieveUserQuotaSummary",
-            status_code: 200,
-            request_headers: &headers,
-            response_headers: &headers,
-            request_body: b"{}",
-            response_body: quota_body,
-            caller_host: "macbook",
-            started_at: t0,
-            ended_at: t0,
-        };
-        let q_parsed = parse_http_exchange(&q_ex);
-        assert_eq!(q_parsed.quotas.len(), 1);
-        let q = &q_parsed.quotas[0];
-        assert_eq!(q.provider, Provider::Google);
-        assert_eq!(q.windows.len(), 2);
-        assert!((q.windows[0].used_percent - 37.5).abs() < 1e-6);
-        assert!((q.windows[1].used_percent - 15.0).abs() < 1e-6);
-
-        let lca_body = br#"{"paidTier":{"id":"g1-pro-tier","name":"Google AI Pro"},"availableCredits":[{"creditType":"GOOGLE_ONE_AI","creditAmount":"1200"}]}"#;
-        let lca_ex = HttpExchange {
-            host: "daily-cloudcode-pa.googleapis.com",
-            method: "POST",
-            path: "/v1internal:loadCodeAssist",
-            status_code: 200,
-            request_headers: &headers,
-            response_headers: &headers,
-            request_body: b"{}",
-            response_body: lca_body,
-            caller_host: "macbook",
-            started_at: t0,
-            ended_at: t0,
-        };
-        let lca_parsed = parse_http_exchange(&lca_ex);
-        assert_eq!(lca_parsed.quotas.len(), 1);
-        assert_eq!(
-            lca_parsed.quotas[0].plan_tier.as_deref(),
-            Some("Google AI Pro")
-        );
-        assert_eq!(
-            lca_parsed.quotas[0].credits_balance.as_deref(),
-            Some("1200")
-        );
-        Ok(())
-    }
-}
+#[path = "agy_tests.rs"]
+mod tests;

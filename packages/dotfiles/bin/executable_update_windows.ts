@@ -300,32 +300,11 @@ async function collectAgentCliCommands(
   manifest: PackagesManifest,
 ): Promise<Command[]> {
   const home = deps.homeDir();
-  const localAppData = deps.localAppDataDir();
   const commands: Command[] = [];
 
   const grokExe = winPath.join(home, ".grok", "bin", "grok.exe");
   if (await deps.fileExists(grokExe)) {
     commands.push({ executable: grokExe, args: ["update"] });
-  }
-
-  const cursorAgentPs1 = winPath.join(
-    localAppData,
-    "cursor-agent",
-    "cursor-agent.ps1",
-  );
-  if (await deps.fileExists(cursorAgentPs1)) {
-    commands.push({
-      executable: "pwsh",
-      args: [
-        "-NoLogo",
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        cursorAgentPs1,
-        "update",
-      ],
-    });
   }
 
   // Fallback to native `claude update` only if Anthropic.ClaudeCode is not in packages.yaml.

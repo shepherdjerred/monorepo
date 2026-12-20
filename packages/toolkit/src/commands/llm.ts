@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { handleQuotas } from "#commands/llm-quotas.ts";
 import { syncGatewayCa, type ProxyCommandRunner } from "#lib/llm/proxy-ca.ts";
 import {
   buildGatewayProxyEnv,
@@ -24,9 +25,11 @@ Usage:
   toolkit llm proxy enable [--proxy-url <url>] [--admin-url <url>] [--json]
   toolkit llm proxy disable [--json]
   toolkit llm proxy status [--json]
+  toolkit llm quotas list --json
+  toolkit llm quotas push-grok
 
 Supported CLIs:
-  claude, codex, grok, agy, muse, kimi, cursor-agent
+  claude, codex, grok, agy, muse, kimi
 
 Notes:
   - Config lives at ~/.toolkit/llm-gateway/config.json; CA files live at
@@ -41,13 +44,17 @@ type LlmCommandDeps = {
   readonly paths?: GatewayProxyPaths | undefined;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   readonly platform?: NodeJS.Platform | undefined;
-  readonly fetchImpl?: ((url: string) => Promise<Response>) | undefined;
+  readonly fetchImpl?:
+    | ((input: string, init?: RequestInit) => Promise<Response>)
+    | undefined;
   readonly runner?: ProxyCommandRunner | undefined;
   readonly readFileText?:
     | ((filePath: string) => Promise<string | null>)
     | undefined;
   readonly stdout?: ((line: string) => void) | undefined;
   readonly stderr?: ((line: string) => void) | undefined;
+  readonly adminToken?: string | undefined;
+  readonly grokUsage?: (() => Promise<string>) | undefined;
 };
 
 function defaultStdout(line: string): void {
@@ -338,5 +345,11 @@ export async function handleLlmCommand(
     await handleProxySubcommand(args, deps);
     return;
   }
-  throw new Error(`Unknown llm subcommand "${subcommand}". Expected proxy.`);
+  if (subcommand === "quotas") {
+    await handleQuotas(args, deps, LLM_HELP);
+    return;
+  }
+  throw new Error(
+    `Unknown llm subcommand "${subcommand}". Expected proxy or quotas.`,
+  );
 }
