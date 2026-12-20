@@ -23,7 +23,7 @@ import { reserveRequestedMovieRollbackPhysicalSqlV1 } from "#infrastructure/movi
 import type { MovieRollbackHandoffExecutionV1 } from "#infrastructure/movie-editions/rollback/retry/handoff-execution.ts";
 import {
   parseRequestedMovieRollbackInvocationV1,
-  loadVerifiedMovieRollbackParentV1,
+  verifyMovieRollbackParentV1,
   captureMovieRollbackHandoffFreshnessV1,
   makeMovieRollbackAuthorizerV1,
 } from "./shared.ts";
@@ -40,11 +40,17 @@ export async function rollbackRequestedMoviePublicationV1(
 }> {
   const { execution, input, initial, invocation, request } =
     await parseRequestedMovieRollbackInvocationV1(base, raw);
+  // This authority read must fail the Activity if it exhausts the caller's
+  // budget. The guard below only maps expected rollback blockers.
+  const parentRecord = await readMovieRollbackIntentV1(
+    base.db,
+    request,
+    invocation.budget,
+  );
   try {
-    const resolved = await loadVerifiedMovieRollbackParentV1(base, {
-      request,
+    const resolved = await verifyMovieRollbackParentV1(base, {
+      parent: parentRecord,
       execution,
-      budget: invocation.budget,
       mediaId: input.scope.mediaId,
       takeover,
     });
