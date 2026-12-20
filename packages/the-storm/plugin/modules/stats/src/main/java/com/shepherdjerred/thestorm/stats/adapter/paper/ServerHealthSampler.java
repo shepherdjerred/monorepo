@@ -215,7 +215,7 @@ public final class ServerHealthSampler {
           new StatsWire.WorldHealthSnapshot(
               world.getName(),
               humanPlayers,
-              loadedChunksOf(world),
+              load.chunks(),
               entityCountOf(world),
               Math.floorMod(world.getTime(), TICKS_PER_DAY),
               world.hasStorm(),
@@ -228,26 +228,29 @@ public final class ServerHealthSampler {
   }
 
   private record WorldLoad(
-      @Nullable Integer distance, @Nullable Integer monsters, @Nullable Integer animals) {}
+      int chunks,
+      @Nullable Integer distance,
+      @Nullable Integer monsters,
+      @Nullable Integer animals) {}
 
-  /** Paper's load getters. A test server that has not implemented them leaves the fields empty. */
+  /**
+   * Loaded chunks and Paper's simulation getters. A test server that has not implemented a later
+   * call keeps the values read before it threw.
+   */
   private static WorldLoad worldLoad(World world) {
+    var chunks = 0;
+    Integer distance = null;
+    Integer monsters = null;
+    Integer animals = null;
     try {
-      return new WorldLoad(
-          world.getSimulationDistance(),
-          world.getSpawnLimit(SpawnCategory.MONSTER),
-          world.getSpawnLimit(SpawnCategory.ANIMAL));
+      chunks = Math.max(0, world.getLoadedChunks().length);
+      distance = world.getSimulationDistance();
+      monsters = world.getSpawnLimit(SpawnCategory.MONSTER);
+      animals = world.getSpawnLimit(SpawnCategory.ANIMAL);
     } catch (RuntimeException unsupported) {
-      return new WorldLoad(null, null, null);
+      return new WorldLoad(chunks, distance, monsters, animals);
     }
-  }
-
-  private static int loadedChunksOf(World world) {
-    try {
-      return Math.max(0, world.getLoadedChunks().length);
-    } catch (RuntimeException ignored) {
-      return 0;
-    }
+    return new WorldLoad(chunks, distance, monsters, animals);
   }
 
   private static int entityCountOf(World world) {
