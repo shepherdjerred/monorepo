@@ -17,6 +17,13 @@ This pulls the source, regenerates the chezmoi config using the recorded machine
 profile, and applies once. Local file conflicts still prompt for a decision;
 the command does not force-overwrite changes. A failed apply stops maintenance.
 
+The managed Brewfiles define packages for multiple machine profiles. To
+inspect a workstation's installed packages, run `~/bin/write_brewfile.sh`
+and save its output to a temporary file. Review the diff against
+`.Brewfile_darwin` or `.Brewfile_linux`, apply the intended entries to the
+managed file, and run `bun run test` from this directory before submitting
+the change.
+
 The macOS LaunchAgent hook validates each installed plist and checks its exact
 `gui/<uid>/<label>` service before reloading it, waiting for `bootout` teardown
 to finish before calling `bootstrap`. The caller's launchd session can differ
