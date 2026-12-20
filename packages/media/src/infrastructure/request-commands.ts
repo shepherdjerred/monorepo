@@ -110,18 +110,7 @@ export class MediaRequestCommands extends MediaCommandBase {
       ...(plexSectionId === undefined ? {} : { sectionId: plexSectionId }),
     });
     if (operatorSubject !== undefined) requireOwner(currentActor);
-    if (input.includeFutureEpisodes === true && media.kind !== "series")
-      throw new MediaError(
-        "invalid_request_scope",
-        "Future episodes require a series",
-        422,
-      );
-    const requestOptions = {
-      subtitleLanguages: input.subtitleLanguages,
-      includeSpecials: input.includeSpecials,
-      includeFutureEpisodes:
-        input.includeFutureEpisodes ?? media.kind === "series",
-    };
+    const requestOptions = requestExpansionOptions(input, media.kind);
     const previousRequest = await db.mediaRequest.findUnique({
       where: { userId_mediaId_edition: { userId, ...defaultScope(media.id) } },
     });
@@ -343,6 +332,24 @@ export class MediaRequestCommands extends MediaCommandBase {
     return { requestId, operationId, status: "queued" };
   }
 }
+
+function requestExpansionOptions(
+  input: CreateRequest,
+  kind: "movie" | "series" | "season" | "episode",
+) {
+  if (kind !== "series" && input.includeFutureEpisodes === true)
+    throw new MediaError(
+      "invalid_request_scope",
+      "Future episodes require a series",
+      422,
+    );
+  return {
+    subtitleLanguages: input.subtitleLanguages,
+    includeSpecials: input.includeSpecials,
+    includeFutureEpisodes: input.includeFutureEpisodes ?? kind === "series",
+  };
+}
+
 import {
   compensationGroupMedia,
   assertCompensationGroupUnchanged,

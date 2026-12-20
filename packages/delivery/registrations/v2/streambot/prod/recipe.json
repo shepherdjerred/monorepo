@@ -1,5 +1,5 @@
 {
-  "id": "streambot/prod/8",
+  "id": "streambot/prod/9",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -12,7 +12,7 @@
         },
         "finalizers": []
       },
-      "project": "workloads",
+      "project": "cluster",
       "destination": {
         "server": "https://kubernetes.default.svc",
         "namespace": "media"
