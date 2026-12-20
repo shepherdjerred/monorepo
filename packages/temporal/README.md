@@ -1484,6 +1484,22 @@ after parsing, posts 200-row batches with 366-day retention pruning to
 `POST /api/traces/internal/ingest`, and continues as new across bounded
 5-chunk runs during multi-month backfills.
 
+For gateway cutover, run the bounded legacy backfill with the archive reader's
+S3 credentials and an inclusive UTC date range. The default mode reads and
+validates the legacy envelopes and reports the source row count and a manifest
+digest.
+
+```sh
+bun scripts/llm-archive/gateway-backfill.ts --from YYYY-MM-DD --through YYYY-MM-DD
+```
+
+Once the gateway import endpoint is deployed, repeat the reviewed window with
+`--apply` and a brokered `LLM_GATEWAY_ADMIN_TOKEN`. The gateway deduplicates
+by trace and span ID, so a retry of the same window preserves spend totals.
+Compare the manifest digest and source count, verify sampled rows in Hub, and
+confirm a repeat import inserts no new spend events before retiring the legacy
+index. Archive bodies remain in their original S3 objects.
+
 The agent worker keeps the Temporal poller at UID 0 and launches provider
 subprocesses at UID 1001. The owner firewall blocks provider access to Temporal.
 The worker retains only `SETUID`, `SETGID`, `CHOWN`, `DAC_OVERRIDE`, and
