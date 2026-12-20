@@ -337,7 +337,7 @@ function quotaTable(page: Page) {
 function quotaRow(page: Page, meterName: string) {
   return quotaTable(page)
     .getByRole("row")
-    .filter({ has: page.getByRole("meter", { name: meterName }) });
+    .filter({ has: page.getByRole("meter", { name: meterName, exact: true }) });
 }
 
 test("aggregate: a quota window that has reset is informational, not an error", async ({
@@ -347,7 +347,16 @@ test("aggregate: a quota window that has reset is informational, not an error", 
   await serveVolume(page, "aggregate");
   await page.goto("/ai");
   await expect(quotaTable(page).locator("tbody")).toHaveCount(7);
-  await expect(quotaTable(page).getByRole("meter")).toHaveCount(14);
+  await expect(quotaTable(page).getByRole("meter")).toHaveCount(15);
+  await expect(quotaRow(page, "Antigravity Gemini 5h quota used")).toHaveCount(
+    1,
+  );
+  await expect(
+    quotaRow(page, "Antigravity Gemini Weekly quota used"),
+  ).toHaveCount(1);
+  await expect(
+    quotaRow(page, "Antigravity Third-party Weekly quota used"),
+  ).toHaveCount(1);
 
   // Its last reading was 100%, and its reset time has passed.
   const reset = quotaRow(page, "Claude Code 5-hour quota used");
@@ -362,7 +371,7 @@ test("aggregate: a quota window that has reset is informational, not an error", 
   await expect(meter).toHaveAttribute("aria-valuetext", "reset · was 100%");
 
   // 91% used but resetting within the hour or so: capped, and still live.
-  const soon = quotaRow(page, "Antigravity Claude 5h quota used");
+  const soon = quotaRow(page, "Antigravity Third-party 5h quota used");
   await expect(soon).toHaveAttribute("data-sev", "info");
   await expect(soon).not.toHaveAttribute("data-reset");
   await expect(soon).toContainText("91%");
@@ -388,7 +397,7 @@ test("per-update: a reset quota window keeps the severity the collector reports"
   await expect(reset).toContainText("Error");
   await expect(reset).toContainText("reset · was 100%");
   await expect(reset.getByRole("meter")).toHaveAttribute("data-sev", "error");
-  const soon = quotaRow(page, "Antigravity Claude 5h quota used");
+  const soon = quotaRow(page, "Antigravity Third-party 5h quota used");
   await expect(soon).toHaveAttribute("data-sev", "warning");
   await expect(soon).toContainText("91%");
 });
