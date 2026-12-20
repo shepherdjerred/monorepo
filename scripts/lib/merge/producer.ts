@@ -1,16 +1,9 @@
 import { createHash } from "node:crypto";
 import { env as systemEnvironment } from "node:process";
-import {
-  MERGE_RELEASE,
-  MERGE_SUBMIT_ORIGIN,
-  type MergeRelease,
-} from "@shepherdjerred/ops-model/merge-release.ts";
-import { producerMember } from "@shepherdjerred/ops-model/merge-producer.ts";
-import {
-  MergeStatusSchema,
-  mergeProducerTokenName,
-  type MergeProducer,
-  type MergeMember,
+import type { MergeRelease } from "@shepherdjerred/ops-model/merge-release.ts";
+import type {
+  MergeProducer,
+  MergeMember,
 } from "@shepherdjerred/ops-model/merge.ts";
 
 const REPO = "shepherdjerred/monorepo";
@@ -74,6 +67,8 @@ async function readMember(
     throw new Error(
       `Could not verify producer PR (${String(response.status)})`,
     );
+  const { producerMember } =
+    await import("@shepherdjerred/ops-model/merge-producer.ts");
   const member = producerMember(input.producer, login, await response.json());
   if (
     member?.pr !== pr ||
@@ -91,6 +86,10 @@ export async function submitProducer(
   input: Publisher,
   runtime?: Runtime,
 ): Promise<boolean> {
+  // Pin promotion must start and support dry runs before an install.
+  // Only the publishing lanes need the workspace's Merge dependencies.
+  const { MERGE_RELEASE, MERGE_SUBMIT_ORIGIN } =
+    await import("@shepherdjerred/ops-model/merge-release.ts");
   const { producer } = input;
   const { release, env, request } = runtime ?? {
     release: MERGE_RELEASE,
@@ -98,6 +97,8 @@ export async function submitProducer(
     request: fetch,
   };
   if (release.stage !== "active") return false;
+  const { mergeProducerTokenName, MergeStatusSchema } =
+    await import("@shepherdjerred/ops-model/merge.ts");
   const credential = env[mergeProducerTokenName(producer)];
   if (credential === undefined || credential.length < 32)
     throw new Error(`Missing Merge submit credential for ${producer}`);
