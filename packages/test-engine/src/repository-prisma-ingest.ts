@@ -1,4 +1,8 @@
-import type { Prisma, PrismaClient } from "#generated/prisma/client.ts";
+import {
+  Prisma,
+  type PrismaClient,
+  type TestCase,
+} from "#generated/prisma/client.ts";
 import { sumCoverageTotals } from "./repository-coverage.ts";
 import {
   normalizeEvalCaseFields,
@@ -36,11 +40,10 @@ function testCaseKey(tc: {
   return `${tc.workspace}\0${tc.suiteName}\0${tc.caseName}`;
 }
 
-async function syncChunkedTestCases(
-  tx: Prisma.TransactionClient,
+function prepareTestCaseUpserts(
   testCases: readonly IngestTestCase[],
   startedAt: Date,
-): Promise<Map<string, string>> {
+): Prisma.Sql[] {
   const uniqueCases = new Map<string, IngestTestCase>();
   for (const tc of testCases) {
     const key = testCaseKey(tc);
@@ -49,54 +52,41 @@ async function syncChunkedTestCases(
     }
   }
 
+  // Concurrent runs lock overlapping case rows in the same key order. Keep
+  // the original metadata and return the affected IDs without scanning all
+  // historical cases in each workspace.
+  const sortedCases = [...uniqueCases.entries()].sort(([left], [right]) => {
+    if (left === right) return 0;
+    return left < right ? -1 : 1;
+  });
+  const values = sortedCases.map(([, tc]) => {
+    return Prisma.sql`(${crypto.randomUUID()}, ${tc.workspace}, ${tc.suiteName}, ${tc.caseName},
+      ${tc.filePath ?? null}, ${tc.runner}, ${startedAt}, ${startedAt})`;
+  });
+  return chunkItems(values, INGEST_CHUNK_SIZE).map(
+    (chunk) => Prisma.sql`
+    INSERT INTO test_cases (id, workspace, suite_name, case_name, file_path, runner,
+      first_seen_at, last_seen_at)
+    VALUES ${Prisma.join(chunk)}
+    ON CONFLICT (workspace, suite_name, case_name) DO UPDATE
+      SET last_seen_at = EXCLUDED.last_seen_at
+    RETURNING id, workspace, suite_name AS "suiteName", case_name AS "caseName"
+  `,
+  );
+}
+
+async function syncTestCases(
+  tx: Prisma.TransactionClient,
+  queries: readonly Prisma.Sql[],
+): Promise<Map<string, string>> {
   const caseIdByKey = new Map<string, string>();
-  if (uniqueCases.size === 0) {
-    return caseIdByKey;
+  for (const query of queries) {
+    const rows =
+      await tx.$queryRaw<
+        Pick<TestCase, "id" | "workspace" | "suiteName" | "caseName">[]
+      >(query);
+    for (const row of rows) caseIdByKey.set(testCaseKey(row), row.id);
   }
-
-  const uniqueValues = [...uniqueCases.values()];
-  for (const chunk of chunkItems(uniqueValues, INGEST_CHUNK_SIZE)) {
-    await tx.testCase.createMany({
-      data: chunk.map((tc) => ({
-        workspace: tc.workspace,
-        suiteName: tc.suiteName,
-        caseName: tc.caseName,
-        filePath: tc.filePath ?? null,
-        runner: tc.runner,
-        firstSeenAt: startedAt,
-        lastSeenAt: startedAt,
-      })),
-      skipDuplicates: true,
-    });
-  }
-
-  const workspaces = [...new Set(uniqueValues.map((tc) => tc.workspace))];
-  for (const workspace of workspaces) {
-    const existingCases = await tx.testCase.findMany({
-      where: { workspace },
-      select: {
-        id: true,
-        workspace: true,
-        suiteName: true,
-        caseName: true,
-      },
-    });
-    for (const row of existingCases) {
-      const key = testCaseKey(row);
-      if (uniqueCases.has(key)) {
-        caseIdByKey.set(key, row.id);
-      }
-    }
-  }
-
-  const matchedIds = [...caseIdByKey.values()];
-  for (const chunk of chunkItems(matchedIds, INGEST_CHUNK_SIZE)) {
-    await tx.testCase.updateMany({
-      where: { id: { in: chunk } },
-      data: { lastSeenAt: startedAt },
-    });
-  }
-
   return caseIdByKey;
 }
 
@@ -144,62 +134,43 @@ export async function ingestRunInPrisma(
     deriveTrigger(payload.workflow, payload.event, payload.branch);
   const coverageScope =
     payload.coverageScope ?? deriveCoverageScope(payload.workflow);
+  const caseUpserts = prepareTestCaseUpserts(payload.testCases, startedAt);
+  const runKey = {
+    pipelineNumber: payload.pipelineNumber,
+    workflow: payload.workflow,
+  };
+  const runFields = {
+    testClass,
+    trigger,
+    commitSha: payload.commitSha,
+    branch: payload.branch,
+    event: payload.event,
+    prNumber: payload.prNumber ?? null,
+    status: payload.status,
+    durationMs: payload.durationMs,
+    startedAt,
+    s3Prefix: payload.s3Prefix ?? null,
+    ingestedAt: now,
+  };
 
   return prisma.$transaction(
     async (tx) => {
-      const existing = await tx.testRun.findUnique({
-        where: {
-          pipelineNumber_workflow: {
-            pipelineNumber: payload.pipelineNumber,
-            workflow: payload.workflow,
-          },
-        },
+      const [inserted] = await tx.testRun.createManyAndReturn({
+        data: { ...runKey, ...runFields },
+        skipDuplicates: true,
         select: { id: true },
       });
-
-      const run = await tx.testRun.upsert({
-        where: {
-          pipelineNumber_workflow: {
-            pipelineNumber: payload.pipelineNumber,
-            workflow: payload.workflow,
-          },
-        },
-        create: {
-          pipelineNumber: payload.pipelineNumber,
-          workflow: payload.workflow,
-          testClass,
-          trigger,
-          commitSha: payload.commitSha,
-          branch: payload.branch,
-          event: payload.event,
-          prNumber: payload.prNumber ?? null,
-          status: payload.status,
-          durationMs: payload.durationMs,
-          startedAt,
-          s3Prefix: payload.s3Prefix ?? null,
-          ingestedAt: now,
-        },
-        update: {
-          testClass,
-          trigger,
-          commitSha: payload.commitSha,
-          branch: payload.branch,
-          event: payload.event,
-          prNumber: payload.prNumber ?? null,
-          status: payload.status,
-          durationMs: payload.durationMs,
-          startedAt,
-          s3Prefix: payload.s3Prefix ?? null,
-          ingestedAt: now,
-        },
-      });
+      // Updating the existing row locks it until its replacement data commits.
+      const run =
+        inserted ??
+        (await tx.testRun.update({
+          where: { pipelineNumber_workflow: runKey },
+          data: runFields,
+          select: { id: true },
+        }));
 
       await tx.testExecution.deleteMany({ where: { runId: run.id } });
-      const caseIdByKey = await syncChunkedTestCases(
-        tx,
-        payload.testCases,
-        startedAt,
-      );
+      const caseIdByKey = await syncTestCases(tx, caseUpserts);
       await insertChunkedExecutions(tx, {
         runId: run.id,
         testCases: payload.testCases,
@@ -239,7 +210,7 @@ export async function ingestRunInPrisma(
 
       return {
         runId: run.id,
-        created: existing === null,
+        created: inserted !== undefined,
         testCasesIngested: payload.testCases.length,
         coverageWorkspacesIngested,
       };
