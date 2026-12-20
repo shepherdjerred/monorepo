@@ -38,14 +38,22 @@ export function createTrackerIssueClient(options: {
     links: [
       httpLink({
         url: `${apiBase}/trpc`,
-        fetch: (input, init) => {
+        fetch: async (input, init) => {
           const target = input instanceof Request ? input.url : input;
           const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
           const signal =
             init?.signal === undefined || init.signal === null
               ? timeoutSignal
               : AbortSignal.any([init.signal, timeoutSignal]);
-          return fetchFn(target, { ...init, signal });
+          const response = await fetchFn(target, { ...init, signal });
+          return {
+            status: response.status,
+            ok: response.ok,
+            headers: response.headers,
+            json: (): Promise<unknown> => response.json(),
+            text: () => response.text(),
+            body: null,
+          };
         },
       }),
     ],
