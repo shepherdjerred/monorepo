@@ -6,6 +6,7 @@ import type {
   AlertmanagerPort,
   HomeAssistantPort,
   MailPort,
+  OpenAlertCounts,
   PreviewPort,
   RetentionResult,
 } from "#application/ports";
@@ -194,6 +195,10 @@ export class AlertService {
     const parsed = SummaryInputSchema.safeParse(input);
     if (!parsed.success) throw parsed.error;
     return this.#repository.summary(parsed.data);
+  }
+
+  openCounts(): Promise<OpenAlertCounts> {
+    return this.#repository.openCounts();
   }
 
   async databaseReady(): Promise<boolean> {

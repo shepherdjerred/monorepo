@@ -9,6 +9,7 @@ import type {
   HomeAssistantSendSuccessInput,
   IngestWebhookInput,
   IngestWebhookResult,
+  OpenAlertCounts,
   PendingEmail,
   ReconcileSnapshotInput,
   ReconcileSnapshotResult,
@@ -214,6 +215,10 @@ export class PrismaAlertLedgerRepository implements AlertLedgerRepository {
 
   async summary(input?: SummaryInput): Promise<Summary> {
     return this.#read.summary(input);
+  }
+
+  openCounts(): Promise<OpenAlertCounts> {
+    return this.#read.openCounts();
   }
 
   async checkDatabase(): Promise<void> {

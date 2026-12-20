@@ -62,7 +62,7 @@ export type FederatedSearchUpstreams = {
   readonly sourceTimeoutMs?: number | undefined;
 };
 
-export type SearchAlertPort = Pick<AlertService, "listAlerts" | "summary">;
+export type SearchAlertPort = Pick<AlertService, "listAlerts" | "openCounts">;
 export type SearchOpsPort = {
   readonly freshSnapshot: (includeStale?: boolean) => Promise<{
     readonly fresh: {
@@ -158,7 +158,7 @@ function railToneFromSeverity(
 }
 
 function deriveRailStatusFromOps(
-  summary: { critical: number; warning: number; open: number },
+  summary: Awaited<ReturnType<SearchAlertPort["openCounts"]>>,
   snapshot: Awaited<ReturnType<SearchOpsPort["freshSnapshot"]>>,
 ): Record<string, HubRailStatusEntry> {
   const consoles: Record<string, HubRailStatusEntry> = {
@@ -449,7 +449,7 @@ export function registerSearchRoutes(
 
   app.get("/api/v1/rail-status", async (context) => {
     const [summary, snapshot] = await Promise.all([
-      options.service.summary(),
+      options.service.openCounts(),
       options.ops.freshSnapshot(true),
     ]);
     const payload = HubRailStatusResponseSchema.parse({

@@ -92,3 +92,63 @@ export function toEventView(row: {
     detail: event.detail,
   };
 }
+
+type OccurrenceGroupCount = {
+  lifecycleState: string;
+  severity: string;
+  suppressionState: string;
+  _count: { _all: number };
+};
+
+export function accumulateSummaryCounts(
+  groups: readonly OccurrenceGroupCount[],
+) {
+  const totals = {
+    open: 0,
+    resolved: 0,
+    critical: 0,
+    warning: 0,
+    info: 0,
+    silenced: 0,
+    inhibited: 0,
+    unprocessed: 0,
+  };
+  for (const group of groups) {
+    const count = group._count._all;
+    if (group.lifecycleState === "resolved") {
+      totals.resolved += count;
+      continue;
+    }
+    if (group.lifecycleState !== "open") continue;
+    switch (group.suppressionState) {
+      case "none":
+        totals.open += count;
+        switch (group.severity) {
+          case "critical":
+            totals.critical += count;
+            break;
+          case "warning":
+            totals.warning += count;
+            break;
+          case "info":
+            totals.info += count;
+            break;
+          default:
+            break;
+        }
+        break;
+      case "silenced":
+        totals.silenced += count;
+        break;
+      case "inhibited":
+        totals.inhibited += count;
+        break;
+      case "unprocessed":
+        totals.unprocessed += count;
+        break;
+      default:
+        break;
+    }
+  }
+  return totals;
+}

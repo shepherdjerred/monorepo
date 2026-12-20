@@ -458,6 +458,11 @@ describe("SQLite alert ledger", () => {
     expect(suppressedSummary.warning).toBe(0);
     expect(suppressedSummary.open).toBe(0);
     expect(suppressedSummary.silenced).toBe(1);
+    expect(await repository.openCounts()).toEqual({
+      open: 0,
+      critical: 0,
+      warning: 0,
+    });
     await repository.ingestWebhook(
       input(
         webhook(fingerprint, "resolved", "2026-08-08T18:10:00Z"),
@@ -490,6 +495,11 @@ describe("SQLite alert ledger", () => {
         (occurrence) => occurrence.lifecycleState === "open",
       ),
     ).toHaveLength(1);
+    expect(await repository.openCounts()).toEqual({
+      open: 1,
+      critical: 0,
+      warning: 1,
+    });
   });
 
   it("handles reordered resolve and fire deliveries without reopening or emailing", async () => {

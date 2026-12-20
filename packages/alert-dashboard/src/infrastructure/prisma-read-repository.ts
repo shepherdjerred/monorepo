@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 import type { Prisma, PrismaClient } from "#generated/prisma/client/index.js";
-import { toAlertView, toEventView } from "#infrastructure/prisma-mappers";
+import type { OpenAlertCounts } from "#application/ports";
+import {
+  accumulateSummaryCounts,
+  toAlertView,
+  toEventView,
+} from "#infrastructure/prisma-mappers";
 import {
   AlertDetailSchema,
   AlertListResponseSchema,
@@ -54,64 +59,6 @@ const DeliveryScalarRowsSchema = z.array(
     rawExpiresAtNs: z.coerce.bigint(),
   }),
 );
-
-type OccurrenceGroupCount = {
-  lifecycleState: string;
-  severity: string;
-  suppressionState: string;
-  _count: { _all: number };
-};
-
-function accumulateSummaryCounts(groups: readonly OccurrenceGroupCount[]) {
-  const totals = {
-    open: 0,
-    resolved: 0,
-    critical: 0,
-    warning: 0,
-    info: 0,
-    silenced: 0,
-    inhibited: 0,
-    unprocessed: 0,
-  };
-  for (const group of groups) {
-    const count = group._count._all;
-    if (group.lifecycleState === "resolved") {
-      totals.resolved += count;
-      continue;
-    }
-    if (group.lifecycleState !== "open") continue;
-    switch (group.suppressionState) {
-      case "none":
-        totals.open += count;
-        switch (group.severity) {
-          case "critical":
-            totals.critical += count;
-            break;
-          case "warning":
-            totals.warning += count;
-            break;
-          case "info":
-            totals.info += count;
-            break;
-          default:
-            break;
-        }
-        break;
-      case "silenced":
-        totals.silenced += count;
-        break;
-      case "inhibited":
-        totals.inhibited += count;
-        break;
-      case "unprocessed":
-        totals.unprocessed += count;
-        break;
-      default:
-        break;
-    }
-  }
-  return totals;
-}
 
 function alertWhere(input: AlertListInput): Prisma.AlertOccurrenceWhereInput {
   const predicates: Prisma.AlertOccurrenceWhereInput[] = [];
@@ -363,6 +310,18 @@ export class PrismaReadRepository {
           ? null
           : epochNanosecondsToInstantText(latestSnapshotNs),
     });
+  }
+
+  async openCounts(): Promise<OpenAlertCounts> {
+    // The console rail needs current counts on every read. Filtering here
+    // lets the lifecycle index avoid scanning resolved history.
+    const groups = await this.#prisma.alertOccurrence.groupBy({
+      where: { lifecycleState: "open", suppressionState: "none" },
+      by: ["lifecycleState", "severity", "suppressionState"],
+      _count: { _all: true },
+    });
+    const { open, critical, warning } = accumulateSummaryCounts(groups);
+    return { open, critical, warning };
   }
 
   async systemStatus(

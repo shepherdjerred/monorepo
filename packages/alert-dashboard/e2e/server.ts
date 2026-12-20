@@ -23,6 +23,7 @@ import {
 import { fixedClock, systemClock } from "#shared/time";
 import {
   FIXTURE_HOUSE_ALERTS,
+  matchesAlertQuery,
   matchesAlertScope,
 } from "#test-fixtures/alert-ledger";
 import { FIXTURE_OPS_FACETS } from "#test-fixtures/ops-facets";
@@ -146,38 +147,6 @@ if (alertPaginationCursor === undefined)
 
 const fixtureAlerts: readonly AlertDetail[] = [alert, ...FIXTURE_HOUSE_ALERTS];
 
-function matchesAlertQuery(item: AlertDetail, input: AlertListInput): boolean {
-  if (!matchesAlertScope(item.labels, input.scope)) return false;
-  if (
-    input.lifecycleState !== undefined &&
-    item.lifecycleState !== input.lifecycleState
-  )
-    return false;
-  if (
-    input.suppressionState !== undefined &&
-    item.suppressionState !== input.suppressionState
-  )
-    return false;
-  if (input.severity !== undefined && item.severity !== input.severity)
-    return false;
-  if (input.alertname !== undefined && item.alertname !== input.alertname)
-    return false;
-  if (input.namespace !== undefined && item.namespace !== input.namespace)
-    return false;
-  if (input.search !== undefined) {
-    const needle = input.search.toLowerCase();
-    const haystack = [
-      item.alertname,
-      item.summary,
-      item.fingerprint,
-      item.namespace ?? "",
-    ];
-    if (!haystack.some((field) => field.toLowerCase().includes(needle)))
-      return false;
-  }
-  return true;
-}
-
 class FixtureRepository implements AlertLedgerRepository {
   ingestWebhook = () =>
     Promise.resolve({
@@ -298,6 +267,10 @@ class FixtureRepository implements AlertLedgerRepository {
         lastReconciledAt: "2026-08-08T18:05:00Z",
       }),
     );
+  };
+  openCounts = async () => {
+    const { open, critical, warning } = await this.summary();
+    return { open, critical, warning };
   };
   checkDatabase = () => Promise.resolve();
   systemStatus = () =>

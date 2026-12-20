@@ -2,6 +2,7 @@ import type { AlertLedgerRepository } from "#application/ports";
 import {
   AlertDetailSchema,
   type AlertDetail,
+  type AlertListInput,
   type AlertScope,
 } from "#shared/schema";
 
@@ -19,6 +20,7 @@ export function readinessOnlyLedger(): AlertLedgerRepository {
     getAlert: unexpected,
     listEvents: unexpected,
     summary: unexpected,
+    openCounts: unexpected,
     checkDatabase: () => Promise.resolve(),
     systemStatus: unexpected,
     pendingEmails: unexpected,
@@ -167,4 +169,39 @@ export function matchesAlertScope(
     case undefined:
       return true;
   }
+}
+
+export function matchesAlertQuery(
+  item: AlertDetail,
+  input: AlertListInput,
+): boolean {
+  if (!matchesAlertScope(item.labels, input.scope)) return false;
+  if (
+    input.lifecycleState !== undefined &&
+    item.lifecycleState !== input.lifecycleState
+  )
+    return false;
+  if (
+    input.suppressionState !== undefined &&
+    item.suppressionState !== input.suppressionState
+  )
+    return false;
+  if (input.severity !== undefined && item.severity !== input.severity)
+    return false;
+  if (input.alertname !== undefined && item.alertname !== input.alertname)
+    return false;
+  if (input.namespace !== undefined && item.namespace !== input.namespace)
+    return false;
+  if (input.search !== undefined) {
+    const needle = input.search.toLowerCase();
+    const haystack = [
+      item.alertname,
+      item.summary,
+      item.fingerprint,
+      item.namespace ?? "",
+    ];
+    if (!haystack.some((field) => field.toLowerCase().includes(needle)))
+      return false;
+  }
+  return true;
 }

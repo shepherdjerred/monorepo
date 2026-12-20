@@ -11,7 +11,7 @@ import {
   type SearchAlertPort,
   type SearchOpsPort,
 } from "#server/search-routes";
-import { AlertListResponseSchema, SummarySchema } from "#shared/schema";
+import { AlertListResponseSchema } from "#shared/schema";
 
 function stubAlertService(): SearchAlertPort {
   return {
@@ -40,20 +40,7 @@ function stubAlertService(): SearchAlertPort {
           nextCursor: null,
         }),
       ),
-    summary: () =>
-      Promise.resolve(
-        SummarySchema.parse({
-          open: 2,
-          resolved: 5,
-          critical: 1,
-          warning: 1,
-          info: 0,
-          silenced: 0,
-          inhibited: 0,
-          unprocessed: 0,
-          lastReconciledAt: "2026-08-08T18:05:00Z",
-        }),
-      ),
+    openCounts: () => Promise.resolve({ open: 2, critical: 1, warning: 1 }),
   };
 }
 
@@ -406,7 +393,7 @@ describe("Hub federated search deadline and dispatch ordering", () => {
     const baseAlerts = stubAlertService();
     registerSearchRoutes(app, {
       service: {
-        summary: baseAlerts.summary,
+        openCounts: baseAlerts.openCounts,
         listAlerts: (input) => {
           order.push("alerts");
           return baseAlerts.listAlerts(input);

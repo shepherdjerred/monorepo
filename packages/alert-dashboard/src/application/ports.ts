@@ -137,6 +137,8 @@ export type HomeAssistantPort = {
   send: (notification: HomeAssistantNotification) => Promise<void>;
 };
 
+export type OpenAlertCounts = Pick<Summary, "open" | "critical" | "warning">;
+
 export type AlertLedgerRepository = {
   ingestWebhook: (input: IngestWebhookInput) => Promise<IngestWebhookResult>;
   reconcileSnapshot: (
@@ -151,6 +153,7 @@ export type AlertLedgerRepository = {
   getAlert: (input: AlertDetailInput) => Promise<AlertDetail | null>;
   listEvents: (input: EventListInput) => Promise<EventListResponse>;
   summary: (input?: SummaryInput) => Promise<Summary>;
+  openCounts: () => Promise<OpenAlertCounts>;
   checkDatabase: () => Promise<void>;
   systemStatus: (emailEnabled: boolean, nowNs: bigint) => Promise<SystemStatus>;
   pendingEmails: (
