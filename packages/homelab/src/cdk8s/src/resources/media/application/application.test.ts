@@ -81,6 +81,7 @@ function resources(selection = image, bindSelection = false) {
     .array(
       z.object({
         kind: z.string(),
+        automountServiceAccountToken: z.boolean().optional(),
         metadata: z.object({
           name: z.string(),
           labels: z.record(z.string(), z.string()).optional(),
@@ -263,7 +264,7 @@ test("separates network credentials from writable media mounts", () => {
     } else
       expect(mounts.map((mount) => mount.mountPath)).toEqual(
         deployment.metadata.name.endsWith("media-api")
-          ? ["/var/cache/media-artwork", "/tmp"]
+          ? ["/var/cache/media-artwork", "/tmp", "/var/run/media-token-review"]
           : ["/tmp"],
       );
     if (deployment.metadata.name.endsWith("media-api")) {
@@ -398,11 +399,117 @@ test("grants only the network observer namespace-scoped metadata reads", () => {
   expect(new Set(rules.flatMap((rule) => rule.verbs))).toEqual(
     new Set(["get", "list"]),
   );
-  expect(
-    manifests.filter((resource) => resource.kind === "ClusterRole"),
-  ).toHaveLength(0);
   const binding = manifests.find((resource) => resource.kind === "RoleBinding");
   expect(binding?.subjects).toEqual([
     { kind: "ServiceAccount", name: "media-network", namespace: "media" },
   ]);
+});
+
+test("limits Media operator authentication to a credential mounted only in the API", () => {
+  const manifests = resources();
+  expect(
+    manifests
+      .filter(
+        ({ kind, metadata }) =>
+          kind === "ServiceAccount" &&
+          ["media-api", "media-operator"].includes(metadata.name),
+      )
+      .map(({ metadata, automountServiceAccountToken }) => ({
+        name: metadata.name,
+        automountServiceAccountToken,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  ).toEqual([
+    { name: "media-api", automountServiceAccountToken: false },
+    { name: "media-operator", automountServiceAccountToken: false },
+  ]);
+  expect(
+    manifests
+      .filter(({ kind }) => kind === "ClusterRole")
+      .map(({ rules }) => rules),
+  ).toEqual([
+    [
+      {
+        apiGroups: ["authentication.k8s.io"],
+        resources: ["tokenreviews"],
+        verbs: ["create"],
+      },
+    ],
+  ]);
+  expect(
+    manifests
+      .filter(({ kind }) => kind === "ClusterRoleBinding")
+      .map(({ subjects }) => subjects),
+  ).toEqual([
+    [{ kind: "ServiceAccount", name: "media-api", namespace: "media" }],
+  ]);
+  const api = manifests.find(
+    ({ kind, metadata }) =>
+      kind === "Deployment" && metadata.name === "media-media-api",
+  );
+  const container = z.object({
+    env: z.unknown(),
+    volumeMounts: z.array(z.looseObject({ name: z.string() })),
+  });
+  const pod = z
+    .object({
+      template: z.object({
+        spec: z.object({
+          serviceAccountName: z.string(),
+          automountServiceAccountToken: z.boolean(),
+          volumes: z.array(z.unknown()),
+          containers: z.array(container).length(1),
+          initContainers: z.array(container).length(1),
+        }),
+      }),
+    })
+    .parse(api?.spec).template.spec;
+  expect(pod).toMatchObject({
+    serviceAccountName: "media-api",
+    automountServiceAccountToken: false,
+  });
+  expect(pod.containers[0]?.env).toContainEqual({
+    name: "MEDIA_OPERATOR_TOKEN_REVIEW",
+    value: "true",
+  });
+  expect(pod.containers[0]?.volumeMounts).toContainEqual({
+    name: "media-token-review",
+    mountPath: "/var/run/media-token-review",
+    readOnly: true,
+  });
+  expect(
+    pod.initContainers[0]?.volumeMounts.map(({ name }) => name),
+  ).not.toContain("media-token-review");
+  expect(pod.volumes).toContainEqual({
+    name: "media-token-review",
+    projected: {
+      defaultMode: 0o440,
+      sources: [
+        { serviceAccountToken: { path: "token", expirationSeconds: 600 } },
+        {
+          configMap: {
+            name: "kube-root-ca.crt",
+            items: [{ key: "ca.crt", path: "ca.crt" }],
+          },
+        },
+      ],
+    },
+  });
+});
+
+test("publishes only the household API port", () => {
+  const manifests = resources();
+  const service = manifests.find(
+    ({ kind, metadata }) => kind === "Service" && metadata.name === "media-api",
+  );
+  expect(service?.spec).toMatchObject({
+    ports: [{ name: "http", port: 7352 }],
+  });
+  const networkPolicy = manifests.find(
+    ({ kind, metadata }) =>
+      kind === "NetworkPolicy" && metadata.name === "media-media-api-netpol",
+  );
+  expect(networkPolicy?.spec).toMatchObject({
+    ingress: [{ ports: [{ protocol: "TCP", port: 7352 }] }],
+  });
 });

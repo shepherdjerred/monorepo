@@ -6,7 +6,8 @@ import {
 import { registerAcquisitionRoutes } from "./media/acquisition-routes.ts";
 import { registerMediaEditionRoutes } from "./media/movie-edition-routes.ts";
 import { registerMovieLifecycleRoutesV4 } from "./media/movie-lifecycle-routes-v4.ts";
-import { attachSeerrAfterLogin, notifyCommittedWrite } from "./notify-write.ts";
+import { attachSeerrAfterLogin } from "./notify-write.ts";
+import { mediaRequestContext } from "./http/request-context.ts";
 import type { MovieLifecycleApplicationV4 } from "#application/movie-lifecycle-ports-v4.ts";
 import type { MovieHistoryAdministration } from "#application/movie-history-ports.ts";
 import { registerMovieHistoryRoutes } from "./movie-history-routes.ts";
@@ -156,21 +157,7 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
   } satisfies Parameters<typeof setCookie>[3];
   app.use(mediaSecurityHeaders(), canonicalMediaHtmlOrigin(origin));
   app.use(mediaRequestBodyLimit);
-  app.use(async (c, next) => {
-    const id = crypto.randomUUID();
-    c.set("requestId", id);
-    c.header("X-Request-ID", id);
-    c.header("Cache-Control", "no-store");
-    await next();
-    if (
-      !["GET", "HEAD", "OPTIONS"].includes(c.req.method) &&
-      c.res.status >= 200 &&
-      c.res.status < 300 &&
-      dependencies.afterWrite !== undefined
-    ) {
-      void notifyCommittedWrite(dependencies, id);
-    }
-  });
+  app.use(mediaRequestContext(dependencies));
   app.onError(mediaErrorResponse(dependencies.onError));
   app.get("/health", (c) => c.json({ status: "ok" }));
   registerPlexEventRoutes(app, dependencies.plexEvents, dependencies.onError);

@@ -2577,6 +2577,46 @@ Starting requires fresh trusted canonical storage observations from the workers;
 it does not require importing a migration bundle or stopping legacy controllers.
 Pausing stops Media automation while the existing stack continues operating.
 
+#### Operator access from Kubernetes
+
+Infrastructure operators can read or change the managed runtime and submit
+requests for the configured Media owner using a short-lived Kubernetes service
+account token. The operator listener binds to pod loopback. Use an existing
+Kubernetes identity allowed to forward Media pods and mint a token for the
+`media-operator` service account.
+
+```bash
+kubectl -n media port-forward deployment/media-media-api 17353:7353
+```
+
+In another shell, use this helper to keep the bearer out of command arguments
+and terminal output:
+
+```bash
+media_operator() {
+  (
+    set -o pipefail
+    kubectl -n media create token media-operator --audience=media-operator --duration=10m |
+      awk '{ print "header = \"Authorization: Bearer " $0 "\"" }' |
+      curl --fail-with-body --silent --show-error --config - "$@"
+  )
+}
+media_operator http://127.0.0.1:17353/api/v1/operator/runtime
+```
+
+| Method and path under `/api/v1/operator`       | Input                                                                                                                                                                    |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /runtime`                                 | Returns the current mode and version.                                                                                                                                    |
+| `PUT /runtime`                                 | `Idempotency-Key` and the same versioned body as the owner API.                                                                                                          |
+| `GET /targets/movie/<tmdbId>`                  | Finds a movie already in Media's catalog.                                                                                                                                |
+| `GET /targets/series/<tmdbId>?season=<number>` | Finds a catalog season. Omit `season` to find the series.                                                                                                                |
+| `POST /requests`                               | `Idempotency-Key` and the request body with the catalog target's `id` as `mediaId` and an explicit `keepingPolicy` for new requests. Media selects the configured owner. |
+
+Runtime changes still require the same storage proof. Request admission uses
+the existing encrypted Plex account credential to revalidate library access.
+The operator does not need a Plex browser session. Each write records the
+verified service account and the Media owner it acted for.
+
 Each request admission and each acquisition, subtitle maintenance, cleanup,
 quarantine and purge check requires a fresh affirmative decision from Flags.
 If Flags is unavailable, the affected action waits for a fresh decision.

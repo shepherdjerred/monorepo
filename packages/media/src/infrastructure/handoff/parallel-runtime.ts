@@ -24,6 +24,17 @@ export async function setManagedRuntime(
       "Refresh the runtime before changing it",
       409,
     );
+  await tx.$queryRaw`SELECT id FROM "MediaUser" WHERE id = ${actorId} FOR SHARE`;
+  const owner = await tx.mediaUser.findUnique({
+    where: { id: actorId },
+    select: { role: true, restricted: true },
+  });
+  if (owner?.role !== "owner" || owner.restricted)
+    throw new MediaError(
+      "owner_required",
+      "An unrestricted Media owner is required to change the runtime",
+      403,
+    );
   if (input.mode === "active") {
     // Legacy ownership can only be installed by its existing reviewed handoff.
     if ((await tx.mediaHandoffReceipt.count()) !== 0)

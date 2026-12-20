@@ -7,9 +7,7 @@ import { mediaRequestFailure } from "./validation.ts";
 import { CredentialCipher } from "#application/security.ts";
 import { PrismaAuthStore } from "#infrastructure/auth-store.ts";
 import { TmdbCatalogApplication } from "#infrastructure/catalog.ts";
-import { PrismaExternalLibraryRegistration } from "#infrastructure/external-library/registration/service.ts";
-import { createExternalEditionCorrection } from "#infrastructure/external-library/edition/correction.ts";
-import { PrismaExternalEditionStore } from "#infrastructure/external-library/edition/records.ts";
+import { createExternalLibraryAdministration } from "./bootstrap/external-library.ts";
 import {
   BootstrapSchema,
   mediaBehaviorConfig,
@@ -59,6 +57,9 @@ import { listRequestInterests } from "#infrastructure/request-interest/read.ts";
 import { getRequestInterestProgress } from "#infrastructure/request-interest/progress.ts";
 import { PrismaQualityGuideAdministration } from "#infrastructure/quality-guide/service.ts";
 import { TrashGuideClient } from "#integrations/trash-guide/client.ts";
+import { createOperatorTokenReviewer } from "#integrations/operator/token-review.ts";
+import { createMediaOperator } from "#infrastructure/operator/service.ts";
+import { createOperatorApp } from "./operator/app.ts";
 
 const bootstrap = BootstrapSchema.parse(Bun.env);
 await initFeatureFlags();
@@ -206,6 +207,17 @@ const requestInterestCommands = new RequestInterestCommands(database, {
     series: permittedTvSectionId.value,
   },
 });
+const admin = new PrismaAdminApplication(database, cipher);
+const requestGates = {
+  afterWrite: () => {
+    dispatching ??= dispatchCommittedCommands();
+    return dispatching;
+  },
+  requestsEnabled: createGates(bootstrap.ENVIRONMENT).requests,
+  onError: (error: Error, requestId: string) => {
+    console.error(JSON.stringify(mediaRequestFailure(error, requestId)));
+  },
+};
 const app = createMediaApp({
   auth,
   media,
@@ -301,7 +313,7 @@ const app = createMediaApp({
       return flag.value;
     },
   }),
-  admin: new PrismaAdminApplication(database, cipher),
+  admin,
   capacityAdmin: new PrismaCapacityAdministration(database, capacityEnabled),
   plexEvents: {
     ingress: new PrismaPlexEventIngress(database, {
@@ -377,43 +389,14 @@ const app = createMediaApp({
     temporal.describe,
   ),
   plexAdmin: plexAdministration,
-  externalLibrary: {
-    registration: new PrismaExternalLibraryRegistration(database, {
-      serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-      ownerClient: (actor) => plexAdministration.libraryClient(actor),
-      sections: async () => {
-        const config = mediaBehaviorConfig(bootstrap.ENVIRONMENT, true);
-        const [movie, series] = await Promise.all([
-          config.get("permittedMovieSectionId"),
-          config.get("permittedTvSectionId"),
-        ]);
-        return { movie: movie.value, series: series.value };
-      },
-    }),
-    edition: async (actor) =>
-      createExternalEditionCorrection({
-        plex: await plexAdministration.libraryClient(actor),
-        store: new PrismaExternalEditionStore(database),
-        expectedServerMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-        permittedMovieSection: async () => {
-          const section = await mediaBehaviorConfig(
-            bootstrap.ENVIRONMENT,
-            true,
-          ).get("permittedMovieSectionId");
-          return section.value;
-        },
-      }),
-  },
+  externalLibrary: createExternalLibraryAdministration(
+    database,
+    bootstrap,
+    plexAdministration,
+  ),
   catalog: catalogApplication,
   publicOrigin: bootstrap.PUBLIC_ORIGIN,
-  afterWrite: () => {
-    dispatching ??= dispatchCommittedCommands();
-    return dispatching;
-  },
-  requestsEnabled: createGates(bootstrap.ENVIRONMENT).requests,
-  onError: (error, requestId) => {
-    console.error(JSON.stringify(mediaRequestFailure(error, requestId)));
-  },
+  ...requestGates,
 });
 app.get("/readyz", async (c) => {
   try {
@@ -431,10 +414,9 @@ app.get("/metrics", async (c) => {
   );
 });
 async function capacityEnabled() {
-  const result = await mediaBehaviorConfig(bootstrap.ENVIRONMENT, true).get(
-    "capacityObservationEnabled",
-  );
-  return result.value;
+  const config = mediaBehaviorConfig(bootstrap.ENVIRONMENT, true);
+  const { value } = await config.get("capacityObservationEnabled");
+  return value;
 }
 mountMediaClient(app, "./dist");
 const server = Bun.serve({
@@ -442,8 +424,26 @@ const server = Bun.serve({
   port: bootstrap.PORT,
   fetch: app.fetch,
 });
+const operatorServer =
+  bootstrap.MEDIA_OPERATOR_TOKEN_REVIEW === undefined
+    ? undefined
+    : Bun.serve({
+        hostname: "127.0.0.1",
+        port: 7353,
+        fetch: createOperatorApp({
+          ...requestGates,
+          review: createOperatorTokenReviewer(),
+          service: createMediaOperator(database, {
+            ownerAccountId: bootstrap.PLEX_OWNER_ACCOUNT_ID,
+            cipher,
+            plex: plexAuthentication,
+            admin,
+            media,
+          }),
+        }).fetch,
+      });
 const stop = async () => {
-  await server.stop();
+  await Promise.all([server.stop(), operatorServer?.stop()]);
   await temporal.close();
   await database.$disconnect();
   await shutdownFeatureFlags();

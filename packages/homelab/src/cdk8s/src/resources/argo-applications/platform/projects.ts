@@ -65,6 +65,7 @@ const CLUSTER_SCOPED_APPLICATIONS: ReadonlySet<string> = new Set([
   "delivery-control-plane",
   "golink",
   "mc-sandbox",
+  "media",
   "temporal",
   "temporal-workers",
   // Baseline and data-layer charts introduced with the Delivery v2 cutover.

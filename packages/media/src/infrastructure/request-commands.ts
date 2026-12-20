@@ -5,7 +5,7 @@ import { assertDefaultCommandCas } from "./editions/command-cas.ts";
 import { lockCommandActor } from "./editions/command-actor.ts";
 import { z } from "zod";
 import { personalRequestGenerationChange } from "#infrastructure/library-monitoring/intent.ts";
-import { MediaError } from "#application/errors.ts";
+import { MediaError, requireOwner } from "#application/errors.ts";
 import type { CreateRequest } from "#shared/contract.ts";
 import { MediaCommandBase } from "./command-base.ts";
 import { authorizeRequester } from "./requester-authorization.ts";
@@ -25,6 +25,7 @@ import {
 import { commandAutomationEpoch } from "./handoff/authority.ts";
 import { resolveDefaultRequestQualityProfile } from "./quality-profiles/inheritance.ts";
 import { queueMediaSubtitleTargets } from "#automation/subtitles/queue.ts";
+import { CommandResultSchema } from "#shared/api.ts";
 import {
   requestKeepingPolicy,
   renewedInterest,
@@ -39,12 +40,38 @@ export class MediaRequestCommands extends MediaCommandBase {
     );
   }
 
+  createOperatorRequest(
+    actor: MediaActor,
+    key: string,
+    input: Omit<CreateRequest, "requesterUserId">,
+    operator: { subject: string; refreshAccess: () => Promise<void> },
+  ) {
+    return this.commandWithProtocol(
+      actor,
+      key,
+      {
+        command: {
+          kind: "operator_request",
+          input,
+          operatorSubject: operator.subject,
+        },
+        decode: (value) => CommandResultSchema.parse(value),
+        beforeNewCommand: operator.refreshAccess,
+      },
+      (db) =>
+        this.requestWork(db, actor, input, {
+          operatorSubject: operator.subject,
+        }),
+    );
+  }
+
   protected async requestWork(
     db: Prisma.TransactionClient,
     actor: MediaActor,
     input: CreateRequest,
-    expected?: ExpectedTarget,
+    options: { expected?: ExpectedTarget; operatorSubject?: string } = {},
   ) {
+    const { expected, operatorSubject } = options;
     const compensationGroup = await compensationGroupMedia(db, [input.mediaId]);
     await lockCanonicalMedia(db, compensationGroup);
     await lockExistingDefaultTargets(db, compensationGroup);
@@ -82,18 +109,8 @@ export class MediaRequestCommands extends MediaCommandBase {
       kind: media.kind,
       ...(plexSectionId === undefined ? {} : { sectionId: plexSectionId }),
     });
-    if (input.includeFutureEpisodes === true && media.kind !== "series")
-      throw new MediaError(
-        "invalid_request_scope",
-        "Future episodes require a series",
-        422,
-      );
-    const options = {
-      subtitleLanguages: input.subtitleLanguages,
-      includeSpecials: input.includeSpecials,
-      includeFutureEpisodes:
-        input.includeFutureEpisodes ?? media.kind === "series",
-    };
+    if (operatorSubject !== undefined) requireOwner(currentActor);
+    const requestOptions = requestExpansionOptions(input, media.kind);
     const previousRequest = await db.mediaRequest.findUnique({
       where: { userId_mediaId_edition: { userId, ...defaultScope(media.id) } },
     });
@@ -110,12 +127,12 @@ export class MediaRequestCommands extends MediaCommandBase {
       create: {
         userId,
         mediaId: media.id,
-        ...options,
+        ...requestOptions,
         ...interest,
         keepingPolicy,
       },
       update: {
-        ...options,
+        ...requestOptions,
         ...interest,
         ...renewedCompletionFence(previousRequest, interest.interestRenewedAt),
         keepingPolicy,
@@ -182,6 +199,7 @@ export class MediaRequestCommands extends MediaCommandBase {
           requestId: request.id,
           requesterUserId: userId,
           expansionPending: container,
+          ...(operatorSubject === undefined ? {} : { operatorSubject }),
         },
       },
     });
@@ -314,6 +332,24 @@ export class MediaRequestCommands extends MediaCommandBase {
     return { requestId, operationId, status: "queued" };
   }
 }
+
+function requestExpansionOptions(
+  input: CreateRequest,
+  kind: "movie" | "series" | "season" | "episode",
+) {
+  if (kind !== "series" && input.includeFutureEpisodes === true)
+    throw new MediaError(
+      "invalid_request_scope",
+      "Future episodes require a series",
+      422,
+    );
+  return {
+    subtitleLanguages: input.subtitleLanguages,
+    includeSpecials: input.includeSpecials,
+    includeFutureEpisodes: input.includeFutureEpisodes ?? kind === "series",
+  };
+}
+
 import {
   compensationGroupMedia,
   assertCompensationGroupUnchanged,

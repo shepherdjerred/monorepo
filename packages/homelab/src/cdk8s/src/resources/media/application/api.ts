@@ -8,6 +8,10 @@ import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/fir
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { requireFirstPartyImage } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import {
+  attachMediaTokenReviewVolume,
+  createMediaOperatorAccounts,
+} from "./operator-auth.ts";
+import {
   MEDIA_APPLICATION_LABEL,
   MEDIA_PUBLIC_ORIGIN,
   mediaFeatureFlagEnvironment,
@@ -34,7 +38,8 @@ export function createMediaApi(
   requireFirstPartyImage("media", props.image);
   const securityContext = restrictedContainer(1000);
   const database = props.database.env;
-  return new FirstPartyWebService(chart, "media-api-web-service", {
+  const serviceAccount = createMediaOperatorAccounts(chart);
+  const service = new FirstPartyWebService(chart, "media-api-web-service", {
     name: "media-api",
     port: 7352,
     probes: {
@@ -44,6 +49,7 @@ export function createMediaApi(
     },
     deployment: {
       strategy: DeploymentStrategy.recreate(),
+      serviceAccount,
       automountServiceAccountToken: false,
       podMetadata: {
         labels: { app: "media-api", [MEDIA_APPLICATION_LABEL]: "true" },
@@ -69,7 +75,10 @@ export function createMediaApi(
           envVariables: { ...database, HOME: EnvValue.fromValue("/tmp") },
           resources: {
             cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-            memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
+            memory: {
+              request: Size.mebibytes(64),
+              limit: Size.mebibytes(256),
+            },
           },
         },
       ],
@@ -106,6 +115,7 @@ export function createMediaApi(
           PLEX_SERVER_URL: EnvValue.fromValue(
             `http://${props.plexServiceName}:32400`,
           ),
+          MEDIA_OPERATOR_TOKEN_REVIEW: EnvValue.fromValue("true"),
           HOME: EnvValue.fromValue("/tmp"),
           MEDIA_ARTWORK_CACHE_DIR: EnvValue.fromValue(ARTWORK_CACHE_PATH),
           ...temporalAddressEnv(),
@@ -113,7 +123,10 @@ export function createMediaApi(
         },
         resources: {
           cpu: { request: Cpu.millis(100), limit: Cpu.millis(1000) },
-          memory: { request: Size.mebibytes(256), limit: Size.mebibytes(768) },
+          memory: {
+            request: Size.mebibytes(256),
+            limit: Size.mebibytes(768),
+          },
         },
       },
     }),
@@ -125,5 +138,7 @@ export function createMediaApi(
     // The API's policy renders with the workers' in `network-policy.ts`,
     // after the workers themselves.
     policies: [],
-  }).deployment;
+  });
+  attachMediaTokenReviewVolume(service.deployment);
+  return service.deployment;
 }
