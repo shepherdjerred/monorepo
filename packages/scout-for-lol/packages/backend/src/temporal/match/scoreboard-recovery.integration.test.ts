@@ -24,6 +24,11 @@ const io = vi.hoisted(() => ({
   render: vi.fn(async () => "rendered"),
   completeMatch: vi.fn<typeof resolveCanonicalMatch>(),
   fetchMatch: vi.fn<typeof fetchMatchData>(),
+  channels: vi.fn(async () => ({
+    deliverable: [{ channel: "1337623164146155594" }],
+    guildIds: [],
+    subscribed: [],
+  })),
 }));
 vi.mock("#src/database/index.ts", async () => await testDatabaseModule(prisma));
 vi.mock("#src/configuration/flags.ts", async (original) => ({
@@ -46,14 +51,10 @@ vi.mock("#src/league/tasks/postmatch/match-data-fetcher.ts", () => ({
   fetchMatchData: io.fetchMatch,
 }));
 vi.mock("#src/temporal/notification-lane/notification-render.ts", () => ({
-  renderMatchNotificationArtifact: io.render,
+  renderNotificationArtifact: io.render,
 }));
 vi.mock("#src/league/tasks/notification-filters.ts", () => ({
-  resolvePostmatchDeliveryChannels: async () => ({
-    deliverable: [{ channel: "1337623164146155594" }],
-    guildIds: [],
-    subscribed: [],
-  }),
+  resolvePostmatchDeliveryChannels: io.channels,
 }));
 const { projectClientGameResult } =
   await import("#src/scout-client/game-results.ts");
@@ -76,6 +77,7 @@ beforeEach(async () => {
   io.hardDisabled.mockReturnValue(false);
   io.render.mockReset();
   io.render.mockResolvedValue("rendered");
+  io.channels.mockClear();
   io.completeMatch.mockReset();
   io.fetchMatch.mockReset();
   io.completeMatch.mockResolvedValue({
@@ -205,16 +207,14 @@ test("accepted Classic scoreboard reaches an ordinary pending report intent with
   const snapshot = await readReportScoreboard(matchId);
   expect(snapshot?.result.participants).toHaveLength(10);
   expect(snapshot?.trackedPuuids).toEqual([observer]);
-  expect(io.render).toHaveBeenCalledWith(
-    expect.objectContaining({ postmatchMode: { kind: "live" } }),
-  );
+  expect(io.render).not.toHaveBeenCalled();
   expect(await prisma.matchNotificationIntent.findMany()).toMatchObject([
     { riotMatchId: matchId, kind: "postmatch", state: "pending" },
   ]);
   expect(await prisma.matchObservation.count()).toBe(0);
   expect(await prisma.matchProcessingReceipt.count()).toBe(0);
   await reconcileMatchHistory();
-  expect(io.render).toHaveBeenCalledTimes(1);
+  expect(io.render).not.toHaveBeenCalled();
   expect(await prisma.matchNotificationIntent.count()).toBe(1);
   await expect(
     matchMayAnnounce(prisma, matchId, "hall-record-break"),
@@ -259,7 +259,7 @@ test("a forbidden Riot read cannot block the real resolver from recovering a cli
 
 test("available full evidence does not send an unobserved result through observed-only recovery", async () => {
   await upload();
-  io.render.mockRejectedValueOnce(new Error("Render interrupted"));
+  io.channels.mockRejectedValueOnce(new Error("Audience lookup interrupted"));
   await expect(reconcileMatchHistory()).rejects.toThrow("remains retryable");
   await prisma.matchEvidenceAdmission.update({
     where: { riotMatchId: matchId },
@@ -337,7 +337,7 @@ test("available Riot result evidence can freeze immediately without waiting for 
   expect(await prisma.matchNotificationIntent.count()).toBe(1);
 });
 
-test("late scoreboards render historical reports without notification, settlement or progression", async () => {
+test("late scoreboards retain historical data without images, notifications, settlement or progression", async () => {
   await upload(Date.now() - 86_400_000);
   await reconcileMatchHistory();
   expect(
@@ -345,19 +345,16 @@ test("late scoreboards render historical reports without notification, settlemen
       where: { riotMatchId: matchId },
     }),
   ).toMatchObject({ policy: "HISTORY_ONLY", historyReportComplete: true });
-  expect(io.render).toHaveBeenCalledWith(
-    expect.objectContaining({
-      postmatchMode: { kind: "historical", rankChanges: new Map() },
-    }),
-  );
+  expect(await readReportScoreboard(matchId)).not.toBeNull();
+  expect(io.render).not.toHaveBeenCalled();
   expect(await prisma.matchNotificationIntent.count()).toBe(0);
   expect(await prisma.matchObservation.count()).toBe(0);
   expect(await prisma.matchProcessingReceipt.count()).toBe(0);
 });
 
-test("render failures leave frozen work retryable even after source rows disappear", async () => {
+test("mint failures leave frozen work retryable even after source rows disappear", async () => {
   await upload();
-  io.render.mockRejectedValueOnce(new Error("S3 unavailable"));
+  io.channels.mockRejectedValueOnce(new Error("Audience lookup unavailable"));
   await expect(reconcileMatchHistory()).rejects.toThrow("remains retryable");
   const before = await readReportScoreboard(matchId);
   expect(

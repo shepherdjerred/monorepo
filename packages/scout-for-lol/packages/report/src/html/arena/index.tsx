@@ -86,10 +86,11 @@ export async function arenaMatchToImageInThread(match: ArenaMatch) {
   return png;
 }
 
-export async function arenaMatchToSvg(match: ArenaMatch) {
+export async function arenaMatchToSvg(match: ArenaMatch, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   return isRenderWorkerThread()
     ? await arenaMatchToSvgInThread(match)
-    : await runSvgRenderInWorker({ kind: "arenaMatchToSvg", match });
+    : await runSvgRenderInWorker({ kind: "arenaMatchToSvg", match }, signal);
 }
 
 export async function arenaMatchToImage(match: ArenaMatch) {

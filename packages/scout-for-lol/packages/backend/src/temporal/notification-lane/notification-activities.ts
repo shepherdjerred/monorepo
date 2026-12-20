@@ -67,12 +67,9 @@ export function setNotificationDeliveryLoaderForTest(
  * The six V2 notification Activities that run on the realtime queue, as the
  * Activity Worker sees them.
  *
- * Rendering is deliberately NOT among them. `SCOUT_PIPELINE_ACTIVITY_QUEUE_CLASSES`
- * puts `renderNotificationArtifact` on `background` so a Satori pass never
- * sits in front of a live match, and that assignment lives once, beside the ID
- * builders, with a `satisfies` that makes an Activity added without a queue a
- * type error. Nothing here decides where anything runs; this file only groups
- * what the realtime worker registers.
+ * `renderNotificationArtifact` prepares JSON on the background queue. The send
+ * uses the renderer worker to make the attachment without blocking heartbeats
+ * or passing image bytes between Activities.
  *
  * Roles that poll `realtime` (`activity-worker` and `combined`) eagerly warm
  * `notification-delivery.ts` when registering activities so cold module
@@ -146,7 +143,7 @@ export function createScoutNotificationActivities(): ScoutNotificationActivities
           attemptNonce: input.attemptNonce,
           phase: "preparing-notification-v2",
         },
-        async (updateHeartbeat) => {
+        async (updateHeartbeat, abortSignal) => {
           let deliveryModule: LoadedNotificationDeliveryModule;
           if (
             loadNotificationDeliveryOverride === undefined &&
@@ -181,6 +178,7 @@ export function createScoutNotificationActivities(): ScoutNotificationActivities
             }
           }
           return await deliveryModule.deliverNotification(input, {
+            abortSignal,
             onBeforeSend: () => {
               updateHeartbeat({
                 intentKey: input.intentKey,

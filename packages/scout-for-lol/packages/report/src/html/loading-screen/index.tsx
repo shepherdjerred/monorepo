@@ -240,8 +240,13 @@ export async function loadingScreenToSvg(
 
 export async function loadingScreenToImage(
   data: LoadingScreenData,
+  signal?: AbortSignal,
 ): Promise<Uint8Array> {
+  signal?.throwIfAborted();
   return isRenderWorkerThread()
     ? await loadingScreenToImageInThread(data)
-    : await runPngRenderInWorker({ kind: "loadingScreenToImage", data });
+    : await runPngRenderInWorker(
+        { kind: "loadingScreenToImage", data },
+        signal,
+      );
 }

@@ -3,14 +3,20 @@ import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import {
   type ClassicMatch,
+  ClassicMatchSchema,
   type Player,
   PlayerConfigEntrySchema,
   RawMatchSchema,
   type RawMatch,
 } from "@scout-for-lol/data";
-import { classicMatchToImage, classicMatchToSvg } from "@scout-for-lol/report";
+import { classicMatchToSvg } from "@scout-for-lol/report";
 import { buildClassicMatch } from "./match-report-classic.ts";
-import { generateMatchReport } from "./match-report-generator.ts";
+import {
+  generateMatchReport,
+  attachPreparedMatchReport,
+  prepareMatchReport,
+  type GenerateMatchReportDependencies,
+} from "./match-report-generator.ts";
 import { inlineMatchLink } from "./match-report-components.ts";
 import { toMatch } from "#src/league/model/match.ts";
 
@@ -270,13 +276,28 @@ describe("buildClassicMatch", () => {
     expect(result.teams.blue[0]?.championName).toBe("Jade_Pantheon");
     expect(result.teams.blue[0]?.spells).toEqual([74, 32]);
 
-    const [svg, repeatSvg, png] = await Promise.all([
+    const prepared = await prepareMatchReport(rawMatch, [trackedPlayer], {
+      targetGuildIds: [],
+    });
+    if (prepared === undefined || "notice" in prepared) {
+      throw new Error("The recorded match did not prepare an image model");
+    }
+    const receiptJson = JSON.stringify(prepared.model);
+    const archivedModel: unknown = JSON.parse(receiptJson);
+    const [svg, repeatSvg, message] = await Promise.all([
       classicMatchToSvg(result),
       classicMatchToSvg(result),
-      classicMatchToImage(result),
+      attachPreparedMatchReport(
+        { ...prepared, model: ClassicMatchSchema.parse(archivedModel) },
+        rawMatch.metadata.matchId,
+      ),
     ]);
     expect(svg).toBe(repeatSvg);
     expect(svg).toContain('width="1920" height="1200"');
+    const files = z.array(z.instanceof(AttachmentBuilder)).parse(message.files);
+    expect(files).toHaveLength(1);
+    expect(files[0]?.name).toBe(`${rawMatch.metadata.matchId}.png`);
+    const png = z.instanceof(Uint8Array).parse(files[0]?.attachment);
     expect([...png.subarray(0, 8)]).toEqual(PNG_SIGNATURE);
   });
 });
@@ -554,37 +575,36 @@ describe("generateMatchReport Classic routing", () => {
         },
       },
     });
-    const processClassicMatchSpy = vi.fn(async () => ({
-      content: "Classic dependency route",
-    }));
+    const prepareClassicMatchSpy =
+      vi.fn<GenerateMatchReportDependencies["prepareClassicMatch"]>();
     const getPlayerSpy = vi.fn(async () => {
       throw new Error("Classic must not fetch ranked player data");
     });
-    const processArenaSpy = vi.fn(async () => {
+    const prepareArenaSpy = vi.fn(() => {
       throw new Error("Classic must not enter arena processing");
     });
-    const processStandardSpy = vi.fn(async () => {
+    const prepareStandardSpy = vi.fn(async () => {
       throw new Error(
         "Classic must not enter rank-history or standard processing",
       );
     });
 
-    const result = await generateMatchReport(
+    const result = await prepareMatchReport(
       rawMatch,
       [trackedPlayer],
       { targetGuildIds: [] },
       {
-        processClassicMatch: processClassicMatchSpy,
+        prepareClassicMatch: prepareClassicMatchSpy,
         getPlayer: getPlayerSpy,
-        processArenaMatch: processArenaSpy,
-        processStandardMatch: processStandardSpy,
+        prepareArenaMatch: prepareArenaSpy,
+        prepareStandardMatch: prepareStandardSpy,
       },
     );
 
-    expect(result?.content).toBe("Classic dependency route");
-    expect(processClassicMatchSpy).toHaveBeenCalledTimes(1);
+    expect(result).toBeUndefined();
+    expect(prepareClassicMatchSpy).toHaveBeenCalledTimes(1);
     expect(getPlayerSpy).toHaveBeenCalledTimes(0);
-    expect(processArenaSpy).toHaveBeenCalledTimes(0);
-    expect(processStandardSpy).toHaveBeenCalledTimes(0);
+    expect(prepareArenaSpy).toHaveBeenCalledTimes(0);
+    expect(prepareStandardSpy).toHaveBeenCalledTimes(0);
   });
 });

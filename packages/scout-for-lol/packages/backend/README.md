@@ -607,7 +607,7 @@ what it is still _holding_:
   unfiltered subscription owed a report, but no postmatch intent and no
   postmatch render receipt. It under-counts on purpose: queue-filtered
   subscriptions need the match's queue type, which only the raw match JSON
-  holds. The silent post-match backfill's render receipts clear it.
+  holds. The silent post-match backfill's suppression receipts clear it.
 - `scout_durable_lake_staging_lag_seconds{artifact_kind}` — how long the
   longest-unprojected archived artifact has waited for its staging receipt, per
   artifact kind because the three fail independently.
@@ -1291,9 +1291,8 @@ source grace as complete client matches, measured from original discovery;
 games known to withhold results do not wait. Freshly resolved full evidence
 participates immediately, before its independent archive projection completes.
 `MatchReportSnapshot` freezes the normalized result and registered audience
-before rendering. The existing fenced report renderer,
-S3 image receipts, idempotent postmatch intents and notification reconciliation
-handle delivery. The current scoreboard renderer requires the facts displayed
+before recovery reconciles notification intents. Delivery renders the Discord
+attachment from prepared report data. The scoreboard renderer requires the facts displayed
 by the existing Classic report, including loadout and both sides' statistics.
 It never manufactures objective, rune or Match-V5 fields to satisfy another
 consumer's schema.
@@ -1301,9 +1300,10 @@ consumer's schema.
 A snapshot does not create a full processing observation, advance a Riot
 cursor, settle markets, award progression or finalize a custom game. Those
 operations retain their complete-match requirements. Live report intents also
-require permanent FULL admission; historical scoreboards render silently and
-cannot produce settlement announcements. Failed renders retry from the frozen
-snapshot even if source lookup rows later disappear. This path is off in
+require permanent FULL admission. Historical scoreboards keep the frozen
+result and produce no images or settlement announcements. Failed intent
+reconciliation retries from the frozen snapshot even if source lookup rows
+later disappear. This path is off in
 production twice over: client scoreboards need `scout_client_ingestion`, and
 freezing or reading a report scoreboard needs the evidence-recovery gate.
 
@@ -2106,43 +2106,25 @@ applies, so retrying its Activity does not count a second send. The best-effort
 post-delivery follow-up captures `hall_record_broken` with a stable event ID
 derived from the intent key, so retrying that Activity keeps one event identity.
 
-### Delivery sends exactly what the render attested, and establishes nothing
+### Discord attachments are rendered at delivery
 
 `renderNotificationArtifact` runs on `background` under the effect fence and
-is the only place the report generator runs on the notification lane. That matters
-beyond the Satori cost: the generator refetches every tracked player's rank and
-upserts this match's `MatchRankHistory`. This is established once per match;
-delivery never refetches ranks.
+prepares the structured inputs for the Discord attachment. Post-match
+preparation captures rank history once per match and freezes the report model,
+content and components. Pre-match preparation freezes the loading screen inputs
+for the shared or guild-specific presentation. A queue without a loading
+screen receives the fallback embed.
 
-What the generator built is committed and attested: the report image, content
-line and component selection (`v2-notification-render` evidence version 2,
-keyed per `(kind, match)`). The version-2 reader validates and
-discards the retired review-image reference without changing stored receipts
-or their original text. New reports contain no AI review or generated artwork.
+`deliverNotification` reads that JSON and uses the render worker to produce an
+in-memory attachment within the pre-send budget. Retries reuse the prepared
+inputs and preserve the rank history. Raw match, timeline and pre-match
+snapshots are archived independently, and historical recovery completes without
+rendering PNGs or SVGs.
 
-Historical review text, traces and artwork remain archived in S3. Review
-generation, the developer workbench and review-specific readers have been
-removed. Image GC retains `ai-review.png` and all `ai-pipeline/` objects
-indefinitely while ordinary report images keep their existing retention.
-
-A
-A
-prematch render attests the loading screen, or `none` for a queue it cannot
-draw, which the send answers with the fallback embed; the announcement kinds
-attest `none` (`text-only`).
-
-`deliverNotification` runs on `realtime` and only reassembles. It reads the
-receipt, fetches the objects it names, verifies each against its digest and
-size (`notification/notification-artifact.ts`, one reader per kind), and
-rebuilds the message with the shared furniture builders. It runs no generator, no
-Riot read and no model call, so a delivery re-driven days later — a
-reconciliation sweep after the player's next game — rewrites no history, and
-every channel receives the same frozen report. Two failures on that path are terminal, not retryable: an object
-that is missing or hashes differently, and a receipt attesting something its
-kind cannot deliver (`MalformedRenderReceiptError`). Both are deterministic
-facts about persisted evidence that parse the same way on every read, so both
-report `content-unavailable` instead of returning the intent to `ready` for
-reconciliation to re-drive forever.
+In-flight notifications with older `v2-notification-render` receipts can still
+verify and attach the stored image. Missing objects, digest mismatches and
+invalid legacy evidence are terminal `content-unavailable` failures. Existing
+stored images keep their current retention and showcase exceptions.
 
 ### Only the Discord request may be ambiguous
 
@@ -2155,13 +2137,13 @@ so two boundaries keep the rest out of it.
 Before the send, the Activity works under a pre-send budget
 (`notification/pre-send-budget.ts`) that is strictly shorter than its own
 heartbeat and start-to-close timeouts, which are stated once in
-`activity-contracts.ts` so the two cannot drift. The receipt read, object
-fetch, policy gate and guild lookup provably contact nobody, so whatever has
+`activity-contracts.ts` so the two cannot drift. Receipt reads, attachment
+rendering, policy checks and guild lookup cannot send a Discord message. Whatever has
 not finished by then is answered by the Activity as a definite, retryable
 non-send while it is still alive to answer — rather than by the server's clock,
 which reaches the Workflow as a bare timeout indistinguishable from an
-unanswered send. The object read takes the budget's `AbortSignal` and is
-genuinely cancelled.
+unanswered send. Attachment rendering and legacy object reads accept the
+budget's `AbortSignal`.
 
 After the send, nothing runs in that Activity at all. The Dare callout refresh
 is `afterNotificationDelivered`, its own Activity, called by the Workflow
@@ -2179,33 +2161,30 @@ that cannot produce a message. Evidence that is merely unreachable — a timed-o
 object store, a database that did not answer — stays retryable, because the next
 attempt genuinely may succeed.
 
-### The silent post-match backfill renders and announces nothing
+### The silent post-match backfill leaves missed notifications unsent
 
 `scoutSilentPostmatchBackfillWorkflow` is an operator tool with no Schedule.
-It takes an explicit list of match ids and, for each, runs the same fenced
-render a `postmatch` intent's notification child runs, committing the same
-report objects and the same `v2-notification-render-postmatch` receipt. It
-exists for matches whose core finished without minting their report intents,
-which leaves no notification child to render them.
+It records a `v2-notification-silent-postmatch` receipt for each eligible
+match whose core finished without minting a post-match notification intent.
+The receipt closes that mint gap without creating an attachment or sending a
+message.
 
 It cannot announce anything. The Workflow proxies one Activity,
 `backfillSilentPostmatchArtifact`, and starts no child. The backend Activity
 (`notification/silent-postmatch-backfill.ts`) imports neither the minter nor
-the delivery code. It reads the pipeline state first and skips the match,
-giving the reason, in any of these cases:
+the delivery code. It reads the pipeline state first and skips the match
+when any of these conditions apply.
 
-- a render receipt already stands;
+- a suppression receipt or an older render receipt already stands;
 - the match is not `temporal-v2`-owned;
 - the match is `ARCHIVE_ONLY` or was observed `silent-backfill`;
 - the core has not attested every phase and advanced every cursor;
 - a postmatch intent already stands, so the live lane owns the render;
-- no channel is deliverable, so a normal run would have rendered nothing.
+- no channel is deliverable, so the match has no mint gap.
 
-It renders in `historical` mode: the generator receives the rank changes that
-settlement already recorded for the match and does not re-capture today's rank
-over them. It keeps
-the ordinary report. The objects are filed under the game's creation date. Reruns are
-idempotent, because a receipt that already stands turns the match into a skip.
+The Activity leaves the archived match data and recorded rank history as-is.
+A standing receipt makes a rerun skip that match. The Workflow retains the
+original outcome names for compatibility with already recorded histories.
 
 ```bash
 toolkit temporal workflow start --namespace <stage> \

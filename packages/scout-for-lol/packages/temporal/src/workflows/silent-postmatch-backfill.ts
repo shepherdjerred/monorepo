@@ -49,8 +49,8 @@ async function backfillOne(
 }
 
 /**
- * Render and attest the post-match report of each listed match, announcing
- * nothing. Started once, by hand, by an operator; there is no Schedule.
+ * Record the operator's decision to leave each eligible missed report
+ * unsent. The operator starts this Workflow manually.
  *
  * The only Activity this can schedule is `backfillSilentPostmatchArtifact`
  * (see `silentPostmatchBackfillActivities`), and it starts no child: no
@@ -58,10 +58,8 @@ async function backfillOne(
  * is `silent-postmatch-backfill.ts`'s contract and the backend's
  * implementation of it.
  *
- * Idempotent over its whole input. The Activity skips a match whose render
- * receipt already stands, and a render that races another shares its fence
- * and reports `reused`, so a rerun of the same list — after a failure, or by
- * mistake — renders nothing twice and writes no second receipt.
+ * A rerun skips a match with a standing repair receipt. Concurrent Activities
+ * share the receipt identity and report `reused` if the other one writes it first.
  *
  * Matches run at a small fixed concurrency. Lanes take the next match from
  * one queue, which is deterministic: Workflow code is single-threaded and each

@@ -14,6 +14,11 @@ import {
 } from "@scout-for-lol/temporal/activity-contracts";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "#src/database/index.ts";
+
+vi.mock("#src/temporal/notification-lane/notification-preparation.ts", () => ({
+  readPostmatchPreparation: () => Promise.resolve(null),
+  readPrematchPreparation: () => Promise.resolve(null),
+}));
 import type * as NotificationArtifactModule from "#src/temporal/notification/notification-artifact.ts";
 import {
   attemptRef,

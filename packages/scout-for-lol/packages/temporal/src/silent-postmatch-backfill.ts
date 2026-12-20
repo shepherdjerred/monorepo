@@ -5,37 +5,11 @@ import { ScoutStageSchema, ScoutWorkflowStatusSchema } from "./contracts.ts";
 import { SCOUT_CONTRACT_VERSION } from "./pipeline-contracts.ts";
 
 /**
- * The silent post-match backfill: render and attest a match's post-match
- * report for a match the V2 core finished WITHOUT ever minting its report
- * intents, and announce nothing.
- *
- * It exists for one gap. A V2 core build ran without the intent mint, so the
- * matches it processed committed every domain fact — archive, observation,
- * settlement, progression, tournament, cursor — and then had no postmatch
- * intent to fan out a notification from. With no intent there was no
- * notification child, and with no child there was no render: the report image
- * a normal run commits to the object store, and the render receipt that
- * attests to it, were never produced.
- *
- * ## What it produces, and what it never can
- *
- * Exactly what a normal run's render produces for the match, through the same
- * fenced render and under the same receipt: the report image in the canonical store, and one
- * `v2-notification-render-postmatch` receipt naming those bytes.
- *
- * It mints no notification intent and makes no Discord call. That is not a
- * mode of a shared path. The Workflow proxies ONE Activity, whose type
- * admits nothing else, and the backend implementation of that Activity
- * imports neither the minter nor the delivery. Nothing the backfill runs has
- * the means to produce an announcement, so there is no flag whose value could
- * make it announce one.
- *
- * A match the backfill declines is reported with the reason, never rendered:
- * one another pipeline owns, one the core has not finished, one observed as
- * `silent-backfill` (a normal run renders nothing for it either), one that
- * already carries a postmatch intent (the live lane owns its render), and one
- * with no deliverable channel (a normal run minted nothing, so rendered
- * nothing).
+ * The silent post-match backfill records the operator's decision to leave an
+ * eligible missed report unsent. It writes a suppression receipt for matches
+ * whose V2 core finished without minting the expected notification. Raw
+ * evidence stays archived, and the activity produces no images or messages.
+ * Existing image receipts continue to satisfy the historical repair check.
  */
 
 /**
@@ -56,9 +30,9 @@ export type ScoutSilentBackfillSkipReason = z.infer<
 >;
 
 /**
- * One match's backfill, as the Activity reports it. `rendered` committed the
- * artifact and its receipt; `reused` found that another render committed it
- * first, under the shared fence.
+ * One match's backfill result. The legacy `rendered` wire value now reports
+ * a newly written suppression receipt. `reused` means a concurrent request
+ * already wrote the same receipt.
  */
 export const ScoutSilentPostmatchBackfillResultSchema = z.discriminatedUnion(
   "outcome",
@@ -83,8 +57,7 @@ export type ScoutSilentPostmatchBackfillResult = z.infer<
 export const SCOUT_SILENT_BACKFILL_MAX_MATCHES = 500;
 
 /**
- * How many matches render at once. Each render is a Satori pass and a PNG encode, on the background queue v1's slow jobs and the
- * live renders share; two keeps the backfill from crowding either.
+ * Keep the manual repair's background Activity concurrency bounded.
  */
 export const SCOUT_SILENT_BACKFILL_CONCURRENCY = 2;
 

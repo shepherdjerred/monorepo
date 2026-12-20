@@ -111,12 +111,10 @@ export async function oldestReadyNotificationIntentAt(
  * conservative when re-verification changes the preference row's timestamp.
  *
  * Silent-backfill and ARCHIVE_ONLY observations mint nothing by design and are
- * excluded, as is anything another pipeline owns. A match carrying the
- * post-match render receipt is excluded as well: that is what the operator's
- * silent backfill (`silent-postmatch-backfill.ts`) leaves behind, and without
- * it an incident that had been remediated would keep paging until its matches
- * aged out of the window. A match needs NEITHER fact to count: the backfill
- * deliberately mints no intent, so the receipt is its only trace.
+ * excluded, as is anything another pipeline owns. A match carrying an
+ * operator's silent-backfill receipt is excluded as well. Older backfills
+ * attested a post-match render instead. Both receipts keep a remediated
+ * incident from paging until its matches age out of the window.
  *
  * The window bounds the scan to observations since `observedSince`, riding
  * `MatchObservation(processingPolicy, observedAt)`. The residuals ride
@@ -129,7 +127,7 @@ export async function oldestReadyNotificationIntentAt(
 export async function countUnmintedLivePostmatchMatches(
   db: Db,
   args: {
-    renderReceiptKind: ReceiptKind;
+    silentReceiptKinds: readonly [ReceiptKind, ReceiptKind];
     observedSince: Date;
     settledBefore: Date;
   },
@@ -152,7 +150,7 @@ export async function countUnmintedLivePostmatchMatches(
                AND NOT EXISTS (SELECT 1
                                  FROM "MatchProcessingReceipt" AS r
                                 WHERE r."riotMatchId" = o."riotMatchId"
-                                  AND r."kind" = ${args.renderReceiptKind})
+                                  AND r."kind" IN (${Prisma.join(args.silentReceiptKinds)}))
              GROUP BY o."riotMatchId"
             HAVING COUNT(*) = COUNT(t."cursorAdvancedAt")
                AND MAX(t."cursorAdvancedAt") <= ${args.settledBefore}::timestamp) AS m

@@ -3,7 +3,10 @@ import { countUnmintedLivePostmatchMatches } from "#src/database/durable/pipelin
 import { createLogger } from "#src/logger.ts";
 import { scoutDurablePostmatchMintGaps } from "#src/metrics/durable-pipeline.ts";
 import { registerDatabaseMetricSweep } from "#src/metrics/sweep-registry.ts";
-import { scoutNotificationRenderReceiptKind } from "#src/temporal/notification-lane/notification-receipts.ts";
+import {
+  SCOUT_SILENT_POSTMATCH_RECEIPT_KIND,
+  scoutNotificationRenderReceiptKind,
+} from "#src/temporal/notification-lane/notification-receipts.ts";
 
 const logger = createLogger("postmatch-mint-gap");
 
@@ -12,7 +15,7 @@ const logger = createLogger("postmatch-mint-gap");
  *
  * Six hours: long enough that a gap stays firing through the alert's `for` and
  * an operator's first look, short enough that a historical gap stops paging on
- * its own once it has been handled — whether by the silent backfill's render
+ * its own once it has been handled — whether by the silent backfill's
  * receipts (see below) or by a decision to leave it. It also caps the scan to a
  * range over six hours of observations.
  */
@@ -39,10 +42,9 @@ export const POSTMATCH_MINT_GAP_GRACE_MS = 15 * 60 * 1000;
  *
  * ## Why this is not in `metrics/`
  *
- * The read excludes matches carrying the post-match render receipt, because
- * that is what the silent backfill writes when an operator remediates an
- * incident like this one. The receipt kind is the notification lane's, and
- * `metrics/` may not import `temporal/`, so the sweep lives with the
+ * The read excludes matches with a silent-backfill receipt, including the
+ * render receipt that older backfills wrote. The notification lane owns those
+ * kinds, and `metrics/` may not import `temporal/`, so the sweep lives with the
  * vocabulary and registers itself, as `report-lake/lake-staging-lag.ts` does.
  *
  * -1 on failure rather than a cleared series: `ScoutDurableSweepFailing`
@@ -54,7 +56,10 @@ export async function collectPostmatchMintGapMetrics(db: Db): Promise<void> {
   try {
     scoutDurablePostmatchMintGaps.set(
       await countUnmintedLivePostmatchMatches(db, {
-        renderReceiptKind: scoutNotificationRenderReceiptKind("postmatch"),
+        silentReceiptKinds: [
+          SCOUT_SILENT_POSTMATCH_RECEIPT_KIND,
+          scoutNotificationRenderReceiptKind("postmatch"),
+        ],
         observedSince: new Date(now - POSTMATCH_MINT_GAP_LOOKBACK_MS),
         settledBefore: new Date(now - POSTMATCH_MINT_GAP_GRACE_MS),
       }),

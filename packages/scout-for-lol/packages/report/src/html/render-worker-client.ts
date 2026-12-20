@@ -28,6 +28,7 @@ type PendingRequest = {
 type ActiveWorkerHandle = {
   readonly worker: Worker;
   readonly ready: Promise<void>;
+  readonly rejectReady: (error: Error) => void;
 };
 
 export type RenderWorkerClientOptions = {
@@ -36,8 +37,14 @@ export type RenderWorkerClientOptions = {
 };
 
 export type RenderWorkerClient = {
-  readonly runSvg: (task: RenderWorkerTask) => Promise<string>;
-  readonly runPng: (task: RenderWorkerTask) => Promise<Buffer>;
+  readonly runSvg: (
+    task: RenderWorkerTask,
+    signal?: AbortSignal,
+  ) => Promise<string>;
+  readonly runPng: (
+    task: RenderWorkerTask,
+    signal?: AbortSignal,
+  ) => Promise<Buffer>;
   readonly dispose: () => void;
 };
 
@@ -81,54 +88,82 @@ function reconstructWorkerError(serialized: {
   return error;
 }
 
-export function createRenderWorkerClient(
-  options: RenderWorkerClientOptions = {},
-): RenderWorkerClient {
-  const maxConcurrency = Math.max(
-    1,
-    options.maxConcurrency ?? DEFAULT_MAX_CONCURRENCY,
-  );
-  const resolvedWorkerUrl = options.workerUrl ?? resolveRenderWorkerUrl();
+function renderAbortError(signal: AbortSignal): Error {
+  const reason: unknown = signal.reason;
+  return reason instanceof Error
+    ? reason
+    : new DOMException("Report render aborted", "AbortError");
+}
 
+function createRenderQueue(maxConcurrency: number) {
   let activeCount = 0;
-  let nextRequestId = 1;
-  let disposed = false;
-  let handle: ActiveWorkerHandle | undefined;
+  let closed: Error | undefined;
   const waitQueue: {
     readonly grant: () => void;
     readonly reject: (error: Error) => void;
   }[] = [];
-  const pending = new Map<number, PendingRequest>();
+  const assertOpen = (): void => {
+    if (closed !== undefined) throw closed;
+  };
 
-  const acquireSlot = async (): Promise<void> => {
-    if (disposed) {
-      throw new Error("Report render worker client disposed");
-    }
+  const acquireSlot = async (signal?: AbortSignal): Promise<void> => {
+    signal?.throwIfAborted();
+    assertOpen();
     if (activeCount < maxConcurrency) {
       activeCount += 1;
       return;
     }
     await new Promise<void>((resolve, reject) => {
-      waitQueue.push({
+      const waiter = {
         grant: () => {
+          signal?.removeEventListener("abort", onAbort);
           activeCount += 1;
           resolve();
         },
-        reject,
-      });
+        reject: (error: Error) => {
+          signal?.removeEventListener("abort", onAbort);
+          reject(error);
+        },
+      };
+      const onAbort = () => {
+        const index = waitQueue.indexOf(waiter);
+        if (index !== -1) {
+          waitQueue.splice(index, 1);
+        }
+        if (signal !== undefined) {
+          waiter.reject(renderAbortError(signal));
+        }
+      };
+      waitQueue.push(waiter);
+      signal?.addEventListener("abort", onAbort, { once: true });
     });
   };
 
   const releaseSlot = (): void => {
-    activeCount = Math.max(0, activeCount - 1);
-    if (disposed) {
-      return;
-    }
-    const next = waitQueue.shift();
-    if (next !== undefined) {
-      next.grant();
+    activeCount -= 1;
+    waitQueue.shift()?.grant();
+  };
+
+  const close = (error: Error): void => {
+    closed = error;
+    for (const waiter of waitQueue.splice(0)) {
+      waiter.reject(error);
     }
   };
+
+  return { acquireSlot, releaseSlot, assertOpen, close };
+}
+
+export function createRenderWorkerClient(
+  options: RenderWorkerClientOptions = {},
+): RenderWorkerClient {
+  const queue = createRenderQueue(
+    Math.max(1, options.maxConcurrency ?? DEFAULT_MAX_CONCURRENCY),
+  );
+  const resolvedWorkerUrl = options.workerUrl ?? resolveRenderWorkerUrl();
+  let nextRequestId = 1;
+  let handle: ActiveWorkerHandle | undefined;
+  const pending = new Map<number, PendingRequest>();
 
   const failAllPending = (cause: Error): void => {
     const entries = [...pending.values()];
@@ -136,6 +171,7 @@ export function createRenderWorkerClient(
     const deadHandle = handle;
     handle = undefined;
     if (deadHandle !== undefined) {
+      deadHandle.rejectReady(cause);
       unrefWorker(deadHandle.worker);
       deadHandle.worker.terminate();
     }
@@ -151,21 +187,13 @@ export function createRenderWorkerClient(
     const created = new Worker(resolvedWorkerUrl);
     refWorker(created);
 
-    let resolveReady: (() => void) | undefined;
-    let rejectReady: ((error: Error) => void) | undefined;
-    let isReady = false;
-    const ready = new Promise<void>((resolve, reject) => {
-      resolveReady = () => {
-        isReady = true;
-        resolve();
-      };
-      rejectReady = reject;
-    });
+    const ready = Promise.withResolvers<undefined>();
 
     created.addEventListener("message", (event: MessageEvent<unknown>) => {
+      if (handle?.worker !== created) return;
       if (RenderWorkerReadyMessageSchema.safeParse(event.data).success) {
-        resolveReady?.();
-        if (pending.size === 0 && handle?.worker === created) {
+        ready.resolve(undefined);
+        if (pending.size === 0) {
           unrefWorker(created);
         }
         return;
@@ -186,7 +214,7 @@ export function createRenderWorkerClient(
         return;
       }
       pending.delete(response.id);
-      if (pending.size === 0 && handle?.worker === created) {
+      if (pending.size === 0) {
         unrefWorker(created);
       }
       replayMissedItems(response.missedItemIds);
@@ -198,61 +226,67 @@ export function createRenderWorkerClient(
     });
 
     created.addEventListener("error", (event: ErrorEvent) => {
+      if (handle?.worker !== created) return;
       const message =
         event.message.length > 0
           ? event.message
           : "Report render worker crashed";
-      const error = new Error(message);
-      if (!isReady) {
-        rejectReady?.(error);
-      }
-      failAllPending(error);
+      failAllPending(new Error(message));
     });
 
     created.addEventListener("close", () => {
-      const isCurrent = handle?.worker === created;
-      if (isCurrent) {
-        handle = undefined;
-      }
-      const error = new Error(
-        "Report render worker exited before completing render",
+      if (handle?.worker !== created) return;
+      failAllPending(
+        new Error("Report render worker exited before completing render"),
       );
-      if (!isReady) {
-        rejectReady?.(error);
-      }
-      if (isCurrent && pending.size > 0) {
-        failAllPending(error);
-      }
     });
 
-    handle = { worker: created, ready };
+    handle = {
+      worker: created,
+      ready: ready.promise,
+      rejectReady: ready.reject,
+    };
     return handle;
   };
 
   const dispatch = async (
     task: RenderWorkerTask,
+    signal?: AbortSignal,
   ): Promise<Extract<RenderWorkerResponse, { ok: true }>> => {
-    await acquireSlot();
-    try {
-      if (disposed) {
-        throw new Error("Report render worker client disposed");
+    await queue.acquireSlot(signal);
+    let active: ActiveWorkerHandle | undefined;
+    const onAbort = () => {
+      if (signal !== undefined && active !== undefined && handle === active) {
+        // The worker cannot interrupt a synchronous rasterization. Terminate
+        // it so the next queued request can use a fresh thread.
+        failAllPending(renderAbortError(signal));
       }
-      const active = ensureWorker();
-      refWorker(active.worker);
-      await active.ready;
+    };
+    try {
+      signal?.throwIfAborted();
+      queue.assertOpen();
+      const current = ensureWorker();
+      active = current;
+      signal?.addEventListener("abort", onAbort, { once: true });
+      refWorker(current.worker);
+      await current.ready;
+      signal?.throwIfAborted();
+      if (handle !== current) {
+        throw new Error("Report render worker stopped before dispatch");
+      }
       const id = nextRequestId;
       nextRequestId += 1;
       const request: RenderWorkerRequest = { id, task };
       return await new Promise<Extract<RenderWorkerResponse, { ok: true }>>(
         (resolve, reject) => {
           pending.set(id, { resolve, reject });
-          refWorker(active.worker);
+          refWorker(current.worker);
           try {
-            active.worker.postMessage(request);
+            current.worker.postMessage(request);
           } catch (error) {
             pending.delete(id);
             if (pending.size === 0) {
-              unrefWorker(active.worker);
+              unrefWorker(current.worker);
             }
             reject(
               error instanceof Error
@@ -265,13 +299,14 @@ export function createRenderWorkerClient(
         },
       );
     } finally {
-      releaseSlot();
+      signal?.removeEventListener("abort", onAbort);
+      queue.releaseSlot();
     }
   };
 
   return {
-    runSvg: async (task) => {
-      const response = await dispatch(task);
+    runSvg: async (task, signal) => {
+      const response = await dispatch(task, signal);
       if (response.result.kind !== "svg") {
         throw new Error(
           `Expected SVG result from render worker, received ${response.result.kind}`,
@@ -279,8 +314,8 @@ export function createRenderWorkerClient(
       }
       return response.result.svg;
     },
-    runPng: async (task) => {
-      const response = await dispatch(task);
+    runPng: async (task, signal) => {
+      const response = await dispatch(task, signal);
       if (response.result.kind !== "png") {
         throw new Error(
           `Expected PNG result from render worker, received ${response.result.kind}`,
@@ -290,12 +325,8 @@ export function createRenderWorkerClient(
       return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     },
     dispose: () => {
-      disposed = true;
       const error = new Error("Report render worker client disposed");
-      const queued = waitQueue.splice(0);
-      for (const waiter of queued) {
-        waiter.reject(error);
-      }
+      queue.close(error);
       failAllPending(error);
     },
   };
@@ -305,12 +336,14 @@ const defaultRenderWorkerClient = createRenderWorkerClient();
 
 export async function runSvgRenderInWorker(
   task: RenderWorkerTask,
+  signal?: AbortSignal,
 ): Promise<string> {
-  return await defaultRenderWorkerClient.runSvg(task);
+  return await defaultRenderWorkerClient.runSvg(task, signal);
 }
 
 export async function runPngRenderInWorker(
   task: RenderWorkerTask,
+  signal?: AbortSignal,
 ): Promise<Buffer> {
-  return await defaultRenderWorkerClient.runPng(task);
+  return await defaultRenderWorkerClient.runPng(task, signal);
 }

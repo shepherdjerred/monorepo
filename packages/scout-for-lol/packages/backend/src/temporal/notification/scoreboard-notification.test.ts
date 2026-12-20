@@ -6,12 +6,11 @@ import {
 import { parseEndOfGameResult } from "#src/scout-client/canonical/end-of-game-result.ts";
 import fixture from "#src/scout-client/canonical/testdata/classic-end-of-game.json";
 import { buildScoreboardReport } from "#src/league/tasks/postmatch/scoreboard-report.ts";
-import type { ScoutPostmatchRenderMode } from "./postmatch-notification.ts";
 
 const io = vi.hoisted(() => ({
   snapshot: vi.fn(),
   accounts: vi.fn(),
-  image: vi.fn(),
+  attach: vi.fn(),
   format: vi.fn(() => "Frozen Classic report"),
   fullReport: vi.fn(),
 }));
@@ -21,12 +20,9 @@ vi.mock("#src/evidence/report-scoreboard.ts", () => ({
 vi.mock("#src/database/player-accounts.ts", () => ({
   getAccountConfigsByPuuids: io.accounts,
 }));
-vi.mock(
-  "#src/league/tasks/postmatch/match-report-image.ts",
-  async (original) => ({ ...(await original()), createMatchImage: io.image }),
-);
 vi.mock("#src/league/tasks/postmatch/match-report-generator.ts", () => ({
-  generateMatchReport: io.fullReport,
+  prepareMatchReport: io.fullReport,
+  attachPreparedMatchReport: io.attach,
   formatGameCompletionMessage: io.format,
 }));
 vi.mock("#src/temporal/match/match-context.ts", () => ({
@@ -34,10 +30,8 @@ vi.mock("#src/temporal/match/match-context.ts", () => ({
     throw new Error("Full match is unavailable");
   },
 }));
-const { renderPostmatchNotification } =
+const { preparePostmatchNotification } =
   await import("./postmatch-notification.ts");
-const { attachReportImage } =
-  await import("#src/league/tasks/postmatch/match-report-image.ts");
 const observer = "scoreboard-observer".padEnd(78, "x");
 const matchId = RiotMatchIdSchema.parse("NA1_123456789");
 const result = parseEndOfGameResult({
@@ -53,7 +47,6 @@ const result = parseEndOfGameResult({
   sourceId: "scoreboard",
 });
 if (result === null) throw new Error("Valid terminal fixture must normalize");
-const image = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 const player = PlayerConfigEntrySchema.parse({
   alias: "Scoreboard Scout",
   league: { leagueAccount: { puuid: observer, region: "AMERICA_NORTH" } },
@@ -66,7 +59,6 @@ beforeEach(() => {
     trackedPuuids: [observer],
   });
   io.accounts.mockResolvedValue([player]);
-  io.image.mockResolvedValue(attachReportImage(image, matchId));
 });
 
 test("report capability requires each displayed loadout and both sides", () => {
@@ -89,26 +81,17 @@ test("report capability requires each displayed loadout and both sides", () => {
   ).toBeNull();
 });
 
-const modes: ScoutPostmatchRenderMode[] = [
-  { kind: "live" },
-  { kind: "historical", rankChanges: new Map() },
-];
-test.each(modes)(
-  "frozen scoreboard renders through the existing report artifact handoff: $kind",
-  async (mode) => {
-    const rendered = await renderPostmatchNotification(matchId, mode);
-    expect(rendered).toMatchObject({
-      content: "Frozen Classic report",
-      components: "none",
-      queueId: 4310,
-      gameCreation: fixture.data.endOfGameTimestamp,
-    });
-    expect([...rendered.image]).toEqual([...image]);
-    expect(io.image.mock.calls[0]?.[0]).toMatchObject({
+test("a frozen scoreboard prepares its report without creating an attachment", async () => {
+  const prepared = await preparePostmatchNotification(matchId);
+  expect(prepared).toMatchObject({
+    content: "Frozen Classic report",
+    components: "none",
+    model: {
       queueType: "classic",
       durationInSeconds: 2213,
-    });
-    expect(io.format).toHaveBeenCalledWith(["Scoreboard Scout"], "classic");
-    expect(io.fullReport).not.toHaveBeenCalled();
-  },
-);
+    },
+  });
+  expect(io.format).toHaveBeenCalledWith(["Scoreboard Scout"], "classic");
+  expect(io.fullReport).not.toHaveBeenCalled();
+  expect(io.attach).not.toHaveBeenCalled();
+});

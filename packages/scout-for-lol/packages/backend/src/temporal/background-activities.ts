@@ -4,7 +4,7 @@ import { heartbeatWhile } from "#src/temporal/activity-runtime.ts";
 /**
  * The pipeline Activities that run on the background queue.
  *
- * What unites them is not a domain but a latency promise. Rendering a report,
+ * What unites them is a latency promise. Preparing a report,
  * paging a recovery batch and sweeping the pipeline are all work that must
  * never queue ahead of a live match, so `SCOUT_PIPELINE_ACTIVITY_QUEUE_CLASSES`
  * assigns every one of them to `background`, the queue Scout's other slow jobs
@@ -19,7 +19,10 @@ export function createScoutBackgroundActivities(): ScoutBackgroundActivities {
   return {
     renderNotificationArtifact: async (input) =>
       await heartbeatWhile(
-        { intentKey: input.intentKey, phase: "rendering-notification-v2" },
+        {
+          intentKey: input.intentKey,
+          phase: "preparing-notification-content-v2",
+        },
         async () => {
           const { renderNotificationArtifact } =
             await import("#src/temporal/notification-lane/notification-render.ts");
