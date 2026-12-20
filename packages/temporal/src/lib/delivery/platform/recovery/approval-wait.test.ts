@@ -77,6 +77,22 @@ function history(): HistoryEvent[] {
   ];
 }
 
+function addHistoryHeader(
+  events: HistoryEvent[],
+  keys: readonly [string, Uint8Array][],
+) {
+  const started = events[0]?.workflowExecutionStartedEventAttributes;
+  if (started == null) throw new Error("Expected the fixture's start event");
+  started.header = {
+    fields: Object.fromEntries(keys.map(([key, data]) => [key, { data }])),
+  };
+  return events;
+}
+
+function historyDigest(events: HistoryEvent[]): string {
+  return proveApprovalWaitHistory({ events }, id, runId).historySha256;
+}
+
 describe("native failed approval-wait history", () => {
   it("binds the exact closed run, activity events and Delivery refusal", () => {
     const proof = proveApprovalWaitHistory({ events: history() }, id, runId);
@@ -92,6 +108,24 @@ describe("native failed approval-wait history", () => {
     expect(proveApprovalWaitHistory({ events: history() }, id, runId)).toEqual(
       proof,
     );
+  });
+
+  it("keeps the whole native history stable across protobuf map order changes", () => {
+    const entries: [string, Uint8Array][] = [
+      ["e\u{301}", Uint8Array.of(0, 240, 255)],
+      ["é", Uint8Array.of(128, 3)],
+    ];
+    const ordered = addHistoryHeader(history(), entries);
+    const permuted = addHistoryHeader(history(), entries.toReversed());
+    const changed = addHistoryHeader(history(), [
+      ["e\u{301}", Uint8Array.of(0, 240, 254)],
+      ["é", Uint8Array.of(128, 3)],
+    ]);
+    expect(historyDigest(ordered)).toBe(historyDigest(permuted));
+    expect(historyDigest(ordered)).not.toBe(historyDigest(changed));
+    const reorderedEvents = [...ordered];
+    reorderedEvents.splice(1, 0, ...reorderedEvents.splice(2, 1));
+    expect(historyDigest(ordered)).not.toBe(historyDigest(reorderedEvents));
   });
 
   it("refuses a different run, disconnected close, or wrong step", () => {

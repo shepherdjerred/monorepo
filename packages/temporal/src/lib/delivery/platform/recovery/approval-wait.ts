@@ -8,7 +8,10 @@ import {
   type PlatformRecoveryContext,
   type RecordPlatformRecoveryPlan,
 } from "@shepherdjerred/delivery/contract";
-import { stepStageKey } from "@shepherdjerred/delivery/model-contract";
+import {
+  canonicalJson,
+  stepStageKey,
+} from "@shepherdjerred/delivery/model-contract";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { modelRecipe } from "#lib/delivery/model/recipe.ts";
 
@@ -177,6 +180,19 @@ function requireWaitingResults(events: HistoryEvent[], approvals: Set<string>) {
   }
 }
 
+function historyFingerprint(history: History): string {
+  // Temporal can return protobuf maps in a different order on each read.
+  // Keep every decoded field, with lossless long and byte representations.
+  const schema = temporal.api.history.v1.History;
+  const fullHistory = schema.toObject(schema.create(history), {
+    longs: String,
+    bytes: String,
+    json: true,
+    oneofs: true,
+  });
+  return createHash("sha256").update(canonicalJson(fullHistory)).digest("hex");
+}
+
 /** The closing failure must own the precise approval Activity and failed attempt. */
 export function proveApprovalWaitHistory(
   history: History,
@@ -200,9 +216,7 @@ export function proveApprovalWaitHistory(
   return {
     workflowId: deliveryWorkflowId(deploymentId),
     runId,
-    historySha256: createHash("sha256")
-      .update(temporal.api.history.v1.History.encode(history).finish())
-      .digest("hex"),
+    historySha256: historyFingerprint(history),
     scheduledEventId: close.scheduledEventId,
     failedEventId,
     closedEventId: close.closedEventId,
