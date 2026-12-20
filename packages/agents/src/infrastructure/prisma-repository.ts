@@ -1,3 +1,4 @@
+import { retryAgentWriteConflict } from "#infrastructure/prisma-transaction.ts";
 import { PrismaPg } from "@prisma/adapter-pg";
 import {
   AgentEnvelopeSchema,
@@ -30,7 +31,6 @@ import {
   createAgentIfAbsentInTx,
   markVanishedTerminalsInTx,
   recordSnapshotIfChangedInTx,
-  retryAgentWriteConflict,
   upsertAgentInTx,
   upsertLinksInTx,
   upsertWorktreeInTx,

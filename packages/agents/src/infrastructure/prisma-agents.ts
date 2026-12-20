@@ -14,15 +14,13 @@ import type {
   HeartbeatWorktree,
 } from "#shared/contract.ts";
 import { detectMaterialChanges } from "#domain/snapshot.ts";
-import {
-  type Agent as PrismaAgentRow,
-  type AgentLink as PrismaAgentLinkRow,
-  type AgentWorktree as PrismaAgentWorktreeRow,
+import type {
+  Agent as PrismaAgentRow,
+  AgentLink as PrismaAgentLinkRow,
+  AgentWorktree as PrismaAgentWorktreeRow,
   Prisma,
-  type PrismaClient,
 } from "#generated/prisma/client.ts";
 import {
-  TRANSACTION_OPTIONS,
   asJsonRecord,
   buildCreateAgentData,
   buildUpdateAgentData,
@@ -33,25 +31,6 @@ import {
 } from "#infrastructure/prisma-mapping.ts";
 
 type Tx = Prisma.TransactionClient;
-
-export async function retryAgentWriteConflict<T>(
-  prisma: PrismaClient,
-  write: (tx: Tx) => Promise<T>,
-): Promise<T> {
-  try {
-    return await prisma.$transaction(write, TRANSACTION_OPTIONS);
-  } catch (error) {
-    // A P2034 rolls back every write in the transaction. Replay the whole
-    // database operation once, including any reads used to compute its writes.
-    if (
-      !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-      error.code !== "P2034"
-    ) {
-      throw error;
-    }
-    return prisma.$transaction(write, TRANSACTION_OPTIONS);
-  }
-}
 
 export async function recordSnapshotIfChangedInTx(
   tx: Tx,
