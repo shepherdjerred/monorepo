@@ -20,6 +20,7 @@ import {
   StargateNetworkSnapshotSchema,
   TownSummarySnapshotSchema,
 } from "./ingest-domain-schemas.ts";
+import { simulationSampleFields } from "./simulation-sample-fields.ts";
 import {
   AdvancementFeedItemSchema,
   CreativePlotViewSchema,
@@ -350,6 +351,7 @@ export const ServerHealthSamplePointSchema = z.strictObject({
   entities: NonNegIntSchema,
   onlinePlayers: NonNegIntSchema,
   activeBots: NonNegIntSchema,
+  ...simulationSampleFields,
 });
 export type ServerHealthSamplePoint = z.infer<
   typeof ServerHealthSamplePointSchema

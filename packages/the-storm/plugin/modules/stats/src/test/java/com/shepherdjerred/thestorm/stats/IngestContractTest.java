@@ -584,24 +584,8 @@ final class IngestContractTest {
     var townSummary =
         new StatsWire.TownSummarySnapshot(
             "Spawn", 4, 16, "town", 2, 5000L, ts, "Alice", "world", 100, -50, 1, 2);
-    var worldHealth = new StatsWire.WorldHealthSnapshot("world", 3, 250, 420, 6000L, false, false);
-    var serverHealth =
-        new StatsWire.ServerHealthSnapshot(
-            20.0,
-            20.0,
-            19.9,
-            12.5,
-            22.0,
-            35.0,
-            1024,
-            4096,
-            4,
-            1,
-            1,
-            false,
-            false,
-            3,
-            List.of(worldHealth));
+    var worldHealth = IngestSampleBatches.populatedWorld();
+    var serverHealth = IngestSampleBatches.populatedServer(worldHealth);
     var economyFlow =
         new StatsWire.EconomyFlowSnapshot("2026-11-22", "quest_reward", 500L, 0L, 500L);
     var economySummary =

@@ -36,7 +36,11 @@ final class PrometheusTextTest {
             1,
             20,
             15_000,
-            Map.of("frontier", new LiveGauges.WorldLoad(2, 900, 1500)));
+            Map.of("frontier", new LiveGauges.WorldLoad(2, 900, 1500)),
+            2,
+            12,
+            122,
+            26);
 
     var body =
         PrometheusText.render(
@@ -50,6 +54,10 @@ final class PrometheusTextTest {
             "thestorm_health_sample_age_seconds 4",
             "thestorm_players_online 3",
             "thestorm_world_loaded_chunks{world=\"frontier\"} 900",
+            "thestorm_simulation_level 2",
+            "thestorm_simulation_distance 12",
+            "thestorm_monster_spawn_limit 122",
+            "thestorm_animal_spawn_limit 26",
             "# TYPE thestorm_player_ping_milliseconds histogram",
             "thestorm_player_ping_milliseconds_bucket{le=\"50\"} 1",
             "thestorm_player_ping_milliseconds_bucket{le=\"10000\"} 1",

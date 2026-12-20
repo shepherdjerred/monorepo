@@ -8,6 +8,10 @@ import {
   NonNegativeMsSchema,
   PlayerUuidSchema,
 } from "./contract.ts";
+import {
+  simulationCapFields,
+  simulationSampleFields,
+} from "./simulation-sample-fields.ts";
 
 export const TOWN_KINDS = ["town", "camp", "heritage"] as const;
 export type TownKind = (typeof TOWN_KINDS)[number];
@@ -257,6 +261,7 @@ export const WorldHealthSnapshotSchema = z.strictObject({
   dayTime: NonNegIntSchema,
   raining: z.boolean(),
   thundering: z.boolean(),
+  ...simulationCapFields,
 });
 export type WorldHealthSnapshot = z.infer<typeof WorldHealthSnapshotSchema>;
 
@@ -276,6 +281,7 @@ export const ServerHealthSnapshotSchema = z.strictObject({
   windmillThundering: z.boolean(),
   moonPhase: z.number().int().min(0).max(7),
   worlds: z.array(WorldHealthSnapshotSchema).max(64),
+  ...simulationSampleFields,
 });
 export type ServerHealthSnapshot = z.infer<typeof ServerHealthSnapshotSchema>;
 

@@ -24,6 +24,7 @@ accDescr: The Paper plugin samples health on the main thread and serves Promethe
 Paper's tick loop is one thread, and a lag report is exactly the moment it is busy.
 A scrape that waited on the main thread would fail when it matters most.
 So a 15-second main-thread task copies TPS, tick times, players, pings and per-world load into an immutable snapshot.
+When the survival load governor is on, that sample also records its level and the simulation distance and monster and animal caps it is applying, including each world's live values, and Prometheus exports those four numbers.
 A JDK HTTP server on virtual threads renders that snapshot and the core counters ([`StatsModule`](https://github.com/shepherdjerred/monorepo/tree/main/packages/the-storm/plugin/modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/StatsModule.java), [`MetricsServer`](https://github.com/shepherdjerred/monorepo/tree/main/packages/the-storm/plugin/modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/http/MetricsServer.java)).
 Any module can register a counter there; Flags evaluation failures and delivered-chat moderation outcomes are counted the same way, so a Flags rollout or a screening outage shows on the same scrape.
 

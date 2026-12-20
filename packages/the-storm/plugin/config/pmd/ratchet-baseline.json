@@ -146,7 +146,7 @@
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/StatsModule.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/files/VanillaPlayerDataReader.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/paper/PlayerStateReader.java": 6,
-    "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/paper/ServerHealthSampler.java": 4,
+    "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/paper/ServerHealthSampler.java": 3,
     "modules/tracks/src/main/java/com/shepherdjerred/thestorm/tracks/app/PurchaseService.java": 3
   },
   "MethodLength": {

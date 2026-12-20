@@ -12,9 +12,11 @@ import {
   formatInt,
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import {
+  buildSeriesCoords,
   computeTimeScaledX,
   downsampleHealthPoints,
   findNearestXIndex,
+  healthSeriesPolyline,
   pickTimeTickIndices,
 } from "./charts-health-series.ts";
 import { tickAnchor, useChartWidth } from "./charts-line.tsx";
@@ -54,6 +56,8 @@ export type LineSeriesConfig = {
   readonly color: string;
   readonly axis: "left" | "right";
   readonly dashed?: boolean;
+  /** Hold each value until the next sample instead of drawing a diagonal. */
+  readonly step?: boolean;
   readonly getValue: (point: ServerHealthSamplePoint) => number;
 };
 
@@ -63,38 +67,14 @@ type PreparedSeries = {
   readonly polylinePoints: string;
 };
 
-function buildSeriesCoords(
-  points: readonly ServerHealthSamplePoint[],
-  xCoords: readonly number[],
-  getValue: (point: ServerHealthSamplePoint) => number,
-  maxValue: number,
-): readonly { readonly x: number; readonly y: number }[] {
-  const denom = Math.max(0.001, maxValue);
-  return points.map((point, index) => ({
-    x: xCoords[index] ?? PAD_LEFT,
-    y:
-      PAD_TOP +
-      PLOT_HEIGHT * (1 - Math.min(1, Math.max(0, getValue(point) / denom))),
-  }));
-}
-
-export function HealthLineChartFrame({
-  points,
-  caption,
-  emptyMessage,
-  series,
-  leftMax,
-  rightMax,
-  formatLeftTick,
-  formatRightTick,
-  renderReadout,
-  renderTable,
-}: {
+type HealthLineChartFrameProps = {
   readonly points: readonly ServerHealthSamplePoint[];
   readonly caption: string;
   readonly emptyMessage: string;
   readonly series: readonly LineSeriesConfig[];
+  readonly leftMin?: number;
   readonly leftMax: number;
+  readonly rightMin?: number;
   readonly rightMax: number;
   readonly formatLeftTick: (ratio: number) => string;
   readonly formatRightTick: (ratio: number) => string;
@@ -102,7 +82,22 @@ export function HealthLineChartFrame({
   readonly renderTable: (
     recentPoints: readonly ServerHealthSamplePoint[],
   ) => ReactNode;
-}) {
+};
+
+export function HealthLineChartFrame({
+  points,
+  caption,
+  emptyMessage,
+  series,
+  leftMin = 0,
+  leftMax,
+  rightMin = 0,
+  rightMax,
+  formatLeftTick,
+  formatRightTick,
+  renderReadout,
+  renderTable,
+}: HealthLineChartFrameProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [page, setPage] = useState(0);
   const [wrapRef, svgWidth] = useChartWidth();
@@ -136,17 +131,21 @@ export function HealthLineChartFrame({
           plottedPoints,
           xCoords,
           config.getValue,
-          config.axis === "left" ? leftMax : rightMax,
+          {
+            min: config.axis === "left" ? leftMin : rightMin,
+            max: config.axis === "left" ? leftMax : rightMax,
+            x: PAD_LEFT,
+            y: PAD_TOP,
+            height: PLOT_HEIGHT,
+          },
         );
         return {
           config,
           coords,
-          polylinePoints: coords
-            .map((coord) => `${coord.x.toFixed(1)},${coord.y.toFixed(1)}`)
-            .join(" "),
+          polylinePoints: healthSeriesPolyline(coords, config.step === true),
         };
       }),
-    [plottedPoints, xCoords, series, leftMax, rightMax],
+    [plottedPoints, xCoords, series, leftMin, leftMax, rightMin, rightMax],
   );
 
   if (plottedPoints.length === 0) {

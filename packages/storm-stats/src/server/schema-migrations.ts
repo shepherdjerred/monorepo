@@ -61,4 +61,22 @@ export function migrateV3Columns(db: Database): void {
   if (!bounceCols.has("context_json")) {
     db.run("ALTER TABLE connection_bounces ADD COLUMN context_json TEXT;");
   }
+
+  const healthCols = columnNamesFor(db, "server_health_samples");
+  if (!healthCols.has("simulation_level")) {
+    db.run(
+      "ALTER TABLE server_health_samples ADD COLUMN simulation_level INTEGER;",
+    );
+  }
+  if (!healthCols.has("simulation_distance")) {
+    db.run(
+      "ALTER TABLE server_health_samples ADD COLUMN simulation_distance INTEGER;",
+    );
+  }
+  if (!healthCols.has("monster_cap")) {
+    db.run("ALTER TABLE server_health_samples ADD COLUMN monster_cap INTEGER;");
+  }
+  if (!healthCols.has("animal_cap")) {
+    db.run("ALTER TABLE server_health_samples ADD COLUMN animal_cap INTEGER;");
+  }
 }

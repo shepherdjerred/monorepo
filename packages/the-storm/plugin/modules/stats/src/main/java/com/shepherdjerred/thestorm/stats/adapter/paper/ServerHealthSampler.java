@@ -1,17 +1,22 @@
 package com.shepherdjerred.thestorm.stats.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
+import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
+import com.shepherdjerred.thestorm.world.app.SimulationState;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 import org.bukkit.Server;
 import org.bukkit.World;
+import org.bukkit.entity.SpawnCategory;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -28,13 +33,29 @@ public final class ServerHealthSampler {
   private final Server server;
   private final StatsPaperPorts ports;
   private final IntSupplier activeRwfMatches;
+  private final Supplier<Optional<SimulationState.SimulationSnapshot>> simulation;
   private final AtomicReference<StatsWire.@Nullable ServerHealthSnapshot> latest =
       new AtomicReference<>();
 
-  public ServerHealthSampler(Server server, StatsPaperPorts ports, IntSupplier activeRwfMatches) {
+  public ServerHealthSampler(
+      Server server,
+      StatsPaperPorts ports,
+      IntSupplier activeRwfMatches,
+      Supplier<Optional<SimulationState.SimulationSnapshot>> simulation) {
     this.server = server;
     this.ports = ports;
     this.activeRwfMatches = activeRwfMatches;
+    this.simulation = simulation;
+  }
+
+  /** Samples health and the survival simulation level, when that module published one. */
+  public static ServerHealthSampler of(
+      Server server, StatsPaperPorts ports, StatsSignalListener signals, Services services) {
+    return new ServerHealthSampler(
+        server,
+        ports,
+        signals::activeRwfMatches,
+        () -> services.find(SimulationState.class).map(SimulationState::current));
   }
 
   /** Captures a fresh main-thread health snapshot and caches it as the latest sample. */
@@ -72,6 +93,7 @@ public final class ServerHealthSampler {
             : (int) Math.floorMod(overworld.getFullTime() / TICKS_PER_DAY, MOON_PHASES);
 
     var worlds = captureWorlds();
+    var applied = simulation.get();
     return new StatsWire.ServerHealthSnapshot(
         tps[0],
         tps[1],
@@ -87,7 +109,11 @@ public final class ServerHealthSampler {
         raining,
         thundering,
         moonPhase,
-        worlds);
+        worlds,
+        applied.map(SimulationState.SimulationSnapshot::level).orElse(null),
+        applied.map(SimulationState.SimulationSnapshot::simulationDistance).orElse(null),
+        applied.map(SimulationState.SimulationSnapshot::monsterCap).orElse(null),
+        applied.map(SimulationState.SimulationSnapshot::animalCap).orElse(null));
   }
 
   private double[] readTps() {
@@ -184,25 +210,47 @@ public final class ServerHealthSampler {
           humanPlayers++;
         }
       }
+      var load = worldLoad(world);
       list.add(
           new StatsWire.WorldHealthSnapshot(
               world.getName(),
               humanPlayers,
-              loadedChunksOf(world),
+              load.chunks(),
               entityCountOf(world),
               Math.floorMod(world.getTime(), TICKS_PER_DAY),
               world.hasStorm(),
-              world.isThundering()));
+              world.isThundering(),
+              load.distance(),
+              load.monsters(),
+              load.animals()));
     }
     return List.copyOf(list);
   }
 
-  private static int loadedChunksOf(World world) {
+  private record WorldLoad(
+      int chunks,
+      @Nullable Integer distance,
+      @Nullable Integer monsters,
+      @Nullable Integer animals) {}
+
+  /**
+   * Loaded chunks and Paper's simulation getters. A test server that has not implemented a later
+   * call keeps the values read before it threw.
+   */
+  private static WorldLoad worldLoad(World world) {
+    var chunks = 0;
+    Integer distance = null;
+    Integer monsters = null;
+    Integer animals = null;
     try {
-      return Math.max(0, world.getLoadedChunks().length);
-    } catch (RuntimeException ignored) {
-      return 0;
+      chunks = Math.max(0, world.getLoadedChunks().length);
+      distance = world.getSimulationDistance();
+      monsters = world.getSpawnLimit(SpawnCategory.MONSTER);
+      animals = world.getSpawnLimit(SpawnCategory.ANIMAL);
+    } catch (RuntimeException unsupported) {
+      return new WorldLoad(chunks, distance, monsters, animals);
     }
+    return new WorldLoad(chunks, distance, monsters, animals);
   }
 
   private static int entityCountOf(World world) {

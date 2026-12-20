@@ -92,7 +92,12 @@ final class IngestSampleBatches {
                 false,
                 3,
                 List.of(
-                    new StatsWire.WorldHealthSnapshot("world", 1, 400, 900, 6000L, true, false))),
+                    new StatsWire.WorldHealthSnapshot(
+                        "world", 1, 400, 900, 6000L, true, false, 15, 200, 50)),
+                5,
+                15,
+                200,
+                50),
             new StatsWire.EconomySummarySnapshot(
                 50_000L,
                 12_000L,
@@ -278,5 +283,35 @@ final class IngestSampleBatches {
         3,
         List.of(new StatsWire.PlayerRwfKit("trooper", 5, 3, 2, 20, 4, 6, 5, 1_800_000L)),
         List.of(new StatsWire.PlayerBotBond("brawler", "Brawler", 2, 40, 6, 4, 2, 1, 3)));
+  }
+
+  /** A world row with today's simulation ceilings, for the health key-order check. */
+  static StatsWire.WorldHealthSnapshot populatedWorld() {
+    return new StatsWire.WorldHealthSnapshot(
+        "world", 3, 250, 420, 6000L, false, false, 15, 200, 50);
+  }
+
+  /** A server health row at simulation level 5, for the health key-order check. */
+  static StatsWire.ServerHealthSnapshot populatedServer(StatsWire.WorldHealthSnapshot world) {
+    return new StatsWire.ServerHealthSnapshot(
+        20.0,
+        20.0,
+        19.9,
+        12.5,
+        22.0,
+        35.0,
+        1024,
+        4096,
+        4,
+        1,
+        1,
+        false,
+        false,
+        3,
+        List.of(world),
+        5,
+        15,
+        200,
+        50);
   }
 }

@@ -17,10 +17,10 @@ import {
   applyDomainSnapshots,
   applyRwfMatchCompleted,
   applyServerEconomySummary,
-  applyServerHealthSample,
   applyShardUpgrade,
   replaceTownsDirectory,
 } from "./domains.ts";
+import { applyServerHealthSample } from "./health-samples.ts";
 import {
   applyPlayerDomainSubSnapshots,
   upsertPlayerJourney,

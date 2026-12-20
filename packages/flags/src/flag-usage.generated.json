@@ -2437,6 +2437,14 @@
         "count": 1
       }
     ],
+    "the-storm-simulation-governor-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/world/src/main/java/com/shepherdjerred/thestorm/world/adapter/remote/FlagsSimulationGate.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
     "the-storm-skylands-launch-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
@@ -2855,7 +2863,6 @@
     "the-storm-rwf-match-flow-enabled",
     "the-storm-rwf-spectator-tools-enabled",
     "the-storm-rwf-stats-enabled",
-    "the-storm-rwf-team-chat-enabled",
-    "the-storm-simulation-governor-enabled"
+    "the-storm-rwf-team-chat-enabled"
   ]
 }
