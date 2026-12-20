@@ -97,6 +97,8 @@ COPY --parents \
   packages/loaded \
   packages/experiments/src \
   packages/flags \
+  packages/mail/src/sender \
+  packages/mail/src/shared \
   packages/ops-model \
   packages/ops-clients \
   packages/llm-observability \

@@ -1,5 +1,9 @@
-import { describe, expect, test, vi } from "vitest";
-import { z } from "zod";
+import { MailCallError } from "@shepherdjerred/mail/sender";
+import { DEFAULT_MAIL_SETTINGS } from "@shepherdjerred/mail/server/config.ts";
+import { createApiServer } from "@shepherdjerred/mail/server/http-api.ts";
+import { createMailMetrics } from "@shepherdjerred/mail/server/metrics.ts";
+import { MailStore } from "@shepherdjerred/mail/server/store.ts";
+import { describe, expect, test } from "vitest";
 
 import { readConfig } from "#infrastructure/config";
 import { MailClient } from "#infrastructure/mail-client";
@@ -92,60 +96,124 @@ describe("environment boundary", () => {
     expect(splitConfig.MAIL_DIGEST_TO).toBe("digests@sjer.red");
   });
 
-  test("MailClient accepts RFC 5322 display-name sender and sends plainBody with idempotencyKey", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      Response.json(
-        {
-          id: "msg-1",
-          rfcMessageId: "<alerts-1@sjer.red>",
-          status: "queued",
-          deduplicated: false,
+  test("MailClient sends over tRPC with RFC 5322 display-name sender, deduplicates, and surfaces MailCallError refusals", async () => {
+    const store = MailStore.open(":memory:");
+    const metrics = createMailMetrics();
+    let queued = 0;
+    const server = createApiServer({
+      store,
+      clients: {
+        "alert-dashboard": {
+          token: "mail-token",
+          allowedFromDomains: ["sjer.red"],
         },
-        { status: 202 },
-      ),
+      },
+      getSettings: async () => DEFAULT_MAIL_SETTINGS,
+      onMessageQueued: () => {
+        queued += 1;
+      },
+      metrics,
+    });
+    const requests: { url: URL; headers: Headers }[] = [];
+    const transport = async (
+      input: string | URL | Request,
+      init?: RequestInit,
+    ) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      requests.push({ url, headers: new Headers(init?.headers) });
+      return server.app.request(input, init);
+    };
+
+    const client = new MailClient({
+      baseUrl: "http://mail.mail.svc:7371/",
+      token: "mail-token",
+      from: "Hub Alerts <alerts@sjer.red>",
+      to: "alerts@sjer.red",
+      fetch: transport,
+    });
+    const message = {
+      messageId: "<alerts-1@sjer.red>",
+      subject: "Critical: Storage disk full",
+      htmlBody: "<p>Disk full</p>",
+      plainBody: "Disk full\n",
+    };
+
+    await client.send(message);
+    await client.send(message);
+
+    expect(requests).toHaveLength(2);
+    expect(requests[0]?.url.origin).toBe("http://mail.mail.svc:7371");
+    expect(requests[0]?.url.pathname).toBe("/trpc/messages.send");
+    expect(requests[0]?.headers.get("authorization")).toBe("Bearer mail-token");
+    expect(requests[0]?.headers.get("host")).toBeNull();
+
+    const stored = store.listMessages({ limit: 10 }).items;
+    expect(stored).toHaveLength(1);
+    const detail = store.getMessageDetail(stored[0]?.id ?? "");
+    expect(detail).toMatchObject({
+      clientId: "alert-dashboard",
+      fromHeader: "Hub Alerts <alerts@sjer.red>",
+      recipients: ["alerts@sjer.red"],
+      subject: "Critical: Storage disk full",
+      htmlBody: "<p>Disk full</p>",
+      plainBody: "Disk full\n",
+      idempotencyKey: "<alerts-1@sjer.red>",
+      rfcMessageId: "<alerts-1@sjer.red>",
+      tag: "alert-dashboard-opening",
+    });
+    expect(queued).toBe(1);
+
+    const renderedMetrics = await metrics.register.metrics();
+    expect(renderedMetrics).toContain(
+      'mail_api_requests_total{surface="trpc",operation="send",client_id="alert-dashboard",service="mail"} 2',
     );
-    try {
-      const client = new MailClient({
-        baseUrl: "http://mail.mail.svc:7371/",
-        token: "mail-token",
-        from: "Hub Alerts <alerts@sjer.red>",
-        to: "alerts@sjer.red",
-      });
-      await client.send({
-        messageId: "<alerts-1@sjer.red>",
-        subject: "Critical: Storage disk full",
-        htmlBody: "<p>Disk full</p>",
-        plainBody: "Disk full\n",
-      });
-      expect(fetchSpy).toHaveBeenCalledOnce();
-      const [url, init] = fetchSpy.mock.calls[0] ?? [];
-      expect(url).toBe("http://mail.mail.svc:7371/v1/messages");
-      const headers = new Headers(init?.headers);
-      expect(headers.get("Authorization")).toBe("Bearer mail-token");
-      expect(headers.get("Host")).toBeNull();
-      const payload = z
-        .object({
-          from: z.string(),
-          to: z.array(z.string()),
-          htmlBody: z.string(),
-          plainBody: z.string(),
-          idempotencyKey: z.string(),
-          messageId: z.string(),
-          tag: z.string(),
-        })
-        .parse(JSON.parse(z.string().parse(init?.body)));
-      expect(payload).toEqual({
-        from: "Hub Alerts <alerts@sjer.red>",
-        to: ["alerts@sjer.red"],
-        htmlBody: "<p>Disk full</p>",
-        plainBody: "Disk full\n",
-        idempotencyKey: "<alerts-1@sjer.red>",
-        messageId: "<alerts-1@sjer.red>",
-        tag: "alert-dashboard-opening",
-      });
-    } finally {
-      fetchSpy.mockRestore();
-    }
+    expect(renderedMetrics).not.toContain('surface="rest"');
+
+    const unauthorized = new MailClient({
+      baseUrl: "http://mail.mail.svc:7371",
+      token: "wrong-token",
+      from: "Hub Alerts <alerts@sjer.red>",
+      to: "alerts@sjer.red",
+      fetch: transport,
+    });
+    await expect(unauthorized.send(message)).rejects.toSatisfy(
+      (error: unknown) =>
+        error instanceof MailCallError &&
+        error.kind === "unauthorized" &&
+        error.status === 401,
+    );
+
+    const forbidden = new MailClient({
+      baseUrl: "http://mail.mail.svc:7371",
+      token: "mail-token",
+      from: "Hub Alerts <alerts@evil.example>",
+      to: "alerts@sjer.red",
+      fetch: transport,
+    });
+    await expect(
+      forbidden.send({ ...message, messageId: "<alerts-2@sjer.red>" }),
+    ).rejects.toSatisfy(
+      (error: unknown) =>
+        error instanceof MailCallError &&
+        error.kind === "forbidden" &&
+        error.status === 403,
+    );
+
+    const unreachable = new MailClient({
+      baseUrl: "http://mail.mail.svc:7371",
+      token: "mail-token",
+      from: "Hub Alerts <alerts@sjer.red>",
+      to: "alerts@sjer.red",
+      fetch: async () => {
+        throw new TypeError("connection refused");
+      },
+    });
+    await expect(unreachable.send(message)).rejects.toSatisfy(
+      (error: unknown) =>
+        error instanceof MailCallError &&
+        error.kind === "unreachable" &&
+        error.status === undefined,
+    );
   });
 
   test("accepts optional Home Assistant URL and token", () => {
