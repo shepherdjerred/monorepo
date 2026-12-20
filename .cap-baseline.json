@@ -1893,7 +1893,7 @@
     "packages/scout-for-lol/packages/data/scripts/ability-facts.ts": 1066,
     "packages/scout-for-lol/packages/data/scripts/pipeline/full-run.ts": 547,
     "packages/scout-for-lol/packages/data/scripts/sample/pipeline.ts": 475,
-    "packages/scout-for-lol/packages/data/scripts/tips-batch.ts": 537,
+    "packages/scout-for-lol/packages/data/scripts/tips-batch.ts": 540,
     "packages/scout-for-lol/packages/data/scripts/tips-eval/thick-report.ts": 483,
     "packages/scout-for-lol/packages/data/scripts/update-data-dragon.ts": 1731,
     "packages/scout-for-lol/packages/data/src/game-facts/build.ts": 492,

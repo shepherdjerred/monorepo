@@ -237,11 +237,9 @@ bin or a new patch regenerates exactly the sets whose champions changed. Every
 generated tip names the sources it rests on (`basis`); the eval reports how
 often the generator and the judges name each one.
 
-Credentials come from the environment through `@shepherdjerred/llm-runtime`.
-`LLM_GATEWAY_URL` and `LLM_GATEWAY_API_KEY` send every call, including the
-Anthropic batch API, through the LLM gateway; without them the runtime falls
-back to `ANTHROPIC_API_KEY` or the federation variables, and `OPENAI_API_KEY`
-for the OpenAI judge. Locally, through the 1Password-backed wrapper and an env file of
+Credentials come from the environment through `@shepherdjerred/llm-runtime`
+(`ANTHROPIC_API_KEY` or the federation variables, `OPENAI_API_KEY` for the
+OpenAI judge). Locally, through the 1Password-backed wrapper and an env file of
 `op://` references:
 
 ```bash
