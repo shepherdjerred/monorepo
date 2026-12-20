@@ -1,7 +1,9 @@
 use super::*;
+use crate::catalog::ModelCatalog;
 use crate::metrics::GatewayMetrics;
 use crate::parsers::parse_http_exchange;
-use crate::types::AgyQuotaShape;
+use crate::types::{AgyQuotaShape, CostBasis};
+use serde_json::json;
 use std::collections::HashMap;
 
 #[test]
@@ -73,6 +75,95 @@ fn catalog_model_id_strips_thinking_level_suffixes() {
         catalog_model_id("gemini-3.5-flash-lite"),
         "gemini-3.5-flash-lite"
     );
+}
+
+#[test]
+fn prices_documented_effort_slugs_without_rewriting_observed_models()
+-> Result<(), Box<dyn std::error::Error>> {
+    let catalog = ModelCatalog::from_file(
+        &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../llm-models/src/catalog.json"),
+    )?;
+    let headers = HashMap::new();
+    let now = chrono::DateTime::parse_from_rfc3339("2026-12-20T00:00:00Z")?.with_timezone(&Utc);
+    let cases = [
+        (
+            Some("gemini-4-hydrogen-medium"),
+            Some("unknown-version"),
+            "gemini-4-hydrogen-medium",
+            Some(("gemini-4-hydrogen", 0.000_393)),
+        ),
+        (
+            Some("gemini-4-neon-high"),
+            Some("gemini-4-neon"),
+            "gemini-4-neon-high",
+            Some(("gemini-4-neon", 0.000_786)),
+        ),
+        (
+            Some("gemini-4-hydrogen-medium"),
+            Some("models/gemini-4-carbon-low"),
+            "gemini-4-hydrogen-medium",
+            Some(("gemini-4-carbon", 0.001_048)),
+        ),
+        (
+            None,
+            Some("gemini-4-carbon-medium"),
+            "gemini-4-carbon-medium",
+            Some(("gemini-4-carbon", 0.001_048)),
+        ),
+        (
+            Some("gemini-4-carbon-xhigh"),
+            None,
+            "gemini-4-carbon-xhigh",
+            None,
+        ),
+    ];
+    for (request, response, observed, expected_price) in cases {
+        let request_body = json!({ "model": request }).to_string();
+        let response_body = json!({
+            "modelVersion": response,
+            "usageMetadata": {
+                "promptTokenCount": 100,
+                "cachedContentTokenCount": 40,
+                "candidatesTokenCount": 30,
+                "thoughtsTokenCount": 10,
+                "totalTokenCount": 140
+            }
+        })
+        .to_string();
+        let mut turn = parse_http_exchange(&HttpExchange {
+            host: "daily-cloudcode-pa.googleapis.com",
+            method: "POST",
+            path: "/v1internal:generateContent",
+            status_code: 200,
+            request_headers: &headers,
+            response_headers: &headers,
+            request_body: request_body.as_bytes(),
+            response_body: response_body.as_bytes(),
+            caller_host: "test-host",
+            started_at: now,
+            ended_at: now,
+        })
+        .turn
+        .ok_or("expected Antigravity turn")?;
+        turn.price_subscription(Some(&catalog));
+        assert_eq!(turn.model, observed);
+        assert_eq!(turn.response_model.as_deref(), response);
+        assert_eq!(turn.usage.input_tokens, 100);
+        assert_eq!(turn.usage.cached_input_tokens, 40);
+        let spend = turn.spend_event(&turn.model);
+        assert_eq!(spend.model, observed);
+        if let Some((basis_model, usd)) = expected_price {
+            assert_eq!(turn.cost_basis_model.as_deref(), Some(basis_model));
+            assert_eq!(spend.cost_basis, Some(CostBasis::ApiEquivalent));
+            assert!((spend.cost_usd - usd).abs() < 1e-12, "{observed}");
+        } else {
+            assert_eq!(turn.catalog_cost_usd, None);
+            assert_eq!(turn.cost_basis_model, None);
+            assert_eq!(spend.cost_basis, Some(CostBasis::Unknown));
+        }
+    }
+    Ok(())
 }
 
 #[test]

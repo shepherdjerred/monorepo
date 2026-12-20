@@ -1,8 +1,8 @@
 //! How an observed turn acquired, or did not acquire, a monetary value.
 
-use crate::catalog::ModelCatalog;
+use crate::catalog::{ModelCatalog, PricedCost};
 use crate::parsers::price_subscription_usage;
-use crate::types::{CapturedTurn, GatewayError, NormalizedUsage, SpendEventRecord};
+use crate::types::{CapturedTurn, GatewayError, NormalizedUsage, Provider, SpendEventRecord};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -62,18 +62,29 @@ impl NormalizedUsage {
     }
 }
 
+pub(crate) fn price_subscription_turn<'a>(
+    catalog: &'a ModelCatalog,
+    turn: &CapturedTurn,
+) -> Option<PricedCost<'a>> {
+    let model = turn
+        .response_model
+        .as_deref()
+        .filter(|model| {
+            turn.provider == Provider::Google
+                && catalog
+                    .pricing_entry(model.strip_prefix("models/").unwrap_or(model))
+                    .is_some_and(|entry| {
+                        entry.provider == Provider::Google && entry.pricing_aliases.is_some()
+                    })
+        })
+        .unwrap_or(&turn.model);
+    price_subscription_usage(catalog, turn.provider, model, &turn.usage, turn.ended_at)
+}
+
 impl CapturedTurn {
     pub(crate) fn price_subscription(&mut self, catalog: Option<&ModelCatalog>) {
         if self.catalog_cost_usd.is_none()
-            && let Some(price) = catalog.and_then(|catalog| {
-                price_subscription_usage(
-                    catalog,
-                    self.provider,
-                    &self.model,
-                    &self.usage,
-                    self.ended_at,
-                )
-            })
+            && let Some(price) = catalog.and_then(|catalog| price_subscription_turn(catalog, self))
         {
             self.catalog_cost_usd = Some(price.usd);
             self.cost_basis_model = price.basis_model.map(str::to_owned);

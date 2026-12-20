@@ -7,8 +7,8 @@ pub mod muse;
 use crate::catalog::{ModelCatalog, PricedCost};
 use crate::tls::strip_port;
 use crate::types::{
-    AgyQuotaResponse, BillingMode, CallerContext, CapturedTurn, CostBasis, NormalizedUsage,
-    Provider, QuotaSnapshot,
+    AgyQuotaResponse, BillingMode, CallerContext, CapturedTurn, NormalizedUsage, Provider,
+    QuotaSnapshot,
 };
 use chrono::{DateTime, TimeZone, Utc};
 use flate2::read::GzDecoder;
@@ -97,36 +97,45 @@ pub fn parse_http_exchange(exchange: &HttpExchange<'_>) -> ParsedExchange {
 /// that misses on its raw name is priced as its base model.
 #[must_use]
 pub fn price_captured_turn(catalog: &ModelCatalog, turn: &CapturedTurn) -> Option<f64> {
-    price_subscription_usage(
-        catalog,
-        turn.provider,
-        &turn.model,
-        &turn.usage,
-        turn.ended_at,
-    )
-    .map(|price| price.usd)
+    crate::pricing::price_subscription_turn(catalog, turn).map(|price| price.usd)
 }
 
-pub(crate) fn price_subscription_usage(
-    catalog: &ModelCatalog,
+pub(crate) fn price_subscription_usage<'a>(
+    catalog: &'a ModelCatalog,
     provider: Provider,
     model: &str,
     usage: &NormalizedUsage,
     at: DateTime<Utc>,
-) -> Option<PricedCost> {
+) -> Option<PricedCost<'a>> {
     if provider == Provider::Meta && model == "muse-wonder-1.0-contributor" {
         // Meta publishes a Standard API rate for Wonder and no Contributor API rate.
         let basis_model = "muse-wonder-1.0";
-        let mut price = catalog.price_usage(basis_model, usage, at)?;
-        if price.basis == CostBasis::Catalog {
-            price.basis = CostBasis::ApiEquivalent;
-            price.basis_model = Some(basis_model);
-        }
-        return Some(price);
+        return catalog
+            .price_usage(basis_model, usage, at)
+            .map(|price| price.with_api_equivalent_model(basis_model));
+    }
+    let model = if provider == Provider::Google {
+        model.strip_prefix("models/").unwrap_or(model)
+    } else {
+        model
+    };
+    if provider == Provider::Google
+        && let Some(entry) = catalog.pricing_entry(model)
+        && entry.provider == Provider::Google
+        && entry.pricing_aliases.is_some()
+    {
+        return catalog
+            .price_usage(&entry.id, usage, at)
+            .map(|price| price.with_api_equivalent_model(&entry.id));
     }
     catalog.price_usage(model, usage, at).or_else(|| {
         let base = agy::catalog_model_id(model);
-        if provider == Provider::Google && base != model {
+        if provider == Provider::Google
+            && base != model
+            && catalog
+                .get(base)
+                .is_some_and(|entry| entry.pricing_aliases.is_none())
+        {
             catalog.price_usage(base, usage, at)
         } else {
             None

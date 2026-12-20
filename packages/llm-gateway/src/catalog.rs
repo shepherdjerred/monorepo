@@ -1,7 +1,7 @@
 use crate::types::{CostBasis, GatewayError, NormalizedUsage, Provider};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
@@ -75,6 +75,7 @@ pub struct ModelEntry {
     pub status: String,
     #[serde(default)]
     pub pricing_only: Option<bool>,
+    pub pricing_aliases: Option<Vec<String>>,
     pub pricing: ModelPricing,
     #[serde(default)]
     pub pricing_periods: Option<Vec<PricingPeriod>>,
@@ -86,10 +87,20 @@ pub struct ModelCatalog {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct PricedCost {
+pub(crate) struct PricedCost<'a> {
     pub usd: f64,
     pub basis: CostBasis,
-    pub basis_model: Option<&'static str>,
+    pub basis_model: Option<&'a str>,
+}
+
+impl<'a> PricedCost<'a> {
+    pub(crate) fn with_api_equivalent_model(mut self, model: &'a str) -> Self {
+        if self.basis == CostBasis::Catalog {
+            self.basis = CostBasis::ApiEquivalent;
+            self.basis_model = Some(model);
+        }
+        self
+    }
 }
 
 impl ModelCatalog {
@@ -105,6 +116,25 @@ impl ModelCatalog {
             .map_err(|err| GatewayError::Config(format!("invalid catalog JSON: {err}")))?;
         if entries.is_empty() {
             return Err(GatewayError::Config("catalog JSON is empty".to_owned()));
+        }
+        let mut ids: HashSet<_> = entries.keys().map(String::as_str).collect();
+        for (id, entry) in &entries {
+            if id != &entry.id {
+                return Err(GatewayError::Config(format!(
+                    "catalog key {id:?} does not match model ID {:?}",
+                    entry.id
+                )));
+            }
+            if let Some(aliases) = &entry.pricing_aliases
+                && (aliases.is_empty()
+                    || aliases
+                        .iter()
+                        .any(|alias| alias.is_empty() || !ids.insert(alias)))
+            {
+                return Err(GatewayError::Config(format!(
+                    "invalid or duplicate pricing aliases for {id}"
+                )));
+            }
         }
         Ok(Self { entries })
     }
@@ -122,6 +152,17 @@ impl ModelCatalog {
     #[must_use]
     pub fn get(&self, model_id: &str) -> Option<&ModelEntry> {
         self.entries.get(model_id)
+    }
+
+    pub(crate) fn pricing_entry(&self, model_id: &str) -> Option<&ModelEntry> {
+        self.get(model_id).or_else(|| {
+            self.entries.values().find(|entry| {
+                entry
+                    .pricing_aliases
+                    .as_ref()
+                    .is_some_and(|aliases| aliases.iter().any(|alias| alias == model_id))
+            })
+        })
     }
 
     #[must_use]
@@ -157,7 +198,7 @@ impl ModelCatalog {
         model_id: &str,
         usage: &NormalizedUsage,
         at: DateTime<Utc>,
-    ) -> Option<PricedCost> {
+    ) -> Option<PricedCost<'_>> {
         let basis = if usage.provider_reported_cost_usd.is_some() {
             CostBasis::ProviderReported
         } else if usage.has_priceable_usage() {
@@ -182,7 +223,7 @@ impl ModelCatalog {
         if let Some(reported) = usage.provider_reported_cost_usd {
             return Some(reported);
         }
-        let entry = self.entries.get(model_id)?;
+        let entry = self.pricing_entry(model_id)?;
         let pricing = match self.resolve_pricing(entry, at) {
             ModelPricing::Text(text) => text,
             ModelPricing::Image { .. } => return None,
@@ -207,7 +248,14 @@ impl ModelCatalog {
             .cache_read
             .or(pricing.cached_input)
             .unwrap_or(pricing.input);
-        let cached_input_price = pricing.cached_input.unwrap_or(pricing.input);
+        let cached_input_price = pricing
+            .cached_input
+            .or_else(|| {
+                (entry.provider == Provider::Google)
+                    .then_some(pricing.cache_read)
+                    .flatten()
+            })
+            .unwrap_or(pricing.input);
         let flat_write = pricing.cache_write.unwrap_or(pricing.input);
 
         let (write_tokens, write_cost) =

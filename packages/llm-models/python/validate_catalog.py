@@ -205,6 +205,9 @@ class ModelEntry(BaseModel):
     provider: Literal["openai", "anthropic", "google", "moonshot", "xai", "meta"]
     # Priced but never called: no routes, and the runtime refuses it.
     pricingOnly: Literal[True] | None = None
+    pricingAliases: list[Annotated[str, Field(min_length=1)]] | None = Field(
+        default=None, min_length=1
+    )
     displayName: str = Field(min_length=1)
     description: str | None = None
     pricing: Pricing
@@ -247,12 +250,17 @@ CatalogAdapter = TypeAdapter(dict[str, ModelEntry])
 
 
 def load_catalog(path: Path = CATALOG_PATH) -> dict[str, ModelEntry]:
-    """Load and validate the catalog. Raises on malformed data or key/id mismatch."""
+    """Load and validate the catalog, including pricing-alias uniqueness."""
     raw = json.loads(path.read_text(encoding="utf-8"))
     catalog = CatalogAdapter.validate_python(raw)
+    ids = set(catalog)
     for key, entry in catalog.items():
         if key != entry.id:
             raise ValueError(f"catalog key {key!r} != entry.id {entry.id!r}")
+        for alias in entry.pricingAliases or []:
+            if alias in ids:
+                raise ValueError(f"pricing alias {alias!r} duplicates a model ID or alias")
+            ids.add(alias)
     return catalog
 
 

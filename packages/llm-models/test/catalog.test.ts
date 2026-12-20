@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  CatalogSchema,
   MODELS,
   ModelEntrySchema,
   PricingOnlyModelError,
@@ -24,6 +25,26 @@ import {
 describe("catalog integrity", () => {
   test("loads and validates (import would throw otherwise)", () => {
     expect(allModelIds().length).toBeGreaterThan(0);
+  });
+
+  test("pricing aliases cannot shadow canonical IDs or another alias", () => {
+    const neon = getModel("gemini-4-neon");
+    const hydrogen = getModel("gemini-4-hydrogen");
+    if (neon === undefined || hydrogen === undefined) {
+      throw new Error("Gemini catalog models missing");
+    }
+    expect(
+      CatalogSchema.safeParse({
+        [neon.id]: { ...neon, pricingAliases: [hydrogen.id] },
+        [hydrogen.id]: hydrogen,
+      }).success,
+    ).toBe(false);
+    expect(
+      CatalogSchema.safeParse({
+        [neon.id]: { ...neon, pricingAliases: ["gemini-test-alias"] },
+        [hydrogen.id]: { ...hydrogen, pricingAliases: ["gemini-test-alias"] },
+      }).success,
+    ).toBe(false);
   });
 
   test("every key equals its entry.id", () => {
@@ -643,6 +664,26 @@ describe("Gemini 4 family", () => {
         cacheReadTokens: 1_000_000,
       }),
     ).toBeCloseTo(18.15, 6);
+  });
+
+  test("Antigravity effort aliases use canonical rates and discounted cached prompt tokens", () => {
+    const at = "2026-12-20T00:00:00Z";
+    const usage = {
+      at,
+      inputTokens: 100,
+      cachedInputTokens: 40,
+      outputTokens: 40,
+    };
+    for (const [alias, canonical, usd] of [
+      ["gemini-4-hydrogen-medium", "gemini-4-hydrogen", 0.000393],
+      ["gemini-4-neon-high", "gemini-4-neon", 0.000786],
+      ["gemini-4-carbon-low", "gemini-4-carbon", 0.001048],
+    ] as const) {
+      expect(getPricing(alias, at)).toEqual(getPricing(canonical, at));
+      expect(getNativeRoute(alias)).toBeUndefined();
+      expect(costForTextUsage(alias, usage)).toBeCloseTo(usd, 12);
+    }
+    expect(costForTextUsage("gemini-4-carbon-xhigh", usage)).toBeUndefined();
   });
 
   test("gemini-4-hydrogen prices at $1.50/$7.50/$0.075 and adds $1.875 cache write on 2027-01-12", () => {

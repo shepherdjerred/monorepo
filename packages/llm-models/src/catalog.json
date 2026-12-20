@@ -1333,7 +1333,12 @@
     "id": "gemini-4-carbon",
     "provider": "google",
     "displayName": "Gemini 4 Carbon",
-    "description": "Google's most capable reasoning model for complex software engineering. Standard pricing ($4/$20/$0.20 per 1M effective 2026-12-01; introductory $2/$10/$0.10 through 2026-11-30). `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-carbon.",
+    "description": "Google's most capable reasoning model for complex software engineering. Standard pricing ($4/$20/$0.20 per 1M effective 2026-12-01; introductory $2/$10/$0.10 through 2026-11-30). `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-carbon. Effort slugs from https://antigravity.google/docs/cli/headless/#select-a-model-effort-or-agent.",
+    "pricingAliases": [
+      "gemini-4-carbon-high",
+      "gemini-4-carbon-medium",
+      "gemini-4-carbon-low"
+    ],
     "pricing": {
       "modality": "text",
       "input": 4,
@@ -1377,7 +1382,13 @@
     "id": "gemini-4-neon",
     "provider": "google",
     "displayName": "Gemini 4 Neon",
-    "description": "Google Gemini 4 Neon reasoning model ($3/$15/$0.15 per 1M tokens). `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-neon.",
+    "description": "Google Gemini 4 Neon reasoning model ($3/$15/$0.15 per 1M tokens). `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-neon. Effort slugs from https://antigravity.google/docs/cli/headless/#select-a-model-effort-or-agent.",
+    "pricingAliases": [
+      "gemini-4-neon-xhigh",
+      "gemini-4-neon-high",
+      "gemini-4-neon-medium",
+      "gemini-4-neon-low"
+    ],
     "pricing": {
       "modality": "text",
       "input": 3,
@@ -1409,7 +1420,13 @@
     "id": "gemini-4-hydrogen",
     "provider": "google",
     "displayName": "Gemini 4 Hydrogen",
-    "description": "Google Gemini 4 Hydrogen fast reasoning model ($1.50/$7.50/$0.075 per 1M tokens; explicit $1.875 cache write effective 2027-01-12). Prices from https://aistudio.google.com/docs/pricing#gemini-4-hydrogen.",
+    "description": "Google Gemini 4 Hydrogen fast reasoning model ($1.50/$7.50/$0.075 per 1M tokens; explicit $1.875 cache write effective 2027-01-12). Prices from https://aistudio.google.com/docs/pricing#gemini-4-hydrogen. Effort slugs from https://antigravity.google/docs/cli/headless/#select-a-model-effort-or-agent.",
+    "pricingAliases": [
+      "gemini-4-hydrogen-xhigh",
+      "gemini-4-hydrogen-high",
+      "gemini-4-hydrogen-medium",
+      "gemini-4-hydrogen-low"
+    ],
     "pricing": {
       "modality": "text",
       "input": 1.5,

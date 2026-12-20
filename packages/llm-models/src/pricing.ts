@@ -8,6 +8,17 @@ import type {
   TextUsage,
 } from "./index.ts";
 
+export function getPricingEntry(
+  catalog: Catalog,
+  id: string,
+): ModelEntry | undefined {
+  return Object.hasOwn(catalog, id)
+    ? catalog[id]
+    : Object.values(catalog).find(
+        (entry) => entry.pricingAliases?.includes(id) === true,
+      );
+}
+
 function resolveInstantMs(at: Date | string | undefined): number {
   if (at === undefined) return Date.now();
   const ms = at instanceof Date ? at.getTime() : Date.parse(at);
@@ -151,7 +162,7 @@ export function computeTextUsageCost(
   id: string,
   usage: TextUsage,
 ): number | undefined {
-  const entry = catalog[id];
+  const entry = getPricingEntry(catalog, id);
   if (entry === undefined) {
     return undefined;
   }
@@ -200,10 +211,14 @@ export function computeTextUsageCost(
     billedInputTokens > longContext.thresholdInputTokens;
   const inputMultiplier = surchargeApplies ? longContext.inputMultiplier : 1;
   const outputMultiplier = surchargeApplies ? longContext.outputMultiplier : 1;
+  const cachedInputPrice =
+    pricing.cachedInput ??
+    (entry.provider === "google" ? pricing.cacheRead : undefined) ??
+    pricing.input;
 
   const tokenCost =
     (uncachedInput * pricing.input +
-      cachedInput * (pricing.cachedInput ?? pricing.input) +
+      cachedInput * cachedInputPrice +
       cacheRead * cacheReadPrice(pricing) +
       cacheWrite.cost +
       audio.input) *

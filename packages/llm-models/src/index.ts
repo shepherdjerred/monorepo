@@ -14,6 +14,7 @@ import catalogJson from "./catalog.json" with { type: "json" };
 import {
   computeDecisionUsageCost,
   computeTextUsageCost,
+  getPricingEntry,
   resolvePricingForEntry,
 } from "./pricing.ts";
 
@@ -261,6 +262,8 @@ export const ModelEntrySchema = z
      * `true` or absent; there is no meaningful `false`.
      */
     pricingOnly: z.literal(true).optional(),
+    /** Additional model IDs that share this entry's prices and have no routes. */
+    pricingAliases: z.array(z.string().min(1)).nonempty().optional(),
     displayName: z.string().min(1),
     description: z.string().optional(),
     pricing: ModelPricingSchema,
@@ -372,6 +375,16 @@ export const CatalogSchema = z
     {
       error: "catalog key must equal entry.id",
     },
+  )
+  .refine(
+    (cat) => {
+      const ids = Object.keys(cat);
+      ids.push(
+        ...Object.values(cat).flatMap((entry) => entry.pricingAliases ?? []),
+      );
+      return new Set(ids).size === ids.length;
+    },
+    { error: "pricing aliases must be unique and cannot shadow model IDs" },
   );
 export type Catalog = z.infer<typeof CatalogSchema>;
 
@@ -411,7 +424,7 @@ export function getPricing(
   id: string,
   at?: Date | string,
 ): ModelPricing | undefined {
-  const entry = MODELS[id];
+  const entry = getPricingEntry(MODELS, id);
   return entry === undefined ? undefined : resolvePricingForEntry(entry, at);
 }
 
