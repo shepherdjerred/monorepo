@@ -61,18 +61,19 @@ function refusedApplication(
 }
 
 describe("independent Argo recovery of a sync whose request never reached an operation (AI-884)", () => {
-  let cluster: Awaited<ReturnType<typeof createTestDatabase>>;
+  let cluster: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
   let delivery: Delivery;
   let refused: DeploymentDetail;
   let ownSource: Record<string, string>;
 
   beforeAll(async () => {
-    cluster = await createTestDatabase();
-    delivery = new Delivery(cluster.database);
+    const created = await createTestDatabase();
+    cluster = created;
+    delivery = new Delivery(created.database);
     const fixture = await seedDelivery(delivery, arcadeRegistration);
     await publishCiRunner(delivery);
     const modelDefinition = await selectArcadeModelRecipe(
-      cluster.database,
+      created.database,
       fixture.environment.id,
     );
     if (modelDefinition.kind !== "kubernetes-application")
@@ -123,7 +124,7 @@ describe("independent Argo recovery of a sync whose request never reached an ope
   }, 60_000);
 
   afterAll(async () => {
-    await cluster.close();
+    await cluster?.close();
   });
 
   test("refuses a last operation that finished after the sync stage started", async () => {

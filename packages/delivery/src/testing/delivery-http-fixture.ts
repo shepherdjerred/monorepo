@@ -36,12 +36,13 @@ export function useDeliveryHttp(options: {
   imageRefresh?: Parameters<typeof createApp>[0]["imageRefresh"];
   imageRefreshReady?: () => boolean | Promise<boolean>;
 }) {
-  let cluster: TestCluster;
+  let cluster: TestCluster | undefined;
   let delivery: Delivery;
   let app: ReturnType<typeof createApp>;
   beforeAll(async () => {
-    cluster = await createTestDatabase();
-    delivery = new Delivery(cluster.database);
+    const created = await createTestDatabase();
+    cluster = created;
+    delivery = new Delivery(created.database);
     app = createApp({
       delivery,
       ciOrigin: "https://woodpecker.sjer.red",
@@ -64,13 +65,17 @@ export function useDeliveryHttp(options: {
     });
   }, 60_000);
   afterAll(async () => {
-    await cluster.close();
+    await cluster?.close();
   });
   beforeEach(async () => {
+    if (cluster === undefined)
+      throw new Error("The delivery HTTP cluster starts in beforeAll");
     await resetDeliveryTables(cluster.database);
   });
   return {
     get cluster() {
+      if (cluster === undefined)
+        throw new Error("The delivery HTTP cluster starts in beforeAll");
       return cluster;
     },
     get delivery() {

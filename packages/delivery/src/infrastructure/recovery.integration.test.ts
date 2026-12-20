@@ -220,12 +220,13 @@ async function checkUnsettledCompound(detail: DeploymentDetail) {
 }
 
 describe("independent Argo recovery", () => {
-  let cluster: Awaited<ReturnType<typeof createTestDatabase>>;
+  let cluster: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
   let delivery: Delivery;
   let detail: DeploymentDetail;
   beforeAll(async () => {
-    cluster = await createTestDatabase();
-    delivery = new Delivery(cluster.database);
+    const created = await createTestDatabase();
+    cluster = created;
+    delivery = new Delivery(created.database);
     const fixture = await seedDelivery(delivery);
     const deployment = await delivery.createDeployment(
       {
@@ -262,7 +263,7 @@ describe("independent Argo recovery", () => {
     detail = await delivery.detail(deployment.id);
   }, 60_000);
   afterAll(async () => {
-    await cluster.close();
+    await cluster?.close();
   });
   test("reads the Application through the projected reader and never uses Temporal", async () => {
     const read = createApplicationReader(() =>

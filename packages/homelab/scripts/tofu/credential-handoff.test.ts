@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { chmod, mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   assertPreparationAction,
   ApplicationSecretsSchema,
@@ -27,7 +28,11 @@ import {
   parsePrivateJson,
   updateJsonCredential,
 } from "./secret-read.ts";
-import { runSecretWriteCli, writeSecretTargets } from "./secret-write.ts";
+import {
+  editVaultItemTemplate,
+  runSecretWriteCli,
+  writeSecretTargets,
+} from "./secret-write.ts";
 import { reconcileOpenAiKeyScopes } from "./openai-key-scopes.ts";
 import { VAULT_ID } from "#cdk8s/scripts/onepassword-lib.ts";
 import { z } from "zod";
@@ -433,48 +438,52 @@ describe("credential preparation", () => {
       file: "packages/homelab/src/tofu/application-secrets/credentials.tofu.json",
       ignored: true,
     },
-  ])("handoff rejects uncommitted input: $file", async ({ file, ignored }) => {
-    const fixture = await mkdtemp(path.join(tmpdir(), "handoff-source-"));
-    const read = async (command: string[]) => {
-      const child = Bun.spawn(command, {
-        cwd: fixture,
-        stdout: "pipe",
-        stderr: "pipe",
-        windowsHide: true,
-      });
-      const [stdout, , code] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-        child.exited,
-      ]);
-      expect(code).toBe(0);
-      return stdout;
-    };
-    try {
-      await read(["git", "init", "--quiet"]);
-      await assertCleanHandoffSource(read);
-      if (ignored)
-        await writeFile(path.join(fixture, ".gitignore"), "*.tf*\n*.tofu*\n");
-      const fixturePath = path.join(fixture, file);
-      await mkdir(path.dirname(fixturePath), { recursive: true });
-      await writeFile(fixturePath, "synthetic module-resolution input\n");
-      await expect(assertCleanHandoffSource(read)).rejects.toThrow(
-        ignored
-          ? "Uncommitted autoloaded"
-          : "Verify requires clean owning source",
-      );
-      await read(["git", "add", "--force", "--", file]);
-      await expect(assertCleanHandoffSource(read)).rejects.toThrow(
-        "Verify requires clean owning source",
-      );
-    } finally {
-      await rm(fixture, { recursive: true, force: true });
-    }
-  });
+  ])(
+    "handoff rejects uncommitted input: $file",
+    async ({ file, ignored }) => {
+      const fixture = await mkdtemp(path.join(tmpdir(), "handoff-source-"));
+      const read = async (command: string[]) => {
+        const child = Bun.spawn(command, {
+          cwd: fixture,
+          stdout: "pipe",
+          stderr: "pipe",
+          windowsHide: true,
+        });
+        const [stdout, , code] = await Promise.all([
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+          child.exited,
+        ]);
+        expect(code).toBe(0);
+        return stdout;
+      };
+      try {
+        await read(["git", "init", "--quiet"]);
+        await assertCleanHandoffSource(read);
+        if (ignored)
+          await writeFile(path.join(fixture, ".gitignore"), "*.tf*\n*.tofu*\n");
+        const fixturePath = path.join(fixture, file);
+        await mkdir(path.dirname(fixturePath), { recursive: true });
+        await writeFile(fixturePath, "synthetic module-resolution input\n");
+        await expect(assertCleanHandoffSource(read)).rejects.toThrow(
+          ignored
+            ? "Uncommitted autoloaded"
+            : "Verify requires clean owning source",
+        );
+        await read(["git", "add", "--force", "--", file]);
+        await expect(assertCleanHandoffSource(read)).rejects.toThrow(
+          "Verify requires clean owning source",
+        );
+      } finally {
+        await rm(fixture, { recursive: true, force: true });
+      }
+    },
+    20_000,
+  );
   test("failed private subprocess output stays out of errors while recording exit status", async () => {
     const promise = capturedRead(
       [
-        "bun",
+        process.execPath,
         "-e",
         'console.log("fixture-private-stdout"); console.error("fixture-private-stderr"); process.exit(1);',
       ],
@@ -491,12 +500,12 @@ describe("credential preparation", () => {
     await expect(
       capturedRead(["/nonexistent-binary-fixture"], "missing binary"),
     ).rejects.toThrow("Read failed (missing binary); command output withheld.");
-  });
+  }, 20_000);
   test("the new stack wrapper rejects live apply before requesting credentials", async () => {
     const child = Bun.spawn(
       [
         "bun",
-        new URL("tofu-stack.ts", import.meta.url).pathname,
+        fileURLToPath(new URL("tofu-stack.ts", import.meta.url)),
         "application-secrets",
         "apply",
       ],
@@ -991,25 +1000,52 @@ process.exit(1);
   };
 }
 
-describe("non-printing 1Password template writes (AI-93)", () => {
-  test("updates plain and JSON-pointer fields over /dev/fd/3 with independent readback and preserves sibling metadata", async () => {
-    const harness = await createMockOpHarness();
-    const secretA = "replacement-r2-secret-value";
-    const secretJson = "replacement-nested-json-secret";
-    try {
-      vi.stubEnv("HOME", harness.homeDir);
-      vi.stubEnv("PATH", harness.env.PATH);
-      vi.stubEnv("OP_SERVICE_ACCOUNT_TOKEN", "fixture-sa-token");
+describe.skipIf(process.platform === "win32")(
+  "non-printing 1Password template writes (AI-93)",
+  () => {
+    test("updates plain and JSON-pointer fields over /dev/fd/3 with independent readback and preserves sibling metadata", async () => {
+      const harness = await createMockOpHarness();
+      const secretA = "replacement-r2-secret-value";
+      const secretJson = "replacement-nested-json-secret";
+      try {
+        vi.stubEnv("HOME", harness.homeDir);
+        vi.stubEnv("PATH", harness.env.PATH);
+        vi.stubEnv("OP_SERVICE_ACCOUNT_TOKEN", "fixture-sa-token");
 
-      const results = await writeSecretTargets(
-        [
+        const results = await writeSecretTargets(
+          [
+            {
+              unit: "personal-archives-r2",
+              target: {
+                vault_item_id: "du6dxzjfiml7f7qnj2peyff3ba",
+                vault_field: "CLOUDFLARE_API_TOKEN",
+              },
+              value: secretA,
+            },
+            {
+              unit: "json-unit",
+              target: {
+                vault_item_id: "du6dxzjfiml7f7qnj2peyff3ba",
+                vault_field: "CONFIG_JSON",
+                vault_json_path: "/nested/token",
+              },
+              value: secretJson,
+            },
+          ],
+          { env: harness.env },
+        );
+
+        expect(results).toEqual([
           {
             unit: "personal-archives-r2",
             target: {
               vault_item_id: "du6dxzjfiml7f7qnj2peyff3ba",
               vault_field: "CLOUDFLARE_API_TOKEN",
             },
-            value: secretA,
+            resolved_item_id: "du6dxzjfiml7f7qnj2peyff3ba",
+            dry_run: false,
+            changed: true,
+            verified_readback: true,
           },
           {
             unit: "json-unit",
@@ -1018,201 +1054,181 @@ describe("non-printing 1Password template writes (AI-93)", () => {
               vault_field: "CONFIG_JSON",
               vault_json_path: "/nested/token",
             },
-            value: secretJson,
+            resolved_item_id: "du6dxzjfiml7f7qnj2peyff3ba",
+            dry_run: false,
+            changed: true,
+            verified_readback: true,
           },
-        ],
-        { env: harness.env },
-      );
+        ]);
+        expect(JSON.stringify(results)).not.toContain(secretA);
+        expect(JSON.stringify(results)).not.toContain(secretJson);
 
-      expect(results).toEqual([
-        {
-          unit: "personal-archives-r2",
-          target: {
-            vault_item_id: "du6dxzjfiml7f7qnj2peyff3ba",
-            vault_field: "CLOUDFLARE_API_TOKEN",
-          },
-          resolved_item_id: "du6dxzjfiml7f7qnj2peyff3ba",
-          dry_run: false,
-          changed: true,
-          verified_readback: true,
-        },
-        {
-          unit: "json-unit",
-          target: {
-            vault_item_id: "du6dxzjfiml7f7qnj2peyff3ba",
-            vault_field: "CONFIG_JSON",
-            vault_json_path: "/nested/token",
-          },
-          resolved_item_id: "du6dxzjfiml7f7qnj2peyff3ba",
-          dry_run: false,
-          changed: true,
-          verified_readback: true,
-        },
-      ]);
-      expect(JSON.stringify(results)).not.toContain(secretA);
-      expect(JSON.stringify(results)).not.toContain(secretJson);
+        const calls = await harness.readCalls();
+        const editCall = calls.find((call) => call.cmd === "edit");
+        expect(editCall).toBeDefined();
+        expect(editCall?.stdinIgnored).toBe(true);
+        expect(editCall?.dryRun).toBe(false);
+        expect(editCall?.args).toEqual([
+          "--cache=false",
+          "item",
+          "edit",
+          "du6dxzjfiml7f7qnj2peyff3ba",
+          "--vault",
+          VAULT_ID,
+          "--template",
+          "/dev/fd/3",
+          "--format",
+          "json",
+        ]);
+        expect(calls.at(-1)?.cmd).toBe("get");
 
-      const calls = await harness.readCalls();
-      const editCall = calls.find((call) => call.cmd === "edit");
-      expect(editCall).toBeDefined();
-      expect(editCall?.stdinIgnored).toBe(true);
-      expect(editCall?.dryRun).toBe(false);
-      expect(editCall?.args).toEqual([
-        "--cache=false",
-        "item",
-        "edit",
-        "du6dxzjfiml7f7qnj2peyff3ba",
-        "--vault",
-        VAULT_ID,
-        "--template",
-        "/dev/fd/3",
-        "--format",
-        "json",
-      ]);
-      expect(calls.at(-1)?.cmd).toBe("get");
-
-      const stored = z
-        .object({
-          tags: z.array(z.string()),
-          category: z.string(),
-          fields: z.array(z.object({ label: z.string(), value: z.string() })),
-        })
-        .parse(await harness.readStoredItem("du6dxzjfiml7f7qnj2peyff3ba"));
-      expect(stored.tags).toEqual(["managed"]);
-      expect(stored.category).toBe("API_CREDENTIAL");
-      expect(
-        stored.fields.find((field) => field.label === "CONFIG_JSON")?.value,
-      ).toBe(`{"nested":{"token":"${secretJson}"},"keep":"preserved"}`);
-    } finally {
-      vi.unstubAllEnvs();
-      await harness.cleanup();
-    }
-  });
-
-  test("supports --dry-run preview via op item edit --dry-run without mutating vault state", async () => {
-    const harness = await createMockOpHarness();
-    const probeValue = "dry-run-replacement-value";
-    try {
-      vi.stubEnv("HOME", harness.homeDir);
-      vi.stubEnv("PATH", harness.env.PATH);
-      vi.stubEnv("OP_SERVICE_ACCOUNT_TOKEN", "fixture-sa-token");
-
-      const results = await runSecretWriteCli(
-        [
-          "--item",
-          "djl2blalora2unjogqnsadlokq",
-          "--field",
-          "CLOUDFLARE_API_TOKEN",
-          "--dry-run",
-        ],
-        {
-          env: harness.env,
-          readSecret: async () => probeValue,
-        },
-      );
-
-      expect(results).toEqual([
-        {
-          unit: null,
-          target: {
-            vault_item_id: "djl2blalora2unjogqnsadlokq",
-            vault_field: "CLOUDFLARE_API_TOKEN",
-          },
-          resolved_item_id: "djl2blalora2unjogqnsadlokq",
-          dry_run: true,
-          changed: true,
-          verified_readback: false,
-        },
-      ]);
-      expect(JSON.stringify(results)).not.toContain(probeValue);
-
-      const calls = await harness.readCalls();
-      const editCall = calls.find((call) => call.cmd === "edit");
-      expect(editCall?.dryRun).toBe(true);
-      expect(editCall?.args).toContain("--dry-run");
-
-      const stored = z
-        .object({
-          fields: z.array(z.object({ label: z.string(), value: z.string() })),
-        })
-        .parse(await harness.readStoredItem("djl2blalora2unjogqnsadlokq"));
-      expect(stored.fields[0]?.value).toBe("old-woodpecker-token");
-    } finally {
-      vi.unstubAllEnvs();
-      await harness.cleanup();
-    }
-  });
-});
-
-describe("non-printing 1Password readback & error hygiene (AI-93)", () => {
-  test("catches silent template ignore via independent readVaultItem readback and withholds raw op stderr", async () => {
-    const staleHarness = await createMockOpHarness({
-      ignoreTemplateOnEdit: true,
-    });
-    try {
-      vi.stubEnv("HOME", staleHarness.homeDir);
-      vi.stubEnv("PATH", staleHarness.env.PATH);
-      vi.stubEnv("OP_SERVICE_ACCOUNT_TOKEN", "fixture-sa-token");
-
-      await expect(
-        writeSecretTargets(
-          [
-            {
-              unit: "woodpecker",
-              target: {
-                vault_item_id: "djl2blalora2unjogqnsadlokq",
-                vault_field: "CLOUDFLARE_API_TOKEN",
-              },
-              value: "probe-ignored-secret",
-            },
-          ],
-          { env: staleHarness.env },
-        ),
-      ).rejects.toThrow(
-        "Independent 1Password readback did not match intended credential update.",
-      );
-    } finally {
-      vi.unstubAllEnvs();
-      await staleHarness.cleanup();
-    }
-
-    const failingHarness = await createMockOpHarness({
-      failEditWithPrivateStderr: true,
-    });
-    try {
-      vi.stubEnv("HOME", failingHarness.homeDir);
-      vi.stubEnv("PATH", failingHarness.env.PATH);
-      vi.stubEnv("OP_SERVICE_ACCOUNT_TOKEN", "fixture-sa-token");
-
-      let caughtMessage = "";
-      try {
-        await writeSecretTargets(
-          [
-            {
-              unit: "woodpecker",
-              target: {
-                vault_item_id: "djl2blalora2unjogqnsadlokq",
-                vault_field: "CLOUDFLARE_API_TOKEN",
-              },
-              value: "probe-failing-secret",
-            },
-          ],
-          { env: failingHarness.env },
-        );
-      } catch (error) {
-        caughtMessage = error instanceof Error ? error.message : String(error);
+        const stored = z
+          .object({
+            tags: z.array(z.string()),
+            category: z.string(),
+            fields: z.array(z.object({ label: z.string(), value: z.string() })),
+          })
+          .parse(await harness.readStoredItem("du6dxzjfiml7f7qnj2peyff3ba"));
+        expect(stored.tags).toEqual(["managed"]);
+        expect(stored.category).toBe("API_CREDENTIAL");
+        expect(
+          stored.fields.find((field) => field.label === "CONFIG_JSON")?.value,
+        ).toBe(`{"nested":{"token":"${secretJson}"},"keep":"preserved"}`);
+      } finally {
+        vi.unstubAllEnvs();
+        await harness.cleanup();
       }
-      expect(caughtMessage).toBe(
-        "1Password template update failed; no credential values were logged.",
-      );
-      expect(caughtMessage).not.toContain("sensitive-probe-stderr-value");
-      expect(caughtMessage).not.toContain("probe-failing-secret");
-    } finally {
-      vi.unstubAllEnvs();
-      await failingHarness.cleanup();
-    }
-  });
-});
+    });
+
+    test("supports --dry-run preview via op item edit --dry-run without mutating vault state", async () => {
+      const harness = await createMockOpHarness();
+      const probeValue = "dry-run-replacement-value";
+      try {
+        vi.stubEnv("HOME", harness.homeDir);
+        vi.stubEnv("PATH", harness.env.PATH);
+        vi.stubEnv("OP_SERVICE_ACCOUNT_TOKEN", "fixture-sa-token");
+
+        const results = await runSecretWriteCli(
+          [
+            "--item",
+            "djl2blalora2unjogqnsadlokq",
+            "--field",
+            "CLOUDFLARE_API_TOKEN",
+            "--dry-run",
+          ],
+          {
+            env: harness.env,
+            readSecret: async () => probeValue,
+          },
+        );
+
+        expect(results).toEqual([
+          {
+            unit: null,
+            target: {
+              vault_item_id: "djl2blalora2unjogqnsadlokq",
+              vault_field: "CLOUDFLARE_API_TOKEN",
+            },
+            resolved_item_id: "djl2blalora2unjogqnsadlokq",
+            dry_run: true,
+            changed: true,
+            verified_readback: false,
+          },
+        ]);
+        expect(JSON.stringify(results)).not.toContain(probeValue);
+
+        const calls = await harness.readCalls();
+        const editCall = calls.find((call) => call.cmd === "edit");
+        expect(editCall?.dryRun).toBe(true);
+        expect(editCall?.args).toContain("--dry-run");
+
+        const stored = z
+          .object({
+            fields: z.array(z.object({ label: z.string(), value: z.string() })),
+          })
+          .parse(await harness.readStoredItem("djl2blalora2unjogqnsadlokq"));
+        expect(stored.fields[0]?.value).toBe("old-woodpecker-token");
+      } finally {
+        vi.unstubAllEnvs();
+        await harness.cleanup();
+      }
+    });
+  },
+);
+
+describe.skipIf(process.platform === "win32")(
+  "non-printing 1Password readback & error hygiene (AI-93)",
+  () => {
+    test("catches silent template ignore via independent readVaultItem readback and withholds raw op stderr", async () => {
+      const staleHarness = await createMockOpHarness({
+        ignoreTemplateOnEdit: true,
+      });
+      try {
+        vi.stubEnv("HOME", staleHarness.homeDir);
+        vi.stubEnv("PATH", staleHarness.env.PATH);
+        vi.stubEnv("OP_SERVICE_ACCOUNT_TOKEN", "fixture-sa-token");
+
+        await expect(
+          writeSecretTargets(
+            [
+              {
+                unit: "woodpecker",
+                target: {
+                  vault_item_id: "djl2blalora2unjogqnsadlokq",
+                  vault_field: "CLOUDFLARE_API_TOKEN",
+                },
+                value: "probe-ignored-secret",
+              },
+            ],
+            { env: staleHarness.env },
+          ),
+        ).rejects.toThrow(
+          "Independent 1Password readback did not match intended credential update.",
+        );
+      } finally {
+        vi.unstubAllEnvs();
+        await staleHarness.cleanup();
+      }
+
+      const failingHarness = await createMockOpHarness({
+        failEditWithPrivateStderr: true,
+      });
+      try {
+        vi.stubEnv("HOME", failingHarness.homeDir);
+        vi.stubEnv("PATH", failingHarness.env.PATH);
+        vi.stubEnv("OP_SERVICE_ACCOUNT_TOKEN", "fixture-sa-token");
+
+        let caughtMessage = "";
+        try {
+          await writeSecretTargets(
+            [
+              {
+                unit: "woodpecker",
+                target: {
+                  vault_item_id: "djl2blalora2unjogqnsadlokq",
+                  vault_field: "CLOUDFLARE_API_TOKEN",
+                },
+                value: "probe-failing-secret",
+              },
+            ],
+            { env: failingHarness.env },
+          );
+        } catch (error) {
+          caughtMessage =
+            error instanceof Error ? error.message : String(error);
+        }
+        expect(caughtMessage).toBe(
+          "1Password template update failed; no credential values were logged.",
+        );
+        expect(caughtMessage).not.toContain("sensitive-probe-stderr-value");
+        expect(caughtMessage).not.toContain("probe-failing-secret");
+      } finally {
+        vi.unstubAllEnvs();
+        await failingHarness.cleanup();
+      }
+    });
+  },
+);
 
 describe("credential-handoff apply/write CLI (AI-93)", () => {
   test("selectHandoffWrites validates declared units and rejects unknown --unit names", async () => {
@@ -1299,19 +1315,34 @@ describe("credential-handoff apply/write CLI (AI-93)", () => {
       vi.unstubAllEnvs();
     }
   });
+
+  test.runIf(process.platform === "win32")(
+    "editVaultItemTemplate fails closed on win32 without touching disk",
+    async () => {
+      await expect(
+        editVaultItemTemplate({
+          itemId: "djl2blalora2unjogqnsadlokq",
+          template: { id: "djl2blalora2unjogqnsadlokq", title: "woodpecker" },
+          env: { OP_SERVICE_ACCOUNT_TOKEN: "fixture-sa-token" },
+        }),
+      ).rejects.toThrow("not supported on Windows");
+    },
+  );
 });
 
-describe("credential-handoff apply/write end-to-end (AI-93)", () => {
-  test("credential-handoff apply/write enforces clean-source guards and writes selected units end-to-end", async () => {
-    const harness = await createMockOpHarness();
-    const fakeHead = "a".repeat(40);
-    const mockGit = path.join(harness.binDir, "git");
-    const mockTofu = path.join(harness.binDir, "tofu");
-    const dirtyFlag = path.join(harness.fixture, "dirty");
-    try {
-      await Bun.write(
-        mockGit,
-        String.raw`#!${process.execPath}
+describe.skipIf(process.platform === "win32")(
+  "credential-handoff apply/write end-to-end (AI-93)",
+  () => {
+    test("credential-handoff apply/write enforces clean-source guards and writes selected units end-to-end", async () => {
+      const harness = await createMockOpHarness();
+      const fakeHead = "a".repeat(40);
+      const mockGit = path.join(harness.binDir, "git");
+      const mockTofu = path.join(harness.binDir, "tofu");
+      const dirtyFlag = path.join(harness.fixture, "dirty");
+      try {
+        await Bun.write(
+          mockGit,
+          String.raw`#!${process.execPath}
 import { existsSync } from "node:fs";
 const args = process.argv.slice(2);
 if (args[0] === "rev-parse") {
@@ -1329,12 +1360,12 @@ if (args[0] === "ls-files") {
 }
 process.exit(1);
 `,
-      );
-      await chmod(mockGit, 0o755);
+        );
+        await chmod(mockGit, 0o755);
 
-      await Bun.write(
-        mockTofu,
-        `#!${process.execPath}
+        await Bun.write(
+          mockTofu,
+          `#!${process.execPath}
 process.stdout.write(JSON.stringify({
   "delivery-static-cache": {
     api_token: "unused-cache-token",
@@ -1363,69 +1394,79 @@ process.stdout.write(JSON.stringify({
   }
 }));
 `,
-      );
-      await chmod(mockTofu, 0o755);
+        );
+        await chmod(mockTofu, 0o755);
 
-      vi.stubEnv("HOME", harness.homeDir);
-      vi.stubEnv("PATH", harness.env.PATH);
-      vi.stubEnv("CI", "");
-      vi.stubEnv("OP_SERVICE_ACCOUNT_TOKEN", "fixture-sa-token");
-      vi.stubEnv("SEAWEEDFS_TOFU_STATE_ACCESS_KEY_ID", "fixture-state-id");
-      vi.stubEnv("SEAWEEDFS_TOFU_STATE_SECRET_ACCESS_KEY", "fixture-state-key");
-      vi.stubEnv("TOFU_STATE_ENCRYPTION_PASSPHRASE", "fixture-passphrase");
+        vi.stubEnv("HOME", harness.homeDir);
+        vi.stubEnv("PATH", harness.env.PATH);
+        vi.stubEnv("CI", "");
+        vi.stubEnv("OP_SERVICE_ACCOUNT_TOKEN", "fixture-sa-token");
+        vi.stubEnv("SEAWEEDFS_TOFU_STATE_ACCESS_KEY_ID", "fixture-state-id");
+        vi.stubEnv(
+          "SEAWEEDFS_TOFU_STATE_SECRET_ACCESS_KEY",
+          "fixture-state-key",
+        );
+        vi.stubEnv("TOFU_STATE_ENCRYPTION_PASSPHRASE", "fixture-passphrase");
 
-      await Bun.write(dirtyFlag, "dirty");
-      await expect(
-        main(["cloudflare-tokens", "write", fakeHead, "--unit", "woodpecker"]),
-      ).rejects.toThrow("Verify requires clean owning source");
-      await rm(dirtyFlag);
-      expect(await harness.readCalls()).toEqual([]);
+        await Bun.write(dirtyFlag, "dirty");
+        await expect(
+          main([
+            "cloudflare-tokens",
+            "write",
+            fakeHead,
+            "--unit",
+            "woodpecker",
+          ]),
+        ).rejects.toThrow("Verify requires clean owning source");
+        await rm(dirtyFlag);
+        expect(await harness.readCalls()).toEqual([]);
 
-      const logged: string[] = [];
-      const logSpy = vi
-        .spyOn(console, "log")
-        .mockImplementation((...messages: unknown[]) => {
-          logged.push(messages.map(String).join(" "));
-        });
-      try {
-        await main([
-          "cloudflare-tokens",
-          "apply",
-          fakeHead,
-          "--unit",
-          "woodpecker",
+        const logged: string[] = [];
+        const logSpy = vi
+          .spyOn(console, "log")
+          .mockImplementation((...messages: unknown[]) => {
+            logged.push(messages.map(String).join(" "));
+          });
+        try {
+          await main([
+            "cloudflare-tokens",
+            "apply",
+            fakeHead,
+            "--unit",
+            "woodpecker",
+          ]);
+        } finally {
+          logSpy.mockRestore();
+        }
+
+        const outputJson = logged.join("\n");
+        expect(outputJson).not.toContain("rotated-woodpecker-token-secret");
+        const parsedReport = z
+          .object({
+            source_revision: z.string(),
+            action: z.literal("apply"),
+            dry_run: z.literal(false),
+            selected_units: z.array(z.string()),
+            results: z.array(
+              z.object({
+                unit: z.string(),
+                verified_readback: z.boolean(),
+              }),
+            ),
+          })
+          .parse(JSON.parse(outputJson));
+        expect(parsedReport.source_revision).toBe(fakeHead);
+        expect(parsedReport.selected_units).toEqual(["woodpecker"]);
+        expect(parsedReport.results).toEqual([
+          expect.objectContaining({
+            unit: "woodpecker",
+            verified_readback: true,
+          }),
         ]);
       } finally {
-        logSpy.mockRestore();
+        vi.unstubAllEnvs();
+        await harness.cleanup();
       }
-
-      const outputJson = logged.join("\n");
-      expect(outputJson).not.toContain("rotated-woodpecker-token-secret");
-      const parsedReport = z
-        .object({
-          source_revision: z.string(),
-          action: z.literal("apply"),
-          dry_run: z.literal(false),
-          selected_units: z.array(z.string()),
-          results: z.array(
-            z.object({
-              unit: z.string(),
-              verified_readback: z.boolean(),
-            }),
-          ),
-        })
-        .parse(JSON.parse(outputJson));
-      expect(parsedReport.source_revision).toBe(fakeHead);
-      expect(parsedReport.selected_units).toEqual(["woodpecker"]);
-      expect(parsedReport.results).toEqual([
-        expect.objectContaining({
-          unit: "woodpecker",
-          verified_readback: true,
-        }),
-      ]);
-    } finally {
-      vi.unstubAllEnvs();
-      await harness.cleanup();
-    }
-  });
-});
+    });
+  },
+);

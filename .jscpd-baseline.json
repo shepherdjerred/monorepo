@@ -36,10 +36,6 @@
       "clones": 1,
       "tokens": 72
     },
-    "packages/homelab/scripts/tofu/tofu-stack.test.ts|packages/homelab/src/cdk8s/scripts/apply-pvc-backup-policy.ts": {
-      "clones": 1,
-      "tokens": 72
-    },
     "packages/homelab/src/cdk8s/scripts/check-scout-worker-ownership.ts|packages/media/e2e/pms/prepare.ts": {
       "clones": 1,
       "tokens": 73

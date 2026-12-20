@@ -49,8 +49,8 @@ export function resolveItemTargetValue(
     : jsonCredential(value, target.vault_json_path);
 }
 
-const repositoryRoot = new URL("../../../../", import.meta.url).pathname;
-
+const repoRootUrl = new URL("../../../../", import.meta.url);
+const repositoryRoot = Bun.fileURLToPath(repoRootUrl);
 /** Capture both streams. Never attach raw stderr, parsed values, or causes to errors. */
 export async function capturedRead(
   command: string[],

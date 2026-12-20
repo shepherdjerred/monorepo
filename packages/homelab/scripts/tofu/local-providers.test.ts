@@ -109,30 +109,48 @@ describe("local OpenTofu providers", () => {
           "exit 1",
           "",
         ].join("\n"),
-        "@exit /b 1\r\n",
+        [
+          "@echo off",
+          `if "%~1 %~2"=="env GOVERSION" (echo ${expectedGo}& exit /b 0)`,
+          'if "%~1 %~2"=="env GOOS" (echo windows& exit /b 0)',
+          'if "%~1 %~2"=="env GOARCH" (echo amd64& exit /b 0)',
+          'if not "%~1"=="build" exit /b 1',
+          ":find_output",
+          'if "%~1"=="" exit /b 1',
+          'if "%~1"=="-o" (shift & goto write_output)',
+          "shift",
+          "goto find_output",
+          ":write_output",
+          '>"%~1" echo mock-provider',
+          "exit /b 0",
+          "",
+        ].join("\r\n"),
       );
 
       const env: Record<string, string> = {
         PATH: `${binDir}${path.delimiter}/usr/bin${path.delimiter}/bin`,
-        TMPDIR: fixture,
       };
       temporaryRoot = await prepareLocalProviders(env, {
         pinsFile,
         repoRoot: fixture,
       });
 
+      const isWindows = process.platform === "win32";
+      const platform = isWindows ? "windows_amd64" : "darwin_arm64";
+      const suffix = isWindows ? ".exe" : "";
+      expect(path.dirname(temporaryRoot)).toBe(path.resolve(tmpdir()));
       expect(env["TF_CLI_CONFIG_FILE"]).toBe(`${temporaryRoot}/tofu.tfrc`);
       const tfrc = await Bun.file(`${temporaryRoot}/tofu.tfrc`).text();
       expect(tfrc).toContain("registry.opentofu.org/shepherdjerred/alpha");
       expect(tfrc).toContain("registry.opentofu.org/shepherdjerred/beta");
       expect(
         await Bun.file(
-          `${temporaryRoot}/mirror/registry.opentofu.org/shepherdjerred/alpha/0.2.0/darwin_arm64/terraform-provider-alpha_v0.2.0`,
+          `${temporaryRoot}/mirror/registry.opentofu.org/shepherdjerred/alpha/0.2.0/${platform}/terraform-provider-alpha_v0.2.0${suffix}`,
         ).exists(),
       ).toBe(true);
       expect(
         await Bun.file(
-          `${temporaryRoot}/mirror/registry.opentofu.org/shepherdjerred/beta/0.3.0/darwin_arm64/terraform-provider-beta_v0.3.0`,
+          `${temporaryRoot}/mirror/registry.opentofu.org/shepherdjerred/beta/0.3.0/${platform}/terraform-provider-beta_v0.3.0${suffix}`,
         ).exists(),
       ).toBe(true);
     } finally {

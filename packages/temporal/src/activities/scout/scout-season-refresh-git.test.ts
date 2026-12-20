@@ -228,12 +228,12 @@ describe("shared proposal PR reconciliation", () => {
     await expect(
       runCommand(
         [
-          "bun",
+          process.execPath,
           "-e",
           'console.error("stale info credential-shaped-secret"); process.exit(7)',
         ],
         {
-          cwd: "/tmp",
+          cwd: tmpdir(),
           redactOutput: true,
           operation: "branch-push",
         },
