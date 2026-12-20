@@ -72,6 +72,7 @@ const world = vi.hoisted(() => ({
   clashGuilds: new Set<string>(),
   renderedClash: new Array<boolean | undefined>(),
   renderDelayMs: 0,
+  stallUpload: false,
   /** When set, the observed match is in this queue instead of solo. */
   unsupportedQueue: false,
   /** Each render produces different bytes, so a second PUT is observable. */
@@ -128,7 +129,24 @@ vi.mock("#src/storage/s3-helpers.ts", () => ({
     matchId: RiotMatchId;
     assetType: string;
     body: Uint8Array;
+    abortSignal: AbortSignal;
   }) => {
+    if (world.stallUpload) {
+      return new Promise<StoredObject>((_resolve, reject) => {
+        config.abortSignal.throwIfAborted();
+        config.abortSignal.addEventListener(
+          "abort",
+          () => {
+            reject(
+              new Error("Upload cancelled", {
+                cause: config.abortSignal.reason,
+              }),
+            );
+          },
+          { once: true },
+        );
+      });
+    }
     const key = S3ObjectKeySchema.parse(
       `games/2026/09/18/${config.matchId}/${config.assetType}.png`,
     );
@@ -198,6 +216,7 @@ beforeEach(async () => {
   world.puts.length = 0;
   world.renders = 0;
   world.renderDelayMs = 0;
+  world.stallUpload = false;
   world.unsupportedQueue = false;
   world.guilds.clear();
   world.clashGuilds.clear();
@@ -413,6 +432,32 @@ describe("render receipts are keyed by kind", () => {
     ).toEqual({ outcome: "reused" });
     expect(world.renders).toBe(1);
   });
+});
+
+test("a stalled image upload releases its fence without writing a receipt", async () => {
+  const matchId = RiotMatchIdSchema.parse(nextMatch());
+  const intentKey = await seedIntent(matchId, "postmatch", "9409");
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const uploadTimeout = vi
+    .spyOn(AbortSignal, "timeout")
+    .mockImplementationOnce(() => timeout(5));
+  world.stallUpload = true;
+
+  try {
+    await expect(
+      renderNotificationArtifact({ stage: STAGE, intentKey }),
+    ).rejects.toMatchObject({ cause: { name: "TimeoutError" } });
+    expect(uploadTimeout).toHaveBeenCalledWith(20_000);
+    expect(await readNotificationArtifact(matchId, "postmatch")).toBeNull();
+  } finally {
+    uploadTimeout.mockRestore();
+    world.stallUpload = false;
+  }
+
+  await expect(
+    renderNotificationArtifact({ stage: STAGE, intentKey }),
+  ).resolves.toEqual({ outcome: "rendered" });
+  expect(world.puts).toHaveLength(1);
 });
 
 describe("concurrent renders for one match and kind", () => {

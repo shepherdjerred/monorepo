@@ -82,8 +82,8 @@ import {
  * bytes the loser overwrote, after which every delivery digest-mismatches
  * and terminates `content-unavailable`. So the read/render/PUT/receipt
  * sequence runs under `runGuardedEffect`, keyed on the artifact identity
- * `(match, kind)`: the leader renders with the PUT bounded by the fence's
- * signal and the receipt recorded before the fence releases; a follower that
+ * `(match, kind)`: the leader renders with a time-bounded PUT and records
+ * the receipt before the fence releases; a follower that
  * acquires the fence afterwards finds the receipt standing and reports
  * `reused` without rendering. The read before the fence is only the cheap
  * replay short-circuit.
@@ -98,6 +98,10 @@ import {
  * So a missing bucket fails this Activity (retryably, as the misconfiguration
  * it is) instead of reporting a render that produced nothing durable.
  */
+
+// A stalled PUT must give the single background slot back promptly so other
+// notifications can render. The Activity can retry after releasing its fence.
+const NOTIFICATION_IMAGE_UPLOAD_TIMEOUT_MS = 20_000;
 
 /**
  * Commit rendered bytes to the canonical store, under the asset name v1 uses
@@ -121,11 +125,14 @@ async function commitNotificationImage(
   fence: ScoutEffectFence,
 ): Promise<StoredObject> {
   // The render above may have taken as long as Satori takes; the put must
-  // not start on a fence this attempt no longer holds, and once started it is
-  // cancelled — retries included — the moment the fence is about to lapse.
+  // not start on a fence this attempt no longer holds. The first deadline to
+  // fire cancels the upload, including retries.
   await fence.assertHeld();
   const stored = await saveToS3({
-    abortSignal: fence.signal,
+    abortSignal: AbortSignal.any([
+      fence.signal,
+      AbortSignal.timeout(NOTIFICATION_IMAGE_UPLOAD_TIMEOUT_MS),
+    ]),
     ...(asset.keyDate === undefined ? {} : { keyDate: asset.keyDate }),
     matchId: riotMatchId,
     assetType: asset.assetType,
