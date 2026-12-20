@@ -596,7 +596,7 @@
   },
   "openai_organization_spend_limits": {
     "monthly": {
-      "threshold_amount": 25000,
+      "threshold_amount": 20000,
       "currency": "USD",
       "interval": "month"
     }
@@ -1023,7 +1023,7 @@
     },
     "llm-gateway-monthly": {
       "project_key": "llm-gateway",
-      "threshold_amount": 25000,
+      "threshold_amount": 20000,
       "currency": "USD",
       "interval": "month"
     }

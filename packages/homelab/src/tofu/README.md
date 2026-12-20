@@ -454,9 +454,9 @@ hard limits enforce the cap.
 ### Anthropic
 
 The pinned `ippontech/anthropic` provider manages workspaces, members, and
-imported API-key metadata. `anthropic/desired-state.json` records the monthly
-organization cap and the workspace caps for Hermes, developer desktop and
-`llm-gateway`, whose workspace holds the gateway's own upstream key. The
+imported API-key metadata. `anthropic/desired-state.json` records the $200 monthly
+organization cap and the lower workspace caps for Hermes and developer desktop.
+The `llm-gateway` workspace inherits the $200 organization cap. The
 spend-limit API requires Claude Console early access. While
 `anthropic_manage_spend_limits` is false, set and verify the desired amounts
 in the Claude Console before using a new workspace key. Enable the setting

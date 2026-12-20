@@ -39,11 +39,6 @@
       "workspace_key": "developer-desktop",
       "period": "monthly",
       "amount": "1000"
-    },
-    "llm-gateway-monthly": {
-      "workspace_key": "llm-gateway",
-      "period": "monthly",
-      "amount": "15000"
     }
   }
 }
