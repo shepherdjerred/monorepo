@@ -8,13 +8,13 @@ import { NOTIFICATION_PRE_SEND_BUDGET_MS } from "@scout-for-lol/temporal/activit
  * operator leaves, and the right answer for a Discord request that may have
  * posted a message before its response was lost. It is the wrong answer for
  * everything BEFORE that request: the intent read, the policy gate, the guild
- * lookup, the receipt read and the object fetch provably send nothing, and a
+ * lookup, the receipt read and attachment render send nothing, and a
  * heartbeat or start-to-close timeout during them would park a notification
  * that never left while an operator investigates a send that never happened.
  *
  * The Activity therefore answers its own pre-send failures inside a budget
  * strictly shorter than the timeouts that would otherwise answer for it. A
- * slow object store stops being an ambiguity and becomes what it is: a
+ * slow renderer or object store therefore produces a
  * definite, retryable non-send, reported while the Activity is still alive to
  * report it.
  */
@@ -30,12 +30,9 @@ export class PreSendBudgetExpiredError extends Error {
 /**
  * Run one pre-send phase under the budget, and cancel what it started.
  *
- * The signal reaches the object-store read, which genuinely aborts. The rule
- * against racing an uncancellable promise is about abandoned EFFECTS; what
- * remains here are idempotent reads — Postgres rows and one Discord channel
- * GET — which change nothing whether they finish or not. What must not happen
- * is the Activity being killed mid-preparation by a clock it does not control,
- * and the race is what guarantees it is not.
+ * The signal cancels report rendering and legacy object reads. An activity
+ * that spends its budget here can report a definite non-send before Temporal
+ * closes its send attempt.
  */
 export async function withPreSendBudget<T>(
   intentKey: string,

@@ -49,6 +49,10 @@ vi.mock("#src/temporal/notification-lane/notification-receipts.ts", () => ({
   readNotificationArtifact: stubs.readNotificationArtifact,
 }));
 vi.mock("#src/database/index.ts", () => ({ prisma: {} }));
+
+vi.mock("#src/temporal/notification-lane/notification-preparation.ts", () => ({
+  readPostmatchPreparation: () => Promise.resolve(null),
+}));
 vi.mock("#src/database/durable/receipt-repository.ts", () => ({
   recordReceipt: async (db: unknown, record: MatchProcessingReceiptRecord) => {
     receipts.record(db, record);

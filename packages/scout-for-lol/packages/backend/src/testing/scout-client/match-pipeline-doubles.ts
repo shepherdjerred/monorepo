@@ -177,7 +177,7 @@ export function setupMatchPipelineTestHarness(dbName: string, bucket: string) {
     getActiveServerIds: vi.fn(),
   }));
   vi.doMock("#src/temporal/notification-lane/notification-render.ts", () => ({
-    renderMatchNotificationArtifact: io.render,
+    renderNotificationArtifact: io.render,
   }));
 
   return { prisma, io };

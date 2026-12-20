@@ -41,6 +41,9 @@ const NOW = Date.now();
 const RENDER_RECEIPT = ReceiptKindSchema.parse(
   "v2-notification-render-postmatch",
 );
+const SILENT_RECEIPT = ReceiptKindSchema.parse(
+  "v2-notification-silent-postmatch",
+);
 
 beforeEach(async () => {
   await clearGapTables(prisma);
@@ -60,7 +63,7 @@ function owed(
 
 async function unminted(): Promise<number> {
   return await countUnmintedLivePostmatchMatches(prisma, {
-    renderReceiptKind: RENDER_RECEIPT,
+    silentReceiptKinds: [SILENT_RECEIPT, RENDER_RECEIPT],
     observedSince: new Date(NOW - 6 * HOUR_MS),
     settledBefore: new Date(NOW - 15 * MINUTE_MS),
   });
@@ -189,16 +192,17 @@ describe("countUnmintedLivePostmatchMatches", () => {
     expect(await unminted()).toBe(0);
   });
 
-  test("does not count a match the silent backfill has rendered", async () => {
-    // The backfill mints no intent on purpose; its render receipt is the only
-    // trace, and without this exclusion a remediated incident keeps paging.
-    await seedOwedMatch(prisma, owed(RiotMatchIdSchema.parse("NA1_9313")));
-    await seedReceipt(prisma, {
-      matchId: RiotMatchIdSchema.parse("NA1_9313"),
-      kind: RENDER_RECEIPT,
-    });
-    expect(await unminted()).toBe(0);
-  });
+  test.each([SILENT_RECEIPT, RENDER_RECEIPT])(
+    "does not count a match carrying the silent backfill receipt %s",
+    async (kind) => {
+      await seedOwedMatch(prisma, owed(RiotMatchIdSchema.parse("NA1_9313")));
+      await seedReceipt(prisma, {
+        matchId: RiotMatchIdSchema.parse("NA1_9313"),
+        kind,
+      });
+      expect(await unminted()).toBe(0);
+    },
+  );
 
   test.each([
     ["an ARCHIVE_ONLY match", { policy: "ARCHIVE_ONLY" }],

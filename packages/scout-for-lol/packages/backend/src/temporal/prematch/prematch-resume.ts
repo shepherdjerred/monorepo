@@ -59,6 +59,7 @@ import {
 export async function resumeArchivedPrematchContext(
   riotMatchId: RiotMatchId,
   database: ExtendedPrismaClient = prisma,
+  abortSignal?: AbortSignal,
 ): Promise<ScoutPrematchContext | null> {
   const descriptor = await storedRawArchiveDescriptor(
     database,
@@ -67,7 +68,11 @@ export async function resumeArchivedPrematchContext(
   );
   if (descriptor === null) return null;
 
-  const gameInfo = await readArchivedPrematchPayload(descriptor, riotMatchId);
+  const gameInfo = await readArchivedPrematchPayload(
+    descriptor,
+    riotMatchId,
+    abortSignal,
+  );
   return prematchContextFrom(
     gameInfo,
     await trackedAccountConfigs(database),
@@ -96,9 +101,14 @@ export async function resumeArchivedPrematchContext(
 async function readArchivedPrematchPayload(
   descriptor: ArtifactDescriptor,
   riotMatchId: RiotMatchId,
+  abortSignal?: AbortSignal,
 ): Promise<RawCurrentGameInfo> {
   try {
-    return await readArchivedPrematchSnapshot(descriptor, riotMatchId);
+    return await readArchivedPrematchSnapshot(
+      descriptor,
+      riotMatchId,
+      abortSignal,
+    );
   } catch (error) {
     if (error instanceof ArchivedObjectUnusableError) {
       throw ApplicationFailure.nonRetryable(

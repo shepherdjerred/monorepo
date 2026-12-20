@@ -284,8 +284,7 @@ export type ScoutPipelineActivities = {
     input: ScoutPipelineReconciliationInput,
   ) => Promise<ScoutReconciliationScanResult>;
 
-  // Operator backfill — render and attest one match's post-match report with
-  // no intent and no delivery, background. See `silent-postmatch-backfill.ts`.
+  // Operator backfill records a missed report as intentionally unsent.
   backfillSilentPostmatchArtifact: (
     input: ScoutMatchRef,
   ) => Promise<ScoutSilentPostmatchBackfillResult>;

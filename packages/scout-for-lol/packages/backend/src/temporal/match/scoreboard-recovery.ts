@@ -10,11 +10,10 @@ import {
   readReportScoreboard,
 } from "#src/evidence/report-scoreboard.ts";
 import { buildScoreboardReport } from "#src/league/tasks/postmatch/scoreboard-report.ts";
-import { renderMatchNotificationArtifact } from "#src/temporal/notification-lane/notification-render.ts";
 import { mintPostmatchIntents } from "#src/temporal/notification/match-intents.ts";
 import { clientEvidenceReadyAt } from "#src/evidence/source-grace.ts";
 
-/** Report-ready evidence uses the ordinary durable render/mint lane, without full-match effects. */
+/** Freeze report-ready evidence and mint ordinary intents for live delivery. */
 export async function reconcileScoreboardReport(
   matchId: RiotMatchId,
   candidates: readonly GameResult[] = [],
@@ -49,17 +48,6 @@ export async function reconcileScoreboardReport(
     where: { riotMatchId: matchId },
   });
   if (row.completedAt !== null) return true;
-  const admission = await prisma.matchEvidenceAdmission.findUniqueOrThrow({
-    where: { riotMatchId: matchId },
-  });
-  await renderMatchNotificationArtifact({
-    riotMatchId: matchId,
-    kind: "postmatch",
-    postmatchMode:
-      admission.policy === "FULL"
-        ? { kind: "live" }
-        : { kind: "historical", rankChanges: new Map() },
-  });
   const summary = await mintPostmatchIntents(prisma, {
     matchId,
     puuids: snapshot.trackedPuuids,

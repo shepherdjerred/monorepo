@@ -76,7 +76,7 @@ vi.mock("#src/temporal/match/match-archive.ts", async (original) => ({
   archiveMatchArtifacts: io.archive,
 }));
 vi.mock("#src/temporal/notification-lane/notification-render.ts", () => ({
-  renderMatchNotificationArtifact: io.render,
+  renderNotificationArtifact: io.render,
 }));
 const { reconcileMatchHistory, RIOT_NOT_FOUND_ABANDON_AFTER_MS } =
   await import("./history-recovery.ts");
@@ -130,12 +130,12 @@ async function due() {
   });
 }
 
-test("missing postgames and failed reports stay retryable without live effects", async () => {
+test("missing postgames and failed archives stay retryable without images or live effects", async () => {
   await reconcileMatchHistory();
   expect(io.render).not.toHaveBeenCalled();
   expect(await prisma.matchObservation.count()).toBe(0);
   io.available = true;
-  io.render.mockRejectedValueOnce(new Error("Report storage unavailable"));
+  io.archive.mockRejectedValueOnce(new Error("Raw match storage unavailable"));
   await due();
   await expect(reconcileMatchHistory()).rejects.toThrow("remains retryable");
   const failed = await prisma.matchEvidenceAdmission.findUniqueOrThrow({
@@ -149,11 +149,7 @@ test("missing postgames and failed reports stay retryable without live effects",
   });
   await due();
   await reconcileMatchHistory();
-  expect(io.render).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      postmatchMode: { kind: "historical", rankChanges: new Map() },
-    }),
-  );
+  expect(io.archive).toHaveBeenCalledWith({ riotMatchId: matchId });
   expect(
     await prisma.matchObservation.findUnique({
       where: { riotMatchId: matchId },
@@ -172,7 +168,7 @@ test("missing postgames and failed reports stay retryable without live effects",
   });
   await due();
   await reconcileMatchHistory();
-  expect(io.render).toHaveBeenCalledTimes(2);
+  expect(io.render).not.toHaveBeenCalled();
   expect(await prisma.matchNotificationIntent.count()).toBe(0);
 });
 

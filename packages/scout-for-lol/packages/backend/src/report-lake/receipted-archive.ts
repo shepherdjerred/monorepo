@@ -284,11 +284,12 @@ async function readArchivedPayload<T>(args: {
 export async function readArchivedPrematchSnapshot(
   descriptor: ArtifactDescriptor,
   matchId: RiotMatchId,
+  abortSignal = AbortSignal.timeout(ARCHIVE_FENCE_BUDGET.externalDeadlineMs),
 ): Promise<RawCurrentGameInfo> {
   return await readArchivedPayload({
     descriptor,
     matchId,
-    abortSignal: AbortSignal.timeout(ARCHIVE_FENCE_BUDGET.externalDeadlineMs),
+    abortSignal,
     parse: (value) => RawCurrentGameInfoSchema.safeParse(value),
     expected: "a spectator payload",
   });
@@ -353,11 +354,10 @@ async function withinFenceDeadline<T>(
   clock: FenceClock,
   run: (abortSignal: AbortSignal) => Promise<T>,
 ): Promise<T> {
-  const key = clock.key;
   const deadlineMs = fenceDeadlineFor(clock, Date.now());
   if (deadlineMs === null) {
     throw new Error(
-      `Archiving ${key} reached its external work with too little of the lock's lifetime left to do any; failing closed rather than putting on a budget the lock cannot cover`,
+      `Archiving ${clock.key} reached its external work with too little of the lock's lifetime left to do any; failing closed rather than putting on a budget the lock cannot cover`,
     );
   }
   const controller = new AbortController();
@@ -367,7 +367,7 @@ async function withinFenceDeadline<T>(
       controller.abort();
       reject(
         new Error(
-          `Archiving ${key} exceeded its ${deadlineMs.toString()}ms fence deadline; the upload was cancelled rather than left to land after the lock is released`,
+          `Archiving ${clock.key} exceeded its ${deadlineMs.toString()}ms fence deadline; the upload was cancelled rather than left to land after the lock is released`,
         ),
       );
     }, deadlineMs);

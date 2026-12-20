@@ -3,7 +3,10 @@ import type { MessageCreateOptions } from "discord.js";
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
 import { prisma } from "#src/database/index.ts";
 import { freezeNotificationMessage } from "#src/temporal/notification/notification-presentation.ts";
-import type { NotificationIntentRecord } from "#src/database/durable/intent-row.ts";
+import type {
+  MatchNotificationIntentRecord,
+  NotificationIntentRecord,
+} from "#src/database/durable/intent-row.ts";
 import { buildDuelStatusNotificationMessage } from "#src/temporal/notification/duel-status-notification.ts";
 import { buildDareStatusNotificationMessage } from "#src/temporal/notification/dare-status-notification.ts";
 import { buildProductAnnouncementMessage } from "#src/temporal/notification/product/artifacts.ts";
@@ -14,30 +17,89 @@ import {
 } from "#src/temporal/notification/notification-artifact.ts";
 import {
   buildPostmatchNotificationMessage,
+  buildPreparedPostmatchNotificationMessage,
   buildUnsupportedQueueNotificationMessage,
 } from "#src/temporal/notification/postmatch-notification.ts";
-import { buildPrematchNotificationMessage } from "#src/temporal/notification/prematch-notification.ts";
+import {
+  buildPrematchNotificationMessage,
+  buildPreparedPrematchNotificationMessage,
+} from "#src/temporal/notification/prematch-notification.ts";
+import {
+  readPostmatchPreparation,
+  readPrematchPreparation,
+} from "#src/temporal/notification-lane/notification-preparation.ts";
+
+async function buildPostmatchMessage(
+  record: MatchNotificationIntentRecord,
+  abortSignal: AbortSignal,
+  deliveryGuildId?: DiscordGuildId,
+): Promise<MessageCreateOptions> {
+  const matchId = record.matchId;
+  const prepared = await readPostmatchPreparation(matchId);
+  if (prepared?.artifact === "unsupported-queue") {
+    return buildUnsupportedQueueNotificationMessage({ evidence: prepared });
+  }
+  let message: MessageCreateOptions;
+  if (prepared === null) {
+    const attested = await readAttestedPostmatchArtifact(matchId, abortSignal);
+    if (!("image" in attested)) {
+      return buildUnsupportedQueueNotificationMessage(attested);
+    }
+    message = buildPostmatchNotificationMessage(matchId, attested);
+  } else {
+    abortSignal.throwIfAborted();
+    message = await buildPreparedPostmatchNotificationMessage(
+      matchId,
+      prepared,
+      abortSignal,
+    );
+  }
+  abortSignal.throwIfAborted();
+  return await freezeNotificationMessage(record, message, deliveryGuildId);
+}
+
+async function buildPrematchMessage(
+  record: MatchNotificationIntentRecord,
+  abortSignal: AbortSignal,
+  deliveryGuildId?: DiscordGuildId,
+): Promise<MessageCreateOptions> {
+  const matchId = record.matchId;
+  const saved = await prisma.notificationPresentation.findUnique({
+    where: { intentKey: record.intent.key },
+  });
+  const presentation =
+    saved?.guildPrematchArtifact === true
+      ? {
+          guildId: DiscordGuildIdSchema.parse(saved.serverId),
+          clashEnabled: saved.clashEnabled,
+        }
+      : undefined;
+  const prepared = await readPrematchPreparation(matchId, presentation);
+  abortSignal.throwIfAborted();
+  const message =
+    prepared === null
+      ? await buildPrematchNotificationMessage(
+          matchId,
+          await readAttestedPrematchArtifact(
+            matchId,
+            abortSignal,
+            presentation,
+          ),
+          presentation?.clashEnabled,
+          abortSignal,
+        )
+      : await buildPreparedPrematchNotificationMessage(
+          prepared.message,
+          abortSignal,
+        );
+  abortSignal.throwIfAborted();
+  return await freezeNotificationMessage(record, message, deliveryGuildId);
+}
 
 /**
- * The message this intent delivers, assembled from what the render Activity
- * attested and shaped by the intent's KIND.
- *
- * For a `postmatch` intent the message is rebuilt from the report the render
- * attested — image, content and components — with nothing read but the
- * receipt and the objects it names: no Riot payload, no rank, no flag, no
- * model. For a `prematch` intent the verified bytes become the loading screen
- * on v1's prematch payload, built from the archived spectator snapshot. In both
- * the attachment on the message IS the attested object, so the receipt's claim
- * about what was delivered stays true by construction — and a prematch intent
- * cannot be delivered as a post-match report, because its arm never reads one.
- * The kind-specific reader refuses a receipt that attests anything its kind
- * cannot deliver, and the delivery treats that refusal as terminal.
- *
- * Nothing here contacts Discord: every failure it raises is decided before the
- * send, which is what lets `notification-delivery.ts` classify them rather than
- * calling them ambiguous. The signal is the delivery's pre-send budget, so a
- * slow object store is answered by the Activity rather than by the timeout
- * that would otherwise answer for it.
+ * Render the prepared JSON into a Discord attachment in memory. Persisted
+ * image receipts still work for deliveries prepared before the migration.
+ * Both paths finish before the first Discord send or mark a definite non-send.
  */
 export async function buildAttestedMessage(
   record: NotificationIntentRecord,
@@ -68,52 +130,12 @@ export async function buildAttestedMessage(
       `Intent ${record.intent.key}: product announcement requires an occurrence subject`,
     );
   }
-  const riotMatchId = record.matchId;
   switch (record.intent.kind) {
-    // The announcement kinds have no artifact: their render attested
-    // `text-only`, and their message is built from the intent's own payload.
     case "hall-record-break":
       return buildHallRecordBreakNotificationMessage(record);
-    case "postmatch": {
-      const attested = await readAttestedPostmatchArtifact(
-        riotMatchId,
-        abortSignal,
-      );
-      // The unsupported-queue notice is a fixed text embed: no feature tip is
-      // claimed against it, so it is not frozen as a presentation.
-      return "image" in attested
-        ? await freezeNotificationMessage(
-            record,
-            buildPostmatchNotificationMessage(riotMatchId, attested),
-            deliveryGuildId,
-          )
-        : buildUnsupportedQueueNotificationMessage(attested);
-    }
-    case "prematch": {
-      const saved = await prisma.notificationPresentation.findUnique({
-        where: { intentKey: record.intent.key },
-      });
-      const presentation =
-        saved?.guildPrematchArtifact === true
-          ? {
-              guildId: DiscordGuildIdSchema.parse(saved.serverId),
-              clashEnabled: saved.clashEnabled,
-            }
-          : undefined;
-      return await freezeNotificationMessage(
-        record,
-        await buildPrematchNotificationMessage(
-          riotMatchId,
-          await readAttestedPrematchArtifact(
-            riotMatchId,
-            abortSignal,
-            presentation,
-          ),
-          record.intent.target,
-          presentation?.clashEnabled,
-        ),
-        deliveryGuildId,
-      );
-    }
+    case "postmatch":
+      return await buildPostmatchMessage(record, abortSignal, deliveryGuildId);
+    case "prematch":
+      return await buildPrematchMessage(record, abortSignal, deliveryGuildId);
   }
 }

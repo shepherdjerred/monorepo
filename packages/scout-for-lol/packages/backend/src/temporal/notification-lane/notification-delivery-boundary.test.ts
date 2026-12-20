@@ -4,6 +4,11 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { prisma } from "#src/database/index.ts";
 import type * as NotificationArtifactModule from "#src/temporal/notification/notification-artifact.ts";
+
+vi.mock("#src/temporal/notification-lane/notification-preparation.ts", () => ({
+  readPostmatchPreparation: () => Promise.resolve(null),
+  readPrematchPreparation: () => Promise.resolve(null),
+}));
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { NOTIFICATION_PRE_SEND_BUDGET_MS } from "@scout-for-lol/temporal/activity-contracts";
 import {
@@ -260,6 +265,27 @@ describe("a failure before the request could have left", () => {
     expect(result).toEqual({
       outcome: "failed",
       failure: { classification: "terminal", reason: "content-unavailable" },
+    });
+    expect(stubs.send).not.toHaveBeenCalled();
+  });
+
+  test("an Activity cancelled during message preparation never sends", async () => {
+    const cancellation = new AbortController();
+    stubs.readAttestedPostmatchArtifact.mockImplementationOnce(
+      (_matchId: string, signal: AbortSignal) => {
+        cancellation.abort();
+        expect(signal.aborted).toBe(true);
+        return Promise.resolve(attestedReport());
+      },
+    );
+
+    expect(
+      await deliverNotification(attemptRef(), {
+        abortSignal: cancellation.signal,
+      }),
+    ).toMatchObject({
+      outcome: "failed",
+      failure: { classification: "retryable", reason: "service-unavailable" },
     });
     expect(stubs.send).not.toHaveBeenCalled();
   });

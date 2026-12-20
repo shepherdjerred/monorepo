@@ -338,6 +338,7 @@ async function prepareNotificationSend(
  * unobserved send.
  */
 export type DeliverNotificationOptions = {
+  readonly abortSignal?: AbortSignal;
   /**
    * Invoked immediately before the Discord send leaves this process, once
    * every pre-send read and policy check has succeeded. The Activity wrapper
@@ -357,10 +358,17 @@ export async function deliverNotification(
     stage: input.stage,
   });
   let prepared: PreparedSend;
+  const activitySignal = options?.abortSignal;
   try {
     prepared = await withPreSendBudget(
       input.intentKey,
-      async (abortSignal) => await prepareNotificationSend(input, abortSignal),
+      async (budgetSignal) =>
+        await prepareNotificationSend(
+          input,
+          activitySignal === undefined
+            ? budgetSignal
+            : AbortSignal.any([activitySignal, budgetSignal]),
+        ),
     );
   } catch (error) {
     if (error instanceof PreSendBudgetExpiredError) {
@@ -410,6 +418,12 @@ export async function deliverNotification(
     });
   }
 
+  if (activitySignal?.aborted === true) {
+    return ScoutNotificationDeliveryResultSchema.parse({
+      outcome: "failed",
+      failure: PRE_SEND_UNAVAILABLE,
+    });
+  }
   options?.onBeforeSend?.();
   logger.info("Dispatching prepared notification to Discord", {
     intentKey: input.intentKey,

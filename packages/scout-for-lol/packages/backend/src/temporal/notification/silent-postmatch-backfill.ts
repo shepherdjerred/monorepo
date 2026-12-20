@@ -1,15 +1,17 @@
-import type { PostmatchRankChanges } from "#src/dares/lifecycle/dare-rank-capture.ts";
 import {
   getMatchPipelineState,
   type MatchPipelineState,
 } from "#src/database/durable/match-pipeline-state.ts";
+import { recordReceipt } from "#src/database/durable/receipt-repository.ts";
 import { prisma } from "#src/database/index.ts";
-import { getRecordedRankChangesForMatch } from "#src/league/model/rank-history.ts";
 import { resolvePostmatchDeliveryChannels } from "#src/league/tasks/notification-filters.ts";
 import { createLogger } from "#src/logger.ts";
+import { buildReceipt } from "#src/report-lake/durable-receipts.ts";
 import { resolveScoutObservedMatchContext } from "#src/temporal/match/match-context.ts";
-import { scoutNotificationRenderReceiptKind } from "#src/temporal/notification-lane/notification-receipts.ts";
-import { renderMatchNotificationArtifact } from "#src/temporal/notification-lane/notification-render.ts";
+import {
+  SCOUT_SILENT_POSTMATCH_RECEIPT_KIND,
+  scoutNotificationRenderReceiptKind,
+} from "#src/temporal/notification-lane/notification-receipts.ts";
 import {
   canonicalMatchTournamentCode,
   resolveQueueTypeFromGame,
@@ -29,19 +31,9 @@ const logger = createLogger("scout-v2-silent-postmatch-backfill");
 /**
  * The silent post-match backfill, one match at a time.
  *
- * Renders and attests the match's post-match report exactly as the live
- * notification lane would — the same fenced render, the same object names,
- * the same `v2-notification-render-postmatch` receipt — and does nothing
- * else. See `@scout-for-lol/temporal/silent-postmatch-backfill-v2` for why
- * the gap exists.
- *
- * ## Why this cannot announce anything
- *
- * An announcement needs an intent row or a Discord call, and this module has
- * the means to make neither: it imports no minter and no delivery, and the
- * render it calls commits bytes and a receipt and returns. A render receipt is
- * not a promise to anyone. The live lane reads it only for an intent that
- * already exists, and every match this renders for was refused if one did.
+ * Records that an operator chose to leave a missed notification unsent.
+ * The receipt closes the mint gap without generating an image, changing
+ * rank history, creating a notification intent, or calling Discord.
  *
  * ## What it refuses, before any effect
  *
@@ -52,19 +44,17 @@ const logger = createLogger("scout-v2-silent-postmatch-backfill");
  * - A match with no observation is not something this backfill can reason
  *   about; the caller named a match the pipeline never saw, and that fails
  *   non-retryably rather than being skipped quietly.
- * - A match whose render receipt stands is done.
+ * - A match whose silent backfill or historical render receipt stands is done.
  * - A match another pipeline owns is that pipeline's (the ownership guard):
- *   V2 renders only what V2 processed.
+ *   V2 repairs only what V2 processed.
  * - ARCHIVE_ONLY runs no downstream effect, and a `silent-backfill`
- *   observation mints no report intent, so a normal run renders nothing for
- *   either and neither does this.
+ *   observation mints no report intent, so neither can have a mint gap.
  * - A match whose core has not attested every phase, or whose cursors have
- *   not all advanced, is still the core's; rendering under it would race the
+ *   not all advanced, is still the core's; repairing it would race the
  *   run that owns it.
  * - A match with a postmatch intent is the live lane's to render.
- * - A match with no deliverable channel would have minted no intent, so a
- *   normal run rendered nothing for it; rendering it here would persist more
- *   than a normal run did.
+ * - A match with no deliverable channel would have minted no intent and
+ *   needs no suppression receipt.
  */
 
 const CORE_RECEIPT_KINDS = [
@@ -82,7 +72,10 @@ export function silentBackfillRefusal(
   const kinds = new Set(
     state.processing.receipts.map((receipt) => receipt.kind),
   );
-  if (kinds.has(scoutNotificationRenderReceiptKind("postmatch"))) {
+  if (
+    kinds.has(SCOUT_SILENT_POSTMATCH_RECEIPT_KIND) ||
+    kinds.has(scoutNotificationRenderReceiptKind("postmatch"))
+  ) {
     return "already-rendered";
   }
   if (state.processing.owner.kind !== "temporal-v2") return "not-v2-owned";
@@ -110,21 +103,6 @@ async function requirePipelineState(
     );
   }
   return state;
-}
-
-/**
- * The rank changes the settlement-time capture recorded for this game, for a
- * render that must not capture its own; empty for an unranked queue.
- */
-async function recordedRankChanges(
-  riotMatchId: RiotMatchId,
-  queueType: ReturnType<typeof resolveQueueTypeFromGame>,
-): Promise<PostmatchRankChanges> {
-  const ranked =
-    queueType === "solo" || queueType === "flex" || queueType === "ranked 5s";
-  return ranked
-    ? await getRecordedRankChangesForMatch(riotMatchId, queueType, prisma)
-    : new Map();
 }
 
 function skipped(
@@ -164,16 +142,26 @@ export async function backfillSilentPostmatchArtifact(
     return skipped(riotMatchId, "no-deliverable-channel");
   }
 
-  const outcome = await renderMatchNotificationArtifact({
-    riotMatchId,
-    kind: "postmatch",
-    postmatchMode: {
-      kind: "historical",
-      rankChanges: await recordedRankChanges(riotMatchId, queueType),
-    },
-  });
-  logger.info(
-    `🤫 Silent backfill ${outcome} the post-match report for ${riotMatchId}; no intent minted, nothing delivered`,
+  const receipt = await recordReceipt(
+    prisma,
+    buildReceipt({
+      matchId: riotMatchId,
+      kind: SCOUT_SILENT_POSTMATCH_RECEIPT_KIND,
+      evidence: { disposition: "leave-unsent" },
+      recordedAt: new Date(),
+    }),
   );
-  return ScoutSilentPostmatchBackfillResultSchema.parse({ outcome });
+  if (receipt.outcome === "conflict") {
+    throw ApplicationFailure.nonRetryable(
+      `Conflicting silent post-match backfill receipt for ${riotMatchId}`,
+      "DurableCommitConflict",
+    );
+  }
+  logger.info(
+    `🤫 Silent backfill ${receipt.outcome} the suppression for ${riotMatchId}`,
+  );
+  // Preserve the existing activity result vocabulary for retained workflows.
+  return ScoutSilentPostmatchBackfillResultSchema.parse({
+    outcome: receipt.outcome === "applied" ? "rendered" : "reused",
+  });
 }

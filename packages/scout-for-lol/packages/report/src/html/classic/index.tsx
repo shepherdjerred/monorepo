@@ -55,10 +55,14 @@ export async function classicMatchToImageInThread(
   });
 }
 
-export async function classicMatchToSvg(match: ClassicMatch): Promise<string> {
+export async function classicMatchToSvg(
+  match: ClassicMatch,
+  signal?: AbortSignal,
+): Promise<string> {
+  signal?.throwIfAborted();
   return isRenderWorkerThread()
     ? await classicMatchToSvgInThread(match)
-    : await runSvgRenderInWorker({ kind: "classicMatchToSvg", match });
+    : await runSvgRenderInWorker({ kind: "classicMatchToSvg", match }, signal);
 }
 
 export async function classicMatchToImage(

@@ -50,6 +50,10 @@ export const SCOUT_NOTIFICATION_RENDER_RECEIPT_KINDS = {
   ),
 } as const satisfies Record<MatchNotificationIntentKind, ReceiptKind>;
 
+export const SCOUT_SILENT_POSTMATCH_RECEIPT_KIND = ReceiptKindSchema.parse(
+  "v2-notification-silent-postmatch",
+);
+
 /**
  * The receipt kind one intent kind's artifact is attested under. A closed
  * table rather than a derived string: a kind added to the domain fails the
@@ -114,6 +118,15 @@ export const ScoutReportComponentsSchema = z.enum([
 export type ScoutNotificationRenderEvidence = z.infer<
   typeof ScoutNotificationRenderEvidenceSchema
 >;
+export const ScoutUnsupportedQueueNoticeSchema = z.strictObject({
+  artifact: z.literal("unsupported-queue"),
+  riotMatchId: RiotMatchIdSchema,
+  queueId: z.int().nonnegative(),
+  gameMode: z.string(),
+  gameType: z.string().nullable(),
+  players: z.array(z.string().min(1)).min(1),
+});
+
 export const ScoutNotificationRenderEvidenceSchema = z.discriminatedUnion(
   "artifact",
   [
@@ -138,14 +151,7 @@ export const ScoutNotificationRenderEvidenceSchema = z.discriminatedUnion(
     // notice that carries the facts the message states, so the send needs
     // nothing from the match payload and the notice is never a mislabelled
     // report.
-    z.strictObject({
-      artifact: z.literal("unsupported-queue"),
-      riotMatchId: RiotMatchIdSchema,
-      queueId: z.int().nonnegative(),
-      gameMode: z.string(),
-      gameType: z.string().nullable(),
-      players: z.array(z.string().min(1)).min(1),
-    }),
+    ScoutUnsupportedQueueNoticeSchema,
   ],
 );
 

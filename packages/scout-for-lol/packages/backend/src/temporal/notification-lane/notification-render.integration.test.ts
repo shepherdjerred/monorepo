@@ -10,19 +10,14 @@ import {
   upsertSubjectIntent,
 } from "#src/database/durable/intent-repository.ts";
 import { listReceipts } from "#src/database/durable/receipt-repository.ts";
+import type * as ReportGeneratorModule from "#src/league/tasks/postmatch/match-report-generator.ts";
 import { duelStatusAnnouncementCodec } from "#src/progression/duels/status-message.ts";
-import {
-  computeSha256Digest,
-  type StoredObject,
-} from "#src/storage/object-integrity.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { testChannelId } from "#src/testing/test-ids.ts";
-import { DiscordGuildIdSchema } from "@scout-for-lol/data";
+import { DiscordGuildIdSchema, getExampleMatch } from "@scout-for-lol/data";
 import {
-  IsoInstantSchema,
   NotificationIntentKeySchema,
   RiotMatchIdSchema,
-  S3ObjectKeySchema,
   type NotificationIntentKey,
   type RiotMatchId,
 } from "@scout-for-lol/domain/identity/brands.ts";
@@ -32,19 +27,9 @@ import {
 } from "@scout-for-lol/domain/notifications/intent.ts";
 
 /**
- * The render Activity against real receipts and locks, with the world it
- * renders from and the store it commits to stubbed.
- *
- * Two properties are pinned. Receipts are keyed by KIND: a prematch receipt
- * standing on a match never satisfies a postmatch render, and vice versa.
- * And publication is serialized per (match, kind): however many per-channel
- * children ask for one match's artifact at once, one render runs, one PUT
- * lands, the single receipt attests the bytes that are in the store, and
- * every other caller reports `reused`.
- *
- * Mutation proof for the second: run `apply` outside `runGuardedEffect` and
- * both children render — two PUTs land on one key, the second attest
- * conflicts, and the receipt describes bytes the store no longer holds.
+ * The preparation Activity against real receipts and locks. Each notification
+ * kind and guild presentation gets its own input, and concurrent callers for
+ * the same input reuse one preparation.
  */
 const testDatabase = createTestDatabase("temporal-v2-notification-render");
 Bun.env["DATABASE_URL"] = testDatabase.dbUrl;
@@ -62,21 +47,17 @@ vi.mock("#src/league/clash/access.ts", () => ({
     Promise.resolve(world.clashGuilds.has(guildId)),
 }));
 
-/** Everything a render touches outside the database, as one in-memory world. */
 const world = vi.hoisted(() => ({
-  /** The store, keyed by object key; last write wins, as S3 does. */
-  objects: new Map<string, Uint8Array>(),
-  puts: new Array<string>(),
+  put: vi.fn(() => {
+    throw new Error("Preparing a notification tried to upload an image");
+  }),
   renders: 0,
   guilds: new Map<string, string>(),
   clashGuilds: new Set<string>(),
   renderedClash: new Array<boolean | undefined>(),
   renderDelayMs: 0,
-  stallUpload: false,
   /** When set, the observed match is in this queue instead of solo. */
   unsupportedQueue: false,
-  /** Each render produces different bytes, so a second PUT is observable. */
-  nextImage: (): Uint8Array => new Uint8Array([137, 80, 78, 71, world.renders]),
 }));
 
 vi.mock("#src/temporal/match/match-context.ts", () => ({
@@ -95,80 +76,46 @@ vi.mock("#src/temporal/match/match-context.ts", () => ({
         : [],
     }),
 }));
-vi.mock("#src/league/tasks/postmatch/match-report-generator.ts", () => ({
-  generateMatchReport: async (matchData: {
-    metadata: { matchId: RiotMatchId };
-  }) => {
-    // Built with v1's own furniture, so the render's disassembly is exercised
-    // against the message shape it must survive rather than one written here.
-    const { attachReportImage } =
-      await import("#src/league/tasks/postmatch/match-report-image.ts");
-    world.renders += 1;
-    const image = world.nextImage();
-    await new Promise((done) => setTimeout(done, world.renderDelayMs));
-    const [attachment, embed] = attachReportImage(
-      image,
-      matchData.metadata.matchId,
-    );
-    return {
-      content: "someone finished a game",
-      files: [attachment],
-      embeds: [embed],
-    };
-  },
-}));
+vi.mock(
+  "#src/league/tasks/postmatch/match-report-generator.ts",
+  async (importOriginal) => ({
+    ...(await importOriginal<typeof ReportGeneratorModule>()),
+    prepareMatchReport: async () => {
+      world.renders += 1;
+      await new Promise((done) => setTimeout(done, world.renderDelayMs));
+      return {
+        model: getExampleMatch("ranked"),
+        content: "someone finished a game",
+        components: "none",
+      };
+    },
+  }),
+);
 vi.mock("#src/temporal/notification/prematch-notification.ts", () => ({
-  renderPrematchNotification: (_matchId: string, clashEnabled?: boolean) => {
+  preparePrematchNotification: (_matchId: string, clashEnabled?: boolean) => {
     world.renders += 1;
     world.renderedClash.push(clashEnabled);
-    return Promise.resolve({ artifact: "image", image: world.nextImage() });
+    return Promise.resolve({
+      kind: "text",
+      embed: {
+        title: "A game started",
+        description: "Scout found a match",
+        color: 0,
+        timestamp: "2026-09-18T00:00:00.000Z",
+        fields: [],
+      },
+    });
   },
 }));
 vi.mock("#src/storage/s3-helpers.ts", () => ({
-  saveToS3: (config: {
-    matchId: RiotMatchId;
-    assetType: string;
-    body: Uint8Array;
-    abortSignal: AbortSignal;
-  }) => {
-    if (world.stallUpload) {
-      return new Promise<StoredObject>((_resolve, reject) => {
-        config.abortSignal.throwIfAborted();
-        config.abortSignal.addEventListener(
-          "abort",
-          () => {
-            reject(
-              new Error("Upload cancelled", {
-                cause: config.abortSignal.reason,
-              }),
-            );
-          },
-          { once: true },
-        );
-      });
-    }
-    const key = S3ObjectKeySchema.parse(
-      `games/2026/09/18/${config.matchId}/${config.assetType}.png`,
-    );
-    world.objects.set(key, config.body);
-    world.puts.push(key);
-    const stored: StoredObject = {
-      key,
-      digest: computeSha256Digest(config.body),
-      bytes: config.body.byteLength,
-      contentType: "image/png",
-      capturedAt: IsoInstantSchema.parse("2026-09-18T00:00:00.000Z"),
-      url: `s3://test/${key}`,
-    };
-    return Promise.resolve(stored);
-  },
+  saveToS3: world.put,
 }));
 
 const { prisma: activityPrisma } = await import("#src/database/index.ts");
 const { renderNotificationArtifact } =
   await import("#src/temporal/notification-lane/notification-render.ts");
-const { readNotificationArtifact } =
-  await import("#src/temporal/notification-lane/notification-receipts.ts");
+const { readPostmatchPreparation } =
+  await import("#src/temporal/notification-lane/notification-preparation.ts");
 
 afterAll(async () => {
   await prisma.$disconnect();
@@ -212,11 +159,9 @@ function nextMatch(): string {
 beforeEach(async () => {
   await prisma.matchProcessingReceipt.deleteMany();
   await prisma.notificationPresentation.deleteMany();
-  world.objects.clear();
-  world.puts.length = 0;
+  world.put.mockClear();
   world.renders = 0;
   world.renderDelayMs = 0;
-  world.stallUpload = false;
   world.unsupportedQueue = false;
   world.guilds.clear();
   world.clashGuilds.clear();
@@ -230,7 +175,7 @@ async function expectStatusWithoutMatchRender(
     { outcome: "rendered" },
   );
   expect(world.renders).toBe(0);
-  expect(world.puts).toHaveLength(0);
+  expect(world.put).not.toHaveBeenCalled();
   expect(await prisma.matchProcessingReceipt.count()).toBe(0);
 }
 
@@ -255,8 +200,7 @@ describe("render receipts are keyed by kind", () => {
     await renderNotificationArtifact({ stage: STAGE, intentKey: first });
     await renderNotificationArtifact({ stage: STAGE, intentKey: second });
     expect(world.renderedClash).toEqual([true, false]);
-    expect(world.puts).toHaveLength(2);
-    expect(new Set(world.puts).size).toBe(2);
+    expect(world.put).not.toHaveBeenCalled();
     const receipts = await listReceipts(prisma, {
       matchId: RiotMatchIdSchema.parse(matchId),
     });
@@ -349,10 +293,7 @@ describe("render receipts are keyed by kind", () => {
       await renderNotificationArtifact({ stage: STAGE, intentKey: prematch }),
     ).toEqual({ outcome: "rendered" });
     expect(
-      await readNotificationArtifact(
-        RiotMatchIdSchema.parse(matchId),
-        "postmatch",
-      ),
+      await readPostmatchPreparation(RiotMatchIdSchema.parse(matchId)),
     ).toBeNull();
 
     expect(
@@ -367,8 +308,8 @@ describe("render receipts are keyed by kind", () => {
       matchId: RiotMatchIdSchema.parse(matchId),
     });
     expect(receipts.map((record) => record.receipt.kind).sort()).toEqual([
-      "v2-notification-render-postmatch",
-      "v2-notification-render-prematch",
+      "v2-notification-prepare-postmatch",
+      "v2-notification-prepare-prematch",
     ]);
   });
 
@@ -402,8 +343,8 @@ describe("render receipts are keyed by kind", () => {
     ).toEqual({ outcome: "rendered" });
 
     expect(world.renders).toBe(0);
-    expect(world.puts).toHaveLength(0);
-    expect(await readNotificationArtifact(matchId, "postmatch")).toEqual({
+    expect(world.put).not.toHaveBeenCalled();
+    expect(await readPostmatchPreparation(matchId)).toEqual({
       artifact: "unsupported-queue",
       riotMatchId: matchId,
       queueId: 9999,
@@ -434,39 +375,8 @@ describe("render receipts are keyed by kind", () => {
   });
 });
 
-test("a stalled image upload releases its fence without writing a receipt", async () => {
-  const matchId = RiotMatchIdSchema.parse(nextMatch());
-  const intentKey = await seedIntent(matchId, "postmatch", "9409");
-  const timeout = AbortSignal.timeout.bind(AbortSignal);
-  const uploadTimeout = vi
-    .spyOn(AbortSignal, "timeout")
-    .mockImplementationOnce(() => timeout(5));
-  world.stallUpload = true;
-
-  try {
-    await expect(
-      renderNotificationArtifact({ stage: STAGE, intentKey }),
-    ).rejects.toMatchObject({ cause: { name: "TimeoutError" } });
-    expect(uploadTimeout).toHaveBeenCalledWith(20_000);
-    expect(await readNotificationArtifact(matchId, "postmatch")).toBeNull();
-  } finally {
-    uploadTimeout.mockRestore();
-    world.stallUpload = false;
-  }
-
-  await expect(
-    renderNotificationArtifact({ stage: STAGE, intentKey }),
-  ).resolves.toEqual({ outcome: "rendered" });
-  expect(world.puts).toHaveLength(1);
-});
-
-describe("concurrent renders for one match and kind", () => {
-  test("one render, one PUT, one receipt attesting the bytes in the store", async () => {
-    // Two per-channel children arrive together and both read "no receipt".
-    // The fence makes the second wait; when it acquires, the receipt is
-    // standing and it reuses without rendering. Without the fence both
-    // render, both PUT the same key, and the receipt describes the loser's
-    // overwritten bytes.
+describe("concurrent preparation for one match and kind", () => {
+  test("freezes one JSON model without uploading an image", async () => {
     const matchId = nextMatch();
     const a = await seedIntent(
       RiotMatchIdSchema.parse(matchId),
@@ -485,24 +395,19 @@ describe("concurrent renders for one match and kind", () => {
       renderNotificationArtifact({ stage: STAGE, intentKey: b }),
     ]);
 
-    expect(world.puts).toHaveLength(1);
+    expect(world.put).not.toHaveBeenCalled();
     expect(world.renders).toBe(1);
     expect([first, second].map((result) => result.outcome).sort()).toEqual([
       "rendered",
       "reused",
     ]);
-    const evidence = await readNotificationArtifact(
-      RiotMatchIdSchema.parse(matchId),
-      "postmatch",
-    );
-    if (evidence?.artifact !== "report") {
-      throw new Error("the render must have attested a report");
-    }
-    const stored = world.objects.get(evidence.image.objectKey);
-    expect(stored).toBeDefined();
-    expect(computeSha256Digest(stored ?? new Uint8Array())).toBe(
-      evidence.image.digest,
-    );
+    expect(
+      await readPostmatchPreparation(RiotMatchIdSchema.parse(matchId)),
+    ).toMatchObject({
+      artifact: "postmatch",
+      model: { queueType: "solo" },
+      content: "someone finished a game",
+    });
     const receipts = await listReceipts(prisma, {
       matchId: RiotMatchIdSchema.parse(matchId),
     });

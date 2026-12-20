@@ -12,6 +12,10 @@ import {
   buildPrematchPayload,
 } from "#src/league/tasks/prematch/prematch-notification.ts";
 import type { ScoutAttestedPrematchArtifact } from "#src/temporal/notification/notification-artifact.ts";
+import {
+  PrematchFallbackEmbedSchema,
+  type PrematchPreparation,
+} from "#src/temporal/notification-lane/notification-preparation.ts";
 import type { ScoutPrematchContext } from "#src/temporal/prematch/prematch-context.ts";
 import { resumeArchivedPrematchContext } from "#src/temporal/prematch/prematch-resume.ts";
 import {
@@ -19,20 +23,20 @@ import {
   type LoadingScreenData,
 } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
-import type { NotificationTarget } from "@scout-for-lol/domain/notifications/intent.ts";
 import { loadingScreenToImage } from "@scout-for-lol/report";
 import type { MessageCreateOptions } from "discord.js";
 import { AttachmentBuilder, EmbedBuilder } from "discord.js";
 
-export type ScoutPrematchRender =
-  | { readonly artifact: "image"; readonly image: Uint8Array }
-  | { readonly artifact: "none"; readonly reason: "unsupported-queue" };
-
 /** The snapshot this intent announces, or a broken contract. */
 export async function requireArchivedPrematchContext(
   riotMatchId: RiotMatchId,
+  abortSignal?: AbortSignal,
 ): Promise<ScoutPrematchContext> {
-  const context = await resumeArchivedPrematchContext(riotMatchId);
+  const context = await resumeArchivedPrematchContext(
+    riotMatchId,
+    undefined,
+    abortSignal,
+  );
   if (context === null) {
     throw new Error(
       `A prematch intent names ${riotMatchId} but no prematch snapshot was ever archived for it, so there is nothing to announce`,
@@ -106,23 +110,33 @@ export async function resolvePrematchContentBase(
     : "";
 }
 
-export async function renderPrematchNotification(
+export async function preparePrematchNotification(
   riotMatchId: RiotMatchId,
   clashEnabled?: boolean,
-): Promise<ScoutPrematchRender> {
+): Promise<PrematchPreparation["message"]> {
   const context = await requireArchivedPrematchContext(riotMatchId);
-  let image: Uint8Array;
+  let data: LoadingScreenData;
   try {
-    image = await loadingScreenToImage(
-      await buildPrematchLoadingScreenData(context, clashEnabled),
-    );
+    data = await buildPrematchLoadingScreenData(context, clashEnabled);
   } catch (error) {
     if (error instanceof UnsupportedLoadingScreenQueueError) {
-      return { artifact: "none", reason: "unsupported-queue" };
+      return {
+        kind: "text",
+        embed: PrematchFallbackEmbedSchema.parse(
+          buildFallbackPrematchEmbed(
+            context.gameInfo,
+            context.trackedPlayers,
+          ).toJSON(),
+        ),
+      };
     }
     throw error;
   }
-  return { artifact: "image", image };
+  return {
+    kind: "loading-screen",
+    data,
+    content: await prematchBaseContent(context, clashEnabled),
+  };
 }
 
 function loadingScreenAttachment(
@@ -136,13 +150,29 @@ function loadingScreenAttachment(
   ];
 }
 
+export async function buildPreparedPrematchNotificationMessage(
+  prepared: PrematchPreparation["message"],
+  abortSignal: AbortSignal,
+): Promise<MessageCreateOptions> {
+  if (prepared.kind === "text") return { embeds: [prepared.embed] };
+  const image = await loadingScreenToImage(prepared.data, abortSignal);
+  const [attachment, embed] = loadingScreenAttachment(
+    prepared.data.gameId.toString(),
+    image,
+  );
+  return { content: prepared.content, files: [attachment], embeds: [embed] };
+}
+
 export async function buildPrematchNotificationMessage(
   riotMatchId: RiotMatchId,
-  artifact: ScoutAttestedPrematchArtifact,
-  _target: NotificationTarget,
+  artifact: { artifact: "image"; bytes: Uint8Array } | { artifact: "none" },
   clashEnabled?: boolean,
+  abortSignal?: AbortSignal,
 ): Promise<MessageCreateOptions> {
-  const context = await requireArchivedPrematchContext(riotMatchId);
+  const context = await requireArchivedPrematchContext(
+    riotMatchId,
+    abortSignal,
+  );
   const gameInfo = context.gameInfo;
   const [attachment, embed] =
     artifact.artifact === "image"

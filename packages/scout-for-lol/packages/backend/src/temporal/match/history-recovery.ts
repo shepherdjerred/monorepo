@@ -9,7 +9,6 @@ import {
   archiveMatchArtifacts,
   commitMatchObservation,
 } from "./match-archive.ts";
-import { renderMatchNotificationArtifact } from "#src/temporal/notification-lane/notification-render.ts";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { reconcileScoreboardReport } from "./scoreboard-recovery.ts";
 import type { ArtifactResolution } from "@scout-for-lol/domain/artifacts/resolution.ts";
@@ -88,10 +87,10 @@ function matchAbandonment(
 }
 
 /**
- * The timeline must be the only open work: a FULL row's report belongs to
- * live processing, a HISTORY_ONLY row's to this loop. Arena skips Riot's
+ * The timeline must be the only open work. Live processing handles FULL
+ * reports, and this loop settles HISTORY_ONLY rows. Arena skips Riot's
  * timeline read (`isArenaQueueOrMode`), so once client evidence is also absent
- * and the report is settled, abandon immediately rather than retrying forever;
+ * and recovery is otherwise settled, abandon immediately rather than retrying forever;
  * later client `post_game` evidence still reopens the row.
  */
 function timelineAbandonment(
@@ -190,26 +189,6 @@ function timelineOutcome(
           clock,
         )),
   };
-}
-
-async function ensureHistoryReport(
-  matchId: RiotMatchId,
-  policy: string,
-  complete: boolean,
-  context: Awaited<ReturnType<typeof resolveScoutObservedMatchContext>>,
-): Promise<boolean> {
-  if (policy !== "HISTORY_ONLY") return complete;
-  // A history record is a game nothing witnessed end: it is recorded for
-  // history and queries, and gets no report of its own.
-  if (matchCoverageOf(context.matchData.metadata) === "history") return true;
-  if (context.trackedPlayers.length === 0) return false;
-  if (!complete)
-    await renderMatchNotificationArtifact({
-      riotMatchId: matchId,
-      kind: "postmatch",
-      postmatchMode: { kind: "historical", rankChanges: new Map() },
-    });
-  return true;
 }
 
 async function recoverReportOnly(
@@ -330,12 +309,10 @@ export async function reconcileMatchHistory(now = new Date()): Promise<number> {
       }
       const context = await resolveScoutObservedMatchContext(matchId);
       const timeline = await historyTimeline(matchId, context);
-      const reportComplete = await ensureHistoryReport(
-        matchId,
-        admission.policy,
-        admission.historyReportComplete,
-        context,
-      );
+      // For history-only matches, the archive and observation above settle
+      // the report side of recovery. Store images only as Discord attachments.
+      const reportComplete =
+        admission.policy === "HISTORY_ONLY" || admission.historyReportComplete;
       await prisma.matchEvidenceAdmission.updateMany({
         where: { riotMatchId: matchId, recoveryClaimId: claimId },
         data: {

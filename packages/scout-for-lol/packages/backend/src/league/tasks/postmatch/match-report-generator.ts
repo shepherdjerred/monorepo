@@ -29,15 +29,14 @@ import {
   type CanonicalMatch,
   resolveQueueTypeFromGame,
   type GameClassification,
+  type ArenaMatch,
+  type ClassicMatch,
+  type CompletedMatch,
   type RiotMatchId,
   canonicalMatchTournamentCode,
 } from "@scout-for-lol/data/index.ts";
 import { setItemMissHandler } from "@scout-for-lol/report";
-import type {
-  AttachmentBuilder,
-  EmbedBuilder,
-  MessageCreateOptions,
-} from "discord.js";
+import type { MessageCreateOptions } from "discord.js";
 import { z } from "zod";
 import { buildClassicMatch } from "./match-report-classic.ts";
 import { inlineMatchLink } from "./match-report-components.ts";
@@ -91,12 +90,23 @@ export function formatGameCompletionMessage(
   return `${allButLast}, and ${lastAlias} finished ${article} ${queueName} game`;
 }
 
-async function processClassicMatch(
+export type MatchReportImageModel = ArenaMatch | ClassicMatch | CompletedMatch;
+
+export type PreparedMatchReportImage = {
+  readonly model: MatchReportImageModel;
+  readonly content: string;
+  readonly components: "inline-match-link" | "none";
+};
+
+type PreparedMatchReportNotice = {
+  readonly notice: MessageCreateOptions;
+};
+
+function prepareClassicMatch(
   matchData: CanonicalMatch,
   matchId: RiotMatchId,
   playersInMatch: PlayerConfigEntry[],
-  prerenderedImage: Uint8Array | undefined,
-): Promise<MessageCreateOptions | undefined> {
+): PreparedMatchReportImage | undefined {
   logger.info(`[generateMatchReport] 🕰️ Processing as League Classic match`);
   const classicMatch = buildClassicMatch(matchData, playersInMatch);
   if (classicMatch === undefined) {
@@ -105,34 +115,13 @@ async function processClassicMatch(
     );
     return undefined;
   }
-  let attachment: AttachmentBuilder;
-  let embed: EmbedBuilder;
-  try {
-    [attachment, embed] = await createMatchImage(
-      classicMatch,
-      matchId,
-      prerenderedImage,
-    );
-  } catch (error) {
-    classicAssetResolutionFailuresTotal.inc({
-      phase: "postmatch",
-      reason: "asset",
-    });
-    logger.error("Classic postmatch report asset rendering failed", error, {
-      championIds: [...classicMatch.teams.blue, ...classicMatch.teams.red].map(
-        (champion) => champion.championId,
-      ),
-      matchId,
-    });
-    throw error;
-  }
   return {
+    model: classicMatch,
     content: `${formatGameCompletionMessage(
       classicMatch.players.map((player) => player.playerConfig.alias),
       classicMatch.queueType,
     )}\n\n${inlineMatchLink(matchId)}`,
-    files: [attachment],
-    embeds: [embed],
+    components: "inline-match-link",
   };
 }
 
@@ -144,13 +133,12 @@ type ArenaMatchContext = {
   matchData: CanonicalMatch;
   matchId: RiotMatchId;
   playersInMatch: PlayerConfigEntry[];
-  prerenderedImage: Uint8Array | undefined;
 };
 
-async function processArenaMatch(
+function prepareArenaMatch(
   ctx: ArenaMatchContext,
-): Promise<MessageCreateOptions | undefined> {
-  const { players, matchData, matchId, playersInMatch, prerenderedImage } = ctx;
+): PreparedMatchReportImage | undefined {
+  const { players, matchData, matchId, playersInMatch } = ctx;
   logger.info(`[generateMatchReport] 🎯 Processing as arena match`);
   const arenaMatch = toArenaMatch(players, matchData);
 
@@ -160,13 +148,6 @@ async function processArenaMatch(
     );
     return undefined;
   }
-
-  // Create Discord message for arena
-  const [attachment, embed] = await createMatchImage(
-    arenaMatch,
-    matchId,
-    prerenderedImage,
-  );
 
   // Generate completion message
   const playerAliases = playersInMatch.map((p) => p.alias);
@@ -179,9 +160,9 @@ async function processArenaMatch(
   // (isExploreMatchSnapshotSupported), so a link here would open
   // "Match unavailable".
   return {
+    model: arenaMatch,
     content: completionMessage,
-    files: [attachment],
-    embeds: [embed],
+    components: "none",
   };
 }
 
@@ -191,7 +172,6 @@ type StandardMatchContext = {
   matchId: RiotMatchId;
   playersInMatch: PlayerConfigEntry[];
   prefetchedRankChanges?: PostmatchRankChanges | undefined;
-  prerenderedImage?: Uint8Array | undefined;
 };
 
 /**
@@ -217,17 +197,11 @@ function unsupportedQueueMessage(
 /**
  * Process standard match and generate Discord message
  */
-async function processStandardMatch(
+async function prepareStandardMatch(
   ctx: StandardMatchContext,
-): Promise<MessageCreateOptions | undefined> {
-  const {
-    players,
-    matchData,
-    matchId,
-    playersInMatch,
-    prefetchedRankChanges,
-    prerenderedImage,
-  } = ctx;
+): Promise<PreparedMatchReportImage | PreparedMatchReportNotice | undefined> {
+  const { players, matchData, matchId, playersInMatch, prefetchedRankChanges } =
+    ctx;
   logger.info(`[generateMatchReport] ⚔️  Processing as standard match`);
   // Process match for all tracked players
   if (players.length === 0) {
@@ -241,7 +215,9 @@ async function processStandardMatch(
     tournamentCode: canonicalMatchTournamentCode(matchData),
   });
   if (classification.kind === "unknown") {
-    return unsupportedQueueMessage(matchId, playersInMatch, classification);
+    return {
+      notice: unsupportedQueueMessage(matchId, playersInMatch, classification),
+    };
   }
   const queueType = classification.queue;
   const queue =
@@ -297,16 +273,6 @@ async function processStandardMatch(
     return undefined;
   }
 
-  // Create Discord message
-  const [matchReportAttachment, matchReportEmbed] = await createMatchImage(
-    completedMatch,
-    matchId,
-    prerenderedImage,
-  );
-
-  // Build files array - start with match report image
-  const files = [matchReportAttachment];
-
   // Generate completion message
   const playerAliases = playersInMatch.map((p) => p.alias);
   const queueTypeForMessage = queueType;
@@ -316,9 +282,9 @@ async function processStandardMatch(
   );
 
   return {
-    files: files,
-    embeds: [matchReportEmbed],
+    model: completedMatch,
     content: `${completionMessage}\n\n${inlineMatchLink(matchId)}`,
+    components: "inline-match-link",
   };
 }
 
@@ -336,34 +302,34 @@ export type GenerateMatchReportOptions = {
 };
 
 export type GenerateMatchReportDependencies = {
-  processClassicMatch: typeof processClassicMatch;
+  prepareClassicMatch: typeof prepareClassicMatch;
   getPlayer: typeof getPlayer;
-  processArenaMatch: typeof processArenaMatch;
-  processStandardMatch: typeof processStandardMatch;
+  prepareArenaMatch: typeof prepareArenaMatch;
+  prepareStandardMatch: typeof prepareStandardMatch;
 };
 
 const defaultGenerateMatchReportDependencies: GenerateMatchReportDependencies =
   {
-    processClassicMatch,
+    prepareClassicMatch,
     getPlayer,
-    processArenaMatch,
-    processStandardMatch,
+    prepareArenaMatch,
+    prepareStandardMatch,
   };
 
 /**
- * Generate a match report message for Discord
+ * Prepare the render model and message furniture for a Discord match report.
  *
  * @param matchData - The match data from Riot API
  * @param trackedPlayers - List of player configs to include in the match (should be in the match)
  * @param options - Options including target guild IDs for feature flag checks
- * @returns MessageCreateOptions ready to send to Discord, or undefined if no tracked players found
+ * @returns Prepared report model, a text-only notice, or undefined if no tracked players were found
  */
-export async function generateMatchReport(
+export async function prepareMatchReport(
   matchData: CanonicalMatch,
   trackedPlayers: PlayerConfigEntry[],
   options: GenerateMatchReportOptions,
   dependencies: GenerateMatchReportDependencies = defaultGenerateMatchReportDependencies,
-): Promise<MessageCreateOptions | undefined> {
+): Promise<PreparedMatchReportImage | PreparedMatchReportNotice | undefined> {
   const matchId = matchData.metadata.matchId;
   logger.info(
     `[generateMatchReport] 🎮 Generating report for match ${matchId}`,
@@ -403,17 +369,11 @@ export async function generateMatchReport(
       isClassicQueueType(queueType) &&
       isClassicAssetMode(matchData.info.queueId, matchData.info.gameMode)
     ) {
-      const result = await dependencies.processClassicMatch(
+      return dependencies.prepareClassicMatch(
         matchData,
         matchId,
         playersInMatch,
-        options.prerenderedImage,
       );
-      if (result === undefined) {
-        return undefined;
-      }
-      reportsGeneratedTotal.inc({ queue_type: z.string().parse(queueType) });
-      return result;
     }
 
     // Get full player data with ranks
@@ -426,18 +386,14 @@ export async function generateMatchReport(
       ));
 
     // Process match based on queue type
-    const result = isArenaQueueOrMode(
-      matchData.info.queueId,
-      matchData.info.gameMode,
-    )
-      ? await dependencies.processArenaMatch({
+    return isArenaQueueOrMode(matchData.info.queueId, matchData.info.gameMode)
+      ? dependencies.prepareArenaMatch({
           players,
           matchData,
           matchId,
           playersInMatch,
-          prerenderedImage: options.prerenderedImage,
         })
-      : await dependencies.processStandardMatch({
+      : await dependencies.prepareStandardMatch({
           players,
           matchData,
           matchId,
@@ -445,23 +401,7 @@ export async function generateMatchReport(
           ...(options.prefetchedRankChanges === undefined
             ? {}
             : { prefetchedRankChanges: options.prefetchedRankChanges }),
-          prerenderedImage: options.prerenderedImage,
         });
-
-    if (result === undefined) {
-      return undefined;
-    }
-
-    const generatedQueueType =
-      resolveQueueTypeFromGame(
-        matchData.info.queueId,
-        matchData.info.gameMode,
-        matchData.info.gameType,
-        canonicalMatchTournamentCode(matchData),
-      ) ?? "unknown";
-    reportsGeneratedTotal.inc({ queue_type: generatedQueueType });
-
-    return result;
   } catch (error) {
     const queueType =
       resolveQueueTypeFromGame(
@@ -474,4 +414,62 @@ export async function generateMatchReport(
     logErrorDetails(error, matchId, matchData, trackedPlayers);
     throw error;
   }
+}
+
+/** Turn a prepared report into an in-memory Discord attachment. */
+export async function attachPreparedMatchReport(
+  prepared: Pick<PreparedMatchReportImage, "model" | "content">,
+  matchId: RiotMatchId,
+  prerenderedImage?: Uint8Array,
+  abortSignal?: AbortSignal,
+): Promise<MessageCreateOptions> {
+  const { model, content } = prepared;
+  const queueType = model.queueType ?? "unknown";
+  try {
+    const [attachment, embed] = await createMatchImage(
+      model,
+      matchId,
+      prerenderedImage,
+      abortSignal,
+    );
+    reportsGeneratedTotal.inc({ queue_type: queueType });
+    return { content, files: [attachment], embeds: [embed] };
+  } catch (error) {
+    if ("mapName" in model) {
+      classicAssetResolutionFailuresTotal.inc({
+        phase: "postmatch",
+        reason: "asset",
+      });
+      logger.error("Classic postmatch report asset rendering failed", error, {
+        championIds: [...model.teams.blue, ...model.teams.red].map(
+          (champion) => champion.championId,
+        ),
+        matchId,
+      });
+    }
+    reportsFailedTotal.inc({ queue_type: queueType });
+    throw error;
+  }
+}
+
+/** Build a report for callers that prepare and attach in the same process. */
+export async function generateMatchReport(
+  matchData: CanonicalMatch,
+  trackedPlayers: PlayerConfigEntry[],
+  options: GenerateMatchReportOptions,
+  dependencies: GenerateMatchReportDependencies = defaultGenerateMatchReportDependencies,
+): Promise<MessageCreateOptions | undefined> {
+  const prepared = await prepareMatchReport(
+    matchData,
+    trackedPlayers,
+    options,
+    dependencies,
+  );
+  if (prepared === undefined) return undefined;
+  if ("notice" in prepared) return prepared.notice;
+  return await attachPreparedMatchReport(
+    prepared,
+    matchData.metadata.matchId,
+    options.prerenderedImage,
+  );
 }

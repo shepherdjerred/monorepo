@@ -82,10 +82,17 @@ vi.mock("#src/discord/utils/channel.ts", () => ({
   fetchChannelForDelivery: stubs.fetchChannelForDelivery,
 }));
 vi.mock("#src/temporal/notification/prematch-notification.ts", () => ({
-  renderPrematchNotification: async () => ({
-    artifact: "none",
-    reason: "unsupported-queue",
-  }),
+  preparePrematchNotification: () =>
+    Promise.resolve({
+      kind: "text",
+      embed: {
+        title: "A game started",
+        description: "Scout found a match",
+        color: 0,
+        timestamp: "2026-09-18T00:00:00.000Z",
+        fields: [],
+      },
+    }),
 }));
 vi.mock("#src/discord/client.ts", () => ({ client: {} }));
 vi.mock("#src/league/discord/channel.ts", async (importOriginal) => ({

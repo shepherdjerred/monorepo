@@ -153,25 +153,35 @@ export async function svgToPngInThread(
 export async function matchToSvg(
   match: CompletedMatch,
   options: MatchRenderOptions = {},
+  signal?: AbortSignal,
 ): Promise<string> {
+  signal?.throwIfAborted();
   return isRenderWorkerThread()
     ? await matchToSvgInThread(match, options)
-    : await runSvgRenderInWorker({
-        kind: "matchToSvg",
-        match,
-        options,
-      });
+    : await runSvgRenderInWorker(
+        {
+          kind: "matchToSvg",
+          match,
+          options,
+        },
+        signal,
+      );
 }
 
 export async function svgToPng(
   svg: string,
   options: RenderSvgToPngOptions = {},
+  signal?: AbortSignal,
 ): Promise<Buffer> {
+  signal?.throwIfAborted();
   return isRenderWorkerThread()
     ? await svgToPngInThread(svg, options)
-    : await runPngRenderInWorker({
-        kind: "svgToPng",
-        svg,
-        options,
-      });
+    : await runPngRenderInWorker(
+        {
+          kind: "svgToPng",
+          svg,
+          options,
+        },
+        signal,
+      );
 }

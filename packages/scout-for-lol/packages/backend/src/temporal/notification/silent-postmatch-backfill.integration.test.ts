@@ -1,12 +1,9 @@
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { PlayerConfigEntrySchema, RawMatchSchema } from "@scout-for-lol/data";
-import type * as GeneratorModule from "#src/league/tasks/postmatch/match-report-generator.ts";
-import type * as ImageModule from "#src/league/tasks/postmatch/match-report-image.ts";
+import { RawMatchSchema } from "@scout-for-lol/data";
 import {
   IsoInstantSchema,
   NotificationIntentKeySchema,
   RiotMatchIdSchema,
-  S3ObjectKeySchema,
   type RiotMatchId,
 } from "@scout-for-lol/domain/identity/brands.ts";
 import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
@@ -18,30 +15,15 @@ import {
   scoutMatchStageEvidenceCodec,
 } from "@scout-for-lol/temporal/match-receipts";
 import {
-  type StoredObject,
-  computeSha256Digest,
-} from "#src/storage/object-integrity.ts";
-import {
   createTestDatabase,
   testDatabaseModule,
 } from "#src/testing/test-database.ts";
 import { testChannelId, testGuildId } from "#src/testing/test-ids.ts";
 
 /**
- * The silent post-match backfill against real receipts, intents and rank
- * history, with the world it renders from and the store it commits to
- * stubbed — and every Discord send point wired to fail the test if touched.
- *
- * Pinned: a backfilled match gets the report object and the render receipt a
- * normal run commits, and NO intent, NO send, and no
- * rewrite of the rank history its settlement captured. A rerun commits
- * nothing twice. Each refusal leaves the store and the receipts untouched.
- *
- * Mutation proof for the silence: add
- * `await mintPostmatchNotificationIntents({ riotMatchId })` (from
- * `match-effects.ts`) before the render in `backfillSilentPostmatchArtifact`
- * — the normal run's step this backfill deliberately leaves out — and
- * "renders and attests" fails on the intent count.
+ * The silent post-match backfill writes one suppression receipt without
+ * changing rank history, storing an image, creating an intent or contacting
+ * Discord. Each refusal leaves the receipts and intents untouched.
  */
 const { prisma } = createTestDatabase("scout-v2-silent-postmatch-backfill");
 
@@ -51,27 +33,19 @@ const RIFT = RawMatchSchema.parse(
   ).json(),
 );
 const PUUID = LeaguePuuidSchema.parse(RIFT.info.participants[0]?.puuid);
-const TRACKED_PLAYER = PlayerConfigEntrySchema.parse({
-  alias: "Backfilled",
-  league: { leagueAccount: { puuid: PUUID, region: "AMERICA_NORTH" } },
-});
 const GAME_CREATION = Date.parse("2026-09-23T04:00:00.000Z");
 
 const world = vi.hoisted(() => ({
-  puts: new Array<{ key: string; keyDate: Date | undefined }>(),
-  renderOptions: new Array<Record<string, unknown>>(),
   deliverable: 1,
-  discordCalls: new Array<string>(),
+  unexpectedCalls: new Array<string>(),
 }));
 
 vi.mock("#src/database/index.ts", async () => await testDatabaseModule(prisma));
 
-// Every place a message can leave for Discord. Reaching any of them from the
-// backfill is the bug this file exists to catch, so each records and throws.
 function forbidden(name: string): () => never {
   return () => {
-    world.discordCalls.push(name);
-    throw new Error(`The silent backfill reached Discord through ${name}`);
+    world.unexpectedCalls.push(name);
+    throw new Error(`The silent backfill called ${name}`);
   };
 }
 vi.mock("#src/league/discord/channel.ts", () => ({
@@ -87,8 +61,6 @@ vi.mock("#src/discord/utils/channel.ts", () => ({
   asTextChannel: forbidden("discord/utils/channel.asTextChannel"),
 }));
 
-// A real Flex match, so v1's own generator runs end to end with only its
-// expensive leaves stubbed.
 vi.mock("#src/temporal/match/match-context.ts", () => ({
   resolveScoutObservedMatchContext: (riotMatchId: RiotMatchId) =>
     Promise.resolve({
@@ -101,33 +73,11 @@ vi.mock("#src/temporal/match/match-context.ts", () => ({
       },
       matchDataSource: "RIOT",
       observedPuuids: [PUUID],
-      trackedPlayers: [TRACKED_PLAYER],
     }),
 }));
-vi.mock("#src/league/model/player.ts", () => ({
-  getPlayer: (config: unknown) =>
-    Promise.resolve({
-      config,
-      ranks: { solo: undefined, flex: undefined, ranked5s: undefined },
-    }),
+vi.mock("#src/temporal/notification-lane/notification-render.ts", () => ({
+  renderNotificationArtifact: forbidden("renderNotificationArtifact"),
 }));
-vi.mock(
-  "#src/league/tasks/postmatch/match-report-image.ts",
-  async (importActual) => {
-    const actual: typeof ImageModule = await importActual();
-    return {
-      ...actual,
-      // The Satori pass, replaced by fixed bytes through v1's own furniture.
-      createMatchImage: (_match: unknown, matchId: RiotMatchId) =>
-        Promise.resolve(
-          actual.attachReportImage(
-            new Uint8Array([137, 80, 78, 71, 7]),
-            matchId,
-          ),
-        ),
-    };
-  },
-);
 vi.mock("#src/league/tasks/notification-filters.ts", () => ({
   resolvePostmatchDeliveryChannels: () =>
     Promise.resolve({
@@ -143,43 +93,8 @@ vi.mock("#src/league/tasks/notification-filters.ts", () => ({
       guildIds: [testGuildId("5")],
     }),
 }));
-vi.mock(
-  "#src/league/tasks/postmatch/match-report-generator.ts",
-  async (importActual) => {
-    const actual: typeof GeneratorModule = await importActual();
-    return {
-      ...actual,
-      // v1's real generator, with the options it was handed recorded.
-      generateMatchReport: async (
-        ...args: Parameters<typeof actual.generateMatchReport>
-      ) => {
-        world.renderOptions.push({ ...args[2] });
-        return await actual.generateMatchReport(...args);
-      },
-    };
-  },
-);
 vi.mock("#src/storage/s3-helpers.ts", () => ({
-  saveToS3: (config: {
-    matchId: RiotMatchId;
-    assetType: string;
-    body: Uint8Array;
-    keyDate?: Date;
-  }) => {
-    const key = S3ObjectKeySchema.parse(
-      `games/2026/09/22/${config.matchId}/${config.assetType}.png`,
-    );
-    world.puts.push({ key, keyDate: config.keyDate });
-    const stored: StoredObject = {
-      key,
-      digest: computeSha256Digest(config.body),
-      bytes: config.body.byteLength,
-      contentType: "image/png",
-      capturedAt: IsoInstantSchema.parse("2026-09-24T00:00:00.000Z"),
-      url: `s3://test/${key}`,
-    };
-    return Promise.resolve(stored);
-  },
+  saveToS3: forbidden("saveToS3"),
 }));
 
 const { backfillSilentPostmatchArtifact } =
@@ -193,8 +108,11 @@ const { upsertIntent } =
 const { recordTrackedAccounts } =
   await import("#src/database/durable/tracked-account-repository.ts");
 const { buildReceipt } = await import("#src/report-lake/durable-receipts.ts");
-const { readNotificationArtifact } =
-  await import("#src/temporal/notification-lane/notification-receipts.ts");
+const {
+  SCOUT_SILENT_POSTMATCH_RECEIPT_KIND,
+  scoutNotificationRenderEvidenceCodec,
+  scoutNotificationRenderReceiptKind,
+} = await import("#src/temporal/notification-lane/notification-receipts.ts");
 
 afterAll(async () => {
   await prisma.$disconnect();
@@ -289,18 +207,22 @@ async function durableSideEffects(matchId: RiotMatchId) {
     renderReceipts: await prisma.matchProcessingReceipt.count({
       where: { riotMatchId: matchId, kind: "v2-notification-render-postmatch" },
     }),
+    suppressions: await prisma.matchProcessingReceipt.count({
+      where: {
+        riotMatchId: matchId,
+        kind: SCOUT_SILENT_POSTMATCH_RECEIPT_KIND,
+      },
+    }),
   };
 }
 
 beforeEach(() => {
-  world.puts.length = 0;
-  world.renderOptions.length = 0;
   world.deliverable = 1;
-  world.discordCalls.length = 0;
+  world.unexpectedCalls.length = 0;
 });
 
 describe("a match the mint-less core finished", () => {
-  test("renders and attests the report, mints no intent, and reaches no Discord", async () => {
+  test("records one suppression without rendering, minting an intent or reaching Discord", async () => {
     const matchId = await seedMatch();
     const captured = await seedCapturedRank(matchId);
 
@@ -311,39 +233,20 @@ describe("a match the mint-less core finished", () => {
       }),
     ).toEqual({ outcome: "rendered" });
 
-    // The artifact a normal run commits: the report object, filed under the
-    // game's own date, and the receipt naming it.
-    expect(world.puts.map((put) => put.key)).toEqual([
-      `games/2026/09/22/${matchId}/report.png`,
-    ]);
-    expect(world.puts[0]?.keyDate).toEqual(new Date(GAME_CREATION));
-    const artifact = await readNotificationArtifact(matchId, "postmatch");
-    expect(artifact).toMatchObject({
-      artifact: "report",
-      riotMatchId: matchId,
-      image: { objectKey: `games/2026/09/22/${matchId}/report.png` },
-      components: "inline-match-link",
-    });
-
-    // And nothing that could ever announce it.
     expect(await durableSideEffects(matchId)).toEqual({
       intents: 0,
-      renderReceipts: 1,
+      renderReceipts: 0,
+      suppressions: 1,
     });
-    expect(world.discordCalls).toEqual([]);
+    expect(world.unexpectedCalls).toEqual([]);
 
-    // The rank history settlement captured for the game is handed to the
-    // generator and left exactly as it was.
-    expect(world.renderOptions[0]?.["prefetchedRankChanges"]).toEqual(
-      new Map([[PUUID, { before: { ...RANK, lp: 20 }, after: RANK }]]),
-    );
     const standing = await prisma.matchRankHistory.findFirstOrThrow({
       where: { matchId },
     });
     expect(JSON.stringify(standing)).toBe(captured);
   });
 
-  test("a rerun renders nothing, writes nothing, and says why", async () => {
+  test("a rerun leaves the original suppression receipt in place", async () => {
     const matchId = await seedMatch();
     await backfillSilentPostmatchArtifact({
       stage: STAGE,
@@ -361,14 +264,43 @@ describe("a match the mint-less core finished", () => {
       }),
     ).toEqual({ outcome: "skipped", reason: "already-rendered" });
 
-    expect(world.puts).toHaveLength(1);
-    expect(world.renderOptions).toHaveLength(1);
+    expect(world.unexpectedCalls).toEqual([]);
     expect(
       await prisma.matchProcessingReceipt.findMany({
         where: { riotMatchId: matchId },
         orderBy: { id: "asc" },
       }),
     ).toEqual(receiptsAfterFirst);
+  });
+
+  test("an existing legacy render receipt keeps a historical repair settled", async () => {
+    const matchId = await seedMatch();
+    await recordReceipt(
+      prisma,
+      buildReceipt({
+        matchId,
+        kind: scoutNotificationRenderReceiptKind("postmatch"),
+        recordedAt: new Date(GAME_CREATION),
+        evidence: scoutNotificationRenderEvidenceCodec.serialize({
+          artifact: "unsupported-queue",
+          riotMatchId: matchId,
+          queueId: 9999,
+          gameMode: "UNKNOWN",
+          gameType: null,
+          players: ["Tracked player"],
+        }),
+      }),
+    );
+
+    await expect(
+      backfillSilentPostmatchArtifact({ stage: STAGE, riotMatchId: matchId }),
+    ).resolves.toEqual({ outcome: "skipped", reason: "already-rendered" });
+    expect(await durableSideEffects(matchId)).toEqual({
+      intents: 0,
+      renderReceipts: 1,
+      suppressions: 0,
+    });
+    expect(world.unexpectedCalls).toEqual([]);
   });
 });
 
@@ -405,10 +337,11 @@ describe("what the backfill refuses, before any effect", () => {
           riotMatchId: matchId,
         }),
       ).toEqual({ outcome: "skipped", reason: scenario.reason });
-      expect(world.puts).toEqual([]);
+      expect(world.unexpectedCalls).toEqual([]);
       expect(await durableSideEffects(matchId)).toEqual({
         intents: 0,
         renderReceipts: 0,
+        suppressions: 0,
       });
     },
   );
@@ -437,10 +370,10 @@ describe("what the backfill refuses, before any effect", () => {
         riotMatchId: matchId,
       }),
     ).toEqual({ outcome: "skipped", reason: "postmatch-intent-standing" });
-    expect(world.puts).toEqual([]);
+    expect(world.unexpectedCalls).toEqual([]);
   });
 
-  test("a match with no deliverable channel renders nothing, as a normal run did", async () => {
+  test("a match with no deliverable channel needs no suppression", async () => {
     const matchId = await seedMatch();
     world.deliverable = 0;
 
@@ -450,9 +383,9 @@ describe("what the backfill refuses, before any effect", () => {
         riotMatchId: matchId,
       }),
     ).toEqual({ outcome: "skipped", reason: "no-deliverable-channel" });
-    expect(world.puts).toEqual([]);
+    expect(world.unexpectedCalls).toEqual([]);
     const effects = await durableSideEffects(matchId);
-    expect(effects.renderReceipts).toBe(0);
+    expect(effects.suppressions).toBe(0);
   });
 
   test("a match the pipeline never observed fails non-retryably", async () => {

@@ -1,9 +1,15 @@
 import { upsertIntent } from "#src/database/durable/intent-repository.ts";
 import { recordReceipt } from "#src/database/durable/receipt-repository.ts";
+import type * as ReportGeneratorModule from "#src/league/tasks/postmatch/match-report-generator.ts";
+import type * as ReportImageModule from "#src/league/tasks/postmatch/match-report-image.ts";
 import type * as S3RawSourceModule from "#src/report-store/s3-raw-source.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { testChannelId } from "#src/testing/test-ids.ts";
-import { LeaguePuuidSchema, RankSchema } from "@scout-for-lol/data";
+import {
+  getExampleMatch,
+  LeaguePuuidSchema,
+  RankSchema,
+} from "@scout-for-lol/data";
 import {
   NotificationIntentKeySchema,
   RiotMatchIdSchema,
@@ -66,6 +72,8 @@ const RANK_TODAY = RankSchema.parse({
 const stubs = vi.hoisted(() => ({
   send: vi.fn(),
   sendDM: vi.fn(),
+  s3Read: vi.fn(),
+  createImage: vi.fn(),
   /** Counts what a delivery must never do. */
   generatorRuns: 0,
   matchContextReads: 0,
@@ -92,14 +100,20 @@ vi.mock("#src/report-store/s3-raw-source.ts", async () => {
   );
   return {
     ArchivedObjectUnusableError: actual.ArchivedObjectUnusableError,
-    readVerifiedRawObjectBytes: () =>
-      Promise.resolve(new Uint8Array([137, 80, 78, 71, 5, 5])),
+    readVerifiedRawObjectBytes: stubs.s3Read,
   };
 });
 vi.mock("#src/storage/s3-client.ts", () => ({ createS3Client: () => ({}) }));
 vi.mock("#src/discord/utils/channel.ts", () => ({
   fetchChannelForDelivery: () => Promise.resolve({ guildId: undefined }),
 }));
+vi.mock(
+  "#src/league/tasks/postmatch/match-report-image.ts",
+  async (importOriginal) => ({
+    ...(await importOriginal<typeof ReportImageModule>()),
+    createMatchImage: stubs.createImage,
+  }),
+);
 vi.mock("#src/discord/client.ts", () => ({ client: {} }));
 vi.mock("#src/discord/utils/dm.ts", () => ({ sendDM: stubs.sendDM }));
 vi.mock("#src/league/discord/channel.ts", async () => {
@@ -107,25 +121,29 @@ vi.mock("#src/league/discord/channel.ts", async () => {
     await import("#src/temporal/notification-lane/notification-delivery.test-fixtures.ts");
   return await channelModuleWithSend(stubs.send);
 });
-vi.mock("#src/league/tasks/postmatch/match-report-generator.ts", () => ({
-  // v1's generator stands in for exactly the side effect under test: it
-  // refetches the player and writes this match's rank history with the rank
-  // they hold NOW. The fixed delivery never reaches it.
-  generateMatchReport: async () => {
-    const { saveMatchRankHistory } =
-      await import("#src/league/model/rank-history.ts");
-    stubs.generatorRuns += 1;
-    await saveMatchRankHistory({
-      matchId: MATCH,
-      puuid: PUUID,
-      queueType: "solo",
-      rankBefore: RANK_AT_RENDER,
-      rankAfter: RANK_TODAY,
-      matchGameCreationTimestamp: undefined,
-      matchGameEndTimestamp: undefined,
-    });
-  },
-}));
+vi.mock(
+  "#src/league/tasks/postmatch/match-report-generator.ts",
+  async (importOriginal) => ({
+    ...(await importOriginal<typeof ReportGeneratorModule>()),
+    // v1's generator stands in for exactly the side effect under test: it
+    // refetches the player and writes this match's rank history with the rank
+    // they hold NOW. The fixed delivery never reaches it.
+    generateMatchReport: async () => {
+      const { saveMatchRankHistory } =
+        await import("#src/league/model/rank-history.ts");
+      stubs.generatorRuns += 1;
+      await saveMatchRankHistory({
+        matchId: MATCH,
+        puuid: PUUID,
+        queueType: "solo",
+        rankBefore: RANK_AT_RENDER,
+        rankAfter: RANK_TODAY,
+        matchGameCreationTimestamp: undefined,
+        matchGameEndTimestamp: undefined,
+      });
+    },
+  }),
+);
 
 // Imported after DATABASE_URL points at this suite's database, so the
 // Activity's own client connects to it rather than to the unbound stub.
@@ -133,6 +151,10 @@ const { prisma: activityPrisma } = await import("#src/database/index.ts");
 const { buildReceipt } = await import("#src/report-lake/durable-receipts.ts");
 const { deliverNotification } =
   await import("#src/temporal/notification-lane/notification-delivery.ts");
+const { attachReportImage } =
+  await import("#src/league/tasks/postmatch/match-report-image.ts");
+const { notificationPreparationKind, serializeNotificationPreparation } =
+  await import("#src/temporal/notification-lane/notification-preparation.ts");
 const {
   scoutNotificationRenderEvidenceCodec,
   scoutNotificationRenderReceiptKind,
@@ -222,6 +244,7 @@ beforeEach(() => {
   stubs.generatorRuns = 0;
   stubs.matchContextReads = 0;
   stubs.send.mockResolvedValue({ id: "100000000000000777" });
+  stubs.s3Read.mockResolvedValue(IMAGE);
 });
 
 describe("a post-match delivery's effect on domain facts", () => {
@@ -259,4 +282,47 @@ describe("a post-match delivery's effect on domain facts", () => {
     expect(stubs.generatorRuns).toBe(0);
     expect(stubs.send).toHaveBeenCalledTimes(1);
   });
+});
+
+test("delivers an in-memory attachment from JSON without reading an S3 image", async () => {
+  const model = getExampleMatch("ranked");
+  await recordReceipt(
+    prisma,
+    buildReceipt({
+      matchId: RIOT_MATCH,
+      kind: notificationPreparationKind("postmatch"),
+      recordedAt: new Date("2026-09-18T00:00:00.000Z"),
+      evidence: serializeNotificationPreparation({
+        artifact: "postmatch",
+        riotMatchId: RIOT_MATCH,
+        model,
+        content: CONTENT,
+        components: "match-link",
+      }),
+    }),
+  );
+  const attachment = attachReportImage(IMAGE, RIOT_MATCH);
+  stubs.createImage.mockResolvedValue(attachment);
+  const key = await seedIntent("9503");
+  const before = await storedRankHistory();
+  const result = await deliverNotification({
+    stage: "dev",
+    intentKey: key,
+    attemptNonce: NotificationAttemptNonceSchema.parse("attempt-nonce-3"),
+  });
+  expect(result).toMatchObject({ outcome: "delivered" });
+  expect(stubs.createImage).toHaveBeenCalledWith(
+    model,
+    RIOT_MATCH,
+    undefined,
+    expect.any(AbortSignal),
+  );
+  expect(stubs.send).toHaveBeenCalledOnce();
+  expect(stubs.send.mock.calls[0]?.[0]).toMatchObject({
+    content: CONTENT,
+    files: [attachment[0]],
+  });
+  expect(stubs.s3Read).not.toHaveBeenCalled();
+  expect(stubs.generatorRuns).toBe(0);
+  expect(await storedRankHistory()).toEqual(before);
 });
