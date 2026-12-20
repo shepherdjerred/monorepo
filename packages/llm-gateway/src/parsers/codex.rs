@@ -292,7 +292,7 @@ fn parse_codex_rate_limits(
     }
 
     Some(QuotaSnapshot {
-        provider: Provider::Openai,
+        provider: Provider::Openai.into(),
         account_key: "default".to_owned(),
         source_cli: SOURCE_CLI.to_owned(),
         host: caller_host.to_owned(),
@@ -393,7 +393,7 @@ mod tests {
 
         assert_eq!(parsed.quotas.len(), 1);
         let quota = &parsed.quotas[0];
-        assert_eq!(quota.provider, Provider::Openai);
+        assert_eq!(quota.provider, Provider::Openai.into());
         assert_eq!(quota.plan_tier.as_deref(), Some("pro"));
         assert_eq!(quota.credits_balance.as_deref(), Some("19.75"));
         assert_eq!(quota.windows.len(), 2);

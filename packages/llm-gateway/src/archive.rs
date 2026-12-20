@@ -242,7 +242,7 @@ impl ArchiveClient {
             span_id: turn.span_id.clone(),
             parent_span_id: turn.parent_span_id.clone(),
             billing_mode: turn.billing_mode,
-            provider: turn.provider,
+            provider: turn.provider.into(),
             model: turn.model.clone(),
             caller: redact_text(&turn.caller.caller, &self.config.extra_secrets),
             host: redact_text(&turn.caller.host, &self.config.extra_secrets),

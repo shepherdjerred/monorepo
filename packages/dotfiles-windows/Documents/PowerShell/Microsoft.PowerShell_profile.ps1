@@ -13,7 +13,7 @@ $env:ASTRO_DEV_BACKGROUND = "0"
 $env:ASTRO_PREVIEW_BACKGROUND = "0"
 
 $script:AgentScrubbed = @(
-    @('ANTHROPIC', 'OPENAI', 'CODEX', 'GEMINI', 'GOOGLE', 'XAI', 'GROK') |
+    @('ANTHROPIC', 'OPENAI', 'CODEX', 'GEMINI', 'GOOGLE', 'XAI', 'GROK', 'MOONSHOT', 'KIMI', 'CURSOR') |
         ForEach-Object { $_, '_API_KEY' -join '' }
 ) + @(
     'OP_SERVICE_ACCOUNT_TOKEN', 'BUGSINK_TOKEN', ('GRAFANA', '_API_KEY' -join ''), 'DISCORD_USER_TOKEN',

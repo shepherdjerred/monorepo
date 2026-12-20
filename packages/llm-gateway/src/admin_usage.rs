@@ -1,7 +1,7 @@
 use crate::admin::AdminState;
 use crate::db_usage::{DEFAULT_SESSION_USAGE_LIMIT, MAX_SESSION_USAGE_LIMIT, SessionUsageQuery};
 use crate::reverse_proxy::error_response;
-use crate::types::{BillingMode, GatewayError, Provider, TraceQuery};
+use crate::types::{BillingMode, GatewayError, RecordedProvider, TraceQuery};
 use axum::Json;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -64,7 +64,12 @@ pub(crate) async fn query_traces(
     State(state): State<Arc<AdminState>>,
     Query(params): Query<TraceQueryParams>,
 ) -> Response {
-    let provider = match params.provider.as_deref().map(Provider::parse).transpose() {
+    let provider = match params
+        .provider
+        .as_deref()
+        .map(RecordedProvider::parse)
+        .transpose()
+    {
         Ok(p) => p,
         Err(err) => return error_response(&err),
     };
@@ -161,7 +166,7 @@ mod tests {
                 caller: "antigravity".to_owned(),
                 host: "macbook".to_owned(),
                 billing_mode: BillingMode::Subscription,
-                provider: Provider::Google,
+                provider: Provider::Google.into(),
                 model: "gemini-4-neon-high".to_owned(),
                 usage: NormalizedUsage {
                     input_tokens: 812_400,
@@ -189,7 +194,7 @@ mod tests {
                 span_id: "0123456789abcdef".to_owned(),
                 parent_span_id: None,
                 billing_mode: BillingMode::Subscription,
-                provider: Provider::Google,
+                provider: Provider::Google.into(),
                 model: "gemini-4-neon-high".to_owned(),
                 caller: "antigravity".to_owned(),
                 host: "macbook".to_owned(),

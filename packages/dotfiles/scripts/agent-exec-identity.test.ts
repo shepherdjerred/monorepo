@@ -52,6 +52,9 @@ const inspectedKeys = [
   "GOOGLE_API_KEY",
   "XAI_API_KEY",
   "GROK_API_KEY",
+  "MOONSHOT_API_KEY",
+  "KIMI_API_KEY",
+  "CURSOR_API_KEY",
   "OP_SERVICE_ACCOUNT_TOKEN",
 ] as const;
 
@@ -149,6 +152,9 @@ async function createHarness(cliName: string, options: HarnessOptions = {}) {
             GOOGLE_API_KEY: "sk-google-secret",
             XAI_API_KEY: "sk-xai-secret",
             GROK_API_KEY: "sk-grok-secret",
+            MOONSHOT_API_KEY: "retired-fixture",
+            KIMI_API_KEY: "retired-fixture",
+            CURSOR_API_KEY: "retired-fixture",
             OP_SERVICE_ACCOUNT_TOKEN: "ops-secret",
             ...extraEnv,
           },
@@ -229,6 +235,9 @@ describe.skipIf(process.platform === "win32")(
         "GOOGLE_API_KEY",
         "XAI_API_KEY",
         "GROK_API_KEY",
+        "MOONSHOT_API_KEY",
+        "KIMI_API_KEY",
+        "CURSOR_API_KEY",
         "OP_SERVICE_ACCOUNT_TOKEN",
       ]) {
         expect(first.env[scrubbed]).toBeNull();

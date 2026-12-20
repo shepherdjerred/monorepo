@@ -44,7 +44,7 @@ async fn memory_store_virtual_keys_budgets_spend_and_aliases() -> Result<(), Gat
             caller: "ci-runner".to_owned(),
             host: "karpathy".to_owned(),
             billing_mode: BillingMode::Api,
-            provider: Provider::Openai,
+            provider: Provider::Openai.into(),
             model: "gpt-5".to_owned(),
             usage: NormalizedUsage {
                 input_tokens: 100,
@@ -78,7 +78,7 @@ async fn memory_store_virtual_keys_budgets_spend_and_aliases() -> Result<(), Gat
     let alias = store
         .upsert_alias(ModelAlias {
             alias: "fast".to_owned(),
-            target_provider: Provider::Groq,
+            target_provider: Provider::Groq.into(),
             target_model: "llama-3.3-70b".to_owned(),
             fallback_provider: None,
             fallback_model: None,
@@ -86,7 +86,7 @@ async fn memory_store_virtual_keys_budgets_spend_and_aliases() -> Result<(), Gat
             updated_at: now,
         })
         .await?;
-    assert_eq!(alias.target_provider, Provider::Groq);
+    assert_eq!(alias.target_provider, Provider::Groq.into());
     assert_eq!(store.list_aliases().await?.len(), 1);
     store.delete_alias("fast").await?;
     assert!(store.list_aliases().await?.is_empty());
@@ -101,7 +101,7 @@ async fn memory_store_quotas_priorities_and_traces() -> Result<(), GatewayError>
 
     store
         .upsert_quota_snapshot(QuotaSnapshot {
-            provider: Provider::Anthropic,
+            provider: Provider::Anthropic.into(),
             account_key: "default".to_owned(),
             source_cli: "claude".to_owned(),
             host: "macbook".to_owned(),
@@ -123,7 +123,7 @@ async fn memory_store_quotas_priorities_and_traces() -> Result<(), GatewayError>
     store.set_priority(Provider::Openai, 2).await?;
     let priorities = store.list_priorities().await?;
     assert_eq!(priorities.len(), 2);
-    assert_eq!(priorities[0].provider, Provider::Anthropic);
+    assert_eq!(priorities[0].provider, Provider::Anthropic.into());
 
     store
         .record_trace_archive(TraceArchiveRow {
@@ -131,7 +131,7 @@ async fn memory_store_quotas_priorities_and_traces() -> Result<(), GatewayError>
             span_id: "0123456789abcdef".to_owned(),
             parent_span_id: None,
             billing_mode: BillingMode::Api,
-            provider: Provider::Openai,
+            provider: Provider::Openai.into(),
             model: "gpt-5".to_owned(),
             caller: "tester".to_owned(),
             host: "local".to_owned(),
@@ -173,7 +173,7 @@ async fn usage_plan_survives_an_older_settings_snapshot() -> Result<(), GatewayE
     let settings_at = usage_at - chrono::Duration::hours(1);
     store
         .upsert_quota_snapshot(QuotaSnapshot {
-            provider: Provider::Xai,
+            provider: Provider::Xai.into(),
             account_key: "default".to_owned(),
             source_cli: crate::types::GROK_USAGE_SOURCE_CLI.to_owned(),
             host: "macbook".to_owned(),
@@ -191,7 +191,7 @@ async fn usage_plan_survives_an_older_settings_snapshot() -> Result<(), GatewayE
         .await?;
     store
         .upsert_quota_snapshot(QuotaSnapshot {
-            provider: Provider::Xai,
+            provider: Provider::Xai.into(),
             account_key: "default".to_owned(),
             source_cli: "grok-cli".to_owned(),
             host: "macbook".to_owned(),
@@ -216,7 +216,7 @@ async fn usage_plan_survives_an_older_settings_snapshot() -> Result<(), GatewayE
 
     store
         .upsert_quota_snapshot(QuotaSnapshot {
-            provider: Provider::Xai,
+            provider: Provider::Xai.into(),
             account_key: "default".to_owned(),
             source_cli: "grok-cli".to_owned(),
             host: "macbook".to_owned(),

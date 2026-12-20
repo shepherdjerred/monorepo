@@ -8,8 +8,8 @@ use crate::db_usage::{
 use crate::types::{
     BudgetPeriod, BudgetPolicy, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitch,
     KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot, QuotaWindow,
-    SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
-    prefer_incoming_quota_plan,
+    RecordedProvider, SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery,
+    VirtualKeyRecord, prefer_incoming_quota_plan,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -167,13 +167,13 @@ fn row_to_alias(row: &PgRow) -> Result<ModelAlias, GatewayError> {
         alias: row
             .try_get("alias")
             .map_err(|err| GatewayError::Storage(format!("decode alias: {err}")))?,
-        target_provider: Provider::parse(&target_provider_raw)?,
+        target_provider: RecordedProvider::parse(&target_provider_raw)?,
         target_model: row
             .try_get("target_model")
             .map_err(|err| GatewayError::Storage(format!("decode target_model: {err}")))?,
         fallback_provider: fallback_provider_raw
             .as_deref()
-            .map(Provider::parse)
+            .map(RecordedProvider::parse)
             .transpose()?,
         fallback_model: row
             .try_get("fallback_model")
@@ -637,7 +637,7 @@ impl GatewayStore for PostgresStore {
                 None => {
                     plan_at.insert(key.clone(), updated_at);
                     let snapshot = QuotaSnapshot {
-                        provider: Provider::parse(&provider_raw)?,
+                        provider: RecordedProvider::parse(&provider_raw)?,
                         account_key,
                         source_cli,
                         host,
@@ -669,7 +669,7 @@ impl GatewayStore for PostgresStore {
                     .try_get("provider")
                     .map_err(|err| GatewayError::Storage(format!("decode provider: {err}")))?;
                 Ok(ProviderPriority {
-                    provider: Provider::parse(&provider_raw)?,
+                    provider: RecordedProvider::parse(&provider_raw)?,
                     priority: row
                         .try_get("priority")
                         .map_err(|err| GatewayError::Storage(format!("decode priority: {err}")))?,
@@ -1051,7 +1051,7 @@ impl GatewayStore for MemoryStore {
         guard.priorities.insert(
             provider.as_str().to_owned(),
             ProviderPriority {
-                provider,
+                provider: provider.into(),
                 priority,
                 updated_at: Utc::now(),
             },

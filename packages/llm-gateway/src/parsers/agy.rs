@@ -223,7 +223,7 @@ fn parse_quota_summary(
         .map(str::to_owned);
 
     Some(QuotaSnapshot {
-        provider: Provider::Google,
+        provider: Provider::Google.into(),
         account_key: "default".to_owned(),
         source_cli: SOURCE_CLI.to_owned(),
         host: caller_host.to_owned(),
@@ -411,7 +411,7 @@ fn parse_load_code_assist(
     }
 
     Some(QuotaSnapshot {
-        provider: Provider::Google,
+        provider: Provider::Google.into(),
         account_key: "default".to_owned(),
         source_cli: SOURCE_CLI.to_owned(),
         host: caller_host.to_owned(),

@@ -14,6 +14,31 @@ const fishConfig = path.resolve(
   "../../../dotfiles-windows/private_dot_config/private_fish/config.fish.tmpl",
 );
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
+const retiredApiKeys = ["MOONSHOT_API_KEY", "KIMI_API_KEY", "CURSOR_API_KEY"];
+
+test.skipIf(process.platform !== "win32")(
+  "PowerShell keeps retired provider credentials on the scrub list",
+  async () => {
+    const text = await Bun.file(profile).text();
+    const start = text.indexOf("$script:AgentScrubbed =");
+    const end = text.indexOf("function Get-AgentSafeFlags", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const result = Bun.spawnSync(
+      [
+        "pwsh",
+        "-NoProfile",
+        "-Command",
+        `${text.slice(start, end)}\n$script:AgentScrubbed`,
+      ],
+      { stdout: "pipe", stderr: "pipe", windowsHide: true },
+    );
+    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    expect(result.stdout.toString().split(/\r?\n/u)).toEqual(
+      expect.arrayContaining(retiredApiKeys),
+    );
+  },
+);
 
 test("Windows Codex wrappers leave syntax colors to Codex and keep Herdr launches local", async () => {
   const powershell = await Bun.file(profile).text();
@@ -229,6 +254,8 @@ test.skipIf(!hasWindowsFish)(
           "using System;",
           "class P {",
           "  static void Main(string[] args) {",
+          `    foreach (var key in new string[]{${retiredApiKeys.map((key) => JSON.stringify(key)).join(", ")}})`,
+          "      if (Environment.GetEnvironmentVariable(key) != null) Environment.Exit(97);",
           '    Console.WriteLine("OPENAI_API_KEY=" + (Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? ""));',
           '    foreach (var a in args) Console.WriteLine("ARG=" + a);',
           "  }",
@@ -266,6 +293,9 @@ test.skipIf(!hasWindowsFish)(
               Path: pathEntries,
               LOCALAPPDATA: emptyLocalAppData,
               OPENAI_API_KEY: "should-be-scrubbed",
+              ...Object.fromEntries(
+                retiredApiKeys.map((key) => [key, "retired-fixture"]),
+              ),
               AGENT_SAFE: options.agentSafe ? "1" : "",
               HC_TERMINAL_ID: "",
             },

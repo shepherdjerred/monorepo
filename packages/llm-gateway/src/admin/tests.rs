@@ -236,7 +236,7 @@ async fn grok_usage_body_records_the_weekly_plan() -> Result<(), Box<dyn std::er
         .json()
         .await?;
     assert_eq!(quotas.len(), 1);
-    assert_eq!(quotas[0].provider, crate::types::Provider::Xai);
+    assert_eq!(quotas[0].provider, Provider::Xai.into());
     assert_eq!(quotas[0].plan_tier.as_deref(), Some("Premium"));
     assert_eq!(quotas[0].source_cli, "grok-usage");
     assert_eq!(quotas[0].windows.len(), 1);

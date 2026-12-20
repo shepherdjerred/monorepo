@@ -120,7 +120,7 @@ async fn sse_passthrough_rewrites_alias_and_captures_usage_and_cost()
     store
         .upsert_alias(ModelAlias {
             alias: "luna-alias".to_owned(),
-            target_provider: Provider::Openai,
+            target_provider: Provider::Openai.into(),
             target_model: "gpt-6-luna".to_owned(),
             fallback_provider: None,
             fallback_model: None,

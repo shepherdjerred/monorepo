@@ -135,7 +135,7 @@ mod tests {
             caller: "streambot".to_owned(),
             host: "torvalds".to_owned(),
             billing_mode,
-            provider,
+            provider: provider.into(),
             model: "gpt-6-luna".to_owned(),
             usage: NormalizedUsage {
                 input_tokens: 100,

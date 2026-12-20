@@ -99,7 +99,7 @@ impl PolicyEngine {
             .find(|a| a.enabled && a.alias == model_name)
         {
             return Ok((
-                found.target_provider,
+                found.active_target()?,
                 Some(found.target_model),
                 Some(found.alias),
             ));
@@ -378,7 +378,7 @@ mod tests {
         store
             .upsert_alias(ModelAlias {
                 alias: "fast".to_owned(),
-                target_provider: Provider::Groq,
+                target_provider: Provider::Groq.into(),
                 target_model: "llama-3.3-70b".to_owned(),
                 fallback_provider: None,
                 fallback_model: None,

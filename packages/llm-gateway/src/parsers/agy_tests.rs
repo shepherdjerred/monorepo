@@ -203,7 +203,7 @@ fn parses_agy_quota_summary_and_load_code_assist() -> Result<(), Box<dyn std::er
     );
     assert_eq!(q_parsed.quotas.len(), 1);
     let q = &q_parsed.quotas[0];
-    assert_eq!(q.provider, Provider::Google);
+    assert_eq!(q.provider, Provider::Google.into());
     assert_eq!(
         q.windows
             .iter()
@@ -401,7 +401,7 @@ fn parses_live_retrieve_user_quota_summary_display_name_and_bucket_id()
     );
     assert_eq!(parsed.quotas.len(), 1);
     let q = &parsed.quotas[0];
-    assert_eq!(q.provider, Provider::Google);
+    assert_eq!(q.provider, Provider::Google.into());
     assert_eq!(q.host, "jerred-desktop");
     assert_eq!(
         q.windows

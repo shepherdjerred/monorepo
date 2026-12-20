@@ -1,6 +1,6 @@
 use super::*;
 use crate::db::MemoryStore;
-use crate::types::{GatewayStore, NormalizedUsage};
+use crate::types::{GatewayStore, NormalizedUsage, Provider};
 use chrono::Duration;
 use uuid::Uuid;
 
@@ -22,7 +22,7 @@ fn sample_spend(f: SpendFixture<'_>) -> SpendEventRecord {
         caller: "antigravity".to_owned(),
         host: f.host.to_owned(),
         billing_mode: BillingMode::Subscription,
-        provider: Provider::Google,
+        provider: Provider::Google.into(),
         model: f.model.to_owned(),
         usage: NormalizedUsage {
             input_tokens: 1000,
@@ -158,7 +158,7 @@ async fn memory_store_query_traces_filters_by_attribution_and_since() -> Result<
         span_id: span.to_owned(),
         parent_span_id: None,
         billing_mode: BillingMode::Subscription,
-        provider: Provider::Anthropic,
+        provider: Provider::Anthropic.into(),
         model: "claude-sonnet-4-6".to_owned(),
         caller: "claude".to_owned(),
         host: host.to_owned(),

@@ -14,6 +14,11 @@ export const ProviderSchema = z.enum([
 ]);
 export type Provider = z.infer<typeof ProviderSchema>;
 
+// Historical provider labels are valid on read endpoints only.
+export const RecordedProviderSchema = ProviderSchema.or(
+  z.enum(["moonshot", "kimi"]),
+);
+
 export const BillingModeSchema = z.enum(["api", "subscription"]);
 export type BillingMode = z.infer<typeof BillingModeSchema>;
 
@@ -102,9 +107,9 @@ export type UpsertBudgetRequest = z.infer<typeof UpsertBudgetRequestSchema>;
 
 export const ModelAliasSchema = z.object({
   alias: z.string().min(1),
-  target_provider: ProviderSchema,
+  target_provider: RecordedProviderSchema,
   target_model: z.string().min(1),
-  fallback_provider: ProviderSchema.nullable(),
+  fallback_provider: RecordedProviderSchema.nullable(),
   fallback_model: z.string().nullable(),
   enabled: z.boolean(),
   updated_at: IsoDateTimeSchema,
@@ -161,7 +166,7 @@ export const QuotaWindowSchema = z.object({
 export type QuotaWindow = z.infer<typeof QuotaWindowSchema>;
 
 export const QuotaSnapshotSchema = z.object({
-  provider: ProviderSchema,
+  provider: RecordedProviderSchema.or(z.literal("cursor")),
   account_key: z.string(),
   source_cli: z.string(),
   host: z.string(),
@@ -184,7 +189,7 @@ export const QuotaSnapshotSchema = z.object({
 export type QuotaSnapshot = z.infer<typeof QuotaSnapshotSchema>;
 
 export const ProviderPrioritySchema = z.object({
-  provider: ProviderSchema,
+  provider: RecordedProviderSchema,
   priority: z.number().int(),
   updated_at: IsoDateTimeSchema,
 });
@@ -209,7 +214,7 @@ export const TraceArchiveRowSchema = z.object({
   span_id: z.string().min(1),
   parent_span_id: z.string().nullable(),
   billing_mode: BillingModeSchema,
-  provider: ProviderSchema,
+  provider: RecordedProviderSchema,
   model: z.string(),
   caller: z.string(),
   host: z.string(),
@@ -280,7 +285,7 @@ export const BudgetsQuerySchema = z.object({
 
 export const TracesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(1000).optional(),
-  provider: ProviderSchema.optional(),
+  provider: RecordedProviderSchema.optional(),
   billing_mode: BillingModeSchema.optional(),
   caller: NonEmptyTextSchema.optional(),
   session_id: NonEmptyTextSchema.optional(),

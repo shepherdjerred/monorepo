@@ -5,8 +5,8 @@
 use crate::catalog::{ModelCatalog, PricedCost};
 use crate::parsers::price_subscription_usage;
 use crate::types::{
-    BillingMode, CostBasis, GatewayError, NormalizedUsage, Provider, SpendEventRecord,
-    TraceArchiveRow,
+    BillingMode, CostBasis, GatewayError, NormalizedUsage, Provider, RecordedProvider,
+    SpendEventRecord, TraceArchiveRow,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -113,7 +113,7 @@ fn prepare_row(
         return Err("s3Key must be a relative object key".to_owned());
     }
     let caller = non_empty(&row.service, "service")?;
-    let provider = Provider::parse(&row.provider).map_err(|err| err.to_string())?;
+    let provider = RecordedProvider::parse(&row.provider).map_err(|err| err.to_string())?;
     let sha256 = row.sha256.trim().to_ascii_lowercase();
     if sha256.len() != 64 || !sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("sha256 must be 64 hex characters".to_owned());
@@ -138,9 +138,12 @@ fn prepare_row(
             basis: CostBasis::Recorded,
             basis_model: None,
         }),
-        None if billing_mode == BillingMode::Subscription => {
-            price_subscription_usage(catalog, provider, &model, &usage, started_at)
-        }
+        None if billing_mode == BillingMode::Subscription => match provider {
+            RecordedProvider::Active(active) => {
+                price_subscription_usage(catalog, active, &model, &usage, started_at)
+            }
+            RecordedProvider::Retired(_) => None,
+        },
         None => catalog.price_usage(&model, &usage, started_at),
     };
     let cost_usd = price.map_or(0.0, |p| p.usd);
@@ -208,14 +211,14 @@ fn non_blank(value: Option<&str>) -> Option<&str> {
 
 /// Map legacy token counts onto the gateway's provider semantics: Anthropic reports cache reads
 /// separately from input, while OpenAI and Gemini report cached tokens as a subset of input.
-fn legacy_usage(provider: Provider, row: &LegacyTraceRow) -> NormalizedUsage {
+fn legacy_usage(provider: RecordedProvider, row: &LegacyTraceRow) -> NormalizedUsage {
     let mut usage = NormalizedUsage {
         input_tokens: row.input_tokens,
         output_tokens: row.output_tokens,
         cache_write_tokens: row.cache_creation_tokens,
         ..NormalizedUsage::default()
     };
-    if provider == Provider::Anthropic {
+    if provider == RecordedProvider::Active(Provider::Anthropic) {
         usage.cache_read_tokens = row.cache_read_tokens;
     } else {
         usage.cached_input_tokens = row.cache_read_tokens;
@@ -302,7 +305,7 @@ mod tests {
         )?;
         let row = rows.first().ok_or("missing row")?;
         assert!(row.priced);
-        assert_eq!(row.trace.provider, Provider::Anthropic);
+        assert_eq!(row.trace.provider, Provider::Anthropic.into());
         assert_eq!(row.trace.caller, "scout");
         assert_eq!(row.trace.model, "claude-sonnet-4-6");
         assert_eq!(row.trace.billing_mode, BillingMode::Api);

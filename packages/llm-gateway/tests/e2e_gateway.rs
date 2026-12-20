@@ -95,7 +95,7 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
     store
         .upsert_alias(ModelAlias {
             alias: "fast".to_owned(),
-            target_provider: Provider::Openai,
+            target_provider: Provider::Openai.into(),
             target_model: "gpt-6-luna".to_owned(),
             fallback_provider: None,
             fallback_model: None,
@@ -431,7 +431,7 @@ async fn e2e_connect_proxy_captures_muse_quota_and_trace() -> Result<(), Box<dyn
 
     let quotas = store.list_quotas().await?;
     assert_eq!(quotas.len(), 1);
-    assert_eq!(quotas[0].provider, Provider::Meta);
+    assert_eq!(quotas[0].provider, Provider::Meta.into());
     assert_eq!(quotas[0].windows.len(), 2);
 
     let traces = store
@@ -443,7 +443,7 @@ async fn e2e_connect_proxy_captures_muse_quota_and_trace() -> Result<(), Box<dyn
         })
         .await?;
     assert_eq!(traces.len(), 1);
-    assert_eq!(traces[0].provider, Provider::Meta);
+    assert_eq!(traces[0].provider, Provider::Meta.into());
     assert_eq!(traces[0].launch_id.as_deref(), Some("e2e-launch-1"));
     assert_eq!(traces[0].hc_terminal.as_deref(), Some("t16w"));
     assert_eq!(

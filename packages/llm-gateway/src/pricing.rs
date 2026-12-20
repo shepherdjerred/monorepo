@@ -100,7 +100,7 @@ impl CapturedTurn {
             caller: self.caller.caller.clone(),
             host: self.caller.host.clone(),
             billing_mode: self.billing_mode,
-            provider: self.provider,
+            provider: self.provider.into(),
             model: model.to_owned(),
             usage: self.usage.clone(),
             cost_usd: self.cost_usd().unwrap_or(0.0),

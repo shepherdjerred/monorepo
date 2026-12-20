@@ -170,7 +170,7 @@ pub fn build_spend_event(input: NewSpendEvent<'_>) -> SpendEventRecord {
         caller: input.caller.caller.clone(),
         host: input.caller.host.clone(),
         billing_mode: input.billing_mode,
-        provider: input.provider,
+        provider: input.provider.into(),
         model: input.model,
         usage: input.usage,
         cost_usd: input.cost_usd,
