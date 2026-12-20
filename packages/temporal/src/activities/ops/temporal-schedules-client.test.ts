@@ -1,3 +1,4 @@
+import { readScheduledExecution } from "./schedules/execution.ts";
 import {
   TypedSearchAttributes,
   defineSearchAttributeKey,
@@ -7,7 +8,6 @@ import { describe, expect, test, vi } from "vitest";
 import {
   inspectScheduleHealth,
   listCompletedScheduleActions,
-  readScheduledExecution,
   type ScheduleHealthReader,
   type ScheduleExecutionObservation,
 } from "./temporal-schedules-client.ts";

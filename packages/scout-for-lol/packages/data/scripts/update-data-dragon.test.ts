@@ -1,15 +1,17 @@
+import {
+  getCommunityDragonVersion,
+  CHANGELOG_FILE,
+  PATCH_NOTES_ASSET,
+  PATCH_NOTES_HISTORY_ASSET,
+} from "./update-data-dragon-paths.ts";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   assertSnapshotUpdateSucceeded,
-  CHANGELOG_FILE,
   classicCatalogEntryFromCDragon,
   getCDragonCenteredSplashUrl,
   getCDragonAugmentNamesUrl,
-  getCommunityDragonVersion,
   mergeClassicChampionEntries,
-  PATCH_NOTES_ASSET,
-  PATCH_NOTES_HISTORY_ASSET,
   resolveCDragonAssetUrl,
   validateClassicMetadata,
 } from "./update-data-dragon.ts";
