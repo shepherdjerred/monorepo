@@ -43,6 +43,31 @@ export function currentPipelineNumber(
  * Delivery verifies the retaining build only after the original's build.
  * Images are looked up under their Delivery catalog owners.
  */
+/** Cap parallel Delivery image lookups well below Delivery's 25-connection pg-pool. */
+export const RETAINABLE_IMAGE_CONCURRENCY = 6;
+
+async function readSingleRetainableImage(
+  name: string,
+  reader: RetainableImageReader,
+  beforePipeline: number,
+  owners: PublicationOwners,
+) {
+  const { serviceId, component, kind } = imageIdentity(name, owners);
+  try {
+    return [
+      name,
+      qualifiedImage(
+        name,
+        await reader({ serviceId, component, kind, beforePipeline }),
+        owners,
+      ),
+    ] as const;
+  } catch (error) {
+    if (error instanceof DeliveryClientError && error.status === 404) return;
+    throw error;
+  }
+}
+
 export async function readRetainableImages(
   read?: RetainableImageReader,
   beforePipeline = currentPipelineNumber(),
@@ -58,26 +83,33 @@ export async function readRetainableImages(
       fetch: createRetryingDeliveryFetch(),
     }).latestRetainableArtifact;
   }
-  const entries = await Promise.all(
-    CANONICAL_IMAGE_TARGETS.filter((name) => owners.imageActive(name)).map(
-      async (name) => {
-        const { serviceId, component, kind } = imageIdentity(name, owners);
-        try {
-          return [
+  const activeTargets = CANONICAL_IMAGE_TARGETS.filter((name) =>
+    owners.imageActive(name),
+  );
+  if (activeTargets.length === 0) return new Map();
+  const entries = Array.from<
+    Awaited<ReturnType<typeof readSingleRetainableImage>>
+  >({ length: activeTargets.length });
+  let nextIndex = 0;
+  const workerCount = Math.min(
+    RETAINABLE_IMAGE_CONCURRENCY,
+    activeTargets.length,
+  );
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIndex < activeTargets.length) {
+        const index = nextIndex;
+        nextIndex += 1;
+        const name = activeTargets[index];
+        if (name !== undefined)
+          entries[index] = await readSingleRetainableImage(
             name,
-            qualifiedImage(
-              name,
-              await reader({ serviceId, component, kind, beforePipeline }),
-              owners,
-            ),
-          ] as const;
-        } catch (error) {
-          if (error instanceof DeliveryClientError && error.status === 404)
-            return;
-          throw error;
-        }
-      },
-    ),
+            reader,
+            beforePipeline,
+            owners,
+          );
+      }
+    }),
   );
   return new Map(entries.filter((entry) => entry !== undefined));
 }
