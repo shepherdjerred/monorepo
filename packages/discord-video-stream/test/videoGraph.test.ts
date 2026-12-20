@@ -175,7 +175,7 @@ describe("buildSoftwareVideoGraph", () => {
       kind: "filterComplex",
       graph: [
         `[0:v:0]scale=1920:804,${SOFTWARE_TONEMAP_CHAIN}[main]`,
-        "[0:s:3]scale=1920:804:force_original_aspect_ratio=decrease," +
+        "[0:s:3]fps=25,scale=1920:804:force_original_aspect_ratio=decrease," +
           "pad=1920:804:-1:-1:color=black@0,format=bgra[subs]",
         "[main][subs]overlay=eof_action=pass[vout]",
       ],
@@ -197,7 +197,7 @@ describe("buildSoftwareVideoGraph", () => {
       kind: "filterComplex",
       graph: [
         "[0:v]scale=1440:1080,pad=1920:1080:-1:-1:color=black[main]",
-        "[0:s:0]scale=1440:1080:force_original_aspect_ratio=decrease," +
+        "[0:s:0]fps=25,scale=1440:1080:force_original_aspect_ratio=decrease," +
           "pad=1920:1080:-1:-1:color=black@0,format=bgra[subs]",
         "[main][subs]overlay=eof_action=pass,format=nv12|vaapi,hwupload[vout]",
       ],
@@ -380,7 +380,7 @@ describe("buildVaapiVideoGraph", () => {
       graph: [
         "[0:v:0]hwupload,scale_vaapi=w=1920:h=804:format=p010," +
           "tonemap_vaapi=format=nv12:t=bt709:m=bt709:p=bt709[base]",
-        "[0:s:1]scale=1920:804:force_original_aspect_ratio=decrease," +
+        "[0:s:1]fps=30,scale=1920:804:force_original_aspect_ratio=decrease," +
           "pad=1920:804:-1:-1:color=black@0,format=bgra,hwupload[subs]",
         // Not shortest=1: the subtitle stream ends before the video does.
         "[base][subs]overlay_vaapi=eof_action=pass[vout]",
@@ -518,6 +518,49 @@ describe("buildSoftwareVideoGraph picture corrections", () => {
         "scale=1440:1080:out_color_matrix=bt709:out_range=tv",
       ],
     });
+  });
+});
+
+describe("image subtitle sub2video fps rate limiter", () => {
+  test("software and VAAPI image-subtitle graphs emit fps= before scale/hwupload with formatted rates and default 25", () => {
+    const cases = [
+      { frameRate: undefined, expected: "25" },
+      { frameRate: 30, expected: "30" },
+      { frameRate: 24_000 / 1001, expected: "24000/1001" },
+    ] as const;
+
+    for (const { frameRate, expected } of cases) {
+      const software = buildSoftwareVideoGraph({
+        width: 1920,
+        height: 1080,
+        ...(frameRate === undefined ? {} : { frameRate }),
+        inputColor: "hdr",
+        subtitle: { kind: "image", streamIndex: 2 },
+        encoderOutFilters: [],
+      });
+      if (software.kind !== "filterComplex") {
+        throw new Error("expected filterComplex for software image subtitle");
+      }
+      expect(software.graph[1]).toBe(
+        `[0:s:2]fps=${expected},scale=1920:1080:force_original_aspect_ratio=decrease,` +
+          "pad=1920:1080:-1:-1:color=black@0,format=bgra[subs]",
+      );
+
+      const vaapi = buildVaapiVideoGraph({
+        width: 1920,
+        height: 1080,
+        ...(frameRate === undefined ? {} : { frameRate }),
+        inputColor: "hdr",
+        subtitle: { kind: "image", streamIndex: 2 },
+      });
+      if (vaapi.kind !== "filterComplex") {
+        throw new Error("expected filterComplex for VAAPI image subtitle");
+      }
+      expect(vaapi.graph[1]).toBe(
+        `[0:s:2]fps=${expected},scale=1920:1080:force_original_aspect_ratio=decrease,` +
+          "pad=1920:1080:-1:-1:color=black@0,format=bgra,hwupload[subs]",
+      );
+    }
   });
 });
 
