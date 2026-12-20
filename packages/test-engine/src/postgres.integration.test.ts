@@ -445,4 +445,63 @@ describe("test-engine bulk chunked ingest", () => {
     expect(topOne[0]?.caseName).toBe("bimodal-tail");
     expect(topOne[0]?.p95DurationMs).toBe(400);
   });
+
+  it("serializes concurrent writes to the same run and rolls back a rejected replacement", async () => {
+    if (handle === undefined) {
+      throw new Error("Test database handle was not initialized");
+    }
+    const { prisma } = handle;
+    const now = new Date("2026-12-06T22:30:00.000Z");
+    const repo = new PrismaTestEngineRepository(prisma, () => now);
+    const [sample] = buildSampleRuns(now);
+    const sampleCase = sample?.testCases[0];
+    const coverage = sample?.coverage?.[0];
+    if (
+      sample === undefined ||
+      sampleCase === undefined ||
+      coverage === undefined
+    ) {
+      throw new Error("Expected a sample run with a case and coverage");
+    }
+    const run = { ...sample, pipelineNumber: 9970 };
+    const attempts = await Promise.all(
+      [10, 20].map((value) =>
+        repo.ingestRun({
+          ...run,
+          durationMs: value,
+          testCases: [{ ...sampleCase, durationMs: value }],
+          coverage: [{ ...coverage, linesCovered: value }],
+        }),
+      ),
+    );
+    expect(attempts.filter((attempt) => attempt.created)).toHaveLength(1);
+    const runId = attempts[0]?.runId;
+    if (runId === undefined) throw new Error("No ingested run");
+    expect(attempts.map((attempt) => attempt.runId)).toEqual([runId, runId]);
+    const readRun = () =>
+      prisma.testRun.findUniqueOrThrow({
+        where: { id: runId },
+        select: {
+          durationMs: true,
+          executions: { select: { durationMs: true, testCaseId: true } },
+          coverageRun: { select: { coveredLines: true } },
+        },
+      });
+    const stored = await readRun();
+    expect(stored.executions).toHaveLength(1);
+    expect(stored.executions[0]?.durationMs).toBe(stored.durationMs);
+    expect(stored.coverageRun?.coveredLines).toBe(stored.durationMs);
+
+    // Duplicate coverage rows fail after the run and its executions have been
+    // replaced inside the transaction. The prior complete run must survive.
+    await expect(
+      repo.ingestRun({
+        ...run,
+        durationMs: 30,
+        testCases: [],
+        coverage: [coverage, coverage],
+      }),
+    ).rejects.toMatchObject({ code: "P2002" });
+    expect(await readRun()).toEqual(stored);
+  });
 });
