@@ -91,10 +91,12 @@ async function scrapeLinkedTransactions(
     const count = await links.count();
     const rows: TransactionRow[] = [];
     for (let i = processed; i < count; i++) {
+      // textContent glues the link into one line, which the parser cannot
+      // split. innerText keeps the date, card, order, amount, and status
+      // on separate lines.
       rows.push(
-        ...transactionRowsFromLinkText(
-          (await links.nth(i).textContent()) ?? "",
-        ),
+        // eslint-disable-next-line unicorn/prefer-dom-node-text-content -- textContent removes the newlines this parser splits on
+        ...transactionRowsFromLinkText(await links.nth(i).innerText()),
       );
     }
     processed = count;
