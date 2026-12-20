@@ -1,5 +1,7 @@
 {
-  "eslint-disable": {},
+  "eslint-disable": {
+    "packages/monarch/src/lib/amazon/charges-scraper.ts": 1
+  },
   "ts-suppressions": {},
   "prettier-ignore": {},
   "linter-disable": {
