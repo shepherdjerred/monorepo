@@ -143,6 +143,9 @@ metrics_generator:
       },
       // Retention configuration
       retention: "720h", // 30 days of traces
+      // The single binary shares its memory limit with ingestion. Bound search
+      // fanout so wide trace searches leave room for ingestion and WAL replay.
+      queryFrontend: { search: { concurrent_jobs: 8 } },
       // Some traces (long CI and agent runs especially) get very large;
       // Tempo defaults to 5MB and refuses traces that exceed it with
       // TRACE_TOO_LARGE, so the limit is raised.
