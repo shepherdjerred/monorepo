@@ -1,0 +1,154 @@
+[
+  {
+    "sender": "slwv.dev@gmail.com",
+    "from": "slwv.dev@gmail.com",
+    "to": "github@sjer.red",
+    "subject": "astro-opengraph-images — cloud alternative?",
+    "date": "2026-02-21",
+    "body": "Hi Jerred,\n\nFound your astro-opengraph-images integration — using Satori + Resvg for Astro OG generation is smart for build-time rendering.\n\nFor the cases where Astro users need screenshot-based OG images (arbitrary HTML/CSS that's hard to express in JSX), I built SnapAPI — a REST API that returns a screenshot as a URL in ~1-2 seconds:\n\n  POST https://api.snapapi.pics/v1/screenshot\n  { \"url\": \"https://yoursite.com/og-template\", \"width\": 1200, \"height\": 630 }\n\nMight be worth a note in your README as a cloud alternative for complex dynamic cases. Happy to give you a free Pro account to try it out.\n\n— Alex\nhttps://snapapi.pics"
+  },
+  {
+    "sender": "hello@carbonleft.com",
+    "from": "hello@carbonleft.com",
+    "to": "auth@sjer.red",
+    "subject": "codex vs claude code math for personal projects",
+    "date": "2026-09-20",
+    "body": "Hey,\n\nSaw your HN comment about hitting rate limits faster than usual and pay-as-you-go being brutal for personal projects — I've run the same Codex vs Claude Code math on my own side projects, and the metered bill always ends up deciding the scope.\n\nOne option worth a look: z.ai's GLM Coding Plan. Flat $18/month on the Lite tier instead of metered billing, running z.ai's own GLM-5.3 models, and it plugs straight into Claude Code — self-serve signup, no sales call.\n\nCheck out the GLM Coding Plan: https://ln-s.run/r/hn%3Ashepherdjerred-signup?to=https%3A%2F%2Fz.ai%2Fsubscribe%3F_channel_track_key%3DV7M4MJF4\n\nEither way, hope the comparison goes well.\n\n— Carbonleft"
+  },
+  {
+    "sender": "Arjun at SuperCompress",
+    "from": "Arjun at SuperCompress <hello@supercompress.dev>",
+    "to": "hn@sjer.red",
+    "subject": "hitting claude code limits faster",
+    "date": "2026-09-30",
+    "body": "Hey Jerred,\n\nSaw your HN comment about hitting Claude Code usage limits faster than normal, and that paying API rates for personal projects would be prohibitively expensive.\n\nI built SuperCompress for that. It sits between your coding agent and the model and compresses the context before it is sent, usually 60-80% fewer input tokens, same answers, much smaller bill.\n\nFree tier is 1M tokens a month, no card.\n\nHappy to personally onboard you. It takes about 15 minutes to get running in Cursor, Claude Code, or Codex, and I will do it with you.\n\nhttps://www.supercompress.dev\n\nIf this isn't useful, just reply no and I won't email again.\n\nArjun\nfounder, SuperCompress"
+  },
+  {
+    "sender": "Nasir easterling",
+    "from": "Nasir easterling <n.easterlingrealst@gmail.com>",
+    "to": "contact@sjer.red",
+    "subject": "Re: Would you try to break my AI tool, Jerred?",
+    "date": "2026-10-17",
+    "body": "Hi Jerred, bumping this once in case it got buried. If you have 5 minutes,\nrun one idea through VOSS and tell me the worst part. If it's not for you,\nno worries at all.\nhttps://www.google.com/url?q=https://voss-business-builder.netlify.app/start.html&source=gmail&ust=1792337305902000&sa=E\n\n\nQuestions? Call me at (502) 444-5905.\n\nNasir\nNasir Easterling, Founder, VOSS (VOSS RE LLC)\n\n7901 4th Street N, Suite 300, St. Petersburg, FL 33702\n\nI found your email on your website. This is a business note about my\nproduct. Reply \"stop\" and I won't email again.\n\nOn Wed, Oct 14, 2026 03:41 PM, Nasir easterling <\nn.easterlingrealst@gmail.com> wrote:\n\n> Hi Jerred,\n>\n> I'm Nasir, I run a small company in St. Pete called VOSS. I saw you wrote\n> Clauderon, a multiplexer for Claude Code and Codex, and an LLM expense\n> classifier, so you'll spot what's off faster than most.\n>\n> VOSS is an AI app that judges a business idea (build it, change it, test\n> it first, or stop), shows the strongest case against it, then writes the\n> offer, a price, a live one-page site and a 7-day plan. First build is free.\n>\n> Would you run one idea through it and tell me the worst part? Honest beats\n> nice.\n>\n> https://www.google.com/url?q=https://voss-business-builder.netlify.app/start.html&source=gmail&ust=1792090535361000&sa=E\n>\n> Questions? Call me at (502) 444-5905.\n>\n> Thanks,\n> Nasir Easterling\n> Founder, VOSS (VOSS RE LLC)\n> 7901 4th Street N, Suite 300, St. Petersburg, FL 33702\n>\n> I found your email on your website. This is a business note about my\n> product. Reply \"stop\" and I won't email again.\n>"
+  },
+  {
+    "sender": "Gustavo Bataller",
+    "from": "Gustavo Bataller <gustavo.bataller@ficaci.eu>",
+    "to": "contact@sjer.red",
+    "subject": "Does your session-log approach still cover what you need?",
+    "date": "2026-10-26",
+    "body": "Hi Jerred,\n\nIn July you described having Claude and Codex keep a log or plan for each session, so you could ask about earlier fixes and next steps. Does that still cover the continuity you need?\n\nI'd appreciate one recent example, especially if one tool picked up work from the other. Did the files carry the reasons behind earlier decisions as well as the status, and was there much reviewing or upkeep? A method that already solves this cheaply is valuable evidence for me.\n\nI'm Gustavo Bataller, researching continuity in AI-assisted work while developing a related software project. An AI assistant helps research and manage these emails under my instructions. A short written reply, if you have five minutes, is entirely optional. Please don't send private files or other people's information.\n\nThanks,\nGustavo\n\nResearch privacy: I act in my own name. I use your published contact for this study on a legitimate-interest basis. Participation is voluntary; reply to decline or ask me to stop, access, correct or delete your data. Identifiable correspondence is kept for at most 90 days; your identity won't be published. You can also complain to Spain's AEPD.\n\nSource: https://news.ycombinator.com/item?id=48778201"
+  },
+  {
+    "sender": "team@scubiee.com",
+    "from": "team@scubiee.com",
+    "to": "hn@sjer.red",
+    "subject": "thought this might be useful for your coding workflow",
+    "date": "2026-10-27",
+    "body": "hey,\ni saw your Hacker News comment in the \"karpathy on programming: “i've never felt this much behind”\" thread, where you mentioned working with Claude Code, especially for cli agents in a monorepo setup.\nit brings up a big challenge: coding agents often struggle with large codebases, pulling in too much irrelevant context and burning tokens. getting agents to focus on only the truly relevant code makes a difference.\nwe've built Scubiee, an open-source, local context engine to tackle this. in some of our own tests, we saw around 10-30% fewer input tokens by improving context retrieval.\ntake a look at https://scubiee.com/.\nif it's useful, a GitHub star would be greatly appreciated: https://github.com/Usmansayed/scubiee\n\n--\nUsman, Scubiee\nNew BEL Road, Mathikere, Bengaluru, Karnataka 560054, India\nnot interested? just reply \"unsubscribe\" and i won't email again."
+  },
+  {
+    "sender": "Juga",
+    "from": "Juga <juga.btc@gmail.com>",
+    "to": "hn@sjer.red",
+    "subject": "Your usage limits",
+    "date": "2026-11-07",
+    "body": "Hi,\n\nSaw your Hacker News comment about hitting usage limits faster than normal.\nWe run ZUXO. You get one key from us that works with all models, pay as you\ngo. The site is retail pricing, and for larger volume I can offer a\ndiscount. Tell me which models you use the most and your rough monthly\nusage, and I'll send you a test key when you're ready.\nJuga\n[image: ZUXO: one API for the frontier models, pay as you go.]\n<https://zuxo-signature-test.pages.dev/>\nZUXO: one API for the frontier models, pay as you go.\nSee how it works in 20 seconds <https://zuxo-signature-test.pages.dev/>"
+  },
+  {
+    "sender": "Hiroshi Yamamoto",
+    "from": "Hiroshi Yamamoto <hiroshiyamamoto@naniwanexus.com>",
+    "to": "hn@sjer.red",
+    "subject": "shepherdjerred, a question after your HN post about distributed systems",
+    "date": "2026-11-12",
+    "body": "Hi Jerred,\n\nI’m Hiroshi Yamamoto, a software engineer in Japan. I lead a small dev team called Naniwanexus. We got started early this year and have been doing well on AI training platforms.\n\nI came across your August 2024 Hacker News post and noticed you mentioned distributed systems and Kubernetes. It’s been a while since you posted. Would a small side partnership fit what you’re doing these days?\n\nThe arrangement I have in mind is pretty simple. We’d combine your experience with ours, decide together how to split the revenue, and agree on how much time you’d want to put in. Your regular work would come first.\n\nHappy to talk it through if it sounds interesting. Feel free to pick a time for a short call here: https://naniwanexus.com/#call\n\nIf you’d rather pass, a quick “Not interested” is all I need. I won’t email you again.\n\nAll the best,\nHiroshi\n\nP.S. Our website is still finding its feet. Thanks for bearing with us 🙂"
+  },
+  {
+    "sender": "Tony",
+    "from": "Tony <tony@amia.to>",
+    "to": "hn@sjer.red",
+    "subject": "Re: your HN comment on parallel coding-agent harnesses",
+    "date": "2026-11-20",
+    "body": "Hey Jerred,\n\nSaw your HN comment on how much the harness matters when running parallel Claude Code agents.\n\nWe ran into the exact same wall building Amia (17,468 commits in 30 days on one main branch with 11-31 parallel Claude Code & Codex sessions/hr). We built Amia as a native Apple Silicon Mac + iPhone workspace that puts all your harnesses in one list, lets agents spawn/message each other by name, tracks every step & spend, and pauses on your Lock Screen only before irreversible actions.\n\nFree locally with your own accounts (`brew install --cask amiahq/tap/amia` or https://amia.to/mac; 65s video: https://youtu.be/xvB1319tzCk). Happy to unlock a free month of Plus/Pro if you want to stress-test it against your parallel setup.\n\nBest,\nTony"
+  },
+  {
+    "sender": "Lisa from CoHear",
+    "from": "Lisa from CoHear <community@go.cohearhq.com>",
+    "to": "npm@sjer.red",
+    "subject": "Maintainer syncs & voice RFCs for astro-opengraph-images",
+    "date": "2026-11-21",
+    "body": "Hi there,\n\nI came across your open-source work on astro-opengraph-images—maintainers juggle so many design trade-offs across contributor calls, Discord chats, and solo voice notes before writing a single line of RFC prose.\n\nInstead of writing up architecture docs by hand after talking through a design, CoHear records on your phone and turns the audio into a shareable 1-page visual recap link—ready to drop into a GitHub Issue or PR with the signal-flow diagram, trade-off matrix, code snippet, and rollout checklist. Here is what a single maintainer sync turns into:\nhttps://www.cohear.work/visual-page/showcase-indie-dev/\n\nI’d like to give you one month of Meeting Plus membership for free. You can download the app (https://cohearhq.com/download) to test it on your next RFC brainstorm.\n\nWe also run an in-app partner program that shares subscription revenue when maintainers refer contributors or dev peers.\n\nLet me know what you think if you give it a spin, or reach out on WhatsApp anytime.\n\nBest,\nLisa\nCoHear\nWhatsApp: +1 (707) 456-8126\n539 W. Commerce St #6087, Dallas, TX 75208\n\nUnsubscribe (https://dash.cohearhq.com/u/bnBtQHNqZXIucmVk.Z__pE1Srg69pHcQHW1_TkQ)"
+  },
+  {
+    "sender": "Alex Brooks",
+    "from": "Alex Brooks <alex@trymodeless.ai>",
+    "to": "hn@sjer.red",
+    "subject": "Modeless for a $500 stack of coding tools",
+    "date": "2026-12-01",
+    "body": "Hi there,\n\nI saw your comment that Claude Ultra, ChatGPT Pro, Cursor Pro, and the rest\ncome out to about $500 a month, mostly from Claude and ChatGPT.\n\nI'm Alex, GTM at Modeless.ai. Modeless Auto runs your coding agent on a\ncheaper model and switches to a stronger one only when the work gets hard,\nso you stop paying top prices for easy tasks. So you are not paying\nflagship prices on every turn in a stack like that.\n\nIf you'd like to try it, there's a limited-time $10 credit when you add a\npayment method. Verification doesn't charge your card. See how it works:\nmodeless.ai\n<https://modeless.ai/free-credit?utm_source=email&utm_medium=cold&utm_campaign=free-credit&utm_content=2026-12-01&offer=free-credit>\n\nBest regards,\nAlex\n\n[image: Modeless]"
+  },
+  {
+    "sender": "zhanibek@nace.ai",
+    "from": "zhanibek@nace.ai",
+    "to": "github@sjer.red",
+    "subject": "An eval idea for Birmel",
+    "date": "2026-12-01",
+    "body": "Hi Jerred,\n\nI'm Zhanibek, cofounder and CTO at Nace.AI. We're building Drex, a decision\nmodel that's now available through Vercel AI Gateway.\n\nI thought Drex might be useful for checking Birmel's final disposition\nafter a turn: was the request fulfilled, unsupported, or just conversation?\nYou could compare that independent label with the agent's own report on\nsaved test turns.\n\nHere's an example using AI SDK 7. Set AI_GATEWAY_API_KEY on the server:\n\nimport { experimental_decide as decide } from 'ai';\n\nconst { answers } = await decide({\n  model: 'nace-ai/drex-max-v1.2',\n  state: \"Synthetic Discord turn: Someone asks for recent activity.\nThe activity tool succeeds, and the reply reports the returned\nactivity.\",\n  questions: { result: {\n    type: 'choice',\n    instructions: \"What is the final disposition of the turn?\",\n    criteria: {\n      conversation: \"A conversational turn that does not require a\nsupported operation.\",\n      supported: \"A supported operation was successfully fulfilled.\",\n      unsupported: \"The requested operation could not be supported or\ncompleted.\",\n    },\n  } },\n});\nconsole.log(answers.result); // choice + probabilities\n\nWould that be useful in your evals?\n\nBest,\nZhanibek\n\nIf this isn't relevant, let me know and I won't follow up."
+  },
+  {
+    "sender": "David Favour",
+    "from": "David Favour <davidfavour@careergrowthcatalyst.cv>",
+    "to": "hn@sjer.red",
+    "subject": "Re: Your full-stack engineering experience",
+    "date": "2026-12-05",
+    "body": "Hi Jerred,\n\nYour 5 years of full-stack engineering experience and your drive to find a\nspot where you feel challenged, including your interest in functional\nlanguages and Rust and your part-time master's in computer science at\nGeorgia Tech caught my attention.\n\nHow has your career progression been going, and are you open to new\nopportunities?\n\nI help professionals strengthen their CVs to stand out to employers. I'd be\nhappy to offer you a free CV review with practical recommendations.\n\nWould you be open to that?\n\nBest regards,\nDavid Favour\nCareer Document Specialist and Career Coach."
+  },
+  {
+    "sender": "Name redacted",
+    "from": "[sender address redacted]",
+    "to": "contact@sjer.red",
+    "subject": "HN thread on Monarch exports + AI",
+    "date": "2026-12-07",
+    "body": "Hey Jerred,\n\nSaw your HN comment about using Monarch exports to catch forgotten\nsubscriptions. I’m building an agentic wealth management platform, going\nbeyond PFM, and would love to learn from what you've tried. Nothing to sell\nyet. What would make you try something instead of the CSV workflow?\n\nHappy to chat over email or find a time <[booking link redacted]>.\n\n--\n*[name redacted]*\nFounder and CEO\n[company site redacted]"
+  },
+  {
+    "sender": "Alex Brooks",
+    "from": "Alex Brooks <alex@trymodeless.ai>",
+    "to": "hn@sjer.red",
+    "subject": "Re: Modeless for a $500 stack of coding tools",
+    "date": "2026-12-08",
+    "body": "Hi there,\n\nJust bumping this in case it got buried.\n\nModel choice and spend can still feel messy. If you'd rather not babysit\nwhich model to use for each ask, Fusion runs several at once and returns\none answer. Auto is for getting more done per dollar (roughly Opus-level on\nTerminal-Bench, about 1.7× more work per $).\n\nThere's a $10 credit when you add a payment method. Verification doesn't\ncharge your card. See how it works: modeless.ai\n<https://modeless.ai/free-credit?utm_source=email&utm_medium=cold&utm_campaign=free-credit&utm_content=12-02/S2&offer=free-credit>\n\nBest regards,\nAlex\n\n[image: Modeless]"
+  },
+  {
+    "sender": "Manish Vuppugandla",
+    "from": "Manish Vuppugandla <manish.vuppugandla@cxapp.com>",
+    "to": "\"github@sjer.red\" <github@sjer.red>",
+    "subject": "shepherdjerred/monorepo: 119 open PRs",
+    "date": "2026-12-10",
+    "body": "yo Jerred,\n\nReal quick before the pitch: this is the only email you'll get from me. If you don't reply, I'm out. Not tryna spam you or be annoying.\n\nSaw shepherdjerred/monorepo has 119 open PRs, and you merged 18 of the last 20 that landed.\n\nI work on Beat (gobeat.ai). We wanted a better Bugbot, so we built one, and now nothing merges on our team till it stops complaining. It drafts a first-pass review to you, and nothing posts until you approve. Free in beta.\n\nHeads up: connecting GitHub gives Beat access to the repos you can see.\n\nIf you're down, reply with the Google email you'd sign in with and I'll add you. Roast it all you want. Or just say no, all good.\n\nManish\nTech Lead, AI @ CXAI\nThe information transmitted, including any attachments, is intended only for the individual or entity to which it is addressed, and may contain confidential and/or privileged information. Any review, retransmission, dissemination or other use of, or taking of any action in reliance upon, this information by individuals or entities other than the intended recipient is prohibited, and all liability arising therefrom is disclaimed. If you have received this communication in error, please delete the information from any computer and notify the sender."
+  },
+  {
+    "sender": "Arseni Lapunov",
+    "from": "Arseni Lapunov <arseni@hugimuni.fr>",
+    "to": "hn@sjer.red",
+    "subject": "your HN comments",
+    "date": "2026-12-10",
+    "body": "Jerred, my AI went through Hacker News overnight, looking for people who\njuggle several agents or clients. It brought me your comment about herdr:\nsix agent CLIs under it, and a small app you wrote to keep track of your\nusage. That's a fun rig to build, and I'd keep going while it's fun.\n\nBut in case it has become a struggle, check out brnrd. It lives on your own\nmachine, on the Claude Code or Codex plan you already have, and holds all\nyour lines of work at once: what you asked for, what got done, what is next\non each. You write to it in plain text. You can step into any line whenever\nyou want; it keeps the record and carries the others forward meanwhile. You\nstop being the memory between sessions.\n\nWhen you come back the next day, what tells you what each of them was\nworking on? Tell me and I'll say straight whether brnrd would take that off\nyou.\n\n\nArseni"
+  },
+  {
+    "sender": "Recordist",
+    "from": "Recordist <team@hi.recordist.app>",
+    "to": "contact@sjer.red",
+    "subject": "What was said in a design discussion",
+    "date": "2026-12-18",
+    "body": "Hi Jerred,\n\nYour site says you work as a software engineer in Seattle and are studying\nfor a Master's at Georgia Tech alongside it.\n\nWhen a design discussion ends, do you go back over what was actually said,\nor work from memory and whatever notes someone took?\n\nWe make Recordist, which keeps a call word for word on your own devices,\nwith no bot in the meeting. Developers have a page at\nrecordist.app/for/developers-and-architects\n<https://recordist.app/for/developers-and-architects?from=it-y>\n\nHow you handle this would interest us.\n\nTo stop hearing from us, reply 'stop' and we won't write again.\n\nWith care,\nRecordist Team\n[image: Recordist]\nrecordist\nYour memory of every conversation that matters, and it stays with you.\nrecordist.app <https://recordist.app/?from=it-y>  ●  LinkedIn\n<https://www.linkedin.com/company/recordist>  ●  X @recordistapp\n<https://x.com/recordistapp>  ●  YouTube\n<https://www.youtube.com/@recordistapp>\nRecordist is made by Havihi Digital Inc., 2 McMillan Place, Welland,\nOntario L3B 0L5, Canada · +1 416 477 3314 · Privacy\n<https://recordist.app/privacy?from=it-y>"
+  },
+  {
+    "sender": "Noor Rahman",
+    "from": "Noor Rahman <noor@getpannier.com>",
+    "to": "contact@sjer.red",
+    "subject": "Which patch a local integration pass covers",
+    "date": "2026-12-19",
+    "body": "Hi Jerred,\n\nYour post on scaling CI weighed running checks locally. I wondered how a reviewer treats a stale local pass.\n\nIn a fictional import case I built in Pannier, a fresh read-only Claude Haiku 4.5 session via the MCP SDK accepted CI unit tests and a local integration pass. After I corrected the brief to say that pass covered only the previous patch, the reviewer kept the unit pass and found no integration run for the current patch.\n\nOnce we agree on one sanitized case, I’d deliver a project brief, a check and instructions for two compatible AI clients within one business day, for a one-time $49. No subscription or system access is needed.\n\nWould you want that for one of your projects?\n\nNoor Rahman\nPannier\n\nThis is a commercial offer from Pannier. Reply “stop” to opt out of future offers.\n9 George Street\nAuburn, NY 13021\nUS"
+  }
+]

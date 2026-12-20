@@ -1,0 +1,38 @@
+---
+type Props = {
+  sender: string;
+  from: string;
+  to: string;
+  subject: string;
+  date: string;
+  body: string;
+};
+
+const { sender, from, to, subject, date, body } = Astro.props;
+---
+
+<details class="my-3 overflow-hidden rounded-md border border-black/20 dark:border-white/25">
+  <summary
+    aria-label={`${sender}, ${date}, ${subject}`}
+    class="not-prose cursor-pointer px-3 py-2 hover:bg-black/5 focus-visible:outline-2 focus-visible:-outline-offset-2 dark:hover:bg-white/10"
+  >
+    <span class="inline-block w-[calc(100%-1.5rem)] align-middle">
+      <span class="flex flex-wrap items-baseline justify-between gap-x-4">
+        <span class="font-semibold [overflow-wrap:anywhere]">{sender}</span>
+        <time class="text-xs tabular-nums opacity-75" datetime={date}>
+          {date}
+        </time>
+      </span>
+      <span class="block text-sm [overflow-wrap:anywhere]">{subject}</span>
+    </span>
+  </summary>
+  <dl class="not-prose grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-y border-black/15 bg-black/5 px-3 py-2 text-sm dark:border-white/15 dark:bg-white/10">
+    <dt class="font-semibold">From</dt>
+    <dd class="[overflow-wrap:anywhere]">{from}</dd>
+    <dt class="font-semibold">To</dt>
+    <dd class="[overflow-wrap:anywhere]">{to}</dd>
+  </dl>
+  <div class="px-3">
+    <pre class="mt-3 whitespace-pre-wrap bg-transparent p-0 font-sans text-inherit [overflow-wrap:anywhere]">{body}</pre>
+  </div>
+</details>
