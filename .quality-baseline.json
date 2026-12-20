@@ -813,6 +813,7 @@
       "off no-restricted-imports @ playwright.config.ts": "legacy: unreviewed"
     },
     "packages/dotfiles/oxlint.config.ts": {
+      "ignore !private_dot_config/herdr-app/mods/my-agents/quota.js": "re-include the Herdr quota reader; the preset ignores every JS file and the language-coverage allowlist only shrinks",
       "off custom-rules/no-parent-imports @ bin/*.ts": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ scripts/**/*.ts": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ scripts/*.ts": "legacy: unreviewed",
@@ -822,6 +823,13 @@
       "off no-console @ bin/*.ts": "legacy: unreviewed",
       "off no-console @ scripts/**/*.ts": "legacy: unreviewed",
       "off no-console @ scripts/*.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-argument @ private_dot_config/herdr-app/mods/my-agents/quota.js": "quota.js is untyped Herdr JS loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
+      "off typescript/no-unsafe-assignment @ private_dot_config/herdr-app/mods/my-agents/quota.js": "quota.js is untyped Herdr JS loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
+      "off typescript/no-unsafe-call @ private_dot_config/herdr-app/mods/my-agents/quota.js": "quota.js is untyped Herdr JS loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
+      "off typescript/no-unsafe-member-access @ private_dot_config/herdr-app/mods/my-agents/quota.js": "quota.js is untyped Herdr JS loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
+      "off typescript/no-unsafe-return @ private_dot_config/herdr-app/mods/my-agents/quota.js": "quota.js is untyped Herdr JS loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
+      "off typescript/restrict-template-expressions @ private_dot_config/herdr-app/mods/my-agents/quota.js": "quota.js is untyped Herdr JS loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
+      "off typescript/strict-boolean-expressions @ private_dot_config/herdr-app/mods/my-agents/quota.js": "quota.js is untyped Herdr JS loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
       "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/*herdr_worktree_pool*.ts": "legacy: unreviewed",
       "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/codex_theme_restart_identity.ts": "legacy: unreviewed",
       "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_git_cleanup.ts": "legacy: unreviewed",
