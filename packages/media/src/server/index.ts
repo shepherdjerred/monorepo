@@ -59,6 +59,9 @@ import { listRequestInterests } from "#infrastructure/request-interest/read.ts";
 import { getRequestInterestProgress } from "#infrastructure/request-interest/progress.ts";
 import { PrismaQualityGuideAdministration } from "#infrastructure/quality-guide/service.ts";
 import { TrashGuideClient } from "#integrations/trash-guide/client.ts";
+import { createOperatorTokenReviewer } from "#integrations/operator/token-review.ts";
+import { createMediaOperator } from "#infrastructure/operator/service.ts";
+import { createOperatorApp } from "./operator/app.ts";
 
 const bootstrap = BootstrapSchema.parse(Bun.env);
 await initFeatureFlags();
@@ -206,6 +209,17 @@ const requestInterestCommands = new RequestInterestCommands(database, {
     series: permittedTvSectionId.value,
   },
 });
+const admin = new PrismaAdminApplication(database, cipher);
+const requestGates = {
+  afterWrite: () => {
+    dispatching ??= dispatchCommittedCommands();
+    return dispatching;
+  },
+  requestsEnabled: createGates(bootstrap.ENVIRONMENT).requests,
+  onError: (error: Error, requestId: string) => {
+    console.error(JSON.stringify(mediaRequestFailure(error, requestId)));
+  },
+};
 const app = createMediaApp({
   auth,
   media,
@@ -301,7 +315,7 @@ const app = createMediaApp({
       return flag.value;
     },
   }),
-  admin: new PrismaAdminApplication(database, cipher),
+  admin,
   capacityAdmin: new PrismaCapacityAdministration(database, capacityEnabled),
   plexEvents: {
     ingress: new PrismaPlexEventIngress(database, {
@@ -406,14 +420,7 @@ const app = createMediaApp({
   },
   catalog: catalogApplication,
   publicOrigin: bootstrap.PUBLIC_ORIGIN,
-  afterWrite: () => {
-    dispatching ??= dispatchCommittedCommands();
-    return dispatching;
-  },
-  requestsEnabled: createGates(bootstrap.ENVIRONMENT).requests,
-  onError: (error, requestId) => {
-    console.error(JSON.stringify(mediaRequestFailure(error, requestId)));
-  },
+  ...requestGates,
 });
 app.get("/readyz", async (c) => {
   try {
@@ -442,8 +449,26 @@ const server = Bun.serve({
   port: bootstrap.PORT,
   fetch: app.fetch,
 });
+const operatorServer =
+  bootstrap.MEDIA_OPERATOR_TOKEN_REVIEW === undefined
+    ? undefined
+    : Bun.serve({
+        hostname: "127.0.0.1",
+        port: 7353,
+        fetch: createOperatorApp({
+          ...requestGates,
+          review: createOperatorTokenReviewer(),
+          service: createMediaOperator(database, {
+            ownerAccountId: bootstrap.PLEX_OWNER_ACCOUNT_ID,
+            cipher,
+            plex: plexAuthentication,
+            admin,
+            media,
+          }),
+        }).fetch,
+      });
 const stop = async () => {
-  await server.stop();
+  await Promise.all([server.stop(), operatorServer?.stop()]);
   await temporal.close();
   await database.$disconnect();
   await shutdownFeatureFlags();

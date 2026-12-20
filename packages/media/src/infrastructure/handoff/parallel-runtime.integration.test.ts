@@ -202,7 +202,7 @@ test("durable managed storage approval requires an actual owner and permits repe
     db.$transaction((tx) =>
       activateRuntime(tx, { mode: "active", expectedVersion: 0 }, member.id),
     ),
-  ).rejects.toThrow("exact current owner activation");
+  ).rejects.toMatchObject({ code: "owner_required", status: 403 });
   await db.$transaction((tx) =>
     setManagedRuntime(tx, { mode: "active", expectedVersion: 0 }),
   );

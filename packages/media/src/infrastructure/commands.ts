@@ -72,7 +72,7 @@ export class PrismaMediaCommands extends QualityProfileCommands {
                   ),
                   mediaId: scope.mediaId,
                 }),
-                expected,
+                { expected },
               )
             : command.action === "cancel_request"
               ? await this.cancelWork(db, actor, {

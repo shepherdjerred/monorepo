@@ -21,7 +21,7 @@ import { subtitleAccepted } from "#domain/subtitle-quality.ts";
 import { currentSubtitleWork } from "#automation/subtitles/authority.ts";
 import { lockSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
 import { createHash } from "node:crypto";
-import { PrismaMediaCommands } from "./commands.ts";
+import { PrismaRuntimeAdministration } from "./handoff/runtime-admin.ts";
 import type { Database } from "./database.ts";
 import {
   parseManualSubtitle,
@@ -30,11 +30,6 @@ import {
 } from "./manual-subtitle.ts";
 import { createManualReplacementCandidate } from "./manual-subtitle-replacement.ts";
 import { queueOperation } from "#automation/store.ts";
-import {
-  RuntimeStateSchema,
-  SetRuntimeSchema,
-} from "#shared/runtime/contract.ts";
-import { setManagedRuntime } from "#infrastructure/handoff/parallel-runtime.ts";
 import {
   retireWriters,
   RetireWritersSchema,
@@ -125,51 +120,12 @@ function credentialFingerprint(
       );
 }
 
-export class PrismaAdminApplication extends PrismaMediaCommands {
+export class PrismaAdminApplication extends PrismaRuntimeAdministration {
   constructor(
     private readonly db: Database,
     private readonly cipher: CredentialCipher,
   ) {
-    super(db, { keepDays: 30 });
-  }
-
-  async runtime(actor: MediaActor) {
-    requireOwner(actor);
-    const row = await this.db.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    });
-    return RuntimeStateSchema.parse({
-      mode: row.mode,
-      recoveryEpoch: row.recoveryEpoch,
-      ownershipConfirmed: row.ownershipConfirmed,
-      version: row.version,
-    });
-  }
-
-  setRuntime(
-    actor: MediaActor,
-    key: string,
-    raw: z.input<typeof SetRuntimeSchema>,
-  ) {
-    requireOwner(actor);
-    const input = SetRuntimeSchema.parse(raw);
-    return this.commandWithProtocol(
-      actor,
-      key,
-      {
-        command: { kind: "set_runtime", input },
-        decode: (value) => RuntimeStateSchema.parse(value),
-      },
-      async (tx) => {
-        const row = await setManagedRuntime(tx, input, actor.id);
-        return {
-          mode: row.mode,
-          recoveryEpoch: row.recoveryEpoch,
-          ownershipConfirmed: row.ownershipConfirmed,
-          version: row.version,
-        };
-      },
-    );
+    super(db);
   }
 
   retireWriters(

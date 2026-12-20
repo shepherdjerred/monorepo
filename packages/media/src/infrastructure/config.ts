@@ -10,6 +10,7 @@ export const BootstrapSchema = z
   .object({
     DATABASE_URL: z.url(),
     MEDIA_CREDENTIAL_KEY: z.string().min(1),
+    MEDIA_OPERATOR_TOKEN_REVIEW: z.literal("true").optional(),
     PLEX_SERVER_MACHINE_ID: z.string().min(1),
     PLEX_SERVER_URL: z.url(),
     PLEX_OWNER_ACCOUNT_ID: z.string().min(1),

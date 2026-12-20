@@ -3,6 +3,7 @@ import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/impor
 import {
   dnsEgressRule,
   externalHttpsEgressRule,
+  kubernetesApiEgressRule,
   blackboxExporterPeer,
   nsPeer,
   prometheusServerPeer,
@@ -45,6 +46,7 @@ export function createMediaApplicationNetworkPolicies(
         flags,
         telemetry,
         externalHttpsEgressRule(),
+        kubernetesApiEgressRule(),
         // Login verifies the user's own library access against the existing Plex service.
         { to: [{ podSelector: {} }], ports: [tcp(32_400)] },
         {
