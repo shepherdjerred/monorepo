@@ -37,7 +37,7 @@
     {
       "key": "tasksforobsidian",
       "identifier": "group.com.tasksforobsidian",
-      "name": "Facet Shared App Group",
+      "name": "TaskNotes shared app data",
       "importId": "group.com.tasksforobsidian"
     }
   ],
@@ -245,7 +245,8 @@
       "xcodeCloud": {
         "productId": "98D77B20-0714-4B60-BFC4-79B4948CAE89",
         "webhookHostname": "xcode-cloud-webhook.sjer.red",
-        "webhookName": "Homelab Temporal Alertmanager",
+        "webhookName": "PagerDuty",
+        "webhookImportId": "00b1e2a5-b2b1-4085-91e6-ef698243c42c",
         "envVars": [],
         "workflows": [
           {

@@ -600,9 +600,10 @@ func handleMockWebAuth(st *mockASCState, args []string) int {
 		if st.WebAuthFailStderr != "" {
 			return emitError(st.WebAuthFailStderr)
 		}
-		return emitJSON(map[string]bool{
-			"authenticated": st.WebAuthAuthenticated,
-			"valid":         st.WebAuthAuthenticated,
+		return emitJSON(map[string]any{
+			"authenticated":    st.WebAuthAuthenticated,
+			"valid":            st.WebAuthAuthenticated,
+			"publicProviderId": "public-provider-1",
 		})
 	case "export":
 		flags := parseMockFlags(args[1:])
@@ -636,7 +637,7 @@ func handleMockWebAppGroups(st *mockASCState, args []string) (int, bool) {
 		for _, k := range keys {
 			groups = append(groups, st.AppGroups[k])
 		}
-		return emitJSON(map[string]any{"groups": groups}), false
+		return emitJSON(map[string]any{"data": groups}), false
 	case "create":
 		id := st.nextID("ag")
 		g := &mockAppGroup{
@@ -695,38 +696,6 @@ func handleMockWebICloudContainers(st *mockASCState, args []string) (int, bool) 
 		return emitJSON(map[string]any{"container": c}), true
 	default:
 		return emitError("unknown web icloud-containers subcommand: " + args[0]), false
-	}
-}
-
-func handleMockWebBundleIDs(st *mockASCState, args []string) (int, bool) {
-	if len(args) == 0 {
-		return emitError("missing web bundle-ids subcommand"), false
-	}
-	if args[0] == "capabilities" {
-		return handleMockWebBundleIDCapabilities(st, args[1:])
-	}
-	flags := parseMockFlags(args[1:])
-	switch args[0] {
-	case "list":
-		keys := make([]string, 0, len(st.PortalBundleIDs))
-		for k := range st.PortalBundleIDs {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		items := make([]*mockPortalBundleID, 0, len(keys))
-		for _, k := range keys {
-			items = append(items, st.PortalBundleIDs[k])
-		}
-		return emitJSON(map[string]any{"bundleIds": items}), false
-	case "view":
-		bid := flags.vals["bundle-id"]
-		b, ok := st.PortalBundleIDs[bid]
-		if !ok {
-			return emitError("404 not found: portal bundle id " + bid), false
-		}
-		return emitJSON(b), false
-	default:
-		return emitError("unknown web bundle-ids subcommand: " + args[0]), false
 	}
 }
 

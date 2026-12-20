@@ -760,7 +760,7 @@ func TestXcodeCloudWebhookResourceLifecycle(t *testing.T) {
 			return
 		}
 
-		const basePrefix = "/teams/TEAM123456/products/prod-1/webhooks"
+		const basePrefix = "/teams/public-provider-1/products/prod-1/webhooks"
 		switch {
 		case r.URL.Path == basePrefix && r.Method == http.MethodGet:
 			items := make([]xcwebhook.Webhook, 0, len(webhooks))

@@ -39,11 +39,8 @@ func (c *Client) ListAppGroups(ctx context.Context) ([]AppGroup, error) {
 	var resp struct {
 		Groups []AppGroup `json:"groups"`
 		Data   []struct {
-			ID         string `json:"id"`
-			Attributes struct {
-				Identifier string `json:"identifier"`
-				Name       string `json:"name"`
-			} `json:"attributes"`
+			AppGroup
+			Attributes *AppGroup `json:"attributes"`
 		} `json:"data"`
 	}
 	if err := c.RunJSON(ctx, args, &resp); err != nil {
@@ -54,11 +51,12 @@ func (c *Client) ListAppGroups(ctx context.Context) ([]AppGroup, error) {
 	}
 	out := make([]AppGroup, 0, len(resp.Data))
 	for _, item := range resp.Data {
-		out = append(out, AppGroup{
-			ID:         item.ID,
-			Identifier: item.Attributes.Identifier,
-			Name:       item.Attributes.Name,
-		})
+		group := item.AppGroup
+		if item.Attributes != nil {
+			group.Identifier = item.Attributes.Identifier
+			group.Name = item.Attributes.Name
+		}
+		out = append(out, group)
 	}
 	return out, nil
 }
@@ -117,71 +115,6 @@ func (c *Client) DeleteAppGroup(ctx context.Context, groupResourceID string) err
 	})
 	_, err := c.Run(ctx, args)
 	return err
-}
-
-// PortalBundleID represents a Developer Portal Bundle ID with capability associations.
-type PortalBundleID struct {
-	ID              string   `json:"id"`
-	Identifier      string   `json:"identifier"`
-	Name            string   `json:"name"`
-	AppGroupIDs     []string `json:"appGroupIds"`
-	CloudContainers []string `json:"cloudContainerIds"`
-}
-
-// FindPortalBundleID resolves a Developer Portal Bundle ID by bundle identifier.
-func (c *Client) FindPortalBundleID(ctx context.Context, identifier string) (*PortalBundleID, error) {
-	if err := c.RequireAuthMode(AuthModeWebSession); err != nil {
-		return nil, err
-	}
-	args := c.appendWebCommonFlags([]string{"web", "bundle-ids", "list", "--output", "json"})
-	var resp struct {
-		BundleIDs []PortalBundleID `json:"bundleIds"`
-		Data      []struct {
-			ID         string `json:"id"`
-			Attributes struct {
-				Identifier string `json:"identifier"`
-				Name       string `json:"name"`
-			} `json:"attributes"`
-		} `json:"data"`
-	}
-	if err := c.RunJSON(ctx, args, &resp); err != nil {
-		return nil, err
-	}
-	for i := range resp.BundleIDs {
-		if resp.BundleIDs[i].Identifier == identifier {
-			return &resp.BundleIDs[i], nil
-		}
-	}
-	for _, item := range resp.Data {
-		if item.Attributes.Identifier == identifier {
-			return &PortalBundleID{
-				ID:         item.ID,
-				Identifier: item.Attributes.Identifier,
-				Name:       item.Attributes.Name,
-			}, nil
-		}
-	}
-	return nil, fmt.Errorf("%w: portal bundle id %q", ErrNotFound, identifier)
-}
-
-// GetPortalBundleID fetches one Developer Portal Bundle ID including its capability associations.
-func (c *Client) GetPortalBundleID(ctx context.Context, bundleResourceID string) (*PortalBundleID, error) {
-	if err := c.RequireAuthMode(AuthModeWebSession); err != nil {
-		return nil, err
-	}
-	args := c.appendWebCommonFlags([]string{
-		"web", "bundle-ids", "view",
-		"--bundle-id", bundleResourceID,
-		"--output", "json",
-	})
-	var resp PortalBundleID
-	if err := c.RunJSON(ctx, args, &resp); err != nil {
-		return nil, err
-	}
-	if resp.ID == "" {
-		return nil, fmt.Errorf("%w: portal bundle id %q", ErrNotFound, bundleResourceID)
-	}
-	return &resp, nil
 }
 
 // SetBundleIDAppGroups reconciles the exact set of App Group resource IDs assigned to a Bundle ID.

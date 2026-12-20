@@ -29,6 +29,31 @@ func testSessionBundle() []byte {
 	return []byte(`{"cookies":[{"name":"myacinfo","value":"test-cookie-value","domain":"127.0.0.1","path":"/"}]}`)
 }
 
+func TestListAppleWebhookDestinations(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/teams/public-provider/products/prod-1/webhooks" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`[{"id":"hook-1","content":{"name":"Build events","url":"https://hooks.example.com/build"}}]`))
+	}))
+	defer srv.Close()
+	client := xcwebhook.New(srv.URL, "public-provider", staticSessionExporter{bundle: testSessionBundle()})
+	hook, err := client.Get(t.Context(), "prod-1", "hook-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := xcwebhook.Webhook{ID: "hook-1", Name: "Build events", URL: "https://hooks.example.com/build", Enabled: true}
+	if *hook != want {
+		t.Fatalf("Get returned %+v, want %+v", *hook, want)
+	}
+	if _, err := client.Get(t.Context(), "missing-product", "hook-1"); err == nil || errors.Is(err, xcwebhook.ErrNotFound) {
+		t.Fatalf("collection failure must not be interpreted as a missing webhook: %v", err)
+	}
+}
+
 func TestClientCRUDAndAuthHeaders(t *testing.T) {
 	t.Parallel()
 

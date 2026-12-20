@@ -47,7 +47,8 @@ type Config struct {
 
 // Client invokes asc commands with allowlisted environment variables and secret redaction.
 type Client struct {
-	cfg Config
+	cfg            Config
+	webSessionSlot chan struct{}
 }
 
 // New constructs a Client from cfg, defaulting AscBinary to "asc".
@@ -56,7 +57,11 @@ func New(cfg *Config) *Client {
 	if copied.AscBinary == "" {
 		copied.AscBinary = "asc"
 	}
-	return &Client{cfg: copied}
+	client := &Client{cfg: copied}
+	if copied.AuthMode == AuthModeWebSession {
+		client.webSessionSlot = make(chan struct{}, 1)
+	}
+	return client
 }
 
 // AuthMode returns the configured authentication mode.
@@ -207,6 +212,20 @@ func writeEphemeralFile(pattern, content string) (filePath string, cleanup func(
 // Run executes asc with args and returns raw stdout. Any secret in extraSecrets
 // is scrubbed from returned errors and command diagnostics.
 func (c *Client) Run(ctx context.Context, args []string, extraSecrets ...string) ([]byte, error) {
+	if c.webSessionSlot == nil {
+		return c.run(ctx, args, extraSecrets...)
+	}
+	// Even read commands can refresh the shared Apple web-session cache.
+	select {
+	case <-ctx.Done():
+		return nil, fmt.Errorf("wait for asc web session: %w", ctx.Err())
+	case c.webSessionSlot <- struct{}{}:
+		defer func() { <-c.webSessionSlot }()
+	}
+	return c.run(ctx, args, extraSecrets...)
+}
+
+func (c *Client) run(ctx context.Context, args []string, extraSecrets ...string) ([]byte, error) {
 	var keyFile string
 	if c.cfg.AuthMode == AuthModeAPIKey && c.cfg.PrivateKey != "" {
 		var cleanup func()
@@ -295,26 +314,47 @@ func (c *Client) RunWithPayloadFile(
 	return c.RunJSON(ctx, resolved, dst, extraSecrets...)
 }
 
-// CheckWebSession verifies a cached Apple web session exists without prompting.
-func (c *Client) CheckWebSession(ctx context.Context) error {
+type webSessionStatus struct {
+	Authenticated    bool   `json:"authenticated"`
+	Valid            bool   `json:"valid"`
+	PublicProviderID string `json:"publicProviderId"`
+}
+
+func (c *Client) readWebSessionStatus(ctx context.Context) (webSessionStatus, error) {
+	var status webSessionStatus
 	if err := c.RequireAuthMode(AuthModeWebSession); err != nil {
-		return err
+		return status, err
 	}
 	args := []string{"web", "auth", "status", "--output", "json"}
 	if c.cfg.AppleID != "" {
 		args = append(args, "--apple-id", c.cfg.AppleID)
 	}
-	var status struct {
-		Authenticated bool `json:"authenticated"`
-		Valid         bool `json:"valid"`
-	}
 	if err := c.RunJSON(ctx, args, &status); err != nil {
-		return fmt.Errorf("%w: %w", ErrWebSessionExpired, err)
+		return status, fmt.Errorf("%w: %w", ErrWebSessionExpired, err)
 	}
 	if !status.Authenticated && !status.Valid {
-		return fmt.Errorf("%w: run `asc web auth login --apple-id %q`", ErrWebSessionExpired, c.cfg.AppleID)
+		return status, fmt.Errorf("%w: run `asc web auth login --apple-id %q`", ErrWebSessionExpired, c.cfg.AppleID)
 	}
-	return nil
+	return status, nil
+}
+
+// CheckWebSession verifies a cached Apple web session exists without prompting.
+func (c *Client) CheckWebSession(ctx context.Context) error {
+	_, err := c.readWebSessionStatus(ctx)
+	return err
+}
+
+// WebPublicProviderID returns the App Store Connect provider used by Xcode Cloud.
+func (c *Client) WebPublicProviderID(ctx context.Context) (string, error) {
+	status, err := c.readWebSessionStatus(ctx)
+	if err != nil {
+		return "", err
+	}
+	id := strings.TrimSpace(status.PublicProviderID)
+	if id == "" {
+		return "", errors.New("asc web session has no App Store Connect public provider ID")
+	}
+	return id, nil
 }
 
 func isNotFoundStderr(s string) bool {

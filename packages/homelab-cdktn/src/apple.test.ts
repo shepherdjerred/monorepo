@@ -168,9 +168,13 @@ describe("apple OpenTofu stacks", () => {
     const webhooks = config.resource["apple_xcode_cloud_webhook"] ?? {};
     expect(webhooks["facet_ios_xc_webhook"]).toMatchObject({
       product_id: "98D77B20-0714-4B60-BFC4-79B4948CAE89",
-      name: "Homelab Temporal Alertmanager",
+      name: "PagerDuty",
       url: "https://xcode-cloud-webhook.sjer.red/hook/${var.xcode_cloud_webhook_token}",
       enabled: true,
+    });
+    expect(config.import).toContainEqual({
+      to: "apple_xcode_cloud_webhook.facet_ios_xc_webhook",
+      id: "98D77B20-0714-4B60-BFC4-79B4948CAE89/00b1e2a5-b2b1-4085-91e6-ef698243c42c",
     });
   });
 });
