@@ -402,6 +402,7 @@
         "@base-ui/react": "^1.7.0",
         "@orama/orama": "^3.1.18",
         "@sentry/react": "^11.18.0",
+        "@shepherdjerred/better-skill-capped-manifest": "workspace:*",
         "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
         "@tanstack/query-async-storage-persister": "^5.101.4",
@@ -432,6 +433,24 @@
         "tailwindcss": "^4.2.4",
         "vite": "^8.0.11",
         "vitest": "5.1.2",
+      },
+    },
+    "packages/better-skill-capped-manifest": {
+      "name": "@shepherdjerred/better-skill-capped-manifest",
+      "version": "0.1.0",
+      "dependencies": {
+        "zod": "^4.4.3",
+      },
+      "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
+        "@shepherdjerred/oxlint-config": "workspace:*",
+        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/recommended": "^1.0.13",
+        "@tsconfig/strictest": "^2.0.8",
+        "@types/bun": "1.4.5",
+        "@typescript/native": "npm:typescript@7.0.2",
+        "typescript": "^6.0.3",
+        "vitest": "catalog:",
       },
     },
     "packages/bugsink-config": {
@@ -2974,6 +2993,7 @@
         "@sentry/bun": "^11.18.0",
         "@shepherdjerred/agent-identity": "workspace:*",
         "@shepherdjerred/analytics": "workspace:*",
+        "@shepherdjerred/better-skill-capped-manifest": "workspace:*",
         "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/code-review": "workspace:*",
         "@shepherdjerred/config": "workspace:*",
@@ -4971,6 +4991,8 @@
     "@shepherdjerred/architecture": ["@shepherdjerred/architecture@workspace:packages/architecture"],
 
     "@shepherdjerred/artifacts": ["@shepherdjerred/artifacts@workspace:packages/artifacts"],
+
+    "@shepherdjerred/better-skill-capped-manifest": ["@shepherdjerred/better-skill-capped-manifest@workspace:packages/better-skill-capped-manifest"],
 
     "@shepherdjerred/bugsink-config": ["@shepherdjerred/bugsink-config@workspace:packages/bugsink-config"],
 

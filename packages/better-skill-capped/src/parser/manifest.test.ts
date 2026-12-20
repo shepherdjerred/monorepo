@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { ManifestSchema } from "./manifest.ts";
-import fixture from "./fixtures/manifest.json";
+import { ManifestSchema } from "@shepherdjerred/better-skill-capped-manifest";
+import fixture from "@shepherdjerred/better-skill-capped-manifest/fixture";
 
 function must<T>(value: T | undefined | null): T {
   if (value === undefined || value === null) {
@@ -89,6 +89,24 @@ describe("ManifestSchema", () => {
     expect(commentary.rune1).toBe("");
     expect(commentary.item1).toBe("");
   });
+
+  test("accepts commentaries with missing champion metadata", () => {
+    const data = withFirstCommentaryOverride({
+      yourChampion: "",
+      theirChampion: "",
+    });
+    const commentary = must(ManifestSchema.parse(data).commentaries[0]);
+    expect(commentary.yourChampion).toBe("");
+    expect(commentary.theirChampion).toBe("");
+  });
+
+  test.each(["videos", "commentaries", "courses"] as const)(
+    "rejects a catalog with no %s",
+    (section) => {
+      const data = { ...fixture, [section]: [] };
+      expect(ManifestSchema.safeParse(data).success).toBe(false);
+    },
+  );
 
   test("parses staff with playerPeakRank", () => {
     const result = ManifestSchema.parse(fixture);

@@ -66,11 +66,14 @@ export function FacetChecklist({
         : [...selected, value],
     );
   };
+  const sectionId = `facet-${title.toLowerCase().replaceAll(" ", "-")}`;
 
   return (
     <Card className="py-4">
       <CardHeader className="px-4">
-        <CardTitle className="text-sm">{title}</CardTitle>
+        <CardTitle id={`${sectionId}-heading`} className="text-sm">
+          {title}
+        </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-2 px-4">
         {values.length > searchThreshold && (
@@ -90,24 +93,30 @@ export function FacetChecklist({
               "max-h-72 overflow-y-auto pr-2.5 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-muted-foreground/30",
           )}
         >
-          {visible.map(([value, count]) => (
-            <div key={value} className="flex items-center gap-2">
-              <Checkbox
-                id={`${title}-${value}`}
-                checked={selected.includes(value)}
-                onCheckedChange={() => {
-                  toggle(value);
-                }}
-              />
-              <Label
-                htmlFor={`${title}-${value}`}
-                className="flex w-full justify-between gap-2 font-normal"
-              >
-                <span className="truncate py-0.5">{value}</span>
-                <span className="text-muted-foreground">{count}</span>
-              </Label>
-            </div>
-          ))}
+          {visible.map(([value, count], index) => {
+            const id = `${sectionId}-${String(index)}`;
+            return (
+              <div key={value} className="flex items-center gap-2">
+                <Checkbox
+                  id={id}
+                  aria-labelledby={`${sectionId}-heading ${id}-label`}
+                  checked={selected.includes(value)}
+                  onCheckedChange={() => {
+                    toggle(value);
+                  }}
+                />
+                <Label
+                  htmlFor={id}
+                  className="flex w-full justify-between gap-2 font-normal"
+                >
+                  <span id={`${id}-label`} className="truncate py-0.5">
+                    {value}
+                  </span>
+                  <span className="text-muted-foreground">{count}</span>
+                </Label>
+              </div>
+            );
+          })}
         </div>
       </CardContent>
     </Card>

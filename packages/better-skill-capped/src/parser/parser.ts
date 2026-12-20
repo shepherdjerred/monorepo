@@ -11,7 +11,7 @@ import type {
   ManifestCourse,
   ManifestCourseChapters,
   ManifestVideo,
-} from "./manifest.ts";
+} from "@shepherdjerred/better-skill-capped-manifest";
 import { parseRole } from "#src/model/role";
 import { rawTitleToDisplayTitle } from "#src/utils/title-utilities";
 import { getCommentaryUrl, getVideoUrl } from "#src/utils/url-utilities";
@@ -202,12 +202,16 @@ function parseCourses(
 // the heading, so derive the title from it instead of filtering.
 function parseCommentary(commentary: ManifestCommentary): Commentary {
   const gameLengthInSeconds = parseGameTime(commentary.gameTime);
+  const matchupTitle =
+    commentary.yourChampion === "" || commentary.theirChampion === ""
+      ? `Commentary by ${commentary.staff}`
+      : `${commentary.yourChampion} vs ${commentary.theirChampion}`;
   return {
     kind: "commentary",
     role: parseRole(commentary.role),
     title:
       commentary.title === undefined
-        ? `${commentary.yourChampion} vs ${commentary.theirChampion}`
+        ? matchupTitle
         : rawTitleToDisplayTitle(commentary.title),
     description: commentary.desc ?? "",
     releaseDate: parseDate(commentary.rDate),

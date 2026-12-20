@@ -577,7 +577,7 @@ COPY --parents \
   packages/homelab/src/domain-registry.ts \
   packages/homelab/src/domain-registry.json \
   packages/homelab/src/node-addresses.ts \
-  packages/temporal-observability \
+  packages/temporal-observability packages/better-skill-capped-manifest \
   packages/config \
   packages/bugsink-config \
   packages/text \

@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { ManifestSchema } from "@shepherdjerred/better-skill-capped-manifest";
 import { putS3Object } from "#shared/infra/s3.ts";
 
 type S3UploadConfig = {
@@ -125,6 +126,9 @@ export const fetcherActivities = {
       );
     }
     const json: unknown = await response.json();
+    // Keep the last published catalog when upstream changes beyond what the
+    // site can render. This uses the same contract as the browser fetch.
+    ManifestSchema.parse(json);
     const body = JSON.stringify(json);
     const sizeBytes = Buffer.byteLength(body, "utf8");
 

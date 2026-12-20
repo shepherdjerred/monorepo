@@ -1,7 +1,7 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { z } from "zod";
-import { MANIFEST_SCHEMA_VERSION } from "#src/parser/manifest";
+import { MANIFEST_SCHEMA_VERSION } from "@shepherdjerred/better-skill-capped-manifest";
 import { QUERY_CACHE_KEY } from "#src/storage/keys";
 import { safeStorage } from "#src/lib/safe-storage";
 
