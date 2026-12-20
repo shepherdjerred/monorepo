@@ -333,13 +333,13 @@ function recoveryContext(
   return { context, control, described };
 }
 
-test("the download sweep releases only a corroborated missing partial movie transfer and never adds the same hash again", async () => {
+async function startDownloadingMovieAttempt(progress: number) {
   const f = await submitted("default");
   const { db, context: original } = f.source;
-  const { context, control } = recoveryContext(f);
+  const recovery = recoveryContext(f);
   const inventory = vi.spyOn(original.qbittorrent, "listAll");
   inventory.mockResolvedValueOnce([
-    { ...f.transfer, state: "downloading", progress: 0.2 },
+    { ...f.transfer, state: "downloading", progress },
   ]);
   expect(
     await f.movie.observeMovieAcquisitionV4(
@@ -347,6 +347,12 @@ test("the download sweep releases only a corroborated missing partial movie tran
       testPlexBindingExecution(),
     ),
   ).toMatchObject({ status: "downloading" });
+  return { f, db, inventory, ...recovery };
+}
+
+test("the download sweep releases only a corroborated missing partial movie transfer and never adds the same hash again", async () => {
+  const { f, db, context, control, inventory } =
+    await startDownloadingMovieAttempt(0.2);
   inventory.mockResolvedValue([]);
   const missing = await f.movie.observeMovieAcquisitionV4(
     f.attemptInput,
@@ -446,6 +452,76 @@ test("the download sweep releases only a corroborated missing partial movie tran
   expect(await db.acquisitionReservation.count()).toBe(0);
   expect(f.source.wire.additions()).toBe(1);
   expect(f.source.wire.control.deletes).toBe(0);
+});
+
+test("the download sweep retires a partial movie transfer lost after a completed coordinator once retry records movie_retry_torrent_unconfirmed", async () => {
+  const { f, db, context, control, inventory } =
+    await startDownloadingMovieAttempt(0.78);
+  await f.finishMediaOperation({
+    operationId: f.birth.operationId,
+    status: "completed",
+    reason: "intent_changed",
+  });
+  const hash = "c".repeat(40);
+  const witness = {
+    ...f.transfer,
+    infohash_v1: hash,
+    hash,
+    tags: "another",
+    save_path: "/downloads/media/other",
+    content_path: "/downloads/media/other/file",
+  };
+  await db.torrent.create({
+    data: {
+      providerId: f.torrent.providerId,
+      infoHash: hash,
+      qbittorrentId: hash,
+      state: "seeding",
+      ownershipEpoch: f.birth.recoveryEpoch,
+      owned: true,
+      seedingPolicy: { kind: "public" },
+    },
+  });
+  inventory.mockResolvedValue([witness]);
+  control.root = "COMPLETED";
+  control.child = "COMPLETED";
+  await sweepDownloads(context, null);
+  expect(
+    await db.acquisitionReservation.count({ where: { attemptId: f.birth.id } }),
+  ).toBe(1);
+  const blocked = await db.operation.findFirstOrThrow({
+    where: {
+      payload: { path: ["movieRetryV1", "attemptId"], equals: f.birth.id },
+    },
+  });
+  await f.finishMediaOperation({
+    operationId: blocked.id,
+    status: "reconciling",
+    reason: "movie_retry_torrent_unconfirmed",
+  });
+  await sweepDownloads(context, null);
+  expect(await db.acquisitionReservation.count()).toBe(0);
+  expect(
+    await db.acquisitionAttempt.findUniqueOrThrow({
+      where: { id: f.birth.id },
+      include: { torrent: true },
+    }),
+  ).toMatchObject({
+    state: "obsolete",
+    torrent: { state: "missing", owned: true },
+  });
+  const follow = await db.operation.findUniqueOrThrow({
+    where: { idempotencyKey: `movie-missing-rediscover-v4:${f.birth.id}` },
+  });
+  expect(
+    await db.operation.findUnique({ where: { id: blocked.id } }),
+  ).toMatchObject({
+    status: "completed",
+    result: {
+      reason: "movie_retry_torrent_unconfirmed",
+      supersededByOperationId: follow.id,
+    },
+  });
 });
 
 test.each(MovieEditionKeySchema.options)(

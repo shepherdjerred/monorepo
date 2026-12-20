@@ -133,18 +133,23 @@ async function ordinaryExclusionGate(
   context: MediaAutomationContext,
   observedAttempt: AcquisitionAttempt,
   coordinatorId: string,
-): Promise<{ allowed: boolean; blockedOnExclusion: boolean }> {
+): Promise<{ allowed: boolean; recoverableCompleted: boolean }> {
   const coordinator = await context.db.operation.findUnique({
     where: { id: coordinatorId },
     select: { status: true, result: true },
   });
-  const blockedOnExclusion =
-    coordinator?.status === "reconciling" &&
-    z
-      .object({ reason: z.literal(PLEX_EXCLUSION_PROOF_REQUIRED) })
-      .safeParse(coordinator.result).success;
+  const recoverableCompleted =
+    observedAttempt.state !== "cancelled" &&
+    ((coordinator?.status === "reconciling" &&
+      z
+        .object({ reason: z.literal(PLEX_EXCLUSION_PROOF_REQUIRED) })
+        .safeParse(coordinator.result).success) ||
+      (coordinator?.status === "completed" &&
+        z
+          .object({ reason: z.literal("intent_changed") })
+          .safeParse(coordinator.result).success));
   if (observedAttempt.state === "imported")
-    return { allowed: true, blockedOnExclusion };
+    return { allowed: true, recoverableCompleted };
   const item = await context.db.mediaItem.findFirst({
     where: { id: { in: observedAttempt.mediaIds } },
     select: { kind: true },
@@ -159,7 +164,7 @@ async function ordinaryExclusionGate(
     context.db,
     libraryKind,
   );
-  return { allowed, blockedOnExclusion };
+  return { allowed, recoverableCompleted };
 }
 
 async function sweepOrdinaryDownloadAttempt(
@@ -191,7 +196,7 @@ async function sweepOrdinaryDownloadAttempt(
   if (
     root === null ||
     (!failedStatuses.has(root.status) &&
-      !(gate.blockedOnExclusion && root.status === "COMPLETED"))
+      !(gate.recoverableCompleted && root.status === "COMPLETED"))
   )
     return;
   const child = await context.describeWorkflow(`media-acquire-${attempt.id}`);

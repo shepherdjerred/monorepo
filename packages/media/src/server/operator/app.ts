@@ -5,6 +5,7 @@ import { MediaError } from "#application/errors.ts";
 import { IdempotencyKeySchema } from "#infrastructure/commands.ts";
 import type { createMediaOperator } from "#infrastructure/operator/service.ts";
 import { CreateRequestSchema } from "#shared/contract.ts";
+import { MovieRequestV4Schema } from "#shared/movie-editions/lifecycle/lifecycle-v4.ts";
 import { SetRuntimeSchema } from "#shared/runtime/contract.ts";
 import {
   mediaErrorResponse,
@@ -18,6 +19,9 @@ import { mediaSecurityHeaders } from "#server/static/security-headers.ts";
 const path = "/api/v1/operator";
 const OperatorRequestSchema = CreateRequestSchema.omit({
   requesterUserId: true,
+});
+const OperatorMovieRequestSchema = MovieRequestV4Schema.omit({
+  subjectUserId: true,
 });
 const TargetSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -94,7 +98,15 @@ export function createOperatorApp(dependencies: OperatorRouteDependencies) {
       await service.target(target.kind, target.externalId, target.seasonNumber),
     );
   });
-  app.post(`${path}/requests`, async (c) => {
+  async function readOperatorWrite<T>(
+    c: {
+      req: {
+        header: (name: string) => string | undefined;
+        raw: Request;
+      };
+    },
+    schema: z.ZodType<T>,
+  ) {
     const subject = await authenticate(c.req.header("Authorization"));
     if (!(await dependencies.requestsEnabled()))
       throw new MediaError(
@@ -106,8 +118,28 @@ export function createOperatorApp(dependencies: OperatorRouteDependencies) {
       IdempotencyKeySchema,
       c.req.header("Idempotency-Key"),
     );
-    const input = parseInput(OperatorRequestSchema, await readJson(c.req.raw));
+    const input = parseInput(schema, await readJson(c.req.raw));
+    return { subject, key, input };
+  }
+
+  app.get(`${path}/movies/:id/edition-context`, async (c) => {
+    await authenticate(c.req.header("Authorization"));
+    const mediaId = parseInput(z.uuid(), c.req.param("id"));
+    return c.json(await service.movieEditionContext(mediaId));
+  });
+  app.post(`${path}/requests`, async (c) => {
+    const { subject, key, input } = await readOperatorWrite(
+      c,
+      OperatorRequestSchema,
+    );
     return c.json(await service.createRequest(subject, key, input), 202);
+  });
+  app.post(`${path}/movie-requests`, async (c) => {
+    const { subject, key, input } = await readOperatorWrite(
+      c,
+      OperatorMovieRequestSchema,
+    );
+    return c.json(await service.createMovieRequest(subject, key, input), 202);
   });
   return app;
 }

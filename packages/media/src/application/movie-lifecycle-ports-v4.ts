@@ -40,7 +40,9 @@ export type MovieLifecycleApplicationV4 = {
     actor: MediaActor,
     key: string,
     input: MovieRequestV4,
-    beforeNewCommand?: () => Promise<void>,
+    options?:
+      | (() => Promise<void>)
+      | { beforeNewCommand?: () => Promise<void>; operatorSubject?: string },
   ) => Promise<z.infer<typeof MovieRequestResultV4Schema>>;
   cancelMovieEditionRequestV4: (
     actor: MediaActor,

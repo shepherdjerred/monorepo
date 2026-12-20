@@ -2613,7 +2613,9 @@ media_operator http://127.0.0.1:17353/api/v1/operator/runtime
 | `PUT /runtime`                                 | `Idempotency-Key` and the same versioned body as the owner API.                                                                                                          |
 | `GET /targets/movie/<tmdbId>`                  | Finds a movie already in Media's catalog.                                                                                                                                |
 | `GET /targets/series/<tmdbId>?season=<number>` | Finds a catalog season. Omit `season` to find the series.                                                                                                                |
+| `GET /movies/<mediaId>/edition-context`        | Returns the v4 movie edition context (expected revisions and edition definitions) for the configured owner.                                                              |
 | `POST /requests`                               | `Idempotency-Key` and the request body with the catalog target's `id` as `mediaId` and an explicit `keepingPolicy` for new requests. Media selects the configured owner. |
+| `POST /movie-requests`                         | `Idempotency-Key` and the v4 movie request body without `subjectUserId`; creates an explicit edition choice and queues acquisition for the configured owner.             |
 
 Runtime changes still require the same storage proof. Request admission uses
 the existing encrypted Plex account credential to revalidate library access.
