@@ -46,7 +46,6 @@ const CLOUDFLARE_CLI_OP_ITEM = "vp4l6tpe2cly6q4w5aremgvnbe";
 const TEMPORAL_EXTERNAL_AUTH_ITEM = "temporal-external-auth";
 const LLM_GATEWAY_ITEM_ID = "7kw3hhk64c5dwsmzgb2yf6usbi";
 const PROMOTION_OPENAI_ITEM_ID = "mjgnqqh37jxyzseqrddde2jgaq";
-const DEVELOPER_LLM_GATEWAY_ITEM = "developer-llm-gateway";
 /** The `llm-gateway` reverse proxy as tailnet devices reach it. */
 export const LLM_GATEWAY_TAILNET_URL =
   "https://llm-gateway.tailnet-1a49.ts.net";
@@ -199,11 +198,10 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     },
   },
   LLM_GATEWAY_API_KEY: {
-    description:
-      "llm-gateway developer virtual key for local tools (monarch, mc-harness, pr-fleet-controller, scripts)",
+    description: "Developer virtual key for local LLM gateway callers",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${DEVELOPER_LLM_GATEWAY_ITEM}/LLM_GATEWAY_API_KEY`,
+      ref: `${HOMELAB_VAULT_REF}/developer-llm-gateway/LLM_GATEWAY_API_KEY`,
     },
   },
   LLM_GATEWAY_URL: {
@@ -211,8 +209,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     source: { kind: "value", resolve: () => LLM_GATEWAY_TAILNET_URL },
   },
   LLM_GATEWAY_HOST: {
-    description:
-      "This machine's id, sent to llm-gateway as X-LLM-Host (not a secret)",
+    description: "Machine ID sent to the LLM gateway as X-LLM-Host",
     source: { kind: "value", resolve: () => normalizeMachineId(os.hostname()) },
   },
   HERDR_NAMING_OPENAI_API_KEY: {
