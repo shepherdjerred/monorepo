@@ -3,8 +3,8 @@
 
 use crate::db::{MemoryStore, PostgresStore, map_sqlx_err, u64_to_i64};
 use crate::types::{
-    BillingMode, CostBasis, DailySpendRow, GatewayError, Provider, SpendEventRecord, SpendLedger,
-    TraceArchiveRow, TraceImportOutcome,
+    BillingMode, CostBasis, DailySpendRow, GatewayError, Provider, QuotaSnapshot, SpendEventRecord,
+    SpendLedger, TraceArchiveRow, TraceImportOutcome,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -383,4 +383,73 @@ impl SpendLedger for MemoryStore {
         }
         Ok(outcome)
     }
+}
+
+pub(crate) async fn upsert_pg_quota_snapshot(
+    pool: &sqlx::PgPool,
+    snapshot: QuotaSnapshot,
+) -> Result<(), GatewayError> {
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(|err| map_sqlx_err("upsert_quota_snapshot begin", err))?;
+
+    if snapshot.windows.is_empty()
+        && (snapshot.plan_tier.is_some() || snapshot.credits_balance.is_some())
+    {
+        sqlx::query(
+            "UPDATE subscription_quotas \
+             SET plan_tier = COALESCE($1, plan_tier), \
+                 credits_balance = COALESCE($2, credits_balance), \
+                 updated_at = GREATEST(updated_at, $3) \
+             WHERE provider = $4 AND account_key = $5",
+        )
+        .bind(&snapshot.plan_tier)
+        .bind(&snapshot.credits_balance)
+        .bind(snapshot.captured_at)
+        .bind(snapshot.provider.as_str())
+        .bind(&snapshot.account_key)
+        .execute(&mut *tx)
+        .await
+        .map_err(|err| map_sqlx_err("upsert_quota_snapshot metadata", err))?;
+    }
+
+    for window in &snapshot.windows {
+        sqlx::query(
+            "INSERT INTO subscription_quotas \
+             (provider, account_key, window_id, window_label, window_kind, used_percent, \
+              resets_at, plan_tier, credits_balance, source_cli, host, updated_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
+             ON CONFLICT (provider, account_key, window_id) DO UPDATE \
+             SET window_label = EXCLUDED.window_label, \
+                 window_kind = EXCLUDED.window_kind, \
+                 used_percent = EXCLUDED.used_percent, \
+                 resets_at = EXCLUDED.resets_at, \
+                 plan_tier = COALESCE(EXCLUDED.plan_tier, subscription_quotas.plan_tier), \
+                 credits_balance = COALESCE(EXCLUDED.credits_balance, subscription_quotas.credits_balance), \
+                 source_cli = EXCLUDED.source_cli, \
+                 host = EXCLUDED.host, \
+                 updated_at = EXCLUDED.updated_at",
+        )
+        .bind(snapshot.provider.as_str())
+        .bind(&snapshot.account_key)
+        .bind(&window.window_id)
+        .bind(&window.window_label)
+        .bind(&window.window_kind)
+        .bind(window.used_percent)
+        .bind(window.resets_at)
+        .bind(&snapshot.plan_tier)
+        .bind(&snapshot.credits_balance)
+        .bind(&snapshot.source_cli)
+        .bind(&snapshot.host)
+        .bind(snapshot.captured_at)
+        .execute(&mut *tx)
+        .await
+        .map_err(|err| map_sqlx_err("upsert_quota_snapshot", err))?;
+    }
+
+    tx.commit()
+        .await
+        .map_err(|err| map_sqlx_err("upsert_quota_snapshot commit", err))?;
+    Ok(())
 }

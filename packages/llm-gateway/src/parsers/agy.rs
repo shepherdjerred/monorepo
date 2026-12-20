@@ -242,7 +242,10 @@ fn collect_agy_buckets(root: &serde_json::Value) -> Option<Vec<AgyBucket<'_>>> {
         }
         let mut out = Vec::new();
         for group in groups {
-            let name = group.get("name").and_then(|v| v.as_str());
+            let name = group
+                .get("name")
+                .or_else(|| group.get("displayName"))
+                .and_then(|v| v.as_str());
             let items = group.get("buckets").and_then(|v| v.as_array())?;
             if items.is_empty() {
                 return None;
@@ -270,6 +273,8 @@ fn collect_agy_buckets(root: &serde_json::Value) -> Option<Vec<AgyBucket<'_>>> {
                             .or_else(|| item.get("model"))
                             .or_else(|| item.get("modelId"))
                             .or_else(|| item.get("group"))
+                            .or_else(|| item.get("bucketId"))
+                            .or_else(|| item.get("id"))
                             .and_then(|v| v.as_str()),
                         item,
                     })
@@ -307,6 +312,8 @@ fn resolve_agy_pool(hint: Option<&str>, item: &serde_json::Value) -> Option<&'st
         .or_else(|| item.get("model"))
         .or_else(|| item.get("modelId"))
         .or_else(|| item.get("group"))
+        .or_else(|| item.get("bucketId"))
+        .or_else(|| item.get("id"))
         .and_then(|v| v.as_str());
     let hinted = hint.and_then(classify_agy_pool);
     let named = explicit.and_then(classify_agy_pool);
@@ -322,11 +329,15 @@ fn classify_agy_pool(raw: &str) -> Option<&'static str> {
     let lower = raw.to_ascii_lowercase();
     let gemini = lower.contains("gemini")
         || lower == "1p"
+        || lower.starts_with("1p-")
+        || lower.starts_with("1p_")
         || lower.contains("first-party")
         || lower.contains("first_party");
     let third = lower.contains("claude")
         || lower.contains("gpt")
         || lower == "3p"
+        || lower.starts_with("3p-")
+        || lower.starts_with("3p_")
         || lower.contains("third-party")
         || lower.contains("third_party");
     match (gemini, third) {

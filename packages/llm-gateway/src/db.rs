@@ -588,50 +588,7 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn upsert_quota_snapshot(&self, snapshot: QuotaSnapshot) -> Result<(), GatewayError> {
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|err| map_sqlx_err("upsert_quota_snapshot begin", err))?;
-
-        for window in &snapshot.windows {
-            sqlx::query(
-                "INSERT INTO subscription_quotas \
-                 (provider, account_key, window_id, window_label, window_kind, used_percent, \
-                  resets_at, plan_tier, credits_balance, source_cli, host, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
-                 ON CONFLICT (provider, account_key, window_id) DO UPDATE \
-                 SET window_label = EXCLUDED.window_label, \
-                     window_kind = EXCLUDED.window_kind, \
-                     used_percent = EXCLUDED.used_percent, \
-                     resets_at = EXCLUDED.resets_at, \
-                     plan_tier = EXCLUDED.plan_tier, \
-                     credits_balance = EXCLUDED.credits_balance, \
-                     source_cli = EXCLUDED.source_cli, \
-                     host = EXCLUDED.host, \
-                     updated_at = EXCLUDED.updated_at",
-            )
-            .bind(snapshot.provider.as_str())
-            .bind(&snapshot.account_key)
-            .bind(&window.window_id)
-            .bind(&window.window_label)
-            .bind(&window.window_kind)
-            .bind(window.used_percent)
-            .bind(window.resets_at)
-            .bind(&snapshot.plan_tier)
-            .bind(&snapshot.credits_balance)
-            .bind(&snapshot.source_cli)
-            .bind(&snapshot.host)
-            .bind(snapshot.captured_at)
-            .execute(&mut *tx)
-            .await
-            .map_err(|err| map_sqlx_err("upsert_quota_snapshot", err))?;
-        }
-
-        tx.commit()
-            .await
-            .map_err(|err| map_sqlx_err("upsert_quota_snapshot commit", err))?;
-        Ok(())
+        crate::db_ledger::upsert_pg_quota_snapshot(&self.pool, snapshot).await
     }
 
     async fn list_quotas(&self) -> Result<Vec<QuotaSnapshot>, GatewayError> {
@@ -1072,8 +1029,12 @@ impl GatewayStore for MemoryStore {
                 ) {
                     existing.source_cli = snapshot.source_cli;
                     existing.host = snapshot.host;
-                    existing.plan_tier = snapshot.plan_tier;
-                    existing.credits_balance = snapshot.credits_balance;
+                    if snapshot.plan_tier.is_some() {
+                        existing.plan_tier = snapshot.plan_tier;
+                    }
+                    if snapshot.credits_balance.is_some() {
+                        existing.credits_balance = snapshot.credits_balance;
+                    }
                     existing.captured_at = snapshot.captured_at;
                 }
                 for w in snapshot.windows {

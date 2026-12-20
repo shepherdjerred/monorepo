@@ -336,3 +336,137 @@ fn observes_model_quota_shape_without_publishing_a_snapshot()
     assert!(!output.contains("0.9753"));
     Ok(())
 }
+
+#[test]
+fn parses_live_retrieve_user_quota_summary_display_name_and_bucket_id()
+-> Result<(), Box<dyn std::error::Error>> {
+    let headers = HashMap::new();
+    let now = Utc::now();
+    let live_shape = br#"{
+        "groups": [
+            {
+                "displayName": "Gemini Models",
+                "buckets": [
+                    {
+                        "bucketId": "gemini-weekly",
+                        "displayName": "Weekly Limit Remaining",
+                        "window": "weekly",
+                        "remainingFraction": 0.96,
+                        "resetTime": "2026-12-27T19:56:45Z"
+                    },
+                    {
+                        "bucketId": "gemini-5h",
+                        "displayName": "Five Hour Limit Remaining",
+                        "window": "5h",
+                        "remainingFraction": 0.875,
+                        "resetTime": "2026-12-21T00:21:22Z"
+                    }
+                ]
+            },
+            {
+                "displayName": "Claude and GPT models",
+                "buckets": [
+                    {
+                        "bucketId": "3p-weekly",
+                        "displayName": "Weekly Limit Remaining",
+                        "window": "weekly",
+                        "remainingFraction": 1
+                    },
+                    {
+                        "bucketId": "3p-5h",
+                        "displayName": "Five Hour Limit Remaining",
+                        "window": "5h",
+                        "remainingFraction": 1
+                    }
+                ]
+            }
+        ]
+    }"#;
+    let parsed = parse_http_exchange(&HttpExchange {
+        host: "daily-cloudcode-pa.googleapis.com",
+        method: "POST",
+        path: "/v1internal:retrieveUserQuotaSummary",
+        status_code: 200,
+        request_headers: &headers,
+        response_headers: &headers,
+        request_body: b"{}",
+        response_body: live_shape,
+        caller_host: "jerred-desktop",
+        started_at: now,
+        ended_at: now,
+    });
+    assert_eq!(
+        parsed.agy_quota_response.map(|response| response.shape),
+        Some(AgyQuotaShape::GroupedQuota)
+    );
+    assert_eq!(parsed.quotas.len(), 1);
+    let q = &parsed.quotas[0];
+    assert_eq!(q.provider, Provider::Google);
+    assert_eq!(q.host, "jerred-desktop");
+    assert_eq!(
+        q.windows
+            .iter()
+            .map(|w| w.window_id.as_str())
+            .collect::<Vec<_>>(),
+        vec![
+            "antigravity-gemini-weekly",
+            "antigravity-gemini-5h",
+            "antigravity-3p-weekly",
+            "antigravity-3p-5h",
+        ]
+    );
+    assert!((q.windows[0].used_percent - 4.0).abs() < 1e-6);
+    assert!((q.windows[1].used_percent - 12.5).abs() < 1e-6);
+    assert!((q.windows[2].used_percent - 0.0).abs() < 1e-6);
+    assert!(q.windows[2].resets_at.is_none());
+    assert!((q.windows[3].used_percent - 0.0).abs() < 1e-6);
+    Ok(())
+}
+
+#[tokio::test]
+async fn load_code_assist_plan_tier_survives_quota_summary_windows()
+-> Result<(), Box<dyn std::error::Error>> {
+    use crate::db::MemoryStore;
+    use crate::types::GatewayStore;
+
+    let headers = HashMap::new();
+    let t0 = Utc::now();
+    let t1 = t0 + chrono::Duration::seconds(1);
+    let lca = parse_http_exchange(&HttpExchange {
+        host: "daily-cloudcode-pa.googleapis.com",
+        method: "POST",
+        path: "/v1internal:loadCodeAssist",
+        status_code: 200,
+        request_headers: &headers,
+        response_headers: &headers,
+        request_body: b"{}",
+        response_body: br#"{"paidTier":{"id":"g1-ultra-tier","name":"Google AI Ultra"}}"#,
+        caller_host: "jerred-desktop",
+        started_at: t0,
+        ended_at: t0,
+    });
+    let summary = parse_http_exchange(&HttpExchange {
+        host: "daily-cloudcode-pa.googleapis.com",
+        method: "POST",
+        path: "/v1internal:retrieveUserQuotaSummary",
+        status_code: 200,
+        request_headers: &headers,
+        response_headers: &headers,
+        request_body: b"{}",
+        response_body: br#"{"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-5h","window":"5h","remainingFraction":0.88,"resetTime":"2026-12-21T00:21:22Z"}]}]}"#,
+        caller_host: "jerred-desktop",
+        started_at: t1,
+        ended_at: t1,
+    });
+
+    let store = MemoryStore::new();
+    for q in lca.quotas.into_iter().chain(summary.quotas) {
+        store.upsert_quota_snapshot(q).await?;
+    }
+    let quotas = store.list_quotas().await?;
+    assert_eq!(quotas.len(), 1);
+    assert_eq!(quotas[0].plan_tier.as_deref(), Some("Google AI Ultra"));
+    assert_eq!(quotas[0].windows.len(), 1);
+    assert_eq!(quotas[0].windows[0].window_id, "antigravity-gemini-5h");
+    Ok(())
+}
