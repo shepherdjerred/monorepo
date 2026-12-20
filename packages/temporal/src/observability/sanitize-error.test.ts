@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import * as Sentry from "@sentry/bun";
 import { z } from "zod";
 import { reportWorkflowTaskFailureToErrors } from "#activities/maintenance/workflow-failure/workflow-task-failures.ts";
+import { reportActivityFailure } from "./activity-errors.ts";
 import { sanitizeWorkerError } from "./sanitize-error.ts";
 
 test("removes dynamic transaction names", () => {
@@ -43,16 +44,64 @@ async function withSanitizedSentryServer(
 
 test("SDK transport preserves the Activity title and redacts sensitive fields", async () => {
   await withSanitizedSentryServer("1", async (envelopes) => {
-    Sentry.captureMessage("Temporal activity failed: syncData", "error");
+    const error = new DOMException("private-timeout", "TimeoutError");
+    const runId = "11111111-1111-4111-8111-111111111111";
+    await expect(
+      reportActivityFailure(
+        { activityType: "syncData", attempt: 3, maximumAttempts: 3, runId },
+        (message, tags) => {
+          Sentry.captureMessage(message, { level: "error", tags });
+        },
+        async () => {
+          throw error;
+        },
+      ),
+    ).rejects.toBe(error);
     Sentry.captureException(new Error("private-exception"));
     await Sentry.flush(2000);
     expect(envelopes).toHaveLength(2);
-    expect(envelopes[0]).toContain("Temporal activity failed: syncData");
+    const event = z
+      .object({
+        message: z.string(),
+        level: z.string(),
+        tags: z.record(z.string(), z.string()),
+        fingerprint: z.array(z.string()).optional(),
+      })
+      .parse(JSON.parse(envelopes[0]?.trim().split("\n").at(-1) ?? ""));
+    expect(event).toEqual({
+      message: "Temporal activity failed: syncData",
+      level: "error",
+      tags: { runId, attempt: "3", reason: "timeout" },
+    });
     expect(envelopes[1]).toContain("Error details redacted");
     expect(envelopes.join(" ")).not.toMatch(
-      /secret@example|private-tag|private-context|private-exception/,
+      /secret@example|private-tag|private-context|private-exception|private-timeout/,
     );
   });
+});
+
+test("drops malformed Activity tags and preserves valid diagnostics only for reports with an Activity title", () => {
+  const tags = {
+    runId: "private-run-id",
+    attempt: "2147483648",
+    reason: "database-conflict",
+    workflowId: "private-workflow",
+    private: "private-tag-value",
+  };
+  expect(
+    sanitizeWorkerError({
+      type: undefined,
+      message: "Temporal activity failed: syncData",
+      tags,
+    }).tags,
+  ).toEqual({ reason: "database-conflict" });
+  expect(
+    sanitizeWorkerError({
+      type: undefined,
+      message: "private-failure",
+      tags,
+    }).tags,
+  ).toBeUndefined();
 });
 
 test("SDK transport forwards deduplicated Workflow Task failure metadata while stripping secrets", async () => {

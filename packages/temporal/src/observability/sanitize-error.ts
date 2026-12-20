@@ -1,4 +1,5 @@
 import type { ErrorEvent } from "@sentry/bun";
+import { sanitizeActivityFailureTags } from "./activity-reports/failure-tags.ts";
 
 const ACTIVITY_FAILURE_MESSAGE_PATTERN =
   /^Temporal activity failed: [A-Za-z]\w{0,79}$/;
@@ -46,6 +47,25 @@ function sanitizeWorkflowTaskTags(
   return Object.keys(sanitized).length > 0 ? sanitized : undefined;
 }
 
+function sanitizeWorkerMessageAndTags(event: ErrorEvent): void {
+  const message = event.message;
+  let tags: Record<string, string> | undefined;
+  if (message !== undefined) {
+    if (WORKFLOW_TASK_FAILURE_MESSAGE_PATTERN.test(message)) {
+      tags = sanitizeWorkflowTaskTags(event.tags);
+    } else if (ACTIVITY_FAILURE_MESSAGE_PATTERN.test(message)) {
+      tags = sanitizeActivityFailureTags(event.tags);
+    } else if (message !== DELIVERY_JOB_FAILURE_MESSAGE) {
+      event.message = "Error details redacted";
+    }
+  }
+  if (tags !== undefined && Object.keys(tags).length > 0) {
+    event.tags = tags;
+  } else {
+    delete event.tags;
+  }
+}
+
 /** No request data, provider responses or exception messages leave the worker. */
 export function sanitizeWorkerError(event: ErrorEvent): ErrorEvent {
   delete event.request;
@@ -56,26 +76,7 @@ export function sanitizeWorkerError(event: ErrorEvent): ErrorEvent {
   delete event.logentry;
   delete event.server_name;
   delete event.transaction;
-  const isWorkflowTaskFailure =
-    event.message !== undefined &&
-    WORKFLOW_TASK_FAILURE_MESSAGE_PATTERN.test(event.message);
-  if (isWorkflowTaskFailure) {
-    const allowedTags = sanitizeWorkflowTaskTags(event.tags);
-    if (allowedTags === undefined) {
-      delete event.tags;
-    } else {
-      event.tags = allowedTags;
-    }
-  } else {
-    delete event.tags;
-    if (
-      event.message !== undefined &&
-      !ACTIVITY_FAILURE_MESSAGE_PATTERN.test(event.message) &&
-      event.message !== DELIVERY_JOB_FAILURE_MESSAGE
-    ) {
-      event.message = "Error details redacted";
-    }
-  }
+  sanitizeWorkerMessageAndTags(event);
   for (const exception of event.exception?.values ?? []) {
     exception.value = "Error details redacted";
     for (const frame of exception.stacktrace?.frames ?? []) delete frame.vars;
