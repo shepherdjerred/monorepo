@@ -8,6 +8,7 @@ Calendar/Messages scripting (JXA).
 from __future__ import annotations
 
 import atexit
+import contextlib
 import datetime as _dt
 import json
 import os
@@ -120,10 +121,8 @@ _SNAPSHOTS: list[str] = []
 def _cleanup_snapshots() -> None:
     while _SNAPSHOTS:
         snap = _SNAPSHOTS.pop()
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(snap)
-        except OSError:
-            pass
 
 
 atexit.register(_cleanup_snapshots)
@@ -189,10 +188,8 @@ class _ReadOnly:
         self._con.close()
         if self._snap in _SNAPSHOTS:
             _SNAPSHOTS.remove(self._snap)
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(self._snap)
-        except OSError:
-            pass
 
 
 def ro(path: str) -> _ReadOnly:

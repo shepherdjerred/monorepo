@@ -27,6 +27,16 @@
       "reason": "binary or machine-written data: models, databases, native prebuilds, archives, documents, terminal recordings"
     },
     {
+      "pattern": "packages/dotfiles/private_dot_hermes/AppleData.app/Contents/MacOS/apple-data",
+      "aspect": "both",
+      "reason": "Developer ID signed Mach-O; rewriting the bytes invalidates the Full Disk Access requirement"
+    },
+    {
+      "pattern": "packages/dotfiles/private_dot_hermes/AppleData.app/Contents/_CodeSignature/CodeResources",
+      "aspect": "both",
+      "reason": "codesign manifest; formatting invalidates the AppleData.app signature"
+    },
+    {
       "pattern": "**/*.{sig,pub,pem}",
       "aspect": "both",
       "reason": "public key or signature, compared byte for byte"
