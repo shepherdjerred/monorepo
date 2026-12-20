@@ -11,6 +11,22 @@ const TempoApplicationSchema = z.object({
     annotations: z.record(z.string(), z.string()),
   }),
   spec: z.object({
+    source: z.object({
+      helm: z.object({
+        valuesObject: z.object({
+          tempo: z.object({
+            memBallastSizeMbs: z.number(),
+            extraEnv: z.array(
+              z.object({ name: z.string(), value: z.string() }),
+            ),
+            resources: z.object({ limits: z.object({ memory: z.string() }) }),
+            queryFrontend: z.object({
+              search: z.object({ concurrent_jobs: z.number() }),
+            }),
+          }),
+        }),
+      }),
+    }),
     ignoreDifferences: z.array(
       z.object({
         group: z.literal("apps"),
@@ -24,22 +40,36 @@ const TempoApplicationSchema = z.object({
   }),
 });
 
-describe("Tempo Argo CD application", () => {
-  it("delegates immutable PVC templates to the admission policy", () => {
-    const app = new App();
-    const chart = new Chart(app, "test");
-    createTempoApp(chart);
-    const manifest = parseAllDocuments(app.synthYaml())
-      .map((document) => TempoApplicationSchema.safeParse(document.toJS()))
-      .find((result) => result.success);
-    if (!manifest?.success) {
-      throw new Error("Tempo Application was not synthesized");
-    }
+function tempoApplication() {
+  const app = new App();
+  createTempoApp(new Chart(app, "test"));
+  const manifest = parseAllDocuments(app.synthYaml())
+    .map((document) => TempoApplicationSchema.safeParse(document.toJS()))
+    .find((result) => result.success);
+  if (!manifest?.success)
+    throw new Error("Tempo Application was not synthesized");
+  return manifest.data;
+}
 
-    expect(manifest.data.metadata.annotations).toEqual({
+describe("Tempo Argo CD application", () => {
+  it("leaves Go memory headroom within the container limit", () => {
+    const { tempo } = tempoApplication().spec.source.helm.valuesObject;
+    expect(tempo.memBallastSizeMbs).toBe(0);
+    expect(tempo.extraEnv).toContainEqual({
+      name: "GOMEMLIMIT",
+      value: "3GiB",
+    });
+    expect(tempo.resources.limits.memory).toBe("4Gi");
+    expect(tempo.queryFrontend.search.concurrent_jobs).toBe(8);
+  });
+
+  it("delegates immutable PVC templates to the admission policy", () => {
+    const manifest = tempoApplication();
+
+    expect(manifest.metadata.annotations).toEqual({
       "argocd.argoproj.io/compare-options": "ServerSideDiff=false",
     });
-    expect(manifest.data.spec.ignoreDifferences).toEqual([
+    expect(manifest.spec.ignoreDifferences).toEqual([
       {
         group: "apps",
         kind: "StatefulSet",
@@ -48,14 +78,12 @@ describe("Tempo Argo CD application", () => {
         jsonPointers: ["/spec/volumeClaimTemplates"],
       },
     ]);
-    expect(manifest.data.spec.syncPolicy.syncOptions).toContain(
+    expect(manifest.spec.syncPolicy.syncOptions).toContain(
       "RespectIgnoreDifferences=true",
     );
-    expect(manifest.data.spec.syncPolicy.syncOptions).toContain(
+    expect(manifest.spec.syncPolicy.syncOptions).toContain(
       "ServerSideApply=true",
     );
-    expect(manifest.data.spec.syncPolicy.syncOptions).not.toContain(
-      "Replace=true",
-    );
+    expect(manifest.spec.syncPolicy.syncOptions).not.toContain("Replace=true");
   });
 });

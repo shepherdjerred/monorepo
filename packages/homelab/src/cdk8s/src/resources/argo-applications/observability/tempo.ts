@@ -194,6 +194,10 @@ metrics_generator:
           path: "/var/tempo/metrics-generator-traces",
         },
       },
+      // Replace the chart's 1 GiB ballast with a soft Go memory limit that
+      // targets 1 GiB of headroom for file cache and other memory.
+      memBallastSizeMbs: 0,
+      extraEnv: [{ name: "GOMEMLIMIT", value: "3GiB" }],
       // Reserve the baseline and allow bounded compaction/query bursts. CPU
       // peaked at 0.02 cores over 30 days (5m rate); it has no limit to burst.
       resources: {
