@@ -266,6 +266,17 @@ function findBunxExecutable(
   return undefined;
 }
 
+function invokesBunxNativeTypeScript(script: string): boolean {
+  return tokenizeShellCommands(script).some((rawTokens) => {
+    const tokens = unwrapEnvWrapper(rawTokens);
+    const executableIndex = findShellExecutableIndex(tokens);
+    if (tokens[executableIndex] !== "bunx") return false;
+    return (
+      findBunxExecutable(tokens, executableIndex + 1) === "@typescript/native"
+    );
+  });
+}
+
 export function invokesAmbiguousTypeScriptCompiler(
   script: string,
   declaredScriptNames: ReadonlySet<string> = new Set<string>(),
@@ -306,8 +317,10 @@ function collectTypeScriptToolchainErrors(
   const errors: string[] = [];
   const scripts = packageJson.scripts ?? {};
   const declaredScriptNames = new Set(Object.keys(scripts));
-  const usesNativeCompiler = Object.values(scripts).some((command) =>
-    command.includes(nativeTypeScriptCommand),
+  const usesNativeCompiler = Object.values(scripts).some(
+    (command) =>
+      command.includes(nativeTypeScriptCommand) ||
+      invokesBunxNativeTypeScript(command),
   );
   const usesAmbiguousCompiler = Object.values(scripts).some((command) =>
     invokesAmbiguousTypeScriptCompiler(command, declaredScriptNames),

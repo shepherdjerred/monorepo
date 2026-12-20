@@ -1,12 +1,14 @@
 import {
   SHIMMED_WINGET_PACKAGES,
   WINGET_NO_APPLICABLE_UPDATE,
-  parseWingetUpgradeOutput,
-  selectWingetUpgrades,
-  type PackagesManifest,
   type UpdateDeps,
   type UpdateOptions,
 } from "./update_windows_core.ts";
+import {
+  parseWingetUpgradeOutput,
+  selectWingetUpgrades,
+  type PackagesManifest,
+} from "./update_windows_packages.ts";
 
 type WingetScope = "user" | "machine";
 

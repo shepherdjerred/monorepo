@@ -31,6 +31,8 @@ import {
 } from "./owners.ts";
 import { gitignoreMatcher, globMatcher, targetCovers } from "./patterns.ts";
 import {
+  bunRunScripts,
+  bunTypeScriptTargets,
   ciScriptBodies,
   commandSegments,
   laneScripts,
@@ -421,6 +423,21 @@ describe("workspaces", () => {
       "oxlint-run scripts/ci",
       "tsc --noEmit",
     ]);
+  });
+
+  test("a bun wrapper's package scripts count as commands", () => {
+    expect(
+      bunRunScripts(
+        'runPackageScript("swift:format"); spawnSync(process.execPath, ["run", "swift:lint"]);',
+      ),
+    ).toEqual(["swift:format", "swift:lint"]);
+    expect(
+      bunTypeScriptTargets([
+        "oxlint-run .",
+        "bun lint.ts",
+        "bun ../../scripts/ci/run-ci-test.ts",
+      ]),
+    ).toEqual(["lint.ts"]);
   });
 
   test("split commands and read lane scripts", () => {

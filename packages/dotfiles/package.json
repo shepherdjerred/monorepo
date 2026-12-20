@@ -6,6 +6,8 @@
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run scripts",
     "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage scripts/git-cleanup.test.ts --coverage.thresholds.lines=90 --coverage.thresholds.functions=90 --coverage.thresholds.statements=90",
     "lint": "oxlint-run . && bun lint.ts",
+    "swift:lint": "swiftlint lint --strict --quiet hermes-apple-data/main.swift",
+    "swift:format": "xcrun swift-format lint --strict hermes-apple-data/main.swift",
     "typecheck": "bunx --no-install @typescript/native --noEmit",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },

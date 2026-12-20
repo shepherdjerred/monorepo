@@ -5,20 +5,23 @@ import { expect, test } from "vitest";
 import { main } from "../../bin/executable_update_windows.ts";
 import {
   WINGET_NO_APPLICABLE_UPDATE,
-  findUntrackedWingetPackages,
-  isWindowsRuntimeWingetId,
   openUpdateTranscript,
   parseCliArgs,
-  parsePackagesManifest,
-  parseWingetExport,
-  parseWingetUpgradeOutput,
   run,
-  selectWingetUpgrades,
   updateLogDir,
   type Command,
   type CommandOutput,
   type UpdateDeps,
 } from "../../bin/update_windows_core.ts";
+import {
+  findUntrackedWingetPackages,
+  isWindowsRuntimeWingetId,
+  parsePackagesManifest,
+  parseWingetExport,
+  parseWingetUpgradeOutput,
+  selectWingetUpgrades,
+} from "../../bin/update_windows_packages.ts";
+import { decodePowerShellCapture } from "../../bin/update_windows_unelevated.ts";
 import {
   collectProcessTreePids,
   findPendingMsys2CorePackages,
@@ -888,4 +891,16 @@ test("update transcript tees command output and drops logs older than the newest
   } finally {
     await rm(home, { recursive: true, force: true });
   }
+});
+
+test("decodePowerShellCapture reads Windows PowerShell 5.1 UTF-16LE output", () => {
+  const text = "OpenAI.ChatGPT\r\n";
+  const bytes = new Uint8Array(2 + text.length * 2);
+  bytes[0] = 0xff;
+  bytes[1] = 0xfe;
+  for (let index = 0; index < text.length; index += 1) {
+    bytes[2 + index * 2] = text.codePointAt(index) ?? 0;
+  }
+  expect(decodePowerShellCapture(bytes)).toBe(text);
+  expect(decodePowerShellCapture(new TextEncoder().encode(text))).toBe(text);
 });

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 
-function run(command: string, args: readonly string[]): number {
-  const result = spawnSync(command, args, {
+function runPackageScript(script: string): number {
+  const result = spawnSync(process.execPath, ["run", script], {
     stdio: "inherit",
     windowsHide: true,
   });
@@ -9,18 +9,12 @@ function run(command: string, args: readonly string[]): number {
 }
 
 // package.json scripts run in bun's shell. `if` and `>/dev/null` there are
-// rejected on Windows, so Swift lint lives here and oxlint-run stays in the
-// package script (the coverage check requires that target to be `.`).
+// rejected on Windows, so this wrapper decides when the Swift scripts run.
 if (process.platform === "win32") {
   process.exit(0);
 }
 
-const swiftlint = run("swiftlint", [
-  "lint",
-  "--strict",
-  "--quiet",
-  "hermes-apple-data/main.swift",
-]);
+const swiftlint = runPackageScript("swift:lint");
 if (swiftlint !== 0) {
   process.exit(swiftlint);
 }
@@ -30,12 +24,5 @@ const swiftFormat = spawnSync("xcrun", ["--find", "swift-format"], {
   windowsHide: true,
 });
 if (swiftFormat.status === 0) {
-  process.exit(
-    run("xcrun", [
-      "swift-format",
-      "lint",
-      "--strict",
-      "hermes-apple-data/main.swift",
-    ]),
-  );
+  process.exit(runPackageScript("swift:format"));
 }

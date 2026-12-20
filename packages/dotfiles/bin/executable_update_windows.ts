@@ -3,17 +3,19 @@
 import path from "node:path";
 import {
   defaultDeps,
-  findUntrackedWingetPackages,
   parseCliArgs,
-  parsePackagesManifest,
-  parseWingetExport,
   openUpdateTranscript,
   run,
   type Command,
-  type PackagesManifest,
   type UpdateDeps,
   type UpdateOptions,
 } from "./update_windows_core.ts";
+import {
+  findUntrackedWingetPackages,
+  parsePackagesManifest,
+  parseWingetExport,
+  type PackagesManifest,
+} from "./update_windows_packages.ts";
 import { bindUnelevatedRunners } from "./update_windows_unelevated.ts";
 import { updateWingetPackages } from "./update_windows_winget.ts";
 import {
