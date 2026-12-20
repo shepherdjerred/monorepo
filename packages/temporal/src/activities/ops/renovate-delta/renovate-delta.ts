@@ -48,9 +48,9 @@ import {
 } from "./research-stage.ts";
 import {
   createS3RenovateDeltaStore,
-  type CachedEnrichment,
   type RenovateDeltaStore,
 } from "./s3-cache.ts";
+import type { CachedEnrichment } from "./cache/index.ts";
 import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
 import {
   MAX_WEB_RESEARCH_PER_RUN,

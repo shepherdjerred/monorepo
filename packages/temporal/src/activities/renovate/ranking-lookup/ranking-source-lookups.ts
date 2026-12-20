@@ -5,15 +5,13 @@ import {
   VERSION_CATALOG_PATH,
 } from "#activities/remediation/version-catalog-schema.ts";
 import { compareSemver } from "#activities/ops/renovate-delta/semver-utils.ts";
+import { readScopedMiseDeclarations } from "./ranking-mise-declarations.ts";
 import type { RenovateSourceLookup } from "./ranking-report-schema.ts";
 
 const CCTOOLS_FILE = "packages/macos-cross-compiler/Dockerfile";
 const FACTORY = "https://factory.talos.dev";
 const TALOS_SOURCE = "https://github.com/siderolabs/talos";
 const TALOS_PACKAGE = "siderolabs/talos";
-const MISE_FILE = ".mise.toml";
-const DOTFILES_MISE_FILE =
-  "packages/dotfiles/private_dot_config/mise/config.toml";
 const namedGitPins = [
   ["apple-libtapi", "TBD_LIBRARY_COMMIT"],
   ["cctools-port", "CCTOOLS_COMMIT"],
@@ -365,12 +363,11 @@ export async function readRenovateSourceLookups(input: {
     Accept: "application/vnd.github+json",
     Authorization: `Bearer ${githubToken}`,
   };
-  const [dockerfile, catalogText, mise, dotfilesMise, ...mirrors] =
+  const [dockerfile, catalogText, miseDeclarations, ...mirrors] =
     await Promise.all([
       Bun.file(path.join(repoDir, CCTOOLS_FILE)).text(),
       Bun.file(path.join(repoDir, VERSION_CATALOG_PATH)).text(),
-      Bun.file(path.join(repoDir, MISE_FILE)).text(),
-      Bun.file(path.join(repoDir, DOTFILES_MISE_FILE)).text(),
+      readScopedMiseDeclarations(repoDir),
       ...talosNodes.map((node) =>
         Bun.file(path.join(repoDir, machinePatch(node))).text(),
       ),
@@ -385,38 +382,5 @@ export async function readRenovateSourceLookups(input: {
       signal,
     }),
   ]);
-  return [...git, ...talos, ...readScopedMiseDeclarations(mise, dotfilesMise)];
-}
-
-function readScopedMiseDeclarations(
-  mise: string,
-  dotfilesMise: string,
-): RenovateSourceLookup[] {
-  // When mise cannot infer a datasource, the lookup report omits currentValue.
-  // Recover the declarations required by the exact rules from the scanned files.
-  const lookups: RenovateSourceLookup[] = [];
-  const dotnet = /^dotnet\s*=\s*"(\d+\.\d+\.\d+)"\s*$/mu.exec(mise)?.[1];
-  if (dotnet !== undefined) {
-    lookups.push({
-      manager: "mise",
-      filePath: MISE_FILE,
-      dependency: {
-        depName: "dotnet",
-        currentValue: dotnet,
-        skipReason: "unsupported-datasource",
-      },
-    });
-  }
-  if (/^java\s*=\s*"lts"\s*$/mu.test(dotfilesMise)) {
-    lookups.push({
-      manager: "mise",
-      filePath: DOTFILES_MISE_FILE,
-      dependency: {
-        depName: "java",
-        currentValue: "lts",
-        skipReason: "unsupported-datasource",
-      },
-    });
-  }
-  return lookups;
+  return [...git, ...talos, ...miseDeclarations];
 }

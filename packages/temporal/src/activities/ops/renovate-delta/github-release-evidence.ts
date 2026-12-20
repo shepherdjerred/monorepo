@@ -11,7 +11,10 @@ import type {
   RenovateLink,
 } from "@shepherdjerred/ops-model/facets.ts";
 import { graphemePrefix } from "@shepherdjerred/text";
-import { resolveReleaseBodies } from "./linked-release-notes.ts";
+import {
+  buildReleaseEvidenceLinks,
+  resolveReleaseBodies,
+} from "./linked-release-notes.ts";
 import type { UpstreamRepoIdentity } from "./registry-resolver.ts";
 import {
   compareSemver,
@@ -227,41 +230,6 @@ async function extractReleasesWindow(input: {
       : withNotes.length < inWindow.length
         ? "notes-empty"
         : "tag-format-unmatched";
-  const newestNotes = withNotes.toReversed();
-  const links: RenovateLink[] = newestNotes.flatMap((release) => {
-    const source = changelogs.get(release.tagName);
-    return source === undefined
-      ? []
-      : [
-          {
-            kind: "changelog",
-            label: `${release.tagName} changelog`,
-            url: source.href,
-          },
-        ];
-  });
-  const inlineNotes = newestNotes.filter(
-    (release) => !changelogs.has(release.tagName),
-  );
-  links.push(
-    ...inlineNotes.slice(0, 2).flatMap((release): RenovateLink[] => {
-      const safe = sanitizeHttpsUrl(release.url);
-      if (safe === undefined) return [];
-      const effVer = effectiveReleaseVersion(release, targetVersion);
-      const label =
-        effVer === release.tagName
-          ? `${release.tagName} release`
-          : `${release.tagName} (${effVer}) release`;
-      return [{ kind: "release", label, url: safe }];
-    }),
-  );
-  if (withNotes.length > 2) {
-    links.push({
-      kind: "changelog",
-      label: `All ${repo.name} releases`,
-      url: `https://github.com/${repo.owner}/${repo.name}/releases`,
-    });
-  }
   return {
     evidence: {
       evidenceSource: "github-releases",
@@ -282,7 +250,12 @@ async function extractReleasesWindow(input: {
       complete,
       reason,
     },
-    links,
+    links: buildReleaseEvidenceLinks(
+      withNotes,
+      changelogs,
+      repo,
+      targetVersion,
+    ),
     unresolvedReferences,
   };
 }

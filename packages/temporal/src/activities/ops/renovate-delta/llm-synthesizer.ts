@@ -15,10 +15,8 @@ import {
   RenovateHighlightSchema,
   RenovateImpactLevelSchema,
   RenovateVersionDeltaSchema,
-  type RenovateAttempt,
   type RenovateEnrichmentReason,
   type RenovateImpactLevel,
-  type RenovateLink,
   type RenovateVersionDelta,
 } from "@shepherdjerred/ops-model/facets.ts";
 import { z } from "zod";
@@ -37,13 +35,6 @@ export const RENOVATE_LLM_DELTA_FLAG_KEY =
 const SYNTHESIS_MODEL = "gpt-6.1-sol";
 const SYNTHESIS_MAX_OUTPUT_TOKENS = 3000;
 const log = createStructuredLogger("ops.renovate-delta.llm");
-
-export type SynthesisEvidenceInput = ChangelogEvidence & {
-  readonly reason?: RenovateEnrichmentReason | undefined;
-  readonly bestLinks?: readonly RenovateLink[] | undefined;
-  readonly attempts?: readonly RenovateAttempt[] | undefined;
-  readonly officialAnnouncementText?: string | undefined;
-};
 
 const LlmDeltaOutputSchema = z.object({
   headline: z.string().min(1).max(160).optional(),
@@ -225,7 +216,7 @@ function formatRepoRelevance(
 
 function specialReasonCopy(
   candidate: ResolvedRenovateCandidate,
-  evidence: SynthesisEvidenceInput,
+  evidence: ChangelogEvidence,
 ): { readonly headline: string; readonly summary: string } | undefined {
   if (evidence.reason === "digest-only") {
     return {
@@ -255,7 +246,7 @@ function specialReasonCopy(
 
 export function buildDeterministicDeltaFallback(
   candidate: ResolvedRenovateCandidate,
-  evidence: SynthesisEvidenceInput,
+  evidence: ChangelogEvidence,
 ): NormalizedDeltaOutput {
   const repoRelevance = formatRepoRelevance(candidate, evidence.reason);
   const fromDesc = formatFromDescription(candidate);
@@ -319,7 +310,7 @@ export function buildDeterministicDeltaFallback(
 
 function buildSynthesisPrompt(
   candidate: ResolvedRenovateCandidate,
-  evidence: SynthesisEvidenceInput,
+  evidence: ChangelogEvidence,
 ): string {
   const payload = {
     packageName: candidate.packageName,
@@ -371,7 +362,7 @@ function normalizeLlmOutput(output: LlmDeltaOutput): NormalizedDeltaOutput {
 }
 
 function deriveEnrichmentReason(
-  evidence: SynthesisEvidenceInput,
+  evidence: ChangelogEvidence,
   synthesisSucceeded: boolean,
 ): RenovateEnrichmentReason {
   if (
@@ -428,7 +419,7 @@ export async function generateRenovateSummary(
 
 export async function synthesizeRenovateVersionDelta(input: {
   readonly candidate: ResolvedRenovateCandidate;
-  readonly evidence: SynthesisEvidenceInput;
+  readonly evidence: ChangelogEvidence;
   readonly now?: Date;
   readonly generateLlmText?: LlmTextGenerator;
 }): Promise<RenovateVersionDelta & { synthesisSucceeded: boolean }> {

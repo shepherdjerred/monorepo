@@ -7,6 +7,8 @@ import type {
 } from "@shepherdjerred/ops-model/facets.ts";
 import {
   finalizeChangelogEvidence,
+  hasIntermediateReleases,
+  releaseNotesReason,
   type ChangelogEvidence,
 } from "./evidence/changelog-result.ts";
 import { fetchChangelogFileEvidence } from "./changelog-file-fetcher.ts";
@@ -205,25 +207,43 @@ function promoteOfficialEvidence(input: {
   readonly needsRangeEvidence: boolean;
 }): GithubEvidenceSlice {
   const { current, article, primaryUrl } = input;
-  const existingText = current?.text ?? "";
-  const complete = !input.needsRangeEvidence || current?.complete === true;
+  const {
+    text = "",
+    compareUrl,
+    releaseUrls = [],
+    intermediateReleaseCount = 1,
+    coveredVersions,
+    verifiedCompareRange,
+    complete: rangeComplete,
+    reason,
+  } = current ?? {};
+  const complete = !input.needsRangeEvidence || rangeComplete === true;
   return {
     evidenceSource: "official-announcement",
-    text: existingText === "" ? article : existingText,
-    compareUrl: current?.compareUrl,
+    text: text === "" ? article : text,
+    compareUrl,
     releaseUrls: sanitizeHttpsUrls([
       ...(primaryUrl === undefined ? [] : [primaryUrl]),
-      ...(current?.releaseUrls ?? []),
+      ...releaseUrls,
     ]),
-    intermediateReleaseCount: current?.intermediateReleaseCount ?? 1,
-    coveredVersions: current?.coveredVersions,
-    verifiedCompareRange: current?.verifiedCompareRange,
+    intermediateReleaseCount,
+    coveredVersions,
+    verifiedCompareRange,
     complete,
-    reason:
-      complete && current?.reason !== "truncated"
-        ? "notes-found"
-        : (current?.reason ?? "notes-empty"),
+    reason: releaseNotesReason(complete, reason),
   };
+}
+
+function shouldPromoteOfficialNotes(
+  evidence: GithubEvidenceSlice | undefined,
+  primaryLink: RenovateLink | undefined,
+): boolean {
+  return (
+    evidence === undefined ||
+    !evidence.complete ||
+    primaryLink?.kind === "announcement" ||
+    isNoisyReleaseBody(evidence.text)
+  );
 }
 
 async function applyOfficialNotesStep(input: {
@@ -265,20 +285,14 @@ async function applyOfficialNotesStep(input: {
   if (article === undefined || article === "") {
     return { evidence: input.evidence, officialAnnouncementText: undefined };
   }
-  const promote =
-    input.evidence === undefined ||
-    !input.evidence.complete ||
-    official.primaryLink?.kind === "announcement" ||
-    isNoisyReleaseBody(input.evidence.text);
   return {
     officialAnnouncementText: article,
-    evidence: promote
+    evidence: shouldPromoteOfficialNotes(input.evidence, official.primaryLink)
       ? promoteOfficialEvidence({
           current: input.evidence,
           article,
           primaryUrl: official.primaryLink?.url,
-          needsRangeEvidence:
-            (input.candidate.intermediateVersions?.length ?? 0) > 0,
+          needsRangeEvidence: hasIntermediateReleases(input.candidate),
         })
       : input.evidence,
   };

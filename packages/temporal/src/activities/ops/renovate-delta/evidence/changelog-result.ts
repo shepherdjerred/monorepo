@@ -26,6 +26,21 @@ export type ChangelogEvidence = {
   readonly noisyEvidence?: boolean | undefined;
 };
 
+export function hasIntermediateReleases(
+  candidate: ResolvedRenovateCandidate,
+): boolean {
+  return (candidate.intermediateVersions?.length ?? 0) > 0;
+}
+
+export function releaseNotesReason(
+  complete: boolean,
+  original: RenovateEnrichmentReason | undefined,
+): RenovateEnrichmentReason {
+  return complete && original !== "truncated"
+    ? "notes-found"
+    : (original ?? "notes-empty");
+}
+
 export function finalizeChangelogEvidence(input: {
   readonly candidate: ResolvedRenovateCandidate;
   readonly evidence: GithubEvidenceSlice | undefined;

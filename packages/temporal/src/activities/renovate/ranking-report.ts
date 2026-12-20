@@ -264,23 +264,10 @@ export function parseRenovateLookupInventory(
     reported,
     evidence.sourceLookups ?? [],
   );
-  const incompleteIdentities = new Set<string>();
-  const incompleteGroups = new Set<string>();
   const results = declarations.map((item) =>
     collectDeclarationTargets(item, config, now, declarations),
   );
   const incomplete = results.filter((result) => result.incomplete);
-  for (const result of incomplete) {
-    if (!result.blocksRelatedLookups) continue;
-    const member = result.member;
-    if (member.lookupName !== "") {
-      incompleteIdentities.add(
-        JSON.stringify([member.datasource, member.lookupName]),
-      );
-    }
-    for (const group of matchingGroups(config, member))
-      incompleteGroups.add(group);
-  }
   const targets = results.flatMap((result) => result.targets);
   const incompleteLookups = incomplete.length;
   const problems =
@@ -312,31 +299,51 @@ export function parseRenovateLookupInventory(
     ),
   ].sort();
   return {
-    targets: targets.map((entry) => {
-      if (entry.blocker !== null) return entry;
-      const affected =
-        incompleteIdentities.has(
-          JSON.stringify([entry.target.datasource, entry.lookupName]),
-        ) ||
-        matchingGroups(config, {
-          manager: entry.target.manager,
-          name: entry.target.packageName,
-          lookupName: entry.lookupName,
-          datasource: entry.target.datasource,
-        }).some((group) => incompleteGroups.has(group));
-      return affected
-        ? {
-            ...entry,
-            blocker:
-              "A related declaration has incomplete Renovate lookup evidence.",
-          }
-        : entry;
-    }),
+    targets: applyRelatedLookupBlockers(targets, incomplete, config),
     incompleteLookups: incompleteLookups + problems,
     warnings,
     lookupWarnings,
     ...rankingDiagnostics(declarations, config),
   };
+}
+
+function applyRelatedLookupBlockers(
+  targets: readonly LookupTarget[],
+  incomplete: readonly ReturnType<typeof collectDeclarationTargets>[],
+  config: AgeConfig,
+): LookupTarget[] {
+  const incompleteIdentities = new Set<string>();
+  const incompleteGroups = new Set<string>();
+  for (const { blocksRelatedLookups, member } of incomplete) {
+    if (!blocksRelatedLookups) continue;
+    if (member.lookupName !== "") {
+      incompleteIdentities.add(
+        JSON.stringify([member.datasource, member.lookupName]),
+      );
+    }
+    for (const group of matchingGroups(config, member))
+      incompleteGroups.add(group);
+  }
+  return targets.map((entry) => {
+    if (entry.blocker !== null) return entry;
+    const affected =
+      incompleteIdentities.has(
+        JSON.stringify([entry.target.datasource, entry.lookupName]),
+      ) ||
+      matchingGroups(config, {
+        manager: entry.target.manager,
+        name: entry.target.packageName,
+        lookupName: entry.lookupName,
+        datasource: entry.target.datasource,
+      }).some((group) => incompleteGroups.has(group));
+    return affected
+      ? {
+          ...entry,
+          blocker:
+            "A related declaration has incomplete Renovate lookup evidence.",
+        }
+      : entry;
+  });
 }
 
 function applySourceLookups(
@@ -386,6 +393,16 @@ function lookupDeclarations(
   });
 }
 
+function hasIncompleteLookupEvidence(item: LookupDeclaration): boolean {
+  const { lookupFailed, skipReason, warnings } = item.dependency;
+  return (
+    isNativeDotnet(item) ||
+    lookupFailed === true ||
+    (skipReason !== undefined && INCOMPLETE_LOOKUP_REASONS.has(skipReason)) ||
+    (warnings?.length ?? 0) > 0
+  );
+}
+
 function collectDeclarationTargets(
   item: LookupDeclaration,
   config: AgeConfig,
@@ -405,11 +422,7 @@ function collectDeclarationTargets(
       filePath: item.filePath,
       skipReason,
     };
-  let blocksRelatedLookups =
-    isNativeDotnet(item) ||
-    dependency.lookupFailed === true ||
-    (skipReason !== undefined && INCOMPLETE_LOOKUP_REASONS.has(skipReason)) ||
-    (dependency.warnings?.length ?? 0) > 0;
+  let blocksRelatedLookups = hasIncompleteLookupEvidence(item);
   for (const update of dependency.updates ?? []) {
     if (
       update.updateType === "replacement" &&

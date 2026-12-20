@@ -25,9 +25,7 @@ test("/renovate shows scan health, release-note evidence, and dependency history
   ).toContainText("The CLI lookup timed out.");
   await expect(page.locator(".chart-panel canvas")).toHaveCount(3);
 
-  const queue = page.getByRole("table", {
-    name: "Ranked dependency updates",
-  });
+  const queue = page.getByRole("table", { name: "Ranked dependency updates" });
   await queue
     .getByRole("button", { name: "Expand details for hono" })
     .press("Space");
@@ -116,18 +114,17 @@ test("/renovate ranks tracked updates and filters by effective effort and execut
   await page.goto("/renovate");
   const queue = page.getByRole("table", { name: "Ranked dependency updates" });
   const rows = queue.locator("tbody tr");
+  const honoMajor = queue.getByText("4.12.18 → 5.0.0", { exact: true });
   await expect(rows).toHaveCount(6);
   await expect(rows.first()).toContainText("hono");
   await expect(rows.first()).toContainText("4.12.18 → 4.13.0");
-  await expect(queue).not.toContainText("4.12.18 → 5.0.0");
+  await expect(honoMajor).toHaveCount(0);
   await expect(queue.getByRole("link", { name: "PR #5165" })).toBeVisible();
   await expect(page.getByText("Partial lookup", { exact: true })).toBeVisible();
 
   await queue.getByRole("button", { name: "Expand details for hono" }).click();
   await expect(queue.getByText("packages/golink/package.json")).toBeVisible();
-  await expect(
-    queue.getByText("4.12.18 → 5.0.0", { exact: true }),
-  ).toBeVisible();
+  await expect(honoMajor).toBeVisible();
   await expect(queue).toContainText("Baking");
   await expect(
     queue.getByRole("link", { name: "github.com/honojs/hono/releases" }),

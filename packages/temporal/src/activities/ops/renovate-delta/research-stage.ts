@@ -4,13 +4,18 @@ import type {
   RenovateCandidateEnrichment,
   RenovateEnrichmentReason,
 } from "@shepherdjerred/ops-model/facets.ts";
-import type { ChangelogEvidence } from "./evidence/changelog-result.ts";
+import {
+  hasIntermediateReleases,
+  releaseNotesReason,
+  type ChangelogEvidence,
+} from "./evidence/changelog-result.ts";
 import { dedupeRenovateLinks } from "./changelog-fetcher.ts";
 import {
   synthesizeRenovateVersionDelta,
   type LlmTextGenerator,
 } from "./llm-synthesizer.ts";
-import { hasWebResearchAttempt, type CachedEnrichment } from "./s3-cache.ts";
+import type { CachedEnrichment } from "./cache/index.ts";
+import { hasWebResearchAttempt } from "./s3-cache.ts";
 import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
 import {
   researchCandidateReleaseNotes,
@@ -175,32 +180,28 @@ function buildFoundResearchEvidence(input: {
   readonly mergedAttempts: RenovateAttempt[];
 }): ChangelogEvidence {
   const { job, research, existingLinks, mergedAttempts } = input;
+  const { evidence, candidate, current } = job;
+  const prior = current.summary.delta;
   const mergedLinks = dedupeRenovateLinks([
     { ...research.primaryLink, primary: true },
     ...research.bestLinks,
     ...existingLinks,
   ]);
   const complete =
-    (job.candidate.intermediateVersions?.length ?? 0) === 0 ||
-    job.evidence?.complete === true;
+    !hasIntermediateReleases(candidate) || evidence?.complete === true;
   return {
     evidenceSource: research.evidenceSource,
-    text: job.evidence?.text ?? research.text,
+    text: evidence?.text ?? research.text,
     officialAnnouncementText: research.text,
-    compareUrl: job.current.summary.delta?.compareUrl,
+    compareUrl: prior?.compareUrl,
     releaseUrls: [
       research.primaryLink.url,
-      ...(job.current.summary.delta?.releaseUrls ?? []),
+      ...(prior?.releaseUrls ?? []),
     ].slice(0, 8),
     intermediateReleaseCount:
-      job.evidence?.intermediateReleaseCount ??
-      job.current.summary.delta?.versionsBehindCount ??
-      1,
+      evidence?.intermediateReleaseCount ?? prior?.versionsBehindCount ?? 1,
     complete,
-    reason:
-      complete && job.evidence?.reason !== "truncated"
-        ? "notes-found"
-        : (job.evidence?.reason ?? "notes-empty"),
+    reason: releaseNotesReason(complete, evidence?.reason),
     bestLinks: mergedLinks,
     attempts: mergedAttempts,
     noisyEvidence: false,

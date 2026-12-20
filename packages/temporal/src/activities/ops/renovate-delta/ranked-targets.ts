@@ -13,7 +13,10 @@ import {
   type LiveClusterSnapshot,
 } from "./cluster-versions.ts";
 import { lookupRepoPin, type MainRepoManifests } from "./repo-pins.ts";
-import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
+import type {
+  RepoPinEntry,
+  ResolvedRenovateCandidate,
+} from "./version-resolver.ts";
 
 export type RankedReleaseRange = {
   readonly target: RenovateTarget;
@@ -93,6 +96,27 @@ function hashRangeKey(parts: readonly unknown[]): string {
     .digest("hex");
 }
 
+function sourceCacheKeyParts(
+  target: RenovateTarget,
+  repoPin: RepoPinEntry | undefined,
+  fromVersion: string | null,
+): readonly unknown[] {
+  const source = [
+    target.datasource ?? target.manager,
+    target.packageName,
+    target.lookupName ?? target.packageName,
+    target.sourceUrl,
+    target.changelogUrl,
+    repoPin?.upstreamGithubRepo,
+    repoPin?.overrideNotes,
+    repoPin?.overrideUrl,
+    fromVersion,
+  ];
+  return target.registryUrl === undefined && target.versioning === undefined
+    ? source
+    : [...source, target.registryUrl ?? null, target.versioning ?? null];
+}
+
 export function resolveRankedReleaseRange(
   range: RankedReleaseRange,
   manifests: MainRepoManifests,
@@ -116,20 +140,7 @@ export function resolveRankedReleaseRange(
   const consumers = [
     ...new Set([...range.filePaths, ...(repoPin?.consumers ?? [])]),
   ].toSorted();
-  const sourceKey = [
-    ecosystem,
-    target.packageName,
-    lookupName,
-    target.sourceUrl,
-    target.changelogUrl,
-    repoPin?.upstreamGithubRepo,
-    repoPin?.overrideNotes,
-    repoPin?.overrideUrl,
-    effectiveFromVersion,
-    ...(target.registryUrl === undefined && target.versioning === undefined
-      ? []
-      : [target.registryUrl ?? null, target.versioning ?? null]),
-  ];
+  const sourceKey = sourceCacheKeyParts(target, repoPin, effectiveFromVersion);
   const rangeKey = [
     target.currentDigest,
     targetVersion,

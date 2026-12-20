@@ -14,10 +14,12 @@ import { EMPTY_CLUSTER_SNAPSHOT } from "#activities/ops/renovate-delta/cluster-v
 import { runRenovateDeltaEnrichmentPipeline } from "#activities/ops/renovate-delta/renovate-delta.ts";
 import { EMPTY_REPO_MANIFESTS } from "#activities/ops/renovate-delta/repo-pins.ts";
 import {
-  createS3RenovateDeltaStore,
   RenovateDeltaIndexSchema,
   type CachedEnrichment,
   type RenovateDeltaIndex,
+} from "#activities/ops/renovate-delta/cache/index.ts";
+import {
+  createS3RenovateDeltaStore,
   type RenovateDeltaStore,
 } from "#activities/ops/renovate-delta/s3-cache.ts";
 import {
