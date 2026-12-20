@@ -252,20 +252,25 @@ traffic may be shared.
    existing shared key through the last cutover and retained worker drain.
    Review the remaining consumers before retiring it.
 
-### Move recurring OpenAI desktop clients to their own projects
+### Enroll the Herdr naming gateway key
 
-1. Apply the `herdr-naming` and `scout-local` service accounts and verify their
-   limits and vault handoffs. Each project starts at $10 per month.
-2. Copy the 1Password secret reference for the `credential` field in
-   `openai-local-herdr-naming`. Enroll it under the existing
-   `monorepo-workstation-herdr-naming-openai-key` service on each active Herdr
-   workstation. Use `scripts/onepassword/enroll-workstation-secret.ps1` on
-   Windows or `scripts/onepassword/enroll-workstation-secret.swift` on macOS.
-3. After its vault handoff verifies, copy the secret reference for the
+1. Copy the 1Password secret reference for the `LLM_GATEWAY_API_KEY` field in
+   `herdr-naming-llm-gateway`.
+2. Enroll it under `monorepo-workstation-herdr-naming-llm-gateway-key` on
+   each Herdr workstation. Use `scripts/onepassword/enroll-workstation-secret.ps1`
+   on Windows or `scripts/onepassword/enroll-workstation-secret.swift` on macOS.
+3. Start a managed worktree and check that its naming request appears under
+   `herdr-naming` in the gateway traces.
+
+### Move Scout local development to its own OpenAI project
+
+1. Apply the `scout-local` service account and verify the $10 monthly project
+   limit and its vault handoff.
+2. Copy the secret reference for the
    `credential` field in `openai-local-scout-development`. Use it as
-   `OPENAI_API_KEY` in Scout's `dev-web.env.tpl`. Run each client's normal
-   request and verify usage in the intended project before retiring its
-   previous credentials.
+   `OPENAI_API_KEY` in Scout's `dev-web.env.tpl`.
+3. Make an inference request from Scout and verify usage in the project before
+   retiring the previous credential.
 
 ## 5. Mint or rotate a Gemini API key
 

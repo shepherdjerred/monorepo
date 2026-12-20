@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { handleLlmCommand } from "#commands/llm.ts";
 import {
@@ -494,6 +494,27 @@ describe("config enable/disable/status and CLI handler", () => {
       effectiveEnabled: true,
       proxyUrl: "http://override.local:8888",
     });
+  });
+
+  it("uses an explicit caller tag even when hostname lookup and URL decoding would fail", async () => {
+    const home = await makeTempHome();
+    const proxyUrl = "http://dev%box@proxy.internal:8080";
+    const env = {
+      HOME: home,
+      USERPROFILE: home,
+      LLM_GATEWAY_PROXY_URL: proxyUrl,
+    };
+    const hostname = vi.spyOn(os, "hostname").mockReturnValue("...");
+    try {
+      const status = await gatewayProxyStatus({ env });
+      expect(status.callerHost).toBe("dev%box");
+      expect(
+        buildGatewayProxyEnv("claude", { proxyUrl, env })["HTTPS_PROXY"],
+      ).toBe(proxyUrl);
+      expect(hostname).not.toHaveBeenCalled();
+    } finally {
+      hostname.mockRestore();
+    }
   });
 
   it("drives toolkit llm proxy CLI verbs end-to-end", async () => {
