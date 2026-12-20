@@ -18,7 +18,6 @@ import {
   temporalNamespacesForMonitoring,
   type TemporalNamespace,
 } from "#shared/infra/temporal-namespace.ts";
-
 export type ScheduleExecutionObservation = {
   scheduledAt: string;
   workflowId: string;
@@ -26,7 +25,6 @@ export type ScheduleExecutionObservation = {
   status: WorkflowExecutionStatusName | "MISSING";
   closedAt?: string;
 };
-
 export type ScheduleCompletedExecutionObservation = {
   scheduledAt: string;
   workflowId: string;
@@ -39,7 +37,6 @@ type CompletedScheduleWorkflowExecution = Pick<
   WorkflowExecutionInfo,
   "workflowId" | "closeTime" | "typedSearchAttributes"
 >;
-
 export type ScheduleHealthObservation = {
   namespace: TemporalNamespace;
   scheduleId: string;
@@ -56,7 +53,6 @@ export type ScheduleHealthObservation = {
   /** The audit retains all 24h completions; snapshots only need evidence for apparent first runs. */
   completedActions: ScheduleCompletedExecutionObservation[];
 };
-
 /** An injectable read-only adapter keeps SDK/protobuf data out of the mapper. */
 export type ScheduleHealthReader = {
   withReadScope: <T>(
@@ -79,7 +75,6 @@ export type ScheduleHealthReader = {
     firstForSchedule?: string,
   ) => Promise<ScheduleCompletedAction[]>;
 };
-
 export const TEMPORAL_SCHEDULED_BY_ID = defineSearchAttributeKey(
   "TemporalScheduledById",
   "KEYWORD",
@@ -90,14 +85,12 @@ const SCHEDULED_START_TIME = defineSearchAttributeKey(
 );
 const SCHEDULE_AUDIT_LOOKBACK_MS = 24 * 60 * 60 * 1000;
 const MAX_HISTORICAL_RUNS = 8;
-
 type ScheduleRunDescription = {
   runId: string;
   raw: { workflowExecutionInfo?: { firstRunId?: string | null } | null };
   status: { name: WorkflowExecutionStatusName };
   closeTime?: Date;
 };
-
 function summarizeRun(description: ScheduleRunDescription) {
   return {
     status: description.status.name,
@@ -106,7 +99,14 @@ function summarizeRun(description: ScheduleRunDescription) {
       : { closedAt: description.closeTime.toISOString() }),
   };
 }
-
+function nextScheduledRun(close: temporal.api.history.v1.IHistoryEvent) {
+  return (
+    close.workflowExecutionContinuedAsNewEventAttributes?.newExecutionRunId ??
+    close.workflowExecutionFailedEventAttributes?.newExecutionRunId ??
+    close.workflowExecutionTimedOutEventAttributes?.newExecutionRunId ??
+    close.workflowExecutionCompletedEventAttributes?.newExecutionRunId
+  );
+}
 export async function readScheduledExecution(
   workflowId: string,
   firstExecutionRunId: string,
@@ -121,7 +121,6 @@ export async function readScheduledExecution(
       description.raw.workflowExecutionInfo?.firstRunId === firstExecutionRunId;
     const latest = await describe();
     if (belongsToAction(latest)) return summarizeRun(latest);
-
     // A reused workflow ID points to a different action. Follow only explicit
     // retry and Continue-As-New links starting from the scheduled run.
     const visited = new Set<string>();
@@ -138,15 +137,9 @@ export async function readScheduledExecution(
         return { status: "UNKNOWN" };
       if (description.status.name === "RUNNING")
         return summarizeRun(description);
-
       const close = await closeEvent(runId);
       if (close === undefined) return { status: "UNKNOWN" };
-      const nextRunId =
-        close.workflowExecutionContinuedAsNewEventAttributes
-          ?.newExecutionRunId ??
-        close.workflowExecutionFailedEventAttributes?.newExecutionRunId ??
-        close.workflowExecutionTimedOutEventAttributes?.newExecutionRunId ??
-        close.workflowExecutionCompletedEventAttributes?.newExecutionRunId;
+      const nextRunId = nextScheduledRun(close);
       if (nextRunId == null || nextRunId === "")
         return summarizeRun(description);
       runId = nextRunId;
@@ -157,7 +150,6 @@ export async function readScheduledExecution(
     throw error;
   }
 }
-
 export async function listCompletedScheduleActions(
   list: (options: {
     query: string;
@@ -198,7 +190,6 @@ export async function listCompletedScheduleActions(
   }
   return actions;
 }
-
 export function scheduleHealthReader(client: Client): ScheduleHealthReader {
   return {
     withReadScope: ({ signal, deadline }, operation) =>
@@ -233,7 +224,6 @@ export function scheduleHealthReader(client: Client): ScheduleHealthReader {
       ),
   };
 }
-
 export async function inspectScheduleHealth(
   reader: ScheduleHealthReader,
   namespace: TemporalNamespace,
@@ -251,7 +241,6 @@ export async function inspectScheduleHealth(
     ? withScheduleReads(inspect)
     : inspect(options.scope);
 }
-
 async function inspectScheduleHealthInScope(
   reader: ScheduleHealthReader,
   namespace: TemporalNamespace,
@@ -392,7 +381,6 @@ async function inspectScheduleHealthInScope(
     }),
   );
 }
-
 export async function readTemporalScheduleHealth(
   activeNamespace: TemporalNamespace,
   now: Date,
