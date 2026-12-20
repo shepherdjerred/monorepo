@@ -1,11 +1,9 @@
 import { expect, test } from "vitest";
 import path from "node:path";
 
-// dot_Brewfile.tmpl filters the workstation's `.Brewfile_darwin` dump through
-// the .chezmoidata allowlists. The dump is regenerated from the workstation,
-// so an allowlisted name the workstation no longer has would silently vanish
-// from that profile's Brewfile. Every allowlisted entry must exist in the dump
-// under the same kind.
+// dot_Brewfile.tmpl filters the managed `.Brewfile_darwin` through the
+// .chezmoidata allowlists. Every allowlisted entry must exist in the manifest
+// under the same kind so it appears in the rendered profile.
 
 const sourceDirectory = path.resolve(import.meta.dir, "..");
 

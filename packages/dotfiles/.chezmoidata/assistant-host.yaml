@@ -1,9 +1,8 @@
 # Package selection for the "assistant-host" profile (see .chezmoi.toml.tmpl):
 # a GUI Mac that runs the Hermes personal-assistant host (jobs), reached for
 # administration over Tailscale SSH and Herdr. dot_Brewfile.tmpl filters the
-# workstation's `.Brewfile_darwin` dump down to exactly these entries; unlike
-# agent hosts, formulae are allowlisted too, and go, uv, npm, and VS Code
-# entries are all dropped. Every name must also appear in `.Brewfile_darwin`,
+# managed `.Brewfile_darwin` down to these taps, formulae, and casks.
+# Every name must also appear in `.Brewfile_darwin`,
 # which scripts/brewfile-allowlists.test.ts checks.
 assistantHost:
   taps:

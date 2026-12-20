@@ -1,5 +1,5 @@
 # Package selection for the headless "agent-host" profile (see
-# .chezmoi.toml.tmpl). `.Brewfile_darwin` stays the generated dump of the full
+# .chezmoi.toml.tmpl). `.Brewfile_darwin` is the managed Brewfile for the
 # workstation; dot_Brewfile.tmpl filters it for agent hosts instead of keeping a
 # second hand-maintained list. Every tap, formula, go, uv, and npm entry is kept.
 # Only these casks survive, and VS Code extensions are dropped. The
