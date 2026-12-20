@@ -672,7 +672,6 @@
       "ignore architecture-fixtures/**": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore generated/**": "legacy: unreviewed",
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore playwright-report/**": "legacy: unreviewed",
       "ignore test-results/**": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ e2e/server.ts": "legacy: unreviewed",
@@ -1570,5 +1569,5 @@
       "off no-console @ *": "legacy: unreviewed"
     }
   },
-  "config-suppressions-unreviewed": 681
+  "config-suppressions-unreviewed": 680
 }
