@@ -152,7 +152,6 @@
   "MethodLength": {
     "dist/src/main/java/com/shepherdjerred/thestorm/TheStormPlugin.java": 1,
     "dist/src/test/java/com/shepherdjerred/thestorm/PlayerResetStoresTest.java": 1,
-    "modules/advancements/src/main/java/com/shepherdjerred/thestorm/advancements/domain/Catalog.java": 1,
     "modules/agent/src/main/java/com/shepherdjerred/thestorm/agent/AgentModule.java": 1,
     "modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/ArenaModule.java": 1,
     "modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/ArenaNativeProbe.java": 1,

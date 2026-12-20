@@ -10,16 +10,17 @@ import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.skills.adapter.integrations.TownSkillRankings;
 import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillMenus;
 import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillSay;
+import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillTextView;
 import com.shepherdjerred.thestorm.skills.app.SkillProgress;
 import com.shepherdjerred.thestorm.skills.domain.AbilityRules;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.PerkKind;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
-import com.shepherdjerred.thestorm.skills.domain.SkillCategory;
 import com.shepherdjerred.thestorm.skills.domain.SkillLoadout;
 import com.shepherdjerred.thestorm.skills.domain.SkillPerkCatalog;
 import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
 import com.shepherdjerred.thestorm.skills.domain.SkillTier;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Arrays;
 import java.util.List;
@@ -115,7 +116,7 @@ final class SkillsCommands {
 
   int overview(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(SkillSay.info("Use /skills in game."));
+      sender.sendMessage(SkillSay.info(SkillsCopy.commandPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     var view = runtime.preferences(player.getUniqueId()).defaultView();
@@ -129,7 +130,7 @@ final class SkillsCommands {
 
   int openMenu(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(SkillSay.info("Use /skills menu in game."));
+      sender.sendMessage(SkillSay.info(SkillsCopy.commandMenuPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     menus.openOverview(player);
@@ -138,7 +139,7 @@ final class SkillsCommands {
 
   int textOverview(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(SkillSay.info("Use /skills text in game."));
+      sender.sendMessage(SkillSay.info(SkillsCopy.commandTextPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     var _ =
@@ -151,7 +152,7 @@ final class SkillsCommands {
                     error(sender, failure);
                     return;
                   }
-                  renderTextOverview(player, progress);
+                  SkillTextView.sendOverview(player, progress);
                 },
                 runtime.context().scheduler().mainThread());
     return Command.SINGLE_SUCCESS;
@@ -159,12 +160,12 @@ final class SkillsCommands {
 
   int detail(CommandSender sender, String input) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(SkillSay.info("Use /skills <skill> in game."));
+      sender.sendMessage(SkillSay.info(SkillsCopy.commandDetailPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     var skillOpt = parseSkill(input);
     if (skillOpt.isEmpty()) {
-      sender.sendMessage(SkillSay.error("Unknown skill: " + input));
+      sender.sendMessage(SkillSay.error(SkillsCopy.commandUnknownSkill(input)));
       return Command.SINGLE_SUCCESS;
     }
     var skill = skillOpt.orElseThrow();
@@ -191,12 +192,12 @@ final class SkillsCommands {
 
   int loadout(CommandSender sender, String skillInput, String slotInput, String perkId) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(SkillSay.info("Use /skills loadout in game."));
+      sender.sendMessage(SkillSay.info(SkillsCopy.commandLoadoutPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     var skillOpt = parseSkill(skillInput);
     if (skillOpt.isEmpty()) {
-      sender.sendMessage(SkillSay.error("Unknown skill: " + skillInput));
+      sender.sendMessage(SkillSay.error(SkillsCopy.commandUnknownSkill(skillInput)));
       return Command.SINGLE_SUCCESS;
     }
     var skill = skillOpt.orElseThrow();
@@ -215,13 +216,8 @@ final class SkillsCommands {
                   }
                   player.sendMessage(
                       SkillSay.success(
-                          "Updated "
-                              + skill.displayName()
-                              + " "
-                              + slotInput
-                              + " to "
-                              + perkId
-                              + "."));
+                          SkillsCopy.commandLoadoutUpdated(
+                              skill.displayName(), slotInput, perkId)));
                 },
                 runtime.context().scheduler().mainThread());
     return Command.SINGLE_SUCCESS;
@@ -238,12 +234,13 @@ final class SkillsCommands {
                     error(sender, failure);
                     return;
                   }
-                  sender.sendMessage(SkillSay.info("Power level leaderboard"));
+                  sender.sendMessage(SkillSay.info(SkillsCopy.commandLeaderboardHeader()));
                   for (int i = 0; i < ranking.size(); i++) {
                     var entry = ranking.get(i);
                     sender.sendMessage(
                         Component.text(
-                            "  " + (i + 1) + ". " + entry.name() + " — " + entry.powerLevel(),
+                            SkillsCopy.commandLeaderboardEntry(
+                                i + 1, entry.name(), entry.powerLevel()),
                             NamedTextColor.GRAY));
                   }
                 },
@@ -254,7 +251,7 @@ final class SkillsCommands {
   int topSkill(CommandSender sender, String skillInput) {
     var skillOpt = parseSkill(skillInput);
     if (skillOpt.isEmpty()) {
-      sender.sendMessage(SkillSay.error("Unknown skill: " + skillInput));
+      sender.sendMessage(SkillSay.error(SkillsCopy.commandUnknownSkill(skillInput)));
       return Command.SINGLE_SUCCESS;
     }
     var skill = skillOpt.orElseThrow();
@@ -268,12 +265,14 @@ final class SkillsCommands {
                     error(sender, failure);
                     return;
                   }
-                  sender.sendMessage(SkillSay.info(skill.displayName() + " leaderboard"));
+                  sender.sendMessage(
+                      SkillSay.info(SkillsCopy.commandSkillLeaderboardHeader(skill.displayName())));
                   for (int i = 0; i < ranking.size(); i++) {
                     var entry = ranking.get(i);
                     sender.sendMessage(
                         Component.text(
-                            "  " + (i + 1) + ". " + entry.name() + " — Lv " + entry.powerLevel(),
+                            SkillsCopy.commandSkillLeaderboardEntry(
+                                i + 1, entry.name(), entry.powerLevel()),
                             NamedTextColor.GRAY));
                   }
                 },
@@ -284,7 +283,7 @@ final class SkillsCommands {
   int topTowns(CommandSender sender) {
     var rankingsOpt = runtime.context().services().find(TownSkillRankings.class);
     if (rankingsOpt.isEmpty()) {
-      sender.sendMessage(SkillSay.info("Town rankings are currently unavailable."));
+      sender.sendMessage(SkillSay.info(SkillsCopy.commandTownRankingsUnavailable()));
       return Command.SINGLE_SUCCESS;
     }
     var _ =
@@ -297,7 +296,7 @@ final class SkillsCommands {
                     error(sender, failure);
                     return;
                   }
-                  sender.sendMessage(SkillSay.info("Town power level rankings"));
+                  sender.sendMessage(SkillSay.info(SkillsCopy.commandTownRankingsHeader()));
                   for (int i = 0; i < towns.size(); i++) {
                     var town = towns.get(i);
                     sender.sendMessage(
@@ -319,12 +318,12 @@ final class SkillsCommands {
 
   int town(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(SkillSay.info("Use /skills town in game."));
+      sender.sendMessage(SkillSay.info(SkillsCopy.commandTownPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     var rankingsOpt = runtime.context().services().find(TownSkillRankings.class);
     if (rankingsOpt.isEmpty()) {
-      sender.sendMessage(SkillSay.info("Town rankings are currently unavailable."));
+      sender.sendMessage(SkillSay.info(SkillsCopy.commandTownRankingsUnavailable()));
       return Command.SINGLE_SUCCESS;
     }
     var _ =
@@ -338,11 +337,14 @@ final class SkillsCommands {
                     return;
                   }
                   if (summaryOpt.isEmpty()) {
-                    sender.sendMessage(SkillSay.info("You are not currently in a town."));
+                    sender.sendMessage(SkillSay.info(SkillsCopy.commandTownNotInTown()));
                     return;
                   }
                   var town = summaryOpt.orElseThrow();
-                  String topSkillText = town.topSkill().map(Skill::displayName).orElse("None yet");
+                  String topSkillText =
+                      town.topSkill()
+                          .map(Skill::displayName)
+                          .orElseGet(SkillsCopy::commandTownTopSkillNone);
                   sender.sendMessage(
                       SkillSay.info(
                           String.format(
@@ -360,7 +362,7 @@ final class SkillsCommands {
 
   int gifts(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(SkillSay.info("Use /skills gifts in game."));
+      sender.sendMessage(SkillSay.info(SkillsCopy.commandGiftsPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     menus.openGifts(player);
@@ -369,7 +371,7 @@ final class SkillsCommands {
 
   int settings(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(SkillSay.info("Use /skills settings in game."));
+      sender.sendMessage(SkillSay.info(SkillsCopy.commandSettingsPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     menus.openPreferences(player);
@@ -380,12 +382,14 @@ final class SkillsCommands {
   int setSkillsEnabled(CommandSender sender, boolean enabled) {
     if (!(sender instanceof Player player)) {
       sender.sendMessage(
-          SkillSay.info("Use /skills " + (enabled ? "enable" : "disable") + " in game."));
+          SkillSay.info(SkillsCopy.commandTogglePlayersOnly(enabled ? "enable" : "disable")));
       return Command.SINGLE_SUCCESS;
     }
     var id = player.getUniqueId();
     if (runtime.skillsAlreadySet(id, enabled)) {
-      player.sendMessage(SkillSay.info("Skills are already " + (enabled ? "on." : "off.")));
+      player.sendMessage(
+          SkillSay.info(
+              enabled ? SkillsCopy.commandAlreadyEnabled() : SkillsCopy.commandAlreadyDisabled()));
       return Command.SINGLE_SUCCESS;
     }
     var _ =
@@ -397,17 +401,13 @@ final class SkillsCommands {
                     return;
                   }
                   if (failure != null) {
-                    player.sendMessage(SkillSay.error("Could not save your skills setting."));
+                    player.sendMessage(SkillSay.error(SkillsCopy.commandSettingsSaveFailed()));
                     return;
                   }
                   player.sendMessage(
                       enabled
-                          ? SkillSay.success(
-                              "Skills are on: abilities, passives, and skill messages are back.")
-                          : SkillSay.info(
-                              "Skills are off: no abilities, passives, or skill messages. You"
-                                  + " still earn XP and levels. Turn them back on with /skills"
-                                  + " enable."));
+                          ? SkillSay.success(SkillsCopy.commandEnabled())
+                          : SkillSay.info(SkillsCopy.commandDisabled()));
                 },
                 runtime.context().scheduler().mainThread());
     return Command.SINGLE_SUCCESS;
@@ -422,7 +422,7 @@ final class SkillsCommands {
       case "spec1" -> resolveSpecUpdate(req, PerkKind.SPECIALIZATION_1);
       case "spec2" -> resolveSpecUpdate(req, PerkKind.SPECIALIZATION_2);
       default -> {
-        req.player().sendMessage(SkillSay.error("Slot must be ability, spec1, or spec2."));
+        req.player().sendMessage(SkillSay.error(SkillsCopy.commandInvalidSlot()));
         yield Optional.empty();
       }
     };
@@ -434,15 +434,14 @@ final class SkillsCommands {
     var abilityOpt = AbilityRules.byId(req.perkId());
     if (abilityOpt.isEmpty() || abilityOpt.orElseThrow().skill() != skill) {
       player.sendMessage(
-          SkillSay.error(
-              "Unknown ability '" + req.perkId() + "' for " + skill.displayName() + "."));
+          SkillSay.error(SkillsCopy.commandUnknownAbility(req.perkId(), skill.displayName())));
       return Optional.empty();
     }
     var ability = abilityOpt.orElseThrow();
     int level = runtime.level(player.getUniqueId(), skill);
     if (level < ability.unlockLevel()) {
       player.sendMessage(
-          SkillSay.error(ability.name() + " unlocks at level " + ability.unlockLevel() + "."));
+          SkillSay.error(SkillsCopy.commandUnlocksAt(ability.name(), ability.unlockLevel())));
       return Optional.empty();
     }
     var current = runtime.loadout(player.getUniqueId(), skill);
@@ -457,15 +456,14 @@ final class SkillsCommands {
         || perkOpt.orElseThrow().skill() != skill
         || perkOpt.orElseThrow().kind() != kind) {
       player.sendMessage(
-          SkillSay.error(
-              "Unknown specialization '" + req.perkId() + "' for " + skill.displayName() + "."));
+          SkillSay.error(SkillsCopy.commandUnknownSpec(req.perkId(), skill.displayName())));
       return Optional.empty();
     }
     var perk = perkOpt.orElseThrow();
     int level = runtime.level(player.getUniqueId(), skill);
     if (level < perk.unlockLevel()) {
       player.sendMessage(
-          SkillSay.error(perk.name() + " unlocks at level " + perk.unlockLevel() + "."));
+          SkillSay.error(SkillsCopy.commandUnlocksAt(perk.name(), perk.unlockLevel())));
       return Optional.empty();
     }
     var current = runtime.loadout(player.getUniqueId(), skill);
@@ -475,35 +473,18 @@ final class SkillsCommands {
             : new SkillLoadout(current.equippedActive(), current.specTier1(), perk.id()));
   }
 
-  private void renderTextOverview(Player player, SkillProgress progress) {
-    player.sendMessage(SkillSay.compactOverviewLine(progress, 0));
-    for (var category : SkillCategory.values()) {
-      var line = Component.text(category.displayName() + ": ", SkillSay.categoryColor(category));
-      boolean first = true;
-      for (var skill : Skill.values()) {
-        if (skill.category() != category) {
-          continue;
-        }
-        if (!first) {
-          line = line.append(Component.text(" • ", NamedTextColor.DARK_GRAY));
-        }
-        first = false;
-        line =
-            line.append(Component.text(skill.displayName() + " ", NamedTextColor.GRAY))
-                .append(Component.text(progress.level(skill), NamedTextColor.WHITE));
-      }
-      player.sendMessage(line);
-    }
-  }
-
   private void showTextDetail(Player player, Skill skill, SkillProgress progress) {
     int level = progress.level(skill);
     long xp = progress.experience().getOrDefault(skill, 0L);
     var tier = SkillTier.forLevel(level);
     var header =
         Component.text(skill.displayName(), SkillSay.categoryColor(skill.category()))
-            .append(Component.text(" (" + tier.displayName() + ") ", SkillSay.tierColor(tier)))
-            .append(Component.text("Lv " + level + " ", NamedTextColor.WHITE))
+            .append(
+                Component.text(
+                    SkillsCopy.commandDetailHeaderTier(tier.displayName()),
+                    SkillSay.tierColor(tier)))
+            .append(
+                Component.text(SkillsCopy.commandDetailHeaderLevel(level), NamedTextColor.WHITE))
             .append(
                 SkillSay.progressBarComponent(
                     Experience.progressFraction(xp),
@@ -514,7 +495,8 @@ final class SkillsCommands {
     var effective = AbilityRules.effectiveActive(skill, level, loadout);
     player.sendMessage(
         Component.text(
-            "  Active: " + effective.map(a -> a.name()).orElse("Locked (Lv 50)"),
+            SkillsCopy.commandDetailActive(
+                effective.map(a -> a.name()).orElseGet(SkillsCopy::commandDetailActiveLocked)),
             NamedTextColor.AQUA));
   }
 
@@ -547,6 +529,6 @@ final class SkillsCommands {
 
   private void error(CommandSender sender, Throwable failure) {
     runtime.context().logger().error("Skills command failed", failure);
-    sender.sendMessage(SkillSay.error("Skills are temporarily unavailable."));
+    sender.sendMessage(SkillSay.error(SkillsCopy.commandUnavailable()));
   }
 }

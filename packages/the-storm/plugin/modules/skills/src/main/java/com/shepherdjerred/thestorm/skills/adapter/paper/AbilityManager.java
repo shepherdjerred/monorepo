@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.skills.domain.ActiveAbility;
 import com.shepherdjerred.thestorm.skills.domain.OffHandUse;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillCategory;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumMap;
@@ -161,7 +162,7 @@ public final class AbilityManager implements Listener {
     armed.put(id, new ArmedState(skill, ability, expiresAt, timeout));
     var readyText =
         Component.text(
-            "Readied " + ability.name() + " (" + ARMED_WINDOW_SECONDS + "s)", NamedTextColor.GOLD);
+            SkillsCopy.abilityReadied(ability.name(), ARMED_WINDOW_SECONDS), NamedTextColor.GOLD);
     runtime.hud().showAbilityCue(player, readyText, Duration.ofSeconds(ARMED_WINDOW_SECONDS));
     runtime.fx().onAbilityReady(player);
     return true;
@@ -222,7 +223,7 @@ public final class AbilityManager implements Listener {
     AbilityEffects.apply(player, ability, durationSeconds);
     var activeText =
         Component.text(
-            "Activated " + ability.name() + " (" + durationSeconds + "s)", NamedTextColor.GREEN);
+            SkillsCopy.abilityActivated(ability.name(), durationSeconds), NamedTextColor.GREEN);
     runtime.hud().showAbilityCue(player, activeText, Duration.ofSeconds(3));
     runtime.fx().onAbilityActivate(player);
     return Optional.of(ability);
@@ -365,7 +366,7 @@ public final class AbilityManager implements Listener {
     }
     var bar =
         BossBar.bossBar(
-            Component.text(ability.name() + " (" + durationSeconds + "s)"),
+            Component.text(SkillsCopy.abilityBossbar(ability.name(), durationSeconds)),
             1.0f,
             BossBar.Color.BLUE,
             BossBar.Overlay.PROGRESS);
@@ -391,7 +392,8 @@ public final class AbilityManager implements Listener {
           .hud()
           .showAbilityCue(
               player,
-              Component.text(running.ability().name() + " wore off", NamedTextColor.GRAY),
+              Component.text(
+                  SkillsCopy.abilityWoreOff(running.ability().name()), NamedTextColor.GRAY),
               Duration.ofSeconds(2));
       runtime.fx().onAbilityEnd(player);
       return;
@@ -410,7 +412,7 @@ public final class AbilityManager implements Listener {
     float progress = Math.clamp((float) leftMs / (float) totalMs, 0.0f, 1.0f);
     long leftSeconds = Math.max(1L, (leftMs + 999L) / 1000L);
     bar.progress(progress);
-    bar.name(Component.text(running.ability().name() + " (" + leftSeconds + "s)"));
+    bar.name(Component.text(SkillsCopy.abilityBossbar(running.ability().name(), leftSeconds)));
   }
 
   private void stopRunning(Player player, Skill skill, RunningAbility running) {
@@ -446,7 +448,7 @@ public final class AbilityManager implements Listener {
         .showAbilityCue(
             player,
             Component.text(
-                skill.displayName() + " ability on cooldown (" + remainingSeconds + "s)",
+                SkillsCopy.abilityOnCooldown(skill.displayName(), remainingSeconds),
                 NamedTextColor.GRAY),
             Duration.ofSeconds(2));
   }

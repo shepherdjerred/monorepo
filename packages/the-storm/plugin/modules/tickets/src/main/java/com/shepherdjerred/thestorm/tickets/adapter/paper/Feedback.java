@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.tickets.adapter.paper;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.tickets.domain.TicketCategory;
 import com.shepherdjerred.thestorm.tickets.domain.TicketError;
+import com.shepherdjerred.thestorm.tickets.domain.TicketsCopy;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -10,7 +11,7 @@ import net.kyori.adventure.text.Component;
 /** The tickets module's replies, in the house style. */
 final class Feedback {
 
-  static final String LABEL = "Tickets";
+  static final String LABEL = TicketsCopy.label();
 
   private Feedback() {}
 
@@ -33,16 +34,14 @@ final class Feedback {
    */
   static List<Component> filed(long id, TicketCategory category, boolean staffOnline) {
     var replies = new ArrayList<Component>();
-    var followUp = " Anything to add? /ticket comment " + id + " <text>";
     if (category == TicketCategory.FEEDBACK) {
-      replies.add(success("Thanks! Feedback #" + id + " sent privately to staff." + followUp));
-      replies.add(
-          info("To talk it over with other players, post in #feedback on Discord (/discord)."));
+      replies.add(success(TicketsCopy.fileFeedbackOpened(id)));
+      replies.add(info(TicketsCopy.fileFeedbackDiscordHint()));
       return replies;
     }
-    replies.add(success("Ticket #" + id + " opened and sent privately to staff." + followUp));
+    replies.add(success(TicketsCopy.fileOpened(id)));
     if (!staffOnline) {
-      replies.add(info("No staff are online right now; they will reply when they can."));
+      replies.add(info(TicketsCopy.fileNoStaffOnline()));
     }
     return replies;
   }
@@ -50,8 +49,8 @@ final class Feedback {
   /** What to tell the sender when an operation fails this way. */
   static String describe(TicketError error) {
     return switch (error) {
-      case TICKET_NOT_FOUND -> "No ticket has that id.";
-      case ILLEGAL_TRANSITION -> "That ticket cannot move that way from here.";
+      case TICKET_NOT_FOUND -> TicketsCopy.errorNotFound();
+      case ILLEGAL_TRANSITION -> TicketsCopy.errorIllegalTransition();
     };
   }
 }

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.quests.domain.view;
 
+import com.shepherdjerred.thestorm.quests.domain.QuestsCopy;
 import com.shepherdjerred.thestorm.quests.domain.model.ItemMatch;
 import com.shepherdjerred.thestorm.quests.domain.model.Objective;
 import java.util.function.UnaryOperator;
@@ -23,23 +24,29 @@ public final class Describe {
       return objective.label().get();
     }
     return switch (objective) {
-      case Objective.Talk(var npc, _) -> "Talk to " + lookup.npc().apply(npc);
+      case Objective.Talk(var npc, _) -> QuestsCopy.objectiveTalk(lookup.npc().apply(npc));
       case Objective.Deliver(var npc, var item, var amount, _) ->
-          "Bring " + amount + " " + item(item) + " to " + lookup.npc().apply(npc);
-      case Objective.Hold(var item, var amount, _) -> "Carry " + amount + " " + item(item);
-      case Objective.Collect(var item, var amount, _) -> "Collect " + amount + " " + item(item);
-      case Objective.Craft(var item, var amount, _) -> "Craft " + amount + " " + item(item);
+          QuestsCopy.objectiveDeliver(amount, item(item), lookup.npc().apply(npc));
+      case Objective.Hold(var item, var amount, _) -> QuestsCopy.objectiveHold(amount, item(item));
+      case Objective.Collect(var item, var amount, _) ->
+          QuestsCopy.objectiveCollect(amount, item(item));
+      case Objective.Craft(var item, var amount, _) ->
+          QuestsCopy.objectiveCraft(amount, item(item));
       case Objective.Fish(var item, var amount, _) ->
-          "Catch " + amount + " " + item.map(Describe::item).orElse("fish");
-      case Objective.Mine(var block, var amount, _) -> "Mine " + amount + " " + Names.pretty(block);
+          QuestsCopy.objectiveFish(
+              amount, item.map(Describe::item).orElseGet(QuestsCopy::objectiveFishAny));
+      case Objective.Mine(var block, var amount, _) ->
+          QuestsCopy.objectiveMine(amount, Names.pretty(block));
       case Objective.Place(var block, var amount, _) ->
-          "Place " + amount + " " + Names.pretty(block);
+          QuestsCopy.objectivePlace(amount, Names.pretty(block));
       case Objective.Kill(var entity, var amount, _) ->
-          "Kill " + amount + " " + Names.pretty(entity);
-      case Objective.Reach(var region, _) -> "Reach " + lookup.region().apply(region);
-      case Objective.Level(var track, var level, _) -> "Reach " + Names.pretty(track) + " " + level;
+          QuestsCopy.objectiveKill(amount, Names.pretty(entity));
+      case Objective.Reach(var region, _) ->
+          QuestsCopy.objectiveReach(lookup.region().apply(region));
+      case Objective.Level(var track, var level, _) ->
+          QuestsCopy.objectiveLevel(Names.pretty(track), level);
       case Objective.Custom(var hook, var amount, _) ->
-          Names.pretty(hook.replace('-', '_')) + " x" + amount;
+          QuestsCopy.objectiveCustom(Names.pretty(hook.replace('-', '_')), amount);
     };
   }
 
@@ -61,11 +68,13 @@ public final class Describe {
           }
           details.append(Names.pretty(key)).append(' ').append(level);
         });
-    return base + " (" + details + ")";
+    return QuestsCopy.objectiveItemDetails(base, details);
   }
 
   /** "12/32", or "done". */
   public static String progress(int count, int required) {
-    return count >= required ? "done" : count + "/" + required;
+    return count >= required
+        ? QuestsCopy.objectiveProgressDone()
+        : QuestsCopy.objectiveProgressCount(count, required);
   }
 }

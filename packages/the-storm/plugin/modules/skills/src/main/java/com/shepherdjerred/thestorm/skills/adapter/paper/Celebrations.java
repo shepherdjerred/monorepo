@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillSay;
 import com.shepherdjerred.thestorm.skills.app.MilestoneClaimStore;
 import com.shepherdjerred.thestorm.skills.app.SkillLevelUp;
 import com.shepherdjerred.thestorm.skills.domain.MilestoneCatalog;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -120,12 +121,12 @@ public final class Celebrations implements Listener {
     player.showTitle(
         Title.title(
             Component.text(reward.title(), NamedTextColor.GOLD),
-            Component.text("Milestone reached! Gift chest waiting.", NamedTextColor.GRAY),
+            Component.text(SkillsCopy.celebrationPersonalSubtitle(), NamedTextColor.GRAY),
             TITLE_TIMES));
     fx.onMilestonePersonal(player);
     player.sendMessage(
         SkillSay.success(
-            Component.text("Milestone reached: ", NamedTextColor.GREEN)
+            Component.text(SkillsCopy.celebrationPersonalChatPrefix(), NamedTextColor.GREEN)
                 .append(Component.text(reward.title(), NamedTextColor.GOLD))
                 .append(Component.text("  "))
                 .append(SkillSay.claimGiftButton())));
@@ -140,16 +141,15 @@ public final class Celebrations implements Listener {
             .append(Component.newline())
             .append(
                 Component.text(
-                    "Reward: "
-                        + reward.crystals()
-                        + " crystals & "
-                        + reward.items().size()
-                        + " gift items",
+                    SkillsCopy.celebrationServerHoverReward(
+                        reward.crystals(), reward.items().size()),
                     NamedTextColor.GRAY));
     var broadcast =
         SkillSay.info(
             Component.text(player.getName(), NamedTextColor.WHITE)
-                .append(Component.text(" achieved ", NamedTextColor.GRAY))
+                .append(
+                    Component.text(
+                        SkillsCopy.celebrationServerBroadcastVerb(), NamedTextColor.GRAY))
                 .append(
                     Component.text(reward.title(), NamedTextColor.GOLD)
                         .hoverEvent(HoverEvent.showText(hover)))
@@ -162,26 +162,30 @@ public final class Celebrations implements Listener {
         Title.title(
             Component.text(reward.title(), NamedTextColor.GOLD)
                 .decoration(TextDecoration.BOLD, true),
-            Component.text("Grandmaster Milestone Achieved!", NamedTextColor.YELLOW),
+            Component.text(SkillsCopy.celebrationGrandmasterSubtitle(), NamedTextColor.YELLOW),
             TITLE_TIMES));
     player.sendMessage(
         SkillSay.success(
-            Component.text("Grandmaster milestone unlocked: ", NamedTextColor.GOLD)
+            Component.text(SkillsCopy.celebrationGrandmasterChatPrefix(), NamedTextColor.GOLD)
                 .append(Component.text(reward.title(), NamedTextColor.YELLOW))
                 .append(Component.text("  "))
                 .append(SkillSay.claimGiftButton())));
     var server = runtime.context().plugin().getServer();
     var banner =
         SkillSay.info(
-            Component.text("★ ", NamedTextColor.GOLD)
+            Component.text(SkillsCopy.celebrationGrandmasterBannerPrefix(), NamedTextColor.GOLD)
                 .append(
                     Component.text(player.getName(), NamedTextColor.YELLOW)
                         .decoration(TextDecoration.BOLD, true))
-                .append(Component.text(" has attained ", NamedTextColor.GOLD))
+                .append(
+                    Component.text(
+                        SkillsCopy.celebrationGrandmasterBannerVerb(), NamedTextColor.GOLD))
                 .append(
                     Component.text(reward.title(), NamedTextColor.YELLOW)
                         .decoration(TextDecoration.BOLD, true))
-                .append(Component.text(" ★", NamedTextColor.GOLD)));
+                .append(
+                    Component.text(
+                        SkillsCopy.celebrationGrandmasterBannerSuffix(), NamedTextColor.GOLD)));
     server.broadcast(banner);
     for (var online : server.getOnlinePlayers()) {
       fx.onMilestoneGrandmaster(online);

@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mail.adapter.db.generated.tables.records.MailLettersRecord;
 import com.shepherdjerred.thestorm.mail.app.Letters;
 import com.shepherdjerred.thestorm.mail.app.MailNotices;
+import com.shepherdjerred.thestorm.mail.domain.MailCopy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,9 +47,9 @@ public final class JooqLetters implements Letters {
   private CompletableFuture<Result<UUID, String>> deliver(
       Letter letter, Limits limits, boolean throttled) {
     if (invalidText(letter, limits))
-      return CompletableFuture.completedFuture(Result.err("The letter is empty or too long."));
+      return CompletableFuture.completedFuture(Result.err(MailCopy.letterInvalidLength()));
     if (letter.sender().equals(letter.recipient()))
-      return CompletableFuture.completedFuture(Result.err("You cannot mail yourself."));
+      return CompletableFuture.completedFuture(Result.err(MailCopy.letterSelfDenied()));
     return database
         .write(dsl -> {
           if (!throttled
@@ -68,7 +69,7 @@ public final class JooqLetters implements Letters {
             }
           }
           if (full(dsl, letter.recipient(), limits)) {
-            return new WriteOutcome(Result.err("That mailbox is full."), false);
+            return new WriteOutcome(Result.err(MailCopy.letterInboxFull()), false);
           }
           insert(dsl, letter);
           return new WriteOutcome(Result.ok(letter.id()), true);
@@ -91,7 +92,7 @@ public final class JooqLetters implements Letters {
     if (letters.stream().map(Letter::recipient).distinct().count() != letters.size())
       throw new IllegalArgumentException("a batch has one letter per recipient");
     if (invalidText(first, limits))
-      return CompletableFuture.completedFuture(Result.err("The letter is empty or too long."));
+      return CompletableFuture.completedFuture(Result.err(MailCopy.letterInvalidLength()));
     return database
         .<Result<Delivery, String>>write(dsl -> {
           var tooSoon = intervalError(dsl, first, limits);
@@ -134,7 +135,7 @@ public final class JooqLetters implements Letters {
             && letter
                 .sentAt()
                 .isBefore(Instant.ofEpochMilli(last).plusSeconds(limits.intervalSeconds()))
-        ? Optional.of("Wait " + limits.intervalSeconds() + " seconds between letters.")
+        ? Optional.of(MailCopy.letterRateLimited(limits.intervalSeconds()))
         : Optional.empty();
   }
 

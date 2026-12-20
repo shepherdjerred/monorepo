@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.tracks.app.Quote;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.domain.Explanations;
 import com.shepherdjerred.thestorm.tracks.domain.TracksConfig;
+import com.shepherdjerred.thestorm.tracks.domain.TracksCopy;
 import com.shepherdjerred.thestorm.tracks.domain.Wording;
 import com.shepherdjerred.thestorm.tracks.domain.purchase.TrackStanding;
 import java.time.InstantSource;
@@ -82,7 +83,7 @@ public final class PerkItems {
     var lore = about(standing);
     lore.addAll(nextLines(standing));
     lore.add(Component.empty());
-    lore.add(plain("Click to see every level", NamedTextColor.YELLOW));
+    lore.add(plain(TracksCopy.menuCardClick(), NamedTextColor.YELLOW));
     return trackIcon(standing, lore);
   }
 
@@ -91,14 +92,12 @@ public final class PerkItems {
     var lore = about(standing);
     lore.add(Component.empty());
     if (standing.next().isEmpty()) {
-      lore.add(plain("Mastered", NamedTextColor.GOLD));
+      lore.add(plain(TracksCopy.menuMastered(), NamedTextColor.GOLD));
     } else if (standing.buyable()) {
       var quote = standing.next().get();
       lore.addAll(
           wrap(
-              "Click to train "
-                  + explanations.ranked(standing.track(), quote.level())
-                  + " (or click the emerald below).",
+              TracksCopy.menuHeaderTrain(explanations.ranked(standing.track(), quote.level())),
               NamedTextColor.GREEN));
     } else {
       lore.addAll(
@@ -115,7 +114,7 @@ public final class PerkItems {
     lore.add(Component.empty());
     lore.add(progress(track, standing.level()));
     if (standing.primary()) {
-      lore.add(plain("★ Primary track", NamedTextColor.GOLD));
+      lore.add(plain(TracksCopy.menuPrimaryBadge(), NamedTextColor.GOLD));
     }
     return lore;
   }
@@ -142,20 +141,25 @@ public final class PerkItems {
             : next ? Material.YELLOW_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE;
     var lore = new ArrayList<Component>();
     for (var unlock : info.unlocks()) {
-      lore.addAll(wrap("• " + unlock, NamedTextColor.GRAY));
+      lore.addAll(wrap(TracksCopy.menuLevelUnlockBullet(unlock), NamedTextColor.GRAY));
     }
     lore.add(Component.empty());
     if (owned) {
-      lore.add(plain("✔ Unlocked", NamedTextColor.GREEN));
+      lore.add(plain(TracksCopy.menuLevelUnlocked(), NamedTextColor.GREEN));
     } else if (next) {
       standing
           .next()
           .ifPresent(quote ->
               lore.add(
-                  plain("Next: " + explanations.crystals(quote.cost()), NamedTextColor.YELLOW)));
-      lore.add(plain("Click to train", NamedTextColor.YELLOW));
+                  plain(
+                      TracksCopy.menuLevelNext(explanations.crystals(quote.cost())),
+                      NamedTextColor.YELLOW)));
+      lore.add(plain(TracksCopy.menuLevelClickTrain(), NamedTextColor.YELLOW));
     } else {
-      lore.add(plain("Train " + Wording.numeral(level - 1) + " first", NamedTextColor.DARK_GRAY));
+      lore.add(
+          plain(
+              TracksCopy.menuLevelTrainFirst(Wording.numeral(level - 1)),
+              NamedTextColor.DARK_GRAY));
     }
     return item(
         material,
@@ -170,22 +174,26 @@ public final class PerkItems {
     if (standing.next().isEmpty()) {
       return item(
           Material.NETHER_STAR,
-          plain("Mastered", NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
+          plain(TracksCopy.menuMastered(), NamedTextColor.GOLD).decorate(TextDecoration.BOLD),
           wrap(
-              explanations.ranked(track, Track.MAX_LEVEL) + " is the highest level.",
+              TracksCopy.menuBuyHighest(explanations.ranked(track, Track.MAX_LEVEL)),
               NamedTextColor.GRAY),
           true);
     }
     var quote = standing.next().get();
     var lore = new ArrayList<Component>();
-    lore.add(plain("Price: " + explanations.crystals(quote.cost()), NamedTextColor.WHITE));
-    lore.add(plain("You have: " + explanations.crystals(crystals), NamedTextColor.GRAY));
+    lore.add(
+        plain(TracksCopy.menuPrice(explanations.crystals(quote.cost())), NamedTextColor.WHITE));
+    lore.add(
+        plain(TracksCopy.menuBalanceHave(explanations.crystals(crystals)), NamedTextColor.GRAY));
     lore.add(Component.empty());
     if (standing.buyable()) {
-      lore.add(plain("Click to review and confirm", NamedTextColor.GREEN));
+      lore.add(plain(TracksCopy.menuBuyConfirmHint(), NamedTextColor.GREEN));
       return item(
           Material.EMERALD,
-          plain("Train " + explanations.ranked(track, quote.level()), NamedTextColor.GREEN)
+          plain(
+                  TracksCopy.menuBuyTrain(explanations.ranked(track, quote.level())),
+                  NamedTextColor.GREEN)
               .decorate(TextDecoration.BOLD),
           lore,
           true);
@@ -197,7 +205,7 @@ public final class PerkItems {
     return item(
         Material.BARRIER,
         plain(
-                "Can't train " + explanations.ranked(track, quote.level()) + " yet",
+                TracksCopy.menuBuyBlocked(explanations.ranked(track, quote.level())),
                 NamedTextColor.RED)
             .decorate(TextDecoration.BOLD),
         lore,
@@ -207,29 +215,25 @@ public final class PerkItems {
   /** The confirmation's centrepiece: what is being bought, for how much, and what it commits to. */
   ItemStack offer(Quote quote, boolean becomesPrimary) {
     var lore = new ArrayList<Component>();
-    lore.add(plain("Price: " + explanations.crystals(quote.cost()), NamedTextColor.WHITE));
+    lore.add(
+        plain(TracksCopy.menuPrice(explanations.crystals(quote.cost())), NamedTextColor.WHITE));
     for (var unlock : config.info(quote.track()).level(quote.level()).unlocks()) {
-      lore.addAll(wrap("• " + unlock, NamedTextColor.GRAY));
+      lore.addAll(wrap(TracksCopy.menuLevelUnlockBullet(unlock), NamedTextColor.GRAY));
     }
     if (becomesPrimary) {
       lore.add(Component.empty());
-      lore.addAll(
-          wrap(
-              "It will be your primary track: no other track can pass its level.",
-              NamedTextColor.GOLD));
+      lore.addAll(wrap(TracksCopy.menuOfferPrimary(), NamedTextColor.GOLD));
     }
     var cooldown = config.purchaseCooldown();
     if (!cooldown.isZero()) {
       lore.add(Component.empty());
       lore.addAll(
-          wrap(
-              "You can train again " + Wording.wait(cooldown) + " after buying.",
-              NamedTextColor.DARK_GRAY));
+          wrap(TracksCopy.menuOfferCooldown(Wording.wait(cooldown)), NamedTextColor.DARK_GRAY));
     }
     return item(
         icon(quote.track()),
         plain(
-                "Train " + explanations.ranked(quote.track(), quote.level()) + "?",
+                TracksCopy.menuConfirmTitle(explanations.ranked(quote.track(), quote.level())),
                 color(quote.track()))
             .decorate(TextDecoration.BOLD),
         lore,
@@ -240,41 +244,42 @@ public final class PerkItems {
   ItemStack balance(long crystals) {
     return item(
         Material.AMETHYST_SHARD,
-        plain("Crystals: " + explanations.crystals(crystals), NamedTextColor.LIGHT_PURPLE),
-        wrap("Track levels are paid for in crystals.", NamedTextColor.GRAY),
+        plain(
+            TracksCopy.menuBalanceTitle(explanations.crystals(crystals)),
+            NamedTextColor.LIGHT_PURPLE),
+        wrap(TracksCopy.menuBalanceLore(), NamedTextColor.GRAY),
         false);
   }
 
   /** How tracks work, and the chat versions of the menu. */
   ItemStack help() {
     var lore = new ArrayList<Component>();
-    lore.addAll(wrap("Buy levels I to V with crystals, one level at a time.", NamedTextColor.GRAY));
-    lore.addAll(
-        wrap(
-            "Your first track is your primary: no other track can pass its level.",
-            NamedTextColor.GRAY));
+    lore.addAll(wrap(TracksCopy.menuHelpLine1(), NamedTextColor.GRAY));
+    lore.addAll(wrap(TracksCopy.menuHelpLine2(), NamedTextColor.GRAY));
     lore.add(Component.empty());
-    lore.add(plain("/perks text  chat overview", NamedTextColor.DARK_GRAY));
-    lore.add(plain("/perks info <track>  levels in chat", NamedTextColor.DARK_GRAY));
-    return item(Material.BOOK, plain("How tracks work", NamedTextColor.AQUA), lore, false);
+    lore.add(plain(TracksCopy.menuHelpTextHint(), NamedTextColor.DARK_GRAY));
+    lore.add(plain(TracksCopy.menuHelpInfoHint(), NamedTextColor.DARK_GRAY));
+    return item(Material.BOOK, plain(TracksCopy.menuHelpTitle(), NamedTextColor.AQUA), lore, false);
   }
 
   ItemStack back() {
     return item(
         Material.ARROW,
-        plain("Back to Tracks", NamedTextColor.YELLOW),
-        List.of(plain("Every track at a glance", NamedTextColor.GRAY)),
+        plain(TracksCopy.menuBackTitle(), NamedTextColor.YELLOW),
+        List.of(plain(TracksCopy.menuBackLore(), NamedTextColor.GRAY)),
         false);
   }
 
   ItemStack close() {
-    return item(Material.BARRIER, plain("Close", NamedTextColor.RED), List.of(), false);
+    return item(
+        Material.BARRIER, plain(TracksCopy.menuClose(), NamedTextColor.RED), List.of(), false);
   }
 
   ItemStack confirm() {
     return item(
         Material.LIME_WOOL,
-        plain("CONFIRM", NamedTextColor.DARK_GREEN).decorate(TextDecoration.BOLD),
+        plain(TracksCopy.menuConfirmButton(), NamedTextColor.DARK_GREEN)
+            .decorate(TextDecoration.BOLD),
         List.of(),
         false);
   }
@@ -282,14 +287,15 @@ public final class PerkItems {
   ItemStack cancel() {
     return item(
         Material.RED_WOOL,
-        plain("CANCEL", NamedTextColor.DARK_RED).decorate(TextDecoration.BOLD),
+        plain(TracksCopy.menuCancelButton(), NamedTextColor.DARK_RED).decorate(TextDecoration.BOLD),
         List.of(),
         false);
   }
 
   /** Stands in for CONFIRM while the purchase runs. */
   ItemStack working() {
-    return item(Material.CLOCK, plain("Training…", NamedTextColor.GRAY), List.of(), false);
+    return item(
+        Material.CLOCK, plain(TracksCopy.menuWorking(), NamedTextColor.GRAY), List.of(), false);
   }
 
   ItemStack filler() {
@@ -304,8 +310,9 @@ public final class PerkItems {
   private Component progress(Track track, int level) {
     var label =
         level == 0
-            ? "Untrained"
-            : Wording.numeral(level) + " / " + Wording.numeral(Track.MAX_LEVEL);
+            ? TracksCopy.menuProgressUntrained()
+            : TracksCopy.menuProgressLevel(
+                Wording.numeral(level), Wording.numeral(Track.MAX_LEVEL));
     return Component.text()
         .append(Component.text(FULL.repeat(level), color(track)))
         .append(Component.text(EMPTY.repeat(Track.MAX_LEVEL - level), NamedTextColor.DARK_GRAY))
@@ -316,19 +323,17 @@ public final class PerkItems {
 
   private List<Component> nextLines(TrackStanding standing) {
     if (standing.next().isEmpty()) {
-      return List.of(plain("Mastered", NamedTextColor.GOLD));
+      return List.of(plain(TracksCopy.menuMastered(), NamedTextColor.GOLD));
     }
     var quote = standing.next().get();
     var lines = new ArrayList<Component>();
     lines.add(
         plain(
-            "Next: "
-                + Wording.numeral(quote.level())
-                + " for "
-                + explanations.crystals(quote.cost()),
+            TracksCopy.menuCardNext(
+                Wording.numeral(quote.level()), explanations.crystals(quote.cost())),
             NamedTextColor.AQUA));
     if (standing.problems().isEmpty()) {
-      lines.add(plain("Ready to train", NamedTextColor.GREEN));
+      lines.add(plain(TracksCopy.menuCardReady(), NamedTextColor.GREEN));
     } else {
       lines.addAll(
           wrap(

@@ -7,6 +7,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.chat.app.ChatService;
+import com.shepherdjerred.thestorm.chat.domain.ChatCopy;
 import com.shepherdjerred.thestorm.chat.domain.Durations;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -72,7 +73,7 @@ public final class MuteCommands {
     var name = StringArgumentType.getString(context, PLAYER);
     var target = known(name);
     if (target.isEmpty()) {
-      sender.sendMessage(Feedback.error("No player called " + name + " has played here."));
+      sender.sendMessage(Feedback.error(ChatCopy.adminMuteUnknownPlayer(name)));
       return Command.SINGLE_SUCCESS;
     }
     var reason = StringArgumentType.getString(context, REASON).strip();
@@ -80,10 +81,10 @@ public final class MuteCommands {
       case Result.Ok<Duration, String>(var length) -> {
         var mute = service.mute(target.get(), length, reason, sender.getName());
         var shown = Durations.format(length);
-        tellStaff(sender, sender.getName() + " muted " + name + " for " + shown + ": " + reason);
+        tellStaff(sender, ChatCopy.adminMutedBroadcast(sender.getName(), name, shown, reason));
         var online = server.getPlayer(target.get());
         if (online != null) {
-          online.sendMessage(Feedback.error("You are muted for " + shown + ": " + mute.reason()));
+          online.sendMessage(Feedback.error(ChatCopy.adminMutedTarget(shown, mute.reason())));
         }
       }
       case Result.Err<Duration, String>(var problem) -> sender.sendMessage(Feedback.error(problem));
@@ -96,13 +97,13 @@ public final class MuteCommands {
     var name = StringArgumentType.getString(context, PLAYER);
     var target = known(name);
     if (target.isEmpty() || !service.unmute(target.get())) {
-      sender.sendMessage(Feedback.error(name + " is not muted."));
+      sender.sendMessage(Feedback.error(ChatCopy.adminUnmuteNotMuted(name)));
       return Command.SINGLE_SUCCESS;
     }
-    tellStaff(sender, sender.getName() + " unmuted " + name + ".");
+    tellStaff(sender, ChatCopy.adminUnmutedBroadcast(sender.getName(), name));
     var online = server.getPlayer(target.get());
     if (online != null) {
-      online.sendMessage(Feedback.success("You can chat again."));
+      online.sendMessage(Feedback.success(ChatCopy.muteLifted()));
     }
     return Command.SINGLE_SUCCESS;
   }

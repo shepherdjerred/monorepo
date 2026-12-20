@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Friends;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mail.app.Letters;
+import com.shepherdjerred.thestorm.mail.domain.MailCopy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -21,8 +22,8 @@ import org.bukkit.entity.Player;
  * and who did not, without saying why a friend refused it or whether anyone is online or vanished.
  */
 final class FriendLetters {
-  private static final String CANNOT_RECEIVE = "cannot receive letters";
-  private static final String MAILBOX_FULL = "mailbox full";
+  private static final String CANNOT_RECEIVE = MailCopy.friendsReasonCannotReceive();
+  private static final String MAILBOX_FULL = MailCopy.friendsReasonMailboxFull();
 
   /** A friend's letter availability, resolved before the batch is checked. */
   private record Mailbox(UUID id, boolean lettersEnabled, boolean identityEnabled) {}
@@ -46,13 +47,12 @@ final class FriendLetters {
   void send(Player actor, String text) {
     var friends = context.services().find(Friends.class);
     if (friends.isEmpty()) {
-      actor.sendMessage(Component.text("Friends are not available."));
+      actor.sendMessage(Component.text(MailCopy.friendsUnavailable()));
       return;
     }
     var ids = List.copyOf(friends.orElseThrow().friendsOf(actor.getUniqueId()));
     if (ids.isEmpty()) {
-      actor.sendMessage(
-          Component.text("You have no friends to mail. Add some with /friend add <player>."));
+      actor.sendMessage(Component.text(MailCopy.friendsEmpty()));
       return;
     }
     callbacks.complete(
@@ -157,27 +157,25 @@ final class FriendLetters {
     for (var recipient : delivered) {
       var online = context.plugin().getServer().getPlayer(recipient);
       if (online != null)
-        online.sendMessage(Component.text("A letter from " + actor.getName() + " arrived. /mail"));
+        online.sendMessage(Component.text(MailCopy.letterArrived(actor.getName())));
     }
   }
 
   private void report(Player actor, Friends friends, List<UUID> delivered, List<Skipped> skipped) {
     if (delivered.isEmpty()) {
-      actor.sendMessage(Component.text("None of your friends can receive that letter."));
+      actor.sendMessage(Component.text(MailCopy.friendsNoneReachable()));
     } else {
       actor.sendMessage(
-          Component.text(
-              "Letter sent to " + names(friends, delivered) + " (" + delivered.size() + ")."));
+          Component.text(MailCopy.friendsSent(names(friends, delivered), delivered.size())));
     }
     if (!skipped.isEmpty())
       actor.sendMessage(
           Component.text(
-              "Not delivered to: "
-                  + skipped.stream()
+              MailCopy.friendsSkipped(
+                  skipped.stream()
                       .map(entry -> name(friends, entry.id()) + " (" + entry.reason() + ")")
                       .sorted(String.CASE_INSENSITIVE_ORDER)
-                      .collect(Collectors.joining(", "))
-                  + "."));
+                      .collect(Collectors.joining(", ")))));
   }
 
   private String names(Friends friends, List<UUID> ids) {
@@ -192,7 +190,7 @@ final class FriendLetters {
         .knownName(id)
         .orElseGet(() -> {
           var online = context.plugin().getServer().getPlayer(id);
-          return online == null ? "a friend" : online.getName();
+          return online == null ? MailCopy.friendsFallbackName() : online.getName();
         });
   }
 

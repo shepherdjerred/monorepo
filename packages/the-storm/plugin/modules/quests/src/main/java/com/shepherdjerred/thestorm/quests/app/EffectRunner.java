@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.quests.app;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.quests.domain.QuestsCopy;
 import com.shepherdjerred.thestorm.quests.domain.engine.Catalog;
 import com.shepherdjerred.thestorm.quests.domain.engine.Effect;
 import com.shepherdjerred.thestorm.quests.domain.model.Action;
@@ -44,7 +45,7 @@ final class EffectRunner {
       case Action.Grant(var node) -> grant(node, "");
       case Action.Title(var id) -> title(quest, id);
       case Action.Spell(var id) ->
-          grant(PermissionGrants.spell(id), "You learned the " + Names.pretty(id) + " spell.");
+          grant(PermissionGrants.spell(id), QuestsCopy.noticeSpellLearned(Names.pretty(id)));
       case Action.Message(var text) -> {
         world.send(player, Notices.info(text));
         yield CompletableFuture.completedFuture(true);
@@ -86,21 +87,19 @@ final class EffectRunner {
             (result, failure) -> {
               if (failure != null) {
                 wiring.logger().error("Paying {} for quest {} failed", player, quest, failure);
-                wiring
-                    .world()
-                    .send(player, Notices.error("Your crystal reward could not be paid."));
+                wiring.world().send(player, Notices.error(QuestsCopy.noticeCrystalsFailed()));
                 return false;
               }
               return switch (result) {
                 case Result.Ok<String, String>(var words) -> {
-                  wiring.world().send(player, Notices.success("+" + words));
+                  wiring
+                      .world()
+                      .send(player, Notices.success(QuestsCopy.noticeCrystalsGained(words)));
                   yield true;
                 }
                 case Result.Err<String, String>(var why) -> {
                   wiring.logger().error("Quest {} reward for {}: {}", quest, player, why);
-                  wiring
-                      .world()
-                      .send(player, Notices.error("Your crystal reward could not be paid."));
+                  wiring.world().send(player, Notices.error(QuestsCopy.noticeCrystalsFailed()));
                   yield false;
                 }
               };
@@ -130,7 +129,7 @@ final class EffectRunner {
   private CompletableFuture<Boolean> title(String quest, String id) {
     var awards = service.titleAwards();
     if (awards.isEmpty()) {
-      return grant(PermissionGrants.title(id), "You earned the title " + Names.pretty(id) + ".");
+      return grant(PermissionGrants.title(id), QuestsCopy.noticeTitleEarned(Names.pretty(id)));
     }
     return awards
         .orElseThrow()

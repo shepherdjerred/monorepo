@@ -4,10 +4,10 @@ import java.util.Locale;
 
 /** Broad progression category grouping the twenty skills. */
 public enum SkillCategory {
-  GATHERING("Gathering"),
-  COMBAT("Combat"),
-  CRAFT_UTILITY("Craft & Utility"),
-  ADVENTURE_ARCANE("Adventure & Arcane");
+  GATHERING(SkillsCopy.categoryGathering()),
+  COMBAT(SkillsCopy.categoryCombat()),
+  CRAFT_UTILITY(SkillsCopy.categoryCraftUtility()),
+  ADVENTURE_ARCANE(SkillsCopy.categoryAdventureArcane());
 
   private final String displayName;
 

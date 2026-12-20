@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper.ui;
 
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -32,8 +33,8 @@ final class MenuItems {
   static ItemStack backButton() {
     return of(
         Material.ARROW,
-        Component.text("Back to Skills", NamedTextColor.YELLOW),
-        List.of(line("Return to the Skills overview", NamedTextColor.GRAY)));
+        Component.text(SkillsCopy.menuBackTitle(), NamedTextColor.YELLOW),
+        List.of(line(SkillsCopy.menuBackLore(), NamedTextColor.GRAY)));
   }
 
   static ItemStack filler() {

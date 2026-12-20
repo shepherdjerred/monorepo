@@ -7,6 +7,7 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.chat.app.ChatService;
 import com.shepherdjerred.thestorm.chat.app.Correspondent;
 import com.shepherdjerred.thestorm.chat.app.PrivateLine;
+import com.shepherdjerred.thestorm.chat.domain.ChatCopy;
 import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
@@ -91,7 +92,7 @@ public final class PrivateCommands {
                             return sendToVirtualHost(sender, virtualHost, text);
                           }
                           rejectPublication(sender);
-                          sender.sendMessage(Feedback.error(name + " is not online."));
+                          sender.sendMessage(Feedback.error(ChatCopy.privatePlayerOffline(name)));
                           return Command.SINGLE_SUCCESS;
                         })))
         .build();
@@ -111,7 +112,7 @@ public final class PrivateCommands {
     var target = service.replyTarget(sender.getUniqueId());
     if (target.isEmpty()) {
       rejectPublication(sender);
-      sender.sendMessage(Feedback.error("Nobody has messaged you yet."));
+      sender.sendMessage(Feedback.error(ChatCopy.privateNoReplyTarget()));
       return Command.SINGLE_SUCCESS;
     }
     var recipient = server.getPlayer(target.get().id());
@@ -124,7 +125,7 @@ public final class PrivateCommands {
       return sendToVirtualHost(sender, virtualHost, message);
     }
     rejectPublication(sender);
-    sender.sendMessage(Feedback.error(target.get().name() + " is not online."));
+    sender.sendMessage(Feedback.error(ChatCopy.privatePlayerOffline(target.get().name())));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -151,7 +152,7 @@ public final class PrivateCommands {
   private int send(Player sender, Player recipient, String message) {
     if (!com.shepherdjerred.thestorm.core.players.PlayerVisibility.visibleTo(sender, recipient)) {
       rejectPublication(sender);
-      sender.sendMessage(Feedback.error("That player is not online."));
+      sender.sendMessage(Feedback.error(ChatCopy.errorPlayerNotOnline()));
       return Command.SINGLE_SUCCESS;
     }
     var to = new Correspondent(recipient.getUniqueId(), recipient.getName());

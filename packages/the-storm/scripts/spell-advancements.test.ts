@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { render, spellAdvancements } from "./spell-advancements.ts";
+import {
+  parseAdvancementsCopy,
+  render,
+  spellAdvancements,
+} from "./spell-advancements.ts";
 
 const catalog = `
     spell(out, "mark", new Copy("A Pokemon Center", "Cast Mark.", "minecraft:compass"));
@@ -36,6 +40,35 @@ describe("spellAdvancements", () => {
 
   it("refuses a spell named twice", () => {
     expect(() => spellAdvancements(`${catalog}${catalog}`)).toThrow(/twice/);
+  });
+
+  it("reads extracted AdvancementsCopy spell lines via advancements.yml", () => {
+    const copyCatalog = parseAdvancementsCopy(`
+spells:
+  root:
+    title: "Spells"
+    description: "Spells you have cast."
+  mark:
+    title: "A Pokemon Center"
+    description: "Cast Mark."
+`);
+    const extracted = `
+    spell(
+        out,
+        "mark",
+        new Copy(
+            AdvancementsCopy.spellsMarkTitle(),
+            AdvancementsCopy.spellsMarkDescription(),
+            "minecraft:compass"));
+`;
+    expect(spellAdvancements(extracted, copyCatalog)).toEqual([
+      {
+        id: "mark",
+        title: "A Pokemon Center",
+        description: "Cast Mark.",
+        icon: "minecraft:compass",
+      },
+    ]);
   });
 });
 
