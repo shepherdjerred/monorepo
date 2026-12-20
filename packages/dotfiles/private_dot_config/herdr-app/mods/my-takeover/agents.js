@@ -8,6 +8,28 @@
 
 const EFFORTS_5 = ["low", "medium", "high", "xhigh", "max"];
 
+export const PROVIDER = {
+  "claude-code": "claude-code",
+  claude: "claude-code",
+  codex: "codex",
+  antigravity: "antigravity",
+  agy: "antigravity",
+  gemini: "antigravity",
+  grok: "grok",
+  "grok-build": "grok",
+  kimi: "kimi",
+  muse: "muse",
+};
+
+export const ICON = {
+  "claude-code": "mods/my-status/icons/claude.svg",
+  codex: "mods/my-status/icons/codex.svg",
+  antigravity: "mods/my-status/icons/antigravity.svg",
+  grok: "icons/grok.svg",
+  kimi: "mods/my-status/icons/kimi.svg",
+  muse: "icons/muse.svg",
+};
+
 /** provider -> { modes, efforts, modelFlag, effortFlag(e) }. */
 export const AGENTS = {
   "claude-code": {

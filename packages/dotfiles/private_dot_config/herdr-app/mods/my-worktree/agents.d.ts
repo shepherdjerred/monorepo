@@ -32,3 +32,5 @@ export function parseAgyModels(text: string): CatalogModel[];
 export function parseGrokModels(text: string): CatalogModel[];
 export function parseKimiModels(text: string): CatalogModel[];
 export const CLAUDE_MODELS: CatalogModel[];
+export const PROVIDER: Record<string, string>;
+export const ICON: Record<string, string>;

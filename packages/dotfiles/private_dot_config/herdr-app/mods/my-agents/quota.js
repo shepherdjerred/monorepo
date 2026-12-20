@@ -207,6 +207,39 @@ export function parseGrokUsage(text) {
   };
 }
 
+export function syncQuotaFilter({ prev, next, hidden, autoHidden, isKnown }) {
+  const prevSet = new Set(Object.keys(prev ?? {}));
+  const nextSet = new Set(Object.keys(next ?? {}));
+  const nextHidden = new Set(
+    Array.isArray(hidden) ? hidden.filter((p) => isKnown(p)) : [],
+  );
+  const nextAuto = new Set(
+    Array.isArray(autoHidden) ? autoHidden.filter((p) => isKnown(p)) : [],
+  );
+  for (const p of nextSet) {
+    if (!prevSet.has(p) && isKnown(p) && !nextHidden.has(p)) {
+      nextHidden.add(p);
+      nextAuto.add(p);
+    }
+  }
+  for (const p of prevSet) {
+    if (!nextSet.has(p) && nextAuto.has(p)) {
+      nextHidden.delete(p);
+      nextAuto.delete(p);
+    }
+  }
+  return { hidden: [...nextHidden], autoHidden: [...nextAuto] };
+}
+
+export function isProviderLimited(provider, lim) {
+  if (!provider || !lim) return false;
+  if (lim[provider]) return true;
+  return (
+    provider === "antigravity" &&
+    Boolean(lim["antigravity-gemini"] && lim["antigravity-3p"])
+  );
+}
+
 export function mergeGrokUsage(snapshots, usage) {
   if (!usage) return snapshots ?? [];
   const rest = (snapshots ?? []).filter((s) => herdrProvider(s) !== "grok");

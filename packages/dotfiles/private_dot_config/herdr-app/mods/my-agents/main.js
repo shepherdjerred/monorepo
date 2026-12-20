@@ -33,9 +33,11 @@ import {
 } from "./registry-subagents.js";
 import {
   exhaustedFromQuotas,
+  isProviderLimited,
   mergeGrokUsage,
   parseGrokUsage,
   quotaCards,
+  syncQuotaFilter,
 } from "./quota.js";
 
 // Providers hidden in the filter menu ("agents.providerHidden") are excluded
@@ -43,7 +45,7 @@ import {
 // into "brim.exhausted" and automatically adds newly-limited providers to
 // "agents.providerHidden" (and removes them once their quota resets, unless
 // overridden manually).
-const knownProvider = (p) => p in PROVIDER_LABELS || p in FILTER_LABELS;
+const knownProvider = (p) => p in FILTER_LABELS;
 const hiddenProviderList = () => {
   const raw = shared("agents.providerHidden");
   return Array.isArray(raw) ? raw.filter(knownProvider) : [];
@@ -61,29 +63,8 @@ const limits = () => {
   return out;
 };
 
-function syncExhaustedFilter(prev, next, hidden, autoHidden) {
-  const prevSet = new Set(Object.keys(prev ?? {}));
-  const nextSet = new Set(Object.keys(next ?? {}));
-  const nextHidden = new Set(
-    Array.isArray(hidden) ? hidden.filter(knownProvider) : [],
-  );
-  const nextAuto = new Set(
-    Array.isArray(autoHidden) ? autoHidden.filter(knownProvider) : [],
-  );
-  for (const p of nextSet) {
-    if (!prevSet.has(p) && knownProvider(p) && !nextHidden.has(p)) {
-      nextHidden.add(p);
-      nextAuto.add(p);
-    }
-  }
-  for (const p of prevSet) {
-    if (!nextSet.has(p) && nextAuto.has(p)) {
-      nextHidden.delete(p);
-      nextAuto.delete(p);
-    }
-  }
-  return { hidden: [...nextHidden], autoHidden: [...nextAuto] };
-}
+const syncExhaustedFilter = (prev, next, hidden, autoHidden) =>
+  syncQuotaFilter({ prev, next, hidden, autoHidden, isKnown: knownProvider });
 // Brim's provider ids, by the app an agent reports or its program's key.
 const PROVIDER = {
   "claude-code": "claude-code",
@@ -129,7 +110,8 @@ const providerOf = (a, argvOf) =>
   PROVIDER[a.app] ??
   PROVIDER[a.program?.key] ??
   fromArgv(argvOf?.get(a.address));
-const atLimit = (a, argvOf) => Boolean(limits()[providerOf(a, argvOf)]);
+const atLimit = (a, argvOf) =>
+  isProviderLimited(providerOf(a, argvOf), limits());
 // The agent a terminal was started with, when the program table doesn't say (a Windows
 // codex runs as powershell, and a macOS login-shell command wraps `brim --provider` or
 // the agent binary). Never matches arbitrary words inside a script.

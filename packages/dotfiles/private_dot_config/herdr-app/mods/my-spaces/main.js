@@ -937,13 +937,11 @@ export default class Spaces extends View {
     for (const w of sp)
       if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
     const limits = {};
-    const hiddenProviders = shared("agents.providerHidden");
-    if (Array.isArray(hiddenProviders)) {
-      for (const p of hiddenProviders) {
-        if (typeof p === "string")
-          limits[p] = { reason: "filtered", resetsIn: null };
-      }
-    }
+    const filt = { reason: "filtered", resetsIn: null };
+    for (const p of shared("agents.providerHidden") ?? [])
+      if (typeof p === "string" && p !== "antigravity") limits[p] = filt;
+    if (limits["antigravity-gemini"] && limits["antigravity-3p"])
+      limits.antigravity = filt;
     const hiding = Object.keys(limits).length > 0;
     const argvOf = new Map(
       hiding ? terminals().map((k) => [k.address, k.argv ?? []]) : [],

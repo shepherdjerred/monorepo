@@ -173,56 +173,72 @@ test("programs.json configures Meta Muse and does not launch Cursor", async () =
   expect(raw).not.toHaveProperty("programs.cursor");
 });
 
+async function setupMyAgentsMod(
+  tempDir: string,
+  exportsList: string[],
+  platform = "windows",
+): Promise<void> {
+  const rawMain = await Bun.file(
+    path.join(modsDir, "my-agents/main.js"),
+  ).text();
+  const instrumented = `${rawMain
+    .replace('from "gpui-kit"', 'from "./gpui-kit.js"')
+    .replace('from "gpui-base"', 'from "./gpui-base.js"')
+    .replace(
+      'from "herdr"',
+      'from "./herdr.js"',
+    )}\nexport { ${exportsList.join(", ")} };\n`;
+
+  await Bun.write(
+    path.join(tempDir, "gpui-kit.js"),
+    "export class View {} export const div = () => ({}); export const image = () => ({}); export const svg = () => ({});\n",
+  );
+  await Bun.write(
+    path.join(tempDir, "gpui-base.js"),
+    "export const v_flex = () => ({}); export const h_flex = () => ({});\n",
+  );
+  await Bun.write(
+    path.join(tempDir, "herdr.js"),
+    [
+      "const store = new Map();",
+      "export const agents = () => [];",
+      "export const terminals = () => [];",
+      "export const panes = () => [];",
+      "export const focused = () => null;",
+      "export const spaces = () => [];",
+      "export const run = () => null;",
+      "export const theme = () => ({});",
+      "export const shared = (k) => store.get(k);",
+      "export const setShared = (k, v) => store.set(k, v);",
+      "export const setAgentOrder = () => null;",
+      "export const openOverlay = () => null;",
+      "export const closeOverlay = () => null;",
+      "export const props = () => ({});",
+      `export const window = () => ({ platform: '${platform}' });`,
+      "export const layout = () => ({});",
+      "export const nextCommand = () => new Promise(() => {});",
+      "export const checking = () => true;",
+      "export const exec = () => Promise.resolve({ code: 1, stdout: '', stderr: '' });",
+      "export const hc = () => Promise.resolve({ code: 0, stdout: '{}', stderr: '' });",
+    ].join("\n"),
+  );
+  await writeQuotaModule(tempDir);
+  await writeRegistrySubagents(tempDir);
+  await Bun.write(path.join(tempDir, "main.js"), instrumented);
+}
+
 test("my-agents hides exhausted chats across local and remote machines and matches Windows PowerShell argv", async () => {
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "agents-mod-test-"));
   try {
-    const rawMain = await Bun.file(
-      path.join(modsDir, "my-agents/main.js"),
-    ).text();
-    const instrumented = `${rawMain
-      .replace('from "gpui-kit"', 'from "./gpui-kit.js"')
-      .replace('from "gpui-base"', 'from "./gpui-base.js"')
-      .replace(
-        'from "herdr"',
-        'from "./herdr.js"',
-      )}\nexport { exhaustedFromQuotas, quotaCards, parseGrokUsage, providerOf, atLimit, limits, syncExhaustedFilter };\n`;
-
-    await Bun.write(
-      path.join(tempDir, "gpui-kit.js"),
-      "export class View {} export const div = () => ({}); export const image = () => ({}); export const svg = () => ({});\n",
-    );
-    await Bun.write(
-      path.join(tempDir, "gpui-base.js"),
-      "export const v_flex = () => ({}); export const h_flex = () => ({});\n",
-    );
-    await Bun.write(
-      path.join(tempDir, "herdr.js"),
-      [
-        "const store = new Map();",
-        "export const agents = () => [];",
-        "export const terminals = () => [];",
-        "export const panes = () => [];",
-        "export const focused = () => null;",
-        "export const spaces = () => [];",
-        "export const run = () => null;",
-        "export const theme = () => ({});",
-        "export const shared = (k) => store.get(k);",
-        "export const setShared = (k, v) => store.set(k, v);",
-        "export const setAgentOrder = () => null;",
-        "export const openOverlay = () => null;",
-        "export const closeOverlay = () => null;",
-        "export const props = () => ({});",
-        "export const window = () => ({ platform: 'windows' });",
-        "export const layout = () => ({});",
-        "export const nextCommand = () => new Promise(() => {});",
-        "export const checking = () => true;",
-        "export const exec = () => Promise.resolve({ code: 1, stdout: '', stderr: '' });",
-        "export const hc = () => Promise.resolve({ code: 0, stdout: '{}', stderr: '' });",
-      ].join("\n"),
-    );
-    await writeQuotaModule(tempDir);
-    await Bun.write(path.join(tempDir, "main.js"), instrumented);
-    await writeRegistrySubagents(tempDir);
+    await setupMyAgentsMod(tempDir, [
+      "exhaustedFromQuotas",
+      "quotaCards",
+      "parseGrokUsage",
+      "providerOf",
+      "atLimit",
+      "limits",
+      "syncExhaustedFilter",
+    ]);
 
     const runnerPath = path.join(tempDir, "runner.js");
     await Bun.write(
@@ -975,6 +991,122 @@ test("my-agents synced status overrides persist via hc label and auto-expire whe
       ["label", "karpathy/t67", "herdr.status-override=idle|error|214|1000"],
       ["label", "karpathy/t67", "herdr.status-override="],
     ]);
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("my-agents ignores legacy antigravity filter and hides antigravity only when both 1p and 3p pools are hidden", async () => {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "agents-agy-filter-"));
+  try {
+    await setupMyAgentsMod(tempDir, ["atLimit", "hiddenProviderList"], "macos");
+
+    const runnerPath = path.join(tempDir, "runner.js");
+    await Bun.write(
+      runnerPath,
+      [
+        "import { setShared } from './herdr.js';",
+        "import { atLimit, hiddenProviderList } from './main.js';",
+        "const agyAgent = { address: 't1', app: 'antigravity', program: { key: 'antigravity' } };",
+        "setShared('agents.providerHidden', ['antigravity', 'claude-code']);",
+        "export const legacyHidden = hiddenProviderList();",
+        "export const legacyAgyLimited = atLimit(agyAgent);",
+        "setShared('agents.providerHidden', ['antigravity-gemini']);",
+        "export const onePoolAgyLimited = atLimit(agyAgent);",
+        "setShared('agents.providerHidden', ['antigravity-gemini', 'antigravity-3p']);",
+        "export const bothPoolsAgyLimited = atLimit(agyAgent);",
+      ].join("\n"),
+    );
+
+    const mod: unknown = await import(pathToFileURL(runnerPath).href);
+    const parsed = z
+      .object({
+        legacyHidden: z.array(z.string()),
+        legacyAgyLimited: z.boolean(),
+        onePoolAgyLimited: z.boolean(),
+        bothPoolsAgyLimited: z.boolean(),
+      })
+      .parse(mod);
+
+    expect(parsed.legacyHidden).toEqual(["claude-code"]);
+    expect(parsed.legacyAgyLimited).toBe(false);
+    expect(parsed.onePoolAgyLimited).toBe(false);
+    expect(parsed.bothPoolsAgyLimited).toBe(true);
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("my-status backpressureSummary flags warn and high WIP thresholds", async () => {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "status-bp-test-"));
+  try {
+    const rawMain = await Bun.file(
+      path.join(modsDir, "my-status/main.js"),
+    ).text();
+    const instrumented = rawMain
+      .replace('from "gpui-kit"', 'from "./gpui-kit.js"')
+      .replace('from "gpui-base"', 'from "./gpui-base.js"')
+      .replace('from "herdr"', 'from "./herdr.js"');
+
+    await Bun.write(
+      path.join(tempDir, "gpui-kit.js"),
+      "export class View {} export const div = () => ({}); export const svg = () => ({});\n",
+    );
+    await Bun.write(
+      path.join(tempDir, "gpui-base.js"),
+      "export const h_flex = () => ({}); export const v_flex = () => ({});\n",
+    );
+    await Bun.write(
+      path.join(tempDir, "herdr.js"),
+      [
+        "export const spaces = () => [];",
+        "export const agents = () => [];",
+        "export const theme = () => ({});",
+        "export const run = () => null;",
+        "export const window = () => ({});",
+        "export const shared = () => null;",
+        "export const setShared = () => null;",
+        "export const props = () => ({});",
+        "export const openOverlay = () => null;",
+        "export const closeOverlay = () => null;",
+      ].join("\n"),
+    );
+    await Bun.write(path.join(tempDir, "main.js"), instrumented);
+
+    const runnerPath = path.join(tempDir, "runner.js");
+    await Bun.write(
+      runnerPath,
+      [
+        "import { backpressureSummary } from './main.js';",
+        "const mk = (working, blocked, idle) => [",
+        "  ...Array.from({ length: working }, (_, i) => ({ address: `w${i}`, status: 'working' })),",
+        "  ...Array.from({ length: blocked }, (_, i) => ({ address: `b${i}`, status: 'blocked' })),",
+        "  ...Array.from({ length: idle }, (_, i) => ({ address: `i${i}`, status: 'idle' })),",
+        "];",
+        "export const quiet = backpressureSummary(mk(2, 0, 2), {}, 4);",
+        "export const warn = backpressureSummary(mk(5, 1, 1), {}, 7);",
+        "export const high = backpressureSummary(mk(10, 2, 1), {}, 12);",
+      ].join("\n"),
+    );
+
+    const mod: unknown = await import(pathToFileURL(runnerPath).href);
+    const Schema = z.object({
+      level: z.string().nullable(),
+      inFlight: z.number(),
+    });
+    const parsed = z
+      .object({
+        quiet: Schema,
+        warn: Schema,
+        high: Schema,
+      })
+      .parse(mod);
+
+    expect(parsed.quiet.level).toBeNull();
+    expect(parsed.warn.level).toBe("warn");
+    expect(parsed.warn.inFlight).toBe(6);
+    expect(parsed.high.level).toBe("high");
+    expect(parsed.high.inFlight).toBe(12);
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }

@@ -23,6 +23,7 @@ import {
   theme,
   spaces,
   panes,
+  shared,
   exec,
   readTextFile,
   home,
@@ -32,6 +33,8 @@ import {
 } from "herdr";
 import {
   CLAUDE_MODELS,
+  ICON,
+  PROVIDER,
   agentArgs,
   capabilities,
   parseAgyModels,
@@ -150,28 +153,6 @@ const NO_CHOICE = { mode: null, model: null, effort: null };
 // One starts the way `brim --provider` does (its agent-bin wrapper, on the
 // space's machine); Shell starts none. Windows ranks installed agents using
 // shared Brim readings, then starts one through its PowerShell profile wrapper.
-// Brim's provider ids, by Herdr's program key.
-const PROVIDER = {
-  "claude-code": "claude-code",
-  claude: "claude-code",
-  codex: "codex",
-  antigravity: "antigravity",
-  agy: "antigravity",
-  gemini: "antigravity",
-  grok: "grok",
-  "grok-build": "grok",
-  kimi: "kimi",
-  muse: "muse",
-};
-// One-color icons, the same as my-status's quota chips.
-const ICON = {
-  "claude-code": "mods/my-status/icons/claude.svg",
-  codex: "mods/my-status/icons/codex.svg",
-  antigravity: "mods/my-status/icons/antigravity.svg",
-  grok: "icons/grok.svg",
-  kimi: "mods/my-status/icons/kimi.svg",
-  muse: "icons/muse.svg",
-};
 const SHELL = {
   provider: null,
   displayName: "Shell",
@@ -1721,6 +1702,21 @@ export default class Worktree extends View {
             : this.messaging && willSend
               ? "Start agent"
               : "Create worktree";
+    const bp = !remove ? shared("herdr.backpressure") : null;
+    const notice = (id, color, text) =>
+      div()
+        .id(id)
+        .px(10)
+        .py(6)
+        .rounded(6)
+        .border(1)
+        .border_color(color)
+        .text_size(12)
+        .text_color(color)
+        .child(text);
+    const retryText = this.retryFailure
+      ? `Previous attempt failed${this.retryFailure.step ? ` (${this.retryFailure.step})` : ""}: ${this.retryFailure.error || "Unknown error"}`
+      : "";
     return v_flex()
       .id("worktree")
       .track_focus(this.handle)
@@ -1732,20 +1728,17 @@ export default class Worktree extends View {
       .text_size(13)
       .child(div().font_semibold().text_color(t.foreground).child(title))
       .child(div().text_color(t.muted).child(detail))
-      .when(Boolean(this.retryFailure), (el) =>
+      .when(Boolean(bp?.level), (el) =>
         el.child(
-          div()
-            .px(10)
-            .py(6)
-            .rounded(6)
-            .border(1)
-            .border_color(t.blocked)
-            .text_size(12)
-            .text_color(t.blocked)
-            .child(
-              `Previous attempt failed${this.retryFailure.step ? ` (${this.retryFailure.step})` : ""}: ${this.retryFailure.error || "Unknown error"}`,
-            ),
+          notice(
+            "worktree-backpressure",
+            bp.level === "high" ? t.blocked : t.working,
+            bp.banner,
+          ),
         ),
+      )
+      .when(Boolean(this.retryFailure), (el) =>
+        el.child(notice("worktree-retry-failure", t.blocked, retryText)),
       )
       .when(remove && this.dirty, (el) =>
         el.child(
