@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 
-import { chmod, cp, mkdir, rm } from "node:fs/promises";
+import { chmod, cp, mkdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
 
 const IDENTITY =
@@ -134,6 +134,12 @@ async function sign(): Promise<void> {
   await cp(staging, app, { recursive: true });
   await rm(staging, { recursive: true, force: true });
   assertSignature(app);
+  // Chezmoi sets the executable bit only for an executable_ source name, then
+  // strips that prefix. The installed path stays Contents/MacOS/apple-data.
+  await rename(
+    path.join(app, "Contents", "MacOS", EXECUTABLE),
+    path.join(app, "Contents", "MacOS", `executable_${EXECUTABLE}`),
+  );
   process.stdout.write(`${app}\n`);
 }
 

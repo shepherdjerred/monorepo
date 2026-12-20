@@ -27,7 +27,7 @@
       "reason": "binary or machine-written data: models, databases, native prebuilds, archives, documents, terminal recordings"
     },
     {
-      "pattern": "packages/dotfiles/private_dot_hermes/AppleData.app/Contents/MacOS/apple-data",
+      "pattern": "packages/dotfiles/private_dot_hermes/AppleData.app/Contents/MacOS/executable_apple-data",
       "aspect": "both",
       "reason": "Developer ID signed Mach-O; rewriting the bytes invalidates the Full Disk Access requirement"
     },

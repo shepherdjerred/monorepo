@@ -1546,7 +1546,7 @@
       "exempt both **/{config,private_config,private_dot_gitconfig,create_dot_gitconfig-theme,ripgreprc,.shellcheckrc,fish_plugins,.Brewfile_*,dot_default-*,dot_duckdbrc,.editorconfig,.npmrc,.swift-format}": "stated in the config",
       "exempt both packages/discord-video-stream/**": "stated in the config",
       "exempt both packages/dotfiles/dot_agents/skills/**": "stated in the config",
-      "exempt both packages/dotfiles/private_dot_hermes/AppleData.app/Contents/MacOS/apple-data": "stated in the config",
+      "exempt both packages/dotfiles/private_dot_hermes/AppleData.app/Contents/MacOS/executable_apple-data": "stated in the config",
       "exempt both packages/dotfiles/private_dot_hermes/AppleData.app/Contents/_CodeSignature/CodeResources": "stated in the config",
       "exempt both packages/llm-observability/test/fixtures/**": "stated in the config",
       "exempt both packages/scout-for-lol/packages/data/patch-notes-archive/**": "stated in the config",
