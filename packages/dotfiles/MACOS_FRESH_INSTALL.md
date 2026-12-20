@@ -100,8 +100,11 @@ Chezmoi manages the durable Hermes host files on this profile:
   `~/.hermes/scripts/export-metrics.py` — pushes cumulative Hermes LLM cost
   and token counters from `~/.hermes/state.db` to
   `https://otlp-metrics.tailnet-1a49.ts.net/v1/metrics` every 5 minutes.
+- `~/.hermes/AppleData.app` — Developer ID helper that opens Messages,
+  Calendar, Mail, Contacts, and Accounts for the personal-data CLIs.
 - `~/.hermes/bin/` (`_mac.py`, `cal`, `contacts`, `facet`, `mail`, `msgs`) —
-  read-only SQLite + JXA / Facet personal-data CLIs.
+  read-only SQLite + JXA / Facet personal-data CLIs. Protected reads go
+  through `AppleData.app`.
 - `~/.hermes/scripts/heartbeat-monitor.py`, `~/.hermes/scripts/set-dashboard-login.sh`,
   `~/.hermes/SOUL.md`, `~/HEARTBEAT.md`, and `~/PROACTIVE_PREFERENCES.md`.
 
@@ -132,10 +135,14 @@ At the console (or KVM) once:
    hash in `~/.hermes/config.yaml`, set `dashboard.public_url` to
    `https://<host>.tailnet-1a49.ts.net`, and publish the local dashboard on the
    tailnet with `tailscale serve --bg 9119`.
-8. Grant **Full Disk Access** (plus **Screen Recording** and **Accessibility**
-   as needed) in **System Settings > Privacy & Security** to Hermes's bundled
-   Python binary (`~/.hermes/tools/python-*/bin/python3`) so `~/.hermes/bin/`
-   CLIs can read Messages, Calendar, Mail, and Contacts without prompts.
+8. Grant **Full Disk Access** in **System Settings > Privacy & Security** to
+   `~/.hermes/AppleData.app`. That bundle is the only process that opens
+   Messages, Calendar, Mail, Contacts, and Accounts for `~/.hermes/bin/`.
+   The click has to happen on this Mac's display; Tailscale SSH cannot set it.
+   Do not grant Full Disk Access to Hermes's Python or to `/usr/bin/python3`,
+   and do not run an ad-hoc build of `com.jerred.hermes.apple-data` on this
+   Mac before the grant. Grant **Screen Recording** and **Accessibility**
+   separately, and only for computer-use features that need them.
 9. Sign in to Obsidian Sync and open the vault, and sign in to desired sites in
    the dedicated `Chrome (Hermes).app` profile (never install 1Password in it).
 10. On workstation Macs (MacBook) and Windows (`desktop`), build and install the

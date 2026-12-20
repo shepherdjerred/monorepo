@@ -1,13 +1,15 @@
 """Shared helpers for the ~/.hermes/bin personal-data CLIs (msgs, cal, mail, contacts, facet).
 
-Python 3.9 stdlib only (runs under /usr/bin/python3). Reads use the apps' local
-SQLite databases opened read-only; writes go through Calendar/Messages scripting (JXA).
+Python 3.9 stdlib only (runs under /usr/bin/python3). Protected reads go through
+~/.hermes/AppleData.app, which holds Full Disk Access. Writes go through
+Calendar/Messages scripting (JXA).
 """
 
 from __future__ import annotations
 
+import atexit
+import contextlib
 import datetime as _dt
-import glob
 import json
 import os
 import re
@@ -112,15 +114,99 @@ def emit(rows: Any, as_json: bool, fmt: Callable[[Any], str] | None) -> None:
         print(fmt(r))
 
 
-def ro(path: str) -> sqlite3.Connection:
-    if not os.path.exists(path):
-        die(f"database not found: {path}")
+_HELPER_ENV = "HERMES_APPLE_DATA"
+_SNAPSHOTS: list[str] = []
+
+
+def _cleanup_snapshots() -> None:
+    while _SNAPSHOTS:
+        snap = _SNAPSHOTS.pop()
+        with contextlib.suppress(OSError):
+            os.unlink(snap)
+
+
+atexit.register(_cleanup_snapshots)
+
+
+def apple_data_path() -> str:
+    override = os.environ.get(_HELPER_ENV)
+    if override:
+        return override
+    return os.path.join(HOME, ".hermes", "AppleData.app", "Contents", "MacOS", "apple-data")
+
+
+def _helper(args: list[str]) -> subprocess.CompletedProcess[bytes]:
+    helper = apple_data_path()
+    if not os.path.isfile(helper) or not os.access(helper, os.X_OK):
+        die(f"AppleData.app helper missing at {helper}")
     try:
-        con = sqlite3.connect(f"file:{path.replace('?', '%3f')}?mode=ro", uri=True, timeout=10)
+        return subprocess.run([helper, *args], capture_output=True, timeout=180, check=False)
+    except subprocess.TimeoutExpired:
+        die("AppleData.app helper timed out after 180s")
+
+
+def _helper_error(proc: subprocess.CompletedProcess[bytes]) -> str:
+    err = proc.stderr.decode("utf-8", "replace").strip()
+    return err or f"AppleData.app helper failed ({proc.returncode})"
+
+
+def _missing(err: str) -> bool:
+    return err.startswith("not found:") or err.startswith("not a directory:")
+
+
+def list_dir(path: str) -> list[str]:
+    """Real paths under an allowlisted directory. Missing directories are empty."""
+    proc = _helper(["list", path])
+    if proc.returncode != 0:
+        err = _helper_error(proc)
+        if _missing(err):
+            return []
+        die(err)
+    if not proc.stdout:
+        return []
+    return [item.decode("utf-8", "replace") for item in proc.stdout.split(b"\0") if item]
+
+
+def read_bytes(path: str) -> bytes:
+    proc = _helper(["read", path])
+    if proc.returncode != 0:
+        die(_helper_error(proc))
+    return proc.stdout
+
+
+class _ReadOnly:
+    """sqlite connection whose snapshot file is removed on close. 3.9 forbids assigning Connection.close."""
+
+    def __init__(self, con: sqlite3.Connection, snap: str) -> None:
+        self._con = con
+        self._snap = snap
+
+    def execute(self, sql: str, parameters: Any = ()) -> sqlite3.Cursor:
+        return self._con.execute(sql, parameters)
+
+    def close(self) -> None:
+        self._con.close()
+        if self._snap in _SNAPSHOTS:
+            _SNAPSHOTS.remove(self._snap)
+        with contextlib.suppress(OSError):
+            os.unlink(self._snap)
+
+
+def ro(path: str) -> _ReadOnly:
+    """Open a consistent read-only snapshot. Does not stat the protected path."""
+    proc = _helper(["snapshot", path])
+    if proc.returncode != 0:
+        die(_helper_error(proc))
+    snap = proc.stdout.decode("utf-8", "replace").strip()
+    if not snap:
+        die(f"AppleData.app returned an empty snapshot for {path}")
+    _SNAPSHOTS.append(snap)
+    try:
+        con = sqlite3.connect(f"file:{snap.replace('?', '%3f')}?mode=ro", uri=True, timeout=10)
     except sqlite3.OperationalError as e:
-        die(f"can't open {path} ({e}) - Full Disk Access missing for the Hermes python?")
+        die(f"can't open snapshot of {path} ({e})")
     con.row_factory = sqlite3.Row
-    return con
+    return _ReadOnly(con, snap)
 
 
 def osa_js(script: str, args: Any = None, timeout: int = 90) -> str:
@@ -146,7 +232,7 @@ def ensure_app(name: str) -> None:
 
 # ---------- contacts ----------
 
-AB_GLOB = os.path.join(HOME, "Library/Application Support/AddressBook/Sources/*/AddressBook-v22.abcddb")
+AB_SOURCES = os.path.join(HOME, "Library/Application Support/AddressBook/Sources")
 
 
 def norm_phone(s: str | None) -> str:
@@ -174,7 +260,9 @@ def contact_name(row: sqlite3.Row) -> str:
 def load_contacts() -> list[dict[str, Any]]:
     """Returns list of dicts {name, org, phones[], emails[], birthday, note, source}."""
     people: dict[tuple[str, tuple[str, ...], tuple[str, ...]], dict[str, Any]] = {}
-    for path in glob.glob(AB_GLOB):
+    for path in list_dir(AB_SOURCES):
+        if os.path.basename(path) != "AddressBook-v22.abcddb":
+            continue
         con = ro(path)
         recs: dict[int, dict[str, Any]] = {}
         for r in con.execute(

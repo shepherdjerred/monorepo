@@ -28,6 +28,7 @@ export default recommended({
         "bin/herdr_worker_cli.ts",
         "bin/executable_install_hermes_light.ts",
         "bin/hermes_light_core.ts",
+        "bin/executable_sign_hermes_apple_data.ts",
       ],
       rules: {
         "unicorn/filename-case": ["error", { case: "snakeCase" }],

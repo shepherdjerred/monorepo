@@ -1,8 +1,9 @@
 # ~/.hermes/bin — personal-data CLIs for Hermes
 
 Small Python 3.9 stdlib scripts (`/usr/bin/python3`) for Jerred's Mac data. Reads hit
-the apps' local SQLite databases read-only (fast, no osascript approval prompts);
-writes go through app scripting (JXA) or the Facet REST API.
+the apps' local SQLite databases read-only through `~/.hermes/AppleData.app`
+(fast, no osascript approval prompts); writes go through app scripting (JXA) or
+the Facet REST API.
 
 | Command    | Reads                          | Writes (ask Jerred first)                |
 | ---------- | ------------------------------ | ---------------------------------------- |
@@ -23,4 +24,7 @@ Shared code: `_mac.py`. Docs for the agent: the `personal-data-cli` skill.
 - Contacts: `~/Library/Application Support/AddressBook/Sources/*/AddressBook-v22.abcddb`
 - Facet: `https://tasknotes.tailnet-1a49.ts.net/api/v1`, token `MCP_FACET_API_KEY` in `~/.hermes/.env`
 
-Needs Full Disk Access for the process running Hermes (already granted to its bundled python3).
+Needs Full Disk Access on `~/.hermes/AppleData.app` (`com.jerred.hermes.apple-data`,
+signed with Jerred's Developer ID). Grant it once on the Jobs display. Rebuilds
+signed with that same identity keep the grant. Do not grant it to Hermes's
+Python or to `/usr/bin/python3`. Writes still prompt on the Jobs display.

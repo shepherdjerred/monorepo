@@ -11,7 +11,6 @@ Duplicates (Gmail labels) are collapsed. Add --json for machine output.
 import argparse
 import email
 import email.policy
-import glob
 import html
 import os
 import re
@@ -85,6 +84,22 @@ def fmt(o):
     return "%s %-7s %s  %-32s %s  [%s/%s]" % (flag, o["id"], o["date"], o["from"][:32], o["subject"], o["account"], o["mailbox"])
 
 
+def _message_file(paths, mid, kind):
+    exact = "%s.emlx" % mid
+    partial = "%s.partial.emlx" % mid
+    for path in paths:
+        if "/Messages/" not in path:
+            continue
+        name = os.path.basename(path)
+        if kind == "exact" and name == exact:
+            return path
+        if kind == "partial" and name == partial:
+            return path
+        if kind == "loose" and name.startswith(str(mid)) and name.endswith(".emlx"):
+            return path
+    return None
+
+
 def find_emlx(con, mid):
     r = con.execute("SELECT mb.url FROM messages m JOIN mailboxes mb ON mb.ROWID=m.mailbox WHERE m.ROWID=?", (mid,)).fetchone()
     if not r:
@@ -92,13 +107,11 @@ def find_emlx(con, mid):
     u = urllib.parse.urlparse(r["url"])
     parts = [urllib.parse.unquote(p) + ".mbox" for p in u.path.strip("/").split("/") if p]
     base = os.path.join(MAILROOT, u.netloc, *parts)
-    for pat in (os.path.join(glob.escape(base), "*", "Data", "**", "Messages", "%s.emlx" % mid),
-                os.path.join(glob.escape(base), "*", "Data", "**", "Messages", "%s.partial.emlx" % mid),
-                os.path.join(glob.escape(os.path.join(MAILROOT, u.netloc)), "**", "Messages", "%s*.emlx" % mid)):
-        hits = glob.glob(pat, recursive=True)
-        if hits:
-            return hits[0]
-    return None
+    specific = m.list_dir(base)
+    hit = _message_file(specific, mid, "exact") or _message_file(specific, mid, "partial")
+    if hit:
+        return hit
+    return _message_file(m.list_dir(os.path.join(MAILROOT, u.netloc)), mid, "loose")
 
 
 def html_to_text(s):
@@ -111,10 +124,15 @@ def html_to_text(s):
 
 
 def read_emlx(path, want_html):
-    with open(path, "rb") as f:
-        first = f.readline()
-        n = int(first.strip())
-        raw = f.read(n)
+    data = m.read_bytes(path)
+    nl = data.find(b"\n")
+    if nl < 0:
+        m.die("malformed emlx: %s" % path)
+    try:
+        n = int(data[:nl].strip())
+    except ValueError:
+        m.die("malformed emlx: %s" % path)
+    raw = data[nl + 1:nl + 1 + n]
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     body = None
     pref = ("html", "plain") if want_html else ("plain", "html")
