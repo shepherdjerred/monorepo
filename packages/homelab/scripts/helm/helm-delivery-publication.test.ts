@@ -1,4 +1,12 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vitest";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
@@ -398,13 +406,14 @@ test("publication freezes only exact root dependencies and preserves required PG
   ).toThrow("original published image");
 });
 
-test("actual active API and control-plane archives lint and render without packaging validation selections", async () => {
-  const directory = await mkdtemp(
-    path.join(tmpdir(), "delivery-chart-values-"),
-  );
+describe("actual active Delivery archives", () => {
   const cdk = new URL("../../src/cdk8s/", import.meta.url).pathname;
   const selectedImage = `docker.io/shepherdjerred/delivery@sha256:${"b".repeat(64)}`;
-  try {
+  const synthTimeout = 30_000;
+  let directory: string | undefined;
+
+  beforeAll(async () => {
+    directory = await mkdtemp(path.join(tmpdir(), "delivery-chart-values-"));
     execFileSync(
       "bun",
       [
@@ -426,9 +435,28 @@ test("actual active API and control-plane archives lint and render without packa
         app.synth();`,
         directory,
       ],
-      { cwd: cdk, timeout: 30_000, windowsHide: true },
+      { cwd: cdk, timeout: synthTimeout, windowsHide: true },
     );
-    for (const name of ["delivery", "delivery-control-plane"]) {
+  }, synthTimeout);
+
+  afterAll(async () => {
+    if (directory !== undefined) {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test.each([
+    { name: "delivery", imageValueKey: "delivery.image", imageReferences: 2 },
+    {
+      name: "delivery-control-plane",
+      imageValueKey: "delivery.images.delivery-control-plane",
+      imageReferences: 3,
+    },
+  ])(
+    "$name lints and renders without packaging validation selections",
+    async ({ name, imageValueKey, imageReferences }) => {
+      if (directory === undefined)
+        throw new Error("Delivery synthesis did not run");
       const chartDirectory = path.join(cdk, "helm", name);
       const manifestPath = path.join(directory, `${name}.k8s.yaml`);
       const values = await readFile(path.join(chartDirectory, "values.yaml"));
@@ -463,10 +491,6 @@ test("actual active API and control-plane archives lint and render without packa
           windowsHide: true,
         }),
       ).not.toContain("validation.json");
-      const selected =
-        name === "delivery"
-          ? "delivery.image"
-          : "delivery.images.delivery-control-plane";
       const rendered = execFileSync(
         "helm",
         [
@@ -474,20 +498,16 @@ test("actual active API and control-plane archives lint and render without packa
           "selected-image",
           archive,
           "--set-string",
-          `${selected}=${selectedImage}`,
+          `${imageValueKey}=${selectedImage}`,
         ],
         { encoding: "utf8", timeout: 30_000, windowsHide: true },
       );
-      expect(rendered.split(selectedImage)).toHaveLength(
-        name === "delivery" ? 3 : 4,
-      );
+      expect(rendered.split(selectedImage)).toHaveLength(imageReferences + 1);
       expect(await readFile(path.join(chartDirectory, "values.yaml"))).toEqual(
         values,
       );
-    }
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+    },
+  );
 });
 
 const fingerprints = {
