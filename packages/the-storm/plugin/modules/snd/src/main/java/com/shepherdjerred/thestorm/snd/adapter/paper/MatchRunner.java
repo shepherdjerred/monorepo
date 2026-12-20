@@ -564,7 +564,9 @@ final class MatchRunner implements MatchView, MatchEvents {
         showcases.cancel();
       }
       if (event instanceof MatchEvent.MapReady ready && match.map().isPresent()) {
-        play(ready.map().id());
+        var held = HeldMaps.play(rotation, ready.map().id(), preparing);
+        current = held.map();
+        preparing = held.preparing();
       }
       // A step that deals the teams may also go live, and even end (a team with nobody alive):
       // the match world (teams, bombs, the recording) must exist before its effects run.
@@ -659,16 +661,11 @@ final class MatchRunner implements MatchView, MatchEvents {
     if (is instanceof Phase.Lobby && was instanceof Phase.Resetting) {
       nextMatch();
     }
-    if (is instanceof Phase.Lobby && humans() == 0 && !showcase()) {
-      current = HeldMaps.releaseIdle(rotation, current);
-    }
+    current = HeldMaps.releaseIdle(rotation, current, idle(is));
   }
 
-  /** The chosen map is the one the match runs on now; the one played before is let go. */
-  private void play(String mapId) {
-    var held = HeldMaps.play(rotation, mapId, preparing);
-    current = held.map();
-    preparing = held.preparing();
+  private HeldMaps.Idle idle(Phase phase) {
+    return new HeldMaps.Idle(phase, humans(), showcase(), match.map().isPresent());
   }
 
   /** Bots whose time has come walk into the lobby, while the countdown or preview runs. */
