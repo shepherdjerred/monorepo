@@ -14,7 +14,7 @@ spec:
   destination:
     namespace: media
     server: https://kubernetes.default.svc
-  project: workloads
+  project: cluster
   revisionHistoryLimit: 5
   source:
     chart: media
