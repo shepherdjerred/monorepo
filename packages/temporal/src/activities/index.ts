@@ -55,6 +55,7 @@ import { opsActivities } from "./ops/ops-activities.ts";
 import { agentDeliverySyncActivities } from "./ops/agents/delivery-sync.ts";
 import { opsCiDashboardActivities } from "./ops/ci-dashboard/activities.ts";
 import { llmArchiveIndexActivities } from "./ops/llm-archive/llm-archive-index.ts";
+import { anthropicBatchReconciliationActivities } from "./ops/llm/reconcile-anthropic-batches.ts";
 import { renovateDeltaActivities } from "./ops/renovate-delta/renovate-delta.ts";
 import { renovateAutomationActivities } from "./renovate/index.ts";
 import { stormPlotActivities } from "./homelab/storm-plots.ts";
@@ -134,6 +135,7 @@ export const infraActivities = {
   ...ciRamPoolTrimActivities,
   ...agentDeliverySyncActivities,
   ...llmArchiveIndexActivities,
+  ...anthropicBatchReconciliationActivities,
   ...renovateDeltaActivities,
 };
 

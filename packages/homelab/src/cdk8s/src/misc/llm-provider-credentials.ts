@@ -7,6 +7,7 @@ import {
   ServiceAccount,
 } from "cdk8s-plus-31";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { llmBatchReconciliationEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/batch-reconciliation-env.ts";
 import { LLM_GATEWAY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { loadLlmCredentialItems } from "@shepherdjerred/homelab/scripts/platform-desired-state.ts";
 
@@ -78,7 +79,11 @@ export function codexApiKeyEnvVars(secret: ISecret) {
 }
 
 /** Route `@shepherdjerred/llm-runtime` calls through the in-cluster `llm-gateway`. */
-export function llmGatewayEnvVars(secret: ISecret, caller: string) {
+export function llmGatewayEnvVars(
+  secret: ISecret,
+  caller: string,
+  reconciliationChart?: Chart,
+) {
   return {
     LLM_GATEWAY_URL: EnvValue.fromValue(LLM_GATEWAY_ENDPOINT.url),
     LLM_GATEWAY_API_KEY: EnvValue.fromSecretValue({
@@ -86,6 +91,12 @@ export function llmGatewayEnvVars(secret: ISecret, caller: string) {
       key: "LLM_GATEWAY_API_KEY",
     }),
     LLM_GATEWAY_CALLER: EnvValue.fromValue(caller),
+    ...(reconciliationChart === undefined
+      ? {}
+      : llmBatchReconciliationEnv(
+          reconciliationChart,
+          "infra-worker-batch-reconciliation",
+        )),
   };
 }
 
