@@ -1,4 +1,4 @@
-import { PrismaPg } from "@prisma/adapter-pg";
+import { retryAgentWriteConflict } from "#infrastructure/prisma-transaction.ts";
 import {
   AgentEnvelopeSchema,
   AgentStatusSchema,
@@ -25,7 +25,7 @@ import {
 } from "#shared/contract.ts";
 import { toPriorityState } from "#domain/priorities.ts";
 import { LIVE_AGENT_STATUSES, staleCutoffDate } from "#domain/staleness.ts";
-import { PrismaClient } from "#generated/prisma/client.ts";
+import type { PrismaClient } from "#generated/prisma/client.ts";
 import {
   createAgentIfAbsentInTx,
   markVanishedTerminalsInTx,
@@ -64,10 +64,6 @@ import {
   sortAgentsByLiveness,
   type AgentsRepository,
 } from "#infrastructure/repository.ts";
-
-export function createAgentsDatabase(connectionString: string): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
-}
 
 export function createPrismaAgentsRepository(
   prisma: PrismaClient,
@@ -111,7 +107,7 @@ export function createPrismaAgentsRepository(
       now: Date,
     ): Promise<HeartbeatBatchOutput> {
       const batchTime = parseTimestamp(input.observedAt, now);
-      return prisma.$transaction(async (tx) => {
+      return retryAgentWriteConflict(prisma, async (tx) => {
         let snapshotsRecorded = 0;
         for (const entry of input.entries) {
           const observedAt = parseTimestamp(entry.observedAt, batchTime);
@@ -145,7 +141,7 @@ export function createPrismaAgentsRepository(
           endedKeys: vanished.endedKeys,
           snapshotsRecorded: snapshotsRecorded + vanished.snapshots,
         };
-      }, TRANSACTION_OPTIONS);
+      });
     },
 
     async endAgent(input: EndAgentInput, now: Date): Promise<AgentRecord> {
@@ -278,7 +274,7 @@ export function createPrismaAgentsRepository(
       input: UpsertAgentLinksExpandedInput,
       _now: Date,
     ): Promise<UpsertAgentLinksOutput> {
-      return prisma.$transaction(async (tx) => {
+      return retryAgentWriteConflict(prisma, async (tx) => {
         const agent = await tx.agent.findUnique({
           where: { key: input.agentKey },
           select: { id: true, key: true },
@@ -291,7 +287,7 @@ export function createPrismaAgentsRepository(
           input.source,
         );
         return { agentKey: agent.key, links };
-      }, TRANSACTION_OPTIONS);
+      });
     },
 
     findLinksByRef: (input) => findPrismaLinksByRef(prisma, input),

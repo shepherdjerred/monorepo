@@ -1,13 +1,11 @@
+import { createAgentsDatabase } from "#infrastructure/prisma-transaction.ts";
 import path from "node:path";
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
 import {
   createMemoryArchive,
   type AgentsArchive,
 } from "#infrastructure/plan-store.ts";
-import {
-  createAgentsDatabase,
-  createPrismaAgentsRepository,
-} from "#infrastructure/prisma-repository.ts";
+import { createPrismaAgentsRepository } from "#infrastructure/prisma-repository.ts";
 import type { AgentsRepository } from "#infrastructure/repository.ts";
 import { createAgentsServer } from "#server/app.ts";
 import { loadAgentsConfig } from "#server/config.ts";

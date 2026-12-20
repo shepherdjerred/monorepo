@@ -1,3 +1,4 @@
+import { createAgentsDatabase } from "#infrastructure/prisma-transaction.ts";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import {
@@ -7,12 +8,9 @@ import {
   runCommandAsync,
   type OwnedTestDatabaseHandle,
 } from "@shepherdjerred/test-postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { PrismaClient } from "#generated/prisma/client.ts";
-import {
-  createAgentsDatabase,
-  createPrismaAgentsRepository,
-} from "#infrastructure/prisma-repository.ts";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { Prisma, type PrismaClient } from "#generated/prisma/client.ts";
+import { createPrismaAgentsRepository } from "#infrastructure/prisma-repository.ts";
 import type { AgentsRepository } from "#infrastructure/repository.ts";
 
 const packageRoot = path.resolve(import.meta.dir, "../..");
@@ -70,6 +68,52 @@ afterAll(async () => {
   await Promise.all(repositories.map((repo) => repo.close()));
   await prisma?.$disconnect();
   await dbHandle?.drop();
+});
+
+it("retries a rolled-back heartbeat or link write once", async () => {
+  await clean();
+  const agent = {
+    key: "codex:write-conflict",
+    kind: "agent" as const,
+    name: "Write conflict",
+  };
+  const repo = createPrismaAgentsRepository(db());
+  const conflict = new Prisma.PrismaClientKnownRequestError("write conflict", {
+    code: "P2034",
+    clientVersion: "test",
+  });
+  const transaction = vi.spyOn(db(), "$transaction");
+  try {
+    transaction.mockRejectedValueOnce(conflict);
+    await expect(
+      repo.heartbeatBatch({ entries: [{ agent }] }, T0),
+    ).resolves.toMatchObject({ processed: 1, snapshotsRecorded: 1 });
+    expect(transaction).toHaveBeenCalledTimes(2);
+    transaction.mockClear().mockRejectedValueOnce(conflict);
+    const links = {
+      agentKey: agent.key,
+      links: [{ kind: "pr" as const, ref: "123" }],
+    };
+    await expect(repo.upsertLinks(links, T0)).resolves.toMatchObject({
+      agentKey: agent.key,
+    });
+    expect(transaction).toHaveBeenCalledTimes(2);
+    transaction
+      .mockClear()
+      .mockRejectedValueOnce(conflict)
+      .mockRejectedValueOnce(conflict);
+    await expect(repo.upsertLinks(links, T0)).rejects.toBe(conflict);
+    expect(transaction).toHaveBeenCalledTimes(2);
+    const expired = new Prisma.PrismaClientKnownRequestError(
+      "transaction expired",
+      { code: "P2028", clientVersion: "test" },
+    );
+    transaction.mockClear().mockRejectedValueOnce(expired);
+    await expect(repo.upsertLinks(links, T0)).rejects.toBe(expired);
+    expect(transaction).toHaveBeenCalledTimes(1);
+  } finally {
+    transaction.mockRestore();
+  }
 });
 
 describe("PostgreSQL AgentsRepository — agents, snapshots, and pagination", () => {
