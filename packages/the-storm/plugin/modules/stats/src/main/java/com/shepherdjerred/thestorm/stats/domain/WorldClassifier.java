@@ -33,6 +33,18 @@ public final class WorldClassifier {
     };
   }
 
+  /**
+   * Prometheus label for loaded chunks. The lobby is its own series so an idle map world is not
+   * hidden inside the match total. Player sessions still count the lobby as {@link
+   * WorldBucket#RWF}.
+   */
+  public static String loadLabel(String worldName) {
+    if (worldName.strip().toLowerCase(Locale.ROOT).equals("rwf_lobby")) {
+      return "rwf_lobby";
+    }
+    return classifyWorld(worldName, false).wire();
+  }
+
   public static GameModeBucket classifyMode(
       WorldBucket worldBucket, boolean inArena, boolean creativeGameMode) {
     if (inArena || worldBucket == WorldBucket.ARENA) {

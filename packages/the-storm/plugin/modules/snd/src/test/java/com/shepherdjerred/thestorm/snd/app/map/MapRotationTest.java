@@ -121,6 +121,48 @@ class MapRotationTest {
   }
 
   @Test
+  void anIdleLobbyReleasesTheMapJustPlayedAndTheNextVoteCanLoadItAgain() {
+    var one = new Entry("one");
+    var two = new Entry("two");
+    try (var rotation = new MapRotation<>(List.of(one, two), new Random(11))) {
+      rotation.play(one);
+      rotation.releasePlayed();
+      assertThat(one.releases).isEqualTo(1);
+      assertThat(rotation.active()).isEmpty();
+
+      var results = new ArrayList<Boolean>();
+      rotation.prepare(one, results::add);
+      one.completion.accept(true);
+      assertThat(results).containsExactly(true);
+      assertThat(one.prepares).isEqualTo(1);
+    }
+  }
+
+  @Test
+  void releasingThePlayedMapKeepsOneTheNextMatchIsStillLoading() {
+    var one = new Entry("one");
+    var two = new Entry("two");
+    try (var rotation = new MapRotation<>(List.of(one, two), new Random(12))) {
+      rotation.play(one);
+      var loading = new ArrayList<Boolean>();
+      rotation.prepare(two, loading::add);
+      rotation.releasePlayed();
+      assertThat(one.releases).isEqualTo(1);
+      assertThat(two.releases).isZero();
+      assertThat(rotation.active()).isEmpty();
+      two.completion.accept(true);
+      assertThat(loading).containsExactly(true);
+
+      rotation.play(one);
+      rotation.prepare(one, _ -> {});
+      var releasesAtLoad = one.releases;
+      rotation.releasePlayed();
+      assertThat(one.releases).isEqualTo(releasesAtLoad);
+      assertThat(rotation.active()).contains(one);
+    }
+  }
+
+  @Test
   void preparingTheChosenMapReportsOnceAndPlayingItReleasesThePreviousOne() {
     var one = new Entry("one");
     var two = new Entry("two");
