@@ -148,7 +148,10 @@ public final class LaunchFlights implements Listener {
     var id = player.getUniqueId();
     if (stopped || !request.equals(pending.get(id))) return;
     if (failure != null) context.logger().error("Invalid launch flag evaluation", failure);
-    if (failure != null || !Boolean.TRUE.equals(allowed) || !canLaunch(player, request.tower())) {
+    if (failure != null
+        || !Boolean.TRUE.equals(allowed)
+        || !canLaunch(player, request.tower())
+        || !checks.ready(id)) {
       pending.remove(id);
       context
           .hud()
@@ -211,6 +214,10 @@ public final class LaunchFlights implements Listener {
   }
 
   private void begin(Player player, Pending request, Instant now) {
+    if (!checks.ready(player.getUniqueId())) {
+      pending.remove(player.getUniqueId());
+      return;
+    }
     // Replacing the pending token prevents duplicate writes while SQLite commits the lease.
     var writing = new Pending(request.tower(), request.readyAt(), false, ++serial);
     pending.put(player.getUniqueId(), writing);
@@ -268,7 +275,7 @@ public final class LaunchFlights implements Listener {
       return;
     }
     if (!lease.assisted(now)) {
-      checks.active(player.getUniqueId(), false);
+      checks.endAssistance(player.getUniqueId());
       if (lease.phase() != FlightLease.Phase.DESCENT) {
         persist(lease.phase(FlightLease.Phase.DESCENT));
         player.setGliding(false);
@@ -314,13 +321,12 @@ public final class LaunchFlights implements Listener {
 
   private boolean assistChecks(Player player) {
     try {
-      checks.active(player.getUniqueId(), true);
-      return true;
+      if (checks.beginAssistance(player.getUniqueId())) return true;
     } catch (RuntimeException failure) {
       context.logger().error("Skylands movement integration refused the flight", failure);
-      end(player);
-      return false;
     }
+    end(player);
+    return false;
   }
 
   private static boolean touchdown(Player player) {
@@ -335,7 +341,7 @@ public final class LaunchFlights implements Listener {
     var lease = flights.get(player.getUniqueId());
     if (lease == null || lease.phase() == FlightLease.Phase.ENDED) return;
     persist(lease.phase(FlightLease.Phase.ENDED));
-    checks.active(player.getUniqueId(), false);
+    checks.endAssistance(player.getUniqueId());
     player.setGliding(false);
     player.setFallDistance(0);
   }
@@ -408,7 +414,7 @@ public final class LaunchFlights implements Listener {
   public void quit(PlayerQuitEvent event) {
     var id = event.getPlayer().getUniqueId();
     pending.remove(id);
-    checks.active(id, false);
+    checks.endAssistance(id);
     var lease = flights.get(id);
     if (lease != null && lease.phase() == FlightLease.Phase.ASCENT)
       persist(lease.phase(FlightLease.Phase.GLIDE));

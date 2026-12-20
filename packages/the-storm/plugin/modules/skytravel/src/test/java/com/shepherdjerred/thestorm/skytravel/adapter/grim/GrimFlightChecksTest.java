@@ -1,7 +1,6 @@
 package com.shepherdjerred.thestorm.skytravel.adapter.grim;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ac.grim.grimac.api.AbstractCheck;
 import ac.grim.grimac.api.GrimUser;
@@ -22,12 +21,12 @@ final class GrimFlightChecksTest {
     var combat = new Check("Reach", true);
     var checks = List.of(enabled.proxy(), disabled.proxy(), combat.proxy());
     var runtime = new GrimFlightChecks(_ -> user(checks));
-    runtime.active(player, true);
+    assertThat(runtime.beginAssistance(player)).isTrue();
     drain();
     assertThat(enabled.enabled).isFalse();
     assertThat(disabled.enabled).isFalse();
     assertThat(combat.enabled).isTrue();
-    runtime.active(player, false);
+    runtime.endAssistance(player);
     drain();
     assertThat(enabled.enabled).isTrue();
     assertThat(disabled.enabled).isFalse();
@@ -38,15 +37,15 @@ final class GrimFlightChecksTest {
   void aDelayedPauseCannotOutliveCancellationOrReplaceTheNextFlight() {
     var check = new Check("Phase", true);
     var runtime = new GrimFlightChecks(_ -> user(List.of(check.proxy())));
-    runtime.active(player, true);
-    runtime.active(player, false);
+    assertThat(runtime.beginAssistance(player)).isTrue();
+    runtime.endAssistance(player);
     drain();
     assertThat(check.enabled).isTrue();
-    runtime.active(player, true);
+    assertThat(runtime.beginAssistance(player)).isTrue();
     drain();
     assertThat(check.enabled).isFalse();
-    runtime.active(player, false);
-    runtime.active(player, true);
+    runtime.endAssistance(player);
+    assertThat(runtime.beginAssistance(player)).isTrue();
     drain();
     assertThat(check.enabled).isFalse();
     runtime.stop();
@@ -57,8 +56,9 @@ final class GrimFlightChecksTest {
   @Test
   void missingGrimPlayerRefusesAssistance() {
     var runtime = new GrimFlightChecks(_ -> null);
-    assertThatThrownBy(() -> runtime.active(player, true))
-        .isInstanceOf(IllegalStateException.class);
+    assertThat(runtime.ready(player)).isFalse();
+    assertThat(runtime.beginAssistance(player)).isFalse();
+    assertThat(tasks).isEmpty();
   }
 
   private GrimUser user(List<AbstractCheck> checks) {
