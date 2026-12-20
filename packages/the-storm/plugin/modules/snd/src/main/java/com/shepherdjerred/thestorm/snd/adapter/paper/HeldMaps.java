@@ -16,15 +16,16 @@ final class HeldMaps {
 
   /**
    * Lets the last played map go once an empty lobby is waiting and this match has not loaded a map.
-   * A map this match has already loaded stays, as does one the next vote is still loading or one
-   * still on the visit ballot.
+   * A map this match has already loaded stays, as does one the next vote is still loading, one
+   * still on the visit ballot, and the only playable map, which is repaired before the lobby opens.
    */
   static @Nullable MapWorld releaseIdle(
       MapRotation<MapWorld> rotation, @Nullable MapWorld current, Idle idle) {
     if (!(idle.phase() instanceof Phase.Lobby)
         || idle.humans() != 0
         || idle.showcase()
-        || idle.mapReady()) {
+        || idle.mapReady()
+        || rotation.playable().size() <= 1) {
       return current;
     }
     var played = current;
