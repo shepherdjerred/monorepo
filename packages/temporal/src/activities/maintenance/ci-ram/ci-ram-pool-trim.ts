@@ -19,6 +19,26 @@ import { CI_NAMESPACE } from "#activities/maintenance/ci-workspace-reaper.ts";
 
 /** Reads the trim state of every leaf vdev; never changes the pool. */
 export const TRIM_STATUS_COMMAND = ["zpool", "status", "-t", CI_RAM_POOL];
+const POOL_ABSENT = "ram-pool-absent";
+// An absent pool is an expected boot/reclaim state. A failed inventory or a
+// failed status command for a listed pool is still an observation failure.
+const OBSERVE_TRIM_COMMAND = [
+  "sh",
+  "-c",
+  String.raw`set -eu
+pools="$(zpool list -H -o name)"
+while IFS= read -r pool; do
+  if [ "$pool" = "$1" ]; then
+    exec zpool status -t "$1"
+  fi
+done <<EOF
+$pools
+EOF
+printf '%s\n' "$2"`,
+  "ci-ram-pool-observe-trim",
+  CI_RAM_POOL,
+  POOL_ABSENT,
+] as const;
 /** Checks the generation in the collector before starting a nonblocking trim. */
 const TRIM_CURRENT_POOL = String.raw`
 set -eu
@@ -98,9 +118,15 @@ export async function observeRamPoolTrim(
   dependencies: CiRamPoolTrimDependencies,
 ): Promise<RamPoolTrimObservation> {
   const pod = await liskovCollector(dependencies);
-  const trim = await trimStatus(dependencies, pod);
+  const status = await dependencies.execInPod(pod, OBSERVE_TRIM_COMMAND);
   const observedAt = dependencies.now().toISOString();
   const data = await dependencies.readRoute();
+  const absent = status.trim() === POOL_ABSENT;
+  if (absent && data["state"] !== undefined && data["state"] !== "absent") {
+    throw new Error(
+      `${CI_RAM_POOL} was absent with route state ${data["state"]}`,
+    );
+  }
   return {
     observedAt,
     route: {
@@ -110,7 +136,7 @@ export async function observeRamPoolTrim(
       allocBytes: data["allocBytes"],
       publishedAt: data["publishedAt"],
     },
-    trim,
+    trim: absent ? "idle" : parseTrimStatus(status),
   };
 }
 

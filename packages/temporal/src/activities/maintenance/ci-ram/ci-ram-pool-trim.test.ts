@@ -73,7 +73,10 @@ function cluster(trimStatus: string) {
     ],
     execInPod: async (pod, command) => {
       calls.push({ pod, command });
-      return command[1] === "status" ? trimStatus : "";
+      return command[1] === "status" ||
+        command[3] === "ci-ram-pool-observe-trim"
+        ? trimStatus
+        : "";
     },
     now: () => NOW,
   };
@@ -118,7 +121,14 @@ describe("observeRamPoolTrim", () => {
     expect(calls).toEqual([
       {
         pod: { node: "liskov", pod: "zfs-zpool-collector-liskov" },
-        command: ["zpool", "status", "-t", "zfspv-pool-ram"],
+        command: [
+          "sh",
+          "-c",
+          expect.stringContaining("zpool list -H -o name"),
+          "ci-ram-pool-observe-trim",
+          "zfspv-pool-ram",
+          "ram-pool-absent",
+        ],
       },
     ]);
   });
@@ -134,6 +144,29 @@ describe("observeRamPoolTrim", () => {
       allocBytes: undefined,
       publishedAt: undefined,
     });
+  });
+
+  test("observes no running trim when inventory and route agree the pool is absent", async () => {
+    const { dependencies } = cluster("ram-pool-absent\n");
+    dependencies.readRoute = async () => ({ state: "absent" });
+    expect(await observeRamPoolTrim(dependencies)).toMatchObject({
+      route: { state: "absent" },
+      trim: "idle",
+    });
+  });
+
+  test("fails if the pool inventory disagrees with an online route", async () => {
+    const { dependencies } = cluster("ram-pool-absent\n");
+    await expect(observeRamPoolTrim(dependencies)).rejects.toThrow(
+      "zfspv-pool-ram was absent with route state ready",
+    );
+  });
+
+  test("fails on malformed status while the pool remains in inventory", async () => {
+    const { dependencies } = cluster("\n");
+    await expect(observeRamPoolTrim(dependencies)).rejects.toThrow(
+      "did not describe zfspv-pool-ram",
+    );
   });
 
   test("fails without a Ready collector on liskov", async () => {
