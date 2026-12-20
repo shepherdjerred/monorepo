@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ManifestSchema } from "@shepherdjerred/better-skill-capped-manifest";
-import fixture from "./fixtures/manifest.json";
+import fixture from "@shepherdjerred/better-skill-capped-manifest/fixture";
 
 function must<T>(value: T | undefined | null): T {
   if (value === undefined || value === null) {

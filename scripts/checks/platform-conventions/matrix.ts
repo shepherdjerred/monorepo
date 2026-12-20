@@ -281,6 +281,10 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/arcade/packages/common", workloadClass: "library" },
   { workspace: "packages/architecture", workloadClass: "library" },
   { workspace: "packages/astro-opengraph-images", workloadClass: "library" },
+  {
+    workspace: "packages/better-skill-capped-manifest",
+    workloadClass: "library",
+  },
   { workspace: "packages/bugsink-config", workloadClass: "library" },
   { workspace: "packages/code-review", workloadClass: "library" },
   { workspace: "packages/config", workloadClass: "library" },

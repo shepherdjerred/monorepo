@@ -1,0 +1,10 @@
+{
+  "$schema": "../../scripts/ci-tests.schema.json",
+  "package": "@shepherdjerred/better-skill-capped-manifest",
+  "steps": [
+    {
+      "runner": "vitest",
+      "args": ["src"]
+    }
+  ]
+}
