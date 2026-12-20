@@ -3,7 +3,17 @@
   "platform": "google",
   "google_billing_account_id": "01D511-F70137-084AF1",
   "google_quota_project_id": "sjerred-llm-admin",
-  "google_workloads": {},
+  "google_workloads": {
+    "llm-gateway-prod": {
+      "project_id": "sjerred-llm-llm-gateway-prod",
+      "display_name": "LLM gateway prod",
+      "monthly_budget_usd": 100,
+      "ai_studio_spend_cap_usd": 100,
+      "gemini_key_revision": 1,
+      "onepassword_item_title": "llm-gemini-llm-gateway-prod",
+      "gemini_quota_limits": {}
+    }
+  },
   "google_web_insights": {
     "project_id": "sjerred-web-insights",
     "display_name": "Web Insights",

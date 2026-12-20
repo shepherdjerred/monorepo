@@ -527,6 +527,10 @@ account, request quotas, and Cloud Billing alerts on gross Gemini API spend.
 The stack writes the key to the workload's dedicated 1Password item. Bump
 `gemini_key_revision` to hand off the replacement before deleting the old key.
 
+The `llm-gateway-prod` configuration proposes a $100 monthly Cloud Billing
+alert budget and a separate $100 AI Studio spending ceiling for operator
+review. Gemini's per-model request limits stay at the provider defaults.
+
 Set and verify the cap from `google_gemini_spend_caps` in AI Studio before a
 new workload uses its key. The pinned Google provider only manages alerts.
 Without a GCP organization, the stack needs the operator's Application Default

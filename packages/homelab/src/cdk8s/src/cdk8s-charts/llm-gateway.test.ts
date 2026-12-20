@@ -214,3 +214,44 @@ test("an activated service renders HA workload, Postgres, 1Password secrets, CA 
     },
   });
 });
+
+test("the gateway server receives its dedicated Gemini key", () => {
+  const manifests = z
+    .array(Manifest)
+    .parse(createLlmGatewayChart(new App()).toJson());
+  const geminiSecretName = "llm-gemini-llm-gateway-prod";
+  const geminiItems = manifests.filter(
+    (m) =>
+      m.kind === "OnePasswordItem" && m.metadata?.name === geminiSecretName,
+  );
+  expect(geminiItems).toHaveLength(1);
+  expect(geminiItems[0]).toMatchObject({
+    metadata: { namespace: "llm-gateway" },
+    spec: {
+      itemPath: expect.stringMatching(/\/items\/llm-gemini-llm-gateway-prod$/u),
+    },
+  });
+  expect(manifests.find((m) => m.kind === "Deployment")).toMatchObject({
+    spec: {
+      template: {
+        spec: {
+          containers: [
+            {
+              env: expect.arrayContaining([
+                {
+                  name: "GEMINI_API_KEY",
+                  valueFrom: {
+                    secretKeyRef: {
+                      name: geminiSecretName,
+                      key: "GEMINI_API_KEY",
+                    },
+                  },
+                },
+              ]),
+            },
+          ],
+        },
+      },
+    },
+  });
+});
