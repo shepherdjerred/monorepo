@@ -65,6 +65,23 @@ export async function loadVerifiedMovieRollbackParentV1(
     mediaId: string;
     takeover: MovieRollbackHandoffExecutionV1 | undefined;
   },
+) {
+  const parent = await readMovieRollbackIntentV1(
+    base.db,
+    input.request,
+    input.budget,
+  );
+  return verifyMovieRollbackParentV1(base, { ...input, parent });
+}
+
+export async function verifyMovieRollbackParentV1(
+  base: FileContext,
+  input: {
+    parent: MovieRollbackIntentRecord | null;
+    execution: PublicationExecution;
+    mediaId: string;
+    takeover: MovieRollbackHandoffExecutionV1 | undefined;
+  },
 ): Promise<
   | { status: "already_rolled_back" }
   | {
@@ -73,15 +90,11 @@ export async function loadVerifiedMovieRollbackParentV1(
       access: MovieChoiceAccess;
     }
 > {
-  const loaded = await readMovieRollbackIntentV1(
-    base.db,
-    input.request,
-    input.budget,
-  );
+  const { parent } = input;
   input.execution.assertActive();
-  if (loaded !== null && movieRollbackPhysicalFromIntentV1(loaded) !== null)
+  if (parent !== null && movieRollbackPhysicalFromIntentV1(parent) !== null)
     return { status: "already_rolled_back" };
-  if (loaded === null)
+  if (parent === null)
     throw new FileGuardError("movie_rollback_admission_required");
   if (!(await base.enabled.acquisition()))
     throw new FileGuardError("acquisition_disabled");
@@ -89,13 +102,13 @@ export async function loadVerifiedMovieRollbackParentV1(
     (await fileMovieAccess(base, [input.mediaId])) ?? {},
   );
   const owner = base.movieRollbackExecution;
-  const expectedOwner = input.takeover?.owner ?? loaded.intent.owner;
+  const expectedOwner = input.takeover?.owner ?? parent.intent.owner;
   if (
     owner?.workflowId !== expectedOwner.workflowId ||
     owner.runId !== expectedOwner.runId
   )
     throw new FileGuardError("movie_rollback_previous_workflow_not_closed");
-  return { status: "ready", parent: loaded, access };
+  return { status: "ready", parent, access };
 }
 
 export async function captureMovieRollbackHandoffFreshnessV1(
