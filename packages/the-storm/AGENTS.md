@@ -16,6 +16,10 @@ layout, layering table and commands.
   `new Random()` in modules.
 - Parse config, content and player input once, at the adapter, into records
   with `StrictYaml`. No defaults or fallbacks for missing or unknown values.
+- Keep human-visible Minecraft and Discord copy in each module's
+  `src/main/resources/copy/<module>.yml`. `GenerateCopy` compiles it into
+  `domain.<Module>Copy`; use `core.text.MiniCopy` for MiniMessage templates.
+  Inspect all catalogs with `bun run --cwd packages/the-storm copy:export`.
 - The plugin never writes files the repository owns (config and content YAML).
 - Pull-request CI runs unit tests only. The explicit `test:smoke` selection
   runs nightly on main (`paper-smoke-nightly`) and the committer runs it

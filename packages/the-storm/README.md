@@ -56,6 +56,20 @@ passwords, and stores entries only with the write password. See
 [CI pipeline shape](https://wiki.sjer.red/explanation/ci-pipeline-shape/) for
 the trust boundary.
 
+## Player-facing copy
+
+Each plugin module keeps its Minecraft and Discord messages in
+`plugin/modules/<module>/src/main/resources/copy/<module>.yml`.
+`GenerateCopy` turns the YAML keys into typed `domain.<Module>Copy` methods at
+build time. Use `core.text.MiniCopy` for messages that contain MiniMessage
+formatting, and pass values through the generated methods rather than keeping
+visible text in Java. The architecture test rejects unused catalog keys and
+inline literals in direct message sends.
+
+Run `bun run --cwd packages/the-storm copy:export` from the repository root to
+review all module catalogs in one output. Add `-- --summary` for a file and
+line count, or `-- --include-content` to include server-owned YAML copy.
+
 ## Content admission and evidence
 
 The `safety` module runs before chat. Its shared `core.safety.ContentSafety`

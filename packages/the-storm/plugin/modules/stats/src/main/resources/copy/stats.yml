@@ -1,6 +1,9 @@
 # Player-facing copy for the stats module.
 label: "Stats"
 
+command:
+  seen_usage: "Usage: /seen <player>"
+
 error:
   load_failed: "Could not load player analytics."
   no_stats: "No stats recorded for {target}."

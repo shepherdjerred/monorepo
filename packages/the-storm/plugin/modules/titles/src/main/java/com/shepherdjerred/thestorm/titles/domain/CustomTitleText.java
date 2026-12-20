@@ -33,27 +33,24 @@ public record CustomTitleText(String value) {
 
   private static Optional<String> problem(String text) {
     if (text.isEmpty()) {
-      return Optional.of("Write your title: 1 to " + MAX_LENGTH + " characters.");
+      return Optional.of(TitlesCopy.validationEmpty(MAX_LENGTH));
     }
     for (int offset = 0; offset < text.length(); ) {
       int codePoint = text.codePointAt(offset);
       if (!allowed(codePoint)) {
         return Optional.of(
-            "Titles can use letters, numbers, spaces and ' & ! ? . - only; remove \""
-                + new StringBuilder().appendCodePoint(codePoint)
-                + "\".");
+            TitlesCopy.validationInvalidCharacter(new StringBuilder().appendCodePoint(codePoint)));
       }
       offset += Character.charCount(codePoint);
     }
     if (text.length() > MAX_LENGTH) {
-      return Optional.of(
-          "Titles are at most " + MAX_LENGTH + " characters; that one has " + text.length() + ".");
+      return Optional.of(TitlesCopy.validationTooLong(MAX_LENGTH, text.length()));
     }
     if (!text.equals(text.strip())) {
-      return Optional.of("Titles cannot start or end with a space.");
+      return Optional.of(TitlesCopy.validationOuterSpace());
     }
     if (text.contains("  ")) {
-      return Optional.of("Use single spaces between words.");
+      return Optional.of(TitlesCopy.validationDoubleSpace());
     }
     return Optional.empty();
   }

@@ -2,7 +2,6 @@
 label: "Settings"
 
 command:
-  description: "Browse and change your settings"
   permission: "Use /settings to see and change your settings"
 
 menu:
