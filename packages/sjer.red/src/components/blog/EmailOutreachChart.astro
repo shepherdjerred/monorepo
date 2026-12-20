@@ -1,0 +1,76 @@
+---
+type YearCounts = {
+  year: number;
+  traditional: number;
+  suspectedLlm: number;
+  ham: number;
+};
+
+type Props = {
+  years: YearCounts[];
+};
+
+const { years } = Astro.props;
+const categories = [
+  {
+    key: "traditional",
+    label: "Traditional spam",
+    color: "bg-orange-600 dark:bg-orange-400",
+  },
+  {
+    key: "suspectedLlm",
+    label: "LLM spam",
+    color: "bg-sky-700 dark:bg-sky-400",
+  },
+  { key: "ham", label: "Ham", color: "bg-emerald-700 dark:bg-emerald-400" },
+] as const;
+const maxCount = Math.max(
+  1,
+  ...years.flatMap((row) => categories.map(({ key }) => row[key])),
+);
+---
+
+<figure class="not-prose my-8 rounded-md border border-black/20 p-3 dark:border-white/25 sm:p-5">
+  <table class="w-full table-fixed text-left text-sm">
+    <caption class="mb-3 text-left text-base font-semibold">
+      Spam and ham
+    </caption>
+    <thead class="border-b border-black/15 text-xs break-normal sm:text-sm dark:border-white/20">
+      <tr>
+        <th scope="col" class="w-[16%] py-2 align-bottom">
+          Year
+        </th>
+        {categories.map(({ label }) => (
+          <th scope="col" class="px-1 py-2 align-bottom">
+            {label}
+          </th>
+        ))}
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-black/10 dark:divide-white/15">
+      {years.map((row) => (
+        <tr>
+          <th scope="row" class="py-2 font-medium tabular-nums">
+            {row.year}
+          </th>
+          {categories.map(({ key, color }) => (
+            <td class="px-1 py-2">
+              <span class="tabular-nums">{row[key]}</span>
+              <div
+                aria-hidden="true"
+                class="mt-1 h-2 rounded-sm bg-black/5 dark:bg-white/10"
+              >
+                <div
+                  class:list={["h-full rounded-sm", color]}
+                  style={{
+                    width: `${((row[key] / maxCount) * 100).toString()}%`,
+                  }}
+                />
+              </div>
+            </td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</figure>

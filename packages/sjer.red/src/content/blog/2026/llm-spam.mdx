@@ -1,0 +1,28 @@
+---
+title: LLM spam
+date: 2026-12-19Z-0800
+isDraft: false
+---
+
+import EmailMessage from "@components/blog/EmailMessage.astro";
+import EmailOutreachChart from "@components/blog/EmailOutreachChart.astro";
+import emailMessages from "./llm-spam-emails.json";
+
+One very obvious negative effect of LLMs is that personalized spam is cheap. I put some contact emails up on various profiles and my personal site in case anyone wants to get in touch. It has led to some interesting conversations, but these days it's largely spam. And, because it's personalized, it's getting more and more difficult to know what is worth engaging with.
+
+Spam email used to be very low-effort and obvious. Not so much anymore.
+
+As an aside, I have this same issue with texts and phone calls. Even with all of Apple's (and carriers) work to reduce spam, I get a ton of it.
+
+I'm surprised email providers, Apple, etc. haven't fought fire with fire here.
+
+<EmailOutreachChart
+  years={[
+    { year: 2023, traditional: 0, suspectedLlm: 0, ham: 2 },
+    { year: 2024, traditional: 2, suspectedLlm: 0, ham: 7 },
+    { year: 2025, traditional: 0, suspectedLlm: 0, ham: 0 },
+    { year: 2026, traditional: 12, suspectedLlm: 19, ham: 1 },
+  ]}
+/>
+
+{emailMessages.map((message) => <EmailMessage {...message} />)}
