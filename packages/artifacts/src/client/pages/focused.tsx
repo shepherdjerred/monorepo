@@ -22,6 +22,8 @@ import {
 import type { AnchorAdapter, PresetId } from "#client/viewers/types.ts";
 import { useFocusedData, type BoardSibling } from "./focused-data.ts";
 import { FocusedStage } from "./focused-stage.tsx";
+import { useFocusedArtifactState } from "./focused-state.ts";
+import { ArtifactStateBar, SubmitConfirmModal } from "./state-bar.tsx";
 import {
   defaultPreset,
   FocusedNav,
@@ -141,6 +143,44 @@ function useFocusedShortcuts(options: {
   });
 }
 
+function stateBarFooter(
+  state: ReturnType<typeof useFocusedArtifactState>,
+  diffMode: boolean,
+): React.ReactNode {
+  if (diffMode || !state.showBar) return null;
+  return (
+    <ArtifactStateBar
+      data={state.data}
+      revision={state.revision}
+      submittedRev={state.submittedRev}
+      hasSavedData={state.hasSavedData}
+      saving={state.saving}
+      submitting={state.submitting}
+      resetting={state.resetting}
+      error={state.error}
+      onSubmit={state.directSubmit}
+      onReset={state.reset}
+    />
+  );
+}
+
+function FocusedStateModal({
+  state,
+}: {
+  readonly state: ReturnType<typeof useFocusedArtifactState>;
+}): React.JSX.Element {
+  return (
+    <SubmitConfirmModal
+      open={state.submitPrompt !== null}
+      summary={state.submitPrompt?.summary}
+      data={state.data}
+      submitting={state.submitting}
+      onConfirm={state.confirmSubmit}
+      onClose={state.closeSubmitPrompt}
+    />
+  );
+}
+
 export function FocusedPage(): React.JSX.Element {
   const artifactId = artifactIdOf(useParams({ strict: false }));
   const navigate = useNavigate();
@@ -152,7 +192,7 @@ export function FocusedPage(): React.JSX.Element {
 
   const [filter, setFilter] = useThreadFilter();
   const [commentMode, setCommentMode] = useState(false);
-  const [active, setActive] = useState(false);
+  const [active, setActive] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const [presetChoice, setPreset] = useState<PresetId | null>(null);
@@ -176,6 +216,7 @@ export function FocusedPage(): React.JSX.Element {
     setPlacement(null);
     setDiffMode(false);
     setDiffBaseNumber(undefined);
+    setActive(!commentMode);
   }
 
   const numbered = useMemo(
@@ -230,6 +271,16 @@ export function FocusedPage(): React.JSX.Element {
   const kind = artifact.data?.kind;
   const framed = kind !== undefined && FRAME_KINDS.has(kind);
   const canDiff = kind === "markdown" && sorted.length >= 2;
+
+  const artifactState = useFocusedArtifactState({
+    artifactId,
+    versionId: shown?.id,
+    onSubmittedThread: (threadId) => {
+      setSelectedId(threadId);
+      expand();
+      setFilter("open");
+    },
+  });
 
   useFocusedShortcuts({
     framed,
@@ -330,6 +381,8 @@ export function FocusedPage(): React.JSX.Element {
         onActiveChange={setActive}
         preset={preset}
         adapterRef={adapterRef}
+        state={artifactState.bridge}
+        footer={stateBarFooter(artifactState, diffMode)}
         review={{
           commentMode,
           pins,
@@ -421,6 +474,7 @@ export function FocusedPage(): React.JSX.Element {
           }
         />
       </CommentsPanel>
+      <FocusedStateModal state={artifactState} />
     </main>
   );
 }

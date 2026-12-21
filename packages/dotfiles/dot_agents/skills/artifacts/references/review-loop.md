@@ -7,6 +7,7 @@ toolkit artifacts wait [--board <slug> | --artifact <id>] [--timeout 2h] [--json
 toolkit artifacts reply <threadId> --body-file reply.md [--resolve]
 toolkit artifacts resolve <threadId>
 toolkit artifacts show <artifactId> --json
+toolkit artifacts state <artifactId> [--json]
 ```
 
 ## Waiting
@@ -21,10 +22,13 @@ toolkit artifacts show <artifactId> --json
   still edit it. It is delivered once; the next `wait` returns only newer ones.
 - Exit codes: 0 comments (read stdout), 2 usage or unreachable service or stale
   `--version-of`, 4 board or artifact gone, 6 timeout (run `wait` again).
-- Text output is one `### <title> vN · <where> · thread <id>` block per comment:
-  the quoted comment, earlier comments in the thread, the review URL.
-  `--json` gives `{ outcome, items[] }` with `outcome` one of `feedback`,
-  `timeout`, `gone`.
+- Text output is one `### <title> vN · <where> · thread <id>` block per comment
+  (including submitted responses from interactive HTML forms and Markdown
+  `decision` blocks): the quoted comment, earlier comments in the thread, the
+  review URL. `--json` gives `{ outcome, items[] }` with `outcome` one of
+  `feedback`, `timeout`, `gone`.
+- Run `toolkit artifacts state <artifactId> --json` at any time to fetch the
+  reviewer's persisted draft or submitted form state as structured JSON.
 
 ## Handling feedback
 

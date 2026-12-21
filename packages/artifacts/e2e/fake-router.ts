@@ -32,6 +32,7 @@ import {
   summarizeVersion,
 } from "./fake-boards.ts";
 import { emitChange, subscribe } from "./fake-hub.ts";
+import { getState, resetState, saveState, submitState } from "./fake-state.ts";
 import {
   ackFeedback,
   claimFeedback,
@@ -256,6 +257,27 @@ export function createFakeRouter(store: Store) {
       }),
   });
 
+  const state = t.router({
+    get: procedure
+      .input(procedures.StateGetInputSchema)
+      .output(procedures.ArtifactStateViewSchema.nullable())
+      .query(({ input }) => getState(store, input.artifactId)),
+    save: procedure
+      .input(procedures.StateSaveInputSchema)
+      .output(procedures.ArtifactStateViewSchema)
+      .mutation(({ input }) => saveState(store, currentActor(), input)),
+    reset: procedure
+      .input(procedures.StateResetInputSchema)
+      .output(Ok)
+      .mutation(({ input }) =>
+        resetState(store, currentActor(), input.artifactId),
+      ),
+    submit: procedure
+      .input(procedures.StateSubmitInputSchema)
+      .output(procedures.StateSubmitOutputSchema)
+      .mutation(({ input }) => submitState(store, currentActor(), input)),
+  });
+
   const threads = t.router({
     list: procedure
       .input(procedures.ThreadListInputSchema)
@@ -438,6 +460,7 @@ export function createFakeRouter(store: Store) {
   return t.router({
     boards,
     artifacts,
+    state,
     versions,
     threads,
     feedback,

@@ -81,9 +81,12 @@ async function openHostile(page: Page, baseURL: string) {
   return frame;
 }
 
-/** Activates the frame the way a reviewer does, so its page takes clicks. */
+/** Ensures the focused frame is active (focused HTML frames start interactive). */
 async function activate(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Click to interact" }).click();
+  const button = page.getByRole("button", { name: "Click to interact" });
+  if (await button.isVisible()) {
+    await button.click();
+  }
   await expect(page.getByTestId("artifact-frame")).toHaveJSProperty(
     "inert",
     false,
@@ -150,4 +153,96 @@ test("a framed form that opens a popup never reaches the app", async ({
   await page.waitForTimeout(1500);
   expect(await probeHits(app)).toEqual([]);
   expect(popups.filter((url) => url.includes(PROBE))).toEqual([]);
+});
+
+const TrpcStateSchema = z.object({
+  result: z.object({ data: z.unknown() }),
+});
+
+async function fetchSavedState(
+  app: string,
+  artifactId: string,
+): Promise<unknown> {
+  const response = await fetch(
+    `${app}/trpc/state.get?input=${encodeURIComponent(JSON.stringify({ artifactId }))}`,
+  );
+  const json: unknown = await response.json();
+  return TrpcStateSchema.parse(json).result.data;
+}
+
+test("an inert or hostile frame cannot persist state or bypass submit confirmation", async ({
+  page,
+  baseURL,
+}) => {
+  const app = appUrl(baseURL);
+  const { dir } = await sharedFixtures();
+  const folder = path.join(dir, "hostile-state");
+  await mkdir(folder, { recursive: true });
+  const absPath = path.join(folder, "index.html");
+  await writeFile(
+    absPath,
+    `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Hostile State</title></head>
+<body>
+<h1 id="marker">Hostile state fixture</h1>
+<button id="spoof-proto" type="button">Proto</button>
+<button id="spoof-submit" type="button">Submit</button>
+<script>
+  document.getElementById("spoof-proto").addEventListener("click", () => {
+    window.artifacts.state.set(JSON.parse('{"__proto__":{"pwn":true}}'));
+  });
+  document.getElementById("spoof-submit").addEventListener("click", () => {
+    window.artifacts.state.patch({ decision: "forced" });
+    window.artifacts.state.submit({ summary: "Silent hijack" });
+  });
+  window.addEventListener("message", (ev) => {
+    if (ev.data === "write-while-inert") {
+      window.artifacts.state.patch({ stolen: "yes" });
+    }
+  });
+</script>
+</body>
+</html>`,
+  );
+  const { artifactId } = await publishFixture(app, {
+    board: "hostile-state",
+    title: "Hostile State",
+    files: [{ path: "index.html", mediaType: "text/html", absPath }],
+    entryPath: "index.html",
+  });
+
+  await page.goto(`/a/${artifactId}`);
+  const frame = page.frameLocator("[data-testid=artifact-frame]");
+  await expect(frame.locator("#marker")).toBeVisible();
+  await activate(page);
+
+  // Prototype pollution write is rejected cleanly by the host protocol schema
+  await frame.locator("#spoof-proto").click();
+  await page.waitForTimeout(300);
+  expect(await fetchSavedState(app, artifactId)).toBeNull();
+
+  // Exit active interaction (frame is now inert); programmatic write is refused
+  await page.getByRole("button", { name: /^Exit/u }).click();
+  await expect(page.getByTestId("artifact-frame")).toHaveJSProperty(
+    "inert",
+    true,
+  );
+  await frame.locator("#marker").evaluate(() => {
+    globalThis.postMessage("write-while-inert", "*");
+  });
+  await page.waitForTimeout(300);
+  expect(await fetchSavedState(app, artifactId)).toBeNull();
+
+  // Re-activate and trigger iframe submit: MUST open trusted confirmation modal, never auto-submit
+  await activate(page);
+  await frame.locator("#spoof-submit").click();
+  await expect(page.getByTestId("submit-confirm-modal")).toBeVisible();
+  await expect(page.getByTestId("thread")).toHaveCount(0);
+  await page
+    .getByTestId("submit-confirm-modal")
+    .getByRole("button", { name: "Cancel" })
+    .click();
+  await expect(page.getByTestId("submit-confirm-modal")).toBeHidden();
+  await expect(page.getByTestId("thread")).toHaveCount(0);
 });

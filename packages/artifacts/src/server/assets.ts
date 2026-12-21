@@ -28,21 +28,28 @@ export type BridgeAssets = {
 };
 
 /**
- * Transpiles the bridge once at startup with the app origin baked in. It is
- * served as `v1.js` (a stable alias) and as `<hash>.js`, which is what pages
- * reference so the URL changes whenever the code does.
+ * Bundles the bridge once at startup into a self-contained classic IIFE with
+ * the app origin baked in. Served as `v1.js` (a stable alias) and `<hash>.js`.
  */
 export async function buildBridge(appOrigin: string): Promise<BridgeAssets> {
-  const source = await Bun.file(
-    new URL("../bridge/bridge.ts", import.meta.url),
-  ).text();
-  const transpiler = new Bun.Transpiler({
-    loader: "ts",
-    minifyWhitespace: true,
+  const entry = new URL("../bridge/bridge.ts", import.meta.url).pathname;
+  const result = await Bun.build({
+    entrypoints: [entry],
+    target: "browser",
+    format: "iife",
+    minify: { whitespace: true, identifiers: false, syntax: false },
   });
-  const compiled = transpiler
-    .transformSync(source)
-    .replace(/["']__APP_ORIGIN__["']/u, JSON.stringify(appOrigin));
+  const output = result.outputs[0];
+  if (output === undefined || !result.success) {
+    throw new Error(
+      `The bridge failed to build: ${result.logs.map(String).join("; ")}`,
+    );
+  }
+  const raw = await output.text();
+  const compiled = raw.replace(
+    /["']__APP_ORIGIN__["']/u,
+    JSON.stringify(appOrigin),
+  );
   if (compiled.includes("__APP_ORIGIN__"))
     throw new Error("The bridge's app origin placeholder was not replaced");
   const bytes = new TextEncoder().encode(compiled);

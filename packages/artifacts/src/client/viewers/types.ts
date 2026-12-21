@@ -1,5 +1,6 @@
 import type { Anchor, ArtifactKind } from "@shepherdjerred/artifacts/contract";
 import type { VersionView } from "@shepherdjerred/artifacts/procedures";
+import type { StateObject } from "#shared/state.ts";
 import type { Point } from "#client/lib/geometry.ts";
 import type { Pin } from "#client/lib/pins.ts";
 
@@ -53,6 +54,26 @@ export type HostInput =
       readonly client: Point;
     };
 
+export type StateSaveAck = {
+  readonly ok: boolean;
+  readonly revision: number | null;
+  readonly error?: string;
+};
+
+/** Persisted reviewer form/decision state bridge passed to focused viewers. */
+export type ViewerStateBridge = {
+  readonly data: StateObject;
+  readonly revision: number;
+  readonly submittedRev: number | null;
+  readonly onInteractive: () => void;
+  readonly onPatch: (
+    mode: "replace" | "patch",
+    data: StateObject,
+    ack?: (result: StateSaveAck) => void,
+  ) => void;
+  readonly onRequestSubmit: (summary?: string) => void;
+};
+
 export type ViewerProps = {
   readonly artifact: ViewerArtifact;
   readonly version: VersionView;
@@ -61,6 +82,8 @@ export type ViewerProps = {
   readonly active: boolean;
   readonly onActiveChange: (active: boolean) => void;
   readonly review: ReviewState | null;
+  /** Focused-view persisted state bridge for HTML forms and Markdown decision blocks. */
+  readonly state?: ViewerStateBridge | null | undefined;
   /** Viewers write their adapter here; the stage reads it to place pins. */
   readonly adapterRef: { current: AnchorAdapter | null };
   /** Called when the view moved (scroll, zoom, resize, page turn): pins reposition. */

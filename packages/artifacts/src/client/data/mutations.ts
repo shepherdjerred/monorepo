@@ -70,3 +70,24 @@ export function useRedeliver() {
     trpc.feedback.redeliver.mutationOptions({ onSuccess: useRefresh() }),
   );
 }
+
+export function useSaveArtifactState() {
+  const trpc = useTRPC();
+  return useMutation(
+    trpc.state.save.mutationOptions({ onSuccess: useRefresh() }),
+  );
+}
+
+export function useResetArtifactState() {
+  const trpc = useTRPC();
+  return useMutation(
+    trpc.state.reset.mutationOptions({ onSuccess: useRefresh() }),
+  );
+}
+
+export function useSubmitArtifactState() {
+  const trpc = useTRPC();
+  return useMutation(
+    trpc.state.submit.mutationOptions({ onSuccess: useRefresh() }),
+  );
+}

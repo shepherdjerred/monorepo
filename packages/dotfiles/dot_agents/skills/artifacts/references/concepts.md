@@ -18,6 +18,11 @@ Proactively use for UI/UX work, or when Jerred asks for options, directions, or
   on and what it gives up.
 - Each concept is self-contained and viewable alone: no shared state, no import
   from a sibling concept. Follow the sandbox rules in `publishing.md`.
+- Default HTML UI concepts to a clean, calm light editorial surface (unless dark
+  mode is the explicit subject), a restrained neutral palette with at most 1–2
+  muted accents, real serif/sans/mono typography, and zero AI-slop clichés (no
+  neon glowing borders, rainbow category stripes, emoji-pill badges, or dark
+  dashboard card grids for text proposals).
 - Render each concept at its viewport yourself first (PinchTab) and fix visible
   breakage before publishing.
 

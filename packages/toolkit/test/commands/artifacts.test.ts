@@ -1015,3 +1015,47 @@ test("guide prints the skill or a named reference and explains a missing one", a
     2,
   );
 });
+
+test("state prints persisted reviewer state as readable text or JSON", async () => {
+  const emptyService = fakeService({
+    trpc: {
+      "state.get": () => null,
+    },
+  });
+  const emptyRun = runtimeFor(emptyService);
+  expect(
+    await artifactsCommand("state", [IDS.artifact], emptyRun.runtime),
+  ).toBe(0);
+  expect(emptyRun.out.join("")).toContain("No saved state");
+
+  const saved = {
+    artifactId: IDS.artifact,
+    data: { exp_qos: "keep", notes: "All green" },
+    revision: 2,
+    versionId: IDS.version,
+    updatedBy: { key: "human:jerred", kind: "human", name: "Jerred" },
+    updatedAt: "2026-12-21T12:00:00.000Z",
+    submittedAt: "2026-12-21T12:01:00.000Z",
+    submittedRev: 2,
+    submissionThreadId: IDS.thread,
+  };
+  const service = fakeService({
+    trpc: {
+      "state.get": () => saved,
+    },
+  });
+  const textRun = runtimeFor(service);
+  expect(await artifactsCommand("state", [IDS.artifact], textRun.runtime)).toBe(
+    0,
+  );
+  const text = textRun.out.join("");
+  expect(text).toContain("Revision: 2 · submitted (rev 2)");
+  expect(text).toContain(`Thread:   ${IDS.thread}`);
+  expect(text).toContain('"exp_qos": "keep"');
+
+  const jsonRun = runtimeFor(service);
+  expect(
+    await artifactsCommand("state", [IDS.artifact, "--json"], jsonRun.runtime),
+  ).toBe(0);
+  expect(JSON.parse(jsonRun.out.join(""))).toEqual(saved);
+});

@@ -1,0 +1,333 @@
+/*
+ * Minimal persisted state UI: trusted host state bar, confirmation `<dialog>`,
+ * and native Markdown `decision` form cards. Uses exclusively console-ui
+ * tokens inside `@layer ui.app`.
+ */
+@layer ui.app {
+  /* ── Trusted host state bar (docked cleanly at bottom of focused pane) ─── */
+  .ar-form-bar-wrap {
+    position: absolute;
+    left: 50%;
+    bottom: 72px;
+    z-index: 22;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: min(calc(100% - 32px), 680px);
+    pointer-events: none;
+  }
+
+  .ar-form-bar,
+  .ar-form-json {
+    pointer-events: auto;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-panel);
+    box-shadow: var(--ui-shadow-overlay);
+    font-family: var(--ui-font-sans);
+  }
+
+  .ar-form-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    padding: 8px 12px;
+  }
+
+  .ar-form-bar[data-error="true"] {
+    border-color: var(--ui-sev-error);
+  }
+
+  .ar-form-bar[data-submitted="true"] {
+    border-color: var(--ui-sev-ok);
+  }
+
+  .ar-form-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ui-muted);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ar-form-bar[data-error="true"] .ar-form-status {
+    color: var(--ui-sev-error-text);
+  }
+
+  .ar-form-bar[data-submitted="true"] .ar-form-status {
+    color: var(--ui-sev-ok-text);
+  }
+
+  .ar-form-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ar-form-json {
+    overflow: hidden;
+  }
+
+  .ar-form-json-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px 6px 12px;
+    border-bottom: 1px solid var(--ui-line);
+    background: var(--ui-head);
+    color: var(--ui-muted);
+    font-size: 0.74rem;
+    font-weight: 500;
+  }
+
+  .ar-form-json pre {
+    max-height: 220px;
+    margin: 0;
+    padding: 10px 12px;
+    overflow: auto;
+    background: var(--ui-head);
+    color: var(--ui-ink);
+    font-family: var(--ui-font-mono);
+    font-size: 0.76rem;
+    line-height: 1.5;
+  }
+
+  /* ── Trusted host confirmation modal for iframe-triggered submits ──────── */
+  dialog.ar-form-modal {
+    width: min(92vw, 560px);
+    max-width: none;
+    max-height: 84vh;
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-panel);
+    color: var(--ui-ink);
+    box-shadow: var(--ui-shadow-overlay);
+    overflow: hidden;
+    font-family: var(--ui-font-sans);
+  }
+
+  dialog.ar-form-modal:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog.ar-form-modal::backdrop {
+    background: var(--ui-backdrop);
+    overscroll-behavior: contain;
+  }
+
+  .ar-form-modal-body {
+    display: flex;
+    flex-direction: column;
+    max-height: 84vh;
+  }
+
+  .ar-form-modal-head {
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--ui-line);
+  }
+
+  .ar-form-modal-title {
+    margin: 0;
+    color: var(--ui-ink);
+    font-family: var(--ui-font-display);
+    font-size: 1.3rem;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  .ar-form-modal-copy {
+    margin: 6px 0 0;
+    color: var(--ui-muted);
+    font-size: 0.84rem;
+    line-height: 1.45;
+  }
+
+  .ar-form-modal-summary {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    border-left: 3px solid var(--ui-accent);
+    background: var(--ui-head);
+    color: var(--ui-ink);
+    font-size: 0.84rem;
+  }
+
+  .ar-form-modal-json {
+    flex: 1 1 auto;
+    min-height: 80px;
+    max-height: 44vh;
+    margin: 0;
+    padding: 12px 18px;
+    overflow: auto;
+    background: var(--ui-head);
+    color: var(--ui-ink);
+    font-family: var(--ui-font-mono);
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+
+  .ar-form-modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--ui-line);
+    background: var(--ui-panel);
+  }
+
+  /* ── Native Markdown `decision` fenced blocks ──────────────────────────── */
+  .ar-decision-card {
+    margin: 1.5em 0;
+    padding: 18px 20px;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-head);
+    font-family: var(--ui-font-sans);
+  }
+
+  .ar-decision-head {
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--ui-line-soft);
+  }
+
+  .ar-decision-title {
+    margin: 0;
+    color: var(--ui-ink);
+    font-family: var(--ui-font-display);
+    font-size: 1.32rem;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  .ar-decision-desc {
+    margin: 4px 0 0;
+    color: var(--ui-muted);
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+
+  .ar-decision-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .ar-decision-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .ar-decision-label {
+    padding: 0;
+    color: var(--ui-ink);
+    font-size: 0.88rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .ar-decision-hint {
+    margin: 0;
+    color: var(--ui-muted);
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+
+  .ar-decision-options {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .ar-decision-opt,
+  .ar-decision-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 8px 11px;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-panel);
+    color: var(--ui-ink);
+    cursor: pointer;
+    transition: border-color 120ms ease;
+  }
+
+  .ar-decision-opt:hover,
+  .ar-decision-check:hover {
+    border-color: var(--ui-accent);
+  }
+
+  .ar-decision-opt[data-selected="true"] {
+    border-color: var(--ui-accent);
+    background: var(--ui-sev-ok-soft);
+  }
+
+  .ar-decision-opt input,
+  .ar-decision-check input {
+    margin-top: 3px;
+    accent-color: var(--ui-accent);
+  }
+
+  .ar-decision-opt-label {
+    display: block;
+    font-size: 0.86rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .ar-decision-opt-desc {
+    display: block;
+    margin-top: 2px;
+    color: var(--ui-muted);
+    font-size: 0.78rem;
+    line-height: 1.38;
+  }
+
+  .ar-decision-input,
+  .ar-decision-select,
+  .ar-decision-textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-panel);
+    color: var(--ui-ink);
+    font-family: var(--ui-font-sans);
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
+
+  .ar-decision-textarea {
+    resize: vertical;
+  }
+
+  .ar-decision-input:focus-visible,
+  .ar-decision-select:focus-visible,
+  .ar-decision-textarea:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 1px;
+    border-color: var(--ui-accent);
+  }
+
+  @media (forced-colors: active) {
+    .ar-form-bar,
+    .ar-form-json,
+    dialog.ar-form-modal,
+    .ar-decision-card {
+      border: 1px solid CanvasText;
+    }
+  }
+}

@@ -50,6 +50,7 @@ model Actor {
   deliveries     Delivery[]
   events         Event[]
   boardRevisions BoardRevision[]
+  artifactStates ArtifactState[]
 }
 
 model Board {
@@ -104,6 +105,7 @@ model Artifact {
   versions         Version[]       @relation("ArtifactVersions")
   threads          Thread[]
   uploads          UploadSession[]
+  state            ArtifactState?
 
   @@index([boardId, deletedAt])
   @@index([ownerKey])
@@ -129,9 +131,10 @@ model Version {
   createdAt    DateTime      @default(now())
   /// Set when the cleanup workflow deletes the version's content; the row stays for threads.
   purgedAt     DateTime?
-  currentOf    Artifact?     @relation("CurrentVersion")
-  files        VersionFile[]
-  threads      Thread[]
+  currentOf      Artifact?       @relation("CurrentVersion")
+  files          VersionFile[]
+  threads        Thread[]
+  artifactStates ArtifactState[]
 
   @@unique([artifactId, number])
 }
@@ -244,6 +247,23 @@ model Delivery {
   attempts  Int       @default(1)
 
   @@index([actorId])
+}
+
+/// Minimal persisted reviewer form/decision state keyed by artifact.
+/// Survives new artifact versions (`v1` -> `v2`) and cascades on delete.
+model ArtifactState {
+  artifactId         String    @id
+  artifact           Artifact  @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  data               Json
+  revision           Int       @default(1)
+  versionId          String?
+  version            Version?  @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  updatedById        String
+  updatedBy          Actor     @relation(fields: [updatedById], references: [id])
+  updatedAt          DateTime  @default(now())
+  submittedAt        DateTime?
+  submittedRev       Int?
+  submissionThreadId String?
 }
 
 /// Append-only change log. An AFTER INSERT trigger notifies `artifacts_events`.

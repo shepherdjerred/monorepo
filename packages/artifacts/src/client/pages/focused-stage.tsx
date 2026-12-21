@@ -5,7 +5,11 @@ import {
   type ArtifactViewerProps,
 } from "#client/viewers/artifact-viewer.tsx";
 import { MarkdownDiffViewer } from "#client/viewers/markdown-diff-viewer.tsx";
-import type { AnchorAdapter, PresetId } from "#client/viewers/types.ts";
+import type {
+  AnchorAdapter,
+  PresetId,
+  ViewerStateBridge,
+} from "#client/viewers/types.ts";
 import { PlacementComposer, type Placement } from "./placement-composer.tsx";
 
 /** The viewer stage of the focused page: live artifact or Markdown diff, plus pin composer. */
@@ -25,6 +29,8 @@ export function FocusedStage({
   preset,
   adapterRef,
   review,
+  state = null,
+  footer = null,
   placement,
   pending,
   onSubmitPlacement,
@@ -51,6 +57,8 @@ export function FocusedStage({
   readonly preset: PresetId;
   readonly adapterRef: { current: AnchorAdapter | null };
   readonly review: NonNullable<ArtifactViewerProps["review"]>;
+  readonly state?: ViewerStateBridge | null | undefined;
+  readonly footer?: React.ReactNode;
   readonly placement: Placement | null;
   readonly pending: boolean;
   readonly onSubmitPlacement: (body: string) => void;
@@ -86,8 +94,10 @@ export function FocusedStage({
           adapterRef={adapterRef}
           onOpenDiff={onOpenDiff}
           review={review}
+          state={state}
         />
       )}
+      {footer}
       {placement === null ? null : (
         <PlacementComposer
           placement={placement}

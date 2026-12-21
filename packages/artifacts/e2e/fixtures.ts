@@ -184,7 +184,7 @@ const HTML_V2 = htmlPage(
   "Concept A v2",
   [
     `<style>html,body{margin:0;font-family:sans-serif}section{height:500px;box-sizing:border-box;padding:32px;color:#fff}</style>`,
-    ...["#264653", "#2a9d8f", "#8a6d1f", "#b4572f", "#a23e48", "#4a3f7a"].map(
+    ...["#264653", "#1d7066", "#6e5514", "#9c441e", "#8f323b", "#4a3f7a"].map(
       (color, index) =>
         `<section style="background:${color}"><h1>${index === 0 ? "Concept A v2" : `Section ${String(index + 1)}`}</h1><p>The second draft keeps scrolling. Section ${String(index + 1)} of 6.</p></section>`,
     ),

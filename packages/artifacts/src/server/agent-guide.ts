@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ALLOWED_CDN_ORIGINS } from "#shared/contract.ts";
 
 /** Bumped whenever the guide changes in a way an agent must re-read. */
-export const GUIDE_VERSION = 3;
+export const GUIDE_VERSION = 4;
 
 export const GUIDE_REFERENCES = [
   "publishing",
@@ -75,8 +75,9 @@ toolkit artifacts publish <path...> [--board <slug>] [--title T] [--note-file F]
 - \`--viewport WxH\` fixes the size an HTML page is shown at. Set it for every UI concept.
 - The kind follows the entry file: html, site, image, video, pdf, markdown (renders LessWrong-style
   editorial serif prose, GitHub \`> [!IMPORTANT]\` and \`:::\` admonitions, syntax-highlighted code,
-  KaTeX math, and zoomable inline \`\`\`mermaid blocks), cast (\`.cast\`), mermaid (\`.mmd\`), or file
-  (syntax-highlighted preview for text/source files <= 1 MiB, download otherwise).
+  KaTeX math, interactive \`\`\`decision form blocks, and zoomable inline \`\`\`mermaid blocks),
+  cast (\`.cast\`), mermaid (\`.mmd\`), or file (syntax-highlighted preview for text/source files
+  <= 1 MiB, download otherwise).
 - Re-running the same publish resends only the missing files.
 
 ## Visual Craft & Medium Selection
@@ -118,10 +119,14 @@ function reviewLoop(limits: GuideLimits): string {
 \`\`\`
 toolkit artifacts wait [--board <slug> | --artifact <id>] [--timeout 2h] [--json]
 toolkit artifacts reply <thread> --body-file F [--resolve]
+toolkit artifacts state <artifactId> [--json]
 \`\`\`
 
-- Hold exactly one \`toolkit artifacts wait\` at a time. It blocks until a comment arrives, prints it
+- Hold exactly one \`toolkit artifacts wait\` at a time. It blocks until a comment arrives (including
+  structured form submissions from interactive HTML or Markdown \`decision\` artifacts), prints it
   with the thread, the version it was made on and the anchor, then exits 0.
+- Use \`toolkit artifacts state <artifactId> --json\` at any time to read the reviewer's persisted
+  draft or submitted form state as machine-readable JSON.
 - A bare \`wait\` covers the artifacts you published from this host and worktree, so a resumed session
   in the same worktree receives feedback nobody has answered yet.
 - A comment becomes deliverable ${String(limits.feedbackSettleSeconds)} seconds after Jerred writes it, so he can still edit it.
@@ -146,8 +151,18 @@ a strict Content-Security-Policy.
 - Use hash routing only (\`#/page\`). A \`pushState\` to another path breaks relative loads and reloads
   as a 404. Multi-page sites with relative links are fine.
 - No \`localStorage\`, \`sessionStorage\`, \`indexedDB\`, cookies or service workers: they throw or do nothing.
-  Keep state in memory or in the URL hash.
-- \`alert\`, \`confirm\` and \`prompt\` do nothing. Do not open popups, submit forms or navigate away.
+  To persist reviewer selections across reloads and new versions, use the built-in stateful form API:
+  - **Zero-JS HTML forms:** add \`data-artifacts-state\` to any \`<form>\` (with optional
+    \`data-artifacts-summary="..."\`). Named \`<input>\`, \`<select>\` and \`<textarea>\` fields auto-hydrate
+    on load, autosave debounced patches to PostgreSQL (64 KiB cap, depth <= 8), and turn form submit
+    into a host-confirmed submission comment that wakes \`toolkit artifacts wait\`.
+  - **JS bridge API:** \`window.artifacts.state\` exposes \`get()\`, \`set(obj)\`, \`patch(partial)\`,
+    \`onChange((data, meta) => ...)\`, and \`submit({ summary })\` over the host's opaque-origin
+    \`MessagePort\`.
+  - **Markdown decision blocks:** inside Markdown artifacts, author a fenced \`\`\`decision block
+    (YAML or JSON \`title\`, \`description\`, \`fields\` with \`radio\`/\`checkbox\`/\`select\`/\`text\`/\`textarea\`/\`number\`/\`date\`)
+    to render native interactive controls sharing the same persisted state and Submit bar.
+- \`alert\`, \`confirm\` and \`prompt\` do nothing. Do not open popups, submit forms to external URLs or navigate away.
 - The only network is the artifact's own files (\`fetch('./data.json')\`). No other origin, no WebSocket,
   no beacons.
 - Bundle images, fonts and scripts into the artifact, or load them from the allowed CDNs: scripts,

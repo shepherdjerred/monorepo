@@ -48,6 +48,15 @@ export function useArtifactThreads(artifactId: string) {
   return useQuery(trpc.threads.list.queryOptions({ artifactId }));
 }
 
+export function useArtifactState(artifactId: string | undefined) {
+  const trpc = useTRPC();
+  return useQuery(
+    trpc.state.get.queryOptions(
+      artifactId === undefined ? skipToken : { artifactId },
+    ),
+  );
+}
+
 /** Details (with the content URL) for the frames that render live. */
 export function useArtifactDetails(ids: readonly string[]) {
   const trpc = useTRPC();

@@ -10,9 +10,11 @@ import type { Components, ExtraProps } from "react-markdown";
 import { noop } from "#client/lib/noop.ts";
 import type { LineRange } from "#client/lib/doc-diff.ts";
 import { CodeBlock } from "./code-block.tsx";
+import { DecisionBlock } from "./decision/decision-block.tsx";
 import type { LightboxContent } from "./diagram-lightbox.tsx";
 import { MermaidBlock } from "./mermaid-block.tsx";
 import type { CalloutKind } from "./remark-admonitions.ts";
+import type { ViewerStateBridge } from "./types.ts";
 
 const PROTOCOL = /^[a-z][a-z0-9+.-]*:|^\/\//iu;
 
@@ -151,6 +153,7 @@ export type MarkdownRenderContextValue = {
   readonly onViewChange: () => void;
   readonly ranges: readonly LineRange[];
   readonly commentMode: boolean;
+  readonly state: ViewerStateBridge | null;
   readonly onOpenLightbox: (content: LightboxContent) => void;
 };
 
@@ -160,6 +163,7 @@ const EMPTY_RENDER_CONTEXT: MarkdownRenderContextValue = {
   onViewChange: noop,
   ranges: [],
   commentMode: false,
+  state: null,
   onOpenLightbox: noop,
 };
 
@@ -253,13 +257,13 @@ function MarkdownPre({
   children,
   ...rest
 }: React.ComponentPropsWithoutRef<"pre"> & ExtraProps): React.JSX.Element {
-  const { ranges, onViewChange, commentMode, onOpenLightbox } = useContext(
-    MarkdownRenderContext,
-  );
+  const { ranges, onViewChange, commentMode, state, onOpenLightbox } =
+    useContext(MarkdownRenderContext);
   const active = overlapsRanges(node, ranges);
   const extracted = extractCodeBlock(node);
   if (extracted !== null) {
-    if (extracted.language?.toLowerCase() === "mermaid") {
+    const lang = extracted.language?.toLowerCase();
+    if (lang === "mermaid") {
       return (
         <MermaidBlock
           code={extracted.code}
@@ -272,6 +276,16 @@ function MarkdownPre({
               title: "Diagram",
             });
           }}
+          deltaFlash={active}
+        />
+      );
+    }
+    if (lang === "decision") {
+      return (
+        <DecisionBlock
+          code={extracted.code}
+          state={state}
+          commentMode={commentMode}
           deltaFlash={active}
         />
       );

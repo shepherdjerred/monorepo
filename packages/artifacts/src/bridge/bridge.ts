@@ -1,17 +1,19 @@
 /**
- * The in-frame half of the host/frame protocol. The server transpiles this
- * file and injects it into every HTML document it serves, so it runs inside
- * the sandboxed iframe with an opaque origin. It is a classic script, not a
- * module: no imports, no exports, no dependencies.
+ * The in-frame half of the host/frame protocol. The server bundles this file
+ * into a self-contained classic IIFE and injects it into every HTML document
+ * it serves, so it runs inside the sandboxed iframe with an opaque origin.
  *
  * Handshake: the frame posts `{ab:1,t:"hello"}` to the app origin on every
  * load; the host answers `{ab:1,t:"init",mode,scale}` and transfers a
  * `MessagePort`. Everything after that travels over the port, so the host
  * learns identity from the port, never from a payload.
  *
- * Frame to host: drawn, scroll, wheel, gesture, key, point, nav, error.
- * Host to frame: probe, scrollTo, mode.
+ * Frame to host: drawn, scroll, wheel, gesture, key, point, nav, error,
+ *                stateReady, stateSet, stateSubmit.
+ * Host to frame: probe, scrollTo, mode, state, stateAck.
  */
+import { createBridgeState } from "./bridge-state.ts";
+
 (function bridge(): void {
   if (Reflect.get(globalThis, "__ab") === 1) return;
   Reflect.set(globalThis, "__ab", 1);
@@ -54,6 +56,11 @@
     }
   }
 
+  const stateBridge = createBridgeState({
+    send,
+    isConnected: () => port !== null,
+  });
+
   function docSize(): { docW: number; docH: number } {
     const root = document.documentElement;
     // A script in the head can run before the body exists.
@@ -68,11 +75,11 @@
     send({ t: "drawn", ...docSize() });
   }
 
-  const frames = (): void => {
+  function frames(): void {
     requestAnimationFrame(() => {
       requestAnimationFrame(reportDrawn);
     });
-  };
+  }
 
   /** After web fonts, two frames, so the size is the settled one. */
   async function settle(): Promise<void> {
@@ -85,15 +92,19 @@
 
   /** After load as well, so images and scripts have drawn. */
   function whenDrawn(): void {
-    if (document.readyState === "complete") void settle();
-    else
+    if (document.readyState === "complete") {
+      stateBridge.hydrateAllForms();
+      void settle();
+    } else {
       window.addEventListener(
         "load",
         () => {
+          stateBridge.hydrateAllForms();
           void settle();
         },
         { once: true },
       );
+    }
   }
 
   function reportNav(): void {
@@ -177,7 +188,6 @@
             docX: x + window.scrollX,
             docY: y + window.scrollY,
           });
-
         break;
       }
       case "scrollTo": {
@@ -185,16 +195,20 @@
         const x = Number(field(data, "x"));
         const y = Number(field(data, "y"));
         if (Number.isFinite(x) && Number.isFinite(y)) window.scrollTo(x, y);
-
         break;
       }
       case "mode": {
         const rawMode = field(data, "mode");
         mode = rawMode === "host" ? "host" : "content";
         notifyMode(rawMode);
-
         break;
       }
+      case "state":
+        stateBridge.handleState(data);
+        break;
+      case "stateAck":
+        stateBridge.handleStateAck(data);
+        break;
       // No default
     }
   }
@@ -209,9 +223,12 @@
     globalThis.addEventListener("keydown", onKey);
     globalThis.addEventListener("error", onError);
     globalThis.addEventListener("hashchange", reportNav);
+    stateBridge.attachFormListeners();
     // A page that draws late (a viewer, a client-rendered app) can ask again.
     globalThis.addEventListener("ab:redraw", frames);
   }
+
+  stateBridge.installApi();
 
   window.addEventListener("message", (event: MessageEvent) => {
     if (event.source !== parent) return;
@@ -231,6 +248,7 @@
     port.start();
     start();
     reportNav();
+    stateBridge.hydrateAllForms();
     whenDrawn();
   });
 

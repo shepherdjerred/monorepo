@@ -56,20 +56,40 @@ each note what it bets on. If Jerred asks for a specific number, publish that
 number. When he picks one, stop branching and publish new versions of that one
 only. See [concepts](references/concepts.md).
 
-## Sandbox rules for HTML
+## Sandbox rules and persisted state for HTML
 
 Published pages run in an opaque-origin sandbox: relative URLs only (no leading
-`/`), hash routing only, no storage, cookies, or service workers, dialogs do
-nothing, and the only network is the artifact's own files. Bundle assets or use
-the allowed CDNs. Run `toolkit artifacts guide sandbox` before publishing a page
-that uses scripts, fonts, routing, or `fetch`.
+`/`), hash routing only, no `localStorage`, cookies, or service workers, dialogs
+do nothing, and the only network is the artifact's own files. Bundle assets or
+use the allowed CDNs.
+
+To persist reviewer inputs across reloads and new versions:
+
+- **Zero-JS HTML forms:** add `data-artifacts-state` to any `<form>` (optional
+  `data-artifacts-summary="..."`); named inputs auto-hydrate, autosave debounced
+  patches to PostgreSQL (`64 KiB` cap), and submit through a host confirmation
+  dialog that wakes `toolkit artifacts wait`.
+- **JS bridge API:** `window.artifacts.state` (`get`, `set`, `patch`,
+  `onChange`, `submit`).
+- **Markdown decision blocks:** author a fenced ```` ```decision ```` block
+  (YAML or JSON `title`, `description`, `fields`) inside any Markdown artifact.
+- **Read state from CLI:** `toolkit artifacts state <artifactId> [--json]`.
+
+Run `toolkit artifacts guide sandbox` before publishing a page that uses
+scripts, fonts, routing, or `fetch`.
 
 ## Recipes
 
-- Markdown plan or doc: publish the `.md` file; fenced ```` ```mermaid ```` blocks render inline.
+- Markdown plan, RFC, postmortem, or report: publish the `.md` file — it typesets
+  in formal editorial serif with GitHub/directive admonitions, Shiki code
+  highlighting, KaTeX math, zoomable inline ```` ```mermaid ```` blocks, and
+  interactive ```` ```decision ```` blocks. Never wrap text plans in dark-mode
+  HTML card grids.
 - Typst plan: `typst compile plan.typ plan.pdf`, view it, then publish the PDF.
 - HTML concepts: 3–5 self-contained files or built directories on one board.
-- Diagram: publish the Mermaid source (`flow.mmd`); the service renders it.
+- Diagram: publish the Mermaid source (`flow.mmd`); the service renders it with
+  editorial styling and zoom/pan controls.
+- Source/config file: publish directly (`<= 1 MiB` renders syntax-highlighted).
 - Terminal demo: record with `asciinema rec`, publish the `.cast`.
 - Video or image: publish the file; videos seek, so no transcoding is needed.
 - Plain file or folder for Jerred: `toolkit share private <path>` and give the URL.

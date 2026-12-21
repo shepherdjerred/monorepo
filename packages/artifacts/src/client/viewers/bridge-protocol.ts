@@ -28,6 +28,7 @@
  */
 import { z } from "zod";
 import type { Anchor } from "@shepherdjerred/artifacts/contract";
+import { StateObjectSchema, type StateObject } from "#shared/state.ts";
 import { clampUnit } from "#client/lib/geometry.ts";
 
 export const BRIDGE_VERSION = 1;
@@ -97,6 +98,21 @@ export const FrameMessageSchema = z.discriminatedUnion("t", [
     t: z.literal("nav"),
     path: z.string().max(MAX_TEXT),
   }),
+  z.strictObject({
+    ab: version,
+    t: z.literal("stateReady"),
+  }),
+  z.strictObject({
+    ab: version,
+    t: z.literal("stateSet"),
+    mode: z.enum(["replace", "patch"]).default("patch"),
+    data: StateObjectSchema,
+  }),
+  z.strictObject({
+    ab: version,
+    t: z.literal("stateSubmit"),
+    summary: z.string().max(MAX_TEXT).optional(),
+  }),
 ]);
 export type FrameMessage = z.infer<typeof FrameMessageSchema>;
 
@@ -106,7 +122,13 @@ export const HelloSchema = z.strictObject({
 });
 
 /** Every message type the host sends over the port; the bridge handles exactly these. */
-export const HOST_MESSAGE_TYPES = ["probe", "scrollTo", "mode"] as const;
+export const HOST_MESSAGE_TYPES = [
+  "probe",
+  "scrollTo",
+  "mode",
+  "state",
+  "stateAck",
+] as const;
 
 export type HostMessage =
   | {
@@ -128,6 +150,20 @@ export type HostMessage =
       readonly t: "scrollBy";
       readonly dx: number;
       readonly dy: number;
+    }
+  | {
+      readonly ab: 1;
+      readonly t: "state";
+      readonly data: StateObject;
+      readonly revision: number;
+      readonly submittedRev: number | null;
+    }
+  | {
+      readonly ab: 1;
+      readonly t: "stateAck";
+      readonly ok: boolean;
+      readonly revision: number | null;
+      readonly error?: string;
     };
 
 export type FrameMode = "node" | "focus" | "inert";
@@ -171,6 +207,9 @@ export function createRateLimiter(
 
 /** Defaults: scroll and wheel arrive at display rate, so allow 90 per second. */
 export const BRIDGE_RATE = { perSecond: 90, burst: 120 } as const;
+
+/** Tighter write rate limit for state mutations sent from an active frame. */
+export const STATE_WRITE_RATE = { perSecond: 4, burst: 8 } as const;
 
 export type BridgeHandlers = {
   readonly onMessage: (message: FrameMessage) => void;

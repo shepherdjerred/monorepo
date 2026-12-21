@@ -223,6 +223,7 @@ export function MarkdownViewer({
   version,
   mode,
   review,
+  state = null,
   adapterRef,
   onViewChange,
   onOpenDiff,
@@ -284,9 +285,10 @@ export function MarkdownViewer({
       onViewChange,
       ranges: delta.flash?.ranges ?? [],
       commentMode,
+      state,
       onOpenLightbox: setLightbox,
     }),
-    [documentUrl, prefix, onViewChange, delta.flash, commentMode],
+    [documentUrl, prefix, onViewChange, delta.flash, commentMode, state],
   );
 
   if (documentUrl === null || prefix === null)

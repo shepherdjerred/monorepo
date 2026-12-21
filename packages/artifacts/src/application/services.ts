@@ -3,6 +3,7 @@ import { createBoards } from "./boards.ts";
 import { createFeedback } from "./feedback.ts";
 import { createInbox } from "./inbox.ts";
 import { createMaintenance } from "./maintenance.ts";
+import { createState } from "./state.ts";
 import { createThreads } from "./threads.ts";
 import type { Deps } from "./types.ts";
 import { createUploads } from "./uploads.ts";
@@ -18,6 +19,7 @@ export function createServices(deps: Deps) {
     deps,
     boards: createBoards(deps),
     artifacts: createArtifacts(deps),
+    state: createState(deps),
     threads: createThreads(deps),
     feedback: createFeedback(deps),
     uploads: createUploads(deps),

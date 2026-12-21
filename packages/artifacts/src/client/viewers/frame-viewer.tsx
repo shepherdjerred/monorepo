@@ -22,11 +22,17 @@ import {
 import { nextDocState } from "./doc-state.ts";
 import {
   createBridgeHost,
+  createRateLimiter,
   docAnchorFromPoint,
+  STATE_WRITE_RATE,
   type BridgeHost,
   type FrameMessage,
   type FrameMode,
 } from "./bridge-protocol.ts";
+import {
+  dispatchFrameStateMessage,
+  sendStateSnapshot,
+} from "./frame/frame-bridge-state.ts";
 import {
   contentFileUrl,
   type AnchorAdapter,
@@ -160,6 +166,7 @@ export function FrameViewer({
   active,
   onActiveChange,
   review,
+  state,
   adapterRef,
   onViewChange,
   onHostInput,
@@ -174,9 +181,15 @@ export function FrameViewer({
     new Map<number, (point: Extract<FrameMessage, { t: "point" }>) => void>(),
   );
   const probeId = useRef(0);
-  // A ref, so a new callback from the canvas never rebuilds the bridge.
+  // Refs keep callbacks and state fresh without rebuilding the bridge.
   const hostInput = useRef(onHostInput);
   hostInput.current = onHostInput;
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const modePropRef = useRef(mode);
+  modePropRef.current = mode;
 
   const size = presetSize(preset, version.viewport, container);
   const scale = frameScale(
@@ -201,7 +214,12 @@ export function FrameViewer({
   useEffect(() => {
     const frame = frameRef.current;
     if (frame === null) return;
+    let writeLimiter = createRateLimiter(STATE_WRITE_RATE);
     const host = createBridgeHost(frame, () => modeRef.current, {
+      onConnected() {
+        writeLimiter = createRateLimiter(STATE_WRITE_RATE);
+        sendStateSnapshot(bridgeRef.current, stateRef.current);
+      },
       onMessage(message) {
         const next = nextDocState(docRef.current, message, {
           entryPath: version.entryPath,
@@ -233,6 +251,18 @@ export function FrameViewer({
           case "gesture":
             forwardHostInput(frameRef.current, hostInput.current, message);
             break;
+          case "stateReady":
+          case "stateSet":
+          case "stateSubmit":
+            dispatchFrameStateMessage({
+              message,
+              host,
+              mode: modePropRef.current,
+              active: activeRef.current,
+              bridge: stateRef.current,
+              writeLimiter,
+            });
+            break;
           case "drawn":
           case "scroll":
           case "nav":
@@ -257,6 +287,25 @@ export function FrameViewer({
     prefixPathname,
     onViewChange,
   ]);
+
+  const stateData = state?.data;
+  const stateRevision = state?.revision;
+  const stateSubmittedRev = state?.submittedRev;
+  useEffect(() => {
+    if (
+      stateData === undefined ||
+      stateRevision === undefined ||
+      stateSubmittedRev === undefined
+    )
+      return;
+    bridgeRef.current?.send({
+      ab: 1,
+      t: "state",
+      data: stateData,
+      revision: stateRevision,
+      submittedRev: stateSubmittedRev,
+    });
+  }, [stateData, stateRevision, stateSubmittedRev]);
 
   useEffect(() => {
     bridgeRef.current?.send({ ab: 1, t: "mode", mode: frameMode });
