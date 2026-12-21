@@ -37,7 +37,7 @@ import {
 } from "../../lib/ci/ci-env-generated.ts";
 import { CHECKED_STEP_GRAPHS } from "../../lib/ci/generated-steps.ts";
 import {
-  declaredSecretItems,
+  ciDeclaredSecretItems,
   parseVaultSnapshot,
   validateGrantCatalog,
   type VaultSnapshot,
@@ -461,12 +461,12 @@ async function main(): Promise<void> {
     generated.push(
       ...GeneratedStepsSchema.parse(JSON.parse(await generatedStepsJson(args))),
     );
+  const declaredItems = ciDeclaredSecretItems(declarations);
   const errors = validateGrantCatalog({
     grants: generated.flatMap((step) => step.secrets ?? []),
     snapshot,
-    declarationSource: declarations,
+    declared: declaredItems,
   });
-  const declaredItems = declaredSecretItems(declarations);
   const explicitSecrets = new Map<string, SecretFields>();
   for (const [secretName, itemId] of declaredItems) {
     const fields = secretFields(snapshot, itemId);
