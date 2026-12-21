@@ -69,7 +69,7 @@ function PostToDiscordDialog(props: {
             <option value="">
               {props.loadingChannels
                 ? "Loading channels…"
-                : "No postable channels"}
+                : "No available channels"}
             </option>
           ) : (
             props.channels.map((channel) => (

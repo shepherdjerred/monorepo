@@ -3,6 +3,8 @@ import {
   CreationIntentKindSchema,
   DiscordGuildIdSchema,
   type CreationIntentKind,
+  type CreationIntentOverrides,
+  type DiscordChannelId,
   type ExploreTraceEntry,
 } from "@scout-for-lol/data";
 import type { ScoutAnalyticsEvent } from "#src/lib/analytics-events.ts";
@@ -265,4 +267,86 @@ export function creationConfirmedEvent(
   entity: CreationIntentKind,
 ): ScoutAnalyticsEvent {
   return CREATION_CONFIRMED_EVENT[entity];
+}
+
+export type ExploreScheduleOption = {
+  readonly value: string;
+  readonly label: string;
+};
+
+const EXPLORE_SCHEDULE_PRESETS: readonly ExploreScheduleOption[] = [
+  { value: "0 9 * * *", label: "Daily at 9:00 AM" },
+  { value: "0 12 * * *", label: "Daily at 12:00 PM" },
+  { value: "0 0 * * *", label: "Daily at midnight" },
+  { value: "0 9 * * 1", label: "Weekly · Mondays at 9:00 AM" },
+  { value: "0 9 * * 0", label: "Weekly · Sundays at 9:00 AM" },
+  { value: "0 9 * * 5", label: "Weekly · Fridays at 9:00 AM" },
+  { value: "0 18 * * 5", label: "Weekly · Fridays at 6:00 PM" },
+  { value: "0 0 * * 1", label: "Weekly · Mondays at midnight" },
+  { value: "0 0 * * 0", label: "Weekly · Sundays at midnight" },
+  { value: "0 9 1 * *", label: "Monthly · 1st at 9:00 AM" },
+  { value: "0 0 1 * *", label: "Monthly · 1st at midnight" },
+];
+
+export function scheduleOptionsFor(
+  currentCron: string,
+): readonly ExploreScheduleOption[] {
+  const trimmed = currentCron.trim();
+  if (
+    trimmed.length === 0 ||
+    EXPLORE_SCHEDULE_PRESETS.some((option) => option.value === trimmed)
+  ) {
+    return EXPLORE_SCHEDULE_PRESETS;
+  }
+  return [
+    { value: trimmed, label: "Custom schedule" },
+    ...EXPLORE_SCHEDULE_PRESETS,
+  ];
+}
+
+export type EditableIntentDefaults = {
+  readonly title?: string;
+  readonly channelId?: DiscordChannelId;
+  readonly cronExpression?: string;
+  readonly scheduleTimezone?: string;
+  readonly includeAllTrackedPlayers?: boolean;
+};
+
+export function computeIntentOverrides(
+  initial: EditableIntentDefaults | undefined,
+  draft: Partial<EditableIntentDefaults>,
+): CreationIntentOverrides | undefined {
+  if (initial === undefined) return undefined;
+  const overrides: CreationIntentOverrides = {};
+  if (
+    draft.title !== undefined &&
+    draft.title.trim().length > 0 &&
+    draft.title.trim() !== initial.title
+  ) {
+    overrides.title = draft.title.trim();
+  }
+  if (draft.channelId !== undefined && draft.channelId !== initial.channelId) {
+    overrides.channelId = draft.channelId;
+  }
+  if (
+    draft.cronExpression !== undefined &&
+    draft.cronExpression.trim().length > 0 &&
+    draft.cronExpression.trim() !== initial.cronExpression
+  ) {
+    overrides.cronExpression = draft.cronExpression.trim();
+  }
+  if (
+    draft.scheduleTimezone !== undefined &&
+    draft.scheduleTimezone.trim().length > 0 &&
+    draft.scheduleTimezone.trim() !== initial.scheduleTimezone
+  ) {
+    overrides.scheduleTimezone = draft.scheduleTimezone.trim();
+  }
+  if (
+    draft.includeAllTrackedPlayers !== undefined &&
+    draft.includeAllTrackedPlayers !== initial.includeAllTrackedPlayers
+  ) {
+    overrides.includeAllTrackedPlayers = draft.includeAllTrackedPlayers;
+  }
+  return Object.keys(overrides).length === 0 ? undefined : overrides;
 }

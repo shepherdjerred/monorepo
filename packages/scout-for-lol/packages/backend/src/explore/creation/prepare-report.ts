@@ -1,4 +1,5 @@
 import { P, type CreationIntentPayload } from "@scout-for-lol/data";
+import { CronPresets } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
 import { compileScoutQl } from "@scout-for-lol/data/model/scoutql/parse/compile.ts";
 import {
   creationRefusal,
@@ -16,6 +17,28 @@ import {
   PrepareReportToolInputSchema,
   type CreationPrepareResult,
 } from "#src/explore/creation/schemas.ts";
+
+const FRIENDLY_SCHEDULE_LABELS: Readonly<Record<string, string>> = {
+  "0 9 * * *": "daily at 9:00 AM",
+  "0 12 * * *": "daily at 12:00 PM",
+  "0 0 * * *": "daily at midnight",
+  "0 9 * * 1": "every Monday at 9:00 AM",
+  "0 9 * * 0": "every Sunday at 9:00 AM",
+  "0 9 * * 5": "every Friday at 9:00 AM",
+  "0 18 * * 5": "every Friday at 6:00 PM",
+  "0 9 1 * *": "monthly on the 1st at 9:00 AM",
+};
+
+function describeSchedule(cronExpression: string): string {
+  const friendly = FRIENDLY_SCHEDULE_LABELS[cronExpression.trim()];
+  if (friendly !== undefined) return friendly;
+  const preset = CronPresets.find(
+    (entry) => entry.value === cronExpression.trim(),
+  );
+  return preset === undefined
+    ? "on its configured schedule"
+    : preset.label.toLowerCase();
+}
 
 /**
  * Prepare a scheduled report for a human to confirm.
@@ -65,6 +88,6 @@ export async function prepareReportCreation(
   return await mintCreationIntent(context, {
     payload,
     guildId: parsed.guildId,
-    summary: `Report "${parsed.title}" in ${lookup.guild.name}, posting to #${await postableChannelName(context, parsed.guildId, parsed.channelId)} on cron ${parsed.cronExpression} (${parsed.scheduleTimezone}), ${parsed.isEnabled ? "enabled" : "disabled"}.`,
+    summary: `Report "${parsed.title}" in ${lookup.guild.name}, posting to #${await postableChannelName(context, parsed.guildId, parsed.channelId)} ${describeSchedule(parsed.cronExpression)} (${parsed.scheduleTimezone}), ${parsed.isEnabled ? "enabled" : "disabled"}.`,
   });
 }

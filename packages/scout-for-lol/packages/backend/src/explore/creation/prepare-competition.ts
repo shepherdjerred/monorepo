@@ -136,8 +136,25 @@ export async function prepareCompetitionCreation(
   return await mintCreationIntent(context, {
     payload,
     guildId: parsed.guildId,
-    summary: `${write.visibility === "SERVER_WIDE" ? "Server-wide" : "Invite-only"} competition "${write.title}" in ${lookup.guild.name}, scored by ${write.criteria.type}, posting to #${await postableChannelName(context, parsed.guildId, parsed.channelId)}, ${describeWindow(dates)}${rosterNote}.`,
+    summary: `${write.visibility === "SERVER_WIDE" ? "Server-wide" : "Invite-only"} competition "${write.title}" in ${lookup.guild.name}, scored by ${describeCriteria(write.criteria.type)}, posting to #${await postableChannelName(context, parsed.guildId, parsed.channelId)}, ${describeWindow(dates)}${rosterNote}.`,
   });
+}
+
+function describeCriteria(type: CompetitionWrite["criteria"]["type"]): string {
+  switch (type) {
+    case "MOST_GAMES_PLAYED":
+      return "most games played";
+    case "MOST_WINS_PLAYER":
+      return "most wins";
+    case "MOST_WINS_CHAMPION":
+      return "most wins on a champion";
+    case "HIGHEST_WIN_RATE":
+      return "highest win rate";
+    case "HIGHEST_RANK":
+      return "highest rank";
+    case "MOST_RANK_CLIMB":
+      return "most rank climb";
+  }
 }
 
 function describeWindow(
@@ -145,5 +162,5 @@ function describeWindow(
 ): string {
   return dates.type === "SEASON"
     ? `following season ${dates.seasonId}`
-    : `running ${dates.startDate.toISOString()} to ${dates.endDate.toISOString()}`;
+    : `running ${dates.startDate.toISOString().slice(0, 10)} to ${dates.endDate.toISOString().slice(0, 10)}`;
 }

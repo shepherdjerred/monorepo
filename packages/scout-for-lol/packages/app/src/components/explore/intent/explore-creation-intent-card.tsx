@@ -1,11 +1,7 @@
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import type {
-  CreationIntentKind,
-  CreationIntentOverrides,
-  DiscordChannelId,
-} from "@scout-for-lol/data";
+import type { CreationIntentKind, DiscordChannelId } from "@scout-for-lol/data";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import {
   ConfirmationOutcomeMessage,
@@ -14,12 +10,15 @@ import {
 import { useNow } from "#src/hooks/use-now.ts";
 import { track } from "#src/lib/analytics.ts";
 import {
+  computeIntentOverrides,
   confirmationCardState,
   creationCardHeading,
   creationCardNote,
   creationConfirmedEvent,
   createdEntityLink,
+  scheduleOptionsFor,
   type CreationIntentCardData,
+  type EditableIntentDefaults,
 } from "#src/lib/explore/explore-intent-cards.ts";
 import {
   classifyCreationIntentConfirmation,
@@ -37,14 +36,6 @@ import { useTRPC } from "#src/lib/query/trpc.ts";
  * CSRF-protected mutation that merges those edits and re-runs the whole
  * authorization and channel-ownership decision server-side.
  */
-
-export type EditableIntentDefaults = {
-  readonly title?: string;
-  readonly channelId?: DiscordChannelId;
-  readonly cronExpression?: string;
-  readonly scheduleTimezone?: string;
-  readonly includeAllTrackedPlayers?: boolean;
-};
 
 export type EditableChannelOption = {
   readonly id: DiscordChannelId;
@@ -73,19 +64,24 @@ function ScheduleOverrideFields(props: {
       {props.cronExpression !== undefined && (
         <label
           className="flex flex-col gap-1"
-          htmlFor={`${props.idPrefix}-cron`}
+          htmlFor={`${props.idPrefix}-schedule`}
         >
-          <span className="font-medium text-scout-subtle">Schedule (cron)</span>
-          <input
-            id={`${props.idPrefix}-cron`}
-            type="text"
+          <span className="font-medium text-scout-subtle">Schedule</span>
+          <select
+            id={`${props.idPrefix}-schedule`}
             disabled={props.disabled}
             value={props.cronExpression}
             onChange={(event) => {
               props.onChange({ cronExpression: event.target.value });
             }}
-            className="h-8 rounded-md border border-scout-border bg-scout-surface px-2 font-mono text-xs text-scout-ink focus:border-scout-primary focus:outline-none"
-          />
+            className="h-8 rounded-md border border-scout-border bg-scout-surface px-2 text-xs text-scout-ink focus:border-scout-primary focus:outline-none"
+          >
+            {scheduleOptionsFor(props.cronExpression).map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </label>
       )}
       {props.scheduleTimezone !== undefined && (
@@ -337,45 +333,6 @@ function createdListPathKey(
     case "competition":
       return trpc.competition.list.pathKey();
   }
-}
-
-function computeIntentOverrides(
-  initial: EditableIntentDefaults | undefined,
-  draft: Partial<EditableIntentDefaults>,
-): CreationIntentOverrides | undefined {
-  if (initial === undefined) return undefined;
-  const overrides: CreationIntentOverrides = {};
-  if (
-    draft.title !== undefined &&
-    draft.title.trim().length > 0 &&
-    draft.title.trim() !== initial.title
-  ) {
-    overrides.title = draft.title.trim();
-  }
-  if (draft.channelId !== undefined && draft.channelId !== initial.channelId) {
-    overrides.channelId = draft.channelId;
-  }
-  if (
-    draft.cronExpression !== undefined &&
-    draft.cronExpression.trim().length > 0 &&
-    draft.cronExpression.trim() !== initial.cronExpression
-  ) {
-    overrides.cronExpression = draft.cronExpression.trim();
-  }
-  if (
-    draft.scheduleTimezone !== undefined &&
-    draft.scheduleTimezone.trim().length > 0 &&
-    draft.scheduleTimezone.trim() !== initial.scheduleTimezone
-  ) {
-    overrides.scheduleTimezone = draft.scheduleTimezone.trim();
-  }
-  if (
-    draft.includeAllTrackedPlayers !== undefined &&
-    draft.includeAllTrackedPlayers !== initial.includeAllTrackedPlayers
-  ) {
-    overrides.includeAllTrackedPlayers = draft.includeAllTrackedPlayers;
-  }
-  return Object.keys(overrides).length === 0 ? undefined : overrides;
 }
 
 /** How often a still-pending card checks whether it was confirmed elsewhere. */

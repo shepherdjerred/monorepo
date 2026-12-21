@@ -271,6 +271,30 @@ describe("CreationConfirmationView", () => {
       </MemoryRouter>,
     );
     expect(settledComp).not.toContain('aria-label="Adjust before confirming"');
+
+    const pendingReport = renderToStaticMarkup(
+      <MemoryRouter>
+        <CreationConfirmationView
+          intent={creationIntent("report")}
+          outcome={null}
+          expiresInMs={9 * 60 * 1000}
+          expired={false}
+          confirming={false}
+          errorMessage={null}
+          editable={{
+            title: "Weekly Server Recap",
+            channelId: channelA,
+            cronExpression: "0 9 * * 1",
+            scheduleTimezone: "America/Los_Angeles",
+          }}
+          channels={[{ id: channelA, name: "general" }]}
+          onEdit={() => null}
+          onConfirm={() => null}
+        />
+      </MemoryRouter>,
+    );
+    expect(pendingReport).toContain("Weekly · Mondays at 9:00 AM");
+    expect(pendingReport).not.toContain("Schedule (cron)");
   });
 
   test("disables the button while the confirmation is in flight", () => {
