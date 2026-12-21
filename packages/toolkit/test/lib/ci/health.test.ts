@@ -119,3 +119,58 @@ test.each([
     }
   },
 );
+
+test("PR health is HEALTHY without a standalone PR Woodpecker pipeline when ruleset only requires pre-queue checks", () => {
+  const input = evidence();
+  if (input.snapshot === undefined) throw new Error("Missing snapshot fixture");
+  input.snapshot.pipeline = null;
+  input.snapshot.pipelineUrl = null;
+  input.snapshot.rules.checks = [
+    { name: "ci/merge-conflict", appId: null },
+    { name: "ci/code-review", appId: null },
+  ];
+  input.snapshot.checks = [
+    { name: "ci/merge-conflict", state: "pass", url: null, appId: null },
+    { name: "ci/code-review", state: "pass", url: null, appId: null },
+  ];
+  const report = buildPrHealthReport({
+    ...input,
+    ciPipeline: null,
+    githubChecks: [
+      { name: "ci/merge-conflict", state: "SUCCESS", bucket: "pass" },
+      { name: "ci/code-review", state: "SUCCESS", bucket: "pass" },
+    ],
+  });
+  expect(report.overallStatus).toBe("HEALTHY");
+  const ciStatus = report.checks.find((check) => check.name === "CI Status");
+  expect(ciStatus?.status).toBe("HEALTHY");
+  expect(ciStatus?.details).toContain(
+    "No standalone PR Woodpecker pipeline required; full CI runs in Merge Train.",
+  );
+  const readiness = report.checks.find(
+    (check) => check.name === "Merge Readiness",
+  );
+  expect(readiness?.status).toBe("HEALTHY");
+  expect(readiness?.details).toContain(
+    "Pre-queue checks passed; submit with toolkit pr land to verify and merge via Merge Train.",
+  );
+
+  input.snapshot.checks[1] = {
+    name: "ci/code-review",
+    state: "pending",
+    url: null,
+    appId: null,
+  };
+  const pending = buildPrHealthReport({
+    ...input,
+    ciPipeline: null,
+    githubChecks: [
+      { name: "ci/merge-conflict", state: "SUCCESS", bucket: "pass" },
+      { name: "ci/code-review", state: "PENDING", bucket: "pending" },
+    ],
+  });
+  expect(pending.overallStatus).toBe("PENDING");
+  expect(
+    pending.checks.find((check) => check.name === "CI Status")?.status,
+  ).toBe("PENDING");
+});

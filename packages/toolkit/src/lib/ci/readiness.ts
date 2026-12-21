@@ -244,12 +244,21 @@ function failuresFor(
   return [...new Set(failures)];
 }
 
+export function requiresPrWoodpecker(snapshot: Snapshot): boolean {
+  return snapshot.rules.checks.some((check) =>
+    check.name.startsWith("ci/woodpecker/pr/"),
+  );
+}
+
 function pendingResults(
   snapshot: Snapshot,
   until: "first-failure" | "settled",
 ): boolean {
-  const state = pipelineState(snapshot.pipeline);
   const pipeline = snapshot.pipeline;
+  const pipelinePending =
+    pipeline !== null || requiresPrWoodpecker(snapshot)
+      ? pipelineState(pipeline) === "pending"
+      : false;
   const unfinished =
     pipeline !== null &&
     pipeline.workflows.some(
@@ -258,7 +267,7 @@ function pendingResults(
     pipeline.workflows.find((workflow) => workflow.name === "ci-complete")
       ?.state !== "success";
   return (
-    state === "pending" ||
+    pipelinePending ||
     (until === "settled" && unfinished) ||
     requiredChecks(snapshot).some((check) => check.state === "pending")
   );
@@ -282,6 +291,29 @@ function redMainVerdict(policy: MainPolicy): Verdict {
       };
 }
 
+function waitingForMergeMetadata(snapshot: Snapshot): boolean {
+  return (
+    snapshot.pr.mergeable === null ||
+    snapshot.pr.mergeable_state === "unknown" ||
+    (snapshot.pr.mergeable_state === "blocked" &&
+      snapshot.rules.restrictsUpdates !== true)
+  );
+}
+
+function readyVerdict(snapshot: Snapshot): Verdict {
+  const trainFirstReady =
+    !requiresPrWoodpecker(snapshot) && snapshot.pipeline === null;
+  return {
+    outcome: "ready",
+    reasons: [
+      trainFirstReady
+        ? "Pre-queue checks passed; submit with toolkit pr land to verify and merge via Merge Train."
+        : "Blocking checks passed; no human review or merge conflicts remain.",
+    ],
+    commands: [],
+  };
+}
+
 export function evaluateReadiness(
   snapshot: Snapshot,
   expectedHead: string,
@@ -298,13 +330,7 @@ export function evaluateReadiness(
       reasons: failures,
       commands: [`toolkit ci explain ${String(snapshot.pr.number)}`],
     };
-  if (
-    pending ||
-    snapshot.pr.mergeable === null ||
-    snapshot.pr.mergeable_state === "unknown" ||
-    (snapshot.pr.mergeable_state === "blocked" &&
-      snapshot.rules.restrictsUpdates !== true)
-  )
+  if (pending || waitingForMergeMetadata(snapshot))
     return {
       outcome: "waiting",
       reasons: [
@@ -312,13 +338,8 @@ export function evaluateReadiness(
       ],
       commands: ["toolkit ci load"],
     };
-  return mainPolicy !== "ignore" && snapshot.main.state === "red"
-    ? redMainVerdict(mainPolicy)
-    : {
-        outcome: "ready",
-        reasons: [
-          "Blocking checks passed; no human review or merge conflicts remain.",
-        ],
-        commands: [],
-      };
+  if (mainPolicy !== "ignore" && snapshot.main.state === "red") {
+    return redMainVerdict(mainPolicy);
+  }
+  return readyVerdict(snapshot);
 }

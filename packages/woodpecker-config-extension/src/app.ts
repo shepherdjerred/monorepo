@@ -12,7 +12,7 @@ import { resolveCiImages, type ImageFetcher } from "#src/images.ts";
 import type { changedFilesSince } from "#src/github-compare.ts";
 import type { StackSelection } from "#src/github-stack.ts";
 import type { MergeTrainSelection } from "#src/merge-train.ts";
-import { isPrVerificationEvent } from "#src/pr-event.ts";
+import { isDraftPrEvent, isPrVerificationEvent } from "#src/pr-event.ts";
 import { limitedPrSteps } from "#src/pipeline/draft.ts";
 import { maintenanceMode } from "#src/pipeline/maintenance.ts";
 import type { SuccessfulWorkflowPipeline } from "#src/woodpecker-api.ts";
@@ -42,6 +42,8 @@ export type AppOptions = {
   readonly maintenanceEnabled?: (manual: boolean) => Promise<boolean>;
   /** Admits the owner's manual `CI_EXTENDED_REQUEST` pipeline; off by default. */
   readonly extendedVerifyEnabled?: () => Promise<boolean>;
+  /** Skips heavy per-PR verification for trusted ready PRs when Merge-Train-First is enabled. */
+  readonly mergeTrainFirstEnabled?: () => Promise<boolean>;
   readonly sourceCacheEnabled?: (branch: string) => Promise<boolean>;
   readonly performanceOptions?: (branch: string) => Promise<PerformanceOptions>;
   readonly trustedGateImage?: string;
@@ -171,12 +173,31 @@ async function extendedVerifyResponse(
   });
 }
 
+async function shouldSkipMergeTrainFirstPr(
+  pipeline: Pipeline,
+  access: {
+    readonly credentialless: boolean;
+    readonly mergeTrain?: MergeTrainSelection | undefined;
+  },
+  mergeTrainFirstEnabled: () => Promise<boolean>,
+): Promise<boolean> {
+  return (
+    isPrVerificationEvent(pipeline) &&
+    !isDraftPrEvent(pipeline) &&
+    !access.credentialless &&
+    access.mergeTrain === undefined &&
+    pipeline.variables["CI_FULL_PR_VERIFY"] !== "1" &&
+    (await mergeTrainFirstEnabled())
+  );
+}
+
 async function handleCiConfig(
   context: Context,
   options: AppOptions,
   gates: {
     maintenanceEnabled: (manual: boolean) => Promise<boolean>;
     extendedVerifyEnabled: () => Promise<boolean>;
+    mergeTrainFirstEnabled: () => Promise<boolean>;
     publishDelivery: (branch: string) => Promise<boolean>;
   },
 ) {
@@ -236,6 +257,16 @@ async function handleCiConfig(
     });
   }
   if (!isWorkEvent(selectionContext)) return context.json({ configs: [] });
+  if (
+    await shouldSkipMergeTrainFirstPr(
+      pipeline,
+      access,
+      gates.mergeTrainFirstEnabled,
+    )
+  ) {
+    await cleanupSupersededPr(options.cancelSupersededPr, repo.id, pipeline);
+    return context.json({ configs: [] });
+  }
 
   const images = await resolveCiImages(pipeline.commit, options.imageFetcher);
   const emit = await pipelineEmitter(
@@ -298,6 +329,8 @@ export function createApp(options: AppOptions): Hono {
       options.maintenanceEnabled ?? (() => Promise.resolve(false)),
     extendedVerifyEnabled:
       options.extendedVerifyEnabled ?? (() => Promise.resolve(false)),
+    mergeTrainFirstEnabled:
+      options.mergeTrainFirstEnabled ?? (() => Promise.resolve(false)),
     publishDelivery:
       options.deliveryPublicationEnabled ?? (() => Promise.resolve(false)),
   };

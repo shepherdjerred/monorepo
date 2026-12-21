@@ -10,10 +10,8 @@ const positive = MergePositiveIntSchema;
 const reason = MergeReasonSchema;
 const providerId = MergeProviderIdSchema;
 const requestId = MergeRequestIdSchema;
-const incidentId = z
-  .string()
-  .regex(/^INC-[1-9]\d{0,15}$/u)
-  .optional();
+export const MergeIncidentIdSchema = z.string().regex(/^INC-[1-9]\d{0,15}$/u);
+const incidentId = MergeIncidentIdSchema.optional();
 
 export const MergeIdSchema = z.string().regex(/^MB-[1-9]\d{0,15}$/u);
 const trainId = z
@@ -178,6 +176,7 @@ export const MergeWorkSchema = z.strictObject({
   ...batch,
   kind: z.enum(["prepare", "dispatch", "reconcile"]),
   trainMode: z.boolean().optional(),
+  trainFirst: z.boolean().optional(),
   landedCommits: z.array(sha).min(1).max(15).optional(),
   landedAt: z.iso.datetime().optional(),
   recovery: z

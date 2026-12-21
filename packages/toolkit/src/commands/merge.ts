@@ -86,7 +86,11 @@ function validateOperation(
       values.incident !== undefined
     )
       throw new MergeUsageError("Submission options require submit");
-    if (command !== "list" && !MergeIdSchema.safeParse(target).success)
+    if (
+      command !== "list" &&
+      command !== "trains" &&
+      !MergeIdSchema.safeParse(target).success
+    )
       throw new MergeUsageError("Expected a batch ID such as MB-123");
   }
   if (

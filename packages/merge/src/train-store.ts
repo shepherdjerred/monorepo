@@ -1,5 +1,4 @@
 import { Temporal } from "@js-temporal/polyfill";
-import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
 import {
   MergeTrainStatusSchema,
   MergeTrainWorkSchema,
@@ -12,8 +11,10 @@ import {
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import type { SQL } from "bun";
 import { z } from "zod";
-import { fromRow, load } from "./read.ts";
+import type { CheckIncident } from "./batch-ops.ts";
+import { load } from "./read.ts";
 import { MergeError } from "./scheduler.ts";
+import { markIncidentRevoked, maybeCoalesceTrain } from "./train-coalesce.ts";
 import {
   propagateTrainOutcome,
   type PersistBatchFn,
@@ -124,6 +125,7 @@ async function createTrainRecord(
     members: readonly MergeTrainMember[];
     parentTrainId: string | null;
     reason: string;
+    incidentId?: string | undefined;
   },
   persistBatch: PersistBatchFn,
 ): Promise<MergeTrainStatus> {
@@ -138,6 +140,9 @@ async function createTrainRecord(
       id,
       attempt: 1,
       revision: 0,
+      ...(params.incidentId === undefined
+        ? {}
+        : { incidentId: params.incidentId }),
       state: "assembling",
       baseSha: params.baseSha,
       branchName: null,
@@ -172,112 +177,56 @@ async function createTrainRecord(
   return created;
 }
 
-function shouldHoldCoalesce(
-  eligible: readonly MergeStatus[],
-  totalWaiting: number,
-  config: MergeTrainConfig,
-): boolean {
-  const first = eligible[0];
-  if (first === undefined) return true;
-  // Idle fast-path: a single fresh ready batch with no other waiting routine
-  // batches lands directly via single dispatch with 0s train overhead.
-  if (totalWaiting === 1 && eligible.length === 1 && first.state === "ready") {
-    return true;
-  }
-  const oldestMs = Temporal.Instant.from(first.updatedAt).epochMilliseconds;
-  const waitedSeconds =
-    (Temporal.Now.instant().epochMilliseconds - oldestMs) / 1000;
-  const singleStaleIdle =
-    totalWaiting === 1 &&
-    eligible.length === 1 &&
-    first.trainEligibleBaseSha !== undefined;
-  return (
-    !singleStaleIdle &&
-    eligible.length < config.maxBatchSize &&
-    waitedSeconds < config.coalesceWindowSeconds
-  );
-}
-
-async function maybeCoalesceTrain(
+async function revokeInvalidRecoveryTrain(
   sql: SQL,
-  config: MergeTrainConfig,
+  status: MergeTrainStatus,
+  active: CheckIncident,
   persistBatch: PersistBatchFn,
-): Promise<MergeTrainStatus | null> {
-  if (!config.enabled) return null;
-  const blockingStates = config.speculativeOverlap
-    ? [
-        "coalescing",
-        "assembling",
-        "verifying",
-        "ready",
-        "landing",
-        "reconciling",
-        "unknown",
-      ]
-    : [
-        "coalescing",
-        "assembling",
-        "verifying",
-        "ready",
-        "landing",
-        "reconciling",
-        "unknown",
-        "landed",
-      ];
-  const activeTrains = await sql<unknown[]>`
-    SELECT id FROM merge_trains WHERE state IN ${sql(blockingStates)} LIMIT 1`;
-  if (activeTrains.length > 0) return null;
-
-  const eligibleRows = await sql<unknown[]>`
-    SELECT * FROM merge_queue
-    WHERE incident IS NULL
-      AND snapshot->>'trainId' IS NULL
-      AND (
-        state = 'ready'
-        OR (state = 'queued' AND snapshot->>'trainEligibleBaseSha' IS NOT NULL)
-      )
-    ORDER BY position
-    LIMIT ${config.maxBatchSize}`;
-  if (eligibleRows.length === 0) return null;
-
-  const eligible = eligibleRows.map((row) => fromRow(row).status);
-  const [waitingCountRow] = await sql<unknown[]>`
-    SELECT count(*)::int AS cnt FROM merge_queue
-    WHERE incident IS NULL
-      AND snapshot->>'trainId' IS NULL
-      AND state IN ('queued', 'checking', 'ready')`;
-  const totalWaiting = z.object({ cnt: z.int() }).parse(waitingCountRow).cnt;
-  if (shouldHoldCoalesce(eligible, totalWaiting, config)) return null;
-  const baseSha =
-    eligible[0]?.trainEligibleBaseSha ?? eligible[0]?.prepared?.baseSha;
-  if (baseSha === undefined) return null;
-
-  const members: MergeTrainMember[] = eligible.map((batch) => ({
-    batchId: batch.id,
-    members: batch.members,
-    status: "included",
-    expectedTreeSha: null,
-    githubRequestId: null,
-    landedCommits: [],
-  }));
-  return createTrainRecord(
+): Promise<boolean> {
+  if (status.incidentId === undefined) return false;
+  const included = includedTrainMembers(status);
+  const firstPr = included[0]?.members[0]?.pr;
+  if (firstPr !== undefined && (await active(status.incidentId, firstPr))) {
+    return false;
+  }
+  const trainReason = "Incident authorization is no longer valid";
+  await persistTrain(
     sql,
     {
-      baseSha,
-      members,
-      parentTrainId: null,
-      reason: `Coalesced ${String(members.length)} batch(es) onto ${baseSha.slice(0, 10)}`,
+      ...status,
+      state: "cancelled",
+      reason: trainReason,
+      members: status.members.map((member) =>
+        member.status === "included"
+          ? { ...member, status: "needs_action", reason: trainReason }
+          : member,
+      ),
     },
-    persistBatch,
+    {
+      actor: worker,
+      event: "incident-closed",
+      branchCleaned: status.branchName === null,
+    },
   );
+  for (const member of included) {
+    const { status: batch } = await load(sql, member.batchId);
+    if (batch.terminal) continue;
+    await markIncidentRevoked(sql, batch, persistBatch);
+  }
+  return true;
 }
 
 export async function nextTrainWork(
   sql: SQL,
   config: MergeTrainConfig,
   persistBatch: PersistBatchFn,
+  active: CheckIncident,
 ): Promise<MergeTrainWork | null> {
-  await maybeCoalesceTrain(sql, config, persistBatch);
+  await maybeCoalesceTrain(sql, config, {
+    active,
+    persistBatch,
+    createTrain: createTrainRecord,
+  });
   const [row] = await sql<unknown[]>`
     SELECT snapshot, claimed, branch_cleaned FROM merge_trains
     WHERE available_at <= clock_timestamp() AND (
@@ -290,6 +239,14 @@ export async function nextTrainWork(
         AND NOT EXISTS (
           SELECT 1 FROM merge_trains WHERE state IN ('landing', 'reconciling', 'unknown')
         )
+        AND (
+          snapshot->>'incidentId' IS NOT NULL
+          OR NOT EXISTS (
+            SELECT 1 FROM merge_trains
+            WHERE snapshot->>'incidentId' IS NOT NULL
+              AND state IN ('coalescing', 'assembling', 'verifying', 'ready')
+          )
+        )
       )
       OR (
         state IN ('merged', 'bisected', 'failed', 'cancelled')
@@ -299,6 +256,7 @@ export async function nextTrainWork(
     )
     ORDER BY
       (state IN ('landing', 'reconciling', 'unknown')) DESC,
+      (snapshot->>'incidentId' IS NOT NULL AND state NOT IN ('merged', 'bisected', 'failed', 'cancelled')) DESC,
       (state = 'ready') DESC,
       (state = 'verifying') DESC,
       (state IN ('assembling', 'coalescing')) DESC,
@@ -309,6 +267,12 @@ export async function nextTrainWork(
   if (row === undefined) return null;
   const { status, branchCleaned } = parseTrainRow(row);
   const kind = trainClaimKind(status, branchCleaned);
+  if (
+    (kind === "assemble" || kind === "land") &&
+    (await revokeInvalidRecoveryTrain(sql, status, active, persistBatch))
+  ) {
+    return null;
+  }
   const saved = await persistTrain(sql, claimTrainSnapshot(status, kind), {
     actor: worker,
     event: "claim-" + kind,
@@ -319,6 +283,7 @@ export async function nextTrainWork(
     id: saved.id,
     attempt: saved.attempt,
     revision: saved.revision,
+    ...(saved.incidentId === undefined ? {} : { incidentId: saved.incidentId }),
     kind,
     baseSha: saved.baseSha,
     branchName: saved.branchName,

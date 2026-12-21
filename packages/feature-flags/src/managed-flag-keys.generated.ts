@@ -137,6 +137,7 @@ export const WOODPECKER_BOOLEAN_FLAG_KEYS = [
   "woodpecker-prepared-workspace-enabled",
   "woodpecker-gradle-seed-enabled",
   "woodpecker-ram-scratch-enabled",
+  "woodpecker-merge-train-first-enabled",
   "woodpecker-ram-workspace-enabled",
   "woodpecker-small-check-grouping-enabled",
   "woodpecker-bun-copyfile-enabled",

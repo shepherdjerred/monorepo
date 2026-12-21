@@ -23,7 +23,9 @@ describe("merge train flag configuration", () => {
       mergeTrainSettings: JSON.stringify({
         coalesceWindowSeconds: 45,
         maxBatchSize: 8,
+        maxPrsPerTrain: 10,
         speculativeOverlap: false,
+        trainFirst: true,
       }),
     };
     flag.mockImplementation(({ key }: { key: string }) =>
@@ -33,7 +35,31 @@ describe("merge train flag configuration", () => {
       enabled: true,
       coalesceWindowSeconds: 45,
       maxBatchSize: 8,
+      maxPrsPerTrain: 10,
       speculativeOverlap: false,
+      trainFirst: true,
+    });
+  });
+
+  it("applies schema defaults for maxPrsPerTrain and trainFirst when omitted", async () => {
+    const answers: Record<string, unknown> = {
+      mergeTrainEnabled: true,
+      mergeTrainSettings: JSON.stringify({
+        coalesceWindowSeconds: 30,
+        maxBatchSize: 4,
+        speculativeOverlap: true,
+      }),
+    };
+    flag.mockImplementation(({ key }: { key: string }) =>
+      Promise.resolve({ value: answers[key] }),
+    );
+    expect(await mergeTrainConfig()).toEqual({
+      enabled: true,
+      coalesceWindowSeconds: 30,
+      maxBatchSize: 4,
+      maxPrsPerTrain: 15,
+      speculativeOverlap: true,
+      trainFirst: false,
     });
   });
 

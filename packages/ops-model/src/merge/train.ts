@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   MergeIdSchema,
+  MergeIncidentIdSchema,
   MergeMainPipelineSchema,
   MergeMemberSchema,
   MergePositiveIntSchema as positive,
@@ -46,11 +47,16 @@ export function formatTrainCommitMessage(input: {
   return `merge-train(${input.id}): verify ${String(count)} PR(s) onto ${shortBase}\n\n${trailers.join("\n")}`;
 }
 
+const trainCoalesceWindow = z.number().int().min(0).max(600);
+const trainBatchBound = z.number().int().min(2).max(15);
+
 export const MergeTrainConfigSchema = z.strictObject({
   enabled: z.boolean(),
-  coalesceWindowSeconds: z.number().int().min(0).max(600),
-  maxBatchSize: z.number().int().min(2).max(15),
+  coalesceWindowSeconds: trainCoalesceWindow,
+  maxBatchSize: trainBatchBound,
+  maxPrsPerTrain: trainBatchBound.default(15),
   speculativeOverlap: z.boolean(),
+  trainFirst: z.boolean().default(false),
 });
 export type MergeTrainConfig = z.infer<typeof MergeTrainConfigSchema>;
 
@@ -58,7 +64,9 @@ export const DEFAULT_MERGE_TRAIN_CONFIG: MergeTrainConfig = {
   enabled: false,
   coalesceWindowSeconds: 60,
   maxBatchSize: 6,
+  maxPrsPerTrain: 15,
   speculativeOverlap: true,
+  trainFirst: false,
 };
 
 export const MergeTrainStateSchema = z.enum([
@@ -104,6 +112,7 @@ export const MergeTrainStatusSchema = z.strictObject({
   id: MergeTrainIdSchema,
   attempt: positive,
   revision: positive,
+  incidentId: MergeIncidentIdSchema.optional(),
   state: MergeTrainStateSchema,
   baseSha: sha,
   branchName: z.string().min(1).max(200).nullable(),
@@ -143,6 +152,7 @@ export const MergeTrainWorkSchema = z.strictObject({
   id: MergeTrainIdSchema,
   attempt: positive,
   revision: positive,
+  incidentId: MergeIncidentIdSchema.optional(),
   kind: MergeTrainWorkKindSchema,
   baseSha: sha,
   branchName: z.string().min(1).max(200).nullable(),

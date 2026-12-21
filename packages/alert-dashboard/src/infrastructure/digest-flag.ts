@@ -78,7 +78,9 @@ const DEFINITION = {
     default: JSON.stringify({
       coalesceWindowSeconds: DEFAULT_MERGE_TRAIN_CONFIG.coalesceWindowSeconds,
       maxBatchSize: DEFAULT_MERGE_TRAIN_CONFIG.maxBatchSize,
+      maxPrsPerTrain: DEFAULT_MERGE_TRAIN_CONFIG.maxPrsPerTrain,
       speculativeOverlap: DEFAULT_MERGE_TRAIN_CONFIG.speculativeOverlap,
+      trainFirst: DEFAULT_MERGE_TRAIN_CONFIG.trainFirst,
     }),
     names: { flag: "merge-train-settings" },
   },
@@ -137,7 +139,9 @@ export async function mergeTrainConfig(): Promise<MergeTrainConfig> {
     enabled,
     coalesceWindowSeconds: settings.coalesceWindowSeconds,
     maxBatchSize: settings.maxBatchSize,
+    maxPrsPerTrain: settings.maxPrsPerTrain,
     speculativeOverlap: settings.speculativeOverlap,
+    trainFirst: settings.trainFirst,
   };
 }
 

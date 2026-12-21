@@ -158,20 +158,58 @@ async function observeCandidates(sql: SQL, baseSha: string) {
   }
 }
 
+async function shouldHoldReadyForTrain(
+  sql: SQL,
+  trainConfig: MergeTrainConfig,
+): Promise<boolean> {
+  if (!trainConfig.enabled) return false;
+  if (trainConfig.trainFirst) return true;
+  const [waitingRow] = await sql<unknown[]>`
+    SELECT count(*)::int AS cnt FROM merge_queue
+    WHERE incident IS NULL
+      AND snapshot->>'trainId' IS NULL
+      AND state IN ('queued', 'checking', 'ready')`;
+  return z.object({ cnt: z.int() }).parse(waitingRow).cnt >= 2;
+}
+
+function buildClaimedWork(
+  saved: MergeStatus,
+  kind: MergeWork["kind"],
+  trainConfig: MergeTrainConfig,
+  recovery: MergeWork["recovery"],
+): MergeWork {
+  const isTrainPrepare = kind === "prepare" && trainConfig.enabled;
+  const trainMode =
+    isTrainPrepare && (saved.incidentId === undefined || trainConfig.trainFirst)
+      ? true
+      : undefined;
+  const trainFirst =
+    isTrainPrepare && trainConfig.trainFirst ? true : undefined;
+  return MergeWorkSchema.parse({
+    id: saved.id,
+    attempt: saved.attempt,
+    revision: saved.revision,
+    members: saved.members,
+    mode: saved.mode,
+    kind,
+    trainMode,
+    trainFirst,
+    prepared: saved.prepared,
+    githubRequestId: saved.githubRequestId,
+    recovery,
+    producer: saved.producer,
+    landedAt: saved.landedAt,
+    landedCommits: saved.state === "landed" ? saved.commits : undefined,
+  });
+}
+
 export async function nextBatchWork(
   sql: SQL,
   active: CheckIncident,
   trainConfig: MergeTrainConfig,
 ) {
-  let holdReadyForTrain = false;
-  if (trainConfig.enabled) {
-    const [waitingRow] = await sql<unknown[]>`
-      SELECT count(*)::int AS cnt FROM merge_queue
-      WHERE incident IS NULL
-        AND snapshot->>'trainId' IS NULL
-        AND state IN ('queued', 'checking', 'ready')`;
-    holdReadyForTrain = z.object({ cnt: z.int() }).parse(waitingRow).cnt >= 2;
-  }
+  const trainFirstActive = trainConfig.enabled && trainConfig.trainFirst;
+  const holdReadyForTrain = await shouldHoldReadyForTrain(sql, trainConfig);
   const [row] = await sql<unknown[]>`WITH cohort AS (
       SELECT id FROM merge_queue
       WHERE state IN ('queued','ready','checking') AND incident IS NULL
@@ -190,6 +228,7 @@ export async function nextBatchWork(
         )
         OR (
           state = 'ready'
+          AND NOT ${trainFirstActive}::boolean
           AND (incident IS NOT NULL OR NOT ${holdReadyForTrain}::boolean)
           AND NOT EXISTS (
             SELECT 1 FROM merge_batches WHERE state IN ('dispatching','reconciling','unknown')
@@ -241,28 +280,7 @@ export async function nextBatchWork(
     claimed: kind,
     delaySeconds: leaseSeconds,
   });
-  const { id, attempt, revision, members, mode, prepared, githubRequestId } =
-    saved;
-  return MergeWorkSchema.parse({
-    id,
-    attempt,
-    revision,
-    members,
-    mode,
-    kind,
-    trainMode:
-      kind === "prepare" &&
-      trainConfig.enabled &&
-      saved.incidentId === undefined
-        ? true
-        : undefined,
-    prepared,
-    githubRequestId,
-    recovery,
-    producer: saved.producer,
-    landedAt: saved.landedAt,
-    landedCommits: saved.state === "landed" ? saved.commits : undefined,
-  });
+  return buildClaimedWork(saved, kind, trainConfig, recovery);
 }
 
 export async function finishBatchWork(sql: SQL, result: MergeResult) {

@@ -2813,6 +2813,14 @@
         "count": 1
       }
     ],
+    "woodpecker-merge-train-first-enabled": [
+      {
+        "package": "@shepherdjerred/woodpecker-config-extension",
+        "file": "packages/woodpecker-config-extension/src/performance-config.ts",
+        "kind": "call-argument",
+        "count": 1
+      }
+    ],
     "woodpecker-mise-shared-installs-enabled": [
       {
         "package": "@shepherdjerred/woodpecker-config-extension",

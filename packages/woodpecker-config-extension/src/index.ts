@@ -20,7 +20,10 @@ import { initFeatureFlags } from "@shepherdjerred/feature-flags";
 import { sourceCacheConfig } from "#src/checkout/config.ts";
 import { maintenanceConfig } from "#src/maintenance-config.ts";
 import { extendedVerifyConfig } from "#src/extended-config.ts";
-import { performanceConfig } from "#src/performance-config.ts";
+import {
+  mergeTrainFirstEnabled,
+  performanceConfig,
+} from "#src/performance-config.ts";
 import { deliveryPublicationEnabled } from "#src/delivery-config.ts";
 import { requireGateImage } from "#src/gate-image.ts";
 
@@ -93,6 +96,7 @@ const app = createApp({
     const result = await extendedVerifyConfig();
     return result.value;
   },
+  mergeTrainFirstEnabled,
   sourceCacheEnabled: async (branch) => {
     const config = await sourceCacheConfig(branch);
     return config.value;

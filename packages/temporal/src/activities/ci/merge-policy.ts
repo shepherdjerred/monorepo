@@ -28,11 +28,14 @@ const writer = z.object({
   enforcement: z.literal("active"),
   rules: z.tuple([z.object({ type: z.literal("update") })]),
 });
-const mandatory = [
-  "ci/merge-conflict",
-  "ci/code-review",
-  "ci/woodpecker/pr/ci-complete",
-];
+const MERGE_TRAIN_REFS_RULESET = "merge-train-refs";
+const rulesetSummary = z.object({
+  id: z.int().positive(),
+  name: z.string(),
+  target: z.string(),
+  enforcement: z.string(),
+});
+const mandatory = ["ci/merge-conflict", "ci/code-review"];
 
 function writerRuleId(input: unknown) {
   const rules = z
@@ -85,11 +88,22 @@ export async function verifyMergePolicy(
     return response.json();
   }
   try {
-    const [config, rules] = await Promise.all([
+    const [config, rules, rulesets] = await Promise.all([
       read(""),
       read("/rules/branches/main"),
+      read("/rulesets"),
     ]);
     if (!repository.safeParse(config).success) return false;
+    const hasTrainRefs = z
+      .array(rulesetSummary)
+      .parse(rulesets)
+      .some(
+        (entry) =>
+          entry.name === MERGE_TRAIN_REFS_RULESET &&
+          entry.target === "branch" &&
+          entry.enforcement === "active",
+      );
+    if (!hasTrainRefs) return false;
     const id = writerRuleId(rules);
     return (
       id !== undefined &&

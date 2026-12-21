@@ -1035,7 +1035,30 @@ describe("Autonomous Merge Train flags", () => {
     expect(JSON.parse(settings.default)).toEqual({
       coalesceWindowSeconds: 60,
       maxBatchSize: 6,
+      maxPrsPerTrain: 15,
       speculativeOverlap: true,
+      trainFirst: false,
     });
+
+    const woodpeckerProd = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "prod",
+      "woodpecker",
+    );
+    const trainFirstFlag = woodpeckerProd.find(
+      (candidate) => candidate.key === "woodpecker-merge-train-first-enabled",
+    );
+    if (trainFirstFlag?.type !== "boolean") {
+      throw new Error(
+        "woodpecker-merge-train-first-enabled missing in woodpecker/prod",
+      );
+    }
+    expect(trainFirstFlag.default).toBe(false);
+    expect(trainFirstFlag.defaultOffExceptions).toEqual([
+      expect.objectContaining({
+        environment: "prod",
+        issue: "AI-2022",
+      }),
+    ]);
   });
 });

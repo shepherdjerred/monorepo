@@ -123,7 +123,9 @@ export const MailSettingsSchema = z.strictObject({
 export const MergeTrainSettingsSchema = z.strictObject({
   coalesceWindowSeconds: z.number().int().min(0).max(600),
   maxBatchSize: z.number().int().min(2).max(15),
+  maxPrsPerTrain: z.number().int().min(2).max(15).default(15),
   speculativeOverlap: z.boolean(),
+  trainFirst: z.boolean().default(false),
 });
 
 /** `@shepherdjerred/storm-theme` catalog ids plus `auto` (`SeasonChoiceSchema`). */

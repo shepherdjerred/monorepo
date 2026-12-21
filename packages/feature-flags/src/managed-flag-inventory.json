@@ -1026,6 +1026,27 @@
       "thresholdRollouts": []
     },
     {
+      "key": "woodpecker-merge-train-first-enabled",
+      "owner": "platform",
+      "namespace": "woodpecker",
+      "source": "woodpecker-performance",
+      "purpose": "Skip heavy per-PR Woodpecker verification for trusted ready PRs so full verification runs once per coalesced Merge Train on merge-train/* (FM-1088).",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "reason": "Gates the Merge-Train-First CI cutover (FM-1088); remains off until the GitHub main ruleset removes ci/woodpecker/pr/ci-complete and Hub enables trainFirst mode.",
+          "issue": "AI-2022",
+          "enableWhen": "Merge-Train-First PRs (main ruleset update, Hub trainFirst preflight/coalescer, Woodpecker merge-train priority routing, and toolkit readiness) are deployed to prod.",
+          "reviewBy": "2027-01-21"
+        }
+      ]
+    },
+    {
       "key": "woodpecker-ram-workspace-enabled",
       "owner": "platform",
       "namespace": "woodpecker",
@@ -3966,9 +3987,9 @@
       "owner": "alert-dashboard",
       "namespace": "alert-dashboard",
       "source": "merge",
-      "purpose": "JSON operational settings for autonomous Merge Train coalescing window, max batch size, and speculative overlap in Hub Merge Queue (FM-1088).",
+      "purpose": "JSON operational settings for autonomous Merge Train coalescing window, max batch/PR size, speculative overlap, and Merge-Train-First mode in Hub Merge Queue (FM-1088).",
       "type": "variant",
-      "default": "{\"coalesceWindowSeconds\":60,\"maxBatchSize\":6,\"speculativeOverlap\":true}",
+      "default": "{\"coalesceWindowSeconds\":60,\"maxBatchSize\":6,\"maxPrsPerTrain\":15,\"speculativeOverlap\":true,\"trainFirst\":false}",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []

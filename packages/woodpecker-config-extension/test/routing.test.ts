@@ -423,3 +423,134 @@ describe("RAM workspace routing", () => {
     expect(routed.map((step) => containers(step).length)).toEqual([1, 2, 1]);
   });
 });
+
+describe("merge-train routing", () => {
+  const trivy = steps.find((step) => step.key === "trivy");
+  const semgrep = steps.find((step) => step.key === "semgrep");
+  const dryrun = steps.find((step) => step.key === "pr-dryrun");
+  const tofu = steps.find((step) => step.key === "tofu-validate");
+  if (
+    trivy === undefined ||
+    semgrep === undefined ||
+    dryrun === undefined ||
+    tofu === undefined
+  ) {
+    throw new Error("missing merge-train routing fixtures");
+  }
+  const trainSteps = [verify, trivy, semgrep, dryrun, tofu, complete];
+  const trainContext: RoutingContext = {
+    event: "pull_request",
+    branch: "merge-train/MT-42-a1",
+    defaultBranch: "main",
+    draft: false,
+  };
+
+  test("routes trusted merge-train steps to main at ci-main and completion at ci-main", () => {
+    const routed = routeSteps(
+      trainSteps,
+      { ...trainContext, mergeTrain: true },
+      image,
+    );
+    expect(pools(routed)).toEqual({
+      verify: "main",
+      trivy: "main",
+      semgrep: "main",
+      "pr-dryrun": "main",
+      "tofu-validate": "main",
+      "ci-complete": "completion",
+    });
+    for (const step of routed) {
+      expect(
+        step.agentLabels?.["kueue.x-k8s.io/priority-class"],
+        step.key,
+      ).toBe("ci-main");
+    }
+  });
+
+  test("routes trusted merge-train RAM workspace steps to main-ram at ci-main", () => {
+    const routed = routeSteps(
+      trainSteps,
+      { ...trainContext, mergeTrain: true, ramWorkspace: true },
+      image,
+    );
+    expect(pools(routed)).toEqual({
+      verify: "main-ram",
+      trivy: "main",
+      semgrep: "main",
+      "pr-dryrun": "main",
+      "tofu-validate": "main-ram",
+      "ci-complete": "completion",
+    });
+    for (const step of routed) {
+      expect(
+        step.agentLabels?.["kueue.x-k8s.io/priority-class"],
+        step.key,
+      ).toBe("ci-main");
+    }
+  });
+
+  test("keeps mergeTrain: false in PR pools at ci-ready", () => {
+    const plain = routeSteps(
+      trainSteps,
+      { ...trainContext, mergeTrain: false },
+      image,
+    );
+    expect(pools(plain)).toEqual({
+      verify: "pr",
+      trivy: "pr-light",
+      semgrep: "pr-light",
+      "pr-dryrun": "pr",
+      "tofu-validate": "pr",
+      "ci-complete": "completion",
+    });
+    for (const step of plain) {
+      expect(
+        step.agentLabels?.["kueue.x-k8s.io/priority-class"],
+        step.key,
+      ).toBe("ci-ready");
+    }
+
+    const withRam = routeSteps(
+      trainSteps,
+      { ...trainContext, mergeTrain: false, ramWorkspace: true },
+      image,
+    );
+    expect(pools(withRam)).toEqual({
+      verify: "pr-ram",
+      trivy: "pr-light",
+      semgrep: "pr-light",
+      "pr-dryrun": "pr",
+      "tofu-validate": "pr-ram",
+      "ci-complete": "completion",
+    });
+    for (const step of withRam) {
+      expect(
+        step.agentLabels?.["kueue.x-k8s.io/priority-class"],
+        step.key,
+      ).toBe("ci-ready");
+    }
+  });
+
+  test.each([
+    { background: { canary: true }, pool: "pr", priority: "ci-draft" },
+    { background: { extended: true }, pool: "pr", priority: "ci-draft" },
+    {
+      background: { maintenance: true },
+      pool: "maintenance",
+      priority: "ci-main",
+    },
+  ])(
+    "does not let background work ($background) take main even if mergeTrain is set",
+    ({ background, pool, priority }) => {
+      const [routed] = routeSteps(
+        [verify],
+        { ...trainContext, mergeTrain: true, ...background },
+        image,
+      );
+      expect(routed?.agentLabels).toEqual({
+        "ci-pool": pool,
+        "kueue.x-k8s.io/priority-class": priority,
+      });
+    },
+  );
+});

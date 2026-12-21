@@ -147,6 +147,53 @@ function makeTrainIO(overrides: Partial<TrainLandIO> = {}): {
   return { io, deleted, merges };
 }
 
+function recordMergedPr(
+  routes: Map<string, unknown>,
+  entry: {
+    pr: number;
+    head: string;
+    mergedSha: string;
+    treeSha: string;
+    parentSha: string;
+    asyncUuid?: string;
+  },
+): Response {
+  routes.set(pullPath(entry.pr), {
+    ...openPull(entry.pr, entry.head),
+    merged: true,
+    state: "closed",
+    merge_commit_sha: entry.mergedSha,
+  });
+  routes.set(commitPath(entry.mergedSha), {
+    sha: entry.mergedSha,
+    tree: { sha: entry.treeSha },
+    parents: [{ sha: entry.parentSha }],
+  });
+  if (entry.asyncUuid !== undefined) {
+    routes.set(`${pullPath(entry.pr)}/merge-async/${entry.asyncUuid}`, {
+      status: "merged",
+      details: { sha: entry.mergedSha },
+    });
+    return Response.json(
+      {
+        status: "pending",
+        details: {
+          uuid: entry.asyncUuid,
+          merge_method: "squash",
+          merge_action: "direct_merge",
+          expected_head_sha: entry.head,
+          bypass_rules: true,
+        },
+      },
+      { status: 202 },
+    );
+  }
+  return Response.json(
+    { status: "merged", details: { sha: entry.mergedSha } },
+    { status: 200 },
+  );
+}
+
 describe("merge train worker", () => {
   test("assembles clean PRs via GitHub API, evicts only 409 conflict PR, and deletes staging ref", async () => {
     const { io, deleted, merges } = makeTrainIO();
@@ -252,50 +299,22 @@ describe("merge train worker", () => {
     ]);
     const put = vi.fn(async (path: string) => {
       if (path === `${pullPath(101)}/merge-async`) {
-        routes.set(pullPath(101), {
-          ...openPull(101, HEAD1),
-          merged: true,
-          state: "closed",
-          merge_commit_sha: LANDED1,
+        return recordMergedPr(routes, {
+          pr: 101,
+          head: HEAD1,
+          mergedSha: LANDED1,
+          treeSha: TREE1,
+          parentSha: BASE,
+          asyncUuid: UUID,
         });
-        routes.set(commitPath(LANDED1), {
-          sha: LANDED1,
-          tree: { sha: TREE1 },
-          parents: [{ sha: BASE }],
-        });
-        routes.set(`${pullPath(101)}/merge-async/${UUID}`, {
-          status: "merged",
-          details: { sha: LANDED1 },
-        });
-        return Response.json(
-          {
-            status: "pending",
-            details: {
-              uuid: UUID,
-              merge_method: "squash",
-              merge_action: "direct_merge",
-              expected_head_sha: HEAD1,
-              bypass_rules: true,
-            },
-          },
-          { status: 202 },
-        );
       }
-      routes.set(pullPath(103), {
-        ...openPull(103, HEAD3),
-        merged: true,
-        state: "closed",
-        merge_commit_sha: LANDED2,
+      return recordMergedPr(routes, {
+        pr: 103,
+        head: HEAD3,
+        mergedSha: LANDED2,
+        treeSha: TREE2,
+        parentSha: LANDED1,
       });
-      routes.set(commitPath(LANDED2), {
-        sha: LANDED2,
-        tree: { sha: TREE2 },
-        parents: [{ sha: LANDED1 }],
-      });
-      return Response.json(
-        { status: "merged", details: { sha: LANDED2 } },
-        { status: 200 },
-      );
     });
     const { io, deleted } = makeTrainIO({
       put,
@@ -344,5 +363,406 @@ describe("merge train worker", () => {
       baseSha: CI_BASE,
     });
     expect(FIRST).toHaveLength(40);
+  });
+});
+
+function setupTrainFirst(stack = false) {
+  const fixture = candidate(stack);
+  for (const snap of [fixture.first, fixture.second]) {
+    snap.pipeline = null;
+    snap.pipelineUrl = null;
+    snap.rules.checks = [
+      { name: "ci/merge-conflict", appId: null },
+      { name: "ci/code-review", appId: null },
+    ];
+    snap.checks = [
+      { name: "ci/merge-conflict", state: "pass", url: null, appId: null },
+      { name: "ci/code-review", state: "pass", url: null, appId: null },
+    ];
+  }
+  return fixture;
+}
+
+describe("merge-train-first preflight", () => {
+  test("admits without standalone PR pipeline and enforces review, opt-in failures, red main recovery, and stack linearity", async () => {
+    const clean = setupTrainFirst();
+    expect(
+      await runMergeWork(
+        { ...clean.work, kind: "prepare", prepared: null, trainFirst: true },
+        clean.io,
+      ),
+    ).toMatchObject({ kind: "needs-train", baseSha: CI_BASE });
+
+    const pendingReview = setupTrainFirst();
+    pendingReview.first.checks[1] = {
+      name: "ci/code-review",
+      state: "pending",
+      url: null,
+      appId: null,
+    };
+    expect(
+      await runMergeWork(
+        {
+          ...pendingReview.work,
+          kind: "prepare",
+          prepared: null,
+          trainFirst: true,
+        },
+        pendingReview.io,
+      ),
+    ).toMatchObject({ kind: "pending" });
+
+    const failedOptIn = setupTrainFirst();
+    failedOptIn.first.pipeline = {
+      number: 77,
+      commit: CI_HEAD,
+      status: "failure",
+      event: "pull_request",
+      ref: "refs/pull/99/merge",
+      workflows: [{ name: "verify", state: "failure" }],
+    };
+    expect(
+      await runMergeWork(
+        {
+          ...failedOptIn.work,
+          kind: "prepare",
+          prepared: null,
+          trainFirst: true,
+        },
+        failedOptIn.io,
+      ),
+    ).toMatchObject({ kind: "needs-action", affectedPr: 99 });
+
+    const redMain = setupTrainFirst();
+    redMain.first.main.state = "red";
+    expect(
+      await runMergeWork(
+        { ...redMain.work, kind: "prepare", prepared: null, trainFirst: true },
+        redMain.io,
+      ),
+    ).toMatchObject({ kind: "pending" });
+    expect(
+      await runMergeWork(
+        {
+          ...redMain.work,
+          kind: "prepare",
+          prepared: null,
+          trainFirst: true,
+          recovery: {
+            incidentId: "INC-216",
+            pr: 99,
+            headSha: CI_HEAD,
+            baseSha: null,
+          },
+        },
+        redMain.io,
+      ),
+    ).toMatchObject({ kind: "needs-train", baseSha: CI_BASE });
+
+    const stackBehindMain = setupTrainFirst(true);
+    stackBehindMain.routes.set(comparisonPath(CI_BASE, CI_HEAD), {
+      status: "diverged",
+      base_commit: { sha: CI_BASE },
+      merge_base_commit: { sha: LAST },
+    });
+    expect(
+      await runMergeWork(
+        {
+          ...stackBehindMain.work,
+          kind: "prepare",
+          prepared: null,
+          trainFirst: true,
+        },
+        stackBehindMain.io,
+      ),
+    ).toMatchObject({ kind: "needs-train", baseSha: CI_BASE });
+
+    stackBehindMain.routes.set(
+      comparisonPath(CI_HEAD, stackBehindMain.second.pr.head.sha),
+      {
+        status: "diverged",
+        base_commit: { sha: CI_HEAD },
+        merge_base_commit: { sha: LAST },
+      },
+    );
+    expect(
+      await runMergeWork(
+        {
+          ...stackBehindMain.work,
+          kind: "prepare",
+          prepared: null,
+          trainFirst: true,
+        },
+        stackBehindMain.io,
+      ),
+    ).toMatchObject({ kind: "needs-action", affectedPr: 100 });
+  });
+});
+
+describe("merge train red-main guards and recovery", () => {
+  test("verifyTrain holds verification on red main instead of bisecting ordinary trains, while recovery trains still report ci-failed", async () => {
+    const failedPipeline = {
+      url: "https://woodpecker.sjer.red/repos/1/pipeline/901",
+      pipeline: {
+        number: 901,
+        commit: TRAIN_SHA,
+        status: "failure",
+        started: 1000,
+        finished: 1400,
+        workflows: [{ name: "verify", state: "failure" }],
+      },
+    };
+    const baseVerify = trainWork({
+      kind: "verify",
+      branchName: "merge-train/MT-7-a1",
+      trainSha: TRAIN_SHA,
+    });
+    const redMain = makeTrainIO({
+      trainPipeline: vi.fn(async () => failedPipeline),
+      mainStatus: vi.fn(async () => ({
+        headSha: BASE,
+        latest: null,
+        lastVerdict: null,
+        state: "red" as const,
+        url: null,
+      })),
+    });
+    expect(await runMergeTrainWork(baseVerify, redMain.io)).toEqual({
+      kind: "pending",
+      reason:
+        "Main is red; holding train verification instead of bisecting clean PRs.",
+      pipelineUrl: failedPipeline.url,
+    });
+
+    expect(
+      await runMergeTrainWork(
+        { ...baseVerify, incidentId: "INC-216" },
+        redMain.io,
+      ),
+    ).toMatchObject({
+      kind: "ci-failed",
+      pipelineUrl: failedPipeline.url,
+    });
+  });
+
+  test("landTrain allows recovery train landing on red main when baseSha matches, and rejects ordinary trains or stale base", async () => {
+    const singleMemberWork = trainWork({
+      kind: "land",
+      branchName: "merge-train/MT-7-a1",
+      trainSha: TRAIN_SHA,
+      members: [
+        {
+          batchId: "MB-1",
+          members: [{ pr: 101, headSha: HEAD1 }],
+          status: "included",
+          expectedTreeSha: TREE1,
+          githubRequestId: null,
+          landedCommits: [],
+        },
+      ],
+    });
+    const routes = new Map<string, unknown>([
+      [pullPath(101), openPull(101, HEAD1)],
+    ]);
+    const makeRedLandIO = (headSha = BASE) =>
+      makeTrainIO({
+        mainStatus: vi.fn(async () => ({
+          headSha,
+          latest: null,
+          lastVerdict: null,
+          state: "red" as const,
+          url: null,
+        })),
+        read: vi.fn(async (path: string) => {
+          const value = routes.get(path);
+          if (value === undefined) throw new Error("Unexpected read " + path);
+          return value;
+        }),
+        put: vi.fn(async () => {
+          routes.set(pullPath(101), {
+            ...openPull(101, HEAD1),
+            merged: true,
+            state: "closed",
+            merge_commit_sha: LANDED1,
+          });
+          routes.set(commitPath(LANDED1), {
+            sha: LANDED1,
+            tree: { sha: TREE1 },
+            parents: [{ sha: BASE }],
+          });
+          return Response.json(
+            { status: "merged", details: { sha: LANDED1 } },
+            { status: 200 },
+          );
+        }),
+      });
+
+    const ordinary = makeRedLandIO();
+    expect(
+      await runMergeTrainWork(singleMemberWork, ordinary.io),
+    ).toMatchObject({ kind: "pending" });
+    expect(ordinary.io.put).not.toHaveBeenCalled();
+
+    const staleRecovery = makeRedLandIO(NEW_BASE);
+    expect(
+      await runMergeTrainWork(
+        { ...singleMemberWork, incidentId: "INC-216" },
+        staleRecovery.io,
+      ),
+    ).toMatchObject({ kind: "stale-base", newBaseSha: NEW_BASE });
+
+    const recovery = makeRedLandIO(BASE);
+    expect(
+      await runMergeTrainWork(
+        { ...singleMemberWork, incidentId: "INC-216" },
+        recovery.io,
+      ),
+    ).toMatchObject({
+      kind: "landed",
+      memberResults: [
+        { batchId: "MB-1", status: "landed", commits: [LANDED1] },
+      ],
+    });
+  });
+});
+
+describe("merge train atomic stack bottom-up fallback (AI-2018)", () => {
+  test("falls back to bottom-up sequential landing on HTTP 400/422, skips fallback on 403, and returns unknown on partial failure", async () => {
+    const stackWork = trainWork({
+      kind: "land",
+      branchName: "merge-train/MT-7-a1",
+      trainSha: TRAIN_SHA,
+      members: [
+        {
+          batchId: "MB-10",
+          members: [
+            { pr: 101, headSha: HEAD1 },
+            { pr: 102, headSha: HEAD2 },
+          ],
+          status: "included",
+          expectedTreeSha: TREE2,
+          githubRequestId: null,
+          landedCommits: [],
+        },
+      ],
+    });
+    const stackedPull102 = {
+      ...openPull(102, HEAD2),
+      base: {
+        ref: "feat-101",
+        sha: HEAD1,
+        repo: { full_name: "shepherdjerred/monorepo" },
+      },
+    };
+    const routes = new Map<string, unknown>([
+      [pullPath(101), openPull(101, HEAD1)],
+      [pullPath(102), stackedPull102],
+    ]);
+    let pr101Merged = false;
+    let pr102Merged = false;
+    let pull102ReadsAfterMerge = 0;
+    let pr102Attempts = 0;
+    const putOrder: string[] = [];
+    const put = vi.fn(async (path: string) => {
+      putOrder.push(path);
+      if (pr102Attempts === 0 && path === `${pullPath(102)}/merge-async`) {
+        pr102Attempts += 1;
+        return Response.json(
+          { message: "Stack merge not supported for this base" },
+          { status: 400 },
+        );
+      }
+      if (path === `${pullPath(101)}/merge-async`) {
+        pr101Merged = true;
+        return recordMergedPr(routes, {
+          pr: 101,
+          head: HEAD1,
+          mergedSha: LANDED1,
+          treeSha: TREE1,
+          parentSha: BASE,
+          asyncUuid: UUID,
+        });
+      }
+      if (pr102Attempts === 1 && path === `${pullPath(102)}/merge-async`) {
+        pr102Attempts += 1;
+        return Response.json(
+          { message: "Base branch was modified" },
+          { status: 422 },
+        );
+      }
+      pr102Merged = true;
+      return recordMergedPr(routes, {
+        pr: 102,
+        head: HEAD2,
+        mergedSha: LANDED2,
+        treeSha: TREE2,
+        parentSha: LANDED1,
+      });
+    });
+    const read = vi.fn(async (path: string) => {
+      if (pr101Merged && !pr102Merged && path === pullPath(102)) {
+        pull102ReadsAfterMerge += 1;
+        if (pull102ReadsAfterMerge >= 2) {
+          routes.set(pullPath(102), openPull(102, HEAD2));
+        }
+      }
+      const value = routes.get(path);
+      if (value === undefined) throw new Error("Unexpected read " + path);
+      return value;
+    });
+    const { io } = makeTrainIO({ put, read });
+    const result = await runMergeTrainWork(stackWork, io);
+    expect(result).toMatchObject({
+      kind: "landed",
+      memberResults: [
+        {
+          batchId: "MB-10",
+          status: "landed",
+          commits: [LANDED1, LANDED2],
+        },
+      ],
+    });
+    expect(putOrder).toEqual([
+      `${pullPath(102)}/merge-async`,
+      `${pullPath(101)}/merge-async`,
+      `${pullPath(102)}/merge-async`,
+      `${pullPath(102)}/merge-async`,
+    ]);
+
+    const forbiddenPut = vi.fn(async () =>
+      Response.json({ message: "Forbidden" }, { status: 403 }),
+    );
+    const forbidden = makeTrainIO({ put: forbiddenPut });
+    expect(await runMergeTrainWork(stackWork, forbidden.io)).toMatchObject({
+      kind: "landed",
+      memberResults: [{ batchId: "MB-10", status: "needs_action" }],
+    });
+    expect(forbiddenPut).toHaveBeenCalledTimes(1);
+
+    const partialRoutes = new Map<string, unknown>([
+      [pullPath(101), openPull(101, HEAD1)],
+      [pullPath(102), openPull(102, HEAD2)],
+    ]);
+    const partialPut = vi.fn(async (path: string) => {
+      if (path === `${pullPath(101)}/merge-async`) {
+        return Response.json(
+          { status: "merged", details: { sha: LANDED1 } },
+          { status: 200 },
+        );
+      }
+      return Response.json({ message: "Rejected" }, { status: 422 });
+    });
+    const partial = makeTrainIO({
+      put: partialPut,
+      read: vi.fn(async (path: string) => {
+        const value = partialRoutes.get(path);
+        if (value === undefined) throw new Error("Unexpected read " + path);
+        return value;
+      }),
+    });
+    expect(await runMergeTrainWork(stackWork, partial.io)).toMatchObject({
+      kind: "unknown",
+      reason: expect.stringContaining("Partial stack landing after PR #101"),
+    });
   });
 });

@@ -88,7 +88,11 @@ export async function pipelineEmitter(
           performance,
           credentialless,
         ),
-        { ...context, ramWorkspace: performance.ramWorkspace },
+        {
+          ...context,
+          mergeTrain: access.mergeTrain !== undefined && !credentialless,
+          ramWorkspace: performance.ramWorkspace,
+        },
         options.trustedGateImage,
       ),
       identity,
