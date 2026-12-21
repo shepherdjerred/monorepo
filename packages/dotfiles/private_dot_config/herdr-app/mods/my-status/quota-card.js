@@ -55,7 +55,7 @@ export function headroom(q, out, t) {
     Array.isArray(q.pools) && q.pools.some((p) => !p.available);
   return out
     ? t.blocked
-    : !used.length
+    : used.length === 0
       ? t.dim
       : partialLimit || Math.max(...used) >= 80
         ? t.working
@@ -74,5 +74,5 @@ export function readGatewayKey(sharedFn, key, legacy, fallback) {
   const cur = sharedFn(key);
   if (cur !== undefined) return cur;
   const old = sharedFn(legacy);
-  return old !== undefined ? old : fallback;
+  return old === undefined ? fallback : old;
 }

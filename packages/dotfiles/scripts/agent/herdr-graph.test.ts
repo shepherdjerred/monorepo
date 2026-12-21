@@ -239,9 +239,11 @@ test("fleet-graph builds shared graph, resolves byTerminal, work chips, usage hi
         ],
       },
       { "unknown-host/t3": "p3", t1: "p4" },
-      "core-mac-1",
-      { karpathy: "core-karpathy" },
-      new Set(["p0", "p1", "p2", "p3", "p4", "later"]),
+      {
+        localCore: "core-mac-1",
+        coreIds: { karpathy: "core-karpathy" },
+        validLevels: new Set(["p0", "p1", "p2", "p3", "p4", "later"]),
+      },
     ),
   ).toEqual({
     "unknown-host/t3": "p3",

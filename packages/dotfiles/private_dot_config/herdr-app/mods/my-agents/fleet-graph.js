@@ -40,7 +40,7 @@ export function readGatewayShared(sharedFn, gatewayKey, legacyKey, fallback) {
   const current = sharedFn(gatewayKey);
   if (current !== undefined) return current;
   const legacy = sharedFn(legacyKey);
-  return legacy !== undefined ? legacy : fallback;
+  return legacy === undefined ? fallback : legacy;
 }
 
 /**
@@ -61,11 +61,11 @@ export function shortModelName(model) {
     ["astra", "Astra"],
   ].find(([needle]) => lower.includes(needle));
   if (named) return named[1];
-  const gpt = /gpt-[0-9]+(?:\.[0-9]+)?/i.exec(raw);
+  const gpt = /gpt-\d+(?:\.\d+)?/i.exec(raw);
   if (gpt) return gpt[0].toUpperCase();
-  const grok = /grok-[0-9]+(?:\.[0-9]+)?/i.exec(raw);
+  const grok = /grok-\d+(?:\.\d+)?/i.exec(raw);
   if (grok) return `Grok-${grok[0].slice(5)}`;
-  const gemini = /gemini-[0-9]+(?:\.[0-9]+)?/i.exec(raw);
+  const gemini = /gemini-\d+(?:\.\d+)?/i.exec(raw);
   if (gemini) return `Gemini ${gemini[0].slice(7)}`;
   const tail = raw.split("/").pop().split(":")[0];
   return tail.length > 14 ? `${tail.slice(0, 13)}…` : tail;
@@ -115,6 +115,24 @@ export function primaryWorkChip(entry) {
   return best;
 }
 
+function finiteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function finiteOrZero(value) {
+  return finiteNumber(value) ?? 0;
+}
+
+function formatUsageMetric(cost, turns) {
+  if (cost !== null && cost > 0) {
+    return cost < 0.01 ? "<$0.01" : `$${cost.toFixed(2)}`;
+  }
+  if (turns !== null && turns > 0) {
+    return `${Math.round(turns)}t`;
+  }
+  return null;
+}
+
 /**
  * Compact model/spend hint (e.g. "Neon · $0.42" or "Astra · 12t").
  */
@@ -122,23 +140,9 @@ export function usageHint(entry) {
   if (!isRecord(entry)) return null;
   const usage = isRecord(entry.usage) ? entry.usage : null;
   const model = shortModelName(usage?.latestModel ?? entry.model);
-  const cost =
-    typeof usage?.costUsd === "number" && Number.isFinite(usage.costUsd)
-      ? usage.costUsd
-      : null;
-  const turns =
-    typeof usage?.turnCount === "number" && Number.isFinite(usage.turnCount)
-      ? usage.turnCount
-      : typeof usage?.turns === "number" && Number.isFinite(usage.turns)
-        ? usage.turns
-        : null;
-  let metric = null;
-  if (cost !== null && cost > 0) {
-    metric = cost < 0.01 ? "<$0.01" : `$${cost.toFixed(2)}`;
-  } else if (turns !== null && turns > 0) {
-    metric = `${Math.round(turns)}t`;
-  }
-  const parts = [model, metric].filter(Boolean);
+  const cost = finiteNumber(usage?.costUsd);
+  const turns = finiteNumber(usage?.turnCount) ?? finiteNumber(usage?.turns);
+  const parts = [model, formatUsageMetric(cost, turns)].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
@@ -150,37 +154,18 @@ function normalizeUsage(rawUsage, agentModel) {
   const latestModel =
     nonEmpty(rawUsage.latestModel) ?? models.at(-1) ?? nonEmpty(agentModel);
   const turns =
-    typeof rawUsage.turns === "number" && Number.isFinite(rawUsage.turns)
-      ? rawUsage.turns
-      : typeof rawUsage.turnCount === "number" &&
-          Number.isFinite(rawUsage.turnCount)
-        ? rawUsage.turnCount
-        : 0;
+    finiteNumber(rawUsage.turns) ?? finiteOrZero(rawUsage.turnCount);
   return {
     turns,
     turnCount: turns,
-    inputTokens: Number.isFinite(rawUsage.inputTokens)
-      ? rawUsage.inputTokens
-      : 0,
-    cachedInputTokens: Number.isFinite(rawUsage.cachedInputTokens)
-      ? rawUsage.cachedInputTokens
-      : 0,
-    cacheReadTokens: Number.isFinite(rawUsage.cacheReadTokens)
-      ? rawUsage.cacheReadTokens
-      : 0,
-    cacheWriteTokens: Number.isFinite(rawUsage.cacheWriteTokens)
-      ? rawUsage.cacheWriteTokens
-      : 0,
-    outputTokens: Number.isFinite(rawUsage.outputTokens)
-      ? rawUsage.outputTokens
-      : 0,
-    reasoningTokens: Number.isFinite(rawUsage.reasoningTokens)
-      ? rawUsage.reasoningTokens
-      : 0,
-    totalTokens: Number.isFinite(rawUsage.totalTokens)
-      ? rawUsage.totalTokens
-      : 0,
-    costUsd: Number.isFinite(rawUsage.costUsd) ? rawUsage.costUsd : 0,
+    inputTokens: finiteOrZero(rawUsage.inputTokens),
+    cachedInputTokens: finiteOrZero(rawUsage.cachedInputTokens),
+    cacheReadTokens: finiteOrZero(rawUsage.cacheReadTokens),
+    cacheWriteTokens: finiteOrZero(rawUsage.cacheWriteTokens),
+    outputTokens: finiteOrZero(rawUsage.outputTokens),
+    reasoningTokens: finiteOrZero(rawUsage.reasoningTokens),
+    totalTokens: finiteOrZero(rawUsage.totalTokens),
+    costUsd: finiteOrZero(rawUsage.costUsd),
     lastSeenAt: nonEmpty(rawUsage.lastSeenAt),
     billingMode: nonEmpty(rawUsage.billingMode),
     providers: Array.isArray(rawUsage.providers) ? rawUsage.providers : [],
@@ -200,26 +185,90 @@ function entryBetterThan(candidate, existing) {
   return candidate.key < existing.key;
 }
 
+function extractPayloadItems(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (isRecord(payload) && Array.isArray(payload.items)) return payload.items;
+  return null;
+}
+
+function toFleetEntry(agent, key, maps) {
+  const usage = normalizeUsage(maps.usageByKey[key], agent.model);
+  return {
+    key,
+    name: nonEmpty(agent.name) ?? key,
+    harness: nonEmpty(agent.harness),
+    model: nonEmpty(agent.model) ?? usage?.latestModel ?? null,
+    effort: nonEmpty(agent.effort),
+    status: nonEmpty(agent.status),
+    parentKey: nonEmpty(agent.parentKey),
+    hcAddress: nonEmpty(agent.hcAddress),
+    hcTerminal: nonEmpty(agent.hcTerminal),
+    hostname: nonEmpty(agent.hostname),
+    machineId: nonEmpty(agent.machineId),
+    counts: isRecord(maps.countsByKey[key]) ? maps.countsByKey[key] : null,
+    topLinks: Array.isArray(maps.topLinksByKey[key])
+      ? maps.topLinksByKey[key]
+      : [],
+    priority: nonEmpty(maps.prioritiesByKey[key]),
+    usage,
+  };
+}
+
+function shortTerminalIdOf(entry) {
+  if (entry.hcTerminal) return entry.hcTerminal;
+  if (entry.hcAddress?.includes("/")) {
+    return entry.hcAddress.slice(entry.hcAddress.lastIndexOf("/") + 1);
+  }
+  return null;
+}
+
+function indexTerminalEntry(entry, agent, exactByTerminal, shortByTerminal) {
+  const meta = {
+    entry,
+    parentKey: entry.parentKey,
+    lastHeartbeatAt: nonEmpty(agent.lastHeartbeatAt) ?? "",
+    key: entry.key,
+  };
+  if (
+    entry.hcAddress &&
+    entryBetterThan(meta, exactByTerminal.get(entry.hcAddress))
+  ) {
+    exactByTerminal.set(entry.hcAddress, meta);
+  }
+  const shortId = shortTerminalIdOf(entry);
+  if (shortId && entryBetterThan(meta, shortByTerminal.get(shortId))) {
+    shortByTerminal.set(shortId, meta);
+  }
+}
+
+function recordOrEmpty(value) {
+  return isRecord(value) ? value : {};
+}
+
+function mergeTerminalMaps(shortByTerminal, exactByTerminal) {
+  const byTerminal = {};
+  for (const [termKey, meta] of shortByTerminal) {
+    byTerminal[termKey] = meta.entry;
+  }
+  for (const [addrKey, meta] of exactByTerminal) {
+    byTerminal[addrKey] = meta.entry;
+  }
+  return byTerminal;
+}
+
 /**
  * Parses a `toolkit agent ls --active --json --limit 200` payload into the
  * shared `agents.fleetGraph` structure. Returns null if the payload is unusable.
  */
 export function buildFleetGraph(payload, now = Date.now()) {
-  const items = Array.isArray(payload)
-    ? payload
-    : isRecord(payload) && Array.isArray(payload.items)
-      ? payload.items
-      : null;
+  const items = extractPayloadItems(payload);
   if (items === null) return null;
 
-  const countsByKey = isRecord(payload?.countsByKey) ? payload.countsByKey : {};
-  const topLinksByKey = isRecord(payload?.topLinksByKey)
-    ? payload.topLinksByKey
-    : {};
-  const prioritiesByKey = isRecord(payload?.prioritiesByKey)
-    ? payload.prioritiesByKey
-    : {};
-  const usageByKey = isRecord(payload?.usageByKey) ? payload.usageByKey : {};
+  const countsByKey = recordOrEmpty(payload?.countsByKey);
+  const topLinksByKey = recordOrEmpty(payload?.topLinksByKey);
+  const prioritiesByKey = recordOrEmpty(payload?.prioritiesByKey);
+  const usageByKey = recordOrEmpty(payload?.usageByKey);
+  const maps = { countsByKey, topLinksByKey, prioritiesByKey, usageByKey };
 
   const exactByTerminal = new Map();
   const shortByTerminal = new Map();
@@ -230,61 +279,17 @@ export function buildFleetGraph(payload, now = Date.now()) {
     if (!isRecord(agent)) continue;
     const key = nonEmpty(agent.key);
     if (!key) continue;
-    const isLive = LIVE_STATUSES.has(agent.status);
-    if (isLive) {
+    if (LIVE_STATUSES.has(agent.status)) {
       liveCount++;
       if (agent.parentKey != null) subagentCount++;
     }
-    const usage = normalizeUsage(usageByKey[key], agent.model);
-    const entry = {
-      key,
-      name: nonEmpty(agent.name) ?? key,
-      harness: nonEmpty(agent.harness),
-      model: nonEmpty(agent.model) ?? usage?.latestModel ?? null,
-      effort: nonEmpty(agent.effort),
-      status: nonEmpty(agent.status),
-      parentKey: nonEmpty(agent.parentKey),
-      hcAddress: nonEmpty(agent.hcAddress),
-      hcTerminal: nonEmpty(agent.hcTerminal),
-      hostname: nonEmpty(agent.hostname),
-      machineId: nonEmpty(agent.machineId),
-      counts: isRecord(countsByKey[key]) ? countsByKey[key] : null,
-      topLinks: Array.isArray(topLinksByKey[key]) ? topLinksByKey[key] : [],
-      priority: nonEmpty(prioritiesByKey[key]),
-      usage,
-    };
-    const meta = {
-      entry,
-      parentKey: entry.parentKey,
-      lastHeartbeatAt: nonEmpty(agent.lastHeartbeatAt) ?? "",
-      key,
-    };
-    if (entry.hcAddress) {
-      if (entryBetterThan(meta, exactByTerminal.get(entry.hcAddress))) {
-        exactByTerminal.set(entry.hcAddress, meta);
-      }
-    }
-    const shortId =
-      entry.hcTerminal ??
-      (entry.hcAddress?.includes("/")
-        ? entry.hcAddress.slice(entry.hcAddress.lastIndexOf("/") + 1)
-        : null);
-    if (shortId && entryBetterThan(meta, shortByTerminal.get(shortId))) {
-      shortByTerminal.set(shortId, meta);
-    }
-  }
-
-  const byTerminal = {};
-  for (const [termKey, meta] of shortByTerminal) {
-    byTerminal[termKey] = meta.entry;
-  }
-  for (const [addrKey, meta] of exactByTerminal) {
-    byTerminal[addrKey] = meta.entry;
+    const entry = toFleetEntry(agent, key, maps);
+    indexTerminalEntry(entry, agent, exactByTerminal, shortByTerminal);
   }
 
   return {
     items,
-    byTerminal,
+    byTerminal: mergeTerminalMaps(shortByTerminal, exactByTerminal),
     countsByKey,
     topLinksByKey,
     prioritiesByKey,
@@ -322,9 +327,9 @@ export function lookupFleetEntry(fleetGraph, address, localHost) {
         ""
       ).toLowerCase();
       if (
+        candHost === machine ||
         !candAddr.includes("/") ||
-        candAddr.startsWith(`${machine}/`) ||
-        candHost === machine
+        candAddr.startsWith(`${machine}/`)
       ) {
         return candidate;
       }
@@ -355,52 +360,75 @@ export function priorityCommandArgs(coreId, terminalId, level) {
   return ["agent", "priority", "clear", coreId, terminalId, "--json"];
 }
 
+function extractPriorityList(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (isRecord(payload) && Array.isArray(payload.priorities)) {
+    return payload.priorities;
+  }
+  return null;
+}
+
+function buildMachineByCore(coreIds) {
+  const machineByCore = new Map();
+  if (!isRecord(coreIds)) return machineByCore;
+  for (const [machine, id] of Object.entries(coreIds)) {
+    if (nonEmpty(id)) machineByCore.set(id, machine);
+  }
+  return machineByCore;
+}
+
+function collectUnresolvedMarks(
+  currentMarks,
+  localCore,
+  knownMachines,
+  validLevels,
+) {
+  const next = {};
+  if (!isRecord(currentMarks)) return next;
+  for (const [address, level] of Object.entries(currentMarks)) {
+    const split = address.lastIndexOf("/");
+    const resolved =
+      split === -1
+        ? Boolean(nonEmpty(localCore))
+        : knownMachines.has(address.slice(0, split));
+    if (!resolved && validLevels.has(level)) next[address] = level;
+  }
+  return next;
+}
+
+function resolvePriorityAddress(item, localCore, machineByCore) {
+  const coreId = nonEmpty(item.coreId);
+  const terminalId = nonEmpty(item.terminalId);
+  if (!coreId || !terminalId) return null;
+  if (localCore && coreId === localCore) return terminalId;
+  if (machineByCore.has(coreId)) {
+    return `${machineByCore.get(coreId)}/${terminalId}`;
+  }
+  return null;
+}
+
 /**
  * Merges `toolkit agent priority list --json` state into local Herdr address marks.
  */
-export function mergeServerPriorities(
-  payload,
-  currentMarks,
-  localCore,
-  coreIds,
-  validLevels,
-) {
-  const list = Array.isArray(payload)
-    ? payload
-    : isRecord(payload) && Array.isArray(payload.priorities)
-      ? payload.priorities
-      : null;
+export function mergeServerPriorities(payload, currentMarks, context) {
+  const list = extractPriorityList(payload);
   if (list === null) return null;
 
-  const machineByCore = new Map();
-  if (isRecord(coreIds)) {
-    for (const [machine, id] of Object.entries(coreIds)) {
-      if (nonEmpty(id)) machineByCore.set(id, machine);
-    }
-  }
+  const { localCore, coreIds, validLevels } = context;
+  const machineByCore = buildMachineByCore(coreIds);
   const knownMachines = new Set(machineByCore.values());
-  const next = {};
-  if (isRecord(currentMarks)) {
-    for (const [address, level] of Object.entries(currentMarks)) {
-      const split = address.lastIndexOf("/");
-      const resolved =
-        split < 0
-          ? Boolean(nonEmpty(localCore))
-          : knownMachines.has(address.slice(0, split));
-      if (!resolved && validLevels.has(level)) next[address] = level;
-    }
-  }
+  const next = collectUnresolvedMarks(
+    currentMarks,
+    localCore,
+    knownMachines,
+    validLevels,
+  );
   for (const item of list) {
     if (!isRecord(item) || item.ended) continue;
-    const coreId = nonEmpty(item.coreId);
-    const terminalId = nonEmpty(item.terminalId);
     const level = nonEmpty(item.priority);
-    if (!coreId || !terminalId || !level || !validLevels.has(level)) continue;
-    if (localCore && coreId === localCore) {
-      next[terminalId] = level;
-    } else if (machineByCore.has(coreId)) {
-      next[`${machineByCore.get(coreId)}/${terminalId}`] = level;
-    }
+    if (!level || !validLevels.has(level)) continue;
+    const address = resolvePriorityAddress(item, localCore, machineByCore);
+    if (address) next[address] = level;
   }
   return next;
 }
@@ -444,13 +472,11 @@ export async function syncServerPriorities({
     if (r?.code !== 0 || !r.stdout?.trim())
       return { ok: false, changed: false };
     const current = sharedFn("agents.priorities");
-    const merged = mergeServerPriorities(
-      JSON.parse(r.stdout),
-      current,
-      localCore ?? sharedFn("herdr.local-core"),
-      sharedFn("herdr.core-ids"),
+    const merged = mergeServerPriorities(JSON.parse(r.stdout), current, {
+      localCore: localCore ?? sharedFn("herdr.local-core"),
+      coreIds: sharedFn("herdr.core-ids"),
       validLevels,
-    );
+    });
     if (merged === null) return { ok: false, changed: false };
     const changed = JSON.stringify(merged) !== JSON.stringify(current ?? {});
     if (changed) setSharedFn("agents.priorities", merged);

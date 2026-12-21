@@ -566,13 +566,7 @@ export default class Menu extends View {
     if (!address || !pick) return;
     const level = priorityOf(address) === pick.id ? null : pick.id;
     writePriority(address, level);
-    syncMenuPriority(
-      address,
-      level,
-      shared("herdr.local-core"),
-      shared("herdr.core-ids"),
-      exec,
-    );
+    syncMenuPriority(address, level, shared, exec);
     closeOverlay(props()?.overlay);
   }
 

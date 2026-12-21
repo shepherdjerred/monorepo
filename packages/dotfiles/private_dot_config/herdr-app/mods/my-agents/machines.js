@@ -41,8 +41,10 @@ export function hostKey(value) {
 
 export async function loadMachineAliases(hcFn, sharedFn, setSharedFn) {
   const r = await hcFn(["machine", "ls", "--json"]);
-  if (r.code !== 0)
-    throw new Error(r.stderr.trim() || `hc machine ls exited ${r.code}`);
+  if (r.code !== 0) {
+    const err = r.stderr.trim();
+    throw new Error(err.length > 0 ? err : `hc machine ls exited ${r.code}`);
+  }
   const machines = JSON.parse(r.stdout).machines;
   machineAliases = Object.fromEntries(
     machines.map((m) => [m.name, [m.target, m.host]]),
@@ -56,7 +58,7 @@ export async function loadMachineAliases(hcFn, sharedFn, setSharedFn) {
 export function device(machine, platform) {
   if (!machine) return platform === "windows" ? "windows" : "laptop";
   const key = [machine, ...(machineAliases[machine] ?? [])]
-    .map(hostKey)
+    .map((item) => hostKey(item))
     .find((k) => k in DEVICES);
   return key ? DEVICES[key] : null;
 }
@@ -68,7 +70,7 @@ export function deviceTitle(machine, localHost = "", platform = "") {
     return platform === "windows" ? "Windows" : "This computer";
   }
   const key = [machine, ...(machineAliases[machine] ?? [])]
-    .map(hostKey)
+    .map((item) => hostKey(item))
     .find((k) => k in DEVICE_TITLES);
   return key ? DEVICE_TITLES[key] : machine;
 }
@@ -79,7 +81,7 @@ export function machineRank(machine, localHost, platform) {
 }
 
 export function duration(ms) {
-  const m = Math.floor(ms / 60000);
+  const m = Math.floor(ms / 60_000);
   if (m < 1) return "<1m";
   if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);
@@ -138,6 +140,6 @@ export const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 export function terminalKey(address, localCore, coreIds) {
   const split = address.lastIndexOf("/");
   const terminalId = address.slice(split + 1);
-  const coreId = split < 0 ? localCore : coreIds?.[address.slice(0, split)];
+  const coreId = split === -1 ? localCore : coreIds?.[address.slice(0, split)];
   return coreId && terminalId ? { coreId, terminalId } : null;
 }

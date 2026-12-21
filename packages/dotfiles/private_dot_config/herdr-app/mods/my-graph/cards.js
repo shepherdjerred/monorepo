@@ -118,7 +118,8 @@ export function renderHeader(t, data, openUrl) {
     );
 }
 
-export function renderRuntimeCard(t, data, liveTerms, onSelectChild, openUrl) {
+export function renderRuntimeCard(t, data, liveTerms, actions) {
+  const { onSelectChild, openUrl } = actions;
   const rt = data.runtime;
   const modelVal = rt.model
     ? rt.modelSource === "launch"
@@ -133,7 +134,7 @@ export function renderRuntimeCard(t, data, liveTerms, onSelectChild, openUrl) {
     .when(Boolean(rt.machine), (el) =>
       el.child(kvRow(t, "Machine", rt.machine)),
     )
-    .when(Boolean(rt.branch || rt.worktreePath), (el) =>
+    .when(Boolean(rt.branch ?? rt.worktreePath), (el) =>
       el.child(
         h_flex()
           .gap(8)
@@ -154,8 +155,8 @@ export function renderRuntimeCard(t, data, liveTerms, onSelectChild, openUrl) {
                   .text_color(t.foreground)
                   .child(rt.branch ?? shortPath(rt.worktreePath)),
               )
-              .when(rt.dirty, (el) =>
-                el.child(
+              .when(rt.dirty, (rowEl) =>
+                rowEl.child(
                   div()
                     .flex_none()
                     .px(5)
@@ -253,8 +254,8 @@ export function renderRuntimeCard(t, data, liveTerms, onSelectChild, openUrl) {
                     .text_color(t.foreground)
                     .child(child.name),
                 )
-                .when(Boolean(child.model), (el) =>
-                  el.child(
+                .when(Boolean(child.model), (childEl) =>
+                  childEl.child(
                     div()
                       .flex_none()
                       .max_w(90)

@@ -59,7 +59,7 @@ function topLinkedRef(entry) {
     if (rank < bestRank) {
       bestRank = rank;
       const label =
-        link.kind === "pr" && /#(\d+)$/.test(refId)
+        link.kind === "pr" && /#\d+$/.test(refId)
           ? `#${/#(\d+)$/.exec(refId)[1]}`
           : refId;
       best = { label, url };
@@ -96,21 +96,29 @@ export function graphMenuItems(target, fleetGraph, localHost) {
   return actions;
 }
 
+async function runExecQuiet(execFn, cmd, args) {
+  try {
+    await execFn(cmd, args);
+  } catch {
+    // Ignore external command failures from menu actions.
+  }
+}
+
 export function openMenuUrl(url, execFn, platform) {
   const target = nonEmpty(url);
   if (
     !target ||
-    !/^https?:\/\//i.test(target) ||
-    typeof execFn !== "function"
+    typeof execFn !== "function" ||
+    !/^https?:\/\//i.test(target)
   ) {
     return;
   }
   if (platform === "windows") {
-    void execFn("cmd", ["/c", "start", "", target]).catch(() => {});
+    void runExecQuiet(execFn, "cmd", ["/c", "start", "", target]);
   } else if (platform === "linux") {
-    void execFn("xdg-open", [target]).catch(() => {});
+    void runExecQuiet(execFn, "xdg-open", [target]);
   } else {
-    void execFn("open", [target]).catch(() => {});
+    void runExecQuiet(execFn, "open", [target]);
   }
 }
 
@@ -127,28 +135,33 @@ const PROVIDER_BY_BIN = {
   muse: "muse",
 };
 
+function firstWord(arg) {
+  return (arg ?? "").replace(/^[&\s'"]+/, "").split(/['"\s]/)[0];
+}
+
+function binaryLeaf(token) {
+  return token
+    .split(/[\\/]/)
+    .pop()
+    .replace(/\.exe$/i, "")
+    .toLowerCase();
+}
+
 export function providerFromArgv(argv) {
   const list = argv ?? [];
-  const word = (a) => (a ?? "").replace(/^[&\s'"]+/, "").split(/['"\s]/)[0];
-  const leaf = (w) =>
-    w
-      .split(/[\\/]/)
-      .pop()
-      .replace(/\.exe$/i, "")
-      .toLowerCase();
   const head = list.includes("--") ? list.slice(0, list.indexOf("--")) : list;
   if (
     /^-[a-z]*c$/i.test(head[1] ?? "") &&
     head[4] &&
-    leaf(word(head[3])) === leaf(word(head[0]))
+    binaryLeaf(firstWord(head[3])) === binaryLeaf(firstWord(head[0]))
   ) {
-    const wrapped = PROVIDER_BY_BIN[leaf(word(head[4]))];
+    const wrapped = PROVIDER_BY_BIN[binaryLeaf(firstWord(head[4]))];
     if (wrapped) return wrapped;
   }
   return list
-    .map(word)
+    .map((arg) => firstWord(arg))
     .filter((w, i) => i === 0 || /[\\/]/.test(w))
-    .map((w) => PROVIDER_BY_BIN[leaf(w)])
+    .map((w) => PROVIDER_BY_BIN[binaryLeaf(w)])
     .find(Boolean);
 }
 
@@ -172,20 +185,26 @@ export function priorityOfFrom(sharedFn, address) {
 }
 
 export function writePriorityTo(sharedFn, setSharedFn, address, level) {
-  const marks = { ...priorityMarksFrom(sharedFn) };
-  if (level) marks[address] = level;
-  else delete marks[address];
+  const existing = priorityMarksFrom(sharedFn);
+  const marks = level
+    ? { ...existing, [address]: level }
+    : Object.fromEntries(
+        Object.entries(existing).filter(([key]) => key !== address),
+      );
   setSharedFn("agents.priorities", marks);
 }
 
-export function syncMenuPriority(address, level, localCore, coreIds, execFn) {
-  if (!nonEmpty(address) || typeof execFn !== "function") return;
+export function syncMenuPriority(address, level, sharedFn, execFn) {
+  if (typeof execFn !== "function" || !nonEmpty(address)) return;
   const split = address.lastIndexOf("/");
   const terminalId = address.slice(split + 1);
-  const coreId = split < 0 ? localCore : coreIds?.[address.slice(0, split)];
+  const coreId =
+    split === -1
+      ? sharedFn("herdr.local-core")
+      : sharedFn("herdr.core-ids")?.[address.slice(0, split)];
   if (!nonEmpty(coreId) || !nonEmpty(terminalId)) return;
   const args = level
     ? ["agent", "priority", "set", coreId, terminalId, level, "--json"]
     : ["agent", "priority", "clear", coreId, terminalId, "--json"];
-  void execFn("toolkit", args).catch(() => {});
+  void runExecQuiet(execFn, "toolkit", args);
 }

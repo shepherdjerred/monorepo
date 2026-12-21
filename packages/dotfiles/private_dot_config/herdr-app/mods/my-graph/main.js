@@ -32,10 +32,18 @@ import {
 
 const shown = () => Boolean(window()?.visible && graphPanelShown(layout()));
 
+async function runExternalOpen(spec) {
+  try {
+    await exec(spec.command, spec.args);
+  } catch {
+    // Ignore external URL opener failures.
+  }
+}
+
 function openUrl(url) {
   const spec = externalOpenCommand(url, window()?.platform);
   if (!spec) return;
-  void exec(spec.command, spec.args).catch(() => {});
+  void runExternalOpen(spec);
 }
 
 function focusedTargetAddress() {
@@ -56,7 +64,7 @@ function lookupFleet(address) {
     .trim()
     .toLowerCase()
     .replace(/\.local$/, "");
-  if (!address.includes("/") && host && map[`${host}/${address}`]) {
+  if (host && !address.includes("/") && map[`${host}/${address}`]) {
     return map[`${host}/${address}`];
   }
   if (address.includes("/")) {
@@ -78,7 +86,7 @@ export default class Graph extends View {
 
   schedule(cx, target) {
     if (checking()) return;
-    if (!shown() || !target) {
+    if (!target || !shown()) {
       this.timer?.cancel();
       this.timer = null;
       return;
@@ -88,23 +96,27 @@ export default class Graph extends View {
       this.inspected = null;
       this.inspectedFor = null;
       this.timer?.cancel();
-      this.timer = cx.timer.after(0, (cx) => this.poll(cx));
+      this.timer = cx.timer.after(0, (timerCx) => {
+        this.poll(timerCx);
+      });
       return;
     }
-    if (!this.timer) {
-      this.timer = cx.timer.after(0, (cx) => this.poll(cx));
-    }
+    this.timer ??= cx.timer.after(0, (timerCx) => {
+      this.poll(timerCx);
+    });
   }
 
   poll(cx) {
     this.timer = null;
     const target = this.target;
-    if (!shown() || !target) return;
-    this.timer = cx.timer.after(5000, (cx) => this.poll(cx));
+    if (!target || !shown()) return;
+    this.timer = cx.timer.after(5000, (timerCx) => {
+      this.poll(timerCx);
+    });
     if (this.polling) return;
     this.polling = true;
     this.loading = this.inspectedFor !== target;
-    cx.spawn(async (cx) => {
+    cx.spawn(async (taskCx) => {
       try {
         const r = await exec(
           "toolkit",
@@ -118,10 +130,10 @@ export default class Graph extends View {
           this.inspectedFor = target;
         }
         this.loading = false;
-        cx.notify();
+        taskCx.notify();
       } catch {
         this.loading = false;
-        cx.notify();
+        taskCx.notify();
       } finally {
         this.polling = false;
       }
@@ -210,14 +222,12 @@ export default class Graph extends View {
           .when(Boolean(data), (el) =>
             el
               .child(
-                renderRuntimeCard(
-                  t,
-                  data,
-                  liveTerms,
-                  (child) =>
-                    this.focusOrOpenChild(child, liveTerms, paneByTerm),
+                renderRuntimeCard(t, data, liveTerms, {
+                  onSelectChild: (child) => {
+                    this.focusOrOpenChild(child, liveTerms, paneByTerm);
+                  },
                   openUrl,
-                ),
+                }),
               )
               .child(renderUsageCard(t, data.usage, openUrl))
               .child(renderConnectedWork(t, data.linkGroups, openUrl)),
