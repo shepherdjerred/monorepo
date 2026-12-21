@@ -2,22 +2,18 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import satori, { type Font } from "satori";
+import { ContactSheet, type ContactSheetItem } from "./contact-sheet.tsx";
+import { FRIENDLY_PINS } from "./friendly-pins.ts";
+import { PinCard, type LoadedPhotos } from "./pin-card.tsx";
 import {
   CONTACT_SHEET_HEIGHT,
   CONTACT_SHEET_WIDTH,
-  FRIENDLY_PINS,
   PHOTO_SOURCES,
   PIN_HEIGHT,
   PIN_WIDTH,
   type PhotoName,
   type PinSpec,
-} from "./friendly-pins.ts";
-import {
-  ContactSheet,
-  PinCard,
-  type ContactSheetItem,
-  type LoadedPhotos,
-} from "./pin-card.tsx";
+} from "./pin-schema.ts";
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const PINTEREST_TITLE_LIMIT = 100;
