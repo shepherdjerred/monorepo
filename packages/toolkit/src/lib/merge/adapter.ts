@@ -91,6 +91,33 @@ export async function runMergeWork(
   return submitNativeMerge(top, io.put, (sha) => reconcile(work, io, sha));
 }
 
+const MergeCommitQuerySchema = z.object({
+  repository: z.object({
+    pullRequest: z
+      .object({
+        mergeCommit: z
+          .object({ oid: z.string().regex(/^[a-f0-9]{40}$/u) })
+          .nullable(),
+      })
+      .nullable(),
+  }),
+});
+
+/** GitHub REST API 2026-03-10 omits merge_commit_sha on pull request payloads.
+ * Read the merged commit OID via GraphQL when REST does not include it. */
+async function readMergeCommitSha(
+  github: GitHubClient,
+  pr: number,
+): Promise<string | null> {
+  const [owner, name] = github.repo.split("/");
+  const data = await github.graphql(
+    "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){mergeCommit{oid}}}}",
+    { owner, name, number: pr },
+    MergeCommitQuerySchema,
+  );
+  return data.repository.pullRequest?.mergeCommit?.oid ?? null;
+}
+
 /** Deliberately no user credential resolution, gh, gs, checkout, or custom API host. */
 export function workerAdapter(
   work: MergeWork,
@@ -132,6 +159,7 @@ export function workerAdapter(
         : undefined,
     main: () => readMainTip(github),
     snapshot: (pr) => observer.snapshot(pr, undefined, true, "main"),
+    mergeCommit: (pr) => readMergeCommitSha(github, pr),
     read: async (path) => {
       const response = await send(path, { method: "GET" });
       if (!response.ok)

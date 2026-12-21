@@ -346,3 +346,56 @@ test("provider 200 merged still requires complete readback with the correct SHA"
   });
   expect(io.put).toHaveBeenCalledTimes(1);
 });
+
+test("GitHub API 2026-03-10 omitted merge_commit_sha works for submit, prepare, and GraphQL reconcile", async () => {
+  const { work, io, routes, bottom } = candidate();
+  const { merge_commit_sha: _omitted, ...openWithoutMergeSha } = bottom;
+  routes.set(pullPath(99), openWithoutMergeSha);
+
+  expect(await resolveMembers(99, false, io.read)).toEqual([
+    { pr: 99, headSha: CI_HEAD },
+  ]);
+  expect(
+    await runMergeWork({ ...work, kind: "prepare", prepared: null }, io),
+  ).toMatchObject({ kind: "ready", prepared: work.prepared });
+
+  const claim = { ...work, kind: "reconcile" as const, githubRequestId: UUID };
+  const mergedWithoutMergeSha = {
+    ...openWithoutMergeSha,
+    merged: true,
+    state: "closed",
+  };
+  const request = vi.fn(async (input: string | URL, init?: RequestInit) => {
+    const url = input.toString();
+    if (url.endsWith(`${pullPath(99)}/merge-async/${UUID}`))
+      return Response.json({ status: "merged", details: { sha: FIRST } });
+    if (url.endsWith(pullPath(99))) return Response.json(mergedWithoutMergeSha);
+    if (url.endsWith(commitPath(FIRST)))
+      return Response.json({
+        sha: FIRST,
+        tree: { sha: TREE },
+        parents: [{ sha: CI_BASE }],
+      });
+    if (url.endsWith(commitPath(CI_HEAD)))
+      return Response.json({ sha: CI_HEAD, tree: { sha: TREE } });
+    if (url.endsWith("/branches/main"))
+      return Response.json({ commit: { sha: FIRST } });
+    if (url.endsWith("/graphql") && init?.method === "POST")
+      return Response.json({
+        data: {
+          repository: { pullRequest: { mergeCommit: { oid: FIRST } } },
+        },
+      });
+    return new Response(null, { status: 404 });
+  });
+  vi.stubGlobal("fetch", request);
+  try {
+    const adapter = workerAdapter(claim, { MERGE_GH_TOKEN: "ghs_fixture" });
+    expect(await runMergeWork(claim, adapter)).toEqual({
+      kind: "merged",
+      commits: [FIRST],
+    });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
