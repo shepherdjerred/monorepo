@@ -53,6 +53,15 @@ import type {
   StartExploreTurnInput,
 } from "#src/lib/explore/explore-runs-contract.ts";
 
+function detectBrowserTimezone(): string | undefined {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone.trim();
+    return tz.length > 0 && tz.length <= 100 ? tz : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function conversationKey(conversationId: string | null): string {
   return conversationId ?? NEW_CONVERSATION_KEY;
 }
@@ -319,6 +328,7 @@ export function ExploreRunsProvider(props: { children: ReactNode }) {
       setErrors((current) => clearExploreClientError(current, key));
 
       try {
+        const browserTimezone = detectBrowserTimezone();
         const summary = ExploreActiveRunSchema.parse(
           await startMutation.mutateAsync({
             ...(input.model === undefined ? {} : { model: input.model }),
@@ -329,6 +339,7 @@ export function ExploreRunsProvider(props: { children: ReactNode }) {
             input.attachmentIds.length === 0
               ? {}
               : { attachmentIds: [...input.attachmentIds] }),
+            ...(browserTimezone === undefined ? {} : { browserTimezone }),
           }),
         );
         const started = applyStreamEvent(initial, {

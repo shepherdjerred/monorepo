@@ -622,15 +622,133 @@ describe("prepare_subscription_creation", () => {
   });
 });
 
+describe("prepare_subscription_update", () => {
+  const SECOND_CHANNEL = testChannelId("520005");
+  const TWO_CHANNELS: PostableChannel[] = [
+    { id: CHANNEL, name: "scout-reports", parentId: null },
+    { id: SECOND_CHANNEL, name: "league-feed", parentId: null },
+  ];
+
+  async function seedTrackedFeed(alias: string, channelId = CHANNEL) {
+    const now = new Date();
+    const player = await prisma.player.create({
+      data: {
+        alias,
+        serverId: GUILD,
+        creatorDiscordId: REQUESTER,
+        createdTime: now,
+        updatedTime: now,
+      },
+    });
+    await prisma.subscription.create({
+      data: {
+        playerId: player.id,
+        channelId,
+        serverId: GUILD,
+        creatorDiscordId: REQUESTER,
+        createdTime: now,
+        updatedTime: now,
+      },
+    });
+    return player;
+  }
+
+  test("mints a subscription_update intent to move feeds and exclude ARAM without mutating state", async () => {
+    await seedTrackedFeed("Alpha");
+    await seedTrackedFeed("Bravo");
+    const tools = executors({
+      listChannels: () => Promise.resolve(TWO_CHANNELS),
+    });
+
+    const result = await tools.prepareSubscriptionUpdate({
+      guildId: GUILD,
+      fromChannelId: CHANNEL,
+      toChannelId: SECOND_CHANNEL,
+      excludeAram: true,
+    });
+
+    expect(result.kind).toBe("creation_confirmation_required");
+    expect(result.intent?.kind).toBe("subscription_update");
+    expect(result.intent?.summary).toContain("#league-feed");
+    expect(result.intent?.summary).toContain("exclude ARAM");
+    expect(result.message).toContain("Nothing has been changed yet");
+
+    const row = await prisma.confirmationIntent.findFirstOrThrow();
+    const payload = ConfirmationIntentPayloadSchema.parse(
+      JSON.parse(row.payload),
+    );
+    expect(payload.kind).toBe("subscription_update");
+    if (payload.kind !== "subscription_update") return;
+    expect(payload.aliases).toBe("all");
+    expect(payload.fromChannelId).toBe(CHANNEL);
+    expect(payload.toChannelId).toBe(SECOND_CHANNEL);
+    expect(payload.filters?.filters[0]?.queues).not.toContain("aram");
+    expect(payload.filters?.filters[0]?.queues).toContain("solo");
+
+    // Proposal only — feeds remain untouched.
+    const subs = await prisma.subscription.findMany({
+      where: { serverId: GUILD },
+    });
+    expect(subs.every((sub) => sub.channelId === CHANNEL)).toBe(true);
+    expect(subs.every((sub) => sub.filters === null)).toBe(true);
+  });
+
+  test("refuses conflicting excludeAram + queues, missing aliases, and unpostable channels", async () => {
+    await seedTrackedFeed("Alpha");
+    const tools = executors({
+      listChannels: () => Promise.resolve(TWO_CHANNELS),
+    });
+
+    const conflict = await tools.prepareSubscriptionUpdate({
+      guildId: GUILD,
+      aliases: ["Alpha"],
+      excludeAram: true,
+      queues: ["solo"],
+    });
+    expect(conflict.kind).toBe("invalid");
+
+    const missing = await tools.prepareSubscriptionUpdate({
+      guildId: GUILD,
+      aliases: ["NonExistent"],
+      excludeAram: true,
+    });
+    expect(missing.kind).toBe("invalid");
+    expect(missing.message).toContain("NonExistent");
+
+    const badChannel = await tools.prepareSubscriptionUpdate({
+      guildId: GUILD,
+      aliases: ["Alpha"],
+      toChannelId: FOREIGN_CHANNEL,
+    });
+    expect(badChannel.kind).toBe("invalid");
+    expect(await prisma.confirmationIntent.count()).toBe(0);
+  });
+});
+
 describe("prepare_competition_creation", () => {
-  test("a valid request mints a competition intent", async () => {
+  test("a valid request mints a competition intent with includeAllTrackedPlayers defaulting to true", async () => {
     const result = await executors().prepareCompetition(competitionInput());
 
     expect(result.kind).toBe("creation_confirmation_required");
     expect(result.intent?.kind).toBe("competition");
+    expect(result.intent?.summary).toContain("enrolling all tracked players");
     const row = await prisma.confirmationIntent.findFirstOrThrow();
     expect(row.kind).toBe("competition");
+    const payload = ConfirmationIntentPayloadSchema.parse(
+      JSON.parse(row.payload),
+    );
+    expect(payload.kind).toBe("competition");
+    if (payload.kind !== "competition") return;
+    expect(payload.includeAllTrackedPlayers).toBe(true);
     await expect(prisma.competition.count()).resolves.toBe(0);
+  });
+
+  test("allows explicit includeAllTrackedPlayers: false for an empty roster", async () => {
+    const result = await executors().prepareCompetition(
+      competitionInput({ includeAllTrackedPlayers: false }),
+    );
+    expect(result.kind).toBe("creation_confirmation_required");
+    expect(result.intent?.summary).toContain("empty roster");
   });
 
   test("a window longer than the 90-day cap is refused here, not at confirm", async () => {

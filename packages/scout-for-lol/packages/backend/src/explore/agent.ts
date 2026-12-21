@@ -173,7 +173,7 @@ async function streamExploreAgentInternal(
 
   const agent = new ToolLoopAgent({
     id: "scout-explore-agent",
-    instructions: `${exploreAgentInstructions(skillOptions)}\n\n${exploreAskerSection(asker, { canCreate: creationCapability !== null })}`,
+    instructions: `${exploreAgentInstructions(skillOptions)}\n\n${exploreAskerSection(asker, { canCreate: creationCapability !== null, browserTimezone: params.browserTimezone ?? null })}`,
     model: withExploreSpend(runtime.languageModel(model, ["tools"]), {
       ownerId: params.requesterId,
       runId: params.runId,

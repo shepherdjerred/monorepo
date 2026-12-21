@@ -29,6 +29,7 @@ import type { CreationToolContext } from "#src/explore/creation/context.ts";
 import { prepareCompetitionCreation } from "#src/explore/creation/prepare-competition.ts";
 import { prepareReportCreation } from "#src/explore/creation/prepare-report.ts";
 import { prepareReportUpdate } from "#src/explore/creation/prepare-report-update.ts";
+import { prepareSubscriptionUpdate } from "#src/explore/creation/prepare-subscription-update.ts";
 import {
   CreationChannelsResultSchema,
   CreationPrepareResultSchema,
@@ -39,6 +40,7 @@ import {
   PrepareReportToolInputSchema,
   PrepareReportUpdateToolInputSchema,
   PrepareSubscriptionToolInputSchema,
+  PrepareSubscriptionUpdateToolInputSchema,
 } from "#src/explore/creation/schemas.ts";
 import {
   listCreationTargets,
@@ -154,6 +156,10 @@ export function createCreationToolExecutors(input: {
       input.track("prepare_subscription_creation", () =>
         prepareSubscriptionCreation(context, raw),
       ),
+    prepareSubscriptionUpdate: (raw: unknown) =>
+      input.track("prepare_subscription_update", () =>
+        prepareSubscriptionUpdate(context, raw),
+      ),
     prepareCompetition: (raw: unknown) =>
       input.track("prepare_competition_creation", () =>
         prepareCompetitionCreation(context, raw),
@@ -195,7 +201,7 @@ export function createCreationExploreTools(input: CreationExploreToolsInput) {
       execute: (raw) => executors.listChannels(raw),
     }),
     prepare_report_creation: tool({
-      description: `Prepare a scheduled ScoutQL report for the user to confirm. Validate the query with validate_report_query first and confirm the title, channel, schedule and timezone with the user. ${PREPARE_DESCRIPTION_SUFFIX}`,
+      description: `Prepare a scheduled ScoutQL report for the user to confirm. Validate the query with validate_report_query first. When one server is eligible, infer sensible defaults from get_server_setup and browserTimezone (primary feed channel, Monday 09:00 local for weekly / 09:00 local for daily, concise title) and prepare the card on turn 1 — the user can edit fields on the card before confirming. ${PREPARE_DESCRIPTION_SUFFIX}`,
       inputSchema: PrepareReportToolInputSchema,
       outputSchema: CreationPrepareResultSchema,
       execute: (raw) => executors.prepareReport(raw),
@@ -212,8 +218,14 @@ export function createCreationExploreTools(input: CreationExploreToolsInput) {
       outputSchema: CreationPrepareResultSchema,
       execute: (raw) => executors.prepareSubscription(raw),
     }),
+    prepare_subscription_update: tool({
+      description: `Prepare an update to existing tracked-player feeds for the user to confirm: move feeds between channels (fromChannelId / aliases -> toChannelId) and/or update queue filters (excludeAram or explicit queues, or null to notify all). Use get_server_setup to check current aliases and channels first. This changes nothing yet. It returns a confirmation card, saved in this Explore conversation, that the user must accept within ten minutes; say plainly that nothing has been changed yet.`,
+      inputSchema: PrepareSubscriptionUpdateToolInputSchema,
+      outputSchema: CreationPrepareResultSchema,
+      execute: (raw) => executors.prepareSubscriptionUpdate(raw),
+    }),
     prepare_competition_creation: tool({
-      description: `Prepare a competition for the user to confirm. Confirm the title, description, visibility, scoring criteria, channel and the exact date window with the user first; dates are ISO-8601 timestamps and a fixed window may not exceed 90 days. ${PREPARE_DESCRIPTION_SUFFIX}`,
+      description: `Prepare a competition for the user to confirm. When one server is eligible, infer sensible defaults from get_server_setup and browserTimezone (channel, title, includeAllTrackedPlayers: true) and prepare the card on turn 1 when the user's request is clear; dates are ISO-8601 timestamps and a fixed window may not exceed 90 days. ${PREPARE_DESCRIPTION_SUFFIX}`,
       inputSchema: PrepareCompetitionToolInputSchema,
       outputSchema: CreationPrepareResultSchema,
       execute: (raw) => executors.prepareCompetition(raw),

@@ -38,6 +38,7 @@ const CREATE_PERMISSION: Record<CreationIntentKind, Permission> = {
   subscription: P("subscriptions", "create"),
   competition: P("competitions", "create"),
   report_update: P("reports", "update"),
+  subscription_update: P("subscriptions", "update"),
 };
 
 const DENIED: CreationLimitPreview = { atLimit: false, limitMessage: null };
@@ -60,8 +61,8 @@ async function limitFor(
   kind: CreationIntentKind,
 ): Promise<CreationLimitPreview> {
   if (!permitted(guild, kind)) return DENIED;
-  // Editing an existing report has no creation limit to preview.
-  if (kind === "report_update") return DENIED;
+  // Editing an existing entity has no creation limit to preview.
+  if (kind === "report_update" || kind === "subscription_update") return DENIED;
   if (kind === "report") {
     return await previewReportLimit(context.db, {
       guildId: guild.guildId,
@@ -184,7 +185,7 @@ function targetsMessage(
   if (total === 1) {
     return channelsUnavailable
       ? "One eligible server. Scout could not reach Discord to list its channels just now, so they are not included — call list_guild_channels before preparing anything, and do not tell the user Scout lacks permission."
-      : "One eligible server, with its postable channels included. Confirm every required field with the user before preparing anything.";
+      : "One eligible server, with its postable channels included. Use sensible defaults from get_server_setup and the user's browserTimezone to prepare a confirmation card right away when the request is clear — the user can edit fields on the card before confirming.";
   }
   const suffix =
     shown < total

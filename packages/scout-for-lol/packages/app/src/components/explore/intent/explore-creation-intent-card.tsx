@@ -1,7 +1,11 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import type { CreationIntentKind } from "@scout-for-lol/data";
+import type {
+  CreationIntentKind,
+  CreationIntentOverrides,
+  DiscordChannelId,
+} from "@scout-for-lol/data";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import {
   ConfirmationOutcomeMessage,
@@ -27,12 +31,25 @@ import { useTRPC } from "#src/lib/query/trpc.ts";
  * The card that turns a prepared report, subscription or competition into a
  * real one.
  *
- * The model minted an intent and nothing else. Confirming is a CSRF-protected
- * mutation that re-runs the whole authorization decision server-side, so this
- * card is exactly one button and the honest reporting of one answer — it never
- * predicts success, and it never offers a retry for an answer that consumed
- * the intent.
+ * The model minted an intent and nothing else. On pending cards the user may
+ * adjust key defaults inline (title, channel, schedule, timezone, or whether
+ * to enroll all tracked players) before confirming; confirming is a
+ * CSRF-protected mutation that merges those edits and re-runs the whole
+ * authorization and channel-ownership decision server-side.
  */
+
+export type EditableIntentDefaults = {
+  readonly title?: string;
+  readonly channelId?: DiscordChannelId;
+  readonly cronExpression?: string;
+  readonly scheduleTimezone?: string;
+  readonly includeAllTrackedPlayers?: boolean;
+};
+
+export type EditableChannelOption = {
+  readonly id: DiscordChannelId;
+  readonly name: string;
+};
 
 function CreatedEntityLink(props: { outcome: CreationConfirmationOutcome }) {
   if (props.outcome.status !== "confirmed") return null;
@@ -41,6 +58,156 @@ function CreatedEntityLink(props: { outcome: CreationConfirmationOutcome }) {
     <Button asChild size="sm">
       <Link to={link.href}>{link.label} →</Link>
     </Button>
+  );
+}
+
+function ScheduleOverrideFields(props: {
+  readonly idPrefix: string;
+  readonly cronExpression?: string | undefined;
+  readonly scheduleTimezone?: string | undefined;
+  readonly disabled: boolean;
+  readonly onChange: (patch: Partial<EditableIntentDefaults>) => void;
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {props.cronExpression !== undefined && (
+        <label
+          className="flex flex-col gap-1"
+          htmlFor={`${props.idPrefix}-cron`}
+        >
+          <span className="font-medium text-scout-subtle">Schedule (cron)</span>
+          <input
+            id={`${props.idPrefix}-cron`}
+            type="text"
+            disabled={props.disabled}
+            value={props.cronExpression}
+            onChange={(event) => {
+              props.onChange({ cronExpression: event.target.value });
+            }}
+            className="h-8 rounded-md border border-scout-border bg-scout-surface px-2 font-mono text-xs text-scout-ink focus:border-scout-primary focus:outline-none"
+          />
+        </label>
+      )}
+      {props.scheduleTimezone !== undefined && (
+        <label className="flex flex-col gap-1" htmlFor={`${props.idPrefix}-tz`}>
+          <span className="font-medium text-scout-subtle">Timezone</span>
+          <input
+            id={`${props.idPrefix}-tz`}
+            type="text"
+            disabled={props.disabled}
+            value={props.scheduleTimezone}
+            onChange={(event) => {
+              props.onChange({ scheduleTimezone: event.target.value });
+            }}
+            className="h-8 rounded-md border border-scout-border bg-scout-surface px-2 text-xs text-scout-ink focus:border-scout-primary focus:outline-none"
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
+function EditableIntentControls(props: {
+  readonly kind: CreationIntentKind;
+  readonly values: EditableIntentDefaults;
+  readonly channels: readonly EditableChannelOption[];
+  readonly disabled: boolean;
+  readonly onChange: (patch: Partial<EditableIntentDefaults>) => void;
+}) {
+  const idPrefix = useId();
+  const { kind, values, channels, disabled, onChange } = props;
+  const isReport = kind === "report" || kind === "report_update";
+  const showTitle =
+    values.title !== undefined && (isReport || kind === "competition");
+  const showChannel = values.channelId !== undefined && channels.length > 0;
+  const showSchedule =
+    isReport &&
+    (values.cronExpression !== undefined ||
+      values.scheduleTimezone !== undefined);
+  const showIncludeAll =
+    kind === "competition" && values.includeAllTrackedPlayers !== undefined;
+
+  if (!showTitle && !showChannel && !showSchedule && !showIncludeAll) {
+    return null;
+  }
+
+  return (
+    <div
+      className="grid gap-2 rounded-md border border-scout-border/70 bg-scout-canvas/60 p-2.5 text-xs"
+      aria-label="Adjust before confirming"
+    >
+      {showTitle && (
+        <label className="flex flex-col gap-1" htmlFor={`${idPrefix}-title`}>
+          <span className="font-medium text-scout-subtle">Title</span>
+          <input
+            id={`${idPrefix}-title`}
+            type="text"
+            maxLength={100}
+            disabled={disabled}
+            value={values.title}
+            onChange={(event) => {
+              onChange({ title: event.target.value });
+            }}
+            className="h-8 rounded-md border border-scout-border bg-scout-surface px-2 text-xs text-scout-ink focus:border-scout-primary focus:outline-none"
+          />
+        </label>
+      )}
+
+      {showChannel && (
+        <label className="flex flex-col gap-1" htmlFor={`${idPrefix}-channel`}>
+          <span className="font-medium text-scout-subtle">Channel</span>
+          <select
+            id={`${idPrefix}-channel`}
+            disabled={disabled}
+            value={values.channelId}
+            onChange={(event) => {
+              const selected = channels.find(
+                (channel) => channel.id === event.target.value,
+              );
+              if (selected !== undefined) {
+                onChange({ channelId: selected.id });
+              }
+            }}
+            className="h-8 rounded-md border border-scout-border bg-scout-surface px-2 text-xs text-scout-ink focus:border-scout-primary focus:outline-none"
+          >
+            {channels.map((channel) => (
+              <option key={channel.id} value={channel.id}>
+                #{channel.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {showSchedule && (
+        <ScheduleOverrideFields
+          idPrefix={idPrefix}
+          cronExpression={values.cronExpression}
+          scheduleTimezone={values.scheduleTimezone}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      )}
+
+      {showIncludeAll && (
+        <label
+          className="flex cursor-pointer items-center gap-2 pt-0.5 text-xs text-scout-ink"
+          htmlFor={`${idPrefix}-include-all`}
+        >
+          <input
+            id={`${idPrefix}-include-all`}
+            type="checkbox"
+            disabled={disabled}
+            checked={values.includeAllTrackedPlayers}
+            onChange={(event) => {
+              onChange({ includeAllTrackedPlayers: event.target.checked });
+            }}
+            className="size-3.5 rounded border-scout-border"
+          />
+          <span>Include all tracked players in this server</span>
+        </label>
+      )}
+    </div>
   );
 }
 
@@ -59,6 +226,10 @@ export function CreationConfirmationView(props: {
   confirming: boolean;
   /** A transport or authorization failure, which never consumes the intent. */
   errorMessage: string | null;
+  /** Optional inline editable defaults shown while pending. */
+  editable?: EditableIntentDefaults;
+  channels?: readonly EditableChannelOption[];
+  onEdit?: (patch: Partial<EditableIntentDefaults>) => void;
   onConfirm: () => void;
 }) {
   const state = confirmationCardState({
@@ -67,6 +238,9 @@ export function CreationConfirmationView(props: {
     expired: props.expired,
   });
   const note = creationCardNote(state, props.intent.kind);
+  const isUpdate =
+    props.intent.kind === "report_update" ||
+    props.intent.kind === "subscription_update";
   return (
     <ExploreConfirmationCard
       state={state}
@@ -82,7 +256,11 @@ export function CreationConfirmationView(props: {
                 disabled={props.confirming || props.expired}
                 onClick={props.onConfirm}
               >
-                {props.confirming ? "Creating…" : "Confirm"}
+                {props.confirming
+                  ? isUpdate
+                    ? "Updating…"
+                    : "Creating…"
+                  : "Confirm"}
               </Button>
             </div>
           ) : (
@@ -101,6 +279,17 @@ export function CreationConfirmationView(props: {
       }
     >
       <p className="whitespace-pre-wrap text-sm">{props.intent.summary}</p>
+      {state === "pending" &&
+        props.editable !== undefined &&
+        props.onEdit !== undefined && (
+          <EditableIntentControls
+            kind={props.intent.kind}
+            values={props.editable}
+            channels={props.channels ?? []}
+            disabled={props.confirming || props.expired}
+            onChange={props.onEdit}
+          />
+        )}
       {note !== null && <p className="text-xs text-scout-subtle">{note}</p>}
     </ExploreConfirmationCard>
   );
@@ -121,7 +310,9 @@ function trackCreationOutcome(
   if (outcome.status === "confirmed") {
     track(
       creationConfirmedEvent(
-        kind === "report_update" ? "report_update" : outcome.created.entity,
+        kind === "report_update" || kind === "subscription_update"
+          ? kind
+          : outcome.created.entity,
       ),
       {
         guild_id: outcome.created.guildId,
@@ -141,10 +332,50 @@ function createdListPathKey(
     case "report_update":
       return trpc.report.list.pathKey();
     case "subscription":
+    case "subscription_update":
       return trpc.subscription.list.pathKey();
     case "competition":
       return trpc.competition.list.pathKey();
   }
+}
+
+function computeIntentOverrides(
+  initial: EditableIntentDefaults | undefined,
+  draft: Partial<EditableIntentDefaults>,
+): CreationIntentOverrides | undefined {
+  if (initial === undefined) return undefined;
+  const overrides: CreationIntentOverrides = {};
+  if (
+    draft.title !== undefined &&
+    draft.title.trim().length > 0 &&
+    draft.title.trim() !== initial.title
+  ) {
+    overrides.title = draft.title.trim();
+  }
+  if (draft.channelId !== undefined && draft.channelId !== initial.channelId) {
+    overrides.channelId = draft.channelId;
+  }
+  if (
+    draft.cronExpression !== undefined &&
+    draft.cronExpression.trim().length > 0 &&
+    draft.cronExpression.trim() !== initial.cronExpression
+  ) {
+    overrides.cronExpression = draft.cronExpression.trim();
+  }
+  if (
+    draft.scheduleTimezone !== undefined &&
+    draft.scheduleTimezone.trim().length > 0 &&
+    draft.scheduleTimezone.trim() !== initial.scheduleTimezone
+  ) {
+    overrides.scheduleTimezone = draft.scheduleTimezone.trim();
+  }
+  if (
+    draft.includeAllTrackedPlayers !== undefined &&
+    draft.includeAllTrackedPlayers !== initial.includeAllTrackedPlayers
+  ) {
+    overrides.includeAllTrackedPlayers = draft.includeAllTrackedPlayers;
+  }
+  return Object.keys(overrides).length === 0 ? undefined : overrides;
 }
 
 /** How often a still-pending card checks whether it was confirmed elsewhere. */
@@ -159,6 +390,7 @@ export function ExploreCreationIntentCard(props: {
   const [outcome, setOutcome] = useState<CreationConfirmationOutcome | null>(
     null,
   );
+  const [draft, setDraft] = useState<Partial<EditableIntentDefaults>>({});
   const mutation = useMutation(
     trpc.explore.confirmCreationIntent.mutationOptions(),
   );
@@ -174,12 +406,31 @@ export function ExploreCreationIntentCard(props: {
       query.state.data?.state === "pending" ? PENDING_STATUS_POLL_MS : false,
   });
   const expiresInMs = new Date(props.intent.expiresAt).getTime() - nowMs;
+  const expired = expiresInMs <= 0 || persisted.data?.state === "expired";
   const displayedOutcome =
     outcome ?? replayedCreationOutcome(props.intent.kind, persisted.data);
+  const isPending =
+    displayedOutcome === null &&
+    !expired &&
+    persisted.data?.state === "pending";
+  const channelsQuery = useQuery({
+    ...trpc.guild.listChannels.queryOptions({ guildId: props.intent.guildId }),
+    enabled: isPending && persisted.data?.editable.channelId !== undefined,
+  });
+  const initialEditable: EditableIntentDefaults | undefined =
+    persisted.data?.editable;
+  const mergedEditable: EditableIntentDefaults | undefined =
+    initialEditable === undefined
+      ? undefined
+      : { ...initialEditable, ...draft };
 
   function confirm(): void {
+    const overrides = computeIntentOverrides(initialEditable, draft);
     mutation.mutate(
-      { intentId: props.intent.intentId },
+      {
+        intentId: props.intent.intentId,
+        ...(overrides === undefined ? {} : { overrides }),
+      },
       {
         onSuccess: (result) => {
           const classified = classifyCreationIntentConfirmation(
@@ -214,9 +465,14 @@ export function ExploreCreationIntentCard(props: {
       intent={props.intent}
       outcome={displayedOutcome}
       expiresInMs={expiresInMs}
-      expired={expiresInMs <= 0 || persisted.data?.state === "expired"}
+      expired={expired}
       confirming={mutation.isPending}
       errorMessage={mutation.error?.message ?? persisted.error?.message ?? null}
+      {...(mergedEditable === undefined ? {} : { editable: mergedEditable })}
+      channels={channelsQuery.data ?? []}
+      onEdit={(patch) => {
+        setDraft((current) => ({ ...current, ...patch }));
+      }}
       onConfirm={confirm}
     />
   );

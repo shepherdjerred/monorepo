@@ -25,6 +25,7 @@ import {
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
   PlayerAliasSchema,
+  QueueTypeSchema,
   RegionSchema,
   ReportCreateInputSchema,
   ReportIdSchema,
@@ -213,6 +214,36 @@ export const PrepareSubscriptionToolInputSchema = z.strictObject({
     ),
 });
 
+export const PrepareSubscriptionUpdateToolInputSchema = z.strictObject({
+  guildId: DiscordGuildIdSchema,
+  aliases: z
+    .union([z.literal("all"), z.array(PlayerAliasSchema).min(1).max(50)])
+    .optional()
+    .describe(
+      'Tracked player aliases to update, or "all" for every matching feed in the server (or in fromChannelId). Defaults to "all" when fromChannelId is set.',
+    ),
+  fromChannelId: DiscordChannelIdSchema.optional().describe(
+    "Source channel to move feeds from or scope filter updates to.",
+  ),
+  toChannelId: DiscordChannelIdSchema.optional().describe(
+    "Destination channel to move matching feeds into.",
+  ),
+  excludeAram: z
+    .boolean()
+    .optional()
+    .describe(
+      "Set true to exclude ARAM queues (ARAM, ARAM Clash, ARAM Mayhem) from matching feeds; set false to clear queue filters.",
+    ),
+  queues: z
+    .array(QueueTypeSchema)
+    .min(1)
+    .nullable()
+    .optional()
+    .describe(
+      "Explicit queue allow-list for matching feeds, or null to clear queue filters (notify on all queues). Do not combine with excludeAram.",
+    ),
+});
+
 const CompetitionDatesToolInputSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("FIXED_DATES"),
@@ -226,4 +257,10 @@ export const PrepareCompetitionToolInputSchema = z.strictObject({
   ...CompetitionWriteSchema.shape,
   guildId: DiscordGuildIdSchema,
   dates: CompetitionDatesToolInputSchema,
+  includeAllTrackedPlayers: z
+    .boolean()
+    .default(true)
+    .describe(
+      "When true (default), enrolls all currently tracked players in the server inside the creation transaction (up to maxParticipants). Set false to start with an empty roster.",
+    ),
 });

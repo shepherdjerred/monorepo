@@ -45,9 +45,12 @@ import { assertChannelInGuild } from "#src/trpc/guild-guard.ts";
 import { asCompetitionBadRequest } from "#src/trpc/router/competitions/competition-router-helpers.ts";
 import { requireActorIntent } from "#src/trpc/router/explore/explore-intent-access.ts";
 import {
+  CreationIntentOverridesSchema,
+  CreationIntentPayloadSchema,
   DiscordGuildIdSchema,
   P,
   type CreationIntentKind,
+  type CreationIntentOverrides,
   type CreationIntentPayload,
   type DiscordAccountId,
   type DiscordGuildId,
@@ -78,7 +81,129 @@ export const CREATE_PERMISSION: Record<CreationIntentKind, Permission> = {
   subscription: P("subscriptions", "create"),
   competition: P("competitions", "create"),
   report_update: P("reports", "update"),
+  subscription_update: P("subscriptions", "update"),
 };
+
+function rejectUnsupportedOverrides(
+  kind: CreationIntentKind,
+  overrides: CreationIntentOverrides,
+  allowed: ReadonlySet<string>,
+): void {
+  const disallowed = Object.entries(overrides)
+    .filter(([, value]) => value !== undefined)
+    .map(([key]) => key)
+    .filter((key) => !allowed.has(key));
+  if (disallowed.length > 0) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `Overrides ${disallowed.join(", ")} are not supported for ${kind} confirmations.`,
+    });
+  }
+}
+
+function definedEntries(record: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(record).filter(([, value]) => value !== undefined),
+  );
+}
+
+function mergeOverridesForKind(
+  payload: CreationIntentPayload,
+  overrides: CreationIntentOverrides,
+): unknown {
+  switch (payload.kind) {
+    case "report":
+    case "report_update": {
+      rejectUnsupportedOverrides(
+        payload.kind,
+        overrides,
+        new Set(["title", "channelId", "cronExpression", "scheduleTimezone"]),
+      );
+      return {
+        ...payload,
+        ...definedEntries({
+          title: overrides.title,
+          channelId: overrides.channelId,
+          cronExpression: overrides.cronExpression,
+          scheduleTimezone: overrides.scheduleTimezone,
+        }),
+      };
+    }
+    case "subscription": {
+      rejectUnsupportedOverrides(
+        payload.kind,
+        overrides,
+        new Set(["channelId"]),
+      );
+      return {
+        ...payload,
+        ...definedEntries({ channelId: overrides.channelId }),
+      };
+    }
+    case "subscription_update": {
+      rejectUnsupportedOverrides(
+        payload.kind,
+        overrides,
+        new Set(["channelId"]),
+      );
+      return {
+        ...payload,
+        ...definedEntries({ toChannelId: overrides.channelId }),
+      };
+    }
+    case "competition": {
+      rejectUnsupportedOverrides(
+        payload.kind,
+        overrides,
+        new Set(["title", "channelId", "includeAllTrackedPlayers"]),
+      );
+      return {
+        ...payload,
+        ...definedEntries({
+          title: overrides.title,
+          channelId: overrides.channelId,
+          includeAllTrackedPlayers: overrides.includeAllTrackedPlayers,
+        }),
+      };
+    }
+  }
+}
+
+/**
+ * Merge human-supplied card edits into a loaded intent payload and re-validate
+ * against the strict discriminated payload schema.
+ *
+ * Runs BEFORE authorization, channel-in-guild verification, and claim so that
+ * any forged/invalid override is rejected before touching state.
+ */
+export function applyCreationIntentOverrides(
+  payload: CreationIntentPayload,
+  rawOverrides: CreationIntentOverrides | undefined,
+): CreationIntentPayload {
+  if (rawOverrides === undefined) return payload;
+  const parsedOverrides = CreationIntentOverridesSchema.safeParse(rawOverrides);
+  if (!parsedOverrides.success) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: parsedOverrides.error.issues
+        .map((issue) => issue.message)
+        .join("; "),
+    });
+  }
+  const overrides = parsedOverrides.data;
+  if (!Object.values(overrides).some((value) => value !== undefined)) {
+    return payload;
+  }
+  const merged = mergeOverridesForKind(payload, overrides);
+  const validated = CreationIntentPayloadSchema.safeParse(merged);
+  if (!validated.success) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: validated.error.issues.map((issue) => issue.message).join("; "),
+    });
+  }
+  return validated.data;
+}
 
 export type LoadedCreationIntent = {
   intent: ConfirmationIntent;
@@ -164,10 +289,14 @@ async function authorizeCreation(
   // copy of a reviewed policy. A report_update that keeps its channel has no
   // channel to re-check; its exists/system-managed checks run inside the
   // claim transaction in `updateReportInTransaction`.
-  if (loaded.payload.channelId !== undefined) {
+  const targetChannelId =
+    loaded.payload.kind === "subscription_update"
+      ? loaded.payload.toChannelId
+      : loaded.payload.channelId;
+  if (targetChannelId !== undefined) {
     await assertChannelInGuild({
       guildId: loaded.guildId,
-      channelId: loaded.payload.channelId,
+      channelId: targetChannelId,
     });
   }
   return permissions;
@@ -252,6 +381,7 @@ async function claimCreation<Result>(
 export async function confirmCreation(input: {
   readonly intentId: string;
   readonly confirmer: CreationConfirmer;
+  readonly overrides?: CreationIntentOverrides | undefined;
 }): Promise<CreationIntentOutcome | ClaimRefusal> {
   const { confirmer } = input;
   const loaded = await loadCreationIntent(confirmer, input.intentId);
@@ -268,7 +398,15 @@ export async function confirmCreation(input: {
     };
   }
   await requireCreationEnabled(loaded.guildId);
-  const permissions = await authorizeCreation(confirmer, loaded);
+  const effectivePayload = applyCreationIntentOverrides(
+    loaded.payload,
+    input.overrides,
+  );
+  const effectiveLoaded: LoadedCreationIntent = {
+    ...loaded,
+    payload: effectivePayload,
+  };
+  const permissions = await authorizeCreation(confirmer, effectiveLoaded);
   // An operator control, so it is read now rather than frozen when the intent
   // was prepared.
   const initialHistoryImportEnabled = await isPolicyEnabled(
@@ -285,7 +423,7 @@ export async function confirmCreation(input: {
   const outcome = await claimCreation(
     async (tx) => {
       const executed = await executeCreationIntent(tx, {
-        payload: loaded.payload,
+        payload: effectivePayload,
         guildId: loaded.guildId,
         actorDiscordId: loaded.userId,
         permissions,

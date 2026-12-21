@@ -42,6 +42,7 @@ const PAGE_FOR_ENTITY = {
   subscription: "subscriptions",
   competition: "competitions",
   report_update: "reports",
+  subscription_update: "subscriptions",
 } as const;
 
 /** What to tell the clicker, in the words the web card uses. */
@@ -54,7 +55,7 @@ export function creationOutcomeMessage(
       return `Done — your ${outcome.entity} is created. Manage it at ${getGuildPageUrl(guildId, PAGE_FOR_ENTITY[outcome.entity])}`;
     }
     case "updated": {
-      return `Done — your report is updated. Manage it at ${getGuildPageUrl(guildId, PAGE_FOR_ENTITY[outcome.entity])}`;
+      return `Done — your ${outcome.entity === "subscription" ? "feeds are" : "report is"} updated. Manage ${outcome.entity === "subscription" ? "them" : "it"} at ${getGuildPageUrl(guildId, PAGE_FOR_ENTITY[outcome.entity])}`;
     }
     case "intent_expired": {
       return "This confirmation expired, so nothing was changed. Ask Scout to prepare it again.";

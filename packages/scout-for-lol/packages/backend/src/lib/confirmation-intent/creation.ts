@@ -35,6 +35,7 @@ import {
   addSubscription,
   lockPlayerIdentity,
 } from "#src/lib/subscription/add.ts";
+import { executeSubscriptionUpdate } from "#src/lib/confirmation-intent/subscription-update.ts";
 import type { AddSubscriptionResult } from "#src/lib/subscription/types.ts";
 
 export type CreationIntentOutcome =
@@ -48,10 +49,10 @@ export type CreationIntentOutcome =
       entityId: number;
       guildId: DiscordGuildId;
     }
-  /** An existing report was edited. `entity` stays `report` so links agree. */
+  /** An existing report or subscription feed was edited. */
   | {
       kind: "updated";
-      entity: "report";
+      entity: "report" | "subscription";
       entityId: number;
       guildId: DiscordGuildId;
     }
@@ -499,6 +500,9 @@ export async function executeCreationIntent(
   }
   if (payload.kind === "report_update") {
     return await executeReportUpdate(tx, { ...params, payload });
+  }
+  if (payload.kind === "subscription_update") {
+    return await executeSubscriptionUpdate(tx, { ...params, payload });
   }
   return payload.kind === "competition"
     ? await executeCompetition(tx, { ...params, payload })

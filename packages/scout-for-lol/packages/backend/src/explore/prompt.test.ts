@@ -2,6 +2,7 @@ import {
   LAKE_COVERAGE_RULE,
   LAKE_HOLDS_BUT_SCOUTQL_CANNOT_REACH,
 } from "#src/explore/lake-coverage.ts";
+import { exploreAskerSection } from "#src/explore/identity/asker.ts";
 import { exploreAgentInstructions } from "#src/explore/prompt.ts";
 import { judgeSystemPrompt } from "#src/explore/replay/judge.ts";
 import { exploreScoutQlReference } from "#src/explore/scoutql-reference.ts";
@@ -409,5 +410,31 @@ describe("queues Riot sends no results for", () => {
     for (const queue of queuesWithoutPostMatchData()) {
       expect(instructions).toContain(queue);
     }
+  });
+});
+
+describe("browserTimezone & 0-game server guidance", () => {
+  test("exploreAskerSection includes valid browserTimezone and omits invalid values", () => {
+    const withTz = exploreAskerSection(
+      { username: "tester", players: [] },
+      { canCreate: true, browserTimezone: "America/Los_Angeles" },
+    );
+    expect(withTz).toContain("America/Los_Angeles");
+    expect(withTz).toContain("browserTimezone");
+
+    const invalidTz = exploreAskerSection(
+      { username: "tester", players: [] },
+      { canCreate: true, browserTimezone: "Not/A_Real_Zone" },
+    );
+    expect(invalidTz).not.toContain("Not/A_Real_Zone");
+    expect(invalidTz).not.toContain("browserTimezone");
+  });
+
+  test("0-game server guidance forbids silently dumping global leaderboards", () => {
+    const instructions = exploreAgentInstructions({});
+    expect(instructions).toContain("0 recorded games");
+    expect(instructions).toContain(
+      "do NOT silently fall back to unrelated global leaderboard rows",
+    );
   });
 });

@@ -305,6 +305,8 @@ export async function runPersistedExploreTurn(
     originChannelId?: DiscordChannelId | undefined;
     /** The projected game context a Scout Desktop turn carried. */
     coach?: CoachGameContext | null;
+    /** Optional browser IANA timezone from the web client. */
+    browserTimezone?: string | null;
     abortOutcome?: () => Extract<ExploreTurnOutcome, "stopped" | "interrupted">;
     emit: (event: ExploreStreamEvent) => void | Promise<void>;
   },
@@ -365,6 +367,7 @@ export async function runPersistedExploreTurn(
       originChannelId: input.originChannelId ?? null,
       surface: input.surface,
       coach: input.coach ?? null,
+      browserTimezone: input.browserTimezone ?? null,
       abortSignal: cancellation.signal,
       emit: recorder.record,
     });

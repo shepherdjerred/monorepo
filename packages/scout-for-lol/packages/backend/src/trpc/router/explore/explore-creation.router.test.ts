@@ -13,10 +13,12 @@ import {
 } from "#src/testing/test-ids.ts";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 import {
+  CompetitionIdSchema,
   ConfirmationIntentPayloadSchema,
   permissionKey,
   type ConfirmationIntentPayload,
   type DiscordAccountId,
+  type DiscordChannelId,
   type DiscordGuildId,
   type Permission,
 } from "@scout-for-lol/data";
@@ -48,6 +50,8 @@ const ACTOR = testAccountId("910000001");
 const STRANGER = testAccountId("910000002");
 
 const trpc = await createOfflineTrpcHarness("explore-creation-test");
+const { formatExploreDiscordSummary, installExploreDiscordPoster } =
+  await import("#src/trpc/router/explore/explore-creation-procedures.ts");
 const db = trpc.prisma;
 
 const QUERY_TEXT =
@@ -828,5 +832,321 @@ describe("explore.creationIntentStatus", () => {
     const status = await caller().explore.creationIntentStatus({ intentId });
     expect(status.state).toBe("consumed");
     expect(status.result).toMatchObject({ kind: "created" });
+  });
+
+  test("exposes editable fields for pending report and competition cards", async () => {
+    const reportIntent = await mintIntent(reportPayload());
+    const reportStatus = await caller().explore.creationIntentStatus({
+      intentId: reportIntent,
+    });
+    expect(reportStatus.editable).toMatchObject({
+      title: "Weekly games",
+      channelId: CHANNEL,
+    });
+
+    const compIntent = await mintIntent(
+      ConfirmationIntentPayloadSchema.parse({
+        ...competitionPayload(),
+        includeAllTrackedPlayers: true,
+      }),
+    );
+    const compStatus = await caller().explore.creationIntentStatus({
+      intentId: compIntent,
+    });
+    expect(compStatus.editable).toMatchObject({
+      title: "Prepared competition",
+      channelId: CHANNEL,
+      includeAllTrackedPlayers: true,
+    });
+  });
+});
+
+describe("explore.confirmCreationIntent — editable overrides", () => {
+  test("merges valid title, schedule, and timezone overrides on report creation", async () => {
+    await grant({ resource: "reports", action: "create" });
+    const intentId = await mintIntent(reportPayload());
+
+    const result = await caller().explore.confirmCreationIntent({
+      intentId,
+      overrides: {
+        title: "Edited Monday Recap",
+        cronExpression: "0 9 * * 1",
+        scheduleTimezone: "America/Los_Angeles",
+      },
+    });
+
+    expect(result).toMatchObject({ kind: "created", entity: "report" });
+    const report = await db.report.findFirstOrThrow({
+      where: { serverId: GUILD },
+    });
+    expect(report.title).toBe("Edited Monday Recap");
+    expect(report.cronExpression).toBe("0 9 * * 1");
+    expect(report.scheduleTimezone).toBe("America/Los_Angeles");
+  });
+
+  test("rejects unsupported override keys before claiming the intent", async () => {
+    await grant({ resource: "reports", action: "create" });
+    const intentId = await mintIntent(reportPayload());
+
+    await expect(
+      caller().explore.confirmCreationIntent({
+        intentId,
+        overrides: { includeAllTrackedPlayers: true },
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    expect(await db.report.count()).toBe(0);
+    expect(
+      await db.confirmationIntent.count({ where: { consumedAt: null } }),
+    ).toBe(1);
+  });
+});
+
+describe("explore.confirmCreationIntent — competition includeAllTrackedPlayers", () => {
+  test("enrolls all currently tracked players up to maxParticipants inside the transaction", async () => {
+    await grant(
+      { resource: "competitions", action: "create" },
+      { resource: "competitions", action: "invite" },
+    );
+    const now = new Date();
+    await db.player.createMany({
+      data: [
+        {
+          alias: "Alpha",
+          serverId: GUILD,
+          creatorDiscordId: ACTOR,
+          createdTime: now,
+          updatedTime: now,
+        },
+        {
+          alias: "Bravo",
+          serverId: GUILD,
+          creatorDiscordId: ACTOR,
+          createdTime: now,
+          updatedTime: now,
+        },
+        {
+          alias: "Charlie",
+          serverId: GUILD,
+          creatorDiscordId: ACTOR,
+          createdTime: now,
+          updatedTime: now,
+        },
+      ],
+    });
+    const intentId = await mintIntent(
+      ConfirmationIntentPayloadSchema.parse({
+        ...competitionPayload(),
+        maxParticipants: 2,
+        includeAllTrackedPlayers: true,
+      }),
+    );
+
+    const result = await caller().explore.confirmCreationIntent({ intentId });
+    expect(result).toMatchObject({ kind: "created", entity: "competition" });
+    if (result.kind !== "created") return;
+
+    const participants = await db.competitionParticipant.findMany({
+      where: {
+        competitionId: CompetitionIdSchema.parse(result.entityId),
+        status: "JOINED",
+      },
+    });
+    expect(participants).toHaveLength(2);
+  });
+
+  test("card override toggling includeAllTrackedPlayers: true requires competitions:invite", async () => {
+    await grant({ resource: "competitions", action: "create" });
+    const intentId = await mintIntent(
+      ConfirmationIntentPayloadSchema.parse({
+        ...competitionPayload(),
+        includeAllTrackedPlayers: false,
+      }),
+    );
+
+    const result = await caller().explore.confirmCreationIntent({
+      intentId,
+      overrides: { includeAllTrackedPlayers: true },
+    });
+    expect(result).toMatchObject({ kind: "missing_permission" });
+    expect(await db.competition.count()).toBe(0);
+  });
+});
+
+async function seedFeedForUpdate(alias: string) {
+  const now = new Date();
+  const player = await db.player.create({
+    data: {
+      alias,
+      serverId: GUILD,
+      creatorDiscordId: ACTOR,
+      createdTime: now,
+      updatedTime: now,
+    },
+  });
+  return await db.subscription.create({
+    data: {
+      playerId: player.id,
+      channelId: CHANNEL,
+      serverId: GUILD,
+      creatorDiscordId: ACTOR,
+      createdTime: now,
+      updatedTime: now,
+    },
+  });
+}
+
+describe("explore.confirmCreationIntent — subscription_update", () => {
+  const TARGET_CHANNEL = testChannelId("410099");
+
+  test("moves feeds and sets queue filters with subscriptions:update permission", async () => {
+    await grant({ resource: "subscriptions", action: "update" });
+    await seedFeedForUpdate("Alpha");
+    await seedFeedForUpdate("Bravo");
+    const intentId = await mintIntent(
+      ConfirmationIntentPayloadSchema.parse({
+        kind: "subscription_update",
+        guildId: GUILD,
+        aliases: "all",
+        fromChannelId: CHANNEL,
+        toChannelId: TARGET_CHANNEL,
+        filters: {
+          version: 1,
+          filters: [{ type: "queue", queues: ["solo", "flex"] }],
+        },
+      }),
+    );
+
+    const result = await caller().explore.confirmCreationIntent({ intentId });
+
+    expect(result).toMatchObject({
+      kind: "updated",
+      entity: "subscription",
+      guildId: GUILD,
+    });
+    const subs = await db.subscription.findMany({
+      where: { serverId: GUILD },
+    });
+    expect(subs).toHaveLength(2);
+    expect(subs.every((sub) => sub.channelId === TARGET_CHANNEL)).toBe(true);
+    expect(subs.every((sub) => sub.filters?.includes('"solo"') === true)).toBe(
+      true,
+    );
+    const audit = await db.auditLog.findFirst({
+      where: { serverId: GUILD, action: "SUBSCRIPTION_MOVE" },
+    });
+    expect(audit).not.toBeNull();
+  });
+
+  test("subscriptions:create alone cannot confirm a subscription_update", async () => {
+    await grant({ resource: "subscriptions", action: "create" });
+    await seedFeedForUpdate("Alpha");
+    const intentId = await mintIntent(
+      ConfirmationIntentPayloadSchema.parse({
+        kind: "subscription_update",
+        guildId: GUILD,
+        aliases: ["Alpha"],
+        toChannelId: TARGET_CHANNEL,
+      }),
+    );
+
+    await expect(
+      caller().explore.confirmCreationIntent({ intentId }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+});
+
+async function seedConversationAndAnswer(ownerId: DiscordAccountId = ACTOR) {
+  const now = new Date();
+  await db.user.upsert({
+    where: { discordId: ownerId },
+    create: {
+      discordId: ownerId,
+      discordUsername: `user-${ownerId}`,
+      analyticsUserId: `analytics-${ownerId}`,
+      createdAt: now,
+      updatedAt: now,
+    },
+    update: {},
+  });
+  const conversation = await db.exploreConversation.create({
+    data: {
+      userId: ownerId,
+      title: "Solo Queue Recap",
+      origin: "web",
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  const message = await db.exploreMessage.create({
+    data: {
+      conversationId: conversation.id,
+      role: "assistant",
+      content:
+        "Best pick was [Ahri](scout://champion/Ahri) with [Luden's Companion](scout://item/6655) at 64% win rate.",
+      createdAt: now,
+    },
+  });
+  return { conversationId: conversation.id, messageId: message.id };
+}
+
+describe("explore.postMessageToDiscord", () => {
+  test("posts a clean truncated summary when authorized", async () => {
+    await grant({ resource: "reports", action: "run" });
+    const { conversationId, messageId } = await seedConversationAndAnswer();
+    const posted: { channelId: DiscordChannelId; content: string }[] = [];
+    const restore = installExploreDiscordPoster((channelId, content) => {
+      posted.push({ channelId, content });
+      return Promise.resolve();
+    });
+    try {
+      const result = await caller().explore.postMessageToDiscord({
+        guildId: GUILD,
+        channelId: CHANNEL,
+        conversationId,
+        messageId,
+      });
+      expect(result).toEqual({ ok: true, guildId: GUILD, channelId: CHANNEL });
+      expect(posted).toHaveLength(1);
+      expect(posted[0]?.channelId).toBe(CHANNEL);
+      expect(posted[0]?.content).toContain("**Solo Queue Recap**");
+      expect(posted[0]?.content).toContain("Ahri");
+      expect(posted[0]?.content).toContain("Luden's Companion");
+      expect(posted[0]?.content).not.toContain("scout://");
+    } finally {
+      restore();
+    }
+  });
+
+  test("rejects callers without permission, non-members, and other users' messages", async () => {
+    const { conversationId, messageId } = await seedConversationAndAnswer();
+
+    // Missing permission in GUILD
+    await expect(
+      caller().explore.postMessageToDiscord({
+        guildId: GUILD,
+        channelId: CHANNEL,
+        conversationId,
+        messageId,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    // Other user's conversation is NOT_FOUND
+    await grant({ resource: "reports", action: "run" });
+    const foreign = await seedConversationAndAnswer(STRANGER);
+    await expect(
+      caller().explore.postMessageToDiscord({
+        guildId: GUILD,
+        channelId: CHANNEL,
+        conversationId: foreign.conversationId,
+        messageId: foreign.messageId,
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  test("formatExploreDiscordSummary truncates safely under Discord's 2000-char limit", () => {
+    const summary = formatExploreDiscordSummary("Long", "a".repeat(3000));
+    expect(summary.length).toBeLessThanOrEqual(1950);
+    expect(summary.endsWith("…")).toBe(true);
   });
 });

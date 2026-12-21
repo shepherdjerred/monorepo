@@ -62,6 +62,8 @@ export type ActiveRun = {
   originChannelId: DiscordChannelId | null;
   /** The projected game context this turn may answer from, if any. */
   coach: CoachGameContext | null;
+  /** Optional browser IANA timezone from the web client. */
+  browserTimezone: string | null;
   ticket: ExploreRateLimitTicket;
   started: StartedTurn;
   history: ExploreMessage[];
@@ -119,4 +121,5 @@ export type RehydrateTemporalRunInput = {
   surface: ExploreSurface;
   originChannelId: DiscordChannelId | null;
   coach: CoachGameContext | null;
+  browserTimezone?: string | null;
 };

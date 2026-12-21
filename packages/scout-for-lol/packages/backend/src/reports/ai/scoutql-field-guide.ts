@@ -38,6 +38,7 @@ const HARD_RULES: readonly string[] = [
   "**A line or area chart needs a time bucket in GROUP BY.** Use `GROUP BY DATE_TRUNC('week', game_creation_at)` and echo the same expression in SELECT (`AS week`) so the axis has a name to plot and sort by. A line drawn between categories asserts a trend that does not exist — re-sorting the categories would change the shape of the chart without changing a single number. Rank or compare categories with `bar_chart` or `leaderboard` instead.",
   "**Compare periods with `RENDER … WITH (compare = previous_period)`.** It re-runs the same aggregation over the equally long span immediately before the window and overlays the two, which is the only way to line them up correctly. It needs both a stated time bound and a time bucket to compare across.",
   "**Answer a sub-question with `FILTER (WHERE …)`, not a second query.** `COUNT(*) FILTER (WHERE win) AS wins` and `AVG(win::INT) FILTER (WHERE queue = 'solo') AS solo_win_rate` narrow one output without narrowing the query, so wins, losses, and a queue-specific rate all come from a single pass over the same rows.",
+  "**Avoid selecting or grouping by `match_id` in tabular reports unless explicitly asked.** Raw Riot match IDs clutter Discord tables and force one row per game; group by `player`, `champion`, or a time bucket with readable metrics (`games`, `wins`, `win_rate`, `kda`) instead.",
 ];
 
 /** The shared field guide, as a markdown section for a system prompt. */

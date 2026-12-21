@@ -134,6 +134,7 @@ export function durableExplorePayload(input: {
   surface: ExploreSurface;
   originChannelId: DiscordChannelId | null;
   coach: CoachTurnRecord | null;
+  browserTimezone?: string | null;
 }): string {
   const context = input.coach?.projection.context ?? null;
   return JSON.stringify(
@@ -144,6 +145,7 @@ export function durableExplorePayload(input: {
       surface: input.surface,
       originChannelId: input.originChannelId,
       coach: context === null ? null : { context },
+      browserTimezone: input.browserTimezone ?? null,
     }),
   );
 }
@@ -185,6 +187,7 @@ export async function startExploreRun(input: {
       surface: input.surface,
       originChannelId: input.originChannelId,
       coach: input.coach?.projection.context ?? null,
+      browserTimezone: input.request.browserTimezone ?? null,
     });
     input.registerRun(run);
     if (input.inlineExecutionForTests) {
@@ -278,7 +281,11 @@ async function prepareDurableExploreRun(input: {
       id: prepared.summary.runId,
       ownerId: input.identity.userId,
       conversationId: prepared.summary.conversationId,
-      payload: durableExplorePayload({ ...input, ...prepared }),
+      payload: durableExplorePayload({
+        ...input,
+        ...prepared,
+        browserTimezone: input.request.browserTimezone ?? null,
+      }),
       allowance,
     });
     // The audit row commits with the reservation or not at all, so no coach

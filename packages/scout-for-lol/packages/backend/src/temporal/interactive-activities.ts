@@ -265,6 +265,7 @@ export async function executeRecoveredExplore(
       surface: payload.surface,
       originChannelId: payload.originChannelId,
       coach: payload.coach?.context ?? null,
+      browserTimezone: payload.browserTimezone,
     });
   } catch (error) {
     if (error instanceof ExploreNotFoundError) {

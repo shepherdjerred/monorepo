@@ -9,6 +9,7 @@ import {
   PrepareReportToolInputSchema,
   PrepareReportUpdateToolInputSchema,
   PrepareSubscriptionToolInputSchema,
+  PrepareSubscriptionUpdateToolInputSchema,
 } from "#src/explore/creation/schemas.ts";
 import { inspectRegisteredTool } from "#src/explore/inspection/tool-contracts.ts";
 import {
@@ -130,6 +131,13 @@ const CREATION_TOOL_SCHEMAS = new Map<
     "prepare_subscription_creation",
     {
       input: PrepareSubscriptionToolInputSchema,
+      output: CreationPrepareResultSchema,
+    },
+  ],
+  [
+    "prepare_subscription_update",
+    {
+      input: PrepareSubscriptionUpdateToolInputSchema,
       output: CreationPrepareResultSchema,
     },
   ],

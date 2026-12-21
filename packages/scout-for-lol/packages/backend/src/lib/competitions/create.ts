@@ -133,8 +133,10 @@ function checkEntrantPermission(params: {
   input: CompetitionWrite;
 }): CreateCompetitionFailure | null {
   const { permissions, input } = params;
-  const enrollsSomeone =
-    input.visibility === "SERVER_WIDE" || input.initialPlayerIds.length > 0;
+  const enrollsAll =
+    input.visibility === "SERVER_WIDE" ||
+    input.includeAllTrackedPlayers === true;
+  const enrollsSomeone = enrollsAll || input.initialPlayerIds.length > 0;
   if (!enrollsSomeone || permissions.can("competitions", "invite")) {
     return null;
   }
@@ -143,7 +145,9 @@ function checkEntrantPermission(params: {
     message:
       input.visibility === "SERVER_WIDE"
         ? "Server-wide competitions require the invite permission."
-        : "Choosing initial entrants requires the invite permission.",
+        : input.includeAllTrackedPlayers === true
+          ? "Enrolling all tracked players requires the invite permission."
+          : "Choosing initial entrants requires the invite permission.",
   };
 }
 
@@ -230,7 +234,8 @@ export async function createCompetitionForActor(
     analysisTimezone: input.analysisTimezone,
     scheduledUpdates: input.scheduledUpdates,
   });
-  await (input.visibility === "SERVER_WIDE"
+  await (input.visibility === "SERVER_WIDE" ||
+  input.includeAllTrackedPlayers === true
     ? bulkEnrollTrackedPlayers({
         prisma: db,
         competitionId: competition.id,

@@ -42,12 +42,16 @@ function subPermissionRefusal(
   permissions: PermissionSet,
   input: CompetitionWrite,
 ): string | null {
-  const enrollsSomeone =
-    input.visibility === "SERVER_WIDE" || input.initialPlayerIds.length > 0;
+  const enrollsAll =
+    input.visibility === "SERVER_WIDE" ||
+    input.includeAllTrackedPlayers === true;
+  const enrollsSomeone = enrollsAll || input.initialPlayerIds.length > 0;
   if (enrollsSomeone && !permissions.can("competitions", "invite")) {
     return input.visibility === "SERVER_WIDE"
-      ? "A server-wide competition enrolls every tracked player, which needs the competitions:invite permission this user does not have. Offer an invite-only competition instead."
-      : "Choosing initial entrants needs the competitions:invite permission this user does not have. Offer to create the competition with an empty roster.";
+      ? "A server-wide competition enrolls every tracked player, which needs the competitions:invite permission this user does not have. Offer an invite-only competition with includeAllTrackedPlayers: false instead."
+      : input.includeAllTrackedPlayers === true
+        ? "Enrolling all tracked players needs the competitions:invite permission this user does not have. Offer to create the competition with includeAllTrackedPlayers: false (empty roster) instead."
+        : "Choosing initial entrants needs the competitions:invite permission this user does not have. Offer to create the competition with an empty roster.";
   }
   const customizesSchedule =
     input.scheduledUpdates.enabled ||
@@ -122,10 +126,17 @@ export async function prepareCompetitionCreation(
     guildId: parsed.guildId,
     ...write,
   };
+  const rosterNote =
+    write.visibility === "SERVER_WIDE" ||
+    write.includeAllTrackedPlayers === true
+      ? ", enrolling all tracked players"
+      : write.initialPlayerIds.length > 0
+        ? `, enrolling ${write.initialPlayerIds.length.toString()} selected player(s)`
+        : ", starting with an empty roster";
   return await mintCreationIntent(context, {
     payload,
     guildId: parsed.guildId,
-    summary: `${write.visibility === "SERVER_WIDE" ? "Server-wide" : "Invite-only"} competition "${write.title}" in ${lookup.guild.name}, scored by ${write.criteria.type}, posting to #${await postableChannelName(context, parsed.guildId, parsed.channelId)}, ${describeWindow(dates)}.`,
+    summary: `${write.visibility === "SERVER_WIDE" ? "Server-wide" : "Invite-only"} competition "${write.title}" in ${lookup.guild.name}, scored by ${write.criteria.type}, posting to #${await postableChannelName(context, parsed.guildId, parsed.channelId)}, ${describeWindow(dates)}${rosterNote}.`,
   });
 }
 

@@ -57,7 +57,10 @@ import {
   type VisualizationSnapshot,
 } from "@scout-for-lol/data";
 import { quoteScoutQlString } from "@scout-for-lol/data/model/scoutql/editor/format-expr.ts";
-import type { ScoutQlSource } from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
+import type {
+  ScoutQlPlan,
+  ScoutQlSource,
+} from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { tool } from "ai";
 import { z } from "zod";
@@ -168,6 +171,7 @@ export function createExploreTools(options: ExploreToolsOptions) {
         const found = await resolvePlayerIdentities({
           query: inputData.query,
           guildIds: turn.guildIds,
+          match: "fuzzy",
           abortSignal: params.abortSignal,
           population: turn.population,
         });
@@ -197,6 +201,9 @@ export function createExploreTools(options: ExploreToolsOptions) {
             };
           }),
         );
+        const isMultiName =
+          found.length > 1 &&
+          found.every((identity) => identity.multiNameMatch === true);
         return {
           candidates,
           message:
@@ -204,7 +211,9 @@ export function createExploreTools(options: ExploreToolsOptions) {
               ? `No player matches "${inputData.query}". Say the data does not cover them rather than guessing at a similar name.`
               : found.length === 1
                 ? `One match. Use player(${quoteScoutQlString(found[0]?.displayName ?? inputData.query)}) in the query.`
-                : `${found.length.toString()} people match. Do not query yet: list the candidates with their Riot IDs, games and last-played dates, and offer up to three (most games first) as followUps repeating the user's question with the candidate's full Riot ID, so picking one resolves the name in this conversation.`,
+                : isMultiName
+                  ? `${found.length.toString()} tracked players matched from "${inputData.query}": ${found.map((identity) => `player(${quoteScoutQlString(identity.displayName)})`).join(", ")}. Use each player('…') separately in the query.`
+                  : `${found.length.toString()} people match. Do not query yet: list the candidates with their Riot IDs, games and last-played dates, and offer up to three (most games first) as followUps repeating the user's question with the candidate's full Riot ID, so picking one resolves the name in this conversation.`,
         };
       }),
   });
@@ -245,7 +254,7 @@ export function createExploreTools(options: ExploreToolsOptions) {
         // Held on an object rather than a bare `let`: the assignment happens
         // inside `onPlan`, so a plain local narrows to `null` for the reader
         // below and the comparison lints as always-true.
-        const planFacts: { emptyReason: string | null } = { emptyReason: null };
+        const planFacts: { plan: ScoutQlPlan | null } = { plan: null };
         const result = await executeReportQuery({
           prisma,
           scope: turn.scope,
@@ -256,7 +265,7 @@ export function createExploreTools(options: ExploreToolsOptions) {
           abortSignal: params.abortSignal,
           onPlan: (plan) => {
             source = plan.source;
-            planFacts.emptyReason = emptyResultReason(plan);
+            planFacts.plan = plan;
           },
         }).catch((error: unknown) => {
           // A scope the model chose that the source cannot serve is its
@@ -307,15 +316,20 @@ export function createExploreTools(options: ExploreToolsOptions) {
           preview,
           visualization: result.visualization ?? null,
         });
+        const emptyReason =
+          preview.rowsReturned === 0 && planFacts.plan !== null
+            ? emptyResultReason(planFacts.plan, {
+                serverScoped: turn.scope.kind !== "global",
+                rowsScanned: preview.rowsScanned,
+              })
+            : null;
         return {
           ok: true,
           message: [
             preview.rowsReturned === 0
               ? [
                   `No rows matched after scanning ${preview.rowsScanned.toString()} rows. The data does not cover this — say so rather than estimating.`,
-                  ...(planFacts.emptyReason === null
-                    ? []
-                    : [planFacts.emptyReason]),
+                  ...(emptyReason === null ? [] : [emptyReason]),
                 ].join(" ")
               : `Returned ${preview.rowsReturned.toString()} rows after scanning ${preview.rowsScanned.toString()} rows.`,
             state.lastMatchIds.size === 0

@@ -298,6 +298,7 @@ export class ExploreRunManager {
       surface: input.surface,
       originChannelId: input.originChannelId,
       coach: input.coach,
+      browserTimezone: input.browserTimezone ?? null,
     });
     this.#runs.set(run.summary.runId, run);
     this.#conversationRuns.set(run.summary.conversationId, run.summary.runId);

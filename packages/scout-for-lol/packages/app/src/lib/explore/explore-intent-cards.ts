@@ -165,6 +165,7 @@ export function createdEntityLink(created: CreatedEntity): {
         label: "Open the competition",
       };
     case "subscription":
+    case "subscription_update":
       // Subscriptions have no per-row page; the list is where one is managed.
       return {
         href: `${guildPath}/subscriptions`,
@@ -178,6 +179,7 @@ const CREATION_CONFIRM_LABEL: Record<CreationIntentKind, string> = {
   subscription: "Track this player",
   competition: "Start this competition",
   report_update: "Update this report",
+  subscription_update: "Update player feeds",
 };
 
 const CREATION_CREATED_HEADING: Record<CreationIntentKind, string> = {
@@ -185,6 +187,7 @@ const CREATION_CREATED_HEADING: Record<CreationIntentKind, string> = {
   subscription: "Player tracked",
   competition: "Competition created",
   report_update: "Report updated",
+  subscription_update: "Feeds updated",
 };
 
 const CREATION_FAILED_HEADING: Record<CreationIntentKind, string> = {
@@ -192,6 +195,7 @@ const CREATION_FAILED_HEADING: Record<CreationIntentKind, string> = {
   subscription: "Player was not tracked",
   competition: "Competition was not created",
   report_update: "Report was not updated",
+  subscription_update: "Feeds were not updated",
 };
 
 /**
@@ -205,7 +209,7 @@ export function creationCardNote(
   state: ConfirmationCardState,
   kind?: CreationIntentKind,
 ): string | null {
-  const isUpdate = kind === "report_update";
+  const isUpdate = kind === "report_update" || kind === "subscription_update";
   switch (state) {
     case "pending":
     case "confirming":
@@ -248,6 +252,7 @@ const CREATION_CONFIRMED_EVENT: Record<
   subscription: "explore_subscription_created",
   competition: "explore_competition_created",
   report_update: "explore_report_updated",
+  subscription_update: "explore_subscription_updated",
 };
 
 /**

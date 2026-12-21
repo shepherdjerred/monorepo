@@ -1,5 +1,6 @@
 import { AssistantTurnChoices } from "#src/components/explore/transcript/explore-coach-options.tsx";
-import { memo, useEffect, useState } from "react";
+import { PostToDiscordButton } from "#src/components/explore/transcript/explore-post-to-discord.tsx";
+import { memo, useContext, useEffect, useState } from "react";
 import {
   Check,
   Copy,
@@ -18,6 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@scout-for-lol/design-system/components/overlays/dropdown-menu";
+import { ToolPayloadContext } from "#src/lib/explore/tool-payload-context.ts";
 import { MarkdownAnswer } from "#src/components/scoutql/markdown-answer.tsx";
 import { ExploreToolTrace } from "#src/components/explore/explore-tool-trace.tsx";
 import { ExploreIntentCards } from "#src/components/explore/intent/explore-intent-cards.tsx";
@@ -52,6 +54,7 @@ function AssistantTurnActionBar(props: {
   readonly copied: boolean;
   readonly onCopy: () => void;
   readonly onExpand: (() => void) | null;
+  readonly conversationId: string | null;
 }) {
   const { message, actions, copied, onCopy } = props;
   return (
@@ -106,6 +109,12 @@ function AssistantTurnActionBar(props: {
         >
           <RefreshCw className="size-3.5" />
         </Button>
+      )}
+      {props.conversationId !== null && (
+        <PostToDiscordButton
+          conversationId={props.conversationId}
+          answerId={message.id}
+        />
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -200,6 +209,11 @@ export const AssistantTurn = memo(function AssistantTurnView(props: {
   readonly showFollowUps: boolean;
 }) {
   const { message, actions } = props;
+  const toolPayloadContext = useContext(ToolPayloadContext);
+  const interactiveConversationId =
+    props.allowIntentActions === true && toolPayloadContext?.shareToken === null
+      ? toolPayloadContext.conversationId
+      : null;
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -271,6 +285,7 @@ export const AssistantTurn = memo(function AssistantTurnView(props: {
         actions={actions}
         copied={copied}
         onCopy={handleCopy}
+        conversationId={interactiveConversationId}
         onExpand={
           hasResult
             ? () => {
