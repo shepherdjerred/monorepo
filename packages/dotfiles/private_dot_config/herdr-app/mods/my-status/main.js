@@ -13,70 +13,19 @@ import {
   closeOverlay,
 } from "herdr";
 
-// Brim quotas (my-agents polls them into "brim.quotas"): one program icon each, in
-// Brim's order, with a dot for headroom. Red only on evidence, the same rule as hiding
-// ("brim.exhausted"); a provider at its limit fades. The numbers show on hover.
-// One color each: the app's own glyphs, or this mod's single-color copies of its
-// full-color pictures (the app rewrites icons/).
-const ICON = {
-  "claude-code": "mods/my-status/icons/claude.svg",
-  codex: "mods/my-status/icons/codex.svg",
-  antigravity: "mods/my-status/icons/antigravity.svg",
-  "antigravity-gemini": "mods/my-status/icons/antigravity.svg",
-  "antigravity-3p": "mods/my-status/icons/antigravity.svg",
-  grok: "icons/grok.svg",
-  kimi: "mods/my-status/icons/kimi.svg",
-  muse: "icons/muse.svg",
-};
-const pct = (n) => `${Math.round(n)}%`;
-function poolLine(p) {
-  if (!p.available && p.reason) return `${p.name}: ${p.reason}`;
-  const parts = [];
-  if (p.budgetUsed != null)
-    parts.push(`${p.budgetKind ?? "budget"} ${pct(p.budgetUsed)}`);
-  if (p.fiveHourUsed != null) parts.push(`5h ${pct(p.fiveHourUsed)}`);
-  if (p.budgetResetsIn) parts.push(`resets ${p.budgetResetsIn}`);
-  return `${p.name}: ${parts.join(" · ") || "available"}`;
-}
+import {
+  ICON,
+  details,
+  estimatedCardHeight,
+  headroom,
+  readGatewayKey,
+} from "./quota-card.js";
 
-// What Brim knows about a provider, one line each: the hover card's lines.
-function details(q, out) {
-  const windowLines =
-    Array.isArray(q.windows) && q.windows.length > 0
-      ? q.windows.map(
-          (w) =>
-            `${w.id}: ${w.used == null ? "unknown" : pct(w.used)} used${w.resetsAt ? ` · resets ${w.resetsAt}` : ""}`,
-        )
-      : null;
-  const poolLines =
-    Array.isArray(q.pools) && q.pools.length > 0 ? q.pools.map(poolLine) : null;
-  return [
-    q.accountLabel && `Account: ${q.accountLabel}`,
-    q.plan && `Plan: ${q.plan}`,
-    ...(windowLines ??
-      poolLines ?? [
-        q.fiveHourUsed != null && `5-hour: ${pct(q.fiveHourUsed)} used`,
-        q.budgetUsed != null &&
-          `${q.budgetKind === "monthly" ? "Monthly" : q.budgetKind === "weekly" ? "Weekly" : "Budget"}: ${pct(q.budgetUsed)} used`,
-        q.budgetResetsIn && `Resets in ${q.budgetResetsIn}`,
-      ]),
-    out && `At limit: ${out.reason}`,
-    !out && q.reason && `Brim: ${q.reason}`,
-    q.snapshotAge && `Snapshot ${q.snapshotAge}`,
-  ].filter(Boolean);
-}
-const headroom = (q, out, t) => {
-  const used = [q.fiveHourUsed, q.budgetUsed].filter((n) => n != null);
-  const partialLimit =
-    Array.isArray(q.pools) && q.pools.some((p) => !p.available);
-  return out
-    ? t.blocked
-    : !used.length
-      ? t.dim
-      : partialLimit || Math.max(...used) >= 80
-        ? t.working
-        : t.done;
-};
+// Gateway quotas (my-agents polls them into "gateway.quotas"): one program icon each, in
+// gateway order, with a dot for headroom. Red only on evidence, the same rule as hiding
+// ("gateway.exhausted"); a provider at its limit fades. The numbers show on hover.
+const readGw = (key, legacy, fallback) =>
+  readGatewayKey(shared, key, legacy, fallback);
 
 function toggleProviderFilter(provider) {
   const hidden = new Set(
@@ -84,14 +33,13 @@ function toggleProviderFilter(provider) {
       ? shared("agents.providerHidden")
       : [],
   );
-  const auto = new Set(
-    Array.isArray(shared("brim.autoHidden")) ? shared("brim.autoHidden") : [],
-  );
+  const rawAuto = readGw("gateway.autoHidden", "brim.autoHidden", []);
+  const auto = new Set(Array.isArray(rawAuto) ? rawAuto : []);
   if (hidden.has(provider)) hidden.delete(provider);
   else hidden.add(provider);
   auto.delete(provider);
   setShared("agents.providerHidden", [...hidden]);
-  setShared("brim.autoHidden", [...auto]);
+  setShared("gateway.autoHidden", [...auto]);
 }
 
 function isProviderHidden(provider) {
@@ -151,12 +99,16 @@ function chip(q, t, out, onHover, onMove) {
 // tooltip shows no multi-line label here). Closes on outside click, click, or hover exit.
 function card(provider, t) {
   const overlay = props().overlay;
-  const q = (shared("brim.quotas") ?? []).find((k) => k.provider === provider);
+  const q = (readGw("gateway.quotas", "brim.quotas", []) ?? []).find(
+    (k) => k.provider === provider,
+  );
   if (!q) {
     closeOverlay(overlay);
     return div();
   }
-  const out = (shared("brim.exhausted") ?? {})[provider];
+  const out = (readGw("gateway.exhausted", "brim.exhausted", {}) ?? {})[
+    provider
+  ];
   return v_flex()
     .id("quota-card")
     .size_full()
@@ -202,26 +154,25 @@ function card(provider, t) {
 }
 const CARD_W = 248;
 
-function estimatedCardHeight(lines) {
-  const wrapped = lines.reduce(
-    (sum, line) => sum + Math.max(1, Math.ceil(String(line).length / 26)),
-    0,
-  );
-  return 74 + wrapped * 20;
-}
-
 const BACKPRESSURE_KEY = "herdr.backpressure";
 const BACKPRESSURE_WARN = { inFlight: 6, waiting: 3, total: 10 };
 const BACKPRESSURE_HIGH = { inFlight: 10, waiting: 5, total: 14 };
 
-export function backpressureSummary(list, overrides = {}, spaceCount = 0) {
+export function backpressureSummary(
+  list,
+  overrides = {},
+  spaceCount = 0,
+  fleetGraph = null,
+) {
   const safeList = Array.isArray(list) ? list : [];
   const safeOverrides =
     overrides && typeof overrides === "object" ? overrides : {};
   const listedAddrs = new Set(safeList.map((a) => a.address));
-  let working = 0;
-  let waiting = 0;
-  let done = 0;
+  let working = 0,
+    waiting = 0,
+    done = 0,
+    extraWorking = 0,
+    extraWaiting = 0;
   for (const a of safeList) {
     const s = safeOverrides[a.address] ?? a.status;
     if (s === "working") working++;
@@ -231,41 +182,67 @@ export function backpressureSummary(list, overrides = {}, spaceCount = 0) {
   for (const [addr, s] of Object.entries(safeOverrides)) {
     if (!listedAddrs.has(addr) && s === "blocked") waiting++;
   }
-  const inFlight = working + waiting + done;
+  for (const item of Array.isArray(fleetGraph?.items) ? fleetGraph.items : []) {
+    if (item?.hcAddress && listedAddrs.has(item.hcAddress)) continue;
+    if (item?.status === "active") extraWorking++;
+    else if (item?.status === "blocked") extraWaiting++;
+  }
   const total = safeList.length;
+  const fleetLive = Math.max(
+    total,
+    typeof fleetGraph?.liveCount === "number" ? fleetGraph.liveCount : 0,
+  );
+  const fleetSubagents =
+    typeof fleetGraph?.subagentCount === "number"
+      ? fleetGraph.subagentCount
+      : 0;
+  const allWorking = working + extraWorking;
+  const allWaiting = waiting + extraWaiting;
+  const inFlight = allWorking + allWaiting + done;
   const level =
     inFlight >= BACKPRESSURE_HIGH.inFlight ||
-    waiting >= BACKPRESSURE_HIGH.waiting ||
-    total >= BACKPRESSURE_HIGH.total
+    allWaiting >= BACKPRESSURE_HIGH.waiting ||
+    fleetLive >= BACKPRESSURE_HIGH.total
       ? "high"
       : inFlight >= BACKPRESSURE_WARN.inFlight ||
-          waiting >= BACKPRESSURE_WARN.waiting ||
-          total >= BACKPRESSURE_WARN.total
+          allWaiting >= BACKPRESSURE_WARN.waiting ||
+          fleetLive >= BACKPRESSURE_WARN.total
         ? "warn"
         : null;
-  if (!level) return { level: null, inFlight, working, waiting, done, total };
-  const parts = [
-    working > 0 && `${working} working`,
-    waiting > 0 && `${waiting} waiting`,
-    done > 0 && `${done} done`,
-  ].filter(Boolean);
-  const breakdown = parts.join(", ") || `${total} active`;
+  const base = {
+    level,
+    inFlight,
+    working: allWorking,
+    waiting: allWaiting,
+    done,
+    total,
+    fleetLive,
+    fleetSubagents,
+  };
+  if (!level) return base;
+  const breakdown =
+    [
+      allWorking > 0 && `${allWorking} working`,
+      allWaiting > 0 && `${allWaiting} waiting`,
+      done > 0 && `${done} done`,
+    ]
+      .filter(Boolean)
+      .join(", ") || `${fleetLive} active`;
   const where = spaceCount > 0 ? ` across ${spaceCount} spaces` : "";
+  const fleetNote =
+    fleetLive > total || fleetSubagents > 0
+      ? `${total} local, ${fleetLive} fleet${fleetSubagents > 0 ? ` incl. ${fleetSubagents} subagents` : ""}`
+      : `${total} agents`;
   const title = level === "high" ? "Backpressure" : "High WIP";
   const advice =
     level === "high"
       ? "finish or review existing work before starting new tasks"
       : "consider finishing existing work before starting new tasks";
   return {
-    level,
-    inFlight,
-    working,
-    waiting,
-    done,
-    total,
+    ...base,
     badge: `${title} · ${inFlight} in flight`,
     banner: `${title}: ${inFlight} in flight (${breakdown}) — ${advice}.`,
-    detail: `${title}: ${breakdown} (${total} agents${where}) — ${advice}`,
+    detail: `${title}: ${breakdown} (${fleetNote}${where}) — ${advice}`,
   };
 }
 
@@ -299,7 +276,10 @@ export default class WorkspaceStatus extends View {
         this.leaveSeq++;
         if (this.card && this.cardFor === q.provider) return;
         if (this.card) closeOverlay(this.card);
-        const lines = details(q, (shared("brim.exhausted") ?? {})[q.provider]);
+        const lines = details(
+          q,
+          (readGw("gateway.exhausted", "brim.exhausted", {}) ?? {})[q.provider],
+        );
         const height = estimatedCardHeight(lines);
         const bounds = this.chipBounds[q.provider];
         const anchorRight = bounds
@@ -342,7 +322,12 @@ export default class WorkspaceStatus extends View {
     const rawOverrides = shared("agents.effectiveStatus");
     const overrides =
       rawOverrides && typeof rawOverrides === "object" ? rawOverrides : {};
-    const bp = backpressureSummary(list, overrides, allSpaces.length);
+    const bp = backpressureSummary(
+      list,
+      overrides,
+      allSpaces.length,
+      shared("agents.fleetGraph"),
+    );
     const needs = bp.waiting;
     if (
       JSON.stringify(bp) !== JSON.stringify(shared(BACKPRESSURE_KEY) ?? null)
@@ -355,8 +340,8 @@ export default class WorkspaceStatus extends View {
         .items_center()
         .child(svg(`mods/workspace-chrome/${icon}.svg`).size(13))
         .child(text);
-    const quotas = shared("brim.quotas") ?? [];
-    const limits = shared("brim.exhausted") ?? {};
+    const quotas = readGw("gateway.quotas", "brim.quotas", []) ?? [];
+    const limits = readGw("gateway.exhausted", "brim.exhausted", {}) ?? {};
     return h_flex()
       .id("status-root")
       .on_mouse_move((e) => {

@@ -1,5 +1,5 @@
 // Session takeover & cross-machine migration dialog: { terminal?, pane?, tab?, space?, pickMachine? }.
-// Hands off a stalled or quota-exhausted agent session to another Brim-ranked
+// Hands off a stalled or quota-exhausted agent session to another available
 // provider in the same space/tab slot, or migrates the session to another machine.
 // Enter starts ~/bin/herdr-takeover detached and closes immediately.
 
@@ -174,19 +174,6 @@ function fromArgv(argv) {
       .replace(/\.exe$/i, "")
       .toLowerCase();
   const head = list.includes("--") ? list.slice(0, list.indexOf("--")) : list;
-  const brimAt = head.findIndex(
-    (a, i) =>
-      leaf(word(a)) === "brim" ||
-      (leaf(word(a)) === "toolkit" && head[i + 1] === "brim"),
-  );
-  if (brimAt >= 0) {
-    for (let i = brimAt + 1; i < head.length; i++) {
-      if (head[i] === "--provider")
-        return PROVIDER[(head[i + 1] ?? "").toLowerCase()];
-      if (head[i]?.startsWith("--provider="))
-        return PROVIDER[head[i].slice("--provider=".length).toLowerCase()];
-    }
-  }
   if (
     /^-[a-z]*c$/i.test(head[1] ?? "") &&
     head[4] &&
@@ -723,8 +710,8 @@ export default class Takeover extends View {
     cx.spawn(async (cx) => {
       try {
         // Resolve local targets synchronously so `loadAgents` starts its host
-        // `exec("brim", ...)` inside `init`'s call scope instead of queueing a
-        // QuickJS microtask that a closing menu overlay can drain and cancel.
+        // check inside `init`'s call scope instead of queueing a QuickJS
+        // microtask that a closing menu overlay can drain and cancel.
         if (!machine) {
           this.windowsTarget = window()?.platform === "windows";
           this.userHome = home();

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import mine from "../../private_dot_config/herdr-app/layouts/mine.json";
 import {
   accountUsage,
+  mergeFleetUsage,
   parseUsageBatch,
   usageAgentName,
   usageFingerprint,
@@ -71,6 +72,7 @@ test("Usage is a closed-by-default sibling of Files and Changes", () => {
     "files",
     "changes",
     "usage",
+    "graph",
   ]);
   expect(usagePanelShown(mine)).toBe(false);
 
@@ -141,28 +143,138 @@ test("Usage labels unnamed agents by provider instead of an automatic numeric ta
   ).toBe("Research");
 });
 
-test("uses fresh Brim windows only for an exact provider and account match", () => {
-  const plain = { provider: "codex", quotaWindows: [weekly] };
-  const otherAccount = { ...plain, accountLabel: "secondary" };
-  const otherProvider = {
-    ...plain,
-    provider: "cursor",
-    accountLabel: "primary",
+test("reads llm-gateway quota cards with ISO resetsAt without requiring accountLabel and maps antigravity to 1p+3p", () => {
+  const resetIso = new Date(reset).toISOString();
+  const expiredIso = new Date(now - 1000).toISOString();
+  const quotas = [
+    {
+      provider: "codex",
+      displayName: "Codex",
+      plan: "Pro",
+      windows: [
+        { id: "5h", kind: "5h", used: 32, resetsAt: resetIso },
+        { id: "7d", kind: "weekly", used: 55, resetsAt: resetIso },
+        { id: "expired", kind: "5h", used: 10, resetsAt: expiredIso },
+      ],
+    },
+    {
+      provider: "antigravity-gemini",
+      displayName: "Antigravity Gemini",
+      plan: "Ultra",
+      windows: [
+        {
+          id: "antigravity-gemini-5h",
+          kind: "5h",
+          used: 12,
+          resetsAt: resetIso,
+        },
+        {
+          id: "antigravity-gemini-weekly",
+          kind: "weekly",
+          used: 60,
+          resetsAt: resetIso,
+        },
+      ],
+    },
+    {
+      provider: "antigravity-3p",
+      displayName: "Antigravity Claude/GPT",
+      plan: "Ultra",
+      windows: [
+        {
+          id: "antigravity-3p-5h",
+          kind: "5h",
+          used: 40,
+          resetsAt: resetIso,
+        },
+        {
+          id: "antigravity-3p-weekly",
+          kind: "weekly",
+          used: 85,
+          resetsAt: resetIso,
+        },
+      ],
+    },
+  ];
+
+  const codex = accountUsage({ provider: "codex" }, quotas, now);
+  expect(codex.account).toBe("Pro");
+  expect(codex.limits).toEqual([
+    { id: "5h", label: "5-hour", usedPercent: 32, resetsAt: reset },
+    { id: "7d", label: "Weekly", usedPercent: 55, resetsAt: reset },
+  ]);
+
+  const agy = accountUsage({ provider: "antigravity" }, quotas, now);
+  expect(agy.account).toBe("Ultra");
+  expect(agy.limits.map((l) => [l.id, l.label, l.usedPercent])).toEqual([
+    ["antigravity-gemini-5h", "Gemini 5-hour", 12],
+    ["antigravity-gemini-weekly", "Gemini Weekly", 60],
+    ["antigravity-3p-5h", "3P 5-hour", 40],
+    ["antigravity-3p-weekly", "3P Weekly", 85],
+  ]);
+  expect(accountUsage({ provider: "codex" }, quotas, reset).limits).toEqual([]);
+});
+
+test("merges fleetGraph server usage with local telemetry across all 5 active harnesses", () => {
+  const fleetGraph = {
+    byTerminal: {
+      "karpathy/t1": {
+        key: "claude-code:1",
+        harness: "claude-code",
+        model: "claude-opus-4-6",
+        effort: "high",
+        usage: {
+          latestModel: "claude-opus-4-6",
+          turnCount: 14,
+          inputTokens: 120_000,
+          outputTokens: 8_400,
+          costUsd: 1.42,
+        },
+      },
+      "desktop/t2": {
+        key: "muse:2",
+        harness: "muse",
+        model: "astra",
+        usage: {
+          latestModel: "astra",
+          turnCount: 6,
+          inputTokens: 9_000,
+          outputTokens: 1_200,
+          costUsd: 0,
+        },
+      },
+    },
   };
-  const stale = { provider: "codex", accountLabel: "primary" };
-  const matching = { ...plain, accountLabel: "primary" };
-  const session = { provider: "codex", accountLabel: "primary" };
-  expect(accountUsage({ provider: "codex" }, [plain], now)).toEqual({
-    account: "Account unverified",
-    limits: [],
+  const merged = mergeFleetUsage(
+    { provider: "claude-code", contextUsedPercent: 48 },
+    fleetGraph.byTerminal["karpathy/t1"],
+  );
+  expect(merged).toMatchObject({
+    provider: "claude-code",
+    model: "claude-opus-4-6",
+    effort: "high",
+    contextUsedPercent: 48,
+    turnCount: 14,
+    inputTokens: 120_000,
+    outputTokens: 8_400,
+    costUsd: 1.42,
   });
+  const pres = usagePresentation(merged);
+  expect(pres.metrics).toBe("Ctx 48% · ~$1.42");
+  expect(pres.details).toContainEqual(["Turns", "14"]);
+  expect(pres.details).toContainEqual(["Tokens (in / out)", "120.0k / 8.4k"]);
+
+  const live = new Map([
+    ["karpathy/t1", { address: "karpathy/t1" }],
+    ["desktop/t2", { address: "desktop/t2" }],
+  ]);
+  const rows = usageRows(live, new Map(), new Map(), fleetGraph);
   expect(
-    accountUsage(session, [otherAccount, otherProvider, stale], now).limits,
-  ).toEqual([]);
-  expect(
-    accountUsage(session, [matching, otherAccount, otherProvider], now).limits,
-  ).toEqual([weekly]);
-  expect(accountUsage(session, [matching], reset).limits).toEqual([]);
+    rows.map((r) => [r.terminal.address, r.usage?.provider, r.usage?.model]),
+  ).toEqual([
+    ["karpathy/t1", "claude-code", "claude-opus-4-6"],
+    ["desktop/t2", "muse", "astra"],
+  ]);
 });
 
 test("prefers native values for the same window and fills other matching windows", () => {

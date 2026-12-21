@@ -47,9 +47,9 @@ function place(s, ps) {
   return ps.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder;
 }
 // Providers hidden in the agent filter ("agents.providerHidden", which
-// my-agents also updates automatically when Brim reports a limit): a space
+// my-agents also updates automatically when llm-gateway reports a limit): a space
 // whose chats all belong to hidden providers is left out, unless it's active.
-// Brim's provider ids, by the app an agent reports, its program's key, or, for a
+// Provider ids, by the app an agent reports, its program's key, or, for a
 // terminal that reports neither (Windows codex), the programs it was started with.
 const PROVIDER = {
   "claude-code": "claude-code",

@@ -26,7 +26,7 @@ const shown = () => window()?.visible && usagePanelShown(layout());
 function detailsCard(t, details, usage, now) {
   const { account, limits } = accountUsage(
     usage,
-    shared("brim.quotas") ?? [],
+    shared("gateway.quotas") ?? shared("brim.quotas") ?? [],
     now,
   );
   return v_flex()
@@ -251,7 +251,13 @@ export default class Usage extends View {
     );
     this.schedule(cx);
     const reports = new Map(agents().map((agent) => [agent.address, agent]));
-    const rows = usageRows(this.live, reports, this.cache);
+    const rows = usageRows(
+      this.live,
+      reports,
+      this.cache,
+      shared("agents.fleetGraph"),
+      shared("herdr.local-host"),
+    );
     return v_flex()
       .size_full()
       .min_h(0)

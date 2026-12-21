@@ -1,0 +1,143 @@
+// Machine/device alias and display-title lookup for my-agents.
+
+const DEVICES = {
+  "jerreds-macbook-pro": "laptop",
+  macbook: "laptop",
+  karpathy: "mac-mini-top",
+  "mac-mini": "mac-mini-top",
+  jobs: "mac-mini-top",
+  "jerreds-mac-mini": "mac-mini-top",
+  desktop: "windows",
+  "jerred-desktop": "windows",
+};
+
+const DEVICE_TITLES = {
+  "jerreds-macbook-pro": "MacBook",
+  macbook: "MacBook",
+  karpathy: "Karpathy",
+  "mac-mini": "Karpathy",
+  jobs: "Jobs",
+  "jerreds-mac-mini": "Jobs",
+  desktop: "Windows",
+  "jerred-desktop": "Windows",
+};
+
+const MACHINE_ORDER = {
+  MacBook: 1,
+  Karpathy: 2,
+  Windows: 3,
+  Jobs: 4,
+};
+
+let machineAliases = {};
+
+export function hostKey(value) {
+  if (value == null) return "";
+  return String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/\.local$/, "");
+}
+
+export async function loadMachineAliases(hcFn, sharedFn, setSharedFn) {
+  const r = await hcFn(["machine", "ls", "--json"]);
+  if (r.code !== 0)
+    throw new Error(r.stderr.trim() || `hc machine ls exited ${r.code}`);
+  const machines = JSON.parse(r.stdout).machines;
+  machineAliases = Object.fromEntries(
+    machines.map((m) => [m.name, [m.target, m.host]]),
+  );
+  const ids = Object.fromEntries(machines.map((m) => [m.name, m.id]));
+  if (JSON.stringify(ids) !== JSON.stringify(sharedFn("herdr.core-ids"))) {
+    setSharedFn("herdr.core-ids", ids);
+  }
+}
+
+export function device(machine, platform) {
+  if (!machine) return platform === "windows" ? "windows" : "laptop";
+  const key = [machine, ...(machineAliases[machine] ?? [])]
+    .map(hostKey)
+    .find((k) => k in DEVICES);
+  return key ? DEVICES[key] : null;
+}
+
+export function deviceTitle(machine, localHost = "", platform = "") {
+  if (!machine) {
+    const local = DEVICE_TITLES[hostKey(localHost)];
+    if (local) return local;
+    return platform === "windows" ? "Windows" : "This computer";
+  }
+  const key = [machine, ...(machineAliases[machine] ?? [])]
+    .map(hostKey)
+    .find((k) => k in DEVICE_TITLES);
+  return key ? DEVICE_TITLES[key] : machine;
+}
+
+export function machineRank(machine, localHost, platform) {
+  if (!machine) return 0;
+  return MACHINE_ORDER[deviceTitle(machine, localHost, platform)] ?? 99;
+}
+
+export function duration(ms) {
+  const m = Math.floor(ms / 60000);
+  if (m < 1) return "<1m";
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
+}
+
+export const PRIORITIES = [
+  { id: "p0", label: "P0", tone: "blocked" },
+  { id: "p1", label: "P1", tone: "working" },
+  { id: "p2", label: "P2", tone: "accent" },
+  { id: "p3", label: "P3", tone: "foreground" },
+  { id: "p4", label: "P4", tone: "muted" },
+  { id: "later", label: "Later", tone: "dim" },
+];
+
+export const PRIORITY_BUCKETS = [
+  { id: "p0", label: "P0", tone: "blocked", order: 0 },
+  { id: "p1", label: "P1", tone: "working", order: 1 },
+  { id: "p2", label: "P2", tone: "accent", order: 2 },
+  { id: "p3", label: "P3", tone: "foreground", order: 3 },
+  { id: "p4", label: "P4", tone: "muted", order: 4 },
+  { id: "none", label: "No priority", tone: "dim", order: 5 },
+  { id: "later", label: "Later", tone: "dim", order: 6 },
+];
+
+export const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
+export const STATUS_CHOICES = [
+  { id: "blocked", label: "Needs you", tone: "blocked" },
+  { id: "done", label: "Done", tone: "done" },
+  { id: "working", label: "Working", tone: "working" },
+  { id: "idle", label: "Idle", tone: "muted" },
+];
+export const STATUS_LABEL = Object.fromEntries(
+  STATUS_CHOICES.map((s) => [s.id, s.label]),
+);
+export const SORTS = [
+  {
+    id: "status",
+    label: "Status",
+    icon: "mods/workspace-chrome/circle-check.svg",
+  },
+  { id: "rank", label: "Priority", icon: "mods/my-agents/flag.svg" },
+  { id: "recent", label: "Recent", icon: "mods/workspace-chrome/clock.svg" },
+  { id: "grouped", label: "Space", icon: "mods/workspace-chrome/layers.svg" },
+  { id: "machine", label: "Machine", icon: "mods/workspace-chrome/server.svg" },
+  {
+    id: "agent",
+    label: "Coding agent",
+    icon: "mods/workspace-chrome/terminal.svg",
+  },
+  { id: "name", label: "Name", icon: "mods/workspace-chrome/file-text.svg" },
+];
+export const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", 1: "Idle" };
+export const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
+
+export function terminalKey(address, localCore, coreIds) {
+  const split = address.lastIndexOf("/");
+  const terminalId = address.slice(split + 1);
+  const coreId = split < 0 ? localCore : coreIds?.[address.slice(0, split)];
+  return coreId && terminalId ? { coreId, terminalId } : null;
+}
