@@ -187,8 +187,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     },
   },
   HERDR_NAMING_LLM_GATEWAY_API_KEY: {
-    description:
-      "LLM gateway virtual key for Herdr worktree and session naming",
+    description: "Gateway virtual key for Herdr worktree and session naming",
     source: {
       kind: "keychain",
       service: "monorepo-workstation-herdr-naming-llm-gateway-key",
