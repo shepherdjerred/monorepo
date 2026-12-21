@@ -70,6 +70,8 @@ export function mutate(
     members,
     prepared: null,
     githubRequestId: null,
+    trainId: undefined,
+    trainEligibleBaseSha: undefined,
     reason: null,
     affectedPr: undefined,
     pipelineUrl: undefined,
@@ -110,7 +112,13 @@ function validateTransition(
 ): void {
   if (
     kind === "prepare" &&
-    !["pending", "ready", "needs-action", "unauthorized"].includes(outcome.kind)
+    ![
+      "pending",
+      "ready",
+      "needs-train",
+      "needs-action",
+      "unauthorized",
+    ].includes(outcome.kind)
   ) {
     throw new MergeError("Preparation must precede any GitHub write");
   }
@@ -213,8 +221,20 @@ export function applyOutcome(
       ) {
         throw new MergeError("Prepared stack does not match submission mode");
       }
-      return { ...next, state: "ready", prepared: outcome.prepared };
+      return {
+        ...next,
+        state: "ready",
+        prepared: outcome.prepared,
+        trainEligibleBaseSha: undefined,
+      };
     }
+    case "needs-train":
+      return {
+        ...next,
+        state: "queued",
+        prepared: null,
+        trainEligibleBaseSha: outcome.baseSha,
+      };
     case "submitted":
       return {
         ...next,

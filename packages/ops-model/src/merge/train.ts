@@ -1,0 +1,259 @@
+import { z } from "zod";
+import {
+  MergeIdSchema,
+  MergeMainPipelineSchema,
+  MergeMemberSchema,
+  MergePositiveIntSchema as positive,
+  MergeProviderIdSchema as providerId,
+  MergeReasonSchema as reason,
+  MergeRequestIdSchema as requestId,
+  MergeShaSchema as sha,
+} from "./index.ts";
+
+export const MergeTrainIdSchema = z.string().regex(/^MT-[1-9]\d{0,15}$/u);
+export type MergeTrainId = z.infer<typeof MergeTrainIdSchema>;
+
+export const MERGE_TRAIN_BRANCH_PREFIX = "merge-train/";
+export const MERGE_TRAIN_STAGING_PREFIX = "merge-train-staging/";
+export const MERGE_TRAIN_BRANCH_RE =
+  /^merge-train\/(?<id>MT-[1-9]\d{0,15})-a(?<attempt>[1-9]\d{0,9})$/u;
+
+export function trainBranchName(id: string, attempt: number): string {
+  return `${MERGE_TRAIN_BRANCH_PREFIX}${MergeTrainIdSchema.parse(id)}-a${String(positive.parse(attempt))}`;
+}
+
+export function trainStagingBranchName(id: string, attempt: number): string {
+  return `${MERGE_TRAIN_STAGING_PREFIX}${MergeTrainIdSchema.parse(id)}-a${String(positive.parse(attempt))}`;
+}
+
+export function formatTrainCommitMessage(input: {
+  id: string;
+  attempt: number;
+  baseSha: string;
+  members: readonly { pr: number; headSha: string }[];
+}): string {
+  const shortBase = input.baseSha.slice(0, 10);
+  const count = input.members.length;
+  const trailers = [
+    `Merge-Train: ${MergeTrainIdSchema.parse(input.id)}`,
+    `Train-Attempt: ${String(positive.parse(input.attempt))}`,
+    `Base-Sha: ${sha.parse(input.baseSha)}`,
+    ...input.members.map(
+      (member) =>
+        `Member-PR: #${String(member.pr)}@${sha.parse(member.headSha)}`,
+    ),
+  ];
+  return `merge-train(${input.id}): verify ${String(count)} PR(s) onto ${shortBase}\n\n${trailers.join("\n")}`;
+}
+
+export const MergeTrainConfigSchema = z.strictObject({
+  enabled: z.boolean(),
+  coalesceWindowSeconds: z.number().int().min(0).max(600),
+  maxBatchSize: z.number().int().min(2).max(15),
+  speculativeOverlap: z.boolean(),
+});
+export type MergeTrainConfig = z.infer<typeof MergeTrainConfigSchema>;
+
+export const DEFAULT_MERGE_TRAIN_CONFIG: MergeTrainConfig = {
+  enabled: false,
+  coalesceWindowSeconds: 60,
+  maxBatchSize: 6,
+  speculativeOverlap: true,
+};
+
+export const MergeTrainStateSchema = z.enum([
+  "coalescing",
+  "assembling",
+  "verifying",
+  "ready",
+  "landing",
+  "reconciling",
+  "landed",
+  "merged",
+  "bisected",
+  "failed",
+  "cancelled",
+  "unknown",
+]);
+export type MergeTrainState = z.infer<typeof MergeTrainStateSchema>;
+
+export const MergeTrainMemberStatusSchema = z.enum([
+  "included",
+  "evicted_conflict",
+  "landed",
+  "bisected",
+  "aborted",
+  "needs_action",
+]);
+export type MergeTrainMemberStatus = z.infer<
+  typeof MergeTrainMemberStatusSchema
+>;
+
+export const MergeTrainMemberSchema = z.strictObject({
+  batchId: MergeIdSchema,
+  members: z.array(MergeMemberSchema).min(1).max(15),
+  status: MergeTrainMemberStatusSchema,
+  expectedTreeSha: sha.nullable(),
+  reason: reason.optional(),
+  githubRequestId: providerId.nullable(),
+  landedCommits: z.array(sha),
+});
+export type MergeTrainMember = z.infer<typeof MergeTrainMemberSchema>;
+
+export const MergeTrainStatusSchema = z.strictObject({
+  id: MergeTrainIdSchema,
+  attempt: positive,
+  revision: positive,
+  state: MergeTrainStateSchema,
+  baseSha: sha,
+  branchName: z.string().min(1).max(200).nullable(),
+  trainSha: sha.nullable(),
+  parentTrainId: MergeTrainIdSchema.nullable(),
+  members: z.array(MergeTrainMemberSchema).min(1).max(15),
+  pipelineUrl: z.url({ protocol: /^https$/u }).optional(),
+  ci: z
+    .strictObject({ startedAt: z.iso.datetime(), finishedAt: z.iso.datetime() })
+    .optional(),
+  mainPipeline: MergeMainPipelineSchema.optional(),
+  reason: reason.nullable(),
+  terminal: z.boolean(),
+  needsAction: z.boolean(),
+  landedAt: z.iso.datetime().optional(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type MergeTrainStatus = z.infer<typeof MergeTrainStatusSchema>;
+
+export const MergeTrainListSchema = z.strictObject({
+  items: z.array(MergeTrainStatusSchema),
+  truncated: z.boolean().optional(),
+});
+export type MergeTrainList = z.infer<typeof MergeTrainListSchema>;
+
+export const MergeTrainWorkKindSchema = z.enum([
+  "assemble",
+  "verify",
+  "land",
+  "reconcile",
+  "cleanup",
+]);
+export type MergeTrainWorkKind = z.infer<typeof MergeTrainWorkKindSchema>;
+
+export const MergeTrainWorkSchema = z.strictObject({
+  id: MergeTrainIdSchema,
+  attempt: positive,
+  revision: positive,
+  kind: MergeTrainWorkKindSchema,
+  baseSha: sha,
+  branchName: z.string().min(1).max(200).nullable(),
+  trainSha: sha.nullable(),
+  members: z.array(MergeTrainMemberSchema).min(1).max(15),
+  landedAt: z.iso.datetime().optional(),
+});
+export type MergeTrainWork = z.infer<typeof MergeTrainWorkSchema>;
+
+export const MergeTrainClaimResponseSchema = z.strictObject({
+  work: MergeTrainWorkSchema.nullable(),
+});
+export type MergeTrainClaimResponse = z.infer<
+  typeof MergeTrainClaimResponseSchema
+>;
+
+export const MergeTrainEvictionSchema = z.strictObject({
+  batchId: MergeIdSchema,
+  pr: positive.optional(),
+  reason,
+});
+export type MergeTrainEviction = z.infer<typeof MergeTrainEvictionSchema>;
+
+export const MergeTrainAssembledMemberSchema = z.strictObject({
+  batchId: MergeIdSchema,
+  expectedTreeSha: sha,
+});
+
+export const MergeTrainMemberLandResultSchema = z.strictObject({
+  batchId: MergeIdSchema,
+  status: z.enum(["landed", "aborted", "needs_action"]),
+  commits: z.array(sha),
+  githubRequestId: providerId.nullable().optional(),
+  reason: reason.optional(),
+});
+export type MergeTrainMemberLandResult = z.infer<
+  typeof MergeTrainMemberLandResultSchema
+>;
+
+export const MergeTrainOutcomeSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("assembled"),
+    baseSha: sha,
+    branchName: z.string().min(1).max(200),
+    trainSha: sha,
+    included: z.array(MergeTrainAssembledMemberSchema).min(1).max(15),
+    evicted: z.array(MergeTrainEvictionSchema).max(15),
+  }),
+  z.strictObject({
+    kind: z.literal("all-evicted"),
+    evicted: z.array(MergeTrainEvictionSchema).min(1).max(15),
+    reason,
+  }),
+  z.strictObject({
+    kind: z.literal("pending"),
+    reason,
+    pipelineUrl: z.url({ protocol: /^https$/u }).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("verified"),
+    pipelineUrl: z.url({ protocol: /^https$/u }).optional(),
+    ci: z
+      .strictObject({
+        startedAt: z.iso.datetime(),
+        finishedAt: z.iso.datetime(),
+      })
+      .optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("ci-failed"),
+    reason,
+    pipelineUrl: z.url({ protocol: /^https$/u }).optional(),
+    ci: z
+      .strictObject({
+        startedAt: z.iso.datetime(),
+        finishedAt: z.iso.datetime(),
+      })
+      .optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("stale-base"),
+    newBaseSha: sha,
+    reason,
+  }),
+  z.strictObject({
+    kind: z.literal("landed"),
+    reason,
+    memberResults: z.array(MergeTrainMemberLandResultSchema).min(1).max(15),
+    mainPipeline: MergeMainPipelineSchema.optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("merged"),
+    memberResults: z.array(MergeTrainMemberLandResultSchema).min(1).max(15),
+    mainPipeline: MergeMainPipelineSchema,
+  }),
+  z.strictObject({
+    kind: z.literal("unknown"),
+    reason,
+    memberResults: z.array(MergeTrainMemberLandResultSchema).max(15).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("cleaned"),
+  }),
+]);
+export type MergeTrainOutcome = z.infer<typeof MergeTrainOutcomeSchema>;
+
+export const MergeTrainResultSchema = z.strictObject({
+  requestId,
+  id: MergeTrainIdSchema,
+  attempt: positive,
+  revision: positive,
+  outcome: MergeTrainOutcomeSchema,
+});
+export type MergeTrainResult = z.infer<typeof MergeTrainResultSchema>;

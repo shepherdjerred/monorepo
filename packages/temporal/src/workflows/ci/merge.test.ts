@@ -37,6 +37,12 @@ test("drains ready operations, retries only the durable result, and replays", as
         if (receipts.length === 1) throw new Error("Lost acknowledgement");
         return { id: result.id, state: "reconciling" };
       },
+      claimAndRunMergeTrain() {
+        return null;
+      },
+      recordMergeTrainResult() {
+        return { id: "MT-1", state: "verifying" };
+      },
     },
   });
   const run = activities.run();

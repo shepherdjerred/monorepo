@@ -13,6 +13,11 @@ import {
   type MergeWork,
 } from "@shepherdjerred/ops-model/merge.ts";
 import {
+  DEFAULT_MERGE_TRAIN_CONFIG,
+  type MergeTrainConfig,
+  type MergeTrainResult,
+} from "@shepherdjerred/ops-model/merge-train.ts";
+import {
   applyOutcome,
   automaticGrouping,
   candidateGroup,
@@ -28,10 +33,17 @@ import {
   readList,
   waitForBatch,
 } from "./read.ts";
+import {
+  finishTrainWork,
+  loadTrain,
+  nextTrainWork,
+  readTrainList,
+} from "./train-store.ts";
 
 const worker = "merge-worker";
 const leaseSeconds = 180;
 type CheckIncident = (id: string, pr: number) => Promise<boolean>;
+type ReadTrainConfig = () => Promise<MergeTrainConfig>;
 
 // Serialize queue mutations, never GitHub traffic. The reservation PK and
 // single-writer index independently enforce the two exclusion constraints.
@@ -195,7 +207,20 @@ async function observeCandidates(sql: SQL, baseSha: string) {
   }
 }
 
-async function nextWork(sql: SQL, active: CheckIncident) {
+async function nextWork(
+  sql: SQL,
+  active: CheckIncident,
+  trainConfig: MergeTrainConfig,
+) {
+  let holdReadyForTrain = false;
+  if (trainConfig.enabled) {
+    const [waitingRow] = await sql<unknown[]>`
+      SELECT count(*)::int AS cnt FROM merge_queue
+      WHERE incident IS NULL
+        AND snapshot->>'trainId' IS NULL
+        AND state IN ('queued', 'checking', 'ready')`;
+    holdReadyForTrain = z.object({ cnt: z.int() }).parse(waitingRow).cnt >= 2;
+  }
   // Preparations are read-only and can run while a previous owner waits
   // for GitHub. Reconciliation always takes precedence once it is due.
   // When at least five singles are already waiting, check the first ten
@@ -205,15 +230,29 @@ async function nextWork(sql: SQL, active: CheckIncident) {
       SELECT id FROM merge_queue
       WHERE state IN ('queued','ready','checking') AND incident IS NULL
         AND snapshot->>'mode' = 'single'
+        AND snapshot->>'trainId' IS NULL
       ORDER BY position LIMIT ${automaticGrouping.maximum}
     )
     SELECT * FROM merge_queue
-    WHERE available_at <= clock_timestamp() AND (
-      state IN ('queued','checking','dispatching','reconciling','unknown','landed')
-      OR (state = 'ready' AND NOT EXISTS (
-        SELECT 1 FROM merge_batches WHERE state IN ('dispatching','reconciling','unknown')
-      ))
-    )
+    WHERE available_at <= clock_timestamp()
+      AND snapshot->>'trainId' IS NULL
+      AND (
+        state IN ('dispatching','reconciling','unknown','landed')
+        OR (
+          state IN ('queued','checking')
+          AND (NOT ${trainConfig.enabled}::boolean OR snapshot->>'trainEligibleBaseSha' IS NULL)
+        )
+        OR (
+          state = 'ready'
+          AND (incident IS NOT NULL OR NOT ${holdReadyForTrain}::boolean)
+          AND NOT EXISTS (
+            SELECT 1 FROM merge_batches WHERE state IN ('dispatching','reconciling','unknown')
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM merge_trains WHERE state IN ('landing','reconciling','unknown')
+          )
+        )
+      )
     ORDER BY (state IN ('dispatching','reconciling','unknown')) DESC,
       incident IS NOT NULL DESC,
       (state = 'ready' AND snapshot->>'mode' = 'atomic') DESC,
@@ -267,6 +306,12 @@ async function nextWork(sql: SQL, active: CheckIncident) {
     members,
     mode,
     kind,
+    trainMode:
+      kind === "prepare" &&
+      trainConfig.enabled &&
+      saved.incidentId === undefined
+        ? true
+        : undefined,
     prepared,
     githubRequestId,
     recovery,
@@ -308,13 +353,17 @@ async function finish(sql: SQL, result: MergeResult) {
 export class MergeStore {
   readonly database: SQL;
   private readonly broker: MergeChangeBroker;
+  private readonly readTrainConfig: ReadTrainConfig;
 
   constructor(
     databaseUrl: string,
     private readonly active: CheckIncident,
+    readTrainConfig: ReadTrainConfig = () =>
+      Promise.resolve(DEFAULT_MERGE_TRAIN_CONFIG),
   ) {
     this.database = new SQL(databaseUrl);
     this.broker = new MergeChangeBroker(databaseUrl);
+    this.readTrainConfig = readTrainConfig;
   }
 
   async close() {
@@ -377,6 +426,11 @@ export class MergeStore {
       { actor, operation, id, input },
       async (sql) => {
         const { status } = await load(sql, id);
+        if (status.trainId !== undefined) {
+          throw new MergeError(
+            `Batch is currently active in Merge Train ${status.trainId}`,
+          );
+        }
         return persist(sql, mutate(status, operation, input), {
           actor,
           event: operation,
@@ -394,6 +448,7 @@ export class MergeStore {
   }
 
   async claim(input: MergeClaim) {
+    const trainConfig = await this.readTrainConfig();
     return this.database.begin(async (sql) => {
       await lock(sql);
       const payload = { operation: "claim" };
@@ -401,10 +456,46 @@ export class MergeStore {
       // its response leaves the intent behind for read-only reconciliation.
       if ((await replay(sql, input.requestId, payload)) !== undefined)
         return { work: null };
-      const work = await nextWork(sql, this.active);
+      const work = await nextWork(sql, this.active, trainConfig);
       // An empty tick grants no capability and needs no durable receipt.
       if (work !== null) await record(sql, input.requestId, payload, work.id);
       return { work };
+    });
+  }
+
+  listTrains() {
+    return readTrainList(this.database);
+  }
+
+  async getTrain(id: string) {
+    const { status } = await loadTrain(this.database, id);
+    return status;
+  }
+
+  async trainClaim(input: MergeClaim) {
+    const trainConfig = await this.readTrainConfig();
+    return this.database.begin(async (sql) => {
+      await lock(sql);
+      const payload = { operation: "train-claim" };
+      if ((await replay(sql, input.requestId, payload)) !== undefined)
+        return { work: null };
+      const work = await nextTrainWork(sql, trainConfig, persist);
+      if (work !== null) await record(sql, input.requestId, payload, null);
+      return { work };
+    });
+  }
+
+  async trainResult(input: MergeTrainResult) {
+    return this.database.begin(async (sql) => {
+      await lock(sql);
+      const payload = { operation: "train-result", input };
+      if ((await replay(sql, input.requestId, payload)) !== undefined) {
+        const previous = await loadTrain(sql, input.id);
+        return previous.status;
+      }
+      const status = await finishTrainWork(sql, input, persist);
+      await record(sql, input.requestId, payload, null);
+      return status;
     });
   }
 }

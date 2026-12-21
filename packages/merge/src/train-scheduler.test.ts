@@ -1,0 +1,176 @@
+import type {
+  MergeTrainMember,
+  MergeTrainStatus,
+} from "@shepherdjerred/ops-model/merge-train.ts";
+import { describe, expect, test } from "vitest";
+import {
+  applyTrainOutcome,
+  claimTrainSnapshot,
+  splitForBisect,
+  trainClaimKind,
+} from "./train-scheduler.ts";
+
+const baseSha = "a".repeat(40);
+const nextBase = "b".repeat(40);
+const trainSha = "c".repeat(40);
+const tree1 = "1".repeat(40);
+const tree2 = "2".repeat(40);
+const commit1 = "3".repeat(40);
+const commit2 = "4".repeat(40);
+
+function member(index: number): MergeTrainMember {
+  return {
+    batchId: `MB-${String(index)}`,
+    members: [{ pr: 100 + index, headSha: String(index).repeat(40) }],
+    status: "included",
+    expectedTreeSha: null,
+    githubRequestId: null,
+    landedCommits: [],
+  };
+}
+
+function train(overrides: Partial<MergeTrainStatus> = {}): MergeTrainStatus {
+  return {
+    id: "MT-1",
+    attempt: 1,
+    revision: 1,
+    state: "assembling",
+    baseSha,
+    branchName: null,
+    trainSha: null,
+    parentTrainId: null,
+    members: [member(1), member(2), member(3)],
+    reason: null,
+    terminal: false,
+    needsAction: false,
+    createdAt: "2026-12-21T10:00:00Z",
+    updatedAt: "2026-12-21T10:00:00Z",
+    ...overrides,
+  };
+}
+
+describe("merge train state machine", () => {
+  test("assembles clean members, evicts conflicts individually, verifies, lands, and merges", () => {
+    const assembled = applyTrainOutcome(train(), "assemble", {
+      kind: "assembled",
+      baseSha,
+      branchName: "merge-train/MT-1-a1",
+      trainSha,
+      included: [
+        { batchId: "MB-1", expectedTreeSha: tree1 },
+        { batchId: "MB-3", expectedTreeSha: tree2 },
+      ],
+      evicted: [
+        { batchId: "MB-2", pr: 102, reason: "Merge conflict against main" },
+      ],
+    });
+    expect(assembled.state).toBe("verifying");
+    expect(assembled.branchName).toBe("merge-train/MT-1-a1");
+    expect(assembled.members[0]?.expectedTreeSha).toBe(tree1);
+    expect(assembled.members[1]?.status).toBe("evicted_conflict");
+    expect(assembled.members[2]?.expectedTreeSha).toBe(tree2);
+
+    const verified = applyTrainOutcome(assembled, "verify", {
+      kind: "verified",
+      pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/500",
+    });
+    expect(verified.state).toBe("ready");
+    expect(trainClaimKind(verified, false)).toBe("land");
+
+    const held = applyTrainOutcome(verified, "land", {
+      kind: "pending",
+      reason: "Main is pending.",
+    });
+    expect(held.state).toBe("ready");
+
+    const landed = applyTrainOutcome(
+      claimTrainSnapshot(verified, "land"),
+      "land",
+      {
+        kind: "landed",
+        reason: "Landed 2/2 batches",
+        memberResults: [
+          { batchId: "MB-1", status: "landed", commits: [commit1] },
+          { batchId: "MB-3", status: "landed", commits: [commit2] },
+        ],
+      },
+    );
+    expect(landed.state).toBe("landed");
+    expect(landed.members[0]?.landedCommits).toEqual([commit1]);
+    expect(landed.members[2]?.landedCommits).toEqual([commit2]);
+
+    const merged = applyTrainOutcome(landed, "reconcile", {
+      kind: "merged",
+      memberResults: [
+        { batchId: "MB-1", status: "landed", commits: [commit1] },
+        { batchId: "MB-3", status: "landed", commits: [commit2] },
+      ],
+      mainPipeline: {
+        status: "success",
+        id: 501,
+        url: "https://woodpecker.sjer.red/repos/1/pipeline/501",
+        urls: ["https://woodpecker.sjer.red/repos/1/pipeline/501"],
+        reason: "Main CI green",
+        duplicateCount: 0,
+      },
+    });
+    expect(merged.state).toBe("merged");
+    expect(trainClaimKind(merged, false)).toBe("cleanup");
+  });
+
+  test("auto-bisects multi-batch train on CI failure and isolates single batch at K=1", () => {
+    const multi = applyTrainOutcome(
+      train({
+        state: "verifying",
+        branchName: "merge-train/MT-1-a1",
+        trainSha,
+      }),
+      "verify",
+      {
+        kind: "ci-failed",
+        reason: "verify failed",
+        pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/502",
+      },
+    );
+    expect(multi.state).toBe("bisected");
+    const [left, right] = splitForBisect(train().members);
+    expect(left.map((m) => m.batchId)).toEqual(["MB-1"]);
+    expect(right.map((m) => m.batchId)).toEqual(["MB-2", "MB-3"]);
+
+    const solo = applyTrainOutcome(
+      train({
+        state: "verifying",
+        members: [member(1)],
+        branchName: "merge-train/MT-2-a1",
+        trainSha,
+      }),
+      "verify",
+      { kind: "ci-failed", reason: "lint failed" },
+    );
+    expect(solo.state).toBe("failed");
+    expect(solo.members[0]?.status).toBe("needs_action");
+  });
+
+  test("stale-base increments attempt automatically and expired landing lease fences into unknown", () => {
+    const reassembled = applyTrainOutcome(
+      train({
+        state: "verifying",
+        branchName: "merge-train/MT-1-a1",
+        trainSha,
+      }),
+      "verify",
+      {
+        kind: "stale-base",
+        newBaseSha: nextBase,
+        reason: "Main advanced",
+      },
+    );
+    expect(reassembled.state).toBe("assembling");
+    expect(reassembled.attempt).toBe(2);
+    expect(reassembled.baseSha).toBe(nextBase);
+    expect(reassembled.branchName).toBeNull();
+
+    const fenced = claimTrainSnapshot(train({ state: "landing" }), "reconcile");
+    expect(fenced.state).toBe("unknown");
+  });
+});

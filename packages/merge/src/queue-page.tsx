@@ -24,8 +24,13 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import {
+  MergeTrainListSchema,
+  type MergeTrainStatus,
+} from "@shepherdjerred/ops-model/merge-train.ts";
 import { MergeBoard } from "./board.tsx";
 import { MergeListView } from "./list.tsx";
+import { MergeTrainsStrip } from "./trains-strip.tsx";
 import {
   denied,
   defaultBatch,
@@ -54,6 +59,14 @@ async function readBatches(
   if (response.status === 401 || response.status === 403) return denied;
   if (!response.ok) throw new Error("Hub could not load the merge queue.");
   return { kind: "data", value: MergeListSchema.parse(await response.json()) };
+}
+
+async function readTrains(
+  signal: AbortSignal,
+): Promise<readonly MergeTrainStatus[]> {
+  const response = await fetch("/api/merge/v1/trains", { ...request, signal });
+  if (!response.ok) return [];
+  return MergeTrainListSchema.parse(await response.json()).items;
 }
 
 async function readTitles(
@@ -183,6 +196,13 @@ function Queue({
     enabled: items.length > 0,
     refetchInterval: 60_000,
   });
+  const trains = useQuery({
+    queryKey: [...queueKey(scope), "trains"],
+    queryFn: ({ signal }) => readTrains(signal),
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 15_000,
+  });
   const pulls: Pulls = titles.data?.pulls ?? new Map();
   const matching = items.filter((batch) => matches(batch, pulls, term));
   const rows = matching.filter(
@@ -223,6 +243,7 @@ function Queue({
           Showing the first 200 batches, active work first.
         </Banner>
       ) : null}
+      <MergeTrainsStrip trains={trains.data ?? []} />
       <Toolbar
         matching={matching}
         filter={filter}

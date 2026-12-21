@@ -1,0 +1,348 @@
+import type { MergeTrainWork } from "@shepherdjerred/ops-model/merge-train.ts";
+import { describe, expect, test, vi } from "vitest";
+import { z } from "zod";
+import { runMergeWork } from "#lib/merge/adapter.ts";
+import { commitPath, comparisonPath } from "#lib/merge/preflight.ts";
+import { pullPath } from "#lib/git-spice/merge-stack.ts";
+import { runMergeTrainWork } from "#lib/merge/train-worker.ts";
+import type { TrainLandIO } from "#lib/merge/train-land.ts";
+import { CI_BASE, CI_HEAD } from "#test/lib/ci/fixtures.ts";
+import { candidate, FIRST, LAST, UUID } from "./fixtures.ts";
+
+const BASE = "a".repeat(40);
+const NEW_BASE = "b".repeat(40);
+const HEAD1 = "1".repeat(40);
+const HEAD2 = "2".repeat(40);
+const HEAD3 = "3".repeat(40);
+const TREE1 = "4".repeat(40);
+const TREE2 = "5".repeat(40);
+const MERGE1 = "6".repeat(40);
+const MERGE2 = "7".repeat(40);
+const TRAIN_SHA = "8".repeat(40);
+const LANDED1 = "9".repeat(40);
+const LANDED2 = "0".repeat(40);
+
+function trainWork(overrides: Partial<MergeTrainWork> = {}): MergeTrainWork {
+  return {
+    id: "MT-7",
+    attempt: 1,
+    revision: 2,
+    kind: "assemble",
+    baseSha: BASE,
+    branchName: null,
+    trainSha: null,
+    members: [
+      {
+        batchId: "MB-1",
+        members: [{ pr: 101, headSha: HEAD1 }],
+        status: "included",
+        expectedTreeSha: null,
+        githubRequestId: null,
+        landedCommits: [],
+      },
+      {
+        batchId: "MB-2",
+        members: [{ pr: 102, headSha: HEAD2 }],
+        status: "included",
+        expectedTreeSha: null,
+        githubRequestId: null,
+        landedCommits: [],
+      },
+      {
+        batchId: "MB-3",
+        members: [{ pr: 103, headSha: HEAD3 }],
+        status: "included",
+        expectedTreeSha: null,
+        githubRequestId: null,
+        landedCommits: [],
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function openPull(pr: number, headSha: string) {
+  return {
+    number: pr,
+    state: "open",
+    merged: false,
+    head: {
+      ref: `feat-${String(pr)}`,
+      sha: headSha,
+      repo: { full_name: "shepherdjerred/monorepo" },
+    },
+    base: {
+      ref: "main",
+      sha: BASE,
+      repo: { full_name: "shepherdjerred/monorepo" },
+    },
+    merge_commit_sha: null,
+    stack: null,
+  };
+}
+
+function makeTrainIO(overrides: Partial<TrainLandIO> = {}): {
+  io: TrainLandIO;
+  deleted: string[];
+  merges: string[];
+} {
+  const deleted: string[] = [];
+  const merges: string[] = [];
+  const pulls = new Map<string, unknown>([
+    [pullPath(101), openPull(101, HEAD1)],
+    [pullPath(102), openPull(102, HEAD2)],
+    [pullPath(103), openPull(103, HEAD3)],
+  ]);
+  const io: TrainLandIO = {
+    main: vi.fn(async () => BASE),
+    mainStatus: vi.fn(async () => ({
+      headSha: BASE,
+      latest: null,
+      lastVerdict: null,
+      state: "green" as const,
+      url: null,
+    })),
+    mergeCommit: vi.fn(async () => null),
+    trainPipeline: vi.fn(async () => null),
+    read: vi.fn(async (path: string) => {
+      const value = pulls.get(path);
+      if (value === undefined) throw new Error("Unexpected read " + path);
+      return value;
+    }),
+    send: vi.fn(async (path: string, init) => {
+      if (init.method === "DELETE") {
+        deleted.push(path);
+        return new Response(null, { status: 204 });
+      }
+      if (path.endsWith("/git/refs") && init.method === "POST") {
+        return Response.json({}, { status: 201 });
+      }
+      if (path.endsWith("/merges") && init.method === "POST") {
+        const parsed = z
+          .object({ head: z.string().optional() })
+          .parse(JSON.parse(init.body ?? "{}"));
+        merges.push(parsed.head ?? "");
+        if (parsed.head === HEAD2) {
+          return Response.json({ message: "Merge conflict" }, { status: 409 });
+        }
+        return Response.json(
+          {
+            sha: parsed.head === HEAD1 ? MERGE1 : MERGE2,
+            commit: {
+              tree: { sha: parsed.head === HEAD1 ? TREE1 : TREE2 },
+            },
+          },
+          { status: 201 },
+        );
+      }
+      if (path.endsWith("/git/commits") && init.method === "POST") {
+        return Response.json({ sha: TRAIN_SHA }, { status: 201 });
+      }
+      return Response.json({}, { status: 200 });
+    }),
+    put: vi.fn(async () => Response.json({}, { status: 202 })),
+    sleep: () => Promise.resolve(),
+    ...overrides,
+  };
+  return { io, deleted, merges };
+}
+
+describe("merge train worker", () => {
+  test("assembles clean PRs via GitHub API, evicts only 409 conflict PR, and deletes staging ref", async () => {
+    const { io, deleted, merges } = makeTrainIO();
+    const outcome = await runMergeTrainWork(trainWork(), io);
+    expect(outcome).toEqual({
+      kind: "assembled",
+      baseSha: BASE,
+      branchName: "merge-train/MT-7-a1",
+      trainSha: TRAIN_SHA,
+      included: [
+        { batchId: "MB-1", expectedTreeSha: TREE1 },
+        { batchId: "MB-3", expectedTreeSha: TREE2 },
+      ],
+      evicted: [
+        {
+          batchId: "MB-2",
+          pr: 102,
+          reason: expect.stringContaining("merge conflict"),
+        },
+      ],
+    });
+    expect(merges).toEqual([HEAD1, HEAD2, HEAD3]);
+    expect(deleted).toContain(
+      "/repos/shepherdjerred/monorepo/git/refs/heads/merge-train-staging/MT-7-a1",
+    );
+  });
+
+  test("verifyTrain detects verified, ci-failed, and stale-base cleanly", async () => {
+    const work = trainWork({
+      kind: "verify",
+      branchName: "merge-train/MT-7-a1",
+      trainSha: TRAIN_SHA,
+    });
+    const { io } = makeTrainIO({
+      trainPipeline: vi.fn(async () => ({
+        url: "https://woodpecker.sjer.red/repos/1/pipeline/900",
+        pipeline: {
+          number: 900,
+          commit: TRAIN_SHA,
+          status: "success",
+          started: 1000,
+          finished: 1600,
+          workflows: [
+            { name: "verify", state: "success" },
+            { name: "ci-complete", state: "success" },
+          ],
+        },
+      })),
+    });
+    expect(await runMergeTrainWork(work, io)).toMatchObject({
+      kind: "verified",
+      pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/900",
+    });
+
+    const stale = makeTrainIO({ main: vi.fn(async () => NEW_BASE) });
+    expect(await runMergeTrainWork(work, stale.io)).toMatchObject({
+      kind: "stale-base",
+      newBaseSha: NEW_BASE,
+    });
+  });
+
+  test("Mode B2 landTrain merges verified PRs sequentially, verifies expectedTreeSha, and holds on pending main", async () => {
+    const work = trainWork({
+      kind: "land",
+      branchName: "merge-train/MT-7-a1",
+      trainSha: TRAIN_SHA,
+      members: [
+        {
+          batchId: "MB-1",
+          members: [{ pr: 101, headSha: HEAD1 }],
+          status: "included",
+          expectedTreeSha: TREE1,
+          githubRequestId: null,
+          landedCommits: [],
+        },
+        {
+          batchId: "MB-3",
+          members: [{ pr: 103, headSha: HEAD3 }],
+          status: "included",
+          expectedTreeSha: TREE2,
+          githubRequestId: null,
+          landedCommits: [],
+        },
+      ],
+    });
+    const pendingMain = makeTrainIO({
+      mainStatus: vi.fn(async () => ({
+        headSha: BASE,
+        latest: null,
+        lastVerdict: null,
+        state: "pending" as const,
+        url: null,
+      })),
+    });
+    expect(await runMergeTrainWork(work, pendingMain.io)).toMatchObject({
+      kind: "pending",
+    });
+    expect(pendingMain.io.put).not.toHaveBeenCalled();
+
+    const routes = new Map<string, unknown>([
+      [pullPath(101), openPull(101, HEAD1)],
+      [pullPath(103), openPull(103, HEAD3)],
+    ]);
+    const put = vi.fn(async (path: string) => {
+      if (path === `${pullPath(101)}/merge-async`) {
+        routes.set(pullPath(101), {
+          ...openPull(101, HEAD1),
+          merged: true,
+          state: "closed",
+          merge_commit_sha: LANDED1,
+        });
+        routes.set(commitPath(LANDED1), {
+          sha: LANDED1,
+          tree: { sha: TREE1 },
+          parents: [{ sha: BASE }],
+        });
+        routes.set(`${pullPath(101)}/merge-async/${UUID}`, {
+          status: "merged",
+          details: { sha: LANDED1 },
+        });
+        return Response.json(
+          {
+            status: "pending",
+            details: {
+              uuid: UUID,
+              merge_method: "squash",
+              merge_action: "direct_merge",
+              expected_head_sha: HEAD1,
+              bypass_rules: true,
+            },
+          },
+          { status: 202 },
+        );
+      }
+      routes.set(pullPath(103), {
+        ...openPull(103, HEAD3),
+        merged: true,
+        state: "closed",
+        merge_commit_sha: LANDED2,
+      });
+      routes.set(commitPath(LANDED2), {
+        sha: LANDED2,
+        tree: { sha: TREE2 },
+        parents: [{ sha: LANDED1 }],
+      });
+      return Response.json(
+        { status: "merged", details: { sha: LANDED2 } },
+        { status: 200 },
+      );
+    });
+    const { io, deleted } = makeTrainIO({
+      put,
+      read: vi.fn(async (path: string) => {
+        const value = routes.get(path);
+        if (value === undefined) throw new Error("Unexpected read " + path);
+        return value;
+      }),
+    });
+    const landed = await runMergeTrainWork(work, io);
+    expect(landed).toMatchObject({
+      kind: "landed",
+      memberResults: [
+        {
+          batchId: "MB-1",
+          status: "landed",
+          commits: [LANDED1],
+          githubRequestId: UUID,
+        },
+        {
+          batchId: "MB-3",
+          status: "landed",
+          commits: [LANDED2],
+          githubRequestId: null,
+        },
+      ],
+    });
+    expect(deleted).toContain(
+      "/repos/shepherdjerred/monorepo/git/refs/heads/merge-train/MT-7-a1",
+    );
+  });
+
+  test("preflight trainMode admits behind-main PRs as needs-train instead of stale_base", async () => {
+    const { io, work, routes } = candidate();
+    routes.set(comparisonPath(CI_BASE, CI_HEAD), {
+      status: "diverged",
+      base_commit: { sha: CI_BASE },
+      merge_base_commit: { sha: LAST },
+    });
+    const outcome = await runMergeWork(
+      { ...work, kind: "prepare", prepared: null, trainMode: true },
+      io,
+    );
+    expect(outcome).toMatchObject({
+      kind: "needs-train",
+      baseSha: CI_BASE,
+    });
+    expect(FIRST).toHaveLength(40);
+  });
+});

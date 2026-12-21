@@ -46,6 +46,7 @@
     "./merge-release.ts": "./src/merge/release.ts",
     "./merge-release.testing.ts": "./src/merge/release.testing.ts",
     "./merge-stack.ts": "./src/merge/stack.ts",
+    "./merge-train.ts": "./src/merge/train.ts",
     "./service-scaffold": "./src/service-scaffold/index.ts",
     "./service-scaffold.ts": "./src/service-scaffold/index.ts",
     "./*": "./src/*"

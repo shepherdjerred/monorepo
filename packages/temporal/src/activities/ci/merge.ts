@@ -17,19 +17,21 @@ import {
   MERGE_RELEASE,
   type MergeRelease,
 } from "@shepherdjerred/ops-model/merge-release.ts";
+import type { MergeTrainResult } from "@shepherdjerred/ops-model/merge-train.ts";
 import { z } from "zod";
 import { observeMergeMain } from "./merge-main.ts";
+import {
+  claimAndRunMergeTrainImpl,
+  recordMergeTrainResultImpl,
+} from "./merge-train.ts";
+import {
+  MergeWorkerCredentialsSchema,
+  postMergeHub,
+  spawnToolkitMerge,
+  type ActiveMergeRelease,
+  type MergeWorkerCredentials,
+} from "./merge-shared.ts";
 import { verifyMergePolicy } from "./merge-policy.ts";
-
-const credentials = z.object({
-  MERGE_WORKER_TOKEN: z.string().trim().min(1),
-  MERGE_WOODPECKER_TOKEN: z.string().trim().min(1),
-  MERGE_GITHUB_APP_ID: z.string().trim().regex(/^\d+$/u),
-  MERGE_GITHUB_APP_INSTALLATION_ID: z.string().trim().regex(/^\d+$/u),
-  MERGE_GITHUB_APP_PRIVATE_KEY: z.string().trim().min(1),
-});
-type Credentials = z.infer<typeof credentials>;
-type ActiveRelease = Extract<MergeRelease, { stage: "active" }>;
 
 type Adapter = (
   work: MergeWork,
@@ -51,64 +53,26 @@ type MergeDeps = {
   verifyPolicy?: typeof verifyMergePolicy;
 };
 
-const execute: Adapter = async (work, env, signal) => {
-  // Use the image's compiled CLI, never a workspace binary. Do not inherit
-  // the parent worker's GitHub App private key, Hub bearer or other grants.
-  signal.throwIfAborted();
-  const child = Bun.spawn(
-    ["/usr/local/bin/toolkit", "merge", "execute", "--json"],
-    {
-      env,
-      stdin: new Blob([JSON.stringify(work)]),
-      stdout: "pipe",
-      stderr: "ignore",
-      windowsHide: true,
-      signal,
-    },
+const execute: Adapter = async (work, env, signal) =>
+  MergeOutcomeSchema.parse(
+    await spawnToolkitMerge("execute", work, env, signal),
   );
-  const [code, output] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-  ]);
-  if (code !== 0) throw new Error("Merge adapter exited unsuccessfully");
-  return MergeOutcomeSchema.parse(JSON.parse(output));
-};
 
-async function postHub(
+function postHub(
   action: "claim" | "result",
   body: { requestId: string } | MergeResult,
   token: string,
   deps: MergeDeps,
 ): Promise<unknown> {
-  const host = deps.env["OPS_HUB_URL"]?.trim();
-  const base =
-    host === undefined || host === ""
-      ? "http://alert-dashboard-alert-dashboard-service.alert-dashboard:7341"
-      : host;
-  const url = new URL("/api/merge/internal/v1/" + action, base);
-  const response = await (deps.request ?? fetch)(url.href, {
-    method: "POST",
-    redirect: "error",
-    headers: {
-      Authorization: "Bearer " + token,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.any([deps.signal, AbortSignal.timeout(25_000)]),
+  return postMergeHub({
+    env: deps.env,
+    signal: deps.signal,
+    ...(deps.request === undefined ? {} : { request: deps.request }),
+    path: "/api/merge/internal/v1/" + action,
+    label: "Merge " + action,
+    body,
+    token,
   });
-  if (!response.ok) {
-    const message =
-      "Merge " + action + " failed with HTTP " + String(response.status);
-    if (
-      response.status >= 400 &&
-      response.status < 500 &&
-      response.status !== 429
-    ) {
-      throw ApplicationFailure.nonRetryable(message, "MergeRequestRejected");
-    }
-    throw new Error(message);
-  }
-  return response.json();
 }
 
 function installationScope(work: MergeWork) {
@@ -134,9 +98,9 @@ function installationScope(work: MergeWork) {
 
 async function runAdapter(
   work: MergeWork,
-  env: Credentials,
+  env: MergeWorkerCredentials,
   deps: MergeDeps,
-  release: ActiveRelease,
+  release: ActiveMergeRelease,
 ): Promise<MergeOutcome> {
   const signal = AbortSignal.any([deps.signal, AbortSignal.timeout(90_000)]);
   const app = {
@@ -198,9 +162,9 @@ async function runAdapter(
 
 async function consumeLease(
   work: MergeWork,
-  env: Credentials,
+  env: MergeWorkerCredentials,
   deps: MergeDeps,
-  release: ActiveRelease,
+  release: ActiveMergeRelease,
 ): Promise<MergeOutcome> {
   if (work.landedCommits !== undefined || work.landedAt !== undefined) {
     if (
@@ -249,7 +213,7 @@ export async function claimAndRunMergeImpl(
 ): Promise<MergeResult | null> {
   const release = deps.release ?? MERGE_RELEASE;
   if (release.stage !== "active") return null;
-  const configured = credentials.safeParse(deps.env);
+  const configured = MergeWorkerCredentialsSchema.safeParse(deps.env);
   if (!configured.success) {
     throw ApplicationFailure.nonRetryable(
       "Incomplete Merge worker credentials",
@@ -310,6 +274,26 @@ export const mergeActivities = {
   },
   async recordMergeResult(result: MergeResult) {
     return recordMergeResultImpl(result, {
+      env: Bun.env,
+      signal: Context.current().cancellationSignal,
+    });
+  },
+  async claimAndRunMergeTrain(requestId: string, resultId: string) {
+    const context = Context.current();
+    const heartbeat = setInterval(() => {
+      context.heartbeat();
+    }, 10_000);
+    try {
+      return await claimAndRunMergeTrainImpl(requestId, resultId, {
+        env: Bun.env,
+        signal: context.cancellationSignal,
+      });
+    } finally {
+      clearInterval(heartbeat);
+    }
+  },
+  async recordMergeTrainResult(result: MergeTrainResult) {
+    return recordMergeTrainResultImpl(result, {
       env: Bun.env,
       signal: Context.current().cancellationSignal,
     });

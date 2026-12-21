@@ -1,16 +1,25 @@
 import { z } from "zod";
 
-const sha = z.string().regex(/^[a-f0-9]{40}$/u);
-const positive = z.int().positive();
-const reason = z.string().min(1).max(2000);
-const providerId = z.string().min(1).max(200);
-const requestId = z.uuid();
+export const MergeShaSchema = z.string().regex(/^[a-f0-9]{40}$/u);
+export const MergePositiveIntSchema = z.int().positive();
+export const MergeReasonSchema = z.string().min(1).max(2000);
+export const MergeProviderIdSchema = z.string().min(1).max(200);
+export const MergeRequestIdSchema = z.uuid();
+const sha = MergeShaSchema;
+const positive = MergePositiveIntSchema;
+const reason = MergeReasonSchema;
+const providerId = MergeProviderIdSchema;
+const requestId = MergeRequestIdSchema;
 const incidentId = z
   .string()
   .regex(/^INC-[1-9]\d{0,15}$/u)
   .optional();
 
 export const MergeIdSchema = z.string().regex(/^MB-[1-9]\d{0,15}$/u);
+const trainId = z
+  .string()
+  .regex(/^MT-[1-9]\d{0,15}$/u)
+  .optional();
 export const MergeProducerSchema = z.enum([
   "ci-image-pin",
   "data-dragon",
@@ -121,6 +130,8 @@ export const MergeStatusSchema = z.strictObject({
   ...batch,
   ...evidence,
   incidentId,
+  trainId,
+  trainEligibleBaseSha: sha.optional(),
   state: MergeStateSchema,
   needsAction: z.boolean(),
   terminal: z.boolean(),
@@ -166,6 +177,7 @@ export const MergeErrorSchema = z.object({ error: z.string() });
 export const MergeWorkSchema = z.strictObject({
   ...batch,
   kind: z.enum(["prepare", "dispatch", "reconcile"]),
+  trainMode: z.boolean().optional(),
   landedCommits: z.array(sha).min(1).max(15).optional(),
   landedAt: z.iso.datetime().optional(),
   recovery: z
@@ -189,6 +201,12 @@ export const MergeOutcomeSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("ready"),
     prepared: MergePreparedSchema,
+    ...evidence,
+  }),
+  z.strictObject({
+    kind: z.literal("needs-train"),
+    baseSha: sha,
+    reason,
     ...evidence,
   }),
   z.strictObject({ kind: z.literal("submitted"), githubRequestId: providerId }),

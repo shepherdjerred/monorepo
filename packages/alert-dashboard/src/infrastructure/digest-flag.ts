@@ -15,6 +15,10 @@ import {
   type FlagMetricsRecorder,
 } from "@shepherdjerred/feature-flags/observability.ts";
 import { OPS_MAILBOXES } from "@shepherdjerred/ops-model/email/mailbox.ts";
+import {
+  DEFAULT_MERGE_TRAIN_CONFIG,
+  type MergeTrainConfig,
+} from "@shepherdjerred/ops-model/merge-train.ts";
 import { z } from "zod";
 
 const TARGETING_KEY = "alert-dashboard";
@@ -62,6 +66,22 @@ const DEFINITION = {
     default: OPS_MAILBOXES.digests.to,
     names: { flag: "alert-dashboard-digest-email-to" },
   },
+  mergeTrainEnabled: {
+    schema: z.boolean(),
+    sources: ["flag", "default"],
+    default: managedBooleanDefault("merge-train-enabled"),
+    names: { flag: "merge-train-enabled" },
+  },
+  mergeTrainSettings: {
+    schema: flagValueSchema("merge-train-settings"),
+    sources: ["flag", "default"],
+    default: JSON.stringify({
+      coalesceWindowSeconds: DEFAULT_MERGE_TRAIN_CONFIG.coalesceWindowSeconds,
+      maxBatchSize: DEFAULT_MERGE_TRAIN_CONFIG.maxBatchSize,
+      speculativeOverlap: DEFAULT_MERGE_TRAIN_CONFIG.speculativeOverlap,
+    }),
+    names: { flag: "merge-train-settings" },
+  },
 } as const;
 
 function createResolver() {
@@ -80,6 +100,8 @@ function createResolver() {
           incidentEmailTo: flagValueKind("alert-dashboard-incident-email-to"),
           digestEmailFrom: flagValueKind("alert-dashboard-digest-email-from"),
           digestEmailTo: flagValueKind("alert-dashboard-digest-email-to"),
+          mergeTrainEnabled: "boolean",
+          mergeTrainSettings: flagValueKind("merge-train-settings"),
         },
       }),
     },
@@ -102,6 +124,21 @@ function createResolver() {
 /** Resolve per request so the dashboard can be disabled without a restart. */
 export function ciDashboardEnabled(): Promise<boolean> {
   return createResolver().value("ciJobsEnabled");
+}
+
+/** Resolve per Merge Train scheduling check so flag changes apply live without restart. */
+export async function mergeTrainConfig(): Promise<MergeTrainConfig> {
+  const resolver = createResolver();
+  const [enabled, settings] = await Promise.all([
+    resolver.value("mergeTrainEnabled"),
+    resolver.value("mergeTrainSettings"),
+  ]);
+  return {
+    enabled,
+    coalesceWindowSeconds: settings.coalesceWindowSeconds,
+    maxBatchSize: settings.maxBatchSize,
+    speculativeOverlap: settings.speculativeOverlap,
+  };
 }
 
 /** Incident and digest mail routing is constructed at startup; changes require a restart. */

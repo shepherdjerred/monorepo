@@ -12,6 +12,7 @@
       "tier": "extended",
       "args": [
         "integration/merge.integration.test.ts",
+        "integration/merge-train.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",

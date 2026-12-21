@@ -261,11 +261,15 @@ describe("Merge activity isolation", () => {
     expect(activityNamesFor("merge")).toEqual([
       "claimAndRunMerge",
       "recordMergeResult",
+      "claimAndRunMergeTrain",
+      "recordMergeTrainResult",
     ]);
     for (const worker of QUEUE_WORKER_DEFINITIONS) {
       if (worker.kind === "activity" && worker.role !== "merge") {
         expect(worker.activities).not.toHaveProperty("claimAndRunMerge");
         expect(worker.activities).not.toHaveProperty("recordMergeResult");
+        expect(worker.activities).not.toHaveProperty("claimAndRunMergeTrain");
+        expect(worker.activities).not.toHaveProperty("recordMergeTrainResult");
       }
     }
   });

@@ -8,6 +8,11 @@ import {
   MergeResultSchema,
   MergeSubmissionSchema,
 } from "@shepherdjerred/ops-model/merge.ts";
+import {
+  MergeTrainIdSchema,
+  MergeTrainResultSchema,
+  type MergeTrainConfig,
+} from "@shepherdjerred/ops-model/merge-train.ts";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -27,6 +32,7 @@ export type MergeServerOptions = {
       >)
     | undefined;
   activeIncident?: (id: string, pr: number) => Promise<boolean>;
+  trainConfig?: () => Promise<MergeTrainConfig>;
 };
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -122,6 +128,14 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
   app.post("/internal/v1/result", async (context) =>
     context.json(await store.result(await body(context, MergeResultSchema))),
   );
+  app.post("/internal/v1/train/claim", async (context) =>
+    context.json(await store.trainClaim(await body(context, MergeClaimSchema))),
+  );
+  app.post("/internal/v1/train/result", async (context) =>
+    context.json(
+      await store.trainResult(await body(context, MergeTrainResultSchema)),
+    ),
+  );
 
   const operator = async (context: Context) => {
     const actor = await options.verifyOperator?.(context.req.raw);
@@ -140,6 +154,17 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
       context.req.query("needsAction"),
     );
     return context.json(await store.list(filter === "true"));
+  });
+  app.get("/v1/trains", async (context) => {
+    const actor = await operator(context);
+    if (typeof actor !== "string") return actor;
+    return context.json(await store.listTrains());
+  });
+  app.get("/v1/trains/:id", async (context) => {
+    const actor = await operator(context);
+    if (typeof actor !== "string") return actor;
+    const id = parse(MergeTrainIdSchema, context.req.param("id"));
+    return context.json(await store.getTrain(id));
   });
   app.get("/v1/:id", async (context) => {
     const actor = await operator(context);
@@ -196,6 +221,7 @@ export function createMergeHubServer(options: MergeServerOptions) {
   const store = new MergeStore(
     options.databaseUrl,
     options.activeIncident ?? (() => Promise.resolve(false)),
+    options.trainConfig,
   );
   return {
     id: "merge",

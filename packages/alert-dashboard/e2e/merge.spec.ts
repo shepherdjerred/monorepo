@@ -236,3 +236,109 @@ test("a full stack remains readable in dark mode when titles and timing are abse
   await expect(last).toBeInViewport();
   await checkLayout(page);
 });
+
+test("active merge trains strip and batch train badges pass layout and accessibility checks", async ({
+  page,
+}) => {
+  const initialResponse = await page.request.get(endpoint);
+  const baseItems = MergeListSchema.parse(
+    await initialResponse.json(),
+  ).items.map((item) =>
+    item.id === "MB-121" || item.id === "MB-122"
+      ? { ...item, trainId: "MT-7" }
+      : item,
+  );
+  const baseSha = "b".repeat(40);
+  await page.route("**/api/merge/v1", (route) =>
+    route.fulfill({ json: { items: baseItems } }),
+  );
+  await page.route("**/api/merge/v1/trains", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: "MT-7",
+            attempt: 1,
+            revision: 3,
+            baseSha,
+            branchName: "merge-train/MT-7-a1",
+            trainSha: "c".repeat(40),
+            state: "verifying",
+            terminal: false,
+            needsAction: false,
+            parentTrainId: null,
+            pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/29500",
+            reason: "Running combined Merge Train CI (#29500)",
+            members: [
+              {
+                batchId: "MB-121",
+                status: "included",
+                members: [{ pr: 2081, headSha: "1".repeat(40) }],
+                expectedTreeSha: "2".repeat(40),
+                githubRequestId: null,
+                landedCommits: [],
+              },
+              {
+                batchId: "MB-122",
+                status: "included",
+                members: [{ pr: 4812, headSha: "3".repeat(40) }],
+                expectedTreeSha: "4".repeat(40),
+                githubRequestId: null,
+                landedCommits: [],
+              },
+            ],
+            createdAt: "2026-12-21T18:00:00Z",
+            updatedAt: "2026-12-21T18:02:00Z",
+          },
+          {
+            id: "MT-6",
+            attempt: 1,
+            revision: 4,
+            baseSha,
+            branchName: null,
+            trainSha: null,
+            state: "merged",
+            terminal: true,
+            needsAction: false,
+            parentTrainId: "MT-5",
+            mainPipeline: {
+              id: 29_490,
+              url: "https://woodpecker.sjer.red/repos/1/pipeline/29490",
+              status: "success",
+              urls: ["https://woodpecker.sjer.red/repos/1/pipeline/29490"],
+              reason: "Published Merge Train tip",
+              duplicateCount: 0,
+            },
+            reason: "Merged 2 batches",
+            members: [
+              {
+                batchId: "MB-120",
+                status: "landed",
+                members: [{ pr: 4810, headSha: "5".repeat(40) }],
+                expectedTreeSha: "6".repeat(40),
+                githubRequestId: null,
+                landedCommits: ["7".repeat(40)],
+              },
+            ],
+            createdAt: "2026-12-21T17:40:00Z",
+            updatedAt: "2026-12-21T17:50:00Z",
+          },
+        ],
+      },
+    }),
+  );
+  for (const viewport of [DESKTOP, PHONE]) {
+    await page.setViewportSize(viewport);
+    await gotoLoadedPage(page, "/merge");
+    const strip = page.getByRole("region", { name: "Merge trains" });
+    await expect(strip).toBeVisible();
+    await expect(strip).toContainText("MT-7");
+    await expect(strip).toContainText("verifying");
+    await expect(strip).toContainText("2 batches: #2081, #4812");
+    await expect(strip).toContainText("from MT-5");
+    await expect(
+      strip.getByRole("link", { name: "CI" }).first(),
+    ).toHaveAttribute("href", /pipeline\/29500$/u);
+    await checkLayout(page);
+  }
+});

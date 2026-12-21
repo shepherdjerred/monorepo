@@ -192,6 +192,7 @@ function Batch({
         <div className="mq-board-meta">
           <Mode size={14} aria-hidden />
           {modeLabel[batch.mode]} · Attempt {batch.attempt}
+          {batch.trainId === undefined ? null : ` · ${batch.trainId}`}
         </div>
         <Members batch={batch} pulls={pulls} />
         <Summary batch={batch} />
