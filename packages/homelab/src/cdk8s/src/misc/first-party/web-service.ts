@@ -54,7 +54,12 @@ export type FirstPartyServerContainer = Omit<
  * A tailnet hostname. `id` is the `TailscaleIngress` construct id, which seeds
  * the Ingress name.
  */
-export type FirstPartyTailscaleHost = { id: string; host: TailnetService };
+export type FirstPartyTailscaleHost = {
+  id: string;
+  host: TailnetService;
+  /** Explicit Ingress metadata.name; without it cdk8s derives `<chart>-<id>-ingress`. */
+  ingressName?: string;
+};
 
 export type FirstPartyWebServiceProps = {
   /**
@@ -168,8 +173,9 @@ function exposeService(
   service: Service,
   props: FirstPartyWebServiceProps,
 ): void {
-  for (const { id, host } of props.tailscale?.hosts ?? []) {
+  for (const { id, host, ingressName } of props.tailscale?.hosts ?? []) {
     new TailscaleIngress(scope, id, {
+      ...(ingressName === undefined ? {} : { metadata: { name: ingressName } }),
       service,
       host,
       ...(props.metricsPort === undefined ? {} : { port: props.port }),

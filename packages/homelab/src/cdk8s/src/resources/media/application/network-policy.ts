@@ -27,6 +27,7 @@ export function createMediaApplicationNetworkPolicies(
   const flags = flagsEgress();
   const telemetry = otlpEgress();
   new KubeNetworkPolicy(chart, "media-api-netpol", {
+    metadata: { name: "media-media-api-netpol" },
     spec: {
       podSelector: { matchLabels: { app: "media-api" } },
       policyTypes: ["Ingress", "Egress"],
@@ -63,6 +64,7 @@ export function createMediaApplicationNetworkPolicies(
   });
   for (const role of ["media-network", "media-files"]) {
     new KubeNetworkPolicy(chart, `${role}-netpol`, {
+      metadata: { name: `media-${role}-netpol` },
       spec: {
         podSelector: { matchLabels: { component: role } },
         policyTypes: ["Ingress", "Egress"],
@@ -110,7 +112,11 @@ export function createMediaApplicationNetworkPolicies(
       },
     });
   }
-  database.createClusterIngressPolicy("media-postgresql-netpol", {
-    [MEDIA_APPLICATION_LABEL]: "true",
-  });
+  database.createClusterIngressPolicy(
+    "media-postgresql-netpol",
+    {
+      [MEDIA_APPLICATION_LABEL]: "true",
+    },
+    { name: "media-media-postgresql-netpol" },
+  );
 }

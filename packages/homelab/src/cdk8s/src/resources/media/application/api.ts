@@ -1,7 +1,6 @@
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
-import type { Chart } from "cdk8s";
-import { Size } from "cdk8s";
+import { ApiObject, type Chart, JsonPatch, Size } from "cdk8s";
 import { Cpu, DeploymentStrategy, EnvValue, type ISecret } from "cdk8s-plus-31";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
@@ -24,6 +23,12 @@ import {
  */
 const ARTWORK_CACHE_CLAIM = "media-artwork-cache";
 const ARTWORK_CACHE_PATH = "/var/cache/media-artwork";
+/**
+ * Preserves the immutable Deployment `spec.selector.matchLabels` and matching
+ * Service selector from when `media-api` lived in `Chart("media")`, so
+ * moving ownership to `Chart("media-app")` adopts the live Deployment in place.
+ */
+const MEDIA_API_METADATA_ADDR = "media-media-api-c88418ab";
 
 export function createMediaApi(
   chart: Chart,
@@ -48,6 +53,7 @@ export function createMediaApi(
       startup: { failureThreshold: 24 },
     },
     deployment: {
+      metadata: { name: "media-media-api" },
       strategy: DeploymentStrategy.recreate(),
       serviceAccount,
       automountServiceAccountToken: false,
@@ -133,12 +139,34 @@ export function createMediaApi(
     serviceName: "media-api",
     tailscale: {
       probePath: "/readyz",
-      hosts: [{ id: "media-api-ingress", host: tailnetService("media") }],
+      hosts: [
+        {
+          id: "media-api-ingress",
+          host: tailnetService("media"),
+          ingressName: "media-media-api-ingress-ingress",
+        },
+      ],
     },
     // The API's policy renders with the workers' in `network-policy.ts`,
     // after the workers themselves.
     policies: [],
   });
+  ApiObject.of(service.deployment).addJsonPatch(
+    JsonPatch.replace(
+      "/spec/selector/matchLabels/cdk8s.io~1metadata.addr",
+      MEDIA_API_METADATA_ADDR,
+    ),
+    JsonPatch.replace(
+      "/spec/template/metadata/labels/cdk8s.io~1metadata.addr",
+      MEDIA_API_METADATA_ADDR,
+    ),
+  );
+  ApiObject.of(service.service).addJsonPatch(
+    JsonPatch.replace(
+      "/spec/selector/cdk8s.io~1metadata.addr",
+      MEDIA_API_METADATA_ADDR,
+    ),
+  );
   attachMediaTokenReviewVolume(service.deployment);
   return service.deployment;
 }

@@ -37,7 +37,10 @@ export function createLegacyObserverAccount(chart: Chart) {
     ],
   });
   new KubeRoleBinding(chart, "media-legacy-observer-binding", {
-    metadata: { namespace: "media" },
+    metadata: {
+      name: "media-media-legacy-observer-binding",
+      namespace: "media",
+    },
     roleRef: {
       apiGroup: "rbac.authorization.k8s.io",
       kind: "Role",

@@ -45,7 +45,7 @@ test("only the nine Media rollback claims get disposable copies, with sources st
 test("Media renders a restricted empty recovery destination without credentials, workloads or production mounts", async () => {
   resetProbeRegistry();
   const app = new App();
-  await createMediaChart(app, "docker.io/shepherdjerred/media:delivery-recipe");
+  await createMediaChart(app);
   prepareDockerHubPullSecrets(app);
   const objects = z
     .array(

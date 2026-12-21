@@ -12,6 +12,7 @@ import { createTasknotesChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-ch
 import { createTestEngineChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/test-engine.ts";
 import { createArcadeChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/games/arcade.ts";
 import { createMediaChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/media/media.ts";
+import { createMediaAppChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/media/media-app.ts";
 import { createScoutChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/scout.ts";
 import { createStarlightKarmaBotChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/starlight-karma-bot.ts";
 import { createStormBrainChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/storm-brain.ts";
@@ -177,9 +178,14 @@ describe("First-party Flags consumer deployments", () => {
   );
 
   test("Media API and both workers evaluate Media flags independently of Streambot", async () => {
-    const consumers = await flagsConsumers((app) =>
-      createMediaChart(app, "docker.io/shepherdjerred/media:delivery-recipe"),
-    );
+    const consumers = await flagsConsumers(async (app) => {
+      createMediaAppChart(
+        app,
+        "docker.io/shepherdjerred/media:delivery-recipe",
+        true,
+      );
+      await createMediaChart(app);
+    });
     const media = {
       mode: "flags",
       deployment: "media/prod",
@@ -214,8 +220,14 @@ describe("First-party Flags consumer deployments", () => {
       (app: App) => createScoutChart(app, "prod"),
       (app: App) => createStarlightKarmaBotChart(app, "beta"),
       (app: App) => createStarlightKarmaBotChart(app, "prod"),
-      (app: App) =>
-        createMediaChart(app, "docker.io/shepherdjerred/media:delivery-recipe"),
+      (app: App) => createMediaChart(app),
+      (app: App) => {
+        createMediaAppChart(
+          app,
+          "docker.io/shepherdjerred/media:delivery-recipe",
+          true,
+        );
+      },
       (app: App) => createAlertDashboardChart(app),
       (app: App) => {
         createTemporalWorkersChart(app);

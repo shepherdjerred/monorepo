@@ -5,6 +5,10 @@ import { z } from "zod";
 import { createUnifiedMediaApplication } from "./index.ts";
 import { mediaImageReference } from "./image.ts";
 import { createMediaChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/media/media.ts";
+import {
+  createMediaAppChart,
+  MEDIA_APP_ACTIVE,
+} from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/media/media-app.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 import { applyOrdinaryDeliveryImageBindings } from "@shepherdjerred/homelab/cdk8s/src/ordinary-delivery-image-bindings.ts";
 import {
@@ -15,40 +19,235 @@ import {
 beforeEach(resetProbeRegistry);
 const image = `docker.io/shepherdjerred/media@sha256:${"1".repeat(64)}`;
 
-test("installing Media preserves every existing stack resource", async () => {
-  const legacy = new App();
-  await createMediaChart(legacy);
-  const before = z
+test("media-app closes the activation gate when inactive and lets media chart retain dockerhub-pull-media when active", async () => {
+  expect(MEDIA_APP_ACTIVE).toBe(true);
+  const gatedApp = new App();
+  const gatedChart = createMediaAppChart(
+    gatedApp,
+    "docker.io/shepherdjerred/media:delivery-recipe",
+    false,
+  );
+  const gated = z
     .array(
       z.looseObject({
         kind: z.string(),
         metadata: z.looseObject({ name: z.string() }),
+        data: z.record(z.string(), z.string()).optional(),
       }),
     )
-    .parse(legacy.charts[0]?.toJson());
+    .parse(gatedChart.toJson());
+  expect(gated).toEqual([
+    expect.objectContaining({
+      kind: "ConfigMap",
+      metadata: expect.objectContaining({
+        name: "media-app-activation",
+        namespace: "media",
+      }),
+      data: { active: "false" },
+    }),
+  ]);
+
   resetProbeRegistry();
-  const parallel = new App();
-  await createMediaChart(
-    parallel,
+  const app = new App();
+  const mediaApp = createMediaAppChart(
+    app,
     "docker.io/shepherdjerred/media:delivery-recipe",
   );
-  const after = z
+  await createMediaChart(app);
+  prepareDockerHubPullSecrets(app);
+  attachDockerHubPullSecrets(app);
+
+  const ManifestSchema = z.array(
+    z.looseObject({
+      kind: z.string(),
+      metadata: z.looseObject({ name: z.string() }),
+    }),
+  );
+  const mediaAppObjects = ManifestSchema.parse(mediaApp.toJson());
+  const legacy = ManifestSchema.parse(
+    app.charts.find((chart) => chart.node.id === "media")?.toJson(),
+  );
+  const legacyKeys = new Set(
+    legacy.map((resource) => `${resource.kind}/${resource.metadata.name}`),
+  );
+  const mediaAppKeys = new Set(
+    mediaAppObjects.map(
+      (resource) => `${resource.kind}/${resource.metadata.name}`,
+    ),
+  );
+  expect(legacyKeys.has("Deployment/media-media-api")).toBe(false);
+  expect(legacyKeys.has("Deployment/media-media-files")).toBe(false);
+  expect(legacyKeys.has("Deployment/media-media-network")).toBe(false);
+  expect(legacyKeys.has("postgresql/media-postgresql")).toBe(false);
+  expect(legacyKeys.has("Deployment/media-streambot")).toBe(true);
+  expect(legacyKeys.has("OnePasswordItem/dockerhub-pull-media")).toBe(true);
+  expect(mediaAppKeys.has("OnePasswordItem/dockerhub-pull-media")).toBe(false);
+});
+
+test("active media-app chart preserves every live Kubernetes object name, immutable selector, shared claim, and PostgreSQL protection", () => {
+  const activeApp = new App();
+  const activeChart = createMediaAppChart(activeApp, image, true);
+  const rendered = z
     .array(
       z.looseObject({
         kind: z.string(),
-        metadata: z.looseObject({ name: z.string() }),
+        metadata: z.looseObject({
+          name: z.string(),
+          namespace: z.string().optional(),
+          annotations: z.record(z.string(), z.string()).optional(),
+          labels: z.record(z.string(), z.string()).optional(),
+        }),
+        spec: z.unknown().optional(),
       }),
     )
-    .parse(parallel.charts[0]?.toJson());
-  for (const resource of before)
-    expect(
-      after.find(
-        (candidate) =>
-          candidate.kind === resource.kind &&
-          candidate.metadata.name === resource.metadata.name,
+    .parse(activeChart.toJson());
+
+  const expectedIdentities = [
+    "postgresql/media-postgresql",
+    "OnePasswordItem/media-media-config",
+    "OnePasswordItem/media-media-mail",
+    "ServiceAccount/media-operator",
+    "ServiceAccount/media-api",
+    "Deployment/media-media-api",
+    "PersistentVolumeClaim/media-artwork-cache",
+    "Service/media-api",
+    "ServiceMonitor/media-api-service-monitor",
+    "Ingress/media-media-api-ingress-ingress",
+    "ServiceAccount/media-network",
+    "Role/media-legacy-observer",
+    "RoleBinding/media-media-legacy-observer-binding",
+    "Deployment/media-media-network",
+    "Service/media-media-network-metrics-service",
+    "ServiceMonitor/media-network-metrics-service-monitor",
+    "Service/media-network-app-metrics",
+    "ServiceMonitor/media-network-app-metrics-service-monitor",
+    "ServiceAccount/media-files",
+    "Deployment/media-media-files",
+    "Service/media-media-files-metrics-service",
+    "ServiceMonitor/media-files-metrics-service-monitor",
+    "Service/media-files-app-metrics",
+    "ServiceMonitor/media-files-app-metrics-service-monitor",
+    "NetworkPolicy/media-media-api-netpol",
+    "NetworkPolicy/media-media-network-netpol",
+    "NetworkPolicy/media-media-files-netpol",
+    "NetworkPolicy/media-media-postgresql-netpol",
+  ];
+  expect(
+    rendered.map((resource) => `${resource.kind}/${resource.metadata.name}`),
+  ).toEqual(expectedIdentities);
+  for (const resource of rendered) {
+    expect(resource.metadata.namespace).toBe("media");
+  }
+
+  const byId = new Map(
+    rendered.map((resource) => [
+      `${resource.kind}/${resource.metadata.name}`,
+      resource,
+    ]),
+  );
+
+  // Immutable Deployment selectors and matching pod template labels
+  const expectedSelectors: readonly [string, string][] = [
+    ["Deployment/media-media-api", "media-media-api-c88418ab"],
+    ["Deployment/media-media-files", "media-media-files-c8cf6dd0"],
+    ["Deployment/media-media-network", "media-media-network-c8f41f41"],
+  ];
+  for (const [id, addr] of expectedSelectors) {
+    expect(byId.get(id)?.spec).toMatchObject({
+      selector: { matchLabels: { "cdk8s.io/metadata.addr": addr } },
+      template: {
+        metadata: { labels: { "cdk8s.io/metadata.addr": addr } },
+      },
+    });
+  }
+
+  // Service/media-api selects the exact immutable label on Deployment/media-media-api
+  expect(byId.get("Service/media-api")?.spec).toMatchObject({
+    selector: { "cdk8s.io/metadata.addr": "media-media-api-c88418ab" },
+  });
+
+  // Shared ZFS PVC claim names mounted by media-files
+  expect(byId.get("Deployment/media-media-files")?.spec).toMatchObject({
+    template: {
+      spec: {
+        volumes: expect.arrayContaining([
+          expect.objectContaining({
+            persistentVolumeClaim: {
+              claimName: "qbittorrent-hdd-pvc",
+              readOnly: false,
+            },
+          }),
+          expect.objectContaining({
+            persistentVolumeClaim: {
+              claimName: "plex-movies-hdd-pvc",
+              readOnly: false,
+            },
+          }),
+          expect.objectContaining({
+            persistentVolumeClaim: {
+              claimName: "plex-tv-hdd-pvc",
+              readOnly: false,
+            },
+          }),
+        ]),
+      },
+    },
+  });
+
+  // Protected PostgreSQL spec and Delete=false annotation
+  expect(byId.get("postgresql/media-postgresql")).toMatchObject({
+    metadata: {
+      name: "media-postgresql",
+      namespace: "media",
+      annotations: { "argocd.argoproj.io/sync-options": "Delete=false" },
+      labels: {
+        "velero.io/backup": "enabled",
+        "velero.io/exclude-from-backup": "false",
+      },
+    },
+    spec: {
+      numberOfInstances: 1,
+      volume: { size: "32Gi", storageClass: "zfs-ssd" },
+      databases: { media_db: "media" },
+    },
+  });
+
+  // Deep equality with rendering inside legacy Chart("media")
+  resetProbeRegistry();
+  const legacyApp = new App();
+  const legacyChart = new Chart(legacyApp, "media", {
+    namespace: "media",
+    disableResourceNameHashes: true,
+  });
+  createUnifiedMediaApplication(legacyChart, {
+    image,
+    claims: {
+      movies: PersistentVolumeClaim.fromClaimName(
+        legacyChart,
+        "plex-movies-hdd-pvc",
+        "plex-movies-hdd-pvc",
       ),
-    ).toEqual(resource);
-  expect(after.length).toBeGreaterThan(before.length);
+      tv: PersistentVolumeClaim.fromClaimName(
+        legacyChart,
+        "plex-tv-hdd-pvc",
+        "plex-tv-hdd-pvc",
+      ),
+      downloads: PersistentVolumeClaim.fromClaimName(
+        legacyChart,
+        "qbittorrent-hdd-pvc",
+        "qbittorrent-hdd-pvc",
+      ),
+    },
+    plex: {
+      serviceName: "media-plex-service",
+      tokenSecret: Secret.fromSecretName(
+        legacyChart,
+        "plex-artwork-token",
+        "media-plex-secrets",
+      ),
+    },
+  });
+  expect(activeChart.toJson()).toEqual(legacyChart.toJson());
 });
 
 function resources(selection = image, bindSelection = false) {

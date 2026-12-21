@@ -301,7 +301,7 @@ describe("companion charts under transition rendering", () => {
     );
   });
 
-  test("only Media Network can read the single Media Application for Files replacement", () => {
+  test("only Media Network can read the Media Applications for Files replacement", () => {
     const grants = chartObjects("argocd-companion").filter(
       (manifest) => manifest.metadata.name === "media-rollout-reader",
     );
@@ -312,7 +312,7 @@ describe("companion charts under transition rendering", () => {
         {
           apiGroups: ["argoproj.io"],
           resources: ["applications"],
-          resourceNames: ["media"],
+          resourceNames: ["media", "media-app"],
           verbs: ["get"],
         },
       ],
