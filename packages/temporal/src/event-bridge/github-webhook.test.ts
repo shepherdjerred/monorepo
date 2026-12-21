@@ -44,7 +44,7 @@ function makeBaseEvent(
     headSha: string;
     authorLogin: string;
   }> = {},
-): unknown {
+) {
   const action = overrides.action ?? "opened";
   return {
     action,
@@ -355,6 +355,59 @@ describe("buildWebhookApp PR closed", () => {
 });
 
 describe("buildWebhookApp PR code review orchestration", () => {
+  it("gates both child checks on signed, same-repository stack membership", async () => {
+    const startCodeReviewPr = vi.fn(noopConflictPr);
+    const startConflictCheckPr = vi.fn(noopConflictPr);
+    const app = buildWebhookApp(SECRET, {
+      startCodeReviewPr,
+      startConflictCheckPr,
+    });
+    const event = makeBaseEvent();
+    const stack = {
+      number: 42,
+      size: 15,
+      position: 15,
+      base: { ref: "main", sha: "a".repeat(40) },
+    };
+    const stacked = (membership: unknown, repo = 1) => ({
+      ...event,
+      pull_request: {
+        ...event.pull_request,
+        base: { ...event.pull_request.base, ref: "parent", repo: { id: 1 } },
+        head: { ...event.pull_request.head, repo: { id: repo } },
+        stack: membership,
+      },
+    });
+    for (const invalid of [
+      stacked(null),
+      stacked(stack, 2),
+      stacked({ ...stack, size: 16 }),
+      stacked({ ...stack, position: 16 }),
+      stacked({ ...stack, base: { ...stack.base, ref: "other" } }),
+    ]) {
+      const response = await postWebhook(app, invalid);
+      expect(response.status).toBe(200);
+    }
+    expect(startCodeReviewPr).not.toHaveBeenCalled();
+    expect(startConflictCheckPr).not.toHaveBeenCalledWith(
+      expect.objectContaining({ baseRef: "main" }),
+    );
+    const response = await postWebhook(app, stacked(stack));
+    expect(response.status).toBe(200);
+    startConflictCheckPr.mockClear();
+    await postWebhook(app, { ...stacked(stack), action: "ready_for_review" });
+    expect(startConflictCheckPr).toHaveBeenCalledTimes(1);
+    for (const start of [startCodeReviewPr, startConflictCheckPr]) {
+      expect(start).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prNumber: 42,
+          baseRef: "main",
+          headSha: event.pull_request.head.sha,
+        }),
+      );
+    }
+  });
+
   it("starts code review when a ready PR is opened targeting main", async () => {
     const startCodeReviewPr = vi.fn(
       (_args: CodeReviewPrStartArgs): Promise<void> => RESOLVED,

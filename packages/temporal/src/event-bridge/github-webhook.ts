@@ -7,6 +7,7 @@ import {
   type CancelStartFn,
 } from "./pr-closed.ts";
 import { jsonLog } from "./webhook-log.ts";
+import { pullRequestTarget } from "#lib/pull-request-target.ts";
 import {
   prWebhookReceivedTotal,
   prWebhookSignatureFailuresTotal,
@@ -39,18 +40,10 @@ export type WebhookHandle = {
   close: () => Promise<void>;
 };
 
-export type ConflictCheckMainStartFn = (args: {
-  owner: string;
-  repo: string;
-  mainSha: string;
-}) => Promise<void>;
-export type ConflictCheckPrStartFn = (args: {
-  owner: string;
-  repo: string;
-  prNumber: number;
-  headSha: string;
-  baseRef: string;
-}) => Promise<void>;
+type MainStart = Parameters<typeof startCheckPrMergeConflictsForMain>[1];
+type PrStart = Parameters<typeof startCheckPrMergeConflictsForPr>[1];
+export type ConflictCheckMainStartFn = (args: MainStart) => Promise<void>;
+export type ConflictCheckPrStartFn = (args: PrStart) => Promise<void>;
 export type CodeReviewPrStartFn = (
   args: CodeReviewPrStartArgs,
 ) => Promise<void>;
@@ -171,22 +164,21 @@ async function handlePushEvent(args: PushHandlerArgs): Promise<Response> {
 }
 
 /**
- * Merge-conflict check — runs on opened/synchronize/reopened/edited. Failure
- * logs to Bugsink but does NOT fail the webhook delivery.
+ * Also recheck a child registered after draft creation when it becomes ready.
+ * A failed start is reported without failing the webhook delivery.
  */
 async function maybeStartConflictCheckPr(
   startConflictCheckPr: ConflictCheckPrStartFn,
-  args: {
-    owner: string;
-    repo: string;
-    prNumber: number;
-    headSha: string;
-    baseRef: string;
+  args: PrStart & {
+    registeredChild: boolean;
     action: string;
     deliveryId: string;
   },
 ): Promise<void> {
-  if (!CONFLICT_CHECK_ACTIONS.has(args.action)) {
+  if (
+    !CONFLICT_CHECK_ACTIONS.has(args.action) &&
+    !(args.registeredChild && args.action === "ready_for_review")
+  ) {
     return;
   }
   try {
@@ -362,6 +354,7 @@ export function buildWebhookApp(
     }
 
     const action = parsed.action;
+    const baseRef = pullRequestTarget(parsed.pull_request);
     prWebhookReceivedTotal.inc({ event: "pull_request", action });
 
     await maybeReconcileCodeReviewPr(
@@ -371,7 +364,7 @@ export function buildWebhookApp(
         repo: parsed.repository.name,
         prNumber: parsed.pull_request.number,
         headSha: parsed.pull_request.head.sha,
-        baseRef: parsed.pull_request.base.ref,
+        baseRef,
         draft: parsed.pull_request.draft ?? false,
         action,
         deliveryId,
@@ -385,14 +378,14 @@ export function buildWebhookApp(
       return handleClosedPr(parsed, deliveryId, startCancel);
     }
 
-    // Per-PR merge-conflict check on opened/synchronize/reopened/edited. A
-    // no-op for other actions (see CONFLICT_CHECK_ACTIONS).
     await maybeStartConflictCheckPr(startConflictCheckPr, {
       owner: parsed.repository.owner.login,
       repo: parsed.repository.name,
       prNumber: parsed.pull_request.number,
       headSha: parsed.pull_request.head.sha,
-      baseRef: parsed.pull_request.base.ref,
+      baseRef,
+      registeredChild:
+        baseRef === "main" && parsed.pull_request.base.ref !== "main",
       action,
       deliveryId,
     });

@@ -1,4 +1,8 @@
 import type { CiImages } from "#src/images.ts";
+import {
+  stackBaseCommands,
+  type StackVerification,
+} from "#src/pipeline/merge/stack.ts";
 import { HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { BROWSER_TIER } from "#src/pipeline/tiers.ts";
@@ -39,15 +43,19 @@ export function playwrightSteps(
   images: CiImages,
   changedBase = "",
   publishArtifacts = true,
+  stack?: StackVerification,
 ): CiStep[] {
-  const primary = browserStep(
-    "playwright-e2e",
-    images,
-    changedBase,
+  const primary = browserStep("playwright-e2e", images, changedBase, {
     publishArtifacts,
-  );
+    stack,
+  });
   return publishArtifacts
-    ? [primary, browserStep(MEDIA_BROWSER_WORKFLOW, images, changedBase, false)]
+    ? [
+        primary,
+        browserStep(MEDIA_BROWSER_WORKFLOW, images, changedBase, {
+          publishArtifacts: false,
+        }),
+      ]
     : [primary];
 }
 
@@ -55,7 +63,10 @@ function browserStep(
   key: "playwright-e2e" | typeof MEDIA_BROWSER_WORKFLOW,
   images: CiImages,
   changedBase: string,
-  publishArtifacts: boolean,
+  {
+    publishArtifacts,
+    stack,
+  }: { publishArtifacts: boolean; stack?: StackVerification | undefined },
 ): CiStep {
   const media = key === MEDIA_BROWSER_WORKFLOW;
   const command = media
@@ -95,12 +106,16 @@ function browserStep(
         // A PR compares against its target branch even before main has a
         // successful Woodpecker pipeline to supply a changed-file base.
         `if ${IS_IMAGE_PROMOTION_PR}; then`,
-        `  if git fetch --no-tags --depth=${SHALLOW_HISTORY_DEPTH.toString()} origin "$CI_COMMIT_SHA" && git fetch --no-tags --depth=${SHALLOW_HISTORY_DEPTH.toString()} origin "$CI_COMMIT_TARGET_BRANCH"; then`,
-        '    if ! CI_CHANGED_BASE="$(git merge-base HEAD FETCH_HEAD)"; then CI_CHANGED_BASE=""; fi',
-        "  else",
-        '    CI_CHANGED_BASE=""',
-        "  fi",
-        "  export CI_CHANGED_BASE",
+        ...(stack === undefined
+          ? [
+              `  if git fetch --no-tags --depth=${SHALLOW_HISTORY_DEPTH.toString()} origin "$CI_COMMIT_SHA" && git fetch --no-tags --depth=${SHALLOW_HISTORY_DEPTH.toString()} origin "$CI_COMMIT_TARGET_BRANCH"; then`,
+              '    if ! CI_CHANGED_BASE="$(git merge-base HEAD FETCH_HEAD)"; then CI_CHANGED_BASE=""; fi',
+              "  else",
+              '    CI_CHANGED_BASE=""',
+              "  fi",
+              "  export CI_CHANGED_BASE",
+            ]
+          : stackBaseCommands(stack)),
         "fi",
         'if [ -n "$CI_CHANGED_BASE" ]; then export TURBO_SCM_BASE="$CI_CHANGED_BASE"; fi',
         // One Turbo run in a fresh workspace never reads a local cache back.

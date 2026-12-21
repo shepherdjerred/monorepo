@@ -1,4 +1,5 @@
 import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
+import { temporalProducerEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/producers.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
@@ -93,6 +94,26 @@ export type TemporalOperationsWorkerProps = {
   billingAntiCaptchaSecret: ISecret;
   billingAirVpnSecret: ISecret;
 };
+
+function producerEnvironment(
+  chart: Chart,
+  props: TemporalOperationsWorkerProps,
+  role: "repo" | "scout",
+) {
+  const component = `${role}-worker` as const;
+  const name = "temporal-" + component;
+  return {
+    ...temporalRuntimeEnv(props.serverServiceName, props.secret, role, name),
+    ...temporalProducerEnv(chart, component),
+    ...s3Env(props.secret),
+    ...githubEnv(props.secret),
+    OPENAI_API_KEY: EnvValue.fromSecretValue({
+      secret: props.secret,
+      key: "OPENAI_API_KEY",
+    }),
+    ...llmGatewayEnvVars(props.secret, name),
+  };
+}
 
 export function createTemporalOperationsWorkers(
   chart: Chart,
@@ -294,14 +315,7 @@ export function createTemporalOperationsWorkers(
     memoryRequest: Size.mebibytes(288),
     memoryLimit: Size.gibibytes(4),
     envVariables: {
-      ...temporalRuntimeEnv(
-        props.serverServiceName,
-        props.secret,
-        "repo",
-        "temporal-repo-worker",
-      ),
-      ...s3Env(props.secret),
-      ...githubEnv(props.secret),
+      ...producerEnvironment(chart, props, "repo"),
       // Providers like Codex only honor review trigger comments posted by the
       // linked user account; reads and commit statuses continue using GITHUB_APP_*.
       GITHUB_REVIEW_TOKEN: EnvValue.fromSecretValue({
@@ -317,11 +331,6 @@ export function createTemporalOperationsWorkers(
         ),
         key: ".dockerconfigjson",
       }),
-      OPENAI_API_KEY: EnvValue.fromSecretValue({
-        secret: props.secret,
-        key: "OPENAI_API_KEY",
-      }),
-      ...llmGatewayEnvVars(props.secret, "temporal-repo-worker"),
       ...temporalWorkloadOpenAiEnv(props.secret, [
         "deps-summary",
         "link-rot-remediation",
@@ -380,20 +389,8 @@ export function createTemporalOperationsWorkers(
     memoryRequest: Size.mebibytes(512),
     memoryLimit: Size.gibibytes(4),
     envVariables: {
-      ...temporalRuntimeEnv(
-        props.serverServiceName,
-        props.secret,
-        "scout",
-        "temporal-scout-worker",
-      ),
-      ...s3Env(props.secret),
-      ...githubEnv(props.secret),
+      ...producerEnvironment(chart, props, "scout"),
       DISABLE_AUTOUPDATER: EnvValue.fromValue("1"),
-      OPENAI_API_KEY: EnvValue.fromSecretValue({
-        secret: props.secret,
-        key: "OPENAI_API_KEY",
-      }),
-      ...llmGatewayEnvVars(props.secret, "temporal-scout-worker"),
       ...temporalWorkloadOpenAiEnv(props.secret, [
         "scout-queue-windows",
         "scout-season-refresh",

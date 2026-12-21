@@ -21,6 +21,7 @@ hold only scoped invariants that agents must keep in context.
 | [flags](flags/)                                 | Deployment flag documents, credentialless evaluation, and operator edits                                   |
 | [errors](errors/)                               | First-party Sentry-envelope error tracker with Hub console UI, Bugsink import, and Tracker AI linking      |
 | [incidents](incidents/)                         | Hub incident records — single commander claims, dispatch leases, and Alertmanager/main-ci auto-open        |
+| [merge](merge/)                                 | Hub merge queue, PostgreSQL reservations and ordered GitHub landing records                                |
 | [security](security/)                           | Hub security surface ledger — projects, submodules, attack-surface points, findings, scans, and learnings  |
 | [mail](mail/)                                   | Outbound mail broker — SQLite WAL outbox, REST submission API, cluster STARTTLS SMTP, and console UI       |
 | [charts](charts/)                               | Helm chart registry (`index.yaml`, `/api/charts*`, SQLite WAL index) and read-only console UI              |

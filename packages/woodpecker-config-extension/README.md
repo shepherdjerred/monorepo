@@ -692,6 +692,34 @@ it in the extension; retain `require_approval: all_events`. The deployed
 extension image must include the authorization change before retrying a parked
 bot pipeline. The image delivery path below promotes that reviewed policy.
 
+### Native PR stacks and Merge
+
+Register a same-repository git-spice stack on GitHub before marking
+children ready. Only registered stacks with trunk `main` and at most
+15 open members can issue a cumulative receipt. The extension checks
+the signed child head against the live ordered chain. Every ancestor
+retains its own actor, exact-head approval and cache restrictions.
+The extension's `GITHUB_APPROVAL_READ_TOKEN` needs read access to
+pull requests, stacks, reviews, the main ref and commit comparisons.
+
+The top run compares the full change against the current main SHA and
+includes both paths of renames. An incomplete comparison enables all
+applicable PR lanes. Verification checks the checkout tip and ancestry
+through every frozen parent. Refresh stale stacks and rerun the top
+pipeline after changing main or a member. The checkout-free
+`stack-main-<digest>` workflow follows `verify`. Its digest binds main
+and every ordered PR number and head SHA. A receipt from a different
+chain cannot authorize landing. All member checks still apply.
+
+When provisioning Merge, add its exact `appLogin` to the server's
+`approval_allowed_users` and deploy the matching `MERGE_RELEASE` in
+the extension. Keep `require_approval: all_events`. The new actor is
+admitted only as the signed sender of a `push` to `refs/heads/main`
+with branch `main`. The extension still checks the author and refuses
+forks. A matching main push uses normal verification, publication and
+Delivery registration. Confirm one physical main pipeline per landing
+in Woodpecker. Merge reports duplicate numbers without canceling them.
+
 ## Image delivery
 
 The deployed extension image supplies `CI_GATE_IMAGE` for the checkout-free

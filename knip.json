@@ -142,6 +142,10 @@
         "*.ts"
       ]
     },
+    "packages/merge": {
+      // check-architecture loads the workspace config by filename.
+      "entry": ["architecture.config.ts"]
+    },
     "packages/media": {
       "entry": [
         "architecture.config.ts",

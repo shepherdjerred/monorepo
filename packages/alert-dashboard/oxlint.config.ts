@@ -11,7 +11,6 @@ export default recommended({
     "generated/**",
     "playwright-report/**",
     "test-results/**",
-    "oxlint.config.ts",
   ],
   overrides: [
     {

@@ -5,6 +5,7 @@
 
 import { rm } from "node:fs/promises";
 
+import { submitProducer } from "@shepherdjerred/root-scripts/lib/merge-producer.ts";
 import { asRecord } from "@shepherdjerred/root-scripts/lib/json.ts";
 import {
   run,
@@ -204,7 +205,11 @@ async function ensureBumpPullRequest(env: Env): Promise<string> {
  * reuse a pre-existing open PR for the branch that someone left as a draft
  * (build 5636), so mark it ready first.
  */
-async function enableAutoMerge(prNumber: string, env: Env): Promise<void> {
+async function enableAutoMerge(
+  prNumber: string,
+  env: Env,
+  headSha: string,
+): Promise<void> {
   const draftState = await run(
     [
       "gh",
@@ -225,6 +230,15 @@ async function enableAutoMerge(prNumber: string, env: Env): Promise<void> {
       env,
     });
   }
+  if (
+    await submitProducer({
+      producer: "cooklang-release",
+      pr: prNumber,
+      githubToken: env["GH_TOKEN"],
+      headSha,
+    })
+  )
+    return;
   await run(
     [
       "gh",
@@ -267,7 +281,11 @@ export async function cooklangCommitBack(
       COOKLANG_VERSION_BUMP_BRANCH,
     ]);
     const prNumber = await ensureBumpPullRequest(env);
-    await enableAutoMerge(prNumber, env);
+    const head = await run(["git", "-C", cloneDir, "rev-parse", "HEAD"], {
+      env,
+      capture: true,
+    });
+    await enableAutoMerge(prNumber, env, head.stdout.trim());
     log(`opened/updated cooklang bump PR #${prNumber}`);
   } finally {
     await rm(cloneDir, { recursive: true, force: true });

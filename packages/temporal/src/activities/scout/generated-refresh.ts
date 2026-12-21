@@ -174,6 +174,7 @@ export type GeneratedPublication = {
  * `onAutoMergeFailure` logs when it cannot be.
  */
 export async function publishGeneratedRefresh(input: {
+  producer: "scout-lane-priors" | "scout-champion-meta" | "scout-tips";
   repoDir: string;
   githubToken: string;
   gitEnv: GeneratedGitEnv;
@@ -186,6 +187,7 @@ export async function publishGeneratedRefresh(input: {
 }): Promise<GeneratedPublication> {
   const { repoDir, githubToken, gitEnv, branch, title } = input;
   const match = { title, branch };
+  const { producer } = input;
   const base = { changedFiles: input.changedFiles, branchName: branch };
 
   const existingPrUrl = await findOpenPrUrl(match, githubToken);
@@ -199,6 +201,7 @@ export async function publishGeneratedRefresh(input: {
       autoMergeConfigured: await ensureGeneratedPrAutoMerge({
         repoSlug: GENERATED_REPO_SLUG,
         prUrl: existingPrUrl,
+        producer,
         token: githubToken,
         onFailure: input.onAutoMergeFailure(existingPrUrl),
       }),
@@ -245,6 +248,8 @@ export async function publishGeneratedRefresh(input: {
     autoMergeConfigured: await ensureGeneratedPrAutoMerge({
       repoSlug: GENERATED_REPO_SLUG,
       prUrl,
+      producer,
+      headSha: commitHash,
       token: githubToken,
       onFailure: input.onAutoMergeFailure(prUrl),
     }),

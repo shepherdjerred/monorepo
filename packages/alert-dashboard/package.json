@@ -13,12 +13,14 @@
     "generate": "prisma generate",
     "lint": "oxlint-run . --max-warnings=0 && bun run check:architecture",
     "migrate:deploy": "prisma migrate deploy",
+    "migrate:merge": "bun run --cwd ../merge migrate:deploy",
     "start": "bun run src/server/index.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:sqlite": "bun run generate && bun --no-install --bun vitest --config ../../vitest.config.ts run ./integration/sqlite.integration.test.ts",
     "test:e2e": "bun --no-install --bun playwright test",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "typecheck": "bun --no-install run tsrs --noEmit"
   },
   "imports": {
@@ -75,9 +77,11 @@
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/flags": "workspace:*",
     "@shepherdjerred/incidents": "workspace:*",
+    "@shepherdjerred/merge": "workspace:*",
     "@shepherdjerred/security": "workspace:*"
   },
   "devDependencies": {
+    "@shepherdjerred/test-postgres": "workspace:*",
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",

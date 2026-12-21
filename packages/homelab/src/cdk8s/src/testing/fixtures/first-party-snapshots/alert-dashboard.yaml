@@ -215,6 +215,182 @@ spec:
   policyTypes:
     - Ingress
 ---
+apiVersion: acid.zalan.do/v1
+kind: postgresql
+metadata:
+  name: merge-postgresql
+  namespace: alert-dashboard
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false
+  labels:
+    velero.io/backup: enabled
+    velero.io/exclude-from-backup: "false"
+spec:
+  databases:
+    merge_db: merge
+  enableShmVolume: true
+  numberOfInstances: 1
+  patroni:
+    initdb:
+      data-checksums: "true"
+      encoding: utf8
+      locale: en_US.utf8
+    pg_hba:
+      - local all postgres peer
+      - local all all peer
+      - hostssl all postgres all scram-sha-256
+      - hostssl merge_db merge all scram-sha-256
+      - hostssl replication standby all scram-sha-256
+      - host all postgres all scram-sha-256
+      - host merge_db merge all scram-sha-256
+      - host replication standby all scram-sha-256
+    slots: {}
+  postgresql:
+    parameters:
+      checkpoint_completion_target: "0.9"
+      checkpoint_timeout: 15min
+      default_statistics_target: "100"
+      effective_cache_size: 512MB
+      effective_io_concurrency: "200"
+      full_page_writes: off
+      log_min_duration_statement: "1000"
+      log_statement: none
+      maintenance_work_mem: 32MB
+      max_connections: "100"
+      max_wal_size: 4GB
+      min_wal_size: 128MB
+      password_encryption: scram-sha-256
+      random_page_cost: "1.1"
+      shared_buffers: 128MB
+      wal_buffers: 8MB
+      wal_init_zero: off
+      wal_recycle: off
+      work_mem: 4MB
+    version: "18"
+  resources:
+    limits:
+      cpu: 250m
+      memory: 512Mi
+    requests:
+      cpu: 50m
+      memory: 256Mi
+  teamId: homelab
+  users:
+    merge: []
+  volume:
+    size: 32Gi
+    storageClass: zfs-ssd-lz4
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: merge-pg-netpol
+  namespace: alert-dashboard
+spec:
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: alert-dashboard
+      ports:
+        - port: 5432
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: postgres-operator
+      ports:
+        - port: 5432
+          protocol: TCP
+        - port: 8008
+          protocol: TCP
+    - from:
+        - podSelector:
+            matchLabels:
+              cluster-name: merge-postgresql
+      ports:
+        - port: 5432
+          protocol: TCP
+        - port: 8008
+          protocol: TCP
+  podSelector:
+    matchLabels:
+      cluster-name: merge-postgresql
+  policyTypes:
+    - Ingress
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: merge-auth
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/7uhnbkvtk7kexnzmci4da4uke4
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: merge-submit-ci-image-pin
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/vrb3yecxkfu7rrtmsyuncmxpmu
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: merge-submit-data-dragon
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/pbxjlzgdng536f6zkfyrj736ke
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: merge-submit-scout-queue-windows
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/5ik52hoe5vmuykibom7l6jwzwu
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: merge-submit-link-rot
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/xsjnym6xjb2g64mokojjav6tc4
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: merge-submit-cooklang-release
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/4awx7hvmtxw67lbhxc3jlar7vu
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: merge-submit-scout-lane-priors
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/lj5mjreyxh3d665mxuuur4mm24
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: merge-submit-scout-champion-meta
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/di3mbcuspy5scblpmm4p35d5dy
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: merge-submit-scout-tips
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/c323t4o65npkfdgjqjrjkriyv4
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -274,6 +450,63 @@ spec:
                   name: security.security-postgresql.credentials.postgresql.acid.zalan.do
             - name: SECURITY_DATABASE_URL
               value: postgresql://$(SECURITY_DB_USER):$(SECURITY_DB_PASSWORD)@security-postgresql:5432/security_db
+            - name: MERGE_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: merge.merge-postgresql.credentials.postgresql.acid.zalan.do
+            - name: MERGE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: merge.merge-postgresql.credentials.postgresql.acid.zalan.do
+            - name: MERGE_DATABASE_URL
+              value: postgresql://$(MERGE_DB_USER):$(MERGE_DB_PASSWORD)@merge-postgresql:5432/merge_db
+            - name: MERGE_WORKER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: MERGE_WORKER_TOKEN
+                  name: merge-auth
+            - name: MERGE_CI_IMAGE_PIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: MERGE_CI_IMAGE_PIN_TOKEN
+                  name: merge-submit-ci-image-pin
+            - name: MERGE_DATA_DRAGON_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: MERGE_DATA_DRAGON_TOKEN
+                  name: merge-submit-data-dragon
+            - name: MERGE_SCOUT_QUEUE_WINDOWS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: MERGE_SCOUT_QUEUE_WINDOWS_TOKEN
+                  name: merge-submit-scout-queue-windows
+            - name: MERGE_LINK_ROT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: MERGE_LINK_ROT_TOKEN
+                  name: merge-submit-link-rot
+            - name: MERGE_COOKLANG_RELEASE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: MERGE_COOKLANG_RELEASE_TOKEN
+                  name: merge-submit-cooklang-release
+            - name: MERGE_SCOUT_LANE_PRIORS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: MERGE_SCOUT_LANE_PRIORS_TOKEN
+                  name: merge-submit-scout-lane-priors
+            - name: MERGE_SCOUT_CHAMPION_META_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: MERGE_SCOUT_CHAMPION_META_TOKEN
+                  name: merge-submit-scout-champion-meta
+            - name: MERGE_SCOUT_TIPS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: MERGE_SCOUT_TIPS_TOKEN
+                  name: merge-submit-scout-tips
             - name: HOME
               value: /tmp
             - name: HOST
@@ -604,6 +837,56 @@ spec:
               name: pvc-alert-dashboard-data
             - mountPath: /tmp
               name: tmp
+        - command:
+            - bun
+            - run
+            - --cwd
+            - /app/packages/alert-dashboard
+            - migrate:merge
+          env:
+            - name: TZ
+              value: America/Los_Angeles
+            - name: MERGE_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: merge.merge-postgresql.credentials.postgresql.acid.zalan.do
+            - name: MERGE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: merge.merge-postgresql.credentials.postgresql.acid.zalan.do
+            - name: MERGE_DATABASE_URL
+              value: postgresql://$(MERGE_DB_USER):$(MERGE_DB_PASSWORD)@merge-postgresql:5432/merge_db
+            - name: HOME
+              value: /tmp
+          image: '{{ required `Delivery requires image:alert-dashboard` (get (get (.Values.delivery | default dict) "images" | default dict) "alert-dashboard") }}'
+          imagePullPolicy: Always
+          name: merge-migrate
+          resources:
+            limits:
+              cpu: 250m
+              memory: 256Mi
+            requests:
+              cpu: 25m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsGroup: 1000
+            runAsNonRoot: true
+            runAsUser: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - mountPath: /data
+              name: pvc-alert-dashboard-data
+            - mountPath: /tmp
+              name: tmp
       restartPolicy: Always
       securityContext:
         fsGroup: 1000
@@ -779,6 +1062,13 @@ spec:
         - podSelector:
             matchLabels:
               cluster-name: security-postgresql
+    - ports:
+        - port: 5432
+          protocol: TCP
+      to:
+        - podSelector:
+            matchLabels:
+              cluster-name: merge-postgresql
     - ports:
         - port: grafana
           protocol: TCP
@@ -966,6 +1256,22 @@ spec:
             matchLabels:
               app.kubernetes.io/instance: prometheus-prometheus-blackbox-exporter
               app.kubernetes.io/name: prometheus-blackbox-exporter
+      ports:
+        - port: 7341
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: woodpecker-ci
+          podSelector:
+            matchExpressions:
+              - key: ci.sjer.red/step-key
+                operator: In
+                values:
+                  - ci-base-refresh
+                  - ci-playwright-refresh
+                  - maintenance-ci-images
+                  - publish
       ports:
         - port: 7341
           protocol: TCP

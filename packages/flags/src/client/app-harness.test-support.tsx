@@ -75,7 +75,21 @@ export async function mountApp(
     );
     await Promise.resolve();
   });
-  await settle();
+  // Initial requests can mount further queries, and LoadingBlock can keep
+  // the fallback visible briefly after a request finishes. Wait here only:
+  // navigation tests deliberately hold later responses while inspecting UI.
+  await vi.waitUntil(
+    async () => {
+      await settle();
+      return (
+        router.state.status === "idle" &&
+        queryClient.isFetching() === 0 &&
+        container.querySelector("main") !== null &&
+        container.querySelector('.ui-state[data-kind="loading"]') === null
+      );
+    },
+    { timeout: 3000, message: "Initial Flags view is still loading" },
+  );
   return {
     container,
     root,

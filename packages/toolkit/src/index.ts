@@ -81,6 +81,10 @@ const SUBCOMMAND_HANDLERS = new Map<string, () => Promise<SubcommandHandler>>([
   ],
   ["ci", () => import("./handlers/ci.ts").then((m) => m.handleCiCommand)],
   [
+    "merge",
+    () => import("./handlers/merge.ts").then((m) => m.handleMergeCommand),
+  ],
+  [
     "deploy",
     () => import("./handlers/deploy.ts").then((m) => m.handleDeployCommand),
   ],
@@ -192,15 +196,18 @@ async function resolveCommandCredentials(
   const subcommand = args[1];
   // Commands that validate help and arguments before lazily resolving credentials.
   if (
-    command === "check" ||
-    command === "ci" ||
-    command === "deploy" ||
-    command === "pr" ||
-    command === "gsc" ||
-    command === "bing" ||
-    command === "edge" ||
-    command === "perf" ||
-    command === "insights"
+    [
+      "check",
+      "ci",
+      "merge",
+      "deploy",
+      "pr",
+      "gsc",
+      "bing",
+      "edge",
+      "perf",
+      "insights",
+    ].includes(command)
   ) {
     return;
   }

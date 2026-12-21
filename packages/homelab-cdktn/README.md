@@ -25,6 +25,19 @@ bun run --cwd packages/homelab-cdktn providers:refresh   # apply provider pin ch
 `main.tf.json` differs from a fresh synthesis. Bindings land in `generated/`
 and are never committed.
 
+## GitHub merge authority
+
+The GitHub stack reads `MERGE_RELEASE` from the shared ops model. Both
+`prepared` and `provisioned` keep the existing repository settings.
+When switching to `active`, synthesize and review the GitHub plan with
+the verified numeric App ID. The expected changes disable native
+auto-merge on the monorepo, require squash PRs under the existing
+`main` checks, and add the separate `merge-writer` update restriction.
+Only the latter grants the App a PR-only exception. An administrator
+retains the PR-only recovery path. Keep the frozen webhook untouched.
+Follow the isolated-repository and live policy checks in
+`packages/temporal/README.md` before unpausing Merge.
+
 ## How to port a stack
 
 A port changes how a stack's configuration is written and nothing else. It is

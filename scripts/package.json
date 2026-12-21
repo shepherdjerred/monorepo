@@ -47,6 +47,7 @@
     "./lib/run.ts": "./lib/run.ts",
     "./lib/json.ts": "./lib/json.ts",
     "./lib/github-auth.ts": "./lib/github-auth.ts",
+    "./lib/merge-producer.ts": "./lib/merge/producer.ts",
     "./lib/ci/ci-handoff.ts": "./lib/ci/ci-handoff.ts",
     "./lib/ci/ci-environment.ts": "./lib/ci/ci-environment.ts",
     "./lib/ci/admission-budget.ts": "./lib/ci/admission-budget.ts",

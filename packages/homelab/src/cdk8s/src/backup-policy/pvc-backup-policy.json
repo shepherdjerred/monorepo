@@ -690,6 +690,12 @@
     "reason": "Hub Security PostgreSQL database"
   },
   {
+    "namespace": "alert-dashboard",
+    "name": "pgdata-merge-postgresql-0",
+    "backup": "enabled",
+    "reason": "Hub Merge queue PostgreSQL database"
+  },
+  {
     "namespace": "artifacts",
     "name": "pgdata-artifacts-postgresql-0",
     "backup": "enabled",

@@ -1,4 +1,8 @@
 import type { CiImages } from "#src/images.ts";
+import {
+  stackBaseCommands,
+  type StackVerification,
+} from "#src/pipeline/merge/stack.ts";
 import type { CiStep, ResourceTier } from "#src/pipeline/model.ts";
 import {
   BUN_CACHE,
@@ -68,6 +72,7 @@ const HISTORY_DEPTH = SHALLOW_HISTORY_DEPTH.toString();
 export function verifyCommands(options: {
   readonly remoteCache: boolean;
   readonly publishHandoff: boolean;
+  readonly stack?: StackVerification | undefined;
 }): string[] {
   const commands = [
     ". ci/scripts/toolchain.sh",
@@ -82,14 +87,18 @@ export function verifyCommands(options: {
     `git fetch --no-tags --depth=${HISTORY_DEPTH} origin "$CI_REPO_DEFAULT_BRANCH"`,
     'git update-ref "refs/remotes/origin/$CI_REPO_DEFAULT_BRANCH" FETCH_HEAD',
     'if [ "$CI_PIPELINE_EVENT" = "pull_request" ] || [ "$CI_PIPELINE_EVENT" = "pull_request_metadata" ]; then',
-    // Deepen the PR head separately, then fetch its target last so FETCH_HEAD
-    // unambiguously names the target branch for the merge-base calculation.
-    `  if git fetch --no-tags --depth=${HISTORY_DEPTH} origin "$CI_COMMIT_SHA" && git fetch --no-tags --depth=${HISTORY_DEPTH} origin "$CI_COMMIT_TARGET_BRANCH"; then`,
-    '    if ! CI_CHANGED_BASE="$(git merge-base HEAD FETCH_HEAD)"; then CI_CHANGED_BASE=""; fi',
-    "  else",
-    '    CI_CHANGED_BASE=""',
-    "  fi",
-    "  export CI_CHANGED_BASE",
+    ...(options.stack === undefined
+      ? [
+          // Deepen the PR head separately, then fetch its target last so FETCH_HEAD
+          // unambiguously names the target branch for the merge-base calculation.
+          `  if git fetch --no-tags --depth=${HISTORY_DEPTH} origin "$CI_COMMIT_SHA" && git fetch --no-tags --depth=${HISTORY_DEPTH} origin "$CI_COMMIT_TARGET_BRANCH"; then`,
+          '    if ! CI_CHANGED_BASE="$(git merge-base HEAD FETCH_HEAD)"; then CI_CHANGED_BASE=""; fi',
+          "  else",
+          '    CI_CHANGED_BASE=""',
+          "  fi",
+          "  export CI_CHANGED_BASE",
+        ]
+      : stackBaseCommands(options.stack)),
     "fi",
     // CI_CHANGED_BASE is empty before the first green main build. Keep the
     // full Turbo build, but compare coverage with a real predecessor instead
@@ -131,6 +140,7 @@ export function verifyCommands(options: {
 }
 
 export type PipelineInputs = {
+  readonly stack?: StackVerification | undefined;
   readonly deliveryPublication?: boolean;
   readonly images: CiImages;
   /**
@@ -156,6 +166,7 @@ export type PipelineInputs = {
 };
 
 export function buildPipelineSteps({
+  stack,
   deliveryPublication = false,
   images,
   changedBase = "",
@@ -175,7 +186,11 @@ export function buildPipelineSteps({
       key: "verify",
       label: "verify",
       image: images.base,
-      commands: verifyCommands({ remoteCache: true, publishHandoff: true }),
+      commands: verifyCommands({
+        remoteCache: true,
+        publishHandoff: true,
+        stack,
+      }),
       environment: {
         ...sharedEnvironment,
         ...TURBO_REMOTE_CACHE_ENVIRONMENT,
@@ -210,7 +225,7 @@ export function buildPipelineSteps({
     ...tofuValidationSteps(images),
     ...tofuArchiveSteps(images),
     ...npmPackageArchiveSteps(images),
-    ...playwrightSteps(images, changedBase),
+    ...playwrightSteps(images, changedBase, true, stack),
     ...catalogReconcileSteps(images),
     ...artifactPublicationSteps(images, sharedEnvironment),
     ...deliveryPublicationSteps(images, deliveryPublication, true),

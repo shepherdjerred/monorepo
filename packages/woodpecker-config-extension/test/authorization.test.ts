@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
+import { fixtureMergeRelease } from "@shepherdjerred/ops-model/merge-release.testing.ts";
 import { authorizePipeline, TRUSTED_ACTORS } from "#src/authorization.ts";
 import { PipelineSchema } from "#src/schemas.ts";
+import { mergeProducerGrants } from "#src/pipeline/merge/producer.ts";
 
 /**
  * Built through the schema rather than as a bare object literal, so a field
@@ -21,6 +23,58 @@ function pipeline(overrides: Record<string, unknown>) {
 }
 
 describe("pipeline authorization", () => {
+  test("the two automation lanes get disjoint submit-only grants after provisioning", () => {
+    const release = fixtureMergeRelease("provisioned");
+    expect(mergeProducerGrants("ci-image-pin", { stage: "prepared" })).toEqual(
+      [],
+    );
+    expect(
+      mergeProducerGrants("cooklang-release", { stage: "prepared" }),
+    ).toEqual([]);
+    expect(mergeProducerGrants("ci-image-pin", release)).toEqual([
+      {
+        secret: "merge-submit-ci-image-pin",
+        key: "MERGE_CI_IMAGE_PIN_TOKEN",
+        env: "MERGE_CI_IMAGE_PIN_TOKEN",
+      },
+    ]);
+    expect(mergeProducerGrants("cooklang-release", release)).toEqual([
+      {
+        secret: "merge-submit-cooklang-release",
+        key: "MERGE_COOKLANG_RELEASE_TOKEN",
+        env: "MERGE_COOKLANG_RELEASE_TOKEN",
+      },
+    ]);
+  });
+  test("admits the configured Merge App only as the sender of a signed main push", () => {
+    const active = fixtureMergeRelease();
+    const { appLogin } = active;
+    const main = pipeline({
+      event: "push",
+      ref: "refs/heads/main",
+      sender: appLogin,
+      author: appLogin,
+    });
+    expect(authorizePipeline(main, { stage: "prepared" }).allowed).toBe(false);
+    expect(authorizePipeline(main, active)).toEqual({
+      allowed: true,
+      actorClass: "owner-controlled",
+    });
+    for (const override of [
+      { event: "manual" },
+      { event: "pull_request" },
+      { ref: "refs/heads/dev" },
+      { branch: "dev" },
+      { from_fork: true },
+      { sender: "other[bot]" },
+      { sender: "" },
+      { author: "malicious" },
+    ]) {
+      expect(authorizePipeline({ ...main, ...override }, active).allowed).toBe(
+        false,
+      );
+    }
+  });
   test("admits the owner", () => {
     expect(authorizePipeline(pipeline({}))).toEqual({
       allowed: true,

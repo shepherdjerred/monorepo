@@ -782,6 +782,92 @@ separate main and PR source caches on Liskov. Its activity acquires the clone
 helper's exclusive GC lock, retains seven days, and trims each data claim to
 8 GiB. It preserves active readers and emits its own maintenance outcome.
 
+### Merge queue and provider authority
+
+The `prod` Schedule `merge-tick` starts `runMergeTick` on
+`monorepo-workflows` once a minute. Overlapping starts are skipped. Each
+tick consumes at most twelve ready operations in order, starting no more
+after 45 seconds. Hub owns the queue, single-use leases and backoff. The
+dedicated `merge` activity queue runs one operation at a time. A provider
+call gets one attempt. Only acknowledgement of its durable result can be
+retried. After an uncertain write, use read-only reconciliation before
+taking any further action on that batch.
+
+GitHub requires Contents write permission to read an asynchronous merge
+receipt. The worker requests that permission and Pull requests read only
+when checking a known receipt UUID on this repository. The reconciliation
+adapter issues only GET requests. Without a receipt it uses read permissions
+to verify the landed commits. An expired receipt cannot establish rejection.
+An explicit HTTP 400, 403, 404 or 422 from the initial PUT stops that attempt
+for operator action.
+
+GitHub readback of the ordered commits ends the merge wait and releases
+the writer. A separate read-only observation looks up the last commit's
+exact `push` to `refs/heads/main`. It links physical pipeline numbers,
+counts duplicates and verifies successful `verify` and `delivery-publish`
+workflows. A later green commit cannot qualify an interrupted run.
+Competing publication attempts remain ambiguous. After four hours without
+complete evidence, inspect Woodpecker and Delivery directly. A terminal
+merge with missing, failed, superseded or ambiguous CI needs investigation.
+Registration alone does not prove artifact qualification, deployment or
+runtime acceptance.
+
+#### Provisioning and exclusive cutover
+
+Use `MERGE_RELEASE` in `packages/ops-model/src/merge/release.ts` as the
+reviewed deployment configuration. The `prepared` setting creates no
+database, worker, secrets or producer grants. The Schedule starts paused
+and keeps its operator state across reconciliations.
+
+1. Create a dedicated GitHub App installed only on
+   `shepherdjerred/monorepo`. Grant contents and pull requests write,
+   checks, statuses and administration read. Record its numeric **App**
+   ID as `appId` separately from its installation ID, and its exact
+   `slug[bot]` as `appLogin`. Verify each producer's GitHub login
+   independently. The worker compares both App ID and slug before dispatch.
+2. Use distinct vault items for the Hub/worker bearer
+   (`MERGE_WORKER_TOKEN`), provider credentials
+   (`MERGE_GITHUB_APP_ID`, `MERGE_GITHUB_APP_INSTALLATION_ID`,
+   `MERGE_GITHUB_APP_PRIVATE_KEY`, read-only `MERGE_WOODPECKER_TOKEN`),
+   and each submission producer in `MergeProducerSchema`. Use unique
+   bearers of at least 32 characters. Each producer item has the single
+   field named by `mergeProducerTokenName`. Hub receives the bearers.
+   Only the worker receives the provider item. The repo worker gets link
+   repair, Scout gets its five generators, and only image refresh and
+   Cooklang publication steps receive their respective CI credentials.
+3. Refresh the homelab vault snapshot and configure `provisioned` with
+   the item IDs and verified logins. Check every field and run
+   `bun run --cwd packages/homelab/src/cdk8s check:1password`. Deploy
+   through Delivery. The dedicated PostgreSQL owner has no extra role
+   flags. Hub's `merge-migrate` init container runs
+   `bun run --cwd /app/packages/alert-dashboard migrate:merge` against
+   `merge_db` before Hub starts. Confirm `/readyz/merge`, operator identity,
+   the isolated `merge` poller and both Woodpecker sender allowlists.
+   The provisioned worker still declines claims.
+4. Prove the App ID and rule behavior in an isolated repository before
+   activation. Confirm the Workflow candidate handles 100% of starts, the
+   new CI extension and submitters are deployed, prior auto-merges are
+   drained and `merge-tick` remains paused. Synthesize the GitHub OpenTofu
+   stack with the reviewed `active` configuration, inspect its plan and
+   deploy through Delivery. This switches producers and disables native
+   auto-merge. The existing main ruleset requires squash PRs and all three
+   checks. The separate `merge-writer` ruleset restricts updates. Only
+   this second ruleset gives the App a PR-only exception. Both retain
+   the existing PR-only administrator recovery path.
+5. Check the deployed exception lists with administrator access. GitHub
+   omits these lists for a read-only ruleset client. The worker checks
+   effective rules and repository settings before dispatch. Verify blocked
+   ordinary writers, blocked direct pushes, blocked red PRs and a green
+   atomic stack via the App in isolation. Explicitly unpause `merge-tick`
+   only after confirming the deployed configuration. Verify one physical main
+   pipeline per landing, published artifacts, Delivery qualification,
+   reconciliation and runtime behavior separately.
+
+Pause the Schedule to stop new ticks. Let an in-flight operation finish
+and reconcile ambiguous writes before changing authority. Preserve the
+database, credentials and queue during recovery. Reverting to `prepared`
+would remove provisioned resources.
+
 ### CI maintenance dispatch
 
 The `ci-maintenance-dispatch` schedule runs every five minutes in `prod` with

@@ -9,6 +9,8 @@ regexes = [
   '''^sjw_[A-Za-z0-9]+$''',
   # Public 1Password item reference for the Storm production release.
   '''^xdstbl5gobpao35rjprlp3hzgi$''',
+  # Public 1Password item reference for Hub Merge worker auth (`merge-auth`).
+  '''^7uhnbkvtk7kexnzmci4da4uke4$''',
   # Discord's shared "Deleted User" placeholder account ID, a public user
   # snowflake that Discord substitutes for deleted message authors.
   '''^456226577798135808$''',

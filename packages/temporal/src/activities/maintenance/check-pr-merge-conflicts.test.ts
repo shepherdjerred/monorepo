@@ -132,6 +132,30 @@ describe("parseConflictPaths", () => {
 });
 
 describe("runCheckPrMergeConflictsImpl (all-prs)", () => {
+  it("checks open child heads against the trunk while ignoring unrelated branches", async () => {
+    const child = pull(202, "d".repeat(40), { baseRef: "parent" });
+    const stacked = {
+      ...child,
+      head: { ...child.head, repo: { id: 1 } },
+      base: { ...child.base, repo: { id: 1 } },
+      stack: {
+        number: 1,
+        position: 3,
+        size: 3,
+        base: { ref: "main", sha: MAIN_SHA },
+      },
+    };
+    const { client, statusCalls } = makeClient([
+      stacked,
+      pull(203, "e".repeat(40), { baseRef: "parent" }),
+    ]);
+    await runCheckPrMergeConflictsImpl(
+      { kind: "all-prs", owner: OWNER, repo: REPO, mainSha: MAIN_SHA },
+      { ...singlePrDeps, createClient: () => client },
+    );
+    expect(statusCalls.map((call) => call.sha)).toEqual([child.head.sha]);
+  });
+
   it("posts success for a clean PR and failure for a conflicting PR", async () => {
     const cleanSha = "c".repeat(40);
     const conflictSha = "f".repeat(40);

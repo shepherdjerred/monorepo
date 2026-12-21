@@ -40,6 +40,7 @@ Monorepo workflows:
   ci wait [PR]                Block until merge readiness or an actionable blocker
   ci wait --main              Block until main's own verifying run passes or fails
   ci explain|main|load        Failure evidence, main health, and CI capacity
+  merge <COMMAND>             Submit, inspect, wait for, retry, or cancel a Hub merge
   pr health [PR_NUMBER]        Check merge, exact-head Woodpecker CI, and review
   pr land [PR]                 Wait for exact-head readiness, then squash-merge
   pr asset [PR] <FILE|DIR...>  Upload review media to public.sjer.red

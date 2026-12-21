@@ -324,6 +324,7 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/macos-cross-compiler", workloadClass: "library" },
   { workspace: "packages/mc-build", workloadClass: "library" },
   { workspace: "packages/mc-harness", workloadClass: "library" },
+  { workspace: "packages/merge", workloadClass: "library" },
   { workspace: "packages/monarch", workloadClass: "library" },
   { workspace: "packages/native-release", workloadClass: "library" },
   { workspace: "packages/ops-clients", workloadClass: "library" },

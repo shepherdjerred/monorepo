@@ -1,6 +1,7 @@
 {
   "hubModules": [
     { "id": "core", "label": "Home", "path": "/", "icon": "layout-grid" },
+    { "id": "merge", "label": "Merge", "path": "/merge", "icon": "workflow" },
     {
       "id": "incidents",
       "label": "Incidents",

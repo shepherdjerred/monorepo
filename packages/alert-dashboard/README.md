@@ -664,6 +664,13 @@ at `/security`, `/api/security`, and `/readyz/security`), connecting to
 `SECURITY_DATABASE_URL` and providing an in-memory seeded fixture via
 `createFixtureSecurityServerModule()`.
 
+`src/modules/merge/` mounts the [Merge queue](../merge/README.md) at
+`/merge`, `/api/merge` and `/readyz/merge`. The browser is read-only.
+Operator requests use Hub's verified ingress, and the worker and each
+automated submitter use separate credentials. The server module is inactive
+when its database and worker credentials are absent. Run
+`bun run migrate:merge` before enabling a configured worker.
+
 `src/modules/traces/` (`id: "traces"`, mounted at `/traces`, `/api/traces`, and
 `/readyz/traces`) is Hub's LLM trace viewer: it queries Tempo (`<=30d` OTLP
 traces) and SeaweedFS `llm-archive` (`0-365d` gzipped prompt/response envelopes

@@ -26,7 +26,7 @@ import {
   matchesAlertQuery,
   matchesAlertScope,
 } from "#test-fixtures/alert-ledger";
-import { FIXTURE_OPS_FACETS } from "#test-fixtures/ops-facets";
+import { MERGE_OPS_FACETS } from "#test-fixtures/merge-facets";
 import { fixtureOpsIngest } from "#test-fixtures/ops-snapshot";
 import { volumeOpsIngest } from "#test-fixtures/ops-snapshot-volume";
 import { createOpsFixture } from "#test-fixtures/ops-services";
@@ -37,6 +37,7 @@ import {
 import { seedReportFixtures } from "#test-fixtures/reports-fixture";
 import { createFixtureIncidentsServerModule } from "../src/modules/incidents/server.ts";
 import { createFixtureLlmServerModule } from "../src/modules/llm/fixtures.ts";
+import { mergeFixtureModule } from "../src/modules/merge/fixture.ts";
 import { createFixtureSecurityServerModule } from "../src/modules/security/server.ts";
 import { createFixtureTracesServerModule } from "../src/modules/traces/fixtures.ts";
 import { createFixtureTrackerServerModule } from "../src/modules/tracker/fixture-server.ts";
@@ -336,7 +337,7 @@ function opsIngestBody(now: Temporal.Instant): OpsIngest {
         return fixtureOpsIngest(generatedAt);
     }
   })();
-  return { ...base, facets: FIXTURE_OPS_FACETS };
+  return { ...base, facets: MERGE_OPS_FACETS };
 }
 
 // Ops pages render relative ages, so the ops fixture uses the real clock and
@@ -380,9 +381,7 @@ opsFixture.repository.alertLedger = [
     summary: "scout-beta worker restarted repeatedly",
   },
 ];
-const tracesFixture = createFixtureTracesServerModule({
-  opsIngestToken: "fixture-ops-ingest-token-with-32-characters",
-});
+const opsIngestToken = "fixture-ops-ingest-token-with-32-characters";
 const app = createApp({
   service,
   changes: new ChangeBus(),
@@ -391,12 +390,13 @@ const app = createApp({
   ops: opsFixture.ops,
   digests: opsFixture.digests,
   reports: opsFixture.reports,
-  opsIngestToken: "fixture-ops-ingest-token-with-32-characters",
+  opsIngestToken,
   investigate: createFixtureInvestigateOptions(),
   modules: [
     await createFixtureIncidentsServerModule(),
+    mergeFixtureModule,
     await createFixtureSecurityServerModule(),
-    tracesFixture.module,
+    createFixtureTracesServerModule({ opsIngestToken }).module,
     createFixtureTrackerServerModule(),
     createFixtureLlmServerModule(),
   ],

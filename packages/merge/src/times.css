@@ -1,0 +1,72 @@
+@layer ui.app {
+  .mq-times {
+    border-top: var(--mq-separator);
+    padding-top: 18px;
+    font-size: var(--ui-text-sm);
+  }
+  .mq-times p {
+    line-height: 1.5;
+    margin: 0;
+  }
+  .mq-times summary {
+    cursor: pointer;
+    color: var(--ui-accent);
+    min-height: var(--ui-hit);
+  }
+  .mq-times details p {
+    margin-top: 8px;
+  }
+  .mq-track {
+    display: flex;
+    gap: 3px;
+    height: 8px;
+    border-radius: var(--ui-radius-md);
+    overflow: hidden;
+  }
+  .mq-track span:nth-child(1),
+  .mq-durations div:nth-child(1) dt::before {
+    background: var(--ui-sev-info);
+  }
+  .mq-track span:nth-child(2),
+  .mq-durations div:nth-child(2) dt::before {
+    background: var(--ui-accent);
+  }
+  .mq-track span:nth-child(3),
+  .mq-durations div:nth-child(3) dt::before {
+    background: var(--ui-sev-warning);
+  }
+  .mq-track span:nth-child(4),
+  .mq-durations div:nth-child(4) dt::before {
+    background: var(--ui-sev-unknown);
+  }
+  .mq-durations {
+    display: flex;
+    gap: 10px 22px;
+    flex-wrap: wrap;
+    margin: 0;
+  }
+  .mq-durations div,
+  .mq-durations dt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mq-durations dt {
+    color: var(--ui-muted);
+  }
+  .mq-durations dt::before {
+    display: inline-block;
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: var(--ui-radius-round);
+  }
+  .mq-durations dd {
+    margin: 0;
+    font-weight: var(--ui-weight-strong);
+  }
+
+  .mq-times p {
+    color: var(--ui-muted);
+  }
+}

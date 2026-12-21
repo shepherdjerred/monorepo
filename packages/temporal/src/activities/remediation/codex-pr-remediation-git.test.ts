@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest";
 import { captureCommand } from "#activities/command-runner.ts";
 import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
 import {
-  configureRemediationPrAutoMerge,
   enforceAllowedPaths,
   formatAndFilterAllowedFiles,
   remediationAgentEnv,
   remediationDenyReadPaths,
 } from "./codex-pr-remediation-git.ts";
+import { configureRemediationPrAutoMerge } from "./codex-pr-remediation-auto-merge.ts";
 import {
   extractMarkdownHttpUrls,
   newlyIntroducedMarkdownHttpUrls,

@@ -18,6 +18,7 @@ const ROLE_TO_TASK_QUEUE: Readonly<Record<string, string>> = {
   infra: "infra",
   ops: "ops",
   repo: "repo-automation",
+  merge: "merge",
   reports: "reports",
   scout: "scout",
   home: "home",

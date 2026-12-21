@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import {
+  MERGE_CI_PRODUCERS,
+  MERGE_RELEASE,
+  mergeProducerSecretName,
+} from "@shepherdjerred/ops-model/merge-release.ts";
+import { MergeProducerSchema } from "@shepherdjerred/ops-model/merge.ts";
 
 const NonBlankString = z.string().trim().min(1);
 const SecretGrantSchema = z
@@ -95,6 +101,20 @@ export function declaredSecretItems(source: string): Map<string, string> {
   return declarations;
 }
 
+export function ciDeclaredSecretItems(source: string): Map<string, string> {
+  const declarations = declaredSecretItems(source);
+  if (MERGE_RELEASE.stage !== "prepared") {
+    for (const producer of MergeProducerSchema.options) {
+      if (!Object.hasOwn(MERGE_CI_PRODUCERS, producer)) continue;
+      declarations.set(
+        mergeProducerSecretName(producer),
+        MERGE_RELEASE.producerItems[producer],
+      );
+    }
+  }
+  return declarations;
+}
+
 /**
  * Prove every grant the pipeline hands out is real.
  *
@@ -109,10 +129,12 @@ export function declaredSecretItems(source: string): Map<string, string> {
 export function validateGrantCatalog(input: {
   grants: readonly { secret: string; key: string }[];
   snapshot: VaultSnapshot;
-  declarationSource: string;
+  declarationSource?: string;
+  declared?: ReadonlyMap<string, string>;
 }): string[] {
   const errors: string[] = [];
-  const declared = declaredSecretItems(input.declarationSource);
+  const declared =
+    input.declared ?? declaredSecretItems(input.declarationSource ?? "");
   const snapshotByRef = new Map(
     input.snapshot.items.map((item) => [item.ref, item]),
   );

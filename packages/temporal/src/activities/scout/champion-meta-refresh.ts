@@ -248,6 +248,7 @@ export const championMetaActivities = {
         "Ran the snapshot generator and generated-file preflight. Full CI and automated review must pass before merge. Live page acceptance has not run.",
       ].join("\n");
       const published = await publishGeneratedRefresh({
+        producer: "scout-champion-meta",
         repoDir,
         githubToken,
         gitEnv,

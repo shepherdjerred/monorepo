@@ -1,0 +1,196 @@
+@layer ui.app {
+  .mq-inline {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 20px 24px 14px calc(var(--ui-gutter) + 23px);
+    overflow-wrap: anywhere;
+    background: var(--ui-panel);
+  }
+  .mq-inline-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+  .mq-inline-members {
+    grid-area: 1 / 1;
+    padding-inline-end: 23px;
+    border-inline-end: var(--mq-separator);
+  }
+  .mq-inline-head,
+  .mq-inline-links,
+  .mq-inline-updated,
+  .mq-inline-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+  .mq-inline-head h3,
+  .mq-inline-evidence h3 {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: var(--ui-text-lg);
+    font-weight: var(--ui-weight-strong);
+  }
+  .mq-inline-head span {
+    font-family: var(--ui-font-mono);
+  }
+  .mq-inline-order {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .mq-inline-pr {
+    --mq-dot: 17px;
+    display: grid;
+    grid-template-columns: var(--mq-dot) minmax(0, 1fr) max-content;
+    align-items: start;
+    column-gap: 10px;
+    padding: 8px;
+    margin-inline-start: -8px;
+    position: relative;
+    color: var(--ui-muted);
+    border-radius: var(--ui-radius-sm);
+  }
+  .mq-inline-pr:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    height: calc(100% - var(--mq-dot));
+    width: 1px;
+    left: 16px;
+    top: calc(10px + var(--mq-dot));
+    background: var(--ui-btn-edge);
+    z-index: 1;
+  }
+  .mq-inline-pr > svg {
+    margin-top: 2px;
+  }
+  .mq-inline-title {
+    color: var(--ui-ink);
+    font-weight: var(--ui-weight-medium);
+    line-height: 1.5;
+    display: block;
+    min-height: 24px;
+  }
+  .mq-inline-title b {
+    color: var(--ui-accent);
+    margin-right: 4px;
+    font-weight: var(--ui-weight-strong);
+  }
+  .mq-inline-meta {
+    font-size: var(--ui-text-xs);
+    gap: 3px 8px;
+  }
+  .mq-inline-meta code,
+  .mq-inline-revision {
+    font-size: var(--ui-text-xs);
+    font-family: var(--ui-font-mono);
+  }
+  .mq-inline-revision {
+    align-self: center;
+    display: flex;
+    gap: 3px;
+    align-items: center;
+    min-height: 24px;
+    color: var(--ui-muted);
+  }
+  .mq-inline-pr[data-affected="true"] {
+    background: var(--ui-sev-warning-soft);
+  }
+  .mq-inline-pr[data-affected="true"] :is(b, svg, strong) {
+    color: var(--ui-sev-warning-text);
+  }
+  .mq-inline-evidence {
+    grid-area: 1 / 2;
+    display: flex;
+    align-self: start;
+    width: 100%;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mq-inline-evidence h3 svg {
+    color: var(--mq-color);
+    flex: none;
+  }
+  .mq-inline-evidence p {
+    margin: 0;
+    line-height: 1.55;
+    color: var(--ui-ink-2);
+    white-space: pre-line;
+  }
+  .mq-inline-command {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 5px 4px 10px;
+    background: var(--ui-head);
+    border: var(--mq-separator);
+    border-radius: var(--ui-radius-md);
+  }
+  .mq-inline-command > svg {
+    flex: none;
+    color: var(--ui-muted);
+  }
+  .mq-inline-command code {
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-sm);
+    min-width: 0;
+    margin-right: auto;
+  }
+  .mq-inline-command code span {
+    display: inline-block;
+  }
+  .mq-inline-links:empty {
+    display: none;
+  }
+  .mq-inline-updated {
+    gap: 6px;
+    font-size: var(--ui-text-xs);
+  }
+  .mq-inline-updated span {
+    font-weight: var(--ui-weight-medium);
+    margin-inline-start: 6px;
+  }
+  @container mq (max-width:980px) {
+    .mq-inline {
+      padding-inline: var(--ui-gutter);
+    }
+    .mq-inline-body {
+      gap: 16px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .mq-inline-members {
+      padding-inline-end: 12px;
+    }
+  }
+  @container mq (max-width:820px) {
+    .mq-inline {
+      padding: 16px var(--ui-gutter);
+    }
+    .mq-inline-body {
+      display: flex;
+      flex-direction: column;
+    }
+    .mq-inline-members {
+      border: 0;
+      padding: 0;
+    }
+    .mq-inline-pr {
+      grid-template-columns: var(--mq-dot) minmax(0, 1fr);
+      gap: 1px 7px;
+    }
+    .mq-inline-revision {
+      grid-column: 2;
+      justify-self: start;
+    }
+    .mq-inline-links {
+      gap: 8px;
+    }
+    .mq-inline-command code {
+      font-size: var(--ui-text-xs);
+    }
+  }
+}

@@ -6,6 +6,10 @@ import {
 } from "#lib/passthrough.ts";
 import { maybeHandleBranchCreate } from "./branch-create.ts";
 import {
+  MERGE_RELEASE,
+  type MergeRelease,
+} from "@shepherdjerred/ops-model/merge-release.ts";
+import {
   populateGitSpiceEnvironment,
   readPopulatedGitSpiceToken,
   type PopulateGitSpiceEnvOptions,
@@ -16,11 +20,18 @@ import {
 } from "./github-proxy.ts";
 import {
   isBranchMergeSubcommand,
+  createBaseIo,
+  discoverRepoSlug,
+  readRepoConfigWithDefaults,
   runGitSpiceBranchMerge,
   type GitSpiceMergeOptions,
 } from "./merge.ts";
 import { maybeHandleRebaseContinue } from "./rebase-continue.ts";
-import { isMergeCommand, isSubmitCommand } from "./spice-args.ts";
+import {
+  parseGitSpiceArgs,
+  isMergeCommand,
+  isSubmitCommand,
+} from "./spice-args.ts";
 import { isSubmitSubcommand, runGitSpiceSubmit } from "./submit.ts";
 
 export type GitSpiceSubcommandHook = (
@@ -123,6 +134,25 @@ export function registerGitSpiceExtensionHooks(hooks: {
   }
 }
 
+export async function checkMergeRoute(
+  args: readonly string[],
+  options: GitSpiceMergeOptions,
+  stage: MergeRelease["stage"],
+): Promise<void> {
+  if (stage !== "active") return;
+  const io = createBaseIo(options);
+  const { cwd } = parseGitSpiceArgs(args, io.baseCwd);
+  const { remote } = await readRepoConfigWithDefaults(cwd, io.env);
+  const slug = await discoverRepoSlug(options.githubRepo, io.env, io.runGit, {
+    cwd,
+    remote,
+  });
+  if (slug?.toLowerCase() === "shepherdjerred/monorepo")
+    throw new Error(
+      "Direct git-spice merges are disabled for this repository. Use toolkit merge submit or toolkit pr land.",
+    );
+}
+
 export async function runGitSpiceInvocation(
   invocation: PassthroughInvocation,
   options: RunGitSpiceOptions = {},
@@ -199,6 +229,11 @@ export async function runGitSpiceInvocation(
 
       const mergeHook = options.mergeHook ?? defaultMergeHook;
       if (isMergeCommand(activeInvocation.args)) {
+        await checkMergeRoute(
+          activeInvocation.args,
+          buildSubcommandOptions(activeInvocation, options),
+          MERGE_RELEASE.stage,
+        );
         const mergeResult = await mergeHook(activeInvocation, options);
         if (mergeResult !== null) {
           return mergeResult;

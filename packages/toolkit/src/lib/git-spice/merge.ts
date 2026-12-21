@@ -369,7 +369,7 @@ async function resolveToken(
   const val = explicit?.trim() ?? "";
   return val.length > 0 ? val : null;
 }
-async function discoverRepoSlug(
+export async function discoverRepoSlug(
   explicit: string | null | undefined,
   env: EnvMap,
   runGit: GitRunner,

@@ -4,7 +4,12 @@ import { z } from "zod";
 const CompareSchema = z.object({
   status: z.string(),
   merge_base_commit: z.object({ sha: z.string() }),
-  files: z.array(z.object({ filename: z.string() })),
+  files: z.array(
+    z.object({
+      filename: z.string(),
+      previous_filename: z.string().optional(),
+    }),
+  ),
 });
 
 /**
@@ -38,7 +43,11 @@ export async function changedFilesSince(
       !["ahead", "identical"].includes(compared.data.status) ||
       compared.data.files.length >= 300
       ? undefined
-      : compared.data.files.map((file) => file.filename);
+      : compared.data.files.flatMap((file) =>
+          file.previous_filename === undefined
+            ? [file.filename]
+            : [file.filename, file.previous_filename],
+        );
   } catch {
     return undefined;
   }

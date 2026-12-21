@@ -1,3 +1,4 @@
+import { submitProducer } from "@shepherdjerred/root-scripts/lib/merge-producer.ts";
 import { z } from "zod/v4";
 import { resolveGitHubAppSlug } from "#lib/github-app-token.ts";
 import { runCommand } from "./data-dragon-shell.ts";
@@ -183,10 +184,10 @@ export async function getOpenDataDragonPrState(input: {
   repoSlug: string;
   latestVersion: string;
   token: string;
-}): Promise<{
-  prUrl: string | undefined;
-  state: PrRevisionState | undefined;
-}> {
+}): Promise<
+  | { prUrl: string; state: PrRevisionState }
+  | { prUrl: undefined; state: undefined }
+> {
   const prUrl = await findOpenDataDragonPrUrl(
     input.repoSlug,
     input.latestVersion,
@@ -255,6 +256,12 @@ export type CreateGeneratedPrDeps = {
 };
 
 export async function ensureGeneratedPrAutoMerge(input: {
+  producer?:
+    | "data-dragon"
+    | "scout-lane-priors"
+    | "scout-champion-meta"
+    | "scout-tips";
+  headSha?: string | undefined;
   repoSlug: string;
   prUrl: string;
   token: string;
@@ -262,6 +269,16 @@ export async function ensureGeneratedPrAutoMerge(input: {
   onFailure?: (error: unknown) => void;
 }): Promise<boolean> {
   try {
+    if (
+      input.repoSlug === "shepherdjerred/monorepo" &&
+      (await submitProducer({
+        producer: input.producer ?? "data-dragon",
+        pr: input.prUrl,
+        githubToken: input.token,
+        headSha: input.headSha,
+      }))
+    )
+      return true;
     await (input.run ?? runCommand)(
       [
         "gh",

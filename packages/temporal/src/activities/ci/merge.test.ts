@@ -1,0 +1,266 @@
+import { expect, test, vi } from "vitest";
+import { fixtureMergeRelease } from "@shepherdjerred/ops-model/merge-release.testing.ts";
+import type {
+  MergeWork,
+  MergeResult,
+} from "@shepherdjerred/ops-model/merge.ts";
+import { claimAndRunMergeImpl, recordMergeResultImpl } from "./merge.ts";
+
+const signal = new AbortController().signal;
+const env = {
+  OPS_HUB_URL: "https://hub.invalid",
+  MERGE_WORKER_TOKEN: "fixture-worker",
+  MERGE_WOODPECKER_TOKEN: "fixture-ci",
+  MERGE_GITHUB_APP_ID: "123",
+  MERGE_GITHUB_APP_INSTALLATION_ID: "456",
+  MERGE_GITHUB_APP_PRIVATE_KEY: "fixture-key",
+  GH_TOKEN: "unrelated",
+};
+const batch = {
+  id: "MB-1",
+  attempt: 1,
+  revision: 3,
+  mode: "single",
+  members: [{ pr: 12, headSha: "b".repeat(40) }],
+  prepared: {
+    baseSha: "a".repeat(40),
+    treeSha: "c".repeat(40),
+    stackNumber: null,
+  },
+  githubRequestId: null,
+} as const;
+const requestId = crypto.randomUUID();
+const resultId = crypto.randomUUID();
+function fixture(kind: MergeWork["kind"]) {
+  const request = vi.fn(async (_url: string, _init: RequestInit) =>
+    Response.json({ work: { ...batch, kind } }),
+  );
+  const mint = vi.fn(async () => ({
+    token: "fixture-installation",
+    expiresAt: new Date(),
+  }));
+  const execute = vi.fn(async () => ({
+    kind: "pending" as const,
+    reason: "Waiting for CI",
+  }));
+  const release = fixtureMergeRelease();
+  return {
+    signal,
+    env,
+    request,
+    mint,
+    execute,
+    release,
+    resolveSlug: vi.fn(async () => "merger"),
+    verifyPolicy: vi.fn(async () => true),
+  };
+}
+
+test("unprovisioned workers never claim a lease or borrow ambient credentials", async () => {
+  const deps = fixture("dispatch");
+  expect(
+    await claimAndRunMergeImpl(requestId, resultId, {
+      ...deps,
+      release: { stage: "prepared" },
+    }),
+  ).toBeNull();
+  await expect(
+    claimAndRunMergeImpl(requestId, resultId, {
+      ...deps,
+      env: { GH_TOKEN: "ambient" },
+    }),
+  ).rejects.toThrow("Incomplete");
+  await expect(
+    claimAndRunMergeImpl(requestId, resultId, {
+      ...deps,
+      env: { MERGE_WORKER_TOKEN: "incomplete" },
+    }),
+  ).rejects.toThrow("Incomplete");
+  expect(deps.request).not.toHaveBeenCalled();
+  expect(deps.mint).not.toHaveBeenCalled();
+});
+
+test.each(["prepare", "reconcile"] as const)(
+  "scopes %s to read access and binds the result to one claim",
+  async (kind) => {
+    const deps = fixture(kind);
+    const result = await claimAndRunMergeImpl(requestId, resultId, deps);
+    expect(deps.request).toHaveBeenCalledWith(
+      "https://hub.invalid/api/merge/internal/v1/claim",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ requestId }),
+        headers: expect.objectContaining({
+          Authorization: "Bearer fixture-worker",
+        }),
+      }),
+    );
+    expect(deps.mint).toHaveBeenCalledWith(
+      expect.objectContaining({
+        repositories: ["monorepo"],
+        permissions: expect.objectContaining({
+          contents: "read",
+          pull_requests: "read",
+        }),
+      }),
+    );
+    expect(deps.execute).toHaveBeenCalledWith(
+      { ...batch, kind },
+      {
+        MERGE_GH_TOKEN: "fixture-installation",
+        ...(kind === "reconcile"
+          ? {}
+          : { MERGE_WOODPECKER_TOKEN: "fixture-ci" }),
+      },
+      expect.any(AbortSignal),
+    );
+    expect(result).toMatchObject({
+      id: batch.id,
+      attempt: 1,
+      revision: 3,
+      requestId: resultId,
+      outcome: { kind: "pending" },
+    });
+  },
+);
+
+test.each([
+  [crypto.randomUUID(), "write"],
+  ["invalid-receipt", "read"],
+] as const)(
+  "reconciles %s with only the required installation grants",
+  async (githubRequestId, contents) => {
+    const deps = fixture("reconcile");
+    const work = { ...batch, kind: "reconcile", githubRequestId };
+    deps.request.mockResolvedValueOnce(Response.json({ work }));
+    await claimAndRunMergeImpl(requestId, resultId, deps);
+    expect(deps.mint).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        repositories: ["monorepo"],
+        permissions: { contents, pull_requests: "read" },
+      }),
+    );
+    expect(deps.execute).toHaveBeenCalledExactlyOnceWith(
+      work,
+      { MERGE_GH_TOKEN: "fixture-installation" },
+      expect.any(AbortSignal),
+    );
+    expect(deps.verifyPolicy).not.toHaveBeenCalled();
+  },
+);
+
+test("a renamed or wrong App is stopped before minting a dispatch credential", async () => {
+  const deps = fixture("dispatch");
+  deps.resolveSlug.mockResolvedValue("other");
+  const result = await claimAndRunMergeImpl(requestId, resultId, deps);
+  expect(result?.outcome.kind).toBe("needs-action");
+  expect(deps.mint).not.toHaveBeenCalled();
+  expect(deps.execute).not.toHaveBeenCalled();
+});
+
+test("dispatch refuses policy drift or a mismatched numeric App ID", async () => {
+  const deps = fixture("dispatch");
+  deps.verifyPolicy.mockResolvedValue(false);
+  const first = await claimAndRunMergeImpl(requestId, resultId, deps);
+  expect(first?.outcome.kind).toBe("needs-action");
+  deps.verifyPolicy.mockResolvedValue(true);
+  const second = await claimAndRunMergeImpl(requestId, resultId, {
+    ...deps,
+    env: { ...env, MERGE_GITHUB_APP_ID: "999" },
+  });
+  expect(second?.outcome.kind).toBe("needs-action");
+  expect(deps.execute).not.toHaveBeenCalled();
+});
+
+test("pre-dispatch token failures do not reserve the writer for an unattempted write", async () => {
+  const deps = fixture("dispatch");
+  deps.mint.mockRejectedValue(new Error("sensitive"));
+  const result = await claimAndRunMergeImpl(requestId, resultId, deps);
+  expect(result?.outcome.kind).toBe("pending");
+  expect(JSON.stringify(result)).not.toContain("sensitive");
+  expect(deps.execute).not.toHaveBeenCalled();
+});
+
+test("a lost dispatch response yields only an ambiguous receipt", async () => {
+  const deps = fixture("dispatch");
+  deps.execute.mockRejectedValue(new Error("untrusted output"));
+  const result = await claimAndRunMergeImpl(requestId, resultId, deps);
+  expect(result?.outcome.kind).toBe("unknown");
+  expect(JSON.stringify(result)).not.toContain("untrusted output");
+  expect(deps.execute).toHaveBeenCalledTimes(1);
+  expect(deps.request).toHaveBeenCalledTimes(1);
+});
+
+test("GitHub landing releases waiters before CI, and proof claims never mint or dispatch", async () => {
+  const deps = fixture("dispatch");
+  const commits = ["a".repeat(40)];
+  const first = await claimAndRunMergeImpl(requestId, resultId, {
+    ...deps,
+    execute: async () => ({ kind: "merged", commits }),
+  });
+  expect(first?.outcome).toMatchObject({ kind: "landed", commits });
+  const next = fixture("reconcile");
+  next.request
+    .mockResolvedValueOnce(
+      Response.json({
+        work: {
+          ...batch,
+          kind: "reconcile",
+          landedCommits: commits,
+          landedAt: new Date().toISOString(),
+        },
+      }),
+    )
+    .mockResolvedValueOnce(Response.json([]));
+  const result = await claimAndRunMergeImpl(requestId, resultId, next);
+  expect(result?.outcome).toMatchObject({
+    kind: "landed",
+    mainPipeline: { status: "pending" },
+  });
+  expect(next.execute).not.toHaveBeenCalled();
+  expect(next.mint).not.toHaveBeenCalled();
+  expect(next.request).toHaveBeenLastCalledWith(
+    expect.stringContaining(
+      "https://woodpecker.sjer.red/api/repos/1/pipelines?",
+    ),
+    expect.objectContaining({
+      headers: expect.objectContaining({ authorization: "Bearer fixture-ci" }),
+    }),
+  );
+});
+
+test("posts the frozen result idempotently and fails closed on Hub denial", async () => {
+  const result: MergeResult = {
+    requestId: resultId,
+    id: batch.id,
+    attempt: 1,
+    revision: 3,
+    outcome: { kind: "submitted", githubRequestId: "receipt" },
+  };
+  const request = vi.fn(async () =>
+    Response.json({
+      ...batch,
+      state: "reconciling",
+      needsAction: false,
+      terminal: false,
+      reason: null,
+      commits: [],
+      queuePosition: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }),
+  );
+  expect(await recordMergeResultImpl(result, { env, signal, request })).toEqual(
+    { id: batch.id, state: "reconciling" },
+  );
+  expect(request).toHaveBeenCalledWith(
+    "https://hub.invalid/api/merge/internal/v1/result",
+    expect.objectContaining({
+      body: JSON.stringify(result),
+    }),
+  );
+  request.mockResolvedValue(new Response(null, { status: 403 }));
+  await expect(
+    recordMergeResultImpl(result, { env, signal, request }),
+  ).rejects.toMatchObject({ nonRetryable: true });
+});

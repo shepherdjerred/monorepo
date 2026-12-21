@@ -1,4 +1,5 @@
 import type { CiImages } from "#src/images.ts";
+import { mergeProducerGrants } from "#src/pipeline/merge/producer.ts";
 import { MEDIA_BROWSER_WORKFLOW } from "#src/pipeline/lanes/playwright.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { VERIFY_TIER } from "#src/pipeline/tiers.ts";
@@ -266,6 +267,7 @@ export function siteSteps(images: CiImages): CiStep[] {
       secrets: [
         GITHUB_DOWNLOAD,
         grant("ci-npm-credentials", "NPM_TOKEN"),
+        ...mergeProducerGrants("cooklang-release"),
         grant("ci-github-credentials", "GITHUB_APP_ID"),
         grant("ci-github-credentials", "GITHUB_APP_INSTALLATION_ID"),
         grant("ci-github-credentials", "GITHUB_APP_PRIVATE_KEY"),

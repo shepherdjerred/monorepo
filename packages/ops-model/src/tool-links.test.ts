@@ -232,6 +232,7 @@ describe("PLATFORM_SURFACES", () => {
 
     expect(PLATFORM_SURFACES.hubModules.map((module) => module.id)).toEqual([
       "core",
+      "merge",
       "incidents",
       "traces",
       "agents",

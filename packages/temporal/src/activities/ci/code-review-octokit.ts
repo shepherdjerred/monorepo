@@ -1,4 +1,5 @@
 import { Octokit } from "octokit";
+import { pullRequestTarget } from "#lib/pull-request-target.ts";
 import type {
   CodeReviewCommitStatusState,
   PullRequestMetadata,
@@ -21,7 +22,7 @@ export async function defaultGetPullRequest(
   return {
     state: data.state === "open" ? "open" : "closed",
     draft: data.draft === true,
-    baseRef: data.base.ref,
+    baseRef: pullRequestTarget(data),
     headSha: data.head.sha,
     author: {
       login: data.user.login,

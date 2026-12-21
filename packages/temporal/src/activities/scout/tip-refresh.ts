@@ -179,6 +179,7 @@ export const scoutTipRefreshActivities = {
         `Validated generated tips and passed formatting preflight. Ran ${String(summary.modelCalls)} model calls for $${summary.spentUsd.toFixed(4)} against the approved $${config.maxCostUsd.toFixed(2)} cap.`,
       ].join("\n");
       const published = await publishGeneratedRefresh({
+        producer: "scout-tips",
         repoDir,
         githubToken,
         gitEnv,

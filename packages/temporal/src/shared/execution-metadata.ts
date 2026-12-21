@@ -36,6 +36,7 @@ const EXECUTION_DOMAINS_BY_TASK_QUEUE: Readonly<
   [TASK_QUEUES.STORM_FORUM_BETA]: "infra",
   [TASK_QUEUES.STORM_FORUM_PROD]: "infra",
   [TASK_QUEUES.REPO_AUTOMATION]: "repo",
+  [TASK_QUEUES.MERGE]: "repo",
   [TASK_QUEUES.RENOVATE_PROPOSAL]: "repo",
   [TASK_QUEUES.RENOVATE_VERIFICATION]: "repo",
   [TASK_QUEUES.CODE_REVIEW]: "repo",
@@ -141,6 +142,8 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   maintainStormForumWorkflow: "infra",
   stormSeasonalCalendar: "infra",
 
+  // TASK_QUEUES.MERGE
+  runMergeTick: "repo",
   // TASK_QUEUES.REPO_AUTOMATION
   runGitBackupWorkflow: "repo",
   runLlmCatalogRefresh: "repo",

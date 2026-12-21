@@ -118,9 +118,11 @@ export class CiObserver {
     number: number,
     signal?: AbortSignal,
     force = false,
+    protectedBranch?: string,
   ): Promise<Snapshot> {
     const read = this.#github?.number === number ? this.#github : null;
-    if (force) return this.#readAll(number, signal, "forced");
+    if (force || protectedBranch !== undefined)
+      return this.#readAll(number, signal, "forced", protectedBranch);
     if (read === null) return this.#readAll(number, signal, "periodic");
     const due = await this.#githubDue(read);
     if (due !== null) return this.#readAll(number, signal, due);
@@ -167,6 +169,7 @@ export class CiObserver {
     number: number,
     signal: AbortSignal | undefined,
     mode: ReadMode,
+    protectedBranch?: string,
   ): Promise<Snapshot> {
     const force = mode === "forced";
     this.#newCommit = false;
@@ -174,7 +177,9 @@ export class CiObserver {
     const maxAge = mode === "periodic" ? this.timing.sharedMaxAgeMs : 0;
     const pr = await this.github.pr(number, signal, maxAge);
     const [rules, main, pipeline, checks, reviews] = await Promise.all([
-      this.rules(pr.base.ref, signal, force),
+      // A registered stack's diff parent is still pr.base. Apply the protected
+      // trunk rules even when an intermediate branch has no protection.
+      this.rules(protectedBranch ?? pr.base.ref, signal, force),
       this.main(signal, force),
       getWoodpeckerPipelineForCommit(
         pr.head.sha,
@@ -206,7 +211,7 @@ export class CiObserver {
       readAt: this.github.now(),
       pipelineKey: pipelineKey(pipeline),
     };
-    this.#github = read;
+    this.#github = protectedBranch === undefined ? read : null;
     return this.#compose(read, pipeline, main, mode);
   }
 

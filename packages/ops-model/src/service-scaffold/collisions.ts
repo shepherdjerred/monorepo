@@ -74,6 +74,7 @@ export const KNOWN_HUB_MODULES: readonly string[] = [
   "brim",
   "experiments",
   "incidents",
+  "merge",
   "security",
   "traces",
 ];

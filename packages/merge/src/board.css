@@ -1,0 +1,468 @@
+@layer ui.app {
+  #mq-board {
+    container: merge-board / inline-size;
+    --mb-rule: 1px solid var(--ui-line);
+    --mb-gutter: var(--ui-gutter);
+    overflow-wrap: anywhere;
+  }
+  #mq-board :is(h2, h3, p, ol) {
+    margin: 0;
+    padding: 0;
+  }
+  #mq-board :is(h2, h3, strong, b) {
+    font-weight: var(--ui-weight-strong);
+  }
+  #mq-board h2 {
+    font-size: var(--ui-text-lg);
+    color: var(--ui-ink);
+  }
+  #mq-board code {
+    font-size: var(--ui-text-xs);
+    font-family: var(--ui-font-mono);
+    color: var(--ui-muted);
+    font-weight: var(--ui-weight-regular);
+  }
+  :where(#mq-board) svg {
+    flex: none;
+    display: block;
+  }
+  #mq-board ol {
+    list-style: none;
+  }
+  :where(#mq-board) :is(button, a) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+    text-decoration: none;
+    min-block-size: var(--ui-hit);
+  }
+  #mq-board button {
+    background: transparent;
+    border: 0;
+    padding: 0;
+  }
+  #mq-board a:hover,
+  .mq-board-card footer button:hover {
+    text-decoration: underline;
+  }
+  .mq-board-heading,
+  .mq-flow-info,
+  .mq-flow-info span,
+  .mq-flow-source,
+  .mq-board-meta,
+  .mq-board-card header,
+  .mq-board-note,
+  .mq-board-card footer {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .mq-flow {
+    padding: 16px var(--mb-gutter) 20px;
+  }
+  .mq-flow,
+  .mq-board-select {
+    scroll-margin-block-start: calc(var(--ui-topbar) + var(--ui-space-1));
+  }
+  .mq-flow:focus-visible {
+    outline-offset: -3px;
+  }
+  .mq-flow-info {
+    min-block-size: var(--ui-hit);
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-block-end: 12px;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+  .mq-flow-info b {
+    font-family: var(--ui-font-mono);
+    color: var(--ui-ink);
+    border-inline-start: var(--mb-rule);
+    padding-inline-start: 12px;
+  }
+  .mq-flow-info a {
+    margin-inline-start: auto;
+  }
+  .mq-flow-graph {
+    --inputs: 178px;
+    --pad: 20px;
+    position: relative;
+    padding-inline: var(--pad);
+    display: grid;
+    grid-template-columns: var(--inputs) minmax(0, 1fr);
+    align-items: center;
+    min-block-size: 164px;
+    background:
+      radial-gradient(var(--ui-line) 0.8px, transparent 0.9px) 0 0 / 13px 13px,
+      var(--ui-head);
+    border: var(--mb-rule);
+    border-radius: var(--ui-radius-lg);
+  }
+  .mq-flow-inputs {
+    display: grid;
+    gap: 11px;
+    color: var(--ui-muted);
+  }
+  .mq-flow-wires {
+    position: absolute;
+    inset-inline-start: calc(var(--pad) + var(--inputs));
+    inset-block-start: calc(50% - 76px);
+    block-size: 152px;
+    inline-size: calc((100% - 2 * var(--pad) - var(--inputs)) / 8);
+    color: var(--ui-btn-edge);
+  }
+  .mq-flow-inputs[data-phase="done"]
+    :is(.mq-flow-wires, .mq-flow-source svg:last-child) {
+    color: var(--ui-accent);
+  }
+  .mq-flow-source {
+    block-size: 32px;
+    position: relative;
+    background: var(--ui-panel);
+    border: var(--mb-rule);
+    border-radius: var(--ui-radius-md);
+    padding-inline: 10px;
+    font-size: var(--ui-text-sm);
+  }
+  .mq-flow-source b {
+    color: var(--ui-ink-2);
+  }
+  .mq-flow-source svg:last-child {
+    margin-inline-start: auto;
+  }
+  .mq-flow-stages {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .mq-flow-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    gap: 7px;
+    grid-template-rows: 42px 34px 42px;
+    color: var(--ui-muted);
+    text-align: center;
+    font-weight: var(--ui-weight-strong);
+  }
+  .mq-flow-stage > span:first-child {
+    align-self: end;
+  }
+  .mq-flow-stage small,
+  #mq-board .mq-flow-stage a {
+    align-self: start;
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-regular);
+    line-height: 17px;
+  }
+  #mq-board .mq-flow-stage a {
+    font-weight: var(--ui-weight-medium);
+    align-items: flex-start;
+  }
+  .mq-flow-stage a svg {
+    margin-block-start: 2px;
+  }
+  .mq-flow-stage + li::before {
+    content: "";
+    position: absolute;
+    inline-size: 100%;
+    inset-inline-end: 50%;
+    inset-block-start: 50%;
+    border-block-start: 2px dashed var(--ui-btn-edge);
+  }
+  .mq-flow-stage[data-phase="done"] + li::before {
+    border-block-start: 2px solid var(--ui-accent);
+  }
+  .mq-flow-dot {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    inline-size: 32px;
+    block-size: 32px;
+    border-radius: var(--ui-radius-round);
+    background: var(--ui-panel);
+    border: 1px solid var(--ui-btn-edge);
+    box-shadow: 0 0 0 5px var(--ui-head);
+  }
+  .mq-flow-stage[data-phase="done"] {
+    color: var(--ui-ink);
+  }
+  .mq-flow-stage[data-phase="done"] a {
+    color: var(--ui-accent);
+  }
+  .mq-flow-stage[data-phase="done"] .mq-flow-dot {
+    color: var(--ui-on-accent);
+    background: var(--ui-accent);
+    border-color: var(--ui-accent);
+  }
+  .mq-flow-stage[data-phase="active"] {
+    color: var(--ui-sev-info-text);
+  }
+  .mq-flow-stage[data-phase="active"] .mq-flow-dot {
+    color: var(--ui-panel);
+    background: var(--ui-sev-info);
+    border-color: var(--ui-sev-info);
+    box-shadow: 0 0 0 6px var(--ui-sev-info-soft);
+  }
+  .mq-flow-stage[data-phase="attention"],
+  #mq-board [data-problem="true"],
+  #mq-board .mq-board-prs [data-problem="true"] a {
+    color: var(--ui-sev-error-text);
+  }
+  .mq-flow-stage[data-phase="attention"] .mq-flow-dot {
+    background: var(--ui-sev-error-soft);
+    border-color: var(--ui-sev-error);
+  }
+  .mq-board-lanes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-block-start: var(--mb-rule);
+    background: var(--ui-head);
+    min-block-size: calc(100dvh - 370px);
+  }
+  .mq-board-lane {
+    padding: 0 12px 18px;
+    --lane-tone: var(--ui-muted);
+    --lane-bg: var(--ui-track);
+  }
+  .mq-board-lane + .mq-board-lane {
+    border-inline-start: var(--mb-rule);
+  }
+  .mq-board-lane[data-lane="attention"] {
+    --lane-tone: var(--ui-sev-error-text);
+    --lane-bg: var(--ui-sev-error-soft);
+  }
+  .mq-board-lane[data-lane="landing"] {
+    --lane-tone: var(--ui-sev-info-text);
+    --lane-bg: var(--ui-sev-info-soft);
+  }
+  .mq-board-lane[data-lane="finished"] {
+    --lane-tone: var(--ui-accent);
+    --lane-bg: var(--ui-sev-ok-soft);
+  }
+  .mq-board-heading {
+    color: var(--lane-tone);
+    padding-inline: 2px;
+    min-block-size: 48px;
+  }
+  .mq-board-heading span {
+    font-size: var(--ui-text-xs);
+    background: var(--lane-bg);
+    border-radius: var(--ui-radius-sm);
+    padding: 1px 6px;
+    font-weight: var(--ui-weight-strong);
+  }
+  .mq-board-card {
+    padding: 12px 14px 0;
+    position: relative;
+    background: var(--ui-panel);
+    border: var(--mb-rule);
+    border-radius: 8px;
+    min-inline-size: 0;
+  }
+  .mq-board-card + .mq-board-card {
+    margin-block-start: 12px;
+  }
+  .mq-board-card[data-closed="true"] {
+    --lane-tone: var(--ui-muted);
+  }
+  .mq-board-card:hover {
+    border-color: var(--ui-btn-edge);
+  }
+  .mq-board-card[data-selected="true"] {
+    border-color: var(--ui-sev-info);
+    box-shadow: 0 0 0 2px var(--ui-sev-info-soft);
+  }
+  .mq-board-card header {
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  #mq-board h3 {
+    font-size: var(--ui-text-xl);
+    letter-spacing: -0.015em;
+    color: var(--ui-ink);
+  }
+  .mq-board-select::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    border-radius: 8px;
+  }
+  .mq-board-select:focus-visible::after {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 2px;
+  }
+  .mq-board-card small,
+  .mq-board-meta {
+    font-size: var(--ui-text-sm);
+    color: var(--ui-muted);
+  }
+  .mq-board-card footer button,
+  .mq-board-card a {
+    position: relative;
+    z-index: 2;
+  }
+  #mq-board .mq-board-prs {
+    display: grid;
+    gap: 10px;
+    margin-block: 12px;
+  }
+  .mq-board-prs li {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: var(--ui-muted);
+  }
+  .mq-board-prs li > svg {
+    margin-block-start: calc((var(--ui-hit) - 14px) / 2);
+  }
+  .mq-board-prs li > span {
+    line-height: var(--ui-hit);
+  }
+  .mq-board-prs li:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 6px;
+    inset-block: calc(var(--ui-hit) / 2 + 10px) calc(0px - var(--ui-hit) / 2);
+    inline-size: 1px;
+    background: var(--ui-line);
+  }
+  #mq-board .mq-board-prs a {
+    color: var(--ui-sev-info-text);
+    font-size: var(--ui-text-sm);
+    flex-wrap: wrap;
+    column-gap: 7px;
+  }
+  .mq-board-prs a svg {
+    color: var(--ui-muted);
+  }
+  .mq-board-prs p,
+  .mq-board-problem p,
+  .mq-board-note span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: clip;
+    overflow-wrap: anywhere;
+    line-height: 1.42;
+    color: var(--ui-ink-2);
+  }
+  .mq-board-prs div {
+    min-inline-size: 0;
+  }
+  .mq-board-note,
+  .mq-board-problem {
+    font-size: var(--ui-text-sm);
+    color: var(--lane-tone);
+    margin-block: 12px;
+  }
+  .mq-board-note {
+    font-weight: var(--ui-weight-medium);
+  }
+  .mq-board-note span {
+    color: inherit;
+  }
+  .mq-board-problem {
+    background: var(--lane-bg);
+    border-radius: var(--ui-radius-sm);
+    padding: 10px;
+  }
+  #mq-board .mq-board-problem p {
+    margin-block-start: 3px;
+    -webkit-line-clamp: 3;
+  }
+  .mq-board-card footer {
+    border-block-start: 1px solid var(--ui-line-soft);
+    padding-block: 7px;
+    color: var(--ui-ink-2);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-medium);
+    flex-wrap: wrap;
+  }
+  .mq-board-card footer button {
+    margin-inline-start: auto;
+  }
+  @container merge-board (inline-size < 975px) {
+    .mq-board-lanes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .mq-board-lane:nth-child(n + 3) {
+      border-block-start: var(--mb-rule);
+    }
+    .mq-board-lane:nth-child(odd) {
+      border-inline-start: 0;
+    }
+  }
+  @container merge-board (inline-size < 760px) {
+    .mq-flow-graph {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 9px;
+      padding: 10px 4px;
+      min-block-size: auto;
+    }
+    .mq-flow-inputs {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .mq-flow-wires,
+    .mq-flow-source code,
+    .mq-flow-source svg:last-child {
+      display: none;
+    }
+    .mq-flow-source {
+      padding-inline: 7px;
+      block-size: 26px;
+      gap: 4px;
+    }
+    .mq-flow-stage {
+      font-size: var(--ui-text-sm);
+      padding-inline: 3px;
+      gap: 4px;
+    }
+    .mq-flow-stage small,
+    #mq-board .mq-flow-stage a {
+      font-size: var(--ui-text-xs);
+    }
+    .mq-flow-info a {
+      margin-inline-start: 0;
+    }
+    .mq-flow-info {
+      gap: 4px 9px;
+      margin-block-end: 8px;
+    }
+    .mq-flow {
+      padding: 12px;
+    }
+  }
+  @container merge-board (inline-size < 520px) {
+    .mq-board-lanes {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .mq-board-lane + .mq-board-lane {
+      border-block-start: var(--mb-rule);
+      border-inline-start: 0;
+    }
+    .mq-flow-stage a svg {
+      display: none;
+    }
+    .mq-flow-stage {
+      font-size: var(--ui-text-xs);
+      grid-template-rows: 34px 34px 34px;
+    }
+    .mq-flow-dot {
+      inline-size: 28px;
+      block-size: 28px;
+    }
+    .mq-flow-source {
+      font-size: var(--ui-text-xs);
+    }
+  }
+}

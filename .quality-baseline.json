@@ -470,6 +470,7 @@
       "allowlist path storybook-static/": "the Storybook build (gitignored) is written while the parallel scan runs, and its vendor JS trips generic-api-key",
       "allowlist regex ^160509172704739328$": "The Storm owner's public Discord user snowflake, the recipient of ticket DMs",
       "allowlist regex ^456226577798135808$": "Discord's public Deleted User placeholder account ID",
+      "allowlist regex ^7uhnbkvtk7kexnzmci4da4uke4$": "public 1Password item reference for Hub Merge worker auth (merge-auth)",
       "allowlist regex ^shepherdjerred/artifacts$": "the artifacts image's Docker Hub repository; its entropy trips generic-api-key",
       "allowlist regex ^sjw_[A-Za-z0-9]+$": "public first-party browser write tokens embedded in static HTML",
       "allowlist regex ^xdstbl5gobpao35rjprlp3hzgi$": "public 1Password item reference for the Storm production release"
@@ -672,7 +673,6 @@
       "ignore architecture-fixtures/**": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore generated/**": "legacy: unreviewed",
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore playwright-report/**": "legacy: unreviewed",
       "ignore test-results/**": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ e2e/server.ts": "legacy: unreviewed",
@@ -1570,5 +1570,5 @@
       "off no-console @ *": "legacy: unreviewed"
     }
   },
-  "config-suppressions-unreviewed": 681
+  "config-suppressions-unreviewed": 680
 }

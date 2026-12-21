@@ -7,6 +7,7 @@
 import {
   createIncidentsFixtureHubServer,
   createIncidentsHubServer,
+  type IncidentsHubServer,
   type IncidentsHubServerOptions,
 } from "@shepherdjerred/incidents/hub-server";
 
@@ -14,7 +15,7 @@ import type { ServerModule } from "#server/platform/module";
 
 export function createIncidentsServerModule(
   options: IncidentsHubServerOptions,
-): ServerModule {
+): IncidentsHubServer {
   return createIncidentsHubServer(options) satisfies ServerModule;
 }
 

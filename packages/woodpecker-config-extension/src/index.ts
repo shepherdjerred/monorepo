@@ -11,6 +11,7 @@ import {
   lastSuccessfulCommit,
 } from "#src/woodpecker-api.ts";
 import { hasExactHeadApproval } from "#src/github-approval.ts";
+import { stackSelection } from "#src/github-stack.ts";
 import { cancelSupersededPr } from "#src/superseded-pr.ts";
 import { cancelSupersededMain } from "#src/supersede/superseded-main.ts";
 import { supersedeMainEnabled } from "#src/supersede/supersede-main-config.ts";
@@ -112,6 +113,7 @@ const app = createApp({
   trustedGateImage,
   publicKey,
   imageFetcher: createRawFetcher(repoSlug),
+  stackSelection: (pipeline) => stackSelection(pipeline, approvalReadToken),
   changedBase: (repoId, branch) =>
     lastSuccessfulCommit(repoId, branch, {
       baseUrl: serverUrl,

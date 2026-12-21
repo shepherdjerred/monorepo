@@ -1,0 +1,242 @@
+import { z } from "zod";
+import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
+import {
+  parseMergeOptions,
+  runMerge,
+  type MergeResult,
+} from "#commands/merge.ts";
+import { sanitizeText } from "#lib/ci/redaction.ts";
+import { MergeClient } from "#lib/merge/client.ts";
+import { submitMembers } from "#lib/git-spice/merge-stack.ts";
+import { loadToolkitConfig } from "#lib/toolkit-config.ts";
+
+const HELP = `toolkit merge <COMMAND> [--json] [--hub-url URL]
+
+  submit PR [--head SHA] [--incident INC-N]  Authorize an exact PR for landing
+  submit --stack --atomic [TOP_PR]            Authorize a registered git-spice stack (2–15 PRs)
+  status MB-N                                 Read current attempt and evidence
+  timing MB-N [--service ID [--component KEY]] Read timings and optional production deployment
+  wait MB-N [--after N] [--timeout 30m]       Wait for action after attempt N or a terminal result
+  retry MB-N [--expected-attempt N]           Pin repaired heads in the same PR order
+  retry MB-N --refresh --expected-attempt N   Restack and push only this clean local downstack
+  cancel MB-N [--expected-attempt N]          Ask Hub to cancel before dispatch
+  list [--needs-action]                       Inspect batches
+
+Use --request-id UUID on writes for idempotency. Red main requires an authorized recovery PR.
+Wait exits 0 merged, 1 needs action or cancelled, 2 usage/service error, 6 timed out.
+Waiting has no side effects. Interrupting the client leaves the batch running.`;
+
+function formatItem(item: MergeStatus): string {
+  const members = item.members
+    .map((m) => `#${String(m.pr)}@${m.headSha.slice(0, 10)}`)
+    .join(" ");
+  return [
+    `${item.id} attempt ${String(item.attempt)} ${item.state} ${members}`,
+    item.queuePosition === null
+      ? null
+      : `Queue position ${String(item.queuePosition)}`,
+    item.reason,
+    item.pipelineUrl,
+    item.mainPipeline === undefined
+      ? null
+      : `Main ${item.mainPipeline.status}, ${String(item.mainPipeline.duplicateCount)} duplicates. ${item.mainPipeline.reason}\n${item.mainPipeline.urls.join("\n")}`,
+    item.commits.length > 0 ? item.commits.join(" ") : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function milliseconds(value: number | null) {
+  return value === null ? "unavailable" : String(value) + "ms";
+}
+function safeJson(value: unknown) {
+  return JSON.stringify(value, (_key, field: unknown) =>
+    typeof field === "string" ? sanitizeText(field) : field,
+  );
+}
+function formatList(result: Extract<MergeResult, { items: MergeStatus[] }>) {
+  return (
+    (result.items.map(formatItem).join("\n") || "No batches") +
+    (result.truncated === true
+      ? "\nList truncated. Use status MB-N for older batches."
+      : "")
+  );
+}
+function formatTiming(report: Extract<MergeResult, { attempts: unknown }>) {
+  const scope = [report.service, report.component].filter(Boolean).join("/");
+  return report.attempts
+    .map((a) =>
+      [
+        `${report.id} attempt ${String(a.attempt)} ${a.state}`,
+        `queue ${String(a.queueMs)}ms`,
+        `verification ${String(a.verificationMs)}ms`,
+        `CI ${milliseconds(a.ciMs)}`,
+        `landing ${milliseconds(a.landingMs)}`,
+        `main proof ${milliseconds(a.mainProofMs)}`,
+        `deploy ${scope} ${milliseconds(a.deployMs)}`,
+        a.deployment === undefined
+          ? null
+          : `(${a.deployment.environmentId} ${a.deployment.deploymentId})`,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    )
+    .join("\n");
+}
+export function reportMerge(
+  result: MergeResult,
+  json: boolean,
+  land: boolean,
+  waiting: boolean,
+): { text: string; exit: number } {
+  if ("attempts" in result) {
+    return { text: json ? safeJson(result) : formatTiming(result), exit: 0 };
+  }
+  if ("items" in result)
+    return {
+      text: json ? safeJson(result) : formatList(result),
+      exit: 0,
+    };
+  const merged = result.state === "merged" || result.state === "landed";
+  const body = land
+    ? {
+        ...result,
+        outcome: merged ? "merged" : "failure",
+        ready: merged,
+        mergeCommitSha: merged ? result.commits.at(-1) : null,
+      }
+    : result;
+  return {
+    text: json ? safeJson(body) : formatItem(result),
+    exit: waiting && !merged ? 1 : 0,
+  };
+}
+
+async function defaultHub() {
+  const config = await loadToolkitConfig();
+  return config.value("opsDashboardUrl");
+}
+
+function showHelp(command: string | undefined, args: string[]) {
+  return (
+    command === undefined ||
+    command === "--help" ||
+    command === "-h" ||
+    args.includes("--help") ||
+    args.includes("-h")
+  );
+}
+
+function failure(error: unknown, timedOut: boolean) {
+  if (timedOut) return "Wait timed out. The batch was not cancelled.";
+  if (error instanceof z.ZodError)
+    return "Invalid Merge request or upstream response";
+  return error instanceof Error ? sanitizeText(error.message) : "Merge failed";
+}
+
+function isExecution(
+  command: string | undefined,
+  args: string[],
+  land: boolean,
+) {
+  return (
+    !land && command === "execute" && args.length === 1 && args[0] === "--json"
+  );
+}
+function failureReceipt(
+  error: unknown,
+  timedOut: boolean,
+  request: {
+    json: boolean;
+    refresh: boolean;
+    batch: string | undefined;
+    requestId: string | undefined;
+  },
+) {
+  const { json, batch, requestId } = request;
+  const message = failure(error, timedOut);
+  const resume = recoveryHint(request);
+  if (json)
+    console.log(
+      JSON.stringify({
+        outcome: timedOut ? "timeout" : "error",
+        ready: false,
+        id: batch,
+        requestId,
+        resume,
+        error: message,
+      }),
+    );
+  else console.error([message, resume].filter(Boolean).join("\n"));
+  process.exitCode = timedOut ? 6 : 2;
+}
+
+function recoveryHint(request: {
+  refresh: boolean;
+  batch: string | undefined;
+  requestId: string | undefined;
+}) {
+  const { refresh, batch, requestId } = request;
+  if (refresh && batch !== undefined) {
+    return `Inspect toolkit merge status ${batch} and toolkit git-spice log short --no-prompt. Resolve any conflicts manually. If already pushed, retry without --refresh using the same attempt${requestId === undefined ? "" : ` and --request-id ${requestId}`}.`;
+  }
+  return requestId === undefined
+    ? undefined
+    : `Repeat with --request-id ${requestId} and unchanged inputs to recover the receipt.`;
+}
+export async function handleMergeCommand(
+  command: string | undefined,
+  args: string[],
+  land = false,
+) {
+  if (showHelp(command, args)) {
+    console.log(HELP);
+    return;
+  }
+  const json = args.includes("--json");
+  const refresh = args.includes("--refresh");
+  let deadline: AbortSignal | undefined;
+  let batch: string | undefined;
+  let requestId: string | undefined;
+  try {
+    if (isExecution(command, args, land)) {
+      const { executeMergeWorker } = await import("#lib/merge/adapter.ts");
+      console.log(JSON.stringify(await executeMergeWorker()));
+      return;
+    }
+    const options = parseMergeOptions(command, args, land);
+    if (["retry", "cancel", "submit"].includes(options.command))
+      requestId = z.uuid().parse(options.requestId);
+    const base = options.hubUrl ?? (await defaultHub());
+    deadline =
+      options.timeout === undefined
+        ? undefined
+        : AbortSignal.timeout(options.timeout);
+    const result = await runMerge(options, {
+      client: new MergeClient(base),
+      members: submitMembers,
+      refresh: async (...params) => {
+        const { refreshMembers } =
+          await import("#lib/git-spice/merge-refresh.ts");
+        return refreshMembers(...params);
+      },
+      signal: deadline ?? new AbortController().signal,
+      accepted: (item) => {
+        batch = item.id;
+        console.error(
+          `Submitted ${item.id}. To resume, run toolkit merge wait ${item.id}.`,
+        );
+      },
+    });
+    const report = reportMerge(result, json, land, land || command === "wait");
+    console.log(json ? report.text : sanitizeText(report.text));
+    process.exitCode = report.exit;
+  } catch (error) {
+    failureReceipt(error, deadline?.aborted === true, {
+      json,
+      batch: refresh ? args.find((a) => /^MB-[1-9]\d*$/u.test(a)) : batch,
+      refresh,
+      requestId,
+    });
+  }
+}

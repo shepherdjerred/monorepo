@@ -4,6 +4,8 @@ import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { parse } from "yaml";
 import { createApp } from "#src/app.ts";
+import type { StackSelection } from "#src/github-stack.ts";
+import { stackReceiptName } from "@shepherdjerred/ops-model/merge-stack.ts";
 import { assertDeclaredCheckout } from "#src/checkout/declared.ts";
 import {
   DISABLED_PERFORMANCE,
@@ -26,6 +28,7 @@ const ConfigResponseSchema = z.object({
 
 /** Default-branch manual lanes and performance flags a harness may enable. */
 type HarnessLanes = {
+  readonly stack?: StackSelection;
   readonly maintenance?: boolean;
   readonly extended?: boolean;
   readonly supersedeMain?: boolean;
@@ -57,6 +60,7 @@ function harness(
   );
   const performance = lanes.performance;
   const app = createApp({
+    stackSelection: () => Promise.resolve(lanes.stack),
     deliveryPublicationEnabled: () => Promise.resolve(true),
     maintenanceEnabled: () => Promise.resolve(lanes.maintenance === true),
     extendedVerifyEnabled: () => Promise.resolve(lanes.extended === true),
@@ -130,6 +134,79 @@ async function request(
     body,
   });
 }
+
+describe("registered top PR", () => {
+  const base = "a".repeat(40);
+  const verification = {
+    base,
+    members: [
+      { pr: 3120, headSha: "b".repeat(40) },
+      { pr: 3121, headSha: fixture.pipeline.commit },
+    ],
+  };
+  const proposal = { branch: "parent", refspec: "top:parent" };
+  test("the cumulative comparison selects earlier lanes and anchors verify without enabling publication", async () => {
+    const { app } = harness(false, TEST_IMAGES.base, true, {
+      stack: {
+        credentialless: false,
+        verification,
+        paths: ["ci/ci-playwright/DIGEST", "packages/homelab/example.ts"],
+      },
+    });
+    const res = await app.request(await request(proposal));
+    expect(res.status).toBe(200);
+    const { configs } = ConfigResponseSchema.parse(await res.json());
+    const byKey = (key: string) =>
+      configs.find((item) => item.name === ".woodpecker/" + key + ".yaml")
+        ?.data;
+    for (const key of ["verify", "playwright-e2e"]) {
+      expect(byKey(key)).toContain(
+        "git merge-base --is-ancestor " + base + " " + "b".repeat(40),
+      );
+      expect(byKey(key)).toContain("export CI_CHANGED_BASE=" + base);
+      expect(byKey(key)).not.toContain("CI_COMMIT_TARGET_BRANCH");
+    }
+    expect(byKey("pr-dryrun")).toBeDefined();
+    const name = stackReceiptName(base, verification.members);
+    expect(name.length).toBeLessThanOrEqual(63);
+    expect(byKey("ci-complete")).toContain(name);
+    expect(byKey(name)).toContain("skip_clone: true");
+    expect(byKey(name)).not.toContain("ci-pool: main");
+    expect(byKey("images")).toBeUndefined();
+    expect(byKey("helm-push")).toBeUndefined();
+  });
+
+  test("uncertain cumulative paths include the PR browser exception and never select default-only releases", async () => {
+    const { app } = harness(false, TEST_IMAGES.base, true, {
+      stack: { credentialless: false, verification },
+    });
+    const res = await app.request(await request(proposal));
+    const { configs } = ConfigResponseSchema.parse(await res.json());
+    const names = configs.map((item) => item.name);
+    expect(names).toContain(".woodpecker/playwright-e2e.yaml");
+    expect(names).not.toContain(".woodpecker/helm-push.yaml");
+  });
+
+  test("drafts, unapproved ancestors and hosted heads never emit cumulative evidence", async () => {
+    for (const scenario of [
+      { input: { pr_draft: true }, credentialless: false },
+      { input: {}, credentialless: true },
+      { input: { author: "renovate[bot]" }, credentialless: false },
+    ]) {
+      const { app } = harness(false, TEST_IMAGES.base, true, {
+        stack: { credentialless: scenario.credentialless, verification },
+      });
+      const res = await app.request(
+        await request({ ...proposal, ...scenario.input }),
+      );
+      const { configs } = ConfigResponseSchema.parse(await res.json());
+      expect(configs.map((item) => item.name)).not.toContain(
+        ".woodpecker/ci-complete.yaml",
+      );
+      expect(JSON.stringify(configs)).not.toContain("stack-main-");
+    }
+  });
+});
 
 describe("signed Justin pipeline authorization", () => {
   test.each([

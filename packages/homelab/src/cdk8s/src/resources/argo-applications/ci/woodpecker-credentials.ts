@@ -53,8 +53,10 @@ export const WOODPECKER_SERVER_ITEM_ID = "covttsojandjk7fx62a3dbk7em";
  * remains only in the original item used by platform provider Jobs.
  */
 import { CI_CREDENTIAL_ITEMS } from "./ci-credential-items.ts";
+import { ciProducerResources } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/producers.ts";
 
 export function createWoodpeckerCredentialBoundaries(chart: Chart): void {
+  ciProducerResources(chart, WOODPECKER_CI_NAMESPACE);
   onePasswordSecret(
     chart,
     "woodpecker-server-credentials",

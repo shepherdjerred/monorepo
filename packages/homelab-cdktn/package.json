@@ -18,6 +18,7 @@
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
+    "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/version-catalog": "workspace:*",
     "cdktn": "0.25.2",
     "cdktn-cli": "0.25.2",

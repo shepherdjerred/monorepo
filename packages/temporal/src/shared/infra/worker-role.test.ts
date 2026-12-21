@@ -25,6 +25,7 @@ describe("Temporal worker role", () => {
     "infra",
     "maintenance",
     "repo",
+    "merge",
     "reports",
     "scout",
     "workflows",

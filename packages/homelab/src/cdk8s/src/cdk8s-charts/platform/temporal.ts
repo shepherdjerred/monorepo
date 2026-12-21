@@ -17,6 +17,7 @@ import { createTemporalUiDeployment } from "@shepherdjerred/homelab/cdk8s/src/re
 import { createTemporalNamespaceInitJob } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/namespace-init.ts";
 import { createTemporalSchemaMigrationJob } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/schema-migration.ts";
 import { RENOVATE_PROPOSAL_COMPONENT } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/renovate-proposal-worker.ts";
+import { mergeComponents } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/release.ts";
 import { SCOUT_STAGES } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/topology.ts";
 import {
   createTemporalExternalAuthSecret,
@@ -97,6 +98,25 @@ function scoutWorkflowWorkerIngress(): NetworkPolicyIngressRule {
   };
 }
 
+const grpcClientComponents = [
+  "gateway",
+  "delivery-worker",
+  "delivery-platform-worker",
+  "delivery-workflows",
+  "home-worker",
+  "reports-worker",
+  "infra-worker",
+  "repo-worker",
+  RENOVATE_PROPOSAL_COMPONENT,
+  ...mergeComponents(),
+  "streambot-worker",
+  "scout-worker",
+  "discord-archive-worker",
+  "glitter-context-worker",
+  "billing-worker",
+  "central-workflows",
+];
+
 export function createTemporalChart(app: App) {
   const chart = new Chart(app, "temporal", {
     namespace: "temporal",
@@ -168,23 +188,7 @@ export function createTemporalChart(app: App) {
                   {
                     key: "component",
                     operator: "In",
-                    values: [
-                      "gateway",
-                      "delivery-worker",
-                      "delivery-platform-worker",
-                      "delivery-workflows",
-                      "home-worker",
-                      "reports-worker",
-                      "infra-worker",
-                      "repo-worker",
-                      RENOVATE_PROPOSAL_COMPONENT,
-                      "streambot-worker",
-                      "scout-worker",
-                      "discord-archive-worker",
-                      "glitter-context-worker",
-                      "billing-worker",
-                      "central-workflows",
-                    ],
+                    values: grpcClientComponents,
                   },
                 ],
               },

@@ -12,7 +12,11 @@ import {
   shouldCreateDataDragonPr,
   type GitStatusEntry,
 } from "./data-dragon-diff.ts";
-import { jsonLog, noDiffResult } from "./data-dragon-results.ts";
+import {
+  jsonLog,
+  noDiffResult,
+  logAutoMergeFailure,
+} from "./data-dragon-results.ts";
 import {
   botCloneCacheDir,
   disarmGitHooks,
@@ -22,7 +26,7 @@ import {
   discardFormattingOnlyChanges,
   runScoutGeneratedPreflight,
 } from "#activities/scout/scout-generated-preflight.ts";
-import { recordAutoMergeFailure, recordRun } from "./data-dragon-metrics.ts";
+import { recordRun } from "./data-dragon-metrics.ts";
 import type {
   DataDragonUpdateInput,
   DataDragonUpdateMode,
@@ -48,6 +52,7 @@ import {
 
 const REPO_SLUG = "shepherdjerred/monorepo";
 const MAIN_BRANCH = "main";
+
 const DATA_DRAGON_VERSION_URL =
   "https://raw.githubusercontent.com/shepherdjerred/monorepo/main/packages/scout-for-lol/packages/data/src/data-dragon/assets/version.json";
 const DATA_DRAGON_VERSIONS_URL =
@@ -224,13 +229,8 @@ export const dataDragonActivities = {
       const tokenResult = await createGitHubAppInstallationToken();
       const githubToken = tokenResult.token;
 
-      // Retry-safe dedup guard (#1827/#1856). Temporal retries the *activity*,
-      // not the workflow, so this must live here — not in the workflow — to
-      // cover the case where a prior attempt ran `gh pr create` then the worker
-      // died before the activity returned: the retry re-enters here, sees the
-      // open PR, and skips instead of opening a duplicate under a fresh
-      // UUID-suffixed branch. It also short-circuits a prior scheduled run's
-      // still-open PR, and does so before the expensive clone/install/refresh.
+      // An Activity retry may follow a successful PR creation. Find the
+      // bot's existing PR before spending time on a clone or install.
       const { prUrl: existingPrUrl, state: existingPrState } =
         await getOpenDataDragonPrState({
           repoSlug: REPO_SLUG,
@@ -241,24 +241,15 @@ export const dataDragonActivities = {
         existingPrState !== undefined &&
         existingPrState.mergeBaseRefOid !== existingPrState.mainRefOid;
       if (existingPrUrl !== undefined && !existingPrNeedsRefresh) {
-        // The prior attempt may have died between `gh pr create` and `gh pr
-        // merge --auto`, leaving this PR open with auto-merge never enabled.
-        // Finish the setup idempotently so the retry doesn't leave the PR
-        // stuck (and so an auto-merge failure surfaces via its own alert)
-        // before treating the dedup skip as complete.
+        // Retry any interrupted submission using the same frozen PR head.
         const autoMergeConfigured = await ensureGeneratedPrAutoMerge({
           repoSlug: REPO_SLUG,
           prUrl: existingPrUrl,
+          headSha: existingPrState.headRefOid,
           token: githubToken,
-          onFailure: (error: unknown) => {
-            recordAutoMergeFailure(input.mode);
-            jsonLog("warning", "Data Dragon PR auto-merge setup failed", {
-              ...input,
-              prUrl: existingPrUrl,
-              reason: "pr-already-open",
-              error: error instanceof Error ? error.message : String(error),
-            });
-          },
+          onFailure: logAutoMergeFailure(input, existingPrUrl, {
+            reason: "pr-already-open",
+          }),
         });
         const durationSeconds = (Date.now() - start) / 1000;
         recordRun({
@@ -477,16 +468,9 @@ export const dataDragonActivities = {
       const autoMergeConfigured = await ensureGeneratedPrAutoMerge({
         repoSlug: REPO_SLUG,
         prUrl,
+        headSha: commitHash,
         token: githubToken,
-        onFailure: (error: unknown) => {
-          recordAutoMergeFailure(input.mode);
-          jsonLog("warning", "Data Dragon PR auto-merge setup failed", {
-            ...input,
-            branch,
-            prUrl,
-            error: error instanceof Error ? error.message : String(error),
-          });
-        },
+        onFailure: logAutoMergeFailure(input, prUrl, { branch }),
       });
 
       recordRun({

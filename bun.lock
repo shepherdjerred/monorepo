@@ -106,6 +106,7 @@
         "@shepherdjerred/llm-observability": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
         "@shepherdjerred/mail": "workspace:*",
+        "@shepherdjerred/merge": "workspace:*",
         "@shepherdjerred/ops-clients": "workspace:*",
         "@shepherdjerred/ops-model": "workspace:*",
         "@shepherdjerred/security": "workspace:*",
@@ -129,6 +130,7 @@
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
+        "@shepherdjerred/test-postgres": "workspace:*",
         "@types/bun": "1.4.5",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
@@ -1479,6 +1481,7 @@
     "packages/homelab-cdktn": {
       "name": "@homelab/cdktn",
       "dependencies": {
+        "@shepherdjerred/ops-model": "workspace:*",
         "@shepherdjerred/version-catalog": "workspace:*",
         "cdktn": "0.25.2",
         "cdktn-cli": "0.25.2",
@@ -1884,6 +1887,32 @@
         "typescript": "^6.0.3",
         "vite": "^8.0.11",
         "vitest": "5.1.2",
+      },
+    },
+    "packages/merge": {
+      "name": "@shepherdjerred/merge",
+      "version": "0.1.0",
+      "dependencies": {
+        "@js-temporal/polyfill": "catalog:",
+        "@shepherdjerred/loaded": "workspace:*",
+        "@shepherdjerred/ops-model": "workspace:*",
+        "@tanstack/react-query": "catalog:",
+        "hono": "catalog:",
+        "lucide-react": "catalog:",
+        "react": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
+        "@shepherdjerred/console-ui": "workspace:*",
+        "@shepherdjerred/oxlint-config": "workspace:*",
+        "@types/bun": "1.4.5",
+        "@types/react": "catalog:",
+        "@typescript/native": "npm:typescript@7.0.2",
+        "@vitest/coverage-istanbul": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
       },
     },
     "packages/monarch": {
@@ -3436,6 +3465,7 @@
         "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/config": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
+        "@shepherdjerred/ops-model": "workspace:*",
         "@shepherdjerred/version-catalog": "workspace:*",
         "hono": "^4.12.18",
         "http-message-signatures": "^1.0.6",
@@ -5113,6 +5143,8 @@
     "@shepherdjerred/mc-harness": ["@shepherdjerred/mc-harness@workspace:packages/mc-harness"],
 
     "@shepherdjerred/media": ["@shepherdjerred/media@workspace:packages/media"],
+
+    "@shepherdjerred/merge": ["@shepherdjerred/merge@workspace:packages/merge"],
 
     "@shepherdjerred/monarch": ["@shepherdjerred/monarch@workspace:packages/monarch"],
 

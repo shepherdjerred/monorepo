@@ -1,0 +1,357 @@
+@layer ui.app {
+  .mq-list-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    text-align: start;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .mq-col-batch {
+    width: 136px;
+  }
+  .mq-col-status {
+    width: 168px;
+  }
+  .mq-col-phase {
+    width: 74px;
+  }
+  .mq-col-links {
+    width: 161px;
+  }
+  .mq-list-table :is(th, td) {
+    padding: 0;
+    text-align: start;
+  }
+  .mq-list-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .mq-list-table thead th {
+    height: 35px;
+    border-bottom: var(--mq-separator);
+    background: var(--ui-head);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-medium);
+  }
+  .mq-list-table thead th:first-child {
+    padding-inline-start: calc(var(--ui-gutter) + 23px);
+  }
+  .mq-list-table thead th:nth-child(n + 4):nth-child(-n + 6) {
+    text-align: center;
+  }
+  .mq-list-table thead th:last-child,
+  .mq-list-table .mq-list-links {
+    padding-inline-start: 18px;
+  }
+  .mq-list-table tbody {
+    --mq-surface: var(--ui-panel);
+  }
+  .mq-list-table tbody[data-expanded="true"] {
+    --mq-surface: var(--mq-tint);
+    --mq-marker: inset 3px 0 0 var(--mq-color);
+  }
+  .mq-list-table tbody[data-expanded="false"]:has(.mq-list-toggle:hover) {
+    --mq-surface: var(--ui-hover);
+  }
+  .mq-list-summary > * {
+    height: 76px;
+    vertical-align: middle;
+    border-bottom: var(--mq-separator);
+    background: var(--mq-surface);
+  }
+  .mq-list-summary > th,
+  .mq-list-detail td {
+    box-shadow: var(--mq-marker, none);
+  }
+  .mq-list-detail td {
+    border-bottom: var(--mq-separator);
+  }
+  .mq-list-summary > th {
+    position: relative;
+    font-weight: var(--ui-weight-regular);
+  }
+  .mq-list-summary th small {
+    margin-inline-start: calc(var(--ui-gutter) + 23px);
+  }
+  .mq-list-toggle::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .mq-list-toggle {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 0 6px 0 var(--ui-gutter);
+    width: 100%;
+    cursor: pointer;
+    scroll-margin: calc(var(--ui-header) + 35px);
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    font-weight: var(--ui-weight-regular);
+    background: transparent;
+  }
+  .mq-list-toggle:focus-visible::after {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: -3px;
+  }
+  .mq-list-toggle svg {
+    margin-top: 3px;
+    color: var(--ui-muted);
+    flex: none;
+  }
+  .mq-list-toggle[aria-expanded="true"] svg {
+    transform: rotate(90deg);
+  }
+  .mq-list-toggle b {
+    font-weight: var(--ui-weight-strong);
+    font-size: var(--ui-text-lg);
+  }
+  .mq-list-summary small,
+  .mq-list-meta,
+  .mq-list-links time {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    display: block;
+    margin-top: 4px;
+  }
+  .mq-list-table .mq-list-topic,
+  .mq-list-table .mq-list-status {
+    padding: 9px 14px 9px 0;
+  }
+  .mq-list-table a:hover {
+    text-decoration: underline;
+  }
+  .mq-list-title,
+  .mq-list-status small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .mq-list-title {
+    font-weight: var(--ui-weight-medium);
+    font-size: var(--ui-text-lg);
+    line-height: 1.45;
+    color: var(--ui-ink);
+    min-height: 24px;
+  }
+  .mq-list-title span {
+    color: var(--ui-accent);
+    margin-right: 5px;
+    font-weight: var(--ui-weight-strong);
+  }
+  .mq-list-meta {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .mq-list-meta svg,
+  .mq-list-status svg {
+    flex: none;
+  }
+  .mq-list-status .mq-line {
+    color: var(--mq-color);
+    font-weight: var(--ui-weight-strong);
+  }
+  .mq-list-status small {
+    margin-left: 22px;
+  }
+  .mq-list-step {
+    position: relative;
+  }
+  .mq-list-step::before {
+    content: "";
+    position: absolute;
+    height: 1px;
+    inset: 50% 0 auto;
+    background: var(--ui-btn-edge);
+  }
+  .mq-list-step:nth-child(4)::before {
+    left: 50%;
+  }
+  .mq-list-step:nth-child(6)::before {
+    right: 50%;
+  }
+  .mq-list-node {
+    display: grid;
+    place-items: center;
+    border-radius: var(--ui-radius-round);
+    width: 17px;
+    height: 17px;
+    margin: auto;
+    position: relative;
+    color: var(--ui-muted);
+    box-shadow: 0 0 0 4px var(--mq-surface);
+    background: var(--mq-surface);
+  }
+  .mq-list-node[data-step="done"] {
+    background: var(--ui-accent);
+    color: var(--ui-on-accent);
+  }
+  .mq-list-node[data-step="done"] svg {
+    width: 12px;
+    stroke-width: 3;
+  }
+  .mq-list-node[data-step="active"] {
+    color: var(--ui-sev-info-text);
+  }
+  .mq-list-node[data-step="attention"] {
+    color: var(--ui-sev-warning-text);
+  }
+  .mq-list-node:is([data-step="attention"], [data-step="active"]) svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 2.5;
+  }
+  .mq-list-node[data-step="pending"] svg {
+    width: 12px;
+  }
+  .mq-list-stage-name {
+    display: none;
+  }
+  .mq-list-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 24px;
+    font-size: var(--ui-text-md);
+    color: var(--ui-accent);
+    font-weight: var(--ui-weight-medium);
+  }
+  .mq-list-links time {
+    font-size: var(--ui-text-xs);
+    margin-top: 1px;
+  }
+  @container mq (max-width:1010px) {
+    .mq-col-batch {
+      width: 121px;
+    }
+    .mq-col-status {
+      width: 148px;
+    }
+    .mq-col-phase {
+      width: 63px;
+    }
+    .mq-col-links {
+      width: 130px;
+    }
+    .mq-list-table thead th:nth-child(n + 4) {
+      font-size: var(--ui-text-xs);
+    }
+    .mq-list-table .mq-list-links,
+    .mq-list-table thead th:last-child {
+      padding-inline-start: 6px;
+    }
+    .mq-list-table .mq-list-topic,
+    .mq-list-table .mq-list-status {
+      padding-inline-end: 8px;
+    }
+  }
+  @container mq (max-width:820px) {
+    .mq-list-table,
+    .mq-list-table tbody,
+    .mq-list-detail,
+    .mq-list-detail td {
+      display: block;
+    }
+    .mq-list-table colgroup,
+    .mq-list-table thead {
+      display: none;
+    }
+    .mq-list-summary {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas: "batch batch status" "subject subject subject" "checks merge main" "evidence evidence evidence";
+      padding: 10px var(--ui-gutter) 11px;
+      gap: 7px 0;
+      border-bottom: var(--mq-separator);
+      background: var(--mq-surface);
+      box-shadow: var(--mq-marker, none);
+    }
+    .mq-list-summary > th {
+      grid-area: batch;
+      align-self: center;
+      box-shadow: none;
+    }
+    .mq-list-summary > * {
+      height: auto;
+      border: 0;
+    }
+    .mq-list-toggle {
+      padding: 0;
+      align-items: center;
+    }
+    .mq-list-summary th small {
+      margin-inline-start: 23px;
+    }
+    .mq-list-toggle svg {
+      margin: 0;
+    }
+    .mq-list-summary small {
+      margin: 0;
+    }
+    .mq-list-table .mq-list-topic {
+      grid-area: subject;
+      padding: 0;
+    }
+    .mq-list-table .mq-list-status {
+      grid-area: status;
+      padding: 0;
+      align-self: center;
+      text-align: end;
+    }
+    .mq-list-status .mq-line {
+      justify-content: end;
+      gap: 4px;
+      font-size: var(--ui-text-sm);
+    }
+    .mq-list-status small {
+      font-size: var(--ui-text-xs);
+    }
+    .mq-list-step:nth-child(4) {
+      grid-area: checks;
+    }
+    .mq-list-step:nth-child(5) {
+      grid-area: merge;
+    }
+    .mq-list-step:nth-child(6) {
+      grid-area: main;
+    }
+    .mq-list-step::before {
+      top: 12px;
+    }
+    .mq-list-node {
+      margin: 4px auto;
+    }
+    .mq-list-stage-name {
+      display: block;
+      font-size: var(--ui-text-xs);
+      color: var(--ui-muted);
+      text-align: center;
+    }
+    .mq-list-table .mq-list-links {
+      grid-area: evidence;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 0;
+    }
+    .mq-list-links a {
+      min-height: var(--ui-hit);
+    }
+  }
+  @container mq (max-width:470px) {
+    .mq-list-summary {
+      grid-template-areas: "batch batch batch status status status" "subject subject subject subject subject subject" "checks checks merge merge main main" "evidence evidence evidence evidence evidence evidence";
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+}

@@ -22,6 +22,33 @@ const base = {
   PROMETHEUS_URL: "http://prometheus-operated.prometheus:9090",
 };
 
+test("Merge bootstrap and producer credentials are isolated", () => {
+  const MERGE_DATABASE_URL = "postgres://localhost/merge";
+  const MERGE_WORKER_TOKEN = crypto.randomUUID();
+  const enabled = { ...base, MERGE_DATABASE_URL, MERGE_WORKER_TOKEN };
+  expect(() => readConfig({ ...base, MERGE_DATABASE_URL })).toThrow(
+    /configured together/u,
+  );
+  expect(() =>
+    readConfig({ ...enabled, MERGE_WORKER_TOKEN: base.OPS_INGEST_TOKEN }),
+  ).toThrow(/dedicated/u);
+  expect(() =>
+    readConfig({ ...enabled, MERGE_CI_IMAGE_PIN_TOKEN: MERGE_WORKER_TOKEN }),
+  ).toThrow(/separate/u);
+  const producer = crypto.randomUUID();
+  expect(() =>
+    readConfig({
+      ...enabled,
+      MERGE_CI_IMAGE_PIN_TOKEN: producer,
+      MERGE_SCOUT_TIPS_TOKEN: producer,
+    }),
+  ).toThrow(/separate/u);
+  expect(
+    readConfig({ ...enabled, MERGE_CI_IMAGE_PIN_TOKEN: producer })
+      .mergeProducerTokens,
+  ).toEqual({ "ci-image-pin": producer });
+});
+
 describe("environment boundary", () => {
   test("email defaults off and supplies infrastructure defaults", () => {
     const config = readConfig(base);

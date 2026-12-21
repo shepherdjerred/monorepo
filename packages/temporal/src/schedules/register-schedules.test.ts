@@ -399,6 +399,26 @@ test("Flags inventory sync starts on the shared Workflow queue", () => {
   });
 });
 
+test("Merge requires explicit cutover and preserves the pause across worker rollouts", () => {
+  const schedule = findScheduleById("merge-tick");
+  expect(schedule).toMatchObject({
+    workflowType: "runMergeTick",
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    timing: { kind: "interval", every: "1 minute" },
+    catchupWindow: "1 minute",
+  });
+  const initial = buildScheduleState(schedule, {});
+  expect(initial).toEqual({
+    paused: true,
+    note: expect.stringContaining("explicit cutover"),
+  });
+  expect(buildScheduleState(schedule, {}, initial)).toEqual(initial);
+  expect(buildScheduleState(schedule, {}, { paused: false })).toEqual({
+    paused: false,
+  });
+});
+
 test("billed LLM cost reconciles hourly on the shared Workflow queue", () => {
   expect(findScheduleById("llm-billed-cost-hourly")).toMatchObject({
     workflowType: "runLlmBilledCostReconciliation",
@@ -698,6 +718,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runCiWorkspaceReaperWorkflow",
   "runTrackerAttachmentCleanup",
   "runHubRetentionPurge",
+  "runMergeTick",
   "runStarlightKarmaRecap",
   // Chunked sweep Activities on the infra queue; no Workflow-level sleeps.
   "runSeaweedfsLifecycleEnforcer",
