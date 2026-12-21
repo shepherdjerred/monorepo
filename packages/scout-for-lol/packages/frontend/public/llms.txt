@@ -12,7 +12,7 @@ Scout combines automated Discord notifications with a web-first management dashb
 
 ## Supported Game Modes & Queues
 
-Scout supports all major League of Legends queues and game modes across all 11 Riot platform regions (`EUW`, `EUNE`, `NA`, `KR`, `BR`, `LAS`, `LAN`, `OCE`, `JP`, `SG`, `RU`), with 60-second automatic teammate discovery, per-channel queue filtering (track Solo/Flex/Clash and exclude ARAM), weekly recaps, and built-in Riot account privacy opt-out:
+Scout supports all major League of Legends queues and game modes across all 11 Riot platform regions (`EUW`, `EUNE`, `NA`, `KR`, `BR`, `LAS`, `LAN`, `OCE`, `JP`, `SG`, `RU`), with automatic teammate discovery, per-channel queue filtering (track Solo/Flex/Clash and exclude ARAM), weekly recaps, and built-in Riot account privacy opt-out:
 
 * **Ranked Solo/Duo & Ranked Flex**: Full pre-match and post-match tracking with LP delta calculations and division promotion alerts.
 * **Arena Mode (Cherry)**: Complete 18-player (6 teams of 3) scoreboard support, placement tracking (1st through 6th), and in-game augment selection history.
@@ -44,7 +44,7 @@ Production Scout uses a focused set of slash commands, deferring detailed config
 
 ## Guides & Comparisons
 
-* [League of Legends Discord Bot](https://scout-for-lol.com/league-of-legends-discord-bot/): Overview of automatic pre-match and post-match Discord cards, 60-second teammate discovery, queue filtering (Solo/Flex/Clash, exclude ARAM), weekly recaps, and all 11 Riot regions.
+* [League of Legends Discord Bot](https://scout-for-lol.com/league-of-legends-discord-bot/): Overview of automatic pre-match and post-match Discord cards, automatic teammate discovery, queue filtering (Solo/Flex/Clash, exclude ARAM), weekly recaps, and all 11 Riot regions.
 * [Scout vs Zoe Alternative](https://scout-for-lol.com/compare/zoe-alternative/): Factual comparison for Discord servers evaluating Scout as a modern alternative to Zoe, covering automatic friend discovery, visual post-match cards, web + Discord setup, queue filters, weekly summaries, Riot privacy opt-out, and Explore AI Q&A.
 * [Getting Started](https://scout-for-lol.com/getting-started/): Step-by-step setup guide to connect Scout to your Discord server.
 

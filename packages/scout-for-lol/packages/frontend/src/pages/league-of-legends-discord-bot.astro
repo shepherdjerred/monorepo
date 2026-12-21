@@ -49,32 +49,32 @@ const faqs = [
     question:
       "How does Scout notify my Discord server when friends play League of Legends?",
     answer:
-      "Scout watches the Riot accounts you choose through Riot’s Spectator and Match APIs. When a tracked friend enters a match, Scout posts a live pre-match loading card with champions, roles, and ranks. When the game ends, Scout delivers a high-resolution post-match scoreboard card with KDA, damage, gold, CS, items, and LP changes.",
+      "Scout watches the League accounts you choose automatically. When a friend enters a match, Scout posts a pre-match card with champions, roles, and ranks. When the game ends, Scout posts a post-match scoreboard with KDA, damage, gold, CS, items, and LP changes.",
   },
   {
     question: "How fast is setup for a whole friend group?",
     answer:
-      "Most servers finish setup in about 60 seconds. Sign in with Discord, add Scout to your server, and enter one friend’s Riot ID. Scout automatically suggests teammates and duo partners from recent matches so you can add your whole squad without typing every Riot ID by hand.",
+      "Just add Scout to your server and enter one Riot ID. Scout automatically suggests the friends you play with most so you can add your whole squad in a few clicks without typing every Riot ID by hand.",
   },
   {
     question: "Can I filter queues to track Ranked or Clash and exclude ARAM?",
     answer:
-      "Yes. Each Discord channel or player subscription supports queue filters. You can track only Ranked Solo/Duo, Ranked Flex, and Clash, exclude ARAM or rotating modes, or route Ranked and ARAM recaps to separate Discord channels.",
+      "Yes. You can track only Ranked Solo/Duo, Ranked Flex, and Clash, exclude ARAM or rotating modes, or send Ranked and ARAM recaps to separate Discord channels.",
   },
   {
     question: "Which League of Legends regions does Scout support?",
     answer:
-      "Scout supports all 11 Riot platform regions out of the box: EUW, EUNE, NA, KR, BR, LAS, LAN, OCE, JP, SG, and RU. Multilingual Riot IDs — including Korean, Japanese, Cyrillic, and accented scripts — render clearly on every card.",
+      "Scout supports all 11 Riot regions out of the box: EUW, EUNE, NA, KR, BR, LAS, LAN, OCE, JP, SG, and RU — including international Riot IDs across Korean, Japanese, Cyrillic, and accented scripts.",
   },
   {
     question: "Does Scout post weekly recaps and leaderboards?",
     answer:
-      "Yes. You can schedule recurring weekly Discord reports summarizing server win rates, LP climbs, champion picks, and duo performance, or run ranked climb and date-based competitions with automatic leaderboard updates.",
+      "Yes. Turn on recurring weekly Discord recaps summarizing server win rates, climbs, and champion picks, or run ranked climb and games-played competitions with automatic leaderboard updates.",
   },
   {
     question: "Is Scout free, and can players opt out of tracking?",
     answer:
-      "Scout is free to add and run on your Discord server. Any player can also opt their Riot account out of tracking through Scout’s privacy controls.",
+      "Scout is free to add and run on your Discord server. Any player can also opt their Riot account out of tracking through Scout’s privacy settings.",
   },
 ] as const;
 
@@ -83,29 +83,29 @@ const faqSchema = buildFaqPageSchema(faqs);
 
 <Layout
   title="League of Legends Discord Bot · Automatic Match Recaps | Scout for LoL"
-  description="Automated League of Legends Discord bot for friend groups. Live pre-match and post-match cards, 60-second teammate discovery, queue filters, weekly recaps, and all 11 Riot regions."
+  description="Automated League of Legends Discord bot for friend groups. Live pre-match and post-match cards, automatic friend discovery, queue filters, weekly recaps, and all 11 Riot regions."
   jsonLd={faqSchema}
 >
   <div class="bg-scout-surface">
     <Navbar />
     <main>
       <Hero
-        title="The League of Legends Discord bot built for friend groups."
-        subtitle="Track friends’ League games automatically with live pre-match cards, high-resolution post-match Discord recaps, 60-second teammate discovery, queue filters, and weekly server summaries."
+        title="League match recaps in Discord."
+        subtitle="Automatic pre-match alerts, post-match scoreboards, queue filters, and weekly recaps for your friend group."
         imageSrc={postmatchImg}
         imageSrcSet={postmatchSrcSet}
         showGradient={true}
-        size="page"
+        size="home"
         ctaButtons={[
           {
-            text: "Get Started Free",
+            text: "Add to Discord",
             href: APP_LOGIN_URL,
             variant: "primary",
             trackingEvent: GET_STARTED_CLICK_EVENT,
             trackingLocation: "discord_bot_hero",
           },
           {
-            text: "Compare Scout vs Zoe",
+            text: "Compare with Zoe",
             href: "/compare/zoe-alternative/",
             variant: "secondary",
           },
@@ -115,33 +115,19 @@ const faqSchema = buildFaqPageSchema(faqs);
       <!-- 11-Region Support Band -->
       <section
         aria-labelledby="regions-heading"
-        class="border-y border-scout-border bg-scout-raised py-14"
+        class="border-y border-scout-border bg-scout-raised py-8"
       >
-        <div class="mx-auto max-w-7xl px-6 lg:px-8">
-          <div class="mx-auto max-w-3xl text-center">
-            <p class="text-xs font-semibold uppercase tracking-wider text-scout-brand">
-              Global Coverage
-            </p>
-            <h2
-              id="regions-heading"
-              class="mt-2 text-2xl font-semibold tracking-tight text-scout-ink sm:text-3xl"
-            >
-              First-class support for all 11 Riot regions
-            </h2>
-            <p class="mt-3 text-base text-scout-subtle">
-              Whether your Discord server plays on EUW, EUNE, KR, BR, NA, or
-              mixed regions across time zones, Scout tracks every Riot ID with
-              full multilingual font rendering.
-            </p>
-          </div>
-
-          <ul class="mx-auto mt-8 flex max-w-5xl flex-wrap items-center justify-center gap-3">
+        <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 lg:flex-row lg:px-8">
+          <p id="regions-heading" class="text-sm font-medium text-scout-ink">
+            All 11 Riot regions supported
+          </p>
+          <ul class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs font-mono text-scout-subtle">
             {riotRegions.map((region) => (
-              <li class="inline-flex items-center gap-2 rounded-full border border-scout-border bg-scout-surface px-4 py-2 text-sm">
-                <span class="font-mono font-semibold text-scout-brand">
+              <li>
+                <span class="font-semibold text-scout-brand">
                   {region.code}
-                </span>
-                <span class="text-scout-subtle">{region.label}</span>
+                </span>{" "}
+                <span class="sr-only">{region.label}</span>
               </li>
             ))}
           </ul>
@@ -165,8 +151,8 @@ const faqSchema = buildFaqPageSchema(faqs);
             />
             <FeatureCard
               icon="heroicons:user-plus"
-              title="60-Second Teammate Discovery"
-              description="Add one Riot ID and Scout automatically discovers frequent teammates and duo partners from recent match history so your whole group is tracked in seconds."
+              title="Automatic Friend Discovery"
+              description="Add one Riot ID and Scout automatically finds the friends you play with most so your whole squad is tracked in a few clicks."
             />
             <FeatureCard
               icon="heroicons:funnel"
@@ -232,12 +218,12 @@ const faqSchema = buildFaqPageSchema(faqs);
         </div>
       </section>
 
-      <!-- 60-Second Setup -->
+      <!-- Quick Setup -->
       <section aria-labelledby="setup-heading" class="py-20 sm:py-28">
         <div class="mx-auto max-w-7xl px-6 lg:px-8">
           <div class="mx-auto max-w-2xl text-center">
             <p class="text-xs font-semibold uppercase tracking-wider text-scout-brand">
-              60-Second Setup
+              Quick Setup
             </p>
             <h2
               id="setup-heading"
@@ -249,23 +235,21 @@ const faqSchema = buildFaqPageSchema(faqs);
 
           <div class="mx-auto mt-16 max-w-5xl">
             <div class="grid grid-cols-1 gap-x-8 gap-y-12 lg:grid-cols-3">
-              <ProcessStep number={1} title="Sign in & add Scout">
+              <ProcessStep number={1} title="Add Scout to Discord">
                 <p class="text-scout-subtle">
-                  Authorize with Discord and pick the server where Scout should
-                  post match notifications.
+                  Pick the server where Scout should post match recaps.
                 </p>
               </ProcessStep>
-              <ProcessStep number={2} title="Discover your squad">
+              <ProcessStep number={2} title="Find your squad automatically">
                 <p class="text-scout-subtle">
-                  Enter one Riot ID and region. Scout surfaces recent teammates
-                  so you can track the whole friend group in under a minute.
+                  Enter one Riot ID and pick the friends you want Scout to
+                  track.
                 </p>
               </ProcessStep>
-              <ProcessStep number={3} title="Set queues & weekly recaps">
+              <ProcessStep number={3} title="Tune queues & weekly recaps">
                 <p class="text-scout-subtle">
-                  Pick your Discord channels, filter queues (keep
-                  Solo/Flex/Clash, exclude ARAM), and turn on weekly summaries
-                  if you want them.
+                  Keep Ranked or Clash, skip ARAM if you want, and turn on
+                  weekly recaps in one click.
                 </p>
               </ProcessStep>
             </div>
@@ -283,7 +267,7 @@ const faqSchema = buildFaqPageSchema(faqs);
       <CTA
         variant="indigo"
         title="Bring automatic League match recaps to your Discord"
-        description="Set up pre-match alerts, post-match scoreboards, queue filters, and weekly summaries in about a minute — across all 11 Riot regions."
+        description="Set up pre-match alerts, post-match scoreboards, queue filters, and weekly summaries in a few clicks — across all 11 Riot regions."
         buttons={[
           {
             text: "Get Started",

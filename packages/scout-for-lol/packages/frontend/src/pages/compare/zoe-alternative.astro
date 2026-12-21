@@ -36,8 +36,7 @@ const comparisonRows = [
   },
   {
     feature: "Adding a friend group",
-    scout:
-      "60-second automatic teammate discovery from recent match history after entering one Riot ID.",
+    scout: "Automatic friend discovery after entering one Riot ID.",
     zoe: "Manual player registration per Discord member or Riot account.",
   },
   {
@@ -67,7 +66,7 @@ const comparisonRows = [
   {
     feature: "Riot regions & languages",
     scout:
-      "All 11 Riot regions (EUW, EUNE, NA, KR, BR, LAS, LAN, OCE, JP, SG, RU) with multilingual Riot ID rendering.",
+      "All 11 Riot regions (EUW, EUNE, NA, KR, BR, LAS, LAN, OCE, JP, SG, RU) with international Riot ID support.",
     zoe: "Broad Riot region coverage for international League servers.",
   },
   {
@@ -118,12 +117,12 @@ const faqSchema = buildFaqPageSchema(faqs);
     <Navbar />
     <main>
       <Hero
-        title="Looking for a Zoe Discord bot alternative?"
-        subtitle="Zoe helped bring League of Legends tracking to Discord. If your server wants rendered post-match scoreboard cards, a web dashboard, 60-second friend discovery, queue filters, and AI match Q&A, Scout is built for you."
+        title="A visual alternative to Zoe."
+        subtitle="Rendered post-match scoreboards, automatic friend discovery, queue filters, and a clean web dashboard — free for your server."
         imageSrc={postmatchImg}
         imageSrcSet={postmatchSrcSet}
         showGradient={true}
-        size="page"
+        size="home"
         ctaButtons={[
           {
             text: "Try Scout Free",
@@ -133,7 +132,7 @@ const faqSchema = buildFaqPageSchema(faqs);
             trackingLocation: "zoe_compare_hero",
           },
           {
-            text: "Explore all Discord bot features",
+            text: "See all features",
             href: "/league-of-legends-discord-bot/",
             variant: "secondary",
           },
@@ -283,7 +282,7 @@ const faqSchema = buildFaqPageSchema(faqs);
               id="switch-steps-heading"
               class="mt-2 text-pretty text-3xl font-semibold tracking-tight text-scout-ink sm:text-4xl"
             >
-              Test Scout alongside Zoe in under two minutes
+              Try Scout alongside Zoe with zero disruption
             </h2>
           </div>
 
@@ -322,7 +321,7 @@ const faqSchema = buildFaqPageSchema(faqs);
       <CTA
         variant="indigo"
         title="Ready to try Scout in your Discord server?"
-        description="Add Scout for free, discover your squad in 60 seconds, and see your next match recap right in Discord."
+        description="Add Scout for free, find your friends automatically, and see your next match recap right in Discord."
         buttons={[
           {
             text: "Get Started",

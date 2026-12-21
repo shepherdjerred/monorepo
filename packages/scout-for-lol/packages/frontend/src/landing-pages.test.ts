@@ -55,7 +55,7 @@ describe("SEO and AI-search landing pages", () => {
   test("league-of-legends-discord-bot page covers core positioning, all 11 Riot regions, and FAQPage JSON-LD", () => {
     expect(discordBotPage).toContain("buildFaqPageSchema(faqs)");
     expect(discordBotPage).toContain("APP_LOGIN_URL");
-    expect(discordBotPage).toContain("60-Second Teammate Discovery");
+    expect(discordBotPage).toContain("Automatic Friend Discovery");
     expect(discordBotPage).toContain("Queue Filtering");
     expect(discordBotPage).toContain("Weekly Recaps");
     for (const region of [
