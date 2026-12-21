@@ -351,6 +351,8 @@ pub(crate) fn build_subscription_turn(input: SubscriptionTurnInput<'_>) -> Captu
             workload: "subscription-cli".to_owned(),
             host: input.caller_host.to_owned(),
             session_id: input.session_id,
+            launch_id: None,
+            hc_terminal: None,
             agent_key: None,
             trace_id: Some(trace_id),
             parent_span_id,

@@ -15,6 +15,8 @@ pub struct ExtractedAuthHeaders {
     pub workload: Option<String>,
     pub host: Option<String>,
     pub session_id: Option<String>,
+    pub launch_id: Option<String>,
+    pub hc_terminal: Option<String>,
     pub agent_key: Option<String>,
 }
 
@@ -47,6 +49,8 @@ impl ExtractedAuthHeaders {
             workload: header_str(headers, "x-llm-workload"),
             host: header_str(headers, "x-llm-host"),
             session_id: header_str(headers, "x-llm-session-id"),
+            launch_id: header_str(headers, "x-llm-launch-id"),
+            hc_terminal: header_str(headers, "x-hc-terminal"),
             agent_key: header_str(headers, "x-agent-key"),
         }
     }
@@ -63,6 +67,8 @@ impl ExtractedAuthHeaders {
                 .unwrap_or_else(|| key.workload.clone()),
             host: self.host.clone().unwrap_or_else(|| "unknown".to_owned()),
             session_id: self.session_id.clone(),
+            launch_id: self.launch_id.clone(),
+            hc_terminal: self.hc_terminal.clone(),
             agent_key: self.agent_key.clone(),
             trace_id: self.trace_id.clone(),
             parent_span_id: self.parent_span_id.clone(),
@@ -249,6 +255,8 @@ mod tests {
         headers.insert("x-llm-workload", HeaderValue::from_str("scout")?);
         headers.insert("x-llm-host", HeaderValue::from_str("karpathy")?);
         headers.insert("x-llm-session-id", HeaderValue::from_str("sess-42")?);
+        headers.insert("x-llm-launch-id", HeaderValue::from_str("launch-99")?);
+        headers.insert("x-hc-terminal", HeaderValue::from_str("t16w")?);
         headers.insert("x-llm-caller", HeaderValue::from_str("storm-brain")?);
         headers.insert("x-agent-key", HeaderValue::from_str("agent-alpha")?);
 
@@ -276,6 +284,8 @@ mod tests {
         assert_eq!(extracted.workload.as_deref(), Some("scout"));
         assert_eq!(extracted.host.as_deref(), Some("karpathy"));
         assert_eq!(extracted.session_id.as_deref(), Some("sess-42"));
+        assert_eq!(extracted.launch_id.as_deref(), Some("launch-99"));
+        assert_eq!(extracted.hc_terminal.as_deref(), Some("t16w"));
         assert_eq!(extracted.agent_key.as_deref(), Some("agent-alpha"));
 
         let mut goog_headers = HeaderMap::new();

@@ -1,7 +1,11 @@
+use crate::db_usage::{
+    SessionUsageQuery, SessionUsageSummary, query_traces_mem, query_traces_pg,
+    summarize_session_usage_mem, summarize_session_usage_pg,
+};
 use crate::types::{
-    BillingMode, BudgetPeriod, BudgetPolicy, CreateVirtualKeyInput, GatewayError, GatewayStore,
-    KillSwitch, KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot,
-    QuotaWindow, SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
+    BudgetPeriod, BudgetPolicy, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitch,
+    KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot, QuotaWindow,
+    SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
     prefer_incoming_quota_plan,
 };
 use async_trait::async_trait;
@@ -9,7 +13,7 @@ use chrono::{DateTime, Utc};
 use sqlx::migrate::{Migration, MigrationSource, MigrationType, Migrator};
 use sqlx::postgres::{PgPoolOptions, PgRow};
 use sqlx::types::Json;
-use sqlx::{PgPool, Postgres, QueryBuilder, Row};
+use sqlx::{PgPool, Row};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
@@ -69,13 +73,22 @@ impl MigrationSource<'static> for EmbeddedMigrations {
         >,
     > {
         Box::pin(async move {
-            Ok(vec![Migration::new(
-                1,
-                Cow::Borrowed("init"),
-                MigrationType::Simple,
-                Cow::Borrowed(include_str!("../migrations/0001_init.sql")),
-                false,
-            )])
+            Ok(vec![
+                Migration::new(
+                    1,
+                    Cow::Borrowed("init"),
+                    MigrationType::Simple,
+                    Cow::Borrowed(include_str!("../migrations/0001_init.sql")),
+                    false,
+                ),
+                Migration::new(
+                    2,
+                    Cow::Borrowed("agent_attribution"),
+                    MigrationType::Simple,
+                    Cow::Borrowed(include_str!("../migrations/0002_agent_attribution.sql")),
+                    false,
+                ),
+            ])
         })
     }
 }
@@ -92,16 +105,6 @@ fn map_sqlx_err(context: &str, err: sqlx::Error) -> GatewayError {
         }
     }
     GatewayError::Storage(format!("{context}: {err}"))
-}
-
-fn parse_billing_mode(raw: &str) -> Result<BillingMode, GatewayError> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "api" => Ok(BillingMode::Api),
-        "subscription" => Ok(BillingMode::Subscription),
-        other => Err(GatewayError::Storage(format!(
-            "invalid billing_mode in storage: {other}"
-        ))),
-    }
 }
 
 fn u64_to_i64(val: u64) -> i64 {
@@ -235,77 +238,6 @@ fn row_to_kill_switch(row: &PgRow) -> Result<KillSwitch, GatewayError> {
         updated_at: row
             .try_get("updated_at")
             .map_err(|err| GatewayError::Storage(format!("decode updated_at: {err}")))?,
-    })
-}
-
-fn row_to_trace(row: &PgRow) -> Result<TraceArchiveRow, GatewayError> {
-    let billing_mode_raw: String = row
-        .try_get("billing_mode")
-        .map_err(|err| GatewayError::Storage(format!("decode billing_mode: {err}")))?;
-    let provider_raw: String = row
-        .try_get("provider")
-        .map_err(|err| GatewayError::Storage(format!("decode provider: {err}")))?;
-
-    Ok(TraceArchiveRow {
-        trace_id: row
-            .try_get("trace_id")
-            .map_err(|err| GatewayError::Storage(format!("decode trace_id: {err}")))?,
-        span_id: row
-            .try_get("span_id")
-            .map_err(|err| GatewayError::Storage(format!("decode span_id: {err}")))?,
-        parent_span_id: row
-            .try_get("parent_span_id")
-            .map_err(|err| GatewayError::Storage(format!("decode parent_span_id: {err}")))?,
-        billing_mode: parse_billing_mode(&billing_mode_raw)?,
-        provider: Provider::parse(&provider_raw)?,
-        model: row
-            .try_get("model")
-            .map_err(|err| GatewayError::Storage(format!("decode model: {err}")))?,
-        caller: row
-            .try_get("caller")
-            .map_err(|err| GatewayError::Storage(format!("decode caller: {err}")))?,
-        host: row
-            .try_get("host")
-            .map_err(|err| GatewayError::Storage(format!("decode host: {err}")))?,
-        session_id: row
-            .try_get("session_id")
-            .map_err(|err| GatewayError::Storage(format!("decode session_id: {err}")))?,
-        subject_kind: row
-            .try_get("subject_kind")
-            .map_err(|err| GatewayError::Storage(format!("decode subject_kind: {err}")))?,
-        subject_id: row
-            .try_get("subject_id")
-            .map_err(|err| GatewayError::Storage(format!("decode subject_id: {err}")))?,
-        archive_bucket: row
-            .try_get("archive_bucket")
-            .map_err(|err| GatewayError::Storage(format!("decode archive_bucket: {err}")))?,
-        archive_key: row
-            .try_get("archive_key")
-            .map_err(|err| GatewayError::Storage(format!("decode archive_key: {err}")))?,
-        sha256: row
-            .try_get("sha256")
-            .map_err(|err| GatewayError::Storage(format!("decode sha256: {err}")))?,
-        compressed_bytes: row
-            .try_get("compressed_bytes")
-            .map_err(|err| GatewayError::Storage(format!("decode compressed_bytes: {err}")))?,
-        uncompressed_bytes: row
-            .try_get("uncompressed_bytes")
-            .map_err(|err| GatewayError::Storage(format!("decode uncompressed_bytes: {err}")))?,
-        input_tokens: row
-            .try_get("input_tokens")
-            .map_err(|err| GatewayError::Storage(format!("decode input_tokens: {err}")))?,
-        output_tokens: row
-            .try_get("output_tokens")
-            .map_err(|err| GatewayError::Storage(format!("decode output_tokens: {err}")))?,
-        cost_usd: row
-            .try_get("cost_usd")
-            .map_err(|err| GatewayError::Storage(format!("decode cost_usd: {err}")))?,
-        status_code: row
-            .try_get("status_code")
-            .map_err(|err| GatewayError::Storage(format!("decode status_code: {err}")))?,
-        started_at: row
-            .try_get("started_at")
-            .map_err(|err| GatewayError::Storage(format!("decode started_at: {err}")))?,
     })
 }
 
@@ -483,8 +415,10 @@ impl GatewayStore for PostgresStore {
             "INSERT INTO spend_events \
              (id, virtual_key_id, caller, host, billing_mode, provider, model, \
               input_tokens, cached_input_tokens, cache_read_tokens, cache_write_tokens, \
-              output_tokens, reasoning_tokens, cost_usd, status_code, duration_ms, created_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
+              output_tokens, reasoning_tokens, cost_usd, status_code, duration_ms, created_at, \
+              launch_id, hc_terminal, agent_key, session_id, trace_id) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, \
+                     $18, $19, $20, $21, $22)",
         )
         .bind(event.id)
         .bind(event.virtual_key_id)
@@ -503,6 +437,11 @@ impl GatewayStore for PostgresStore {
         .bind(i32::from(event.status_code))
         .bind(u64_to_i64(event.duration_ms))
         .bind(event.created_at)
+        .bind(event.launch_id)
+        .bind(event.hc_terminal)
+        .bind(event.agent_key)
+        .bind(event.session_id)
+        .bind(event.trace_id)
         .execute(&self.pool)
         .await
         .map_err(|err| map_sqlx_err("record_spend", err))?;
@@ -557,6 +496,13 @@ impl GatewayStore for PostgresStore {
                 })
             })
             .collect()
+    }
+
+    async fn summarize_session_usage(
+        &self,
+        query: SessionUsageQuery,
+    ) -> Result<Vec<SessionUsageSummary>, GatewayError> {
+        summarize_session_usage_pg(&self.pool, query).await
     }
 
     async fn list_aliases(&self) -> Result<Vec<ModelAlias>, GatewayError> {
@@ -848,13 +794,16 @@ impl GatewayStore for PostgresStore {
         sqlx::query(
             "INSERT INTO trace_archive_index \
              (trace_id, span_id, parent_span_id, billing_mode, provider, model, caller, host, \
-              session_id, subject_kind, subject_id, archive_bucket, archive_key, sha256, \
-              compressed_bytes, uncompressed_bytes, input_tokens, output_tokens, cost_usd, \
-              status_code, started_at) \
+              session_id, launch_id, hc_terminal, agent_key, subject_kind, subject_id, \
+              archive_bucket, archive_key, sha256, compressed_bytes, uncompressed_bytes, \
+              input_tokens, output_tokens, cost_usd, status_code, started_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, \
-                     $17, $18, $19, $20, $21) \
+                     $17, $18, $19, $20, $21, $22, $23, $24) \
              ON CONFLICT (trace_id, span_id) DO UPDATE \
-             SET archive_bucket = EXCLUDED.archive_bucket, \
+             SET launch_id = COALESCE(EXCLUDED.launch_id, trace_archive_index.launch_id), \
+                 hc_terminal = COALESCE(EXCLUDED.hc_terminal, trace_archive_index.hc_terminal), \
+                 agent_key = COALESCE(EXCLUDED.agent_key, trace_archive_index.agent_key), \
+                 archive_bucket = EXCLUDED.archive_bucket, \
                  archive_key = EXCLUDED.archive_key, \
                  sha256 = EXCLUDED.sha256, \
                  compressed_bytes = EXCLUDED.compressed_bytes, \
@@ -873,6 +822,9 @@ impl GatewayStore for PostgresStore {
         .bind(row.caller)
         .bind(row.host)
         .bind(row.session_id)
+        .bind(row.launch_id)
+        .bind(row.hc_terminal)
+        .bind(row.agent_key)
         .bind(row.subject_kind)
         .bind(row.subject_id)
         .bind(row.archive_bucket)
@@ -893,41 +845,7 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn query_traces(&self, query: TraceQuery) -> Result<Vec<TraceArchiveRow>, GatewayError> {
-        let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new(
-            "SELECT trace_id, span_id, parent_span_id, billing_mode, provider, model, caller, \
-             host, session_id, subject_kind, subject_id, archive_bucket, archive_key, sha256, \
-             compressed_bytes, uncompressed_bytes, input_tokens, output_tokens, cost_usd, \
-             status_code, started_at FROM trace_archive_index WHERE 1=1",
-        );
-
-        if let Some(provider) = query.provider {
-            builder.push(" AND provider = ");
-            builder.push_bind(provider.as_str().to_owned());
-        }
-        if let Some(mode) = query.billing_mode {
-            builder.push(" AND billing_mode = ");
-            builder.push_bind(mode.as_str().to_owned());
-        }
-        if let Some(caller) = query.caller {
-            builder.push(" AND caller = ");
-            builder.push_bind(caller);
-        }
-        if let Some(session_id) = query.session_id {
-            builder.push(" AND session_id = ");
-            builder.push_bind(session_id);
-        }
-
-        let limit = query.limit.unwrap_or(100).clamp(1, 1000);
-        builder.push(" ORDER BY started_at DESC LIMIT ");
-        builder.push_bind(limit);
-
-        let rows = builder
-            .build()
-            .fetch_all(&self.pool)
-            .await
-            .map_err(|err| map_sqlx_err("query_traces", err))?;
-
-        rows.iter().map(row_to_trace).collect()
+        query_traces_pg(&self.pool, query).await
     }
 }
 
@@ -1135,6 +1053,14 @@ impl GatewayStore for MemoryStore {
         Ok(rows)
     }
 
+    async fn summarize_session_usage(
+        &self,
+        query: SessionUsageQuery,
+    ) -> Result<Vec<SessionUsageSummary>, GatewayError> {
+        let guard = self.state.read().await;
+        Ok(summarize_session_usage_mem(&guard.spend_events, query))
+    }
+
     async fn list_aliases(&self) -> Result<Vec<ModelAlias>, GatewayError> {
         let guard = self.state.read().await;
         let mut items: Vec<ModelAlias> = guard.aliases.values().cloned().collect();
@@ -1273,31 +1199,14 @@ impl GatewayStore for MemoryStore {
 
     async fn query_traces(&self, query: TraceQuery) -> Result<Vec<TraceArchiveRow>, GatewayError> {
         let guard = self.state.read().await;
-        let mut items: Vec<TraceArchiveRow> = guard
-            .traces
-            .values()
-            .filter(|t| query.provider.is_none_or(|p| t.provider == p))
-            .filter(|t| query.billing_mode.is_none_or(|m| t.billing_mode == m))
-            .filter(|t| query.caller.as_ref().is_none_or(|c| &t.caller == c))
-            .filter(|t| {
-                query
-                    .session_id
-                    .as_ref()
-                    .is_none_or(|s| t.session_id.as_ref() == Some(s))
-            })
-            .cloned()
-            .collect();
-        items.sort_by_key(|b| std::cmp::Reverse(b.started_at));
-        let limit = usize::try_from(query.limit.unwrap_or(100).clamp(1, 1000)).unwrap_or(100);
-        items.truncate(limit);
-        Ok(items)
+        Ok(query_traces_mem(&guard.traces, query))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::NormalizedUsage;
+    use crate::types::{BillingMode, NormalizedUsage};
 
     #[tokio::test]
     async fn memory_store_virtual_keys_budgets_spend_and_aliases() -> Result<(), GatewayError> {
@@ -1353,6 +1262,11 @@ mod tests {
                 status_code: 200,
                 duration_ms: 120,
                 created_at: now,
+                launch_id: None,
+                hc_terminal: None,
+                agent_key: None,
+                session_id: None,
+                trace_id: None,
             })
             .await?;
 
@@ -1428,6 +1342,9 @@ mod tests {
                 caller: "tester".to_owned(),
                 host: "local".to_owned(),
                 session_id: Some("sess-1".to_owned()),
+                launch_id: None,
+                hc_terminal: None,
+                agent_key: None,
                 subject_kind: None,
                 subject_id: None,
                 archive_bucket: "llm-archive".to_owned(),

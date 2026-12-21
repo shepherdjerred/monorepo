@@ -1,10 +1,12 @@
+use crate::admin_usage;
+pub use crate::admin_usage::{SessionUsageQueryParams, TraceQueryParams};
 use crate::auth;
 use crate::config::GatewayConfig;
 use crate::parsers::grok::parse_grok_usage_body;
 use crate::reverse_proxy::error_response;
 use crate::types::{
-    BillingMode, BudgetPeriod, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitchScope,
-    ModelAlias, Provider, QuotaSnapshot, TraceQuery, VirtualKeyRecord,
+    BudgetPeriod, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitchScope, ModelAlias,
+    Provider, QuotaSnapshot, VirtualKeyRecord,
 };
 use axum::extract::{Path, Query, Request, State};
 use axum::http::StatusCode;
@@ -96,15 +98,6 @@ pub struct SetPriorityRequest {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct TraceQueryParams {
-    pub limit: Option<i64>,
-    pub provider: Option<String>,
-    pub billing_mode: Option<String>,
-    pub caller: Option<String>,
-    pub session_id: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
 pub struct SpendQueryParams {
     pub since: Option<DateTime<Utc>>,
 }
@@ -137,8 +130,9 @@ pub fn router(state: Arc<AdminState>) -> Router {
             "/priorities",
             get(list_priorities).post(set_priority).put(set_priority),
         )
-        .route("/traces", get(query_traces))
+        .route("/traces", get(admin_usage::query_traces))
         .route("/spend", get(summarize_spend))
+        .route("/usage/sessions", get(admin_usage::summarize_session_usage))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             require_admin_auth,
@@ -432,38 +426,6 @@ async fn set_priority(
     }
 }
 
-async fn query_traces(
-    State(state): State<Arc<AdminState>>,
-    Query(params): Query<TraceQueryParams>,
-) -> Response {
-    let provider = match params.provider.as_deref().map(Provider::parse).transpose() {
-        Ok(p) => p,
-        Err(err) => return error_response(&err),
-    };
-    let billing_mode = match params
-        .billing_mode
-        .as_deref()
-        .map(parse_billing_mode_param)
-        .transpose()
-    {
-        Ok(m) => m,
-        Err(err) => return error_response(&err),
-    };
-
-    let query = TraceQuery {
-        limit: params.limit,
-        provider,
-        billing_mode,
-        caller: params.caller,
-        session_id: params.session_id,
-    };
-
-    match state.store.query_traces(query).await {
-        Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
-        Err(err) => error_response(&err),
-    }
-}
-
 async fn summarize_spend(
     State(state): State<Arc<AdminState>>,
     Query(params): Query<SpendQueryParams>,
@@ -474,16 +436,6 @@ async fn summarize_spend(
     match state.store.summarize_spend(since).await {
         Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
         Err(err) => error_response(&err),
-    }
-}
-
-fn parse_billing_mode_param(raw: &str) -> Result<BillingMode, GatewayError> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "api" => Ok(BillingMode::Api),
-        "subscription" => Ok(BillingMode::Subscription),
-        other => Err(GatewayError::BadRequest(format!(
-            "invalid billing_mode '{other}'"
-        ))),
     }
 }
 

@@ -429,131 +429,11 @@ fn non_empty_label(raw: &str) -> String {
 mod tests {
     use super::*;
     use crate::archive::ArchiveConfig;
-    use crate::types::{
-        BillingMode, BudgetPeriod, BudgetPolicy, CallerContext, CreateVirtualKeyInput, KillSwitch,
-        KillSwitchScope, ModelAlias, NormalizedUsage, ProviderPriority, QuotaWindow,
-        SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
-    };
-    use chrono::{DateTime, TimeZone, Utc};
+    use crate::db::MemoryStore;
+    use crate::types::{BillingMode, CallerContext, NormalizedUsage, QuotaWindow, TraceQuery};
+    use chrono::{TimeZone, Utc};
     use serde_json::json;
     use std::collections::HashMap;
-    use uuid::Uuid;
-
-    #[derive(Default)]
-    struct MockStore {
-        traces: Mutex<Vec<TraceArchiveRow>>,
-        quotas: Mutex<Vec<QuotaSnapshot>>,
-    }
-
-    #[async_trait]
-    impl GatewayStore for MockStore {
-        async fn health_check(&self) -> Result<(), GatewayError> {
-            Ok(())
-        }
-        async fn find_virtual_key_by_hash(
-            &self,
-            _key_hash: &str,
-        ) -> Result<Option<VirtualKeyRecord>, GatewayError> {
-            Ok(None)
-        }
-        async fn list_virtual_keys(&self) -> Result<Vec<VirtualKeyRecord>, GatewayError> {
-            Ok(Vec::new())
-        }
-        async fn create_virtual_key(
-            &self,
-            _input: CreateVirtualKeyInput,
-            _key_prefix: String,
-            _key_hash: String,
-        ) -> Result<VirtualKeyRecord, GatewayError> {
-            Err(GatewayError::Internal("unused".to_owned()))
-        }
-        async fn set_virtual_key_enabled(
-            &self,
-            _id: Uuid,
-            _enabled: bool,
-        ) -> Result<(), GatewayError> {
-            Ok(())
-        }
-        async fn list_budgets(
-            &self,
-            _key_id: Option<Uuid>,
-        ) -> Result<Vec<BudgetPolicy>, GatewayError> {
-            Ok(Vec::new())
-        }
-        async fn upsert_budget(
-            &self,
-            _key_id: Uuid,
-            _period: BudgetPeriod,
-            _soft_limit_usd: Option<f64>,
-            _hard_limit_usd: f64,
-        ) -> Result<BudgetPolicy, GatewayError> {
-            Err(GatewayError::Internal("unused".to_owned()))
-        }
-        async fn spend_since(
-            &self,
-            _key_id: Uuid,
-            _since: DateTime<Utc>,
-        ) -> Result<f64, GatewayError> {
-            Ok(0.0)
-        }
-        async fn record_spend(&self, _event: SpendEventRecord) -> Result<(), GatewayError> {
-            Ok(())
-        }
-        async fn summarize_spend(
-            &self,
-            _since: DateTime<Utc>,
-        ) -> Result<Vec<SpendSummaryRow>, GatewayError> {
-            Ok(Vec::new())
-        }
-        async fn list_aliases(&self) -> Result<Vec<ModelAlias>, GatewayError> {
-            Ok(Vec::new())
-        }
-        async fn upsert_alias(&self, alias: ModelAlias) -> Result<ModelAlias, GatewayError> {
-            Ok(alias)
-        }
-        async fn delete_alias(&self, _alias: &str) -> Result<(), GatewayError> {
-            Ok(())
-        }
-        async fn list_kill_switches(&self) -> Result<Vec<KillSwitch>, GatewayError> {
-            Ok(Vec::new())
-        }
-        async fn upsert_kill_switch(
-            &self,
-            _scope: KillSwitchScope,
-            _target: String,
-            _reason: String,
-            _active: bool,
-        ) -> Result<KillSwitch, GatewayError> {
-            Err(GatewayError::Internal("unused".to_owned()))
-        }
-        async fn upsert_quota_snapshot(&self, snapshot: QuotaSnapshot) -> Result<(), GatewayError> {
-            self.quotas.lock().await.push(snapshot);
-            Ok(())
-        }
-        async fn list_quotas(&self) -> Result<Vec<QuotaSnapshot>, GatewayError> {
-            Ok(self.quotas.lock().await.clone())
-        }
-        async fn list_priorities(&self) -> Result<Vec<ProviderPriority>, GatewayError> {
-            Ok(Vec::new())
-        }
-        async fn set_priority(
-            &self,
-            _provider: Provider,
-            _priority: i32,
-        ) -> Result<(), GatewayError> {
-            Ok(())
-        }
-        async fn record_trace_archive(&self, row: TraceArchiveRow) -> Result<(), GatewayError> {
-            self.traces.lock().await.push(row);
-            Ok(())
-        }
-        async fn query_traces(
-            &self,
-            _query: TraceQuery,
-        ) -> Result<Vec<TraceArchiveRow>, GatewayError> {
-            Ok(self.traces.lock().await.clone())
-        }
-    }
 
     #[test]
     fn renders_all_seven_prometheus_metrics_with_bounded_labels()
@@ -634,7 +514,7 @@ mod tests {
     #[tokio::test]
     async fn telemetry_pipeline_persists_archive_and_quota()
     -> Result<(), Box<dyn std::error::Error>> {
-        let store = Arc::new(MockStore::default());
+        let store = Arc::new(MemoryStore::new());
         let archive = ArchiveClient::new(ArchiveConfig {
             endpoint: None,
             bucket: "llm-archive".to_owned(),

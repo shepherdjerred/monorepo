@@ -64,6 +64,9 @@ struct ArchiveEnvelope<'a> {
     workload: String,
     host: String,
     session_id: Option<String>,
+    launch_id: Option<String>,
+    hc_terminal: Option<String>,
+    agent_key: Option<String>,
     subject: Option<&'a crate::types::LlmSubject>,
     status_code: u16,
     duration_ms: u64,
@@ -108,16 +111,20 @@ impl ArchiveClient {
         &self.config.bucket
     }
 
+    fn s3_credentials(&self) -> Option<(&str, &str, &str)> {
+        let endpoint = self.config.endpoint.as_deref()?.trim();
+        let access_key = self.config.access_key.as_deref()?.trim();
+        let secret_key = self.config.secret_key.as_deref()?.trim();
+        if endpoint.is_empty() || access_key.is_empty() || secret_key.is_empty() {
+            None
+        } else {
+            Some((endpoint, access_key, secret_key))
+        }
+    }
+
     #[must_use]
     pub fn is_s3_configured(&self) -> bool {
-        matches!(
-            (
-                self.config.endpoint.as_deref(),
-                self.config.access_key.as_deref(),
-                self.config.secret_key.as_deref()
-            ),
-            (Some(e), Some(a), Some(s)) if !e.trim().is_empty() && !a.trim().is_empty() && !s.trim().is_empty()
-        )
+        self.s3_credentials().is_some()
     }
 
     #[must_use]
@@ -136,11 +143,10 @@ impl ArchiveClient {
             caller: redact_text(&turn.caller.caller, secrets),
             workload: redact_text(&turn.caller.workload, secrets),
             host: redact_text(&turn.caller.host, secrets),
-            session_id: turn
-                .caller
-                .session_id
-                .as_deref()
-                .map(|s| redact_text(s, secrets)),
+            session_id: redact_opt(turn.caller.session_id.as_deref(), secrets),
+            launch_id: redact_opt(turn.caller.launch_id.as_deref(), secrets),
+            hc_terminal: redact_opt(turn.caller.hc_terminal.as_deref(), secrets),
+            agent_key: redact_opt(turn.caller.agent_key.as_deref(), secrets),
             subject: turn.caller.subject.as_ref(),
             status_code: turn.status_code,
             duration_ms: turn.duration_ms,
@@ -181,47 +187,36 @@ impl ArchiveClient {
         let sha256 = sha256_hex(&compressed);
         let key = build_archive_key(turn.started_at, &turn.trace_id, &turn.span_id);
 
-        let uploaded = if let (Some(endpoint), Some(access_key), Some(secret_key)) = (
-            self.config.endpoint.as_deref(),
-            self.config.access_key.as_deref(),
-            self.config.secret_key.as_deref(),
-        ) {
-            if endpoint.trim().is_empty()
-                || access_key.trim().is_empty()
-                || secret_key.trim().is_empty()
-            {
-                false
-            } else {
-                let signed_headers = sign_s3_put_v4(&S3PutSignRequest {
-                    endpoint,
-                    bucket: &self.config.bucket,
-                    key: &key,
-                    region: &self.config.region,
-                    access_key,
-                    secret_key,
-                    payload_sha256_hex: &sha256,
-                    content_type: S3_CONTENT_TYPE,
-                    now: Utc::now(),
-                });
-                let url = build_s3_object_url(endpoint, &self.config.bucket, &key);
-                let mut req = self.client.put(&url).body(compressed);
-                for (name, value) in &signed_headers {
-                    if name != "host" {
-                        req = req.header(name.as_str(), value.as_str());
-                    }
+        let uploaded = if let Some((endpoint, access_key, secret_key)) = self.s3_credentials() {
+            let signed_headers = sign_s3_put_v4(&S3PutSignRequest {
+                endpoint,
+                bucket: &self.config.bucket,
+                key: &key,
+                region: &self.config.region,
+                access_key,
+                secret_key,
+                payload_sha256_hex: &sha256,
+                content_type: S3_CONTENT_TYPE,
+                now: Utc::now(),
+            });
+            let url = build_s3_object_url(endpoint, &self.config.bucket, &key);
+            let mut req = self.client.put(&url).body(compressed);
+            for (name, value) in &signed_headers {
+                if name != "host" {
+                    req = req.header(name.as_str(), value.as_str());
                 }
-                let resp = req.send().await.map_err(|err| {
-                    GatewayError::Storage(format!("SeaweedFS archive PUT failed: {err}"))
-                })?;
-                if !resp.status().is_success() {
-                    let status = resp.status();
-                    let body = resp.text().await.unwrap_or_default();
-                    return Err(GatewayError::Storage(format!(
-                        "SeaweedFS archive PUT returned {status}: {body}"
-                    )));
-                }
-                true
             }
+            let resp = req.send().await.map_err(|err| {
+                GatewayError::Storage(format!("SeaweedFS archive PUT failed: {err}"))
+            })?;
+            if !resp.status().is_success() {
+                let status = resp.status();
+                let body = resp.text().await.unwrap_or_default();
+                return Err(GatewayError::Storage(format!(
+                    "SeaweedFS archive PUT returned {status}: {body}"
+                )));
+            }
+            true
         } else {
             false
         };
@@ -251,11 +246,16 @@ impl ArchiveClient {
             model: turn.model.clone(),
             caller: redact_text(&turn.caller.caller, &self.config.extra_secrets),
             host: redact_text(&turn.caller.host, &self.config.extra_secrets),
-            session_id: turn
-                .caller
-                .session_id
-                .as_deref()
-                .map(|s| redact_text(s, &self.config.extra_secrets)),
+            session_id: redact_opt(
+                turn.caller.session_id.as_deref(),
+                &self.config.extra_secrets,
+            ),
+            launch_id: redact_opt(turn.caller.launch_id.as_deref(), &self.config.extra_secrets),
+            hc_terminal: redact_opt(
+                turn.caller.hc_terminal.as_deref(),
+                &self.config.extra_secrets,
+            ),
+            agent_key: redact_opt(turn.caller.agent_key.as_deref(), &self.config.extra_secrets),
             subject_kind: turn.caller.subject.as_ref().map(|s| s.kind.clone()),
             subject_id: turn.caller.subject.as_ref().map(|s| s.id.clone()),
             archive_bucket: result.bucket.clone(),
@@ -275,6 +275,10 @@ impl ArchiveClient {
         store.record_trace_archive(row).await?;
         Ok(result)
     }
+}
+
+fn redact_opt(val: Option<&str>, secrets: &[String]) -> Option<String> {
+    val.map(|s| redact_text(s, secrets))
 }
 
 #[must_use]
@@ -484,13 +488,19 @@ mod tests {
         );
     }
 
+    fn sample_ts() -> Result<DateTime<Utc>, &'static str> {
+        Utc.with_ymd_and_hms(2026, 12, 16, 6, 3, 16)
+            .single()
+            .ok_or("invalid timestamp")
+    }
+
     #[test]
     fn builds_deterministic_s3_archive_key() -> Result<(), Box<dyn std::error::Error>> {
-        let ts = Utc
-            .with_ymd_and_hms(2026, 12, 16, 6, 3, 16)
-            .single()
-            .ok_or("invalid timestamp")?;
-        let key = build_archive_key(ts, "0123456789abcdef0123456789abcdef", "89abcdef01234567");
+        let key = build_archive_key(
+            sample_ts()?,
+            "0123456789abcdef0123456789abcdef",
+            "89abcdef01234567",
+        );
         assert_eq!(
             key,
             "llm-archive/v1/2026/12/16/0123456789abcdef0123456789abcdef/89abcdef01234567.json.gz"
@@ -501,10 +511,7 @@ mod tests {
     #[test]
     fn sigv4_canonical_request_and_signature_are_deterministic()
     -> Result<(), Box<dyn std::error::Error>> {
-        let ts = Utc
-            .with_ymd_and_hms(2026, 12, 16, 6, 3, 16)
-            .single()
-            .ok_or("invalid timestamp")?;
+        let ts = sample_ts()?;
         let payload_hash = sha256_hex(b"hello-archive");
         let (_host, amz_date, date_stamp, signed_headers, canonical) = build_canonical_put_request(
             "http://seaweedfs.storage.svc.cluster.local:8333",
@@ -539,22 +546,12 @@ mod tests {
             now: ts,
         };
         let headers = sign_s3_put_v4(&sign_req);
-        let auth = headers
-            .get("authorization")
-            .ok_or("missing authorization")?;
+        let auth = headers.get("authorization").ok_or("missing auth")?;
         assert!(auth.starts_with(
             "AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE/20261216/us-east-1/s3/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature="
         ));
-        assert_eq!(
-            headers.get("x-amz-content-sha256").map(String::as_str),
-            Some(payload_hash.as_str())
-        );
-        assert_eq!(
-            headers.get("x-amz-date").map(String::as_str),
-            Some("20261216T060316Z")
-        );
-
-        // Calling again with identical inputs produces identical signature
+        assert_eq!(headers.get("x-amz-content-sha256"), Some(&payload_hash));
+        assert_eq!(headers.get("x-amz-date"), Some(&"20261216T060316Z".into()));
         let headers2 = sign_s3_put_v4(&sign_req);
         assert_eq!(headers.get("authorization"), headers2.get("authorization"));
         Ok(())
@@ -563,10 +560,7 @@ mod tests {
     #[tokio::test]
     async fn archive_turn_redacts_and_gzips_when_s3_disabled()
     -> Result<(), Box<dyn std::error::Error>> {
-        let ts = Utc
-            .with_ymd_and_hms(2026, 12, 16, 6, 3, 16)
-            .single()
-            .ok_or("invalid timestamp")?;
+        let ts = sample_ts()?;
         let client = ArchiveClient::new(ArchiveConfig {
             endpoint: None,
             bucket: "llm-archive".to_owned(),
@@ -576,9 +570,10 @@ mod tests {
             extra_secrets: vec!["sk-configured-secret-999".to_owned()],
         })?;
 
-        let mut req_headers = HashMap::new();
-        req_headers.insert("authorization".to_owned(), "Bearer top-secret".to_owned());
-        req_headers.insert("x-request-id".to_owned(), "req-1".to_owned());
+        let req_headers = HashMap::from([
+            ("authorization".to_owned(), "Bearer top-secret".to_owned()),
+            ("x-request-id".to_owned(), "req-1".to_owned()),
+        ]);
 
         let turn = CapturedTurn {
             trace_id: "0123456789abcdef0123456789abcdef".to_owned(),
@@ -595,6 +590,9 @@ mod tests {
                 workload: "match-summary".to_owned(),
                 host: "karpathy".to_owned(),
                 session_id: Some("sess-1".to_owned()),
+                launch_id: Some("lid-1".to_owned()),
+                hc_terminal: Some("t16w".to_owned()),
+                agent_key: Some("antigravity:a1".to_owned()),
                 subject: Some(LlmSubject {
                     kind: "discord_user".to_owned(),
                     id: "123456".to_owned(),
@@ -624,6 +622,9 @@ mod tests {
         };
 
         let envelope = client.build_envelope(&turn);
+        assert_eq!(envelope["launchId"], "lid-1");
+        assert_eq!(envelope["hcTerminal"], "t16w");
+        assert_eq!(envelope["agentKey"], "antigravity:a1");
         assert_eq!(envelope["requestHeaders"]["authorization"], "[REDACTED]");
         assert_eq!(envelope["requestHeaders"]["x-request-id"], "req-1");
         assert_eq!(envelope["requestBody"]["api_key"], "[REDACTED]");
@@ -631,28 +632,22 @@ mod tests {
             envelope["requestBody"]["messages"][0]["content"],
             "leak [REDACTED]"
         );
-
         let res = client.archive_turn(&turn).await?;
-        assert!(!res.uploaded);
-        assert_eq!(res.bucket, "llm-archive");
+        assert!(!res.uploaded && res.bucket == "llm-archive" && res.sha256.len() == 64);
+        assert!(res.compressed_bytes > 0 && res.uncompressed_bytes > 0);
         assert_eq!(
             res.key,
             "llm-archive/v1/2026/12/16/0123456789abcdef0123456789abcdef/0123456789abcdef.json.gz"
         );
-        assert_eq!(res.sha256.len(), 64);
-        assert!(res.compressed_bytes > 0);
-        assert!(res.uncompressed_bytes > 0);
-
-        // Verify gzip round-trip of serialized envelope
-        let json_bytes = serde_json::to_vec(&envelope)?;
         let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-        encoder.write_all(&json_bytes)?;
+        encoder.write_all(&serde_json::to_vec(&envelope)?)?;
         let gz = encoder.finish()?;
-        let mut dec = GzDecoder::new(gz.as_slice());
         let mut round_trip = String::new();
-        dec.read_to_string(&mut round_trip)?;
-        assert!(round_trip.contains("scout-backend"));
-        assert!(!round_trip.contains("sk-configured-secret-999"));
+        GzDecoder::new(gz.as_slice()).read_to_string(&mut round_trip)?;
+        assert!(
+            round_trip.contains("scout-backend")
+                && !round_trip.contains("sk-configured-secret-999")
+        );
         Ok(())
     }
 }

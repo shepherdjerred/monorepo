@@ -1,3 +1,4 @@
+use crate::db_usage::{SessionUsageQuery, SessionUsageSummary};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -77,6 +78,8 @@ pub struct CallerContext {
     pub workload: String,
     pub host: String,
     pub session_id: Option<String>,
+    pub launch_id: Option<String>,
+    pub hc_terminal: Option<String>,
     pub agent_key: Option<String>,
     pub trace_id: Option<String>,
     pub parent_span_id: Option<String>,
@@ -240,6 +243,11 @@ pub struct SpendEventRecord {
     pub status_code: u16,
     pub duration_ms: u64,
     pub created_at: DateTime<Utc>,
+    pub launch_id: Option<String>,
+    pub hc_terminal: Option<String>,
+    pub agent_key: Option<String>,
+    pub session_id: Option<String>,
+    pub trace_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -314,6 +322,9 @@ pub struct TraceArchiveRow {
     pub caller: String,
     pub host: String,
     pub session_id: Option<String>,
+    pub launch_id: Option<String>,
+    pub hc_terminal: Option<String>,
+    pub agent_key: Option<String>,
     pub subject_kind: Option<String>,
     pub subject_id: Option<String>,
     pub archive_bucket: String,
@@ -363,6 +374,10 @@ pub struct TraceQuery {
     pub billing_mode: Option<BillingMode>,
     pub caller: Option<String>,
     pub session_id: Option<String>,
+    pub launch_id: Option<String>,
+    pub agent_key: Option<String>,
+    pub host: Option<String>,
+    pub since: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -416,6 +431,10 @@ pub trait GatewayStore: Send + Sync {
         &self,
         since: DateTime<Utc>,
     ) -> Result<Vec<SpendSummaryRow>, GatewayError>;
+    async fn summarize_session_usage(
+        &self,
+        query: SessionUsageQuery,
+    ) -> Result<Vec<SessionUsageSummary>, GatewayError>;
     async fn list_aliases(&self) -> Result<Vec<ModelAlias>, GatewayError>;
     async fn upsert_alias(&self, alias: ModelAlias) -> Result<ModelAlias, GatewayError>;
     async fn delete_alias(&self, alias: &str) -> Result<(), GatewayError>;

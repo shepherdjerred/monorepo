@@ -229,11 +229,15 @@ impl OtlpTraceExporter {
             KeyValue::int("http.response.status_code", u64::from(turn.status_code)),
         ];
 
-        if let Some(session_id) = turn.caller.session_id.as_deref() {
-            attributes.push(KeyValue::string(
-                "llm.session_id",
-                redact_text(session_id, &self.extra_secrets),
-            ));
+        for (key, val) in [
+            ("llm.session_id", turn.caller.session_id.as_deref()),
+            ("llm.agent_key", turn.caller.agent_key.as_deref()),
+            ("llm.launch_id", turn.caller.launch_id.as_deref()),
+            ("llm.hc_terminal", turn.caller.hc_terminal.as_deref()),
+        ] {
+            if let Some(v) = val {
+                attributes.push(KeyValue::string(key, redact_text(v, &self.extra_secrets)));
+            }
         }
         if let Some(subject) = turn.caller.subject.as_ref() {
             attributes.push(KeyValue::string("llm.subject.kind", &subject.kind));
@@ -482,6 +486,9 @@ mod tests {
                 workload: "report-gen".to_owned(),
                 host: "karpathy".to_owned(),
                 session_id: Some("sess-42".to_owned()),
+                launch_id: Some("launch-77".to_owned()),
+                hc_terminal: Some("t16w".to_owned()),
+                agent_key: Some("antigravity:abc".to_owned()),
                 subject: Some(LlmSubject {
                     kind: "discord_user".to_owned(),
                     id: "998877".to_owned(),
@@ -555,77 +562,40 @@ mod tests {
         assert_eq!(span["status"]["code"], 1);
 
         let attrs = span["attributes"].as_array().ok_or("missing attributes")?;
-        assert_eq!(
-            attr_value(attrs, "gen_ai.system"),
-            Some(&json!({"stringValue": "anthropic"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "gen_ai.operation.name"),
-            Some(&json!({"stringValue": "chat"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "gen_ai.request.model"),
-            Some(&json!({"stringValue": "claude-sonnet-4-6"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "gen_ai.response.model"),
-            Some(&json!({"stringValue": "claude-sonnet-4-6-20260101"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "gen_ai.usage.input_tokens"),
-            Some(&json!({"intValue": "120"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "gen_ai.usage.output_tokens"),
-            Some(&json!({"intValue": "60"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "gen_ai.usage.cache_read.input_tokens"),
-            Some(&json!({"intValue": "40"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "gen_ai.usage.cache_creation.input_tokens"),
-            Some(&json!({"intValue": "15"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "llm.billing_mode"),
-            Some(&json!({"stringValue": "api"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "llm.caller"),
-            Some(&json!({"stringValue": "scout-backend"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "llm.workload"),
-            Some(&json!({"stringValue": "report-gen"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "llm.host"),
-            Some(&json!({"stringValue": "karpathy"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "llm.session_id"),
-            Some(&json!({"stringValue": "sess-42"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "llm.subject.kind"),
-            Some(&json!({"stringValue": "discord_user"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "llm.subject.id"),
-            Some(&json!({"stringValue": "998877"}))
-        );
+        for (key, expected) in [
+            ("gen_ai.system", "anthropic"),
+            ("gen_ai.operation.name", "chat"),
+            ("gen_ai.request.model", "claude-sonnet-4-6"),
+            ("gen_ai.response.model", "claude-sonnet-4-6-20260101"),
+            ("llm.billing_mode", "api"),
+            ("llm.caller", "scout-backend"),
+            ("llm.workload", "report-gen"),
+            ("llm.host", "karpathy"),
+            ("llm.session_id", "sess-42"),
+            ("llm.agent_key", "antigravity:abc"),
+            ("llm.launch_id", "launch-77"),
+            ("llm.hc_terminal", "t16w"),
+            ("llm.subject.kind", "discord_user"),
+            ("llm.subject.id", "998877"),
+            ("llm.archive.bucket", "llm-archive"),
+            ("llm.archive.sha256", "abcdef0123456789"),
+        ] {
+            assert_eq!(
+                attr_value(attrs, key),
+                Some(&json!({"stringValue": expected}))
+            );
+        }
+        for (key, expected) in [
+            ("gen_ai.usage.input_tokens", "120"),
+            ("gen_ai.usage.output_tokens", "60"),
+            ("gen_ai.usage.cache_read.input_tokens", "40"),
+            ("gen_ai.usage.cache_creation.input_tokens", "15"),
+        ] {
+            assert_eq!(attr_value(attrs, key), Some(&json!({"intValue": expected})));
+        }
         assert_eq!(
             attr_value(attrs, "llm.cost_usd"),
             Some(&json!({"doubleValue": 0.0045}))
-        );
-        assert_eq!(
-            attr_value(attrs, "llm.archive.bucket"),
-            Some(&json!({"stringValue": "llm-archive"}))
-        );
-        assert_eq!(
-            attr_value(attrs, "llm.archive.sha256"),
-            Some(&json!({"stringValue": "abcdef0123456789"}))
         );
 
         let input_msgs = attr_value(attrs, "gen_ai.input.messages")
