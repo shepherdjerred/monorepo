@@ -1,9 +1,12 @@
 import { App } from "cdktn";
 import { expect, test } from "vitest";
+import { z } from "zod";
 import { fixtureMergeRelease } from "@shepherdjerred/ops-model/merge-release.testing.ts";
 import { ResourcesSchema } from "#src/testing.ts";
 import { withoutGeneratorMetadata } from "#scripts/synth.ts";
 import { GithubStack } from "./github.ts";
+
+const VariablesSchema = z.record(z.string(), z.unknown());
 
 function synthesize(stage: "active" | "provisioned") {
   const app = new App({
@@ -13,12 +16,18 @@ function synthesize(stage: "active" | "provisioned") {
     },
   });
   const stack = new GithubStack(app, fixtureMergeRelease(stage));
-  const { resource } = stack.toTerraform();
-  return ResourcesSchema.parse(withoutGeneratorMetadata(resource));
+  const { resource, variable } = stack.toTerraform();
+  return {
+    resource: ResourcesSchema.parse(withoutGeneratorMetadata(resource)),
+    variable:
+      variable === undefined
+        ? {}
+        : VariablesSchema.parse(withoutGeneratorMetadata(variable)),
+  };
 }
 
 test("provisioning credentials alone cannot switch off current merging", () => {
-  const provisioned = synthesize("provisioned");
+  const { resource: provisioned } = synthesize("provisioned");
   expect(provisioned["github_repository"]?.["monorepo"]).toMatchObject({
     allow_auto_merge: true,
   });
@@ -31,7 +40,7 @@ test("provisioning credentials alone cannot switch off current merging", () => {
 });
 
 test("the active App has only an update exception on PRs and cannot skip any check", () => {
-  const active = synthesize("active");
+  const { resource: active, variable } = synthesize("active");
   const rules = active["github_repository_ruleset"];
   const admin = {
     actor_id: 5,
@@ -76,6 +85,7 @@ test("the active App has only an update exception on PRs and cannot skip any che
     ],
     rules: { creation: true, update: true, deletion: true },
   });
+  expect(Object.keys(variable)).toEqual(["github_token"]);
   expect(rules?.["monorepo_main"]).toMatchObject({
     bypass_actors: [admin],
     rules: {
@@ -84,10 +94,10 @@ test("the active App has only an update exception on PRs and cannot skip any che
       required_linear_history: true,
       pull_request: { allowed_merge_methods: ["squash"] },
       required_status_checks: {
+        strict_required_status_checks_policy: false,
         required_check: [
           { context: "ci/merge-conflict" },
           { context: "ci/code-review" },
-          { context: "${var.required_ci_status_context}" },
         ],
       },
     },

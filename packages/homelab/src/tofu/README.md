@@ -549,15 +549,25 @@ The stack's source is
 [`packages/homelab-cdktn/src/stacks/github.ts`](../../../homelab-cdktn/src/stacks/github.ts).
 
 Repository settings for `shepherdjerred/monorepo` and the `shepherdjerred` profile-README repo:
-public visibility, auto-delete branches on merge, auto-merge enabled. The `monorepo` repo is **squash-only**
+public visibility and auto-delete branches on merge. `shepherdjerred` keeps native auto-merge enabled;
+`monorepo` disables native auto-merge when `MERGE_RELEASE` is `active` and is **squash-only**
 (`allow_squash_merge = true`, merge commits and rebase disabled), with the squashed commit's title taken from
 the PR title and its body from the list of squashed commits.
 
-The `monorepo` default-branch ruleset enforces linear history, blocks deletion and
-non-fast-forward pushes, and requires the `ci/merge-conflict`, `ci/code-review` (posted by
-Temporal's PR code-review workflow), and aggregate `ci/woodpecker/pr/ci-complete` status checks.
-Repository admins have a PR-only bypass for reviewed control-plane recovery; direct pushes remain
-subject to the ruleset.
+Three branch rulesets separate merge authority on `monorepo`:
+
+- `main` (`monorepo_main`): enforces linear history, squash-only PR merges, blocks deletion and
+  non-fast-forward pushes, and requires `ci/merge-conflict` and `ci/code-review` (posted by
+  Temporal's PR workflows). Under Merge-Train-First, `ci/woodpecker/pr/ci-complete` is intentionally
+  omitted on `main`: full CI runs once per coalesced batch on `merge-train/*` and is enforced by
+  the exclusive `shepherdjerred-merge` App before landing, while the App holds **no** bypass on
+  `main`. Repository admins retain a PR-only bypass for reviewed control-plane recovery; direct
+  pushes remain subject to the ruleset.
+- `merge-writer` (`monorepo_merge_writer`): restricts `main` updates (`update = true`) with a
+  PR-only bypass for the `shepherdjerred-merge` App and repository admins.
+- `merge-train-refs` (`monorepo_merge_train_refs`): restricts creation, update, and deletion of
+  `refs/heads/merge-train/*` and `refs/heads/merge-train-staging/*` exclusively to the
+  `shepherdjerred-merge` App and repository admins.
 
 ### SeaweedFS
 

@@ -4,7 +4,7 @@ import {
   MERGE_WRITER_RULESET,
   type MergeRelease,
 } from "@shepherdjerred/ops-model/merge-release.ts";
-import { Fn, Op, TerraformVariable } from "cdktn";
+import { Fn, TerraformVariable } from "cdktn";
 import { GithubProvider } from "#generated/providers/github/provider/index.ts";
 import { Repository } from "#generated/providers/github/repository/index.ts";
 import { RepositoryRuleset } from "#generated/providers/github/repository-ruleset/index.ts";
@@ -12,7 +12,6 @@ import { RepositoryWebhook } from "#generated/providers/github/repository-webhoo
 import { HomelabStack } from "#src/homelab-stack.ts";
 
 const TOKEN_PREFIXES = ["github_pat_", "ghp_", "ghs_", "ghu_"];
-const CI_STATUS_CONTEXT = "ci/woodpecker/pr/ci-complete";
 const adminRecovery = {
   actorId: 5,
   actorType: "RepositoryRole",
@@ -43,21 +42,6 @@ export class GithubStack extends HomelabStack {
       ),
       errorMessage:
         "github_token must be a GitHub fine-grained PAT (github_pat_), classic PAT (ghp_), GitHub App installation token (ghs_), or GitHub App user token (ghu_).",
-    });
-
-    const requiredCiStatusContext = new TerraformVariable(
-      this,
-      "required_ci_status_context",
-      {
-        description: "Required Woodpecker PR CI completion context",
-        type: "string",
-        default: CI_STATUS_CONTEXT,
-      },
-    );
-    requiredCiStatusContext.addValidation({
-      condition: Op.eq(requiredCiStatusContext.stringValue, CI_STATUS_CONTEXT),
-      errorMessage:
-        "required_ci_status_context must be the Woodpecker CI completion context.",
     });
 
     new GithubProvider(this, "github", {
@@ -97,11 +81,7 @@ export class GithubStack extends HomelabStack {
       allowRebaseMerge: true,
     });
 
-    this.addMainRuleset(
-      monorepo,
-      requiredCiStatusContext.stringValue,
-      release.stage === "active",
-    );
+    this.addMainRuleset(monorepo, release.stage === "active");
     if (release.stage === "active") {
       this.addWriterRuleset(monorepo, release.appId);
       this.addMergeTrainRefsRuleset(monorepo, release.appId);
@@ -113,11 +93,7 @@ export class GithubStack extends HomelabStack {
    * Branch protection is a ruleset rather than `github_branch_protection`:
    * the old resource used GraphQL and hung on refresh; rulesets use REST.
    */
-  private addMainRuleset(
-    monorepo: Repository,
-    ciStatusContext: string,
-    exclusive: boolean,
-  ): void {
+  private addMainRuleset(monorepo: Repository, exclusive: boolean): void {
     const ruleset = new RepositoryRuleset(this, "monorepo_main", {
       name: "main",
       repository: monorepo.name,
@@ -163,15 +139,12 @@ export class GithubStack extends HomelabStack {
             // Applying earlier blocks every open PR on a missing required
             // check.
             { context: "ci/code-review" },
-            // The generated ci-complete workflow waits for every selected
-            // blocking PR workflow and verifies their statuses belong to
-            // that exact pipeline.
-            //
-            // ROLLOUT ORDERING: do NOT apply a new context until a
-            // Woodpecker pipeline has actually run on a PR head and posted
-            // it. Requiring a context nothing posts blocks every open PR on
-            // a missing check.
-            { context: ciStatusContext },
+            // Merge-Train-First: `ci/woodpecker/pr/ci-complete` is
+            // intentionally omitted on `main`. Full CI runs once per coalesced
+            // batch on `merge-train/*`, enforced by the exclusive
+            // `merge-writer` App before landing, while `main` keeps review,
+            // conflict, squash-only, and linear-history checks unbypassable by
+            // the App.
           ],
         },
       },
