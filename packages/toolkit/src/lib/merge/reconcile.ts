@@ -60,6 +60,7 @@ async function providerReceipt(
 async function confirmRejected(
   members: MergeMember[],
   read: GitHubRead,
+  detail?: string,
 ): Promise<MergeOutcome> {
   for (const member of members) {
     const pull = LandingPullSchema.parse(await read(pullPath(member.pr)));
@@ -71,9 +72,10 @@ async function confirmRejected(
     )
       return unknown;
   }
+  const suffix = detail === undefined || detail === "" ? "" : ` (${detail})`;
   return {
     kind: "rejected",
-    reason: "GitHub rejected this request and all submitted PRs remain open.",
+    reason: `GitHub rejected this request${suffix} and all submitted PRs remain open.`,
   };
 }
 
@@ -123,7 +125,7 @@ export async function reconcile(
       reason: "GitHub is processing the accepted merge request.",
     };
   if (provider?.status === "failed")
-    return confirmRejected(work.members, io.read);
+    return confirmRejected(work.members, io.read, provider.message);
   const expected =
     provider?.status === "merged" ? provider.details.sha : mergedSha;
   let parent = work.prepared.baseSha;

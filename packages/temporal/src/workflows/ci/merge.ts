@@ -11,8 +11,8 @@ const { claimAndRunMerge } = proxyActivities<MergeActivities>({
 });
 const { recordMergeResult } = proxyActivities<MergeActivities>({
   taskQueue: TASK_QUEUES.MERGE,
-  startToCloseTimeout: "15 seconds",
-  scheduleToCloseTimeout: "1 minute",
+  startToCloseTimeout: "35 seconds",
+  scheduleToCloseTimeout: "2 minutes",
   retry: { maximumAttempts: 3, initialInterval: "2 seconds" },
 });
 

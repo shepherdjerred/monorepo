@@ -4,7 +4,7 @@ import { parseMergeOptions, runMerge } from "#commands/merge.ts";
 import { refreshDownstack } from "#lib/git-spice/merge-refresh.ts";
 import type { SpiceBranchMetadata } from "#lib/git-spice/spice-state.ts";
 import { pullPath } from "#lib/git-spice/merge-stack.ts";
-import { MergeClient } from "#lib/merge/client.ts";
+import { MergeClient, waitForMergeWithOptions } from "#lib/merge/client.ts";
 
 const main = "1".repeat(40);
 const old = ["2".repeat(40), "3".repeat(40)];
@@ -65,6 +65,7 @@ function fixture(size = 2) {
     owner: "",
     branch: top,
     localMain: main,
+    prBaseSha: main,
     wrongTree: false,
     drift: false,
     origin: "git@github.com:shepherdjerred/monorepo.git",
@@ -83,7 +84,7 @@ function fixture(size = 2) {
       head: { ref: names[i], sha, repo },
       base: {
         ref: names[i - 1] ?? "main",
-        sha: state.remote[i - 1] ?? main,
+        sha: state.remote[i - 1] ?? state.prBaseSha,
         repo,
       },
       stack:
@@ -327,4 +328,38 @@ test("stop on conflict, mismatched trees, changed remote, lost attempt or partia
   );
   expect(io.spice).toHaveBeenCalledTimes(1);
   expect(writes).toEqual([]);
+});
+
+test("refresh succeeds when GitHub PR cached base.sha lags behind origin/main (AI-2010)", async () => {
+  const { io, item, state } = fixture(1);
+  state.prBaseSha = "9".repeat(40);
+  const updated = await refreshDownstack(item, io);
+  expect(updated).toEqual([{ pr: 110, headSha: fresh[0] }]);
+});
+
+test("waitForMerge survives >5 transient 502 responses during Hub rolling restarts (AI-2009)", async () => {
+  const { item } = declarations(1);
+  const terminal: MergeStatus = {
+    ...item,
+    state: "merged",
+    terminal: true,
+    needsAction: false,
+    reason: null,
+  };
+  let calls = 0;
+  const client = new MergeClient("https://hub.example", () => {
+    calls++;
+    if (calls <= 8)
+      return Promise.resolve(new Response("bad gateway", { status: 502 }));
+    return Promise.resolve(Response.json(terminal));
+  });
+  const result = await waitForMergeWithOptions({
+    client,
+    id,
+    after: 0,
+    signal: new AbortController().signal,
+    backoffMs: () => 0,
+  });
+  expect(result.state).toBe("merged");
+  expect(calls).toBe(9);
 });

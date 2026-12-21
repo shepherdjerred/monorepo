@@ -3,9 +3,24 @@ import type {
   MergeOutcome,
 } from "@shepherdjerred/ops-model/merge.ts";
 import { z } from "zod";
+import { sanitizeText } from "#lib/ci/redaction.ts";
 import { pullPath, type GitHubRead } from "./merge-stack.ts";
 
 const requestId = z.uuid();
+const errorBody = z.object({
+  message: z.string().optional(),
+  errors: z
+    .array(
+      z.union([
+        z.string(),
+        z.object({
+          message: z.string().optional(),
+          code: z.string().optional(),
+        }),
+      ]),
+    )
+    .optional(),
+});
 const pending = z.object({
   status: z.literal("pending"),
   details: z.object({
@@ -25,6 +40,43 @@ const failed = z.object({
   details: z.object({ message: z.string() }),
 });
 export type PutMerge = (path: string, body: string) => Promise<Response>;
+
+function cleanDetail(text: string): string {
+  return sanitizeText(text).replaceAll(/\s+/gu, " ").trim().slice(0, 400);
+}
+
+function parseJsonDeclineDetail(raw: string): string | null {
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const parsed = errorBody.safeParse(json);
+  if (!parsed.success) return null;
+  const parts: string[] = [];
+  if (parsed.data.message !== undefined && parsed.data.message !== "") {
+    parts.push(parsed.data.message);
+  }
+  for (const item of parsed.data.errors ?? []) {
+    const text =
+      typeof item === "string" ? item : (item.message ?? item.code ?? "");
+    if (text !== "") parts.push(text);
+  }
+  return parts.length > 0 ? cleanDetail(parts.join("; ")) : null;
+}
+
+async function readDeclineDetail(response: Response): Promise<string | null> {
+  let raw: string;
+  try {
+    raw = await response.text();
+  } catch {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  return parseJsonDeclineDetail(trimmed) ?? cleanDetail(trimmed);
+}
 
 /** Only an already verified native stack (or a standalone PR) is admissible.
  * Exactly one native operation. No git push, sequential fallback, or write retry. */
@@ -54,11 +106,13 @@ export async function submitNativeMerge(
     // Only explicit rejections of this PUT prove no work was accepted.
     // A conflict may identify an in-flight request. A missing GET receipt
     // can be expired and never proves that a write was rejected.
-    if ([400, 403, 404, 422].includes(response.status))
+    if ([400, 403, 404, 422].includes(response.status)) {
+      const detail = await readDeclineDetail(response);
       return {
         kind: "needs-action",
-        reason: `GitHub declined the merge request (HTTP ${String(response.status)}). Check App access, PR state and merge eligibility before retrying.`,
+        reason: `GitHub declined the merge request (HTTP ${String(response.status)})${detail === null ? "" : `: ${detail}`}. Check App access, PR state and merge eligibility before retrying.`,
       };
+    }
     if (response.status === 200) {
       const done = complete.safeParse(await response.json());
       if (!done.success) return uncertain;
@@ -84,7 +138,9 @@ export async function nativeMergeResult(
   id: string,
   read: GitHubRead,
 ): Promise<
-  z.infer<typeof complete> | { status: "failed" | "unknown" | "pending" }
+  | z.infer<typeof complete>
+  | { status: "failed"; message: string }
+  | { status: "unknown" | "pending" }
 > {
   const path = `${pullPath(top.pr)}/merge-async/${requestId.parse(id)}`;
   const result = await read(path);
@@ -97,6 +153,12 @@ export async function nativeMergeResult(
     return { status: "pending" };
   const success = complete.safeParse(result);
   if (success.success) return success.data;
-  if (failed.safeParse(result).success) return { status: "failed" };
+  const rejected = failed.safeParse(result);
+  if (rejected.success) {
+    return {
+      status: "failed",
+      message: cleanDetail(rejected.data.details.message),
+    };
+  }
   return { status: "unknown" };
 }

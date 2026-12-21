@@ -1,4 +1,8 @@
-import { readMergeStack } from "@shepherdjerred/ops-model/merge-stack.ts";
+import {
+  MergeStackChangedError,
+  readMergeStack,
+} from "@shepherdjerred/ops-model/merge-stack.ts";
+import { setTimeout as pause } from "node:timers/promises";
 import { z } from "zod";
 import {
   authorizePipeline,
@@ -18,12 +22,22 @@ const repository = "shepherdjerred/monorepo";
 const main = z.object({
   object: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/u) }),
 });
+const unstackedPull = z.object({
+  base: z.object({ ref: z.string() }),
+  stack: z.null().optional(),
+});
+const DEFAULT_STACK_RETRY_DELAYS_MS = [1500, 2500] as const;
 
 export type StackSelection = {
   readonly credentialless: boolean;
   readonly isolatedCache?: boolean;
   readonly verification?: StackVerification;
   readonly paths?: readonly string[] | undefined;
+};
+
+export type StackSelectionOptions = {
+  readonly retryDelaysMs?: readonly number[];
+  readonly sleep?: (ms: number) => Promise<void>;
 };
 
 function matchesPipeline(
@@ -38,12 +52,53 @@ function matchesPipeline(
   );
 }
 
+async function resolveRegisteredStack(
+  pr: number,
+  pipeline: Pipeline,
+  read: (path: string) => Promise<unknown>,
+  options: StackSelectionOptions,
+) {
+  try {
+    let stack = await readMergeStack(pr, read);
+    if (stack === null && pipeline.branch !== "main") {
+      // git-spice pushes branch refs 1-2s before GitHub finishes registering
+      // pull.stack (AI-2013). Re-read briefly so stack gates don't miss the
+      // initial push.
+      const delays = options.retryDelaysMs ?? DEFAULT_STACK_RETRY_DELAYS_MS;
+      const sleep = options.sleep ?? ((ms: number) => pause(ms));
+      for (const delayMs of delays) {
+        await sleep(delayMs);
+        stack = await readMergeStack(pr, read);
+        if (stack !== null) break;
+      }
+    }
+    return stack;
+  } catch (error: unknown) {
+    // A PR unstacked back onto main mid-webhook can transiently trip
+    // MergeStackChangedError while its live metadata already targets main.
+    if (error instanceof MergeStackChangedError && pipeline.branch === "main") {
+      const live = unstackedPull.safeParse(
+        await read(`/repos/${repository}/pulls/${String(pr)}`),
+      );
+      if (
+        live.success &&
+        live.data.base.ref === "main" &&
+        live.data.stack == null
+      ) {
+        return null;
+      }
+    }
+    throw error;
+  }
+}
+
 /** The signed pipeline identifies the current actor and head. Only GitHub's
  * registered, same-repository chain can establish a cumulative comparison. */
 export async function stackSelection(
   pipeline: Pipeline,
   token: string,
   request: FetchLike = fetch,
+  options: StackSelectionOptions = {},
 ): Promise<StackSelection | undefined> {
   const pr = pullRequestNumber(pipeline);
   const authenticated: FetchLike = (url) =>
@@ -53,6 +108,7 @@ export async function stackSelection(
       headers: {
         accept: "application/vnd.github+json",
         authorization: "Bearer " + token,
+        "X-GitHub-Api-Version": "2026-03-10",
       },
     });
   async function read(path: string): Promise<unknown> {
@@ -63,7 +119,7 @@ export async function stackSelection(
       );
     return res.json();
   }
-  const stack = await readMergeStack(pr, read);
+  const stack = await resolveRegisteredStack(pr, pipeline, read, options);
   if (stack?.trunk !== "main") return;
   const index = stack.members.findIndex((member) => member.pr === pr);
   const current = stack.members[index];

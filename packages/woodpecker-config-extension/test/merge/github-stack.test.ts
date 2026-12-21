@@ -136,7 +136,12 @@ describe("native stack selection", () => {
   });
   test("ordinary and intermediate branches get no stack receipt", async () => {
     expect(
-      await stackSelection(pipeline, "fixture", github({ unregistered: true })),
+      await stackSelection(
+        pipeline,
+        "fixture",
+        github({ unregistered: true }),
+        { retryDelaysMs: [] },
+      ),
     ).toBeUndefined();
     const mid = await stackSelection(
       pipeline,
@@ -144,6 +149,77 @@ describe("native stack selection", () => {
       github({ extra: true }),
     );
     expect(mid?.verification).toBeUndefined();
+  });
+  test("retries briefly when git-spice registers pull.stack after pushing (AI-2013)", async () => {
+    let calls = 0;
+    const delayed = github();
+    const unregistered = github({ unregistered: true });
+    const selected = await stackSelection(
+      pipeline,
+      "fixture",
+      (input) => {
+        const path = new URL(input instanceof Request ? input.url : input)
+          .pathname;
+        if (path.endsWith("/pulls/12")) {
+          calls++;
+          return calls === 1 ? unregistered(input) : delayed(input);
+        }
+        return delayed(input);
+      },
+      { retryDelaysMs: [10], sleep: () => Promise.resolve() },
+    );
+    expect(calls).toBe(2);
+    expect(selected?.verification?.base).toBe(base);
+  });
+  test("treats a PR unstacked onto main mid-webhook as a standalone PR instead of HTTP 500", async () => {
+    const mainPipeline = PipelineSchema.parse({
+      ...fixture.pipeline,
+      ref: "refs/pull/12/head",
+      commit: top,
+      refspec: "top:main",
+      branch: "main",
+      changed_files: ["top-only"],
+    });
+    let pullCalls = 0;
+    const baseHandler = github();
+    const selected = await stackSelection(mainPipeline, "fixture", (input) => {
+      const path = new URL(input instanceof Request ? input.url : input)
+        .pathname;
+      if (path.endsWith("/pulls/12")) {
+        pullCalls++;
+        if (pullCalls >= 2) {
+          return Promise.resolve(
+            Response.json({
+              number: 12,
+              head: branch("top", top),
+              base: branch("main", base),
+              stack: null,
+            }),
+          );
+        }
+      }
+      if (path.endsWith("/stacks/3")) {
+        return Promise.resolve(
+          Response.json({
+            number: 3,
+            open: true,
+            base: branch("main", base),
+            pull_requests: [
+              {
+                number: 11,
+                head: branch("parent", parent),
+                base: branch("main", base),
+                user: { login: "shepherdjerred" },
+                state: "open",
+                merged_at: null,
+              },
+            ],
+          }),
+        );
+      }
+      return baseHandler(input);
+    });
+    expect(selected).toBeUndefined();
   });
   test("automation ancestors retain exact-head approval and isolated cache grants", async () => {
     const author = "renovate[bot]";

@@ -1,5 +1,5 @@
+import { setTimeout as pause } from "node:timers/promises";
 import { Context } from "@temporalio/activity";
-import { Octokit } from "octokit";
 import { pullRequestTarget } from "#lib/pull-request-target.ts";
 import { captureActivityException } from "#observability/activity-errors.ts";
 import {
@@ -11,6 +11,13 @@ import {
   prMergeConflictCheckTotal,
 } from "#observability/metrics.ts";
 import type { CheckPrMergeConflictsInput } from "#shared/schemas.ts";
+import {
+  defaultCreateClient,
+  type CommitStatus,
+  type CommitStatusState,
+  type CommitStatusWrite,
+  type ConflictCheckClient,
+} from "./merge-conflicts/client.ts";
 import {
   PrHeadMovedError,
   defaultPrepareWorkDir,
@@ -33,49 +40,8 @@ export function parseConflictPaths(stdout: string): string[] {
 
 const COMPONENT = "pr-merge-conflict-check";
 const STATUS_CONTEXT = "ci/merge-conflict";
-const STATUSES_PAGE_SIZE = 100;
 const CONCURRENCY_LIMIT = 5;
 const HEARTBEAT_INTERVAL_MS = 10_000;
-
-export type ConflictCheckPullRef = {
-  number: number;
-  head: { sha: string; ref: string };
-  base: { ref: string };
-};
-
-export type CommitStatusState = "success" | "failure" | "pending" | "error";
-
-type CommitStatusRef = {
-  owner: string;
-  repo: string;
-  sha: string;
-  context: string;
-};
-
-type CommitStatus = {
-  state: string;
-  description: string | null;
-  target_url: string | null;
-};
-
-type CommitStatusWrite = CommitStatusRef & {
-  state: CommitStatusState;
-  description: string;
-  target_url?: string;
-};
-
-/**
- * Minimal client surface the activity needs. Production wraps `new Octokit()`,
- * tests inject a stub — neither has to grapple with Octokit's full type tree.
- */
-export type ConflictCheckClient = {
-  listOpenPrs: (params: {
-    owner: string;
-    repo: string;
-  }) => Promise<ConflictCheckPullRef[]>;
-  readCommitStatus: (ref: CommitStatusRef) => Promise<CommitStatus | null>;
-  createCommitStatus: (params: CommitStatusWrite) => Promise<void>;
-};
 
 /**
  * Inject token minting + the client wrapper + the git executor so the unit
@@ -133,50 +99,6 @@ function jsonLog(
 
 function triggerLabel(input: CheckPrMergeConflictsInput): "main" | "pr" {
   return input.kind === "all-prs" ? "main" : "pr";
-}
-
-function defaultCreateClient(token: string): ConflictCheckClient {
-  const octokit = new Octokit({ auth: token });
-  return {
-    async listOpenPrs(params) {
-      const data = await octokit.paginate(octokit.rest.pulls.list, {
-        owner: params.owner,
-        repo: params.repo,
-        state: "open",
-        per_page: 100,
-      });
-      return data;
-    },
-    async readCommitStatus({ owner, repo, sha, context }) {
-      for (let page = 1; ; page += 1) {
-        const { data } = await octokit.rest.repos.getCombinedStatusForRef({
-          owner,
-          repo,
-          ref: sha,
-          per_page: STATUSES_PAGE_SIZE,
-          page,
-        });
-        const status = data.statuses.find(
-          (entry) => entry.context.toLowerCase() === context,
-        );
-        if (status !== undefined) return status;
-        if (page * STATUSES_PAGE_SIZE >= data.total_count) return null;
-      }
-    },
-    async createCommitStatus(params) {
-      await octokit.rest.repos.createCommitStatus({
-        owner: params.owner,
-        repo: params.repo,
-        sha: params.sha,
-        context: params.context,
-        state: params.state,
-        description: params.description,
-        ...(params.target_url === undefined
-          ? {}
-          : { target_url: params.target_url }),
-      });
-    },
-  };
 }
 
 function statusMatches(
@@ -357,9 +279,12 @@ function emptyResult(
   };
 }
 
+const STACK_REGISTRATION_RETRY_DELAYS_MS = [1500, 2500] as const;
+
 async function enumeratePrs(
   input: CheckPrMergeConflictsInput,
   client: ConflictCheckClient,
+  sleep: (ms: number) => Promise<void>,
 ): Promise<PrToCheck[] | { skipped: true; reason: string }> {
   if (input.kind === "all-prs") {
     const refs = await client.listOpenPrs({
@@ -378,6 +303,28 @@ async function enumeratePrs(
       }));
   }
   if (input.baseRef !== "main") {
+    // git-spice pushes branch refs 1-2s before GitHub registers pull.stack
+    // (AI-2013). Re-read the PR briefly before skipping a non-main base.
+    if (client.getPr !== undefined) {
+      for (const delayMs of STACK_REGISTRATION_RETRY_DELAYS_MS) {
+        await sleep(delayMs);
+        const live = await client.getPr({
+          owner: input.owner,
+          repo: input.repo,
+          prNumber: input.prNumber,
+        });
+        if (pullRequestTarget(live) === "main") {
+          return [
+            {
+              number: input.prNumber,
+              headSha: input.headSha,
+              headRef: live.head.ref,
+              baseRef: "main",
+            },
+          ];
+        }
+      }
+    }
     return { skipped: true, reason: "base-not-main" };
   }
   return [
@@ -402,7 +349,11 @@ export async function runCheckPrMergeConflictsImpl(
   )();
   const client = (deps.createClient ?? defaultCreateClient)(tokenResult.token);
 
-  const enumerated = await enumeratePrs(input, client);
+  const enumerated = await enumeratePrs(
+    input,
+    client,
+    deps.sleep ?? ((ms) => pause(ms)),
+  );
   if ("skipped" in enumerated) {
     jsonLog("info", "skipping single-pr check: base is not main", {
       prNumber: input.kind === "single-pr" ? input.prNumber : undefined,

@@ -21,7 +21,13 @@ import {
   MergeError,
   mutate,
 } from "./scheduler.ts";
-import { fromRow, load, readList, waitForBatch } from "./read.ts";
+import {
+  fromRow,
+  load,
+  MergeChangeBroker,
+  readList,
+  waitForBatch,
+} from "./read.ts";
 
 const worker = "merge-worker";
 const leaseSeconds = 180;
@@ -301,12 +307,19 @@ async function finish(sql: SQL, result: MergeResult) {
 
 export class MergeStore {
   readonly database: SQL;
+  private readonly broker: MergeChangeBroker;
 
   constructor(
     databaseUrl: string,
     private readonly active: CheckIncident,
   ) {
     this.database = new SQL(databaseUrl);
+    this.broker = new MergeChangeBroker(databaseUrl);
+  }
+
+  async close() {
+    await this.broker.close();
+    await this.database.close();
   }
 
   async get(id: string) {
@@ -315,7 +328,12 @@ export class MergeStore {
   }
 
   wait(id: string, after: number, aborted: AbortSignal) {
-    return waitForBatch(this.database, id, after, aborted);
+    return waitForBatch(this.database, {
+      id,
+      after,
+      aborted,
+      broker: this.broker,
+    });
   }
 
   list(needsAction: boolean) {

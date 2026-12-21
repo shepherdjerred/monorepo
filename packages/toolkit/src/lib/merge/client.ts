@@ -124,32 +124,57 @@ export class MergeClient {
   }
 }
 
+export type WaitForMergeOptions = {
+  client: Pick<MergeClient, "status">;
+  id: string;
+  after: number;
+  signal: AbortSignal;
+  backoffMs?: (failures: number) => number;
+};
+
+const MAX_WAIT_RETRIES = 12;
+const defaultWaitBackoffMs = (failures: number) =>
+  Math.min(10_000, 500 * 2 ** failures);
+
+export async function waitForMergeWithOptions(
+  options: WaitForMergeOptions,
+): Promise<MergeStatus> {
+  for (;;) {
+    const item = await waitSnapshot(options);
+    if (item.terminal || (item.needsAction && item.attempt > options.after))
+      return item;
+  }
+}
+
 /** Every wait is a read. No waiter owns a lease, consumes an event, or starts a repair. */
-export async function waitForMerge(
+export function waitForMerge(
   client: Pick<MergeClient, "status">,
   id: string,
   after: number,
   signal: AbortSignal,
 ): Promise<MergeStatus> {
-  for (;;) {
-    const item = await waitSnapshot(client, id, after, signal);
-    if (item.terminal || (item.needsAction && item.attempt > after))
-      return item;
-  }
+  return waitForMergeWithOptions({ client, id, after, signal });
 }
-async function waitSnapshot(
-  client: Pick<MergeClient, "status">,
-  id: string,
-  after: number,
-  signal: AbortSignal,
-) {
+
+async function waitSnapshot(options: WaitForMergeOptions) {
+  const {
+    client,
+    id,
+    after,
+    signal,
+    backoffMs = defaultWaitBackoffMs,
+  } = options;
   for (let failures = 0; ; failures++) {
     signal.throwIfAborted();
     try {
       return await client.status(id, signal, after);
     } catch (error) {
-      if (!(error instanceof TemporaryDisconnect) || failures >= 5) throw error;
-      await pause(500 * 2 ** failures, undefined, { signal });
+      if (
+        !(error instanceof TemporaryDisconnect) ||
+        failures >= MAX_WAIT_RETRIES
+      )
+        throw error;
+      await pause(backoffMs(failures), undefined, { signal });
     }
   }
 }
