@@ -66,6 +66,7 @@ describe("synthesized OpenTofu configuration", () => {
       "github_repository.monorepo",
       "github_repository.shepherdjerred",
       "github_repository_ruleset.monorepo_main",
+      "github_repository_ruleset.monorepo_merge_writer",
       "github_repository_webhook.pr_bot",
     ]);
     expect(github.import).toEqual([

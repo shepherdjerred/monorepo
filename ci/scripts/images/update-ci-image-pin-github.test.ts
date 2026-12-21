@@ -7,8 +7,12 @@ import {
   retireStalePromotion,
 } from "./update-ci-image-pin-github.ts";
 
-const { execute } = vi.hoisted(() => ({ execute: vi.fn<typeof run>() }));
+const { execute, submitProducer } = vi.hoisted(() => ({
+  execute: vi.fn<typeof run>(),
+  submitProducer: vi.fn<() => Promise<boolean>>(),
+}));
 vi.mock("../../../scripts/lib/run.ts", () => ({ run: execute }));
+vi.mock("../../../scripts/lib/merge/producer.ts", () => ({ submitProducer }));
 const sha = "a".repeat(40);
 const readyPr = { number: 12, isDraft: false, headRefOid: sha };
 const options = {
@@ -25,7 +29,11 @@ const options = {
     digest: `sha256:${"b".repeat(64)}`,
   },
 };
-beforeEach(() => execute.mockReset());
+beforeEach(() => {
+  execute.mockReset();
+  submitProducer.mockReset();
+  submitProducer.mockResolvedValue(true);
+});
 function readyPromotion(autoMerge: boolean): void {
   execute.mockImplementation((command = []) =>
     Promise.resolve({
@@ -49,20 +57,17 @@ test("ready promotion PRs with auto-merge are neither pushed nor retired", async
     expect(command.includes("list") || command.includes("view")).toBe(true);
   }
 });
-test("a ready promotion missing auto-merge gets it before deferring", async () => {
+test("a ready promotion missing auto-merge submits to Merge before deferring", async () => {
   readyPromotion(false);
   expect(await deferReadyPromotion(readyPr, {})).toBe(true);
+  expect(submitProducer).toHaveBeenCalledWith({
+    producer: "ci-image-pin",
+    pr: "12",
+    githubToken: undefined,
+    headSha: sha,
+  });
   const commands = execute.mock.calls.map((call) => call[0]);
-  expect(commands.at(-1)).toEqual([
-    "gh",
-    "pr",
-    "merge",
-    "--repo",
-    "shepherdjerred/monorepo",
-    "12",
-    "--auto",
-    "--squash",
-  ]);
+  expect(commands.some((command) => command.includes("merge"))).toBe(false);
   expect(commands.some((command) => command.includes("push"))).toBe(false);
 });
 test("draft promotions are not deferred", async () => {
@@ -85,8 +90,8 @@ test("a moved draft head rejects a stale update before push", async () => {
   );
   expect(execute).toHaveBeenCalledTimes(1);
 });
-test("new promotion PRs are ready with squash auto-merge", async () => {
-  const outputs = ["[]", "", "", "", "12", ""];
+test("new promotion PRs are ready and submitted to Merge", async () => {
+  const outputs = ["[]", "", "", "", "12", sha];
   execute.mockImplementation(() =>
     Promise.resolve({
       exitCode: 0,
@@ -99,16 +104,13 @@ test("new promotion PRs are ready with squash auto-merge", async () => {
   expect(commands.find((command) => command.includes("create"))).not.toContain(
     "--draft",
   );
-  expect(commands.at(-1)).toEqual([
-    "gh",
-    "pr",
-    "merge",
-    "--repo",
-    "shepherdjerred/monorepo",
-    "12",
-    "--auto",
-    "--squash",
-  ]);
+  expect(submitProducer).toHaveBeenCalledWith({
+    producer: "ci-image-pin",
+    pr: "12",
+    githubToken: undefined,
+    headSha: sha,
+  });
+  expect(commands.some((command) => command.includes("merge"))).toBe(false);
   expect(commands.find((command) => command.includes("push"))).toContain(
     `--force-with-lease=refs/heads/${options.definition.branch}:${sha}`,
   );

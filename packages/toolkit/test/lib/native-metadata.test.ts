@@ -228,13 +228,14 @@ describe.skipIf(process.platform === "win32")(
       expect(result.stderr).not.toContain("native error");
     });
 
-    test("pr land resolves WOODPECKER_TOKEN after argument validation", async () => {
+    test("pr land routes to Hub Merge without resolving WOODPECKER_TOKEN when Merge is active", async () => {
       const result = await invokeWithCredentialSentinel(["pr", "land", "123"]);
       expect(result.code).toBe(2);
       expect(result.stdout).toBe("");
-      expect(result.stderr).toContain(
+      expect(result.stderr).not.toContain(
         "credential-resolver-sentinel:WOODPECKER_TOKEN",
       );
+      expect(result.stderr).toContain("GitHub credential is empty");
     });
 
     test.each([

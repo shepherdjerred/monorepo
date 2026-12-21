@@ -18,7 +18,7 @@
   "resource": {
     "github_repository": {
       "monorepo": {
-        "allow_auto_merge": true,
+        "allow_auto_merge": false,
         "allow_merge_commit": false,
         "allow_rebase_merge": false,
         "allow_squash_merge": true,
@@ -66,6 +66,7 @@
         "rules": {
           "deletion": true,
           "non_fast_forward": true,
+          "pull_request": { "allowed_merge_methods": ["squash"] },
           "required_linear_history": true,
           "required_status_checks": {
             "required_check": [
@@ -76,6 +77,28 @@
             "strict_required_status_checks_policy": false
           }
         },
+        "target": "branch"
+      },
+      "monorepo_merge_writer": {
+        "bypass_actors": [
+          {
+            "actor_id": 6317684,
+            "actor_type": "Integration",
+            "bypass_mode": "pull_request"
+          },
+          {
+            "actor_id": 5,
+            "actor_type": "RepositoryRole",
+            "bypass_mode": "pull_request"
+          }
+        ],
+        "conditions": {
+          "ref_name": { "exclude": [], "include": ["~DEFAULT_BRANCH"] }
+        },
+        "enforcement": "active",
+        "name": "merge-writer",
+        "repository": "${github_repository.monorepo.name}",
+        "rules": { "update": true },
         "target": "branch"
       }
     },
