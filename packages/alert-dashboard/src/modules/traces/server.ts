@@ -60,10 +60,51 @@ function unauthorized(context: Context): Response {
   return context.json({ error: "Unauthorized" }, 401);
 }
 
+class RequestAbortedError extends Error {
+  constructor() {
+    super("Request aborted");
+    this.name = "RequestAbortedError";
+  }
+}
+
+function isTempoTransportError(error: unknown): boolean {
+  if (error instanceof DOMException) {
+    return error.name === "AbortError" || error.name === "TimeoutError";
+  }
+  return (
+    error instanceof TypeError ||
+    (error instanceof Error &&
+      (error.name === "AbortError" || error.name === "TimeoutError"))
+  );
+}
+
+async function callTempo<T>(
+  operation: () => Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (signal.aborted) {
+      throw new RequestAbortedError();
+    }
+    if (error instanceof UpstreamError) {
+      throw error;
+    }
+    if (isTempoTransportError(error)) {
+      throw new UpstreamError("tempo", "upstream connection failed");
+    }
+    throw error;
+  }
+}
+
 function upstreamErrorResponse(
   error: unknown,
   context: Context,
 ): Response | undefined {
+  if (error instanceof RequestAbortedError) {
+    return new Response(null, { status: 499 });
+  }
   return error instanceof UpstreamError
     ? context.json({ error: error.message, code: "upstream_unavailable" }, 502)
     : undefined;
@@ -82,7 +123,10 @@ async function searchTempoTraces(input: {
   const directId =
     query.q === undefined ? null : TraceIdTextSchema.safeParse(query.q);
   if (directId?.success === true) {
-    const otlp = await tempo.getTrace(directId.data, signal);
+    const otlp = await callTempo(
+      () => tempo.getTrace(directId.data, signal),
+      signal,
+    );
     if (otlp === null) {
       return TracesSearchResponseSchema.parse({
         source: "tempo",
@@ -118,14 +162,18 @@ async function searchTempoTraces(input: {
   });
   const start = toContractDate(Temporal.Instant.fromEpochMilliseconds(fromMs));
   const end = toContractDate(Temporal.Instant.fromEpochMilliseconds(nowMs));
-  const searchResult = await tempo.search({
-    query: traceQl,
-    start,
-    end,
-    limit: query.limit,
-    spss: 5,
+  const searchResult = await callTempo(
+    () =>
+      tempo.search({
+        query: traceQl,
+        start,
+        end,
+        limit: query.limit,
+        spss: 5,
+        signal,
+      }),
     signal,
-  });
+  );
 
   const indexedById = store.summariesByTraceIds(
     searchResult.traces.map((trace) => trace.traceId),
@@ -255,7 +303,10 @@ export function createTracesServerModule(
 
         if (tempo !== null) {
           try {
-            const otlp = await tempo.getTrace(traceId, context.req.raw.signal);
+            const otlp = await callTempo(
+              () => tempo.getTrace(traceId, context.req.raw.signal),
+              context.req.raw.signal,
+            );
             if (otlp !== null) {
               const hydratedEnvelopes = await hydrateOtlpEnvelopes(
                 otlp,
