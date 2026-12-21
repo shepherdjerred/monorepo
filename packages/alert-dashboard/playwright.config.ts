@@ -47,7 +47,7 @@ export default defineConfig({
   use: { baseURL, trace: "on-first-retry" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `bun run build && cd ../.. && bun packages/alert-dashboard/e2e/server.ts ${String(dashboardPort)}`,
+    command: `cd ../.. && bun packages/alert-dashboard/e2e/server.ts ${String(dashboardPort)}`,
     url: `${baseURL}/healthz`,
     timeout: 120_000,
     reuseExistingServer: dashboardReuse === "1",

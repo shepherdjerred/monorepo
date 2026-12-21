@@ -73,12 +73,28 @@ async function open(
   document.body.append(element);
   frame = element;
   await loaded;
-  await expect
-    .poll(() => frameDocument(element)?.body.textContent.includes(view.ready), {
-      timeout: READY_TIMEOUT_MS,
-      message: `${view.path} never showed "${view.ready}"`,
-    })
-    .toBe(true);
+  try {
+    await expect
+      .poll(
+        () => frameDocument(element)?.body.textContent.includes(view.ready),
+        {
+          timeout: READY_TIMEOUT_MS,
+          message: `${view.path} never showed "${view.ready}"`,
+        },
+      )
+      .toBe(true);
+  } catch (error) {
+    const doc = frameDocument(element);
+    const title = doc?.title ?? "(no document)";
+    const preview = (doc?.body.textContent ?? "")
+      .replaceAll(/\s+/gu, " ")
+      .trim()
+      .slice(0, 160);
+    throw new Error(
+      `${view.path} never showed "${view.ready}" (title="${title}", body="${preview}")`,
+      { cause: error },
+    );
+  }
   const appDocument = frameDocument(element);
   const appWindow = element.contentWindow;
   if (appDocument === null || appWindow === null) {

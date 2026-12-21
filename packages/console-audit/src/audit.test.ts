@@ -10,7 +10,13 @@ import {
 import { contactSheetHtml } from "./contact-sheet.ts";
 import { frameableHeaders, withoutFrameAncestors } from "./proxy.ts";
 import { CONSOLES } from "./consoles.ts";
-import { SERVERS } from "./servers.ts";
+import {
+  AUDIT_PORT_COUNT,
+  AUDIT_PORT_START,
+  allocateLoopbackPort,
+  isHealthResponse,
+} from "./ports.ts";
+import { SERVERS, serveStaticClient } from "./servers.ts";
 import { CONSOLE_IDS } from "./views.ts";
 
 const conforming: PageMeasure = {
@@ -319,5 +325,55 @@ describe("contactSheetHtml", () => {
     expect(html).toContain(
       '<tr><th scope="row">Hub</th><td>did not start</td><td>list light 1280px</td></tr>',
     );
+  });
+});
+
+describe("fixture port allocation and readiness", () => {
+  test("allocates distinct loopback ports below the Linux/macOS ephemeral range", () => {
+    const reserved = new Set<number>();
+    const ports = Array.from({ length: 32 }, () =>
+      allocateLoopbackPort(reserved, () => true),
+    );
+    expect(new Set(ports).size).toBe(32);
+    for (const port of ports) {
+      expect(port).toBeGreaterThanOrEqual(AUDIT_PORT_START);
+      expect(port).toBeLessThan(AUDIT_PORT_START + AUDIT_PORT_COUNT);
+      expect(port).toBeLessThan(32_768);
+    }
+  });
+
+  test("rejects HTML SPA fallbacks as health responses", () => {
+    expect(
+      isHealthResponse(
+        new Response("<!doctype html><html></html>", {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isHealthResponse(
+        new Response('{"status":"ok"}', {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    ).toBe(true);
+    expect(isHealthResponse(new Response("ok", { status: 200 }))).toBe(true);
+    expect(isHealthResponse(new Response("err", { status: 503 }))).toBe(false);
+  });
+
+  test("serveStaticClient answers 404 on /healthz and /readyz", async () => {
+    const upstream = serveStaticClient("packages/charts");
+    try {
+      const [healthz, readyz] = await Promise.all([
+        fetch(`${upstream.origin}/healthz`),
+        fetch(`${upstream.origin}/readyz`),
+      ]);
+      expect(healthz.status).toBe(404);
+      expect(readyz.status).toBe(404);
+    } finally {
+      await upstream.stop();
+    }
   });
 });

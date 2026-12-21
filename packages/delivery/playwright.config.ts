@@ -80,7 +80,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `bun run build && bun e2e/server.ts ${String(mainServer.port)}`,
+      command: `bun e2e/server.ts ${String(mainServer.port)}`,
       url: `${baseURL}/readyz`,
       timeout: 120_000,
       reuseExistingServer: mainServer.reuseExistingServer,
