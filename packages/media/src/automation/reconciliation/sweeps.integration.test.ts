@@ -19,6 +19,28 @@ async function sweepAllDownloads(ctx: Parameters<typeof sweepDownloads>[0]) {
   throw new Error("Download sweep did not finish its actual fixture attempts");
 }
 
+async function expectSingleRecovery(
+  ctx: Parameters<typeof sweepDownloads>[0],
+  activities: ReturnType<typeof createAcquisitionActivities>,
+  input: Parameters<typeof activities.reconcileMediaIntent>[0],
+  attemptId: string,
+) {
+  await sweepAllDownloads(ctx);
+  await sweepAllDownloads(ctx);
+  const recovery = await database().operation.findMany({
+    where: { idempotencyKey: { startsWith: `recover:${attemptId}:` } },
+  });
+  expect(recovery).toHaveLength(1);
+  const operation = recovery[0];
+  if (operation === undefined) throw new Error("Recovery absent");
+  expect(
+    await activities.reconcileMediaIntent({
+      ...input,
+      operationId: operation.id,
+    }),
+  ).toMatchObject({ status: "acquire", attemptId });
+}
+
 test("terminated coordinator after reservation commit is recovered once and adopts the same acquisition", async () => {
   const f = await fixture();
   const ctx = context();
@@ -32,25 +54,37 @@ test("terminated coordinator after reservation commit is recovered once and adop
       : id === `media-acquire-${attemptId}`
         ? null
         : { status: "RUNNING", runId: "other" };
-  await sweepAllDownloads(ctx);
-  await sweepAllDownloads(ctx);
-  const recovery = await database().operation.findMany({
-    where: { idempotencyKey: { startsWith: `recover:${attemptId}:` } },
-  });
-  expect(recovery).toHaveLength(1);
-  const operation = recovery[0];
-  if (operation === undefined) throw new Error("Recovery absent");
-  expect(
-    await activities.reconcileMediaIntent({
-      ...f.input,
-      operationId: operation.id,
-    }),
-  ).toMatchObject({ status: "acquire", attemptId });
+  await expectSingleRecovery(ctx, activities, f.input, attemptId);
   expect(
     await database().acquisitionAttempt.count({
       where: { mediaIds: { has: f.media.id } },
     }),
   ).toBe(1);
+});
+
+test("completed intent_changed coordinator with an active downloading attempt recovers once after runtime resumes", async () => {
+  const f = await fixture();
+  const db = database();
+  const ctx = context();
+  const activities = createAcquisitionActivities(ctx);
+  const reserved = await activities.reconcileMediaIntent(f.input);
+  if (reserved.attemptId === null) throw new Error("No acquisition reserved");
+  const attemptId = reserved.attemptId;
+  await db.acquisitionAttempt.update({
+    where: { id: attemptId },
+    data: { state: "downloading" },
+  });
+  await db.operation.update({
+    where: { id: f.input.operationId },
+    data: { status: "completed", result: { reason: "intent_changed" } },
+  });
+  ctx.describeWorkflow = async (id) =>
+    id === `media-operation-${f.input.operationId}`
+      ? { status: "COMPLETED", runId: "completed-root-run" }
+      : id === `media-acquire-${attemptId}`
+        ? { status: "COMPLETED", runId: "completed-child-run" }
+        : { status: "RUNNING", runId: "other" };
+  await expectSingleRecovery(ctx, activities, f.input, attemptId);
 });
 
 test("running child, unknown Temporal history, and old recovery epochs cannot authorize takeover", async () => {

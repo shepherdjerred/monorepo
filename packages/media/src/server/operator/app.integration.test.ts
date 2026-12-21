@@ -3,11 +3,14 @@ import { randomBytes } from "node:crypto";
 import { CredentialCipher } from "#application/security.ts";
 import type { PlexServerAccess } from "#application/plex-access.ts";
 import { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
+import type { Database } from "#infrastructure/database.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { createMediaOperator } from "#infrastructure/operator/service.ts";
 import { refreshManagedStorage } from "#infrastructure/handoff/managed-storage.ts";
 import { canonicalFixture } from "#integrations/legacy-observer/canonical-fixture.ts";
 import { legacyObserver } from "#integrations/legacy-observer/runtime.ts";
+import { MovieEditionContextV4Schema } from "#shared/movie-editions/lifecycle/public-v4.ts";
+import { MovieRequestResultV4Schema } from "#shared/movie-editions/lifecycle/lifecycle-v4.ts";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { createOperatorApp } from "./app.ts";
 
@@ -79,7 +82,11 @@ test("operator can activate with storage proof and queue an audited, idempotent 
       }),
     }),
   });
-  const write = (path: "/runtime" | "/requests", key: string, body: object) =>
+  const write = (
+    path: "/runtime" | "/requests" | "/movie-requests",
+    key: string,
+    body: object,
+  ) =>
     app.request(base + path, {
       method: path === "/runtime" ? "PUT" : "POST",
       headers: {
@@ -162,6 +169,120 @@ test("operator can activate with storage proof and queue an audited, idempotent 
   ).toMatchObject([
     { payload: { operatorSubject: subject, requesterUserId: owner.id } },
   ]);
+  await verifyOperatorMovieRequest({ db, ownerId: owner.id, app, write });
   expect(await db.mediaSession.count()).toBe(0);
   expect(afterWrite).toHaveBeenCalled();
 });
+
+async function verifyOperatorMovieRequest(input: {
+  db: Database;
+  ownerId: string;
+  app: ReturnType<typeof createOperatorApp>;
+  write: (
+    path: "/runtime" | "/requests" | "/movie-requests",
+    key: string,
+    body: object,
+  ) => Response | Promise<Response>;
+}) {
+  const { db, ownerId, app, write } = input;
+  const profile = await db.qualityProfile.create({
+    data: {
+      name: "Fixture movie profile",
+      rules: {
+        qualities: ["2160p"],
+        rejectedCodecs: [],
+        requiredAudioLanguages: [],
+        minimumBytes: 1_000_000,
+        maximumBytes: 100_000_000_000,
+        tagScores: {},
+        cutoffQuality: "2160p",
+        cutoffScore: 100,
+        minimumScore: 0,
+      },
+    },
+  });
+  await db.qualityProfileDefault.create({
+    data: { kind: "movie", profileId: profile.id },
+  });
+  const chosenMovie = await db.mediaItem.create({
+    data: { kind: "movie", tmdbId: 4977, title: "Paprika" },
+  });
+  const contextRes = await app.request(
+    `${base}/movies/${chosenMovie.id}/edition-context`,
+    { headers: bearer },
+  );
+  expect(contextRes.status).toBe(200);
+  const editionContext = MovieEditionContextV4Schema.parse(
+    await contextRes.json(),
+  );
+  const defaultOption = editionContext.options.find(
+    (option) => option.edition === "default",
+  );
+  if (defaultOption === undefined)
+    throw new Error("Missing default edition option");
+  const movieRequestBody = {
+    schemaVersion: 4,
+    mediaId: chosenMovie.id,
+    expected: {
+      mediaVersion: editionContext.mediaVersion,
+      targetVersion: defaultOption.targetVersion,
+      definition: defaultOption.storedDefinition,
+      request: null,
+    },
+    selection: {
+      edition: "default",
+      definitionVersion: 0,
+      definitionDigest: defaultOption.definitionDigest,
+      registryVersion: 1,
+    },
+    options: {
+      keepingPolicy: "temporary",
+      subtitleLanguages: ["en"],
+    },
+  };
+  const movieRes = await write(
+    "/movie-requests",
+    "movie-v4-fixture",
+    movieRequestBody,
+  );
+  expect(movieRes.status).toBe(202);
+  const movieResult = MovieRequestResultV4Schema.parse(await movieRes.json());
+  expect(movieResult.state).toBe("queued");
+  expect(movieResult.operationId).not.toBeNull();
+  const movieReplay = await write(
+    "/movie-requests",
+    "movie-v4-fixture",
+    movieRequestBody,
+  );
+  expect(await movieReplay.json()).toEqual(movieResult);
+  expect(
+    await db.mediaRequest.findUniqueOrThrow({
+      where: {
+        userId_mediaId_edition: {
+          userId: ownerId,
+          mediaId: chosenMovie.id,
+          edition: "default",
+        },
+      },
+    }),
+  ).toMatchObject({
+    active: true,
+    movieEditionChoiceId: movieResult.choiceId,
+  });
+  expect(
+    await db.applicationEvent.findMany({
+      where: {
+        kind: "operator_movie_request_created",
+        mediaId: chosenMovie.id,
+      },
+    }),
+  ).toMatchObject([
+    {
+      actorId: subject,
+      payload: {
+        delegatedOwnerId: ownerId,
+        choiceId: movieResult.choiceId,
+      },
+    },
+  ]);
+}

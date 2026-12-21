@@ -146,8 +146,14 @@ export class MovieLifecycleCommands extends MoviePublicCommandsV4 {
     actor: MediaActor,
     key: string,
     raw: MovieRequestV4,
-    beforeNewCommand?: () => Promise<void>,
+    options?:
+      | (() => Promise<void>)
+      | { beforeNewCommand?: () => Promise<void>; operatorSubject?: string },
   ) {
+    const beforeNewCommand =
+      typeof options === "function" ? options : options?.beforeNewCommand;
+    const operatorSubject =
+      typeof options === "function" ? undefined : options?.operatorSubject;
     const input = MovieRequestV4Schema.parse(raw);
     const budget = new PublicationAuthorityReadBudget();
     let access: MovieChoiceAccess | undefined;
@@ -156,7 +162,11 @@ export class MovieLifecycleCommands extends MoviePublicCommandsV4 {
       actor,
       key,
       {
-        command: { protocol: "movie_request_v4", input },
+        command: {
+          protocol: "movie_request_v4",
+          input,
+          ...(operatorSubject === undefined ? {} : { operatorSubject }),
+        },
         decode: (value) => MovieRequestResultV4Schema.parse(value),
         beforeNewCommand: async () => {
           await beforeNewCommand?.();
@@ -239,6 +249,22 @@ export class MovieLifecycleCommands extends MoviePublicCommandsV4 {
           { scope, epoch, access },
           budget,
         );
+        if (operatorSubject !== undefined) {
+          await tx.applicationEvent.create({
+            data: {
+              mediaId: input.mediaId,
+              actorId: operatorSubject,
+              kind: "operator_movie_request_created",
+              payload: {
+                requestId: result.request.id,
+                delegatedOwnerId: actor.id,
+                choiceId: result.choice.id,
+                edition: scope.edition,
+                operationId,
+              },
+            },
+          });
+        }
         freshness?.assertActive();
         return MovieRequestResultV4Schema.parse({
           schemaVersion: 4,

@@ -15,8 +15,47 @@ import { readCurrentPlexBinding } from "#infrastructure/plex-binding/read.ts";
 
 type Selection = Awaited<ReturnType<typeof selectMovieRetryV4>>;
 
-/** A closed coordinator already saw the previously recorded partial transfer disappear. */
-function missingSource(context: MediaAutomationContext, selected: Selection) {
+type MissingObserver = {
+  id: string;
+  status: string;
+  result: unknown;
+  updatedAt: Date;
+};
+
+function missingObservation(
+  operation: MissingObserver,
+  unconfirmedRetry: MissingObserver | null,
+  observedAt: Date,
+) {
+  if (
+    operation.status === "reconciling" &&
+    observedAt < operation.updatedAt &&
+    z
+      .object({ reason: z.literal("torrent_missing") })
+      .safeParse(operation.result).success
+  )
+    return { coordinator: operation.id, updatedAt: operation.updatedAt };
+  if (
+    unconfirmedRetry?.status === "reconciling" &&
+    observedAt < unconfirmedRetry.updatedAt &&
+    ["completed", "reconciling"].includes(operation.status) &&
+    z
+      .object({ reason: z.literal("movie_retry_torrent_unconfirmed") })
+      .safeParse(unconfirmedRetry.result).success
+  )
+    return {
+      coordinator: unconfirmedRetry.id,
+      updatedAt: unconfirmedRetry.updatedAt,
+    };
+  return null;
+}
+
+/** A closed coordinator or retry already saw the previously recorded partial transfer disappear. */
+function missingSource(
+  context: MediaAutomationContext,
+  selected: Selection,
+  unconfirmedRetry: MissingObserver | null,
+) {
   if (selected.kind !== "initial") return null;
   const { attempt, operation, recorded } = selected.source;
   const { torrent } = attempt;
@@ -26,14 +65,15 @@ function missingSource(context: MediaAutomationContext, selected: Selection) {
     torrent?.state !== "downloading" ||
     !torrent.owned ||
     torrent.ownershipEpoch !== attempt.recoveryEpoch ||
-    torrent.observedAt === null ||
-    torrent.observedAt >= operation.updatedAt ||
-    operation.status !== "reconciling" ||
-    !z
-      .object({ reason: z.literal("torrent_missing") })
-      .safeParse(operation.result).success
+    torrent.observedAt === null
   )
     return null;
+  const observation = missingObservation(
+    operation,
+    unconfirmedRetry,
+    torrent.observedAt,
+  );
+  if (observation === null) return null;
   const { infoHash } = CandidateSourceEvidenceSchema.parse(
     recorded.release.sourceEvidence,
   );
@@ -62,10 +102,50 @@ function missingSource(context: MediaAutomationContext, selected: Selection) {
       id: torrent.id,
       observation: torrent.observation,
       observedAt: torrent.observedAt.toISOString(),
-      coordinator: operation.id,
-      updatedAt: operation.updatedAt.toISOString(),
+      coordinator: observation.coordinator,
+      updatedAt: observation.updatedAt.toISOString(),
     }),
   };
+}
+
+async function readUnconfirmedRetry(
+  db: Pick<Prisma.TransactionClient, "operation">,
+  selected: Selection,
+  retryKey: string,
+  budget: PublicationAuthorityReadBudget,
+): Promise<MissingObserver | null> {
+  if (selected.kind !== "initial") return null;
+  const { attempt, operation } = selected.source;
+  const row = await db.operation.findFirst({
+    where: {
+      kind: "reconcile_movie_edition_v4",
+      status: "reconciling",
+      result: { path: ["reason"], equals: "movie_retry_torrent_unconfirmed" },
+      OR: [
+        { idempotencyKey: retryKey },
+        { idempotencyKey: `${retryKey}:choice-revalidated` },
+        { idempotencyKey: { startsWith: `${retryKey}:blocked:` } },
+      ],
+      AND: [
+        {
+          payload: {
+            path: ["movieRetryV1", "attemptId"],
+            equals: attempt.id,
+          },
+        },
+        {
+          payload: {
+            path: ["movieRetryV1", "previousCoordinatorOperationId"],
+            equals: operation.id,
+          },
+        },
+      ],
+    },
+    select: { id: true, status: true, result: true, updatedAt: true },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+  });
+  if (row !== null) budget.consume(1);
+  return row;
 }
 
 /** Read all categories. An empty or cold client cannot corroborate the loss of a specific transfer. */
@@ -73,8 +153,15 @@ export async function corroborateMissingMovieTransfer(
   context: MediaAutomationContext,
   selected: Selection,
   invocation: NonNullable<MediaAutomationContext["movieManagement"]>,
+  retryKey: string,
 ) {
-  const missing = missingSource(context, selected);
+  const unconfirmedRetry = await readUnconfirmedRetry(
+    context.db,
+    selected,
+    retryKey,
+    invocation.budget,
+  );
+  const missing = missingSource(context, selected, unconfirmedRetry);
   if (missing === null) return null;
   const { prior, attempt } = missing;
   const { execution, budget } = invocation;
@@ -138,6 +225,7 @@ export async function corroborateMissingMovieTransfer(
 type Retirement = {
   scope: MovieEditionScope;
   snapshot: string;
+  retryKey: string;
   budget: PublicationAuthorityReadBudget;
   access: MovieChoiceAccess;
 };
@@ -187,8 +275,14 @@ export async function retireMissingMovieTransfer(
   selected: Selection,
   input: Retirement,
 ) {
-  const { scope, snapshot, budget } = input;
-  const missing = missingSource(context, selected);
+  const { scope, snapshot, retryKey, budget } = input;
+  const unconfirmedRetry = await readUnconfirmedRetry(
+    tx,
+    selected,
+    retryKey,
+    budget,
+  );
+  const missing = missingSource(context, selected, unconfirmedRetry);
   if (missing?.snapshot !== snapshot) return false;
   const { attempt, torrent } = missing;
   const target = { mediaId: scope.mediaId, edition: scope.edition };
