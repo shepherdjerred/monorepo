@@ -232,7 +232,7 @@ function quotaSignals(now: Temporal.Instant): SignalInput[] {
       source: "ai",
       section: "ai",
       kind: "quota-window",
-      severity: usedRatio >= 0.8 ? "warning" : "ok",
+      severity: usedRatio >= 0.8 ? "info" : "ok",
       needsMe: false,
       title: `${provider} ${windowKind} window ${String(Math.round(usedRatio * 100))}% used`,
       attributes: {
@@ -372,7 +372,7 @@ function metrics(): FixtureMetric[] {
       { section: "ai", source: "ai" },
       METRIC_IDS.aiQuotaMaxUsedRatio,
       "Max quota used",
-      { value: 0.84, unit: "ratio", severity: "warning" },
+      { value: 0.84, unit: "ratio", severity: "info" },
     ),
     metric(
       { section: "maintenance", source: "maintenance" },

@@ -16,7 +16,6 @@ import type {
 } from "#lib/agent-runner/contract.ts";
 import {
   AgentTurnExecutionError,
-  deferredProviderBudget,
   nonRetryableGenerationFailure,
 } from "#lib/agent-runner/errors.ts";
 import {
@@ -24,6 +23,7 @@ import {
   type OpenAiWorkload,
 } from "#shared/agent/openai-workload-credentials.ts";
 import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
+import { deferAiProviderBudget } from "#observability/metrics-ai-budget.ts";
 import {
   ReportRemediationV1Schema,
   type ReportRemediationV1,
@@ -150,10 +150,8 @@ export async function runRemediationCodexTurn(input: {
   sourceEnv: Readonly<Record<string, string | undefined>>;
 }): Promise<AgentTurnOutcome> {
   input.signal.throwIfAborted();
-  const openAiApiKey = requireOpenAiWorkloadKey(
-    REMEDIATION_WORKLOADS[input.callSite],
-    input.sourceEnv,
-  );
+  const workload = REMEDIATION_WORKLOADS[input.callSite];
+  const openAiApiKey = requireOpenAiWorkloadKey(workload, input.sourceEnv);
   const secretState = await createAgentTaskSecretTokenState(
     undefined,
     input.sourceEnv,
@@ -198,7 +196,7 @@ export async function runRemediationCodexTurn(input: {
       throw nonRetryableGenerationFailure(error, input.failureTypePrefix);
     }
     const budget = providerBudgetFailure(error);
-    if (budget !== undefined) throw deferredProviderBudget(budget);
+    if (budget !== undefined) throw deferAiProviderBudget(workload, budget);
     throw error;
   }
 }

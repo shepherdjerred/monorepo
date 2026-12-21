@@ -17,6 +17,8 @@ import type {
   AgentTaskSdkRunInput,
 } from "./agent-task-sdk.ts";
 import { AgentTurnExecutionError } from "#lib/agent-runner/errors.ts";
+import { ProviderBudgetExceeded } from "#lib/agent-runner/provider-budget.ts";
+import { readAiProviderBudgetDeferredCount } from "#observability/metrics-ai-budget.ts";
 import {
   agentTaskSecretTokens,
   envForEvidenceCollector,
@@ -288,6 +290,34 @@ describe("agent task runtime support", () => {
     expect(caught instanceof Error ? caught.message : "").toContain(
       "hit max turns",
     );
+  });
+
+  it("records provider budget deferral metric before throwing ProviderBudgetDeferred", async () => {
+    const before = await readAiProviderBudgetDeferredCount(
+      "agent-task",
+      "project_spend_limit_exceeded",
+    );
+
+    const activities = createTestAgentTaskActivities(() => {
+      throw new AgentTurnExecutionError("budget exceeded", {
+        provider: "codex",
+        cause: new ProviderBudgetExceeded("project_spend_limit_exceeded"),
+        generationStarted: false,
+        possiblyAppliedEffects: false,
+        authOrQuotaFailure: true,
+      });
+    });
+
+    const caught = await captureRunFailure(activities);
+    expect(caught).toBeInstanceOf(ApplicationFailure);
+    expect(caught instanceof ApplicationFailure ? caught.type : undefined).toBe(
+      "ProviderBudgetDeferred",
+    );
+    const after = await readAiProviderBudgetDeferredCount(
+      "agent-task",
+      "project_spend_limit_exceeded",
+    );
+    expect(after).toBe(before + 1);
   });
 
   it("never retries an agent whose structured output violates the contract", async () => {

@@ -259,7 +259,7 @@ const QUOTA_WINDOWS: readonly QuotaWindow[] = [
 const USED_RATIO = 3;
 const RESET_HOURS = 4;
 
-/** `quotaSeverity`: OPS_POLICY warns at 80% and errors at 95%. */
+/** Legacy quota severity used by the `per-update` defect fixture. */
 function quotaSeverity(ratio: number): Severity {
   if (ratio >= 0.95) return "error";
   return ratio >= 0.8 ? "warning" : "ok";
@@ -274,10 +274,10 @@ function quotaSignals(
       const percent = String(Math.round(usedRatio * 100));
       const base = quotaSeverity(usedRatio);
       // Once fixed, the collector titles a window whose reset has passed as
-      // reset, and caps one that has reset or resets within six hours at info.
+      // reset, and caps every high subscription quota window at info so
+      // subscription usage never escalates to operational alerts.
       const reset = variant === "aggregate" && resetHours <= 0;
-      const capped =
-        variant === "aggregate" && resetHours <= 6 && base !== "ok";
+      const capped = variant === "aggregate" && base !== "ok";
       return {
         id: `ai:quota:${provider}:${windowId}`,
         source: "ai",
@@ -383,6 +383,7 @@ export function volumeOpsIngest(
           (window) => !aggregate || window[RESET_HOURS] > 0,
         ).map((window) => window[USED_RATIO]),
       ),
+      fullestQuotaSeverity: aggregate ? "info" : "error",
       renovatePending:
         renovateUpdates().length + RENOVATE_PENDING_CHECKS + TOOLS.length,
       aiMonthToDateUsd: AI_MONTH_TO_DATE_USD,

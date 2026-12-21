@@ -3,6 +3,7 @@ import type { z } from "zod/v4";
 import { temporalLlmRuntime } from "#activities/agent/synthesis-runtime.ts";
 import { deferredProviderBudget } from "#lib/agent-runner/errors.ts";
 import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
+import { recordAiProviderBudgetDeferred } from "#observability/metrics-ai-budget.ts";
 import {
   StormNewsDecisionSchema,
   StormNewsScreeningSchema,
@@ -78,7 +79,10 @@ export async function draftStormNews(input: {
       ...runtime.callOptions({ workload: "storm-promotion.weekly-news" }),
     }).catch((error: unknown) => {
       const budget = providerBudgetFailure(error);
-      if (budget !== undefined) throw deferredProviderBudget(budget);
+      if (budget !== undefined) {
+        recordAiProviderBudgetDeferred("storm-promotion", budget.code);
+        throw deferredProviderBudget(budget);
+      }
       throw error;
     });
     await recordUsage(creditUsage(result.usage));

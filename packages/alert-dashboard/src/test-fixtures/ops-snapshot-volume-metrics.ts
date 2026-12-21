@@ -38,6 +38,8 @@ export type VolumeReadings = {
   firing: Severity;
   /** Used ratio of the fullest quota window. */
   fullestQuota: number;
+  /** Severity of `ai.quota.max_used_ratio`; capped at `info` in the fixed collector. */
+  fullestQuotaSeverity: Severity;
   renovatePending: number;
   aiMonthToDateUsd: number;
   aiProjectedUsd: number;
@@ -111,7 +113,7 @@ export function volumeMetrics(readings: VolumeReadings): FixtureMetric[] {
       [
         m.aiQuotaMaxUsedRatio,
         "Fullest quota window",
-        reading(readings.fullestQuota, "error", "ratio"),
+        reading(readings.fullestQuota, readings.fullestQuotaSeverity, "ratio"),
       ],
     ]),
     ...placed("maintenance", "maintenance", [

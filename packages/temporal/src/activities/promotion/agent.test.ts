@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { ProviderBudgetExceeded } from "#lib/agent-runner/provider-budget.ts";
+import { readAiProviderBudgetDeferredCount } from "#observability/metrics-ai-budget.ts";
+import { failPromotionAgent } from "./agent-failure.ts";
 import { cleanupPromotionResources, runPromotionAgent } from "./agent.ts";
 import { promotionMaintenanceContext, promotionTarget } from "./manifest.ts";
 import { initialPromotionState } from "#shared/promotion/model.ts";
@@ -81,5 +84,41 @@ describe("promotion cleanup", () => {
     expect(await finish()).toBe("verified");
     expect(removed).toHaveBeenCalledOnce();
     expect(report).toHaveBeenCalledWith("tab", expect.any(Error));
+  });
+
+  it("records provider budget deferral metric in failPromotionAgent", async () => {
+    const store = memoryPromotionStore();
+    const before = await readAiProviderBudgetDeferredCount(
+      "storm-promotion",
+      "project_spend_limit_exceeded",
+    );
+
+    await expect(
+      failPromotionAgent({
+        error: new ProviderBudgetExceeded("project_spend_limit_exceeded"),
+        workload: "storm-promotion",
+        health: {
+          store,
+          targetId: "pmc",
+          occurrenceId: "occ-budget-test",
+          mode: "run",
+        },
+        diagnostic: {
+          store,
+          occurrenceId: "occ-budget-test",
+          tokens: [],
+          diagnostic: { error: "budget" },
+        },
+      }),
+    ).rejects.toMatchObject({
+      nonRetryable: true,
+      type: "ProviderBudgetDeferred",
+    });
+
+    const after = await readAiProviderBudgetDeferredCount(
+      "storm-promotion",
+      "project_spend_limit_exceeded",
+    );
+    expect(after).toBe(before + 1);
   });
 });

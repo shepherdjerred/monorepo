@@ -3,7 +3,7 @@ import {
   type ProviderBudgetExceeded,
 } from "#lib/agent-runner/provider-budget.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
-import { providerBudgetDeferredTotal } from "#observability/metrics-ai-budget.ts";
+import { recordAiProviderBudgetDeferred } from "#observability/metrics-ai-budget.ts";
 
 const log = createStructuredLogger("ops.renovate-delta");
 
@@ -40,7 +40,7 @@ export class RenovateProviderBudget {
   report(deferredSynthesis: number, deferredResearch: number) {
     if (this.failure === undefined) return;
     const { code } = this.failure;
-    providerBudgetDeferredTotal.inc({ workload: "renovate-enrichment", code });
+    recordAiProviderBudgetDeferred("renovate-enrichment", code);
     log("warning", "Renovate enrichment deferred by provider budget", {
       code,
       deferredSynthesis,

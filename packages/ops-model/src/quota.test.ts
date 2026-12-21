@@ -10,28 +10,26 @@ const selfHealingMs = OPS_POLICY.quotaSelfHealingMinutes * MINUTE_MS;
 const THRESHOLD_CASES = [
   [0, "ok"],
   [0.79, "ok"],
-  [0.8, "warning"],
-  [0.94, "warning"],
-  [0.95, "error"],
-  [1, "error"],
+  [0.8, "info"],
+  [0.94, "info"],
+  [0.95, "info"],
+  [1, "info"],
 ] as const;
 
 describe("quotaWindowSeverity", () => {
   test("the policy values these cases pin", () => {
     expect(OPS_POLICY.quotaWarningRatio).toBe(0.8);
-    expect(OPS_POLICY.quotaErrorRatio).toBe(0.95);
-    expect(OPS_POLICY.quotaSelfHealingMinutes).toBe(360);
   });
 
   test.each(THRESHOLD_CASES)(
-    "an unknown reset rates %d used by threshold alone: %s",
+    "an unknown reset caps %d used at info (never warning or error): %s",
     (usedRatio, expected) => {
       expect(quotaWindowSeverity({ usedRatio, nowMs })).toBe(expected);
     },
   );
 
   test.each(THRESHOLD_CASES)(
-    "a reset days away rates %d used by threshold alone: %s",
+    "a reset days away caps %d used at info (never warning or error): %s",
     (usedRatio, expected) => {
       expect(
         quotaWindowSeverity({
@@ -47,38 +45,19 @@ describe("quotaWindowSeverity", () => {
     ["long ago", nowMs - 3 * DAY_MS],
     ["a millisecond ago", nowMs - 1],
     ["exactly now", nowMs],
-  ])(
-    "a reset that passed %s caps a full window at info",
-    (_name, resetsAtMs) => {
-      expect(quotaWindowSeverity({ usedRatio: 0.8, resetsAtMs, nowMs })).toBe(
-        "info",
-      );
-      expect(quotaWindowSeverity({ usedRatio: 1, resetsAtMs, nowMs })).toBe(
-        "info",
-      );
-    },
-  );
-
-  test.each([
     ["in a millisecond", nowMs + 1],
     ["in three hours", nowMs + 180 * MINUTE_MS],
     ["in exactly 360 minutes", nowMs + selfHealingMs],
-  ])("a reset %s caps a full window at info", (_name, resetsAtMs) => {
+    ["just over 360 minutes away", nowMs + selfHealingMs + 1],
+  ])("a full window resetting %s stays info", (_name, resetsAtMs) => {
     expect(quotaWindowSeverity({ usedRatio: 0.8, resetsAtMs, nowMs })).toBe(
       "info",
     );
     expect(quotaWindowSeverity({ usedRatio: 0.95, resetsAtMs, nowMs })).toBe(
       "info",
     );
-  });
-
-  test("a reset just over 360 minutes away is not capped", () => {
-    const resetsAtMs = nowMs + selfHealingMs + 1;
-    expect(quotaWindowSeverity({ usedRatio: 0.8, resetsAtMs, nowMs })).toBe(
-      "warning",
-    );
-    expect(quotaWindowSeverity({ usedRatio: 0.95, resetsAtMs, nowMs })).toBe(
-      "error",
+    expect(quotaWindowSeverity({ usedRatio: 1, resetsAtMs, nowMs })).toBe(
+      "info",
     );
   });
 
@@ -86,7 +65,8 @@ describe("quotaWindowSeverity", () => {
     ["already passed", nowMs - 1],
     ["exactly now", nowMs],
     ["in exactly 360 minutes", nowMs + selfHealingMs],
-  ])("capping never raises a healthy window: reset %s", (_name, resetsAtMs) => {
+    ["days away", nowMs + 3 * DAY_MS],
+  ])("a window below the threshold stays ok: reset %s", (_name, resetsAtMs) => {
     expect(quotaWindowSeverity({ usedRatio: 0.79, resetsAtMs, nowMs })).toBe(
       "ok",
     );
