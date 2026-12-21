@@ -7,7 +7,7 @@ export type PriorityValue = z.infer<typeof Priority>;
 export const PriorityOriginSchema = z.enum(["macbook", "other", "user"]);
 export type PriorityOrigin = z.infer<typeof PriorityOriginSchema>;
 export const CoreId = z.string().regex(/^[\w-]{1,128}$/u);
-export const TerminalId = z.string().regex(/^t\d{1,20}$/u);
+export const TerminalId = z.string().regex(/^t[a-z0-9]{1,20}$/u);
 
 const priorityMetadata = {
   title: label.optional(),

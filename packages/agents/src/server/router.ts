@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   createConsoleTRPC,
   type ConsoleTRPCContext,
@@ -22,17 +23,31 @@ import {
   SweepStaleInputSchema,
   UpsertAgentLinksExpandedInputSchema,
   UpsertPlanInputSchema,
+  type AgentOwnership,
+  type AgentProfile,
+  type ListAgentsOutput,
+  type UpsertPlanInput,
 } from "#shared/contract.ts";
-import type { AgentsArchive } from "#infrastructure/plan-store.ts";
+import {
+  sumUsageSummaries,
+  type LlmGatewayUsageClient,
+} from "#infrastructure/llm-gateway-usage.ts";
+import {
+  buildPlanS3Key,
+  validatePlanS3Key,
+  type AgentsArchive,
+} from "#infrastructure/plan-store.ts";
 import {
   AgentNotFoundError,
   PlanNotFoundError,
   type AgentsRepository,
+  type UpsertPlanRecordInput,
 } from "#infrastructure/repository.ts";
 
 export type AgentsTRPCContext = ConsoleTRPCContext & {
   readonly repository: AgentsRepository;
   readonly archive: AgentsArchive;
+  readonly usageClient: LlmGatewayUsageClient;
   readonly now: () => Date;
   readonly enforceAuth: boolean;
 };
@@ -81,6 +96,70 @@ function mapDomainError(error: unknown): never {
   throw error;
 }
 
+function validatePlanKeyOrThrow(s3Key: string): void {
+  try {
+    validatePlanS3Key(s3Key);
+  } catch (error: unknown) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: error instanceof Error ? error.message : "Invalid plan S3 key",
+      cause: error,
+    });
+  }
+}
+
+function resolveInlinePlanInput(
+  input: UpsertPlanInput,
+  content: string,
+): { readonly record: UpsertPlanRecordInput; readonly content: string } {
+  const { content: _content, s3Key, sha256, bytes, ...base } = input;
+  const computedSha256 = createHash("sha256")
+    .update(content, "utf8")
+    .digest("hex");
+  const computedBytes = Buffer.byteLength(content, "utf8");
+  if (sha256 !== undefined && sha256.toLowerCase() !== computedSha256) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Provided sha256 does not match plan content",
+    });
+  }
+  if (bytes !== undefined && bytes !== computedBytes) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Provided bytes does not match plan content",
+    });
+  }
+  const resolvedKey = s3Key ?? buildPlanS3Key(input.agentKey, computedSha256);
+  validatePlanKeyOrThrow(resolvedKey);
+  return {
+    record: {
+      ...base,
+      s3Key: resolvedKey,
+      sha256: computedSha256,
+      bytes: computedBytes,
+    },
+    content,
+  };
+}
+
+function resolvePlanRecordInput(input: UpsertPlanInput): {
+  readonly record: UpsertPlanRecordInput;
+  readonly content?: string;
+} {
+  if (input.content !== undefined) {
+    return resolveInlinePlanInput(input, input.content);
+  }
+  const { content: _content, s3Key, sha256, bytes, ...base } = input;
+  if (s3Key === undefined || sha256 === undefined || bytes === undefined) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Provide either content or all of s3Key, sha256, and bytes",
+    });
+  }
+  validatePlanKeyOrThrow(s3Key);
+  return { record: { ...base, s3Key, sha256, bytes } };
+}
+
 export const appRouter = router({
   agents: router({
     register: writeProcedure
@@ -107,9 +186,13 @@ export const appRouter = router({
 
     list: readProcedure
       .input(ListAgentsInputSchema.optional())
-      .query(async ({ ctx, input }) =>
-        ctx.repository.listAgents(input ?? { limit: 50 }),
-      ),
+      .query(async ({ ctx, input }): Promise<ListAgentsOutput> => {
+        const result = await ctx.repository.listAgents(input ?? { limit: 50 });
+        const usageByKey = await ctx.usageClient.resolveUsageForAgents(
+          result.items,
+        );
+        return { ...result, usageByKey };
+      }),
 
     discover: readProcedure
       .input(DiscoverAgentsInputSchema)
@@ -140,7 +223,7 @@ export const appRouter = router({
 
     byKey: readProcedure
       .input(AgentByKeyInputSchema)
-      .query(async ({ ctx, input }) => {
+      .query(async ({ ctx, input }): Promise<AgentProfile> => {
         const profile = await ctx.repository.getAgentProfile(input.key);
         if (profile === null) {
           throw new TRPCError({
@@ -148,12 +231,18 @@ export const appRouter = router({
             message: `Agent not found: ${input.key}`,
           });
         }
-        return profile;
+        const usageByKey = await ctx.usageClient.resolveUsageForAgents([
+          profile.agent,
+        ]);
+        return {
+          ...profile,
+          usage: usageByKey[profile.agent.key] ?? null,
+        };
       }),
 
     ownership: readProcedure
       .input(AgentByKeyInputSchema)
-      .query(async ({ ctx, input }) => {
+      .query(async ({ ctx, input }): Promise<AgentOwnership> => {
         const ownership = await ctx.repository.getAgentOwnership(input.key);
         if (ownership === null) {
           throw new TRPCError({
@@ -161,7 +250,20 @@ export const appRouter = router({
             message: `Agent not found: ${input.key}`,
           });
         }
-        return ownership;
+        const subtreeAgents = await ctx.repository.listSubtreeAgents(
+          ownership.root.key,
+        );
+        const usageByKey =
+          await ctx.usageClient.resolveUsageForAgents(subtreeAgents);
+        const subtreeSummaries = subtreeAgents.flatMap((agent) => {
+          const item = usageByKey[agent.key];
+          return item === undefined ? [] : [item];
+        });
+        return {
+          ...ownership,
+          usage: usageByKey[ownership.agent.key] ?? null,
+          subtreeUsage: sumUsageSummaries(subtreeSummaries),
+        };
       }),
 
     orphans: readProcedure
@@ -179,6 +281,7 @@ export const appRouter = router({
       .query(async ({ ctx, input }) => {
         let sessionId = input.sessionId;
         let brimSessionId = input.brimSessionId;
+        let launchId: string | undefined;
         const source = input.source;
 
         if (input.agentKey !== undefined) {
@@ -191,9 +294,15 @@ export const appRouter = router({
           }
           sessionId ??= agent.sessionId ?? undefined;
           brimSessionId ??= agent.brimSessionId ?? undefined;
+          launchId = agent.launchId ?? undefined;
         }
 
-        if (sessionId === undefined && brimSessionId === undefined) {
+        if (
+          launchId === undefined &&
+          sessionId === undefined &&
+          brimSessionId === undefined &&
+          input.agentKey === undefined
+        ) {
           return {
             found: false,
             session: null,
@@ -204,6 +313,8 @@ export const appRouter = router({
         }
 
         return ctx.archive.getTranscript({
+          agentKey: input.agentKey,
+          launchId,
           sessionId,
           brimSessionId,
           source,
@@ -286,8 +397,15 @@ export const appRouter = router({
     upsert: writeProcedure
       .input(UpsertPlanInputSchema)
       .mutation(async ({ ctx, input }) => {
+        const { record, content } = resolvePlanRecordInput(input);
+        if (
+          content !== undefined &&
+          ctx.archive.writePlanContent !== undefined
+        ) {
+          await ctx.archive.writePlanContent(record.s3Key, content);
+        }
         try {
-          return await ctx.repository.upsertPlan(input, ctx.now());
+          return await ctx.repository.upsertPlan(record, ctx.now());
         } catch (error: unknown) {
           mapDomainError(error);
         }

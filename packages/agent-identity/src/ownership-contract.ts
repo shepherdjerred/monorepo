@@ -7,6 +7,7 @@ import {
 import {
   AgentKeySchema,
   AgentStatusSchema,
+  AgentUsageSummarySchema,
   type AgentLinkKind,
 } from "./schema.ts";
 
@@ -44,6 +45,8 @@ export const AgentOwnershipOutputSchema = z.object({
   children: z.array(AgentRecordSchema),
   worktrees: z.array(AgentOwnershipWorktreeSchema),
   links: z.array(AgentOwnershipLinkSchema),
+  usage: AgentUsageSummarySchema.nullable().default(null),
+  subtreeUsage: AgentUsageSummarySchema.nullable().default(null),
 });
 export type AgentOwnership = z.infer<typeof AgentOwnershipOutputSchema>;
 

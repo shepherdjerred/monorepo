@@ -34,6 +34,15 @@ export async function listPrismaAgentKeys(
   return rows.map((row) => AgentKeySchema.parse(row.key));
 }
 
+export async function listPrismaSubtreeAgents(
+  prisma: PrismaClient,
+  rootKey: AgentKey,
+): Promise<AgentRecord[]> {
+  const agents = await loadAgents(prisma);
+  const keys = subtreeKeys(rootKey, graphFromAgents(agents));
+  return agents.filter((agent) => keys.has(agent.key));
+}
+
 export async function getPrismaAgentOwnership(
   prisma: PrismaClient,
   key: AgentKey,

@@ -516,4 +516,86 @@ describe("PostgreSQL AgentsRepository — HerdrPriority persistence", () => {
     expect(endedPriority.ended).toBe(true);
     await expect(repo.ping()).resolves.toBe(true);
   });
+
+  it("back-links pre-existing HerdrPriority rows on register/heartbeat and returns list enrichments", async () => {
+    await clean();
+    const repo = createRepository();
+
+    await repo.putHerdrPriority(
+      "karpathy",
+      "t16w",
+      { priority: "p0", title: "Base36 Terminal" },
+      T0,
+    );
+    const beforeRow = await db().herdrPriority.findUniqueOrThrow({
+      where: { coreId_terminalId: { coreId: "karpathy", terminalId: "t16w" } },
+    });
+    expect(beforeRow.agentId).toBeNull();
+
+    const first = await repo.registerAgent(
+      {
+        agent: {
+          key: "claude-code:pg-backlink-1",
+          kind: "agent",
+          name: "Backlink Agent 1",
+          metadata: {
+            herdrCoreId: "karpathy",
+            hcTerminal: "t16w",
+            hcAddress: "hc://karpathy/t16w",
+          },
+        },
+        links: [
+          { kind: "trace", ref: "t-1" },
+          { kind: "alert", ref: "a-1" },
+          { kind: "delivery", ref: "d-1" },
+          { kind: "artifact", ref: "art-1" },
+          { kind: "plan", ref: "p-1" },
+          { kind: "forum_post", ref: "FM-1" },
+          { kind: "tracker_issue", ref: "AI-1" },
+          { kind: "pr", ref: "shepherdjerred/monorepo#100" },
+          { kind: "incident", ref: "INC-1" },
+        ],
+      },
+      T0,
+    );
+    const afterRegister = await db().herdrPriority.findUniqueOrThrow({
+      where: { coreId_terminalId: { coreId: "karpathy", terminalId: "t16w" } },
+    });
+    expect(afterRegister.agentId).toBe(first.agent.id);
+
+    const listed = await repo.listAgents({ limit: 10 });
+    expect(listed.prioritiesByKey?.["claude-code:pg-backlink-1"]).toBe("p0");
+    expect(
+      listed.topLinksByKey?.["claude-code:pg-backlink-1"]?.map((l) => l.kind),
+    ).toEqual([
+      "incident",
+      "pr",
+      "tracker_issue",
+      "forum_post",
+      "plan",
+      "artifact",
+    ]);
+
+    const t1 = new Date(T0.getTime() + 5000);
+    await repo.heartbeatBatch(
+      {
+        entries: [
+          {
+            agent: {
+              key: "codex:pg-backlink-2",
+              kind: "agent",
+              name: "Backlink Agent 2",
+              metadata: { herdrCoreId: "karpathy", hcTerminal: "t16w" },
+            },
+          },
+        ],
+      },
+      t1,
+    );
+    const second = await repo.findAgentByKey("codex:pg-backlink-2");
+    const afterHeartbeat = await db().herdrPriority.findUniqueOrThrow({
+      where: { coreId_terminalId: { coreId: "karpathy", terminalId: "t16w" } },
+    });
+    expect(afterHeartbeat.agentId).toBe(second?.id);
+  });
 });

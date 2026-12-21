@@ -58,6 +58,8 @@ const OWNERSHIP: AgentOwnership = {
   children: [],
   worktrees: [],
   links: [],
+  usage: null,
+  subtreeUsage: null,
 };
 
 const ORPHANS: AgentOrphansOutput = {

@@ -446,9 +446,12 @@ export function describeSnapshotChanges(snapshot: AgentSnapshot): string[] {
       const parsedDiff = UnknownRecordSchema.safeParse(diff);
       const line =
         parsedDiff.success &&
-        ("from" in parsedDiff.data || "to" in parsedDiff.data)
-          ? `${field}: ${stringifyScalar(parsedDiff.data["from"])} → ${stringifyScalar(parsedDiff.data["to"])}`
-          : `${field}: ${stringifyScalar(diff)}`;
+        ("before" in parsedDiff.data || "after" in parsedDiff.data)
+          ? `${field}: ${stringifyScalar(parsedDiff.data["before"])} → ${stringifyScalar(parsedDiff.data["after"])}`
+          : parsedDiff.success &&
+              ("from" in parsedDiff.data || "to" in parsedDiff.data)
+            ? `${field}: ${stringifyScalar(parsedDiff.data["from"])} → ${stringifyScalar(parsedDiff.data["to"])}`
+            : `${field}: ${stringifyScalar(diff)}`;
       lines.push(line);
     }
   }

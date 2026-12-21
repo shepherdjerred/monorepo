@@ -1,13 +1,19 @@
 import { z } from "zod";
 import {
-  AgentCostProvenanceSchema,
+  AGENT_HERDR_RECORD_FIELDS,
+  AGENT_PLAN_RECORD_FIELDS,
+  AGENT_RUNTIME_RECORD_FIELDS,
   AgentEnvelopeSchema,
   AgentHarnessSchema,
   AgentKeySchema,
   AgentKindSchema,
   AgentLinkInputSchema,
   AgentLinkKindSchema,
+  AgentLinkSummarySchema,
   AgentStatusSchema,
+  AgentUsageSummarySchema,
+  HerdrPriorityLevelSchema,
+  MAX_PLAN_CONTENT_BYTES,
   RegisterAgentInputSchema,
   UpsertAgentLinksInputSchema,
   WORKTREE_LOCATION_FIELDS,
@@ -35,29 +41,8 @@ export const AgentRecordSchema = z.object({
   key: AgentKeySchema,
   kind: AgentKindSchema,
   name: z.string(),
-  parentKey: z.string().nullable(),
-  launchId: z.string().nullable(),
-  hostname: z.string().nullable(),
-  machineId: z.string().nullable(),
-  platform: z.string().nullable(),
-  harness: AgentHarnessSchema.nullable(),
-  harnessVersion: z.string().nullable(),
-  executable: z.string().nullable(),
-  model: z.string().nullable(),
-  effort: z.string().nullable(),
-  sessionId: z.string().nullable(),
-  sessionFile: z.string().nullable(),
-  sessionLink: z.string().nullable(),
-  brimSessionId: z.string().nullable(),
-  costProvenance: AgentCostProvenanceSchema.nullable(),
-  herdrCoreId: z.string().nullable(),
-  hcTerminal: z.string().nullable(),
-  hcAddress: z.string().nullable(),
-  herdrSpace: z.string().nullable(),
-  herdrSpaceName: z.string().nullable(),
-  herdrTab: z.string().nullable(),
-  herdrTabName: z.string().nullable(),
-  herdrPane: z.string().nullable(),
+  ...AGENT_RUNTIME_RECORD_FIELDS,
+  ...AGENT_HERDR_RECORD_FIELDS,
   status: AgentStatusSchema,
   terminalState: z.string().nullable(),
   startedAt: z.iso.datetime(),
@@ -93,15 +78,9 @@ export const AgentWorktreeSchema = z.object({
 });
 export type AgentWorktree = z.infer<typeof AgentWorktreeSchema>;
 
-export const AgentLinkSchema = z.object({
+export const AgentLinkSchema = AgentLinkSummarySchema.extend({
   id: z.uuid(),
   agentId: z.uuid(),
-  kind: AgentLinkKindSchema,
-  role: z.string(),
-  refId: z.string(),
-  title: z.string().nullable(),
-  url: z.string().nullable(),
-  status: z.string().nullable(),
   viaLinkId: z.uuid().nullable(),
   metadata: z.record(z.string(), z.unknown()),
   createdAt: z.iso.datetime(),
@@ -113,14 +92,7 @@ export const AgentPlanSchema = z.object({
   id: z.uuid(),
   agentId: z.uuid(),
   agentKey: AgentKeySchema.optional(),
-  title: z.string(),
-  sourcePath: z.string(),
-  machineId: z.string().nullable(),
-  artifactId: z.string().nullable(),
-  artifactUrl: z.string().nullable(),
-  s3Key: z.string(),
-  sha256: z.string(),
-  bytes: z.number().int().nonnegative(),
+  ...AGENT_PLAN_RECORD_FIELDS,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -144,6 +116,7 @@ export const AgentProfileSchema = z.object({
   children: z.array(AgentRecordSchema),
   snapshots: z.array(AgentSnapshotSchema),
   priority: z.record(z.string(), z.unknown()).nullable().optional(),
+  usage: AgentUsageSummarySchema.nullable().default(null),
 });
 export type AgentProfile = z.infer<typeof AgentProfileSchema>;
 
@@ -271,6 +244,11 @@ export const ListAgentsOutputSchema = z.object({
   nextCursor: z.string().nullable(),
   total: z.number().int().nonnegative(),
   countsByKey: z.record(z.string(), AgentLinkCountsSchema).default({}),
+  prioritiesByKey: z.record(z.string(), HerdrPriorityLevelSchema).default({}),
+  topLinksByKey: z
+    .record(z.string(), z.array(AgentLinkSummarySchema))
+    .default({}),
+  usageByKey: z.record(z.string(), AgentUsageSummarySchema).default({}),
 });
 export type ListAgentsOutput = z.infer<typeof ListAgentsOutputSchema>;
 
@@ -461,20 +439,38 @@ export const ListWorktreesOutputSchema = z.object({
   items: z.array(AgentWorktreeSchema),
 });
 export type ListWorktreesOutput = z.infer<typeof ListWorktreesOutputSchema>;
-export const UpsertPlanInputSchema = z.strictObject({
-  agentKey: AgentKeySchema,
-  title: z.string().trim().min(1).max(500),
-  sourcePath: z.string().trim().min(1).max(2000),
-  machineId: z.string().trim().min(1).max(200).optional(),
-  artifactId: z.string().trim().min(1).max(200).optional(),
-  artifactUrl: z.url().max(2000).optional(),
-  s3Key: z.string().trim().min(1).max(2000),
-  sha256: z
-    .string()
-    .trim()
-    .regex(/^[a-f0-9]{64}$/iu),
-  bytes: z.number().int().nonnegative(),
-});
+export const UpsertPlanInputSchema = z
+  .strictObject({
+    agentKey: AgentKeySchema,
+    title: z.string().trim().min(1).max(500),
+    sourcePath: z.string().trim().min(1).max(2000),
+    machineId: z.string().trim().min(1).max(200).optional(),
+    artifactId: z.string().trim().min(1).max(200).optional(),
+    artifactUrl: z.url().max(2000).optional(),
+    content: z
+      .string()
+      .refine(
+        (val) =>
+          new TextEncoder().encode(val).byteLength <= MAX_PLAN_CONTENT_BYTES,
+        `Plan content must not exceed ${String(MAX_PLAN_CONTENT_BYTES)} bytes`,
+      )
+      .optional(),
+    s3Key: z.string().trim().min(1).max(2000).optional(),
+    sha256: z
+      .string()
+      .trim()
+      .regex(/^[a-f0-9]{64}$/iu)
+      .optional(),
+    bytes: z.number().int().nonnegative().optional(),
+  })
+  .refine(
+    (v) =>
+      v.content !== undefined ||
+      (v.s3Key !== undefined &&
+        v.sha256 !== undefined &&
+        v.bytes !== undefined),
+    "Provide either content or all of s3Key, sha256, and bytes",
+  );
 export type UpsertPlanInput = z.infer<typeof UpsertPlanInputSchema>;
 export const ListPlansInputSchema = z.strictObject({
   agentKey: AgentKeySchema.optional(),

@@ -605,6 +605,11 @@
     },
     {
       "bucket": "llm-archive",
+      "namespace": "agents",
+      "env": "LLM_ARCHIVE_S3_BUCKET"
+    },
+    {
+      "bucket": "llm-archive",
       "namespace": "alert-dashboard",
       "env": "LLM_ARCHIVE_S3_BUCKET"
     },

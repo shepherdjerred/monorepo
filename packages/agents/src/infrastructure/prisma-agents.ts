@@ -32,6 +32,21 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
+async function backlinkHerdrPriorityInTx(
+  tx: Tx,
+  row: Pick<PrismaAgentRow, "id" | "herdrCoreId" | "hcTerminal">,
+): Promise<void> {
+  if (row.herdrCoreId === null || row.hcTerminal === null) return;
+  await tx.herdrPriority.updateMany({
+    where: {
+      coreId: row.herdrCoreId,
+      terminalId: row.hcTerminal,
+      OR: [{ agentId: null }, { agentId: { not: row.id } }],
+    },
+    data: { agentId: row.id },
+  });
+}
+
 export async function recordSnapshotIfChangedInTx(
   tx: Tx,
   params: {
@@ -107,6 +122,7 @@ export async function upsertAgentInTx(
     });
     return { row, created: false, snapshotRecorded: false };
   }
+  await backlinkHerdrPriorityInTx(tx, updatedRow);
   const snapshotRecorded = await recordSnapshotIfChangedInTx(tx, {
     previous,
     row: updatedRow,
@@ -145,6 +161,9 @@ export async function createAgentIfAbsentInTx(
     where: { key: options.envelope.key },
   });
   const created = result.count === 1;
+  if (created) {
+    await backlinkHerdrPriorityInTx(tx, row);
+  }
   const snapshotRecorded = created
     ? await recordSnapshotIfChangedInTx(tx, {
         previous: null,

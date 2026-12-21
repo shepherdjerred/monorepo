@@ -142,6 +142,7 @@ const PROFILE: AgentProfile = {
   children: [],
   snapshots: [],
   priority: null,
+  usage: null,
 };
 
 function mockReadClient(): AgentRegistryReadPort {
@@ -151,6 +152,9 @@ function mockReadClient(): AgentRegistryReadPort {
       nextCursor: null,
       total: 1,
       countsByKey: {},
+      prioritiesByKey: {},
+      topLinksByKey: {},
+      usageByKey: {},
     }),
     discover: async (input) => ({
       query: input.query,

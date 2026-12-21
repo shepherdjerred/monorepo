@@ -4,6 +4,7 @@ import {
   type AgentKey,
   type AgentLink,
   type AgentLinkCounts,
+  type AgentLinkSummary,
   type AgentOrphansInput,
   type AgentOrphansOutput,
   type AgentOwnership,
@@ -53,6 +54,15 @@ export class PlanNotFoundError extends Error {
   override readonly name = "PlanNotFoundError";
 }
 
+export type UpsertPlanRecordInput = Omit<
+  UpsertPlanInput,
+  "content" | "s3Key" | "sha256" | "bytes"
+> & {
+  readonly s3Key: string;
+  readonly sha256: string;
+  readonly bytes: number;
+};
+
 export type PriorityMutationResult = {
   readonly applied: boolean;
   readonly state: PriorityState;
@@ -72,6 +82,7 @@ export type AgentsRepository = {
   findAgentByKey: (key: AgentKey) => Promise<AgentRecord | null>;
   getAgentProfile: (key: AgentKey) => Promise<AgentProfile | null>;
   getAgentOwnership: (key: AgentKey) => Promise<AgentOwnership | null>;
+  listSubtreeAgents: (rootKey: AgentKey) => Promise<AgentRecord[]>;
   listOrphans: (input: AgentOrphansInput) => Promise<AgentOrphansOutput>;
   listAgentKeys: () => Promise<readonly AgentKey[]>;
   listAgents: (input: ListAgentsInput) => Promise<ListAgentsOutput>;
@@ -101,7 +112,7 @@ export type AgentsRepository = {
   listWorktrees: (input: ListWorktreesInput) => Promise<AgentWorktree[]>;
 
   // ── Plans ────────────────────────────────────────────────────────────────
-  upsertPlan: (input: UpsertPlanInput, now: Date) => Promise<AgentPlan>;
+  upsertPlan: (input: UpsertPlanRecordInput, now: Date) => Promise<AgentPlan>;
   findPlanById: (id: string) => Promise<AgentPlan | null>;
   findPlanByAgentAndPath: (
     agentKey: AgentKey,
@@ -191,12 +202,51 @@ export function accumulateLinkKindCount(
   }
 }
 
+const TOP_LINK_KIND_PRIORITY: Readonly<Record<string, number>> = {
+  incident: 0,
+  pr: 1,
+  tracker_issue: 2,
+  forum_post: 3,
+  plan: 4,
+  artifact: 5,
+  delivery: 6,
+  alert: 7,
+  trace: 8,
+};
+
+export const MAX_TOP_LINKS_PER_AGENT = 6;
+
+export function selectTopAgentLinks(
+  links: readonly Pick<
+    AgentLink,
+    "kind" | "role" | "refId" | "title" | "url" | "status" | "updatedAt"
+  >[],
+): AgentLinkSummary[] {
+  return [...links]
+    .toSorted((left, right) => {
+      const leftRank = TOP_LINK_KIND_PRIORITY[left.kind] ?? 99;
+      const rightRank = TOP_LINK_KIND_PRIORITY[right.kind] ?? 99;
+      if (leftRank !== rightRank) return leftRank - rightRank;
+      const timeDiff = right.updatedAt.localeCompare(left.updatedAt);
+      return timeDiff === 0 ? left.refId.localeCompare(right.refId) : timeDiff;
+    })
+    .slice(0, MAX_TOP_LINKS_PER_AGENT)
+    .map(({ kind, role, refId, title, url, status }) => ({
+      kind,
+      role,
+      refId,
+      title,
+      url,
+      status,
+    }));
+}
+
 /**
  * Builds a minimal archived agent envelope when a historical plan is synced
  * before its owning session was ever registered.
  */
 export function buildPlanFallbackEnvelope(
-  input: UpsertPlanInput,
+  input: UpsertPlanRecordInput,
 ): AgentEnvelope {
   const colonIdx = input.agentKey.indexOf(":");
   const prefix =

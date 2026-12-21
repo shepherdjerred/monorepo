@@ -1,6 +1,7 @@
 import {
   AgentStatusSchema,
-  type AgentLinkCounts,
+  type AgentKey,
+  type AgentPlan,
   type AgentRecord,
   type DiscoverHit,
   type LinksByRefInput,
@@ -8,6 +9,7 @@ import {
   type LinkWithAgent,
   type ListAgentsInput,
   type ListAgentsOutput,
+  type ListPlansInput,
   type ParsedAgentTarget,
   type ResolveTargetOutput,
 } from "#shared/contract.ts";
@@ -18,55 +20,17 @@ import type {
   Prisma,
   PrismaClient,
 } from "#generated/prisma/client.ts";
+import { fetchPrismaListEnrichments } from "#infrastructure/prisma-list-enrichments.ts";
 import {
   asJsonRecord,
   toAgentRecord,
   toLink,
+  toPlan,
 } from "#infrastructure/prisma-mapping.ts";
 import {
-  accumulateLinkKindCount,
-  emptyAgentLinkCounts,
   sortAgentsByLiveness,
+  type AgentsRepository,
 } from "#infrastructure/repository.ts";
-
-async function fetchPrismaCountsByKey(
-  prisma: PrismaClient,
-  page: readonly { readonly id: string; readonly key: string }[],
-): Promise<Record<string, AgentLinkCounts>> {
-  const countsByKey: Record<string, AgentLinkCounts> = {};
-  if (page.length === 0) return countsByKey;
-  const idToKey = new Map<string, string>();
-  for (const row of page) {
-    idToKey.set(row.id, row.key);
-    countsByKey[row.key] = emptyAgentLinkCounts();
-  }
-  const ids = [...idToKey.keys()];
-  const [linkGroups, planGroups] = await Promise.all([
-    prisma.agentLink.groupBy({
-      by: ["agentId", "kind"],
-      where: { agentId: { in: ids } },
-      _count: { _all: true },
-    }),
-    prisma.agentPlan.groupBy({
-      by: ["agentId"],
-      where: { agentId: { in: ids } },
-      _count: { _all: true },
-    }),
-  ]);
-  for (const group of linkGroups) {
-    const key = idToKey.get(group.agentId);
-    const entry = key === undefined ? undefined : countsByKey[key];
-    if (entry !== undefined) {
-      accumulateLinkKindCount(entry, group.kind, group._count._all);
-    }
-  }
-  for (const group of planGroups) {
-    const key = idToKey.get(group.agentId);
-    const entry = key === undefined ? undefined : countsByKey[key];
-    if (entry !== undefined) entry.plans += group._count._all;
-  }
-  return countsByKey;
-}
 
 export async function listPrismaAgents(
   prisma: PrismaClient,
@@ -129,12 +93,16 @@ export async function listPrismaAgents(
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
   const last = page.at(-1);
-  const countsByKey = await fetchPrismaCountsByKey(prisma, page);
+  const { countsByKey, prioritiesByKey, topLinksByKey } =
+    await fetchPrismaListEnrichments(prisma, page);
   return {
     items: page.map((row) => toAgentRecord(row)),
     nextCursor: hasMore && last !== undefined ? last.key : null,
     total,
     countsByKey,
+    prioritiesByKey,
+    topLinksByKey,
+    usageByKey: {},
   };
 }
 
@@ -436,4 +404,52 @@ export async function searchPrismaEntities(
         : right.score - left.score,
     )
     .slice(0, limit);
+}
+
+export function createPrismaPlanQueries(
+  prisma: PrismaClient,
+): Pick<
+  AgentsRepository,
+  "findPlanById" | "findPlanByAgentAndPath" | "listPlans"
+> {
+  return {
+    async findPlanById(id: string): Promise<AgentPlan | null> {
+      const row = await prisma.agentPlan.findUnique({
+        where: { id },
+        include: { agent: { select: { key: true } } },
+      });
+      return row === null ? null : toPlan(row, row.agent.key);
+    },
+
+    async findPlanByAgentAndPath(
+      agentKey: AgentKey,
+      sourcePath: string,
+    ): Promise<AgentPlan | null> {
+      const row = await prisma.agentPlan.findFirst({
+        where: { agent: { key: agentKey }, sourcePath },
+        include: { agent: { select: { key: true } } },
+      });
+      return row === null ? null : toPlan(row, row.agent.key);
+    },
+
+    async listPlans(input: ListPlansInput): Promise<AgentPlan[]> {
+      const rows = await prisma.agentPlan.findMany({
+        where: {
+          ...(input.agentKey === undefined
+            ? {}
+            : { agent: { key: input.agentKey } }),
+          ...(input.machineId === undefined
+            ? {}
+            : { machineId: input.machineId }),
+          ...(input.sha256 === undefined
+            ? {}
+            : { sha256: input.sha256.toLowerCase() }),
+        },
+        include: { agent: { select: { key: true } } },
+        orderBy: { updatedAt: "desc" },
+        take: input.limit ?? 100,
+      });
+      return rows.map((row) => toPlan(row, row.agent.key));
+    },
+  };
 }

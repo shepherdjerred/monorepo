@@ -3,7 +3,10 @@ import { Size } from "cdk8s";
 import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { AGENTS_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  AGENTS_ENDPOINT,
+  LLM_GATEWAY_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   prismaMigrateInitContainer,
   type SingleAppDatabase,
@@ -12,6 +15,7 @@ import {
   bunServerEnv,
   errorsEnv,
   otelEnv,
+  seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
@@ -21,8 +25,10 @@ import {
   otlpEgress,
   blackboxProbeIngressRule,
   prometheusIngressRule,
+  seaweedfsEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { LLM_GATEWAY_VAULT_ITEM_ID } from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/index.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
@@ -74,6 +80,22 @@ export function createAgentsDeployment(
     containers: () => {
       const item = onePasswordSecret(chart, "agents-1p", "agents");
       const secret = Secret.fromSecretName(chart, "agents-secret", item.name);
+      const gatewayItem = onePasswordSecret(
+        chart,
+        "agents-llm-gateway-1p",
+        LLM_GATEWAY_VAULT_ITEM_ID,
+      );
+      const gatewaySecret = Secret.fromSecretName(
+        chart,
+        "agents-llm-gateway-secret",
+        gatewayItem.name,
+      );
+      const s3Item = seaweedfsS3.item(chart, "agents-s3-1p");
+      const s3Secret = Secret.fromSecretName(
+        chart,
+        "agents-s3-secret",
+        s3Item.name,
+      );
       const credential = (key: string) =>
         EnvValue.fromSecretValue({ secret, key });
       return {
@@ -106,6 +128,14 @@ export function createAgentsDeployment(
             AGENTS_DEVICE_TOKEN: credential("AGENTS_DEVICE_TOKEN"),
             AGENTS_SERVICE_TOKEN: credential("AGENTS_SERVICE_TOKEN"),
             AGENTS_SCHEDULER_TOKEN: credential("AGENTS_SCHEDULER_TOKEN"),
+            LLM_GATEWAY_ADMIN_URL: EnvValue.fromValue(LLM_GATEWAY_ENDPOINT.url),
+            LLM_GATEWAY_ADMIN_TOKEN: EnvValue.fromSecretValue({
+              secret: gatewaySecret,
+              key: "ADMIN_TOKEN",
+            }),
+            S3_ENDPOINT: EnvValue.fromValue(seaweedfsS3.endpoint),
+            ...seaweedfsS3.bucketEnv("LLM_ARCHIVE_S3_BUCKET", "agents"),
+            ...seaweedfsS3.credentialsEnv(s3Secret),
             ...otelEnv("agents"),
           },
         },
@@ -166,6 +196,11 @@ export function createAgentsDeployment(
           database.egress,
           otlpEgress(),
           errorsEgress(),
+          seaweedfsEgress(),
+          {
+            to: [nsPeer("llm-gateway")],
+            ports: [LLM_GATEWAY_ENDPOINT.tcp()],
+          },
         ],
       },
     ],

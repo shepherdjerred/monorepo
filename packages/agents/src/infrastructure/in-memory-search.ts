@@ -4,10 +4,12 @@ import {
   type AgentKey,
   type AgentLink,
   type AgentLinkCounts,
+  type AgentLinkSummary,
   type AgentPlan,
   type AgentRecord,
   type AgentStatus,
   type AgentWorktree,
+  type HerdrPriorityLevel,
   type LinksByRefInput,
   type LinksByRefOutput,
   type LinkWithAgent,
@@ -21,6 +23,7 @@ import { parseAgentTarget } from "#domain/target.ts";
 import {
   accumulateLinkKindCount,
   emptyAgentLinkCounts,
+  selectTopAgentLinks,
   sortAgentsByLiveness,
 } from "#infrastructure/repository.ts";
 
@@ -72,6 +75,11 @@ export type InMemorySnapshotState = {
   readonly worktrees: ReadonlyMap<string, AgentWorktree>;
   readonly links: ReadonlyMap<string, AgentLink>;
   readonly plans: ReadonlyMap<string, AgentPlan>;
+  readonly activePriorityForAgent?: (
+    agentId: string,
+    coreId: string | null,
+    terminalId: string | null,
+  ) => HerdrPriorityLevel | null;
 };
 
 export function toAgentRecord(stored: StoredAgent): AgentRecord {
@@ -147,27 +155,64 @@ function matchesAgentFilter(
   return haystack.includes(queryLower);
 }
 
-function buildInMemoryCountsByKey(
+function collectInMemoryLinksForPage(
+  links: Iterable<AgentLink>,
+  idToKey: ReadonlyMap<string, string>,
+  countsByKey: Record<string, AgentLinkCounts>,
+  topLinksByKey: Record<string, AgentLinkSummary[]>,
+): void {
+  const linksByAgentId = new Map<string, AgentLink[]>();
+  for (const link of links) {
+    const key = idToKey.get(link.agentId);
+    const entry = key === undefined ? undefined : countsByKey[key];
+    if (entry === undefined) continue;
+    accumulateLinkKindCount(entry, link.kind, 1);
+    const bucket = linksByAgentId.get(link.agentId) ?? [];
+    bucket.push(link);
+    linksByAgentId.set(link.agentId, bucket);
+  }
+  for (const [agentId, agentLinks] of linksByAgentId.entries()) {
+    const key = idToKey.get(agentId);
+    if (key !== undefined) topLinksByKey[key] = selectTopAgentLinks(agentLinks);
+  }
+}
+
+function buildInMemoryListEnrichments(
   state: InMemorySnapshotState,
   page: readonly StoredAgent[],
-): Record<string, AgentLinkCounts> {
+): {
+  readonly countsByKey: Record<string, AgentLinkCounts>;
+  readonly prioritiesByKey: Record<string, HerdrPriorityLevel>;
+  readonly topLinksByKey: Record<string, AgentLinkSummary[]>;
+} {
   const idToKey = new Map<string, string>();
   const countsByKey: Record<string, AgentLinkCounts> = {};
+  const prioritiesByKey: Record<string, HerdrPriorityLevel> = {};
+  const topLinksByKey: Record<string, AgentLinkSummary[]> = {};
   for (const agent of page) {
     idToKey.set(agent.id, agent.key);
     countsByKey[agent.key] = emptyAgentLinkCounts();
+    topLinksByKey[agent.key] = [];
+    const priority =
+      state.activePriorityForAgent?.(
+        agent.id,
+        agent.herdrCoreId,
+        agent.hcTerminal,
+      ) ?? null;
+    if (priority !== null) prioritiesByKey[agent.key] = priority;
   }
-  for (const link of state.links.values()) {
-    const key = idToKey.get(link.agentId);
-    const entry = key === undefined ? undefined : countsByKey[key];
-    if (entry !== undefined) accumulateLinkKindCount(entry, link.kind, 1);
-  }
+  collectInMemoryLinksForPage(
+    state.links.values(),
+    idToKey,
+    countsByKey,
+    topLinksByKey,
+  );
   for (const plan of state.plans.values()) {
     const key = idToKey.get(plan.agentId);
     const entry = key === undefined ? undefined : countsByKey[key];
     if (entry !== undefined) entry.plans += 1;
   }
-  return countsByKey;
+  return { countsByKey, prioritiesByKey, topLinksByKey };
 }
 
 export function listInMemoryAgents(
@@ -193,11 +238,16 @@ export function listInMemoryAgents(
   const page = filtered.slice(startIndex, startIndex + limit);
   const hasMore = startIndex + limit < filtered.length;
   const last = page.at(-1);
+  const { countsByKey, prioritiesByKey, topLinksByKey } =
+    buildInMemoryListEnrichments(state, page);
   return {
     items: page.map((agent) => toAgentRecord(agent)),
     nextCursor: hasMore && last !== undefined ? last.key : null,
     total,
-    countsByKey: buildInMemoryCountsByKey(state, page),
+    countsByKey,
+    prioritiesByKey,
+    topLinksByKey,
+    usageByKey: {},
   };
 }
 

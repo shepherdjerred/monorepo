@@ -10,6 +10,10 @@ import {
 import { AGENT_STATUSES } from "#shared/contract.ts";
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
 import {
+  createNoopUsageClient,
+  type LlmGatewayUsageClient,
+} from "#infrastructure/llm-gateway-usage.ts";
+import {
   createMemoryArchive,
   type AgentsArchive,
 } from "#infrastructure/plan-store.ts";
@@ -27,6 +31,7 @@ export type CreateAgentsServerOptions = {
   readonly hostname?: string;
   readonly repository?: AgentsRepository;
   readonly archive?: AgentsArchive;
+  readonly usageClient?: LlmGatewayUsageClient;
   readonly tokens?: BearerTokensConfig;
   readonly tailscale?: TailscaleConfig;
   readonly staticDir?: string;
@@ -114,6 +119,7 @@ export function createAgentsServer(
 ): ConsoleServer {
   const repository = options.repository ?? new InMemoryAgentsRepository();
   const archive = options.archive ?? createMemoryArchive();
+  const usageClient = options.usageClient ?? createNoopUsageClient();
   const tokens = options.tokens ?? {};
   const now = options.now ?? (() => new Date());
   const schemes = buildIdentitySchemes(tokens, options.tailscale);
@@ -155,6 +161,7 @@ export function createAgentsServer(
         requestId,
         repository,
         archive,
+        usageClient,
         now,
         enforceAuth,
       }),

@@ -36,6 +36,7 @@
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
+    "@shepherdjerred/s3-signed-request": "workspace:*",
     "@shepherdjerred/toolkit": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",

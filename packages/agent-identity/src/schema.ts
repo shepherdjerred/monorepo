@@ -74,6 +74,89 @@ export const AGENT_LINK_KINDS = [
 export const AgentLinkKindSchema = z.enum(AGENT_LINK_KINDS);
 export type AgentLinkKind = z.infer<typeof AgentLinkKindSchema>;
 
+export const HERDR_PRIORITY_LEVELS = [
+  "p0",
+  "p1",
+  "p2",
+  "p3",
+  "p4",
+  "later",
+] as const;
+export const HerdrPriorityLevelSchema = z.enum(HERDR_PRIORITY_LEVELS);
+export type HerdrPriorityLevel = z.infer<typeof HerdrPriorityLevelSchema>;
+
+export const MAX_PLAN_CONTENT_BYTES = 512 * 1024;
+
+export const AgentLinkSummarySchema = z.object({
+  kind: AgentLinkKindSchema,
+  role: z.string(),
+  refId: z.string(),
+  title: z.string().nullable(),
+  url: z.string().nullable(),
+  status: z.string().nullable(),
+});
+export type AgentLinkSummary = z.infer<typeof AgentLinkSummarySchema>;
+
+export const AgentUsageSummarySchema = z.object({
+  turns: z.number().int().nonnegative(),
+  inputTokens: z.number().int().nonnegative(),
+  cachedInputTokens: z.number().int().nonnegative(),
+  cacheReadTokens: z.number().int().nonnegative(),
+  cacheWriteTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+  reasoningTokens: z.number().int().nonnegative(),
+  totalTokens: z.number().int().nonnegative(),
+  costUsd: z.number().nonnegative(),
+  lastSeenAt: z.iso.datetime({ offset: true }).nullable(),
+  billingMode: z.string().nullable().default(null),
+  providers: z.array(z.string()).default([]),
+  models: z.array(z.string()).default([]),
+});
+export type AgentUsageSummary = z.infer<typeof AgentUsageSummarySchema>;
+
+/** Shared runtime, host, and session columns on persisted `AgentRecord` payloads. */
+export const AGENT_RUNTIME_RECORD_FIELDS = {
+  parentKey: z.string().nullable(),
+  launchId: z.string().nullable(),
+  hostname: z.string().nullable(),
+  machineId: z.string().nullable(),
+  platform: z.string().nullable(),
+  harness: AgentHarnessSchema.nullable(),
+  harnessVersion: z.string().nullable(),
+  executable: z.string().nullable(),
+  model: z.string().nullable(),
+  effort: z.string().nullable(),
+  sessionId: z.string().nullable(),
+  sessionFile: z.string().nullable(),
+  sessionLink: z.string().nullable(),
+  brimSessionId: z.string().nullable(),
+  costProvenance: AgentCostProvenanceSchema.nullable(),
+};
+
+/** Shared Herdr attachment columns on persisted `AgentRecord` payloads. */
+export const AGENT_HERDR_RECORD_FIELDS = {
+  herdrCoreId: z.string().nullable(),
+  hcTerminal: z.string().nullable(),
+  hcAddress: z.string().nullable(),
+  herdrSpace: z.string().nullable(),
+  herdrSpaceName: z.string().nullable(),
+  herdrTab: z.string().nullable(),
+  herdrTabName: z.string().nullable(),
+  herdrPane: z.string().nullable(),
+};
+
+/** Shared metadata columns on persisted `AgentPlan` payloads. */
+export const AGENT_PLAN_RECORD_FIELDS = {
+  title: z.string(),
+  sourcePath: z.string(),
+  machineId: z.string().nullable(),
+  artifactId: z.string().nullable(),
+  artifactUrl: z.string().nullable(),
+  s3Key: z.string(),
+  sha256: z.string(),
+  bytes: z.number().int().nonnegative(),
+};
+
 const metadataText = (max: number) => z.string().max(max).optional();
 
 /**
@@ -106,6 +189,10 @@ export const AgentMetadataSchema = z.strictObject({
   herdrTab: metadataText(500),
   herdrTabName: metadataText(500),
   herdrPane: metadataText(500),
+  herdrAgentName: z.string().min(1).optional(),
+  herdrTask: z.string().min(1).optional(),
+  herdrPinned: z.boolean().optional(),
+  herdrStatusOverride: z.string().min(1).optional(),
   parentKey: metadataText(500),
   plan: metadataText(2000),
   brimSessionId: metadataText(500),

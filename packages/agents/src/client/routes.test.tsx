@@ -255,16 +255,20 @@ const COORDINATOR_PROFILE = {
     title: "Central Agent Registry",
     machineName: "MacBook",
   },
+  usage: null,
 } satisfies AgentProfile;
 
-const LIST_DATA: ListAgentsOutput = {
+const LIST_DATA = {
   items: [COORDINATOR_AGENT, KARPATHY_SUBAGENT],
   nextCursor: null,
   total: 2,
   countsByKey: {
     [COORDINATOR_AGENT.key]: countProfileLinks(COORDINATOR_PROFILE),
   },
-};
+  prioritiesByKey: {},
+  topLinksByKey: {},
+  usageByKey: {},
+} satisfies ListAgentsOutput;
 
 const DISCOVER_DATA: DiscoverAgentsOutput = {
   query: "registry",
@@ -416,6 +420,19 @@ describe("format helpers", () => {
     expect(describeSnapshotChanges(COORDINATOR_PROFILE.snapshots[0]!)).toEqual([
       "model: claude-sonnet-4-6 → claude-opus-4-6",
     ]);
+    expect(
+      describeSnapshotChanges({
+        id: "88888888-8888-4888-8888-888888888883",
+        agentId: AGENT_ID_1,
+        eventKind: "metadata_changed",
+        payload: {
+          changes: {
+            branch: { before: "main", after: "agents-connected-graph" },
+          },
+        },
+        recordedAt: NOW_ISO,
+      }),
+    ).toEqual(["branch: main → agents-connected-graph"]);
   });
 });
 
@@ -440,6 +457,7 @@ describe("Agents standalone UI routes", () => {
       "toolkit agent reach claude-code:sess-macbook-registry-01",
     );
     expect(html).toContain("Deliveries");
+    expect(html).toContain("Traces");
     expect(html).toContain("Plans");
   });
 
@@ -517,6 +535,7 @@ describe("Agents standalone UI routes", () => {
     expect(overviewHtml).toContain("hc://macbook/t12");
     expect(overviewHtml).toContain("Agents Backend Implementer");
     expect(overviewHtml).toContain("P0");
+    expect(overviewHtml).not.toContain("Brim session ID");
 
     const transcriptHtml = await renderRoute(
       `/a/${encodeURIComponent(key)}?tab=transcript`,

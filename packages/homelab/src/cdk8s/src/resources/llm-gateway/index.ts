@@ -203,6 +203,7 @@ export function createLlmGatewayDeployment(
                 nsPeer("tailscale"),
                 prometheusServerPeer(),
                 blackboxExporterPeer(),
+                nsPeer("agents"),
                 nsPeer("alert-dashboard"),
                 nsPeer("storm-brain"),
                 nsPeer("tasknotes"),

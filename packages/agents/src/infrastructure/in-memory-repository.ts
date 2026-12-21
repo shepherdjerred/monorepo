@@ -29,7 +29,6 @@ import {
   type SweepStaleOutput,
   type UpsertAgentLinksExpandedInput,
   type UpsertAgentLinksOutput,
-  type UpsertPlanInput,
 } from "#shared/contract.ts";
 import {
   detectMaterialChanges,
@@ -40,6 +39,7 @@ import { InMemoryPrioritiesStore } from "#infrastructure/in-memory-priorities.ts
 import {
   orphansFromMemory,
   ownershipFromMemory,
+  subtreeAgentsFromMemory,
 } from "#infrastructure/in-memory-ownership.ts";
 import {
   inMemoryAgentProfile,
@@ -47,15 +47,16 @@ import {
 } from "#infrastructure/in-memory-discover.ts";
 import {
   applyAgentUpdate,
-  buildLinkRecord,
   buildNewStoredAgent,
   buildPlanRecord,
-  buildWorktreeRecord,
   endAgentFromVanishedTerminal,
   filterInMemoryPlans,
   filterInMemoryWorktrees,
+  findLatestAgentIdForTerminal,
   markInMemoryWorktreeRemoved,
   unchangedRegistration,
+  upsertInMemoryLinks,
+  upsertInMemoryWorktree,
 } from "#infrastructure/in-memory-mutations.ts";
 import {
   countStoredAgentsByStatus,
@@ -69,6 +70,7 @@ import {
   AgentNotFoundError,
   buildPlanFallbackEnvelope,
   type AgentsRepository,
+  type UpsertPlanRecordInput,
 } from "#infrastructure/repository.ts";
 
 function parseTimestamp(iso: string | undefined, fallback: Date): Date {
@@ -82,7 +84,13 @@ export class InMemoryAgentsRepository implements AgentsRepository {
   readonly #links = new Map<string, AgentLink>();
   readonly #plans = new Map<string, AgentPlan>();
   readonly #snapshots: AgentSnapshot[] = [];
-  readonly #priorities = new InMemoryPrioritiesStore();
+  readonly #priorities = new InMemoryPrioritiesStore((coreId, terminalId) =>
+    findLatestAgentIdForTerminal(
+      this.#agentsByKey.values(),
+      coreId,
+      terminalId,
+    ),
+  );
 
   #snapshotState() {
     return {
@@ -91,7 +99,22 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       worktrees: this.#worktrees,
       links: this.#links,
       plans: this.#plans,
+      activePriorityForAgent: (
+        id: string,
+        coreId: string | null,
+        terminalId: string | null,
+      ) => this.#priorities.activePriorityForAgent(id, coreId, terminalId),
     };
+  }
+
+  #backlinkPriority(agent: StoredAgent): void {
+    if (agent.herdrCoreId !== null && agent.hcTerminal !== null) {
+      this.#priorities.backlinkAgent(
+        agent.herdrCoreId,
+        agent.hcTerminal,
+        agent.id,
+      );
+    }
   }
 
   #recordSnapshotIfChanged(
@@ -130,6 +153,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       });
       this.#agentsByKey.set(stored.key, stored);
       this.#agentsById.set(stored.id, stored);
+      this.#backlinkPriority(stored);
       return {
         stored,
         created: true,
@@ -145,6 +169,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     }
     const previous = extractMaterialState(existing);
     applyAgentUpdate(existing, { ...options, lastActivityAt });
+    this.#backlinkPriority(existing);
     return {
       stored: existing,
       created: false,
@@ -162,17 +187,11 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     source: string | undefined,
     observedAt: Date,
   ): AgentLink[] {
-    return links.map((input) => {
-      const key = `${agent.id}\u0000${input.kind}\u0000${input.ref}\u0000${input.role ?? "related"}`;
-      const record = buildLinkRecord({
-        agentId: agent.id,
-        input,
-        existing: this.#links.get(key),
-        source,
-        observedAt,
-      });
-      this.#links.set(key, record);
-      return record;
+    return upsertInMemoryLinks(this.#links, {
+      agentId: agent.id,
+      links,
+      source,
+      observedAt,
     });
   }
 
@@ -181,22 +200,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     input: HeartbeatWorktree & { readonly removed?: boolean | undefined },
     observedAt: Date,
   ): AgentWorktree {
-    const hostname =
-      input.hostname ??
-      agent.hostname ??
-      input.machineId ??
-      agent.machineId ??
-      "unknown";
-    const key = `${agent.id}\u0000${hostname}\u0000${input.path}`;
-    const record = buildWorktreeRecord({
-      agent,
-      hostname,
-      input,
-      existing: this.#worktrees.get(key),
-      observedAt,
-    });
-    this.#worktrees.set(key, record);
-    return record;
+    return upsertInMemoryWorktree(this.#worktrees, agent, input, observedAt);
   }
 
   #endVanishedTerminal(
@@ -332,6 +336,9 @@ export class InMemoryAgentsRepository implements AgentsRepository {
   getAgentOwnership = (key: AgentKey) =>
     Promise.resolve(ownershipFromMemory(this.#snapshotState(), key));
 
+  listSubtreeAgents = (rootKey: AgentKey) =>
+    Promise.resolve(subtreeAgentsFromMemory(this.#snapshotState(), rootKey));
+
   listOrphans = (input: AgentOrphansInput) =>
     Promise.resolve(orphansFromMemory(this.#snapshotState(), input));
 
@@ -436,7 +443,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     );
   };
 
-  upsertPlan = (input: UpsertPlanInput, now: Date) => {
+  upsertPlan = (input: UpsertPlanRecordInput, now: Date) => {
     const envelope = AgentEnvelopeSchema.parse(
       buildPlanFallbackEnvelope(input),
     );
@@ -469,6 +476,8 @@ export class InMemoryAgentsRepository implements AgentsRepository {
   };
   getHerdrPriority = (c: string, t: string) =>
     Promise.resolve(this.#priorities.getPriority(c, t));
+  getHerdrPriorityAgentId = (c: string, t: string) =>
+    this.#priorities.getLinkedAgentId(c, t);
   listHerdrPriorities = () =>
     Promise.resolve(this.#priorities.listPriorities());
   putHerdrPriority = (c: string, t: string, input: PriorityPut, now: Date) =>
