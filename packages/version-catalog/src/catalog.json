@@ -1214,18 +1214,6 @@
       "value": "latest@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc"
     },
     {
-      "name": "mccloud/bazarr-openai-whisperbridge",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "docker"
-      },
-      "value": "latest@sha256:8264741ba5d8f7f6a7d312fb048d1f84ec3286ca17abf569f0d06c4c666c60c8"
-    },
-    {
       "name": "library/nginx",
       "category": "upstream",
       "artifactType": "image",
