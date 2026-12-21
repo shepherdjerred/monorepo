@@ -22,6 +22,7 @@ import {
   type AgentRegistryLinkPort,
   type AgentRegistryReadPort,
 } from "#commands/agent-ops.ts";
+import { AgentsClient } from "#lib/agent/client.ts";
 import {
   runAgentsBackfill,
   type BackfillSources,
@@ -419,5 +420,64 @@ describe("toolkit agent subcommands", () => {
     expect(live.agentsRegistered).toBe(2);
     expect(live.linksUpserted).toBe(5);
     expect(calls).toHaveLength(2);
+  });
+});
+
+describe("toolkit agent ls enrichments", () => {
+  test("agentList preserves prioritiesByKey, topLinksByKey, and usageByKey over tRPC", async () => {
+    const payload = {
+      items: [AGENT],
+      nextCursor: null,
+      total: 1,
+      countsByKey: {
+        [AGENT.key]: {
+          issues: 1,
+          incidents: 0,
+          prs: 1,
+          deliveries: 0,
+          artifacts: 0,
+          traces: 3,
+          plans: 1,
+        },
+      },
+      prioritiesByKey: { [AGENT.key]: "p1" },
+      topLinksByKey: {
+        [AGENT.key]: [
+          {
+            kind: "tracker_issue",
+            role: "assignee",
+            refId: "AI-42",
+            title: "Build registry CLI",
+            url: "https://tracker.tailnet-1a49.ts.net/issues/AI-42",
+            status: "in_progress",
+          },
+        ],
+      },
+      usageByKey: {
+        [AGENT.key]: {
+          turns: 4,
+          inputTokens: 1000,
+          cachedInputTokens: 200,
+          cacheReadTokens: 100,
+          cacheWriteTokens: 50,
+          outputTokens: 300,
+          reasoningTokens: 40,
+          totalTokens: 1300,
+          costUsd: 0.42,
+          lastSeenAt: "2026-12-06T00:10:00.000Z",
+          billingMode: "subscription",
+          providers: ["anthropic"],
+          models: ["claude-opus-4-6"],
+        },
+      },
+    };
+    const client = new AgentsClient({
+      baseUrl: "https://agents.tailnet-1a49.ts.net",
+      fetch: async () => Response.json({ result: { data: payload } }),
+    });
+    const listed = await agentList(client, { active: true });
+    expect(listed.prioritiesByKey).toEqual(payload.prioritiesByKey);
+    expect(listed.topLinksByKey).toEqual(payload.topLinksByKey);
+    expect(listed.usageByKey).toEqual(payload.usageByKey);
   });
 });

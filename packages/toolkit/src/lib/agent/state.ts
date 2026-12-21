@@ -112,9 +112,18 @@ export type DaemonTerminalSnapshot = z.infer<
   typeof DaemonTerminalSnapshotSchema
 >;
 
+export const UploadedPlanRecordSchema = z.object({
+  agentKey: z.string().min(1),
+  sourcePath: z.string().min(1),
+  sha256: z.string().min(1),
+  uploadedAt: z.string().optional(),
+});
+export type UploadedPlanRecord = z.infer<typeof UploadedPlanRecordSchema>;
+
 export const DaemonStateSchema = z.object({
   updatedAt: z.string(),
   liveTerminals: z.array(DaemonTerminalSnapshotSchema),
+  uploadedPlans: z.array(UploadedPlanRecordSchema).optional(),
 });
 export type DaemonState = z.infer<typeof DaemonStateSchema>;
 
@@ -270,4 +279,26 @@ export async function writeDaemonState(
   state: DaemonState,
 ): Promise<void> {
   await writePrivateJson(daemonStateFile, state);
+}
+
+export async function persistDaemonState(params: {
+  readonly filePath: string;
+  readonly observedAt: string;
+  readonly liveTerminals: DaemonTerminalSnapshot[];
+  readonly uploadedPlans: readonly UploadedPlanRecord[];
+  readonly warnings: string[];
+}): Promise<void> {
+  try {
+    await writeDaemonState(params.filePath, {
+      updatedAt: params.observedAt,
+      liveTerminals: params.liveTerminals,
+      ...(params.uploadedPlans.length === 0
+        ? {}
+        : { uploadedPlans: [...params.uploadedPlans] }),
+    });
+  } catch (error: unknown) {
+    params.warnings.push(
+      `Failed to persist daemon state: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }

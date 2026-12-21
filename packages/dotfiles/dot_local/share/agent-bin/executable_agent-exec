@@ -222,7 +222,11 @@ fi
 # LLM gateway proxy (opt-in): activates only when ~/.toolkit/llm-gateway/config.json
 # exists with enabled=true, or when LLM_GATEWAY_PROXY_URL is set.
 if { [ -f "$HOME/.toolkit/llm-gateway/config.json" ] || [ -n "${LLM_GATEWAY_PROXY_URL:-}" ]; } && command -v toolkit >/dev/null 2>&1; then
-  llm_proxy_env=$(toolkit llm proxy env "$name" --format sh) || exit $?
+  if [ -n "${HC_TERMINAL_ID:-}" ]; then
+    llm_proxy_env=$(toolkit llm proxy env "$name" --format sh --launch-id "$AGENT_LAUNCH_ID" --terminal-id "$HC_TERMINAL_ID") || exit $?
+  else
+    llm_proxy_env=$(toolkit llm proxy env "$name" --format sh --launch-id "$AGENT_LAUNCH_ID") || exit $?
+  fi
   if [ -n "$llm_proxy_env" ]; then
     eval "$llm_proxy_env"
   fi

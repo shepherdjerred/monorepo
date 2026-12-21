@@ -130,15 +130,15 @@ function Invoke-AgentCli {
     }
     $flags = @(if ($env:AGENT_SAFE -ne '1') { $Bypass })
     $terminal = $env:HC_TERMINAL_ID
+    $launchId = [guid]::NewGuid().ToString().ToLowerInvariant()
+    $set['AGENT_LAUNCH_ID'] = $launchId
     $hc = if ($terminal -and -not $env:HERDR_AGENT_USAGE_PROVIDER -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected) {
         Get-Command hc -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     }
     if ($env:HERDR_AGENT_USAGE_PROVIDER) {
-        $set['AGENT_LAUNCH_ID'] = $null
         $set['HERDR_AGENT_USAGE_PROVIDER'] = $null
     }
     if ($hc) {
-        $set['AGENT_LAUNCH_ID'] = [guid]::NewGuid().ToString()
         $set['HERDR_AGENT_USAGE_PROVIDER'] = switch ($Name) {
             'claude' { 'claude-code' }
             'agy' { 'antigravity' }
@@ -147,7 +147,9 @@ function Invoke-AgentCli {
     }
     $gatewayConfig = if ($env:USERPROFILE) { Join-Path $env:USERPROFILE '.toolkit\llm-gateway\config.json' }
     if (($env:LLM_GATEWAY_PROXY_URL -or ($gatewayConfig -and (Test-Path -LiteralPath $gatewayConfig -PathType Leaf))) -and ($toolkitCmd = Get-Command toolkit -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1)) {
-        $proxyLines = & $toolkitCmd.Source llm proxy env $Name --format json
+        $proxyExtraArgs = @('--launch-id', $launchId)
+        if ($terminal) { $proxyExtraArgs += @('--terminal-id', $terminal) }
+        $proxyLines = & $toolkitCmd.Source llm proxy env $Name --format json @proxyExtraArgs
         if ($LASTEXITCODE -ne 0) {
             throw "toolkit llm proxy env failed for $Name (exit $LASTEXITCODE)"
         }

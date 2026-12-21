@@ -47,26 +47,25 @@ set -g __agent_scrubbed {ANTHROPIC,OPENAI,CODEX,GEMINI,GOOGLE,XAI,GROK,MOONSHOT,
   OP_SERVICE_ACCOUNT_TOKEN BUGSINK_TOKEN DISCORD_USER_TOKEN DISCORD_BOT_TOKEN \
   ARGOCD_AUTH_TOKEN WOODPECKER_TOKEN CF_API_TOKEN CLOUDFLARE_API_TOKEN
 
-function __agent_with_herdr_usage --argument-names provider
-  set -e argv[1]
-  set -l launch
-  if test -n "$HC_TERMINAL_ID"; and test -z "$HERDR_AGENT_USAGE_PROVIDER"; and isatty stdin; and isatty stdout; and command -q hc; and command -q bun
-    set launch (command bun -e 'console.log(crypto.randomUUID())')
+function __agent_with_herdr_usage --argument-names provider launch
+  set -e argv[1..2]
+  if test -n "$launch"; and test -n "$HC_TERMINAL_ID"; and test -z "$HERDR_AGENT_USAGE_PROVIDER"; and isatty stdin; and isatty stdout; and command -q hc
+    command hc label "$HC_TERMINAL_ID" "sj.usage.launch=$launch" sj.usage.pid= "sj.usage.provider=$provider" >/dev/null 2>&1
+    AGENT_LAUNCH_ID=$launch HERDR_AGENT_USAGE_PROVIDER=$provider $argv
+    set -l result $status
+    command hc label "$HC_TERMINAL_ID" sj.usage.launch= sj.usage.pid= sj.usage.provider= >/dev/null 2>&1
+    return $result
   end
-  if test -z "$launch"
-    if test -n "$HERDR_AGENT_USAGE_PROVIDER"
-      AGENT_LAUNCH_ID= HERDR_AGENT_USAGE_PROVIDER= $argv
-      return $status
-    end
-    $argv
+  if test -n "$HERDR_AGENT_USAGE_PROVIDER"
+    AGENT_LAUNCH_ID=$launch HERDR_AGENT_USAGE_PROVIDER= $argv
     return $status
   end
-
-  command hc label "$HC_TERMINAL_ID" "sj.usage.launch=$launch" sj.usage.pid= "sj.usage.provider=$provider" >/dev/null 2>&1
-  AGENT_LAUNCH_ID=$launch HERDR_AGENT_USAGE_PROVIDER=$provider $argv
-  set -l result $status
-  command hc label "$HC_TERMINAL_ID" sj.usage.launch= sj.usage.pid= sj.usage.provider= >/dev/null 2>&1
-  return $result
+  if test -n "$launch"
+    AGENT_LAUNCH_ID=$launch $argv
+    return $status
+  end
+  $argv
+  return $status
 end
 
 function __muse_binary
@@ -200,19 +199,34 @@ function __agent_exec
     case claude; set provider claude-code
     case agy; set provider antigravity
   end
+  set -l launch
+  if test -r /proc/sys/kernel/random/uuid
+    read -l launch </proc/sys/kernel/random/uuid
+  else if command -q bun
+    set launch (command bun -e 'console.log(crypto.randomUUID())')
+  else if command -q uuidgen
+    set launch (command uuidgen | string lower)
+  end
   # LLM gateway proxy (opt-in): activates only when ~/.toolkit/llm-gateway/config.json
   # exists with enabled=true or LLM_GATEWAY_PROXY_URL is set. Applies locally so
   # native Windows .exe children inherit native paths without polluting the shell.
   if test -f "$HOME/.toolkit/llm-gateway/config.json"; or test -n "$LLM_GATEWAY_PROXY_URL"
     if command -q toolkit
-      set -l llm_proxy_fish (command toolkit llm proxy env "$name" --format fish)
+      set -l proxy_args "$name" --format fish
+      if test -n "$launch"
+        set -a proxy_args --launch-id "$launch"
+      end
+      if test -n "$HC_TERMINAL_ID"
+        set -a proxy_args --terminal-id "$HC_TERMINAL_ID"
+      end
+      set -l llm_proxy_fish (command toolkit llm proxy env $proxy_args)
       or return $status
       if test (count $llm_proxy_fish) -gt 0
         eval (string join '; ' -- (string replace -r '^set -gx ' 'set -lx ' -- $llm_proxy_fish))
       end
     end
   end
-  __agent_with_herdr_usage $provider env $unset EDITOR=true VISUAL=true GIT_EDITOR=true PAGER=cat GIT_PAGER=cat \
+  __agent_with_herdr_usage $provider "$launch" env $unset EDITOR=true VISUAL=true GIT_EDITOR=true PAGER=cat GIT_PAGER=cat \
     ASTRO_DEV_BACKGROUND=0 ASTRO_PREVIEW_BACKGROUND=0 \
     CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 GROK_MEMORY=0 DO_NOT_TRACK=1 \
     DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1 \

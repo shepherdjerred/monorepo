@@ -2502,7 +2502,7 @@ toolkit llm proxy sync-ca [--url https://llm-gateway.tailnet-1a49.ts.net] [--jso
 toolkit llm proxy enable [--proxy-url http://llm-proxy.tailnet-1a49.ts.net:8080] [--admin-url https://llm-gateway.tailnet-1a49.ts.net] [--json]
 toolkit llm proxy disable [--json]
 toolkit llm proxy status [--json]
-toolkit llm proxy env <cli> [--format sh|fish|powershell|json]
+toolkit llm proxy env <cli> [--format sh|fish|powershell|json] [--launch-id <id>] [--terminal-id <id>] [--agent-key <key>]
 ```
 
 State lives under `~/.toolkit/llm-gateway/`: `config.json` (`enabled`, `proxyUrl`, `adminUrl`), `ca.pem` (the gateway CA), and `ca-bundle.pem` (OS system root certificates plus `ca.pem`). `sync-ca` fetches `${adminUrl}/ca.pem`, validates PEM certificate boundaries, writes `ca.pem`, and builds `ca-bundle.pem` from macOS `SystemRootCertificates.keychain`, Linux `/etc/ssl/certs/ca-certificates.crt` (or `/etc/pki/tls/certs/ca-bundle.crt`), or Windows `Cert:\LocalMachine\Root`.

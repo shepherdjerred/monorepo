@@ -29,13 +29,14 @@ import {
   type HerdrLocation,
   type HerdrTerminal,
 } from "./herdr.ts";
+import { syncLocalPlansIfSupported } from "./daemon/plans-sync.ts";
 import {
   defaultAgentReporterPaths,
   LocalSessionRecordSchema,
   LocalWorktreeRecordSchema,
+  persistDaemonState,
   readDaemonState,
   readJsonDirectory,
-  writeDaemonState,
   type AgentReporterPaths,
   type DaemonTerminalSnapshot,
   type LocalSessionRecord,
@@ -47,7 +48,8 @@ export const DEFAULT_AGENT_DAEMON_INTERVAL_SEC = 20;
 
 export type GitWorktreeProbe = (cwd: string) => Promise<ProbedWorktree | null>;
 
-export type AgentDaemonClient = Pick<AgentsClient, "heartbeatBatch">;
+export type AgentDaemonClient = Pick<AgentsClient, "heartbeatBatch"> &
+  Partial<Pick<AgentsClient, "upsertPlan">>;
 
 export type AgentDaemonDeps = {
   readonly herdr: Pick<HerdrClient, "list" | "locations" | "bareShells"> &
@@ -66,6 +68,7 @@ export type AgentDaemonTickReport = {
   readonly terminalsScanned: number;
   readonly entriesSent: number;
   readonly vanishedCount: number;
+  readonly plansUploaded: number;
   readonly batchResult: HeartbeatBatchOutput | null;
   readonly warnings: readonly string[];
 };
@@ -313,22 +316,29 @@ export async function runAgentDaemonOnce(
     });
   }
 
-  try {
-    await writeDaemonState(paths.daemonStateFile, {
-      updatedAt: observedAt,
-      liveTerminals: nextSnapshots,
-    });
-  } catch (error: unknown) {
-    warnings.push(
-      `Failed to persist daemon state: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
+  const { plansUploaded, uploadedPlans } = await syncLocalPlansIfSupported({
+    upsertPlan: deps.client.upsertPlan?.bind(deps.client),
+    plansFile: paths.plansFile,
+    machineId,
+    previousUploaded: previous?.uploadedPlans,
+    observedAt,
+    warnings,
+  });
+
+  await persistDaemonState({
+    filePath: paths.daemonStateFile,
+    observedAt,
+    liveTerminals: nextSnapshots,
+    uploadedPlans,
+    warnings,
+  });
 
   return {
     observedAt,
     terminalsScanned: terminals.length,
     entriesSent: entries.length,
     vanishedCount: vanishedTerminals.length,
+    plansUploaded,
     batchResult,
     warnings,
   };
