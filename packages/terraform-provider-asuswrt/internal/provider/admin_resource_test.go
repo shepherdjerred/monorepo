@@ -42,8 +42,6 @@ resource "asuswrt_admin" "router" {
   qos_enabled              = false
   flow_cache_disabled      = false
   runner_disabled          = false
-  wireguard_server_enabled = false
-  wireguard_client_enabled = false
   smart_connect            = 0
 }`,
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -80,8 +78,6 @@ resource "asuswrt_admin" "router" {
   qos_enabled              = false
   flow_cache_disabled      = false
   runner_disabled          = false
-  wireguard_server_enabled = false
-  wireguard_client_enabled = false
   smart_connect            = 0
 }`,
 				Check: resource.TestCheckResourceAttr("asuswrt_admin.router", "samba_enabled", "false"),

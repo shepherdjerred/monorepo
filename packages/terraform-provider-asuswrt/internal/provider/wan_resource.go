@@ -278,9 +278,12 @@ func buildWANBindings(model, cfg *wanResourceModel) []nvramFieldBinding {
 		intField(&model.UPnPMaxPortInt, cfg.UPnPMaxPortInt, "upnp_max_port_int", client.ServiceUPnP),
 		intField(&model.UPnPMinPortExt, cfg.UPnPMinPortExt, "upnp_min_port_ext", client.ServiceUPnP),
 		intField(&model.UPnPMaxPortExt, cfg.UPnPMaxPortExt, "upnp_max_port_ext", client.ServiceUPnP),
-		boolField(&model.DNSAuto, cfg.DNSAuto, "wan0_dnsenable_x", client.ServiceDNSMasq),
-		strField(&model.DNS1, cfg.DNS1, "wan0_dns1_x", client.ServiceDNSMasq),
-		strField(&model.DNS2, cfg.DNS2, "wan0_dns2_x", client.ServiceDNSMasq),
+		// WAN DNS NVRAM keys (wan0_dns*) require restart_wan so Merlin
+		// regenerates wan0_dns/wan0_xdns and /tmp/resolv.dnsmasq;
+		// restart_dnsmasq alone only bounces the daemon with stale resolvers.
+		boolField(&model.DNSAuto, cfg.DNSAuto, "wan0_dnsenable_x", client.ServiceWAN),
+		strField(&model.DNS1, cfg.DNS1, "wan0_dns1_x", client.ServiceWAN),
+		strField(&model.DNS2, cfg.DNS2, "wan0_dns2_x", client.ServiceWAN),
 		boolField(&model.DNSOverTLSEnabled, cfg.DNSOverTLSEnabled, "dnspriv_enable", client.ServiceDNSMasq),
 		intField(&model.DNSOverTLSProfile, cfg.DNSOverTLSProfile, "dnspriv_profile", client.ServiceDNSMasq),
 		boolField(&model.DNSSECEnabled, cfg.DNSSECEnabled, "dnssec_enable", client.ServiceDNSMasq),

@@ -135,8 +135,6 @@ function configureRouterCore(scope: Construct, router: AsuswrtProvider): void {
     qosEnabled: false,
     flowCacheDisabled: false,
     runnerDisabled: false,
-    wireguardServerEnabled: false,
-    wireguardClientEnabled: false,
     smartConnect: 0,
   });
 }

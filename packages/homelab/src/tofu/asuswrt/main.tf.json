@@ -58,8 +58,6 @@
         "sshd_port": 22,
         "sshd_port_forwarding": false,
         "wan_web_access": false,
-        "wireguard_client_enabled": false,
-        "wireguard_server_enabled": false,
         "wps_enabled": true
       },
       "be86u_admin": {
@@ -88,8 +86,6 @@
         "sshd_port_forwarding": false,
         "telnetd_enable": false,
         "wan_web_access": false,
-        "wireguard_client_enabled": false,
-        "wireguard_server_enabled": false,
         "wps_enabled": true
       },
       "router_admin": {
@@ -118,8 +114,6 @@
         "sshd_port_forwarding": false,
         "telnetd_enable": false,
         "wan_web_access": false,
-        "wireguard_client_enabled": false,
-        "wireguard_server_enabled": false,
         "wps_enabled": false
       }
     },

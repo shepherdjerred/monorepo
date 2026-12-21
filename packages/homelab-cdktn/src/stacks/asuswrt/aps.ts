@@ -51,8 +51,6 @@ export function configureApAx88u(
     qosEnabled: false,
     flowCacheDisabled: false,
     runnerDisabled: false,
-    wireguardServerEnabled: false,
-    wireguardClientEnabled: false,
     smartConnect: 0,
   });
   configureApAx88uWireless(scope, apAx88u);
@@ -163,8 +161,6 @@ export function configureApBe86u(
     qosEnabled: false,
     flowCacheDisabled: false,
     runnerDisabled: false,
-    wireguardServerEnabled: false,
-    wireguardClientEnabled: false,
     smartConnect: 0,
   });
   configureApBe86uWireless(scope, apBe86u);

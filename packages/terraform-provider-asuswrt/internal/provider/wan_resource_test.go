@@ -47,7 +47,7 @@ resource "asuswrt_wan" "router" {
 					resource.TestCheckResourceAttr("asuswrt_wan.router", "dns_2", "45.90.30.219"),
 				),
 			},
-			// DNS-only update restarts dnsmasq without bouncing WAN.
+			// WAN DNS update activates resolvers via restart_wan.
 			{
 				Config: cfg + `
 resource "asuswrt_wan" "router" {
@@ -73,6 +73,32 @@ resource "asuswrt_wan" "router" {
 }`,
 				Check: resource.TestCheckResourceAttr("asuswrt_wan.router", "dns_1", "1.1.1.1"),
 			},
+			// DNSSEC-only update restarts dnsmasq without bouncing WAN.
+			{
+				Config: cfg + `
+resource "asuswrt_wan" "router" {
+  enabled              = true
+  proto                = "dhcp"
+  mtu                  = 1500
+  nat_enabled          = true
+  nat_type             = 0
+  upnp_enabled         = true
+  upnp_secure          = true
+  upnp_min_port_int    = 1024
+  upnp_max_port_int    = 65535
+  upnp_min_port_ext    = 1
+  upnp_max_port_ext    = 65535
+  dns_auto             = false
+  dns_1                = "1.1.1.1"
+  dns_2                = "45.90.30.219"
+  dns_over_tls_enabled = false
+  dns_over_tls_profile = 1
+  dnssec_enabled       = true
+  dhcp_query_enabled   = true
+  dualwan_mode         = "wan none"
+}`,
+				Check: resource.TestCheckResourceAttr("asuswrt_wan.router", "dnssec_enabled", "true"),
+			},
 			{
 				ResourceName:      "asuswrt_wan.router",
 				ImportState:       true,
@@ -84,8 +110,10 @@ resource "asuswrt_wan" "router" {
 
 	router.mu.Lock()
 	defer router.mu.Unlock()
-	if len(router.services) < 2 || router.services[len(router.services)-1] != "restart_dnsmasq" {
-		t.Errorf("expected DNS-only update to trigger restart_dnsmasq only, got %v", router.services)
+	if len(router.services) < 3 ||
+		router.services[len(router.services)-2] != "restart_wan" ||
+		router.services[len(router.services)-1] != "restart_dnsmasq" {
+		t.Errorf("expected WAN DNS update -> restart_wan then DNSSEC update -> restart_dnsmasq, got %v", router.services)
 	}
 }
 

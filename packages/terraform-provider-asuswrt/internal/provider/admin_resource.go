@@ -25,38 +25,36 @@ type adminResource struct {
 }
 
 type adminResourceModel struct {
-	ID                     types.String `tfsdk:"id"`
-	HTTPEnable             types.Int64  `tfsdk:"http_enable"`
-	HTTPLANPort            types.Int64  `tfsdk:"http_lan_port"`
-	HTTPSLANPort           types.Int64  `tfsdk:"https_lan_port"`
-	HTTPAutoLogoutMinutes  types.Int64  `tfsdk:"http_auto_logout_minutes"`
-	HTTPSCertSave          types.Bool   `tfsdk:"https_cert_save"`
-	WANWebAccess           types.Bool   `tfsdk:"wan_web_access"`
-	SSHMode                types.Int64  `tfsdk:"sshd_enable"`
-	SSHPort                types.Int64  `tfsdk:"sshd_port"`
-	SSHPasswordAuth        types.Bool   `tfsdk:"sshd_password_auth"`
-	SSHPortForwarding      types.Bool   `tfsdk:"sshd_port_forwarding"`
-	TelnetEnabled          types.Bool   `tfsdk:"telnetd_enable"`
-	JFFSEnabled            types.Bool   `tfsdk:"jffs_enabled"`
-	JFFSScriptsEnabled     types.Bool   `tfsdk:"jffs_scripts_enabled"`
-	WPSEnabled             types.Bool   `tfsdk:"wps_enabled"`
-	SambaEnabled           types.Bool   `tfsdk:"samba_enabled"`
-	FTPEnabled             types.Bool   `tfsdk:"ftp_enabled"`
-	DLNAEnabled            types.Bool   `tfsdk:"dlna_enabled"`
-	DDNSEnabled            types.Bool   `tfsdk:"ddns_enabled"`
-	DDNSServer             types.String `tfsdk:"ddns_server"`
-	DDNSHostname           types.String `tfsdk:"ddns_hostname"`
-	LEDDisabled            types.Bool   `tfsdk:"led_disabled"`
-	LogLevel               types.Int64  `tfsdk:"log_level"`
-	ConsoleLogLevel        types.Int64  `tfsdk:"console_log_level"`
-	RebootScheduleEnabled  types.Bool   `tfsdk:"reboot_schedule_enabled"`
-	RebootSchedule         types.String `tfsdk:"reboot_schedule"`
-	QoSEnabled             types.Bool   `tfsdk:"qos_enabled"`
-	FlowCacheDisabled      types.Bool   `tfsdk:"flow_cache_disabled"`
-	RunnerDisabled         types.Bool   `tfsdk:"runner_disabled"`
-	WireGuardServerEnabled types.Bool   `tfsdk:"wireguard_server_enabled"`
-	WireGuardClientEnabled types.Bool   `tfsdk:"wireguard_client_enabled"`
-	SmartConnect           types.Int64  `tfsdk:"smart_connect"`
+	ID                    types.String `tfsdk:"id"`
+	HTTPEnable            types.Int64  `tfsdk:"http_enable"`
+	HTTPLANPort           types.Int64  `tfsdk:"http_lan_port"`
+	HTTPSLANPort          types.Int64  `tfsdk:"https_lan_port"`
+	HTTPAutoLogoutMinutes types.Int64  `tfsdk:"http_auto_logout_minutes"`
+	HTTPSCertSave         types.Bool   `tfsdk:"https_cert_save"`
+	WANWebAccess          types.Bool   `tfsdk:"wan_web_access"`
+	SSHMode               types.Int64  `tfsdk:"sshd_enable"`
+	SSHPort               types.Int64  `tfsdk:"sshd_port"`
+	SSHPasswordAuth       types.Bool   `tfsdk:"sshd_password_auth"`
+	SSHPortForwarding     types.Bool   `tfsdk:"sshd_port_forwarding"`
+	TelnetEnabled         types.Bool   `tfsdk:"telnetd_enable"`
+	JFFSEnabled           types.Bool   `tfsdk:"jffs_enabled"`
+	JFFSScriptsEnabled    types.Bool   `tfsdk:"jffs_scripts_enabled"`
+	WPSEnabled            types.Bool   `tfsdk:"wps_enabled"`
+	SambaEnabled          types.Bool   `tfsdk:"samba_enabled"`
+	FTPEnabled            types.Bool   `tfsdk:"ftp_enabled"`
+	DLNAEnabled           types.Bool   `tfsdk:"dlna_enabled"`
+	DDNSEnabled           types.Bool   `tfsdk:"ddns_enabled"`
+	DDNSServer            types.String `tfsdk:"ddns_server"`
+	DDNSHostname          types.String `tfsdk:"ddns_hostname"`
+	LEDDisabled           types.Bool   `tfsdk:"led_disabled"`
+	LogLevel              types.Int64  `tfsdk:"log_level"`
+	ConsoleLogLevel       types.Int64  `tfsdk:"console_log_level"`
+	RebootScheduleEnabled types.Bool   `tfsdk:"reboot_schedule_enabled"`
+	RebootSchedule        types.String `tfsdk:"reboot_schedule"`
+	QoSEnabled            types.Bool   `tfsdk:"qos_enabled"`
+	FlowCacheDisabled     types.Bool   `tfsdk:"flow_cache_disabled"`
+	RunnerDisabled        types.Bool   `tfsdk:"runner_disabled"`
+	SmartConnect          types.Int64  `tfsdk:"smart_connect"`
 }
 
 // NewAdminResource returns a new device administration and services resource.
@@ -230,16 +228,6 @@ func (r *adminResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 				Optional:    true,
 				Computed:    true,
 			},
-			"wireguard_server_enabled": schema.BoolAttribute{
-				Description: "Enable built-in WireGuard VPN server (NVRAM: wgs_enable).",
-				Optional:    true,
-				Computed:    true,
-			},
-			"wireguard_client_enabled": schema.BoolAttribute{
-				Description: "Enable built-in WireGuard VPN client (NVRAM: wgc_enable).",
-				Optional:    true,
-				Computed:    true,
-			},
 			"smart_connect": schema.Int64Attribute{
 				Description: "Wi-Fi Smart Connect band steering mode (NVRAM: smart_connect_x): 0 = off, 1 = all bands, 2 = 5GHz only.",
 				Optional:    true,
@@ -356,8 +344,6 @@ func buildAdminBindings(model, cfg *adminResourceModel) []nvramFieldBinding {
 		boolField(&model.QoSEnabled, cfg.QoSEnabled, "qos_enable", client.ServiceQoS),
 		boolField(&model.FlowCacheDisabled, cfg.FlowCacheDisabled, "fc_disable", ""),
 		boolField(&model.RunnerDisabled, cfg.RunnerDisabled, "runner_disable", ""),
-		boolField(&model.WireGuardServerEnabled, cfg.WireGuardServerEnabled, "wgs_enable", ""),
-		boolField(&model.WireGuardClientEnabled, cfg.WireGuardClientEnabled, "wgc_enable", ""),
 		intField(&model.SmartConnect, cfg.SmartConnect, "smart_connect_x", client.ServiceWireless),
 	}
 }
