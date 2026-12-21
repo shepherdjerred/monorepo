@@ -62,6 +62,11 @@ export const GOLDEN_RAM_RENEWAL_PATCH = "ci-maintenance-golden-ram-renewal-v1";
  * before it replay without its activities.
  */
 export const RAM_TRIM_PATCH = "ci-maintenance-ram-trim-v1";
+/**
+ * Lowers the trim drift delta above residual from 2 GiB to 256 MiB while the
+ * RAM route is `full`, so an over-reservation pool reclaims new drift promptly.
+ */
+export const RAM_TRIM_ON_FULL_PATCH = "ci-maintenance-ram-trim-on-full-v1";
 
 const reads = proxyActivities<CiMaintenanceActivities>({
   taskQueue: TASK_QUEUES.REPO_AUTOMATION,
@@ -305,6 +310,7 @@ async function trimRamPool(state: MaintenanceState): Promise<void> {
     evaluation = evaluateRamPoolTrim(
       state.ramTrim,
       await ramTrim.observeCiRamPoolTrim(),
+      { trimOnFull: patched(RAM_TRIM_ON_FULL_PATCH) },
     );
   } catch (error: unknown) {
     state.ramTrimObservation = `RAM pool trim check failed (${errorMessage(error)}); other maintenance continues`;

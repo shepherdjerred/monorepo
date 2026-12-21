@@ -933,16 +933,17 @@ A RAM claim, read or snapshot failure affects only the RAM stream. Patch
 without the RAM activities; `ci-maintenance-golden-ram-renewal-v1` keeps their
 earlier seed behavior on replay.
 
-Every tick ends with a RAM pool trim check (patch `ci-maintenance-ram-trim-v1`).
-An infra activity reads `residentBytes`, `allocBytes` and `publishedAt` from
-the `ci-workspace-route` ConfigMap and `zpool status -t zfspv-pool-ram` through
-liskov's `zfs-zpool-collector` pod. When the route is ONLINE and at most five
-minutes old, no trim is running or suspended, and drift (resident minus
-allocated) is at least 2 GiB above the residual the last trim on that pool GUID
-left, a second activity runs `zpool trim zfspv-pool-ram` without waiting. The
-memo's `ramTrim` holds the request and its residual, `ramTrimObservation` the
-latest outcome. A failed check or trim is recorded there and never fails the
-tick or another stream.
+Every tick ends with a RAM pool trim check (patch `ci-maintenance-ram-trim-v1`,
+extended by `ci-maintenance-ram-trim-on-full-v1`). An infra activity reads
+`residentBytes`, `allocBytes` and `publishedAt` from the `ci-workspace-route`
+ConfigMap and `zpool status -t zfspv-pool-ram` through liskov's
+`zfs-zpool-collector` pod. When the route is ONLINE and at most five minutes
+old, no trim is running or suspended, and drift (resident minus allocated) is
+at least 2 GiB above the residual the last trim on that pool GUID left — or at
+least 256 MiB above the residual while the route is `full` — a second activity
+runs `zpool trim zfspv-pool-ram` without waiting. The memo's `ramTrim` holds
+the request and its residual, `ramTrimObservation` the latest outcome. A failed
+check or trim is recorded there and never fails the tick or another stream.
 
 Qualify seeds through an owner-triggered manual `workspace-seeds` pipeline
 before enabling automatic refresh. The dispatcher and its repo-automation

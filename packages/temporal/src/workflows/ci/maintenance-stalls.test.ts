@@ -34,6 +34,7 @@ const BOUNDED_PATCH = "ci-maintenance-bounded-stalls-v1";
 const TRACKING_PATCH = "ci-maintenance-inspection-tracking-v1";
 const GOLDEN_RAM_PATCH = "ci-maintenance-golden-ram-v1";
 const RAM_TRIM_PATCH = "ci-maintenance-ram-trim-v1";
+const RAM_TRIM_ON_FULL_PATCH = "ci-maintenance-ram-trim-on-full-v1";
 const source = "c".repeat(40);
 const clockStart = Date.parse("2026-11-27T04:00:00.000Z");
 
@@ -361,6 +362,7 @@ test("an upgraded coordinator replays its unbounded retries, then blocks after s
       TRACKING_PATCH,
       BOUNDED_PATCH,
       RAM_TRIM_PATCH,
+      RAM_TRIM_ON_FULL_PATCH,
       GOLDEN_RAM_PATCH,
     ]);
   } finally {
@@ -665,6 +667,7 @@ test("a coordinator that has never completed an inspection pages once it is trac
       expect(await patchMarkers(handle)).toEqual([
         TRACKING_PATCH,
         RAM_TRIM_PATCH,
+        RAM_TRIM_ON_FULL_PATCH,
         BOUNDED_PATCH,
       ]);
     },
@@ -732,6 +735,7 @@ test("an upgrade over a coordinator that has inspected replays, and its last ins
         BOUNDED_PATCH,
         TRACKING_PATCH,
         RAM_TRIM_PATCH,
+        RAM_TRIM_ON_FULL_PATCH,
       ]);
     },
     { recordedBy: beforeTrackingPath },

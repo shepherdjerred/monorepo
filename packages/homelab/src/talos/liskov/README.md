@@ -146,13 +146,17 @@ keep that scratch in RAM:
 - `patches/sysctls.yaml`: `vm.dirty_expire_centisecs=6000` and
   `vm.dirty_writeback_centisecs=1500` for `/var` (xfs). Applies without a
   reboot (`apply-config --mode=no-reboot`).
-- `patches/image.yaml`: `zfs_dirty_data_max=8 GiB` and `zfs_txg_timeout=30`
-  as `machine.sysfs` entries next to the ARC caps. Applies without a reboot.
+- `patches/image.yaml`: `zfs_dirty_data_max=8 GiB`, `zfs_txg_timeout=30`,
+  `zfs_trim_extent_bytes_min=4096`, and `zfs_trim_txg_batch=4` as
+  `machine.sysfs` entries next to the ARC caps. Applies without a reboot.
   Do not use `kernel.modules[].parameters` for these: the zfs system
   extension loads the module before machined applies module parameters, and
   a reboot with that form (2026-10-12) left both values at their defaults.
   `zfs_dirty_data_max_max` stays at its 4 GiB load-time default; it only
-  clamps the initial value and does not limit a later sysfs write.
+  clamps the initial value and does not limit a later sysfs write. The trim
+  tunables match `zfspv-pool-ram`'s 4 KiB (`ashift=12`) tmpfs pages and cut
+  `autotrim` batching from `32 × 30s = 16 min` down to `4 × 30s = 2 min`
+  (`AI-2019`).
 
 Treat any `apply-config` on liskov as a possible CI disruption, not only a
 reboot: on 2026-10-12 a `--mode=no-reboot` apply that changed
@@ -184,14 +188,15 @@ NODE_POD=$(kubectl -n openebs get pod -l name=openebs-zfs-node \
   --field-selector spec.nodeName=liskov -o jsonpath='{.items[0].metadata.name}')
 kubectl -n openebs exec "$NODE_POD" -c openebs-zfs-plugin -- sh -c \
   'cat /host/proc/sys/vm/dirty_expire_centisecs /host/proc/sys/vm/dirty_writeback_centisecs;
-   for p in zfs_dirty_data_max zfs_txg_timeout zfs_arc_max; do
+   for p in zfs_dirty_data_max zfs_txg_timeout zfs_arc_max zfs_trim_extent_bytes_min zfs_trim_txg_batch; do
      printf "%s=" $p; cat /host/sys/module/zfs/parameters/$p; done;
    tail -20 /host/proc/spl/kstat/zfs/zfspv-pool-nvme/txgs'
-talosctl -n liskov -e <control-plane-endpoint> get kernelparamstatuses | grep -E 'dirty|txg'
+talosctl -n liskov -e <control-plane-endpoint> get kernelparamstatuses | grep -E 'dirty|txg|trim'
 ```
 
 Expected: `6000 1500`, `zfs_dirty_data_max=8589934592`, `zfs_txg_timeout=30`,
-and each `KernelParamStatus` row reporting the new value as current.
+`zfs_trim_extent_bytes_min=4096`, `zfs_trim_txg_batch=4`, and each
+`KernelParamStatus` row reporting the new value as current.
 
 Then check the projected daily write rate per device with
 `rate(nvme_data_units_written_total{node="liskov"}[1h]) * 512000 * 86400`

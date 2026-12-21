@@ -1,5 +1,6 @@
 import { livePoolGuid } from "#shared/ci-ram/ci-workspace-route.ts";
 
+const MIB = 1024 ** 2;
 const GIB = 1024 ** 3;
 
 /** The pool the coordinator trims: liskov's RAM workspace pool. */
@@ -27,6 +28,14 @@ export const CI_RAM_POOL_NODE = "liskov";
  * would mostly race it.
  */
 export const RAM_TRIM_DRIFT_THRESHOLD_BYTES = 2 * GIB;
+/**
+ * Smaller drift delta above residual used while the route is already `full`
+ * (tmpfs resident bytes at or above the 13Gi reservation). Waiting for a full
+ * +2 GiB of additional drift while degraded leaves reclaimable pages holding
+ * the pool over its reservation; 256 MiB trims promptly while avoiding a spin
+ * loop once `settle` records the post-trim residual.
+ */
+export const RAM_TRIM_FULL_DELTA_BYTES = 256 * MIB;
 /**
  * The route ConfigMap's `publishedAt` must be at most this old when the
  * activity reads it. The publisher writes it every 15 seconds, so an older
@@ -131,17 +140,34 @@ function settle(
   };
 }
 
+export type RamTrimEvaluationOptions = {
+  /** Use `RAM_TRIM_FULL_DELTA_BYTES` instead of `RAM_TRIM_DRIFT_THRESHOLD_BYTES` while `route.state === "full"`. */
+  trimOnFull?: boolean;
+};
+
+function trimDriftDelta(
+  observed: RamPoolTrimObservation,
+  options?: RamTrimEvaluationOptions,
+): number {
+  return options?.trimOnFull === true && observed.route.state === "full"
+    ? RAM_TRIM_FULL_DELTA_BYTES
+    : RAM_TRIM_DRIFT_THRESHOLD_BYTES;
+}
+
 /**
  * Decides whether the coordinator trims liskov's RAM pool this tick. It trims
  * only on evidence: an ONLINE pool, a fresh route, no trim already running or
- * suspended, and drift of at least the threshold both on its own and above the
- * residual the last trim on this pool left. Without the second bound a pool
- * whose unreclaimable residual alone exceeds the threshold would be trimmed
- * every tick for nothing.
+ * suspended, and drift of at least the threshold above the residual the last
+ * trim on this pool left. Without the residual bound a pool whose
+ * unreclaimable residual alone exceeds the threshold would be trimmed every
+ * tick for nothing. When `trimOnFull` is enabled and `route.state === "full"`,
+ * the smaller `RAM_TRIM_FULL_DELTA_BYTES` delta applies so an over-reservation
+ * pool reclaims new drift promptly instead of waiting for +2 GiB.
  */
 export function evaluateRamPoolTrim(
   previous: RamTrimRecord | null | undefined,
   observed: RamPoolTrimObservation,
+  options?: RamTrimEvaluationOptions,
 ): RamTrimEvaluation {
   const keep = previous ?? null;
   const poolGuid = livePoolGuid(observed.route);
@@ -197,7 +223,7 @@ export function evaluateRamPoolTrim(
       };
   }
   const residual = record?.residualDriftBytes ?? 0;
-  const needed = residual + RAM_TRIM_DRIFT_THRESHOLD_BYTES;
+  const needed = residual + trimDriftDelta(observed, options);
   if (driftBytes < needed)
     return {
       record,

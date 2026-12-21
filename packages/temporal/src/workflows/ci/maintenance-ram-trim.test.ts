@@ -11,7 +11,7 @@ import type {
   RamPoolTrimStatus,
 } from "#shared/ci-ram/ci-ram-pool-trim.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { RAM_TRIM_PATCH } from "./maintenance.ts";
+import { RAM_TRIM_ON_FULL_PATCH, RAM_TRIM_PATCH } from "./maintenance.ts";
 import {
   patchIds,
   withMaintenanceWorkers,
@@ -28,6 +28,7 @@ const clockStart = Date.parse("2026-12-09T12:00:00.000Z");
 function fakePool() {
   const pool: {
     minutes: number;
+    state: string;
     driftBytes: number;
     trim: RamPoolTrimStatus;
     /** Seconds the route was published before the activity read it. */
@@ -36,6 +37,7 @@ function fakePool() {
     requests: { poolGuid: string; driftBytes: number }[];
   } = {
     minutes: 0,
+    state: "ready",
     driftBytes: 0,
     trim: "idle",
     routeAgeSeconds: 10,
@@ -51,7 +53,7 @@ function fakePool() {
       return {
         observedAt: new Date(now()).toISOString(),
         route: {
-          state: "ready",
+          state: pool.state,
           poolGuid: POOL,
           residentBytes: String(ALLOC + pool.driftBytes),
           allocBytes: String(ALLOC),
@@ -195,8 +197,32 @@ test("the coordinator trims the RAM pool on drift, records the residual, and doe
           // The new request waits for its own residual.
           expect(await memo()).not.toHaveProperty("ramTrim.residualDriftBytes");
 
+          // Settle the second trim at 3.00 GiB residual, then mark the route
+          // full with +0.50 GiB of new drift (< +2 GiB): trimOnFull trims it
+          // immediately rather than waiting for 5.00 GiB.
+          pool.trim = "idle";
+          pool.driftBytes = 3 * GIB;
+          await tick({
+            ramTrim: { poolGuid: POOL, finishedAt: expect.any(String) },
+          });
+          await tick({
+            ramTrim: { poolGuid: POOL, residualDriftBytes: 3 * GIB },
+          });
+          pool.state = "full";
+          pool.driftBytes = 3.5 * GIB;
+          await tick({
+            ramTrimObservation:
+              "RAM pool drift 3.50 GiB reached the 3.25 GiB trim threshold (residual 3.00 GiB); requested zpool trim",
+          });
+          expect(pool.requests).toHaveLength(3);
+          expect(pool.requests[2]).toEqual({
+            poolGuid: POOL,
+            driftBytes: 3.5 * GIB,
+          });
+
           const history = await handle.fetchHistory();
           expect(patchIds(history)).toContain(RAM_TRIM_PATCH);
+          expect(patchIds(history)).toContain(RAM_TRIM_ON_FULL_PATCH);
           await Worker.runReplayHistory({ workflowsPath: WORKFLOWS }, history);
         } finally {
           await handle.terminate("Test complete");

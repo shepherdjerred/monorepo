@@ -11,6 +11,7 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
   GOLDEN_RAM_PATCH,
   GOLDEN_RAM_RENEWAL_PATCH,
+  RAM_TRIM_ON_FULL_PATCH,
   RAM_TRIM_PATCH,
 } from "./maintenance.ts";
 import {
@@ -196,6 +197,7 @@ test("an execution recorded before the RAM kind replays, then seeds the RAM gold
           GOLDEN_RAM_PATCH,
           GOLDEN_RAM_RENEWAL_PATCH,
           RAM_TRIM_PATCH,
+          RAM_TRIM_ON_FULL_PATCH,
         ]);
         await Worker.runReplayHistory({ workflowsPath: WORKFLOWS }, history);
         await handle.terminate("Test complete");
