@@ -7,15 +7,15 @@ import type {
 } from "@shepherdjerred/agents/contract";
 import {
   AGENT_STATUS_LABEL,
-  agentDisplayName,
-  formatCompactTokens,
-  formatUsageCost,
   statusSeverity,
 } from "@shepherdjerred/agents/format";
 import {
-  buildAgentUsageItems,
-  QueryErrorState,
-} from "@shepherdjerred/agents/ui";
+  agentDisplayName,
+  formatCompactTokens,
+  formatUsageCost,
+} from "@shepherdjerred/agents/usage-format";
+import { QueryErrorState } from "@shepherdjerred/agents/ui";
+import { buildAgentUsageItems } from "@shepherdjerred/agents/usage-ui";
 import {
   Chip,
   DescriptionList,

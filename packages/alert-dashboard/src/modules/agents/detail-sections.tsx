@@ -5,21 +5,23 @@ import type {
 } from "@shepherdjerred/agents/contract";
 import {
   AGENT_STATUS_LABEL,
-  agentDisplayName,
   buildReachCommand,
   buildSendCommand,
-  formatPriorityLabel,
   prioritySeverity,
-  readAgentHerdrMeta,
   statusSeverity,
 } from "@shepherdjerred/agents/format";
 import {
+  agentDisplayName,
+  formatPriorityLabel,
+  readAgentHerdrMeta,
+} from "@shepherdjerred/agents/usage-format";
+import {
   buildAgentRuntimeItems,
-  buildAgentUsageItems,
   QueryErrorState,
   TranscriptBody,
   WorktreesTable,
 } from "@shepherdjerred/agents/ui";
+import { buildAgentUsageItems } from "@shepherdjerred/agents/usage-ui";
 import {
   Chip,
   CopyButton,

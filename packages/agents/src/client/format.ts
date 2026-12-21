@@ -10,19 +10,6 @@ import {
 } from "#shared/contract.ts";
 import type { Severity } from "@shepherdjerred/console-ui";
 import { z } from "zod";
-export {
-  agentDisplayName,
-  formatCompactTokens,
-  formatCurrency,
-  formatExactTokens,
-  formatPriorityLabel,
-  formatProviderName,
-  formatTopLinkLabel,
-  formatUsageCost,
-  formatUsageSummaryCompact,
-  readAgentHerdrMeta,
-  type AgentHerdrMeta,
-} from "#client/usage-format.ts";
 
 const COCOA_EPOCH_SECONDS = 978_307_200;
 

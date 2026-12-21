@@ -6,7 +6,9 @@
   "exports": {
     "./contract": "./src/shared/contract.ts",
     "./format": "./src/client/format.ts",
+    "./usage-format": "./src/client/usage-format.ts",
     "./ui": "./src/client/ui.tsx",
+    "./usage-ui": "./src/client/usage-ui.tsx",
     "./router": "./src/server/router.ts",
     "./server": "./src/server.ts",
     "./*": "./src/*"

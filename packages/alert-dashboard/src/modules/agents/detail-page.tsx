@@ -1,11 +1,13 @@
 import {
   AGENT_STATUS_LABEL,
-  agentDisplayName,
-  formatPriorityLabel,
   prioritySeverity,
-  readAgentHerdrMeta,
   statusSeverity,
 } from "@shepherdjerred/agents/format";
+import {
+  agentDisplayName,
+  formatPriorityLabel,
+  readAgentHerdrMeta,
+} from "@shepherdjerred/agents/usage-format";
 import {
   agentDetailSectionTabOptions,
   QueryErrorState,

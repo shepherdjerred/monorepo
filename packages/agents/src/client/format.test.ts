@@ -5,22 +5,24 @@ import type {
 } from "#shared/contract.ts";
 import { describe, expect, test } from "vitest";
 import {
-  agentDisplayName,
   buildReachCommand,
   buildSendCommand,
   countProfileLinks,
   describeSnapshotChanges,
+  groupAgentLinks,
+  machineGroupOf,
+  prioritySeverity,
+} from "./format.ts";
+import {
+  agentDisplayName,
   formatCompactTokens,
   formatExactTokens,
   formatPriorityLabel,
   formatTopLinkLabel,
   formatUsageCost,
   formatUsageSummaryCompact,
-  groupAgentLinks,
-  machineGroupOf,
-  prioritySeverity,
   readAgentHerdrMeta,
-} from "./format.ts";
+} from "./usage-format.ts";
 
 const NOW_ISO = "2026-12-06T20:00:00.000Z";
 const EARLIER_ISO = "2026-12-06T19:45:00.000Z";

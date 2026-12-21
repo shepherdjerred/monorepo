@@ -12,13 +12,7 @@ export default recommended({
     {
       // Public contract and package entry barrels intentionally re-export
       // canonical schemas from `@shepherdjerred/agent-identity` and internal layers.
-      files: [
-        "src/shared/contract.ts",
-        "src/router.ts",
-        "src/server.ts",
-        "src/client/format.ts",
-        "src/client/ui.tsx",
-      ],
+      files: ["src/shared/contract.ts", "src/router.ts", "src/server.ts"],
       rules: { "custom-rules/no-re-exports": "off" },
     },
   ],

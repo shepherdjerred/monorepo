@@ -24,7 +24,7 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   // Operator Consoles (15)
   {
     workspace: "packages/agents",
-    workloadClass: "console",
+    workloadClass: "hosted-web",
     cdk8sSource: "resources/agents",
   },
   {

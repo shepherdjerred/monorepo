@@ -7,16 +7,19 @@ import type {
 } from "@shepherdjerred/agents/contract";
 import {
   AGENT_STATUS_LABEL,
-  agentDisplayName,
   buildReachCommand,
   buildSendCommand,
-  formatPriorityLabel,
-  formatTopLinkLabel,
   prioritySeverity,
-  readAgentHerdrMeta,
   statusSeverity,
 } from "@shepherdjerred/agents/format";
-import { AgentMetaChips, AgentUsageChip } from "@shepherdjerred/agents/ui";
+import {
+  agentDisplayName,
+  formatPriorityLabel,
+  formatTopLinkLabel,
+  readAgentHerdrMeta,
+} from "@shepherdjerred/agents/usage-format";
+import { AgentMetaChips } from "@shepherdjerred/agents/ui";
+import { AgentUsageChip } from "@shepherdjerred/agents/usage-ui";
 import {
   Chip,
   CopyButton,

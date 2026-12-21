@@ -29,7 +29,6 @@ import {
   statusSeverity,
   worktreeSeverity,
 } from "#client/format.ts";
-export { AgentUsageChip, buildAgentUsageItems } from "#client/usage-ui.tsx";
 
 const PREFERRED_MACHINE_ORDER = ["macbook", "karpathy", "cluster"];
 
