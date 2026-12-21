@@ -43,20 +43,12 @@ export type AgentHerdrMeta = {
 };
 
 export function readAgentHerdrMeta(agent: AgentRecord): AgentHerdrMeta {
-  const parsed = AgentMetadataSchema.safeParse(agent.metadata);
-  if (!parsed.success) {
-    return {
-      customName: null,
-      task: null,
-      pinned: false,
-      statusOverride: null,
-    };
-  }
+  const parsed = AgentMetadataSchema.parse(agent.metadata);
   return {
-    customName: parsed.data.herdrAgentName ?? null,
-    task: parsed.data.herdrTask ?? null,
-    pinned: parsed.data.herdrPinned === true,
-    statusOverride: parsed.data.herdrStatusOverride ?? null,
+    customName: parsed.herdrAgentName ?? null,
+    task: parsed.herdrTask ?? null,
+    pinned: parsed.herdrPinned === true,
+    statusOverride: parsed.herdrStatusOverride ?? null,
   };
 }
 

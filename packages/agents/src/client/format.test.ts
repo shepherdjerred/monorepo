@@ -317,4 +317,19 @@ describe("format helpers", () => {
       "claude-opus-4-6 · 12 turns · 215K tok · $1.48",
     );
   });
+
+  test("readAgentHerdrMeta fails loudly on malformed metadata while allowing absent fields", () => {
+    expect(readAgentHerdrMeta({ ...COORDINATOR_AGENT, metadata: {} })).toEqual({
+      customName: null,
+      task: null,
+      pinned: false,
+      statusOverride: null,
+    });
+    expect(() =>
+      readAgentHerdrMeta({
+        ...COORDINATOR_AGENT,
+        metadata: { herdrPinned: "not-a-boolean" },
+      }),
+    ).toThrow();
+  });
 });
