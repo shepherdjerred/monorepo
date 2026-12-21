@@ -1015,4 +1015,29 @@ describe("Realtime audio pricing", () => {
       }),
     ).toBeUndefined();
   });
+
+  test("prices gpt-6.3-astra and gemini-3.5-flash-lite at published standard rates", () => {
+    // gpt-6.3-astra: $8/1M input, $0.40/1M cachedInput, $40/1M output.
+    expect(
+      costForTextUsage("gpt-6.3-astra", {
+        inputTokens: 1000,
+        cachedInputTokens: 500,
+        outputTokens: 200,
+      }),
+    ).toBeCloseTo((500 * 8 + 500 * 0.4 + 200 * 40) * 1e-6, 12);
+
+    // gemini-3.5-flash-lite: pricingOnly, $0.30/1M input, $0.03/1M cacheRead, $2.50/1M output.
+    expect(getModel("gemini-3.5-flash-lite")).toMatchObject({
+      provider: "google",
+      pricingOnly: true,
+      routes: {},
+    });
+    expect(
+      costForTextUsage("gemini-3.5-flash-lite", {
+        inputTokens: 1000,
+        cacheReadTokens: 400,
+        outputTokens: 200,
+      }),
+    ).toBeCloseTo((1000 * 0.3 + 400 * 0.03 + 200 * 2.5) * 1e-6, 12);
+  });
 });
