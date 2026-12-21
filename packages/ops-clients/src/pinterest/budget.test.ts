@@ -137,5 +137,21 @@ describe("pinterest $10/day budget guardrail", () => {
     });
     expect(blocked.allowed).toBe(false);
     expect(blocked.after.activeDailyMicros).toBe(11_000_000);
+
+    const lifetimeBlocked = simulateAdGroupBudgetChange({
+      campaigns,
+      adGroups,
+      patches: [
+        {
+          campaign_id: "c3",
+          name: "Lifetime Uncapped",
+          status: "ACTIVE",
+          budget_type: "LIFETIME",
+          budget_in_micro_currency: dollarsToMicros(100),
+        },
+      ],
+    });
+    expect(lifetimeBlocked.allowed).toBe(false);
+    expect(lifetimeBlocked.reason).toContain("uncapped");
   });
 });

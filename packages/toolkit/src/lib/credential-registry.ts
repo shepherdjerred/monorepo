@@ -1,3 +1,4 @@
+import { PINTEREST_CREDENTIALS } from "#lib/pinterest/credential-specs.ts";
 import { AGENT_SHARE_CREDENTIALS } from "#lib/s3/credential-specs.ts";
 import { LIVE_TOKEN_OP_REF } from "@shepherdjerred/mc-harness/protocol/live.ts";
 
@@ -39,7 +40,6 @@ const GRAFANA_API_TOKEN_ITEM = "Grafana API token";
 const CLOUDFLARE_CLI_OP_ITEM = "vp4l6tpe2cly6q4w5aremgvnbe";
 const TEMPORAL_EXTERNAL_AUTH_ITEM = "temporal-external-auth";
 const LLM_GATEWAY_ITEM_ID = "7kw3hhk64c5dwsmzgb2yf6usbi";
-const PINTEREST_ADS_ITEM = "pinterest-ads-api";
 
 export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
   MC_BRIDGE_TOKEN: {
@@ -143,28 +143,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       ref: `${HOMELAB_VAULT_REF}/${LLM_GATEWAY_ITEM_ID}/ADMIN_TOKEN`,
     },
   },
-  PINTEREST_CLIENT_ID: {
-    description: "Pinterest Ads API v5 OAuth App ID",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${PINTEREST_ADS_ITEM}/PINTEREST_CLIENT_ID`,
-    },
-  },
-  PINTEREST_CLIENT_SECRET: {
-    description: "Pinterest Ads API v5 OAuth App Secret",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${PINTEREST_ADS_ITEM}/PINTEREST_CLIENT_SECRET`,
-    },
-  },
-  PINTEREST_REFRESH_TOKEN: {
-    description:
-      "Pinterest Ads API v5 continuous OAuth refresh token (full read/write scopes)",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${PINTEREST_ADS_ITEM}/PINTEREST_REFRESH_TOKEN`,
-    },
-  },
+  ...PINTEREST_CREDENTIALS,
   GRAFANA_API_KEY: {
     description: "Grafana API key",
     source: {

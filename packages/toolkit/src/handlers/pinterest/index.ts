@@ -1,17 +1,19 @@
 import { parseArgs } from "node:util";
 import { pinterestAuthCommand } from "#commands/pinterest/auth.ts";
 import {
-  parseJsonObjectInput,
+  parseJsonArrayOrObjectInput,
   sanitizePinterestError,
 } from "#commands/pinterest/client.ts";
 import {
   pinterestAccountsCommand,
-  pinterestAnalyticsCommand,
   pinterestBudgetCommand,
   pinterestOverviewCommand,
+} from "#commands/pinterest/read.ts";
+import {
+  pinterestAnalyticsCommand,
   pinterestTagsCommand,
   pinterestTargetingCommand,
-} from "#commands/pinterest/read.ts";
+} from "#commands/pinterest/read-analytics.ts";
 import { pinterestApiCommand } from "#commands/pinterest/write-assets.ts";
 import {
   PINTEREST_COMMON_OPTS,
@@ -135,13 +137,17 @@ async function handleApi(args: string[]): Promise<void> {
   const hasBody =
     values.file !== undefined || values["input-json"] !== undefined;
   const body = hasBody
-    ? await parseJsonObjectInput(values.file, values["input-json"])
+    ? await parseJsonArrayOrObjectInput(values.file, values["input-json"])
     : undefined;
   await pinterestApiCommand({
     accountId: values.account,
     sandbox: values.sandbox,
     json: true,
     dryRun: values["dry-run"],
+    maxDailyBudgetDollars: parseDollarFlag(
+      values["max-daily-budget"],
+      "--max-daily-budget",
+    ),
     method: rawMethod,
     apiPath,
     body,
@@ -208,6 +214,93 @@ async function handleTargeting(args: string[]): Promise<void> {
   });
 }
 
+async function handleAccounts(args: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    options: PINTEREST_COMMON_OPTS,
+    allowPositionals: false,
+    strict: true,
+  });
+  await pinterestAccountsCommand({
+    sandbox: values.sandbox,
+    json: values.json,
+  });
+}
+
+async function handleBudget(args: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    options: PINTEREST_COMMON_OPTS,
+    allowPositionals: false,
+    strict: true,
+  });
+  await pinterestBudgetCommand({
+    accountId: values.account,
+    sandbox: values.sandbox,
+    json: values.json,
+    maxDailyBudgetDollars: parseDollarFlag(
+      values["max-daily-budget"],
+      "--max-daily-budget",
+    ),
+  });
+}
+
+async function handleOverview(args: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    options: {
+      ...PINTEREST_COMMON_OPTS,
+      since: { type: "string" },
+      start: { type: "string" },
+      end: { type: "string" },
+    },
+    allowPositionals: false,
+    strict: true,
+  });
+  await pinterestOverviewCommand({
+    accountId: values.account,
+    sandbox: values.sandbox,
+    json: values.json,
+    since: values.since,
+    start: values.start,
+    end: values.end,
+  });
+}
+
+async function handleTags(args: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    options: PINTEREST_COMMON_OPTS,
+    allowPositionals: false,
+    strict: true,
+  });
+  await pinterestTagsCommand({
+    accountId: values.account,
+    sandbox: values.sandbox,
+    json: values.json,
+  });
+}
+
+const SUBCOMMAND_HANDLERS: Readonly<
+  Record<string, (args: string[]) => Promise<void>>
+> = {
+  auth: handleAuth,
+  accounts: handleAccounts,
+  budget: handleBudget,
+  overview: handleOverview,
+  campaigns: handleCampaigns,
+  "ad-groups": handleAdGroups,
+  ads: handleAds,
+  pin: handlePin,
+  boards: handleBoards,
+  analytics: handleAnalytics,
+  targeting: handleTargeting,
+  audiences: handleAudiences,
+  tags: handleTags,
+  keywords: handleKeywords,
+  api: handleApi,
+};
+
 export async function dispatchPinterestSubcommand(
   subcommand: string | undefined,
   args: string[],
@@ -216,111 +309,11 @@ export async function dispatchPinterestSubcommand(
     console.log(HELP_TEXT.trim());
     return;
   }
-
-  switch (subcommand) {
-    case "auth":
-      await handleAuth(args);
-      return;
-    case "accounts": {
-      const { values } = parseArgs({
-        args,
-        options: PINTEREST_COMMON_OPTS,
-        allowPositionals: false,
-        strict: true,
-      });
-      await pinterestAccountsCommand({
-        sandbox: values.sandbox,
-        json: values.json,
-      });
-      return;
-    }
-    case "budget": {
-      const { values } = parseArgs({
-        args,
-        options: PINTEREST_COMMON_OPTS,
-        allowPositionals: false,
-        strict: true,
-      });
-      await pinterestBudgetCommand({
-        accountId: values.account,
-        sandbox: values.sandbox,
-        json: values.json,
-        maxDailyBudgetDollars: parseDollarFlag(
-          values["max-daily-budget"],
-          "--max-daily-budget",
-        ),
-      });
-      return;
-    }
-    case "overview": {
-      const { values } = parseArgs({
-        args,
-        options: {
-          ...PINTEREST_COMMON_OPTS,
-          since: { type: "string" },
-          start: { type: "string" },
-          end: { type: "string" },
-        },
-        allowPositionals: false,
-        strict: true,
-      });
-      await pinterestOverviewCommand({
-        accountId: values.account,
-        sandbox: values.sandbox,
-        json: values.json,
-        since: values.since,
-        start: values.start,
-        end: values.end,
-      });
-      return;
-    }
-    case "campaigns":
-      await handleCampaigns(args);
-      return;
-    case "ad-groups":
-      await handleAdGroups(args);
-      return;
-    case "ads":
-      await handleAds(args);
-      return;
-    case "pin":
-      await handlePin(args);
-      return;
-    case "boards":
-      await handleBoards(args);
-      return;
-    case "analytics":
-      await handleAnalytics(args);
-      return;
-    case "targeting":
-      await handleTargeting(args);
-      return;
-    case "audiences":
-      await handleAudiences(args);
-      return;
-    case "tags": {
-      const { values } = parseArgs({
-        args,
-        options: PINTEREST_COMMON_OPTS,
-        allowPositionals: false,
-        strict: true,
-      });
-      await pinterestTagsCommand({
-        accountId: values.account,
-        sandbox: values.sandbox,
-        json: values.json,
-      });
-      return;
-    }
-    case "keywords":
-      await handleKeywords(args);
-      return;
-    case "api":
-      await handleApi(args);
-      return;
-    default:
-      throw new Error(`Unknown pinterest subcommand: ${subcommand}`);
+  const handler = SUBCOMMAND_HANDLERS[subcommand];
+  if (handler === undefined) {
+    throw new Error(`Unknown pinterest subcommand: ${subcommand}`);
   }
+  await handler(args);
 }
 
 export async function handlePinterestCommand(

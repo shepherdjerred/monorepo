@@ -35,11 +35,9 @@ describe("PinterestClient", () => {
     expect(campaigns.map((c) => c.id)).toEqual(["c1", "c2"]);
     expect(calls).toHaveLength(3);
     const firstListUrl = new URL(calls[1]?.url ?? "");
-    expect(firstListUrl.searchParams.getAll("entity_statuses")).toEqual([
-      "ACTIVE",
-      "PAUSED",
-      "ARCHIVED",
-    ]);
+    expect(firstListUrl.searchParams.get("entity_statuses")).toBe(
+      "ACTIVE,PAUSED,ARCHIVED",
+    );
     const secondListUrl = new URL(calls[2]?.url ?? "");
     expect(secondListUrl.searchParams.get("bookmark")).toBe("page2");
   });
@@ -147,5 +145,45 @@ describe("PinterestClient", () => {
       endDate: "2026-12-20",
     });
     expect(() => resolvePinterestDateRange({ since: "120d" })).toThrow(/90d/);
+  });
+
+  it("supports direct access_token mode and unwraps targeting_analytics MetricsResponse", async () => {
+    const { fetchImpl, calls } = makePinterestTestFetch([
+      () =>
+        Response.json({
+          data: [
+            {
+              targeting_type: "GENDER",
+              targeting_value: "female",
+              metrics: {
+                SPEND_IN_MICRO_DOLLAR: 12_000_000,
+                IMPRESSION_1: 1000,
+                REPIN_1: 15,
+              },
+            },
+          ],
+        }),
+    ]);
+
+    const client = new PinterestClient({
+      credentials: { mode: "access_token", accessToken: "pina_direct_tok" },
+      fetchImpl,
+    });
+    const rows = await client.getTargetingAnalytics("549768245877", "account", {
+      startDate: "2026-12-01",
+      endDate: "2026-12-20",
+      targetingTypes: ["GENDER"],
+    });
+
+    expect(calls).toHaveLength(1);
+    expect(rows).toEqual([
+      {
+        TARGETING_TYPE: "GENDER",
+        TARGETING_VALUE: "female",
+        SPEND_IN_MICRO_DOLLAR: 12_000_000,
+        IMPRESSION_1: 1000,
+        REPIN_1: 15,
+      },
+    ]);
   });
 });

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { z } from "zod";
 import { formatJson } from "#lib/output/formatter.ts";
 import type {
   PinterestCreatePinInput,
@@ -7,7 +8,11 @@ import type {
 } from "@shepherdjerred/ops-clients/pinterest/schemas.ts";
 import { getPinterestClient, resolveAccountId } from "./client.ts";
 import { formatPinMarkdown } from "./format.ts";
-import { outputMutation, type PinterestWriteOptions } from "./write.ts";
+import {
+  checkBudgetGuard,
+  outputMutation,
+  type PinterestWriteOptions,
+} from "./write.ts";
 
 function inferImageContentType(filePath: string): "image/png" | "image/jpeg" {
   const ext = path.extname(filePath).toLowerCase();
@@ -243,6 +248,22 @@ export async function pinterestAudienceMutateCommand(
   });
 }
 
+const BUDGETED_API_PATH_RE =
+  /^\/ad_accounts\/([^/?#]+)\/(campaigns|ad_groups)\/?(?:\?.*)?$/u;
+const RawJsonObjectSchema = z.record(z.string(), z.unknown());
+
+function extractRawBudgetPayloads(body: unknown): PinterestJsonObject[] {
+  const list = Array.isArray(body) ? body : body === undefined ? [] : [body];
+  const payloads: PinterestJsonObject[] = [];
+  for (const entry of list) {
+    const parsed = RawJsonObjectSchema.safeParse(entry);
+    if (parsed.success) {
+      payloads.push(parsed.data);
+    }
+  }
+  return payloads;
+}
+
 export async function pinterestApiCommand(
   options: PinterestWriteOptions & {
     readonly method: "GET" | "POST" | "PATCH" | "DELETE";
@@ -250,12 +271,30 @@ export async function pinterestApiCommand(
     readonly body?: unknown;
   },
 ): Promise<void> {
+  const budgetedMatch =
+    options.method === "POST" || options.method === "PATCH"
+      ? BUDGETED_API_PATH_RE.exec(options.apiPath)
+      : null;
+
+  const budgetSimulation =
+    budgetedMatch === null
+      ? undefined
+      : await checkBudgetGuard({
+          kind: budgetedMatch[2] === "campaigns" ? "campaign" : "ad_group",
+          accountId: decodeURIComponent(
+            budgetedMatch[1] ?? resolveAccountId(options.accountId),
+          ),
+          payloads: extractRawBudgetPayloads(options.body),
+          options,
+        });
+
   if (options.dryRun === true && options.method !== "GET") {
     outputMutation({
       title: `Pinterest API ${options.method} ${options.apiPath}`,
       json: options.json === true,
       dryRun: true,
       payload: options.body ?? {},
+      budgetSimulation,
     });
     return;
   }

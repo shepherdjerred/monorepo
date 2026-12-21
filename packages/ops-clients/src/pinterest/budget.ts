@@ -116,18 +116,16 @@ function evaluateCampaignDailyBudget(
     isActive(group.status),
   );
   if (activeGroups.length === 0) {
-    const hasLifetimeCap =
-      positiveFinite(campaign.lifetime_spend_cap) !== undefined;
     return {
       breakdown: {
         campaignId: campaign.id,
         campaignName: campaign.name,
         status: campaign.status,
         effectiveDailyMicros: 0,
-        source: hasLifetimeCap ? "campaign_cap" : "uncapped",
+        source: "uncapped",
         uncappedAdGroupIds: [],
       },
-      uncappedIds: hasLifetimeCap ? [] : [`campaign:${campaign.id}`],
+      uncappedIds: [`campaign:${campaign.id}`],
     };
   }
 
@@ -138,7 +136,9 @@ function evaluateCampaignDailyBudget(
     const budget = positiveFinite(group.budget_in_micro_currency);
     if (budgetType === "DAILY" && budget !== undefined) {
       groupTotal += budget;
-    } else if (budgetType !== "LIFETIME" || budget === undefined) {
+    } else {
+      // LIFETIME or missing budgets do not enforce a daily ceiling and can
+      // spend past the $10/day account cap unless the campaign has a daily cap.
       uncappedGroups.push(group.id);
     }
   }

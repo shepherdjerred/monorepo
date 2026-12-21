@@ -21,6 +21,10 @@ const PINTEREST_TOKEN_TIMEOUT_MS = 30_000;
 
 export type PinterestAuthCredentials =
   | {
+      readonly mode: "access_token";
+      readonly accessToken: string;
+    }
+  | {
       readonly mode: "refresh_token";
       readonly clientId: string;
       readonly clientSecret: string;
@@ -167,6 +171,14 @@ export async function exchangePinterestToken(
   const apiBase = options.apiBase ?? PINTEREST_API_BASE;
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? new Date();
+
+  if (credentials.mode === "access_token") {
+    return {
+      accessToken: credentials.accessToken,
+      tokenType: "bearer",
+      expiresAt: new Date(now.getTime() + 2_592_000_000),
+    };
+  }
 
   if (credentials.mode === "refresh_token") {
     const form = new URLSearchParams({

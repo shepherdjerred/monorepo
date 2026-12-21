@@ -196,9 +196,14 @@ export class PinterestHttpTransport {
   }
 
   private secretValues(): string[] {
-    const secrets = [this.credentials.clientSecret];
-    if (this.credentials.mode === "refresh_token") {
-      secrets.push(this.credentials.refreshToken);
+    const secrets: string[] = [];
+    if (this.credentials.mode === "access_token") {
+      secrets.push(this.credentials.accessToken);
+    } else {
+      secrets.push(this.credentials.clientSecret);
+      if (this.credentials.mode === "refresh_token") {
+        secrets.push(this.credentials.refreshToken);
+      }
     }
     if (this.cachedToken !== undefined) {
       secrets.push(this.cachedToken.accessToken);
@@ -210,6 +215,9 @@ export class PinterestHttpTransport {
   }
 
   private async getAccessToken(): Promise<string> {
+    if (this.credentials.mode === "access_token") {
+      return this.credentials.accessToken;
+    }
     const current = this.cachedToken;
     const nowMs = this.now().getTime();
     if (

@@ -73,7 +73,8 @@ async function waitForOAuthCallback(input: {
     return await promise;
   } finally {
     clearTimeout(timer);
-    await server.stop(true);
+    await Bun.sleep(150);
+    await server.stop();
   }
 }
 
@@ -108,7 +109,7 @@ export async function pinterestAuthCommand(
 ): Promise<void> {
   const { clientId, clientSecret } = await resolvePinterestAppCredentials();
   const port = options.port ?? 8787;
-  const redirectUri = `http://127.0.0.1:${String(port)}/callback`;
+  const redirectUri = `http://localhost:${String(port)}/callback`;
   const state = crypto.randomBytes(16).toString("hex");
   const scopes = options.scopes ?? DEFAULT_PINTEREST_OAUTH_SCOPES;
   const authorizeUrl = buildPinterestAuthorizeUrl({

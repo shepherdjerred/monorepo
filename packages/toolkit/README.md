@@ -2475,7 +2475,7 @@ toolkit audit https://sjer.red/ --skip-site-health [--json]
 
 ## Pinterest Ads (`toolkit pinterest`)
 
-`toolkit pinterest` provides full read/write access to Pinterest API v5 (`api.pinterest.com/v5`, or `api-sandbox.pinterest.com/v5` with `--sandbox`) using credentials brokered from the Homelab 1Password item `pinterest-ads-api` (`PINTEREST_CLIENT_ID`, `PINTEREST_CLIENT_SECRET`, and `PINTEREST_REFRESH_TOKEN`). The default ad account is `549768245877` (overridable via `--account` or `PINTEREST_AD_ACCOUNT_ID`).
+`toolkit pinterest` provides full read/write access to Pinterest API v5 (`api.pinterest.com/v5`, or `api-sandbox.pinterest.com/v5` with `--sandbox`) using credentials brokered from the Homelab 1Password item `pinterest-ads-api` (`PINTEREST_CLIENT_ID`, `PINTEREST_CLIENT_SECRET`, `PINTEREST_REFRESH_TOKEN`, and/or `PINTEREST_ACCESS_TOKEN`). The default ad account is `549768245877` (overridable via `--account` or `PINTEREST_AD_ACCOUNT_ID`).
 
 Campaign and ad-group writes enforce a **$10.00/day combined active daily budget cap** across all `ACTIVE` campaigns and `ACTIVE` `DAILY` ad groups (and refuse activating uncapped entities); every write command supports `--dry-run`.
 

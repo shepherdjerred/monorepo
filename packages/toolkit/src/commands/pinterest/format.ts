@@ -8,23 +8,24 @@ import type {
   PinterestAdAccount,
   PinterestAdGroup,
   PinterestAnalyticsRow,
-  PinterestAudience,
   PinterestBoard,
   PinterestCampaign,
-  PinterestConversionTag,
-  PinterestKeyword,
-  PinterestPageVisitEvent,
   PinterestPin,
 } from "@shepherdjerred/ops-clients/pinterest/schemas.ts";
 
-function cell(value: string | number | boolean | null | undefined): string {
+export function formatCell(
+  value: string | number | boolean | null | undefined,
+): string {
   if (value === null || value === undefined || value === "") return "—";
   return String(value)
     .replaceAll("|", String.raw`\|`)
     .replaceAll("\n", " ");
 }
 
-function table(headers: readonly string[], rows: readonly string[][]): string {
+export function formatTable(
+  headers: readonly string[],
+  rows: readonly string[][],
+): string {
   const lines = [
     `| ${headers.join(" | ")} |`,
     `| ${headers.map(() => "---").join(" | ")} |`,
@@ -34,6 +35,9 @@ function table(headers: readonly string[], rows: readonly string[][]): string {
   }
   return lines.join("\n");
 }
+
+const cell = formatCell;
+const table = formatTable;
 
 function sumMetric(
   a: number | null | undefined,
@@ -321,7 +325,7 @@ export function formatAnalyticsMarkdown(
         const impr = sumMetric(r.IMPRESSION_1, r.IMPRESSION_2);
         const clicks = sumMetric(r.CLICKTHROUGH_1, r.CLICKTHROUGH_2);
         const outbound = sumMetric(r.OUTBOUND_CLICK_1, r.OUTBOUND_CLICK_2);
-        const saves = sumMetric(r.SAVE_1, r.SAVE_2);
+        const saves = sumMetric(r.REPIN_1 ?? r.SAVE_1, r.REPIN_2 ?? r.SAVE_2);
         const ctr =
           r.CTR !== null && r.CTR !== undefined
             ? `${(r.CTR * 100).toFixed(2)}%`
@@ -347,83 +351,6 @@ export function formatAnalyticsMarkdown(
           String(r.TOTAL_CONVERSIONS ?? 0),
         ];
       }),
-    ),
-  );
-  return lines.join("\n");
-}
-
-export function formatAudiencesMarkdown(
-  audiences: readonly PinterestAudience[],
-): string {
-  const lines = ["## Pinterest Audiences", ""];
-  if (audiences.length === 0) {
-    lines.push("No audiences found.");
-    return lines.join("\n");
-  }
-  lines.push(
-    table(
-      ["ID", "Name", "Type", "Size", "Status"],
-      audiences.map((a) => [
-        cell(a.id),
-        cell(a.name),
-        cell(a.audience_type),
-        cell(a.size),
-        cell(a.status),
-      ]),
-    ),
-  );
-  return lines.join("\n");
-}
-
-export function formatTagsMarkdown(
-  tags: readonly PinterestConversionTag[],
-  pageVisits: readonly PinterestPageVisitEvent[],
-): string {
-  const lines = ["## Pinterest Conversion Tags", ""];
-  if (tags.length === 0) {
-    lines.push("No conversion tags found.");
-  } else {
-    lines.push(
-      table(
-        ["ID", "Name", "Status", "Enhanced Match", "Last Fired"],
-        tags.map((t) => [
-          cell(t.id),
-          cell(t.name),
-          cell(t.status),
-          cell(t.enhanced_match_status),
-          t.last_fired_time_ms === null || t.last_fired_time_ms === undefined
-            ? "—"
-            : new Date(t.last_fired_time_ms).toISOString(),
-        ]),
-      ),
-    );
-  }
-  lines.push(
-    "",
-    `Recent page_visit events observed: ${String(pageVisits.length)}`,
-  );
-  return lines.join("\n");
-}
-
-export function formatKeywordsMarkdown(
-  keywords: readonly PinterestKeyword[],
-): string {
-  const lines = ["## Pinterest Keywords", ""];
-  if (keywords.length === 0) {
-    lines.push("No keywords found.");
-    return lines.join("\n");
-  }
-  lines.push(
-    table(
-      ["ID", "Value", "Match", "Bid", "Parent", "Archived"],
-      keywords.map((k) => [
-        cell(k.id),
-        cell(k.value),
-        cell(k.match_type),
-        formatMicrosUsd(k.bid),
-        cell(k.parent_id),
-        String(k.archived ?? false),
-      ]),
     ),
   );
   return lines.join("\n");

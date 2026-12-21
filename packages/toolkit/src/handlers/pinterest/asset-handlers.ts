@@ -2,11 +2,13 @@ import { parseArgs } from "node:util";
 import type { PinterestJsonObject } from "@shepherdjerred/ops-clients/pinterest/schemas.ts";
 import { parseJsonObjectInput } from "#commands/pinterest/client.ts";
 import {
-  pinterestAudiencesListCommand,
   pinterestBoardsListCommand,
-  pinterestKeywordsListCommand,
   pinterestPinGetCommand,
 } from "#commands/pinterest/read.ts";
+import {
+  pinterestAudiencesListCommand,
+  pinterestKeywordsListCommand,
+} from "#commands/pinterest/read-analytics.ts";
 import {
   pinterestAudienceMutateCommand,
   pinterestBoardMutateCommand,

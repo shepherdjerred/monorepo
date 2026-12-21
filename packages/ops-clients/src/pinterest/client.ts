@@ -1,18 +1,22 @@
-import { z } from "zod";
+import type { z } from "zod";
+import {
+  fetchAdAccountAnalytics,
+  fetchEntityAnalytics,
+  fetchTargetingAnalytics,
+  type PinterestAnalyticsQuery,
+  type PinterestTargetingAnalyticsQuery,
+} from "./analytics.ts";
 import {
   PinterestHttpTransport,
-  chunkIds,
   unwrapBatchResponse,
   type PinterestBatchResult,
   type PinterestClientOptions,
   type PinterestQueryMap,
 } from "./http.ts";
 import {
-  PINTEREST_DEFAULT_ANALYTICS_COLUMNS,
   PinterestAdAccountSchema,
   PinterestAdGroupSchema,
   PinterestAdSchema,
-  PinterestAnalyticsRowSchema,
   PinterestAudienceSchema,
   PinterestBoardSchema,
   PinterestCampaignSchema,
@@ -32,27 +36,13 @@ import {
   type PinterestCampaign,
   type PinterestConversionTag,
   type PinterestCreatePinInput,
-  type PinterestGranularity,
   type PinterestJsonObject,
   type PinterestKeyword,
   type PinterestPageVisitEvent,
   type PinterestPin,
-  type PinterestTargetingType,
 } from "./schemas.ts";
 
 const DEFAULT_ENTITY_STATUSES = ["ACTIVE", "PAUSED", "ARCHIVED"] as const;
-
-export type PinterestAnalyticsQuery = {
-  readonly startDate: string;
-  readonly endDate: string;
-  readonly granularity?: PinterestGranularity | undefined;
-  readonly columns?: readonly string[] | undefined;
-};
-
-export type PinterestTargetingAnalyticsQuery = PinterestAnalyticsQuery & {
-  readonly targetingTypes: readonly PinterestTargetingType[];
-  readonly entityIds?: readonly string[] | undefined;
-};
 
 export type PinterestListOptions = {
   readonly statuses?: readonly string[] | undefined;
@@ -97,8 +87,10 @@ export class PinterestClient {
       `/ad_accounts/${encodeURIComponent(adAccountId)}/campaigns`,
       PinterestCampaignSchema,
       {
-        entity_statuses: options.statuses ?? DEFAULT_ENTITY_STATUSES,
-        campaign_ids: options.campaignIds,
+        entity_statuses: (options.statuses ?? DEFAULT_ENTITY_STATUSES).join(
+          ",",
+        ),
+        campaign_ids: options.campaignIds?.join(","),
       },
     );
   }
@@ -111,9 +103,11 @@ export class PinterestClient {
       `/ad_accounts/${encodeURIComponent(adAccountId)}/ad_groups`,
       PinterestAdGroupSchema,
       {
-        entity_statuses: options.statuses ?? DEFAULT_ENTITY_STATUSES,
-        campaign_ids: options.campaignIds,
-        ad_group_ids: options.adGroupIds,
+        entity_statuses: (options.statuses ?? DEFAULT_ENTITY_STATUSES).join(
+          ",",
+        ),
+        campaign_ids: options.campaignIds?.join(","),
+        ad_group_ids: options.adGroupIds?.join(","),
       },
     );
   }
@@ -126,9 +120,11 @@ export class PinterestClient {
       `/ad_accounts/${encodeURIComponent(adAccountId)}/ads`,
       PinterestAdSchema,
       {
-        entity_statuses: options.statuses ?? DEFAULT_ENTITY_STATUSES,
-        campaign_ids: options.campaignIds,
-        ad_group_ids: options.adGroupIds,
+        entity_statuses: (options.statuses ?? DEFAULT_ENTITY_STATUSES).join(
+          ",",
+        ),
+        campaign_ids: options.campaignIds?.join(","),
+        ad_group_ids: options.adGroupIds?.join(","),
       },
     );
   }
@@ -191,176 +187,109 @@ export class PinterestClient {
     adAccountId: string,
     query: PinterestAnalyticsQuery,
   ): Promise<PinterestAnalyticsRow[]> {
-    const columns = query.columns ?? PINTEREST_DEFAULT_ANALYTICS_COLUMNS;
-    return this.http.getJson(
-      `/ad_accounts/${encodeURIComponent(adAccountId)}/analytics`,
-      z.array(PinterestAnalyticsRowSchema),
-      {
-        start_date: query.startDate,
-        end_date: query.endDate,
-        columns: columns.join(","),
-        granularity: query.granularity ?? "DAY",
-      },
-    );
+    return fetchAdAccountAnalytics(this.http, adAccountId, query);
   }
 
-  async getEntityAnalytics(
+  getEntityAnalytics(
     adAccountId: string,
     level: Exclude<PinterestAnalyticsLevel, "account">,
     entityIds: readonly string[],
     query: PinterestAnalyticsQuery,
   ): Promise<PinterestAnalyticsRow[]> {
-    if (entityIds.length === 0) return [];
-    const endpointByLevel = {
-      campaign: { segment: "campaigns/analytics", param: "campaign_ids" },
-      ad_group: { segment: "ad_groups/analytics", param: "ad_group_ids" },
-      ad: { segment: "ads/analytics", param: "ad_ids" },
-    } as const;
-    const config = endpointByLevel[level];
-    const columns = query.columns ?? PINTEREST_DEFAULT_ANALYTICS_COLUMNS;
-    const rows: PinterestAnalyticsRow[] = [];
-
-    for (const chunk of chunkIds(entityIds)) {
-      const batch = await this.http.getJson(
-        `/ad_accounts/${encodeURIComponent(adAccountId)}/${config.segment}`,
-        z.array(PinterestAnalyticsRowSchema),
-        {
-          start_date: query.startDate,
-          end_date: query.endDate,
-          [config.param]: chunk.join(","),
-          columns: columns.join(","),
-          granularity: query.granularity ?? "DAY",
-        },
-      );
-      rows.push(...batch);
-    }
-    return rows;
+    return fetchEntityAnalytics({
+      http: this.http,
+      adAccountId,
+      level,
+      entityIds,
+      query,
+    });
   }
 
-  async getTargetingAnalytics(
+  getTargetingAnalytics(
     adAccountId: string,
     level: PinterestAnalyticsLevel,
     query: PinterestTargetingAnalyticsQuery,
   ): Promise<PinterestAnalyticsRow[]> {
-    const columns = query.columns ?? PINTEREST_DEFAULT_ANALYTICS_COLUMNS;
-    const baseQuery: PinterestQueryMap = {
-      start_date: query.startDate,
-      end_date: query.endDate,
-      targeting_types: query.targetingTypes.join(","),
-      columns: columns.join(","),
-      granularity: query.granularity ?? "TOTAL",
-    };
-
-    if (level === "account") {
-      return this.http.getJson(
-        `/ad_accounts/${encodeURIComponent(adAccountId)}/targeting_analytics`,
-        z.array(PinterestAnalyticsRowSchema),
-        baseQuery,
-      );
-    }
-
-    const ids = query.entityIds ?? [];
-    if (ids.length === 0) return [];
-    const endpointByLevel = {
-      campaign: {
-        segment: "campaigns/targeting_analytics",
-        param: "campaign_ids",
-      },
-      ad_group: {
-        segment: "ad_groups/targeting_analytics",
-        param: "ad_group_ids",
-      },
-      ad: { segment: "ads/targeting_analytics", param: "ad_ids" },
-    } as const;
-    const config = endpointByLevel[level];
-    const rows: PinterestAnalyticsRow[] = [];
-    for (const chunk of chunkIds(ids)) {
-      const batch = await this.http.getJson(
-        `/ad_accounts/${encodeURIComponent(adAccountId)}/${config.segment}`,
-        z.array(PinterestAnalyticsRowSchema),
-        { ...baseQuery, [config.param]: chunk.join(",") },
-      );
-      rows.push(...batch);
-    }
-    return rows;
+    return fetchTargetingAnalytics({
+      http: this.http,
+      adAccountId,
+      level,
+      query,
+    });
   }
 
-  private async batchMutate<T extends z.ZodType>(input: {
-    readonly method: "POST" | "PATCH";
-    readonly apiPath: string;
-    readonly itemSchema: T;
-    readonly payloads: readonly PinterestJsonObject[];
-    readonly context: string;
-  }): Promise<PinterestBatchResult<z.infer<T>>> {
-    const raw = await this.http.requestRaw(input.method, input.apiPath, {
-      body: input.payloads,
+  private async mutateAccountBatch<T extends z.ZodType>(
+    adAccountId: string,
+    endpoint: string,
+    itemSchema: T,
+    opts: {
+      readonly method: "POST" | "PATCH";
+      readonly payloads: readonly PinterestJsonObject[];
+      readonly context: string;
+    },
+  ): Promise<PinterestBatchResult<z.infer<T>>> {
+    const apiPath = `/ad_accounts/${encodeURIComponent(adAccountId)}/${endpoint}`;
+    const raw = await this.http.requestRaw(opts.method, apiPath, {
+      body: opts.payloads,
     });
-    const parsed = createPinterestBatchResponseSchema(input.itemSchema).parse(
-      raw,
-    );
-    return unwrapBatchResponse(parsed, input.context);
+    const parsed = createPinterestBatchResponseSchema(itemSchema).parse(raw);
+    return unwrapBatchResponse(parsed, opts.context);
   }
 
   createCampaigns(
     adAccountId: string,
     payloads: readonly PinterestJsonObject[],
   ): Promise<PinterestBatchResult<PinterestCampaign>> {
-    return this.batchMutate({
-      method: "POST",
-      apiPath: `/ad_accounts/${encodeURIComponent(adAccountId)}/campaigns`,
-      itemSchema: PinterestCampaignSchema,
-      payloads,
-      context: "createCampaigns",
-    });
+    return this.mutateAccountBatch(
+      adAccountId,
+      "campaigns",
+      PinterestCampaignSchema,
+      { method: "POST", payloads, context: "createCampaigns" },
+    );
   }
 
   updateCampaigns(
     adAccountId: string,
     payloads: readonly PinterestJsonObject[],
   ): Promise<PinterestBatchResult<PinterestCampaign>> {
-    return this.batchMutate({
-      method: "PATCH",
-      apiPath: `/ad_accounts/${encodeURIComponent(adAccountId)}/campaigns`,
-      itemSchema: PinterestCampaignSchema,
-      payloads,
-      context: "updateCampaigns",
-    });
+    return this.mutateAccountBatch(
+      adAccountId,
+      "campaigns",
+      PinterestCampaignSchema,
+      { method: "PATCH", payloads, context: "updateCampaigns" },
+    );
   }
 
   createAdGroups(
     adAccountId: string,
     payloads: readonly PinterestJsonObject[],
   ): Promise<PinterestBatchResult<PinterestAdGroup>> {
-    return this.batchMutate({
-      method: "POST",
-      apiPath: `/ad_accounts/${encodeURIComponent(adAccountId)}/ad_groups`,
-      itemSchema: PinterestAdGroupSchema,
-      payloads,
-      context: "createAdGroups",
-    });
+    return this.mutateAccountBatch(
+      adAccountId,
+      "ad_groups",
+      PinterestAdGroupSchema,
+      { method: "POST", payloads, context: "createAdGroups" },
+    );
   }
 
   updateAdGroups(
     adAccountId: string,
     payloads: readonly PinterestJsonObject[],
   ): Promise<PinterestBatchResult<PinterestAdGroup>> {
-    return this.batchMutate({
-      method: "PATCH",
-      apiPath: `/ad_accounts/${encodeURIComponent(adAccountId)}/ad_groups`,
-      itemSchema: PinterestAdGroupSchema,
-      payloads,
-      context: "updateAdGroups",
-    });
+    return this.mutateAccountBatch(
+      adAccountId,
+      "ad_groups",
+      PinterestAdGroupSchema,
+      { method: "PATCH", payloads, context: "updateAdGroups" },
+    );
   }
 
   createAds(
     adAccountId: string,
     payloads: readonly PinterestJsonObject[],
   ): Promise<PinterestBatchResult<PinterestAd>> {
-    return this.batchMutate({
+    return this.mutateAccountBatch(adAccountId, "ads", PinterestAdSchema, {
       method: "POST",
-      apiPath: `/ad_accounts/${encodeURIComponent(adAccountId)}/ads`,
-      itemSchema: PinterestAdSchema,
       payloads,
       context: "createAds",
     });
@@ -370,10 +299,8 @@ export class PinterestClient {
     adAccountId: string,
     payloads: readonly PinterestJsonObject[],
   ): Promise<PinterestBatchResult<PinterestAd>> {
-    return this.batchMutate({
+    return this.mutateAccountBatch(adAccountId, "ads", PinterestAdSchema, {
       method: "PATCH",
-      apiPath: `/ad_accounts/${encodeURIComponent(adAccountId)}/ads`,
-      itemSchema: PinterestAdSchema,
       payloads,
       context: "updateAds",
     });

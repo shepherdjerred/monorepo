@@ -13,7 +13,10 @@ import {
   pinterestOverviewCommand,
 } from "#commands/pinterest/read.ts";
 import { pinterestCampaignsMutateCommand } from "#commands/pinterest/write.ts";
-import { pinterestPinCreateCommand } from "#commands/pinterest/write-assets.ts";
+import {
+  pinterestApiCommand,
+  pinterestPinCreateCommand,
+} from "#commands/pinterest/write-assets.ts";
 import { dispatchPinterestSubcommand } from "#handlers/pinterest/index.ts";
 
 function makeClient(responses: readonly (() => Response)[]): {
@@ -208,5 +211,19 @@ describe("toolkit pinterest commands", () => {
       new Error("Bearer pina_live_secret_token failed"),
     );
     expect(safe).not.toContain("pina_live_secret_token");
+  });
+
+  it("enforces the $10/day budget guard on raw pinterest api campaign mutations", async () => {
+    const blocked = makeClient(makeBudgetResponses());
+    await expect(
+      pinterestApiCommand({
+        client: blocked.client,
+        accountId: "549768245877",
+        method: "PATCH",
+        apiPath: "/ad_accounts/549768245877/campaigns",
+        body: [{ id: "c2", status: "ACTIVE" }],
+      }),
+    ).rejects.toThrow(/\$11\.00\/day exceeds the \$10\.00\/day cap/);
+    expect(blocked.calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 });

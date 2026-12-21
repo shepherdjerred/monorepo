@@ -8,7 +8,7 @@ description: Inspect and manage Jerred's Pinterest Ads account (549768245877) vi
 `toolkit pinterest` talks directly to the Pinterest API v5 (`api.pinterest.com/v5`,
 or `api-sandbox.pinterest.com/v5` with `--sandbox`) using credentials brokered
 from the Homelab 1Password item `pinterest-ads-api` (`PINTEREST_CLIENT_ID`,
-`PINTEREST_CLIENT_SECRET`, and `PINTEREST_REFRESH_TOKEN`). Default ad account:
+`PINTEREST_CLIENT_SECRET`, `PINTEREST_REFRESH_TOKEN`, and/or `PINTEREST_ACCESS_TOKEN`). Default ad account:
 `549768245877`.
 
 ## Hard budget rule: $10/day max across ALL campaigns
@@ -30,7 +30,7 @@ the entire ad account** (all `ACTIVE` campaigns and `ACTIVE` ad groups combined)
 
 Once `PINTEREST_CLIENT_ID` and `PINTEREST_CLIENT_SECRET` are stored in the
 Homelab 1Password item `pinterest-ads-api` (with Redirect URI
-`http://127.0.0.1:8787/callback` registered on the app):
+`http://localhost:8787/callback` registered on the app):
 
 ```bash
 toolkit pinterest auth --save-op

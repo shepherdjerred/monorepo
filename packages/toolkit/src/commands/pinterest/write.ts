@@ -95,7 +95,7 @@ export function outputMutation(input: {
   console.log(lines.join("\n"));
 }
 
-async function checkBudgetGuard(input: {
+export async function checkBudgetGuard(input: {
   readonly kind: "campaign" | "ad_group";
   readonly accountId: string;
   readonly payloads: readonly PinterestJsonObject[];

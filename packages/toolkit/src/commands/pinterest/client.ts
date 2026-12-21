@@ -32,7 +32,11 @@ export function resolveAccountId(explicit?: string): string {
 
 export function collectPinterestEnvSecrets(): string[] {
   const values: string[] = [];
-  for (const key of ["PINTEREST_CLIENT_SECRET", "PINTEREST_REFRESH_TOKEN"]) {
+  for (const key of [
+    "PINTEREST_CLIENT_SECRET",
+    "PINTEREST_REFRESH_TOKEN",
+    "PINTEREST_ACCESS_TOKEN",
+  ]) {
     const value = Bun.env[key];
     if (value !== undefined && value.length > 0) {
       values.push(value);
@@ -66,6 +70,22 @@ export async function resolvePinterestAppCredentials(): Promise<{
   return { clientId, clientSecret };
 }
 
+async function tryResolveOptionalEnv(
+  name: string,
+): Promise<string | undefined> {
+  const existing = Bun.env[name]?.trim();
+  if (existing !== undefined && existing.length > 0) {
+    return existing;
+  }
+  try {
+    await resolveCredentials([name]);
+  } catch {
+    return undefined;
+  }
+  const resolved = Bun.env[name]?.trim();
+  return resolved !== undefined && resolved.length > 0 ? resolved : undefined;
+}
+
 export async function getPinterestClient(
   options: PinterestBaseOptions & {
     readonly requireRefreshToken?: boolean | undefined;
@@ -74,37 +94,47 @@ export async function getPinterestClient(
   if (options.client !== undefined) {
     return options.client;
   }
-  const { clientId, clientSecret } = await resolvePinterestAppCredentials();
 
-  let refreshToken = Bun.env["PINTEREST_REFRESH_TOKEN"]?.trim();
-  if (refreshToken === undefined || refreshToken.length === 0) {
-    try {
-      await resolveCredentials(["PINTEREST_REFRESH_TOKEN"]);
-      refreshToken = Bun.env["PINTEREST_REFRESH_TOKEN"]?.trim();
-    } catch {
-      refreshToken = undefined;
-    }
-  }
+  const clientId = await tryResolveOptionalEnv("PINTEREST_CLIENT_ID");
+  const clientSecret = await tryResolveOptionalEnv("PINTEREST_CLIENT_SECRET");
+  const refreshToken = await tryResolveOptionalEnv("PINTEREST_REFRESH_TOKEN");
 
-  let credentials: PinterestAuthCredentials;
-  if (refreshToken !== undefined && refreshToken.length > 0) {
+  let credentials: PinterestAuthCredentials | undefined;
+  if (
+    clientId !== undefined &&
+    clientSecret !== undefined &&
+    refreshToken !== undefined
+  ) {
     credentials = {
       mode: "refresh_token",
       clientId,
       clientSecret,
       refreshToken,
     };
-  } else if (options.requireRefreshToken === true) {
-    throw new Error(
-      "PINTEREST_REFRESH_TOKEN is required for write, Pin, and Board operations. Run `toolkit pinterest auth --save-op` once to grant OAuth access.",
-    );
   } else {
-    credentials = {
-      mode: "client_credentials",
-      clientId,
-      clientSecret,
-      scope: "ads:read",
-    };
+    const accessToken = await tryResolveOptionalEnv("PINTEREST_ACCESS_TOKEN");
+    if (accessToken !== undefined) {
+      credentials = { mode: "access_token", accessToken };
+    } else if (
+      clientId !== undefined &&
+      clientSecret !== undefined &&
+      options.requireRefreshToken !== true
+    ) {
+      credentials = {
+        mode: "client_credentials",
+        clientId,
+        clientSecret,
+        scope: "ads:read",
+      };
+    }
+  }
+
+  if (credentials === undefined) {
+    throw new Error(
+      options.requireRefreshToken === true
+        ? "Pinterest OAuth credentials are required. Store PINTEREST_ACCESS_TOKEN or run `toolkit pinterest auth --save-op` once Trial access is approved."
+        : "Pinterest credentials not found. Store PINTEREST_ACCESS_TOKEN (Production Limited portal token) or PINTEREST_CLIENT_ID + PINTEREST_CLIENT_SECRET (+ PINTEREST_REFRESH_TOKEN) in 1Password Homelab item 'pinterest-ads-api'.",
+    );
   }
 
   return new PinterestClient({
