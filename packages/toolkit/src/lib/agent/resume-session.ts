@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -16,7 +17,10 @@ type SessionContext = {
   readonly pid?: number;
 };
 
-type SessionClaim = "none" | "ambiguous" | { readonly sessionId: string };
+export type SessionClaim =
+  | "none"
+  | "ambiguous"
+  | { readonly sessionId: string };
 
 function claimSession(ids: readonly string[]): SessionClaim {
   const unique = [...new Set(ids)];
@@ -199,4 +203,195 @@ export async function claimGrokPid(
   if (claimed === "none") return undefined;
   if (claimed === "ambiguous") return null;
   return claimed.sessionId;
+}
+
+const UsageSessionRecordSchema = z.object({
+  launchId: z.string().min(1),
+  session: z.object({
+    provider: z.string().min(1),
+    sessionId: z.string().optional(),
+  }),
+});
+
+/**
+ * The shared status-line helper (`agent-statusline.mjs`) writes
+ * `~/.local/state/agent-reporter/usage/<terminal>.json` with `AGENT_LAUNCH_ID`
+ * and the harness's live `sessionId`. Matching on `launchId` and `provider`
+ * binds the conversation to this exact launch, including `-i` launches,
+ * `/resume`, `/new`, and concurrent agents in the same cwd.
+ */
+export async function claimUsageRecord(
+  ctx: SessionContext,
+  expectedProvider: string,
+): Promise<string | null> {
+  const terminal = ctx.env["HC_TERMINAL_ID"];
+  const launchId = ctx.env["AGENT_LAUNCH_ID"];
+  if (
+    terminal === undefined ||
+    terminal === "" ||
+    launchId === undefined ||
+    launchId === ""
+  ) {
+    return null;
+  }
+  const file = path.join(
+    defaultAgentReporterPaths(ctx.home).root,
+    "usage",
+    `${sanitizeStateFileKey(terminal)}.json`,
+  );
+  try {
+    const parsed = UsageSessionRecordSchema.safeParse(await readRecord(file));
+    if (
+      !parsed.success ||
+      parsed.data.launchId !== launchId ||
+      parsed.data.session.provider !== expectedProvider
+    ) {
+      return null;
+    }
+    return validSessionId(parsed.data.session.sessionId);
+  } catch {
+    // Status line has not written a usage snapshot for this terminal yet.
+    return null;
+  }
+}
+
+function stripWinExtendedPrefix(value: string): string {
+  if (/^(?:\\\\\?\\|\/\/\?\/)UNC[\\/]/iu.test(value)) {
+    return `//${value.slice(8)}`;
+  }
+  if (/^(?:\\\\\?\\|\/\/\?\/)/u.test(value)) {
+    return value.slice(4);
+  }
+  return value;
+}
+
+/**
+ * Normalizes POSIX and Windows workspace paths (including Win32 `\\?\`
+ * extended-length prefixes) for exact cross-platform comparison.
+ */
+export function normalizeWorkspacePath(raw: string): string {
+  let normalized = stripWinExtendedPrefix(raw.trim()).replaceAll("\\", "/");
+  if (/^[A-Za-z]:$/u.test(normalized)) {
+    return `${normalized.toLowerCase()}/`;
+  }
+  if (/^[A-Za-z]:\//u.test(normalized)) {
+    normalized = normalized.toLowerCase();
+    return normalized.length > 3 ? normalized.replace(/\/+$/u, "") : normalized;
+  }
+  return normalized.length > 1 ? normalized.replace(/\/+$/u, "") : normalized;
+}
+
+export function sameWorkspacePath(a: string, b: string): boolean {
+  return normalizeWorkspacePath(a) === normalizeWorkspacePath(b);
+}
+
+/** Converts a `file://` workspace URI from Antigravity into a normalized path. */
+export function fileUriToWorkspacePath(uri: string): string | null {
+  if (!uri.toLowerCase().startsWith("file://")) return null;
+  try {
+    const parsed = new URL(uri);
+    const decoded = decodeURIComponent(parsed.pathname);
+    if (
+      parsed.hostname !== "" &&
+      parsed.hostname.toLowerCase() !== "localhost"
+    ) {
+      return normalizeWorkspacePath(`//${parsed.hostname}${decoded}`);
+    }
+    const localPath = /^\/[A-Za-z]:(?:\/|$)/u.test(decoded)
+      ? decoded.slice(1)
+      : decoded;
+    return normalizeWorkspacePath(localPath);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Parses Go/SQLite timestamps such as `2026-12-20 23:13:13.1817005+00:00`.
+ * Normalizing the space separator to `T` ensures Go's zero time
+ * (`0001-01-01 00:00:00+00:00`) parses negative instead of year 2001.
+ */
+export function parseAgyTimestampMs(raw: string): number | null {
+  const ms = Date.parse(raw.trim().replace(" ", "T"));
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+}
+
+type AgySummaryRow = {
+  readonly conversation_id: string;
+  readonly workspace_uris: string;
+  readonly last_modified_time: string;
+  readonly last_user_input_time: string;
+};
+
+const StringArraySchema = z.array(z.string());
+
+function urisMatchWorkspace(rawUris: string, targetPath: string): boolean {
+  try {
+    const parsed = StringArraySchema.safeParse(JSON.parse(rawUris));
+    if (!parsed.success) return false;
+    return parsed.data.some(
+      (uri) => fileUriToWorkspacePath(uri) === targetPath,
+    );
+  } catch {
+    return false;
+  }
+}
+
+function readAgySummaryRows(file: string): AgySummaryRow[] {
+  const db = new Database(file, { readonly: true });
+  try {
+    return db
+      .query<AgySummaryRow, []>(
+        "SELECT conversation_id, workspace_uris, last_modified_time, last_user_input_time FROM conversation_summaries WHERE parent_conversation_id = '' AND nesting_depth = 0 AND workspace_uris != ''",
+      )
+      .all();
+  } finally {
+    db.close();
+  }
+}
+
+function matchingAgyRowId(
+  row: AgySummaryRow,
+  targetPath: string,
+  startedAtMs: number,
+): string | null {
+  const id = validSessionId(row.conversation_id);
+  if (id === null) return null;
+  const userMs = parseAgyTimestampMs(row.last_user_input_time);
+  if (userMs === null) return null;
+  const modMs = parseAgyTimestampMs(row.last_modified_time);
+  if (Math.max(userMs, modMs ?? 0) < startedAtMs) return null;
+  return urisMatchWorkspace(row.workspace_uris, targetPath) ? id : null;
+}
+
+/**
+ * Antigravity updates `~/.gemini/antigravity-cli/conversation_summaries.db`
+ * immediately for `-i` prompt launches and `/resume` turns (unlike
+ * `history.jsonl`, which skips initial `-i` prompts). Only root conversations
+ * with real user input active in `cwd` since `startedAtMs` are candidates.
+ */
+export function claimAgySummarySessions(
+  home: string,
+  cwd: string,
+  startedAtMs: number,
+): SessionClaim {
+  const file = path.join(
+    home,
+    ".gemini",
+    "antigravity-cli",
+    "conversation_summaries.db",
+  );
+  let rows: AgySummaryRow[];
+  try {
+    rows = readAgySummaryRows(file);
+  } catch {
+    // Database missing, locked, or older schema; caller falls back to history.jsonl.
+    return "none";
+  }
+  const target = normalizeWorkspacePath(cwd);
+  const matched = rows.flatMap((row) => {
+    const id = matchingAgyRowId(row, target, startedAtMs);
+    return id === null ? [] : [id];
+  });
+  return claimSession(matched);
 }

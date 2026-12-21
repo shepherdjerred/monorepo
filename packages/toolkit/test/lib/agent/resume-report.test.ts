@@ -3,12 +3,15 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { resumeArgv, supportsResume } from "#lib/agent/resume-command.ts";
+import {
+  explicitSessionId,
+  isInteractiveLaunch,
+  resumeArgv,
+  supportsResume,
+} from "#lib/agent/resume-command.ts";
 import {
   chooseOwnSession,
   encodeResumeFrame,
-  explicitSessionId,
-  isInteractiveLaunch,
   resolveAgy,
   resolveCodex,
   resolveFromIdentityRecord,
@@ -175,6 +178,10 @@ function historyLine(
   return JSON.stringify({ display: "x", workspace, conversationId, timestamp });
 }
 
+function goTimestamp(ms: number): string {
+  return new Date(ms).toISOString().replace("T", " ").replace("Z", "+00:00");
+}
+
 function ctxFor(
   home: string,
   cwd: string,
@@ -194,6 +201,8 @@ describe("explicitSessionId", () => {
   test("reads the conversation a launch line names", () => {
     expect(explicitSessionId("claude", ["--resume", "abc-1"])).toBe("abc-1");
     expect(explicitSessionId("agy", ["-r", "abc-1"])).toBe("abc-1");
+    expect(explicitSessionId("agy", ["--conversation", "abc-1"])).toBe("abc-1");
+    expect(explicitSessionId("agy", ["--conversation=abc-1"])).toBe("abc-1");
     expect(explicitSessionId("grok", ["--resume=abc-1"])).toBe("abc-1");
     expect(explicitSessionId("codex", ["resume", "abc-1"])).toBe("abc-1");
     expect(explicitSessionId("muse", ["resume", "abc-1"])).toBe("abc-1");
@@ -353,6 +362,9 @@ describe("session resolvers", () => {
     expect(await resolveCodex(ctxFor(home, "/w"))).toBe("mine");
     expect(await resolveCodex(ctxFor(home, "/none"))).toBeNull();
     expect(await resolveCodex(ctxFor("/nonexistent", "/w"))).toBeNull();
+    const winCwd = String.raw`C:\Users\Jerred\.herdr\worktrees\monorepo\audit-llm`;
+    insert.run("win-codex", `\\\\?\\${winCwd}`, "cli", 0, START_MS + 2500);
+    expect(await resolveCodex(ctxFor(home, winCwd))).toBe("win-codex");
     insert.run("another", "/w", "cli", 0, START_MS + 3000);
     db.close();
     expect(await resolveCodex(ctxFor(home, "/w"))).toBeNull();
@@ -374,6 +386,135 @@ describe("session resolvers", () => {
     );
     const env = { HC_TERMINAL_ID: "t9", AGENT_LAUNCH_ID: "L1" };
     expect(await resolveCodex(ctxFor(home, "/w", { env }))).toBe("from-hook");
+  });
+});
+
+describe("antigravity usage, summaries, and Windows path resolution", () => {
+  test("agy claims launch-bound usage snapshots over store fallbacks", async () => {
+    const home = await tempHome();
+    await writeJson(
+      path.join(home, ".local/state/agent-reporter/usage/t172.json"),
+      {
+        launchId: "launch-a",
+        session: { provider: "antigravity", sessionId: "from-usage" },
+      },
+    );
+    await mkdir(path.join(home, ".gemini/antigravity-cli"), {
+      recursive: true,
+    });
+    await Bun.write(
+      path.join(home, ".gemini/antigravity-cli/history.jsonl"),
+      [
+        historyLine("/w", "first", START_MS + 1000),
+        historyLine("/w", "second", START_MS + 2000),
+      ].join("\n"),
+    );
+    const matching = ctxFor(home, "/w", {
+      env: { HC_TERMINAL_ID: "t172", AGENT_LAUNCH_ID: "launch-a" },
+    });
+    const wrongLaunch = ctxFor(home, "/w", {
+      env: { HC_TERMINAL_ID: "t172", AGENT_LAUNCH_ID: "launch-b" },
+    });
+    expect(await resolveAgy(matching)).toBe("from-usage");
+    expect(await resolveAgy(wrongLaunch)).toBeNull();
+  });
+
+  test("agy discovers -i and Windows sessions from conversation_summaries.db", async () => {
+    const home = await tempHome();
+    const dbFile = path.join(
+      home,
+      ".gemini/antigravity-cli/conversation_summaries.db",
+    );
+    await mkdir(path.dirname(dbFile), { recursive: true });
+    const db = new Database(dbFile);
+    db.run(
+      "CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, workspace_uris TEXT NOT NULL, last_modified_time TEXT NOT NULL, last_user_input_time TEXT NOT NULL, parent_conversation_id TEXT NOT NULL DEFAULT '', nesting_depth INTEGER NOT NULL DEFAULT 0)",
+    );
+    const insert = db.prepare(
+      "INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?)",
+    );
+    insert.run(
+      "older-root",
+      JSON.stringify(["file:///w/a"]),
+      goTimestamp(START_MS - 10_000),
+      goTimestamp(START_MS - 20_000),
+      "",
+      0,
+    );
+    insert.run(
+      "prompt-i-session",
+      JSON.stringify(["file:///w/a"]),
+      goTimestamp(START_MS + 5000),
+      goTimestamp(START_MS + 1000),
+      "",
+      0,
+    );
+    insert.run(
+      "subagent-session",
+      JSON.stringify(["file:///w/a"]),
+      goTimestamp(START_MS + 6000),
+      "0001-01-01 00:00:00+00:00",
+      "prompt-i-session",
+      1,
+    );
+    insert.run(
+      "zero-input-row",
+      JSON.stringify(["file:///w/a"]),
+      goTimestamp(START_MS + 6000),
+      "0001-01-01 00:00:00+00:00",
+      "",
+      0,
+    );
+    insert.run(
+      "win-session",
+      JSON.stringify([
+        "file:///C:/Users/Jerred/.herdr/worktrees/monorepo/audit-llm",
+      ]),
+      goTimestamp(START_MS + 4000),
+      goTimestamp(START_MS + 2000),
+      "",
+      0,
+    );
+    expect(await resolveAgy(ctxFor(home, "/w/a"))).toBe("prompt-i-session");
+    expect(
+      await resolveAgy(
+        ctxFor(
+          home,
+          String.raw`C:\Users\Jerred\.herdr\worktrees\monorepo\audit-llm`,
+        ),
+      ),
+    ).toBe("win-session");
+    // Ambiguous active DB sessions do not guess or fall through to history.jsonl.
+    insert.run(
+      "second-active",
+      JSON.stringify(["file:///w/a"]),
+      goTimestamp(START_MS + 7000),
+      goTimestamp(START_MS + 3000),
+      "",
+      0,
+    );
+    db.close();
+    await Bun.write(
+      path.join(home, ".gemini/antigravity-cli/history.jsonl"),
+      historyLine("/w/a", "from-history", START_MS + 1000),
+    );
+    expect(await resolveAgy(ctxFor(home, "/w/a"))).toBeNull();
+    expect(
+      await resolveAgy(ctxFor(home, "/w/a", { explicitId: "named" })),
+    ).toBe("named");
+  });
+
+  test("agy history.jsonl fallback matches Windows backslash paths", async () => {
+    const home = await tempHome();
+    const winCwd = String.raw`C:\Users\Jerred\.herdr\worktrees\monorepo\audit-llm`;
+    await mkdir(path.join(home, ".gemini/antigravity-cli"), {
+      recursive: true,
+    });
+    await Bun.write(
+      path.join(home, ".gemini/antigravity-cli/history.jsonl"),
+      historyLine(winCwd, "win-history", START_MS + 1000),
+    );
+    expect(await resolveAgy(ctxFor(home, winCwd))).toBe("win-history");
   });
 });
 

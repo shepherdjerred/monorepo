@@ -3,11 +3,14 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { Database } from "bun:sqlite";
 import { z } from "zod";
-import { resumeArgv, validSessionId } from "./resume-command.ts";
+import { resumeArgv } from "./resume-command.ts";
 import {
+  claimAgySummarySessions,
   claimGrokPid,
+  claimUsageRecord,
   resolveFromIdentityRecord as identitySession,
   resolveHookedAgent,
+  sameWorkspacePath,
 } from "./resume-session.ts";
 
 /**
@@ -95,36 +98,6 @@ export function encodeResumeFrame(input: ResumeFrameInput): string {
   return frame;
 }
 
-const NON_INTERACTIVE_COMMANDS = new Set([
-  "exec",
-  "review",
-  "login",
-  "logout",
-  "update",
-  "mcp",
-  "app-server",
-  "doctor",
-  "config",
-  "completion",
-  "version",
-]);
-const NON_INTERACTIVE_FLAGS = new Set([
-  "-p",
-  "--print",
-  "-h",
-  "--help",
-  "-v",
-  "-V",
-  "--version",
-]);
-
-/** One-shot or administrative launches have no conversation worth resuming. */
-export function isInteractiveLaunch(args: readonly string[]): boolean {
-  const first = args[0];
-  if (first !== undefined && NON_INTERACTIVE_COMMANDS.has(first)) return false;
-  return !args.some((arg) => NON_INTERACTIVE_FLAGS.has(arg));
-}
-
 export type ResolveContext = {
   readonly home: string;
   readonly cwd: string;
@@ -139,25 +112,6 @@ export type ResolveContext = {
    */
   readonly pid?: number;
 };
-
-/** The conversation id a launch line names, e.g. `--resume <id>` or `resume <id>`. */
-export function explicitSessionId(
-  wrapperName: string,
-  args: readonly string[],
-): string | null {
-  if (wrapperName === "codex" || wrapperName === "muse") {
-    // The wrapper puts default flags (`--no-daemon -c …`) before the verb.
-    const verb = args.indexOf("resume");
-    return verb === -1 ? null : validSessionId(args[verb + 1]);
-  }
-  for (const [index, arg] of args.entries()) {
-    if (arg === "--resume" || arg === "-r")
-      return validSessionId(args[index + 1]);
-    if (arg.startsWith("--resume="))
-      return validSessionId(arg.slice("--resume=".length));
-  }
-  return null;
-}
 
 /**
  * Two agents can share a cwd, so "the newest conversation here" may belong to
@@ -188,10 +142,24 @@ const AgyHistoryLineSchema = z.object({
 });
 
 /**
- * Antigravity appends one history line per prompt, with the workspace and
- * conversation. A conversation's first line dates its creation.
+ * Antigravity resolves its live conversation from three sources in order:
+ * 1. The launch-bound status-line usage snapshot (`AGENT_LAUNCH_ID`), which
+ *    handles `-i`, `/resume`, `/new`, and concurrent agents in the same cwd.
+ * 2. `conversation_summaries.db` (root conversations active in `cwd` since
+ *    launch), which updates immediately even for `-i` launches before the
+ *    status line runs.
+ * 3. `history.jsonl` fallback for older builds without the summary database.
  */
 export async function resolveAgy(ctx: ResolveContext): Promise<string | null> {
+  const fromUsage = await claimUsageRecord(ctx, "antigravity");
+  if (fromUsage !== null) return fromUsage;
+  const fromSummaries = claimAgySummarySessions(
+    ctx.home,
+    ctx.cwd,
+    ctx.startedAtMs,
+  );
+  if (fromSummaries === "ambiguous") return ctx.explicitId;
+  if (fromSummaries !== "none") return fromSummaries.sessionId;
   const file = path.join(
     ctx.home,
     ".gemini",
@@ -206,10 +174,11 @@ export async function resolveAgy(ctx: ResolveContext): Promise<string | null> {
   }
   const firstSeen = new Map<string, number>();
   for (const line of text.split("\n")) {
-    if (!line.includes(ctx.cwd)) continue;
+    if (line.trim() === "") continue;
     try {
       const parsed = AgyHistoryLineSchema.safeParse(JSON.parse(line));
-      if (!parsed.success || parsed.data.workspace !== ctx.cwd) continue;
+      if (!parsed.success || !sameWorkspacePath(parsed.data.workspace, ctx.cwd))
+        continue;
       const { conversationId, timestamp } = parsed.data;
       firstSeen.set(
         conversationId,
@@ -314,10 +283,11 @@ export async function resolveCodex(
     });
     try {
       created = db
-        .query<{ id: string }, [string, number]>(
-          "SELECT id FROM threads WHERE cwd = ? AND source = 'cli' AND archived = 0 AND created_at_ms >= ?",
+        .query<{ id: string; cwd: string }, [number]>(
+          "SELECT id, cwd FROM threads WHERE source = 'cli' AND archived = 0 AND created_at_ms >= ?",
         )
-        .all(ctx.cwd, ctx.startedAtMs)
+        .all(ctx.startedAtMs)
+        .filter((row) => sameWorkspacePath(row.cwd, ctx.cwd))
         .map((row) => row.id);
     } finally {
       db.close();
