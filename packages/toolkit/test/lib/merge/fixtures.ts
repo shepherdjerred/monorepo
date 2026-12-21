@@ -23,7 +23,7 @@ export function pending(head: string) {
       merge_method: "squash",
       merge_action: "direct_merge",
       expected_head_sha: head,
-      bypass_rules: false,
+      bypass_rules: true,
     },
   };
 }

@@ -77,7 +77,7 @@ test("only native open members in git-spice order, without historical closed row
   await expect(resolveMembers(99, false, io.read)).rejects.toThrow("single");
 });
 
-test("whole stack dispatch targets only the top with squash and no bypass", async () => {
+test("whole stack dispatch targets only the top with squash and writer-ruleset bypass", async () => {
   const { io, work } = candidate(true);
   expect(await runMergeWork(work, io)).toEqual({
     kind: "submitted",
@@ -90,7 +90,7 @@ test("whole stack dispatch targets only the top with squash and no bypass", asyn
         sha: TOP,
         merge_method: "squash",
         merge_action: "direct_merge",
-        bypass_rules: false,
+        bypass_rules: true,
       }),
     ],
   ]);
