@@ -45,6 +45,21 @@ function decodedPayloads(
   );
 }
 
+function isLeaseLapseForDeployment(
+  events: HistoryEvent[],
+  rawId: string,
+  deploymentId: string,
+): boolean {
+  const scheduled = events.find((entry) => entry.eventId?.toString() === rawId);
+  if (
+    scheduled?.activityTaskScheduledEventAttributes?.activityType?.name !==
+    LEASE_ACTIVITY
+  )
+    return false;
+  const parsedInput = LEASE_INPUT.safeParse(decodedPayloads(scheduled));
+  return parsedInput.success && parsedInput.data[0] === deploymentId;
+}
+
 function findFailedLeaseLapse(
   events: HistoryEvent[],
   deploymentId: string,
@@ -57,18 +72,11 @@ function findFailedLeaseLapse(
     const message = failed?.failure?.message;
     if (rawId === undefined || message == null) continue;
     const scheduledId = Number(rawId);
-    if (!(scheduledId < beforeEventId)) continue;
-    if (parseRequestId(message, prefix) === null) continue;
-    const scheduled = events.find(
-      (entry) => entry.eventId?.toString() === rawId,
-    );
     if (
-      scheduled?.activityTaskScheduledEventAttributes?.activityType?.name !==
-      LEASE_ACTIVITY
+      scheduledId < beforeEventId &&
+      parseRequestId(message, prefix) !== null &&
+      isLeaseLapseForDeployment(events, rawId, deploymentId)
     )
-      continue;
-    const parsedInput = LEASE_INPUT.safeParse(decodedPayloads(scheduled));
-    if (parsedInput.success && parsedInput.data[0] === deploymentId)
       return scheduledId;
   }
   return null;
