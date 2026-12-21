@@ -23,9 +23,9 @@ import { hasAdministrator } from "#src/lib/discord-rest.ts";
 import { fetchUserGuildsForRequest } from "#src/trpc/discord-upstream.ts";
 import {
   completeInstallAttribution,
-  InstallTouchSchema,
   type CompleteInstallAttributionResult,
 } from "#src/analytics/install-attribution.ts";
+import { InstallTouchSchema } from "#src/analytics/install-attribution-entry.ts";
 
 /**
  * Fixed-window limiter per caller (same shape as telemetryRouter's). The

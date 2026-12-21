@@ -1,19 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   captureEntryAttribution,
-  clearPreLoginAnonDistinctId,
   ENTRY_ATTRIBUTION_STORAGE_KEY,
   ENTRY_ATTRIBUTION_TTL_MS,
   entryAttributionAnalyticsProperties,
-  PRE_LOGIN_ANON_ID_STORAGE_KEY,
   readEntryAttribution,
-  readPreLoginAnonDistinctId,
   sanitizeAttributionToken,
   sanitizeReferrerDomain,
-  savePreLoginAnonDistinctId,
   syncEntryAttribution,
   takeEntryAttribution,
 } from "#src/lib/entry-attribution.ts";
+import {
+  clearPreLoginAnonDistinctId,
+  PRE_LOGIN_ANON_ID_STORAGE_KEY,
+  readPreLoginAnonDistinctId,
+  savePreLoginAnonDistinctId,
+} from "#src/lib/entry-attribution-storage.ts";
 
 function createMemoryStorage(initial: Record<string, string> = {}) {
   const map = new Map<string, string>(Object.entries(initial));

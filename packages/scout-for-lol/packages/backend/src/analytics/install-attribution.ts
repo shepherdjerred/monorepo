@@ -29,6 +29,12 @@ import {
   type AttributionTiming,
   type ProductAnalytics,
 } from "#src/analytics/product-analytics.ts";
+import {
+  buildInstallAttributionProperties,
+  resolveTouchAttribution,
+  type InstallTouchSchema,
+  type ResolvedInstallAttribution,
+} from "#src/analytics/install-attribution-entry.ts";
 
 const logger = createLogger("install-attribution");
 
@@ -40,82 +46,7 @@ export const AttributionSurfaceSchema = z.enum([
 
 /** How long the Discord round trip itself may take. */
 export const INSTALL_ATTRIBUTION_TOKEN_TTL_MS = 15 * 60 * 1000;
-export const INSTALL_TOUCH_TTL_MS = 30 * 60 * 1000;
-/** Maximum age for first-touch pre-login entry attribution carried across OAuth. */
-export const INSTALL_ENTRY_ATTRIBUTION_TTL_MS = 24 * 60 * 60 * 1000;
 
-const ATTRIBUTION_TOKEN_REGEX = /^[a-z0-9._-]+$/u;
-const REFERRER_DOMAIN_REGEX =
-  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/u;
-const IP_LITERAL_REGEX = /^\d+(?:\.\d+)+$/u;
-const MAX_ATTRIBUTION_TOKEN_LENGTH = 64;
-const MAX_REFERRER_DOMAIN_LENGTH = 100;
-
-export function sanitizeInstallAttributionToken(
-  raw: string | undefined,
-): string | undefined {
-  if (raw === undefined) return undefined;
-  const normalized = raw
-    .trim()
-    .toLowerCase()
-    .slice(0, MAX_ATTRIBUTION_TOKEN_LENGTH);
-  if (normalized.length === 0 || !ATTRIBUTION_TOKEN_REGEX.test(normalized)) {
-    return undefined;
-  }
-  return normalized;
-}
-
-const IGNORED_REFERRER_ROOTS = [
-  "scout-for-lol.com",
-  "discord.com",
-  "discordapp.com",
-] as const;
-
-function isIgnoredReferrerDomain(candidate: string): boolean {
-  if (candidate === "localhost") return true;
-  return IGNORED_REFERRER_ROOTS.some(
-    (root) => candidate === root || candidate.endsWith(`.${root}`),
-  );
-}
-
-export function sanitizeInstallReferrerDomain(
-  raw: string | undefined,
-): string | undefined {
-  if (raw === undefined) return undefined;
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) return undefined;
-  const urlMatch = /^https?:\/\/([^/?#:]+)/iu.exec(trimmed);
-  const candidate = (urlMatch?.[1] ?? trimmed)
-    .toLowerCase()
-    .replace(/^www\./u, "");
-  if (
-    candidate.length === 0 ||
-    candidate.length > MAX_REFERRER_DOMAIN_LENGTH ||
-    IP_LITERAL_REGEX.test(candidate) ||
-    !REFERRER_DOMAIN_REGEX.test(candidate) ||
-    isIgnoredReferrerDomain(candidate)
-  ) {
-    return undefined;
-  }
-  return candidate;
-}
-
-export const InstallTouchSchema = z.object({
-  source: z.literal("pinterest").optional(),
-  observedAt: z.number().int().nonnegative(),
-  entryReferrerDomain: z.string().max(256).optional(),
-  utmSource: z.string().max(256).optional(),
-  utmMedium: z.string().max(256).optional(),
-  utmCampaign: z.string().max(256).optional(),
-});
-
-type ResolvedInstallAttribution = {
-  entryReferrerDomain?: string | undefined;
-  utmSource?: string | undefined;
-  utmMedium?: string | undefined;
-  utmCampaign?: string | undefined;
-  pinterestAttributionVersion?: 1 | undefined;
-};
 /**
  * How long a consumed token waits for the gateway. Much longer than the TTL:
  * the TTL bounds the browser round trip, this bounds a delayed `guildCreate`
@@ -259,28 +190,11 @@ async function tryAttributeInstall(params: {
 
   params.analytics.capture(result.install, {
     event: "guild_install_attributed",
-    properties: {
-      attribution_surface: params.surface,
-      attribution_timing: params.timing,
-      ...(params.attribution?.entryReferrerDomain === undefined
-        ? {}
-        : { entry_referrer_domain: params.attribution.entryReferrerDomain }),
-      ...(params.attribution?.utmSource === undefined
-        ? {}
-        : { utm_source: params.attribution.utmSource }),
-      ...(params.attribution?.utmMedium === undefined
-        ? {}
-        : { utm_medium: params.attribution.utmMedium }),
-      ...(params.attribution?.utmCampaign === undefined
-        ? {}
-        : { utm_campaign: params.attribution.utmCampaign }),
-      ...(params.attribution?.pinterestAttributionVersion === undefined
-        ? {}
-        : {
-            pinterest_attribution_version:
-              params.attribution.pinterestAttributionVersion,
-          }),
-    },
+    properties: buildInstallAttributionProperties(
+      params.surface,
+      params.timing,
+      params.attribution,
+    ),
   });
   return "attributed";
 }
@@ -293,48 +207,6 @@ export type CompleteInstallAttributionResult =
       guildId: DiscordGuildId;
       surface: AttributionSurface;
     };
-
-function resolveTouchAttribution(
-  touch: z.infer<typeof InstallTouchSchema> | undefined,
-  now: Date,
-): ResolvedInstallAttribution | undefined {
-  if (touch === undefined || touch.observedAt > now.getTime()) {
-    return undefined;
-  }
-  const ageMs = now.getTime() - touch.observedAt;
-  if (ageMs > INSTALL_ENTRY_ATTRIBUTION_TTL_MS) {
-    return undefined;
-  }
-
-  const pinterestFresh =
-    touch.source === "pinterest" && ageMs <= INSTALL_TOUCH_TTL_MS;
-  const entryReferrerDomain = sanitizeInstallReferrerDomain(
-    touch.entryReferrerDomain,
-  );
-  const utmSource = pinterestFresh
-    ? "pinterest"
-    : sanitizeInstallAttributionToken(touch.utmSource);
-  const utmMedium = sanitizeInstallAttributionToken(touch.utmMedium);
-  const utmCampaign = sanitizeInstallAttributionToken(touch.utmCampaign);
-
-  if (
-    entryReferrerDomain === undefined &&
-    utmSource === undefined &&
-    utmMedium === undefined &&
-    utmCampaign === undefined &&
-    !pinterestFresh
-  ) {
-    return undefined;
-  }
-
-  return {
-    entryReferrerDomain,
-    utmSource,
-    utmMedium,
-    utmCampaign,
-    ...(pinterestFresh ? { pinterestAttributionVersion: 1 as const } : {}),
-  };
-}
 
 /**
  * Consume the token the browser brought back from Discord and, when the

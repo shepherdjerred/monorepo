@@ -1,8 +1,12 @@
-import { isTrackingBlocked } from "@shepherdjerred/analytics-client/shared";
 import { z } from "zod";
+import {
+  isPrivacyBlocked,
+  removeFromBothStorages,
+  safeStorage,
+  writeToBothStorages,
+} from "#src/lib/entry-attribution-storage.ts";
 
 export const ENTRY_ATTRIBUTION_STORAGE_KEY = "scout_entry_attribution";
-export const PRE_LOGIN_ANON_ID_STORAGE_KEY = "scout_pre_login_aid";
 export const ENTRY_ATTRIBUTION_TTL_MS = 24 * 60 * 60 * 1000;
 
 const MAX_ATTRIBUTION_TOKEN_LENGTH = 64;
@@ -11,7 +15,6 @@ const ATTRIBUTION_TOKEN_REGEX = /^[a-z0-9._-]+$/u;
 const REFERRER_DOMAIN_REGEX =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/u;
 const IP_LITERAL_REGEX = /^\d+(?:\.\d+)+$/u;
-const ANON_DISTINCT_ID_REGEX = /^[\w.:-]{1,128}$/u;
 const IGNORED_REFERRER_ROOTS = [
   "scout-for-lol.com",
   "discord.com",
@@ -50,51 +53,13 @@ type EntryFields = {
   utmCampaign?: string | undefined;
 };
 
-function safeStorage(
-  kind: "sessionStorage" | "localStorage",
-): Storage | undefined {
-  try {
-    return kind === "sessionStorage"
-      ? globalThis.sessionStorage
-      : globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
-function isPrivacyBlocked(): boolean {
-  const nav = typeof navigator === "undefined" ? undefined : navigator;
-  return isTrackingBlocked({
-    doNotTrack: nav?.doNotTrack,
-    windowDoNotTrack: Reflect.get(globalThis, "doNotTrack"),
-    globalPrivacyControl:
-      nav === undefined ? undefined : Reflect.get(nav, "globalPrivacyControl"),
-  });
-}
-
-function removeFromBothStorages(key: string): void {
-  for (const kind of ["sessionStorage", "localStorage"] as const) {
-    const store = safeStorage(kind);
-    if (store === undefined) continue;
-    try {
-      store.removeItem(key);
-    } catch {
-      /* Storage unavailable. */
-    }
-  }
-}
-
-function writeToBothStorages(key: string, value: string): void {
-  for (const kind of ["sessionStorage", "localStorage"] as const) {
-    const store = safeStorage(kind);
-    if (store === undefined) continue;
-    try {
-      store.setItem(key, value);
-    } catch {
-      /* Storage unavailable. */
-    }
-  }
-}
+type CaptureEntryAttributionInput = {
+  search?: string | undefined;
+  referrer?: string | undefined;
+  currentHostname?: string | undefined;
+  owner?: string | null | undefined;
+  now?: number | undefined;
+};
 
 function matchesRootDomain(candidate: string, root: string): boolean {
   return candidate === root || candidate.endsWith(`.${root}`);
@@ -265,18 +230,38 @@ function browserHostname(): string | undefined {
     : undefined;
 }
 
+function browserSearch(): string {
+  return typeof globalThis.location === "object"
+    ? globalThis.location.search
+    : "";
+}
+
+function browserReferrer(): string {
+  return typeof document === "object" ? document.referrer : "";
+}
+
+function persistRecord(record: StoredEntryAttribution): StoredEntryAttribution {
+  writeToBothStorages(ENTRY_ATTRIBUTION_STORAGE_KEY, JSON.stringify(record));
+  return record;
+}
+
+function attachOwnerIfUnbound(
+  existing: StoredEntryAttribution,
+  owner: string | null | undefined,
+): StoredEntryAttribution {
+  const canBindOwner =
+    owner !== undefined && owner !== null && existing.owner === null;
+  return canBindOwner ? { ...existing, owner } : existing;
+}
+
 /**
  * Persist first-touch entry attribution across both `sessionStorage` and
  * `localStorage` so it survives a cross-origin Discord OAuth redirect.
  * Existing valid first-touch attribution is preserved rather than overwritten.
  */
-export function captureEntryAttribution(input?: {
-  search?: string | undefined;
-  referrer?: string | undefined;
-  currentHostname?: string | undefined;
-  owner?: string | null | undefined;
-  now?: number | undefined;
-}): StoredEntryAttribution | undefined {
+export function captureEntryAttribution(
+  input?: CaptureEntryAttributionInput,
+): StoredEntryAttribution | undefined {
   if (isPrivacyBlocked()) {
     clearEntryAttribution();
     return undefined;
@@ -285,39 +270,22 @@ export function captureEntryAttribution(input?: {
   const currentHostname = input?.currentHostname ?? browserHostname();
   const existing = readStoredRecord(now, currentHostname);
   if (existing !== undefined) {
-    const owner = input?.owner;
-    const nextRecord =
-      owner !== undefined && owner !== null && existing.owner === null
-        ? { ...existing, owner }
-        : existing;
-    writeToBothStorages(
-      ENTRY_ATTRIBUTION_STORAGE_KEY,
-      JSON.stringify(nextRecord),
-    );
-    return nextRecord;
+    return persistRecord(attachOwnerIfUnbound(existing, input?.owner));
   }
 
-  const search =
-    input?.search ??
-    (typeof globalThis.location === "object" ? globalThis.location.search : "");
-  const referrer =
-    input?.referrer ?? (typeof document === "object" ? document.referrer : "");
   const fields = extractEntryFieldsFromContext(
-    search,
-    referrer,
+    input?.search ?? browserSearch(),
+    input?.referrer ?? browserReferrer(),
     currentHostname,
   );
   if (!hasAnyAttributionField(fields)) {
     return undefined;
   }
-
-  const record: StoredEntryAttribution = {
+  return persistRecord({
     ...fields,
     observedAt: now,
     owner: input?.owner ?? null,
-  };
-  writeToBothStorages(ENTRY_ATTRIBUTION_STORAGE_KEY, JSON.stringify(record));
-  return record;
+  });
 }
 
 /** Read current valid entry attribution without consuming it. */
@@ -356,10 +324,7 @@ export function syncEntryAttribution(
     return;
   }
   if (owner !== undefined && record.owner === null) {
-    writeToBothStorages(
-      ENTRY_ATTRIBUTION_STORAGE_KEY,
-      JSON.stringify({ ...record, owner }),
-    );
+    persistRecord({ ...record, owner });
   }
 }
 
@@ -420,90 +385,4 @@ export function attachEntryAttributionProperties(
       properties[key] = value;
     }
   }
-}
-
-/**
- * Snapshot the anonymous distinct_id right before redirecting to Discord OAuth
- * so `$identify` can still link pre-login events if cookie/localStorage state
- * was cleared or isolated across the redirect.
- */
-export function savePreLoginAnonDistinctId(distinctId: string): void {
-  if (isPrivacyBlocked()) {
-    clearPreLoginAnonDistinctId();
-    return;
-  }
-  const trimmed = distinctId.trim();
-  if (!ANON_DISTINCT_ID_REGEX.test(trimmed)) return;
-  const store = safeStorage("sessionStorage");
-  if (store === undefined) return;
-  try {
-    store.setItem(PRE_LOGIN_ANON_ID_STORAGE_KEY, trimmed);
-  } catch {
-    /* Storage unavailable. */
-  }
-}
-
-export function readPreLoginAnonDistinctId(): string | undefined {
-  if (isPrivacyBlocked()) {
-    clearPreLoginAnonDistinctId();
-    return undefined;
-  }
-  const store = safeStorage("sessionStorage");
-  if (store === undefined) return undefined;
-  try {
-    const raw = store.getItem(PRE_LOGIN_ANON_ID_STORAGE_KEY);
-    if (raw === null) return undefined;
-    const trimmed = raw.trim();
-    if (!ANON_DISTINCT_ID_REGEX.test(trimmed)) {
-      store.removeItem(PRE_LOGIN_ANON_ID_STORAGE_KEY);
-      return undefined;
-    }
-    return trimmed;
-  } catch {
-    return undefined;
-  }
-}
-
-export function clearPreLoginAnonDistinctId(): void {
-  const store = safeStorage("sessionStorage");
-  if (store === undefined) return;
-  try {
-    store.removeItem(PRE_LOGIN_ANON_ID_STORAGE_KEY);
-  } catch {
-    /* Storage unavailable. */
-  }
-}
-
-function hasPersistedAnalyticsDistinctId(): boolean {
-  try {
-    if (
-      typeof document === "object" &&
-      /(?:^|;\s*)_sj_aid=[^;]+/u.test(document.cookie)
-    ) {
-      return true;
-    }
-  } catch {
-    /* Cookie unavailable. */
-  }
-  const local = safeStorage("localStorage");
-  try {
-    const localId = local?.getItem("_sj_aid") ?? null;
-    return localId !== null && localId.length > 0;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Returns a browser-client bootstrap identity when `_sj_aid` was dropped across
- * a Discord OAuth redirect but our pre-login anonymous snapshot survived.
- */
-export function readPreLoginIdentityBootstrap():
-  | { distinctId: string; isIdentified: false }
-  | undefined {
-  if (hasPersistedAnalyticsDistinctId()) return undefined;
-  const preLoginAnonId = readPreLoginAnonDistinctId();
-  return preLoginAnonId === undefined
-    ? undefined
-    : { distinctId: preLoginAnonId, isIdentified: false };
 }
