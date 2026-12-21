@@ -357,7 +357,8 @@ describe("Alert Dashboard deployment", () => {
       ...podSpec.initContainers.filter(
         (container) =>
           container.name !== "incidents-prisma-migrate" &&
-          container.name !== "security-prisma-migrate",
+          container.name !== "security-prisma-migrate" &&
+          container.name !== "merge-migrate",
       ),
       ...podSpec.containers,
     ];
@@ -384,7 +385,7 @@ describe("Alert Dashboard deployment", () => {
   test("keeps the main-branch container hardening on every container", () => {
     const podSpec = synthesizeDeployment().spec.template.spec;
     const allContainers = [...podSpec.initContainers, ...podSpec.containers];
-    expect(allContainers).toHaveLength(4);
+    expect(allContainers).toHaveLength(5);
 
     for (const container of allContainers) {
       expect(container.securityContext).toMatchObject({
@@ -412,6 +413,7 @@ describe("Alert Dashboard deployment", () => {
       "prisma-migrate",
       "incidents-prisma-migrate",
       "security-prisma-migrate",
+      "merge-migrate",
     ]);
     expect(migrate?.args).toEqual([
       "cd /app/packages/incidents && bunx --no-install prisma migrate deploy",

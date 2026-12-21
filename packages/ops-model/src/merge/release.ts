@@ -31,7 +31,33 @@ export const MergeReleaseSchema = z
     );
   }, "Merge requires separate worker, provider and producer items and a dedicated App");
 export type MergeRelease = z.infer<typeof MergeReleaseSchema>;
-export const MERGE_RELEASE = MergeReleaseSchema.parse({ stage: "prepared" });
+export const MERGE_RELEASE = MergeReleaseSchema.parse({
+  stage: "provisioned",
+  appId: 6_317_684,
+  appLogin: "shepherdjerred-merge[bot]",
+  authItem: "7uhnbkvtk7kexnzmci4da4uke4",
+  providerItem: "hf4nvyvuwmlqzh2pvix2jstasa",
+  producerLogins: {
+    "ci-image-pin": "long-summer-intern[bot]",
+    "data-dragon": "long-summer-intern[bot]",
+    "scout-queue-windows": "long-summer-intern[bot]",
+    "link-rot": "long-summer-intern[bot]",
+    "cooklang-release": "long-summer-intern[bot]",
+    "scout-lane-priors": "long-summer-intern[bot]",
+    "scout-champion-meta": "long-summer-intern[bot]",
+    "scout-tips": "long-summer-intern[bot]",
+  },
+  producerItems: {
+    "ci-image-pin": "vrb3yecxkfu7rrtmsyuncmxpmu",
+    "data-dragon": "pbxjlzgdng536f6zkfyrj736ke",
+    "scout-queue-windows": "5ik52hoe5vmuykibom7l6jwzwu",
+    "link-rot": "xsjnym6xjb2g64mokojjav6tc4",
+    "cooklang-release": "4awx7hvmtxw67lbhxc3jlar7vu",
+    "scout-lane-priors": "lj5mjreyxh3d665mxuuur4mm24",
+    "scout-champion-meta": "di3mbcuspy5scblpmm4p35d5dy",
+    "scout-tips": "c323t4o65npkfdgjqjrjkriyv4",
+  },
+});
 export const MERGE_WRITER_RULESET = "merge-writer";
 export const MERGE_SUBMIT_ORIGIN =
   "http://alert-dashboard-alert-dashboard-service.alert-dashboard:7341";

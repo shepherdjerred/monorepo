@@ -348,7 +348,7 @@ describe("Temporal release budgets", () => {
     const deployments = workerResources.filter(
       (resource) => resource.kind === "Deployment",
     );
-    expect(deployments.length).toBe(14);
+    expect(deployments.length).toBe(15);
     const selectors = new Map<string, string>();
     for (const deployment of deployments) {
       const spec = z

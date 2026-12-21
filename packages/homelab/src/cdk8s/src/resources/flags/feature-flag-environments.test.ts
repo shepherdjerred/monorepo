@@ -152,7 +152,7 @@ describe("First-party Flags consumer deployments", () => {
     {
       name: "Temporal",
       deployment: "temporal/prod",
-      count: 12,
+      count: 13,
       createChart: (app: App) => {
         createTemporalWorkersChart(app);
       },

@@ -96,6 +96,8 @@ test("CI mirrors minimal publication/handoff items and retains no deployment pro
       "ci-release-openai-credentials",
       "ci-chartmuseum-basic-auth",
       "ci-test-engine-credentials",
+      "merge-submit-ci-image-pin",
+      "merge-submit-cooklang-release",
     ].toSorted(),
   );
 });
