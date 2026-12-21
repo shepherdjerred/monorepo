@@ -93,6 +93,41 @@ public class TownsTestPlugin extends JavaPlugin {
     return Objects.requireNonNull(database, "database");
   }
 
+  static org.mockbukkit.mockbukkit.world.WorldMock addWorld(
+      org.mockbukkit.mockbukkit.ServerMock server, String name) {
+    var world = new TicketWorld(name);
+    server.addWorld(world);
+    return world;
+  }
+
+  private static final class TicketWorld extends org.mockbukkit.mockbukkit.world.WorldMock {
+    private record Ticket(int x, int z, org.bukkit.plugin.Plugin plugin) {}
+
+    private final java.util.Set<Ticket> tickets = new java.util.HashSet<>();
+
+    TicketWorld(String name) {
+      super(org.bukkit.Material.GRASS_BLOCK, 3);
+      setName(name);
+    }
+
+    @Override
+    public boolean addPluginChunkTicket(int x, int z, org.bukkit.plugin.Plugin owner) {
+      loadChunk(x, z);
+      return tickets.add(new Ticket(x, z, owner));
+    }
+
+    @Override
+    public boolean removePluginChunkTicket(int x, int z, org.bukkit.plugin.Plugin owner) {
+      return tickets.remove(new Ticket(x, z, owner));
+    }
+
+    @Override
+    public CompletableFuture<org.bukkit.Chunk> getChunkAtAsync(
+        int x, int z, boolean gen, boolean isUrgent) {
+      return CompletableFuture.completedFuture(getChunkAt(x, z));
+    }
+  }
+
   /** Records {@code name} as having joined, for the player directory. */
   void know(UUID id, String name) {
     known.put(name.toLowerCase(Locale.ROOT), new KnownPlayer(id, name, Instant.EPOCH));
@@ -103,7 +138,7 @@ public class TownsTestPlugin extends JavaPlugin {
     var directory = Objects.requireNonNull(TownsTestPlugin.directory, "directory");
     for (var claimable : SHIPPED_CLAIM_WORLDS) {
       if (getServer().getWorld(claimable) == null) {
-        ((org.mockbukkit.mockbukkit.ServerMock) getServer()).addSimpleWorld(claimable);
+        addWorld((org.mockbukkit.mockbukkit.ServerMock) getServer(), claimable);
       }
     }
     try {
@@ -160,6 +195,9 @@ public class TownsTestPlugin extends JavaPlugin {
         com.shepherdjerred.thestorm.core.players.VisitPass.class,
         new com.shepherdjerred.thestorm.core.players.VisitPasses());
     services.provide(SealedWorlds.class, sealed);
+    services.provide(
+        com.shepherdjerred.thestorm.core.world.ChunkTickets.class,
+        new com.shepherdjerred.thestorm.core.world.ChunkTickets(this));
     services.provide(com.shepherdjerred.thestorm.core.protection.ProtectionDenials.class, denials);
     services.provide(ExpansionSettings.class, new ExpansionSettings(2000, 10, 100, 64, 32, 16, 30));
     services.provide(

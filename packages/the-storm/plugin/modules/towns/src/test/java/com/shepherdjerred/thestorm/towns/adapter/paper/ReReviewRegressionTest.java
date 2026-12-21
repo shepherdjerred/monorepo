@@ -12,6 +12,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.entity.PlayerLeashEntityEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.junit.jupiter.api.Test;
 
@@ -68,20 +69,114 @@ final class ReReviewRegressionTest extends AegisServer {
         .isTrue();
   }
 
-  // 8: logging in on land the player may not arrive on.
+  // 8: logging in inside a town stays put; respawning at a bed inside a town redirects safely.
 
   @Test
-  void anOutsiderLoggingInInsideATownIsMovedOut() {
-    bob.teleport(new Location(world, 170, Y, Z));
+  void anOutsiderLoggingInInsideATownStaysWhereTheyLoggedOut() {
+    bob.setLocation(new Location(world, 170, Y, Z));
     bob.disconnect();
 
     bob.reconnect();
 
-    assertThat(bob.getLocation().getBlockX() >> 4).isNotIn(10, 11);
-    alice.teleport(new Location(world, 170, Y, Z));
+    assertThat(bob.isOnline()).isTrue();
+    assertThat(bob.getLocation().getBlockX()).isEqualTo(170);
+    alice.setLocation(new Location(world, 170, Y, Z));
     alice.disconnect();
     alice.reconnect();
     assertThat(alice.getLocation().getBlockX()).isEqualTo(170);
+  }
+
+  @Test
+  void anOutsiderRespawningInATownMovesToNearestLoadedWilderness() {
+    world.loadChunk(9, 10);
+    var event =
+        new PlayerRespawnEvent(
+            bob,
+            new Location(world, 170, Y, Z),
+            true,
+            false,
+            false,
+            PlayerRespawnEvent.RespawnReason.DEATH);
+
+    call(event);
+
+    assertThat(bob.isOnline()).isTrue();
+    assertThat(event.getRespawnLocation().getBlockX() >> 4).isEqualTo(9);
+    assertThat(event.getRespawnLocation().getBlockZ() >> 4).isEqualTo(10);
+  }
+
+  @Test
+  void anOutsiderRespawningInATownFallsBackToLoadedWorldSpawnWithoutKicking() {
+    var spawn = world.getSpawnLocation();
+    var spawnChunkX = spawn.getBlockX() >> 4;
+    var spawnChunkZ = spawn.getBlockZ() >> 4;
+    for (var chunk : world.getLoadedChunks()) {
+      if (chunk.getX() != spawnChunkX || chunk.getZ() != spawnChunkZ) {
+        world.unloadChunk(chunk.getX(), chunk.getZ());
+      }
+    }
+
+    var event =
+        new PlayerRespawnEvent(
+            bob,
+            new Location(world, 170, Y, Z),
+            true,
+            false,
+            false,
+            PlayerRespawnEvent.RespawnReason.DEATH);
+
+    call(event);
+
+    assertThat(bob.isOnline()).isTrue();
+    assertThat(event.getRespawnLocation().getWorld()).isEqualTo(world);
+    assertThat(event.getRespawnLocation().getBlockX()).isEqualTo(spawn.getBlockX());
+    assertThat(event.getRespawnLocation().getBlockZ()).isEqualTo(spawn.getBlockZ());
+  }
+
+  @Test
+  void anOutsiderRespawningInASecondaryWorldWithUnsafeSpawnFallsBackToPrimarySpawn()
+      throws InterruptedException {
+    var frontier = server.getWorld("frontier");
+    assertThat(frontier).isNotNull();
+    var charlie = server.addPlayer("Charlie");
+    plugin.know(charlie.getUniqueId(), "Charlie");
+    charlie.addAttachment(
+        plugin, com.shepherdjerred.thestorm.tracks.app.Track.GOVERNOR.permission(1), true);
+    assertThat(server.dispatchCommand(charlie, "town create Outpost")).isTrue();
+    awaitLine(charlie, "Founded Outpost");
+    charlie.teleport(new Location(frontier, 4094, Y, 4846));
+    assertThat(server.dispatchCommand(charlie, "claim")).isTrue();
+    awaitLine(charlie, "Claimed chunk 255, 302 for Outpost.");
+
+    var frontierSpawn = frontier.getSpawnLocation();
+    for (var y = frontier.getMinHeight(); y < frontier.getMaxHeight(); y++) {
+      var block = frontier.getBlockAt(frontierSpawn.getBlockX(), y, frontierSpawn.getBlockZ());
+      block.setType(y <= 62 ? Material.WATER : Material.AIR);
+    }
+    var frontierSpawnChunkX = frontierSpawn.getBlockX() >> 4;
+    var frontierSpawnChunkZ = frontierSpawn.getBlockZ() >> 4;
+    for (var chunk : frontier.getLoadedChunks()) {
+      if (chunk.getX() != frontierSpawnChunkX || chunk.getZ() != frontierSpawnChunkZ) {
+        frontier.unloadChunk(chunk.getX(), chunk.getZ());
+      }
+    }
+    var primarySpawn = world.getSpawnLocation();
+
+    var event =
+        new PlayerRespawnEvent(
+            bob,
+            new Location(frontier, 4094, Y, 4846),
+            true,
+            false,
+            false,
+            PlayerRespawnEvent.RespawnReason.DEATH);
+
+    call(event);
+
+    assertThat(bob.isOnline()).isTrue();
+    assertThat(event.getRespawnLocation().getWorld()).isEqualTo(world);
+    assertThat(event.getRespawnLocation().getBlockX()).isEqualTo(primarySpawn.getBlockX());
+    assertThat(event.getRespawnLocation().getBlockZ()).isEqualTo(primarySpawn.getBlockZ());
   }
 
   // 9: swings that would do nothing are stopped before they land.

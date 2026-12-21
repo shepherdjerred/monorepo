@@ -222,9 +222,6 @@ denial:
   friend_owner_town: "{visitor} can't {verb} in your town. Invite them with /town invite {visitor}."
   friend_verb_teleport: "teleport"
   wither_near_foreign: "You can't build a wither within {radius} chunks of land that isn't yours."
-  arrival_moved: "You may not stay where you logged out, so you were moved."
-  arrival_kick_move_failed: "Could not move you out of protected land."
-  arrival_kick_no_location: "No loaded, permitted arrival location is available."
   arrival_kick_no_respawn: "No loaded, permitted respawn location is available."
   spawn_arrival_region: "{world} arrival"
 
