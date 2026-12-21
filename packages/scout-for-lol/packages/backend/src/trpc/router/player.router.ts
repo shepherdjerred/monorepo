@@ -35,6 +35,10 @@ import {
   suggestTeammates,
 } from "#src/lib/teammates/suggest.ts";
 import {
+  ExpandSocialGraphInputSchema,
+  expandSocialGraph,
+} from "#src/lib/teammates/social-graph.ts";
+import {
   LinkDiscordInput,
   MergePlayersInput,
   RenamePlayerInput,
@@ -79,6 +83,13 @@ export const playerRouter = router({
   suggestTeammates: guildProcedure("subscriptions", "create")
     .input(SuggestTeammatesInputSchema)
     .query(async ({ input }) => suggestTeammates(input)),
+
+  // Multi-hop iterative social graph discovery for Automatic Setup. Uses a
+  // mutation because `seenMatchIds` grows across hops and stays in the JSON
+  // body rather than URL query params. Gated on subscriptions:create.
+  expandSocialGraph: guildMutationProcedure("subscriptions", "create")
+    .input(ExpandSocialGraphInputSchema)
+    .mutation(async ({ input }) => expandSocialGraph(input)),
 
   getCurrentLinkedPlayer: guildProcedure("players", "read")
     .input(GuildIdInput)

@@ -152,7 +152,7 @@ export function TeammateSuggestions(props: {
                     channelId: props.channelId,
                     region: suggestion.region,
                     riotId: suggestion.riotId,
-                    alias: suggestion.riotId,
+                    alias: suggestion.gameName,
                     discordUserId: "",
                     filters: null,
                   });

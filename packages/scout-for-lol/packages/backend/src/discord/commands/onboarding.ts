@@ -1,9 +1,17 @@
-import { MessageFlags, SlashCommandBuilder } from "discord.js";
+import {
+  MessageFlags,
+  SlashCommandBuilder,
+  type Interaction,
+} from "discord.js";
 import { getDashboardUrl, getDocsUrl } from "#src/discord/commands/links.ts";
 import { buildDiscordInstallUrl } from "#src/lib/discord/install-url.ts";
+import { buildWelcomeComponents } from "#src/discord/setup/setup-ui.ts";
 import type { CommandReply } from "#src/discord/commands/define-command.ts";
 
 type ReplyInteraction = { reply: CommandReply };
+type SetupInteraction = ReplyInteraction & {
+  guildId?: Interaction["guildId"];
+};
 type StatusInteraction = ReplyInteraction & {
   client: { ws: { ping: number } };
   guild: { name: string } | null;
@@ -26,10 +34,11 @@ export const docsCommand = new SlashCommandBuilder()
   .setDescription("Open Scout's documentation");
 
 export async function executeSetup(
-  interaction: ReplyInteraction,
+  interaction: SetupInteraction,
 ): Promise<void> {
   await interaction.reply({
-    content: `Open the Scout dashboard to sign in, add Scout to a server, and configure everything in one place:\n${getDashboardUrl()}\n\nYou can try /track for a quick single-channel setup. Use the dashboard for additional channels, filters, queues, competitions, reports, and permissions.`,
+    content: `Choose **⚡ Automatic Setup** to scan your last 50 games and discover your squad automatically, **🛠️ Manual Setup** to add one player now, or open the web dashboard:\n${getDashboardUrl()}\n\nYou can also use \`/track\` anytime for a quick single-channel setup.`,
+    components: buildWelcomeComponents(interaction.guildId),
     flags: MessageFlags.Ephemeral,
   });
 }

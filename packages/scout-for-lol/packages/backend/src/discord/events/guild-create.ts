@@ -28,6 +28,7 @@ import {
   preserveAttributedReplacement,
   type GuildInstallIdentity,
 } from "#src/discord/events/guild-install-transition.ts";
+import { buildWelcomeComponents } from "#src/discord/setup/setup-ui.ts";
 
 const logger = createLogger("guild-create");
 
@@ -78,7 +79,10 @@ export function isUniqueConstraintError(error: unknown): boolean {
 
 type WelcomeChannel = {
   name: string;
-  send: (options: { content: string }) => Promise<unknown>;
+  send: (options: {
+    content: string;
+    components?: ReturnType<typeof buildWelcomeComponents>;
+  }) => Promise<unknown>;
 };
 
 async function claimReplacement(params: {
@@ -520,7 +524,10 @@ You can also try \`/track\` for a simple one-channel setup, or use \`/help\` to 
 
 Need help or want to report a bug? Use \`/help\` or DM Scout directly. Your message goes to the Scout team's private support inbox.`);
 
-    await channel.send({ content: welcomeMessage });
+    await channel.send({
+      content: welcomeMessage,
+      components: buildWelcomeComponents(guild.id),
+    });
     logger.info(
       `[Guild Create] Welcome message sent to ${guild.name} in #${channel.name}`,
     );

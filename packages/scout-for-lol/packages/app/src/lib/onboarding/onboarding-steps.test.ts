@@ -1,24 +1,29 @@
-import {
-  DiscordGuildIdSchema,
-  type DiscordGuildId,
-  type OnboardingStepKind,
-} from "@scout-for-lol/data";
+import { DiscordGuildIdSchema, type DiscordGuildId } from "@scout-for-lol/data";
 import { describe, expect, test } from "vitest";
 import {
   initialOnboardingState,
   onboardingReducer,
   progressStep,
+  toTelemetryStep,
   type OnboardingState,
+  type WizardStepKind,
 } from "#src/lib/onboarding/onboarding-steps.ts";
 
 function state(
-  step: OnboardingStepKind,
+  step: WizardStepKind,
   selectedGuildId: DiscordGuildId | null = DiscordGuildIdSchema.parse(
     "100000000000000001",
   ),
-  conceptsBack: OnboardingStepKind = "install",
+  conceptsBack: WizardStepKind = "install",
+  doneBack: "auto-graph" | "subscribe-more" = "subscribe-more",
 ): OnboardingState {
-  return { step, selectedGuildId, selectedExampleId: null, conceptsBack };
+  return {
+    step,
+    selectedGuildId,
+    selectedExampleId: null,
+    conceptsBack,
+    doneBack,
+  };
 }
 
 describe("onboardingReducer", () => {
@@ -28,78 +33,94 @@ describe("onboardingReducer", () => {
       selectedGuildId: null,
       selectedExampleId: null,
       conceptsBack: "install",
+      doneBack: "auto-graph",
     });
   });
 
-  test("select-guild from install sets the guild and jumps to concepts", () => {
+  test("select-guild from install sets the guild and jumps to choose-mode", () => {
     const next = onboardingReducer(initialOnboardingState, {
       type: "select-guild",
       guildId: DiscordGuildIdSchema.parse("811701039680242114"),
     });
     expect(next).toEqual({
-      step: "concepts",
+      step: "choose-mode",
       selectedGuildId: "811701039680242114",
       selectedExampleId: null,
-      // Single-guild path skips pick-guild, so concepts backs to install.
       conceptsBack: "install",
+      doneBack: "auto-graph",
     });
   });
 
-  test("multi-guild: back from concepts returns to pick-guild", () => {
+  test("multi-guild: back from choose-mode returns to pick-guild", () => {
     const picking = onboardingReducer(initialOnboardingState, {
       type: "goto",
       step: "pick-guild",
     });
     expect(picking.step).toBe("pick-guild");
-    const concepts = onboardingReducer(picking, {
+    const choosing = onboardingReducer(picking, {
       type: "select-guild",
       guildId: DiscordGuildIdSchema.parse("810138427507845904"),
     });
-    expect(concepts.step).toBe("concepts");
-    expect(concepts.conceptsBack).toBe("pick-guild");
-    const back = onboardingReducer(concepts, { type: "back" });
+    expect(choosing.step).toBe("choose-mode");
+    expect(choosing.conceptsBack).toBe("pick-guild");
+    const back = onboardingReducer(choosing, { type: "back" });
     expect(back.step).toBe("pick-guild");
   });
 
-  test("single-guild: back from concepts returns to install", () => {
-    const concepts = onboardingReducer(initialOnboardingState, {
+  test("single-guild: back from choose-mode returns to install", () => {
+    const choosing = onboardingReducer(initialOnboardingState, {
       type: "select-guild",
       guildId: DiscordGuildIdSchema.parse("810133610910723013"),
     });
-    expect(concepts.step).toBe("concepts");
-    const back = onboardingReducer(concepts, { type: "back" });
+    expect(choosing.step).toBe("choose-mode");
+    const back = onboardingReducer(choosing, { type: "back" });
     expect(back.step).toBe("install");
   });
 
-  test("goto pick-guild then back returns to install", () => {
-    const picking = onboardingReducer(initialOnboardingState, {
-      type: "goto",
-      step: "pick-guild",
+  test("choose-mode auto enters auto-graph -> done and backs cleanly", () => {
+    const modeStep = state("choose-mode");
+    const autoStep = onboardingReducer(modeStep, {
+      type: "choose-mode",
+      mode: "auto",
     });
-    expect(picking.step).toBe("pick-guild");
-    const back = onboardingReducer(picking, { type: "back" });
-    expect(back.step).toBe("install");
+    expect(autoStep.step).toBe("auto-graph");
+    expect(autoStep.doneBack).toBe("auto-graph");
+
+    const done = onboardingReducer(autoStep, { type: "next" });
+    expect(done.step).toBe("done");
+
+    const backFromDone = onboardingReducer(done, { type: "back" });
+    expect(backFromDone.step).toBe("auto-graph");
+
+    const backFromAuto = onboardingReducer(backFromDone, { type: "back" });
+    expect(backFromAuto.step).toBe("choose-mode");
   });
 
-  test("linear next chain advances concepts → done", () => {
-    const a = onboardingReducer(state("concepts"), { type: "next" });
-    expect(a.step).toBe("subscribe-self");
-    const b = onboardingReducer(a, { type: "next" });
-    expect(b.step).toBe("subscribe-more");
-    const c = onboardingReducer(b, { type: "next" });
-    expect(c.step).toBe("done");
+  test("choose-mode manual enters subscribe-self -> subscribe-more -> done", () => {
+    const modeStep = state("choose-mode");
+    const selfStep = onboardingReducer(modeStep, {
+      type: "choose-mode",
+      mode: "manual",
+    });
+    expect(selfStep.step).toBe("subscribe-self");
+    expect(selfStep.doneBack).toBe("subscribe-more");
+
+    const moreStep = onboardingReducer(selfStep, { type: "next" });
+    expect(moreStep.step).toBe("subscribe-more");
+
+    const done = onboardingReducer(moreStep, { type: "next" });
+    expect(done.step).toBe("done");
+
     // done has no forward step
-    const d = onboardingReducer(c, { type: "next" });
-    expect(d.step).toBe("done");
-    // guild id is preserved across the chain
-    expect(d.selectedGuildId).toBe("100000000000000001");
+    expect(onboardingReducer(done, { type: "next" }).step).toBe("done");
+    expect(done.selectedGuildId).toBe("100000000000000001");
   });
 
-  test("back chain walks done → concepts", () => {
-    const steps: OnboardingStepKind[] = [
+  test("back chain walks manual done -> choose-mode -> install", () => {
+    const steps: WizardStepKind[] = [
       "subscribe-more",
       "subscribe-self",
-      "concepts",
+      "choose-mode",
       "install",
     ];
     let current: OnboardingState = state("done");
@@ -141,7 +162,7 @@ describe("onboardingReducer", () => {
     ).toBe("choose-extra");
   });
 
-  test("done → choose-extra via goto, back returns to done", () => {
+  test("done -> choose-extra via goto, back returns to done", () => {
     const choose = onboardingReducer(state("done"), {
       type: "goto",
       step: "choose-extra",
@@ -151,16 +172,24 @@ describe("onboardingReducer", () => {
   });
 });
 
-describe("progressStep", () => {
+describe("progressStep and toTelemetryStep", () => {
   test("maps each step into 5 slots", () => {
     expect(progressStep("install")).toBe(1);
     expect(progressStep("pick-guild")).toBe(1);
+    expect(progressStep("choose-mode")).toBe(2);
     expect(progressStep("concepts")).toBe(2);
+    expect(progressStep("auto-graph")).toBe(3);
     expect(progressStep("subscribe-self")).toBe(3);
     expect(progressStep("subscribe-more")).toBe(4);
     expect(progressStep("done")).toBe(5);
     expect(progressStep("choose-extra")).toBe(5);
     expect(progressStep("build-report")).toBe(5);
     expect(progressStep("build-competition")).toBe(5);
+  });
+
+  test("maps local wizard steps to valid telemetry enum values", () => {
+    expect(toTelemetryStep("choose-mode")).toBe("concepts");
+    expect(toTelemetryStep("auto-graph")).toBe("subscribe-self");
+    expect(toTelemetryStep("done")).toBe("done");
   });
 });

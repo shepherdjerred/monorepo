@@ -25,6 +25,7 @@ import {
 } from "#src/discord/scout/publish.ts";
 import { createLogger } from "#src/logger.ts";
 import { discordComponentsTotal } from "#src/metrics/index.ts";
+import { handleSetupInteraction } from "#src/discord/setup/interactive-setup.ts";
 import { handleSupportInteraction } from "#src/support/discord.ts";
 import { MessageFlags, type Client, type Interaction } from "discord.js";
 
@@ -62,6 +63,7 @@ async function routeInteractionSafely(interaction: Interaction): Promise<void> {
 
 async function routeInteraction(interaction: Interaction): Promise<void> {
   if (await handleSupportInteraction(interaction)) return;
+  if (await handleSetupInteraction(interaction)) return;
   if (interaction.isButton()) {
     // discord.js's ButtonInteraction structurally satisfies the router's
     // parameter type, so this passes the live object with no cast.

@@ -3,8 +3,8 @@ import {
   progressLabel,
   progressStep,
   TOTAL_PROGRESS_STEPS,
+  type WizardStepKind,
 } from "#src/lib/onboarding/onboarding-steps.ts";
-import type { OnboardingStepKind } from "@scout-for-lol/data";
 
 /**
  * Shared frame for every wizard step: a progress bar, a "Skip setup"
@@ -12,7 +12,7 @@ import type { OnboardingStepKind } from "@scout-for-lol/data";
  * body + action buttons as children.
  */
 export function OnboardingShell(props: {
-  step: OnboardingStepKind;
+  step: WizardStepKind;
   title: string;
   description?: string;
   onSkip?: () => void;

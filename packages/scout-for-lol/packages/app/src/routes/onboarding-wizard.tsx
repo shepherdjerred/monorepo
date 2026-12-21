@@ -23,12 +23,15 @@ import { Button } from "@scout-for-lol/design-system/components/button";
 import {
   initialOnboardingState,
   onboardingReducer,
+  toTelemetryStep,
   type OnboardingState,
 } from "#src/lib/onboarding/onboarding-steps.ts";
 import { markOnboardingComplete } from "#src/lib/onboarding/onboarding-storage.ts";
 import { OnboardingInstallStep } from "#src/components/onboarding/onboarding-install-step.tsx";
 import { OnboardingPickGuildStep } from "#src/components/onboarding/onboarding-pick-guild-step.tsx";
 import { OnboardingConceptsStep } from "#src/components/onboarding/onboarding-concepts-step.tsx";
+import { OnboardingModeStep } from "#src/components/onboarding/onboarding-mode-step.tsx";
+import { OnboardingAutoGraphStep } from "#src/components/onboarding/onboarding-auto-graph-step.tsx";
 import {
   OnboardingSubscribeStep,
   type OnboardingSelfSubscription,
@@ -44,7 +47,7 @@ export function OnboardingWizard() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   // Arriving from the post-install /installed page (?guild=…) skips the
-  // install + pick-guild steps and lands on concepts (step 2).
+  // install + pick-guild steps and lands on choose-mode (step 2).
   const [state, dispatch] = useReducer(
     onboardingReducer,
     DiscordGuildIdSchema.safeParse(searchParams.get("guild")).data ?? null,
@@ -52,12 +55,13 @@ export function OnboardingWizard() {
       guild === null
         ? initialOnboardingState
         : {
-            step: "concepts",
+            step: "choose-mode",
             selectedGuildId: guild,
             selectedExampleId: null,
             // Deep-linked in from /installed — no pick-guild step was shown,
-            // so back from concepts goes to install.
+            // so back from choose-mode goes to install.
             conceptsBack: "install",
+            doneBack: "auto-graph",
           },
   );
   const guildId = state.selectedGuildId;
@@ -65,12 +69,12 @@ export function OnboardingWizard() {
   const reachedDone = useRef(false);
 
   // Funnel: record each onboarding step as it is reached (fires on the initial
-  // step and every transition). `step` is a bounded enum — low cardinality.
+  // step and every transition). `step` is mapped to the bounded telemetry enum.
   useEffect(() => {
     if (state.step === "done") {
       reachedDone.current = true;
     }
-    reportOnboardingStep(state.step);
+    reportOnboardingStep(toTelemetryStep(state.step));
   }, [state.step]);
 
   const meQuery = useQuery(
@@ -131,6 +135,18 @@ export function OnboardingWizard() {
     finish("completed");
   }
 
+  function invalidateSubscriptions(): void {
+    void queryClient.invalidateQueries({
+      queryKey: trpc.subscription.list.pathKey(),
+    });
+  }
+  function advanceNext(): void {
+    dispatch({ type: "next" });
+  }
+  function stepBack(): void {
+    dispatch({ type: "back" });
+  }
+
   function requireGuild(
     render: (gid: DiscordGuildId) => ReactElement,
   ): ReactElement {
@@ -185,6 +201,37 @@ export function OnboardingWizard() {
         onSkip={skip}
       />
     ))
+    .with("choose-mode", () => (
+      <OnboardingModeStep
+        onSelectMode={(mode) => {
+          dispatch({ type: "choose-mode", mode });
+        }}
+        onBack={() => {
+          dispatch({ type: "back" });
+        }}
+        onSkip={skip}
+      />
+    ))
+    .with("auto-graph", () =>
+      requireGuild((gid) => (
+        <OnboardingAutoGraphStep
+          guildId={gid}
+          channels={channels}
+          discordId={meQuery.data?.user?.discordId ?? ""}
+          existingSubs={subs.map((s) => ({
+            alias: s.player.alias,
+            accounts: s.player.accounts.map((a) => ({
+              puuid: a.puuid,
+              region: a.region,
+            })),
+          }))}
+          onAdded={invalidateSubscriptions}
+          onContinue={advanceNext}
+          onBack={stepBack}
+          onSkip={skip}
+        />
+      )),
+    )
     .with("concepts", () => (
       <OnboardingConceptsStep
         onNext={() => {
@@ -216,17 +263,9 @@ export function OnboardingWizard() {
           }
           self={isSelf ? null : self}
           {...(isSelf ? { onSelfAdded: setSelf } : {})}
-          onAdded={() => {
-            void queryClient.invalidateQueries({
-              queryKey: trpc.subscription.list.pathKey(),
-            });
-          }}
-          onContinue={() => {
-            dispatch({ type: "next" });
-          }}
-          onBack={() => {
-            dispatch({ type: "back" });
-          }}
+          onAdded={invalidateSubscriptions}
+          onContinue={advanceNext}
+          onBack={stepBack}
           onSkip={skip}
         />
       ));
