@@ -48,32 +48,27 @@ export async function createMigratedHubTestDatabase(): Promise<{
   readonly databaseUrl: string;
   readonly drop: () => Promise<void>;
 }> {
-  const shared = ensureSharedPostgres();
+  const { superUrl } = ensureSharedPostgres();
   const dbName = `hub_test_${crypto.randomUUID().replaceAll("-", "")}`;
-  const url = databaseUrlFromAdmin(shared.superUrl, dbName);
-  const drop = async (): Promise<void> => {
-    await psqlMaintenanceCommandsAsync(
-      [`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`],
-      { adminUrl: shared.superUrl },
-    );
+  const runAdmin = async (sql: readonly string[]): Promise<void> => {
+    await psqlMaintenanceCommandsAsync(sql, { adminUrl: superUrl });
   };
+  const drop = (): Promise<void> =>
+    runAdmin([`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`]);
 
-  await psqlMaintenanceCommandsAsync(
-    [
-      `CREATE DATABASE "${dbName}"`,
-      ownerCommentSql(dbName, currentDatabaseOwner()),
-    ],
-    { adminUrl: shared.superUrl },
-  );
+  await runAdmin([
+    `CREATE DATABASE "${dbName}"`,
+    ownerCommentSql(dbName, currentDatabaseOwner()),
+  ]);
 
+  const databaseUrl = databaseUrlFromAdmin(superUrl, dbName);
   try {
-    await deployHubSchema(url);
+    await deployHubSchema(databaseUrl);
   } catch (error) {
     await drop();
     throw error;
   }
-
-  return { databaseUrl: url, drop };
+  return { databaseUrl, drop };
 }
 
 type FixtureHandles = {

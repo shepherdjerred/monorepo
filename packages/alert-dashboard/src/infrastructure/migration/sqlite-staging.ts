@@ -81,15 +81,12 @@ export async function stageAndOpenSqlite(
   const baseName = path.basename(sourcePath);
   const stagedPath = path.join(stageDir, baseName);
   try {
-    await copyFile(sourcePath, stagedPath);
-    await chmod(stagedPath, 0o600);
-    for (const suffix of ["-wal", "-shm"] as const) {
-      const sibling = `${sourcePath}${suffix}`;
-      if (await Bun.file(sibling).exists()) {
-        const dest = `${stagedPath}${suffix}`;
-        await copyFile(sibling, dest);
-        await chmod(dest, 0o600);
-      }
+    for (const suffix of ["", "-wal", "-shm"] as const) {
+      const src = `${sourcePath}${suffix}`;
+      if (suffix !== "" && !(await Bun.file(src).exists())) continue;
+      const dst = `${stagedPath}${suffix}`;
+      await copyFile(src, dst);
+      await chmod(dst, 0o600);
     }
     if (await Bun.file(`${stagedPath}-wal`).exists()) {
       const recovery = new Database(stagedPath);
