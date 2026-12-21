@@ -102,8 +102,10 @@ export class GithubStack extends HomelabStack {
       requiredCiStatusContext.stringValue,
       release.stage === "active",
     );
-    if (release.stage === "active")
+    if (release.stage === "active") {
       this.addWriterRuleset(monorepo, release.appId);
+      this.addMergeTrainRefsRuleset(monorepo, release.appId);
+    }
     this.addWebhooks(monorepo);
   }
 
@@ -197,6 +199,39 @@ export class GithubStack extends HomelabStack {
           bypassMode: "pull_request",
         },
         adminRecovery,
+      ],
+    });
+  }
+
+  /** Restrict creation, update, and deletion of merge-train refs exclusively
+   * to the configured Merge App and repository admin recovery. */
+  private addMergeTrainRefsRuleset(monorepo: Repository, appId: number): void {
+    new RepositoryRuleset(this, "monorepo_merge_train_refs", {
+      name: "merge-train-refs",
+      repository: monorepo.name,
+      target: "branch",
+      enforcement: "active",
+      conditions: {
+        refName: {
+          include: [
+            "refs/heads/merge-train/*",
+            "refs/heads/merge-train-staging/*",
+          ],
+          exclude: [],
+        },
+      },
+      rules: { creation: true, update: true, deletion: true },
+      bypassActors: [
+        {
+          actorId: appId,
+          actorType: "Integration",
+          bypassMode: "always",
+        },
+        {
+          actorId: 5,
+          actorType: "RepositoryRole",
+          bypassMode: "always",
+        },
       ],
     });
   }

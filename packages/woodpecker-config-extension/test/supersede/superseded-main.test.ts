@@ -57,6 +57,7 @@ type MockPipeline = {
   readonly branch: string;
   readonly event: string;
   readonly status: string;
+  readonly created?: number;
   readonly workflows: readonly MockWorkflow[];
 };
 
@@ -64,6 +65,7 @@ function makeMainPipeline(
   number: number,
   status: string,
   workflows: readonly MockWorkflow[] = [{ name: "verify", state: status }],
+  created?: number,
 ): MockPipeline {
   return {
     number,
@@ -72,6 +74,7 @@ function makeMainPipeline(
     branch: "main",
     event: "push",
     status,
+    ...(created === undefined ? {} : { created }),
     workflows,
   };
 }
@@ -134,7 +137,11 @@ function createSupersedeHarness(options: {
     canceledCalls,
     compareCalls,
     logs,
-    run: (currentNumber: number, currentCommit = sha(currentNumber)) =>
+    run: (
+      currentNumber: number,
+      currentCommit = sha(currentNumber),
+      currentCreated?: number,
+    ) =>
       cancelSupersededMain({
         repoId: 1,
         defaultBranch: "main",
@@ -143,6 +150,7 @@ function createSupersedeHarness(options: {
           commit: currentCommit,
           branch: "main",
           event: "push",
+          ...(currentCreated === undefined ? {} : { created: currentCreated }),
         },
         woodpecker: {
           baseUrl: "https://woodpecker.example.com",
@@ -330,6 +338,132 @@ describe("pre-publication push main supersession", () => {
   });
 });
 
+describe("rapid merge-train burst supersession", () => {
+  test("cancels pre-publication oldestRunning within 120s rapid merge-train burst", async () => {
+    const baseCreated = 1_790_000_000;
+    const pipelines = [
+      makeMainPipeline(
+        201,
+        "running",
+        [
+          { name: "verify", state: "running", started: baseCreated + 2 },
+          { name: "images", state: "pending", started: 0 },
+        ],
+        baseCreated,
+      ),
+      makeMainPipeline(
+        202,
+        "running",
+        [
+          { name: "verify", state: "running", started: baseCreated + 22 },
+          { name: "images", state: "pending", started: 0 },
+        ],
+        baseCreated + 20,
+      ),
+      makeMainPipeline(
+        203,
+        "pending",
+        [{ name: "verify", state: "pending", started: 0 }],
+        baseCreated + 40,
+      ),
+    ];
+
+    const harness = createSupersedeHarness({ pipelines });
+    const result = await harness.run(204, sha(204), baseCreated + 60);
+
+    expect(result).toEqual({
+      component: "superseded-main",
+      currentPipeline: 204,
+      canceledPipelines: [201, 202, 203],
+      keptPipelines: [],
+    });
+    expect(harness.canceledCalls).toEqual([201, 202, 203]);
+
+    // Boundary check: exactly 120s age is still within the rapid burst window.
+    const first = pipelines[0];
+    if (first === undefined) throw new Error("expected first pipeline");
+    const boundary = createSupersedeHarness({ pipelines: [first] });
+    const boundaryResult = await boundary.run(205, sha(205), baseCreated + 120);
+    expect(boundaryResult.canceledPipelines).toEqual([201]);
+    expect(boundaryResult.keptPipelines).toEqual([]);
+  });
+
+  test("still protects >120s-old running pipelines, publishing pipelines, and non-ahead bursts", async () => {
+    const baseCreated = 1_790_000_000;
+
+    // 121s old running pipeline is protected as oldest-running.
+    const aged = createSupersedeHarness({
+      pipelines: [
+        makeMainPipeline(
+          301,
+          "running",
+          [
+            { name: "verify", state: "running", started: baseCreated + 2 },
+            { name: "images", state: "pending", started: 0 },
+          ],
+          baseCreated,
+        ),
+        makeMainPipeline(
+          302,
+          "running",
+          [
+            { name: "verify", state: "running", started: baseCreated + 100 },
+            { name: "images", state: "pending", started: 0 },
+          ],
+          baseCreated + 100,
+        ),
+      ],
+    });
+    const agedResult = await aged.run(303, sha(303), baseCreated + 121);
+    expect(agedResult.keptPipelines).toEqual([
+      { number: 301, reason: "oldest-running" },
+    ]);
+    expect(agedResult.canceledPipelines).toEqual([302]);
+
+    // Publishing pipeline within 120s is still never canceled.
+    const publishing = createSupersedeHarness({
+      pipelines: [
+        makeMainPipeline(
+          310,
+          "running",
+          [
+            { name: "verify", state: "success", started: baseCreated + 2 },
+            { name: "images", state: "running", started: baseCreated + 30 },
+          ],
+          baseCreated,
+        ),
+      ],
+    });
+    const publishingResult = await publishing.run(
+      311,
+      sha(311),
+      baseCreated + 45,
+    );
+    expect(publishingResult.keptPipelines).toEqual([
+      { number: 310, reason: "publishing" },
+    ]);
+    expect(publishingResult.canceledPipelines).toEqual([]);
+
+    // Rapid burst still requires current to be strictly ahead of oldestRunning.
+    const notAhead = createSupersedeHarness({
+      pipelines: [
+        makeMainPipeline(
+          320,
+          "running",
+          [{ name: "verify", state: "running", started: baseCreated + 2 }],
+          baseCreated,
+        ),
+      ],
+      compareStatus: () => "behind",
+    });
+    const notAheadResult = await notAhead.run(321, sha(321), baseCreated + 20);
+    expect(notAheadResult.keptPipelines).toEqual([
+      { number: 320, reason: "not-ahead" },
+    ]);
+    expect(notAheadResult.canceledPipelines).toEqual([]);
+  });
+});
+
 describe("supersedeMainConfig fail-safe behavior", () => {
   test("flag false and unavailable flag snapshots fail safe without canceling", async () => {
     flagGetter.mockResolvedValue({ value: true });
@@ -367,6 +501,7 @@ describe("supersedeMainConfig fail-safe behavior", () => {
       defaultBranch: "main",
       pipeline: {
         number: 10,
+        created: 0,
         commit: sha(10),
         branch: "main",
         event: "push",

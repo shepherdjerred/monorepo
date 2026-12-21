@@ -227,7 +227,7 @@ export function completionStep(
   selected: readonly CiStep[],
   image: string,
   workingDirectory: "/workspace" | "/app" = "/workspace",
-  event: "pull_request" | "pull_request_metadata" = "pull_request",
+  event: "pull_request" | "pull_request_metadata" | "push" = "pull_request",
 ): CiStep {
   const blocking = selected.filter((step) => step.allowFailure !== true);
   if (blocking.length === 0) {

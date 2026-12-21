@@ -1,5 +1,3 @@
-import { createHash, generateKeyPairSync } from "node:crypto";
-import { createSigner, httpbis } from "http-message-signatures";
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { parse } from "yaml";
@@ -13,18 +11,16 @@ import {
 } from "#src/performance-config.ts";
 import fixture from "./fixtures/woodpecker-v3.18.1-config-request.json" with { type: "json" };
 import { TEST_IMAGES } from "./identity.ts";
+import {
+  ConfigResponseSchema,
+  createSignedConfigRequest,
+  createTestSigningKeyPair,
+  TEST_CATALOG_JSON,
+} from "./signed-request.ts";
 
 const BOT = "justin-principal-engineer[bot]";
-const { publicKey, privateKey } = generateKeyPairSync("ed25519");
-const catalog = JSON.stringify({
-  entries: Object.entries(TEST_IMAGES.catalog).map(([name, reference]) => ({
-    name,
-    value: reference.slice(name.length + 1),
-  })),
-});
-const ConfigResponseSchema = z.object({
-  configs: z.array(z.object({ name: z.string(), data: z.string() })),
-});
+const { publicKey, privateKey } = createTestSigningKeyPair();
+const catalog = TEST_CATALOG_JSON;
 
 /** Default-branch manual lanes and performance flags a harness may enable. */
 type HarnessLanes = {
@@ -98,41 +94,16 @@ async function request(
   overrides: Record<string, unknown> = {},
   repoId = fixture.repo.id,
 ) {
-  const body = JSON.stringify({
-    ...fixture,
-    repo: { ...fixture.repo, id: repoId },
-    pipeline: {
-      ...fixture.pipeline,
+  return createSignedConfigRequest(
+    privateKey,
+    {
       author: BOT,
       sender: BOT,
       changed_files: ["packages/toolkit/src/handlers/pr.ts"],
       ...overrides,
     },
-  });
-  const signed = await httpbis.signMessage(
-    {
-      key: createSigner(privateKey, "ed25519", "test-key"),
-      fields: ["@request-target", "content-digest"],
-    },
-    {
-      method: "POST",
-      url: "http://localhost/ciconfig",
-      headers: {
-        "content-type": "application/json",
-        "content-digest": `sha-256=:${createHash("sha256").update(body).digest("base64")}:`,
-      },
-    },
+    repoId,
   );
-  return new Request(signed.url, {
-    method: signed.method,
-    headers: Object.fromEntries(
-      Object.entries(signed.headers).map(([name, value]) => [
-        name,
-        Array.isArray(value) ? value.join(", ") : value,
-      ]),
-    ),
-    body,
-  });
 }
 
 describe("registered top PR", () => {

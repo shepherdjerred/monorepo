@@ -20,6 +20,8 @@ export const PipelineSchema = z.looseObject({
   refspec: z.string().default(""),
   /** Woodpecker's pipeline number, also the boundary for superseding older PRs. */
   number: z.number().int().nonnegative().default(0),
+  /** Unix epoch seconds when Woodpecker created this pipeline record. */
+  created: z.number().int().nonnegative().default(0),
   /** Native review fields are parsed for contract visibility, never trusted. */
   reviewed: z.number().int().nonnegative().default(0),
   reviewed_by: z.string().default(""),

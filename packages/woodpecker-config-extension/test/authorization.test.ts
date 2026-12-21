@@ -260,3 +260,52 @@ describe("pipeline authorization", () => {
     }
   });
 });
+
+describe("merge-train pipeline authorization", () => {
+  test("admits merge-train and staging pushes only for the configured Merge App", () => {
+    const active = fixtureMergeRelease();
+    const { appLogin } = active;
+    const train = pipeline({
+      event: "push",
+      branch: "merge-train/MT-42-a1",
+      ref: "refs/heads/merge-train/MT-42-a1",
+      sender: appLogin,
+      author: appLogin,
+    });
+    expect(authorizePipeline(train, { stage: "prepared" }).allowed).toBe(false);
+    expect(authorizePipeline(train, active)).toEqual({
+      allowed: true,
+      actorClass: "owner-controlled",
+    });
+    for (const override of [
+      { author: "shepherdjerred", sender: "shepherdjerred" },
+      { author: "derrej", sender: "derrej" },
+      { author: "mallory", sender: "mallory" },
+      { author: "shepherdjerred", sender: appLogin },
+      { event: "manual", sender: "" },
+      { event: "pull_request" },
+      { ref: "refs/heads/main" },
+      { branch: "merge-train/bad", ref: "refs/heads/merge-train/bad" },
+      { from_fork: true },
+    ]) {
+      expect(authorizePipeline({ ...train, ...override }, active).allowed).toBe(
+        false,
+      );
+    }
+
+    const staging = pipeline({
+      event: "push",
+      branch: "merge-train-staging/MT-42-a1",
+      ref: "refs/heads/merge-train-staging/MT-42-a1",
+      sender: appLogin,
+      author: "shepherdjerred",
+    });
+    expect(authorizePipeline(staging, active).allowed).toBe(true);
+    expect(
+      authorizePipeline(
+        { ...staging, author: "mallory", sender: "mallory" },
+        active,
+      ).allowed,
+    ).toBe(false);
+  });
+});

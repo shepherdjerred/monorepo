@@ -3,6 +3,7 @@ import {
   stackBaseCommands,
   type StackVerification,
 } from "#src/pipeline/merge/stack.ts";
+import { mergeTrainBaseCommands } from "#src/pipeline/merge/train-ref.ts";
 import { HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { BROWSER_TIER } from "#src/pipeline/tiers.ts";
@@ -43,11 +44,15 @@ export function playwrightSteps(
   images: CiImages,
   changedBase = "",
   publishArtifacts = true,
-  stack?: StackVerification,
+  verification?: {
+    readonly stack?: StackVerification | undefined;
+    readonly mergeTrainBase?: string | undefined;
+  },
 ): CiStep[] {
   const primary = browserStep("playwright-e2e", images, changedBase, {
     publishArtifacts,
-    stack,
+    stack: verification?.stack,
+    mergeTrainBase: verification?.mergeTrainBase,
   });
   return publishArtifacts
     ? [
@@ -66,12 +71,17 @@ function browserStep(
   {
     publishArtifacts,
     stack,
-  }: { publishArtifacts: boolean; stack?: StackVerification | undefined },
+    mergeTrainBase,
+  }: {
+    publishArtifacts: boolean;
+    stack?: StackVerification | undefined;
+    mergeTrainBase?: string | undefined;
+  },
 ): CiStep {
   const media = key === MEDIA_BROWSER_WORKFLOW;
   const command = media
     ? `${BROWSER_RUNNER} --partition media`
-    : publishArtifacts
+    : publishArtifacts && mergeTrainBase === undefined
       ? `if ${IS_IMAGE_PROMOTION_PR} || [ ! -f ${PARTITION_MODULE} ]; then ${BROWSER_RUNNER}; else ${BROWSER_RUNNER} --partition primary; fi`
       : BROWSER_RUNNER;
   // The trusted extension can regenerate a workflow for a historical source
@@ -105,18 +115,22 @@ function browserStep(
         ...GIT_MAINTENANCE_OFF,
         // A PR compares against its target branch even before main has a
         // successful Woodpecker pipeline to supply a changed-file base.
-        `if ${IS_IMAGE_PROMOTION_PR}; then`,
-        ...(stack === undefined
+        ...(mergeTrainBase === undefined
           ? [
-              `  if git fetch --no-tags --depth=${SHALLOW_HISTORY_DEPTH.toString()} origin "$CI_COMMIT_SHA" && git fetch --no-tags --depth=${SHALLOW_HISTORY_DEPTH.toString()} origin "$CI_COMMIT_TARGET_BRANCH"; then`,
-              '    if ! CI_CHANGED_BASE="$(git merge-base HEAD FETCH_HEAD)"; then CI_CHANGED_BASE=""; fi',
-              "  else",
-              '    CI_CHANGED_BASE=""',
-              "  fi",
-              "  export CI_CHANGED_BASE",
+              `if ${IS_IMAGE_PROMOTION_PR}; then`,
+              ...(stack === undefined
+                ? [
+                    `  if git fetch --no-tags --depth=${SHALLOW_HISTORY_DEPTH.toString()} origin "$CI_COMMIT_SHA" && git fetch --no-tags --depth=${SHALLOW_HISTORY_DEPTH.toString()} origin "$CI_COMMIT_TARGET_BRANCH"; then`,
+                    '    if ! CI_CHANGED_BASE="$(git merge-base HEAD FETCH_HEAD)"; then CI_CHANGED_BASE=""; fi',
+                    "  else",
+                    '    CI_CHANGED_BASE=""',
+                    "  fi",
+                    "  export CI_CHANGED_BASE",
+                  ]
+                : stackBaseCommands(stack)),
+              "fi",
             ]
-          : stackBaseCommands(stack)),
-        "fi",
+          : mergeTrainBaseCommands(mergeTrainBase)),
         'if [ -n "$CI_CHANGED_BASE" ]; then export TURBO_SCM_BASE="$CI_CHANGED_BASE"; fi',
         // One Turbo run in a fresh workspace never reads a local cache back.
         'export TURBO_CACHE="remote:rw"',

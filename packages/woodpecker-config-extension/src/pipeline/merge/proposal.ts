@@ -1,3 +1,4 @@
+import type { Context } from "hono";
 import type { AppOptions } from "#src/app.ts";
 import type { Pipeline } from "#src/schemas.ts";
 import {
@@ -15,6 +16,14 @@ import {
   type CacheTrustDomain,
 } from "#src/pipeline/cache-trust-domain.ts";
 import type { StackSelection } from "#src/github-stack.ts";
+import {
+  MergeTrainRejectedError,
+  type MergeTrainSelection,
+} from "#src/merge-train.ts";
+import {
+  isMergeTrainRef,
+  isMergeTrainStagingRef,
+} from "#src/pipeline/merge/train-ref.ts";
 import { changedFilesSince } from "#src/github-compare.ts";
 
 async function needsCredentiallessPrVerification(
@@ -52,12 +61,22 @@ async function resolveChangedFiles({
     : compare(`shepherdjerred/${repoName}`, changedBase, pipeline.commit);
 }
 
-export async function pipelineAccess(
+async function pipelineAccess(
   pipeline: Pipeline,
   defaultBranch: string,
   authorization: Extract<AuthorizationResult, { allowed: true }>,
   options: AppOptions,
 ) {
+  if (pipeline.event === "push" && isMergeTrainRef(pipeline)) {
+    const mergeTrain = await options.mergeTrainSelection?.(pipeline);
+    if (mergeTrain === undefined) {
+      throw new Error("merge-train selection is unavailable");
+    }
+    const credentialless = mergeTrain.credentialless;
+    const trustDomain: CacheTrustDomain =
+      credentialless || mergeTrain.isolatedCache ? "pull-request" : "trusted";
+    return { credentialless, trustDomain, stack: undefined, mergeTrain };
+  }
   const proposal = isPrVerificationEvent(pipeline);
   const credentiallessHead = await needsCredentiallessPrVerification(
     authorization.actorClass,
@@ -73,15 +92,71 @@ export async function pipelineAccess(
     stack?.isolatedCache === true
       ? "pull-request"
       : cacheTrustDomain({ proposal, credentialless, authorization, pipeline });
-  return { credentialless, trustDomain, stack };
+  return { credentialless, trustDomain, stack, mergeTrain: undefined };
+}
+
+export async function resolveAccessOrReject(
+  context: Context,
+  options: AppOptions,
+  request: {
+    readonly repo: { readonly name: string; readonly default_branch: string };
+    readonly pipeline: Pipeline;
+    readonly authorization: Extract<AuthorizationResult, { allowed: true }>;
+  },
+): Promise<Response | Awaited<ReturnType<typeof pipelineAccess>>> {
+  const { repo, pipeline, authorization } = request;
+  if (pipeline.event === "push" && isMergeTrainStagingRef(pipeline)) {
+    return context.json({ configs: [] });
+  }
+  if (
+    pipeline.event === "push" &&
+    isMergeTrainRef(pipeline) &&
+    options.mergeTrainSelection === undefined
+  ) {
+    return context.json(
+      { error: "merge-train verification is not configured" },
+      403,
+    );
+  }
+  try {
+    return await pipelineAccess(
+      pipeline,
+      repo.default_branch,
+      authorization,
+      options,
+    );
+  } catch (error) {
+    if (error instanceof MergeTrainRejectedError) {
+      console.warn(
+        `refused merge-train pipeline for ${repo.name}: ${error.message}`,
+      );
+      return context.json({ error: error.message }, 403);
+    }
+    throw error;
+  }
 }
 
 export async function pipelineComparison(
   pipeline: Pipeline,
   repo: { id: number; name: string; default_branch: string },
   options: AppOptions,
-  stack: StackSelection | undefined,
+  selection: {
+    readonly stack?: StackSelection | undefined;
+    readonly mergeTrain?: MergeTrainSelection | undefined;
+  },
 ) {
+  const { stack, mergeTrain } = selection;
+  if (mergeTrain !== undefined) {
+    return {
+      changedFiles: mergeTrain.paths ?? [],
+      unknownStackDiff: mergeTrain.paths === undefined,
+      bases: {
+        changedBase: mergeTrain.baseSha,
+        verifyBase: mergeTrain.baseSha,
+        mergeTrainBase: mergeTrain.baseSha,
+      },
+    };
+  }
   if (stack?.verification !== undefined) {
     const verification = stack.verification;
     return {
@@ -124,10 +199,25 @@ export function withPrCompletion(
   steps: CiStep[],
   options: AppOptions,
   pipeline: Pipeline,
-  input: { images: CiImages; stack: StackSelection | undefined },
+  input: {
+    images: CiImages;
+    stack: StackSelection | undefined;
+    mergeTrain?: MergeTrainSelection | undefined;
+  },
 ) {
+  const { images, stack, mergeTrain } = input;
+  if (mergeTrain !== undefined) {
+    return [
+      ...steps,
+      completionStep(
+        steps,
+        options.trustedGateImage ?? images.base,
+        options.trustedGateImage === undefined ? "/workspace" : "/app",
+        "push",
+      ),
+    ];
+  }
   if (!isPrVerificationEvent(pipeline)) return steps;
-  const { images, stack } = input;
   const selected =
     stack?.verification === undefined
       ? steps

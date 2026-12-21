@@ -8,14 +8,15 @@ import { isWorkEvent, selectSteps } from "#src/pipeline/select.ts";
 import { buildPipelineSteps } from "#src/pipeline/steps.ts";
 import { verifyResourceTier } from "#src/pipeline/tiers.ts";
 import {
-  pipelineAccess,
   pipelineComparison,
+  resolveAccessOrReject,
   withPrCompletion,
 } from "#src/pipeline/merge/proposal.ts";
 import { resolveCiImages, type ImageFetcher } from "#src/images.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import type { changedFilesSince } from "#src/github-compare.ts";
 import type { StackSelection } from "#src/github-stack.ts";
+import type { MergeTrainSelection } from "#src/merge-train.ts";
 import { signRemoteCacheSteps } from "#src/pipeline/turbo-cache.ts";
 import { grantGradleBuildCache } from "#src/pipeline/gradle-build-cache.ts";
 import { grantSccacheWebdav } from "#src/pipeline/sccache-webdav.ts";
@@ -84,6 +85,10 @@ export type AppOptions = {
   readonly stackSelection?: (
     pipeline: Pipeline,
   ) => Promise<StackSelection | undefined>;
+  /** Verifies a merge-train push commit and its open member PRs. */
+  readonly mergeTrainSelection?: (
+    pipeline: Pipeline,
+  ) => Promise<MergeTrainSelection>;
   /** Checks an exact automation proposal head against forge review state. */
   readonly automationHeadApproved?: (pipeline: Pipeline) => Promise<boolean>;
   /** Best-effort capacity cleanup; never substitutes for current-head gates. */
@@ -108,6 +113,7 @@ async function pipelineEmitter(
   access: {
     readonly credentialless: boolean;
     readonly trustDomain: CacheTrustDomain;
+    readonly mergeTrain?: MergeTrainSelection | undefined;
   },
 ) {
   const { credentialless, trustDomain } = access;
@@ -115,7 +121,10 @@ async function pipelineEmitter(
     ["push", "manual"].includes(pipeline.event) &&
     pipeline.branch === defaultBranch;
   const context = {
-    event: isPrVerificationEvent(pipeline) ? "pull_request" : pipeline.event,
+    event:
+      isPrVerificationEvent(pipeline) || access.mergeTrain !== undefined
+        ? "pull_request"
+        : pipeline.event,
     branch: pipeline.branch,
     defaultBranch,
     draft: pipeline.pr_draft,
@@ -336,20 +345,26 @@ export function createApp(options: AppOptions): Hono {
       );
     }
 
+    const access = await resolveAccessOrReject(context, options, {
+      repo,
+      pipeline,
+      authorization,
+    });
+    if (access instanceof Response) return access;
+    const {
+      credentialless: credentiallessAutomation,
+      stack,
+      mergeTrain,
+    } = access;
     const prVerification = isPrVerificationEvent(pipeline);
+    const mergeTrainVerification = mergeTrain !== undefined;
+    const verification = prVerification || mergeTrainVerification;
     const selectionContext = {
-      event: prVerification ? "pull_request" : pipeline.event,
+      event: verification ? "pull_request" : pipeline.event,
       branch: pipeline.branch,
       defaultBranch: repo.default_branch,
       changedFiles: pipeline.changed_files,
     };
-    const access = await pipelineAccess(
-      pipeline,
-      repo.default_branch,
-      authorization,
-      options,
-    );
-    const { credentialless: credentiallessAutomation, stack } = access;
     if (maintenance.kind !== undefined) {
       let verified: Promise<string | undefined> | undefined;
       const verifiedMain = () =>
@@ -398,6 +413,7 @@ export function createApp(options: AppOptions): Hono {
       pipeline,
       context: selectionContext,
       credentialless: credentiallessAutomation,
+      mergeTrainBase: mergeTrain?.baseSha,
     });
     if (limited !== undefined) {
       const configs = emit(limited);
@@ -414,11 +430,13 @@ export function createApp(options: AppOptions): Hono {
       pipeline,
       repo,
       options,
-      stack,
+      { stack, mergeTrain },
     );
     const steps = buildPipelineSteps({
       images,
-      deliveryPublication: await publishDelivery(pipeline.branch),
+      deliveryPublication: mergeTrainVerification
+        ? false
+        : await publishDelivery(pipeline.branch),
       ...bases,
       verifyResources: verifyResourceTier(selectionContext.event, changedFiles),
     }).map((step) => ({
@@ -445,12 +463,16 @@ export function createApp(options: AppOptions): Hono {
         trustDomain,
       ),
       emit.performance.grouping,
-      prVerification,
+      verification,
       credentiallessAutomation,
     );
 
     const configs = emit(
-      withPrCompletion(selected, options, pipeline, { images, stack }),
+      withPrCompletion(selected, options, pipeline, {
+        images,
+        stack,
+        mergeTrain,
+      }),
     );
     await cleanupSupersededPr(options.cancelSupersededPr, repo.id, pipeline);
     await cleanupSupersededMain({
