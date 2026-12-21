@@ -4,7 +4,10 @@ import {
   type Lane,
   type DiscordGuildId,
 } from "@scout-for-lol/data";
+import { browserModernChampions } from "@scout-for-lol/data/browser-assets";
+import type { MatchupPickerOption } from "@scout-for-lol/design-system/domain/profile/matchup-picker";
 import { formatPercent } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
+import { matchupPath } from "#src/lib/matchup/matchup-path.ts";
 import type { PlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
 import type { RouterOutputs } from "#src/lib/query/trpc.ts";
 
@@ -253,28 +256,50 @@ export type MatchupGroups = {
   hard: MatchupEntry[];
 };
 
-/** The viewer's matchups split into those they win and those they lose. */
-export function matchupGroups(
+function splitCountedMatchups(
   matchups: readonly MatchupEntry[],
-): MatchupGroups {
+  options: { includeEven: boolean; limit?: number },
+): { good: MatchupEntry[]; hard: MatchupEntry[] } {
   const counted = matchups.filter(
     (entry) => entry.you !== null && entry.you.games >= MATCHUP_MIN_GAMES,
   );
   const rate = (entry: MatchupEntry): number =>
     entry.you === null ? 0 : matchupWinRate(entry.you);
   const games = (entry: MatchupEntry): number => entry.you?.games ?? 0;
-  const good = counted
-    .filter((entry) => rate(entry) > 0.5)
-    .toSorted(
-      (left, right) => rate(right) - rate(left) || games(right) - games(left),
+  const goodAll = counted
+    .filter((entry) =>
+      options.includeEven ? rate(entry) >= 0.5 : rate(entry) > 0.5,
     )
-    .slice(0, MATCHUP_LIMIT);
-  const hard = counted
+    .toSorted(
+      (left, right) =>
+        rate(right) - rate(left) ||
+        games(right) - games(left) ||
+        left.opponent.name.localeCompare(right.opponent.name),
+    );
+  const hardAll = counted
     .filter((entry) => rate(entry) < 0.5)
     .toSorted(
-      (left, right) => rate(left) - rate(right) || games(right) - games(left),
-    )
-    .slice(0, MATCHUP_LIMIT);
+      (left, right) =>
+        rate(left) - rate(right) ||
+        games(right) - games(left) ||
+        left.opponent.name.localeCompare(right.opponent.name),
+    );
+  return {
+    good:
+      options.limit === undefined ? goodAll : goodAll.slice(0, options.limit),
+    hard:
+      options.limit === undefined ? hardAll : hardAll.slice(0, options.limit),
+  };
+}
+
+/** The viewer's matchups split into those they win and those they lose. */
+export function matchupGroups(
+  matchups: readonly MatchupEntry[],
+): MatchupGroups {
+  const { good, hard } = splitCountedMatchups(matchups, {
+    includeEven: false,
+    limit: MATCHUP_LIMIT,
+  });
   const best = good[0];
   const worst = hard[0];
   let lead: string | undefined;
@@ -286,6 +311,57 @@ export function matchupGroups(
     lead = `Rough against ${worst.opponent.name}`;
   }
   return { lead, good, hard };
+}
+
+/** Every counted viewer matchup split across both sides (including exact 50% on good). */
+export function allMatchupGroups(matchups: readonly MatchupEntry[]): {
+  good: MatchupEntry[];
+  hard: MatchupEntry[];
+} {
+  return splitCountedMatchups(matchups, { includeEven: true });
+}
+
+/**
+ * Opponent options for the app's hero matchup picker: played opponents first
+ * (most games first, with your record or server games as context), followed by
+ * the rest of the champion roster so any matchup can be opened directly.
+ */
+export function appMatchupPickerOptions(input: {
+  championId: number;
+  lane: Lane;
+  matchups: readonly MatchupEntry[];
+}): { options: MatchupPickerOption[]; quickPickCount: number } {
+  const played = [...input.matchups]
+    .filter((entry) => entry.opponent.championId !== input.championId)
+    .toSorted(
+      (left, right) =>
+        right.games - left.games ||
+        left.opponent.name.localeCompare(right.opponent.name),
+    );
+  const playedIds = new Set(played.map((entry) => entry.opponent.championId));
+  const playedOptions: MatchupPickerOption[] = played.map((entry) => ({
+    id: entry.opponent.championId,
+    name: entry.opponent.name,
+    href: matchupPath(input.championId, entry.opponent.championId, input.lane),
+    detail:
+      entry.you === null
+        ? gamesText(entry.games)
+        : `Won ${entry.you.wins.toString()} of ${gamesText(entry.you.games)}`,
+  }));
+  const remainingOptions: MatchupPickerOption[] = browserModernChampions
+    .filter(
+      (champion) =>
+        champion.id !== input.championId && !playedIds.has(champion.id),
+    )
+    .map((champion) => ({
+      id: champion.id,
+      name: champion.name,
+      href: matchupPath(input.championId, champion.id, input.lane),
+    }));
+  return {
+    options: [...playedOptions, ...remainingOptions],
+    quickPickCount: Math.min(4, playedOptions.length),
+  };
 }
 
 /** Both lines under a matchup: the result, then the lane at 15 minutes. */

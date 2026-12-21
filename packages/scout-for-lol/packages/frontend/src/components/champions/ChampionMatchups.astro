@@ -1,11 +1,10 @@
 ---
 import {
-  championTrigger,
-  gameFactAttributes,
-} from "@scout-for-lol/data/game-facts/trigger.ts";
-import { ChampionFace } from "@scout-for-lol/design-system/domain/profile/champion-face";
-import { formatPercent } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
+  ChampionMatchupsPanel,
+  type MatchupSide,
+} from "#src/components/champions/champion-matchups-panel.tsx";
 import {
+  allMatchupsModel,
   hasLaneColumn,
   matchupsModel,
   type MatchupRow,
@@ -14,6 +13,7 @@ import {
   matchupHref,
   pageOpponents,
 } from "#src/components/champions/matchup/pages.ts";
+import { roleLabel } from "#src/lib/champion-meta/snapshot.ts";
 import type { SnapshotChampion } from "#src/lib/champion-meta/snapshot-v2-schema.ts";
 
 type Props = {
@@ -25,84 +25,44 @@ const { champion, role } = Astro.props;
 const opponents =
   champion.matchups.find((group) => group.role === role)?.opponents ?? [];
 const pages = pageOpponents(champion, role);
-const { wellAgainst, hardAgainst } = matchupsModel(opponents);
-const sides: { heading: string; rows: MatchupRow[] }[] = [
-  { heading: "Does well against", rows: wellAgainst },
-  { heading: "Has a hard time against", rows: hardAgainst },
-].filter((side) => side.rows.length > 0);
+const toSides = (model: {
+  wellAgainst: MatchupRow[];
+  hardAgainst: MatchupRow[];
+}): MatchupSide[] =>
+  [
+    { heading: "Does well against", rows: model.wellAgainst },
+    { heading: "Has a hard time against", rows: model.hardAgainst },
+  ]
+    .filter((side) => side.rows.length > 0)
+    .map((side) => ({
+      heading: side.heading,
+      rows: side.rows.map((row) => ({
+        ...row,
+        href: pages.has(row.slug)
+          ? matchupHref(champion.slug, role, row.slug)
+          : undefined,
+      })),
+    }));
+
+const summarySides = toSides(matchupsModel(opponents));
+const allSides = toSides(allMatchupsModel(opponents));
 // The lane column is there only when a row has lane data: a champion file with
 // none has nothing to put under "Ahead at 15".
-const hasLane = hasLaneColumn(sides);
+const hasLane = hasLaneColumn(allSides);
 ---
 
-{sides.length > 0 && (
+{summarySides.length > 0 && (
   <section
     class="scout-soft-panel scout-soft-panel--panel champions-matchups"
     aria-labelledby="vs-h"
   >
     <h2 id="vs-h">Matchups</h2>
-    <div class="champions-versus" data-lane={hasLane ? "true" : "false"}>
-      {sides.map((side) => (
-        <div>
-          <div class="champions-vs-head">
-            <h3 class="champions-mini">{side.heading}</h3>
-            <span class="champions-quiet" aria-hidden="true">
-              Wins the game
-            </span>
-            {hasLane && (
-              <span class="champions-quiet" aria-hidden="true">
-                Ahead at 15
-              </span>
-            )}
-          </div>
-          <ul class="champions-vs-list">
-            {side.rows.map((row) => {
-              const href = pages.has(row.slug)
-                ? matchupHref(champion.slug, role, row.slug)
-                : undefined;
-              const Row = href === undefined ? "div" : "a";
-              return (
-                <li>
-                  <Row
-                    class="champions-vs"
-                    href={href}
-                    {...gameFactAttributes(championTrigger(row.id))}
-                  >
-                    <ChampionFace champion={row.id} size={46} alt="" />
-                    <span class="champions-vs-text">
-                      <b>{row.name}</b>
-                      {row.note !== null && (
-                        <span class="champions-note">{row.note}</span>
-                      )}
-                    </span>
-                    <span class="champions-vs-fig">
-                      <span class="scout-sr-only">Wins the game </span>
-                      <b>{formatPercent(row.winRate)}</b>
-                      <span class="champions-quiet">
-                        {row.games.toLocaleString("en-US")} games
-                      </span>
-                    </span>
-                    {hasLane &&
-                      (row.lane === null ? (
-                        <span class="champions-vs-fig" />
-                      ) : (
-                        <span class="champions-vs-fig">
-                          <span class="scout-sr-only">
-                            Ahead at 15 minutes{" "}
-                          </span>
-                          <b>{formatPercent(row.lane.aheadRate)}</b>
-                          <span class="champions-quiet">
-                            {row.lane.games.toLocaleString("en-US")} games
-                          </span>
-                        </span>
-                      ))}
-                  </Row>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </div>
+    <ChampionMatchupsPanel
+      client:load
+      roleName={roleLabel(role)}
+      hasLane={hasLane}
+      summarySides={summarySides}
+      allSides={allSides}
+    />
   </section>
 )}

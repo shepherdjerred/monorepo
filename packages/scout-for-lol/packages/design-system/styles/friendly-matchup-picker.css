@@ -1,0 +1,161 @@
+/* Hero matchup picker: searchable "<Champion> vs." combobox, Compare button,
+   popular opponent chips, and portaled opponent popover. Uses Scout tokens
+   exclusively so it adapts to every skin and colour mode. */
+
+.scout-matchup-picker {
+  max-width: 33rem;
+  margin-top: 1rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid
+    color-mix(in srgb, var(--scout-color-text) 9%, transparent);
+}
+
+.scout-matchup-picker__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.625rem;
+}
+
+.scout-matchup-picker__label {
+  flex: none;
+  color: var(--scout-color-text);
+  font: 700 1.0625rem/1.2 var(--scout-font-display);
+  white-space: nowrap;
+}
+
+.scout-matchup-picker__input {
+  display: block;
+  box-sizing: border-box;
+  flex: 1 1 13rem;
+  min-width: 11rem;
+  max-width: 17.5rem;
+  height: 2.5rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--scout-radius-pill);
+  background: var(--scout-surface-inset);
+  box-shadow: var(--scout-ring);
+  color: var(--scout-color-text);
+  font: 600 0.9375rem/1 var(--scout-font-body);
+}
+
+.scout-matchup-picker__input::placeholder {
+  color: var(--scout-color-text-muted);
+  opacity: 1;
+}
+
+.scout-matchup-picker__input:hover {
+  background: var(--scout-surface-inset-strong);
+}
+
+.scout-matchup-picker__input:focus-visible {
+  outline: 2px solid var(--scout-color-focus);
+  outline-offset: 2px;
+}
+
+.scout-matchup-picker__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.scout-matchup-picker__submit {
+  flex: none;
+}
+
+.scout-matchup-picker__quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4375rem 0.5rem;
+  margin-top: 0.625rem;
+}
+
+.scout-matchup-picker__quick-label {
+  color: var(--scout-color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.scout-matchup-picker__quick-item {
+  display: inline-flex;
+}
+
+.scout-matchup-picker__chip {
+  height: 2.125rem;
+  padding: 0 0.75rem 0 0.375rem;
+  font-size: 0.875rem;
+}
+
+.scout-matchup-picker__popover {
+  min-width: min(19rem, calc(100vw - 1.5rem));
+  padding: 0.375rem;
+  border-radius: var(--scout-radius-panel);
+  z-index: 60;
+}
+
+.scout-matchup-picker__option {
+  padding: 0.4375rem 0.625rem;
+  border-radius: var(--scout-radius-large);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.scout-matchup-picker__option-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scout-matchup-picker__option-detail {
+  flex: none;
+  color: var(--scout-color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.scout-matchup-picker__option-arrow {
+  flex: none;
+  color: var(--scout-color-text-muted);
+}
+
+.scout-matchup-picker__option[aria-selected="true"]
+  .scout-matchup-picker__option-arrow,
+.scout-matchup-picker__option:hover .scout-matchup-picker__option-arrow {
+  color: var(--scout-color-primary);
+}
+
+.scout-matchup-picker__empty {
+  padding: 0.625rem 0.75rem;
+  color: var(--scout-color-text-muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 720px) {
+  .scout-matchup-picker {
+    max-width: none;
+  }
+
+  .scout-matchup-picker__label {
+    flex-basis: 100%;
+  }
+
+  .scout-matchup-picker__input {
+    flex: 1 1 9rem;
+    min-width: 0;
+    max-width: none;
+    height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .scout-matchup-picker__submit {
+    height: 2.75rem;
+  }
+
+  .scout-matchup-picker__chip {
+    height: 2.75rem;
+    padding: 0 0.875rem 0 0.5rem;
+  }
+}

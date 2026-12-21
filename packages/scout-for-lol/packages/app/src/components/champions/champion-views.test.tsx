@@ -452,4 +452,25 @@ describe("MatchupsPanel", () => {
       ),
     ).toBe("");
   });
+
+  test("shows an expand toggle when more counted matchups exist than the 3+3 summary", () => {
+    const many = [
+      matchupEntry(157, "Yasuo", matchupTally(5, 6, 5, 6)),
+      matchupEntry(84, "Akali", matchupTally(4, 5, 4, 5)),
+      matchupEntry(105, "Fizz", matchupTally(4, 5, 3, 5)),
+      matchupEntry(3, "Galio", matchupTally(3, 5, 3, 5)),
+      matchupEntry(134, "Syndra", matchupTally(1, 5, 1, 5)),
+    ];
+    const html = render(
+      <MatchupsPanel
+        championId={AHRI_ID}
+        matchups={many}
+        lanes={["middle"]}
+        lane="middle"
+        onLane={NOOP}
+      />,
+    );
+    expect(html).toContain("Show all 5 matchups");
+    expect(html).toContain('aria-expanded="false"');
+  });
 });

@@ -1,9 +1,15 @@
 import type { Lane } from "@scout-for-lol/data";
-import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
+import {
+  Chip,
+  chipVariants,
+} from "@scout-for-lol/design-system/components/surfaces/chip";
 import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { ChampionFace } from "@scout-for-lol/design-system/domain/profile/champion-face";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 import {
+  allMatchupGroups,
   laneLabel,
   matchupGroups,
   matchupLines,
@@ -25,8 +31,14 @@ export function MatchupsPanel(props: {
   lane: Lane;
   onLane: (lane: Lane) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const groups = matchupGroups(props.matchups);
-  const hasMatchups = groups.good.length > 0 || groups.hard.length > 0;
+  const allGroups = allMatchupGroups(props.matchups);
+  const summaryCount = groups.good.length + groups.hard.length;
+  const allCount = allGroups.good.length + allGroups.hard.length;
+  const canExpand = allCount > summaryCount;
+  const shown = expanded ? allGroups : groups;
+  const hasMatchups = summaryCount > 0;
   if (!hasMatchups && props.lanes.length < 2) return null;
   return (
     <Panel asChild>
@@ -66,17 +78,40 @@ export function MatchupsPanel(props: {
         <div className="mt-5 grid gap-x-11 gap-y-5 sm:grid-cols-2">
           <MatchupColumn
             heading="Does well against"
-            entries={groups.good}
+            entries={shown.good}
             championId={props.championId}
             lane={props.lane}
           />
           <MatchupColumn
             heading="Has a hard time against"
-            entries={groups.hard}
+            entries={shown.hard}
             championId={props.championId}
             lane={props.lane}
           />
         </div>
+        {canExpand ? (
+          <div className="mt-4 flex">
+            <button
+              type="button"
+              className={chipVariants()}
+              aria-expanded={expanded}
+              onClick={() => {
+                setExpanded((current) => !current);
+              }}
+            >
+              <span>
+                {expanded
+                  ? "Show top matchups"
+                  : `Show all ${allCount.toString()} matchups`}
+              </span>
+              <ChevronDown
+                size={16}
+                aria-hidden="true"
+                className={`text-scout-subtle transition-transform ${expanded ? "rotate-180" : ""}`}
+              />
+            </button>
+          </div>
+        ) : null}
       </section>
     </Panel>
   );
@@ -125,7 +160,7 @@ function MatchupItem(props: {
           props.entry.opponent.championId,
           props.lane,
         )}
-        className="flex items-center gap-3.5 rounded-[var(--scout-radius-pill)] py-[7px] pr-4 pl-3 text-scout-ink no-underline hover:bg-[var(--scout-surface-inset)] max-[720px]:rounded-[var(--scout-radius-panel)]"
+        className="group flex items-center gap-3.5 rounded-[var(--scout-radius-pill)] py-[7px] pr-3.5 pl-3 text-scout-ink no-underline transition-colors hover:bg-[var(--scout-surface-inset)] max-[720px]:rounded-[var(--scout-radius-panel)]"
       >
         <ChampionFace
           champion={props.entry.opponent.championId}
@@ -139,6 +174,11 @@ function MatchupItem(props: {
             <span className="text-scout-subtle">{lines.lane}</span>
           )}
         </span>
+        <ChevronRight
+          size={18}
+          aria-hidden="true"
+          className="shrink-0 text-scout-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-scout-brand"
+        />
       </Link>
     </li>
   );

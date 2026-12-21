@@ -27,6 +27,7 @@ export function ChampionView(props: {
   /** More qualified rows exist than the page read. */
   truncated: boolean;
   servers: ReactNode;
+  matchupPicker?: ReactNode;
   matchups: ReactNode;
   mastery: ReactNode;
   /**
@@ -84,6 +85,7 @@ export function ChampionView(props: {
           lead={lines.lead}
           sub={lines.sub}
         />
+        {props.matchupPicker ?? null}
       </HeroPanel>
       <div
         className={`grid items-start gap-7 ${hasSide ? "min-[1181px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : ""}`}

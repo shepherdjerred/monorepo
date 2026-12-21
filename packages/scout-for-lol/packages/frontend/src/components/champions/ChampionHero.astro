@@ -6,7 +6,9 @@ import {
   WinRateBar,
   formatPercent,
 } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
+import { ChampionMatchupPicker } from "#src/components/champions/champion-matchup-picker.tsx";
 import { laneIconFor } from "#src/components/champions/index-model.ts";
+import { pickerOpponents } from "#src/components/champions/matchups.ts";
 import { roleLabel, roleSlug } from "#src/lib/champion-meta/snapshot.ts";
 import { championContextLine } from "#src/lib/champion-meta/public-context.ts";
 import type {
@@ -30,6 +32,7 @@ const domain: [number, number] = [
   Math.max(56, Math.ceil(high) + 1),
 ];
 const { lane } = slice;
+const opponents = pickerOpponents(champion, slice.context.role);
 ---
 
 <HeroPanel
@@ -91,4 +94,11 @@ const { lane } = slice;
   <p class="champions-quiet champions-honest">
     {championContextLine(slice.sample.games, index, lane !== undefined)}
   </p>
+  {opponents.length > 0 && (
+    <ChampionMatchupPicker
+      client:load
+      championName={champion.name}
+      opponents={opponents}
+    />
+  )}
 </HeroPanel>
