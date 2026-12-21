@@ -7,6 +7,7 @@ export type TempoHelmValuesGlobal = {
    * @default {}
    */
   commonLabels?: TempoHelmValuesGlobalCommonLabels;
+  imageRegistry?: unknown;
 };
 
 export type TempoHelmValuesGlobalCommonLabels = object;
@@ -55,6 +56,10 @@ export type TempoHelmValuesTempo = {
     requests?: Record<string, string | number>;
     limits?: Record<string, string | number>;
   };
+  /**
+   * @default false
+   */
+  streamOverHttpEnabled?: boolean;
   /**
    * @default 1024
    */
@@ -137,7 +142,7 @@ export type TempoHelmValuesTempo = {
    * the receives all come from the OpenTelemetry collector.  more configuration information can
    * be found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver
    *
-   * @default {"jaeger":{"protocols":{"grpc":{"endpoint":"0.0.0.0:14250"},"thrift_binary":{"endpoint":"0.0.0.0:6832"},"thrift_compact":{"endpoint":"0.0.0.0:6831"},"thrift_http":{"endpoint":"0.0.0.0:14268"}}},"opencensus":null,"otlp":{"protocols":{"grpc":{"endpoint":"0.0.0.0:4317"},"http":{"endpoint":"0.0.0.0:4318"}}}}
+   * @default {"jaeger":{"protocols":{"grpc":{"endpoint":"0.0.0.0:14250"},"thrift_binary":{"endpoint":"0.0.0.0:6832"},"thrift_compact":{"endpoint":"0.0.0.0:6831"},"thrift_http":{"endpoint":"0.0.0.0:14268"}}},"otlp":{"protocols":{"grpc":{"endpoint":"0.0.0.0:4317"},"http":{"endpoint":"0.0.0.0:4318"}}}}
    */
   receivers?: TempoHelmValuesTempoReceivers;
   /**
@@ -399,7 +404,6 @@ export type TempoHelmValuesTempoReceivers = {
    * @default {"protocols":{"grpc":{"endpoint":"0.0.0.0:14250"},"thrift_binary":{"endpoint":"0.0.0.0:6832"},"thrift_compact":{"endpoint":"0.0.0.0:6831"},"thrift_http":{"endpoint":"0.0.0.0:14268"}}}
    */
   jaeger?: TempoHelmValuesTempoReceiversJaeger;
-  opencensus?: unknown;
   /**
    * @default {"protocols":{"grpc":{"endpoint":"0.0.0.0:4317"},"http":{"endpoint":"0.0.0.0:4318"}}}
    */
@@ -709,6 +713,114 @@ export type TempoHelmValuesServiceLabels = {
   [key: string]: unknown;
 };
 
+export type TempoHelmValuesRoute = {
+  /**
+   * @default {...} (13 keys)
+   */
+  main?: TempoHelmValuesRouteMain;
+};
+
+export type TempoHelmValuesRouteMain = {
+  /**
+   * Enables or disables the route
+   *
+   * @default false
+   */
+  enabled?: boolean;
+  /**
+   * Set the route apiVersion, e.g. gateway.networking.k8s.io/v1 or gateway.networking.k8s.io/v1beta1
+   * If not set, the latest available version will be auto-detected
+   *
+   * @default ""
+   */
+  apiVersion?: string;
+  /**
+   * Set the route kind. The template renders an HTTPRoute body, so only
+   * HTTPRoute is supported. The field stays configurable for a future route kind.
+   *
+   * @default "HTTPRoute"
+   */
+  kind?: string;
+  /**
+   * Route annotations
+   *
+   * @default {}
+   */
+  annotations?: TempoHelmValuesRouteMainAnnotations;
+  /**
+   * Route labels
+   *
+   * @default {}
+   */
+  labels?: TempoHelmValuesRouteMainLabels;
+  hostnames?: unknown[];
+  parentRefs?: unknown[];
+  /**
+   * Port of the tempo service to route to. Defaults to the Tempo HTTP API port.
+   * Use 4318 for the OTLP HTTP receiver or tempoQuery.service.port for the Jaeger UI.
+   * The port must be one that the tempo service exposes. The receiver ports follow
+   * `tempo.receivers`, so a route to a disabled receiver fails the render.
+   *
+   * @default 3200
+   */
+  backendPort?: number;
+  matches?: TempoHelmValuesRouteMainMatchesElement[];
+  /**
+   * Timeouts define the timeouts that can be configured for an HTTP request.
+   * Ref. https://gateway-api.sigs.k8s.io/api-types/httproute/#timeouts-optional
+   *
+   * @default {}
+   */
+  timeouts?: TempoHelmValuesRouteMainTimeouts;
+  filters?: unknown[];
+  additionalRules?: unknown[];
+  /**
+   * httpsRedirect adds a filter for redirecting to https (HTTP 301 Moved Permanently).
+   * To redirect HTTP traffic to HTTPS, you need to have a Gateway with both HTTP and HTTPS listeners.
+   * Matches and filters do not take effect if enabled.
+   * Ref. https://gateway-api.sigs.k8s.io/guides/http-redirect-rewrite/
+   *
+   * @default false
+   */
+  httpsRedirect?: boolean;
+};
+
+export type TempoHelmValuesRouteMainAnnotations = {
+  /**
+   * This type allows arbitrary additional properties beyond those defined below.
+   * This is common for config maps, custom settings, and extensible configurations.
+   */
+  [key: string]: unknown;
+};
+
+export type TempoHelmValuesRouteMainLabels = {
+  /**
+   * This type allows arbitrary additional properties beyond those defined below.
+   * This is common for config maps, custom settings, and extensible configurations.
+   */
+  [key: string]: unknown;
+};
+
+export type TempoHelmValuesRouteMainMatchesElement = {
+  /**
+   * @default {"type":"PathPrefix","value":"/"}
+   */
+  path?: TempoHelmValuesRouteMainMatchesPath;
+};
+
+export type TempoHelmValuesRouteMainMatchesPath = {
+  /**
+   * @default "PathPrefix"
+   */
+  type?: string;
+  /**
+   * @default "/"
+   */
+  value?: string;
+};
+
+export type TempoHelmValuesRouteMainTimeouts = object;
+
 export type TempoHelmValuesServiceMonitor = {
   /**
    * @default false
@@ -830,7 +942,7 @@ export type TempoHelmValuesNetworkPolicyEgress = {
 
 export type TempoHelmValues = {
   /**
-   * @default {"commonLabels":{}}
+   * @default {"commonLabels":{},"imageRegistry":null}
    */
   global?: TempoHelmValuesGlobal;
   /**
@@ -865,14 +977,13 @@ export type TempoHelmValues = {
    */
   annotations?: TempoHelmValuesAnnotations;
   /**
-   * @default {...} (26 keys)
+   * @default {...} (27 keys)
    */
   tempo?: TempoHelmValuesTempo;
   /**
    * Tempo configuration file contents
    *
-   * @default "memberlist:
-  cluster_label: "{{ .Release.Name ..."
+   * @default "stream_over_http_enabled: {{ .Values.tempo.stre..."
    */
   config?: string;
   /**
@@ -891,6 +1002,15 @@ export type TempoHelmValues = {
    * @default {...} (7 keys)
    */
   service?: TempoHelmValuesService;
+  /**
+   * BETA: Configure the gateway routes for the chart here.
+   * More routes can be added by adding a dictionary key like the 'main' route.
+   * Being BETA this can/will change in the future without notice, do not use unless you want to take that risk
+   * [[ref]](https://gateway-api.sigs.k8s.io/references/spec/#gateway.networking.k8s.io%2fv1alpha2)
+   *
+   * @default {"main":{"enabled":false,"apiVersion":"","kind":"HTTPRoute","annotations":{},"labels":{},"hostnames":[],"parentRefs":[],"backendPort":3200,"matches":[{"path":{"type":"PathPrefix","value":"/"}}],"timeouts":{},"filters":[],"additionalRules":[],"httpsRedirect":false}}
+   */
+  route?: TempoHelmValuesRoute;
   /**
    * @default {...} (4 keys)
    */
@@ -917,6 +1037,8 @@ export type TempoHelmValues = {
    * @default {}
    */
   extraLabels?: TempoHelmValuesExtraLabels;
+  initContainers?: unknown[];
+  extraContainers?: unknown[];
   extraVolumes?: unknown[];
   /**
    * Node labels for pod assignment. See: https://kubernetes.io/docs/user-guide/node-selection/
@@ -939,6 +1061,7 @@ export type TempoHelmValues = {
 };
 
 export type TempoHelmParameters = {
+  "global.imageRegistry"?: string;
   nameOverride?: string;
   fullnameOverride?: string;
   replicas?: string;
@@ -948,6 +1071,7 @@ export type TempoHelmParameters = {
   "tempo.pullPolicy"?: string;
   "tempo.updateStrategy"?: string;
   "tempo.resources"?: string;
+  "tempo.streamOverHttpEnabled"?: string;
   "tempo.memBallastSizeMbs"?: string;
   "tempo.multitenancyEnabled"?: string;
   "tempo.reportingEnabled"?: string;
@@ -980,7 +1104,6 @@ export type TempoHelmParameters = {
   "tempo.receivers.jaeger.protocols.thrift_binary.endpoint"?: string;
   "tempo.receivers.jaeger.protocols.thrift_compact.endpoint"?: string;
   "tempo.receivers.jaeger.protocols.thrift_http.endpoint"?: string;
-  "tempo.receivers.opencensus"?: string;
   "tempo.receivers.otlp.protocols.grpc.endpoint"?: string;
   "tempo.receivers.otlp.protocols.http.endpoint"?: string;
   "tempo.extraEnv"?: string;
@@ -1014,12 +1137,25 @@ export type TempoHelmParameters = {
   "service.loadBalancerIP"?: string;
   "service.protocol"?: string;
   "service.targetPort"?: string;
+  "route.main.enabled"?: string;
+  "route.main.apiVersion"?: string;
+  "route.main.kind"?: string;
+  "route.main.hostnames"?: string;
+  "route.main.parentRefs"?: string;
+  "route.main.backendPort"?: string;
+  "route.main.matches.path.type"?: string;
+  "route.main.matches.path.value"?: string;
+  "route.main.filters"?: string;
+  "route.main.additionalRules"?: string;
+  "route.main.httpsRedirect"?: string;
   "serviceMonitor.enabled"?: string;
   "serviceMonitor.interval"?: string;
   "persistence.enabled"?: string;
   "persistence.enableStatefulSetAutoDeletePVC"?: string;
   "persistence.accessModes"?: string;
   "persistence.size"?: string;
+  initContainers?: string;
+  extraContainers?: string;
   extraVolumes?: string;
   nodeSelector?: string;
   tolerations?: string;

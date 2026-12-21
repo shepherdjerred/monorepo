@@ -20,6 +20,25 @@ import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepas
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 const MAX_TRACE_BYTES = 50_000_000;
+const MAX_COMPACTED_BLOCK_BYTES = 67_108_864; // 64 MiB (Tempo default is 100 GiB)
+const PARQUET_ROW_GROUP_SIZE_BYTES = 16_000_000; // 16 MB (Tempo default is 100 MB)
+
+/**
+ * Large LLM span body attributes kept whole by `max_attribute_bytes` (matching
+ * OTel GenAI + Codex tool keys in
+ * `packages/llm-observability/src/archive-span-processor.ts`). Storing them as
+ * vParquet5 dedicated `blob` columns uses dictionary-less zstd compression so
+ * high-cardinality JSON bodies cannot blow up the shared `Attrs.Value`
+ * `RLE_DICTIONARY` page during compaction or search.
+ */
+const LLM_BLOB_ATTRIBUTE_NAMES = [
+  "gen_ai.input.messages",
+  "gen_ai.output.messages",
+  "gen_ai.system_instructions",
+  "gen_ai.input.tools",
+  "gen_ai.tool.stdout",
+  "gen_ai.tool.stderr",
+] as const;
 
 /** Objects the root renders beside the Application; the `tempo-companion` companion chart renders the same objects under transition rendering. */
 export function createTempoResources(chart: Chart): OnePasswordItem {
@@ -91,6 +110,7 @@ usage_report:
 compactor:
   compaction:
     block_retention: {{ .Values.tempo.retention }}
+    max_block_bytes: ${MAX_COMPACTED_BLOCK_BYTES.toString()}
 distributor:
   max_attribute_bytes: ${MAX_TRACE_BYTES.toString()}
   receivers:
@@ -143,6 +163,26 @@ metrics_generator:
       },
       // Retention configuration
       retention: "720h", // 30 days of traces
+      // Store traces in vParquet5 with smaller row groups and dictionary-less
+      // `blob` dedicated columns for large LLM body attributes so compaction
+      // and search stay bounded inside the 4 GiB container limit.
+      storage: {
+        trace: {
+          backend: "local",
+          local: { path: "/var/tempo/traces" },
+          wal: { path: "/var/tempo/wal" },
+          block: {
+            version: "vParquet5",
+            parquet_row_group_size_bytes: PARQUET_ROW_GROUP_SIZE_BYTES,
+            parquet_dedicated_columns: LLM_BLOB_ATTRIBUTE_NAMES.map((name) => ({
+              name,
+              scope: "span",
+              type: "string",
+              options: ["blob"],
+            })),
+          },
+        },
+      },
       // The single binary shares its memory limit with ingestion. Bound search
       // fanout so wide trace searches leave room for ingestion and WAL replay.
       queryFrontend: { search: { concurrent_jobs: 8 } },
@@ -246,8 +286,8 @@ metrics_generator:
       },
     },
     chart: "tempo",
-    // https://github.com/grafana/helm-charts/tree/main/charts/tempo
-    repoUrl: "https://grafana.github.io/helm-charts",
+    // https://github.com/grafana-community/helm-charts/tree/main/charts/tempo
+    repoUrl: "https://grafana-community.github.io/helm-charts",
     targetRevision: versions.tempo,
     valuesObject: tempoValues,
     // StatefulSet volume-claim templates are immutable after creation.

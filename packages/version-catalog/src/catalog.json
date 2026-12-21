@@ -683,10 +683,10 @@
       "management": {
         "managed": true,
         "datasource": "helm",
-        "registryUrl": "https://grafana.github.io/helm-charts",
+        "registryUrl": "https://grafana-community.github.io/helm-charts",
         "versioning": "semver"
       },
-      "value": "1.24.4",
+      "value": "2.4.0",
       "component": true
     },
     {
