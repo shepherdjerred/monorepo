@@ -240,32 +240,30 @@ export async function upsertLinksInTx(
   return results;
 }
 
-function resolveWorktreeCreateAttrs(
-  agent: PrismaAgentRow,
-  input: HeartbeatWorktree,
-) {
-  return {
-    machineId: input.machineId ?? agent.machineId ?? null,
-    repo: input.repo ?? null,
-    branch: input.branch ?? null,
-    headSha: input.headSha ?? null,
-    dirty: input.dirty ?? false,
-    createdByAgent: input.createdByAgent ?? false,
-  };
+function firstDefined<T>(
+  ...values: readonly (T | null | undefined)[]
+): T | null {
+  for (const v of values) if (v !== undefined && v !== null) return v;
+  return null;
 }
 
-function resolveWorktreeUpdateAttrs(
+function resolveWorktreeAttrs(
   agent: PrismaAgentRow,
   input: HeartbeatWorktree,
   existing: PrismaAgentWorktreeRow | null,
 ) {
   return {
-    machineId: input.machineId ?? existing?.machineId ?? agent.machineId,
-    repo: input.repo ?? existing?.repo ?? null,
-    branch: input.branch ?? existing?.branch ?? null,
-    headSha: input.headSha ?? existing?.headSha ?? null,
-    dirty: input.dirty ?? existing?.dirty ?? false,
-    createdByAgent: input.createdByAgent ?? existing?.createdByAgent ?? false,
+    machineId: firstDefined(
+      input.machineId,
+      existing?.machineId,
+      agent.machineId,
+    ),
+    repo: firstDefined(input.repo, existing?.repo),
+    branch: firstDefined(input.branch, existing?.branch),
+    headSha: firstDefined(input.headSha, existing?.headSha),
+    dirty: firstDefined(input.dirty, existing?.dirty) ?? false,
+    createdByAgent:
+      firstDefined(input.createdByAgent, existing?.createdByAgent) ?? false,
   };
 }
 
@@ -280,32 +278,24 @@ function buildWorktreeUpsertPayload(params: {
 }) {
   const { agent, hostname, input, existing, observedAt } = params;
   const removed = input.removed === true;
-  const isHerdrPool =
-    input.isHerdrPool ??
-    existing?.isHerdrPool ??
-    input.path.includes(".herdr/worktrees");
-  const status = removed ? "removed" : "active";
-  const removedAt = removed ? observedAt : null;
-
+  const common = {
+    isHerdrPool:
+      firstDefined(input.isHerdrPool, existing?.isHerdrPool) ??
+      input.path.includes(".herdr/worktrees"),
+    status: removed ? "removed" : "active",
+    lastSeenAt: observedAt,
+    removedAt: removed ? observedAt : null,
+  };
   return {
     create: {
       agentId: agent.id,
       hostname,
       path: input.path,
-      ...resolveWorktreeCreateAttrs(agent, input),
-      isHerdrPool,
-      status,
+      ...resolveWorktreeAttrs(agent, input, null),
+      ...common,
       firstSeenAt: observedAt,
-      lastSeenAt: observedAt,
-      removedAt,
     },
-    update: {
-      ...resolveWorktreeUpdateAttrs(agent, input, existing),
-      isHerdrPool,
-      status,
-      lastSeenAt: observedAt,
-      removedAt,
-    },
+    update: { ...resolveWorktreeAttrs(agent, input, existing), ...common },
   };
 }
 
@@ -316,11 +306,12 @@ export async function upsertWorktreeInTx(
   observedAt: Date,
 ): Promise<AgentWorktree> {
   const hostname =
-    input.hostname ??
-    agent.hostname ??
-    input.machineId ??
-    agent.machineId ??
-    "unknown";
+    firstDefined(
+      input.hostname,
+      agent.hostname,
+      input.machineId,
+      agent.machineId,
+    ) ?? "unknown";
   const where = {
     agentId_hostname_path: { agentId: agent.id, hostname, path: input.path },
   };

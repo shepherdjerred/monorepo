@@ -50,8 +50,8 @@ import {
   toStoredPriority,
   toWorktree,
 } from "#infrastructure/prisma-mapping.ts";
+import { createPrismaPlanQueries } from "#infrastructure/prisma-plan-queries.ts";
 import {
-  createPrismaPlanQueries,
   findPrismaLinksByRef,
   listPrismaAgents,
   resolvePrismaTarget,

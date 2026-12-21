@@ -214,55 +214,20 @@ export type ProfileLinkCounts = {
 };
 
 export function countProfileLinks(profile: AgentProfile): ProfileLinkCounts {
-  let issues = 0;
-  let incidents = 0;
-  let prs = 0;
-  let deliveries = 0;
-  let artifacts = 0;
-  let traces = 0;
-  for (const link of profile.links) {
-    switch (link.kind) {
-      case "tracker_issue":
-      case "forum_post": {
-        issues += 1;
-        break;
-      }
-      case "incident":
-      case "alert": {
-        incidents += 1;
-        break;
-      }
-      case "pr": {
-        prs += 1;
-        break;
-      }
-      case "delivery": {
-        deliveries += 1;
-        break;
-      }
-      case "artifact": {
-        artifacts += 1;
-        break;
-      }
-      case "trace": {
-        traces += 1;
-        break;
-      }
-      case "commit":
-      case "plan":
-      case "report":
-      case "session_archive": {
-        break;
-      }
-    }
-  }
+  const grouped = groupAgentLinks(profile.links);
+  const deliveries =
+    grouped.standaloneDeliveries.length +
+    grouped.prsWithDeliveries.reduce(
+      (sum, item) => sum + item.deliveries.length,
+      0,
+    );
   return {
-    issues,
-    incidents,
-    prs,
+    issues: grouped.issuesAndForum.length,
+    incidents: grouped.incidentsAndAlerts.length,
+    prs: grouped.prsWithDeliveries.length,
     deliveries,
-    artifacts,
-    traces,
+    artifacts: grouped.artifacts.length,
+    traces: grouped.traces.length,
     plans: profile.plans.length,
   };
 }

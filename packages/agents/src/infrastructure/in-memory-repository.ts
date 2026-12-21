@@ -13,10 +13,8 @@ import {
   type AgentWorktreeReport,
   type DiscoverHit,
   type EndAgentInput,
-  type ExtendedAgentLinkInput,
   type HeartbeatBatchInput,
   type HeartbeatBatchOutput,
-  type HeartbeatWorktree,
   type LinksByRefInput,
   type ListAgentsInput,
   type ListPlansInput,
@@ -62,10 +60,10 @@ import {
   countStoredAgentsByStatus,
   findInMemoryLinksByRef,
   listInMemoryAgents,
-  resolveInMemoryTarget,
   toAgentRecord,
   type StoredAgent,
 } from "#infrastructure/in-memory-search.ts";
+import { resolveInMemoryTarget } from "#infrastructure/in-memory-target.ts";
 import {
   AgentNotFoundError,
   buildPlanFallbackEnvelope,
@@ -181,28 +179,6 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     };
   }
 
-  #upsertLinksForAgent(
-    agent: StoredAgent,
-    links: readonly ExtendedAgentLinkInput[],
-    source: string | undefined,
-    observedAt: Date,
-  ): AgentLink[] {
-    return upsertInMemoryLinks(this.#links, {
-      agentId: agent.id,
-      links,
-      source,
-      observedAt,
-    });
-  }
-
-  #upsertWorktreeInternal(
-    agent: StoredAgent,
-    input: HeartbeatWorktree & { readonly removed?: boolean | undefined },
-    observedAt: Date,
-  ): AgentWorktree {
-    return upsertInMemoryWorktree(this.#worktrees, agent, input, observedAt);
-  }
-
   #endVanishedTerminal(
     vanished: NonNullable<HeartbeatBatchInput["vanishedTerminals"]>[number],
     batchTime: Date,
@@ -247,12 +223,12 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     const links =
       input.links === undefined || input.links.length === 0
         ? []
-        : this.#upsertLinksForAgent(
-            stored,
-            input.links,
-            input.source,
+        : upsertInMemoryLinks(this.#links, {
+            agentId: stored.id,
+            links: input.links,
+            source: input.source,
             observedAt,
-          );
+          });
     return Promise.resolve({
       agent: toAgentRecord(stored),
       created,
@@ -277,15 +253,20 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       });
       if (result.snapshotRecorded) snapshotsRecorded += 1;
       if (entry.worktree !== undefined) {
-        this.#upsertWorktreeInternal(result.stored, entry.worktree, observedAt);
-      }
-      if (entry.links !== undefined && entry.links.length > 0) {
-        this.#upsertLinksForAgent(
+        upsertInMemoryWorktree(
+          this.#worktrees,
           result.stored,
-          entry.links,
-          input.source,
+          entry.worktree,
           observedAt,
         );
+      }
+      if (entry.links !== undefined && entry.links.length > 0) {
+        upsertInMemoryLinks(this.#links, {
+          agentId: result.stored.id,
+          links: entry.links,
+          source: input.source,
+          observedAt,
+        });
       }
     }
     const endedKeys: AgentKey[] = [];
@@ -386,12 +367,12 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       ? Promise.reject(new AgentNotFoundError(input.agentKey))
       : Promise.resolve({
           agentKey: agent.key,
-          links: this.#upsertLinksForAgent(
-            agent,
-            input.links,
-            input.source,
-            parseTimestamp(input.observedAt, now),
-          ),
+          links: upsertInMemoryLinks(this.#links, {
+            agentId: agent.id,
+            links: input.links,
+            source: input.source,
+            observedAt: parseTimestamp(input.observedAt, now),
+          }),
         });
   };
 
@@ -415,7 +396,12 @@ export class InMemoryAgentsRepository implements AgentsRepository {
         observedAt,
       }).stored;
     return Promise.resolve(
-      this.#upsertWorktreeInternal(agent, { ...input, hostname }, observedAt),
+      upsertInMemoryWorktree(
+        this.#worktrees,
+        agent,
+        { ...input, hostname },
+        observedAt,
+      ),
     );
   }
 

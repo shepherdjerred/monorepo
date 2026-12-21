@@ -247,6 +247,13 @@ export function createLlmGatewayDeployment(
     readOnly: true,
   });
 
+  createLlmGatewayPdb(chart);
+  createLlmProxyService(chart);
+
+  return webService;
+}
+
+function createLlmGatewayPdb(chart: Chart) {
   new KubePodDisruptionBudget(chart, "llm-gateway-pdb", {
     metadata: { name: "llm-gateway" },
     spec: {
@@ -254,7 +261,9 @@ export function createLlmGatewayDeployment(
       selector: { matchLabels: { app: "llm-gateway" } },
     },
   });
+}
 
+function createLlmProxyService(chart: Chart) {
   new KubeService(chart, "llm-proxy-service", {
     metadata: {
       name: "llm-proxy",
@@ -276,6 +285,4 @@ export function createLlmGatewayDeployment(
       ],
     },
   });
-
-  return webService;
 }

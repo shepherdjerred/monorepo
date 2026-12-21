@@ -1,16 +1,9 @@
-import { z } from "zod";
 import type { TranscriptMessage } from "#shared/contract.ts";
-
-const UnknownRecordSchema = z.record(z.string(), z.unknown());
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  const parsed = UnknownRecordSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
-
-function asString(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
-}
+import {
+  asRecord,
+  asString,
+  extractSseResponseMessages,
+} from "#infrastructure/transcript-sse.ts";
 
 function stringifyPayload(value: unknown): string {
   if (typeof value === "string") return value;
@@ -293,124 +286,17 @@ function extractRequestMessages(
   return out;
 }
 
-type SseAccumulator = {
-  completedResponse: unknown;
-  readonly textChunks: string[];
-  activeToolName: string | null;
-  readonly toolChunks: string[];
-};
-
-function flushSseTool(
-  acc: SseAccumulator,
-  timestamp: string | null,
-  out: TranscriptMessage[],
-): void {
-  if (acc.activeToolName === null) return;
-  pushMessage(out, {
-    role: "assistant",
-    text: acc.toolChunks.join(""),
-    timestamp,
-    toolName: acc.activeToolName,
-  });
-  acc.activeToolName = null;
-  acc.toolChunks.length = 0;
-}
-
-function applyAnthropicDelta(
-  delta: Readonly<Record<string, unknown>>,
-  acc: SseAccumulator,
-): void {
-  const deltaType = asString(delta["type"]);
-  if (deltaType === "text_delta") {
-    const text = asString(delta["text"]);
-    if (text !== null) acc.textChunks.push(text);
-  } else if (deltaType === "input_json_delta") {
-    const partial = asString(delta["partial_json"]);
-    if (partial !== null) acc.toolChunks.push(partial);
-  }
-}
-
-function applyChoiceDeltas(
-  choices: readonly unknown[],
-  acc: SseAccumulator,
-): void {
-  for (const choice of choices) {
-    const delta = asRecord(asRecord(choice)?.["delta"]);
-    const content = asString(delta?.["content"]);
-    if (content !== null) acc.textChunks.push(content);
-  }
-}
-
-function processSseEvent(
-  rec: Readonly<Record<string, unknown>>,
-  acc: SseAccumulator,
-  timestamp: string | null,
-  out: TranscriptMessage[],
-): void {
-  const type = asString(rec["type"]);
-  if (type === "response.completed" || type === "response.done") {
-    const resp = asRecord(rec["response"]);
-    if (resp !== null) acc.completedResponse = resp;
-    return;
-  }
-  if (type === "content_block_start") {
-    const block = asRecord(rec["content_block"]);
-    if (asString(block?.["type"]) === "tool_use") {
-      flushSseTool(acc, timestamp, out);
-      acc.activeToolName = asString(block?.["name"]) ?? "tool_use";
-    }
-    return;
-  }
-  if (type === "content_block_stop") {
-    flushSseTool(acc, timestamp, out);
-    return;
-  }
-  if (type === "content_block_delta") {
-    const delta = asRecord(rec["delta"]);
-    if (delta !== null) applyAnthropicDelta(delta, acc);
-    return;
-  }
-  if (Array.isArray(rec["choices"])) {
-    applyChoiceDeltas(rec["choices"], acc);
-    return;
-  }
-  extractCandidateMessages(rec, timestamp, out);
-}
-
-function extractSseResponseMessages(
-  events: readonly unknown[],
-  timestamp: string | null,
-  out: TranscriptMessage[],
-): void {
-  const acc: SseAccumulator = {
-    completedResponse: undefined,
-    textChunks: [],
-    activeToolName: null,
-    toolChunks: [],
-  };
-  for (const event of events) {
-    const rec = asRecord(event);
-    if (rec !== null) processSseEvent(rec, acc, timestamp, out);
-  }
-  flushSseTool(acc, timestamp, out);
-  if (acc.completedResponse !== undefined) {
-    extractResponseMessages(acc.completedResponse, timestamp, out);
-  } else if (acc.textChunks.length > 0) {
-    pushMessage(out, {
-      role: "assistant",
-      text: acc.textChunks.join(""),
-      timestamp,
-    });
-  }
-}
-
 function extractResponseMessages(
   body: unknown,
   timestamp: string | null,
   out: TranscriptMessage[] = [],
 ): TranscriptMessage[] {
   if (Array.isArray(body)) {
-    extractSseResponseMessages(body, timestamp, out);
+    extractSseResponseMessages(body, timestamp, out, {
+      pushMessage,
+      extractCandidateMessages,
+      extractResponseMessages,
+    });
     return out;
   }
   const rec = asRecord(body);

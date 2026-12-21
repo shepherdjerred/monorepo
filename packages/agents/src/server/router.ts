@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   createConsoleTRPC,
   type ConsoleTRPCContext,
@@ -26,23 +25,17 @@ import {
   type AgentOwnership,
   type AgentProfile,
   type ListAgentsOutput,
-  type UpsertPlanInput,
 } from "#shared/contract.ts";
 import {
   sumUsageSummaries,
   type LlmGatewayUsageClient,
 } from "#infrastructure/llm-gateway-usage.ts";
+import type { AgentsArchive } from "#infrastructure/plan-store.ts";
+import type { AgentsRepository } from "#infrastructure/repository.ts";
 import {
-  buildPlanS3Key,
-  validatePlanS3Key,
-  type AgentsArchive,
-} from "#infrastructure/plan-store.ts";
-import {
-  AgentNotFoundError,
-  PlanNotFoundError,
-  type AgentsRepository,
-  type UpsertPlanRecordInput,
-} from "#infrastructure/repository.ts";
+  mapDomainError,
+  resolvePlanRecordInput,
+} from "#server/router-helpers.ts";
 
 export type AgentsTRPCContext = ConsoleTRPCContext & {
   readonly repository: AgentsRepository;
@@ -81,84 +74,6 @@ function requireScopes(requiredScopes: readonly string[]) {
 const readProcedure = requireScopes(["read", "hub", "device", "service"]);
 const writeProcedure = requireScopes(["write", "device", "service"]);
 const opsProcedure = requireScopes(["ops", "scheduler", "service", "device"]);
-
-function mapDomainError(error: unknown): never {
-  if (
-    error instanceof AgentNotFoundError ||
-    error instanceof PlanNotFoundError
-  ) {
-    throw new TRPCError({
-      code: "NOT_FOUND",
-      message: error.message,
-      cause: error,
-    });
-  }
-  throw error;
-}
-
-function validatePlanKeyOrThrow(s3Key: string): void {
-  try {
-    validatePlanS3Key(s3Key);
-  } catch (error: unknown) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: error instanceof Error ? error.message : "Invalid plan S3 key",
-      cause: error,
-    });
-  }
-}
-
-function resolveInlinePlanInput(
-  input: UpsertPlanInput,
-  content: string,
-): { readonly record: UpsertPlanRecordInput; readonly content: string } {
-  const { content: _content, s3Key, sha256, bytes, ...base } = input;
-  const computedSha256 = createHash("sha256")
-    .update(content, "utf8")
-    .digest("hex");
-  const computedBytes = Buffer.byteLength(content, "utf8");
-  if (sha256 !== undefined && sha256.toLowerCase() !== computedSha256) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "Provided sha256 does not match plan content",
-    });
-  }
-  if (bytes !== undefined && bytes !== computedBytes) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "Provided bytes does not match plan content",
-    });
-  }
-  const resolvedKey = s3Key ?? buildPlanS3Key(input.agentKey, computedSha256);
-  validatePlanKeyOrThrow(resolvedKey);
-  return {
-    record: {
-      ...base,
-      s3Key: resolvedKey,
-      sha256: computedSha256,
-      bytes: computedBytes,
-    },
-    content,
-  };
-}
-
-function resolvePlanRecordInput(input: UpsertPlanInput): {
-  readonly record: UpsertPlanRecordInput;
-  readonly content?: string;
-} {
-  if (input.content !== undefined) {
-    return resolveInlinePlanInput(input, input.content);
-  }
-  const { content: _content, s3Key, sha256, bytes, ...base } = input;
-  if (s3Key === undefined || sha256 === undefined || bytes === undefined) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "Provide either content or all of s3Key, sha256, and bytes",
-    });
-  }
-  validatePlanKeyOrThrow(s3Key);
-  return { record: { ...base, s3Key, sha256, bytes } };
-}
 
 export const appRouter = router({
   agents: router({
