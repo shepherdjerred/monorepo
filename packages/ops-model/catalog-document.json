@@ -4137,8 +4137,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "tempo/prod/3",
-      "configurationRevisionId": "tempo/prod/3"
+      "recipeRevisionId": "tempo/prod/4",
+      "configurationRevisionId": "tempo/prod/4"
     },
     {
       "id": "pyroscope/prod",

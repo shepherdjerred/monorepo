@@ -1,5 +1,5 @@
 {
-  "id": "tempo/prod/3",
+  "id": "tempo/prod/4",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -90,7 +90,7 @@
               "namespace": "tempo"
             },
             "source": {
-              "repoURL": "https://grafana.github.io/helm-charts",
+              "repoURL": "https://grafana-community.github.io/helm-charts",
               "chart": "tempo"
             },
             "syncOptions": [
