@@ -49,6 +49,23 @@ export const VersionResponseSchema = z.object({
 
 export type VersionResponse = z.infer<typeof VersionResponseSchema>;
 
+/** Fetch the deployed backend's build/debug metadata from GET /api/version. */
+export async function fetchBackendVersion(): Promise<VersionResponse> {
+  const response = await fetch("/api/version", { credentials: "include" });
+  if (!response.ok) {
+    throw new Error(`GET /api/version failed: ${response.status.toString()}`);
+  }
+  const body: unknown = await response.json();
+  return VersionResponseSchema.parse(body);
+}
+
+export const BACKEND_VERSION_QUERY_OPTIONS = {
+  queryKey: ["backend-version"],
+  queryFn: fetchBackendVersion,
+  staleTime: 5 * 60 * 1000,
+  retry: false,
+};
+
 /**
  * Whether the app bundle and the backend were built against different tRPC
  * contracts. Compares contract hashes only — NEVER versions: the backend

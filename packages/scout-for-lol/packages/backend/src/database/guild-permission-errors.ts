@@ -183,6 +183,33 @@ export async function recordSuccessfulSend(
 }
 
 /**
+ * Return active permission errors for a guild (channels with at least one
+ * consecutive delivery failure and an errorType other than `"none"`).
+ */
+export async function listActiveGuildPermissionErrors(
+  prisma: ExtendedPrismaClient,
+  serverId: DiscordGuildId,
+) {
+  return prisma.guildPermissionError.findMany({
+    where: {
+      serverId,
+      errorType: { not: "none" },
+      consecutiveErrorCount: { gt: 0 },
+    },
+    orderBy: [{ consecutiveErrorCount: "desc" }, { lastOccurrence: "desc" }],
+    select: {
+      id: true,
+      channelId: true,
+      errorType: true,
+      errorReason: true,
+      consecutiveErrorCount: true,
+      firstOccurrence: true,
+      lastOccurrence: true,
+    },
+  });
+}
+
+/**
  * Clean up old error records (optional maintenance)
  * Removes records that have been successfully resolved for more than 30 days
  */

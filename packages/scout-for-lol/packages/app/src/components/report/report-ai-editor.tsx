@@ -42,6 +42,7 @@ type ProgressItem = {
 export function ReportAiEditor(props: {
   guildId: DiscordGuildId;
   state: ReportFormState;
+  showQuery?: boolean;
   onApplyDraft: (draft: {
     title: string;
     description: string;
@@ -313,7 +314,9 @@ export function ReportAiEditor(props: {
                 </p>
               )}
             </div>
-            <ReportQueryViewer queryText={finalDraft.queryText} />
+            {props.showQuery === true && (
+              <ReportQueryViewer queryText={finalDraft.queryText} />
+            )}
             <p className="text-xs text-scout-subtle">
               {finalDraft.explanation}
             </p>

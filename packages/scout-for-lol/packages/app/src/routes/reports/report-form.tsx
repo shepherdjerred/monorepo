@@ -1,5 +1,5 @@
 import { useRouteGuildId } from "#src/lib/routes/route-params.ts";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Tabs,
   TabsList,
@@ -32,6 +32,7 @@ import {
   EMPTY_REPORT_STATE,
   reportFormOptions,
   ReportFormFields,
+  type ReportFormState,
 } from "#src/components/report/report-form-fields.tsx";
 import { ReportCommonPresets } from "#src/components/report/report-common-presets.tsx";
 import { ReportAiEditor } from "#src/components/report/report-ai-editor.tsx";
@@ -46,11 +47,16 @@ import {
   useScoutForm,
 } from "#src/components/semantic-form.tsx";
 import { ReportFormValueSchema } from "#src/lib/form-schemas.ts";
+import { browserTimezone } from "#src/lib/competitions/competition-time.ts";
+import { useDebugMode } from "#src/hooks/use-debug-mode.ts";
 import {
   UnsavedFormDialog,
   useUnsavedForm,
 } from "#src/hooks/use-unsaved-form.tsx";
 import { FormActions } from "@scout-for-lol/design-system/components/forms/field";
+
+/** Weekly Monday preset matching `CronPresets` so new reports never drop into raw cron entry. */
+export const DEFAULT_NEW_REPORT_CRON = "0 0 * * 1";
 
 function previewTitle(title: string): string {
   return title === "" ? "Preview" : title;
@@ -60,10 +66,35 @@ function queryEditorDisclosure(isEdit: boolean, entryMethod: string) {
   return isEdit || entryMethod === "query" ? "expanded" : "collapsed";
 }
 
+export function buildInitialReportFormState(options: {
+  existing: ExistingReport | undefined;
+  firstChannelId: DiscordChannelId | undefined;
+  timezone?: string;
+}): ReportFormState {
+  const { existing, firstChannelId } = options;
+  if (existing !== undefined) {
+    return {
+      title: existing.title,
+      description: existing.description ?? "",
+      channelId: existing.channelId,
+      queryText: existing.queryText,
+      cronExpression: existing.cronExpression,
+      scheduleTimezone: existing.scheduleTimezone,
+    };
+  }
+  return {
+    ...EMPTY_REPORT_STATE,
+    channelId: firstChannelId ?? "",
+    cronExpression: DEFAULT_NEW_REPORT_CRON,
+    scheduleTimezone: options.timezone ?? browserTimezone(),
+  };
+}
+
 export function ReportForm() {
   const { reportId: idParam } = useParams();
   const guildId = useRouteGuildId();
   const trpc = useTRPC();
+  const debugEnabled = useDebugMode();
   const safeGuildId = guildId ?? "";
 
   const idResult =
@@ -122,6 +153,7 @@ export function ReportForm() {
       guildId={guildId}
       isEdit={isEdit}
       reportId={reportId}
+      debugEnabled={debugEnabled}
       existing={isEdit ? existing : undefined}
       existingError={existingQuery.error}
       onRetryExisting={() => {
@@ -142,6 +174,7 @@ function ReportFormContent(props: {
   guildId: DiscordGuildId;
   isEdit: boolean;
   reportId: ReturnType<typeof ReportIdSchema.parse>;
+  debugEnabled: boolean;
   existing: ExistingReport | undefined;
   existingError: { message: string } | null;
   onRetryExisting: () => void;
@@ -149,28 +182,25 @@ function ReportFormContent(props: {
   channelAvailability: ReturnType<typeof channelAvailabilityForQuery>;
   onRetryChannels: () => void;
 }) {
-  const { guildId, isEdit, reportId, existing } = props;
+  const { guildId, isEdit, reportId, debugEnabled, existing } = props;
   const [entryMethod, setEntryMethod] = useState("preset");
+  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
+  const [appliedNotice, setAppliedNotice] = useState<string | null>(null);
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const formElement = useRef<HTMLFormElement>(null);
   const allowNavigation = useRef(false);
+  const firstChannelId = props.channels?.[0]?.id;
 
   const formDefaults = useMemo(
     () =>
-      existing === undefined
-        ? EMPTY_REPORT_STATE
-        : {
-            title: existing.title,
-            description: existing.description ?? "",
-            channelId: existing.channelId,
-            queryText: existing.queryText,
-            cronExpression: existing.cronExpression,
-            scheduleTimezone: existing.scheduleTimezone,
-          },
-    [existing],
+      buildInitialReportFormState({
+        existing,
+        firstChannelId,
+      }),
+    [existing, firstChannelId],
   );
 
   const createMutation = useMutation(
@@ -239,6 +269,24 @@ function ReportFormContent(props: {
   });
   const state = useSelector(form.store, (store) => store.values);
   const isDirty = useSelector(form.store, (store) => store.isDirty);
+
+  useEffect(() => {
+    if (
+      isEdit ||
+      firstChannelId === undefined ||
+      form.state.values.channelId !== ""
+    ) {
+      return;
+    }
+    if (!form.state.isDirty) {
+      form.reset({ ...form.state.values, channelId: firstChannelId });
+      return;
+    }
+    form.setFieldValue("channelId", firstChannelId);
+  }, [firstChannelId, form, isEdit]);
+
+  const activeEntryMethod =
+    !debugEnabled && entryMethod === "query" ? "preset" : entryMethod;
   const pending = createMutation.isPending || updateMutation.isPending;
   const canSubmit =
     props.channels?.some((channel) => channel.id === state.channelId) === true;
@@ -264,27 +312,30 @@ function ReportFormContent(props: {
         />
 
         {!isEdit && (
-          <Tabs value={entryMethod} onValueChange={setEntryMethod}>
+          <Tabs value={activeEntryMethod} onValueChange={setEntryMethod}>
             <TabsList
               aria-label="Start a report"
               className="flex h-auto flex-wrap justify-start"
             >
               <TabsTrigger value="preset">Use a preset</TabsTrigger>
               <TabsTrigger value="describe">Describe a report</TabsTrigger>
-              <TabsTrigger value="query">Write a query</TabsTrigger>
+              {debugEnabled && (
+                <TabsTrigger value="query">Write a query</TabsTrigger>
+              )}
             </TabsList>
             <TabsContent
               value="preset"
               className="max-h-80 overflow-y-auto rounded-lg focus-visible:outline-2"
             >
               <ReportCommonPresets
+                selectedPresetId={selectedPresetId}
                 onUsePreset={(preset) => {
                   form.setFieldValue("title", preset.title);
                   form.setFieldValue("description", preset.description);
                   form.setFieldValue("queryText", preset.query);
-                  setEntryMethod("query");
-                  requestAnimationFrame(() =>
-                    formElement.current?.querySelector("input")?.focus(),
+                  setSelectedPresetId(preset.id);
+                  setAppliedNotice(
+                    `Applied "${preset.title}" — check the preview and click Create report when ready.`,
                   );
                 }}
               />
@@ -293,19 +344,26 @@ function ReportFormContent(props: {
               <ReportAiEditor
                 guildId={guildId}
                 state={state}
+                showQuery={debugEnabled}
                 onApplyDraft={(draft) => {
                   form.setFieldValue("title", draft.title);
                   form.setFieldValue("description", draft.description);
                   form.setFieldValue("queryText", draft.queryText);
-                  setEntryMethod("query");
-                  requestAnimationFrame(() =>
-                    formElement.current?.querySelector("input")?.focus(),
+                  setSelectedPresetId(null);
+                  setAppliedNotice(
+                    `Applied draft "${draft.title}" — check the preview and click Create report when ready.`,
                   );
                 }}
               />
             </TabsContent>
-            <TabsContent value="query" />
+            {debugEnabled && <TabsContent value="query" />}
           </Tabs>
+        )}
+
+        {appliedNotice !== null && (
+          <p role="status" className="text-sm text-scout-subtle">
+            {appliedNotice}
+          </p>
         )}
 
         <form
@@ -316,6 +374,8 @@ function ReportFormContent(props: {
           onReset={(event) => {
             handleFormReset(event, () => {
               form.reset();
+              setSelectedPresetId(null);
+              setAppliedNotice(null);
             });
           }}
           aria-busy={pending}
@@ -328,16 +388,20 @@ function ReportFormContent(props: {
                 channels={props.channels}
                 channelAvailability={props.channelAvailability}
                 onRetryChannels={props.onRetryChannels}
-                queryHelpHref={`/g/${guildId}/reports/help`}
+                showQueryEditor={debugEnabled}
+                {...(debugEnabled
+                  ? { queryHelpHref: `/g/${guildId}/reports/help` }
+                  : {})}
                 queryEditorDisclosure={queryEditorDisclosure(
                   isEdit,
-                  entryMethod,
+                  activeEntryMethod,
                 )}
                 queryEditorOpen={
-                  queryEditorDisclosure(isEdit, entryMethod) === "expanded"
+                  queryEditorDisclosure(isEdit, activeEntryMethod) ===
+                  "expanded"
                 }
                 onQueryEditorOpenChange={(open) => {
-                  if (open) setEntryMethod("query");
+                  if (open && debugEnabled) setEntryMethod("query");
                 }}
               />
             </fieldset>
@@ -367,21 +431,23 @@ function ReportFormContent(props: {
             sourceCompetitionId={existing?.sourceCompetitionId ?? null}
           />
         </form>
-        <details>
-          <summary className="cursor-pointer text-sm font-medium">
-            Query reference
-          </summary>
-          <ReportDataExplorer
-            guildId={guildId}
-            onInsertIdentifier={(identifier) => {
-              form.setFieldValue("queryText", (current) =>
-                current.trim().length === 0
-                  ? identifier
-                  : `${current} ${identifier}`,
-              );
-            }}
-          />
-        </details>
+        {debugEnabled && (
+          <details>
+            <summary className="cursor-pointer text-sm font-medium">
+              Query reference
+            </summary>
+            <ReportDataExplorer
+              guildId={guildId}
+              onInsertIdentifier={(identifier) => {
+                form.setFieldValue("queryText", (current) =>
+                  current.trim().length === 0
+                    ? identifier
+                    : `${current} ${identifier}`,
+                );
+              }}
+            />
+          </details>
+        )}
         <UnsavedFormDialog blocker={blocker} />
       </div>
     </form.AppForm>

@@ -95,6 +95,7 @@ function CompetitionBuilderReady(props: {
     const initial = initialCompetitionBuilderState({
       channelId: props.channels[0]?.id ?? "",
       timezone,
+      canInvite: props.canInvite,
       ...(props.initialScenarioId === undefined
         ? {}
         : { scenarioId: props.initialScenarioId }),
@@ -279,6 +280,7 @@ function CompetitionBuilderReady(props: {
                     variant={
                       starter?.id === scenario.id ? "secondary" : "outline"
                     }
+                    aria-pressed={starter?.id === scenario.id}
                     className="h-auto min-h-20 items-start justify-start whitespace-normal p-3 text-left"
                     disabled={scenario.value === null}
                     title={scenario.unavailableReason}
@@ -373,6 +375,12 @@ function CompetitionBuilderReady(props: {
                   name={field.name}
                   onBlur={field.handleBlur}
                   onChange={field.handleChange}
+                  onIncludeAllChange={(includeAll) => {
+                    form.setFieldValue(
+                      "visibility",
+                      includeAll ? "SERVER_WIDE" : "OPEN",
+                    );
+                  }}
                 />
               )}
             </form.AppField>

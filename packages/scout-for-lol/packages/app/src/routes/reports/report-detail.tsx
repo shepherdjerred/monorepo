@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { analyticsMeta } from "#src/lib/analytics.ts";
 import { channelLabel } from "#src/lib/format/format.ts";
+import { useDebugMode } from "#src/hooks/use-debug-mode.ts";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
 import { useReportParams } from "#src/lib/routes/route-params.ts";
 import { Button } from "@scout-for-lol/design-system/components/button";
@@ -51,9 +52,12 @@ function ReportHeaderActions(props: {
   deletePending: boolean;
 }) {
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       <Button asChild variant="outline" size="sm">
         <Link to={`/g/${props.guildId}/reports`}>Back</Link>
+      </Button>
+      <Button asChild variant="outline" size="sm">
+        <Link to="/explore">Edit in Explore</Link>
       </Button>
       {!props.systemManaged && props.canEdit && (
         <Button asChild variant="outline" size="sm">
@@ -93,38 +97,47 @@ function ReportDefinitionCards(props: {
   guildId: DiscordGuildId;
   report: ReportRow;
   channels: { id: DiscordChannelId; name: string }[] | undefined;
+  showQuery: boolean;
 }) {
-  const { guildId, report, channels } = props;
+  const { guildId, report, channels, showQuery } = props;
+  const definitionCard = (
+    <Card>
+      <CardHeader>
+        <CardTitle>Definition</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {report.description !== null && (
+          <p className="text-scout-subtle">{report.description}</p>
+        )}
+        <p>
+          <span className="text-scout-subtle">Channel:</span>{" "}
+          {channelLabel(channels, report.channelId)}
+        </p>
+        <p>
+          <span className="text-scout-subtle">Schedule:</span>{" "}
+          <span className="font-mono text-xs">{report.cronExpression}</span> ·{" "}
+          {report.scheduleTimezone} ·{" "}
+          {report.isEnabled ? "enabled" : "disabled"}
+        </p>
+        {report.sourceCompetitionId !== null && (
+          <Link
+            className="text-sm underline"
+            to={`/g/${guildId}/competitions/${report.sourceCompetitionId.toString()}`}
+          >
+            View source competition
+          </Link>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  if (!showQuery) {
+    return definitionCard;
+  }
+
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle>Definition</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          {report.description !== null && (
-            <p className="text-scout-subtle">{report.description}</p>
-          )}
-          <p>
-            <span className="text-scout-subtle">Channel:</span>{" "}
-            {channelLabel(channels, report.channelId)}
-          </p>
-          <p>
-            <span className="text-scout-subtle">Schedule:</span>{" "}
-            <span className="font-mono text-xs">{report.cronExpression}</span> ·{" "}
-            {report.scheduleTimezone} ·{" "}
-            {report.isEnabled ? "enabled" : "disabled"}
-          </p>
-          {report.sourceCompetitionId !== null && (
-            <Link
-              className="text-sm underline"
-              to={`/g/${guildId}/competitions/${report.sourceCompetitionId.toString()}`}
-            >
-              View source competition
-            </Link>
-          )}
-        </CardContent>
-      </Card>
+      {definitionCard}
 
       <Card>
         <CardHeader>
@@ -194,6 +207,7 @@ export function ReportDetail() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { perms } = usePermissions(guildId);
+  const debugEnabled = useDebugMode();
 
   const getKey = trpc.report.get.queryKey({ guildId, reportId });
   const reportValue = Loaded.fromQuery(
@@ -277,6 +291,7 @@ export function ReportDetail() {
                 guildId={guildId}
                 report={report}
                 channels={channelsQuery.data}
+                showQuery={debugEnabled}
               />
               {perms.can("reports", "run") && (
                 <ReportExploration

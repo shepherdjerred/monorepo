@@ -32,7 +32,10 @@ import {
 } from "#src/lib/subscription/add.ts";
 import type { AddSubscriptionResult } from "#src/lib/subscription/types.ts";
 import { removeSubscription } from "#src/lib/subscription/remove.ts";
-import { moveSubscription } from "#src/lib/subscription/move.ts";
+import {
+  bulkMoveSubscriptions,
+  moveSubscription,
+} from "#src/lib/subscription/move.ts";
 import { addSubscriptionChannel } from "#src/lib/subscription/add-channel.ts";
 import {
   setSubscriptionFilters,
@@ -41,7 +44,8 @@ import {
 import { setSubscriptionMuted } from "#src/lib/subscription/mute.ts";
 import { listSubscriptions } from "#src/lib/subscription/list.ts";
 import { ListSubscriptionsInputSchema } from "#src/lib/subscription/types.ts";
-import { recordAudit, AuditActionSchema } from "#src/lib/audit/index.ts";
+import { listActiveGuildPermissionErrors } from "#src/database/guild-permission-errors.ts";
+import { listGuildAuditLog, recordAudit } from "#src/lib/audit/index.ts";
 import { runAuditedMutation } from "#src/lib/audit/audited-mutation.ts";
 import { captureFirstSubscriptionCreated } from "#src/analytics/guild-lifecycle.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
@@ -53,6 +57,12 @@ export const subscriptionRouter = router({
     .input(ListSubscriptionsInputSchema)
     .query(({ input }) => listSubscriptions(input)),
 
+  permissionErrors: guildProcedure("subscriptions", "read")
+    .input(GuildIdInput)
+    .query(({ input }) =>
+      listActiveGuildPermissionErrors(prisma, input.guildId),
+    ),
+
   listAuditLog: guildProcedure("audit", "read")
     .input(
       GuildIdInput.extend({
@@ -60,42 +70,7 @@ export const subscriptionRouter = router({
         cursor: z.number().int().min(1).optional(),
       }),
     )
-    .query(async ({ input }) => {
-      const rows = await prisma.auditLog.findMany({
-        where: { serverId: input.guildId },
-        // `id desc` is the stable tiebreaker for cursor pagination.
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: input.limit + 1,
-        ...(input.cursor === undefined
-          ? {}
-          : { cursor: { id: input.cursor }, skip: 1 }),
-      });
-      const page = rows.slice(0, input.limit);
-      const hasMore = rows.length > input.limit;
-      const items = page.map((r) => {
-        // AuditLog.payload is a free-form JSON string. Old / malformed
-        // rows must not break the whole list — fall back to a synthetic
-        // object so a single bad payload doesn't take the whole page down.
-        let payload: unknown;
-        try {
-          payload = JSON.parse(r.payload);
-        } catch {
-          payload = { _parseError: true, raw: r.payload.slice(0, 200) };
-        }
-        const actionResult = AuditActionSchema.safeParse(r.action);
-        return {
-          id: r.id,
-          createdAt: r.createdAt,
-          actorDiscordId: r.actorDiscordId,
-          action: actionResult.success ? actionResult.data : r.action,
-          targetChannelId: r.targetChannelId,
-          targetPlayerId: r.targetPlayerId,
-          targetAccountId: r.targetAccountId,
-          payload,
-        };
-      });
-      return { items, nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null };
-    }),
+    .query(({ input }) => listGuildAuditLog(input, prisma)),
 
   add: guildMutationProcedure("subscriptions", "create")
     .input(
@@ -443,19 +418,79 @@ export const subscriptionRouter = router({
       });
     }),
 
+  bulkMoveChannel: guildMutationProcedure("subscriptions", "update")
+    .input(
+      z.object({
+        guildId: DiscordGuildIdSchema,
+        fromChannelId: DiscordChannelIdSchema.optional(),
+        toChannelId: DiscordChannelIdSchema,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      // Only verify the destination channel is postable in this guild: the
+      // source channel may be deleted or missing Send Messages (the exact case
+      // that surfaces a GuildPermissionError banner).
+      await assertChannelInGuild({
+        guildId: input.guildId,
+        channelId: input.toChannelId,
+      });
+
+      if (
+        input.fromChannelId !== undefined &&
+        input.fromChannelId === input.toChannelId
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Source and destination channels are the same",
+        });
+      }
+
+      return runAuditedMutation(
+        ctx,
+        input.guildId,
+        (tx) =>
+          bulkMoveSubscriptions(
+            {
+              guildId: input.guildId,
+              ...(input.fromChannelId === undefined
+                ? {}
+                : { fromChannelId: input.fromChannelId }),
+              toChannelId: input.toChannelId,
+            },
+            tx,
+          ),
+        (result) =>
+          result.movedCount > 0 || result.deduplicatedCount > 0
+            ? {
+                action: "SUBSCRIPTION_MOVE",
+                targetChannelId: input.toChannelId,
+                payload: {
+                  bulk: true,
+                  fromChannelId: input.fromChannelId ?? null,
+                  toChannelId: input.toChannelId,
+                  movedCount: result.movedCount,
+                  deduplicatedCount: result.deduplicatedCount,
+                },
+              }
+            : null,
+      );
+    }),
+
   setChannelFilters: guildMutationProcedure("subscriptions", "update")
     .input(
       z.object({
         guildId: DiscordGuildIdSchema,
-        channelId: DiscordChannelIdSchema,
+        channelId: DiscordChannelIdSchema.optional(),
         filters: SubscriptionFilterSpecSchema.nullable(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await assertChannelInGuild({
-        guildId: input.guildId,
-        channelId: input.channelId,
-      });
+      if (input.channelId !== undefined) {
+        await assertChannelInGuild({
+          guildId: input.guildId,
+          channelId: input.channelId,
+        });
+      }
       const actorDiscordId = ctx.user.discordId;
 
       return runAuditedMutation(
@@ -465,7 +500,9 @@ export const subscriptionRouter = router({
           setChannelFilters(
             {
               guildId: input.guildId,
-              channelId: input.channelId,
+              ...(input.channelId === undefined
+                ? {}
+                : { channelId: input.channelId }),
               filters: input.filters,
               actorDiscordId,
             },
@@ -475,7 +512,7 @@ export const subscriptionRouter = router({
           result.kind === "updated"
             ? {
                 action: "SUBSCRIPTION_BULK_SET_FILTERS",
-                targetChannelId: input.channelId,
+                targetChannelId: input.channelId ?? null,
                 payload: { filters: input.filters, count: result.count },
               }
             : null,

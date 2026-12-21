@@ -7,6 +7,7 @@ import {
 import {
   buildCompetitionSubmission,
   competitionBuilderReducer,
+  DEFAULT_COMPETITION_SCENARIO_ID,
   initialCompetitionBuilderState,
 } from "#src/lib/competitions/competition-builder-state.ts";
 import { buildCompetitionScenarios } from "#src/lib/competitions/competition-scenarios.ts";
@@ -219,6 +220,43 @@ describe("competition builder reducer and submission", () => {
     expect(result.value.initialPlayerIds).toEqual([]);
   });
 
+  test("default builder state pre-selects a valid scenario and includes all tracked players", () => {
+    const state = initialCompetitionBuilderState({
+      channelId: DiscordChannelIdSchema.parse("200000000000000005"),
+      timezone: TIMEZONE,
+      now: NOW,
+    });
+    expect(state.starter?.id).toBe(DEFAULT_COMPETITION_SCENARIO_ID);
+    expect(state.visibility).toBe("SERVER_WIDE");
+    const submission = buildCompetitionSubmission(state);
+    expect(submission.ok).toBe(true);
+    if (!submission.ok) return;
+    expect(submission.value.visibility).toBe("SERVER_WIDE");
+    expect(submission.value.initialPlayerIds).toEqual([]);
+  });
+
+  test("default builder state falls back to OPEN visibility when caller lacks invite permission", () => {
+    const state = initialCompetitionBuilderState({
+      channelId: DiscordChannelIdSchema.parse("200000000000000005"),
+      timezone: TIMEZONE,
+      now: NOW,
+      canInvite: false,
+    });
+    expect(state.visibility).toBe("OPEN");
+    expect(buildCompetitionSubmission(state).ok).toBe(true);
+  });
+
+  test("explicit blank scenario still starts with empty title and dates", () => {
+    const state = initialCompetitionBuilderState({
+      channelId: DiscordChannelIdSchema.parse("200000000000000005"),
+      timezone: TIMEZONE,
+      now: NOW,
+      scenarioId: "blank",
+    });
+    expect(state.title).toBe("");
+    expect(state.dates.startDate).toBe("");
+  });
+
   test("review summarizes the actual criterion, queue, roster, dates, and cadence", () => {
     const state = initialCompetitionBuilderState({
       channelId: DiscordChannelIdSchema.parse("823535246066303710"),
@@ -230,7 +268,7 @@ describe("competition builder reducer and submission", () => {
       gameVariant: "Modern League",
       scoring: "Highest rank · Ranked Solo/Duo · Best selected rank",
       window: "League season 2026_SEASON_3_ACT_1",
-      entrants: "Open to All · 0 selected tracked player(s)",
+      entrants: "Server-Wide · All eligible tracked players, capped at 100",
       delivery:
         "#competition-updates · Leaderboard updates 0 9 * * * in America/Los_Angeles",
     });

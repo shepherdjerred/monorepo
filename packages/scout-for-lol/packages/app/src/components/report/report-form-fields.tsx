@@ -129,11 +129,14 @@ type ReportFormFieldsProps = {
   // reveal and focus a hidden invalid query editor.
   queryEditorOpen?: boolean;
   onQueryEditorOpenChange?: (open: boolean) => void;
+  // Hide the raw ScoutQL authoring section unless explicitly enabled (e.g. debug mode).
+  showQueryEditor?: boolean;
 };
 
 const DEFAULT_REPORT_FORM_FIELDS_PROPS: ReportFormFieldsProps = {
   channels: undefined,
   channelAvailability: { status: "ready" },
+  showQueryEditor: true,
 };
 
 export const ReportFormFields = withScoutForm({
@@ -141,6 +144,7 @@ export const ReportFormFields = withScoutForm({
   props: DEFAULT_REPORT_FORM_FIELDS_PROPS,
   render: function ReportFormFieldsContent(props) {
     const { form, queryHelpHref } = props;
+    const showQueryEditor = props.showQueryEditor ?? true;
     const queryExpanded =
       (props.queryEditorDisclosure ?? "expanded") === "expanded";
     const onQueryEditorOpenChange = props.onQueryEditorOpenChange;
@@ -212,98 +216,100 @@ export const ReportFormFields = withScoutForm({
           </form.Subscribe>
         </FormSection>
 
-        <FormSection
-          legend="ScoutQL query"
-          description="Define the match data and visualization for this report."
-        >
-          <Collapsible {...collapsibleState} className="space-y-2">
-            {!queryExpanded && (
-              <CollapsibleTrigger asChild>
-                <button
-                  type="button"
-                  className="group flex w-full items-start justify-between gap-2 rounded-md border border-border px-3 py-2 text-left hover:bg-scout-accent"
-                >
-                  <span className="space-y-0.5">
-                    <span className="block text-sm font-medium">
-                      Advanced: edit the ScoutQL query
+        {showQueryEditor && (
+          <FormSection
+            legend="ScoutQL query"
+            description="Define the match data and visualization for this report."
+          >
+            <Collapsible {...collapsibleState} className="space-y-2">
+              {!queryExpanded && (
+                <CollapsibleTrigger asChild>
+                  <button
+                    type="button"
+                    className="group flex w-full items-start justify-between gap-2 rounded-md border border-border px-3 py-2 text-left hover:bg-scout-accent"
+                  >
+                    <span className="space-y-0.5">
+                      <span className="block text-sm font-medium">
+                        Advanced: edit the ScoutQL query
+                      </span>
+                      <span className="block text-xs text-scout-subtle">
+                        For users comfortable writing queries — the preset
+                        already fills this in.
+                      </span>
                     </span>
-                    <span className="block text-xs text-scout-subtle">
-                      For users comfortable writing queries — the preset already
-                      fills this in.
-                    </span>
-                  </span>
-                  <ChevronDown
-                    className="mt-0.5 h-4 w-4 shrink-0 text-scout-subtle transition-transform group-data-[state=open]:rotate-180"
-                    aria-hidden="true"
-                  />
-                </button>
-              </CollapsibleTrigger>
-            )}
-            <CollapsibleContent className="space-y-2">
-              <div className="flex items-center justify-between">
-                <p id="report-query-label" className="scout-label">
-                  Query
-                </p>
-                {queryHelpHref !== undefined && (
-                  <Button asChild variant="link" size="sm">
-                    <Link to={queryHelpHref}>Full reference</Link>
-                  </Button>
-                )}
-              </div>
-              <form.AppField name="queryText">
-                {(field) => {
-                  const message = field.state.meta.isTouched
-                    ? fieldErrorMessage(field.state.meta.errors)
-                    : undefined;
-                  return (
-                    <Field>
-                      <input
-                        type="hidden"
-                        name={field.name}
-                        value={field.state.value}
-                      />
-                      <div
-                        role="application"
-                        aria-labelledby="report-query-label"
-                        aria-describedby={
-                          message === undefined
-                            ? "report-query-description"
-                            : "report-query-description report-query-error"
-                        }
-                        aria-invalid={message !== undefined || undefined}
-                        tabIndex={message === undefined ? undefined : -1}
-                      >
-                        <ReportQueryEditorField
-                          value={field.state.value}
-                          onChange={field.handleChange}
-                        />
-                      </div>
-                      <FieldDescription id="report-query-description">
-                        End the query with a <code>RENDER &lt;kind&gt;</code>{" "}
-                        clause to set the display, e.g.{" "}
-                        <code>RENDER bar_chart with (y = win_rate)</code>. The
-                        editor autocompletes the kinds and options.
-                      </FieldDescription>
-                      {message === undefined ? null : (
-                        <FieldError id="report-query-error">
-                          {message}
-                        </FieldError>
-                      )}
-                    </Field>
-                  );
-                }}
-              </form.AppField>
-              <details className="rounded-md border border-border">
-                <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-scout-subtle">
-                  Query reference
-                </summary>
-                <div className="border-t border-border p-3">
-                  <ReportQueryDocs />
+                    <ChevronDown
+                      className="mt-0.5 h-4 w-4 shrink-0 text-scout-subtle transition-transform group-data-[state=open]:rotate-180"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </CollapsibleTrigger>
+              )}
+              <CollapsibleContent className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p id="report-query-label" className="scout-label">
+                    Query
+                  </p>
+                  {queryHelpHref !== undefined && (
+                    <Button asChild variant="link" size="sm">
+                      <Link to={queryHelpHref}>Full reference</Link>
+                    </Button>
+                  )}
                 </div>
-              </details>
-            </CollapsibleContent>
-          </Collapsible>
-        </FormSection>
+                <form.AppField name="queryText">
+                  {(field) => {
+                    const message = field.state.meta.isTouched
+                      ? fieldErrorMessage(field.state.meta.errors)
+                      : undefined;
+                    return (
+                      <Field>
+                        <input
+                          type="hidden"
+                          name={field.name}
+                          value={field.state.value}
+                        />
+                        <div
+                          role="application"
+                          aria-labelledby="report-query-label"
+                          aria-describedby={
+                            message === undefined
+                              ? "report-query-description"
+                              : "report-query-description report-query-error"
+                          }
+                          aria-invalid={message !== undefined || undefined}
+                          tabIndex={message === undefined ? undefined : -1}
+                        >
+                          <ReportQueryEditorField
+                            value={field.state.value}
+                            onChange={field.handleChange}
+                          />
+                        </div>
+                        <FieldDescription id="report-query-description">
+                          End the query with a <code>RENDER &lt;kind&gt;</code>{" "}
+                          clause to set the display, e.g.{" "}
+                          <code>RENDER bar_chart with (y = win_rate)</code>. The
+                          editor autocompletes the kinds and options.
+                        </FieldDescription>
+                        {message === undefined ? null : (
+                          <FieldError id="report-query-error">
+                            {message}
+                          </FieldError>
+                        )}
+                      </Field>
+                    );
+                  }}
+                </form.AppField>
+                <details className="rounded-md border border-border">
+                  <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-scout-subtle">
+                    Query reference
+                  </summary>
+                  <div className="border-t border-border p-3">
+                    <ReportQueryDocs />
+                  </div>
+                </details>
+              </CollapsibleContent>
+            </Collapsible>
+          </FormSection>
+        )}
 
         <FormSection
           legend="Delivery schedule"

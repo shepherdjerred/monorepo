@@ -42,8 +42,8 @@ export async function setSubscriptionFilters(
 
 /**
  * Bulk set (or clear) the notification filters for EVERY subscription in a
- * channel within a guild. Powers the web "set all subs in this channel" action.
- * The caller owns the transaction.
+ * channel (or across the whole guild when `channelId` is omitted). Powers the
+ * web bulk filter actions. The caller owns the transaction.
  */
 export async function setChannelFilters(
   input: SetChannelFiltersInput,
@@ -53,13 +53,18 @@ export async function setChannelFilters(
 
   try {
     const serialized = filters ? serializeSubscriptionFilters(filters) : null;
+    const where =
+      channelId === undefined
+        ? { serverId: guildId }
+        : { serverId: guildId, channelId };
     const result = await db.subscription.updateMany({
-      where: { serverId: guildId, channelId },
+      where,
       data: { filters: serialized, updatedTime: new Date() },
     });
 
+    const scopeLabel = channelId ?? `guild ${guildId}`;
     logger.info(
-      `✅ Bulk-set filters for ${result.count.toString()} subscriptions in ${channelId} (${filters ? "applied" : "cleared"})`,
+      `✅ Bulk-set filters for ${result.count.toString()} subscriptions in ${scopeLabel} (${filters ? "applied" : "cleared"})`,
     );
     return { kind: "updated", count: result.count };
   } catch (error) {

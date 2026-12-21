@@ -17,20 +17,27 @@ const trpc = await createOfflineTrpcHarness("trpc-filters-test");
 const { prisma: testPrisma } = trpc;
 
 const guildId = DiscordGuildIdSchema.parse("100000000000000001");
+const otherGuildId = DiscordGuildIdSchema.parse("100000000000000002");
 const channelId = DiscordChannelIdSchema.parse("200000000000000001");
+const secondChannelId = DiscordChannelIdSchema.parse("200000000000000002");
 const actorDiscordId = DiscordAccountIdSchema.parse("300000000000000001");
 
-async function seedSubscription(alias: string) {
+async function seedSubscription(
+  alias: string,
+  targetChannelId = channelId,
+  targetGuildId = guildId,
+) {
   return seedPlayerSubscription(testPrisma, {
     alias,
-    guildId,
-    channelId,
+    guildId: targetGuildId,
+    channelId: targetChannelId,
     actorDiscordId,
   });
 }
 
 beforeEach(async () => {
   await resetSubscriptionTables(testPrisma);
+  await testPrisma.guildPermissionError.deleteMany();
 });
 
 afterAll(async () => {
@@ -98,5 +105,143 @@ describe("subscription.setChannelFilters (bulk, no login)", () => {
       where: { serverId: guildId, action: "SUBSCRIPTION_BULK_SET_FILTERS" },
     });
     expect(audit).not.toBeNull();
+  });
+
+  test("updates every subscription across all channels when channelId is omitted", async () => {
+    await seedSubscription("A", channelId);
+    await seedSubscription("B", secondChannelId);
+
+    const result = await trpc.authedCaller().subscription.setChannelFilters({
+      guildId,
+      filters: {
+        version: 1,
+        filters: [{ type: "queue", queues: ["solo", "flex"] }],
+      },
+    });
+    expect(result).toEqual({ kind: "updated", count: 2 });
+
+    const rows = await testPrisma.subscription.findMany({
+      where: { serverId: guildId },
+    });
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.filters !== null)).toBe(true);
+  });
+});
+
+describe("subscription.permissionErrors (read-only guild query)", () => {
+  test("returns active permission errors for the guild and excludes resolved or foreign rows", async () => {
+    const now = new Date();
+    await testPrisma.guildPermissionError.createMany({
+      data: [
+        {
+          serverId: guildId,
+          channelId,
+          errorType: "missing_permissions",
+          errorReason: "Missing Send Messages",
+          firstOccurrence: now,
+          lastOccurrence: now,
+          consecutiveErrorCount: 4,
+        },
+        {
+          serverId: guildId,
+          channelId: secondChannelId,
+          errorType: "none",
+          errorReason: null,
+          firstOccurrence: now,
+          lastOccurrence: now,
+          consecutiveErrorCount: 0,
+        },
+        {
+          serverId: otherGuildId,
+          channelId,
+          errorType: "missing_permissions",
+          errorReason: "Other guild",
+          firstOccurrence: now,
+          lastOccurrence: now,
+          consecutiveErrorCount: 7,
+        },
+      ],
+    });
+
+    const errors = await trpc
+      .authedCaller()
+      .subscription.permissionErrors({ guildId });
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({
+      channelId,
+      errorType: "missing_permissions",
+      consecutiveErrorCount: 4,
+    });
+  });
+
+  test("rejects an unauthenticated caller", async () => {
+    await expect(
+      trpc.anonCaller().subscription.permissionErrors({ guildId }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("subscription.bulkMoveChannel (bulk move + deduplication + audit)", () => {
+  test("moves subscriptions from a broken channel, deduplicates existing target subs, and audits", async () => {
+    const playerA = await seedSubscription("A", channelId);
+    await seedSubscription("B", channelId);
+    // Player A is already subscribed in secondChannelId — bulk move must
+    // deduplicate rather than throwing a unique-constraint error.
+    await testPrisma.subscription.create({
+      data: {
+        playerId: playerA.id,
+        channelId: secondChannelId,
+        serverId: guildId,
+        creatorDiscordId: actorDiscordId,
+        createdTime: new Date(),
+        updatedTime: new Date(),
+      },
+    });
+
+    const result = await trpc.authedCaller().subscription.bulkMoveChannel({
+      guildId,
+      fromChannelId: channelId,
+      toChannelId: secondChannelId,
+    });
+    expect(result).toEqual({
+      kind: "moved",
+      movedCount: 1,
+      deduplicatedCount: 1,
+    });
+
+    const remainingInSource = await testPrisma.subscription.findMany({
+      where: { serverId: guildId, channelId },
+    });
+    expect(remainingInSource).toHaveLength(0);
+
+    const rowsInTarget = await testPrisma.subscription.findMany({
+      where: { serverId: guildId, channelId: secondChannelId },
+    });
+    expect(rowsInTarget).toHaveLength(2);
+
+    const audit = await testPrisma.auditLog.findFirst({
+      where: { serverId: guildId, action: "SUBSCRIPTION_MOVE" },
+    });
+    expect(audit).not.toBeNull();
+    expect(audit?.targetChannelId).toBe(secondChannelId);
+  });
+
+  test("rejects moving to the same channel", async () => {
+    await expect(
+      trpc.authedCaller().subscription.bulkMoveChannel({
+        guildId,
+        fromChannelId: channelId,
+        toChannelId: channelId,
+      }),
+    ).rejects.toThrow("Source and destination channels are the same");
+  });
+
+  test("rejects an unauthenticated caller", async () => {
+    await expect(
+      trpc.anonCaller().subscription.bulkMoveChannel({
+        guildId,
+        toChannelId: secondChannelId,
+      }),
+    ).rejects.toThrow();
   });
 });

@@ -42,8 +42,9 @@ export type SetSubscriptionFiltersInput = z.infer<
 
 export const SetChannelFiltersInputSchema = z.object({
   guildId: DiscordGuildIdSchema,
-  channelId: DiscordChannelIdSchema,
-  // null clears filters for every subscription in the channel.
+  // When omitted, applies the filter to every subscription in the guild.
+  channelId: DiscordChannelIdSchema.optional(),
+  // null clears filters for every matching subscription.
   filters: SubscriptionFilterSpecSchema.nullable(),
   actorDiscordId: DiscordAccountIdSchema,
 });
