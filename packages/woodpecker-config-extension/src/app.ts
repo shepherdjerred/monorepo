@@ -3,37 +3,19 @@ import type { KeyObject } from "node:crypto";
 import { ConfigExtensionRequestSchema, type Pipeline } from "#src/schemas.ts";
 import { authorizePipeline } from "#src/authorization.ts";
 import { verifySignedRequest } from "#src/signature.ts";
-import { emitWorkflows } from "#src/pipeline/emit.ts";
-import { isWorkEvent, selectSteps } from "#src/pipeline/select.ts";
-import { buildPipelineSteps } from "#src/pipeline/steps.ts";
-import { verifyResourceTier } from "#src/pipeline/tiers.ts";
+import { isWorkEvent } from "#src/pipeline/select.ts";
 import {
-  pipelineComparison,
   resolveAccessOrReject,
   withPrCompletion,
 } from "#src/pipeline/merge/proposal.ts";
 import { resolveCiImages, type ImageFetcher } from "#src/images.ts";
-import type { CiStep } from "#src/pipeline/model.ts";
 import type { changedFilesSince } from "#src/github-compare.ts";
 import type { StackSelection } from "#src/github-stack.ts";
 import type { MergeTrainSelection } from "#src/merge-train.ts";
-import { signRemoteCacheSteps } from "#src/pipeline/turbo-cache.ts";
-import { grantGradleBuildCache } from "#src/pipeline/gradle-build-cache.ts";
-import { grantSccacheWebdav } from "#src/pipeline/sccache-webdav.ts";
-import type { CacheTrustDomain } from "#src/pipeline/cache-trust-domain.ts";
-import { routeSteps } from "#src/pipeline/routing.ts";
-import { groupSmallChecks } from "#src/pipeline/group-small-checks.ts";
 import { isPrVerificationEvent } from "#src/pr-event.ts";
 import { limitedPrSteps } from "#src/pipeline/draft.ts";
-import {
-  maintenanceMode,
-  eligibleMaintenanceSteps,
-  maintenanceSourcePipeline,
-  separateMaintenance,
-} from "#src/pipeline/maintenance.ts";
+import { maintenanceMode } from "#src/pipeline/maintenance.ts";
 import type { SuccessfulWorkflowPipeline } from "#src/woodpecker-api.ts";
-import { cacheSourceSteps } from "#src/pipeline/source-cache.ts";
-import { performanceSteps } from "#src/pipeline/performance.ts";
 import { benchmarkResponse } from "#src/pipeline/benchmark-response.ts";
 import {
   extendedRequest,
@@ -43,13 +25,16 @@ import {
   isExtendedRequest,
   type ExtendedRequest,
 } from "#src/pipeline/extended.ts";
-import {
-  DISABLED_PERFORMANCE,
-  type PerformanceOptions,
-} from "#src/performance-config.ts";
+import type { PerformanceOptions } from "#src/performance-config.ts";
 import { cleanupSupersededPr } from "#src/superseded-pr.ts";
 import { cleanupSupersededMain } from "#src/supersede/superseded-main.ts";
 import { parseSignedPayload, registerErrorBoundary } from "#src/errors.ts";
+import {
+  maintenancePipelineResponse,
+  pipelineEmitter,
+  resolveSelectedPipelineSteps,
+  sourcePinnedEmitter,
+} from "#src/app-pipeline.ts";
 
 export type AppOptions = {
   readonly reportError?: ((error: unknown) => void) | undefined;
@@ -106,139 +91,30 @@ export type AppOptions = {
   ) => Promise<unknown>;
 };
 
-async function pipelineEmitter(
-  options: AppOptions,
-  pipeline: Pipeline,
-  defaultBranch: string,
-  access: {
-    readonly credentialless: boolean;
-    readonly trustDomain: CacheTrustDomain;
-    readonly mergeTrain?: MergeTrainSelection | undefined;
-  },
-) {
-  const { credentialless, trustDomain } = access;
-  const main =
-    ["push", "manual"].includes(pipeline.event) &&
-    pipeline.branch === defaultBranch;
-  const context = {
-    event:
-      isPrVerificationEvent(pipeline) || access.mergeTrain !== undefined
-        ? "pull_request"
-        : pipeline.event,
-    branch: pipeline.branch,
-    defaultBranch,
-    draft: pipeline.pr_draft,
-    maintenance: pipeline.variables["CI_MAINTENANCE_KIND"] !== undefined,
-    extended: isExtendedRequest(pipeline),
-    changedFiles: pipeline.changed_files,
-  };
-  let enabled = false;
-  let performance = DISABLED_PERFORMANCE;
-  if (!credentialless && isWorkEvent(context)) {
-    const sourceBranch =
-      pipeline.refspec === ""
-        ? pipeline.branch
-        : pipeline.refspec.split(":")[0];
-    if (sourceBranch === undefined || sourceBranch === "")
-      throw new Error("Invalid source branch refspec");
-    enabled = (await options.sourceCacheEnabled?.(sourceBranch)) === true;
-    performance =
-      (await options.performanceOptions?.(sourceBranch)) ??
-      DISABLED_PERFORMANCE;
-  }
-  const identity = {
-    commit: pipeline.commit,
-    branch: pipeline.branch,
-    linkUrl: pipeline.forge_url,
-    event: pipeline.event,
-  };
-  const emit = (steps: readonly CiStep[]) =>
-    emitWorkflows(
-      routeSteps(
-        performanceSteps(
-          cacheSourceSteps(steps, {
-            enabled,
-            credentialless,
-            trustDomain,
-            main,
-            image: options.trustedGateImage,
-          }),
-          performance,
-          credentialless,
-        ),
-        { ...context, ramWorkspace: performance.ramWorkspace },
-        options.trustedGateImage,
-      ),
-      identity,
-    );
-  return Object.assign(emit, { performance, sourceCache: enabled });
-}
-
 async function authenticatedRequest(context: Context, options: AppOptions) {
-  // Verify against the exact bytes that were signed, not a re-serialization
-  // of the parsed object.
   const body = await context.req.text();
-
   const headers: Record<string, string> = {};
   for (const [name, value] of Object.entries(context.req.header())) {
     headers[name.toLowerCase()] = value;
   }
-
   const verified = await verifySignedRequest(
     { method: context.req.method, url: context.req.url, headers, body },
     await options.publicKey(),
   );
-  if (!verified) {
-    // The response becomes an executed pipeline, so an unverified caller
-    // learns nothing about why it was rejected.
-    return context.json({ error: "invalid signature" }, 401);
-  }
-
+  if (!verified) return context.json({ error: "invalid signature" }, 401);
   const parsed = ConfigExtensionRequestSchema.safeParse(
     parseSignedPayload(body),
   );
-  if (!parsed.success) {
-    return context.json({ error: "malformed request" }, 400);
-  }
-
+  if (!parsed.success) return context.json({ error: "malformed request" }, 400);
   const { repo, pipeline } = parsed.data;
-
-  // Decided before any other work. A refusal must not be the 204 that means
-  // "keep the configuration you already have", and it must not be a 200
-  // carrying an empty set of configs either: this returns an error status so
-  // the server marks the pipeline errored and schedules nothing. Refusing
-  // first also keeps an untrusted commit from driving the forge reads below.
   const authorization = authorizePipeline(pipeline);
   if (!authorization.allowed) {
     console.warn(`refused pipeline for ${repo.name}: ${authorization.reason}`);
     return context.json({ error: "actor is not permitted to run CI" }, 403);
   }
-
   return { repo, pipeline, authorization };
 }
 
-/**
- * Only the source-cache checkout fetches a commit other than the tip that
- * Woodpecker started; without it the request keeps the tip and is superseded.
- */
-async function sourcePinnedEmitter(
-  pipeline: Pipeline,
-  candidate: Pipeline,
-  build: (target: Pipeline) => ReturnType<typeof pipelineEmitter>,
-) {
-  if (candidate !== pipeline) {
-    const emit = await build(candidate);
-    if (emit.sourceCache) return { target: candidate, emit };
-  }
-  return { target: pipeline, emit: await build(pipeline) };
-}
-
-/**
- * The extended test tier's manual lane. The request names the verified main
- * commit it was selected for; the workflow runs against that commit when it is
- * still the verified one and can be checked out in place of the tip, and
- * otherwise emits a superseded receipt for the dispatcher to read.
- */
 async function extendedVerifyResponse(
   context: Context,
   options: AppOptions,
@@ -280,7 +156,6 @@ async function extendedVerifyResponse(
           await options.changedBase(repo.id, repo.default_branch),
         ),
     (selected) =>
-      // The request parser admits only default-branch work, which is trusted.
       pipelineEmitter(options, selected, repo.default_branch, {
         credentialless: false,
         trustDomain: "trusted",
@@ -296,194 +171,137 @@ async function extendedVerifyResponse(
   });
 }
 
+async function handleCiConfig(
+  context: Context,
+  options: AppOptions,
+  gates: {
+    maintenanceEnabled: (manual: boolean) => Promise<boolean>;
+    extendedVerifyEnabled: () => Promise<boolean>;
+    publishDelivery: (branch: string) => Promise<boolean>;
+  },
+) {
+  const request = await authenticatedRequest(context, options);
+  if (request instanceof Response) return request;
+  const { repo, pipeline, authorization } = request;
+  const benchmark = await benchmarkResponse(context, options, pipeline, {
+    defaultBranch: repo.default_branch,
+    authorization,
+  });
+  if (benchmark !== undefined) return benchmark;
+  const extended = await extendedVerifyResponse(context, options, {
+    repo,
+    pipeline,
+    owner: authorization.actorClass === "owner-controlled",
+    enabled: gates.extendedVerifyEnabled,
+  });
+  if (extended !== undefined) return extended;
+  const maintenance = await maintenanceMode(
+    pipeline,
+    repo.default_branch,
+    authorization.actorClass === "owner-controlled",
+    gates.maintenanceEnabled,
+  );
+  if ("error" in maintenance)
+    return context.json({ error: maintenance.error }, maintenance.status);
+  if (
+    Object.keys(pipeline.variables).some((k) => k.startsWith("TOFU_PLATFORM_"))
+  )
+    return context.json(
+      {
+        error: "Infrastructure plan and apply operations run through Delivery",
+      },
+      400,
+    );
+
+  const access = await resolveAccessOrReject(context, options, {
+    repo,
+    pipeline,
+    authorization,
+  });
+  if (access instanceof Response) return access;
+  const verification =
+    isPrVerificationEvent(pipeline) || access.mergeTrain !== undefined;
+  const selectionContext = {
+    event: verification ? "pull_request" : pipeline.event,
+    branch: pipeline.branch,
+    defaultBranch: repo.default_branch,
+    changedFiles: pipeline.changed_files,
+  };
+  if (maintenance.kind !== undefined) {
+    return maintenancePipelineResponse(context, options, {
+      repo,
+      pipeline,
+      kind: maintenance.kind,
+      access,
+    });
+  }
+  if (!isWorkEvent(selectionContext)) return context.json({ configs: [] });
+
+  const images = await resolveCiImages(pipeline.commit, options.imageFetcher);
+  const emit = await pipelineEmitter(
+    options,
+    pipeline,
+    repo.default_branch,
+    access,
+  );
+  const limited = limitedPrSteps({
+    images,
+    pipeline,
+    context: selectionContext,
+    credentialless: access.credentialless,
+    mergeTrainBase: access.mergeTrain?.baseSha,
+  });
+  if (limited !== undefined) {
+    const configs = emit(limited);
+    await cleanupSupersededPr(
+      options.cancelSupersededPr,
+      repo.id,
+      pipeline,
+      access.credentialless,
+    );
+    return context.json({ configs });
+  }
+  const selected = await resolveSelectedPipelineSteps(options, {
+    repo,
+    pipeline,
+    images,
+    emit,
+    access,
+    selectionContext,
+    verification,
+    separateMaintenanceEnabled: maintenance.enabled,
+    publishDelivery: gates.publishDelivery,
+  });
+  const configs = emit(
+    withPrCompletion(selected, options, pipeline, {
+      images,
+      stack: access.stack,
+      mergeTrain: access.mergeTrain,
+    }),
+  );
+  await cleanupSupersededPr(options.cancelSupersededPr, repo.id, pipeline);
+  await cleanupSupersededMain({
+    repoId: repo.id,
+    pipeline,
+    defaultBranch: repo.default_branch,
+    enabled: options.supersedeMainEnabled,
+    cancel: options.cancelSupersededMain,
+  });
+  return context.json({ configs });
+}
+
 export function createApp(options: AppOptions): Hono {
   const app = new Hono();
   registerErrorBoundary(app, options.reportError);
-  const maintenanceEnabled =
-    options.maintenanceEnabled ?? (() => Promise.resolve(false));
-  const extendedVerifyEnabled =
-    options.extendedVerifyEnabled ?? (() => Promise.resolve(false));
-  const publishDelivery =
-    options.deliveryPublicationEnabled ?? (() => Promise.resolve(false));
+  const gates = {
+    maintenanceEnabled:
+      options.maintenanceEnabled ?? (() => Promise.resolve(false)),
+    extendedVerifyEnabled:
+      options.extendedVerifyEnabled ?? (() => Promise.resolve(false)),
+    publishDelivery:
+      options.deliveryPublicationEnabled ?? (() => Promise.resolve(false)),
+  };
   app.get("/healthz", (context) => context.text("ok"));
-  app.post("/ciconfig", async (context) => {
-    const request = await authenticatedRequest(context, options);
-    if (request instanceof Response) return request;
-    const { repo, pipeline, authorization } = request;
-    const benchmark = await benchmarkResponse(context, options, pipeline, {
-      defaultBranch: repo.default_branch,
-      authorization,
-    });
-    if (benchmark !== undefined) return benchmark;
-    const extended = await extendedVerifyResponse(context, options, {
-      repo,
-      pipeline,
-      owner: authorization.actorClass === "owner-controlled",
-      enabled: extendedVerifyEnabled,
-    });
-    if (extended !== undefined) return extended;
-    const maintenance = await maintenanceMode(
-      pipeline,
-      repo.default_branch,
-      authorization.actorClass === "owner-controlled",
-      maintenanceEnabled,
-    );
-    if ("error" in maintenance)
-      return context.json({ error: maintenance.error }, maintenance.status);
-
-    if (
-      Object.keys(pipeline.variables).some((key) =>
-        key.startsWith("TOFU_PLATFORM_"),
-      )
-    ) {
-      return context.json(
-        {
-          error:
-            "Infrastructure plan and apply operations run through Delivery",
-        },
-        400,
-      );
-    }
-
-    const access = await resolveAccessOrReject(context, options, {
-      repo,
-      pipeline,
-      authorization,
-    });
-    if (access instanceof Response) return access;
-    const {
-      credentialless: credentiallessAutomation,
-      stack,
-      mergeTrain,
-    } = access;
-    const prVerification = isPrVerificationEvent(pipeline);
-    const mergeTrainVerification = mergeTrain !== undefined;
-    const verification = prVerification || mergeTrainVerification;
-    const selectionContext = {
-      event: verification ? "pull_request" : pipeline.event,
-      branch: pipeline.branch,
-      defaultBranch: repo.default_branch,
-      changedFiles: pipeline.changed_files,
-    };
-    if (maintenance.kind !== undefined) {
-      let verified: Promise<string | undefined> | undefined;
-      const verifiedMain = () =>
-        (verified ??= options.changedBase(repo.id, repo.default_branch));
-      const source = pipeline.variables["CI_MAINTENANCE_SOURCE"];
-      const { target, emit } = await sourcePinnedEmitter(
-        pipeline,
-        source === undefined || source === pipeline.commit
-          ? pipeline
-          : maintenanceSourcePipeline(pipeline, await verifiedMain()),
-        (selected) =>
-          pipelineEmitter(options, selected, repo.default_branch, access),
-      );
-      const images = await resolveCiImages(target.commit, options.imageFetcher);
-      return context.json({
-        configs: emit(
-          await eligibleMaintenanceSteps(
-            images,
-            maintenance.kind,
-            target,
-            verifiedMain,
-          ),
-        ),
-      });
-    }
-    // Tag, release, cron, closed-PR and feature-branch push events, and
-    // ordinary PR metadata edits, select nothing. An empty configuration set
-    // makes the server delete the pipeline before it takes an agent slot, a
-    // workspace claim, a pod or a GitHub status; a refusal above stays an
-    // error response and never becomes an empty 200. Decided before the forge
-    // reads below, which such an event has no use for.
-    if (!isWorkEvent(selectionContext)) {
-      return context.json({ configs: [] });
-    }
-
-    const images = await resolveCiImages(pipeline.commit, options.imageFetcher);
-    const emit = await pipelineEmitter(
-      options,
-      pipeline,
-      repo.default_branch,
-      access,
-    );
-
-    const limited = limitedPrSteps({
-      images,
-      pipeline,
-      context: selectionContext,
-      credentialless: credentiallessAutomation,
-      mergeTrainBase: mergeTrain?.baseSha,
-    });
-    if (limited !== undefined) {
-      const configs = emit(limited);
-      await cleanupSupersededPr(
-        options.cancelSupersededPr,
-        repo.id,
-        pipeline,
-        credentiallessAutomation,
-      );
-      return context.json({ configs });
-    }
-
-    const { changedFiles, unknownStackDiff, bases } = await pipelineComparison(
-      pipeline,
-      repo,
-      options,
-      { stack, mergeTrain },
-    );
-    const steps = buildPipelineSteps({
-      images,
-      deliveryPublication: mergeTrainVerification
-        ? false
-        : await publishDelivery(pipeline.branch),
-      ...bases,
-      verifyResources: verifyResourceTier(selectionContext.event, changedFiles),
-    }).map((step) => ({
-      ...step,
-      environment: { ...step.environment, CI_REPO_ID: String(repo.id) },
-    }));
-    const { trustDomain } = access;
-    const selected = groupSmallChecks(
-      grantSccacheWebdav(
-        grantGradleBuildCache(
-          signRemoteCacheSteps(
-            selectSteps(
-              maintenance.enabled ? separateMaintenance(steps) : steps,
-              {
-                ...selectionContext,
-                changedFiles,
-                unknownStackDiff,
-              },
-            ),
-            trustDomain,
-          ),
-          trustDomain,
-        ),
-        trustDomain,
-      ),
-      emit.performance.grouping,
-      verification,
-      credentiallessAutomation,
-    );
-
-    const configs = emit(
-      withPrCompletion(selected, options, pipeline, {
-        images,
-        stack,
-        mergeTrain,
-      }),
-    );
-    await cleanupSupersededPr(options.cancelSupersededPr, repo.id, pipeline);
-    await cleanupSupersededMain({
-      repoId: repo.id,
-      pipeline,
-      defaultBranch: repo.default_branch,
-      enabled: options.supersedeMainEnabled,
-      cancel: options.cancelSupersededMain,
-    });
-    return context.json({ configs });
-  });
-
+  app.post("/ciconfig", (context) => handleCiConfig(context, options, gates));
   return app;
 }

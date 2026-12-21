@@ -202,6 +202,22 @@ function confirmLanding(
   };
 }
 
+function applyReadyOutcome(
+  status: MergeStatus,
+  next: MergeStatus,
+  outcome: Extract<MergeOutcome, { kind: "ready" }>,
+): MergeStatus {
+  if ((status.mode === "single") !== (outcome.prepared.stackNumber === null)) {
+    throw new MergeError("Prepared stack does not match submission mode");
+  }
+  return {
+    ...next,
+    state: "ready",
+    prepared: outcome.prepared,
+    trainEligibleBaseSha: undefined,
+  };
+}
+
 /**
  * Pending, unauthorized and needs-action on dispatch certify no write was issued.
  * An uncertain write can only be reconciled, never prepared or sent again.
@@ -214,20 +230,8 @@ export function applyOutcome(
   validateTransition(kind, outcome, status);
   const next = withEvidence(status, outcome);
   switch (outcome.kind) {
-    case "ready": {
-      if (
-        (status.mode === "single") !==
-        (outcome.prepared.stackNumber === null)
-      ) {
-        throw new MergeError("Prepared stack does not match submission mode");
-      }
-      return {
-        ...next,
-        state: "ready",
-        prepared: outcome.prepared,
-        trainEligibleBaseSha: undefined,
-      };
-    }
+    case "ready":
+      return applyReadyOutcome(status, next, outcome);
     case "needs-train":
       return {
         ...next,

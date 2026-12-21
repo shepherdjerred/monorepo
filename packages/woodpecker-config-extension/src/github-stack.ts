@@ -52,6 +52,21 @@ function matchesPipeline(
   );
 }
 
+async function retryReadMergeStack(
+  pr: number,
+  read: (path: string) => Promise<unknown>,
+  options: StackSelectionOptions,
+) {
+  const delays = options.retryDelaysMs ?? DEFAULT_STACK_RETRY_DELAYS_MS;
+  const sleep = options.sleep ?? ((ms: number) => pause(ms));
+  for (const delayMs of delays) {
+    await sleep(delayMs);
+    const stack = await readMergeStack(pr, read);
+    if (stack !== null) return stack;
+  }
+  return null;
+}
+
 async function resolveRegisteredStack(
   pr: number,
   pipeline: Pipeline,
@@ -59,18 +74,12 @@ async function resolveRegisteredStack(
   options: StackSelectionOptions,
 ) {
   try {
-    let stack = await readMergeStack(pr, read);
+    const stack = await readMergeStack(pr, read);
     if (stack === null && pipeline.branch !== "main") {
       // git-spice pushes branch refs 1-2s before GitHub finishes registering
       // pull.stack (AI-2013). Re-read briefly so stack gates don't miss the
       // initial push.
-      const delays = options.retryDelaysMs ?? DEFAULT_STACK_RETRY_DELAYS_MS;
-      const sleep = options.sleep ?? ((ms: number) => pause(ms));
-      for (const delayMs of delays) {
-        await sleep(delayMs);
-        stack = await readMergeStack(pr, read);
-        if (stack !== null) break;
-      }
+      return await retryReadMergeStack(pr, read, options);
     }
     return stack;
   } catch (error: unknown) {

@@ -1,4 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
+import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
 import {
   MergeTrainStatusSchema,
   MergeTrainWorkSchema,
@@ -14,10 +15,7 @@ import { z } from "zod";
 import { fromRow, load } from "./read.ts";
 import { MergeError } from "./scheduler.ts";
 import {
-  applyLandedBatchUpdate,
-  propagateCiFailed,
-  propagateEvictions,
-  propagateProgress,
+  propagateTrainOutcome,
   type PersistBatchFn,
 } from "./train-propagate.ts";
 import {
@@ -174,6 +172,32 @@ async function createTrainRecord(
   return created;
 }
 
+function shouldHoldCoalesce(
+  eligible: readonly MergeStatus[],
+  totalWaiting: number,
+  config: MergeTrainConfig,
+): boolean {
+  const first = eligible[0];
+  if (first === undefined) return true;
+  // Idle fast-path: a single fresh ready batch with no other waiting routine
+  // batches lands directly via single dispatch with 0s train overhead.
+  if (totalWaiting === 1 && eligible.length === 1 && first.state === "ready") {
+    return true;
+  }
+  const oldestMs = Temporal.Instant.from(first.updatedAt).epochMilliseconds;
+  const waitedSeconds =
+    (Temporal.Now.instant().epochMilliseconds - oldestMs) / 1000;
+  const singleStaleIdle =
+    totalWaiting === 1 &&
+    eligible.length === 1 &&
+    first.trainEligibleBaseSha !== undefined;
+  return (
+    !singleStaleIdle &&
+    eligible.length < config.maxBatchSize &&
+    waitedSeconds < config.coalesceWindowSeconds
+  );
+}
+
 async function maybeCoalesceTrain(
   sql: SQL,
   config: MergeTrainConfig,
@@ -223,33 +247,9 @@ async function maybeCoalesceTrain(
       AND snapshot->>'trainId' IS NULL
       AND state IN ('queued', 'checking', 'ready')`;
   const totalWaiting = z.object({ cnt: z.int() }).parse(waitingCountRow).cnt;
-
-  // Idle fast-path: a single fresh ready batch with no other waiting routine
-  // batches lands directly via single dispatch with 0s train overhead.
-  const first = eligible[0];
-  if (
-    first === undefined ||
-    (totalWaiting === 1 && eligible.length === 1 && first.state === "ready")
-  ) {
-    return null;
-  }
-
-  const oldestMs = Temporal.Instant.from(first.updatedAt).epochMilliseconds;
-  const waitedSeconds =
-    (Temporal.Now.instant().epochMilliseconds - oldestMs) / 1000;
-  const singleStaleIdle =
-    totalWaiting === 1 &&
-    eligible.length === 1 &&
-    first.trainEligibleBaseSha !== undefined;
-  if (
-    !singleStaleIdle &&
-    eligible.length < config.maxBatchSize &&
-    waitedSeconds < config.coalesceWindowSeconds
-  ) {
-    return null;
-  }
-
-  const baseSha = first.trainEligibleBaseSha ?? first.prepared?.baseSha;
+  if (shouldHoldCoalesce(eligible, totalWaiting, config)) return null;
+  const baseSha =
+    eligible[0]?.trainEligibleBaseSha ?? eligible[0]?.prepared?.baseSha;
   if (baseSha === undefined) return null;
 
   const members: MergeTrainMember[] = eligible.map((batch) => ({
@@ -360,47 +360,15 @@ export async function finishTrainWork(
         result.outcome.kind === "all-evicted",
     },
   );
-  const { outcome } = result;
-  switch (outcome.kind) {
-    case "assembled":
-      await propagateEvictions(sql, outcome.evicted, persistBatch);
-      for (const item of outcome.included) {
-        const { status: batch } = await load(sql, item.batchId);
-        await persistBatch(
-          sql,
-          {
-            ...batch,
-            trainId: saved.id,
-            reason: `Verifying in Merge Train ${saved.id} (${String(outcome.included.length)} batch(es))`,
-          },
-          { actor: worker, event: "train-verifying" },
-        );
-      }
-      break;
-    case "all-evicted":
-      await propagateEvictions(sql, outcome.evicted, persistBatch);
-      break;
-    case "pending":
-    case "verified":
-      await propagateProgress(sql, saved, outcome, persistBatch);
-      break;
-    case "ci-failed":
-      await propagateCiFailed(
-        sql,
-        { saved, activeBefore, outcome, createChild: createTrainRecord },
-        persistBatch,
-      );
-      break;
-    case "landed":
-    case "merged":
-      for (const item of outcome.memberResults) {
-        await applyLandedBatchUpdate(sql, item, outcome, persistBatch);
-      }
-      break;
-    case "stale-base":
-    case "unknown":
-    case "cleaned":
-      break;
-  }
+  await propagateTrainOutcome(
+    sql,
+    {
+      saved,
+      activeBefore,
+      outcome: result.outcome,
+      createChild: createTrainRecord,
+    },
+    persistBatch,
+  );
   return saved;
 }

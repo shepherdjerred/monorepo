@@ -185,3 +185,66 @@ export async function propagateProgress(
     );
   }
 }
+
+async function propagateAssembled(
+  sql: SQL,
+  saved: MergeTrainStatus,
+  outcome: Extract<MergeTrainOutcome, { kind: "assembled" }>,
+  persistBatch: PersistBatchFn,
+): Promise<void> {
+  await propagateEvictions(sql, outcome.evicted, persistBatch);
+  for (const item of outcome.included) {
+    const { status: batch } = await load(sql, item.batchId);
+    await persistBatch(
+      sql,
+      {
+        ...batch,
+        trainId: saved.id,
+        reason: `Verifying in Merge Train ${saved.id} (${String(outcome.included.length)} batch(es))`,
+      },
+      { actor: worker, event: "train-verifying" },
+    );
+  }
+}
+
+export async function propagateTrainOutcome(
+  sql: SQL,
+  input: {
+    saved: MergeTrainStatus;
+    activeBefore: readonly MergeTrainMember[];
+    outcome: MergeTrainOutcome;
+    createChild: CreateChildTrainFn;
+  },
+  persistBatch: PersistBatchFn,
+): Promise<void> {
+  const { saved, activeBefore, outcome, createChild } = input;
+  switch (outcome.kind) {
+    case "assembled":
+      await propagateAssembled(sql, saved, outcome, persistBatch);
+      return;
+    case "all-evicted":
+      await propagateEvictions(sql, outcome.evicted, persistBatch);
+      return;
+    case "pending":
+    case "verified":
+      await propagateProgress(sql, saved, outcome, persistBatch);
+      return;
+    case "ci-failed":
+      await propagateCiFailed(
+        sql,
+        { saved, activeBefore, outcome, createChild },
+        persistBatch,
+      );
+      return;
+    case "landed":
+    case "merged":
+      for (const item of outcome.memberResults) {
+        await applyLandedBatchUpdate(sql, item, outcome, persistBatch);
+      }
+      return;
+    case "stale-base":
+    case "unknown":
+    case "cleaned":
+      return;
+  }
+}

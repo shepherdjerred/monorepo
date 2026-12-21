@@ -16,12 +16,8 @@ import {
 } from "#lib/woodpecker/ci.ts";
 import { readMergeCommitSha } from "./adapter.ts";
 import { assembleTrain, cleanupTrain } from "./train-assemble.ts";
-import {
-  landTrain,
-  reconcileTrain,
-  verifyTrain,
-  type TrainLandIO,
-} from "./train-land.ts";
+import { landTrain, verifyTrain, type TrainLandIO } from "./train-land.ts";
+import { reconcileTrain } from "./train-reconcile.ts";
 
 async function readTrainPipeline(
   config: WoodpeckerConfig,
