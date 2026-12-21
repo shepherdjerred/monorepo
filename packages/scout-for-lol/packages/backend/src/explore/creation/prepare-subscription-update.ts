@@ -198,6 +198,53 @@ async function buildUpdateSummary(
   return `Update ${targetLabel} in ${guildName}: ${parts.join(" and ")}.`;
 }
 
+async function validateMatchingSubscriptions(
+  context: CreationToolContext,
+  input: {
+    parsed: ParsedSubscriptionUpdate;
+    aliases: "all" | string[];
+    filters: SubscriptionFilterSpec | null | undefined;
+  },
+): Promise<
+  | { readonly kind: "ok"; readonly matchedCount: number }
+  | { readonly kind: "refused"; readonly result: CreationPrepareResult }
+> {
+  const { parsed, aliases, filters } = input;
+  const matched = await context.db.subscription.findMany({
+    where: {
+      serverId: parsed.guildId,
+      ...(parsed.fromChannelId === undefined
+        ? {}
+        : { channelId: parsed.fromChannelId }),
+      ...(aliases === "all" ? {} : { player: { alias: { in: aliases } } }),
+    },
+    select: { channelId: true },
+  });
+  if (matched.length === 0) {
+    return {
+      kind: "refused",
+      result: creationRefusal(
+        "invalid",
+        "No matching player feeds were found in this server. Use get_server_setup to check active feeds and channels.",
+      ),
+    };
+  }
+  if (
+    filters === undefined &&
+    parsed.toChannelId !== undefined &&
+    matched.every((sub) => sub.channelId === parsed.toChannelId)
+  ) {
+    return {
+      kind: "refused",
+      result: creationRefusal(
+        "invalid",
+        "Every matching feed is already posting in that channel.",
+      ),
+    };
+  }
+  return { kind: "ok", matchedCount: matched.length };
+}
+
 /**
  * Prepare a subscription update (moving feeds between channels and/or updating
  * queue filters) for a human to confirm.
@@ -240,32 +287,12 @@ export async function prepareSubscriptionUpdate(
   });
   if (missingRefusal !== null) return missingRefusal;
 
-  const matched = await context.db.subscription.findMany({
-    where: {
-      serverId: parsed.guildId,
-      ...(parsed.fromChannelId === undefined
-        ? {}
-        : { channelId: parsed.fromChannelId }),
-      ...(aliases === "all" ? {} : { player: { alias: { in: aliases } } }),
-    },
-    select: { channelId: true },
+  const matched = await validateMatchingSubscriptions(context, {
+    parsed,
+    aliases,
+    filters,
   });
-  if (matched.length === 0) {
-    return creationRefusal(
-      "invalid",
-      "No matching player feeds were found in this server. Use get_server_setup to check active feeds and channels.",
-    );
-  }
-  if (
-    filters === undefined &&
-    parsed.toChannelId !== undefined &&
-    matched.every((sub) => sub.channelId === parsed.toChannelId)
-  ) {
-    return creationRefusal(
-      "invalid",
-      "Every matching feed is already posting in that channel.",
-    );
-  }
+  if (matched.kind === "refused") return matched.result;
 
   const payload: CreationIntentPayload = {
     kind: "subscription_update",
@@ -287,7 +314,7 @@ export async function prepareSubscriptionUpdate(
       parsed,
       guildName: lookup.guild.name,
       aliases,
-      matchedCount: matched.length,
+      matchedCount: matched.matchedCount,
       filters,
     }),
     message:

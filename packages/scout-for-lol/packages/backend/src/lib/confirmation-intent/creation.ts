@@ -112,6 +112,10 @@ export type ExecuteCreationIntentParams = {
   initialHistoryImportEnabled: boolean;
 };
 
+function refusalExecution(outcome: CreationIntentOutcome): CreationExecution {
+  return { outcome, audit: null, postCommit: null };
+}
+
 async function executeReport(
   tx: Db,
   params: ExecuteCreationIntentParams & { payload: { kind: "report" } },
@@ -123,18 +127,10 @@ async function executeReport(
     input: payload,
   });
   if (result.kind === "limit_reached") {
-    return {
-      outcome: { kind: "limit_reached", message: result.reason },
-      audit: null,
-      postCommit: null,
-    };
+    return refusalExecution({ kind: "limit_reached", message: result.reason });
   }
   if (result.kind === "invalid_query") {
-    return {
-      outcome: { kind: "invalid_query", message: result.message },
-      audit: null,
-      postCommit: null,
-    };
+    return refusalExecution({ kind: "invalid_query", message: result.message });
   }
   return {
     outcome: {
@@ -167,15 +163,10 @@ async function executeReportUpdate(
   const { payload, guildId } = params;
   const { kind: _kind, guildId: _guildId, reportId, ...input } = payload;
   if (reportUpdateFields(input).length === 0) {
-    return {
-      outcome: {
-        kind: "invalid_configuration",
-        message:
-          "That update changes nothing, so the report was left as it is.",
-      },
-      audit: null,
-      postCommit: null,
-    };
+    return refusalExecution({
+      kind: "invalid_configuration",
+      message: "That update changes nothing, so the report was left as it is.",
+    });
   }
   // Re-runs the mutable/exists/compile checks against live state inside the
   // claim transaction; the caller has already re-checked reports:update.
@@ -185,33 +176,21 @@ async function executeReportUpdate(
     input,
   });
   if (result.kind === "not_found") {
-    return {
-      outcome: {
-        kind: "report_not_found",
-        message:
-          "That report no longer exists in this server. Nothing was changed.",
-      },
-      audit: null,
-      postCommit: null,
-    };
+    return refusalExecution({
+      kind: "report_not_found",
+      message:
+        "That report no longer exists in this server. Nothing was changed.",
+    });
   }
   if (result.kind === "system_managed") {
-    return {
-      outcome: {
-        kind: "report_system_managed",
-        message:
-          "That report is system-managed and cannot be edited. Nothing was changed.",
-      },
-      audit: null,
-      postCommit: null,
-    };
+    return refusalExecution({
+      kind: "report_system_managed",
+      message:
+        "That report is system-managed and cannot be edited. Nothing was changed.",
+    });
   }
   if (result.kind === "invalid_query") {
-    return {
-      outcome: { kind: "invalid_query", message: result.message },
-      audit: null,
-      postCommit: null,
-    };
+    return refusalExecution({ kind: "invalid_query", message: result.message });
   }
   return {
     outcome: {
@@ -301,14 +280,10 @@ function subscriptionRefusal(
   payload: CreationIntentPayload & { kind: "subscription" },
 ): CreationExecution {
   if (result.kind === "account-already-subscribed") {
-    return {
-      outcome: {
-        kind: "account_already_subscribed",
-        message: `That account is already tracked as ${result.existingPlayerAlias}.`,
-      },
-      audit: null,
-      postCommit: null,
-    };
+    return refusalExecution({
+      kind: "account_already_subscribed",
+      message: `That account is already tracked as ${result.existingPlayerAlias}.`,
+    });
   }
   if (result.kind === "subscription-already-exists") {
     return {
@@ -343,20 +318,15 @@ function subscriptionRefusal(
     };
   }
   if (result.kind === "riot-id-not-found") {
-    return {
-      outcome: { kind: "riot_id_not_found", message: result.message },
-      audit: null,
-      postCommit: null,
-    };
+    return refusalExecution({
+      kind: "riot_id_not_found",
+      message: result.message,
+    });
   }
-  return {
-    outcome: {
-      kind: "limit_reached",
-      message: `Limit reached: ${result.current.toString()} of ${result.max.toString()}.`,
-    },
-    audit: null,
-    postCommit: null,
-  };
+  return refusalExecution({
+    kind: "limit_reached",
+    message: `Limit reached: ${result.current.toString()} of ${result.max.toString()}.`,
+  });
 }
 
 /**
@@ -419,11 +389,10 @@ async function executeSubscription(
     params;
   const changed = await trackedPlayersChanged(tx, guildId, payload);
   if (changed !== null) {
-    return {
-      outcome: { kind: "invalid_configuration", message: changed },
-      audit: null,
-      postCommit: null,
-    };
+    return refusalExecution({
+      kind: "invalid_configuration",
+      message: changed,
+    });
   }
   const result = await addSubscription(
     {

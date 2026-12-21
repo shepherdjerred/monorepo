@@ -22,11 +22,13 @@ import {
   markStopping,
 } from "#src/lib/explore/explore-turn-state.ts";
 import {
+  buildExploreStartMutationInput,
   clearExploreClientError,
   dropNewConversationAlias,
   NEW_CONVERSATION_KEY,
   placeStartedExploreRun,
   removeExploreClientRun,
+  seedDiscoveredExploreRun,
   setExploreClientRun,
   shouldReconcileMissingExploreRun,
   type ExploreClientRun,
@@ -52,15 +54,6 @@ import type {
   ExploreRunsContextValue,
   StartExploreTurnInput,
 } from "#src/lib/explore/explore-runs-contract.ts";
-
-function detectBrowserTimezone(): string | undefined {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone.trim();
-    return tz.length > 0 && tz.length <= 100 ? tz : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 function conversationKey(conversationId: string | null): string {
   return conversationId ?? NEW_CONVERSATION_KEY;
@@ -255,25 +248,10 @@ export function ExploreRunsProvider(props: { children: ReactNode }) {
         clearExploreClientError(current, summary.conversationId),
       );
       if (!runsRef.current.has(summary.conversationId)) {
-        const seeded = applyStreamEvent(
-          createPendingTurn({
-            conversationId: summary.conversationId,
-            question: null,
-            leafIdAtStart: summary.leafIdAtStart,
-          }),
-          {
-            type: "started",
-            runId: summary.runId,
-            conversationId: summary.conversationId,
-            questionMessageId: summary.questionMessageId,
-          },
+        const seededRun = seedDiscoveredExploreRun(summary);
+        updateRuns((current) =>
+          setExploreClientRun(current, summary.conversationId, seededRun),
         );
-        updateRuns((current) => {
-          return setExploreClientRun(current, summary.conversationId, {
-            summary,
-            turn: seeded,
-          });
-        });
       }
       updateMarkers((current) =>
         setExploreRunMarker(
@@ -328,19 +306,10 @@ export function ExploreRunsProvider(props: { children: ReactNode }) {
       setErrors((current) => clearExploreClientError(current, key));
 
       try {
-        const browserTimezone = detectBrowserTimezone();
         const summary = ExploreActiveRunSchema.parse(
-          await startMutation.mutateAsync({
-            ...(input.model === undefined ? {} : { model: input.model }),
-            conversationId: input.conversationId,
-            question: input.question,
-            attach: input.attach,
-            ...(input.attachmentIds === undefined ||
-            input.attachmentIds.length === 0
-              ? {}
-              : { attachmentIds: [...input.attachmentIds] }),
-            ...(browserTimezone === undefined ? {} : { browserTimezone }),
-          }),
+          await startMutation.mutateAsync(
+            buildExploreStartMutationInput(input),
+          ),
         );
         const started = applyStreamEvent(initial, {
           type: "started",

@@ -312,35 +312,38 @@ export type EditableIntentDefaults = {
   readonly includeAllTrackedPlayers?: boolean;
 };
 
+function trimmedStringOverride(
+  draftValue: string | undefined,
+  initialValue: string | undefined,
+): string | undefined {
+  const trimmed = draftValue?.trim();
+  return trimmed !== undefined && trimmed !== initialValue && trimmed.length > 0
+    ? trimmed
+    : undefined;
+}
+
 export function computeIntentOverrides(
   initial: EditableIntentDefaults | undefined,
   draft: Partial<EditableIntentDefaults>,
 ): CreationIntentOverrides | undefined {
   if (initial === undefined) return undefined;
   const overrides: CreationIntentOverrides = {};
-  if (
-    draft.title !== undefined &&
-    draft.title.trim().length > 0 &&
-    draft.title.trim() !== initial.title
-  ) {
-    overrides.title = draft.title.trim();
-  }
+  const title = trimmedStringOverride(draft.title, initial.title);
+  if (title !== undefined) overrides.title = title;
   if (draft.channelId !== undefined && draft.channelId !== initial.channelId) {
     overrides.channelId = draft.channelId;
   }
-  if (
-    draft.cronExpression !== undefined &&
-    draft.cronExpression.trim().length > 0 &&
-    draft.cronExpression.trim() !== initial.cronExpression
-  ) {
-    overrides.cronExpression = draft.cronExpression.trim();
-  }
-  if (
-    draft.scheduleTimezone !== undefined &&
-    draft.scheduleTimezone.trim().length > 0 &&
-    draft.scheduleTimezone.trim() !== initial.scheduleTimezone
-  ) {
-    overrides.scheduleTimezone = draft.scheduleTimezone.trim();
+  const cronExpression = trimmedStringOverride(
+    draft.cronExpression,
+    initial.cronExpression,
+  );
+  if (cronExpression !== undefined) overrides.cronExpression = cronExpression;
+  const scheduleTimezone = trimmedStringOverride(
+    draft.scheduleTimezone,
+    initial.scheduleTimezone,
+  );
+  if (scheduleTimezone !== undefined) {
+    overrides.scheduleTimezone = scheduleTimezone;
   }
   if (
     draft.includeAllTrackedPlayers !== undefined &&

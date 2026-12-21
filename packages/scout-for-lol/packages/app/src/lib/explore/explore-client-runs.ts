@@ -1,5 +1,10 @@
 import type { ExploreActiveRun } from "@scout-for-lol/data";
-import type { ExplorePendingTurn } from "#src/lib/explore/explore-turn-state.ts";
+import {
+  applyStreamEvent,
+  createPendingTurn,
+  type ExplorePendingTurn,
+} from "#src/lib/explore/explore-turn-state.ts";
+import type { StartExploreTurnInput } from "#src/lib/explore/explore-runs-contract.ts";
 
 export type ExploreClientRun = {
   summary: ExploreActiveRun | null;
@@ -108,4 +113,46 @@ export function shouldReconcileMissingExploreRun(input: {
     !input.discoveredRunIds.has(input.runId) &&
     !input.observedRunIds.has(input.runId)
   );
+}
+
+export function detectBrowserTimezone(): string | undefined {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone.trim();
+    return tz.length > 0 && tz.length <= 100 ? tz : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function buildExploreStartMutationInput(input: StartExploreTurnInput) {
+  const browserTimezone = detectBrowserTimezone();
+  return {
+    ...(input.model === undefined ? {} : { model: input.model }),
+    conversationId: input.conversationId,
+    question: input.question,
+    attach: input.attach,
+    ...(input.attachmentIds === undefined || input.attachmentIds.length === 0
+      ? {}
+      : { attachmentIds: [...input.attachmentIds] }),
+    ...(browserTimezone === undefined ? {} : { browserTimezone }),
+  };
+}
+
+export function seedDiscoveredExploreRun(
+  summary: ExploreActiveRun,
+): ExploreClientRun {
+  const seeded = applyStreamEvent(
+    createPendingTurn({
+      conversationId: summary.conversationId,
+      question: null,
+      leafIdAtStart: summary.leafIdAtStart,
+    }),
+    {
+      type: "started",
+      runId: summary.runId,
+      conversationId: summary.conversationId,
+      questionMessageId: summary.questionMessageId,
+    },
+  );
+  return { summary, turn: seeded };
 }

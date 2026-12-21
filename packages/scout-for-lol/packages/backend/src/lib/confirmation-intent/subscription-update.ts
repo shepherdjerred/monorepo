@@ -106,28 +106,22 @@ function subscriptionUpdateAuditAction(
     : ("SUBSCRIPTION_SET_FILTERS" as const);
 }
 
-export async function executeSubscriptionUpdate(
-  tx: Db,
-  params: {
-    payload: SubscriptionUpdatePayload;
-    guildId: DiscordGuildId;
-    actorDiscordId: DiscordAccountId;
-  },
-): Promise<SubscriptionUpdateExecution> {
-  const { payload, guildId, actorDiscordId } = params;
-  if (payload.toChannelId === undefined && payload.filters === undefined) {
-    return {
-      outcome: {
-        kind: "invalid_configuration",
-        message:
-          "That update changes nothing, so subscriptions were left as they are.",
-      },
-      audit: null,
-      postCommit: null,
-    };
-  }
+function invalidSubscriptionUpdate(
+  message: string,
+): SubscriptionUpdateExecution {
+  return {
+    outcome: { kind: "invalid_configuration", message },
+    audit: null,
+    postCommit: null,
+  };
+}
 
-  const matched = await tx.subscription.findMany({
+async function findMatchedSubscriptions(
+  tx: Db,
+  guildId: DiscordGuildId,
+  payload: SubscriptionUpdatePayload,
+): Promise<MatchedSubscription[]> {
+  return await tx.subscription.findMany({
     where: {
       serverId: guildId,
       ...(payload.fromChannelId === undefined
@@ -140,30 +134,24 @@ export async function executeSubscriptionUpdate(
     include: { player: { select: { alias: true } } },
     orderBy: { id: "asc" },
   });
+}
 
-  if (matched.length === 0) {
-    return {
-      outcome: {
-        kind: "invalid_configuration",
-        message:
-          "No matching player feeds were found in this server. Nothing was changed.",
-      },
-      audit: null,
-      postCommit: null,
-    };
-  }
-
+async function applyUpdatesToMatched(
+  tx: Db,
+  matched: readonly MatchedSubscription[],
+  params: {
+    guildId: DiscordGuildId;
+    actorDiscordId: DiscordAccountId;
+    payload: SubscriptionUpdatePayload;
+  },
+) {
   let movedCount = 0;
   let filteredCount = 0;
   let firstUpdatedId: number | null = null;
   const updatedAliases: string[] = [];
 
   for (const sub of matched) {
-    const result = await applySubscriptionUpdateToRow(tx, sub, {
-      guildId,
-      actorDiscordId,
-      payload,
-    });
+    const result = await applySubscriptionUpdateToRow(tx, sub, params);
     if (result.moved) movedCount += 1;
     if (result.filtered) filteredCount += 1;
     if (result.moved || result.filtered) {
@@ -172,38 +160,73 @@ export async function executeSubscriptionUpdate(
     }
   }
 
-  if (firstUpdatedId === null) {
-    return {
-      outcome: {
-        kind: "invalid_configuration",
-        message:
-          "Every matching feed was already in the destination channel. Nothing was changed.",
-      },
-      audit: null,
-      postCommit: null,
-    };
+  return { movedCount, filteredCount, firstUpdatedId, updatedAliases };
+}
+
+function resolveAuditTargetChannel(
+  payload: SubscriptionUpdatePayload,
+  matched: readonly MatchedSubscription[],
+): DiscordChannelId | null {
+  return (
+    payload.toChannelId ??
+    payload.fromChannelId ??
+    matched[0]?.channelId ??
+    null
+  );
+}
+
+export async function executeSubscriptionUpdate(
+  tx: Db,
+  params: {
+    payload: SubscriptionUpdatePayload;
+    guildId: DiscordGuildId;
+    actorDiscordId: DiscordAccountId;
+  },
+): Promise<SubscriptionUpdateExecution> {
+  const { payload, guildId, actorDiscordId } = params;
+  if (payload.toChannelId === undefined && payload.filters === undefined) {
+    return invalidSubscriptionUpdate(
+      "That update changes nothing, so subscriptions were left as they are.",
+    );
+  }
+
+  const matched = await findMatchedSubscriptions(tx, guildId, payload);
+  if (matched.length === 0) {
+    return invalidSubscriptionUpdate(
+      "No matching player feeds were found in this server. Nothing was changed.",
+    );
+  }
+
+  const summary = await applyUpdatesToMatched(tx, matched, {
+    guildId,
+    actorDiscordId,
+    payload,
+  });
+  if (summary.firstUpdatedId === null) {
+    return invalidSubscriptionUpdate(
+      "Every matching feed was already in the destination channel. Nothing was changed.",
+    );
   }
 
   return {
     outcome: {
       kind: "updated",
       entity: "subscription",
-      entityId: firstUpdatedId,
+      entityId: summary.firstUpdatedId,
       guildId,
     },
     audit: {
-      action: subscriptionUpdateAuditAction(movedCount, payload.aliases),
-      targetChannelId:
-        payload.toChannelId ??
-        payload.fromChannelId ??
-        matched[0]?.channelId ??
-        null,
+      action: subscriptionUpdateAuditAction(
+        summary.movedCount,
+        payload.aliases,
+      ),
+      targetChannelId: resolveAuditTargetChannel(payload, matched),
       payload: {
-        aliases: updatedAliases,
+        aliases: summary.updatedAliases,
         fromChannelId: payload.fromChannelId ?? null,
         toChannelId: payload.toChannelId ?? null,
-        movedCount,
-        filteredCount,
+        movedCount: summary.movedCount,
+        filteredCount: summary.filteredCount,
         filters: payload.filters ?? null,
         via: "explore",
       },

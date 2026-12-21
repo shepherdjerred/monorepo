@@ -111,6 +111,38 @@ function PostToDiscordDialog(props: {
   );
 }
 
+type ManageableGuildCandidate = PostableGuild & {
+  readonly isDiscordAdmin: boolean;
+  readonly permissions: readonly {
+    readonly resource: string;
+    readonly action: string;
+  }[];
+};
+
+function canPostToGuild(guild: ManageableGuildCandidate): boolean {
+  return (
+    guild.isDiscordAdmin ||
+    guild.permissions.some(
+      (permission) =>
+        permission.resource === "reports" &&
+        (permission.action === "run" || permission.action === "create"),
+    )
+  );
+}
+
+function resolveActiveOptionId(
+  selectedId: string | null,
+  options: readonly { readonly id: string }[],
+): string | null {
+  if (
+    selectedId !== null &&
+    options.some((option) => option.id === selectedId)
+  ) {
+    return selectedId;
+  }
+  return options[0]?.id ?? null;
+}
+
 export function PostToDiscordButton(props: {
   readonly conversationId: string;
   readonly answerId: string;
@@ -126,20 +158,10 @@ export function PostToDiscordButton(props: {
   );
 
   const guildsQuery = useQuery(trpc.guild.listManageable.queryOptions());
-  const postableGuilds = (guildsQuery.data ?? []).filter(
-    (guild) =>
-      guild.isDiscordAdmin ||
-      guild.permissions.some(
-        (permission) =>
-          permission.resource === "reports" &&
-          (permission.action === "run" || permission.action === "create"),
-      ),
+  const postableGuilds = (guildsQuery.data ?? []).filter((guild) =>
+    canPostToGuild(guild),
   );
-  const activeGuildId =
-    selectedGuildId !== null &&
-    postableGuilds.some((guild) => guild.id === selectedGuildId)
-      ? selectedGuildId
-      : (postableGuilds[0]?.id ?? null);
+  const activeGuildId = resolveActiveOptionId(selectedGuildId, postableGuilds);
 
   const channelsQuery = useQuery({
     ...trpc.guild.listChannels.queryOptions({
@@ -148,11 +170,7 @@ export function PostToDiscordButton(props: {
     enabled: open && activeGuildId !== null,
   });
   const channels = channelsQuery.data ?? [];
-  const activeChannelId =
-    selectedChannelId !== null &&
-    channels.some((channel) => channel.id === selectedChannelId)
-      ? selectedChannelId
-      : (channels[0]?.id ?? null);
+  const activeChannelId = resolveActiveOptionId(selectedChannelId, channels);
 
   const postMutation = useMutation(
     trpc.explore.postMessageToDiscord.mutationOptions(),

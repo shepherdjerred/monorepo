@@ -5,7 +5,6 @@ import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
   ExploreActiveRunSchema,
-  type ExploreRunOutcomeSchema,
   ExploreTraceEntrySchema,
   ReportAiEditRequestSchema,
   type ExploreRunOutcome,
@@ -36,20 +35,22 @@ const ReportAiPayloadSchema = z.strictObject({
   exempt: z.boolean(),
 });
 
-function mapExploreOutcome(
-  outcome: z.infer<typeof ExploreRunOutcomeSchema>,
-  partialOutputAvailable: boolean,
-): InteractiveOutcome {
-  if (outcome === "succeeded") {
-    return { status: "completed", partialOutputAvailable };
-  }
-  if (outcome === "stopped") {
-    return { status: "cancelled", partialOutputAvailable };
-  }
-  return outcome === "interrupted"
-    ? { status: "interrupted", partialOutputAvailable }
-    : { status: "failed", partialOutputAvailable };
-}
+const EXPLORE_OUTCOME_STATUS: Record<
+  ExploreRunOutcome,
+  InteractiveOutcome["status"]
+> = {
+  succeeded: "completed",
+  stopped: "cancelled",
+  interrupted: "interrupted",
+  failed: "failed",
+};
+
+const INTERACTIVE_OUTCOME_STATE = {
+  completed: "COMPLETED",
+  cancelled: "CANCELLED",
+  interrupted: "INTERRUPTED",
+  failed: "FAILED",
+} as const;
 
 async function salvageAmbiguousExploreRun(input: {
   database: ExtendedPrismaClient;
@@ -360,10 +361,10 @@ async function runExploreActivity(
       where: { id: run.id },
       select: { partialOutput: true },
     });
-    return mapExploreOutcome(
-      outcome,
-      (persisted.partialOutput?.length ?? 0) > 0,
-    );
+    return {
+      status: EXPLORE_OUTCOME_STATUS[outcome],
+      partialOutputAvailable: (persisted.partialOutput?.length ?? 0) > 0,
+    };
   } finally {
     cancellationSignal.removeEventListener("abort", cancel);
   }
@@ -429,14 +430,7 @@ export async function persistScoutInteractiveOutcome(
   const run = await database.scoutInteractiveRun.update({
     where: { id: input.databaseRunId },
     data: {
-      state:
-        input.outcome.status === "completed"
-          ? "COMPLETED"
-          : input.outcome.status === "cancelled"
-            ? "CANCELLED"
-            : input.outcome.status === "interrupted"
-              ? "INTERRUPTED"
-              : "FAILED",
+      state: INTERACTIVE_OUTCOME_STATE[input.outcome.status],
       outcome: input.outcome.status,
       completedAt: new Date(),
       // Both are mirrored purely so a durable observer can follow a *running*
