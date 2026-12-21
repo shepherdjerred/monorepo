@@ -30,7 +30,9 @@ export type GitHubApprovalOptions = {
 };
 
 export function pullRequestNumber(pipeline: Pipeline): number {
-  const match = /^refs\/pull\/(?<number>[1-9]\d*)\/head$/u.exec(pipeline.ref);
+  const match = /^refs\/pull\/(?<number>[1-9]\d*)\/(?:head|merge)$/u.exec(
+    pipeline.ref,
+  );
   const value = match?.groups?.["number"];
   if (value === undefined) {
     throw new Error("hosted automation pipeline has no pull request ref");

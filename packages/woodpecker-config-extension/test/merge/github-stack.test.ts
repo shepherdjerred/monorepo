@@ -98,18 +98,24 @@ function github(
 
 describe("native stack selection", () => {
   test("includes the top delta and both sides of cumulative renames, using the live main tip", async () => {
-    const selected = await stackSelection(pipeline, "fixture", github());
-    expect(selected).toMatchObject({
-      credentialless: false,
-      verification: {
-        base,
-        members: [
-          { pr: 11, headSha: parent },
-          { pr: 12, headSha: top },
-        ],
-      },
-      paths: ["new", "old", "top-only"],
-    });
+    for (const ref of ["refs/pull/12/head", "refs/pull/12/merge"]) {
+      const selected = await stackSelection(
+        { ...pipeline, ref },
+        "fixture",
+        github(),
+      );
+      expect(selected).toMatchObject({
+        credentialless: false,
+        verification: {
+          base,
+          members: [
+            { pr: 11, headSha: parent },
+            { pr: 12, headSha: top },
+          ],
+        },
+        paths: ["new", "old", "top-only"],
+      });
+    }
   });
   test("rejects stale heads, forged chain commands and untrusted ancestors", async () => {
     await expect(

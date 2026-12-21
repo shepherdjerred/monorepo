@@ -31,8 +31,9 @@ function reviews(body: unknown) {
 }
 
 describe("hosted automation approval", () => {
-  test("parses only a pull-request head ref", () => {
+  test("parses pull-request head and merge refs", () => {
     expect(pullRequestNumber(pipeline())).toBe(42);
+    expect(pullRequestNumber(pipeline({ ref: "refs/pull/42/merge" }))).toBe(42);
     expect(() =>
       pullRequestNumber(pipeline({ ref: "refs/heads/main" })),
     ).toThrow("no pull request ref");
