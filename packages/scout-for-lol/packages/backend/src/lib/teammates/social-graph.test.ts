@@ -12,8 +12,10 @@ import {
 } from "@scout-for-lol/data";
 import {
   aggregateSocialGraph,
-  createParticipantCache,
   mergeSocialGraphSuggestions,
+} from "#src/lib/teammates/social-graph-aggregate.ts";
+import {
+  createParticipantCache,
   summarizeRawMatch,
 } from "#src/lib/teammates/social-graph-cache.ts";
 import {
@@ -307,15 +309,17 @@ describe("expandSocialGraph", () => {
     expect(result.kind).toBe("ok");
     if (result.kind !== "ok") throw new Error("expected ok");
 
-    // mSeen skipped, mCached served from memory, mS3 served from S3,
-    // mRiot1 + mRiot2 fetched from Riot (2), mOverBudget cut by cap.
+    // mSeen checked in S3 archive (not Riot), mCached served from memory,
+    // mS3 served from S3, mRiot1 + mRiot2 fetched from Riot (2), mOverBudget cut by cap.
     expect(readMatchesFromS3).toHaveBeenCalledWith([
+      mSeen,
       mS3,
       mRiot1,
       mRiot2,
       mOverBudget,
     ]);
     expect(fetchMatchFromRiot).toHaveBeenCalledTimes(2);
+    expect(fetchMatchFromRiot).not.toHaveBeenCalledWith(mSeen, REGION);
     expect(result.newRiotFetches).toBe(2);
     expect(result.budgetExhausted).toBe(true);
     expect(result.scannedMatchIds).toHaveLength(4);
@@ -349,6 +353,196 @@ describe("expandSocialGraph", () => {
       deps,
     );
     expect(result).toEqual({ kind: "riot-unavailable" });
+  });
+});
+
+describe("expandSocialGraph disambiguation and multi-hop evidence", () => {
+  test("disambiguates suggestedAlias on duplicate gameNames and existing guild aliases", async () => {
+    const base = await loadMatchTemplate();
+    const alexNa = puuid("alex-na");
+    const alexEuw = puuid("alex-euw");
+    const samNa = puuid("sam-na");
+    const samEuw = puuid("sam-euw");
+    const taken = puuid("existing-collision");
+
+    const rounds = [
+      {
+        region: "AMERICA_NORTH" as const,
+        summary: summarizeRawMatch(
+          buildMatchFixture(base, matchId(30), [
+            { puuid: SEED_A, team: 100, name: "Alice", tag: "NA1" },
+            { puuid: alexNa, team: 100, name: "Alex", tag: "NA1" },
+            { puuid: alexEuw, team: 100, name: "Alex", tag: "EUW" },
+            { puuid: samNa, team: 100, name: "Sam", tag: "123" },
+            { puuid: taken, team: 100, name: "Bob", tag: "NA2" },
+          ]),
+        ),
+      },
+      {
+        region: "EU_WEST" as const,
+        summary: summarizeRawMatch(
+          buildMatchFixture(base, matchId(31), [
+            { puuid: SEED_A, team: 100, name: "Alice", tag: "NA1" },
+            { puuid: samEuw, team: 100, name: "Sam", tag: "123" },
+          ]),
+        ),
+      },
+    ];
+
+    const suggestions = aggregateSocialGraph({
+      rounds,
+      seedPuuids: new Set([SEED_A]),
+      seedAliases: new Map([[SEED_A, "Alice"]]),
+      trackedPuuids: new Set([SEED_A]),
+      existingAliases: new Set(["Alice", "Bob"]),
+      topN: 10,
+    });
+
+    const aliasByPuuid = new Map(
+      suggestions.map((item) => [item.puuid, item.suggestedAlias]),
+    );
+    expect(aliasByPuuid.get(alexNa)).toBe("Alex#NA1");
+    expect(aliasByPuuid.get(alexEuw)).toBe("Alex#EUW");
+    expect(aliasByPuuid.get(taken)).toBe("Bob#NA2");
+    expect(aliasByPuuid.get(samNa)).toBe("Sam#123 (NA)");
+    expect(aliasByPuuid.get(samEuw)).toBe("Sam#123 (EUW)");
+  });
+
+  test("retains seen cached/archived matches as mutual-friend evidence without double-counting games", async () => {
+    const base = await loadMatchTemplate();
+    const shared1 = matchId(41);
+    const shared2 = matchId(42);
+    const duoOnly1 = matchId(43);
+    const duoOnly2 = matchId(44);
+
+    const matchById = new Map<RiotMatchId, RawMatch>([
+      [
+        shared1,
+        buildMatchFixture(
+          base,
+          shared1,
+          [
+            { puuid: SEED_A, team: 100, name: "Alice" },
+            { puuid: SEED_B, team: 100, name: "Bob" },
+            { puuid: MUTUAL, team: 100, name: "Charlie" },
+          ],
+          { endedAt: 1000 },
+        ),
+      ],
+      [
+        shared2,
+        buildMatchFixture(
+          base,
+          shared2,
+          [
+            { puuid: SEED_A, team: 100, name: "Alice" },
+            { puuid: SEED_B, team: 100, name: "Bob" },
+            { puuid: MUTUAL, team: 100, name: "Charlie" },
+          ],
+          { endedAt: 2000 },
+        ),
+      ],
+      [
+        duoOnly1,
+        buildMatchFixture(
+          base,
+          duoOnly1,
+          [
+            { puuid: SEED_A, team: 100, name: "Alice" },
+            { puuid: DUO_ONLY, team: 100, name: "DuoOnly" },
+          ],
+          { endedAt: 8000 },
+        ),
+      ],
+      [
+        duoOnly2,
+        buildMatchFixture(
+          base,
+          duoOnly2,
+          [
+            { puuid: SEED_A, team: 100, name: "Alice" },
+            { puuid: DUO_ONLY, team: 100, name: "DuoOnly" },
+          ],
+          { endedAt: 9000 },
+        ),
+      ],
+    ]);
+
+    const cache = createParticipantCache({ ttlMs: 30 * 60 * 1000 });
+    const fetchMatchFromRiot = vi.fn((id: RiotMatchId) =>
+      Promise.resolve(matchById.get(id)),
+    );
+
+    const hop1 = await expandSocialGraph(
+      {
+        guildId: GUILD_ID,
+        seedAccounts: [{ puuid: SEED_A, region: REGION, alias: "Alice" }],
+        seenMatchIds: [],
+      },
+      {
+        cache,
+        loadTrackedAccounts: () =>
+          Promise.resolve([{ puuid: SEED_A, alias: "Alice" }]),
+        getSeedMatchIds: () =>
+          Promise.resolve([shared1, shared2, duoOnly1, duoOnly2]),
+        getClientRounds: () => Promise.resolve([]),
+        readMatchesFromS3: () => Promise.resolve(new Map()),
+        fetchMatchFromRiot,
+      },
+    );
+    expect(hop1.kind).toBe("ok");
+    if (hop1.kind !== "ok") throw new Error("expected ok");
+    expect(fetchMatchFromRiot).toHaveBeenCalledTimes(4);
+
+    // Hop 2: Bob's recent matches completely overlap Alice's already-seen matches.
+    fetchMatchFromRiot.mockClear();
+    const hop2 = await expandSocialGraph(
+      {
+        guildId: GUILD_ID,
+        seedAccounts: [{ puuid: SEED_B, region: REGION, alias: "Bob" }],
+        seenMatchIds: hop1.scannedMatchIds,
+      },
+      {
+        cache,
+        loadTrackedAccounts: () =>
+          Promise.resolve([
+            { puuid: SEED_A, alias: "Alice" },
+            { puuid: SEED_B, alias: "Bob" },
+          ]),
+        getSeedMatchIds: () => Promise.resolve([shared1, shared2]),
+        getClientRounds: () => Promise.resolve([]),
+        readMatchesFromS3: () => Promise.resolve(new Map()),
+        fetchMatchFromRiot,
+      },
+    );
+    expect(hop2.kind).toBe("ok");
+    if (hop2.kind !== "ok") throw new Error("expected ok");
+    expect(fetchMatchFromRiot).not.toHaveBeenCalled();
+    expect(hop2.newRiotFetches).toBe(0);
+    expect(hop2.scannedMatchIds).toEqual([]);
+    expect(hop2.suggestions).toHaveLength(1);
+    expect(hop2.suggestions[0]).toMatchObject({
+      puuid: MUTUAL,
+      sharedWithAliases: ["Bob"],
+      gamesTogether: 2,
+    });
+
+    // Merging Hop 1 + Hop 2 boosts Charlie as a mutual friend without double-counting games.
+    const merged = mergeSocialGraphSuggestions(
+      hop1.suggestions,
+      hop2.suggestions,
+      new Set([SEED_A, SEED_B]),
+    );
+    expect(merged.map((item) => item.riotId)).toEqual([
+      "Charlie#NA1",
+      "DuoOnly#NA1",
+    ]);
+    expect(merged[0]).toMatchObject({
+      puuid: MUTUAL,
+      gamesTogether: 2,
+      sharedWithCount: 2,
+      sharedWithAliases: ["Alice", "Bob"],
+    });
   });
 });
 

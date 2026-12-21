@@ -1,5 +1,5 @@
 /**
- * Modal submission and teammate select-menu handlers for Discord setup.
+ * Modal submission handlers and shared dependency types for Discord setup.
  */
 
 import {
@@ -19,14 +19,12 @@ import {
   type DiscordGuildId,
   type LeaguePuuid,
   type Region,
-  type SubscriptionFilterSpec,
 } from "@scout-for-lol/data";
 import type { resolveSubscriptionPuuid } from "#src/lib/subscription/add.ts";
 import type { AddSubscriptionResult } from "#src/lib/subscription/types.ts";
 import type {
   ExpandSocialGraphInput,
   ExpandSocialGraphResult,
-  SocialGraphSuggestion,
 } from "#src/lib/teammates/social-graph.ts";
 import { formatTrackResult } from "#src/discord/commands/track.ts";
 import type {
@@ -37,7 +35,6 @@ import {
   MAX_DISCORD_SELECT_OPTIONS,
   SETUP_SESSION_TTL_MS,
   buildExcludeAramFilters,
-  buildSuggestionResponsePayload,
   hasSetupPermission,
   parseFriendlyRegion,
   parseSetupCustomId,
@@ -46,7 +43,8 @@ import {
   type SetupSeedAccount,
   type SetupSession,
   type SetupSessionStore,
-} from "#src/discord/setup/setup-ui.ts";
+} from "#src/discord/setup/setup-session.ts";
+import { buildSuggestionResponsePayload } from "#src/discord/setup/setup-ui.ts";
 
 export const PERMISSION_DENIED_MESSAGE =
   "You need **Administrator**, **Manage Server**, or **Manage Channels** permission to configure Scout.";
@@ -107,14 +105,35 @@ export type SetupSelectInteraction = {
   }) => Promise<unknown>;
 };
 
-function resolveTrackedAlias(result: AddSubscriptionResult): string | null {
+type TrackedSeedOutcome = {
+  readonly alias: string;
+  readonly trackedInSetupChannel: boolean;
+  readonly otherChannelIds: readonly string[];
+};
+
+function resolveTrackedSeedOutcome(
+  result: AddSubscriptionResult,
+  channelId: DiscordChannelId,
+): TrackedSeedOutcome | null {
   switch (result.kind) {
     case "created":
-      return result.player.alias;
-    case "account-already-subscribed":
-      return result.existingPlayerAlias;
+      return {
+        alias: result.player.alias,
+        trackedInSetupChannel: true,
+        otherChannelIds: [],
+      };
     case "subscription-already-exists":
-      return result.playerAlias;
+      return {
+        alias: result.playerAlias,
+        trackedInSetupChannel: true,
+        otherChannelIds: [],
+      };
+    case "account-already-subscribed":
+      return {
+        alias: result.existingPlayerAlias,
+        trackedInSetupChannel: result.channelIds.includes(channelId),
+        otherChannelIds: result.channelIds,
+      };
     case "subscription-limit-reached":
     case "account-limit-reached":
     case "riot-id-not-found":
@@ -123,23 +142,43 @@ function resolveTrackedAlias(result: AddSubscriptionResult): string | null {
   }
 }
 
-function autoSetupStatusLine(
-  trackKind: AddSubscriptionResult["kind"],
-  resolvedAlias: string,
-  riotIdLabel: string,
-  graphResult: ExpandSocialGraphResult,
-): string {
-  const trackPrefix =
-    trackKind === "created"
-      ? `✅ Now tracking **${resolvedAlias}** (${riotIdLabel})!`
-      : `ℹ️ **${resolvedAlias}** is already tracked — checking for teammates!`;
-  switch (graphResult.kind) {
+function formatAutoTrackPrefix(params: {
+  trackKind: AddSubscriptionResult["kind"];
+  outcome: TrackedSeedOutcome;
+  channelId: DiscordChannelId;
+  riotIdLabel: string;
+}): string {
+  const { trackKind, outcome, channelId, riotIdLabel } = params;
+  if (trackKind === "created") {
+    return `✅ Now tracking **${outcome.alias}** (${riotIdLabel})!`;
+  }
+  if (outcome.trackedInSetupChannel) {
+    return `ℹ️ **${outcome.alias}** is already tracked in <#${channelId}> — checking for teammates!`;
+  }
+  if (outcome.otherChannelIds.length > 0) {
+    const channelList = outcome.otherChannelIds
+      .map((id) => `<#${id}>`)
+      .join(", ");
+    return `ℹ️ **${outcome.alias}** is already tracked in ${channelList} (not <#${channelId}>) — checking for teammates to track in <#${channelId}>!`;
+  }
+  return `ℹ️ **${outcome.alias}** is already registered on this server (not tracked in <#${channelId}>) — checking for teammates to track in <#${channelId}>!`;
+}
+
+function autoSetupStatusLine(params: {
+  trackKind: AddSubscriptionResult["kind"];
+  outcome: TrackedSeedOutcome;
+  channelId: DiscordChannelId;
+  riotIdLabel: string;
+  graphResult: ExpandSocialGraphResult;
+}): string {
+  const trackPrefix = formatAutoTrackPrefix(params);
+  switch (params.graphResult.kind) {
     case "riot-unavailable":
       return `${trackPrefix} ⚠️ Match history is temporarily unavailable right now.`;
     case "no-matches":
       return `${trackPrefix} No recent match history was found yet.`;
     case "ok":
-      return `${trackPrefix} Found **${graphResult.suggestions.length.toString()}** suggested teammate${graphResult.suggestions.length === 1 ? "" : "s"} from recent games.`;
+      return `${trackPrefix} Found **${params.graphResult.suggestions.length.toString()}** suggested teammate${params.graphResult.suggestions.length === 1 ? "" : "s"} from recent games.`;
   }
 }
 
@@ -181,13 +220,17 @@ async function completeAutoModalSubmit(params: {
     source: "discord:setup-auto",
   });
 
-  const resolvedAlias = resolveTrackedAlias(trackResult);
-  if (resolvedAlias === null) {
+  const outcome = resolveTrackedSeedOutcome(trackResult, channelId);
+  if (outcome === null) {
     await interaction.editReply({ content: formatTrackResult(trackResult) });
     return;
   }
 
-  const seedAccount: SetupSeedAccount = { puuid, region, alias: resolvedAlias };
+  const seedAccount: SetupSeedAccount = {
+    puuid,
+    region,
+    alias: outcome.alias,
+  };
   const graphResult = await deps.expandGraph({
     guildId,
     seedAccounts: [seedAccount],
@@ -206,19 +249,20 @@ async function completeAutoModalSubmit(params: {
     seenMatchIds:
       graphResult.kind === "ok" ? [...graphResult.scannedMatchIds] : [],
     excludeAram,
-    addedAliases: [resolvedAlias],
+    addedAliases: outcome.trackedInSetupChannel ? [outcome.alias] : [],
     lastSuggestions:
       graphResult.kind === "ok" ? [...graphResult.suggestions] : [],
     expiresAt: Date.now() + SETUP_SESSION_TTL_MS,
   };
   deps.sessions.set(session);
 
-  const statusLine = autoSetupStatusLine(
-    trackResult.kind,
-    resolvedAlias,
-    `${gameName}#${tagLine}`,
+  const statusLine = autoSetupStatusLine({
+    trackKind: trackResult.kind,
+    outcome,
+    channelId,
+    riotIdLabel: `${gameName}#${tagLine}`,
     graphResult,
-  );
+  });
   await interaction.editReply(
     buildSuggestionResponsePayload(session, statusLine),
   );
@@ -318,151 +362,4 @@ export async function handleSetupModalSubmitWithDeps(
     tagLine: puuidResult.tagLine,
     deps,
   });
-}
-
-function recordSeedOnSession(
-  session: SetupSession,
-  seed: SetupSeedAccount,
-): void {
-  if (!session.addedAliases.includes(seed.alias)) {
-    session.addedAliases.push(seed.alias);
-  }
-  if (!session.seedAccounts.some((item) => item.puuid === seed.puuid)) {
-    session.seedAccounts.push(seed);
-  }
-  if (!session.unscannedSeeds.some((item) => item.puuid === seed.puuid)) {
-    session.unscannedSeeds.push(seed);
-  }
-}
-
-async function applySelectedSuggestion(params: {
-  session: SetupSession;
-  suggestion: SocialGraphSuggestion;
-  filters: SubscriptionFilterSpec | null;
-  deps: SetupDeps;
-}): Promise<{
-  addedAlias?: string;
-  skippedNote?: string;
-  removePuuid?: LeaguePuuid;
-}> {
-  const { session, suggestion, filters, deps } = params;
-  const result = await deps.trackPlayer({
-    guildId: session.guildId,
-    channelId: session.channelId,
-    region: suggestion.region,
-    gameName: suggestion.gameName,
-    tagLine: suggestion.tagLine,
-    puuid: suggestion.puuid,
-    alias: suggestion.suggestedAlias,
-    creatorDiscordId: session.userId,
-    filters,
-    source: "discord:setup-auto",
-  });
-
-  switch (result.kind) {
-    case "created":
-    case "subscription-already-exists": {
-      const alias =
-        result.kind === "created" ? result.player.alias : result.playerAlias;
-      recordSeedOnSession(session, {
-        puuid: suggestion.puuid,
-        region: suggestion.region,
-        alias,
-      });
-      return { addedAlias: alias, removePuuid: suggestion.puuid };
-    }
-    case "account-already-subscribed":
-      return {
-        skippedNote: `${suggestion.riotId} (already tracked as ${result.existingPlayerAlias})`,
-        removePuuid: suggestion.puuid,
-      };
-    case "subscription-limit-reached":
-      return {
-        skippedNote: `${suggestion.riotId} (server tracking limit reached)`,
-      };
-    case "account-limit-reached":
-      return { skippedNote: `${suggestion.riotId} (account limit reached)` };
-    case "riot-id-not-found":
-      return { skippedNote: `${suggestion.riotId} (Riot ID not found)` };
-    case "internal-error":
-      return { skippedNote: `${suggestion.riotId} (could not be added)` };
-  }
-}
-
-function formatSelectStatusLine(
-  newlyAdded: readonly string[],
-  skippedNotes: readonly string[],
-): string {
-  const parts: string[] = [];
-  if (newlyAdded.length > 0)
-    parts.push(`✅ Added **${newlyAdded.join(", ")}**!`);
-  if (skippedNotes.length > 0) {
-    parts.push(`ℹ️ Skipped: ${skippedNotes.join(", ")}.`);
-  }
-  return parts.length > 0 ? parts.join(" ") : "ℹ️ No new players were added.";
-}
-
-export async function handleSetupSelectMenuWithDeps(
-  interaction: SetupSelectInteraction,
-  deps: SetupDeps,
-): Promise<void> {
-  if (parseSetupCustomId(interaction.customId) !== "select") return;
-
-  if (
-    interaction.guildId === null ||
-    !hasSetupPermission(interaction.memberPermissions)
-  ) {
-    await interaction.reply({
-      content: PERMISSION_DENIED_MESSAGE,
-      flags: MessageFlags.Ephemeral,
-    });
-    return;
-  }
-
-  const session = deps.sessions.get(interaction.guildId, interaction.user.id);
-  if (session === undefined) {
-    await interaction.reply({
-      content: SESSION_EXPIRED_MESSAGE,
-      flags: MessageFlags.Ephemeral,
-    });
-    return;
-  }
-
-  await interaction.deferUpdate();
-
-  const suggestionByPuuid = new Map<string, SocialGraphSuggestion>(
-    session.lastSuggestions.map((suggestion) => [suggestion.puuid, suggestion]),
-  );
-  const filters = session.excludeAram ? buildExcludeAramFilters() : null;
-  const newlyAdded: string[] = [];
-  const skippedNotes: string[] = [];
-  const addedPuuids = new Set<LeaguePuuid>();
-
-  for (const selectedPuuid of interaction.values) {
-    const suggestion = suggestionByPuuid.get(selectedPuuid);
-    if (suggestion === undefined) continue;
-    const outcome = await applySelectedSuggestion({
-      session,
-      suggestion,
-      filters,
-      deps,
-    });
-    if (outcome.addedAlias !== undefined) newlyAdded.push(outcome.addedAlias);
-    if (outcome.skippedNote !== undefined) {
-      skippedNotes.push(outcome.skippedNote);
-    }
-    if (outcome.removePuuid !== undefined) addedPuuids.add(outcome.removePuuid);
-  }
-
-  session.lastSuggestions = session.lastSuggestions.filter(
-    (suggestion) => !addedPuuids.has(suggestion.puuid),
-  );
-  deps.sessions.set(session);
-
-  await interaction.editReply(
-    buildSuggestionResponsePayload(
-      session,
-      formatSelectStatusLine(newlyAdded, skippedNotes),
-    ),
-  );
 }

@@ -2,6 +2,7 @@ import {
   LeaguePuuidSchema,
   QueueTypeSchema,
   RegionSchema,
+  disambiguateSuggestionAliases,
   type LeaguePuuid,
   type Region,
   type SubscriptionFilterSpec,
@@ -36,6 +37,32 @@ export function buildExcludeAramFilters(): SubscriptionFilterSpec {
   };
 }
 
+/**
+ * Collect aliases currently owned by other players in the guild or onboarding
+ * session so Automatic Setup never collides onto another player's identity.
+ */
+export function collectTakenAliases(
+  existingSubs: readonly ExistingSubSummary[],
+  trackedSeeds: readonly SeedAccount[],
+  excludePuuid?: string,
+): Set<string> {
+  const taken = new Set<string>();
+  for (const sub of existingSubs) {
+    if (
+      excludePuuid !== undefined &&
+      sub.accounts.some((account) => account.puuid === excludePuuid)
+    ) {
+      continue;
+    }
+    taken.add(sub.alias);
+  }
+  for (const seed of trackedSeeds) {
+    if (excludePuuid !== undefined && seed.puuid === excludePuuid) continue;
+    taken.add(seed.alias);
+  }
+  return taken;
+}
+
 function rankWeight(suggestion: GraphSuggestion): number {
   const extraFriends = Math.max(0, suggestion.sharedWithCount - 1);
   const breadthBoost =
@@ -54,9 +81,23 @@ function combineSuggestionPair(
   const combinedAliases = [
     ...new Set([...current.sharedWithAliases, ...incoming.sharedWithAliases]),
   ].toSorted((a, b) => a.localeCompare(b));
+  const hasExactMatchIds =
+    current.matchedMatchIds !== undefined &&
+    incoming.matchedMatchIds !== undefined;
+  const mergedMatchIds = hasExactMatchIds
+    ? [
+        ...new Set([
+          ...(current.matchedMatchIds ?? []),
+          ...(incoming.matchedMatchIds ?? []),
+        ]),
+      ].toSorted((a, b) => a.localeCompare(b))
+    : undefined;
   return {
     ...latest,
-    gamesTogether: current.gamesTogether + incoming.gamesTogether,
+    gamesTogether:
+      mergedMatchIds === undefined
+        ? current.gamesTogether + incoming.gamesTogether
+        : mergedMatchIds.length,
     sharedWithAliases: combinedAliases,
     sharedWithCount: Math.max(
       combinedAliases.length,
@@ -64,6 +105,9 @@ function combineSuggestionPair(
       incoming.sharedWithCount,
     ),
     lastPlayedMs: Math.max(current.lastPlayedMs, incoming.lastPlayedMs),
+    ...(mergedMatchIds === undefined
+      ? {}
+      : { matchedMatchIds: mergedMatchIds }),
   };
 }
 
@@ -71,6 +115,7 @@ export function mergeSuggestions(
   previous: readonly GraphSuggestion[],
   incoming: readonly GraphSuggestion[],
   excludePuuids: ReadonlySet<string>,
+  existingAliases: ReadonlySet<string> = new Set(),
 ): GraphSuggestion[] {
   const merged = new Map<string, GraphSuggestion>();
   for (const candidate of [...previous, ...incoming]) {
@@ -81,7 +126,7 @@ export function mergeSuggestions(
       prior === undefined ? candidate : combineSuggestionPair(prior, candidate),
     );
   }
-  return [...merged.values()]
+  const ranked = [...merged.values()]
     .toSorted(
       (a, b) =>
         rankWeight(b) - rankWeight(a) ||
@@ -91,6 +136,7 @@ export function mergeSuggestions(
         a.puuid.localeCompare(b.puuid),
     )
     .slice(0, 25);
+  return disambiguateSuggestionAliases(ranked, existingAliases);
 }
 
 function findExistingSeed(

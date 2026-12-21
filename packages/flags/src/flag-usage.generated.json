@@ -822,6 +822,12 @@
       },
       {
         "package": "@scout-for-lol/backend",
+        "file": "packages/scout-for-lol/packages/backend/src/discord/setup/setup-persistence.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@scout-for-lol/backend",
         "file": "packages/scout-for-lol/packages/backend/src/explore/creation/confirm.ts",
         "kind": "call-argument",
         "count": 1

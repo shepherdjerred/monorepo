@@ -3,12 +3,13 @@ import {
   useReducer,
   useRef,
   useState,
+  type Dispatch,
   type ReactElement,
 } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { match } from "ts-pattern";
-import { useTRPC } from "#src/lib/query/trpc.ts";
+import { useTRPC, type RouterOutputs } from "#src/lib/query/trpc.ts";
 import { SESSION_QUERY_OPTIONS } from "#src/lib/query/session-query.ts";
 import {
   type OnboardingOutcome,
@@ -24,6 +25,7 @@ import {
   initialOnboardingState,
   onboardingReducer,
   toTelemetryStep,
+  type OnboardingEvent,
   type OnboardingState,
 } from "#src/lib/onboarding/onboarding-steps.ts";
 import { markOnboardingComplete } from "#src/lib/onboarding/onboarding-storage.ts";
@@ -41,6 +43,219 @@ import { OnboardingChooseExtraStep } from "#src/components/onboarding/onboarding
 import { OnboardingReportStep } from "#src/components/onboarding/onboarding-report-step.tsx";
 import { OnboardingCompetitionStep } from "#src/components/onboarding/onboarding-competition-step.tsx";
 
+type ManageableGuild = RouterOutputs["guild"]["listManageable"][number];
+type GuildChannel = RouterOutputs["guild"]["listChannels"][number];
+type GuildSubscription = RouterOutputs["subscription"]["list"]["items"][number];
+
+function createInitialOnboardingState(
+  guild: DiscordGuildId | null,
+): OnboardingState {
+  if (guild === null) return initialOnboardingState;
+  return {
+    step: "choose-mode",
+    selectedGuildId: guild,
+    selectedExampleId: null,
+    // Deep-linked in from /installed — no pick-guild step was shown,
+    // so back from choose-mode goes to install.
+    conceptsBack: "install",
+    doneBack: "auto-graph",
+  };
+}
+
+function NoServerSelected(props: { onBackToStart: () => void }) {
+  return (
+    <div className="mx-auto max-w-2xl space-y-3 py-8">
+      <p className="text-sm text-scout-danger">No server selected.</p>
+      <Button onClick={props.onBackToStart}>Back to start</Button>
+    </div>
+  );
+}
+
+function OnboardingWizardStepView(props: {
+  state: OnboardingState;
+  dispatch: Dispatch<OnboardingEvent>;
+  guilds: ManageableGuild[];
+  guildsLoading: boolean;
+  channels: GuildChannel[];
+  subs: GuildSubscription[];
+  username: string;
+  discordId: string;
+  self: OnboardingSelfSubscription | null;
+  onSelfAdded: (self: OnboardingSelfSubscription) => void;
+  onRefreshGuilds: () => void;
+  onInvalidateSubs: () => void;
+  onSkip: () => void;
+  onFinishCompleted: () => void;
+  onFinishTo: (path: string) => void;
+}): ReactElement {
+  const { state, dispatch, guilds, channels, subs } = props;
+  const guildId = state.selectedGuildId;
+
+  function requireGuild(
+    render: (gid: DiscordGuildId) => ReactElement,
+  ): ReactElement {
+    if (guildId === null) {
+      return (
+        <NoServerSelected
+          onBackToStart={() => {
+            dispatch({ type: "goto", step: "install" });
+          }}
+        />
+      );
+    }
+    return render(guildId);
+  }
+
+  const advanceNext = () => {
+    dispatch({ type: "next" });
+  };
+  const stepBack = () => {
+    dispatch({ type: "back" });
+  };
+
+  return match(state.step)
+    .with("install", () => (
+      <OnboardingInstallStep
+        guildCount={guilds.length}
+        isLoading={props.guildsLoading}
+        onRefresh={props.onRefreshGuilds}
+        onContinue={() => {
+          const first = guilds[0];
+          if (first === undefined) return;
+          dispatch(
+            guilds.length === 1
+              ? { type: "select-guild", guildId: first.id }
+              : { type: "goto", step: "pick-guild" },
+          );
+        }}
+        onSkip={props.onSkip}
+      />
+    ))
+    .with("pick-guild", () => (
+      <OnboardingPickGuildStep
+        guilds={guilds}
+        onSelect={(id) => {
+          dispatch({ type: "select-guild", guildId: id });
+        }}
+        onBack={stepBack}
+        onSkip={props.onSkip}
+      />
+    ))
+    .with("choose-mode", () => (
+      <OnboardingModeStep
+        onSelectMode={(mode) => {
+          dispatch({ type: "choose-mode", mode });
+        }}
+        onBack={stepBack}
+        onSkip={props.onSkip}
+      />
+    ))
+    .with("auto-graph", () =>
+      requireGuild((gid) => (
+        <OnboardingAutoGraphStep
+          guildId={gid}
+          channels={channels}
+          discordId={props.discordId}
+          existingSubs={subs.map((s) => ({
+            alias: s.player.alias,
+            accounts: s.player.accounts.map((a) => ({
+              puuid: a.puuid,
+              region: a.region,
+            })),
+          }))}
+          onAdded={props.onInvalidateSubs}
+          onContinue={advanceNext}
+          onBack={stepBack}
+          onSkip={props.onSkip}
+        />
+      )),
+    )
+    .with("concepts", () => (
+      <OnboardingConceptsStep
+        onNext={advanceNext}
+        onBack={stepBack}
+        onSkip={props.onSkip}
+      />
+    ))
+    .with("subscribe-self", "subscribe-more", (step) => {
+      const isSelf = step === "subscribe-self";
+      return requireGuild((gid) => (
+        <OnboardingSubscribeStep
+          key={state.step}
+          mode={isSelf ? "self" : "more"}
+          guildId={gid}
+          channels={channels}
+          username={isSelf ? props.username : ""}
+          discordId={isSelf ? props.discordId : ""}
+          existingSubs={
+            isSelf
+              ? []
+              : subs.map((s) => ({
+                  alias: s.player.alias,
+                  channelId: s.channelId,
+                }))
+          }
+          self={isSelf ? null : props.self}
+          {...(isSelf ? { onSelfAdded: props.onSelfAdded } : {})}
+          onAdded={props.onInvalidateSubs}
+          onContinue={advanceNext}
+          onBack={stepBack}
+          onSkip={props.onSkip}
+        />
+      ));
+    })
+    .with("done", () => (
+      <OnboardingDoneStep
+        subCount={subs.length}
+        onMore={() => {
+          dispatch({ type: "goto", step: "choose-extra" });
+        }}
+        onFinish={props.onFinishCompleted}
+        onBack={stepBack}
+      />
+    ))
+    .with("choose-extra", () => (
+      <OnboardingChooseExtraStep
+        onChoose={(extra, exampleId) => {
+          dispatch({ type: "choose", extra, exampleId });
+        }}
+        onBack={stepBack}
+        onSkip={props.onSkip}
+      />
+    ))
+    .with("build-report", () =>
+      requireGuild((gid) => (
+        <OnboardingReportStep
+          guildId={gid}
+          channels={channels}
+          exampleId={state.selectedExampleId}
+          onCreated={(reportId) => {
+            props.onFinishTo(`/g/${gid}/reports/${reportId.toString()}`);
+          }}
+          onBack={stepBack}
+          onSkip={props.onSkip}
+        />
+      )),
+    )
+    .with("build-competition", () =>
+      requireGuild((gid) => (
+        <OnboardingCompetitionStep
+          guildId={gid}
+          channels={channels}
+          exampleId={state.selectedExampleId}
+          onCreated={(competitionId) => {
+            props.onFinishTo(
+              `/g/${gid}/competitions/${competitionId.toString()}`,
+            );
+          }}
+          onBack={stepBack}
+          onSkip={props.onSkip}
+        />
+      )),
+    )
+    .exhaustive();
+}
+
 export function OnboardingWizard() {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -51,18 +266,7 @@ export function OnboardingWizard() {
   const [state, dispatch] = useReducer(
     onboardingReducer,
     DiscordGuildIdSchema.safeParse(searchParams.get("guild")).data ?? null,
-    (guild): OnboardingState =>
-      guild === null
-        ? initialOnboardingState
-        : {
-            step: "choose-mode",
-            selectedGuildId: guild,
-            selectedExampleId: null,
-            // Deep-linked in from /installed — no pick-guild step was shown,
-            // so back from choose-mode goes to install.
-            conceptsBack: "install",
-            doneBack: "auto-graph",
-          },
+    createInitialOnboardingState,
   );
   const guildId = state.selectedGuildId;
   // Whether the core flow was ever finished, for exit-outcome classification.
@@ -94,15 +298,9 @@ export function OnboardingWizard() {
     ),
   );
 
-  const guilds = guildsQuery.data ?? [];
-  const channels = channelsQuery.data ?? [];
-  // subscription.list is paginated ({ items, nextCursor }); the onboarding
-  // wizard only needs the first page's items for its "tracking so far" list.
-  const subs = subsQuery.data?.items ?? [];
   // Alias and channel successfully tracked in subscribe-self. Anchors
   // teammate suggestions on the subscription the current user just added —
-  // never on another guild member's row in the paginated list. Null until the
-  // self step adds a subscription; skipping it leaves no suggestion anchor.
+  // never on another guild member's row in the paginated list.
   const [self, setSelf] = useState<OnboardingSelfSubscription | null>(null);
 
   function complete(outcome: OnboardingOutcome): void {
@@ -113,217 +311,43 @@ export function OnboardingWizard() {
     reportOnboardingOutcome(outcome);
   }
 
-  // Leaving from "Skip setup" only counts as abandonment if the user never got
-  // as far as the done step. The steps after `done` (report/competition) are
-  // optional extras, so skipping those is a finished setup, not a dropout.
-  function outcomeForExit(): OnboardingOutcome {
-    return reachedDone.current ? "completed" : "skipped";
-  }
-
   function finish(outcome: OnboardingOutcome): void {
     complete(outcome);
     void navigate(guildId === null ? "/" : `/g/${guildId}/subscriptions`);
   }
-  function finishTo(path: string): void {
-    complete("completed");
-    void navigate(path);
-  }
-  function skip(): void {
-    finish(outcomeForExit());
-  }
-  function finishCompleted(): void {
-    finish("completed");
-  }
 
-  function invalidateSubscriptions(): void {
-    void queryClient.invalidateQueries({
-      queryKey: trpc.subscription.list.pathKey(),
-    });
-  }
-  function advanceNext(): void {
-    dispatch({ type: "next" });
-  }
-  function stepBack(): void {
-    dispatch({ type: "back" });
-  }
-
-  function requireGuild(
-    render: (gid: DiscordGuildId) => ReactElement,
-  ): ReactElement {
-    if (guildId === null) {
-      return (
-        <div className="mx-auto max-w-2xl space-y-3 py-8">
-          <p className="text-sm text-scout-danger">No server selected.</p>
-          <Button
-            onClick={() => {
-              dispatch({ type: "goto", step: "install" });
-            }}
-          >
-            Back to start
-          </Button>
-        </div>
-      );
-    }
-    return render(guildId);
-  }
-
-  return match(state.step)
-    .with("install", () => (
-      <OnboardingInstallStep
-        guildCount={guilds.length}
-        isLoading={guildsQuery.isLoading}
-        onRefresh={() => {
-          void queryClient.invalidateQueries({
-            queryKey: trpc.guild.listManageable.pathKey(),
-          });
-        }}
-        onContinue={() => {
-          const first = guilds[0];
-          if (first === undefined) return;
-          dispatch(
-            guilds.length === 1
-              ? { type: "select-guild", guildId: first.id }
-              : { type: "goto", step: "pick-guild" },
-          );
-        }}
-        onSkip={skip}
-      />
-    ))
-    .with("pick-guild", () => (
-      <OnboardingPickGuildStep
-        guilds={guilds}
-        onSelect={(id) => {
-          dispatch({ type: "select-guild", guildId: id });
-        }}
-        onBack={() => {
-          dispatch({ type: "back" });
-        }}
-        onSkip={skip}
-      />
-    ))
-    .with("choose-mode", () => (
-      <OnboardingModeStep
-        onSelectMode={(mode) => {
-          dispatch({ type: "choose-mode", mode });
-        }}
-        onBack={() => {
-          dispatch({ type: "back" });
-        }}
-        onSkip={skip}
-      />
-    ))
-    .with("auto-graph", () =>
-      requireGuild((gid) => (
-        <OnboardingAutoGraphStep
-          guildId={gid}
-          channels={channels}
-          discordId={meQuery.data?.user?.discordId ?? ""}
-          existingSubs={subs.map((s) => ({
-            alias: s.player.alias,
-            accounts: s.player.accounts.map((a) => ({
-              puuid: a.puuid,
-              region: a.region,
-            })),
-          }))}
-          onAdded={invalidateSubscriptions}
-          onContinue={advanceNext}
-          onBack={stepBack}
-          onSkip={skip}
-        />
-      )),
-    )
-    .with("concepts", () => (
-      <OnboardingConceptsStep
-        onNext={() => {
-          dispatch({ type: "next" });
-        }}
-        onBack={() => {
-          dispatch({ type: "back" });
-        }}
-        onSkip={skip}
-      />
-    ))
-    .with("subscribe-self", "subscribe-more", (step) => {
-      const isSelf = step === "subscribe-self";
-      return requireGuild((gid) => (
-        <OnboardingSubscribeStep
-          key={state.step}
-          mode={isSelf ? "self" : "more"}
-          guildId={gid}
-          channels={channels}
-          username={isSelf ? (meQuery.data?.user?.username ?? "") : ""}
-          discordId={isSelf ? (meQuery.data?.user?.discordId ?? "") : ""}
-          existingSubs={
-            isSelf
-              ? []
-              : subs.map((s) => ({
-                  alias: s.player.alias,
-                  channelId: s.channelId,
-                }))
-          }
-          self={isSelf ? null : self}
-          {...(isSelf ? { onSelfAdded: setSelf } : {})}
-          onAdded={invalidateSubscriptions}
-          onContinue={advanceNext}
-          onBack={stepBack}
-          onSkip={skip}
-        />
-      ));
-    })
-    .with("done", () => (
-      <OnboardingDoneStep
-        subCount={subs.length}
-        onMore={() => {
-          dispatch({ type: "goto", step: "choose-extra" });
-        }}
-        onFinish={finishCompleted}
-        onBack={() => {
-          dispatch({ type: "back" });
-        }}
-      />
-    ))
-    .with("choose-extra", () => (
-      <OnboardingChooseExtraStep
-        onChoose={(extra, exampleId) => {
-          dispatch({ type: "choose", extra, exampleId });
-        }}
-        onBack={() => {
-          dispatch({ type: "back" });
-        }}
-        onSkip={skip}
-      />
-    ))
-    .with("build-report", () =>
-      requireGuild((gid) => (
-        <OnboardingReportStep
-          guildId={gid}
-          channels={channels}
-          exampleId={state.selectedExampleId}
-          onCreated={(reportId) => {
-            finishTo(`/g/${gid}/reports/${reportId.toString()}`);
-          }}
-          onBack={() => {
-            dispatch({ type: "back" });
-          }}
-          onSkip={skip}
-        />
-      )),
-    )
-    .with("build-competition", () =>
-      requireGuild((gid) => (
-        <OnboardingCompetitionStep
-          guildId={gid}
-          channels={channels}
-          exampleId={state.selectedExampleId}
-          onCreated={(competitionId) => {
-            finishTo(`/g/${gid}/competitions/${competitionId.toString()}`);
-          }}
-          onBack={() => {
-            dispatch({ type: "back" });
-          }}
-          onSkip={skip}
-        />
-      )),
-    )
-    .exhaustive();
+  return (
+    <OnboardingWizardStepView
+      state={state}
+      dispatch={dispatch}
+      guilds={guildsQuery.data ?? []}
+      guildsLoading={guildsQuery.isLoading}
+      channels={channelsQuery.data ?? []}
+      subs={subsQuery.data?.items ?? []}
+      username={meQuery.data?.user?.username ?? ""}
+      discordId={meQuery.data?.user?.discordId ?? ""}
+      self={self}
+      onSelfAdded={setSelf}
+      onRefreshGuilds={() => {
+        void queryClient.invalidateQueries({
+          queryKey: trpc.guild.listManageable.pathKey(),
+        });
+      }}
+      onInvalidateSubs={() => {
+        void queryClient.invalidateQueries({
+          queryKey: trpc.subscription.list.pathKey(),
+        });
+      }}
+      onSkip={() => {
+        finish(reachedDone.current ? "completed" : "skipped");
+      }}
+      onFinishCompleted={() => {
+        finish("completed");
+      }}
+      onFinishTo={(path) => {
+        complete("completed");
+        void navigate(path);
+      }}
+    />
+  );
 }

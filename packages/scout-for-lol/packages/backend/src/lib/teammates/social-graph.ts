@@ -2,10 +2,9 @@
  * Cache-first multi-hop social graph engine for Automatic Setup.
  *
  * Scans recent match histories for one or more seed accounts, deduplicates
- * matches across seeds and prior hops (`seenMatchIds`), reads cached
- * participant summaries and S3 raw match payloads before spending Riot API
- * calls, and ranks candidate teammates so mutual friends of 2+ tracked players
- * float to the top.
+ * Riot fetching across seeds and prior hops (`seenMatchIds`) while retaining
+ * cached/archived summaries as mutual-friend evidence, and ranks candidate
+ * teammates so mutual friends of 2+ tracked players float to the top.
  */
 
 import { z } from "zod";
@@ -23,8 +22,8 @@ import { prisma } from "#src/database/index.ts";
 import { getRecentMatchIds } from "#src/league/api/match-history.ts";
 import { fetchMatchData } from "#src/league/tasks/postmatch/match-data-fetcher.ts";
 import { recentClientRounds } from "#src/lib/teammates/client-rounds.ts";
+import { aggregateSocialGraph } from "#src/lib/teammates/social-graph-aggregate.ts";
 import {
-  aggregateSocialGraph,
   createParticipantCache,
   readMatchesFromS3Storage,
   summarizeRawMatch,
@@ -90,6 +89,7 @@ export const SocialGraphSuggestionSchema = z.object({
   sharedWithCount: z.number().int(),
   sharedWithAliases: z.array(z.string()),
   lastPlayedMs: z.number().int(),
+  matchedMatchIds: z.array(z.string()).optional(),
 });
 
 export type SocialGraphSuggestion = z.infer<typeof SocialGraphSuggestionSchema>;
@@ -125,6 +125,7 @@ export type SocialGraphDeps = {
   readonly loadTrackedAccounts: (
     guildId: DiscordGuildId,
   ) => Promise<{ puuid: LeaguePuuid; alias: string }[]>;
+  readonly loadExistingAliases?: (guildId: DiscordGuildId) => Promise<string[]>;
   readonly getSeedMatchIds: (
     seed: NormalizedSeed,
     count: number,
@@ -162,6 +163,13 @@ function defaultSocialGraphDeps(): SocialGraphDeps {
           alias: player.alias,
         })),
       );
+    },
+    loadExistingAliases: async (guildId) => {
+      const players = await prisma.player.findMany({
+        where: { serverId: guildId },
+        select: { alias: true },
+      });
+      return players.map((player) => player.alias);
     },
     getSeedMatchIds: (seed, count) =>
       getRecentMatchIds(
@@ -231,7 +239,8 @@ function interleaveAndDedupeMatchIds(
 }
 
 async function resolveMatchSummaries(params: {
-  unseenRiotEntries: readonly MatchIdEntry[];
+  riotEntries: readonly MatchIdEntry[];
+  seenSet: ReadonlySet<string>;
   maxNewRiotFetches: number;
   deps: SocialGraphDeps;
 }): Promise<{
@@ -239,12 +248,12 @@ async function resolveMatchSummaries(params: {
   newRiotFetches: number;
   budgetExhausted: boolean;
 }> {
-  const { unseenRiotEntries, maxNewRiotFetches, deps } = params;
+  const { riotEntries, seenSet, maxNewRiotFetches, deps } = params;
   const rounds: ScannedMatchRound[] = [];
 
-  // Layer 1: 30m in-memory participant cache.
+  // Layer 1: 30m in-memory participant cache (checked for both new & seen matches).
   const afterMemoryMisses: MatchIdEntry[] = [];
-  for (const entry of unseenRiotEntries) {
+  for (const entry of riotEntries) {
     const cached = deps.cache.get(entry.matchId);
     if (cached === undefined) {
       afterMemoryMisses.push(entry);
@@ -260,11 +269,12 @@ async function resolveMatchSummaries(params: {
   const riotMisses: MatchIdEntry[] = [];
   for (const entry of afterMemoryMisses) {
     const s3Summary = s3Matches.get(entry.matchId);
-    if (s3Summary === undefined) {
-      riotMisses.push(entry);
-    } else {
+    if (s3Summary !== undefined) {
       deps.cache.set(s3Summary);
       rounds.push({ summary: s3Summary, region: entry.region });
+    } else if (!seenSet.has(entry.matchId)) {
+      // Previously seen matches never spend Riot API budget again.
+      riotMisses.push(entry);
     }
   }
 
@@ -304,7 +314,12 @@ export async function expandSocialGraph(
   const input = ExpandSocialGraphInputSchema.parse(rawInput);
   const seenSet = new Set<string>(input.seenMatchIds);
 
-  const trackedRows = await deps.loadTrackedAccounts(input.guildId);
+  const [trackedRows, guildAliases] = await Promise.all([
+    deps.loadTrackedAccounts(input.guildId),
+    deps.loadExistingAliases === undefined
+      ? Promise.resolve<string[]>([])
+      : deps.loadExistingAliases(input.guildId),
+  ]);
   const trackedPuuids = new Set<LeaguePuuid>(
     trackedRows.map((row) => row.puuid),
   );
@@ -316,6 +331,11 @@ export async function expandSocialGraph(
     input.seedAccounts,
     trackedAliases,
   );
+  const existingAliases = new Set<string>([
+    ...guildAliases,
+    ...trackedRows.map((row) => row.alias),
+    ...seedAliases.values(),
+  ]);
 
   const [idLists, clientRounds] = await Promise.all([
     Promise.all(
@@ -340,31 +360,24 @@ export async function expandSocialGraph(
 
   const clientByMatchId = new Map<RiotMatchId, ScannedMatchRound>();
   for (const round of clientRounds) {
-    if (seenSet.has(round.matchId) || clientByMatchId.has(round.matchId)) {
-      continue;
-    }
+    if (clientByMatchId.has(round.matchId)) continue;
     const summary = summarizeRawMatch(round.match, round.matchId);
     deps.cache.set(summary);
     clientByMatchId.set(round.matchId, { summary, region: round.region });
   }
 
-  const unseenRiotEntries = allRiotEntries.filter(
-    (entry) =>
-      !seenSet.has(entry.matchId) && !clientByMatchId.has(entry.matchId),
+  const riotEntries = allRiotEntries.filter(
+    (entry) => !clientByMatchId.has(entry.matchId),
   );
-
   const resolved = await resolveMatchSummaries({
-    unseenRiotEntries,
+    riotEntries,
+    seenSet,
     maxNewRiotFetches: input.maxNewRiotFetches,
     deps,
   });
 
   const scannedRounds = [...clientByMatchId.values(), ...resolved.rounds];
-  if (
-    scannedRounds.length === 0 &&
-    unseenRiotEntries.length > 0 &&
-    resolved.newRiotFetches > 0
-  ) {
+  if (scannedRounds.length === 0 && resolved.newRiotFetches > 0) {
     logger.warn(
       `[social-graph] All ${resolved.newRiotFetches.toString()} Riot fetches failed for guild ${input.guildId}`,
     );
@@ -376,13 +389,16 @@ export async function expandSocialGraph(
     seedPuuids,
     seedAliases,
     trackedPuuids,
+    existingAliases,
     topN: input.topN,
   });
 
   return {
     kind: "ok",
     suggestions,
-    scannedMatchIds: scannedRounds.map((round) => round.summary.matchId),
+    scannedMatchIds: scannedRounds
+      .map((round) => round.summary.matchId)
+      .filter((id) => !seenSet.has(id)),
     newRiotFetches: resolved.newRiotFetches,
     budgetExhausted: resolved.budgetExhausted,
   };

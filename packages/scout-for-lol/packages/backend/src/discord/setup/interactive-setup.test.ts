@@ -6,9 +6,9 @@ import {
   DiscordGuildIdSchema,
   LeaguePuuidSchema,
 } from "@scout-for-lol/data";
+import { resolveAutoSetupAlias } from "#src/discord/setup/setup-persistence.ts";
 import {
   buildExcludeAramFilters,
-  buildWelcomeComponents,
   createSetupSessionStore,
   formatSetupCustomId,
   hasSetupPermission,
@@ -16,8 +16,10 @@ import {
   parseFriendlyRegion,
   parseSetupCustomId,
   type SetupCustomIdAction,
-} from "#src/discord/setup/setup-ui.ts";
+} from "#src/discord/setup/setup-session.ts";
+import { buildWelcomeComponents } from "#src/discord/setup/setup-ui.ts";
 import type {
+  SetupComponents,
   SetupDeps,
   SetupModalInteraction,
   SetupSelectInteraction,
@@ -127,7 +129,12 @@ function makeModal(
 ) {
   const reply = vi.fn(() => Promise.resolve());
   const deferReply = vi.fn(() => Promise.resolve());
-  const editReply = vi.fn(() => Promise.resolve());
+  const editReply = vi.fn<
+    (options: {
+      content: string;
+      components?: SetupComponents;
+    }) => Promise<void>
+  >(() => Promise.resolve());
   const interaction: SetupModalInteraction = {
     customId: formatSetupCustomId(action),
     guildId: GUILD_ID,
@@ -346,5 +353,157 @@ describe("interactive setup flow", () => {
         content: expect.stringContaining("/track"),
       }),
     );
+  });
+
+  test("auto modal does not claim tracking in setup channel when account is only tracked in another channel", async () => {
+    const otherChannelId = DiscordChannelIdSchema.parse("200000000000000099");
+    const deps = makeDeps();
+    vi.mocked(deps.trackPlayer).mockResolvedValueOnce({
+      kind: "account-already-subscribed",
+      existingPlayerAlias: "Faker",
+      channelIds: [otherChannelId],
+    });
+
+    const modal = makeModal("modal-auto", {
+      riotId: "Faker#KR1",
+      region: "KR",
+    });
+    await handleSetupModalSubmit(modal.interaction, deps);
+
+    expect(deps.expandGraph).toHaveBeenCalledTimes(1);
+    const session = deps.sessions.get(GUILD_ID, USER_ID);
+    expect(session?.addedAliases).toEqual([]);
+    expect(session?.seedAccounts).toHaveLength(1);
+
+    const replyArg = vi.mocked(modal.editReply).mock.calls[0]?.[0];
+    expect(replyArg?.content).toContain(`<#${otherChannelId}>`);
+    expect(replyArg?.content).toContain(`not <#${CHANNEL_ID}>`);
+    expect(replyArg?.content).not.toContain(
+      `**Tracking in <#${CHANNEL_ID}>:**`,
+    );
+  });
+
+  test("auto modal records alias when account is already tracked in the setup channel", async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.trackPlayer).mockResolvedValueOnce({
+      kind: "account-already-subscribed",
+      existingPlayerAlias: "Faker",
+      channelIds: [CHANNEL_ID],
+    });
+
+    const modal = makeModal("modal-auto", {
+      riotId: "Faker#KR1",
+      region: "KR",
+    });
+    await handleSetupModalSubmit(modal.interaction, deps);
+
+    const session = deps.sessions.get(GUILD_ID, USER_ID);
+    expect(session?.addedAliases).toEqual(["Faker"]);
+    const replyArg = vi.mocked(modal.editReply).mock.calls[0]?.[0];
+    expect(replyArg?.content).toContain(
+      `**Tracking in <#${CHANNEL_ID}>:** Faker`,
+    );
+  });
+
+  test("select menu disambiguates colliding aliases within a single batch and against existing session aliases", async () => {
+    const alexNa = LeaguePuuidSchema.parse("alex-na".padEnd(78, "0"));
+    const alexEuw = LeaguePuuidSchema.parse("alex-euw".padEnd(78, "0"));
+    const deps = makeDeps();
+    deps.sessions.set({
+      guildId: GUILD_ID,
+      userId: USER_ID,
+      channelId: CHANNEL_ID,
+      seedAccounts: [{ puuid: SEED_PUUID, region: "KOREA", alias: "Faker" }],
+      unscannedSeeds: [],
+      seenMatchIds: [],
+      excludeAram: false,
+      addedAliases: ["Faker"],
+      lastSuggestions: [
+        {
+          puuid: alexNa,
+          gameName: "Alex",
+          tagLine: "NA1",
+          riotId: "Alex#NA1",
+          suggestedAlias: "Alex",
+          region: "AMERICA_NORTH",
+          gamesTogether: 4,
+          sharedWithCount: 1,
+          sharedWithAliases: ["Faker"],
+          lastPlayedMs: 1_700_000_000_000,
+        },
+        {
+          puuid: alexEuw,
+          gameName: "Alex",
+          tagLine: "EUW",
+          riotId: "Alex#EUW",
+          suggestedAlias: "Alex",
+          region: "EU_WEST",
+          gamesTogether: 3,
+          sharedWithCount: 1,
+          sharedWithAliases: ["Faker"],
+          lastPlayedMs: 1_700_000_000_000,
+        },
+      ],
+      expiresAt: Date.now() + 60_000,
+    });
+
+    const select = makeSelect([alexNa, alexEuw]);
+    await handleSetupSelectMenu(select.interaction, deps);
+
+    expect(deps.trackPlayer).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ puuid: alexNa, alias: "Alex#NA1" }),
+    );
+    expect(deps.trackPlayer).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ puuid: alexEuw, alias: "Alex#EUW" }),
+    );
+  });
+});
+
+describe("resolveAutoSetupAlias", () => {
+  test("disambiguates when an existing guild player owns the alias for a different PUUID", async () => {
+    const existingPuuid = LeaguePuuidSchema.parse("existing".padEnd(78, "0"));
+    const incomingPuuid = LeaguePuuidSchema.parse("incoming".padEnd(78, "0"));
+    const existingPlayers = new Map<
+      string,
+      { accounts: readonly { puuid: typeof existingPuuid }[] }
+    >([
+      ["Alex", { accounts: [{ puuid: existingPuuid }] }],
+      ["Alex#EUW", { accounts: [{ puuid: existingPuuid }] }],
+    ]);
+
+    const resolvedSame = await resolveAutoSetupAlias({
+      puuid: existingPuuid,
+      alias: "Alex",
+      gameName: "Alex",
+      tagLine: "NA1",
+      region: "AMERICA_NORTH",
+      findPlayerByAlias: (alias) =>
+        Promise.resolve(existingPlayers.get(alias) ?? null),
+    });
+    expect(resolvedSame).toBe("Alex");
+
+    const resolvedRiotId = await resolveAutoSetupAlias({
+      puuid: incomingPuuid,
+      alias: "Alex",
+      gameName: "Alex",
+      tagLine: "NA1",
+      region: "AMERICA_NORTH",
+      findPlayerByAlias: (alias) =>
+        Promise.resolve(existingPlayers.get(alias) ?? null),
+    });
+    expect(resolvedRiotId).toBe("Alex#NA1");
+
+    const resolvedWithRegion = await resolveAutoSetupAlias({
+      puuid: incomingPuuid,
+      alias: "Alex",
+      gameName: "Alex",
+      tagLine: "EUW",
+      region: "EU_WEST",
+      findPlayerByAlias: (alias) =>
+        Promise.resolve(existingPlayers.get(alias) ?? null),
+    });
+    expect(resolvedWithRegion).toBe("Alex#EUW (EUW)");
   });
 });

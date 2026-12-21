@@ -12,17 +12,17 @@ import {
   type ModalBuilder,
 } from "discord.js";
 import { resolveSubscriptionPuuid } from "#src/lib/subscription/add.ts";
-import { mergeSocialGraphSuggestions } from "#src/lib/teammates/social-graph-cache.ts";
+import { mergeSocialGraphSuggestions } from "#src/lib/teammates/social-graph-aggregate.ts";
 import { expandSocialGraph } from "#src/lib/teammates/social-graph.ts";
 import {
   trackSetupPlayer,
   updateSetupFilters,
 } from "#src/discord/setup/setup-persistence.ts";
+import { handleSetupSelectMenuWithDeps } from "#src/discord/setup/setup-select-menu.ts";
 import {
   PERMISSION_DENIED_MESSAGE,
   SESSION_EXPIRED_MESSAGE,
   handleSetupModalSubmitWithDeps,
-  handleSetupSelectMenuWithDeps,
   type SetupComponents,
   type SetupDeps,
   type SetupModalInteraction,
@@ -30,10 +30,7 @@ import {
 } from "#src/discord/setup/setup-submissions.ts";
 import {
   MAX_DISCORD_SELECT_OPTIONS,
-  buildAutoSetupModal,
   buildExcludeAramFilters,
-  buildManualSetupModal,
-  buildSuggestionResponsePayload,
   createSetupSessionStore,
   hasSetupPermission,
   isSetupCustomId,
@@ -41,6 +38,11 @@ import {
   subscriptionsDashboardUrl,
   type PermissionContainer,
   type SetupSession,
+} from "#src/discord/setup/setup-session.ts";
+import {
+  buildAutoSetupModal,
+  buildManualSetupModal,
+  buildSuggestionResponsePayload,
 } from "#src/discord/setup/setup-ui.ts";
 import { discordComponentsTotal } from "#src/metrics/index.ts";
 import { createLogger } from "#src/logger.ts";
@@ -178,11 +180,15 @@ async function handleScanButton(
     ...new Set([...session.seenMatchIds, ...graphResult.scannedMatchIds]),
   ];
   const trackedPuuids = new Set(session.seedAccounts.map((seed) => seed.puuid));
+  const sessionAliases = new Set([
+    ...session.addedAliases,
+    ...session.seedAccounts.map((seed) => seed.alias),
+  ]);
   session.lastSuggestions = mergeSocialGraphSuggestions(
     session.lastSuggestions,
     graphResult.suggestions,
     trackedPuuids,
-    MAX_DISCORD_SELECT_OPTIONS,
+    { topN: MAX_DISCORD_SELECT_OPTIONS, existingAliases: sessionAliases },
   );
   session.unscannedSeeds = [];
   deps.sessions.set(session);
