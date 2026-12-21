@@ -45,6 +45,25 @@ if ((Get-ItemProperty $fileSystemKey -ErrorAction SilentlyContinue).LongPathsEna
     if ($p.ExitCode -ne 0) { throw "Enabling Windows long paths failed with exit code $($p.ExitCode)" }
 }
 
+# Windows 11 / 24H2 OpenSSH sets IFEO Redirection Guard (MitigationOptions byte 18,
+# bit 0x10 = EnforceRedirectionTrust) on sshd.exe. Child processes in SSH sessions
+# inherit that policy and fail with Win32 Error 448 (ERROR_UNTRUSTED_MOUNT_POINT)
+# when traversing user-owned NTFS symlinks such as Bun's isolated node_modules.
+$sshdIfeo = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\sshd.exe'
+$sshdMitigation = (Get-ItemProperty $sshdIfeo -Name 'MitigationOptions' -ErrorAction SilentlyContinue).MitigationOptions
+if ($null -ne $sshdMitigation -and $sshdMitigation.Length -gt 18 -and (($sshdMitigation[18] -band 0x10) -ne 0)) {
+    $updatedMitigation = [byte[]]$sshdMitigation.Clone()
+    $updatedMitigation[18] = [byte]($updatedMitigation[18] -band (-bnot 0x10))
+    $hexValue = ([System.BitConverter]::ToString($updatedMitigation)).Replace('-', '')
+    $p = Start-Process reg.exe -Verb RunAs -Wait -PassThru -ArgumentList 'add', 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\sshd.exe', '/v', 'MitigationOptions', '/t', 'REG_BINARY', '/d', $hexValue, '/f'
+    if ($p.ExitCode -ne 0) { throw "Clearing sshd.exe Redirection Guard failed with exit code $($p.ExitCode)" }
+    $sshdService = Get-Service -Name 'sshd' -ErrorAction SilentlyContinue
+    if ($null -ne $sshdService -and $sshdService.Status -eq 'Running') {
+        $r = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-Command', 'Restart-Service sshd'
+        if ($r.ExitCode -ne 0) { throw "Restarting sshd failed with exit code $($r.ExitCode)" }
+    }
+}
+
 Invoke-Native { chezmoi init --apply --source $source }
 
 # The apply installs mise (and other portable packages) after the earlier PATH refresh.

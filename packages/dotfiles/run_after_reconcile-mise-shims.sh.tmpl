@@ -1,0 +1,65 @@
+{{- if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+set -euo pipefail
+
+# Keep macOS mise shims bound to Homebrew's mise binary.
+# A leftover standalone ~/.local/bin/mise (for example from an older mise
+# self-install) causes shims in ~/.local/share/mise/shims to execute the old
+# binary while PATH resolves `mise` to Homebrew. Because newer mise versions
+# changed the ~/.local/state/mise/trusted-configs hash format, `mise trust`
+# then writes trust entries that the stale shim binary does not recognize.
+
+brew_mise="${BREW_MISE_BIN:-}"
+if [ -z "$brew_mise" ]; then
+    for candidate in /opt/homebrew/bin/mise /usr/local/bin/mise; do
+        if [ -x "$candidate" ]; then
+            brew_mise="$candidate"
+            break
+        fi
+    done
+fi
+
+if [ -z "$brew_mise" ] || [ ! -x "$brew_mise" ]; then
+    exit 0
+fi
+
+local_mise="$HOME/.local/bin/mise"
+shims_dir="$HOME/.local/share/mise/shims"
+needs_reshim=0
+
+if [ -e "$local_mise" ] || [ -L "$local_mise" ]; then
+    local_target=""
+    if [ -L "$local_mise" ]; then
+        local_target="$(readlink "$local_mise")"
+    fi
+    case "$local_target" in
+        /opt/homebrew/*|/usr/local/*)
+            ;;
+        *)
+            rm -f "$local_mise"
+            needs_reshim=1
+            echo "mise: removed stale standalone $local_mise"
+            ;;
+    esac
+fi
+
+if [ -d "$shims_dir" ]; then
+    shopt -s nullglob
+    for shim in "$shims_dir"/*; do
+        if [ ! -L "$shim" ]; then
+            continue
+        fi
+        target="$(readlink "$shim")"
+        if [ "$target" = "$local_mise" ] || [ ! -e "$shim" ]; then
+            rm -f "$shim"
+            needs_reshim=1
+        fi
+    done
+    shopt -u nullglob
+fi
+
+if [ "$needs_reshim" -eq 1 ]; then
+    "$brew_mise" reshim --force
+    echo "mise: reconciled shims to $brew_mise"
+fi
+{{- end -}}

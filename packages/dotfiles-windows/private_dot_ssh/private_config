@@ -61,6 +61,7 @@ Host macbook
     User jerred
     IdentityFile ~/.ssh/macbook.pub
     IdentitiesOnly yes
+    StrictHostKeyChecking accept-new
     ServerAliveInterval 30
     ServerAliveCountMax 3
 
@@ -69,5 +70,15 @@ Host karpathy
     User jerred
     IdentityFile ~/.ssh/macbook.pub
     IdentitiesOnly yes
+    StrictHostKeyChecking accept-new
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+
+Host jobs
+    HostName jobs.tailnet-1a49.ts.net
+    User jerred
+    IdentityFile ~/.ssh/macbook.pub
+    IdentitiesOnly yes
+    StrictHostKeyChecking accept-new
     ServerAliveInterval 30
     ServerAliveCountMax 3

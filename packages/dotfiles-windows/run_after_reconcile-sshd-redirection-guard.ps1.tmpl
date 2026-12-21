@@ -1,0 +1,43 @@
+# Ensures Windows OpenSSH Server (sshd.exe) does not enforce Redirection Guard
+# (ProcessRedirectionTrustPolicy, IFEO MitigationOptions byte 18 bit 0x10).
+# When enabled (the Windows 11 / 24H2 OpenSSH default, which Windows Update can
+# restore), SSH child processes fail with Win32 Error 448
+# (ERROR_UNTRUSTED_MOUNT_POINT) when traversing user-owned NTFS symlinks such as
+# Bun's isolated node_modules tree.
+# Runs on every apply (idempotent): exits silently when already clear, repairs
+# automatically when elevated, and warns without a UAC prompt when unelevated.
+$ErrorActionPreference = 'Stop'
+
+$ifeoPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\sshd.exe'
+$mitigation = (Get-ItemProperty -Path $ifeoPath -Name 'MitigationOptions' -ErrorAction SilentlyContinue).MitigationOptions
+if ($null -eq $mitigation -or $mitigation.Length -le 18 -or (($mitigation[18] -band 0x10) -eq 0)) {
+    exit 0
+}
+
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = New-Object Security.Principal.WindowsPrincipal($identity)
+$isElevated = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+if (-not $isElevated) {
+    [Console]::Error.WriteLine(
+        "sshd-redirection-guard: IFEO\sshd.exe has EnforceRedirectionTrust set (blocks Bun symlinks over SSH with Error 448); run an elevated 'chezmoi apply' or re-run packages/dotfiles-windows/install.ps1 to clear it."
+    )
+    exit 0
+}
+
+$updated = [byte[]]$mitigation.Clone()
+$updated[18] = [byte]($updated[18] -band (-bnot 0x10))
+Set-ItemProperty -Path $ifeoPath -Name 'MitigationOptions' -Value $updated -Type Binary -Force
+Write-Output 'sshd-redirection-guard: cleared EnforceRedirectionTrust on IFEO\sshd.exe'
+
+$sshdService = Get-Service -Name 'sshd' -ErrorAction SilentlyContinue
+if ($null -ne $sshdService -and $sshdService.Status -eq 'Running') {
+    $inSshSession = [bool]($env:SSH_CONNECTION -or $env:SSH_CLIENT -or $env:SSH_TTY)
+    if ($inSshSession) {
+        Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'Start-Sleep -Seconds 1; Restart-Service sshd' | Out-Null
+        Write-Output 'sshd-redirection-guard: scheduled detached sshd restart'
+    } else {
+        Restart-Service -Name 'sshd'
+        Write-Output 'sshd-redirection-guard: restarted sshd'
+    }
+}
