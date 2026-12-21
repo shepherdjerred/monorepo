@@ -294,7 +294,7 @@
     "packages/terraform-provider-asuswrt/internal/client/client_test.go": 562,
     "packages/terraform-provider-asuswrt/internal/client/packed_test.go": 721,
     "packages/terraform-provider-asuswrt/internal/provider/helpers_test.go": 1147,
-    "packages/terraform-provider-asuswrt/internal/provider/wireless_network_resource.go": 694,
+    "packages/terraform-provider-asuswrt/internal/provider/wireless_network_resource.go": 688,
     "packages/the-storm/plugin/bridge/src/main/java/com/shepherdjerred/mcbridge/adapter/citizens/CitizensActors.java": 701,
     "packages/the-storm/plugin/core/src/main/java/com/shepherdjerred/thestorm/core/snapshot/SnapshotKeeper.java": 535,
     "packages/the-storm/plugin/core/src/test/java/com/shepherdjerred/thestorm/core/snapshot/SnapshotKeeperTest.java": 503,

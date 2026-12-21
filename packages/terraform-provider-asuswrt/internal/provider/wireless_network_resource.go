@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
-	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -31,15 +30,35 @@ type wirelessNetworkResource struct {
 }
 
 type wirelessNetworkResourceModel struct {
-	ID            types.String `tfsdk:"id"`
-	Band          types.Int64  `tfsdk:"band"`
-	SSID          types.String `tfsdk:"ssid"`
-	AuthMode      types.String `tfsdk:"auth_mode"`
-	Crypto        types.String `tfsdk:"crypto"`
-	WPAPassphrase types.String `tfsdk:"wpa_passphrase"`
-	Channel       types.Int64  `tfsdk:"channel"`
-	Bandwidth     types.Int64  `tfsdk:"bandwidth"`
-	Hidden        types.Bool   `tfsdk:"hidden"`
+	ID                  types.String `tfsdk:"id"`
+	Band                types.Int64  `tfsdk:"band"`
+	Subunit             types.Int64  `tfsdk:"subunit"`
+	SSID                types.String `tfsdk:"ssid"`
+	AuthMode            types.String `tfsdk:"auth_mode"`
+	Crypto              types.String `tfsdk:"crypto"`
+	WPAPassphrase       types.String `tfsdk:"wpa_passphrase"`
+	Channel             types.Int64  `tfsdk:"channel"`
+	Bandwidth           types.Int64  `tfsdk:"bandwidth"`
+	Hidden              types.Bool   `tfsdk:"hidden"`
+	Enabled             types.Bool   `tfsdk:"enabled"`
+	BSSEnabled          types.Bool   `tfsdk:"bss_enabled"`
+	MFP                 types.Int64  `tfsdk:"mfp"`
+	APIsolate           types.Bool   `tfsdk:"ap_isolate"`
+	LANAccess           types.String `tfsdk:"lan_access"`
+	WiFi6Enabled        types.Bool   `tfsdk:"wifi6_enabled"`
+	WiFi7Enabled        types.Bool   `tfsdk:"wifi7_enabled"`
+	Bandwidth160        types.Bool   `tfsdk:"bandwidth_160"`
+	ACSDFS              types.Bool   `tfsdk:"acs_dfs"`
+	RoamingRSSI         types.Int64  `tfsdk:"roaming_rssi"`
+	TxPower             types.Int64  `tfsdk:"tx_power"`
+	CountryCode         types.String `tfsdk:"country_code"`
+	BeaconInterval      types.Int64  `tfsdk:"beacon_interval"`
+	DTIMInterval        types.Int64  `tfsdk:"dtim_interval"`
+	Beamforming         types.Bool   `tfsdk:"beamforming"`
+	ImplicitBeamforming types.Bool   `tfsdk:"implicit_beamforming"`
+	MUMIMO              types.Bool   `tfsdk:"mu_mimo"`
+	MBOEnabled          types.Bool   `tfsdk:"mbo_enabled"`
+	MACFilterMode       types.String `tfsdk:"mac_filter_mode"`
 }
 
 // NewWirelessNetworkResource returns a new wireless network resource.
@@ -52,64 +71,82 @@ func (r *wirelessNetworkResource) Metadata(_ context.Context, req resource.Metad
 }
 
 func (r *wirelessNetworkResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	resp.Schema = schema.Schema{
-		Description: "Manages wireless network settings for a specific radio band.",
-		Attributes: map[string]schema.Attribute{
-			"id": schema.StringAttribute{
-				Description: "Resource identifier (wl{band}).",
-				Computed:    true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
-			},
-			"band": schema.Int64Attribute{
-				Description: "Radio band index: 0 = 2.4GHz, 1 = 5GHz. Upper bound covers tri- and quad-band routers (wl0-wl3).",
-				Required:    true,
-				PlanModifiers: []planmodifier.Int64{
-					int64planmodifier.RequiresReplace(),
-				},
-				Validators: []validator.Int64{
-					int64RangeValidator{min: 0, max: 3, summary: "Invalid wireless band"},
-				},
-			},
-			"ssid": schema.StringAttribute{
-				Description: "Wireless network name.",
-				Required:    true,
-			},
-			"auth_mode": schema.StringAttribute{
-				Description: "Authentication mode: open, psk, psk2, pskpsk2, sae, psk2sae, wpa2, owe.",
-				Required:    true,
-			},
-			"crypto": schema.StringAttribute{
-				Description: "Encryption type: aes, tkip+aes.",
-				Optional:    true,
-				Computed:    true,
-			},
-			"wpa_passphrase": schema.StringAttribute{
-				Description: "WPA pre-shared key. Write-only: never read back from the router, so it is not populated on import. Omit it from tracked config to keep plans clean.",
-				Optional:    true,
-				Sensitive:   true,
-			},
-			"channel": schema.Int64Attribute{
-				Description: "Channel number. 0 = auto. Bounded to what a chanspec can express and this provider can read back.",
-				Optional:    true,
-				Computed:    true,
-				Validators: []validator.Int64{
-					int64RangeValidator{min: 0, max: 999, summary: "Invalid wireless channel"},
-				},
-			},
-			"bandwidth": schema.Int64Attribute{
-				Description: "Channel bandwidth: 0=auto, 1=20MHz, 2=40MHz, 3/4=80MHz, 5=160MHz.",
-				Optional:    true,
-				Computed:    true,
-				Validators:  []validator.Int64{bandwidthValidator{}},
-			},
-			"hidden": schema.BoolAttribute{
-				Description: "Hide SSID from broadcast.",
-				Optional:    true,
-				Computed:    true,
+	attrs := map[string]schema.Attribute{
+		"id": schema.StringAttribute{
+			Description: "Resource identifier (wl{band} or wl{band}.{subunit}).",
+			Computed:    true,
+			PlanModifiers: []planmodifier.String{
+				stringplanmodifier.UseStateForUnknown(),
 			},
 		},
+		"band": schema.Int64Attribute{
+			Description: "Radio band index: 0 = 2.4GHz, 1 = 5GHz. Upper bound covers tri- and quad-band routers (wl0-wl3).",
+			Required:    true,
+			PlanModifiers: []planmodifier.Int64{
+				int64planmodifier.RequiresReplace(),
+			},
+			Validators: []validator.Int64{
+				int64RangeValidator{min: 0, max: 3, summary: "Invalid wireless band"},
+			},
+		},
+		"subunit": schema.Int64Attribute{
+			Description: "Optional virtual interface subunit index (1-7) for guest or Merlin 3006 SDN fronthaul interfaces (e.g. 1 for wl0.1/wl1.1). Omit for the primary band radio.",
+			Optional:    true,
+			PlanModifiers: []planmodifier.Int64{
+				int64planmodifier.RequiresReplace(),
+			},
+			Validators: []validator.Int64{
+				int64RangeValidator{min: 1, max: 7, summary: "Invalid wireless subunit"},
+			},
+		},
+		"ssid": schema.StringAttribute{
+			Description: "Wireless network name. Optional so root-radio resources on SDN APs can manage radio settings without touching a backhaul SSID.",
+			Optional:    true,
+			Computed:    true,
+		},
+		"auth_mode": schema.StringAttribute{
+			Description: "Authentication mode: open, psk, psk2, pskpsk2, sae, psk2sae, wpa2, owe.",
+			Optional:    true,
+			Computed:    true,
+		},
+		"crypto": schema.StringAttribute{
+			Description: "Encryption type: aes, tkip+aes, aes+gcmp256.",
+			Optional:    true,
+			Computed:    true,
+		},
+		"wpa_passphrase": schema.StringAttribute{
+			Description: "WPA pre-shared key. Write-only: never read back from the router, so it is not populated on import. Omit it from tracked config to keep plans clean.",
+			Optional:    true,
+			Sensitive:   true,
+		},
+		"channel": schema.Int64Attribute{
+			Description: "Channel number. 0 = auto. Bounded to what a chanspec can express and this provider can read back.",
+			Optional:    true,
+			Computed:    true,
+			Validators: []validator.Int64{
+				int64RangeValidator{min: 0, max: 999, summary: "Invalid wireless channel"},
+			},
+		},
+		"bandwidth": schema.Int64Attribute{
+			Description: "Channel bandwidth: 0=auto, 1=20MHz, 2=40MHz, 3/4=80MHz, 5=160MHz.",
+			Optional:    true,
+			Computed:    true,
+			Validators:  []validator.Int64{bandwidthValidator{}},
+		},
+		"hidden": schema.BoolAttribute{
+			Description: "Hide SSID from broadcast.",
+			Optional:    true,
+			Computed:    true,
+		},
+	}
+
+	for k, v := range wirelessExtraSchemaAttributes() {
+		attrs[k] = v
+	}
+
+	resp.Schema = schema.Schema{
+		Description: "Manages wireless network and radio settings for a band (wl{band}) or virtual interface (wl{band}.{subunit}).",
+		Attributes:  attrs,
 	}
 }
 
@@ -146,10 +183,10 @@ func (r *wirelessNetworkResource) Create(ctx context.Context, req resource.Creat
 		return
 	}
 
-	band := int(plan.Band.ValueInt64())
-	plan.ID = types.StringValue(fmt.Sprintf("wl%d", band))
+	id, prefix := wirelessIDAndPrefix(plan.Band.ValueInt64(), plan.Subunit)
+	plan.ID = types.StringValue(id)
 
-	if err := r.applyWireless(ctx, band, &plan, &config); err != nil {
+	if err := r.applyWireless(ctx, prefix, &plan, &config); err != nil {
 		resp.Diagnostics.AddError("Failed to configure wireless", err.Error())
 
 		return
@@ -159,7 +196,7 @@ func (r *wirelessNetworkResource) Create(ctx context.Context, req resource.Creat
 	// applyWireless. Terraform requires every attribute to be known after
 	// apply, so read the router back to resolve them to their real (or null)
 	// value.
-	resp.Diagnostics.Append(r.readWireless(ctx, band, &plan)...)
+	resp.Diagnostics.Append(r.readWireless(ctx, prefix, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -175,9 +212,9 @@ func (r *wirelessNetworkResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
-	band := int(state.Band.ValueInt64())
+	_, prefix := wirelessIDAndPrefix(state.Band.ValueInt64(), state.Subunit)
 
-	resp.Diagnostics.Append(r.readWireless(ctx, band, &state)...)
+	resp.Diagnostics.Append(r.readWireless(ctx, prefix, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -204,16 +241,16 @@ func (r *wirelessNetworkResource) Update(ctx context.Context, req resource.Updat
 		return
 	}
 
-	band := int(plan.Band.ValueInt64())
-	plan.ID = types.StringValue(fmt.Sprintf("wl%d", band))
+	id, prefix := wirelessIDAndPrefix(plan.Band.ValueInt64(), plan.Subunit)
+	plan.ID = types.StringValue(id)
 
-	if err := r.applyWireless(ctx, band, &plan, &config); err != nil {
+	if err := r.applyWireless(ctx, prefix, &plan, &config); err != nil {
 		resp.Diagnostics.AddError("Failed to configure wireless", err.Error())
 
 		return
 	}
 
-	resp.Diagnostics.Append(r.readWireless(ctx, band, &plan)...)
+	resp.Diagnostics.Append(r.readWireless(ctx, prefix, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -222,24 +259,23 @@ func (r *wirelessNetworkResource) Update(ctx context.Context, req resource.Updat
 }
 
 // readWireless populates model from the router's current NVRAM values for the
-// given band. Used by Read to refresh state, and by Create/Update to resolve
-// Computed attributes the plan left Unknown into a known value (the router's
-// actual value, or null when the router has none). WPA passphrase is
+// given interface prefix (wl{band}_ or wl{band}.{subunit}_). WPA passphrase is
 // write-only; it is never read back to avoid state drift.
-func (r *wirelessNetworkResource) readWireless(ctx context.Context, band int, model *wirelessNetworkResourceModel) diag.Diagnostics {
+func (r *wirelessNetworkResource) readWireless(ctx context.Context, prefix string, model *wirelessNetworkResourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 
-	prefix := fmt.Sprintf("wl%d_", band)
-
-	keys := []string{
-		prefix + "ssid",
-		prefix + "auth_mode_x",
-		prefix + "crypto",
-		prefix + "wpa_psk",
-		prefix + "chanspec",
-		prefix + "bw",
-		prefix + "closed",
-	}
+	extraKeys := bindingKeys(buildWirelessExtraBindings(prefix, model, model))
+	keys := make([]string, 0, 7+len(extraKeys))
+	keys = append(keys,
+		prefix+"ssid",
+		prefix+"auth_mode_x",
+		prefix+"crypto",
+		prefix+"wpa_psk",
+		prefix+"chanspec",
+		prefix+"bw",
+		prefix+"closed",
+	)
+	keys = append(keys, extraKeys...)
 
 	result, err := r.client.NvramGet(ctx, keys)
 	if err != nil {
@@ -248,9 +284,8 @@ func (r *wirelessNetworkResource) readWireless(ctx context.Context, band int, mo
 		return diags
 	}
 
-	model.SSID = types.StringValue(result[prefix+"ssid"])
-	model.AuthMode = types.StringValue(result[prefix+"auth_mode_x"])
-
+	readOptionalString(&model.SSID, result, prefix+"ssid")
+	readOptionalString(&model.AuthMode, result, prefix+"auth_mode_x")
 	readOptionalString(&model.Crypto, result, prefix+"crypto")
 
 	if err := readOptionalInt64(&model.Channel, result, prefix+"chanspec", parseChannel); err != nil {
@@ -271,6 +306,12 @@ func (r *wirelessNetworkResource) readWireless(ctx context.Context, band int, mo
 		return diags
 	}
 
+	if err := readWirelessExtraValues(result, prefix, model); err != nil {
+		diags.AddError("Invalid wireless NVRAM encoding", err.Error())
+
+		return diags
+	}
+
 	return diags
 }
 
@@ -278,35 +319,19 @@ func (r *wirelessNetworkResource) Delete(_ context.Context, _ resource.DeleteReq
 	// Wireless radios cannot be deleted; this is a no-op.
 }
 
-// ImportState imports a wireless band by its index (e.g. "0", "1", "2"), after
-// confirming the router actually has that radio. Read then populates the
-// remaining attributes.
-//
-// The existence check is required because a missing NVRAM key is not an error
-// on this API: appGet returns an empty string for one. A typo'd index like -1
-// or 99 would otherwise import cleanly, leaving the required ssid/auth_mode
-// attributes empty, and a matching config could then write bogus wl99_* keys.
+// ImportState imports a wireless band by its index ("0", "1") or a virtual
+// interface by "band.subunit" ("0.1", "1.1"), after confirming the router
+// actually has that interface. Read then populates the remaining attributes.
 func (r *wirelessNetworkResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	band, err := strconv.ParseInt(strings.TrimSpace(req.ID), 10, 64)
+	band, subunit, err := parseWirelessImportID(req.ID)
 	if err != nil {
-		resp.Diagnostics.AddError(
-			"Invalid import ID",
-			fmt.Sprintf("Wireless import ID must be a band index (e.g. 0, 1, 2); got %q", req.ID),
-		)
+		resp.Diagnostics.AddError("Invalid import ID", err.Error())
 
 		return
 	}
 
-	if band < 0 {
-		resp.Diagnostics.AddError(
-			"Invalid import ID",
-			fmt.Sprintf("Wireless band index cannot be negative; got %d", band),
-		)
-
-		return
-	}
-
-	ssidKey := fmt.Sprintf("wl%d_ssid", band)
+	id, prefix := wirelessIDAndPrefix(band, subunit)
+	ssidKey := prefix + "ssid"
 
 	ssid, err := r.client.NvramGetSingle(ctx, ssidKey)
 	if err != nil {
@@ -329,38 +354,41 @@ func (r *wirelessNetworkResource) ImportState(ctx context.Context, req resource.
 	}
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("band"), band)...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), fmt.Sprintf("wl%d", band))...)
+	if !subunit.IsNull() {
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("subunit"), subunit.ValueInt64())...)
+	}
+
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }
 
-// applyWireless writes per-band wireless NVRAM. Every Optional+Computed
-// attribute is gated on config rather than on the plan: refresh populates those
-// attributes from the router and planning carries them forward, so writing the
-// planned value would push a possibly stale snapshot back and revert an
-// out-of-band change made since the last refresh.
-//
-// NOTE: the write path is firmware-dependent and not verified against real
-// hardware — reads/imports are reliable, but applies are not. On 3006 the UI
-// writes band-named keys (2g1_*/5g1_*) rather than wl<band>_*, wl_bw codes
-// differ across firmwares, and SAE/WPA3 needs wl_mfp. See
-// docs/todos/asuswrt-wireless-write-path.md before relying on wireless apply.
-func (r *wirelessNetworkResource) applyWireless(ctx context.Context, band int, plan, config *wirelessNetworkResourceModel) error {
-	prefix := fmt.Sprintf("wl%d_", band)
-	values := map[string]string{
-		prefix + "ssid":        plan.SSID.ValueString(),
-		prefix + "auth_mode_x": plan.AuthMode.ValueString(),
+// applyWireless writes per-band or per-subunit wireless NVRAM. Every
+// Optional+Computed attribute is gated on config rather than on the plan so
+// unconfigured attributes (including backhaul SSIDs on SDN APs) are never
+// rewritten.
+func (r *wirelessNetworkResource) applyWireless(ctx context.Context, prefix string, plan, config *wirelessNetworkResourceModel) error {
+	values := map[string]string{}
+
+	if !config.SSID.IsNull() {
+		setOptionalString(values, prefix+"ssid", plan.SSID)
+	}
+
+	if !config.AuthMode.IsNull() {
+		setOptionalString(values, prefix+"auth_mode_x", plan.AuthMode)
 	}
 
 	setConfiguredWirelessValues(values, prefix, plan, config)
+	setConfiguredWirelessExtraValues(values, prefix, plan, config)
 
-	if err := r.setChanspec(ctx, values, band, prefix, config.Channel, config.Bandwidth); err != nil {
+	if err := r.setChanspec(ctx, values, prefix, config.Channel, config.Bandwidth); err != nil {
 		return err
 	}
 
-	// wl_bw is written only when bandwidth is configured; setChanspec keeps
-	// wl_chanspec consistent with it (or with the router's current width when
-	// bandwidth is omitted).
 	if !config.Bandwidth.IsNull() && !config.Bandwidth.IsUnknown() {
 		values[prefix+"bw"] = strconv.FormatInt(config.Bandwidth.ValueInt64(), 10)
+	}
+
+	if len(values) == 0 {
+		return nil
 	}
 
 	if err := r.client.NvramSet(ctx, values, client.ServiceWireless); err != nil {
@@ -370,33 +398,19 @@ func (r *wirelessNetworkResource) applyWireless(ctx context.Context, band int, p
 	return nil
 }
 
-// setChanspec writes the channel+width chanspec, but only when the channel or
-// the bandwidth is actually configured (both are config values, null when the
-// user omitted them — unlike the Computed-refreshed plan values, populated from
-// the router after the first read). Gating on config means an update that
-// changes only e.g. ssid never rewrites the chanspec.
-//
-// The chanspec encodes channel and width together, so whenever either is being
-// changed we must write a complete, consistent chanspec — otherwise wl_bw and
-// wl_chanspec could disagree (e.g. a bandwidth-only change writes wl_bw but
-// leaves the old chanspec). The component the user did not configure is read
-// back from the router: the current channel from wl<band>_chanspec or the
-// current width from wl<band>_bw. An explicitly configured width (including
-// 0 = auto) is honored as-is; a current chanspec form this provider can't model
-// fails loudly rather than silently dropping the channel to auto.
-func (r *wirelessNetworkResource) setChanspec(ctx context.Context, values map[string]string, band int, prefix string, channel, bandwidth types.Int64) error {
+func (r *wirelessNetworkResource) setChanspec(ctx context.Context, values map[string]string, prefix string, channel, bandwidth types.Int64) error {
 	channelSet := !channel.IsNull() && !channel.IsUnknown()
 	bandwidthSet := !bandwidth.IsNull() && !bandwidth.IsUnknown()
 	if !channelSet && !bandwidthSet {
 		return nil
 	}
 
-	ch, err := r.resolveChannelNumber(ctx, band, channel)
+	ch, err := r.resolveChannelNumber(ctx, prefix, channel)
 	if err != nil {
 		return err
 	}
 
-	bw, err := r.resolveBandwidthCode(ctx, band, bandwidth)
+	bw, err := r.resolveBandwidthCode(ctx, prefix, bandwidth)
 	if err != nil {
 		return err
 	}
@@ -411,30 +425,18 @@ func (r *wirelessNetworkResource) setChanspec(ctx context.Context, values map[st
 	return nil
 }
 
-// resolveChannelNumber returns the channel to pair with a chanspec write: the
-// configured value when set, otherwise the router's current channel parsed from
-// wl<band>_chanspec via the shared parseChannel (so sideband "6u"/"6l" and 6 GHz
-// band-prefixed forms are handled the same way the refresh path handles them).
-// An empty/absent key means the current channel is unknown, and a genuinely
-// unparseable chanspec is an error rather than a silent fall-back to 0 (auto),
-// which would drop the channel when only bandwidth changed.
-func (r *wirelessNetworkResource) resolveChannelNumber(ctx context.Context, band int, channel types.Int64) (int, error) {
+func (r *wirelessNetworkResource) resolveChannelNumber(ctx context.Context, prefix string, channel types.Int64) (int, error) {
 	if !channel.IsNull() && !channel.IsUnknown() {
 		return int(channel.ValueInt64()), nil
 	}
 
-	key := fmt.Sprintf("wl%d_chanspec", band)
+	key := prefix + "chanspec"
 
 	cur, err := r.client.NvramGetSingle(ctx, key)
 	if err != nil {
 		return 0, fmt.Errorf("reading current chanspec %s: %w", key, err)
 	}
 
-	// An empty value means the key is absent/unreadable (NvramGetSingle returns
-	// "" for a missing key) — that is not "auto", so fail rather than silently
-	// dropping to channel 0. parseChannel handles the router's real chanspec
-	// forms (including "0" = auto and the "6u"/"6l"/6 GHz sideband forms) and
-	// errors on anything it can't model.
 	if cur == "" {
 		return 0, fmt.Errorf("cannot change bandwidth: %s is empty or absent, so the current channel is unknown; set channel explicitly", key)
 	}
@@ -447,15 +449,12 @@ func (r *wirelessNetworkResource) resolveChannelNumber(ctx context.Context, band
 	return ch, nil
 }
 
-// resolveBandwidthCode returns the wl_bw code to pair with a channel write: the
-// planned value when known, otherwise the router's current width, so an omitted
-// Optional+Computed bandwidth does not narrow the radio.
-func (r *wirelessNetworkResource) resolveBandwidthCode(ctx context.Context, band int, bandwidth types.Int64) (int, error) {
+func (r *wirelessNetworkResource) resolveBandwidthCode(ctx context.Context, prefix string, bandwidth types.Int64) (int, error) {
 	if !bandwidth.IsNull() && !bandwidth.IsUnknown() {
 		return int(bandwidth.ValueInt64()), nil
 	}
 
-	key := fmt.Sprintf("wl%d_bw", band)
+	key := prefix + "bw"
 
 	cur, err := r.client.NvramGetSingle(ctx, key)
 	if err != nil {
@@ -463,11 +462,6 @@ func (r *wirelessNetworkResource) resolveBandwidthCode(ctx context.Context, band
 	}
 
 	if cur == "" {
-		// Code 0 encodes as an empty width suffix, so returning it here would
-		// write a bare channel and let the radio fall back to auto — the exact
-		// narrowing this function exists to avoid. With no current width to
-		// preserve there is nothing to fall back to, so say so rather than
-		// quietly changing the radio.
 		return 0, fmt.Errorf(
 			"router reported no current bandwidth for %s, so writing a channel would omit the width and narrow the radio; set bandwidth explicitly",
 			key,
