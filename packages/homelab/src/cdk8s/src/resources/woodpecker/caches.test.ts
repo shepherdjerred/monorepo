@@ -11,6 +11,7 @@ import {
 import {
   createWoodpeckerCaches,
   WOODPECKER_MISE_INSTALLS_CLAIM,
+  WOODPECKER_TOOL_CACHE_CLAIM,
   WOODPECKER_WORKSPACE_GOLDEN_CLAIM,
 } from "./caches.ts";
 
@@ -46,24 +47,37 @@ test("workspaces and the golden claim share one whole-GiB size, so a clone equal
   );
 });
 
-test("the mise install claim is a shared, disposable NVMe cache sized for months of version bumps", () => {
-  const claims = renderClaims();
-  const claim = claims.find(
-    (entry) => entry.metadata.name === WOODPECKER_MISE_INSTALLS_CLAIM,
-  );
-  expect(WOODPECKER_MISE_INSTALLS_CLAIM).toBe("woodpecker-mise-installs");
-  expect(claim).toBeDefined();
-  expect(claim?.metadata.namespace).toBe("woodpecker-ci");
-  expect(claim?.spec.resources.requests.storage).toBe("20Gi");
-  // Many step pods, on any lane, install into it concurrently.
-  expect(claim?.spec.accessModes).toEqual(["ReadWriteMany"]);
-  expect(claim?.spec.storageClassName).toBe(NVME_STORAGE_CLASS_LZ4);
-  // Re-installable from mise.lock, so never backed up.
-  expect(claim?.metadata.labels).toEqual({
+function expectSharedDisposableNvmeClaim(
+  name: string,
+  expectedSize: string,
+): ClaimManifest {
+  const claim = renderClaims().find((entry) => entry.metadata.name === name);
+  if (claim === undefined) {
+    throw new Error(`Missing cache claim ${name}`);
+  }
+  expect(claim.metadata.namespace).toBe("woodpecker-ci");
+  expect(claim.spec.resources.requests.storage).toBe(expectedSize);
+  expect(claim.spec.accessModes).toEqual(["ReadWriteMany"]);
+  expect(claim.spec.storageClassName).toBe(NVME_STORAGE_CLASS_LZ4);
+  expect(claim.metadata.labels).toEqual({
     "velero.io/backup": "disabled",
     "velero.io/exclude-from-backup": "true",
   });
+  return claim;
+}
+
+test("the mise install claim is a shared, disposable NVMe cache sized for months of version bumps", () => {
+  expect(WOODPECKER_MISE_INSTALLS_CLAIM).toBe("woodpecker-mise-installs");
+  const claim = expectSharedDisposableNvmeClaim(
+    WOODPECKER_MISE_INSTALLS_CLAIM,
+    "20Gi",
+  );
   // Unlike the golden claim it needs no health exemption: it binds like every
   // other cache claim, so ArgoCD must keep reporting on it.
-  expect(claim?.metadata.annotations).toBeUndefined();
+  expect(claim.metadata.annotations).toBeUndefined();
+});
+
+test("the tool cache claim is expanded to 20Gi on disposable NVMe storage", () => {
+  expect(WOODPECKER_TOOL_CACHE_CLAIM).toBe("woodpecker-tool-cache");
+  expectSharedDisposableNvmeClaim(WOODPECKER_TOOL_CACHE_CLAIM, "20Gi");
 });

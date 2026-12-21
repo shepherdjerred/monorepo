@@ -22,6 +22,10 @@ import {
   PLEX_EXCLUSION_PROOF_REQUIRED,
   hasLibraryPlexExclusionDatabaseProof,
 } from "#automation/plex-exclusion/proof.ts";
+import {
+  fetchOwnedTorrentObservation,
+  runCursorNullDownloadSweepPhases,
+} from "./download-phases.ts";
 
 const failedStatuses = new Set([
   "FAILED",
@@ -35,14 +39,22 @@ export async function sweepDownloads(
   cursor: string | null,
 ) {
   const context = movieManagementContext(initial);
+  const execution = context.plexBindingExecution();
+  execution.assertActive();
   if (cursor === null) {
-    await context.refreshWriterLease();
-    await context.refreshExclusionProofs();
-    await sweepSubtitleReplacements(context);
-    const runtime = await requireActiveRuntime(context.db);
-    await (runtime.active
-      ? settleRedundantTransfer(context, runtime.epoch)
-      : settleUnstartedAcquisitionHolds(context.db));
+    await runCursorNullDownloadSweepPhases({
+      execution,
+      refreshWriterLease: (signal) => context.refreshWriterLease(signal),
+      refreshExclusionProofs: (signal) =>
+        context.refreshExclusionProofs(signal),
+      sweepSubtitleReplacements: () => sweepSubtitleReplacements(context),
+      settleRuntime: async () => {
+        const runtime = await requireActiveRuntime(context.db);
+        await (runtime.active
+          ? settleRedundantTransfer(context, runtime.epoch)
+          : settleUnstartedAcquisitionHolds(context.db));
+      },
+    });
   }
   return await sweepDownloadAttempts(context, cursor);
 }
@@ -315,29 +327,28 @@ async function observeDownload(
   },
 ) {
   if (!torrent.owned || torrent.sourcePath === null) return;
-  await context.qbittorrent.login();
-  const observed = await context.qbittorrent.observe(torrent.infoHash);
-  if (observed === null) {
+  const observation = await fetchOwnedTorrentObservation(
+    context.qbittorrent,
+    context.plexBindingExecution(),
+    {
+      infoHash: torrent.infoHash,
+      operationId: torrent.operationId,
+      sourcePath: torrent.sourcePath,
+      attemptId: torrent.attemptId,
+    },
+  );
+  if (observation === null) {
     await context.db.torrent.update({
       where: { id: torrent.id },
       data: { state: "missing", observedAt: new Date() },
     });
     return;
   }
-  context.qbittorrent.validateOwnership(observed, {
-    attemptId: torrent.attemptId,
-    operationId: torrent.operationId,
-    savePath: torrent.sourcePath,
-  });
-  const files =
-    observed.progress === 1
-      ? await context.qbittorrent.files(observed.hash)
-      : [];
   await serializable(context.db, async (tx) => {
     await tx.torrent.update({
       where: { id: torrent.id },
       data: {
-        observation: { torrent: observed, files },
+        observation,
         observedAt: new Date(),
       },
     });

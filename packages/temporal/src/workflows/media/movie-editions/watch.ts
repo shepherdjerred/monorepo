@@ -3,12 +3,10 @@ import {
   proxyActivities,
 } from "@temporalio/workflow";
 import type { MovieWatchActivitiesV4 } from "@shepherdjerred/media/movie-lifecycle";
-import type { MediaNetworkActivities } from "@shepherdjerred/media/automation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { finishMovieOperationV4 } from "./lifecycle.ts";
 
-const network = proxyActivities<
-  MovieWatchActivitiesV4 & Pick<MediaNetworkActivities, "finishMediaOperation">
->({
+const network = proxyActivities<MovieWatchActivitiesV4>({
   taskQueue: TASK_QUEUES.MEDIA_NETWORK,
   scheduleToStartTimeout: "30 seconds",
   startToCloseTimeout: "2 minutes",
@@ -22,10 +20,9 @@ export async function observeMoviePlexHintV4Workflow(
   input: Parameters<MovieWatchActivitiesV4["observeMoviePlexHintV4"]>[0],
 ) {
   const result = await network.observeMoviePlexHintV4(input);
-  await network.finishMediaOperation({
-    operationId: input.operationId,
+  await finishMovieOperationV4(input.operationId, {
     status: "completed",
-    reason: result.status === "observed" ? null : result.status,
+    ...(result.status === "observed" ? {} : { reason: result.status }),
   });
   return result;
 }

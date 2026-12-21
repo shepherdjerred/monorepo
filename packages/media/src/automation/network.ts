@@ -123,22 +123,24 @@ export async function createMediaNetworkContext(
       publicOrigin: config.PUBLIC_ORIGIN,
     }),
     async plexAccess(sectionType) {
-      const configured = await behavior.get(
+      const key =
         sectionType === "movie"
           ? "permittedMovieSectionId"
-          : "permittedTvSectionId",
-      );
+          : "permittedTvSectionId";
+      const configured = await behavior.get(key);
       return PlexAccessSchema.parse({
         serverMachineId: config.PLEX_SERVER_MACHINE_ID,
         sectionId: configured.value,
         sectionType,
       });
     },
-    refreshWriterLease: async () => {
-      const observer = createLegacyObserver(environment);
-      await refreshMediaRuntimeAuthorities(db, observer);
-    },
-    async refreshExclusionProofs() {
+    refreshWriterLease: async (signal?: AbortSignal) =>
+      refreshMediaRuntimeAuthorities(
+        db,
+        createLegacyObserver(environment),
+        signal,
+      ),
+    async refreshExclusionProofs(signal?: AbortSignal) {
       const [movie, series] = await Promise.all([
         behavior.get("permittedMovieSectionId"),
         behavior.get("permittedTvSectionId"),
@@ -151,6 +153,7 @@ export async function createMediaNetworkContext(
           movieSectionId: movie.value,
           tvSectionId: series.value,
         },
+        signal,
       );
     },
     async permittedSections() {
@@ -186,12 +189,13 @@ export async function createMediaNetworkContext(
 export async function refreshMediaRuntimeAuthorities(
   db: Database,
   observer: ReturnType<typeof createLegacyObserver>,
+  signal?: AbortSignal,
 ): Promise<void> {
-  const { observe } = retirementObserver(db, observer);
-  if (await refreshManagedStorage(db, observer))
-    return refreshManagedWriterLease(db, observe);
+  const observe = () => retirementObserver(db, observer).observe(signal);
+  if (await refreshManagedStorage(db, observer, signal))
+    return refreshManagedWriterLease(db, observe, signal);
   await refreshWriterLease(db, observe);
-  await refreshStorageAuthorities(db, observer);
+  await refreshStorageAuthorities(db, observer, signal);
 }
 
 export async function createMediaFileRuntime(
@@ -278,25 +282,17 @@ export async function createMediaFileRuntime(
       workerPodUid: config.MEDIA_FILE_WORKER_POD_UID,
     }),
   };
+  const workerPodUid = config.MEDIA_FILE_WORKER_POD_UID;
+  const workerContext = { files: fileContext, workerPodUid };
   return {
     activities,
     acquisition: createAcquisitionFileFacet(fileContext),
     movie: createMovieFileFacetV4(fileContext),
     movieReplacement: createMovieSubtitleReplacementFileFacet(fileContext),
-    libraryHandoff: createLibraryHandoffFileFacet({
-      files: fileContext,
-      workerPodUid: config.MEDIA_FILE_WORKER_POD_UID,
-    }),
-    nativeFiles: createNativeFileFacets({
-      files: fileContext,
-      workerPodUid: config.MEDIA_FILE_WORKER_POD_UID,
-    }),
-    seriesPackNativeCompensation: createSeriesPackNativeCompensationFileFacetV1(
-      {
-        files: fileContext,
-        workerPodUid: config.MEDIA_FILE_WORKER_POD_UID,
-      },
-    ),
+    libraryHandoff: createLibraryHandoffFileFacet(workerContext),
+    nativeFiles: createNativeFileFacets(workerContext),
+    seriesPackNativeCompensation:
+      createSeriesPackNativeCompensationFileFacetV1(workerContext),
     capacity: {
       sampleMediaCapacity: createCapacityFileProducer({
         db,
@@ -305,7 +301,7 @@ export async function createMediaFileRuntime(
           return flag.value;
         },
         roots: { movies: roots.movies.library, tv: roots.tv.library },
-        workerPodUid: config.MEDIA_FILE_WORKER_POD_UID,
+        workerPodUid,
       }),
     },
     close: () => db.$disconnect(),

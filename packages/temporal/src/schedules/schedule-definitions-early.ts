@@ -62,9 +62,10 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "10 minutes",
-    memo: "Every-6-hour Anti-Captcha balance and AirVPN subscription expiry poll",
-    initialPauseNote:
+    retiredPauseNotes: [
       "Awaiting 100% candidate traffic for runExternalAccountMonitoring; stable workers do not register this Workflow",
+    ],
+    memo: "Every-6-hour Anti-Captcha balance and AirVPN subscription expiry poll",
   },
   {
     id: "report-freshness-monitor",

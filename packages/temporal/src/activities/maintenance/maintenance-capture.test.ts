@@ -1,11 +1,13 @@
 import { describe, expect, test } from "vitest";
 import {
-  maintenanceCommandEnvironment,
   spawnMaintenanceCommand,
   spawnMaintenanceCommandCapturingStdout,
-  type MaintenanceCommand,
   type MaintenanceCommandHooks,
 } from "./maintenance.ts";
+import {
+  maintenanceCommandEnvironment,
+  type MaintenanceCommand,
+} from "./commands/maintenance-commands.ts";
 
 function command(
   args: readonly string[],

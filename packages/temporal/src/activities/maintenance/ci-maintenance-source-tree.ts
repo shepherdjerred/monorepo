@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Octokit } from "octokit";
 
 type SourceTreeEntry = Awaited<
@@ -81,3 +82,77 @@ export async function sourceTreeEntries(
   );
   return groups.flat();
 }
+
+const IMAGE_INPUTS = [
+  ".mise.toml",
+  "mise.lock",
+  "ci/ci-image/Dockerfile",
+  "ci/ci-playwright/Dockerfile",
+];
+// A verified main push can predate the verifier bootstrap. Hash absence so the
+// next verified source introduces a different fingerprint without blocking
+// ordinary maintenance during the transition.
+const IMAGE_VERIFIER_INPUTS = [
+  "ci/ci-image/image-refresh-verifier.mjs",
+  "ci/ci-image/image-refresh-run.mjs",
+  "ci/ci-image/image-refresh-run.sh",
+  "ci/ci-image/IMAGE_REFRESH_PUBLIC_KEY.pem",
+];
+
+function treeFingerprint(
+  tree: readonly { path?: string; sha?: string }[],
+  inputs: readonly string[],
+  label: string,
+  hash = createHash("sha256"),
+) {
+  for (const path of inputs) {
+    const sha = tree.find((entry) => entry.path === path)?.sha;
+    if (sha === undefined) throw new Error(`Missing ${label} ${path}`);
+    hash.update(`${path}\0${sha}\0`);
+  }
+  return hash.digest("hex");
+}
+
+export function imageMaintenanceFingerprint(
+  tree: readonly { path?: string; sha?: string }[],
+) {
+  const hash = createHash("sha256");
+  for (const path of IMAGE_VERIFIER_INPUTS) {
+    const sha = tree.find((entry) => entry.path === path)?.sha ?? "absent";
+    hash.update(`${path}\0${sha}\0`);
+  }
+  return treeFingerprint(tree, IMAGE_INPUTS, "CI image input", hash);
+}
+
+// What a golden workspace's install depends on. Main's source moves on every
+// merge, so the day bounds how far workspaces drift from their golden commit
+// instead; each workspace still checks out and installs its own commit.
+const GOLDEN_INPUTS = [
+  "bun.lock",
+  "bunfig.toml",
+  "package.json",
+  "patches",
+  ".mise.toml",
+  "mise.lock",
+  "ci/ci-image/Dockerfile",
+];
+
+export function goldenMaintenanceFingerprint(
+  tree: readonly { path?: string; sha?: string }[],
+  now: Date,
+) {
+  return treeFingerprint(
+    tree,
+    GOLDEN_INPUTS,
+    "golden workspace input",
+    createHash("sha256").update(`${now.toISOString().slice(0, 10)}\0`),
+  );
+}
+
+// Every path either fingerprint reads. Main's whole recursive tree exceeds
+// GitHub's response limit, so candidates read only these entries: five
+// `getTree` requests (the root, `ci`, `ci/ci-image` and `ci/ci-playwright`
+// listings, and the recursive `patches` subtree).
+export const SOURCE_TREE_INPUTS = [
+  ...new Set([...IMAGE_INPUTS, ...IMAGE_VERIFIER_INPUTS, ...GOLDEN_INPUTS]),
+];

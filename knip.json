@@ -323,6 +323,7 @@
       "entry": [
         "src/**/*.test.ts",
         "src/resources/woodpecker/source-cache-gc.ts",
+        "src/resources/woodpecker/tool-cache-gc.ts",
         "scripts/**/*.test.ts",
         "scripts/delivery-admission/forum.ts",
         "scripts/generate-caddyfile.ts",

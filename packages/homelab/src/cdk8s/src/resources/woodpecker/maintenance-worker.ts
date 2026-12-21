@@ -1,7 +1,4 @@
-import {
-  temporalMetricsAddressEnv,
-  temporalTelemetryEgressRules,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
+import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { createHash } from "node:crypto";
 import { ApiObject, JsonPatch, Size, type Chart } from "cdk8s";
@@ -11,39 +8,30 @@ import {
   EnvValue,
   FsGroupChangePolicy,
   PersistentVolumeClaim,
-  Pods,
   Probe,
   SeccompProfileType,
   Secret,
-  Service,
   Volume,
 } from "cdk8s-plus-31";
-import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import {
-  dnsEgressRule,
-  flagsEgress,
-  nsPeer,
-  prometheusIngressRule,
-  publicWebEgressRule,
-  tcp,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   CI_NODE_HOSTNAME,
   ciNodeTaintedNode,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
-import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
 import { CI_MAINTENANCE_LOCAL_QUEUE } from "@shepherdjerred/homelab/cdk8s/src/resources/kueue-config.ts";
+import { createMaintenanceWorkerMetricsAndNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/maintenance-worker-network.ts";
 import {
   WOODPECKER_BUN_CACHE_CLAIM,
   WOODPECKER_BUN_CACHE_CONTROL_CLAIM,
   WOODPECKER_BUN_CACHE_CONTROL_PATH,
   WOODPECKER_BUN_CACHE_GC_CONFIG_MAP,
   WOODPECKER_BUN_CACHE_PATH,
+  WOODPECKER_TOOL_CACHE_CLAIM,
+  WOODPECKER_TOOL_CACHE_PATH,
   WOODPECKER_TRIVY_DB_CLAIM,
   WOODPECKER_TRIVY_DB_PATH,
   WOODPECKER_UV_CACHE_CLAIM,
@@ -207,6 +195,15 @@ export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
       chart,
       "temporal-maintenance-uv-cache",
       WOODPECKER_UV_CACHE_CLAIM,
+    ),
+  );
+  const toolCache = Volume.fromPersistentVolumeClaim(
+    chart,
+    "temporal-maintenance-tool-cache-volume",
+    PersistentVolumeClaim.fromClaimName(
+      chart,
+      "temporal-maintenance-tool-cache",
+      WOODPECKER_TOOL_CACHE_CLAIM,
     ),
   );
   const trivyDb = Volume.fromPersistentVolumeClaim(
@@ -382,6 +379,7 @@ export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
           ...sourceCacheMounts,
           { path: WOODPECKER_BUN_CACHE_CONTROL_PATH, volume: bunCacheControl },
           { path: WOODPECKER_UV_CACHE_PATH, volume: uvCache },
+          { path: WOODPECKER_TOOL_CACHE_PATH, volume: toolCache },
           { path: WOODPECKER_TRIVY_DB_PATH, volume: trivyDb },
           { path: MAINTENANCE_SCRIPT_PATH, volume: gcScript, readOnly: true },
           // Kometa writes logs and cache beside config.yml. Keep its state
@@ -425,78 +423,5 @@ export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
     }),
   );
 
-  const maintenanceSelector = Pods.select(
-    chart,
-    "temporal-maintenance-worker-selector",
-    { labels: { component: "maintenance-worker" } },
-  );
-  new Service(chart, "temporal-maintenance-worker-metrics-service", {
-    metadata: {
-      name: "temporal-maintenance-worker-metrics",
-      namespace: NAMESPACE,
-      labels: { component: "maintenance-worker-metrics" },
-    },
-    selector: maintenanceSelector,
-    ports: [{ name: "metrics", port: 9464 }],
-  });
-  createServiceMonitor(chart, {
-    name: "temporal-maintenance-worker-metrics",
-    namespace: NAMESPACE,
-    matchLabels: { component: "maintenance-worker-metrics" },
-  });
-  new Service(chart, "temporal-maintenance-worker-app-metrics-service", {
-    metadata: {
-      name: "temporal-maintenance-worker-app-metrics",
-      namespace: NAMESPACE,
-      labels: { component: "maintenance-worker-app-metrics" },
-    },
-    selector: maintenanceSelector,
-    ports: [{ name: "app-metrics", port: 9465, targetPort: 9465 }],
-  });
-  createServiceMonitor(chart, {
-    name: "temporal-maintenance-worker-app-metrics",
-    namespace: NAMESPACE,
-    port: "app-metrics",
-    matchLabels: { component: "maintenance-worker-app-metrics" },
-  });
-
-  // Only Prometheus connects, to the two metrics ports.
-  //
-  // Egress names the cluster peers, then opens the public web broadly. The
-  // link-rot scan's lychee checks every http and https link in the
-  // repository's Markdown, so its destinations are whatever the docs link to;
-  // Kometa, the Trivy DB refresh and the scans' git clones also fetch over
-  // HTTPS. lychee.toml already skips private and tailnet hosts, which this
-  // rule leaves closed. A link on a port other than 443 or 80 is reported
-  // unreachable rather than checked.
-  new KubeNetworkPolicy(chart, "temporal-maintenance-worker-netpol", {
-    metadata: {
-      name: "temporal-maintenance-worker-netpol",
-      namespace: NAMESPACE,
-    },
-    spec: {
-      podSelector: { matchLabels: { component: "maintenance-worker" } },
-      policyTypes: ["Ingress", "Egress"],
-      ingress: [prometheusIngressRule([9464, 9465])],
-      egress: [
-        dnsEgressRule(),
-        {
-          to: [
-            {
-              ...nsPeer("temporal"),
-              podSelector: { matchLabels: { app: "temporal-server" } },
-            },
-          ],
-          ports: [tcp(7233)],
-        },
-        flagsEgress(),
-        ...temporalTelemetryEgressRules(),
-        // `/v8/clean` on `ci-cache` (TURBO_CACHE_CLEAN_URL).
-        { to: [nsPeer("ci-cache")], ports: [tcp(7380)] },
-        // Kometa's Plex API (KOMETA_CONFIG).
-        { to: [nsPeer("media")], ports: [tcp(32_400)] },
-        publicWebEgressRule(),
-      ],
-    },
-  });
+  createMaintenanceWorkerMetricsAndNetworkPolicy(chart);
 }

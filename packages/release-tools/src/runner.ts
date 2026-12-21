@@ -272,6 +272,11 @@ async function createManifest(
   }
 }
 
+// Keep the "Release target ... moved ... release-please...; retry the release lane"
+// error wording aligned with `isReleaseTargetMovedLog` in
+// `packages/temporal/src/activities/maintenance/ci-maintenance-client.ts`,
+// which classifies these benign races as bounded retries instead of blocking
+// the `release-notes` maintenance stream.
 async function assertTargetBranchSha(
   options: ReleasePleaseRunnerOptions,
   targetBranchSha: string,

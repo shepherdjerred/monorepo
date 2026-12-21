@@ -9,13 +9,15 @@ import {
   type MaintenanceCandidate,
 } from "#shared/ci-maintenance.ts";
 import {
-  goldenMaintenanceFingerprint,
-  imageMaintenanceFingerprint,
   isCompleteMain,
   maintenanceResult,
   MaintenancePipelineSchema,
   isActiveMaintenanceOrCanary,
 } from "#activities/maintenance/ci-maintenance-client.ts";
+import {
+  goldenMaintenanceFingerprint,
+  imageMaintenanceFingerprint,
+} from "#activities/maintenance/ci-maintenance-source-tree.ts";
 
 const candidate: MaintenanceCandidate = {
   kind: "ci-images",

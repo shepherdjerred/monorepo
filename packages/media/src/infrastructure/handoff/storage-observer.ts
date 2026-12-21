@@ -16,6 +16,7 @@ import { refreshNativeStorageAuthorities } from "#infrastructure/native-recovery
 export async function refreshStorageAuthorities(
   db: Database,
   observer: ReturnType<typeof createLegacyObserver>,
+  signal?: AbortSignal,
 ): Promise<void> {
   const before = await db.mediaRuntimeState.findUniqueOrThrow({
     where: { id: "singleton" },
@@ -61,9 +62,10 @@ export async function refreshStorageAuthorities(
     )
       throw new Error("Storage root coverage incomplete");
     observation = MountEvidenceSchema.parse(
-      await observer.observeMountBindings(bindings),
+      await observer.observeMountBindings(bindings, signal),
     );
   } catch {
+    signal?.throwIfAborted();
     // Any unreadable or ambiguous proof revokes authority; no raw external errors persist.
   }
   const observedAt =
