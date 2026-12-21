@@ -343,9 +343,10 @@ fn period_start_utc(period: BudgetPeriod, now: DateTime<Utc>) -> DateTime<Utc> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::attribution::{NewSpendEvent, build_spend_event};
     use crate::db::MemoryStore;
     use crate::types::{
-        BillingMode, CreateVirtualKeyInput, ModelAlias, NormalizedUsage, SpendEventRecord,
+        BillingMode, CallerContext, CreateVirtualKeyInput, ModelAlias, NormalizedUsage,
     };
 
     async fn seed_key(
@@ -457,37 +458,31 @@ mod tests {
             .await?;
 
         let engine = PolicyEngine::new(store.clone());
-
-        // Under budget & rate limits
         let d1 = engine
             .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 300)
             .await?;
         assert!(d1.soft_budget_warnings.is_empty());
-
-        // Exceeds TPM (300 + 300 > 500)
         let tpm_err = engine
             .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 300)
             .await;
         assert!(matches!(tpm_err, Err(GatewayError::RateLimited(_))));
-
-        // Second request within TPM (300 + 100 <= 500)
         engine
             .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 100)
             .await?;
-
-        // Third request hits RPM (2/min)
         let rpm_err = engine
             .evaluate_request(&key, Provider::Openai, Some("gpt-5"), 10)
             .await;
         assert!(matches!(rpm_err, Err(GatewayError::RateLimited(_))));
 
-        // Record spend crossing hard limit
         store
-            .record_spend(SpendEventRecord {
-                id: Uuid::new_v4(),
-                virtual_key_id: Some(key.id),
-                caller: key.name.clone(),
-                host: "local".to_owned(),
+            .record_spend(build_spend_event(NewSpendEvent {
+                caller: &CallerContext {
+                    virtual_key_id: Some(key.id),
+                    caller: key.name.clone(),
+                    host: "local".to_owned(),
+                    ..Default::default()
+                },
+                trace_id: None,
                 billing_mode: BillingMode::Api,
                 provider: Provider::Openai,
                 model: "gpt-5".to_owned(),
@@ -496,7 +491,7 @@ mod tests {
                 status_code: 200,
                 duration_ms: 40,
                 created_at: Utc::now(),
-            })
+            }))
             .await?;
 
         let fresh_engine = PolicyEngine::new(store);

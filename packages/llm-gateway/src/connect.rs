@@ -1,13 +1,12 @@
+pub use crate::attribution::{ProxyCallerIdentity, extract_caller_identity_from_proxy_auth};
+use crate::attribution::{apply_proxy_caller_identity, spend_event_from_turn};
 use crate::catalog::ModelCatalog;
 use crate::parsers::{
     HttpExchange, ParsedExchange, WsDirection, WsExchange, WsFrame, parse_http_exchange,
     parse_ws_exchange,
 };
 use crate::tls::{CertAuthority, is_intercepted_host, strip_port};
-use crate::types::{
-    CapturedTurn, GatewayError, GatewayStore, QuotaSnapshot, SpendEventRecord, TelemetrySink,
-};
-use base64::Engine as _;
+use crate::types::{GatewayError, GatewayStore, QuotaSnapshot, TelemetrySink};
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use futures_util::{SinkExt, StreamExt};
@@ -33,7 +32,6 @@ use tokio_rustls::{TlsAcceptor, TlsConnector};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::Role;
-use uuid::Uuid;
 
 const DEFAULT_MAX_CAPTURE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_CONNECT_HEAD_BYTES: usize = 16 * 1024;
@@ -150,7 +148,7 @@ impl ConnectProxy {
 struct ConnectRequest {
     bare_host: String,
     port: u16,
-    caller_host: String,
+    caller_identity: ProxyCallerIdentity,
 }
 
 struct PrefixedStream {
@@ -240,7 +238,7 @@ async fn handle_client_connection(
         state,
         bare_host: req.bare_host,
         port: req.port,
-        caller_host: req.caller_host,
+        caller_identity: req.caller_identity,
         client_alpn,
     });
 
@@ -307,7 +305,7 @@ async fn read_connect_head(
     let (bare_host, port) = parse_authority(authority)?;
 
     let mut gateway_host: Option<String> = None;
-    let mut proxy_auth_host: Option<String> = None;
+    let mut proxy_auth_identity: Option<ProxyCallerIdentity> = None;
     for line in lines {
         if line.is_empty() {
             continue;
@@ -318,22 +316,28 @@ async fn read_connect_head(
             if trimmed_name.eq_ignore_ascii_case("x-gateway-host") && !trimmed_val.is_empty() {
                 gateway_host = Some(trimmed_val.to_owned());
             } else if trimmed_name.eq_ignore_ascii_case("proxy-authorization")
-                && let Some(tag) = extract_caller_from_proxy_auth(trimmed_val)
+                && let Some(identity) = extract_caller_identity_from_proxy_auth(trimmed_val)
             {
-                proxy_auth_host = Some(tag);
+                proxy_auth_identity = Some(identity);
             }
         }
     }
 
-    let caller_host = gateway_host
-        .or(proxy_auth_host)
-        .unwrap_or_else(|| "unknown".to_owned());
+    let mut caller_identity = proxy_auth_identity.unwrap_or(ProxyCallerIdentity {
+        host: "unknown".to_owned(),
+        launch_id: None,
+        hc_terminal: None,
+        agent_key: None,
+    });
+    if let Some(gw_host) = gateway_host {
+        caller_identity.host = gw_host;
+    }
 
     Ok((
         ConnectRequest {
             bare_host,
             port,
-            caller_host,
+            caller_identity,
         },
         leftover,
     ))
@@ -374,28 +378,11 @@ fn parse_authority(authority: &str) -> Result<(String, u16), GatewayError> {
     }
 }
 
-fn extract_caller_from_proxy_auth(header_val: &str) -> Option<String> {
-    let mut parts = header_val.splitn(2, ' ');
-    let scheme = parts.next()?.trim();
-    let creds = parts.next()?.trim();
-    if scheme.eq_ignore_ascii_case("basic") {
-        let decoded = base64::engine::general_purpose::STANDARD
-            .decode(creds)
-            .ok()?;
-        let text = String::from_utf8(decoded).ok()?;
-        let user = text.split(':').next()?.trim();
-        if !user.is_empty() {
-            return Some(user.to_owned());
-        }
-    }
-    None
-}
-
 struct InterceptContext {
     state: Arc<ConnectProxyState>,
     bare_host: String,
     port: u16,
-    caller_host: String,
+    caller_identity: ProxyCallerIdentity,
     client_alpn: Option<Vec<u8>>,
 }
 
@@ -706,12 +693,12 @@ async fn relay_websocket_frames<C, U>(
                                 path: &path,
                                 handshake_headers: &handshake_headers,
                                 frames: &borrowed,
-                                caller_host: &ctx.caller_host,
+                                caller_host: &ctx.caller_identity.host,
                                 started_at: turn_started_at,
                                 ended_at,
                             };
                             let parsed = parse_ws_exchange(&ex);
-                            emit_parsed_exchange(&ctx.state, parsed).await;
+                            emit_parsed_exchange(&ctx.state, &ctx.caller_identity, parsed).await;
                             if trigger_completed {
                                 turn_frames.clear();
                                 turn_started_at = ended_at;
@@ -889,13 +876,13 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
                     response_headers: &resp_headers_map,
                     request_body: &req_bytes,
                     response_body: &resp_bytes,
-                    caller_host: &ctx_done.caller_host,
+                    caller_host: &ctx_done.caller_identity.host,
                     started_at,
                     ended_at,
                 };
                 parse_http_exchange(&ex)
             };
-            emit_parsed_exchange(&ctx_done.state, parsed).await;
+            emit_parsed_exchange(&ctx_done.state, &ctx_done.caller_identity, parsed).await;
         });
     });
 
@@ -1008,8 +995,13 @@ fn header_map_to_hashmap(headers: &HeaderMap) -> HashMap<String, String> {
     out
 }
 
-async fn emit_parsed_exchange(state: &ConnectProxyState, mut parsed: ParsedExchange) {
+async fn emit_parsed_exchange(
+    state: &ConnectProxyState,
+    caller_identity: &ProxyCallerIdentity,
+    mut parsed: ParsedExchange,
+) {
     if let Some(mut turn) = parsed.turn.take() {
+        apply_proxy_caller_identity(&mut turn, caller_identity);
         if turn.catalog_cost_usd.is_none()
             && let Some(catalog) = &state.catalog
         {
@@ -1032,28 +1024,6 @@ async fn emit_quota_snapshot(state: &ConnectProxyState, snapshot: QuotaSnapshot)
     state.telemetry.record_quota(snapshot.clone()).await;
     if let Err(err) = state.store.upsert_quota_snapshot(snapshot).await {
         tracing::warn!(error = %err, "failed to persist proxy quota snapshot");
-    }
-}
-
-fn spend_event_from_turn(turn: &CapturedTurn) -> SpendEventRecord {
-    let cost_usd = turn
-        .usage
-        .provider_reported_cost_usd
-        .or(turn.catalog_cost_usd)
-        .unwrap_or(0.0);
-    SpendEventRecord {
-        id: Uuid::new_v4(),
-        virtual_key_id: turn.caller.virtual_key_id,
-        caller: turn.caller.caller.clone(),
-        host: turn.caller.host.clone(),
-        billing_mode: turn.billing_mode,
-        provider: turn.provider,
-        model: turn.model.clone(),
-        usage: turn.usage.clone(),
-        cost_usd,
-        status_code: turn.status_code,
-        duration_ms: turn.duration_ms,
-        created_at: turn.ended_at,
     }
 }
 
@@ -1140,10 +1110,12 @@ impl Drop for TeeBody {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db_usage::{SessionUsageQuery, SessionUsageSummary};
     use crate::tls::INTERCEPTED_HOSTS;
     use crate::types::{
-        BudgetPeriod, BudgetPolicy, CreateVirtualKeyInput, KillSwitch, KillSwitchScope, ModelAlias,
-        Provider, ProviderPriority, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
+        BudgetPeriod, BudgetPolicy, CapturedTurn, CreateVirtualKeyInput, KillSwitch,
+        KillSwitchScope, ModelAlias, Provider, ProviderPriority, SpendEventRecord, SpendSummaryRow,
+        TraceArchiveRow, TraceQuery, VirtualKeyRecord,
     };
     use async_trait::async_trait;
     use rcgen::{CertificateParams, DnType, KeyPair};
@@ -1151,6 +1123,7 @@ mod tests {
     use tokio::sync::Mutex as AsyncMutex;
     use tokio_tungstenite::client_async_tls_with_config;
     use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    use uuid::Uuid;
 
     #[derive(Default)]
     struct MockSinkAndStore {
@@ -1229,6 +1202,12 @@ mod tests {
             &self,
             _since: DateTime<Utc>,
         ) -> Result<Vec<SpendSummaryRow>, GatewayError> {
+            Ok(Vec::new())
+        }
+        async fn summarize_session_usage(
+            &self,
+            _query: SessionUsageQuery,
+        ) -> Result<Vec<SessionUsageSummary>, GatewayError> {
             Ok(Vec::new())
         }
         async fn list_aliases(&self) -> Result<Vec<ModelAlias>, GatewayError> {

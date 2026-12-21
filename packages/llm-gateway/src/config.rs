@@ -116,6 +116,36 @@ impl GatewayConfig {
         .cloned()
         .collect()
     }
+
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn test_default(admin_token: &str, service_name: &str) -> Self {
+        Self {
+            host: "127.0.0.1".to_owned(),
+            port: 0,
+            proxy_host: "127.0.0.1".to_owned(),
+            proxy_port: 0,
+            database_url: None,
+            catalog_path: PathBuf::from("catalog.json"),
+            admin_token: Some(admin_token.to_owned()),
+            otlp_endpoint: None,
+            seaweedfs_endpoint: None,
+            seaweedfs_bucket: "llm-archive".to_owned(),
+            seaweedfs_access_key: None,
+            seaweedfs_secret_key: None,
+            seaweedfs_region: "us-east-1".to_owned(),
+            ca_cert_path: None,
+            ca_key_path: None,
+            upstream_urls: UpstreamUrls::default(),
+            upstream_keys: UpstreamKeys {
+                openai: None,
+                anthropic: None,
+                google: None,
+                groq: None,
+            },
+            service_name: service_name.to_owned(),
+        }
+    }
 }
 
 fn non_empty_env(name: &str) -> Option<String> {

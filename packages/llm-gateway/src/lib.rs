@@ -1,10 +1,13 @@
 pub mod admin;
+pub mod admin_usage;
 pub mod archive;
+pub mod attribution;
 pub mod auth;
 pub mod catalog;
 pub mod config;
 pub mod connect;
 pub mod db;
+pub mod db_usage;
 pub mod metrics;
 pub mod otel;
 pub mod parsers;

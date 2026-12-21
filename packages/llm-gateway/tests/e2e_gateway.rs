@@ -8,6 +8,7 @@ use llm_gateway::catalog::ModelCatalog;
 use llm_gateway::config::{GatewayConfig, UpstreamKeys, UpstreamUrls};
 use llm_gateway::connect::{ConnectProxy, ConnectProxyState};
 use llm_gateway::db::MemoryStore;
+use llm_gateway::db_usage::SessionUsageQuery;
 use llm_gateway::metrics::TelemetryPipeline;
 use llm_gateway::policy::PolicyEngine;
 use llm_gateway::reverse_proxy::{
@@ -172,6 +173,9 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
         )
         .header("x-llm-subject-kind", "system")
         .header("x-llm-subject-id", "e2e-test")
+        .header("x-llm-launch-id", "rp-launch-1")
+        .header("x-hc-terminal", "t12a")
+        .header("x-agent-key", "claude-code:rp-1")
         .json(&json!({ "model": "fast", "input": "hello" }))
         .send()
         .await?;
@@ -214,7 +218,9 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
     assert!(metrics_resp.contains("gateway_budget_rejected_total"));
 
     let traces_resp: Value = client
-        .get(format!("http://{gw_addr}/admin/v1/traces"))
+        .get(format!(
+            "http://{gw_addr}/admin/v1/traces?launch_id=rp-launch-1&agent_key=claude-code:rp-1"
+        ))
         .bearer_auth("test-admin-secret")
         .send()
         .await?
@@ -226,6 +232,50 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
     assert_eq!(trace_items.len(), 1);
     assert_eq!(
         trace_items[0].get("trace_id").and_then(Value::as_str),
+        Some("0123456789abcdef0123456789abcdef")
+    );
+    assert_eq!(
+        trace_items[0].get("launch_id").and_then(Value::as_str),
+        Some("rp-launch-1")
+    );
+    assert_eq!(
+        trace_items[0].get("hc_terminal").and_then(Value::as_str),
+        Some("t12a")
+    );
+    assert_eq!(
+        trace_items[0].get("agent_key").and_then(Value::as_str),
+        Some("claude-code:rp-1")
+    );
+
+    let sessions_resp: Value = client
+        .get(format!(
+            "http://{gw_addr}/admin/v1/usage/sessions?launch_ids=rp-launch-1"
+        ))
+        .bearer_auth("test-admin-secret")
+        .send()
+        .await?
+        .json()
+        .await?;
+    let session_items = sessions_resp
+        .as_array()
+        .ok_or("expected array from /admin/v1/usage/sessions")?;
+    assert_eq!(session_items.len(), 1);
+    assert_eq!(
+        session_items[0].get("launch_id").and_then(Value::as_str),
+        Some("rp-launch-1")
+    );
+    assert_eq!(
+        session_items[0].get("hc_terminal").and_then(Value::as_str),
+        Some("t12a")
+    );
+    assert_eq!(
+        session_items[0].get("agent_key").and_then(Value::as_str),
+        Some("claude-code:rp-1")
+    );
+    assert_eq!(
+        session_items[0]
+            .get("last_trace_id")
+            .and_then(Value::as_str),
         Some("0123456789abcdef0123456789abcdef")
     );
 
@@ -323,10 +373,17 @@ async fn e2e_connect_proxy_captures_muse_quota_and_trace() -> Result<(), Box<dyn
         let _ = ConnectProxy::serve(proxy_listener, connect_state, shutdown_rx).await;
     });
 
-    // Client connects through CONNECT proxy trusting the gateway's name-constrained CA.
+    // Client connects through CONNECT proxy trusting the gateway's name-constrained CA,
+    // sending structured v1 Proxy-Authorization attribution credentials.
     let mut tcp = TcpStream::connect(proxy_addr).await?;
-    tcp.write_all(b"CONNECT api.meta.ai:443 HTTP/1.1\r\nHost: api.meta.ai:443\r\nX-Gateway-Host: desktop\r\n\r\n")
-        .await?;
+    let proxy_creds = base64::Engine::encode(
+        &base64::engine::general_purpose::STANDARD,
+        "desktop:v1.lid=e2e-launch-1.tid=t16w.ak=antigravity%3Ae2e-agent.cli=muse",
+    );
+    let connect_req = format!(
+        "CONNECT api.meta.ai:443 HTTP/1.1\r\nHost: api.meta.ai:443\r\nProxy-Authorization: Basic {proxy_creds}\r\n\r\n"
+    );
+    tcp.write_all(connect_req.as_bytes()).await?;
     let mut connect_buf = [0u8; 512];
     let n = tcp.read(&mut connect_buf).await?;
     let connect_head = std::str::from_utf8(&connect_buf[..n])?;
@@ -372,11 +429,41 @@ async fn e2e_connect_proxy_captures_muse_quota_and_trace() -> Result<(), Box<dyn
     assert_eq!(quotas[0].provider, Provider::Meta);
     assert_eq!(quotas[0].windows.len(), 2);
 
-    let traces = store.query_traces(TraceQuery::default()).await?;
+    let traces = store
+        .query_traces(TraceQuery {
+            launch_id: Some("e2e-launch-1".to_owned()),
+            agent_key: Some("antigravity:e2e-agent".to_owned()),
+            host: Some("desktop".to_owned()),
+            ..Default::default()
+        })
+        .await?;
     assert_eq!(traces.len(), 1);
     assert_eq!(traces[0].provider, Provider::Meta);
+    assert_eq!(traces[0].launch_id.as_deref(), Some("e2e-launch-1"));
+    assert_eq!(traces[0].hc_terminal.as_deref(), Some("t16w"));
+    assert_eq!(
+        traces[0].agent_key.as_deref(),
+        Some("antigravity:e2e-agent")
+    );
     assert_eq!(traces[0].input_tokens, 100);
     assert_eq!(traces[0].output_tokens, 25);
+
+    let usage = store
+        .summarize_session_usage(SessionUsageQuery::with_since(
+            chrono::Utc::now() - chrono::Duration::hours(1),
+        ))
+        .await?;
+    assert_eq!(usage.len(), 1);
+    assert_eq!(usage[0].launch_id.as_deref(), Some("e2e-launch-1"));
+    assert_eq!(usage[0].hc_terminal.as_deref(), Some("t16w"));
+    assert_eq!(usage[0].agent_key.as_deref(), Some("antigravity:e2e-agent"));
+    assert_eq!(usage[0].host, "desktop");
+    assert_eq!(usage[0].latest_model, "muse-spark-1.3");
+    assert_eq!(usage[0].turn_count, 1);
+    assert_eq!(usage[0].input_tokens, 100);
+    assert_eq!(usage[0].cached_input_tokens, 20);
+    assert_eq!(usage[0].output_tokens, 25);
+    assert_eq!(usage[0].reasoning_tokens, 5);
 
     let _ = shutdown_tx.send(true);
     let _ = proxy_task.await;

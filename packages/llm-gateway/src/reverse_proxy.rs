@@ -1,10 +1,11 @@
+use crate::attribution::{NewSpendEvent, build_spend_event};
 use crate::auth;
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::policy::PolicyEngine;
 use crate::types::{
     BillingMode, CallerContext, CapturedTurn, GatewayError, GatewayStore, NormalizedUsage,
-    Provider, SpendEventRecord, TelemetrySink,
+    Provider, TelemetrySink,
 };
 use axum::Router;
 use axum::body::{Body, Bytes};
@@ -487,11 +488,9 @@ async fn bridge_realtime_websocket(
                 .compute_cost_usd(&model, &total_usage, ended_at)
         });
 
-    let spend_event = SpendEventRecord {
-        id: Uuid::new_v4(),
-        virtual_key_id: caller.virtual_key_id,
-        caller: caller.caller.clone(),
-        host: caller.host.clone(),
+    let spend_event = build_spend_event(NewSpendEvent {
+        caller: &caller,
+        trace_id: Some(trace_id.clone()),
         billing_mode: BillingMode::Api,
         provider: Provider::Openai,
         model: model_for_cost.to_owned(),
@@ -500,7 +499,7 @@ async fn bridge_realtime_websocket(
         status_code: 101,
         duration_ms,
         created_at: ended_at,
-    };
+    });
     if let Err(err) = state.store.record_spend(spend_event).await {
         tracing::error!(error = %err, "failed to record realtime ws spend event");
     }
@@ -664,11 +663,9 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
         .compute_cost_usd(model_for_cost, &usage, ended_at)
         .or_else(|| ctx.catalog.compute_cost_usd(&ctx.model, &usage, ended_at));
 
-    let spend_event = SpendEventRecord {
-        id: Uuid::new_v4(),
-        virtual_key_id: ctx.caller.virtual_key_id,
-        caller: ctx.caller.caller.clone(),
-        host: ctx.caller.host.clone(),
+    let spend_event = build_spend_event(NewSpendEvent {
+        caller: &ctx.caller,
+        trace_id: Some(ctx.trace_id.clone()),
         billing_mode: BillingMode::Api,
         provider: ctx.provider,
         model: model_for_cost.to_owned(),
@@ -677,7 +674,7 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
         status_code: ctx.status_code,
         duration_ms,
         created_at: ended_at,
-    };
+    });
 
     if let Err(err) = ctx.store.record_spend(spend_event).await {
         tracing::error!(error = %err, "failed to record spend event");
@@ -1219,6 +1216,8 @@ fn is_client_auth_or_attribution_header(lower_name: &str) -> bool {
             | "x-llm-workload"
             | "x-llm-host"
             | "x-llm-session-id"
+            | "x-llm-launch-id"
+            | "x-hc-terminal"
             | "x-agent-key"
     )
 }
@@ -1345,34 +1344,18 @@ mod tests {
     }
 
     fn test_config(openai_url: String) -> GatewayConfig {
-        GatewayConfig {
-            host: "127.0.0.1".to_owned(),
-            port: 0,
-            proxy_host: "127.0.0.1".to_owned(),
-            proxy_port: 0,
-            database_url: None,
-            catalog_path: PathBuf::from("catalog.json"),
-            admin_token: Some("admin-secret".to_owned()),
-            otlp_endpoint: None,
-            seaweedfs_endpoint: None,
-            seaweedfs_bucket: "llm-archive".to_owned(),
-            seaweedfs_access_key: None,
-            seaweedfs_secret_key: None,
-            seaweedfs_region: "us-east-1".to_owned(),
-            ca_cert_path: None,
-            ca_key_path: None,
-            upstream_urls: UpstreamUrls {
-                openai: openai_url,
-                ..UpstreamUrls::default()
-            },
-            upstream_keys: UpstreamKeys {
-                openai: Some("sk-real-upstream-openai".to_owned()),
-                anthropic: Some("sk-ant-real".to_owned()),
-                google: Some("goog-real".to_owned()),
-                groq: Some("gsk-real".to_owned()),
-            },
-            service_name: "llm-gateway-test".to_owned(),
-        }
+        let mut cfg = GatewayConfig::test_default("admin-secret", "llm-gateway-test");
+        cfg.upstream_urls = UpstreamUrls {
+            openai: openai_url,
+            ..UpstreamUrls::default()
+        };
+        cfg.upstream_keys = UpstreamKeys {
+            openai: Some("sk-real-upstream-openai".to_owned()),
+            anthropic: Some("sk-ant-real".to_owned()),
+            google: Some("goog-real".to_owned()),
+            groq: Some("gsk-real".to_owned()),
+        };
+        cfg
     }
 
     #[tokio::test]
@@ -1598,11 +1581,14 @@ mod tests {
             .upsert_budget(key.id, BudgetPeriod::Daily, None, 1.0)
             .await?;
         store
-            .record_spend(SpendEventRecord {
-                id: Uuid::new_v4(),
-                virtual_key_id: Some(key.id),
-                caller: key.name.clone(),
-                host: "local".to_owned(),
+            .record_spend(build_spend_event(NewSpendEvent {
+                caller: &CallerContext {
+                    virtual_key_id: Some(key.id),
+                    caller: key.name.clone(),
+                    host: "local".to_owned(),
+                    ..Default::default()
+                },
+                trace_id: None,
                 billing_mode: BillingMode::Api,
                 provider: Provider::Openai,
                 model: "gpt-5".to_owned(),
@@ -1611,7 +1597,7 @@ mod tests {
                 status_code: 200,
                 duration_ms: 10,
                 created_at: Utc::now(),
-            })
+            }))
             .await?;
 
         let over_budget = client
@@ -1750,27 +1736,38 @@ mod tests {
     #[test]
     fn normalizes_accept_encoding_and_strips_x_llm_caller() {
         let mut incoming = HeaderMap::new();
-        incoming.insert(
-            HeaderName::from_static("accept-encoding"),
-            HeaderValue::from_static("gzip, deflate, br, zstd"),
-        );
-        incoming.insert(
-            HeaderName::from_static("x-llm-caller"),
-            HeaderValue::from_static("storm-brain"),
-        );
+        for (name, val) in [
+            ("accept-encoding", "gzip, deflate, br, zstd"),
+            ("x-llm-caller", "storm-brain"),
+            ("x-llm-launch-id", "launch-1"),
+            ("x-hc-terminal", "t16w"),
+            ("x-agent-key", "antigravity:a1"),
+        ] {
+            incoming.insert(HeaderName::from_static(name), HeaderValue::from_static(val));
+        }
         let out = build_upstream_headers(&incoming, Provider::Openai, "sk-test");
         assert_eq!(
             out.get("accept-encoding").and_then(|v| v.to_str().ok()),
             Some("gzip")
         );
-        assert!(out.get("x-llm-caller").is_none());
+        for stripped in [
+            "x-llm-caller",
+            "x-llm-launch-id",
+            "x-hc-terminal",
+            "x-agent-key",
+        ] {
+            assert!(out.get(stripped).is_none());
+        }
 
         let mut br_only = HeaderMap::new();
         br_only.insert(
             HeaderName::from_static("accept-encoding"),
             HeaderValue::from_static("br, zstd"),
         );
-        let out_br = build_upstream_headers(&br_only, Provider::Openai, "sk-test");
-        assert!(out_br.get("accept-encoding").is_none());
+        assert!(
+            build_upstream_headers(&br_only, Provider::Openai, "sk-test")
+                .get("accept-encoding")
+                .is_none()
+        );
     }
 }
