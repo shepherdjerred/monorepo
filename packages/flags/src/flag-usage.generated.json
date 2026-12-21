@@ -2887,6 +2887,7 @@
     ]
   },
   "unreferenced": [
+    "home-christmas-tree-enabled",
     "mvp_votes_enabled",
     "the-storm-rwf-bomb-effects-enabled",
     "the-storm-rwf-candidate-visits-enabled",

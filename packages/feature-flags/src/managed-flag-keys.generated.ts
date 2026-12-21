@@ -330,6 +330,7 @@ export const TEMPORAL_BOOLEAN_FLAG_KEYS = [
   "temporal-code-review-enabled",
   "temporal-renovate-publishing-enabled",
   "temporal-report-auto-remediation-enabled",
+  "home-christmas-tree-enabled",
 ] as const;
 
 export type TemporalBooleanFlagKey =
