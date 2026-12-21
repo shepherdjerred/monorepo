@@ -46,6 +46,28 @@ function absentFields(object: string, fields: readonly string[]) {
   return fields.map((field) => `!has(${object}.${field})`).join(" && ");
 }
 
+function optionalFieldUnchanged(field: string) {
+  return `((!has(object.${field}) && !has(oldObject.${field})) || (has(object.${field}) && has(oldObject.${field}) && object.${field} == oldObject.${field}))`;
+}
+
+/**
+ * Skips policy re-evaluation only for metadata/finalizer cleanup UPDATEs on
+ * already-terminating objects (e.g. Kubernetes GC stripping `foregroundDeletion`
+ * after policy constants like `ttlSecondsAfterFinished` change).
+ * Any CREATE, non-terminating UPDATE, subresource UPDATE, immutable content
+ * mutation, or attempt to add a new finalizer still evaluates all validations.
+ */
+function notTerminatingGcCleanup(immutableContentUnchanged: string) {
+  const noFinalizersAdded =
+    "(!has(object.metadata.finalizers) || object.metadata.finalizers.all(f, has(oldObject.metadata.finalizers) && f in oldObject.metadata.finalizers))";
+  return [
+    {
+      name: "not-terminating-gc-cleanup",
+      expression: `!(request.operation == 'UPDATE' && request.subResource == '' && has(object.metadata.deletionTimestamp) && has(oldObject.metadata.deletionTimestamp) && ${immutableContentUnchanged} && ${noFinalizersAdded})`,
+    },
+  ];
+}
+
 function validation(expression: string, message: string) {
   return { expression, message, reason: "Forbidden" };
 }
@@ -194,11 +216,13 @@ function policy(
   name: string,
   configuration: {
     resourceRules: readonly object[];
+    matchConditions: readonly { name: string; expression: string }[];
     variables: readonly object[];
     validations: readonly object[];
   },
 ) {
-  const { resourceRules, variables, validations } = configuration;
+  const { resourceRules, matchConditions, variables, validations } =
+    configuration;
   new ApiObject(chart, name, {
     apiVersion: "admissionregistration.k8s.io/v1",
     kind: "ValidatingAdmissionPolicy",
@@ -218,6 +242,7 @@ function policy(
         },
         resourceRules,
       },
+      matchConditions,
       variables,
       validations,
     },
@@ -272,6 +297,7 @@ export function createRenovateVerificationAdmission(chart: Chart): void {
         operations: ["CREATE", "UPDATE"],
       },
     ],
+    matchConditions: notTerminatingGcCleanup("object.spec == oldObject.spec"),
     variables: [
       { name: "pod", expression: "object.spec.template.spec" },
       { name: "jobName", expression: "object.metadata.name" },
@@ -312,6 +338,7 @@ export function createRenovateVerificationAdmission(chart: Chart): void {
         operations: ["UPDATE"],
       },
     ],
+    matchConditions: notTerminatingGcCleanup("object.spec == oldObject.spec"),
     variables: [
       { name: "pod", expression: "object.spec" },
       {
@@ -337,6 +364,11 @@ export function createRenovateVerificationAdmission(chart: Chart): void {
         operations: ["CREATE", "UPDATE"],
       },
     ],
+    matchConditions: notTerminatingGcCleanup(
+      ["data", "binaryData", "immutable"]
+        .map((field) => optionalFieldUnchanged(field))
+        .join(" && "),
+    ),
     variables: [],
     validations: [
       validation(

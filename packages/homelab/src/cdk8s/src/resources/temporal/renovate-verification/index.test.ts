@@ -30,6 +30,9 @@ const PolicySpec = z.object({
       }),
     ),
   }),
+  matchConditions: z.array(
+    z.object({ name: z.string(), expression: z.string() }),
+  ),
   validations: z.array(
     z.object({ expression: z.string(), reason: z.literal("Forbidden") }),
   ),
@@ -229,5 +232,43 @@ describe("Renovate native verification", () => {
     expect(expressions("requests")).toContain(
       "object.immutable && size(object.data) == 1",
     );
+  });
+});
+
+describe("Renovate native verification terminating GC cleanup", () => {
+  test("exempts only terminating GC finalizer cleanup with unchanged content across all three policies", () => {
+    const rendered = resources();
+    const noFinalizersAdded =
+      "(!has(object.metadata.finalizers) || object.metadata.finalizers.all(f, has(oldObject.metadata.finalizers) && f in oldObject.metadata.finalizers))";
+    const terminatingPrefix =
+      "request.operation == 'UPDATE' && request.subResource == '' && has(object.metadata.deletionTimestamp) && has(oldObject.metadata.deletionTimestamp)";
+
+    const expectedConditions = [
+      [
+        "renovate-verification-jobs.sjer.red",
+        `!(${terminatingPrefix} && object.spec == oldObject.spec && ${noFinalizersAdded})`,
+      ],
+      [
+        "renovate-verification-pods.sjer.red",
+        `!(${terminatingPrefix} && object.spec == oldObject.spec && ${noFinalizersAdded})`,
+      ],
+      [
+        "renovate-verification-requests.sjer.red",
+        `!(${terminatingPrefix} && ((!has(object.data) && !has(oldObject.data)) || (has(object.data) && has(oldObject.data) && object.data == oldObject.data)) && ((!has(object.binaryData) && !has(oldObject.binaryData)) || (has(object.binaryData) && has(oldObject.binaryData) && object.binaryData == oldObject.binaryData)) && ((!has(object.immutable) && !has(oldObject.immutable)) || (has(object.immutable) && has(oldObject.immutable) && object.immutable == oldObject.immutable)) && ${noFinalizersAdded})`,
+      ],
+    ] as const;
+
+    for (const [policyName, expectedExpression] of expectedConditions) {
+      const spec = PolicySpec.parse(
+        findTemporalResource(rendered, "ValidatingAdmissionPolicy", policyName)
+          .spec,
+      );
+      expect(spec.matchConditions).toEqual([
+        {
+          name: "not-terminating-gc-cleanup",
+          expression: expectedExpression,
+        },
+      ]);
+    }
   });
 });
