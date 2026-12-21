@@ -1,0 +1,254 @@
+import { Temporal } from "@js-temporal/polyfill";
+import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
+import type {
+  MergeTrainConfig,
+  MergeTrainMember,
+  MergeTrainStatus,
+} from "@shepherdjerred/ops-model/merge-train.ts";
+import type { SQL } from "bun";
+import { z } from "zod";
+import type { CheckIncident } from "./batch-ops.ts";
+import { fromRow } from "./read.ts";
+import type { PersistBatchFn } from "./train-propagate.ts";
+
+const worker = "merge-worker";
+const MAX_TRAIN_PRS = 15;
+
+export type CreateTrainFn = (
+  sql: SQL,
+  params: {
+    baseSha: string;
+    members: readonly MergeTrainMember[];
+    parentTrainId: string | null;
+    reason: string;
+    incidentId?: string | undefined;
+  },
+  persistBatch: PersistBatchFn,
+) => Promise<MergeTrainStatus>;
+
+export function selectBatchesForTrain(
+  eligible: readonly MergeStatus[],
+  maxPrsPerTrain: number,
+): { selected: MergeStatus[]; cappedByPrLimit: boolean } {
+  const selected: MergeStatus[] = [];
+  let totalPrs = 0;
+  for (const batch of eligible) {
+    const count = batch.members.length;
+    const fits =
+      selected.length === 0
+        ? count <= MAX_TRAIN_PRS
+        : totalPrs + count <= maxPrsPerTrain;
+    if (!fits) return { selected, cappedByPrLimit: true };
+    selected.push(batch);
+    totalPrs += count;
+  }
+  return { selected, cappedByPrLimit: false };
+}
+
+function isTrainFull(
+  selected: readonly MergeStatus[],
+  config: MergeTrainConfig,
+  cappedByPrLimit: boolean,
+): boolean {
+  if (cappedByPrLimit || selected.length >= config.maxBatchSize) return true;
+  const totalPrs = selected.reduce(
+    (sum, batch) => sum + batch.members.length,
+    0,
+  );
+  return totalPrs >= config.maxPrsPerTrain;
+}
+
+export function shouldHoldCoalesce(
+  selected: readonly MergeStatus[],
+  totalWaiting: number,
+  config: MergeTrainConfig,
+  cappedByPrLimit = false,
+): boolean {
+  const first = selected[0];
+  if (first === undefined) return true;
+  const singleWaiting = totalWaiting === 1 && selected.length === 1;
+  if (singleWaiting) {
+    if (config.trainFirst) return false;
+    // Idle fast-path (trainFirst disabled): a single fresh ready batch with no
+    // other waiting routine batches lands directly via v1 single dispatch.
+    if (first.state === "ready") return true;
+    if (first.trainEligibleBaseSha !== undefined) return false;
+  }
+  if (isTrainFull(selected, config, cappedByPrLimit)) return false;
+  const oldestMs = Temporal.Instant.from(first.updatedAt).epochMilliseconds;
+  const waitedSeconds =
+    (Temporal.Now.instant().epochMilliseconds - oldestMs) / 1000;
+  return waitedSeconds < config.coalesceWindowSeconds;
+}
+
+function toTrainMember(batch: MergeStatus): MergeTrainMember {
+  return {
+    batchId: batch.id,
+    members: batch.members,
+    status: "included",
+    expectedTreeSha: null,
+    githubRequestId: null,
+    landedCommits: [],
+  };
+}
+
+export async function markIncidentRevoked(
+  sql: SQL,
+  batch: MergeStatus,
+  persistBatch: PersistBatchFn,
+): Promise<void> {
+  await persistBatch(
+    sql,
+    {
+      ...batch,
+      state: "needs-action",
+      trainId: undefined,
+      trainEligibleBaseSha: undefined,
+      prepared: null,
+      reason:
+        "Incident authorization is no longer valid. Cancel and submit normally.",
+    },
+    { actor: worker, event: "incident-closed" },
+  );
+}
+
+async function maybeCoalesceRecoveryTrain(
+  sql: SQL,
+  active: CheckIncident,
+  persistBatch: PersistBatchFn,
+  createTrain: CreateTrainFn,
+): Promise<MergeTrainStatus | null> {
+  const blocking = await sql<unknown[]>`
+    SELECT id FROM merge_trains
+    WHERE state IN ('landing', 'reconciling', 'unknown')
+       OR (
+         snapshot->>'incidentId' IS NOT NULL
+         AND state IN ('coalescing', 'assembling', 'verifying', 'ready')
+       )
+    LIMIT 1`;
+  if (blocking.length > 0) return null;
+
+  const rows = await sql<unknown[]>`
+    SELECT * FROM merge_queue
+    WHERE incident IS NOT NULL
+      AND snapshot->>'trainId' IS NULL
+      AND (
+        state = 'ready'
+        OR (state = 'queued' AND snapshot->>'trainEligibleBaseSha' IS NOT NULL)
+      )
+    ORDER BY position`;
+  for (const row of rows) {
+    const { status: batch } = fromRow(row);
+    const firstMember = batch.members[0];
+    const incidentId = batch.incidentId;
+    const valid =
+      incidentId !== undefined &&
+      firstMember !== undefined &&
+      batch.mode === "single" &&
+      (await active(incidentId, firstMember.pr));
+    if (!valid) {
+      await markIncidentRevoked(sql, batch, persistBatch);
+      continue;
+    }
+    const baseSha = batch.trainEligibleBaseSha ?? batch.prepared?.baseSha;
+    if (baseSha === undefined) continue;
+    return createTrain(
+      sql,
+      {
+        baseSha,
+        incidentId,
+        members: [toTrainMember(batch)],
+        parentTrainId: null,
+        reason: `Priority-0 recovery train for ${incidentId} onto ${baseSha.slice(0, 10)}`,
+      },
+      persistBatch,
+    );
+  }
+  return null;
+}
+
+export async function maybeCoalesceTrain(
+  sql: SQL,
+  config: MergeTrainConfig,
+  deps: {
+    active: CheckIncident;
+    persistBatch: PersistBatchFn;
+    createTrain: CreateTrainFn;
+  },
+): Promise<MergeTrainStatus | null> {
+  if (!config.enabled) return null;
+  if (config.trainFirst) {
+    const recovery = await maybeCoalesceRecoveryTrain(
+      sql,
+      deps.active,
+      deps.persistBatch,
+      deps.createTrain,
+    );
+    if (recovery !== null) return recovery;
+  }
+  const blockingStates = config.speculativeOverlap
+    ? [
+        "coalescing",
+        "assembling",
+        "verifying",
+        "ready",
+        "landing",
+        "reconciling",
+        "unknown",
+      ]
+    : [
+        "coalescing",
+        "assembling",
+        "verifying",
+        "ready",
+        "landing",
+        "reconciling",
+        "unknown",
+        "landed",
+      ];
+  const activeTrains = await sql<unknown[]>`
+    SELECT id FROM merge_trains WHERE state IN ${sql(blockingStates)} LIMIT 1`;
+  if (activeTrains.length > 0) return null;
+
+  const eligibleRows = await sql<unknown[]>`
+    SELECT * FROM merge_queue
+    WHERE incident IS NULL
+      AND snapshot->>'trainId' IS NULL
+      AND (
+        state = 'ready'
+        OR (state = 'queued' AND snapshot->>'trainEligibleBaseSha' IS NOT NULL)
+      )
+    ORDER BY position
+    LIMIT ${config.maxBatchSize}`;
+  if (eligibleRows.length === 0) return null;
+
+  const eligible = eligibleRows.map((row) => fromRow(row).status);
+  const { selected, cappedByPrLimit } = selectBatchesForTrain(
+    eligible,
+    config.maxPrsPerTrain,
+  );
+  const [waitingCountRow] = await sql<unknown[]>`
+    SELECT count(*)::int AS cnt FROM merge_queue
+    WHERE incident IS NULL
+      AND snapshot->>'trainId' IS NULL
+      AND state IN ('queued', 'checking', 'ready')`;
+  const totalWaiting = z.object({ cnt: z.int() }).parse(waitingCountRow).cnt;
+  if (shouldHoldCoalesce(selected, totalWaiting, config, cappedByPrLimit)) {
+    return null;
+  }
+  const baseSha =
+    selected[0]?.trainEligibleBaseSha ?? selected[0]?.prepared?.baseSha;
+  if (baseSha === undefined) return null;
+
+  const members = selected.map((batch) => toTrainMember(batch));
+  return deps.createTrain(
+    sql,
+    {
+      baseSha,
+      members,
+      parentTrainId: null,
+      reason: `Coalesced ${String(members.length)} batch(es) onto ${baseSha.slice(0, 10)}`,
+    },
+    deps.persistBatch,
+  );
+}

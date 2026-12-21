@@ -39,31 +39,56 @@ const mainPipeline = {
   reason: "Published exact Merge Train tip",
 };
 
-function single(pr: number) {
+function single(pr: number, incidentId?: string) {
   return {
     requestId: uuid(),
     mode: "single",
+    ...(incidentId === undefined ? {} : { incidentId }),
     members: [{ pr, headSha: String(pr % 10).repeat(40) }],
   };
 }
 
-async function setup(configOverrides: Partial<MergeTrainConfig> = {}) {
+function atomic(prs: readonly number[]) {
+  return {
+    requestId: uuid(),
+    mode: "atomic",
+    members: prs.map((pr) => ({ pr, headSha: String(pr % 10).repeat(40) })),
+  };
+}
+
+async function setup(
+  configOverrides: Partial<MergeTrainConfig> = {},
+  options: {
+    activeIncident?: (id: string, pr: number) => Promise<boolean>;
+  } = {},
+) {
   const { handle, sql } = await createMergeTestDb();
   const trainConfig: MergeTrainConfig = {
     enabled: true,
     coalesceWindowSeconds: 0,
     maxBatchSize: 6,
+    maxPrsPerTrain: 15,
     speculativeOverlap: true,
+    trainFirst: false,
     ...configOverrides,
   };
   const { app, module, post } = mountMergeTestApp({
     databaseUrl: handle.url,
     workerToken,
+    ...(options.activeIncident === undefined
+      ? {}
+      : { activeIncident: options.activeIncident }),
     trainConfig: () => Promise.resolve(trainConfig),
   });
 
-  async function submitPr(pr: number) {
-    const res = await post(base, single(pr));
+  async function submitPr(pr: number, incidentId?: string) {
+    const res = await post(base, single(pr, incidentId));
+    expect(res.status).toBe(200);
+    return MergeStatusSchema.parse(await res.json());
+  }
+
+  async function submitStack(prs: readonly number[]) {
+    const res = await post(base, atomic(prs));
     expect(res.status).toBe(200);
     return MergeStatusSchema.parse(await res.json());
   }
@@ -122,7 +147,9 @@ async function setup(configOverrides: Partial<MergeTrainConfig> = {}) {
   return {
     app,
     sql,
+    post,
     submitPr,
+    submitStack,
     claimBatch,
     reportBatch,
     claimTrain,
@@ -306,6 +333,8 @@ test("idle single fresh ready batch uses 0s fast-path without spawning a Merge T
   const b1 = await fx.submitPr(401);
   const prepare = await fx.claimBatch();
   if (!prepare) throw new Error("Expected prepare");
+  expect(prepare.trainMode).toBe(true);
+  expect(prepare.trainFirst).toBeUndefined();
   await fx.reportBatch(prepare, {
     kind: "ready",
     prepared: { baseSha, treeSha: tree1, stackNumber: null },
@@ -315,4 +344,282 @@ test("idle single fresh ready batch uses 0s fast-path without spawning a Merge T
   const dispatch = await fx.claimBatch();
   expect(dispatch?.kind).toBe("dispatch");
   expect(dispatch?.id).toBe(b1.id);
+});
+
+test("trainFirst disables v1 single-PR dispatch and immediately forms a 1-PR train with 0s delay when idle", async () => {
+  await using fx = await setup({
+    trainFirst: true,
+    coalesceWindowSeconds: 60,
+  });
+  const b1 = await fx.submitPr(501);
+  const prepare = await fx.claimBatch();
+  if (!prepare) throw new Error("Expected prepare");
+  expect(prepare.id).toBe(b1.id);
+  expect(prepare.trainMode).toBe(true);
+  expect(prepare.trainFirst).toBe(true);
+
+  // Even if prepare reports ready, trainFirst holds it out of v1 dispatch.
+  await fx.reportBatch(prepare, {
+    kind: "ready",
+    prepared: { baseSha, treeSha: tree1, stackNumber: null },
+  });
+  expect(await fx.claimBatch()).toBeNull();
+
+  // Idle single batch forms a 1-PR train immediately despite 60s coalesce window.
+  const assemble = await fx.claimTrain();
+  expect(assemble?.kind).toBe("assemble");
+  expect(assemble?.members.map((m) => m.batchId)).toEqual([b1.id]);
+});
+
+test("maxPrsPerTrain caps flattened PR count across atomic stacks without waiting coalesce window", async () => {
+  await using fx = await setup({
+    trainFirst: true,
+    coalesceWindowSeconds: 60,
+    maxBatchSize: 6,
+    maxPrsPerTrain: 5,
+  });
+  const s1 = await fx.submitStack([601, 602, 603]);
+  const s2 = await fx.submitStack([604, 605]);
+  const s3 = await fx.submitStack([606, 607]);
+
+  for (const expected of [s1, s2, s3]) {
+    const work = await fx.claimBatch();
+    if (!work) throw new Error("Expected prepare");
+    expect(work.id).toBe(expected.id);
+    await fx.reportBatch(work, {
+      kind: "needs-train",
+      baseSha,
+      reason: "Eligible for Merge Train",
+    });
+  }
+
+  // First train hits maxPrsPerTrain=5 across [s1, s2] and coalesces immediately.
+  const first = await fx.claimTrain();
+  expect(first?.kind).toBe("assemble");
+  expect(first?.members.map((m) => m.batchId)).toEqual([s1.id, s2.id]);
+
+  // s3 remains unassigned in queue waiting for the next train.
+  const s3Res = await fx.app.request(`${base}/${s3.id}`, { headers: operator });
+  const s3Status = MergeStatusSchema.parse(await s3Res.json());
+  expect(s3Status.trainId).toBeUndefined();
+});
+
+test("priority-0 incident recovery train preempts routine trains and revokes cleanly if incident closes", async () => {
+  const open = new Set(["INC-9"]);
+  await using fx = await setup(
+    { trainFirst: true, coalesceWindowSeconds: 60 },
+    { activeIncident: (id, pr) => Promise.resolve(open.has(id) && pr === 702) },
+  );
+
+  // Prepare and verify a routine train so it is sitting in `ready`.
+  const routine = await fx.submitPr(701);
+  const routinePrep = await fx.claimBatch();
+  if (!routinePrep) throw new Error("Expected routine prepare");
+  await fx.reportBatch(routinePrep, {
+    kind: "needs-train",
+    baseSha,
+    reason: "Eligible",
+  });
+  const routineAssemble = await fx.claimTrain();
+  if (!routineAssemble) throw new Error("Expected routine assemble");
+  await fx.reportTrain(routineAssemble, {
+    kind: "assembled",
+    baseSha,
+    branchName: "merge-train/MT-1-a1",
+    trainSha,
+    included: [{ batchId: routine.id, expectedTreeSha: tree1 }],
+    evicted: [],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${routineAssemble.id}`;
+  const routineVerify = await fx.claimTrain();
+  if (!routineVerify) throw new Error("Expected routine verify");
+  await fx.reportTrain(routineVerify, {
+    kind: "verified",
+    pipelineUrl: woodpeckerPipelineLink(91).url,
+  });
+
+  // Submit an incident recovery PR while the routine train is ready to land.
+  const recovery = await fx.submitPr(702, "INC-9");
+  const recoveryPrep = await fx.claimBatch();
+  if (!recoveryPrep) throw new Error("Expected recovery prepare");
+  expect(recoveryPrep.id).toBe(recovery.id);
+  expect(recoveryPrep.trainMode).toBe(true);
+  expect(recoveryPrep.trainFirst).toBe(true);
+  expect(recoveryPrep.recovery?.incidentId).toBe("INC-9");
+  await fx.reportBatch(recoveryPrep, {
+    kind: "ready",
+    prepared: { baseSha, treeSha: tree2, stackNumber: null },
+  });
+
+  // Under trainFirst, even a ready incident batch must NOT use v1 dispatch.
+  expect(await fx.claimBatch()).toBeNull();
+
+  // Recovery train coalesces immediately and is claimed AHEAD of ready routine train MT-1.
+  const recAssemble = await fx.claimTrain();
+  expect(recAssemble?.kind).toBe("assemble");
+  expect(recAssemble?.incidentId).toBe("INC-9");
+  expect(recAssemble?.members.map((m) => m.batchId)).toEqual([recovery.id]);
+  if (!recAssemble) throw new Error("Expected recovery assemble");
+
+  await fx.reportTrain(recAssemble, {
+    kind: "assembled",
+    baseSha,
+    branchName: "merge-train/MT-2-a1",
+    trainSha,
+    included: [{ batchId: recovery.id, expectedTreeSha: tree2 }],
+    evicted: [],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${recAssemble.id}`;
+  const recVerify = await fx.claimTrain();
+  expect(recVerify?.id).toBe(recAssemble.id);
+  expect(recVerify?.kind).toBe("verify");
+  expect(recVerify?.incidentId).toBe("INC-9");
+  if (!recVerify) throw new Error("Expected recovery verify");
+  await fx.reportTrain(recVerify, {
+    kind: "verified",
+    pipelineUrl: woodpeckerPipelineLink(92).url,
+  });
+
+  // Close the incident before landing: trainClaim cancels the recovery train
+  // and moves its batch to needs-action without landing.
+  open.clear();
+  expect(await fx.claimTrain()).toBeNull();
+
+  const cancelledRes = await fx.app.request(
+    `${base}/trains/${recAssemble.id}`,
+    { headers: operator },
+  );
+  const cancelledTrain = MergeTrainStatusSchema.parse(
+    await cancelledRes.json(),
+  );
+  expect(cancelledTrain.state).toBe("cancelled");
+  expect(cancelledTrain.reason).toBe(
+    "Incident authorization is no longer valid",
+  );
+
+  const revokedRes = await fx.app.request(`${base}/${recovery.id}`, {
+    headers: operator,
+  });
+  const revokedBatch = MergeStatusSchema.parse(await revokedRes.json());
+  expect(revokedBatch.state).toBe("needs-action");
+  expect(revokedBatch.trainId).toBeUndefined();
+  expect(revokedBatch.trainEligibleBaseSha).toBeUndefined();
+
+  // Operator can cancel the revoked batch now that trainId is cleared.
+  const cancelRes = await fx.post(`${base}/${recovery.id}/cancel`, {
+    requestId: uuid(),
+    expectedAttempt: 1,
+  });
+  expect(cancelRes.status).toBe(200);
+
+  // Routine train MT-1 is now unblocked to land ahead of MT-2's branch cleanup.
+  const routineLand = await fx.claimTrain();
+  expect(routineLand?.id).toBe(routineAssemble.id);
+  expect(routineLand?.kind).toBe("land");
+});
+
+test("invalid incident authorization at coalesce time marks recovery batch needs-action without creating a train", async () => {
+  const open = new Set(["INC-10"]);
+  await using fx = await setup(
+    { trainFirst: true, coalesceWindowSeconds: 60 },
+    { activeIncident: (id, pr) => Promise.resolve(open.has(id) && pr === 801) },
+  );
+
+  const recovery = await fx.submitPr(801, "INC-10");
+  const prep = await fx.claimBatch();
+  if (!prep) throw new Error("Expected prepare");
+  await fx.reportBatch(prep, {
+    kind: "needs-train",
+    baseSha,
+    reason: "Eligible",
+  });
+
+  open.clear();
+  expect(await fx.claimTrain()).toBeNull();
+
+  const batchRes = await fx.app.request(`${base}/${recovery.id}`, {
+    headers: operator,
+  });
+  const batchStatus = MergeStatusSchema.parse(await batchRes.json());
+  expect(batchStatus.state).toBe("needs-action");
+  expect(batchStatus.reason).toBe(
+    "Incident authorization is no longer valid. Cancel and submit normally.",
+  );
+
+  const trainsRes = await fx.app.request(`${base}/trains`, {
+    headers: operator,
+  });
+  expect(MergeTrainListSchema.parse(await trainsRes.json()).items).toEqual([]);
+});
+
+test("valid priority-0 recovery train lands with incidentId ahead of routine trains", async () => {
+  await using fx = await setup(
+    { trainFirst: true, coalesceWindowSeconds: 60 },
+    {
+      activeIncident: (id, pr) =>
+        Promise.resolve(id === "INC-11" && pr === 901),
+    },
+  );
+
+  const recovery = await fx.submitPr(901, "INC-11");
+  const prep = await fx.claimBatch();
+  if (!prep) throw new Error("Expected prepare");
+  await fx.reportBatch(prep, {
+    kind: "needs-train",
+    baseSha,
+    reason: "Eligible",
+  });
+
+  const assemble = await fx.claimTrain();
+  expect(assemble?.kind).toBe("assemble");
+  expect(assemble?.incidentId).toBe("INC-11");
+  if (!assemble) throw new Error("Expected assemble");
+  await fx.reportTrain(assemble, {
+    kind: "assembled",
+    baseSha,
+    branchName: "merge-train/MT-1-a1",
+    trainSha,
+    included: [{ batchId: recovery.id, expectedTreeSha: tree1 }],
+    evicted: [],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble.id}`;
+  const verify = await fx.claimTrain();
+  if (!verify) throw new Error("Expected verify");
+  await fx.reportTrain(verify, {
+    kind: "verified",
+    pipelineUrl: woodpeckerPipelineLink(93).url,
+  });
+
+  const land = await fx.claimTrain();
+  expect(land?.kind).toBe("land");
+  expect(land?.incidentId).toBe("INC-11");
+  if (!land) throw new Error("Expected land");
+  await fx.reportTrain(land, {
+    kind: "landed",
+    reason: "Landed recovery train",
+    memberResults: [
+      { batchId: recovery.id, status: "landed", commits: [commit1] },
+    ],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble.id}`;
+  const reconcile = await fx.claimTrain();
+  expect(reconcile?.kind).toBe("reconcile");
+  expect(reconcile?.incidentId).toBe("INC-11");
+  if (!reconcile) throw new Error("Expected reconcile");
+  await fx.reportTrain(reconcile, {
+    kind: "merged",
+    memberResults: [
+      { batchId: recovery.id, status: "landed", commits: [commit1] },
+    ],
+    mainPipeline,
+  });
+
+  const finalRes = await fx.app.request(`${base}/${recovery.id}`, {
+    headers: operator,
+  });
+  expect(MergeStatusSchema.parse(await finalRes.json())).toMatchObject({
+    state: "merged",
+    incidentId: "INC-11",
+    commits: [commit1],
+  });
 });

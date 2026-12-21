@@ -59,13 +59,19 @@ test("gracefully returns null when Hub /train/claim returns 404 during rolling u
   expect(result).toBeNull();
 });
 
+function makeActivityMocks() {
+  return {
+    mint: vi.fn(async () => ({
+      token: "ghs_fixture",
+      expiresAt: new Date(Date.now() + 60_000),
+    })),
+    resolveSlug: vi.fn(async () => "fixture-merge"),
+    verifyPolicy: vi.fn(async () => true),
+  };
+}
+
 test("mints minimal scopes for assemble and verifies app + policy before land", async () => {
-  const mint = vi.fn(async () => ({
-    token: "ghs_fixture",
-    expiresAt: new Date(Date.now() + 60_000),
-  }));
-  const resolveSlug = vi.fn(async () => "fixture-merge");
-  const verifyPolicy = vi.fn(async () => true);
+  const { mint, resolveSlug, verifyPolicy } = makeActivityMocks();
   const execute = vi.fn(async () => ({
     kind: "assembled" as const,
     baseSha,
@@ -175,4 +181,32 @@ test("reconcile with landedAt delegates to main proof observation without spawni
     ),
   });
   expect(recorded).toEqual({ id: "MT-1", state: "landed" });
+});
+
+test("propagates incidentId on claimed MergeTrainWork into execute for verify and land", async () => {
+  const { mint, resolveSlug, verifyPolicy } = makeActivityMocks();
+  const execute = vi.fn(async () => ({
+    kind: "verified" as const,
+  }));
+  const recoveryWork = trainWork("verify", { incidentId: "INC-216" });
+
+  const result = await claimAndRunMergeTrainImpl(requestId, resultId, {
+    env,
+    signal,
+    release,
+    mint,
+    resolveSlug,
+    verifyPolicy,
+    execute,
+    request: vi.fn(async () => Response.json({ work: recoveryWork })),
+  });
+  expect(result?.outcome).toEqual({ kind: "verified" });
+  expect(execute).toHaveBeenCalledWith(
+    recoveryWork,
+    expect.objectContaining({
+      MERGE_GH_TOKEN: "ghs_fixture",
+      MERGE_WOODPECKER_TOKEN: "fixture-woodpecker",
+    }),
+    expect.any(AbortSignal),
+  );
 });

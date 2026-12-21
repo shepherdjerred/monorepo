@@ -22,6 +22,16 @@ const checks = {
   parameters: {
     required_status_checks: [
       { context: "ci/code-review" },
+      { context: "ci/merge-conflict" },
+    ],
+  },
+};
+const checksWithPrCi = {
+  ...source,
+  type: "required_status_checks",
+  parameters: {
+    required_status_checks: [
+      { context: "ci/code-review" },
       { context: "ci/woodpecker/pr/ci-complete" },
       { context: "ci/merge-conflict" },
     ],
@@ -35,12 +45,19 @@ const writer = {
   enforcement: "active",
   rules: [{ type: "update" }],
 };
+const trainRefs = {
+  id: 3,
+  target: "branch",
+  name: "merge-train-refs",
+  enforcement: "active",
+};
 const all = [pull, checks, update];
 
 function check(
   rules: unknown[],
   repository: unknown = config,
   details: unknown = writer,
+  rulesets: unknown[] = [trainRefs],
 ) {
   return verifyMergePolicy(
     "fixture",
@@ -52,6 +69,8 @@ function check(
           return Response.json(repository);
         case "/repos/shepherdjerred/monorepo/rules/branches/main":
           return Response.json(rules);
+        case "/repos/shepherdjerred/monorepo/rulesets":
+          return Response.json(rulesets);
         case "/repos/shepherdjerred/monorepo/rulesets/2":
           return Response.json(details);
         default:
@@ -61,8 +80,30 @@ function check(
   );
 }
 
-test("only an independent update-only rule and all mandatory checks allow dispatch", async () => {
+test("only an independent update-only rule, active merge-train-refs ruleset, and mandatory checks allow dispatch", async () => {
   expect(await check(all)).toBe(true);
+  expect(await check([pull, checksWithPrCi, update])).toBe(true);
+  expect(
+    await check([
+      pull,
+      {
+        ...checks,
+        parameters: {
+          required_status_checks: [{ context: "ci/merge-conflict" }],
+        },
+      },
+      update,
+    ]),
+  ).toBe(false);
+  expect(await check(all, config, writer, [])).toBe(false);
+  expect(
+    await check(all, config, writer, [
+      { ...trainRefs, enforcement: "disabled" },
+    ]),
+  ).toBe(false);
+  expect(
+    await check(all, config, writer, [{ ...trainRefs, target: "tag" }]),
+  ).toBe(false);
   expect(await check([pull, checks])).toBe(false);
   expect(await check([checks, update])).toBe(false);
   expect(await check([pull, { ...checks, ruleset_id: 2 }, update])).toBe(false);

@@ -94,3 +94,48 @@ export async function performanceConfig(
     ramWorkspace: ramWorkspace.value,
   };
 }
+
+/**
+ * Controls Merge-Train-First PR skip (`FM-1088`): skips heavy per-PR Woodpecker
+ * verification for trusted ready PRs so full verification runs once per
+ * coalesced Merge Train on `merge-train/*`. Fails closed (`false`) if Flags is
+ * stale, unreachable, or returns a non-boolean value, so PR verification still
+ * runs during a Flags outage.
+ */
+export async function mergeTrainFirstConfig() {
+  const resolver = defineConfig({
+    definition: {
+      enabled: booleanFlag("woodpecker-merge-train-first-enabled"),
+    },
+    sources: {
+      flag: createFlagConfigSource({
+        targetingKey: "woodpecker-merge-train-first",
+        attributes: { stage: "prod" },
+        kinds: { enabled: "boolean" },
+        requireFreshSnapshot: true,
+      }),
+    },
+    hooks: {
+      onSourceError: () => {
+        console.warn(
+          "Merge-train-first flag unavailable; running full PR verification",
+        );
+      },
+    },
+  });
+  const resolved = await resolver.get("enabled");
+  return resolved.source === "flag" ? resolved : { ...resolved, value: false };
+}
+
+export async function mergeTrainFirstEnabled(): Promise<boolean> {
+  try {
+    const result = await mergeTrainFirstConfig();
+    return result.value;
+  } catch (error) {
+    console.warn(
+      "Merge-train-first flag evaluation failed; running full PR verification",
+      error,
+    );
+    return false;
+  }
+}

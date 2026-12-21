@@ -189,7 +189,12 @@ export class MergeStore {
       const payload = { operation: "train-claim" };
       if ((await replay(sql, input.requestId, payload)) !== undefined)
         return { work: null };
-      const work = await nextTrainWork(sql, trainConfig, persistBatch);
+      const work = await nextTrainWork(
+        sql,
+        trainConfig,
+        persistBatch,
+        this.active,
+      );
       if (work !== null) await record(sql, input.requestId, payload, null);
       return { work };
     });

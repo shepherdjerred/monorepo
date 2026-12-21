@@ -47,25 +47,30 @@ toolkit git-spice branch submit --draft --no-prompt --no-web --title "type(scope
 toolkit pr asset "$SCRATCH/before.png" "$SCRATCH/after.png" --markdown
 # Embed printed markdown in ## Demo of "$SCRATCH/pr-body.md", then mark ready:
 toolkit git-spice branch submit --no-draft --no-prompt --no-web --body-file "$SCRATCH/pr-body.md"
-toolkit ci wait --json
+toolkit pr land --json   # or `toolkit ci wait --json` before merge authorization
 ```
 
-Pass `--body-file` rather than `--body "$(cat ...)"` so worktree guards never
-reject command substitution (`toolkit spice` accepts the same flags in isolated
-Claude worktrees). Parallel subagents must allocate an isolated `mktemp -d` or
-agent-scoped scratch subdirectory — never share fixed `/tmp/*` or root
-scratchpad filenames across concurrent agents. Draft pushes run bounded
-preflight; `toolkit git-spice stack submit --update-only --no-prompt` updates an
-existing stack. A green draft preflight is not merge evidence: wait for full
-verification of the current head after marking it ready, and keep PR metadata
-based on the whole branch, not the latest commit.
+Pass `--body-file` rather than `--body "$(cat ...)"` so worktree guards allow
+it (`toolkit spice` accepts the same flags in Claude worktrees). Parallel
+subagents must allocate an isolated `mktemp -d` — never share fixed `/tmp/*`
+or root scratchpad filenames. Draft pushes run `draft-preflight`;
+`toolkit git-spice stack submit --update-only --no-prompt` updates a stack.
+Under Merge-Train-First, trusted ready PRs run fast pre-queue gates
+(`ci/code-review` + `ci/merge-conflict`), not standalone heavy per-PR `verify`
+(standalone PR verify is on demand via `CI_FULL_PR_VERIFY=1`). A green draft
+preflight is not merge evidence; full combined CI runs once per coalesced Merge
+Train on `merge-train/*`. Base PR metadata on the whole branch, not one commit.
 
 ## Submit once
 
-Each ready transition and push to a ready PR starts a full pipeline.
+Marking ready triggers pre-queue gates (`ci/code-review` + `ci/merge-conflict`);
+each push restarts review/conflict checks and evicts an in-flight queue entry.
 
 - Stay in draft until the checks in "Work locally" pass. Mark ready once, and
   batch review fixes into a single push.
+- Do **not** rebase just because `main` advanced while queued — Hub's Merge
+  Train rebases and assembles onto current `main` automatically. Rebase only
+  if evicted with a merge conflict or CI failure.
 - Land hub-registry edits (`packages/feature-flags/src/managed-flag-inventory.json`,
   `packages/ops-model/catalog-document.json` and `services.json`,
   `packages/version-catalog/src/catalog.json`) as their own small PRs so a
@@ -73,9 +78,7 @@ Each ready transition and push to a ready PR starts a full pipeline.
 - A failure CI reports as inherited from main (check `toolkit ci explain <PR>`
   and the open incident the wait report names) is not yours to fix in the PR.
   Wait for main to recover (`toolkit ci wait --main --follow`), then restack
-  onto the fixed main with `toolkit git-spice` and wait on the PR again. PR CI
-  builds the PR head, so a re-run without a restack repeats main's old failure;
-  only a failure main shows as environmental passes on a plain re-run.
+  with `toolkit git-spice` if evicted or running on-demand PR CI.
 
 ## Prove readiness
 
@@ -84,8 +87,10 @@ Each ready transition and push to a ready PR starts a full pipeline.
 
   | Request                                  | Command                                 |
   | ---------------------------------------- | --------------------------------------- |
-  | Get the PR's CI green                    | `toolkit ci wait <PR> --json`           |
+  | Wait for PR pre-queue / on-demand PR CI  | `toolkit ci wait <PR> --json`           |
   | Merge when ready / get green, then merge | `toolkit pr land <PR> --json`           |
+  | Submit a git-spice stack atomically      | `toolkit merge submit --stack --atomic` |
+  | Observe live Merge Train progress        | `toolkit merge trains --json`           |
   | Get main green / verify a merge on main  | `toolkit ci wait --main [--head <SHA>]` |
   | Wait until main is fixed                 | `toolkit ci wait --main --follow`       |
   | Watch a deployment                       | `toolkit deploy wait <ID>`              |
@@ -112,49 +117,36 @@ Each ready transition and push to a ready PR starts a full pipeline.
   and raw GitHub API commands. Do not infer CI status from GitHub Actions.
 - Verify the exact PR head; a prior build or green sibling branch is no evidence.
 - Source, CI, artifact publication, ArgoCD deployment, and live behavior are
-  separate claims. Report each independently.
-- Verification names the extended-tier run (command and result) or states that
-  no affected workspace has extended steps; the nightly run is no substitute.
-- Before pushing a review fix, list the finding and resolve or dismiss its
-  thread with a specific audited reason when justified.
-- Never change a real gate, skip a test, or suppress an error merely to make a
-  PR green.
+  separate claims; report each independently. Name the extended-tier run
+  (command and result) or state no affected workspace has extended steps.
+- Before pushing a review fix, resolve or dismiss its thread with an audited
+  reason. Never weaken a real gate, skip a test, or suppress an error.
 
-Upload `Demo` media with `toolkit pr asset [PR] <path...> --markdown`
-(omitting `PR` infers the current branch's open PR) and embed the printed
-markdown in `## Demo` before marking ready. `.cast` renders as an inline GIF
-linked to the player; a dir with root `index.html` uploads as a static demo
-site. Every PR needs a human-skimmable `## Demo` (test counts and unperformed
-live checks stay in `## Verification`).
-
-Complex work may use several commits in one branch; use stacked git-spice PRs
-only when each branch is independently landable and scope permits.
+Upload `Demo` media with `toolkit pr asset [PR] <path...> --markdown` (omitting
+`PR` infers the open PR) and embed it in `## Demo` before marking ready (`.cast`
+renders as an inline GIF; a dir with `index.html` uploads as a static demo site;
+test counts stay in `## Verification`). Use stacked git-spice PRs only when each
+branch is independently landable.
 
 ## Merge when authorized
 
-Merge only when authorized via `toolkit pr land <PR> --json` (exact-head
-readiness, stale-base guard, then `toolkit git-spice branch merge --method squash`).
-On a ready PR with red `main`, `pr land` auto-joins `main-ci` incident wait
-(with auto-dispatch) and merges once `main` recovers (exiting `5` only if you
-are suspect/commander or `--allow-red-main` is denied). `--allow-red-main`
-(optional `--incident <INC-N>`) requires active `main-ci` commandership;
-emergency overrides require `--force-allow-red-main --reason <text>`. Never use
+Merge only when authorized via `toolkit pr land <PR> --json` (single PR) or
+`toolkit merge submit --stack --atomic` (git-spice stack). Hub's Merge Train
+coalesces up to 8 batches (`<=15` PRs), runs full combined CI on `merge-train/*`,
+bisects on failure, and lands sequentially onto `main`. Watch live trains with
+`toolkit merge trains --json` (never rebase merely because `main` moved while
+queued; rebase only after conflict or CI eviction). For red-`main` recovery,
+`--incident <INC-N>` requires active `main-ci` commandership. Never use
 `gh pr merge --admin` as a routine bypass (only on explicit user instruction).
 
 ## Close out
 
-Before answering "are we done?" or ending the task, confirm each item and
-finish any that remain in scope rather than listing it:
+Before answering "are we done?" or ending, finish any remaining in-scope items:
 
-- every planned change is delivered; authorized PRs are merged (others named
-  with state); `## Demo` is in the PR body and linked in the final report;
-- a new feature's flag is on in the intended live environment;
-- uncertain improvements use a Hub Experiment (`experiments` skill): deployed,
-  measured, and decided for short-window trials, or deployed + `running` with
-  `reviewDate` set for multi-day trials;
-- Tracker issues for friction, inefficiency, automation, and tech debt are
-  filed or upvoted, and named.
-
-Deterministic deployments in flight do not hold the session open (report
-remaining layers). Short-window experiments wait through deploy, measurement,
-and decision before `Done — safe to close.`; multi-day ones report `Not done`.
+- planned changes delivered; authorized PRs merged (others named with state);
+  `## Demo` in the PR body and linked in the final report;
+- new feature flags on in the intended live environment;
+- uncertain improvements run as Hub Experiments (`experiments` skill): short
+  trials finish through decision; multi-day trials stay `running` (`Not done`);
+- Tracker `AI` issues for friction, inefficiency, automation, and debt filed or
+  upvoted and named. Deterministic deployments in flight do not hold the chat.

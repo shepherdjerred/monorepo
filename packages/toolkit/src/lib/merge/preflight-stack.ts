@@ -8,7 +8,12 @@ import type {
 } from "@shepherdjerred/ops-model/merge.ts";
 import type { GitHubRead } from "#lib/git-spice/merge-stack.ts";
 import { isPrVerificationPipeline } from "#lib/woodpecker/ci.ts";
-import { evaluateReadiness, type Snapshot } from "#lib/ci/readiness.ts";
+import {
+  evaluateReadiness,
+  pipelineState,
+  requiredChecks,
+  type Snapshot,
+} from "#lib/ci/readiness.ts";
 import { sanitizeText } from "#lib/ci/redaction.ts";
 
 type CandidateMember = Omit<MergeStackMember, "author">;
@@ -17,11 +22,8 @@ type StackVerificationIO = {
   snapshot: (pr: number) => Promise<Snapshot>;
 };
 
-const gates = [
-  "ci/merge-conflict",
-  "ci/code-review",
-  "ci/woodpecker/pr/ci-complete",
-];
+const trainFirstGates = ["ci/merge-conflict", "ci/code-review"] as const;
+const gates = [...trainFirstGates, "ci/woodpecker/pr/ci-complete"] as const;
 
 function blocked(reason: string, pr?: number): MergeOutcome {
   return { kind: "needs-action", reason, affectedPr: pr };
@@ -63,17 +65,52 @@ function checkPipeline(
   return null;
 }
 
+function checkTrainFirst(snapshot: Snapshot, member: CandidateMember) {
+  if (snapshot.consistent !== true || snapshot.githubFresh !== true) {
+    return {
+      kind: "pending",
+      reason: "Waiting for fresh exact-head GitHub evidence",
+    } as const;
+  }
+  const checks = requiredChecks(snapshot);
+  for (const gate of trainFirstGates) {
+    const check = checks.find((item) => item.name === gate);
+    if (check === undefined || check.state === "pending") {
+      return { kind: "pending", reason: `Waiting for ${gate}` } as const;
+    }
+    if (check.state !== "pass") {
+      return { kind: "needs-action", reason: `${gate} failed` } as const;
+    }
+  }
+  if (
+    snapshot.pipeline !== null &&
+    snapshot.pipeline.commit === member.headSha &&
+    pipelineState(snapshot.pipeline) === "fail"
+  ) {
+    return {
+      kind: "needs-action",
+      reason: `Standalone PR pipeline #${String(snapshot.pipeline.number)} failed`,
+    } as const;
+  }
+  return null;
+}
+
 function checkMainGate(
   snapshot: Snapshot,
   member: CandidateMember,
-  policy: { baseSha: string; recovery: boolean; trainAdmission: boolean },
+  policy: {
+    baseSha: string;
+    recovery: boolean;
+    trainAdmission: boolean;
+    trainFirst: boolean;
+  },
   evidence: { affectedPr: number; pipelineUrl: string | undefined },
 ): MergeOutcome | null {
   const { main, rules } = snapshot;
   if (main.headSha !== policy.baseSha)
     return blocked("Main changed during verification", member.pr);
   if (policy.trainAdmission) {
-    if (main.state === "red")
+    if (main.state === "red" && !(policy.trainFirst && policy.recovery))
       return {
         kind: "pending",
         reason: "Main is red. No merge will be attempted.",
@@ -89,12 +126,30 @@ function checkMainGate(
       ...evidence,
     };
   }
-  if (gates.some((gate) => !rules.checks.some((check) => check.name === gate)))
+  const requiredGates = policy.trainFirst ? trainFirstGates : gates;
+  if (
+    requiredGates.some(
+      (gate) => !rules.checks.some((check) => check.name === gate),
+    )
+  )
     return blocked(
       "Protected main is missing mandatory merge gates",
       member.pr,
     );
   return null;
+}
+
+function pullIdentityMismatch(
+  pr: Snapshot["pr"],
+  member: CandidateMember,
+  trainAdmission: boolean,
+): boolean {
+  return (
+    pr.number !== member.pr ||
+    pr.head.sha !== member.headSha ||
+    pr.base.ref !== member.baseRef ||
+    (!trainAdmission && pr.base.sha !== member.baseSha)
+  );
 }
 
 function verifyMember(
@@ -105,25 +160,27 @@ function verifyMember(
     combined: string | null;
     recovery: boolean;
     trainAdmission?: boolean;
+    trainFirst?: boolean;
   },
 ): MergeOutcome | null {
   const { pr } = snapshot;
-  const { baseSha, combined, recovery, trainAdmission = false } = policy;
+  const {
+    baseSha,
+    combined,
+    recovery,
+    trainAdmission = false,
+    trainFirst = false,
+  } = policy;
   const evidence = {
     affectedPr: member.pr,
     pipelineUrl: snapshot.pipelineUrl ?? undefined,
   };
-  if (
-    pr.number !== member.pr ||
-    pr.head.sha !== member.headSha ||
-    pr.base.ref !== member.baseRef ||
-    (!trainAdmission && pr.base.sha !== member.baseSha)
-  )
+  if (pullIdentityMismatch(pr, member, trainAdmission))
     return blocked("Pull request head or diff parent changed", member.pr);
   const mainIssue = checkMainGate(
     snapshot,
     member,
-    { baseSha, recovery, trainAdmission },
+    { baseSha, recovery, trainAdmission, trainFirst },
     evidence,
   );
   if (mainIssue !== null) return mainIssue;
@@ -139,7 +196,9 @@ function verifyMember(
       reason: sanitizeText(verdict.reasons.join(" ")).slice(0, 1800),
       ...evidence,
     };
-  const issue = checkPipeline(snapshot, member, combined);
+  const issue = trainFirst
+    ? checkTrainFirst(snapshot, member)
+    : checkPipeline(snapshot, member, combined);
   return issue === null ? null : { ...issue, ...evidence };
 }
 
@@ -224,10 +283,32 @@ type MemberCheckInput = {
   needsTrain: boolean;
 };
 
+function memberTrainFlags(work: MergeWork) {
+  const trainFirst = work.kind === "prepare" && work.trainFirst === true;
+  const trainMode =
+    trainFirst || (work.kind === "prepare" && work.trainMode === true);
+  return { trainFirst, trainMode };
+}
+
+function memberNeedsTrain(options: {
+  trainFirst: boolean;
+  trainMode: boolean;
+  priorNeedsTrain: boolean;
+  isBehind: boolean;
+  mainState: Snapshot["main"]["state"];
+}): boolean {
+  return (
+    options.trainFirst ||
+    options.priorNeedsTrain ||
+    options.isBehind ||
+    (options.trainMode && options.mainState === "pending")
+  );
+}
+
 async function checkSingleStackMember(input: MemberCheckInput) {
   const { work, io, isLinear, member, top, parent, baseSha, index, stack } =
     input;
-  const trainMode = work.kind === "prepare" && work.trainMode === true;
+  const { trainFirst, trainMode } = memberTrainFlags(work);
   const snapshot = await io.snapshot(member.pr);
   const isBehind =
     snapshot.pr.mergeable_state === "behind" ||
@@ -235,10 +316,13 @@ async function checkSingleStackMember(input: MemberCheckInput) {
   if (isBehind && (!trainMode || index > 0)) {
     return { kind: "stop" as const, outcome: stale(work, member, parent) };
   }
-  const needsTrain =
-    input.needsTrain ||
-    isBehind ||
-    (trainMode && snapshot.main.state === "pending");
+  const needsTrain = memberNeedsTrain({
+    trainFirst,
+    trainMode,
+    priorNeedsTrain: input.needsTrain,
+    isBehind,
+    mainState: snapshot.main.state,
+  });
   const combined =
     !needsTrain && stack.number !== null && member.pr === top.pr
       ? stackReceiptName(baseSha, stack.members)
@@ -248,6 +332,7 @@ async function checkSingleStackMember(input: MemberCheckInput) {
     combined,
     recovery: canRecover(work, member, baseSha),
     trainAdmission: needsTrain,
+    trainFirst,
   });
   const ci = elapsed(snapshot, top.pr, top.headSha);
   if (outcome !== null) {

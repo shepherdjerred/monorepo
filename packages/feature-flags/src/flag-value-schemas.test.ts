@@ -434,28 +434,36 @@ describe("merge-train-settings", () => {
     ).toEqual({
       coalesceWindowSeconds: 60,
       maxBatchSize: 6,
+      maxPrsPerTrain: 15,
       speculativeOverlap: true,
+      trainFirst: false,
     });
     expect(
       encodeVariantValue("merge-train-settings", {
         coalesceWindowSeconds: 0,
         maxBatchSize: 2,
+        maxPrsPerTrain: 10,
         speculativeOverlap: false,
+        trainFirst: true,
       }),
     ).toBe(
-      '{"coalesceWindowSeconds":0,"maxBatchSize":2,"speculativeOverlap":false}',
+      '{"coalesceWindowSeconds":0,"maxBatchSize":2,"maxPrsPerTrain":10,"speculativeOverlap":false,"trainFirst":true}',
     );
     const decodedSettings: unknown = {
       coalesceWindowSeconds: 600,
       maxBatchSize: 15,
+      maxPrsPerTrain: 15,
       speculativeOverlap: true,
+      trainFirst: true,
     };
     expect(
       flagValueSchema("merge-train-settings").parse(decodedSettings),
     ).toEqual({
       coalesceWindowSeconds: 600,
       maxBatchSize: 15,
+      maxPrsPerTrain: 15,
       speculativeOverlap: true,
+      trainFirst: true,
     });
   });
 

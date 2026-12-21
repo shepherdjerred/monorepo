@@ -3,6 +3,7 @@ import {
   evaluateReadiness,
   pipelineState,
   requiredChecks,
+  requiresPrWoodpecker,
   type Snapshot,
   type Verdict,
 } from "./readiness.ts";
@@ -294,15 +295,33 @@ function evidenceCiHealth(evidence: PrHealthEvidence): HealthCheck {
     evidence.ciPipeline,
   );
   if (evidence.snapshot === undefined) return report;
+  const trainFirstNoPipeline =
+    !requiresPrWoodpecker(evidence.snapshot) &&
+    evidence.snapshot.pipeline === null;
   const states = [
-    pipelineState(evidence.snapshot.pipeline),
+    ...(trainFirstNoPipeline
+      ? []
+      : [pipelineState(evidence.snapshot.pipeline)]),
     ...requiredChecks(evidence.snapshot).map((check) => check.state),
   ];
   const statuses = states.map((state): HealthStatus => {
     if (state === "pass") return "HEALTHY";
     return state === "pending" ? "PENDING" : "UNHEALTHY";
   });
-  return { ...report, status: aggregateStatuses(statuses) };
+  if (!trainFirstNoPipeline) {
+    return { ...report, status: aggregateStatuses(statuses) };
+  }
+  return {
+    ...report,
+    status: aggregateStatuses(statuses),
+    details: [
+      "No standalone PR Woodpecker pipeline required; full CI runs in Merge Train.",
+      ...report.details.filter(
+        (line) => !line.startsWith("No Woodpecker pipeline found"),
+      ),
+    ],
+    commands: [],
+  };
 }
 
 function readinessHealth(outcome: string): HealthStatus {

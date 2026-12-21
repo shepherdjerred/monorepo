@@ -260,3 +260,73 @@ test("timing is read only and service selection is explicit", async () => {
   ).toThrow();
   expect(() => parseMergeOptions("wait", [id, "--service", "api"])).toThrow();
 });
+
+test("trains parses without a batch ID, calls Hub /trains, and formats train + batch output cleanly", async () => {
+  expect(parseMergeOptions("trains", [])).toMatchObject({
+    command: "trains",
+    target: undefined,
+  });
+  expect(parseMergeOptions("trains", ["--json"])).toMatchObject({
+    command: "trains",
+  });
+  expect(() => parseMergeOptions("trains", [id])).toThrow();
+  expect(() => parseMergeOptions("trains", ["--needs-action"])).toThrow();
+  expect(() => parseMergeOptions("trains", ["--incident", "INC-5"])).toThrow();
+
+  const now = new Date().toISOString();
+  const trainList = {
+    items: [
+      {
+        id: "MT-7",
+        attempt: 1,
+        revision: 2,
+        incidentId: "INC-5",
+        state: "verifying" as const,
+        baseSha: "b".repeat(40),
+        branchName: "merge-train/MT-7-a1",
+        trainSha: "c".repeat(40),
+        parentTrainId: null,
+        members: [
+          {
+            batchId: id,
+            members,
+            status: "included" as const,
+            expectedTreeSha: "d".repeat(40),
+            githubRequestId: null,
+            landedCommits: [],
+          },
+        ],
+        reason: "Running combined Merge Train CI",
+        terminal: false,
+        needsAction: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+  };
+  const request = vi.fn((_url: string, _init: RequestInit) =>
+    Promise.resolve(Response.json(trainList)),
+  );
+  const result = await runMerge(parseMergeOptions("trains", []), {
+    client: new MergeClient(base, request),
+    signal,
+    members: () => Promise.resolve(members),
+  });
+  expect(request.mock.calls[0]?.[0]).toBe(base + "/api/merge/v1/trains");
+  expect(result).toEqual(trainList);
+
+  const humanTrains = reportMerge(result, false, false, false);
+  expect(humanTrains.exit).toBe(0);
+  expect(humanTrains.text).toContain("MT-7 attempt 1 verifying");
+  expect(humanTrains.text).toContain("Incident INC-5");
+  expect(JSON.parse(reportMerge(result, true, false, false).text)).toEqual(
+    trainList,
+  );
+
+  const withTrain = batch({ trainId: "MT-7" });
+  const humanBatch = reportMerge(withTrain, false, false, false);
+  expect(humanBatch.text).toContain("Train MT-7");
+  expect(JSON.parse(reportMerge(withTrain, true, false, false).text)).toEqual(
+    withTrain,
+  );
+});

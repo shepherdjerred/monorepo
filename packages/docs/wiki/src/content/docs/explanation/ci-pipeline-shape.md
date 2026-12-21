@@ -39,9 +39,13 @@ Feature-branch pushes and ordinary pull-request metadata edits select no work,
 so the extension returns no workflows and Woodpecker records no pipeline and
 posts no status for them. Draft PR pushes run a bounded preflight for formatting,
 lockfile consistency, conflict markers and secrets. That feedback emits no merge
-verdict. Marking a draft ready selects full PR verification without requiring
-another commit. The signed ready event preserves the PR's credential approval
-and cache trust. Ready pull requests select from changed files. Main pushes
+verdict. Under [Merge-Train-First](#why-verification-runs-on-the-merge-train),
+trusted ready PRs rely on fast pre-queue gates (`ci/merge-conflict` and
+`ci/code-review`) and defer heavy combined verification to coalesced
+`merge-train/*` runs, while on-demand standalone PR verification remains
+available via `CI_FULL_PR_VERIFY=1` (and when the flag is off, marking a draft
+ready selects full PR verification without another commit, preserving credential
+approval and cache trust). Main pushes
 compare the head to the last fully green main build, so a failed release's
 changes stay selected on the next push. If that comparison cannot prove the
 complete diff, the extension emits the full graph. The Linux `verify` workflow
@@ -184,11 +188,78 @@ compilation on remote errors, so an unavailable server costs speed rather than
 correctness. `ci-cache` bounds its claim automatically with per-protocol TTL
 expiry, high/low-watermark LRU eviction, and the daily `/v8/clean` sweep.
 
-Woodpecker reports a GitHub status per workflow. A final, clone-free PR
-workflow checks the selected blocking workflows at the same pipeline URL and
-reports the single required `ci/woodpecker/pr/ci-complete` status. This avoids a
-ruleset that names a status Woodpecker never emits. The cluster's CI admission
-quota also bounds concurrent workflow pods and their aggregate storage request.
+Woodpecker reports a GitHub status per workflow. When standalone PR verification
+runs (when Merge-Train-First is off or `CI_FULL_PR_VERIFY=1` is set), a final,
+clone-free PR workflow checks the selected blocking workflows at the same
+pipeline URL and reports the aggregate `ci/woodpecker/pr/ci-complete` status.
+This avoids a ruleset that names a status Woodpecker never emits. The cluster's
+CI admission quota also bounds concurrent workflow pods and their aggregate
+storage request.
+
+## Why verification runs on the merge train
+
+Standalone per-PR verification repeats `verify` on every open pull request
+against a moving `main`. Two pull requests that pass separately can still break
+each other once merged, and bursts of agent PRs saturate `liskov`'s three
+verify slots with redundant work.
+
+Merge-Train-First moves full CI from individual pull requests onto coalesced
+`merge-train/*` branches assembled by Hub's Merge Train
+([`train.ts`](packages/ops-model/src/merge/train.ts),
+[`train-scheduler.ts`](packages/merge/src/train-scheduler.ts)). Trusted ready
+pull requests run only the fast Temporal pre-queue gates (`ci/merge-conflict`
+and `ci/code-review`), while drafts keep `draft-preflight`. Once authorized,
+Hub coalesces waiting batches (up to 8 batches and 15 pull requests), assembles
+a single combined commit onto current `main`, and pushes it to `merge-train/*`.
+Woodpecker verifies that signed Merge App commit once across the combined diff.
+If combined CI fails, Hub bisects the train automatically to isolate the failing
+member without discarding unrelated work, then lands the verified members
+sequentially onto `main`. Queued authors do not rebase just because `main`
+advanced: the train assembles against current `main` and evicts a batch only on
+a real conflict or CI failure.
+
+### Why GitHub separates three rulesets
+
+Moving CI off individual pull requests works only if nothing can merge an
+unverified pull request straight to `main`. The GitHub OpenTofu stack enforces
+that split across three rulesets
+([`github.ts`](packages/homelab-cdktn/src/stacks/github.ts)):
+
+```mermaid
+flowchart LR
+  accTitle: Merge-Train-First GitHub ruleset separation
+  accDescr: Ready pull requests satisfy ci/merge-conflict and ci/code-review on the main ruleset, which no automation can bypass. Hub coalesces authorized PRs onto merge-train/*, which only the Merge App may push under merge-train-refs. Woodpecker verifies the combined train commit, and the Merge App then lands verified PRs onto main through its narrow update bypass on merge-writer.
+
+  PR["Ready PR\nci/merge-conflict + ci/code-review"] --> HUB["Hub Merge Train\ncoalesce & assemble"]
+  HUB -->|"shepherdjerred-merge[bot]\n(merge-train-refs)"| REF["merge-train/*\ncombined commit"]
+  REF --> WP["Woodpecker CI\nfull combined verify"]
+  WP -->|green| LAND["shepherdjerred-merge[bot]\n(merge-writer bypass)"]
+  WP -->|red| BISECT["Bisect & evict culprit"]
+  LAND --> MAIN["main\n(main ruleset: zero App bypass)"]
+```
+
+- **`main` (`monorepo_main`)** keeps every non-negotiable repository invariant:
+  linear history, squash-only PR merges, no deletion, no force-push, and the
+  required `ci/merge-conflict` and `ci/code-review` statuses. It grants **no**
+  bypass to the Merge App (only a PR-only admin recovery bypass). Omitting
+  `ci/woodpecker/pr/ci-complete` from `main` lets Merge-Train-First skip
+  standalone PR `verify` without letting the App bypass review, conflict, or
+  history rules.
+- **`merge-writer` (`monorepo_merge_writer`)** blocks updates to `main` for
+  everyone except the `shepherdjerred-merge` App (PR-only) and repository
+  admins. Making the App the exclusive writer to `main` is what guarantees
+  every landed pull request passed train verification first.
+- **`merge-train-refs` (`monorepo_merge_train_refs`)** restricts creation,
+  update, and deletion of `refs/heads/merge-train/*` and
+  `refs/heads/merge-train-staging/*` to the Merge App and repository admins.
+  Woodpecker's configuration extension additionally verifies the signed Merge App
+  push and every `Member-PR` trailer against live open PR heads before emitting
+  a train pipeline
+  ([`merge-train.ts`](packages/woodpecker-config-extension/src/merge-train.ts)),
+  so a branch name alone cannot trigger trusted train CI.
+
+The flags that control this rollout and the one-minute rollback steps live in
+[Operate Merge-Train-First](/how-to/operate-merge-train-first/).
 
 `ci-complete` uses a reserved completion pool and admission capacity, so long
 builds cannot occupy every slot that reports the Woodpecker verdict. Its code
@@ -662,6 +733,8 @@ reconciliation, acceptance, and archival checks.
 
 ## Related
 
+- [Operate Merge-Train-First](/how-to/operate-merge-train-first/) — flags,
+  live inspection, and the one-minute rollback procedure
 - [About the monorepo](/explanation/monorepo/) — why CI is self-hosted at all
 - [Why releases are shaped this way](/explanation/homelab/release-safety/)
 - [CI admission](/explanation/homelab/ci-admission/) — where CI runs

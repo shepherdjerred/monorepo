@@ -7,13 +7,17 @@ import type {
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import type { MainStatus } from "#lib/ci/main.ts";
 import {
-  nativeMergeResult,
   submitNativeMerge,
   type PutMerge,
 } from "#lib/git-spice/merge-async.ts";
-import type { GitHubRead } from "#lib/git-spice/merge-stack.ts";
 import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
 import { deleteBranchRef, type TrainGitApi } from "./train-assemble.ts";
+import {
+  awaitNativeMerge,
+  isStackMergeDecline,
+  landStackBottomUp,
+  type SingleEntryOutcome,
+} from "./train-land-stack.ts";
 import { readMemberMergedCommits } from "./train-reconcile.ts";
 
 export type TrainLandIO = TrainGitApi & {
@@ -91,6 +95,15 @@ export async function verifyTrain(
   if (complete && pipeline.status === "success") {
     return { kind: "verified", pipelineUrl: url, ci };
   }
+  const main = await io.mainStatus();
+  if (main.state === "red" && work.incidentId === undefined) {
+    return {
+      kind: "pending",
+      reason:
+        "Main is red; holding train verification instead of bisecting clean PRs.",
+      pipelineUrl: url,
+    };
+  }
   const failedNames = pipeline.workflows
     .filter((workflow) => workflow.state !== "success")
     .map((workflow) => workflow.name)
@@ -107,45 +120,12 @@ export async function verifyTrain(
   };
 }
 
-async function awaitNativeMerge(
-  top: MergeTrainMember["members"][number],
-  requestId: string,
-  read: GitHubRead,
-  sleep: (ms: number) => Promise<void>,
-): Promise<
-  | { status: "merged"; sha: string }
-  | { status: "failed"; message: string }
-  | { status: "unknown" }
-> {
-  for (let poll = 0; poll < 25; poll += 1) {
-    const receipt = await nativeMergeResult(top, requestId, read);
-    if (receipt.status === "merged") {
-      return { status: "merged", sha: receipt.details.sha };
-    }
-    if (receipt.status === "failed") {
-      return { status: "failed", message: receipt.message };
-    }
-    if (receipt.status === "unknown") return { status: "unknown" };
-    await sleep(2000);
-  }
-  return { status: "unknown" };
-}
-
 async function landSingleEntry(
   entry: MergeTrainMember,
   parentSha: string,
   io: TrainLandIO,
   sleep: (ms: number) => Promise<void>,
-): Promise<
-  | {
-      kind: "landed";
-      commits: string[];
-      tipSha: string;
-      githubRequestId: string | null;
-    }
-  | { kind: "needs_action"; reason: string; githubRequestId: string | null }
-  | { kind: "unknown"; reason: string; githubRequestId: string | null }
-> {
+): Promise<SingleEntryOutcome> {
   const top = entry.members.at(-1);
   if (top === undefined) {
     return {
@@ -161,6 +141,9 @@ async function landSingleEntry(
       : { kind: "merged", commits: readback.commits };
   });
   if (submitted.kind === "needs-action") {
+    if (entry.members.length > 1 && isStackMergeDecline(submitted.reason)) {
+      return landStackBottomUp(entry, parentSha, io, sleep);
+    }
     return {
       kind: "needs_action",
       reason: submitted.reason,
@@ -239,7 +222,8 @@ export async function landTrain(
       reason: `Main moved to ${main.headSha.slice(0, 10)} before landing; re-assembling automatically.`,
     };
   }
-  if (main.state !== "green") {
+  const allowRedMain = work.incidentId !== undefined && main.state === "red";
+  if (!allowRedMain && main.state !== "green") {
     return {
       kind: "pending",
       reason: `Main is ${main.state}. Holding Merge Train landing until main is green.`,

@@ -353,6 +353,84 @@ describe("review and structural readiness", () => {
   });
 });
 
+test("ruleset without ci/woodpecker/pr/* is ready without a standalone PR pipeline once required checks pass", () => {
+  const snapshot = ciFixture();
+  snapshot.pipeline = null;
+  snapshot.pipelineUrl = null;
+  snapshot.rules.checks = [
+    { name: "ci/merge-conflict", appId: null },
+    { name: "ci/code-review", appId: null },
+  ];
+  snapshot.checks = [
+    { name: "ci/merge-conflict", state: "pass", url: null, appId: null },
+    { name: "ci/code-review", state: "pass", url: null, appId: null },
+  ];
+
+  const ready = evaluateReadiness(snapshot, CI_HEAD);
+  expect(ready).toEqual({
+    outcome: "ready",
+    reasons: [
+      "Pre-queue checks passed; submit with toolkit pr land to verify and merge via Merge Train.",
+    ],
+    commands: [],
+  });
+
+  snapshot.checks[1] = {
+    name: "ci/code-review",
+    state: "pending",
+    url: null,
+    appId: null,
+  };
+  expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("waiting");
+
+  snapshot.checks[1] = {
+    name: "ci/code-review",
+    state: "fail",
+    url: null,
+    appId: null,
+  };
+  expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("failure");
+
+  // Opt-in standalone PR pipeline still surfaces running, blocked, failed, and passed states
+  snapshot.checks[1] = {
+    name: "ci/code-review",
+    state: "pass",
+    url: null,
+    appId: null,
+  };
+  snapshot.pipeline = {
+    number: 12,
+    commit: CI_HEAD,
+    status: "running",
+    workflows: [{ name: "verify", state: "running" }],
+  };
+  expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("waiting");
+
+  snapshot.pipeline.status = "blocked";
+  expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("human_action");
+
+  snapshot.pipeline = {
+    number: 12,
+    commit: CI_HEAD,
+    status: "failure",
+    workflows: [{ name: "verify", state: "failure" }],
+  };
+  expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("failure");
+
+  snapshot.pipeline = {
+    number: 12,
+    commit: CI_HEAD,
+    status: "success",
+    workflows: [{ name: "verify", state: "success" }],
+  };
+  expect(evaluateReadiness(snapshot, CI_HEAD)).toMatchObject({
+    outcome: "ready",
+    reasons: [
+      "Blocking checks passed; no human review or merge conflicts remain.",
+    ],
+  });
+});
+
 test("main stays red during recovery, detects early failure, and clears on success", () => {
   const failed = {
     number: 6,

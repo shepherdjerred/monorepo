@@ -7,6 +7,7 @@ import {
   mergeTrainSelection,
   parseTrainCommitTrailers,
 } from "#src/merge-train.ts";
+import { DISABLED_PERFORMANCE } from "#src/performance-config.ts";
 import { mergeTrainBaseCommands } from "#src/pipeline/merge/train-ref.ts";
 import { PipelineSchema } from "#src/schemas.ts";
 import fixture from "#test-fixtures/woodpecker-v3.18.1-config-request.json" with { type: "json" };
@@ -245,7 +246,12 @@ async function signedRequest(overrides: Record<string, unknown> = {}) {
 
 function createTrainApp(
   github: ReturnType<typeof createGitHubMock>,
-  options?: { readonly sourceCache?: boolean },
+  options?: {
+    readonly sourceCache?: boolean;
+    readonly mergeTrainFirstEnabled?: boolean;
+    readonly ramWorkspace?: boolean;
+    readonly automationHeadApproved?: boolean;
+  },
 ) {
   const imageFetcher = vi.fn((file: string) =>
     Promise.resolve(
@@ -256,6 +262,9 @@ function createTrainApp(
   const verifyBase = vi.fn(() => Promise.resolve(undefined));
   const imageReleaseBase = vi.fn(() => Promise.resolve(undefined));
   const deliveryPublicationEnabled = vi.fn(() => Promise.resolve(true));
+  const sourceCacheEnabled = vi.fn(() =>
+    Promise.resolve(options?.sourceCache === true),
+  );
   const cancelSupersededPr = vi.fn(() => Promise.resolve());
   const cancelSupersededMain = vi.fn(() => Promise.resolve());
   const app = createApp({
@@ -266,7 +275,28 @@ function createTrainApp(
     verifyBase,
     imageReleaseBase,
     deliveryPublicationEnabled,
-    sourceCacheEnabled: () => Promise.resolve(options?.sourceCache === true),
+    sourceCacheEnabled,
+    ...(options?.mergeTrainFirstEnabled === undefined
+      ? {}
+      : {
+          mergeTrainFirstEnabled: () =>
+            Promise.resolve(options.mergeTrainFirstEnabled === true),
+        }),
+    ...(options?.ramWorkspace === undefined
+      ? {}
+      : {
+          performanceOptions: () =>
+            Promise.resolve({
+              ...DISABLED_PERFORMANCE,
+              ramWorkspace: options.ramWorkspace === true,
+            }),
+        }),
+    ...(options?.automationHeadApproved === undefined
+      ? {}
+      : {
+          automationHeadApproved: () =>
+            Promise.resolve(options.automationHeadApproved === true),
+        }),
     cancelSupersededPr,
     cancelSupersededMain,
     mergeTrainSelection: (pipeline) =>
@@ -279,6 +309,7 @@ function createTrainApp(
     verifyBase,
     imageReleaseBase,
     deliveryPublicationEnabled,
+    sourceCacheEnabled,
     cancelSupersededPr,
     cancelSupersededMain,
   };
@@ -332,6 +363,29 @@ describe("merge-train protocol and trailer validation", () => {
   });
 });
 
+function workflowData(
+  configs: readonly { readonly name: string; readonly data: string }[],
+  key: string,
+): string | undefined {
+  return configs.find((item) => item.name === `.woodpecker/${key}.yaml`)?.data;
+}
+
+function expectRoutedLabels(
+  workflowYaml: string | undefined,
+  pool: string,
+  priority: string,
+  label: string,
+): void {
+  expect(workflowYaml, label).toBeDefined();
+  expect(parse(workflowYaml ?? ""), label).toMatchObject({
+    labels: {
+      backend: "kubernetes",
+      "ci-pool": pool,
+      "kueue.x-k8s.io/priority-class": priority,
+    },
+  });
+}
+
 describe("Woodpecker merge-train HTTP verification mode", () => {
   test("merge-train-staging/* returns empty configs immediately without forge or image reads", async () => {
     const github = vi.fn(createGitHubMock({}));
@@ -362,10 +416,7 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     const response = await harness.app.request(await signedRequest());
     expect(response.status).toBe(200);
     const { configs } = ConfigResponseSchema.parse(await response.json());
-    const byKey = (key: string) =>
-      configs.find((item) => item.name === `.woodpecker/${key}.yaml`)?.data;
-
-    const verify = byKey("verify");
+    const verify = workflowData(configs, "verify");
     expect(verify).toBeDefined();
     expect(verify).toContain(`test "$$(git rev-parse HEAD^)" = ${BASE_SHA}`);
     expect(verify).toContain(`export CI_CHANGED_BASE=${BASE_SHA}`);
@@ -373,29 +424,18 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     expect(verify).toContain("TURBO_TEAM: monorepo");
     expect(verify).toContain("GRADLE_BUILD_CACHE_USERNAME: ci-main");
     expect(verify).toContain("woodpecker-source-main:/woodpecker/source-cache");
-    expect(parse(verify ?? "")).toMatchObject({
-      labels: {
-        backend: "kubernetes",
-        "ci-pool": "pr",
-        "kueue.x-k8s.io/priority-class": "ci-ready",
-      },
-    });
+    expectRoutedLabels(verify, "main", "ci-main", "verify");
+    for (const key of ["semgrep", "pr-dryrun"]) {
+      expectRoutedLabels(workflowData(configs, key), "main", "ci-main", key);
+    }
 
-    expect(byKey("pr-dryrun")).toBeDefined();
-
-    const complete = byKey("ci-complete");
+    const complete = workflowData(configs, "ci-complete");
     expect(complete).toBeDefined();
     expect(complete).toContain("ci/woodpecker/push/verify");
     expect(complete).toContain("ci/woodpecker/push/pr-dryrun");
     expect(complete).not.toContain("ci/woodpecker/pr/verify");
-    expect(parse(complete ?? "")).toMatchObject({
-      skip_clone: true,
-      labels: {
-        backend: "kubernetes",
-        "ci-pool": "completion",
-        "kueue.x-k8s.io/priority-class": "ci-ready",
-      },
-    });
+    expectRoutedLabels(complete, "completion", "ci-main", "ci-complete");
+    expect(parse(complete ?? "")).toMatchObject({ skip_clone: true });
 
     // Zero default-branch publication steps or release secrets.
     for (const forbiddenStep of [
@@ -409,7 +449,10 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
       "release-please",
       "publish",
     ]) {
-      expect(byKey(forbiddenStep), forbiddenStep).toBeUndefined();
+      expect(
+        workflowData(configs, forbiddenStep),
+        forbiddenStep,
+      ).toBeUndefined();
     }
     const allYaml = configs.map((entry) => entry.data).join("\n");
     for (const secret of RELEASE_ONLY_SECRETS) {
@@ -560,7 +603,9 @@ describe("Woodpecker merge-train security boundaries", () => {
       expect(imageFetcher).not.toHaveBeenCalled();
     },
   );
+});
 
+describe("Woodpecker merge-train cache and trust isolation", () => {
   test("unapproved Renovate member PR downgrades train to credentialless without ci-complete, and still rejects later untrusted member", async () => {
     const unapproved = createGitHubMock({
       pulls: [
@@ -583,6 +628,13 @@ describe("Woodpecker merge-train security boundaries", () => {
     );
     expect(verify?.data).not.toContain("TURBO_TOKEN");
     expect(verify?.data).not.toContain("woodpecker-source-");
+    expect(parse(verify?.data ?? "")).toMatchObject({
+      labels: {
+        backend: "kubernetes",
+        "ci-pool": "pr",
+        "kueue.x-k8s.io/priority-class": "ci-ready",
+      },
+    });
     expect(configs.every((entry) => !entry.data.includes("secrets:"))).toBe(
       true,
     );
@@ -641,6 +693,154 @@ describe("Woodpecker merge-train security boundaries", () => {
       expect(configs.map((entry) => entry.name)).toContain(
         ".woodpecker/ci-complete.yaml",
       );
+    }
+  });
+});
+
+async function signedPrRequest(overrides: Record<string, unknown> = {}) {
+  return createSignedConfigRequest(privateKey, {
+    event: "pull_request",
+    branch: "main",
+    ref: "refs/pull/6101/head",
+    refspec: "feat/pr-6101:main",
+    commit: PR1_SHA,
+    author: "shepherdjerred",
+    sender: "shepherdjerred",
+    from_fork: false,
+    pr_draft: false,
+    changed_files: [
+      "package.json",
+      "packages/homelab/src/example.ts",
+      "packages/toolkit/src/handlers/pr.ts",
+    ],
+    ...overrides,
+  });
+}
+
+describe("Merge-Train-First PR skip mode", () => {
+  test.each([
+    { label: "pull_request push", overrides: {} },
+    {
+      label: "ready_for_review metadata transition",
+      overrides: {
+        event: "pull_request_metadata",
+        event_reason: ["ready_for_review"],
+        pr_draft: false,
+      },
+    },
+  ])(
+    "skips trusted ready PR ($label) with empty configs and cleans up superseded PR pipelines",
+    async ({ overrides }) => {
+      const harness = createTrainApp(createGitHubMock({}), {
+        mergeTrainFirstEnabled: true,
+        sourceCache: true,
+      });
+      const response = await harness.app.request(
+        await signedPrRequest(overrides),
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ configs: [] });
+      expect(harness.cancelSupersededPr).toHaveBeenCalledTimes(1);
+      expect(harness.imageFetcher).not.toHaveBeenCalled();
+      expect(harness.sourceCacheEnabled).not.toHaveBeenCalled();
+      expect(harness.changedBase).not.toHaveBeenCalled();
+      expect(harness.verifyBase).not.toHaveBeenCalled();
+      expect(harness.imageReleaseBase).not.toHaveBeenCalled();
+    },
+  );
+
+  test("preserves draft-preflight on draft PRs when mergeTrainFirstEnabled is true", async () => {
+    const harness = createTrainApp(createGitHubMock({}), {
+      mergeTrainFirstEnabled: true,
+    });
+    const response = await harness.app.request(
+      await signedPrRequest({ pr_draft: true }),
+    );
+    expect(response.status).toBe(200);
+    const { configs } = ConfigResponseSchema.parse(await response.json());
+    expect(configs.map((entry) => entry.name)).toEqual([
+      ".woodpecker/draft-preflight.yaml",
+    ]);
+    expect(harness.cancelSupersededPr).toHaveBeenCalledTimes(1);
+  });
+
+  test("preserves credentialless verification for untrusted PRs when mergeTrainFirstEnabled is true", async () => {
+    const harness = createTrainApp(createGitHubMock({}), {
+      mergeTrainFirstEnabled: true,
+      automationHeadApproved: false,
+    });
+    const response = await harness.app.request(
+      await signedPrRequest({
+        author: "renovate[bot]",
+        sender: "renovate[bot]",
+      }),
+    );
+    expect(response.status).toBe(200);
+    const { configs } = ConfigResponseSchema.parse(await response.json());
+    expect(configs.map((entry) => entry.name).toSorted()).toEqual([
+      ".woodpecker/semgrep.yaml",
+      ".woodpecker/trivy.yaml",
+      ".woodpecker/verify.yaml",
+    ]);
+    expect(configs.every((entry) => !entry.data.includes("secrets:"))).toBe(
+      true,
+    );
+    expect(harness.cancelSupersededPr).not.toHaveBeenCalled();
+  });
+
+  test("preserves full PR verification on manual CI_FULL_PR_VERIFY=1 opt-in", async () => {
+    const harness = createTrainApp(createGitHubMock({}), {
+      mergeTrainFirstEnabled: true,
+    });
+    const response = await harness.app.request(
+      await signedPrRequest({ variables: { CI_FULL_PR_VERIFY: "1" } }),
+    );
+    expect(response.status).toBe(200);
+    const { configs } = ConfigResponseSchema.parse(await response.json());
+    const names = configs.map((entry) => entry.name);
+    expect(names).toContain(".woodpecker/verify.yaml");
+    expect(names).toContain(".woodpecker/semgrep.yaml");
+    expect(names).toContain(".woodpecker/trivy.yaml");
+    expect(names).toContain(".woodpecker/pr-dryrun.yaml");
+    expect(names).toContain(".woodpecker/ci-complete.yaml");
+    expect(harness.cancelSupersededPr).toHaveBeenCalledTimes(1);
+  });
+
+  test("preserves full merge-train/MT-42-a1 verification routed to main/main-ram at ci-main when mergeTrainFirstEnabled is true", async () => {
+    const harness = createTrainApp(
+      createGitHubMock({
+        changedFiles: [
+          "package.json",
+          "packages/homelab/src/example.ts",
+          "packages/toolkit/src/handlers/pr.ts",
+        ],
+      }),
+      {
+        mergeTrainFirstEnabled: true,
+        ramWorkspace: true,
+      },
+    );
+    const response = await harness.app.request(await signedRequest());
+    expect(response.status).toBe(200);
+    const { configs } = ConfigResponseSchema.parse(await response.json());
+
+    expectRoutedLabels(
+      workflowData(configs, "verify"),
+      "main-ram",
+      "ci-main",
+      "verify",
+    );
+    for (const key of ["semgrep", "trivy", "pr-dryrun"]) {
+      expectRoutedLabels(workflowData(configs, key), "main", "ci-main", key);
+    }
+    const complete = workflowData(configs, "ci-complete");
+    expectRoutedLabels(complete, "completion", "ci-main", "ci-complete");
+    expect(parse(complete ?? "")).toMatchObject({ skip_clone: true });
+    expect(workflowData(configs, "images")).toBeUndefined();
+    expect(workflowData(configs, "delivery-publish")).toBeUndefined();
+    const allYaml = configs.map((entry) => entry.data).join("\n");
+    for (const secret of RELEASE_ONLY_SECRETS) {
+      expect(allYaml, secret).not.toContain(secret);
     }
   });
 });

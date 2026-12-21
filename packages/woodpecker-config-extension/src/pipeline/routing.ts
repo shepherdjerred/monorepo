@@ -63,6 +63,8 @@ export type RoutingContext = {
   readonly canary?: boolean;
   /** The manual extended test tier (`CI_EXTENDED_REQUEST`) on the default branch. */
   readonly extended?: boolean;
+  /** A trusted `merge-train/*` verification push. */
+  readonly mergeTrain?: boolean;
   /** `woodpecker-ram-workspace-enabled`: give the workspace-heavy steps a RAM workspace. */
   readonly ramWorkspace?: boolean;
 };
@@ -95,6 +97,7 @@ export function onRamWorkspace(step: CiStep): boolean {
 
 type Lane = {
   readonly main: boolean;
+  readonly mergeTrain: boolean;
   readonly maintenance: boolean;
   readonly background: boolean;
   readonly ramWorkspace: boolean;
@@ -110,7 +113,7 @@ type Lane = {
  *
  * Short, service-free PR checks get `pr-light` for the same reason: in `pr` a
  * one-minute scanner waited behind every verify holding a slot while Kueue
- * gated it. Main keeps them in its own pool.
+ * gated it. Main and trusted merge trains keep them in the main pool.
  *
  * With the flag on, the workspace-heavy workflows move to their lane's RAM
  * workspace pool. Background work keeps its NVMe workspace and its usual pool.
@@ -120,7 +123,7 @@ function agentPool(step: CiStep, lane: Lane): string {
     lane.ramWorkspace &&
     !lane.background &&
     RAM_WORKSPACE_STEP_KEYS.has(step.key);
-  if (lane.main) return ram ? "main-ram" : "main";
+  if (lane.main || lane.mergeTrain) return ram ? "main-ram" : "main";
   if (lane.maintenance) return "maintenance";
   if (ram) return "pr-ram";
   return !lane.background && isPrLightWorkflow(step) ? "pr-light" : "pr";
@@ -151,8 +154,9 @@ export function routeSteps(
     !background &&
     (context.event === "push" || context.event === "manual") &&
     context.branch === context.defaultBranch;
+  const mergeTrain = !background && context.mergeTrain === true;
   const priority =
-    main || maintenance
+    main || maintenance || mergeTrain
       ? "ci-main"
       : background || context.draft
         ? "ci-draft"
@@ -172,6 +176,7 @@ export function routeSteps(
       ? "completion"
       : agentPool(step, {
           main,
+          mergeTrain,
           maintenance,
           background,
           ramWorkspace: context.ramWorkspace === true,

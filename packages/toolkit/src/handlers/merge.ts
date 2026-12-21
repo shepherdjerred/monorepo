@@ -72,6 +72,7 @@ function formatTrain(train: MergeTrainStatus): string {
     .join(" ");
   return [
     `${train.id} attempt ${String(train.attempt)} ${train.state} base ${train.baseSha.slice(0, 10)} ${members}`,
+    train.incidentId === undefined ? null : `Incident ${train.incidentId}`,
     train.parentTrainId === null
       ? null
       : `Bisected from ${train.parentTrainId}`,
