@@ -301,7 +301,9 @@ export function evaluateReadiness(
   if (
     pending ||
     snapshot.pr.mergeable === null ||
-    ["unknown", "blocked"].includes(snapshot.pr.mergeable_state)
+    snapshot.pr.mergeable_state === "unknown" ||
+    (snapshot.pr.mergeable_state === "blocked" &&
+      snapshot.rules.restrictsUpdates !== true)
   )
     return {
       outcome: "waiting",

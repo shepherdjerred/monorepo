@@ -179,7 +179,11 @@ export class CiObserver {
     const [rules, main, pipeline, checks, reviews] = await Promise.all([
       // A registered stack's diff parent is still pr.base. Apply the protected
       // trunk rules even when an intermediate branch has no protection.
-      this.rules(protectedBranch ?? pr.base.ref, signal, force),
+      this.rules(
+        protectedBranch ?? pr.stack?.base.ref ?? pr.base.ref,
+        signal,
+        force,
+      ),
       this.main(signal, force),
       getWoodpeckerPipelineForCommit(
         pr.head.sha,

@@ -27,6 +27,7 @@ export const PrSchema = z.object({
   ]),
   head: z.object({ sha: z.string() }),
   base: z.object({ sha: z.string(), ref: z.string() }),
+  stack: z.object({ base: z.object({ ref: z.string() }) }).nullish(),
 });
 export type CiPullRequest = z.infer<typeof PrSchema>;
 export const ReviewSchema = z.object({
@@ -77,6 +78,7 @@ export type CiRules = {
   checks: RequiredCheck[];
   strict: boolean;
   approvals: number;
+  restrictsUpdates?: boolean | undefined;
 };
 export type CommitCheck = {
   name: string;
@@ -137,6 +139,7 @@ export const RulesMemoSchema = z.object({
     ),
     strict: z.boolean(),
     approvals: z.number(),
+    restrictsUpdates: z.boolean().optional(),
   }),
 });
 export const RateLimitQuerySchema = z.object({
