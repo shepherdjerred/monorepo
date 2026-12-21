@@ -59,9 +59,16 @@ public record AbilitySpec(
 
     static Uses of(AbilityType type) {
       return switch (type) {
-        case LIGHTNING_AURA, DISORIENT, KNOCKBACK_SLAM, SHIELD_BREAK ->
+        case LIGHTNING_AURA, DISORIENT, KNOCKBACK_SLAM, SHIELD_BREAK, ROOT_SNARE, PILLAR_CHARGE ->
             new Uses(true, true, 40, false, false);
-        case CHAIN_LIGHTNING -> new Uses(true, true, 40, true, false);
+        case CHAIN_LIGHTNING,
+            SOLAR_OBELISKS,
+            GALE_BARRIER,
+            HALL_OF_MIRRORS,
+            STORM_CONDUITS,
+            SHOCKWAVE_RINGS,
+            SCULK_RESONANCE ->
+            new Uses(true, true, 40, true, false);
         case SUMMON_ADDS -> new Uses(false, false, 0, true, true);
         case HEART -> new Uses(false, true, 1, true, false);
       };

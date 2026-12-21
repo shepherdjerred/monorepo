@@ -45,6 +45,14 @@ public final class BossTactics {
       case KNOCKBACK_SLAM -> ArenaCopy.bossWarnKnockbackSlam();
       case SHIELD_BREAK -> ArenaCopy.bossWarnShieldBreak();
       case HEART -> ArenaCopy.bossWarnHeart();
+      case SOLAR_OBELISKS -> ArenaCopy.bossWarnSolarObelisks();
+      case GALE_BARRIER -> ArenaCopy.bossWarnGaleBarrier();
+      case HALL_OF_MIRRORS -> ArenaCopy.bossWarnHallOfMirrors();
+      case ROOT_SNARE -> ArenaCopy.bossWarnRootSnare();
+      case STORM_CONDUITS -> ArenaCopy.bossWarnStormConduits();
+      case PILLAR_CHARGE -> ArenaCopy.bossWarnPillarCharge();
+      case SHOCKWAVE_RINGS -> ArenaCopy.bossWarnShockwaveRings();
+      case SCULK_RESONANCE -> ArenaCopy.bossWarnSculkResonance();
     };
   }
 }

@@ -3,7 +3,6 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 import com.shepherdjerred.thestorm.arena.domain.arena.ArenaDefinition;
 import com.shepherdjerred.thestorm.arena.domain.boss.HeartState;
 import com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos;
-import com.shepherdjerred.thestorm.arena.domain.geometry.ChunkPos;
 import com.shepherdjerred.thestorm.arena.domain.wave.Behavior;
 import com.shepherdjerred.thestorm.arena.domain.wave.BossOrder;
 import com.shepherdjerred.thestorm.arena.domain.wave.MobArchetype;
@@ -61,14 +60,9 @@ final class ArenaWorld {
   }
 
   private final ArenaWolves wolves;
+  private final ArenaPreloader preloader;
   private @Nullable BossFight boss;
   private boolean prepared;
-  private boolean preloading;
-  private boolean chunksReady;
-  private boolean preloadFailed;
-  private int preloadGeneration;
-  private CompletableFuture<Void> preloadCompletion = CompletableFuture.completedFuture(null);
-  private final List<ChunkPos> heldChunks = new ArrayList<>();
 
   /**
    * What an arena world is built from.
@@ -97,6 +91,7 @@ final class ArenaWorld {
     this.world = world;
     this.parts = parts;
     this.wolves = new ArenaWolves(world, parts.keys(), definition.id());
+    this.preloader = new ArenaPreloader(definition, world, parts.context(), parts.chunks());
   }
 
   World world() {
@@ -109,6 +104,10 @@ final class ArenaWorld {
 
   Keys keys() {
     return parts.keys();
+  }
+
+  PaperContext context() {
+    return parts.context();
   }
 
   com.shepherdjerred.thestorm.core.hud.BossBarTracker bossBars() {
@@ -129,7 +128,7 @@ final class ArenaWorld {
   }
 
   List<String> chestProblems() {
-    if (!chunksReady) {
+    if (!preloader.chunksReady()) {
       throw new IllegalStateException(
           "arena " + definition.id() + " chests checked before chunks loaded");
     }
@@ -175,7 +174,7 @@ final class ArenaWorld {
     }
     for (var spawn : definition.mobSpawns()) {
       var block = Places.block(world, spawn.block());
-      if (block.getType() == Material.CREAKING_HEART) {
+      if (BossStructures.isCleanupMaterial(block.getType())) {
         setBlock(spawn.block(), Material.AIR);
       }
     }
@@ -184,90 +183,28 @@ final class ArenaWorld {
 
   /** Loads each chunk asynchronously, then attaches its ticket on the main thread. */
   void preload() {
-    if (preloading || chunksReady || preloadFailed || prepared) {
-      return;
-    }
-    preloading = true;
-    preloadCompletion = new CompletableFuture<>();
-    var generation = ++preloadGeneration;
-    var loads =
-        definition.region().chunks().stream()
-            .map(chunk ->
-                world
-                    .getChunkAtAsync(chunk.x(), chunk.z(), false)
-                    // Paper completes this future on the server thread. Take the plugin
-                    // ticket before yielding: its temporary load ticket can expire before
-                    // a callback scheduled for another tick runs.
-                    .thenAccept(loaded -> {
-                      if (generation != preloadGeneration) {
-                        return;
-                      }
-                      if (loaded == null || !world.isChunkLoaded(chunk.x(), chunk.z())) {
-                        throw new IllegalStateException("arena chunk " + chunk + " is unavailable");
-                      }
-                      parts.chunks().keep(world, List.of(chunk));
-                      heldChunks.add(chunk);
-                    }))
-            .toArray(CompletableFuture[]::new);
-    var _ =
-        CompletableFuture.allOf(loads)
-            .whenCompleteAsync(
-                (ignored, failure) -> {
-                  if (generation != preloadGeneration) {
-                    return;
-                  }
-                  preloading = false;
-                  if (failure != null) {
-                    parts
-                        .context()
-                        .logger()
-                        .error("Could not preload arena {}", definition.id(), failure);
-                    preloadFailed = true;
-                    releaseChunks();
-                    preloadCompletion.completeExceptionally(failure);
-                  } else {
-                    chunksReady = true;
-                    preloadCompletion.complete(null);
-                  }
-                },
-                parts.context().mainThread());
+    preloader.preload(prepared);
   }
 
   /** Startup's asynchronous chunk load, completed after its main-thread tickets are held. */
   CompletableFuture<Void> startupPreload() {
-    preload();
-    return preloadCompletion;
+    return preloader.startupPreload(prepared);
   }
 
   boolean chunksReady() {
-    return chunksReady;
+    return preloader.chunksReady();
   }
 
   boolean preloadFailed() {
-    return preloadFailed;
+    return preloader.preloadFailed();
   }
 
   void cancelPreload() {
-    preloadGeneration++;
-    if (!preloadCompletion.isDone()) {
-      preloadCompletion.completeExceptionally(
-          new IllegalStateException("arena " + definition.id() + " preload cancelled"));
-    }
-    preloading = false;
-    preloadFailed = false;
-    chunksReady = false;
-    releaseChunks();
-  }
-
-  private void releaseChunks() {
-    for (var chunk : heldChunks) {
-      parts.chunks().release(world, List.of(chunk));
-    }
-    heldChunks.clear();
+    preloader.cancel();
   }
 
   void prepare() {
-    if (!chunksReady) {
+    if (!preloader.chunksReady()) {
       throw new IllegalStateException("arena " + definition.id() + " started before chunks loaded");
     }
     prepared = true;
@@ -363,6 +300,17 @@ final class ArenaWorld {
     endBoss();
     boss = new BossFight(entity, order, this, now);
     return true;
+  }
+
+  /** Spawns a fragile boss mirage tagged to this arena without counting toward wave completion. */
+  Optional<LivingEntity> spawnMirage(String mobId, Location at) {
+    if (!contains(at)) {
+      return Optional.empty();
+    }
+    return parts
+        .factory()
+        .spawn(at, mobId, MobFactory.Tuning.boss(1.0, 0.2), definition.id())
+        .map(List::getFirst);
   }
 
   /** Adds summoned by a boss, as many as fit under the entity cap. */
