@@ -102,9 +102,28 @@ export function takeInstallTouch(
   if (pinterestTouch === undefined && entry === undefined) {
     return undefined;
   }
-  return {
-    ...entry,
-    ...pinterestTouch,
-    observedAt: pinterestTouch?.observedAt ?? entry?.observedAt ?? Date.now(),
-  };
+  if (pinterestTouch !== undefined) {
+    // Only keep entry UTM fields when they belong to the same Pinterest touch;
+    // never blend a different earlier campaign's utm_medium/utm_campaign with
+    // source="pinterest".
+    const entryMatchesPinterest =
+      entry !== undefined &&
+      (entry.utmSource === "pinterest" ||
+        (entry.utmSource === undefined &&
+          entry.entryReferrerDomain !== undefined &&
+          (entry.entryReferrerDomain === "pinterest.com" ||
+            entry.entryReferrerDomain.endsWith(".pinterest.com") ||
+            entry.entryReferrerDomain === "com.pinterest")));
+    return entryMatchesPinterest
+      ? {
+          ...entry,
+          ...pinterestTouch,
+          observedAt: pinterestTouch.observedAt,
+        }
+      : {
+          source: pinterestTouch.source,
+          observedAt: pinterestTouch.observedAt,
+        };
+  }
+  return entry;
 }
