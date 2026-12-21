@@ -8,6 +8,49 @@ import type {
   TextUsage,
 } from "./index.ts";
 
+export function hasNonOverlappingPricingPeriods(entry: {
+  pricingPeriods?:
+    | readonly {
+        effectiveFrom?: string | undefined;
+        effectiveUntil?: string | undefined;
+      }[]
+    | undefined;
+}): boolean {
+  const periods = entry.pricingPeriods;
+  if (periods === undefined || periods.length < 2) return true;
+  const intervals = periods
+    .map(
+      (period) =>
+        [
+          period.effectiveFrom === undefined
+            ? Number.NEGATIVE_INFINITY
+            : Date.parse(period.effectiveFrom),
+          period.effectiveUntil === undefined
+            ? Number.POSITIVE_INFINITY
+            : Date.parse(period.effectiveUntil),
+        ] as const,
+    )
+    .toSorted((a, b) => a[0] - b[0]);
+  for (let i = 1; i < intervals.length; i++) {
+    const prev = intervals[i - 1];
+    const curr = intervals[i];
+    if (prev !== undefined && curr !== undefined && curr[0] < prev[1]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function hasUniquePricingAliases(
+  cat: Record<string, { pricingAliases?: readonly string[] | undefined }>,
+): boolean {
+  const ids = Object.keys(cat);
+  ids.push(
+    ...Object.values(cat).flatMap((entry) => entry.pricingAliases ?? []),
+  );
+  return new Set(ids).size === ids.length;
+}
+
 export function getPricingEntry(
   catalog: Catalog,
   id: string,
@@ -152,6 +195,31 @@ function audioCost(
   return { input, output };
 }
 
+function cachedInputRate(entry: ModelEntry, pricing: TextPricing): number {
+  if (pricing.cachedInput !== undefined) return pricing.cachedInput;
+  if (entry.provider === "google" && pricing.cacheRead !== undefined) {
+    return pricing.cacheRead;
+  }
+  return pricing.input;
+}
+
+function longContextMultipliers(
+  pricing: TextPricing,
+  billedInputTokens: number,
+): { input: number; output: number } {
+  const surcharge = pricing.longContextSurcharge;
+  if (
+    surcharge === undefined ||
+    billedInputTokens <= surcharge.thresholdInputTokens
+  ) {
+    return { input: 1, output: 1 };
+  }
+  return {
+    input: surcharge.inputMultiplier,
+    output: surcharge.outputMultiplier,
+  };
+}
+
 /**
  * Total USD for a text-model turn against an explicit `Catalog`. Useful for
  * callers (e.g. tests or repricing harnesses) passing a custom catalog without
@@ -172,17 +240,13 @@ export function computeTextUsageCost(
   }
 
   const tierMultiplier = serviceTierMultiplier(pricing, usage.serviceTier);
-  if (tierMultiplier === undefined) {
-    return undefined;
-  }
-
   const toolCost = serverToolCost(pricing, usage.serverToolRequests);
-  if (toolCost === undefined) {
-    return undefined;
-  }
-
   const audio = audioCost(pricing, usage);
-  if (audio === undefined) {
+  if (
+    tierMultiplier === undefined ||
+    toolCost === undefined ||
+    audio === undefined
+  ) {
     return undefined;
   }
 
@@ -203,27 +267,19 @@ export function computeTextUsageCost(
   const cacheRead = usage.cacheReadTokens ?? 0;
   const cacheWrite = cacheWriteCost(pricing, usage);
   const uncachedInput = Math.max(0, textInput - cachedInput);
-  const billedInputTokens =
-    usage.inputTokens + cacheRead + cacheWrite.billedTokens;
-  const longContext = pricing.longContextSurcharge;
-  const surchargeApplies =
-    longContext !== undefined &&
-    billedInputTokens > longContext.thresholdInputTokens;
-  const inputMultiplier = surchargeApplies ? longContext.inputMultiplier : 1;
-  const outputMultiplier = surchargeApplies ? longContext.outputMultiplier : 1;
-  const cachedInputPrice =
-    pricing.cachedInput ??
-    (entry.provider === "google" ? pricing.cacheRead : undefined) ??
-    pricing.input;
+  const multipliers = longContextMultipliers(
+    pricing,
+    usage.inputTokens + cacheRead + cacheWrite.billedTokens,
+  );
 
   const tokenCost =
     (uncachedInput * pricing.input +
-      cachedInput * cachedInputPrice +
+      cachedInput * cachedInputRate(entry, pricing) +
       cacheRead * cacheReadPrice(pricing) +
       cacheWrite.cost +
       audio.input) *
-      inputMultiplier +
-    (textOutput * pricing.output + audio.output) * outputMultiplier;
+      multipliers.input +
+    (textOutput * pricing.output + audio.output) * multipliers.output;
 
   return (tokenCost / 1_000_000 + toolCost) * tierMultiplier;
 }

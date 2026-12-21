@@ -15,6 +15,8 @@ import {
   computeDecisionUsageCost,
   computeTextUsageCost,
   getPricingEntry,
+  hasNonOverlappingPricingPeriods,
+  hasUniquePricingAliases,
   resolvePricingForEntry,
 } from "./pricing.ts";
 
@@ -338,34 +340,9 @@ export const ModelEntrySchema = z
       ),
     { error: "pricingPeriods modality must match entry.pricing.modality" },
   )
-  .refine(
-    (entry) => {
-      const periods = entry.pricingPeriods;
-      if (periods === undefined || periods.length < 2) return true;
-      const intervals = periods
-        .map(
-          (period) =>
-            [
-              period.effectiveFrom === undefined
-                ? Number.NEGATIVE_INFINITY
-                : Date.parse(period.effectiveFrom),
-              period.effectiveUntil === undefined
-                ? Number.POSITIVE_INFINITY
-                : Date.parse(period.effectiveUntil),
-            ] as const,
-        )
-        .toSorted((a, b) => a[0] - b[0]);
-      for (let i = 1; i < intervals.length; i++) {
-        const prev = intervals[i - 1];
-        const curr = intervals[i];
-        if (prev !== undefined && curr !== undefined && curr[0] < prev[1]) {
-          return false;
-        }
-      }
-      return true;
-    },
-    { error: "pricingPeriods intervals must not overlap" },
-  );
+  .refine(hasNonOverlappingPricingPeriods, {
+    error: "pricingPeriods intervals must not overlap",
+  });
 export type ModelEntry = z.infer<typeof ModelEntrySchema>;
 
 export const CatalogSchema = z
@@ -376,16 +353,9 @@ export const CatalogSchema = z
       error: "catalog key must equal entry.id",
     },
   )
-  .refine(
-    (cat) => {
-      const ids = Object.keys(cat);
-      ids.push(
-        ...Object.values(cat).flatMap((entry) => entry.pricingAliases ?? []),
-      );
-      return new Set(ids).size === ids.length;
-    },
-    { error: "pricing aliases must be unique and cannot shadow model IDs" },
-  );
+  .refine(hasUniquePricingAliases, {
+    error: "pricing aliases must be unique and cannot shadow model IDs",
+  });
 export type Catalog = z.infer<typeof CatalogSchema>;
 
 /** The validated catalog, keyed by model id. Throws at import time if `catalog.json` is malformed. */

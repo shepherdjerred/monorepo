@@ -1580,7 +1580,7 @@
     "packages/justin-principal-engineer/src/reconcile.ts": 498,
     "packages/justin-principal-engineer/src/runtime/telemetry.ts": 415,
     "packages/llm-models/scripts/sync-from-upstreams.ts": 427,
-    "packages/llm-models/src/index.ts": 440,
+    "packages/llm-models/src/index.ts": 422,
     "packages/llm-observability/src/codex-trace.ts": 476,
     "packages/llm-observability/src/llm-traces/index.ts": 410,
     "packages/llm-observability/src/trajectory/trajectory-leaf.ts": 500,
