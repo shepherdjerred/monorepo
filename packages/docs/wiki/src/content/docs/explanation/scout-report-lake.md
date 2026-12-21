@@ -14,22 +14,21 @@ prematch, and player-group sources, the Explore chat, the web data explorer —
 through an embedded in-process DuckDB. Nothing on those paths reads S3, and
 nothing treats the lake as durable.
 
-Competition standings are the exception. ScoutQL's rank sources still delegate
-to `calculateLeaderboard`, which pulls raw match JSON straight from S3 for the
-match-counting criteria
-([s3-query.ts](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/storage/s3-query.ts));
-pairing stats read the same way. Competition analysis additionally loads the
-official leaderboard snapshots from S3
-([s3-leaderboard.ts](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/storage/s3-leaderboard.ts))
-and merges them over the lake's rank history — a published standing is a
-record, not something to re-derive. Either way those surfaces inherit S3's
-latency and availability, so when competition analysis is slow or failing, the
-lake is the wrong place to look.
+Competition analysis is the exception. Match-counting competition standings now
+query the lake through DuckDB
+([`leaderboard-match.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/league/competition/leaderboard-match.ts)),
+while competition analysis still loads published official leaderboard snapshots
+from S3
+([`s3-leaderboard.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/storage/s3-leaderboard.ts))
+and merges them over the lake's rank history. A published standing is a record,
+not something to re-derive. Because snapshot reads bypass the lake and inherit
+S3's latency and availability, check S3 first when competition analysis is slow
+or failing.
 
 ```mermaid
 flowchart LR
   accTitle: Scout report lake read and write flow
-  accDescr: Live ingest crons write raw JSON to S3 and stage match and supported timeline rows as best effort. A quiet first-run import snapshots twenty Match-V5 IDs and requires both match writes before checkpointing. A fold compaction every fifteen minutes and a nightly rebuild from already-retained S3 objects both publish immutable Parquet builds behind a CURRENT pointer. Readers union the published Parquet with the staging files, so DuckDB queries see evidence seconds after ingest. Competition standings bypass the lake and read raw match JSON and leaderboard snapshots from S3 directly.
+  accDescr: Live ingest crons write raw JSON to S3 and stage match and supported timeline rows as best effort. A quiet first-run import snapshots twenty Match-V5 IDs and requires both match writes before checkpointing. A fold compaction every fifteen minutes and a nightly rebuild from already-retained S3 objects both publish immutable Parquet builds behind a CURRENT pointer. Readers union the published Parquet with the staging files, so DuckDB queries see evidence seconds after ingest. Competition analysis bypasses the lake to load published leaderboard snapshots from S3 directly.
 
   I[Ingest crons] -->|must succeed| S3[(S3 durable objects)]
   I -->|best effort| ST[NDJSON staging]
@@ -44,7 +43,7 @@ flowchart LR
   B --> C[CURRENT pointer]
   C --> D[DuckDB query]
   ST --> D
-  S3 -.->|direct read| CS[Competition standings]
+  S3 -.->|leaderboard snapshots| CS[Competition analysis]
 ```
 
 ## The record and the cache
