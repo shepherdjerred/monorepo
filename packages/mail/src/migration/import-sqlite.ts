@@ -63,20 +63,15 @@ export async function importMailSqliteIntoPostgres(options: {
         postgres,
         prisma,
       });
-      if (!report.ok) {
-        return { status: "failed", report };
-      }
-      if (!options.cutover) {
-        return { status: "verified", report };
-      }
-      await writeMailCutoverMarker(
-        prisma,
-        JSON.stringify({
-          completedAt: (options.now ?? (() => new Date()))().toISOString(),
-          rows: counts,
-          rawMimeSha256: report.rawMime.postgresSha256,
-        }),
-      );
+      if (!report.ok) return { status: "failed", report };
+      if (!options.cutover) return { status: "verified", report };
+      const timestamp = (options.now?.() ?? new Date()).toISOString();
+      const markerPayload = JSON.stringify({
+        completedAt: timestamp,
+        rows: counts,
+        rawMimeSha256: report.rawMime.postgresSha256,
+      });
+      await writeMailCutoverMarker(prisma, markerPayload);
       return { status: "cut-over", report };
     } finally {
       await snapshot.release();
@@ -86,31 +81,31 @@ export async function importMailSqliteIntoPostgres(options: {
   }
 }
 
-async function main(): Promise<void> {
-  const { values } = parseArgs({
+function readCliConfig(): {
+  readonly from: string;
+  readonly databaseUrl: string;
+  readonly cutover: boolean;
+} {
+  const parsed = parseArgs({
+    strict: true,
     options: {
       from: { type: "string" },
       cutover: { type: "boolean", default: false },
     },
-    strict: true,
   });
-  const databaseUrl = Bun.env["DATABASE_URL"] ?? "";
-  if (databaseUrl === "" || values.from === undefined) {
+  const databaseUrl = Bun.env["DATABASE_URL"]?.trim() ?? "";
+  const from = parsed.values.from?.trim() ?? "";
+  if (databaseUrl.length === 0 || from.length === 0) {
     throw new Error(
       "Usage: DATABASE_URL=... bun src/migration/import-sqlite.ts --from <mail.sqlite> [--cutover]",
     );
   }
-  const outcome = await importMailSqliteIntoPostgres({
-    from: values.from,
-    databaseUrl,
-    cutover: values.cutover,
-  });
-  process.stdout.write(`${JSON.stringify(outcome, null, 2)}\n`);
-  if (outcome.status === "failed" || outcome.status === "refused") {
-    process.exitCode = 1;
-  }
+  return { from, databaseUrl, cutover: parsed.values.cutover };
 }
 
 if (import.meta.main) {
-  await main();
+  const result = await importMailSqliteIntoPostgres(readCliConfig());
+  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  const isFailure = result.status === "failed" || result.status === "refused";
+  if (isFailure) process.exitCode = 1;
 }
