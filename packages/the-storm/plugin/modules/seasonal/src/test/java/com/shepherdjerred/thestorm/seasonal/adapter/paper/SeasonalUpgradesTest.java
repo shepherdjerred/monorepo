@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.CurrencyId;
@@ -16,6 +17,7 @@ import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.seasonal.adapter.db.JooqSeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.app.ConfiguredCalendar;
 import com.shepherdjerred.thestorm.seasonal.config.SeasonalYaml;
+import com.shepherdjerred.thestorm.seasonal.domain.WorldOverlaySpec;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -217,6 +219,37 @@ final class SeasonalUpgradesTest {
             org.bukkit.block.BlockFace.SELF,
             EquipmentSlot.HAND));
     assertThat(messages(player)).anyMatch(line -> line.contains("Wait "));
+  }
+
+  @Test
+  void disabledWorldOverlayStaysPausedAndLeavesChunksUntouchedDuringActiveWindow() {
+    var config = SeasonalYaml.load(SHIPPED);
+    var runtime = runtimeAt(config, "2026-12-24T18:00:00Z");
+    var world = server.getWorld("world");
+    assertThat(world).isNotNull();
+    var block = world.getBlockAt(10, 65, 10);
+    block.setType(org.bukkit.Material.AIR);
+
+    var spec =
+        new WorldOverlaySpec(
+            "spawn-winter-snow",
+            "world",
+            false,
+            "12-21",
+            "01-24",
+            true,
+            new WorldOverlaySpec.Box(-20, 50, -20, 20, 80, 20),
+            List.of(),
+            List.of("minecraft:air", "minecraft:snow_block"),
+            List.of(new WorldOverlaySpec.BlockDelta(10, 65, 10, 0, 1)),
+            List.of(),
+            List.of());
+    var overlay = SeasonalWorldOverlay.create(runtime, new ChunkTickets(plugin), List.of(spec));
+
+    overlay.reconcileLoaded();
+    main.drain();
+    assertThat(block.getType()).isEqualTo(org.bukkit.Material.AIR);
+    assertThat(overlay.reconcileCommand()).isEqualTo("SEASONAL_WORLD PAUSED");
   }
 
   private SeasonalRuntime runtimeAt(

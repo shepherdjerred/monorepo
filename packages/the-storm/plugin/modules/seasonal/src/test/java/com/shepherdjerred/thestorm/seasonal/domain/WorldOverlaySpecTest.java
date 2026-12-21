@@ -39,12 +39,14 @@ final class WorldOverlaySpecTest {
             .findFirst()
             .orElseThrow();
 
+    assertThat(snow.enabled()).isFalse();
     assertThat(snow.firstDay()).isEqualTo("12-21");
     assertThat(snow.lastDay()).isEqualTo("01-24");
     assertThat(snow.thawNaturalSnow()).isTrue();
     assertThat(snow.blocks()).isNotEmpty();
     assertThat(snow.biomes()).isNotEmpty();
 
+    assertThat(festive.enabled()).isFalse();
     assertThat(festive.firstDay()).isEqualTo("12-21");
     assertThat(festive.lastDay()).isEqualTo("01-04");
     assertThat(festive.thawNaturalSnow()).isFalse();
@@ -90,6 +92,7 @@ final class WorldOverlaySpecTest {
         new WorldOverlaySpec(
             "spawn-winter-snow",
             "world",
+            true,
             "12-21",
             "01-24",
             true,
@@ -107,11 +110,12 @@ final class WorldOverlaySpecTest {
   }
 
   @Test
-  void rejectsBlockOrBiomeInsideExclusionPrism() {
+  void rejectsBlockOrBiomeCellOverlappingExclusionPrism() {
     assertThatThrownBy(() ->
             new WorldOverlaySpec(
                 "spawn-winter-snow",
                 "world",
+                true,
                 "12-21",
                 "01-24",
                 true,
@@ -128,6 +132,7 @@ final class WorldOverlaySpecTest {
             new WorldOverlaySpec(
                 "spawn-winter-snow",
                 "world",
+                true,
                 "12-21",
                 "01-24",
                 true,
@@ -137,6 +142,25 @@ final class WorldOverlaySpecTest {
                 List.of(),
                 List.of("minecraft:plains", "minecraft:snowy_taiga"),
                 List.of(new WorldOverlaySpec.BiomeColumn(0, 0, 60, 80, 0, 1))))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("winter-vigil-fountain");
+
+    // 4x4x4 biome cell containing (-5, -8) spans x=-8..-5, z=-8..-5 and overlaps fountain x=-6..6,
+    // z=-6..6.
+    assertThatThrownBy(() ->
+            new WorldOverlaySpec(
+                "spawn-winter-snow",
+                "world",
+                true,
+                "12-21",
+                "01-24",
+                true,
+                BOUNDS,
+                List.of(FOUNTAIN),
+                List.of(),
+                List.of(),
+                List.of("minecraft:plains", "minecraft:snowy_taiga"),
+                List.of(new WorldOverlaySpec.BiomeColumn(-5, -8, 60, 80, 0, 1))))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("winter-vigil-fountain");
   }

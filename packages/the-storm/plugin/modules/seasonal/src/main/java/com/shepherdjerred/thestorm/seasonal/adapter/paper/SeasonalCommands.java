@@ -91,6 +91,9 @@ final class SeasonalCommands {
                 Commands.literal("reconcile-fountain")
                     .requires(source -> console(source.getSender()))
                     .executes(ctx -> {
+                      if (runtime.live().live()) {
+                        hooks.refresh().run();
+                      }
                       ctx.getSource().getSender().sendMessage(hooks.reconcileFountain().get());
                       return Command.SINGLE_SUCCESS;
                     }))
@@ -98,6 +101,9 @@ final class SeasonalCommands {
                 Commands.literal("reconcile-world")
                     .requires(source -> console(source.getSender()))
                     .executes(ctx -> {
+                      if (runtime.live().live()) {
+                        hooks.refresh().run();
+                      }
                       ctx.getSource().getSender().sendMessage(hooks.reconcileWorld().get());
                       return Command.SINGLE_SUCCESS;
                     }))

@@ -12,6 +12,7 @@ import java.util.Objects;
 public record WorldOverlaySpec(
     String id,
     String world,
+    boolean enabled,
     String firstDay,
     String lastDay,
     boolean thawNaturalSnow,
@@ -119,7 +120,18 @@ public record WorldOverlaySpec(
     }
 
     public boolean intersectsColumn(int x, int z, int colMinY, int colMaxY) {
-      return containsHorizontal(x, z) && colMaxY >= minY && colMinY <= maxY;
+      int cellMinX = Math.floorDiv(x, 4) * 4;
+      int cellMaxX = cellMinX + 3;
+      int cellMinZ = Math.floorDiv(z, 4) * 4;
+      int cellMaxZ = cellMinZ + 3;
+      int cellMinY = Math.floorDiv(colMinY, 4) * 4;
+      int cellMaxY = Math.floorDiv(colMaxY, 4) * 4 + 3;
+      return cellMaxX >= minX
+          && cellMinX <= maxX
+          && cellMaxZ >= minZ
+          && cellMinZ <= maxZ
+          && cellMaxY >= minY
+          && cellMinY <= maxY;
     }
   }
 

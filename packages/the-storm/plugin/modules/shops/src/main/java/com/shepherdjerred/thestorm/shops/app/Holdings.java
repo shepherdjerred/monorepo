@@ -1,6 +1,8 @@
 package com.shepherdjerred.thestorm.shops.app;
 
 import com.shepherdjerred.thestorm.shops.domain.trade.Stockpile;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * One side's supply of a shop's item: a player's inventory, a shop container, or the server's
@@ -45,4 +47,15 @@ public interface Holdings {
 
   /** Gives back items taken earlier: whatever does not fit is dropped where the holder stands. */
   void addOrDrop(int quantity);
+
+  /**
+   * Asynchronous delivery hook for digital special offers (crystals, titles). Returning a non-empty
+   * error message or failing the future causes {@link TradeEngine} to refund the customer instead
+   * of completing the purchase. Synchronous inventory holdings inherit the default which calls
+   * {@link #add(int)}.
+   */
+  default CompletableFuture<Optional<String>> addAsync(int quantity) {
+    add(quantity);
+    return CompletableFuture.completedFuture(Optional.empty());
+  }
 }

@@ -4,7 +4,6 @@ import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
-import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
@@ -29,8 +28,6 @@ import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.titles.app.TitleGrants;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
-import java.time.Duration;
-import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -44,7 +41,6 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Wires the seasonal activities into Paper. Nothing runs on a timer: displays, boss bars, contest
@@ -64,8 +60,6 @@ public final class SeasonalPaper implements Listener {
     }
   }
 
-  private static final Duration DATE_CHECK_INTERVAL = Duration.ofSeconds(60);
-
   private final SeasonalRuntime runtime;
   private final Deliveries deliveries;
   private final GoalBars bars;
@@ -80,8 +74,6 @@ public final class SeasonalPaper implements Listener {
   private final SeasonalStatsRead statsRead;
   private final Optional<QuestCompletions.Subscription> quests;
   private final Optional<SeasonalPresencePublisher> presence;
-  private LocalDate lastDate;
-  private @Nullable Cancellable dateWatcher;
 
   private SeasonalPaper(
       SeasonalRuntime runtime,
@@ -112,7 +104,6 @@ public final class SeasonalPaper implements Listener {
     this.statsRead = statsRead;
     this.quests = quests;
     this.presence = presence;
-    this.lastDate = runtime.today();
   }
 
   /**
@@ -261,7 +252,6 @@ public final class SeasonalPaper implements Listener {
     live.refresh();
     fountain.reconcile();
     worldOverlays.reconcileLoaded();
-    paper.startDateWatcher();
     return paper;
   }
 
@@ -277,10 +267,6 @@ public final class SeasonalPaper implements Listener {
 
   /** Flushes progress and ephemeral displays. The seasonal fountain state persists across stops. */
   public void stop() {
-    if (dateWatcher != null) {
-      dateWatcher.cancel();
-      dateWatcher = null;
-    }
     fountain.stop();
     worldOverlays.stop();
     quests.ifPresent(QuestCompletions.Subscription::close);
@@ -290,26 +276,6 @@ public final class SeasonalPaper implements Listener {
     hunts.clear();
     bars.clear();
     metrics.clear();
-  }
-
-  private void startDateWatcher() {
-    dateWatcher =
-        runtime
-            .scheduler()
-            .repeatOnMainThread(
-                DATE_CHECK_INTERVAL,
-                DATE_CHECK_INTERVAL,
-                () -> {
-                  var today = runtime.today();
-                  if (!today.equals(lastDate)) {
-                    lastDate = today;
-                    fountain.reconcile();
-                    worldOverlays.reconcileLoaded();
-                    if (runtime.live().live()) {
-                      catchUp();
-                    }
-                  }
-                });
   }
 
   @EventHandler

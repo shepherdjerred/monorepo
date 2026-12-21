@@ -145,6 +145,10 @@ final class SeasonalWorldOverlay implements Listener {
     return biome;
   }
 
+  private static boolean wantApplied(LoadedOverlay overlay, boolean live, java.time.LocalDate day) {
+    return live && overlay.spec().enabled() && overlay.spec().activeOn(day);
+  }
+
   /** Reconciles all currently loaded chunks for every overlay. */
   void reconcileLoaded() {
     if (stopped || overlays.isEmpty()) {
@@ -153,11 +157,10 @@ final class SeasonalWorldOverlay implements Listener {
     var today = runtime.today();
     var live = runtime.live().resolved() && runtime.live().live();
     for (var overlay : overlays) {
-      var wantApplied = live && overlay.spec().activeOn(today);
+      var want = wantApplied(overlay, live, today);
       for (var chunkKey : overlay.chunks().keySet()) {
         if (overlay.world().isChunkLoaded(chunkKey.x(), chunkKey.z())) {
-          enqueueIfNeeded(
-              overlay, overlay.world().getChunkAt(chunkKey.x(), chunkKey.z()), wantApplied);
+          enqueueIfNeeded(overlay, overlay.world().getChunkAt(chunkKey.x(), chunkKey.z()), want);
         }
       }
     }
@@ -173,14 +176,15 @@ final class SeasonalWorldOverlay implements Listener {
     if (stopped || overlays.isEmpty()) {
       return "SEASONAL_WORLD UNCHANGED";
     }
-    if (!runtime.live().resolved()) {
+    if (!runtime.live().resolved()
+        || !runtime.live().live()
+        || overlays.stream().noneMatch(overlay -> overlay.spec().enabled())) {
       return "SEASONAL_WORLD PAUSED";
     }
     var today = runtime.today();
-    var live = runtime.live().live();
     var tally = new ReconcileTally();
     for (var overlay : overlays) {
-      reconcileOverlay(overlay, live && overlay.spec().activeOn(today), tally);
+      reconcileOverlay(overlay, wantApplied(overlay, true, today), tally);
     }
     ensurePump();
     return formatStatus(tally);
@@ -253,7 +257,7 @@ final class SeasonalWorldOverlay implements Listener {
     for (var overlay : overlays) {
       if (overlay.world().getName().equals(worldName)
           && overlay.chunks().containsKey(key)
-          && enqueueIfNeeded(overlay, chunk, live && overlay.spec().activeOn(today))) {
+          && enqueueIfNeeded(overlay, chunk, wantApplied(overlay, live, today))) {
         ensurePump();
       }
     }

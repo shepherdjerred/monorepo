@@ -7,10 +7,12 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
+import org.bukkit.Location;
+import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Registry for non-vanilla catalog offers keyed as {@code storm:<kind>[:<id>]} (for example Storm
@@ -102,37 +104,54 @@ public final class ShopSpecialOffers {
 
   /**
    * Creates buy-only inventory holdings for a custom non-vanilla item offer (shards, scrolls,
-   * keepsakes) without exposing {@link Stockpile} outside the {@code shops} module.
+   * keepsakes) without exposing {@link Stockpile} outside the {@code shops} module. Resolves the
+   * online player by UUID on every call so a customer who disconnects mid-trade has no room and is
+   * refunded cleanly.
    */
   public static Holdings itemHoldings(
       Player player, ItemStack template, IntFunction<ItemStack> stackFactory) {
-    return new ItemGrantHoldings(player, template, stackFactory);
+    var loc = player.getLocation();
+    var customer =
+        new CustomerRef(player.getServer(), player.getUniqueId(), loc == null ? null : loc.clone());
+    return new ItemGrantHoldings(customer, template, stackFactory);
   }
 
   /**
    * Creates buy-only holdings for purely digital grants (titles, crystal transfers) that need no
-   * inventory space.
+   * inventory space and participate asynchronously in {@link TradeEngine} settlement.
    */
-  public static Holdings digitalHoldings(IntConsumer onGrant) {
-    return new DigitalGrantHoldings(onGrant);
+  public static Holdings digitalHoldings(
+      IntFunction<CompletableFuture<Optional<String>>> onGrantAsync) {
+    return new DigitalGrantHoldings(onGrantAsync);
+  }
+
+  private record CustomerRef(Server server, UUID playerId, @Nullable Location tradingAt) {
+    Optional<Player> onlinePlayer() {
+      var live = server.getPlayer(playerId);
+      return live != null && live.isOnline() ? Optional.of(live) : Optional.empty();
+    }
   }
 
   private static final class ItemGrantHoldings implements Holdings {
-    private final Player player;
+    private final CustomerRef customer;
     private final ItemStack template;
     private final IntFunction<ItemStack> factory;
 
-    ItemGrantHoldings(Player player, ItemStack template, IntFunction<ItemStack> factory) {
-      this.player = player;
+    ItemGrantHoldings(CustomerRef customer, ItemStack template, IntFunction<ItemStack> factory) {
+      this.customer = customer;
       this.template = template;
       this.factory = factory;
     }
 
     @Override
     public Stockpile stockpile() {
+      var live = customer.onlinePlayer();
+      if (live.isEmpty()) {
+        return new Stockpile(0, 0);
+      }
       var maxStack = template.getMaxStackSize();
       int space = 0;
-      var contents = player.getInventory().getStorageContents();
+      var contents = live.orElseThrow().getInventory().getStorageContents();
       if (contents != null) {
         for (var slot : contents) {
           if (slot == null || slot.isEmpty()) {
@@ -164,15 +183,26 @@ public final class ShopSpecialOffers {
     }
 
     private void deliver(int quantity, boolean dropOverflow) {
+      var live = customer.onlinePlayer();
+      var tradingAt = customer.tradingAt();
       var maxStack = template.getMaxStackSize();
       int remaining = quantity;
       while (remaining > 0) {
         int batch = Math.min(remaining, maxStack);
-        var overflow = player.getInventory().addItem(factory.apply(batch));
-        if (dropOverflow) {
-          overflow
-              .values()
-              .forEach(item -> player.getWorld().dropItemNaturally(player.getEyeLocation(), item));
+        var stack = factory.apply(batch);
+        if (live.isPresent()) {
+          var player = live.orElseThrow();
+          var overflow = player.getInventory().addItem(stack);
+          if (dropOverflow) {
+            overflow
+                .values()
+                .forEach(
+                    item -> player.getWorld().dropItemNaturally(player.getEyeLocation(), item));
+          }
+        } else if (dropOverflow && tradingAt != null && tradingAt.getWorld() != null) {
+          tradingAt.getWorld().dropItemNaturally(tradingAt, stack);
+        } else {
+          throw new IllegalStateException("customer disconnected before special item delivery");
         }
         remaining -= batch;
       }
@@ -180,10 +210,10 @@ public final class ShopSpecialOffers {
   }
 
   private static final class DigitalGrantHoldings implements Holdings {
-    private final IntConsumer onGrant;
+    private final IntFunction<CompletableFuture<Optional<String>>> onGrantAsync;
 
-    DigitalGrantHoldings(IntConsumer onGrant) {
-      this.onGrant = onGrant;
+    DigitalGrantHoldings(IntFunction<CompletableFuture<Optional<String>>> onGrantAsync) {
+      this.onGrantAsync = onGrantAsync;
     }
 
     @Override
@@ -198,12 +228,17 @@ public final class ShopSpecialOffers {
 
     @Override
     public void add(int quantity) {
-      onGrant.accept(quantity);
+      throw new UnsupportedOperationException("digital grants must be awaited via addAsync");
     }
 
     @Override
     public void addOrDrop(int quantity) {
-      onGrant.accept(quantity);
+      throw new UnsupportedOperationException("digital grants must be awaited via addAsync");
+    }
+
+    @Override
+    public CompletableFuture<Optional<String>> addAsync(int quantity) {
+      return onGrantAsync.apply(quantity);
     }
   }
 }

@@ -1,8 +1,11 @@
 package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
+import com.shepherdjerred.thestorm.economy.app.EconomyError;
 import com.shepherdjerred.thestorm.economy.app.Money;
+import com.shepherdjerred.thestorm.economy.app.Receipt;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.quests.app.QuestHooks;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonalCopy;
@@ -140,24 +143,29 @@ final class SeasonalShopOffers {
       @Override
       public Holdings customerHoldings(Player player) {
         var playerId = player.getUniqueId();
-        return ShopSpecialOffers.digitalHoldings(quantity -> {
-          var _ =
-              wallets
-                  .transfer(
-                      new AccountId.Server(),
-                      new AccountId.Player(playerId),
-                      Money.crystals(quantity),
-                      "seasonal shop crystal exchange")
-                  .whenComplete((result, failure) -> {
-                    if (failure != null) {
-                      logger.error(
-                          "Failed to grant {} crystals from seasonal shop to {}",
-                          quantity,
-                          playerId,
-                          failure);
-                    }
-                  });
-        });
+        return ShopSpecialOffers.digitalHoldings(quantity ->
+            wallets
+                .transfer(
+                    new AccountId.Server(),
+                    new AccountId.Player(playerId),
+                    Money.crystals(quantity),
+                    "seasonal shop crystal exchange")
+                .handle((result, failure) -> {
+                  if (failure != null) {
+                    logger.error(
+                        "Failed to grant {} crystals from seasonal shop to {}",
+                        quantity,
+                        playerId,
+                        failure);
+                    return Optional.of("Could not deliver Crystals; your payment was refunded.");
+                  }
+                  if (result instanceof Result.Err<Receipt, EconomyError>(var error)) {
+                    logger.error(
+                        "Crystal exchange refused for {} ({}): {}", playerId, quantity, error);
+                    return Optional.of("Could not deliver Crystals; your payment was refunded.");
+                  }
+                  return Optional.empty();
+                }));
       }
     };
   }
@@ -198,20 +206,24 @@ final class SeasonalShopOffers {
           @Override
           public Holdings customerHoldings(Player player) {
             var playerId = player.getUniqueId();
-            return ShopSpecialOffers.digitalHoldings(ignored -> {
-              var _ =
-                  titles
-                      .grant(playerId, titleId, "seasonal shop")
-                      .whenComplete((granted, failure) -> {
-                        if (failure != null) {
-                          logger.error(
-                              "Failed to grant seasonal shop title {} to {}",
-                              titleId,
-                              playerId,
-                              failure);
-                        }
-                      });
-            });
+            return ShopSpecialOffers.digitalHoldings(ignored ->
+                titles
+                    .grant(playerId, titleId, "seasonal shop")
+                    .handle((granted, failure) -> {
+                      if (failure != null) {
+                        logger.error(
+                            "Failed to grant seasonal shop title {} to {}",
+                            titleId,
+                            playerId,
+                            failure);
+                        return Optional.of(
+                            "Could not grant title " + pretty + "; your payment was refunded.");
+                      }
+                      if (!Boolean.TRUE.equals(granted)) {
+                        return Optional.of(SeasonalCopy.offerAlreadyOwnedTitle(pretty));
+                      }
+                      return Optional.empty();
+                    }));
           }
         });
   }
