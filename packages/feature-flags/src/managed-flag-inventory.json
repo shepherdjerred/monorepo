@@ -1035,16 +1035,7 @@
       "default": false,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "reason": "Routing waits for liskov's RAM workspace pool to pass its live canary after #5495-#5500 roll out; merging the routing change must not route workspaces before then.",
-          "issue": "AI-1474",
-          "enableWhen": "The ci-ram-pool pod runs with zfspv-pool-ram ONLINE, the RAM golden is seeded, the pr-ram and main-ram agents are Ready and connected, and the liskov README routing canary passes, including the velero.io/backup readback.",
-          "reviewBy": "2026-12-24"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "woodpecker-small-check-grouping-enabled",
@@ -4400,7 +4391,7 @@
         {
           "key": "woodpecker-ram-workspace-enabled",
           "type": "boolean",
-          "default": false,
+          "default": true,
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []
