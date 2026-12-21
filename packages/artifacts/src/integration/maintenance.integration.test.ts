@@ -364,6 +364,28 @@ describe("cleanup of blobs and events", () => {
     expect(metrics).toContain("artifacts_oldest_unhandled_seconds");
   });
 
+  it("excludes archived boards from undelivered comment gauges", async () => {
+    const seeded = await publish(agent, page("archived-gauge"), {
+      board: "archived-gauge",
+    });
+    await human.mutate("threads.create", {
+      board: "archived-gauge",
+      artifactId: seeded.committed.artifactId,
+      versionId: seeded.committed.versionId,
+      anchor: { type: "general" },
+      body: "Comment before archiving",
+    });
+    const before = await runtime.services.maintenance.gauges();
+    expect(before.undeliveredComments).toBeGreaterThanOrEqual(1);
+
+    await human.mutate("boards.archive", {
+      slug: "archived-gauge",
+      archived: true,
+    });
+    const after = await runtime.services.maintenance.gauges();
+    expect(after.undeliveredComments).toBe(before.undeliveredComments - 1);
+  });
+
   it("reports paused and changes nothing while the flag is off", async () => {
     const paused = await createTestRuntime({
       db: database.db,

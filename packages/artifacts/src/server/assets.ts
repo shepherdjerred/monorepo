@@ -157,15 +157,84 @@ export function mermaidViewerHtml(options: {
 <script src="${escapeAttribute(options.bridgeSrc)}"></script>
 <title>Diagram</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { margin: 0; padding: 24px; font: 14px system-ui, sans-serif; }
-  #diagram { width: 100%; }
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --surface: #f8f8f4;
+    --ink: #1a1b18;
+    --muted: #5a5c53;
+    --line: #dfe0d7;
+    --accent: #176b4d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #191a18;
+      --surface: #1e201d;
+      --ink: #ecede8;
+      --muted: #a2a49a;
+      --line: #2a2c28;
+      --accent: #4cc393;
+    }
+  }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    padding: 24px;
+    box-sizing: border-box;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px system-ui, sans-serif;
+    overflow: hidden;
+  }
+  #diagram {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    cursor: grab;
+    touch-action: none;
+  }
+  #diagram:active { cursor: grabbing; }
   #diagram svg { display: block; height: auto; margin: 0 auto; }
-  .error { color: #b3261e; white-space: pre-wrap; }
+  .error { color: #b72d26; white-space: pre-wrap; display: block; overflow: auto; }
+  #zoom-controls {
+    position: fixed;
+    right: 14px;
+    bottom: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  #zoom-controls[hidden] { display: none; }
+  #zoom-controls button {
+    min-width: 26px;
+    height: 26px;
+    padding: 0 7px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 500 12px system-ui, sans-serif;
+    cursor: pointer;
+  }
+  #zoom-controls button:hover { border-color: var(--accent); color: var(--accent); }
+  #zoom-readout { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body data-source="${escapeAttribute(source)}">
 <div id="diagram">Rendering...</div>
+<div id="zoom-controls" role="group" aria-label="Diagram zoom" hidden>
+  <button type="button" id="zoom-out" aria-label="Zoom out">&minus;</button>
+  <span id="zoom-readout">100%</span>
+  <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+  <button type="button" id="zoom-fit">Fit</button>
+</div>
 <script type="module" src="${escapeAttribute(options.viewerScript)}"></script>
 </body>
 </html>

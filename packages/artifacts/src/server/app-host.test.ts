@@ -276,7 +276,7 @@ describe("app host: agent guide", () => {
   it("renders the limits and CDNs from the same constants as the config and CSP", async () => {
     const index = await jsonOf(get("/agent/index.json", { headers }));
     expect(index).toEqual({
-      guideVersion: 2,
+      guideVersion: 3,
       files: [
         "/agent/SKILL.md",
         "/agent/reference/publishing.md",

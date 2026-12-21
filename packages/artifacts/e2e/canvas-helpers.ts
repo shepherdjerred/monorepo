@@ -55,7 +55,7 @@ export async function wheel(
 }
 
 export async function openBoard(page: Page, slug: string): Promise<void> {
-  await page.goto(`/b/${slug}`);
+  await page.goto(`/b/${slug}?view=canvas`);
   await expect(page.getByTestId("canvas-viewport")).toBeVisible();
   await expect(page.getByTestId("canvas-frame").first()).toBeVisible();
   // The first view fits every frame.
@@ -81,7 +81,7 @@ export async function openBoardAtFixedCamera(
     },
     [`artifacts.canvas.camera.v1:${slug}`, JSON.stringify(FIXED_CAMERA)],
   );
-  await page.goto(`/b/${slug}`);
+  await page.goto(`/b/${slug}?view=canvas`);
   await expect(page.getByTestId(ready).first()).toBeVisible();
   await page.waitForTimeout(500);
 }

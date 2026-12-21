@@ -33,6 +33,9 @@
     "@prisma/client": "catalog:",
     "@prisma/client-runtime-utils": "7.10.1",
     "@sentry/bun": "^11.18.0",
+    "@shikijs/core": "4.6.0",
+    "@shikijs/engine-javascript": "4.6.0",
+    "@shikijs/langs": "4.6.0",
     "@shepherdjerred/agent-identity": "workspace:*",
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
@@ -48,6 +51,7 @@
     "@trpc/server": "catalog:",
     "asciinema-player": "^3.15.1",
     "hono": "catalog:",
+    "katex": "0.16.47",
     "lucide-react": "catalog:",
     "mermaid": "12.3.0",
     "pdfjs-dist": "^6.4.299",
@@ -56,7 +60,10 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-markdown": "catalog:",
+    "rehype-katex": "7.0.1",
+    "remark-directive": "4.0.0",
     "remark-gfm": "catalog:",
+    "remark-math": "6.0.0",
     "zod": "catalog:"
   },
   "devDependencies": {

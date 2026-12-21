@@ -91,6 +91,7 @@ export function appPolicy(contentOrigin: string): string {
     "default-src 'self'",
     `script-src 'self' 'wasm-unsafe-eval' ${THEME_BOOTSTRAP_SCRIPT_HASH}`,
     "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
     `img-src 'self' data: blob: ${contentOrigin}`,
     `media-src ${contentOrigin} blob:`,
     `connect-src 'self' ${contentOrigin} https://hub.tailnet-1a49.ts.net https://logging.sjer.red`,

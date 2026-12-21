@@ -276,12 +276,24 @@ function placeFrame(
   if (!store.artifacts.has(op.artifactId))
     throw notFound(`artifact ${op.artifactId}`);
   if (op.artifactId in index.frames) return;
+  const existingCount = Object.keys(index.frames).length;
+  const hasNotes = Object.keys(index.notes).length > 0;
   index.frames[op.artifactId] = {
     ...framePosition(index, op.rightOf),
     w: op.w,
     h: op.h,
   };
   index.order.push(op.artifactId);
+  if (
+    existingCount === 0 &&
+    !hasNotes &&
+    index.launch.view === "canvas" &&
+    index.launch.artifactId === undefined
+  ) {
+    index.launch = { view: "focused", artifactId: op.artifactId };
+  } else if (existingCount >= 1 && index.launch.view === "focused") {
+    index.launch = { view: "canvas" };
+  }
 }
 
 function moveFrames(

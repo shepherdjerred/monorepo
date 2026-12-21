@@ -272,6 +272,7 @@ export function createMaintenance(deps: Deps) {
         db.$queryRaw<{ n: number }[]>`
           SELECT COUNT(*)::int AS "n" FROM "Comment" c
           JOIN "Thread" t ON t."id" = c."threadId" AND t."state" = 'open'
+          JOIN "Board" b ON b."id" = t."boardId" AND b."archivedAt" IS NULL AND b."expiredAt" IS NULL
           JOIN "Actor" a ON a."id" = c."authorId" AND a."kind" = 'human'
           LEFT JOIN "Delivery" d ON d."commentId" = c."id"
           WHERE d."commentId" IS NULL
@@ -280,6 +281,7 @@ export function createMaintenance(deps: Deps) {
           SELECT EXTRACT(EPOCH FROM (${deps.now()} - MIN(c."createdAt")))::float AS "seconds"
           FROM "Comment" c
           JOIN "Thread" t ON t."id" = c."threadId" AND t."state" = 'open'
+          JOIN "Board" b ON b."id" = t."boardId" AND b."archivedAt" IS NULL AND b."expiredAt" IS NULL
           JOIN "Actor" a ON a."id" = c."authorId" AND a."kind" = 'human'
           LEFT JOIN "Delivery" d ON d."commentId" = c."id"
           WHERE d."commentId" IS NULL OR d."handledAt" IS NULL`,

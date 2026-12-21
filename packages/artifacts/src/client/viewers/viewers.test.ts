@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { frameScale, presetSize, FRAME_SANDBOX } from "./frame-viewer.tsx";
 import { zoomAt } from "./image-viewer.tsx";
-import { resolveReference } from "./markdown-viewer.tsx";
+import { resolveReference } from "./markdown-components.tsx";
 
 describe("frame presets", () => {
   const container = { width: 900, height: 700 };

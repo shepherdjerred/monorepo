@@ -24,7 +24,7 @@ export const PRESET_OPTIONS: readonly { value: PresetId; label: string }[] = [
 ];
 
 export function defaultPreset(viewport: VersionSummary["viewport"]): PresetId {
-  if (viewport === null) return "desktop";
+  if (viewport === null) return "responsive";
   if (viewport.width >= 1200) return "desktop";
   return viewport.width >= 700 ? "tablet" : "mobile";
 }

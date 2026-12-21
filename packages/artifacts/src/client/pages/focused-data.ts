@@ -43,9 +43,13 @@ export function useFocusedData(artifactId: string, requestedVersion: number) {
     [versions.data],
   );
   const currentId = artifact.data?.currentVersion?.id;
+  const requested = Number.isNaN(requestedVersion)
+    ? undefined
+    : sorted.find((candidate) => candidate.number === requestedVersion);
   const shown: VersionSummary | undefined =
-    sorted.find((candidate) => candidate.number === requestedVersion) ??
+    requested ??
     sorted.find((candidate) => candidate.id === currentId) ??
+    artifact.data?.currentVersion ??
     sorted[0];
   const isCurrent =
     shown !== undefined && shown.id === artifact.data?.current?.id;

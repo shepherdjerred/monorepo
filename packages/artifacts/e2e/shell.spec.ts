@@ -131,7 +131,7 @@ test.describe("floating comments panel", () => {
         body: "Pin on frame A",
       });
       await setCollapsed(page, "board", true);
-      await page.goto("/b/pinboard");
+      await page.goto("/b/pinboard?view=canvas");
       await expect(page.getByTestId("pin")).toHaveCount(1);
       await page.getByTestId("pin").click();
       const panel = page.getByTestId("comments-panel");

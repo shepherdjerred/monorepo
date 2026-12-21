@@ -2,28 +2,27 @@ import { Banner, State } from "@shepherdjerred/console-ui";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { XIcon } from "lucide-react";
-import { createElement, useEffect, useMemo, useRef, useState } from "react";
-import ReactMarkdown, {
-  type Components,
-  type ExtraProps,
-} from "react-markdown";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import rehypeKatex from "rehype-katex";
+import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 import { changedLineRanges, type LineRange } from "#client/lib/doc-diff.ts";
+import { DiagramLightbox, type LightboxContent } from "./diagram-lightbox.tsx";
 import {
-  contains,
-  contentAnchor,
-  contentAnchorToClient,
-} from "#client/lib/geometry.ts";
-import { MermaidBlock } from "./mermaid-block.tsx";
+  DocumentOutlineRail,
+  MARKDOWN_COMPONENTS,
+  MarkdownRenderContext,
+  slugifyHeading,
+  type MarkdownRenderContextValue,
+  type TocEntry,
+} from "./markdown-components.tsx";
 import { fetchMarkdownDocument } from "./markdown-diff-rows.ts";
-import {
-  contentFileUrl,
-  type AnchorAdapter,
-  type ViewerProps,
-} from "./types.ts";
-import { useAdapterRegistration } from "./use-adapter-registration.ts";
+import { remarkAdmonitions } from "./remark-admonitions.ts";
+import { contentFileUrl, type ViewerProps } from "./types.ts";
+import { useDocAnchorAdapter } from "./use-adapter-registration.ts";
 
-const PROTOCOL = /^[a-z][a-z0-9+.-]*:|^\/\//iu;
 const FLASH_DURATION_MS = 2600;
 const TOAST_DURATION_MS = 8000;
 
@@ -46,196 +45,18 @@ type ToastState = {
   readonly offScreen: boolean;
 };
 
-type HastElement = NonNullable<ExtraProps["node"]>;
-type HastChild = HastElement["children"][number];
+const REMARK_PLUGINS: React.ComponentProps<
+  typeof ReactMarkdown
+>["remarkPlugins"] = [
+  remarkGfm,
+  remarkDirective,
+  remarkAdmonitions,
+  remarkMath,
+];
 
-function overlapsRanges(
-  node: ExtraProps["node"],
-  ranges: readonly LineRange[],
-): boolean {
-  const pos = node?.position;
-  return (
-    pos !== undefined &&
-    ranges.some(
-      (range) => pos.start.line <= range.end && pos.end.line >= range.start,
-    )
-  );
-}
-
-function withFlashClass(
-  existing: string | undefined,
-  active: boolean,
-): string | undefined {
-  if (!active) return existing;
-  return existing === undefined || existing === ""
-    ? "ar-md-delta-flash"
-    : `${existing} ar-md-delta-flash`;
-}
-
-function hasMermaidClass(className: unknown): boolean {
-  if (typeof className === "string") {
-    return className.split(/\s+/u).includes("language-mermaid");
-  }
-  if (Array.isArray(className)) {
-    return className.includes("language-mermaid");
-  }
-  return false;
-}
-
-function extractChildText(node: HastChild): string {
-  if (node.type === "text") return node.value;
-  if (node.type === "element") {
-    return node.children.map((child) => extractChildText(child)).join("");
-  }
-  return "";
-}
-
-function extractMermaidCode(node: ExtraProps["node"]): string | null {
-  if (node === undefined) return null;
-  for (const child of node.children) {
-    if (child.type === "element" && child.tagName === "code") {
-      return hasMermaidClass(child.properties.className)
-        ? extractChildText(child).replace(/\n$/u, "")
-        : null;
-    }
-  }
-  return null;
-}
-
-function makeFlashElement<K extends keyof React.JSX.IntrinsicElements>(
-  tag: K,
-  ranges: readonly LineRange[],
-) {
-  return function FlashBlock({
-    node,
-    className,
-    ...rest
-  }: React.ComponentPropsWithoutRef<K> & ExtraProps): React.JSX.Element {
-    const active = overlapsRanges(node, ranges);
-    return createElement(tag, {
-      ...rest,
-      className: withFlashClass(
-        typeof className === "string" ? className : undefined,
-        active,
-      ),
-      "data-delta-flash": active ? "true" : undefined,
-    });
-  };
-}
-
-function buildMarkdownComponents({
-  documentUrl,
-  prefix,
-  onViewChange,
-  ranges,
-}: {
-  readonly documentUrl: string | null;
-  readonly prefix: string | null;
-  readonly onViewChange: () => void;
-  readonly ranges: readonly LineRange[];
-}): Components {
-  return {
-    a: ({ href, children }) => {
-      if (documentUrl === null || prefix === null) {
-        return <span>{children}</span>;
-      }
-      const target =
-        href === undefined ? null : resolveReference(href, documentUrl, prefix);
-      return target === null ? (
-        <span>{children}</span>
-      ) : (
-        <a href={target.href} target="_blank" rel="noreferrer noopener">
-          {children}
-        </a>
-      );
-    },
-    img: ({ src, alt }) => {
-      if (documentUrl === null || prefix === null) {
-        return <span>{alt ?? "Image"}</span>;
-      }
-      const target =
-        src === undefined ? null : resolveReference(src, documentUrl, prefix);
-      if (target === null) return <span>{alt ?? "Image"}</span>;
-      // Remote images are links: loading one would tell its host a reviewer is reading.
-      return target.kind === "external" ? (
-        <a href={target.href} target="_blank" rel="noreferrer noopener">
-          {alt === undefined || alt === "" ? target.href : alt}
-        </a>
-      ) : (
-        <img
-          src={target.href}
-          alt={alt ?? ""}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onLoad={onViewChange}
-        />
-      );
-    },
-    pre: ({ node, className, children, ...rest }) => {
-      const active = overlapsRanges(node, ranges);
-      const mermaidCode = extractMermaidCode(node);
-      if (mermaidCode !== null) {
-        return (
-          <MermaidBlock
-            code={mermaidCode}
-            onRendered={onViewChange}
-            deltaFlash={active}
-          />
-        );
-      }
-      return (
-        <pre
-          {...rest}
-          className={withFlashClass(className, active)}
-          data-delta-flash={active ? "true" : undefined}
-        >
-          {children}
-        </pre>
-      );
-    },
-    p: makeFlashElement("p", ranges),
-    h1: makeFlashElement("h1", ranges),
-    h2: makeFlashElement("h2", ranges),
-    h3: makeFlashElement("h3", ranges),
-    h4: makeFlashElement("h4", ranges),
-    h5: makeFlashElement("h5", ranges),
-    h6: makeFlashElement("h6", ranges),
-    li: makeFlashElement("li", ranges),
-    blockquote: makeFlashElement("blockquote", ranges),
-    table: makeFlashElement("table", ranges),
-    hr: makeFlashElement("hr", ranges),
-  };
-}
-
-/**
- * Where a markdown reference points. An absolute URL is external; a relative
- * one resolves against the document inside the content prefix and is refused
- * when it climbs out of it.
- */
-export function resolveReference(
-  reference: string,
-  documentUrl: string,
-  prefix: string,
-): { kind: "external"; href: string } | { kind: "local"; href: string } | null {
-  if (PROTOCOL.test(reference)) {
-    try {
-      const url = new URL(reference, "https://invalid.example");
-      return url.protocol === "http:" || url.protocol === "https:"
-        ? { kind: "external", href: url.href }
-        : null;
-    } catch {
-      return null;
-    }
-  }
-  try {
-    const url = new URL(reference, documentUrl);
-    return url.href.startsWith(prefix)
-      ? { kind: "local", href: url.href }
-      : null;
-  } catch {
-    return null;
-  }
-}
+const REHYPE_PLUGINS: React.ComponentProps<
+  typeof ReactMarkdown
+>["rehypePlugins"] = [[rehypeKatex, { strict: "ignore", throwOnError: false }]];
 
 function UpdateToast({
   toast,
@@ -276,6 +97,7 @@ function UpdateToast({
 export function MarkdownViewer({
   artifact,
   version,
+  mode,
   review,
   adapterRef,
   onViewChange,
@@ -293,8 +115,14 @@ export function MarkdownViewer({
 
   const [flash, setFlash] = useState<FlashState | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [lightbox, setLightbox] = useState<LightboxContent | null>(null);
+  const [tocEntries, setTocEntries] = useState<readonly TocEntry[]>([]);
+  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
+  const [tocPinned, setTocPinned] = useState(false);
+
   const documentUrl = contentFileUrl(version, version.entryPath);
   const prefix = version.contentUrl;
+  const commentMode = review?.commentMode === true;
 
   const source = useQuery<QueryOutcome<string>>({
     queryKey: ["markdown", documentUrl],
@@ -391,55 +219,74 @@ export function MarkdownViewer({
     );
   }, [flash]);
 
-  const adapter = useMemo<AnchorAdapter>(
-    () => ({
-      toAnchor(point) {
-        const content = contentRef.current;
-        if (content === null) return null;
-        const rect = content.getBoundingClientRect();
-        return contains(rect, point)
-          ? contentAnchor(version.entryPath, rect, point)
-          : null;
-      },
-      toClient(anchor) {
-        const content = contentRef.current;
-        return content === null || anchor.type !== "doc"
-          ? null
-          : contentAnchorToClient(anchor, content.getBoundingClientRect());
-      },
-      reveal(anchor) {
-        const content = contentRef.current;
-        const scroller = scrollRef.current;
-        if (content === null || scroller === null || anchor.type !== "doc")
-          return;
-        const ratio = content.getBoundingClientRect().width / anchor.docWidth;
-        scroller.scrollTo({ top: Math.max(0, anchor.y * ratio - 120) });
-      },
-    }),
-    [version.entryPath],
-  );
-
-  useAdapterRegistration(adapterRef, adapter, onViewChange);
-
   useEffect(() => {
     const content = contentRef.current;
-    if (content === null) return;
-    const observer = new ResizeObserver(onViewChange);
-    observer.observe(content);
-    return () => {
-      observer.disconnect();
-    };
-  }, [onViewChange, text]);
+    if (mode !== "focus" || content === null || text === null) {
+      setTocEntries([]);
+      setActiveHeadingId(null);
+      return;
+    }
+    const counts = new Map<string, number>();
+    const found: TocEntry[] = [];
+    for (const heading of content.querySelectorAll("h2, h3")) {
+      const label = heading.textContent.trim();
+      if (label === "") continue;
+      const base = slugifyHeading(label);
+      const count = (counts.get(base) ?? 0) + 1;
+      counts.set(base, count);
+      const id =
+        count === 1 ? `ar-sec-${base}` : `ar-sec-${base}-${String(count)}`;
+      heading.id = id;
+      found.push({
+        id,
+        text: label,
+        level: heading.tagName === "H2" ? 2 : 3,
+      });
+    }
+    setTocEntries(found);
+    setActiveHeadingId(found[0]?.id ?? null);
+  }, [mode, text, version.id]);
 
-  const components = useMemo<Components>(
-    () =>
-      buildMarkdownComponents({
-        documentUrl,
-        prefix,
-        onViewChange,
-        ranges: flash?.ranges ?? [],
-      }),
-    [documentUrl, prefix, onViewChange, flash],
+  const updateActiveHeading = useCallback(() => {
+    const scroller = scrollRef.current;
+    const content = contentRef.current;
+    if (scroller === null || content === null || tocEntries.length === 0)
+      return;
+    const threshold = scroller.getBoundingClientRect().top + 110;
+    let current = tocEntries[0]?.id ?? null;
+    for (const entry of tocEntries) {
+      const el = content.querySelector(`#${CSS.escape(entry.id)}`);
+      if (el !== null && el.getBoundingClientRect().top <= threshold) {
+        current = entry.id;
+      }
+    }
+    setActiveHeadingId(current);
+  }, [tocEntries]);
+
+  const handleScroll = useCallback(() => {
+    onViewChange();
+    updateActiveHeading();
+  }, [onViewChange, updateActiveHeading]);
+
+  useDocAnchorAdapter({
+    entryPath: version.entryPath,
+    contentRef,
+    scrollRef,
+    adapterRef,
+    onViewChange,
+    observeKey: text,
+  });
+
+  const renderContext = useMemo<MarkdownRenderContextValue>(
+    () => ({
+      documentUrl,
+      prefix,
+      onViewChange,
+      ranges: flash?.ranges ?? [],
+      commentMode,
+      onOpenLightbox: setLightbox,
+    }),
+    [documentUrl, prefix, onViewChange, flash, commentMode],
   );
 
   if (documentUrl === null || prefix === null)
@@ -452,11 +299,11 @@ export function MarkdownViewer({
     return <State kind="loading">Loading document…</State>;
 
   return (
-    <>
+    <div className="ar-md-container">
       <div
         className="ar-md-scroll"
         ref={scrollRef}
-        onScroll={onViewChange}
+        onScroll={handleScroll}
         data-testid="markdown-scroll"
       >
         {markdown.status === "degraded" && (
@@ -464,17 +311,48 @@ export function MarkdownViewer({
             Showing the last available document. The refresh failed.
           </Banner>
         )}
-        <article
-          className="ar-md"
-          ref={contentRef}
-          aria-label={artifact.title}
-          data-commenting={review?.commentMode === true}
-        >
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-            {markdown.data}
-          </ReactMarkdown>
-        </article>
+        <div className="ar-md-shell">
+          {mode === "focus" ? (
+            <DocumentOutlineRail
+              entries={tocEntries}
+              activeId={activeHeadingId}
+              pinned={tocPinned}
+              onTogglePin={() => {
+                setTocPinned((current) => !current);
+              }}
+              onSelect={(id) => {
+                const target = contentRef.current?.querySelector(
+                  `#${CSS.escape(id)}`,
+                );
+                target?.scrollIntoView({ behavior: "smooth", block: "start" });
+                setActiveHeadingId(id);
+              }}
+            />
+          ) : null}
+          <article
+            className="ar-md"
+            ref={contentRef}
+            aria-label={artifact.title}
+            data-commenting={commentMode}
+          >
+            <MarkdownRenderContext value={renderContext}>
+              <ReactMarkdown
+                remarkPlugins={REMARK_PLUGINS}
+                rehypePlugins={REHYPE_PLUGINS}
+                components={MARKDOWN_COMPONENTS}
+              >
+                {markdown.data}
+              </ReactMarkdown>
+            </MarkdownRenderContext>
+          </article>
+        </div>
       </div>
+      <DiagramLightbox
+        content={lightbox}
+        onClose={() => {
+          setLightbox(null);
+        }}
+      />
       {toast === null ? null : (
         <UpdateToast
           toast={toast}
@@ -490,6 +368,6 @@ export function MarkdownViewer({
           }}
         />
       )}
-    </>
+    </div>
   );
 }

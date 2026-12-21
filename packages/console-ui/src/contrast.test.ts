@@ -59,6 +59,20 @@ const TEXT_PAIRS: readonly Pair[] = [
       [...PANEL_SURFACES, `sev-${severity}-soft`],
     ),
   ),
+  // Syntax highlighting tokens on reading and code surfaces.
+  ...pairs(
+    [
+      "code-kw",
+      "code-fn",
+      "code-str",
+      "code-num",
+      "code-com",
+      "code-prop",
+      "code-type",
+      "code-punct",
+    ],
+    ["panel", "head"],
+  ),
 ];
 
 /** Glyphs, meter fills and state indicators need 3:1 (WCAG 1.4.11). */

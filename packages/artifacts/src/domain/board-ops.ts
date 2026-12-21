@@ -33,10 +33,24 @@ function place(index: BoardIndex, op: Extract<BoardOp, { op: "placeFrame" }>) {
     w: op.w,
     h: op.h,
   };
+  const existingCount = Object.keys(index.frames).length;
+  const hasNotes = Object.keys(index.notes).length > 0;
+  let launch = index.launch;
+  if (
+    existingCount === 0 &&
+    !hasNotes &&
+    index.launch.view === "canvas" &&
+    index.launch.artifactId === undefined
+  ) {
+    launch = { view: "focused", artifactId: op.artifactId };
+  } else if (existingCount >= 1 && index.launch.view === "focused") {
+    launch = { view: "canvas" };
+  }
   return {
     ...index,
     frames: { ...index.frames, [op.artifactId]: frame },
     order: [...index.order, op.artifactId],
+    launch,
   };
 }
 

@@ -1,0 +1,436 @@
+/*
+ * Code blocks (Shiki tokens + line gutter), inline Mermaid figures, native
+ * `<dialog>` diagram/image lightbox, and source file previews. All colours and
+ * type come exclusively from `@shepherdjerred/console-ui` tokens inside
+ * `@layer ui.app`.
+ */
+@layer ui.app {
+  /* ── Shared quiet inline tool button (code / diagram / lightbox) ────────── */
+  .ar-md-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-panel);
+    color: var(--ui-muted);
+    font-family: var(--ui-font-sans);
+    font-size: 0.73rem;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+      border-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .ar-md-tool-btn:hover {
+    border-color: var(--ui-accent);
+    color: var(--ui-accent);
+  }
+
+  .ar-md-tool-btn[aria-pressed="true"] {
+    border-color: var(--ui-accent);
+    background: var(--ui-sev-ok-soft);
+    color: var(--ui-accent);
+  }
+
+  .ar-md-tool-btn:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 2px;
+  }
+
+  /* ── Syntax-highlighted code blocks (LessWrong gutter + Shiki tokens) ──── */
+  .ar-code {
+    margin: 1.35em 0;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-sm);
+    overflow: hidden;
+    background: var(--ui-head);
+    font-family: var(--ui-font-sans);
+  }
+
+  .ar-code-empty {
+    padding: 10px 14px;
+    color: var(--ui-muted);
+    font-size: 0.8rem;
+    font-style: italic;
+  }
+
+  .ar-code-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px 6px 12px;
+    border-bottom: 1px solid var(--ui-line);
+    background: var(--ui-panel);
+    color: var(--ui-muted);
+    font-size: 0.74rem;
+  }
+
+  .ar-code-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .ar-code-lang {
+    font-family: var(--ui-font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--ui-ink-2);
+  }
+
+  .ar-code-file {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--ui-font-mono);
+    font-size: 0.72rem;
+    color: var(--ui-muted);
+  }
+
+  .ar-code-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ar-code-status {
+    min-width: 44px;
+    color: var(--ui-accent);
+    font-family: var(--ui-font-sans);
+    font-size: 0.72rem;
+    text-align: right;
+  }
+
+  .ar-code-body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    overflow-x: auto;
+  }
+
+  .ar-code-gutter {
+    display: flex;
+    flex-direction: column;
+    padding: 11px 9px;
+    border-right: 1px solid var(--ui-line);
+    background: var(--ui-track);
+    color: var(--ui-faint);
+    font-family: var(--ui-font-mono);
+    font-size: 0.78rem;
+    line-height: 1.56;
+    text-align: right;
+    user-select: none;
+  }
+
+  .ar-code-lnum {
+    display: block;
+  }
+
+  .ar-code pre {
+    margin: 0;
+    padding: 11px 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ui-ink);
+    font-family: var(--ui-font-mono);
+    font-size: 0.79rem;
+    line-height: 1.56;
+    white-space: pre;
+    overflow-x: visible;
+  }
+
+  .ar-code-wrapped pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .ar-code-wrapped .ar-code-gutter {
+    display: none;
+  }
+
+  .ar-code pre code {
+    padding: 0;
+    background: transparent;
+    font-family: var(--ui-font-mono);
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .ar-tok-kw {
+    color: var(--ui-code-kw);
+  }
+  .ar-tok-fn {
+    color: var(--ui-code-fn);
+  }
+  .ar-tok-str {
+    color: var(--ui-code-str);
+  }
+  .ar-tok-num {
+    color: var(--ui-code-num);
+  }
+  .ar-tok-com {
+    color: var(--ui-code-com);
+    font-style: italic;
+  }
+  .ar-tok-prop {
+    color: var(--ui-code-prop);
+  }
+  .ar-tok-type {
+    color: var(--ui-code-type);
+  }
+  .ar-tok-punct {
+    color: var(--ui-code-punct);
+  }
+  .ar-tok-ok {
+    color: var(--ui-sev-ok-text);
+  }
+  .ar-tok-err {
+    color: var(--ui-sev-error-text);
+  }
+  .ar-tok-warn {
+    color: var(--ui-sev-warning-text);
+  }
+
+  /* ── Inline Mermaid figure & error card ────────────────────────────────── */
+  .ar-md-mermaid {
+    position: relative;
+    margin: 1.5em 0;
+    padding: 46px 16px 18px;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-panel);
+    overflow-x: auto;
+  }
+
+  .ar-md-mermaid[data-zoomable="true"] .ar-md-mermaid-surface {
+    cursor: zoom-in;
+  }
+
+  .ar-md-mermaid-tools {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .ar-md-mermaid-surface svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+  }
+
+  .ar-md-mermaid-source {
+    margin-top: 4px;
+  }
+
+  .ar-md-mermaid-source .ar-code {
+    margin: 0;
+  }
+
+  .ar-md-mermaid-error {
+    margin: 1.35em 0;
+    padding: 12px 14px;
+    border: 1px solid var(--ui-sev-error);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-sev-error-soft);
+    font-family: var(--ui-font-sans);
+    font-size: 0.82rem;
+  }
+
+  .ar-md-mermaid-error-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: var(--ui-sev-error-text);
+    font-weight: 600;
+  }
+
+  .ar-md-mermaid-hint {
+    margin: 6px 0 8px;
+    color: var(--ui-ink-2);
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+
+  .ar-md-mermaid-error .ar-code {
+    margin: 10px 0 0;
+  }
+
+  /* ── Native <dialog> Zoom & Pan Lightbox ───────────────────────────────── */
+  dialog.ar-lightbox {
+    width: min(94vw, 1340px);
+    height: min(88vh, 880px);
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-panel);
+    color: var(--ui-ink);
+    box-shadow: var(--ui-shadow-overlay);
+    overflow: hidden;
+  }
+
+  dialog.ar-lightbox[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  dialog.ar-lightbox:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog.ar-lightbox::backdrop {
+    background: var(--ui-backdrop);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .ar-lightbox-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--ui-line);
+    background: var(--ui-head);
+    font-family: var(--ui-font-sans);
+  }
+
+  .ar-lightbox-title {
+    margin: 0;
+    color: var(--ui-ink);
+    font-family: var(--ui-font-display);
+    font-size: 1.15rem;
+    font-weight: 400;
+    line-height: 1.2;
+  }
+
+  .ar-lightbox-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ar-lightbox-close-form {
+    margin: 0;
+  }
+
+  .ar-lightbox-readout {
+    min-width: 46px;
+    color: var(--ui-muted);
+    font-family: var(--ui-font-mono);
+    font-size: 0.75rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ar-lightbox-stage {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .ar-lightbox-stage:active {
+    cursor: grabbing;
+  }
+
+  .ar-lightbox-canvas {
+    transform-origin: center center;
+  }
+
+  .ar-lightbox-svg svg {
+    display: block;
+    width: min(84vw, 1080px);
+    height: auto;
+  }
+
+  .ar-lightbox-img {
+    display: block;
+    max-width: 84vw;
+    max-height: 76vh;
+    user-select: none;
+  }
+
+  /* ── Highlighted source file preview (FileViewer) ──────────────────────── */
+  .ar-file-preview-scroll {
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    background: var(--ui-panel);
+  }
+
+  .ar-file-preview {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 28px 24px 80px;
+  }
+
+  .ar-file-preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--ui-line);
+  }
+
+  .ar-file-preview-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ui-muted);
+  }
+
+  .ar-file-preview-meta h2 {
+    margin: 0;
+    color: var(--ui-ink);
+    font-family: var(--ui-font-sans);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .ar-file-preview-meta p {
+    margin: 2px 0 0;
+    color: var(--ui-muted);
+    font-family: var(--ui-font-mono);
+    font-size: 0.76rem;
+  }
+
+  /* ── KaTeX display math scroll safety ──────────────────────────────────── */
+  .ar-md .katex-display {
+    margin: 1.2em 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 2px 0;
+  }
+
+  /* ── High-contrast / Forced Colors safety ──────────────────────────────── */
+  @media (forced-colors: active) {
+    .ar-callout,
+    .ar-code,
+    .ar-md-mermaid,
+    dialog.ar-lightbox {
+      border: 1px solid CanvasText;
+    }
+  }
+}
