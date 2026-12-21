@@ -3216,14 +3216,19 @@
     "packages/the-storm": {
       "name": "@shepherdjerred/the-storm",
       "devDependencies": {
+        "@fontsource/lora": "5.3.0",
+        "@fontsource/outfit": "5.3.0",
         "@resvg/resvg-js": "^2.6.2",
         "@shepherdjerred/mc-build": "workspace:*",
         "@shepherdjerred/mc-harness": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
+        "@types/react": "catalog:",
         "minecraft-data": "3.119.0",
         "mineflayer": "4.39.0",
         "prismarine-nbt": "2.8.0",
+        "react": "catalog:",
+        "satori": "^0.63.2",
         "tsrs": "catalog:",
         "typescript": "^6.0.3",
         "vec3": "^0.1.7",
@@ -4060,7 +4065,11 @@
 
     "@fontsource-variable/outfit": ["@fontsource-variable/outfit@5.3.0", "", {}, "sha512-fPb5XnYK0k7SbR++HEmm4+ZqDszmLKQ+sPRUr8oQ/KNC0vy6r6hazJFe8iYozv4cqlHbvJ/JECkJWrfDodUMVQ=="],
 
+    "@fontsource/lora": ["@fontsource/lora@5.3.0", "", {}, "sha512-OK1g1z01rHVPqO5aw/FOIoDqc46KKYZdgL3NOLkxLWDk6QhDHhdr/h2BV1cke6gTvR1tzpDfdKyUkGsC+sQLeQ=="],
+
     "@fontsource/nunito": ["@fontsource/nunito@5.3.0", "", {}, "sha512-vw9TaTQJ/zpEpKrsODuPmOvaVjXgdda6B+xXA4YqjrdeJ62MLgVoDerdRXFQHyBnSCt2yQ2nHKCHPP/Pv7Xq4Q=="],
+
+    "@fontsource/outfit": ["@fontsource/outfit@5.3.0", "", {}, "sha512-0AVHzTTVJSxWDOxPKSfMeHhZeBFDU3cmgrcOb76ZEyhGo0+xgyG3GsLF3h9+X8w0IX7G4jzjJgFQEBiWdX6VgA=="],
 
     "@fontsource/roboto": ["@fontsource/roboto@5.3.0", "", {}, "sha512-BapRJOWYP+LZ21zp+wBQjfpPYKRoxc4LspJ/RLuI+HSMBD5u/X4O+ESDrSvEqDSy0rAl7GwBJ+09mdc16cVQ1Q=="],
 

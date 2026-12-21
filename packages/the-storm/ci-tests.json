@@ -26,6 +26,7 @@
       "args": [
         "tests/discord-invites.test.ts",
         "tests/promotion-copy.test.ts",
+        "promotion/pinterest/render.test.ts",
         "tests/pins.test.ts",
         "tests/gameplay-fixtures.test.ts",
         "tests/rcon.test.ts",
