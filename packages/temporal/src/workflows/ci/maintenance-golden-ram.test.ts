@@ -8,7 +8,11 @@ import {
   type MaintenanceRequest,
 } from "#shared/ci-maintenance.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { GOLDEN_RAM_PATCH, RAM_TRIM_PATCH } from "./maintenance.ts";
+import {
+  GOLDEN_RAM_PATCH,
+  GOLDEN_RAM_RENEWAL_PATCH,
+  RAM_TRIM_PATCH,
+} from "./maintenance.ts";
 import {
   idleRamPoolTrim,
   patchIds,
@@ -73,6 +77,10 @@ test("an execution recorded before the RAM kind replays, then seeds the RAM gold
     ensureCiWorkspaceGoldenRamClaim: () => {
       calls.push("ensure ram claim");
       return { poolGuid: POOL_A, action: "created" };
+    },
+    prepareCiWorkspaceGoldenRamSeed: () => {
+      calls.push("prepare ram seed");
+      return { status: "ready", deleted: [] };
     },
     publishCiWorkspaceGoldenRamSnapshot: (request: MaintenanceRequest) => {
       calls.push(`publish ram ${request.fingerprint}`);
@@ -142,6 +150,7 @@ test("an execution recorded before the RAM kind replays, then seeds the RAM gold
           "publish nvme",
           `inspect ram ${SOURCE}`,
           "ensure ram claim",
+          "prepare ram seed",
         ]);
 
         // The seed succeeds: its claim is snapshotted and selected.
@@ -185,6 +194,7 @@ test("an execution recorded before the RAM kind replays, then seeds the RAM gold
           INSPECTION_TRACKING_PATCH,
           BOUNDED_STALLS_PATCH,
           GOLDEN_RAM_PATCH,
+          GOLDEN_RAM_RENEWAL_PATCH,
           RAM_TRIM_PATCH,
         ]);
         await Worker.runReplayHistory({ workflowsPath: WORKFLOWS }, history);
@@ -262,6 +272,78 @@ test("a RAM claim that cannot be made ready yields the tick to the NVMe golden r
             },
             { timeout: 20_000 },
           );
+          await Worker.runReplayHistory(
+            { workflowsPath: WORKFLOWS },
+            await handle.fetchHistory(),
+          );
+        } finally {
+          await handle.terminate("Test complete");
+        }
+      },
+    );
+  } finally {
+    await environment.teardown();
+  }
+}, 120_000);
+
+test("a RAM seed waiting for old clone references defers without consuming a work retry", async () => {
+  const environment = await TestWorkflowEnvironment.createTimeSkipping();
+  const submitted: MaintenanceRequest[] = [];
+  const repo = {
+    inspectCiMaintenance: (): MaintenanceObservation => ({
+      enabled: true,
+      busy: false,
+      pending: null,
+      candidates: [{ ...nvmeCandidate, fingerprint: "golden-v2" }],
+    }),
+    submitCiMaintenance: (request: MaintenanceRequest) => {
+      submitted.push(request);
+      return 70;
+    },
+  };
+  const infra = {
+    ...idleRamPoolTrim,
+    inspectCiWorkspaceGoldenRam: () => ramCandidate(POOL_A),
+    ensureCiWorkspaceGoldenRamClaim: () => ({
+      poolGuid: POOL_A,
+      action: "kept",
+    }),
+    prepareCiWorkspaceGoldenRamSeed: () => ({
+      status: "deferred",
+      reason: "RAM golden snapshot still used by a Bound claim",
+    }),
+  };
+  try {
+    await withWorkers(
+      environment,
+      { workflowsPath: WORKFLOWS, repo, infra },
+      async () => {
+        const handle = await environment.client.workflow.start(
+          "runCiMaintenanceCoordinator",
+          {
+            workflowId: `maintenance-golden-ram-renewal-${crypto.randomUUID()}`,
+            taskQueue: TASK_QUEUES.WORKFLOWS,
+            args: [
+              {
+                ...initialMaintenanceState(),
+                lastKind: "workspace-golden",
+              },
+            ],
+          },
+        );
+        try {
+          await vi.waitFor(() => expect(submitted).toHaveLength(1), {
+            timeout: 20_000,
+          });
+          expect(submitted[0]?.kind).toBe("workspace-golden");
+          await vi.waitFor(async () => {
+            const execution = await handle.describe();
+            const memo = execution.memo?.["ciMaintenance"];
+            expect(memo).toMatchObject({
+              observation:
+                "RAM golden workspace seed deferred: RAM golden snapshot still used by a Bound claim",
+            });
+          });
           await Worker.runReplayHistory(
             { workflowsPath: WORKFLOWS },
             await handle.fetchHistory(),

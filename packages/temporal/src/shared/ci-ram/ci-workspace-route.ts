@@ -13,6 +13,8 @@ const POOL_ONLINE_STATES: ReadonlySet<string> = new Set([
 export type WorkspaceRoute = {
   state: string | undefined;
   poolGuid: string | undefined;
+  publishedAt?: string | undefined;
+  freeBytes?: string | undefined;
 };
 
 /** The live RAM pool's GUID, when the route says the pool is ONLINE. */
