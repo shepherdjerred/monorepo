@@ -385,7 +385,6 @@ export function buildSuggestionResponsePayload(
   const aramStatus = session.excludeAram
     ? "ARAM / ARAM Mayhem excluded"
     : "All queues included";
-  const scannedInfo = `Scanned ${session.seenMatchIds.length.toString()} match${session.seenMatchIds.length === 1 ? "" : "es"}`;
 
   const suggestions = session.lastSuggestions.slice(
     0,
@@ -426,8 +425,8 @@ export function buildSuggestionResponsePayload(
 
   const scanLabel =
     session.unscannedSeeds.length > 0
-      ? `🔍 Scan Added Friends' Games (${session.unscannedSeeds.length.toString()})`
-      : "🔍 Scan Friends' Games";
+      ? `🔍 Find More Friends (${session.unscannedSeeds.length.toString()})`
+      : "🔍 Find More Friends";
 
   const buttonRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
@@ -455,12 +454,12 @@ export function buildSuggestionResponsePayload(
 
   const guidance =
     suggestions.length > 0
-      ? "Pick teammates from the menu below to track them, then click **Scan Added Friends' Games** to discover more of your squad."
-      : "No untracked teammates found in the scanned matches. Click **Done** or add more players on the web dashboard.";
+      ? "Pick teammates from the menu below to track them, then click **Find More Friends** to keep expanding your squad."
+      : "No more suggested friends right now. Click **Done** or add more players on the web dashboard.";
 
   const content = [
     statusLine,
-    `${trackedList} · ${aramStatus} · ${scannedInfo}`,
+    `${trackedList} · ${aramStatus}`,
     "",
     guidance,
   ].join("\n");

@@ -96,7 +96,7 @@ export function OnboardingAutoGraphStep(props: {
       <OnboardingShell
         step="auto-graph"
         title="Automatic squad setup"
-        description="Track your account and scan your last 50 games to find teammates automatically."
+        description="Enter your Riot ID and Scout will find the friends you play with."
         onSkip={props.onSkip}
       >
         <OnboardingNoChannels onBack={props.onBack} />
@@ -132,7 +132,7 @@ export function OnboardingAutoGraphStep(props: {
 
       if (result.kind === "riot-unavailable") {
         setScanNotice(
-          "Couldn't reach Riot match history right now. You can retry scanning or finish setup and add friends later.",
+          "Match history isn't available right now. You can try again in a moment or finish setup and add friends later.",
         );
         return;
       }
@@ -151,14 +151,14 @@ export function OnboardingAutoGraphStep(props: {
       );
       if (result.budgetExhausted) {
         setScanNotice(
-          "Hit the per-hop scan limit to protect Riot rate limits — add teammates below to keep expanding.",
+          "Showing your closest teammates so far — add friends below to find more of your squad.",
         );
       }
     } catch (error) {
       setScanNotice(
         error instanceof Error
           ? error.message
-          : "Failed to scan recent matches.",
+          : "Couldn't load teammate suggestions right now.",
       );
     } finally {
       setScanStatus(null);
@@ -203,7 +203,7 @@ export function OnboardingAutoGraphStep(props: {
         [outcome.seed],
         seenMatchIds,
         new Set(nextSeeds.map((item) => item.puuid)),
-        `Scanning ${outcome.seed.alias}'s last 50 games for teammates…`,
+        `Finding friends ${outcome.seed.alias} plays with…`,
       );
     } catch (error) {
       setFormError(
@@ -275,7 +275,7 @@ export function OnboardingAutoGraphStep(props: {
         newlyTracked,
         seenMatchIds,
         new Set(nextSeeds.map((item) => item.puuid)),
-        `Scanning ${names}'s games to discover mutual friends…`,
+        `Finding more friends through ${names}…`,
       );
     }
   }
@@ -295,7 +295,7 @@ export function OnboardingAutoGraphStep(props: {
     <OnboardingShell
       step="auto-graph"
       title="Automatic squad setup"
-      description="Enter your Riot ID — Scout tracks you, scans your last 50 games, and surfaces your squad automatically."
+      description="Enter your Riot ID to start tracking yourself and automatically find the friends you play with."
       onSkip={props.onSkip}
     >
       <div className="space-y-4">
@@ -329,12 +329,8 @@ export function OnboardingAutoGraphStep(props: {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-medium">
                   Tracking {trackedSeeds.length.toString()} player
-                  {trackedSeeds.length === 1 ? "" : "s"} in this setup
+                  {trackedSeeds.length === 1 ? "" : "s"}
                 </p>
-                <span className="text-xs text-scout-subtle">
-                  {seenMatchIds.length.toString()} match
-                  {seenMatchIds.length === 1 ? "" : "es"} scanned
-                </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {trackedSeeds.map((seed) => (

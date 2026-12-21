@@ -37,7 +37,7 @@ export async function executeSetup(
   interaction: SetupInteraction,
 ): Promise<void> {
   await interaction.reply({
-    content: `Choose **⚡ Automatic Setup** to scan your last 50 games and discover your squad automatically, **🛠️ Manual Setup** to add one player now, or open the web dashboard:\n${getDashboardUrl()}\n\nYou can also use \`/track\` anytime for a quick single-channel setup.`,
+    content: `Choose **⚡ Automatic Setup** to find and track your friends automatically, **🛠️ Manual Setup** to add one player now, or open the web dashboard:\n${getDashboardUrl()}\n\nYou can also use \`/track\` anytime for a quick single-channel setup.`,
     components: buildWelcomeComponents(interaction.guildId),
     flags: MessageFlags.Ephemeral,
   });

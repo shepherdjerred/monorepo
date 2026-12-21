@@ -52,7 +52,7 @@ export const PERMISSION_DENIED_MESSAGE =
   "You need **Administrator**, **Manage Server**, or **Manage Channels** permission to configure Scout.";
 
 export const SESSION_EXPIRED_MESSAGE =
-  "Your setup session expired (sessions last 15 minutes). Click **⚡ Automatic Setup** or run `/setup` to start again.";
+  "This setup menu has expired. Click **⚡ Automatic Setup** or run `/setup` to start again.";
 
 export type SetupDeps = {
   readonly sessions: SetupSessionStore;
@@ -132,14 +132,14 @@ function autoSetupStatusLine(
   const trackPrefix =
     trackKind === "created"
       ? `✅ Now tracking **${resolvedAlias}** (${riotIdLabel})!`
-      : `ℹ️ **${resolvedAlias}** is already tracked — scanning their recent games!`;
+      : `ℹ️ **${resolvedAlias}** is already tracked — checking for teammates!`;
   switch (graphResult.kind) {
     case "riot-unavailable":
-      return `${trackPrefix} ⚠️ Riot match history is temporarily unavailable right now.`;
+      return `${trackPrefix} ⚠️ Match history is temporarily unavailable right now.`;
     case "no-matches":
       return `${trackPrefix} No recent match history was found yet.`;
     case "ok":
-      return `${trackPrefix} Found **${graphResult.suggestions.length.toString()}** frequent teammate${graphResult.suggestions.length === 1 ? "" : "s"} from their last ${graphResult.scannedMatchIds.length.toString()} games.`;
+      return `${trackPrefix} Found **${graphResult.suggestions.length.toString()}** suggested teammate${graphResult.suggestions.length === 1 ? "" : "s"} from recent games.`;
   }
 }
 
@@ -377,10 +377,15 @@ async function applySelectedSuggestion(params: {
         removePuuid: suggestion.puuid,
       };
     case "subscription-limit-reached":
+      return {
+        skippedNote: `${suggestion.riotId} (server tracking limit reached)`,
+      };
     case "account-limit-reached":
+      return { skippedNote: `${suggestion.riotId} (account limit reached)` };
     case "riot-id-not-found":
+      return { skippedNote: `${suggestion.riotId} (Riot ID not found)` };
     case "internal-error":
-      return { skippedNote: `${suggestion.riotId} (${result.kind})` };
+      return { skippedNote: `${suggestion.riotId} (could not be added)` };
   }
 }
 

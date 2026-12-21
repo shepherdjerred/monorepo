@@ -156,7 +156,7 @@ async function handleScanButton(
     await interaction.editReply(
       buildSuggestionResponsePayload(
         session,
-        "⚠️ Riot match history is temporarily unavailable. Try scanning again in a moment.",
+        "⚠️ Match history is temporarily unavailable. Try again in a moment.",
       ),
     );
     return;
@@ -187,7 +187,7 @@ async function handleScanButton(
   session.unscannedSeeds = [];
   deps.sessions.set(session);
 
-  const statusLine = `🔍 Scanned **${graphResult.scannedMatchIds.length.toString()}** new match${graphResult.scannedMatchIds.length === 1 ? "" : "es"} and found **${session.lastSuggestions.length.toString()}** suggested teammate${session.lastSuggestions.length === 1 ? "" : "s"}.`;
+  const statusLine = `🔍 Found **${session.lastSuggestions.length.toString()}** suggested teammate${session.lastSuggestions.length === 1 ? "" : "s"}.`;
   await interaction.editReply(
     buildSuggestionResponsePayload(session, statusLine),
   );

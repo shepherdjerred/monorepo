@@ -40,8 +40,8 @@ export function OnboardingModeStep(props: {
                 <Badge variant="default">Recommended</Badge>
               </div>
               <CardDescription>
-                Enter your Riot ID — we&apos;ll scan your last 50 games to find
-                your squad automatically
+                Enter your Riot ID and Scout will automatically find the friends
+                you play with.
               </CardDescription>
             </CardHeader>
             <CardContent className="mt-auto pt-0">

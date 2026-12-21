@@ -45,8 +45,8 @@ export function AutoGraphSeedForm(props: {
   const submitLabel = props.isTrackingInitial
     ? "Tracking…"
     : props.hasTrackedSeeds
-      ? "Track & scan this account"
-      : "Track & scan last 50 games";
+      ? "Add & find friends"
+      : "Find my friends";
 
   return (
     <form
@@ -103,14 +103,12 @@ export function AutoGraphSeedForm(props: {
 
       <FormSection
         legend={
-          props.hasTrackedSeeds
-            ? "Add another seed account"
-            : "Your League account"
+          props.hasTrackedSeeds ? "Add another player" : "Your League account"
         }
         description={
           props.hasTrackedSeeds
-            ? "Already scanning — enter another Riot ID anytime to branch out further."
-            : "Start with your own Riot ID to scan your last 50 matches."
+            ? "Enter another Riot ID anytime to find more friends."
+            : "Enter your Riot ID so Scout can start tracking you and suggest your teammates."
         }
       >
         <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">

@@ -32,11 +32,10 @@ export function AutoGraphSuggestionsCard(props: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-sm font-medium">
-              Discovered teammates ({props.suggestions.length.toString()})
+              Suggested friends ({props.suggestions.length.toString()})
             </p>
             <p className="text-xs text-scout-subtle">
-              Adding friends automatically scans their games to surface mutual
-              teammates.
+              Adding friends also surfaces other teammates you play with.
             </p>
           </div>
           {selectedSuggestions.length > 0 && (
