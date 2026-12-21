@@ -83,6 +83,7 @@ const ActiveMainSummarySchema = z.looseObject({
   branch: z.string(),
   event: z.string(),
   status: z.string(),
+  created: z.number().int().nonnegative().optional(),
 });
 
 const ActiveMainDetailSchema = ActiveMainSummarySchema.extend({
@@ -133,10 +134,20 @@ export type SupersededMainLog = {
   readonly keptPipelines: readonly KeptPipeline[];
 };
 
+/**
+ * Rapid merge-train landings push P1..PK onto `main` over ~15-60s. Allowing
+ * pre-publication running pipelines within this age window to be canceled lets
+ * only the final train commit `PK` run `main` CI + Delivery, while still
+ * protecting older running pipelines (>120s) for forward progress.
+ */
+export const RAPID_MERGE_BURST_WINDOW_SECONDS = 120;
+
 export type CancelSupersededMainInput = {
   readonly repoId: number;
   readonly defaultBranch: string;
-  readonly current: Pick<Pipeline, "number" | "commit" | "branch" | "event">;
+  readonly current: Pick<Pipeline, "number" | "commit" | "branch" | "event"> & {
+    readonly created?: number | undefined;
+  };
   readonly woodpecker: WoodpeckerApiOptions;
   readonly github: {
     readonly repo: string;
@@ -145,6 +156,22 @@ export type CancelSupersededMainInput = {
   };
   readonly log?: (event: SupersededMainLog) => void;
 };
+
+function isWithinRapidMergeBurst(
+  currentCreated: number | undefined,
+  candidateCreated: number | undefined,
+): boolean {
+  if (
+    currentCreated === undefined ||
+    candidateCreated === undefined ||
+    currentCreated <= 0 ||
+    candidateCreated <= 0
+  ) {
+    return false;
+  }
+  const ageSeconds = currentCreated - candidateCreated;
+  return ageSeconds >= 0 && ageSeconds <= RAPID_MERGE_BURST_WINDOW_SECONDS;
+}
 
 function createWoodpeckerClient(options: WoodpeckerApiOptions) {
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -294,8 +321,16 @@ async function revalidateAndCancel(input: {
   candidate: ActiveMainDetail;
   defaultBranch: string;
   needProtectedRunner: boolean;
+  currentCreated: number | undefined;
 }): Promise<"canceled" | "settled" | KeptPipelineReason> {
-  const { api, prefix, candidate, defaultBranch, needProtectedRunner } = input;
+  const {
+    api,
+    prefix,
+    candidate,
+    defaultBranch,
+    needProtectedRunner,
+    currentCreated,
+  } = input;
   const path = `${prefix}/${candidate.number.toString()}`;
   const fresh = ActiveMainDetailSchema.parse(await api.json(path));
   if (
@@ -308,7 +343,11 @@ async function revalidateAndCancel(input: {
   }
   if (!["pending", "running"].includes(fresh.status)) return "settled";
   if (hasStartedPublicationWorkflow(fresh.workflows)) return "publishing";
-  if (needProtectedRunner && fresh.status === "running") {
+  if (
+    needProtectedRunner &&
+    fresh.status === "running" &&
+    !isWithinRapidMergeBurst(currentCreated, fresh.created ?? candidate.created)
+  ) {
     return "oldest-running";
   }
   try {
@@ -327,7 +366,10 @@ async function revalidateAndCancel(input: {
   }
 }
 
-function partitionCandidates(details: readonly ActiveMainDetail[]) {
+function partitionCandidates(
+  details: readonly ActiveMainDetail[],
+  currentCreated: number | undefined,
+) {
   const keptPipelines: KeptPipeline[] = [];
   const cancelable: ActiveMainDetail[] = [];
   for (const detail of details) {
@@ -342,7 +384,10 @@ function partitionCandidates(details: readonly ActiveMainDetail[]) {
     const oldestRunning = cancelable.find(
       (detail) => detail.status === "running",
     );
-    if (oldestRunning !== undefined) {
+    if (
+      oldestRunning !== undefined &&
+      !isWithinRapidMergeBurst(currentCreated, oldestRunning.created)
+    ) {
       keptPipelines.push({
         number: oldestRunning.number,
         reason: "oldest-running",
@@ -394,7 +439,7 @@ export async function cancelSupersededMain(
     defaultBranch,
   );
   const details = await loadActiveDetails(api, prefix, summaries);
-  const partitioned = partitionCandidates(details);
+  const partitioned = partitionCandidates(details, current.created);
   const keptPipelines = [...partitioned.keptPipelines];
   let protectedProgressCount = partitioned.protectedProgressCount;
   const canceledPipelines: number[] = [];
@@ -415,6 +460,7 @@ export async function cancelSupersededMain(
       candidate,
       defaultBranch,
       needProtectedRunner: protectedProgressCount === 0,
+      currentCreated: current.created,
     });
     if (outcome === "canceled") {
       canceledPipelines.push(candidate.number);

@@ -22,6 +22,11 @@ import {
   MERGE_RELEASE,
   type MergeRelease,
 } from "@shepherdjerred/ops-model/merge-release.ts";
+import {
+  isMergeTrainRef,
+  isMergeTrainStagingBranch,
+  parseMergeTrainBranch,
+} from "#src/pipeline/merge/train-ref.ts";
 import { isPrVerificationEvent } from "#src/pr-event.ts";
 
 const REPOSITORY_BOT = "long-summer-intern[bot]";
@@ -108,6 +113,39 @@ export function requiresPrHeadApproval(
  * and the owner works from branches in the repository itself, so the rule
  * costs nothing it needs to permit.
  */
+function isAuthorizedMergeTrainPush(
+  pipeline: Pipeline,
+  release: MergeRelease,
+): boolean {
+  return (
+    release.stage !== "prepared" &&
+    pipeline.event === "push" &&
+    parseMergeTrainBranch(pipeline.branch) !== undefined &&
+    pipeline.ref === `refs/heads/${pipeline.branch}` &&
+    pipeline.sender === release.appLogin &&
+    pipeline.author === release.appLogin
+  );
+}
+
+function isMergeAppControlledPush(
+  pipeline: Pipeline,
+  release: MergeRelease,
+): boolean {
+  if (
+    release.stage === "prepared" ||
+    pipeline.event !== "push" ||
+    pipeline.sender !== release.appLogin
+  ) {
+    return false;
+  }
+  const isMain =
+    pipeline.branch === "main" && pipeline.ref === "refs/heads/main";
+  const isStaging =
+    isMergeTrainStagingBranch(pipeline.branch) &&
+    pipeline.ref === `refs/heads/${pipeline.branch}`;
+  return isMain || isStaging;
+}
+
 export function authorizePipeline(
   pipeline: Pipeline,
   release: MergeRelease = MERGE_RELEASE,
@@ -116,15 +154,22 @@ export function authorizePipeline(
     return { allowed: false, reason: "pipeline originates from a fork" };
   }
 
+  if (isMergeTrainRef(pipeline)) {
+    return isAuthorizedMergeTrainPush(pipeline, release)
+      ? { allowed: true, actorClass: "owner-controlled" }
+      : {
+          allowed: false,
+          reason: "merge-train refs are restricted to the configured merge app",
+        };
+  }
+
   const trusted = new Set(TRUSTED_ACTORS);
-  // The isolated merger can originate only a real main push. Its identity
-  // does not admit a PR, fork, manual run, or push with an unsigned sender.
+  // The isolated merger can originate a real main push or a merge-train
+  // staging ref push. Its identity never admits a PR, fork, manual run, or
+  // push with an unsigned sender.
   if (
     release.stage !== "prepared" &&
-    pipeline.event === "push" &&
-    pipeline.branch === "main" &&
-    pipeline.ref === "refs/heads/main" &&
-    pipeline.sender === release.appLogin
+    isMergeAppControlledPush(pipeline, release)
   ) {
     trusted.add(release.appLogin);
   }

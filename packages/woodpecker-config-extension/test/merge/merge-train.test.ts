@@ -1,0 +1,646 @@
+import { describe, expect, test, vi } from "vitest";
+import { parse } from "yaml";
+import { MERGE_RELEASE } from "@shepherdjerred/ops-model/merge-release.ts";
+import { createApp } from "#src/app.ts";
+import {
+  MergeTrainRejectedError,
+  mergeTrainSelection,
+  parseTrainCommitTrailers,
+} from "#src/merge-train.ts";
+import { mergeTrainBaseCommands } from "#src/pipeline/merge/train-ref.ts";
+import { PipelineSchema } from "#src/schemas.ts";
+import fixture from "#test-fixtures/woodpecker-v3.18.1-config-request.json" with { type: "json" };
+import { TEST_IMAGES } from "#test-identity";
+import {
+  ConfigResponseSchema,
+  createSignedConfigRequest,
+  createTestSigningKeyPair,
+  TEST_CATALOG_JSON,
+} from "#test-signed-request";
+
+const MERGE_BOT =
+  MERGE_RELEASE.stage === "prepared"
+    ? "shepherdjerred-merge[bot]"
+    : MERGE_RELEASE.appLogin;
+const BASE_SHA = "a".repeat(40);
+const TRAIN_SHA = "f".repeat(40);
+const PR1_SHA = "1".repeat(40);
+const PR2_SHA = "2".repeat(40);
+
+const { publicKey, privateKey } = createTestSigningKeyPair();
+const CATALOG_JSON = TEST_CATALOG_JSON;
+
+const RELEASE_ONLY_SECRETS = [
+  "DOCKERHUB_USERNAME",
+  "DOCKERHUB_PUBLISH_TOKEN",
+  "DOCKERHUB_READ_CONFIG_JSON",
+  "NPM_TOKEN",
+  "CHARTMUSEUM_USERNAME",
+  "CHARTMUSEUM_PASSWORD",
+  "DELIVERY_ARCHIVE_PUBLISHER_ACCESS_KEY_ID",
+  "DELIVERY_ARCHIVE_PUBLISHER_SECRET_ACCESS_KEY",
+  "SEAWEEDFS_SITES_ACCESS_KEY_ID",
+  "ARGOCD_AUTH_TOKEN",
+];
+
+function trainMessage(overrides?: {
+  trainId?: string;
+  attempt?: number;
+  baseSha?: string;
+  members?: readonly { pr: number; headSha: string }[];
+  extraLine?: string;
+}): string {
+  const trainId = overrides?.trainId ?? "MT-42";
+  const attempt = overrides?.attempt ?? 1;
+  const baseSha = overrides?.baseSha ?? BASE_SHA;
+  const members = overrides?.members ?? [
+    { pr: 6101, headSha: PR1_SHA },
+    { pr: 6102, headSha: PR2_SHA },
+  ];
+  const trailers = [
+    `Merge-Train: ${trainId}`,
+    `Train-Attempt: ${String(attempt)}`,
+    `Base-Sha: ${baseSha}`,
+    ...members.map(
+      (member) => `Member-PR: #${String(member.pr)}@${member.headSha}`,
+    ),
+    ...(overrides?.extraLine === undefined ? [] : [overrides.extraLine]),
+  ];
+  return `merge-train(${trainId}): verify ${String(members.length)} PR(s) onto ${baseSha.slice(0, 10)}\n\n${trailers.join("\n")}`;
+}
+
+function trainPipeline(overrides: Record<string, unknown> = {}) {
+  return PipelineSchema.parse({
+    ...fixture.pipeline,
+    event: "push",
+    branch: "merge-train/MT-42-a1",
+    ref: "refs/heads/merge-train/MT-42-a1",
+    refspec: "",
+    commit: TRAIN_SHA,
+    author: MERGE_BOT,
+    sender: MERGE_BOT,
+    from_fork: false,
+    pr_draft: false,
+    forge_url: `https://github.com/shepherdjerred/monorepo/commit/${TRAIN_SHA}`,
+    changed_files: [],
+    ...overrides,
+  });
+}
+
+type MockPull = {
+  readonly number: number;
+  readonly headSha: string;
+  readonly headRef?: string;
+  readonly baseRef?: string;
+  readonly author?: string;
+  readonly state?: string;
+  readonly merged?: boolean;
+  readonly mergedAt?: string | null;
+  readonly fork?: boolean;
+  readonly approvedSha?: string;
+};
+
+function buildMockPullResponse(pull: MockPull | undefined): Response {
+  if (pull === undefined) return new Response("not found", { status: 404 });
+  return Response.json({
+    number: pull.number,
+    state: pull.state ?? "open",
+    merged: pull.merged ?? false,
+    merged_at: pull.mergedAt ?? null,
+    user: { login: pull.author ?? "shepherdjerred" },
+    head: {
+      ref: pull.headRef ?? `feat/pr-${String(pull.number)}`,
+      sha: pull.headSha,
+      repo: {
+        id: pull.fork === true ? 999 : 1,
+        full_name:
+          pull.fork === true ? "outsider/monorepo" : "shepherdjerred/monorepo",
+      },
+    },
+    base: {
+      ref: pull.baseRef ?? "main",
+      sha: BASE_SHA,
+      repo: { id: 1, full_name: "shepherdjerred/monorepo" },
+    },
+  });
+}
+
+function buildMockReviewResponse(pull: MockPull | undefined): Response {
+  if (pull === undefined) return new Response("not found", { status: 404 });
+  return Response.json(
+    pull.approvedSha === undefined
+      ? []
+      : [
+          {
+            id: 1,
+            state: "APPROVED",
+            submitted_at: "2026-12-20T00:00:00Z",
+            user: { login: "shepherdjerred" },
+            commit_id: pull.approvedSha,
+          },
+        ],
+  );
+}
+
+function buildMockCompareResponse(
+  changedFiles: readonly string[] | "truncated" | "diverged" | undefined,
+): Response {
+  if (changedFiles === "diverged") {
+    return Response.json({
+      status: "diverged",
+      merge_base_commit: { sha: "d".repeat(40) },
+      files: [{ filename: "packages/toolkit/src/index.ts" }],
+    });
+  }
+  if (changedFiles === "truncated") {
+    return Response.json({
+      status: "ahead",
+      merge_base_commit: { sha: BASE_SHA },
+      files: Array.from({ length: 300 }, (_, i) => ({
+        filename: `packages/toolkit/src/file-${String(i)}.ts`,
+      })),
+    });
+  }
+  const files = changedFiles ?? [
+    "packages/homelab/src/example.ts",
+    "packages/toolkit/src/handlers/pr.ts",
+  ];
+  return Response.json({
+    status: "ahead",
+    merge_base_commit: { sha: BASE_SHA },
+    files: files.map((filename) => ({ filename })),
+  });
+}
+
+function createGitHubMock(options: {
+  readonly commitSha?: string;
+  readonly parents?: readonly string[];
+  readonly message?: string;
+  readonly pulls?: readonly MockPull[];
+  readonly changedFiles?: readonly string[] | "truncated" | "diverged";
+}) {
+  const commitSha = options.commitSha ?? TRAIN_SHA;
+  const parents = options.parents ?? [BASE_SHA];
+  const message = options.message ?? trainMessage();
+  const pulls = options.pulls ?? [
+    { number: 6101, headSha: PR1_SHA, author: "shepherdjerred" },
+    { number: 6102, headSha: PR2_SHA, author: "derrej" },
+  ];
+  const pullByNumber = new Map(pulls.map((pull) => [pull.number, pull]));
+
+  return (input: string | URL | Request): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const prefix = "/repos/shepherdjerred/monorepo";
+    if (!url.pathname.startsWith(prefix)) {
+      return Promise.resolve(new Response("not found", { status: 404 }));
+    }
+    const path = url.pathname.slice(prefix.length);
+
+    if (path === `/git/commits/${commitSha}`) {
+      return Promise.resolve(
+        Response.json({
+          sha: commitSha,
+          message,
+          parents: parents.map((sha) => ({ sha })),
+        }),
+      );
+    }
+    const reviewMatch = /^\/pulls\/(\d+)\/reviews$/u.exec(path);
+    if (reviewMatch?.[1] !== undefined) {
+      return Promise.resolve(
+        buildMockReviewResponse(pullByNumber.get(Number(reviewMatch[1]))),
+      );
+    }
+    const pullMatch = /^\/pulls\/(\d+)$/u.exec(path);
+    if (pullMatch?.[1] !== undefined) {
+      return Promise.resolve(
+        buildMockPullResponse(pullByNumber.get(Number(pullMatch[1]))),
+      );
+    }
+    if (path === `/compare/${BASE_SHA}...${commitSha}`) {
+      return Promise.resolve(buildMockCompareResponse(options.changedFiles));
+    }
+    return Promise.resolve(
+      new Response(`Unexpected GitHub path ${path}`, { status: 404 }),
+    );
+  };
+}
+
+async function signedRequest(overrides: Record<string, unknown> = {}) {
+  return createSignedConfigRequest(privateKey, {
+    event: "push",
+    branch: "merge-train/MT-42-a1",
+    ref: "refs/heads/merge-train/MT-42-a1",
+    refspec: "",
+    commit: TRAIN_SHA,
+    author: MERGE_BOT,
+    sender: MERGE_BOT,
+    from_fork: false,
+    pr_draft: false,
+    forge_url: `https://github.com/shepherdjerred/monorepo/commit/${TRAIN_SHA}`,
+    changed_files: [],
+    ...overrides,
+  });
+}
+
+function createTrainApp(
+  github: ReturnType<typeof createGitHubMock>,
+  options?: { readonly sourceCache?: boolean },
+) {
+  const imageFetcher = vi.fn((file: string) =>
+    Promise.resolve(
+      file.endsWith("catalog.json") ? CATALOG_JSON : `sha256:${"a".repeat(64)}`,
+    ),
+  );
+  const changedBase = vi.fn(() => Promise.resolve(undefined));
+  const verifyBase = vi.fn(() => Promise.resolve(undefined));
+  const imageReleaseBase = vi.fn(() => Promise.resolve(undefined));
+  const deliveryPublicationEnabled = vi.fn(() => Promise.resolve(true));
+  const cancelSupersededPr = vi.fn(() => Promise.resolve());
+  const cancelSupersededMain = vi.fn(() => Promise.resolve());
+  const app = createApp({
+    publicKey: () => Promise.resolve(publicKey),
+    trustedGateImage: TEST_IMAGES.base,
+    imageFetcher,
+    changedBase,
+    verifyBase,
+    imageReleaseBase,
+    deliveryPublicationEnabled,
+    sourceCacheEnabled: () => Promise.resolve(options?.sourceCache === true),
+    cancelSupersededPr,
+    cancelSupersededMain,
+    mergeTrainSelection: (pipeline) =>
+      mergeTrainSelection(pipeline, "gh-token", github),
+  });
+  return {
+    app,
+    imageFetcher,
+    changedBase,
+    verifyBase,
+    imageReleaseBase,
+    deliveryPublicationEnabled,
+    cancelSupersededPr,
+    cancelSupersededMain,
+  };
+}
+
+describe("merge-train protocol and trailer validation", () => {
+  test("parses valid merge-train commit trailers and rejects malformed ones", () => {
+    const parsed = parseTrainCommitTrailers(trainMessage());
+    expect(parsed).toEqual({
+      trainId: "MT-42",
+      attempt: 1,
+      baseSha: BASE_SHA,
+      members: [
+        { pr: 6101, headSha: PR1_SHA },
+        { pr: 6102, headSha: PR2_SHA },
+      ],
+    });
+
+    expect(() => parseTrainCommitTrailers("no trailer block")).toThrow(
+      MergeTrainRejectedError,
+    );
+    expect(() =>
+      parseTrainCommitTrailers(
+        trainMessage({
+          members: [
+            { pr: 6101, headSha: PR1_SHA },
+            { pr: 6101, headSha: PR2_SHA },
+          ],
+        }),
+      ),
+    ).toThrow("Duplicate Member-PR");
+    expect(() =>
+      parseTrainCommitTrailers(trainMessage({ members: [] })),
+    ).toThrow("Incomplete");
+    expect(() =>
+      parseTrainCommitTrailers(
+        trainMessage({
+          members: Array.from({ length: 16 }, (_, i) => ({
+            pr: 7000 + i,
+            headSha: PR1_SHA,
+          })),
+        }),
+      ),
+    ).toThrow("out-of-bounds");
+    expect(() =>
+      parseTrainCommitTrailers(
+        trainMessage({ extraLine: "Signed-off-by: attacker" }),
+      ),
+    ).toThrow("Unexpected trailer");
+    expect(() => mergeTrainBaseCommands("not-a-sha")).toThrow("Invalid");
+  });
+});
+
+describe("Woodpecker merge-train HTTP verification mode", () => {
+  test("merge-train-staging/* returns empty configs immediately without forge or image reads", async () => {
+    const github = vi.fn(createGitHubMock({}));
+    const harness = createTrainApp(github);
+    for (const author of [MERGE_BOT, "shepherdjerred"]) {
+      const response = await harness.app.request(
+        await signedRequest({
+          branch: "merge-train-staging/MT-42-a1",
+          ref: "refs/heads/merge-train-staging/MT-42-a1",
+          author,
+          sender: MERGE_BOT,
+        }),
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ configs: [] });
+    }
+    expect(github).not.toHaveBeenCalled();
+    expect(harness.imageFetcher).not.toHaveBeenCalled();
+    expect(harness.changedBase).not.toHaveBeenCalled();
+    expect(harness.verifyBase).not.toHaveBeenCalled();
+    expect(harness.cancelSupersededMain).not.toHaveBeenCalled();
+  });
+
+  test("valid merge-train/MT-42-a1 push emits PR-tier verification steps + ci-complete with zero main secrets", async () => {
+    const github = createGitHubMock({});
+    const harness = createTrainApp(github, { sourceCache: true });
+
+    const response = await harness.app.request(await signedRequest());
+    expect(response.status).toBe(200);
+    const { configs } = ConfigResponseSchema.parse(await response.json());
+    const byKey = (key: string) =>
+      configs.find((item) => item.name === `.woodpecker/${key}.yaml`)?.data;
+
+    const verify = byKey("verify");
+    expect(verify).toBeDefined();
+    expect(verify).toContain(`test "$$(git rev-parse HEAD^)" = ${BASE_SHA}`);
+    expect(verify).toContain(`export CI_CHANGED_BASE=${BASE_SHA}`);
+    expect(verify).toContain(`CI_CHANGED_BASE: ${BASE_SHA}`);
+    expect(verify).toContain("TURBO_TEAM: monorepo");
+    expect(verify).toContain("GRADLE_BUILD_CACHE_USERNAME: ci-main");
+    expect(verify).toContain("woodpecker-source-main:/woodpecker/source-cache");
+    expect(parse(verify ?? "")).toMatchObject({
+      labels: {
+        backend: "kubernetes",
+        "ci-pool": "pr",
+        "kueue.x-k8s.io/priority-class": "ci-ready",
+      },
+    });
+
+    expect(byKey("pr-dryrun")).toBeDefined();
+
+    const complete = byKey("ci-complete");
+    expect(complete).toBeDefined();
+    expect(complete).toContain("ci/woodpecker/push/verify");
+    expect(complete).toContain("ci/woodpecker/push/pr-dryrun");
+    expect(complete).not.toContain("ci/woodpecker/pr/verify");
+    expect(parse(complete ?? "")).toMatchObject({
+      skip_clone: true,
+      labels: {
+        backend: "kubernetes",
+        "ci-pool": "completion",
+        "kueue.x-k8s.io/priority-class": "ci-ready",
+      },
+    });
+
+    // Zero default-branch publication steps or release secrets.
+    for (const forbiddenStep of [
+      "images",
+      "helm-push",
+      "delivery-publish",
+      "sites",
+      "scout-site-archives",
+      "tofu-archives",
+      "npm-package-archives",
+      "release-please",
+      "publish",
+    ]) {
+      expect(byKey(forbiddenStep), forbiddenStep).toBeUndefined();
+    }
+    const allYaml = configs.map((entry) => entry.data).join("\n");
+    for (const secret of RELEASE_ONLY_SECRETS) {
+      expect(allYaml, secret).not.toContain(secret);
+    }
+
+    // Never consults deliveryPublication flag or main base/supersession APIs.
+    expect(harness.deliveryPublicationEnabled).not.toHaveBeenCalled();
+    expect(harness.changedBase).not.toHaveBeenCalled();
+    expect(harness.verifyBase).not.toHaveBeenCalled();
+    expect(harness.cancelSupersededPr).not.toHaveBeenCalled();
+    expect(harness.cancelSupersededMain).not.toHaveBeenCalled();
+  });
+
+  test("truncated or diverged comparison falls back to full PR-tier graph without main publication", async () => {
+    for (const mode of ["truncated", "diverged"] as const) {
+      const github = createGitHubMock({ changedFiles: mode });
+      const { app } = createTrainApp(github);
+      const response = await app.request(await signedRequest());
+      expect(response.status).toBe(200);
+      const { configs } = ConfigResponseSchema.parse(await response.json());
+      const names = configs.map((entry) => entry.name);
+      expect(names).toContain(".woodpecker/verify.yaml");
+      expect(names).toContain(".woodpecker/playwright-e2e.yaml");
+      expect(names).toContain(".woodpecker/ci-complete.yaml");
+      expect(names).not.toContain(".woodpecker/images.yaml");
+      expect(names).not.toContain(".woodpecker/delivery-publish.yaml");
+    }
+  });
+});
+
+describe("Woodpecker merge-train security boundaries", () => {
+  test.each([
+    {
+      label: "non-bot owner sender",
+      overrides: { author: "shepherdjerred", sender: "shepherdjerred" },
+    },
+    {
+      label: "agent account sender",
+      overrides: { author: "derrej", sender: "derrej" },
+    },
+    {
+      label: "repository automation bot sender",
+      overrides: {
+        author: "long-summer-intern[bot]",
+        sender: "long-summer-intern[bot]",
+      },
+    },
+    {
+      label: "external attacker sender",
+      overrides: { author: "mallory", sender: "mallory" },
+    },
+    {
+      label: "manual trigger on merge-train ref",
+      overrides: { event: "manual", sender: "" },
+    },
+    {
+      label: "mismatched ref",
+      overrides: { ref: "refs/heads/main" },
+    },
+    {
+      label: "invalid merge-train branch name",
+      overrides: {
+        branch: "merge-train/not-a-train",
+        ref: "refs/heads/merge-train/not-a-train",
+      },
+    },
+  ])(
+    "forged or non-bot push ($label) fails closed with 403",
+    async ({ overrides }) => {
+      const github = vi.fn(createGitHubMock({}));
+      const { app, imageFetcher } = createTrainApp(github);
+      const response = await app.request(await signedRequest(overrides));
+      expect(response.status).toBe(403);
+      expect(github).not.toHaveBeenCalled();
+      expect(imageFetcher).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each([
+    {
+      label: "mismatched Base-Sha vs commit parent",
+      mock: { parents: ["b".repeat(40)] },
+    },
+    {
+      label: "merge commit with two parents",
+      mock: { parents: [BASE_SHA, PR1_SHA] },
+    },
+    {
+      label: "mismatched Merge-Train ID vs branch",
+      mock: { message: trainMessage({ trainId: "MT-99" }) },
+    },
+    {
+      label: "mismatched Train-Attempt vs branch",
+      mock: { message: trainMessage({ attempt: 2 }) },
+    },
+    {
+      label: "untrusted member PR author",
+      mock: {
+        pulls: [
+          { number: 6101, headSha: PR1_SHA, author: "shepherdjerred" },
+          { number: 6102, headSha: PR2_SHA, author: "mallory" },
+        ],
+      },
+    },
+    {
+      label: "closed member PR",
+      mock: {
+        pulls: [
+          { number: 6101, headSha: PR1_SHA, state: "closed" },
+          { number: 6102, headSha: PR2_SHA },
+        ],
+      },
+    },
+    {
+      label: "already-merged member PR",
+      mock: {
+        pulls: [
+          { number: 6101, headSha: PR1_SHA, merged: true },
+          { number: 6102, headSha: PR2_SHA },
+        ],
+      },
+    },
+    {
+      label: "stale member PR head SHA",
+      mock: {
+        pulls: [
+          { number: 6101, headSha: "9".repeat(40) },
+          { number: 6102, headSha: PR2_SHA },
+        ],
+      },
+    },
+    {
+      label: "fork member PR",
+      mock: {
+        pulls: [
+          { number: 6101, headSha: PR1_SHA, fork: true },
+          { number: 6102, headSha: PR2_SHA },
+        ],
+      },
+    },
+  ])(
+    "invalid train metadata ($label) fails closed with 403",
+    async ({ mock }) => {
+      const { app, imageFetcher } = createTrainApp(createGitHubMock(mock));
+      const response = await app.request(await signedRequest());
+      expect(response.status).toBe(403);
+      expect(imageFetcher).not.toHaveBeenCalled();
+    },
+  );
+
+  test("unapproved Renovate member PR downgrades train to credentialless without ci-complete, and still rejects later untrusted member", async () => {
+    const unapproved = createGitHubMock({
+      pulls: [
+        { number: 6101, headSha: PR1_SHA, author: "renovate[bot]" },
+        { number: 6102, headSha: PR2_SHA, author: "shepherdjerred" },
+      ],
+    });
+    const { app } = createTrainApp(unapproved, { sourceCache: true });
+    const response = await app.request(await signedRequest());
+    expect(response.status).toBe(200);
+    const { configs } = ConfigResponseSchema.parse(await response.json());
+    expect(configs.map((entry) => entry.name)).not.toContain(
+      ".woodpecker/ci-complete.yaml",
+    );
+    const verify = configs.find(
+      (entry) => entry.name === ".woodpecker/verify.yaml",
+    );
+    expect(verify?.data).toContain(
+      `test "$$(git rev-parse HEAD^)" = ${BASE_SHA}`,
+    );
+    expect(verify?.data).not.toContain("TURBO_TOKEN");
+    expect(verify?.data).not.toContain("woodpecker-source-");
+    expect(configs.every((entry) => !entry.data.includes("secrets:"))).toBe(
+      true,
+    );
+
+    // An unapproved Renovate member cannot short-circuit validation of a later
+    // untrusted member PR.
+    const mixedWithUntrusted = createGitHubMock({
+      pulls: [
+        { number: 6101, headSha: PR1_SHA, author: "renovate[bot]" },
+        { number: 6102, headSha: PR2_SHA, author: "mallory" },
+      ],
+    });
+    await expect(
+      mergeTrainSelection(trainPipeline(), "gh-token", mixedWithUntrusted),
+    ).rejects.toThrow(MergeTrainRejectedError);
+  });
+
+  test("approved Renovate or owner-bot member PR runs PR verification in isolated pull-request cache", async () => {
+    for (const member of [
+      {
+        number: 6101,
+        headSha: PR1_SHA,
+        author: "renovate[bot]",
+        approvedSha: PR1_SHA,
+      },
+      {
+        number: 6101,
+        headSha: PR1_SHA,
+        author: "justin-principal-engineer[bot]",
+      },
+    ]) {
+      const github = createGitHubMock({
+        pulls: [
+          member,
+          { number: 6102, headSha: PR2_SHA, author: "shepherdjerred" },
+        ],
+      });
+      const { app } = createTrainApp(github, { sourceCache: true });
+      const response = await app.request(await signedRequest());
+      expect(response.status).toBe(200);
+      const { configs } = ConfigResponseSchema.parse(await response.json());
+      const verify = configs.find(
+        (entry) => entry.name === ".woodpecker/verify.yaml",
+      );
+      expect(verify?.data).toContain("TURBO_TEAM: monorepo-pull-request");
+      expect(verify?.data).toContain("TURBO_REMOTE_CACHE_SIGNATURE_KEY_PR");
+      expect(verify?.data).toContain(
+        "GRADLE_BUILD_CACHE_USERNAME: ci-pull-request",
+      );
+      expect(verify?.data).toContain("GRADLE_BUILD_CACHE_READ_PASSWORD");
+      expect(verify?.data).not.toContain("GRADLE_BUILD_CACHE_WRITE_PASSWORD");
+      expect(verify?.data).toContain(
+        "woodpecker-source-pr:/woodpecker/source-cache",
+      );
+      expect(verify?.data).not.toContain("woodpecker-source-main");
+      expect(configs.map((entry) => entry.name)).toContain(
+        ".woodpecker/ci-complete.yaml",
+      );
+    }
+  });
+});

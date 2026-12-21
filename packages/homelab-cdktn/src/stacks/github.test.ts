@@ -25,6 +25,9 @@ test("provisioning credentials alone cannot switch off current merging", () => {
   expect(
     provisioned["github_repository_ruleset"]?.["monorepo_merge_writer"],
   ).toBeUndefined();
+  expect(
+    provisioned["github_repository_ruleset"]?.["monorepo_merge_train_refs"],
+  ).toBeUndefined();
 });
 
 test("the active App has only an update exception on PRs and cannot skip any check", () => {
@@ -52,6 +55,26 @@ test("the active App has only an update exception on PRs and cannot skip any che
       admin,
     ],
     rules: { update: true },
+  });
+  expect(rules?.["monorepo_merge_train_refs"]).toEqual({
+    repository: "${github_repository.monorepo.name}",
+    name: "merge-train-refs",
+    target: "branch",
+    enforcement: "active",
+    conditions: {
+      ref_name: {
+        include: [
+          "refs/heads/merge-train/*",
+          "refs/heads/merge-train-staging/*",
+        ],
+        exclude: [],
+      },
+    },
+    bypass_actors: [
+      { actor_id: 123, actor_type: "Integration", bypass_mode: "always" },
+      { actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always" },
+    ],
+    rules: { creation: true, update: true, deletion: true },
   });
   expect(rules?.["monorepo_main"]).toMatchObject({
     bypass_actors: [admin],

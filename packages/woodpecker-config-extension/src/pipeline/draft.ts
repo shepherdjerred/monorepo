@@ -17,12 +17,13 @@ export function limitedPrSteps(input: {
   pipeline: Pipeline;
   context: SelectionContext;
   credentialless: boolean;
+  mergeTrainBase?: string | undefined;
 }): CiStep[] | undefined {
   if (isDraftPrEvent(input.pipeline))
     return [draftPreflightStep(input.images, input.credentialless)];
   return input.credentialless
     ? selectSteps(
-        credentiallessHostedAutomationSteps(input.images),
+        credentiallessHostedAutomationSteps(input.images, input.mergeTrainBase),
         input.context,
       )
     : undefined;

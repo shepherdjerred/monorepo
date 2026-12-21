@@ -3,6 +3,7 @@ import {
   stackBaseCommands,
   type StackVerification,
 } from "#src/pipeline/merge/stack.ts";
+import { mergeTrainBaseCommands } from "#src/pipeline/merge/train-ref.ts";
 import type { CiStep, ResourceTier } from "#src/pipeline/model.ts";
 import {
   BUN_CACHE,
@@ -73,6 +74,7 @@ export function verifyCommands(options: {
   readonly remoteCache: boolean;
   readonly publishHandoff: boolean;
   readonly stack?: StackVerification | undefined;
+  readonly mergeTrainBase?: string | undefined;
 }): string[] {
   const commands = [
     ". ci/scripts/toolchain.sh",
@@ -86,20 +88,24 @@ export function verifyCommands(options: {
     // commits newer than the golden cross the wire.
     `git fetch --no-tags --depth=${HISTORY_DEPTH} origin "$CI_REPO_DEFAULT_BRANCH"`,
     'git update-ref "refs/remotes/origin/$CI_REPO_DEFAULT_BRANCH" FETCH_HEAD',
-    'if [ "$CI_PIPELINE_EVENT" = "pull_request" ] || [ "$CI_PIPELINE_EVENT" = "pull_request_metadata" ]; then',
-    ...(options.stack === undefined
+    ...(options.mergeTrainBase === undefined
       ? [
-          // Deepen the PR head separately, then fetch its target last so FETCH_HEAD
-          // unambiguously names the target branch for the merge-base calculation.
-          `  if git fetch --no-tags --depth=${HISTORY_DEPTH} origin "$CI_COMMIT_SHA" && git fetch --no-tags --depth=${HISTORY_DEPTH} origin "$CI_COMMIT_TARGET_BRANCH"; then`,
-          '    if ! CI_CHANGED_BASE="$(git merge-base HEAD FETCH_HEAD)"; then CI_CHANGED_BASE=""; fi',
-          "  else",
-          '    CI_CHANGED_BASE=""',
-          "  fi",
-          "  export CI_CHANGED_BASE",
+          'if [ "$CI_PIPELINE_EVENT" = "pull_request" ] || [ "$CI_PIPELINE_EVENT" = "pull_request_metadata" ]; then',
+          ...(options.stack === undefined
+            ? [
+                // Deepen the PR head separately, then fetch its target last so FETCH_HEAD
+                // unambiguously names the target branch for the merge-base calculation.
+                `  if git fetch --no-tags --depth=${HISTORY_DEPTH} origin "$CI_COMMIT_SHA" && git fetch --no-tags --depth=${HISTORY_DEPTH} origin "$CI_COMMIT_TARGET_BRANCH"; then`,
+                '    if ! CI_CHANGED_BASE="$(git merge-base HEAD FETCH_HEAD)"; then CI_CHANGED_BASE=""; fi',
+                "  else",
+                '    CI_CHANGED_BASE=""',
+                "  fi",
+                "  export CI_CHANGED_BASE",
+              ]
+            : stackBaseCommands(options.stack)),
+          "fi",
         ]
-      : stackBaseCommands(options.stack)),
-    "fi",
+      : mergeTrainBaseCommands(options.mergeTrainBase)),
     // CI_CHANGED_BASE is empty before the first green main build. Keep the
     // full Turbo build, but compare coverage with a real predecessor instead
     // of the just-fetched origin/main, which may already equal HEAD.
@@ -141,6 +147,7 @@ export function verifyCommands(options: {
 
 export type PipelineInputs = {
   readonly stack?: StackVerification | undefined;
+  readonly mergeTrainBase?: string | undefined;
   readonly deliveryPublication?: boolean;
   readonly images: CiImages;
   /**
@@ -167,6 +174,7 @@ export type PipelineInputs = {
 
 export function buildPipelineSteps({
   stack,
+  mergeTrainBase,
   deliveryPublication = false,
   images,
   changedBase = "",
@@ -190,6 +198,7 @@ export function buildPipelineSteps({
         remoteCache: true,
         publishHandoff: true,
         stack,
+        mergeTrainBase,
       }),
       environment: {
         ...sharedEnvironment,
@@ -225,7 +234,7 @@ export function buildPipelineSteps({
     ...tofuValidationSteps(images),
     ...tofuArchiveSteps(images),
     ...npmPackageArchiveSteps(images),
-    ...playwrightSteps(images, changedBase, true, stack),
+    ...playwrightSteps(images, changedBase, true, { stack, mergeTrainBase }),
     ...catalogReconcileSteps(images),
     ...artifactPublicationSteps(images, sharedEnvironment),
     ...deliveryPublicationSteps(images, deliveryPublication, true),
@@ -270,13 +279,18 @@ export function withLaneEnvironment(step: CiStep, changedBase: string): CiStep {
  */
 export function credentiallessHostedAutomationSteps(
   images: CiImages,
+  mergeTrainBase?: string,
 ): CiStep[] {
   const verify: CiStep = {
     key: "verify",
     label: "verify (credentialless)",
     image: images.base,
-    commands: verifyCommands({ remoteCache: false, publishHandoff: false }),
-    environment: { CI_CHANGED_BASE: "" },
+    commands: verifyCommands({
+      remoteCache: false,
+      publishHandoff: false,
+      mergeTrainBase,
+    }),
+    environment: { CI_CHANGED_BASE: mergeTrainBase ?? "" },
     // Hosted automation deliberately has no remote cache credentials, so this
     // is always the cold-cache form of the exhaustive verify gate.
     timeoutMinutes: 60,
