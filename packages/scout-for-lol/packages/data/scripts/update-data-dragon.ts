@@ -48,6 +48,7 @@ import type { AugmentNameCatalog } from "#src/data-dragon/augment-names-schema.t
 import { analyzePatch, fetchOfficialPatchNotes } from "./patch-analysis.ts";
 import { archiveThenAnalyze } from "./patch-notes-archive.ts";
 import { writePatchChanges } from "./generate-patch-changes.ts";
+import { classifySplashFacing } from "./classify-splash-facing.ts";
 import {
   PatchChangesetHistorySchema,
   type PatchChangeset,
@@ -1681,6 +1682,7 @@ async function main(): Promise<void> {
         discoveries,
       );
       await $`cd ${MONOREPO_ROOT} && bun run --cwd packages/scout-for-lol/packages/data generate:asset-manifest --write`;
+      await classifySplashFacing();
       return;
     }
     // --ability-facts-only regenerates just assets/ability-facts/ from the
@@ -1795,26 +1797,18 @@ async function main(): Promise<void> {
       communityDragonPositionsUrl,
     );
 
-    // Download champion loading screen images (skin 0 only) — must run after champion data
+    // Download champion loading screen and splash art (skin 0 only) — must run after champion data
+    const modernChampions = {
+      data: Object.fromEntries(
+        Object.entries(championList.data).filter(
+          ([, entry]) => !entry.id.startsWith("Jade_"),
+        ),
+      ),
+    };
     const { imageCount: loadingImagesCount } =
-      await downloadChampionLoadingImages(cdVersion, {
-        data: Object.fromEntries(
-          Object.entries(championList.data).filter(
-            ([, entry]) => !entry.id.startsWith("Jade_"),
-          ),
-        ),
-      });
-
-    // Download high-res champion splash art (base skin 0) for the ranked
-    // report designs — keyed by champion id/name, no champion-data dependency.
+      await downloadChampionLoadingImages(cdVersion, modernChampions);
     const { imageCount: splashImagesCount } =
-      await downloadChampionSplashImages(version, {
-        data: Object.fromEntries(
-          Object.entries(championList.data).filter(
-            ([, entry]) => !entry.id.startsWith("Jade_"),
-          ),
-        ),
-      });
+      await downloadChampionSplashImages(version, modernChampions);
     const classicImagesCount = await downloadClassicChampionAssets(
       version,
       cdVersion,
@@ -1823,6 +1817,9 @@ async function main(): Promise<void> {
     );
     await $`cd ${MONOREPO_ROOT} && bun run --cwd packages/scout-for-lol/packages/data generate:asset-manifest --write`;
     await $`cd ${MONOREPO_ROOT} && bun run --cwd packages/scout-for-lol/packages/data generate:game-facts`;
+    // New or changed splashes get a facing entry; a model failure fails the
+    // refresh rather than leaving the metadata stale.
+    await classifySplashFacing();
 
     const totalImages =
       spellImagesCount +

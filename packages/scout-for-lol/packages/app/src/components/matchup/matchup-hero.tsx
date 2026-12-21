@@ -1,4 +1,5 @@
 import type { Lane } from "@scout-for-lol/data";
+import { splashPresentation } from "@scout-for-lol/data/browser-assets";
 import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { ChampionFace } from "@scout-for-lol/design-system/domain/profile/champion-face";
 import { DuelHero } from "@scout-for-lol/design-system/domain/profile/duel-hero";
@@ -45,8 +46,14 @@ export function MatchupHero(props: {
   return (
     <DuelHero
       aria-labelledby="matchup-h"
-      start={{ champion: champion.championId }}
-      end={{ champion: opponent.championId }}
+      start={{
+        champion: champion.championId,
+        mirrored: splashPresentation(champion.championId, "left").mirrored,
+      }}
+      end={{
+        champion: opponent.championId,
+        mirrored: splashPresentation(opponent.championId, "right").mirrored,
+      }}
     >
       <h1
         id="matchup-h"
