@@ -1,3 +1,4 @@
+import { historyFromJSON } from "@temporalio/common/proto-utils";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
@@ -5,6 +6,7 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 import type { MergeResult } from "@shepherdjerred/ops-model/merge.ts";
 import type { MergeTrainResult } from "@shepherdjerred/ops-model/merge-train.ts";
+import beforeTrainPriorityHistory from "./fixtures/merge-tick-before-train-priority.history.json" with { type: "json" };
 
 async function runTickWithActivities(
   activitiesImpl: Record<string, (...args: never[]) => unknown>,
@@ -141,4 +143,15 @@ test("prioritizes Merge Train work ahead of continuous pending batch polling (IN
   ]);
   expect(trainCalls).toBe(4);
   expect(batchCalls).toBe(10);
+}, 60_000);
+
+test("replays pre-patch runMergeTick history deterministically", async () => {
+  const workflowBundle = await workflowBundleFor(
+    new URL("merge.ts", import.meta.url).pathname,
+  );
+  const recorded = historyFromJSON(beforeTrainPriorityHistory);
+  expect(JSON.stringify(recorded)).not.toContain(
+    "merge-tick-prioritize-trains-v1",
+  );
+  await Worker.runReplayHistory({ workflowBundle }, recorded);
 }, 60_000);

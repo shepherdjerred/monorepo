@@ -1,6 +1,8 @@
-import { proxyActivities, uuid4 } from "@temporalio/workflow";
+import { patched, proxyActivities, uuid4 } from "@temporalio/workflow";
 import type { MergeActivities } from "#activities/ci/merge.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+
+const PRIORITIZE_TRAINS_PATCH = "merge-tick-prioritize-trains-v1";
 
 const { claimAndRunMerge, claimAndRunMergeTrain } =
   proxyActivities<MergeActivities>({
@@ -41,10 +43,28 @@ async function runOneBatchStep(): Promise<
   return "processed";
 }
 
-/** Keep the provider result in durable history before acknowledging it in
- * Hub. Only the idempotent result post is eligible for Temporal retries. */
-export async function runMergeTick() {
-  const deadline = Date.now() + 45_000;
+async function runLegacyMergeTick(deadline: number) {
+  let processed = 0;
+  // Bound both fast and slow drains. Hub excludes deferred batches, and
+  // the final in-flight operation retains its full result delivery budget.
+  while (processed < 12 && Date.now() < deadline) {
+    const result = await claimAndRunMerge(uuid4(), uuid4());
+    if (result !== null) {
+      await recordMergeResult(result);
+      processed++;
+      if (result.outcome.kind === "unknown") break;
+      continue;
+    }
+    const trainResult = await claimAndRunMergeTrain(uuid4(), uuid4());
+    if (trainResult === null) break;
+    await recordMergeTrainResult(trainResult);
+    processed++;
+    if (trainResult.outcome.kind === "unknown") break;
+  }
+  return { processed };
+}
+
+async function runPrioritizedMergeTick(deadline: number) {
   let processed = 0;
   let trainsExhausted = false;
   // Bound both fast and slow drains. Prioritize train work ahead of batch
@@ -68,4 +88,14 @@ export async function runMergeTick() {
     if (batchStep === "recheck-trains") trainsExhausted = false;
   }
   return { processed };
+}
+
+/** Keep the provider result in durable history before acknowledging it in
+ * Hub. Only the idempotent result post is eligible for Temporal retries. */
+export async function runMergeTick() {
+  const deadline = Date.now() + 45_000;
+  if (!patched(PRIORITIZE_TRAINS_PATCH)) {
+    return await runLegacyMergeTick(deadline);
+  }
+  return await runPrioritizedMergeTick(deadline);
 }
