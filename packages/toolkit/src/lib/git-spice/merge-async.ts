@@ -13,7 +13,7 @@ const pending = z.object({
     merge_method: z.literal("squash"),
     merge_action: z.literal("direct_merge"),
     expected_head_sha: z.string(),
-    bypass_rules: z.literal(false).optional(),
+    bypass_rules: z.literal(true).optional(),
   }),
 });
 const complete = z.object({
@@ -44,7 +44,11 @@ export async function submitNativeMerge(
         sha: top.headSha,
         merge_method: "squash",
         merge_action: "direct_merge",
-        bypass_rules: false,
+        // Required so GitHub applies the App's explicit PR-only bypass on the
+        // separate merge-writer ruleset (type: "update"). The main ruleset
+        // does not list this App as a bypass actor, so required checks and
+        // squash-only PR rules remain enforced by GitHub.
+        bypass_rules: true,
       }),
     );
     // Only explicit rejections of this PUT prove no work was accepted.
