@@ -380,7 +380,7 @@ export class GitHubClient {
     signal: AbortSignal | undefined,
     maxAgeMs: number,
   ): Promise<CiRules> {
-    const key = `rules:${this.identity}:${this.repo}:${branch}`;
+    const key = `rules:v2:${this.identity}:${this.repo}:${branch}`;
     const memo =
       maxAgeMs > 0 ? await this.store.read(key, RulesMemoSchema) : undefined;
     if (memo !== undefined && this.now() - memo.readAt < maxAgeMs)
@@ -411,6 +411,9 @@ export class GitHubClient {
     ]);
     const result: CiRules = { checks: [], strict: false, approvals: 0 };
     for (const rule of rules) {
+      if (rule.type === "update") {
+        result.restrictsUpdates = true;
+      }
       if (rule.type === "required_status_checks") {
         const parameters = RequiredStatusParameters.parse(rule.parameters);
         result.strict ||= parameters.strict_required_status_checks_policy;

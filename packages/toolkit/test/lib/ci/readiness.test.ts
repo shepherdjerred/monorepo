@@ -316,6 +316,31 @@ describe("review and structural readiness", () => {
     snapshot.consistent = false;
     expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("waiting");
   });
+  test("update-restricted trunk ruleset explains mergeable_state blocked without weakening gates", () => {
+    const snapshot = ciFixture();
+    snapshot.pr.mergeable = true;
+    snapshot.pr.mergeable_state = "blocked";
+    expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("waiting");
+
+    snapshot.rules.restrictsUpdates = true;
+    expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("ready");
+
+    snapshot.pr.mergeable = false;
+    expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("failure");
+
+    snapshot.pr.mergeable = true;
+    snapshot.pr.draft = true;
+    expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("human_action");
+
+    snapshot.pr.draft = false;
+    snapshot.checks[0] = {
+      name: "ci/merge-conflict",
+      state: "pending",
+      url: null,
+      appId: null,
+    };
+    expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("waiting");
+  });
   test("unknown states fail loudly", () => {
     expect(() =>
       pipelineState({
