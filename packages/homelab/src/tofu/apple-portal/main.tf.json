@@ -23,6 +23,10 @@
     {
       "id": "org.reactjs.native.example.TasksForObsidian.watchkitapp.widgets",
       "to": "apple_bundle_id_app_groups.facet_watch_widgets_app_groups"
+    },
+    {
+      "id": "98D77B20-0714-4B60-BFC4-79B4948CAE89/00b1e2a5-b2b1-4085-91e6-ef698243c42c",
+      "to": "apple_xcode_cloud_webhook.facet_ios_xc_webhook"
     }
   ],
   "provider": {
@@ -41,7 +45,7 @@
       "tasksforobsidian": {
         "identifier": "group.com.tasksforobsidian",
         "lifecycle": { "prevent_destroy": true },
-        "name": "Facet Shared App Group"
+        "name": "TaskNotes shared app data"
       }
     },
     "apple_bundle_id_app_groups": {
@@ -74,7 +78,7 @@
     "apple_xcode_cloud_webhook": {
       "facet_ios_xc_webhook": {
         "enabled": true,
-        "name": "Homelab Temporal Alertmanager",
+        "name": "PagerDuty",
         "product_id": "98D77B20-0714-4B60-BFC4-79B4948CAE89",
         "url": "https://xcode-cloud-webhook.sjer.red/hook/${var.xcode_cloud_webhook_token}"
       }

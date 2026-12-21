@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -85,8 +86,17 @@ func (r *xcodeCloudWebhookResource) Configure(_ context.Context, req resource.Co
 	r.client = extractClient(req.ProviderData, &resp.Diagnostics)
 }
 
-func (r *xcodeCloudWebhookResource) webhookClient() *xcwebhook.Client {
-	return xcwebhook.New(r.client.XcodeCloudAPIBaseURL(), r.client.TeamID(), r.client)
+func (r *xcodeCloudWebhookResource) webhookClient(ctx context.Context, diags *diag.Diagnostics) *xcwebhook.Client {
+	if err := r.client.RequireAuthMode(ascrunner.AuthModeWebSession); err != nil {
+		diags.AddError("Unsupported provider authentication mode", err.Error())
+		return nil
+	}
+	providerID, err := r.client.WebPublicProviderID(ctx)
+	if err != nil {
+		diags.AddError("Failed to resolve Xcode Cloud provider", err.Error())
+		return nil
+	}
+	return xcwebhook.New(r.client.XcodeCloudAPIBaseURL(), providerID, r.client)
 }
 
 func (r *xcodeCloudWebhookResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -96,12 +106,12 @@ func (r *xcodeCloudWebhookResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	if err := r.client.RequireAuthMode(ascrunner.AuthModeWebSession); err != nil {
-		resp.Diagnostics.AddError("Unsupported provider authentication mode", err.Error())
+	client := r.webhookClient(ctx, &resp.Diagnostics)
+	if client == nil {
 		return
 	}
 
-	created, err := r.webhookClient().Create(ctx, plan.ProductID.ValueString(), &xcwebhook.Webhook{
+	created, err := client.Create(ctx, plan.ProductID.ValueString(), &xcwebhook.Webhook{
 		Name:    plan.Name.ValueString(),
 		URL:     plan.URL.ValueString(),
 		Enabled: plan.Enabled.ValueBool(),
@@ -122,12 +132,12 @@ func (r *xcodeCloudWebhookResource) Read(ctx context.Context, req resource.ReadR
 		return
 	}
 
-	if err := r.client.RequireAuthMode(ascrunner.AuthModeWebSession); err != nil {
-		resp.Diagnostics.AddError("Unsupported provider authentication mode", err.Error())
+	client := r.webhookClient(ctx, &resp.Diagnostics)
+	if client == nil {
 		return
 	}
 
-	hook, err := r.webhookClient().Get(ctx, state.ProductID.ValueString(), state.ID.ValueString())
+	hook, err := client.Get(ctx, state.ProductID.ValueString(), state.ID.ValueString())
 	if errors.Is(err, xcwebhook.ErrNotFound) {
 		resp.State.RemoveResource(ctx)
 		return
@@ -149,12 +159,12 @@ func (r *xcodeCloudWebhookResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
-	if err := r.client.RequireAuthMode(ascrunner.AuthModeWebSession); err != nil {
-		resp.Diagnostics.AddError("Unsupported provider authentication mode", err.Error())
+	client := r.webhookClient(ctx, &resp.Diagnostics)
+	if client == nil {
 		return
 	}
 
-	updated, err := r.webhookClient().Update(ctx, plan.ProductID.ValueString(), state.ID.ValueString(), &xcwebhook.Webhook{
+	updated, err := client.Update(ctx, plan.ProductID.ValueString(), state.ID.ValueString(), &xcwebhook.Webhook{
 		Name:    plan.Name.ValueString(),
 		URL:     plan.URL.ValueString(),
 		Enabled: plan.Enabled.ValueBool(),
@@ -175,12 +185,12 @@ func (r *xcodeCloudWebhookResource) Delete(ctx context.Context, req resource.Del
 		return
 	}
 
-	if err := r.client.RequireAuthMode(ascrunner.AuthModeWebSession); err != nil {
-		resp.Diagnostics.AddError("Unsupported provider authentication mode", err.Error())
+	client := r.webhookClient(ctx, &resp.Diagnostics)
+	if client == nil {
 		return
 	}
 
-	err := r.webhookClient().Delete(ctx, state.ProductID.ValueString(), state.ID.ValueString())
+	err := client.Delete(ctx, state.ProductID.ValueString(), state.ID.ValueString())
 	if err != nil && !errors.Is(err, xcwebhook.ErrNotFound) {
 		resp.Diagnostics.AddError("Failed to delete Xcode Cloud webhook", err.Error())
 	}

@@ -173,11 +173,46 @@ func (c *Client) doJSON(ctx context.Context, method, endpoint string, body, dst 
 
 // List lists all Xcode Cloud webhooks configured for productID.
 func (c *Client) List(ctx context.Context, productID string) ([]Webhook, error) {
+	var raw json.RawMessage
+	if err := c.doJSON(ctx, http.MethodGet, c.webhooksPath(productID), nil, &raw, ""); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, errors.New("webhook collection returned HTTP 404")
+		}
+		return nil, err
+	}
+	return decodeWebhookList(raw)
+}
+
+func decodeWebhookList(raw json.RawMessage) ([]Webhook, error) {
+	if bytes.HasPrefix(bytes.TrimSpace(raw), []byte("[")) {
+		var items []struct {
+			ID      string `json:"id"`
+			Content struct {
+				Name string `json:"name"`
+				URL  string `json:"url"`
+			} `json:"content"`
+		}
+		if err := json.Unmarshal(raw, &items); err != nil {
+			return nil, fmt.Errorf("decode Xcode Cloud webhook list: %w", err)
+		}
+		webhooks := make([]Webhook, 0, len(items))
+		for _, item := range items {
+			if item.ID == "" || item.Content.Name == "" || item.Content.URL == "" {
+				return nil, errors.New("webhook list entry is missing an ID, name, or URL")
+			}
+			// Xcode Cloud lists delivery destinations without an enabled field.
+			webhooks = append(webhooks, Webhook{ID: item.ID, Name: item.Content.Name, URL: item.Content.URL, Enabled: true})
+		}
+		return webhooks, nil
+	}
 	var resp struct {
 		Webhooks []Webhook `json:"webhooks"`
 	}
-	if err := c.doJSON(ctx, http.MethodGet, c.webhooksPath(productID), nil, &resp, ""); err != nil {
-		return nil, err
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		return nil, fmt.Errorf("decode Xcode Cloud webhook list: %w", err)
+	}
+	if resp.Webhooks == nil {
+		return nil, errors.New("webhook list is missing the webhooks field")
 	}
 	return resp.Webhooks, nil
 }
