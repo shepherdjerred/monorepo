@@ -7,11 +7,13 @@ import {
 import {
   handleIosAction,
   handleStateChanged,
+  syncPetCareStates,
+} from "./triggers.ts";
+import {
   signalChristmasTreeReconciler,
   signalClimateReconciler,
-  syncPetCareStates,
   syncRoborockStates,
-} from "./triggers.ts";
+} from "./ha-signals.ts";
 import { startGithubWebhook, type WebhookHandle } from "./github-webhook.ts";
 import {
   startAgentTaskApi,

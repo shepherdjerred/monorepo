@@ -5,11 +5,13 @@ import type { PetCareSensorUpdate } from "#shared/infra/pet-care.ts";
 import {
   handleIosAction,
   handleStateChanged,
+  syncPetCareStates,
+} from "./triggers.ts";
+import {
   signalChristmasTreeReconciler,
   signalClimateReconciler,
-  syncPetCareStates,
   syncRoborockStates,
-} from "./triggers.ts";
+} from "./ha-signals.ts";
 import {
   CHRISTMAS_TREE_LIGHT,
   CHRISTMAS_TREE_TRIGGER_SIGNAL,
