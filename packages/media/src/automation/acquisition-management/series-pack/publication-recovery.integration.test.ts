@@ -13,13 +13,13 @@ import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { SeriesPackPublicationOutcomeV3Schema } from "#shared/acquisition/series-pack-publication-v1.ts";
 import { canonicalJson } from "#migration/profile-import.ts";
 import { z } from "zod";
-import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
 import {
   assertOriginalAssetFilesSha256,
+  perEpisodeSeriesPackTestHarness,
   revokeLastLeafAfterBatchZero,
 } from "./test-support.ts";
 
-const h = managedSeriesTestHarness();
+const h = perEpisodeSeriesPackTestHarness();
 
 async function fixture() {
   return sealPerEpisodePublicationFixture(

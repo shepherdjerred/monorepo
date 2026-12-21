@@ -5,7 +5,7 @@ import type {
   ReleaseCandidate,
 } from "#generated/prisma/client.ts";
 import { MediaError } from "#application/errors.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { parseJsonValue, snapshotHash } from "#migration/profile-import.ts";
 import { EpisodeNumberingSchema } from "#shared/numbering.ts";
 import {
   NumberingProvenanceSchema,
@@ -19,7 +19,7 @@ import {
 import { CatalogIdentitySchema } from "#shared/acquisition/catalog.ts";
 
 export function identityHash(value: unknown): string {
-  return snapshotHash(z.json().parse(value));
+  return snapshotHash(parseJsonValue(value));
 }
 
 export function candidateDigest(row: ReleaseCandidate): string {

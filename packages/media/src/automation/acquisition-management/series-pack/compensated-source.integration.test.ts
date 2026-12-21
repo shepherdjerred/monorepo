@@ -12,17 +12,17 @@ import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { SeriesPackPublicationOutcomeV3Schema } from "#shared/acquisition/series-pack-publication-v1.ts";
-import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
 import {
   assertCurrentShowBindings,
   assertExhaustedBudgetBlocksSourceRemoval,
   assertSeedRemovableAndRemoved,
   assertTransitionImmutableAndRemovalIdempotent,
+  perEpisodeSeriesPackTestHarness,
   revokeLastLeafAfterBatchZero,
   seedingWithBudget,
 } from "./test-support.ts";
 
-const h = managedSeriesTestHarness();
+const h = perEpisodeSeriesPackTestHarness();
 
 test("a real six-batch compensation seal permits obsolete source cleanup without changing any original library version or serving binding", async () => {
   const { original, upgrade } = h.videos();

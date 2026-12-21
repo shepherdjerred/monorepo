@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
+import { perEpisodeSeriesPackTestHarness } from "./test-support.ts";
 import {
   stagedPerEpisodePublicationFixture,
   sealPerEpisodePublicationFixture,
@@ -16,7 +16,7 @@ import { canonicalJson } from "#migration/profile-import.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { providedAllowance } from "#testing/series-workflow/per-episode/publication-acceptance.ts";
 
-const h = managedSeriesTestHarness();
+const h = perEpisodeSeriesPackTestHarness();
 async function staged() {
   return stagedPerEpisodePublicationFixture(
     h.database(),

@@ -208,10 +208,6 @@
       "clones": 1,
       "tokens": 77
     },
-    "packages/media/src/automation/reconciliation/library-series.integration.test.ts|packages/media/src/testing/series-workflow/per-episode/import.integration.test.ts": {
-      "clones": 1,
-      "tokens": 100
-    },
     "packages/media/src/automation/seeding/movie-upgrade-source.integration.test.ts|packages/media/src/testing/movie-workflow/retry-continuation-fixture.ts": {
       "clones": 1,
       "tokens": 92

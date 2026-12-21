@@ -1,6 +1,7 @@
 import { link, lstat, rename } from "node:fs/promises";
 import nodePath from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { z } from "zod";
 import { exists, unlinkRegular } from "./operations-io.ts";
 import { FileOperationConflict } from "./operations-types.ts";
 import {
@@ -13,6 +14,8 @@ type LocalMeasurement = {
   proof: VerifiedFileProof;
   ancestors: ReturnType<ContentProof["reviewAncestors"]>;
 };
+
+const EnoentErrorSchema = z.object({ code: z.literal("ENOENT") });
 
 /** Process-local evidence, including absence. Never serialize this capability into a journal. */
 export class ContentProof {
@@ -80,8 +83,13 @@ export class ContentProof {
     checkpoint: () => Promise<void>,
     measure?: () => Promise<LocalMeasurement | null>,
   ) {
-    if (!(await exists(path))) return null;
-    const identity = await lstat(path, { bigint: true });
+    let identity;
+    try {
+      identity = await lstat(path, { bigint: true });
+    } catch (error) {
+      if (EnoentErrorSchema.safeParse(error).success) return null;
+      throw error;
+    }
     const existing = [...this.files.values()].find(
       (file) =>
         file !== null && file.dev === identity.dev && file.ino === identity.ino,
@@ -145,6 +153,25 @@ export class ContentProof {
       mtimeNs: proof.mtimeNs.toString(),
       ctimeNs: proof.ctimeNs.toString(),
       ancestors: this.reviewAncestors(path),
+    };
+  }
+
+  /** Single-pass observation for publication recording without redundant ancestor re-checks. */
+  async observe(path: string) {
+    const file = await this.assert(path);
+    const parentProofs = this.reviewAncestors(path);
+    if (file === null)
+      return { state: "absent" as const, ancestors: parentProofs };
+    return {
+      state: "present" as const,
+      file,
+      identity: {
+        device: file.dev.toString(),
+        inode: file.ino.toString(),
+        mtimeNs: file.mtimeNs.toString(),
+        ctimeNs: file.ctimeNs.toString(),
+        ancestors: parentProofs,
+      },
     };
   }
 
@@ -298,20 +325,22 @@ export class ContentProof {
   }
 
   private async assertParents(path: string): Promise<void> {
-    for (const parent of ancestors(path)) {
-      const proof = this.parents.get(parent);
-      const info = await lstat(parent, { bigint: true });
-      if (
-        proof === undefined ||
-        !info.isDirectory() ||
-        info.isSymbolicLink() ||
-        info.dev !== proof.dev ||
-        info.ino !== proof.ino
-      )
-        throw new FileOperationConflict(
-          "Media ancestor changed after verification",
-        );
-    }
+    await Promise.all(
+      ancestors(path).map(async (parent) => {
+        const proof = this.parents.get(parent);
+        const info = await lstat(parent, { bigint: true });
+        if (
+          proof === undefined ||
+          !info.isDirectory() ||
+          info.isSymbolicLink() ||
+          info.dev !== proof.dev ||
+          info.ino !== proof.ino
+        )
+          throw new FileOperationConflict(
+            "Media ancestor changed after verification",
+          );
+      }),
+    );
   }
 }
 

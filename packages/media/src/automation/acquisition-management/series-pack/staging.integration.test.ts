@@ -17,13 +17,13 @@ import { FilePlanSchema } from "#automation/files/types.ts";
 import { validateSubtitle } from "#integrations/subtitle-validation.ts";
 import { assertSeriesPackStagingObservationCurrentV1 } from "#infrastructure/acquisition-identity/series-pack/staging/observation.ts";
 import type { SeriesPackStagingScopeV1 } from "#shared/acquisition/series-pack-staging-v1.ts";
-import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
 import {
   assertUnpublishedStagingState,
+  perEpisodeSeriesPackTestHarness,
   readyPerEpisodePack,
 } from "./test-support.ts";
 
-const h = managedSeriesTestHarness();
+const h = perEpisodeSeriesPackTestHarness();
 
 function readyPack() {
   return readyPerEpisodePack(h);

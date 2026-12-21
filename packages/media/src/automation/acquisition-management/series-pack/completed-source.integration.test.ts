@@ -16,16 +16,16 @@ import { createOutboxActivities } from "#automation/store.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
 import {
   assertCurrentShowBindings,
   assertExhaustedBudgetBlocksSourceRemoval,
   assertSeedRemovableAndRemoved,
   assertTransitionImmutableAndRemovalIdempotent,
+  perEpisodeSeriesPackTestHarness,
   seedingWithBudget,
 } from "./test-support.ts";
 
-const h = managedSeriesTestHarness();
+const h = perEpisodeSeriesPackTestHarness();
 
 test("a genuine completed twenty-four-file publication protects pending household captions, then removes only its owned source after actual caption installation and policy satisfaction", async () => {
   await h.context().refreshWriterLease();

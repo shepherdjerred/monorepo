@@ -17,6 +17,25 @@ export const ProfileSnapshotSchema = z.object({
   inventories: z.array(SourceInventorySchema),
 });
 type Json = z.infer<ReturnType<typeof z.json>>;
+export function parseJsonValue(value: unknown): Json {
+  if (value === null || typeof value === "string" || typeof value === "boolean")
+    return value;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new TypeError("Invalid JSON number");
+    return value;
+  }
+  if (Array.isArray(value)) return value.map((item) => parseJsonValue(item));
+  if (typeof value === "object") {
+    const proto: unknown = Object.getPrototypeOf(value);
+    if (proto !== null && proto !== Object.prototype)
+      throw new TypeError("Invalid JSON object");
+    const result: Record<string, Json> = {};
+    for (const [key, item] of Object.entries(value))
+      result[key] = parseJsonValue(item);
+    return result;
+  }
+  throw new TypeError("Invalid JSON value");
+}
 function canonical(value: Json): Json {
   if (Array.isArray(value)) return value.map((item) => canonical(item));
   return typeof value !== "object" || value === null
@@ -88,7 +107,7 @@ export function importResolvedProfiles(value: unknown): ProfileImportReport[] {
   const snapshot = ProfileSnapshotSchema.parse(value);
   return snapshot.inventories.map((inventory) => {
     validateInventory(inventory);
-    const hash = snapshotHash(z.json().parse(inventory));
+    const hash = snapshotHash(parseJsonValue(inventory));
     const commit =
       VERIFIED_SOURCE_COMMITS[`${inventory.source}:${inventory.version}`];
     const unsupported = [

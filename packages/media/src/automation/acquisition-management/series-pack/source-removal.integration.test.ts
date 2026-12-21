@@ -13,17 +13,17 @@ import {
 } from "#testing/series-workflow/per-episode/publication-acceptance.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
-import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
 import {
   assertCurrentShowBindings,
   assertExhaustedBudgetBlocksSourceRemoval,
   assertFailedPlexTriggersRollback,
   assertSeedRemovableAndRemoved,
   assertTransitionImmutableAndRemovalIdempotent,
+  perEpisodeSeriesPackTestHarness,
   seedingWithBudget,
 } from "./test-support.ts";
 
-const h = managedSeriesTestHarness();
+const h = perEpisodeSeriesPackTestHarness();
 
 test("a real twenty-four-file failed-Plex rollback retains both playable seasons while removing only its isolated owned source under the original hundred-row allowance", async () => {
   const { original, upgrade } = h.videos();
