@@ -35,15 +35,15 @@ mobs:
     blast: 0
   armored-zombie:
     type: ZOMBIE
-    health: 1.2
-    damage: 1.0
+    health: 1.1
+    damage: 0.55
     speed: 1.0
     scale: 1.0
     name: null
     equipment:
       HEAD: IRON_HELMET
       CHEST: CHAINMAIL_CHESTPLATE
-      MAIN_HAND: IRON_SWORD
+      MAIN_HAND: WOODEN_SWORD
     rider: null
     behavior: VANILLA
     blast: 0
@@ -61,7 +61,7 @@ mobs:
   drowned:
     type: DROWNED
     health: 1.0
-    damage: 1.0
+    damage: 0.75
     speed: 1.0
     scale: 1.0
     name: null
@@ -143,7 +143,7 @@ mobs:
   creeper:
     type: CREEPER
     health: 1.0
-    damage: 1.0
+    damage: 0.85
     speed: 1.0
     scale: 1.0
     name: null
@@ -177,12 +177,12 @@ mobs:
   vindicator:
     type: VINDICATOR
     health: 1.0
-    damage: 0.8
+    damage: 0.35
     speed: 1.0
     scale: 1.0
     name: null
     equipment:
-      MAIN_HAND: IRON_AXE
+      MAIN_HAND: WOODEN_AXE
     rider: null
     behavior: CHASE
     blast: 0
@@ -222,8 +222,8 @@ mobs:
     blast: 0
   brute-guard:
     type: PIGLIN_BRUTE
-    health: 0.8
-    damage: 0.6
+    health: 0.7
+    damage: 0.4
     speed: 1.0
     scale: 1.0
     name: null
@@ -272,13 +272,13 @@ mobs:
     type: SHEEP
     health: 0.5
     damage: 1.0
-    speed: 1.3
+    speed: 1.15
     scale: 1.0
     name: Explosive Sheep
     equipment: {}
     rider: null
     behavior: KAMIKAZE
-    blast: 1.5
+    blast: 1.0
   silverfish:
     type: SILVERFISH
     health: 1.0
@@ -323,7 +323,7 @@ mobs:
     equipment: {}
     rider: null
     behavior: KAMIKAZE
-    blast: 2.0
+    blast: 1.35
   # They do nothing but follow players (wave 65, since 2015).
   rainbow-sheep:
     type: SHEEP
@@ -445,7 +445,7 @@ mobs:
   heartwood:
     type: CREAKING
     health: 1.0
-    damage: 0.8
+    damage: 1.1
     speed: 1.0
     scale: 1.4
     name: null
@@ -456,7 +456,7 @@ mobs:
   warlord:
     type: PIGLIN_BRUTE
     health: 1.0
-    damage: 0.7
+    damage: 0.45
     speed: 1.0
     scale: 1.5
     name: null
@@ -469,7 +469,7 @@ mobs:
   ravager:
     type: RAVAGER
     health: 1.0
-    damage: 0.7
+    damage: 0.6
     speed: 1.0
     scale: 1.0
     name: null
@@ -480,7 +480,7 @@ mobs:
   colossus:
     type: ZOMBIE
     health: 1.0
-    damage: 1.5
+    damage: 1.25
     speed: 0.9
     scale: 4.0
     name: null
@@ -530,7 +530,7 @@ bosses:
   gale-sovereign:
     mob: gale-sovereign
     name: The Gale Sovereign
-    health: 160
+    health: 180
     bar: WHITE
     abilities:
       - type: KNOCKBACK_SLAM
@@ -572,7 +572,7 @@ bosses:
   heartwood:
     mob: heartwood
     name: Heartwood
-    health: 260
+    health: 280
     bar: GREEN
     abilities:
       # Four hearts of five hits each; an untouched heart moves every 25 s.
@@ -591,7 +591,7 @@ bosses:
   warlord:
     mob: warlord
     name: Warlord Gorrak
-    health: 320
+    health: 300
     bar: RED
     abilities:
       - type: LIGHTNING_AURA
@@ -645,7 +645,7 @@ bosses:
   colossus:
     mob: colossus
     name: The Colossus
-    health: 460
+    health: 450
     bar: BLUE
     abilities:
       - type: KNOCKBACK_SLAM
@@ -719,7 +719,7 @@ waves:
     kind: SWARM
     spawns:
       - mob: explosive-sheep
-        count: 6
+        count: 5
         growth: 0
     boss: null
   - from: 6
@@ -744,7 +744,7 @@ waves:
         count: 2
         growth: 0
       - mob: zombie
-        count: 2
+        count: 3
         growth: 0
     boss: null
   - from: 9
@@ -752,10 +752,10 @@ waves:
     kind: STANDARD
     spawns:
       - mob: armored-zombie
-        count: 3
+        count: 2
         growth: 0
       - mob: skeleton
-        count: 3
+        count: 2
         growth: 0
       - mob: spider
         count: 2
@@ -766,6 +766,9 @@ waves:
     kind: BOSS
     spawns:
       - mob: skeleton
+        count: 2
+        growth: 0
+      - mob: zombie
         count: 2
         growth: 0
     boss: parched-king
@@ -783,7 +786,7 @@ waves:
     spawns:
       - mob: husk
         count: 3
-        growth: 1
+        growth: 0.5
       - mob: stray
         count: 2
         growth: 0.5
@@ -804,24 +807,24 @@ waves:
     kind: STANDARD
     spawns:
       - mob: armored-zombie
-        count: 4
+        count: 2
         growth: 1
       - mob: bogged
         count: 2
-        growth: 1
-      - mob: creeper
-        count: 1
         growth: 0.5
+      - mob: husk
+        count: 2
+        growth: 0
     boss: null
   - from: 18
     to: 18
     kind: CAVALRY
     spawns:
       - mob: zombie-horseman
-        count: 3
+        count: 2
         growth: 0
       - mob: skeleton
-        count: 2
+        count: 3
         growth: 0
     boss: null
   - from: 19
@@ -829,19 +832,25 @@ waves:
     kind: STANDARD
     spawns:
       - mob: vindicator
-        count: 2
+        count: 1
         growth: 0
       - mob: pillager
         count: 2
         growth: 0
-      - mob: husk
-        count: 3
+      - mob: armored-zombie
+        count: 2
         growth: 0
     boss: null
   - from: 20
     to: 20
     kind: BOSS
-    spawns: []
+    spawns:
+      - mob: stray
+        count: 2
+        growth: 0
+      - mob: armored-zombie
+        count: 2
+        growth: 0
     boss: gale-sovereign
   - from: 21
     to: 21
@@ -859,13 +868,13 @@ waves:
     kind: STANDARD
     spawns:
       - mob: vindicator
-        count: 2
+        count: 1
         growth: 0.5
       - mob: pillager
-        count: 3
+        count: 2
         growth: 0.5
       - mob: armored-zombie
-        count: 3
+        count: 2
         growth: 0.5
     boss: null
   - from: 25
@@ -873,7 +882,7 @@ waves:
     kind: SWARM
     spawns:
       - mob: vex
-        count: 8
+        count: 7
         growth: 0
     boss: null
   - from: 26
@@ -881,13 +890,13 @@ waves:
     kind: STANDARD
     spawns:
       - mob: drowned
-        count: 4
-        growth: 1
+        count: 3
+        growth: 0.5
       - mob: witch
         count: 1
-        growth: 0.5
+        growth: 0
       - mob: bogged
-        count: 3
+        count: 2
         growth: 0.5
     boss: null
   - from: 28
@@ -906,9 +915,9 @@ waves:
     kind: STANDARD
     spawns:
       - mob: creeper
-        count: 3
+        count: 1
         growth: 0
-      - mob: spider
+      - mob: armored-zombie
         count: 3
         growth: 0
       - mob: stray
@@ -920,6 +929,9 @@ waves:
     kind: BOSS
     spawns:
       - mob: vindicator
+        count: 1
+        growth: 0
+      - mob: pillager
         count: 1
         growth: 0
     boss: hexmaster
@@ -936,10 +948,10 @@ waves:
     kind: STANDARD
     spawns:
       - mob: zombified-spearman
-        count: 4
-        growth: 1
-      - mob: stray
         count: 3
+        growth: 0.5
+      - mob: stray
+        count: 2
         growth: 0.5
       - mob: witch
         count: 1
@@ -958,13 +970,13 @@ waves:
     kind: STANDARD
     spawns:
       - mob: vindicator
-        count: 3
+        count: 2
         growth: 0.5
       - mob: pillager
-        count: 3
+        count: 2
         growth: 0.5
       - mob: creeper
-        count: 2
+        count: 1
         growth: 0
     boss: null
   - from: 38
@@ -983,19 +995,28 @@ waves:
     kind: STANDARD
     spawns:
       - mob: armored-zombie
-        count: 5
-        growth: 0
-      - mob: bogged
         count: 4
         growth: 0
+      - mob: bogged
+        count: 3
+        growth: 0
       - mob: witch
-        count: 2
+        count: 1
         growth: 0
     boss: null
   - from: 40
     to: 40
     kind: BOSS
-    spawns: []
+    spawns:
+      - mob: bogged
+        count: 2
+        growth: 0
+      - mob: armored-zombie
+        count: 2
+        growth: 0
+      - mob: witch
+        count: 1
+        growth: 0
     boss: heartwood
   - from: 41
     to: 41
@@ -1013,14 +1034,14 @@ waves:
     kind: STANDARD
     spawns:
       - mob: zombified-spearman
-        count: 5
-        growth: 1
+        count: 3
+        growth: 0.5
       - mob: blaze
         count: 2
         growth: 0.5
       - mob: wither-skeleton
         count: 2
-        growth: 0.5
+        growth: 0
     boss: null
   - from: 45
     to: 45
@@ -1035,13 +1056,13 @@ waves:
     kind: STANDARD
     spawns:
       - mob: wither-skeleton
-        count: 3
+        count: 2
         growth: 0.5
       - mob: vindicator
-        count: 3
+        count: 2
         growth: 0.5
       - mob: witch
-        count: 2
+        count: 1
         growth: 0
     boss: null
   - from: 48
@@ -1049,7 +1070,7 @@ waves:
     kind: CAVALRY
     spawns:
       - mob: zombie-horseman
-        count: 4
+        count: 3
         growth: 0
       - mob: camel-husk-jockey
         count: 3
@@ -1063,7 +1084,7 @@ waves:
         count: 2
         growth: 0
       - mob: blaze
-        count: 3
+        count: 2
         growth: 0
       - mob: wither-skeleton
         count: 3
@@ -1093,13 +1114,13 @@ waves:
     kind: STANDARD
     spawns:
       - mob: vindicator
-        count: 4
+        count: 2
         growth: 0.5
       - mob: evoker
         count: 1
         growth: 0
       - mob: pillager
-        count: 4
+        count: 3
         growth: 0.5
     boss: null
   - from: 55
@@ -1107,7 +1128,7 @@ waves:
     kind: SWARM
     spawns:
       - mob: sulfur-cube
-        count: 8
+        count: 7
         growth: 0
     boss: null
   - from: 56
@@ -1115,21 +1136,21 @@ waves:
     kind: STANDARD
     spawns:
       - mob: wither-skeleton
-        count: 4
+        count: 3
         growth: 0.5
       - mob: blaze
-        count: 3
+        count: 2
         growth: 0.5
       - mob: creeper
-        count: 3
-        growth: 0
+        count: 1
+        growth: 0.5
     boss: null
   - from: 58
     to: 58
     kind: CAVALRY
     spawns:
       - mob: skeleton-horseman
-        count: 4
+        count: 3
         growth: 0
       - mob: zombie-horseman
         count: 4
@@ -1140,13 +1161,13 @@ waves:
     kind: STANDARD
     spawns:
       - mob: brute-guard
-        count: 3
+        count: 2
         growth: 0
       - mob: evoker
         count: 1
         growth: 0
       - mob: vindicator
-        count: 4
+        count: 3
         growth: 0
     boss: null
   - from: 60
@@ -1155,6 +1176,9 @@ waves:
     spawns:
       - mob: pillager
         count: 3
+        growth: 0
+      - mob: vindicator
+        count: 1
         growth: 0
     boss: ravager
   - from: 61
@@ -1170,17 +1194,17 @@ waves:
     kind: STANDARD
     spawns:
       - mob: armored-zombie
-        count: 6
-        growth: 1
+        count: 3
+        growth: 0.5
       - mob: wither-skeleton
-        count: 4
+        count: 2
         growth: 0.5
       - mob: witch
-        count: 2
+        count: 1
         growth: 0
       - mob: bogged
-        count: 4
-        growth: 0
+        count: 2
+        growth: 0.5
     boss: null
   - from: 65
     to: 65
@@ -1201,27 +1225,27 @@ waves:
     kind: STANDARD
     spawns:
       - mob: evoker
-        count: 2
-        growth: 0
+        count: 1
+        growth: 0.5
       - mob: vindicator
-        count: 5
+        count: 3
         growth: 0.5
       - mob: blaze
-        count: 4
-        growth: 0
+        count: 3
+        growth: 0.5
     boss: null
   - from: 68
     to: 68
     kind: CAVALRY
     spawns:
       - mob: camel-husk-jockey
-        count: 5
-        growth: 0
-      - mob: zombie-horseman
         count: 4
         growth: 0
-      - mob: skeleton-horseman
+      - mob: zombie-horseman
         count: 3
+        growth: 0
+      - mob: skeleton-horseman
+        count: 2
         growth: 0
     boss: null
   - from: 69
@@ -1229,13 +1253,13 @@ waves:
     kind: STANDARD
     spawns:
       - mob: brute-guard
-        count: 4
+        count: 3
         growth: 0
       - mob: wither-skeleton
-        count: 5
+        count: 3
         growth: 0
       - mob: witch
-        count: 3
+        count: 2
         growth: 0
     boss: null
   - from: 70
@@ -1244,6 +1268,9 @@ waves:
     spawns:
       - mob: zombie
         count: 4
+        growth: 0
+      - mob: wither-skeleton
+        count: 1
         growth: 0
     boss: colossus
   - from: 71
