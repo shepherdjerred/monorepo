@@ -1,5 +1,9 @@
 import { isTrackingBlocked } from "@shepherdjerred/analytics-client/shared";
 import { z } from "zod";
+import {
+  syncEntryAttribution,
+  takeEntryAttribution,
+} from "#src/lib/entry-attribution.ts";
 
 const KEY = "scout_install_touch";
 const TTL_MS = 30 * 60 * 1000;
@@ -8,6 +12,15 @@ const TouchSchema = z.object({
   observedAt: z.number().int().nonnegative(),
   owner: z.string().min(1).nullable(),
 });
+
+export type InstallTouchPayload = {
+  source?: "pinterest" | undefined;
+  observedAt: number;
+  entryReferrerDomain?: string | undefined;
+  utmSource?: string | undefined;
+  utmMedium?: string | undefined;
+  utmCampaign?: string | undefined;
+};
 
 function storage(): Storage | undefined {
   try {
@@ -27,6 +40,7 @@ function blocked(): boolean {
 
 /** Bind an anonymous touch to the first account, dropping it on sign-out or switch. */
 export function syncInstallTouch(owner: string | undefined): void {
+  syncEntryAttribution(owner);
   const store = storage();
   if (store === undefined) return;
   try {
@@ -58,11 +72,9 @@ export function syncInstallTouch(owner: string | undefined): void {
   }
 }
 
-/** Consume only after a confirmed session and immediately recheck privacy. */
-export function takeInstallTouch(
+function takePinterestTouch(
   owner: string,
 ): { source: "pinterest"; observedAt: number } | undefined {
-  syncInstallTouch(owner);
   const store = storage();
   if (store === undefined) return undefined;
   try {
@@ -71,9 +83,28 @@ export function takeInstallTouch(
     if (raw === null || blocked()) return undefined;
     const result = TouchSchema.safeParse(JSON.parse(raw));
     if (!result.success || result.data.owner !== owner) return undefined;
-    const { source, observedAt } = result.data;
-    return { source, observedAt };
+    return {
+      source: result.data.source,
+      observedAt: result.data.observedAt,
+    };
   } catch {
     return undefined;
   }
+}
+
+/** Consume only after a confirmed session and immediately recheck privacy. */
+export function takeInstallTouch(
+  owner: string,
+): InstallTouchPayload | undefined {
+  syncInstallTouch(owner);
+  const entry = takeEntryAttribution(owner);
+  const pinterestTouch = takePinterestTouch(owner);
+  if (pinterestTouch === undefined && entry === undefined) {
+    return undefined;
+  }
+  return {
+    ...entry,
+    ...pinterestTouch,
+    observedAt: pinterestTouch?.observedAt ?? entry?.observedAt ?? Date.now(),
+  };
 }

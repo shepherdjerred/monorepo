@@ -27,6 +27,7 @@ async function runBootstrap({
   localStorageInitial = {},
   sessionStorageInitial = {},
   cookie = "",
+  referrer = "",
   navigator = {},
   search = "",
   windowDoNotTrack,
@@ -64,6 +65,7 @@ async function runBootstrap({
   const document = {
     currentScript,
     cookie,
+    referrer,
     createElement() {
       const attrs = {};
       return {
@@ -345,4 +347,85 @@ test("clears ambiguous cookie-only _sj_aid before identifying a signed-in user",
 
   expect(ctx.document.cookie).toContain("_sj_aid=;");
   expect(ctx.insertedScripts).toHaveLength(1);
+});
+
+test("captures sanitized first-touch entry attribution for ChatGPT and UTMs into both storages", async () => {
+  const ctx = await runBootstrap({
+    dataset: DEFAULT_DATASET,
+    sessionPayload: { result: { data: { user: null } } },
+    referrer: "https://chatgpt.com/c/private-thread-id",
+    search:
+      "?utm_source=ChatGPT&utm_medium=ai_search&utm_campaign=Launch_2026&gclid=secret",
+  });
+
+  await ctx.fetchDone;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const sessionRecord = JSON.parse(
+    ctx.sessionStorage.getItem("scout_entry_attribution"),
+  );
+  const localRecord = JSON.parse(
+    ctx.localStorage.getItem("scout_entry_attribution"),
+  );
+  expect(sessionRecord).toEqual({
+    entryReferrerDomain: "chatgpt.com",
+    utmSource: "chatgpt",
+    utmMedium: "ai_search",
+    utmCampaign: "launch_2026",
+    observedAt: expect.any(Number),
+    owner: null,
+  });
+  expect(localRecord).toEqual(sessionRecord);
+  expect(JSON.stringify(sessionRecord)).not.toContain("private-thread-id");
+  expect(JSON.stringify(sessionRecord)).not.toContain("secret");
+});
+
+test("ignores discord.com and same-site referrers and preserves existing first-touch attribution", async () => {
+  const existing = {
+    entryReferrerDomain: "google.com",
+    observedAt: Date.now() - 10_000,
+    owner: null,
+  };
+  const ctx = await runBootstrap({
+    dataset: DEFAULT_DATASET,
+    sessionPayload: { result: { data: { user: null } } },
+    referrer: "https://discord.com/oauth2/authorize",
+    sessionStorageInitial: {
+      scout_entry_attribution: JSON.stringify(existing),
+    },
+  });
+
+  await ctx.fetchDone;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(
+    JSON.parse(ctx.sessionStorage.getItem("scout_entry_attribution")),
+  ).toEqual(existing);
+
+  const discordOnly = await runBootstrap({
+    dataset: DEFAULT_DATASET,
+    sessionPayload: { result: { data: { user: null } } },
+    referrer: "https://discord.com/channels/123",
+  });
+  await discordOnly.fetchDone;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(
+    discordOnly.sessionStorage.getItem("scout_entry_attribution"),
+  ).toBeNull();
+  expect(
+    discordOnly.localStorage.getItem("scout_entry_attribution"),
+  ).toBeNull();
+});
+
+test("clears scout_entry_attribution from both storages when DNT or GPC is set", async () => {
+  const ctx = await runBootstrap({
+    dataset: DEFAULT_DATASET,
+    sessionPayload: { result: { data: { user: null } } },
+    navigator: { globalPrivacyControl: true },
+    sessionStorageInitial: { scout_entry_attribution: "old" },
+    localStorageInitial: { scout_entry_attribution: "old" },
+  });
+
+  expect(ctx.sessionStorage.getItem("scout_entry_attribution")).toBeNull();
+  expect(ctx.localStorage.getItem("scout_entry_attribution")).toBeNull();
 });

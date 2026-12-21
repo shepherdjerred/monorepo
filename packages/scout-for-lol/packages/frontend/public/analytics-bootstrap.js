@@ -15,6 +15,10 @@
   ) {
     try {
       window.sessionStorage.removeItem("scout_install_touch");
+      window.sessionStorage.removeItem("scout_entry_attribution");
+    } catch {}
+    try {
+      window.localStorage.removeItem("scout_entry_attribution");
     } catch {}
     return;
   }
@@ -41,6 +45,8 @@
   var IDENTIFIED_KEY = "_sj_identified";
   var SESSION_ID_KEY = "_sj_sid";
   var SESSION_PROPS_KEY = "_sj_sprops";
+  var ENTRY_ATTRIBUTION_KEY = "scout_entry_attribution";
+  var ENTRY_ATTRIBUTION_TTL_MS = 24 * 60 * 60 * 1000;
   var pendingCaptures = [];
 
   if (!window.sjAnalytics) {
@@ -128,6 +134,7 @@
       try {
         localStorageRef.removeItem(ANON_ID_KEY);
         localStorageRef.removeItem(IDENTIFIED_KEY);
+        localStorageRef.removeItem(ENTRY_ATTRIBUTION_KEY);
       } catch {
         // Ignore storage errors.
       }
@@ -137,6 +144,7 @@
       try {
         sessionStorageRef.removeItem(SESSION_ID_KEY);
         sessionStorageRef.removeItem(SESSION_PROPS_KEY);
+        sessionStorageRef.removeItem(ENTRY_ATTRIBUTION_KEY);
       } catch {
         // Ignore storage errors.
       }
@@ -196,6 +204,131 @@
     return { analyticsUserId: analyticsUserId };
   }
 
+  function sanitizeAttributionToken(raw) {
+    if (typeof raw !== "string") return undefined;
+    var trimmed = raw.trim().toLowerCase();
+    if (!trimmed) return undefined;
+    var bounded = trimmed.slice(0, 64);
+    if (!/^[a-z0-9._-]+$/.test(bounded)) return undefined;
+    return bounded;
+  }
+
+  function sanitizeReferrerDomain(referrer, activeSiteDomain) {
+    if (typeof referrer !== "string" || !referrer) return undefined;
+    var match = /^https?:\/\/([^/?#:]+)/i.exec(referrer.trim());
+    if (!match || !match[1]) return undefined;
+    var host = match[1].toLowerCase().replace(/^www\./, "");
+    if (
+      !host ||
+      host.length > 100 ||
+      /^\d+(?:\.\d+)+$/.test(host) ||
+      !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(
+        host,
+      )
+    ) {
+      return undefined;
+    }
+    var normalizedSite = String(activeSiteDomain || "")
+      .trim()
+      .toLowerCase()
+      .replace(/^www\./, "");
+    if (
+      host === "scout-for-lol.com" ||
+      host.slice(-18) === ".scout-for-lol.com" ||
+      host === "discord.com" ||
+      host.slice(-12) === ".discord.com" ||
+      host === "discordapp.com" ||
+      host.slice(-15) === ".discordapp.com" ||
+      host === "localhost" ||
+      (normalizedSite &&
+        (host === normalizedSite ||
+          host.slice(-(normalizedSite.length + 1)) === "." + normalizedSite))
+    ) {
+      return undefined;
+    }
+    return host;
+  }
+
+  function readValidEntryAttribution(owner, nowMs) {
+    var stores = [safeStorage("sessionStorage"), safeStorage("localStorage")];
+    for (var i = 0; i < stores.length; i++) {
+      var store = stores[i];
+      if (!store) continue;
+      try {
+        var raw = store.getItem(ENTRY_ATTRIBUTION_KEY);
+        if (!raw) continue;
+        var parsed = JSON.parse(raw);
+        if (
+          !parsed ||
+          typeof parsed !== "object" ||
+          typeof parsed.observedAt !== "number" ||
+          parsed.observedAt > nowMs ||
+          nowMs - parsed.observedAt > ENTRY_ATTRIBUTION_TTL_MS
+        ) {
+          store.removeItem(ENTRY_ATTRIBUTION_KEY);
+          continue;
+        }
+        if (parsed.owner !== null && parsed.owner !== owner) {
+          store.removeItem(ENTRY_ATTRIBUTION_KEY);
+          continue;
+        }
+        return parsed;
+      } catch {
+        try {
+          store.removeItem(ENTRY_ATTRIBUTION_KEY);
+        } catch {}
+      }
+    }
+    return undefined;
+  }
+
+  function writeEntryAttribution(record) {
+    var serialized = JSON.stringify(record);
+    var sessionStorageRef = safeStorage("sessionStorage");
+    if (sessionStorageRef) {
+      try {
+        sessionStorageRef.setItem(ENTRY_ATTRIBUTION_KEY, serialized);
+      } catch {}
+    }
+    var localStorageRef = safeStorage("localStorage");
+    if (localStorageRef) {
+      try {
+        localStorageRef.setItem(ENTRY_ATTRIBUTION_KEY, serialized);
+      } catch {}
+    }
+  }
+
+  function captureFirstTouchEntryAttribution(query, owner, activeSiteDomain) {
+    var nowMs = Date.now();
+    var existing = readValidEntryAttribution(owner, nowMs);
+    if (existing) {
+      if (existing.owner === null && owner !== null) {
+        existing.owner = owner;
+        writeEntryAttribution(existing);
+      }
+      return;
+    }
+    var utmSource = sanitizeAttributionToken(query.get("utm_source"));
+    var utmMedium = sanitizeAttributionToken(query.get("utm_medium"));
+    var utmCampaign = sanitizeAttributionToken(query.get("utm_campaign"));
+    var entryReferrerDomain = sanitizeReferrerDomain(
+      document.referrer,
+      activeSiteDomain,
+    );
+    if (!entryReferrerDomain && !utmSource && !utmMedium && !utmCampaign) {
+      return;
+    }
+    var record = {
+      observedAt: nowMs,
+      owner: owner,
+    };
+    if (entryReferrerDomain) record.entryReferrerDomain = entryReferrerDomain;
+    if (utmSource) record.utmSource = utmSource;
+    if (utmMedium) record.utmMedium = utmMedium;
+    if (utmCampaign) record.utmCampaign = utmCampaign;
+    writeEntryAttribution(record);
+  }
+
   async function bootstrap() {
     var response;
     try {
@@ -237,6 +370,11 @@
         );
       } catch {}
     }
+    captureFirstTouchEntryAttribution(
+      query,
+      session.analyticsUserId,
+      siteDomain,
+    );
 
     var script = document.createElement("script");
     script.defer = true;

@@ -137,4 +137,29 @@ describe("installAttribution.complete", () => {
 
     expect(limited).toEqual({ outcome: "invalid" });
   });
+
+  test("accepts first-touch entry attribution metadata on complete", async () => {
+    await seedInstall();
+    const token = await mintFor(
+      DiscordAccountIdSchema.parse("838473329290374341"),
+    );
+
+    const result = await trpc.authedCaller(ACTOR).installAttribution.complete({
+      state: token,
+      guildId: SERVER_ID,
+      touch: {
+        observedAt: Date.now(),
+        entryReferrerDomain: "chatgpt.com",
+        utmSource: "chatgpt",
+        utmMedium: "referral",
+        utmCampaign: "ai_discovery",
+      },
+    });
+
+    expect(result).toEqual({
+      outcome: "attributed",
+      guildId: SERVER_ID,
+      surface: "onboarding_wizard",
+    });
+  });
 });

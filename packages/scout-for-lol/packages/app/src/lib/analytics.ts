@@ -7,6 +7,14 @@ import {
   type ScoutAnalyticsEvent,
 } from "#src/lib/analytics-events.ts";
 import { normalizePath } from "#src/lib/analytics-path.ts";
+import {
+  attachEntryAttributionProperties,
+  captureEntryAttribution,
+  clearEntryAttribution,
+  clearPreLoginAnonDistinctId,
+  readPreLoginIdentityBootstrap,
+  savePreLoginAnonDistinctId,
+} from "#src/lib/entry-attribution.ts";
 
 /**
  * Product analytics for the Scout SPA, backed by our first-party ingest service.
@@ -156,11 +164,14 @@ export function initAnalytics(): void {
   if (typeof document === "undefined") return;
   initialized = true;
   const activeConfig = config;
+  captureEntryAttribution();
+  const bootstrap = readPreLoginIdentityBootstrap();
   const browserClient = createAnalyticsBrowserClient({
     siteKey: activeConfig.siteKey,
     writeToken: activeConfig.projectToken,
     ingestHost: activeConfig.ingestHost,
     allowedHosts: [activeConfig.siteDomain],
+    ...(bootstrap === undefined ? {} : { bootstrap }),
     initialProperties: {
       site_key: activeConfig.siteKey,
       site_hostname: activeConfig.siteDomain,
@@ -173,6 +184,7 @@ export function initAnalytics(): void {
         event.properties["$current_url"] = location.url;
         event.properties["$pathname"] = location.pathname;
       }
+      attachEntryAttributionProperties(event.properties);
       return event;
     },
   });
@@ -242,10 +254,15 @@ export function identifyUser(analyticsUserId: string): void {
   const activeClient = client;
   if (activeClient === undefined) return;
   if (activeClient.isIdentified()) {
-    if (activeClient.getDistinctId() === analyticsUserId) return;
+    if (activeClient.getDistinctId() === analyticsUserId) {
+      clearPreLoginAnonDistinctId();
+      return;
+    }
+    clearPreLoginAnonDistinctId();
     resetPersistedIdentity(activeClient);
   }
   activeClient.identify(analyticsUserId);
+  clearPreLoginAnonDistinctId();
 }
 
 /**
@@ -256,6 +273,8 @@ export function identifyUser(analyticsUserId: string): void {
 export function resetIdentity(): void {
   const activeClient = client;
   if (activeClient?.isIdentified() === true) {
+    clearPreLoginAnonDistinctId();
+    clearEntryAttribution();
     resetPersistedIdentity(activeClient);
   }
 }
@@ -457,6 +476,12 @@ export function trackOutboundClick(
   href: string,
   props?: AnalyticsProps,
 ): void {
+  if (event === "login_click") {
+    captureEntryAttribution();
+    if (client !== undefined && !client.isIdentified()) {
+      savePreLoginAnonDistinctId(client.getDistinctId());
+    }
+  }
   if (
     !analyticsReady() ||
     clickEvent.defaultPrevented ||

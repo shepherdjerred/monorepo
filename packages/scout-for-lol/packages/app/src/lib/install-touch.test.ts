@@ -73,4 +73,38 @@ describe("install campaign touch", () => {
       expect(values.size).toBe(0);
     }
   });
+
+  it("forwards first-touch entry attribution across OAuth when no Pinterest touch exists", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    const values = new Map([
+      [
+        "scout_entry_attribution",
+        JSON.stringify({
+          entryReferrerDomain: "chatgpt.com",
+          utmSource: "chatgpt",
+          utmMedium: "referral",
+          observedAt: now,
+          owner: null,
+        }),
+      ],
+    ]);
+    const store = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    };
+    vi.stubGlobal("sessionStorage", store);
+    vi.stubGlobal("localStorage", store);
+    vi.stubGlobal("navigator", {});
+
+    syncInstallTouch("account-a");
+    expect(takeInstallTouch("account-a")).toEqual({
+      observedAt: now,
+      entryReferrerDomain: "chatgpt.com",
+      utmSource: "chatgpt",
+      utmMedium: "referral",
+    });
+    expect(takeInstallTouch("account-a")).toBeUndefined();
+  });
 });

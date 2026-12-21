@@ -117,7 +117,10 @@ type ProductAnalyticsEventProperties = {
   guild_install_attributed: {
     attribution_surface: AttributionSurface;
     attribution_timing: AttributionTiming;
-    utm_source?: "pinterest" | undefined;
+    entry_referrer_domain?: string | undefined;
+    utm_source?: string | undefined;
+    utm_medium?: string | undefined;
+    utm_campaign?: string | undefined;
     pinterest_attribution_version?: 1 | undefined;
   };
   /**

@@ -22,9 +22,16 @@ type Props = {
   image?: string | undefined;
   /** Emit robots noindex + skip JSON-LD (dashboard / dev tooling pages). */
   noindex?: boolean | undefined;
+  /** Optional page-specific JSON-LD schema object(s) (e.g. FAQPage). */
+  jsonLd?:
+    | Record<string, unknown>
+    | readonly Record<string, unknown>[]
+    | undefined;
 };
 
-const { title, description, image, noindex = false } = Astro.props;
+const { title, description, image, noindex = false, jsonLd } = Astro.props;
+const extraSchemas =
+  jsonLd === undefined ? [] : Array.isArray(jsonLd) ? jsonLd : [jsonLd];
 
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 
@@ -117,3 +124,11 @@ const structuredData = {
     set:html={JSON.stringify(structuredData)}
   ></script>
 )}
+{!noindex &&
+  extraSchemas.map((schema) => (
+    <script
+      is:inline
+      type="application/ld+json"
+      set:html={JSON.stringify(schema)}
+    ></script>
+  ))}

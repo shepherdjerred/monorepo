@@ -1,0 +1,76 @@
+---
+import type { FaqItem } from "#src/lib/faq-schema.ts";
+
+type Props = {
+  id: string;
+  heading: string;
+  faqs: readonly FaqItem[];
+  surface?: "surface" | "raised";
+};
+
+const { id, heading, faqs, surface = "raised" } = Astro.props;
+const sectionBg = surface === "raised" ? "bg-scout-raised" : "bg-scout-surface";
+const itemBg = surface === "raised" ? "bg-scout-surface" : "bg-scout-raised";
+---
+
+<section
+  aria-labelledby={id}
+  class={`border-t border-scout-border ${sectionBg} py-20 sm:py-28`}
+>
+  <div class="mx-auto max-w-3xl px-6 lg:px-8">
+    <h2
+      id={id}
+      class="text-center text-3xl font-semibold tracking-tight text-scout-ink sm:text-4xl"
+    >
+      {heading}
+    </h2>
+    <div class="scout-faq mt-12 space-y-3">
+      {faqs.map((item) => (
+        <details class={`rounded-xl border border-scout-border ${itemBg}`}>
+          <summary class="scout-faq__summary px-5 py-4 text-base font-semibold text-scout-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-scout-focus">
+            {item.question}
+          </summary>
+          <div class="px-5 pb-5 text-sm/6 text-scout-subtle">
+            <p>{item.answer}</p>
+          </div>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .scout-faq__summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: pointer;
+    min-block-size: 2.75rem;
+  }
+
+  .scout-faq__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .scout-faq__summary::before {
+    content: "";
+    inline-size: 0.625rem;
+    block-size: 0.625rem;
+    flex-shrink: 0;
+    border-inline-end: 2px solid currentColor;
+    border-block-end: 2px solid currentColor;
+    transform: rotate(-45deg);
+    margin-inline-end: 0.125rem;
+  }
+
+  details[open] > .scout-faq__summary::before {
+    transform: rotate(45deg);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .scout-faq__summary::before {
+      transition: transform 0.2s ease;
+    }
+  }
+</style>
