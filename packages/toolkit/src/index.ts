@@ -134,6 +134,13 @@ const SUBCOMMAND_HANDLERS = new Map<string, () => Promise<SubcommandHandler>>([
       import("./handlers/web-insights/gsc.ts").then((m) => m.handleGscCommand),
   ],
   [
+    "pinterest",
+    () =>
+      import("./handlers/pinterest/index.ts").then(
+        (m) => m.handlePinterestCommand,
+      ),
+  ],
+  [
     "bing",
     () =>
       import("./handlers/web-insights/bing.ts").then(
@@ -203,6 +210,7 @@ async function resolveCommandCredentials(
       "deploy",
       "pr",
       "gsc",
+      "pinterest",
       "bing",
       "edge",
       "perf",

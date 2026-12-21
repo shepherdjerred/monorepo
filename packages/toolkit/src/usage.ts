@@ -62,6 +62,7 @@ Monorepo workflows:
   discord <SUBCOMMAND>         Use the local Discord session daemon
   mc <SUBCOMMAND>              Drive Minecraft sandboxes (WorldEdit, console, snapshots)
   gsc <SUBCOMMAND>             Google Search Console (read-only: sites, query, inspect, sitemaps)
+  pinterest <SUBCOMMAND>       Pinterest Ads API v5 (full read/write, $10/day budget guard)
   bing <SUBCOMMAND>            Bing Webmaster Tools and IndexNow URL submission
   edge <SUBCOMMAND>            Cloudflare edge, AI-bot, RUM, DNS, R2, and Speed analytics
   perf <SUBCOMMAND>            PageSpeed Insights, CrUX CWV, CrUX History, and local Lighthouse
