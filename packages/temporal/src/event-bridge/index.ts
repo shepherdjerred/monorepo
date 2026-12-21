@@ -7,6 +7,7 @@ import {
 import {
   handleIosAction,
   handleStateChanged,
+  signalChristmasTreeReconciler,
   signalClimateReconciler,
   syncPetCareStates,
   syncRoborockStates,
@@ -120,6 +121,7 @@ export type StartEventBridgeDeps = {
   readonly syncPetCare?: () => Promise<void>;
   readonly syncRoborock?: () => Promise<void>;
   readonly signalClimate?: () => Promise<void>;
+  readonly signalChristmasTree?: () => Promise<void>;
 };
 
 function createDefaultHaClients(): {
@@ -170,6 +172,7 @@ function resolveEventBridgeRuntime(
   readonly syncPetCare: () => Promise<void>;
   readonly syncRoborock: () => Promise<void>;
   readonly signalClimate: () => Promise<void>;
+  readonly signalChristmasTree: () => Promise<void>;
 } {
   const { events, rest } = resolveEventBridgeClients(deps);
   const requireRest = (): HomeAssistantRestClient => {
@@ -190,6 +193,9 @@ function resolveEventBridgeRuntime(
       deps?.syncRoborock ?? (() => syncRoborockStates(client, requireRest())),
     signalClimate:
       deps?.signalClimate ?? (() => signalClimateReconciler(client)),
+    signalChristmasTree:
+      deps?.signalChristmasTree ??
+      (() => signalChristmasTreeReconciler(client, "sync")),
   };
 }
 
@@ -249,6 +255,7 @@ export async function startEventBridge(
         await runStateSyncStep("pet-care states", runtime.syncPetCare);
         await runStateSyncStep("Roborock states", runtime.syncRoborock);
         await runStateSyncStep("climate", runtime.signalClimate);
+        await runStateSyncStep("christmas-tree", runtime.signalChristmasTree);
       } finally {
         stateSyncInFlight = false;
         if (!closing && stateSyncAgain) {
@@ -287,6 +294,7 @@ export async function startEventBridge(
     await runtime.syncPetCare();
     await runtime.syncRoborock();
     await runtime.signalClimate();
+    await runtime.signalChristmasTree();
   } catch (error: unknown) {
     // A supervisor retry must not leave a partially subscribed client alive.
     closing = true;

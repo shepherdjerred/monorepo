@@ -813,6 +813,14 @@
         "count": 2
       }
     ],
+    "home-christmas-tree-enabled": [
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/christmas-tree.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
     "initial_match_history_import_enabled": [
       {
         "package": "@scout-for-lol/backend",
@@ -2887,7 +2895,6 @@
     ]
   },
   "unreferenced": [
-    "home-christmas-tree-enabled",
     "mvp_votes_enabled",
     "the-storm-rwf-bomb-effects-enabled",
     "the-storm-rwf-candidate-visits-enabled",

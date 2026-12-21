@@ -126,6 +126,7 @@ describe("event bridge shutdown drain", () => {
           syncRoborockCalls += 1;
         },
         signalClimate: noopAsync,
+        signalChristmasTree: noopAsync,
       });
 
       // Kick off in-flight event handlers and a reconnect state sync (+ a queued rerun).
@@ -187,6 +188,7 @@ describe("event bridge shutdown drain", () => {
         syncPetCare: noopAsync,
         syncRoborock: noopAsync,
         signalClimate: noopAsync,
+        signalChristmasTree: noopAsync,
       });
 
       void fakeEvents.triggerIosAction(SAMPLE_EVENT);

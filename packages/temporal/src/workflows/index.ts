@@ -53,6 +53,7 @@ import { welcomeHome as _welcomeHome } from "./ha/welcome-home.ts";
 import { leavingHome as _leavingHome } from "./ha/leaving-home.ts";
 import { applyClimateSchedule as _applyClimateSchedule } from "./ha/apply-climate-schedule.ts";
 import { reconcileClimate as _reconcileClimate } from "./ha/reconcile-climate.ts";
+import { reconcileChristmasTree as _reconcileChristmasTree } from "./ha/reconcile-christmas-tree.ts";
 import { reconcileLock as _reconcileLock } from "./ha/reconcile-lock.ts";
 import { reconcileRoborock as _reconcileRoborock } from "./ha/reconcile-roborock.ts";
 import {
@@ -230,6 +231,8 @@ export const welcomeHome = (firstArrival = true): Promise<void> =>
 export const leavingHome = (): Promise<void> => _leavingHome();
 export const reconcileLock = (): Promise<void> => _reconcileLock();
 export const reconcileClimate = (): Promise<void> => _reconcileClimate();
+export const reconcileChristmasTree = (): Promise<void> =>
+  _reconcileChristmasTree();
 export const applyClimateSchedule = (): Promise<void> =>
   _applyClimateSchedule();
 export const reconcileRoborock = (): Promise<void> => _reconcileRoborock();

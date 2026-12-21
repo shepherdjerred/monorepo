@@ -5,10 +5,17 @@ import type { PetCareSensorUpdate } from "#shared/infra/pet-care.ts";
 import {
   handleIosAction,
   handleStateChanged,
+  signalChristmasTreeReconciler,
   signalClimateReconciler,
   syncPetCareStates,
   syncRoborockStates,
 } from "./triggers.ts";
+import {
+  CHRISTMAS_TREE_LIGHT,
+  CHRISTMAS_TREE_TRIGGER_SIGNAL,
+  RECONCILE_CHRISTMAS_TREE_WORKFLOW_ID,
+  type ChristmasTreeTrigger,
+} from "#shared/infra/christmas-tree.ts";
 
 type WorkflowStart = (
   workflowType: string,
@@ -20,7 +27,7 @@ type WorkflowSignalWithStart = (
   options: {
     workflowId: string;
     signal: string;
-    signalArgs: [PetCareSensorUpdate] | [];
+    signalArgs: [PetCareSensorUpdate] | [ChristmasTreeTrigger] | [];
     taskQueue?: string;
     workflowExecutionTimeout?: string;
     workflowIdReusePolicy?: unknown;
@@ -122,12 +129,14 @@ describe("Home Assistant event routing", () => {
 
     expect(signalWithStart).toHaveBeenCalledTimes(6);
     expect(
-      signalWithStart.mock.calls.some(
-        ([, options]) =>
-          options.signalArgs[0]?.state === "unavailable" &&
-          options.signalArgs[0]?.entityId ===
-            "binary_sensor.litter_robot_stalled",
-      ),
+      signalWithStart.mock.calls.some(([, options]) => {
+        const arg = options.signalArgs[0];
+        return (
+          typeof arg === "object" &&
+          arg.state === "unavailable" &&
+          arg.entityId === "binary_sensor.litter_robot_stalled"
+        );
+      }),
     ).toBe(true);
   });
 
@@ -246,6 +255,7 @@ describe("Home Assistant event routing", () => {
       "reconcileClimate",
       "reconcileLock",
       "reconcileClimate",
+      "reconcileChristmasTree",
     ]);
 
     const signalsAfterJerred = signalWithStart.mock.calls.length;
@@ -262,5 +272,58 @@ describe("Home Assistant event routing", () => {
     });
     expect(signalWithStart).toHaveBeenCalledTimes(signalsAfterJerred);
     expect(start).toHaveBeenCalledTimes(startsAfterJerred);
+  });
+});
+
+describe("Christmas tree event routing", () => {
+  test("signals reconcileChristmasTree on startup and when the tree light turns off", async () => {
+    const signalWithStart = vi.fn<WorkflowSignalWithStart>(() =>
+      Promise.resolve(),
+    );
+    const client = fakeSignalClient(signalWithStart);
+
+    await signalChristmasTreeReconciler(client);
+    expect(signalWithStart).toHaveBeenCalledTimes(1);
+    expect(signalWithStart.mock.calls[0]?.[0]).toBe("reconcileChristmasTree");
+    expect(signalWithStart.mock.calls[0]?.[1]).toMatchObject({
+      taskQueue: TASK_QUEUES.WORKFLOWS,
+      workflowId: RECONCILE_CHRISTMAS_TREE_WORKFLOW_ID,
+      workflowExecutionTimeout: "10 minutes",
+      signal: CHRISTMAS_TREE_TRIGGER_SIGNAL,
+      signalArgs: ["sync"],
+    });
+
+    const handler = handleStateChanged(client, Object.create(null));
+    await handler({
+      data: {
+        entity_id: CHRISTMAS_TREE_LIGHT,
+        old_state: { state: "off" },
+        new_state: { state: "on" },
+      },
+    });
+    await handler({
+      data: {
+        entity_id: CHRISTMAS_TREE_LIGHT,
+        old_state: { state: "unavailable" },
+        new_state: { state: "off" },
+      },
+    });
+    expect(signalWithStart).toHaveBeenCalledTimes(1);
+
+    await handler({
+      data: {
+        entity_id: CHRISTMAS_TREE_LIGHT,
+        old_state: { state: "on" },
+        new_state: { state: "off" },
+      },
+    });
+    expect(signalWithStart).toHaveBeenCalledTimes(2);
+    expect(signalWithStart.mock.calls[1]?.[0]).toBe("reconcileChristmasTree");
+    expect(signalWithStart.mock.calls[1]?.[1]).toMatchObject({
+      taskQueue: TASK_QUEUES.WORKFLOWS,
+      workflowId: RECONCILE_CHRISTMAS_TREE_WORKFLOW_ID,
+      signal: CHRISTMAS_TREE_TRIGGER_SIGNAL,
+      signalArgs: ["light_off"],
+    });
   });
 });

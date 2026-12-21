@@ -30,6 +30,12 @@ import {
   firstUnavailableRoborock,
   ROBOROCK_VACUUM_ENTITIES,
 } from "#shared/infra/roborock.ts";
+import {
+  CHRISTMAS_TREE_LIGHT,
+  CHRISTMAS_TREE_TRIGGER_SIGNAL,
+  RECONCILE_CHRISTMAS_TREE_WORKFLOW_ID,
+  type ChristmasTreeTrigger,
+} from "#shared/infra/christmas-tree.ts";
 
 const IOS_ACTION_ID_GOOD_NIGHT = "A91A15AA-479E-416C-8F51-BD983A999266";
 
@@ -245,6 +251,24 @@ export async function signalClimateReconciler(client: Client): Promise<void> {
   );
 }
 
+/** Reconcile the seasonal Christmas tree after presence edges, light-off, or reconnect. */
+export async function signalChristmasTreeReconciler(
+  client: Client,
+  trigger: ChristmasTreeTrigger = "sync",
+): Promise<void> {
+  await signalSingletonWorkflow(
+    client,
+    "reconcileChristmasTree",
+    {
+      workflowId: RECONCILE_CHRISTMAS_TREE_WORKFLOW_ID,
+      workflowExecutionTimeout: "10 minutes",
+      signal: CHRISTMAS_TREE_TRIGGER_SIGNAL,
+      signalArgs: [trigger],
+    },
+    "reconcileChristmasTree",
+  );
+}
+
 function dayKey(): string {
   const now = new Date();
   return `${String(now.getUTCFullYear())}${String(now.getUTCMonth() + 1).padStart(2, "0")}${String(now.getUTCDate()).padStart(2, "0")}`;
@@ -338,6 +362,7 @@ async function handlePersonTransition(
   // reconciler; it decides lock/unlock from settled, live state.
   await bumpLockReconciler(client);
   await signalClimateReconciler(client);
+  await signalChristmasTreeReconciler(client, "presence");
 
   if (oldState === "not_home" && newState === "home") {
     // Fire on every arrival so the door is always unlocked and lights come
@@ -377,6 +402,41 @@ async function handlePersonTransition(
   }
 }
 
+async function handleTransitionedEntity(
+  client: Client,
+  rest: HomeAssistantRestClient,
+  transition: { entityId: string; oldState: string; newState: string },
+): Promise<void> {
+  const { entityId, oldState, newState } = transition;
+  const motionLight = MOTION_LIGHT_ROOMS_BY_ENTITY.get(entityId);
+  if (motionLight !== undefined) {
+    if (oldState === "off" && newState === "on") {
+      await startWorkflow(
+        client,
+        "motionLight",
+        `motion-light-${motionLight.lightEntityId}`,
+        {
+          args: [motionLight.room],
+          workflowIdConflictPolicy: WorkflowIdConflictPolicy.TERMINATE_EXISTING,
+          workflowExecutionTimeout: "24 hours",
+        },
+      );
+    }
+    return;
+  }
+
+  if (entityId === CHRISTMAS_TREE_LIGHT) {
+    if (oldState === "on" && newState === "off") {
+      await signalChristmasTreeReconciler(client, "light_off");
+    }
+    return;
+  }
+
+  if (PERSON_ENTITY_SET.has(entityId)) {
+    await handlePersonTransition(client, rest, transition);
+  }
+}
+
 export function handleStateChanged(
   client: Client,
   rest: HomeAssistantRestClient,
@@ -410,30 +470,10 @@ export function handleStateChanged(
       return;
     }
 
-    const motionLight = MOTION_LIGHT_ROOMS_BY_ENTITY.get(entityId);
-    if (motionLight !== undefined) {
-      if (oldState === "off" && newState === "on") {
-        await startWorkflow(
-          client,
-          "motionLight",
-          `motion-light-${motionLight.lightEntityId}`,
-          {
-            args: [motionLight.room],
-            workflowIdConflictPolicy:
-              WorkflowIdConflictPolicy.TERMINATE_EXISTING,
-            workflowExecutionTimeout: "24 hours",
-          },
-        );
-      }
-      return;
-    }
-
-    if (PERSON_ENTITY_SET.has(entityId)) {
-      await handlePersonTransition(client, rest, {
-        entityId,
-        oldState,
-        newState,
-      });
-    }
+    await handleTransitionedEntity(client, rest, {
+      entityId,
+      oldState,
+      newState,
+    });
   };
 }
