@@ -134,7 +134,7 @@ describe("prior automated ArgoCD self-heal readback", () => {
     );
   });
 
-  test("accepts an OutOfSync Missing candidate Job on an unsynced apply-safety readback", async () => {
+  test("accepts an OutOfSync Missing or health-omitted candidate Job on an unsynced apply-safety readback", async () => {
     const withMissingJob = selfHealApp((draft) => {
       draft.status.resources.push({
         group: "batch",
@@ -149,6 +149,20 @@ describe("prior automated ArgoCD self-heal readback", () => {
     const evidence = await inspect(withMissingJob, appUid);
     expect(evidence).toHaveLength(1);
     expect(evidence[0]?.operationId).toBe(appUid);
+
+    const withOmittedHealthJob = selfHealApp((draft) => {
+      draft.status.resources.push({
+        group: "batch",
+        version: "v1",
+        kind: "Job",
+        namespace: "errors",
+        name: "errors-candidate-job",
+        status: "OutOfSync",
+      });
+    });
+    const crdEvidence = await inspect(withOmittedHealthJob, appUid);
+    expect(crdEvidence).toHaveLength(1);
+    expect(crdEvidence[0]?.operationId).toBe(appUid);
   });
 
   test("refuses a Progressing Job on an unsynced apply-safety readback", async () => {

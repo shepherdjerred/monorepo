@@ -117,7 +117,7 @@ export function requireSettledJobs(
     entry.health?.status === "Healthy" ||
     (options?.allowMissingOutOfSync === true &&
       entry.status === "OutOfSync" &&
-      entry.health?.status === "Missing") ||
+      (entry.health === undefined || entry.health.status === "Missing")) ||
     (entry.health === undefined &&
       entry.name !== undefined &&
       syncedJobs.some(
