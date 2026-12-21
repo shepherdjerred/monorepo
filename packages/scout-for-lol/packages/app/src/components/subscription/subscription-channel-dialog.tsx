@@ -1,7 +1,7 @@
 import type { DiscordGuildId } from "@scout-for-lol/data";
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { useTRPC } from "#src/lib/query/trpc.ts";
+import { type RouterOutputs, useTRPC } from "#src/lib/query/trpc.ts";
 import { analyticsMeta } from "#src/lib/analytics.ts";
 import { Dialog } from "@scout-for-lol/design-system/components/overlays/dialog";
 import {
@@ -136,6 +136,41 @@ function dialogCopy(
   };
 }
 
+function addChannelResultError(
+  result: RouterOutputs["subscription"]["addChannel"],
+  channels: Channel[],
+): string | null {
+  switch (result.kind) {
+    case "added":
+      return null;
+    case "player-not-found":
+      return "Player not found.";
+    case "already-subscribed":
+      return `Already subscribed in ${channelLabel(channels, result.channelId)}.`;
+    case "internal-error":
+      return result.message;
+  }
+}
+
+function moveResultError(
+  result: RouterOutputs["subscription"]["move"],
+): string | null {
+  switch (result.kind) {
+    case "moved":
+      return null;
+    case "player-not-found":
+      return "Player not found.";
+    case "not-subscribed-in-from-channel":
+      return "Player is not subscribed in the source channel.";
+    case "already-subscribed-in-to-channel":
+      return "Player is already subscribed in the destination channel.";
+    case "same-channel":
+      return "Choose a different destination channel.";
+    case "internal-error":
+      return result.message;
+  }
+}
+
 function SubscriptionChannelDialogContent(props: ContentProps) {
   const trpc = useTRPC();
   const action = props.action;
@@ -154,22 +189,12 @@ function SubscriptionChannelDialogContent(props: ContentProps) {
     trpc.subscription.addChannel.mutationOptions({
       meta: analyticsMeta("subscription_channel_added"),
       onSuccess: (result) => {
-        switch (result.kind) {
-          case "added":
-            props.onDone("Channel added.");
-            return;
-          case "player-not-found":
-            setError("Player not found.");
-            return;
-          case "already-subscribed":
-            setError(
-              `Already subscribed in ${channelLabel(props.channels, result.channelId)}.`,
-            );
-            return;
-          case "internal-error":
-            setError(result.message);
-            return;
+        const message = addChannelResultError(result, props.channels);
+        if (message === null) {
+          props.onDone("Channel added.");
+          return;
         }
+        setError(message);
       },
       onError: (err) => {
         setError(err.message);
@@ -181,28 +206,12 @@ function SubscriptionChannelDialogContent(props: ContentProps) {
     trpc.subscription.move.mutationOptions({
       meta: analyticsMeta("subscription_moved"),
       onSuccess: (result) => {
-        switch (result.kind) {
-          case "moved":
-            props.onDone("Subscription moved.");
-            return;
-          case "player-not-found":
-            setError("Player not found.");
-            return;
-          case "not-subscribed-in-from-channel":
-            setError("Player is not subscribed in the source channel.");
-            return;
-          case "already-subscribed-in-to-channel":
-            setError(
-              "Player is already subscribed in the destination channel.",
-            );
-            return;
-          case "same-channel":
-            setError("Choose a different destination channel.");
-            return;
-          case "internal-error":
-            setError(result.message);
-            return;
+        const message = moveResultError(result);
+        if (message === null) {
+          props.onDone("Subscription moved.");
+          return;
         }
+        setError(message);
       },
       onError: (err) => {
         setError(err.message);

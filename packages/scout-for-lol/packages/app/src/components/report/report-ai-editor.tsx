@@ -22,8 +22,14 @@ import { useTRPC } from "#src/lib/query/trpc.ts";
 import { track } from "#src/lib/analytics.ts";
 import { streamReportAiEdit } from "#src/lib/reports/report-ai-stream.ts";
 import type { ReportFormState } from "#src/components/report/report-form-fields.tsx";
-import { ReportQueryViewer } from "#src/components/report/report-query-viewer.tsx";
-import { ReportResultTable } from "#src/components/report/report-result-table.tsx";
+import {
+  appendProgressItem,
+  applyReportAiStreamEvent,
+  nullableTrimmed,
+  ReportAiDraftOutput,
+  ReportAiProgressList,
+  type ProgressItem,
+} from "#src/components/report/report-ai-editor-output.tsx";
 import {
   focusFirstInvalid,
   FormPendingStatus,
@@ -32,12 +38,6 @@ import {
   useScoutForm,
 } from "#src/components/semantic-form.tsx";
 import { ReportAiInstructionsFormSchema } from "#src/lib/form-schemas.ts";
-
-type ProgressItem = {
-  id: string;
-  label: string;
-  tone: "default" | "success" | "error";
-};
 
 export function ReportAiEditor(props: {
   guildId: DiscordGuildId;
@@ -86,16 +86,9 @@ export function ReportAiEditor(props: {
         input: {
           guildId,
           instructions,
-          currentQueryText:
-            props.state.queryText.trim().length === 0
-              ? null
-              : props.state.queryText,
-          currentTitle:
-            props.state.title.trim().length === 0 ? null : props.state.title,
-          currentDescription:
-            props.state.description.trim().length === 0
-              ? null
-              : props.state.description,
+          currentQueryText: nullableTrimmed(props.state.queryText),
+          currentTitle: nullableTrimmed(props.state.title),
+          currentDescription: nullableTrimmed(props.state.description),
           sourceCompetitionId: null,
         },
         signal: controller.signal,
@@ -132,56 +125,22 @@ export function ReportAiEditor(props: {
     },
   });
   function handleStreamEvent(event: ReportAiStreamEvent) {
-    switch (event.type) {
-      case "started": {
-        appendProgress("AI edit started.", "default");
-        break;
-      }
-      case "step_started": {
-        appendProgress(event.message, "default");
-        break;
-      }
-      case "tool_call": {
-        appendProgress(event.message, "default");
-        break;
-      }
-      case "tool_result": {
-        appendProgress(event.message, event.ok ? "success" : "error");
-        break;
-      }
-      case "preview": {
-        setPreview(event.preview);
-        appendProgress("Preview loaded.", "success");
-        break;
-      }
-      case "draft_delta": {
-        setDraftText((prev) => prev + event.text);
-        break;
-      }
-      case "final": {
-        setFinalDraft(event.draft);
-        appendProgress("Draft ready.", "success");
+    applyReportAiStreamEvent(event, {
+      appendProgress: (label, tone) => {
+        setProgress((prev) => appendProgressItem(prev, label, tone));
+      },
+      setPreview,
+      appendDraftText: (text) => {
+        setDraftText((prev) => prev + text);
+      },
+      setFinalDraft,
+      setError,
+      onFinalDraft: () => {
         void queryClient.invalidateQueries({
           queryKey: trpc.report.aiEditStatus.pathKey(),
         });
-        break;
-      }
-      case "error": {
-        setError(event.message);
-        appendProgress(event.message, "error");
-        track("ai_edit_error", { reason: "server" });
-        break;
-      }
-      case "done": {
-        break;
-      }
-    }
-  }
-
-  function appendProgress(label: string, tone: ProgressItem["tone"]) {
-    setProgress((prev) =>
-      [...prev, { id: globalThis.crypto.randomUUID(), label, tone }].slice(-12),
-    );
+      },
+    });
   }
 
   function applyDraft() {
@@ -276,61 +235,17 @@ export function ReportAiEditor(props: {
               Generating report draft…
             </FormPendingStatus>
 
-            {progress.length > 0 && (
-              <div className="space-y-1 rounded-md border border-border p-3">
-                {progress.map((item) => (
-                  <p key={item.id} className={progressClassName(item.tone)}>
-                    {item.label}
-                  </p>
-                ))}
-              </div>
-            )}
+            <ReportAiProgressList progress={progress} />
           </form>
         </form.AppForm>
 
-        {preview !== null && (
-          <div className="space-y-2">
-            <p className="text-xs font-medium">Draft preview</p>
-            <ReportResultTable columns={preview.columns} rows={preview.rows} />
-            <p className="text-xs text-scout-subtle">
-              Results: {preview.rows.length.toString()}
-            </p>
-          </div>
-        )}
-
-        {draftText.length > 0 && finalDraft === null && (
-          <pre className="max-h-[160px] overflow-auto whitespace-pre-wrap rounded-md bg-scout-hover/50 p-3 text-xs">
-            {draftText}
-          </pre>
-        )}
-
-        {finalDraft !== null && (
-          <div className="space-y-2 rounded-md border border-border p-3">
-            <div>
-              <p className="text-sm font-medium">{finalDraft.title}</p>
-              {finalDraft.description !== null && (
-                <p className="text-xs text-scout-subtle">
-                  {finalDraft.description}
-                </p>
-              )}
-            </div>
-            {props.showQuery === true && (
-              <ReportQueryViewer queryText={finalDraft.queryText} />
-            )}
-            <p className="text-xs text-scout-subtle">
-              {finalDraft.explanation}
-            </p>
-            {finalDraft.warnings.length > 0 && (
-              <ul className="space-y-1 text-xs text-scout-subtle">
-                {finalDraft.warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
-        {error !== null && <p className="text-sm text-scout-danger">{error}</p>}
+        <ReportAiDraftOutput
+          preview={preview}
+          draftText={draftText}
+          finalDraft={finalDraft}
+          showQuery={props.showQuery === true}
+          error={error}
+        />
       </CardContent>
     </Card>
   );
@@ -467,15 +382,6 @@ function statusDisabledReason(
     return status.disabledReason;
   }
   return status.activeRun ? "An AI edit is already running." : null;
-}
-
-function progressClassName(tone: ProgressItem["tone"]): string {
-  if (tone === "success") {
-    return "text-xs text-[var(--scout-color-success)]";
-  }
-  return tone === "error"
-    ? "text-xs text-scout-danger"
-    : "text-xs text-scout-subtle";
 }
 
 function formatReset(resetsAt: string): string {
