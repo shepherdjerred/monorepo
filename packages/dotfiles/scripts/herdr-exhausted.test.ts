@@ -25,6 +25,14 @@ async function writeRegistrySubagents(tempDir: string): Promise<void> {
       path.join(modsDir, "my-agents/registry-subagents.js"),
     ).text(),
   );
+  await Bun.write(
+    path.join(tempDir, "fleet-graph.js"),
+    await Bun.file(path.join(modsDir, "my-agents/fleet-graph.js")).text(),
+  );
+  await Bun.write(
+    path.join(tempDir, "machines.js"),
+    await Bun.file(path.join(modsDir, "my-agents/machines.js")).text(),
+  );
 }
 
 const WINDOWS_KNOWN_AGENTS = [
@@ -252,10 +260,10 @@ test("my-agents hides exhausted chats across local and remote machines and match
         `export const claudeWindows = quotaCards(${JSON.stringify(CLAUDE_SPENT_QUOTAS)})[0].windows.map((w) => w.id);`,
         `export const agyWeeklySpent = Object.keys(exhaustedFromQuotas(${JSON.stringify(AGY_WEEKLY_SPENT_QUOTAS)}));`,
         "export const grokUsage = parseGrokUsage(JSON.stringify({ status: 'ok', plan: 'Premium', period: 'weekly', usedPercent: 20.5, resetsAt: '2026-12-25T04:43:42Z', partialFailure: null }));",
-        "setShared('brim.exhausted', exhausted);",
+        "setShared('gateway.exhausted', exhausted);",
         "export const syncedInitial = syncExhaustedFilter({}, exhausted, [], []);",
         "setShared('agents.providerHidden', syncedInitial.hidden);",
-        "setShared('brim.autoHidden', syncedInitial.autoHidden);",
+        "setShared('gateway.autoHidden', syncedInitial.autoHidden);",
         "const argvOf = new Map([",
         String.raw`  ['t-win-codex', ['C:\\Program Files\\PowerShell\\7\\pwsh.exe', '-Command', "& 'C:\\Users\\Jerred\\AppData\\Local\\Programs\\codex-cli\\bin\\codex.exe'"]],`,
         "  ['macbook/t9c', ['codex']],",
@@ -1071,6 +1079,10 @@ test("my-status backpressureSummary flags warn and high WIP thresholds", async (
         "export const closeOverlay = () => null;",
       ].join("\n"),
     );
+    await Bun.write(
+      path.join(tempDir, "quota-card.js"),
+      await Bun.file(path.join(modsDir, "my-status/quota-card.js")).text(),
+    );
     await Bun.write(path.join(tempDir, "main.js"), instrumented);
 
     const runnerPath = path.join(tempDir, "runner.js");
@@ -1078,6 +1090,7 @@ test("my-status backpressureSummary flags warn and high WIP thresholds", async (
       runnerPath,
       [
         "import { backpressureSummary } from './main.js';",
+        "import { readGatewayKey } from './quota-card.js';",
         "const mk = (working, blocked, idle) => [",
         "  ...Array.from({ length: working }, (_, i) => ({ address: `w${i}`, status: 'working' })),",
         "  ...Array.from({ length: blocked }, (_, i) => ({ address: `b${i}`, status: 'blocked' })),",
@@ -1086,6 +1099,21 @@ test("my-status backpressureSummary flags warn and high WIP thresholds", async (
         "export const quiet = backpressureSummary(mk(2, 0, 2), {}, 4);",
         "export const warn = backpressureSummary(mk(5, 1, 1), {}, 7);",
         "export const high = backpressureSummary(mk(10, 2, 1), {}, 12);",
+        "const fleetGraph = {",
+        "  liveCount: 9,",
+        "  subagentCount: 3,",
+        "  items: [",
+        "    { key: 'a:1', hcAddress: 'w0', status: 'active' },",
+        "    { key: 'a:2', hcAddress: 'karpathy/t3', status: 'active' },",
+        "    { key: 'a:3', hcAddress: 'karpathy/t4', status: 'active' },",
+        "    { key: 'a:4', hcAddress: 'desktop/t5', status: 'active' },",
+        "    { key: 'a:5', hcAddress: 'desktop/t6', status: 'active' },",
+        "    { key: 'a:6', hcAddress: 'jobs/t7', status: 'blocked' },",
+        "  ],",
+        "};",
+        "export const fleetWarn = backpressureSummary(mk(1, 0, 1), {}, 5, fleetGraph);",
+        "const legacyStore = new Map([['brim.exhausted', { codex: { reason: '5h' } }]]);",
+        "export const fallbackExhausted = readGatewayKey((k) => legacyStore.get(k), 'gateway.exhausted', 'brim.exhausted', {});",
       ].join("\n"),
     );
 
@@ -1099,6 +1127,13 @@ test("my-status backpressureSummary flags warn and high WIP thresholds", async (
         quiet: Schema,
         warn: Schema,
         high: Schema,
+        fleetWarn: Schema.extend({
+          total: z.number(),
+          fleetLive: z.number(),
+          fleetSubagents: z.number(),
+          detail: z.string(),
+        }),
+        fallbackExhausted: z.record(z.string(), z.unknown()),
       })
       .parse(mod);
 
@@ -1107,6 +1142,15 @@ test("my-status backpressureSummary flags warn and high WIP thresholds", async (
     expect(parsed.warn.inFlight).toBe(6);
     expect(parsed.high.level).toBe("high");
     expect(parsed.high.inFlight).toBe(12);
+    expect(parsed.fleetWarn.level).toBe("warn");
+    expect(parsed.fleetWarn.inFlight).toBe(6);
+    expect(parsed.fleetWarn.total).toBe(2);
+    expect(parsed.fleetWarn.fleetLive).toBe(9);
+    expect(parsed.fleetWarn.fleetSubagents).toBe(3);
+    expect(parsed.fleetWarn.detail).toContain(
+      "2 local, 9 fleet incl. 3 subagents",
+    );
+    expect(parsed.fallbackExhausted).toEqual({ codex: { reason: "5h" } });
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }

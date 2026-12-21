@@ -1,22 +1,32 @@
 import { expect, test, vi } from "vitest";
 import Menu from "../../private_dot_config/herdr-app/mods/my-menu/main.js";
 
-const { labels, overlay, props, element } = vi.hoisted(() => {
-  const labels = [];
-  // Capture the labels emitted by the menu's native element builder.
-  const element = () =>
-    new Proxy(
-      {},
-      {
-        get: (_target, method, view) => (value) => {
-          if (method === "child" && typeof value === "string")
-            labels.push(value);
-          return view;
+const { labels, overlay, props, sharedStore, runFn, execFn, element } =
+  vi.hoisted(() => {
+    const labels = [];
+    const sharedStore = new Map();
+    // Capture the labels emitted by the menu's native element builder.
+    const element = () =>
+      new Proxy(
+        {},
+        {
+          get: (_target, method, view) => (value) => {
+            if (method === "child" && typeof value === "string")
+              labels.push(value);
+            return view;
+          },
         },
-      },
-    );
-  return { labels, overlay: vi.fn(), props: vi.fn(), element };
-});
+      );
+    return {
+      labels,
+      overlay: vi.fn(),
+      props: vi.fn(),
+      sharedStore,
+      runFn: vi.fn(),
+      execFn: vi.fn(() => Promise.resolve({ code: 0, stdout: "", stderr: "" })),
+      element,
+    };
+  });
 
 vi.mock("gpui-kit", () => ({ View: class {}, div: element, svg: element }));
 vi.mock("gpui-base", () => ({ v_flex: element, h_flex: element }));
@@ -31,7 +41,11 @@ vi.mock("herdr", () => ({
   panes: () => [{ pane: "p1", terminal: "mac/t1", status: "working" }],
   machines: () => [{ name: null }, { name: "mac" }],
   agents: () => [],
-  shared: () => null,
+  shared: (k) => sharedStore.get(k) ?? null,
+  setShared: (k, v) => sharedStore.set(k, v),
+  run: runFn,
+  exec: execFn,
+  window: () => ({ platform: "macos" }),
   closeOverlay: vi.fn(),
   openOverlay: overlay,
 }));
@@ -73,4 +87,52 @@ test("renaming a parked agent and confirming its closure still target that agent
       }),
     }),
   );
+});
+
+test("agent menu offers Open in Hub, Open Graph panel, and top linked ref from fleetGraph", () => {
+  sharedStore.set("agents.fleetGraph", {
+    byTerminal: {
+      "mac/t1": {
+        key: "codex:abc",
+        topLinks: [
+          {
+            kind: "pr",
+            refId: "shepherdjerred/monorepo#6590",
+            url: "https://github.com/shepherdjerred/monorepo/pull/6590",
+          },
+        ],
+      },
+    },
+  });
+  props.mockReturnValue({ tab: "agent", target: { address, pane: "p1" } });
+  labels.length = 0;
+  const menu = new Menu();
+  menu.render();
+  expect(labels).toEqual(
+    expect.arrayContaining(["Open in Hub", "Open Graph panel", "Open #6590"]),
+  );
+
+  runFn.mockClear();
+  menu.choose([
+    "Open Graph panel",
+    "open.graph",
+    { pane: "p1", terminal: address },
+  ]);
+  expect(runFn).toHaveBeenCalledWith("pane.focus", { pane: "p1" });
+  expect(runFn).toHaveBeenCalledWith("layout.select", {
+    stack: "panel-body",
+    child: "graph",
+  });
+  expect(runFn).toHaveBeenCalledWith("layout.show", { id: "panel" });
+
+  execFn.mockClear();
+  menu.choose([
+    "Open in Hub",
+    "open.url",
+    { url: "https://hub.tailnet-1a49.ts.net/agents/codex%3Aabc" },
+  ]);
+  expect(execFn).toHaveBeenCalledWith("open", [
+    "https://hub.tailnet-1a49.ts.net/agents/codex%3Aabc",
+  ]);
+  sharedStore.clear();
 });

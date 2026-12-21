@@ -126,13 +126,13 @@ test("skips a child tree() already shows and keeps a copied parent address", () 
   expect(rows.map((row) => row.key)).toEqual(["claude-code:explore"]);
 });
 
-test("omits stopped agents, grandchildren, and a terminal with no root", () => {
+test("recursively includes grandchildren with tree lines and model hints, omitting stopped agents and terminals with no root", () => {
   expect(
     registrySubagents(
       "t12n",
       [
         root,
-        copiedChild,
+        { ...copiedChild, model: "claude-sonnet-4-6" },
         {
           key: "claude-code:done",
           name: "done",
@@ -151,6 +151,7 @@ test("omits stopped agents, grandchildren, and a terminal with no root", () => {
           key: "claude-code:nested",
           name: "nested",
           status: "active",
+          model: "claude-haiku-4-5",
           parentKey: "claude-code:explore",
           hcAddress: "t12n",
         },
@@ -163,13 +164,38 @@ test("omits stopped agents, grandchildren, and a terminal with no root", () => {
         },
       ],
       [],
-    ).map((row) => ({ key: row.key, name: row.name, status: row.status })),
+    ).map((row) => ({
+      key: row.key,
+      name: row.name,
+      status: row.status,
+      depth: row.depth,
+      model: row.model,
+      lines: row.lines,
+    })),
   ).toEqual([
-    { key: "claude-code:explore", name: "Explore", status: "active" },
+    {
+      key: "claude-code:explore",
+      name: "Explore",
+      status: "active",
+      depth: 1,
+      model: "claude-sonnet-4-6",
+      lines: ["├"],
+    },
+    {
+      key: "claude-code:nested",
+      name: "nested",
+      status: "active",
+      depth: 2,
+      model: "claude-haiku-4-5",
+      lines: ["│", "└"],
+    },
     {
       key: "claude-code:nameless",
       name: "claude-code:nameless",
       status: "idle",
+      depth: 1,
+      model: null,
+      lines: ["└"],
     },
   ]);
 

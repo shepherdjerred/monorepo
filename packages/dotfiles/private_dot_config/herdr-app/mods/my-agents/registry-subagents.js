@@ -99,13 +99,34 @@ function pickRoot(roots) {
   return best;
 }
 
+const MAX_RECURSION_DEPTH = 8;
+
+function agentModel(agent) {
+  return typeof agent.model === "string" && agent.model.trim().length > 0
+    ? agent.model.trim()
+    : null;
+}
+
+function sortSubagentNodes(list) {
+  list.sort((a, b) => {
+    const byStatus = STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
+    if (byStatus !== 0) return byStatus;
+    const byName = a.name.localeCompare(b.name);
+    if (byName !== 0) return byName;
+    if (a.key < b.key) return -1;
+    if (a.key > b.key) return 1;
+    return 0;
+  });
+}
+
 /**
- * Extra subagent rows for one visible Herdr terminal.
+ * Extra subagent rows for one visible Herdr terminal (recursively across nested
+ * parentKey links, depth-first with tree branch lines and model/status hints).
  * @param {string} terminalAddress
  * @param {readonly object[] | null | undefined} agents
  * @param {ReadonlySet<string> | readonly string[] | null | undefined} shownChildAddresses
  * addresses `tree()` already draws, so an hc child is not listed twice
- * @returns {{ key: string, name: string, status: "active" | "idle" | "blocked", herdrStatus: "working" | "idle" | "blocked", hcAddress: string | null }[]}
+ * @returns {{ key: string, name: string, status: "active" | "idle" | "blocked", herdrStatus: "working" | "idle" | "blocked", hcAddress: string | null, parentKey: string, depth: number, model: string | null, lines: string[] }[]}
  */
 export function registrySubagents(
   terminalAddress,
@@ -128,35 +149,55 @@ export function registrySubagents(
   const rootKey = root === null ? null : agentKey(root);
   if (rootKey === null) return [];
 
-  const seen = new Set();
-  const rows = [];
+  const childrenByParent = new Map();
   for (const agent of agents) {
-    if (!isRecord(agent) || agent.parentKey !== rootKey) continue;
+    if (!isRecord(agent) || typeof agent.parentKey !== "string") continue;
     const status = liveStatus(agent);
     const key = agentKey(agent);
     const glyph = status === null ? null : herdrStatus(status);
-    if (status === null || key === null || glyph === null || seen.has(key))
-      continue;
+    if (status === null || key === null || glyph === null) continue;
     const address = agentAddress(agent);
     if (address !== null && shown.has(address)) continue;
-    seen.add(key);
-    rows.push({
+    if (!childrenByParent.has(agent.parentKey)) {
+      childrenByParent.set(agent.parentKey, []);
+    }
+    childrenByParent.get(agent.parentKey).push({
       key,
       name: agentName(agent, key),
       status,
       herdrStatus: glyph,
       hcAddress: address,
+      parentKey: agent.parentKey,
+      model: agentModel(agent),
     });
   }
-  rows.sort((a, b) => {
-    const byStatus = STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
-    if (byStatus !== 0) return byStatus;
-    const byName = a.name.localeCompare(b.name);
-    if (byName !== 0) return byName;
-    if (a.key < b.key) return -1;
-    if (a.key > b.key) return 1;
-    return 0;
-  });
+
+  const seen = new Set([rootKey]);
+  const rows = [];
+  const walk = (parentKey, lead, depth) => {
+    if (depth > MAX_RECURSION_DEPTH) return;
+    const rawKids = childrenByParent.get(parentKey);
+    if (!rawKids || rawKids.length === 0) return;
+    const kids = [];
+    for (const kid of rawKids) {
+      if (seen.has(kid.key)) continue;
+      seen.add(kid.key);
+      kids.push(kid);
+    }
+    sortSubagentNodes(kids);
+    for (let i = 0; i < kids.length; i++) {
+      const kid = kids[i];
+      const isLast = i === kids.length - 1;
+      rows.push({
+        ...kid,
+        depth,
+        lines: [...lead, isLast ? "└" : "├"],
+      });
+      walk(kid.key, [...lead, isLast ? "" : "│"], depth + 1);
+    }
+  };
+
+  walk(rootKey, [], 1);
   return rows;
 }
 

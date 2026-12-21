@@ -39,10 +39,37 @@ import {
   quotaCards,
   syncQuotaFilter,
 } from "./quota.js";
+import {
+  buildFleetGraph,
+  loadLocalCoreId,
+  lookupFleetEntry,
+  primaryWorkChip,
+  pushServerPriority,
+  readGatewayShared,
+  shortModelName,
+  syncServerPriorities,
+  usageHint,
+} from "./fleet-graph.js";
+import {
+  PRIORITIES,
+  PRIORITY_BUCKETS,
+  RANK,
+  SECTION,
+  SECTION_STATUS,
+  SORTS,
+  STATUS_CHOICES,
+  STATUS_LABEL,
+  device as resolveDevice,
+  deviceTitle as resolveDeviceTitle,
+  duration,
+  loadMachineAliases as fetchMachineAliases,
+  machineRank as resolveMachineRank,
+  terminalKey as resolveTerminalKey,
+} from "./machines.js";
 
 // Providers hidden in the filter menu ("agents.providerHidden") are excluded
 // from both my-agents and my-spaces. pollQuotas() reads llm-gateway quotas
-// into "brim.exhausted" and automatically adds newly-limited providers to
+// into "gateway.exhausted" and automatically adds newly-limited providers to
 // "agents.providerHidden" (and removes them once their quota resets, unless
 // overridden manually).
 const knownProvider = (p) => p in FILTER_LABELS;
@@ -51,11 +78,17 @@ const hiddenProviderList = () => {
   return Array.isArray(raw) ? raw.filter(knownProvider) : [];
 };
 const autoHiddenList = () => {
-  const raw = shared("brim.autoHidden");
+  const raw = readGatewayShared(
+    shared,
+    "gateway.autoHidden",
+    "brim.autoHidden",
+    [],
+  );
   return Array.isArray(raw) ? raw.filter(knownProvider) : [];
 };
 const limits = () => {
-  const exhausted = shared("brim.exhausted") ?? {};
+  const exhausted =
+    readGatewayShared(shared, "gateway.exhausted", "brim.exhausted", {}) ?? {};
   const out = {};
   for (const p of hiddenProviderList()) {
     out[p] = exhausted[p] ?? { reason: "filtered", resetsIn: null };
@@ -65,7 +98,7 @@ const limits = () => {
 
 const syncExhaustedFilter = (prev, next, hidden, autoHidden) =>
   syncQuotaFilter({ prev, next, hidden, autoHidden, isKnown: knownProvider });
-// Brim's provider ids, by the app an agent reports or its program's key.
+// Provider ids, by the app an agent reports or its program's key.
 const PROVIDER = {
   "claude-code": "claude-code",
   claude: "claude-code",
@@ -113,8 +146,8 @@ const providerOf = (a, argvOf) =>
 const atLimit = (a, argvOf) =>
   isProviderLimited(providerOf(a, argvOf), limits());
 // The agent a terminal was started with, when the program table doesn't say (a Windows
-// codex runs as powershell, and a macOS login-shell command wraps `brim --provider` or
-// the agent binary). Never matches arbitrary words inside a script.
+// codex runs as powershell, and a macOS login-shell command wraps the agent binary).
+// Never matches arbitrary words inside a script.
 function fromArgv(argv) {
   const list = argv ?? [];
   const word = (a) => (a ?? "").replace(/^[&\s'"]+/, "").split(/['"\s]/)[0];
@@ -125,19 +158,6 @@ function fromArgv(argv) {
       .replace(/\.exe$/i, "")
       .toLowerCase();
   const head = list.includes("--") ? list.slice(0, list.indexOf("--")) : list;
-  const brimAt = head.findIndex(
-    (a, i) =>
-      leaf(word(a)) === "brim" ||
-      (leaf(word(a)) === "toolkit" && head[i + 1] === "brim"),
-  );
-  if (brimAt >= 0) {
-    for (let i = brimAt + 1; i < head.length; i++) {
-      if (head[i] === "--provider")
-        return PROVIDER[(head[i + 1] ?? "").toLowerCase()];
-      if (head[i]?.startsWith("--provider="))
-        return PROVIDER[head[i].slice("--provider=".length).toLowerCase()];
-    }
-  }
   if (
     /^-[a-z]*c$/i.test(head[1] ?? "") &&
     head[4] &&
@@ -242,16 +262,6 @@ function title(tab, l) {
     live.toLowerCase() !== l?.program?.key;
   return tab.name === prog && telling ? live : tab.name;
 }
-const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
-const STATUS_CHOICES = [
-  { id: "blocked", label: "Needs you", tone: "blocked" },
-  { id: "done", label: "Done", tone: "done" },
-  { id: "working", label: "Working", tone: "working" },
-  { id: "idle", label: "Idle", tone: "muted" },
-];
-const STATUS_LABEL = Object.fromEntries(
-  STATUS_CHOICES.map((s) => [s.id, s.label]),
-);
 const OVERRIDE_LABEL = "herdr.status-override";
 const OVERRIDE_PENDING_KEY = "agents.statusOverridesPending";
 const EFFECTIVE_STATUS_KEY = "agents.effectiveStatus";
@@ -391,132 +401,18 @@ const kidStatus = (k, listed) => {
   const s = listed.get(k.address) ?? k.status;
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
-const SORTS = [
-  {
-    id: "status",
-    label: "Status",
-    icon: "mods/workspace-chrome/circle-check.svg",
-  },
-  { id: "rank", label: "Priority", icon: "mods/my-agents/flag.svg" },
-  { id: "recent", label: "Recent", icon: "mods/workspace-chrome/clock.svg" },
-  { id: "grouped", label: "Space", icon: "mods/workspace-chrome/layers.svg" },
-  { id: "machine", label: "Machine", icon: "mods/workspace-chrome/server.svg" },
-  {
-    id: "agent",
-    label: "Coding agent",
-    icon: "mods/workspace-chrome/terminal.svg",
-  },
-  { id: "name", label: "Name", icon: "mods/workspace-chrome/file-text.svg" },
-];
 const sortOf = () => {
   const raw = shared("agents.sort");
   if (!raw || raw === "priority") return SORTS[0];
   return SORTS.find((s) => s.id === raw) ?? SORTS[0];
 };
-const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", 1: "Idle" };
-const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 
-function duration(ms) {
-  const m = Math.floor(ms / 60000);
-  if (m < 1) return "<1m";
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
-}
-
-// Which device an agent runs on: another machine by its SSH target (`hc machine ls`
-// `target`, which stays put when Herdr renames a machine after its host), its name or
-// its host; this computer by its platform. An unlisted machine shows its name.
-const DEVICES = {
-  "jerreds-macbook-pro": "laptop",
-  macbook: "laptop",
-  karpathy: "mac-mini-top",
-  "mac-mini": "mac-mini-top",
-  jobs: "mac-mini-top",
-  "jerreds-mac-mini": "mac-mini-top",
-  desktop: "windows",
-  "jerred-desktop": "windows",
-};
-const DEVICE_TITLES = {
-  "jerreds-macbook-pro": "MacBook",
-  macbook: "MacBook",
-  karpathy: "Karpathy",
-  "mac-mini": "Karpathy",
-  jobs: "Jobs",
-  "jerreds-mac-mini": "Jobs",
-  desktop: "Windows",
-  "jerred-desktop": "Windows",
-};
-const MACHINE_ORDER = {
-  MacBook: 1,
-  Karpathy: 2,
-  Windows: 3,
-  Jobs: 4,
-};
-
-function hostKey(value) {
-  if (value == null) return "";
-  return String(value)
-    .trim()
-    .toLowerCase()
-    .replace(/\.local$/, "");
-}
-
-// Machine name -> [target, host], refreshed with the machine list.
-let machineAliases = {};
-async function loadMachineAliases() {
-  const r = await hc(["machine", "ls", "--json"]);
-  if (r.code !== 0)
-    throw new Error(r.stderr.trim() || `hc machine ls exited ${r.code}`);
-  const machines = JSON.parse(r.stdout).machines;
-  machineAliases = Object.fromEntries(
-    machines.map((m) => [m.name, [m.target, m.host]]),
-  );
-  const ids = Object.fromEntries(machines.map((m) => [m.name, m.id]));
-  if (JSON.stringify(ids) !== JSON.stringify(shared("herdr.core-ids")))
-    setShared("herdr.core-ids", ids);
-}
-function device(machine) {
-  if (!machine) return window()?.platform === "windows" ? "windows" : "laptop";
-  const key = [machine, ...(machineAliases[machine] ?? [])]
-    .map(hostKey)
-    .find((k) => k in DEVICES);
-  return key ? DEVICES[key] : null;
-}
-function deviceTitle(machine, localHost = "") {
-  if (!machine) {
-    const local = DEVICE_TITLES[hostKey(localHost)];
-    if (local) return local;
-    return window()?.platform === "windows" ? "Windows" : "This computer";
-  }
-  const key = [machine, ...(machineAliases[machine] ?? [])]
-    .map(hostKey)
-    .find((k) => k in DEVICE_TITLES);
-  return key ? DEVICE_TITLES[key] : machine;
-}
-function machineRank(machine, localHost) {
-  if (!machine) return 0;
-  return MACHINE_ORDER[deviceTitle(machine, localHost)] ?? 99;
-}
-
-// A mark the person sets on a chat. "none" is only a filter/sort bucket.
-const PRIORITIES = [
-  { id: "p0", label: "P0", tone: "blocked" },
-  { id: "p1", label: "P1", tone: "working" },
-  { id: "p2", label: "P2", tone: "accent" },
-  { id: "p3", label: "P3", tone: "foreground" },
-  { id: "p4", label: "P4", tone: "muted" },
-  { id: "later", label: "Later", tone: "dim" },
-];
-const PRIORITY_BUCKETS = [
-  { id: "p0", label: "P0", tone: "blocked", order: 0 },
-  { id: "p1", label: "P1", tone: "working", order: 1 },
-  { id: "p2", label: "P2", tone: "accent", order: 2 },
-  { id: "p3", label: "P3", tone: "foreground", order: 3 },
-  { id: "p4", label: "P4", tone: "muted", order: 4 },
-  { id: "none", label: "No priority", tone: "dim", order: 5 },
-  { id: "later", label: "Later", tone: "dim", order: 6 },
-];
+const loadMachineAliases = () => fetchMachineAliases(hc, shared, setShared);
+const device = (machine) => resolveDevice(machine, window()?.platform);
+const deviceTitle = (machine, localHost = "") =>
+  resolveDeviceTitle(machine, localHost, window()?.platform);
+const machineRank = (machine, localHost) =>
+  resolveMachineRank(machine, localHost, window()?.platform);
 const priorityMarks = () => {
   const marks = shared("agents.priorities");
   return marks && typeof marks === "object" ? marks : {};
@@ -536,14 +432,8 @@ function writePriority(address, level) {
   else delete marks[address];
   setShared("agents.priorities", marks);
 }
-
-function terminalKey(address, localCore) {
-  const split = address.lastIndexOf("/");
-  const terminalId = address.slice(split + 1);
-  const coreId =
-    split < 0 ? localCore : shared("herdr.core-ids")?.[address.slice(0, split)];
-  return coreId && terminalId ? { coreId, terminalId } : null;
-}
+const terminalKey = (address, localCore) =>
+  resolveTerminalKey(address, localCore, shared("herdr.core-ids"));
 
 function agentTypeName(a) {
   if (a.program?.name) return a.program.name;
@@ -590,12 +480,7 @@ export default class Agents extends View {
     this.priorityService = null;
     this.priorityError = null;
     this.priorityPoll = false;
-    this.legacyPriorities = JSON.parse(
-      localStorage.getItem("brim-priority-import") ??
-        JSON.stringify(priorityMarks()),
-    );
     if (checking()) return;
-    setShared("herdr.local-core", null);
     cx.spawn(async (cx) => {
       try {
         const r = await exec("hostname", []);
@@ -613,21 +498,30 @@ export default class Agents extends View {
     this.pollRegistry(cx);
     cx.timer.every(60000, (cx) => this.pollQuotas(cx));
     this.pollQuotas(cx);
-    // Machines can be renamed or added while the app runs; their icons follow.
+    // Machines & local core id; sync server-backed priorities once known.
     const aliases = (cx) =>
       cx.spawn(async (cx) => {
+        const id = await loadLocalCoreId(hc, shared, setShared);
+        if (id) this.localCore = id;
         await loadMachineAliases().catch(() => {});
+        this.pollPriorities(cx);
         cx.notify();
       });
     cx.timer.every(60000, aliases);
     aliases(cx);
+    cx.timer.every(30000, (cx) => this.pollPriorities(cx));
     cx.spawn(async (cx) => {
       for (;;) {
         const cmd = await nextCommand();
         if (cmd === "toggle-exhausted") {
-          const exhausted = Object.keys(shared("brim.exhausted") ?? {}).filter(
-            knownProvider,
-          );
+          const exhausted = Object.keys(
+            readGatewayShared(
+              shared,
+              "gateway.exhausted",
+              "brim.exhausted",
+              {},
+            ) ?? {},
+          ).filter(knownProvider);
           if (exhausted.length) {
             const now = new Set(hiddenProviderList());
             const auto = new Set(autoHiddenList());
@@ -638,7 +532,7 @@ export default class Agents extends View {
               auto.delete(p);
             }
             setShared("agents.providerHidden", [...now]);
-            setShared("brim.autoHidden", [...auto]);
+            setShared("gateway.autoHidden", [...auto]);
           }
         } else if (cmd === "menu" || cmd === "migrate") {
           const f = focused();
@@ -671,6 +565,30 @@ export default class Agents extends View {
 
   async savePriority(address, level) {
     writePriority(address, level);
+    const localCore = this.localCore ?? shared("herdr.local-core");
+    const target = terminalKey(address, localCore);
+    const ok = await pushServerPriority(exec, target, level);
+    if (ok !== null) this.priorityService = ok;
+  }
+
+  pollPriorities(cx) {
+    if (this.priorityPoll) return;
+    this.priorityPoll = true;
+    cx.spawn(async (cx) => {
+      try {
+        const res = await syncServerPriorities({
+          execFn: exec,
+          sharedFn: shared,
+          setSharedFn: setShared,
+          localCore: this.localCore,
+          validLevels: new Set(PRIORITIES.map((p) => p.id)),
+        });
+        this.priorityService = res.ok;
+        if (res.changed) cx.notify();
+      } finally {
+        this.priorityPoll = false;
+      }
+    });
   }
 
   // A failed list or a bad payload leaves the previous quota reading in place.
@@ -697,7 +615,13 @@ export default class Agents extends View {
             await exec("toolkit", ["llm", "quotas", "push-grok"]);
           }
         }
-        const prev = shared("brim.exhausted") ?? {};
+        const prev =
+          readGatewayShared(
+            shared,
+            "gateway.exhausted",
+            "brim.exhausted",
+            {},
+          ) ?? {};
         const next = exhaustedFromQuotas(current);
         const synced = syncExhaustedFilter(
           prev,
@@ -705,13 +629,13 @@ export default class Agents extends View {
           hiddenProviderList(),
           autoHiddenList(),
         );
-        setShared("brim.exhausted", next);
+        setShared("gateway.exhausted", next);
         setShared(
-          "brim.quotas",
+          "gateway.quotas",
           quotaCards(current, { ...PROVIDER_LABELS, ...FILTER_LABELS }),
         );
         setShared("agents.providerHidden", synced.hidden);
-        setShared("brim.autoHidden", synced.autoHidden);
+        setShared("gateway.autoHidden", synced.autoHidden);
         cx.notify();
       } catch {
         // Keep the last quota reading. A failed poll hides nothing new.
@@ -728,8 +652,11 @@ export default class Agents extends View {
       try {
         const r = await exec("toolkit", REGISTRY_LIST_ARGS);
         if (r.code !== 0) return;
-        const items = registryAgentItems(JSON.parse(r.stdout));
+        const parsed = JSON.parse(r.stdout);
+        const items = registryAgentItems(parsed);
         if (items === null) return;
+        const graph = buildFleetGraph(parsed, Date.now());
+        if (graph) setShared("agents.fleetGraph", graph);
         if (JSON.stringify(items) === JSON.stringify(this.registryAgents))
           return;
         this.registryAgents = items;
@@ -1028,7 +955,7 @@ export default class Agents extends View {
           this.priorityError = null;
           closeOverlay(overlay);
         } catch {
-          this.priorityError = "Brim couldn’t save the priority. Try again.";
+          this.priorityError = "Couldn’t save the priority. Try again.";
         }
         cx.notify();
       });
@@ -1092,7 +1019,9 @@ export default class Agents extends View {
   // A check means those chats stay listed. Toggling keeps the menu open.
   filterMenu(t) {
     const hiddenProviders = new Set(hiddenProviderList());
-    const exhausted = shared("brim.exhausted") ?? {};
+    const exhausted =
+      readGatewayShared(shared, "gateway.exhausted", "brim.exhausted", {}) ??
+      {};
     const providerRows = Object.entries(FILTER_LABELS).map(([id, label]) => ({
       id,
       label,
@@ -1140,7 +1069,7 @@ export default class Agents extends View {
               else now.delete(p.id);
               auto.delete(p.id);
               setShared("agents.providerHidden", [...now]);
-              setShared("brim.autoHidden", [...auto]);
+              setShared("gateway.autoHidden", [...auto]);
               cx.notify();
             })
             .when(Boolean(p.icon), (el) =>
@@ -1305,7 +1234,22 @@ export default class Agents extends View {
       })
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
-        if (!registry) this.subAgentMenu(k);
+        if (registry) {
+          openOverlay({
+            mod: "my-menu",
+            kind: "popup",
+            width: 220,
+            height: 220,
+            props: {
+              tab: "subagent",
+              target: {
+                address: registry.hcAddress,
+                key: registry.key,
+                registry: true,
+              },
+            },
+          });
+        } else this.subAgentMenu(k);
       })
       .children(
         s.lines.map((l) =>
@@ -1333,32 +1277,29 @@ export default class Agents extends View {
             .child(label),
         ),
       )
-      .when(Boolean(registry), (el) =>
-        el
+      .when(Boolean(registry), (el) => {
+        const hint = [shortModelName(registry.model), registry.status]
+          .filter(Boolean)
+          .join(" · ");
+        return el
           .child(
             div()
-              .flex_none()
-              .max_w(120)
+              .flex_1()
+              .min_w(0)
               .truncate()
               .text_color(t.muted)
               .child(registry.name),
           )
           .child(
             div()
-              .flex_1()
-              .min_w(0)
-              .truncate()
-              .text_color(t.dim)
-              .child(registry.key),
-          )
-          .child(
-            div()
               .flex_none()
-              .text_size(11)
+              .max_w(110)
+              .truncate()
+              .text_size(10.5)
               .text_color(t[registry.herdrStatus] ?? t.dim)
-              .child(registry.status),
-          ),
-      )
+              .child(hint),
+          );
+      })
       .child(
         div()
           .w(16)
@@ -1755,6 +1696,13 @@ export default class Agents extends View {
         : (more ??
           (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a)));
       const hasDetail = full && Boolean(more);
+      const fleetEntry = lookupFleetEntry(
+        shared("agents.fleetGraph"),
+        a.address,
+        this.hostName,
+      );
+      const workChip = primaryWorkChip(fleetEntry);
+      const spendHint = usageHint(fleetEntry);
       return h_flex()
         .id(`ag-${a.address}`)
         .px(8)
@@ -1829,6 +1777,36 @@ export default class Agents extends View {
                   .truncate()
                   .text_color(idle ? t.muted : t.foreground)
                   .child(name),
+              ),
+            )
+            .when(Boolean(workChip), (el) =>
+              el.child(
+                div()
+                  .flex_none()
+                  .px(4)
+                  .py(1)
+                  .rounded(4)
+                  .bg(t.raised)
+                  .text_size(9.5)
+                  .font_medium()
+                  .text_color(t.muted)
+                  .tooltip(
+                    [workChip.title ?? workChip.refId, spendHint]
+                      .filter(Boolean)
+                      .join(" · "),
+                  )
+                  .child(workChip.label),
+              ),
+            )
+            .when(Boolean(spendHint), (el) =>
+              el.child(
+                div()
+                  .flex_none()
+                  .max_w(72)
+                  .truncate()
+                  .text_size(9.5)
+                  .text_color(t.dim)
+                  .child(spendHint),
               ),
             )
             .when(subs.length > 0, (el) => el.child(fold(a, subs))),
@@ -1956,9 +1934,9 @@ export default class Agents extends View {
         : childrenOf(a.address);
       const subs = [
         ...(extra.length > 0 ? continueHcBranch(hc) : hc),
-        ...extra.map((row, index) => ({
+        ...extra.map((row) => ({
           registry: row,
-          lines: [index === extra.length - 1 ? "└" : "├"],
+          lines: Array.isArray(row.lines) ? row.lines : ["└"],
         })),
       ];
       const r = row(a, i, subs);

@@ -151,6 +151,13 @@
                       "content": {
                         "mod": "my-usage"
                       }
+                    },
+                    {
+                      "id": "graph",
+                      "type": "block",
+                      "content": {
+                        "mod": "my-graph"
+                      }
                     }
                   ],
                   "active": "files"

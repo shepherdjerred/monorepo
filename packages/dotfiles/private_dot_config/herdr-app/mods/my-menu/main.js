@@ -20,60 +20,20 @@ import {
   shared,
   setShared,
   checking,
+  exec,
   hc,
   notify,
+  window,
 } from "herdr";
-
-const PROVIDER = {
-  "claude-code": "claude-code",
-  claude: "claude-code",
-  codex: "codex",
-  antigravity: "antigravity",
-  agy: "antigravity",
-  gemini: "antigravity",
-  grok: "grok",
-  "grok-build": "grok",
-  kimi: "kimi",
-  muse: "muse",
-};
-
-function fromArgv(argv) {
-  const list = argv ?? [];
-  const word = (a) => (a ?? "").replace(/^[&\s'"]+/, "").split(/['"\s]/)[0];
-  const leaf = (w) =>
-    w
-      .split(/[\\/]/)
-      .pop()
-      .replace(/\.exe$/i, "")
-      .toLowerCase();
-  const head = list.includes("--") ? list.slice(0, list.indexOf("--")) : list;
-  const brimAt = head.findIndex(
-    (a, i) =>
-      leaf(word(a)) === "brim" ||
-      (leaf(word(a)) === "toolkit" && head[i + 1] === "brim"),
-  );
-  if (brimAt >= 0) {
-    for (let i = brimAt + 1; i < head.length; i++) {
-      if (head[i] === "--provider")
-        return PROVIDER[(head[i + 1] ?? "").toLowerCase()];
-      if (head[i]?.startsWith("--provider="))
-        return PROVIDER[head[i].slice("--provider=".length).toLowerCase()];
-    }
-  }
-  if (
-    /^-[a-z]*c$/i.test(head[1] ?? "") &&
-    head[4] &&
-    leaf(word(head[3])) === leaf(word(head[0]))
-  ) {
-    const wrapped = PROVIDER[leaf(word(head[4]))];
-    if (wrapped) return wrapped;
-  }
-  return list
-    .map(word)
-    .filter((w, i) => i === 0 || /[\\/]/.test(w))
-    .map((w) => PROVIDER[leaf(w)])
-    .find(Boolean);
-}
+import {
+  PRIORITIES,
+  graphMenuItems,
+  openMenuUrl,
+  priorityOfFrom,
+  providerFromArgv as fromArgv,
+  syncMenuPriority,
+  writePriorityTo,
+} from "./graph-actions.js";
 
 function findAgentPane(tabId, all = terminals(), ps = panes()) {
   const argvOf = new Map(all.map((k) => [k.address, k.argv ?? []]));
@@ -184,31 +144,9 @@ function writeStatusOverride(address, forced) {
     });
 }
 
-const PRIORITIES = [
-  { id: "p0", label: "P0", tone: "blocked" },
-  { id: "p1", label: "P1", tone: "working" },
-  { id: "p2", label: "P2", tone: "accent" },
-  { id: "p3", label: "P3", tone: "foreground" },
-  { id: "p4", label: "P4", tone: "muted" },
-  { id: "later", label: "Later", tone: "dim" },
-];
-
-function priorityMarks() {
-  const marks = shared("agents.priorities");
-  return marks && typeof marks === "object" ? marks : {};
-}
-
-function priorityOf(address) {
-  const level = priorityMarks()[address];
-  return PRIORITIES.some((p) => p.id === level) ? level : null;
-}
-
-function writePriority(address, level) {
-  const marks = { ...priorityMarks() };
-  if (level) marks[address] = level;
-  else delete marks[address];
-  setShared("agents.priorities", marks);
-}
+const priorityOf = (address) => priorityOfFrom(shared, address);
+const writePriority = (address, level) =>
+  writePriorityTo(shared, setShared, address, level);
 
 function spaceCheckout(id) {
   const space = spaces().find((s) => s.id === id);
@@ -392,6 +330,11 @@ function items(p, git) {
       const space = tg.space ? spaces().find((s) => s.id === tg.space) : null;
       const spaceTabs = space?.tabs?.length ?? 0;
       return [
+        ...graphMenuItems(
+          tg,
+          shared("agents.fleetGraph"),
+          shared("herdr.local-host"),
+        ),
         ...takeoverItems({
           terminal: tg.address,
           pane: tg.pane,
@@ -445,11 +388,18 @@ function items(p, git) {
       ];
     }
     case "subagent": {
+      const graphItems = graphMenuItems(
+        tg,
+        shared("agents.fleetGraph"),
+        shared("herdr.local-host"),
+      );
+      if (tg.registry) return graphItems;
       const pane = panes().find((p) => p.terminal === tg.address);
       const space = pane?.tab
         ? spaces().find((s) => s.tabs.some((tab) => tab.id === pane.tab))
         : null;
       return [
+        ...graphItems,
         ...(tg.hasPane
           ? [
               ["Focus pane", "pane.focus", { terminal: tg.address }],
@@ -480,6 +430,8 @@ function items(p, git) {
 }
 
 function menuIcon(command, args) {
+  if (command === "open.graph") return "mods/my-graph/graph.svg";
+  if (command === "open.url") return "mods/workspace-chrome/file-text.svg";
   if (command === "takeover") return "mods/my-takeover/takeover.svg";
   if (command === "migrate") return "mods/workspace-chrome/server.svg";
   if (command === "priority") return "mods/my-agents/flag.svg";
@@ -515,7 +467,7 @@ const separates = (list, i) =>
     (list[i][1] === "app.theme" && list[i - 1][1] !== "app.theme"));
 const menuHeight = (p) =>
   p?.viewport ??
-  { agent: 390, subagent: 250, space: 330, tab: 290 }[p?.tab] ??
+  { agent: 440, subagent: 300, space: 330, tab: 290 }[p?.tab] ??
   260;
 
 function confirmClose(command, args, address, label) {
@@ -612,8 +564,9 @@ export default class Menu extends View {
     const address = props()?.target?.address;
     const pick = this.priorityChoices()[i];
     if (!address || !pick) return;
-    const current = priorityOf(address);
-    writePriority(address, current === pick.id ? null : pick.id);
+    const level = priorityOf(address) === pick.id ? null : pick.id;
+    writePriority(address, level);
+    syncMenuPriority(address, level, shared, exec);
     closeOverlay(props()?.overlay);
   }
 
@@ -657,7 +610,17 @@ export default class Menu extends View {
       return;
     }
     closeOverlay(p?.overlay);
-    if (isCloseCmd(it[1]) && (p?.tab === "agent" || p?.tab === "subagent"))
+    if (it[1] === "open.url") {
+      openMenuUrl(it[2]?.url, exec, window?.()?.platform);
+    } else if (it[1] === "open.graph") {
+      if (it[2]?.pane) run("pane.focus", { pane: it[2].pane });
+      else if (it[2]?.terminal) run("pane.focus", { terminal: it[2].terminal });
+      run("layout.select", { stack: "panel-body", child: "graph" });
+      run("layout.show", { id: "panel" });
+    } else if (
+      isCloseCmd(it[1]) &&
+      (p?.tab === "agent" || p?.tab === "subagent")
+    )
       confirmClose(it[1], it[2], p.target.address, it[0]);
     else if (it[1] === "agent.rename") {
       const term = terminals().find((k) => k.address === it[2].address);

@@ -37,18 +37,50 @@ export function usageAgentName({ terminal, agent, usage }) {
   );
 }
 
-function windows(values, now) {
+function parseResetMs(raw) {
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "string" && raw.trim()) {
+    const ms = Date.parse(raw);
+    return Number.isFinite(ms) ? ms : undefined;
+  }
+  return undefined;
+}
+
+function windowLabel(id, kind, prefix) {
+  const lower = id.toLowerCase();
+  const base =
+    lower === "5h" ||
+    lower === "five-hour" ||
+    lower.endsWith("-5h") ||
+    kind === "5h"
+      ? "5-hour"
+      : lower === "7d" ||
+          lower === "weekly" ||
+          lower.endsWith("-weekly") ||
+          kind === "weekly"
+        ? "Weekly"
+        : lower === "monthly" ||
+            lower.endsWith("-monthly") ||
+            kind === "monthly"
+          ? "Monthly"
+          : id;
+  return prefix ? `${prefix} ${base}` : base;
+}
+
+function windows(values, now, prefix) {
   if (!Array.isArray(values)) return [];
   return values.flatMap((value) => {
     const id = text(value?.id);
-    const label = text(value?.label);
+    const rawLabel = text(value?.label);
+    const label =
+      rawLabel ?? (id ? windowLabel(id, text(value?.kind), prefix) : undefined);
+    const rawUsed =
+      value?.usedPercent !== undefined ? value.usedPercent : value?.used;
     const usedPercent =
-      Number.isFinite(value?.usedPercent) && value.usedPercent >= 0
-        ? value.usedPercent
+      typeof rawUsed === "number" && Number.isFinite(rawUsed) && rawUsed >= 0
+        ? rawUsed
         : undefined;
-    const resetsAt = Number.isFinite(value?.resetsAt)
-      ? value.resetsAt
-      : undefined;
+    const resetsAt = parseResetMs(value?.resetsAt);
     if (!id || !label || (resetsAt !== undefined && resetsAt <= now)) return [];
     if (usedPercent === undefined && resetsAt === undefined) return [];
     return [{ id, label, usedPercent, resetsAt }];
@@ -85,12 +117,101 @@ export function usagePanelShown(node) {
   return node.children?.some(usagePanelShown) ?? false;
 }
 
-export function usageRows(live, reports, cached) {
+function lookupFleetForTerminal(fleetGraph, address, localHost) {
+  const map = fleetGraph?.byTerminal;
+  if (!map || typeof map !== "object" || !address) return null;
+  if (map[address]) return map[address];
+  if (!address.includes("/") && text(localHost)) {
+    const host = text(localHost)
+      .toLowerCase()
+      .replace(/\.local$/, "");
+    if (map[`${host}/${address}`]) return map[`${host}/${address}`];
+  }
+  if (address.includes("/")) {
+    const bare = address.slice(address.lastIndexOf("/") + 1);
+    if (map[bare]) return map[bare];
+  }
+  return null;
+}
+
+export function mergeFleetUsage(localUsage, fleetEntry) {
+  if (!fleetEntry || typeof fleetEntry !== "object") return localUsage ?? null;
+  const gw =
+    fleetEntry.usage && typeof fleetEntry.usage === "object"
+      ? fleetEntry.usage
+      : null;
+  const gwModel =
+    text(gw?.latestModel) ??
+    (Array.isArray(gw?.models) ? text(gw.models.at(-1)) : undefined) ??
+    text(fleetEntry.model);
+  const gwCost =
+    typeof gw?.costUsd === "number" &&
+    Number.isFinite(gw.costUsd) &&
+    gw.costUsd >= 0
+      ? gw.costUsd
+      : undefined;
+  const rawTurns = gw?.turnCount ?? gw?.turns;
+  const turnCount =
+    typeof rawTurns === "number" && Number.isFinite(rawTurns) && rawTurns >= 0
+      ? rawTurns
+      : undefined;
+  const inputTokens =
+    typeof gw?.inputTokens === "number" && Number.isFinite(gw.inputTokens)
+      ? gw.inputTokens
+      : undefined;
+  const outputTokens =
+    typeof gw?.outputTokens === "number" && Number.isFinite(gw.outputTokens)
+      ? gw.outputTokens
+      : undefined;
+  const provider = localUsage?.provider ?? text(fleetEntry.harness);
+  if (
+    !localUsage &&
+    !provider &&
+    !gwModel &&
+    gwCost === undefined &&
+    turnCount === undefined
+  ) {
+    return null;
+  }
+  return {
+    provider,
+    model: localUsage?.model ?? gwModel,
+    effort: localUsage?.effort ?? text(fleetEntry.effort),
+    modelSource: localUsage?.model ? localUsage.modelSource : undefined,
+    effortSource: localUsage?.effort ? localUsage.effortSource : undefined,
+    contextUsedPercent: localUsage?.contextUsedPercent,
+    costUsd: localUsage?.costUsd ?? gwCost,
+    costKind:
+      localUsage?.costUsd !== undefined
+        ? localUsage.costKind
+        : text(gw?.billingMode),
+    costScope: localUsage?.costScope,
+    accountLabel: localUsage?.accountLabel,
+    limits: localUsage?.limits ?? [],
+    turnCount,
+    inputTokens,
+    outputTokens,
+  };
+}
+
+export function usageRows(
+  live,
+  reports,
+  cached,
+  fleetGraph = null,
+  localHost = "",
+) {
   return [...live.values()].flatMap((terminal) => {
     const agent = reports.get(terminal.address);
     const saved = cached.get(terminal.address);
-    const usage =
+    const localUsage =
       saved?.fingerprint === usageFingerprint(terminal) ? saved.usage : null;
+    const fleetEntry = lookupFleetForTerminal(
+      fleetGraph,
+      terminal.address,
+      localHost,
+    );
+    const usage = mergeFleetUsage(localUsage, fleetEntry);
     if (!agent && !usage && !terminal.program?.agent && !terminal.report?.app)
       return [];
     return [{ terminal, agent, usage }];
@@ -138,22 +259,74 @@ function windowName(value) {
   return name;
 }
 
-export function accountUsage(usage, brim, now) {
+function quotaProvidersFor(provider) {
+  const key = text(provider)?.toLowerCase();
+  if (!key) return [];
+  if (
+    key === "antigravity" ||
+    key === "agy" ||
+    key === "gemini" ||
+    key === "google"
+  ) {
+    return ["antigravity-gemini", "antigravity-3p", "antigravity"];
+  }
+  if (key === "claude" || key === "anthropic" || key === "claude-code") {
+    return ["claude-code"];
+  }
+  if (key === "openai" || key === "codex") return ["codex"];
+  if (key === "xai" || key === "grok" || key === "grok-build") return ["grok"];
+  if (key === "moonshot" || key === "kimi" || key === "kimi-code")
+    return ["kimi"];
+  if (key === "meta" || key === "muse") return ["muse"];
+  return [key];
+}
+
+function cardWindowPrefix(entry, multiCard) {
+  if (!multiCard) return undefined;
+  if (entry.provider === "antigravity-gemini") return "Gemini";
+  if (entry.provider === "antigravity-3p") return "3P";
+  return text(entry.displayName);
+}
+
+export function accountUsage(usage, quotas, now) {
   const reported = windows(usage?.limits, now);
-  const accountLabel = usage?.accountLabel;
-  const matching = accountLabel
-    ? brim.filter(
-        (entry) =>
-          entry.provider === usage.provider &&
-          entry.accountLabel === accountLabel,
-      )
-    : [];
-  const fallback =
-    matching.length === 1 ? windows(matching[0].quotaWindows, now) : [];
+  const accountLabel = text(usage?.accountLabel);
+  const targets = quotaProvidersFor(usage?.provider);
+  const cards = Array.isArray(quotas) ? quotas : [];
+  let matching = cards.filter(
+    (entry) =>
+      entry && targets.includes(String(entry.provider ?? "").toLowerCase()),
+  );
+  if (accountLabel) {
+    const exact = matching.filter(
+      (entry) => entry.accountLabel === accountLabel,
+    );
+    if (exact.length > 0) {
+      matching = exact;
+    } else {
+      matching = matching.filter((entry) => !text(entry.accountLabel));
+    }
+  }
+  const multiCard = matching.length > 1;
+  const fallback = matching.flatMap((entry) => {
+    const list = Array.isArray(entry.windows)
+      ? entry.windows
+      : Array.isArray(entry.quotaWindows)
+        ? entry.quotaWindows
+        : [];
+    return windows(list, now, cardWindowPrefix(entry, multiCard));
+  });
   const usedNames = new Set(reported.map((window) => windowName(window.label)));
   const usedIds = new Set(reported.map((window) => window.id));
+  const plans = [
+    ...new Set(matching.map((entry) => text(entry.plan)).filter(Boolean)),
+  ];
+  const account =
+    accountLabel ??
+    (plans.length > 0 ? plans.join(" · ") : null) ??
+    (reported.length || fallback.length ? null : "Account unverified");
   return {
-    account: accountLabel ?? (reported.length ? null : "Account unverified"),
+    account,
     limits: [
       ...reported,
       ...fallback.filter(
@@ -168,6 +341,12 @@ const atLaunch = (value, source) =>
   value && source === "launch" ? `${value} (at launch)` : value;
 const usd = (value) =>
   value > 0 && value < 0.01 ? "<$0.01" : `$${value.toFixed(2)}`;
+const fmtTok = (n) =>
+  n >= 1_000_000
+    ? `${(n / 1_000_000).toFixed(1)}M`
+    : n >= 1_000
+      ? `${(n / 1_000).toFixed(1)}k`
+      : String(Math.round(n));
 
 export function usagePresentation(usage) {
   const model = atLaunch(usage?.model, usage?.modelSource);
@@ -186,19 +365,40 @@ export function usagePresentation(usage) {
     ]
       .filter(Boolean)
       .join(" · ");
+  const turns =
+    typeof usage?.turnCount === "number" && usage.turnCount > 0
+      ? usage.turnCount
+      : undefined;
+  const hasTokens =
+    typeof usage?.inputTokens === "number" ||
+    typeof usage?.outputTokens === "number";
+  const details = [
+    ["Model", model],
+    ["Effort", effort],
+    ["Context used", context],
+    ["Estimated cost", costDetail],
+  ];
+  if (turns !== undefined) details.push(["Turns", String(turns)]);
+  if (hasTokens) {
+    details.push([
+      "Tokens (in / out)",
+      `${fmtTok(usage.inputTokens ?? 0)} / ${fmtTok(usage.outputTokens ?? 0)}`,
+    ]);
+  }
   return {
     selection: [model, effort].filter(Boolean).join(" · "),
     metrics: [
       context && `Ctx ${context}`,
-      cost && (cost.startsWith("<") ? cost : `~${cost}`),
+      cost
+        ? cost.startsWith("<")
+          ? cost
+          : `~${cost}`
+        : turns
+          ? `${turns}t`
+          : undefined,
     ]
       .filter(Boolean)
       .join(" · "),
-    details: [
-      ["Model", model],
-      ["Effort", effort],
-      ["Context used", context],
-      ["Estimated cost", costDetail],
-    ],
+    details,
   };
 }

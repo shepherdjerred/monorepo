@@ -9,6 +9,10 @@ export type RegistrySubagentRow = {
   status: RegistryStatus;
   herdrStatus: HerdrStatus;
   hcAddress: string | null;
+  parentKey: string;
+  depth: number;
+  model: string | null;
+  lines: string[];
 };
 
 export const REGISTRY_LIST_ARGS: readonly string[];
