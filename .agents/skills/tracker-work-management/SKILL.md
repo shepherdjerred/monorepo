@@ -66,24 +66,23 @@ exact target, and change only fields required by the task. Keep issue state
 synchronized with observable work. Do not mark complete merely because code
 exists locally. Use `--expected-revision` when editing an inspected issue.
 
-Size and prioritize issues with native triage fields, never legacy `Urgency:*`,
-`Impact:*`, or `Effort:*` labels:
+Classify, size, and prioritize issues with native triage fields, never legacy
+`Urgency:*`, `Impact:*`, `Effort:*`, or `Bug`/`Feature`/`Improvement` labels:
 
 ```bash
-toolkit tracker issue create --team AI --title "<title>" --urgency medium --impact high --effort s --description-file <path>
-toolkit tracker issue update AI-123 --urgency low --impact medium --effort m --priority auto --expected-revision 4
-toolkit tracker issue list --team AI --effort xs --effort s --urgency high --sort effort --json
+toolkit tracker issue create --team AI --title "<title>" --kind improvement --urgency medium --impact high --effort s --description-file <path>
+toolkit tracker issue update AI-123 --kind bug --urgency low --impact medium --effort m --priority auto --expected-revision 4
+toolkit tracker issue list --team AI --kind bug --effort xs --effort s --urgency high --sort effort --json
 ```
 
-`--urgency <high|medium|low>`, `--impact <high|medium|low>`, and
-`--effort <xs|s|m|l|xl>` accept `none` on `update` and `bulk-update` to clear a
-value, and repeat on `list` and `search` (including `none` for untriaged
-issues; `--sort` accepts `updated|created|priority|urgency|impact|effort|votes|board|due|number|title`
-and `--sort-dir <asc|desc>` reverses direction while keeping unset values last). Tracker
-computes `priority` automatically from `urgency` and `impact` when `--priority`
-is omitted; pass `--priority <1..4>` (or `0` for no priority) only for a
-deliberate manual override, and `--priority auto` to return an issue to derived
-priority.
+`--kind <bug|feature|improvement|ops|research>`, `--urgency <high|medium|low>`,
+`--impact <high|medium|low>`, and `--effort <xs|s|m|l|xl>` accept `none` on
+`update`/`bulk-update` to clear, repeat on `list`/`search` (including `none`),
+and sort via `--sort updated|created|priority|kind|urgency|impact|effort|votes|board|due|number|title`
+(`--sort-dir asc|desc`, unset last). Tracker computes `priority` automatically
+from `urgency` and `impact` when `--priority` is omitted; pass `--priority <1..4>`
+(or `0` for none) only for a manual override, and `--priority auto` to return to
+derived priority.
 
 Break a larger issue into sub-issues and give work a deadline with:
 
@@ -133,7 +132,7 @@ Create one issue per distinct problem only when no match exists, routing
 Herdr, PinchTab, dotfiles, or worktrees):
 
 ```bash
-toolkit tracker issue create --team AI --project <owning-project> --label Improvement --urgency <high|medium|low> --impact <high|medium|low> --effort <xs|s|m|l|xl> --title "<surface>: <what breaks>" --description-file <path>
+toolkit tracker issue create --team AI --project <owning-project> --kind improvement --urgency <high|medium|low> --impact <high|medium|low> --effort <xs|s|m|l|xl> --title "<surface>: <what breaks>" --description-file <path>
 ```
 
 The body states symptom, exact command and sanitized output, blocked work,
@@ -152,7 +151,7 @@ Create one issue per distinct problem only when no match exists, without a
 project unless the task names one:
 
 ```bash
-toolkit tracker issue create --team AI --label Improvement --urgency <high|medium|low> --impact <high|medium|low> --effort <xs|s|m|l|xl> --title "<area>: <problem>" --description-file <path>
+toolkit tracker issue create --team AI --kind improvement --urgency <high|medium|low> --impact <high|medium|low> --effort <xs|s|m|l|xl> --title "<area>: <problem>" --description-file <path>
 ```
 
 The body states what was observed, where (paths, commands, services), how often

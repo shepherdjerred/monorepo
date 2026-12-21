@@ -65,10 +65,10 @@ import {
   labelStep,
   priorityStep,
   projectStep,
-  sizingEntries,
   sortStep,
   statusStep,
 } from "./palette-steps.tsx";
+import { sizingEntries } from "./palette-sizing-steps.tsx";
 
 export type PaletteContext = {
   bootstrap: BootstrapData;

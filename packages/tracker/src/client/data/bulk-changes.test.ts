@@ -94,6 +94,12 @@ describe("bulk edits", () => {
     expect(
       bulkSummary({ kind: "urgency", urgency: null }, 2, workspaceFixture),
     ).toBe("Cleared urgency of 2 issues");
+    expect(
+      bulkSummary({ kind: "issueKind", issueKind: "ops" }, 2, workspaceFixture),
+    ).toBe("Set kind of 2 issues to Ops");
+    expect(
+      bulkSummary({ kind: "issueKind", issueKind: null }, 2, workspaceFixture),
+    ).toBe("Cleared kind of 2 issues");
   });
 
   test("an undo sends one request per distinct previous value", () => {

@@ -15,6 +15,7 @@ import { listRestore } from "#client/data/list-restore.ts";
 import { localToday } from "#client/due/dates.ts";
 import {
   effortOptions,
+  kindOptions,
   priorityOptions,
   stateOptions,
   teamStates,
@@ -36,6 +37,7 @@ import {
   type ListRow,
 } from "#client/views/grouping.ts";
 import { GroupHeading, IssueRowItem, type RowOptions } from "./issue-row.tsx";
+import { holdAnchor, visibleAnchor } from "./issue-list-anchor.ts";
 import { feedback } from "#client/feedback/index.ts";
 
 /**
@@ -52,84 +54,6 @@ const firstGuessNarrow = () =>
   globalThis.matchMedia(`(width < ${String(narrowList)}px)`).matches;
 /** A grouped list loads this many pages at once so groups fill in early. */
 const eagerPages = 10;
-
-type Anchor = NonNullable<
-  NonNullable<ReturnType<typeof listRestore.read>>["anchor"]
->;
-
-/** The first row on screen and how far below the viewport's top it starts. */
-function visibleAnchor(list: HTMLUListElement): Anchor | undefined {
-  for (const row of list.children) {
-    const { top, bottom } = row.getBoundingClientRect();
-    const identifier =
-      row.querySelector<HTMLElement>("[data-issue-row]")?.dataset["issueRow"];
-    if (identifier !== undefined && bottom > 0) {
-      return { identifier, top };
-    }
-  }
-  return undefined;
-}
-
-/**
- * Put a row back where it sat in the viewport. Row heights are only known
- * once rendered and pages arrive one by one, so the scroll is corrected each
- * frame until the row has held its place, or the reader takes over.
- */
-function holdAnchor(
-  list: HTMLUListElement,
-  anchor: Anchor,
-  steps: { reveal: () => void; waiting: () => boolean; done: () => void },
-) {
-  let frame = 0;
-  let frames = 0;
-  let steady = 0;
-  const cancel = () => {
-    cancelAnimationFrame(frame);
-    for (const gesture of gestures) {
-      globalThis.removeEventListener(gesture, stop);
-    }
-  };
-  function stop() {
-    cancel();
-    steps.done();
-  }
-  const tick = () => {
-    frames += 1;
-    const row = list
-      .querySelector(`[data-issue-row="${CSS.escape(anchor.identifier)}"]`)
-      ?.closest("li");
-    if (row == null) {
-      steady = 0;
-      // Not rendered: scroll its index into the window, then let that land.
-      if (frames % revealEvery === 1) {
-        steps.reveal();
-      }
-    } else {
-      const drift = row.getBoundingClientRect().top - anchor.top;
-      const before = globalThis.scrollY;
-      if (Math.abs(drift) >= 0.5) {
-        globalThis.scrollBy(0, drift);
-      }
-      // At the end of the page the row can go no further; that is settled too.
-      steady = globalThis.scrollY === before ? steady + 1 : 0;
-    }
-    // A row that never appears was deleted meanwhile; stop looking for it.
-    if ((steady >= settledFrames && !steps.waiting()) || frames > frameBudget) {
-      stop();
-      return;
-    }
-    frame = requestAnimationFrame(tick);
-  };
-  for (const gesture of gestures) {
-    globalThis.addEventListener(gesture, stop, { passive: true });
-  }
-  frame = requestAnimationFrame(tick);
-  return cancel;
-}
-const gestures = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-const settledFrames = 12;
-const revealEvery = 10;
-const frameBudget = 900;
 
 /** What follows the rows: the next page arriving, failing, or being asked for. */
 function MoreRows({ eager }: { eager: boolean }) {
@@ -202,6 +126,99 @@ function stickyHeader(
   return undefined;
 }
 
+function VirtualListRow({
+  row,
+  index,
+  start,
+  margin,
+  measureElement,
+  options,
+  setSize,
+  current,
+  tabStop,
+  selection,
+  fresh,
+  order,
+  toggleGroup,
+  createIn,
+  setCurrent,
+  openPeek,
+  updateSelection,
+}: {
+  row: ListRow;
+  index: number;
+  start: number;
+  margin: number;
+  measureElement: (node: HTMLLIElement | null) => void;
+  options: RowOptions;
+  setSize: number;
+  current: string | undefined;
+  tabStop: number;
+  selection: Selection;
+  fresh: ReturnType<typeof useFreshRows>;
+  order: readonly string[];
+  toggleGroup: (key: string) => void;
+  createIn: (header: GroupHeader) => (() => void) | undefined;
+  setCurrent: (identifier: string) => void;
+  openPeek: (identifier: string) => void;
+  updateSelection: (change: (value: Selection) => Selection) => void;
+}) {
+  const style = { transform: `translateY(${String(start - margin)}px)` };
+  if (row.kind === "group") {
+    return (
+      <li
+        className="group-row"
+        ref={measureElement}
+        data-index={index}
+        style={style}
+      >
+        <GroupHeading
+          header={row}
+          toggle={() => {
+            toggleGroup(row.key);
+          }}
+          create={createIn(row)}
+        />
+      </li>
+    );
+  }
+  const { identifier } = row.issue;
+  return (
+    <IssueRowItem
+      issue={row.issue}
+      position={row.position}
+      setSize={setSize}
+      placement={{ index, measure: measureElement, style }}
+      options={options}
+      state={{
+        current: current === identifier,
+        tabbable: tabStop === index,
+        selected: selection.ids.has(identifier),
+        fresh: fresh.has(identifier),
+      }}
+      actions={{
+        focus: () => {
+          setCurrent(identifier);
+        },
+        open: () => {
+          openPeek(identifier);
+        },
+        toggle: () => {
+          feedback("select");
+          updateSelection((value) => toggleSelected(value, identifier));
+        },
+        extend: () => {
+          feedback("select");
+          updateSelection((value) =>
+            extendSelection(value, order, current ?? identifier, identifier),
+          );
+          setCurrent(identifier);
+        },
+      }}
+    />
+  );
+}
+
 /**
  * The issue list, windowed: only the rows near the viewport are in the
  * document, so its cost does not grow with the team's backlog. Group
@@ -251,6 +268,7 @@ export function IssueList() {
   const options: RowOptions = {
     states: statusChoices,
     priorities: priorityOptions,
+    kinds: kindOptions,
     efforts: effortOptions,
     hidden: display.hidden,
   };
@@ -445,71 +463,26 @@ export function IssueList() {
           if (row === undefined) {
             return null;
           }
-          const style = {
-            transform: `translateY(${String(item.start - margin)}px)`,
-          };
-          if (row.kind === "group") {
-            return (
-              <li
-                className="group-row"
-                key={rowKey(row)}
-                ref={virtualizer.measureElement}
-                data-index={item.index}
-                style={style}
-              >
-                <GroupHeading
-                  header={row}
-                  toggle={() => {
-                    toggleGroup(row.key);
-                  }}
-                  create={createIn(row)}
-                />
-              </li>
-            );
-          }
-          const { identifier } = row.issue;
           return (
-            <IssueRowItem
+            <VirtualListRow
               key={rowKey(row)}
-              issue={row.issue}
-              position={row.position}
-              setSize={setSize}
-              placement={{
-                index: item.index,
-                measure: virtualizer.measureElement,
-                style,
-              }}
+              row={row}
+              index={item.index}
+              start={item.start}
+              margin={margin}
+              measureElement={virtualizer.measureElement}
               options={options}
-              state={{
-                current: current === identifier,
-                tabbable: tabStop === item.index,
-                selected: selection.ids.has(identifier),
-                fresh: fresh.has(identifier),
-              }}
-              actions={{
-                focus: () => {
-                  setCurrent(identifier);
-                },
-                open: () => {
-                  openPeek(identifier);
-                },
-                toggle: () => {
-                  feedback("select");
-                  update((value) => toggleSelected(value, identifier));
-                },
-                extend: () => {
-                  feedback("select");
-                  update((value) =>
-                    extendSelection(
-                      value,
-                      order,
-                      current ?? identifier,
-                      identifier,
-                    ),
-                  );
-                  setCurrent(identifier);
-                },
-              }}
+              setSize={setSize}
+              current={current}
+              tabStop={tabStop}
+              selection={selection}
+              fresh={fresh}
+              order={order}
+              toggleGroup={toggleGroup}
+              createIn={createIn}
+              setCurrent={setCurrent}
+              openPeek={openPeek}
+              updateSelection={update}
             />
           );
         })}

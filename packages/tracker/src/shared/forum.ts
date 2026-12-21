@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ActorSchema } from "./actor.ts";
 import {
   IdentifierSchema,
+  IssueKindSchema,
   SlugSchema,
   StateTypeSchema,
   TeamKeySchema,
@@ -233,6 +234,7 @@ export const PromoteForumToIssueSchema = z.object({
   title: z.string().trim().min(1).max(500).optional(),
   description: z.string().max(1_000_000).optional(),
   priority: z.number().int().min(0).max(4).default(0),
+  kind: IssueKindSchema.nullable().optional(),
   stateName: z.string().min(1).max(200).optional(),
   stateType: StateTypeSchema.optional(),
   projectSlug: SlugSchema.nullable().optional(),

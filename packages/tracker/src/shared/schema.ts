@@ -10,13 +10,29 @@ export const StateTypeSchema = z.enum([
   "canceled",
   "duplicate",
 ]);
+export const IssueKindSchema = z.enum([
+  "bug",
+  "feature",
+  "improvement",
+  "ops",
+  "research",
+]);
 export const UrgencySchema = z.enum(["high", "medium", "low"]);
 export const ImpactSchema = z.enum(["high", "medium", "low"]);
 export const EffortSchema = z.enum(["xs", "s", "m", "l", "xl"]);
+export const FilterIssueKindSchema = z.enum([
+  "bug",
+  "feature",
+  "improvement",
+  "ops",
+  "research",
+  "none",
+]);
 export const FilterUrgencySchema = z.enum(["high", "medium", "low", "none"]);
 export const FilterImpactSchema = z.enum(["high", "medium", "low", "none"]);
 export const FilterEffortSchema = z.enum(["xs", "s", "m", "l", "xl", "none"]);
 export const SortDirectionSchema = z.enum(["asc", "desc"]);
+export type IssueKind = z.infer<typeof IssueKindSchema>;
 export type Urgency = z.infer<typeof UrgencySchema>;
 export type Impact = z.infer<typeof ImpactSchema>;
 export type Effort = z.infer<typeof EffortSchema>;
@@ -50,6 +66,7 @@ export const IssueFieldsSchema = z.object({
   description: z.string().max(1_000_000),
   priority: z.number().int().min(0).max(4),
   priorityManual: z.boolean().optional(),
+  kind: IssueKindSchema.nullable().optional(),
   urgency: UrgencySchema.nullable().optional(),
   impact: ImpactSchema.nullable().optional(),
   effort: EffortSchema.nullable().optional(),
@@ -83,6 +100,7 @@ const BulkIssuePatchSchema = UpdateIssueSchema.pick({
   stateType: true,
   priority: true,
   priorityManual: true,
+  kind: true,
   urgency: true,
   impact: true,
   effort: true,
@@ -133,6 +151,7 @@ const issueListShape = {
   projectSlug: SlugSchema.optional(),
   states: z.array(z.string()).default([]),
   labels: z.array(z.string()).default([]),
+  kinds: z.array(FilterIssueKindSchema).default([]),
   urgencies: z.array(FilterUrgencySchema).default([]),
   impacts: z.array(FilterImpactSchema).default([]),
   efforts: z.array(FilterEffortSchema).default([]),
@@ -156,6 +175,7 @@ const issueListShape = {
       "updated",
       "created",
       "priority",
+      "kind",
       "urgency",
       "impact",
       "effort",

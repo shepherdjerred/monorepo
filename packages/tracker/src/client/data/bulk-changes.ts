@@ -1,18 +1,21 @@
-import type { Effort, Impact, Urgency } from "#shared/schema.ts";
+import type { Effort, Impact, IssueKind, Urgency } from "#shared/schema.ts";
 import type { CachedIssue } from "./cache.ts";
 import { localToday } from "#client/due/dates.ts";
 import { dueLabel } from "#client/due/due-display.ts";
 import { priorities } from "./priority-display.ts";
 import {
-  effortLabels,
-  impactLabels,
   inverseChange,
   updateInput,
-  urgencyLabels,
   type Catalog,
   type IssueChange,
-  type SizingChange,
 } from "./issue-changes.ts";
+import {
+  effortLabels,
+  impactLabels,
+  kindLabels,
+  urgencyLabels,
+  type SizingChange,
+} from "./sizing-changes.ts";
 
 /** The edits a bulk action can make; a board move needs its own slot. */
 export type BulkChange = Extract<
@@ -22,6 +25,7 @@ export type BulkChange = Extract<
       | "state"
       | "priority"
       | "priorityAuto"
+      | "issueKind"
       | "urgency"
       | "impact"
       | "effort"
@@ -42,6 +46,7 @@ function splitBulkChange(
 ): { sizing: SizingChange } | { base: BaseBulkChange } {
   return change.kind === "priority" ||
     change.kind === "priorityAuto" ||
+    change.kind === "issueKind" ||
     change.kind === "urgency" ||
     change.kind === "impact" ||
     change.kind === "effort"
@@ -60,6 +65,9 @@ function sizingUnchanged(issue: CachedIssue, change: SizingChange) {
     }
     case "priorityAuto": {
       return !issue.priorityManual;
+    }
+    case "issueKind": {
+      return issue.kind === change.issueKind;
     }
     case "urgency": {
       return issue.urgency === change.urgency;
@@ -126,28 +134,15 @@ function bulkInverse(issue: CachedIssue, change: BulkChange): BulkChange {
   if (inverse === undefined) {
     throw new Error(`A ${change.kind} change has no inverse`);
   }
-  switch (inverse.kind) {
-    case "state":
-    case "priority":
-    case "priorityAuto":
-    case "urgency":
-    case "impact":
-    case "effort":
-    case "assignee":
-    case "project":
-    case "label":
-    case "archive":
-    case "due":
-    case "parent": {
-      return inverse;
-    }
-    case "title":
-    case "description":
-    case "move":
-    case "vote": {
-      throw new Error(`A ${change.kind} change is undone by a ${inverse.kind}`);
-    }
+  if (
+    inverse.kind === "title" ||
+    inverse.kind === "description" ||
+    inverse.kind === "move" ||
+    inverse.kind === "vote"
+  ) {
+    throw new Error(`A ${change.kind} change is undone by a ${inverse.kind}`);
   }
+  return inverse;
 }
 
 /**
@@ -189,6 +184,11 @@ function bulkSizingSummary(change: SizingChange, issues: string) {
     }
     case "priorityAuto": {
       return `Reset priority to auto on ${issues}`;
+    }
+    case "issueKind": {
+      return change.issueKind === null
+        ? `Cleared kind of ${issues}`
+        : `Set kind of ${issues} to ${kindLabels[change.issueKind]}`;
     }
     case "urgency": {
       return change.urgency === null
@@ -264,6 +264,7 @@ export type BulkPatch = {
   stateName?: string;
   priority?: number;
   priorityManual?: boolean;
+  kind?: IssueKind | null;
   urgency?: Urgency | null;
   impact?: Impact | null;
   effort?: Effort | null;
@@ -282,6 +283,7 @@ export function bulkPatch(change: BulkChange): BulkPatch {
     case "state":
     case "priority":
     case "priorityAuto":
+    case "issueKind":
     case "urgency":
     case "impact":
     case "effort":

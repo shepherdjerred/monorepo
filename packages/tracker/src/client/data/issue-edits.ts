@@ -1,7 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { resolveIssuePriority } from "#domain/issue.ts";
-import type { Effort, Impact, Urgency } from "#shared/schema.ts";
 import type { BootstrapData, Issue, IssueDetailData } from "./api.ts";
 import {
   bootstrapKey,
@@ -26,26 +25,15 @@ import { bulkPatch, type BulkChange, type BulkPatch } from "./bulk-changes.ts";
 
 /** The server calls an issue edit can make. The browser binds them to tRPC. */
 export type IssueApi = {
-  update: (input: {
-    identifier: string;
-    expectedRevision: number;
-    title?: string;
-    description?: string;
-    priority?: number;
-    priorityManual?: boolean;
-    urgency?: Urgency | null;
-    impact?: Impact | null;
-    effort?: Effort | null;
-    stateName?: string;
-    assigneeKey?: string | null;
-    projectSlug?: string | null;
-    addLabels?: string[];
-    removeLabels?: string[];
-    archived?: boolean;
-    attachmentIds?: string[];
-    parentIdentifier?: string | null;
-    dueDate?: string | null;
-  }) => Promise<Issue>;
+  update: (
+    input: BulkPatch & {
+      identifier: string;
+      expectedRevision: number;
+      title?: string;
+      description?: string;
+      attachmentIds?: string[];
+    },
+  ) => Promise<Issue>;
   move: (input: {
     identifier: string;
     expectedRevision: number;

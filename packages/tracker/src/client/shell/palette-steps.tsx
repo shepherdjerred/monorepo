@@ -1,12 +1,5 @@
 import type { IconSlot } from "@shepherdjerred/console-ui";
-import {
-  ArrowUpDown,
-  Crosshair,
-  Folder,
-  Gauge,
-  RotateCcw,
-  Zap,
-} from "lucide-react";
+import { ArrowUpDown, Folder } from "lucide-react";
 import type { BootstrapData } from "#client/data/api.ts";
 import {
   hrefWith,
@@ -20,18 +13,12 @@ import { actorNamespace, groupActors } from "#client/controls/actor-order.ts";
 import { applyChange } from "#client/controls/issue-actions.ts";
 import {
   boardSortOptions,
-  effortOptions,
-  impactOptions,
-  parseEffort,
-  parseImpact,
-  parseUrgency,
   priorityOptions,
   searchSortOptions,
   sortDirectionSummary,
   sortOptions,
   stateOptions,
   teamStates,
-  urgencyOptions,
 } from "#client/controls/property-options.tsx";
 import {
   hasSearchQuery,
@@ -115,123 +102,6 @@ export function priorityStep(identifiers: string[]): PaletteStep {
         },
       })),
   };
-}
-
-export function urgencyStep(identifiers: string[]): PaletteStep {
-  return {
-    id: "urgency",
-    title: "Set urgency",
-    placeholder: "Change urgency to…",
-    entries: () =>
-      urgencyOptions.map((option) => ({
-        id: `urgency:${option.value === "" ? "none" : option.value}`,
-        label: option.label,
-        icon: option.icon,
-        section: "Urgency",
-        checked: identifiers.every(
-          (identifier) =>
-            (loadedIssue(identifier).urgency ?? "") === option.value,
-        ),
-        run: () => {
-          applyChange(identifiers, {
-            kind: "urgency",
-            urgency: parseUrgency(option.value),
-          });
-        },
-      })),
-  };
-}
-
-export function impactStep(identifiers: string[]): PaletteStep {
-  return {
-    id: "impact",
-    title: "Set impact",
-    placeholder: "Change impact to…",
-    entries: () =>
-      impactOptions.map((option) => ({
-        id: `impact:${option.value === "" ? "none" : option.value}`,
-        label: option.label,
-        icon: option.icon,
-        section: "Impact",
-        checked: identifiers.every(
-          (identifier) =>
-            (loadedIssue(identifier).impact ?? "") === option.value,
-        ),
-        run: () => {
-          applyChange(identifiers, {
-            kind: "impact",
-            impact: parseImpact(option.value),
-          });
-        },
-      })),
-  };
-}
-
-export function effortStep(identifiers: string[]): PaletteStep {
-  return {
-    id: "effort",
-    title: "Set effort",
-    placeholder: "Change effort to…",
-    entries: () =>
-      effortOptions.map((option) => ({
-        id: `effort:${option.value === "" ? "none" : option.value}`,
-        label: option.label,
-        icon: option.icon,
-        section: "Effort",
-        checked: identifiers.every(
-          (identifier) =>
-            (loadedIssue(identifier).effort ?? "") === option.value,
-        ),
-        run: () => {
-          applyChange(identifiers, {
-            kind: "effort",
-            effort: parseEffort(option.value),
-          });
-        },
-      })),
-  };
-}
-
-export function sizingEntries(
-  identifiers: string[],
-  section: string,
-): PaletteEntry[] {
-  return [
-    {
-      id: "set-urgency",
-      label: "Set urgency…",
-      icon: <Zap size={15} />,
-      section,
-      step: urgencyStep(identifiers),
-    },
-    {
-      id: "set-impact",
-      label: "Set impact…",
-      icon: <Crosshair size={15} />,
-      section,
-      step: impactStep(identifiers),
-    },
-    {
-      id: "set-effort",
-      label: "Set effort…",
-      icon: <Gauge size={15} />,
-      section,
-      step: effortStep(identifiers),
-    },
-    ...(identifiers.some((identifier) => loadedIssue(identifier).priorityManual)
-      ? [
-          {
-            id: "reset-priority-auto",
-            label: "Reset priority to auto",
-            icon: <RotateCcw size={15} />,
-            section,
-            run: () => {
-              applyChange(identifiers, { kind: "priorityAuto" });
-            },
-          },
-        ]
-      : []),
-  ];
 }
 
 export function assigneeStep(

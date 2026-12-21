@@ -5,6 +5,7 @@ import {
   ForumEmojiSchema,
   ForumIssueLinkSchema,
   HandoffForumNoticeSchema,
+  IssueKindSchema,
   MarkForumReadSchema,
   PinForumSchema,
   PromoteForumToIssueSchema,
@@ -177,6 +178,34 @@ async function threadStateCommand(
   );
 }
 
+async function promoteForumIssue(
+  context: TrackerCommandContext,
+  id: string,
+  options: ForumOptions,
+) {
+  const description = await textInput(options.body, options["body-file"]);
+  const actor = await context.actor();
+  return context.client.forum.promoteToIssue.mutate(
+    PromoteForumToIssueSchema.parse({
+      actor,
+      id,
+      ...(options.reply === undefined ? {} : { replyId: options.reply }),
+      teamKey: (options.team ?? "AI").trim().toUpperCase(),
+      ...(options.title === undefined ? {} : { title: options.title }),
+      ...(description === undefined ? {} : { description }),
+      ...(options.priority === undefined
+        ? {}
+        : { priority: integer(options.priority) }),
+      ...(options.kind === undefined
+        ? {}
+        : { kind: IssueKindSchema.parse(options.kind.toLowerCase()) }),
+      ...(options.project === undefined
+        ? {}
+        : { projectSlug: clearable(options.project) }),
+    }),
+  );
+}
+
 async function issueRelationCommand(
   context: TrackerCommandContext,
   action: "link" | "unlink" | "promote",
@@ -185,24 +214,7 @@ async function issueRelationCommand(
 ) {
   const id = required(args[0], "Post ID");
   if (action === "promote") {
-    const description = await textInput(options.body, options["body-file"]);
-    const actor = await context.actor();
-    return context.client.forum.promoteToIssue.mutate(
-      PromoteForumToIssueSchema.parse({
-        actor,
-        id,
-        ...(options.reply === undefined ? {} : { replyId: options.reply }),
-        teamKey: (options.team ?? "AI").trim().toUpperCase(),
-        ...(options.title === undefined ? {} : { title: options.title }),
-        ...(description === undefined ? {} : { description }),
-        ...(options.priority === undefined
-          ? {}
-          : { priority: integer(options.priority) }),
-        ...(options.project === undefined
-          ? {}
-          : { projectSlug: clearable(options.project) }),
-      }),
-    );
+    return promoteForumIssue(context, id, options);
   }
   if (action === "unlink" && options.reply !== undefined)
     throw new Error("unlink does not take --reply");

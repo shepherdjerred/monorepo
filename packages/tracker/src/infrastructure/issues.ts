@@ -24,6 +24,7 @@ import {
   lockHierarchy,
   lockIssues,
 } from "./issue-hierarchy.ts";
+import { rebalanceColumnOrder } from "./issue-board.ts";
 import { updateIssues } from "./issue-update.ts";
 import {
   IssueQueries,
@@ -38,6 +39,13 @@ import {
   resolveProject,
   resolveState,
 } from "./issue-repository.ts";
+
+const createSizing = (input: CreateIssueInput) => ({
+  kind: input.kind ?? null,
+  urgency: input.urgency ?? null,
+  impact: input.impact ?? null,
+  effort: input.effort ?? null,
+});
 
 export class Issues extends IssueQueries {
   constructor(
@@ -80,6 +88,7 @@ export class Issues extends IssueQueries {
           where: { stateId: state.id },
           _max: { boardOrder: true },
         });
+        const sizing = createSizing(input);
         const resolved = resolveIssuePriority(
           {
             priority: 0,
@@ -91,8 +100,8 @@ export class Issues extends IssueQueries {
           {
             priority: input.priority,
             priorityManual: input.priorityManual,
-            impact: input.impact ?? null,
-            urgency: input.urgency ?? null,
+            impact: sizing.impact,
+            urgency: sizing.urgency,
           },
         );
         const issue = await db.issue.create({
@@ -104,9 +113,7 @@ export class Issues extends IssueQueries {
             description: input.description,
             priority: resolved.priority,
             priorityManual: resolved.priorityManual,
-            urgency: input.urgency ?? null,
-            impact: input.impact ?? null,
-            effort: input.effort ?? null,
+            ...sizing,
             stateId: state.id,
             projectId: (await resolveProject(db, input.projectSlug)) ?? null,
             assigneeId: (await resolveAssignee(db, input.assigneeKey)) ?? null,
@@ -254,37 +261,17 @@ export class Issues extends IssueQueries {
           "CONFLICT",
           "Board neighbors changed. Reload the board.",
         );
-      let order = midpoint(
-        column[leftIndex]?.boardOrder,
-        column[rightIndex]?.boardOrder,
-      );
-      if (order === null) {
-        for (const [index, issue] of column.entries()) {
-          const rebalanced = await db.issue.update({
-            where: { id: issue.id },
-            data: {
-              boardOrder: (index + 1) * 1024,
-              revision: { increment: 1 },
-            },
-          });
-          await audit(context, {
-            entityType: "issue",
-            entityId: issue.id,
-            issueId: issue.id,
-            issueIdentifier: identifier(before.team.key, issue.number),
-            action: "board-rebalanced",
-            before: { boardOrder: issue.boardOrder, revision: issue.revision },
-            after: {
-              boardOrder: rebalanced.boardOrder,
-              revision: rebalanced.revision,
-            },
-          });
-        }
-        order = midpoint(
-          leftIndex < 0 ? undefined : (leftIndex + 1) * 1024,
-          rightIndex >= column.length ? undefined : (rightIndex + 1) * 1024,
-        );
-      }
+      const order =
+        midpoint(
+          column[leftIndex]?.boardOrder,
+          column[rightIndex]?.boardOrder,
+        ) ??
+        (await rebalanceColumnOrder(context, {
+          teamKey: before.team.key,
+          column,
+          leftIndex,
+          rightIndex,
+        }));
       if (order === null) throw new Error("Rebalanced board has no midpoint");
       await db.issue.update({
         where: { id: before.id },
@@ -391,12 +378,11 @@ export class Issues extends IssueQueries {
             update: input.note === undefined ? {} : { note: input.note },
           }));
       const count = await db.vote.count({ where: { issueId: issue.id } });
-      if (
-        (remove && before !== null) ||
-        (!remove &&
-          (before === null ||
-            (input.note !== undefined && input.note !== before.note)))
-      ) {
+      const changed = remove
+        ? before !== null
+        : before === null ||
+          (input.note !== undefined && input.note !== before.note);
+      if (changed) {
         const resolved = resolveIssuePriority(issue, { voteCount: count });
         await db.issue.update({
           where: { id: issue.id },

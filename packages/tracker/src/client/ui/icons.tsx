@@ -1,4 +1,11 @@
-import type { Effort, Impact, Urgency } from "#shared/schema.ts";
+import {
+  Bug,
+  FlaskConical,
+  SlidersHorizontal,
+  Sparkles,
+  Wrench,
+} from "lucide-react";
+import type { Effort, Impact, IssueKind, Urgency } from "#shared/schema.ts";
 import type { BootstrapData } from "#client/data/api.ts";
 
 type StateType = BootstrapData["states"][number]["type"];
@@ -162,6 +169,36 @@ function EmptyDashes({ size }: { size: number }) {
       ))}
     </svg>
   );
+}
+
+/** Semantic icon for issue kind (bug, feature, improvement, ops, research). */
+export function KindGlyph({
+  value,
+  size = 14,
+}: {
+  value: IssueKind | null;
+  size?: number;
+}) {
+  switch (value) {
+    case null: {
+      return <EmptyDashes size={size} />;
+    }
+    case "bug": {
+      return <Bug size={size} aria-hidden="true" />;
+    }
+    case "feature": {
+      return <Sparkles size={size} aria-hidden="true" />;
+    }
+    case "improvement": {
+      return <SlidersHorizontal size={size} aria-hidden="true" />;
+    }
+    case "ops": {
+      return <Wrench size={size} aria-hidden="true" />;
+    }
+    case "research": {
+      return <FlaskConical size={size} aria-hidden="true" />;
+    }
+  }
 }
 
 /** Stacked chevrons for urgency: one for low, two for medium, three for high. */

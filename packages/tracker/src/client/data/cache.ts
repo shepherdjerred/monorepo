@@ -17,6 +17,7 @@ export type IssuePatch = Partial<
     | "description"
     | "priority"
     | "priorityManual"
+    | "kind"
     | "urgency"
     | "impact"
     | "effort"

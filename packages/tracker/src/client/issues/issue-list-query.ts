@@ -150,35 +150,18 @@ function planningFilters(search: ListSearch) {
   };
 }
 
-function buildUrlListInput(
-  route: RouteInfo,
-  teamKey: string,
+function sortParams(
+  display: ReturnType<typeof readDisplay>,
+  onBoard: boolean,
   search: ListSearch,
-  actorKey: string,
-): IssueListInput {
-  const display = readDisplay(search);
-  const onBoard = route.view === "board";
+) {
   const activeSort = onBoard ? display.boardSort : display.sort;
   const activeDir = onBoard ? display.boardSortDir : display.sortDir;
   const explicitUpdatedInSearch =
     hasSearchQuery(search) &&
     activeSort === "updated" &&
     display.hasExplicitSort;
-  return IssueListSchema.parse({
-    teamKey,
-    projectSlug: route.projectSlug ?? search.project,
-    search: search.q,
-    states: search.state ?? [],
-    ...planningFilters(search),
-    labels: search.label ?? [],
-    urgencies: search.urgency ?? [],
-    impacts: search.impact ?? [],
-    efforts: search.effort ?? [],
-    assigneeKey: search.mine === "true" ? actorKey : search.assignee,
-    creatorKey: search.creator,
-    priority:
-      search.priority === undefined ? undefined : Number(search.priority),
-    includeArchived: search.archived === "true",
+  return {
     sort: activeSort,
     dir:
       activeSort === "board"
@@ -187,6 +170,34 @@ function buildUrlListInput(
             activeDir !== defaultSortDirection(activeSort)
           ? activeDir
           : undefined,
+  };
+}
+
+function buildUrlListInput(
+  route: RouteInfo,
+  teamKey: string,
+  search: ListSearch,
+  actorKey: string,
+): IssueListInput {
+  const display = readDisplay(search);
+  const onBoard = route.view === "board";
+  return IssueListSchema.parse({
+    teamKey,
+    projectSlug: route.projectSlug ?? search.project,
+    search: search.q,
+    states: search.state ?? [],
+    ...planningFilters(search),
+    labels: search.label ?? [],
+    kinds: search.kind ?? [],
+    urgencies: search.urgency ?? [],
+    impacts: search.impact ?? [],
+    efforts: search.effort ?? [],
+    assigneeKey: search.mine === "true" ? actorKey : search.assignee,
+    creatorKey: search.creator,
+    priority:
+      search.priority === undefined ? undefined : Number(search.priority),
+    includeArchived: search.archived === "true",
+    ...sortParams(display, onBoard, search),
     limit: onBoard ? boardPageSize : listPageSize,
   });
 }

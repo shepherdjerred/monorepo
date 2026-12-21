@@ -433,3 +433,21 @@ it("updates effort, impact, urgency, and resets priorityManual across multiple i
     }),
   ]);
 });
+
+it("bulk-updates and clears kind across issues", async () => {
+  const [first, second] = await created(2, "Bulk kind");
+  if (first === undefined || second === undefined) {
+    throw new Error("Expected two seeded issues");
+  }
+  const set = await bulk([first.identifier, second.identifier], {
+    kind: "improvement",
+  });
+  expect(set.items.map(({ kind }) => kind)).toEqual([
+    "improvement",
+    "improvement",
+  ]);
+  const cleared = await bulk([first.identifier, second.identifier], {
+    kind: null,
+  });
+  expect(cleared.items.map(({ kind }) => kind)).toEqual([null, null]);
+});

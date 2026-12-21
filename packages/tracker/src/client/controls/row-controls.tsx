@@ -1,11 +1,11 @@
 import { Tag } from "lucide-react";
 import type { Issue } from "#client/data/api.ts";
-import { effortLabels } from "#client/data/issue-changes.ts";
+import { effortLabels, kindLabels } from "#client/data/sizing-changes.ts";
 import { priorities } from "#client/data/priority-display.ts";
 import { Avatar, Swatch } from "#client/ui/ui.tsx";
 import { Chip, Select, type PickerOption } from "@shepherdjerred/console-ui";
 import { applyChange, pickProperty } from "./issue-actions.ts";
-import { parseEffort } from "./property-options.tsx";
+import { parseEffort, parseIssueKind } from "./property-options.tsx";
 
 /**
  * Properties edited in place on a list row or a board card. They stay out of
@@ -56,6 +56,33 @@ export function RowPriority({
         applyChange([issue.identifier], {
           kind: "priority",
           priority: Number(priority),
+        });
+      }}
+    />
+  );
+}
+
+export function RowKind({
+  issue,
+  options,
+  onFocus,
+}: RowProps & { options: readonly PickerOption[] }) {
+  if (issue.kind === null) {
+    return null;
+  }
+  return (
+    <Select
+      variant="icon"
+      label={`Kind of ${issue.identifier}: ${kindLabels[issue.kind]}`}
+      value={issue.kind}
+      options={options}
+      tabIndex={-1}
+      data={{ picker: "kind", issue: issue.identifier }}
+      onFocus={onFocus}
+      onValueChange={(value) => {
+        applyChange([issue.identifier], {
+          kind: "issueKind",
+          issueKind: parseIssueKind(value),
         });
       }}
     />

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { resolveIssuePriority } from "#domain/issue.ts";
-import type { Effort, Impact, Urgency } from "#shared/schema.ts";
+import type { Effort, Impact, IssueKind, Urgency } from "#shared/schema.ts";
 import { DuePickerHost } from "#client/due/due-picker.tsx";
 import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
 import { drafts } from "#client/data/drafts.ts";
@@ -32,6 +32,7 @@ export type IssuePrefill = {
   teamKey?: string;
   stateName?: string;
   priority?: number;
+  kind?: IssueKind;
   urgency?: Urgency;
   impact?: Impact;
   effort?: Effort;
@@ -53,6 +54,7 @@ function startingChoices(prefill: IssuePrefill): Choices {
   return {
     stateName: prefill.stateName,
     ...resolved,
+    kind: prefill.kind ?? null,
     urgency,
     impact,
     effort: prefill.effort ?? null,
@@ -136,6 +138,7 @@ function buildCreateInput(params: {
     ...(choices.priorityManual
       ? { priority: choices.priority, priorityManual: true }
       : {}),
+    ...(choices.kind === null ? {} : { kind: choices.kind }),
     ...(choices.urgency === null ? {} : { urgency: choices.urgency }),
     ...(choices.impact === null ? {} : { impact: choices.impact }),
     ...(choices.effort === null ? {} : { effort: choices.effort }),

@@ -36,6 +36,14 @@ enum AttachmentStatus {
   committed
 }
 
+enum IssueKind {
+  bug
+  feature
+  improvement
+  ops
+  research
+}
+
 enum Urgency {
   high
   medium
@@ -296,6 +304,7 @@ model Issue {
   state          WorkflowState            @relation(fields: [stateId, teamId], references: [id, teamId])
   priority       Int                      @default(0)
   priorityManual Boolean                  @default(false)
+  kind           IssueKind?
   urgency        Urgency?
   impact         Impact?
   effort         Effort?

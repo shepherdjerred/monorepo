@@ -6,6 +6,7 @@ import {
   Crosshair,
   Folder,
   Gauge,
+  Shapes,
   SignalHigh,
   Tag,
   UserRound,
@@ -35,8 +36,10 @@ import { dueLabel } from "#client/due/due-display.ts";
 import {
   effortOptions,
   impactOptions,
+  kindOptions,
   parseEffort,
   parseImpact,
+  parseIssueKind,
   parseUrgency,
   priorityOptions,
   stateOptions,
@@ -60,11 +63,29 @@ export const keysOf = (action: string) => {
 
 function SizingSubmenus({ issues }: { issues: readonly Issue[] }) {
   const identifiers = issues.map(({ identifier }) => identifier);
+  const issueKind = shared(issues.map((issue) => issue.kind ?? ""));
   const urgency = shared(issues.map((issue) => issue.urgency ?? ""));
   const impact = shared(issues.map((issue) => issue.impact ?? ""));
   const effort = shared(issues.map((issue) => issue.effort ?? ""));
   return (
     <>
+      <Submenu icon={Shapes} label="Kind">
+        {kindOptions.map((option) => (
+          <MenuItem
+            key={option.value}
+            icon={option.icon}
+            checked={issueKind === option.value}
+            onSelect={() => {
+              applyChange(identifiers, {
+                kind: "issueKind",
+                issueKind: parseIssueKind(option.value),
+              });
+            }}
+          >
+            {option.label}
+          </MenuItem>
+        ))}
+      </Submenu>
       <Submenu icon={Zap} label="Urgency">
         {urgencyOptions.map((option) => (
           <MenuItem

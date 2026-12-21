@@ -27,6 +27,7 @@ const singles = [
 const lists = [
   ["state", "states"],
   ["label", "labels"],
+  ["kind", "kinds"],
   ["urgency", "urgencies"],
   ["impact", "impacts"],
   ["effort", "efforts"],

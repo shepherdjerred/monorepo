@@ -32,6 +32,7 @@ function defaultSortDirection(sort: IssueListInput["sort"]): SortDirection {
       return "desc";
     }
     case "priority":
+    case "kind":
     case "urgency":
     case "impact":
     case "effort":
@@ -60,6 +61,16 @@ function issueSortKeys(
       return [
         { expr: sql`(i."priority" = 0)`, desc: false, kind: "bool" },
         { expr: sql`i."priority"`, desc, kind: "int" },
+      ];
+    }
+    case "kind": {
+      return [
+        { expr: sql`(i."kind" IS NULL)`, desc: false, kind: "bool" },
+        {
+          expr: sql`CASE i."kind"::text WHEN 'bug' THEN 1 WHEN 'feature' THEN 2 WHEN 'improvement' THEN 3 WHEN 'ops' THEN 4 WHEN 'research' THEN 5 ELSE 6 END`,
+          desc,
+          kind: "int",
+        },
       ];
     }
     case "urgency": {
@@ -229,6 +240,7 @@ function filters(input: IssueListInput): Sql[] {
     ...(input.includeArchived ? [] : [sql`i."archivedAt" IS NULL`]),
     ...hierarchyFilters(input),
     ...dueFilters(input),
+    ...nullableEnumFilter(sql`i."kind"`, input.kinds),
     ...nullableEnumFilter(sql`i."urgency"`, input.urgencies),
     ...nullableEnumFilter(sql`i."impact"`, input.impacts),
     ...nullableEnumFilter(sql`i."effort"`, input.efforts),

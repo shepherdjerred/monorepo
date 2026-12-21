@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   FilterEffortSchema,
   FilterImpactSchema,
+  FilterIssueKindSchema,
   FilterUrgencySchema,
 } from "#shared/schema.ts";
 import { ForumKindSchema, ForumSortSchema } from "#shared/forum.ts";
@@ -110,6 +111,7 @@ export const listSearch = zodSearch({
   q: text,
   state: many(z.string()),
   priority: single(PriorityValueSchema),
+  kind: many(FilterIssueKindSchema),
   urgency: many(FilterUrgencySchema),
   impact: many(FilterImpactSchema),
   effort: many(FilterEffortSchema),

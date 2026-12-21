@@ -1,12 +1,18 @@
 import type { z } from "zod";
-import { EffortSchema, ImpactSchema, UrgencySchema } from "#shared/schema.ts";
+import {
+  EffortSchema,
+  ImpactSchema,
+  IssueKindSchema,
+  UrgencySchema,
+} from "#shared/schema.ts";
 import { listSearch, type ListSearch } from "#client/routes/search.ts";
 import type { BootstrapData } from "#client/data/api.ts";
 import {
   effortLabels,
   impactLabels,
+  kindLabels,
   urgencyLabels,
-} from "#client/data/issue-changes.ts";
+} from "#client/data/sizing-changes.ts";
 import { priorities } from "#client/data/priority-display.ts";
 import type { IssuePrefill } from "#client/issues/issue-form.tsx";
 import { localToday } from "#client/due/dates.ts";
@@ -20,6 +26,7 @@ import { dueFilterName } from "#client/due/due-filter.ts";
 export type FilterField =
   | "state"
   | "priority"
+  | "kind"
   | "urgency"
   | "impact"
   | "effort"
@@ -43,6 +50,7 @@ export type FilterFieldInfo = {
 export const filterFields: readonly FilterFieldInfo[] = [
   { field: "state", name: "Status", multiple: true },
   { field: "priority", name: "Priority", multiple: false },
+  { field: "kind", name: "Kind", multiple: true },
   { field: "urgency", name: "Urgency", multiple: true },
   { field: "impact", name: "Impact", multiple: true },
   { field: "effort", name: "Effort", multiple: true },
@@ -57,33 +65,34 @@ export const filterFields: readonly FilterFieldInfo[] = [
 /** `assignee=me` is written as the older `mine=true`. */
 export const meValue = "me";
 
+const singleValue = (value: string | undefined) =>
+  value === undefined ? [] : [value];
+const arrayValue = (values: readonly string[] | undefined) => [
+  ...(values ?? []),
+];
+
+const filterValueReaders: Record<
+  FilterField,
+  (search: ListSearch) => string[]
+> = {
+  state: (search) => arrayValue(search.state),
+  label: (search) => arrayValue(search.label),
+  kind: (search) => arrayValue(search.kind),
+  urgency: (search) => arrayValue(search.urgency),
+  impact: (search) => arrayValue(search.impact),
+  effort: (search) => arrayValue(search.effort),
+  assignee: (search) =>
+    search.mine === "true" ? [meValue] : singleValue(search.assignee),
+  archived: (search) => (search.archived === "true" ? ["true"] : []),
+  due: (search) => singleValue(search.due),
+  priority: (search) => singleValue(search.priority),
+  creator: (search) => singleValue(search.creator),
+  project: (search) => singleValue(search.project),
+};
+
 /** The values a filter holds in the search, as the chips and pickers list them. */
 export function filterValues(search: ListSearch, field: FilterField): string[] {
-  switch (field) {
-    case "state":
-    case "label":
-    case "urgency":
-    case "impact":
-    case "effort": {
-      return [...(search[field] ?? [])];
-    }
-    case "assignee": {
-      if (search.mine === "true") {
-        return [meValue];
-      }
-      return search.assignee === undefined ? [] : [search.assignee];
-    }
-    case "archived": {
-      return search.archived === "true" ? ["true"] : [];
-    }
-    case "due":
-    case "priority":
-    case "creator":
-    case "project": {
-      const value = search[field];
-      return value === undefined ? [] : [value];
-    }
-  }
+  return filterValueReaders[field](search);
 }
 
 /** The search with one filter set to `values`; an empty list removes it. */
@@ -127,12 +136,37 @@ export function toggleFilterValue(
 }
 
 const sizingFilterNames: Record<
-  "urgency" | "impact" | "effort",
+  "kind" | "urgency" | "impact" | "effort",
   Record<string, string>
 > = {
+  kind: { ...kindLabels, none: "No kind" },
   urgency: { ...urgencyLabels, none: "No urgency" },
   impact: { ...impactLabels, none: "No impact" },
   effort: { ...effortLabels, none: "No effort" },
+};
+
+const actorName = (value: string, catalog: Catalog) =>
+  value === meValue
+    ? "me"
+    : (catalog.actors.find(({ key }) => key === value)?.name ?? value);
+
+const valueNameReaders: Record<
+  FilterField,
+  (value: string, catalog: Catalog) => string
+> = {
+  kind: (value) => sizingFilterNames.kind[value] ?? value,
+  urgency: (value) => sizingFilterNames.urgency[value] ?? value,
+  impact: (value) => sizingFilterNames.impact[value] ?? value,
+  effort: (value) => sizingFilterNames.effort[value] ?? value,
+  priority: (value) => priorities[Number(value)] ?? value,
+  assignee: actorName,
+  creator: actorName,
+  project: (value, catalog) =>
+    catalog.projects.find(({ slug }) => slug === value)?.name ?? value,
+  archived: () => "included",
+  due: (value) => dueFilterName(value, localToday()),
+  state: (value) => value,
+  label: (value) => value,
 };
 
 export function valueName(
@@ -140,33 +174,7 @@ export function valueName(
   value: string,
   catalog: Catalog,
 ): string {
-  if (field === "urgency" || field === "impact" || field === "effort") {
-    return sizingFilterNames[field][value] ?? value;
-  }
-  switch (field) {
-    case "priority": {
-      return priorities[Number(value)] ?? value;
-    }
-    case "assignee":
-    case "creator": {
-      return value === meValue
-        ? "me"
-        : (catalog.actors.find(({ key }) => key === value)?.name ?? value);
-    }
-    case "project": {
-      return catalog.projects.find(({ slug }) => slug === value)?.name ?? value;
-    }
-    case "archived": {
-      return "included";
-    }
-    case "due": {
-      return dueFilterName(value, localToday());
-    }
-    case "state":
-    case "label": {
-      return value;
-    }
-  }
+  return valueNameReaders[field](value, catalog);
 }
 
 export type FilterChip = {
@@ -181,6 +189,7 @@ export type FilterChip = {
 const verbs: Record<FilterField, (count: number) => string> = {
   state: () => "is",
   priority: () => "is",
+  kind: () => "is",
   urgency: () => "is",
   impact: () => "is",
   effort: () => "is",
@@ -256,6 +265,7 @@ export function viewPrefill(
 ): IssuePrefill {
   const states = filterValues(search, "state");
   const [priority] = filterValues(search, "priority");
+  const kind = singleEnum(filterValues(search, "kind"), IssueKindSchema);
   const urgency = singleEnum(filterValues(search, "urgency"), UrgencySchema);
   const impact = singleEnum(filterValues(search, "impact"), ImpactSchema);
   const effort = singleEnum(filterValues(search, "effort"), EffortSchema);
@@ -268,6 +278,7 @@ export function viewPrefill(
       ? { stateName: states[0] }
       : {}),
     ...(priority === undefined ? {} : { priority: Number(priority) }),
+    ...(kind === undefined ? {} : { kind }),
     ...(urgency === undefined ? {} : { urgency }),
     ...(impact === undefined ? {} : { impact }),
     ...(effort === undefined ? {} : { effort }),

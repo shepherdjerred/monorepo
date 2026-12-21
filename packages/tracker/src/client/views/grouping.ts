@@ -2,12 +2,14 @@ import type { BootstrapData, Issue } from "#client/data/api.ts";
 import {
   effortLabels,
   impactLabels,
+  kindLabels,
   urgencyLabels,
-} from "#client/data/issue-changes.ts";
+} from "#client/data/sizing-changes.ts";
 import { priorities } from "#client/data/priority-display.ts";
 import {
   effortOrder,
   impactOrder,
+  kindOrder,
   urgencyOrder,
 } from "#client/controls/property-options.tsx";
 import type { GroupBy } from "./display-options.ts";
@@ -25,6 +27,7 @@ type State = BootstrapData["states"][number];
 export type GroupMark =
   | { type: "state"; state: State }
   | { type: "priority"; priority: number }
+  | { type: "kind"; issueKind: Issue["kind"] }
   | { type: "urgency"; urgency: Issue["urgency"] }
   | { type: "impact"; impact: Issue["impact"] }
   | { type: "effort"; effort: Issue["effort"] }
@@ -68,7 +71,7 @@ function dueBucketOf(issue: Issue, today: CalendarDay): Bucket {
 
 function sizingBucketOf(
   issue: Issue,
-  groupBy: "priority" | "urgency" | "impact" | "effort",
+  groupBy: "priority" | "kind" | "urgency" | "impact" | "effort",
 ): Bucket {
   switch (groupBy) {
     case "priority": {
@@ -78,6 +81,21 @@ function sizingBucketOf(
         mark: { type: "priority", priority: issue.priority },
         sort: String(priorityRank(issue.priority)),
       };
+    }
+    case "kind": {
+      return issue.kind === null
+        ? {
+            key: "none",
+            label: "No kind",
+            mark: { type: "kind", issueKind: null },
+            sort: String(kindOrder.length),
+          }
+        : {
+            key: issue.kind,
+            label: kindLabels[issue.kind],
+            mark: { type: "kind", issueKind: issue.kind },
+            sort: String(kindOrder.indexOf(issue.kind)),
+          };
     }
     case "urgency": {
       return issue.urgency === null
@@ -134,6 +152,7 @@ function bucketOf(
 ): Bucket {
   if (
     groupBy === "priority" ||
+    groupBy === "kind" ||
     groupBy === "urgency" ||
     groupBy === "impact" ||
     groupBy === "effort"

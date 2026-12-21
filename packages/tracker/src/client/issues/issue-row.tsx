@@ -7,6 +7,7 @@ import { IconButton, type PickerOption } from "@shepherdjerred/console-ui";
 import {
   RowAssignee,
   RowEffort,
+  RowKind,
   RowLabels,
   RowPriority,
   RowStatus,
@@ -15,6 +16,7 @@ import { Avatar, Priority, Swatch } from "#client/ui/ui.tsx";
 import {
   EffortGlyph,
   ImpactGlyph,
+  KindGlyph,
   StateIcon,
   UrgencyGlyph,
 } from "#client/ui/icons.tsx";
@@ -29,6 +31,7 @@ import type { GroupHeader } from "#client/views/grouping.ts";
 export type RowOptions = {
   states: readonly PickerOption[];
   priorities: readonly PickerOption[];
+  kinds: readonly PickerOption[];
   efforts: readonly PickerOption[];
   hidden: ReadonlySet<RowProperty>;
 };
@@ -38,6 +41,72 @@ type Placement = {
   measure: Ref<HTMLLIElement>;
   style: CSSProperties;
 };
+
+function IssueRowMeta({
+  issue,
+  options,
+  onFocus,
+}: {
+  issue: Issue;
+  options: RowOptions;
+  onFocus: () => void;
+}) {
+  const { hidden } = options;
+  return (
+    <>
+      <SubIssueBadge
+        done={issue.completedChildCount}
+        total={issue.childCount}
+      />
+      {!hidden.has("labels") && (
+        <RowLabels issue={issue} onFocus={onFocus} limit={2} />
+      )}
+      {!hidden.has("kind") && issue.kind !== null && (
+        <RowKind issue={issue} options={options.kinds} onFocus={onFocus} />
+      )}
+      {!hidden.has("effort") && issue.effort !== null && (
+        <RowEffort issue={issue} options={options.efforts} onFocus={onFocus} />
+      )}
+      {!hidden.has("project") && issue.project !== null && (
+        <RouterLink
+          className="row-project"
+          href={`/projects/${issue.project.slug}`}
+          tabIndex={-1}
+          title={issue.project.name}
+        >
+          <Swatch color={issue.project.color} />
+          <span className="row-project-name">{issue.project.name}</span>
+        </RouterLink>
+      )}
+      {issue.voteCount > 0 && (
+        <span className="row-votes">
+          <span aria-hidden="true">↑ </span>
+          {issue.voteCount}
+          <span className="sr-only"> votes</span>
+        </span>
+      )}
+      {!hidden.has("due") && (
+        <RowDue
+          issue={issue}
+          onFocus={onFocus}
+          open={(anchor) => {
+            pickDue([issue.identifier], anchor);
+          }}
+        />
+      )}
+      {!hidden.has("date") && (
+        <RelativeTime
+          className="row-date"
+          value={issue.updatedAt}
+          style="narrow"
+        />
+      )}
+      {!hidden.has("assignee") && (
+        <RowAssignee issue={issue} onFocus={onFocus} />
+      )}
+    </>
+  );
+}
 
 export function IssueRowItem({
   issue,
@@ -67,7 +136,6 @@ export function IssueRowItem({
     extend: () => void;
   };
 }) {
-  const { hidden } = options;
   // The row's identifier and title morph into the issue page and back.
   const morph = useViewTransitionState(`/issues/${issue.identifier}`);
   return (
@@ -142,69 +210,24 @@ export function IssueRowItem({
         </span>
         <span className="issue-row-title">{issue.title}</span>
       </RouterLink>
-      <SubIssueBadge
-        done={issue.completedChildCount}
-        total={issue.childCount}
-      />
-      {!hidden.has("labels") && (
-        <RowLabels issue={issue} onFocus={actions.focus} limit={2} />
-      )}
-      {!hidden.has("effort") && issue.effort !== null && (
-        <RowEffort
-          issue={issue}
-          options={options.efforts}
-          onFocus={actions.focus}
-        />
-      )}
-      {!hidden.has("project") && issue.project !== null && (
-        <RouterLink
-          className="row-project"
-          href={`/projects/${issue.project.slug}`}
-          tabIndex={-1}
-          title={issue.project.name}
-        >
-          <Swatch color={issue.project.color} />
-          <span className="row-project-name">{issue.project.name}</span>
-        </RouterLink>
-      )}
-      {issue.voteCount > 0 && (
-        <span className="row-votes">
-          <span aria-hidden="true">↑ </span>
-          {issue.voteCount}
-          <span className="sr-only"> votes</span>
-        </span>
-      )}
-      {!hidden.has("due") && (
-        <RowDue
-          issue={issue}
-          onFocus={actions.focus}
-          open={(anchor) => {
-            pickDue([issue.identifier], anchor);
-          }}
-        />
-      )}
-      {!hidden.has("date") && (
-        <RelativeTime
-          className="row-date"
-          value={issue.updatedAt}
-          style="narrow"
-        />
-      )}
-      {!hidden.has("assignee") && (
-        <RowAssignee issue={issue} onFocus={actions.focus} />
-      )}
+      <IssueRowMeta issue={issue} options={options} onFocus={actions.focus} />
     </li>
   );
 }
 
-export function GroupMarkIcon({ header }: { header: GroupHeader }) {
-  const { mark } = header;
+type SizingGroupMark = Extract<
+  GroupHeader["mark"],
+  { type: "kind" | "urgency" | "impact" | "effort" }
+>;
+
+function SizingMarkIcon({ mark }: { mark: SizingGroupMark }) {
   switch (mark.type) {
-    case "state": {
-      return <StateIcon type={mark.state.type} color={mark.state.color} />;
-    }
-    case "priority": {
-      return <Priority value={mark.priority} />;
+    case "kind": {
+      return (
+        <span className={`sizing-glyph kind-${mark.issueKind ?? "none"}`}>
+          <KindGlyph value={mark.issueKind} />
+        </span>
+      );
     }
     case "urgency": {
       return (
@@ -226,6 +249,24 @@ export function GroupMarkIcon({ header }: { header: GroupHeader }) {
           <EffortGlyph value={mark.effort} />
         </span>
       );
+    }
+  }
+}
+
+export function GroupMarkIcon({ header }: { header: GroupHeader }) {
+  const { mark } = header;
+  switch (mark.type) {
+    case "state": {
+      return <StateIcon type={mark.state.type} color={mark.state.color} />;
+    }
+    case "priority": {
+      return <Priority value={mark.priority} />;
+    }
+    case "kind":
+    case "urgency":
+    case "impact":
+    case "effort": {
+      return <SizingMarkIcon mark={mark} />;
     }
     case "project": {
       return mark.color === undefined ? null : <Swatch color={mark.color} />;

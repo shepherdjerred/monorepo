@@ -19,6 +19,7 @@ export function parseTrackerArgs(args: string[]) {
       label: multiple,
       project: string,
       priority: string,
+      kind: multiple,
       urgency: multiple,
       impact: multiple,
       effort: multiple,

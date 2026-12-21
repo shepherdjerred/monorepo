@@ -783,3 +783,51 @@ it("migration 20261120000000_vote_boosted_priority backfills stale unpinned rows
     priorityManual: true,
   });
 });
+
+it("persists, updates, clears, and promotes native issue kind", async () => {
+  const created = await create("Kind bug", { kind: "bug" });
+  expect(created.kind).toBe("bug");
+
+  const updated = await issues.update(
+    UpdateIssueSchema.parse({
+      actor,
+      identifier: created.identifier,
+      kind: "ops",
+      expectedRevision: created.revision,
+    }),
+    crypto.randomUUID(),
+  );
+  expect(updated.kind).toBe("ops");
+
+  const cleared = await issues.update(
+    UpdateIssueSchema.parse({
+      actor,
+      identifier: created.identifier,
+      kind: null,
+      expectedRevision: updated.revision,
+    }),
+    crypto.randomUUID(),
+  );
+  expect(cleared.kind).toBeNull();
+
+  const forum = new Forum(suite.database, unit);
+  const post = await forum.create(
+    {
+      actor,
+      kind: "discussion",
+      title: "Promote with kind",
+      body: "Testing promote kind.",
+    },
+    crypto.randomUUID(),
+  );
+  const promoted = await forum.promoteToIssue(
+    {
+      actor,
+      id: post.identifier,
+      teamKey: "AI",
+      kind: "research",
+    },
+    crypto.randomUUID(),
+  );
+  expect(promoted.issue.kind).toBe("research");
+});
