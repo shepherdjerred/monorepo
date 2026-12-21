@@ -1,3 +1,4 @@
+import { createAnalyticsBrowserClient } from "@shepherdjerred/analytics-client/browser";
 import {
   ANALYTICS_EVENT_NAMES,
   type AnalyticsProps,
@@ -7,12 +8,13 @@ import { normalizePath } from "#src/lib/analytics-path.ts";
 import {
   ANALYTICS_BASENAME,
   analyticsPageUrl,
-  createScoutBrowserAnalyticsClient,
+  buildBrowserAnalyticsClientOptions,
   currentAnalyticsEventUrl,
   parseMutationEventName,
   prepareLoginClickAttribution,
   readAnalyticsConfig,
   resolveMutationOutcomeProps,
+  wrapBrowserAnalyticsClient,
   type AnalyticsClient,
   type AnalyticsEventProperties,
 } from "#src/lib/analytics-browser-setup.ts";
@@ -105,9 +107,13 @@ export function initAnalytics(): void {
   if (typeof document === "undefined") return;
   initialized = true;
   const activeConfig = config;
-  client = createScoutBrowserAnalyticsClient(
-    activeConfig,
-    analyticsPrivacySettings(activeConfig),
+  client = wrapBrowserAnalyticsClient(
+    createAnalyticsBrowserClient(
+      buildBrowserAnalyticsClientOptions(
+        activeConfig,
+        analyticsPrivacySettings(activeConfig),
+      ),
+    ),
   );
   // `registerForSession` survives a full-page navigation in the same tab.
   // React never gets to run the previous workspace's cleanup in that case, so

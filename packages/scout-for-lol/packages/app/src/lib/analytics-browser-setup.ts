@@ -1,4 +1,7 @@
-import { createAnalyticsBrowserClient } from "@shepherdjerred/analytics-client/browser";
+import type {
+  AnalyticsBrowserClient,
+  createAnalyticsBrowserClient,
+} from "@shepherdjerred/analytics-client/browser";
 import type { CaptureOptions } from "@shepherdjerred/analytics-client/shared";
 import { z } from "zod";
 import type { AnalyticsProps } from "#src/lib/analytics-events.ts";
@@ -138,13 +141,13 @@ export function currentAnalyticsEventUrl(
   return analyticsPageUrl(siteDomain, normalizePath(path));
 }
 
-export function createScoutBrowserAnalyticsClient(
+export function buildBrowserAnalyticsClientOptions(
   activeConfig: BrowserAnalyticsConfig,
   privacySettings: AnalyticsPrivacySettings,
-): AnalyticsClient {
+): Parameters<typeof createAnalyticsBrowserClient>[0] {
   captureEntryAttribution();
   const bootstrap = readPreLoginIdentityBootstrap();
-  const browserClient = createAnalyticsBrowserClient({
+  return {
     siteKey: activeConfig.siteKey,
     writeToken: activeConfig.projectToken,
     ingestHost: activeConfig.ingestHost,
@@ -168,7 +171,12 @@ export function createScoutBrowserAnalyticsClient(
       attachEntryAttributionProperties(event.properties);
       return event;
     },
-  });
+  };
+}
+
+export function wrapBrowserAnalyticsClient(
+  browserClient: AnalyticsBrowserClient,
+): AnalyticsClient {
   return {
     capture: (event, properties, options) => {
       browserClient.capture(event, properties, options);
