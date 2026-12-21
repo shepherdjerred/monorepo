@@ -46,8 +46,21 @@ describe("ZFS WAL settings on every Zalando cluster", () => {
       full_page_writes: "off",
       wal_init_zero: "off",
       wal_recycle: "off",
+      wal_compression: "lz4",
       checkpoint_timeout: "15min",
       max_wal_size: maxWalSize,
+    });
+  });
+
+  it("gives temporal-postgresql 1GB shared_buffers and 3Gi memory headroom", () => {
+    const cluster = clusterOf(createTemporalPostgreSQLDatabase);
+    expect(cluster?.spec?.postgresql?.parameters).toMatchObject({
+      shared_buffers: "1GB",
+      effective_cache_size: "3GB",
+    });
+    expect(cluster?.spec?.resources).toMatchObject({
+      requests: { memory: "1536Mi" },
+      limits: { memory: "3Gi" },
     });
   });
 });

@@ -27,6 +27,11 @@ export const GRANDFATHERED_ZFS_SSD_POSTGRES_APPS: ReadonlySet<string> = new Set(
   ["delivery", "golink", "media", "tasknotes", "tracker"],
 );
 
+export type SingleAppPostgreSQLResources = {
+  readonly requests?: { readonly cpu?: string; readonly memory?: string };
+  readonly limits?: { readonly cpu?: string; readonly memory?: string };
+};
+
 type SingleAppPostgreSQLOptions = {
   /**
    * Cluster `<app>-postgresql`, owner role `<app>`, database
@@ -35,6 +40,10 @@ type SingleAppPostgreSQLOptions = {
    */
   app: string;
   userFlags: PostgresqlSpecUsers[];
+  /** Per-cluster overrides merged over `singleInstancePostgresParameters`. */
+  postgresqlParameters?: Readonly<Record<string, string>>;
+  /** Per-cluster resource request/limit overrides for heavier writers. */
+  resources?: SingleAppPostgreSQLResources;
 };
 
 /**
@@ -56,7 +65,12 @@ export function singleAppDatabaseName(app: string): string {
  */
 export function createSingleAppPostgreSQL(
   chart: Chart,
-  { app, userFlags }: SingleAppPostgreSQLOptions,
+  {
+    app,
+    userFlags,
+    postgresqlParameters,
+    resources,
+  }: SingleAppPostgreSQLOptions,
 ) {
   const database = singleAppDatabaseName(app);
   return new Postgresql(chart, `${app}-postgresql`, {
@@ -66,7 +80,10 @@ export function createSingleAppPostgreSQL(
       teamId: "homelab",
       postgresql: {
         version: PostgresqlSpecPostgresqlVersion.VALUE_18,
-        parameters: singleInstancePostgresParameters("128MB"),
+        parameters: {
+          ...singleInstancePostgresParameters("128MB"),
+          ...postgresqlParameters,
+        },
       },
       volume: {
         // 32Gi: Postgres block churn makes the retained Velero ZFS snapshots
@@ -87,12 +104,12 @@ export function createSingleAppPostgreSQL(
         // Measured p95 working set (7d, 2026-10-31) across bugsink,
         // delivery and tracker is 154-237Mi with 128MB shared_buffers.
         requests: {
-          cpu: "50m",
-          memory: "256Mi",
+          cpu: resources?.requests?.cpu ?? "50m",
+          memory: resources?.requests?.memory ?? "256Mi",
         },
         limits: {
-          cpu: "250m",
-          memory: "512Mi",
+          cpu: resources?.limits?.cpu ?? "250m",
+          memory: resources?.limits?.memory ?? "512Mi",
         },
       },
       patroni: {

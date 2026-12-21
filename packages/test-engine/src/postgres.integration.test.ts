@@ -505,3 +505,333 @@ describe("test-engine bulk chunked ingest", () => {
     expect(await readRun()).toEqual(stored);
   });
 });
+
+const CaseTupleStateSchema = z.object({
+  id: z.string(),
+  caseName: z.string(),
+  firstSeenAt: z.coerce.date(),
+  lastSeenAt: z.coerce.date(),
+  xmin: z.string(),
+  ctid: z.string(),
+});
+
+type CaseTupleState = z.infer<typeof CaseTupleStateSchema>;
+
+async function readCaseTupleStates(
+  prisma: PrismaClient,
+  workspace: string,
+): Promise<Map<string, CaseTupleState>> {
+  const rawRows: unknown = await prisma.$queryRaw`
+    SELECT
+      id,
+      case_name AS "caseName",
+      first_seen_at AS "firstSeenAt",
+      last_seen_at AS "lastSeenAt",
+      xmin::text AS "xmin",
+      ctid::text AS "ctid"
+    FROM test_cases
+    WHERE workspace = ${workspace}
+    ORDER BY case_name ASC
+  `;
+  const rows = z.array(CaseTupleStateSchema).parse(rawRows);
+  return new Map(rows.map((row) => [row.caseName, row]));
+}
+
+function requireCaseState(
+  states: ReadonlyMap<string, CaseTupleState>,
+  caseName: string,
+): CaseTupleState {
+  const row = states.get(caseName);
+  if (row === undefined) {
+    throw new Error(`Expected test_cases row for ${caseName}`);
+  }
+  return row;
+}
+
+function buildCaseInput(workspace: string, caseName: string) {
+  return {
+    workspace,
+    suiteName: "durability.test.ts",
+    caseName,
+    runner: "vitest" as const,
+    status: "passed" as const,
+    durationMs: 25,
+    retries: 0,
+  };
+}
+
+describe("test-engine test_cases last_seen_at write avoidance", () => {
+  it("skips updates within 1 hour, advances at >= 1 hour, and never moves last_seen_at backward", async () => {
+    if (handle === undefined) {
+      throw new Error("Test database handle was not initialized");
+    }
+    const { prisma } = handle;
+    const workspace = "@shepherdjerred/write-avoidance";
+    const t0 = new Date("2026-12-06T12:00:00.123Z");
+    const repo = new PrismaTestEngineRepository(prisma, () => t0);
+
+    const ingestAt = (
+      pipelineNumber: number,
+      startedAt: Date,
+      caseNames: readonly string[],
+    ) =>
+      repo.ingestRun({
+        pipelineNumber,
+        workflow: "verify",
+        commitSha: `sha-${String(pipelineNumber)}`,
+        branch: "main",
+        event: "push",
+        status: "passed",
+        durationMs: 500,
+        startedAt: startedAt.toISOString(),
+        testCases: caseNames.map((name) => buildCaseInput(workspace, name)),
+      });
+
+    // 1. Initial ingest inserts test_cases with first_seen_at = last_seen_at = startedAt.
+    const run1 = await ingestAt(8001, t0, ["case-a", "case-b"]);
+    const afterRun1 = await readCaseTupleStates(prisma, workspace);
+    const a1 = requireCaseState(afterRun1, "case-a");
+    const b1 = requireCaseState(afterRun1, "case-b");
+    expect(a1.firstSeenAt.toISOString()).toBe(t0.toISOString());
+    expect(a1.lastSeenAt.toISOString()).toBe(t0.toISOString());
+    expect(b1.firstSeenAt.toISOString()).toBe(t0.toISOString());
+    expect(b1.lastSeenAt.toISOString()).toBe(t0.toISOString());
+
+    // 2. Subsequent ingest 30m later resolves IDs, inserts executions, inserts new case-c,
+    //    and performs ZERO PostgreSQL row updates (xmin and ctid unchanged) on case-a / case-b.
+    const t1 = new Date(t0.getTime() + 30 * 60 * 1000);
+    const run2 = await ingestAt(8002, t1, ["case-a", "case-b", "case-c"]);
+    const afterRun2 = await readCaseTupleStates(prisma, workspace);
+    const a2 = requireCaseState(afterRun2, "case-a");
+    const b2 = requireCaseState(afterRun2, "case-b");
+    const c2 = requireCaseState(afterRun2, "case-c");
+    expect(a2).toEqual(a1);
+    expect(b2).toEqual(b1);
+    expect(c2.firstSeenAt.toISOString()).toBe(t1.toISOString());
+    expect(c2.lastSeenAt.toISOString()).toBe(t1.toISOString());
+
+    const run2Executions = await prisma.testExecution.findMany({
+      where: { runId: run2.runId },
+      select: { testCaseId: true, createdAt: true },
+    });
+    expect(run2Executions).toHaveLength(3);
+    expect(new Set(run2Executions.map((row) => row.testCaseId))).toEqual(
+      new Set([a1.id, b1.id, c2.id]),
+    );
+    expect(
+      run2Executions.every(
+        (row) => row.createdAt.toISOString() === t1.toISOString(),
+      ),
+    ).toBe(true);
+
+    // 3. Ingest 1ms shy of 1 hour still avoids any update on case-a and case-b.
+    const tJustUnder = new Date(t0.getTime() + 60 * 60 * 1000 - 1);
+    await ingestAt(8003, tJustUnder, ["case-a", "case-b"]);
+    const afterJustUnder = await readCaseTupleStates(prisma, workspace);
+    expect(requireCaseState(afterJustUnder, "case-a")).toEqual(a1);
+    expect(requireCaseState(afterJustUnder, "case-b")).toEqual(b1);
+
+    // 4. Ingest exactly 1 hour after t0 advances case-a and case-b, while case-c (30m old) stays untouched.
+    const tExactHour = new Date(t0.getTime() + 60 * 60 * 1000);
+    await ingestAt(8004, tExactHour, ["case-a", "case-b", "case-c"]);
+    const afterHour = await readCaseTupleStates(prisma, workspace);
+    const a4 = requireCaseState(afterHour, "case-a");
+    const b4 = requireCaseState(afterHour, "case-b");
+    const c4 = requireCaseState(afterHour, "case-c");
+    expect(a4.firstSeenAt.toISOString()).toBe(t0.toISOString());
+    expect(a4.lastSeenAt.toISOString()).toBe(tExactHour.toISOString());
+    expect(a4.xmin).not.toBe(a1.xmin);
+    expect(b4.firstSeenAt.toISOString()).toBe(t0.toISOString());
+    expect(b4.lastSeenAt.toISOString()).toBe(tExactHour.toISOString());
+    expect(b4.xmin).not.toBe(b1.xmin);
+    expect(c4).toEqual(c2);
+
+    // 5. Older historical runs never move last_seen_at backward and do not rewrite test_cases tuples.
+    const tHistoricalOld = new Date(t0.getTime() - 2 * 60 * 60 * 1000);
+    const tHistoricalMid = new Date(t0.getTime() + 15 * 60 * 1000);
+    const oldRun = await ingestAt(8005, tHistoricalOld, [
+      "case-a",
+      "case-b",
+      "case-c",
+    ]);
+    await ingestAt(8006, tHistoricalMid, ["case-a", "case-b", "case-c"]);
+    const afterHistorical = await readCaseTupleStates(prisma, workspace);
+    expect(requireCaseState(afterHistorical, "case-a")).toEqual(a4);
+    expect(requireCaseState(afterHistorical, "case-b")).toEqual(b4);
+    expect(requireCaseState(afterHistorical, "case-c")).toEqual(c2);
+
+    const oldRunExecs = await prisma.testExecution.findMany({
+      where: { runId: oldRun.runId },
+      select: { createdAt: true },
+    });
+    expect(oldRunExecs).toHaveLength(3);
+    expect(
+      oldRunExecs.every(
+        (row) => row.createdAt.toISOString() === tHistoricalOld.toISOString(),
+      ),
+    ).toBe(true);
+
+    // 6. Subsequent ingest > 1 hour later advances all cases while preserving first_seen_at.
+    const tLater = new Date(tExactHour.getTime() + 90 * 60 * 1000);
+    await ingestAt(8007, tLater, ["case-a", "case-b", "case-c"]);
+    const afterLater = await readCaseTupleStates(prisma, workspace);
+    const a6 = requireCaseState(afterLater, "case-a");
+    const c6 = requireCaseState(afterLater, "case-c");
+    expect(a6.lastSeenAt.toISOString()).toBe(tLater.toISOString());
+    expect(a6.firstSeenAt.toISOString()).toBe(t0.toISOString());
+    expect(c6.lastSeenAt.toISOString()).toBe(tLater.toISOString());
+    expect(c6.firstSeenAt.toISOString()).toBe(t1.toISOString());
+
+    const run1ExecCount = await prisma.testExecution.count({
+      where: { runId: run1.runId },
+    });
+    expect(run1ExecCount).toBe(2);
+  });
+});
+
+describe("test-engine test_cases concurrent and chunked sync", () => {
+  it("resolves concurrent inserts of overlapping new cases and refreshes stale cases without deadlocks", async () => {
+    if (handle === undefined) {
+      throw new Error("Test database handle was not initialized");
+    }
+    const { prisma } = handle;
+    const workspace = "@shepherdjerred/concurrent-cases";
+    const t0 = new Date("2026-12-06T14:00:00.000Z");
+    const repo = new PrismaTestEngineRepository(prisma, () => t0);
+
+    const casesAsc = Array.from({ length: 50 }, (_, index) =>
+      buildCaseInput(workspace, `concurrent-${String(index).padStart(2, "0")}`),
+    );
+    const casesDesc = [...casesAsc].reverse();
+
+    const initialRuns = await Promise.all(
+      [8101, 8102, 8103, 8104].map((pipelineNumber, idx) =>
+        repo.ingestRun({
+          pipelineNumber,
+          workflow: "verify",
+          commitSha: `conc-${String(pipelineNumber)}`,
+          branch: "main",
+          event: "push",
+          status: "passed",
+          durationMs: 1000,
+          startedAt: t0.toISOString(),
+          testCases: idx % 2 === 0 ? casesAsc : casesDesc,
+        }),
+      ),
+    );
+
+    const createdCases = await readCaseTupleStates(prisma, workspace);
+    expect(createdCases.size).toBe(50);
+    const expectedCaseIds = new Set(
+      [...createdCases.values()].map((c) => c.id),
+    );
+    for (const run of initialRuns) {
+      const execs = await prisma.testExecution.findMany({
+        where: { runId: run.runId },
+        select: { testCaseId: true },
+      });
+      expect(execs).toHaveLength(50);
+      expect(new Set(execs.map((e) => e.testCaseId))).toEqual(expectedCaseIds);
+    }
+
+    // Concurrent stale refreshes 2 hours apart must finish without deadlocks and
+    // settle at the latest timestamp regardless of commit ordering.
+    const tPlus1h = new Date(t0.getTime() + 60 * 60 * 1000);
+    const tPlus3h = new Date(t0.getTime() + 3 * 60 * 60 * 1000);
+    await Promise.all([
+      repo.ingestRun({
+        pipelineNumber: 8105,
+        workflow: "verify",
+        commitSha: "conc-8105",
+        branch: "main",
+        event: "push",
+        status: "passed",
+        durationMs: 1000,
+        startedAt: tPlus1h.toISOString(),
+        testCases: casesDesc,
+      }),
+      repo.ingestRun({
+        pipelineNumber: 8106,
+        workflow: "verify",
+        commitSha: "conc-8106",
+        branch: "main",
+        event: "push",
+        status: "passed",
+        durationMs: 1000,
+        startedAt: tPlus3h.toISOString(),
+        testCases: casesAsc,
+      }),
+    ]);
+
+    const refreshedCases = await readCaseTupleStates(prisma, workspace);
+    expect(refreshedCases.size).toBe(50);
+    for (const row of refreshedCases.values()) {
+      expect(row.firstSeenAt.toISOString()).toBe(t0.toISOString());
+      expect(row.lastSeenAt.toISOString()).toBe(tPlus3h.toISOString());
+    }
+  });
+
+  it("handles chunked multi-batch select, no-op skip, and stale update across INGEST_CHUNK_SIZE", async () => {
+    if (handle === undefined) {
+      throw new Error("Test database handle was not initialized");
+    }
+    const { prisma } = handle;
+    const workspace = "@shepherdjerred/chunked-refresh";
+    const t0 = new Date("2026-12-06T16:00:00.000Z");
+    const repo = new PrismaTestEngineRepository(prisma, () => t0);
+    const totalCases = 1050;
+    const cases = Array.from({ length: totalCases }, (_, index) =>
+      buildCaseInput(workspace, `chunk-${String(index).padStart(4, "0")}`),
+    );
+
+    await repo.ingestRun({
+      pipelineNumber: 8201,
+      workflow: "verify",
+      commitSha: "chunk-1",
+      branch: "main",
+      event: "push",
+      status: "passed",
+      durationMs: 2000,
+      startedAt: t0.toISOString(),
+      testCases: cases,
+    });
+    const afterInitial = await readCaseTupleStates(prisma, workspace);
+    expect(afterInitial.size).toBe(totalCases);
+
+    // Within 1 hour: all 1050 rows remain untouched across 2 SELECT chunks.
+    const tWithin = new Date(t0.getTime() + 15 * 60 * 1000);
+    await repo.ingestRun({
+      pipelineNumber: 8202,
+      workflow: "verify",
+      commitSha: "chunk-2",
+      branch: "main",
+      event: "push",
+      status: "passed",
+      durationMs: 2000,
+      startedAt: tWithin.toISOString(),
+      testCases: cases,
+    });
+    const afterWithin = await readCaseTupleStates(prisma, workspace);
+    expect(afterWithin).toEqual(afterInitial);
+
+    // >= 1 hour later: all 1050 rows advance across 2 UPDATE chunks.
+    const tAfter = new Date(t0.getTime() + 65 * 60 * 1000);
+    await repo.ingestRun({
+      pipelineNumber: 8203,
+      workflow: "verify",
+      commitSha: "chunk-3",
+      branch: "main",
+      event: "push",
+      status: "passed",
+      durationMs: 2000,
+      startedAt: tAfter.toISOString(),
+      testCases: cases,
+    });
+    const afterRefresh = await readCaseTupleStates(prisma, workspace);
+    expect(afterRefresh.size).toBe(totalCases);
+    for (const row of afterRefresh.values()) {
+      expect(row.firstSeenAt.toISOString()).toBe(t0.toISOString());
+      expect(row.lastSeenAt.toISOString()).toBe(tAfter.toISOString());
+    }
+  });
+});

@@ -23,6 +23,17 @@ export function createTestEngineChart(app: App, active = TEST_ENGINE_ACTIVE) {
     app: "test-engine",
     provision: true,
     userFlags: [PostgresqlSpecUsers.CREATEDB],
+    // test_engine_db is >5 GB and receives continuous CI run ingestion; 512MB
+    // shared_buffers keeps hot test_cases and active execution index pages
+    // resident between 15-minute checkpoints instead of evicting early to ZFS.
+    postgresqlParameters: {
+      shared_buffers: "512MB",
+      effective_cache_size: "1536MB",
+    },
+    resources: {
+      requests: { memory: "768Mi" },
+      limits: { memory: "1536Mi" },
+    },
   });
   database.createClusterIngressPolicy(
     "test-engine-pg-netpol",

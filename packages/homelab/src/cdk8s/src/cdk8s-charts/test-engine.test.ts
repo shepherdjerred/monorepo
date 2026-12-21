@@ -36,6 +36,21 @@ test("an activated service renders its workload with a valid Postgres database n
   const pg = rendered.find((manifest) => manifest.kind === "postgresql");
   expect(JSON.stringify(pg)).toContain('"test_engine_db":"test-engine"');
   expect(JSON.stringify(pg)).not.toContain("test-engine_db");
+  expect(pg).toMatchObject({
+    spec: {
+      postgresql: {
+        parameters: {
+          shared_buffers: "512MB",
+          effective_cache_size: "1536MB",
+          wal_compression: "lz4",
+        },
+      },
+      resources: {
+        requests: { memory: "768Mi" },
+        limits: { memory: "1536Mi" },
+      },
+    },
+  });
   const deployment = rendered.find(
     (manifest) => manifest.kind === "Deployment",
   );

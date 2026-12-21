@@ -102,6 +102,7 @@ const CLUSTER_PLATFORM_INVENTORY = [
   "rbac.authorization.k8s.io/v1/ClusterRoleBinding//media-token-review",
   "storage.k8s.io/v1/StorageClass/argocd/zfs-ssd",
   "storage.k8s.io/v1/StorageClass/argocd/zfs-ssd-lz4",
+  "storage.k8s.io/v1/StorageClass/argocd/zfs-ssd-pg",
   "storage.k8s.io/v1/StorageClass/argocd/ci-workspace",
   "storage.k8s.io/v1/StorageClass/argocd/ci-workspace-ram",
   "storage.k8s.io/v1/StorageClass/argocd/ci-golden-ram",

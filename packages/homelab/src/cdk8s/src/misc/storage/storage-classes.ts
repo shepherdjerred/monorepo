@@ -23,6 +23,11 @@ export const SATA_STORAGE_CLASS = "zfs-hdd";
 // constraint. Existing `zfs-ssd` datasets move to lz4 through their ZFSVolume
 // resources instead (packages/homelab/scripts/zfs-nvme-lz4.ts).
 export const NVME_STORAGE_CLASS_LZ4 = "zfs-ssd-lz4";
+// NVMe pool with lz4 compression and 16k recordsize tuned for PostgreSQL 8 KiB
+// pages, avoiding 128k copy-on-write read-modify-write amplification on new
+// database claims. Existing Postgres datasets move to 16k via their ZFSVolume
+// CRs (packages/homelab/scripts/zfs-pg-recordsize.ts).
+export const NVME_STORAGE_CLASS_PG = "zfs-ssd-pg";
 
 /**
  * Per-workflow CI workspaces: Woodpecker creates one claim per workflow and
@@ -149,6 +154,23 @@ export function createStorageClasses(chart: Chart) {
       compression: "lz4",
       dedup: "off",
       recordsize: "128k",
+      shared: "yes",
+    },
+    volumeBindingMode: "WaitForFirstConsumer",
+  });
+
+  new KubeStorageClass(chart, "host-zfs-ssd-pg", {
+    metadata: { name: NVME_STORAGE_CLASS_PG },
+    provisioner: "zfs.csi.openebs.io",
+    allowVolumeExpansion: true,
+    reclaimPolicy: "Retain",
+    mountOptions: ZFS_SELINUX_MOUNT_OPTIONS,
+    parameters: {
+      fstype: "zfs",
+      poolname: "zfspv-pool-nvme",
+      compression: "lz4",
+      dedup: "off",
+      recordsize: "16k",
       shared: "yes",
     },
     volumeBindingMode: "WaitForFirstConsumer",

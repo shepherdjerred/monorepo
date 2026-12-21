@@ -23,6 +23,21 @@ import type {
 } from "./shared/ingest-schema.ts";
 
 const INGEST_CHUNK_SIZE = 1000;
+const LAST_SEEN_REFRESH_INTERVAL_MS = 60 * 60 * 1000;
+
+type KeyedTestCase = {
+  readonly key: string;
+  readonly testCase: IngestTestCase;
+};
+
+type TestCaseKeyRow = Pick<
+  TestCase,
+  "id" | "workspace" | "suiteName" | "caseName"
+>;
+
+type ExistingTestCaseRow = TestCaseKeyRow & {
+  readonly lastSeenAt: Date | string;
+};
 
 function chunkItems<T>(items: readonly T[], size: number): T[][] {
   const chunks: T[][] = [];
@@ -30,6 +45,11 @@ function chunkItems<T>(items: readonly T[], size: number): T[][] {
     chunks.push(items.slice(i, i + size));
   }
   return chunks;
+}
+
+function compareCodeUnits(left: string, right: string): number {
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
 }
 
 function testCaseKey(tc: {
@@ -40,10 +60,9 @@ function testCaseKey(tc: {
   return `${tc.workspace}\0${tc.suiteName}\0${tc.caseName}`;
 }
 
-function prepareTestCaseUpserts(
+function deduplicateAndSortTestCases(
   testCases: readonly IngestTestCase[],
-  startedAt: Date,
-): Prisma.Sql[] {
+): KeyedTestCase[] {
   const uniqueCases = new Map<string, IngestTestCase>();
   for (const tc of testCases) {
     const key = testCaseKey(tc);
@@ -52,41 +71,166 @@ function prepareTestCaseUpserts(
     }
   }
 
-  // Concurrent runs lock overlapping case rows in the same key order. Keep
-  // the original metadata and return the affected IDs without scanning all
-  // historical cases in each workspace.
-  const sortedCases = [...uniqueCases.entries()].sort(([left], [right]) => {
-    if (left === right) return 0;
-    return left < right ? -1 : 1;
-  });
-  const values = sortedCases.map(([, tc]) => {
-    return Prisma.sql`(${crypto.randomUUID()}, ${tc.workspace}, ${tc.suiteName}, ${tc.caseName},
-      ${tc.filePath ?? null}, ${tc.runner}, ${startedAt}, ${startedAt})`;
-  });
-  return chunkItems(values, INGEST_CHUNK_SIZE).map(
-    (chunk) => Prisma.sql`
-    INSERT INTO test_cases (id, workspace, suite_name, case_name, file_path, runner,
-      first_seen_at, last_seen_at)
-    VALUES ${Prisma.join(chunk)}
-    ON CONFLICT (workspace, suite_name, case_name) DO UPDATE
-      SET last_seen_at = EXCLUDED.last_seen_at
-    RETURNING id, workspace, suite_name AS "suiteName", case_name AS "caseName"
-  `,
-  );
+  // Concurrent runs lock overlapping case rows in the same key order.
+  return [...uniqueCases.entries()]
+    .sort(([left], [right]) => compareCodeUnits(left, right))
+    .map(([key, testCase]) => ({ key, testCase }));
+}
+
+function parseTimestampMs(value: Date | string): number {
+  const ms = value instanceof Date ? value.getTime() : Date.parse(value);
+  if (Number.isNaN(ms)) {
+    throw new TypeError("Invalid test_cases.last_seen_at timestamp");
+  }
+  return ms;
+}
+
+async function selectExistingTestCases(
+  tx: Prisma.TransactionClient,
+  cases: readonly KeyedTestCase[],
+): Promise<ExistingTestCaseRow[]> {
+  const existing: ExistingTestCaseRow[] = [];
+  for (const chunk of chunkItems(cases, INGEST_CHUNK_SIZE)) {
+    const tuples = chunk.map(
+      ({ testCase }) =>
+        Prisma.sql`(${testCase.workspace}::text, ${testCase.suiteName}::text, ${testCase.caseName}::text)`,
+    );
+    const rows = await tx.$queryRaw<ExistingTestCaseRow[]>(Prisma.sql`
+      SELECT
+        tc.id,
+        tc.workspace,
+        tc.suite_name AS "suiteName",
+        tc.case_name AS "caseName",
+        tc.last_seen_at AS "lastSeenAt"
+      FROM test_cases tc
+      JOIN (VALUES ${Prisma.join(tuples)}) AS v(workspace, suite_name, case_name)
+        ON tc.workspace = v.workspace
+        AND tc.suite_name = v.suite_name
+        AND tc.case_name = v.case_name
+    `);
+    existing.push(...rows);
+  }
+  return existing;
+}
+
+async function insertMissingTestCases(
+  tx: Prisma.TransactionClient,
+  cases: readonly KeyedTestCase[],
+  startedAt: Date,
+): Promise<TestCaseKeyRow[]> {
+  const inserted: TestCaseKeyRow[] = [];
+  for (const chunk of chunkItems(cases, INGEST_CHUNK_SIZE)) {
+    const values = chunk.map(
+      ({ testCase }) =>
+        Prisma.sql`(${crypto.randomUUID()}, ${testCase.workspace}, ${testCase.suiteName}, ${testCase.caseName},
+          ${testCase.filePath ?? null}, ${testCase.runner}, ${startedAt}, ${startedAt})`,
+    );
+    const rows = await tx.$queryRaw<TestCaseKeyRow[]>(Prisma.sql`
+      INSERT INTO test_cases (id, workspace, suite_name, case_name, file_path, runner,
+        first_seen_at, last_seen_at)
+      VALUES ${Prisma.join(values)}
+      ON CONFLICT (workspace, suite_name, case_name) DO NOTHING
+      RETURNING id, workspace, suite_name AS "suiteName", case_name AS "caseName"
+    `);
+    inserted.push(...rows);
+  }
+  return inserted;
+}
+
+async function refreshStaleLastSeenAt(
+  tx: Prisma.TransactionClient,
+  input: {
+    readonly staleIds: readonly string[];
+    readonly startedAt: Date;
+    readonly refreshThreshold: Date;
+  },
+): Promise<void> {
+  if (input.staleIds.length === 0) {
+    return;
+  }
+
+  // Lock and update stale rows in deterministic ID order so concurrent runs
+  // never deadlock across chunks or physical heap scan orders.
+  const orderedIds = [...input.staleIds].sort(compareCodeUnits);
+  for (const idChunk of chunkItems(orderedIds, INGEST_CHUNK_SIZE)) {
+    await tx.$executeRaw(Prisma.sql`
+      WITH locked AS (
+        SELECT id
+        FROM test_cases
+        WHERE id IN (${Prisma.join(idChunk)})
+          AND last_seen_at <= ${input.refreshThreshold}
+        ORDER BY id COLLATE "C"
+        FOR NO KEY UPDATE
+      )
+      UPDATE test_cases tc
+      SET last_seen_at = GREATEST(tc.last_seen_at, ${input.startedAt})
+      FROM locked
+      WHERE tc.id = locked.id
+        AND tc.last_seen_at <= ${input.refreshThreshold}
+    `);
+  }
+}
+
+function recordExistingTestCases(
+  rows: readonly ExistingTestCaseRow[],
+  state: {
+    readonly refreshThresholdMs: number;
+    readonly caseIdByKey: Map<string, string>;
+    readonly staleIds: Set<string>;
+  },
+): void {
+  for (const row of rows) {
+    state.caseIdByKey.set(testCaseKey(row), row.id);
+    if (parseTimestampMs(row.lastSeenAt) <= state.refreshThresholdMs) {
+      state.staleIds.add(row.id);
+    }
+  }
 }
 
 async function syncTestCases(
   tx: Prisma.TransactionClient,
-  queries: readonly Prisma.Sql[],
+  sortedCases: readonly KeyedTestCase[],
+  startedAt: Date,
 ): Promise<Map<string, string>> {
   const caseIdByKey = new Map<string, string>();
-  for (const query of queries) {
-    const rows =
-      await tx.$queryRaw<
-        Pick<TestCase, "id" | "workspace" | "suiteName" | "caseName">[]
-      >(query);
-    for (const row of rows) caseIdByKey.set(testCaseKey(row), row.id);
+  if (sortedCases.length === 0) {
+    return caseIdByKey;
   }
+
+  const refreshThresholdMs =
+    startedAt.getTime() - LAST_SEEN_REFRESH_INTERVAL_MS;
+  const refreshThreshold = new Date(refreshThresholdMs);
+  const staleIds = new Set<string>();
+  const state = { refreshThresholdMs, caseIdByKey, staleIds };
+
+  const existingRows = await selectExistingTestCases(tx, sortedCases);
+  recordExistingTestCases(existingRows, state);
+
+  const missingCases = sortedCases.filter(({ key }) => !caseIdByKey.has(key));
+  if (missingCases.length > 0) {
+    const insertedRows = await insertMissingTestCases(
+      tx,
+      missingCases,
+      startedAt,
+    );
+    for (const row of insertedRows) {
+      caseIdByKey.set(testCaseKey(row), row.id);
+    }
+
+    const unresolvedCases = missingCases.filter(
+      ({ key }) => !caseIdByKey.has(key),
+    );
+    if (unresolvedCases.length > 0) {
+      const concurrentRows = await selectExistingTestCases(tx, unresolvedCases);
+      recordExistingTestCases(concurrentRows, state);
+    }
+  }
+
+  await refreshStaleLastSeenAt(tx, {
+    staleIds: [...staleIds],
+    startedAt,
+    refreshThreshold,
+  });
   return caseIdByKey;
 }
 
@@ -134,7 +278,7 @@ export async function ingestRunInPrisma(
     deriveTrigger(payload.workflow, payload.event, payload.branch);
   const coverageScope =
     payload.coverageScope ?? deriveCoverageScope(payload.workflow);
-  const caseUpserts = prepareTestCaseUpserts(payload.testCases, startedAt);
+  const sortedCases = deduplicateAndSortTestCases(payload.testCases);
   const runKey = {
     pipelineNumber: payload.pipelineNumber,
     workflow: payload.workflow,
@@ -170,7 +314,7 @@ export async function ingestRunInPrisma(
         }));
 
       await tx.testExecution.deleteMany({ where: { runId: run.id } });
-      const caseIdByKey = await syncTestCases(tx, caseUpserts);
+      const caseIdByKey = await syncTestCases(tx, sortedCases, startedAt);
       await insertChunkedExecutions(tx, {
         runId: run.id,
         testCases: payload.testCases,
