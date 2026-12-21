@@ -13,6 +13,7 @@ import { createTimeseriesPanel } from "./ai-provider-dashboard-panels.ts";
  * - `gateway_budget_rejected_total{provider, caller, reason}`
  * - `gateway_subscription_quota_used_ratio{provider, host, window_id}`
  * - `gateway_subscription_quota_reset_timestamp_seconds{provider, host, window_id}`
+ * - `gateway_antigravity_quota_responses_total{rpc, status, shape}`
  */
 export function addLlmGatewayPanels(
   builder: dashboard.DashboardBuilder,
@@ -159,6 +160,23 @@ export function addLlmGatewayPanels(
       ],
       gridPos: { x: 12, y: 132, w: 12, h: 8 },
       unit: "s",
+    }),
+  );
+
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "Gateway Antigravity Quota Responses (15m)",
+      description:
+        "Antigravity quota-related HTTP responses observed by llm-gateway, grouped by RPC, status category, and parsed shape.",
+      targets: [
+        {
+          query:
+            "sum by (rpc, status, shape) (increase(gateway_antigravity_quota_responses_total[15m])) or on() vector(0)",
+          legend: "{{rpc}} {{status}} ({{shape}})",
+        },
+      ],
+      gridPos: { x: 0, y: 140, w: 24, h: 8 },
+      unit: "short",
     }),
   );
 }

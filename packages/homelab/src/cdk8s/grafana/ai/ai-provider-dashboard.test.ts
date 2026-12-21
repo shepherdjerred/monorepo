@@ -51,15 +51,16 @@ describe("AI Provider Health Grafana dashboard", () => {
     expect(titles).toContain("Gateway Budget & Rate-Limit Rejections (15m)");
     expect(titles).toContain("Gateway Subscription Quota Utilization");
     expect(titles).toContain("Gateway Subscription Quota Time Until Reset");
+    expect(titles).toContain("Gateway Antigravity Quota Responses (15m)");
   });
 
-  test("queries all seven metrics emitted by packages/llm-gateway/src/metrics.rs and no unemitted names", async () => {
+  test("queries all eight metrics emitted by packages/llm-gateway/src/metrics.rs and no unemitted names", async () => {
     const metricsSource = await Bun.file(GATEWAY_METRICS_RS).text();
     const emittedBases = Array.from(
       metricsSource.matchAll(/registry\.register\(\s*"([^"]+)"/gu),
       (match) => match[1] ?? "",
     );
-    expect(emittedBases).toHaveLength(7);
+    expect(emittedBases).toHaveLength(8);
 
     const built = DashboardSchema.parse(createAiProviderDashboard());
     const allExprs = built.panels.flatMap((panel) =>

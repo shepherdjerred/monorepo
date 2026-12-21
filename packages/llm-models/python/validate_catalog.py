@@ -205,9 +205,7 @@ class ModelEntry(BaseModel):
     provider: Literal["openai", "anthropic", "google", "moonshot", "xai", "meta"]
     # Priced but never called: no routes, and the runtime refuses it.
     pricingOnly: Literal[True] | None = None
-    pricingAliases: list[Annotated[str, Field(min_length=1)]] | None = Field(
-        default=None, min_length=1
-    )
+    pricingAliases: list[Annotated[str, Field(min_length=1)]] | None = Field(default=None, min_length=1)
     displayName: str = Field(min_length=1)
     description: str | None = None
     pricing: Pricing
