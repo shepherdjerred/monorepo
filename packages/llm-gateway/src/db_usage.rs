@@ -1,3 +1,4 @@
+use crate::db::u64_to_i64;
 use crate::types::{
     BillingMode, CostBasis, GatewayError, Provider, SpendEventRecord, TraceArchiveRow, TraceQuery,
 };
@@ -75,10 +76,6 @@ fn parse_billing_mode(raw: &str) -> Result<BillingMode, GatewayError> {
             "invalid billing_mode in storage: {other}"
         ))),
     }
-}
-
-fn u64_to_i64(val: u64) -> i64 {
-    i64::try_from(val).unwrap_or(i64::MAX)
 }
 
 pub(crate) fn row_to_trace(row: &PgRow) -> Result<TraceArchiveRow, GatewayError> {

@@ -1,10 +1,10 @@
-//! Admin read and import routes over spend and the trace index: `/traces`, `/traces/import`,
+//! Admin read and import routes over spend and the trace index: `/traces/import`,
 //! `/spend`, and `/spend/daily`.
 
 use crate::admin::AdminState;
 use crate::reverse_proxy::error_response;
 use crate::trace_import::{TraceImportRequest, TraceImportResponse, prepare_import};
-use crate::types::{BillingMode, GatewayError, Provider, TraceQuery};
+use crate::types::GatewayError;
 use axum::Json;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -12,15 +12,6 @@ use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Duration, Utc};
 use serde::Deserialize;
 use std::sync::Arc;
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct TraceQueryParams {
-    pub limit: Option<i64>,
-    pub provider: Option<String>,
-    pub billing_mode: Option<String>,
-    pub caller: Option<String>,
-    pub session_id: Option<String>,
-}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct SpendQueryParams {
@@ -39,38 +30,6 @@ pub struct DailySpendQueryParams {
 const DAILY_SPEND_DEFAULT_DAYS: i64 = 30;
 /// Legacy import bodies hold up to 500 rows; allow well above the ~1 KiB each needs.
 pub(crate) const TRACE_IMPORT_BODY_LIMIT_BYTES: usize = 8 * 1024 * 1024;
-
-pub(crate) async fn query_traces(
-    State(state): State<Arc<AdminState>>,
-    Query(params): Query<TraceQueryParams>,
-) -> Response {
-    let provider = match params.provider.as_deref().map(Provider::parse).transpose() {
-        Ok(p) => p,
-        Err(err) => return error_response(&err),
-    };
-    let billing_mode = match params
-        .billing_mode
-        .as_deref()
-        .map(parse_billing_mode_param)
-        .transpose()
-    {
-        Ok(m) => m,
-        Err(err) => return error_response(&err),
-    };
-
-    let query = TraceQuery {
-        limit: params.limit,
-        provider,
-        billing_mode,
-        caller: params.caller,
-        session_id: params.session_id,
-    };
-
-    match state.store.query_traces(query).await {
-        Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
-        Err(err) => error_response(&err),
-    }
-}
 
 pub(crate) async fn summarize_spend(
     State(state): State<Arc<AdminState>>,
@@ -134,16 +93,6 @@ pub(crate) async fn import_traces(
     }
 }
 
-fn parse_billing_mode_param(raw: &str) -> Result<BillingMode, GatewayError> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "api" => Ok(BillingMode::Api),
-        "subscription" => Ok(BillingMode::Subscription),
-        other => Err(GatewayError::BadRequest(format!(
-            "invalid billing_mode '{other}'"
-        ))),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,7 +100,8 @@ mod tests {
     use crate::admin::tests::{test_admin_config, test_catalog};
     use crate::db::MemoryStore;
     use crate::types::{
-        DailySpendRow, GatewayStore, NormalizedUsage, SpendEventRecord, TraceQuery,
+        BillingMode, DailySpendRow, GatewayStore, NormalizedUsage, Provider, SpendEventRecord,
+        TraceQuery,
     };
     use serde_json::json;
     use tokio::net::TcpListener;
@@ -197,6 +147,11 @@ mod tests {
             status_code: 200,
             duration_ms: 5,
             created_at: DateTime::parse_from_rfc3339(created_at)?.with_timezone(&Utc),
+            launch_id: None,
+            hc_terminal: None,
+            agent_key: None,
+            session_id: None,
+            trace_id: None,
         })
     }
 

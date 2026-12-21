@@ -1146,12 +1146,12 @@ pub fn error_response(err: &GatewayError) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::attribution::{NewSpendEvent, build_spend_event};
     use crate::auth::generate_virtual_key;
     use crate::config::{UpstreamKeys, UpstreamUrls};
     use crate::db::MemoryStore;
     use crate::types::{
         BudgetPeriod, CreateVirtualKeyInput, KillSwitchScope, ModelAlias, QuotaSnapshot,
-        SpendEventRecord,
     };
     use async_trait::async_trait;
     use axum::routing::post;

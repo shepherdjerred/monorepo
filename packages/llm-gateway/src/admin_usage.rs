@@ -130,6 +130,7 @@ fn parse_billing_mode_param(raw: &str) -> Result<BillingMode, GatewayError> {
 
 #[cfg(test)]
 mod tests {
+    use crate::admin::tests::test_catalog;
     use crate::admin::{AdminState, router};
     use crate::config::GatewayConfig;
     use crate::db::MemoryStore;
@@ -170,6 +171,7 @@ mod tests {
                     ..Default::default()
                 },
                 cost_usd: 2.41,
+                cost_basis: None,
                 status_code: 200,
                 duration_ms: 950,
                 created_at: now - Duration::minutes(2),
@@ -205,12 +207,19 @@ mod tests {
                 input_tokens: 812_400,
                 output_tokens: 31_200,
                 cost_usd: 2.41,
+                cost_basis: None,
+                cost_basis_model: None,
                 status_code: 200,
                 started_at: now - Duration::minutes(2),
             })
             .await?;
 
-        let state = Arc::new(AdminState::new(Arc::new(test_config()), store));
+        let state = Arc::new(AdminState::new(
+            Arc::new(test_config()),
+            store.clone(),
+            store,
+            test_catalog()?,
+        ));
         let app = router(state);
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let addr = listener.local_addr()?;

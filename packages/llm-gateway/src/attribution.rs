@@ -1,5 +1,6 @@
 use crate::types::{
-    BillingMode, CallerContext, CapturedTurn, NormalizedUsage, Provider, SpendEventRecord,
+    BillingMode, CallerContext, CapturedTurn, CostBasis, NormalizedUsage, Provider,
+    SpendEventRecord,
 };
 use base64::Engine as _;
 use chrono::{DateTime, Utc};
@@ -154,6 +155,7 @@ pub struct NewSpendEvent<'a> {
     pub model: String,
     pub usage: NormalizedUsage,
     pub cost_usd: f64,
+    pub cost_basis: Option<CostBasis>,
     pub status_code: u16,
     pub duration_ms: u64,
     pub created_at: DateTime<Utc>,
@@ -172,6 +174,7 @@ pub fn build_spend_event(input: NewSpendEvent<'_>) -> SpendEventRecord {
         model: input.model,
         usage: input.usage,
         cost_usd: input.cost_usd,
+        cost_basis: input.cost_basis,
         status_code: input.status_code,
         duration_ms: input.duration_ms,
         created_at: input.created_at,
@@ -200,6 +203,7 @@ pub fn spend_event_from_turn(turn: &CapturedTurn) -> SpendEventRecord {
         model: turn.model.clone(),
         usage: turn.usage.clone(),
         cost_usd,
+        cost_basis: turn.cost_basis,
         status_code: turn.status_code,
         duration_ms: turn.duration_ms,
         created_at: turn.ended_at,

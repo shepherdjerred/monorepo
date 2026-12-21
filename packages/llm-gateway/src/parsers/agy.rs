@@ -1,4 +1,4 @@
-use crate::agy_quota::{FLAT_QUOTA_FIELDS, classify_quota_shape, classify_quota_status};
+use super::agy_quota::{FLAT_QUOTA_FIELDS, classify_quota_shape, classify_quota_status};
 use crate::parsers::{
     HttpExchange, ParsedExchange, SubscriptionTurnInput, build_subscription_turn, header_ci,
     is_sse_response, maybe_decompress_body, parse_json_or_null, parse_sse_json_events,

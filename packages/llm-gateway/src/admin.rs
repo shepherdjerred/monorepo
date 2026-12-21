@@ -442,7 +442,6 @@ async fn set_priority(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::config::{UpstreamKeys, UpstreamUrls};
     use crate::db::MemoryStore;
     use crate::types::{
         BudgetPolicy, KillSwitch, ProviderPriority, SpendSummaryRow, TraceArchiveRow,
@@ -451,31 +450,7 @@ pub(crate) mod tests {
     use tokio::net::TcpListener;
 
     pub(crate) fn test_admin_config() -> GatewayConfig {
-        GatewayConfig {
-            host: "127.0.0.1".to_owned(),
-            port: 0,
-            proxy_host: "127.0.0.1".to_owned(),
-            proxy_port: 0,
-            database_url: None,
-            catalog_path: PathBuf::from("catalog.json"),
-            admin_token: Some("super-secret-admin".to_owned()),
-            otlp_endpoint: None,
-            seaweedfs_endpoint: None,
-            seaweedfs_bucket: "llm-archive".to_owned(),
-            seaweedfs_access_key: None,
-            seaweedfs_secret_key: None,
-            seaweedfs_region: "us-east-1".to_owned(),
-            ca_cert_path: None,
-            ca_key_path: None,
-            upstream_urls: UpstreamUrls::default(),
-            upstream_keys: UpstreamKeys {
-                openai: None,
-                anthropic: None,
-                google: None,
-                groq: None,
-            },
-            service_name: "llm-gateway-admin-test".to_owned(),
-        }
+        GatewayConfig::test_default("super-secret-admin", "llm-gateway-admin-test")
     }
 
     pub(crate) fn test_catalog() -> Result<Arc<ModelCatalog>, GatewayError> {

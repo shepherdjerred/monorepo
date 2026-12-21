@@ -1,7 +1,6 @@
 pub mod admin;
 pub mod admin_reports;
 pub mod admin_usage;
-mod agy_quota;
 pub mod archive;
 pub mod attribution;
 pub mod auth;

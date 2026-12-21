@@ -1,5 +1,5 @@
-pub use crate::attribution::{ProxyCallerIdentity, extract_caller_identity_from_proxy_auth};
 use crate::attribution::apply_proxy_caller_identity;
+pub use crate::attribution::{ProxyCallerIdentity, extract_caller_identity_from_proxy_auth};
 use crate::catalog::ModelCatalog;
 use crate::parsers::{
     HttpExchange, ParsedExchange, WsDirection, WsExchange, WsFrame, parse_http_exchange,
@@ -213,7 +213,11 @@ async fn handle_client_connection(
     };
 
     if !is_intercepted_host(&req.bare_host) {
-        tracing::info!(host = %req.bare_host, caller = %req.caller_host, "blind CONNECT tunnel");
+        tracing::info!(
+            host = %req.bare_host,
+            caller = %req.caller_identity.host,
+            "blind CONNECT tunnel"
+        );
         let mut upstream = connect_upstream_tcp(&state, &req.bare_host, req.port).await?;
         let _ = tokio::io::copy_bidirectional(&mut client_stream, &mut upstream).await;
         return Ok(());

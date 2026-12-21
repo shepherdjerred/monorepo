@@ -1,5 +1,5 @@
-pub use crate::agy_quota::{AgyQuotaResponse, AgyQuotaRpc, AgyQuotaShape, AgyQuotaStatus};
 use crate::db_usage::{SessionUsageQuery, SessionUsageSummary};
+pub use crate::parsers::agy_quota::{AgyQuotaResponse, AgyQuotaRpc, AgyQuotaShape, AgyQuotaStatus};
 pub use crate::pricing::{CostBasis, DailySpendRow, SpendSummaryRow};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -475,18 +475,14 @@ pub trait GatewayStore: Send + Sync {
     async fn query_traces(&self, query: TraceQuery) -> Result<Vec<TraceArchiveRow>, GatewayError>;
 }
 
-/// Spend reporting and legacy import for the admin API, kept apart from [`GatewayStore`] so
-/// request-path test doubles need not implement it.
+/// Spend reporting and legacy import for the admin API.
 #[async_trait]
 pub trait SpendLedger: Send + Sync {
-    /// Roll `spend_events` in `[since, until)` up by UTC day, provider, and billing mode.
     async fn daily_spend(
         &self,
         since: DateTime<Utc>,
         until: DateTime<Utc>,
     ) -> Result<Vec<DailySpendRow>, GatewayError>;
-    /// Insert legacy archive index rows and their spend events for new `(trace_id, span_id)`
-    /// identities. Existing traces and spend events are preserved on replay.
     async fn import_legacy_traces(
         &self,
         rows: Vec<(TraceArchiveRow, SpendEventRecord)>,

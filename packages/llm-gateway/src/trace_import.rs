@@ -156,6 +156,9 @@ fn prepare_row(
         caller: caller.to_owned(),
         host: "unknown".to_owned(),
         session_id: None,
+        launch_id: None,
+        hc_terminal: None,
+        agent_key: None,
         subject_kind: None,
         subject_id: None,
         archive_bucket: bucket.trim().to_owned(),
@@ -185,6 +188,11 @@ fn prepare_row(
         status_code: 200,
         duration_ms: 0,
         created_at: started_at,
+        launch_id: None,
+        hc_terminal: None,
+        agent_key: None,
+        session_id: None,
+        trace_id: Some(trace_id.to_owned()),
     };
     Ok(PreparedImportRow {
         trace,

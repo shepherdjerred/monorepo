@@ -3,8 +3,8 @@
 
 use crate::db::{MemoryStore, PostgresStore, map_sqlx_err, u64_to_i64};
 use crate::types::{
-    BillingMode, CostBasis, DailySpendRow, GatewayError, Provider, QuotaSnapshot, SpendEventRecord,
-    SpendLedger, TraceArchiveRow, TraceImportOutcome,
+    CostBasis, DailySpendRow, GatewayError, QuotaSnapshot, SpendEventRecord, SpendLedger,
+    TraceArchiveRow, TraceImportOutcome,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -144,86 +144,6 @@ pub(crate) fn upsert_trace_archive<'q>(
         .bind(row.started_at)
         .bind(row.cost_basis.map(CostBasis::as_str))
         .bind(row.cost_basis_model.clone())
-}
-
-fn parse_billing_mode(raw: &str) -> Result<BillingMode, GatewayError> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "api" => Ok(BillingMode::Api),
-        "subscription" => Ok(BillingMode::Subscription),
-        other => Err(GatewayError::Storage(format!(
-            "invalid billing_mode in storage: {other}"
-        ))),
-    }
-}
-
-pub(crate) fn row_to_trace(row: &PgRow) -> Result<TraceArchiveRow, GatewayError> {
-    let decode = |column, err| GatewayError::Storage(format!("decode {column}: {err}"));
-    let basis: Option<&str> = row
-        .try_get("cost_basis")
-        .map_err(|err| decode("cost_basis", err))?;
-    Ok(TraceArchiveRow {
-        trace_id: row
-            .try_get("trace_id")
-            .map_err(|err| decode("trace_id", err))?,
-        span_id: row
-            .try_get("span_id")
-            .map_err(|err| decode("span_id", err))?,
-        parent_span_id: row
-            .try_get("parent_span_id")
-            .map_err(|err| decode("parent_span_id", err))?,
-        billing_mode: parse_billing_mode(
-            row.try_get("billing_mode")
-                .map_err(|err| decode("billing_mode", err))?,
-        )?,
-        provider: Provider::parse(
-            row.try_get("provider")
-                .map_err(|err| decode("provider", err))?,
-        )?,
-        model: row.try_get("model").map_err(|err| decode("model", err))?,
-        caller: row.try_get("caller").map_err(|err| decode("caller", err))?,
-        host: row.try_get("host").map_err(|err| decode("host", err))?,
-        session_id: row
-            .try_get("session_id")
-            .map_err(|err| decode("session_id", err))?,
-        subject_kind: row
-            .try_get("subject_kind")
-            .map_err(|err| decode("subject_kind", err))?,
-        subject_id: row
-            .try_get("subject_id")
-            .map_err(|err| decode("subject_id", err))?,
-        archive_bucket: row
-            .try_get("archive_bucket")
-            .map_err(|err| decode("archive_bucket", err))?,
-        archive_key: row
-            .try_get("archive_key")
-            .map_err(|err| decode("archive_key", err))?,
-        sha256: row.try_get("sha256").map_err(|err| decode("sha256", err))?,
-        compressed_bytes: row
-            .try_get("compressed_bytes")
-            .map_err(|err| decode("compressed_bytes", err))?,
-        uncompressed_bytes: row
-            .try_get("uncompressed_bytes")
-            .map_err(|err| decode("uncompressed_bytes", err))?,
-        input_tokens: row
-            .try_get("input_tokens")
-            .map_err(|err| decode("input_tokens", err))?,
-        output_tokens: row
-            .try_get("output_tokens")
-            .map_err(|err| decode("output_tokens", err))?,
-        cost_usd: row
-            .try_get("cost_usd")
-            .map_err(|err| decode("cost_usd", err))?,
-        cost_basis: basis.map(CostBasis::parse_stored).transpose()?,
-        cost_basis_model: row
-            .try_get("cost_basis_model")
-            .map_err(|err| decode("cost_basis_model", err))?,
-        status_code: row
-            .try_get("status_code")
-            .map_err(|err| decode("status_code", err))?,
-        started_at: row
-            .try_get("started_at")
-            .map_err(|err| decode("started_at", err))?,
-    })
 }
 
 fn row_to_daily_spend(row: &PgRow) -> Result<DailySpendRow, GatewayError> {
