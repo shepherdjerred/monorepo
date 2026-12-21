@@ -17,13 +17,13 @@ public final class CatalogDrift {
     for (var row : stored) {
       var recovered = catalog.get(row.id());
       if (row.released() && recovered.isPresent()) {
-        lines.add(row.id().text() + " released");
+        lines.add(CreativeCopy.adminDriftReleased(row.id().text()));
       } else if (recovered.isEmpty() && row.owner().isPresent() && row.countsTowardCap()) {
-        lines.add(row.id().text() + " new claim " + row.owner().orElseThrow());
+        lines.add(CreativeCopy.adminDriftNewClaim(row.id().text(), row.owner().orElseThrow()));
       } else if (row.owner().isPresent()
           && recovered.flatMap(RecoveredPlot::ownerId).isPresent()
           && !row.owner().equals(recovered.flatMap(RecoveredPlot::ownerId))) {
-        lines.add(row.id().text() + " owner override " + row.owner().orElseThrow());
+        lines.add(CreativeCopy.adminDriftOwnerOverride(row.id().text(), row.owner().orElseThrow()));
       }
     }
     return List.copyOf(lines);

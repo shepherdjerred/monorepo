@@ -66,7 +66,9 @@ public final class ClientShortcuts {
       player.performCommand(command);
     } else {
       player.sendMessage(
-          HouseStyle.info("The Storm", Component.text(MessagesCopy.clientShortcutsDisabled())));
+          HouseStyle.info(
+              MessagesCopy.labelTheStorm(),
+              Component.text(MessagesCopy.clientShortcutsDisabled())));
     }
   }
 }

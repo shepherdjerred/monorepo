@@ -5,6 +5,7 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
@@ -67,14 +68,15 @@ public final class ServerLinkCommands {
 
   private List<Component> renderAll() {
     if (links.isEmpty()) {
-      return List.of(HouseStyle.info("Links", Component.text("No server links configured.")));
+      return List.of(
+          HouseStyle.info(MessagesCopy.labelLinks(), Component.text(MessagesCopy.linksNone())));
     }
     return links.stream()
         .map(link -> {
           var label = plainLabel(link);
           return HouseStyle.info(
-              "Links",
-              Component.text(label + ": ", NamedTextColor.GRAY)
+              MessagesCopy.labelLinks(),
+              Component.text(MessagesCopy.linksEntryPrefix(label), NamedTextColor.GRAY)
                   .append(clickableUrl(label, link.url())));
         })
         .toList();
@@ -89,6 +91,8 @@ public final class ServerLinkCommands {
     return Component.text(url, HouseStyle.BRAND)
         .decorate(TextDecoration.UNDERLINED)
         .clickEvent(ClickEvent.openUrl(url))
-        .hoverEvent(HoverEvent.showText(Component.text("Open " + label, NamedTextColor.GRAY)));
+        .hoverEvent(
+            HoverEvent.showText(
+                Component.text(MessagesCopy.linksOpenHover(label), NamedTextColor.GRAY)));
   }
 }

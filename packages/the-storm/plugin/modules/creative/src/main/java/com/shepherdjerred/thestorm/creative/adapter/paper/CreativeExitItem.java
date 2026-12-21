@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.creative.adapter.paper;
 
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import java.util.List;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
@@ -47,11 +48,10 @@ public final class CreativeExitItem implements Listener {
     var stack = new ItemStack(Material.OAK_DOOR);
     stack.editMeta(meta -> {
       meta.displayName(
-          Component.text("Leave Creative", NamedTextColor.GOLD)
+          Component.text(CreativeCopy.exitItemName(), NamedTextColor.GOLD)
               .decoration(TextDecoration.ITALIC, false));
       meta.lore(
-          List.of(
-              lore("Right-click to go back to survival."), lore("Drop it if you don't need it.")));
+          List.of(lore(CreativeCopy.exitItemLoreReturn()), lore(CreativeCopy.exitItemLoreDrop())));
       meta.getPersistentDataContainer().set(KEY, PersistentDataType.BOOLEAN, true);
     });
     return stack;

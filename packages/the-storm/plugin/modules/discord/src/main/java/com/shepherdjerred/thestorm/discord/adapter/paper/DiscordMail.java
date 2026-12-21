@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.discord.app.DiscordCommand;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import com.shepherdjerred.thestorm.mail.app.Letters;
 import java.time.Duration;
 import java.time.InstantSource;
@@ -74,10 +75,10 @@ public final class DiscordMail {
   public DiscordCommand command() {
     return new DiscordCommand(
         "mail",
-        "Send an in-game letter from your linked player",
+        DiscordCopy.mailCommandDescription(),
         List.of(
-            new DiscordCommand.Option("player", "Who to write to", true),
-            new DiscordCommand.Option("text", "The letter", true)),
+            new DiscordCommand.Option("player", DiscordCopy.mailOptionPlayerDescription(), true),
+            new DiscordCommand.Option("text", DiscordCopy.mailOptionTextDescription(), true)),
         COOLDOWN,
         this::answer);
   }
@@ -87,11 +88,11 @@ public final class DiscordMail {
     var to = request.options().get("player");
     var text = request.options().get("text");
     if (sender.isEmpty()) {
-      reply.accept("Link your account first: use /link here.");
+      reply.accept(DiscordCopy.mailNotLinked());
       return;
     }
     if (to == null || text == null || text.isBlank()) {
-      reply.accept("Name a player and write a letter.");
+      reply.accept(DiscordCopy.mailMissingArgs());
       return;
     }
     var _ =
@@ -99,7 +100,7 @@ public final class DiscordMail {
             .whenComplete((answer, failure) -> {
               if (failure != null) {
                 runtime.logger().error("Sending a letter from Discord failed", failure);
-                reply.accept("That did not work; try again in a moment.");
+                reply.accept(DiscordCopy.mailFailed());
               } else {
                 reply.accept(answer);
               }
@@ -112,13 +113,13 @@ public final class DiscordMail {
         .enabled(ManagedGameplay.LETTERS, sender)
         .thenCompose(allowed ->
             !allowed
-                ? done("Letters are not enabled for you.")
+                ? done(DiscordCopy.mailSenderDisabled())
                 : ports
                     .players()
                     .byName(to)
                     .thenCompose(recipient ->
                         recipient.isEmpty()
-                            ? done(DiscordRelay.escape(to) + " has never played here.")
+                            ? done(DiscordCopy.mailUnknownRecipient(DiscordRelay.escape(to)))
                             : toRecipient(sender, recipient.orElseThrow(), text)));
   }
 
@@ -128,7 +129,7 @@ public final class DiscordMail {
         .enabled(ManagedGameplay.LETTERS, recipient.uuid())
         .thenCompose(allowed ->
             !allowed
-                ? done("Letters are not available for that player.")
+                ? done(DiscordCopy.mailRecipientDisabled())
                 : gameplay
                     .enabled(ManagedGameplay.IDENTITY, recipient.uuid())
                     .thenCombine(ports.players().byId(sender), Checked::new)
@@ -186,10 +187,9 @@ public final class DiscordMail {
         ports.policy().delivered(letter.sender(), letter.text());
         var online = runtime.server().getPlayer(recipient.uuid());
         if (online != null) {
-          online.sendMessage(
-              Component.text("A letter from " + letter.senderName() + " arrived. /mail"));
+          online.sendMessage(Component.text(DiscordCopy.mailArrived(letter.senderName())));
         }
-        yield "Letter sent to " + DiscordRelay.escape(recipient.lastName()) + ".";
+        yield DiscordCopy.mailSent(DiscordRelay.escape(recipient.lastName()));
       }
     };
   }

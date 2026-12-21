@@ -1,3 +1,60 @@
+# Player-facing copy for the messages module.
+# Note: server/owned/plugins/TheStorm/messages.yml holds the externalized MOTD, death catalog,
+# announcements, tab list, and blocked-command message.
+
+label:
+  the_storm: "The Storm"
+  advancements: "Advancements"
+  deaths: "Deaths"
+  server: "Server"
+  tips: "Tips"
+  ads: "Ads"
+  games: "Games"
+  players: "Players"
+  links: "Links"
+  forum: "Forum"
+
+toggle:
+  subject_games: "Game announcements"
+
+rich:
+  toggle_on: "<label> are now <green>on</green>"
+  toggle_off: "<label> are now <red>off</red>"
+  plugins_footer: "<gray>Most gameplay is built into TheStorm itself. Browse it with <help>.</gray>"
+
+list:
+  summary: "There are {online} of a max of {max} players online: {players}"
+
+links:
+  none: "No server links configured."
+  entry_prefix: "{label}: "
+  open_hover: "Open {label}"
+
+server_info:
+  plugins_heading: "Plugins ({count}): "
+  no_description: "No description."
+  plugins_browse_hover: "Browse commands"
+  bedrock_unsupported: "not supported"
+  version_server_label: "Server"
+  version_server_value: "Minecraft {version}"
+  version_java_label: "Java Edition"
+  version_bedrock_label: "Bedrock Edition"
+  field_prefix: "{name}: "
+  separator: " · "
+
+games_menu:
+  title: "Games"
+  click_to_join: "Click to join"
+  empty: "No games are available"
+  previous_page: "Previous page"
+  next_page: "Next page"
+  unavailable: "The games menu is unavailable here."
+
+game_announcements:
+  button_label: "[{label}]"
+  button_hover: "Click to run {command}"
+  line_prefix: "{text} · "
+
 settings:
   announcement_inactive: "The server is not showing {label} now."
   announcement_online: "Join the server to change {label}."

@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.core.safety.StageTwoOutcomes;
 import com.shepherdjerred.thestorm.safety.app.SafetyService;
 import com.shepherdjerred.thestorm.safety.domain.CommandContent;
 import com.shepherdjerred.thestorm.safety.domain.ContentRules;
+import com.shepherdjerred.thestorm.safety.domain.SafetyCopy;
 import io.papermc.paper.command.brigadier.MessageComponentSerializer;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.util.HashSet;
@@ -317,12 +318,7 @@ public final class TextGate implements Listener {
       Player player, ContentSubmission submission, ContentRules.InstantBlock block) {
     player.sendMessage(
         Component.text(
-            "This was not published ("
-                + block.category()
-                + "). "
-                + block.reason()
-                + " Reference "
-                + submission.id()));
+            SafetyCopy.admissionNotPublished(block.category(), block.reason(), submission.id())));
     var _ =
         safety
             .recordInstantBlock(submission, block)
@@ -384,13 +380,8 @@ public final class TextGate implements Listener {
     if (player.isOnline()) {
       player.sendMessage(
           Component.text(
-              "Your recent message was removed ("
-                  + review.category()
-                  + "). "
-                  + review.reason()
-                  + " If this was a mistake, open a /ticket with reference "
-                  + submission.id()
-                  + "."));
+              SafetyCopy.admissionMessageRemoved(
+                  review.category(), review.reason(), submission.id())));
     }
     if (review.category().equals("advertising")
         && review.decision().equals("block")

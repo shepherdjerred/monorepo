@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.creative.app.BodySwap;
 import com.shepherdjerred.thestorm.creative.app.VisitBody;
 import com.shepherdjerred.thestorm.creative.app.VisitBook;
 import com.shepherdjerred.thestorm.creative.domain.BodyRole;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
@@ -35,10 +36,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class CreativeSessions {
 
-  private static final String LABEL = "Creative";
-  static final String WELCOME =
-      "You are in Creative. Nothing you pick up here comes back. Type /creative leave (or /spawn)"
-          + " to go back.";
+  private static final String LABEL = CreativeCopy.label();
+  static final String WELCOME = CreativeCopy.sessionEntered();
 
   private final ModuleContext context;
   private final BodyStore store;
@@ -96,7 +95,7 @@ public final class CreativeSessions {
       return Command.SINGLE_SUCCESS;
     }
     if (!PlayerStates.settle(player)) {
-      error(player, "Free a slot so the item on your cursor can be stored.");
+      error(player, CreativeCopy.sessionCursorItem());
       return Command.SINGLE_SUCCESS;
     }
     var id = player.getUniqueId();
@@ -125,16 +124,16 @@ public final class CreativeSessions {
       return Command.SINGLE_SUCCESS;
     }
     if (survival.isEmpty() || !inCreative(player)) {
-      error(player, "You are not in creative.");
+      error(player, CreativeCopy.sessionNotInCreative());
       return Command.SINGLE_SUCCESS;
     }
     if (player.isDead()) {
-      error(player, "Respawn before leaving creative.");
+      error(player, CreativeCopy.sessionRespawnFirst());
       return Command.SINGLE_SUCCESS;
     }
     var destination = returningWorld(survival.orElseThrow());
     if (destination == null) {
-      error(player, "The world you came from is not loaded, so you stay in creative.");
+      error(player, CreativeCopy.sessionReturnWorldUnloaded());
       return Command.SINGLE_SUCCESS;
     }
     closing.add(id);
@@ -143,7 +142,7 @@ public final class CreativeSessions {
     var returning = BodySwap.restored(survival.orElseThrow(), creative);
     cross(id, () -> CreativeBodies.apply(player, returning, context.plugin().getServer()));
     marker.record(player, returning);
-    success(player, "Your survival belongings are back.");
+    success(player, CreativeCopy.sessionBelongingsBack());
     onDiscarded(player, returning);
     return Command.SINGLE_SUCCESS;
   }
@@ -286,7 +285,7 @@ public final class CreativeSessions {
     player.showTitle(
         Title.title(
             Component.text(LABEL, HouseStyle.BRAND),
-            Component.text("/creative leave to return", NamedTextColor.GRAY),
+            Component.text(CreativeCopy.sessionTitleSubtitle(), NamedTextColor.GRAY),
             Title.Times.times(
                 Duration.ofMillis(250), Duration.ofSeconds(3), Duration.ofMillis(500))));
     CreativeExitItem.give(player);
@@ -379,7 +378,7 @@ public final class CreativeSessions {
     cross(
         player.getUniqueId(),
         () -> CreativeBodies.apply(player, survival, context.plugin().getServer()));
-    error(player, "Creative could not save your belongings, so they were returned.");
+    error(player, CreativeCopy.sessionSaveFailedReturned());
   }
 
   private BodySwap.Attempt attempt(Player player) {
@@ -458,13 +457,11 @@ public final class CreativeSessions {
 
   private static String refusal(BodySwap.Verdict verdict) {
     return switch (verdict) {
-      case ALREADY ->
-          "You are already in creative. /creative leave returns your survival belongings.";
-      case RESTORE_FIRST ->
-          "Your survival belongings are still being restored. Try again in a moment.";
-      case BUSY -> "Your creative visit is still being saved.";
-      case IN_ARENA -> "Leave the arena before entering creative.";
-      case SEALED -> "Leave that world before entering creative.";
+      case ALREADY -> CreativeCopy.sessionRefusalAlready();
+      case RESTORE_FIRST -> CreativeCopy.sessionRefusalRestoreFirst();
+      case BUSY -> CreativeCopy.sessionRefusalBusy();
+      case IN_ARENA -> CreativeCopy.sessionRefusalInArena();
+      case SEALED -> CreativeCopy.sessionRefusalSealed();
       case OPEN_AT_SPAWN, OPEN_HERE -> throw new IllegalStateException("not a refusal: " + verdict);
     };
   }

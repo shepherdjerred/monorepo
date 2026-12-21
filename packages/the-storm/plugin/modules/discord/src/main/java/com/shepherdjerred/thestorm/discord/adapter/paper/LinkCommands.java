@@ -7,6 +7,7 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.discord.app.DmCategory;
 import com.shepherdjerred.thestorm.discord.app.Links;
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.UUID;
@@ -63,14 +64,8 @@ public final class LinkCommands {
                                             player, StringArgumentType.getString(context, CODE))
                                         .thenApply(linked ->
                                             linked.isPresent()
-                                                ? ok(
-                                                    "Linked to Discord. Use /discord dms"
-                                                        + " on to get your minigame results"
-                                                        + " there.")
-                                                : error(
-                                                    "That code is wrong or expired. Use"
-                                                        + " /link in Discord for a new"
-                                                        + " one."))))))
+                                                ? ok(DiscordCopy.commandLinkSuccess())
+                                                : error(DiscordCopy.commandLinkInvalidCode()))))))
         .then(
             Commands.literal("unlink")
                 .executes(context ->
@@ -81,8 +76,8 @@ public final class LinkCommands {
                                 .unlink(player)
                                 .thenApply(removed ->
                                     removed
-                                        ? ok("Unlinked from Discord.")
-                                        : error("You are not linked to Discord.")))))
+                                        ? ok(DiscordCopy.commandUnlinkSuccess())
+                                        : error(DiscordCopy.commandUnlinkNotLinked())))))
         .then(
             Commands.literal("dms")
                 .then(Commands.literal("on").executes(context -> dms(context, true)))
@@ -101,8 +96,8 @@ public final class LinkCommands {
                         ? linkFirstMessage(inviteUrl)
                         : ok(
                             on
-                                ? "Your minigame results will be sent to you on Discord."
-                                : "Your minigame results will no longer be sent to you.")));
+                                ? DiscordCopy.commandDmsEnabled()
+                                : DiscordCopy.commandDmsDisabled())));
   }
 
   private int usage(CommandContext<CommandSourceStack> context) {
@@ -111,36 +106,29 @@ public final class LinkCommands {
   }
 
   static Component usageMessage(String inviteUrl) {
-    return Component.text("Join The Storm on Discord: ", NamedTextColor.GRAY)
+    return Component.text(DiscordCopy.commandUsageJoinPrefix(), NamedTextColor.GRAY)
         .append(clickableInvite(inviteUrl))
         .append(Component.newline())
-        .append(
-            Component.text(
-                "Use /link in Discord, then /discord link <code> here."
-                    + " /discord unlink and /discord dms <on|off> manage it.",
-                NamedTextColor.GRAY));
+        .append(Component.text(DiscordCopy.commandUsageSteps(), NamedTextColor.GRAY));
   }
 
   static Component linkFirstMessage(String inviteUrl) {
-    return error("Link to Discord first: join ")
+    return error(DiscordCopy.commandLinkFirstPrefix())
         .append(clickableInvite(inviteUrl))
-        .append(error(" and run /link there."));
+        .append(error(DiscordCopy.commandLinkFirstSuffix()));
   }
 
   private static Component clickableInvite(String inviteUrl) {
     return Component.text(inviteUrl, NamedTextColor.AQUA, TextDecoration.UNDERLINED)
         .clickEvent(ClickEvent.openUrl(inviteUrl))
-        .hoverEvent(HoverEvent.showText(Component.text("Click to open The Storm's Discord")));
+        .hoverEvent(HoverEvent.showText(Component.text(DiscordCopy.commandInviteHover())));
   }
 
   private int asPlayer(
       CommandContext<CommandSourceStack> context,
       Function<UUID, CompletableFuture<Component>> work) {
     if (!(context.getSource().getSender() instanceof Player player)) {
-      context
-          .getSource()
-          .getSender()
-          .sendMessage(error("Only players can link a Discord account."));
+      context.getSource().getSender().sendMessage(error(DiscordCopy.commandPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     var _ =
@@ -149,7 +137,7 @@ public final class LinkCommands {
                 (reply, failure) -> {
                   if (failure != null) {
                     logger.error("A Discord link command failed", failure);
-                    player.sendMessage(error("That did not work; try again in a moment."));
+                    player.sendMessage(error(DiscordCopy.commandFailed()));
                   } else if (player.isOnline()) {
                     player.sendMessage(reply);
                   }

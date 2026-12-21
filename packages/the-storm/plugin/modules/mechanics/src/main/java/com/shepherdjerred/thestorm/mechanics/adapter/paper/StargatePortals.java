@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.NetworkAccess;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
 import java.time.Duration;
@@ -210,11 +211,11 @@ final class StargatePortals implements Listener {
     event.setUseItemInHand(Event.Result.DENY);
     var player = event.getPlayer();
     if (!enabled.getAsBoolean()) {
-      tell(player, "Stargates are not available right now.");
+      tell(player, MechanicsCopy.stargateUnavailable());
       return;
     }
     if (!book.ready()) {
-      tell(player, "Stargates are loading or saving; try again.");
+      tell(player, MechanicsCopy.stargateBusy());
       return;
     }
     var gate = sign.orElseGet(button::orElseThrow);
@@ -224,7 +225,7 @@ final class StargatePortals implements Listener {
             && !protection
                 .check(player.getUniqueId(), ProtectedAction.INTERACT, block.getLocation())
                 .isAllowed())) {
-      tell(player, "You cannot use this Stargate.");
+      tell(player, MechanicsCopy.stargatePortalCannotUse());
       return;
     }
     if (sign.isPresent()) select(player, gate);
@@ -233,22 +234,20 @@ final class StargatePortals implements Listener {
 
   private void select(Player player, Stargate gate) {
     if (gate.fixedDestination() != null) {
-      tell(
-          player,
-          "Fixed destination: " + gate.fixedDestination() + ". Press the button to open the gate.");
+      tell(player, MechanicsCopy.stargatePortalFixedDestination(gate.fixedDestination()));
       return;
     }
     if (active.containsKey(gate.id())) {
-      tell(player, "Wait for this Stargate to close before changing its destination.");
+      tell(player, MechanicsCopy.stargatePortalWaitToClose());
       return;
     }
     if (!intact(gate, false)) {
-      tell(player, "This Stargate's frame, sign or button has changed.");
+      tell(player, MechanicsCopy.stargatePortalFrameChanged());
       return;
     }
     var destinations = book.registry().destinations(gate);
     if (destinations.isEmpty()) {
-      tell(player, "There are no other Stargates on this network yet.");
+      tell(player, MechanicsCopy.stargatePortalNoOtherGates());
       return;
     }
     var chosen = selected.get(gate.id());
@@ -265,7 +264,7 @@ final class StargatePortals implements Listener {
       var signBlock = grid.block(gate.sign());
       signBlock.getChunk().getPlayersSeeingChunk().forEach(viewer -> display(gate, viewer));
     }
-    tell(player, "Destination: " + destination.name() + ". Press the button to open the gate.");
+    tell(player, MechanicsCopy.stargatePortalDestinationSelected(destination.name()));
   }
 
   private void display(Stargate gate, Player player) {
@@ -326,27 +325,27 @@ final class StargatePortals implements Listener {
   private void activate(Player player, Stargate gate) {
     if (active.containsKey(gate.id())) return;
     if (gate.alwaysOpen()) {
-      tell(player, "This gate opens automatically when its destination is available.");
+      tell(player, MechanicsCopy.stargatePortalOpensAutomatically());
       return;
     }
     var target = destination(gate);
     if (target.isEmpty() || !gate.networkId().equals(target.orElseThrow().networkId())) {
-      tell(player, "Select a destination on the sign first.");
+      tell(player, MechanicsCopy.stargatePortalSelectFirst());
       return;
     }
     if (!intact(gate, false)) {
-      tell(player, "This Stargate's frame, sign or button has changed.");
+      tell(player, MechanicsCopy.stargatePortalFrameChanged());
       return;
     }
     var world = context.plugin().getServer().getWorld(gate.worldId());
     if (world == null) return;
     var grid = new PaperGrid(world);
     if (!new Guard(protection).gateCells(gate.ownerId(), grid, gate.frame().interior())) {
-      tell(player, "This Stargate no longer has permission to change its portal.");
+      tell(player, MechanicsCopy.stargatePortalNoPortalPermission());
       return;
     }
     openGate(gate, target.orElseThrow(), world, false);
-    tell(player, "Stargate open to " + target.orElseThrow().name() + ".");
+    tell(player, MechanicsCopy.stargatePortalOpened(target.orElseThrow().name()));
   }
 
   private void openGate(Stargate gate, Stargate target, org.bukkit.World world, boolean permanent) {

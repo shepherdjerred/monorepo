@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import com.shepherdjerred.thestorm.discord.domain.DiscordText;
 import com.shepherdjerred.thestorm.discord.domain.HostSchedule;
 import com.shepherdjerred.thestorm.discord.domain.HostWatchPolicy;
@@ -448,19 +449,13 @@ public final class HostPresenceService {
         game.scheduler().runOnMainThread(this::syncPresence);
         gateway.dm(
             owner,
-            "Host presence forced **OFF** (`!back` to force on, `!auto` for "
-                + config.startTime()
-                + "-"
-                + config.endTime()
-                + " "
-                + config.timezone()
-                + ").");
+            DiscordCopy.hostPresenceForcedOff(
+                config.startTime(), config.endTime(), config.timezone()));
       }
       case HostWatchPolicy.DmAction.Back _ -> {
         override.set(HostSchedule.Mode.FORCE_ON);
         game.scheduler().runOnMainThread(this::syncPresence);
-        gateway.dm(
-            owner, "Host presence forced **ON** (`!auto` to return to schedule, `!away` to hide).");
+        gateway.dm(owner, DiscordCopy.hostPresenceForcedOn());
       }
       case HostWatchPolicy.DmAction.Auto _ -> {
         override.set(HostSchedule.Mode.AUTO);
@@ -469,15 +464,13 @@ public final class HostPresenceService {
               syncPresence();
               gateway.dm(
                   owner,
-                  "Host presence returned to **AUTO** ("
-                      + config.startTime()
-                      + "-"
-                      + config.endTime()
-                      + " "
-                      + config.timezone()
-                      + "; currently "
-                      + (hostPresence.isActiveFor(config.hostUuid()) ? "ON" : "OFF")
-                      + ").");
+                  DiscordCopy.hostPresenceReturnedAuto(
+                      config.startTime(),
+                      config.endTime(),
+                      config.timezone(),
+                      hostPresence.isActiveFor(config.hostUuid())
+                          ? DiscordCopy.hostPresenceStateOn()
+                          : DiscordCopy.hostPresenceStateOff()));
             });
       }
       case HostWatchPolicy.DmAction.Status _ -> game.scheduler().runOnMainThread(this::replyStatus);
@@ -497,30 +490,23 @@ public final class HostPresenceService {
             .toList();
     var state =
         game.isPlayerOnline(config.hostUuid())
-            ? "REAL LOGIN ONLINE (virtual suppressed)"
-            : hostPresence.isActiveFor(config.hostUuid()) ? "ACTIVE" : "INACTIVE";
+            ? DiscordCopy.hostPresenceStatusRealLogin()
+            : hostPresence.isActiveFor(config.hostUuid())
+                ? DiscordCopy.hostPresenceStatusActive()
+                : DiscordCopy.hostPresenceStatusInactive();
     gateway.dm(
         owner,
-        "Host presence: **"
-            + state
-            + "** | mode: `"
-            + override.get()
-            + "` | flag: `"
-            + flagAllows
-            + "` | schedule: `"
-            + config.startTime()
-            + "-"
-            + config.endTime()
-            + " "
-            + config.timezone()
-            + "`\nOnline humans ("
-            + online.size()
-            + "): "
-            + (online.isEmpty() ? "none" : String.join(", ", online))
-            + "\nWatched players ("
-            + watched.size()
-            + "): "
-            + (watched.isEmpty() ? "none" : String.join(", ", watched)));
+        DiscordCopy.hostPresenceStatusSummary(
+            state,
+            override.get(),
+            flagAllows,
+            config.startTime(),
+            config.endTime(),
+            config.timezone(),
+            online.size(),
+            online.isEmpty() ? DiscordCopy.hostPresenceStatusNone() : String.join(", ", online),
+            watched.size(),
+            watched.isEmpty() ? DiscordCopy.hostPresenceStatusNone() : String.join(", ", watched)));
   }
 
   private void deliverOwnerReply(long channelId, long messageId, String rawText) {
@@ -534,12 +520,10 @@ public final class HostPresenceService {
     if (othersOnline.isEmpty()) {
       var recentLeave = lastWatchedLeave.get();
       var note =
-          recentLeave != null ? " (" + DiscordText.forDiscord(recentLeave) + " left recently)" : "";
-      gateway.dm(
-          owner,
-          "Nobody is online right now"
-              + note
-              + " — message not sent. Use `/mail` in Discord if you want to leave them a note.");
+          recentLeave != null
+              ? DiscordCopy.hostPresenceLeftRecently(DiscordText.forDiscord(recentLeave))
+              : "";
+      gateway.dm(owner, DiscordCopy.hostPresenceNobodyOnline(note));
       return;
     }
     var clipped = DiscordText.truncate(rawText, DiscordConfig.MAX_GAME_MESSAGE);

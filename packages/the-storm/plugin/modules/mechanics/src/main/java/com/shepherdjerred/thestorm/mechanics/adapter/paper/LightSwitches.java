@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Box;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import com.shepherdjerred.thestorm.mechanics.domain.sign.Feature;
@@ -40,7 +41,7 @@ final class LightSwitches {
     }
     if (lights.isEmpty()) {
       Replies.error(
-          player, Feature.LIGHT_SWITCH, "No lights within " + config.radius() + " blocks.");
+          player, Feature.LIGHT_SWITCH, MechanicsCopy.lightSwitchNoneNearby(config.radius()));
       return;
     }
     var flip = LightSwitch.flip(sign, lights, config.maxLights());
@@ -50,6 +51,9 @@ final class LightSwitches {
       data.setLit(flip.on());
       kit.changes().set(player.getName(), block, data, false);
     }
-    Replies.info(player, Feature.LIGHT_SWITCH, flip.on() ? "Lights on." : "Lights off.");
+    Replies.info(
+        player,
+        Feature.LIGHT_SWITCH,
+        flip.on() ? MechanicsCopy.lightSwitchOn() : MechanicsCopy.lightSwitchOff());
   }
 }

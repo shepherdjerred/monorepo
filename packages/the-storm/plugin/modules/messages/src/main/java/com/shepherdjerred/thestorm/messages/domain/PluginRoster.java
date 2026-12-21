@@ -26,7 +26,7 @@ public record PluginRoster(List<Entry> entries) {
 
   /** The line's lead-in, such as {@code "Plugins (12): "}. */
   public String heading() {
-    return "Plugins (" + entries.size() + "): ";
+    return MessagesCopy.serverInfoPluginsHeading(entries.size());
   }
 
   /**
@@ -46,7 +46,7 @@ public record PluginRoster(List<Entry> entries) {
 
     /** The hover text: the plugin's description, or a note that it has none. */
     public String hover() {
-      return description.isEmpty() ? "No description." : description;
+      return description.isEmpty() ? MessagesCopy.serverInfoNoDescription() : description;
     }
   }
 }

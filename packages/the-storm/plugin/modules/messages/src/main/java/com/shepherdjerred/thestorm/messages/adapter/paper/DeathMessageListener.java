@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.messages.domain.DeathCatalog;
 import com.shepherdjerred.thestorm.messages.domain.DeathFacts.Sequence;
 import com.shepherdjerred.thestorm.messages.domain.DeathSpamLimiter;
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import com.shepherdjerred.thestorm.messages.domain.Placeholder;
 import com.shepherdjerred.thestorm.messages.domain.Template;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
@@ -136,7 +137,8 @@ public final class DeathMessageListener implements Listener {
     var verdict = limiter.record(victim.getUniqueId(), now);
     limiter = verdict.next();
     event.deathScreenMessageOverride(message);
-    event.deathMessage(verdict.announce() ? HouseStyle.info("Deaths", message) : null);
+    event.deathMessage(
+        verdict.announce() ? HouseStyle.info(MessagesCopy.labelDeaths(), message) : null);
   }
 
   private static Component render(Template template, Map<Placeholder, Component> names) {

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.safety.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.safety.ContentSafety;
+import com.shepherdjerred.thestorm.safety.domain.SafetyCopy;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
@@ -123,7 +124,7 @@ public final class NameGate implements Listener {
             remainder.setAmount(remainder.getAmount() - 1);
             player.getInventory().setItem(event.getHand(), remainder);
           }
-          player.sendMessage(Component.text("Name approved."));
+          player.sendMessage(Component.text(SafetyCopy.nameApproved()));
           return "entity-renamed";
         });
   }

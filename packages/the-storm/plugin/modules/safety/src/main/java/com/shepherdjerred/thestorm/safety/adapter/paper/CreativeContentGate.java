@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.safety.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.safety.ContentSafety;
+import com.shepherdjerred.thestorm.safety.domain.SafetyCopy;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -65,8 +66,7 @@ public final class CreativeContentGate implements Listener {
                   event.getRawSlot(),
                   context.time().instant().plusSeconds(10),
                   submission.id()));
-          player.sendMessage(
-              Component.text("Item content approved; select it again within 10 seconds."));
+          player.sendMessage(Component.text(SafetyCopy.creativeApproved()));
           return "creative-approved-retry";
         });
   }

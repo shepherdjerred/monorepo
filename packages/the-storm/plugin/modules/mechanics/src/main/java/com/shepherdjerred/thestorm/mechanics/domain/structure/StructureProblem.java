@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.domain.structure;
 
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.Names;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import java.util.List;
@@ -14,7 +15,7 @@ public sealed interface StructureProblem {
   record NotSquare() implements StructureProblem {
     @Override
     public String message() {
-      return "Turn the sign to face north, south, east or west.";
+      return MechanicsCopy.structureNotSquare();
     }
   }
 
@@ -27,11 +28,7 @@ public sealed interface StructureProblem {
   record NoBase(String where, String found) implements StructureProblem {
     @Override
     public String message() {
-      return "Put an allowed block "
-          + where
-          + " (found "
-          + Names.material(found)
-          + ", which can't be used).";
+      return MechanicsCopy.structureNoBase(where, Names.material(found));
     }
   }
 
@@ -48,7 +45,8 @@ public sealed interface StructureProblem {
 
     @Override
     public String message() {
-      return "No matching " + String.join(" or ", tags) + " sign within " + maxLength + " blocks.";
+      return MechanicsCopy.structureNoFarEnd(
+          String.join(MechanicsCopy.structureOrSeparator(), tags), maxLength);
     }
   }
 
@@ -56,7 +54,7 @@ public sealed interface StructureProblem {
   record TooShort() implements StructureProblem {
     @Override
     public String message() {
-      return "The two ends are touching; leave a gap between them.";
+      return MechanicsCopy.structureTooShort();
     }
   }
 
@@ -69,11 +67,7 @@ public sealed interface StructureProblem {
   record EndsDiffer(String expected, String found) implements StructureProblem {
     @Override
     public String message() {
-      return "Both ends must be "
-          + Names.material(expected)
-          + "; the other end is "
-          + Names.material(found)
-          + ".";
+      return MechanicsCopy.structureEndsDiffer(Names.material(expected), Names.material(found));
     }
   }
 
@@ -81,7 +75,7 @@ public sealed interface StructureProblem {
   record WidthsDiffer() implements StructureProblem {
     @Override
     public String message() {
-      return "Both ends must be the same width.";
+      return MechanicsCopy.structureWidthsDiffer();
     }
   }
 
@@ -89,7 +83,7 @@ public sealed interface StructureProblem {
   record NoGate(int radius) implements StructureProblem {
     @Override
     public String message() {
-      return "No gate within " + radius + " blocks of this sign.";
+      return MechanicsCopy.structureNoGate(radius);
     }
   }
 
@@ -102,11 +96,7 @@ public sealed interface StructureProblem {
   record Obstructed(Pos pos, String material) implements StructureProblem {
     @Override
     public String message() {
-      return "It can't close: "
-          + Names.material(material)
-          + " is in the way at "
-          + Names.pos(pos)
-          + ".";
+      return MechanicsCopy.structureObstructed(Names.material(material), Names.pos(pos));
     }
   }
 
@@ -119,9 +109,7 @@ public sealed interface StructureProblem {
   record Supports(Pos pos) implements StructureProblem {
     @Override
     public String message() {
-      return "The block at "
-          + Names.pos(pos)
-          + " holds up something that would break off. Move it first.";
+      return MechanicsCopy.structureSupports(Names.pos(pos));
     }
   }
 
@@ -135,13 +123,8 @@ public sealed interface StructureProblem {
   record NotEnoughBlocks(String material, long needed, long held) implements StructureProblem {
     @Override
     public String message() {
-      return "It needs "
-          + Names.count(needed, material)
-          + " to close but holds "
-          + held
-          + ". Right-click the sign with "
-          + Names.material(material)
-          + " to add more.";
+      return MechanicsCopy.structureNotEnoughBlocks(
+          Names.count(needed, material), held, Names.material(material));
     }
   }
 
@@ -154,11 +137,8 @@ public sealed interface StructureProblem {
   record WrongStock(Stock stock, String material) implements StructureProblem {
     @Override
     public String message() {
-      return "The sign holds "
-          + Names.count(stock.count(), stock.material().orElseThrow())
-          + ", not "
-          + Names.material(material)
-          + ". Break the sign to get them back.";
+      return MechanicsCopy.structureWrongStock(
+          Names.count(stock.count(), stock.material().orElseThrow()), Names.material(material));
     }
   }
 
@@ -166,11 +146,8 @@ public sealed interface StructureProblem {
   record WrongMaterial(String material, String offered) implements StructureProblem {
     @Override
     public String message() {
-      return "It is built from "
-          + Names.material(material)
-          + ", not "
-          + Names.material(offered)
-          + ".";
+      return MechanicsCopy.structureWrongMaterial(
+          Names.material(material), Names.material(offered));
     }
   }
 
@@ -178,7 +155,7 @@ public sealed interface StructureProblem {
   record StockFull() implements StructureProblem {
     @Override
     public String message() {
-      return "The sign can't hold that many blocks.";
+      return MechanicsCopy.structureStockFull();
     }
   }
 
@@ -186,9 +163,8 @@ public sealed interface StructureProblem {
   record HoldsStock(Stock stock) implements StructureProblem {
     @Override
     public String message() {
-      return "This sign holds "
-          + Names.count(stock.count(), stock.material().orElseThrow())
-          + ". Break it to get them back before rewriting it.";
+      return MechanicsCopy.structureHoldsStock(
+          Names.count(stock.count(), stock.material().orElseThrow()));
     }
   }
 
@@ -196,8 +172,7 @@ public sealed interface StructureProblem {
   record NotBound() implements StructureProblem {
     @Override
     public String message() {
-      return "This sign isn't set up yet. Sneak and right-click it with an empty hand, then press"
-          + " Done to set it up.";
+      return MechanicsCopy.structureNotBound();
     }
   }
 
@@ -205,7 +180,7 @@ public sealed interface StructureProblem {
   record NotLinked(String tags) implements StructureProblem {
     @Override
     public String message() {
-      return "This end isn't linked yet. Write a " + tags + " sign at the other end.";
+      return MechanicsCopy.structureNotLinked(tags);
     }
   }
 
@@ -213,9 +188,7 @@ public sealed interface StructureProblem {
   record PartnerMissing(Pos partner) implements StructureProblem {
     @Override
     public String message() {
-      return "The sign at the other end ("
-          + Names.pos(partner)
-          + ") is missing or was rewritten. Rewrite this sign to link the ends again.";
+      return MechanicsCopy.structurePartnerMissing(Names.pos(partner));
     }
   }
 
@@ -223,9 +196,7 @@ public sealed interface StructureProblem {
   record FarNotSetUp(Pos far) implements StructureProblem {
     @Override
     public String message() {
-      return "The sign at the other end ("
-          + Names.pos(far)
-          + ") isn't set up. Sneak and right-click it, press Done, then write this sign again.";
+      return MechanicsCopy.structureFarNotSetUp(Names.pos(far));
     }
   }
 
@@ -233,7 +204,7 @@ public sealed interface StructureProblem {
   record FarTaken(Pos far) implements StructureProblem {
     @Override
     public String message() {
-      return "The sign at the other end (" + Names.pos(far) + ") already belongs to another one.";
+      return MechanicsCopy.structureFarTaken(Names.pos(far));
     }
   }
 
@@ -241,7 +212,7 @@ public sealed interface StructureProblem {
   record Changed(String what) implements StructureProblem {
     @Override
     public String message() {
-      return "It has changed since it was built (" + what + "). Rewrite its sign to rebuild it.";
+      return MechanicsCopy.structureChanged(what);
     }
   }
 }

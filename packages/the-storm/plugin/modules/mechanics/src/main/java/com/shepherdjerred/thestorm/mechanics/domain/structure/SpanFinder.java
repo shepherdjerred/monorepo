@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.mechanics.domain.structure;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.config.SpanConfig;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.BlockGrid;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Direction;
@@ -53,7 +54,7 @@ public final class SpanFinder {
     var found = grid.cellAt(below).material();
     return allowed.contains(found)
         ? Result.ok(below)
-        : Result.err(new StructureProblem.NoBase("directly above or below the sign", found));
+        : Result.err(new StructureProblem.NoBase(MechanicsCopy.structureBaseAboveOrBelow(), found));
   }
 
   /**
@@ -68,7 +69,10 @@ public final class SpanFinder {
         ? Result.ok(base)
         : Result.err(
             new StructureProblem.NoBase(
-                up == Direction.UP ? "directly above the sign" : "directly below the sign", found));
+                up == Direction.UP
+                    ? MechanicsCopy.structureBaseAbove()
+                    : MechanicsCopy.structureBaseBelow(),
+                found));
   }
 
   /** The bridge a {@code [Bridge]} sign at {@code sign} controls. */

@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.PlayerLeaderboard;
@@ -54,24 +55,22 @@ public final class DiscordReadCommands {
 
   public void map(Optional<String> player, Optional<String> town, Consumer<String> reply) {
     if (player.isPresent() && town.isPresent()) {
-      reply.accept("Choose either a player or a town.");
+      reply.accept(DiscordCopy.replyMapBothSpecified());
     } else if (player.isPresent()) {
       var _ =
           profile(player.orElseThrow())
               .whenComplete((found, failure) -> {
                 if (failure != null) {
                   logger.error("Could not read the Discord player profile", failure);
-                  reply.accept("Could not read player profiles right now.");
+                  reply.accept(DiscordCopy.replyMapProfileError());
                 } else {
                   reply.accept(
                       found
                           .map(known ->
-                              "[Find "
-                                  + DiscordRelay.escape(known.lastName())
-                                  + " on LiveMap]("
-                                  + PublicLinks.playerOnMap(known.lastName())
-                                  + ")")
-                          .orElse("That player hasn't joined The Storm."));
+                              DiscordCopy.replyMapPlayerLink(
+                                  DiscordRelay.escape(known.lastName()),
+                                  PublicLinks.playerOnMap(known.lastName())))
+                          .orElseGet(DiscordCopy::replyMapPlayerNotFound));
                 }
               });
     } else if (town.isPresent()) {
@@ -79,10 +78,10 @@ public final class DiscordReadCommands {
           reply.accept(
               towns
                   .mapPoint(town.orElseThrow().strip())
-                  .map(point -> "[Open town on LiveMap](" + PublicLinks.mapAt(point) + ")")
-                  .orElse("That town has no public boundary on LiveMap.")));
+                  .map(point -> DiscordCopy.replyMapTownLink(PublicLinks.mapAt(point)))
+                  .orElseGet(DiscordCopy::replyMapTownNotFound)));
     } else {
-      reply.accept("[Open The Storm's LiveMap](" + PublicLinks.MAP + ")");
+      reply.accept(DiscordCopy.replyMapDefaultLink(PublicLinks.MAP));
     }
   }
 
@@ -101,7 +100,7 @@ public final class DiscordReadCommands {
                 reply.accept(relay.stopMessage());
               } else if (failure != null) {
                 logger.error("Could not load Discord /baltop", failure);
-                reply.accept("Could not read crystal standings right now.");
+                reply.accept(DiscordCopy.replyBaltopError());
               } else {
                 reply.accept(DiscordCommandReplies.baltop(ranked, formatter));
               }
@@ -119,7 +118,7 @@ public final class DiscordReadCommands {
                     towns
                         .info(requested)
                         .map(DiscordCommandReplies::town)
-                        .orElse("That town or historic site is not in the public directory."))
+                        .orElseGet(DiscordCopy::replyTownNotFound))
                 .orElseGet(() ->
                     DiscordCommandReplies.towns(towns.page(page, PAGE_SIZE), page, PAGE_SIZE)));
       }

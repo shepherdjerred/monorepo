@@ -4,7 +4,9 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.EnumSet;
@@ -12,7 +14,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 
 /**
@@ -46,7 +47,7 @@ public final class ToggleCommands {
 
   private LiteralCommandNode<CommandSourceStack> node(Channel channel) {
     var label = label(channel);
-    return Commands.literal("toggle-" + label.toLowerCase(Locale.ROOT))
+    return Commands.literal("toggle-" + channel.name().toLowerCase(Locale.ROOT))
         .requires(source -> source.getSender() instanceof Player)
         .executes(context -> {
           if (context.getSource().getSender() instanceof Player player) {
@@ -61,9 +62,9 @@ public final class ToggleCommands {
   /** The announcement label for {@code channel}, such as {@code Tips}. */
   public static String label(Channel channel) {
     return switch (channel) {
-      case TIPS -> "Tips";
-      case ADS -> "Ads";
-      case GAMES -> "Games";
+      case TIPS -> MessagesCopy.labelTips();
+      case ADS -> MessagesCopy.labelAds();
+      case GAMES -> MessagesCopy.labelGames();
     };
   }
 
@@ -71,15 +72,13 @@ public final class ToggleCommands {
   private static String subject(Channel channel) {
     return switch (channel) {
       case TIPS, ADS -> label(channel);
-      case GAMES -> "Game announcements";
+      case GAMES -> MessagesCopy.toggleSubjectGames();
     };
   }
 
   private static Component state(String subject, boolean on) {
-    return Component.text(subject + " are now ")
-        .append(
-            on
-                ? Component.text("on", NamedTextColor.GREEN)
-                : Component.text("off", NamedTextColor.RED));
+    return MiniCopy.render(
+        on ? MessagesCopy.richToggleOn() : MessagesCopy.richToggleOff(),
+        MiniCopy.text("label", subject));
   }
 }

@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.creative.adapter.paper;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.PlotGrid;
 import com.shepherdjerred.thestorm.creative.domain.PlotId;
 import com.shepherdjerred.thestorm.creative.domain.PlotSurface;
@@ -24,7 +25,7 @@ import org.bukkit.entity.Player;
  */
 final class CreativeMaintenanceCommands {
 
-  private static final String LABEL = "Creative";
+  private static final String LABEL = CreativeCopy.label();
 
   @FunctionalInterface
   interface Save {
@@ -61,7 +62,7 @@ final class CreativeMaintenanceCommands {
   int clearHint(CommandContext<CommandSourceStack> context) {
     var row = owned(context);
     if (row.isPresent()) {
-      error(row.orElseThrow().player(), "Run /creative clear confirm to restore this plot.");
+      error(row.orElseThrow().player(), CreativeCopy.maintenanceClearHint());
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -75,7 +76,7 @@ final class CreativeMaintenanceCommands {
     var claim = owned.claim();
     PlotRestore.write(
         hooks.world(), hooks.grid(), hooks.grid().bounds(claim.id()), claim.surface());
-    success(owned.player(), "Cleared " + claim.id().text() + ".");
+    success(owned.player(), CreativeCopy.maintenanceCleared(claim.id().text()));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -87,10 +88,10 @@ final class CreativeMaintenanceCommands {
     var owned = row.orElseThrow();
     var claim = owned.claim();
     if (alreadyDefault(claim)) {
-      error(owned.player(), claim.id().text() + " is already using the defaults.");
+      error(owned.player(), CreativeCopy.maintenanceAlreadyDefault(claim.id().text()));
       return Command.SINGLE_SUCCESS;
     }
-    var message = "Reset " + claim.id().text() + ".";
+    var message = CreativeCopy.maintenanceReset(claim.id().text());
     if (!hooks.linked().test(claim.id())) {
       hooks
           .save()
@@ -133,19 +134,21 @@ final class CreativeMaintenanceCommands {
     var owned = row.orElseThrow();
     var claim = owned.claim();
     if (!claim.countsTowardCap()) {
-      error(owned.player(), "Only a plot you claimed yourself can be unclaimed.");
+      error(owned.player(), CreativeCopy.maintenanceUnclaimSelfOnly());
       return Command.SINGLE_SUCCESS;
     }
     if (hooks.linked().test(claim.id())) {
-      error(owned.player(), "Unlink this plot before unclaiming it.");
+      error(owned.player(), CreativeCopy.maintenanceUnlinkBeforeUnclaim());
       return Command.SINGLE_SUCCESS;
     }
     if (!PlotRestore.matchesTemplate(
         hooks.world(), hooks.grid(), hooks.grid().bounds(claim.id()))) {
-      error(owned.player(), "This plot does not match the template.");
+      error(owned.player(), CreativeCopy.errorTemplateMismatch());
       return Command.SINGLE_SUCCESS;
     }
-    hooks.remove().remove(owned.player(), claim.id(), "Unclaimed " + claim.id().text() + ".");
+    hooks
+        .remove()
+        .remove(owned.player(), claim.id(), CreativeCopy.maintenanceUnclaimed(claim.id().text()));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -156,7 +159,7 @@ final class CreativeMaintenanceCommands {
     }
     var claim = hooks.owned().apply(player);
     if (claim.isEmpty()) {
-      error(player, "You do not own the plot you are standing on.");
+      error(player, CreativeCopy.errorNotOwner());
       return Optional.empty();
     }
     return Optional.of(new Standing(player, claim.orElseThrow()));

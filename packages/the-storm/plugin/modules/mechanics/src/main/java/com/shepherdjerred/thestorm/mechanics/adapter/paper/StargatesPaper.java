@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.mechanics.adapter.db.JooqStargateStore;
 import com.shepherdjerred.thestorm.mechanics.adapter.remote.FlagsStargatesGate;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateConfig;
 import com.shepherdjerred.thestorm.towns.app.TownMembership;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
@@ -143,7 +144,7 @@ public final class StargatesPaper {
         LiveMapPoints.start(
             context,
             "thestorm-stargates",
-            "Stargates",
+            MechanicsCopy.stargateMapLabel(),
             () -> publicPoints(context, book, enabled.get()));
     return new StargatesPaper(portals, serverHub, rollout, enabled, liveMap);
   }

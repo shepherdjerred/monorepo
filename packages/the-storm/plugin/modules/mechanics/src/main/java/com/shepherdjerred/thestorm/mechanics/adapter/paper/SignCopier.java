@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.sign.Feature;
 import java.util.HashMap;
 import java.util.List;
@@ -47,7 +48,7 @@ final class SignCopier implements Listener {
     var side = sign.getSide(sign.getInteractableSideFor(player));
     clipboards.put(player.getUniqueId(), List.copyOf(side.lines()));
     kit.actions().emit(player.getUniqueId(), "sign_copy");
-    Replies.success(player, Feature.SIGN_COPIER, "Copied. Right-click a sign to paste.");
+    Replies.success(player, Feature.SIGN_COPIER, MechanicsCopy.signCopierCopied());
     return true;
   }
 
@@ -58,14 +59,14 @@ final class SignCopier implements Listener {
     }
     var lines = clipboards.get(player.getUniqueId());
     if (lines == null) {
-      Replies.error(player, Feature.SIGN_COPIER, "Punch a sign with the tool to copy it first.");
+      Replies.error(player, Feature.SIGN_COPIER, MechanicsCopy.signCopierCopyFirst());
       return true;
     }
     if (!(block.getState() instanceof Sign sign)) {
       return false;
     }
     if (sign.isWaxed()) {
-      Replies.error(player, Feature.SIGN_COPIER, "That sign is waxed.");
+      Replies.error(player, Feature.SIGN_COPIER, MechanicsCopy.signCopierWaxed());
       return true;
     }
     var grid = new PaperGrid(block.getWorld());
@@ -89,7 +90,7 @@ final class SignCopier implements Listener {
         target.line(line, pasted.get(line));
       }
       written.update();
-      Replies.success(player, Feature.SIGN_COPIER, "Pasted.");
+      Replies.success(player, Feature.SIGN_COPIER, MechanicsCopy.signCopierPasted());
     }
     return true;
   }

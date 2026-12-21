@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.status.GameDiscovery;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
 import java.util.UUID;
@@ -83,7 +84,8 @@ public final class GamesMenu implements Listener {
     var games = discovery.games();
     int page = Math.min(requestedPage, Math.max(0, (games.size() - 1) / PAGE_SIZE));
     var view = new View(player.getUniqueId(), games, page);
-    var inventory = plugin.getServer().createInventory(view, 54, Component.text("Games"));
+    var inventory =
+        plugin.getServer().createInventory(view, 54, Component.text(MessagesCopy.gamesMenuTitle()));
     view.inventory = inventory;
     int start = page * PAGE_SIZE;
     for (int index = start; index < Math.min(start + PAGE_SIZE, games.size()); index++) {
@@ -91,20 +93,25 @@ public final class GamesMenu implements Listener {
       var icon = ItemStack.of(Material.IRON_SWORD);
       icon.editMeta(meta -> {
         meta.displayName(Component.text(game.name()));
-        meta.lore(List.of(Component.text(game.status()), Component.text("Click to join")));
+        meta.lore(
+            List.of(
+                Component.text(game.status()),
+                Component.text(MessagesCopy.gamesMenuClickToJoin())));
       });
       inventory.setItem(index - start, icon);
     }
     if (games.isEmpty()) {
       var empty = ItemStack.of(Material.BARRIER);
-      empty.editMeta(meta -> meta.displayName(Component.text("No games are available")));
+      empty.editMeta(meta -> meta.displayName(Component.text(MessagesCopy.gamesMenuEmpty())));
       inventory.setItem(22, empty);
     }
-    if (page > 0) inventory.setItem(45, button("Previous page"));
-    if (start + PAGE_SIZE < games.size()) inventory.setItem(53, button("Next page"));
+    if (page > 0) inventory.setItem(45, button(MessagesCopy.gamesMenuPreviousPage()));
+    if (start + PAGE_SIZE < games.size())
+      inventory.setItem(53, button(MessagesCopy.gamesMenuNextPage()));
     if (!openInventory.test(player, inventory)) {
       player.sendMessage(
-          HouseStyle.error("Games", Component.text("The games menu is unavailable here.")));
+          HouseStyle.error(
+              MessagesCopy.labelGames(), Component.text(MessagesCopy.gamesMenuUnavailable())));
     }
   }
 

@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.essentials.app.AfkStatus;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerClock;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerTimeStore;
+import com.shepherdjerred.thestorm.mobs.domain.MobsCopy;
 import com.shepherdjerred.thestorm.mobs.domain.config.BeginnerLuck;
 import com.shepherdjerred.thestorm.mobs.domain.config.BeginnerLuck.Milestone;
 import java.time.Duration;
@@ -221,10 +222,7 @@ final class BeginnerProtection implements BeginnerStatus {
   private void welcome(Player player) {
     var id = player.getUniqueId();
     if (clock.millis(id) >= WELCOME_WITHIN_MILLIS || !welcomed.add(id)) return;
-    player.sendMessage(
-        "Beginner's luck is on: wilderness mobs are much gentler for your first "
-            + rules.normalAfter().toHours()
-            + " active hours. /beginnersluck shows your progress.");
+    player.sendMessage(MobsCopy.beginnerWelcome(rules.normalAfter().toHours()));
   }
 
   private void advanced(UUID id, long millis) {
@@ -247,17 +245,10 @@ final class BeginnerProtection implements BeginnerStatus {
   String announcement(Milestone phase) {
     return switch (phase) {
       case CALM -> throw new IllegalArgumentException("the calm phase is never reached later");
-      case EASING ->
-          "Beginner's luck: difficulty now rises gradually until "
-              + rules.normalAfter().toHours()
-              + " active hours. /beginnersluck shows your progress.";
-      case TWO_HOURS_LEFT ->
-          "About 2 active hours of beginner's luck left — mobs are nearly back to normal.";
-      case HALF_HOUR_LEFT ->
-          "Beginner's luck ends in about 30 active minutes, and survival NPCs will be able to"
-              + " fight you.";
-      case ENDED ->
-          "Your beginner's luck has ended. Wilderness combat is now at normal difficulty.";
+      case EASING -> MobsCopy.beginnerRamping(rules.normalAfter().toHours());
+      case TWO_HOURS_LEFT -> MobsCopy.beginnerTwoHoursLeft();
+      case HALF_HOUR_LEFT -> MobsCopy.beginnerHalfHourLeft();
+      case ENDED -> MobsCopy.beginnerEnded();
     };
   }
 }
