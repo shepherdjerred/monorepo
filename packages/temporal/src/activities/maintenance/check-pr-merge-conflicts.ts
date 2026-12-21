@@ -281,6 +281,30 @@ function emptyResult(
 
 const STACK_REGISTRATION_RETRY_DELAYS_MS = [1500, 2500] as const;
 
+async function retryStackRegistration(
+  input: Extract<CheckPrMergeConflictsInput, { kind: "single-pr" }>,
+  getPr: NonNullable<ConflictCheckClient["getPr"]>,
+  sleep: (ms: number) => Promise<void>,
+): Promise<PrToCheck | null> {
+  for (const delayMs of STACK_REGISTRATION_RETRY_DELAYS_MS) {
+    await sleep(delayMs);
+    const live = await getPr({
+      owner: input.owner,
+      repo: input.repo,
+      prNumber: input.prNumber,
+    });
+    if (pullRequestTarget(live) === "main") {
+      return {
+        number: input.prNumber,
+        headSha: input.headSha,
+        headRef: live.head.ref,
+        baseRef: "main",
+      };
+    }
+  }
+  return null;
+}
+
 async function enumeratePrs(
   input: CheckPrMergeConflictsInput,
   client: ConflictCheckClient,
@@ -305,27 +329,13 @@ async function enumeratePrs(
   if (input.baseRef !== "main") {
     // git-spice pushes branch refs 1-2s before GitHub registers pull.stack
     // (AI-2013). Re-read the PR briefly before skipping a non-main base.
-    if (client.getPr !== undefined) {
-      for (const delayMs of STACK_REGISTRATION_RETRY_DELAYS_MS) {
-        await sleep(delayMs);
-        const live = await client.getPr({
-          owner: input.owner,
-          repo: input.repo,
-          prNumber: input.prNumber,
-        });
-        if (pullRequestTarget(live) === "main") {
-          return [
-            {
-              number: input.prNumber,
-              headSha: input.headSha,
-              headRef: live.head.ref,
-              baseRef: "main",
-            },
-          ];
-        }
-      }
-    }
-    return { skipped: true, reason: "base-not-main" };
+    const registered =
+      client.getPr === undefined
+        ? null
+        : await retryStackRegistration(input, client.getPr, sleep);
+    return registered === null
+      ? { skipped: true, reason: "base-not-main" }
+      : [registered];
   }
   return [
     {

@@ -234,6 +234,33 @@ function applyCiFailed(
   };
 }
 
+function applyPendingOrVerified(
+  status: MergeTrainStatus,
+  kind: MergeTrainWorkKind,
+  outcome: Extract<MergeTrainOutcome, { kind: "pending" | "verified" }>,
+): MergeTrainStatus {
+  if (outcome.kind === "pending") {
+    return kind === "land"
+      ? { ...status, state: "ready", reason: outcome.reason }
+      : {
+          ...status,
+          reason: outcome.reason,
+          ...(outcome.pipelineUrl === undefined
+            ? {}
+            : { pipelineUrl: outcome.pipelineUrl }),
+        };
+  }
+  return {
+    ...status,
+    state: "ready",
+    reason: "Combined train verification passed; awaiting main green to land",
+    ...(outcome.pipelineUrl === undefined
+      ? {}
+      : { pipelineUrl: outcome.pipelineUrl }),
+    ...(outcome.ci === undefined ? {} : { ci: outcome.ci }),
+  };
+}
+
 export function applyTrainOutcome(
   status: MergeTrainStatus,
   kind: MergeTrainWorkKind,
@@ -246,26 +273,8 @@ export function applyTrainOutcome(
     case "all-evicted":
       return applyAllEvicted(status, outcome);
     case "pending":
-      return kind === "land"
-        ? { ...status, state: "ready", reason: outcome.reason }
-        : {
-            ...status,
-            reason: outcome.reason,
-            ...(outcome.pipelineUrl === undefined
-              ? {}
-              : { pipelineUrl: outcome.pipelineUrl }),
-          };
     case "verified":
-      return {
-        ...status,
-        state: "ready",
-        reason:
-          "Combined train verification passed; awaiting main green to land",
-        ...(outcome.pipelineUrl === undefined
-          ? {}
-          : { pipelineUrl: outcome.pipelineUrl }),
-        ...(outcome.ci === undefined ? {} : { ci: outcome.ci }),
-      };
+      return applyPendingOrVerified(status, kind, outcome);
     case "ci-failed":
       return applyCiFailed(status, outcome);
     case "stale-base":

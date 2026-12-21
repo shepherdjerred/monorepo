@@ -3,15 +3,14 @@ import type {
   MergeMember,
   MergeStatus,
 } from "@shepherdjerred/ops-model/merge.ts";
-import { REPOSITORY } from "#lib/ci/github.ts";
 import { spawnCapture } from "#lib/spawn-capture.ts";
+import { membershipReader, type GitHubRead } from "./merge-stack.ts";
 import {
-  LandingPullSchema,
-  membershipReader,
-  pullPath,
-  resolveMembers,
-  type GitHubRead,
-} from "./merge-stack.ts";
+  observeRefreshPulls as observe,
+  remoteMain,
+  sameBranches,
+  type RefreshPull as Pull,
+} from "./merge-refresh-observe.ts";
 import {
   gitExecutable,
   readSpiceBranches,
@@ -19,14 +18,6 @@ import {
 } from "./spice-state.ts";
 import { runGitSpice } from "./run.ts";
 
-const Pull = LandingPullSchema.extend({
-  state: z.literal("open"),
-  merged: z.literal(false),
-  draft: z.literal(false),
-  auto_merge: z.null(),
-  node_id: z.string().min(1),
-});
-type Pull = z.infer<typeof Pull>;
 const sha = z.string().regex(/^[a-f0-9]{40}$/u);
 const safeOrigin =
   /^(?:git@github\.com:|ssh:\/\/git@github\.com\/|https:\/\/github\.com\/)shepherdjerred\/monorepo(?:\.git)?$/u;
@@ -35,7 +26,6 @@ const repo = z.object({
   remote: z.literal("origin"),
   remotes: z.never().optional(),
 });
-const children = z.array(z.object({ number: z.int().positive() }));
 
 type RefreshIO = {
   read: GitHubRead;
@@ -44,91 +34,6 @@ type RefreshIO = {
   spice: (args: string[]) => Promise<number>;
   checkAttempt: () => Promise<void>;
 };
-
-async function verifyChildren(pulls: Pull[], read: GitHubRead) {
-  for (const [index, pull] of pulls.entries()) {
-    const next = pulls[index + 1];
-    const url = `/repos/${REPOSITORY}/pulls?state=open&base=${encodeURIComponent(pull.head.ref)}&per_page=2`;
-    const active = children.parse(await read(url));
-    if (
-      active.length !== (next === undefined ? 0 : 1) ||
-      active[0]?.number !== next?.number
-    )
-      throw new Error(
-        "Additional or changed GitHub dependents. Review them manually.",
-      );
-  }
-}
-
-function sameBranches(original: Pull[], current: Pull[]) {
-  if (
-    current.some(
-      (pull, i) =>
-        pull.head.ref !== original[i]?.head.ref ||
-        pull.node_id !== original[i].node_id ||
-        pull.stack?.number !== original[i].stack?.number ||
-        pull.base.ref !== original[i].base.ref,
-    )
-  )
-    throw new Error(
-      "Main or pull request branches changed during refresh. Inspect the stack.",
-    );
-}
-
-function verifyPublishedMembers(pulls: Pull[], members: MergeMember[]) {
-  for (const [index, pull] of pulls.entries()) {
-    const prior = pulls[index - 1];
-    const expected = members[index];
-    if (
-      pull.number !== expected?.pr ||
-      pull.head.sha !== expected.headSha ||
-      pull.base.ref !== (prior?.head.ref ?? "main") ||
-      (prior !== undefined && pull.base.sha !== prior.head.sha) ||
-      !/^\w[\w./-]*$/u.test(pull.head.ref) ||
-      pull.head.ref === "main"
-    )
-      throw new Error(
-        "PR identity, branch, parent or head changed. Review the published stack.",
-      );
-  }
-}
-
-async function observe(members: MergeMember[], read: GitHubRead) {
-  const top = members.at(-1);
-  if (top === undefined) throw new Error("Missing top PR");
-  const pulls = await Promise.all(
-    members.map(async (m) => Pull.parse(await read(pullPath(m.pr)))),
-  );
-  verifyPublishedMembers(pulls, members);
-  if (members.length > 1) {
-    const native = await resolveMembers(top.pr, true, read);
-    if (
-      native.length !== members.length ||
-      native.some(
-        (m, i) => m.pr !== members[i]?.pr || m.headSha !== members[i].headSha,
-      )
-    )
-      throw new Error(
-        "Registered stack changed. Review the complete stack before retrying.",
-      );
-  } else if (pulls[0]?.stack != null) {
-    throw new Error("A single PR cannot refresh part of a registered stack.");
-  }
-  await verifyChildren(pulls, read);
-  return pulls;
-}
-
-async function remoteMain(git: RefreshIO["git"]) {
-  const rows = await git("ls-remote", "--refs", "origin", "refs/heads/main");
-  const entry = rows
-    .split("\n")
-    .find((line) => line.endsWith("\trefs/heads/main"));
-  const hash = entry?.split("\t")[0];
-  const parsed = sha.safeParse(hash);
-  if (!parsed.success)
-    throw new Error("Remote branch moved. Inspect origin before retrying.");
-  return parsed.data;
-}
 
 async function workspace(pulls: Pull[], expectedMain: string, io: RefreshIO) {
   const { git } = io;
@@ -321,32 +226,33 @@ export async function refreshDownstack(
     throw new Error(
       "Restack stopped. Inspect git status and resolve conflicts manually before submitting.",
     );
+  const verifyState = async (
+    members: MergeMember[],
+    expected?: MergeMember[],
+  ) => {
+    const current = await observe(members, io.read);
+    sameBranches(original, current);
+    if ((await workspace(current, main, io)) !== main)
+      throw new Error("Main moved during restack. Inspect the local result.");
+    await verifySpice(current, io);
+    await verifyRefs(current, main, io.git, expected);
+  };
   const next = await restacked(original, trees, main, io.git);
-  const observed = await observe(item.members, io.read);
-  sameBranches(original, observed);
-  if ((await workspace(observed, main, io)) !== main)
-    throw new Error("Main moved during restack. Inspect the local result.");
-  await verifySpice(observed, io);
-  await verifyRefs(observed, main, io.git, next);
+  await verifyState(item.members, next);
   await io.checkAttempt();
-  if (
-    (await io.spice([
-      "downstack",
-      "submit",
-      ...flags,
-      "--update-only",
-      "--no-web",
-      "--nav-comment=false",
-    ])) !== 0
-  )
+  const submitArgs = [
+    "downstack",
+    "submit",
+    ...flags,
+    "--update-only",
+    "--no-web",
+    "--nav-comment=false",
+  ];
+  if ((await io.spice(submitArgs)) !== 0)
     throw new Error(
       "Submission interrupted. Inspect every remote head before retrying.",
     );
-  const published = await observe(next, io.read);
-  sameBranches(original, published);
-  await workspace(published, main, io);
-  await verifySpice(published, io);
-  await verifyRefs(published, main, io.git);
+  await verifyState(next);
   return next;
 }
 
@@ -360,17 +266,18 @@ export async function refreshMembers(
     ...Bun.env,
     GIT_TERMINAL_PROMPT: "0",
   };
+  const disabled = [
+    "rebase.updateRefs",
+    "rerere.enabled",
+    "push.followTags",
+    "remote.origin.mirror",
+  ];
   let count = z.coerce
     .number()
     .int()
     .nonnegative()
     .parse(env["GIT_CONFIG_COUNT"] ?? 0);
-  for (const name of [
-    "rebase.updateRefs",
-    "rerere.enabled",
-    "push.followTags",
-    "remote.origin.mirror",
-  ]) {
+  for (const name of disabled) {
     env["GIT_CONFIG_KEY_" + String(count)] = name;
     env["GIT_CONFIG_VALUE_" + String(count)] = "false";
     count++;
