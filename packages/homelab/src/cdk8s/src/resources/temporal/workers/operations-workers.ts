@@ -191,7 +191,7 @@ export function createTemporalOperationsWorkers(
       ...s3Env(props.secret),
       ...githubEnv(props.secret),
       ...props.homelabAuditEnvironment,
-      ...opsSnapshotEnv(props.secret, props.analyticsAuthSecret),
+      ...opsSnapshotEnv(chart, props.secret, props.analyticsAuthSecret),
       STORM_DISCORD_BOT_TOKEN: EnvValue.fromSecretValue({
         secret: props.stormDiscordSecret,
         key: "DISCORD_BOT_TOKEN",

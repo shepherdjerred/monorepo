@@ -230,3 +230,48 @@ describe("Temporal ops snapshot collector", () => {
     });
   });
 });
+
+describe("Temporal Pinterest Ads Analytics sync", () => {
+  const PINTEREST_KEYS = [
+    "PINTEREST_CLIENT_ID",
+    "PINTEREST_CLIENT_SECRET",
+    "PINTEREST_REFRESH_TOKEN",
+  ] as const;
+
+  test("mounts pinterest-ads-api onto only temporal-infra-worker", () => {
+    const synthesized = resources();
+    const item = synthesized.find(
+      (resource) =>
+        resource.kind === "OnePasswordItem" &&
+        JSON.stringify(resource.spec).includes("pinterest-ads-api"),
+    );
+    if (item === undefined) {
+      throw new Error("Missing Temporal Pinterest Ads 1Password item");
+    }
+    expect(item.metadata.name).toBe("temporal-pinterest-ads");
+
+    const infraEnv = workerEnv(synthesized, "temporal-temporal-infra-worker");
+    for (const key of PINTEREST_KEYS) {
+      expect(infraEnv).toContainEqual({
+        name: key,
+        valueFrom: {
+          secretKeyRef: {
+            key,
+            name: "temporal-pinterest-ads",
+          },
+        },
+      });
+    }
+
+    for (const name of [
+      "temporal-temporal-repo-worker",
+      "temporal-temporal-scout-worker",
+      "temporal-temporal-billing-worker",
+    ]) {
+      const names = workerEnv(synthesized, name).map((entry) => entry.name);
+      for (const key of PINTEREST_KEYS) {
+        expect(names).not.toContain(key);
+      }
+    }
+  });
+});
