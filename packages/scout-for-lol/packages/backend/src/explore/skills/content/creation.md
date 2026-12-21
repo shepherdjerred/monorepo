@@ -61,6 +61,7 @@ NEVER say that a report, tracked player or competition exists, was created, was 
 
 You CAN move existing tracked-player feeds between channels and update their queue filters (such as excluding ARAM or restricting to Ranked Solo/Flex) from here using `prepare_subscription_update`.
 Call `get_server_setup` first to inspect current tracked player aliases, channels, and queue filters, and `list_creation_targets` / `list_guild_channels` to get the destination channel ID.
+
 - To move feeds: pass `toChannelId` with either `fromChannelId` (moves every feed in that channel), `aliases` (specific player names), or `aliases: "all"`.
 - To update queue filters: pass `excludeAram: true` to stop ARAM posts, `queues: ['solo', 'flex']` for an explicit allow-list, or `queues: null` / `excludeAram: false` to clear filters and notify on all queues.
 - Both can be combined in one update. After preparing, say NOTHING HAS BEEN CHANGED YET and that the card expires in ten minutes.
