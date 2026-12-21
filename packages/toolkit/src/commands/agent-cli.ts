@@ -333,6 +333,10 @@ async function runDaemonAction(options: {
   });
 }
 
+function printDaemonOutput(json: boolean, payload: unknown, text: string) {
+  console.log(json ? JSON.stringify(payload) : text);
+}
+
 export async function handleDaemonSubcommand(args: string[]): Promise<void> {
   const { values, positionals } = parseArgs({
     args,
@@ -355,49 +359,40 @@ export async function handleDaemonSubcommand(args: string[]): Promise<void> {
   const spec = agentDaemonLaunchAgent(paths, intervalSec);
 
   switch (sub) {
-    case "install": {
+    case "install":
       assertDarwin("agent daemon install");
       await installLaunchAgentJob(spec);
-      const out = {
-        installed: true,
-        label: spec.label,
-        plistPath: spec.plistPath,
-        intervalSec,
-      };
-      console.log(
-        values.json
-          ? JSON.stringify(out)
-          : `Installed ${spec.label} LaunchAgent at ${spec.plistPath} (interval ${String(intervalSec)}s)`,
+      printDaemonOutput(
+        values.json,
+        {
+          installed: true,
+          label: spec.label,
+          plistPath: spec.plistPath,
+          intervalSec,
+        },
+        `Installed ${spec.label} LaunchAgent at ${spec.plistPath} (interval ${String(intervalSec)}s)`,
       );
       return;
-    }
-    case "uninstall": {
+    case "uninstall":
       assertDarwin("agent daemon uninstall");
       await uninstallLaunchAgentJob(spec);
-      const out = {
-        uninstalled: true,
-        label: spec.label,
-        plistPath: spec.plistPath,
-      };
-      console.log(
-        values.json
-          ? JSON.stringify(out)
-          : `Removed ${spec.label} LaunchAgent (${spec.plistPath})`,
+      printDaemonOutput(
+        values.json,
+        { uninstalled: true, label: spec.label, plistPath: spec.plistPath },
+        `Removed ${spec.label} LaunchAgent (${spec.plistPath})`,
       );
       return;
-    }
     case "status": {
       const status = await launchAgentJobStatus(spec);
-      const out = {
-        label: spec.label,
-        plistPath: spec.plistPath,
-        logsDir: spec.logsDir,
-        ...status,
-      };
-      console.log(
-        values.json
-          ? JSON.stringify(out)
-          : `${spec.label}: ${status.installed ? "installed" : "not installed"} (${status.loaded ? "loaded" : "not loaded"})`,
+      printDaemonOutput(
+        values.json,
+        {
+          label: spec.label,
+          plistPath: spec.plistPath,
+          logsDir: spec.logsDir,
+          ...status,
+        },
+        `${spec.label}: ${status.installed ? "installed" : "not installed"} (${status.loaded ? "loaded" : "not loaded"})`,
       );
       return;
     }

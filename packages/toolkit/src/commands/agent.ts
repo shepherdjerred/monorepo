@@ -363,23 +363,16 @@ export async function agentSend(
       "",
       message,
     ].join("\n");
-    if (target.kind === "issue") {
-      await deps.tracker.comment(target.identifier, body);
-      return {
-        delivered: false,
-        forced: false,
-        reach,
-        fallback: "comment",
-        note: `Not delivered live; preserved as a comment on ${target.identifier}.`,
-      };
-    }
-    await deps.tracker.reply(target.identifier, body);
+    await (target.kind === "issue"
+      ? deps.tracker.comment(target.identifier, body)
+      : deps.tracker.reply(target.identifier, body));
+    const fallback = target.kind === "issue" ? "comment" : "reply";
     return {
       delivered: false,
       forced: false,
       reach,
-      fallback: "reply",
-      note: `Not delivered live; preserved as a reply on ${target.identifier}.`,
+      fallback,
+      note: `Not delivered live; preserved as a ${fallback} on ${target.identifier}.`,
     };
   }
   return {
@@ -420,11 +413,7 @@ async function handleReachOrSend(
     }).catch(() => null),
   ]);
   const deps: AgentDeps = {
-    tracker: trackerPort({
-      client: context.client,
-      url: context.url,
-      actor: context.actor,
-    }),
+    tracker: trackerPort(context),
     herdr: new HerdrClient(),
     ...(agents === null ? {} : { agents }),
   };

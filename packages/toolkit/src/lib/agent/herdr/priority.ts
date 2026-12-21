@@ -10,7 +10,7 @@ export const PriorityValueSchema = z.enum(PRIORITY_VALUES);
 export type PriorityValue = z.infer<typeof PriorityValueSchema>;
 
 export const PriorityCoreIdSchema = z.string().regex(/^[\w-]{1,128}$/u);
-export const PriorityTerminalIdSchema = z.string().regex(/^t[a-z0-9]+$/u);
+export const PriorityTerminalIdSchema = z.string().regex(/^t[a-z0-9]{1,20}$/u);
 
 export const PriorityStateSchema = z.looseObject({
   coreId: PriorityCoreIdSchema,

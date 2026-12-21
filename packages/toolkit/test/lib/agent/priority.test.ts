@@ -169,6 +169,9 @@ describe("AgentPriorityClient", () => {
     await expect(
       conflict.client.get("karpathy", "not-a-terminal"),
     ).rejects.toThrow(/Invalid Herdr terminalId/u);
+    await expect(
+      conflict.client.get("karpathy", `t${"a".repeat(21)}`),
+    ).rejects.toThrow(/Invalid Herdr terminalId/u);
     await expect(conflict.client.get("bad/core", "t16w")).rejects.toThrow(
       /Invalid Herdr coreId/u,
     );

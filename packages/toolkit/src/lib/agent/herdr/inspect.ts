@@ -166,22 +166,26 @@ function mergeAgentWithLive(
   return { ...agent, model: nextModel, effort: nextEffort };
 }
 
+function resolveLocalCore(
+  hostname: string,
+  env: Readonly<Record<string, string | undefined>>,
+): string | undefined {
+  return (
+    nonEmpty(env["HERDR_CORE_ID"]) ??
+    nonEmpty(env["HC_CORE_ID"]) ??
+    nonEmpty(env["AGENT_MACHINE_ID"]) ??
+    tryMachineId(hostname)
+  );
+}
+
 async function resolveTargetKey(
   client: AgentInspectClient,
   target: string,
   hostname: string,
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<{ readonly key: string; readonly matchedVia: string }> {
-  const initial = await client.resolveTarget({ target });
-  if (initial.primaryAgent !== null) {
-    return { key: initial.primaryAgent.key, matchedVia: initial.matchedVia };
-  }
   if (LocalTerminalIdSchema.safeParse(target).success) {
-    const localCore =
-      nonEmpty(env["HERDR_CORE_ID"]) ??
-      nonEmpty(env["HC_CORE_ID"]) ??
-      nonEmpty(env["AGENT_MACHINE_ID"]) ??
-      tryMachineId(hostname);
+    const localCore = resolveLocalCore(hostname, env);
     if (localCore !== undefined) {
       const qualified = await client.resolveTarget({
         target: `${localCore}/${target}`,
@@ -193,6 +197,10 @@ async function resolveTargetKey(
         };
       }
     }
+  }
+  const initial = await client.resolveTarget({ target });
+  if (initial.primaryAgent !== null) {
+    return { key: initial.primaryAgent.key, matchedVia: initial.matchedVia };
   }
   if (AgentKeySchema.safeParse(target).success) {
     return { key: target, matchedVia: "agent_key" };

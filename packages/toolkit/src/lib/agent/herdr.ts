@@ -162,6 +162,11 @@ const TerminalNotFoundSchema = z.object({
   error: z.object({ kind: z.literal("not_found") }),
 });
 
+type TerminalExtra = {
+  readonly parent?: string | undefined;
+  readonly labels?: Readonly<Record<string, string>> | undefined;
+};
+
 export type HerdrTerminal = {
   address: string;
   bare: string;
@@ -255,38 +260,25 @@ export class HerdrClient {
   }
 
   /** `hc ls` drops `parent` and `labels`. `terminal.list` delivers both in one round trip. */
-  private async terminalExtras(): Promise<
-    Map<
-      string,
-      {
-        readonly parent?: string | undefined;
-        readonly labels?: Readonly<Record<string, string>> | undefined;
-      }
-    >
-  > {
+  private async terminalExtras(): Promise<Map<string, TerminalExtra>> {
     try {
       const facts = await listTerminalFacts(this.run);
-      const extras = new Map<
-        string,
-        {
-          readonly parent?: string | undefined;
-          readonly labels?: Readonly<Record<string, string>> | undefined;
-        }
-      >();
+      const extras = new Map<string, TerminalExtra>();
       for (const fact of facts) {
-        const parent = fact.parent?.trim();
-        const hasParent = parent !== undefined && parent.length > 0;
+        const trimmed = fact.parent?.trim() ?? "";
+        const parent = trimmed.length > 0 ? trimmed : undefined;
         const labels =
           fact.labels !== undefined &&
           fact.labels !== null &&
           Object.keys(fact.labels).length > 0
             ? fact.labels
             : undefined;
-        if (!hasParent && labels === undefined) continue;
-        extras.set(fact.address, {
-          ...(hasParent ? { parent } : {}),
-          ...(labels === undefined ? {} : { labels }),
-        });
+        if (parent !== undefined || labels !== undefined) {
+          extras.set(fact.address, {
+            ...(parent === undefined ? {} : { parent }),
+            ...(labels === undefined ? {} : { labels }),
+          });
+        }
       }
       return extras;
     } catch {

@@ -51,16 +51,16 @@ export function parseProcessTree(stdout: string): ProcessTreeSnapshot {
   for (const line of stdout.split("\n")) {
     const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s*$/u.exec(line);
     if (match === null) continue;
-    const pid = Number(match[1]);
-    const ppid = Number(match[2]);
-    const pgid = Number(match[3]);
+    const [pid, ppid, pgid] = [
+      Number(match[1]),
+      Number(match[2]),
+      Number(match[3]),
+    ];
     if (
       Number.isInteger(pid) &&
       pid > 0 &&
       Number.isInteger(ppid) &&
-      ppid >= 0 &&
-      Number.isInteger(pgid) &&
-      pgid >= 0
+      Number.isInteger(pgid)
     ) {
       tree.set(pid, { pid, ppid, pgid });
     }
@@ -83,6 +83,38 @@ export async function snapshotProcessTree(
   }
 }
 
+function parsePositivePid(
+  value: number | null | undefined,
+): number | undefined {
+  return value !== undefined &&
+    value !== null &&
+    Number.isInteger(value) &&
+    value > 0
+    ? value
+    : undefined;
+}
+
+function collectRootPids(
+  roots: readonly (number | null | undefined)[],
+): Set<number> {
+  const rootSet = new Set<number>();
+  for (const root of roots) {
+    const pid = parsePositivePid(root);
+    if (pid !== undefined) rootSet.add(pid);
+  }
+  return rootSet;
+}
+
+function nextParentPid(
+  current: number,
+  processes: ProcessTreeSnapshot,
+): number | undefined {
+  const entry = processes.get(current);
+  return entry !== undefined && entry.ppid > 0 && entry.ppid !== current
+    ? entry.ppid
+    : undefined;
+}
+
 export function isLiveDescendantPid(
   targetPid: number,
   roots: readonly (number | null | undefined)[],
@@ -90,23 +122,12 @@ export function isLiveDescendantPid(
 ): boolean {
   if (
     processes === undefined ||
-    !Number.isInteger(targetPid) ||
-    targetPid <= 0 ||
+    parsePositivePid(targetPid) === undefined ||
     !processes.has(targetPid)
   ) {
     return false;
   }
-  const rootSet = new Set<number>();
-  for (const root of roots) {
-    if (
-      root !== undefined &&
-      root !== null &&
-      Number.isInteger(root) &&
-      root > 0
-    ) {
-      rootSet.add(root);
-    }
-  }
+  const rootSet = collectRootPids(roots);
   if (rootSet.size === 0) return false;
   const visited = new Set<number>();
   let current = targetPid;
@@ -114,11 +135,9 @@ export function isLiveDescendantPid(
     if (rootSet.has(current)) return true;
     if (visited.has(current) || current <= 1) return false;
     visited.add(current);
-    const entry = processes.get(current);
-    if (entry === undefined || entry.ppid <= 0 || entry.ppid === current) {
-      return false;
-    }
-    current = entry.ppid;
+    const parent = nextParentPid(current, processes);
+    if (parent === undefined) return false;
+    current = parent;
   }
   return false;
 }
@@ -188,23 +207,19 @@ function stripEnvPrefix(argv: readonly string[]): readonly string[] {
   return index < argv.length ? argv.slice(index) : argv;
 }
 
-function stripShellWrapper(argv: readonly string[]): readonly string[] {
-  if (!isShellProgram(argv[0])) return argv;
-  let posStart: number | undefined;
+function findShellPositionalStart(argv: readonly string[]): number | undefined {
   for (let index = 1; index < argv.length; index += 1) {
     const arg = argv[index] ?? "";
-    if (arg === "--command" || /^-[A-Za-z]*c$/u.test(arg)) {
-      posStart = index + 2;
-      break;
-    }
-    if (arg.startsWith("--command=")) {
-      posStart = index + 1;
-      break;
-    }
-    if (arg === "--" || !arg.startsWith("-")) {
-      return argv;
-    }
+    if (arg === "--command" || /^-[A-Za-z]*c$/u.test(arg)) return index + 2;
+    if (arg.startsWith("--command=")) return index + 1;
+    if (arg === "--" || !arg.startsWith("-")) return undefined;
   }
+  return undefined;
+}
+
+function stripShellWrapper(argv: readonly string[]): readonly string[] {
+  if (!isShellProgram(argv[0])) return argv;
+  const posStart = findShellPositionalStart(argv);
   if (posStart === undefined || posStart >= argv.length) return argv;
   let rest = argv.slice(posStart);
   if (rest[0] === "--" && rest.length > 1) rest = rest.slice(1);
@@ -250,16 +265,11 @@ function isBareShellForeground(
   terminal: HerdrTerminalFacts,
   unwrappedForeground: readonly string[],
 ): boolean {
-  if (terminal.foreground == null || !isShellProgram(terminal.foreground.name))
-    return false;
-  return providerName(unwrappedForeground[0]) === undefined;
-}
-
-function argumentsBelongToProvider(
-  argv: readonly string[],
-  provider: string,
-): boolean {
-  return providerName(argv[0]) === provider;
+  return (
+    terminal.foreground != null &&
+    isShellProgram(terminal.foreground.name) &&
+    providerName(unwrappedForeground[0]) === undefined
+  );
 }
 
 export function readTerminalProgram(
@@ -269,8 +279,6 @@ export function readTerminalProgram(
   const foreground = terminal.foreground;
   const foregroundArgv = unwrapShellArgv(foreground?.argv ?? []);
   const terminalArgv = unwrapShellArgv(terminal.argv);
-  const reportedProvider = providerName(terminal.status?.app);
-  const foregroundProvider = providerName(foreground?.name);
   const managedProvider =
     launchId === undefined
       ? undefined
@@ -283,16 +291,17 @@ export function readTerminalProgram(
     : providerName(terminalArgv[0]);
   const provider =
     managedProvider ??
-    foregroundProvider ??
-    reportedProvider ??
+    providerName(foreground?.name) ??
+    providerName(terminal.status?.app) ??
     providerName(foregroundArgv[0]) ??
     fallbackTerminalProvider;
   if (provider === undefined) return undefined;
-  const argv = argumentsBelongToProvider(foregroundArgv, provider)
-    ? foregroundArgv
-    : argumentsBelongToProvider(terminalArgv, provider)
-      ? terminalArgv
-      : [];
+  const argv =
+    providerName(foregroundArgv[0]) === provider
+      ? foregroundArgv
+      : providerName(terminalArgv[0]) === provider
+        ? terminalArgv
+        : [];
   return { provider, argv };
 }
 

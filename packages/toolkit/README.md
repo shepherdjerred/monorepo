@@ -808,6 +808,11 @@ toolkit agent usage --json t7 t9
 toolkit agent ls --active --machine karpathy --harness codex --limit 25 --json
 toolkit agent discover "agent registry" --active --json
 toolkit agent show AI-42 --transcript --plans --json
+toolkit agent inspect AI-42 --json
+toolkit agent priority list --core karpathy --json
+toolkit agent priority get karpathy/t16w --json
+toolkit agent priority set karpathy/t16w p1 --title "Graph" --machine-name Karpathy --expected-revision 3 --json
+toolkit agent priority clear karpathy/t16w --expected-revision 4 --ended --json
 toolkit agent transcript codex:<session> --tail 20 --json
 toolkit agent plan AI-42 --json
 toolkit agent ownership claude-code:<session> --json
@@ -843,6 +848,19 @@ toolkit agent backfill --dry-run --limit 200 --json
   for live and historical agents, cross-entity discovery hits, full profile
   cards, Brim-archived session transcripts, and encrypted preserved plan
   markdown (`plans/v1/<machineId>/<agentKey>/<sha256>.md.age`).
+- **`inspect <TARGET>`** resolves a target (bare local terminal IDs prefer the
+  local Herdr core first), fetches its `packages/agents` profile and ownership
+  graph, and merges live local usage (context percentage, model, effort, cost,
+  and quota limits) when the resolved terminal belongs to the current host and
+  is not ended.
+- **`priority <list|get|set|clear>`** reads or mutates Herdr terminal
+  priorities via `packages/agents` `/v1/priorities` (accepting `<coreId>/<terminalId>`
+  or `<coreId> <terminalId>`). `list` supports `--core <id>`; `set` takes a
+  priority (`p0`, `p1`, `p2`, `p3`, `p4`, `later`) plus optional `--title`,
+  `--machine` / `--machine-name`, and `--expected-revision <n>`; `clear`
+  (alias `delete`) accepts `--expected-revision <n>` and `--ended`. On an HTTP
+  `409` revision conflict, `set` and `clear` print the current server state
+  (`applied: false` in `--json` mode) and exit with status `1`.
 - **`ownership <KEY>`** prints that agent, the root reached by walking
   `parentKey`, whether the root is live (`active`, `idle`, or `blocked`),
   direct children, and the worktrees plus `pr` / `plan` / `artifact` /
@@ -864,13 +882,15 @@ toolkit agent backfill --dry-run --limit 200 --json
   `--plan <path>` records the plan link alongside the agent session.
 - **`daemon install|uninstall|status|run`** manages the
   `com.jerred.agent-reporter` macOS LaunchAgent (`--interval-sec`, default 20s).
-  Each tick collects live Herdr terminals (`hc ls --json` and `herdr-app ls`),
-  correlates `~/.local/state/agent-reporter/{sessions,worktrees}/*.json` and
+  Each tick collects local Herdr terminals (`hc ls --json`, `terminal.list`,
+  and `herdr-app ls`), skipping remote `<machine>/` peers so each host only
+  heartbeats and stamps its own terminals. It correlates
+  `~/.local/state/agent-reporter/{sessions,worktrees}/*.json` and
   `~/.local/state/codex-theme-restart/identities/*.json`, sends
-  `agents.heartbeatBatch`, and reports vanished terminals as ended. When Herdr
-  confirms that a previously reported agent has returned to a bare root shell,
-  the daemon ends only that prior agent and preserves the terminal's priority.
-  It retains the previous observation while a remote machine is disconnected.
+  `agents.heartbeatBatch`, and reports vanished local terminals as ended. When
+  Herdr confirms that a previously reported local agent has returned to a bare
+  root shell, the daemon ends only that prior agent and preserves the
+  terminal's priority.
 - **`identity-hook`** is the canonical `claude-code`, `cursor`, and `codex`
   session hook (`--event start|end`), writing local session state and
   best-effort registering/ending the session in `packages/agents` (`toolkit

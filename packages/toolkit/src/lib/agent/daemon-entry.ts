@@ -6,6 +6,7 @@ import type {
   HeartbeatWorktree,
 } from "@shepherdjerred/agent-identity/registry-contract";
 import type { HerdrLocation, HerdrTerminal } from "./herdr.ts";
+import { nonEmpty } from "./identity-subagent.ts";
 import type { LocalSessionRecord, LocalWorktreeRecord } from "./state.ts";
 
 export const CodexRestartIdentitySchema = z.looseObject({
@@ -53,23 +54,22 @@ function harnessFromApp(app: string | null): string | undefined {
   return app === null ? undefined : APP_HARNESS_MAP[app.trim().toLowerCase()];
 }
 
+const IDLE_STATES = new Set(["idle", "waiting", "done"]);
+
 function mapTerminalStatus(state: string | null): AgentStatus {
-  const normalized = state?.trim().toLowerCase();
+  const normalized = state?.trim().toLowerCase() ?? "";
   if (normalized === "blocked") return "blocked";
-  if (
-    normalized === "idle" ||
-    normalized === "waiting" ||
-    normalized === "done"
-  ) {
-    return "idle";
-  }
-  return "active";
+  return IDLE_STATES.has(normalized) ? "idle" : "active";
 }
 
-function nonEmpty(value: string | null | undefined): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  const trimmed = value.trim();
-  return trimmed.length === 0 ? undefined : trimmed;
+function firstNonEmpty(
+  ...values: readonly (string | null | undefined)[]
+): string | undefined {
+  return values.map((v) => nonEmpty(v)).find((v) => v !== undefined);
+}
+
+function fieldOf<T, K extends keyof T>(obj: T | null | undefined, key: K) {
+  return obj === undefined || obj === null ? undefined : obj[key];
 }
 
 /** True when a Herdr terminal belongs to the local host (no `<machine>/` prefix). */
@@ -79,10 +79,10 @@ export function isLocalHerdrTerminal(
   return !terminal.address.includes("/");
 }
 
-function compactStrings(
-  entries: Readonly<Record<string, string | null | undefined>>,
-): Record<string, string> {
-  const out: Record<string, string> = {};
+function compactDefined<T>(
+  entries: Readonly<Record<string, T | null | undefined>>,
+): Record<string, T> {
+  const out: Record<string, T> = {};
   for (const [key, value] of Object.entries(entries)) {
     if (value !== undefined && value !== null) out[key] = value;
   }
@@ -104,7 +104,7 @@ export function normalizeCodexIdentities(
       agentKey,
       harness,
       sessionId,
-      ...compactStrings({
+      ...compactDefined({
         model: raw.model,
         effort: raw.effort,
         sessionFile: raw.sessionFile ?? raw.rolloutPath,
@@ -175,31 +175,17 @@ export function matchWorktreeForTerminal(
   terminal: HerdrTerminal,
   worktrees: readonly LocalWorktreeRecord[],
 ): LocalWorktreeRecord | undefined {
-  const byAddress = worktrees.find(
-    (w) => w.hcAddress !== undefined && w.hcAddress === terminal.address,
+  return (
+    worktrees.find((w) => w.hcAddress === terminal.address) ??
+    worktrees.find((w) => w.hcTerminal === terminal.bare) ??
+    (terminal.cwd === null
+      ? undefined
+      : worktrees.find(
+          (w) =>
+            terminal.cwd === w.path ||
+            terminal.cwd?.startsWith(`${w.path}${path.sep}`) === true,
+        ))
   );
-  if (byAddress !== undefined) return byAddress;
-  const byBare = worktrees.find(
-    (w) => w.hcTerminal !== undefined && w.hcTerminal === terminal.bare,
-  );
-  if (byBare !== undefined) return byBare;
-  return terminal.cwd === null
-    ? undefined
-    : worktrees.find(
-        (w) =>
-          terminal.cwd === w.path ||
-          terminal.cwd?.startsWith(`${w.path}${path.sep}`) === true,
-      );
-}
-
-function compactBooleans(
-  entries: Readonly<Record<string, boolean | undefined>>,
-): Record<string, boolean> {
-  const out: Record<string, boolean> = {};
-  for (const [key, value] of Object.entries(entries)) {
-    if (value !== undefined) out[key] = value;
-  }
-  return out;
 }
 
 export function buildWorktreePayload(params: {
@@ -215,12 +201,12 @@ export function buildWorktreePayload(params: {
     hostname: host,
     machineId,
     path: wtPath,
-    ...compactStrings({
+    ...compactDefined({
       repo: localRecord?.repo ?? probed?.repo,
       branch: localRecord?.branch ?? probed?.branch,
       headSha: localRecord?.headSha ?? probed?.headSha,
     }),
-    ...compactBooleans({
+    ...compactDefined({
       dirty: localRecord?.dirty ?? probed?.dirty,
       createdByAgent: localRecord?.createdByAgent,
     }),
@@ -233,7 +219,7 @@ function sessionMetadataFields(
   session: LocalSessionRecord | undefined,
   labels: Readonly<Record<string, string>> | undefined,
 ): Record<string, string> {
-  return compactStrings({
+  return compactDefined({
     harnessVersion: session?.harnessVersion,
     model: session?.model,
     effort: session?.effort,
@@ -247,24 +233,33 @@ function sessionMetadataFields(
 }
 
 function locationMetadataFields(
-  location: HerdrLocation | undefined,
+  loc: HerdrLocation | undefined,
   labels: Readonly<Record<string, string>> | undefined,
   session: LocalSessionRecord | undefined,
 ): Record<string, string> {
-  return compactStrings({
-    herdrSpace:
-      nonEmpty(location?.spaceId) ??
-      nonEmpty(labels?.["herdr.space"]) ??
-      nonEmpty(session?.herdrSpace),
-    herdrSpaceName:
-      nonEmpty(location?.spaceName) ?? nonEmpty(session?.herdrSpaceName),
-    herdrTab:
-      nonEmpty(location?.tabId) ??
-      nonEmpty(labels?.["herdr.tab"]) ??
-      nonEmpty(session?.herdrTab),
-    herdrTabName:
-      nonEmpty(location?.tabName) ?? nonEmpty(session?.herdrTabName),
-    herdrPane: nonEmpty(location?.pane) ?? nonEmpty(session?.herdrPane),
+  return compactDefined({
+    herdrSpace: firstNonEmpty(
+      fieldOf(loc, "spaceId"),
+      fieldOf(labels, "herdr.space"),
+      fieldOf(session, "herdrSpace"),
+    ),
+    herdrSpaceName: firstNonEmpty(
+      fieldOf(loc, "spaceName"),
+      fieldOf(session, "herdrSpaceName"),
+    ),
+    herdrTab: firstNonEmpty(
+      fieldOf(loc, "tabId"),
+      fieldOf(labels, "herdr.tab"),
+      fieldOf(session, "herdrTab"),
+    ),
+    herdrTabName: firstNonEmpty(
+      fieldOf(loc, "tabName"),
+      fieldOf(session, "herdrTabName"),
+    ),
+    herdrPane: firstNonEmpty(
+      fieldOf(loc, "pane"),
+      fieldOf(session, "herdrPane"),
+    ),
   });
 }
 
@@ -303,42 +298,20 @@ export function resolveHeartbeatParentKey(input: {
   return key;
 }
 
-function buildEntryMetadata(input: {
-  readonly harness: string;
-  readonly coreId: string;
-  readonly terminal: HerdrTerminal;
-  readonly location: HerdrLocation | undefined;
-  readonly session: LocalSessionRecord | undefined;
-  readonly worktree: HeartbeatWorktree | undefined;
-  readonly host: string;
-  readonly machineId: string;
-  readonly platform: string;
-  readonly parentKey: string | undefined;
-}) {
-  const { harness, coreId, terminal, location, session, worktree } = input;
-  const gitFields = compactStrings({
-    branch: worktree?.branch ?? session?.branch,
-    worktree: worktree?.path ?? session?.worktree,
-    repoHead: worktree?.headSha,
-    cwd: terminal.cwd ?? session?.cwd,
+function gitMetadataFields(
+  terminal: HerdrTerminal,
+  session: LocalSessionRecord | undefined,
+  worktree: HeartbeatWorktree | undefined,
+): Record<string, string> {
+  return compactDefined({
+    branch: fieldOf(worktree, "branch") ?? fieldOf(session, "branch"),
+    worktree: fieldOf(worktree, "path") ?? fieldOf(session, "worktree"),
+    repoHead: fieldOf(worktree, "headSha"),
+    cwd: terminal.cwd ?? fieldOf(session, "cwd"),
   });
-  return {
-    harness,
-    hostname: session?.hostname ?? input.host,
-    machineId: session?.machineId ?? input.machineId,
-    platform: input.platform,
-    herdrCoreId: coreId,
-    hcTerminal: terminal.bare,
-    hcAddress: nonEmpty(session?.hcAddress) ?? terminal.address,
-    ...sessionMetadataFields(session, terminal.labels),
-    ...locationMetadataFields(location, terminal.labels, session),
-    ...gitFields,
-    // Unknown parents stay absent. Null would overwrite a stored parentKey.
-    ...compactStrings({ parentKey: input.parentKey }),
-  };
 }
 
-export function buildHeartbeatEntry(input: {
+type HeartbeatEntryInput = {
   readonly terminal: HerdrTerminal;
   readonly location: HerdrLocation | undefined;
   readonly session: LocalSessionRecord | undefined;
@@ -349,34 +322,83 @@ export function buildHeartbeatEntry(input: {
   readonly observedAt: string;
   readonly terminals?: readonly HerdrTerminal[] | undefined;
   readonly sessions?: readonly LocalSessionRecord[] | undefined;
-}): HeartbeatEntry | null {
+};
+
+type HeartbeatIdentity = {
+  readonly harness: string;
+  readonly coreId: string;
+  readonly key: string;
+  readonly displayName: string;
+};
+
+function buildEntryMetadata(
+  input: HeartbeatEntryInput,
+  identity: HeartbeatIdentity,
+  parentKey: string | undefined,
+) {
+  const { terminal, location, session, worktree } = input;
+  return {
+    harness: identity.harness,
+    hostname: fieldOf(session, "hostname") ?? input.host,
+    machineId: fieldOf(session, "machineId") ?? input.machineId,
+    platform: input.platform,
+    herdrCoreId: identity.coreId,
+    hcTerminal: terminal.bare,
+    hcAddress:
+      firstNonEmpty(fieldOf(session, "hcAddress"), terminal.address) ??
+      terminal.address,
+    ...sessionMetadataFields(session, terminal.labels),
+    ...locationMetadataFields(location, terminal.labels, session),
+    ...gitMetadataFields(terminal, session, worktree),
+    // Unknown parents stay absent. Null would overwrite a stored parentKey.
+    ...compactDefined({ parentKey }),
+  };
+}
+
+function resolveHeartbeatIdentity(
+  terminal: HerdrTerminal,
+  session: LocalSessionRecord | undefined,
+  machineId: string,
+): HeartbeatIdentity | null {
+  const inferredHarness =
+    fieldOf(session, "harness") ?? harnessFromApp(terminal.app);
+  if (inferredHarness === undefined && session === undefined) return null;
+  const coreId =
+    fieldOf(session, "herdrCoreId") ?? terminal.machine ?? machineId;
+  const harness = inferredHarness ?? "unknown";
+  const key =
+    fieldOf(session, "agentKey") ?? `${harness}:${coreId}-${terminal.bare}`;
+  const labelName = nonEmpty(fieldOf(terminal.labels, "herdr.agent-name"));
+  return {
+    harness,
+    coreId,
+    key,
+    displayName: labelName === undefined ? harness : labelName.slice(0, 200),
+  };
+}
+
+export function buildHeartbeatEntry(
+  input: HeartbeatEntryInput,
+): HeartbeatEntry | null {
   const { terminal, session, worktree, observedAt } = input;
   // Each host's agent-reporter only heartbeats its own local terminals so
   // remote peers never get stamped with this host's hostname/machineId.
   if (!isLocalHerdrTerminal(terminal)) return null;
-  const inferredHarness = session?.harness ?? harnessFromApp(terminal.app);
-  if (inferredHarness === undefined && session === undefined) return null;
-
-  const coreId = session?.herdrCoreId ?? terminal.machine ?? input.machineId;
-  const harness = inferredHarness ?? "unknown";
-  const key = session?.agentKey ?? `${harness}:${coreId}-${terminal.bare}`;
-  const displayName =
-    nonEmpty(terminal.labels?.["herdr.agent-name"])?.slice(0, 200) ?? harness;
+  const identity = resolveHeartbeatIdentity(terminal, session, input.machineId);
+  if (identity === null) return null;
   const parentKey = resolveHeartbeatParentKey({
     session,
     terminal,
     terminals: input.terminals ?? [],
     sessions: input.sessions ?? [],
   });
-  const metadata = buildEntryMetadata({
-    ...input,
-    harness,
-    coreId,
-    parentKey,
-  });
-
   return {
-    agent: { key, kind: "agent", name: displayName, metadata },
+    agent: {
+      key: identity.key,
+      kind: "agent",
+      name: identity.displayName,
+      metadata: buildEntryMetadata(input, identity, parentKey),
+    },
     status: mapTerminalStatus(terminal.state),
     ...(terminal.state === null ? {} : { terminalState: terminal.state }),
     observedAt,

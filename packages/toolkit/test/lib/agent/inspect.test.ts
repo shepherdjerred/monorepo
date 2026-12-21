@@ -232,33 +232,43 @@ describe("agentInspect", () => {
     expect(mismatchRes.live.usage).toBeNull();
     expect(mismatchRes.live.contextUsedPercent).toBeNull();
   });
+});
 
-  test("falls back to localCore/terminalId for bare local terminal targets and prints CLI JSON and text", async () => {
-    const agent = makeAgent();
+describe("agentInspect bare terminal resolution", () => {
+  test("resolves bare local terminal IDs against localCore before global query hits and prints CLI JSON and text", async () => {
+    const localAgent = makeAgent();
+    const remoteAgent = makeAgent({
+      key: "codex:karpathy-t16w",
+      hostname: "karpathy.local",
+      machineId: "karpathy",
+      herdrCoreId: "karpathy",
+      hcAddress: "karpathy/t16w",
+      hcTerminal: "t16w",
+    });
     const targets: string[] = [];
-    const baseClient = makeRegistryClient(agent);
+    const baseClient = makeRegistryClient(localAgent);
     const client: AgentInspectClient = {
       ...baseClient,
       resolveTarget: async ({ target }) => {
         targets.push(target);
-        if (target === "t16w") {
+        if (target === "macbook/t16w") {
           return {
-            parsed: { kind: "query", query: target },
-            agents: [],
-            primaryAgent: null,
-            matchedVia: "none",
+            parsed: {
+              kind: "hc_address",
+              hcAddress: target,
+              coreId: "macbook",
+              terminalId: "t16w",
+            },
+            agents: [localAgent],
+            primaryAgent: localAgent,
+            matchedVia: "hc_address",
           };
         }
         return {
-          parsed: {
-            kind: "hc_address",
-            hcAddress: target,
-            coreId: "macbook",
-            terminalId: "t16w",
-          },
-          agents: [agent],
-          primaryAgent: agent,
-          matchedVia: "hc_address",
+          parsed: { kind: "query", query: target },
+          agents: [remoteAgent],
+          primaryAgent: remoteAgent,
+          matchedVia: "query",
         };
       },
     };
@@ -273,9 +283,10 @@ describe("agentInspect", () => {
       hostname: "macbook.local",
       env: {},
     });
-    expect(targets).toEqual(["t16w", "macbook/t16w"]);
+    expect(targets).toEqual(["macbook/t16w"]);
     expect(JSON.parse(logs[0] ?? "")).toMatchObject({
       local: true,
+      agent: { key: "codex:sess-42" },
       live: { contextUsedPercent: 31, effort: "high" },
     });
 
@@ -288,5 +299,43 @@ describe("agentInspect", () => {
     expect(logs[1]).toContain("Live telemetry:");
     expect(logs[1]).toContain("Context:    31%");
     expect(logs[1]).toContain("Ownership:");
+
+    const fallbackTargets: string[] = [];
+    const fallbackClient: AgentInspectClient = {
+      ...makeRegistryClient(remoteAgent),
+      resolveTarget: async ({ target }) => {
+        fallbackTargets.push(target);
+        if (target === "macbook/t16w") {
+          return {
+            parsed: {
+              kind: "hc_address",
+              hcAddress: target,
+              coreId: "macbook",
+              terminalId: "t16w",
+            },
+            agents: [],
+            primaryAgent: null,
+            matchedVia: "none",
+          };
+        }
+        return {
+          parsed: { kind: "query", query: target },
+          agents: [remoteAgent],
+          primaryAgent: remoteAgent,
+          matchedVia: "query",
+        };
+      },
+    };
+    const fallbackRes = await agentInspect(
+      {
+        client: fallbackClient,
+        hostname: "macbook.local",
+        env: {},
+      },
+      "t16w",
+    );
+    expect(fallbackTargets).toEqual(["macbook/t16w", "t16w"]);
+    expect(fallbackRes.local).toBe(false);
+    expect(fallbackRes.agent.key).toBe("codex:karpathy-t16w");
   });
 });
