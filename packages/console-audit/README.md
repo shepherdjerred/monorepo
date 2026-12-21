@@ -36,22 +36,21 @@ every other check, but not the header-bar placement or the 212px sidebar.
 `src/global-setup.ts` starts each console the way its own suite does
 (`src/servers.ts`), each on a free port:
 
-| Console                  | Server                                                    |
-| ------------------------ | --------------------------------------------------------- |
-| Hub, Incidents, Security | `alert-dashboard/e2e/server.ts`, Hub's Playwright harness |
-| Delivery                 | `delivery/e2e/server.ts` (shared test PostgreSQL)         |
-| Tracker                  | `tracker/e2e/server.ts` (shared test PostgreSQL)          |
-| Errors                   | `errors/src/server/dev.ts --fixture --no-vite`            |
-| Go link                  | `golink/src/server/dev.ts --fixture` (in-memory links)    |
-| Flags                    | `flags/src/index.ts`, in-memory store from the inventory  |
-| Mail                     | `mail/src/index.ts`, seeded through its own send API      |
-| Feeds                    | `feeds/src/fixture-server.ts`, canned RSS for every feed  |
-| Charts and CI cache      | `dist/client` served statically, `?fixture=demo`          |
-| Artifacts                | `artifacts/e2e/serve-demo.ts`, its in-memory demo service |
-| Experiments              | `experiments/src/fixture-server.ts`, one experiment       |
-| Agents                   | `agents/src/index.ts --fixture`                           |
-| Test engine              | `test-engine/src/fixture-server.ts`, the sample runs      |
-| Analytics                | `analytics/src/server/dev.ts --fixture --no-vite`         |
+| Console                          | Server                                                    |
+| -------------------------------- | --------------------------------------------------------- |
+| Hub, Incidents, Security, Agents | `alert-dashboard/e2e/server.ts`, Hub's Playwright harness |
+| Delivery                         | `delivery/e2e/server.ts` (shared test PostgreSQL)         |
+| Tracker                          | `tracker/e2e/server.ts` (shared test PostgreSQL)          |
+| Errors                           | `errors/src/server/dev.ts --fixture --no-vite`            |
+| Go link                          | `golink/src/server/dev.ts --fixture` (in-memory links)    |
+| Flags                            | `flags/src/index.ts`, in-memory store from the inventory  |
+| Mail                             | `mail/src/index.ts`, seeded through its own send API      |
+| Feeds                            | `feeds/src/fixture-server.ts`, canned RSS for every feed  |
+| Charts and CI cache              | `dist/client` served statically, `?fixture=demo`          |
+| Artifacts                        | `artifacts/e2e/serve-demo.ts`, its in-memory demo service |
+| Experiments                      | `experiments/src/fixture-server.ts`, one experiment       |
+| Test engine                      | `test-engine/src/fixture-server.ts`, the sample runs      |
+| Analytics                        | `analytics/src/server/dev.ts --fixture --no-vite`         |
 
 Each server sits behind a small proxy (`src/proxy.ts`) that removes
 `X-Frame-Options` and any CSP `frame-ancestors`, adds the fixture operator

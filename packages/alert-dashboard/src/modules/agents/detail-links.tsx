@@ -16,8 +16,8 @@ function HubLinkRow({ link }: { readonly link: AgentLink }): React.JSX.Element {
         <span className="hub-agents-key">{link.refId}</span>
         {link.kind === "trace" ? (
           <Link
-            to="/traces/$traceId"
-            params={{ traceId: link.refId }}
+            to="/llm/traces"
+            search={{ traceId: link.refId }}
             className="hub-agents-link"
           >
             {link.title ?? link.refId}

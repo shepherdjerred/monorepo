@@ -60,8 +60,11 @@ function AiBody({
         <ButtonLink render={<RouterLink href="/llm" />}>
           Open LLM Console
         </ButtonLink>
-        <ButtonLink render={<RouterLink href="/traces" />}>
+        <ButtonLink render={<RouterLink href="/llm/traces" />}>
           Explore LLM traces
+        </ButtonLink>
+        <ButtonLink render={<RouterLink href="/agents" />}>
+          Open Agents Fleet
         </ButtonLink>
         <div className="page-status">
           <StatusGlyph severity={section.severity} />

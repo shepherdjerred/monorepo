@@ -13,7 +13,10 @@ worktrees, links, plans, and Herdr priorities).
 | Subpath      | Contents                                                                   | Consumers                            |
 | ------------ | -------------------------------------------------------------------------- | ------------------------------------ |
 | `./contract` | Zod wire schemas and types for agents, links, worktrees, plans, priorities | `toolkit`, Hub UI, Temporal, Tracker |
+| `./format`   | Shared agent status, Herdr metadata, link, and LLM usage formatters        | Hub `/agents` UI                     |
+| `./ui`       | Shared React presentation helpers for Hub `/agents`                        | Hub `/agents` UI                     |
 | `./router`   | `AppRouter` tRPC router type (type-only)                                   | typed tRPC clients                   |
+| `./server`   | Server factory, config loader, and in-memory fixture server                | Hub E2E fixtures, server tests       |
 
 ## API
 
@@ -49,19 +52,22 @@ Mounted alongside tRPC for workstation Herdr priority sync:
 | First-party services | tRPC read/write/link ingestion                             | `service`        |
 | Temporal             | `ops.sweepStale`, agent delivery sync                      | `scheduler`      |
 
-### Health and metrics
+### Health, metrics, and Hub redirects
 
 - `GET /healthz`: process liveness.
 - `GET /readyz`: database readiness (`SELECT 1`).
 - `GET /metrics`: Prometheus metrics from `@shepherdjerred/console-server`
   plus `agents_active_total`, `agents_stale_total`, and `agents_by_status`.
+- `GET /`, `GET /a/:key`, `GET /archive`: `302` redirects to canonical Hub
+  `/agents`, `/agents/:key`, and `/agents/archive` (under `HUB_PUBLIC_ORIGIN`,
+  defaulting to `https://hub.tailnet-1a49.ts.net`, preserving query strings).
 
 ## Architecture
 
 Layers are enforced by `check-architecture` (`architecture.config.ts`):
 
-`shared` → `domain` → `infrastructure` → `server`, plus `client` (React +
-TanStack Router + `@shepherdjerred/console-ui` SPA served from `dist/client`).
+`shared` → `domain` → `infrastructure` → `server`, plus `client` (shared
+formatters and UI helpers consumed by Hub's `/agents` module).
 
 - `src/shared/`: wire contracts (`contract.ts`, `priority-contract.ts`)
   extending `@shepherdjerred/agent-identity/schema`.
@@ -70,23 +76,25 @@ TanStack Router + `@shepherdjerred/console-ui` SPA served from `dist/client`).
 - `src/infrastructure/`: `AgentsRepository` interface with both Prisma
   PostgreSQL (`prisma-repository.ts`, `prisma-priorities.ts`) and in-memory
   (`in-memory-repository.ts`, `in-memory-priorities.ts`) implementations, plus
-  the in-memory plan/transcript store (`plan-store.ts`).
+  the S3/in-memory plan/transcript store and LLM Gateway usage client.
 - `src/server/`: Hono + tRPC server (`app.ts`, `router.ts`,
   `priority-routes.ts`), environment parsing (`config.ts`), and `--fixture`
   seed data.
-- `src/client/`: Fleet, Agent detail, and Archive pages.
+- `src/client/`: shared formatters (`format.ts`) and UI components (`ui.tsx`)
+  rendered inside Hub `/agents`.
 
 ## Environment
 
-| Variable                              | Required          | Purpose                                                        |
-| ------------------------------------- | ----------------- | -------------------------------------------------------------- |
-| `AGENTS_DATABASE_URL`                 | Yes (non-fixture) | PostgreSQL connection URL (Prisma also accepts `DATABASE_URL`) |
-| `HOST` / `PORT`                       | No                | Listen address and port (default `0.0.0.0:7460`)               |
-| `AGENTS_HUB_TOKEN`                    | Optional          | Hub read token                                                 |
-| `AGENTS_DEVICE_TOKEN`                 | Optional          | Workstation CLI/Herdr token                                    |
-| `AGENTS_SERVICE_TOKEN`                | Optional          | First-party service token (Tracker, Artifacts, Delivery)       |
-| `AGENTS_SCHEDULER_TOKEN`              | Optional          | Temporal scheduler token                                       |
-| `TRUSTED_PROXIES` / `OPERATOR_LOGINS` | Optional          | Tailscale proxy IP allowlist and operator login emails         |
+| Variable                              | Required          | Purpose                                                                                |
+| ------------------------------------- | ----------------- | -------------------------------------------------------------------------------------- |
+| `AGENTS_DATABASE_URL`                 | Yes (non-fixture) | PostgreSQL connection URL (Prisma also accepts `DATABASE_URL`)                         |
+| `HOST` / `PORT`                       | No                | Listen address and port (default `0.0.0.0:7460`)                                       |
+| `HUB_PUBLIC_ORIGIN`                   | No                | Canonical Hub origin for browser redirects (default `https://hub.tailnet-1a49.ts.net`) |
+| `AGENTS_HUB_TOKEN`                    | Optional          | Hub read token                                                                         |
+| `AGENTS_DEVICE_TOKEN`                 | Optional          | Workstation CLI/Herdr token                                                            |
+| `AGENTS_SERVICE_TOKEN`                | Optional          | First-party service token (Tracker, Artifacts, Delivery)                               |
+| `AGENTS_SCHEDULER_TOKEN`              | Optional          | Temporal scheduler token                                                               |
+| `TRUSTED_PROXIES` / `OPERATOR_LOGINS` | Optional          | Tailscale proxy IP allowlist and operator login emails                                 |
 
 Every configured bearer token must be distinct per scope.
 
@@ -108,5 +116,4 @@ bun run --cwd packages/agents test:extended         # PostgreSQL integration sui
 bun run --cwd packages/agents src/index.ts --fixture # Local fixture server on :7460
 ```
 
-Vite serves the development UI on port `7461` (`bun run --cwd packages/agents dev:client`)
-and proxies `/healthz` and `/trpc` to `7460`.
+The browser UI is served canonically at Hub `/agents`; standalone browser routes redirect to Hub.

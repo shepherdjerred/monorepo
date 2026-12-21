@@ -8,6 +8,7 @@
     "./format": "./src/client/format.ts",
     "./ui": "./src/client/ui.tsx",
     "./router": "./src/server/router.ts",
+    "./server": "./src/server.ts",
     "./*": "./src/*"
   },
   "imports": {
@@ -16,9 +17,8 @@
   },
   "scripts": {
     "generate": "prisma generate",
-    "build": "vite build",
+    "build": "bun build src/shared/contract.ts --target bun --outdir dist",
     "dev": "bun --watch src/index.ts",
-    "dev:client": "vite",
     "migrate:deploy": "prisma migrate deploy",
     "start": "bun src/index.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
@@ -26,30 +26,18 @@
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "check:architecture": "check-architecture",
-    "lint": "oxlint-run . --max-warnings=0 && bun run check:architecture",
-    "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run"
+    "lint": "oxlint-run . --max-warnings=0 && bun run check:architecture"
   },
   "dependencies": {
     "@prisma/adapter-pg": "catalog:",
     "@prisma/client": "catalog:",
     "@shepherdjerred/agent-identity": "workspace:*",
-    "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-server": "workspace:*",
-    "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/s3-signed-request": "workspace:*",
-    "@shepherdjerred/toolkit": "workspace:*",
-    "@tanstack/react-query": "catalog:",
-    "@tanstack/react-router": "catalog:",
-    "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
-    "@trpc/tanstack-react-query": "catalog:",
     "hono": "catalog:",
-    "lucide-react": "catalog:",
     "prisma": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:",
-    "react-markdown": "catalog:",
-    "remark-gfm": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -57,16 +45,12 @@
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",
+    "@shepherdjerred/toolkit": "workspace:*",
     "@types/bun": "1.4.5",
     "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@vitejs/plugin-react": "catalog:",
-    "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-istanbul": "catalog:",
-    "playwright": "1.65.2",
     "typescript": "catalog:",
-    "vite": "catalog:",
     "vitest": "catalog:"
   }
 }

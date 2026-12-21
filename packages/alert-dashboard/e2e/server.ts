@@ -32,6 +32,7 @@ import { volumeOpsIngest } from "#test-fixtures/ops-snapshot-volume";
 import { createOpsFixture } from "#test-fixtures/ops-services";
 import { createPromotionFixtureFetch } from "#test-fixtures/promotion";
 import { seedReportFixtures } from "#test-fixtures/reports-fixture";
+import { createFixtureAgentsServerModule } from "../src/modules/agents/fixtures.ts";
 import { createFixtureIncidentsServerModule } from "../src/modules/incidents/server.ts";
 import { createFixtureLlmServerModule } from "../src/modules/llm/fixtures.ts";
 import { mergeFixtureModule } from "../src/modules/merge/fixture.ts";
@@ -323,17 +324,12 @@ const { OPS_FIXTURE: requestedOpsFixture } = z
 
 function opsIngestBody(now: Temporal.Instant): OpsIngest {
   const generatedAt = now.subtract({ minutes: 2 }).toString();
-  const base = (() => {
-    switch (requestedOpsFixture) {
-      case "volume":
-        return volumeOpsIngest(generatedAt, "per-update");
-      case "volume-aggregate":
-        return volumeOpsIngest(generatedAt, "aggregate");
-      case "default":
-      case undefined:
-        return fixtureOpsIngest(generatedAt);
-    }
-  })();
+  const base =
+    requestedOpsFixture === "volume"
+      ? volumeOpsIngest(generatedAt, "per-update")
+      : requestedOpsFixture === "volume-aggregate"
+        ? volumeOpsIngest(generatedAt, "aggregate")
+        : fixtureOpsIngest(generatedAt);
   return { ...base, facets: MERGE_OPS_FACETS };
 }
 
@@ -398,14 +394,14 @@ const app = createApp({
     createFixtureTracesServerModule({ opsIngestToken }).module,
     createFixtureTrackerServerModule(),
     createFixtureLlmServerModule(),
+    await createFixtureAgentsServerModule(),
   ],
 });
 const port = Number(
   Bun.argv[2] ?? Bun.env["ALERT_DASHBOARD_E2E_PORT"] ?? "17341",
 );
-if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
+if (!Number.isSafeInteger(port) || port < 1 || port > 65_535)
   throw new Error("ALERT_DASHBOARD_E2E_PORT must be a valid TCP port");
-}
 Bun.serve({
   hostname: "127.0.0.1",
   port,

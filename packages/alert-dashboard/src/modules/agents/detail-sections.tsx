@@ -5,13 +5,17 @@ import type {
 } from "@shepherdjerred/agents/contract";
 import {
   AGENT_STATUS_LABEL,
+  agentDisplayName,
   buildReachCommand,
   buildSendCommand,
+  formatPriorityLabel,
   prioritySeverity,
+  readAgentHerdrMeta,
   statusSeverity,
 } from "@shepherdjerred/agents/format";
 import {
   buildAgentRuntimeItems,
+  buildAgentUsageItems,
   QueryErrorState,
   TranscriptBody,
   WorktreesTable,
@@ -35,18 +39,120 @@ import { formatInstant } from "#client/time.ts";
 
 import { agentPlanContentQuery, agentTranscriptQuery } from "./api.ts";
 
+function HubUsageSection({
+  usage,
+}: {
+  readonly usage: AgentProfile["usage"];
+}): React.JSX.Element {
+  return (
+    <Section
+      title="LLM Usage"
+      actions={
+        <span className="hub-agents-chips">
+          <Link to="/llm/traces" className="hub-agents-inline-link">
+            LLM Traces
+          </Link>
+          <Link to="/llm/spend" className="hub-agents-inline-link">
+            LLM Spend
+          </Link>
+        </span>
+      }
+    >
+      {usage === null ? (
+        <State kind="empty">
+          No LLM Gateway usage recorded for this agent yet.
+        </State>
+      ) : (
+        <DescriptionList
+          label="LLM usage summary"
+          items={buildAgentUsageItems(usage, { formatTime: formatInstant })}
+        />
+      )}
+    </Section>
+  );
+}
+
+function orDash(value: string | null): string {
+  return value ?? "—";
+}
+
+function buildHerdrItems(
+  agent: AgentProfile["agent"],
+  priorityText: string | null,
+) {
+  const herdrMeta = readAgentHerdrMeta(agent);
+  return {
+    herdrMeta,
+    items: [
+      { label: "Custom name", value: orDash(herdrMeta.customName) },
+      { label: "Pinned", value: herdrMeta.pinned ? "Yes" : "No" },
+      { label: "Status override", value: orDash(herdrMeta.statusOverride) },
+      { label: "Task", value: orDash(herdrMeta.task) },
+      { label: "Priority", value: orDash(priorityText) },
+      { label: "Core ID", value: orDash(agent.herdrCoreId), mono: true },
+      { label: "hcAddress", value: orDash(agent.hcAddress), mono: true },
+      { label: "Terminal", value: orDash(agent.hcTerminal), mono: true },
+      {
+        label: "Space",
+        value: agent.herdrSpaceName ?? agent.herdrSpace ?? "—",
+      },
+      { label: "Tab", value: agent.herdrTabName ?? agent.herdrTab ?? "—" },
+      { label: "Pane", value: orDash(agent.herdrPane), mono: true },
+    ],
+  };
+}
+
+function HubHerdrSection({
+  profile,
+}: {
+  readonly profile: AgentProfile;
+}): React.JSX.Element {
+  const { agent, priority } = profile;
+  const reachCmd = buildReachCommand(agent);
+  const sendCmd = buildSendCommand(agent);
+  const priorityText = formatPriorityLabel(priority?.priority);
+  const { herdrMeta, items } = buildHerdrItems(agent, priorityText);
+  const hasActions = priorityText !== null || herdrMeta.pinned;
+
+  return (
+    <Section
+      title="Herdr & reachability"
+      actions={
+        hasActions ? (
+          <span className="hub-agents-chips">
+            {herdrMeta.pinned ? <Chip severity="info">Pinned</Chip> : null}
+            {priorityText === null ? null : (
+              <Chip
+                severity={prioritySeverity(priority?.priority)}
+                label="Priority"
+                value={priorityText}
+              />
+            )}
+          </span>
+        ) : undefined
+      }
+    >
+      <DescriptionList label="Herdr attachment" items={items} />
+      <div className="hub-agents-pad">
+        <div className="hub-agents-command-box">
+          <code>{reachCmd}</code>
+          <CopyButton text={reachCmd} label="Copy reach" variant="text" />
+        </div>
+        <div className="hub-agents-command-box">
+          <code>{sendCmd}</code>
+          <CopyButton text={sendCmd} label="Copy send" variant="text" />
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 export function HubOverviewTab({
   profile,
 }: {
   readonly profile: AgentProfile;
 }): React.JSX.Element {
-  const { agent, children, priority } = profile;
-  const reachCmd = buildReachCommand(agent);
-  const sendCmd = buildSendCommand(agent);
-  const priorityText =
-    priority?.priority === null || priority?.priority === undefined
-      ? null
-      : priority.priority.toUpperCase();
+  const { agent, children } = profile;
 
   return (
     <>
@@ -60,44 +166,9 @@ export function HubOverviewTab({
         />
       </Section>
 
-      <Section
-        title="Herdr & reachability"
-        actions={
-          priorityText === null ? undefined : (
-            <Chip
-              severity={prioritySeverity(priority?.priority)}
-              label="Priority"
-              value={priorityText}
-            />
-          )
-        }
-      >
-        <DescriptionList
-          label="Herdr attachment"
-          items={[
-            { label: "Core ID", value: agent.herdrCoreId ?? "—", mono: true },
-            { label: "hcAddress", value: agent.hcAddress ?? "—", mono: true },
-            {
-              label: "Space",
-              value: agent.herdrSpaceName ?? agent.herdrSpace ?? "—",
-            },
-            {
-              label: "Tab",
-              value: agent.herdrTabName ?? agent.herdrTab ?? "—",
-            },
-          ]}
-        />
-        <div className="hub-agents-pad">
-          <div className="hub-agents-command-box">
-            <code>{reachCmd}</code>
-            <CopyButton text={reachCmd} label="Copy reach" variant="text" />
-          </div>
-          <div className="hub-agents-command-box">
-            <code>{sendCmd}</code>
-            <CopyButton text={sendCmd} label="Copy send" variant="text" />
-          </div>
-        </div>
-      </Section>
+      <HubUsageSection usage={profile.usage} />
+
+      <HubHerdrSection profile={profile} />
 
       <Section
         title="Hierarchy"
@@ -136,7 +207,7 @@ export function HubOverviewTab({
                           search={{ tab: "overview" }}
                           className="hub-agents-link"
                         >
-                          {child.name}
+                          {agentDisplayName(child)}
                         </Link>
                         <span className="hub-agents-key">{child.key}</span>
                       </div>

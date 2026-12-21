@@ -2,14 +2,28 @@ import type {
   AgentOwnership,
   AgentOwnershipLink,
   AgentRecord,
+  AgentUsageSummary,
   OwnershipLinkKind,
 } from "@shepherdjerred/agents/contract";
 import {
   AGENT_STATUS_LABEL,
+  agentDisplayName,
+  formatCompactTokens,
+  formatUsageCost,
   statusSeverity,
 } from "@shepherdjerred/agents/format";
-import { QueryErrorState } from "@shepherdjerred/agents/ui";
-import { Chip, Section, State, StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  buildAgentUsageItems,
+  QueryErrorState,
+} from "@shepherdjerred/agents/ui";
+import {
+  Chip,
+  DescriptionList,
+  FigureStrip,
+  Section,
+  State,
+  StatusGlyph,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +31,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { StaleNotice } from "#client/stale-notice.tsx";
+import { formatInstant } from "#client/time.ts";
 
 import { agentOwnershipQuery, type HubAgentDetailTab } from "./api.ts";
 
@@ -117,7 +132,8 @@ function RootSession({
               label={AGENT_STATUS_LABEL[root.status]}
             />
             <AgentNodeLink agentKey={root.key} className="hub-agents-link">
-              {root.name} <span className="hub-agents-key">{root.key}</span>
+              {agentDisplayName(root)}{" "}
+              <span className="hub-agents-key">{root.key}</span>
             </AgentNodeLink>
             {root.hostname === null ? null : <Chip>{root.hostname}</Chip>}
           </div>
@@ -147,7 +163,7 @@ function DirectChildren({
                   label={AGENT_STATUS_LABEL[child.status]}
                 />
                 <AgentNodeLink agentKey={child.key} className="hub-agents-link">
-                  {child.name}{" "}
+                  {agentDisplayName(child)}{" "}
                   <span className="hub-agents-key">{child.key}</span>
                 </AgentNodeLink>
                 {child.hostname === null ? null : <Chip>{child.hostname}</Chip>}
@@ -235,6 +251,48 @@ function OwnershipLinks({
   );
 }
 
+function SubtreeUsageSection({
+  usage,
+}: {
+  readonly usage: AgentUsageSummary;
+}): React.JSX.Element {
+  return (
+    <Section
+      title="Subtree LLM usage"
+      actions={
+        <span className="hub-agents-chips">
+          <Link to="/llm/traces" className="hub-agents-inline-link">
+            LLM Traces
+          </Link>
+          <Link to="/llm/spend" className="hub-agents-inline-link">
+            LLM Spend
+          </Link>
+        </span>
+      }
+    >
+      <FigureStrip
+        label="Subtree LLM usage totals"
+        figures={[
+          {
+            label: "Total tokens",
+            value: formatCompactTokens(usage.totalTokens),
+          },
+          { label: "Subtree cost", value: formatUsageCost(usage.costUsd) },
+          { label: "Turns", value: usage.turns },
+          {
+            label: "Models",
+            value: usage.models.length > 0 ? usage.models.length : "—",
+          },
+        ]}
+      />
+      <DescriptionList
+        label="Subtree LLM usage breakdown"
+        items={buildAgentUsageItems(usage, { formatTime: formatInstant })}
+      />
+    </Section>
+  );
+}
+
 function HubOwnershipGraph({
   ownership,
 }: {
@@ -247,6 +305,9 @@ function HubOwnershipGraph({
   return (
     <>
       <RootSession ownership={ownership} />
+      {ownership.subtreeUsage === null ? null : (
+        <SubtreeUsageSection usage={ownership.subtreeUsage} />
+      )}
       {empty ? (
         <State kind="empty">
           No child agents, worktrees, or ownership links.

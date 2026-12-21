@@ -3,10 +3,12 @@ import {
   createConsoleServer,
   machineToken,
   tailscaleIdentity,
+  type ConsoleEnv,
   type ConsoleServer,
   type IdentityScheme,
   type MachineCredential,
 } from "@shepherdjerred/console-server";
+import type { Context } from "hono";
 import { AGENT_STATUSES } from "#shared/contract.ts";
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
 import {
@@ -18,10 +20,11 @@ import {
   type AgentsArchive,
 } from "#infrastructure/plan-store.ts";
 import type { AgentsRepository } from "#infrastructure/repository.ts";
-import type {
-  BearerScope,
-  BearerTokensConfig,
-  TailscaleConfig,
+import {
+  DEFAULT_HUB_PUBLIC_ORIGIN,
+  type BearerScope,
+  type BearerTokensConfig,
+  type TailscaleConfig,
 } from "#server/config.ts";
 import { mountPriorityRoutes } from "#server/priority-routes.ts";
 import { appRouter } from "#server/router.ts";
@@ -34,8 +37,7 @@ export type CreateAgentsServerOptions = {
   readonly usageClient?: LlmGatewayUsageClient;
   readonly tokens?: BearerTokensConfig;
   readonly tailscale?: TailscaleConfig;
-  readonly staticDir?: string;
-  readonly spaFallback?: boolean;
+  readonly hubPublicOrigin?: string;
   readonly now?: () => Date;
   readonly enforceAuth?: boolean;
   readonly onShutdown?: () => Promise<void>;
@@ -114,6 +116,15 @@ async function renderAgentsMetrics(
   return lines.join("\n");
 }
 
+function redirectToHub(
+  c: Context<ConsoleEnv>,
+  hubOrigin: string,
+  targetPath: string,
+): Response {
+  const search = new URL(c.req.url).search;
+  return c.redirect(`${hubOrigin}${targetPath}${search}`, 302);
+}
+
 export function createAgentsServer(
   options: CreateAgentsServerOptions = {},
 ): ConsoleServer {
@@ -122,6 +133,9 @@ export function createAgentsServer(
   const usageClient = options.usageClient ?? createNoopUsageClient();
   const tokens = options.tokens ?? {};
   const now = options.now ?? (() => new Date());
+  const hubOrigin = (
+    options.hubPublicOrigin ?? DEFAULT_HUB_PUBLIC_ORIGIN
+  ).replace(/\/+$/u, "");
   const schemes = buildIdentitySchemes(tokens, options.tailscale);
   const enforceAuth =
     options.enforceAuth ??
@@ -168,13 +182,18 @@ export function createAgentsServer(
     },
     routes: (app) => {
       mountPriorityRoutes(app, { repository, tokens, now });
+      app.get("/", (c) => redirectToHub(c, hubOrigin, "/agents"));
+      app.get("/a/:key", (c) =>
+        redirectToHub(
+          c,
+          hubOrigin,
+          `/agents/${encodeURIComponent(c.req.param("key"))}`,
+        ),
+      );
+      app.get("/archive", (c) =>
+        redirectToHub(c, hubOrigin, "/agents/archive"),
+      );
     },
-    ...(options.staticDir === undefined
-      ? {}
-      : { staticDir: options.staticDir }),
-    ...(options.spaFallback === undefined
-      ? {}
-      : { spaFallback: options.spaFallback }),
     onShutdown: async () => {
       archive.close();
       await repository.close();

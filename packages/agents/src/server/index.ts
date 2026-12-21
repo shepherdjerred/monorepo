@@ -1,5 +1,4 @@
 import { createAgentsDatabase } from "#infrastructure/prisma-transaction.ts";
-import path from "node:path";
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
 import {
   createLlmGatewayUsageClient,
@@ -16,6 +15,7 @@ import { createS3GatewayArchive } from "#infrastructure/s3-gateway-archive.ts";
 import { createAgentsServer } from "#server/app.ts";
 import { loadAgentsConfig } from "#server/config.ts";
 import { seedFixtureData } from "#server/fixture-seed.ts";
+import { createFixtureUsageClient } from "#server/fixture-server.ts";
 
 export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
   const fixtureMode = argv.includes("--fixture");
@@ -29,7 +29,7 @@ export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
     repository = new InMemoryAgentsRepository();
     const seeded = await seedFixtureData(repository);
     archive = seeded.archive;
-    usageClient = createNoopUsageClient();
+    usageClient = createFixtureUsageClient();
   } else {
     if (config.databaseUrl === undefined) {
       throw new Error(
@@ -55,9 +55,6 @@ export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
     }
   }
 
-  const staticDir =
-    config.staticDir ?? path.resolve(import.meta.dir, "../../dist/client");
-
   const consoleServer = createAgentsServer({
     port: config.port,
     hostname: config.host,
@@ -66,7 +63,7 @@ export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
     usageClient,
     tokens: config.tokens,
     ...(config.tailscale === undefined ? {} : { tailscale: config.tailscale }),
-    staticDir,
+    hubPublicOrigin: config.hubPublicOrigin,
     enforceAuth: !config.fixtureMode,
   });
 

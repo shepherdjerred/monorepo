@@ -3,20 +3,14 @@ import {
   AgentHarnessSchema,
   AgentStatusSchema,
   KNOWN_AGENT_HARNESSES,
-  type AgentLinkCounts,
-  type AgentRecord,
   type AgentStatus,
 } from "@shepherdjerred/agents/contract";
 import {
   AGENT_STATUS_LABEL,
-  buildReachCommand,
-  buildSendCommand,
   formatMachineGroupLabel,
   machineGroupOf,
-  statusSeverity,
 } from "@shepherdjerred/agents/format";
 import {
-  AgentMetaChips,
   buildFleetListQueryInput,
   FleetScopeTabs,
   groupAgentsByMachine,
@@ -25,14 +19,10 @@ import {
 import { useRouteSearch } from "@shepherdjerred/console-client";
 import {
   Button,
-  Chip,
-  CopyButton,
   FigureStrip,
-  RelativeTime,
   SearchField,
   Section,
   State,
-  StatusGlyph,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -48,6 +38,7 @@ import {
   agentsListQuery,
   type AgentsFleetSearch,
 } from "./api.ts";
+import { HubAgentRow } from "./fleet-row.tsx";
 import { HubOrphansSection } from "./orphans-section.tsx";
 import "./agents.css";
 
@@ -87,107 +78,6 @@ export function HubAgentsShell({
       </nav>
       {children}
     </main>
-  );
-}
-
-function HubAgentRow({
-  agent,
-  counts,
-}: {
-  readonly agent: AgentRecord;
-  readonly counts: AgentLinkCounts | undefined;
-}): React.JSX.Element {
-  const reachCmd = buildReachCommand(agent);
-  const sendCmd = buildSendCommand(agent);
-  const countItems =
-    counts === undefined
-      ? []
-      : [
-          { label: "Issues", count: counts.issues, tab: "links" as const },
-          {
-            label: "Incidents",
-            count: counts.incidents,
-            tab: "links" as const,
-          },
-          { label: "PRs", count: counts.prs, tab: "links" as const },
-          {
-            label: "Deliveries",
-            count: counts.deliveries,
-            tab: "links" as const,
-          },
-          {
-            label: "Artifacts",
-            count: counts.artifacts,
-            tab: "links" as const,
-          },
-          { label: "Plans", count: counts.plans, tab: "plans" as const },
-        ].filter((item) => item.count > 0);
-
-  return (
-    <li className="hub-agents-row">
-      <div className="hub-agents-row-head">
-        <div className="hub-agents-identity">
-          <StatusGlyph
-            severity={statusSeverity(agent.status)}
-            label={AGENT_STATUS_LABEL[agent.status]}
-          />
-          <Link
-            to="/agents/$key"
-            params={{ key: agent.key }}
-            search={{ tab: "overview" }}
-            className="hub-agents-link"
-          >
-            {agent.name}
-          </Link>
-          <span className="hub-agents-key">{agent.key}</span>
-          {agent.harness === null ? null : <Chip>{agent.harness}</Chip>}
-          {agent.terminalState === null ? null : (
-            <Chip severity="info">{agent.terminalState}</Chip>
-          )}
-        </div>
-        <span className="hub-agents-muted">
-          Seen <RelativeTime value={agent.lastActivityAt} />
-        </span>
-      </div>
-
-      <AgentMetaChips
-        agent={agent}
-        className="hub-agents-chips"
-        keyClassName="hub-agents-key"
-      />
-
-      <div className="hub-agents-row-head">
-        <div className="hub-agents-chips">
-          {countItems.map((item) => (
-            <Link
-              key={item.label}
-              to="/agents/$key"
-              params={{ key: agent.key }}
-              search={{ tab: item.tab }}
-              className="hub-agents-inline-link"
-            >
-              <Chip label={item.label} value={item.count} />
-            </Link>
-          ))}
-        </div>
-        <div className="hub-agents-chips">
-          <span className="hub-agents-command-pill">
-            <code>{reachCmd}</code>
-            <CopyButton
-              text={reachCmd}
-              label={`Copy reach command for ${agent.name}`}
-            />
-          </span>
-          <span className="hub-agents-command-pill">
-            <code>{sendCmd}</code>
-            <CopyButton
-              text={sendCmd}
-              label={`Copy send command for ${agent.name}`}
-            />
-          </span>
-        </div>
-      </div>
-    </li>
   );
 }
 
@@ -364,6 +254,23 @@ export function AgentsFleetPageView(): React.JSX.Element {
             (agent) => agent.status === "blocked" || agent.status === "stale",
           ).length;
 
+          const renderAgentRows = (
+            agents: readonly (typeof items)[number][],
+          ) => (
+            <ul className="hub-agents-list">
+              {agents.map((agent) => (
+                <HubAgentRow
+                  key={agent.key}
+                  agent={agent}
+                  counts={list.countsByKey[agent.key]}
+                  priority={list.prioritiesByKey[agent.key]}
+                  topLinks={list.topLinksByKey[agent.key]}
+                  usage={list.usageByKey[agent.key]}
+                />
+              ))}
+            </ul>
+          );
+
           return (
             <>
               <StaleNotice errors={meta.errors} label="Agents fleet" />
@@ -397,28 +304,12 @@ export function AgentsFleetPageView(): React.JSX.Element {
                     title={formatMachineGroupLabel(group)}
                     count={agents.length}
                   >
-                    <ul className="hub-agents-list">
-                      {agents.map((agent) => (
-                        <HubAgentRow
-                          key={agent.key}
-                          agent={agent}
-                          counts={list.countsByKey[agent.key]}
-                        />
-                      ))}
-                    </ul>
+                    {renderAgentRows(agents)}
                   </Section>
                 ))
               ) : (
                 <Section title="Agents" count={items.length}>
-                  <ul className="hub-agents-list">
-                    {items.map((agent) => (
-                      <HubAgentRow
-                        key={agent.key}
-                        agent={agent}
-                        counts={list.countsByKey[agent.key]}
-                      />
-                    ))}
-                  </ul>
+                  {renderAgentRows(items)}
                 </Section>
               )}
             </>

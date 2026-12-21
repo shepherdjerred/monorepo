@@ -3,6 +3,7 @@ import type {
   AgentOwnershipLink,
   AgentProfile,
   AgentRecord,
+  AgentUsageSummary,
   DiscoverHit,
   ListAgentsOutput,
   PrOrphan,
@@ -79,9 +80,47 @@ const SAMPLE_AGENT: AgentRecord = {
   exitReason: null,
   seenCount: 3,
   firstMetadata: {},
-  metadata: { branch: "central-agent-registry" },
+  metadata: {
+    branch: "central-agent-registry",
+    herdrAgentName: "Hub Consolidation Lead",
+    herdrPinned: true,
+    herdrTask: "Consolidate Agents and LLM views",
+    herdrStatusOverride: "reviewing",
+  },
   createdAt: NOW_ISO,
   updatedAt: NOW_ISO,
+};
+
+const SAMPLE_USAGE: AgentUsageSummary = {
+  turns: 14,
+  inputTokens: 96_000,
+  cachedInputTokens: 60_000,
+  cacheReadTokens: 60_000,
+  cacheWriteTokens: 8500,
+  outputTokens: 12_400,
+  reasoningTokens: 2800,
+  totalTokens: 176_900,
+  costUsd: 1.24,
+  lastSeenAt: NOW_ISO,
+  billingMode: "api",
+  providers: ["anthropic"],
+  models: ["claude-opus-4-6"],
+};
+
+const SUBTREE_USAGE: AgentUsageSummary = {
+  turns: 22,
+  inputTokens: 154_000,
+  cachedInputTokens: 91_000,
+  cacheReadTokens: 91_000,
+  cacheWriteTokens: 8500,
+  outputTokens: 21_200,
+  reasoningTokens: 4500,
+  totalTokens: 274_700,
+  costUsd: 2.15,
+  lastSeenAt: NOW_ISO,
+  billingMode: "mixed",
+  providers: ["anthropic", "openai"],
+  models: ["claude-opus-4-6", "gpt-5.4"],
 };
 
 const SAMPLE_PROFILE = {
@@ -116,13 +155,36 @@ const SAMPLE_PROFILE = {
       createdAt: NOW_ISO,
       updatedAt: NOW_ISO,
     },
+    {
+      id: "55555555-5555-4555-8555-555555555551",
+      agentId: AGENT_ID,
+      kind: "trace" as const,
+      role: "telemetry",
+      refId: "trace-abc123def456",
+      title: "Agent planning turn",
+      url: null,
+      status: null,
+      viaLinkId: null,
+      metadata: {},
+      createdAt: NOW_ISO,
+      updatedAt: NOW_ISO,
+    },
   ],
   linksByKind: {},
   plans: [],
   children: [],
   snapshots: [],
-  priority: null,
-  usage: null,
+  priority: {
+    coreId: "macbook",
+    terminalId: "t12",
+    priority: "p0" as const,
+    ended: false,
+    revision: 1,
+    updatedAt: NOW_ISO,
+    title: "Hub Consolidation Lead",
+    machineName: "MacBook",
+  },
+  usage: SAMPLE_USAGE,
 } satisfies AgentProfile;
 
 const ROOT_ID = "22222222-2222-4222-8222-222222222222";
@@ -238,8 +300,8 @@ const POPULATED_OWNERSHIP = {
       url: null,
     }),
   ],
-  usage: null,
-  subtreeUsage: null,
+  usage: SAMPLE_USAGE,
+  subtreeUsage: SUBTREE_USAGE,
 } satisfies AgentOwnership;
 
 const EMPTY_OWNERSHIP = {
@@ -253,8 +315,8 @@ const EMPTY_OWNERSHIP = {
   children: [],
   worktrees: [],
   links: [],
-  usage: null,
-  subtreeUsage: null,
+  usage: SAMPLE_USAGE,
+  subtreeUsage: SUBTREE_USAGE,
 } satisfies AgentOwnership;
 
 const ORPHAN_WORKTREE = {
@@ -363,7 +425,7 @@ describe("Hub Agents client module", () => {
     ]);
   });
 
-  it("renders Fleet and Agent Detail views with nested PR -> Delivery links inside Hub", async () => {
+  it("renders Fleet and Agent Detail views with Herdr metadata, LLM usage, and canonical trace links inside Hub", async () => {
     const listData: ListAgentsOutput = {
       items: [SAMPLE_AGENT],
       nextCursor: null,
@@ -375,13 +437,32 @@ describe("Hub Agents client module", () => {
           prs: 1,
           deliveries: 1,
           artifacts: 0,
-          traces: 0,
+          traces: 1,
           plans: 0,
         },
       },
-      prioritiesByKey: {},
-      topLinksByKey: {},
-      usageByKey: {},
+      prioritiesByKey: { [SAMPLE_AGENT.key]: "p0" },
+      topLinksByKey: {
+        [SAMPLE_AGENT.key]: [
+          {
+            kind: "pr",
+            role: "authored",
+            refId: "shepherdjerred/monorepo#5201",
+            title: "feat(agents): hub integration",
+            url: "https://github.com/shepherdjerred/monorepo/pull/5201",
+            status: "open",
+          },
+          {
+            kind: "trace",
+            role: "telemetry",
+            refId: "trace-abc123def456",
+            title: "Agent planning turn",
+            url: null,
+            status: null,
+          },
+        ],
+      },
+      usageByKey: { [SAMPLE_AGENT.key]: SAMPLE_USAGE },
     };
     const { container: fleetContainer } = await mountHub(
       "/agents",
@@ -398,10 +479,47 @@ describe("Hub Agents client module", () => {
       },
     );
     await vi.waitFor(() => {
-      expect(fleetContainer.textContent).toContain("Hub Registry Coordinator");
+      expect(fleetContainer.textContent).toContain("Hub Consolidation Lead");
     }, 10_000);
     expect(fleetContainer.textContent).toContain("MacBook");
     expect(fleetContainer.textContent).toContain("hc://macbook/t12");
+    expect(fleetContainer.textContent).toContain("P0");
+    expect(fleetContainer.textContent).toContain("Pinned");
+    expect(fleetContainer.textContent).toContain("reviewing");
+    expect(fleetContainer.textContent).toContain("#5201");
+    expect(fleetContainer.textContent).toContain(
+      "claude-opus-4-6 · 14 turns · 176.9K tok · $1.24",
+    );
+
+    const { container: overviewContainer } = await mountHub(
+      `/agents/${encodeURIComponent(SAMPLE_AGENT.key)}?tab=overview`,
+      (queryClient) => {
+        queryClient.setQueryData(
+          agentByKeyQuery(SAMPLE_AGENT.key).queryKey,
+          SAMPLE_PROFILE,
+        );
+      },
+    );
+    await vi.waitFor(() => {
+      expect(overviewContainer.textContent).toContain("LLM Usage");
+    }, 10_000);
+    expect(overviewContainer.textContent).toContain("Hub Consolidation Lead");
+    expect(overviewContainer.textContent).toContain(
+      "Consolidate Agents and LLM views",
+    );
+    expect(overviewContainer.textContent).toContain("reviewing");
+    expect(overviewContainer.textContent).toContain("96,000");
+    expect(overviewContainer.textContent).toContain("12,400");
+    expect(overviewContainer.textContent).toContain("2,800");
+    expect(overviewContainer.textContent).toContain("$1.24");
+    const tracesLink = [...overviewContainer.querySelectorAll("a")].find(
+      (link) => link.textContent === "LLM Traces",
+    );
+    expect(tracesLink?.getAttribute("href")).toBe("/llm/traces");
+    const spendLink = [...overviewContainer.querySelectorAll("a")].find(
+      (link) => link.textContent === "LLM Spend",
+    );
+    expect(spendLink?.getAttribute("href")).toBe("/llm/spend");
 
     const { container: detailContainer } = await mountHub(
       `/agents/${encodeURIComponent(SAMPLE_AGENT.key)}?tab=links`,
@@ -421,6 +539,12 @@ describe("Hub Agents client module", () => {
       "via shepherdjerred/monorepo#5201",
     );
     expect(detailContainer.textContent).toContain("rel-hub-20261206");
+    const traceLink = [...detailContainer.querySelectorAll("a")].find((link) =>
+      link.textContent?.includes("Agent planning turn"),
+    );
+    expect(traceLink?.getAttribute("href")).toBe(
+      "/llm/traces?traceId=trace-abc123def456",
+    );
   });
 });
 
@@ -442,6 +566,9 @@ describe("Hub agent ownership neighborhood", () => {
     );
     expect(graphTab?.getAttribute("aria-checked")).toBe("true");
     expect(container.textContent).toContain("Root session");
+    expect(container.textContent).toContain("Subtree LLM usage");
+    expect(container.textContent).toContain("274.7K");
+    expect(container.textContent).toContain("$2.15");
     expect(container.textContent).toContain("Ended");
     expect(container.textContent).toContain(WORKTREE_PATH);
     expect(container.textContent).toContain("Ownership pull request");
