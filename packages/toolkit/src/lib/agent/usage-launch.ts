@@ -1,5 +1,10 @@
-import type { HerdrTerminalFacts } from "./herdr.ts";
-import type { AgentUsage } from "./usage-types.ts";
+import { defaultCommandRunner } from "#lib/tend/process-probe.ts";
+import { isShellProgram, type HerdrTerminalFacts } from "./herdr.ts";
+import type {
+  AgentUsage,
+  ProcessTreeEntry,
+  ProcessTreeSnapshot,
+} from "./usage-types.ts";
 
 const PROVIDERS: ReadonlyMap<string, string> = new Map([
   ["agy", "antigravity"],
@@ -13,24 +18,241 @@ const PROVIDERS: ReadonlyMap<string, string> = new Map([
   ["muse", "muse"],
 ]);
 
-function providerName(program: string | null | undefined): string | undefined {
-  const name = program
-    ?.split(/[\\/]/u)
-    .at(-1)
-    ?.replace(/\.(?:exe|cmd|bat)$/iu, "")
+const MAX_ANCESTOR_DEPTH = 32;
+const MAX_UNWRAP_PASSES = 4;
+const ENV_VALUE_FLAGS = new Set([
+  "-u",
+  "--unset",
+  "-C",
+  "--chdir",
+  "-S",
+  "--split-string",
+]);
+
+export type ProcessTreeRunner = (
+  args: readonly string[],
+  options?: { readonly timeoutMs?: number },
+) => Promise<{ readonly exitCode: number; readonly stdout: string }>;
+
+function baseProgramName(program: string | null | undefined): string {
+  return (program?.split(/[\\/]/u).at(-1) ?? "")
+    .replace(/\.(?:exe|cmd|bat)$/iu, "")
+    .replace(/^-/u, "")
     .toLowerCase();
-  return name === undefined ? undefined : PROVIDERS.get(name);
+}
+
+function providerName(program: string | null | undefined): string | undefined {
+  const name = baseProgramName(program);
+  return name.length === 0 ? undefined : PROVIDERS.get(name);
+}
+
+export function parseProcessTree(stdout: string): ProcessTreeSnapshot {
+  const tree = new Map<number, ProcessTreeEntry>();
+  for (const line of stdout.split("\n")) {
+    const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s*$/u.exec(line);
+    if (match === null) continue;
+    const pid = Number(match[1]);
+    const ppid = Number(match[2]);
+    const pgid = Number(match[3]);
+    if (
+      Number.isInteger(pid) &&
+      pid > 0 &&
+      Number.isInteger(ppid) &&
+      ppid >= 0 &&
+      Number.isInteger(pgid) &&
+      pgid >= 0
+    ) {
+      tree.set(pid, { pid, ppid, pgid });
+    }
+  }
+  return tree;
+}
+
+export async function snapshotProcessTree(
+  runner: ProcessTreeRunner = defaultCommandRunner,
+  platform: NodeJS.Platform = process.platform,
+): Promise<ProcessTreeSnapshot> {
+  if (platform === "win32") return new Map();
+  try {
+    const result = await runner(["ps", "-eo", "pid=,ppid=,pgid="], {
+      timeoutMs: 2000,
+    });
+    return result.exitCode === 0 ? parseProcessTree(result.stdout) : new Map();
+  } catch {
+    return new Map();
+  }
+}
+
+export function isLiveDescendantPid(
+  targetPid: number,
+  roots: readonly (number | null | undefined)[],
+  processes: ProcessTreeSnapshot | undefined,
+): boolean {
+  if (
+    processes === undefined ||
+    !Number.isInteger(targetPid) ||
+    targetPid <= 0 ||
+    !processes.has(targetPid)
+  ) {
+    return false;
+  }
+  const rootSet = new Set<number>();
+  for (const root of roots) {
+    if (
+      root !== undefined &&
+      root !== null &&
+      Number.isInteger(root) &&
+      root > 0
+    ) {
+      rootSet.add(root);
+    }
+  }
+  if (rootSet.size === 0) return false;
+  const visited = new Set<number>();
+  let current = targetPid;
+  for (let depth = 0; depth <= MAX_ANCESTOR_DEPTH; depth += 1) {
+    if (rootSet.has(current)) return true;
+    if (visited.has(current) || current <= 1) return false;
+    visited.add(current);
+    const entry = processes.get(current);
+    if (entry === undefined || entry.ppid <= 0 || entry.ppid === current) {
+      return false;
+    }
+    current = entry.ppid;
+  }
+  return false;
+}
+
+function sharesForegroundShellGroup(
+  targetPid: number,
+  terminal: HerdrTerminalFacts,
+  processes: ProcessTreeSnapshot | undefined,
+): boolean {
+  const fg = terminal.foreground;
+  if (processes === undefined || fg == null || !isShellProgram(fg.name)) {
+    return false;
+  }
+  const target = processes.get(targetPid);
+  const fgEntry = processes.get(fg.pid);
+  return (
+    target !== undefined &&
+    fgEntry !== undefined &&
+    target.pgid > 0 &&
+    target.pgid === fgEntry.pgid
+  );
 }
 
 export function readManagedLaunch(
   terminal: HerdrTerminalFacts,
+  processes?: ProcessTreeSnapshot,
 ): string | undefined {
   const launchId = terminal.labels?.["sj.usage.launch"];
   const pid = terminal.labels?.["sj.usage.pid"];
   if (launchId === undefined || launchId.length === 0) return undefined;
-  if (pid !== undefined && String(terminal.foreground?.pid) !== pid)
-    return undefined;
-  return launchId;
+  if (pid === undefined || pid.length === 0) return launchId;
+  if (String(terminal.foreground?.pid) === pid) return launchId;
+  if (!/^[1-9]\d*$/u.test(pid)) return undefined;
+  const targetPid = Number(pid);
+  if (
+    isLiveDescendantPid(
+      targetPid,
+      [terminal.foreground?.pid, terminal.pid],
+      processes,
+    ) ||
+    sharesForegroundShellGroup(targetPid, terminal, processes)
+  ) {
+    return launchId;
+  }
+  return undefined;
+}
+
+function stripEnvPrefix(argv: readonly string[]): readonly string[] {
+  if (baseProgramName(argv[0]) !== "env") return argv;
+  let index = 1;
+  while (index < argv.length) {
+    const arg = argv[index] ?? "";
+    if (arg === "--") {
+      index += 1;
+      break;
+    }
+    if (ENV_VALUE_FLAGS.has(arg)) {
+      index += 2;
+      continue;
+    }
+    if (arg.startsWith("-") || /^[A-Za-z_]\w*=/u.test(arg)) {
+      index += 1;
+      continue;
+    }
+    break;
+  }
+  return index < argv.length ? argv.slice(index) : argv;
+}
+
+function stripShellWrapper(argv: readonly string[]): readonly string[] {
+  if (!isShellProgram(argv[0])) return argv;
+  let posStart: number | undefined;
+  for (let index = 1; index < argv.length; index += 1) {
+    const arg = argv[index] ?? "";
+    if (arg === "--command" || /^-[A-Za-z]*c$/u.test(arg)) {
+      posStart = index + 2;
+      break;
+    }
+    if (arg.startsWith("--command=")) {
+      posStart = index + 1;
+      break;
+    }
+    if (arg === "--" || !arg.startsWith("-")) {
+      return argv;
+    }
+  }
+  if (posStart === undefined || posStart >= argv.length) return argv;
+  let rest = argv.slice(posStart);
+  if (rest[0] === "--" && rest.length > 1) rest = rest.slice(1);
+  if (rest.length > 1 && (isShellProgram(rest[0]) || rest[0] === "_")) {
+    rest = rest.slice(1);
+  }
+  return rest;
+}
+
+function stripCommandAndAssignments(
+  argv: readonly string[],
+): readonly string[] {
+  let current = argv;
+  if (current[0] === "command" && current.length > 1) {
+    current =
+      current[1] === "--" && current.length > 2
+        ? current.slice(2)
+        : current.slice(1);
+  }
+  let index = 0;
+  while (
+    index + 1 < current.length &&
+    /^[A-Za-z_]\w*=/u.test(current[index] ?? "")
+  ) {
+    index += 1;
+  }
+  return index > 0 ? current.slice(index) : current;
+}
+
+export function unwrapShellArgv(argv: readonly string[]): readonly string[] {
+  let current = argv;
+  for (let pass = 0; pass < MAX_UNWRAP_PASSES; pass += 1) {
+    const next = stripCommandAndAssignments(
+      stripEnvPrefix(stripShellWrapper(current)),
+    );
+    if (next === current) break;
+    current = next;
+  }
+  return current;
+}
+
+function isBareShellForeground(
+  terminal: HerdrTerminalFacts,
+  unwrappedForeground: readonly string[],
+): boolean {
+  if (terminal.foreground == null || !isShellProgram(terminal.foreground.name))
+    return false;
+  return providerName(unwrappedForeground[0]) === undefined;
 }
 
 function argumentsBelongToProvider(
@@ -45,23 +267,31 @@ export function readTerminalProgram(
   launchId: string | undefined,
 ): { provider: string; argv: readonly string[] } | undefined {
   const foreground = terminal.foreground;
+  const foregroundArgv = unwrapShellArgv(foreground?.argv ?? []);
+  const terminalArgv = unwrapShellArgv(terminal.argv);
   const reportedProvider = providerName(terminal.status?.app);
   const foregroundProvider = providerName(foreground?.name);
   const managedProvider =
     launchId === undefined
       ? undefined
       : providerName(terminal.labels?.["sj.usage.provider"]);
+  const fallbackTerminalProvider = isBareShellForeground(
+    terminal,
+    foregroundArgv,
+  )
+    ? undefined
+    : providerName(terminalArgv[0]);
   const provider =
     managedProvider ??
     foregroundProvider ??
     reportedProvider ??
-    providerName(terminal.argv[0]);
+    providerName(foregroundArgv[0]) ??
+    fallbackTerminalProvider;
   if (provider === undefined) return undefined;
-  const foregroundArgv = foreground?.argv ?? [];
   const argv = argumentsBelongToProvider(foregroundArgv, provider)
     ? foregroundArgv
-    : argumentsBelongToProvider(terminal.argv, provider)
-      ? terminal.argv
+    : argumentsBelongToProvider(terminalArgv, provider)
+      ? terminalArgv
       : [];
   return { provider, argv };
 }

@@ -39,10 +39,12 @@ import {
   handleUsageSubcommand,
   handleWhoamiSubcommand,
 } from "./agent-cli.ts";
+import { handleInspectSubcommand } from "./agent/inspect.ts";
 import {
   handleOrphansSubcommand,
   handleOwnershipSubcommand,
 } from "./agent-ownership-cli.ts";
+import { handlePrioritySubcommand } from "./agent/priority.ts";
 import { handleResumeReportSubcommand } from "./agent-resume-report.ts";
 
 export type AgentTrackerPort = {
@@ -458,6 +460,8 @@ const SUBCOMMAND_DISPATCH: Readonly<
   list: handleListSubcommand,
   discover: handleDiscoverSubcommand,
   show: handleShowSubcommand,
+  inspect: handleInspectSubcommand,
+  priority: handlePrioritySubcommand,
   transcript: handleTranscriptSubcommand,
   plan: handlePlanSubcommand,
   ownership: handleOwnershipSubcommand,

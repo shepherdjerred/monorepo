@@ -66,6 +66,19 @@ function mapTerminalStatus(state: string | null): AgentStatus {
   return "active";
 }
 
+function nonEmpty(value: string | null | undefined): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? undefined : trimmed;
+}
+
+/** True when a Herdr terminal belongs to the local host (no `<machine>/` prefix). */
+export function isLocalHerdrTerminal(
+  terminal: Pick<HerdrTerminal, "address">,
+): boolean {
+  return !terminal.address.includes("/");
+}
+
 function compactStrings(
   entries: Readonly<Record<string, string | null | undefined>>,
 ): Record<string, string> {
@@ -108,21 +121,46 @@ export function normalizeCodexIdentities(
   return results;
 }
 
+function pickPreferredSession(
+  candidates: readonly LocalSessionRecord[],
+  launchId: string | undefined,
+): LocalSessionRecord | undefined {
+  if (candidates.length === 0) return undefined;
+  const matchingLaunch =
+    launchId === undefined
+      ? []
+      : candidates.filter((candidate) => candidate.launchId === launchId);
+  const pool = matchingLaunch.length > 0 ? matchingLaunch : candidates;
+  if (pool.length <= 1) return pool[0];
+  return pool.toSorted((left, right) => {
+    const byUpdated = (right.updatedAt ?? "").localeCompare(
+      left.updatedAt ?? "",
+    );
+    return byUpdated === 0
+      ? (right.startedAt ?? "").localeCompare(left.startedAt ?? "")
+      : byUpdated;
+  })[0];
+}
+
 export function matchSessionForTerminal(
   terminal: HerdrTerminal,
   sessions: readonly LocalSessionRecord[],
 ): LocalSessionRecord | undefined {
-  const byAddress = sessions.find(
+  const launchId = nonEmpty(terminal.labels?.["sj.usage.launch"]);
+  const byAddress = sessions.filter(
     (s) => s.hcAddress !== undefined && s.hcAddress === terminal.address,
   );
-  if (byAddress !== undefined) return byAddress;
-  const byBare = sessions.find(
-    (s) =>
-      s.hcAddress === undefined &&
-      s.hcTerminal === terminal.bare &&
-      (terminal.machine === null || s.herdrCoreId === terminal.machine),
+  if (byAddress.length > 0) return pickPreferredSession(byAddress, launchId);
+  const byBare = sessions.filter((s) =>
+    terminal.machine === null
+      ? s.hcTerminal === terminal.bare ||
+        (s.hcAddress !== undefined &&
+          bareTerminalId(s.hcAddress) === terminal.bare)
+      : s.hcAddress === undefined &&
+        s.hcTerminal === terminal.bare &&
+        s.herdrCoreId === terminal.machine,
   );
-  if (byBare !== undefined) return byBare;
+  if (byBare.length > 0) return pickPreferredSession(byBare, launchId);
   if (terminal.cwd === null) return undefined;
   const byCwd = sessions.filter(
     (s) =>
@@ -130,11 +168,7 @@ export function matchSessionForTerminal(
       s.hcTerminal === undefined &&
       (s.cwd === terminal.cwd || s.worktree === terminal.cwd),
   );
-  return byCwd.length <= 1
-    ? byCwd[0]
-    : byCwd.toSorted((a, b) =>
-        (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
-      )[0];
+  return pickPreferredSession(byCwd, launchId);
 }
 
 export function matchWorktreeForTerminal(
@@ -197,30 +231,40 @@ export function buildWorktreePayload(params: {
 
 function sessionMetadataFields(
   session: LocalSessionRecord | undefined,
+  labels: Readonly<Record<string, string>> | undefined,
 ): Record<string, string> {
-  if (session === undefined) return {};
   return compactStrings({
-    harnessVersion: session.harnessVersion,
-    model: session.model,
-    effort: session.effort,
-    sessionId: session.sessionId,
-    sessionFile: session.sessionFile,
-    launchId: session.launchId,
-    plan: session.plan,
-    parentKey: session.parentKey,
+    harnessVersion: session?.harnessVersion,
+    model: session?.model,
+    effort: session?.effort,
+    sessionId: session?.sessionId,
+    sessionFile: session?.sessionFile,
+    launchId:
+      nonEmpty(session?.launchId) ?? nonEmpty(labels?.["sj.usage.launch"]),
+    plan: session?.plan,
+    parentKey: session?.parentKey,
   });
 }
 
 function locationMetadataFields(
   location: HerdrLocation | undefined,
+  labels: Readonly<Record<string, string>> | undefined,
+  session: LocalSessionRecord | undefined,
 ): Record<string, string> {
-  if (location === undefined) return {};
   return compactStrings({
-    herdrSpace: location.spaceId,
-    herdrSpaceName: location.spaceName,
-    herdrTab: location.tabId,
-    herdrTabName: location.tabName,
-    herdrPane: location.pane,
+    herdrSpace:
+      nonEmpty(location?.spaceId) ??
+      nonEmpty(labels?.["herdr.space"]) ??
+      nonEmpty(session?.herdrSpace),
+    herdrSpaceName:
+      nonEmpty(location?.spaceName) ?? nonEmpty(session?.herdrSpaceName),
+    herdrTab:
+      nonEmpty(location?.tabId) ??
+      nonEmpty(labels?.["herdr.tab"]) ??
+      nonEmpty(session?.herdrTab),
+    herdrTabName:
+      nonEmpty(location?.tabName) ?? nonEmpty(session?.herdrTabName),
+    herdrPane: nonEmpty(location?.pane) ?? nonEmpty(session?.herdrPane),
   });
 }
 
@@ -250,11 +294,7 @@ export function resolveHeartbeatParentKey(input: {
     const bareMatch =
       candidate.bare === parentId ||
       bareTerminalId(candidate.address) === parentId;
-    return (
-      bareMatch &&
-      candidate.machine !== null &&
-      candidate.machine === input.terminal.machine
-    );
+    return bareMatch && candidate.machine === input.terminal.machine;
   });
   if (parentTerminal === undefined) return undefined;
   const parentSession = matchSessionForTerminal(parentTerminal, input.sessions);
@@ -289,9 +329,9 @@ function buildEntryMetadata(input: {
     platform: input.platform,
     herdrCoreId: coreId,
     hcTerminal: terminal.bare,
-    hcAddress: terminal.address,
-    ...sessionMetadataFields(session),
-    ...locationMetadataFields(location),
+    hcAddress: nonEmpty(session?.hcAddress) ?? terminal.address,
+    ...sessionMetadataFields(session, terminal.labels),
+    ...locationMetadataFields(location, terminal.labels, session),
     ...gitFields,
     // Unknown parents stay absent. Null would overwrite a stored parentKey.
     ...compactStrings({ parentKey: input.parentKey }),
@@ -311,12 +351,17 @@ export function buildHeartbeatEntry(input: {
   readonly sessions?: readonly LocalSessionRecord[] | undefined;
 }): HeartbeatEntry | null {
   const { terminal, session, worktree, observedAt } = input;
+  // Each host's agent-reporter only heartbeats its own local terminals so
+  // remote peers never get stamped with this host's hostname/machineId.
+  if (!isLocalHerdrTerminal(terminal)) return null;
   const inferredHarness = session?.harness ?? harnessFromApp(terminal.app);
   if (inferredHarness === undefined && session === undefined) return null;
 
   const coreId = session?.herdrCoreId ?? terminal.machine ?? input.machineId;
   const harness = inferredHarness ?? "unknown";
   const key = session?.agentKey ?? `${harness}:${coreId}-${terminal.bare}`;
+  const displayName =
+    nonEmpty(terminal.labels?.["herdr.agent-name"])?.slice(0, 200) ?? harness;
   const parentKey = resolveHeartbeatParentKey({
     session,
     terminal,
@@ -331,7 +376,7 @@ export function buildHeartbeatEntry(input: {
   });
 
   return {
-    agent: { key, kind: "agent", name: harness, metadata },
+    agent: { key, kind: "agent", name: displayName, metadata },
     status: mapTerminalStatus(terminal.state),
     ...(terminal.state === null ? {} : { terminalState: terminal.state }),
     observedAt,

@@ -54,6 +54,9 @@ Commands:
                                          Search agents, transcripts, plans, worktrees & links
   show <TARGET> [--transcript] [--plans] [--json]
                                          Resolve target and render full agent profile card
+  inspect <TARGET> [--json]              Resolve target, ownership, and live local usage
+  priority <list|get|set|clear> [ARGS] [--json]
+                                         Read or update Herdr terminal priorities in packages/agents
   transcript <TARGET> [--tail N] [--json]
                                          Fetch session transcript turns
   usage [LOCAL_TERMINAL...] [--json]      Read per-session usage for live Herdr terminals on this host

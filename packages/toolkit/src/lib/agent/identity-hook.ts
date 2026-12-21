@@ -3,7 +3,6 @@ import os from "node:os";
 import {
   detectEffort,
   detectHarnessVersion,
-  normalizeMachineId,
 } from "@shepherdjerred/agent-identity/detect";
 import { z } from "zod";
 import type { AgentsClient } from "./client.ts";
@@ -11,7 +10,10 @@ import {
   classifyIdentityEvent,
   codexParentKey,
   compactRecord,
+  herdrLocationEnvFields,
+  nonEmpty,
   runSubagentIdentity,
+  tryMachineId,
 } from "./identity-subagent.ts";
 import {
   defaultAgentReporterPaths,
@@ -82,20 +84,6 @@ type SupportedHarness = "claude-code" | "cursor" | "codex";
 
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", String.raw`'\''`)}'`;
-}
-
-function nonEmpty(value: string | undefined): string | undefined {
-  if (value === undefined) return undefined;
-  const trimmed = value.trim();
-  return trimmed.length === 0 ? undefined : trimmed;
-}
-
-function tryMachineId(host: string): string | undefined {
-  try {
-    return normalizeMachineId(host);
-  } catch {
-    return undefined;
-  }
 }
 
 export function claudeIdentityExports(input: unknown): string {
@@ -291,6 +279,7 @@ export function buildStateRecord(
     hcTerminal: nonEmpty(env["HC_TERMINAL_ID"]),
     hcAddress: nonEmpty(env["HC_ADDRESS"]),
     herdrCoreId: nonEmpty(env["HERDR_CORE_ID"]) ?? nonEmpty(env["HC_CORE_ID"]),
+    ...herdrLocationEnvFields(env),
     plan: nonEmpty(env["AGENT_PLAN"]) ?? nonEmpty(env["TRACKER_ACTOR_PLAN"]),
     parentKey: session.parentKey,
   });
@@ -342,6 +331,11 @@ async function registerStartSession(
     hcTerminal: record.hcTerminal,
     hcAddress: record.hcAddress,
     herdrCoreId: record.herdrCoreId,
+    herdrSpace: record.herdrSpace,
+    herdrSpaceName: record.herdrSpaceName,
+    herdrTab: record.herdrTab,
+    herdrTabName: record.herdrTabName,
+    herdrPane: record.herdrPane,
     plan: record.plan,
     parentKey: record.parentKey,
   });

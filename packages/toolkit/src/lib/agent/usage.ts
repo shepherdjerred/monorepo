@@ -1,8 +1,10 @@
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { listTerminalFacts, type HerdrTerminalFacts } from "./herdr.ts";
 import {
   defaultAgentReporterPaths,
+  LocalSessionRecordSchema,
   readLocalJson,
   readLocalSessionRecord,
   type LocalSessionRecord,
@@ -13,6 +15,7 @@ import {
   readLaunchSettings,
   readManagedLaunch,
   readTerminalProgram,
+  snapshotProcessTree,
 } from "./usage-launch.ts";
 import { readMuseUsage } from "./usage-muse.ts";
 import {
@@ -20,6 +23,7 @@ import {
   LocalTerminalIdSchema,
   type AgentUsage,
   type AgentUsageInput,
+  type ProcessTreeSnapshot,
 } from "./usage-types.ts";
 
 const UsageSnapshotSchema = z.object({
@@ -32,13 +36,74 @@ type StoredUsage = {
   readonly identity?: LocalSessionRecord | undefined;
 };
 
+type IdentityCriteria = {
+  readonly id: string;
+  readonly provider: string;
+  readonly launchId: string;
+  readonly snapshotSessionId: string | undefined;
+};
+
+type UsageBatchContext = {
+  readonly reporter: ReturnType<typeof defaultAgentReporterPaths>;
+  readonly now: number;
+  readonly processes: ProcessTreeSnapshot;
+  readonly loadIdentityFiles: () => Promise<readonly LocalSessionRecord[]>;
+};
+
+function matchesStoredIdentity(
+  record: LocalSessionRecord,
+  criteria: IdentityCriteria,
+): boolean {
+  return (
+    record.hcTerminal === criteria.id &&
+    record.harness === criteria.provider &&
+    record.launchId === criteria.launchId &&
+    (criteria.snapshotSessionId === undefined ||
+      criteria.snapshotSessionId === record.sessionId)
+  );
+}
+
+async function readIdentitySessionFiles(
+  sessionsDir: string,
+): Promise<LocalSessionRecord[]> {
+  let names: string[];
+  try {
+    names = await readdir(sessionsDir);
+  } catch {
+    return [];
+  }
+  const identityNames = names.filter(
+    (name) => name.startsWith("identity-") && name.endsWith(".json"),
+  );
+  const parsed = await Promise.all(
+    identityNames.map((name) =>
+      readLocalJson(path.join(sessionsDir, name), LocalSessionRecordSchema),
+    ),
+  );
+  return parsed.filter((record) => record !== undefined);
+}
+
+function pickLatestIdentity(
+  records: readonly LocalSessionRecord[],
+): LocalSessionRecord | undefined {
+  if (records.length <= 1) return records[0];
+  return records.toSorted((left, right) => {
+    const byUpdated = (right.updatedAt ?? "").localeCompare(
+      left.updatedAt ?? "",
+    );
+    if (byUpdated !== 0) return byUpdated;
+    return (right.startedAt ?? "").localeCompare(left.startedAt ?? "");
+  })[0];
+}
+
 async function readStoredUsage(
-  reporter: ReturnType<typeof defaultAgentReporterPaths>,
+  context: Pick<UsageBatchContext, "reporter" | "loadIdentityFiles">,
   id: string,
   provider: string,
   launchId: string | undefined,
 ): Promise<StoredUsage> {
   if (launchId === undefined) return {};
+  const { reporter } = context;
   const [candidateIdentity, candidateSnapshot] = await Promise.all([
     readLocalSessionRecord(reporter.sessionsDir, id),
     readLocalJson(
@@ -51,15 +116,23 @@ async function readStoredUsage(
     candidateSnapshot.session.provider === provider
       ? candidateSnapshot.session
       : undefined;
-  const identity =
-    candidateIdentity?.hcTerminal === id &&
-    candidateIdentity.harness === provider &&
-    candidateIdentity.launchId === launchId &&
-    (snapshot?.sessionId === undefined ||
-      snapshot.sessionId === candidateIdentity.sessionId)
-      ? candidateIdentity
-      : undefined;
-  return { snapshot, identity };
+  const criteria: IdentityCriteria = {
+    id,
+    provider,
+    launchId,
+    snapshotSessionId: snapshot?.sessionId,
+  };
+  if (
+    candidateIdentity !== undefined &&
+    matchesStoredIdentity(candidateIdentity, criteria)
+  ) {
+    return { snapshot, identity: candidateIdentity };
+  }
+  const identityFiles = await context.loadIdentityFiles();
+  const fallbackMatches = identityFiles.filter((record) =>
+    matchesStoredIdentity(record, criteria),
+  );
+  return { snapshot, identity: pickLatestIdentity(fallbackMatches) };
 }
 
 function identityUsage(
@@ -109,16 +182,15 @@ async function adapterUsage(
 
 async function collectTerminal(
   terminal: HerdrTerminalFacts,
-  reporter: ReturnType<typeof defaultAgentReporterPaths>,
-  now: number,
+  context: UsageBatchContext,
 ): Promise<AgentUsage | undefined> {
-  const launchId = readManagedLaunch(terminal);
+  const launchId = readManagedLaunch(terminal, context.processes);
   const program = readTerminalProgram(terminal, launchId);
   if (program === undefined) return undefined;
   const { provider, argv } = program;
   const id = terminal.address;
   const { snapshot, identity } = await readStoredUsage(
-    reporter,
+    context,
     id,
     provider,
     launchId,
@@ -132,7 +204,7 @@ async function collectTerminal(
       provider,
       id,
       argv,
-      home: reporter.home,
+      home: context.reporter.home,
       cwd: terminal.foreground?.cwd ?? terminal.cwd ?? undefined,
       launchId,
       identity,
@@ -140,6 +212,7 @@ async function collectTerminal(
       createdMs: terminal.created_ms,
       pid: terminal.pid ?? undefined,
       foregroundPid: terminal.foreground?.pid,
+      processes: context.processes,
     })),
     ...snapshot,
   };
@@ -148,7 +221,7 @@ async function collectTerminal(
   const result = parsed.data;
   if (result.limits !== undefined) {
     result.limits = result.limits.filter(
-      (limit) => limit.resetsAt === undefined || limit.resetsAt > now,
+      (limit) => limit.resetsAt === undefined || limit.resetsAt > context.now,
     );
   }
   return result;
@@ -160,6 +233,7 @@ export async function readAgentUsage(
     home?: string;
     list?: () => Promise<HerdrTerminalFacts[]>;
     now?: number;
+    processes?: ProcessTreeSnapshot;
   } = {},
 ): Promise<{ terminals: Record<string, AgentUsage> }> {
   const requested = new Set(
@@ -181,10 +255,21 @@ export async function readAgentUsage(
       LocalTerminalIdSchema.safeParse(terminal.address).success &&
       (requested.size === 0 || requested.has(terminal.address)),
   );
+  const processes =
+    options.processes ??
+    (terminals.length > 0 ? await snapshotProcessTree() : new Map());
+  let identityFilesPromise: Promise<LocalSessionRecord[]> | undefined;
+  const context: UsageBatchContext = {
+    reporter,
+    now,
+    processes,
+    loadIdentityFiles: () =>
+      (identityFilesPromise ??= readIdentitySessionFiles(reporter.sessionsDir)),
+  };
   const results = await Promise.all(
     terminals.map(async (terminal) => ({
       id: terminal.address,
-      usage: await collectTerminal(terminal, reporter, now),
+      usage: await collectTerminal(terminal, context),
     })),
   );
   const output: Record<string, AgentUsage> = {};

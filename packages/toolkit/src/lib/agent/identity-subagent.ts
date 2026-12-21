@@ -57,7 +57,7 @@ export type IdentityDispatch =
 export type SubagentHookClient = Pick<AgentsClient, "register" | "end"> &
   Partial<Pick<AgentsClient, "reportWorktree">>;
 
-function nonEmpty(value: string | null | undefined): string | undefined {
+export function nonEmpty(value: string | null | undefined): string | undefined {
   if (value === undefined || value === null) return undefined;
   const trimmed = value.trim();
   return trimmed.length === 0 ? undefined : trimmed;
@@ -73,7 +73,7 @@ export function compactRecord(
   return result;
 }
 
-function tryMachineId(host: string): string | undefined {
+export function tryMachineId(host: string): string | undefined {
   try {
     return normalizeMachineId(host);
   } catch {
@@ -187,6 +187,20 @@ async function parentThreadIdFromSpawnEdges(
   }
 }
 
+export function herdrLocationEnvFields(
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
+  return compactRecord({
+    herdrSpace: nonEmpty(env["HERDR_SPACE_ID"]) ?? nonEmpty(env["HC_SPACE_ID"]),
+    herdrSpaceName:
+      nonEmpty(env["HERDR_SPACE_NAME"]) ?? nonEmpty(env["HC_SPACE_NAME"]),
+    herdrTab: nonEmpty(env["HERDR_TAB_ID"]) ?? nonEmpty(env["HC_TAB_ID"]),
+    herdrTabName:
+      nonEmpty(env["HERDR_TAB_NAME"]) ?? nonEmpty(env["HC_TAB_NAME"]),
+    herdrPane: nonEmpty(env["HERDR_PANE_ID"]) ?? nonEmpty(env["HC_PANE_ID"]),
+  });
+}
+
 function herdrFields(
   env: Readonly<Record<string, string | undefined>>,
   host: string,
@@ -197,13 +211,7 @@ function herdrFields(
     herdrCoreId: nonEmpty(env["HERDR_CORE_ID"]) ?? nonEmpty(env["HC_CORE_ID"]),
     hcTerminal: nonEmpty(env["HC_TERMINAL_ID"]),
     hcAddress: nonEmpty(env["HC_ADDRESS"]),
-    herdrSpace: nonEmpty(env["HERDR_SPACE_ID"]) ?? nonEmpty(env["HC_SPACE_ID"]),
-    herdrSpaceName:
-      nonEmpty(env["HERDR_SPACE_NAME"]) ?? nonEmpty(env["HC_SPACE_NAME"]),
-    herdrTab: nonEmpty(env["HERDR_TAB_ID"]) ?? nonEmpty(env["HC_TAB_ID"]),
-    herdrTabName:
-      nonEmpty(env["HERDR_TAB_NAME"]) ?? nonEmpty(env["HC_TAB_NAME"]),
-    herdrPane: nonEmpty(env["HERDR_PANE_ID"]) ?? nonEmpty(env["HC_PANE_ID"]),
+    ...herdrLocationEnvFields(env),
   });
 }
 
