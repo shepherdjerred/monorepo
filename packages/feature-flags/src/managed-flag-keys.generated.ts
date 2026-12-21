@@ -370,6 +370,7 @@ export const ALERT_DASHBOARD_BOOLEAN_FLAG_KEYS = [
   "alert-dashboard-incidents-takeover-spawn-enabled",
   "alert-dashboard-daily-digest-quiet-clear",
   "alert-dashboard-ci-jobs-enabled",
+  "merge-train-enabled",
 ] as const;
 
 export type AlertDashboardBooleanFlagKey =
@@ -385,6 +386,7 @@ export const ALERT_DASHBOARD_VARIANT_FLAG_KEYS = [
   "alert-dashboard-incidents-takeover-provider",
   "alert-dashboard-incidents-takeover-model-tier",
   "alert-dashboard-incidents-takeover-effort",
+  "merge-train-settings",
 ] as const;
 
 export type AlertDashboardVariantFlagKey =

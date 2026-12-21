@@ -984,3 +984,58 @@ describe("Scheduled reports auto-remediation and quiet-clear digest rollout", ()
     );
   });
 });
+
+describe("Autonomous Merge Train flags", () => {
+  test("declares merge-train-enabled default-off with tracked prod exception and merge-train-settings defaults in alert-dashboard/prod", () => {
+    const prodFlags = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "prod",
+      "alert-dashboard",
+    );
+    const enabled = prodFlags.find(
+      (candidate) => candidate.key === "merge-train-enabled",
+    );
+    if (enabled?.type !== "boolean") {
+      throw new Error("merge-train-enabled missing in alert-dashboard/prod");
+    }
+    expect(enabled).toMatchObject({
+      owner: "alert-dashboard",
+      namespace: "alert-dashboard",
+      source: "merge",
+      type: "boolean",
+      default: false,
+      rollouts: [],
+      rules: [],
+      thresholdRollouts: [],
+    });
+    expect(classifyManagedBoolean(enabled)).toBe("off");
+    expect(managedBooleanDefault("merge-train-enabled", "prod")).toBe(false);
+    expect(enabled.defaultOffExceptions).toEqual([
+      expect.objectContaining({
+        environment: "prod",
+        issue: "AI-2022",
+      }),
+    ]);
+
+    const settings = prodFlags.find(
+      (candidate) => candidate.key === "merge-train-settings",
+    );
+    if (settings?.type !== "variant") {
+      throw new Error("merge-train-settings missing in alert-dashboard/prod");
+    }
+    expect(settings).toMatchObject({
+      owner: "alert-dashboard",
+      namespace: "alert-dashboard",
+      source: "merge",
+      type: "variant",
+      rollouts: [],
+      rules: [],
+      thresholdRollouts: [],
+    });
+    expect(JSON.parse(settings.default)).toEqual({
+      coalesceWindowSeconds: 60,
+      maxBatchSize: 6,
+      speculativeOverlap: true,
+    });
+  });
+});

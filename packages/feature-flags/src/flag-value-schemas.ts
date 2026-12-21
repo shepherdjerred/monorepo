@@ -5,8 +5,12 @@ import {
   ExploreQuotaLimitsSchema,
   ExploreSpendPolicySchema,
   MailSettingsSchema,
+  MergeTrainSettingsSchema,
+  PhotonOwnersSchema,
   PromotionSettingsSchema,
   RedditOutreachSettingsSchema,
+  SemanticVersionSchema,
+  STORM_SEASONS,
 } from "./flag-value-settings.ts";
 import {
   commaListSchema,
@@ -48,52 +52,6 @@ const DECISIONS_MODEL = modelIdFor({ kind: "native", endpoint: "decisions" });
 const CODEX_MODEL = modelIdFor({ kind: "codexSdk" });
 const CLAUDE_AGENT_MODEL = modelIdFor({ kind: "claudeAgentSdk" });
 const PlexSectionIdSchema = z.string().regex(/^[1-9]\d*$/u);
-
-/** `@shepherdjerred/storm-theme` catalog ids plus `auto` (`SeasonChoiceSchema`). */
-const STORM_SEASONS = [
-  "auto",
-  "normal",
-  "spring",
-  "summer",
-  "autumn",
-  "winter",
-  "newyear",
-  "valentines",
-  "easter",
-  "midsummer",
-  "harvest",
-  "halloween",
-  "thanksgiving",
-  "christmas",
-] as const;
-
-/** Mirrors Scout's `SemanticVersionSchema`, with its `i` flag spelled out so JSON Schema keeps it. */
-const SemanticVersionSchema = z
-  .string()
-  .regex(
-    /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/u,
-  );
-
-/**
- * Photon owner handles: the literal `[]` (none) or up to 20 comma-separated
- * handles of at most 200 characters (temporal `ImessageOwnersSchema`).
- */
-const PhotonOwnersSchema = z
-  .string()
-  .regex(
-    /^[^,\s](?:[^,]*[^,\s])?(?:,\s*[^,\s](?:[^,]*[^,\s])?)*$/u,
-    "Expected `[]` or comma-separated handles",
-  )
-  .refine(
-    (value) => value === "[]" || value.split(",").length <= 20,
-    "At most 20 owner handles",
-  )
-  .refine(
-    (value) =>
-      value === "[]" ||
-      value.split(",").every((entry) => entry.trim().length <= 200),
-    "Each owner handle is at most 200 characters",
-  );
 
 /**
  * The decoded type of every managed variant flag, keyed by flag key. This is
@@ -277,6 +235,9 @@ export const flagValueSchemas = {
   "alert-dashboard-incidents-takeover-effort": variantString(
     z.enum(["low", "medium", "high", "xhigh", "max"]),
   ),
+
+  // merge queue, a Hub module (`merge/src/*`, deployment `alert-dashboard/prod`)
+  "merge-train-settings": variantJson(MergeTrainSettingsSchema),
 
   // temporal reports (`temporal/src/config/mail.ts`)
   "temporal-email-recipient": variantString(EmailSchema),

@@ -1,5 +1,9 @@
 {
-  "alert-dashboard": ["packages/alert-dashboard", "packages/incidents"],
+  "alert-dashboard": [
+    "packages/alert-dashboard",
+    "packages/incidents",
+    "packages/merge"
+  ],
   "analytics": ["packages/analytics"],
   "arcade": ["packages/arcade"],
   "artifacts": ["packages/artifacts"],

@@ -423,3 +423,71 @@ describe("model-id routes", () => {
     expect(ModelRouteSchema.safeParse(malformed).success).toBe(false);
   });
 });
+
+describe("merge-train-settings", () => {
+  test("decodes and encodes canonical merge-train-settings payloads", () => {
+    expect(
+      decodeVariantValue(
+        "merge-train-settings",
+        '{"coalesceWindowSeconds":60,"maxBatchSize":6,"speculativeOverlap":true}',
+      ),
+    ).toEqual({
+      coalesceWindowSeconds: 60,
+      maxBatchSize: 6,
+      speculativeOverlap: true,
+    });
+    expect(
+      encodeVariantValue("merge-train-settings", {
+        coalesceWindowSeconds: 0,
+        maxBatchSize: 2,
+        speculativeOverlap: false,
+      }),
+    ).toBe(
+      '{"coalesceWindowSeconds":0,"maxBatchSize":2,"speculativeOverlap":false}',
+    );
+    const decodedSettings: unknown = {
+      coalesceWindowSeconds: 600,
+      maxBatchSize: 15,
+      speculativeOverlap: true,
+    };
+    expect(
+      flagValueSchema("merge-train-settings").parse(decodedSettings),
+    ).toEqual({
+      coalesceWindowSeconds: 600,
+      maxBatchSize: 15,
+      speculativeOverlap: true,
+    });
+  });
+
+  test.each([
+    [
+      '{"coalesceWindowSeconds":-1,"maxBatchSize":6,"speculativeOverlap":true}',
+      "/coalesceWindowSeconds",
+    ],
+    [
+      '{"coalesceWindowSeconds":601,"maxBatchSize":6,"speculativeOverlap":true}',
+      "/coalesceWindowSeconds",
+    ],
+    [
+      '{"coalesceWindowSeconds":60,"maxBatchSize":1,"speculativeOverlap":true}',
+      "/maxBatchSize",
+    ],
+    [
+      '{"coalesceWindowSeconds":60,"maxBatchSize":16,"speculativeOverlap":true}',
+      "/maxBatchSize",
+    ],
+    [
+      '{"coalesceWindowSeconds":60,"maxBatchSize":6,"speculativeOverlap":"yes"}',
+      "/speculativeOverlap",
+    ],
+    [
+      '{"coalesceWindowSeconds":60,"maxBatchSize":6,"speculativeOverlap":true,"extra":1}',
+      "",
+    ],
+  ] as const)("rejects invalid merge-train-settings %s at %j", (raw, path) => {
+    const result = validateVariantValue("merge-train-settings", raw);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues.map((issue) => issue.path)).toContain(path);
+  });
+});
