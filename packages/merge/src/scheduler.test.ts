@@ -180,3 +180,25 @@ test("queue, waiting for checks, GitHub and main proof times partition activity 
     tipSha: null,
   });
 });
+
+test("cancelling a needs-action batch preserves prior failure context", () => {
+  const failed: MergeStatus = {
+    ...status,
+    state: "needs-action",
+    needsAction: true,
+    reason: "GitHub declined the merge request (HTTP 400): bad stack",
+  };
+  const cancelled = mutate(failed, "cancel", {
+    requestId: crypto.randomUUID(),
+    expectedAttempt: 1,
+  });
+  expect(cancelled.state).toBe("cancelled");
+  expect(cancelled.reason).toBe(
+    "Cancelled by operator (was: GitHub declined the merge request (HTTP 400): bad stack)",
+  );
+  const plain = mutate({ ...status, state: "queued", reason: null }, "cancel", {
+    requestId: crypto.randomUUID(),
+    expectedAttempt: 1,
+  });
+  expect(plain.reason).toBe("Cancelled by operator");
+});

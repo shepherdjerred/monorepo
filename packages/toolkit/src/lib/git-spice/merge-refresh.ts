@@ -68,8 +68,7 @@ function sameBranches(original: Pull[], current: Pull[]) {
         pull.node_id !== original[i].node_id ||
         pull.stack?.number !== original[i].stack?.number ||
         pull.base.ref !== original[i].base.ref,
-    ) ||
-    current[0]?.base.sha !== original[0]?.base.sha
+    )
   )
     throw new Error(
       "Main or pull request branches changed during refresh. Inspect the stack.",
@@ -119,7 +118,19 @@ async function observe(members: MergeMember[], read: GitHubRead) {
   return pulls;
 }
 
-async function workspace(pulls: Pull[], io: RefreshIO) {
+async function remoteMain(git: RefreshIO["git"]) {
+  const rows = await git("ls-remote", "--refs", "origin", "refs/heads/main");
+  const entry = rows
+    .split("\n")
+    .find((line) => line.endsWith("\trefs/heads/main"));
+  const hash = entry?.split("\t")[0];
+  const parsed = sha.safeParse(hash);
+  if (!parsed.success)
+    throw new Error("Remote branch moved. Inspect origin before retrying.");
+  return parsed.data;
+}
+
+async function workspace(pulls: Pull[], expectedMain: string, io: RefreshIO) {
   const { git } = io;
   const top = pulls.at(-1)?.head.ref;
   if (
@@ -155,7 +166,7 @@ async function workspace(pulls: Pull[], io: RefreshIO) {
       "Refresh requires a main-based git-spice checkout with a single monorepo origin.",
     );
   const base = await git("rev-parse", "--verify", "refs/heads/main");
-  if (base !== pulls[0]?.base.sha)
+  if (base !== expectedMain)
     throw new Error(
       "Local main is stale. Fast-forward main in its owning worktree before retrying.",
     );
@@ -205,12 +216,12 @@ async function verifySpice(pulls: Pull[], io: RefreshIO) {
 
 async function verifyRefs(
   pulls: Pull[],
+  main: string,
   git: RefreshIO["git"],
   expected?: MergeMember[],
 ) {
-  const main = sha.parse(pulls[0]?.base.sha);
   const references = new Map([
-    ["refs/heads/main", main],
+    ["refs/heads/main", sha.parse(main)],
     ...pulls.map((p) => ["refs/heads/" + p.head.ref, p.head.sha] as const),
   ] as const);
   const rows = await git("ls-remote", "--refs", "origin", ...references.keys());
@@ -297,9 +308,10 @@ export async function refreshDownstack(
       "Only a failed operator submission can refresh its own downstack.",
     );
   const original = await observe(item.members, io.read);
-  const main = await workspace(original, io);
+  const originMain = await remoteMain(io.git);
+  const main = await workspace(original, originMain, io);
   await verifySpice(original, io);
-  await verifyRefs(original, io.git);
+  await verifyRefs(original, main, io.git);
   const trees = await precompute(original, main, io.git);
   const branch = original.at(-1)?.head.ref;
   if (branch === undefined) throw new Error("Missing branch");
@@ -312,10 +324,10 @@ export async function refreshDownstack(
   const next = await restacked(original, trees, main, io.git);
   const observed = await observe(item.members, io.read);
   sameBranches(original, observed);
-  if ((await workspace(observed, io)) !== main)
+  if ((await workspace(observed, main, io)) !== main)
     throw new Error("Main moved during restack. Inspect the local result.");
   await verifySpice(observed, io);
-  await verifyRefs(observed, io.git, next);
+  await verifyRefs(observed, main, io.git, next);
   await io.checkAttempt();
   if (
     (await io.spice([
@@ -332,9 +344,9 @@ export async function refreshDownstack(
     );
   const published = await observe(next, io.read);
   sameBranches(original, published);
-  await workspace(published, io);
+  await workspace(published, main, io);
   await verifySpice(published, io);
-  await verifyRefs(published, io.git);
+  await verifyRefs(published, main, io.git);
   return next;
 }
 

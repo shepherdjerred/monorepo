@@ -210,6 +210,6 @@ export function createMergeHubServer(options: MergeServerOptions) {
         return false;
       }
     },
-    close: () => store.database.close(),
+    close: () => store.close(),
   };
 }

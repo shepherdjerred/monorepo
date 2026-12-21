@@ -2,7 +2,7 @@ import {
   MergeStatusSchema,
   MergeWorkSchema,
 } from "@shepherdjerred/ops-model/merge.ts";
-import type { SQL } from "bun";
+import { SQL } from "bun";
 import { z } from "zod";
 import { MergeError, waitSatisfied } from "./scheduler.ts";
 
@@ -25,23 +25,117 @@ export async function load(sql: SQL, id: string) {
   return fromRow(row);
 }
 
+type ChangeListener = (raw: string) => void;
+
+async function safeCloseSql(sql: SQL | null): Promise<void> {
+  if (sql === null) return;
+  try {
+    await sql.close();
+  } catch {
+    // Ignore close errors during shutdown or failed reconnect.
+  }
+}
+
+async function safeUnlisten(
+  pending: Promise<{ unlisten: () => Promise<void> }> | null,
+): Promise<void> {
+  if (pending === null) return;
+  try {
+    const handle = await pending;
+    await handle.unlisten();
+  } catch {
+    // Ignore unlisten errors during shutdown.
+  }
+}
+
+/** Multiplexes PostgreSQL LISTEN merge_changes over a single dedicated
+ * connection so concurrent operator waits cannot exhaust the write pool. */
+export class MergeChangeBroker {
+  private readonly listeners = new Set<ChangeListener>();
+  private listenerSql: SQL | null = null;
+  private activeListen: Promise<{ unlisten: () => Promise<void> }> | null =
+    null;
+  private closed = false;
+
+  constructor(private readonly databaseUrl: string) {}
+
+  private async openListener(): Promise<{ unlisten: () => Promise<void> }> {
+    const sql = new SQL({ url: this.databaseUrl, max: 1 });
+    this.listenerSql = sql;
+    try {
+      return await sql.listen("merge_changes", (raw) => {
+        for (const listener of this.listeners) listener(raw);
+      });
+    } catch (error: unknown) {
+      if (this.listenerSql === sql) {
+        this.activeListen = null;
+        this.listenerSql = null;
+      }
+      await safeCloseSql(sql);
+      throw error;
+    }
+  }
+
+  private ensureSubscribed(): Promise<{ unlisten: () => Promise<void> }> {
+    if (this.activeListen !== null) return this.activeListen;
+    const subscription = this.openListener();
+    this.activeListen = subscription;
+    return subscription;
+  }
+
+  async subscribe(listener: ChangeListener): Promise<() => void> {
+    if (this.closed) throw new Error("Merge broker closed");
+    this.listeners.add(listener);
+    try {
+      await this.ensureSubscribed();
+    } catch (error: unknown) {
+      this.listeners.delete(listener);
+      throw error;
+    }
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+    this.listeners.clear();
+    const pending = this.activeListen;
+    const sql = this.listenerSql;
+    this.activeListen = null;
+    this.listenerSql = null;
+    await safeUnlisten(pending);
+    await safeCloseSql(sql);
+  }
+}
+
+export type WaitForBatchOptions = {
+  id: string;
+  after: number;
+  aborted: AbortSignal;
+  broker?: MergeChangeBroker;
+};
+
 /** Subscribe before the read, then re-read authoritative state on wakeup. */
-export async function waitForBatch(
-  sql: SQL,
-  id: string,
-  after: number,
-  aborted: AbortSignal,
-) {
+export async function waitForBatch(sql: SQL, options: WaitForBatchOptions) {
+  const { id, after, aborted, broker } = options;
   const signal = AbortSignal.any([aborted, AbortSignal.timeout(10_000)]);
   const changed = Promise.withResolvers<boolean>();
   const wake = () => {
     changed.resolve(true);
   };
   signal.addEventListener("abort", wake, { once: true });
-  const listener = await sql.listen("merge_changes", (raw) => {
+  const onChange: ChangeListener = (raw) => {
     const [batch, value] = raw.split(":");
     if (batch === id && (value === "terminal" || Number(value) > after)) wake();
-  });
+  };
+  let unsubscribe: () => Promise<void> | void;
+  if (broker === undefined) {
+    const listener = await sql.listen("merge_changes", onChange);
+    unsubscribe = () => listener.unlisten();
+  } else {
+    unsubscribe = await broker.subscribe(onChange);
+  }
   try {
     const { status } = await load(sql, id);
     if (waitSatisfied(status, after) || signal.aborted) return status;
@@ -50,7 +144,7 @@ export async function waitForBatch(
     return latest.status;
   } finally {
     signal.removeEventListener("abort", wake);
-    await listener.unlisten();
+    await unsubscribe();
   }
 }
 

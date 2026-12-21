@@ -94,7 +94,7 @@ async function postHub(
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.any([deps.signal, AbortSignal.timeout(10_000)]),
+    signal: AbortSignal.any([deps.signal, AbortSignal.timeout(25_000)]),
   });
   if (!response.ok) {
     const message =

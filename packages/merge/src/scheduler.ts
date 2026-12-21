@@ -46,7 +46,13 @@ export function mutate(
   if (operation === "cancel") {
     if (command.members !== undefined)
       throw new MergeError("Cancellation cannot change batch membership", 400);
-    return { ...status, state: "cancelled", reason: "Cancelled by operator" };
+    const reason =
+      status.state === "needs-action" &&
+      status.reason !== null &&
+      status.reason !== ""
+        ? `Cancelled by operator (was: ${status.reason})`
+        : "Cancelled by operator";
+    return { ...status, state: "cancelled", reason };
   }
   if (status.state !== "needs-action")
     throw new MergeError("Only a blocked batch can be retried");

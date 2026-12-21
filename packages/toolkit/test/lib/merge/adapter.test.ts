@@ -399,3 +399,33 @@ test("GitHub API 2026-03-10 omitted merge_commit_sha works for submit, prepare, 
     vi.unstubAllGlobals();
   }
 });
+
+test("GitHub 400/422 decline and failed async receipts preserve sanitized error details (AI-2018)", async () => {
+  const { work, io, routes } = candidate(true);
+  io.put.mockResolvedValueOnce(
+    Response.json(
+      {
+        message: "Base branch was modified",
+        errors: [{ message: "Stack member requires linear history" }],
+      },
+      { status: 400 },
+    ),
+  );
+  const declined = await runMergeWork(work, io);
+  expect(declined).toMatchObject({
+    kind: "needs-action",
+    reason: expect.stringContaining(
+      "HTTP 400): Base branch was modified; Stack member requires linear history",
+    ),
+  });
+
+  const rec = { ...work, kind: "reconcile" as const, githubRequestId: UUID };
+  routes.set(`${pullPath(100)}/merge-async/${UUID}`, {
+    status: "failed",
+    details: { message: "Repository rule violations found" },
+  });
+  expect(await runMergeWork(rec, io)).toMatchObject({
+    kind: "rejected",
+    reason: expect.stringContaining("Repository rule violations found"),
+  });
+});

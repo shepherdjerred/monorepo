@@ -17,10 +17,12 @@ beforeEach(() => {
 import {
   parseConflictPaths,
   runCheckPrMergeConflictsImpl,
-  type CommitStatusState,
-  type ConflictCheckClient,
-  type ConflictCheckPullRef,
 } from "./check-pr-merge-conflicts.ts";
+import type {
+  CommitStatusState,
+  ConflictCheckClient,
+  ConflictCheckPullRef,
+} from "./merge-conflicts/client.ts";
 import { isTransientGitMergeTreeFailure } from "./check-pr-merge-conflicts-git.ts";
 import type { CheckPrMergeConflictsInput } from "#shared/schemas.ts";
 
@@ -633,5 +635,51 @@ describe("runCheckPrMergeConflictsImpl transient git merge-tree retries", () => 
     expect(result).toMatchObject({ clean: 0, conflicts: 0, errored: 1 });
     expect(sentry.captureException).toHaveBeenCalledOnce();
     expect(statusCalls).toHaveLength(0);
+  });
+
+  it("retries PR lookup briefly when a stacked child PR registers pull.stack after pushing (AI-2013)", async () => {
+    const { client, statusCalls } = makeClient([]);
+    const sleepCalls: number[] = [];
+    let getPrCalls = 0;
+    const basePr = {
+      number: 42,
+      head: {
+        sha: SINGLE_PR_INPUT.headSha,
+        ref: "child-branch",
+        repo: { id: 1 },
+      },
+      base: { ref: "parent-branch", repo: { id: 1 } },
+    };
+    const result = await runCheckPrMergeConflictsImpl(
+      { ...SINGLE_PR_INPUT, baseRef: "parent-branch" },
+      {
+        ...singlePrDeps,
+        createClient: () => ({
+          ...client,
+          getPr: async () => {
+            getPrCalls += 1;
+            return getPrCalls === 1
+              ? basePr
+              : {
+                  ...basePr,
+                  stack: {
+                    number: 7,
+                    position: 2,
+                    size: 2,
+                    base: { ref: "main", sha: "a".repeat(40) },
+                  },
+                };
+          },
+        }),
+        sleep: async (ms) => {
+          sleepCalls.push(ms);
+        },
+      },
+    );
+
+    expect(getPrCalls).toBe(2);
+    expect(sleepCalls).toEqual([1500, 2500]);
+    expect(result).toMatchObject({ clean: 1, conflicts: 0, errored: 0 });
+    expect(statusCalls[0]?.state).toBe("success");
   });
 });
