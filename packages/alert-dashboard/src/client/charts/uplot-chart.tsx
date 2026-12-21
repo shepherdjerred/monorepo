@@ -1,3 +1,4 @@
+import { Temporal } from "@js-temporal/polyfill";
 import { useCallback, useMemo } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
@@ -20,6 +21,7 @@ import {
 import { restingLegendIdxs } from "./legend-idxs.ts";
 import { useResolvedTheme, type Theme } from "#client/theme.ts";
 import { formatValue, type ValueUnit } from "#shared/ops-format";
+import { toContractDate } from "#shared/time";
 
 export type ChartSeries = {
   name: string;
@@ -42,6 +44,8 @@ export type UplotChartProps = {
   readonly mode?: ChartMode | undefined;
   readonly threshold?: ChartThreshold | undefined;
   readonly syncKey?: string | undefined;
+  readonly timeZone?: string | undefined;
+  readonly formatLegendValue?: ((value: number) => string) | undefined;
 };
 
 const syncGroups = new Map<string, ReturnType<typeof uPlot.sync>>();
@@ -122,7 +126,7 @@ function buildSeriesOptions(options: {
         label: entry.name,
         stroke,
         width: mode === "bar" ? 1.5 : 2,
-        points: { show: false },
+        points: { show: mode === "line" && entry.points.length === 1 },
         value: (_chart, _plotted, seriesIdx, dataIdx) =>
           format(legendIndividualValue(rawData, seriesIdx, dataIdx)),
       };
@@ -193,6 +197,8 @@ export function UplotChart({
   mode = "line",
   threshold,
   syncKey,
+  timeZone,
+  formatLegendValue,
 }: UplotChartProps): React.JSX.Element {
   const theme = useResolvedTheme();
   const rawData = useMemo(() => alignSeries(series), [series]);
@@ -207,6 +213,10 @@ export function UplotChart({
       }
       const chrome = CHART_CHROME[theme];
       const format = (value: number | null) => formatValue(value, unit);
+      const formatLegend = (value: number | null) =>
+        value === null || formatLegendValue === undefined
+          ? format(value)
+          : formatLegendValue(value);
       const axis = {
         stroke: chrome.axis,
         grid: { stroke: chrome.grid, width: 1 },
@@ -237,6 +247,19 @@ export function UplotChart({
         {
           width: Math.max(node.clientWidth, 240),
           height,
+          ...(timeZone === undefined
+            ? {}
+            : {
+                tzDate: (timestamp) =>
+                  uPlot.tzDate(
+                    toContractDate(
+                      Temporal.Instant.fromEpochMilliseconds(
+                        Math.trunc(timestamp * 1000),
+                      ),
+                    ),
+                    timeZone,
+                  ),
+              }),
           cursor: {
             points: { size: mode === "bar" ? 6 : 8 },
             drag: { x: false, y: false },
@@ -285,7 +308,7 @@ export function UplotChart({
             rawData,
             mode,
             theme,
-            format,
+            format: formatLegend,
           }),
         },
         plotData,
@@ -303,7 +326,19 @@ export function UplotChart({
         chart.destroy();
       };
     },
-    [height, mode, plotData, rawData, series, syncKey, theme, threshold, unit],
+    [
+      formatLegendValue,
+      height,
+      mode,
+      plotData,
+      rawData,
+      series,
+      syncKey,
+      theme,
+      threshold,
+      timeZone,
+      unit,
+    ],
   );
   return (
     <div

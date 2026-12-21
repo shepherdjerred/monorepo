@@ -28,7 +28,6 @@ import {
   TRACE_PROVIDER_FILTER_OPTIONS,
   billingModeLabel,
   formatInt,
-  formatUsd,
   type TraceModeFilter,
 } from "./presentation.ts";
 import {
@@ -36,6 +35,7 @@ import {
   type Provider,
   type TraceArchiveRow,
 } from "./schema.ts";
+import { formatTraceCost } from "./trace-cost.ts";
 
 function UnifiedTraceStreamSection({
   onSelectTrace,
@@ -187,11 +187,7 @@ function UnifiedTraceStreamSection({
                           <td className="ui-num">
                             {`${formatInt(row.input_tokens)} / ${formatInt(row.output_tokens)}`}
                           </td>
-                          <td className="ui-num">
-                            {row.billing_mode === "subscription"
-                              ? "$0.00"
-                              : formatUsd(row.cost_usd)}
-                          </td>
+                          <td className="ui-num">{formatTraceCost(row)}</td>
                           <td className="ui-num">
                             <Chip
                               severity={row.status_code >= 400 ? "error" : "ok"}

@@ -3,13 +3,10 @@ import { Temporal } from "@js-temporal/polyfill";
 import {
   ProviderSchema,
   type BillingMode,
-  type DailySpendRow,
   type KillSwitch,
   type ProviderPriority,
   type QuotaSnapshot,
   type QuotaWindow,
-  type SpendSummaryRow,
-  type TraceArchiveRow,
 } from "./schema.ts";
 
 export const HIGH_UTILIZATION_THRESHOLD = 90;
@@ -48,20 +45,6 @@ const HARNESS_TITLES: ReadonlyMap<string, string> = new Map([
   ["moonshot", "Kimi"],
   ["cursor", "Cursor"],
   ["kimi", "Kimi"],
-]);
-
-/** Approximate USD-per-1M-token rates used to estimate notional value for flat subscription calls. */
-const NOTIONAL_RATES_PER_MILLION: ReadonlyMap<
-  string,
-  { readonly input: number; readonly output: number }
-> = new Map([
-  ["anthropic", { input: 3, output: 15 }],
-  ["openai", { input: 2.5, output: 10 }],
-  ["google", { input: 1.25, output: 5 }],
-  ["xai", { input: 3, output: 15 }],
-  ["groq", { input: 0.59, output: 0.79 }],
-  ["meta", { input: 0.4, output: 0.8 }],
-  ["moonshot", { input: 0.6, output: 2.5 }],
 ]);
 
 const usdStandardFormatter = new Intl.NumberFormat("en-US", {
@@ -221,16 +204,23 @@ function parseInstantMs(iso: string): number | null {
   }
 }
 
+export function quotaWindowHasReset(
+  window: QuotaWindow,
+  nowMs: number,
+): boolean {
+  const resetsAtMs =
+    window.resets_at === null ? null : parseInstantMs(window.resets_at);
+  return resetsAtMs !== null && resetsAtMs <= nowMs;
+}
+
 function filterActiveWindows(snapshot: QuotaSnapshot): readonly QuotaWindow[] {
   const capturedAtMs = parseInstantMs(snapshot.captured_at);
   if (capturedAtMs === null) {
     return snapshot.windows;
   }
-  return snapshot.windows.filter((window) => {
-    if (window.resets_at === null) return true;
-    const resetsAtMs = parseInstantMs(window.resets_at);
-    return resetsAtMs === null || resetsAtMs > capturedAtMs;
-  });
+  return snapshot.windows.filter(
+    (window) => !quotaWindowHasReset(window, capturedAtMs),
+  );
 }
 
 export function primaryQuotaWindow(
@@ -273,6 +263,7 @@ export function computeRecommendedHarness(
   quotas: readonly QuotaSnapshot[],
   priorities: readonly ProviderPriority[],
   killSwitches: readonly KillSwitch[],
+  nowMs: number,
 ): RecommendedHarness | null {
   if (hasGlobalKillSwitch(killSwitches)) {
     return null;
@@ -299,12 +290,13 @@ export function computeRecommendedHarness(
     if (usedPercent === null) {
       continue;
     }
-    const anyHighOrExhausted = activeWindows.some(
+    const anyUnavailable = activeWindows.some(
       (window) =>
-        window.used_percent !== null &&
-        window.used_percent >= HIGH_UTILIZATION_THRESHOLD,
+        quotaWindowHasReset(window, nowMs) ||
+        (window.used_percent !== null &&
+          window.used_percent >= HIGH_UTILIZATION_THRESHOLD),
     );
-    if (anyHighOrExhausted) {
+    if (anyUnavailable) {
       continue;
     }
     candidates.push({
@@ -333,159 +325,4 @@ export function computeRecommendedHarness(
       return left.priority - right.priority;
     })[0] ?? null
   );
-}
-
-export function estimateTokenEquivUsd(
-  provider: string,
-  inputTokens: number,
-  outputTokens: number,
-): number {
-  const rates = NOTIONAL_RATES_PER_MILLION.get(provider.toLowerCase()) ?? {
-    input: 2,
-    output: 8,
-  };
-  const inputUsd = (Math.max(0, inputTokens) / 1_000_000) * rates.input;
-  const outputUsd = (Math.max(0, outputTokens) / 1_000_000) * rates.output;
-  return inputUsd + outputUsd;
-}
-
-export type SpendMetricsSummary = {
-  readonly apiCashUsd: number;
-  readonly subEquivUsd: number;
-  readonly totalRequests: number;
-  readonly activeWorkloads: number;
-  readonly totalInputTokens: number;
-  readonly totalOutputTokens: number;
-};
-
-function resolveSubEquivUsd(
-  costUsd: number,
-  provider: string,
-  inputTokens: number,
-  outputTokens: number,
-): number {
-  return costUsd > 0
-    ? costUsd
-    : estimateTokenEquivUsd(provider, inputTokens, outputTokens);
-}
-
-function summarizeFromRows(
-  rows: readonly {
-    readonly caller: string;
-    readonly provider: string;
-    readonly billing_mode: string;
-    readonly cost_usd: number;
-    readonly input_tokens: number;
-    readonly output_tokens: number;
-    readonly request_count: number;
-  }[],
-  extraCallers: readonly string[],
-): SpendMetricsSummary {
-  let apiCashUsd = 0;
-  let subEquivUsd = 0;
-  let totalRequests = 0;
-  let totalInputTokens = 0;
-  let totalOutputTokens = 0;
-  const workloads = new Set<string>(extraCallers);
-
-  for (const row of rows) {
-    workloads.add(row.caller);
-    totalRequests += row.request_count;
-    totalInputTokens += row.input_tokens;
-    totalOutputTokens += row.output_tokens;
-    if (row.billing_mode === "api") {
-      apiCashUsd += row.cost_usd;
-    } else {
-      subEquivUsd += resolveSubEquivUsd(
-        row.cost_usd,
-        row.provider,
-        row.input_tokens,
-        row.output_tokens,
-      );
-    }
-  }
-
-  return {
-    apiCashUsd,
-    subEquivUsd,
-    totalRequests,
-    activeWorkloads: workloads.size,
-    totalInputTokens,
-    totalOutputTokens,
-  };
-}
-
-export function summarizeSpendMetrics(
-  spendRows: readonly SpendSummaryRow[],
-  traces: readonly TraceArchiveRow[],
-): SpendMetricsSummary {
-  const traceCallers = traces.map((trace) => trace.caller);
-  if (spendRows.length > 0) {
-    return summarizeFromRows(
-      spendRows.map((row) => ({
-        caller: row.caller,
-        provider: row.provider,
-        billing_mode: row.billing_mode,
-        cost_usd: row.total_cost_usd,
-        input_tokens: row.total_input_tokens,
-        output_tokens: row.total_output_tokens,
-        request_count: row.request_count,
-      })),
-      traceCallers,
-    );
-  }
-  return summarizeFromRows(
-    traces.map((trace) => ({
-      caller: trace.caller,
-      provider: trace.provider,
-      billing_mode: trace.billing_mode,
-      cost_usd: trace.cost_usd,
-      input_tokens: trace.input_tokens,
-      output_tokens: trace.output_tokens,
-      request_count: 1,
-    })),
-    [],
-  );
-}
-
-export type DailySpendSeries = {
-  readonly name: string;
-  readonly points: readonly [number, number][];
-};
-
-export function buildDailySpendSeries(
-  rows: readonly DailySpendRow[],
-): readonly DailySpendSeries[] {
-  const buckets = new Map<number, { apiCash: number; subEquiv: number }>();
-
-  for (const row of rows) {
-    const dayEpochSec = Math.floor(
-      Temporal.PlainDate.from(row.day).toZonedDateTime({ timeZone: "UTC" })
-        .epochMilliseconds / 1000,
-    );
-    const current = buckets.get(dayEpochSec) ?? { apiCash: 0, subEquiv: 0 };
-    if (row.billing_mode === "api") {
-      current.apiCash += row.cost_usd;
-    } else {
-      current.subEquiv += resolveSubEquivUsd(
-        row.cost_usd,
-        row.provider,
-        row.input_tokens,
-        row.output_tokens,
-      );
-    }
-    buckets.set(dayEpochSec, current);
-  }
-
-  const days = [...buckets.keys()].toSorted((a, b) => a - b);
-  return [
-    {
-      name: "API Cash Spend",
-      points: days.map((day) => [day, buckets.get(day)?.apiCash ?? 0]),
-    },
-    {
-      name: "Subscription Equiv Value",
-      points: days.map((day) => [day, buckets.get(day)?.subEquiv ?? 0]),
-    },
-  ];
 }

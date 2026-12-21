@@ -3,7 +3,6 @@ import {
   Button,
   Chip,
   FigureStrip,
-  Meter,
   Section,
   State,
   Switch,
@@ -18,6 +17,7 @@ import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { useState } from "react";
 
 import { StaleNotice } from "#client/stale-notice.tsx";
+import { age } from "#client/time.ts";
 
 import {
   llmAliasesQuery,
@@ -33,20 +33,21 @@ import {
 } from "./api.ts";
 import {
   buildPriorityMap,
-  formatInt,
-  formatPercent,
-  formatResetCountdown,
-  formatUsd,
   harnessTitle,
   providerTitle,
   sortQuotasByPriority,
-  summarizeSpendMetrics,
 } from "./presentation.ts";
+import { QuotaWindows } from "./quota-window.tsx";
 import {
   SetPriorityRequestSchema,
   type ProviderPriority,
   type QuotaSnapshot,
 } from "./schema.ts";
+import {
+  formatSpendTotal,
+  spendHint,
+  summarizeSpendMetrics,
+} from "./spend-presentation.ts";
 
 function parsePriorityProvider(value: string | undefined) {
   if (value === undefined) return null;
@@ -222,6 +223,9 @@ export function QuotaStripSection(): React.JSX.Element {
                         <div className="llm-quota-meta">
                           <span>{providerTitle(snapshot.provider)}</span>
                           <span>{snapshot.host}</span>
+                          <time dateTime={snapshot.captured_at}>
+                            {`Observed ${age(snapshot.captured_at)}`}
+                          </time>
                           {snapshot.plan_tier !== null && (
                             <Chip>{snapshot.plan_tier}</Chip>
                           )}
@@ -231,23 +235,10 @@ export function QuotaStripSection(): React.JSX.Element {
                             </Chip>
                           )}
                         </div>
-                        <div className="llm-quota-windows">
-                          {snapshot.windows.map((window) => (
-                            <div
-                              key={window.window_id}
-                              className="llm-quota-window"
-                            >
-                              <Meter
-                                block
-                                label={window.window_label}
-                                value={window.used_percent ?? 0}
-                                max={100}
-                                text={formatPercent(window.used_percent)}
-                                detail={`Resets ${formatResetCountdown(window.resets_at, nowMs)}`}
-                              />
-                            </div>
-                          ))}
-                        </div>
+                        <QuotaWindows
+                          windows={snapshot.windows}
+                          nowMs={nowMs}
+                        />
                       </article>
                     );
                   })}
@@ -316,14 +307,14 @@ export function TelemetryAndPolicyRow(): React.JSX.Element {
                   figures={[
                     {
                       label: "API Cash Spend",
-                      value: formatUsd(metrics.apiCashUsd),
-                      hint: `${formatInt(metrics.totalRequests)} total requests`,
+                      value: formatSpendTotal(metrics.api),
+                      hint: spendHint(metrics.api, "Recorded API charges"),
                       href: "/llm/spend",
                     },
                     {
-                      label: "Sub Equiv Value",
-                      value: formatUsd(metrics.subEquivUsd),
-                      hint: `${formatInt(metrics.activeWorkloads)} active workloads`,
+                      label: "Subscription API Equivalent",
+                      value: formatSpendTotal(metrics.subscription),
+                      hint: spendHint(metrics.subscription, "Covered by plans"),
                       severity: "info",
                     },
                     {

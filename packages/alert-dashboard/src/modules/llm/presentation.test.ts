@@ -3,15 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   billingModeLabel,
-  buildDailySpendSeries,
-  computeRecommendedHarness,
+  computeRecommendedHarness as recommendHarness,
   formatInt,
   formatPercent,
   formatResetCountdown,
   formatUsd,
   providerTitle,
   sortQuotasByPriority,
-  summarizeSpendMetrics,
 } from "./presentation.ts";
 import type {
   DailySpendRow,
@@ -21,8 +19,25 @@ import type {
   SpendSummaryRow,
   TraceArchiveRow,
 } from "./schema.ts";
+import { formatTraceCost } from "./trace-cost.ts";
+import {
+  buildDailySpendSeries,
+  formatSpendTotal,
+  spendHint,
+  spendRowTotal,
+  summarizeSpendMetrics,
+} from "./spend-presentation.ts";
 
 const NOW_ISO = "2026-12-16T06:00:00Z";
+const NOW_MS = Temporal.Instant.from(NOW_ISO).epochMilliseconds;
+
+function computeRecommendedHarness(
+  quotas: readonly QuotaSnapshot[],
+  priorities: readonly ProviderPriority[],
+  killSwitches: readonly KillSwitch[],
+) {
+  return recommendHarness(quotas, priorities, killSwitches, NOW_MS);
+}
 
 function makeQuota(
   provider: QuotaSnapshot["provider"],
@@ -117,6 +132,56 @@ describe("llm presentation helpers", () => {
     expect(formatPercent(42.5)).toBe("42.5%");
     expect(formatPercent(31)).toBe("31%");
     expect(formatPercent(null)).toBe("—");
+  });
+
+  it("keeps recorded trace costs and distinguishes unavailable pricing from zero", () => {
+    expect(formatTraceCost(makeTrace({}))).toBe("$1.50 API cost");
+    expect(
+      formatTraceCost(
+        makeTrace({ billing_mode: "subscription", cost_usd: 0.00001 }),
+      ),
+    ).toBe("<$0.0001 API equiv.");
+    expect(formatTraceCost(makeTrace({ cost_usd: 0 }))).toBe(
+      "API cost unavailable",
+    );
+    expect(
+      formatTraceCost(
+        makeTrace({
+          billing_mode: "subscription",
+          cost_usd: 0,
+        }),
+      ),
+    ).toBe("API equivalent unavailable");
+    expect(
+      formatTraceCost(
+        makeTrace({
+          billing_mode: "subscription",
+          cost_usd: 0,
+          cost_basis: "provider_reported",
+        }),
+      ),
+    ).toBe("$0.00 API equiv.");
+    expect(
+      formatTraceCost(
+        makeTrace({
+          billing_mode: "subscription",
+          cost_usd: 0.0004,
+          cost_basis: "api_equivalent",
+        }),
+      ),
+    ).toBe("$0.0004 est. API equiv.");
+    expect(
+      formatTraceCost(
+        makeTrace({
+          cost_usd: 0,
+          input_tokens: 0,
+          cost_basis: "unknown",
+        }),
+      ),
+    ).toBe("API cost unavailable");
+    expect(formatTraceCost(makeTrace({ cost_usd: 0, input_tokens: 0 }))).toBe(
+      "$0.00 API cost",
+    );
   });
 
   it("formats reset countdowns cleanly", () => {
@@ -228,6 +293,29 @@ describe("llm presentation helpers", () => {
 });
 
 describe("computeRecommendedHarness edge cases", () => {
+  it("does not reuse a primary quota reading after its reset boundary", () => {
+    const quotas = [
+      makeQuota("anthropic", "claude", 18, [
+        {
+          window_id: "7d_all",
+          window_label: "7-day all models",
+          window_kind: "rolling",
+          used_percent: 25,
+          resets_at: "2026-12-20T06:00:00Z",
+        },
+      ]),
+    ];
+    const priorities = [makePriority("anthropic", 1)];
+    const reset = Temporal.Instant.from(
+      "2026-12-16T08:30:00Z",
+    ).epochMilliseconds;
+    expect(recommendHarness(quotas, priorities, [], reset - 1)).toMatchObject({
+      provider: "anthropic",
+      usedPercent: 18,
+    });
+    expect(recommendHarness(quotas, priorities, [], reset)).toBeNull();
+  });
+
   it("normalizes provider kill-switch targets case-insensitively and handles missing, null, expired, and high weekly windows", () => {
     const priorities = [
       makePriority("anthropic", 1),
@@ -301,7 +389,9 @@ describe("computeRecommendedHarness edge cases", () => {
       ),
     ).toMatchObject({ provider: "google", usedPercent: 45 });
   });
+});
 
+describe("LLM spend presentation", () => {
   it("summarizes spend metrics and builds daily spend series", () => {
     const spendRows: SpendSummaryRow[] = [
       {
@@ -342,6 +432,12 @@ describe("computeRecommendedHarness edge cases", () => {
         cost_usd: 2.5,
         started_at: "2026-12-16T04:00:00Z",
       }),
+      makeTrace({
+        billing_mode: "subscription",
+        cost_usd: 0,
+        cost_basis: "catalog",
+        started_at: "2026-12-16T04:30:00Z",
+      }),
     ];
 
     const dailyRows: DailySpendRow[] = [
@@ -372,29 +468,77 @@ describe("computeRecommendedHarness edge cases", () => {
         output_tokens: 100,
         request_count: 1,
       },
+      {
+        day: "2026-12-16",
+        provider: "anthropic",
+        billing_mode: "subscription",
+        cost_usd: 0,
+        input_tokens: 1000,
+        output_tokens: 100,
+        request_count: 1,
+        unpriced_request_count: 0,
+      },
+      {
+        day: "2026-12-17",
+        provider: "meta",
+        billing_mode: "subscription",
+        cost_usd: 0.0047,
+        input_tokens: 1000,
+        output_tokens: 100,
+        request_count: 2,
+        unpriced_request_count: 1,
+      },
     ];
     const summary = summarizeSpendMetrics(spendRows, traces);
-    expect(summary.apiCashUsd).toBeCloseTo(14.82);
-    expect(summary.subEquivUsd).toBeCloseTo(3);
+    expect(summary.api.costUsd).toBeCloseTo(14.82);
+    expect(summary.subscription.unpricedRequestCount).toBe(58);
+    expect(formatSpendTotal(summary.subscription)).toBe("Unavailable");
     expect(summary.totalRequests).toBe(192);
     expect(summary.activeWorkloads).toBe(2);
 
     const series = buildDailySpendSeries(dailyRows);
     expect(series).toHaveLength(2);
     expect(series[0]?.name).toBe("API Cash Spend");
-    expect(series[1]?.name).toBe("Subscription Equiv Value");
+    expect(series[1]?.name).toBe("Subscription API Equivalent");
+    expect(series[1]?.unpricedRequestCount).toBe(2);
 
     const dec15Sec =
       Temporal.Instant.from("2026-12-15T00:00:00Z").epochMilliseconds / 1000;
     const dec16Sec =
       Temporal.Instant.from("2026-12-16T00:00:00Z").epochMilliseconds / 1000;
+    const dec17Sec =
+      Temporal.Instant.from("2026-12-17T00:00:00Z").epochMilliseconds / 1000;
     expect(series[0]?.points).toEqual([
       [dec15Sec, 1.25],
       [dec16Sec, 2.5],
     ]);
     expect(series[1]?.points).toEqual([
-      [dec15Sec, 3],
       [dec16Sec, 0],
+      [dec17Sec, 0.0047],
     ]);
   });
+});
+
+it("reports explicitly unpriced rollup requests without replacing the recorded totals", () => {
+  const row: SpendSummaryRow = {
+    caller: "hermes",
+    provider: "anthropic",
+    billing_mode: "subscription",
+    total_cost_usd: 0.05,
+    total_input_tokens: 42_000,
+    total_output_tokens: 1000,
+    request_count: 3,
+    unpriced_request_count: 1,
+  };
+  const partial = spendRowTotal(row);
+  expect(formatSpendTotal(partial)).toBe("$0.05");
+  expect(spendHint(partial, "Recorded amount")).toBe(
+    "Recorded amount · 1 request unpriced",
+  );
+  const zero = spendRowTotal({
+    ...row,
+    total_cost_usd: 0,
+    unpriced_request_count: 0,
+  });
+  expect(formatSpendTotal(zero)).toBe("$0.00");
 });

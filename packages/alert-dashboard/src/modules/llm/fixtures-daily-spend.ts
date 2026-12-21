@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 
 import type { DailySpendRow, TraceArchiveRow } from "./schema.ts";
+import { recordedTraceCostUsd } from "./trace-cost.ts";
 
 /**
  * The fixture gateway's `GET /admin/v1/spend/daily`: the seeded traces rolled
@@ -31,12 +32,15 @@ export function buildFixtureDailySpend(
       output_tokens: 0,
       request_count: 0,
     };
+    const cost = recordedTraceCostUsd(trace);
     rows.set(key, {
       ...row,
-      cost_usd: row.cost_usd + trace.cost_usd,
+      cost_usd: row.cost_usd + (cost ?? 0),
       input_tokens: row.input_tokens + trace.input_tokens,
       output_tokens: row.output_tokens + trace.output_tokens,
       request_count: row.request_count + 1,
+      unpriced_request_count:
+        (row.unpriced_request_count ?? 0) + (cost === null ? 1 : 0),
     });
   }
   return [...rows.values()].toSorted(

@@ -25,6 +25,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { fixedClock } from "#shared/time";
+
 import { LlmOverviewPage } from "./overview-page.tsx";
 import {
   SetPriorityRequestSchema,
@@ -245,7 +247,7 @@ function makeFixtureTelemetry(): {
       uncompressed_bytes: 3120,
       input_tokens: 4200,
       output_tokens: 680,
-      cost_usd: 0,
+      cost_usd: 0.00472,
       status_code: 200,
       started_at: NOW,
     },
@@ -396,8 +398,7 @@ function dispatchMockApi(opts: {
 
 const cleanups: (() => void)[] = [];
 
-async function mountOverview() {
-  const dataset = createFixtureDataset();
+async function mountOverview(dataset = createFixtureDataset()) {
   const priorityUpdates: { provider: string; priority: number }[] = [];
 
   const fetchMock = vi
@@ -508,6 +509,7 @@ async function mountOverview() {
 }
 
 beforeEach(async () => {
+  vi.setSystemTime(fixedClock(NOW).now().epochMilliseconds);
   await setViewport(VIEWPORTS.desktop);
 });
 
@@ -515,6 +517,7 @@ afterEach(() => {
   for (const fn of cleanups.splice(0)) {
     fn();
   }
+  vi.useRealTimers();
 });
 
 describe("LLM Console Overview page", () => {
@@ -527,10 +530,45 @@ describe("LLM Console Overview page", () => {
       expect(container.textContent).toContain("Herdr Auto-Pick: Muse");
       expect(container.textContent).toContain("$14.82");
       expect(container.textContent).toContain("claude-sonnet-4-5");
+      expect(container.textContent).toContain("$0.0047 API equiv.");
+      expect(container.textContent).toContain("$0.03 API cost");
       expectNoHorizontalOverflow();
       await expectNoAxeViolations(container);
     },
   );
+
+  it("shows unavailable pricing and stale or missing quota readings in context", async () => {
+    const dataset = createFixtureDataset();
+    dataset.traces = dataset.traces.map((trace) =>
+      trace.trace_id === TRACE_ID ? { ...trace, cost_usd: 0 } : trace,
+    );
+    dataset.quotas = dataset.quotas.map((snapshot) => ({
+      ...snapshot,
+      windows: snapshot.windows.map((window, index) => {
+        if (index !== 0) return window;
+        if (snapshot.provider === "anthropic") {
+          return { ...window, resets_at: NOW };
+        }
+        if (snapshot.provider === "openai") {
+          return { ...window, used_percent: null };
+        }
+        return window;
+      }),
+    }));
+    const { container } = await mountOverview(dataset);
+    const claude = container.querySelector('[aria-label="Claude quota card"]');
+    const codex = container.querySelector('[aria-label="Codex quota card"]');
+
+    expect(container.textContent).toContain("API equivalent unavailable");
+    expect(claude?.textContent).toContain("Stale · last read");
+    expect(codex?.textContent).toContain("Usage unavailable");
+    expect(
+      claude?.querySelector('[role="meter"][aria-label="5-hour session"]'),
+    ).toBeNull();
+    expect(
+      codex?.querySelector('[role="meter"][aria-label="5-hour session"]'),
+    ).toBeNull();
+  });
 
   it("reorders provider priority and opens the accessible trace payload drawer", async () => {
     setTheme("light");
@@ -574,6 +612,7 @@ describe("LLM Console Overview page", () => {
       const dialog = document.querySelector('[role="dialog"]');
       expect(dialog).not.toBeNull();
       expect(dialog?.textContent).toContain("Summarize gateway status");
+      expect(dialog?.textContent).toContain("$0.0047 API equiv.");
     });
 
     await expectNoAxeViolations();
