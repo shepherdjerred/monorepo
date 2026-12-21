@@ -1,0 +1,798 @@
+{
+  "revision": "29476964cb450a4018f8e08a55e21eddd106f401",
+  "totalFindings": 277,
+  "exportedFindings": 100,
+  "truncated": true,
+  "findings": [
+    {
+      "kind": "missing-release-evidence",
+      "model": "gpt-5.4-nano",
+      "reason": "No dated stable release found for the tracked openai nano tier; verify its lifecycle and availability",
+      "source": "https://developers.openai.com/api/docs/models/all"
+    },
+    {
+      "kind": "catalog-added",
+      "model": "gpt-6.3-astra",
+      "reason": "Added with provider-documented metadata corroborated by the two direct-provider datasets",
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.3-astra"
+    },
+    {
+      "kind": "provider-migration",
+      "model": "gemini-3-pro-image-preview",
+      "replacement": "gemini-3-pro-image",
+      "reason": "The Gemini API lifecycle notice recommends this successor; verify the route, capabilities, and pricing",
+      "source": "https://aistudio.google.com/docs/deprecations"
+    },
+    {
+      "kind": "provider-migration",
+      "model": "gemini-3.1-flash-image-preview",
+      "replacement": "gemini-nano-banana-3",
+      "reason": "The Gemini API lifecycle notice recommends this successor; verify the route, capabilities, and pricing",
+      "source": "https://aistudio.google.com/docs/deprecations"
+    },
+    {
+      "kind": "provider-migration",
+      "model": "gemini-2.5-flash-image",
+      "replacement": "gemini-3.1-flash-lite-image",
+      "reason": "The Gemini API lifecycle notice recommends this successor; verify the route, capabilities, and pricing",
+      "source": "https://aistudio.google.com/docs/deprecations"
+    },
+    {
+      "kind": "missing-release-evidence",
+      "model": "muse-wonder-1.0",
+      "reason": "No dated stable release found for the tracked meta wonder tier; verify its lifecycle and availability",
+      "source": "https://dev.meta.ai/docs"
+    },
+    {
+      "kind": "uncataloged-id",
+      "model": "claude-sonnet-4-5",
+      "reason": "Model ID is absent from the shared catalog; verify its route and metadata.",
+      "path": "packages/alert-dashboard/src/modules/llm/policies-sections.tsx",
+      "line": 249
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/arcade/config.example.toml",
+      "line": 34
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.5",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6-astra",
+      "replacement": "gpt-6.3-astra",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.2-astra",
+      "replacement": "gpt-6.3-astra",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/delivery/registrations/v2/tofu-openai/prod/configuration.json",
+      "line": 4
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/discord-plays-pokemon/config.example.toml",
+      "line": 112
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/discord-plays-pokemon/packages/backend/scripts/goal-benchmark.ts",
+      "line": 58
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/discord-plays-pokemon/packages/backend/src/config/schema.ts",
+      "line": 19
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-harness.ts",
+      "line": 16
+    },
+    {
+      "kind": "upgrade",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Latest stable release in the same provider and tier",
+      "path": "packages/dotfiles/private_dot_codex/agents/ci-driver.toml",
+      "line": 3
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/feature-flags/src/managed-flag-inventory.json",
+      "line": 2250
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/cdk8s/src/resources/arcade.ts",
+      "line": 197
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 611
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 611
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 619
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 620
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 621
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 623
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 633
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 634
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 635
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 637
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 647
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 648
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 649
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 651
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 663
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 671
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 672
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-terra",
+      "replacement": "gpt-6.1-terra",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 673
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-6.1-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 675
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-luna",
+      "replacement": "gpt-6-luna",
+      "reason": "Catalog routes, capabilities, limits, or service tiers require compatibility review",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 685
+    },
+    {
+      "kind": "review-usage",
+      "model": "gpt-5.6-sol",
+      "replacement": "gpt-6.2-sol",
+      "reason": "Verify the caller, constraints and coupled references before migrating this use.",
+      "path": "packages/homelab/src/tofu/openai/desired-state.json",
+      "line": 686
+    }
+  ]
+}

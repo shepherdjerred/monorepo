@@ -1607,5 +1607,48 @@
     },
     "status": "current",
     "routes": {}
+  },
+  "gpt-6.3-astra": {
+    "id": "gpt-6.3-astra",
+    "provider": "openai",
+    "displayName": "GPT-6.3 Astra",
+    "description": "OpenAI flagship reasoning model. API limits, supported tools, and standard pricing from https://developers.openai.com/api/docs/models/gpt-6.3-astra (30-minute cache-write rate).",
+    "pricing": {
+      "modality": "text",
+      "input": 8,
+      "cachedInput": 0.4,
+      "cacheWrite": 10,
+      "output": 40,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5
+      },
+      "longContextSurcharge": {
+        "thresholdInputTokens": 272000,
+        "inputMultiplier": 2,
+        "outputMultiplier": 1.5
+      }
+    },
+    "contextWindow": 1050000,
+    "capabilities": {
+      "inputModalities": ["text", "image", "audio"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": true,
+      "reasoning": true,
+      "supportsTemperature": false,
+      "supportsTopP": false,
+      "maxTokens": 128000,
+      "effortTiers": ["low", "medium", "high", "xhigh", "max"]
+    },
+    "status": "current",
+    "routes": {
+      "native": {
+        "provider": "openai",
+        "modelId": "gpt-6.3-astra",
+        "endpoint": "language"
+      }
+    }
   }
 }
