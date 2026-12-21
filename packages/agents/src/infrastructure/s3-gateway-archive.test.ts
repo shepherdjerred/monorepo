@@ -293,3 +293,158 @@ describe("createS3GatewayArchive transcripts and search", () => {
     expect(await failingArchive.searchTranscripts("anything", 10)).toEqual([]);
   });
 });
+
+describe("createS3GatewayArchive SSE wrappers and targeted search", () => {
+  it("extracts wrapped SSE envelopes, preserves text-before-tool order, deduplicates suffix overlaps, and finds older sessions", async () => {
+    const turn1Key = "llm-archive/v1/2026/12/20/sse-wrap/span-1.json.gz";
+    const turn2Key = "llm-archive/v1/2026/12/20/sse-wrap/span-2.json.gz";
+    const blobs = new Map<string, Uint8Array>([
+      [
+        `/llm-archive/${turn1Key}`,
+        gzipJson({
+          startedAt: "2026-12-20T17:00:00.000Z",
+          endedAt: "2026-12-20T17:00:02.000Z",
+          requestBody: {
+            messages: [
+              { role: "user", content: "Turn 1 prompt" },
+              { role: "assistant", content: "Turn 1 reply" },
+              { role: "user", content: "Turn 2 prompt" },
+            ],
+          },
+          responseBody: {
+            sse: true,
+            truncated: false,
+            events: [
+              {
+                type: "content_block_start",
+                content_block: { type: "text" },
+              },
+              {
+                type: "content_block_delta",
+                delta: { type: "text_delta", text: "Let me check." },
+              },
+              { type: "content_block_stop" },
+              {
+                type: "content_block_start",
+                content_block: { type: "tool_use", name: "bash" },
+              },
+              {
+                type: "content_block_delta",
+                delta: {
+                  type: "input_json_delta",
+                  partial_json: '{"cmd":"ls"}',
+                },
+              },
+              { type: "content_block_stop" },
+            ],
+          },
+        }),
+      ],
+      [
+        `/llm-archive/${turn2Key}`,
+        gzipJson({
+          startedAt: "2026-12-20T17:00:05.000Z",
+          endedAt: "2026-12-20T17:00:06.000Z",
+          requestBody: {
+            // Compacted history starts mid-conversation (suffix overlap)
+            messages: [
+              { role: "user", content: "Turn 2 prompt" },
+              {
+                role: "assistant",
+                content: [
+                  { type: "text", text: "Let me check." },
+                  { type: "tool_use", name: "bash", input: { cmd: "ls" } },
+                ],
+              },
+              { role: "user", content: "Follow-up prompt" },
+            ],
+          },
+          responseBody: {
+            sse: true,
+            truncated: false,
+            events: [
+              {
+                type: "content_block_delta",
+                delta: { type: "text_delta", text: "Follow-up answer" },
+              },
+            ],
+          },
+        }),
+      ],
+    ]);
+
+    const oldSessionTraces = [
+      {
+        trace_id: "sse-wrap",
+        span_id: "span-1",
+        provider: "anthropic",
+        model: "claude-opus-4-6",
+        caller: "claude-code",
+        host: "karpathy",
+        session_id: "sess-old-999",
+        archive_bucket: "llm-archive",
+        archive_key: turn1Key,
+        started_at: "2026-12-20T17:00:00.000Z",
+      },
+      {
+        trace_id: "sse-wrap",
+        span_id: "span-2",
+        provider: "anthropic",
+        model: "claude-opus-4-6",
+        caller: "claude-code",
+        host: "karpathy",
+        session_id: "sess-old-999",
+        archive_bucket: "llm-archive",
+        archive_key: turn2Key,
+        started_at: "2026-12-20T17:00:05.000Z",
+      },
+    ];
+
+    const archive = createS3GatewayArchive({
+      s3: S3_CONFIG,
+      gateway: GATEWAY_CONFIG,
+      fetch: async (input) => {
+        const url = new URL(
+          input instanceof Request
+            ? input.url
+            : input instanceof URL
+              ? input.href
+              : input,
+        );
+        if (url.origin === GATEWAY_CONFIG.adminUrl) {
+          // Global recent query returns empty; targeted session_id lookup returns old session
+          if (url.searchParams.get("session_id") === "sess-old-999") {
+            return Response.json(oldSessionTraces);
+          }
+          return Response.json([]);
+        }
+        const bytes = blobs.get(url.pathname);
+        return bytes === undefined
+          ? new Response("Not Found", { status: 404 })
+          : new Response(new Uint8Array(bytes), { status: 200 });
+      },
+    });
+
+    const transcript = await archive.getTranscript({
+      sessionId: "sess-old-999",
+      limit: 50,
+      offset: 0,
+    });
+    expect(transcript.found).toBe(true);
+    expect(
+      transcript.messages.map((m) => [m.role, m.toolName ?? null, m.text]),
+    ).toEqual([
+      ["user", null, "Turn 1 prompt"],
+      ["assistant", null, "Turn 1 reply"],
+      ["user", null, "Turn 2 prompt"],
+      ["assistant", null, "Let me check."],
+      ["assistant", "bash", '{"cmd":"ls"}'],
+      ["user", null, "Follow-up prompt"],
+      ["assistant", null, "Follow-up answer"],
+    ]);
+
+    const hits = await archive.searchTranscripts("sess-old-999", 10);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.ref).toBe("sess-old-999");
+  });
+});

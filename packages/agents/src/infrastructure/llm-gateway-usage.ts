@@ -1,9 +1,13 @@
 import type { AgentRecord, AgentUsageSummary } from "#shared/contract.ts";
 import { isLiveAgentStatus } from "#domain/staleness.ts";
 import {
+  buildIdentityBatchParams,
   GatewaySessionUsageResponseSchema,
   nonEmpty,
   normalizeGatewayUsageRow,
+  resolveSinceIso,
+  USAGE_BATCH_SIZE,
+  USAGE_QUERY_LIMIT,
   type NormalizedGatewayUsageRow,
 } from "#infrastructure/llm-gateway-usage-schema.ts";
 
@@ -242,6 +246,8 @@ export function createNoopUsageClient(): LlmGatewayUsageClient {
   };
 }
 
+const MAX_CACHE_ENTRIES = 128;
+
 export function createLlmGatewayUsageClient(
   options: LlmGatewayUsageClientOptions,
 ): LlmGatewayUsageClient {
@@ -256,20 +262,27 @@ export function createLlmGatewayUsageClient(
     options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   const now = options.now ?? (() => Date.now());
 
-  let cached: {
-    readonly rows: readonly NormalizedGatewayUsageRow[];
-    readonly expiresAt: number;
-  } | null = null;
-  let inFlight: Promise<readonly NormalizedGatewayUsageRow[]> | null = null;
+  const cache = new Map<
+    string,
+    {
+      readonly rows: readonly NormalizedGatewayUsageRow[];
+      readonly expiresAt: number;
+    }
+  >();
+  const inFlight = new Map<
+    string,
+    Promise<readonly NormalizedGatewayUsageRow[]>
+  >();
 
-  async function fetchSessions(): Promise<
-    readonly NormalizedGatewayUsageRow[]
-  > {
+  async function fetchSessions(
+    params: URLSearchParams,
+  ): Promise<readonly NormalizedGatewayUsageRow[]> {
     try {
       const headers: Record<string, string> = { accept: "application/json" };
-      if (adminToken !== null)
+      if (adminToken !== null) {
         headers["authorization"] = `Bearer ${adminToken}`;
-      const response = await doFetch(endpoint, {
+      }
+      const response = await doFetch(`${endpoint}?${params.toString()}`, {
         method: "GET",
         headers,
         signal: AbortSignal.timeout(timeoutMs),
@@ -290,19 +303,33 @@ export function createLlmGatewayUsageClient(
     }
   }
 
-  async function refreshRows(): Promise<readonly NormalizedGatewayUsageRow[]> {
-    const rows = await fetchSessions();
-    cached = { rows, expiresAt: now() + cacheTtlMs };
-    inFlight = null;
-    return rows;
+  async function refreshQuery(
+    cacheKey: string,
+    params: URLSearchParams,
+  ): Promise<readonly NormalizedGatewayUsageRow[]> {
+    try {
+      const rows = await fetchSessions(params);
+      if (cache.size >= MAX_CACHE_ENTRIES) cache.clear();
+      cache.set(cacheKey, { rows, expiresAt: now() + cacheTtlMs });
+      return rows;
+    } finally {
+      inFlight.delete(cacheKey);
+    }
   }
 
-  async function loadRows(): Promise<readonly NormalizedGatewayUsageRow[]> {
-    if (cached !== null && now() < cached.expiresAt) {
+  async function loadQueryRows(
+    params: URLSearchParams,
+  ): Promise<readonly NormalizedGatewayUsageRow[]> {
+    const cacheKey = params.toString();
+    const cached = cache.get(cacheKey);
+    if (cached !== undefined && now() < cached.expiresAt) {
       return cached.rows;
     }
-    inFlight ??= refreshRows();
-    return inFlight;
+    const pending = inFlight.get(cacheKey);
+    if (pending !== undefined) return pending;
+    const promise = refreshQuery(cacheKey, params);
+    inFlight.set(cacheKey, promise);
+    return promise;
   }
 
   return {
@@ -310,12 +337,55 @@ export function createLlmGatewayUsageClient(
       agents: readonly AgentRecord[],
     ): Promise<Record<string, AgentUsageSummary>> {
       if (agents.length === 0) return {};
-      const rows = await loadRows();
-      return joinUsageRowsToAgents(agents, rows);
+      const sinceIso = resolveSinceIso(agents, now());
+      const batches: URLSearchParams[] = [];
+      for (let i = 0; i < agents.length; i += USAGE_BATCH_SIZE) {
+        batches.push(
+          buildIdentityBatchParams(
+            agents.slice(i, i + USAGE_BATCH_SIZE),
+            sinceIso,
+          ),
+        );
+      }
+      const identityPages = await Promise.all(
+        batches.map((params) => loadQueryRows(params)),
+      );
+      const matched = joinUsageRowsToAgents(agents, identityPages.flat());
+      const unmatchedLive = agents.filter(
+        (agent) =>
+          matched[agent.key] === undefined &&
+          isLiveAgentStatus(agent.status) &&
+          nonEmpty(agent.hcTerminal) !== null &&
+          (nonEmpty(agent.machineId) ?? nonEmpty(agent.hostname)) !== null,
+      );
+      if (unmatchedLive.length === 0) return matched;
+      const hosts = [
+        ...new Set(
+          unmatchedLive.flatMap((agent) => {
+            const host = nonEmpty(agent.machineId) ?? nonEmpty(agent.hostname);
+            return host === null ? [] : [host];
+          }),
+        ),
+      ].toSorted();
+      const hostPages = await Promise.all(
+        hosts.map((host) =>
+          loadQueryRows(
+            new URLSearchParams({
+              host,
+              since: sinceIso,
+              limit: USAGE_QUERY_LIMIT,
+            }),
+          ),
+        ),
+      );
+      return {
+        ...matched,
+        ...joinUsageRowsToAgents(unmatchedLive, hostPages.flat()),
+      };
     },
     clearCache() {
-      cached = null;
-      inFlight = null;
+      cache.clear();
+      inFlight.clear();
     },
   };
 }

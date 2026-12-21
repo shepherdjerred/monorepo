@@ -13,8 +13,8 @@ import {
 import {
   buildTranscriptSearchHits,
   emptyTranscript,
+  fetchSearchTraceCandidates,
   loadArchivedTranscript,
-  queryGatewayTraces,
   type ArchiveRuntime,
 } from "#infrastructure/s3-gateway-archive-helpers.ts";
 
@@ -137,11 +137,12 @@ export function createS3GatewayArchive(
       ) {
         return [];
       }
-      const rows = await queryGatewayTraces(
+      const rows = await fetchSearchTraceCandidates(
         runtime,
-        new URLSearchParams({ limit: "200" }),
+        query,
+        agentKeys ?? [],
       );
-      if (rows === null || rows.length === 0) return [];
+      if (rows.length === 0) return [];
       return buildTranscriptSearchHits(rows, query, limit, agentKeys ?? []);
     },
 

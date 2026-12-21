@@ -25,18 +25,37 @@ export class InMemoryPrioritiesStore {
   readonly #resolveAgentId:
     | ((coreId: string, terminalId: string) => string | null)
     | undefined;
+  readonly #getAgentHeartbeatAt: ((agentId: string) => Date | null) | undefined;
 
   constructor(
     resolveAgentId?: (coreId: string, terminalId: string) => string | null,
+    getAgentHeartbeatAt?: (agentId: string) => Date | null,
   ) {
     this.#resolveAgentId = resolveAgentId;
+    this.#getAgentHeartbeatAt = getAgentHeartbeatAt;
   }
 
-  backlinkAgent(coreId: string, terminalId: string, agentId: string): void {
+  backlinkAgent(
+    coreId: string,
+    terminalId: string,
+    agentId: string,
+    candidateHeartbeatAt?: Date,
+  ): void {
     const key = priorityKey(coreId, terminalId);
-    if (this.#priorities.has(key) && this.#agentIds.get(key) !== agentId) {
-      this.#agentIds.set(key, agentId);
+    if (!this.#priorities.has(key)) return;
+    const currentOwnerId = this.#agentIds.get(key);
+    if (currentOwnerId === agentId) return;
+    if (currentOwnerId !== undefined && candidateHeartbeatAt !== undefined) {
+      const ownerHeartbeatAt =
+        this.#getAgentHeartbeatAt?.(currentOwnerId) ?? null;
+      if (
+        ownerHeartbeatAt !== null &&
+        ownerHeartbeatAt > candidateHeartbeatAt
+      ) {
+        return;
+      }
     }
+    this.#agentIds.set(key, agentId);
   }
 
   getLinkedAgentId(coreId: string, terminalId: string): string | null {
@@ -48,6 +67,15 @@ export class InMemoryPrioritiesStore {
     coreId: string | null,
     terminalId: string | null,
   ): HerdrPriorityLevel | null {
+    if (coreId !== null && terminalId !== null) {
+      const key = priorityKey(coreId, terminalId);
+      const linkedId = this.#agentIds.get(key);
+      if (linkedId !== undefined && linkedId !== agentId) return null;
+      const row = this.#priorities.get(key);
+      return row !== undefined && !row.ended && row.priority !== null
+        ? row.priority
+        : null;
+    }
     for (const [key, linkedId] of this.#agentIds.entries()) {
       if (linkedId !== agentId) continue;
       const row = this.#priorities.get(key);
@@ -55,13 +83,7 @@ export class InMemoryPrioritiesStore {
         return row.priority;
       }
     }
-    if (coreId === null || terminalId === null) return null;
-    const key = priorityKey(coreId, terminalId);
-    if (this.#agentIds.has(key)) return null;
-    const row = this.#priorities.get(key);
-    return row !== undefined && !row.ended && row.priority !== null
-      ? row.priority
-      : null;
+    return null;
   }
 
   findPriority(coreId: string, terminalId: string): PriorityState | null {

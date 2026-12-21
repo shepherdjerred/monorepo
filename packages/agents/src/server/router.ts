@@ -166,7 +166,7 @@ export const appRouter = router({
           });
         }
         const subtreeAgents = await ctx.repository.listSubtreeAgents(
-          ownership.root.key,
+          ownership.agent.key,
         );
         const usageByKey =
           await ctx.usageClient.resolveUsageForAgents(subtreeAgents);

@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { TranscriptMessage } from "#shared/contract.ts";
 
 const UnknownRecordSchema = z.record(z.string(), z.unknown());
+const UnknownArraySchema = z.array(z.unknown());
 
 export function asRecord(value: unknown): Record<string, unknown> | null {
   const parsed = UnknownRecordSchema.safeParse(value);
@@ -10,6 +11,17 @@ export function asRecord(value: unknown): Record<string, unknown> | null {
 
 export function asString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
+}
+
+export function extractSseEvents(body: unknown): readonly unknown[] | null {
+  const direct = UnknownArraySchema.safeParse(body);
+  if (direct.success) return direct.data;
+  const rec = asRecord(body);
+  if (rec?.["sse"] === true) {
+    const wrapped = UnknownArraySchema.safeParse(rec["events"]);
+    if (wrapped.success) return wrapped.data;
+  }
+  return null;
 }
 
 type SseAccumulator = {
@@ -46,6 +58,16 @@ type SseContext = {
   readonly out: TranscriptMessage[];
   readonly callbacks: SseExtractionCallbacks;
 };
+
+function flushSseText(acc: SseAccumulator, ctx: SseContext): void {
+  if (acc.textChunks.length === 0) return;
+  ctx.callbacks.pushMessage(ctx.out, {
+    role: "assistant",
+    text: acc.textChunks.join(""),
+    timestamp: ctx.timestamp,
+  });
+  acc.textChunks.length = 0;
+}
 
 function flushSseTool(acc: SseAccumulator, ctx: SseContext): void {
   if (acc.activeToolName === null) return;
@@ -98,12 +120,14 @@ function processSseEvent(
   if (type === "content_block_start") {
     const block = asRecord(rec["content_block"]);
     if (asString(block?.["type"]) === "tool_use") {
+      flushSseText(acc, ctx);
       flushSseTool(acc, ctx);
       acc.activeToolName = asString(block?.["name"]) ?? "tool_use";
     }
     return;
   }
   if (type === "content_block_stop") {
+    flushSseText(acc, ctx);
     flushSseTool(acc, ctx);
     return;
   }
@@ -137,13 +161,9 @@ export function extractSseResponseMessages(
     if (rec !== null) processSseEvent(rec, acc, ctx);
   }
   flushSseTool(acc, ctx);
-  if (acc.completedResponse !== undefined) {
+  if (acc.completedResponse === undefined) {
+    flushSseText(acc, ctx);
+  } else {
     callbacks.extractResponseMessages(acc.completedResponse, timestamp, out);
-  } else if (acc.textChunks.length > 0) {
-    callbacks.pushMessage(out, {
-      role: "assistant",
-      text: acc.textChunks.join(""),
-      timestamp,
-    });
   }
 }

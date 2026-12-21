@@ -228,15 +228,24 @@ describe("createLlmGatewayUsageClient caching and graceful degradation", () => {
     const fetchMock = vi.fn(
       async (input: string | URL | Request, init?: RequestInit) => {
         calls += 1;
-        const url =
+        const parsedUrl = new URL(
           input instanceof Request
             ? input.url
             : input instanceof URL
               ? input.href
-              : input;
-        expect(url).toBe(
+              : input,
+        );
+        expect(`${parsedUrl.origin}${parsedUrl.pathname}`).toBe(
           "http://llm-gateway.test:7480/admin/v1/usage/sessions",
         );
+        expect(parsedUrl.searchParams.get("launch_ids")).toBe("launch-cache");
+        expect(parsedUrl.searchParams.get("agent_keys")).toBe(
+          "claude-code:sess-1",
+        );
+        expect(parsedUrl.searchParams.get("since")).toBe(
+          "2026-12-20T19:00:00.000Z",
+        );
+        expect(parsedUrl.searchParams.get("limit")).toBe("500");
         const headers = new Headers(init?.headers);
         expect(headers.get("authorization")).toBe("Bearer secret-admin");
         return Response.json([

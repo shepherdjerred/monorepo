@@ -1356,7 +1356,7 @@
     "packages/agent-identity/src/registry-contract.ts": 492,
     "packages/agents/src/client/format.ts": 432,
     "packages/agents/src/client/ui.tsx": 480,
-    "packages/agents/src/infrastructure/in-memory-repository.ts": 477,
+    "packages/agents/src/infrastructure/in-memory-repository.ts": 474,
     "packages/agents/src/infrastructure/prisma-repository.ts": 455,
     "packages/alert-dashboard/e2e/kit-overlays.spec.ts": 446,
     "packages/alert-dashboard/e2e/ops.spec.ts": 490,

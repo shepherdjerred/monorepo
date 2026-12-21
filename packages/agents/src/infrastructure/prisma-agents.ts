@@ -34,14 +34,23 @@ type Tx = Prisma.TransactionClient;
 
 async function backlinkHerdrPriorityInTx(
   tx: Tx,
-  row: Pick<PrismaAgentRow, "id" | "herdrCoreId" | "hcTerminal">,
+  row: Pick<
+    PrismaAgentRow,
+    "id" | "herdrCoreId" | "hcTerminal" | "lastHeartbeatAt"
+  >,
 ): Promise<void> {
   if (row.herdrCoreId === null || row.hcTerminal === null) return;
   await tx.herdrPriority.updateMany({
     where: {
       coreId: row.herdrCoreId,
       terminalId: row.hcTerminal,
-      OR: [{ agentId: null }, { agentId: { not: row.id } }],
+      OR: [
+        { agentId: null },
+        {
+          agentId: { not: row.id },
+          agent: { lastHeartbeatAt: { lte: row.lastHeartbeatAt } },
+        },
+      ],
     },
     data: { agentId: row.id },
   });
@@ -174,31 +183,18 @@ export async function createAgentIfAbsentInTx(
   return { row, created, snapshotRecorded };
 }
 
-function resolveLinkUpdateFields(
-  input: ExtendedAgentLinkInput,
-  existing: PrismaAgentLinkRow | null,
-) {
-  return {
-    title: input.title ?? existing?.title ?? null,
-    url: input.url ?? existing?.url ?? null,
-    status: input.status ?? existing?.status ?? null,
-    viaLinkId: input.viaLinkId ?? existing?.viaLinkId ?? null,
-  };
-}
-
 function buildLinkUpsertPayload(
   agentId: string,
   input: ExtendedAgentLinkInput,
   existing: PrismaAgentLinkRow | null,
   source: string | undefined,
 ) {
-  const resolvedSource = input.source ?? source;
-  const mergedMetadata: Record<string, unknown> = {
+  const resolvedSource = firstDefined(input.source, source);
+  const metadata = toInputJson({
     ...(existing === null ? {} : asJsonRecord(existing.metadata)),
     ...input.metadata,
-    ...(resolvedSource === undefined ? {} : { source: resolvedSource }),
-  };
-  const metadata = toInputJson(mergedMetadata);
+    ...(resolvedSource === null ? {} : { source: resolvedSource }),
+  });
   return {
     create: {
       agentId,
@@ -211,7 +207,13 @@ function buildLinkUpsertPayload(
       viaLinkId: input.viaLinkId ?? null,
       metadata,
     },
-    update: { ...resolveLinkUpdateFields(input, existing), metadata },
+    update: {
+      title: firstDefined(input.title, existing?.title),
+      url: firstDefined(input.url, existing?.url),
+      status: firstDefined(input.status, existing?.status),
+      viaLinkId: firstDefined(input.viaLinkId, existing?.viaLinkId),
+      metadata,
+    },
   };
 }
 

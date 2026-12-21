@@ -2,6 +2,7 @@ import type { TranscriptMessage } from "#shared/contract.ts";
 import {
   asRecord,
   asString,
+  extractSseEvents,
   extractSseResponseMessages,
 } from "#infrastructure/transcript-sse.ts";
 
@@ -291,8 +292,9 @@ function extractResponseMessages(
   timestamp: string | null,
   out: TranscriptMessage[] = [],
 ): TranscriptMessage[] {
-  if (Array.isArray(body)) {
-    extractSseResponseMessages(body, timestamp, out, {
+  const sseEvents = extractSseEvents(body);
+  if (sseEvents !== null) {
+    extractSseResponseMessages(sseEvents, timestamp, out, {
       pushMessage,
       extractCandidateMessages,
       extractResponseMessages,
@@ -350,7 +352,26 @@ export function extractArchiveEnvelopeTurn(envelope: unknown): {
   };
 }
 
-/** Appends a chronological turn's messages while stripping duplicated prefixes. */
+function suffixMatchesPrefix(
+  accumulated: readonly TranscriptMessage[],
+  incoming: readonly TranscriptMessage[],
+  overlap: number,
+): boolean {
+  const start = accumulated.length - overlap;
+  for (let i = 0; i < overlap; i += 1) {
+    const prev = accumulated[start + i];
+    const next = incoming[i];
+    if (
+      prev === undefined ||
+      next === undefined ||
+      !sameMessageContent(prev, next)
+    )
+      return false;
+  }
+  return true;
+}
+
+/** Appends a chronological turn's messages while stripping duplicated suffix/prefix history. */
 export function appendTurnMessages(
   accumulated: TranscriptMessage[],
   turn: {
@@ -358,19 +379,13 @@ export function appendTurnMessages(
     readonly responseMessages: readonly TranscriptMessage[];
   },
 ): void {
-  let overlap = 0;
   const maxOverlap = Math.min(accumulated.length, turn.requestMessages.length);
-  while (overlap < maxOverlap) {
-    const prev = accumulated[overlap];
-    const next = turn.requestMessages[overlap];
-    if (
-      prev === undefined ||
-      next === undefined ||
-      !sameMessageContent(prev, next)
-    ) {
+  let overlap = 0;
+  for (let candidate = maxOverlap; candidate >= 1; candidate -= 1) {
+    if (suffixMatchesPrefix(accumulated, turn.requestMessages, candidate)) {
+      overlap = candidate;
       break;
     }
-    overlap += 1;
   }
   accumulated.push(
     ...turn.requestMessages.slice(overlap),

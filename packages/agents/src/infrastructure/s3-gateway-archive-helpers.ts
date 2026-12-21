@@ -316,6 +316,40 @@ function groupLatestMatchingTraces(
   return grouped;
 }
 
+export async function fetchSearchTraceCandidates(
+  runtime: ArchiveRuntime,
+  query: string,
+  agentKeys: readonly string[],
+): Promise<GatewayTraceRow[]> {
+  const trimmed = query.trim();
+  const needle = trimmed.toLowerCase();
+  const requests: URLSearchParams[] = [new URLSearchParams({ limit: "500" })];
+  if (trimmed.length > 0 && !/\s/u.test(trimmed)) {
+    requests.push(
+      new URLSearchParams({ session_id: trimmed, limit: "50" }),
+      new URLSearchParams({ launch_id: trimmed, limit: "50" }),
+      new URLSearchParams({ agent_key: trimmed, limit: "50" }),
+    );
+  }
+  const matchingKeys = agentKeys
+    .filter((key) => key.toLowerCase().includes(needle) && key !== trimmed)
+    .slice(0, 5);
+  for (const key of matchingKeys) {
+    requests.push(new URLSearchParams({ agent_key: key, limit: "50" }));
+  }
+  const results = await Promise.all(
+    requests.map((params) => queryGatewayTraces(runtime, params)),
+  );
+  const deduped = new Map<string, GatewayTraceRow>();
+  for (const rows of results) {
+    if (rows === null) continue;
+    for (const row of rows) {
+      deduped.set(`${row.trace_id}\u0000${row.span_id}`, row);
+    }
+  }
+  return [...deduped.values()];
+}
+
 export function buildTranscriptSearchHits(
   rows: readonly GatewayTraceRow[],
   query: string,

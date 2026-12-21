@@ -58,12 +58,19 @@ function resolveInlinePlanInput(
       message: "Provided bytes does not match plan content",
     });
   }
-  const resolvedKey = s3Key ?? buildPlanS3Key(input.agentKey, computedSha256);
-  validatePlanKeyOrThrow(resolvedKey);
+  const expectedKey = buildPlanS3Key(input.agentKey, computedSha256);
+  if (s3Key !== undefined && s3Key !== expectedKey) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message:
+        "Inline plan uploads must omit s3Key or match the content-addressed key",
+    });
+  }
+  validatePlanKeyOrThrow(expectedKey);
   return {
     record: {
       ...base,
-      s3Key: resolvedKey,
+      s3Key: expectedKey,
       sha256: computedSha256,
       bytes: computedBytes,
     },

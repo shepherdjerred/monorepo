@@ -94,20 +94,42 @@ function applyUnlinkedPriority(
   }
 }
 
+function applyLinkedPriority(
+  agent: ListEnrichmentPageRow | undefined,
+  row: PrismaPrioritySelection,
+  level: HerdrPriorityLevel,
+  prioritiesByKey: Record<string, HerdrPriorityLevel>,
+): void {
+  if (agent === undefined) return;
+  const hasCurrentTerminal =
+    agent.herdrCoreId !== null && agent.hcTerminal !== null;
+  if (
+    !hasCurrentTerminal ||
+    (agent.herdrCoreId === row.coreId && agent.hcTerminal === row.terminalId)
+  ) {
+    prioritiesByKey[agent.key] = level;
+  }
+}
+
 function populatePriorities(
   priorityRows: readonly PrismaPrioritySelection[],
   page: readonly ListEnrichmentPageRow[],
-  idToKey: ReadonlyMap<string, string>,
   prioritiesByKey: Record<string, HerdrPriorityLevel>,
 ): void {
+  const agentById = new Map<string, ListEnrichmentPageRow>();
+  for (const agent of page) agentById.set(agent.id, agent);
   for (const row of priorityRows) {
     const parsed = HerdrPriorityLevelSchema.safeParse(row.priority);
     if (!parsed.success) continue;
     if (row.agentId === null) {
       applyUnlinkedPriority(page, row, parsed.data, prioritiesByKey);
     } else {
-      const key = idToKey.get(row.agentId);
-      if (key !== undefined) prioritiesByKey[key] = parsed.data;
+      applyLinkedPriority(
+        agentById.get(row.agentId),
+        row,
+        parsed.data,
+        prioritiesByKey,
+      );
     }
   }
 }
@@ -183,7 +205,7 @@ export async function fetchPrismaListEnrichments(
     const entry = key === undefined ? undefined : countsByKey[key];
     if (entry !== undefined) entry.plans += group._count._all;
   }
-  populatePriorities(priorityRows, page, idToKey, prioritiesByKey);
+  populatePriorities(priorityRows, page, prioritiesByKey);
 
   return { countsByKey, prioritiesByKey, topLinksByKey };
 }

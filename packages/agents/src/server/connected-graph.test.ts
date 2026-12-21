@@ -98,56 +98,85 @@ describe("config loading for LLM Gateway and SeaweedFS S3", () => {
   });
 });
 
+async function createFixtureGraph() {
+  const repository = new InMemoryAgentsRepository();
+  const usageClient = createLlmGatewayUsageClient({
+    adminUrl: "http://llm-gateway.test:7480",
+    fetch: async () =>
+      Response.json([
+        {
+          launch_id: "launch-root",
+          turns: 4,
+          input_tokens: 1000,
+          output_tokens: 200,
+          cost_usd: 0.2,
+          last_seen_at: NOW.toISOString(),
+          provider: "anthropic",
+          model: "claude-opus-4-6",
+          billing_mode: "api",
+        },
+        {
+          session_id: "sess-child",
+          turns: 2,
+          input_tokens: 500,
+          output_tokens: 100,
+          cost_usd: 0.1,
+          last_seen_at: NOW.toISOString(),
+          provider: "openai",
+          model: "gpt-5.4",
+          billing_mode: "subscription",
+        },
+        {
+          agent_key: "codex:grandchild",
+          turns: 1,
+          input_tokens: 250,
+          output_tokens: 50,
+          cost_usd: 0.05,
+          last_seen_at: NOW.toISOString(),
+          provider: "openai",
+          model: "gpt-5.4",
+          billing_mode: "api",
+        },
+      ]),
+  });
+  const server = createAgentsServer({
+    repository,
+    archive: createMemoryArchive(),
+    usageClient,
+    tokens: TOKENS,
+    now: () => NOW,
+  });
+  return { repository, server };
+}
+
+async function seedChildTree(repository: InMemoryAgentsRepository) {
+  await repository.registerAgent(
+    {
+      agent: {
+        key: "codex:child",
+        kind: "agent",
+        name: "Child Agent",
+        metadata: { parentKey: "claude-code:root", sessionId: "sess-child" },
+      },
+    },
+    NOW,
+  );
+  await repository.registerAgent(
+    {
+      agent: {
+        key: "codex:grandchild",
+        kind: "agent",
+        name: "Grandchild Agent",
+        metadata: { parentKey: "codex:child" },
+      },
+    },
+    NOW,
+  );
+}
+
 describe("Connected graph enrichments, Base36 priorities, and content plan upsert", () => {
   it("supports Base36 terminal priorities, back-links on register/heartbeat, and enriches list/byKey/ownership", async () => {
-    const repository = new InMemoryAgentsRepository();
-    const usageClient = createLlmGatewayUsageClient({
-      adminUrl: "http://llm-gateway.test:7480",
-      fetch: async () =>
-        Response.json([
-          {
-            launch_id: "launch-root",
-            turns: 4,
-            input_tokens: 1000,
-            output_tokens: 200,
-            cost_usd: 0.2,
-            last_seen_at: NOW.toISOString(),
-            provider: "anthropic",
-            model: "claude-opus-4-6",
-            billing_mode: "api",
-          },
-          {
-            session_id: "sess-child",
-            turns: 2,
-            input_tokens: 500,
-            output_tokens: 100,
-            cost_usd: 0.1,
-            last_seen_at: NOW.toISOString(),
-            provider: "openai",
-            model: "gpt-5.4",
-            billing_mode: "subscription",
-          },
-          {
-            agent_key: "codex:grandchild",
-            turns: 1,
-            input_tokens: 250,
-            output_tokens: 50,
-            cost_usd: 0.05,
-            last_seen_at: NOW.toISOString(),
-            provider: "openai",
-            model: "gpt-5.4",
-            billing_mode: "api",
-          },
-        ]),
-    });
-    const archive = createMemoryArchive();
-    const server = createAgentsServer({
-      repository,
-      archive,
-      usageClient,
-      tokens: TOKENS,
-      now: () => NOW,
-    });
+    const { repository, server } = await createFixtureGraph();
 
     // Put Base36 priority BEFORE agent registers
     const putPriority = await server.app.request(
@@ -195,28 +224,7 @@ describe("Connected graph enrichments, Base36 priorities, and content plan upser
       root.agent.id,
     );
 
-    await repository.registerAgent(
-      {
-        agent: {
-          key: "codex:child",
-          kind: "agent",
-          name: "Child Agent",
-          metadata: { parentKey: "claude-code:root", sessionId: "sess-child" },
-        },
-      },
-      NOW,
-    );
-    await repository.registerAgent(
-      {
-        agent: {
-          key: "codex:grandchild",
-          kind: "agent",
-          name: "Grandchild Agent",
-          metadata: { parentKey: "codex:child" },
-        },
-      },
-      NOW,
-    );
+    await seedChildTree(repository);
 
     const listRes = await trpcQuery(server.app, "agents.list");
     expect(listRes.status).toBe(200);
@@ -256,7 +264,6 @@ describe("Connected graph enrichments, Base36 priorities, and content plan upser
     });
     expect(ownership.subtreeUsage?.costUsd).toBeCloseTo(0.35, 6);
 
-    // Plans upsert with inline UTF-8 content
     const markdown = "# Inline Plan\n\nStored directly via plans.upsert.";
     const expectedSha = createHash("sha256")
       .update(markdown, "utf8")
@@ -289,5 +296,71 @@ describe("Connected graph enrichments, Base36 priorities, and content plan upser
       sha256: "0".repeat(64),
     });
     expect(badHashRes.status).toBe(400);
+  });
+});
+
+describe("Connected graph subtree usage, priority freshness, and plan key immutability", () => {
+  it("scopes ownership subtree usage, preserves fresher terminal owners, and rejects custom inline s3Key", async () => {
+    const { repository, server } = await createFixtureGraph();
+
+    await repository.putHerdrPriority(
+      "karpathy",
+      "t16w",
+      { priority: "p1", title: "Base36 Terminal" },
+      NOW,
+    );
+    const root = await repository.registerAgent(
+      {
+        agent: {
+          key: "claude-code:root",
+          kind: "agent",
+          name: "Root Agent",
+          metadata: {
+            launchId: "launch-root",
+            herdrCoreId: "karpathy",
+            hcTerminal: "t16w",
+          },
+        },
+      },
+      NOW,
+    );
+    await seedChildTree(repository);
+
+    const childOwnershipRes = await trpcQuery(server.app, "agents.ownership", {
+      key: "codex:child",
+    });
+    expect(childOwnershipRes.status).toBe(200);
+    const childOwnership = AgentOwnershipOutputSchema.parse(
+      childOwnershipRes.data,
+    );
+    expect(childOwnership.usage?.turns).toBe(2);
+    expect(childOwnership.subtreeUsage?.turns).toBe(3);
+
+    await repository.registerAgent(
+      {
+        agent: {
+          key: "claude-code:older-ended",
+          kind: "agent",
+          name: "Older Ended Agent",
+          metadata: { herdrCoreId: "karpathy", hcTerminal: "t16w" },
+        },
+        status: "ended",
+        createOnly: true,
+        observedAt: new Date(NOW.getTime() - 60_000).toISOString(),
+      },
+      NOW,
+    );
+    expect(repository.getHerdrPriorityAgentId("karpathy", "t16w")).toBe(
+      root.agent.id,
+    );
+
+    const badKeyRes = await trpcMutate(server.app, "plans.upsert", {
+      agentKey: "claude-code:root",
+      title: "Arbitrary Key",
+      sourcePath: "/plans/arbitrary.md",
+      content: "# Inline Plan",
+      s3Key: "plans/v1/other-agent/custom.md",
+    });
+    expect(badKeyRes.status).toBe(400);
   });
 });

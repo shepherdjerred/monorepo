@@ -82,12 +82,14 @@ export class InMemoryAgentsRepository implements AgentsRepository {
   readonly #links = new Map<string, AgentLink>();
   readonly #plans = new Map<string, AgentPlan>();
   readonly #snapshots: AgentSnapshot[] = [];
-  readonly #priorities = new InMemoryPrioritiesStore((coreId, terminalId) =>
-    findLatestAgentIdForTerminal(
-      this.#agentsByKey.values(),
-      coreId,
-      terminalId,
-    ),
+  readonly #priorities = new InMemoryPrioritiesStore(
+    (coreId, terminalId) =>
+      findLatestAgentIdForTerminal(
+        this.#agentsByKey.values(),
+        coreId,
+        terminalId,
+      ),
+    (agentId) => this.#agentsById.get(agentId)?.lastHeartbeatAt ?? null,
   );
 
   #snapshotState() {
@@ -99,9 +101,9 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       plans: this.#plans,
       activePriorityForAgent: (
         id: string,
-        coreId: string | null,
-        terminalId: string | null,
-      ) => this.#priorities.activePriorityForAgent(id, coreId, terminalId),
+        c: string | null,
+        t: string | null,
+      ) => this.#priorities.activePriorityForAgent(id, c, t),
     };
   }
 
@@ -111,6 +113,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
         agent.herdrCoreId,
         agent.hcTerminal,
         agent.id,
+        agent.lastHeartbeatAt,
       );
     }
   }
@@ -316,16 +319,12 @@ export class InMemoryAgentsRepository implements AgentsRepository {
 
   getAgentOwnership = (key: AgentKey) =>
     Promise.resolve(ownershipFromMemory(this.#snapshotState(), key));
-
   listSubtreeAgents = (rootKey: AgentKey) =>
     Promise.resolve(subtreeAgentsFromMemory(this.#snapshotState(), rootKey));
-
   listOrphans = (input: AgentOrphansInput) =>
     Promise.resolve(orphansFromMemory(this.#snapshotState(), input));
-
   listAgentKeys = () =>
     Promise.resolve([...this.#agentsByKey.values()].map((agent) => agent.key));
-
   listAgents = (input: ListAgentsInput) =>
     Promise.resolve(listInMemoryAgents(this.#snapshotState(), input));
   resolveTarget = (target: string) =>
@@ -428,7 +427,6 @@ export class InMemoryAgentsRepository implements AgentsRepository {
         : filterInMemoryWorktrees(this.#worktrees.values(), agentId, input),
     );
   };
-
   upsertPlan = (input: UpsertPlanRecordInput, now: Date) => {
     const envelope = AgentEnvelopeSchema.parse(
       buildPlanFallbackEnvelope(input),
@@ -446,19 +444,18 @@ export class InMemoryAgentsRepository implements AgentsRepository {
   findPlanById = (id: string) =>
     Promise.resolve([...this.#plans.values()].find((p) => p.id === id) ?? null);
   findPlanByAgentAndPath = (agentKey: AgentKey, sourcePath: string) => {
-    const agent = this.#agentsByKey.get(agentKey);
-    const plan =
-      agent === undefined
+    const id = this.#agentsByKey.get(agentKey)?.id;
+    return Promise.resolve(
+      id === undefined
         ? null
-        : this.#plans.get(`${agent.id}\u0000${sourcePath}`);
-    return Promise.resolve(plan ?? null);
+        : (this.#plans.get(`${id}\u0000${sourcePath}`) ?? null),
+    );
   };
   listPlans = (input: ListPlansInput) => {
     const { missing, agentId } = this.#lookupAgentFilter(input.agentKey);
-    const plans = missing
-      ? []
-      : filterInMemoryPlans(this.#plans.values(), agentId, input);
-    return Promise.resolve(plans);
+    return Promise.resolve(
+      missing ? [] : filterInMemoryPlans(this.#plans.values(), agentId, input),
+    );
   };
   getHerdrPriority = (c: string, t: string) =>
     Promise.resolve(this.#priorities.getPriority(c, t));

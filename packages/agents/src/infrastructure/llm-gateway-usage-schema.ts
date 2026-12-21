@@ -1,8 +1,14 @@
 import { z } from "zod";
 import {
   AgentUsageSummarySchema,
+  type AgentRecord,
   type AgentUsageSummary,
 } from "#shared/contract.ts";
+
+export const USAGE_BATCH_SIZE = 50;
+export const USAGE_QUERY_LIMIT = "500";
+const DEFAULT_LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
+const SINCE_BUFFER_MS = 60 * 60 * 1000;
 
 const nonNegInt = z.coerce.number().int().nonnegative();
 const nonNegNum = z.coerce.number().nonnegative();
@@ -125,4 +131,48 @@ export function normalizeGatewayUsageRow(
       models,
     }),
   };
+}
+
+export function resolveSinceIso(
+  agents: readonly AgentRecord[],
+  nowMs: number,
+): string {
+  let earliestMs = Number.POSITIVE_INFINITY;
+  for (const agent of agents) {
+    const parsed = Date.parse(agent.startedAt);
+    if (!Number.isNaN(parsed) && parsed < earliestMs) earliestMs = parsed;
+  }
+  const targetMs = Number.isFinite(earliestMs)
+    ? Math.max(0, earliestMs - SINCE_BUFFER_MS)
+    : Math.max(0, nowMs - DEFAULT_LOOKBACK_MS);
+  return new Date(targetMs).toISOString();
+}
+
+export function buildIdentityBatchParams(
+  batch: readonly AgentRecord[],
+  sinceIso: string,
+): URLSearchParams {
+  const launchIds = new Set<string>();
+  const sessionIds = new Set<string>();
+  const agentKeys = new Set<string>();
+  for (const agent of batch) {
+    agentKeys.add(agent.key);
+    const launchId = nonEmpty(agent.launchId);
+    if (launchId !== null) launchIds.add(launchId);
+    const sessionId = nonEmpty(agent.sessionId);
+    if (sessionId !== null) sessionIds.add(sessionId);
+  }
+  const params = new URLSearchParams();
+  if (launchIds.size > 0) {
+    params.set("launch_ids", [...launchIds].toSorted().join(","));
+  }
+  if (sessionIds.size > 0) {
+    params.set("session_ids", [...sessionIds].toSorted().join(","));
+  }
+  if (agentKeys.size > 0) {
+    params.set("agent_keys", [...agentKeys].toSorted().join(","));
+  }
+  params.set("since", sinceIso);
+  params.set("limit", USAGE_QUERY_LIMIT);
+  return params;
 }
