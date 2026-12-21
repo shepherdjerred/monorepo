@@ -118,3 +118,56 @@ export const MailSettingsSchema = z.strictObject({
   maxPerClientPerTenMinutes: z.number().int().positive().default(200),
   allowCleartextSmtpAuth: z.boolean().default(false),
 });
+
+/** Autonomous Merge Train operational settings for Hub Merge Queue (`alert-dashboard/prod`, FM-1088). */
+export const MergeTrainSettingsSchema = z.strictObject({
+  coalesceWindowSeconds: z.number().int().min(0).max(600),
+  maxBatchSize: z.number().int().min(2).max(15),
+  speculativeOverlap: z.boolean(),
+});
+
+/** `@shepherdjerred/storm-theme` catalog ids plus `auto` (`SeasonChoiceSchema`). */
+export const STORM_SEASONS = [
+  "auto",
+  "normal",
+  "spring",
+  "summer",
+  "autumn",
+  "winter",
+  "newyear",
+  "valentines",
+  "easter",
+  "midsummer",
+  "harvest",
+  "halloween",
+  "thanksgiving",
+  "christmas",
+] as const;
+
+/** Mirrors Scout's `SemanticVersionSchema`, with its `i` flag spelled out so JSON Schema keeps it. */
+export const SemanticVersionSchema = z
+  .string()
+  .regex(
+    /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/u,
+  );
+
+/**
+ * Photon owner handles: the literal `[]` (none) or up to 20 comma-separated
+ * handles of at most 200 characters (temporal `ImessageOwnersSchema`).
+ */
+export const PhotonOwnersSchema = z
+  .string()
+  .regex(
+    /^[^,\s](?:[^,]*[^,\s])?(?:,\s*[^,\s](?:[^,]*[^,\s])?)*$/u,
+    "Expected `[]` or comma-separated handles",
+  )
+  .refine(
+    (value) => value === "[]" || value.split(",").length <= 20,
+    "At most 20 owner handles",
+  )
+  .refine(
+    (value) =>
+      value === "[]" ||
+      value.split(",").every((entry) => entry.trim().length <= 200),
+    "Each owner handle is at most 200 characters",
+  );

@@ -371,6 +371,28 @@
       ]
     }
   },
+  "merge-train-settings": {
+    "encoding": "json",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "coalesceWindowSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600
+        },
+        "maxBatchSize": { "type": "integer", "minimum": 2, "maximum": 15 },
+        "speculativeOverlap": { "type": "boolean" }
+      },
+      "required": [
+        "coalesceWindowSeconds",
+        "maxBatchSize",
+        "speculativeOverlap"
+      ],
+      "additionalProperties": false
+    }
+  },
   "scout-client-end-of-game-deadline-seconds": {
     "encoding": "number",
     "schema": {

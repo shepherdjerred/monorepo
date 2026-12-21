@@ -3941,6 +3941,39 @@
       "thresholdRollouts": []
     },
     {
+      "key": "merge-train-enabled",
+      "owner": "alert-dashboard",
+      "namespace": "alert-dashboard",
+      "source": "merge",
+      "purpose": "Enable autonomous Merge Train coalescing, server-side GitHub API assembly, speculative overlap, and sequential native merge-async landing in Hub Merge Queue (FM-1088).",
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "reason": "Gates the Phase 1 Autonomous Merge Train Hub Experiment (FM-1088); remains off until the server-side train assembly, merge-train-refs ruleset, and Hub Merge Queue consumer deploy.",
+          "issue": "AI-2022",
+          "enableWhen": "Phase 1 Autonomous Merge Train PRs (merge-train-refs ruleset, Hub Merge Queue coalescing, Temporal worker assembly, Woodpecker train pipelines, and Hub UI) land and deploy to production, and the Hub Experiment is started.",
+          "reviewBy": "2027-01-21"
+        }
+      ],
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "merge-train-settings",
+      "owner": "alert-dashboard",
+      "namespace": "alert-dashboard",
+      "source": "merge",
+      "purpose": "JSON operational settings for autonomous Merge Train coalescing window, max batch size, and speculative overlap in Hub Merge Queue (FM-1088).",
+      "type": "variant",
+      "default": "{\"coalesceWindowSeconds\":60,\"maxBatchSize\":6,\"speculativeOverlap\":true}",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "mail-relay-enabled",
       "owner": "mail",
       "namespace": "mail",
