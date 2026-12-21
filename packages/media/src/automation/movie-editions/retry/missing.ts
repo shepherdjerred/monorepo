@@ -110,12 +110,39 @@ function missingSource(
 
 async function readUnconfirmedRetry(
   db: Pick<Prisma.TransactionClient, "operation">,
+  selected: Selection,
   retryKey: string,
   budget: PublicationAuthorityReadBudget,
 ): Promise<MissingObserver | null> {
-  const row = await db.operation.findUnique({
-    where: { idempotencyKey: retryKey },
+  if (selected.kind !== "initial") return null;
+  const { attempt, operation } = selected.source;
+  const row = await db.operation.findFirst({
+    where: {
+      kind: "reconcile_movie_edition_v4",
+      status: "reconciling",
+      result: { path: ["reason"], equals: "movie_retry_torrent_unconfirmed" },
+      OR: [
+        { idempotencyKey: retryKey },
+        { idempotencyKey: `${retryKey}:choice-revalidated` },
+        { idempotencyKey: { startsWith: `${retryKey}:blocked:` } },
+      ],
+      AND: [
+        {
+          payload: {
+            path: ["movieRetryV1", "attemptId"],
+            equals: attempt.id,
+          },
+        },
+        {
+          payload: {
+            path: ["movieRetryV1", "previousCoordinatorOperationId"],
+            equals: operation.id,
+          },
+        },
+      ],
+    },
     select: { id: true, status: true, result: true, updatedAt: true },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
   });
   if (row !== null) budget.consume(1);
   return row;
@@ -130,6 +157,7 @@ export async function corroborateMissingMovieTransfer(
 ) {
   const unconfirmedRetry = await readUnconfirmedRetry(
     context.db,
+    selected,
     retryKey,
     invocation.budget,
   );
@@ -248,7 +276,12 @@ export async function retireMissingMovieTransfer(
   input: Retirement,
 ) {
   const { scope, snapshot, retryKey, budget } = input;
-  const unconfirmedRetry = await readUnconfirmedRetry(tx, retryKey, budget);
+  const unconfirmedRetry = await readUnconfirmedRetry(
+    tx,
+    selected,
+    retryKey,
+    budget,
+  );
   const missing = missingSource(context, selected, unconfirmedRetry);
   if (missing?.snapshot !== snapshot) return false;
   const { attempt, torrent } = missing;
