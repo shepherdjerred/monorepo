@@ -1,7 +1,9 @@
+import { readScheduledExecution } from "./schedules/execution.ts";
 import {
   TypedSearchAttributes,
   defineSearchAttributeKey,
 } from "@temporalio/common";
+import { WorkflowNotFoundError } from "@temporalio/client";
 import { describe, expect, test, vi } from "vitest";
 import {
   inspectScheduleHealth,
@@ -20,6 +22,66 @@ const older = {
   type: "startWorkflow" as const,
   workflow: { workflowId: "older", firstExecutionRunId: "first-older" },
 };
+
+function describeRun(
+  runId: string,
+  firstRunId: string,
+  name: "RUNNING" | "FAILED" | "COMPLETED" | "CONTINUED_AS_NEW",
+) {
+  return {
+    runId,
+    raw: { workflowExecutionInfo: { firstRunId } },
+    status: { name },
+    closeTime: now,
+  };
+}
+
+describe("Historical Temporal schedule run chains", () => {
+  test("ignores a reused workflow ID and follows the original retry and Continue-As-New", async () => {
+    const describeExecution = vi.fn(async (runId?: string) => {
+      if (runId === undefined) return describeRun("other", "other", "RUNNING");
+      if (runId === "first") return describeRun("first", "first", "FAILED");
+      if (runId === "retry")
+        return describeRun("retry", "first", "CONTINUED_AS_NEW");
+      return describeRun("continued", "first", "COMPLETED");
+    });
+    const close = vi
+      .fn()
+      .mockResolvedValueOnce({
+        workflowExecutionFailedEventAttributes: { newExecutionRunId: "retry" },
+      })
+      .mockResolvedValueOnce({
+        workflowExecutionContinuedAsNewEventAttributes: {
+          newExecutionRunId: "continued",
+        },
+      })
+      .mockResolvedValueOnce({ workflowExecutionCompletedEventAttributes: {} });
+
+    await expect(
+      readScheduledExecution("reused", "first", describeExecution, close),
+    ).resolves.toEqual({ status: "COMPLETED", closedAt: now.toISOString() });
+    expect(describeExecution.mock.calls).toEqual([
+      [],
+      ["first"],
+      ["retry"],
+      ["continued"],
+    ]);
+    expect(close).toHaveBeenCalledTimes(3);
+  });
+
+  test("classifies an expired original run as missing", async () => {
+    const describeExecution = vi.fn(async (runId?: string) => {
+      if (runId !== undefined)
+        throw new WorkflowNotFoundError("expired", "reused", runId);
+      return describeRun("other", "other", "RUNNING");
+    });
+    const close = vi.fn();
+    await expect(
+      readScheduledExecution("reused", "first", describeExecution, close),
+    ).resolves.toEqual({ status: "MISSING" });
+    expect(close).not.toHaveBeenCalled();
+  });
+});
 
 function reader(status: ScheduleExecutionObservation["status"]): {
   client: ScheduleHealthReader;

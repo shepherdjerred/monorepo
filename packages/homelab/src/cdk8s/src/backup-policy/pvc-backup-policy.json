@@ -636,6 +636,12 @@
     "reason": "Experiments PostgreSQL plans, evidence, and decisions"
   },
   {
+    "namespace": "ops-recovery-experiments",
+    "name": "pgdata-experiments-postgresql-0",
+    "backup": "disabled",
+    "reason": "Isolated Experiments PostgreSQL restore rehearsal; the source remains protected offsite"
+  },
+  {
     "namespace": "flags",
     "name": "flags-data",
     "backup": "enabled",

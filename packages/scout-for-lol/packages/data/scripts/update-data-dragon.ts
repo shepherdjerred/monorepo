@@ -1,4 +1,17 @@
 #!/usr/bin/env bun
+import {
+  getCommunityDragonVersion,
+  ASSETS_DIR,
+  IMG_DIR,
+  CHANGELOG_FILE,
+  PATCH_NOTES_ASSET,
+  PATCH_NOTES_HISTORY_ASSET,
+  MONOREPO_ROOT,
+  BASE_URL,
+  BYTES_PER_MIB,
+  MAX_LOADING_SCREEN_IMAGE_BYTES,
+  MAX_SPLASH_IMAGE_BYTES,
+} from "./update-data-dragon-paths.ts";
 import { z } from "zod";
 import { first } from "remeda";
 import { $ } from "bun";
@@ -40,21 +53,6 @@ import {
   type PatchChangeset,
 } from "#src/data-dragon/patch-notes.ts";
 
-const ASSETS_DIR = `${import.meta.dir}/../src/data-dragon/assets`;
-const IMG_DIR = `${ASSETS_DIR}/img`;
-// scout-for-lol/packages/data/scripts → scout-for-lol/packages/frontend/...
-const CHANGELOG_FILE = `${import.meta.dir}/../../frontend/src/data/changelog.tsx`;
-// Structured patch changeset consumed by Explore (bundled asset).
-const PATCH_NOTES_ASSET = `${ASSETS_DIR}/patch-notes.json`;
-const PATCH_NOTES_HISTORY_ASSET = `${ASSETS_DIR}/patch-notes-history.json`;
-// scout-for-lol/packages/data/scripts → monorepo root (for resolving oxfmt).
-const MONOREPO_ROOT = `${import.meta.dir}/../../../../..`;
-const BASE_URL = "https://ddragon.leagueoflegends.com";
-const BYTES_PER_MIB = 1024 * 1024;
-const MAX_LOADING_SCREEN_IMAGE_BYTES = 1 * BYTES_PER_MIB;
-// Splash art is higher-resolution than loading art (centered CDragon ~85 KB,
-// Data Dragon splash ~180 KB), so it gets a slightly larger ceiling.
-const MAX_SPLASH_IMAGE_BYTES = 2 * BYTES_PER_MIB;
 const CLASSIC_BACKGROUND_PATH = `${IMG_DIR}/background/classic-jade.png`;
 // Riot match history still records these 15.23 Arena augments after they leave
 // the current catalog. Keep their original names and icons in the pinned cache.
@@ -79,11 +77,6 @@ export function getCDragonCenteredSplashUrl(
   skinNum: number,
 ): string {
   return `https://cdn.communitydragon.org/${dataDragonVersion}/champion/${championId.toString()}/splash-art/centered/skin/${skinNum.toString()}`;
-}
-
-export function getCommunityDragonVersion(dataDragonVersion: string): string {
-  const parts = dataDragonVersion.split(".");
-  return `${parts[0]}.${parts[1]}`;
 }
 
 function getCommunityDragonUrl(cdVersion: string): string {
