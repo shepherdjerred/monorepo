@@ -8,6 +8,7 @@ import {
   DiscordAccountIdSchema,
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
+  QueueTypeSchema,
   RegionSchema,
   RiotIdSchema,
   SubscriptionFilterSpecSchema,
@@ -51,6 +52,14 @@ export const SetChannelFiltersInputSchema = z.object({
 export type SetChannelFiltersInput = z.infer<
   typeof SetChannelFiltersInputSchema
 >;
+
+export const ExcludeQueuesInputSchema = z.object({
+  guildId: DiscordGuildIdSchema,
+  channelId: DiscordChannelIdSchema.optional(),
+  excludedQueues: z.array(QueueTypeSchema).min(1),
+  actorDiscordId: DiscordAccountIdSchema,
+});
+export type ExcludeQueuesInput = z.infer<typeof ExcludeQueuesInputSchema>;
 
 export const SetSubscriptionMutedInputSchema = z.object({
   guildId: DiscordGuildIdSchema,
@@ -180,6 +189,15 @@ export type SetSubscriptionFiltersResult =
 
 export type SetChannelFiltersResult =
   | { kind: "updated"; count: number }
+  | { kind: "internal-error"; message: string };
+
+export type ExcludeQueuesResult =
+  | {
+      kind: "updated";
+      updatedCount: number;
+      unchangedCount: number;
+      skippedCount: number;
+    }
   | { kind: "internal-error"; message: string };
 
 export type SetSubscriptionMutedResult =

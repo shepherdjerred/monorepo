@@ -32,15 +32,10 @@ import {
 } from "#src/lib/subscription/add.ts";
 import type { AddSubscriptionResult } from "#src/lib/subscription/types.ts";
 import { removeSubscription } from "#src/lib/subscription/remove.ts";
-import {
-  bulkMoveSubscriptions,
-  moveSubscription,
-} from "#src/lib/subscription/move.ts";
+import { moveSubscription } from "#src/lib/subscription/move.ts";
 import { addSubscriptionChannel } from "#src/lib/subscription/add-channel.ts";
-import {
-  setSubscriptionFilters,
-  setChannelFilters,
-} from "#src/lib/subscription/filters.ts";
+import { setSubscriptionFilters } from "#src/lib/subscription/filters.ts";
+import { subscriptionBulkProcedures } from "#src/trpc/router/subscription-bulk-procedures.ts";
 import { setSubscriptionMuted } from "#src/lib/subscription/mute.ts";
 import { listSubscriptions } from "#src/lib/subscription/list.ts";
 import { ListSubscriptionsInputSchema } from "#src/lib/subscription/types.ts";
@@ -418,104 +413,5 @@ export const subscriptionRouter = router({
       });
     }),
 
-  bulkMoveChannel: guildMutationProcedure("subscriptions", "update")
-    .input(
-      z.object({
-        guildId: DiscordGuildIdSchema,
-        fromChannelId: DiscordChannelIdSchema.optional(),
-        toChannelId: DiscordChannelIdSchema,
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      // Only verify the destination channel is postable in this guild: the
-      // source channel may be deleted or missing Send Messages (the exact case
-      // that surfaces a GuildPermissionError banner).
-      await assertChannelInGuild({
-        guildId: input.guildId,
-        channelId: input.toChannelId,
-      });
-
-      if (
-        input.fromChannelId !== undefined &&
-        input.fromChannelId === input.toChannelId
-      ) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Source and destination channels are the same",
-        });
-      }
-
-      return runAuditedMutation(
-        ctx,
-        input.guildId,
-        (tx) =>
-          bulkMoveSubscriptions(
-            {
-              guildId: input.guildId,
-              ...(input.fromChannelId === undefined
-                ? {}
-                : { fromChannelId: input.fromChannelId }),
-              toChannelId: input.toChannelId,
-            },
-            tx,
-          ),
-        (result) =>
-          result.movedCount > 0 || result.deduplicatedCount > 0
-            ? {
-                action: "SUBSCRIPTION_MOVE",
-                targetChannelId: input.toChannelId,
-                payload: {
-                  bulk: true,
-                  fromChannelId: input.fromChannelId ?? null,
-                  toChannelId: input.toChannelId,
-                  movedCount: result.movedCount,
-                  deduplicatedCount: result.deduplicatedCount,
-                },
-              }
-            : null,
-      );
-    }),
-
-  setChannelFilters: guildMutationProcedure("subscriptions", "update")
-    .input(
-      z.object({
-        guildId: DiscordGuildIdSchema,
-        channelId: DiscordChannelIdSchema.optional(),
-        filters: SubscriptionFilterSpecSchema.nullable(),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      if (input.channelId !== undefined) {
-        await assertChannelInGuild({
-          guildId: input.guildId,
-          channelId: input.channelId,
-        });
-      }
-      const actorDiscordId = ctx.user.discordId;
-
-      return runAuditedMutation(
-        ctx,
-        input.guildId,
-        (tx) =>
-          setChannelFilters(
-            {
-              guildId: input.guildId,
-              ...(input.channelId === undefined
-                ? {}
-                : { channelId: input.channelId }),
-              filters: input.filters,
-              actorDiscordId,
-            },
-            tx,
-          ),
-        (result) =>
-          result.kind === "updated"
-            ? {
-                action: "SUBSCRIPTION_BULK_SET_FILTERS",
-                targetChannelId: input.channelId ?? null,
-                payload: { filters: input.filters, count: result.count },
-              }
-            : null,
-      );
-    }),
+  ...subscriptionBulkProcedures,
 });

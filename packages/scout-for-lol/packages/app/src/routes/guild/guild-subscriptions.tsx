@@ -10,10 +10,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import {
-  SubscriptionFilterSpecSchema,
-  type SubscriptionFilterSpec,
-} from "@scout-for-lol/data";
+import type { QueueType } from "@scout-for-lol/data";
 
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { analyticsMeta, track } from "#src/lib/analytics.ts";
@@ -40,29 +37,28 @@ import { LoadMore } from "#src/components/chrome/load-more.tsx";
 import { ErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 
-/**
- * 1-click preset keeping Ranked + Summoner's Rift Normal queues while excluding
- * ARAM / ARAM: Mayhem / ARAM Clash.
- */
-export const EXCLUDE_ARAM_FILTER_SPEC: SubscriptionFilterSpec =
-  SubscriptionFilterSpecSchema.parse({
-    version: 1,
-    filters: [
-      {
-        type: "queue",
-        queues: [
-          "solo",
-          "flex",
-          "ranked 5s",
-          "clash",
-          "draft pick",
-          "normal",
-          "swiftplay",
-          "quickplay",
-        ],
-      },
-    ],
-  });
+const ARAM_EXCLUDED_QUEUES: readonly QueueType[] = [
+  "aram",
+  "aram clash",
+  "aram mayhem",
+  "classic aram mayhem",
+];
+
+function formatExcludeAramMessage(result: {
+  updatedCount: number;
+  unchangedCount: number;
+  skippedCount: number;
+}): string {
+  const notes: string[] = [];
+  if (result.unchangedCount > 0) {
+    notes.push(`${result.unchangedCount.toString()} already excluded ARAM`);
+  }
+  if (result.skippedCount > 0) {
+    notes.push(`${result.skippedCount.toString()} ARAM-only kept as-is`);
+  }
+  const suffix = notes.length > 0 ? ` (${notes.join(", ")})` : "";
+  return `Excluded ARAM on ${result.updatedCount.toString()} subscription${result.updatedCount === 1 ? "" : "s"}${suffix}.`;
+}
 
 function NoSubscriptions() {
   return (
@@ -142,13 +138,11 @@ export function GuildSubscriptions() {
   );
 
   const excludeAramMutation = useMutation(
-    trpc.subscription.setChannelFilters.mutationOptions({
+    trpc.subscription.excludeQueues.mutationOptions({
       meta: analyticsMeta("subscription_channel_filters_set"),
       onSuccess: (result) => {
         if (result.kind === "updated") {
-          setMessage(
-            `Excluded ARAM for ${result.count.toString()} subscription${result.count === 1 ? "" : "s"}.`,
-          );
+          setMessage(formatExcludeAramMessage(result));
           setError(null);
           void queryClient.invalidateQueries({ queryKey: subsKey });
           invalidatePlayerSurfaces();
@@ -256,7 +250,7 @@ export function GuildSubscriptions() {
                 onClick={() => {
                   excludeAramMutation.mutate({
                     guildId,
-                    filters: EXCLUDE_ARAM_FILTER_SPEC,
+                    excludedQueues: [...ARAM_EXCLUDED_QUEUES],
                   });
                 }}
               >

@@ -245,3 +245,87 @@ describe("subscription.bulkMoveChannel (bulk move + deduplication + audit)", () 
     ).rejects.toThrow();
   });
 });
+
+describe("subscription.excludeQueues (preserves existing restrictions)", () => {
+  test("excludes ARAM from unfiltered and mixed subs without broadening solo-only or breaking ARAM-only subs", async () => {
+    await seedSubscription("Unfiltered", channelId);
+    await seedSubscription("SoloOnly", channelId);
+    await seedSubscription("MixedWithAram", secondChannelId);
+    await seedSubscription("AramOnly", secondChannelId);
+
+    const caller = trpc.authedCaller();
+    await caller.subscription.setFilters({
+      guildId,
+      channelId,
+      alias: "SoloOnly",
+      filters: { version: 1, filters: [{ type: "queue", queues: ["solo"] }] },
+    });
+    await caller.subscription.setFilters({
+      guildId,
+      channelId: secondChannelId,
+      alias: "MixedWithAram",
+      filters: {
+        version: 1,
+        filters: [{ type: "queue", queues: ["solo", "aram", "aram mayhem"] }],
+      },
+    });
+    await caller.subscription.setFilters({
+      guildId,
+      channelId: secondChannelId,
+      alias: "AramOnly",
+      filters: {
+        version: 1,
+        filters: [{ type: "queue", queues: ["aram", "aram clash"] }],
+      },
+    });
+
+    const result = await caller.subscription.excludeQueues({
+      guildId,
+      excludedQueues: [
+        "aram",
+        "aram clash",
+        "aram mayhem",
+        "classic aram mayhem",
+      ],
+    });
+    expect(result).toEqual({
+      kind: "updated",
+      updatedCount: 2,
+      unchangedCount: 1,
+      skippedCount: 1,
+    });
+
+    const rows = await testPrisma.subscription.findMany({
+      where: { serverId: guildId },
+      include: { player: { select: { alias: true } } },
+    });
+    const byAlias = new Map(rows.map((r) => [r.player.alias, r.filters]));
+
+    // SoloOnly stayed strictly ["solo"] — never broadened!
+    expect(byAlias.get("SoloOnly")).toBe(
+      serializeSubscriptionFilters({
+        version: 1,
+        filters: [{ type: "queue", queues: ["solo"] }],
+      }).toString(),
+    );
+    // MixedWithAram narrowed to ["solo"] only
+    expect(byAlias.get("MixedWithAram")).toBe(
+      serializeSubscriptionFilters({
+        version: 1,
+        filters: [{ type: "queue", queues: ["solo"] }],
+      }).toString(),
+    );
+    // AramOnly stayed untouched rather than creating an invalid empty allow-list
+    expect(byAlias.get("AramOnly")).toBe(
+      serializeSubscriptionFilters({
+        version: 1,
+        filters: [{ type: "queue", queues: ["aram", "aram clash"] }],
+      }).toString(),
+    );
+    // Unfiltered now excludes ARAM queues while allowing non-ARAM queues
+    const unfiltered = byAlias.get("Unfiltered") ?? "";
+    expect(unfiltered).toContain('"solo"');
+    expect(unfiltered).not.toContain('"aram"');
+    expect(unfiltered).not.toContain('"aram mayhem"');
+  });
+});
