@@ -8,6 +8,7 @@ import {
   eventMediaIds,
   type Message,
 } from "./notifications/message.ts";
+import { markDeliveryUnavailable } from "./notifications/recipient.ts";
 import { lockDelivery } from "./notifications/locks.ts";
 import { deliveryAuthority } from "./notifications/authority.ts";
 import {
@@ -198,30 +199,22 @@ export function createNotificationActivities(
             });
             return { protectedReason };
           }
-          const unavailable: { reason: string | null } = { reason: null };
+          const unavailable: { reason?: string } = {};
           const message = await composeMessage(
             tx,
             {
               ...messageContext,
-              onUnavailable: (reason) => {
-                unavailable.reason ??= reason;
+              onUnavailable: (r) => {
+                unavailable.reason ??= r;
               },
-              captureFreshness: (guard) => {
-                guards.push(guard);
+              captureFreshness: (g) => {
+                guards.push(g);
               },
             },
             delivery,
           );
           if (message === null) {
-            await tx.notificationDelivery.update({
-              where: { id: delivery.id },
-              data: {
-                state: "failed",
-                failureReason:
-                  unavailable.reason ?? "recipient_or_event_unavailable",
-                version: { increment: 1 },
-              },
-            });
+            await markDeliveryUnavailable(tx, delivery.id, unavailable.reason);
             return null;
           }
           const recipientFingerprint = fingerprint(context, message);

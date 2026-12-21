@@ -381,9 +381,7 @@ async function removeNativeSourceV1(
   const writer = await readRuntimeProof(tx);
   const roots = await tx.mediaStorageAuthority.findMany({
     where: {
-      rootPath: {
-        in: descriptor.scope.storageRoots.map((root) => root.rootPath),
-      },
+      rootPath: { in: descriptor.scope.storageRoots.map((r) => r.rootPath) },
     },
   });
   budget.consume(1 + roots.length);

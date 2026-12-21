@@ -23,6 +23,27 @@ function observationFailure(interruption: unknown, hasProof: boolean) {
   return hasProof ? "storage_identity_changed" : "invalid_or_missing_proof";
 }
 
+function hasUnexpiredManagedLease(
+  current: readonly {
+    evidence: unknown;
+    recoveryEpoch: number;
+    revokedAt: Date | null;
+    expiresAt: Date;
+  }[],
+  recoveryEpoch: number,
+): boolean {
+  return (
+    current.length === 2 &&
+    current.every(
+      (row) =>
+        isManagedStorage(row.evidence) &&
+        row.recoveryEpoch === recoveryEpoch &&
+        row.revokedAt === null &&
+        row.expiresAt.getTime() > Date.now(),
+    )
+  );
+}
+
 /** A fresh installation observes its own ready file worker, independently of old apps. */
 export async function refreshManagedStorage(
   db: Database,
@@ -121,22 +142,13 @@ export async function refreshManagedStorage(
             reason: observationFailure(interruption, proof !== null),
           }),
         );
-      // Do not trip fail-safe to permanent observe mode on a transient observation
-      // failure (e.g., temporal-workers/media-files rollout) while the existing
-      // storage lease is still valid and unexpired. Real storage identity changes
-      // (proof !== null) or expired leases still revoke immediately.
-      const leaseStillValid =
+      // Preserve unexpired active lease on transient observation failures.
+      if (
         proof === null &&
         plan === null &&
-        current.length === 2 &&
-        current.every(
-          (row) =>
-            isManagedStorage(row.evidence) &&
-            row.recoveryEpoch === runtime.recoveryEpoch &&
-            row.revokedAt === null &&
-            row.expiresAt.getTime() > Date.now(),
-        );
-      if (leaseStillValid) return;
+        hasUnexpiredManagedLease(current, runtime.recoveryEpoch)
+      )
+        return;
       await revokeObservedStorage(tx, {
         where: { rootPath: { in: ["/data/movies", "/data/tv"] } },
         revokeRuntime: runtime.mode === "active",

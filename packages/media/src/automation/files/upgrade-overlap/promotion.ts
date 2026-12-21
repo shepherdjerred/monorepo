@@ -30,18 +30,15 @@ import {
   plannedUpgradeAlias,
 } from "#automation/files/paths/upgrade-overlap.ts";
 
-export async function requireUpgradeOverlapProof(
+async function verifyReplacementEntries(
   tx: Transaction,
   plan: readonly FilePlanEntry[],
   attempt: AcquisitionAttempt,
   options: {
-    input: MediaUpgradeAttemptV1 | undefined;
     context: FileContext;
-    phase: "prepare" | "publish";
     budget: PublicationAuthorityReadBudget | undefined;
   },
 ) {
-  if (!hasUpgradeOverlap(plan)) return;
   for (const entry of plan) {
     if (entry.previousAssetId === null) continue;
     const facts = planEmbeddedStreamFacts(entry);
@@ -62,6 +59,21 @@ export async function requireUpgradeOverlapProof(
       },
     );
   }
+}
+
+export async function requireUpgradeOverlapProof(
+  tx: Transaction,
+  plan: readonly FilePlanEntry[],
+  attempt: AcquisitionAttempt,
+  options: {
+    input: MediaUpgradeAttemptV1 | undefined;
+    context: FileContext;
+    phase: "prepare" | "publish";
+    budget: PublicationAuthorityReadBudget | undefined;
+  },
+) {
+  if (!hasUpgradeOverlap(plan)) return;
+  await verifyReplacementEntries(tx, plan, attempt, options);
   const {
     input,
     context,

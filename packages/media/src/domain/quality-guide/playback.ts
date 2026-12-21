@@ -61,6 +61,29 @@ function atGuideTarget(
   return current?.allowed === true && cutoff >= 0 && current.rank >= cutoff;
 }
 
+function hasFullSubtitle(
+  asset: PublishedAsset,
+  epoch: number,
+  language: string,
+): boolean {
+  if (
+    asset.subtitles.some((subtitle) =>
+      subtitleAccepted({
+        subtitle,
+        asset,
+        epoch,
+        target: { language, forced: false },
+      }),
+    )
+  )
+    return true;
+  const bitmapSubtitles =
+    embeddedStreamFacts(asset.properties)?.bitmapStreams ?? [];
+  return bitmapSubtitles.some(
+    (stream) => stream.language === language && stream.forced === false,
+  );
+}
+
 /** Callers establish the current Plex binding and exact cut/episode first.
  * Evaluate each request against this physical version, never a sibling or
  * another user's preferred captions. Legacy files can lack measured evidence. */
@@ -89,20 +112,7 @@ export function requestPlayback(input: {
           : "unverified",
       ready: false,
     };
-  const bitmapSubtitles =
-    embeddedStreamFacts(asset.properties)?.bitmapStreams ?? [];
-  const full = (language: string) =>
-    asset.subtitles.some((subtitle) =>
-      subtitleAccepted({
-        subtitle,
-        asset,
-        epoch,
-        target: { language, forced: false },
-      }),
-    ) ||
-    bitmapSubtitles.some(
-      (stream) => stream.language === language && stream.forced === false,
-    );
+  const full = (language: string) => hasFullSubtitle(asset, epoch, language);
   const audio = householdPlayback({
     originalLanguage: input.originalLanguage,
     audioLanguages: measured.audioLanguages ?? null,

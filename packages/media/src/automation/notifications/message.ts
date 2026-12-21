@@ -36,7 +36,7 @@ import type { PreparedMovieRemovalNoticeV4 } from "#automation/movie-editions/no
 import { readMovieInterventionNoticeV4 } from "#shared/movie-editions/intervention/v4.ts";
 import { composeMovieInterventionV4 } from "#automation/movie-editions/notifications/intervention/message.ts";
 import type { PreparedMovieInterventionV4 } from "#automation/movie-editions/notifications/intervention/authority.ts";
-import { personalTarget } from "./recipient.ts";
+import { composeEmailVerification, personalTarget } from "./recipient.ts";
 import { composeInterestCheck } from "./interest-check.ts";
 import { retentionWarningText } from "./copy.ts";
 import { householdRetentionState } from "#infrastructure/request-interest/protection.ts";
@@ -83,11 +83,16 @@ export function eventMediaIds(delivery: Delivery): string[] {
       : [delivery.event.mediaId];
 }
 
-export async function composeMessage(
+function noteUnavailable(context: Context, reason: string): null {
+  context.onUnavailable?.(reason);
+  return null;
+}
+
+async function composeMovieV4Message(
   tx: Prisma.TransactionClient,
   context: Context,
   delivery: Delivery,
-): Promise<Message | null> {
+): Promise<Message | null | undefined> {
   if (readMovieInterventionNoticeV4(delivery.event.payload) !== null)
     return composeMovieInterventionV4(tx, context, delivery);
   if (readMovieRemovalNoticeV4(delivery.event.payload) !== null)
@@ -102,10 +107,18 @@ export async function composeMessage(
       },
       delivery,
     );
-  if (!(await messageBindingCurrent(tx, context, delivery))) {
-    context.onUnavailable?.("binding_not_current");
-    return null;
-  }
+  return undefined;
+}
+
+export async function composeMessage(
+  tx: Prisma.TransactionClient,
+  context: Context,
+  delivery: Delivery,
+): Promise<Message | null> {
+  const movieV4 = await composeMovieV4Message(tx, context, delivery);
+  if (movieV4 !== undefined) return movieV4;
+  if (!(await messageBindingCurrent(tx, context, delivery)))
+    return noteUnavailable(context, "binding_not_current");
   if (delivery.channel === "discord_shared")
     return delivery.event.kind === "interest_check"
       ? null
@@ -113,19 +126,15 @@ export async function composeMessage(
   if (
     delivery.channel === "discord" &&
     (await context.personalDiscordAvailable?.()) !== true
-  ) {
-    context.onUnavailable?.("personal_discord_unavailable");
-    return null;
-  }
+  )
+    return noteUnavailable(context, "personal_discord_unavailable");
   if (delivery.event.kind === "interest_check")
     return composeInterestCheck(tx, context.publicOrigin, delivery);
   if (delivery.event.kind === "email_verification")
-    return verification(tx, context, delivery);
+    return composeEmailVerification(tx, context, delivery);
   const target = personalTarget(delivery);
-  if (target === null) {
-    context.onUnavailable?.("recipient_disabled_or_unverified");
-    return null;
-  }
+  if (target === null)
+    return noteUnavailable(context, "recipient_disabled_or_unverified");
   if (delivery.event.kind === "owner_health") {
     const proof = OwnerHealthSchema.parse(delivery.event.payload);
     return {
@@ -161,10 +170,8 @@ async function batchMessage(
   if (
     titles.length === 0 &&
     (!batch.ownerOnly || isReadiness(delivery.event.kind))
-  ) {
-    context.onUnavailable?.("no_eligible_ready_titles");
-    return null;
-  }
+  )
+    return noteUnavailable(context, "no_eligible_ready_titles");
   const description = descriptions[delivery.event.kind];
   if (description === undefined) throw new Error("Unknown notification kind");
   const title =
@@ -413,32 +420,5 @@ async function warning(
         context.publicOrigin,
       ).toString(),
     }),
-  };
-}
-
-async function verification(
-  tx: Prisma.TransactionClient,
-  context: Context,
-  delivery: Delivery,
-): Promise<Message | null> {
-  if (delivery.channel !== "email")
-    throw new Error("Invalid verification channel");
-  const { verificationId } = z
-    .object({ verificationId: z.string() })
-    .parse(delivery.event.payload);
-  const record = await tx.emailVerification.findUnique({
-    where: { id: verificationId },
-  });
-  if (record?.userId !== delivery.userId || record.expiresAt <= new Date())
-    return null;
-  const url = new URL("/notifications/email", context.publicOrigin);
-  url.hash = new URLSearchParams({
-    verify: context.cipher.decrypt(record.encryptedToken, `email:${record.id}`),
-  }).toString();
-  return {
-    channel: "email",
-    recipient: record.email,
-    subject: "Verify your Media email",
-    text: `Verify this address while signed in to Media: ${url.toString()}`,
   };
 }
