@@ -3,8 +3,8 @@ import { DeliveryError } from "#domain/error.ts";
 import type { DeploymentDetail } from "#shared/contract.ts";
 import { deliveryOperationId } from "#shared/operation-id.ts";
 import { fingerprint } from "#infrastructure/delivery-records.ts";
-import { renderApplication } from "#shared/model/application-render.ts";
 import type { RecipeDefinition } from "#shared/model/recipe-contract.ts";
+import { matchesAcceptedHistorySource } from "./forum-source.ts";
 
 type KubernetesRecipe = Extract<
   RecipeDefinition,
@@ -43,27 +43,6 @@ export type PriorOperationTarget = {
   applySafetyStage: string | null;
   recipe?: KubernetesRecipe | undefined;
 };
-
-function renderAcceptedSource(
-  recipe: KubernetesRecipe,
-  detail: DeploymentDetail,
-) {
-  if (
-    detail.previousAcceptedConfiguration === null ||
-    detail.previousAcceptedVersionSet === null
-  )
-    return null;
-  try {
-    return renderApplication({
-      recipe,
-      environmentId: detail.environment.id,
-      configuration: detail.previousAcceptedConfiguration.content,
-      artifacts: detail.previousAcceptedVersionSet.components,
-    }).spec.source;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Proves an ArgoCD automated self-heal operation (`initiatedBy.automated: true`,
@@ -111,10 +90,12 @@ function verifyPriorAutomatedSelfHeal(input: {
     throw refuse(
       `last automated self-heal did not sync history ${String(input.latest.id)}`,
     );
-  const accepted = renderAcceptedSource(input.target.recipe, input.detail);
   if (
-    accepted === null ||
-    fingerprint(accepted) !== fingerprint(input.latest.source)
+    !matchesAcceptedHistorySource(
+      input.target.recipe,
+      input.detail,
+      input.latest.source,
+    )
   )
     throw refuse(
       `history ${String(input.latest.id)} is not the previous accepted selection`,

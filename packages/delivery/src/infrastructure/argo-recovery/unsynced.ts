@@ -4,9 +4,12 @@ import type { DeploymentDetail, EvidenceInput } from "#shared/contract.ts";
 import { deliveryOperationId } from "#shared/operation-id.ts";
 import { fingerprint } from "#infrastructure/delivery-records.ts";
 import type { ApplicationReader } from "#infrastructure/kubernetes/application-reader.ts";
-import { renderApplication } from "#shared/model/application-render.ts";
 import type { RecipeDefinition } from "#shared/model/recipe-contract.ts";
 import { requireAcceptedSelfHealingSource } from "./accepted-self-heal.ts";
+import {
+  matchesAcceptedHistorySource,
+  renderCandidateSource,
+} from "./forum-source.ts";
 import { requirePriorOperation } from "./prior-self-heal.ts";
 
 type KubernetesRecipe = Extract<
@@ -77,6 +80,7 @@ export const ArgoRecoverySchema = z.object({
           kind: z.string(),
           name: z.string().optional(),
           namespace: z.string().optional(),
+          status: z.string().optional(),
           health: z.object({ status: z.string() }).optional(),
         }),
       )
@@ -94,6 +98,7 @@ export const ArgoRecoverySchema = z.object({
  */
 export function requireSettledJobs(
   current: z.infer<typeof ArgoRecoverySchema>,
+  options?: { allowMissingOutOfSync?: boolean },
 ) {
   const operation = current.status.operationState;
   const syncedJobs =
@@ -110,6 +115,9 @@ export function requireSettledJobs(
     entry: z.infer<typeof ArgoRecoverySchema>["status"]["resources"][number],
   ) =>
     entry.health?.status === "Healthy" ||
+    (options?.allowMissingOutOfSync === true &&
+      entry.status === "OutOfSync" &&
+      entry.health?.status === "Missing") ||
     (entry.health === undefined &&
       entry.name !== undefined &&
       syncedJobs.some(
@@ -193,7 +201,7 @@ function requireQuiescentOwner(
       "CONFLICT",
       `Argo ownership of ${application} differs or its work is unsettled; keep target ownership`,
     );
-  requireSettledJobs(current);
+  requireSettledJobs(current, { allowMissingOutOfSync: true });
   return { operation, finishedAt };
 }
 
@@ -225,35 +233,6 @@ const WrittenBodySchema = z.object({
     }),
   }),
 });
-
-/**
- * The Application `spec.source` the recipe renders over one frozen
- * selection, or null when there is none or it cannot render (a component the
- * recipe binds is missing): such a body is never attributed to it.
- */
-function renderedSource(
-  recipe: KubernetesRecipe,
-  environmentId: string,
-  selection: {
-    configuration: { content: Readonly<Record<string, string>> } | null;
-    versionSet: {
-      components: DeploymentDetail["versionSet"]["components"];
-    } | null;
-  },
-) {
-  const { configuration, versionSet } = selection;
-  if (configuration === null || versionSet === null) return null;
-  try {
-    return renderApplication({
-      recipe,
-      environmentId,
-      configuration: configuration.content,
-      artifacts: versionSet.components,
-    }).spec.source;
-  } catch {
-    return null;
-  }
-}
 
 type WrittenSourceProof = {
   raw: unknown;
@@ -297,11 +276,7 @@ function requireAcceptedHistory(
     throw refuse(
       `its last operation did not sync history ${String(latest.id)}`,
     );
-  const accepted = renderedSource(recipe, detail.environment.id, {
-    configuration: detail.previousAcceptedConfiguration,
-    versionSet: detail.previousAcceptedVersionSet,
-  });
-  if (accepted === null || fingerprint(accepted) !== fingerprint(latest.source))
+  if (!matchesAcceptedHistorySource(recipe, detail, latest.source))
     throw refuse(
       `history ${String(latest.id)} is not the previous accepted selection`,
     );
@@ -338,7 +313,7 @@ function proveOwnWrittenSource(proof: WrittenSourceProof) {
     throw refuse(
       `its last operation finished ${finishedAt}, not before apply-safety started ${safety.startedAt}`,
     );
-  const written = renderedSource(recipe, detail.environment.id, detail);
+  const written = renderCandidateSource(recipe, detail);
   if (
     written === null ||
     fingerprint(current.spec.source) !== fingerprint(written)
@@ -367,7 +342,7 @@ function classifyWrittenSource(
     return `spec.source matches history ${String(latest.id)}`;
   const git =
     target.helmChart === undefined && target.recipe !== undefined
-      ? renderedSource(target.recipe, detail.environment.id, detail)
+      ? renderCandidateSource(target.recipe, detail)
       : null;
   if (git !== null && fingerprint(current.spec.source) === fingerprint(git))
     return `spec.source sha256 ${fingerprint(git)} is this deployment's own unsynced Git apply-safety body (version set ${detail.versionSet.id}); history ${String(latest.id)} remains the last synced source and the next release rewrites the body`;

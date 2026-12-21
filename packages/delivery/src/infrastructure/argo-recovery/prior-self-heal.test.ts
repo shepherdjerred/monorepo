@@ -7,12 +7,26 @@ import { DeploymentDetailSchema } from "#shared/contract.ts";
 const reason = "Settled by independent Application readback";
 const appUid = "a8d6584d-5f7b-4117-a552-2210cb662f7a";
 
+type ResourceEntry = {
+  group?: string;
+  version?: string;
+  kind: string;
+  namespace?: string;
+  name?: string;
+  status?: string;
+  health?: { status: string };
+};
+
 type SelfHealApplication = Omit<
   typeof rawApplication,
   "metadata" | "status"
 > & {
   metadata: (typeof rawApplication)["metadata"] & { uid?: string };
-  status: Omit<(typeof rawApplication)["status"], "operationState"> & {
+  status: Omit<
+    (typeof rawApplication)["status"],
+    "operationState" | "resources"
+  > & {
+    resources: ResourceEntry[];
     operationState: Omit<
       (typeof rawApplication)["status"]["operationState"],
       "operation"
@@ -38,6 +52,7 @@ function selfHealApp(
     metadata: { ...base.metadata, uid: appUid },
     status: {
       ...base.status,
+      resources: [...base.status.resources],
       operationState: {
         ...base.status.operationState,
         operation: { info: null, initiatedBy: { automated: true } },
@@ -116,6 +131,40 @@ describe("prior automated ArgoCD self-heal readback", () => {
     });
     await expect(inspect(badUid)).rejects.toThrow(
       "Application metadata.uid is not a UUID",
+    );
+  });
+
+  test("accepts an OutOfSync Missing candidate Job on an unsynced apply-safety readback", async () => {
+    const withMissingJob = selfHealApp((draft) => {
+      draft.status.resources.push({
+        group: "batch",
+        version: "v1",
+        kind: "Job",
+        namespace: "errors",
+        name: "errors-candidate-job",
+        status: "OutOfSync",
+        health: { status: "Missing" },
+      });
+    });
+    const evidence = await inspect(withMissingJob, appUid);
+    expect(evidence).toHaveLength(1);
+    expect(evidence[0]?.operationId).toBe(appUid);
+  });
+
+  test("refuses a Progressing Job on an unsynced apply-safety readback", async () => {
+    const withRunningJob = selfHealApp((draft) => {
+      draft.status.resources.push({
+        group: "batch",
+        version: "v1",
+        kind: "Job",
+        namespace: "errors",
+        name: "errors-candidate-job",
+        status: "Synced",
+        health: { status: "Progressing" },
+      });
+    });
+    await expect(inspect(withRunningJob, appUid)).rejects.toThrow(
+      "Application includes an unsettled Job",
     );
   });
 });
