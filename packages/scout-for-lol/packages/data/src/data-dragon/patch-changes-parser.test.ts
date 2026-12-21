@@ -121,11 +121,36 @@ describe("archived patch pages", () => {
     },
   );
 
-  test("every archived page is covered above", async () => {
-    const names = [...new Bun.Glob("*.html").scanSync({ cwd: ARCHIVE })].map(
-      (name) => name.replace(".html", ""),
-    );
-    expect(names.toSorted()).toEqual(PAGES.map((page) => page.patch));
+  test("every archived page parses cleanly and every pinned page remains archived", async () => {
+    const names = [...new Bun.Glob("*.html").scanSync({ cwd: ARCHIVE })]
+      .map((name) => name.replace(/\.html$/, ""))
+      .toSorted();
+    const archivedSet = new Set(names);
+    for (const page of PAGES) {
+      expect(
+        archivedSet.has(page.patch),
+        `missing archived page ${page.patch}`,
+      ).toBe(true);
+    }
+
+    for (const patch of names) {
+      const html = await Bun.file(`${ARCHIVE}/${patch}.html`).text();
+      const parsed = await parsePatchNotes(html);
+      expect(parsed.patch, `${patch} parsed patch`).toBe(patch);
+      expect(parsed.date, `${patch} parsed date`).toMatch(
+        /^\d{4}-\d{2}-\d{2}$/,
+      );
+      expect(parsed.changes.length, `${patch} raw changes`).toBeGreaterThan(0);
+
+      const resolved = await patchChangesFromHtml(html);
+      expect(resolved.length, `${patch} resolved changes`).toBeGreaterThan(0);
+      expect(
+        resolved.every(
+          (line) => line.patch === patch && line.date === parsed.date,
+        ),
+        `${patch} resolved lines match patch and date`,
+      ).toBe(true);
+    }
   });
 });
 

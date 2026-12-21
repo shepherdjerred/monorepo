@@ -5,8 +5,6 @@ import {
 } from "#src/tips/grounding.ts";
 import {
   computeTipInputHash,
-  isTipSetStale,
-  isTipSetStaleAgainstCurrentFacts,
   stableStringify,
   type TipUnit,
 } from "#src/tips/input-hash.ts";
@@ -14,8 +12,6 @@ import {
   AHRI,
   FIXTURE_PROMPT_VERSION,
   SYNDRA,
-  ahriMidGeneralSet,
-  ahriSyndraMidSets,
 } from "#src/tips/tips.fixture.ts";
 
 let ahri: ChampionGrounding;
@@ -96,28 +92,5 @@ describe("tip input hash", () => {
         [ahri],
       ),
     ).toThrow(/no grounding supplied/);
-  });
-});
-
-describe("stale detection", () => {
-  test("a set is fresh against the facts it was hashed from and stale once they change", async () => {
-    const hash = computeTipInputHash(
-      FIXTURE_PROMPT_VERSION,
-      { kind: "matchup", lane: "middle", championIds: [AHRI, SYNDRA] },
-      [ahri, syndra],
-    );
-    const { forward, reverse } = ahriSyndraMidSets(hash);
-    expect(isTipSetStale(forward, [ahri, syndra])).toBe(false);
-    expect(isTipSetStale(reverse, [ahri, syndra])).toBe(false);
-    expect(await isTipSetStaleAgainstCurrentFacts(forward)).toBe(false);
-    expect(isTipSetStale(forward, [withCharmCooldown(ahri, 30), syndra])).toBe(
-      true,
-    );
-  });
-
-  test("a general set with a hash from other facts is stale", async () => {
-    expect(
-      await isTipSetStaleAgainstCurrentFacts(ahriMidGeneralSet("0".repeat(64))),
-    ).toBe(true);
   });
 });

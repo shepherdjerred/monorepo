@@ -1,12 +1,12 @@
-// The LLM-backed TipModel for the tip generator and its eval: the repository's
-// LLM runtime (`createLlmRuntime`) with the AI SDK's tool loop on top, because
-// `generateValidatedObject` takes no tools. Credentials come from the
-// environment (`providerCredentialsFromEnv`); prices come from the model
+// The LLM-backed TipModel for the tip eval and pipeline scripts: the
+// repository's LLM runtime (`createLlmRuntime`) with the AI SDK's tool loop on
+// top, because `generateValidatedObject` takes no tools. Credentials come from
+// the environment (`providerCredentialsFromEnv`); prices come from the model
 // catalog. Run under the 1Password-backed wrapper:
 //
 //   scripts/onepassword/with-service-account.sh \
 //     op run --env-file=<env file of op:// references> -- \
-//     env -u OP_SERVICE_ACCOUNT_TOKEN bun packages/scout-for-lol/packages/data/scripts/generate-tips.ts ...
+//     env -u OP_SERVICE_ACCOUNT_TOKEN bun packages/scout-for-lol/packages/data/scripts/pipeline/full-run.ts ...
 //
 // The Anthropic reference is packages/dotfiles/private_dot_config/private_fish/anthropic.env.example;
 // the OpenAI reference is the OpenAI line of packages/scout-for-lol/dev-web.env.tpl.
@@ -50,16 +50,6 @@ export function tipModelPricing(modelId: string): TipModelPricing {
     throw new Error(`no text pricing for model ${modelId}`);
   }
   return { inputPerMTok: pricing.input, outputPerMTok: pricing.output };
-}
-
-/** A model that cannot be called (for `--plan`, which spends nothing). */
-export function offlineTipModel(modelId: string): TipModel {
-  return {
-    name: modelId,
-    pricing: tipModelPricing(modelId),
-    generate: () =>
-      Promise.reject(new Error("this run has no model credentials")),
-  };
 }
 
 type StepUsage = Parameters<typeof parseNativeUsage>[0]["usage"];

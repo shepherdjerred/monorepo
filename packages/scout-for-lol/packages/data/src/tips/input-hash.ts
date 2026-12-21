@@ -1,14 +1,7 @@
 import type { ChampionId } from "#src/model/core/identifiers.ts";
 import type { Lane } from "#src/model/riot/lane.ts";
-import {
-  type ChampionGrounding,
-  loadChampionGrounding,
-} from "#src/tips/grounding.ts";
-import type {
-  GeneralTipSet,
-  MatchupTipSet,
-  WikiRevisions,
-} from "#src/tips/schema.ts";
+import type { ChampionGrounding } from "#src/tips/grounding.ts";
+import type { WikiRevisions } from "#src/tips/schema.ts";
 
 /**
  * A generation unit. A matchup unit is the unordered pair: one model call
@@ -150,42 +143,4 @@ export function computeTipInputHash(
       ),
     )
     .digest("hex");
-}
-
-export function tipSetUnit(set: MatchupTipSet | GeneralTipSet): TipUnit {
-  return "opponent" in set
-    ? {
-        kind: "matchup",
-        lane: set.lane,
-        championIds: [set.champion, set.opponent],
-      }
-    : { kind: "general", lane: set.lane, championIds: [set.champion] };
-}
-
-/**
- * A stored set is stale when the facts it was written from have changed since:
- * its hash no longer matches the hash of its own prompt version over the
- * current facts.
- */
-export function isTipSetStale(
-  set: MatchupTipSet | GeneralTipSet,
-  groundings: readonly ChampionGrounding[],
-): boolean {
-  return (
-    computeTipInputHash(set.promptVersion, tipSetUnit(set), groundings, {
-      wiki: set.wiki,
-      groundingVersion: set.groundingVersion,
-    }) !== set.inputHash
-  );
-}
-
-/** {@link isTipSetStale} against the committed facts snapshot. */
-export async function isTipSetStaleAgainstCurrentFacts(
-  set: MatchupTipSet | GeneralTipSet,
-): Promise<boolean> {
-  const unit = tipSetUnit(set);
-  const groundings = await Promise.all(
-    unit.championIds.map((championId) => loadChampionGrounding(championId)),
-  );
-  return isTipSetStale(set, groundings);
 }

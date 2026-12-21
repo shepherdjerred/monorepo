@@ -168,9 +168,10 @@ matchup tips for each ordered (champion, opponent, lane), three to six general
 tips per (champion, lane), and keyword glossary entries for tooltips. Every tip
 cites the facts it leans on; ability cites drive the icons beside a tip.
 
-- `schema.ts` defines the sets and the files under `src/tips/generated/`:
-  `matchup/<lane>/<ChampionKey>.json` (every opponent of one champion in one
-  lane), `general/<lane>.json` and `glossary.json`.
+- `schema.ts` defines the generation sets (`MatchupTipSet`, `GeneralTipSet`) and
+  `src/tips/generated/glossary.json`; the per-champion output layout under
+  `src/tips/generated/champions/<Key>.json` and `src/tips/generated/index.json`
+  lives in `src/tips/output/champion-tips.ts`.
 - `plan.ts` prunes the matrix. A (champion, lane) is viable when the lane holds
   at least 10% of the champion's games and the champion is at least 0.5% of the
   lane's picks; each keeps opponents, most played first, until they cover 60%
@@ -188,36 +189,23 @@ cites the facts it leans on; ability cites drive the icons beside a tip.
   whose hash no longer matches the current facts is stale.
 - A generated matchup side has 3 to 20 tips and a general set 3 to 15
   (`MATCHUP_TIPS_*`, `GENERAL_TIPS_*` in `schema.ts`): as many distinct, true,
-  non-overlapping tips as the facts support, never padded to a number. The
-  validators enforce the bounds on a draft; the stored-file schema accepts a
-  matchup side of one tip so the first pilot's sets stay valid.
-- `getChampionLaneTips` and `getMatchupTips` (`load.ts`) return a set's tips
-  and the patch they agree with, or null when the pruned matrix has no set, the
-  set is stale, or a filter thinned it below the minimum above. A hidden set is
-  never a build failure; a file that fails its schema throws.
+  non-overlapping tips as the facts support, never padded to a number.
 
 ### Generating tips
 
-`scripts/generate-tips.ts` writes `src/tips/generated/`. One model call per
-unordered pair writes both directions; `prompt.ts` holds the versioned prompt
-(`TIP_PROMPT_VERSION`, part of every input hash), `check-draft.ts` and
-`generate-unit.ts` validate each answer and retry a failed unit once with the
-validator's findings fed back. A unit that still fails is dropped and reported,
-never written; a failed model call (credentials, transport) fails the run.
+The batch pipeline (`scripts/pipeline/full-run.ts` and
+`scripts/pipeline/patch-refresh.ts`) writes `src/tips/generated/`. One model
+call per unordered pair writes both directions; `prompt.ts` holds the versioned
+prompt (`TIP_PROMPT_VERSION`, part of every input hash), and `check-draft.ts`
+and `generate-unit.ts` validate each answer and retry a failed unit once with
+the validator's findings fed back. A unit that still fails is dropped and
+reported, never written; a failed model call (credentials, transport) fails the
+run.
 
-- `--plan` prints the units, what each would do (generate, re-stamp, current)
-  and an estimated cost, and spends nothing.
-- `--max-cost-usd` is required for a real run and is a hard stop: every call
-  reserves its worst case first, and the run stops, writing what it finished,
-  when the next call could pass the limit.
-- `--only lane/Champion[,Opponent]` (repeatable), `--lane`, `--limit` (the
-  most-played pairs) and `--kind matchup|general` narrow a run. `--model`
-  defaults to `claude-haiku-5-5`; `--promptVersion` stamps a different version.
-- A set that is current is skipped. A set whose facts changed but whose text
-  still validates is re-stamped without a model call. Answers are cached by
-  request hash in the git-ignored `.tips-cache/`, so a rerun after a crash, a
-  validator change or a dropped unit never pays twice for a request already
-  answered (`--no-cache` asks again).
+Every real run requires `--max-cost-usd` as a hard stop: each call or batch
+round reserves its worst case first, and the run stops cleanly when the next
+step could pass the limit. Request caches and pipeline checkpoints live in the
+git-ignored `.tips-cache/` so reruns after an interruption do not pay twice.
 
 Glitter's context refresh has the same two cost controls (a request-hash cache
 and a budget), but they live in the Temporal worker against its object store
@@ -268,8 +256,8 @@ OpenAI judge). Locally, through the 1Password-backed wrapper and an env file of
 scripts/onepassword/with-service-account.sh \
   op run --env-file=<env file> -- \
   env -u OP_SERVICE_ACCOUNT_TOKEN \
-  bun packages/scout-for-lol/packages/data/scripts/generate-tips.ts \
-  --max-cost-usd 5 --lane middle --limit 20 --kind matchup
+  bun packages/scout-for-lol/packages/data/scripts/pipeline/full-run.ts \
+  --max-cost-usd 5
 ```
 
 The Anthropic reference is
@@ -461,9 +449,6 @@ keyword by its glossary slug. Combo steps use the same keys. A unit whose
 reference resolves to no game fact fails whole (`refs.ts`, `champion-output.ts`).
 The glossary is emitted as keyword game facts
 (`src/data-dragon/assets/facts/keyword/<id>.json`, `bun run generate:game-facts`).
-
-The earlier per-lane layout (`generated/matchup`, `generated/general`) is the
-interactive generator's (`generate-tips.ts`) and holds only its pilot.
 
 ### Weekly patch refresh
 

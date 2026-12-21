@@ -547,7 +547,7 @@ export function createTipBatchClient(): BatchClient {
   const credentials = providerCredentialsFromEnv().anthropic;
   if (credentials === undefined) {
     throw new Error(
-      "no Anthropic credentials are configured; see the header of generate-tips.ts for the credential setup",
+      "no Anthropic credentials are configured; see the header of tips-model.ts for the credential setup",
     );
   }
   return createAnthropicBatchClient({

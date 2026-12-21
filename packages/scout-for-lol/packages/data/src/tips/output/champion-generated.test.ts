@@ -1,6 +1,11 @@
 import { readdir, stat, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "vitest";
+import { ChampionIdSchema } from "#src/model/core/identifiers.ts";
+import {
+  loadAbilityNameIndex,
+  loadChampionGrounding,
+} from "#src/tips/grounding.ts";
 import { createChampionTipsReader } from "#src/tips/output/champion-reader.ts";
 import { fileIssues } from "#src/tips/output/champion-output.ts";
 import {
@@ -12,6 +17,7 @@ import {
 } from "#src/tips/output/champion-tips.ts";
 import { loadFactIndex } from "#src/tips/output/refs.ts";
 import { GlossaryFileSchema } from "#src/tips/schema.ts";
+import { validateGlossaryEntry } from "#src/tips/validate.ts";
 
 const GENERATED = `${import.meta.dir}/../generated`;
 
@@ -91,6 +97,29 @@ describe("the generated champion tips", () => {
       total += size;
     }
     expect(total).toBeLessThanOrEqual(CHAMPION_TIPS_TOTAL_MAX_BYTES);
+  });
+
+  test("every glossary entry passes the validator", async () => {
+    const [abilityIndex, champion] = await Promise.all([
+      loadAbilityNameIndex(),
+      loadChampionGrounding(ChampionIdSchema.parse(103)),
+    ]);
+    const glossaryFile = GlossaryFileSchema.parse(
+      await Bun.file(`${GENERATED}/glossary.json`).json(),
+    );
+    const glossary = new Map(
+      glossaryFile.entries.map((entry) => [entry.id, entry]),
+    );
+    for (const entry of glossaryFile.entries) {
+      expect(
+        validateGlossaryEntry(entry, {
+          champions: [champion],
+          abilityIndex,
+          glossary,
+        }),
+        entry.id,
+      ).toEqual([]);
+    }
   });
 });
 
