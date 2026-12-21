@@ -151,6 +151,37 @@ export const RateLimitQuerySchema = z.object({
   }),
 });
 
+export function applyBranchRules(
+  rules: z.infer<typeof RuleSchema>[],
+  result: CiRules,
+): void {
+  for (const rule of rules) {
+    if (rule.type === "update") {
+      result.restrictsUpdates = true;
+    }
+    if (rule.type === "required_status_checks") {
+      const parameters = RequiredStatusParameters.parse(rule.parameters);
+      result.strict ||= parameters.strict_required_status_checks_policy;
+      for (const check of parameters.required_status_checks) {
+        result.checks.push({
+          name: check.context,
+          appId:
+            check.integration_id === undefined || check.integration_id < 0
+              ? null
+              : check.integration_id,
+        });
+      }
+    }
+    if (rule.type === "pull_request") {
+      result.approvals = Math.max(
+        result.approvals,
+        RequiredReviewParameters.parse(rule.parameters)
+          .required_approving_review_count,
+      );
+    }
+  }
+}
+
 export async function addLegacyProtection(
   response: Response,
   result: CiRules,
@@ -200,4 +231,38 @@ export function checkRunState(
   if (conclusion === null)
     throw new Error("Completed GitHub check has no conclusion");
   return "fail";
+}
+
+export function mergeCommitChecks(
+  sha: string,
+  statuses: z.infer<typeof StatusSchema>[],
+  runs: z.infer<typeof CheckRunSchema>[],
+): CommitCheck[] {
+  const latest = new Map<string, CommitCheck>();
+  for (const status of statuses) {
+    if (!latest.has(status.context)) {
+      latest.set(status.context, {
+        name: status.context,
+        state:
+          status.state === "success"
+            ? "pass"
+            : status.state === "pending"
+              ? "pending"
+              : "fail",
+        url: status.target_url,
+        appId: null,
+      });
+    }
+  }
+  return [
+    ...latest.values(),
+    ...runs
+      .filter((run) => run.head_sha === sha)
+      .map((run): CommitCheck => ({
+        name: run.name,
+        state: checkRunState(run.status, run.conclusion),
+        url: run.html_url,
+        appId: run.app?.id ?? null,
+      })),
+  ];
 }
