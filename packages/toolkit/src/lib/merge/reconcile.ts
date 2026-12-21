@@ -78,20 +78,22 @@ async function confirmRejected(
 }
 
 async function mergedCommit(
-  read: GitHubRead,
+  io: Pick<Verification, "read" | "mergeCommit">,
   member: MergeMember,
   parent: string,
 ) {
-  const pull = LandingPullSchema.parse(await read(pullPath(member.pr)));
+  const pull = LandingPullSchema.parse(await io.read(pullPath(member.pr)));
   if (
     pull.number !== member.pr ||
     pull.head.sha !== member.headSha ||
     !pull.merged ||
-    pull.state !== "closed" ||
-    pull.merge_commit_sha === null
+    pull.state !== "closed"
   )
     return null;
-  return proveCommit(read, member, pull.merge_commit_sha, parent);
+  const sha =
+    pull.merge_commit_sha ?? (await io.mergeCommit?.(member.pr)) ?? null;
+  if (sha === null) return null;
+  return proveCommit(io.read, member, sha, parent);
 }
 
 async function onMain(
@@ -109,7 +111,7 @@ async function onMain(
  * onto the prepared base, and membership of the resulting tip on main. */
 export async function reconcile(
   work: MergeWork,
-  io: Pick<Verification, "main" | "read">,
+  io: Pick<Verification, "main" | "read" | "mergeCommit">,
   mergedSha?: string,
 ): Promise<MergeOutcome> {
   const top = work.members.at(-1);
@@ -127,7 +129,7 @@ export async function reconcile(
   let parent = work.prepared.baseSha;
   const commits: string[] = [];
   for (const member of work.members) {
-    const commit = await mergedCommit(io.read, member, parent);
+    const commit = await mergedCommit(io, member, parent);
     if (
       !commit ||
       (member.pr === top.pr && commit.tree.sha !== work.prepared.treeSha)

@@ -24,7 +24,7 @@ export const LandingPullSchema = z.object({
   merged: z.boolean(),
   head: branch,
   base: branch,
-  merge_commit_sha: revision.nullable(),
+  merge_commit_sha: revision.nullish(),
   stack: z.object({ number: z.int().positive() }).nullish(),
 });
 export type LandingPull = z.infer<typeof LandingPullSchema>;

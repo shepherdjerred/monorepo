@@ -26,6 +26,7 @@ import {
 
 export type Verification = {
   read: GitHubRead;
+  mergeCommit?: (pr: number) => Promise<string | null>;
   producerLogin?: string | undefined;
   main: () => Promise<string>;
   snapshot: (pr: number) => Promise<Snapshot>;
