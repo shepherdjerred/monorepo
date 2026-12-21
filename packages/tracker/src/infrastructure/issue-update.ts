@@ -180,6 +180,7 @@ async function applyUpdate(
         : { description: change.description }),
       priority: resolved.priority,
       priorityManual: resolved.priorityManual,
+      ...(change.kind === undefined ? {} : { kind: change.kind }),
       ...(change.urgency === undefined ? {} : { urgency: change.urgency }),
       ...(change.impact === undefined ? {} : { impact: change.impact }),
       ...(change.effort === undefined ? {} : { effort: change.effort }),

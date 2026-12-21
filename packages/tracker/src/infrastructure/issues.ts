@@ -104,6 +104,7 @@ export class Issues extends IssueQueries {
             description: input.description,
             priority: resolved.priority,
             priorityManual: resolved.priorityManual,
+            kind: input.kind ?? null,
             urgency: input.urgency ?? null,
             impact: input.impact ?? null,
             effort: input.effort ?? null,

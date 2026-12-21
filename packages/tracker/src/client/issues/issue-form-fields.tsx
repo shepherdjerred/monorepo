@@ -6,7 +6,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import type { Effort, Impact, Urgency } from "#shared/schema.ts";
+import type { Effort, Impact, IssueKind, Urgency } from "#shared/schema.ts";
 import { localToday } from "#client/due/dates.ts";
 import { dueLabel } from "#client/due/due-display.ts";
 import { duePanel, openDuePicker } from "#client/due/due-picker.tsx";
@@ -15,8 +15,10 @@ import { Select, type PickerOption } from "@shepherdjerred/console-ui";
 import {
   effortOptions,
   impactOptions,
+  kindOptions,
   parseEffort,
   parseImpact,
+  parseIssueKind,
   parseUrgency,
   priorityOptions,
   stateOptions,
@@ -30,6 +32,7 @@ export type Choices = {
   stateName: string | undefined;
   priority: number;
   priorityManual: boolean;
+  kind: IssueKind | null;
   urgency: Urgency | null;
   impact: Impact | null;
   effort: Effort | null;
@@ -156,6 +159,7 @@ export function FormChips(props: {
 type SelectField =
   | "Team"
   | "Status"
+  | "Kind"
   | "Priority"
   | "Urgency"
   | "Impact"
@@ -177,6 +181,9 @@ export function FormSelects(props: {
     Status: (value) => {
       choose({ stateName: value });
     },
+    Kind: (value) => {
+      choose({ kind: parseIssueKind(value) });
+    },
     Priority: (value) => {
       onSizing({ priority: Number(value) });
     },
@@ -197,6 +204,7 @@ export function FormSelects(props: {
       props.teams.map((team) => ({ value: team.key, label: team.key })),
     ],
     ["Status", stateName, stateOptions(props.states)],
+    ["Kind", choices.kind ?? "", kindOptions],
     ["Priority", String(choices.priority), priorityOptions],
     ["Urgency", choices.urgency ?? "", urgencyOptions],
     ["Impact", choices.impact ?? "", impactOptions],

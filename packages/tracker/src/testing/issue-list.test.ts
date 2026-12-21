@@ -531,3 +531,68 @@ it("paginates number, title and bidirectional sorts while keeping unset values l
     }),
   ).rejects.toThrow();
 });
+
+it("filters and keyset-sorts issues by kind with unset kinds always last", async () => {
+  const slug = "kind-filter-sort";
+  await suite.catalog.project(
+    { actor: suite.actor, slug, name: "Kind test" },
+    true,
+    slug,
+  );
+  const seeded = [
+    await suite.create("Research item", {
+      projectSlug: slug,
+      kind: "research",
+    }),
+    await suite.create("Untyped item", { projectSlug: slug }),
+    await suite.create("Bug item", { projectSlug: slug, kind: "bug" }),
+    await suite.create("Ops item", { projectSlug: slug, kind: "ops" }),
+    await suite.create("Feature item", { projectSlug: slug, kind: "feature" }),
+    await suite.create("Improvement item", {
+      projectSlug: slug,
+      kind: "improvement",
+    }),
+  ];
+
+  const asc = await list({
+    projectSlug: slug,
+    sort: "kind",
+    dir: "asc",
+    limit: "all",
+  });
+  expect(asc.items.map(({ kind }) => kind)).toEqual([
+    "bug",
+    "feature",
+    "improvement",
+    "ops",
+    "research",
+    null,
+  ]);
+
+  const desc = await list({
+    projectSlug: slug,
+    sort: "kind",
+    dir: "desc",
+    limit: "all",
+  });
+  expect(desc.items.map(({ kind }) => kind)).toEqual([
+    "research",
+    "ops",
+    "improvement",
+    "feature",
+    "bug",
+    null,
+  ]);
+
+  const paged = await pages({ projectSlug: slug, sort: "kind", dir: "asc" }, 2);
+  expect(paged.ids).toEqual(asc.items.map(({ id }) => id));
+  expect(paged.total).toBe(seeded.length);
+
+  const filtered = await list({
+    projectSlug: slug,
+    kinds: ["bug", "none"],
+    sort: "kind",
+    limit: "all",
+  });
+  expect(filtered.items.map(({ kind }) => kind)).toEqual(["bug", null]);
+});

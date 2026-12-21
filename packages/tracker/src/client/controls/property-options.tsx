@@ -12,6 +12,7 @@ import {
   Hash,
   Rows3,
   Search,
+  Shapes,
   SignalHigh,
   ThumbsUp,
   UserRound,
@@ -20,21 +21,25 @@ import {
 import {
   EffortSchema,
   ImpactSchema,
+  IssueKindSchema,
   UrgencySchema,
   type Effort,
   type Impact,
+  type IssueKind,
   type Urgency,
 } from "#shared/schema.ts";
 import type { BootstrapData } from "#client/data/api.ts";
 import {
   effortLabels,
   impactLabels,
+  kindLabels,
   urgencyLabels,
-} from "#client/data/issue-changes.ts";
+} from "#client/data/sizing-changes.ts";
 import { priorities, priorityCode } from "#client/data/priority-display.ts";
 import {
   EffortGlyph,
   ImpactGlyph,
+  KindGlyph,
   PriorityGlyph,
   StateIcon,
   UrgencyGlyph,
@@ -86,9 +91,37 @@ export const priorityOptions: IconOption[] = priorityOrder.map((value) => ({
   ),
 }));
 
+export const kindOrder: readonly IssueKind[] = [
+  "bug",
+  "feature",
+  "improvement",
+  "ops",
+  "research",
+];
 export const urgencyOrder: readonly Urgency[] = ["high", "medium", "low"];
 export const impactOrder: readonly Impact[] = ["high", "medium", "low"];
 export const effortOrder: readonly Effort[] = ["xs", "s", "m", "l", "xl"];
+
+export const kindOptions: IconOption[] = [
+  {
+    value: "",
+    label: "No kind",
+    icon: (
+      <span className="sizing-glyph kind-none">
+        <KindGlyph value={null} />
+      </span>
+    ),
+  },
+  ...kindOrder.map((value) => ({
+    value,
+    label: kindLabels[value],
+    icon: (
+      <span className={`sizing-glyph kind-${value}`}>
+        <KindGlyph value={value} />
+      </span>
+    ),
+  })),
+];
 
 export const urgencyOptions: IconOption[] = [
   {
@@ -153,6 +186,8 @@ export const effortOptions: IconOption[] = [
   })),
 ];
 
+export const parseIssueKind = (value: string): IssueKind | null =>
+  value === "" ? null : IssueKindSchema.parse(value);
 export const parseUrgency = (value: string): Urgency | null =>
   value === "" ? null : UrgencySchema.parse(value);
 export const parseImpact = (value: string): Impact | null =>
@@ -160,13 +195,20 @@ export const parseImpact = (value: string): Impact | null =>
 export const parseEffort = (value: string): Effort | null =>
   value === "" ? null : EffortSchema.parse(value);
 
+const triageAxisOptions: (IconOption & {
+  value: "kind" | "urgency" | "impact" | "effort";
+})[] = [
+  { value: "kind", label: "Kind", icon: <Shapes size={14} /> },
+  { value: "urgency", label: "Urgency", icon: <Zap size={14} /> },
+  { value: "impact", label: "Impact", icon: <Crosshair size={14} /> },
+  { value: "effort", label: "Effort", icon: <Gauge size={14} /> },
+];
+
 export const sortOptions: (IconOption & { value: Sort })[] = [
   { value: "updated", label: "Last updated", icon: <Clock size={14} /> },
   { value: "created", label: "Last created", icon: <CalendarPlus size={14} /> },
   { value: "priority", label: "Priority", icon: <SignalHigh size={14} /> },
-  { value: "urgency", label: "Urgency", icon: <Zap size={14} /> },
-  { value: "impact", label: "Impact", icon: <Crosshair size={14} /> },
-  { value: "effort", label: "Effort", icon: <Gauge size={14} /> },
+  ...triageAxisOptions,
   { value: "votes", label: "Most votes", icon: <ThumbsUp size={14} /> },
   { value: "due", label: "Due date", icon: <CalendarClock size={14} /> },
   { value: "number", label: "Identifier", icon: <Hash size={14} /> },
@@ -193,6 +235,7 @@ const sortDirectionLabels: Record<
   updated: ["oldest to newest", "newest to oldest"],
   created: ["oldest to newest", "newest to oldest"],
   priority: ["urgent to low", "low to urgent"],
+  kind: ["bug to research", "research to bug"],
   urgency: ["high to low", "low to high"],
   impact: ["high to low", "low to high"],
   effort: ["XS to XL", "XL to XS"],
@@ -214,9 +257,7 @@ export const groupOptions: (IconOption & { value: GroupBy })[] = [
     label: "Priority",
     icon: <ArrowDownWideNarrow size={14} />,
   },
-  { value: "urgency", label: "Urgency", icon: <Zap size={14} /> },
-  { value: "impact", label: "Impact", icon: <Crosshair size={14} /> },
-  { value: "effort", label: "Effort", icon: <Gauge size={14} /> },
+  ...triageAxisOptions,
   { value: "project", label: "Project", icon: <Folder size={14} /> },
   { value: "assignee", label: "Assignee", icon: <UserRound size={14} /> },
   { value: "due", label: "Due date", icon: <CalendarClock size={14} /> },

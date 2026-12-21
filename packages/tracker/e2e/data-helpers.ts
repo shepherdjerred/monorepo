@@ -32,6 +32,7 @@ export async function createIssue(
     priority?: number;
     priorityManual?: boolean;
     projectSlug?: string;
+    kind?: "bug" | "feature" | "improvement" | "ops" | "research" | null;
     urgency?: "high" | "medium" | "low" | null;
     impact?: "high" | "medium" | "low" | null;
     effort?: "xs" | "s" | "m" | "l" | "xl" | null;

@@ -1,19 +1,19 @@
 import { resolveIssuePriority } from "#domain/issue.ts";
-import type { Effort, Impact, Urgency } from "#shared/schema.ts";
 import type { BootstrapData, Issue } from "./api.ts";
 import type { CachedIssue, IssuePatch } from "./cache.ts";
 import { localToday } from "#client/due/dates.ts";
 import { dueLabel } from "#client/due/due-display.ts";
-import { priorities } from "./priority-display.ts";
+import {
+  sizingMeta,
+  sizingSummary,
+  sizingUpdateInput,
+  type SizingChange,
+} from "./sizing-changes.ts";
 
 /** One user-level edit to an issue: the unit that is queued, sent and undone. */
 export type IssueChange =
+  | SizingChange
   | { kind: "state"; stateName: string }
-  | { kind: "priority"; priority: number; priorityManual?: boolean }
-  | { kind: "priorityAuto" }
-  | { kind: "urgency"; urgency: Urgency | null }
-  | { kind: "impact"; impact: Impact | null }
-  | { kind: "effort"; effort: Effort | null }
   | { kind: "assignee"; assigneeKey: string | null }
   | { kind: "project"; projectSlug: string | null }
   | { kind: "label"; name: string; add: boolean }
@@ -31,10 +31,6 @@ export type IssueChange =
   | { kind: "parent"; parentIdentifier: string | null }
   | { kind: "due"; dueDate: string | null };
 
-export type SizingChange = Extract<
-  IssueChange,
-  { kind: "priority" | "priorityAuto" | "urgency" | "impact" | "effort" }
->;
 type BaseChange = Exclude<IssueChange, SizingChange>;
 
 function splitIssueChange(
@@ -42,6 +38,7 @@ function splitIssueChange(
 ): { sizing: SizingChange } | { base: BaseChange } {
   return change.kind === "priority" ||
     change.kind === "priorityAuto" ||
+    change.kind === "issueKind" ||
     change.kind === "urgency" ||
     change.kind === "impact" ||
     change.kind === "effort"
@@ -55,17 +52,6 @@ export type Catalog = Pick<
   "states" | "labels" | "projects" | "actors"
 > & {
   issue?: (identifier: string) => Pick<Issue, "id" | "title"> | undefined;
-};
-
-const levelLabels = { high: "High", medium: "Medium", low: "Low" } as const;
-export const urgencyLabels: Record<Urgency, string> = levelLabels;
-export const impactLabels: Record<Impact, string> = levelLabels;
-export const effortLabels: Record<Effort, string> = {
-  xs: "XS",
-  s: "S",
-  m: "M",
-  l: "L",
-  xl: "XL",
 };
 
 function required<T>(value: T | undefined, what: string): T {
@@ -138,60 +124,6 @@ function parentPatch(
     parent: { identifier: parentIdentifier, title: known?.title ?? "" },
     parentId: known?.id ?? `optimistic-${parentIdentifier}`,
   };
-}
-
-function sizingMeta(
-  issue: CachedIssue,
-  change: SizingChange,
-): { patch: IssuePatch; slice: IssuePatch; inverse: SizingChange } {
-  const priority = {
-    priority: issue.priority,
-    priorityManual: issue.priorityManual,
-  };
-  const pinInverse: SizingChange = { kind: "priority", ...priority };
-  switch (change.kind) {
-    case "priority": {
-      return {
-        patch: resolveIssuePriority(issue, change),
-        slice: priority,
-        inverse: pinInverse,
-      };
-    }
-    case "priorityAuto": {
-      return {
-        patch: resolveIssuePriority(issue, { priorityManual: false }),
-        slice: priority,
-        inverse: pinInverse,
-      };
-    }
-    case "urgency": {
-      return {
-        patch: {
-          urgency: change.urgency,
-          ...resolveIssuePriority(issue, { urgency: change.urgency }),
-        },
-        slice: { urgency: issue.urgency, ...priority },
-        inverse: { kind: "urgency", urgency: issue.urgency },
-      };
-    }
-    case "impact": {
-      return {
-        patch: {
-          impact: change.impact,
-          ...resolveIssuePriority(issue, { impact: change.impact }),
-        },
-        slice: { impact: issue.impact, ...priority },
-        inverse: { kind: "impact", impact: issue.impact },
-      };
-    }
-    case "effort": {
-      return {
-        patch: { effort: change.effort },
-        slice: { effort: issue.effort },
-        inverse: { kind: "effort", effort: issue.effort },
-      };
-    }
-  }
 }
 
 /** The fields an edit rewrites, given the issue as it stands before the edit. */
@@ -339,36 +271,6 @@ function referenceSummary(
   return `moved to ${state ?? "another column"}`;
 }
 
-function sizingSummary(change: SizingChange, issue: CachedIssue | undefined) {
-  switch (change.kind) {
-    case "priority": {
-      return `priority set to ${priorities[change.priority] ?? "none"}`;
-    }
-    case "priorityAuto": {
-      if (issue === undefined) return "priority set to auto";
-      const { priority } = resolveIssuePriority(issue, {
-        priorityManual: false,
-      });
-      return `priority set to auto (${priorities[priority] ?? "none"})`;
-    }
-    case "urgency": {
-      return change.urgency === null
-        ? "urgency cleared"
-        : `urgency set to ${urgencyLabels[change.urgency]}`;
-    }
-    case "impact": {
-      return change.impact === null
-        ? "impact cleared"
-        : `impact set to ${impactLabels[change.impact]}`;
-    }
-    case "effort": {
-      return change.effort === null
-        ? "effort cleared"
-        : `effort set to ${effortLabels[change.effort]}`;
-    }
-  }
-}
-
 /** What an edit did, as the sentence a toast shows after the identifier. */
 export function changeSummary(
   change: IssueChange,
@@ -434,28 +336,6 @@ export function boardSlot(
     ...(before === undefined ? {} : { beforeId: before.id }),
     ...(after === undefined ? {} : { afterId: after.id }),
   };
-}
-
-function sizingUpdateInput(change: SizingChange) {
-  switch (change.kind) {
-    case "priority": {
-      return change.priorityManual === undefined
-        ? { priority: change.priority }
-        : { priority: change.priority, priorityManual: change.priorityManual };
-    }
-    case "priorityAuto": {
-      return { priorityManual: false };
-    }
-    case "urgency": {
-      return { urgency: change.urgency };
-    }
-    case "impact": {
-      return { impact: change.impact };
-    }
-    case "effort": {
-      return { effort: change.effort };
-    }
-  }
 }
 
 /** The `issues.update` fields that make an edit. */

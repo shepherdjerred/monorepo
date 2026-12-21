@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { resolveIssuePriority } from "#domain/issue.ts";
-import type { Effort, Impact, Urgency } from "#shared/schema.ts";
+import type { Effort, Impact, IssueKind, Urgency } from "#shared/schema.ts";
 import type { BootstrapData, Issue, IssueDetailData } from "./api.ts";
 import {
   bootstrapKey,
@@ -33,6 +33,7 @@ export type IssueApi = {
     description?: string;
     priority?: number;
     priorityManual?: boolean;
+    kind?: IssueKind | null;
     urgency?: Urgency | null;
     impact?: Impact | null;
     effort?: Effort | null;

@@ -250,6 +250,7 @@ export class IssueQueries {
       includeArchived,
       states: [],
       labels: [],
+      kinds: [],
       urgencies: [],
       impacts: [],
       efforts: [],

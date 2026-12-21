@@ -6,6 +6,7 @@ import {
   Crosshair,
   Folder,
   Gauge,
+  Shapes,
   SignalHigh,
   Tag,
   Trash2,
@@ -35,8 +36,10 @@ import {
 import {
   effortOptions,
   impactOptions,
+  kindOptions,
   parseEffort,
   parseImpact,
+  parseIssueKind,
   parseUrgency,
   priorityOptions,
   stateOptions,
@@ -84,6 +87,19 @@ function BulkSizing({ identifiers }: { identifiers: readonly string[] }) {
   const count = String(identifiers.length);
   return (
     <>
+      <Select
+        id="bulk-kind"
+        label={`Set kind of ${count} issues`}
+        action={{ label: "Kind", icon: Shapes }}
+        value=""
+        options={kindOptions}
+        onValueChange={(value) => {
+          applyChange(identifiers, {
+            kind: "issueKind",
+            issueKind: parseIssueKind(value),
+          });
+        }}
+      />
       <Select
         id="bulk-urgency"
         label={`Set urgency of ${count} issues`}

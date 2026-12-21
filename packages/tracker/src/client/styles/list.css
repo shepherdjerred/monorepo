@@ -145,7 +145,10 @@
   grid-template-columns:
     [select] var(--row-select, 24px) [priority] 36px [status] 30px
     [main] minmax(0, 1fr) [children] var(--row-children, 48px)
-    [labels] var(--row-labels, 132px) [effort] var(--row-effort, 42px)
+    [labels] var(--row-labels, 132px) [kind] var(--row-kind, 32px) [effort] var(
+      --row-effort,
+      42px
+    )
     [project] var(--row-project, 120px) [votes] var(--row-votes, 44px)
     [due] var(--row-due, 90px) [date] var(--row-date, 64px)
     [assignee] var(--row-assignee, 32px);
@@ -163,6 +166,7 @@
     [data-picker="state"],
     .sub-issue-badge,
     .row-labels,
+    [data-picker="kind"],
     [data-picker="effort"],
     .row-project,
     .row-votes,
@@ -190,6 +194,9 @@
 .issue-row > .row-labels {
   grid-column: labels;
 }
+.issue-row > [data-picker="kind"] {
+  grid-column: kind;
+}
 .issue-row > [data-picker="effort"] {
   grid-column: effort;
 }
@@ -212,6 +219,9 @@
 
 .issue-list[data-hidden~="labels"] {
   --row-labels: 0px;
+}
+.issue-list[data-hidden~="kind"] {
+  --row-kind: 0px;
 }
 .issue-list[data-hidden~="effort"] {
   --row-effort: 0px;
@@ -361,70 +371,6 @@
   color: var(--ui-muted);
   font-size: var(--ui-text-sm);
   font-variant-numeric: tabular-nums;
-}
-
-/*
- * Group rows: console table group rows, full-bleed on --ui-head. They are
- * rows of the window; the sticky copy follows the top of the viewport.
- */
-.group-row {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  border-bottom: 1px solid var(--ui-line-soft);
-  background: var(--ui-head);
-}
-.group-sticky {
-  position: sticky;
-  top: 0;
-  z-index: var(--ui-z-sticky);
-  height: 0;
-}
-.group-sticky .group-heading {
-  border-bottom: 1px solid var(--ui-line-soft);
-  background: var(--ui-head);
-  box-shadow: 0 1px 0 var(--ui-line-soft);
-}
-.group-heading {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 39px;
-  padding: 0 var(--ui-space-2) 0 14px;
-}
-.group-title {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--ui-text-base);
-}
-.group-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ui-space-2);
-  min-height: 24px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--ui-radius-sm);
-  background: transparent;
-  color: var(--ui-ink);
-  font-size: var(--ui-text-base);
-  font-weight: var(--ui-weight-strong);
-  cursor: pointer;
-}
-.group-toggle:hover {
-  background: var(--ui-hover);
-}
-.group-chevron {
-  color: var(--ui-muted);
-  transform: rotate(90deg);
-}
-.group-heading[data-collapsed="true"] .group-chevron {
-  transform: none;
-}
-.group-heading[data-empty="true"] .group-toggle {
-  color: var(--ui-muted);
-  font-weight: var(--ui-weight-medium);
 }
 
 /* Spend some of the wider title track on complete project and parent names.

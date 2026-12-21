@@ -5,9 +5,11 @@ import {
 } from "./actor.ts";
 import {
   StateTypeSchema as StateType,
+  IssueKindSchema as IssueKindEnum,
   UrgencySchema as UrgencyEnum,
   ImpactSchema as ImpactEnum,
   EffortSchema as EffortEnum,
+  FilterIssueKindSchema as FilterIssueKindEnum,
   FilterUrgencySchema as FilterUrgencyEnum,
   FilterImpactSchema as FilterImpactEnum,
   FilterEffortSchema as FilterEffortEnum,
@@ -88,15 +90,19 @@ export type ActorEnvelope = z.infer<typeof BaseActorSchema>;
 export const ActorSchema = BaseActorSchema.clone();
 export const ActorMetadataSchema = BaseActorMetadataSchema.clone();
 export const StateTypeSchema = StateType.clone();
+export const IssueKindSchema = IssueKindEnum.clone();
 export const UrgencySchema = UrgencyEnum.clone();
 export const ImpactSchema = ImpactEnum.clone();
 export const EffortSchema = EffortEnum.clone();
+export const FilterIssueKindSchema = FilterIssueKindEnum.clone();
 export const FilterUrgencySchema = FilterUrgencyEnum.clone();
 export const FilterImpactSchema = FilterImpactEnum.clone();
 export const FilterEffortSchema = FilterEffortEnum.clone();
+export type IssueKind = z.infer<typeof IssueKindEnum>;
 export type Urgency = z.infer<typeof UrgencyEnum>;
 export type Impact = z.infer<typeof ImpactEnum>;
 export type Effort = z.infer<typeof EffortEnum>;
+export type FilterIssueKind = z.infer<typeof FilterIssueKindEnum>;
 export type FilterUrgency = z.infer<typeof FilterUrgencyEnum>;
 export type FilterImpact = z.infer<typeof FilterImpactEnum>;
 export type FilterEffort = z.infer<typeof FilterEffortEnum>;

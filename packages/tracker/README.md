@@ -169,7 +169,7 @@ moved onto `ops-theme` once on load (`src/client/ui/theme.ts`).
 
 ## Browser controls
 
-Status, priority, urgency, impact, effort, grouping and ordering use
+Status, kind, priority, urgency, impact, effort, grouping and ordering use
 console-ui's `Select`, a Base UI select in every browser (Chromium's
 customizable `<select>` is Limited Availability and is not used). Assignee,
 labels and project use console-ui's `Combobox` opened at an `anchor` (the
@@ -183,19 +183,20 @@ free-text `Combobox` over `search.query`, so a typed identifier needs no pick.
 The issue page and the peek lay out as `Section`s (sub-issues, relations,
 forum threads, activity), a rail `DescriptionList` of properties and a
 `Timeline` of comments and changes. A list's layout lives in its URL with the filter parameters it
-always had: `group` (`status` by default, or `priority`, `urgency`, `impact`,
-`effort`, `project`, `assignee`, `due`, `none`), repeated `collapsed` group
-keys, repeated `hide` row properties (`labels`, `effort`, `project`, `date`,
-`due`, `assignee`), repeated `urgency`, `impact` and `effort` filters
-(including `none` for unsized work), `sort` (`updated`, `created`, `priority`,
-`urgency`, `impact`, `effort`, `votes`, `due`, `number`, `title`; plus `board`
-manual ordering on `/board`), and `dir` (`asc` or `desc`, omitted when it
-matches the sort's natural direction; unset priority, sizing and due values
-stay last in both directions). List, project and board toolbars expose a
-dedicated `SortControl` alongside `Display` and the command palette's `Sort
-issues…` step; Projects, Actors, Activity and issue sub-issues expose local
-sort controls as well. Rows and board
-cards show a compact `XS`–`XL` effort picker when `effort` is set unless
+always had: `group` (`status` by default, or `priority`, `kind`, `urgency`,
+`impact`, `effort`, `project`, `assignee`, `due`, `none`), repeated `collapsed`
+group keys, repeated `hide` row properties (`labels`, `kind`, `effort`,
+`project`, `date`, `due`, `assignee`), repeated `kind`, `urgency`, `impact` and
+`effort` filters (including `none` for untyped/unsized work), `sort`
+(`updated`, `created`, `priority`, `kind`, `urgency`, `impact`, `effort`,
+`votes`, `due`, `number`, `title`; plus `board` manual ordering on `/board`),
+and `dir` (`asc` or `desc`, omitted when it matches the sort's natural
+direction; unset priority, kind, sizing and due values stay last in both
+directions). List, project and board toolbars expose a dedicated `SortControl`
+alongside `Display` and the command palette's `Sort issues…` step; Projects,
+Actors, Activity and issue sub-issues expose local sort controls as well. Rows
+and board cards show a compact kind picker when `kind` is set (unless
+`hide=kind`) and a compact `XS`–`XL` effort picker when `effort` is set unless
 `hide=effort` hides it. A grouped list loads up to ten pages at once so its
 groups fill in before you scroll.
 
@@ -227,9 +228,9 @@ Sub-issues, due dates and saved views add to the same address and keys:
   usual choices and a month grid (arrow keys, Page Up/Down, Home/End). A
   bulk due date or parent is one `issues.bulkUpdate`.
 - `saved=<view id>` marks a list opened from a saved view. A view stores
-  only `issues.list` names plus `group` and `view`: `state`, `label`,
-  `urgency`, `impact` and `effort` become `states`, `labels`, `urgencies`,
-  `impacts` and `efforts`, `sort` and `dir` keep their names, My issues becomes
+  only `issues.list` names plus `group` and `view`: `state`, `label`, `kind`,
+  `urgency`, `impact` and `effort` become `states`, `labels`, `kinds`,
+  `urgencies`, `impacts` and `efforts`, `sort` and `dir` keep their names, My issues becomes
   the viewer's `assigneeKey`,
   `subissues=hide` becomes `hasParent: "false"`, and `due` becomes
   `overdue: "true"`, `hasDueDate: "false"`, a `dueBefore` day, or the words
@@ -360,9 +361,9 @@ team counters allocate issue numbers atomically. State and label references
 cannot cross team boundaries. Votes have one row per issue and actor and their
 displayed count is recomputed while holding the issue lock.
 
-`issues.bulkUpdate` applies one `patch` (state, priority, `priorityManual`,
-urgency, impact, effort, assignee, project, labels, archive, parent, due date;
-never title, description or attachments) to 1-250 unique `identifiers` in one
+`issues.bulkUpdate` applies one `patch` (state, kind, priority,
+`priorityManual`, urgency, impact, effort, assignee, project, labels, archive,
+parent, due date; never title, description or attachments) to 1-250 unique `identifiers` in one
 transaction, all or nothing. It takes the same locks as a single update in the
 same order: team rows (only to re-parent), then workflow states, then issue
 rows by ascending ID. Each issue is updated by the single-issue path, so it
@@ -373,7 +374,8 @@ matches is a `CONFLICT` naming the stale issues; a state or label missing from
 one issue's team is a `BAD_REQUEST` naming that issue. It returns `{ items }`
 in input order, shaped like `issues.list` items.
 
-Issues carry native `urgency` (`high`, `medium`, `low` or `null`), `impact`
+Issues carry native `kind` (`bug`, `feature`, `improvement`, `ops`, `research`,
+or `null`), `urgency` (`high`, `medium`, `low` or `null`), `impact`
 (`high`, `medium`, `low` or `null`), `effort` (`xs`, `s`, `m`, `l`, `xl` or
 `null`) and `priorityManual` (`boolean`). When `priorityManual` is `false`,
 `priority` is derived deterministically from `impact`, `urgency` and

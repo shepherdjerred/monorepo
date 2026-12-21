@@ -5,6 +5,7 @@ import {
   Folder,
   Gauge,
   RotateCcw,
+  Shapes,
   Zap,
 } from "lucide-react";
 import type { BootstrapData } from "#client/data/api.ts";
@@ -22,8 +23,10 @@ import {
   boardSortOptions,
   effortOptions,
   impactOptions,
+  kindOptions,
   parseEffort,
   parseImpact,
+  parseIssueKind,
   parseUrgency,
   priorityOptions,
   searchSortOptions,
@@ -117,6 +120,30 @@ export function priorityStep(identifiers: string[]): PaletteStep {
   };
 }
 
+export function kindStep(identifiers: string[]): PaletteStep {
+  return {
+    id: "kind",
+    title: "Set kind",
+    placeholder: "Change kind to…",
+    entries: () =>
+      kindOptions.map((option) => ({
+        id: `kind:${option.value === "" ? "none" : option.value}`,
+        label: option.label,
+        icon: option.icon,
+        section: "Kind",
+        checked: identifiers.every(
+          (identifier) => (loadedIssue(identifier).kind ?? "") === option.value,
+        ),
+        run: () => {
+          applyChange(identifiers, {
+            kind: "issueKind",
+            issueKind: parseIssueKind(option.value),
+          });
+        },
+      })),
+  };
+}
+
 export function urgencyStep(identifiers: string[]): PaletteStep {
   return {
     id: "urgency",
@@ -197,6 +224,13 @@ export function sizingEntries(
   section: string,
 ): PaletteEntry[] {
   return [
+    {
+      id: "set-kind",
+      label: "Set kind…",
+      icon: <Shapes size={15} />,
+      section,
+      step: kindStep(identifiers),
+    },
     {
       id: "set-urgency",
       label: "Set urgency…",

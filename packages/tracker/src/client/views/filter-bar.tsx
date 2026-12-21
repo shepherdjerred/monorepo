@@ -10,6 +10,7 @@ import {
   Gauge,
   ListFilter,
   PenLine,
+  Shapes,
   SignalHigh,
   Tag,
   UserRound,
@@ -35,6 +36,7 @@ import { actorNamespace, groupActors } from "#client/controls/actor-order.ts";
 import {
   effortOptions,
   impactOptions,
+  kindOptions,
   priorityOptions,
   stateOptions,
   teamStates,
@@ -56,6 +58,7 @@ import {
 const fieldIcons: Record<FilterField, LucideIcon> = {
   state: CircleDashed,
   priority: SignalHigh,
+  kind: Shapes,
   urgency: Zap,
   impact: Crosshair,
   effort: Gauge,
@@ -110,6 +113,7 @@ function fieldOptions(
   teamId: string,
   me: ActorEnvelope,
 ): Options {
+  if (field === "kind") return sizingFilterOptions(kindOptions);
   if (field === "urgency") return sizingFilterOptions(urgencyOptions);
   if (field === "impact") return sizingFilterOptions(impactOptions);
   if (field === "effort") return sizingFilterOptions(effortOptions);

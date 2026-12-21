@@ -890,3 +890,79 @@ test("tRPC client surfaces HTTP status, content-type, sanitized snippet, and mut
   expect(truncatedMessage).not.toContain("truncated-secret-token");
   expect(truncatedMessage).toContain("[REDACTED]");
 });
+
+test("issue commands parse --kind on create, update, bulk-update, and list", async () => {
+  const { context, requests } = fixture();
+  await issueCommand(
+    context,
+    ["create"],
+    parseTrackerArgs([
+      "--team",
+      "SJ",
+      "--title",
+      "Fix clipped LiveMap icon",
+      "--kind",
+      "BUG",
+    ]).values,
+  );
+  expect(requests[0]).toMatchObject({
+    procedure: "issues.create",
+    input: { teamKey: "SJ", kind: "bug" },
+  });
+
+  await issueCommand(
+    context,
+    ["update", "sj-1"],
+    parseTrackerArgs(["--kind", "none", "--expected-revision", "2"]).values,
+  );
+  expect(requests[1]).toMatchObject({
+    procedure: "issues.update",
+    input: { identifier: "SJ-1", kind: null, expectedRevision: 2 },
+  });
+
+  await issueCommand(
+    context,
+    ["bulk-update", "sj-1", "sj-2"],
+    parseTrackerArgs(["--kind", "ops"]).values,
+  );
+  expect(requests[2]).toMatchObject({
+    procedure: "issues.bulkUpdate",
+    input: { identifiers: ["SJ-1", "SJ-2"], patch: { kind: "ops" } },
+  });
+
+  await issueCommand(
+    context,
+    ["list"],
+    parseTrackerArgs([
+      "--team",
+      "SJ",
+      "--kind",
+      "bug",
+      "--kind",
+      "none",
+      "--sort",
+      "kind",
+    ]).values,
+  );
+  expect(requests[3]).toMatchObject({
+    procedure: "issues.list",
+    input: { teamKey: "SJ", kinds: ["bug", "none"], sort: "kind" },
+  });
+
+  await expect(
+    issueCommand(
+      context,
+      ["create"],
+      parseTrackerArgs([
+        "--team",
+        "SJ",
+        "--title",
+        "Bad",
+        "--kind",
+        "bug",
+        "--kind",
+        "ops",
+      ]).values,
+    ),
+  ).rejects.toThrow("--kind takes one value");
+});

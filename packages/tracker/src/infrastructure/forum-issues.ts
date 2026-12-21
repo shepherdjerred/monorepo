@@ -205,6 +205,7 @@ export async function promoteForumToIssue(
       title,
       description,
       priority: input.priority,
+      kind: input.kind ?? null,
       stateId: state.id,
       projectId,
       assigneeId,

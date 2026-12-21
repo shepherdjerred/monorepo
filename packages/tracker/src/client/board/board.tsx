@@ -20,7 +20,7 @@ import { useListSearch } from "#client/routes/navigation.tsx";
 import { RouterLink } from "@shepherdjerred/console-client";
 import { GripVertical, ThumbsUp } from "lucide-react";
 import type { BootstrapData, Issue } from "#client/data/api.ts";
-import { effortLabels } from "#client/data/issue-changes.ts";
+import { effortLabels, kindLabels } from "#client/data/sizing-changes.ts";
 import { moveIssue } from "#client/data/mutations.ts";
 import {
   Chip,
@@ -32,12 +32,14 @@ import {
 } from "@shepherdjerred/console-ui";
 import {
   effortOptions,
+  kindOptions,
   priorityOptions,
   stateOptions,
 } from "#client/controls/property-options.tsx";
 import {
   RowAssignee,
   RowEffort,
+  RowKind,
   RowLabels,
   RowPriority,
   RowStatus,
@@ -153,6 +155,9 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
       )}
       <div className="card-bottom">
         <RowPriority issue={issue} options={priorityOptions} onFocus={focus} />
+        {!hidden.has("kind") && issue.kind !== null && (
+          <RowKind issue={issue} options={kindOptions} onFocus={focus} />
+        )}
         {!hidden.has("effort") && issue.effort !== null && (
           <RowEffort issue={issue} options={effortOptions} onFocus={focus} />
         )}
@@ -226,6 +231,9 @@ function LiftedCard({
       )}
       <div className="card-bottom">
         <Priority value={issue.priority} compact />
+        {!hidden.has("kind") && issue.kind !== null && (
+          <span className="card-meta">{kindLabels[issue.kind]}</span>
+        )}
         {!hidden.has("effort") && issue.effort !== null && (
           <span className="card-meta">{effortLabels[issue.effort]}</span>
         )}

@@ -90,6 +90,7 @@ export function issueFixture(
     state: todo,
     priority: 0,
     priorityManual: false,
+    kind: null,
     urgency: null,
     impact: null,
     effort: null,

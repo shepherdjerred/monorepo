@@ -101,8 +101,8 @@ revisions and `--expected-revision`:
 4. Roll duplicate context into canonical issues, add native `duplicate`
    relations, and close duplicates as `Duplicate`.
 5. Apply diff-minimal updates to surviving open issues (skipping no-op diffs):
-   canonical `project`, `urgency`/`impact`/`effort`, `--priority auto`,
-   single type label (`Bug`/`Feature`/`Improvement`), verified disposition &
+   canonical `project`, native `kind` (`bug|feature|improvement|ops|research`),
+   `urgency`/`impact`/`effort`, `--priority auto`, verified disposition &
    cross-cutting labels (`agent:needs-human`, `agent:blocked`, `flaky`,
    `windows`, `security`), `--parent`, normalized `<Area>: <outcome>` title,
    refreshed description (`--description-file`), and `Triage -> Backlog` drain.

@@ -4,6 +4,7 @@ import {
   CreateIssueSchema,
   EffortSchema,
   ImpactSchema,
+  IssueKindSchema,
   IssueListSchema,
   StateTypeSchema,
   UpdateIssueSchema,
@@ -45,6 +46,9 @@ function priorityPatch(value: string | undefined) {
 function triageFields(options: TrackerOptions) {
   return {
     ...priorityPatch(options.priority),
+    kind: IssueKindSchema.nullable()
+      .optional()
+      .parse(clearable(singleOption(options.kind, "--kind")?.toLowerCase())),
     urgency: UrgencySchema.nullable()
       .optional()
       .parse(
@@ -69,6 +73,7 @@ function listInput(options: TrackerOptions, search?: string) {
     projectSlug: options.project,
     states: options.state,
     labels: options.label,
+    kinds: options.kind?.map((value) => value.toLowerCase()),
     urgencies: options.urgency?.map((value) => value.toLowerCase()),
     impacts: options.impact?.map((value) => value.toLowerCase()),
     efforts: options.effort?.map((value) => value.toLowerCase()),

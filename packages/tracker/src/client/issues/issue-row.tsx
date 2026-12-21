@@ -7,6 +7,7 @@ import { IconButton, type PickerOption } from "@shepherdjerred/console-ui";
 import {
   RowAssignee,
   RowEffort,
+  RowKind,
   RowLabels,
   RowPriority,
   RowStatus,
@@ -15,6 +16,7 @@ import { Avatar, Priority, Swatch } from "#client/ui/ui.tsx";
 import {
   EffortGlyph,
   ImpactGlyph,
+  KindGlyph,
   StateIcon,
   UrgencyGlyph,
 } from "#client/ui/icons.tsx";
@@ -29,6 +31,7 @@ import type { GroupHeader } from "#client/views/grouping.ts";
 export type RowOptions = {
   states: readonly PickerOption[];
   priorities: readonly PickerOption[];
+  kinds: readonly PickerOption[];
   efforts: readonly PickerOption[];
   hidden: ReadonlySet<RowProperty>;
 };
@@ -149,6 +152,13 @@ export function IssueRowItem({
       {!hidden.has("labels") && (
         <RowLabels issue={issue} onFocus={actions.focus} limit={2} />
       )}
+      {!hidden.has("kind") && issue.kind !== null && (
+        <RowKind
+          issue={issue}
+          options={options.kinds}
+          onFocus={actions.focus}
+        />
+      )}
       {!hidden.has("effort") && issue.effort !== null && (
         <RowEffort
           issue={issue}
@@ -205,6 +215,13 @@ export function GroupMarkIcon({ header }: { header: GroupHeader }) {
     }
     case "priority": {
       return <Priority value={mark.priority} />;
+    }
+    case "kind": {
+      return (
+        <span className={`sizing-glyph kind-${mark.issueKind ?? "none"}`}>
+          <KindGlyph value={mark.issueKind} />
+        </span>
+      );
     }
     case "urgency": {
       return (

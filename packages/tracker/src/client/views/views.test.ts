@@ -402,16 +402,23 @@ describe("filters", () => {
         me: "human:jerred",
       }),
     ).toEqual({ teamKey: "AI" });
-    const sizingParams = list("urgency=high&impact=none&effort=xs&effort=s");
+    const sizingParams = list(
+      "kind=bug&kind=none&urgency=high&impact=none&effort=xs&effort=s",
+    );
     expect(
       filterChips(sizingParams, workspaceFixture).map(({ text }) => text),
-    ).toEqual(["Urgency is High", "Impact is No impact", "Effort is XS, S"]);
+    ).toEqual([
+      "Kind is Bug, No kind",
+      "Urgency is High",
+      "Impact is No impact",
+      "Effort is XS, S",
+    ]);
     expect(
-      viewPrefill(list("urgency=high&impact=none&effort=xs"), {
+      viewPrefill(list("kind=ops&urgency=high&impact=none&effort=xs"), {
         teamKey: "AI",
         projectSlug: undefined,
         me: "human:jerred",
       }),
-    ).toEqual({ teamKey: "AI", urgency: "high", effort: "xs" });
+    ).toEqual({ teamKey: "AI", kind: "ops", urgency: "high", effort: "xs" });
   });
 });

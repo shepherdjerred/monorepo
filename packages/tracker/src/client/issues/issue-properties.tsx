@@ -30,8 +30,10 @@ import { ParentField } from "#client/hierarchy/parent-field.tsx";
 import {
   effortOptions,
   impactOptions,
+  kindOptions,
   parseEffort,
   parseImpact,
+  parseIssueKind,
   parseUrgency,
   priorityOptions,
   stateOptions,
@@ -179,6 +181,21 @@ function sizingItems(
           options={stateOptions(teamStates(bootstrap, issue.teamId))}
           onValueChange={(stateName) => {
             update({ kind: "state", stateName });
+          }}
+        />
+      ),
+    },
+    {
+      label: "Kind",
+      value: (
+        <Select
+          fill
+          id="property-kind"
+          label="Kind"
+          value={issue.kind ?? ""}
+          options={kindOptions}
+          onValueChange={(value) => {
+            update({ kind: "issueKind", issueKind: parseIssueKind(value) });
           }}
         />
       ),

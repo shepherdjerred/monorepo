@@ -171,6 +171,7 @@ function buildUrlListInput(
     states: search.state ?? [],
     ...planningFilters(search),
     labels: search.label ?? [],
+    kinds: search.kind ?? [],
     urgencies: search.urgency ?? [],
     impacts: search.impact ?? [],
     efforts: search.effort ?? [],

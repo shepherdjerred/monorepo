@@ -27,6 +27,7 @@ import { useListSearch, useSearchWrite } from "#client/routes/navigation.tsx";
 
 const propertyNames: Record<RowProperty, string> = {
   labels: "Labels",
+  kind: "Kind",
   effort: "Effort",
   project: "Project",
   date: "Updated",

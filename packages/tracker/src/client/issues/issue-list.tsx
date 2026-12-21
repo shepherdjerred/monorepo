@@ -15,6 +15,7 @@ import { listRestore } from "#client/data/list-restore.ts";
 import { localToday } from "#client/due/dates.ts";
 import {
   effortOptions,
+  kindOptions,
   priorityOptions,
   stateOptions,
   teamStates,
@@ -251,6 +252,7 @@ export function IssueList() {
   const options: RowOptions = {
     states: statusChoices,
     priorities: priorityOptions,
+    kinds: kindOptions,
     efforts: effortOptions,
     hidden: display.hidden,
   };

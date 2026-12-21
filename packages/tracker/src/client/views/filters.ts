@@ -1,12 +1,18 @@
 import type { z } from "zod";
-import { EffortSchema, ImpactSchema, UrgencySchema } from "#shared/schema.ts";
+import {
+  EffortSchema,
+  ImpactSchema,
+  IssueKindSchema,
+  UrgencySchema,
+} from "#shared/schema.ts";
 import { listSearch, type ListSearch } from "#client/routes/search.ts";
 import type { BootstrapData } from "#client/data/api.ts";
 import {
   effortLabels,
   impactLabels,
+  kindLabels,
   urgencyLabels,
-} from "#client/data/issue-changes.ts";
+} from "#client/data/sizing-changes.ts";
 import { priorities } from "#client/data/priority-display.ts";
 import type { IssuePrefill } from "#client/issues/issue-form.tsx";
 import { localToday } from "#client/due/dates.ts";
@@ -20,6 +26,7 @@ import { dueFilterName } from "#client/due/due-filter.ts";
 export type FilterField =
   | "state"
   | "priority"
+  | "kind"
   | "urgency"
   | "impact"
   | "effort"
@@ -43,6 +50,7 @@ export type FilterFieldInfo = {
 export const filterFields: readonly FilterFieldInfo[] = [
   { field: "state", name: "Status", multiple: true },
   { field: "priority", name: "Priority", multiple: false },
+  { field: "kind", name: "Kind", multiple: true },
   { field: "urgency", name: "Urgency", multiple: true },
   { field: "impact", name: "Impact", multiple: true },
   { field: "effort", name: "Effort", multiple: true },
@@ -62,6 +70,7 @@ export function filterValues(search: ListSearch, field: FilterField): string[] {
   switch (field) {
     case "state":
     case "label":
+    case "kind":
     case "urgency":
     case "impact":
     case "effort": {
@@ -127,9 +136,10 @@ export function toggleFilterValue(
 }
 
 const sizingFilterNames: Record<
-  "urgency" | "impact" | "effort",
+  "kind" | "urgency" | "impact" | "effort",
   Record<string, string>
 > = {
+  kind: { ...kindLabels, none: "No kind" },
   urgency: { ...urgencyLabels, none: "No urgency" },
   impact: { ...impactLabels, none: "No impact" },
   effort: { ...effortLabels, none: "No effort" },
@@ -140,7 +150,12 @@ export function valueName(
   value: string,
   catalog: Catalog,
 ): string {
-  if (field === "urgency" || field === "impact" || field === "effort") {
+  if (
+    field === "kind" ||
+    field === "urgency" ||
+    field === "impact" ||
+    field === "effort"
+  ) {
     return sizingFilterNames[field][value] ?? value;
   }
   switch (field) {
@@ -181,6 +196,7 @@ export type FilterChip = {
 const verbs: Record<FilterField, (count: number) => string> = {
   state: () => "is",
   priority: () => "is",
+  kind: () => "is",
   urgency: () => "is",
   impact: () => "is",
   effort: () => "is",
@@ -256,6 +272,7 @@ export function viewPrefill(
 ): IssuePrefill {
   const states = filterValues(search, "state");
   const [priority] = filterValues(search, "priority");
+  const kind = singleEnum(filterValues(search, "kind"), IssueKindSchema);
   const urgency = singleEnum(filterValues(search, "urgency"), UrgencySchema);
   const impact = singleEnum(filterValues(search, "impact"), ImpactSchema);
   const effort = singleEnum(filterValues(search, "effort"), EffortSchema);
@@ -268,6 +285,7 @@ export function viewPrefill(
       ? { stateName: states[0] }
       : {}),
     ...(priority === undefined ? {} : { priority: Number(priority) }),
+    ...(kind === undefined ? {} : { kind }),
     ...(urgency === undefined ? {} : { urgency }),
     ...(impact === undefined ? {} : { impact }),
     ...(effort === undefined ? {} : { effort }),

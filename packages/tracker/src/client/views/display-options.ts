@@ -10,6 +10,7 @@ import type { Issue } from "#client/data/api.ts";
 export const GroupBySchema = z.enum([
   "status",
   "priority",
+  "kind",
   "urgency",
   "impact",
   "effort",
@@ -24,6 +25,7 @@ export const SortSchema = z.enum([
   "updated",
   "created",
   "priority",
+  "kind",
   "urgency",
   "impact",
   "effort",
@@ -42,6 +44,7 @@ export type SortDir = z.infer<typeof SortDirSchema>;
 
 export const RowPropertySchema = z.enum([
   "labels",
+  "kind",
   "effort",
   "project",
   "date",
@@ -75,6 +78,7 @@ export function defaultSortDirection(sort: BoardSort): SortDir {
     }
     case "board":
     case "priority":
+    case "kind":
     case "urgency":
     case "impact":
     case "effort":
@@ -231,6 +235,16 @@ export function toggleCollapsed<T extends DisplaySearch>(
   return writeDisplay(search, { collapsed });
 }
 
+const kindRank: Record<
+  "bug" | "feature" | "improvement" | "ops" | "research",
+  number
+> = {
+  bug: 1,
+  feature: 2,
+  improvement: 3,
+  ops: 4,
+  research: 5,
+};
 const triRank: Record<"high" | "medium" | "low", number> = {
   high: 1,
   medium: 2,
@@ -275,6 +289,12 @@ const issueSortComparators: Record<
     compareRankedNullable(
       a.priority === 0 ? null : a.priority,
       b.priority === 0 ? null : b.priority,
+      sign,
+    ),
+  kind: (a, b, sign) =>
+    compareRankedNullable(
+      a.kind === null ? null : kindRank[a.kind],
+      b.kind === null ? null : kindRank[b.kind],
       sign,
     ),
   urgency: (a, b, sign) =>

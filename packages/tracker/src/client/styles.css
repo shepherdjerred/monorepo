@@ -3,6 +3,7 @@
 @import "./styles/base.css";
 @import "./styles/layout.css";
 @import "./styles/list.css";
+@import "./styles/list-groups.css";
 @import "./styles/board.css";
 @import "./styles/overlays.css";
 @import "./styles/detail.css";
