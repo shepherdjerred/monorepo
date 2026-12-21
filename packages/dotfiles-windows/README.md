@@ -335,3 +335,37 @@ and updates the Start Menu shortcut (`Hermes Light.lnk`). Connection settings
 stay in `%APPDATA%\Hermes\connection.json` and
 `%LOCALAPPDATA%\Hermes\gateway-connections.json`, pointing at
 `https://jobs.tailnet-1a49.ts.net`.
+
+## CLI shims, Temporal profile, and Agent Reporter
+
+`~/.local/bin` ships Windows shims so coding agents and shells match the
+macOS/Linux toolchain documented in `AGENTS.md`:
+
+- `cf.cmd`: runs pinned `cf@0.15.0` via `bun x`, allowing `--version`/`--help`
+  unauthenticated and mapping `CF_API_TOKEN` to `CLOUDFLARE_API_TOKEN` only for
+  that process.
+- `git-bash.cmd`: invokes `C:\Program Files\Git\bin\bash.exe` explicitly so
+  POSIX one-liners never fall into WSL's `C:\Windows\system32\bash.exe`.
+- `python3.cmd`: resolves a real `python.exe` (preferring
+  `%LOCALAPPDATA%\Programs\Python\Python*\python.exe`, then `where python`
+  excluding `WindowsApps\python.exe`) so Microsoft Store's exit-49 stub never
+  intercepts `python3`.
+- `mmdc.cmd` and `~/.config/mermaid/puppeteer.json`: runs pinned
+  `@mermaid-js/mermaid-cli@12.2.0` via `bun x` using the system Chrome install
+  (`PUPPETEER_SKIP_DOWNLOAD=true`).
+
+Additional native CLI tools (`chmln.sd` via winget; pinned `ast-grep`,
+`temporal`, `mermaid-ascii`, and `jc` via `mise`) and the Temporal CLI profile
+(`%APPDATA%\temporalio\temporal.toml` with `default`, `homelab`, and `beta`)
+are provisioned alongside `gs` (`git-spice`) in PowerShell 7 and Fish. Agent
+shells point `PAGER`/`GIT_PAGER` at real `cat.exe` executables rather than bare
+`cat` so `chezmoi diff` works without `--no-pager`.
+
+The `ToolkitAgentReporter` task
+(`run_onchange_after_agent-reporter-task.ps1.tmpl`) runs
+`~/.local/bin/agent-reporter.ps1` (`toolkit agent daemon run`) through
+`run-hidden-powershell.wsf` at logon with a 1-minute watchdog and
+`LogonType: Interactive` / `RunLevel: Limited`, writing logs to
+`~/.local/state/agent-reporter/logs/daemon.log`. `HerdrWorktreePool` uses
+`~/.local/bin/run-hidden-command.wsf` so failed seed runs preserve their exit
+code in Task Scheduler.

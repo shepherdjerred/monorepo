@@ -226,7 +226,9 @@ function __agent_exec
       end
     end
   end
-  __agent_with_herdr_usage $provider "$launch" env $unset EDITOR=true VISUAL=true GIT_EDITOR=true PAGER=cat GIT_PAGER=cat \
+  set -l no_editor (/usr/bin/cygpath -m /usr/bin/true.exe)
+  set -l pager (/usr/bin/cygpath -m /usr/bin/cat.exe)
+  __agent_with_herdr_usage $provider "$launch" env $unset EDITOR=$no_editor VISUAL=$no_editor GIT_EDITOR=$no_editor PAGER=$pager GIT_PAGER=$pager \
     ASTRO_DEV_BACKGROUND=0 ASTRO_PREVIEW_BACKGROUND=0 \
     CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 GROK_MEMORY=0 DO_NOT_TRACK=1 \
     DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1 \

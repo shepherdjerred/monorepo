@@ -113,14 +113,18 @@ function Invoke-AgentCli {
         $launcher = Join-Path (Split-Path -Parent $exe) '.muse-launcher.ps1'
         if (Test-Path -LiteralPath $launcher -PathType Leaf) { $exe = $launcher }
     }
-    # Git for Windows ships the no-op; `true` itself is not on the Windows PATH.
+    # Git for Windows ships the no-op and cat; neither `true` nor `cat` is a
+    # real executable on the default Windows PATH (`cat` is only a PowerShell
+    # alias, which breaks native tools like `chezmoi diff`).
     $gitRoot = Split-Path (Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-    while ($gitRoot -and -not (Test-Path (Join-Path $gitRoot 'usr\bin\true.exe'))) { $gitRoot = Split-Path $gitRoot }
-    if (-not $gitRoot) { throw 'usr\bin\true.exe from Git for Windows was not found above git.exe' }
+    while ($gitRoot -and -not ((Test-Path (Join-Path $gitRoot 'usr\bin\true.exe')) -and (Test-Path (Join-Path $gitRoot 'usr\bin\cat.exe')))) { $gitRoot = Split-Path $gitRoot }
+    if (-not $gitRoot) { throw 'usr\bin\true.exe and usr\bin\cat.exe from Git for Windows were not found above git.exe' }
     $noEditor = '"{0}"' -f (Join-Path $gitRoot 'usr\bin\true.exe')
+    $catExe = Join-Path $gitRoot 'usr\bin\cat.exe'
+    $gitPager = '"{0}"' -f $catExe
     $set = @{
         EDITOR = $noEditor; VISUAL = $noEditor; GIT_EDITOR = $noEditor
-        PAGER = 'cat'; GIT_PAGER = 'cat'
+        PAGER = $catExe; GIT_PAGER = $gitPager
         ASTRO_DEV_BACKGROUND = '0'; ASTRO_PREVIEW_BACKGROUND = '0'
         CLAUDE_CODE_DISABLE_AUTO_MEMORY = '1'; GROK_MEMORY = '0'
         DO_NOT_TRACK = '1'; DISABLE_TELEMETRY = '1'; DISABLE_ERROR_REPORTING = '1'
@@ -262,4 +266,8 @@ function turbo_cache_remote {
 
 function turbo_cache_remote_only {
     $env:TURBO_CACHE = 'remote:r'
+}
+
+if (Get-Command git-spice -CommandType Application -ErrorAction SilentlyContinue) {
+    Set-Alias -Name gs -Value git-spice
 }

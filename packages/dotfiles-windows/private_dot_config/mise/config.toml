@@ -1,5 +1,10 @@
 [tools]
 "aqua:abhinav/git-spice" = "latest"
+# Pinned >= 30 days old (0.51.3 released 2026-11-16; winget 0.51.4 is < 30 days old).
+"aqua:ast-grep/ast-grep" = "0.51.3"
+"aqua:temporalio/cli" = "1.10.1"
+"github:AlexanderGrooff/mermaid-ascii" = "1.6.2"
+"pypi:jc" = "1.26.2"
 node = "lts"
 python = "latest"
 uv = "latest"

@@ -21,6 +21,7 @@ packages:
     - rsteube.Carapace
     - junegunn.fzf
     - BurntSushi.ripgrep.MSVC
+    - chmln.sd
     - sharkdp.bat
     - sharkdp.fd
     - sharkdp.vivid

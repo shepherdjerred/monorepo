@@ -1,0 +1,34 @@
+$ErrorActionPreference = 'Stop'
+
+# Registers the logon + 1-minute watchdog task that runs
+# ~/.local/bin/agent-reporter.ps1 (`toolkit agent daemon run`) unelevated in
+# the interactive desktop session.
+# Script hash: {{ include "dot_local/bin/agent-reporter.ps1" | sha256sum }}
+# Launcher hash: {{ include "dot_local/bin/run-hidden-powershell.wsf" | sha256sum }}
+$name = 'ToolkitAgentReporter'
+$script = '{{ .chezmoi.homeDir | replace "'" "''" }}/.local/bin/agent-reporter.ps1'
+$launcher = '{{ .chezmoi.homeDir | replace "'" "''" }}/.local/bin/run-hidden-powershell.wsf'
+$pwsh = (Get-Command pwsh).Source
+$user = "$env:USERDOMAIN\$env:USERNAME"
+
+$action = New-ScheduledTaskAction -Execute (Join-Path $env:WINDIR 'System32/wscript.exe') `
+    -Argument "//B //NoLogo `"$launcher`" `"$pwsh`" `"$script`""
+# A repetition on a logon trigger only starts at the next logon, so the
+# registering session would never restart after a crash. The Once trigger
+# starts the 1-minute watchdog now; the logon trigger restarts it after reboot.
+$every = New-TimeSpan -Minutes 1
+$atLogon = New-ScheduledTaskTrigger -AtLogOn -User $user
+$atLogon.Repetition = (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval $every).Repetition
+$fromNow = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval $every
+$triggers = @($atLogon, $fromNow)
+
+# Explicit Limited + Interactive principal so applying from an Admin shell never
+# registers an elevated or Session 0 task.
+$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+
+Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+Register-ScheduledTask -TaskName $name -Action $action -Trigger $triggers `
+    -Principal $principal -Settings $settings -Force | Out-Null
+Start-ScheduledTask -TaskName $name

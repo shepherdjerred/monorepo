@@ -1,1 +1,23 @@
 {{ include "../dotfiles/AGENTS.md" }}
+
+## Windows host guidance
+
+- Run simple commands (`git`, `bun`, `rg`, `toolkit`) directly. For loops,
+  JSON/text transforms, pipelines, complex quoting, or multi-step scripts,
+  prefer TypeScript via `bun -` piped from a PowerShell single-quoted
+  here-string (`@' ... '@ | bun -`, ~14 ms startup, zero quoting traps) or a
+  scratch `.ts` file. Avoid complex PowerShell and avoid MSYS2 `fish` for
+  tool calls (~486 ms startup, non-POSIX).
+- PowerShell 5.1 (used by Antigravity) lacks `&&`/`||` (use `;` and check
+  `$LASTEXITCODE`) and strips double quotes passed to native executables;
+  `@' ... '@ | bun -` avoids this.
+- When a POSIX shell is truly needed, call `git-bash -c '...'`
+  (`C:\Program Files\Git\bin\bash.exe`), never bare `bash` (which invokes WSL
+  `C:\Windows\system32\bash.exe`). Default to native Windows and fix Windows
+  bugs rather than working around them in WSL; only use WSL when a task
+  genuinely requires Linux.
+- Native tool availability on Windows: `rg`, `fd`, `jq`, `duckdb`, `ast-grep`,
+  `sd`, `jc`, `mmdc`, `mermaid-ascii`, `git-spice`, `cf`, and
+  `python`/`python3` are available natively. `lightpanda` and `uplot` are not
+  installed on Windows (use PinchTab/WebFetch and `duckdb -markdown` or
+  TypeScript instead).
