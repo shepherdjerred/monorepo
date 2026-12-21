@@ -54,6 +54,16 @@ function installPanZoom(root: HTMLElement): void {
   svg.style.maxWidth = "none";
 
   const view: PanZoom = { scale: 1, x: 0, y: 0 };
+  const initialMode: unknown = Reflect.get(globalThis, "__abMode");
+  let locked = typeof initialMode === "string" && initialMode !== "focus";
+
+  const controls = document.querySelector("#zoom-controls");
+  const syncControlState = (): void => {
+    if (!(controls instanceof HTMLElement)) return;
+    for (const btn of controls.querySelectorAll("button")) {
+      btn.disabled = locked;
+    }
+  };
 
   const applyTransform = (): void => {
     svg.style.transform = `translate(${String(view.x)}px, ${String(view.y)}px) scale(${String(view.scale)})`;
@@ -80,6 +90,7 @@ function installPanZoom(root: HTMLElement): void {
   };
 
   const zoomAt = (factor: number, clientX: number, clientY: number): void => {
+    if (locked) return;
     const rect = root.getBoundingClientRect();
     const originX = rect.left + rect.width / 2;
     const originY = rect.top + rect.height / 2;
@@ -93,6 +104,19 @@ function installPanZoom(root: HTMLElement): void {
 
   fit();
   applyTransform();
+  syncControlState();
+
+  // Restore and lock canonical coordinates when leaving interactive focus
+  // (e.g., entering comment mode, exiting active frame, or probing/revealing
+  // comment pins) so pinned comment coordinates always align with the SVG.
+  globalThis.addEventListener("ab:mode", (event) => {
+    const detail: unknown =
+      event instanceof CustomEvent ? event.detail : undefined;
+    locked = typeof detail === "string" && detail !== "focus";
+    if (locked) reset();
+    syncControlState();
+  });
+  globalThis.addEventListener("ab:reset-view", reset);
 
   globalThis.addEventListener("resize", () => {
     fit();
@@ -102,6 +126,7 @@ function installPanZoom(root: HTMLElement): void {
   root.addEventListener(
     "wheel",
     (event) => {
+      if (locked) return;
       event.preventDefault();
       zoomAt(Math.exp(-event.deltaY * 0.002), event.clientX, event.clientY);
     },
@@ -109,17 +134,19 @@ function installPanZoom(root: HTMLElement): void {
   );
 
   root.addEventListener("pointermove", (event) => {
-    if (event.buttons !== 1) return;
+    if (locked || event.buttons !== 1) return;
     view.x += event.movementX;
     view.y += event.movementY;
     applyTransform();
   });
 
-  root.addEventListener("dblclick", reset);
+  root.addEventListener("dblclick", () => {
+    if (!locked) reset();
+  });
 
-  const controls = document.querySelector("#zoom-controls");
   if (controls instanceof HTMLElement) {
     controls.hidden = false;
+    syncControlState();
     controls.querySelector("#zoom-in")?.addEventListener("click", () => {
       const rect = root.getBoundingClientRect();
       zoomAt(1.3, rect.left + rect.width / 2, rect.top + rect.height / 2);

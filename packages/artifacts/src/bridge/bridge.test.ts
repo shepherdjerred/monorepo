@@ -274,3 +274,49 @@ describe("bridge (in-frame)", () => {
     });
   });
 });
+
+describe("bridge viewer lifecycle events", () => {
+  it("notifies in-frame viewers on mode changes, probe, and scrollTo", () => {
+    const frame = createFrame();
+    const dispatched: { type: string; detail?: unknown }[] = [];
+    const context = vm.createContext({
+      window: frame.window,
+      document: frame.document,
+      parent: frame.parent,
+      location: { pathname: "/_t/token/page.html", search: "", hash: "" },
+      requestAnimationFrame: (callback: () => void) => {
+        callback();
+      },
+      HTMLElement: FakeElement,
+      Event: class FakeEvent {
+        constructor(readonly type: string) {}
+      },
+      CustomEvent: class FakeCustomEvent {
+        readonly detail: unknown;
+        constructor(
+          readonly type: string,
+          initObj?: { detail?: unknown },
+        ) {
+          this.detail = initObj?.detail;
+        }
+      },
+      dispatchEvent: (event: { type: string; detail?: unknown }) => {
+        dispatched.push({ type: event.type, detail: event.detail });
+        return true;
+      },
+      scrollX: frame.window.scrollX,
+      addEventListener: frame.window.addEventListener,
+    });
+    vm.runInContext(source, context);
+    init(frame, "focus");
+    frame.fromHost({ t: "mode", mode: "inert" });
+    frame.fromHost({ t: "probe", id: 1, x: 10, y: 20 });
+    frame.fromHost({ t: "scrollTo", x: 0, y: 100 });
+    expect(dispatched).toEqual([
+      { type: "ab:mode", detail: "focus" },
+      { type: "ab:mode", detail: "inert" },
+      { type: "ab:reset-view", detail: undefined },
+      { type: "ab:reset-view", detail: undefined },
+    ]);
+  });
+});

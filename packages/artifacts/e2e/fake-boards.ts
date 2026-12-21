@@ -353,6 +353,7 @@ function applyOp(
     case "putNote":
       index.notes[op.id] = op.note;
       if (!index.order.includes(op.id)) index.order.push(op.id);
+      if (index.launch.view === "focused") index.launch = { view: "canvas" };
       return;
     case "deleteNote":
       dropEntry(index, "notes", op.id);

@@ -94,10 +94,15 @@ function putNote(
 ): BoardIndex {
   if (op.id in index.frames) return index;
   const page = Math.min(op.note.page, index.pages.length - 1);
+  const launch =
+    index.launch.view === "focused"
+      ? ({ view: "canvas" } as const)
+      : index.launch;
   return {
     ...index,
     notes: { ...index.notes, [op.id]: { ...op.note, page } },
     order: index.order.includes(op.id) ? index.order : [...index.order, op.id],
+    launch,
   };
 }
 

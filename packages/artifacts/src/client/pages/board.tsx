@@ -84,10 +84,12 @@ export function BoardPage(): React.JSX.Element {
   const redirectTarget = useMemo(() => {
     if (view === "canvas" || board.data === undefined) return null;
     const { launch, notes } = board.data.index;
+    const hasNotes = Object.keys(notes).length > 0;
+    if (hasNotes) return null;
     if (launch.view === "focused" && launch.artifactId !== undefined) {
       return launch.artifactId;
     }
-    if (frames.length === 1 && Object.keys(notes).length === 0) {
+    if (frames.length === 1) {
       return frames[0]?.id ?? null;
     }
     return null;

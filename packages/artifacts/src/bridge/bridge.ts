@@ -34,6 +34,26 @@
     if (port !== null) port.postMessage(message);
   }
 
+  function notifyMode(raw: unknown): void {
+    const next = typeof raw === "string" ? raw : "content";
+    Reflect.set(globalThis, "__abMode", next);
+    if (
+      typeof CustomEvent === "function" &&
+      typeof globalThis.dispatchEvent === "function"
+    ) {
+      globalThis.dispatchEvent(new CustomEvent("ab:mode", { detail: next }));
+    }
+  }
+
+  function notifyResetView(): void {
+    if (
+      typeof Event === "function" &&
+      typeof globalThis.dispatchEvent === "function"
+    ) {
+      globalThis.dispatchEvent(new Event("ab:reset-view"));
+    }
+  }
+
   function docSize(): { docW: number; docH: number } {
     const root = document.documentElement;
     // A script in the head can run before the body exists.
@@ -147,6 +167,7 @@
     const type = field(data, "t");
     switch (type) {
       case "probe": {
+        notifyResetView();
         const x = Number(field(data, "x"));
         const y = Number(field(data, "y"));
         if (Number.isFinite(x) && Number.isFinite(y))
@@ -160,6 +181,7 @@
         break;
       }
       case "scrollTo": {
+        notifyResetView();
         const x = Number(field(data, "x"));
         const y = Number(field(data, "y"));
         if (Number.isFinite(x) && Number.isFinite(y)) window.scrollTo(x, y);
@@ -167,7 +189,9 @@
         break;
       }
       case "mode": {
-        mode = field(data, "mode") === "host" ? "host" : "content";
+        const rawMode = field(data, "mode");
+        mode = rawMode === "host" ? "host" : "content";
+        notifyMode(rawMode);
 
         break;
       }
@@ -200,7 +224,9 @@
     )
       return;
     port = next;
-    mode = field(data, "mode") === "host" ? "host" : "content";
+    const rawMode = field(data, "mode");
+    mode = rawMode === "host" ? "host" : "content";
+    notifyMode(rawMode);
     port.addEventListener("message", onPort);
     port.start();
     start();
