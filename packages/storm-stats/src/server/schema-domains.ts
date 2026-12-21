@@ -1,11 +1,15 @@
 import { z } from "zod";
 import {
   EconomySummarySnapshotSchema,
+  SeasonalActiveEventSnapshotSchema,
+  SeasonalUpcomingEventSnapshotSchema,
   ServerHealthSnapshotSchema,
   ShopMarketItemSnapshotSchema,
   ShopMerchantSnapshotSchema,
   WorldHealthSnapshotSchema,
   type EconomySummarySnapshot,
+  type SeasonalActiveEventSnapshot,
+  type SeasonalUpcomingEventSnapshot,
   type ShopMarketItemSnapshot,
   type ShopMerchantSnapshot,
   type WorldHealthSnapshot,
@@ -15,6 +19,12 @@ const SignedIntRecordSchema = z.record(z.string(), z.number().int());
 const WorldHealthArraySchema = z.array(WorldHealthSnapshotSchema);
 const ShopItemsArraySchema = z.array(ShopMarketItemSnapshotSchema);
 const ShopMerchantsArraySchema = z.array(ShopMerchantSnapshotSchema);
+const SeasonalActiveEventsArraySchema = z.array(
+  SeasonalActiveEventSnapshotSchema,
+);
+const SeasonalUpcomingEventsArraySchema = z.array(
+  SeasonalUpcomingEventSnapshotSchema,
+);
 const StoredHealthSchema = z.strictObject({
   ...ServerHealthSnapshotSchema.shape,
   capturedAt: z.string(),
@@ -40,6 +50,20 @@ export function parseShopItemsJson(raw: string): ShopMarketItemSnapshot[] {
 export function parseShopMerchantsJson(raw: string): ShopMerchantSnapshot[] {
   const parsed: unknown = JSON.parse(raw);
   return ShopMerchantsArraySchema.parse(parsed);
+}
+
+export function parseSeasonalActiveEventsJson(
+  raw: string,
+): SeasonalActiveEventSnapshot[] {
+  const parsed: unknown = JSON.parse(raw);
+  return SeasonalActiveEventsArraySchema.parse(parsed);
+}
+
+export function parseSeasonalUpcomingEventsJson(
+  raw: string,
+): SeasonalUpcomingEventSnapshot[] {
+  const parsed: unknown = JSON.parse(raw);
+  return SeasonalUpcomingEventsArraySchema.parse(parsed);
 }
 
 export function parseStoredHealthJson(
@@ -225,6 +249,14 @@ export type StargateNetworkRow = {
   readonly owner_name: string | null;
   readonly town_name: string | null;
   readonly gate_count: number;
+};
+
+export type SeasonalStateRow = {
+  readonly id: number;
+  readonly captured_at: string;
+  readonly time_zone: string;
+  readonly active_events_json: string;
+  readonly upcoming_events_json: string;
 };
 
 export type RwfBotRow = {

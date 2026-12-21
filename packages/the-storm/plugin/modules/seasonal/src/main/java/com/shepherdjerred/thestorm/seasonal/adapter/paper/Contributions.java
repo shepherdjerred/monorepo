@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
@@ -75,6 +76,20 @@ final class Contributions {
             .computeIfAbsent(active.ref(), ignored -> new Pending(active, new HashMap<>()))
             .deltas()
             .merge(player, score, Long::sum);
+        if (score > 0) {
+          runtime
+              .analytics()
+              .game(
+                  player,
+                  ProductAnalytics.GameEvent.SEASONAL_GOAL_CONTRIBUTED,
+                  Map.of(
+                      "event",
+                      active.ref().eventId(),
+                      "activity",
+                      active.activity().id(),
+                      "amount",
+                      score));
+        }
       }
     }
     if (!pending.isEmpty() && flush == null) {

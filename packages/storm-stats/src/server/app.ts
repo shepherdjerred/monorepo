@@ -5,6 +5,7 @@ import type {
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { ServerHealthWindowSchema } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import { IngestBatchSchema } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import { SEASONAL_API_PATH } from "@shepherdjerred/storm-stats/shared/routes.ts";
 import {
   parsePlayersQuery,
   parseStaffIdentityFilters,
@@ -185,6 +186,10 @@ function registerV1ReadRoutes(
 
   app.get("/api/v1/progression", (c) =>
     c.json(deps.store.getProgressionOverview(nowFn()), 200),
+  );
+
+  app.get(SEASONAL_API_PATH, (c) =>
+    c.json(deps.store.getSeasonalOverview(nowFn()), 200),
   );
 
   app.get("/api/v1/economy", (c) =>

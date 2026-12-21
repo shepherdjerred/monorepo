@@ -281,28 +281,35 @@ public final class JooqSeasonalStore implements SeasonalStore {
   }
 
   @Override
+  public CompletableFuture<Set<Integer>> visitedDoors(UUID player, ActivityRef ref, String period) {
+    return database.read(dsl -> JooqSeasonalSummaries.visitedDoors(dsl, player, ref, period));
+  }
+
+  @Override
+  public CompletableFuture<Boolean> isCurrencyExpired(String eventId, int year) {
+    return database.read(dsl -> JooqSeasonalSummaries.isCurrencyExpired(dsl, eventId, year));
+  }
+
+  @Override
+  public CompletableFuture<Void> recordCurrencyExpired(CurrencyExpiration expiration) {
+    return database
+        .write(dsl -> {
+          JooqSeasonalSummaries.recordCurrencyExpired(dsl, expiration);
+          return true;
+        })
+        .thenAccept(ignored -> {});
+  }
+
+  @Override
+  public CompletableFuture<ActivitySummary> activitySummary(
+      ActivityRef ref, Activity activity, int leaderLimit) {
+    return database.read(
+        dsl -> JooqSeasonalSummaries.activitySummary(dsl, ref, activity, leaderLimit));
+  }
+
+  @Override
   public CompletableFuture<List<Leader>> leaders(ActivityRef ref, Board board, int limit) {
-    return database.read(dsl ->
-        switch (board) {
-          case FINDS -> {
-            var count = DSL.count();
-            yield dsl.select(SEASONAL_HUNT_FINDS.PLAYER_ID, count)
-                .from(SEASONAL_HUNT_FINDS)
-                .where(huntRows(ref))
-                .groupBy(SEASONAL_HUNT_FINDS.PLAYER_ID)
-                .orderBy(count.desc(), SEASONAL_HUNT_FINDS.PLAYER_ID.asc())
-                .limit(limit)
-                .fetch(row -> new Leader(UUID.fromString(row.value1()), row.value2()));
-          }
-          case TALLY ->
-              dsl.select(SEASONAL_TALLIES.PLAYER_ID, SEASONAL_TALLIES.AMOUNT)
-                  .from(SEASONAL_TALLIES)
-                  .where(tallyRows(ref))
-                  .and(SEASONAL_TALLIES.AMOUNT.gt(0L))
-                  .orderBy(SEASONAL_TALLIES.AMOUNT.desc(), SEASONAL_TALLIES.PLAYER_ID.asc())
-                  .limit(limit)
-                  .fetch(row -> new Leader(UUID.fromString(row.value1()), row.value2()));
-        });
+    return database.read(dsl -> JooqSeasonalSummaries.leaders(dsl, ref, board, limit));
   }
 
   @Override

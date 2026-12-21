@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.quests.app;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
+import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.EconomyError;
 import com.shepherdjerred.thestorm.economy.app.KeyedTransfer;
 import com.shepherdjerred.thestorm.economy.app.Money;
@@ -27,7 +28,20 @@ public final class WalletRewards implements Rewards {
   @Override
   public CompletableFuture<Result<String, String>> pay(
       UUID effect, UUID player, long crystals, String reason) {
-    var amount = Money.crystals(crystals);
+    return payMoney(effect, player, Money.crystals(crystals), reason);
+  }
+
+  @Override
+  public CompletableFuture<Result<String, String>> payCurrency(CurrencyPayment payment) {
+    return payMoney(
+        payment.effect(),
+        payment.player(),
+        Money.of(CurrencyId.fromKey(payment.currencyKey()), payment.amount()),
+        payment.reason());
+  }
+
+  private CompletableFuture<Result<String, String>> payMoney(
+      UUID effect, UUID player, Money amount, String reason) {
     return wallets
         .transferOnce(
             new KeyedTransfer(

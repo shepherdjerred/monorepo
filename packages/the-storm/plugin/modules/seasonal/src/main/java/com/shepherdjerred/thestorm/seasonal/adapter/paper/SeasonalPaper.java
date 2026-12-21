@@ -4,15 +4,18 @@ import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
+import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.messages.app.SeasonalPresence;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
 import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
 import com.shepherdjerred.thestorm.seasonal.app.ConfiguredCalendar;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalCalendar;
+import com.shepherdjerred.thestorm.seasonal.app.SeasonalStatsRead;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.domain.Activity;
 import com.shepherdjerred.thestorm.seasonal.domain.FountainLayout;
@@ -21,10 +24,13 @@ import com.shepherdjerred.thestorm.seasonal.domain.Metric;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonEvent;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonalConfig;
 import com.shepherdjerred.thestorm.seasonal.domain.Signal;
+import com.shepherdjerred.thestorm.seasonal.domain.WorldOverlaySpec;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.titles.app.TitleGrants;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.time.Duration;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -38,6 +44,7 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Wires the seasonal activities into Paper. Nothing runs on a timer: displays, boss bars, contest
@@ -48,40 +55,64 @@ public final class SeasonalPaper implements Listener {
 
   /** Validated, repository-owned seasonal content passed to the server adapter. */
   public record Content(
-      SeasonalConfig config, FountainLayout fountain, FountainProtocol protocol) {}
+      SeasonalConfig config,
+      FountainLayout fountain,
+      FountainProtocol protocol,
+      java.util.List<WorldOverlaySpec> overlays) {
+    public Content(SeasonalConfig config, FountainLayout fountain, FountainProtocol protocol) {
+      this(config, fountain, protocol, java.util.List.of());
+    }
+  }
+
+  private static final Duration DATE_CHECK_INTERVAL = Duration.ofSeconds(60);
 
   private final SeasonalRuntime runtime;
   private final Deliveries deliveries;
   private final GoalBars bars;
   private final Contributions contributions;
+  private final DoorDisplays doors;
   private final HuntDisplays hunts;
   private final MetricSignals metrics;
   private final ContestResults contests;
   private final WinterVigilFountain fountain;
+  private final SeasonalWorldOverlay worldOverlays;
+  private final SeasonalCurrencyExpiry expiry;
+  private final SeasonalStatsRead statsRead;
   private final Optional<QuestCompletions.Subscription> quests;
   private final Optional<SeasonalPresencePublisher> presence;
+  private LocalDate lastDate;
+  private @Nullable Cancellable dateWatcher;
 
   private SeasonalPaper(
       SeasonalRuntime runtime,
       Deliveries deliveries,
       GoalBars bars,
       Contributions contributions,
+      DoorDisplays doors,
       HuntDisplays hunts,
       MetricSignals metrics,
       ContestResults contests,
       WinterVigilFountain fountain,
+      SeasonalWorldOverlay worldOverlays,
+      SeasonalCurrencyExpiry expiry,
+      SeasonalStatsRead statsRead,
       Optional<QuestCompletions.Subscription> quests,
       Optional<SeasonalPresencePublisher> presence) {
     this.runtime = runtime;
     this.deliveries = deliveries;
     this.bars = bars;
     this.contributions = contributions;
+    this.doors = doors;
     this.hunts = hunts;
     this.metrics = metrics;
     this.contests = contests;
     this.fountain = fountain;
+    this.worldOverlays = worldOverlays;
+    this.expiry = expiry;
+    this.statsRead = statsRead;
     this.quests = quests;
     this.presence = presence;
+    this.lastDate = runtime.today();
   }
 
   /**
@@ -97,6 +128,7 @@ public final class SeasonalPaper implements Listener {
         new RewardGiver(
             new RewardGiver.Ports(
                 services.find(Wallets.class),
+                services.find(MoneyFormatter.class),
                 services.find(SpellScrolls.class),
                 services.find(StormShards.class),
                 services.find(TitleGrants.class)));
@@ -125,11 +157,20 @@ public final class SeasonalPaper implements Listener {
             context.time(),
             context.random(),
             context.logger(),
-            sealed);
+            sealed,
+            context.analytics());
+    var analytics = context.analytics();
     var deliveries = new Deliveries(runtime, giver, services.find(TitleGrants.class));
     var bars = new GoalBars(runtime, context.hud().bossBars());
     var contributions =
         new Contributions(runtime, bars, deliveries, services.find(DiscordRelay.class));
+    var doors = new DoorDisplays(runtime);
+    var items = new SeasonalItemsListener(runtime, analytics);
+    var expiry =
+        new SeasonalCurrencyExpiry(
+            runtime, services.find(Wallets.class), services.find(MoneyFormatter.class), analytics);
+    var statsRead = new SeasonalStatsService(runtime);
+    SeasonalShopOffers.install(context, items);
     var protection = services.find(Protection.class);
     if (protection.isEmpty()
         && config.events().stream()
@@ -159,32 +200,46 @@ public final class SeasonalPaper implements Listener {
       throw new IllegalArgumentException(
           "the Winter Vigil fountain must be in the seasonal main world");
     }
+    var tickets = services.require(ChunkTickets.class);
     var fountain =
         new WinterVigilFountain(
             runtime,
             new FountainWorld(context.plugin(), fountainWorld, layout),
             content.protocol(),
-            services.require(ChunkTickets.class));
+            tickets);
+    var worldOverlays = SeasonalWorldOverlay.create(runtime, tickets, content.overlays());
     var paper =
         new SeasonalPaper(
             runtime,
             deliveries,
             bars,
             contributions,
+            doors,
             hunts,
             metrics,
             contests,
             fountain,
+            worldOverlays,
+            expiry,
+            statsRead,
             watchQuests(context, questIds, contributions),
             presence);
     var events = server.getPluginManager();
     events.registerEvents(paper, context.plugin());
-    events.registerEvents(new DoorVisits(runtime, deliveries), context.plugin());
+    events.registerEvents(worldOverlays, context.plugin());
+    events.registerEvents(doors, context.plugin());
+    events.registerEvents(new DoorVisits(runtime, deliveries, doors), context.plugin());
+    events.registerEvents(items, context.plugin());
     events.registerEvents(hunts, context.plugin());
     events.registerEvents(metrics, context.plugin());
     events.registerEvents(
         new MobDrops(runtime, kills, services.find(MobLevels.class)), context.plugin());
-    var commands = new SeasonalCommands(runtime, contributions, paper::catchUp, fountain::receipt);
+    var commands =
+        new SeasonalCommands(
+            runtime,
+            contributions,
+            new SeasonalCommands.Hooks(
+                paper::catchUp, fountain::receipt, worldOverlays::reconcileCommand));
     context
         .lifecycle()
         .registerEventHandler(
@@ -192,6 +247,7 @@ public final class SeasonalPaper implements Listener {
             event -> commands.register(context.commands(event.registrar())));
     live.onChange(running -> {
       fountain.reconcile();
+      worldOverlays.reconcileLoaded();
       if (running) {
         paper.resume();
       } else {
@@ -204,6 +260,8 @@ public final class SeasonalPaper implements Listener {
     presence.ifPresent(SeasonalPresencePublisher::start);
     live.refresh();
     fountain.reconcile();
+    worldOverlays.reconcileLoaded();
+    paper.startDateWatcher();
     return paper;
   }
 
@@ -212,15 +270,46 @@ public final class SeasonalPaper implements Listener {
     return runtime.calendar();
   }
 
+  /** Live seasonal progress and leaderboards exported for the {@code stats} module. */
+  public SeasonalStatsRead statsRead() {
+    return statsRead;
+  }
+
   /** Flushes progress and ephemeral displays. The seasonal fountain state persists across stops. */
   public void stop() {
+    if (dateWatcher != null) {
+      dateWatcher.cancel();
+      dateWatcher = null;
+    }
     fountain.stop();
+    worldOverlays.stop();
     quests.ifPresent(QuestCompletions.Subscription::close);
     presence.ifPresent(SeasonalPresencePublisher::stop);
     contributions.flush();
+    doors.clear();
     hunts.clear();
     bars.clear();
     metrics.clear();
+  }
+
+  private void startDateWatcher() {
+    dateWatcher =
+        runtime
+            .scheduler()
+            .repeatOnMainThread(
+                DATE_CHECK_INTERVAL,
+                DATE_CHECK_INTERVAL,
+                () -> {
+                  var today = runtime.today();
+                  if (!today.equals(lastDate)) {
+                    lastDate = today;
+                    fountain.reconcile();
+                    worldOverlays.reconcileLoaded();
+                    if (runtime.live().live()) {
+                      catchUp();
+                    }
+                  }
+                });
   }
 
   @EventHandler
@@ -234,11 +323,14 @@ public final class SeasonalPaper implements Listener {
     var player = event.getPlayer();
     catchUp();
     deliveries.deliver(player);
+    doors.load(player);
     hunts.load(player);
+    expiry.notifyOnJoin(player);
   }
 
   @EventHandler
   public void onQuit(PlayerQuitEvent event) {
+    doors.forget(event.getPlayer());
     hunts.forget(event.getPlayer());
   }
 
@@ -253,12 +345,15 @@ public final class SeasonalPaper implements Listener {
     deliveries.afterRestore(event.getPlayer());
   }
 
-  /** Brings displays, bars and contest results up to today (the date may have changed). */
+  /** Brings displays, bars, contest results and currency expirations up to today. */
   void catchUp() {
     presence.ifPresent(SeasonalPresencePublisher::refresh);
+    worldOverlays.reconcileLoaded();
+    doors.reconcile();
     hunts.reconcile();
     bars.reconcile();
     contests.settleDue();
+    expiry.reconcile();
   }
 
   private void resume() {
@@ -266,13 +361,16 @@ public final class SeasonalPaper implements Listener {
     for (var player : runtime.plugin().getServer().getOnlinePlayers()) {
       deliveries.deliverTitles(player.getUniqueId());
       deliveries.deliver(player);
+      doors.load(player);
       hunts.load(player);
+      expiry.notifyOnJoin(player);
     }
   }
 
   private void pause() {
     presence.ifPresent(SeasonalPresencePublisher::refresh);
     contributions.flush();
+    doors.clear();
     hunts.clear();
     bars.clear();
     metrics.clear();

@@ -12,6 +12,7 @@ import type {
   MinigamesOverviewResponse,
   ProgressionOverviewResponse,
   RwfMatchDetailResponse,
+  SeasonalOverviewResponse,
   ServerHealthResponse,
   ServerHealthWindow,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
@@ -44,6 +45,7 @@ import { queryMinigamesOverview } from "./queries/minigames.ts";
 import { queryServerOverview } from "./queries/overview.ts";
 import { queryProgressionOverview } from "./queries/progression.ts";
 import { queryRwfMatchDetail } from "./queries/rwf-match.ts";
+import { querySeasonalOverview } from "./queries/seasonal.ts";
 import { queryServerHealth } from "./queries/server-health.ts";
 import {
   queryPlayerProfile,
@@ -188,6 +190,10 @@ export class StormStatsStore {
 
   getProgressionOverview(now?: Date | string): ProgressionOverviewResponse {
     return queryProgressionOverview(this.#db, resolveNowIso(now));
+  }
+
+  getSeasonalOverview(now?: Date | string): SeasonalOverviewResponse {
+    return querySeasonalOverview(this.#db, resolveNowIso(now));
   }
 
   getEconomyOverview(now?: Date | string): EconomyOverviewResponse {

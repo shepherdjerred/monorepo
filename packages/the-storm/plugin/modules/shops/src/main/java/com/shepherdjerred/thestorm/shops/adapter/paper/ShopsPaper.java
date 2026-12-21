@@ -116,9 +116,12 @@ public final class ShopsPaper {
     return Set.copyOf(materials);
   }
 
-  /** Whether an item key names an item, for catalog validation. */
+  /**
+   * Whether an item key names a vanilla item or a special {@code storm:*} offer, for catalog
+   * validation.
+   */
   public static boolean isItem(String key) {
-    return ItemTemplates.item(key).isPresent();
+    return key.startsWith("storm:") || ItemTemplates.item(key).isPresent();
   }
 
   /**
@@ -295,7 +298,10 @@ public final class ShopsPaper {
         new DialogServerShops(
             catalogTrades,
             replies,
-            new DialogServerShops.Controls(context.scheduler(), context.analytics()),
+            new DialogServerShops.Controls(
+                context.scheduler(),
+                context.analytics(),
+                services.require(com.shepherdjerred.thestorm.shops.app.ShopSpecialOffers.class)),
             config.catalogs().maxDistance());
     var serverShops = new ReadyServerShops(dialogs, state.registry());
     var command =

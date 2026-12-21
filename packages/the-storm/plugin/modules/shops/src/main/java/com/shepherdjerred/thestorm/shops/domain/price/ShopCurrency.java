@@ -9,6 +9,39 @@ public enum ShopCurrency {
   /** Crystals, The Storm's survival currency. */
   CRYSTALS,
 
-  /** Festival Tokens, earned from seasonal events and spent in event shops. */
-  FESTIVAL_TOKENS
+  /** Vigil Embers, Winter Vigil's currency. */
+  VIGIL_EMBERS,
+
+  /** Frost Marks, Deep Freeze's currency. */
+  FROST_MARKS,
+
+  /** Heart Charms, Heartstorm's currency. */
+  HEART_CHARMS,
+
+  /** Lucky Clovers, Green Gale's currency. */
+  LUCKY_CLOVERS,
+
+  /** Thaw Blossoms, Thaw Festival's currency. */
+  THAW_BLOSSOMS,
+
+  /** Bloom Petals, Bloomstorm's currency. */
+  BLOOM_PETALS,
+
+  /** Sun Motes, Solstice's currency. */
+  SUN_MOTES,
+
+  /** Skyfire Sparks, Skyfire's currency. */
+  SKYFIRE_SPARKS,
+
+  /** Tide Pearls, Deepwater Derby's currency. */
+  TIDE_PEARLS,
+
+  /** Harvest Sheaves, Harvest Moon's currency. */
+  HARVEST_SHEAVES,
+
+  /** Lantern Sweets, Stormnight's currency. */
+  LANTERN_SWEETS,
+
+  /** Hearth Crumbs, Hearthfeast's currency. */
+  HEARTH_CRUMBS
 }

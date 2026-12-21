@@ -558,6 +558,7 @@ public final class QuestEngine {
       case Action.Give _,
           Action.Take _,
           Action.Crystals _,
+          Action.Currency _,
           Action.Grant _,
           Action.Title _,
           Action.Spell _,
@@ -569,17 +570,14 @@ public final class QuestEngine {
     }
   }
 
-  /** Starts a follow-up quest if it could be taken, ignoring its requirements. */
   private void startFromAction(String id) {
-    var next = context.catalog().quest(id);
-    if (next.isEmpty()
+    var next = context.catalog().quest(id).orElse(null);
+    if (next == null
         || state.active(id).isPresent()
-        || !context
-            .calendar()
-            .available(next.get().repeat(), state.completion(id), context.now())) {
+        || !context.calendar().available(next.repeat(), state.completion(id), context.now())) {
       return;
     }
-    begin(next.get(), false);
+    begin(next, false);
   }
 
   private void guard(Quest quest) {

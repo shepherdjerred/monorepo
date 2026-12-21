@@ -24,7 +24,12 @@ final class NpcSeasonalPresence {
   }
 
   boolean inSeason(NpcDefinition npc) {
-    return npc.season().map(seasons::isActive).orElse(true);
+    return npc.season()
+        .map(event ->
+            npc.roles().contains("shopkeeper")
+                ? seasons.isShopOpen(event)
+                : seasons.isActive(event))
+        .orElse(true);
   }
 
   void reconciled(Content content) {

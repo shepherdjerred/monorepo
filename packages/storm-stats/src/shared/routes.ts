@@ -5,6 +5,8 @@ import { displayPlayerName } from "./player-name.ts";
 export const WORLD_CHANGES_API_PATH = "/api/v1/world-changes";
 /** Public aggregate protection refusal counts (`ProtectionDenialsResponse`). */
 export const PROTECTION_DENIALS_API_PATH = "/api/v1/protection-denials";
+/** Public seasonal event progress and leaderboards (`SeasonalOverviewResponse`). */
+export const SEASONAL_API_PATH = "/api/v1/seasonal";
 /** Staff-only per-player unexpected world changes, on the `:7421` listener. */
 export const STAFF_UNEXPECTED_WORLD_CHANGES_API_PATH =
   "/api/staff/world-changes/unexpected";

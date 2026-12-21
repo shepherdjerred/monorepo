@@ -12,12 +12,18 @@ const DiscordMoments = Moments.extend({
   reminder: Text.max(2000),
   start: Text.max(2000),
   lastDay: Text.max(2000),
+  images: z.array(z.url()).max(4).optional(),
 });
 const ForumCopy = z.strictObject({ title: Text.max(150), body: Text });
 const SeasonEvent = z.strictObject({
   id: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/),
   title: Text,
   theme: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/),
+  currency: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/),
+  shopGraceDays: z.int().nonnegative().optional(),
+  commandAlias: z
+    .union([z.literal(""), z.string().regex(/^[a-z][a-z0-9_]{0,31}$/)])
+    .optional(),
   firstDay: MonthDay,
   lastDay: MonthDay,
   copy: z.strictObject({
@@ -77,6 +83,7 @@ export type SeasonalAnnouncement = {
   readonly year: number;
   readonly kind: SeasonalAnnouncementKind;
   readonly discord: string;
+  readonly discordImages: string[];
   readonly inGame: string;
   readonly forum: z.infer<typeof ForumCopy> | null;
 };
@@ -98,16 +105,35 @@ function shiftedDate(day: string, days: number): string {
   return utcDay.toISOString().slice(0, 10);
 }
 
+function extractForumImages(body: string): string[] {
+  const matches = [
+    ...body.matchAll(/\[IMG\](https?:\/\/[^[\]\s]+)\[\/IMG\]/gi),
+  ];
+  const urls: string[] = [];
+  for (const match of matches) {
+    const url = match[1];
+    if (url !== undefined && !urls.includes(url)) {
+      urls.push(url);
+    }
+    if (urls.length >= 4) break;
+  }
+  return urls;
+}
+
 function announcement(
   event: SeasonEvent,
   year: number,
   kind: SeasonalAnnouncementKind,
 ): SeasonalAnnouncement {
+  const discordImages =
+    event.copy.discord.images ??
+    (kind === "start" ? extractForumImages(event.copy.forum.body) : []);
   return {
     eventId: event.id,
     year,
     kind,
     discord: event.copy.discord[kind],
+    discordImages,
     inGame: event.copy.broadcast[kind],
     forum: kind === "start" ? event.copy.forum : null,
   };

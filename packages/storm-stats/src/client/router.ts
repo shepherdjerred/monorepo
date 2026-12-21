@@ -93,7 +93,7 @@ const TAB_ROUTES = {
   progression: [
     "/progression",
     "advancements",
-    new Set(["advancements", "skills", "shards", "quests"]),
+    new Set(["advancements", "skills", "shards", "quests", "seasonal"]),
   ],
   economy: ["/economy", "market", new Set(["market", "towns", "creative"])],
   minigames: ["/minigames", "rwf", new Set(["rwf", "bots", "arena"])],

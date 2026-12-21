@@ -157,30 +157,30 @@ final class EconomyCommandsTest {
   }
 
   @Test
-  void balanceListsEveryCurrency() throws Exception {
+  void balanceListsCoreCurrenciesAndHidesZeroSeasonalCurrencies() throws Exception {
     var alice = join("Alice");
 
     assertThat(server.dispatchCommand(alice, "bal")).isTrue();
-    assertThat(awaitLine(alice, "Balance:"))
-        .contains("[Wallet]: Balance: 100 crystals, 0 Credits, 0 Festival Tokens");
+    assertThat(awaitLine(alice, "Balance:")).contains("[Wallet]: Balance: 100 crystals, 0 Credits");
 
     assertThat(server.dispatchCommand(alice, "money")).isTrue();
-    assertThat(awaitLine(alice, "Balance:"))
-        .contains("[Wallet]: Balance: 100 crystals, 0 Credits, 0 Festival Tokens");
+    assertThat(awaitLine(alice, "Balance:")).contains("[Wallet]: Balance: 100 crystals, 0 Credits");
   }
 
   @Test
-  void balanceOfAnotherPlayerListsEveryCurrency() throws Exception {
+  void balanceShowsNonZeroSeasonalCurrencies() throws Exception {
     var admin = join("Admin");
     admin.setOp(true);
     var bob = join("Bob");
     server.dispatchCommand(admin, "eco give Bob 3 snd_credits");
     awaitLine(bob, "An admin gave you 3 Credits.");
+    server.dispatchCommand(admin, "eco give Bob 12 vigil_embers");
+    awaitLine(bob, "An admin gave you 12 Vigil Embers.");
 
     assertThat(server.dispatchCommand(admin, "balance bob")).isTrue();
 
     assertThat(awaitLine(admin, "Bob has"))
-        .contains("[Wallet]: Bob has 100 crystals, 3 Credits, 0 Festival Tokens.");
+        .contains("[Wallet]: Bob has 100 crystals, 3 Credits, 12 Vigil Embers.");
   }
 
   @Test
@@ -313,9 +313,10 @@ final class EconomyCommandsTest {
 
     assertThat(server.dispatchCommand(admin, "eco give Bob 10 shards")).isTrue();
     assertThat(awaitLine(admin, "no currency"))
-        .contains(
-            "[Wallet]: There is no currency called shards. Use one of: crystals, snd_credits,"
-                + " festival_tokens.");
+        .anyMatch(line ->
+            line.contains("[Wallet]: There is no currency called shards. Use one of:")
+                && line.contains("crystals")
+                && line.contains("vigil_embers"));
     assertThat(server.dispatchCommand(admin, "baltop shards")).isTrue();
     awaitLine(admin, "There is no currency called shards.");
     assertThat(balance(bob)).isEqualTo(Money.crystals(100));

@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.seasonal.app.SeasonalStatsRead;
 import com.shepherdjerred.thestorm.snd.app.store.SndAnalyticsRead;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
 import java.nio.file.Path;
@@ -164,6 +165,45 @@ final class StatsBackfillCoordinatorTest {
                         1, 2, firstPlayer, "Tower", "Tall", "PLAINS", 64, 128, 4.5, 2, 1))));
     services.provide(CreativeStatsRead.class, creativeStats);
 
+    var unknownSeasonalPlayer = new UUID(0L, 9999L);
+    var namedOfflineSeasonalPlayer = new UUID(0L, 9998L);
+    var seasonalStats = mock(SeasonalStatsRead.class);
+    when(seasonalStats.snapshot())
+        .thenReturn(
+            CompletableFuture.completedFuture(
+                new SeasonalStatsRead.Snapshot(
+                    "America/Los_Angeles",
+                    List.of(
+                        new SeasonalStatsRead.ActiveEvent(
+                            "winterfest",
+                            "Winterfest",
+                            "snowfall",
+                            "snowflakes",
+                            "2026-12-01",
+                            "2026-12-31",
+                            true,
+                            List.of(
+                                new SeasonalStatsRead.ActivitySnapshot(
+                                    "snowball-drive",
+                                    "Snowball Drive",
+                                    "goal",
+                                    4_200L,
+                                    5_000L,
+                                    19,
+                                    List.of(
+                                        new SeasonalStatsRead.Standing(
+                                            firstPlayer, "StaleName", 800L),
+                                        new SeasonalStatsRead.Standing(
+                                            namedOfflineSeasonalPlayer, "Frosty", 400L),
+                                        new SeasonalStatsRead.Standing(
+                                            unknownSeasonalPlayer,
+                                            unknownSeasonalPlayer.toString(),
+                                            250L)))))),
+                    List.of(
+                        new SeasonalStatsRead.UpcomingEvent(
+                            "spring-bloom", "Spring Bloom", "2027-03-20", "2027-04-05")))));
+    services.provide(SeasonalStatsRead.class, seasonalStats);
+
     try (var db = StormDatabase.open(tempDir.resolve("backfill-test.db"))) {
       db.migrate("stats", JooqStatsStore.class.getClassLoader());
       var store = new JooqStatsStore(db);
@@ -261,6 +301,15 @@ final class StatsBackfillCoordinatorTest {
         assertThat(domain.creativePlots()).hasSize(1);
         assertThat(domain.creativePlots().getFirst().ownerName()).isEqualTo("Alice");
         assertThat(domain.rwfMaps()).hasSize(1);
+        var seasonal = Objects.requireNonNull(domain.seasonal());
+        assertThat(seasonal.timeZone()).isEqualTo("America/Los_Angeles");
+        assertThat(seasonal.activeEvents()).hasSize(1);
+        assertThat(seasonal.activeEvents().getFirst().inGracePeriod()).isTrue();
+        var leaders = seasonal.activeEvents().getFirst().activities().getFirst().leaders();
+        assertThat(leaders)
+            .extracting(SeasonalWire.Standing::name)
+            .containsExactly("Alice", "Frosty", "Unknown player");
+        assertThat(seasonal.upcomingEvents()).hasSize(1);
       }
     }
   }

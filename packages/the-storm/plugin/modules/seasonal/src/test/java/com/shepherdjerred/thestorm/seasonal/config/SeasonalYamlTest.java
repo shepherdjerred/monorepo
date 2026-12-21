@@ -26,8 +26,11 @@ final class SeasonalYamlTest {
         - id: stormnight
           title: Stormnight
           theme: halloween
+          currency: lantern_sweets
           firstDay: 10-25
           lastDay: 10-31
+          shopGraceDays: 2
+          commandAlias: ""
           completionHunt: ""
           completionGoal: ""
           completionContribution: 0
@@ -46,7 +49,7 @@ final class SeasonalYamlTest {
               schedule: {type: daily, visitsPerDay: 1}
               spawnRadius: 64
               doors:
-                - {east: 1, up: 0, south: 0, material: OAK_DOOR}
+                - {east: 1, up: 0, south: 0, material: OAK_DOOR, label: "Test Door", hint: "Near Spawn"}
               outcomes:
                 - {kind: TREAT, weight: 1, reward: {type: item, material: BREAD, amount: 1}}
             - type: goal
@@ -202,9 +205,9 @@ final class SeasonalYamlTest {
     assertThat(SeasonalYaml.parse("seasonal.yml", advent).isOk()).isTrue();
     var crowded =
         advent.replace(
-            "- {east: 1, up: 0, south: 0, material: OAK_DOOR}",
-            "- {east: 1, up: 0, south: 0, material: OAK_DOOR}\n"
-                + "          - {east: 2, up: 0, south: 0, material: OAK_DOOR}");
+            "- {east: 1, up: 0, south: 0, material: OAK_DOOR, label: \"Test Door\", hint: \"Near Spawn\"}",
+            "- {east: 1, up: 0, south: 0, material: OAK_DOOR, label: \"Test Door\", hint: \"Near Spawn\"}\n"
+                + "          - {east: 2, up: 0, south: 0, material: OAK_DOOR, label: \"Door Two\", hint: \"East of Spawn\"}");
     assertRejected(crowded);
   }
 

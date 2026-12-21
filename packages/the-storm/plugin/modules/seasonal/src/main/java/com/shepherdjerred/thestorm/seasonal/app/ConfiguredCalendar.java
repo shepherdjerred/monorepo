@@ -36,6 +36,15 @@ public final class ConfiguredCalendar implements SeasonalCalendar {
   }
 
   @Override
+  public boolean isShopOpen(String eventId) {
+    if (!live.live()) {
+      return false;
+    }
+    var day = today();
+    return config.event(eventId).map(event -> event.isShopOpenOn(day)).orElse(false);
+  }
+
+  @Override
   public LocalDate today() {
     return LocalDate.ofInstant(time.instant(), config.zone());
   }

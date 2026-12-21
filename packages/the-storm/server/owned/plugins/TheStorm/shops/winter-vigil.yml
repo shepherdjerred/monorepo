@@ -1,26 +1,91 @@
 id: winter-vigil
 name: Winter Vigil Market
-greeting: Spend Festival Tokens on supplies for the Vigil and keepsakes for your town.
-currency: FESTIVAL_TOKENS
+greeting: Spend Vigil Embers on exclusive Winter Vigil titles, spells, keepsakes, shards, crystals, and rare winter blocks.
+currency: VIGIL_EMBERS
 availability: season:winter_vigil
 entries:
-  - item: lantern
-    quantity: 8
-    buy: 4
+  - item: storm:title:hearthbearer
+    quantity: 1
+    buy: 45
     sell: null
-    dailyLimit: 24
-  - item: soul_lantern
-    quantity: 8
-    buy: 6
+    dailyLimit: 1
+  - item: storm:spellbook:snowglobe
+    quantity: 1
+    buy: 35
     sell: null
-    dailyLimit: 24
-  - item: light_blue_candle
-    quantity: 12
-    buy: 6
+    dailyLimit: 1
+  - item: storm:keepsake:everfrost_bell
+    quantity: 1
+    buy: 25
     sell: null
-    dailyLimit: 36
+    dailyLimit: 1
+  - item: storm:keepsake:vigil_lantern
+    quantity: 1
+    buy: 25
+    sell: null
+    dailyLimit: 1
+  - item: storm:keepsake:everlasting_snowball
+    quantity: 1
+    buy: 18
+    sell: null
+    dailyLimit: 1
+  - item: storm:keepsake:winter_cocoa
+    quantity: 4
+    buy: 8
+    sell: null
+    dailyLimit: 12
   - item: red_shulker_box
     quantity: 1
     buy: 30
     sell: null
     dailyLimit: 1
+  - item: music_disc_wait
+    quantity: 1
+    buy: 20
+    sell: null
+    dailyLimit: 1
+  - item: storm:shard
+    quantity: 1
+    buy: 20
+    sell: null
+    dailyLimit: 3
+  - item: storm:crystals
+    quantity: 50
+    buy: 10
+    sell: null
+    dailyLimit: 150
+  - item: storm:scroll:snowglobe
+    quantity: 3
+    buy: 10
+    sell: null
+    dailyLimit: 9
+  - item: storm:scroll:hearthglow
+    quantity: 3
+    buy: 10
+    sell: null
+    dailyLimit: 9
+  - item: blue_ice
+    quantity: 32
+    buy: 12
+    sell: null
+    dailyLimit: 96
+  - item: packed_ice
+    quantity: 64
+    buy: 8
+    sell: null
+    dailyLimit: 192
+  - item: sea_lantern
+    quantity: 16
+    buy: 10
+    sell: null
+    dailyLimit: 48
+  - item: ochre_froglight
+    quantity: 16
+    buy: 10
+    sell: null
+    dailyLimit: 48
+  - item: powder_snow_bucket
+    quantity: 1
+    buy: 6
+    sell: null
+    dailyLimit: 4

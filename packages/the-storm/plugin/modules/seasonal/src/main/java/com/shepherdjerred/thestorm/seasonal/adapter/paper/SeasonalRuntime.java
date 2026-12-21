@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalCalendar;
@@ -27,7 +28,8 @@ record SeasonalRuntime(
     InstantSource time,
     RandomGenerator random,
     ComponentLogger logger,
-    SealedWorlds sealed) {
+    SealedWorlds sealed,
+    ProductAnalytics analytics) {
 
   /** Only the player's ordinary survival body may contribute or receive inventory rewards. */
   boolean eligible(Player player) {

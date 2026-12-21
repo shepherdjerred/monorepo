@@ -36,6 +36,18 @@ public sealed interface Action {
     }
   }
 
+  /** Pays a named ledger currency (e.g. {@code vigil_embers}) from the server account. */
+  record Currency(String currency, long amount) implements Action {
+    public Currency {
+      if (!currency.matches("[a-z][a-z0-9_]{0,31}")) {
+        throw new IllegalArgumentException("invalid currency key: " + currency);
+      }
+      if (amount < 1) {
+        throw new IllegalArgumentException("pay at least one unit of " + currency);
+      }
+    }
+  }
+
   /** Grants a permission node through LuckPerms. */
   record Grant(String permission) implements Action {}
 

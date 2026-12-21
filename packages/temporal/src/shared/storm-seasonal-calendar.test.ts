@@ -9,6 +9,7 @@ const winterVigil = {
   id: "winter_vigil",
   title: "Winter Vigil",
   theme: "winter",
+  currency: "vigil_embers",
   firstDay: "12-24",
   lastDay: "01-01",
   completionHunt: "",
@@ -51,6 +52,7 @@ describe("annual seasonal announcements", () => {
         eventId: winterVigil.id,
         kind,
         year,
+        discordImages: [],
         forum: kind === "start" ? winterVigil.copy.forum : null,
       }),
     ]);
@@ -131,4 +133,106 @@ describe("annual seasonal announcements", () => {
       ).toThrow();
     },
   );
+
+  it("accepts optional shopGraceDays, commandAlias, and Discord images", () => {
+    const images = [
+      "https://ts-mc.net/media/winter-vigil/snowy-spawn.webp",
+      "https://ts-mc.net/media/winter-vigil/vigil-lantern.webp",
+    ];
+    const enriched = StormSeasonalCalendar.parse({
+      ...content,
+      events: [
+        {
+          ...winterVigil,
+          shopGraceDays: 2,
+          commandAlias: "vigil",
+          copy: {
+            ...winterVigil.copy,
+            discord: {
+              ...winterVigil.copy.discord,
+              images,
+            },
+          },
+        },
+      ],
+    });
+    expect(dueAnnouncements(enriched, "2026-12-24")).toEqual([
+      expect.objectContaining({
+        eventId: "winter_vigil",
+        kind: "start",
+        discordImages: images,
+      }),
+    ]);
+    expect(
+      StormSeasonalCalendar.parse({
+        ...content,
+        events: [{ ...winterVigil, shopGraceDays: 0, commandAlias: "" }],
+      }).events[0]?.commandAlias,
+    ).toBe("");
+  });
+
+  it("extracts BBCode [IMG] URLs from forum body for start Discord embeds when discord.images is omitted", () => {
+    const withForumImages = StormSeasonalCalendar.parse({
+      ...content,
+      events: [
+        {
+          ...winterVigil,
+          copy: {
+            ...winterVigil.copy,
+            forum: {
+              title: "Winter Vigil",
+              body: "Hello [IMG]https://docs.ts-mc.net/media/winter-vigil/a.png[/IMG] and [IMG]https://docs.ts-mc.net/media/winter-vigil/b.png[/IMG]",
+            },
+          },
+        },
+      ],
+    });
+    expect(dueAnnouncements(withForumImages, "2026-12-24")).toEqual([
+      expect.objectContaining({
+        kind: "start",
+        discordImages: [
+          "https://docs.ts-mc.net/media/winter-vigil/a.png",
+          "https://docs.ts-mc.net/media/winter-vigil/b.png",
+        ],
+      }),
+    ]);
+    expect(dueAnnouncements(withForumImages, "2027-01-01")).toEqual([
+      expect.objectContaining({
+        kind: "lastDay",
+        discordImages: [],
+      }),
+    ]);
+  });
+
+  it("rejects more than four Discord images or invalid command aliases", () => {
+    expect(() =>
+      StormSeasonalCalendar.parse({
+        ...content,
+        events: [
+          {
+            ...winterVigil,
+            copy: {
+              ...winterVigil.copy,
+              discord: {
+                ...winterVigil.copy.discord,
+                images: [
+                  "https://ts-mc.net/1.png",
+                  "https://ts-mc.net/2.png",
+                  "https://ts-mc.net/3.png",
+                  "https://ts-mc.net/4.png",
+                  "https://ts-mc.net/5.png",
+                ],
+              },
+            },
+          },
+        ],
+      }),
+    ).toThrow();
+    expect(() =>
+      StormSeasonalCalendar.parse({
+        ...content,
+        events: [{ ...winterVigil, commandAlias: "Winter-Vigil" }],
+      }),
+    ).toThrow();
+  });
 });

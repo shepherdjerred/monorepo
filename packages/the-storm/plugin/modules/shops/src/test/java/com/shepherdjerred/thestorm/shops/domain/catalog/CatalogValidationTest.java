@@ -257,7 +257,7 @@ final class CatalogValidationTest {
                 "vigil",
                 "Vigil Market",
                 "Warm yourself.",
-                ShopCurrency.FESTIVAL_TOKENS,
+                ShopCurrency.VIGIL_EMBERS,
                 "season:winter_vigil",
                 List.of(entry("iron_ingot", 1, null, 13L))));
 
@@ -273,7 +273,7 @@ final class CatalogValidationTest {
             "vigil",
             "Vigil",
             "Hi",
-            ShopCurrency.FESTIVAL_TOKENS,
+            ShopCurrency.VIGIL_EMBERS,
             "season:winter_vigil",
             List.of(entry("bread", 1, 1L, null)));
     assertThat(seasonal.season()).contains("winter_vigil");
@@ -296,7 +296,7 @@ final class CatalogValidationTest {
         id: vigil
         name: Vigil
         greeting: Hi
-        currency: FESTIVAL_TOKENS
+        currency: VIGIL_EMBERS
         availability: season:winter_vigil
         entries:
           - item: bread
@@ -306,14 +306,14 @@ final class CatalogValidationTest {
             dailyLimit: null
         """;
     var parsed = StrictYaml.parse("vigil.yml", yaml, Catalog.class).fold(c -> c, this::fail);
-    assertThat(parsed.currency()).isEqualTo(ShopCurrency.FESTIVAL_TOKENS);
+    assertThat(parsed.currency()).isEqualTo(ShopCurrency.VIGIL_EMBERS);
     assertThat(parsed.season()).contains("winter_vigil");
     for (var broken :
         List.of(
-            yaml.replace("currency: FESTIVAL_TOKENS\n", ""),
+            yaml.replace("currency: VIGIL_EMBERS\n", ""),
             yaml.replace("availability: season:winter_vigil\n", ""),
-            yaml.replace("FESTIVAL_TOKENS", "SND_CREDITS"),
-            yaml.replace("FESTIVAL_TOKENS", "festival_tokens"))) {
+            yaml.replace("VIGIL_EMBERS", "SND_CREDITS"),
+            yaml.replace("VIGIL_EMBERS", "vigil_embers"))) {
       assertThat(StrictYaml.parse("vigil.yml", broken, Catalog.class).isOk()).isFalse();
     }
   }

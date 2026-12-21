@@ -1,13 +1,11 @@
 package com.shepherdjerred.thestorm.stats.app;
 
+import com.shepherdjerred.thestorm.stats.app.SeasonalWire.Snapshot;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Canonical wire DTOs matching {@code packages/storm-stats/contracts/ingest-v1.json}. Every record
- * component name matches its JSON field name 1-to-1.
- */
+/** Canonical wire DTOs matching {@code packages/storm-stats/contracts/ingest-v1.json}. */
 public final class StatsWire {
 
   public static final int SCHEMA_VERSION = 3;
@@ -767,7 +765,8 @@ public final class StatsWire {
       List<CreativePlotSnapshot> creativePlots,
       List<StargateNetworkSnapshot> stargateNetworks,
       List<RwfBotSnapshot> rwfBots,
-      List<RwfMapSnapshot> rwfMaps) {
+      List<RwfMapSnapshot> rwfMaps,
+      @Nullable Snapshot seasonal) {
     public DomainSnapshots {
       creativePlots = List.copyOf(creativePlots);
       stargateNetworks = List.copyOf(stargateNetworks);

@@ -248,6 +248,37 @@
   color: var(--text-muted);
 }
 
+.seasonal-event-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.seasonal-activity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 12px;
+}
+
+.seasonal-activity-card {
+  gap: 10px;
+}
+
+.seasonal-activity-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.seasonal-goal-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 @media (pointer: coarse) {
   .window-switcher-btn,
   .domain-filter-pill {

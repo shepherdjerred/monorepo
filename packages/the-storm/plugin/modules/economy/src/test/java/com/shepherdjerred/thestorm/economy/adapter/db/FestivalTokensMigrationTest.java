@@ -167,24 +167,28 @@ final class FestivalTokensMigrationTest {
   void tokensMoveThroughTheMigratedLedgerAndUnknownCurrenciesStillFail() throws Exception {
     seedVersionFour();
     migrateThroughFestivalTokens();
+    sql(
+        "INSERT INTO economy_account (kind, id, currency, balance)"
+            + " VALUES ('player', ?, 'festival_tokens', 12)",
+        ALICE);
+    sql(
+        "INSERT INTO economy_ledger (from_kind, from_id, to_kind, to_id, currency, amount,"
+            + " reason, at, idempotency_key) VALUES"
+            + " ('server', 'server', 'player', ?, 'festival_tokens', 12, 'event', 5, NULL)",
+        ALICE);
+    database.migrate("economy", FestivalTokensMigrationTest.class.getClassLoader());
     var store = new JooqLedgerStore(database, InstantSource.fixed(NOW), TransferRules.standard());
     var alice = new AccountId.Player(UUID.fromString(ALICE));
 
     var paid =
-        await(store.transfer(new AccountId.Server(), alice, Money.festivalTokens(12), "event"));
+        await(store.transfer(new AccountId.Server(), alice, Money.vigilEmbers(8), "winter_vigil"));
 
     var receipt = ((Result.Ok<Receipt, EconomyError>) paid).value();
-    assertThat(receipt.transactionId()).isEqualTo(5);
-    assertThat(await(store.balance(alice, CurrencyId.FESTIVAL_TOKENS)))
-        .isEqualTo(Money.festivalTokens(12));
+    assertThat(receipt.transactionId()).isEqualTo(6);
+    assertThat(await(store.balance(alice, CurrencyId.VIGIL_EMBERS)))
+        .isEqualTo(Money.vigilEmbers(20));
     assertThat(await(store.balance(alice, CurrencyId.CRYSTALS))).isEqualTo(Money.crystals(500));
-    assertThat(
-            ((Number)
-                    rows("SELECT balance FROM economy_account WHERE currency = 'rwf_credits'")
-                        .getFirst()
-                        .getFirst())
-                .longValue())
-        .isEqualTo(30L);
+    assertThat(await(store.balance(alice, CurrencyId.SND_CREDITS))).isEqualTo(Money.sndCredits(30));
     assertThat(await(store.receiptFor(new UUID(9, 1))).orElseThrow().amount())
         .isEqualTo(Money.crystals(500));
     assertThatThrownBy(() ->

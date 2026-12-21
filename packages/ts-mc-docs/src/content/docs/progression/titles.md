@@ -19,7 +19,7 @@ Titles unlock automatically when you reach milestones across server progression 
 - **Adventures and community**: Explore the worlds, travel by Stargate, trade with players, use mechanisms, and build a town.
 - **Magic and survival**: Broaden your skills and spells, upgrade equipment, and fight levelled monsters.
 - **Search and Destroy**: Play matches and complete objectives in [Search and Destroy](/search-and-destroy/).
-- **Seasonal events**: Complete an event's major objective for a commemorative title for that event and year. See [seasonal events](/adventures/seasonal-events/).
+- **Seasonal events**: Unlock seasonal shop and quest titles (such as **Hearthbearer** and **Solstice Watch**) alongside commemorative hunt titles (such as **Vigil Keeper** and **Winter Vigil 2026**) for completing an event's major objective. See [seasonal events](/adventures/seasonal-events/).
 - **Staff**: Storm staff hold the **Staff** title while they are on the team. It goes back to Newcomer in chat if they step down.
 - **OG**: Players who played on The Storm before 2026 hold the **OG** title, and can reword it (see [The OG title](#the-og-title)).
 

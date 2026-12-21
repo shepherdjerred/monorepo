@@ -63,6 +63,19 @@ public interface SeasonalStore {
   /** The collectibles the player found in a hunt. */
   CompletableFuture<Set<String>> finds(UUID player, ActivityRef ref);
 
+  /** The door indices a player already visited in {@code period}. */
+  CompletableFuture<Set<Integer>> visitedDoors(UUID player, ActivityRef ref, String period);
+
+  /** Whether unspent currency for {@code eventId}/{@code year} has already been swept. */
+  CompletableFuture<Boolean> isCurrencyExpired(String eventId, int year);
+
+  /** Marks unspent currency for an event occurrence as swept. */
+  CompletableFuture<Void> recordCurrencyExpired(CurrencyExpiration expiration);
+
+  /** Aggregate totals and top standings for an activity, for {@code stats} export. */
+  CompletableFuture<ActivitySummary> activitySummary(
+      ActivityRef ref, Activity activity, int leaderLimit);
+
   /** The best players by finds (hunts) or tally (goals and contests). */
   CompletableFuture<List<Leader>> leaders(ActivityRef ref, Board board, int limit);
 
@@ -170,4 +183,15 @@ public interface SeasonalStore {
 
   /** One leaderboard row. */
   record Leader(UUID player, long value) {}
+
+  /** Aggregate stats for one seasonal activity. */
+  record ActivitySummary(long total, int participants, List<Leader> leaders) {
+    public ActivitySummary {
+      leaders = List.copyOf(leaders);
+    }
+  }
+
+  /** Audit record for one post-event currency expiration sweep. */
+  record CurrencyExpiration(
+      String eventId, int year, int playersSwept, long totalExpired, Instant at) {}
 }

@@ -11,12 +11,9 @@ import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
-import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.EconomyError;
 import com.shepherdjerred.thestorm.economy.app.KeyedTransfer;
 import com.shepherdjerred.thestorm.economy.app.Money;
-import com.shepherdjerred.thestorm.economy.app.Receipt;
-import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
 import com.shepherdjerred.thestorm.seasonal.adapter.db.JooqSeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.app.ConfiguredCalendar;
@@ -93,7 +90,7 @@ final class SurvivalRewardsTest {
 
   @Test
   void failedPaymentRetriesTheSameKeyBeforeGivingMixedItems() {
-    var wallet = new Payments();
+    var wallet = new SeasonalTestPayments(NOW);
     var runtime = runtime(new Metric.BlocksPlaced(Set.of("LANTERN")));
     var deliveries = deliveries(runtime, wallet);
     var player = server.addPlayer();
@@ -121,7 +118,7 @@ final class SurvivalRewardsTest {
 
   @Test
   void aRefusedPaymentLeavesTheMixedClaimPendingWithoutItems() {
-    var wallet = new Payments();
+    var wallet = new SeasonalTestPayments(NOW);
     var runtime = runtime(new Metric.BlocksPlaced(Set.of("LANTERN")));
     var deliveries = deliveries(runtime, wallet);
     var player = server.addPlayer();
@@ -137,15 +134,15 @@ final class SurvivalRewardsTest {
 
   @Test
   void tokensAndTitlesSettleAfterCrystalsAndBeforeItems() {
-    var wallet = new Payments();
+    var wallet = new SeasonalTestPayments(NOW);
     var titles = new Titles();
     var runtime = runtime(new Metric.BlocksPlaced(Set.of("LANTERN")));
-    var deliveries =
-        new Deliveries(
-            runtime,
-            new RewardGiver(
-                new RewardGiver.Ports(
-                    Optional.of(wallet), Optional.empty(), Optional.empty(), Optional.of(titles))));
+    var giver =
+        new RewardGiver(
+            new RewardGiver.Ports(
+                Optional.of(wallet), Optional.empty(), Optional.empty(), Optional.of(titles)));
+    giver.validate(runtime.config());
+    var deliveries = new Deliveries(runtime, giver);
     var player = server.addPlayer();
     record(
         runtime,
@@ -163,12 +160,12 @@ final class SurvivalRewardsTest {
         .isEqualTo(Money.crystals(5));
     var first = wallet.result;
     wallet.result = new CompletableFuture<>();
-    first.complete(Payments.receipt(wallet.requests.getFirst()));
+    first.complete(wallet.receipt(wallet.requests.getFirst()));
     assertThat(wallet.requests)
         .extracting(KeyedTransfer::amount)
-        .containsExactly(Money.crystals(5), Money.festivalTokens(7));
+        .containsExactly(Money.crystals(5), Money.vigilEmbers(7));
     assertThat(titles.requests).isEmpty();
-    wallet.result.complete(Payments.receipt(wallet.requests.getLast()));
+    wallet.result.complete(wallet.receipt(wallet.requests.getLast()));
     assertThat(titles.requests)
         .containsExactly(
             new Titles.Grant(player.getUniqueId(), "vigil_keeper", "seasonal winter_vigil 2026"));
@@ -180,7 +177,7 @@ final class SurvivalRewardsTest {
 
   @Test
   void rejoiningBeforePaymentCompletesDeliversToTheCurrentSurvivalBody() {
-    var wallet = new Payments();
+    var wallet = new SeasonalTestPayments(NOW);
     var runtime = runtime(new Metric.BlocksPlaced(Set.of("LANTERN")));
     var deliveries = deliveries(runtime, wallet);
     var player = server.addPlayer();
@@ -204,7 +201,7 @@ final class SurvivalRewardsTest {
   @Test
   void deferredClaimsWaitForSurvivalAndAreRetriedAfterInventoryRestoration() {
     var runtime = runtime(new Metric.BlocksPlaced(Set.of("LANTERN")));
-    var deliveries = deliveries(runtime, new Payments());
+    var deliveries = deliveries(runtime, new SeasonalTestPayments(NOW));
     var player = server.addPlayer();
     recordItems(runtime, player);
     var creative = server.addSimpleWorld("creative");
@@ -230,7 +227,7 @@ final class SurvivalRewardsTest {
 
   @Test
   void aModeChangeDuringPaymentDefersItemsAndKeepsTheTransferKey() {
-    var wallet = new Payments();
+    var wallet = new SeasonalTestPayments(NOW);
     var runtime = runtime(new Metric.BlocksPlaced(Set.of("LANTERN")));
     var deliveries = deliveries(runtime, wallet);
     var player = server.addPlayer();
@@ -254,7 +251,7 @@ final class SurvivalRewardsTest {
   @Test
   void placementsAndDeliveriesOnlyCountInUnsealedSurvival() {
     var runtime = runtime(new Metric.BlocksPlaced(Set.of("LANTERN")));
-    var deliveries = deliveries(runtime, new Payments());
+    var deliveries = deliveries(runtime, new SeasonalTestPayments(NOW));
     var bossBars = new BossBarTracker(_ -> true);
     var contributions =
         new Contributions(runtime, new GoalBars(runtime, bossBars), deliveries, Optional.empty());
@@ -313,7 +310,19 @@ final class SurvivalRewardsTest {
             List.of(new Prize(1, 1, List.of(new Reward.Item("BREAD", 2)))));
     var event =
         new SeasonEvent(
-            "winter_vigil", "Vigil", "winter", "12-24", "01-01", COPY, "", "", 0, List.of(contest));
+            "winter_vigil",
+            "Vigil",
+            "winter",
+            "vigil_embers",
+            "12-24",
+            "01-01",
+            2,
+            "vigil",
+            COPY,
+            "",
+            "",
+            0,
+            List.of(contest));
     var config = new SeasonalConfig("world", "America/Los_Angeles", List.of(event));
     var time = InstantSource.fixed(NOW);
     var logger = ComponentLogger.logger("seasonal-test");
@@ -329,7 +338,8 @@ final class SurvivalRewardsTest {
         time,
         RandomGenerator.getDefault(),
         logger,
-        sealed);
+        sealed,
+        ProductAnalytics.disabled());
   }
 
   @Test
@@ -356,7 +366,7 @@ final class SurvivalRewardsTest {
         new Contributions(
             runtime,
             new GoalBars(runtime, context.hud().bossBars()),
-            deliveries(runtime, new Payments()),
+            deliveries(runtime, new SeasonalTestPayments(NOW)),
             Optional.empty());
     var eligible = new UUID(3, 1);
     var ineligible = new UUID(3, 2);
@@ -370,7 +380,7 @@ final class SurvivalRewardsTest {
     assertThat(store.progress(ineligible, ref(runtime)).join().tally()).isZero();
   }
 
-  private Deliveries deliveries(SeasonalRuntime runtime, Payments wallet) {
+  private Deliveries deliveries(SeasonalRuntime runtime, SeasonalTestPayments wallet) {
     return new Deliveries(
         runtime,
         new RewardGiver(
@@ -478,47 +488,6 @@ final class SurvivalRewardsTest {
     @Override
     public boolean grantable(String title) {
       return title.equals("vigil_keeper");
-    }
-  }
-
-  private static final class Payments implements Wallets {
-    private final List<KeyedTransfer> requests = new ArrayList<>();
-    private CompletableFuture<Result<Receipt, EconomyError>> result = new CompletableFuture<>();
-
-    void succeed() {
-      result.complete(receipt(requests.getFirst()));
-    }
-
-    private static Result<Receipt, EconomyError> receipt(KeyedTransfer request) {
-      return Result.ok(
-          new Receipt(1, request.from(), request.to(), request.amount(), request.reason(), NOW));
-    }
-
-    @Override
-    public CompletableFuture<Result<Receipt, EconomyError>> transferOnce(KeyedTransfer transfer) {
-      requests.add(transfer);
-      return result;
-    }
-
-    @Override
-    public CompletableFuture<Money> balance(AccountId account, CurrencyId currency) {
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public CompletableFuture<Result<Receipt, EconomyError>> transfer(
-        AccountId from, AccountId to, Money amount, String reason) {
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public CompletableFuture<Optional<Receipt>> receiptFor(UUID key) {
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public CompletableFuture<List<Wallets.Standing>> top(CurrencyId currency, int limit) {
-      throw new UnsupportedOperationException();
     }
   }
 }

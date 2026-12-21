@@ -4,6 +4,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
 import com.mojang.brigadier.Command;
+import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
@@ -42,26 +43,35 @@ final class SeasonalCommands {
   private static final int UPCOMING = 3;
   private static final int LEADERS = 10;
 
+  record Hooks(
+      Runnable refresh, Supplier<String> reconcileFountain, Supplier<String> reconcileWorld) {}
+
   private final SeasonalRuntime runtime;
   private final Contributions contributions;
-  private final Runnable refresh;
-  private final Supplier<String> reconcileFountain;
+  private final Hooks hooks;
+
+  SeasonalCommands(SeasonalRuntime runtime, Contributions contributions, Hooks hooks) {
+    this.runtime = runtime;
+    this.contributions = contributions;
+    this.hooks = hooks;
+  }
 
   SeasonalCommands(
       SeasonalRuntime runtime,
       Contributions contributions,
       Runnable refresh,
       Supplier<String> reconcileFountain) {
-    this.runtime = runtime;
-    this.contributions = contributions;
-    this.refresh = refresh;
-    this.reconcileFountain = reconcileFountain;
+    this(
+        runtime,
+        contributions,
+        new Hooks(refresh, reconcileFountain, () -> "SEASONAL_WORLD UNCHANGED"));
   }
 
   void register(CommandRegistrar commands) {
     commands.register(
         Commands.literal("seasonal")
             .executes(ctx -> overview(ctx.getSource().getSender()))
+            .then(Commands.literal("doors").executes(ctx -> doors(ctx.getSource().getSender())))
             .then(
                 Commands.literal("top")
                     .then(
@@ -81,7 +91,14 @@ final class SeasonalCommands {
                 Commands.literal("reconcile-fountain")
                     .requires(source -> console(source.getSender()))
                     .executes(ctx -> {
-                      ctx.getSource().getSender().sendMessage(reconcileFountain.get());
+                      ctx.getSource().getSender().sendMessage(hooks.reconcileFountain().get());
+                      return Command.SINGLE_SUCCESS;
+                    }))
+            .then(
+                Commands.literal("reconcile-world")
+                    .requires(source -> console(source.getSender()))
+                    .executes(ctx -> {
+                      ctx.getSource().getSender().sendMessage(hooks.reconcileWorld().get());
                       return Command.SINGLE_SUCCESS;
                     }))
             .then(
@@ -122,8 +139,24 @@ final class SeasonalCommands {
       return Command.SINGLE_SUCCESS;
     }
     var running = runtime.running();
+    if (sender instanceof Player player) {
+      runtime
+          .analytics()
+          .interaction(player.getUniqueId(), ProductAnalytics.Action.SEASONAL_OVERVIEW_OPENED);
+    }
     if (running.isEmpty()) {
-      SeasonalText.info(sender, LABEL, SeasonalCopy.commandNoneRunning());
+      var grace = runtime.config().inGracePeriodOn(runtime.today());
+      if (grace.isEmpty()) {
+        SeasonalText.info(sender, LABEL, SeasonalCopy.commandNoneRunning());
+      } else {
+        for (var ended : grace) {
+          var lastShopDay = ended.occurrence().last().plusDays(ended.event().shopGraceDays());
+          SeasonalText.info(
+              sender,
+              ended.event().title(),
+              SeasonalCopy.graceShopOpen(ended.event().title(), SeasonalText.day(lastShopDay)));
+        }
+      }
       upcoming(sender);
       return Command.SINGLE_SUCCESS;
     }
@@ -253,10 +286,57 @@ final class SeasonalCommands {
     };
   }
 
+  int doors(CommandSender sender) {
+    if (!runtime.live().live()) {
+      SeasonalText.info(sender, LABEL, SeasonalCopy.commandPaused());
+      return Command.SINGLE_SUCCESS;
+    }
+    var activeDoors = runtime.active(Activity.Doors.class);
+    if (activeDoors.isEmpty()) {
+      SeasonalText.info(sender, LABEL, SeasonalCopy.doorNoneActive());
+      return Command.SINGLE_SUCCESS;
+    }
+    var today = runtime.today();
+    if (!(sender instanceof Player player)) {
+      for (var active : activeDoors) {
+        SeasonalDoorsView.show(sender, active, Set.of(), today);
+      }
+      return Command.SINGLE_SUCCESS;
+    }
+    runtime
+        .analytics()
+        .interaction(player.getUniqueId(), ProductAnalytics.Action.SEASONAL_DOORS_OPENED);
+    for (var active : activeDoors) {
+      var period = DoorRules.period(active.activity().schedule(), today);
+      var _ =
+          runtime
+              .store()
+              .visitedDoors(player.getUniqueId(), active.ref(), period)
+              .whenCompleteAsync(
+                  (visited, failure) -> {
+                    if (failure != null) {
+                      runtime.logger().error("Seasonal door progress could not be loaded", failure);
+                      SeasonalText.error(sender, LABEL, SeasonalCopy.commandUnavailable());
+                      return;
+                    }
+                    if (player.isOnline()) {
+                      SeasonalDoorsView.show(player, active, visited, today);
+                    }
+                  },
+                  runtime.scheduler().mainThread());
+    }
+    return Command.SINGLE_SUCCESS;
+  }
+
   int top(CommandSender sender, String activityId) {
     if (!runtime.live().live()) {
       SeasonalText.info(sender, LABEL, SeasonalCopy.commandPaused());
       return Command.SINGLE_SUCCESS;
+    }
+    if (sender instanceof Player player) {
+      runtime
+          .analytics()
+          .interaction(player.getUniqueId(), ProductAnalytics.Action.SEASONAL_TOP_OPENED);
     }
     var found =
         runtime.running().stream()
@@ -379,7 +459,7 @@ final class SeasonalCommands {
       }
       return Command.SINGLE_SUCCESS;
     }
-    refresh.run();
+    hooks.refresh().run();
     var title = event.map(SeasonEvent::title).orElseThrow();
     runtime
         .plugin()

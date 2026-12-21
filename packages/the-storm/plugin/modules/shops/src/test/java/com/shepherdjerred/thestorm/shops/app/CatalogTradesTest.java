@@ -47,7 +47,7 @@ final class CatalogTradesTest {
           "vigil-market",
           "Vigil Market",
           "Warm yourself.",
-          ShopCurrency.FESTIVAL_TOKENS,
+          ShopCurrency.VIGIL_EMBERS,
           "season:winter_vigil",
           List.of(COAL));
 
@@ -154,9 +154,9 @@ final class CatalogTradesTest {
     running.add("winter_vigil");
     assertThat(trades.open(VIGIL)).isTrue();
     assertThat(trades.trade(order).get()).isInstanceOf(TradeOutcome.Completed.class);
-    assertThat(wallets.receipts().getFirst().amount()).isEqualTo(Money.festivalTokens(48));
+    assertThat(wallets.receipts().getFirst().amount()).isEqualTo(Money.vigilEmbers(48));
     assertThat(store.trades.getLast().trade().site())
-        .isEqualTo(new TradeSite.Catalog("vigil-market", ShopCurrency.FESTIVAL_TOKENS));
+        .isEqualTo(new TradeSite.Catalog("vigil-market", ShopCurrency.VIGIL_EMBERS));
   }
 
   @Test

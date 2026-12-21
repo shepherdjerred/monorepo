@@ -24,6 +24,7 @@ final class WorldActionCodec {
       case Action.Give _ -> "give";
       case Action.Take _ -> "take";
       case Action.Crystals _ -> "crystals";
+      case Action.Currency _ -> "currency";
       case Action.Grant _ -> "grant";
       case Action.Title _ -> "title";
       case Action.Spell _ -> "spell";
@@ -50,6 +51,7 @@ final class WorldActionCodec {
       case "give" -> JSON.readValue(payload, Action.Give.class);
       case "take" -> JSON.readValue(payload, Action.Take.class);
       case "crystals" -> JSON.readValue(payload, Action.Crystals.class);
+      case "currency" -> JSON.readValue(payload, Action.Currency.class);
       case "grant" -> JSON.readValue(payload, Action.Grant.class);
       case "title" -> JSON.readValue(payload, Action.Title.class);
       case "spell" -> JSON.readValue(payload, Action.Spell.class);

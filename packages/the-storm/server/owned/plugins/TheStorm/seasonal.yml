@@ -33,13 +33,16 @@ events:
     completionContribution: 0
     title: Heartstorm
     theme: valentines
+    currency: heart_charms
     firstDay: 02-10
     lastDay: 02-16
+    shopGraceDays: 2
+    commandAlias: ""
     copy:
       tagline: "<light_purple>Take a gift across town and keep an eye out for hidden hearts.</light_purple>"
       motd: "<light_purple>Heartstorm</light_purple> <gray>Hidden hearts and gift deliveries through Feb 16.</gray>"
       tab: "<light_purple>Heartstorm</light_purple> <gray>Find the hearts around Spawn</gray>"
-      joinBanner: "<light_purple>Heartstorm</light_purple> <gray>Find ten hearts around Spawn, carry gifts for Nat, and spend Festival Tokens at <white>/shop heartstorm</white>.</gray>"
+      joinBanner: "<light_purple>Heartstorm</light_purple> <gray>Find ten hearts around Spawn, carry gifts for Nat, and spend Heart Charms at <white>/shop heartstorm</white>.</gray>"
       broadcast:
         reminder: "<light_purple>Heartstorm</light_purple> <gray>starts in three days. Start gathering flowers for the gift route.</gray>"
         start: "<light_purple>Heartstorm is here!</light_purple> <gray>Nat has deliveries to send and ten hearts are hidden around Spawn. <white>/seasonal</white></gray>"
@@ -51,7 +54,7 @@ events:
       forum:
         title: Heartstorm in Spawn
         body: |
-          Heartstorm runs February 10–16. Find the ten hearts around Spawn to earn Festival Tokens and the [B]Heartfinder[/B] title.
+          Heartstorm runs February 10–16. Find the ten hearts around Spawn to earn Heart Charms and the [B]Heartfinder[/B] title.
 
           Talk to Nat at the tavern to help carry gifts. Use [ICODE]/shop heartstorm[/ICODE] for flowers, candles, and decorations.
     activities:
@@ -94,8 +97,11 @@ events:
     completionContribution: 0
     title: Green Gale
     theme: spring
+    currency: lucky_clovers
     firstDay: 03-14
     lastDay: 03-20
+    shopGraceDays: 0
+    commandAlias: ""
     copy:
       tagline: "<green>A spring gale scattered clovers from the town paths to the night mobs.</green>"
       motd: "<green>Green Gale</green> <gray>Clovers to find through Mar 20.</gray>"
@@ -158,8 +164,11 @@ events:
     completionContribution: 0
     title: Thaw Festival
     theme: easter
+    currency: thaw_blossoms
     firstDay: 04-04
     lastDay: 04-10
+    shopGraceDays: 2
+    commandAlias: ""
     copy:
       tagline: "<yellow>Mera needs a hand with her chicks, and the eggs have gone missing.</yellow>"
       motd: "<yellow>Thaw Festival</yellow> <gray>Hunt for eggs through Apr 10.</gray>"
@@ -171,14 +180,14 @@ events:
         lastDay: "<yellow>Thaw Festival ends tonight.</yellow> <gray>Find the last eggs and finish your deliveries for Mera.</gray>"
       discord:
         reminder: "Thaw Festival starts in three days. Search Spawn for hidden eggs and help Mera feed her chicks."
-        start: "**Thaw Festival is open.** Find twelve eggs, visit Mera south of Spawn, and spend Festival Tokens in the Thaw Market through April 10."
+        start: "**Thaw Festival is open.** Find twelve eggs, visit Mera south of Spawn, and spend Thaw Blossoms in the Thaw Market through April 10."
         lastDay: "Thaw Festival ends today. Find your remaining eggs and spend any tokens you set aside for the Thaw Market."
       forum:
         title: The Thaw Festival egg hunt
         body: |
           Thaw Festival runs April 4–10. Find twelve hidden eggs around Spawn. The full set earns the [B]Eggsleuth[/B] title.
 
-          Mera has a chick-keeping quest south of Spawn. The Thaw Market at [ICODE]/shop thaw-festival[/ICODE] sells supplies and spring decorations for Festival Tokens.
+          Mera has a chick-keeping quest south of Spawn. The Thaw Market at [ICODE]/shop thaw-festival[/ICODE] sells supplies and spring decorations for Thaw Blossoms.
     activities:
       - type: hunt
         id: thaw_eggs
@@ -224,8 +233,11 @@ events:
     completionContribution: 0
     title: Bloomstorm
     theme: spring
+    currency: bloom_petals
     firstDay: 05-15
     lastDay: 05-21
+    shopGraceDays: 0
+    commandAlias: ""
     copy:
       tagline: "<green>Plant five thousand flowers and saplings together.</green>"
       motd: "<green>Bloomstorm</green> <gray>Plant a garden with us through May 21.</gray>"
@@ -298,8 +310,11 @@ events:
     completionContribution: 0
     title: Solstice
     theme: midsummer
+    currency: sun_motes
     firstDay: 06-18
     lastDay: 06-24
+    shopGraceDays: 0
+    commandAlias: ""
     copy:
       tagline: "<gold>Make the most of the long days with extra skill XP and three sunrise doors.</gold>"
       motd: "<gold>Solstice</gold> <gray>25% extra skill XP through Jun 24.</gray>"
@@ -318,7 +333,7 @@ events:
         body: |
           Solstice runs June 18–24. Earn 25% extra skill XP and check the three sunrise doors around Spawn for one gift per door each day.
 
-          The doors are east, north, and southwest of Spawn. Gifts include Festival Tokens and supplies. Bring six sunflowers to Martha at the windmill to earn [B]Sunward[/B].
+          The doors are east, north, and southwest of Spawn. Gifts include Sun Motes and supplies. Bring six sunflowers to Martha at the windmill to earn [B]Sunward[/B].
     activities:
       - type: xpBoost
         id: long_day_training
@@ -331,9 +346,30 @@ events:
         schedule: { type: daily, visitsPerDay: 3 }
         spawnRadius: 128
         doors:
-          - { east: 18, up: -2, south: 7, material: SPRUCE_DOOR }
-          - { east: -7, up: 2, south: -52, material: OAK_DOOR }
-          - { east: -49, up: 5, south: 24, material: SPRUCE_DOOR }
+          - {
+              east: 18,
+              up: -2,
+              south: 7,
+              material: SPRUCE_DOOR,
+              label: "East Market Square",
+              hint: "East of the Spawn Fountain, beside Pip and Justy's stalls.",
+            }
+          - {
+              east: -7,
+              up: 2,
+              south: -52,
+              material: OAK_DOOR,
+              label: "North Road Gatehouse",
+              hint: "Follow the north road past the square to Mason's shelter and the North Watch.",
+            }
+          - {
+              east: -49,
+              up: 5,
+              south: 24,
+              material: SPRUCE_DOOR,
+              label: "The Smithy",
+              hint: "Southwest of the plaza at Thomas the Blacksmith's forge door.",
+            }
         outcomes:
           - { kind: TREAT, weight: 45, reward: { type: tokens, amount: 3 } }
           - {
@@ -356,8 +392,11 @@ events:
     completionContribution: 0
     title: Skyfire
     theme: midsummer
+    currency: skyfire_sparks
     firstDay: 07-01
     lastDay: 07-07
+    shopGraceDays: 2
+    commandAlias: ""
     copy:
       tagline: "<red>Craft two thousand firework rockets together and compete on the rocket leaderboard.</red>"
       motd: "<red>Skyfire</red> <gray>Craft firework rockets through Jul 7.</gray>"
@@ -376,7 +415,7 @@ events:
         body: |
           Skyfire runs July 1–7. Every firework rocket you craft counts toward the server's target of 2,000 and your personal contest score. Craft at least 30 rockets yourself to qualify for community rewards.
 
-          Use [ICODE]/seasonal top rocket_contest[/ICODE] to see the standings. The top five earn tokens and first place earns [B]Skyfire Champion[/B]. The Skyfire shop sells supplies for Festival Tokens.
+          Use [ICODE]/seasonal top rocket_contest[/ICODE] to see the standings. The top five earn Skyfire Sparks and first place earns [B]Skyfire Champion[/B]. The Skyfire shop sells supplies for Skyfire Sparks.
     activities:
       - type: goal
         id: skyfire_show
@@ -416,8 +455,11 @@ events:
     completionContribution: 0
     title: Deepwater Derby
     theme: summer
+    currency: tide_pearls
     firstDay: 08-14
     lastDay: 08-20
+    shopGraceDays: 0
+    commandAlias: ""
     copy:
       tagline: "<aqua>Reel in fish for the derby or search Spawn for lost treasure.</aqua>"
       motd: "<aqua>Deepwater Derby</aqua> <gray>Fishing and treasure through Aug 20.</gray>"
@@ -434,7 +476,7 @@ events:
       forum:
         title: Cast a line for the Deepwater Derby
         body: |
-          Deepwater Derby runs August 14–20. Cod, salmon, tropical fish, and pufferfish all count toward your contest score. The top five win Festival Tokens and first place earns [B]Deepwater Champion[/B].
+          Deepwater Derby runs August 14–20. Cod, salmon, tropical fish, and pufferfish all count toward your contest score. The top five win Tide Pearls and first place earns [B]Deepwater Champion[/B].
 
           Ten pieces of shipwreck treasure are also hidden around Spawn. Check your progress with [ICODE]/seasonal[/ICODE].
     activities:
@@ -484,8 +526,11 @@ events:
     completionContribution: 0
     title: Harvest Moon
     theme: harvest
+    currency: harvest_sheaves
     firstDay: 09-20
     lastDay: 09-26
+    shopGraceDays: 2
+    commandAlias: ""
     copy:
       tagline: "<gold>Bring in the crops and help the server harvest twenty thousand together.</gold>"
       motd: "<gold>Harvest Moon</gold> <gray>Harvest ripe crops through Sep 26.</gray>"
@@ -530,8 +575,11 @@ events:
     completionContribution: 0
     title: Hearthfeast
     theme: thanksgiving
+    currency: hearth_crumbs
     firstDay: 11-20
     lastDay: 11-26
+    shopGraceDays: 0
+    commandAlias: ""
     copy:
       tagline: "<gold>Bake for Bobert and help fill the community table.</gold>"
       motd: "<gold>Hearthfeast</gold> <gray>Fill the community table through Nov 26.</gray>"
@@ -574,13 +622,16 @@ events:
     completionContribution: 0
     title: Stormnight
     theme: halloween
+    currency: lantern_sweets
     firstDay: 10-25
     lastDay: 10-31
+    shopGraceDays: 2
+    commandAlias: ""
     copy:
       tagline: "<gold>The lanterns are lit and the doors are knocking back.</gold> <gray>Trick-or-treat around spawn, hunt the lost jack-o'-lanterns, and keep an eye on what the zombies drop.</gray>"
       motd: "<gold>Stormnight is here!</gold> <gray>Trick-or-treat at spawn until Oct 31.</gray>"
       tab: "<gold>Stormnight</gold> <dark_gray>//</dark_gray> <gray>knock on every door</gray>"
-      joinBanner: "<gold>Stormnight</gold> <gray>Trick-or-treat, look for the 12 jack-o'-lanterns, and spend Festival Tokens at <white>/shop stormnight</white>. Check your finds with <white>/seasonal</white>.</gray>"
+      joinBanner: "<gold>Stormnight</gold> <gray>Trick-or-treat, look for the 12 jack-o'-lanterns, and spend Lantern Sweets at <white>/shop stormnight</white>. Check your finds with <white>/seasonal</white>.</gray>"
       broadcast:
         reminder: "<gold>Stormnight</gold> <gray>starts in three days. Polish your knocking hand.</gray>"
         start: "<gold>Stormnight has begun!</gold> <gray>Every spawn door has a treat (or a trick) for you once a day, and 12 jack-o'-lanterns are hiding around town. <white>/seasonal</white></gray>"
@@ -592,7 +643,7 @@ events:
       forum:
         title: "Stormnight is here"
         body: |
-          Find all twelve jack-o'-lanterns to earn the [B]Lantern Hunter[/B] title and Festival Tokens. Spend tokens on treats and decorations at [ICODE]/shop stormnight[/ICODE].
+          Find all twelve jack-o'-lanterns to earn the [B]Lantern Hunter[/B] title and Lantern Sweets. Spend Lantern Sweets on treats and decorations at [ICODE]/shop stormnight[/ICODE].
 
           The lanterns are lit and the doors around spawn are knocking back. Stormnight runs until October 31.
 
@@ -610,17 +661,94 @@ events:
         schedule: { type: daily, visitsPerDay: 11 }
         spawnRadius: 128
         doors:
-          - { east: -7, up: 2, south: -52, material: OAK_DOOR }
-          - { east: -28, up: 7, south: -34, material: SPRUCE_DOOR }
-          - { east: -4, up: 2, south: -41, material: JUNGLE_DOOR }
-          - { east: -55, up: 4, south: -4, material: SPRUCE_DOOR }
-          - { east: -76, up: 4, south: 22, material: OAK_DOOR }
-          - { east: -49, up: 5, south: 24, material: SPRUCE_DOOR }
-          - { east: -8, up: -2, south: 43, material: SPRUCE_DOOR }
-          - { east: -38, up: 9, south: 49, material: SPRUCE_DOOR }
-          - { east: -8, up: 2, south: 65, material: SPRUCE_DOOR }
-          - { east: 18, up: -2, south: 7, material: SPRUCE_DOOR }
-          - { east: 69, up: 4, south: 66, material: SPRUCE_DOOR }
+          - {
+              east: -7,
+              up: 2,
+              south: -52,
+              material: OAK_DOOR,
+              label: "North Road Gatehouse",
+              hint: "Follow the north road past the square to Mason's shelter and the North Watch.",
+            }
+          - {
+              east: -28,
+              up: 7,
+              south: -34,
+              material: SPRUCE_DOOR,
+              label: "Wizard's Tower",
+              hint: "Up the northwest hillside by Lynn and Walter's tower study.",
+            }
+          - {
+              east: -4,
+              up: 2,
+              south: -41,
+              material: JUNGLE_DOOR,
+              label: "North Road Cabin",
+              hint: "Along the northern road just south of the North Watch gatehouse.",
+            }
+          - {
+              east: -55,
+              up: 4,
+              south: -4,
+              material: SPRUCE_DOOR,
+              label: "Engineer's Workshop",
+              hint: "Due west of Spawn up the lane toward the West Watch and Rowan's workshop.",
+            }
+          - {
+              east: -76,
+              up: 4,
+              south: 22,
+              material: OAK_DOOR,
+              label: "The Bakery",
+              hint: "Far southwest past the smithy where Bobert and Malachi bake.",
+            }
+          - {
+              east: -49,
+              up: 5,
+              south: 24,
+              material: SPRUCE_DOOR,
+              label: "The Smithy",
+              hint: "Southwest of the plaza at Thomas the Blacksmith's forge door.",
+            }
+          - {
+              east: -8,
+              up: -2,
+              south: 43,
+              material: SPRUCE_DOOR,
+              label: "Butcher's Lane",
+              hint: "South of the fountain along the tavern road near Cade and Bram's smokehouse.",
+            }
+          - {
+              east: -38,
+              up: 9,
+              south: 49,
+              material: SPRUCE_DOOR,
+              label: "South Ridge Cottage",
+              hint: "Up the southwest hillside above the smithy at Edgar's cold-hearth cottage.",
+            }
+          - {
+              east: -8,
+              up: 2,
+              south: 65,
+              material: SPRUCE_DOOR,
+              label: "The Tavern Porch",
+              hint: "Further south past the butcher at the warm porch of Nat's tavern.",
+            }
+          - {
+              east: 18,
+              up: -2,
+              south: 7,
+              material: SPRUCE_DOOR,
+              label: "East Market Square",
+              hint: "East of the Spawn Fountain, beside Pip and Justy's stalls.",
+            }
+          - {
+              east: 69,
+              up: 4,
+              south: 66,
+              material: SPRUCE_DOOR,
+              label: "The East Windmill",
+              hint: "Follow the southeastern farm road past Martha's wheat fields to the Windmill.",
+            }
         outcomes:
           - {
               kind: TRICK,
@@ -730,33 +858,51 @@ events:
     completionContribution: 0
     title: Winter Vigil
     theme: winter
+    currency: vigil_embers
     firstDay: 12-24
     lastDay: 01-01
+    shopGraceDays: 2
+    commandAlias: vigil
     copy:
-      tagline: "<aqua>The longest nights are here, so we keep the lights on together.</aqua> <gray>Open a new advent door each day, find the lost presents, and help light the Vigil.</gray>"
-      motd: "<aqua>The Winter Vigil is here!</aqua> <gray>Light the Vigil with us until Jan 1.</gray>"
-      tab: "<aqua>Winter Vigil</aqua> <dark_gray>//</dark_gray> <gray>keep the lights on</gray>"
-      joinBanner: "<aqua>The Winter Vigil</aqua> <gray>is on! Open advent doors, find 15 presents, and place lanterns, candles or campfires to light the Vigil. Check <white>/seasonal</white> or visit the Vigil Keeper at the blue market stall in Spawn.</gray>"
+      tagline: "<aqua>Snow blankets Spawn — open Advent doors, hunt Lost Presents, and keep the Winter Vigil bright.</aqua>"
+      motd: "<aqua>Winter Vigil is live!</aqua> <gray>Snowy Spawn, Advent doors, Lost Presents & quests through Jan 1.</gray>"
+      tab: "<aqua>Winter Vigil</aqua> <dark_gray>//</dark_gray> <gray>/vigil · /vigil doors</gray>"
+      joinBanner: "<aqua>Winter Vigil</aqua> <gray>is live in snowy <white>/spawn</white>! Check <white>/vigil</white> for your progress, <white>/vigil doors</white> for Advent door clues, or visit the Vigil Keeper at <white>/shop winter-vigil</white>.</gray>"
       broadcast:
-        reminder: "<aqua>The Winter Vigil</aqua> <gray>begins in three days. Start saving your lanterns.</gray>"
-        start: "<aqua>The Winter Vigil has begun!</aqua> <gray>The first advent door is open at spawn, 15 presents are hiding around town, and every lantern, candle and campfire you place helps light the Vigil. <white>/seasonal</white></gray>"
-        lastDay: "<aqua>Last day of the Winter Vigil!</aqua> <gray>Every advent door is open. Find the last presents and help the Vigil burn as bright as it can before the event ends.</gray>"
+        reminder: "<aqua>Winter Vigil</aqua> <gray>begins in three days (Dec 24 – Jan 1)! Snow is already falling over <white>/spawn</white> — save your lanterns and campfires.</gray>"
+        start: "<aqua>Winter Vigil has begun!</aqua> <gray>Visit <white>/spawn</white> to open Day 1's Advent door (<white>/vigil doors</white>), hunt 15 Lost Presents, start the Vigil quest line, and help Light the Vigil. <white>/vigil</white></gray>"
+        lastDay: "<aqua>Last day of Winter Vigil!</aqua> <gray>All 9 Advent doors are open (<white>/vigil doors</white>). Finish your quests and Lost Presents today — the Vigil Keeper's shop stays open through Jan 3 to spend your Vigil Embers!</gray>"
       discord:
-        reminder: "The Winter Vigil begins in three days on The Storm. Advent doors, hidden presents, and a server-wide goal to light the Vigil with 1,500 lanterns, candles and campfires. Join at ts-mc.net"
-        start: "The Winter Vigil has begun! A new advent door opens at spawn every day until January 1, 15 presents are hiding around town, and every lantern, candle and campfire placed helps light the Vigil. Join at ts-mc.net"
-        lastDay: "Today is the last day of the Winter Vigil. Every advent door is open, the last presents are waiting, and the Vigil needs its final lights. Join at ts-mc.net"
+        reminder: "❄️ **Winter Vigil arrives December 24 – January 1!**\n\nSnow has already blanketed Spawn. Save your lanterns, candles, and campfires for **Light the Vigil**, get ready to hunt 15 Lost Presents, open 9 daily Advent doors, and take on the Vigil Keeper's holiday quest line for Vigil Embers, Crystals, and two exclusive winter spells.\n\nJoin at `ts-mc.net`!"
+        start: "🎄 **Winter Vigil is live on The Storm (Dec 24 – Jan 1)!**\n\nSpawn is covered in snow and decked out for the solstice:\n• **9 Advent Doors** — A new glowing door unlocks in Spawn each day (`/vigil doors` for landmark clues)\n• **15 Lost Presents** — Find 5, 10, and all 15 for Vigil Embers, Crystals, `Frostbolt`, Storm Shards, and the **Vigil Keeper** title\n• **Light the Vigil** — Place lanterns, candles, and campfires toward 1,500 server-wide\n• **Winter Vigil Quests & Daily Errand** — Visit the Vigil Keeper in Spawn for a 3-part quest arc unlocking the exclusive **Hearthglow** spell + **Solstice Watch** title, plus a daily errand\n• **Winter Vigil Market (`/shop winter-vigil`)** — Spend Vigil Embers on the exclusive **Snowglobe** spell, **Hearthbearer** title, interactive winter keepsakes, Shards, and Crystals (shop stays open through Jan 3; unspent embers expire Jan 4)\n\nJoin at `ts-mc.net` and run `/vigil`!"
+        lastDay: "🕯️ **Final day of Winter Vigil!**\n\nAll 9 Advent doors are open (`/vigil doors`), the final Lost Presents are waiting, and Light the Vigil needs its last lanterns before midnight Pacific!\n\n⏰ **Spend your Vigil Embers:** The Vigil Keeper & `/shop winter-vigil` stay open through **January 3** (2-day grace period), after which unspent Vigil Embers expire on January 4.\n\nJoin at `ts-mc.net`!"
       forum:
-        title: "The Winter Vigil has begun"
+        title: "Winter Vigil has begun! (Dec 24 – Jan 1)"
         body: |
-          The longest nights of the year are here, so we keep the lights on together. The Winter Vigil runs until January 1.
+          Snow has blanketed Spawn and the lanterns are lit across the square — [B]Winter Vigil[/B] runs [B]December 24 through January 1[/B] (Pacific time)!
 
+          [IMG]https://docs.ts-mc.net/media/winter-vigil/spawn-snow-square.png[/IMG]
+
+          [B]What's happening in Spawn[/B]
           [LIST]
-          [*][B]Advent doors:[/B] a new door opens at spawn every day. Each one holds a gift, once per player.
-          [*][B]Lost presents:[/B] 15 presents are hiding around town. Find 5, 10 and all 15 for rewards.
-          [*][B]Light the Vigil:[/B] every lantern, candle and campfire placed by anyone counts toward 1,500. Place at least 10 yourself and you share in every milestone the server reaches.
+          [*][B]9 Advent Doors:[/B] A new marked door unlocks in Spawn each day. Run [ICODE]/vigil doors[/ICODE] in game for landmark clues and look for the glowing beacons above unlocked doors. Rewards include Vigil Embers, Crystals, treats, scrolls, and rare Storm Shards.
+          [*][B]15 Lost Presents:[/B] Find 5, 10, and all 15 hidden presents around town for Vigil Embers, Crystals, the [B]Frostbolt[/B] spellbook, Storm Shards, and the [B]Vigil Keeper[/B] title.
+          [*][B]Light the Vigil (Community Goal):[/B] Every lantern, candle, and campfire placed anywhere in Survival counts toward 1,500. Place at least 10 yourself to share in every milestone tier!
+          [*][B]Winter Vigil Quests & Daily Errand:[/B] Talk to the [B]Vigil Keeper[/B] at the snowy market stall in [ICODE]/spawn[/ICODE] for a 3-part holiday story arc awarding the event-exclusive [B]Hearthglow[/B] spellbook, [B]Solstice Watch[/B] title, and a Storm Shard — plus a daily errand ([I]Stoking the Vigil[/I]) for 10 Vigil Embers and 25 Crystals every day.
+          [*][B]Winter Vigil Market ([ICODE]/shop winter-vigil[/ICODE]):[/B] Spend your [B]Vigil Embers[/B] on the exclusive [B]Hearthbearer[/B] title, the [B]Snowglobe[/B] spellbook, four interactive holiday keepsakes (Spiced Winter Cocoa, Everfrost Bell, Vigil Keepsake Lantern, Everlasting Snowball), Storm Shards, Crystals, and rare winter building blocks.
           [/LIST]
 
-          Type [B]/seasonal[/B] in game to see your progress and [B]/seasonal top light_the_vigil[/B] to see who is lighting the most. Warm wishes from all of us.
+          [IMG]https://docs.ts-mc.net/media/winter-vigil/spawn-snow-market.png[/IMG]
+
+          [B]Important dates[/B]
+          [LIST]
+          [*][B]Dec 24 – Jan 1:[/B] Full Winter Vigil activities, quests, Advent doors, and Lost Presents.
+          [*][B]Jan 2 – Jan 3 (Grace Period):[/B] The Vigil Keeper and [ICODE]/shop winter-vigil[/ICODE] stay open for two extra days so you can spend remaining Vigil Embers.
+          [*][B]Jan 4:[/B] Unspent Vigil Embers expire and festive decorations pack away.
+          [*][B]Jan 25:[/B] Spawn's winter snow automatically thaws back to green.
+          [/LIST]
+
+          Type [ICODE]/vigil[/ICODE] in game to track your progress, [ICODE]/vigil doors[/ICODE] for Advent door clues, and check live event standings on [URL='https://stats.ts-mc.net']stats.ts-mc.net[/URL]. Warm solstice wishes from all of us on The Storm!
     activities:
       - type: doors
         id: advent
@@ -764,40 +910,104 @@ events:
         schedule: { type: advent }
         spawnRadius: 128
         doors:
-          - { east: 18, up: -2, south: 7, material: SPRUCE_DOOR }
-          - { east: -28, up: 7, south: -34, material: SPRUCE_DOOR }
-          - { east: -7, up: 2, south: -52, material: OAK_DOOR }
-          - { east: -55, up: 4, south: -4, material: SPRUCE_DOOR }
-          - { east: -49, up: 5, south: 24, material: SPRUCE_DOOR }
-          - { east: -8, up: -2, south: 43, material: SPRUCE_DOOR }
-          - { east: -38, up: 9, south: 49, material: SPRUCE_DOOR }
-          - { east: -8, up: 2, south: 65, material: SPRUCE_DOOR }
-          - { east: 69, up: 4, south: 66, material: SPRUCE_DOOR }
+          - {
+              east: 18,
+              up: -2,
+              south: 7,
+              material: SPRUCE_DOOR,
+              label: "East Market Square",
+              hint: "East of the Spawn Fountain, beside Pip and Justy's stalls.",
+            }
+          - {
+              east: -28,
+              up: 7,
+              south: -34,
+              material: SPRUCE_DOOR,
+              label: "Wizard's Tower",
+              hint: "Up the northwest hillside by Lynn and Walter's tower study.",
+            }
+          - {
+              east: -7,
+              up: 2,
+              south: -52,
+              material: OAK_DOOR,
+              label: "North Road Gatehouse",
+              hint: "Follow the north road past the square to Mason's shelter and the North Watch.",
+            }
+          - {
+              east: -55,
+              up: 4,
+              south: -4,
+              material: SPRUCE_DOOR,
+              label: "Engineer's Workshop",
+              hint: "Due west of Spawn up the lane toward the West Watch and Rowan's workshop.",
+            }
+          - {
+              east: -49,
+              up: 5,
+              south: 24,
+              material: SPRUCE_DOOR,
+              label: "The Smithy",
+              hint: "Southwest of the plaza at Thomas the Blacksmith's forge door.",
+            }
+          - {
+              east: -8,
+              up: -2,
+              south: 43,
+              material: SPRUCE_DOOR,
+              label: "Butcher's Lane",
+              hint: "South of the fountain along the tavern road near Cade and Bram's smokehouse.",
+            }
+          - {
+              east: -38,
+              up: 9,
+              south: 49,
+              material: SPRUCE_DOOR,
+              label: "South Ridge Cottage",
+              hint: "Up the southwest hillside above the smithy at Edgar's cold-hearth cottage.",
+            }
+          - {
+              east: -8,
+              up: 2,
+              south: 65,
+              material: SPRUCE_DOOR,
+              label: "The Tavern Porch",
+              hint: "Further south past the butcher at the warm porch of Nat's tavern.",
+            }
+          - {
+              east: 69,
+              up: 4,
+              south: 66,
+              material: SPRUCE_DOOR,
+              label: "The East Windmill",
+              hint: "Follow the southeastern farm road past Martha's wheat fields to the Windmill.",
+            }
         outcomes:
           - {
               kind: TREAT,
-              weight: 24,
+              weight: 20,
               reward: { type: item, material: COOKIE, amount: 8 },
             }
           - {
               kind: TREAT,
-              weight: 18,
+              weight: 16,
               reward: { type: item, material: PUMPKIN_PIE, amount: 3 },
             }
           - {
               kind: TREAT,
-              weight: 15,
+              weight: 14,
               reward: { type: item, material: LANTERN, amount: 4 },
             }
           - {
               kind: TREAT,
-              weight: 12,
+              weight: 11,
               reward: { type: item, material: CAMPFIRE, amount: 2 },
             }
           - { kind: TREAT, weight: 14, reward: { type: tokens, amount: 5 } }
+          - { kind: TREAT, weight: 10, reward: { type: crystals, amount: 25 } }
           - {
               kind: TREAT,
-              weight: 8,
+              weight: 6,
               reward: { type: item, material: EMERALD, amount: 3 },
             }
           - {
@@ -813,7 +1023,7 @@ events:
           - { kind: TREAT, weight: 1, reward: { type: shards, amount: 2 } }
       - type: hunt
         id: presents
-        name: lost presents
+        name: Lost Presents
         display: { type: item, material: RED_SHULKER_BOX }
         items:
           - { id: present_01, world: world, x: 27, y: 64, z: 0 }
@@ -835,9 +1045,11 @@ events:
           - finds: 5
             rewards:
               - { type: item, material: COOKIE, amount: 16 }
+              - { type: crystals, amount: 50 }
               - { type: tokens, amount: 8 }
           - finds: 10
             rewards:
+              - { type: crystals, amount: 100 }
               - { type: tokens, amount: 16 }
               - { type: spellScroll, spell: dawn, amount: 2 }
               - { type: spellBook, spell: frostbolt }
@@ -880,16 +1092,27 @@ events:
           - at: 250
             rewards:
               - { type: item, material: COOKIE, amount: 8 }
+              - { type: crystals, amount: 40 }
               - { type: tokens, amount: 5 }
           - at: 750
             rewards:
+              - { type: crystals, amount: 80 }
               - { type: tokens, amount: 10 }
               - { type: shards, amount: 1 }
           - at: 1500
             rewards:
+              - { type: crystals, amount: 150 }
               - { type: tokens, amount: 15 }
               - { type: shards, amount: 2 }
               - { type: spellScroll, spell: dawn, amount: 2 }
+      - type: quests
+        id: vigil_quests
+        name: Winter Vigil Quests
+        quests:
+          - winter-vigil-first-spark
+          - winter-vigil-warmth-for-town
+          - winter-vigil-long-night
+          - winter-vigil-daily-watch
       - {
           type: shop,
           id: vigil_market,
@@ -906,8 +1129,11 @@ events:
     completionContribution: 0
     title: Deep Freeze
     theme: winter
+    currency: frost_marks
     firstDay: 01-15
     lastDay: 01-21
+    shopGraceDays: 0
+    commandAlias: ""
     copy:
       tagline: "<aqua>Bring your fishing rod and help stock the icehouse.</aqua>"
       motd: "<aqua>Deep Freeze runs until Jan 21.</aqua> <gray>Fish, collect ice and earn bonus weekend XP.</gray>"

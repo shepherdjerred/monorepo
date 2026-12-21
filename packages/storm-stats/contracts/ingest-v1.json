@@ -673,7 +673,8 @@
     "creativePlots",
     "stargateNetworks",
     "rwfBots",
-    "rwfMaps"
+    "rwfMaps",
+    "seasonal"
   ],
   "shopMarketFields": [
     "windowDays",
@@ -736,5 +737,27 @@
     "totalKills",
     "totalArms",
     "totalDefuses"
-  ]
+  ],
+  "seasonalSnapshotFields": ["timeZone", "activeEvents", "upcomingEvents"],
+  "seasonalActiveEventFields": [
+    "id",
+    "title",
+    "theme",
+    "currency",
+    "firstDay",
+    "lastDay",
+    "inGracePeriod",
+    "activities"
+  ],
+  "seasonalUpcomingEventFields": ["id", "title", "firstDay", "lastDay"],
+  "seasonalActivityFields": [
+    "id",
+    "name",
+    "kind",
+    "total",
+    "target",
+    "participants",
+    "leaders"
+  ],
+  "seasonalStandingFields": ["uuid", "name", "value"]
 }

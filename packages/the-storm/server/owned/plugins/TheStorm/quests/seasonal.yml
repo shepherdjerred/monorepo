@@ -2,7 +2,8 @@
 factions: {}
 variables: {}
 regions: {}
-hooks: {}
+hooks:
+  give_shards: Award Storm Shards
 templates: {}
 quests:
   heartstorm-flowers-for-the-bakery:
@@ -194,3 +195,157 @@ quests:
     rewards:
       - crystals 70
       - title feast_maker
+  winter-vigil-first-spark:
+    name: The First Spark
+    giver: winter-vigil
+    category: side
+    repeat: once
+    estimatedMinutes: 10
+    requirements: [season winter_vigil]
+    text:
+      offer: The solstice dark is settling over Spawn, and our lamps need fresh fuel. Could you craft a handful of lanterns and light a campfire to help kindle the Vigil?
+      accept: Craft four lanterns and one campfire, then bring the lanterns back to me at the market stall.
+      decline: No hurry — the brazier will be waiting whenever you're ready.
+      finish: Warm and steady! That first spark will keep the square bright tonight.
+      summary: Craft lanterns and a campfire for the Vigil Keeper to kindle the Winter Vigil.
+      questions: []
+    start: craft-lights
+    stages:
+      craft-lights:
+        journal: Craft four lanterns and one campfire.
+        waiting: Four lanterns and a campfire will get our first braziers burning.
+        complete: Good work — bring the four lanterns back to the Vigil Keeper.
+        objectives:
+          - craft 4 LANTERN
+          - craft 1 CAMPFIRE
+        onComplete: []
+        next: [{ to: deliver-lanterns, when: [], label: none }]
+        timeLimit: none
+      deliver-lanterns:
+        journal: Deliver four lanterns to the Vigil Keeper in Spawn.
+        waiting: I'm saving hooks on the stall for those four lanterns.
+        complete: These will glow all the way down the market road. Thank you!
+        objectives: [deliver winter-vigil 4 LANTERN]
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - currency vigil_embers 10
+      - crystals 40
+  winter-vigil-warmth-for-town:
+    name: Warmth for the Town
+    giver: winter-vigil
+    category: side
+    repeat: once
+    estimatedMinutes: 12
+    requirements:
+      - season winter_vigil
+      - completed winter-vigil-first-spark
+    text:
+      offer: With the snow rolling in, Nat's tavern hearth and Bobert's bakery ovens are working overtime. Could you carry winter warmth across town for me?
+      accept: Deliver eight spruce logs to Nat at the tavern south of Spawn, and bring sixteen cocoa beans to Bobert at the bakery so they can keep everyone warm.
+      decline: Whenever you're headed south through town, let me know.
+      finish: Both the tavern hearth and the bakery are stocked for the long night. Everyone in Spawn feels the difference.
+      summary: Deliver spruce logs to Nat at the tavern and cocoa beans to Bobert at the bakery.
+      questions: []
+    start: deliver-warmth
+    stages:
+      deliver-warmth:
+        journal: Deliver eight spruce logs to Nat at the tavern and sixteen cocoa beans to Bobert at the bakery.
+        waiting: Nat needs eight spruce logs for the hearth, and Bobert needs sixteen cocoa beans for hot cocoa.
+        complete: The whole southern road smells like pine smoke and warm cocoa. Return to the Vigil Keeper.
+        objectives:
+          - deliver nat 8 SPRUCE_LOG
+          - deliver bobert 16 COCOA_BEANS
+        onComplete: []
+        next: [{ to: report-back, when: [], label: none }]
+        timeLimit: none
+      report-back:
+        journal: Return to the Vigil Keeper in Spawn.
+        waiting: Head back to the Vigil Keeper by the market stall.
+        complete: You've kept half of Spawn warm tonight. Take these embers with my thanks.
+        objectives: [talk winter-vigil]
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - currency vigil_embers 15
+      - crystals 50
+  winter-vigil-long-night:
+    name: Keeper of the Long Night
+    giver: winter-vigil
+    category: side
+    repeat: once
+    estimatedMinutes: 20
+    requirements:
+      - season winter_vigil
+      - completed winter-vigil-warmth-for-town
+    text:
+      offer: The darkest hours of the solstice are when the chill bites hardest. If you can brave the night and bring back winter provisions, I have a rare solstice spellbook saved for a true keeper.
+      accept: Defeat ten winter night monsters (skeletons, strays, or zombies), gather eight glowstone dust and four soul lanterns, and bring the provisions back to me.
+      decline: Take your time — bundle up before heading out after dark.
+      finish: You stood watch through the longest night and kept the light burning. Take this Hearthglow spellbook, a Storm Shard, and the Solstice Watch title!
+      summary: Brave the winter night and deliver luminous provisions to earn the exclusive Hearthglow spellbook and Solstice Watch title.
+      questions: []
+    start: stand-watch
+    stages:
+      stand-watch:
+        journal: Defeat six zombies and four skeletons during the Winter Vigil.
+        waiting: Clear six zombies and four skeletons patrolling the winter dark.
+        complete: The roads are safer tonight. Now bring glowstone dust and soul lanterns to the Vigil Keeper.
+        objectives:
+          - kill 6 ZOMBIE
+          - kill 4 SKELETON
+        onComplete: []
+        next: [{ to: deliver-watch, when: [], label: none }]
+        timeLimit: none
+      deliver-watch:
+        journal: Deliver eight glowstone dust and four soul lanterns to the Vigil Keeper.
+        waiting: I still need eight glowstone dust and four soul lanterns to seal the solstice ward.
+        complete: The hearth ward is blazing. This spellbook belongs in your hands.
+        objectives:
+          - deliver winter-vigil 8 GLOWSTONE_DUST
+          - deliver winter-vigil 4 SOUL_LANTERN
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - currency vigil_embers 25
+      - crystals 70
+      - custom spellbook hearthglow
+      - custom give_shards 1
+      - title solstice_watch
+  winter-vigil-daily-watch:
+    name: Stoking the Vigil
+    giver: winter-vigil
+    category: side
+    repeat: daily
+    estimatedMinutes: 8
+    requirements: [season winter_vigil]
+    text:
+      offer: The lanterns around Spawn burn through fuel fast in this snow. Can you spare a daily supply run to help keep the Vigil lit?
+      accept: Bring me four coal or charcoal, two torches, and four snowballs to keep the winter braziers trimmed.
+      decline: No problem — stop by tomorrow if you have a spare moment.
+      finish: Fresh fuel for another night of the Vigil! Here are your Vigil Embers and Crystals.
+      summary: Daily Winter Vigil supply run for Vigil Embers and Crystals.
+      questions: []
+    start: stoke
+    stages:
+      stoke:
+        journal: Deliver four coal, two torches, and four snowballs to the Vigil Keeper.
+        waiting: I can use four coal, two torches, and four snowballs for tonight's braziers.
+        complete: That'll keep the watchfires bright through midnight. Come back tomorrow!
+        objectives:
+          - deliver winter-vigil 4 COAL
+          - deliver winter-vigil 2 TORCH
+          - deliver winter-vigil 4 SNOWBALL
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - currency vigil_embers 10
+      - crystals 25

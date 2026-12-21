@@ -1,7 +1,7 @@
 id: skyfire
 name: Skyfire Supply Stall
-greeting: Spend Festival Tokens on rocket supplies and lights for your fireworks display.
-currency: FESTIVAL_TOKENS
+greeting: Spend Skyfire Sparks on rocket supplies and lights for your fireworks display.
+currency: SKYFIRE_SPARKS
 availability: season:skyfire
 entries:
   - { item: paper, quantity: 16, buy: 4, sell: null, dailyLimit: 64 }

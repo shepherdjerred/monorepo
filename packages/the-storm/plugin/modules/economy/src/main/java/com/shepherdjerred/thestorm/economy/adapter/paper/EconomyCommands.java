@@ -256,10 +256,15 @@ final class EconomyCommands {
     return Command.SINGLE_SUCCESS;
   }
 
-  /** Every currency in {@link CurrencyId} order: "500 crystals, 3 Credits". */
+  /**
+   * Core currencies always, plus any seasonal event currencies with a non-zero balance: {@code "500
+   * crystals, 3 Credits"} or {@code "500 crystals, 3 Credits, 12 Vigil Embers"}.
+   */
   private String listed(Map<CurrencyId, Money> balances) {
     return Arrays.stream(CurrencyId.values())
-        .map(currency -> format.words(Objects.requireNonNull(balances.get(currency))))
+        .map(currency -> Objects.requireNonNull(balances.get(currency)))
+        .filter(money -> !money.currency().seasonal() || !money.isZero())
+        .map(format::words)
         .collect(Collectors.joining(", "));
   }
 

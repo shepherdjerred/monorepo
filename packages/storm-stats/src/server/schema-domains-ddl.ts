@@ -356,6 +356,14 @@ CREATE TABLE IF NOT EXISTS stargate_networks (
   gate_count INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS seasonal_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  captured_at TEXT NOT NULL,
+  time_zone TEXT NOT NULL,
+  active_events_json TEXT NOT NULL DEFAULT '[]',
+  upcoming_events_json TEXT NOT NULL DEFAULT '[]'
+);
+
 CREATE TABLE IF NOT EXISTS server_health_samples (
   captured_at TEXT PRIMARY KEY,
   tps_1m REAL NOT NULL,

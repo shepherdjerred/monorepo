@@ -26,15 +26,22 @@ import {
   QuestsAndVanillaTabPanel,
   ShardsAndSpellsTabPanel,
 } from "./progression-shards-quests.tsx";
+import { SeasonalEventsPanel } from "./seasonal-panels.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
-type ProgressionTabId = "advancements" | "skills" | "shards" | "quests";
+type ProgressionTabId =
+  | "advancements"
+  | "skills"
+  | "shards"
+  | "quests"
+  | "seasonal";
 
 function normalizeProgressionTab(tab: string): ProgressionTabId {
   switch (tab) {
     case "skills":
     case "shards":
     case "quests":
+    case "seasonal":
       return tab;
     default:
       return "advancements";
@@ -63,7 +70,8 @@ export function ProgressionView({
           </h1>
           <p className="page-subtitle">
             Advancements, 11 Storm skills, specialization tracks, Windmill Altar
-            Storm Shards, spells, quests, and vanilla milestones.
+            Storm Shards, spells, quests, vanilla milestones, and seasonal
+            events.
           </p>
         </div>
       </PageHeader>
@@ -93,6 +101,7 @@ function ProgressionContent({
   const skillsDomId = `${baseId}-tab-skills`;
   const shardsDomId = `${baseId}-tab-shards`;
   const questsDomId = `${baseId}-tab-quests`;
+  const seasonalDomId = `${baseId}-tab-seasonal`;
 
   const tabs: readonly TabDescriptor<ProgressionTabId>[] = [
     {
@@ -116,6 +125,11 @@ function ProgressionContent({
       id: "quests",
       tabDomId: questsDomId,
       label: "Quests & Vanilla",
+    },
+    {
+      id: "seasonal",
+      tabDomId: seasonalDomId,
+      label: "Seasonal Events",
     },
   ];
 
@@ -195,6 +209,13 @@ function ProgressionContent({
           active={activeTab === "quests"}
         >
           <QuestsAndVanillaTabPanel data={data} />
+        </SearchableTabPanel>
+
+        <SearchableTabPanel
+          tabDomId={seasonalDomId}
+          active={activeTab === "seasonal"}
+        >
+          <SeasonalEventsPanel />
         </SearchableTabPanel>
       </div>
     </div>

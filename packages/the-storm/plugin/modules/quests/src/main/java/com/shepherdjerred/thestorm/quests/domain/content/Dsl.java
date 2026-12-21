@@ -192,12 +192,19 @@ public final class Dsl {
       case "give" -> new Action.Give(parseItem(tail(body, 2)), count(arg(words, 1, 5)));
       case "take" -> new Action.Take(parseItem(tail(body, 2)), count(arg(words, 1, 5)));
       case "crystals" -> new Action.Crystals(number(arg(words, 1, 2)));
+      case "currency" -> new Action.Currency(arg(words, 1, 3), number(arg(words, 2, 3)));
       case "permission" -> new Action.Grant(arg(words, 1, 2));
       case "title" -> new Action.Title(arg(words, 1, 2));
       case "spell" -> new Action.Spell(arg(words, 1, 2));
       case "set" -> new Action.SetVariable(arg(words, 1, 3), number(arg(words, 2, 3)));
       case "add" -> new Action.AddVariable(arg(words, 1, 3), number(arg(words, 2, 3)));
       case "flag" -> new Action.SetVariable(arg(words, 1, 2), 1);
+      default -> worldAction(words, body);
+    };
+  }
+
+  private static Action worldAction(String[] words, String body) {
+    return switch (words[0]) {
       case "reputation" -> new Action.Reputation(arg(words, 1, 3), number(arg(words, 2, 3)));
       case "points" -> new Action.Points(positive(number(arg(words, 1, 2))));
       case "start" -> new Action.StartQuest(arg(words, 1, 2));

@@ -1,7 +1,7 @@
 id: stormnight
 name: Stormnight Candy Market
-greeting: Spend Festival Tokens on treats and lanterns for Stormnight.
-currency: FESTIVAL_TOKENS
+greeting: Spend Lantern Sweets on treats and lanterns for Stormnight.
+currency: LANTERN_SWEETS
 availability: season:stormnight
 entries:
   - { item: cookie, quantity: 8, buy: 3, sell: null, dailyLimit: 32 }

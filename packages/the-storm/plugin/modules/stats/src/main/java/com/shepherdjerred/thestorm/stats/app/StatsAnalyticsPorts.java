@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
 import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
 import com.shepherdjerred.thestorm.qol.app.QolStatsRead;
 import com.shepherdjerred.thestorm.quests.app.QuestStatsRead;
+import com.shepherdjerred.thestorm.seasonal.app.SeasonalStatsRead;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
 import com.shepherdjerred.thestorm.skills.app.SkillStatsRead;
@@ -46,7 +47,8 @@ public record StatsAnalyticsPorts(
     Optional<SndBotsAnalyticsRead> rwfBotsAnalytics,
     Optional<DiscordLinkRead> discordLink,
     Optional<QolStatsRead> qolStats,
-    Optional<HomeStore> homeStore) {
+    Optional<HomeStore> homeStore,
+    Optional<SeasonalStatsRead> seasonalStats) {
 
   public static StatsAnalyticsPorts discover(Services services) {
     return new StatsAnalyticsPorts(
@@ -69,6 +71,7 @@ public record StatsAnalyticsPorts(
         services.find(SndBotsAnalyticsRead.class),
         services.find(DiscordLinkRead.class),
         services.find(QolStatsRead.class),
-        services.find(HomeStore.class));
+        services.find(HomeStore.class),
+        services.find(SeasonalStatsRead.class));
   }
 }

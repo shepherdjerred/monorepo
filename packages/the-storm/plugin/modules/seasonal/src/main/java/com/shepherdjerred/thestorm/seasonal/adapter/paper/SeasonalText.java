@@ -33,12 +33,23 @@ final class SeasonalText {
     return constant.toLowerCase(Locale.ROOT).replace('_', ' ');
   }
 
-  static String describe(Reward reward) {
+  static String describe(
+      Reward reward,
+      java.util.Optional<com.shepherdjerred.thestorm.economy.app.CurrencyId> currency,
+      java.util.Optional<com.shepherdjerred.thestorm.economy.app.MoneyFormatter> formatter) {
     return switch (reward) {
       case Reward.Item(var material, var amount) ->
           SeasonalCopy.rewardItem(amount, named(material));
       case Reward.Crystals(var amount) -> SeasonalCopy.rewardCrystals(number(amount));
-      case Reward.Tokens(var amount) -> SeasonalCopy.rewardTokens(number(amount));
+      case Reward.Tokens(var amount) ->
+          currency
+              .flatMap(id ->
+                  formatter.map(fmt ->
+                      fmt.words(com.shepherdjerred.thestorm.economy.app.Money.of(id, amount))))
+              .orElseGet(() ->
+                  currency
+                      .map(id -> number(amount) + " " + named(id.key()))
+                      .orElseGet(() -> SeasonalCopy.rewardTokens(number(amount))));
       case Reward.Title(var id) -> SeasonalCopy.rewardTitle(named(id.replace('-', '_')));
       case Reward.SpellScroll(var spell, var amount) ->
           amount == 1
@@ -50,8 +61,13 @@ final class SeasonalText {
     };
   }
 
-  static String describe(List<Reward> rewards) {
-    return rewards.stream().map(SeasonalText::describe).collect(Collectors.joining(", "));
+  static String describe(
+      List<Reward> rewards,
+      java.util.Optional<com.shepherdjerred.thestorm.economy.app.CurrencyId> currency,
+      java.util.Optional<com.shepherdjerred.thestorm.economy.app.MoneyFormatter> formatter) {
+    return rewards.stream()
+        .map(reward -> describe(reward, currency, formatter))
+        .collect(Collectors.joining(", "));
   }
 
   /** Event copy written in MiniMessage. */

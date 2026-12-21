@@ -238,7 +238,7 @@ final class ShippedContentTest {
 
   @Test
   void theShippedContentPassesTheLinter() {
-    assertThat(content.quests()).hasSize(162);
+    assertThat(content.quests()).hasSize(166);
     assertThat(content.quests().keySet())
         .containsExactlyInAnyOrderElementsOf(
             Stream.of(
@@ -259,7 +259,11 @@ final class ShippedContentTest {
                         "thaw-festival-feed-the-flock",
                         "bloomstorm-hives-for-bloom",
                         "solstice-sunflowers",
-                        "hearthfeast-bakery-order"))
+                        "hearthfeast-bakery-order",
+                        "winter-vigil-first-spark",
+                        "winter-vigil-warmth-for-town",
+                        "winter-vigil-long-night",
+                        "winter-vigil-daily-watch"))
                 .flatMap(stream -> stream)
                 .toList());
     assertThat(content.factions()).containsOnlyKeys("townsfolk", "storm-watch");
@@ -268,46 +272,38 @@ final class ShippedContentTest {
 
   @Test
   void thirdChaptersContinueEachRegionalStoryInOrder() {
-    for (var index = 0; index < CHAPTER_THREE.size(); index += 2) {
-      var first = content.catalog().require(CHAPTER_THREE.get(index));
-      var second = content.catalog().require(CHAPTER_THREE.get(index + 1));
+    for (var i = 0; i < CHAPTER_THREE.size(); i += 2) {
+      var first = content.catalog().require(CHAPTER_THREE.get(i));
       assertThat(first.requirements())
-          .containsExactly(new Condition.Completed(CONTINUATIONS.get(index + 1)));
+          .containsExactly(new Condition.Completed(CONTINUATIONS.get(i + 1)));
+      assertThat(content.catalog().require(CHAPTER_THREE.get(i + 1)).requirements())
+          .containsExactly(new Condition.Completed(first.id()));
+    }
+  }
+
+  private void assertChapterContinues(List<String> chapter, List<String> previous) {
+    for (var i = 0; i < chapter.size(); i += 2) {
+      var first = content.catalog().require(chapter.get(i));
+      var second = content.catalog().require(chapter.get(i + 1));
+      assertThat(first.requirements())
+          .containsExactly(new Condition.Completed(previous.get(i + 1)));
       assertThat(second.requirements()).containsExactly(new Condition.Completed(first.id()));
     }
   }
 
   @Test
   void fourthChaptersContinueEachRegionalStoryInOrder() {
-    for (var index = 0; index < CHAPTER_FOUR.size(); index += 2) {
-      var first = content.catalog().require(CHAPTER_FOUR.get(index));
-      var second = content.catalog().require(CHAPTER_FOUR.get(index + 1));
-      assertThat(first.requirements())
-          .containsExactly(new Condition.Completed(CHAPTER_THREE.get(index + 1)));
-      assertThat(second.requirements()).containsExactly(new Condition.Completed(first.id()));
-    }
+    assertChapterContinues(CHAPTER_FOUR, CHAPTER_THREE);
   }
 
   @Test
   void fifthChaptersContinueEachRegionalStoryInOrder() {
-    for (var index = 0; index < CHAPTER_FIVE.size(); index += 2) {
-      var first = content.catalog().require(CHAPTER_FIVE.get(index));
-      var second = content.catalog().require(CHAPTER_FIVE.get(index + 1));
-      assertThat(first.requirements())
-          .containsExactly(new Condition.Completed(CHAPTER_FOUR.get(index + 1)));
-      assertThat(second.requirements()).containsExactly(new Condition.Completed(first.id()));
-    }
+    assertChapterContinues(CHAPTER_FIVE, CHAPTER_FOUR);
   }
 
   @Test
   void sixthChaptersContinueEachRegionalStoryInOrder() {
-    for (var index = 0; index < CHAPTER_SIX.size(); index += 2) {
-      var first = content.catalog().require(CHAPTER_SIX.get(index));
-      var second = content.catalog().require(CHAPTER_SIX.get(index + 1));
-      assertThat(first.requirements())
-          .containsExactly(new Condition.Completed(CHAPTER_FIVE.get(index + 1)));
-      assertThat(second.requirements()).containsExactly(new Condition.Completed(first.id()));
-    }
+    assertChapterContinues(CHAPTER_SIX, CHAPTER_FIVE);
   }
 
   @Test

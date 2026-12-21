@@ -1,23 +1,17 @@
 package com.shepherdjerred.thestorm.stats.app;
 
-import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
 import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
+import com.shepherdjerred.thestorm.seasonal.app.SeasonalStatsRead;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
 import com.shepherdjerred.thestorm.snd.app.store.SndAnalyticsRead;
 import com.shepherdjerred.thestorm.sndbots.app.SndBotsAnalyticsRead;
-import com.shepherdjerred.thestorm.stats.domain.CombatClassifier;
 import com.shepherdjerred.thestorm.towns.app.TownAnalyticsRead;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -106,8 +100,8 @@ public final class StatsBackfillCoordinator {
   }
 
   /**
-   * Samples shop market, creative plots, stargate networks, RWF bots, and RWF maps off-thread.
-   * Skips buffering if content hash matches the previous sample.
+   * Samples shop market, creative plots, stargate networks, RWF bots, RWF maps, and seasonal events
+   * off-thread. Skips buffering if content hash matches the previous sample.
    */
   public CompletableFuture<Boolean> sampleDomainSnapshots() {
     if (stopped.get()) {
@@ -152,13 +146,21 @@ public final class StatsBackfillCoordinator {
         ports.rwfAnalytics().isEmpty()
             ? CompletableFuture.completedFuture(List.<SndAnalyticsRead.MapSummaryRow>of())
             : safe(ports.rwfAnalytics().orElseThrow().mapSummaries(), List.of(), "rwf maps");
+    CompletableFuture<Optional<SeasonalStatsRead.Snapshot>> seasonalFuture =
+        ports.seasonalStats().isEmpty()
+            ? CompletableFuture.completedFuture(Optional.empty())
+            : safe(
+                ports.seasonalStats().orElseThrow().snapshot().thenApply(Optional::of),
+                Optional.empty(),
+                "seasonal stats");
 
     var contextFuture = namesFuture.thenCombine(townsFuture, DomainNames::new);
     var partAFuture = marketFuture.thenCombine(plotsFuture, MarketAndPlots::new);
     var partBFuture =
         gatesFuture
             .thenCombine(botsFuture, GatesAndBots::new)
-            .thenCombine(mapsFuture, DomainPartB::new);
+            .thenCombine(
+                mapsFuture.thenCombine(seasonalFuture, MapsAndSeasonal::new), DomainPartB::new);
 
     return contextFuture
         .thenCombine(partAFuture, (ctx, a) -> new DomainPartA(ctx, a.market(), a.plots()))
@@ -174,30 +176,33 @@ public final class StatsBackfillCoordinator {
       return false;
     }
     var names = a.names().playerNames();
-    var townNames = townNamesById(a.names().towns());
+    var townNames = SeasonalWire.townNamesById(a.names().towns());
     var shopMarket = a.market().map(m -> toShopMarket(m, names)).orElse(null);
     var plots = toCreativePlots(a.plots(), names);
     var stargates = toStargateNetworks(gates, names, townNames);
     var bots = toRwfBots(b.gb().bots());
-    var maps = toRwfMaps(b.maps());
+    var maps = toRwfMaps(b.ms().maps());
+    var seasonal = b.ms().seasonal().map(s -> SeasonalWire.toSnapshot(s, names)).orElse(null);
 
     if (shopMarket == null
         && plots.isEmpty()
         && stargates.isEmpty()
         && bots.isEmpty()
-        && maps.isEmpty()) {
+        && maps.isEmpty()
+        && seasonal == null) {
       return false;
     }
 
-    var hashBasis = new StatsWire.DomainSnapshots("", shopMarket, plots, stargates, bots, maps);
-    var hash = sha256(JSON.writeValueAsString(hashBasis));
+    var hashBasis =
+        new StatsWire.DomainSnapshots("", shopMarket, plots, stargates, bots, maps, seasonal);
+    var hash = SeasonalWire.sha256(JSON.writeValueAsString(hashBasis));
     if (hash.equals(lastDomainHash.get())) {
       return false;
     }
     lastDomainHash.set(hash);
     var snapshot =
         new StatsWire.DomainSnapshots(
-            capturedAt.toString(), shopMarket, plots, stargates, bots, maps);
+            capturedAt.toString(), shopMarket, plots, stargates, bots, maps, seasonal);
     service.bufferDomainSnapshots(snapshot);
     return true;
   }
@@ -458,7 +463,7 @@ public final class StatsBackfillCoordinator {
             s.journey(),
             s.firstPlayedAt(),
             s.skinTextureHash());
-    return sha256(JSON.writeValueAsString(normalized));
+    return SeasonalWire.sha256(JSON.writeValueAsString(normalized));
   }
 
   private static List<List<UUID>> partition(List<UUID> items, int chunkSize) {
@@ -590,30 +595,8 @@ public final class StatsBackfillCoordinator {
         .toList();
   }
 
-  private static Map<UUID, String> townNamesById(List<TownAnalyticsRead.TownDirectoryEntry> towns) {
-    var map = new LinkedHashMap<UUID, String>(towns.size());
-    for (var town : towns) {
-      map.put(town.townId(), PlayerSnapshotAssembler.boundTownName(town.name()));
-    }
-    return Map.copyOf(map);
-  }
-
-  /** The recorded name, else {@link PlayerNames#UNKNOWN}: the stats site never shows an id. */
   private static String resolveName(UUID uuid, Map<UUID, String> names) {
-    var known = names.get(uuid);
-    if (known != null && !known.isBlank()) {
-      return CombatClassifier.boundName(known);
-    }
-    return PlayerNames.UNKNOWN;
-  }
-
-  private static String sha256(String input) {
-    try {
-      var digest = MessageDigest.getInstance("SHA-256");
-      return HexFormat.of().formatHex(digest.digest(input.getBytes(StandardCharsets.UTF_8)));
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException("SHA-256 unavailable", e);
-    }
+    return SeasonalWire.resolvePlayerName(uuid, names);
   }
 
   private <T> CompletableFuture<T> safe(CompletableFuture<T> future, T fallback, String what) {
@@ -638,7 +621,10 @@ public final class StatsBackfillCoordinator {
       List<StargateStatsRead.NetworkSummary> gates,
       List<SndBotsAnalyticsRead.BotPersonalitySummary> bots) {}
 
-  private record DomainPartB(GatesAndBots gb, List<SndAnalyticsRead.MapSummaryRow> maps) {}
+  private record MapsAndSeasonal(
+      List<SndAnalyticsRead.MapSummaryRow> maps, Optional<SeasonalStatsRead.Snapshot> seasonal) {}
+
+  private record DomainPartB(GatesAndBots gb, MapsAndSeasonal ms) {}
 
   private record DiscoveredPlayers(List<UUID> orderedUuids, Map<UUID, String> names) {}
 

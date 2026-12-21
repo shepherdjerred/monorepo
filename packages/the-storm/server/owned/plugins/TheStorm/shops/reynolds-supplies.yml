@@ -2,7 +2,7 @@
 # for 128 crystals on purpose, to cap player prices. NPC asks price the
 # convenience of buying on demand and leave room for player shops.
 #
-# currency is what every price is paid in: CRYSTALS or FESTIVAL_TOKENS (the
+# currency is what every price is paid in: CRYSTALS or an event currency (e.g. VIGIL_EMBERS)
 # seasonal events' currency). availability is always, or season:<event> for a
 # shop that opens only while that seasonal event runs (the event id from
 # seasonal.yml). Both are required.

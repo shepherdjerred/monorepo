@@ -126,29 +126,27 @@ final class ShopTextsTest {
             var plural = amount.amount() != 1;
             return amount.amount()
                 + switch (amount.currency()) {
-                  case FESTIVAL_TOKENS -> plural ? " Festival Tokens" : " Festival Token";
+                  case VIGIL_EMBERS -> plural ? " Vigil Embers" : " Vigil Ember";
                   default -> plural ? " crystals" : " crystal";
                 };
           }
 
           @Override
           public String symbol(Money amount) {
-            return amount.amount()
-                + (amount.currency() == CurrencyId.FESTIVAL_TOKENS ? " FT" : " CR");
+            return amount.amount() + (amount.currency() == CurrencyId.VIGIL_EMBERS ? " VE" : " CR");
           }
         };
-    var tokens = new ShopTexts(both).in(CurrencyId.FESTIVAL_TOKENS);
+    var tokens = new ShopTexts(both).in(CurrencyId.VIGIL_EMBERS);
     var entry =
         new CatalogEntry("coal", 16, Optional.of(48L), Optional.empty(), OptionalInt.empty());
 
-    assertThat(tokens.entryPrices(entry)).isEqualTo("Buy 48 FT");
-    assertThat(tokens.words(1)).isEqualTo("1 Festival Token");
+    assertThat(tokens.entryPrices(entry)).isEqualTo("Buy 48 VE");
+    assertThat(tokens.words(1)).isEqualTo("1 Vigil Ember");
     assertThat(tokens.problem(new TradeProblem.CustomerCannotPay(3, 16), "Coal"))
         .isEqualTo(
-            "Not enough Festival Tokens: that costs 16 Festival Tokens and you have 3 Festival"
-                + " Tokens.");
+            "Not enough Vigil Embers: that costs 16 Vigil Embers and you have 3 Vigil Embers.");
     assertThat(tokens.refunded(new TradeProblem.OutOfStock(0, 16), "Coal"))
-        .endsWith("Your Festival Tokens were returned.");
+        .endsWith("Your Vigil Embers were returned.");
     assertThat(new ShopTexts(both).words(2)).isEqualTo("2 crystals");
     assertThat(ShopTexts.outOfSeason("Vigil Market", "winter_vigil"))
         .isEqualTo("Vigil Market is closed. It opens only during the Winter Vigil event.");

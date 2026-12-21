@@ -2,9 +2,11 @@ package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
+import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.EconomyError;
 import com.shepherdjerred.thestorm.economy.app.KeyedTransfer;
 import com.shepherdjerred.thestorm.economy.app.Money;
+import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Receipt;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
@@ -16,7 +18,9 @@ import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.titles.app.TitleGrants;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -34,11 +38,21 @@ final class RewardGiver {
   /** The optional modules rewards are paid through. */
   record Ports(
       Optional<Wallets> wallets,
+      Optional<MoneyFormatter> money,
       Optional<SpellScrolls> scrolls,
       Optional<StormShards> shards,
-      Optional<TitleGrants> titles) {}
+      Optional<TitleGrants> titles) {
+    Ports(
+        Optional<Wallets> wallets,
+        Optional<SpellScrolls> scrolls,
+        Optional<StormShards> shards,
+        Optional<TitleGrants> titles) {
+      this(wallets, Optional.empty(), scrolls, shards, titles);
+    }
+  }
 
   private final Ports ports;
+  private final Map<String, CurrencyId> eventCurrencies = new HashMap<>();
 
   RewardGiver(Ports ports) {
     this.ports = ports;
@@ -46,11 +60,30 @@ final class RewardGiver {
 
   /** Fails at enable when content names an unknown item or a reward whose module is off. */
   void validate(SeasonalConfig config) {
+    eventCurrencies.clear();
     for (var event : config.events()) {
+      var currency = CurrencyId.fromKey(event.currency());
+      if (!currency.seasonal()) {
+        throw new IllegalStateException(
+            event.id() + " currency must be a seasonal currency: " + event.currency());
+      }
+      eventCurrencies.put(event.id(), currency);
       for (var activity : event.activities()) {
         rewardsOf(activity).forEach(reward -> validate(event.id(), reward));
       }
     }
+  }
+
+  CurrencyId currencyFor(String eventId) {
+    var currency = eventCurrencies.get(eventId);
+    if (currency == null) {
+      throw new IllegalStateException("no validated seasonal currency for event: " + eventId);
+    }
+    return currency;
+  }
+
+  Optional<MoneyFormatter> formatter() {
+    return ports.money();
   }
 
   private static Stream<Reward> rewardsOf(Activity activity) {
@@ -134,7 +167,8 @@ final class RewardGiver {
       UUID player, SeasonalStore.Claim claim, int index) {
     return switch (claim.rewards().get(index)) {
       case Reward.Crystals(var amount) -> pay(player, claim, index, Money.crystals(amount));
-      case Reward.Tokens(var amount) -> pay(player, claim, index, Money.festivalTokens(amount));
+      case Reward.Tokens(var amount) ->
+          pay(player, claim, index, Money.of(currencyFor(claim.eventId()), amount));
       case Reward.Title(var title) ->
           ports
               .titles()

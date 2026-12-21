@@ -33,6 +33,14 @@ granted:
     name: Vigil Keeper
     miniMessage: "<aqua>Vigil Keeper</aqua>"
     hint: Find every hidden present during Winter Vigil
+  - id: hearthbearer
+    name: Hearthbearer
+    miniMessage: "<gold>Hearthbearer</gold>"
+    hint: Purchase from the Winter Vigil Market
+  - id: solstice_watch
+    name: Solstice Watch
+    miniMessage: "<aqua>Solstice Watch</aqua>"
+    hint: Complete the Keeper of the Long Night quest during Winter Vigil
   - id: frost_angler
     name: Frost Angler
     miniMessage: "<blue>Frost Angler</blue>"

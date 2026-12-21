@@ -1,7 +1,7 @@
 id: harvest-moon
 name: Harvest Market
-greeting: Spend Festival Tokens on seeds and supplies for a harvest supper.
-currency: FESTIVAL_TOKENS
+greeting: Spend Harvest Sheaves on seeds and supplies for a harvest supper.
+currency: HARVEST_SHEAVES
 availability: season:harvest_moon
 entries:
   - { item: wheat_seeds, quantity: 16, buy: 3, sell: null, dailyLimit: 64 }

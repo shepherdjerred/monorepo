@@ -26,8 +26,9 @@ export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "1 hour",
     workflowExecutionTimeout: "30 minutes",
     memo: "Publish due seasonal event notices to Discord, XenForo, and The Storm",
-    initialPauseNote:
+    retiredPauseNotes: [
       "Awaiting 100% candidate traffic for stormSeasonalCalendar, the seasonal forum worker, and the verified Discord destination",
+    ],
   },
   {
     id: "the-storm-weekly-news",
@@ -134,8 +135,22 @@ export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "5 minutes",
     workflowExecutionTimeout: "5 minutes",
     memo: "Reconcile the approved Winter Vigil lantern or original Spawn Town fountain when Paper is available",
-    initialPauseNote:
+    retiredPauseNotes: [
       "Awaiting approval of the Spawn Town lantern placement and live Paper acceptance",
+    ],
+  },
+  {
+    id: "the-storm-seasonal-world",
+    workflowType: "runStormSeasonalWorldReconciliationWorkflow",
+    args: [],
+    timing: { kind: "interval", every: "15 minutes" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: "5 minutes",
+    workflowExecutionTimeout: "5 minutes",
+    memo: "Reconcile seasonal Spawn world overlays and automatic thaw when Paper is available",
+    initialPauseNote:
+      "Awaiting Snowy/Festive Spawn overlay deployment and sandbox sign-off",
   },
   {
     id: "the-storm-rwf-recording-archive",

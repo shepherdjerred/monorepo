@@ -356,6 +356,18 @@ function replaceDomainTables(db: Database, snap: DomainSnapshots): void {
       );
     }
   }
+  if (snap.seasonal !== undefined && snap.seasonal !== null) {
+    db.query(
+      `INSERT OR REPLACE INTO seasonal_state (
+        id, captured_at, time_zone, active_events_json, upcoming_events_json
+      ) VALUES (1, ?, ?, ?, ?)`,
+    ).run(
+      snap.capturedAt,
+      snap.seasonal.timeZone,
+      JSON.stringify(snap.seasonal.activeEvents),
+      JSON.stringify(snap.seasonal.upcomingEvents),
+    );
+  }
 }
 
 export function applyDomainSnapshots(
