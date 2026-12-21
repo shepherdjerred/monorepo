@@ -66,6 +66,7 @@ function makeRegistryClient(agent: AgentRecord): AgentInspectClient {
     children: [],
     snapshots: [],
     priority: { priority: "p1", revision: 2 },
+    usage: null,
   };
   const ownership: AgentOwnership = {
     agent,
@@ -74,6 +75,8 @@ function makeRegistryClient(agent: AgentRecord): AgentInspectClient {
     children: [],
     worktrees: [],
     links: [],
+    usage: null,
+    subtreeUsage: null,
   };
   return {
     resolveTarget: async ({ target }) => ({
