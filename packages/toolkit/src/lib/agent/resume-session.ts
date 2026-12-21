@@ -337,6 +337,33 @@ function urisMatchWorkspace(rawUris: string, targetPath: string): boolean {
   }
 }
 
+function readAgySummaryRows(file: string): AgySummaryRow[] {
+  const db = new Database(file, { readonly: true });
+  try {
+    return db
+      .query<AgySummaryRow, []>(
+        "SELECT conversation_id, workspace_uris, last_modified_time, last_user_input_time FROM conversation_summaries WHERE parent_conversation_id = '' AND nesting_depth = 0 AND workspace_uris != ''",
+      )
+      .all();
+  } finally {
+    db.close();
+  }
+}
+
+function matchingAgyRowId(
+  row: AgySummaryRow,
+  targetPath: string,
+  startedAtMs: number,
+): string | null {
+  const id = validSessionId(row.conversation_id);
+  if (id === null) return null;
+  const userMs = parseAgyTimestampMs(row.last_user_input_time);
+  if (userMs === null) return null;
+  const modMs = parseAgyTimestampMs(row.last_modified_time);
+  if (Math.max(userMs, modMs ?? 0) < startedAtMs) return null;
+  return urisMatchWorkspace(row.workspace_uris, targetPath) ? id : null;
+}
+
 /**
  * Antigravity updates `~/.gemini/antigravity-cli/conversation_summaries.db`
  * immediately for `-i` prompt launches and `/resume` turns (unlike
@@ -354,31 +381,17 @@ export function claimAgySummarySessions(
     "antigravity-cli",
     "conversation_summaries.db",
   );
-  const target = normalizeWorkspacePath(cwd);
-  const matched: string[] = [];
+  let rows: AgySummaryRow[];
   try {
-    const db = new Database(file, { readonly: true });
-    try {
-      const rows = db
-        .query<AgySummaryRow, []>(
-          "SELECT conversation_id, workspace_uris, last_modified_time, last_user_input_time FROM conversation_summaries WHERE parent_conversation_id = '' AND nesting_depth = 0 AND workspace_uris != ''",
-        )
-        .all();
-      for (const row of rows) {
-        const id = validSessionId(row.conversation_id);
-        if (id === null) continue;
-        const userMs = parseAgyTimestampMs(row.last_user_input_time);
-        if (userMs === null) continue;
-        const modMs = parseAgyTimestampMs(row.last_modified_time);
-        if (Math.max(userMs, modMs ?? 0) < startedAtMs) continue;
-        if (urisMatchWorkspace(row.workspace_uris, target)) matched.push(id);
-      }
-    } finally {
-      db.close();
-    }
+    rows = readAgySummaryRows(file);
   } catch {
     // Database missing, locked, or older schema; caller falls back to history.jsonl.
     return "none";
   }
+  const target = normalizeWorkspacePath(cwd);
+  const matched = rows.flatMap((row) => {
+    const id = matchingAgyRowId(row, target, startedAtMs);
+    return id === null ? [] : [id];
+  });
   return claimSession(matched);
 }

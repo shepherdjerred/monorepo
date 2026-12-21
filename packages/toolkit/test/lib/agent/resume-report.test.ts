@@ -3,12 +3,15 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { resumeArgv, supportsResume } from "#lib/agent/resume-command.ts";
+import {
+  explicitSessionId,
+  isInteractiveLaunch,
+  resumeArgv,
+  supportsResume,
+} from "#lib/agent/resume-command.ts";
 import {
   chooseOwnSession,
   encodeResumeFrame,
-  explicitSessionId,
-  isInteractiveLaunch,
   resolveAgy,
   resolveCodex,
   resolveFromIdentityRecord,

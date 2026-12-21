@@ -3,10 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { supportsResume } from "#lib/agent/resume-command.ts";
 import {
   explicitSessionId,
   isInteractiveLaunch,
+  supportsResume,
+} from "#lib/agent/resume-command.ts";
+import {
   resolveSession,
   runResumeReportLoop,
   writeToTerminal,

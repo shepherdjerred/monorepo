@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { Database } from "bun:sqlite";
 import { z } from "zod";
-import { resumeArgv, validSessionId } from "./resume-command.ts";
+import { resumeArgv } from "./resume-command.ts";
 import {
   claimAgySummarySessions,
   claimGrokPid,
@@ -98,36 +98,6 @@ export function encodeResumeFrame(input: ResumeFrameInput): string {
   return frame;
 }
 
-const NON_INTERACTIVE_COMMANDS = new Set([
-  "exec",
-  "review",
-  "login",
-  "logout",
-  "update",
-  "mcp",
-  "app-server",
-  "doctor",
-  "config",
-  "completion",
-  "version",
-]);
-const NON_INTERACTIVE_FLAGS = new Set([
-  "-p",
-  "--print",
-  "-h",
-  "--help",
-  "-v",
-  "-V",
-  "--version",
-]);
-
-/** One-shot or administrative launches have no conversation worth resuming. */
-export function isInteractiveLaunch(args: readonly string[]): boolean {
-  const first = args[0];
-  if (first !== undefined && NON_INTERACTIVE_COMMANDS.has(first)) return false;
-  return !args.some((arg) => NON_INTERACTIVE_FLAGS.has(arg));
-}
-
 export type ResolveContext = {
   readonly home: string;
   readonly cwd: string;
@@ -142,34 +112,6 @@ export type ResolveContext = {
    */
   readonly pid?: number;
 };
-
-/** The conversation id a launch line names, e.g. `--resume <id>` or `resume <id>`. */
-export function explicitSessionId(
-  wrapperName: string,
-  args: readonly string[],
-): string | null {
-  if (wrapperName === "codex" || wrapperName === "muse") {
-    // The wrapper puts default flags (`--no-daemon -c …`) before the verb.
-    const verb = args.indexOf("resume");
-    return verb === -1 ? null : validSessionId(args[verb + 1]);
-  }
-  for (const [index, arg] of args.entries()) {
-    if (
-      arg === "--resume" ||
-      arg === "-r" ||
-      (wrapperName === "agy" && arg === "--conversation")
-    ) {
-      return validSessionId(args[index + 1]);
-    }
-    if (arg.startsWith("--resume=")) {
-      return validSessionId(arg.slice("--resume=".length));
-    }
-    if (wrapperName === "agy" && arg.startsWith("--conversation=")) {
-      return validSessionId(arg.slice("--conversation=".length));
-    }
-  }
-  return null;
-}
 
 /**
  * Two agents can share a cwd, so "the newest conversation here" may belong to
