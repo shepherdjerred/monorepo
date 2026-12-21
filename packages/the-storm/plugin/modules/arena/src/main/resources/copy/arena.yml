@@ -20,7 +20,7 @@ command:
   unknown_arena: "There is no arena called {id}."
   not_in_arena: "You are not in an arena."
   players_only: "Only players can do that."
-  usage: "/arena join <arena>, /arena class <class>, /arena ready, /arena leave, /arena spec <arena>, /arena list, /arena top <arena>"
+  usage: "/arena join <arena>, /arena class <class>, /arena ready, /arena pick, /arena leave, /arena spec <arena>, /arena list, /arena top <arena>"
   list_state_fighting: "fighting"
   list_state_open: "open"
   list_state_gathering: "gathering"

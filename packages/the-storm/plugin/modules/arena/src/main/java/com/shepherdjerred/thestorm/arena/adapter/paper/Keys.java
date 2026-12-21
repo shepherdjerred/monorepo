@@ -22,6 +22,7 @@ final class Keys {
   private final NamespacedKey legendary;
   private final NamespacedKey rarity;
   private final NamespacedKey identity;
+  private final NamespacedKey carePackage;
 
   Keys(Plugin plugin) {
     this.item = new NamespacedKey(plugin, "arena_item");
@@ -32,6 +33,7 @@ final class Keys {
     this.legendary = new NamespacedKey(plugin, "survival_legendary");
     this.rarity = new NamespacedKey(plugin, "survival_rarity");
     this.identity = new NamespacedKey(plugin, "survival_equipment_id");
+    this.carePackage = new NamespacedKey(plugin, "care_package");
   }
 
   void rarity(ItemStack stack, com.shepherdjerred.thestorm.arena.domain.survival.GearRarity value) {
@@ -101,6 +103,21 @@ final class Keys {
     return !stack.isEmpty()
         && stack.hasItemMeta()
         && stack.getItemMeta().getPersistentDataContainer().has(item, PersistentDataType.BOOLEAN);
+  }
+
+  /** Marks {@code stack} as a claimable Colosseum Care Package crate (and an arena item). */
+  void tagCarePackage(ItemStack stack) {
+    tag(stack);
+    stack.editMeta(meta ->
+        meta.getPersistentDataContainer().set(carePackage, PersistentDataType.BOOLEAN, true));
+  }
+
+  boolean isCarePackage(ItemStack stack) {
+    return isArenaItem(stack)
+        && stack
+            .getItemMeta()
+            .getPersistentDataContainer()
+            .has(carePackage, PersistentDataType.BOOLEAN);
   }
 
   void gear(ItemStack stack, String id) {

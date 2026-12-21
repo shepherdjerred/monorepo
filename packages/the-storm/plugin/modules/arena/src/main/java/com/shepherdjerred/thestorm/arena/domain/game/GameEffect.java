@@ -63,6 +63,23 @@ public sealed interface GameEffect {
   record RestockChests() implements GameEffect {}
 
   /**
+   * Award a boss Heart Container (+1 max heart, full heal and +1 reroll token) for this run.
+   *
+   * @param player the fighter
+   * @param wave the boss wave cleared
+   */
+  record GrantHeartContainer(UUID player, int wave) implements GameEffect {}
+
+  /**
+   * Drop a combat-safe Care Package draft for a fighter at a 5-wave checkpoint.
+   *
+   * @param player the fighter
+   * @param wave the wave cleared
+   * @param boss whether the cleared wave was a boss wave
+   */
+  record GrantCarePackage(UUID player, int wave, boolean boss) implements GameEffect {}
+
+  /**
    * Send a fighter to a player spawn, with the class's wolves.
    *
    * @param player the player

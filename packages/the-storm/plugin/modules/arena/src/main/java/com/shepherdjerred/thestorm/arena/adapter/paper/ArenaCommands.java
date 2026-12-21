@@ -73,6 +73,9 @@ final class ArenaCommands {
     for (var alias : List.of("ready", "r")) {
       root.then(readyCommand(alias));
     }
+    for (var alias : List.of("pick", "package", "upgrade")) {
+      root.then(pickCommand(alias));
+    }
     for (var alias : List.of("list", "arenas")) {
       root.then(listCommand(alias));
     }
@@ -167,6 +170,12 @@ final class ArenaCommands {
     return Commands.literal(literal)
         .requires(permission(ArenaPermissions.PLAY))
         .executes(context -> asPlayer(context, this::ready));
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> pickCommand(String literal) {
+    return Commands.literal(literal)
+        .requires(permission(ArenaPermissions.PLAY))
+        .executes(context -> asPlayer(context, this::pickCarePackage));
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> listCommand(String literal) {
@@ -308,6 +317,19 @@ final class ArenaCommands {
                     .handle(new GameEvent.Ready(player.getUniqueId()))
                     .ifPresent(error -> Texts.error(player, error)),
             () -> Texts.error(player, ArenaCopy.commandNotInArena()));
+  }
+
+  private void pickCarePackage(Player player) {
+    var runner = arenas.of(player.getUniqueId());
+    if (runner.isEmpty() || !(runner.orElseThrow() instanceof GameRunner classic)) {
+      Texts.error(player, ArenaCopy.commandNotInArena());
+      return;
+    }
+    if (!classic.isFighter(player.getUniqueId())) {
+      Texts.error(player, ArenaCopy.commandNotInArena());
+      return;
+    }
+    classic.carePackages().open(player);
   }
 
   private static int usage(CommandSender sender) {
