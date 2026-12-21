@@ -1461,7 +1461,7 @@
     "packages/delivery/src/client/routes/commits/commits.tsx": 427,
     "packages/delivery/src/client/routes/lists.tsx": 476,
     "packages/delivery/src/client/worker-pool.tsx": 413,
-    "packages/delivery/src/infrastructure/argo-recovery/unsynced.ts": 484,
+    "packages/delivery/src/infrastructure/argo-recovery/unsynced.ts": 468,
     "packages/delivery/src/infrastructure/catalog/reconcile.ts": 447,
     "packages/delivery/src/infrastructure/delivery-requests.ts": 450,
     "packages/delivery/src/infrastructure/hub/commits.ts": 500,

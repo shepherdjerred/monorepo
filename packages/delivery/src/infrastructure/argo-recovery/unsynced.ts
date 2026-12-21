@@ -7,6 +7,7 @@ import type { ApplicationReader } from "#infrastructure/kubernetes/application-r
 import { renderApplication } from "#shared/model/application-render.ts";
 import type { RecipeDefinition } from "#shared/model/recipe-contract.ts";
 import { requireAcceptedSelfHealingSource } from "./accepted-self-heal.ts";
+import { requirePriorOperation } from "./prior-self-heal.ts";
 
 type KubernetesRecipe = Extract<
   RecipeDefinition,
@@ -33,6 +34,7 @@ export type SettledApplicationReadback = {
 export const ArgoRecoverySchema = z.object({
   metadata: z.object({
     name: z.string(),
+    uid: z.string().min(1).optional(),
     resourceVersion: z.string().min(1),
     annotations: z.record(z.string(), z.string()),
   }),
@@ -42,7 +44,16 @@ export const ArgoRecoverySchema = z.object({
       phase: z.enum(["Running", "Terminating", "Succeeded", "Failed", "Error"]),
       finishedAt: z.iso.datetime({ offset: true }).optional(),
       operation: z.object({
-        info: z.array(z.object({ name: z.string(), value: z.string() })),
+        info: z
+          .array(z.object({ name: z.string(), value: z.string() }))
+          .nullish()
+          .transform((value) => value ?? []),
+        initiatedBy: z
+          .object({
+            automated: z.boolean().optional(),
+            username: z.string().optional(),
+          })
+          .nullish(),
       }),
       syncResult: z
         .object({
@@ -184,42 +195,6 @@ function requireQuiescentOwner(
     );
   requireSettledJobs(current);
   return { operation, finishedAt };
-}
-
-function requirePriorOperation(
-  current: UnsyncedApplication,
-  detail: DeploymentDetail,
-  target: SyncTarget,
-) {
-  const info = current.status.operationState.operation.info;
-  const requests = info.filter(
-    (entry) => entry.name === "ci.sjer.red/request-id",
-  );
-  const identities = info.filter(
-    (entry) => entry.name === "ci.sjer.red/operation-id",
-  );
-  const priorRequestId = requests[0]?.value;
-  const identity = identities[0]?.value;
-  if (
-    priorRequestId === undefined ||
-    identity === undefined ||
-    requests.length !== 1 ||
-    identities.length !== 1
-  )
-    throw new DeliveryError(
-      "CONFLICT",
-      `Application ${target.application} has no unique prior operation identity; keep target ownership`,
-    );
-  const ownRequestId = deliveryOperationId(detail.deployment.id);
-  const applySafetyId = detail.stages.find(
-    (stage) => stage.key === target.applySafetyStage,
-  )?.operationId;
-  if (priorRequestId === ownRequestId || priorRequestId === applySafetyId)
-    throw new DeliveryError(
-      "CONFLICT",
-      `Application ${target.application} carries this deployment's request without a recorded sync step; keep target ownership`,
-    );
-  return { priorRequestId, identity };
 }
 
 function latestHistory(current: UnsyncedApplication) {
@@ -452,11 +427,14 @@ export function inspectNeverRequestedSync(
     detail,
     target.application,
   );
-  const { priorRequestId, identity } = requirePriorOperation(
+  const { priorRequestId, identity } = requirePriorOperation({
+    raw,
     current,
+    latest: latestHistory(current),
     detail,
     target,
-  );
+    beforeIso: stage.startedAt,
+  });
   if (priorRequestId === stage.operationId)
     throw new DeliveryError(
       "CONFLICT",
@@ -528,12 +506,18 @@ export async function inspectUnsyncedTarget(
     detail,
     target.application,
   );
-  const { priorRequestId, identity } = requirePriorOperation(
+  const latest = latestHistory(current);
+  const safetyStartedAt =
+    detail.stages.find((stage) => stage.key === target.applySafetyStage)
+      ?.startedAt ?? null;
+  const { priorRequestId, identity } = requirePriorOperation({
+    raw,
     current,
+    latest,
     detail,
     target,
-  );
-  const latest = latestHistory(current);
+    beforeIso: safetyStartedAt,
+  });
   if (fingerprint(current.spec.source) === fingerprint(latest.source))
     requireAcceptedSelfHealingSource(raw, detail, target.application);
   const source =

@@ -14,6 +14,12 @@ import {
 } from "@shepherdjerred/delivery/model-contract";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { modelRecipe } from "#lib/delivery/model/recipe.ts";
+import {
+  FINISH_ACTIVITY,
+  LEASE_ACTIVITY,
+  proveLeaseLapseApprovalClose,
+  type ClosingActivityFailure,
+} from "./approval-wait-lease.ts";
 
 type History = temporal.api.history.v1.IHistory;
 type HistoryEvent = temporal.api.history.v1.IHistoryEvent;
@@ -82,25 +88,49 @@ function requireHistoryStart(
     );
 }
 
-function requireClosingFailure(closed: HistoryEvent | undefined) {
-  const failure = closed?.workflowExecutionFailedEventAttributes?.failure;
-  const activity = failure?.activityFailureInfo;
-  if (failure == null || activity == null || closed?.eventId == null)
+const CLOSING_ACTIVITIES: ReadonlySet<string> = new Set([
+  STEP_ACTIVITY,
+  LEASE_ACTIVITY,
+  FINISH_ACTIVITY,
+]);
+
+const EventIdSchema = z
+  .custom<{ toString: () => string }>((value) => value != null)
+  .transform((value) => value.toString());
+
+const ClosingFailureSchema = z.object({
+  eventId: EventIdSchema,
+  workflowExecutionFailedEventAttributes: z.object({
+    failure: z.object({
+      cause: z.object({ message: z.string() }),
+      activityFailureInfo: z.object({
+        scheduledEventId: EventIdSchema,
+        startedEventId: EventIdSchema,
+        activityId: z.string().min(1),
+        activityType: z.object({
+          name: z.string().refine((name) => CLOSING_ACTIVITIES.has(name)),
+        }),
+      }),
+    }),
+  }),
+});
+
+function requireClosingFailure(
+  closed: HistoryEvent | undefined,
+): ClosingActivityFailure {
+  const parsed = ClosingFailureSchema.safeParse(closed);
+  if (!parsed.success)
     throw new Error("Native Workflow did not close on its exact approval wait");
-  const scheduledEventId = activity.scheduledEventId?.toString();
-  const startedEventId = activity.startedEventId?.toString();
-  if (
-    scheduledEventId === undefined ||
-    startedEventId === undefined ||
-    activity.activityType?.name !== STEP_ACTIVITY
-  )
-    throw new Error("Native Workflow did not close on its exact approval wait");
+  const { eventId, workflowExecutionFailedEventAttributes: attrs } =
+    parsed.data;
+  const { activityFailureInfo: activity, cause } = attrs.failure;
   return {
-    closedEventId: closed.eventId.toString(),
-    scheduledEventId,
-    startedEventId,
-    activityId: z.string().min(1).parse(activity.activityId),
-    message: z.string().parse(failure.cause?.message),
+    closedEventId: eventId,
+    scheduledEventId: activity.scheduledEventId,
+    startedEventId: activity.startedEventId,
+    activityId: activity.activityId,
+    activityType: activity.activityType.name,
+    message: cause.message,
   };
 }
 
@@ -110,9 +140,15 @@ function findEvent(events: HistoryEvent[], id: string) {
 
 function requireFailedAttempt(
   events: HistoryEvent[],
-  close: ReturnType<typeof requireClosingFailure>,
+  close: ClosingActivityFailure,
 ) {
-  const { scheduledEventId, startedEventId, activityId, message } = close;
+  const {
+    scheduledEventId,
+    startedEventId,
+    activityId,
+    activityType,
+    message,
+  } = close;
   const scheduled = events.find(
     (event) => event.eventId?.toString() === scheduledEventId,
   )?.activityTaskScheduledEventAttributes;
@@ -129,7 +165,7 @@ function requireFailedAttempt(
   });
   if (
     failed?.eventId == null ||
-    scheduled?.activityType?.name !== STEP_ACTIVITY ||
+    scheduled?.activityType?.name !== activityType ||
     scheduled.activityId !== activityId ||
     attempted?.scheduledEventId?.toString() !== scheduledEventId ||
     failed.activityTaskFailedEventAttributes?.failure?.message !== message
@@ -141,7 +177,7 @@ function requireFailedAttempt(
 function workflowApprovalEvents(
   events: HistoryEvent[],
   deploymentId: string,
-  activityId: string,
+  closingStepActivityId: string | undefined,
 ) {
   const approvalEvents = new Set<string>();
   for (const {
@@ -158,7 +194,11 @@ function workflowApprovalEvents(
       throw new Error(
         "Native Workflow history includes possible apply activity",
       );
-    if (key !== APPROVE && step.activityId === activityId)
+    if (
+      closingStepActivityId !== undefined &&
+      key !== APPROVE &&
+      step.activityId === closingStepActivityId
+    )
       throw new Error("Native Workflow failure was outside its approval wait");
     if (key === APPROVE) approvalEvents.add(eventId.toString());
   }
@@ -203,16 +243,28 @@ export function proveApprovalWaitHistory(
   requireHistoryStart(events[0], deploymentId, runId);
   const close = requireClosingFailure(events.at(-1));
   const failedEventId = requireFailedAttempt(events, close);
-  requireWaitingResults(
+  const approvals = workflowApprovalEvents(
     events,
-    workflowApprovalEvents(events, deploymentId, close.activityId),
+    deploymentId,
+    close.activityType === STEP_ACTIVITY ? close.activityId : undefined,
   );
-  const prefix = `Delivery API deployments/${encodeURIComponent(deploymentId)} returned HTTP 500 INTERNAL: Delivery request failed (request `;
-  if (!close.message.startsWith(prefix) || !close.message.endsWith(")"))
-    throw new Error(
-      "Approval wait failure lacks its exact Delivery API refusal",
+  requireWaitingResults(events, approvals);
+  let requestId: string;
+  if (close.activityType === STEP_ACTIVITY) {
+    const prefix = `Delivery API deployments/${encodeURIComponent(deploymentId)} returned HTTP 500 INTERNAL: Delivery request failed (request `;
+    if (!close.message.startsWith(prefix) || !close.message.endsWith(")"))
+      throw new Error(
+        "Approval wait failure lacks its exact Delivery API refusal",
+      );
+    requestId = z.uuid().parse(close.message.slice(prefix.length, -1));
+  } else {
+    requestId = proveLeaseLapseApprovalClose(
+      events,
+      close,
+      deploymentId,
+      approvals,
     );
-  const requestId = z.uuid().parse(close.message.slice(prefix.length, -1));
+  }
   return {
     workflowId: deliveryWorkflowId(deploymentId),
     runId,

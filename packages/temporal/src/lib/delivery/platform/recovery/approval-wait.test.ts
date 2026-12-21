@@ -155,4 +155,110 @@ describe("native failed approval-wait history", () => {
     });
     expect(prove).toThrow("completed outside its wait");
   });
+
+  it("proves a workflow closed on finishDelivery 409 after renewDeliveryLease lapsed during approval wait", () => {
+    const leaseRequestId = "2124ae50-b5f6-4107-8078-e99bce5c759e";
+    const finishRequestId = "ff3ab21e-2f69-45a8-8d19-dccb855afaa6";
+    const leaseRefusal = {
+      message: `Delivery API deployments/deployment%2F1/lease returned HTTP 409 CONFLICT: The deployment's lease lapsed; it is no longer provably owned and ends in recovery (D7) (request ${leaseRequestId})`,
+    };
+    const finishRefusal = {
+      message: `Delivery API deployments/deployment%2F1/finish returned HTTP 409 CONFLICT: Deployment result is immutable (request ${finishRequestId})`,
+    };
+    const leaseHistory: HistoryEvent[] = [
+      history()[0]!,
+      step(2, "step-plan"),
+      step(3, "step-approve"),
+      {
+        eventId: eventNumber(4),
+        activityTaskCompletedEventAttributes: {
+          scheduledEventId: eventNumber(3),
+          result: params({ waiting: true }),
+        },
+      },
+      {
+        eventId: eventNumber(5),
+        activityTaskScheduledEventAttributes: {
+          activityType: { name: "renewDeliveryLease" },
+          activityId: "5",
+          input: params(id),
+        },
+      },
+      {
+        eventId: eventNumber(6),
+        activityTaskStartedEventAttributes: {
+          scheduledEventId: eventNumber(5),
+        },
+      },
+      {
+        eventId: eventNumber(7),
+        activityTaskFailedEventAttributes: {
+          scheduledEventId: eventNumber(5),
+          startedEventId: eventNumber(6),
+          failure: leaseRefusal,
+        },
+      },
+      {
+        eventId: eventNumber(10),
+        activityTaskScheduledEventAttributes: {
+          activityType: { name: "finishDelivery" },
+          activityId: "10",
+          input: params(id, { status: "failed", evidence: [] }),
+        },
+      },
+      {
+        eventId: eventNumber(11),
+        activityTaskStartedEventAttributes: {
+          scheduledEventId: eventNumber(10),
+        },
+      },
+      {
+        eventId: eventNumber(12),
+        activityTaskFailedEventAttributes: {
+          scheduledEventId: eventNumber(10),
+          startedEventId: eventNumber(11),
+          failure: finishRefusal,
+        },
+      },
+      {
+        eventId: eventNumber(13),
+        workflowExecutionFailedEventAttributes: {
+          failure: {
+            activityFailureInfo: {
+              activityId: "10",
+              activityType: { name: "finishDelivery" },
+              scheduledEventId: eventNumber(10),
+              startedEventId: eventNumber(11),
+            },
+            cause: finishRefusal,
+          },
+        },
+      },
+    ];
+    const proof = proveApprovalWaitHistory({ events: leaseHistory }, id, runId);
+    expect(proof).toMatchObject({
+      workflowId: `delivery/${id}`,
+      runId,
+      requestId: finishRequestId,
+      scheduledEventId: "10",
+      failedEventId: "12",
+      closedEventId: "13",
+    });
+
+    const withoutLease = leaseHistory.filter(
+      (e) => !["5", "6", "7"].includes(e.eventId?.toString() ?? ""),
+    );
+    expect(() =>
+      proveApprovalWaitHistory({ events: withoutLease }, id, runId),
+    ).toThrow("after a lease lapse");
+
+    const withPostLeaseStep = [
+      ...leaseHistory.slice(0, 7),
+      step(8, "step-approve"),
+      ...leaseHistory.slice(7),
+    ];
+    expect(() =>
+      proveApprovalWaitHistory({ events: withPostLeaseStep }, id, runId),
+    ).toThrow("step after lease lapse");
+  });
 });
