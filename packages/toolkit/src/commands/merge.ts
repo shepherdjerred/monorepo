@@ -1,3 +1,4 @@
+import type { MergeTrainList } from "@shepherdjerred/ops-model/merge-train.ts";
 import { parseArgs } from "node:util";
 import {
   MergeIdSchema,
@@ -154,12 +155,22 @@ export function parseMergeOptions(
   const target = positionals[0];
   if (
     command === undefined ||
-    !["submit", "status", "wait", "retry", "cancel", "list", "timing"].includes(
-      command,
-    )
+    ![
+      "submit",
+      "status",
+      "wait",
+      "retry",
+      "cancel",
+      "list",
+      "trains",
+      "timing",
+    ].includes(command)
   )
     throw new MergeUsageError("Unknown Merge command");
-  if (positionals.length > 1 || (command === "list" && target !== undefined))
+  if (
+    positionals.length > 1 ||
+    (target !== undefined && (command === "list" || command === "trains"))
+  )
     throw new MergeUsageError("Unexpected positional arguments");
   validateOperation(command, values, target, land);
   const expected = validateAttempt(command, values);
@@ -186,9 +197,16 @@ export function parseMergeOptions(
 }
 
 type Options = ReturnType<typeof parseMergeOptions>;
-export type MergeResult = MergeStatus | MergeList | TimingReport;
+export type MergeResult =
+  | MergeStatus
+  | MergeList
+  | MergeTrainList
+  | TimingReport;
 type Runtime = {
-  client: Pick<MergeClient, "submit" | "status" | "list" | "mutate" | "timing">;
+  client: Pick<
+    MergeClient,
+    "submit" | "status" | "list" | "mutate" | "timing"
+  > & { trains?: MergeClient["trains"] };
   members: typeof submitMembers;
   refresh?: typeof refreshMembers;
   signal: AbortSignal;
@@ -243,6 +261,11 @@ export async function runMerge(
   const { client, signal } = runtime;
   const { command, target } = options;
   if (command === "list") return client.list(options.needsAction, signal);
+  if (command === "trains") {
+    if (client.trains === undefined)
+      throw new Error("Merge client does not support trains");
+    return client.trains(signal);
+  }
   if (command === "submit") return submit(options, runtime);
   const id = MergeIdSchema.parse(target);
   if (command === "timing") {

@@ -93,6 +93,7 @@ export const mergeFixtureModule: ServerModule = {
   id: "merge",
   register(app) {
     app.get("/v1", (context) => context.json(fixture));
+    app.get("/v1/trains", (context) => context.json({ items: [] }));
     app.get("/v1/:id/timing", (context) => {
       const item = fixture.items.find(
         (entry) => entry.id === context.req.param("id"),

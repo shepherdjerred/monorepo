@@ -1,5 +1,12 @@
 import { z } from "zod";
-import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
+import {
+  MergeStatusSchema,
+  type MergeStatus,
+} from "@shepherdjerred/ops-model/merge.ts";
+import {
+  MergeTrainStatusSchema,
+  type MergeTrainStatus,
+} from "@shepherdjerred/ops-model/merge-train.ts";
 import {
   parseMergeOptions,
   runMerge,
@@ -21,6 +28,7 @@ const HELP = `toolkit merge <COMMAND> [--json] [--hub-url URL]
   retry MB-N --refresh --expected-attempt N   Restack and push only this clean local downstack
   cancel MB-N [--expected-attempt N]          Ask Hub to cancel before dispatch
   list [--needs-action]                       Inspect batches
+  trains                                      Inspect active and recent Merge Trains
 
 Use --request-id UUID on writes for idempotency. Red main requires an authorized recovery PR.
 Wait exits 0 merged, 1 needs action or cancelled, 2 usage/service error, 6 timed out.
@@ -32,6 +40,7 @@ function formatItem(item: MergeStatus): string {
     .join(" ");
   return [
     `${item.id} attempt ${String(item.attempt)} ${item.state} ${members}`,
+    item.trainId === undefined ? null : `Train ${item.trainId}`,
     item.queuePosition === null
       ? null
       : `Queue position ${String(item.queuePosition)}`,
@@ -54,9 +63,47 @@ function safeJson(value: unknown) {
     typeof field === "string" ? sanitizeText(field) : field,
   );
 }
-function formatList(result: Extract<MergeResult, { items: MergeStatus[] }>) {
+function formatTrain(train: MergeTrainStatus): string {
+  const members = train.members
+    .map(
+      (entry) =>
+        `${entry.batchId}(${entry.members.map((m) => `#${String(m.pr)}`).join(",")}:${entry.status})`,
+    )
+    .join(" ");
+  return [
+    `${train.id} attempt ${String(train.attempt)} ${train.state} base ${train.baseSha.slice(0, 10)} ${members}`,
+    train.parentTrainId === null
+      ? null
+      : `Bisected from ${train.parentTrainId}`,
+    train.reason,
+    train.pipelineUrl,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function formatList(
+  result: Extract<MergeResult, { items: (MergeStatus | MergeTrainStatus)[] }>,
+) {
+  if (result.items.length === 0) return "No batches";
+  const first = result.items[0];
+  if (MergeTrainStatusSchema.safeParse(first).success) {
+    const trains = result.items.flatMap((entry) => {
+      const parsed = MergeTrainStatusSchema.safeParse(entry);
+      return parsed.success ? [parsed.data] : [];
+    });
+    return (
+      (trains.map((item) => formatTrain(item)).join("\n") ||
+        "No merge trains") +
+      (result.truncated === true ? "\nList truncated." : "")
+    );
+  }
+  const batches = result.items.flatMap((entry) => {
+    const parsed = MergeStatusSchema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  });
   return (
-    (result.items.map(formatItem).join("\n") || "No batches") +
+    (batches.map((item) => formatItem(item)).join("\n") || "No batches") +
     (result.truncated === true
       ? "\nList truncated. Use status MB-N for older batches."
       : "")
@@ -143,6 +190,19 @@ function isExecution(
     !land && command === "execute" && args.length === 1 && args[0] === "--json"
   );
 }
+
+function isTrainExecution(
+  command: string | undefined,
+  args: string[],
+  land: boolean,
+) {
+  return (
+    !land &&
+    command === "execute-train" &&
+    args.length === 1 &&
+    args[0] === "--json"
+  );
+}
 function failureReceipt(
   error: unknown,
   timedOut: boolean,
@@ -202,6 +262,12 @@ export async function handleMergeCommand(
     if (isExecution(command, args, land)) {
       const { executeMergeWorker } = await import("#lib/merge/adapter.ts");
       console.log(JSON.stringify(await executeMergeWorker()));
+      return;
+    }
+    if (isTrainExecution(command, args, land)) {
+      const { executeMergeTrainWorker } =
+        await import("#lib/merge/train-worker.ts");
+      console.log(JSON.stringify(await executeMergeTrainWorker()));
       return;
     }
     const options = parseMergeOptions(command, args, land);

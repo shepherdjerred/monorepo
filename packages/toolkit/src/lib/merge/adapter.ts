@@ -105,7 +105,7 @@ const MergeCommitQuerySchema = z.object({
 
 /** GitHub REST API 2026-03-10 omits merge_commit_sha on pull request payloads.
  * Read the merged commit OID via GraphQL when REST does not include it. */
-async function readMergeCommitSha(
+export async function readMergeCommitSha(
   github: GitHubClient,
   pr: number,
 ): Promise<string | null> {

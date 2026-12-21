@@ -1,0 +1,75 @@
+import { DEFAULT_MERGE_TRAIN_CONFIG } from "@shepherdjerred/ops-model/merge-train.ts";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const flag = vi.hoisted(() => vi.fn());
+vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
+  createFlagConfigSource: () => ({ name: "flag", get: flag }),
+}));
+import { mergeTrainConfig } from "#infrastructure/digest-flag";
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  flag.mockResolvedValue(undefined);
+});
+
+describe("merge train flag configuration", () => {
+  it("defaults disabled with standard batching settings on absence", async () => {
+    expect(await mergeTrainConfig()).toEqual(DEFAULT_MERGE_TRAIN_CONFIG);
+  });
+
+  it("resolves live boolean and JSON variant settings from Flags", async () => {
+    const answers: Record<string, unknown> = {
+      mergeTrainEnabled: true,
+      mergeTrainSettings: JSON.stringify({
+        coalesceWindowSeconds: 45,
+        maxBatchSize: 8,
+        speculativeOverlap: false,
+      }),
+    };
+    flag.mockImplementation(({ key }: { key: string }) =>
+      Promise.resolve({ value: answers[key] }),
+    );
+    expect(await mergeTrainConfig()).toEqual({
+      enabled: true,
+      coalesceWindowSeconds: 45,
+      maxBatchSize: 8,
+      speculativeOverlap: false,
+    });
+  });
+
+  it("preserves explicit false without falling through to defaults", async () => {
+    flag.mockImplementation(({ key }: { key: string }) =>
+      Promise.resolve(
+        key === "mergeTrainEnabled" ? { value: false } : undefined,
+      ),
+    );
+    expect(await mergeTrainConfig()).toEqual({
+      ...DEFAULT_MERGE_TRAIN_CONFIG,
+      enabled: false,
+    });
+  });
+
+  it("rejects malformed merge-train-settings payloads", async () => {
+    flag.mockImplementation(({ key }: { key: string }) =>
+      Promise.resolve(
+        key === "mergeTrainSettings"
+          ? { value: JSON.stringify({ maxBatchSize: 99 }) }
+          : { value: true },
+      ),
+    );
+    await expect(mergeTrainConfig()).rejects.toThrow();
+  });
+
+  it("observes flag source outages and falls back to safe disabled defaults", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {
+      // Assert warning observation without noisy test stderr.
+    });
+    flag.mockRejectedValue(new Error("flags offline"));
+    try {
+      expect(await mergeTrainConfig()).toEqual(DEFAULT_MERGE_TRAIN_CONFIG);
+      expect(warn).toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});

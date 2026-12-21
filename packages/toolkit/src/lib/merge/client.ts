@@ -11,6 +11,10 @@ import {
   type MergeStatus,
   type MergeSubmission,
 } from "@shepherdjerred/ops-model/merge.ts";
+import {
+  MergeTrainListSchema,
+  type MergeTrainList,
+} from "@shepherdjerred/ops-model/merge-train.ts";
 import type { z } from "zod";
 import { sanitizeText } from "#lib/ci/redaction.ts";
 import { hubBaseUrl } from "#lib/incidents/client.ts";
@@ -83,6 +87,9 @@ export class MergeClient {
       MergeListSchema,
       signal,
     );
+  }
+  trains(signal: AbortSignal): Promise<MergeTrainList> {
+    return this.#read("/trains", MergeTrainListSchema, signal);
   }
   async status(
     id: string,

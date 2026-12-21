@@ -177,6 +177,74 @@
     gap: 12px;
     color: var(--ui-muted);
   }
+  .mq-trains {
+    display: grid;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--ui-rule);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-head);
+    margin-bottom: 10px;
+  }
+  .mq-trains-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--ui-text-sm);
+    color: var(--ui-ink);
+  }
+  .mq-trains-title span {
+    color: var(--ui-muted);
+  }
+  .mq-trains-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mq-train-entry {
+    display: grid;
+    gap: 4px;
+    padding: 8px 10px;
+    border: 1px solid var(--ui-rule);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-bg);
+    font-size: var(--ui-text-sm);
+  }
+  .mq-train-entry[data-tone="ok"] {
+    border-color: var(--ui-ok-edge, var(--ui-rule));
+  }
+  .mq-train-entry[data-tone="bad"] {
+    border-color: var(--ui-bad-edge, var(--ui-rule));
+  }
+  .mq-train-top,
+  .mq-train-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .mq-train-id,
+  .mq-train-bisect,
+  .mq-train-base,
+  .mq-train-foot a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .mq-train-phase,
+  .mq-train-bisect,
+  .mq-train-base {
+    color: var(--ui-muted);
+  }
+  .mq-train-prs {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ui-ink);
+  }
   @container mq (max-width: 890px) {
     .mq-toolbar {
       display: grid;

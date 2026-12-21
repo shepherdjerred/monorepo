@@ -1,4 +1,3 @@
-import { SQL } from "bun";
 import {
   MergeClaimResponseSchema,
   MergeStatusSchema,
@@ -7,16 +6,17 @@ import {
   type MergeOutcome,
   type MergeWork,
 } from "@shepherdjerred/ops-model/merge.ts";
-import { createEmptyTestDatabase } from "@shepherdjerred/test-postgres";
 import { woodpeckerPipelineLink } from "@shepherdjerred/ops-model/tool-links.ts";
-import { Hono } from "hono";
 import { expect, test } from "vitest";
 import { migrateMerge } from "@shepherdjerred/merge/migrate";
-import { createMergeServerModule } from "#modules/merge/server.ts";
-import { mountModules } from "#server/platform/module";
+import {
+  createMergeTestDb,
+  MERGE_BASE_PATH as base,
+  MERGE_INTERNAL_PATH as internal,
+  MERGE_OPERATOR_HEADERS as operator,
+  mountMergeTestApp,
+} from "./merge-fixture.ts";
 
-const base = "/api/merge/v1";
-const internal = "/api/merge/internal/v1";
 const workerToken = crypto.randomUUID();
 const producerToken = crypto.randomUUID();
 const mainPipeline = {
@@ -28,7 +28,6 @@ const mainPipeline = {
   reason: "Published the exact main tip",
 };
 const auth = { Authorization: "Bearer " + workerToken };
-const operator = { origin: "http://localhost" };
 const uuid = () => crypto.randomUUID();
 const member = (pr: number) => ({ pr, headSha: "a".repeat(40) });
 const single = (pr: number) => ({
@@ -46,39 +45,16 @@ const ready: MergeOutcome = {
 };
 
 async function setup() {
-  const handle = await createEmptyTestDatabase({
-    prefix: "delivery",
-    kind: "test",
-  });
-  const sql = new SQL(handle.url);
-  await migrateMerge(sql);
+  const { handle, sql } = await createMergeTestDb();
   await migrateMerge(sql);
   const open = new Set(["INC-5"]);
   function server() {
-    const app = new Hono();
-    const module = createMergeServerModule({
+    const { app, module, post } = mountMergeTestApp({
       databaseUrl: handle.url,
       workerToken,
       producerTokens: { "ci-image-pin": producerToken },
       activeIncident: (id, pr) => Promise.resolve(open.has(id) && pr === 2),
-      verifyOperator: (request) =>
-        Promise.resolve(
-          request.headers.get("origin") === operator.origin
-            ? { login: "operator" }
-            : { status: 403, error: "Denied" },
-        ),
     });
-    mountModules(app, [module]);
-    const post = (
-      path: string,
-      data: unknown,
-      headers: Record<string, string> = operator,
-    ) =>
-      app.request(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify(data),
-      });
     async function claim(requestId = uuid()) {
       const response = await post(internal + "/claim", { requestId }, auth);
       expect(response.status).toBe(200);
