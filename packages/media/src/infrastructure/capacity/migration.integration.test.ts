@@ -41,7 +41,12 @@ test("018 preserves populated state and rejects incomplete/invalid observational
     await expect(
       db.$executeRaw`INSERT INTO "MediaCapacityObservation" (role,"cycleEpoch","cycleStartedAt") VALUES ('other',7,NOW())`,
     ).rejects.toThrow();
-    const rows = await capacityRows(Date.now(), 7);
+    // Migration 018 originally enforced a 120s mount TTL before Wave 0 widened it to 20m.
+    const rawRows = await capacityRows(Date.now(), 7);
+    const rows = rawRows.map((row) => ({
+      ...row,
+      mountExpiresAt: new Date(row.mountObservedAt.getTime() + 90_000),
+    }));
     await db.mediaCapacityObservation.createMany({ data: rows });
     for (const column of [
       "sampleObservedAt",

@@ -181,6 +181,25 @@ async function managedRestore() {
   return { db, file, published, roots, owner, current, mounts };
 }
 
+async function assertOutagePreservesUnexpiredAndRevokesExpired(
+  db: Awaited<ReturnType<typeof managedRestore>>["db"],
+) {
+  const unavailable = {
+    observeCanonicalMounts: async () => {
+      throw new Error("Unavailable observer");
+    },
+  };
+  await refreshManagedStorage(db, unavailable);
+  expect(await readRuntimeProof(db)).toMatchObject({
+    kind: "canonical_storage",
+  });
+  await db.mediaStorageAuthority.updateMany({
+    data: { expiresAt: new Date(Date.now() - 1000) },
+  });
+  await refreshManagedStorage(db, unavailable);
+  await expect(readRuntimeProof(db)).rejects.toThrow("expired");
+}
+
 test("a managed-only published file retains durable owner approval through native restore and ordinary renewal", async () => {
   const {
     db,
@@ -333,12 +352,7 @@ test("a managed-only published file retains durable owner approval through nativ
       owner.id,
     ),
   );
-  await refreshManagedStorage(db, {
-    observeCanonicalMounts: async () => {
-      throw new Error("Unavailable observer");
-    },
-  });
-  await expect(readRuntimeProof(db)).rejects.toThrow("expired");
+  await assertOutagePreservesUnexpiredAndRevokesExpired(db);
   mounts = {
     ...mounts,
     capturedAt: new Date().toISOString(),
