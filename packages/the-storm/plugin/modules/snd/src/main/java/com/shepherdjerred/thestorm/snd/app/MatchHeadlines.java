@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.app;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combat.AttackType;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
@@ -296,9 +297,9 @@ public final class MatchHeadlines {
       return Optional.empty();
     }
     return switch (snapshot.phase()) {
-      case LIVE -> Optional.of("S&D: " + humans + " playing");
-      case LOBBY, COUNTDOWN -> Optional.of("S&D lobby: " + humans + " waiting");
-      case PREPARING, PREVIEW, FREEZE -> Optional.of("S&D: " + humans + " about to fight");
+      case LIVE -> Optional.of(SndCopy.discordActivityLive(humans));
+      case LOBBY, COUNTDOWN -> Optional.of(SndCopy.discordActivityLobby(humans));
+      case PREPARING, PREVIEW, FREEZE -> Optional.of(SndCopy.discordActivityStarting(humans));
       case ENDED, RESETTING -> Optional.empty();
     };
   }

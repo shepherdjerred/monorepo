@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.hud.BossBarTracker;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.lobby.LobbyStatus;
 import java.time.Duration;
 import java.util.HashSet;
@@ -35,7 +36,10 @@ final class LobbyHud {
   private final Server server;
   private final BossBar bar =
       BossBar.bossBar(
-          Component.text("Waiting for players"), 0, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
+          Component.text(SndCopy.lobbyHudWaitingForPlayers()),
+          0,
+          BossBar.Color.YELLOW,
+          BossBar.Overlay.PROGRESS);
   private final Set<UUID> viewers = new HashSet<>();
   private final Consumer<LobbyStatus> also;
   private final BossBarTracker tracker;
@@ -99,24 +103,26 @@ final class LobbyHud {
   /** The bar's text for {@code status}. */
   static String text(LobbyStatus status) {
     return switch (status.stage()) {
-      case EMPTY -> "Waiting for players";
-      case CANDIDATES -> "Preparing candidate maps for visits";
-      case VOTING -> "Visit maps and vote: " + status.secondsLeft() + "s";
+      case EMPTY -> SndCopy.lobbyHudWaitingForPlayers();
+      case CANDIDATES -> SndCopy.lobbyHudCandidates();
+      case VOTING -> SndCopy.lobbyHudVoting(status.secondsLeft());
       case WAITING ->
-          "Waiting for "
-              + status.needed()
-              + (status.needed() == 1 ? " more player" : " more players");
+          status.needed() == 1
+              ? SndCopy.lobbyHudWaitingOne(status.needed())
+              : SndCopy.lobbyHudWaitingMany(status.needed());
       case COUNTDOWN ->
-          "Match starts in "
-              + status.secondsLeft()
-              + (status.secondsLeft() == 1 ? " second" : " seconds");
-      case PREPARING -> "Loading " + status.map().orElse("the map");
+          status.secondsLeft() == 1
+              ? SndCopy.lobbyHudCountdownOne(status.secondsLeft())
+              : SndCopy.lobbyHudCountdownMany(status.secondsLeft());
+      case PREPARING ->
+          SndCopy.lobbyHudPreparing(status.map().orElseGet(SndCopy::lobbyHudFallbackMap));
       case PREVIEW ->
-          "Previewing " + status.map().orElse("the map") + ": " + status.secondsLeft() + "s";
-      case FREEZE -> "Get ready: " + status.secondsLeft() + "s";
-      case LIVE -> "Match in progress";
-      case ENDED -> "Match over";
-      case RESETTING -> "Resetting the map";
+          SndCopy.lobbyHudPreview(
+              status.map().orElseGet(SndCopy::lobbyHudFallbackMap), status.secondsLeft());
+      case FREEZE -> SndCopy.lobbyHudFreeze(status.secondsLeft());
+      case LIVE -> SndCopy.lobbyHudLive();
+      case ENDED -> SndCopy.lobbyHudEnded();
+      case RESETTING -> SndCopy.lobbyHudResetting();
     };
   }
 
@@ -137,8 +143,8 @@ final class LobbyHud {
   void fight(List<Player> players) {
     var title =
         Title.title(
-            Component.text("Fight!", NamedTextColor.RED, TextDecoration.BOLD),
-            Component.text("Arm their bomb, defend yours", NamedTextColor.GRAY),
+            Component.text(SndCopy.lobbyHudFightTitle(), NamedTextColor.RED, TextDecoration.BOLD),
+            Component.text(SndCopy.lobbyHudFightSubtitle(), NamedTextColor.GRAY),
             FIGHT);
     players.forEach(player -> player.showTitle(title));
   }

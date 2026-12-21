@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
 import com.shepherdjerred.thestorm.core.snapshot.SnapshotKeeper;
 import com.shepherdjerred.thestorm.snd.app.MatchNotification;
 import com.shepherdjerred.thestorm.snd.app.SealedParticipants;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchEvent;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchSnapshot;
 import java.time.Duration;
@@ -80,7 +81,7 @@ final class Watchers {
   /** {@code /snd spectate}: start watching, or return why not. */
   Optional<String> watch(Player player) {
     if (outside(player)) {
-      return Optional.of("Leave the sealed world before watching.");
+      return Optional.of(SndCopy.spectateWatchSealedWorld());
     }
     var id = player.getUniqueId();
     var member = runner.memberOf(id);
@@ -89,13 +90,13 @@ final class Watchers {
       return Optional.of(
           fallen && runner.features().restart()
               ? Texts.OUT_OF_MATCH
-              : "You are in the match; leave it with /snd leave before watching.");
+              : SndCopy.spectateWatchInMatch());
     }
     if (watching.contains(id)) {
       unfollow(player);
       runner.move(player, runner.watchPoint());
       holdSpectator(player);
-      Texts.info(player, "Back at the spectator point.");
+      Texts.info(player, SndCopy.spectateWatchBackPoint());
       return Optional.empty();
     }
     var refusal =
@@ -116,10 +117,7 @@ final class Watchers {
     runner.move(player, runner.watchPoint());
     holdSpectator(player);
     boards.show(player);
-    Texts.info(
-        player,
-        "You are watching Search and Destroy. /snd spectate next follows the next fighter;"
-            + " /snd leave takes you back.");
+    Texts.info(player, SndCopy.spectateWatchStarted());
     return Optional.empty();
   }
 
@@ -132,15 +130,15 @@ final class Watchers {
     }
     // The keeper has already put the player back from memory.
     boards.hide(player);
-    Texts.error(player, "Your belongings could not be saved, so you cannot watch.");
+    Texts.error(player, SndCopy.spectateWatchSnapshotFailed());
   }
 
   /** {@code /snd join} from a watcher: they become a member under the snapshot they hold. */
   Optional<String> join(Player player) {
     var id = player.getUniqueId();
-    if (!watching.contains(id)) return Optional.of("You are no longer watching this match.");
+    if (!watching.contains(id)) return Optional.of(SndCopy.spectateWatchNoLonger());
     if (saving.contains(id)) {
-      return Optional.of("Your belongings are still being saved; try again in a moment.");
+      return Optional.of(SndCopy.spectateWatchSaving());
     }
     var target = player.getSpectatorTarget();
     unfollow(player);
@@ -241,11 +239,11 @@ final class Watchers {
   /** {@code /snd spectate next}: follow the next fighter after the one followed now. */
   Optional<String> next(Player player) {
     if (!watching.contains(player.getUniqueId())) {
-      return Optional.of("You are not watching; start with /snd spectate.");
+      return Optional.of(SndCopy.spectateNotWatching());
     }
     var fighters = runner.followable();
     if (fighters.isEmpty()) {
-      return Optional.of("Nobody is in the match to follow.");
+      return Optional.of(SndCopy.spectateNobodyToFollow());
     }
     var following = player.getSpectatorTarget();
     var index = -1;
@@ -257,7 +255,7 @@ final class Watchers {
     var next = fighters.get((index + 1) % fighters.size());
     runner.move(player, Places.at(next));
     follow(player, next);
-    Texts.info(player, "Following " + next.getName() + ".");
+    Texts.info(player, SndCopy.spectateFollowing(next.getName()));
     return Optional.empty();
   }
 
@@ -280,11 +278,11 @@ final class Watchers {
    */
   void queueForNext(Player player) {
     if (outside(player)) {
-      Texts.error(player, "Leave the sealed world before joining the next game.");
+      Texts.error(player, SndCopy.spectateNextGameSealedWorld());
       return;
     }
     if (nextGame.add(player.getUniqueId())) {
-      Texts.info(player, "You will join the next game.");
+      Texts.info(player, SndCopy.spectateNextGameQueued());
     }
   }
 

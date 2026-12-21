@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.ability.kits.Saboteur;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.snd.domain.map.BombSite;
@@ -277,7 +278,7 @@ final class BombMarkers {
   static Component text(BombSite site, MatchSnapshot.BombView view) {
     if (view.state() instanceof MatchSnapshot.BombView.State.Armed armed) {
       var color = view.team().map(Scoreboards::color).orElse(NamedTextColor.WHITE);
-      return Component.text("Exploding in ", color, TextDecoration.BOLD)
+      return Component.text(SndCopy.bombMarkerExplodingPrefix(), color, TextDecoration.BOLD)
           .append(
               Component.text(
                   String.valueOf(armed.remaining()), NamedTextColor.DARK_RED, TextDecoration.BOLD));
@@ -290,8 +291,10 @@ final class BombMarkers {
         .team()
         .map(team ->
             Component.text(
-                team.displayName() + "'s Bomb", Scoreboards.color(team), TextDecoration.BOLD))
-        .orElseGet(() -> Component.text("Unarmed nuke", NamedTextColor.WHITE));
+                SndCopy.bombMarkerTeamBomb(team.displayName()),
+                Scoreboards.color(team),
+                TextDecoration.BOLD))
+        .orElseGet(() -> Component.text(SndCopy.bombMarkerUnarmedNuke(), NamedTextColor.WHITE));
   }
 
   /** Shows each viewer the true hologram or, while a Saboteur hides it from them, a blank one. */
@@ -362,7 +365,7 @@ final class BombMarkers {
     blank.text(
         title(site)
             .appendNewline()
-            .append(Component.text("Something is happening...", NamedTextColor.GRAY)));
+            .append(Component.text(SndCopy.bombMarkerConcealed(), NamedTextColor.GRAY)));
     for (var player : world().getPlayers()) {
       var hide = hidden.contains(player.getUniqueId());
       show(player, main, !hide);

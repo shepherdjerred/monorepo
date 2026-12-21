@@ -3,6 +3,7 @@
 // see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.snd.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.ability.Ability;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityInput;
@@ -11,7 +12,6 @@ import com.shepherdjerred.thestorm.snd.domain.ability.Death;
 import com.shepherdjerred.thestorm.snd.domain.ability.Fighter;
 import com.shepherdjerred.thestorm.snd.domain.ability.KitCue;
 import com.shepherdjerred.thestorm.snd.domain.ability.KitState;
-import com.shepherdjerred.thestorm.snd.domain.ability.Legacy;
 import com.shepherdjerred.thestorm.snd.domain.ability.Motion;
 import com.shepherdjerred.thestorm.snd.domain.combat.AttackType;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
@@ -116,10 +116,7 @@ public final class Medic implements Ability {
   public void tick(Fighter self, Motion motion, Arena arena) {
     var state = arena.state(self.id(), State.class);
     if (state.warnAt().filter(at -> !arena.now().isBefore(at)).isPresent()) {
-      arena.say(
-          self.id(),
-          Legacy.GOLD + "As this is a small game, your heals are disabled!",
-          AbilityEffect.Tone.LEGACY);
+      arena.say(self.id(), SndCopy.abilityMedicSmallGame(), AbilityEffect.Tone.LEGACY);
       arena.state(self.id(), new State(state.healed(), Optional.empty()));
     }
   }
@@ -151,7 +148,9 @@ public final class Medic implements Ability {
       var hearts = (int) Math.round(healed / 2);
       arena.say(
           self.id(),
-          Legacy.BLUE + "Healed " + hearts + " heart" + (hearts == 1 ? "" : "s") + "!",
+          hearts == 1
+              ? SndCopy.abilityMedicHealedOne(hearts)
+              : SndCopy.abilityMedicHealedMany(hearts),
           AbilityEffect.Tone.LEGACY);
     }
     var state = arena.state(self.id(), State.class);
@@ -224,21 +223,17 @@ public final class Medic implements Ability {
       if (toHeal >= 1) {
         arena.effect(new AbilityEffect.Cue(patient.id(), KitCue.HEALED));
         arena.say(
-            patient.id(),
-            Legacy.BLUE + medic.name() + " has healed you!",
-            AbilityEffect.Tone.LEGACY);
+            patient.id(), SndCopy.abilityMedicHealedYou(medic.name()), AbilityEffect.Tone.LEGACY);
       }
       arena.use(medic.id(), cooldown(patient.id()), recharge(toHeal), false);
     }
   }
 
   private static void outOfHeals(Fighter medic, Fighter ally, Arena arena) {
-    arena.say(ally.id(), Legacy.BLUE + "You have run out of heals!", AbilityEffect.Tone.LEGACY);
+    arena.say(ally.id(), SndCopy.abilityMedicOutOfHealsAlly(), AbilityEffect.Tone.LEGACY);
     // Red Warfare named the Medic itself here, not the ally.
     arena.say(
-        medic.id(),
-        Legacy.BLUE + medic.name() + " has run out of heals!",
-        AbilityEffect.Tone.LEGACY);
+        medic.id(), SndCopy.abilityMedicOutOfHealsMedic(medic.name()), AbilityEffect.Tone.LEGACY);
   }
 
   @Override
@@ -258,16 +253,13 @@ public final class Medic implements Ability {
   private static void scold(Fighter self, Arena arena) {
     var healed = arena.state(self.id(), State.class).healed();
     if (healed <= SCOLD_AT) {
-      arena.say(
-          self.id(),
-          Legacy.GOLD + "You need to improve your medic skills, heal more people!",
-          AbilityEffect.Tone.LEGACY);
+      arena.say(self.id(), SndCopy.abilityMedicScoldLow(), AbilityEffect.Tone.LEGACY);
       return;
     }
     var hearts = (int) (healed / 2);
     arena.say(
         self.id(),
-        Legacy.GOLD + "You healed " + hearts + " heart" + (hearts == 1 ? "" : "s") + " this round!",
+        hearts == 1 ? SndCopy.abilityMedicScoldOne(hearts) : SndCopy.abilityMedicScoldMany(hearts),
         AbilityEffect.Tone.LEGACY);
   }
 

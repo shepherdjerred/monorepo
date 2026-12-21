@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.discord.app.DiscordCommand;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.snd.app.store.MatchStore;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -31,8 +32,8 @@ public final class SndStatsCommand {
   private DiscordCommand command(String name) {
     return new DiscordCommand(
         name,
-        "A player's Search and Destroy record",
-        List.of(new DiscordCommand.Option("player", "Minecraft name", true)),
+        SndCopy.discordStatsDescription(),
+        List.of(new DiscordCommand.Option("player", SndCopy.discordStatsOptionPlayer(), true)),
         Duration.ZERO,
         this::answer);
   }
@@ -40,7 +41,7 @@ public final class SndStatsCommand {
   private void answer(DiscordCommand.Request request, Consumer<String> reply) {
     var name = request.options().get("player");
     if (name == null || name.isBlank()) {
-      reply.accept("Name a player.");
+      reply.accept(SndCopy.discordStatsNamePlayer());
       return;
     }
     var _ =
@@ -54,11 +55,11 @@ public final class SndStatsCommand {
                             .thenApply(career -> text(player.lastName(), career)))
                     .orElseGet(() ->
                         java.util.concurrent.CompletableFuture.completedFuture(
-                            DiscordRelay.escape(name) + " has never played on The Storm.")))
+                            SndCopy.discordStatsNeverPlayed(DiscordRelay.escape(name)))))
             .whenComplete((text, failure) -> {
               if (failure != null) {
                 logger.error(Component.text("rwf: reading stats for Discord failed"), failure);
-                reply.accept("Could not read Search and Destroy stats right now.");
+                reply.accept(SndCopy.discordStatsReadFailed());
               } else {
                 reply.accept(text);
               }
@@ -68,15 +69,13 @@ public final class SndStatsCommand {
   static String text(String player, MatchStore.Career career) {
     var name = "**" + DiscordRelay.escape(player) + "**";
     if (career.matches() == 0) {
-      return name + " has not played Search and Destroy yet.";
+      return SndCopy.discordStatsNoMatches(name);
     }
     var ratio =
         career.deaths() == 0
             ? Integer.toString(career.kills())
             : String.format(Locale.ROOT, "%.2f", (double) career.kills() / career.deaths());
-    return String.format(
-        Locale.ROOT,
-        "%s: %d matches, %d wins, %d losses · %d kills, %d deaths (K/D %s)",
+    return SndCopy.discordStatsSummary(
         name,
         career.matches(),
         career.wins(),

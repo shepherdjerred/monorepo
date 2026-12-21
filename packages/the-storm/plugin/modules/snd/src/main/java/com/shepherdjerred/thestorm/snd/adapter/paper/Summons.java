@@ -35,7 +35,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
-import net.kyori.adventure.text.Component;
 import org.bukkit.DyeColor;
 import org.bukkit.EntityEffect;
 import org.bukkit.Location;
@@ -209,7 +208,7 @@ final class Summons implements MatchSummons {
       wolf.playEffect(EntityEffect.TAMING_SUCCEEDED);
       wolf.setAngry(true);
       health(wolf, Delivery.WOLF_HEALTH, Delivery.WOLF_HEALTH);
-      wolf.customName(Component.text(owner.getName() + "'s Wolf", Scoreboards.color(team)));
+      wolf.customName(SummonNames.wolf(owner, team));
       wolf.setCustomNameVisible(true);
       summons.put(wolf.getUniqueId(), new Summon(wolf, id, team));
     }
@@ -230,7 +229,7 @@ final class Summons implements MatchSummons {
                   spawned.setPersistent(false);
                 });
     health(golem, Delivery.GOLEM_MAX_HEALTH, Delivery.GOLEM_HEALTH);
-    golem.customName(Component.text(owner.getName() + "'s Iron Golem", Scoreboards.color(team)));
+    golem.customName(SummonNames.golem(owner, team));
     golem.setCustomNameVisible(true);
     summons.put(golem.getUniqueId(), new Summon(golem, id, team));
     golems().install(golem, team, runner.match().random(runner.now()).nextLong());

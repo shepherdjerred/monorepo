@@ -5,6 +5,7 @@
 // streaks/IronGolemKillstreak.java); see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.snd.domain.killstreak;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import java.time.Duration;
 import java.util.random.RandomGenerator;
 
@@ -221,9 +222,10 @@ public final class Delivery {
   /** What a crate's label reads for viewers who may loot {@code wait} after it landed. */
   public static String crateStatus(Duration wait, Duration since) {
     if (since.compareTo(wait) >= 0) {
-      return "Lootable";
+      return SndCopy.killstreakCrateLootable();
     }
-    return "Lootable in " + (long) Math.ceil(wait.minus(since).toMillis() / 1000.0);
+    return SndCopy.killstreakCrateLootableIn(
+        (long) Math.ceil(wait.minus(since).toMillis() / 1000.0));
   }
 
   /** What an iron golem's blow deals, before armor: 13 or 14. */

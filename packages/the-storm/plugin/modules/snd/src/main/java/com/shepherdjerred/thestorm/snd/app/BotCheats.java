@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.app;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -23,10 +24,10 @@ public record BotCheats(
 
   /** One cheat, in the order the host menu lists them. */
   public enum Cheat {
-    SUPERHUMAN_REFLEXES("Superhuman reflexes"),
-    WALLHACKS("Wallhacks"),
-    STAT_BUFFS("Stat buffs"),
-    NO_HUMAN_HELPERS("No human helpers");
+    SUPERHUMAN_REFLEXES(SndCopy.lobbyBotCheatSuperhuman()),
+    WALLHACKS(SndCopy.lobbyBotCheatWallhacks()),
+    STAT_BUFFS(SndCopy.lobbyBotCheatStatBuffs()),
+    NO_HUMAN_HELPERS(SndCopy.lobbyBotCheatNoHumanHelpers());
 
     private final String displayName;
 

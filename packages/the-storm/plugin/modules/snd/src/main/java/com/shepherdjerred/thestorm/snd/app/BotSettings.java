@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.snd.app;
 
 import static java.util.Objects.requireNonNull;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import java.util.OptionalInt;
 
 /**
@@ -39,7 +40,11 @@ public record BotSettings(OptionalInt count, BotDifficulty difficulty, BotCheats
   }
 
   public String populationLabel() {
-    return count.isEmpty() ? "Auto" : count.getAsInt() == 0 ? "Off" : count.getAsInt() + " bots";
+    return count.isEmpty()
+        ? SndCopy.lobbyBotPopulationAuto()
+        : count.getAsInt() == 0
+            ? SndCopy.lobbyBotPopulationOff()
+            : SndCopy.lobbyBotPopulationCount(count.getAsInt());
   }
 
   /** Counts bots only, reserving space for every human already admitted. */

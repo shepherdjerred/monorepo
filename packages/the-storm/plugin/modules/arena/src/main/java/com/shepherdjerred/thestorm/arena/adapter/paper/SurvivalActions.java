@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.survival.PurchaseConfirmation;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalClass;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
@@ -26,7 +27,7 @@ final class SurvivalActions {
 
   void craft(Player player, SurvivalContent.Recipe recipe) {
     if (runner.items().craft(player, recipe)) {
-      Texts.info(player, "Crafted " + recipe.name() + ".");
+      Texts.info(player, ArenaCopy.survivalActionCrafted(recipe.name()));
       runner.feedback().play(player, SurvivalFeedback.Cue.CRAFT);
       runner
           .feedback()
@@ -45,12 +46,7 @@ final class SurvivalActions {
     if (!purchases.confirm(
         player.getUniqueId(), sign.toString(), runner.context().time().instant())) {
       runner.feedback().play(player, SurvivalFeedback.Cue.CONFIRM);
-      Texts.info(
-          player,
-          zone.name()
-              + " costs "
-              + zone.emeralds()
-              + " emeralds. Click this sign again within three seconds.");
+      Texts.info(player, ArenaCopy.survivalActionZoneConfirm(zone.name(), zone.emeralds()));
       return;
     }
     if (runner.items().spend(player, Map.of("EMERALD", zone.emeralds()))) {
@@ -60,17 +56,13 @@ final class SurvivalActions {
       runner
           .online()
           .forEach(p ->
-              Texts.info(
-                  p,
-                  player.getName()
-                      + " opened "
-                      + zone.name()
-                      + ". New enemy entrances are active."));
+              Texts.info(p, ArenaCopy.survivalActionZoneOpened(player.getName(), zone.name())));
     }
   }
 
   String routeRequirement(SurvivalContent.Zone zone) {
-    if (runner.map().state().accessible(zone.id())) return zone.name() + " is already open.";
+    if (runner.map().state().accessible(zone.id()))
+      return ArenaCopy.survivalActionZoneAlreadyOpen(zone.name());
     var missing =
         zone.requires().stream()
             .filter(id -> !runner.map().state().accessible(id))
@@ -82,13 +74,13 @@ final class SurvivalActions {
                     .orElseThrow()
                     .name())
             .collect(java.util.stream.Collectors.joining(" + "));
-    return "Open " + missing + " first to connect " + zone.name() + ".";
+    return ArenaCopy.survivalActionZoneRequires(missing, zone.name());
   }
 
   void repair(Player player, SurvivalContent.Defense defense) {
     var barricade = defense.type() == SurvivalContent.DefenseType.BARRICADE;
     if (runner.map().state().strength(defense.id()) >= (barricade ? 5 : 1)) {
-      Texts.info(player, "This defense is ready.");
+      Texts.info(player, ArenaCopy.survivalActionDefenseReady());
       return;
     }
     var role = runner.game().player(player.getUniqueId()).orElseThrow().role();
@@ -106,7 +98,11 @@ final class SurvivalActions {
       runner.map().arm(defense, player.getUniqueId());
     }
     runner.feedback().play(player, SurvivalFeedback.Cue.CRAFT);
-    Texts.info(player, barricade ? "Barricade repaired." : "Trap charged for one activation.");
+    Texts.info(
+        player,
+        barricade
+            ? ArenaCopy.survivalActionBarricadeRepaired()
+            : ArenaCopy.survivalActionTrapCharged());
   }
 
   void gather(Player player, SurvivalContent.Resource resource) {
@@ -114,17 +110,20 @@ final class SurvivalActions {
     var material = SurvivalItems.material(resource.material());
     var amount = runner.map().state().harvestAmount(resource);
     if (!items.fits(player, material, amount)) {
-      Texts.error(player, "Make room first.");
+      Texts.error(player, ArenaCopy.survivalActionMakeRoomShort());
       return;
     }
     if (!runner.map().state().harvest(player.getUniqueId(), resource)) {
-      Texts.info(player, "Depleted for you this round.");
+      Texts.info(player, ArenaCopy.survivalActionNodeDepleted());
       runner.feedback().play(player, SurvivalFeedback.Cue.FAILURE);
       return;
     }
     items.give(player, material, amount);
     runner.feedback().play(player, SurvivalFeedback.Cue.GATHER);
-    runner.hud().hint(player, "+" + amount + " " + SurvivalItems.name(material), 2);
+    runner
+        .hud()
+        .hint(
+            player, ArenaCopy.survivalActionGatheredHint(amount, SurvivalItems.name(material)), 2);
   }
 
   void upgradeNode(Player player, SurvivalContent.Resource resource) {
@@ -133,8 +132,8 @@ final class SurvivalActions {
       Texts.error(
           player,
           state.resourceTier(resource) == 3
-              ? "Fully upgraded."
-              : "Open the next workshop district first.");
+              ? ArenaCopy.survivalActionNodeFullyUpgraded()
+              : ArenaCopy.survivalActionNodeOpenWorkshop());
       return;
     }
     if (!runner.items().spend(player, Map.of("EMERALD", state.resourceTier(resource) * 8))) return;
@@ -143,8 +142,7 @@ final class SurvivalActions {
     runner.feedback().animate(player, resource.block(), SurvivalFeedback.Cue.UPGRADE);
     runner
         .hud()
-        .hint(
-            player, "Gathering improved for the team · yields " + state.harvestAmount(resource), 3);
+        .hint(player, ArenaCopy.survivalActionNodeUpgradedHint(state.harvestAmount(resource)), 3);
   }
 
   boolean has(Player player, SurvivalPerk perk) {
@@ -175,7 +173,7 @@ final class SurvivalActions {
       return;
     loadout.equip(perk, replace);
     runner.feedback().perk(player, perk);
-    Texts.info(player, "Equipped " + perk.title() + ". " + perk.description());
+    Texts.info(player, ArenaCopy.survivalActionPerkEquipped(perk.title(), perk.description()));
     player.closeInventory();
   }
 
@@ -184,9 +182,7 @@ final class SurvivalActions {
     if (runner.game().participants().size() != 1
         || selfPurchases.getOrDefault(id, 0) >= 2
         || runner.game().player(id).orElseThrow().selfRevive()) {
-      Texts.info(
-          player,
-          "Solo only: use your current Echo Totem first. Two additional purchases per run.");
+      Texts.info(player, ArenaCopy.survivalActionEchoTotemUnavailable());
       return;
     }
     if (!runner.items().spend(player, Map.of("EMERALD", 16, "BONE", 4))) return;
@@ -194,7 +190,7 @@ final class SurvivalActions {
       throw new IllegalStateException("Echo Totem purchase rejected");
     selfPurchases.merge(id, 1, Integer::sum);
     runner.feedback().play(player, SurvivalFeedback.Cue.PURCHASE);
-    Texts.info(player, "Echo Totem ready. It restores you once when downed.");
+    Texts.info(player, ArenaCopy.survivalActionEchoTotemReady());
   }
 
   void leave(UUID id) {
@@ -210,21 +206,22 @@ final class SurvivalActions {
         || amount < 1
         || amount > 64
         || Places.at(source).distanceSquared(Places.at(target)) > 64) {
-      Texts.error(source, "Donate 1–64 items to a standing teammate within eight blocks.");
+      Texts.error(source, ArenaCopy.survivalActionDonateRules());
       return;
     }
     if (!runner.items().fits(target, material, amount)) {
-      Texts.error(source, "Your teammate's inventory is full.");
+      Texts.error(source, ArenaCopy.survivalActionDonateTargetFull());
       return;
     }
     if (runner.items().count(source, material) < amount) {
-      Texts.error(source, "Carry these items to donate them.");
+      Texts.error(source, ArenaCopy.survivalActionDonateCarryFirst());
       return;
     }
     if (runner.items().spend(source, Map.of(material.name(), amount))) {
       runner.items().give(target, material, amount);
-      Texts.info(source, "Donated " + amount + " " + material + " to " + target.getName() + ".");
-      Texts.info(target, source.getName() + " donated " + amount + " " + material + ".");
+      Texts.info(source, ArenaCopy.survivalActionDonateSent(amount, material, target.getName()));
+      Texts.info(
+          target, ArenaCopy.survivalActionDonateReceived(source.getName(), amount, material));
     }
   }
 

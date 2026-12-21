@@ -3,6 +3,7 @@
 // RewinderAbility.java); see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.snd.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.ability.Ability;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityInput;
@@ -31,11 +32,10 @@ public final class Rewind implements Ability {
   public static final Duration COOLDOWN = Duration.ofSeconds(30);
 
   /** Red Warfare's refusal while the clock recharges, in red. */
-  public static final String UNSTABLE =
-      "Your timestream is too unstable! Attempting to use it now would kill you!";
+  public static final String UNSTABLE = SndCopy.abilityRewindUnstable();
 
   /** Red Warfare's refusal with an empty trail, in red; it said 10 seconds of a 30 second trail. */
-  public static final String NO_LANDING = "No landing spots found in the last 10 seconds!";
+  public static final String NO_LANDING = SndCopy.abilityRewindNoLanding();
 
   /**
    * A holder's trail.

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -60,8 +61,7 @@ final class KitLayoutListener implements Listener {
     }
     var layout = menu.read(keys);
     if (layout.isEmpty()) {
-      Texts.error(
-          player, "Your " + menu.kit().name() + " layout was not saved: an item is missing.");
+      Texts.error(player, SndCopy.kitMenuLayoutMissingItem(menu.kit().name()));
       return;
     }
     armory.saveLayout(
@@ -70,10 +70,9 @@ final class KitLayoutListener implements Listener {
         layout.orElseThrow(),
         saved -> {
           if (saved) {
-            Texts.info(player, "Saved your " + menu.kit().name() + " layout.");
+            Texts.info(player, SndCopy.kitMenuLayoutSaved(menu.kit().name()));
           } else {
-            Texts.error(
-                player, "Your " + menu.kit().name() + " layout could not be saved; try again.");
+            Texts.error(player, SndCopy.kitMenuLayoutSaveFailed(menu.kit().name()));
           }
         });
   }

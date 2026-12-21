@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.ability.Ability;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityInput;
@@ -35,8 +36,7 @@ public final class Grappler implements Ability {
       return;
     }
     if (!arena.ready(self.id(), ID)) {
-      arena.say(
-          self.id(), "Your grappling hook has not recharged yet!", AbilityEffect.Tone.REFUSED);
+      arena.say(self.id(), SndCopy.abilityGrapplerNotReady(), AbilityEffect.Tone.REFUSED);
       return;
     }
     var from = arena.position(self.id());

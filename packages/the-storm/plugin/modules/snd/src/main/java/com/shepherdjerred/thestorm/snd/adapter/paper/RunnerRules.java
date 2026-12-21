@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.snd.adapter.paper;
 import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
 import com.shepherdjerred.thestorm.snd.app.PayoutService;
 import com.shepherdjerred.thestorm.snd.app.store.MatchStore;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.snd.domain.match.Combatant;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchEvent;
@@ -134,7 +135,7 @@ final class RunnerRules {
         new PublicGameDirectory.Game(
             snapshot.matchId().toString(),
             PublicGameDirectory.Kind.RWF,
-            snapshot.mapId().orElse("Search and Destroy"),
+            snapshot.mapId().orElseGet(SndCopy::scoreboardLobbyTitle),
             listed,
             "",
             players));

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.domain.survival;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.geometry.Point;
 import java.time.Instant;
 import java.util.List;
@@ -8,24 +9,24 @@ import java.util.Optional;
 /** Locked aim and mandatory phase casts keep burst damage from skipping fights. */
 public final class BossMechanics {
   public enum Shape {
-    WIND_LANES("Wind lanes"),
-    VORTEX("Vortex"),
-    WIND_BARRAGE("Wind barrage"),
-    FANG_CROSS("Fang cross"),
-    RITUAL("Dark ritual"),
-    WARDED_ADDS("Summon guards"),
-    CHARGE("Siege charge"),
-    SLAM("Ground slam"),
-    DEBRIS("Falling debris"),
-    ROOTS("Grasping roots"),
-    HEART_SHIFT("Heart pulse"),
-    ENTANGLE("Entangle"),
-    SONIC_ZONE("Sonic beam"),
-    SONIC_RIPPLES("Echo rings"),
-    SILENCE("Silence"),
-    HEATED_FLOOR("Heated floor"),
-    SLAG("Molten slag"),
-    COOLANT("Steam burst");
+    WIND_LANES(ArenaCopy.survivalBossShapeWindLanes()),
+    VORTEX(ArenaCopy.survivalBossShapeVortex()),
+    WIND_BARRAGE(ArenaCopy.survivalBossShapeWindBarrage()),
+    FANG_CROSS(ArenaCopy.survivalBossShapeFangCross()),
+    RITUAL(ArenaCopy.survivalBossShapeRitual()),
+    WARDED_ADDS(ArenaCopy.survivalBossShapeWardedAdds()),
+    CHARGE(ArenaCopy.survivalBossShapeCharge()),
+    SLAM(ArenaCopy.survivalBossShapeSlam()),
+    DEBRIS(ArenaCopy.survivalBossShapeDebris()),
+    ROOTS(ArenaCopy.survivalBossShapeRoots()),
+    HEART_SHIFT(ArenaCopy.survivalBossShapeHeartShift()),
+    ENTANGLE(ArenaCopy.survivalBossShapeEntangle()),
+    SONIC_ZONE(ArenaCopy.survivalBossShapeSonicZone()),
+    SONIC_RIPPLES(ArenaCopy.survivalBossShapeSonicRipples()),
+    SILENCE(ArenaCopy.survivalBossShapeSilence()),
+    HEATED_FLOOR(ArenaCopy.survivalBossShapeHeatedFloor()),
+    SLAG(ArenaCopy.survivalBossShapeSlag()),
+    COOLANT(ArenaCopy.survivalBossShapeCoolant());
 
     private final String label;
 

@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.snd.adapter.paper;
 import static java.util.Objects.requireNonNull;
 
 import com.shepherdjerred.thestorm.snd.app.map.MapRotation;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.snd.domain.match.Ballot;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchEvent;
@@ -103,10 +104,7 @@ final class CandidateVisits {
             runner.handle(new MatchEvent.CandidatesReady(ids, runner.now()));
             runner
                 .humanEntities()
-                .forEach(player ->
-                    Texts.info(
-                        player,
-                        "Candidate maps are ready. Visit and vote with /snd maps; voting stays open for 90 seconds."));
+                .forEach(player -> Texts.info(player, SndCopy.lobbyCandidateReadyNotice()));
           } else {
             abort();
           }
@@ -116,10 +114,7 @@ final class CandidateVisits {
   void abort() {
     runner
         .humanEntities()
-        .forEach(player ->
-            Texts.error(
-                player,
-                "A candidate map could not be prepared. This ballot was aborted; rejoin after an operator checks the map."));
+        .forEach(player -> Texts.error(player, SndCopy.lobbyCandidateAbortNotice()));
     cancel();
     candidatePreparationFailed = true;
     runner.closeCandidateAdmission();
@@ -147,9 +142,8 @@ final class CandidateVisits {
     var item =
         CandidateMenu.item(
             Material.FILLED_MAP,
-            "Visit maps and vote",
-            List.of(
-                "Fly over candidates, vote, return or switch map", "Right-click or use /snd maps"));
+            SndCopy.lobbyCandidateMenuTitle(),
+            SndCopy.lobbyCandidateItemLore());
     keys.tagMapMenu(item);
     player.getInventory().setItem(MAP_MENU_SLOT, item);
   }
@@ -158,7 +152,7 @@ final class CandidateVisits {
     if (!enabled() || !player.isOnline() || runner.memberOf(player.getUniqueId()).isEmpty()) return;
     var ballot = runner.match().ballot().filter(Ballot::opened);
     if (ballot.isEmpty()) {
-      Texts.info(player, "No candidate vote is open. Use /snd return to return from a visit.");
+      Texts.info(player, SndCopy.lobbyCandidateNoVote());
       return;
     }
     var view = ballot.orElseThrow();
@@ -207,14 +201,13 @@ final class CandidateVisits {
   }
 
   Optional<String> visit(Player player, String mapId) {
-    if (!enabled()) return Optional.of("Candidate visits are not open yet.");
+    if (!enabled()) return Optional.of(SndCopy.lobbyCandidateVisitsNotOpen());
     if (runner.memberOf(player.getUniqueId()).isEmpty() || !player.isOnline())
-      return Optional.of("Join the match before visiting.");
+      return Optional.of(SndCopy.lobbyCandidateJoinBeforeVisiting());
     var ballot =
         runner.match().ballot().filter(vote -> !vote.closed() && vote.candidate(mapId).isPresent());
-    if (ballot.isEmpty()) return Optional.of("That map is not available to visit on this ballot.");
-    if (!rotation.visitable(mapId))
-      return Optional.of("That candidate's terrain is still preparing.");
+    if (ballot.isEmpty()) return Optional.of(SndCopy.lobbyCandidateNotOnBallot());
+    if (!rotation.visitable(mapId)) return Optional.of(SndCopy.lobbyCandidateStillPreparing());
     var map = rotation.byId(mapId).orElseThrow();
     candidateVisitors.put(player.getUniqueId(), mapId);
     player.setGameMode(GameMode.ADVENTURE);
@@ -222,11 +215,7 @@ final class CandidateVisits {
     runner.move(player, Places.location(context.mapWorld(), map.definition().spectatorPoint()));
     player.setFlying(true);
     player.setFallDistance(0);
-    Texts.info(
-        player,
-        "Visiting "
-            + map.definition().name()
-            + ". Fly freely; use /snd maps to vote, switch or return.");
+    Texts.info(player, SndCopy.lobbyCandidateVisiting(map.definition().name()));
     return Optional.empty();
   }
 

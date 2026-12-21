@@ -1,16 +1,27 @@
 package com.shepherdjerred.thestorm.arena.domain.survival;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
+
 /** Field salvage rewards positioning and existing Minecraft systems without clearing a wave. */
 public enum SurvivalDrop {
-  WILDGROWTH("Wildgrowth", "MOSS_BLOCK", "Stand in the eight-second grove to recover health."),
-  REDSTONE_SURGE("Redstone Surge", "REDSTONE", "Your next three attacks arc to nearby foes."),
+  WILDGROWTH(
+      ArenaCopy.survivalDropWildgrowthTitle(),
+      "MOSS_BLOCK",
+      ArenaCopy.survivalDropWildgrowthDesc()),
+  REDSTONE_SURGE(
+      ArenaCopy.survivalDropRedstoneSurgeTitle(),
+      "REDSTONE",
+      ArenaCopy.survivalDropRedstoneSurgeDesc()),
   RESONANT_SHARD(
-      "Resonant Shard",
+      ArenaCopy.survivalDropResonantShardTitle(),
       "AMETHYST_SHARD",
-      "Halves remaining ability recharge; empowers your next ability for fifteen seconds."),
+      ArenaCopy.survivalDropResonantShardDesc()),
   COPPER_PULSE(
-      "Copper Pulse", "COPPER_INGOT", "Damages nearby enemies and staggers ordinary foes."),
-  MASONS_ECHO("Mason's Echo", "BRICKS", "Gradually restores nearby barricades and charges traps.");
+      ArenaCopy.survivalDropCopperPulseTitle(),
+      "COPPER_INGOT",
+      ArenaCopy.survivalDropCopperPulseDesc()),
+  MASONS_ECHO(
+      ArenaCopy.survivalDropMasonsEchoTitle(), "BRICKS", ArenaCopy.survivalDropMasonsEchoDesc());
   private final String title;
   private final String material;
   private final String description;

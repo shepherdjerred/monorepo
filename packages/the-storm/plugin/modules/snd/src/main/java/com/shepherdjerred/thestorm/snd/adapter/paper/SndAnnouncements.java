@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.messages.app.GameAnnouncements.Kind;
 import com.shepherdjerred.thestorm.snd.app.JoinGate;
 import com.shepherdjerred.thestorm.snd.app.MatchHeadlines;
 import com.shepherdjerred.thestorm.snd.app.MatchNotification;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
 import java.util.Map;
 import java.util.Optional;
@@ -63,29 +64,29 @@ public final class SndAnnouncements {
       case MatchHeadlines.Headline.LobbyOpened(var player) ->
           Optional.of(
               new Announcement(
-                  Kind.LOBBY_OPENED, "Search and Destroy lobby opened by " + player, "Join"));
+                  Kind.LOBBY_OPENED,
+                  SndCopy.announceLobbyOpened(player),
+                  SndCopy.announceActionJoin()));
       case MatchHeadlines.Headline.Started(var mapId, var players) ->
           Optional.of(
               new Announcement(
                   Kind.STARTED,
-                  "Search and Destroy started on "
-                      + mapName(mapId)
-                      + " with "
-                      + players.size()
-                      + (players.size() == 1 ? " player" : " players"),
-                  "Watch & queue"));
+                  players.size() == 1
+                      ? SndCopy.announceStartedSingular(mapName(mapId), players.size())
+                      : SndCopy.announceStartedPlural(mapName(mapId), players.size()),
+                  SndCopy.announceActionWatchQueue()));
       case MatchHeadlines.Headline.Finished finished ->
           Optional.of(
               new Announcement(
                   Kind.FINISHED,
-                  finished
+                  SndCopy.announceResultLine(
+                      finished
                           .winner()
                           .map(TeamColor::displayName)
-                          .map(team -> team + " won")
-                          .orElse("Draw")
-                      + " on "
-                      + mapName(finished.mapId()),
-                  "Join next"));
+                          .map(SndCopy::announceWinnerPrefix)
+                          .orElseGet(SndCopy::announceDrawPrefix),
+                      mapName(finished.mapId())),
+                  SndCopy.announceActionJoinNext()));
       case MatchHeadlines.Headline.Death _,
           MatchHeadlines.Headline.Killstreak _,
           MatchHeadlines.Headline.BombArmed _,

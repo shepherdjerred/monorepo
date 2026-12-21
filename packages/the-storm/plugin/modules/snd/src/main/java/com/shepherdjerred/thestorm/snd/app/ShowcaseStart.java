@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.app;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import java.util.Optional;
 
 /** Preflight shared by ordinary and seeded showcase starts, before either changes the lobby. */
@@ -8,22 +9,22 @@ public record ShowcaseStart(
 
   public Optional<String> refusal(int count) {
     if (count < 2 || count > maximum) {
-      return Optional.of("Showcase size is outside the configured bounds.");
+      return Optional.of(SndCopy.adminShowcaseBounds());
     }
     if (!ready) {
-      return Optional.of("The match is still being prepared; try again in a moment.");
+      return Optional.of(SndCopy.adminShowcasePreparing());
     }
     if (!hasRoster) {
-      return Optional.of("No bot roster is provided; enable the rwfbots module.");
+      return Optional.of(SndCopy.adminLoadtestNoRoster());
     }
     if (running) {
-      return Optional.of("A showcase is already running.");
+      return Optional.of(SndCopy.adminShowcaseAlreadyRunning());
     }
     if (humans > 0) {
-      return Optional.of("Players are in the match; a showcase needs a lobby without them.");
+      return Optional.of(SndCopy.adminShowcasePlayersPresent());
     }
     if (!lobby) {
-      return Optional.of("A match is under way; start the showcase from the next lobby.");
+      return Optional.of(SndCopy.adminShowcaseUnderWay());
     }
     return Optional.empty();
   }

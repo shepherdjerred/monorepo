@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.arena.app.RewardPayer;
 import com.shepherdjerred.thestorm.arena.app.store.CrystalRewardStore.Milestone;
 import com.shepherdjerred.thestorm.arena.app.store.CrystalRewardStore.Payment;
 import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.game.ArenaGame;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEffect;
 import com.shepherdjerred.thestorm.arena.domain.game.GameError;
@@ -126,8 +127,9 @@ final class GameRunner implements ArenaRunner {
         };
     var progress =
         switch (game.phase()) {
-          case Phase.Intermission intermission -> "Wave " + (intermission.nextWave() - 1);
-          case Phase.Fighting fighting -> "Wave " + fighting.wave();
+          case Phase.Intermission intermission ->
+              ArenaCopy.gamePublicWave(intermission.nextWave() - 1);
+          case Phase.Fighting fighting -> ArenaCopy.gamePublicWave(fighting.wave());
           default -> "";
         };
     return Optional.of(
@@ -270,7 +272,7 @@ final class GameRunner implements ArenaRunner {
           && !Staff.exempt(player)
           && world.contains(Places.at(player))) {
         player.teleport(exit());
-        Texts.error(player, "A game is under way in that arena. Use /arena spec to watch.");
+        Texts.error(player, ArenaCopy.gameOutsiderBlocked());
       }
     }
   }
@@ -373,7 +375,7 @@ final class GameRunner implements ArenaRunner {
       case GameEffect.RestockChests _ -> {
         world.restock();
         online(game.fighters().stream().map(Member::id).toList())
-            .forEach(player -> Texts.info(player, "The supply chests have been restocked."));
+            .forEach(player -> Texts.info(player, ArenaCopy.gameChestsRestocked()));
       }
       case GameEffect.SendToArena send -> withPlayer(send.player(), player -> send(player, send));
       case GameEffect.Restore restore -> restore(restore.player());
@@ -456,9 +458,7 @@ final class GameRunner implements ArenaRunner {
             "Arena {} could not spawn its mobs (a spawn was cancelled or the mob removed at once);"
                 + " stopping the game. Check that land protection allows CUSTOM spawns there.",
             id());
-    online(audience())
-        .forEach(
-            player -> Texts.error(player, "The arena's mobs could not spawn; the game stopped."));
+    online(audience()).forEach(player -> Texts.error(player, ArenaCopy.gameSpawnRefused()));
     handle(new GameEvent.Stop());
   }
 
@@ -477,7 +477,7 @@ final class GameRunner implements ArenaRunner {
               if (stored) {
                 handle(new GameEvent.SnapshotStored(id));
               } else {
-                Texts.error(player, "Your belongings could not be saved, so you were not let in.");
+                Texts.error(player, ArenaCopy.gameSnapshotFailed());
                 handle(new GameEvent.SnapshotFailed(id));
               }
             });
@@ -530,7 +530,7 @@ final class GameRunner implements ArenaRunner {
             .map(services.items()::arenaItem)
             .toArray(ItemStack[]::new);
     player.getInventory().addItem(stacks);
-    Texts.info(player, "Kit supplies refilled and gear upgraded/repaired for wave " + wave + ".");
+    Texts.info(player, ArenaCopy.gameKitUpgraded(wave));
   }
 
   private void upgradeGear(Player player, ItemSpec spec, String gearId, int wave) {

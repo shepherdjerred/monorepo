@@ -5,6 +5,7 @@
 // see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.snd.domain.ability;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combat.AttackType;
 import com.shepherdjerred.thestorm.snd.domain.combat.AttackType.Flag;
 import java.util.EnumSet;
@@ -15,35 +16,25 @@ import java.util.Optional;
 public final class KitAttacks {
 
   public static final AttackType LANDMINE =
-      attack("Demolitions Landmine", "%Killed% stepped on %Killer%'s landmine", Flag.EXPLOSION);
-  public static final AttackType RPG =
-      attack("Explosive RPG", "%Killed% was caught by %Killer%'s RPG", Flag.EXPLOSION);
+      attack("Demolitions Landmine", SndCopy.deathLandmine(), Flag.EXPLOSION);
+  public static final AttackType RPG = attack("Explosive RPG", SndCopy.deathRpg(), Flag.EXPLOSION);
   public static final AttackType RPG_SELF =
-      attack(
-          "Explosive RPG-Self", "%Killed% was caught in their own RPG explosion", Flag.EXPLOSION);
+      attack("Explosive RPG-Self", SndCopy.deathRpgSelf(), Flag.EXPLOSION);
   public static final AttackType GRENADE =
-      attack("Explosive Grenade", "%Killed% was demolished by %Killer%'s grenades", Flag.EXPLOSION);
+      attack("Explosive Grenade", SndCopy.deathGrenade(), Flag.EXPLOSION);
   public static final AttackType SACRIFICED =
-      attack("Sacrificial", "%Killed% was killed protecting an ally", Flag.NO_KNOCKBACK);
+      attack("Sacrificial", SndCopy.deathSacrificed(), Flag.NO_KNOCKBACK);
   public static final AttackType WALL =
-      attack(
-          "Inertia Wall",
-          "%Killed% ran into a wall a little too fast",
-          Flag.IGNORE_ARMOR,
-          Flag.NO_KNOCKBACK);
+      attack("Inertia Wall", SndCopy.deathWall(), Flag.IGNORE_ARMOR, Flag.NO_KNOCKBACK);
 
   /**
    * Napalm's fire. Red Warfare gave it only {@code setFire()}, so unlike the plain fire tick it
    * replaces, armour counts against it.
    */
-  public static final AttackType NAPALM =
-      attack("Napalm Fire", "%Killed% was charred to a crisp by %Killer%'s napalm", Flag.FIRE);
+  public static final AttackType NAPALM = attack("Napalm Fire", SndCopy.deathNapalm(), Flag.FIRE);
 
   public static final AttackType NAPALM_BLAST =
-      attack(
-          "Napalm Explosion",
-          "%Killed% was charred to a crisp by %Killer%'s napalm",
-          Flag.EXPLOSION);
+      attack("Napalm Explosion", SndCopy.deathNapalm(), Flag.EXPLOSION);
 
   /** Every kit and killstreak attack, for lookups by name. */
   public static final List<AttackType> ALL =

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.app;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import java.util.Locale;
 
 /**
@@ -7,11 +8,11 @@ import java.util.Locale;
  * it. Tiers are declared weakest first, and the host menu cycles them in this order.
  */
 public enum BotDifficulty {
-  EASY("Easy", 0.15, 0.40),
-  NORMAL("Normal", 0.35, 0.65),
-  HARD("Hard", 0.60, 0.85),
-  EXPERT("Expert", 0.75, 0.95),
-  MASTER("Master", 0.90, 1.00);
+  EASY(SndCopy.lobbyBotDifficultyEasy(), 0.15, 0.40),
+  NORMAL(SndCopy.lobbyBotDifficultyNormal(), 0.35, 0.65),
+  HARD(SndCopy.lobbyBotDifficultyHard(), 0.60, 0.85),
+  EXPERT(SndCopy.lobbyBotDifficultyExpert(), 0.75, 0.95),
+  MASTER(SndCopy.lobbyBotDifficultyMaster(), 0.90, 1.00);
 
   private final String displayName;
   private final double minimum;

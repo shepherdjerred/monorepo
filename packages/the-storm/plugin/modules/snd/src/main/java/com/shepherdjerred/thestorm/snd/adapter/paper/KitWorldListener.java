@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityInput;
 import com.shepherdjerred.thestorm.snd.domain.ability.Placed;
 import com.shepherdjerred.thestorm.snd.domain.ability.kits.Bannerman;
@@ -185,7 +186,7 @@ final class KitWorldListener implements Listener {
     }
     event.setCancelled(true);
     if (!event.getBlockReplacedState().getType().isAir()) {
-      Texts.error(player, "Must place in a valid location!");
+      Texts.error(player, SndCopy.abilityPlaceInvalidLocation());
       return;
     }
     var _ = event.getBlockReplacedState().update(true, false);

@@ -3,6 +3,7 @@
 // packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitLayout;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitSpec;
 import java.util.Optional;
@@ -37,7 +38,9 @@ final class KitLayoutMenu implements InventoryHolder {
     this.kit = layout.kit();
     this.inventory =
         server.createInventory(
-            this, SIZE, Component.text(kit.name() + " layout", NamedTextColor.DARK_BLUE));
+            this,
+            SIZE,
+            Component.text(SndCopy.kitMenuLayoutTitle(kit.name()), NamedTextColor.DARK_BLUE));
     for (var placement : KitLayout.place(kit, layout.saved())) {
       var stack =
           placement.index() == 0 ? items.fuse(kit.fuseBonus()) : items.kitItem(placement.item());

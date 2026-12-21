@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.ability.Ability;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityInput;
@@ -56,11 +57,11 @@ public final class Bannerman implements Ability {
       return;
     }
     if (planted(self.id(), arena).isPresent()) {
-      arena.say(self.id(), "Your banner is already planted!", AbilityEffect.Tone.REFUSED);
+      arena.say(self.id(), SndCopy.abilityBannermanAlreadyPlanted(), AbilityEffect.Tone.REFUSED);
       return;
     }
     if (!arena.ready(self.id(), ID)) {
-      arena.say(self.id(), "Your banner is not ready yet!", AbilityEffect.Tone.REFUSED);
+      arena.say(self.id(), SndCopy.abilityBannermanNotReady(), AbilityEffect.Tone.REFUSED);
       return;
     }
     if (arena.placed().stream().anyMatch(p -> p.blocks().contains(plant.block()))) {
@@ -73,7 +74,7 @@ public final class Bannerman implements Ability {
     arena.effect(new AbilityEffect.CueAt(plant.block(), KitCue.BLOCK_CHANGED));
     arena.say(
         arena.allies(self).stream().map(Fighter::id).toList(),
-        self.name() + " planted a rallying banner!",
+        SndCopy.abilityBannermanPlanted(self.name()),
         AbilityEffect.Tone.GOOD);
   }
 
@@ -117,8 +118,9 @@ public final class Bannerman implements Ability {
       return;
     }
     remove(banner.orElseThrow(), arena);
-    arena.say(owner.id(), actor.name() + " tore down your banner!", AbilityEffect.Tone.REFUSED);
-    arena.say(actor.id(), "You tore down " + owner.name() + "'s banner!", AbilityEffect.Tone.GOOD);
+    arena.say(
+        owner.id(), SndCopy.abilityBannermanTornOwner(actor.name()), AbilityEffect.Tone.REFUSED);
+    arena.say(actor.id(), SndCopy.abilityBannermanTornActor(owner.name()), AbilityEffect.Tone.GOOD);
   }
 
   @Override

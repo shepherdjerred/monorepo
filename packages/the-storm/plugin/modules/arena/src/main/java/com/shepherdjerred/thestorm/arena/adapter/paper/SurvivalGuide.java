@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -28,7 +29,7 @@ final class SurvivalGuide {
     var indexPages = Math.ceilDiv(entries.size(), 7);
     var destination = indexPages + 1;
     for (var start = 0; start < entries.size(); start += 7) {
-      var index = Component.text("Survivor's handbook\nClick a topic to read\n\n");
+      var index = Component.text(ArenaCopy.survivalGuideIndexHeader());
       for (var chapter : entries.subList(start, Math.min(start + 7, entries.size()))) {
         index =
             index.append(
@@ -45,8 +46,8 @@ final class SurvivalGuide {
       throw new IllegalStateException("Survivor handbook exceeds native book capacity");
     book.editMeta(meta -> {
       var written = (BookMeta) meta;
-      written.title(Component.text("Survivor's handbook"));
-      written.author(Component.text("The Storm"));
+      written.title(Component.text(ArenaCopy.survivalGuideTitle()));
+      written.author(Component.text(ArenaCopy.survivalGuideAuthor()));
       written.pages(pages);
     });
     return book;

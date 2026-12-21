@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.snd.app.JoinGate;
 import com.shepherdjerred.thestorm.snd.app.MatchNotification;
 import com.shepherdjerred.thestorm.snd.app.MatchRestart;
 import com.shepherdjerred.thestorm.snd.app.SealedParticipants;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchEvent;
 import java.util.ArrayList;
@@ -159,13 +160,12 @@ final class MatchRestarts {
     var button =
         Component.text("[" + Texts.RESTART_ITEM + "]", NamedTextColor.GREEN)
             .clickEvent(ClickEvent.runCommand(COMMAND))
-            .hoverEvent(
-                HoverEvent.showText(Component.text("Stop this match and join the next one")));
+            .hoverEvent(HoverEvent.showText(Component.text(SndCopy.restartHintHover())));
     return HouseStyle.info(
         Texts.LABEL,
-        Component.text("No player is left fighting. ")
+        Component.text(SndCopy.restartHintIntro())
             .append(button)
-            .append(Component.text(" or " + COMMAND + ".")));
+            .append(Component.text(SndCopy.restartHintCommand(COMMAND))));
   }
 
   /** The online human members who have fallen. */

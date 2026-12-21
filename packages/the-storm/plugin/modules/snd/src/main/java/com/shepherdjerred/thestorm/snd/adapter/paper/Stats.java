@@ -6,6 +6,7 @@ package com.shepherdjerred.thestorm.snd.adapter.paper;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.shepherdjerred.thestorm.snd.app.store.StatsStore;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.ZoneOffset;
@@ -96,7 +97,7 @@ final class Stats {
                                   .filter(s -> s.name().equalsIgnoreCase(name))
                                   .findFirst();
                           if (stat.isEmpty()) {
-                            Texts.error(ctx.getSource().getSender(), "No such statistic.");
+                            Texts.error(ctx.getSource().getSender(), SndCopy.commandStatsUnknown());
                           } else {
                             top(ctx.getSource().getSender(), stat.orElseThrow());
                           }
@@ -110,7 +111,7 @@ final class Stats {
 
   private boolean open(CommandSender sender) {
     if (!runner.features().stats()) {
-      Texts.error(sender, "Search and Destroy statistics are not open yet.");
+      Texts.error(sender, SndCopy.commandStatsNotOpen());
       return false;
     }
     return true;
@@ -145,7 +146,7 @@ final class Stats {
     }
     var cached = context.server().getOfflinePlayerIfCached(name);
     if (cached == null) {
-      Texts.error(sender, "No player called " + name + " has played here.");
+      Texts.error(sender, SndCopy.commandStatsUnknownPlayer(name));
       return;
     }
     show(sender, cached.getUniqueId(), name);
@@ -156,35 +157,18 @@ final class Stats {
         store.totals(player),
         totals -> {
           if (totals.isEmpty()) {
-            Texts.info(sender, name + " has not finished a Search and Destroy match yet.");
+            Texts.info(sender, SndCopy.commandStatsNoMatches(name));
             return;
           }
           var t = totals.orElseThrow();
-          Texts.info(sender, t.name() + ": " + t.matches() + " matches");
+          Texts.info(sender, SndCopy.commandStatsHeader(t.name(), t.matches()));
+          Texts.info(
+              sender, SndCopy.commandStatsCombat(t.kills(), t.assists(), t.deaths(), t.suicides()));
           Texts.info(
               sender,
-              "Kills "
-                  + t.kills()
-                  + ", assists "
-                  + t.assists()
-                  + ", deaths "
-                  + t.deaths()
-                  + ", suicides "
-                  + t.suicides());
-          Texts.info(
-              sender,
-              "Wins "
-                  + t.wins()
-                  + ", losses "
-                  + t.losses()
-                  + ", win streak "
-                  + t.winStreak()
-                  + " (best "
-                  + t.bestWinStreak()
-                  + "), best killstreak "
-                  + t.bestStreak());
-          Texts.info(
-              sender, "Time fighting " + t.time().toMinutes() + " min, steaks eaten " + t.steaks());
+              SndCopy.commandStatsRecord(
+                  t.wins(), t.losses(), t.winStreak(), t.bestWinStreak(), t.bestStreak()));
+          Texts.info(sender, SndCopy.commandStatsMisc(t.time().toMinutes(), t.steaks()));
         },
         "read rwf stats of " + name);
   }
@@ -198,12 +182,14 @@ final class Stats {
         rows -> {
           var title = stat.name().toLowerCase(Locale.ROOT).replace('_', ' ');
           if (rows.isEmpty()) {
-            Texts.info(sender, "Nobody has a " + title + " yet.");
+            Texts.info(sender, SndCopy.commandStatsTopEmpty(title));
             return;
           }
-          Texts.info(sender, "Top " + title + ":");
+          Texts.info(sender, SndCopy.commandStatsTopHeader(title));
           for (var i = 0; i < rows.size(); i++) {
-            Texts.info(sender, (i + 1) + ". " + rows.get(i).name() + " " + rows.get(i).value(stat));
+            Texts.info(
+                sender,
+                SndCopy.commandStatsTopRow(i + 1, rows.get(i).name(), rows.get(i).value(stat)));
           }
         },
         "read the rwf leaderboard");
@@ -217,26 +203,20 @@ final class Stats {
         store.history(player.getUniqueId(), ROWS),
         rows -> {
           if (rows.isEmpty()) {
-            Texts.info(player, "You have not finished a Search and Destroy match yet.");
+            Texts.info(player, SndCopy.commandStatsHistoryEmpty());
             return;
           }
           for (var row : rows) {
             Texts.info(
                 player,
-                DAY.format(row.endedAt())
-                    + " "
-                    + row.mapId()
-                    + " as "
-                    + row.kit()
-                    + ": "
-                    + row.result().toLowerCase(Locale.ROOT)
-                    + ", "
-                    + row.kills()
-                    + " kills"
-                    + row.assists().map(a -> ", " + a + " assists").orElse("")
-                    + ", "
-                    + row.deaths()
-                    + " deaths");
+                SndCopy.commandStatsHistoryRow(
+                    DAY.format(row.endedAt()),
+                    row.mapId(),
+                    row.kit(),
+                    row.result().toLowerCase(Locale.ROOT),
+                    row.kills(),
+                    row.assists().map(SndCopy::commandStatsHistoryAssists).orElse(""),
+                    row.deaths()));
           }
         },
         "read the rwf history of " + player.getName());

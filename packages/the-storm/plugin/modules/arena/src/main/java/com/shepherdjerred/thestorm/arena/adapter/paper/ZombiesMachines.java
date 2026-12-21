@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos;
 import com.shepherdjerred.thestorm.arena.domain.survival.DebugPreset;
 import com.shepherdjerred.thestorm.arena.domain.survival.PlaneQuest;
@@ -57,15 +58,15 @@ final class ZombiesMachines {
   }
 
   String status(UUID id) {
-    return "Plane "
-        + quest.installed()
-        + "/"
-        + runner.map().content().planeParts().size()
-        + (quest.flown()
-            ? " fuel " + quest.fuel() + "/" + runner.map().content().planeParts().size()
-            : "")
-        + quest.carried(id).map(part -> " · Carrying " + part).orElse("")
-        + (powered() ? " · Power ON" : " · Power OFF");
+    var total = runner.map().content().planeParts().size();
+    return ArenaCopy.survivalMachinePlaneStatus(
+        quest.installed(),
+        total,
+        quest.flown() ? ArenaCopy.survivalMachinePlaneFuelSuffix(quest.fuel(), total) : "",
+        quest.carried(id).map(ArenaCopy::survivalMachinePlaneCarryingSuffix).orElse(""),
+        powered()
+            ? ArenaCopy.survivalMachinePowerOnSuffix()
+            : ArenaCopy.survivalMachinePowerOffSuffix());
   }
 
   void debug(int round) {
@@ -80,15 +81,13 @@ final class ZombiesMachines {
     var part = content.planeParts().stream().filter(p -> p.block().equals(pos)).findFirst();
     if (part.isPresent()) {
       if (quest.take(player.getUniqueId(), part.orElseThrow().id()))
-        Texts.info(
-            player,
-            "Carrying " + part.orElseThrow().name() + ". Install it at the airstrip workbench.");
-      else Texts.info(player, "This part is taken, installed, or you already carry a part.");
+        Texts.info(player, ArenaCopy.survivalMachineCarryingPart(part.orElseThrow().name()));
+      else Texts.info(player, ArenaCopy.survivalMachinePartUnavailable());
       return true;
     }
     if (content.planeWorkbench().equals(pos)) {
       if (quest.install(player.getUniqueId())) {
-        Texts.info(player, "Installed cargo. " + status(player.getUniqueId()));
+        Texts.info(player, ArenaCopy.survivalMachineCargoInstalled(status(player.getUniqueId())));
       } else board(player, false);
       return true;
     }
@@ -109,7 +108,7 @@ final class ZombiesMachines {
     }
     if (type == SurvivalContent.MachineType.POWER) {
       if (powered()) {
-        Texts.info(player, "Power is already on.");
+        Texts.info(player, ArenaCopy.survivalMachinePowerAlreadyOn());
         return;
       }
       if (runner.items().spend(player, Map.of("IRON_INGOT", 4, "REDSTONE", 4))) {
@@ -125,19 +124,12 @@ final class ZombiesMachines {
                     .orElseThrow()
                     .block(),
                 SurvivalFeedback.Cue.POWER);
-        runner
-            .online()
-            .forEach(p ->
-                Texts.info(
-                    p,
-                    "The fortress has power. Rune shrines, the runic cache and the Runeforge are active."));
+        runner.online().forEach(p -> Texts.info(p, ArenaCopy.survivalMachinePowerRestored()));
       }
       return;
     }
     if (!powered()) {
-      Texts.error(
-          player,
-          "Restore power at " + runner.map().powerDistrict() + ": four iron and four redstone.");
+      Texts.error(player, ArenaCopy.survivalMachinePowerRequired(runner.map().powerDistrict()));
       return;
     }
     switch (type) {
@@ -154,7 +146,7 @@ final class ZombiesMachines {
     if (runner.items().fits(player, Material.BREAD, 3)
         && runner.items().spend(player, Map.of("EMERALD", 2))) {
       runner.items().give(player, Material.BREAD, 3);
-      Texts.info(player, "Bought three bread for two emeralds.");
+      Texts.info(player, ArenaCopy.survivalMachineBoughtBread());
       runner.feedback().play(player, SurvivalFeedback.Cue.PURCHASE);
     }
   }
@@ -166,21 +158,19 @@ final class ZombiesMachines {
     var onIsland =
         runner.map().content().expedition().area().contains(Places.point(Places.at(player)));
     if (returning != onIsland) {
-      Texts.error(player, "Use the departure point on this shore.");
+      Texts.error(player, ArenaCopy.survivalMachineWrongShore());
       return;
     }
     if (!returning && !now.isBefore(boardingWindow)) {
       if (!quest.ready(runner.game().round())) {
-        Texts.info(
-            player,
-            "Plane needs power, three installed parts, then three fuel pickups and one cleared round between trips.");
+        Texts.info(player, ArenaCopy.survivalMachinePlaneNotReady());
         return;
       }
       boardingWindow = now.plusSeconds(5);
       departed = false;
     }
     boarding.put(id, new Boarding(now.plusSeconds(5), returning, Places.at(player).clone()));
-    Texts.info(player, "Boarding in five seconds. Stay nearby; rounds continue during your trip.");
+    Texts.info(player, ArenaCopy.survivalMachineBoardingStarted());
   }
 
   void tick() {
@@ -202,9 +192,8 @@ final class ZombiesMachines {
           .hud()
           .hint(
               player,
-              "Boarding · "
-                  + Math.max(0, java.time.Duration.between(now, trip.due()).toSeconds())
-                  + "s",
+              ArenaCopy.survivalMachineBoardingHint(
+                  Math.max(0, java.time.Duration.between(now, trip.due()).toSeconds())),
               2);
       if (now.isBefore(trip.due())) continue;
       arrive(entry.getKey(), trip, player);
@@ -230,8 +219,8 @@ final class ZombiesMachines {
     Texts.info(
         player,
         trip.returning()
-            ? "Back at the fortress."
-            : "Offshore Runeforge: choose equipment to augment, then use the return sign.");
+            ? ArenaCopy.survivalMachineArrivedFortress()
+            : ArenaCopy.survivalMachineArrivedOffshore());
   }
 
   void interrupt(UUID id) {

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.sndbots.domain.bond;
 
+import com.shepherdjerred.thestorm.sndbots.domain.SndbotsCopy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -93,15 +94,17 @@ public record BondMemory(
   /** Human-readable summary of this memory for chat and UI displays. */
   public String describe() {
     var mapName = formatMapName(mapId);
+    var objective =
+        "NUKE".equals(roleTag)
+            ? SndbotsCopy.bondMemoryObjectiveNuke()
+            : SndbotsCopy.bondMemoryObjectiveBomb();
     return switch (kind) {
-      case LAST_STAND -> "Held off " + detailCount + " enemies together on " + mapName;
-      case CLUTCH_SAVE -> "Pulled off a clutch save at " + detailCount + " HP on " + mapName;
-      case CO_PLANT ->
-          "Armed the " + ("NUKE".equals(roleTag) ? "nuke" : "bomb") + " together on " + mapName;
-      case CO_DEFUSE ->
-          "Defused the " + ("NUKE".equals(roleTag) ? "nuke" : "bomb") + " together on " + mapName;
-      case CLUTCH_WIN -> "Won an outnumbered comeback together on " + mapName;
-      case RIVAL_DUEL -> "Clashed in a rival duel (" + detailCount + " kills) on " + mapName;
+      case LAST_STAND -> SndbotsCopy.bondMemoryLastStand(detailCount, mapName);
+      case CLUTCH_SAVE -> SndbotsCopy.bondMemoryClutchSave(detailCount, mapName);
+      case CO_PLANT -> SndbotsCopy.bondMemoryCoPlant(objective, mapName);
+      case CO_DEFUSE -> SndbotsCopy.bondMemoryCoDefuse(objective, mapName);
+      case CLUTCH_WIN -> SndbotsCopy.bondMemoryClutchWin(mapName);
+      case RIVAL_DUEL -> SndbotsCopy.bondMemoryRivalDuel(detailCount, mapName);
     };
   }
 

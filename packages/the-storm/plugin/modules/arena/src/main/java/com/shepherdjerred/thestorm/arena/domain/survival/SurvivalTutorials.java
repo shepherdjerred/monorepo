@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.arena.domain.survival;
 
 import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.*;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -12,116 +13,28 @@ public final class SurvivalTutorials {
 
   public static TutorialGraph catalog() {
     var tips = new ArrayList<TutorialGraph.Tip>();
-    core(
-        tips,
-        ENTRY,
-        "Welcome, survivor. Choose a class with your compass, gather supplies, and ready up with the iron block. /survival guide opens the handbook.");
-    core(
-        tips,
-        CLASSES,
-        "All six classes are shown in the class menu. Permanent XP unlocks later classes; debug practice unlocks every class.",
-        ENTRY);
-    core(
-        tips,
-        SPECIALIZATIONS,
-        "After rounds 4, 9, and 14, sneak and use your compass to choose a specialization or class upgrade.",
-        CLASSES);
-    core(
-        tips,
-        COMBAT,
-        "Fight together, use shields and your compass ability, and finish every enemy to clear a round. Enemies arrive gradually.",
-        ENTRY);
-    core(
-        tips,
-        GATHERING,
-        "Bright glints mark usable gathering nodes. Right-click to harvest. Each material refills for you every round.",
-        ENTRY);
-    core(
-        tips,
-        CRAFTING,
-        "Shop categories sit above a divider; recipes sit below. You can rearrange your inventory while shopping. Purchases use carried supplies, then team supplies.",
-        GATHERING);
-    core(
-        tips,
-        ENCHANTING,
-        "Enchant held Common equipment to Uncommon, then Epic. Rarity is separate from material and Runeforge augmentation.",
-        CRAFTING);
-    core(
-        tips,
-        BANKING,
-        "Deposit supplies into the team bank. Your private locker preserves exact gear. Shift-click inventory items to store; click locker items to withdraw.",
-        GATHERING);
-    core(
-        tips,
-        NODE_UPGRADES,
-        "Sneak and right-click a node to improve team gathering yields. Open the next workshop district first; upgrades cost 8 then 16 emeralds.",
-        GATHERING);
-    core(
-        tips,
-        PICKUPS,
-        "Floating field salvage helps the team. Read its effect before walking close to collect. First encounters give you two seconds to inspect it.",
-        COMBAT);
-    core(
-        tips,
-        ENCOUNTERS,
-        "Encounter families introduce different enemies. Watch ranged attackers and protect gathering paths; crowd control is weaker against bosses.",
-        COMBAT);
-    core(
-        tips,
-        BOSS_MECHANICS,
-        "Bosses cast at locked positions. Leave marked ground before the countdown ends, then attack during recovery. Blocks and terrain can protect you.",
-        ENCOUNTERS);
-    core(
-        tips,
-        REVIVAL,
-        "Sneak within three blocks of a downed teammate and keep line of sight to revive. Solo runs start with an Echo Totem; buy extra charges at the infirmary.",
-        COMBAT);
-    core(
-        tips,
-        ROUTES,
-        "Click a route sign twice within three seconds to pay its emerald cost. Open routes help everyone and activate new enemy entrances.",
-        COMBAT);
-    core(
-        tips,
-        DEFENSES,
-        "Repair barricades with planks. Charge traps with iron and redstone. Defenses slow enemies and preserve room to gather.",
-        ROUTES);
-    core(
-        tips,
-        POWER,
-        "The copper generator needs four iron and four redstone. Both blocks work. Power activates rune shrines, the runic cache, and the Runeforge.",
-        ROUTES);
-    core(
-        tips,
-        BOONS,
-        "Equip two shrine boons. Buy a boon once per run, then swap owned boons free. Choose a replacement before paying; boons suspend while downed.",
-        POWER);
-    core(
-        tips,
-        BOX,
-        "The active runic cache has a magenta beacon. Spend 16 emeralds, wait for the reveal, then claim your private reward before it expires.",
-        POWER);
-    core(
-        tips,
-        RARITY,
-        "Common → Uncommon → Epic → Legendary → Mythic. The cache can roll every rarity. Legendary and Mythic gear adds bounded signature mechanics.",
-        BOX);
-    core(
-        tips,
-        EQUIPMENT_EFFECTS,
-        "Read gear lore for its signature, fuel costs, and recharge. Cooldowns survive swapping equipment; bosses retain their defenses.",
-        RARITY);
-    core(
-        tips,
-        PLANE,
-        "Install three plane parts and power the generator to reach the offshore Runeforge. Later trips need fuel. Boarding takes five seconds; rounds continue.",
-        POWER);
-    core(
-        tips,
-        AUGMENTATION,
-        "Select a weapon, shield, or armor piece at the Runeforge. Augmentations I–III cost 12/24/36 emeralds and repair gear while preserving rarity and signature.",
-        PLANE,
-        ENCHANTING);
+    core(tips, ENTRY, ArenaCopy.survivalTutorialEntry());
+    core(tips, CLASSES, ArenaCopy.survivalTutorialClasses(), ENTRY);
+    core(tips, SPECIALIZATIONS, ArenaCopy.survivalTutorialSpecializations(), CLASSES);
+    core(tips, COMBAT, ArenaCopy.survivalTutorialCombat(), ENTRY);
+    core(tips, GATHERING, ArenaCopy.survivalTutorialGathering(), ENTRY);
+    core(tips, CRAFTING, ArenaCopy.survivalTutorialCrafting(), GATHERING);
+    core(tips, ENCHANTING, ArenaCopy.survivalTutorialEnchanting(), CRAFTING);
+    core(tips, BANKING, ArenaCopy.survivalTutorialBanking(), GATHERING);
+    core(tips, NODE_UPGRADES, ArenaCopy.survivalTutorialNodeUpgrades(), GATHERING);
+    core(tips, PICKUPS, ArenaCopy.survivalTutorialPickups(), COMBAT);
+    core(tips, ENCOUNTERS, ArenaCopy.survivalTutorialEncounters(), COMBAT);
+    core(tips, BOSS_MECHANICS, ArenaCopy.survivalTutorialBossMechanics(), ENCOUNTERS);
+    core(tips, REVIVAL, ArenaCopy.survivalTutorialRevival(), COMBAT);
+    core(tips, ROUTES, ArenaCopy.survivalTutorialRoutes(), COMBAT);
+    core(tips, DEFENSES, ArenaCopy.survivalTutorialDefenses(), ROUTES);
+    core(tips, POWER, ArenaCopy.survivalTutorialPower(), ROUTES);
+    core(tips, BOONS, ArenaCopy.survivalTutorialBoons(), POWER);
+    core(tips, BOX, ArenaCopy.survivalTutorialBox(), POWER);
+    core(tips, RARITY, ArenaCopy.survivalTutorialRarity(), BOX);
+    core(tips, EQUIPMENT_EFFECTS, ArenaCopy.survivalTutorialEquipmentEffects(), RARITY);
+    core(tips, PLANE, ArenaCopy.survivalTutorialPlane(), POWER);
+    core(tips, AUGMENTATION, ArenaCopy.survivalTutorialAugmentation(), PLANE, ENCHANTING);
     for (var event : EncounterDirector.Event.values())
       child(tips, new TutorialKey(ENCOUNTER, event.name()), ENCOUNTERS, encounter(event));
     for (var boss :
@@ -176,73 +89,56 @@ public final class SurvivalTutorials {
 
   private static String encounter(EncounterDirector.Event event) {
     return switch (event) {
-      case HORDE -> "Horde: ordinary undead arrive through opened districts. Keep an escape route.";
-      case ILLAGER_SIEGE ->
-          "Illager siege: close distance on crossbows while avoiding charging attackers.";
-      case OMINOUS_TRIAL -> "Ominous trial: watch wind projectiles and keep moving between cover.";
-      case MOUNTED_ASSAULT ->
-          "Mounted assault: riders and mounts create pressure from different directions.";
-      case PALE_INCURSION ->
-          "Pale incursion: investigate glowing objectives and keep your teammates nearby.";
-      case NETHER_BREACH ->
-          "Nether breach: fire and ranged pressure punish standing still. Use cover and healing.";
+      case HORDE -> ArenaCopy.survivalTutorialEncounterHorde();
+      case ILLAGER_SIEGE -> ArenaCopy.survivalTutorialEncounterIllagerSiege();
+      case OMINOUS_TRIAL -> ArenaCopy.survivalTutorialEncounterOminousTrial();
+      case MOUNTED_ASSAULT -> ArenaCopy.survivalTutorialEncounterMountedAssault();
+      case PALE_INCURSION -> ArenaCopy.survivalTutorialEncounterPaleIncursion();
+      case NETHER_BREACH -> ArenaCopy.survivalTutorialEncounterNetherBreach();
     };
   }
 
   private static String boss(String id) {
     return switch (id) {
-      case "gale-sovereign" ->
-          "Breeze Sovereign deflects ranged shots. Dodge wind lanes, then use melee during recovery.";
-      case "hexmaster" ->
-          "Evoker Commander: click the glowing ritual node while casting to interrupt and expose the boss.";
-      case "ravager" ->
-          "Ravager Siege Beast: move sideways from the locked charge lane; watch nearby barricades.";
-      case "heartwood" ->
-          "Creaking Guardian: strike its glowing heart three times to expose it. Ordinary attacks cannot bypass the heart.";
-      case "warden" ->
-          "Listening Warden: leave the narrow sonic lane and the marked rings; use its recovery window.";
-      case "furnace-colossus" ->
-          "Furnace Colossus: watch heated lanes, slag circles, and steam rings. Escape before the cast lands.";
+      case "gale-sovereign" -> ArenaCopy.survivalTutorialBossGaleSovereign();
+      case "hexmaster" -> ArenaCopy.survivalTutorialBossHexmaster();
+      case "ravager" -> ArenaCopy.survivalTutorialBossRavager();
+      case "heartwood" -> ArenaCopy.survivalTutorialBossHeartwood();
+      case "warden" -> ArenaCopy.survivalTutorialBossWarden();
+      case "furnace-colossus" -> ArenaCopy.survivalTutorialBossFurnaceColossus();
       default -> throw new IllegalArgumentException("Unknown tutorial boss");
     };
   }
 
   private static String shape(BossMechanics.Shape shape) {
     return switch (shape) {
-      case WIND_LANES, HEATED_FLOOR -> "move out of the three marked lanes.";
-      case CHARGE, SONIC_ZONE -> "move sideways out of the narrow locked lane.";
-      case FANG_CROSS, ENTANGLE -> "leave the marked cross; diagonals offer room.";
+      case WIND_LANES, HEATED_FLOOR -> ArenaCopy.survivalTutorialShapeLanes();
+      case CHARGE, SONIC_ZONE -> ArenaCopy.survivalTutorialShapeNarrowLane();
+      case FANG_CROSS, ENTANGLE -> ArenaCopy.survivalTutorialShapeCross();
       case VORTEX, SONIC_RIPPLES, COOLANT, WARDED_ADDS, HEART_SHIFT ->
-          "leave the marked ring; its center is clear.";
-      case ROOTS, RITUAL, SILENCE, SLAG -> "leave the locked circle around the target.";
-      case SLAM -> "move away from the boss before impact.";
-      case WIND_BARRAGE, DEBRIS -> "leave the three locked impact circles.";
+          ArenaCopy.survivalTutorialShapeRing();
+      case ROOTS, RITUAL, SILENCE, SLAG -> ArenaCopy.survivalTutorialShapeCircle();
+      case SLAM -> ArenaCopy.survivalTutorialShapeSlam();
+      case WIND_BARRAGE, DEBRIS -> ArenaCopy.survivalTutorialShapeBarrage();
     };
   }
 
   private static String equipment(LegendaryWeapon gear) {
     return switch (gear) {
-      case STORMCALLER -> "ranged hits arc to nearby enemies.";
-      case FROSTBITE -> "hits slow ordinary enemies.";
-      case WHIRLWIND -> "charged melee sweeps nearby enemies.";
-      case TIDEBREAKER ->
-          "returning trident hits arc to nearby enemies; its throw slot stays reserved.";
-      case GRAVITON ->
-          "right-click to spend redstone and pull ordinary enemies into a gravity well.";
-      case RIFTBLADE -> "right-click to dash through safe space; terrain can block the dash.";
-      case REPEATER -> "hold use to fire bursts; each bolt consumes an arrow.";
-      case COPPERGUARD -> "blocking arcs 3 HP to two nearby foes; six-second recharge.";
-      case BRIARPLATE ->
-          "taking damage slows three nearby ordinary foes for two seconds; eight-second recharge.";
-      case TRAILWARDEN -> "sprinting leaves a slowing trail; three-second recharge.";
-      case STORMGLASS ->
-          "three fully drawn hits charge your next storm shot; costs two redstone and has a ten-second recharge.";
-      case WAYFARER ->
-          "right-click to set a five-second anchor, then return with a damaging burst; costs two redstone, twenty-second recharge.";
-      case ECHOHEART ->
-          "stores up to 12 HP of actual damage; your next ability gives nearby allies up to 6 absorption HP.";
-      case FAULTLINE ->
-          "stores blocked damage; release your shield to erupt in a cone hitting at most six foes; twelve-second recharge.";
+      case STORMCALLER -> ArenaCopy.survivalTutorialEquipStormcaller();
+      case FROSTBITE -> ArenaCopy.survivalTutorialEquipFrostbite();
+      case WHIRLWIND -> ArenaCopy.survivalTutorialEquipWhirlwind();
+      case TIDEBREAKER -> ArenaCopy.survivalTutorialEquipTidebreaker();
+      case GRAVITON -> ArenaCopy.survivalTutorialEquipGraviton();
+      case RIFTBLADE -> ArenaCopy.survivalTutorialEquipRiftblade();
+      case REPEATER -> ArenaCopy.survivalTutorialEquipRepeater();
+      case COPPERGUARD -> ArenaCopy.survivalTutorialEquipCopperguard();
+      case BRIARPLATE -> ArenaCopy.survivalTutorialEquipBriarplate();
+      case TRAILWARDEN -> ArenaCopy.survivalTutorialEquipTrailwarden();
+      case STORMGLASS -> ArenaCopy.survivalTutorialEquipStormglass();
+      case WAYFARER -> ArenaCopy.survivalTutorialEquipWayfarer();
+      case ECHOHEART -> ArenaCopy.survivalTutorialEquipEchoheart();
+      case FAULTLINE -> ArenaCopy.survivalTutorialEquipFaultline();
     };
   }
 }

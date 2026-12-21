@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.store.SurvivalProgress;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.survival.EncounterDirector;
 import com.shepherdjerred.thestorm.arena.domain.wave.PursuitWatch;
 import com.shepherdjerred.thestorm.arena.domain.wave.SpawnUnit;
@@ -182,11 +183,10 @@ final class SurvivalCombat {
     audience.forEach(p ->
         Texts.info(
             p,
-            "Round "
-                + number
-                + ": "
-                + plan.event()
-                + (plan.boss().isEmpty() ? "" : " — " + boss().orElseThrow().name())));
+            plan.boss().isEmpty()
+                ? ArenaCopy.survivalCombatRoundStart(number, plan.event())
+                : ArenaCopy.survivalCombatRoundStartBoss(
+                    number, plan.event(), boss().orElseThrow().name())));
   }
 
   private List<Player> fighters = List.of();
@@ -286,7 +286,8 @@ final class SurvivalCombat {
       bounties.add(entity.getUniqueId());
       if (EncounterDirector.ranged(type)) {
         nextShot.put(entity.getUniqueId(), services.context().time().instant().plusSeconds(1));
-        entity.customName(net.kyori.adventure.text.Component.text("Ranged · shot wind-up"));
+        entity.customName(
+            net.kyori.adventure.text.Component.text(ArenaCopy.survivalCombatRangedMobName()));
         entity.setCustomNameVisible(true);
       }
     }
