@@ -311,4 +311,36 @@ describe("errors PostgreSQL 18 integration", () => {
       expect(accepted.status).toBe("accepted");
     }
   });
+
+  it("handles concurrent first-seen release ingestion without unique-constraint failure", async () => {
+    if (prisma === undefined)
+      throw new Error("Prisma client was not initialized");
+    const repo = createPrismaErrorsRepository(prisma);
+    const project = {
+      id: 9103,
+      slug: "concurrent-release-test",
+      name: "Concurrent Release",
+      publicKey: "concurrent-release-key",
+    };
+    await repo.seedCanonicalProjects([project]);
+    const release = "2026.12.21-race-test";
+    const results = await Promise.all(
+      Array.from({ length: 8 }, (_, index) =>
+        repo.ingestEvent({
+          projectId: project.id,
+          publicKey: project.publicKey,
+          normalizedEvent: normalizeSentryEventPayload({
+            event_id: `0000000000000000000000000000000${String(index)}`,
+            message: `concurrent release event ${String(index)}`,
+            release,
+          }),
+        }),
+      ),
+    );
+    expect(results.every((result) => result.status === "accepted")).toBe(true);
+    const releases = await repo.listReleases(project.id);
+    expect(
+      releases.items.filter((entry) => entry.version === release),
+    ).toHaveLength(1);
+  });
 });
