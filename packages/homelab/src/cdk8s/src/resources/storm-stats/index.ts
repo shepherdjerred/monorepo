@@ -55,7 +55,7 @@ export function createStormStatsDeployment(chart: Chart) {
       },
       data: {
         id: "storm-stats-data",
-        storage: Size.gibibytes(4),
+        storage: Size.gibibytes(16),
         path: "/var/lib/storm-stats",
       },
       containers: () => {
