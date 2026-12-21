@@ -1,10 +1,17 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   createDataDragonPr,
   ensureGeneratedPrAutoMerge,
   getPrRevisionState,
   isPrBasedOnCurrentMain,
 } from "./data-dragon-pr.ts";
+
+const { submitProducer } = vi.hoisted(() => ({
+  submitProducer: vi.fn<() => Promise<boolean>>(),
+}));
+vi.mock("@shepherdjerred/root-scripts/lib/merge-producer.ts", () => ({
+  submitProducer,
+}));
 
 const ARGS = {
   repoSlug: "shepherdjerred/monorepo",
@@ -17,21 +24,39 @@ const ARGS = {
   token: "gh-token",
 };
 
+async function runAutoMerge(submitted: boolean) {
+  submitProducer.mockReset();
+  submitProducer.mockResolvedValue(submitted);
+  const commands: string[][] = [];
+  const configured = await ensureGeneratedPrAutoMerge({
+    repoSlug: ARGS.repoSlug,
+    prUrl: "https://github.com/shepherdjerred/monorepo/pull/9",
+    token: ARGS.token,
+    run: async (command) => {
+      commands.push(command);
+      return "";
+    },
+  });
+  return { configured, commands };
+}
+
 describe("ensureGeneratedPrAutoMerge", () => {
-  test("requests a squash auto-merge, the only method the repository allows", async () => {
+  test("submits monorepo generated PRs to Hub Merge when active", async () => {
+    const { configured, commands } = await runAutoMerge(true);
+    expect(configured).toBe(true);
+    expect(submitProducer).toHaveBeenCalledWith({
+      producer: "data-dragon",
+      pr: "https://github.com/shepherdjerred/monorepo/pull/9",
+      githubToken: ARGS.token,
+      headSha: undefined,
+    });
+    expect(commands).toEqual([]);
+  });
+
+  test("requests a squash auto-merge when Merge producer submission returns false", async () => {
     // shepherdjerred/monorepo disables merge commits and rebase merges, so
     // `gh pr merge --auto --merge` exits 1 and the bot PR waits for a human.
-    const commands: string[][] = [];
-    const configured = await ensureGeneratedPrAutoMerge({
-      repoSlug: ARGS.repoSlug,
-      prUrl: "https://github.com/shepherdjerred/monorepo/pull/9",
-      token: ARGS.token,
-      run: async (command) => {
-        commands.push(command);
-        return "";
-      },
-    });
-
+    const { configured, commands } = await runAutoMerge(false);
     expect(configured).toBe(true);
     expect(commands).toEqual([
       [

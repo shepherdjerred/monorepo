@@ -32,7 +32,7 @@ export const MergeReleaseSchema = z
   }, "Merge requires separate worker, provider and producer items and a dedicated App");
 export type MergeRelease = z.infer<typeof MergeReleaseSchema>;
 export const MERGE_RELEASE = MergeReleaseSchema.parse({
-  stage: "provisioned",
+  stage: "active",
   appId: 6_317_684,
   appLogin: "shepherdjerred-merge[bot]",
   authItem: "7uhnbkvtk7kexnzmci4da4uke4",
