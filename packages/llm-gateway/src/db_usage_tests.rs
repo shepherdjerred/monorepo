@@ -219,3 +219,79 @@ async fn memory_store_query_traces_filters_by_attribution_and_since() -> Result<
     assert_eq!(by_agent_and_host[0].span_id, "s2");
     Ok(())
 }
+
+#[tokio::test]
+async fn memory_store_session_usage_namespaces_identity_kinds() -> Result<(), GatewayError> {
+    let store = MemoryStore::new();
+    let now = Utc::now();
+
+    // Same identifier text across launch_id, agent_key, session_id, and host:hc_terminal
+    // must remain separate groups rather than colliding.
+    store
+        .record_spend(sample_spend(SpendFixture {
+            host: "macbook",
+            model: "gemini-4-flash",
+            created_at: now - Duration::minutes(4),
+            launch_id: Some("shared-id"),
+            agent_key: None,
+            session_id: None,
+            hc_terminal: None,
+            trace_id: Some("trace-launch"),
+        }))
+        .await?;
+    store
+        .record_spend(sample_spend(SpendFixture {
+            host: "macbook",
+            model: "claude-sonnet-4-6",
+            created_at: now - Duration::minutes(3),
+            launch_id: None,
+            agent_key: Some("shared-id"),
+            session_id: None,
+            hc_terminal: None,
+            trace_id: Some("trace-agent"),
+        }))
+        .await?;
+    store
+        .record_spend(sample_spend(SpendFixture {
+            host: "macbook",
+            model: "gpt-5",
+            created_at: now - Duration::minutes(2),
+            launch_id: None,
+            agent_key: None,
+            session_id: Some("shared-id"),
+            hc_terminal: None,
+            trace_id: Some("trace-session"),
+        }))
+        .await?;
+    store
+        .record_spend(sample_spend(SpendFixture {
+            host: "shared",
+            model: "gpt-5",
+            created_at: now - Duration::minutes(1),
+            launch_id: None,
+            agent_key: None,
+            session_id: None,
+            hc_terminal: Some("id"),
+            trace_id: Some("trace-terminal"),
+        }))
+        .await?;
+    store
+        .record_spend(sample_spend(SpendFixture {
+            host: "macbook",
+            model: "gpt-5",
+            created_at: now,
+            launch_id: None,
+            agent_key: None,
+            session_id: Some("shared:id"),
+            hc_terminal: None,
+            trace_id: Some("trace-session-colon"),
+        }))
+        .await?;
+
+    let rows = store
+        .summarize_session_usage(SessionUsageQuery::with_since(now - Duration::hours(1)))
+        .await?;
+    assert_eq!(rows.len(), 5);
+    assert!(rows.iter().all(|r| r.turn_count == 1));
+    Ok(())
+}

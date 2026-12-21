@@ -213,7 +213,12 @@ pub(crate) async fn summarize_session_usage_pg(
 ) -> Result<Vec<SessionUsageSummary>, GatewayError> {
     let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new(
         "WITH filtered AS ( \
-           SELECT COALESCE(launch_id, agent_key, session_id, host || ':' || hc_terminal) AS group_key, \
+           SELECT CASE \
+                    WHEN launch_id IS NOT NULL THEN 'launch:' || launch_id \
+                    WHEN agent_key IS NOT NULL THEN 'agent:' || agent_key \
+                    WHEN session_id IS NOT NULL THEN 'session:' || session_id \
+                    ELSE 'terminal:' || host || ':' || hc_terminal \
+                  END AS group_key, \
                   launch_id, agent_key, session_id, host, hc_terminal, provider, caller, \
                   billing_mode, model, input_tokens, cached_input_tokens, cache_read_tokens, \
                   cache_write_tokens, output_tokens, reasoning_tokens, cost_usd, created_at, trace_id \
@@ -364,15 +369,17 @@ pub(crate) fn summarize_session_usage_mem(
 }
 
 fn session_group_key(ev: &SpendEventRecord) -> Option<String> {
-    ev.launch_id
-        .clone()
-        .or_else(|| ev.agent_key.clone())
-        .or_else(|| ev.session_id.clone())
-        .or_else(|| {
-            ev.hc_terminal
-                .as_deref()
-                .map(|t| format!("{}:{t}", ev.host))
-        })
+    if let Some(id) = ev.launch_id.as_deref() {
+        Some(format!("launch:{id}"))
+    } else if let Some(id) = ev.agent_key.as_deref() {
+        Some(format!("agent:{id}"))
+    } else if let Some(id) = ev.session_id.as_deref() {
+        Some(format!("session:{id}"))
+    } else {
+        ev.hc_terminal
+            .as_deref()
+            .map(|t| format!("terminal:{}:{t}", ev.host))
+    }
 }
 
 fn spend_event_matches(ev: &SpendEventRecord, q: &SessionUsageQuery) -> bool {
