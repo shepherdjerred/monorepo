@@ -226,7 +226,10 @@ function frameReader(body: ReadableStream<Uint8Array>) {
   };
 }
 
-it("streams resync, then each change as an SSE frame, and releases the subscriber on abort", async () => {
+/** Runs `run` against a disposable HTTP server with a listening change hub. */
+async function withLiveServer(
+  run: (ctx: { hub: ChangeHub; origin: string }) => Promise<void>,
+) {
   const hub = createChangeHub(suite.url);
   hubs.push(hub);
   await hub.start();
@@ -236,8 +239,30 @@ it("streams resync, then each change as an SSE frame, and releases the subscribe
     port: 0,
     fetch: app.fetch,
   });
-  const origin = `http://127.0.0.1:${String(server.port)}`;
   try {
+    await run({ hub, origin: `http://127.0.0.1:${String(server.port)}` });
+  } finally {
+    await server.stop(true);
+  }
+}
+
+/** Resets active hubs and asserts a flag-off request opens no LISTEN connection. */
+async function assertNoListenWhenDisabled(
+  check: (app: ReturnType<typeof appFor>) => Promise<void>,
+) {
+  await Promise.all(hubs.splice(0).map((hub) => hub.stop()));
+  await until(async () => (await hubConnections()) === 0);
+  const hub = createChangeHub(suite.url);
+  hubs.push(hub);
+  await check(appFor(hub, false));
+  await Bun.sleep(200);
+  expect(hub.listening()).toBe(false);
+  expect(hub.subscriberCount()).toBe(0);
+  expect(await hubConnections()).toBe(0);
+}
+
+it("streams resync, then each change as an SSE frame, and releases the subscriber on abort", async () => {
+  await withLiveServer(async ({ hub, origin }) => {
     const controller = new AbortController();
     const response = await fetch(`${origin}/api/events/stream`, {
       signal: controller.signal,
@@ -301,9 +326,80 @@ it("streams resync, then each change as an SSE frame, and releases the subscribe
     expect(metrics).toContain(
       '\ntracker_requests_total{route="events",status="200"} 1\n',
     );
-  } finally {
-    await server.stop(true);
-  }
+  });
+});
+
+it("streams resync and changes over the events.live tRPC subscription and releases on abort", async () => {
+  await withLiveServer(async ({ hub, origin }) => {
+    const controller = new AbortController();
+    const response = await fetch(`${origin}/trpc/events.live`, {
+      headers: { Accept: "text/event-stream" },
+      signal: controller.signal,
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+    if (response.body === null) throw new Error("Missing stream body");
+    const frames = frameReader(response.body);
+    const connected = await frames.next();
+    expect(connected["event"]).toBe("connected");
+    const first = await frames.next();
+    expect(LiveMessageSchema.parse(JSON.parse(first["data"] ?? ""))).toEqual({
+      type: "resync",
+    });
+    await until(() => hub.subscriberCount() === 1);
+
+    const requestId = crypto.randomUUID();
+    const created = await fetch(`${origin}/trpc/issues.create`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        [CLIENT_REQUEST_ID_HEADER]: requestId,
+      },
+      body: JSON.stringify({ actor, teamKey: "AI", title: "Sub streamed" }),
+    });
+    expect(created.status).toBe(200);
+    let frame = await frames.next();
+    while (frame["event"] === "ping" || frame["data"] === undefined) {
+      frame = await frames.next();
+    }
+    const event = await suite.database.event.findFirstOrThrow({
+      where: { requestId },
+    });
+    const parsed = LiveMessageSchema.parse(JSON.parse(frame["data"]));
+    expect(parsed).toEqual({
+      type: "change",
+      eventId: event.id,
+      entityType: "issue",
+      entityId: event.entityId,
+      issueIdentifier: event.issueIdentifier,
+      action: "created",
+      actorId: event.actorId,
+      requestId,
+      occurredAt: event.occurredAt.toISOString(),
+    });
+
+    controller.abort();
+    await until(() => hub.subscriberCount() === 0);
+    const scrape = await fetch(`${origin}/metrics`);
+    const metrics = await scrape.text();
+    expect(metrics).toContain("\ntracker_event_stream_clients 0\n");
+    expect(metrics).toContain("\ntracker_event_stream_changes_total 1\n");
+    expect(metrics).not.toContain('route="events"');
+  });
+});
+
+it("refuses events.live with NOT_FOUND and opens no LISTEN connection while the flag is off", async () => {
+  await assertNoListenWhenDisabled(async (app) => {
+    const response = await app.request("/trpc/events.live", {
+      headers: { Accept: "text/event-stream" },
+    });
+    // tRPC SSE streams carry errors as a `serialized-error` frame so
+    // EventSource clients can distinguish NOT_FOUND from a transient drop.
+    const body = await response.text();
+    expect(body).toContain("event: serialized-error");
+    expect(body).toContain('"code":"NOT_FOUND"');
+    expect(body).toContain('"httpStatus":404');
+  });
 });
 
 it("rejects a client request ID that is not a UUID", async () => {
@@ -324,17 +420,11 @@ it("rejects a client request ID that is not a UUID", async () => {
 });
 
 it("returns 404 and opens no LISTEN connection while the flag is off", async () => {
-  await Promise.all(hubs.splice(0).map((hub) => hub.stop()));
-  await until(async () => (await hubConnections()) === 0);
-  const hub = createChangeHub(suite.url);
-  hubs.push(hub);
-  const response = await appFor(hub, false).request("/api/events/stream");
-  expect(response.status).toBe(404);
-  expect(await response.json()).toEqual({ error: "Not found" });
-  await Bun.sleep(200);
-  expect(hub.listening()).toBe(false);
-  expect(hub.subscriberCount()).toBe(0);
-  expect(await hubConnections()).toBe(0);
+  await assertNoListenWhenDisabled(async (app) => {
+    const response = await app.request("/api/events/stream");
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "Not found" });
+  });
 });
 
 it("defaults on in code and in every declared flag environment", async () => {

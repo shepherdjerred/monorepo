@@ -28,7 +28,7 @@ import {
   Select,
   type PickerOption,
 } from "@shepherdjerred/console-ui";
-import { api } from "#client/data/api.ts";
+import { useTRPC } from "#client/data/api.ts";
 import { Avatar, ErrorNotice } from "#client/ui/ui.tsx";
 import { ActorsSkeleton } from "#client/ui/skeleton.tsx";
 import { ActorPage, type ActorRecord } from "./actor-page.tsx";
@@ -52,11 +52,9 @@ const actorSortOptions: (PickerOption & { value: ActorDirectorySort })[] = [
 ];
 
 export function Actors() {
+  const trpc = useTRPC();
   const key = useRoute().actorKey;
-  const actors = useQuery({
-    queryKey: ["actors"],
-    queryFn: () => api.actors.list.query(),
-  });
+  const actors = useQuery(trpc.actors.list.queryOptions());
   const actor = actors.data?.find((a) => a.key === key);
   return (
     <>

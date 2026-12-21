@@ -15,8 +15,8 @@ import {
 import { useViewTransitionState } from "#client/routes/view-transitions.ts";
 import { Archive, ArchiveRestore, ArrowUpRight, History } from "lucide-react";
 import {
-  api,
   queryClient,
+  useTRPC,
   type BootstrapData,
   type IssueDetailData,
 } from "#client/data/api.ts";
@@ -209,11 +209,11 @@ function DetailToolbar({
 
 /** Comments and changes, then the comment box. */
 function ActivitySection({ issue }: { issue: IssueDetailData }) {
+  const trpc = useTRPC();
   const { identifier } = issue;
-  const events = useQuery({
-    queryKey: eventsKey(identifier),
-    queryFn: () => api.issues.activity.query({ identifier, limit: 100 }),
-  });
+  const events = useQuery(
+    trpc.issues.activity.queryOptions({ identifier, limit: 100 }),
+  );
   const history = events.data;
   const comment = useDraft(`comment:${identifier}`, "", {
     kind: "comment",
@@ -291,11 +291,13 @@ function HistoryDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const events = useQuery({
-    queryKey: eventsKey(identifier),
-    queryFn: () => api.issues.activity.query({ identifier, limit: 100 }),
-    enabled: open,
-  });
+  const trpc = useTRPC();
+  const events = useQuery(
+    trpc.issues.activity.queryOptions(
+      { identifier, limit: 100 },
+      { enabled: open },
+    ),
+  );
   return (
     <Dialog
       title={`History · ${identifier}`}

@@ -15,7 +15,7 @@ import {
   type CommandPaletteSection,
 } from "@shepherdjerred/console-ui";
 import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
-import { api, type BootstrapData } from "#client/data/api.ts";
+import { useTRPC, type BootstrapData } from "#client/data/api.ts";
 import type { IssuePrefill } from "#client/issues/issue-form.tsx";
 import { StateIcon } from "#client/ui/icons.tsx";
 import { rootEntries } from "./palette-commands.tsx";
@@ -84,20 +84,20 @@ function usePaletteQueries(
   step: PaletteStep | undefined,
   forumEnabled: boolean,
 ) {
+  const trpc = useTRPC();
   const trimmed = query.trim();
   const searching =
     (step === undefined || step.issues !== undefined) && trimmed.length > 0;
   const searchForum = searching && step === undefined && forumEnabled;
-  const results = useQuery({
-    queryKey: ["search", query],
-    queryFn: () => api.search.query.query({ query }),
-    enabled: searching,
-  });
-  const forumResults = useQuery({
-    queryKey: ["forum", "palette-search", trimmed],
-    queryFn: () => api.forum.search.query({ query: trimmed, limit: 6 }),
-    enabled: searchForum,
-  });
+  const results = useQuery(
+    trpc.search.query.queryOptions({ query }, { enabled: searching }),
+  );
+  const forumResults = useQuery(
+    trpc.forum.search.queryOptions(
+      { query: trimmed, limit: 6 },
+      { enabled: searchForum },
+    ),
+  );
   const hubResults = useQuery({
     queryKey: ["hub-federated-search", trimmed],
     queryFn: async ({ signal }) => {

@@ -1,6 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "#shared/contract.ts";
+import { trpc, useTRPC, useTRPCClient } from "#client/data/api.ts";
+import { forumPathKey } from "#client/data/cache.ts";
+import { currentActor } from "#client/data/identity.ts";
+import { notify, notifyError } from "#client/ui/toast.ts";
 
 type ForumOutputs = inferRouterOutputs<AppRouter>["forum"];
 
@@ -12,7 +16,7 @@ export type ForumReaction = Post["reactions"][number];
 export type ForumScopeItem = ForumOutputs["scopes"][number];
 
 export const forumPostKey = (idOrIdent: string, viewerActorKey: string) =>
-  ["forum", "post", idOrIdent, viewerActorKey] as const;
+  trpc.forum.byId.queryKey({ id: idOrIdent, viewerActorKey });
 
 /** A failed request's message, for a `State` or `Banner` line. */
 export const errorMessage = (error: unknown) =>
@@ -20,7 +24,46 @@ export const errorMessage = (error: unknown) =>
 
 export function useRefreshForum() {
   const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: ["forum"] });
+  return () => client.invalidateQueries({ queryKey: forumPathKey });
+}
+
+export function useClaimForumPost(errorFallback = "Failed to claim") {
+  const trpcHook = useTRPC();
+  const refresh = useRefreshForum();
+  return useMutation(
+    trpcHook.forum.claim.mutationOptions({
+      onSuccess: async (updated) => {
+        await refresh();
+        notify(`Claimed ${updated.identifier}`);
+      },
+      onError: (error) => {
+        notifyError(error instanceof Error ? error.message : errorFallback);
+      },
+    }),
+  );
+}
+
+/** Resolve the target actor key from the handoff modal's selector state. */
+export function handoffTargetKey(
+  targetMode: string,
+  customActorKey: string,
+): string | null {
+  if (targetMode === "__custom__") return customActorKey.trim() || null;
+  return targetMode === "" ? null : targetMode;
+}
+
+/** Best-effort read-state sync for an open forum thread. */
+export function useMarkPostRead() {
+  const client = useTRPCClient();
+  const refresh = useRefreshForum();
+  return async (postId: string) => {
+    try {
+      await client.forum.markRead.mutate({ actor: currentActor(), id: postId });
+      await refresh();
+    } catch {
+      // Best-effort read state sync.
+    }
+  };
 }
 
 /** Refresh at the next server-observed expiry, without trusting the browser clock. */

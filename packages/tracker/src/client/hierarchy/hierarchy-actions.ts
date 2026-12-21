@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { api, queryClient, type IssueDetailData } from "#client/data/api.ts";
+import { queryClient, trpc, type IssueDetailData } from "#client/data/api.ts";
 import {
   cachedIssue,
   issueKey,
@@ -113,14 +113,12 @@ export function cannotParent(identifiers: readonly string[]) {
 /** Load an issue the screen only names, so it can be edited optimistically. */
 export async function ensureIssue(identifier: string) {
   if (cachedIssue(queryClient, identifier) === undefined) {
-    await queryClient.query({
-      queryKey: issueKey(identifier),
-      queryFn: () =>
-        api.issues.byIdentifier.query({
-          identifier,
-          viewerActorKey: currentActor().key,
-        }),
-    });
+    await queryClient.query(
+      trpc.issues.byIdentifier.queryOptions({
+        identifier,
+        viewerActorKey: currentActor().key,
+      }),
+    );
   }
 }
 

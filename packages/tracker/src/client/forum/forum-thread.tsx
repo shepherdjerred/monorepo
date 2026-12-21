@@ -12,7 +12,11 @@ import {
   State,
   Textarea,
 } from "@shepherdjerred/console-ui";
-import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
+import {
+  queryClient,
+  useTRPCClient,
+  type BootstrapData,
+} from "#client/data/api.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
 import { useShell } from "#client/shell/shell-context.ts";
 import { Markdown } from "#client/ui/markdown.tsx";
@@ -22,6 +26,7 @@ import { Avatar, ErrorNotice } from "#client/ui/ui.tsx";
 import {
   errorMessage,
   forumPostKey,
+  useMarkPostRead,
   useRefreshForum,
   type PostDetail,
 } from "./data.ts";
@@ -112,19 +117,20 @@ function ResolutionForm({
   mode: "resolve" | "reopen";
   onDone: () => void;
 }) {
+  const client = useTRPCClient();
   const [note, setNote] = useState("");
   const [expectedRevision, setExpectedRevision] = useState(post.revision);
   const refresh = useRefreshForum();
   const mutateState = useMutation({
     mutationFn: () =>
       mode === "resolve"
-        ? api.forum.resolve.mutate({
+        ? client.forum.resolve.mutate({
             actor: currentActor(),
             id: post.id,
             expectedRevision,
             note,
           })
-        : api.forum.reopen.mutate({
+        : client.forum.reopen.mutate({
             actor: currentActor(),
             id: post.id,
             expectedRevision,
@@ -187,18 +193,6 @@ function ResolutionForm({
       />
     </form>
   );
-}
-
-async function markPostReadAndRefresh(
-  postId: string,
-  refresh: () => Promise<unknown>,
-) {
-  try {
-    await api.forum.markRead.mutate({ actor: currentActor(), id: postId });
-    await refresh();
-  } catch {
-    // Best-effort read state sync.
-  }
 }
 
 function ForumThreadModals({
@@ -301,8 +295,8 @@ function ForumThreadContent({
   post: PostDetail;
   bootstrap: BootstrapData;
 }) {
+  const markPostRead = useMarkPostRead();
   const actor = useCurrentActor();
-  const refresh = useRefreshForum();
 
   const [editing, setEditing] = useState(false);
   const [stateMode, setStateMode] = useState<"resolve" | "reopen">();
@@ -317,9 +311,9 @@ function ForumThreadContent({
       if (element === null || !post.unread) return;
       if (markedStampRef.current === stamp) return;
       markedStampRef.current = stamp;
-      void markPostReadAndRefresh(post.id, refresh);
+      void markPostRead(post.id);
     },
-    [post.unread, post.id, stamp, refresh],
+    [markPostRead, post.unread, post.id, stamp],
   );
 
   return (

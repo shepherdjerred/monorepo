@@ -1,7 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { Issue, IssueDetailData } from "./api.ts";
+import { z } from "zod";
+import { trpc, type Issue, type IssueDetailData } from "./api.ts";
+import { currentActor } from "./identity.ts";
 
-/** One page of `issues.list`; every `["issues", …]` query caches pages of these. */
+/** One page of `issues.list`; every infinite `issues.list` query caches pages of these. */
 export type IssuePage = { items: Issue[]; nextCursor: string | null };
 /** The cached shape of an infinite `issues.list` query. */
 export type IssueListData = {
@@ -40,11 +42,35 @@ export type IssuePatch = Partial<
 /** What the cache knows about one issue, whichever query it came from. */
 export type CachedIssue = Issue & { viewerVoted?: boolean };
 
-export const listsKey = ["issues"] as const;
-export const bootstrapKey = ["bootstrap"] as const;
-export const issueKey = (identifier: string) => ["issue", identifier] as const;
+/** Infinite `issues.list` queries (paginated and whole-board), excluding plain queries. */
+export const listsKey = trpc.issues.list.infiniteQueryKey();
+export const bootstrapKey = trpc.meta.bootstrap.queryKey();
+/** All cached `issues.byIdentifier` detail queries across identifiers and actors. */
+export const issuesDetailKey = trpc.issues.byIdentifier.pathKey();
+export const issueKey = (
+  identifier: string,
+  viewerActorKey: string = currentActor().key,
+) => trpc.issues.byIdentifier.queryKey({ identifier, viewerActorKey });
 export const eventsKey = (identifier: string) =>
-  ["events", identifier] as const;
+  trpc.issues.activity.queryKey({ identifier, limit: 100 });
+export const forumPathKey = trpc.forum.pathKey();
+
+const IssueQueryKeySchema = z
+  .tuple([z.tuple([z.literal("issues"), z.enum(["byIdentifier", "list"])])])
+  .rest(z.unknown());
+
+/** True when a TanStack Query key holds cached issues (`byIdentifier` or `list`). */
+export function isIssueQueryKey(queryKey: unknown): boolean {
+  return IssueQueryKeySchema.safeParse(queryKey).success;
+}
+
+/** Invalidate viewer-scoped queries when the browser's active actor changes. */
+export function invalidateForActorChange(client: QueryClient): void {
+  void client.invalidateQueries({ queryKey: bootstrapKey });
+  void client.invalidateQueries({ queryKey: issuesDetailKey });
+  void client.invalidateQueries({ queryKey: listsKey });
+  void client.invalidateQueries({ queryKey: forumPathKey });
+}
 
 function listRows(client: QueryClient, identifier: string) {
   return client
@@ -154,7 +180,7 @@ const childCounts = (children: readonly Child[]) => ({
 function syncParents(client: QueryClient, child: CachedIssue) {
   const changed: IssueDetailData[] = [];
   for (const [key, detail] of client.getQueriesData<IssueDetailData>({
-    queryKey: ["issue"],
+    queryKey: issuesDetailKey,
   })) {
     if (detail === undefined || detail.identifier === child.identifier) {
       continue;
@@ -193,7 +219,7 @@ export function parentsOf(client: QueryClient, identifier: string) {
     parents.add(parent);
   }
   for (const [, detail] of client.getQueriesData<IssueDetailData>({
-    queryKey: ["issue"],
+    queryKey: issuesDetailKey,
   })) {
     if (
       detail?.children.some((child) => child.identifier === identifier) === true

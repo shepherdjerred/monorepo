@@ -4,8 +4,12 @@ import { RouterLink } from "@shepherdjerred/console-client";
 import { MorphLink } from "#client/routes/navigation.tsx";
 import { Trash2 } from "lucide-react";
 import { ForumPostIdOrIdentifierSchema } from "#shared/forum.ts";
-import { api, queryClient, type IssueDetailData } from "#client/data/api.ts";
-import { eventsKey, issueKey } from "#client/data/cache.ts";
+import {
+  queryClient,
+  useTRPC,
+  type IssueDetailData,
+} from "#client/data/api.ts";
+import { eventsKey, forumPathKey, issueKey } from "#client/data/cache.ts";
 import { currentActor } from "#client/data/identity.ts";
 import { ErrorNotice } from "#client/ui/ui.tsx";
 import {
@@ -35,7 +39,7 @@ function refreshIssueAndForum(issueIdentifier: string) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: issueKey(issueIdentifier) }),
     queryClient.invalidateQueries({ queryKey: eventsKey(issueIdentifier) }),
-    queryClient.invalidateQueries({ queryKey: ["forum"] }),
+    queryClient.invalidateQueries({ queryKey: forumPathKey }),
   ]);
 }
 
@@ -50,29 +54,27 @@ function LinkThreadModal({
   issueIdentifier: string;
   linkedIds: ReadonlySet<string>;
 }) {
+  const trpc = useTRPC();
   const formId = useId();
   const [target, setTarget] = useState("");
   const trimmed = target.trim();
   const validRef = ForumPostIdOrIdentifierSchema.safeParse(trimmed).success;
-  const search = useQuery({
-    queryKey: ["forum", "link-search", trimmed],
-    queryFn: () => api.forum.search.query({ query: trimmed, limit: 8 }),
-    enabled: open && trimmed.length > 0,
-  });
-  const link = useMutation({
-    mutationFn: (reference: string) =>
-      api.forum.linkIssue.mutate({
-        actor: currentActor(),
-        id: reference,
-        issueIdentifier,
-      }),
-    onSuccess: async (post) => {
-      await refreshIssueAndForum(issueIdentifier);
-      notify(`Linked ${post.identifier}`);
-      setTarget("");
-      onClose();
-    },
-  });
+  const search = useQuery(
+    trpc.forum.search.queryOptions(
+      { query: trimmed, limit: 8 },
+      { enabled: open && trimmed.length > 0 },
+    ),
+  );
+  const link = useMutation(
+    trpc.forum.linkIssue.mutationOptions({
+      onSuccess: async (post) => {
+        await refreshIssueAndForum(issueIdentifier);
+        notify(`Linked ${post.identifier}`);
+        setTarget("");
+        onClose();
+      },
+    }),
+  );
   const matches = (search.data?.items ?? []).filter(
     (item) => !linkedIds.has(item.id),
   );
@@ -106,7 +108,11 @@ function LinkThreadModal({
         onSubmit={(event) => {
           event.preventDefault();
           if (validRef) {
-            link.mutate(trimmed);
+            link.mutate({
+              actor: currentActor(),
+              id: trimmed,
+              issueIdentifier,
+            });
           }
         }}
       >
@@ -137,7 +143,11 @@ function LinkThreadModal({
                   className="detail-row detail-row-pick"
                   disabled={link.isPending}
                   onClick={() => {
-                    link.mutate(item.identifier);
+                    link.mutate({
+                      actor: currentActor(),
+                      id: item.identifier,
+                      issueIdentifier,
+                    });
                   }}
                 >
                   <span className="identifier">{item.identifier}</span>
@@ -156,24 +166,21 @@ function LinkThreadModal({
 }
 
 export function IssueForumThreads({ issue }: { issue: IssueDetailData }) {
+  const trpc = useTRPC();
   const [linking, setLinking] = useState(false);
-  const unlink = useMutation({
-    mutationFn: (threadIdentifier: string) =>
-      api.forum.unlinkIssue.mutate({
-        actor: currentActor(),
-        id: threadIdentifier,
-        issueIdentifier: issue.identifier,
-      }),
-    onSuccess: async (post) => {
-      await refreshIssueAndForum(issue.identifier);
-      notify(`Unlinked ${post.identifier}`);
-    },
-    onError: (error) => {
-      notifyError(
-        error instanceof Error ? error.message : "Failed to unlink thread",
-      );
-    },
-  });
+  const unlink = useMutation(
+    trpc.forum.unlinkIssue.mutationOptions({
+      onSuccess: async (post) => {
+        await refreshIssueAndForum(issue.identifier);
+        notify(`Unlinked ${post.identifier}`);
+      },
+      onError: (error) => {
+        notifyError(
+          error instanceof Error ? error.message : "Failed to unlink thread",
+        );
+      },
+    }),
+  );
   const linkedIds = new Set(issue.forumThreads.map((thread) => thread.id));
   const threads = issue.forumThreads;
   return (
@@ -229,7 +236,11 @@ export function IssueForumThreads({ issue }: { issue: IssueDetailData }) {
                 label={`Remove link to ${thread.identifier}`}
                 disabled={unlink.isPending}
                 onClick={() => {
-                  unlink.mutate(thread.identifier);
+                  unlink.mutate({
+                    actor: currentActor(),
+                    id: thread.identifier,
+                    issueIdentifier: issue.identifier,
+                  });
                 }}
               />
             </li>

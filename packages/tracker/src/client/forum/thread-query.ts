@@ -2,9 +2,9 @@ import type { QueryOutcome } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { z } from "zod";
-import { api } from "#client/data/api.ts";
+import { useTRPC, useTRPCClient } from "#client/data/api.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
-import { expiryDelay, forumPostKey, type PostDetail } from "./data.ts";
+import { expiryDelay, type PostDetail } from "./data.ts";
 
 /**
  * One forum thread for the current actor. The thread page reads it, and so
@@ -12,14 +12,19 @@ import { expiryDelay, forumPostKey, type PostDetail } from "./data.ts";
  * A thread the actor cannot see, or that does not exist, is `unavailable`.
  */
 export function useForumThread(identifier: string, enabled: boolean) {
+  const trpc = useTRPC();
+  const client = useTRPCClient();
   const actor = useCurrentActor();
   return useQuery<QueryOutcome<PostDetail>>({
-    queryKey: forumPostKey(identifier, actor.key),
+    queryKey: trpc.forum.byId.queryKey({
+      id: identifier,
+      viewerActorKey: actor.key,
+    }),
     queryFn: async () => {
       try {
         return {
           kind: "data",
-          value: await api.forum.byId.query({
+          value: await client.forum.byId.query({
             id: identifier,
             viewerActorKey: actor.key,
           }),

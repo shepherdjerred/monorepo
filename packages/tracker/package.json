@@ -67,6 +67,7 @@
     "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",
+    "@trpc/tanstack-react-query": "catalog:",
     "@types/bun": "1.4.5",
     "@types/pg": "8.23.1",
     "@types/react": "catalog:",

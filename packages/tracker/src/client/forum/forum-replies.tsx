@@ -22,8 +22,7 @@ import {
   Timeline,
   type TimelineItem,
 } from "@shepherdjerred/console-ui";
-import type { ForumEmoji } from "#shared/forum.ts";
-import { api } from "#client/data/api.ts";
+import { useTRPC } from "#client/data/api.ts";
 import { currentActor } from "#client/data/identity.ts";
 import { useDraft } from "#client/data/use-draft.ts";
 import { Markdown, MarkdownEditor } from "#client/ui/markdown.tsx";
@@ -46,28 +45,29 @@ function InlineReplyEditor({
   reply: ForumReply;
   onDone: () => void;
 }) {
+  const trpc = useTRPC();
   const [body, setBody] = useState(reply.body);
   const [attachmentIds, setAttachmentIds] = useState<string[]>([]);
   const refresh = useRefreshForum();
-  const update = useMutation({
-    mutationFn: () =>
-      api.forum.updateReply.mutate({
-        actor: currentActor(),
-        replyId: reply.id,
-        body,
-        attachmentIds,
-      }),
-    onSuccess: async () => {
-      await refresh();
-      onDone();
-    },
-  });
+  const update = useMutation(
+    trpc.forum.updateReply.mutationOptions({
+      onSuccess: async () => {
+        await refresh();
+        onDone();
+      },
+    }),
+  );
   return (
     <form
       className="forum-form"
       onSubmit={(event) => {
         event.preventDefault();
-        update.mutate();
+        update.mutate({
+          actor: currentActor(),
+          replyId: reply.id,
+          body,
+          attachmentIds,
+        });
       }}
     >
       <MarkdownEditor
@@ -99,29 +99,30 @@ function NestedReplyForm({
   parentReplyId: string;
   onClose: () => void;
 }) {
+  const trpc = useTRPC();
   const [body, setBody] = useState("");
   const [attachmentIds, setAttachmentIds] = useState<string[]>([]);
   const refresh = useRefreshForum();
-  const send = useMutation({
-    mutationFn: () =>
-      api.forum.reply.mutate({
-        actor: currentActor(),
-        id: postId,
-        parentReplyId,
-        body,
-        attachmentIds,
-      }),
-    onSuccess: async () => {
-      await refresh();
-      onClose();
-    },
-  });
+  const send = useMutation(
+    trpc.forum.reply.mutationOptions({
+      onSuccess: async () => {
+        await refresh();
+        onClose();
+      },
+    }),
+  );
   return (
     <form
       className="forum-form forum-nested-composer"
       onSubmit={(event) => {
         event.preventDefault();
-        send.mutate();
+        send.mutate({
+          actor: currentActor(),
+          id: postId,
+          parentReplyId,
+          body,
+          attachmentIds,
+        });
       }}
     >
       <Field label="Nested reply" id={`nested-reply-${parentReplyId}`}>
@@ -172,44 +173,21 @@ function ReplyBody({
   onStopEdit: () => void;
   actions: ReplyActions;
 }) {
+  const trpc = useTRPC();
   const { post, onStartEdit, onReplyTo, onPromote } = actions;
   const refresh = useRefreshForum();
-  const vote = useMutation({
-    mutationFn: () =>
-      api.forum.vote.mutate({
-        actor: currentActor(),
-        replyId: reply.id,
-        remove: reply.viewerVoted,
-      }),
-    onSuccess: () => refresh(),
-  });
-  const react = useMutation({
-    mutationFn: ({ emoji, remove }: { emoji: ForumEmoji; remove: boolean }) =>
-      api.forum.react.mutate({
-        actor: currentActor(),
-        replyId: reply.id,
-        emoji,
-        remove,
-      }),
-    onSuccess: () => refresh(),
-  });
-  const accept = useMutation({
-    mutationFn: () =>
-      api.forum.acceptReply.mutate({
-        actor: currentActor(),
-        id: post.id,
-        replyId: reply.accepted ? null : reply.id,
-      }),
-    onSuccess: () => refresh(),
-  });
-  const remove = useMutation({
-    mutationFn: () =>
-      api.forum.deleteReply.mutate({
-        actor: currentActor(),
-        replyId: reply.id,
-      }),
-    onSuccess: () => refresh(),
-  });
+  const vote = useMutation(
+    trpc.forum.vote.mutationOptions({ onSuccess: () => refresh() }),
+  );
+  const react = useMutation(
+    trpc.forum.react.mutationOptions({ onSuccess: () => refresh() }),
+  );
+  const accept = useMutation(
+    trpc.forum.acceptReply.mutationOptions({ onSuccess: () => refresh() }),
+  );
+  const remove = useMutation(
+    trpc.forum.deleteReply.mutationOptions({ onSuccess: () => refresh() }),
+  );
 
   if (reply.deleted) {
     return (
@@ -237,14 +215,23 @@ function ReplyBody({
               count={reply.voteCount}
               disabled={vote.isPending}
               onToggle={() => {
-                vote.mutate();
+                vote.mutate({
+                  actor: currentActor(),
+                  replyId: reply.id,
+                  remove: reply.viewerVoted,
+                });
               }}
             />
             <EmojiReactionBar
               reactions={reply.reactions}
               disabled={react.isPending}
               onToggle={(emoji, shouldRemove) => {
-                react.mutate({ emoji, remove: shouldRemove });
+                react.mutate({
+                  actor: currentActor(),
+                  replyId: reply.id,
+                  emoji,
+                  remove: shouldRemove,
+                });
               }}
             />
             <Button onClick={onReplyTo}>
@@ -255,7 +242,11 @@ function ReplyBody({
               <Button
                 disabled={accept.isPending}
                 onClick={() => {
-                  accept.mutate();
+                  accept.mutate({
+                    actor: currentActor(),
+                    id: post.id,
+                    replyId: reply.accepted ? null : reply.id,
+                  });
                 }}
               >
                 <Check aria-hidden="true" />
@@ -286,7 +277,10 @@ function ReplyBody({
                 danger
                 disabled={remove.isPending}
                 onSelect={() => {
-                  remove.mutate();
+                  remove.mutate({
+                    actor: currentActor(),
+                    replyId: reply.id,
+                  });
                 }}
               >
                 Delete
@@ -406,6 +400,7 @@ export function ForumRepliesSection({
   post: PostDetail;
   onPromote: (target: PromoteTarget) => void;
 }) {
+  const trpc = useTRPC();
   const [editingId, setEditingId] = useState<string>();
   const [replyParentId, setReplyParentId] = useState<string>();
   const refresh = useRefreshForum();
@@ -416,19 +411,14 @@ export function ForumRepliesSection({
     recheck: () => refresh(),
   });
 
-  const postReply = useMutation({
-    mutationFn: () =>
-      api.forum.reply.mutate({
-        actor: currentActor(),
-        id: post.id,
-        body: replyDraft.text,
-        attachmentIds: replyDraft.attachments,
-      }),
-    onSuccess: async () => {
-      replyDraft.reset();
-      await refresh();
-    },
-  });
+  const postReply = useMutation(
+    trpc.forum.reply.mutationOptions({
+      onSuccess: async () => {
+        replyDraft.reset();
+        await refresh();
+      },
+    }),
+  );
 
   const { topLevel, childrenByParent } = groupForumReplies(post.replies);
   const items: TimelineItem[] = topLevel.map((top) => ({
@@ -472,7 +462,12 @@ export function ForumRepliesSection({
         aria-label="Reply to the thread"
         onSubmit={(event) => {
           event.preventDefault();
-          postReply.mutate();
+          postReply.mutate({
+            actor: currentActor(),
+            id: post.id,
+            body: replyDraft.text,
+            attachmentIds: replyDraft.attachments,
+          });
         }}
       >
         <Field label="Reply text" id="forum-main-reply">

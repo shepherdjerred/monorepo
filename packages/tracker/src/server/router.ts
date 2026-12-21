@@ -1,5 +1,9 @@
 import { t, procedure, mutation } from "./rpc.ts";
 import { z } from "zod";
+import {
+  activityProcedure as activity,
+  liveEventsProcedure,
+} from "./events-route.ts";
 import { forumRouter } from "./forum-router.ts";
 import {
   actorSummarySelect,
@@ -24,14 +28,6 @@ import {
 } from "#shared/schema.ts";
 
 const teamInput = z.object({ teamKey: TeamKeySchema.optional() }).default({});
-const eventsInput = z
-  .object({
-    identifier: IdentifierSchema.optional(),
-    actorKey: z.string().optional(),
-    cursor: z.string().optional(),
-    limit: z.number().int().min(1).max(500).default(100),
-  })
-  .default({ limit: 100 });
 const projectInput = MutationSchema.extend({
   slug: SlugSchema,
   name: z.string().min(1).max(200).optional(),
@@ -53,62 +49,6 @@ const stateInput = MutationSchema.extend({
   color: ColorSchema,
   position: z.number().int().nonnegative(),
 });
-const eventOutput = z.object({
-  id: z.string(),
-  entityType: z.string(),
-  entityId: z.string(),
-  issueId: z.string().nullable(),
-  issueIdentifier: z.string().nullable(),
-  action: z.string(),
-  actorId: z.string(),
-  occurredAt: z.date(),
-  changes: z.unknown(),
-  before: z.unknown(),
-  after: z.unknown(),
-  requestId: z.string(),
-  sourceIdentity: z.string().nullable(),
-  rawSourcePayload: z.unknown(),
-  actor: z.object({
-    id: z.string(),
-    key: z.string(),
-    kind: z.enum(["human", "agent", "runner"]),
-    name: z.string(),
-    firstSeenAt: z.date(),
-    lastSeenAt: z.date(),
-    seenCount: z.number(),
-    firstMetadata: z.unknown(),
-    metadata: z.unknown(),
-  }),
-});
-const activity = procedure
-  .input(eventsInput)
-  .output(z.array(eventOutput))
-  .query(async ({ ctx, input }) => {
-    const events = await ctx.issues.database.event.findMany({
-      where: {
-        ...(input.identifier === undefined
-          ? {}
-          : { issueIdentifier: input.identifier }),
-        ...(input.actorKey === undefined
-          ? {}
-          : { actor: { key: input.actorKey } }),
-      },
-      include: { actor: true },
-      orderBy: [{ occurredAt: "desc" }, { id: "asc" }],
-      take: input.limit,
-      ...(input.cursor === undefined
-        ? {}
-        : { cursor: { id: input.cursor }, skip: 1 }),
-    });
-    return events.map((event) => ({
-      ...event,
-      actor: presentActor(event.actor),
-      changes: event.changes,
-      before: event.before,
-      after: event.after,
-      rawSourcePayload: event.rawSourcePayload,
-    }));
-  });
 
 export const appRouter = t.router({
   forum: forumRouter,
@@ -415,7 +355,7 @@ export const appRouter = t.router({
       ),
     activity,
   }),
-  events: t.router({ list: activity }),
+  events: t.router({ list: activity, live: liveEventsProcedure }),
 });
 
 export type AppRouter = typeof appRouter;

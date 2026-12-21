@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { ForumKind } from "#shared/forum.ts";
 import { IdentifierSchema } from "#shared/schema.ts";
-import { api } from "#client/data/api.ts";
+import { useTRPC, useTRPCClient } from "#client/data/api.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
 import { useDraft } from "#client/data/use-draft.ts";
 import { useShell } from "#client/shell/shell-context.ts";
@@ -179,11 +179,13 @@ function PostForm({ post, prefill, close, created }: PostFormProps) {
     recheck: () => refresh(),
   });
 
-  const knownScopes = useQuery({
-    queryKey: ["forum", "scopes"],
-    queryFn: () => api.forum.scopes.query(),
-    enabled: bootstrap.forumEnabled,
-  });
+  const trpc = useTRPC();
+  const client = useTRPCClient();
+  const knownScopes = useQuery(
+    trpc.forum.scopes.queryOptions(undefined, {
+      enabled: bootstrap.forumEnabled,
+    }),
+  );
 
   const save = useMutation({
     mutationFn: () => {
@@ -199,13 +201,13 @@ function PostForm({ post, prefill, close, created }: PostFormProps) {
         attachmentIds: bodyDraft.attachments,
       });
       return post === undefined || revision === undefined
-        ? api.forum.create.mutate({
+        ? client.forum.create.mutate({
             actor: currentActor(),
             kind,
             ...common,
             linkedIssueIdentifiers: parseIssueTokens(linkedIssues, issueInput),
           })
-        : api.forum.update.mutate({
+        : client.forum.update.mutate({
             actor: currentActor(),
             id: post.id,
             expectedRevision: revision,

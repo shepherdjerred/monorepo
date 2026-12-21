@@ -7,7 +7,9 @@ import {
   cachedIssue,
   forgetIssue,
   invalidateIssue,
+  isIssueQueryKey,
   issueKey,
+  issuesDetailKey,
   listsKey,
   patchIssue,
   type CachedIssue,
@@ -74,10 +76,6 @@ type Session = {
 const ConflictSchema = z.object({
   data: z.object({ code: z.literal("CONFLICT") }),
 });
-/** The keys of the queries that hold issues: one issue, or a list of them. */
-const IssueQueryKeySchema = z
-  .tuple([z.enum(["issue", "issues"])])
-  .rest(z.unknown());
 export const isConflict = (error: unknown) =>
   ConflictSchema.safeParse(error).success;
 
@@ -183,7 +181,7 @@ export function createIssueEdits(deps: {
     ) {
       return;
     }
-    if (!IssueQueryKeySchema.safeParse(event.query.queryKey).success) {
+    if (!isIssueQueryKey(event.query.queryKey)) {
       return;
     }
     for (const [identifier, session] of sessions) {
@@ -431,7 +429,7 @@ export function createIssueEdits(deps: {
       const opened = identifiers.map(
         (identifier) => [identifier, open(identifier)] as const,
       );
-      void client.cancelQueries({ queryKey: ["issue"] });
+      void client.cancelQueries({ queryKey: issuesDetailKey });
       void client.cancelQueries({ queryKey: listsKey });
       for (const [identifier, session] of opened) {
         session.touched.push(change);

@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { resolveIssuePriority } from "#domain/issue.ts";
 import type { Effort, Impact, IssueKind, Urgency } from "#shared/schema.ts";
 import { DuePickerHost } from "#client/due/due-picker.tsx";
-import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
+import { queryClient, useTRPC, type BootstrapData } from "#client/data/api.ts";
 import { drafts } from "#client/data/drafts.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
 import { issueWasCreated, type Pending } from "#client/data/pending-drafts.ts";
@@ -81,31 +81,34 @@ async function attempt(
 }
 
 function useNewIssueDrafts(currentTeamKey: string) {
+  const trpc = useTRPC();
   const [unanswered] = useState(
     () =>
       drafts.pending(titleKey) !== undefined ||
       drafts.pending(descriptionKey) !== undefined,
   );
   const actorKey = useCurrentActor().key;
-  const recentKey = ["recent-created", actorKey];
-  const recent = useQuery({
-    queryKey: recentKey,
-    queryFn: () =>
-      api.issues.list.query({
-        creatorKey: actorKey,
-        includeArchived: true,
-        sort: "created",
-        limit: 20,
-      }),
-    enabled: unanswered,
-    staleTime: Infinity,
-  });
+  const recentInput = {
+    creatorKey: actorKey,
+    includeArchived: true,
+    sort: "created" as const,
+    limit: 20,
+  };
+  const recent = useQuery(
+    trpc.issues.list.queryOptions(recentInput, {
+      enabled: unanswered,
+      staleTime: Infinity,
+    }),
+  );
   const issues = recent.data?.items;
   const created =
     issues === undefined
       ? undefined
       : (pending: Pending) => issueWasCreated(pending, { actorKey, issues });
-  const recheck = () => queryClient.invalidateQueries({ queryKey: recentKey });
+  const recheck = () =>
+    queryClient.invalidateQueries({
+      queryKey: trpc.issues.list.queryKey(recentInput),
+    });
   const title = useDraft(titleKey, "", {
     kind: "new-issue-title",
     subject: currentTeamKey,

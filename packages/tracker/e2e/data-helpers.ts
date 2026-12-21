@@ -160,7 +160,11 @@ export function recordCalls(page: Page) {
   return calls;
 }
 
-const isTrpcUrl = (url: string) => new URL(url).pathname.startsWith("/trpc/");
+const isTrpcUrl = (url: string) => {
+  const { pathname } = new URL(url);
+  // Exclude the long-lived SSE subscription stream from in-flight RPC counts.
+  return pathname.startsWith("/trpc/") && pathname !== "/trpc/events.live";
+};
 
 /** Count of currently in-flight `/trpc/` requests initiated by `page`. */
 export function inFlightTrpc(page: Page) {
