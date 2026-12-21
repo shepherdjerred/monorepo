@@ -11,78 +11,107 @@ import type { Delivery } from "#infrastructure/delivery.ts";
 import type { QualificationRequest } from "#infrastructure/qualification.ts";
 import type { UpstreamFetch } from "#infrastructure/upstream-artifact.ts";
 import type { RevisionCatalogReader } from "#infrastructure/acquisition/revision-catalog.ts";
-import type { RetainableQualificationOutcome } from "./metrics.ts";
+import type { RetainableQualificationOutcome } from "./handlers/runtime-metrics.ts";
 import { createRetainableQualifier } from "./qualification-routes.ts";
 
-export function registerArtifactRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+export type ArtifactRouteOptions = {
+  repositoryId: number;
+  transport: UpstreamFetch | undefined;
+  /** The version catalog at an acquisition's own main revision (AI-396). */
+  catalogAt: RevisionCatalogReader | undefined;
+  qualifyBuild: (
+    input: QualificationRequest,
+  ) => Promise<RetainableQualificationOutcome>;
+  recordRetainableQualification: (
+    outcome: RetainableQualificationOutcome,
+  ) => void;
+};
+
+export function createArtifactHandlers(
   delivery: Delivery,
-  options: {
-    repositoryId: number;
-    transport: UpstreamFetch | undefined;
-    /** The version catalog at an acquisition's own main revision (AI-396). */
-    catalogAt: RevisionCatalogReader | undefined;
-    qualifyBuild: (
-      input: QualificationRequest,
-    ) => Promise<RetainableQualificationOutcome>;
-    recordRetainableQualification: (
-      outcome: RetainableQualificationOutcome,
-    ) => void;
-  },
+  options: ArtifactRouteOptions,
 ) {
-  app.get("/api/v1/artifacts/latest-qualified", async (c) =>
-    c.json(
-      await delivery.latestQualifiedArtifact(
-        LatestQualifiedArtifactQuerySchema.parse(c.req.query()),
+  return {
+    latestQualified(rawQuery: unknown) {
+      return delivery.latestQualifiedArtifact(
+        LatestQualifiedArtifactQuerySchema.parse(rawQuery),
         options.repositoryId,
-      ),
-    ),
-  );
-  app.get("/api/v1/artifacts/latest-retainable", async (c) =>
-    c.json(
-      await delivery.latestRetainableArtifact(
-        LatestRetainableArtifactQuerySchema.parse(c.req.query()),
+      );
+    },
+    latestRetainable(
+      rawQuery: unknown,
+      principal: Principal,
+      requestId: string,
+    ) {
+      return delivery.latestRetainableArtifact(
+        LatestRetainableArtifactQuerySchema.parse(rawQuery),
         options.repositoryId,
         createRetainableQualifier({
           qualifyInStore: (id, status, actor, reason) =>
             delivery.qualify(id, status, actor, reason),
           qualifyBuild: options.qualifyBuild,
-          principal: c.get("principal"),
-          requestId: c.get("requestId"),
+          principal,
+          requestId,
           recordOutcome: options.recordRetainableQualification,
         }),
-      ),
-    ),
-  );
-  app.get("/api/v1/artifacts/qualified-exact", async (c) =>
-    c.json(
-      await delivery.findQualifiedArtifact(
-        FindQualifiedArtifactSchema.parse(c.req.query()),
-        options.repositoryId,
-      ),
-    ),
-  );
-  app.post("/api/v1/artifacts/upstream", async (c) => {
-    const input = AcquireUpstreamArtifactSchema.parse(await c.req.json());
-    // An acquisition's order key (B4) only means something inside the configured CI repository.
-    if (
-      input.pipeline !== undefined &&
-      input.pipeline.repositoryId !== options.repositoryId
-    )
-      throw new DeliveryError(
-        "INVALID",
-        "Acquisition pipeline must belong to the configured CI repository",
       );
-    return c.json(
-      await delivery.acquireUpstreamArtifact(input, c.get("principal"), {
+    },
+    findQualified(rawQuery: unknown) {
+      return delivery.findQualifiedArtifact(
+        FindQualifiedArtifactSchema.parse(rawQuery),
+        options.repositoryId,
+      );
+    },
+    async acquireUpstream(
+      principal: Principal,
+      readBody: () => Promise<unknown>,
+    ) {
+      const input = AcquireUpstreamArtifactSchema.parse(await readBody());
+      // An acquisition's order key (B4) only means something inside the configured CI repository.
+      if (
+        input.pipeline !== undefined &&
+        input.pipeline.repositoryId !== options.repositoryId
+      )
+        throw new DeliveryError(
+          "INVALID",
+          "Acquisition pipeline must belong to the configured CI repository",
+        );
+      return await delivery.acquireUpstreamArtifact(input, principal, {
         ...(options.transport === undefined
           ? {}
           : { transport: options.transport }),
         ...(options.catalogAt === undefined
           ? {}
           : { catalogAt: options.catalogAt }),
-      }),
+      });
+    },
+  };
+}
+export type ArtifactHandlers = ReturnType<typeof createArtifactHandlers>;
+
+export function registerArtifactRoutes(
+  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+  handlers: ArtifactHandlers,
+) {
+  app.get("/api/v1/artifacts/latest-qualified", async (c) =>
+    c.json(await handlers.latestQualified(c.req.query())),
+  );
+  app.get("/api/v1/artifacts/latest-retainable", async (c) =>
+    c.json(
+      await handlers.latestRetainable(
+        c.req.query(),
+        c.get("principal"),
+        c.get("requestId"),
+      ),
+    ),
+  );
+  app.get("/api/v1/artifacts/qualified-exact", async (c) =>
+    c.json(await handlers.findQualified(c.req.query())),
+  );
+  app.post("/api/v1/artifacts/upstream", async (c) =>
+    c.json(
+      await handlers.acquireUpstream(c.get("principal"), () => c.req.json()),
       201,
-    );
-  });
+    ),
+  );
 }

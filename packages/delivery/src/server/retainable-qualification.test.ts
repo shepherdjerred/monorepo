@@ -5,10 +5,8 @@ import {
   type QualificationRequest,
 } from "#infrastructure/qualification.ts";
 import { testExecutor } from "#testing/seed.ts";
-import {
-  createRetainableQualificationCounters,
-  type RetainableQualificationOutcome,
-} from "./metrics.ts";
+import { createRetainableQualificationCounters } from "./metrics.ts";
+import type { RetainableQualificationOutcome } from "./handlers/runtime-metrics.ts";
 import { createRetainableQualifier } from "./qualification-routes.ts";
 
 function makeBuild(id: string, pipelineNumber: number) {

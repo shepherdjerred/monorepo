@@ -18,76 +18,124 @@ import type { MainCatalogReader } from "#infrastructure/catalog/main-reader.ts";
 import { reconcileSummary } from "#infrastructure/catalog/result.ts";
 import { catalogState } from "#infrastructure/catalog/state.ts";
 
-export function registerDefinitionRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+const RegisterPipelineSchema = z
+  .object({ id: IdentifierSchema, definition: PipelineDefinitionSchema })
+  .strict();
+
+export function createRegistrationHandlers(
   delivery: Delivery,
   mainCatalogReader?: MainCatalogReader,
 ) {
-  app.post("/api/v1/pipelines", async (c) => {
-    requireScope(c.get("principal"), "admin");
-    const input = z
-      .object({ id: IdentifierSchema, definition: PipelineDefinitionSchema })
-      .strict()
-      .parse(await c.req.json());
-    return c.json(
-      await delivery.registerPipeline(
+  return {
+    async registerPipeline(
+      principal: Principal,
+      readBody: () => Promise<unknown>,
+    ) {
+      requireScope(principal, "admin");
+      const input = RegisterPipelineSchema.parse(await readBody());
+      return await delivery.registerPipeline(
         input.id,
         input.definition,
-        c.get("principal"),
-      ),
-      201,
-    );
-  });
-  app.post("/api/v1/catalog/reconcile", async (c) => {
-    requireScope(c.get("principal"), "admin");
-    const body: unknown = await c.req.json();
-    return c.json(
-      reconcileSummary(
-        await delivery.reconcileCatalog(body, c.get("principal")),
-      ),
-    );
-  });
-  app.post("/api/v1/catalog/reconcile-main", async (c) => {
-    const principal = c.get("principal");
-    if (!principal.scopes.includes("admin"))
-      requireScope(principal, "reconcile-catalog");
-    const input = ReconcileMainCatalogRequestSchema.parse(await c.req.json());
-    if (mainCatalogReader === undefined)
-      throw new DeliveryError(
-        "PAUSED",
-        "Main catalog reconciliation is not configured",
+        principal,
       );
-    const document = await mainCatalogReader(input);
-    return c.json(
-      ReconcileMainCatalogResultSchema.parse(
+    },
+    async reconcileCatalog(
+      principal: Principal,
+      readBody: () => Promise<unknown>,
+    ) {
+      requireScope(principal, "admin");
+      const body: unknown = await readBody();
+      return reconcileSummary(await delivery.reconcileCatalog(body, principal));
+    },
+    async reconcileMainCatalog(
+      principal: Principal,
+      readBody: () => Promise<unknown>,
+    ) {
+      if (!principal.scopes.includes("admin"))
+        requireScope(principal, "reconcile-catalog");
+      const input = ReconcileMainCatalogRequestSchema.parse(await readBody());
+      if (mainCatalogReader === undefined)
+        throw new DeliveryError(
+          "PAUSED",
+          "Main catalog reconciliation is not configured",
+        );
+      const document = await mainCatalogReader(input);
+      return ReconcileMainCatalogResultSchema.parse(
         await delivery.reconcileMainCatalog(
           { raw: document, pipeline: input },
           principal,
         ),
-      ),
-    );
-  });
-  app.get("/api/v1/catalog", async (c) => {
-    requireScope(c.get("principal"), "read");
-    return c.json(await catalogState(delivery.database));
-  });
-  app.post("/api/v1/services/:id/retire", async (c) =>
+      );
+    },
+    async catalog(principal: Principal) {
+      requireScope(principal, "read");
+      return await catalogState(delivery.database);
+    },
+    async retireService(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      return await delivery.retireService(
+        id,
+        RetireServiceRequestSchema.parse(await readBody()),
+        principal,
+      );
+    },
+    async registerEnvironment(
+      principal: Principal,
+      readBody: () => Promise<unknown>,
+    ) {
+      requireScope(principal, "admin");
+      return await delivery.registerEnvironment(
+        RegisterEnvironmentSchema.parse(await readBody()),
+        principal,
+      );
+    },
+  };
+}
+export type RegistrationHandlers = ReturnType<
+  typeof createRegistrationHandlers
+>;
+
+export function registerDefinitionRoutes(
+  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+  handlers: RegistrationHandlers,
+) {
+  app.post("/api/v1/pipelines", async (c) =>
     c.json(
-      await delivery.retireService(
-        c.req.param("id"),
-        RetireServiceRequestSchema.parse(await c.req.json()),
-        c.get("principal"),
+      await handlers.registerPipeline(c.get("principal"), () => c.req.json()),
+      201,
+    ),
+  );
+  app.post("/api/v1/catalog/reconcile", async (c) =>
+    c.json(
+      await handlers.reconcileCatalog(c.get("principal"), () => c.req.json()),
+    ),
+  );
+  app.post("/api/v1/catalog/reconcile-main", async (c) =>
+    c.json(
+      await handlers.reconcileMainCatalog(c.get("principal"), () =>
+        c.req.json(),
       ),
     ),
   );
-  app.post("/api/v1/environments", async (c) => {
-    requireScope(c.get("principal"), "admin");
-    return c.json(
-      await delivery.registerEnvironment(
-        RegisterEnvironmentSchema.parse(await c.req.json()),
-        c.get("principal"),
+  app.get("/api/v1/catalog", async (c) =>
+    c.json(await handlers.catalog(c.get("principal"))),
+  );
+  app.post("/api/v1/services/:id/retire", async (c) =>
+    c.json(
+      await handlers.retireService(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
+      ),
+    ),
+  );
+  app.post("/api/v1/environments", async (c) =>
+    c.json(
+      await handlers.registerEnvironment(c.get("principal"), () =>
+        c.req.json(),
       ),
       201,
-    );
-  });
+    ),
+  );
 }
