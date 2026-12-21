@@ -5,7 +5,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { findComplianceErrors } from "./compliance-check.ts";
-import { invokesAmbiguousTypeScriptCompiler } from "./compliance/typescript-toolchain.ts";
+import {
+  collectTypeScriptToolchainErrors,
+  invokesAmbiguousTypeScriptCompiler,
+} from "./compliance/typescript-toolchain.ts";
 import { collectLintTargetErrors } from "./compliance-required-scripts.ts";
 import { isNoopScript } from "../misc/migration-core.ts";
 import type { TestManifest } from "../ci/test-manifest-schema.ts";
@@ -481,6 +484,50 @@ test("accepts bunx @typescript/native as the native compiler", async () => {
   } finally {
     await rm(root, { force: true, recursive: true });
   }
+});
+
+describe("tsrs checks", () => {
+  test("accepts an explicit project check alongside native declaration emit", () => {
+    expect(
+      collectTypeScriptToolchainErrors("packages/example", {
+        scripts: {
+          build:
+            "PATH=node_modules/@typescript/native/bin:$PATH tsc --emitDeclarationOnly",
+          typecheck:
+            "astro sync && bun --no-install run tsrs -p tsconfig.json --noEmit",
+        },
+        devDependencies: {
+          tsrs: "catalog:",
+          "@typescript/native": "npm:typescript@7.0.2",
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  test("requires the catalog dependency in the workspace that uses tsrs", () => {
+    expect(
+      collectTypeScriptToolchainErrors("packages/example", {
+        scripts: { typecheck: "bun --no-install run tsrs --noEmit" },
+      }),
+    ).toEqual(["packages/example must declare tsrs as catalog:"]);
+  });
+
+  test.each([
+    "bunx tsrs --noEmit",
+    "bun run tsrs --noEmit",
+    "bun --no-install run tsrs",
+    "bun --no-install run tsrs --noEmit false",
+    "bun --no-install run tsrs --noEmit --watch",
+  ])("rejects an unpinned or non-checking command %s", (typecheck) => {
+    expect(
+      collectTypeScriptToolchainErrors("packages/example", {
+        scripts: { typecheck },
+        devDependencies: { tsrs: "catalog:" },
+      }),
+    ).toEqual([
+      "packages/example script typecheck must invoke tsrs as bun --no-install run tsrs --noEmit",
+    ]);
+  });
 });
 
 test("rejects native compiler aliases that no script invokes", async () => {

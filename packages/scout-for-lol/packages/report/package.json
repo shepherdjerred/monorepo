@@ -22,7 +22,7 @@
     "lint": "oxlint-run -c ../../oxlint.config.ts . --max-warnings=0 && check-architecture",
     "format": "bun x oxfmt --check src",
     "format:write": "bun x oxfmt --write src",
-    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit"
+    "typecheck": "bun --no-install run tsrs --noEmit"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",
@@ -44,7 +44,7 @@
     "@types/react": "^19.3.0",
     "bun-types": "1.4.5",
     "typescript": "^6.0.3",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "tsrs": "catalog:",
     "vitest": "5.1.2",
     "@vitest/coverage-istanbul": "5.1.2"
   },

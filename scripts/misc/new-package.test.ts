@@ -26,11 +26,9 @@ describe("new-package", () => {
   test("creates strict quality configuration", () => {
     const files = packageFiles(validatePackageName("example-package"));
     expect(files["package.json"]).toContain(
-      '"typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit"',
+      '"typecheck": "bun --no-install run tsrs --noEmit"',
     );
-    expect(files["package.json"]).toContain(
-      '"@typescript/native": "npm:typescript@7.0.2"',
-    );
+    expect(files["package.json"]).toContain('"tsrs": "catalog:"');
     expect(files["package.json"]).toContain('"lint": "oxlint-run ."');
     expect(files["oxlint.config.ts"]).toContain("recommended");
     expect(files["tsconfig.json"]).toContain('"oxlint.config.ts"');

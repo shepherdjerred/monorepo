@@ -124,7 +124,7 @@ function bunServicePackageJson(options: ResolvedServiceScaffoldSpec): string {
     start: "bun src/index.ts",
     test: "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
-    typecheck: "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    typecheck: "bun --no-install run tsrs --noEmit",
     lint: "oxlint-run . --max-warnings=0",
   };
   return `${JSON.stringify(
@@ -142,8 +142,8 @@ function bunServicePackageJson(options: ResolvedServiceScaffoldSpec): string {
           ? { "@shepherdjerred/test-postgres": "workspace:*" }
           : {}),
         "@types/bun": "1.4.5",
-        "@typescript/native": "npm:typescript@7.0.2",
         "@vitest/coverage-istanbul": CATALOG,
+        tsrs: CATALOG,
         typescript: CATALOG,
         vitest: CATALOG,
       }),

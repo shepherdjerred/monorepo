@@ -24,7 +24,7 @@
     "lint": "oxlint-run -c ../../oxlint.config.ts src --max-warnings=0 && check-architecture",
     "format": "bun x oxfmt --check src",
     "format:write": "bun x oxfmt --write src",
-    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    "typecheck": "bun --no-install run tsrs --noEmit",
     "update-data-dragon": "bun run scripts/update-data-dragon.ts",
     "backfill-patch-notes": "bun run scripts/backfill-patch-notes.ts"
   },
@@ -48,7 +48,7 @@
     "oxfmt": "catalog:",
     "sharp": "^0.35.5",
     "typescript": "^6.0.3",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "tsrs": "catalog:",
     "vitest": "5.1.2",
     "@vitest/coverage-istanbul": "5.1.2"
   },

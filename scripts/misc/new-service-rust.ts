@@ -211,7 +211,7 @@ function rustPackageJson(options: ResolvedServiceScaffoldSpec): string {
             "bun --no-install --bun vitest --config vitest.browser.config.ts run",
           "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
           typecheck:
-            "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit && mise exec rust sccache -- cargo check --workspace --all-targets --locked",
+            "bun --no-install run tsrs --noEmit && mise exec rust sccache -- cargo check --workspace --all-targets --locked",
           lint: "oxlint-run . --max-warnings=0 && mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --locked -- -D warnings",
         },
         devDependencies: {
@@ -224,7 +224,6 @@ function rustPackageJson(options: ResolvedServiceScaffoldSpec): string {
           "@types/bun": "1.4.5",
           "@types/react": CATALOG,
           "@types/react-dom": CATALOG,
-          "@typescript/native": "npm:typescript@7.0.2",
           "@vitejs/plugin-react": CATALOG,
           "@vitest/browser-playwright": "5.1.2",
           "@vitest/coverage-istanbul": CATALOG,
@@ -232,6 +231,7 @@ function rustPackageJson(options: ResolvedServiceScaffoldSpec): string {
           playwright: "1.65.2",
           react: CATALOG,
           "react-dom": CATALOG,
+          tsrs: CATALOG,
           typescript: CATALOG,
           vite: CATALOG,
           vitest: CATALOG,

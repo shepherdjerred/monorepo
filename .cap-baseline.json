@@ -2288,7 +2288,7 @@
     "scripts/lib/ci/timings/test-cases.ts": 476,
     "scripts/lib/npm-release-eligibility.ts": 431,
     "scripts/misc/new-service-activate.ts": 424,
-    "scripts/misc/new-service-console.ts": 436,
+    "scripts/misc/new-service-console.ts": 435,
     "scripts/misc/new-service-rust.ts": 464,
     "scripts/misc/new-service.ts": 412,
     "scripts/misc/new-service/bun-runtime.ts": 450,

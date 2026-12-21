@@ -24,7 +24,7 @@
     "test:unit": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/commands test/lib test/s3 test/deployed test/screenshot test/discord test/mc test/promotion scripts",
     "install:local": "bun scripts/install.ts",
     "test:integration": "bun --no-install --bun vitest --config ../../vitest.config.ts run test-integration",
-    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run . && check-architecture",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
@@ -36,7 +36,7 @@
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@trpc/server": "^11.18.0",
     "@types/bun": "1.4.5",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "tsrs": "catalog:",
     "@vitest/coverage-istanbul": "5.1.2",
     "axe-core": "^4.14.1",
     "hono": "^4.12.18",

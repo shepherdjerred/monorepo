@@ -418,12 +418,12 @@ test("keeps direct TypeScript on 6 without constraining the native alias", async
   const rule = config.packageRules.find(
     (candidate) =>
       candidate.description ===
-      "Native TypeScript 7 owns typechecking; keep direct TypeScript on 6 for typescript-eslint project service, Astro Check, Twoslash, and TypeDoc.",
+      "tsrs and native TypeScript 7 own typechecking; keep direct TypeScript on 6 for typescript-eslint project service, Astro Check, Twoslash, and TypeDoc.",
   );
 
   expect(rule).toEqual({
     description:
-      "Native TypeScript 7 owns typechecking; keep direct TypeScript on 6 for typescript-eslint project service, Astro Check, Twoslash, and TypeDoc.",
+      "tsrs and native TypeScript 7 own typechecking; keep direct TypeScript on 6 for typescript-eslint project service, Astro Check, Twoslash, and TypeDoc.",
     groupName: "typescript",
     matchManagers: ["bun", "npm", "custom.jsonata"],
     matchDepNames: ["typescript"],

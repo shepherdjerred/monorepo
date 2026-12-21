@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit && vite build",
-    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    "build": "bun --no-install run tsrs --noEmit && vite build",
+    "typecheck": "bun --no-install run tsrs --noEmit",
     "test": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run",
     "test:ci": "bun ../../../../scripts/ci/run-ci-test.ts",
     "lint": "oxlint-run ."
@@ -34,7 +34,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/dom-webcodecs": "^0.1.18",
     "@types/node": "^26.1.1",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "tsrs": "catalog:",
     "typescript": "^6.0.3",
     "vite": "^8.0.11"
   }

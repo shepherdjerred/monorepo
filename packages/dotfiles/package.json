@@ -8,14 +8,14 @@
     "lint": "oxlint-run . && bun lint.ts",
     "swift:lint": "swiftlint lint --strict --quiet hermes-apple-data/main.swift",
     "swift:format": "xcrun swift-format lint --strict hermes-apple-data/main.swift",
-    "typecheck": "bunx --no-install @typescript/native --noEmit",
+    "typecheck": "bun --no-install run tsrs --noEmit",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "devDependencies": {
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "typescript": "^6.0.3",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "tsrs": "catalog:",
     "vitest": "5.1.2",
     "@vitest/coverage-istanbul": "5.1.2",
     "zod": "^4.4.3"
