@@ -20,10 +20,8 @@ import { useListSearch } from "#client/routes/navigation.tsx";
 import { RouterLink } from "@shepherdjerred/console-client";
 import { GripVertical, ThumbsUp } from "lucide-react";
 import type { BootstrapData, Issue } from "#client/data/api.ts";
-import { effortLabels, kindLabels } from "#client/data/sizing-changes.ts";
 import { moveIssue } from "#client/data/mutations.ts";
 import {
-  Chip,
   IconButton,
   State,
   StatusGlyph,
@@ -49,7 +47,7 @@ import { pickDue } from "#client/controls/issue-actions.ts";
 import { RowDue } from "#client/due/due-chip.tsx";
 import { SubIssueBadge } from "#client/hierarchy/progress.tsx";
 import { StateIcon } from "#client/ui/icons.tsx";
-import { Avatar, Priority, Swatch } from "#client/ui/ui.tsx";
+import { LiftedCard } from "#client/board/lifted-card.tsx";
 import { feedback } from "#client/feedback/index.ts";
 import { useMotionDisabled } from "#client/feedback/motion.ts";
 import { useShell } from "#client/shell/shell-context.ts";
@@ -72,6 +70,55 @@ type CardOptions = {
   hidden: ReadonlySet<RowProperty>;
   manualOrder: boolean;
 };
+
+function CardBottom({
+  issue,
+  hidden,
+  onFocus,
+}: {
+  issue: Issue;
+  hidden: ReadonlySet<RowProperty>;
+  onFocus: () => void;
+}) {
+  return (
+    <div className="card-bottom">
+      <RowPriority issue={issue} options={priorityOptions} onFocus={onFocus} />
+      {!hidden.has("kind") && issue.kind !== null && (
+        <RowKind issue={issue} options={kindOptions} onFocus={onFocus} />
+      )}
+      {!hidden.has("effort") && issue.effort !== null && (
+        <RowEffort issue={issue} options={effortOptions} onFocus={onFocus} />
+      )}
+      {!hidden.has("project") && issue.project !== null && (
+        <span className="card-meta">{issue.project.name}</span>
+      )}
+      {!hidden.has("due") && (
+        <RowDue
+          issue={issue}
+          onFocus={onFocus}
+          open={(anchor) => {
+            pickDue([issue.identifier], anchor);
+          }}
+        />
+      )}
+      <SubIssueBadge
+        done={issue.completedChildCount}
+        total={issue.childCount}
+      />
+      <span className="spacer" />
+      {issue.voteCount > 0 && (
+        <span className="card-meta">
+          <ThumbsUp size={12} aria-hidden="true" />
+          {issue.voteCount}
+          <span className="sr-only"> votes</span>
+        </span>
+      )}
+      {!hidden.has("assignee") && (
+        <RowAssignee issue={issue} onFocus={onFocus} />
+      )}
+    </div>
+  );
+}
 
 function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
   const {
@@ -153,102 +200,8 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
           <RowLabels issue={issue} onFocus={focus} limit={6} />
         </div>
       )}
-      <div className="card-bottom">
-        <RowPriority issue={issue} options={priorityOptions} onFocus={focus} />
-        {!hidden.has("kind") && issue.kind !== null && (
-          <RowKind issue={issue} options={kindOptions} onFocus={focus} />
-        )}
-        {!hidden.has("effort") && issue.effort !== null && (
-          <RowEffort issue={issue} options={effortOptions} onFocus={focus} />
-        )}
-        {!hidden.has("project") && issue.project !== null && (
-          <span className="card-meta">{issue.project.name}</span>
-        )}
-        {!hidden.has("due") && (
-          <RowDue
-            issue={issue}
-            onFocus={focus}
-            open={(anchor) => {
-              pickDue([issue.identifier], anchor);
-            }}
-          />
-        )}
-        <SubIssueBadge
-          done={issue.completedChildCount}
-          total={issue.childCount}
-        />
-        <span className="spacer" />
-        {issue.voteCount > 0 && (
-          <span className="card-meta">
-            <ThumbsUp size={12} aria-hidden="true" />
-            {issue.voteCount}
-            <span className="sr-only"> votes</span>
-          </span>
-        )}
-        {!hidden.has("assignee") && (
-          <RowAssignee issue={issue} onFocus={focus} />
-        )}
-      </div>
+      <CardBottom issue={issue} hidden={hidden} onFocus={focus} />
     </article>
-  );
-}
-
-/**
- * The card as it is carried: a still picture of it, with nothing to focus or
- * press, so the page keeps exactly one of each control.
- */
-function LiftedCard({
-  issue,
-  hidden,
-}: {
-  issue: Issue;
-  hidden: ReadonlySet<RowProperty>;
-}) {
-  return (
-    <div className="lifted-card" data-lifted-card="" aria-hidden="true">
-      <div className="card-top">
-        <span className="option-icon">
-          <StateIcon type={issue.state.type} color={issue.state.color} />
-        </span>
-        <span className="identifier">{issue.identifier}</span>
-        <span className="spacer" />
-        <span className="ui-icon-btn drag-handle">
-          <GripVertical aria-hidden="true" />
-        </span>
-      </div>
-      <span className="card-title">{issue.title}</span>
-      {!hidden.has("labels") && issue.labels.length > 0 && (
-        <div className="card-labels">
-          <span className="row-labels">
-            {issue.labels.slice(0, 6).map((label) => (
-              <Chip key={label.id}>
-                <Swatch color={label.color} />
-                <span className="ui-truncate">{label.name}</span>
-              </Chip>
-            ))}
-          </span>
-        </div>
-      )}
-      <div className="card-bottom">
-        <Priority value={issue.priority} compact />
-        {!hidden.has("kind") && issue.kind !== null && (
-          <span className="card-meta">{kindLabels[issue.kind]}</span>
-        )}
-        {!hidden.has("effort") && issue.effort !== null && (
-          <span className="card-meta">{effortLabels[issue.effort]}</span>
-        )}
-        {!hidden.has("project") && issue.project !== null && (
-          <span className="card-meta">{issue.project.name}</span>
-        )}
-        <span className="spacer" />
-        {!hidden.has("assignee") &&
-          (issue.assignee === null ? (
-            <span className="unassigned" />
-          ) : (
-            <Avatar actor={issue.assignee} decorative />
-          ))}
-      </div>
-    </div>
   );
 }
 

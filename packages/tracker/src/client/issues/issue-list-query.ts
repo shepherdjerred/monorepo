@@ -150,6 +150,29 @@ function planningFilters(search: ListSearch) {
   };
 }
 
+function sortParams(
+  display: ReturnType<typeof readDisplay>,
+  onBoard: boolean,
+  search: ListSearch,
+) {
+  const activeSort = onBoard ? display.boardSort : display.sort;
+  const activeDir = onBoard ? display.boardSortDir : display.sortDir;
+  const explicitUpdatedInSearch =
+    hasSearchQuery(search) &&
+    activeSort === "updated" &&
+    display.hasExplicitSort;
+  return {
+    sort: activeSort,
+    dir:
+      activeSort === "board"
+        ? undefined
+        : explicitUpdatedInSearch ||
+            activeDir !== defaultSortDirection(activeSort)
+          ? activeDir
+          : undefined,
+  };
+}
+
 function buildUrlListInput(
   route: RouteInfo,
   teamKey: string,
@@ -158,12 +181,6 @@ function buildUrlListInput(
 ): IssueListInput {
   const display = readDisplay(search);
   const onBoard = route.view === "board";
-  const activeSort = onBoard ? display.boardSort : display.sort;
-  const activeDir = onBoard ? display.boardSortDir : display.sortDir;
-  const explicitUpdatedInSearch =
-    hasSearchQuery(search) &&
-    activeSort === "updated" &&
-    display.hasExplicitSort;
   return IssueListSchema.parse({
     teamKey,
     projectSlug: route.projectSlug ?? search.project,
@@ -180,14 +197,7 @@ function buildUrlListInput(
     priority:
       search.priority === undefined ? undefined : Number(search.priority),
     includeArchived: search.archived === "true",
-    sort: activeSort,
-    dir:
-      activeSort === "board"
-        ? undefined
-        : explicitUpdatedInSearch ||
-            activeDir !== defaultSortDirection(activeSort)
-          ? activeDir
-          : undefined,
+    ...sortParams(display, onBoard, search),
     limit: onBoard ? boardPageSize : listPageSize,
   });
 }

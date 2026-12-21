@@ -65,34 +65,34 @@ export const filterFields: readonly FilterFieldInfo[] = [
 /** `assignee=me` is written as the older `mine=true`. */
 export const meValue = "me";
 
+const singleValue = (value: string | undefined) =>
+  value === undefined ? [] : [value];
+const arrayValue = (values: readonly string[] | undefined) => [
+  ...(values ?? []),
+];
+
+const filterValueReaders: Record<
+  FilterField,
+  (search: ListSearch) => string[]
+> = {
+  state: (search) => arrayValue(search.state),
+  label: (search) => arrayValue(search.label),
+  kind: (search) => arrayValue(search.kind),
+  urgency: (search) => arrayValue(search.urgency),
+  impact: (search) => arrayValue(search.impact),
+  effort: (search) => arrayValue(search.effort),
+  assignee: (search) =>
+    search.mine === "true" ? [meValue] : singleValue(search.assignee),
+  archived: (search) => (search.archived === "true" ? ["true"] : []),
+  due: (search) => singleValue(search.due),
+  priority: (search) => singleValue(search.priority),
+  creator: (search) => singleValue(search.creator),
+  project: (search) => singleValue(search.project),
+};
+
 /** The values a filter holds in the search, as the chips and pickers list them. */
 export function filterValues(search: ListSearch, field: FilterField): string[] {
-  switch (field) {
-    case "state":
-    case "label":
-    case "kind":
-    case "urgency":
-    case "impact":
-    case "effort": {
-      return [...(search[field] ?? [])];
-    }
-    case "assignee": {
-      if (search.mine === "true") {
-        return [meValue];
-      }
-      return search.assignee === undefined ? [] : [search.assignee];
-    }
-    case "archived": {
-      return search.archived === "true" ? ["true"] : [];
-    }
-    case "due":
-    case "priority":
-    case "creator":
-    case "project": {
-      const value = search[field];
-      return value === undefined ? [] : [value];
-    }
-  }
+  return filterValueReaders[field](search);
 }
 
 /** The search with one filter set to `values`; an empty list removes it. */
@@ -145,43 +145,36 @@ const sizingFilterNames: Record<
   effort: { ...effortLabels, none: "No effort" },
 };
 
+const actorName = (value: string, catalog: Catalog) =>
+  value === meValue
+    ? "me"
+    : (catalog.actors.find(({ key }) => key === value)?.name ?? value);
+
+const valueNameReaders: Record<
+  FilterField,
+  (value: string, catalog: Catalog) => string
+> = {
+  kind: (value) => sizingFilterNames.kind[value] ?? value,
+  urgency: (value) => sizingFilterNames.urgency[value] ?? value,
+  impact: (value) => sizingFilterNames.impact[value] ?? value,
+  effort: (value) => sizingFilterNames.effort[value] ?? value,
+  priority: (value) => priorities[Number(value)] ?? value,
+  assignee: actorName,
+  creator: actorName,
+  project: (value, catalog) =>
+    catalog.projects.find(({ slug }) => slug === value)?.name ?? value,
+  archived: () => "included",
+  due: (value) => dueFilterName(value, localToday()),
+  state: (value) => value,
+  label: (value) => value,
+};
+
 export function valueName(
   field: FilterField,
   value: string,
   catalog: Catalog,
 ): string {
-  if (
-    field === "kind" ||
-    field === "urgency" ||
-    field === "impact" ||
-    field === "effort"
-  ) {
-    return sizingFilterNames[field][value] ?? value;
-  }
-  switch (field) {
-    case "priority": {
-      return priorities[Number(value)] ?? value;
-    }
-    case "assignee":
-    case "creator": {
-      return value === meValue
-        ? "me"
-        : (catalog.actors.find(({ key }) => key === value)?.name ?? value);
-    }
-    case "project": {
-      return catalog.projects.find(({ slug }) => slug === value)?.name ?? value;
-    }
-    case "archived": {
-      return "included";
-    }
-    case "due": {
-      return dueFilterName(value, localToday());
-    }
-    case "state":
-    case "label": {
-      return value;
-    }
-  }
+  return valueNameReaders[field](value, catalog);
 }
 
 export type FilterChip = {

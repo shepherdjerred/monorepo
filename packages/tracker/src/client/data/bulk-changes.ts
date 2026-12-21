@@ -134,29 +134,15 @@ function bulkInverse(issue: CachedIssue, change: BulkChange): BulkChange {
   if (inverse === undefined) {
     throw new Error(`A ${change.kind} change has no inverse`);
   }
-  switch (inverse.kind) {
-    case "state":
-    case "priority":
-    case "priorityAuto":
-    case "issueKind":
-    case "urgency":
-    case "impact":
-    case "effort":
-    case "assignee":
-    case "project":
-    case "label":
-    case "archive":
-    case "due":
-    case "parent": {
-      return inverse;
-    }
-    case "title":
-    case "description":
-    case "move":
-    case "vote": {
-      throw new Error(`A ${change.kind} change is undone by a ${inverse.kind}`);
-    }
+  if (
+    inverse.kind === "title" ||
+    inverse.kind === "description" ||
+    inverse.kind === "move" ||
+    inverse.kind === "vote"
+  ) {
+    throw new Error(`A ${change.kind} change is undone by a ${inverse.kind}`);
   }
+  return inverse;
 }
 
 /**

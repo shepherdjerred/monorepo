@@ -1,18 +1,14 @@
-import { useState, type ReactNode } from "react";
-import {
-  CalendarClock,
-  Folder,
-  Tag,
-  Trash2,
-  ThumbsUp,
-  UserRoundX,
-} from "lucide-react";
-import { computePriority, isVoteBoostedPriority } from "#domain/issue.ts";
+import type { ReactNode } from "react";
+import { CalendarClock, Folder, Tag, Trash2, UserRoundX } from "lucide-react";
 import { ActorChip, Avatar, Swatch } from "#client/ui/ui.tsx";
 import { AbsoluteTime } from "#client/ui/time.tsx";
 import type { BootstrapData, IssueDetailData } from "#client/data/api.ts";
-import type { IssueChange } from "#client/data/issue-changes.ts";
 import { editIssue } from "#client/data/mutations.ts";
+import {
+  PriorityModeIndicator,
+  VoteButton,
+  type IssuePropertyUpdate as Update,
+} from "./issue-property-controls.tsx";
 import {
   Button,
   Chip,
@@ -22,6 +18,7 @@ import {
   Section,
   Select,
   type DescriptionItem,
+  type PickerOption,
 } from "@shepherdjerred/console-ui";
 import { pickDue, pickProperty } from "#client/controls/issue-actions.ts";
 import { DueDate } from "#client/due/due-chip.tsx";
@@ -46,8 +43,6 @@ type Props = {
   bootstrap: BootstrapData;
   onDelete: () => void;
 };
-
-type Update = (change: Exclude<IssueChange, { kind: "move" }>) => void;
 
 /**
  * A property set through the searchable picker or the date picker, shown
@@ -85,82 +80,17 @@ function PickerField({
   );
 }
 
-/**
- * Votes count up or down the way they moved; casting one pops the thumb.
- * Only a change animates, never the first render.
- */
-function VoteButton({
-  issue,
-  toggle,
-}: {
-  issue: IssueDetailData;
-  toggle: () => void;
-}) {
-  const [seen, setSeen] = useState(issue.voteCount);
-  const [tick, setTick] = useState<"up" | "down">();
-  if (issue.voteCount !== seen) {
-    setTick(issue.voteCount > seen ? "up" : "down");
-    setSeen(issue.voteCount);
-  }
-  return (
-    <Button
-      id="issue-vote"
-      className="vote-button"
-      aria-pressed={issue.viewerVoted}
-      data-voted={issue.viewerVoted ? "" : undefined}
-      data-tick={tick}
-      onClick={toggle}
-    >
-      <ThumbsUp key={issue.voteCount} aria-hidden="true" />
-      <span className="vote-count" data-tick={tick}>
-        <span key={issue.voteCount}>{issue.voteCount}</span>
-      </span>{" "}
-      {issue.voteCount === 1 ? "vote" : "votes"}
-    </Button>
-  );
-}
-
-function PriorityModeIndicator({
-  issue,
-  update,
-}: {
-  issue: IssueDetailData;
-  update: Update;
-}) {
-  const input = {
-    impact: issue.impact,
-    urgency: issue.urgency,
-    voteCount: issue.voteCount,
+function selectItem(spec: {
+  id: string;
+  label: string;
+  value: string;
+  options: readonly PickerOption[];
+  onValueChange: (value: string) => void;
+}): DescriptionItem {
+  return {
+    label: spec.label,
+    value: <Select fill {...spec} />,
   };
-  if (issue.priorityManual) {
-    return (
-      <Button
-        id="property-priority-auto"
-        className="priority-mode-reset"
-        onClick={() => {
-          update({ kind: "priorityAuto" });
-        }}
-      >
-        Pinned · Auto
-      </Button>
-    );
-  }
-  if (computePriority(input) === 0) return null;
-  const voteBoosted = isVoteBoostedPriority(input);
-  return (
-    <span
-      className="priority-mode"
-      data-mode="auto"
-      data-vote-boosted={voteBoosted ? "" : undefined}
-      title={
-        voteBoosted
-          ? `Boosted by ${String(issue.voteCount)} votes`
-          : "Derived from impact and urgency"
-      }
-    >
-      {voteBoosted ? "Auto · +votes" : "Auto"}
-    </span>
-  );
 }
 
 /** Status, priority and its inputs: each a console-ui `Select`. */
@@ -170,36 +100,24 @@ function sizingItems(
   update: Update,
 ): DescriptionItem[] {
   return [
-    {
+    selectItem({
+      id: "property-state",
       label: "Status",
-      value: (
-        <Select
-          fill
-          id="property-state"
-          label="Status"
-          value={issue.state.name}
-          options={stateOptions(teamStates(bootstrap, issue.teamId))}
-          onValueChange={(stateName) => {
-            update({ kind: "state", stateName });
-          }}
-        />
-      ),
-    },
-    {
+      value: issue.state.name,
+      options: stateOptions(teamStates(bootstrap, issue.teamId)),
+      onValueChange: (stateName) => {
+        update({ kind: "state", stateName });
+      },
+    }),
+    selectItem({
+      id: "property-kind",
       label: "Kind",
-      value: (
-        <Select
-          fill
-          id="property-kind"
-          label="Kind"
-          value={issue.kind ?? ""}
-          options={kindOptions}
-          onValueChange={(value) => {
-            update({ kind: "issueKind", issueKind: parseIssueKind(value) });
-          }}
-        />
-      ),
-    },
+      value: issue.kind ?? "",
+      options: kindOptions,
+      onValueChange: (value) => {
+        update({ kind: "issueKind", issueKind: parseIssueKind(value) });
+      },
+    }),
     {
       label: "Priority",
       value: (
@@ -220,51 +138,33 @@ function sizingItems(
         </span>
       ),
     },
-    {
+    selectItem({
+      id: "property-urgency",
       label: "Urgency",
-      value: (
-        <Select
-          fill
-          id="property-urgency"
-          label="Urgency"
-          value={issue.urgency ?? ""}
-          options={urgencyOptions}
-          onValueChange={(value) => {
-            update({ kind: "urgency", urgency: parseUrgency(value) });
-          }}
-        />
-      ),
-    },
-    {
+      value: issue.urgency ?? "",
+      options: urgencyOptions,
+      onValueChange: (value) => {
+        update({ kind: "urgency", urgency: parseUrgency(value) });
+      },
+    }),
+    selectItem({
+      id: "property-impact",
       label: "Impact",
-      value: (
-        <Select
-          fill
-          id="property-impact"
-          label="Impact"
-          value={issue.impact ?? ""}
-          options={impactOptions}
-          onValueChange={(value) => {
-            update({ kind: "impact", impact: parseImpact(value) });
-          }}
-        />
-      ),
-    },
-    {
+      value: issue.impact ?? "",
+      options: impactOptions,
+      onValueChange: (value) => {
+        update({ kind: "impact", impact: parseImpact(value) });
+      },
+    }),
+    selectItem({
+      id: "property-effort",
       label: "Effort",
-      value: (
-        <Select
-          fill
-          id="property-effort"
-          label="Effort"
-          value={issue.effort ?? ""}
-          options={effortOptions}
-          onValueChange={(value) => {
-            update({ kind: "effort", effort: parseEffort(value) });
-          }}
-        />
-      ),
-    },
+      value: issue.effort ?? "",
+      options: effortOptions,
+      onValueChange: (value) => {
+        update({ kind: "effort", effort: parseEffort(value) });
+      },
+    }),
   ];
 }
 
