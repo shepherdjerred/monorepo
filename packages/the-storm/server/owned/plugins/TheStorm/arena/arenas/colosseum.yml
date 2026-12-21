@@ -37,9 +37,9 @@ playerSpawns:
 # Where mobs appear; keep them a little away from the player spawns. The
 # Creaking's heart grows on these blocks, so leave them clear.
 mobSpawns:
-  - { x: 227.5, y: 41.0, z: -29.5 }
+  - { x: 227.5, y: 42.0, z: -29.5 }
   - { x: 227.5, y: 42.0, z: 32.5 }
-  - { x: 227.5, y: 41.0, z: -24.5 }
+  - { x: 227.5, y: 42.0, z: -24.5 }
   - { x: 205.5, y: 42.0, z: 20.5 }
   - { x: 249.5, y: 42.0, z: -19.5 }
 
@@ -58,7 +58,7 @@ classSigns:
 # The block to right-click when ready (MobArena's iron block).
 readyBlock: { x: 220, y: 33, z: 2 }
 
-# Every chest in the saved Colosseum, stocked at start and every five cleared waves.
+# Every chest in The Colosseum (The Sunken Forum), stocked at start and every five cleared waves.
 lootChests:
   - { x: 179, y: 48, z: 2 }
   - { x: 185, y: 48, z: 2 }
