@@ -4,7 +4,10 @@ import {
   NativeStorageAuthoritySchema,
 } from "#shared/canonical-storage.ts";
 import { assertManagedStorageApprovals } from "./managed-storage-approval.ts";
-import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import {
+  LEGACY_OBSERVER_CONFIG,
+  MAX_STORAGE_AUTHORITY_LIFETIME_MS,
+} from "#integrations/legacy-observer/config.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { z } from "zod";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -101,7 +104,8 @@ export async function readRuntimeProof(
         root.revokedAt !== null ||
         root.observedAt.getTime() > now ||
         root.expiresAt.getTime() <= now ||
-        root.expiresAt.getTime() - root.observedAt.getTime() > 120_000 ||
+        root.expiresAt.getTime() - root.observedAt.getTime() >
+          MAX_STORAGE_AUTHORITY_LIFETIME_MS ||
         parsed.data.configurationDigest !==
           snapshotHash(LEGACY_OBSERVER_CONFIG) ||
         Date.parse(parsed.data.capturedAt) !== root.observedAt.getTime() ||

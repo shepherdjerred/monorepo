@@ -1,3 +1,4 @@
+import { MAX_STORAGE_AUTHORITY_LIFETIME_MS } from "#integrations/legacy-observer/config.ts";
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { NativeArchiveCleanupNetworkEvidenceSchema } from "#shared/native-recovery/archive.ts";
@@ -35,7 +36,8 @@ export async function archiveCleanupDeadline(
     assertLease(storage, network.recoveryEpoch);
     if (
       storage.workerPodUid !== context.workerPodUid ||
-      storage.expiresAt.getTime() - storage.observedAt.getTime() > 120_000
+      storage.expiresAt.getTime() - storage.observedAt.getTime() >
+        MAX_STORAGE_AUTHORITY_LIFETIME_MS
     )
       throw new NativeArchiveProtection("archive_storage_authority_changed");
     deadlines.push(storage.expiresAt.getTime());

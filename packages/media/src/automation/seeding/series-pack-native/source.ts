@@ -1,4 +1,5 @@
 import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
+import { MAX_STORAGE_AUTHORITY_LIFETIME_MS } from "#integrations/legacy-observer/config.ts";
 import {
   seedingObservation,
   removeVerifiedSeedingTorrent,
@@ -395,7 +396,8 @@ async function removeNativeSourceV1(
         root.revokedAt !== null ||
         root.observedAt.getTime() > now ||
         root.expiresAt.getTime() <= now ||
-        root.expiresAt.getTime() - root.observedAt.getTime() > 120_000,
+        root.expiresAt.getTime() - root.observedAt.getTime() >
+          MAX_STORAGE_AUTHORITY_LIFETIME_MS,
     )
   )
     return protect("source_dependencies_changed");

@@ -1,3 +1,4 @@
+import { MAX_STORAGE_AUTHORITY_LIFETIME_MS } from "#integrations/legacy-observer/config.ts";
 import type { NativePlexContext } from "#migration/native-plex/producer.ts";
 import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -50,7 +51,8 @@ async function currentRootExpiry(
         row.recoveryEpoch !== epoch ||
         row.observedAt.getTime() > now ||
         row.expiresAt.getTime() <= now ||
-        row.expiresAt.getTime() - row.observedAt.getTime() > 120_000,
+        row.expiresAt.getTime() - row.observedAt.getTime() >
+          MAX_STORAGE_AUTHORITY_LIFETIME_MS,
     )
   )
     throw new NativeCompensationProtection(

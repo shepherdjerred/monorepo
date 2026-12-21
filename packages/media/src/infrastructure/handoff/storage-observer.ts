@@ -2,7 +2,10 @@ import { lockUnchangedRuntime } from "./authority.ts";
 import { z } from "zod";
 import type { Database } from "#infrastructure/database.ts";
 import type { createLegacyObserver } from "#integrations/legacy-observer/runtime.ts";
-import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import {
+  LEGACY_OBSERVER_CONFIG,
+  MAX_STORAGE_AUTHORITY_LIFETIME_MS,
+} from "#integrations/legacy-observer/config.ts";
 import {
   MountEvidenceSchema,
   QuiescenceEvidenceSchema,
@@ -96,40 +99,23 @@ export async function refreshStorageAuthorities(
     const lease = await tx.legacyWriterLease.findUnique({
       where: { id: "singleton" },
     });
-    const leaseProof = QuiescenceEvidenceSchema.safeParse(lease?.observation);
-    const sourceCurrent =
-      lease?.revokedAt === null &&
-      lease.recoveryEpoch === runtime.recoveryEpoch &&
-      lease.expiresAt.getTime() > Date.now() &&
-      leaseProof.success &&
-      observation?.bindings.every((binding) =>
-        leaseProof.data.controllers.some(
-          (controller) =>
-            controller.name === binding.source.deployment &&
-            controller.uid === binding.source.deploymentUid &&
-            controller.generation === binding.source.generation &&
-            controller.specDigest === binding.source.specDigest,
-        ),
-      ) === true;
+    const sourceCurrent = leaseMatchesObservation(
+      lease,
+      runtime.recoveryEpoch,
+      observation,
+    );
     const unchanged =
       sourceCurrent &&
       observation !== null &&
       fresh(observation) &&
-      rows.every((row) => {
-        const mounts = observation.bindings.filter(
-          (binding) => binding.canonical.root === row.rootPath,
-        );
-        const mount = mounts[0]?.canonical;
-        return (
-          mounts.length === 1 &&
-          approvedSourceUnchanged(row, observation) &&
-          mount?.pvcUid === row.pvcUid &&
-          mount.volumeName === row.volumeName &&
-          mount.volumePath === row.volumePath &&
-          row.revokedAt === null
-        );
-      });
+      mountsUnchanged(rows, observation);
     if (!unchanged) {
+      if (
+        observation === null &&
+        sourceCurrent &&
+        unexpiredStorageLease(current)
+      )
+        return;
       await revokeObservedStorage(tx, {
         where: { recoveryEpoch: runtime.recoveryEpoch },
         revokeRuntime: true,
@@ -187,6 +173,75 @@ function approvedSourceUnchanged(
   );
 }
 
+function leaseMatchesObservation(
+  lease: {
+    revokedAt: Date | null;
+    recoveryEpoch: number;
+    expiresAt: Date;
+    observation: unknown;
+  } | null,
+  recoveryEpoch: number,
+  observation: ReturnType<typeof MountEvidenceSchema.parse> | null,
+): boolean {
+  const leaseProof = QuiescenceEvidenceSchema.safeParse(lease?.observation);
+  if (
+    lease?.revokedAt !== null ||
+    lease.recoveryEpoch !== recoveryEpoch ||
+    lease.expiresAt.getTime() <= Date.now() ||
+    !leaseProof.success
+  )
+    return false;
+  return (
+    observation === null ||
+    observation.bindings.every((binding) =>
+      leaseProof.data.controllers.some(
+        (controller) =>
+          controller.name === binding.source.deployment &&
+          controller.uid === binding.source.deploymentUid &&
+          controller.generation === binding.source.generation &&
+          controller.specDigest === binding.source.specDigest,
+      ),
+    )
+  );
+}
+
+function mountsUnchanged(
+  rows: readonly {
+    rootPath: string;
+    evidence: unknown;
+    pvcUid: string;
+    volumeName: string;
+    volumePath: string;
+    revokedAt: Date | null;
+  }[],
+  observation: ReturnType<typeof MountEvidenceSchema.parse>,
+): boolean {
+  return rows.every((row) => {
+    const mounts = observation.bindings.filter(
+      (binding) => binding.canonical.root === row.rootPath,
+    );
+    const mount = mounts[0]?.canonical;
+    return (
+      mounts.length === 1 &&
+      approvedSourceUnchanged(row, observation) &&
+      mount?.pvcUid === row.pvcUid &&
+      mount.volumeName === row.volumeName &&
+      mount.volumePath === row.volumePath &&
+      row.revokedAt === null
+    );
+  });
+}
+
+function unexpiredStorageLease(
+  rows: readonly { revokedAt: Date | null; expiresAt: Date }[],
+): boolean {
+  const now = Date.now();
+  return (
+    rows.length === 2 &&
+    rows.every((row) => row.revokedAt === null && row.expiresAt.getTime() > now)
+  );
+}
+
 function fresh(observation: ReturnType<typeof MountEvidenceSchema.parse>) {
   const now = Date.now();
   const start = Date.parse(observation.capturedAt);
@@ -194,7 +249,7 @@ function fresh(observation: ReturnType<typeof MountEvidenceSchema.parse>) {
   return (
     start <= now &&
     end > now &&
-    end - start <= 120_000 &&
+    end - start <= MAX_STORAGE_AUTHORITY_LIFETIME_MS &&
     observation.configurationDigest === snapshotHash(LEGACY_OBSERVER_CONFIG)
   );
 }

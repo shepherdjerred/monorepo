@@ -24,6 +24,7 @@ import {
   assertNativeStorageRoots,
   resolveNativeStorageRoots,
 } from "#infrastructure/native-recovery/storage-provenance.ts";
+import { MAX_STORAGE_AUTHORITY_LIFETIME_MS } from "#integrations/legacy-observer/config.ts";
 import { lockUnchangedRuntime } from "#infrastructure/handoff/authority.ts";
 import {
   exactShutdown,
@@ -69,7 +70,8 @@ function freshObservation(lease: LegacyWriterLease | null, epoch: number) {
   if (
     lease.observedAt.getTime() > now ||
     lease.expiresAt.getTime() <= now ||
-    lease.expiresAt.getTime() - lease.observedAt.getTime() > 120_000
+    lease.expiresAt.getTime() - lease.observedAt.getTime() >
+      MAX_STORAGE_AUTHORITY_LIFETIME_MS
   )
     return protectedState();
   assertObservationFresh(proof.data);

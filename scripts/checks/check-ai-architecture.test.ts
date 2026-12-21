@@ -322,13 +322,6 @@ describe("AI architecture compatibility exceptions", () => {
           path: "packages/app/src/provider.test.ts",
           contents: "expect(environment.OPENAI_API_KEY).toBeUndefined()",
         },
-        {
-          path: "packages/homelab/src/cdk8s/src/resources/torrents/whisperbridge.ts",
-          contents: [
-            "OPENAI_API_KEY: secret",
-            'OPENAI_BASE_URL: "https://api.groq.com/openai/v1"',
-          ].join("\n"),
-        },
       ]),
     ).toEqual([]);
   });

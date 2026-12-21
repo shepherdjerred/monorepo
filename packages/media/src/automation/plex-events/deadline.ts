@@ -1,4 +1,5 @@
 import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
+import { MAX_STORAGE_AUTHORITY_LIFETIME_MS } from "#integrations/legacy-observer/config.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
 import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
@@ -23,7 +24,8 @@ export async function watchDeadline(
     storage?.revokedAt !== null ||
     storage.recoveryEpoch !== authority.runtime.recoveryEpoch ||
     storage.observedAt.getTime() > Date.now() ||
-    storage.expiresAt.getTime() - storage.observedAt.getTime() > 120_000
+    storage.expiresAt.getTime() - storage.observedAt.getTime() >
+      MAX_STORAGE_AUTHORITY_LIFETIME_MS
   )
     throw new PlexBindingProtection("ownership_changed");
   return plexBindingFreshness({

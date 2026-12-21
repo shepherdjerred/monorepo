@@ -11,7 +11,10 @@ import {
   CanonicalMountEvidenceSchema,
 } from "#shared/canonical-storage.ts";
 import { QuiescenceEvidenceSchema } from "#shared/legacy-observer.ts";
-import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import {
+  LEGACY_OBSERVER_CONFIG,
+  MAX_STORAGE_AUTHORITY_LIFETIME_MS,
+} from "#integrations/legacy-observer/config.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { revokeObservedStorage } from "#infrastructure/handoff/storage.ts";
@@ -31,6 +34,7 @@ export async function refreshNativeStorageAuthorities(input: {
   > | null = null;
   let prior: ReturnType<typeof NativeStorageAuthoritySchema.parse> | null =
     null;
+  let observerFailed = false;
   try {
     const parsed = input.rows.map((row) =>
       NativeStorageAuthoritySchema.parse(row.evidence),
@@ -53,9 +57,13 @@ export async function refreshNativeStorageAuthorities(input: {
       throw new Error("Native storage root provenance incomplete");
     prior = first;
     await assertNativeStorageRoots(input.db, prior.approvedRoots);
-    observation = CanonicalMountEvidenceSchema.parse(
-      await input.observer.observeCanonicalMounts(),
-    );
+    try {
+      observation = CanonicalMountEvidenceSchema.parse(
+        await input.observer.observeCanonicalMounts(),
+      );
+    } catch {
+      observerFailed = true;
+    }
   } catch {
     // Unreadable or changed authority fails closed; raw external errors are never persisted.
   }
@@ -91,6 +99,16 @@ export async function refreshNativeStorageAuthorities(input: {
     await tx.$queryRaw`SELECT id FROM "LegacyWriterLease" WHERE id = 'singleton' FOR SHARE`;
     const valid = await verifyRenewal(tx, { proof, approved });
     if (!valid || proof === null || approved === null) {
+      const leaseStillValid =
+        observerFailed &&
+        proof === null &&
+        approved !== null &&
+        current.length === 2 &&
+        current.every(
+          (row) =>
+            row.revokedAt === null && row.expiresAt.getTime() > Date.now(),
+        );
+      if (leaseStillValid) return;
       await revokeObservedStorage(tx, {
         where: { recoveryEpoch: runtime.recoveryEpoch },
         revokeRuntime: true,
@@ -173,7 +191,7 @@ function fresh(
   return (
     captured <= now &&
     expires > now &&
-    expires - captured <= 120_000 &&
+    expires - captured <= MAX_STORAGE_AUTHORITY_LIFETIME_MS &&
     proof.configurationDigest === snapshotHash(LEGACY_OBSERVER_CONFIG)
   );
 }

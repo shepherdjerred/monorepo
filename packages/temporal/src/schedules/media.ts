@@ -17,10 +17,10 @@ export const MEDIA_SCHEDULES: ScheduleDefinition[] = [
     id: "media-capacity",
     workflowType: "observeMediaCapacityWorkflow",
     args: [],
-    timing: { kind: "interval", every: "1 minute" },
+    timing: { kind: "interval", every: "5 minutes" },
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
-    catchupWindow: "1 minute",
+    catchupWindow: "5 minutes",
     workflowExecutionTimeout: "5 minutes",
     initialPauseNote:
       "Awaiting capacity observation acceptance and compatible workers",

@@ -67,6 +67,7 @@ type Context = {
   movieNotice?: PreparedMovieNoticeV4 | undefined;
   movieRemoval?: PreparedMovieRemovalNoticeV4;
   movieIntervention?: PreparedMovieInterventionV4;
+  onUnavailable?: (reason: string) => void;
 } & RequesterWatchContext &
   Pick<
     MediaAutomationContext,
@@ -101,7 +102,10 @@ export async function composeMessage(
       },
       delivery,
     );
-  if (!(await messageBindingCurrent(tx, context, delivery))) return null;
+  if (!(await messageBindingCurrent(tx, context, delivery))) {
+    context.onUnavailable?.("binding_not_current");
+    return null;
+  }
   if (delivery.channel === "discord_shared")
     return delivery.event.kind === "interest_check"
       ? null
@@ -109,14 +113,19 @@ export async function composeMessage(
   if (
     delivery.channel === "discord" &&
     (await context.personalDiscordAvailable?.()) !== true
-  )
+  ) {
+    context.onUnavailable?.("personal_discord_unavailable");
     return null;
+  }
   if (delivery.event.kind === "interest_check")
     return composeInterestCheck(tx, context.publicOrigin, delivery);
   if (delivery.event.kind === "email_verification")
     return verification(tx, context, delivery);
   const target = personalTarget(delivery);
-  if (target === null) return null;
+  if (target === null) {
+    context.onUnavailable?.("recipient_disabled_or_unverified");
+    return null;
+  }
   if (delivery.event.kind === "owner_health") {
     const proof = OwnerHealthSchema.parse(delivery.event.payload);
     return {
@@ -152,8 +161,10 @@ async function batchMessage(
   if (
     titles.length === 0 &&
     (!batch.ownerOnly || isReadiness(delivery.event.kind))
-  )
+  ) {
+    context.onUnavailable?.("no_eligible_ready_titles");
     return null;
+  }
   const description = descriptions[delivery.event.kind];
   if (description === undefined) throw new Error("Unknown notification kind");
   const title =

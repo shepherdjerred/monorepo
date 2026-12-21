@@ -4,6 +4,7 @@ import {
   type SubtitleQuality,
   type SubtitleVideo,
 } from "#domain/subtitle-quality.ts";
+import { embeddedStreamFacts } from "#shared/subtitles/stream-facts.ts";
 import { householdPlayback } from "./language.ts";
 import { profileQuality } from "#domain/resolved-quality.ts";
 import { cutoffRank } from "#domain/resolved-upgrade.ts";
@@ -88,6 +89,8 @@ export function requestPlayback(input: {
           : "unverified",
       ready: false,
     };
+  const bitmapSubtitles =
+    embeddedStreamFacts(asset.properties)?.bitmapStreams ?? [];
   const full = (language: string) =>
     asset.subtitles.some((subtitle) =>
       subtitleAccepted({
@@ -96,6 +99,9 @@ export function requestPlayback(input: {
         epoch,
         target: { language, forced: false },
       }),
+    ) ||
+    bitmapSubtitles.some(
+      (stream) => stream.language === language && stream.forced === false,
     );
   const audio = householdPlayback({
     originalLanguage: input.originalLanguage,

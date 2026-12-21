@@ -11,7 +11,6 @@ export const LEGACY_DEPLOYMENTS = [
   "media-seerr",
   "media-sonarr",
   "media-tautulli",
-  "media-whisperbridge",
 ];
 export const RETAINED_DEPLOYMENTS = [
   "media-plex",
@@ -20,6 +19,7 @@ export const RETAINED_DEPLOYMENTS = [
   "media-media-network",
   "media-media-files",
 ];
+export const MAX_STORAGE_AUTHORITY_LIFETIME_MS = 20 * 60_000;
 export const LEGACY_OBSERVER_CONFIG = {
   schemaVersion: 1,
   namespace: "media",
@@ -32,7 +32,7 @@ export const LEGACY_OBSERVER_CONFIG = {
   maxObjects: 2000,
   maxBytes: 16 * 1024 * 1024,
   maxDurationMs: 30_000,
-  evidenceLifetimeMs: 90_000,
+  evidenceLifetimeMs: 15 * 60_000,
 };
 export const legacyObserverConfig = defineConfig({
   sources: {},

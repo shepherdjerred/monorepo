@@ -116,7 +116,6 @@
     "packages/homelab/src/cdk8s/src/resources/tasknotes/index.ts": 2,
     "packages/homelab/src/cdk8s/src/resources/torrents/maintainerr.ts": 1,
     "packages/homelab/src/cdk8s/src/resources/torrents/qbittorrent.ts": 4,
-    "packages/homelab/src/cdk8s/src/resources/torrents/whisperbridge.ts": 2,
     "packages/homelab/src/cdk8s/src/resources/woodpecker/maintenance-worker.ts": 1,
     "packages/homelab/src/cdk8s/src/testing/fixtures/first-party-snapshots/sonarr.yaml": 2
   },

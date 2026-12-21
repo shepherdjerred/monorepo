@@ -11,7 +11,7 @@ import {
   type MediaIngressPruning,
 } from "homelab/scripts/argocd/argocd-media-ingress-prunes.ts";
 
-const WRITERS = [...LEGACY_MEDIA_ROUTES, "recyclarr", "whisperbridge"];
+const WRITERS = [...LEGACY_MEDIA_ROUTES, "recyclarr"];
 const INGRESS_SERVICES = new Map<string, string>(
   LEGACY_MEDIA_ROUTES.map((app) => [
     `media-${app}-tailscale-ingress-ingress`,

@@ -172,8 +172,6 @@ function isLocalBootstrapFile(filePath: string): boolean {
   return basename.endsWith(".env.example") || basename === "example.env";
 }
 
-const WHISPER_TRANSCRIPTION_ADAPTER =
-  "packages/homelab/src/cdk8s/src/resources/torrents/whisperbridge.ts";
 // These voice assistants run one OpenAI Realtime turn through the native
 // @openai/agents SDK. Realtime's WebSocket transport is not available through
 // llm-runtime, so only their named configuration, runtime, and operator-probe
@@ -316,7 +314,6 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
     isArcadeGoalCredentialWiring,
     inSet(DURABLE_AGENT_CREDENTIAL_PATHS),
     inSet(HOMELAB_PLATFORM_METADATA_PATHS),
-    isPath(WHISPER_TRANSCRIPTION_ADAPTER),
     inSet(OPENAI_NATIVE_REALTIME_PATHS),
   ],
   "direct-provider-sdk": [
@@ -328,7 +325,6 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
   "direct-provider-endpoint": [
     inLlmRuntimeOrGateway,
     isTestOrFixture,
-    isPath(WHISPER_TRANSCRIPTION_ADAPTER),
     inSet(LLM_BILLING_RECONCILIATION_PATHS),
     isPath(WORKLOAD_IDENTITY_MANIFEST_PATH),
     isProviderAdminEndpointLine,

@@ -4,7 +4,7 @@
  * This is the other half of cost accounting. The runtime prices every call from
  * the catalog as it happens, which is attributed and immediate but only as
  * right as the catalog and blind to anything that never passes through it —
- * the Codex runner, voice, the Whisper bridge, and external API keys. The
+ * the Codex runner, voice, and external API keys. The
  * provider's cost report is what was actually charged, including every discount
  * the catalog cannot know about, of which OpenAI's data-sharing complimentary
  * tokens are the large one.

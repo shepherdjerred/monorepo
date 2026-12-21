@@ -6,9 +6,9 @@ export const CAPACITY_ROOTS = {
   movies: "/data/movies",
   tv: "/data/tv",
 } as const;
-export const CAPACITY_SAMPLE_MAX_AGE_MS = 300_000;
-export const CAPACITY_INTERVAL_MS = 60_000;
-export const CAPACITY_MOUNT_MAX_AGE_MS = 120_000;
+export const CAPACITY_SAMPLE_MAX_AGE_MS = 900_000;
+export const CAPACITY_INTERVAL_MS = 300_000;
+export const CAPACITY_MOUNT_MAX_AGE_MS = 1_200_000;
 export const CAPACITY_MAX_BYTES = 9_223_372_036_854_775_807n;
 export const CapacityRoleSchema = z.enum(CAPACITY_ROLES);
 export const CapacityDecimalSchema = z

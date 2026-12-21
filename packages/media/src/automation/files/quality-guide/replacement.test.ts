@@ -65,3 +65,37 @@ test("a proposed replacement must retain a usable dialogue path and all active r
     false,
   );
 });
+
+test("non-forced embedded PGS/VobSub bitmap subtitles satisfy UHD Blu-ray upgrade track checks (AI-2017)", () => {
+  const requests = [{ subtitleLanguages: ["en"] }];
+  const pgsEng = {
+    streamIndex: 3,
+    codec: "hdmv_pgs_subtitle" as const,
+    language: "en" as const,
+    forced: false,
+    hearingImpaired: false,
+  };
+  const pgsForced = { ...pgsEng, forced: true };
+  // Forced PGS alone does not satisfy full English subtitle requirements
+  expect(
+    replacementReady(
+      { measured, streams: [], bitmapStreams: [pgsForced] },
+      requests,
+    ),
+  ).toBe(false);
+  // Full non-forced PGS satisfies both original-language dialogue path and requested English subs
+  expect(
+    replacementReady(
+      { measured, streams: [], bitmapStreams: [pgsEng] },
+      requests,
+    ),
+  ).toBe(true);
+  // English-audio UHD Blu-ray REMUX with PGS English subs satisfies English subtitle request
+  const engMovie = { ...measured, audioLanguages: ["eng"] };
+  expect(
+    replacementReady(
+      { measured: engMovie, streams: [], bitmapStreams: [pgsEng] },
+      requests,
+    ),
+  ).toBe(true);
+});

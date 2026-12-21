@@ -1,4 +1,5 @@
 import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
+import { MAX_STORAGE_AUTHORITY_LIFETIME_MS } from "#integrations/legacy-observer/config.ts";
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { PlexAccess } from "#shared/plex-binding/contract.ts";
@@ -34,7 +35,8 @@ export async function cleanupAuthorityDeadline(
       storage.recoveryEpoch !== epoch ||
       storage.observedAt.getTime() > Date.now() ||
       storage.expiresAt.getTime() <= Date.now() ||
-      storage.expiresAt.getTime() - storage.observedAt.getTime() > 120_000
+      storage.expiresAt.getTime() - storage.observedAt.getTime() >
+        MAX_STORAGE_AUTHORITY_LIFETIME_MS
     )
       throw new PlexBindingProtection("verification_expired");
     const exclusion = await requirePlexExclusionDatabaseProof(tx, {

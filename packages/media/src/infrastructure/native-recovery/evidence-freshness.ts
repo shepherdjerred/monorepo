@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { MAX_STORAGE_AUTHORITY_LIFETIME_MS } from "#integrations/legacy-observer/config.ts";
 import type { NativeRecoveryNetworkEvidenceSchema } from "#shared/native-recovery.ts";
 
 /** Shared clock-only check. It has no Files, receipt or authority dependencies. */
@@ -16,7 +17,7 @@ export function assertNativeEvidenceFresh(
       captured > now ||
       expires <= now ||
       expires <= captured ||
-      expires - captured > 120_000
+      expires - captured > MAX_STORAGE_AUTHORITY_LIFETIME_MS
     )
       throw new Error(
         "Native recovery authority expired or has invalid freshness",

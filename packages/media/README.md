@@ -3946,7 +3946,7 @@ datasource is configured; see Tracker AI-305.
 The read-only [observer](src/integrations/legacy-observer/runtime.ts) takes two
 bounded Kubernetes snapshots in the `media` namespace. Repository-owned typed
 topology requires Radarr, Sonarr, Seerr, Bazarr, Maintainerr, Recyclarr, Prowlarr,
-Tautulli, and Whisperbridge to have zero desired/current/ready replicas and an
+and Tautulli to have zero desired/current/ready replicas and an
 observed current generation. Live or terminating descendants, relevant writable
 PVC consumers, active jobs, and unsuspended schedules prevent quiescence.
 Streambot remains a separate read-only library consumer. Plex and qBittorrent
@@ -3957,7 +3957,7 @@ Only the network worker receives a namespace-scoped Kubernetes account with
 mount, Secret access, exec, scaling, or mutation permission. API requests use the
 mounted service-account token and CA with normal TLS verification. Snapshot
 limits are five pages per resource kind, 2,000 objects, 16 MiB, and 30 seconds;
-evidence expires 90 seconds after capture begins. Raw specs remain in memory;
+evidence expires 15 minutes after capture begins. Raw specs remain in memory;
 persisted evidence contains identities, digests, counts, and protection reasons.
 
 Mount evidence proves an explicit source-root mapping through the same PVC UID,

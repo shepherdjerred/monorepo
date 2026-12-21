@@ -9,7 +9,7 @@ test("capacity schedule is paused and each Activity has only its intended capabi
   ).toMatchObject({
     namespace: "prod",
     workflowType: "observeMediaCapacityWorkflow",
-    timing: { kind: "interval", every: "1 minute" },
+    timing: { kind: "interval", every: "5 minutes" },
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     initialPauseNote: expect.any(String),

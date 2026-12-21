@@ -9,6 +9,10 @@ import { readCapacityView } from "./read.ts";
 import { renderCapacityMetrics } from "./metrics.ts";
 import { capacityFixture, capacityRows } from "./test-support.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
+import {
+  CAPACITY_MOUNT_MAX_AGE_MS,
+  CAPACITY_SAMPLE_MAX_AGE_MS,
+} from "#shared/capacity/contract.ts";
 
 const { database } = automationTestHarness();
 test("observe-mode read/metrics preserve exact large/zero bytes without authority or collection", async () => {
@@ -97,7 +101,7 @@ test("missing, stale, future, expired and failed observations never fabricate ze
   const missing = await f.service.capacity(f.actor);
   expect(missing.roles.every((row) => row.state === "missing")).toBe(true);
   await db.mediaCapacityObservation.createMany({ data: f.rows });
-  const earlier = new Date(f.now - 301_000);
+  const earlier = new Date(f.now - CAPACITY_SAMPLE_MAX_AGE_MS - 1000);
   await db.mediaCapacityObservation.update({
     where: { role: "movies" },
     data: {
@@ -119,7 +123,7 @@ test("missing, stale, future, expired and failed observations never fabricate ze
   expect(view.roles.every((row) => row.availableBytes === null)).toBe(true);
   const expired = await readCapacityView(db, {
     samplingEnabled: true,
-    now: new Date(f.now + 121_000),
+    now: new Date(f.now + CAPACITY_MOUNT_MAX_AGE_MS + 1000),
   });
   expect(expired.roles.every((row) => row.reason === "mount_expired")).toBe(
     true,

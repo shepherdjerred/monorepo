@@ -67,7 +67,7 @@ function fixture() {
     status: { operationState: { phase: "Succeeded", operation: { info: [] } } },
     operation: null as unknown,
   };
-  const writers = [...legacyApps, "recyclarr", "whisperbridge"].map((name) => ({
+  const writers = [...legacyApps, "recyclarr"].map((name) => ({
     apiVersion: "apps/v1",
     kind: "Deployment",
     metadata: { name: `media-${name}`, namespace: "media" },

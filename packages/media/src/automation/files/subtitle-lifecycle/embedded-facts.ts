@@ -1,9 +1,14 @@
 import type { MediaProbe } from "#filesystem/media-tools.ts";
 import type { FilePlanEntry } from "#automation/files/types.ts";
 import {
+  BitmapSubtitleCodecSchema,
   EmbeddedStreamFactsV2Schema,
   embeddedStreamFacts,
 } from "#shared/subtitles/stream-facts.ts";
+import {
+  embeddedLanguage,
+  usableSubtitleStream,
+} from "./stream-eligibility.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 
@@ -14,6 +19,27 @@ export function captureEmbeddedStreamFacts(input: {
   probe: MediaProbe;
   subtitles: FilePlanEntry["embeddedSubtitles"];
 }) {
+  const bitmapStreams = input.probe.streams.flatMap((stream) => {
+    if (!usableSubtitleStream(stream)) return [];
+    const codec = BitmapSubtitleCodecSchema.safeParse(stream.codec_name);
+    const language = embeddedLanguage(stream.tags?.language);
+    if (language === null || !codec.success) return [];
+    return [
+      {
+        streamIndex: stream.index,
+        codec: codec.data,
+        language,
+        forced:
+          stream.disposition === undefined
+            ? null
+            : stream.disposition.forced === 1,
+        hearingImpaired:
+          stream.disposition === undefined
+            ? null
+            : stream.disposition.hearing_impaired === 1,
+      },
+    ];
+  });
   return EmbeddedStreamFactsV2Schema.parse({
     schemaVersion: 2,
     assetId: input.assetId,
@@ -40,6 +66,7 @@ export function captureEmbeddedStreamFacts(input: {
             : stream.disposition.hearing_impaired === 1,
       };
     }),
+    ...(bitmapStreams.length > 0 ? { bitmapStreams } : {}),
   });
 }
 

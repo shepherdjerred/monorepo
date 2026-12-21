@@ -1,5 +1,6 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { managedRequestPlayback } from "#infrastructure/quality-guide/request-playback.ts";
+import { playbackReadyForNotification } from "#automation/notifications/readiness.ts";
 import type { NotificationContext } from "#automation/notifications/types.ts";
 import { movieEditionDisplayLabel } from "#shared/movie-editions/registry.ts";
 import type { MovieChoiceFreshness } from "#infrastructure/movie-editions/freshness.ts";
@@ -66,7 +67,8 @@ export async function composeMovieNoticeV4(
     },
     prepared.budget,
   );
-  if (playback?.ready === false) return null;
+  if (!playbackReadyForNotification(prepared.payload.eventKind, playback))
+    return null;
   const label = movieEditionDisplayLabel(prepared.payload.source.scope.edition);
   const description =
     prepared.payload.eventKind === "media_available"

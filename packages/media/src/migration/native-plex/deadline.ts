@@ -1,3 +1,4 @@
+import { MAX_STORAGE_AUTHORITY_LIFETIME_MS } from "#integrations/legacy-observer/config.ts";
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
@@ -47,7 +48,8 @@ export async function nativePlexDeadline(
       row.revokedAt !== null ||
       row.observedAt.getTime() > Date.now() ||
       row.expiresAt.getTime() <= Date.now() ||
-      row.expiresAt.getTime() - row.observedAt.getTime() > 120_000
+      row.expiresAt.getTime() - row.observedAt.getTime() >
+        MAX_STORAGE_AUTHORITY_LIFETIME_MS
     )
       throw new PlexBindingProtection("ownership_changed");
     deadlines.push(row.expiresAt.getTime());

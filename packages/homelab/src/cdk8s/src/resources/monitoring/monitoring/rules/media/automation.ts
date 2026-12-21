@@ -7,6 +7,20 @@ export function getMediaRuleGroups(): PrometheusRuleSpecGroups[] {
       name: "media-automation",
       rules: [
         {
+          alert: "MediaRuntimeInactive",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            "max by (namespace) (media_runtime_active) == 0",
+          ),
+          for: "5m",
+          labels: { severity: "warning", category: "media" },
+          annotations: {
+            summary:
+              "Media automation runtime is inactive (observe/paused mode)",
+            description:
+              "MediaRuntimeState has been inactive for more than 5 minutes, halting automated acquisitions, downloads, notifications, and retention cleanup. Inspect MediaRuntimeState and storage/worker health before resuming active mode.",
+          },
+        },
+        {
           alert: "MediaOutboxStalled",
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
             "media_outbox_oldest_age_seconds > 300",

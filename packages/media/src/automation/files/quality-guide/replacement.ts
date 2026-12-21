@@ -38,6 +38,7 @@ export async function stagePlaybackTracks(
         measured,
         edition: input.movieScope?.edition ?? "default",
         streams: embeddedStreamFactsV2.streams,
+        bitmapStreams: embeddedStreamFactsV2.bitmapStreams,
       },
       input.reject,
     );
@@ -47,6 +48,9 @@ export async function stagePlaybackTracks(
 type Tracks = {
   measured: ReleaseAttributes;
   streams: NonNullable<ReturnType<typeof embeddedStreamFacts>>["streams"];
+  bitmapStreams?: NonNullable<
+    ReturnType<typeof embeddedStreamFacts>
+  >["bitmapStreams"];
 };
 
 /** A replacement must already carry its required tracks in the verified
@@ -55,11 +59,14 @@ export function replacementReady(
   input: Tracks,
   requests: readonly { subtitleLanguages: readonly string[] }[],
 ) {
-  const full = new Set<string>(
-    input.streams
+  const full = new Set<string>([
+    ...input.streams
       .filter((row) => row.forced === false)
       .map((row) => row.language),
-  );
+    ...(input.bitmapStreams ?? [])
+      .filter((row) => row.forced === false)
+      .map((row) => row.language),
+  ]);
   const playback = householdPlayback({
     originalLanguage:
       input.measured.resolvedEvidence?.release.originalLanguage ?? null,

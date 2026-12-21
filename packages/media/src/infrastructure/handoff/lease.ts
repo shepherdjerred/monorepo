@@ -6,7 +6,10 @@ import {
   type QuiescenceEvidence,
 } from "#shared/legacy-observer.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
-import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import {
+  LEGACY_OBSERVER_CONFIG,
+  MAX_STORAGE_AUTHORITY_LIFETIME_MS,
+} from "#integrations/legacy-observer/config.ts";
 import { queueOwnerHealth } from "#infrastructure/notifications/owner-health.ts";
 import { isManagedStorage } from "./runtime-proof.ts";
 import { verifyWriterRenewal, retirementKey } from "./retirement/proof.ts";
@@ -82,7 +85,8 @@ export async function refreshWriterLease(
   if (
     observedAt.getTime() > timestamp ||
     expiresAt.getTime() <= timestamp ||
-    expiresAt.getTime() - observedAt.getTime() > 120_000 ||
+    expiresAt.getTime() - observedAt.getTime() >
+      MAX_STORAGE_AUTHORITY_LIFETIME_MS ||
     evidence.configurationDigest !== snapshotHash(LEGACY_OBSERVER_CONFIG) ||
     evidence.targetsDigest !==
       snapshotHash(LEGACY_OBSERVER_CONFIG.legacyDeployments)

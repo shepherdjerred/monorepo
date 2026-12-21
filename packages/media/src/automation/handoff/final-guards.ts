@@ -1,7 +1,10 @@
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { HandoffNetworkEvidenceSchema } from "#shared/handoff.ts";
-import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import {
+  LEGACY_OBSERVER_CONFIG,
+  MAX_STORAGE_AUTHORITY_LIFETIME_MS,
+} from "#integrations/legacy-observer/config.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 
 export async function assertApplyActor(
@@ -56,7 +59,7 @@ export async function assertLatestLease(
     evidence.blockers.length > 0 ||
     captured > now ||
     expires <= now ||
-    expires - captured > 120_000 ||
+    expires - captured > MAX_STORAGE_AUTHORITY_LIFETIME_MS ||
     evidence.configurationDigest !== snapshotHash(LEGACY_OBSERVER_CONFIG) ||
     evidence.targetsDigest !==
       snapshotHash(LEGACY_OBSERVER_CONFIG.legacyDeployments)

@@ -56,7 +56,7 @@ test("requires the entire fixed retirement set and emits only sanitized evidence
     () => 1000,
   ).observe();
   expect(result.quiescent).toBe(true);
-  expect(result.controllers).toHaveLength(9);
+  expect(result.controllers).toHaveLength(LEGACY_DEPLOYMENTS.length);
   expect(result.controllers.map((item) => item.name)).toContain(
     "media-tautulli",
   );

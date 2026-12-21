@@ -198,10 +198,14 @@ export function createNotificationActivities(
             });
             return { protectedReason };
           }
+          const unavailable: { reason: string | null } = { reason: null };
           const message = await composeMessage(
             tx,
             {
               ...messageContext,
+              onUnavailable: (reason) => {
+                unavailable.reason ??= reason;
+              },
               captureFreshness: (guard) => {
                 guards.push(guard);
               },
@@ -213,7 +217,8 @@ export function createNotificationActivities(
               where: { id: delivery.id },
               data: {
                 state: "failed",
-                failureReason: "recipient_or_event_unavailable",
+                failureReason:
+                  unavailable.reason ?? "recipient_or_event_unavailable",
                 version: { increment: 1 },
               },
             });

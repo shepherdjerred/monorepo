@@ -1,5 +1,6 @@
 import path from "node:path";
 import { requireReplacementTracks } from "#automation/files/quality-guide/replacement.ts";
+import { rejectStagedContentV1 } from "#automation/files/content-rejection.ts";
 import { storedMeasuredRelease } from "#automation/files/quality-guide/guard.ts";
 import { planEmbeddedStreamFacts } from "#automation/files/subtitle-lifecycle/embedded-facts.ts";
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
@@ -43,11 +44,23 @@ export async function requireUpgradeOverlapProof(
   if (!hasUpgradeOverlap(plan)) return;
   for (const entry of plan) {
     if (entry.previousAssetId === null) continue;
-    await requireReplacementTracks(tx, {
-      measured: storedMeasuredRelease(entry.properties),
-      edition: attempt.edition,
-      streams: planEmbeddedStreamFacts(entry)?.streams ?? [],
-    });
+    const facts = planEmbeddedStreamFacts(entry);
+    await requireReplacementTracks(
+      tx,
+      {
+        measured: storedMeasuredRelease(entry.properties),
+        edition: attempt.edition,
+        streams: facts?.streams ?? [],
+        bitmapStreams: facts?.bitmapStreams,
+      },
+      async (error) => {
+        // Commit the rejection in an independent transaction so throwing
+        // MeasuredContentRejection does not roll back the attempt settlement.
+        await options.context.db.$transaction((rejectTx) =>
+          rejectStagedContentV1(rejectTx, attempt.id, error, options.budget),
+        );
+      },
+    );
   }
   const {
     input,
