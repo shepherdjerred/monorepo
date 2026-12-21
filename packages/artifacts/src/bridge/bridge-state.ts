@@ -186,9 +186,10 @@ export function createBridgeState(options: {
   let stateRevision = 0;
   let stateSubmittedRev: number | null = null;
   let stateHydrated = false;
+  let hadPersistedState = false;
   let stateAnnounced = false;
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
-  let pendingForm: HTMLFormElement | null = null;
+  const pendingForms = new Set<HTMLFormElement>();
   const stateListeners = new Set<StateListener>();
 
   function announceReady(): void {
@@ -206,16 +207,18 @@ export function createBridgeState(options: {
     if (!("querySelectorAll" in document)) return;
     const forms = document.querySelectorAll(STATE_FORM_SELECTOR);
     if (forms.length > 0) announceReady();
+    if (!stateHydrated) return;
     const empty = Object.keys(stateData).length === 0;
     for (const node of forms) {
       if (!(node instanceof HTMLFormElement)) continue;
       if (empty) {
-        node.reset();
+        if (hadPersistedState) node.reset();
         continue;
       }
       const counts = countCheckboxes(node);
       for (const el of node.elements) hydrateElement(el, stateData, counts);
     }
+    if (empty) hadPersistedState = false;
   }
 
   function emitStateSet(
@@ -225,27 +228,34 @@ export function createBridgeState(options: {
     announceReady();
     const cleaned = clonePlainObject(data);
     stateData = saveMode === "replace" ? cleaned : { ...stateData, ...cleaned };
+    if (Object.keys(stateData).length > 0) hadPersistedState = true;
     send({ t: "stateSet", mode: saveMode, data: cleaned });
   }
 
-  function flushPendingForm(): void {
+  function flushPendingForms(): void {
     if (saveTimer !== null) {
       clearTimeout(saveTimer);
       saveTimer = null;
     }
-    const form = pendingForm;
-    pendingForm = null;
-    if (form !== null) emitStateSet("patch", collectFormData(form));
+    if (pendingForms.size === 0) return;
+    const merged = new Map<string, unknown>();
+    for (const form of pendingForms) {
+      for (const [key, value] of Object.entries(collectFormData(form))) {
+        merged.set(key, value);
+      }
+    }
+    pendingForms.clear();
+    emitStateSet("patch", Object.fromEntries(merged));
   }
 
   function scheduleFormSave(form: HTMLFormElement, immediate: boolean): void {
-    pendingForm = form;
+    pendingForms.add(form);
     if (saveTimer !== null) {
       clearTimeout(saveTimer);
       saveTimer = null;
     }
-    if (immediate) flushPendingForm();
-    else saveTimer = setTimeout(flushPendingForm, AUTOSAVE_DEBOUNCE_MS);
+    if (immediate) flushPendingForms();
+    else saveTimer = setTimeout(flushPendingForms, AUTOSAVE_DEBOUNCE_MS);
   }
 
   function onFormInput(event: Event): void {
@@ -262,8 +272,8 @@ export function createBridgeState(options: {
     const form = stateFormOf(event.target);
     if (form === null) return;
     event.preventDefault();
-    pendingForm = form;
-    flushPendingForm();
+    pendingForms.add(form);
+    flushPendingForms();
     const raw = form.dataset["artifactsSummary"]?.trim();
     sendSubmit(
       raw !== undefined && raw !== "" ? raw.slice(0, MAX_MESSAGE) : undefined,
@@ -314,7 +324,7 @@ export function createBridgeState(options: {
       },
       submit(submitOptions?: { readonly summary?: string }): void {
         announceReady();
-        flushPendingForm();
+        flushPendingForms();
         const raw = submitOptions?.summary?.trim();
         sendSubmit(
           raw !== undefined && raw !== ""
@@ -333,7 +343,7 @@ export function createBridgeState(options: {
       globalThis.addEventListener("input", onFormInput, true);
       globalThis.addEventListener("change", onFormChange, true);
       globalThis.addEventListener("submit", onFormSubmit, true);
-      globalThis.addEventListener("pagehide", flushPendingForm);
+      globalThis.addEventListener("pagehide", flushPendingForms);
     },
     handleState(data: unknown): void {
       stateData = clonePlainObject(field(data, "data"));
@@ -341,6 +351,9 @@ export function createBridgeState(options: {
       stateRevision = typeof rev === "number" ? rev : 0;
       const sub = field(data, "submittedRev");
       stateSubmittedRev = typeof sub === "number" ? sub : null;
+      if (stateRevision > 0 || Object.keys(stateData).length > 0) {
+        hadPersistedState = true;
+      }
       stateHydrated = true;
       hydrateAllForms();
       notifyListeners();

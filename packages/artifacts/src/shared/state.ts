@@ -5,7 +5,12 @@ export const MAX_STATE_BYTES = 64 * 1024;
 /** Maximum nesting depth allowed inside an artifact state JSON document. */
 export const MAX_STATE_DEPTH = 8;
 
-const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+/** Property names rejected at every nesting level of artifact state objects. */
+export const FORBIDDEN_STATE_KEYS = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+]);
 const MAX_COMMENT_JSON_CHARS = 12_000;
 const MAX_SUMMARY_FIELDS = 25;
 
@@ -78,7 +83,7 @@ function checkPlainObject(
     return { path, message: "state must contain only plain objects" };
   }
   for (const key of Object.getOwnPropertyNames(value)) {
-    if (FORBIDDEN_KEYS.has(key)) {
+    if (FORBIDDEN_STATE_KEYS.has(key)) {
       return { path: [...path, key], message: `forbidden key ${key}` };
     }
     const child: unknown = Reflect.get(value, key);
@@ -141,7 +146,7 @@ export function mergeStatePatch(
 ): StateObject {
   const merged = new Map<string, StateJsonValue>(Object.entries(base));
   for (const [key, value] of Object.entries(patch)) {
-    if (!FORBIDDEN_KEYS.has(key)) {
+    if (!FORBIDDEN_STATE_KEYS.has(key)) {
       merged.set(key, value);
     }
   }

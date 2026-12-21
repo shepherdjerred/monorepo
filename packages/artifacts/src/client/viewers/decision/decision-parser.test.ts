@@ -80,4 +80,35 @@ fields:
     expect(parseDecisionBlock("{bad json").ok).toBe(false);
     expect(parseDecisionBlock("title: Missing fields").ok).toBe(false);
   });
+
+  test("rejects reserved prototype keys in field names", () => {
+    for (const forbidden of ["__proto__", "constructor", "prototype"]) {
+      const jsonResult = parseDecisionBlock(
+        JSON.stringify({
+          fields: [{ name: forbidden, label: "Bad", type: "text" }],
+        }),
+      );
+      expect(jsonResult.ok).toBe(false);
+
+      const yamlResult = parseDecisionBlock(
+        `fields:\n  - name: ${forbidden}\n    label: Bad\n    type: text\n`,
+      );
+      expect(yamlResult.ok).toBe(false);
+    }
+  });
+
+  test("rejects duplicate field names within a decision block", () => {
+    const result = parseDecisionBlock(
+      JSON.stringify({
+        fields: [
+          { name: "choice", label: "First", type: "text" },
+          { name: "choice", label: "Second", type: "text" },
+        ],
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('duplicate field name "choice"');
+    }
+  });
 });

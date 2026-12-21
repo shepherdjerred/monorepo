@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FORBIDDEN_STATE_KEYS } from "#shared/state.ts";
 
 const OptionObjectSchema = z.strictObject({
   value: z.string().min(1),
@@ -26,7 +27,13 @@ const FieldTypeSchema = z.enum([
 export type DecisionFieldType = z.infer<typeof FieldTypeSchema>;
 
 const RawFieldSchema = z.strictObject({
-  name: z.string().regex(/^[\w.-]{1,80}$/u),
+  name: z
+    .string()
+    .regex(/^[\w.-]{1,80}$/u)
+    .refine(
+      (value) => !FORBIDDEN_STATE_KEYS.has(value),
+      "field name cannot be a reserved prototype property",
+    ),
   label: z.string().trim().min(1).max(200),
   type: FieldTypeSchema.default("text"),
   options: z.array(RawOptionSchema).max(50).optional(),
@@ -37,12 +44,27 @@ const RawFieldSchema = z.strictObject({
     .optional(),
 });
 
-const RawDecisionSchema = z.strictObject({
-  id: z.string().max(80).optional(),
-  title: z.string().trim().min(1).max(200).optional(),
-  description: z.string().trim().max(1000).optional(),
-  fields: z.array(RawFieldSchema).min(1).max(50),
-});
+const RawDecisionSchema = z
+  .strictObject({
+    id: z.string().max(80).optional(),
+    title: z.string().trim().min(1).max(200).optional(),
+    description: z.string().trim().max(1000).optional(),
+    fields: z.array(RawFieldSchema).min(1).max(50),
+  })
+  .superRefine((value, context) => {
+    const seen = new Set<string>();
+    for (const [index, field] of value.fields.entries()) {
+      if (seen.has(field.name)) {
+        context.addIssue({
+          code: "custom",
+          path: ["fields", index, "name"],
+          message: `duplicate field name "${field.name}"`,
+        });
+      } else {
+        seen.add(field.name);
+      }
+    }
+  });
 
 export type DecisionField = {
   readonly name: string;

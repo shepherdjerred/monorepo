@@ -18,7 +18,7 @@ import {
   requireVersion,
 } from "./fake-boards.ts";
 import { emitChange } from "./fake-hub.ts";
-import { createThread, replyToThread } from "./fake-threads.ts";
+import { createThread, replyToThread, setThreadState } from "./fake-threads.ts";
 import {
   actorRef,
   badRequest,
@@ -173,20 +173,25 @@ export function submitState(
     existing.submissionThreadId === null
       ? undefined
       : store.threads.get(existing.submissionThreadId);
-  const thread =
-    reusable !== undefined && reusable.artifactId === artifact.id
-      ? replyToThread(store, actor, {
-          threadId: reusable.id,
-          body,
-          resolve: false,
-        })
-      : createThread(store, actor, {
-          board: requireBoard(store, board.slug).slug,
-          artifactId: artifact.id,
-          versionId: targetVersionId ?? undefined,
-          anchor: { type: "general" },
-          body,
-        });
+  let thread;
+  if (reusable !== undefined && reusable.artifactId === artifact.id) {
+    if (reusable.state === "resolved") {
+      setThreadState(store, actor, reusable, "open");
+    }
+    thread = replyToThread(store, actor, {
+      threadId: reusable.id,
+      body,
+      resolve: false,
+    });
+  } else {
+    thread = createThread(store, actor, {
+      board: requireBoard(store, board.slug).slug,
+      artifactId: artifact.id,
+      versionId: targetVersionId ?? undefined,
+      anchor: { type: "general" },
+      body,
+    });
+  }
   const now = store.options.now();
   existing.versionId = targetVersionId;
   existing.submittedAt = now;
