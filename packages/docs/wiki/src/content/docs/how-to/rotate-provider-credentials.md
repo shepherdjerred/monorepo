@@ -127,20 +127,28 @@ When `ca.pem` and `ca-key.pem` in 1Password item `llm-gateway`
 forward proxy must refresh `~/.toolkit/llm-gateway/ca.pem` and `ca-bundle.pem`.
 
 1. Include the new public certificate in the gateway rollout change at
-   `packages/homelab/src/cdk8s/src/resources/llm-gateway/public-ca.pem`.
-   The Temporal agent worker mounts this certificate from the
-   `llm-gateway-public-ca` ConfigMap so durable Claude chats can trust the
-   proxy. Keep the signing key in the gateway's 1Password item.
+   `packages/homelab/src/cdk8s/src/resources/llm-gateway/public-ca.pem` (mounted
+   into the Temporal agent worker via
+   `packages/homelab/src/cdk8s/src/resources/temporal/workers/agent-worker-llm-proxy.ts`).
+   Keep the signing key in the gateway's 1Password item.
 
-2. Wait for `deployment/llm-gateway` in namespace `llm-gateway` to finish
-   rolling out the new mounted CA volume, then verify `/ca.pem` serves the new
-   certificate:
+2. Confirm the Temporal agent worker's mounted `llm-gateway-public-ca` file has
+   synced the new certificate before the gateway serves it, so new durable
+   Claude turns do not race kubelet ConfigMap propagation:
+
+   ```bash
+   kubectl exec -n temporal deploy/temporal-agent-worker -- openssl x509 -in /etc/llm-gateway-ca/ca.pem -noout -subject -dates -fingerprint
+   ```
+
+3. Wait for `deployment/llm-gateway` in namespace `llm-gateway` to finish
+   rolling out the new mounted CA volume, verify `/ca.pem` matches the worker's
+   fingerprint, and confirm a new durable Claude chat turn succeeds:
 
    ```bash
    curl -fsS https://llm-gateway.tailnet-1a49.ts.net/ca.pem | openssl x509 -noout -subject -dates -fingerprint
    ```
 
-3. On each workstation (macOS, Linux, or Windows), refresh the local CA bundle
+4. On each workstation (macOS, Linux, or Windows), refresh the local CA bundle
    and verify proxy status:
 
    ```bash
@@ -152,7 +160,7 @@ forward proxy must refresh `~/.toolkit/llm-gateway/ca.pem` and `ca-bundle.pem`.
    `~/.toolkit/llm-gateway/ca.pem`, and rebuilds
    `~/.toolkit/llm-gateway/ca-bundle.pem` with the host OS root certificates.
 
-4. Restart any running coding-agent CLI session (`claude`, `codex`, `grok`,
+5. Restart any running coding-agent CLI session (`claude`, `codex`, `grok`,
    `agy`, `muse`, or `kimi`) so it loads the refreshed bundle,
    then confirm a new subscription turn appears in Hub `/llm/traces`.
 

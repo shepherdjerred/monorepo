@@ -1,5 +1,7 @@
-import { hostname } from "node:os";
-import { describe, expect, test } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { hostname, tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, test } from "vitest";
 import {
   claudeLlmProxyEnvironment,
   claudeLlmProxyRoute,
@@ -59,11 +61,24 @@ describe("codexApiAuth", () => {
   });
 });
 
+const tempDir = mkdtempSync(join(tmpdir(), "llm-gateway-route-"));
+const validCaFile = join(tempDir, "ca.pem");
+const invalidCaFile = join(tempDir, "not-a-cert.pem");
+const missingCaFile = join(tempDir, "missing.pem");
+writeFileSync(
+  validCaFile,
+  "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n",
+);
+writeFileSync(invalidCaFile, "not a certificate\n");
+afterAll(() => {
+  rmSync(tempDir, { recursive: true, force: true });
+});
+
 describe("claudeLlmProxyRoute", () => {
   const route = {
     AGENT_LLM_PROXY_URL:
       "http://temporal-agent-runner@llm-proxy.llm-gateway.svc.cluster.local:8080",
-    AGENT_LLM_PROXY_CA_FILE: "/etc/llm-gateway-ca/ca.pem",
+    AGENT_LLM_PROXY_CA_FILE: validCaFile,
   };
 
   test("is absent when the worker routes Claude directly", () => {
@@ -75,6 +90,21 @@ describe("claudeLlmProxyRoute", () => {
       url: route.AGENT_LLM_PROXY_URL,
       caCertificateFile: route.AGENT_LLM_PROXY_CA_FILE,
     });
+  });
+
+  test("refuses a missing, unreadable, or non-PEM CA file before admission", () => {
+    expect(() =>
+      claudeLlmProxyRoute({
+        ...route,
+        AGENT_LLM_PROXY_CA_FILE: missingCaFile,
+      }),
+    ).toThrow("is not readable");
+    expect(() =>
+      claudeLlmProxyRoute({
+        ...route,
+        AGENT_LLM_PROXY_CA_FILE: invalidCaFile,
+      }),
+    ).toThrow("does not contain a PEM certificate");
   });
 
   test("refuses a partial route", () => {
@@ -115,7 +145,7 @@ describe("withClaudeLlmProxy", () => {
   const route = {
     AGENT_LLM_PROXY_URL:
       "http://temporal-agent-runner@llm-proxy.llm-gateway.svc.cluster.local:8080",
-    AGENT_LLM_PROXY_CA_FILE: "/etc/llm-gateway-ca/ca.pem",
+    AGENT_LLM_PROXY_CA_FILE: validCaFile,
   };
   const environment = {
     PATH: "/bin",
@@ -129,7 +159,7 @@ describe("withClaudeLlmProxy", () => {
       HTTPS_PROXY: route.AGENT_LLM_PROXY_URL,
       NO_PROXY: "localhost,127.0.0.1,::1,.svc,.cluster.local,metadata.internal",
       // Only the public gateway CA: the worker's own bundle is owner-only.
-      NODE_EXTRA_CA_CERTS: "/etc/llm-gateway-ca/ca.pem",
+      NODE_EXTRA_CA_CERTS: validCaFile,
     });
   });
 

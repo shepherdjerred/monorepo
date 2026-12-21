@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import {
@@ -122,6 +123,21 @@ export function claudeLlmProxyRoute(
   if (parsed.password !== "") {
     throw new Error(
       `${AGENT_LLM_PROXY_URL_ENV} carries only a caller host, never a password`,
+    );
+  }
+  let caPem: string;
+  try {
+    caPem = readFileSync(caCertificateFile, "utf8");
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `${AGENT_LLM_PROXY_CA_FILE_ENV} is not readable at ${caCertificateFile}: ${detail}`,
+      { cause: error },
+    );
+  }
+  if (!caPem.includes("-----BEGIN CERTIFICATE-----")) {
+    throw new Error(
+      `${AGENT_LLM_PROXY_CA_FILE_ENV} at ${caCertificateFile} does not contain a PEM certificate`,
     );
   }
   return { url, caCertificateFile };
