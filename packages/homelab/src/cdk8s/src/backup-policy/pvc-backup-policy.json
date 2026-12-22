@@ -111,7 +111,13 @@
     "namespace": "alert-dashboard",
     "name": "alert-dashboard-data",
     "backup": "enabled",
-    "reason": "Alert dashboard SQLite ledger and lifecycle history"
+    "reason": "Alert dashboard legacy SQLite volume retained read-only for PostgreSQL cutover until post-cutover cleanup"
+  },
+  {
+    "namespace": "alert-dashboard",
+    "name": "pgdata-alert-dashboard-postgresql-0",
+    "backup": "enabled",
+    "reason": "Hub PostgreSQL database (alert ledger, ops snapshots, facets, reports, digests, and LLM trace archive index)"
   },
   {
     "namespace": "agents",

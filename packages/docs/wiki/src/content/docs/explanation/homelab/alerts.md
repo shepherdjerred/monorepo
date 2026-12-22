@@ -12,11 +12,11 @@ routing, grouping, inhibition, silences, or current-state authority.
 ```mermaid
 flowchart LR
   accTitle: Alert routing and durable history
-  accDescr: Alertmanager remains authoritative for live state. Its authenticated webhook and snapshots feed a WAL-mode SQLite ledger on a single-writer PVC; the dashboard, read-only API, toolkit, Grafana previews, and Mail opening email use that ledger. Alertmanager also submits fallback mail to Mail over STARTTLS.
+  accDescr: Alertmanager remains authoritative for live state. Its authenticated webhook and snapshots feed Hub's PostgreSQL 18 database; the dashboard, read-only API, toolkit, Grafana previews, and Mail opening email use that ledger. Alertmanager also submits fallback mail to Mail over STARTTLS.
 
   AM[Alertmanager\nrouting and live state]
   LEDGER[Alerts service\nwebhook and reconciliation]
-  DB[(WAL-mode SQLite\non a single-writer PVC)]
+  DB[(PostgreSQL 18\nalert-dashboard-postgresql)]
   UI[Dashboard and\nread-only APIs]
   CLI[toolkit alerts]
   GRAFANA[Grafana previews\nPrometheus Loki Tempo]
@@ -34,8 +34,8 @@ flowchart LR
 ## Current deployment boundary
 
 Hub (`alert-dashboard`) owns durable incident history and sends grouped opening
-emails for ordinary warning and critical alerts through its SQLite outbox over
-`@shepherdjerred/mail`'s HTTP API (`POST /v1/messages` on `:7371`, with
+emails for ordinary warning and critical alerts through its PostgreSQL outbox
+over `@shepherdjerred/mail`'s HTTP API (`POST /v1/messages` on `:7371`, with
 `alert-dashboard-email-enabled` on by default). Alertmanager's `alerts` receiver
 delivers webhook events to Hub without duplicating email, while `mail-fallback`
 retains an independent notification path for alerts that diagnose Hub or its
@@ -82,7 +82,7 @@ Inbox volume degrades when routine clear checks, operational digests, and alert
 notifications compete for attention or embed sprawling raw logs. Hub's
 `/reports` explorer unifies scheduled Temporal reports, daily and weekly
 operational digests, ad-hoc agent task runs, and incident outbox mail in one
-durable SQLite ledger
+durable PostgreSQL ledger
 ([`schema.prisma`](https://github.com/shepherdjerred/monorepo/blob/main/packages/alert-dashboard/prisma/schema.prisma)).
 
 Separating notification from inspection lets each medium do one job well.
@@ -94,26 +94,35 @@ commands, excerpts, passing checks, sibling runs, and linked alert occurrences.
 See [Temporal report emails](/reference/temporal-report-emails/) for the
 schedule, routing, quiet-suppression, and deep-link contracts.
 
-## SQLite persistence boundary
+## PostgreSQL persistence boundary
 
-Alerts runs one replica with a recreate deployment strategy. Both the migration
-container and application mount the same ZFS-backed PVC and open one SQLite
-file. WAL mode improves read and write concurrency within that process, but it
-does not make the volume safe for multiple writers.
+Hub stores its alert ledger, ops snapshots, facets, report/digest archives, and
+365-day LLM trace archive index in its own single-instance PostgreSQL 18 cluster
+(`alert-dashboard-postgresql`, provisioned via `singleAppDatabase()` on a 32 GiB
+`zfs-ssd-lz4` volume with Velero backups and `argocd.argoproj.io/sync-options:
+Delete=false`). It runs through Prisma 7 (`@prisma/adapter-pg`) alongside the
+separate PostgreSQL clusters owned by Hub's Incidents (`incidents-postgresql`)
+and Security (`security-postgresql`) modules, with non-colliding credential
+prefixes (`DB_*`, `INCIDENTS_DB_*`, `SECURITY_DB_*`) and dedicated
+`NetworkPolicy` ingress/egress rules.
 
-The deployment therefore keeps write serialization process-local and treats
-the replica count, PVC, and backup policy as one persistence boundary. This is
-less operational surface than a database operator while preserving durable,
-snapshot-backed incident history.
+Hub previously moved from PostgreSQL to WAL-mode SQLite on a single-writer PVC
+to cut operational surface when it was a standalone alert ledger. Consolidating
+every TypeScript operator console onto the standard stack (see
+[Console stack reference](/reference/console-stack/)) reversed that split:
+PostgreSQL removes process-local write locking and the second raw SQLite file
+for the LLM trace index, unifies backup and migration tooling across all
+consoles, and lets Hub's web server run with no local data volume mount.
 
-There is no database transport to verify. The ledger is a file on a mounted
-volume rather than a network service, so the former PostgreSQL certificate
-authority, server certificate, and `verify-full` connection requirements no
-longer exist and are not part of this deployment.
-
-The predecessor PostgreSQL database contained no application tables at the
-migration audit, so the SQLite ledger began empty. Its retained PVC is outside
-this persistence boundary and requires a separate teardown decision.
+During step 1 of the cutover, the deployment keeps the `Recreate` strategy and
+mounts the legacy `alert-dashboard-data` PVC `readOnly: true` exclusively on a
+one-shot `sqlite-import` init container (after `prisma-migrate`). The importer
+stages any legacy SQLite files (`alert-dashboard.db` and `llm-traces-index.db`,
+including `-wal`/`-shm` companions) into `/tmp`, copies all 17 tables in one
+PostgreSQL transaction, verifies exact row counts, field-level spot checks, and
+Hub read-path parity, and records a `sqlite_cutover_state` completion marker so
+subsequent restarts skip the import. Step 2 removes the legacy PVC only after
+live parity and a Velero backup of the volume are confirmed.
 
 ## Operator workflow after activation
 

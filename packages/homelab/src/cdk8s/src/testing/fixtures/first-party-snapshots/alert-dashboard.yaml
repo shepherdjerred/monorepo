@@ -8,6 +8,112 @@ spec: {}
 apiVersion: acid.zalan.do/v1
 kind: postgresql
 metadata:
+  name: alert-dashboard-postgresql
+  namespace: alert-dashboard
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false
+  labels:
+    velero.io/backup: enabled
+    velero.io/exclude-from-backup: "false"
+spec:
+  databases:
+    alert_dashboard_db: alert-dashboard
+  enableShmVolume: true
+  numberOfInstances: 1
+  patroni:
+    initdb:
+      data-checksums: "true"
+      encoding: utf8
+      locale: en_US.utf8
+    pg_hba:
+      - local all postgres peer
+      - local all all peer
+      - hostssl all postgres all scram-sha-256
+      - hostssl alert_dashboard_db alert-dashboard all scram-sha-256
+      - hostssl replication standby all scram-sha-256
+      - host all postgres all scram-sha-256
+      - host alert_dashboard_db alert-dashboard all scram-sha-256
+      - host replication standby all scram-sha-256
+    slots: {}
+  postgresql:
+    parameters:
+      checkpoint_completion_target: "0.9"
+      checkpoint_timeout: 15min
+      default_statistics_target: "100"
+      effective_cache_size: 512MB
+      effective_io_concurrency: "200"
+      full_page_writes: off
+      log_min_duration_statement: "1000"
+      log_statement: none
+      maintenance_work_mem: 32MB
+      max_connections: "100"
+      max_wal_size: 4GB
+      min_wal_size: 128MB
+      password_encryption: scram-sha-256
+      random_page_cost: "1.1"
+      shared_buffers: 128MB
+      wal_buffers: 8MB
+      wal_compression: lz4
+      wal_init_zero: off
+      wal_recycle: off
+      work_mem: 4MB
+    version: "18"
+  resources:
+    limits:
+      cpu: 250m
+      memory: 512Mi
+    requests:
+      cpu: 50m
+      memory: 256Mi
+  teamId: homelab
+  users:
+    alert-dashboard:
+      - createdb
+  volume:
+    size: 32Gi
+    storageClass: zfs-ssd-lz4
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: alert-dashboard-pg-netpol
+  namespace: alert-dashboard
+spec:
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: alert-dashboard
+      ports:
+        - port: 5432
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: postgres-operator
+      ports:
+        - port: 5432
+          protocol: TCP
+        - port: 8008
+          protocol: TCP
+    - from:
+        - podSelector:
+            matchLabels:
+              cluster-name: alert-dashboard-postgresql
+      ports:
+        - port: 5432
+          protocol: TCP
+        - port: 8008
+          protocol: TCP
+  podSelector:
+    matchLabels:
+      cluster-name: alert-dashboard-postgresql
+  policyTypes:
+    - Ingress
+---
+apiVersion: acid.zalan.do/v1
+kind: postgresql
+metadata:
   name: incidents-postgresql
   namespace: alert-dashboard
   annotations:
@@ -427,20 +533,30 @@ spec:
           env:
             - name: TZ
               value: America/Los_Angeles
-            - name: DATABASE_URL
-              value: file:/data/alert-dashboard.db
             - name: DB_USER
               valueFrom:
                 secretKeyRef:
                   key: username
-                  name: incidents.incidents-postgresql.credentials.postgresql.acid.zalan.do
+                  name: alert-dashboard.alert-dashboard-postgresql.credentials.postgresql.acid.zalan.do
             - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: alert-dashboard.alert-dashboard-postgresql.credentials.postgresql.acid.zalan.do
+            - name: DATABASE_URL
+              value: postgresql://$(DB_USER):$(DB_PASSWORD)@alert-dashboard-postgresql:5432/alert_dashboard_db
+            - name: INCIDENTS_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: incidents.incidents-postgresql.credentials.postgresql.acid.zalan.do
+            - name: INCIDENTS_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   key: password
                   name: incidents.incidents-postgresql.credentials.postgresql.acid.zalan.do
             - name: INCIDENTS_DATABASE_URL
-              value: postgresql://$(DB_USER):$(DB_PASSWORD)@incidents-postgresql:5432/incidents_db
+              value: postgresql://$(INCIDENTS_DB_USER):$(INCIDENTS_DB_PASSWORD)@incidents-postgresql:5432/incidents_db
             - name: SECURITY_DB_USER
               valueFrom:
                 secretKeyRef:
@@ -687,8 +803,6 @@ spec:
               scheme: HTTP
             periodSeconds: 5
           volumeMounts:
-            - mountPath: /data
-              name: pvc-alert-dashboard-data
             - mountPath: /tmp
               name: tmp
             - mountPath: /var/run/hub-experiments-ingress
@@ -711,8 +825,18 @@ spec:
           env:
             - name: TZ
               value: America/Los_Angeles
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: alert-dashboard.alert-dashboard-postgresql.credentials.postgresql.acid.zalan.do
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: alert-dashboard.alert-dashboard-postgresql.credentials.postgresql.acid.zalan.do
             - name: DATABASE_URL
-              value: file:/data/alert-dashboard.db
+              value: postgresql://$(DB_USER):$(DB_PASSWORD)@alert-dashboard-postgresql:5432/alert_dashboard_db
             - name: HOME
               value: /tmp
           image: '{{ required `Delivery requires image:alert-dashboard` (get (get (.Values.delivery | default dict) "images" | default dict) "alert-dashboard") }}'
@@ -738,12 +862,10 @@ spec:
             seccompProfile:
               type: RuntimeDefault
           volumeMounts:
-            - mountPath: /data
-              name: pvc-alert-dashboard-data
             - mountPath: /tmp
               name: tmp
         - args:
-            - cd /app/packages/incidents && bunx --no-install prisma migrate deploy
+            - cd /app/packages/alert-dashboard && bun src/infrastructure/migration/sqlite-import.ts
           command:
             - /bin/sh
             - -c
@@ -754,14 +876,68 @@ spec:
               valueFrom:
                 secretKeyRef:
                   key: username
-                  name: incidents.incidents-postgresql.credentials.postgresql.acid.zalan.do
+                  name: alert-dashboard.alert-dashboard-postgresql.credentials.postgresql.acid.zalan.do
             - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: alert-dashboard.alert-dashboard-postgresql.credentials.postgresql.acid.zalan.do
+            - name: DATABASE_URL
+              value: postgresql://$(DB_USER):$(DB_PASSWORD)@alert-dashboard-postgresql:5432/alert_dashboard_db
+            - name: LEGACY_SQLITE_PATH
+              value: /data/alert-dashboard.db
+            - name: LEGACY_TRACES_INDEX_PATH
+              value: /data/llm-traces-index.db
+            - name: HOME
+              value: /tmp
+          image: '{{ required `Delivery requires image:alert-dashboard` (get (get (.Values.delivery | default dict) "images" | default dict) "alert-dashboard") }}'
+          imagePullPolicy: Always
+          name: sqlite-import
+          resources:
+            limits:
+              cpu: 500m
+              memory: 1024Mi
+            requests:
+              cpu: 50m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsGroup: 1000
+            runAsNonRoot: true
+            runAsUser: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - mountPath: /tmp
+              name: tmp
+            - mountPath: /data
+              name: pvc-alert-dashboard-data
+              readOnly: true
+        - args:
+            - cd /app/packages/incidents && bunx --no-install prisma migrate deploy
+          command:
+            - /bin/sh
+            - -c
+          env:
+            - name: TZ
+              value: America/Los_Angeles
+            - name: INCIDENTS_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: incidents.incidents-postgresql.credentials.postgresql.acid.zalan.do
+            - name: INCIDENTS_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   key: password
                   name: incidents.incidents-postgresql.credentials.postgresql.acid.zalan.do
             - name: INCIDENTS_DATABASE_URL
-              value: postgresql://$(DB_USER):$(DB_PASSWORD)@incidents-postgresql:5432/incidents_db
+              value: postgresql://$(INCIDENTS_DB_USER):$(INCIDENTS_DB_PASSWORD)@incidents-postgresql:5432/incidents_db
             - name: HOME
               value: /tmp
           image: '{{ required `Delivery requires image:alert-dashboard` (get (get (.Values.delivery | default dict) "images" | default dict) "alert-dashboard") }}'
@@ -787,8 +963,6 @@ spec:
             seccompProfile:
               type: RuntimeDefault
           volumeMounts:
-            - mountPath: /data
-              name: pvc-alert-dashboard-data
             - mountPath: /tmp
               name: tmp
         - args:
@@ -836,8 +1010,6 @@ spec:
             seccompProfile:
               type: RuntimeDefault
           volumeMounts:
-            - mountPath: /data
-              name: pvc-alert-dashboard-data
             - mountPath: /tmp
               name: tmp
         - command:
@@ -886,8 +1058,6 @@ spec:
             seccompProfile:
               type: RuntimeDefault
           volumeMounts:
-            - mountPath: /data
-              name: pvc-alert-dashboard-data
             - mountPath: /tmp
               name: tmp
       restartPolicy: Always
@@ -900,12 +1070,12 @@ spec:
       shareProcessNamespace: false
       terminationGracePeriodSeconds: 30
       volumes:
+        - emptyDir: {}
+          name: tmp
         - name: pvc-alert-dashboard-data
           persistentVolumeClaim:
             claimName: alert-dashboard-data
             readOnly: false
-        - emptyDir: {}
-          name: tmp
         - name: ingress-observer
           projected:
             defaultMode: 288
@@ -958,23 +1128,6 @@ metadata:
   namespace: alert-dashboard
 spec:
   itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/7kw3hhk64c5dwsmzgb2yf6usbi
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: alert-dashboard-data
-  namespace: alert-dashboard
-  labels:
-    velero.io/backup: enabled
-    velero.io/exclude-from-backup: "false"
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 64Gi
-  storageClassName: zfs-ssd
-  volumeMode: Filesystem
 ---
 apiVersion: v1
 kind: Service
@@ -1051,6 +1204,13 @@ spec:
           podSelector:
             matchLabels:
               k8s-app: kube-dns
+    - ports:
+        - port: 5432
+          protocol: TCP
+      to:
+        - podSelector:
+            matchLabels:
+              cluster-name: alert-dashboard-postgresql
     - ports:
         - port: 5432
           protocol: TCP
@@ -1302,6 +1462,23 @@ spec:
   policyTypes:
     - Ingress
     - Egress
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: alert-dashboard-data
+  namespace: alert-dashboard
+  labels:
+    velero.io/backup: enabled
+    velero.io/exclude-from-backup: "false"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 64Gi
+  storageClassName: zfs-ssd
+  volumeMode: Filesystem
 ---
 apiVersion: v1
 kind: ServiceAccount

@@ -13,12 +13,25 @@ export function createAlertDashboardChart(app: App) {
   new Namespace(chart, "alert-dashboard-namespace", {
     metadata: { name: "alert-dashboard" },
   });
+  // Hub's own PostgreSQL 18 cluster (alert ledger, ops snapshots, facets,
+  // reports, digests, and the LLM trace archive index).
+  const hubDatabase = singleAppDatabase(chart, {
+    app: "alert-dashboard",
+    provision: true,
+    userFlags: [PostgresqlSpecUsers.CREATEDB],
+  });
+  hubDatabase.createClusterIngressPolicy(
+    "alert-dashboard-pg-netpol",
+    { app: "alert-dashboard" },
+    { name: "alert-dashboard-pg-netpol" },
+  );
   // Hub's Incidents module (`@shepherdjerred/incidents`) keeps its own
-  // PostgreSQL database; Hub's own ledger stays on SQLite.
+  // PostgreSQL database.
   const incidentsDatabase = singleAppDatabase(chart, {
     app: "incidents",
     provision: true,
     userFlags: [PostgresqlSpecUsers.CREATEDB],
+    envPrefix: "INCIDENTS_",
   });
   incidentsDatabase.createClusterIngressPolicy(
     "incidents-pg-netpol",
@@ -38,5 +51,9 @@ export function createAlertDashboardChart(app: App) {
     { app: "alert-dashboard" },
     { name: "security-pg-netpol" },
   );
-  createAlertDashboardDeployment(chart, incidentsDatabase, securityDatabase);
+  createAlertDashboardDeployment(chart, {
+    hub: hubDatabase,
+    incidents: incidentsDatabase,
+    security: securityDatabase,
+  });
 }

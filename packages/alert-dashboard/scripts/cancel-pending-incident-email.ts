@@ -26,7 +26,7 @@ function parseCliArgs(): z.infer<typeof CancelIncidentArgsSchema> {
 }
 
 const args = parseCliArgs();
-const repository = await createPrismaRepository(args.database);
+const repository = createPrismaRepository(args.database);
 try {
   const result = await repository.cancelPendingEmails({
     alertname: args.allAlertnames ? undefined : args.alertname,

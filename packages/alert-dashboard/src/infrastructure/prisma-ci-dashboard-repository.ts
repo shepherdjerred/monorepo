@@ -8,7 +8,6 @@ import {
 import { z } from "zod";
 
 import type { PrismaClient } from "#generated/prisma/client/index.js";
-import type { AsyncMutex } from "#infrastructure/async-mutex";
 import { JsonObjectSchema } from "#shared/schema";
 import { InstantTextSchema, instantTextToEpochNanoseconds } from "#shared/time";
 
@@ -38,10 +37,7 @@ function mergeSample(sample: CiDashboardSample, previous: StoredSample | null) {
 
 /** CI has its own cadence and reuses the latest-only facet storage. */
 export class PrismaCiDashboardRepository {
-  constructor(
-    private readonly prisma: PrismaClient,
-    private readonly writeMutex: AsyncMutex,
-  ) {}
+  constructor(private readonly prisma: PrismaClient) {}
 
   async getSample(): Promise<StoredSample | null> {
     const row = await this.prisma.opsFacet.findUnique({
@@ -81,24 +77,22 @@ export class PrismaCiDashboardRepository {
     const generatedAtNs = instantTextToEpochNanoseconds(
       InstantTextSchema.parse(sampledAt),
     );
-    return await this.writeMutex.runExclusive(() =>
-      this.prisma.$transaction(async ({ opsFacet }) => {
-        const previous = await opsFacet.findUnique({ where: { key } });
-        if (previous !== null && previous.generatedAtNs >= generatedAtNs) {
-          return false;
-        }
-        const data = {
-          generatedAtNs,
-          receivedAtNs,
-          payload: JsonObjectSchema.parse(payload(previous?.payload ?? null)),
-        };
-        await opsFacet.upsert({
-          where: { key },
-          create: { key, ...data },
-          update: data,
-        });
-        return true;
-      }),
-    );
+    return await this.prisma.$transaction(async ({ opsFacet }) => {
+      const previous = await opsFacet.findUnique({ where: { key } });
+      if (previous !== null && previous.generatedAtNs >= generatedAtNs) {
+        return false;
+      }
+      const data = {
+        generatedAtNs,
+        receivedAtNs,
+        payload: JsonObjectSchema.parse(payload(previous?.payload ?? null)),
+      };
+      await opsFacet.upsert({
+        where: { key },
+        create: { key, ...data },
+        update: data,
+      });
+      return true;
+    });
   }
 }
