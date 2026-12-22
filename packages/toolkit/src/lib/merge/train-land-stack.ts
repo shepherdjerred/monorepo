@@ -1,8 +1,8 @@
-import type { MergeOutcome } from "@shepherdjerred/ops-model/merge.ts";
 import type { MergeTrainMember } from "@shepherdjerred/ops-model/merge-train.ts";
+import { z } from "zod";
 import {
   nativeMergeResult,
-  submitNativeMerge,
+  readDeclineDetail,
   type PutMerge,
 } from "#lib/git-spice/merge-async.ts";
 import {
@@ -25,22 +25,33 @@ export type SingleEntryOutcome =
 export type StackLandIO = {
   read: GitHubRead;
   put: PutMerge;
+  send?: (
+    path: string,
+    init: { method: "POST" | "PATCH" | "DELETE"; body?: string },
+  ) => Promise<Response>;
   mergeCommit: (pr: number) => Promise<string | null>;
 };
 
 type MemberStepResult =
   | { kind: "merged"; sha: string; githubRequestId: string | null }
-  | { kind: "needs_action"; reason: string; githubRequestId: string | null }
+  | {
+      kind: "needs_action";
+      reason: string;
+      githubRequestId: string | null;
+      retryable?: boolean;
+    }
   | { kind: "unknown"; reason: string; githubRequestId: string | null };
 
-const RETARGET_POLL_LIMIT = 5;
+const DirectMergeSuccessSchema = z.object({
+  sha: z.string().regex(/^[a-f0-9]{40}$/u),
+  merged: z.literal(true),
+});
+
+const RETARGET_POLL_LIMIT = 6;
+const RETARGET_PATCH_AT_POLL = 2;
 const RETARGET_POLL_MS = 1000;
 const RETRY_LIMIT_AFTER_RETARGET = 4;
-const RETRY_DELAY_MS = 1500;
-
-export function isStackMergeDecline(reason: string): boolean {
-  return /GitHub declined the merge request \(HTTP (?:400|422)\)/u.test(reason);
-}
+const RETRY_DELAY_MS = 2000;
 
 export async function awaitNativeMerge(
   top: MergeTrainMember["members"][number],
@@ -66,68 +77,89 @@ export async function awaitNativeMerge(
   return { status: "unknown" };
 }
 
-async function waitForRetarget(
+async function ensureMainBase(
   member: MergeTrainMember["members"][number],
-  read: GitHubRead,
+  index: number,
+  io: StackLandIO,
   sleep: (ms: number) => Promise<void>,
-): Promise<void> {
-  for (let poll = 0; poll < RETARGET_POLL_LIMIT; poll += 1) {
-    const pull = LandingPullSchema.parse(await read(pullPath(member.pr)));
-    if (pull.base.ref === "main" || pull.merged) return;
-    await sleep(RETARGET_POLL_MS);
+): Promise<"ready" | "already_merged" | "not_main"> {
+  const limit = index === 0 ? 1 : RETARGET_POLL_LIMIT;
+  let patched = false;
+  for (let poll = 0; poll < limit; poll += 1) {
+    const pull = LandingPullSchema.parse(await io.read(pullPath(member.pr)));
+    if (pull.merged) return "already_merged";
+    if (pull.base.ref === "main") return "ready";
+    if (
+      !patched &&
+      index > 0 &&
+      poll + 1 >= RETARGET_PATCH_AT_POLL &&
+      io.send !== undefined
+    ) {
+      patched = true;
+      await io
+        .send(pullPath(member.pr), {
+          method: "PATCH",
+          body: JSON.stringify({ base: "main" }),
+        })
+        .catch(() => null);
+    }
+    if (poll + 1 < limit) {
+      await sleep(RETARGET_POLL_MS);
+    }
   }
+  return "not_main";
 }
 
-async function settleSubmittedMember(
+/** Standard REST PR squash-merge (`PUT /pulls/{pr}/merge`). Unlike GitHub's
+ * preview `merge-async` endpoint — which rejects top stacked PRs with HTTP 400
+ * and rejects bottom PRs of registered stacks with synthetic missing-status
+ * errors (`AI-2018`) — standard REST `/merge` evaluates `main` rulesets directly
+ * against `member.headSha` while applying the Merge App's `pull_request` bypass
+ * on `merge-writer`. */
+async function submitDirectPullMerge(
   member: MergeTrainMember["members"][number],
-  submitted: MergeOutcome,
-  read: GitHubRead,
-  sleep: (ms: number) => Promise<void>,
+  put: PutMerge,
 ): Promise<MemberStepResult> {
-  if (submitted.kind === "needs-action") {
-    return {
-      kind: "needs_action",
-      reason: submitted.reason,
-      githubRequestId: null,
-    };
-  }
-  if (submitted.kind === "merged") {
-    const sha = submitted.commits.at(-1);
-    return sha === undefined
-      ? {
+  try {
+    const response = await put(
+      `${pullPath(member.pr)}/merge`,
+      JSON.stringify({
+        sha: member.headSha,
+        merge_method: "squash",
+      }),
+    );
+    if (response.status === 200) {
+      const parsed = DirectMergeSuccessSchema.safeParse(await response.json());
+      if (!parsed.success) {
+        return {
           kind: "unknown",
-          reason: "Missing merged commit SHA",
+          reason: `Malformed GitHub merge response for PR #${String(member.pr)}`,
           githubRequestId: null,
-        }
-      : { kind: "merged", sha, githubRequestId: null };
-  }
-  if (submitted.kind !== "submitted") {
+        };
+      }
+      return { kind: "merged", sha: parsed.data.sha, githubRequestId: null };
+    }
+    if ([400, 403, 404, 405, 409, 422].includes(response.status)) {
+      const detail = await readDeclineDetail(response);
+      return {
+        kind: "needs_action",
+        reason: `GitHub declined PR #${String(member.pr)} squash merge (HTTP ${String(response.status)})${detail === null ? "" : `: ${detail}`}`,
+        githubRequestId: null,
+        retryable: [405, 409, 422].includes(response.status),
+      };
+    }
     return {
       kind: "unknown",
-      reason:
-        "reason" in submitted
-          ? submitted.reason
-          : "Uncertain GitHub dispatch during Merge Train landing",
+      reason: `Unexpected GitHub merge status HTTP ${String(response.status)} for PR #${String(member.pr)}`,
+      githubRequestId: null,
+    };
+  } catch {
+    return {
+      kind: "unknown",
+      reason: `Unconfirmed GitHub merge dispatch for PR #${String(member.pr)}. Reconciling read-only.`,
       githubRequestId: null,
     };
   }
-  const { githubRequestId } = submitted;
-  const settled = await awaitNativeMerge(member, githubRequestId, read, sleep);
-  if (settled.status === "failed") {
-    return {
-      kind: "needs_action",
-      reason: `GitHub rejected Merge Train landing (${settled.message})`,
-      githubRequestId,
-    };
-  }
-  if (settled.status !== "merged") {
-    return {
-      kind: "unknown",
-      reason: "Timed out waiting for GitHub merge-async completion",
-      githubRequestId,
-    };
-  }
-  return { kind: "merged", sha: settled.sha, githubRequestId };
 }
 
 async function submitBottomUpMember(
@@ -136,8 +168,23 @@ async function submitBottomUpMember(
   io: StackLandIO,
   sleep: (ms: number) => Promise<void>,
 ): Promise<MemberStepResult> {
-  if (index > 0) {
-    await waitForRetarget(member, io.read, sleep);
+  const baseState = await ensureMainBase(member, index, io, sleep);
+  if (baseState === "already_merged") {
+    const sha = await io.mergeCommit(member.pr);
+    return sha === null
+      ? {
+          kind: "unknown",
+          reason: `PR #${String(member.pr)} is merged without a recorded merge commit SHA`,
+          githubRequestId: null,
+        }
+      : { kind: "merged", sha, githubRequestId: null };
+  }
+  if (baseState === "not_main") {
+    return {
+      kind: "needs_action",
+      reason: `PR #${String(member.pr)} base branch did not retarget to main before merge`,
+      githubRequestId: null,
+    };
   }
   const attempts = index > 0 ? RETRY_LIMIT_AFTER_RETARGET : 1;
   let last: MemberStepResult = {
@@ -146,27 +193,25 @@ async function submitBottomUpMember(
     githubRequestId: null,
   };
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const submitted = await submitNativeMerge(member, io.put, (sha) =>
-      Promise.resolve({ kind: "merged", commits: [sha] }),
-    );
-    const shouldRetry =
+    last = await submitDirectPullMerge(member, io.put);
+    if (
       index > 0 &&
       attempt + 1 < attempts &&
-      submitted.kind === "needs-action" &&
-      isStackMergeDecline(submitted.reason);
-    if (shouldRetry) {
+      last.kind === "needs_action" &&
+      last.retryable === true
+    ) {
       await sleep(RETRY_DELAY_MS);
       continue;
     }
-    last = await settleSubmittedMember(member, submitted, io.read, sleep);
     return last;
   }
   return last;
 }
 
-/** Fallback for multi-PR stacks when GitHub rejects top-PR merge-async with
- * HTTP 400/422 (guaranteeing zero writes occurred on GitHub). Lands members
- * strictly bottom-up and verifies the resulting parent chain and final tree. */
+/** Bottom-up stack lander for multi-PR stacks (`AI-2018`). Merges each member
+ * sequentially into `main` via standard REST `PUT /pulls/{pr}/merge` after
+ * confirming `base.ref === "main"`, then verifies the resulting linear parent
+ * chain and final tree SHA against the Woodpecker-verified Merge Train tree. */
 export async function landStackBottomUp(
   entry: MergeTrainMember,
   parentSha: string,
