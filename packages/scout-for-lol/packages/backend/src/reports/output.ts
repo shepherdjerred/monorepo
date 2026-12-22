@@ -207,11 +207,27 @@ function formatTextReport(
   );
 }
 
+function isPerMatchReport(plan: ReportQueryResult["plan"]): boolean {
+  return plan.groupings.some(
+    (grouping) => grouping.kind === "column" && grouping.column === "match_id",
+  );
+}
+
+function isDimensionOutput(
+  plan: ReportQueryResult["plan"],
+  key: string,
+): boolean {
+  return plan.outputs.some(
+    (output) => output.name === key && output.expr.kind === "grouping-ref",
+  );
+}
+
 function formatTable(
   result: ReportQueryResult,
   formatLabel: (row: ReportResultRow) => string,
 ): string {
   const columns = planResultColumns(result.plan, result.columns);
+  const perMatch = isPerMatchReport(result.plan);
   const header = columns.map((column) => column.label).join(" | ");
   const separator = columns.map(() => "---").join(" | ");
   const body = result.rows
@@ -228,6 +244,10 @@ function formatTable(
             column,
             value,
             result.evidence?.[rowIndex]?.games,
+            {
+              perMatch,
+              isDimension: isDimensionOutput(result.plan, column.key),
+            },
           );
         })
         .join(" | "),
@@ -242,6 +262,7 @@ function formatValues(
   rowIndex: number,
 ): string {
   const columns = planResultColumns(result.plan, result.columns);
+  const perMatch = isPerMatchReport(result.plan);
   const games = result.evidence?.[rowIndex]?.games;
   return row.values
     .map((value) => {
@@ -249,7 +270,10 @@ function formatValues(
       if (column === undefined) {
         throw new Error(`Missing report column ${value.column}`);
       }
-      return `${column.label}: ${formatReportValue(column, value.value, games)}`;
+      return `${column.label}: ${formatReportValue(column, value.value, games, {
+        perMatch,
+        isDimension: isDimensionOutput(result.plan, column.key),
+      })}`;
     })
     .join(", ");
 }
@@ -258,12 +282,21 @@ function formatReportValue(
   column: ReturnType<typeof planResultColumns>[number],
   value: string | number | null | undefined,
   games: number | undefined,
+  options: { readonly perMatch: boolean; readonly isDimension: boolean },
 ): string {
   if (value === undefined || value === null) return "—";
   const formatted = formatReportDisplayValue(column, value);
-  return games === undefined || column.key === "games"
-    ? formatted
-    : `${formatted} (Based on ${games.toString()} games)`;
+  if (
+    games === undefined ||
+    column.key === "games" ||
+    options.perMatch ||
+    options.isDimension ||
+    column.format === "text" ||
+    (games <= 1 && column.format !== "percent")
+  ) {
+    return formatted;
+  }
+  return `${formatted} (Based on ${games.toString()} ${games === 1 ? "game" : "games"})`;
 }
 
 function appendThinDataNote(
@@ -276,6 +309,7 @@ function appendThinDataNote(
 }
 
 function hasThinRateRows(result: ReportQueryResult): boolean {
+  if (isPerMatchReport(result.plan)) return false;
   const columns = planResultColumns(result.plan, result.columns);
   return result.rows.some((row, rowIndex) => {
     const games = result.evidence?.[rowIndex]?.games;

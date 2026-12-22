@@ -12,6 +12,11 @@ import { executeReportQuery } from "#src/reports/query/query-engine.ts";
 import { GLOBAL_SCOPE, guildScope } from "#src/reports/duckdb/scope.ts";
 import { resolvePlayerIdentities } from "#src/reports/identity.ts";
 import {
+  foldPlayerQuery,
+  fuzzyMatchGuildPeople,
+  levenshteinDistance,
+} from "#src/reports/identity-fuzzy.ts";
+import {
   RiotMatchIdSchema,
   type RiotMatchId,
 } from "@scout-for-lol/domain/identity/brands.ts";
@@ -432,3 +437,124 @@ async function expectResolvesToAaron(query: string) {
   expect(found[0]?.games).toBe(5);
   return found[0];
 }
+
+describe("fuzzy & multi-name guild player resolution", () => {
+  test("foldPlayerQuery strips diacritics and normalizes case/whitespace", () => {
+    expect(foldPlayerQuery("  Fílipe   Thé  Màgo ")).toBe("filipe the mago");
+    expect(levenshteinDistance("filipethemago", "filipethemgo")).toBe(1);
+  });
+
+  test("fuzzyMatchGuildPeople handles accents, spaceless typos, substrings, and space-separated mentions", () => {
+    const people = [
+      {
+        key: "1:Fílipe The Mago",
+        trackedAlias: "Fílipe The Mago",
+        puuids: ["puuid-1"],
+        names: ["Fílipe The Mago", "MagoDoMid"],
+      },
+      {
+        key: "2:Ertu",
+        trackedAlias: "Ertu",
+        puuids: ["puuid-2"],
+        names: ["Ertu"],
+      },
+      {
+        key: "3:Sabri",
+        trackedAlias: "Sabri",
+        puuids: ["puuid-3"],
+        names: ["Sabri"],
+      },
+    ];
+
+    // Diacritic + spaceless exact match
+    expect(
+      fuzzyMatchGuildPeople("filipethemago", people).matches.map(
+        (p) => p.trackedAlias,
+      ),
+    ).toEqual(["Fílipe The Mago"]);
+
+    // Typo tolerance via Levenshtein
+    expect(
+      fuzzyMatchGuildPeople("filipethemgo", people).matches.map(
+        (p) => p.trackedAlias,
+      ),
+    ).toEqual(["Fílipe The Mago"]);
+
+    // Substring match
+    expect(
+      fuzzyMatchGuildPeople("filipe", people).matches.map(
+        (p) => p.trackedAlias,
+      ),
+    ).toEqual(["Fílipe The Mago"]);
+
+    // Space-separated multi-name mention ("ertu sabri")
+    const multi = fuzzyMatchGuildPeople("ertu sabri", people);
+    expect(multi.multiName).toBe(true);
+    expect(multi.matches.map((p) => p.trackedAlias)).toEqual(["Ertu", "Sabri"]);
+  });
+
+  test("resolvePlayerIdentities resolves accented, typo, and multi-name queries against tracked guild players", async () => {
+    const filipePuuid = testPuuid("filipe-mago");
+    const ertuPuuid = testPuuid("ertu-player");
+    const sabriPuuid = testPuuid("sabri-player");
+    await writeTestLake(lakeDir, {
+      serverId,
+      matchFacts: [
+        fact({
+          matchId: RiotMatchIdSchema.parse("NA1_9200000001"),
+          puuid: filipePuuid,
+          playerId: 10,
+          playerAlias: "Fílipe The Mago",
+          riotIdGameName: "FílipeTheMago",
+        }),
+        fact({
+          matchId: RiotMatchIdSchema.parse("NA1_9200000002"),
+          puuid: ertuPuuid,
+          playerId: 11,
+          playerAlias: "Ertu",
+          riotIdGameName: "ErtuTR",
+        }),
+        fact({
+          matchId: RiotMatchIdSchema.parse("NA1_9200000003"),
+          puuid: sabriPuuid,
+          playerId: 12,
+          playerAlias: "Sabri",
+          riotIdGameName: "SabriTR",
+        }),
+      ],
+    });
+
+    const accent = await resolvePlayerIdentities({
+      query: "filipethemago",
+      guildIds: [serverId],
+      match: "fuzzy",
+      lakeDir,
+    });
+    expect(accent).toHaveLength(1);
+    expect(accent[0]?.displayName).toBe("Fílipe The Mago");
+
+    const typo = await resolvePlayerIdentities({
+      query: "filipethemgo",
+      guildIds: [serverId],
+      match: "fuzzy",
+      lakeDir,
+    });
+    expect(typo).toHaveLength(1);
+    expect(typo[0]?.displayName).toBe("Fílipe The Mago");
+
+    const multi = await resolvePlayerIdentities({
+      query: "ertu sabri",
+      guildIds: [serverId],
+      match: "fuzzy",
+      lakeDir,
+    });
+    expect(multi).toHaveLength(2);
+    expect(multi.map((identity) => identity.displayName).toSorted()).toEqual([
+      "Ertu",
+      "Sabri",
+    ]);
+    expect(multi.every((identity) => identity.multiNameMatch === true)).toBe(
+      true,
+    );
+  });
+});

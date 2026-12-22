@@ -114,21 +114,40 @@ export function queueConstraintOf(
   }
 }
 
+export type EmptyResultContext = {
+  /** True when the query was scoped to one or more of the user's servers. */
+  readonly serverScoped?: boolean;
+  /** Number of rows scanned by the query engine before filtering/aggregation. */
+  readonly rowsScanned?: number;
+};
+
 /**
  * An extra sentence for the zero-row tool message, or null when the plan says
  * nothing about why. Returned as model-facing instruction text, matching the
  * other `message` strings the Explore tools hand back.
  */
-export function emptyResultReason(plan: ScoutQlPlan): string | null {
-  if (!FINISHED_MATCH_SOURCES.has(plan.source)) return null;
-  const constraint = queueConstraintOf(plan.where);
-  if (constraint === null || constraint.size === 0) return null;
-  const queues = [...constraint]
-    .map((queue) => QueueTypeSchema.safeParse(queue))
-    .flatMap((result) => (result.success ? [result.data] : []));
-  // An unrecognised literal could name anything, so it breaks the proof.
-  if (queues.length !== constraint.size) return null;
-  if (queues.some((queue) => queueHasPostMatchData(queue))) return null;
-  const names = queues.map((queue) => `'${queue}'`).join(" and ");
-  return `This query can never return rows: Riot publishes no finished-match data for ${names}, so Scout only ever sees ${queues.length === 1 ? "that mode" : "those modes"} pre-match. Tell the user that plainly — it is not a gap in Scout's history that a different date range or player would fill — and do not retry it narrower.`;
+export function emptyResultReason(
+  plan: ScoutQlPlan,
+  context?: EmptyResultContext,
+): string | null {
+  if (FINISHED_MATCH_SOURCES.has(plan.source)) {
+    const constraint = queueConstraintOf(plan.where);
+    if (constraint !== null && constraint.size > 0) {
+      const queues = [...constraint]
+        .map((queue) => QueueTypeSchema.safeParse(queue))
+        .flatMap((result) => (result.success ? [result.data] : []));
+      // An unrecognised literal could name anything, so it breaks the proof.
+      if (
+        queues.length === constraint.size &&
+        !queues.some((queue) => queueHasPostMatchData(queue))
+      ) {
+        const names = queues.map((queue) => `'${queue}'`).join(" and ");
+        return `This query can never return rows: Riot publishes no finished-match data for ${names}, so Scout only ever sees ${queues.length === 1 ? "that mode" : "those modes"} pre-match. Tell the user that plainly — it is not a gap in Scout's history that a different date range or player would fill — and do not retry it narrower.`;
+      }
+    }
+  }
+  if (context?.serverScoped === true && context.rowsScanned === 0) {
+    return "This server has 0 recorded games in Scout's data (no tracked players with recorded matches yet). Tell the user plainly that their server has no recorded games yet and direct them to add/track players first (or offer to track a player if creation is enabled). Do NOT fall back to unrelated global leaderboard rows from other servers.";
+  }
+  return null;
 }

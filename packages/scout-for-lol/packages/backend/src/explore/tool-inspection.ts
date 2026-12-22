@@ -9,6 +9,7 @@ import {
   PrepareReportToolInputSchema,
   PrepareReportUpdateToolInputSchema,
   PrepareSubscriptionToolInputSchema,
+  PrepareSubscriptionUpdateToolInputSchema,
 } from "#src/explore/creation/schemas.ts";
 import { inspectRegisteredTool } from "#src/explore/inspection/tool-contracts.ts";
 import {
@@ -130,6 +131,13 @@ const CREATION_TOOL_SCHEMAS = new Map<
     "prepare_subscription_creation",
     {
       input: PrepareSubscriptionToolInputSchema,
+      output: CreationPrepareResultSchema,
+    },
+  ],
+  [
+    "prepare_subscription_update",
+    {
+      input: PrepareSubscriptionUpdateToolInputSchema,
       output: CreationPrepareResultSchema,
     },
   ],
@@ -281,24 +289,13 @@ export function inspectExploreToolCall(
       },
     };
   }
-  const feature = FEATURE_READ_TOOL_SCHEMAS.get(toolName);
-  if (feature !== undefined) {
+  const mapped =
+    FEATURE_READ_TOOL_SCHEMAS.get(toolName) ??
+    DARE_TOOL_SCHEMAS.get(toolName) ??
+    CREATION_TOOL_SCHEMAS.get(toolName);
+  if (mapped !== undefined) {
     return {
-      rawInput: JsonValueSchema.parse(feature.input.parse(input)),
-      details: null,
-    };
-  }
-  const dare = DARE_TOOL_SCHEMAS.get(toolName);
-  if (dare !== undefined) {
-    return {
-      rawInput: JsonValueSchema.parse(dare.input.parse(input)),
-      details: null,
-    };
-  }
-  const creation = CREATION_TOOL_SCHEMAS.get(toolName);
-  if (creation !== undefined) {
-    return {
-      rawInput: JsonValueSchema.parse(creation.input.parse(input)),
+      rawInput: JsonValueSchema.parse(mapped.input.parse(input)),
       details: null,
     };
   }

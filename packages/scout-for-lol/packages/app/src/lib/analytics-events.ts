@@ -80,6 +80,7 @@ const SCOUT_ANALYTICS_EVENTS = [
   "explore_report_created",
   "explore_report_updated",
   "explore_subscription_created",
+  "explore_subscription_updated",
   "explore_competition_created",
   "explore_creation_confirm_failed",
   // Access (RBAC)

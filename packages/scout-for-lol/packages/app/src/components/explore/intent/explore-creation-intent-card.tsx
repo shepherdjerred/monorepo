@@ -7,15 +7,21 @@ import {
   ConfirmationOutcomeMessage,
   ExploreConfirmationCard,
 } from "#src/components/explore/intent/explore-confirmation-card.tsx";
+import {
+  EditableIntentControls,
+  type EditableChannelOption,
+} from "#src/components/explore/intent/explore-creation-editable-controls.tsx";
 import { useNow } from "#src/hooks/use-now.ts";
 import { track } from "#src/lib/analytics.ts";
 import {
+  computeIntentOverrides,
   confirmationCardState,
   creationCardHeading,
   creationCardNote,
   creationConfirmedEvent,
   createdEntityLink,
   type CreationIntentCardData,
+  type EditableIntentDefaults,
 } from "#src/lib/explore/explore-intent-cards.ts";
 import {
   classifyCreationIntentConfirmation,
@@ -27,11 +33,11 @@ import { useTRPC } from "#src/lib/query/trpc.ts";
  * The card that turns a prepared report, subscription or competition into a
  * real one.
  *
- * The model minted an intent and nothing else. Confirming is a CSRF-protected
- * mutation that re-runs the whole authorization decision server-side, so this
- * card is exactly one button and the honest reporting of one answer — it never
- * predicts success, and it never offers a retry for an answer that consumed
- * the intent.
+ * The model minted an intent and nothing else. On pending cards the user may
+ * adjust key defaults inline (title, channel, schedule, timezone, or whether
+ * to enroll all tracked players) before confirming; confirming is a
+ * CSRF-protected mutation that merges those edits and re-runs the whole
+ * authorization and channel-ownership decision server-side.
  */
 
 function CreatedEntityLink(props: { outcome: CreationConfirmationOutcome }) {
@@ -59,6 +65,10 @@ export function CreationConfirmationView(props: {
   confirming: boolean;
   /** A transport or authorization failure, which never consumes the intent. */
   errorMessage: string | null;
+  /** Optional inline editable defaults shown while pending. */
+  editable?: EditableIntentDefaults;
+  channels?: readonly EditableChannelOption[];
+  onEdit?: (patch: Partial<EditableIntentDefaults>) => void;
   onConfirm: () => void;
 }) {
   const state = confirmationCardState({
@@ -67,6 +77,9 @@ export function CreationConfirmationView(props: {
     expired: props.expired,
   });
   const note = creationCardNote(state, props.intent.kind);
+  const isUpdate =
+    props.intent.kind === "report_update" ||
+    props.intent.kind === "subscription_update";
   return (
     <ExploreConfirmationCard
       state={state}
@@ -82,7 +95,11 @@ export function CreationConfirmationView(props: {
                 disabled={props.confirming || props.expired}
                 onClick={props.onConfirm}
               >
-                {props.confirming ? "Creating…" : "Confirm"}
+                {props.confirming
+                  ? isUpdate
+                    ? "Updating…"
+                    : "Creating…"
+                  : "Confirm"}
               </Button>
             </div>
           ) : (
@@ -101,6 +118,17 @@ export function CreationConfirmationView(props: {
       }
     >
       <p className="whitespace-pre-wrap text-sm">{props.intent.summary}</p>
+      {state === "pending" &&
+        props.editable !== undefined &&
+        props.onEdit !== undefined && (
+          <EditableIntentControls
+            kind={props.intent.kind}
+            values={props.editable}
+            channels={props.channels ?? []}
+            disabled={props.confirming || props.expired}
+            onChange={props.onEdit}
+          />
+        )}
       {note !== null && <p className="text-xs text-scout-subtle">{note}</p>}
     </ExploreConfirmationCard>
   );
@@ -121,7 +149,9 @@ function trackCreationOutcome(
   if (outcome.status === "confirmed") {
     track(
       creationConfirmedEvent(
-        kind === "report_update" ? "report_update" : outcome.created.entity,
+        kind === "report_update" || kind === "subscription_update"
+          ? kind
+          : outcome.created.entity,
       ),
       {
         guild_id: outcome.created.guildId,
@@ -141,6 +171,7 @@ function createdListPathKey(
     case "report_update":
       return trpc.report.list.pathKey();
     case "subscription":
+    case "subscription_update":
       return trpc.subscription.list.pathKey();
     case "competition":
       return trpc.competition.list.pathKey();
@@ -149,6 +180,48 @@ function createdListPathKey(
 
 /** How often a still-pending card checks whether it was confirmed elsewhere. */
 const PENDING_STATUS_POLL_MS = 15_000;
+
+type PersistedCreationStatus = {
+  state: "consumed" | "expired" | "pending";
+  result: unknown;
+  editable: EditableIntentDefaults;
+};
+
+function deriveCreationCardState(input: {
+  intent: CreationIntentCardData;
+  nowMs: number;
+  outcome: CreationConfirmationOutcome | null;
+  persistedData: PersistedCreationStatus | undefined;
+  mutationErrorMessage: string | undefined;
+  persistedErrorMessage: string | undefined;
+  draft: Partial<EditableIntentDefaults>;
+}) {
+  const expiresInMs = new Date(input.intent.expiresAt).getTime() - input.nowMs;
+  const expired = expiresInMs <= 0 || input.persistedData?.state === "expired";
+  const displayedOutcome =
+    input.outcome ??
+    replayedCreationOutcome(input.intent.kind, input.persistedData);
+  const isPending =
+    displayedOutcome === null &&
+    !expired &&
+    input.persistedData?.state === "pending";
+  const initialEditable = input.persistedData?.editable;
+  const mergedEditable =
+    initialEditable === undefined
+      ? undefined
+      : { ...initialEditable, ...input.draft };
+  return {
+    expiresInMs,
+    expired,
+    displayedOutcome,
+    isPending,
+    initialEditable,
+    mergedEditable,
+    shouldLoadChannels: isPending && initialEditable?.channelId !== undefined,
+    errorMessage:
+      input.mutationErrorMessage ?? input.persistedErrorMessage ?? null,
+  };
+}
 
 export function ExploreCreationIntentCard(props: {
   intent: CreationIntentCardData;
@@ -159,6 +232,7 @@ export function ExploreCreationIntentCard(props: {
   const [outcome, setOutcome] = useState<CreationConfirmationOutcome | null>(
     null,
   );
+  const [draft, setDraft] = useState<Partial<EditableIntentDefaults>>({});
   const mutation = useMutation(
     trpc.explore.confirmCreationIntent.mutationOptions(),
   );
@@ -173,13 +247,27 @@ export function ExploreCreationIntentCard(props: {
     refetchInterval: (query) =>
       query.state.data?.state === "pending" ? PENDING_STATUS_POLL_MS : false,
   });
-  const expiresInMs = new Date(props.intent.expiresAt).getTime() - nowMs;
-  const displayedOutcome =
-    outcome ?? replayedCreationOutcome(props.intent.kind, persisted.data);
+  const card = deriveCreationCardState({
+    intent: props.intent,
+    nowMs,
+    outcome,
+    persistedData: persisted.data,
+    mutationErrorMessage: mutation.error?.message,
+    persistedErrorMessage: persisted.error?.message,
+    draft,
+  });
+  const channelsQuery = useQuery({
+    ...trpc.guild.listChannels.queryOptions({ guildId: props.intent.guildId }),
+    enabled: card.shouldLoadChannels,
+  });
 
   function confirm(): void {
+    const overrides = computeIntentOverrides(card.initialEditable, draft);
     mutation.mutate(
-      { intentId: props.intent.intentId },
+      {
+        intentId: props.intent.intentId,
+        ...(overrides === undefined ? {} : { overrides }),
+      },
       {
         onSuccess: (result) => {
           const classified = classifyCreationIntentConfirmation(
@@ -212,11 +300,18 @@ export function ExploreCreationIntentCard(props: {
   return (
     <CreationConfirmationView
       intent={props.intent}
-      outcome={displayedOutcome}
-      expiresInMs={expiresInMs}
-      expired={expiresInMs <= 0 || persisted.data?.state === "expired"}
+      outcome={card.displayedOutcome}
+      expiresInMs={card.expiresInMs}
+      expired={card.expired}
       confirming={mutation.isPending}
-      errorMessage={mutation.error?.message ?? persisted.error?.message ?? null}
+      errorMessage={card.errorMessage}
+      {...(card.mergedEditable === undefined
+        ? {}
+        : { editable: card.mergedEditable })}
+      channels={channelsQuery.data ?? []}
+      onEdit={(patch) => {
+        setDraft((current) => ({ ...current, ...patch }));
+      }}
       onConfirm={confirm}
     />
   );

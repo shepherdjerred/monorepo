@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  CompetitionCronSchema,
+  ReportScheduleTimezoneSchema,
+} from "#src/model/competitions/competition-cron.ts";
 import { CompetitionWriteSchema } from "#src/model/competitions/competition-write.ts";
 import {
   DiscordAccountIdSchema,
@@ -96,6 +100,23 @@ const creationIntentPayloadArms = [
     reportId: ReportIdSchema,
     ...ReportUpdateInputSchema.shape,
   }),
+  /**
+   * Moving tracked-player feeds between channels and/or updating their queue
+   * filters, prepared by Explore. Nothing here is trusted as authorization:
+   * confirm re-checks `subscriptions:update` and, when moving, that
+   * `toChannelId` belongs to `guildId` and is postable.
+   */
+  z.strictObject({
+    kind: z.literal("subscription_update"),
+    guildId: DiscordGuildIdSchema,
+    aliases: z.union([
+      z.literal("all"),
+      z.array(PlayerAliasSchema).min(1).max(50),
+    ]),
+    fromChannelId: DiscordChannelIdSchema.optional(),
+    toChannelId: DiscordChannelIdSchema.optional(),
+    filters: SubscriptionFilterSpecSchema.nullable().optional(),
+  }),
 ] as const;
 
 export const DareIntentPayloadSchema = z.discriminatedUnion(
@@ -149,8 +170,26 @@ export const CreationIntentKindSchema = z.enum([
   "subscription",
   "competition",
   "report_update",
+  "subscription_update",
 ]);
 export type CreationIntentKind = z.infer<typeof CreationIntentKindSchema>;
+
+/**
+ * Editable fields a human may adjust directly on a pending confirmation card
+ * before clicking Confirm. Merged into the loaded intent payload server-side
+ * BEFORE re-running schema validation, channel-in-guild checks, RBAC, and
+ * quota/limit enforcement.
+ */
+export const CreationIntentOverridesSchema = z.strictObject({
+  title: z.string().trim().min(1).max(100).optional(),
+  channelId: DiscordChannelIdSchema.optional(),
+  cronExpression: CompetitionCronSchema.optional(),
+  scheduleTimezone: ReportScheduleTimezoneSchema.optional(),
+  includeAllTrackedPlayers: z.boolean().optional(),
+});
+export type CreationIntentOverrides = z.infer<
+  typeof CreationIntentOverridesSchema
+>;
 
 /** Every kind a stored confirmation intent may carry. */
 export const ConfirmationIntentKindSchema = z.enum([

@@ -1,4 +1,5 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
+import * as Sentry from "@sentry/bun";
 import {
   EXPLORE_ANSWER_MAX_LENGTH,
   EXPLORE_INTERRUPTED_CAVEAT,
@@ -8,13 +9,20 @@ import {
   type ExploreTraceEntry,
 } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  rollbackGeneratedTitle,
+  type GeneratedTitleRollback,
+} from "#src/explore/generated-title.ts";
 import { appendExploreAnswer } from "#src/explore/store.ts";
 import {
   discardExploreAnswer,
   replaceExploreAnswer,
 } from "#src/explore/replace-answer.ts";
 import { finalizeExploreTrace } from "#src/explore/trace.ts";
+import { createLogger } from "#src/logger.ts";
 import { truncateGraphemes } from "@shepherdjerred/text";
+
+const logger = createLogger("explore-partial-answer");
 
 /** Save the useful prefix of an interrupted run, if it produced one. */
 export async function persistPartialAnswer(
@@ -81,4 +89,59 @@ export async function persistPartialAnswer(
 
 export function clampAnswer(text: string): string {
   return truncateGraphemes(text.trim(), EXPLORE_ANSWER_MAX_LENGTH);
+}
+
+/**
+ * Save the useful prefix of an unfinished answer, rolling back a generated
+ * title when nothing was worth keeping. A salvage failure is logged and
+ * reported, never thrown: the turn has already failed, and the caller still
+ * owes the client a terminal event.
+ */
+export async function salvagePartialAnswer(input: {
+  client: ExtendedPrismaClient;
+  started: {
+    conversationId: string;
+    messageId: ExploreMessage["id"];
+    expectedCurrentLeafId: string | null;
+  };
+  /** The answer's provenance, from `turnProvenance`. */
+  generation: ExploreGeneration | undefined;
+  guildIds: readonly DiscordGuildId[];
+  stopped: boolean;
+  text: string;
+  trace: ExploreTraceEntry[];
+  existingMessageId: string | null;
+  generatedTitleRollback: GeneratedTitleRollback | null;
+}): Promise<ExploreMessage | null> {
+  try {
+    const salvaged = await persistPartialAnswer(input.client, {
+      generation: input.generation,
+      guildIds: input.guildIds,
+      stopped: input.stopped,
+      conversationId: input.started.conversationId,
+      parentMessageId: input.started.messageId,
+      expectedCurrentLeafId: input.started.expectedCurrentLeafId,
+      text: input.text,
+      trace: input.trace,
+      existingMessageId: input.existingMessageId,
+    });
+    if (salvaged === null && input.generatedTitleRollback !== null) {
+      await rollbackGeneratedTitle(input.client, {
+        conversationId: input.started.conversationId,
+        ...input.generatedTitleRollback,
+      });
+    }
+    return salvaged;
+  } catch (salvageError) {
+    logger.error(
+      "Failed to salvage a stopped explore turn",
+      salvageError instanceof Error
+        ? salvageError.message
+        : String(salvageError),
+    );
+    Sentry.captureException(salvageError, {
+      tags: { source: "explore-salvage" },
+    });
+    return null;
+  }
 }

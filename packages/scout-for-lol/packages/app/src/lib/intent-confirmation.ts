@@ -145,7 +145,7 @@ const CreatedResultSchema = z.looseObject({
 
 const UpdatedResultSchema = z.looseObject({
   kind: z.literal("updated"),
-  entity: z.literal("report"),
+  entity: z.enum(["report", "subscription"]),
   entityId: z.number().int().positive(),
   guildId: DiscordGuildIdSchema,
 });
@@ -182,6 +182,7 @@ const CREATION_NOUN: Record<CreationIntentKind, string> = {
   subscription: "Subscription",
   competition: "Competition",
   report_update: "Report",
+  subscription_update: "Feeds",
 };
 
 const DEFAULT_FAILURE_MESSAGE: Record<CreationFailureReason, string> = {
@@ -223,7 +224,10 @@ function classifyDirectCreationResult(
   if (updated.success) {
     return {
       status: "confirmed",
-      message: "Report updated.",
+      message:
+        updated.data.entity === "subscription"
+          ? "Player feeds updated."
+          : "Report updated.",
       created: {
         entity: updated.data.entity,
         entityId: updated.data.entityId,
@@ -280,7 +284,9 @@ export function classifyCreationIntentConfirmation(
         message:
           kind === "report_update"
             ? "Report was already updated."
-            : `${CREATION_NOUN[stored.created.entity]} was already created.`,
+            : kind === "subscription_update"
+              ? "Player feeds were already updated."
+              : `${CREATION_NOUN[stored.created.entity]} was already created.`,
       }
     : stored;
 }

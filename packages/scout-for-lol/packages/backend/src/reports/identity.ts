@@ -17,6 +17,14 @@ import {
   type SqlFragment,
 } from "#src/reports/duckdb/lake.ts";
 import type { LakePopulation } from "#src/reports/duckdb/lake/population.ts";
+import {
+  collectRiotIdCandidates,
+  historyByPuuid,
+  IdentityRowSchema,
+  summariseIdentityCandidate,
+  type IdentityCandidate,
+} from "#src/reports/identity-candidates.ts";
+import { lookupGuildFuzzyCandidates } from "#src/reports/identity-fuzzy.ts";
 
 /**
  * Who a name refers to, as a set of PUUIDs.
@@ -46,6 +54,8 @@ export type ResolvedIdentity = {
   matchedBy: "alias" | "riot_id";
   /** Set when this came from a tracked player rather than a raw Riot ID. */
   trackedAlias: string | undefined;
+  /** True when a space-separated query matched multiple distinct guild players. */
+  multiNameMatch?: boolean | undefined;
 };
 
 export const AccountRowSchema = z.object({
@@ -54,16 +64,6 @@ export const AccountRowSchema = z.object({
   player_id: z.union([z.bigint(), z.number()]).transform(Number),
   player_alias: z.string(),
   discord_id: DiscordAccountIdSchema.nullable(),
-});
-
-const IdentityRowSchema = z.object({
-  puuid: z.string(),
-  riot_id: z.string(),
-  games: z.union([z.bigint(), z.number()]).transform(Number),
-  // Cast to VARCHAR in SQL: DuckDB hands back a DuckDBTimestampValue object,
-  // not a string or a Date, and an ISO string is what callers render anyway.
-  first_seen: z.string(),
-  last_seen: z.string(),
 });
 
 export async function runQuery<T>(
@@ -101,7 +101,7 @@ export async function runQuery<T>(
  * composer's typeahead; it must never leak into `player('…')` resolution,
  * where a widened match would turn "one person" into "ambiguous".
  */
-export type PlayerMatchMode = "exact" | "prefix";
+export type PlayerMatchMode = "exact" | "prefix" | "fuzzy";
 
 /**
  * The `LIKE` escape character, shared by the pattern and the clause.
@@ -124,7 +124,7 @@ function nameComparison(
   needle: string,
   match: PlayerMatchMode,
 ): { sql: string; value: string } {
-  if (match === "exact") {
+  if (match !== "prefix") {
     return { sql: `${column} = ?`, value: needle };
   }
   // The escape character itself has to be escaped, or a name containing it
@@ -292,51 +292,9 @@ export function groupAccountsByPerson(
   return groups;
 }
 
-type IdentityCandidate = {
-  puuids: string[];
-  matchedBy: ResolvedIdentity["matchedBy"];
-  trackedAlias: string | undefined;
-};
-
-function historyByPuuid(
-  rows: z.infer<typeof IdentityRowSchema>[],
-): Map<string, z.infer<typeof IdentityRowSchema>[]> {
-  const grouped = new Map<string, z.infer<typeof IdentityRowSchema>[]>();
-  for (const row of rows) {
-    grouped.set(row.puuid, [...(grouped.get(row.puuid) ?? []), row]);
-  }
-  return grouped;
-}
-
-function summarise(
-  rows: z.infer<typeof IdentityRowSchema>[],
-  matchedBy: ResolvedIdentity["matchedBy"],
-  trackedAlias: string | undefined,
-): ResolvedIdentity | undefined {
-  if (rows.length === 0) return undefined;
-  // Each PUUID's history is ordered by the lake query, but a tracked person can
-  // span several PUUID partitions. Re-sort the combined rows so the display
-  // name, Riot-ID order, and lastSeen all describe the newest account event.
-  const ordered = [...rows].sort((left, right) =>
-    right.last_seen.localeCompare(left.last_seen),
-  );
-  const mostRecent = ordered[0];
-  if (mostRecent === undefined) return undefined;
-  return {
-    displayName: trackedAlias ?? mostRecent.riot_id,
-    puuids: [...new Set(ordered.map((row) => row.puuid))],
-    riotIds: [...new Set(ordered.map((row) => row.riot_id))],
-    games: ordered.reduce((total, row) => total + row.games, 0),
-    firstSeen:
-      ordered
-        .map((row) => row.first_seen)
-        .sort((left, right) => left.localeCompare(right))[0] ??
-      mostRecent.first_seen,
-    lastSeen: mostRecent.last_seen,
-    matchedBy,
-    trackedAlias,
-  };
-}
+const GuildAccountFuzzyRowSchema = AccountRowSchema.extend({
+  account_alias: z.string().nullable().optional(),
+});
 
 /**
  * Resolve a name to the people it could mean, best match first.
@@ -380,8 +338,6 @@ export async function resolvePlayerIdentities(input: {
       );
       if (source === undefined) return [];
 
-      const candidates: IdentityCandidate[] = [];
-
       // Tracked players first: an alias is an intentional label a server chose,
       // so it outranks an incidental Riot ID collision.
       const accounts = await lookupTrackedAccounts(
@@ -389,16 +345,13 @@ export async function resolvePlayerIdentities(input: {
         input.guildIds,
         { needle, match, abortSignal: input.abortSignal },
       );
-      // A PUUID joins duplicate tracking rows across servers; Discord identity
-      // joins separate accounts across servers; and (server, player) joins the
-      // accounts of one unlinked tracked player inside a server.
-      for (const group of groupAccountsByPerson(accounts)) {
-        candidates.push({
-          puuids: [...new Set(group.map((account) => account.puuid))],
-          matchedBy: "alias",
-          trackedAlias: group[0]?.player_alias,
-        });
-      }
+      const candidates: IdentityCandidate[] = groupAccountsByPerson(
+        accounts,
+      ).map((group) => ({
+        puuids: [...new Set(group.map((account) => account.puuid))],
+        matchedBy: "alias",
+        trackedAlias: group[0]?.player_alias,
+      }));
 
       const claimed = new Set(
         candidates.flatMap((candidate) => candidate.puuids),
@@ -409,62 +362,57 @@ export async function resolvePlayerIdentities(input: {
         match,
         input.abortSignal,
       );
-      // Expand every tracked Riot-ID match in one accounts scan. The old loop did
-      // one accounts query and one complete match-history scan per candidate, so a
-      // common bare name made latency grow with the number of matching accounts.
       const expandedAccounts = await lookupAccountsByPuuids(
         files.accountsParquet,
         input.guildIds,
         riotIdMatches.filter((puuid) => !claimed.has(puuid)),
         input.abortSignal,
       );
-      const ownerByPuuid = new Map<
-        string,
-        z.infer<typeof AccountRowSchema>[]
-      >();
-      for (const group of groupAccountsByPerson(expandedAccounts)) {
-        for (const account of group) ownerByPuuid.set(account.puuid, group);
-      }
+      candidates.push(
+        ...collectRiotIdCandidates({
+          riotIdMatches,
+          claimed,
+          expandedGroups: groupAccountsByPerson(expandedAccounts),
+        }),
+      );
 
-      for (const puuid of riotIdMatches) {
-        // Re-check after each expansion: two matching accounts may belong to the
-        // same person, and the first one claims the whole account set.
-        if (claimed.has(puuid)) continue;
-        // A Riot ID that belongs to a tracked account resolves to the whole
-        // person, not that one account. "GexIsAngry" is one of Aaron's three
-        // names across two accounts; answering for 160 of his 447 games would be
-        // the same under-count by a different route.
-        const owner = ownerByPuuid.get(puuid);
-        const candidatePuuids =
-          owner === undefined
-            ? [puuid]
-            : [...new Set(owner.map((account) => account.puuid))];
-        for (const claimedPuuid of candidatePuuids) claimed.add(claimedPuuid);
-        candidates.push({
-          puuids: candidatePuuids,
-          matchedBy: owner === undefined ? "riot_id" : "alias",
-          trackedAlias: owner?.[0]?.player_alias,
-        });
-      }
+      const resolvedCandidates =
+        match === "fuzzy" && candidates.length === 0
+          ? await lookupGuildFuzzyCandidates({
+              query: input.query,
+              accountsParquet: files.accountsParquet,
+              guildIds: input.guildIds,
+              source,
+              abortSignal: input.abortSignal,
+              runQuery,
+              accountSchema: GuildAccountFuzzyRowSchema,
+              groupByPerson: (rows) =>
+                groupAccountsByPerson(
+                  rows.map((row) => AccountRowSchema.parse(row)),
+                ),
+            })
+          : candidates;
 
-      // One history scan for every candidate, then partition in memory. Resolution
-      // now performs a fixed number of lake reads regardless of how common a bare
-      // Riot game name is.
-      if (candidates.length === 0) return [];
+      if (resolvedCandidates.length === 0) return [];
       const history = historyByPuuid(
         await riotIdHistory(
           source,
-          [...new Set(candidates.flatMap((candidate) => candidate.puuids))],
+          [
+            ...new Set(
+              resolvedCandidates.flatMap((candidate) => candidate.puuids),
+            ),
+          ],
           input.abortSignal,
         ),
       );
-      return candidates.flatMap((candidate) => {
-        const identity = summarise(
+      return resolvedCandidates.flatMap((candidate) => {
+        const identity = summariseIdentityCandidate(
           candidate.puuids.flatMap((puuid) => history.get(puuid) ?? []),
           candidate.matchedBy,
           candidate.trackedAlias,
+          candidate.multiNameMatch,
         );
-        return identity === undefined ? [] : [identity];
+        return identity === null ? [] : [identity];
       });
     },
   );

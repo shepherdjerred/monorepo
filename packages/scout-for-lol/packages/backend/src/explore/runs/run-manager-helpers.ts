@@ -153,6 +153,7 @@ export function createActiveExploreRun(input: {
   surface: ExploreSurface;
   originChannelId: DiscordChannelId | null;
   coach: CoachGameContext | null;
+  browserTimezone?: string | null;
 }): ActiveRun {
   const deferred = createDeferred();
   return {
@@ -165,6 +166,7 @@ export function createActiveExploreRun(input: {
     surface: input.surface,
     originChannelId: input.originChannelId,
     coach: input.coach,
+    browserTimezone: input.browserTimezone ?? null,
     abortController: new AbortController(),
     subscribers: new Set(),
     answer: "",
@@ -228,6 +230,7 @@ export async function executeActiveExploreRun(input: {
           ? {}
           : { originChannelId: input.run.originChannelId }),
         coach: input.run.coach,
+        browserTimezone: input.run.browserTimezone,
         abortSignal: input.run.abortController.signal,
         abortOutcome: () =>
           input.run.termination === "stop" || input.run.termination === "delete"

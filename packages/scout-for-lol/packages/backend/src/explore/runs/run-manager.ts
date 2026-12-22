@@ -215,9 +215,7 @@ export class ExploreRunManager {
     subscriber: Subscriber,
   ): (() => void) | null {
     const run = this.#runs.get(runId);
-    if (run?.identity.userId !== userId) {
-      return null;
-    }
+    if (run?.identity.userId !== userId) return null;
     for (const event of attachEvents(run)) subscriber(event);
     run.subscribers.add(subscriber);
     return () => {
@@ -298,6 +296,7 @@ export class ExploreRunManager {
       surface: input.surface,
       originChannelId: input.originChannelId,
       coach: input.coach,
+      browserTimezone: input.browserTimezone ?? null,
     });
     this.#runs.set(run.summary.runId, run);
     this.#conversationRuns.set(run.summary.conversationId, run.summary.runId);
@@ -415,11 +414,7 @@ export class ExploreRunManager {
     for (const run of runs) {
       this.#abort(run, "shutdown", "Explore backend is shutting down.");
     }
-    await Promise.all(
-      runs.map(async (run) => {
-        await run.settled;
-      }),
-    );
+    await Promise.all(runs.map((run) => run.settled));
   }
 
   resetForTests(): void {
@@ -461,9 +456,7 @@ export class ExploreRunManager {
     reason: Exclude<RunTermination, null>,
     message: string,
   ) {
-    if (run.termination !== null) {
-      return;
-    }
+    if (run.termination !== null) return;
     run.termination = reason;
     run.activity = reason === "stop" ? "Stopping…" : run.activity;
     run.abortController.abort(message);

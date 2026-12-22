@@ -183,6 +183,7 @@ describe("creation tool registration", () => {
       "prepare_report_creation",
       "prepare_report_update",
       "prepare_subscription_creation",
+      "prepare_subscription_update",
     ]);
     // Building the toolset is Tier 1 only.
     expect(counters).toEqual({ oauth: 0, permission: 0 });

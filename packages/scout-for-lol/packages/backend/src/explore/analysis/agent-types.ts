@@ -58,6 +58,8 @@ export type ExploreAgentParams = {
    * for a turn that carried none. Earlier turns' contexts are not replayed.
    */
   coach?: CoachGameContext | null;
+  /** Optional browser IANA timezone from the web client. */
+  browserTimezone?: string | null;
   abortSignal: AbortSignal;
   emit: (event: ExploreStreamEvent) => void | Promise<void>;
 };

@@ -25,6 +25,7 @@ import { createGameStateTools } from "#src/explore/tools/game-state-tools.ts";
 import type { DareExploreCapability } from "#src/explore/tools/dare-capability.ts";
 import type { HallExploreCapability } from "#src/explore/tools/hall-tools.ts";
 import { createLeagueExploreTools } from "#src/explore/tools/league-tools.ts";
+import { createResolvePlayerTool } from "#src/explore/tools/resolve-player-tool.ts";
 import {
   createListMyServersTool,
   QueryServersSchema,
@@ -46,7 +47,6 @@ import {
 import { fetchMatchSupport } from "#src/reports/duckdb/community/match-support.ts";
 import { ScopeRefusedError } from "#src/reports/duckdb/plan-source.ts";
 import { ScanBudgetExceededError } from "#src/reports/duckdb/plan-budget.ts";
-import { resolvePlayerIdentities } from "#src/reports/identity.ts";
 import { executeReportQuery } from "#src/reports/query/query-engine.ts";
 import {
   EXPLORE_MAX_PREVIEW_CALLS,
@@ -56,8 +56,10 @@ import {
   type ReportAiPreviewSummary,
   type VisualizationSnapshot,
 } from "@scout-for-lol/data";
-import { quoteScoutQlString } from "@scout-for-lol/data/model/scoutql/editor/format-expr.ts";
-import type { ScoutQlSource } from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
+import type {
+  ScoutQlPlan,
+  ScoutQlSource,
+} from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { tool } from "ai";
 import { z } from "zod";
@@ -123,90 +125,10 @@ export function createExploreTools(options: ExploreToolsOptions) {
     metric: scoutExploreToolCallsTotal,
   });
 
-  /**
-   * Who a name means, before a query is spent on it.
-   *
-   * `player('…')` resolves the same way at execution, so this is not required
-   * for correctness — it exists so the agent can disambiguate a name that
-   * matches two people, and can tell the reader which accounts an answer
-   * folded together. Its output deliberately carries PUUIDs for the model's
-   * own reasoning only; they never reach query text, which is what the
-   * `player('…')` call form is for.
-   */
-  const resolvePlayer = tool({
-    description:
-      "Find out who a name refers to before querying: accepts a Scout alias, a Riot ID, or a game name, and returns each matching person with every account and past Riot ID they have used. Use the returned displayName inside player('…'). Pass the same servers the query will use, so a server nickname resolves where it will run.",
-    inputSchema: z
-      .object({
-        query: z.string().min(1).max(100),
-        servers: QueryServersSchema,
-      })
-      .strict(),
-    outputSchema: z
-      .object({
-        candidates: z.array(
-          z.object({
-            displayName: z.string(),
-            riotIds: z.array(z.string()),
-            accounts: z.number(),
-            games: z.number(),
-            firstSeen: z.string(),
-            lastSeen: z.string(),
-            matchedBy: z.enum(["alias", "riot_id"]),
-            profileUrl: z.string().nullable(),
-          }),
-        ),
-        message: z.string(),
-      })
-      .strict(),
-    execute: (inputData) =>
-      track("resolve_player", async () => {
-        const turn = resolveTurnScope(inputData.servers, params.guildIds);
-        if (!turn.ok) {
-          return { candidates: [], message: turn.message };
-        }
-        const found = await resolvePlayerIdentities({
-          query: inputData.query,
-          guildIds: turn.guildIds,
-          abortSignal: params.abortSignal,
-          population: turn.population,
-        });
-        const candidates = await Promise.all(
-          found.map(async (identity) => {
-            const profile = await prisma.player.findFirst({
-              where: {
-                serverId: { in: params.guildIds },
-                accounts: { some: { puuid: { in: identity.puuids } } },
-              },
-              select: { id: true },
-              orderBy: { id: "asc" },
-            });
-            const profileUrl =
-              profile === null ? null : `/app/players/${profile.id.toString()}`;
-            if (profileUrl !== null)
-              state.authorizedProfileUrls?.add(profileUrl);
-            return {
-              displayName: identity.displayName,
-              riotIds: identity.riotIds,
-              accounts: identity.puuids.length,
-              games: identity.games,
-              firstSeen: identity.firstSeen,
-              lastSeen: identity.lastSeen,
-              matchedBy: identity.matchedBy,
-              profileUrl,
-            };
-          }),
-        );
-        return {
-          candidates,
-          message:
-            found.length === 0
-              ? `No player matches "${inputData.query}". Say the data does not cover them rather than guessing at a similar name.`
-              : found.length === 1
-                ? `One match. Use player(${quoteScoutQlString(found[0]?.displayName ?? inputData.query)}) in the query.`
-                : `${found.length.toString()} people match. Do not query yet: list the candidates with their Riot IDs, games and last-played dates, and offer up to three (most games first) as followUps repeating the user's question with the candidate's full Riot ID, so picking one resolves the name in this conversation.`,
-        };
-      }),
+  const resolvePlayer = createResolvePlayerTool({
+    params,
+    authorizedProfileUrls: state.authorizedProfileUrls,
+    track,
   });
 
   const runReportQuery = tool({
@@ -245,7 +167,7 @@ export function createExploreTools(options: ExploreToolsOptions) {
         // Held on an object rather than a bare `let`: the assignment happens
         // inside `onPlan`, so a plain local narrows to `null` for the reader
         // below and the comparison lints as always-true.
-        const planFacts: { emptyReason: string | null } = { emptyReason: null };
+        const planFacts: { plan: ScoutQlPlan | null } = { plan: null };
         const result = await executeReportQuery({
           prisma,
           scope: turn.scope,
@@ -256,7 +178,7 @@ export function createExploreTools(options: ExploreToolsOptions) {
           abortSignal: params.abortSignal,
           onPlan: (plan) => {
             source = plan.source;
-            planFacts.emptyReason = emptyResultReason(plan);
+            planFacts.plan = plan;
           },
         }).catch((error: unknown) => {
           // A scope the model chose that the source cannot serve is its
@@ -307,15 +229,20 @@ export function createExploreTools(options: ExploreToolsOptions) {
           preview,
           visualization: result.visualization ?? null,
         });
+        const emptyReason =
+          preview.rowsReturned === 0 && planFacts.plan !== null
+            ? emptyResultReason(planFacts.plan, {
+                serverScoped: turn.scope.kind !== "global",
+                rowsScanned: preview.rowsScanned,
+              })
+            : null;
         return {
           ok: true,
           message: [
             preview.rowsReturned === 0
               ? [
                   `No rows matched after scanning ${preview.rowsScanned.toString()} rows. The data does not cover this — say so rather than estimating.`,
-                  ...(planFacts.emptyReason === null
-                    ? []
-                    : [planFacts.emptyReason]),
+                  ...(emptyReason === null ? [] : [emptyReason]),
                 ].join(" ")
               : `Returned ${preview.rowsReturned.toString()} rows after scanning ${preview.rowsScanned.toString()} rows.`,
             state.lastMatchIds.size === 0

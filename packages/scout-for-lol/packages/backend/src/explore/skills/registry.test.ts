@@ -192,7 +192,9 @@ describe("skill bodies", () => {
       "Call list_creation_targets before proposing any creation",
     );
     expect(body).toContain("ask which one they mean");
-    expect(body).toContain("Confirm every required field with the user");
+    expect(body).toContain("infer sensible defaults on Turn 1");
+    expect(body).toContain("prepare_subscription_update");
+    expect(body).toContain("includeAllTrackedPlayers");
     expect(body).toContain("NOTHING HAS BEEN CREATED YET");
     expect(body).toContain("expires in ten minutes");
     expect(body).toContain(

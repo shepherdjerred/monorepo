@@ -220,6 +220,30 @@ describe("RENDER clause — text kinds", () => {
     expect(output.image).toBeNull();
     expect(output.content).toContain("Player | Games | Wins | Win Rate");
   });
+
+  test("per-match tables omit redundant 'Based on 1 games' and thin-rate boilerplate", async () => {
+    await seedFacts();
+    const output = await render(
+      "SELECT match_id, player, SUM(kills) AS kills, AVG(win::INT) AS win_rate " +
+        "FROM match_participants WHERE queue IN ('solo') AND game_creation_at >= CURRENT_TIMESTAMP - INTERVAL 30 DAY " +
+        "GROUP BY match_id, player ORDER BY kills DESC RENDER table",
+    );
+    expect(output.content).not.toContain("Based on 1 games");
+    expect(output.content).not.toContain("Based on 1 game");
+    expect(output.content).not.toContain(
+      "Fewer than 10 games — treat this rate as indicative only.",
+    );
+  });
+
+  test("single-game rows use singular '1 game' only on rate columns, never on counts", async () => {
+    await seedFacts();
+    const output = await render(`${BASE_QUERY} RENDER table`);
+    // Bravo has 1 game, 1 win, 100.0% win rate: wins stays plain '1', rate says '1 game'.
+    expect(output.content).toContain(
+      "Bravo | 1 | 1 | 100.0% (Based on 1 game)",
+    );
+    expect(output.content).not.toContain("Based on 1 games");
+  });
 });
 
 describe("RENDER clause — leaderboard top-3 mentions", () => {

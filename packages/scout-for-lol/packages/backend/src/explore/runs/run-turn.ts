@@ -28,10 +28,9 @@ import { appendExploreAnswer } from "#src/explore/store.ts";
 import type { ExploreSurface } from "#src/explore/surface.ts";
 import {
   applyGeneratedTitle,
-  rollbackGeneratedTitle,
   type GeneratedTitleRollback,
 } from "#src/explore/generated-title.ts";
-import { persistPartialAnswer } from "#src/explore/partial-answer.ts";
+import { salvagePartialAnswer } from "#src/explore/partial-answer.ts";
 import {
   finalizeExploreTrace,
   recordExploreTraceEvent,
@@ -243,17 +242,25 @@ function createTurnCancellation(input: {
     abort(input.abortOutcome?.() ?? "stopped", input.abortSignal?.reason);
   };
   input.abortSignal?.addEventListener("abort", abortFromCaller);
-  if (input.abortSignal?.aborted === true) {
-    abortFromCaller();
-  }
+  if (input.abortSignal?.aborted === true) abortFromCaller();
   return {
     signal: controller.signal,
-    outcome: () => resolveCancellationOutcome(cancellationOutcome),
+    outcome: () => cancellationOutcome ?? "interrupted",
     cleanup: () => {
       clearTimeout(timeout);
       input.abortSignal?.removeEventListener("abort", abortFromCaller);
     },
   };
+}
+
+function classifyTurnFailure(
+  aborted: boolean,
+  getOutcome: () => Extract<ExploreTurnOutcome, "stopped" | "interrupted">,
+  error: unknown,
+): { outcome: ExploreTurnOutcome; runStatus: string } {
+  const outcome = aborted ? getOutcome() : "failed";
+  if (outcome === "failed") recordTurnFailure(error);
+  return { outcome, runStatus: outcome === "failed" ? "error" : "cancelled" };
 }
 
 function createTurnEventRecorder(
@@ -305,6 +312,8 @@ export async function runPersistedExploreTurn(
     originChannelId?: DiscordChannelId | undefined;
     /** The projected game context a Scout Desktop turn carried. */
     coach?: CoachGameContext | null;
+    /** Optional browser IANA timezone from the web client. */
+    browserTimezone?: string | null;
     abortOutcome?: () => Extract<ExploreTurnOutcome, "stopped" | "interrupted">;
     emit: (event: ExploreStreamEvent) => void | Promise<void>;
   },
@@ -365,6 +374,7 @@ export async function runPersistedExploreTurn(
       originChannelId: input.originChannelId ?? null,
       surface: input.surface,
       coach: input.coach ?? null,
+      browserTimezone: input.browserTimezone ?? null,
       abortSignal: cancellation.signal,
       emit: recorder.record,
     });
@@ -411,11 +421,13 @@ export async function runPersistedExploreTurn(
     await input.emit(toStreamTerminal(terminal));
     return { ...terminal, outcome: "succeeded" };
   } catch (error) {
-    const outcome = cancellation.signal.aborted
-      ? cancellation.outcome()
-      : "failed";
-    runStatus = outcome === "failed" ? "error" : "cancelled";
-    if (outcome === "failed") recordTurnFailure(error);
+    const failure = classifyTurnFailure(
+      cancellation.signal.aborted,
+      cancellation.outcome,
+      error,
+    );
+    const outcome = failure.outcome;
+    runStatus = failure.runStatus;
 
     const salvaged =
       outcome === "failed" && persistedMessage !== null
@@ -469,67 +481,8 @@ export async function runPersistedExploreTurn(
   }
 }
 
-/**
- * Save the useful prefix of an unfinished answer, rolling back a generated
- * title when nothing was worth keeping. A salvage failure is logged and
- * reported, never thrown: the turn has already failed, and the caller still
- * owes the client a terminal event.
- */
-async function salvagePartialAnswer(input: {
-  client: ExtendedPrismaClient;
-  started: StartedExploreTurn;
-  /** The answer's provenance, from `turnProvenance`. */
-  generation: ExploreGeneration | undefined;
-  guildIds: readonly DiscordGuildId[];
-  stopped: boolean;
-  text: string;
-  trace: ExploreTraceEntry[];
-  existingMessageId: string | null;
-  generatedTitleRollback: GeneratedTitleRollback | null;
-}): Promise<ExploreMessage | null> {
-  try {
-    const salvaged = await persistPartialAnswer(input.client, {
-      generation: input.generation,
-      guildIds: input.guildIds,
-      stopped: input.stopped,
-      conversationId: input.started.conversationId,
-      parentMessageId: input.started.messageId,
-      expectedCurrentLeafId: input.started.expectedCurrentLeafId,
-      text: input.text,
-      trace: input.trace,
-      existingMessageId: input.existingMessageId,
-    });
-    if (salvaged === null && input.generatedTitleRollback !== null) {
-      await rollbackGeneratedTitle(input.client, {
-        conversationId: input.started.conversationId,
-        ...input.generatedTitleRollback,
-      });
-    }
-    return salvaged;
-  } catch (salvageError) {
-    logger.error(
-      "Failed to salvage a stopped explore turn",
-      errorMessage(salvageError),
-    );
-    Sentry.captureException(salvageError, {
-      tags: { source: "explore-salvage" },
-    });
-    return null;
-  }
-}
-
-function resolveCancellationOutcome(
-  outcome: Extract<ExploreTurnOutcome, "stopped" | "interrupted"> | null,
-): Extract<ExploreTurnOutcome, "stopped" | "interrupted"> {
-  let resolved = outcome;
-  resolved ??= "interrupted";
-  return resolved;
-}
-
 function throwIfAborted(signal: AbortSignal): void {
-  if (signal.aborted) {
-    throw new Error("Explore turn aborted.");
-  }
+  if (signal.aborted) throw new Error("Explore turn aborted.");
 }
 
 function errorMessage(error: unknown): string {

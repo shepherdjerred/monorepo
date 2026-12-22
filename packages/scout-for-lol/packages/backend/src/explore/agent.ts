@@ -10,10 +10,7 @@ import { gameContextDigest } from "#src/explore/tools/game-state-tools.ts";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import { hydrateInlineEntities } from "#src/explore/analysis/inline-entities.ts";
 import { authorizedProfileLinks } from "#src/explore/analysis/profile-links.ts";
-import {
-  ExploreCardSelectionSchema,
-  repairExploreCardSelection,
-} from "#src/explore/card-selection/repair.ts";
+import { repairTurnCardSelection } from "#src/explore/card-selection/repair-turn.ts";
 import {
   reviewEligibility,
   withReviewCards,
@@ -56,7 +53,7 @@ import {
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { getModel } from "@shepherdjerred/llm-models";
 import { withLlmSubjectSpan } from "@shepherdjerred/llm-observability/subject";
-import { generateText, Output, stepCountIs, ToolLoopAgent } from "ai";
+import { Output, stepCountIs, ToolLoopAgent } from "ai";
 
 const logger = createLogger("explore-agent");
 
@@ -94,6 +91,31 @@ function isProactiveCoachTurn(params: ExploreAgentParams): boolean {
     isProactiveTriggerQuestion(params.question) &&
     !isFeatureHardDisabled("scout_coach_proactive")
   );
+}
+
+function assertVoiceSpokenAnswer(
+  surface: ExploreAgentParams["surface"],
+  answer: ExploreAnswer,
+): void {
+  if (
+    surface === "voice" &&
+    (answer.spokenAnswer === null || answer.spokenAnswer === undefined)
+  ) {
+    throw new Error("Voice Explore answers require spokenAnswer");
+  }
+}
+
+function warnIfUnstreamed(
+  sentAnswerLength: number,
+  model: string,
+  answerText: string,
+): void {
+  if (sentAnswerLength === 0 && answerText.length > 0) {
+    logger.warn(
+      "Explore answer never streamed: no partial snapshot carried `answer`.",
+      { model, answerLength: answerText.length },
+    );
+  }
 }
 
 export async function streamExploreAgent(
@@ -173,7 +195,7 @@ async function streamExploreAgentInternal(
 
   const agent = new ToolLoopAgent({
     id: "scout-explore-agent",
-    instructions: `${exploreAgentInstructions(skillOptions)}\n\n${exploreAskerSection(asker, { canCreate: creationCapability !== null })}`,
+    instructions: `${exploreAgentInstructions(skillOptions)}\n\n${exploreAskerSection(asker, { canCreate: creationCapability !== null, browserTimezone: params.browserTimezone ?? null })}`,
     model: withExploreSpend(runtime.languageModel(model, ["tools"]), {
       ownerId: params.requesterId,
       runId: params.runId,
@@ -244,12 +266,7 @@ async function streamExploreAgentInternal(
   };
   recordUsage(usage);
   let answer = ExploreAnswerSchema.parse(await stream.output);
-  if (
-    params.surface === "voice" &&
-    (answer.spokenAnswer === null || answer.spokenAnswer === undefined)
-  ) {
-    throw new Error("Voice Explore answers require spokenAnswer");
-  }
+  assertVoiceSpokenAnswer(params.surface, answer);
   const steps = await stream.steps;
   // A reviewed game is card-eligible even when no query returned it: the
   // review read its stored documents directly.
@@ -259,7 +276,11 @@ async function streamExploreAgentInternal(
     lastQueryLoadoutPairs: state.lastQueryLoadoutPairs,
     reviewed,
   });
-  const cards = await repairExploreCardSelection({
+  const cards = await repairTurnCardSelection({
+    params,
+    runtime,
+    model,
+    settings,
     selection: {
       matchCards: answer.matchCards,
       loadoutCards: answer.loadoutCards,
@@ -268,44 +289,7 @@ async function streamExploreAgentInternal(
     eligibleLoadoutPairs,
     stepsUsed: steps.length,
     outputTokensUsed: usage.outputTokens ?? settings.maxOutputTokens,
-    limits: settings,
-    abortSignal: params.abortSignal,
-    correct: async ({ selection, failure, maxOutputTokens, abortSignal }) => {
-      assertWithinBudget();
-      await params.emit({
-        type: "activity",
-        text: "Checking card selections…",
-        toolCallId: null,
-        ignorable: true,
-      });
-      const correction = await generateText({
-        model: withExploreSpend(runtime.languageModel(model), {
-          ownerId: params.requesterId,
-          runId: params.runId,
-          model,
-          reasoningEffort: settings.reasoningEffort,
-        }),
-        output: Output.object({ schema: ExploreCardSelectionSchema }),
-        maxOutputTokens,
-        maxRetries: 0,
-        ...(abortSignal === undefined ? {} : { abortSignal }),
-        prompt: JSON.stringify({
-          instruction:
-            "Correct only the requested cards using the latest query's eligible choices. Keep valid requests. Never invent an id or reuse an earlier query. If no eligible choice supports a requested card, explicitly return no such card. No tools are available.",
-          failure: failure.message,
-          selection,
-          eligibleMatchIds: [...eligibleMatchIds],
-          eligibleLoadoutPairs: [...eligibleLoadoutPairs],
-        }),
-        ...runtime.callOptions({
-          workload: "scout.explore",
-          model,
-          sessionId: params.runId,
-        }),
-      });
-      recordUsage(correction.usage);
-      return ExploreCardSelectionSchema.parse(correction.output);
-    },
+    recordUsage,
   });
   answer = {
     ...answer,
@@ -328,12 +312,7 @@ async function streamExploreAgentInternal(
   // schema, a provider that buffers — the turn still succeeds and the answer
   // simply appears all at once, which is invisible in tests and in prod.
   // Say so out loud rather than letting the page quietly stop streaming.
-  if (streamState.sentAnswerLength === 0 && answer.answer.length > 0) {
-    logger.warn(
-      "Explore answer never streamed: no partial snapshot carried `answer`.",
-      { model, answerLength: answer.answer.length },
-    );
-  }
+  warnIfUnstreamed(streamState.sentAnswerLength, model, answer.answer);
 
   const linkedAnswer = {
     ...answer,

@@ -3,6 +3,7 @@ import {
   ConfirmationIntentKindSchema,
   ConfirmationIntentPayloadSchema,
   CreationIntentKindSchema,
+  CreationIntentOverridesSchema,
 } from "#src/model/confirmation-intent.ts";
 
 const GUILD = "100000000000000001";
@@ -88,5 +89,42 @@ describe("report_update confirmation intent", () => {
     expect(
       ConfirmationIntentPayloadSchema.parse({ kind: "dare_publish" }).kind,
     ).toBe("dare_publish");
+  });
+});
+
+describe("subscription_update confirmation intent & overrides", () => {
+  test("parses move and filter updates", () => {
+    const payload = ConfirmationIntentPayloadSchema.parse({
+      kind: "subscription_update",
+      guildId: GUILD,
+      aliases: ["Alpha", "Bravo"],
+      fromChannelId: CHANNEL,
+      toChannelId: "200000000000000002",
+      filters: {
+        version: 1,
+        filters: [{ type: "queue", queues: ["solo", "flex"] }],
+      },
+    });
+    expect(payload.kind).toBe("subscription_update");
+    expect(CreationIntentKindSchema.parse("subscription_update")).toBe(
+      "subscription_update",
+    );
+    expect(ConfirmationIntentKindSchema.parse("subscription_update")).toBe(
+      "subscription_update",
+    );
+  });
+
+  test("validates editable overrides strictly", () => {
+    const parsed = CreationIntentOverridesSchema.parse({
+      title: "Updated title",
+      channelId: CHANNEL,
+      cronExpression: "0 9 * * 1",
+      scheduleTimezone: "America/Los_Angeles",
+      includeAllTrackedPlayers: true,
+    });
+    expect(parsed.title).toBe("Updated title");
+    expect(() =>
+      CreationIntentOverridesSchema.parse({ guildId: GUILD }),
+    ).toThrow();
   });
 });

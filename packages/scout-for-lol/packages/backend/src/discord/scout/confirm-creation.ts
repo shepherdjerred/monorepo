@@ -42,44 +42,41 @@ const PAGE_FOR_ENTITY = {
   subscription: "subscriptions",
   competition: "competitions",
   report_update: "reports",
+  subscription_update: "subscriptions",
 } as const;
+
+function formatUpdatedOutcomeMessage(
+  entity: "report" | "subscription",
+  guildId: DiscordGuildId,
+): string {
+  const subject = entity === "subscription" ? "feeds are" : "report is";
+  const pronoun = entity === "subscription" ? "them" : "it";
+  return `Done — your ${subject} updated. Manage ${pronoun} at ${getGuildPageUrl(guildId, PAGE_FOR_ENTITY[entity])}`;
+}
 
 /** What to tell the clicker, in the words the web card uses. */
 export function creationOutcomeMessage(
   outcome: CreationIntentOutcome | ClaimRefusal,
   guildId: DiscordGuildId,
 ): string {
-  switch (outcome.kind) {
-    case "created": {
-      return `Done — your ${outcome.entity} is created. Manage it at ${getGuildPageUrl(guildId, PAGE_FOR_ENTITY[outcome.entity])}`;
-    }
-    case "updated": {
-      return `Done — your report is updated. Manage it at ${getGuildPageUrl(guildId, PAGE_FOR_ENTITY[outcome.entity])}`;
-    }
-    case "intent_expired": {
-      return "This confirmation expired, so nothing was changed. Ask Scout to prepare it again.";
-    }
-    case "already_consumed": {
-      // Written by this same path; a row that does not parse is a broken
-      // writer, so it fails loudly rather than reading as "already used".
-      return creationOutcomeMessage(
-        CreationStoredOutcomeSchema.parse(outcome.result),
-        guildId,
-      );
-    }
-    case "limit_reached":
-    case "invalid_query":
-    case "invalid_configuration":
-    case "rate_limited":
-    case "missing_permission":
-    case "account_already_subscribed":
-    case "subscription_already_exists":
-    case "riot_id_not_found":
-    case "report_not_found":
-    case "report_system_managed": {
-      return `Nothing was changed: ${outcome.message}`;
-    }
+  if (outcome.kind === "created") {
+    return `Done — your ${outcome.entity} is created. Manage it at ${getGuildPageUrl(guildId, PAGE_FOR_ENTITY[outcome.entity])}`;
   }
+  if (outcome.kind === "updated") {
+    return formatUpdatedOutcomeMessage(outcome.entity, guildId);
+  }
+  if (outcome.kind === "intent_expired") {
+    return "This confirmation expired, so nothing was changed. Ask Scout to prepare it again.";
+  }
+  if (outcome.kind === "already_consumed") {
+    // Written by this same path; a row that does not parse is a broken
+    // writer, so it fails loudly rather than reading as "already used".
+    return creationOutcomeMessage(
+      CreationStoredOutcomeSchema.parse(outcome.result),
+      guildId,
+    );
+  }
+  return `Nothing was changed: ${outcome.message}`;
 }
 
 async function intentGuild(intentId: string): Promise<DiscordGuildId | null> {

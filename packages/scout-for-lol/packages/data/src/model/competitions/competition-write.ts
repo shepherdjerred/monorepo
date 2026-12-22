@@ -52,6 +52,11 @@ export const CompetitionWriteSchema = z.object({
   dates: WebCompetitionDatesSchema,
   criteria: CompetitionCriteriaSchema,
   initialPlayerIds: z.array(PlayerIdSchema).max(100).default([]),
+  /**
+   * When true, enrolls every currently tracked player in the guild inside the
+   * creation transaction (up to `maxParticipants`). Requires `competitions:invite`.
+   */
+  includeAllTrackedPlayers: z.boolean().optional(),
   analysisTimezone: ReportScheduleTimezoneSchema.default(
     DEFAULT_SCHEDULE_TIMEZONE,
   ),

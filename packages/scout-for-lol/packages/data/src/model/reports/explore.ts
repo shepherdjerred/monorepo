@@ -121,19 +121,17 @@ export type ExploreAttachPoint = z.infer<typeof ExploreAttachPointSchema>;
  * `conversationId` starts a new conversation and ignores `attach` entirely.
  */
 export const ExploreTurnRequestSchema = z
-  .object({
+  .strictObject({
     /** Null starts a new conversation; the server mints the id. */
     conversationId: ExploreConversationIdSchema.nullable().default(null),
     question: ExploreQuestionSchema.nullable().default(null),
     attach: ExploreAttachPointSchema.default({ kind: "leaf" }),
     model: ExploreModelSchema.optional(),
-    /**
-     * Images uploaded first through `explore.uploadAttachment`, by id. They
-     * belong to the new question, so answering again carries none.
-     */
+    /** Images uploaded first through `explore.uploadAttachment`, by id. */
     attachmentIds: z.array(z.uuid()).max(EXPLORE_MAX_ATTACHMENTS).optional(),
+    /** Optional caller IANA timezone for turn-1 schedule defaults. */
+    browserTimezone: z.string().trim().min(1).max(100).optional(),
   })
-  .strict()
   .refine(
     (request) =>
       request.question !== null || (request.attachmentIds ?? []).length === 0,

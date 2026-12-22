@@ -47,4 +47,6 @@ export const ExploreDurablePayloadSchema = z.strictObject({
     .strictObject({ context: CoachGameContextSchema })
     .nullable()
     .default(null),
+  /** Optional browser IANA timezone from the web client; old/non-web rows have none. */
+  browserTimezone: z.string().min(1).max(100).nullable().default(null),
 });

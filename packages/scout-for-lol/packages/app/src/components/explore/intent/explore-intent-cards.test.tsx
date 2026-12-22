@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vitest";
 import {
+  DiscordChannelIdSchema,
   DiscordGuildIdSchema,
   ExploreMessageSchema,
   type CreationIntentKind,
@@ -205,7 +206,95 @@ describe("CreationConfirmationView", () => {
 
   test("labels the ask per kind", () => {
     expect(pendingView("subscription")).toContain("Track this player");
+    expect(pendingView("subscription_update")).toContain("Update player feeds");
     expect(pendingView("competition")).toContain("Start this competition");
+  });
+
+  test("renders inline editable controls on pending cards and hides them once settled", () => {
+    const channelA = DiscordChannelIdSchema.parse("200000000000000001");
+    const channelB = DiscordChannelIdSchema.parse("200000000000000002");
+    const pendingComp = renderToStaticMarkup(
+      <MemoryRouter>
+        <CreationConfirmationView
+          intent={creationIntent("competition")}
+          outcome={null}
+          expiresInMs={9 * 60 * 1000}
+          expired={false}
+          confirming={false}
+          errorMessage={null}
+          editable={{
+            title: "Weekly Ladder",
+            channelId: channelA,
+            includeAllTrackedPlayers: true,
+          }}
+          channels={[
+            { id: channelA, name: "general" },
+            { id: channelB, name: "league-bot" },
+          ]}
+          onEdit={() => null}
+          onConfirm={() => null}
+        />
+      </MemoryRouter>,
+    );
+    expect(pendingComp).toContain('aria-label="Adjust before confirming"');
+    expect(pendingComp).toContain("Weekly Ladder");
+    expect(pendingComp).toContain("#general");
+    expect(pendingComp).toContain("#league-bot");
+    expect(pendingComp).toContain("Include all tracked players in this server");
+
+    const settledComp = renderToStaticMarkup(
+      <MemoryRouter>
+        <CreationConfirmationView
+          intent={creationIntent("competition")}
+          outcome={{
+            status: "confirmed",
+            message: "Competition created.",
+            created: {
+              entity: "competition",
+              entityId: 9,
+              guildId: GUILD_ID,
+            },
+          }}
+          expiresInMs={0}
+          expired
+          confirming={false}
+          errorMessage={null}
+          editable={{
+            title: "Weekly Ladder",
+            channelId: channelA,
+            includeAllTrackedPlayers: true,
+          }}
+          channels={[{ id: channelA, name: "general" }]}
+          onEdit={() => null}
+          onConfirm={() => null}
+        />
+      </MemoryRouter>,
+    );
+    expect(settledComp).not.toContain('aria-label="Adjust before confirming"');
+
+    const pendingReport = renderToStaticMarkup(
+      <MemoryRouter>
+        <CreationConfirmationView
+          intent={creationIntent("report")}
+          outcome={null}
+          expiresInMs={9 * 60 * 1000}
+          expired={false}
+          confirming={false}
+          errorMessage={null}
+          editable={{
+            title: "Weekly Server Recap",
+            channelId: channelA,
+            cronExpression: "0 9 * * 1",
+            scheduleTimezone: "America/Los_Angeles",
+          }}
+          channels={[{ id: channelA, name: "general" }]}
+          onEdit={() => null}
+          onConfirm={() => null}
+        />
+      </MemoryRouter>,
+    );
+    expect(pendingReport).toContain("Weekly · Mondays at 9:00 AM");
+    expect(pendingReport).not.toContain("Schedule (cron)");
   });
 
   test("disables the button while the confirmation is in flight", () => {

@@ -44,7 +44,7 @@ export const CreationStoredOutcomeSchema = z.union([
   }),
   z.strictObject({
     kind: z.literal("updated"),
-    entity: z.literal("report"),
+    entity: z.enum(["report", "subscription"]),
     entityId: z.number().int(),
     guildId: DiscordGuildIdSchema,
   }),
