@@ -25,6 +25,81 @@ const generated = path.join(root, "generated");
 
 const DEFAULT_REGISTRY = "registry.opentofu.org";
 
+export function resolvePinnedTofuExecutable(
+  options: {
+    readonly cwd?: string | undefined;
+    readonly runMiseWhich?: ((cwd: string) => string | null) | undefined;
+    readonly whichTofu?: (() => string | null) | undefined;
+  } = {},
+): string {
+  const cwd = options.cwd ?? root;
+  const fromMise =
+    options.runMiseWhich === undefined
+      ? (() => {
+          try {
+            const res = Bun.spawnSync(["mise", "which", "tofu"], {
+              cwd,
+              stdout: "pipe",
+              stderr: "ignore",
+              windowsHide: true,
+            });
+            const resolved = res.stdout.toString().trim();
+            return res.exitCode === 0 && resolved.length > 0 ? resolved : null;
+          } catch {
+            return null;
+          }
+        })()
+      : options.runMiseWhich(cwd);
+  if (fromMise !== null && fromMise.length > 0) {
+    return fromMise;
+  }
+  const fromPath =
+    options.whichTofu === undefined ? Bun.which("tofu") : options.whichTofu();
+  return fromPath !== null && fromPath.length > 0 ? fromPath : "tofu";
+}
+
+/**
+ * Prepends the resolved OpenTofu directory to the active PATH key (preserving
+ * Windows `Path` casing so duplicate `PATH`/`Path` entries never shadow it)
+ * and points `TERRAFORM_BINARY_NAME` at the concrete binary so `cdktn get`
+ * running inside a temp directory outside the repository never falls back to
+ * an unconfigured `mise` shim.
+ */
+export function buildCdktnGetEnvironment(
+  baseEnv: Readonly<Record<string, string | undefined>>,
+  tofuExecutable: string,
+  platform: NodeJS.Platform = process.platform,
+): Record<string, string> {
+  const entries = new Map<string, string>();
+  for (const [name, value] of Object.entries(baseEnv)) {
+    if (value !== undefined) {
+      entries.set(name, value);
+    }
+  }
+  const pathModule = platform === "win32" ? path.win32 : path.posix;
+  const pathDelimiter = platform === "win32" ? ";" : ":";
+  if (pathModule.isAbsolute(tofuExecutable)) {
+    const tofuDir = pathModule.dirname(tofuExecutable);
+    const existingPathKeys = [...entries.keys()].filter(
+      (key) => key.toLowerCase() === "path",
+    );
+    const primaryKey = existingPathKeys[0] ?? "PATH";
+    const existingValue = entries.get(primaryKey) ?? "";
+    const updatedPath =
+      existingValue.length > 0
+        ? `${tofuDir}${pathDelimiter}${existingValue}`
+        : tofuDir;
+    for (const key of existingPathKeys) {
+      entries.delete(key);
+    }
+    entries.set(primaryKey, updatedPath);
+  }
+  entries.set("TERRAFORM_BINARY_NAME", tofuExecutable);
+  entries.set("CHECKPOINT_DISABLE", "1");
+  entries.set("CI", "1");
+  return Object.fromEntries(entries);
+}
+
 /**
  * One `terraformProviders` entry of the `cdktf.json` handed to `cdktn get`.
  * The source becomes the stack's `required_providers` source verbatim, so a
@@ -52,16 +127,8 @@ async function generate(): Promise<void> {
   const pins = allPins.filter((pin) => pin.bindings === true);
   if (pins.length === 0) throw new Error("no provider has bindings enabled");
   const workdir = await mkdtemp(path.join(tmpdir(), "cdktn-get-"));
-  const env: Record<string, string> = {
-    ...Object.fromEntries(
-      Object.entries(Bun.env).flatMap(([name, value]) =>
-        value === undefined ? [] : [[name, value]],
-      ),
-    ),
-    TERRAFORM_BINARY_NAME: "tofu",
-    CHECKPOINT_DISABLE: "1",
-    CI: "1",
-  };
+  const tofuExecutable = resolvePinnedTofuExecutable({ cwd: root });
+  const env = buildCdktnGetEnvironment(Bun.env, tofuExecutable);
   let localProviderRoot: string | undefined;
   try {
     if (pins.some((pin) => pin.local === true)) {

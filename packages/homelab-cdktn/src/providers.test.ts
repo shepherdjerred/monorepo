@@ -24,9 +24,13 @@ async function lockOf(stack: string): Promise<string> {
 describe("provider pins", () => {
   test("every provider any stack has locked is pinned", async () => {
     const pins = await loadProviderPins();
-    const locks = await Array.fromAsync(
-      new Bun.Glob("*/.terraform.lock.hcl").scan({ cwd: TOFU_ROOT, dot: true }),
+    const rawLocks = await Array.fromAsync(
+      new Bun.Glob("*/.terraform.lock.hcl").scan({
+        cwd: TOFU_ROOT,
+        dot: true,
+      }),
     );
+    const locks = rawLocks.map((entry) => entry.replaceAll("\\", "/"));
     // Stacks backed by a repository-owned local provider hold only the local
     // platform's hash in their lock file, so they do not commit one.
     for (const stack of SYNTHESIZED_STACKS) {
