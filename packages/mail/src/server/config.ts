@@ -49,6 +49,7 @@ const MailEnvSchema = z.object({
   PORT: OptionalPortSchema,
   MAIL_API_PORT: OptionalPortSchema,
   MAIL_SMTP_PORT: OptionalPortSchema,
+  DATABASE_URL: OptionalNonEmptyStringSchema,
   MAIL_DATABASE_PATH: OptionalNonEmptyStringSchema,
   MAIL_CLIENTS_JSON: z.string().optional(),
   FASTMAIL_SMTP_HOST: OptionalNonEmptyStringSchema,
@@ -99,6 +100,7 @@ export type MailServerConfig = {
   readonly port: number;
   readonly apiPort: number | undefined;
   readonly smtpPort: number | undefined;
+  readonly databaseUrl: string | undefined;
   readonly databasePath: string;
   readonly clients: MailClientsMap;
   readonly fastmailHost: string;
@@ -150,6 +152,7 @@ export function loadMailConfig(env: EnvMap = Bun.env): MailServerConfig {
     port: parsed.PORT ?? 7370,
     apiPort: parsed.MAIL_API_PORT,
     smtpPort: parsed.MAIL_SMTP_PORT,
+    databaseUrl: parsed.DATABASE_URL,
     databasePath: parsed.MAIL_DATABASE_PATH ?? ":memory:",
     clients,
     fastmailHost: parsed.FASTMAIL_SMTP_HOST ?? "smtp.fastmail.com",

@@ -86,7 +86,7 @@ it.each([
   },
 );
 
-it.each(["tracker", "media", "experiments"])(
+it.each(["tracker", "media", "experiments", "mail"])(
   "includes %s's operator-managed database in backups",
   (namespace) => {
     expect(

@@ -17,6 +17,7 @@ import {
 } from "./config.ts";
 import { createApiServer } from "./http-api.ts";
 import { createMailMetrics, type MailMetrics } from "./metrics.ts";
+import { PostgresMailStore } from "./postgres/store.ts";
 import {
   RelayWorker,
   type RawMailDeliveryInput,
@@ -24,6 +25,7 @@ import {
 } from "./relay.ts";
 import { startSmtpServer, type RunningSmtpServer } from "./smtp-server.ts";
 import { MailStore } from "./store.ts";
+import type { MailRepository } from "./store-types.ts";
 import { TlsCertificateLoader } from "./tls-loader.ts";
 
 const DEFAULT_CLIENT_ROOT = path.resolve(import.meta.dir, "../../dist/client");
@@ -31,6 +33,7 @@ const DEFAULT_CLIENT_ROOT = path.resolve(import.meta.dir, "../../dist/client");
 export type StartMailServerOptions = {
   readonly env?: EnvMap;
   readonly clientRoot?: string;
+  readonly store?: MailRepository;
   readonly flagProvider?: InitFeatureFlagsOptions["provider"];
   readonly sendRawMail?: (
     input: RawMailDeliveryInput,
@@ -42,7 +45,7 @@ export type RunningMailServer = {
   readonly hostname: string | undefined;
   readonly apiPort: number | undefined;
   readonly smtpPort: number | undefined;
-  readonly store: MailStore;
+  readonly store: MailRepository;
   readonly relay: RelayWorker;
   readonly metrics: MailMetrics;
   readonly stop: (closeActiveConnections?: boolean) => Promise<void>;
@@ -90,7 +93,7 @@ async function readTlsExpiry(
 
 function createRelayWorker(
   config: MailServerConfig,
-  store: MailStore,
+  store: MailRepository,
   flags: MailFeatureFlagRuntime,
   deps: {
     readonly metrics: MailMetrics;
@@ -134,7 +137,7 @@ function startListener(server: ConsoleServer, label: string): StartedListener {
 
 function startOptionalApiServer(
   config: MailServerConfig,
-  store: MailStore,
+  store: MailRepository,
   flags: MailFeatureFlagRuntime,
   deps: { readonly relay: RelayWorker; readonly metrics: MailMetrics },
 ): StartedListener | undefined {
@@ -165,6 +168,25 @@ function startOptionalApiServer(
   return started;
 }
 
+async function openConfiguredStore(
+  config: MailServerConfig,
+  injected: MailRepository | undefined,
+  retentionDays: number,
+): Promise<MailRepository> {
+  if (injected !== undefined) {
+    return injected;
+  }
+  if (config.databaseUrl !== undefined) {
+    return await PostgresMailStore.connect(config.databaseUrl, {
+      retentionDays,
+    });
+  }
+  if (config.databasePath !== ":memory:") {
+    await mkdir(path.dirname(config.databasePath), { recursive: true });
+  }
+  return MailStore.open(config.databasePath, { retentionDays });
+}
+
 export async function startMailServer(
   options: StartMailServerOptions = {},
 ): Promise<RunningMailServer> {
@@ -180,14 +202,13 @@ export async function startMailServer(
       : { provider: options.flagProvider }),
   });
 
-  if (config.databasePath !== ":memory:") {
-    await mkdir(path.dirname(config.databasePath), { recursive: true });
-  }
-
   const initialSettings = await flags.getSettings();
-  const store = MailStore.open(config.databasePath, {
-    retentionDays: initialSettings.retentionDays,
-  });
+  const ownsStore = options.store === undefined;
+  const store = await openConfiguredStore(
+    config,
+    options.store,
+    initialSettings.retentionDays,
+  );
 
   const tlsLoader = createOptionalTlsLoader(config);
   const relay = createRelayWorker(config, store, flags, {
@@ -272,7 +293,9 @@ export async function startMailServer(
         await Promise.all(httpServers.map(async (srv) => srv.stop()));
         await relay.stop();
         await flags.shutdown();
-        store.close();
+        if (ownsStore) {
+          await store.close();
+        }
       },
     };
   } catch (error) {
@@ -280,7 +303,9 @@ export async function startMailServer(
     await Promise.all(httpServers.map(async (srv) => srv.stop()));
     await relay.stop();
     await flags.shutdown();
-    store.close();
+    if (ownsStore) {
+      await store.close();
+    }
     throw error;
   }
 }

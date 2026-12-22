@@ -3,7 +3,7 @@ import type {
   AdminRetryResponse,
 } from "@shepherdjerred/mail/shared/contract.ts";
 import type { MailSettings } from "./config.ts";
-import type { MailStore } from "./store.ts";
+import type { MailRepository } from "./store-types.ts";
 import type { ListMessagesFilter } from "./store-queries.ts";
 
 export type TlsExpirySnapshot = {
@@ -13,7 +13,7 @@ export type TlsExpirySnapshot = {
 
 /** What the admin REST routes and the admin tRPC procedures both read. */
 export type AdminDependencies = {
-  readonly store: MailStore;
+  readonly store: MailRepository;
   readonly upstreamHost: string;
   readonly upstreamPort: number;
   readonly smtpListenerPort: number | null;
@@ -37,7 +37,7 @@ export async function readAdminOverview(
       ? Promise.resolve(null)
       : deps.getSmtpTlsCertExpiry(),
   ]);
-  return deps.store.getOverview(
+  return await deps.store.getOverview(
     {
       enabled,
       upstreamHost: deps.upstreamHost,
@@ -73,11 +73,11 @@ export type RetryOutcome =
   | { readonly kind: "conflict"; readonly error: string };
 
 /** Re-queues a failed or retrying message and wakes the relay. */
-export function retryAdminMessage(
+export async function retryAdminMessage(
   deps: AdminDependencies,
   id: string,
-): RetryOutcome {
-  const retried = deps.store.retryMessage(
+): Promise<RetryOutcome> {
+  const retried = await deps.store.retryMessage(
     id,
     (deps.now ?? (() => new Date()))().toISOString(),
   );

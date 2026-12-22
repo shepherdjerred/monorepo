@@ -1,0 +1,100 @@
+// Mail's PostgreSQL schema. Mirrors the SQLite outbox and delivery-attempt
+// schema column for column so the one-shot cutover import copies every row and
+// every raw MIME byte unchanged.
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  runtime      = "bun"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MessageProtocol {
+  http
+  smtp
+
+  @@map("message_protocol")
+}
+
+enum MessageStatus {
+  queued
+  sending
+  retrying
+  sent
+  failed
+
+  @@map("message_status")
+}
+
+enum AttemptOutcome {
+  sent
+  transient_error
+  permanent_error
+
+  @@map("attempt_outcome")
+}
+
+/// Key/value state; holds the one-shot SQLite storage cutover marker.
+model Meta {
+  key   String @id
+  value String
+
+  @@map("meta")
+}
+
+model Message {
+  id               String            @id
+  clientId         String            @map("client_id")
+  protocol         MessageProtocol
+  idempotencyKey   String?           @map("idempotency_key")
+  rfcMessageId     String            @map("rfc_message_id")
+  mailFrom         String            @map("mail_from")
+  rcptToJson       String            @map("rcpt_to_json")
+  fromHeader       String            @map("from_header")
+  toHeader         String            @map("to_header")
+  subject          String
+  tag              String?
+  plainBody        String?           @map("plain_body")
+  htmlBody         String?           @map("html_body")
+  headersJson      String            @map("headers_json")
+  rawMime          Bytes             @map("raw_mime")
+  sizeBytes        Int               @map("size_bytes")
+  status           MessageStatus
+  attemptCount     Int               @default(0) @map("attempt_count")
+  nextAttemptAt    String            @map("next_attempt_at")
+  claimedAt        String?           @map("claimed_at")
+  createdAt        String            @map("created_at")
+  updatedAt        String            @map("updated_at")
+  sentAt           String?           @map("sent_at")
+  failedAt         String?           @map("failed_at")
+  lastSmtpCode     Int?              @map("last_smtp_code")
+  lastSmtpResponse String?           @map("last_smtp_response")
+  lastError        String?           @map("last_error")
+  attempts         DeliveryAttempt[]
+
+  @@unique([clientId, idempotencyKey], map: "idx_messages_client_idempotency")
+  @@index([status, nextAttemptAt], map: "idx_messages_status_next_attempt")
+  @@index([clientId, createdAt(sort: Desc)], map: "idx_messages_client_created")
+  @@index([createdAt(sort: Desc)], map: "idx_messages_created")
+  @@map("messages")
+}
+
+model DeliveryAttempt {
+  id            Int            @id @default(autoincrement())
+  messageId     String         @map("message_id")
+  message       Message        @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  attemptNumber Int            @map("attempt_number")
+  startedAt     String         @map("started_at")
+  finishedAt    String         @map("finished_at")
+  durationMs    Int            @map("duration_ms")
+  outcome       AttemptOutcome
+  smtpCode      Int?           @map("smtp_code")
+  smtpResponse  String?        @map("smtp_response")
+  error         String?
+
+  @@index([messageId, attemptNumber], map: "idx_delivery_attempts_message_attempt")
+  @@map("delivery_attempts")
+}

@@ -3,7 +3,7 @@ import { reportConsoleError } from "@shepherdjerred/console-server";
 import { z } from "zod";
 import type { AttemptOutcome } from "@shepherdjerred/mail/shared/contract.ts";
 import type { MailMetrics } from "./metrics.ts";
-import type { ClaimedMessage, MailStore } from "./store.ts";
+import type { ClaimedMessage, MailRepository } from "./store-types.ts";
 
 const MAX_ATTEMPTS = 12;
 const BASE_BACKOFF_SECONDS = 15;
@@ -31,7 +31,7 @@ export type RawMailDeliveryResult = {
 };
 
 export type RelayWorkerOptions = {
-  readonly store: MailStore;
+  readonly store: MailRepository;
   readonly fastmailHost: string;
   readonly fastmailPort: number;
   readonly fastmailUsername?: string;
@@ -113,7 +113,7 @@ function classifyRelayError(
 }
 
 export class RelayWorker {
-  readonly #store: MailStore;
+  readonly #store: MailRepository;
   readonly #isRelayEnabled: () => Promise<boolean>;
   readonly #metrics: MailMetrics | undefined;
   readonly #now: () => Date;
@@ -271,17 +271,17 @@ export class RelayWorker {
     return { smtpCode, smtpResponse };
   }
 
-  #recordMissingCredentials(
+  async #recordMissingCredentials(
     claimed: ClaimedMessage,
     startedDate: Date,
     startedNs: number,
-  ): void {
+  ): Promise<void> {
     const finishedDate = this.#now();
     const durationMs = Math.max(
       0,
       Math.round((Bun.nanoseconds() - startedNs) / 1_000_000),
     );
-    this.#store.recordAttempt({
+    await this.#store.recordAttempt({
       messageId: claimed.id,
       startedAt: startedDate.toISOString(),
       finishedAt: finishedDate.toISOString(),
@@ -305,7 +305,7 @@ export class RelayWorker {
     const startedDate = this.#now();
     const startedNs = Bun.nanoseconds();
     if (this.#missingCredentials) {
-      this.#recordMissingCredentials(claimed, startedDate, startedNs);
+      await this.#recordMissingCredentials(claimed, startedDate, startedNs);
       return;
     }
 
@@ -317,7 +317,7 @@ export class RelayWorker {
         (Bun.nanoseconds() - startedNs) / 1_000_000_000,
       );
 
-      this.#store.recordAttempt({
+      await this.#store.recordAttempt({
         messageId: claimed.id,
         startedAt: startedDate.toISOString(),
         finishedAt: finishedDate.toISOString(),
@@ -355,7 +355,7 @@ export class RelayWorker {
         finishedDate.getTime() + classified.backoffSeconds * 1000,
       ).toISOString();
 
-      this.#store.recordAttempt({
+      await this.#store.recordAttempt({
         messageId: claimed.id,
         startedAt: startedDate.toISOString(),
         finishedAt: finishedDate.toISOString(),
@@ -398,13 +398,13 @@ export class RelayWorker {
         continue;
       }
 
-      const claimed = this.#store.claimNextDue(this.#now().toISOString());
+      const claimed = await this.#store.claimNextDue(this.#now().toISOString());
       if (claimed !== null) {
         await this.#deliverClaimed(claimed);
         continue;
       }
 
-      const nextDueIso = this.#store.nextDueTimestamp();
+      const nextDueIso = await this.#store.nextDueTimestamp();
       const delayMs =
         nextDueIso === null
           ? null

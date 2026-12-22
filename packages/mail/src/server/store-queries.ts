@@ -86,6 +86,52 @@ export function queryStatusCounts(db: Database): Record<MessageStatus, number> {
   return counts;
 }
 
+export function assembleMailOverview(input: {
+  readonly byStatus: Record<MessageStatus, number>;
+  readonly sent24h: number;
+  readonly failed24h: number;
+  readonly clientRows: readonly AdminClientStats[];
+  readonly configuredClientIds: readonly string[];
+  readonly relay: RelayOverviewMetadata;
+}): AdminOverviewResponse {
+  const clientStatsMap = new Map<string, AdminClientStats>();
+  for (const configuredId of input.configuredClientIds) {
+    clientStatsMap.set(configuredId, {
+      clientId: configuredId,
+      sent24h: 0,
+      failed24h: 0,
+      activeCount: 0,
+      totalCount: 0,
+    });
+  }
+  for (const row of input.clientRows) {
+    clientStatsMap.set(row.clientId, row);
+  }
+  const clients = [...clientStatsMap.values()].sort((a, b) =>
+    b.totalCount === a.totalCount
+      ? a.clientId.localeCompare(b.clientId)
+      : b.totalCount - a.totalCount,
+  );
+  const { byStatus } = input;
+  const active = byStatus.queued + byStatus.sending + byStatus.retrying;
+  const all = active + byStatus.sent + byStatus.failed;
+  return {
+    counts: {
+      all,
+      queued: byStatus.queued,
+      sending: byStatus.sending,
+      retrying: byStatus.retrying,
+      active,
+      sent: byStatus.sent,
+      failed: byStatus.failed,
+      sent24h: input.sent24h,
+      failed24h: input.failed24h,
+    },
+    relay: input.relay,
+    clients,
+  };
+}
+
 export function queryMailOverview(
   db: Database,
   relay: RelayOverviewMetadata,
@@ -128,50 +174,20 @@ export function queryMailOverview(
     )
     .all(since24hIso, since24hIso);
 
-  const clientStatsMap = new Map<string, AdminClientStats>();
-  for (const configuredId of configuredClientIds) {
-    clientStatsMap.set(configuredId, {
-      clientId: configuredId,
-      sent24h: 0,
-      failed24h: 0,
-      activeCount: 0,
-      totalCount: 0,
-    });
-  }
-  for (const row of clientRows) {
-    clientStatsMap.set(row.client_id, {
+  return assembleMailOverview({
+    byStatus,
+    sent24h: recentTotals?.sent24h ?? 0,
+    failed24h: recentTotals?.failed24h ?? 0,
+    clientRows: clientRows.map((row) => ({
       clientId: row.client_id,
       sent24h: row.sent24h,
       failed24h: row.failed24h,
       activeCount: row.active_count,
       totalCount: row.total_count,
-    });
-  }
-
-  const clients = [...clientStatsMap.values()].sort((a, b) =>
-    b.totalCount === a.totalCount
-      ? a.clientId.localeCompare(b.clientId)
-      : b.totalCount - a.totalCount,
-  );
-
-  const active = byStatus.queued + byStatus.sending + byStatus.retrying;
-  const all = active + byStatus.sent + byStatus.failed;
-
-  return {
-    counts: {
-      all,
-      queued: byStatus.queued,
-      sending: byStatus.sending,
-      retrying: byStatus.retrying,
-      active,
-      sent: byStatus.sent,
-      failed: byStatus.failed,
-      sent24h: recentTotals?.sent24h ?? 0,
-      failed24h: recentTotals?.failed24h ?? 0,
-    },
+    })),
+    configuredClientIds,
     relay,
-    clients,
-  };
+  });
 }
 
 export function queryMessageList(
