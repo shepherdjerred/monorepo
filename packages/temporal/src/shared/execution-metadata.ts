@@ -178,6 +178,7 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   leavingHome: "home",
   reconcileLock: "home",
   reconcileClimate: "home",
+  reconcileChristmasTree: "home",
   applyClimateSchedule: "home",
   reconcileRoborock: "home",
   petCareAlerts: "home",

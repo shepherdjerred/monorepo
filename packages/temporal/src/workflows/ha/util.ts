@@ -136,6 +136,10 @@ export async function getEntityStateUnchecked(
   return readActivities.getEntityState(entityId);
 }
 
+export async function isChristmasTreeEnabled(): Promise<boolean> {
+  return readActivities.isChristmasTreeEnabled();
+}
+
 export async function callService<
   D extends Domain<HaSchema>,
   V extends Service<HaSchema, D>,

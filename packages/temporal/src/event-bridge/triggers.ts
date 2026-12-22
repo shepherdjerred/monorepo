@@ -26,10 +26,15 @@ import {
   PET_CARE_SENSOR_POLICIES,
   type PetCareSensorUpdate,
 } from "#shared/infra/pet-care.ts";
+import { ROBOROCK_VACUUM_ENTITIES } from "#shared/infra/roborock.ts";
+import { CHRISTMAS_TREE_LIGHT } from "#shared/infra/christmas-tree.ts";
 import {
-  firstUnavailableRoborock,
-  ROBOROCK_VACUUM_ENTITIES,
-} from "#shared/infra/roborock.ts";
+  bumpLockReconciler,
+  signalChristmasTreeReconciler,
+  signalClimateReconciler,
+  signalRoborockReconciler,
+  signalSingletonWorkflow,
+} from "./ha-signals.ts";
 
 const IOS_ACTION_ID_GOOD_NIGHT = "A91A15AA-479E-416C-8F51-BD983A999266";
 
@@ -78,15 +83,6 @@ const MOTION_LIGHT_ROOMS_BY_ENTITY = new Map<
   ],
 ]);
 
-// Singleton id for the debounced front-door lock reconciler. Every presence
-// transition signals this one workflow (starting it if needed) rather than
-// spawning per-edge lock/unlock workflows, so a flapping sensor can never make
-// the bolt cycle. See workflows/ha/reconcile-lock.ts.
-const RECONCILE_LOCK_WORKFLOW_ID = "reconcile-lock";
-const RECONCILE_CLIMATE_WORKFLOW_ID = "reconcile-climate";
-const PRESENCE_CHANGED_SIGNAL = "presenceChanged";
-const RECONCILE_ROBOROCK_WORKFLOW_ID = "reconcile-roborock";
-const ROBOROCK_UNAVAILABLE_SIGNAL = "roborockUnavailable";
 const PET_CARE_WORKFLOW_ID = "pet-care-alerts";
 const PET_CARE_SENSOR_CHANGED_SIGNAL = "petCareSensorChanged";
 
@@ -94,39 +90,6 @@ function timestampMs(value: string | undefined): number {
   if (value === undefined) return Date.now();
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : Date.now();
-}
-
-async function signalSingletonWorkflow(
-  client: Client,
-  workflowType: string,
-  options: {
-    workflowId: string;
-    signal: string;
-    signalArgs: unknown[];
-    workflowExecutionTimeout?: Duration;
-  },
-  failureTarget: string,
-): Promise<void> {
-  try {
-    await client.workflow.signalWithStart(workflowType, {
-      taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowId: options.workflowId,
-      workflowIdReusePolicy: WorkflowIdReusePolicy.ALLOW_DUPLICATE,
-      ...(options.workflowExecutionTimeout !== undefined && {
-        workflowExecutionTimeout: options.workflowExecutionTimeout,
-      }),
-      signal: options.signal,
-      signalArgs: options.signalArgs,
-    });
-  } catch (error: unknown) {
-    // Fail fast: surface the failure instead of silently proceeding with HA
-    // state un-reconciled. The HA event client wraps handlers in
-    // `Promise.resolve(handler()).catch(emitError)`, so this propagates as a
-    // logged subscription error rather than crashing the worker.
-    const detail = error instanceof Error ? error.message : String(error);
-    console.error(`Failed to signal ${failureTarget}: ${detail}`);
-    throw error;
-  }
 }
 
 async function signalPetCareState(
@@ -189,60 +152,6 @@ export async function syncPetCareStates(
       petCareUpdateFromState(entityId, statesById.get(entityId)),
     );
   }
-}
-
-async function signalRoborockReconciler(client: Client): Promise<void> {
-  await signalSingletonWorkflow(
-    client,
-    "reconcileRoborock",
-    {
-      workflowId: RECONCILE_ROBOROCK_WORKFLOW_ID,
-      workflowExecutionTimeout: "60 minutes",
-      signal: ROBOROCK_UNAVAILABLE_SIGNAL,
-      signalArgs: [],
-    },
-    "reconcileRoborock",
-  );
-}
-
-/** Reconcile current Roborock availability after startup or WebSocket reconnect. */
-export async function syncRoborockStates(
-  client: Client,
-  rest: HomeAssistantRestClient,
-): Promise<void> {
-  const states = await rest.getStates();
-  if (firstUnavailableRoborock(states) !== undefined) {
-    await signalRoborockReconciler(client);
-  }
-}
-
-async function bumpLockReconciler(client: Client): Promise<void> {
-  await signalSingletonWorkflow(
-    client,
-    "reconcileLock",
-    {
-      workflowId: RECONCILE_LOCK_WORKFLOW_ID,
-      workflowExecutionTimeout: "30 minutes",
-      signal: PRESENCE_CHANGED_SIGNAL,
-      signalArgs: [],
-    },
-    "reconcileLock",
-  );
-}
-
-/** Re-apply occupied climate after a presence edge, startup, or reconnect. */
-export async function signalClimateReconciler(client: Client): Promise<void> {
-  await signalSingletonWorkflow(
-    client,
-    "reconcileClimate",
-    {
-      workflowId: RECONCILE_CLIMATE_WORKFLOW_ID,
-      workflowExecutionTimeout: "10 minutes",
-      signal: PRESENCE_CHANGED_SIGNAL,
-      signalArgs: [],
-    },
-    "reconcileClimate",
-  );
 }
 
 function dayKey(): string {
@@ -338,6 +247,7 @@ async function handlePersonTransition(
   // reconciler; it decides lock/unlock from settled, live state.
   await bumpLockReconciler(client);
   await signalClimateReconciler(client);
+  await signalChristmasTreeReconciler(client, "presence");
 
   if (oldState === "not_home" && newState === "home") {
     // Fire on every arrival so the door is always unlocked and lights come
@@ -377,6 +287,41 @@ async function handlePersonTransition(
   }
 }
 
+async function handleTransitionedEntity(
+  client: Client,
+  rest: HomeAssistantRestClient,
+  transition: { entityId: string; oldState: string; newState: string },
+): Promise<void> {
+  const { entityId, oldState, newState } = transition;
+  const motionLight = MOTION_LIGHT_ROOMS_BY_ENTITY.get(entityId);
+  if (motionLight !== undefined) {
+    if (oldState === "off" && newState === "on") {
+      await startWorkflow(
+        client,
+        "motionLight",
+        `motion-light-${motionLight.lightEntityId}`,
+        {
+          args: [motionLight.room],
+          workflowIdConflictPolicy: WorkflowIdConflictPolicy.TERMINATE_EXISTING,
+          workflowExecutionTimeout: "24 hours",
+        },
+      );
+    }
+    return;
+  }
+
+  if (entityId === CHRISTMAS_TREE_LIGHT) {
+    if (oldState === "on" && newState === "off") {
+      await signalChristmasTreeReconciler(client, "light_off");
+    }
+    return;
+  }
+
+  if (PERSON_ENTITY_SET.has(entityId)) {
+    await handlePersonTransition(client, rest, transition);
+  }
+}
+
 export function handleStateChanged(
   client: Client,
   rest: HomeAssistantRestClient,
@@ -410,30 +355,10 @@ export function handleStateChanged(
       return;
     }
 
-    const motionLight = MOTION_LIGHT_ROOMS_BY_ENTITY.get(entityId);
-    if (motionLight !== undefined) {
-      if (oldState === "off" && newState === "on") {
-        await startWorkflow(
-          client,
-          "motionLight",
-          `motion-light-${motionLight.lightEntityId}`,
-          {
-            args: [motionLight.room],
-            workflowIdConflictPolicy:
-              WorkflowIdConflictPolicy.TERMINATE_EXISTING,
-            workflowExecutionTimeout: "24 hours",
-          },
-        );
-      }
-      return;
-    }
-
-    if (PERSON_ENTITY_SET.has(entityId)) {
-      await handlePersonTransition(client, rest, {
-        entityId,
-        oldState,
-        newState,
-      });
-    }
+    await handleTransitionedEntity(client, rest, {
+      entityId,
+      oldState,
+      newState,
+    });
   };
 }

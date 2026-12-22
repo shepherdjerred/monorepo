@@ -27,12 +27,13 @@ state cancels a pending hold and preserves an active incident.
 
 ## Presence routines
 
-| Routine             | Trigger             | Settle       | Presence guard                                | Actions                                                                      |
-| ------------------- | ------------------- | ------------ | --------------------------------------------- | ---------------------------------------------------------------------------- |
-| `welcome-home`      | any arrival         | 90 s         | first arrival to empty house for the greeting | greeting, dock running vacuums, living-room scene, entry lights after sunset |
-| `leaving-home`      | last departure      | 90 s         | house must be empty                           | notification, all lights off with per-light verification, vacuum run         |
-| `reconcile-lock`    | every presence edge | rolling 90 s | reads live occupancy                          | deadbolt, only when current ≠ desired                                        |
-| `reconcile-climate` | every presence edge | rolling 90 s | reads live occupancy                          | bedroom and living-room heat for the current clock                           |
+| Routine                    | Trigger                                 | Settle             | Presence guard                                | Actions                                                                           |
+| -------------------------- | --------------------------------------- | ------------------ | --------------------------------------------- | --------------------------------------------------------------------------------- |
+| `welcome-home`             | any arrival                             | 90 s               | first arrival to empty house for the greeting | greeting, dock running vacuums, living-room scene, entry lights after sunset      |
+| `leaving-home`             | last departure                          | 90 s               | house must be empty                           | notification, all lights off with per-light verification, vacuum run              |
+| `reconcile-lock`           | every presence edge                     | rolling 90 s       | reads live occupancy                          | deadbolt, only when current ≠ desired                                             |
+| `reconcile-climate`        | every presence edge                     | rolling 90 s       | reads live occupancy                          | bedroom and living-room heat for the current clock                                |
+| `reconcile-christmas-tree` | presence edge or tree light `on -> off` | 90 s / 2 s (`off`) | reads live occupancy + feature flag           | keeps `light.festavia_string_lights_1` on 24/7 with shuffled Hue scenes when home |
 
 "Away" depends on the routine. Source:
 [`presence.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/shared/infra/presence.ts).
@@ -45,10 +46,16 @@ state cancels a pending hold and preserves an active incident.
 
 The household resident is `person.jerred`. Presence routines do not read any other person.
 
-`reconcile-lock` and `reconcile-climate` are singletons. Every resident presence
-transition does a `signalWithStart` on each fixed workflow ID, and each signal
-restarts that workflow's quiet window. Neither `welcome-home` nor
-`leaving-home` touches the lock or the heat.
+`reconcile-lock`, `reconcile-climate`, and `reconcile-christmas-tree` are
+singletons. Every resident presence transition does a `signalWithStart` on each
+fixed workflow ID, and each signal restarts that workflow's quiet window.
+Neither `welcome-home` nor `leaving-home` touches the lock or the heat.
+`reconcile-christmas-tree` is gated by the `home-christmas-tree-enabled` flag
+and shuffles across dynamic Hue scenes (`hue.activate_scene` with
+`dynamic: true` on `scene.christmas_tree_jolly`,
+`scene.christmas_tree_nutcracker`, and `scene.christmas_tree_under_the_tree`)
+plus Bright warm white (`2732 K`, 100% brightness) whenever it turns the tree
+back on.
 
 ## Good morning
 

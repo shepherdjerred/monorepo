@@ -16,6 +16,7 @@ import {
   type VacuumStartEvidence,
 } from "#shared/infra/vacuum-evidence.ts";
 import { readHaCredentials } from "#lib/ha/env.ts";
+import { christmasTreeConfig } from "#config/christmas-tree.ts";
 
 const HA_REQUEST_TIMEOUT_MS = 25_000;
 
@@ -228,5 +229,10 @@ export const haActivities = {
     const prefix = `${domain}.`;
     const states = await getClient().getStates({ signal: haRequestSignal() });
     return states.filter((state) => state.entity_id.startsWith(prefix));
+  },
+
+  async isChristmasTreeEnabled(): Promise<boolean> {
+    const config = await christmasTreeConfig();
+    return config.enabled;
   },
 };
