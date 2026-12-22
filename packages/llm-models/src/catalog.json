@@ -1264,6 +1264,12 @@
         "reason": "Google introductory pricing through 2026-12-31"
       }
     ],
+    "acceptedUpstreamPricing": {
+      "input": { "upstream": 1.5, "catalog": 0.75 },
+      "output": { "upstream": 7.5, "catalog": 3.75 },
+      "reason": "models.dev switched early to standard post-introductory pricing ($1.50/$7.50); Google introductory pricing ($0.75/$3.75) remains active through 2026-12-31 (confirmed by LiteLLM scheduled_pricing)",
+      "expiresAt": "2027-01-01T00:00:00Z"
+    },
     "contextWindow": 1048576,
     "capabilities": {
       "inputModalities": ["text", "image"],
@@ -1308,6 +1314,12 @@
         "reason": "Google introductory pricing through 2026-12-31"
       }
     ],
+    "acceptedUpstreamPricing": {
+      "input": { "upstream": 1.5, "catalog": 0.75 },
+      "output": { "upstream": 7.5, "catalog": 3.75 },
+      "reason": "models.dev switched early to standard post-introductory pricing ($1.50/$7.50); Google introductory pricing ($0.75/$3.75) remains active through 2026-12-31 (confirmed by LiteLLM scheduled_pricing)",
+      "expiresAt": "2027-01-01T00:00:00Z"
+    },
     "contextWindow": 1048576,
     "capabilities": {
       "inputModalities": ["text", "image"],
