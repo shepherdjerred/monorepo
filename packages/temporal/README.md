@@ -2586,8 +2586,8 @@ on Mondays. The scanner checks stable releases in the catalog's model lines and
 stale references across tracked text outside `sandbox/archive/`. It runs on a
 clean checkout of monorepo main and opens a draft PR with verified changes and
 findings that need review. Remove `model-version-scan-review.json` from the
-draft before marking it ready. The repo worker uses its GitHub App to read the
-private `shepherdjerred/model-version-scanner` repository.
+draft before marking it ready. The repo worker runs the in-repo scanner from
+`packages/llm-models/scripts/model-version-scanner/cli.ts`.
 
 Run both checks on demand with the production schedule command.
 

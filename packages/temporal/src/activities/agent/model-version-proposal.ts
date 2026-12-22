@@ -1,11 +1,4 @@
-import {
-  lstat,
-  mkdir,
-  mkdtemp,
-  realpath,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { lstat, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { z } from "zod";
@@ -18,13 +11,13 @@ import {
   changedFilesInPaths,
   openSeasonRefreshPr,
   runCommand,
-  writeGitAskpass,
 } from "#activities/scout/scout-season-refresh-git.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 
-const SCANNER_REPOSITORY = "model-version-scanner";
-const SCANNER_URL = `https://github.com/shepherdjerred/${SCANNER_REPOSITORY}.git`;
-export const SCANNER_REVISION = "3cba04a40e96be7b20016b2bbb5317f1d3653094";
+export const SCANNER_CLI_PATH = nodePath.resolve(
+  import.meta.dirname,
+  "../../../../llm-models/scripts/model-version-scanner/cli.ts",
+);
 const MONOREPO = "shepherdjerred/monorepo";
 const CATALOG_FILE = "packages/llm-models/src/catalog.json";
 const REVIEW_FILE = "model-version-scan-review.json";
@@ -113,60 +106,6 @@ export function modelVersionProposalBranch(findings: Finding[]): string {
     .update(JSON.stringify([...new Set(identity)].sort()))
     .digest("hex");
   return `chore/model-version-scan-${digest.slice(0, 16)}`;
-}
-
-async function fetchScanner(
-  tempDir: string,
-  signal: AbortSignal,
-): Promise<string> {
-  const revision = Revision.parse(SCANNER_REVISION);
-  const scannerDir = nodePath.join(tempDir, "scanner");
-  await mkdir(scannerDir);
-  const { token } = await createGitHubAppInstallationToken({
-    repositories: [SCANNER_REPOSITORY],
-    permissions: { contents: "read" },
-  });
-  const gitOptions = {
-    cwd: scannerDir,
-    signal,
-    env: isolatedRemediationCommandEnv(),
-  };
-  await runCommand(["git", "init", "--quiet"], gitOptions);
-  const askpass = await writeGitAskpass(tempDir);
-  await runCommand(
-    [
-      "git",
-      "-c",
-      "credential.helper=",
-      "fetch",
-      "--depth=1",
-      SCANNER_URL,
-      revision,
-    ],
-    {
-      ...gitOptions,
-      env: {
-        ...gitOptions.env,
-        GH_TOKEN: token,
-        GIT_ASKPASS: askpass,
-        GIT_TERMINAL_PROMPT: "0",
-      },
-      redactOutput: true,
-      operation: "pinned-scanner-fetch",
-    },
-  );
-  await runCommand(
-    ["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"],
-    gitOptions,
-  );
-  if (
-    (await runCommand(["git", "rev-parse", "HEAD"], gitOptions)) !== revision
-  ) {
-    throw new Error(
-      "Model version scanner checkout does not match its pinned revision",
-    );
-  }
-  return scannerDir;
 }
 
 async function applyReportEdits(
@@ -308,7 +247,6 @@ export async function proposeModelVersions(
     nodePath.join(tmpdir(), "model-version-proposal-"),
   );
   try {
-    const scannerDir = await fetchScanner(tempDir, signal);
     const repoDir = nodePath.join(tempDir, "monorepo");
     const env = isolatedRemediationCommandEnv();
     await runCommand(
@@ -330,14 +268,14 @@ export async function proposeModelVersions(
         "bun",
         "--no-env-file",
         "--no-install",
-        nodePath.join(scannerDir, "src/cli.ts"),
+        SCANNER_CLI_PATH,
         "scan",
         "--repo",
         repoDir,
         "--format",
         "json",
       ],
-      { cwd: scannerDir, env, signal },
+      { cwd: nodePath.dirname(SCANNER_CLI_PATH), env, signal },
     );
     const report = validateVersionReport(JSON.parse(output), revision);
     const findings = actionableVersionFindings(report);

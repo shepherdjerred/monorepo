@@ -138,7 +138,7 @@ describe("github-app-token", () => {
       fetch: fetchFn,
       now: () => 1_800_000_000_000,
       permissions: { contents: "read" },
-      repositories: ["model-version-scanner"],
+      repositories: ["example-repo"],
     });
 
     expect(result.token).toBe("installation-token");
@@ -157,7 +157,7 @@ describe("github-app-token", () => {
     expect(call.init.body).toBe(
       JSON.stringify({
         permissions: { contents: "read" },
-        repositories: ["model-version-scanner"],
+        repositories: ["example-repo"],
       }),
     );
   });
