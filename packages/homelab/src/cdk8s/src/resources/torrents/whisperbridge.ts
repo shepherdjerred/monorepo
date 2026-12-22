@@ -69,6 +69,7 @@ export function createWhisperbridgeDeployment(chart: Chart) {
         OPENAI_BASE_URL: EnvValue.fromValue(
           `${LLM_GATEWAY_ENDPOINT.url}/groq/openai/v1`,
         ),
+        WHISPER_MODEL: EnvValue.fromValue("whisper-large-v3"),
       },
       resources: {
         cpu: {
