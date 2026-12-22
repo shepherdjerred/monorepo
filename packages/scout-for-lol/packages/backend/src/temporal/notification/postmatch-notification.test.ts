@@ -3,14 +3,17 @@ import { ApplicationFailure } from "@temporalio/common";
 import { beforeEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import {
+  DiscordGuildIdSchema,
+  PlayerConfigEntrySchema,
+} from "@scout-for-lol/data";
+import {
   RiotMatchIdSchema,
   S3ObjectKeySchema,
   Sha256DigestSchema,
 } from "@scout-for-lol/domain/identity/brands.ts";
 
 const stubs = vi.hoisted(() => ({
-  resolveScoutObservedMatchContext: vi.fn(),
-  resolvePostmatchDeliveryChannels: vi.fn(),
+  resolveGuildObservedMatchContext: vi.fn(),
   prepareMatchReport: vi.fn(),
   attachPreparedMatchReport: vi.fn(),
 }));
@@ -19,10 +22,7 @@ vi.mock("#src/evidence/report-scoreboard.ts", () => ({
   readReportScoreboard: async () => null,
 }));
 vi.mock("#src/temporal/match/match-context.ts", () => ({
-  resolveScoutObservedMatchContext: stubs.resolveScoutObservedMatchContext,
-}));
-vi.mock("#src/league/tasks/notification-filters.ts", () => ({
-  resolvePostmatchDeliveryChannels: stubs.resolvePostmatchDeliveryChannels,
+  resolveGuildObservedMatchContext: stubs.resolveGuildObservedMatchContext,
 }));
 vi.mock("#src/league/tasks/postmatch/match-report-generator.ts", () => ({
   prepareMatchReport: stubs.prepareMatchReport,
@@ -37,28 +37,35 @@ const {
 } = await import("#src/temporal/notification/postmatch-notification.ts");
 const { inlineMatchLink, matchLinkComponents } =
   await import("#src/league/tasks/postmatch/match-report-components.ts");
+const { createGuildTrackedRoster } =
+  await import("#src/database/tenancy/scope.ts");
 
 const MATCH = RiotMatchIdSchema.parse("NA1_9301");
+const GUILD = DiscordGuildIdSchema.parse("300000000000000009");
 const IMAGE = new Uint8Array([137, 80, 78, 71, 1]);
-const GuildIdsSchema = z.object({ targetGuildIds: z.array(z.string()) });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  stubs.resolveScoutObservedMatchContext.mockResolvedValue({
-    matchId: MATCH,
-    riotMatchId: MATCH,
-    matchData: {
-      info: { queueId: 420, gameMode: "CLASSIC", gameType: "MATCHED_GAME" },
-    },
-    trackedPlayers: [
-      { alias: "jerred", league: { leagueAccount: { puuid: "p".repeat(78) } } },
-    ],
-  });
-  stubs.resolvePostmatchDeliveryChannels.mockResolvedValue({
-    subscribed: [],
-    deliverable: [],
-    guildIds: ["300000000000000003", "300000000000000004"],
-  });
+  stubs.resolveGuildObservedMatchContext.mockImplementation(
+    async (
+      _matchId: unknown,
+      guildId: ReturnType<typeof DiscordGuildIdSchema.parse>,
+    ) => ({
+      matchId: MATCH,
+      riotMatchId: MATCH,
+      matchData: {
+        info: { queueId: 420, gameMode: "CLASSIC", gameType: "MATCHED_GAME" },
+      },
+      roster: createGuildTrackedRoster(guildId, [
+        PlayerConfigEntrySchema.parse({
+          alias: "jerred",
+          league: {
+            leagueAccount: { puuid: "p".repeat(78), region: "AMERICA_NORTH" },
+          },
+        }),
+      ]),
+    }),
+  );
   stubs.prepareMatchReport.mockResolvedValue({
     model: { queueType: "solo" },
     content: `jerred finished a solo game\n\n${inlineMatchLink(MATCH)}`,
@@ -67,7 +74,7 @@ beforeEach(() => {
 });
 
 test("prepares the report's JSON before creating the Discord attachment", async () => {
-  const prepared = await preparePostmatchNotification(MATCH);
+  const prepared = await preparePostmatchNotification(MATCH, GUILD);
   expect(prepared).toEqual({
     model: { queueType: "solo" },
     content: `jerred finished a solo game\n\n${inlineMatchLink(MATCH)}`,
@@ -93,23 +100,21 @@ test("prepares the report's JSON before creating the Discord attachment", async 
   );
 });
 
-test("prepares the live model for every guild receiving the report", async () => {
-  await preparePostmatchNotification(MATCH);
-  expect(stubs.resolvePostmatchDeliveryChannels).toHaveBeenCalledWith({
-    puuids: ["p".repeat(78)],
-    queueType: "solo",
-  });
-  const rawOptions: unknown = stubs.prepareMatchReport.mock.calls[0]?.[2];
-  expect(GuildIdsSchema.parse(rawOptions).targetGuildIds).toEqual([
-    "300000000000000003",
-    "300000000000000004",
-  ]);
-  expect(rawOptions).not.toHaveProperty("prefetchedRankChanges");
+test("scopes the observed roster to the target guild", async () => {
+  const guildId = DiscordGuildIdSchema.parse("300000000000000009");
+  await preparePostmatchNotification(MATCH, guildId);
+  expect(stubs.resolveGuildObservedMatchContext).toHaveBeenCalledWith(
+    MATCH,
+    guildId,
+  );
+  const rawRoster: unknown = stubs.prepareMatchReport.mock.calls[0]?.[1];
+  expect(rawRoster).toMatchObject({ guildId });
+  expect(stubs.prepareMatchReport.mock.calls[0]).toHaveLength(2);
 });
 
 test("an intent with no report model fails non-retryably", async () => {
   stubs.prepareMatchReport.mockResolvedValue(undefined);
-  await expect(preparePostmatchNotification(MATCH)).rejects.toSatisfy(
+  await expect(preparePostmatchNotification(MATCH, GUILD)).rejects.toSatisfy(
     (error: unknown) =>
       error instanceof ApplicationFailure && error.nonRetryable === true,
   );

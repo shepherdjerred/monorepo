@@ -25,6 +25,8 @@ import {
   buildPreparedPrematchNotificationMessage,
 } from "#src/temporal/notification/prematch-notification.ts";
 import {
+  readLegacyGlobalPostmatchPreparation,
+  readLegacyGlobalPrematchPreparation,
   readPostmatchPreparation,
   readPrematchPreparation,
 } from "#src/temporal/notification-lane/notification-preparation.ts";
@@ -35,7 +37,21 @@ async function buildPostmatchMessage(
   deliveryGuildId?: DiscordGuildId,
 ): Promise<MessageCreateOptions> {
   const matchId = record.matchId;
-  const prepared = await readPostmatchPreparation(matchId);
+  const saved = await prisma.notificationPresentation.findUnique({
+    where: { intentKey: record.intent.key },
+  });
+  const guildId =
+    deliveryGuildId ??
+    (saved === null ? undefined : DiscordGuildIdSchema.parse(saved.serverId));
+  // Only fall back to a legacy global preparation when no guild-scoped
+  // presentation was recorded for this intent (pre-deploy rolling upgrade).
+  const prepared =
+    (guildId === undefined
+      ? null
+      : await readPostmatchPreparation(matchId, guildId)) ??
+    (saved === null
+      ? await readLegacyGlobalPostmatchPreparation(matchId)
+      : null);
   if (prepared?.artifact === "unsupported-queue") {
     return buildUnsupportedQueueNotificationMessage({ evidence: prepared });
   }
@@ -67,31 +83,49 @@ async function buildPrematchMessage(
   const saved = await prisma.notificationPresentation.findUnique({
     where: { intentKey: record.intent.key },
   });
-  const presentation =
+  const artifactPresentation =
     saved?.guildPrematchArtifact === true
       ? {
           guildId: DiscordGuildIdSchema.parse(saved.serverId),
           clashEnabled: saved.clashEnabled,
         }
       : undefined;
-  const prepared = await readPrematchPreparation(matchId, presentation);
+  const prepared =
+    artifactPresentation === undefined
+      ? await readLegacyGlobalPrematchPreparation(matchId)
+      : await readPrematchPreparation(matchId, artifactPresentation);
   abortSignal.throwIfAborted();
-  const message =
-    prepared === null
-      ? await buildPrematchNotificationMessage(
-          matchId,
-          await readAttestedPrematchArtifact(
-            matchId,
-            abortSignal,
-            presentation,
-          ),
-          presentation?.clashEnabled,
-          abortSignal,
-        )
-      : await buildPreparedPrematchNotificationMessage(
-          prepared.message,
-          abortSignal,
-        );
+  let message: MessageCreateOptions;
+  if (prepared === null) {
+    const resolvedGuildId =
+      artifactPresentation?.guildId ??
+      deliveryGuildId ??
+      (saved === null ? undefined : DiscordGuildIdSchema.parse(saved.serverId));
+    if (resolvedGuildId === undefined) {
+      throw new Error(
+        `Prematch delivery for ${matchId} cannot establish its target guild`,
+      );
+    }
+    message = await buildPrematchNotificationMessage(
+      matchId,
+      await readAttestedPrematchArtifact(
+        matchId,
+        abortSignal,
+        artifactPresentation,
+      ),
+      {
+        guildId: resolvedGuildId,
+        clashEnabled:
+          artifactPresentation?.clashEnabled ?? saved?.clashEnabled ?? false,
+      },
+      abortSignal,
+    );
+  } else {
+    message = await buildPreparedPrematchNotificationMessage(
+      prepared.message,
+      abortSignal,
+    );
+  }
   abortSignal.throwIfAborted();
   return await freezeNotificationMessage(record, message, deliveryGuildId);
 }

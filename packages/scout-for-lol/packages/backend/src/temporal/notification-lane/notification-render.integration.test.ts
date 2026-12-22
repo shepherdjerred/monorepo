@@ -14,7 +14,13 @@ import type * as ReportGeneratorModule from "#src/league/tasks/postmatch/match-r
 import { duelStatusAnnouncementCodec } from "#src/progression/duels/status-message.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { testChannelId } from "#src/testing/test-ids.ts";
-import { DiscordGuildIdSchema, getExampleMatch } from "@scout-for-lol/data";
+import {
+  DiscordGuildIdSchema,
+  PlayerConfigEntrySchema,
+  getExampleMatch,
+} from "@scout-for-lol/data";
+import { createGuildTrackedRoster } from "#src/database/tenancy/scope.ts";
+import type { PrematchPresentation } from "#src/temporal/notification-lane/notification-preparation.ts";
 import {
   NotificationIntentKeySchema,
   RiotMatchIdSchema,
@@ -61,7 +67,10 @@ const world = vi.hoisted(() => ({
 }));
 
 vi.mock("#src/temporal/match/match-context.ts", () => ({
-  resolveScoutObservedMatchContext: (riotMatchId: RiotMatchId) =>
+  resolveGuildObservedMatchContext: (
+    riotMatchId: RiotMatchId,
+    guildId: DiscordGuildId,
+  ) =>
     Promise.resolve({
       matchId: riotMatchId,
       riotMatchId,
@@ -71,9 +80,22 @@ vi.mock("#src/temporal/match/match-context.ts", () => ({
           ? { queueId: 9999, gameMode: "NEWMODE", gameType: "MATCHED_GAME" }
           : { queueId: 420, gameMode: "CLASSIC", gameType: "MATCHED_GAME" },
       },
-      trackedPlayers: world.unsupportedQueue
-        ? [{ alias: "jerred", league: { leagueAccount: { puuid: "p" } } }]
-        : [],
+      roster: createGuildTrackedRoster(
+        guildId,
+        world.unsupportedQueue
+          ? [
+              PlayerConfigEntrySchema.parse({
+                alias: "jerred",
+                league: {
+                  leagueAccount: {
+                    puuid: "p".repeat(78),
+                    region: "AMERICA_NORTH",
+                  },
+                },
+              }),
+            ]
+          : [],
+      ),
     }),
 }));
 vi.mock(
@@ -92,9 +114,12 @@ vi.mock(
   }),
 );
 vi.mock("#src/temporal/notification/prematch-notification.ts", () => ({
-  preparePrematchNotification: (_matchId: string, clashEnabled?: boolean) => {
+  preparePrematchNotification: (
+    _matchId: string,
+    presentation: PrematchPresentation,
+  ) => {
     world.renders += 1;
-    world.renderedClash.push(clashEnabled);
+    world.renderedClash.push(presentation.clashEnabled);
     return Promise.resolve({
       kind: "text",
       embed: {
@@ -123,6 +148,7 @@ afterAll(async () => {
 });
 
 const STAGE = "dev" as const;
+const DEFAULT_GUILD = DiscordGuildIdSchema.parse("100000000000009400");
 let matchSequence = 9400;
 
 async function seedIntent(
@@ -178,6 +204,56 @@ async function expectStatusWithoutMatchRender(
   expect(world.put).not.toHaveBeenCalled();
   expect(await prisma.matchProcessingReceipt.count()).toBe(0);
 }
+
+describe("guild-scoped postmatch preparation", () => {
+  test("mixed guilds prepare separate guild-scoped postmatch receipts while sibling channels reuse one", async () => {
+    const matchId = RiotMatchIdSchema.parse(nextMatch());
+    const guildAFirst = await seedIntent(matchId, "postmatch", "9461");
+    const guildASecond = await seedIntent(matchId, "postmatch", "9462");
+    const guildB = await seedIntent(matchId, "postmatch", "9463");
+    const firstGuild = DiscordGuildIdSchema.parse("100000000000009461");
+    const secondGuild = DiscordGuildIdSchema.parse("100000000000009462");
+    world.guilds.set(testChannelId("9461"), firstGuild);
+    world.guilds.set(testChannelId("9462"), firstGuild);
+    world.guilds.set(testChannelId("9463"), secondGuild);
+
+    expect(
+      await renderNotificationArtifact({
+        stage: STAGE,
+        intentKey: guildAFirst,
+      }),
+    ).toEqual({ outcome: "rendered" });
+    expect(
+      await renderNotificationArtifact({
+        stage: STAGE,
+        intentKey: guildASecond,
+      }),
+    ).toEqual({ outcome: "reused" });
+    expect(
+      await renderNotificationArtifact({ stage: STAGE, intentKey: guildB }),
+    ).toEqual({ outcome: "rendered" });
+    expect(world.renders).toBe(2);
+    const receipts = await listReceipts(prisma, { matchId });
+    expect(receipts.map((receipt) => receipt.receipt.scope)).toEqual(
+      expect.arrayContaining([
+        { kind: "guild", guildId: firstGuild },
+        { kind: "guild", guildId: secondGuild },
+      ]),
+    );
+    expect(await readPostmatchPreparation(matchId, firstGuild)).not.toBeNull();
+    expect(await readPostmatchPreparation(matchId, secondGuild)).not.toBeNull();
+  });
+
+  test("an unresolved channel never writes a global receipt", async () => {
+    const matchId = RiotMatchIdSchema.parse(nextMatch());
+    const intent = await seedIntent(matchId, "postmatch", "9499");
+    expect(
+      await renderNotificationArtifact({ stage: STAGE, intentKey: intent }),
+    ).toEqual({ outcome: "reused" });
+    expect(world.renders).toBe(0);
+    expect(await listReceipts(prisma, { matchId })).toEqual([]);
+  });
+});
 
 describe("render receipts are keyed by kind", () => {
   test("mixed guilds receive separately attested Clash and ordinary screens with frozen decisions", async () => {
@@ -278,6 +354,8 @@ describe("render receipts are keyed by kind", () => {
   });
   test("a standing prematch receipt does not satisfy a postmatch render", async () => {
     const matchId = nextMatch();
+    world.guilds.set(testChannelId("9401"), DEFAULT_GUILD);
+    world.guilds.set(testChannelId("9402"), DEFAULT_GUILD);
     const prematch = await seedIntent(
       RiotMatchIdSchema.parse(matchId),
       "prematch",
@@ -293,7 +371,10 @@ describe("render receipts are keyed by kind", () => {
       await renderNotificationArtifact({ stage: STAGE, intentKey: prematch }),
     ).toEqual({ outcome: "rendered" });
     expect(
-      await readPostmatchPreparation(RiotMatchIdSchema.parse(matchId)),
+      await readPostmatchPreparation(
+        RiotMatchIdSchema.parse(matchId),
+        DEFAULT_GUILD,
+      ),
     ).toBeNull();
 
     expect(
@@ -309,12 +390,14 @@ describe("render receipts are keyed by kind", () => {
     });
     expect(receipts.map((record) => record.receipt.kind).sort()).toEqual([
       "v2-notification-prepare-postmatch",
-      "v2-notification-prepare-prematch",
+      "v2-notification-prepare-prematch-guild-ordinary",
     ]);
   });
 
   test("a standing postmatch receipt does not satisfy a prematch render", async () => {
     const matchId = nextMatch();
+    world.guilds.set(testChannelId("9403"), DEFAULT_GUILD);
+    world.guilds.set(testChannelId("9404"), DEFAULT_GUILD);
     const postmatch = await seedIntent(
       RiotMatchIdSchema.parse(matchId),
       "postmatch",
@@ -336,6 +419,7 @@ describe("render receipts are keyed by kind", () => {
   test("an unsupported queue attests the typed notice and renders no image", async () => {
     world.unsupportedQueue = true;
     const matchId = RiotMatchIdSchema.parse(nextMatch());
+    world.guilds.set(testChannelId("9407"), DEFAULT_GUILD);
     const intent = await seedIntent(matchId, "postmatch", "9407");
 
     expect(
@@ -344,7 +428,7 @@ describe("render receipts are keyed by kind", () => {
 
     expect(world.renders).toBe(0);
     expect(world.put).not.toHaveBeenCalled();
-    expect(await readPostmatchPreparation(matchId)).toEqual({
+    expect(await readPostmatchPreparation(matchId, DEFAULT_GUILD)).toEqual({
       artifact: "unsupported-queue",
       riotMatchId: matchId,
       queueId: 9999,
@@ -356,6 +440,8 @@ describe("render receipts are keyed by kind", () => {
 
   test("a second child of the same kind reuses the standing artifact", async () => {
     const matchId = nextMatch();
+    world.guilds.set(testChannelId("9405"), DEFAULT_GUILD);
+    world.guilds.set(testChannelId("9406"), DEFAULT_GUILD);
     const first = await seedIntent(
       RiotMatchIdSchema.parse(matchId),
       "postmatch",
@@ -378,6 +464,8 @@ describe("render receipts are keyed by kind", () => {
 describe("concurrent preparation for one match and kind", () => {
   test("freezes one JSON model without uploading an image", async () => {
     const matchId = nextMatch();
+    world.guilds.set(testChannelId("9407"), DEFAULT_GUILD);
+    world.guilds.set(testChannelId("9408"), DEFAULT_GUILD);
     const a = await seedIntent(
       RiotMatchIdSchema.parse(matchId),
       "postmatch",
@@ -402,7 +490,10 @@ describe("concurrent preparation for one match and kind", () => {
       "reused",
     ]);
     expect(
-      await readPostmatchPreparation(RiotMatchIdSchema.parse(matchId)),
+      await readPostmatchPreparation(
+        RiotMatchIdSchema.parse(matchId),
+        DEFAULT_GUILD,
+      ),
     ).toMatchObject({
       artifact: "postmatch",
       model: { queueType: "solo" },

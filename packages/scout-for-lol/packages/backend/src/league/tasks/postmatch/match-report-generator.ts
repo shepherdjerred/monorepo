@@ -1,10 +1,8 @@
 import type { PostmatchRankChanges } from "#src/dares/lifecycle/dare-rank-capture.ts";
+import type { GuildTrackedRoster } from "#src/database/tenancy/scope.ts";
 import { toArenaMatch, toMatch } from "#src/league/model/match.ts";
 import { getPlayer } from "#src/league/model/player.ts";
-import {
-  getLatestRankBefore,
-  saveMatchRankHistory,
-} from "#src/league/model/rank-history.ts";
+import { captureOrReuseMatchRankHistory } from "#src/league/model/rank-history.ts";
 import { createLogger } from "#src/logger.ts";
 import {
   classicAssetResolutionFailuresTotal,
@@ -14,7 +12,6 @@ import {
   unsupportedQueueReportsTotal,
 } from "#src/metrics/index.ts";
 import {
-  type DiscordGuildId,
   isArenaQueueOrMode,
   isClassicAssetMode,
   isClassicQueueType,
@@ -235,30 +232,15 @@ async function prepareStandardMatch(
     await Promise.all(
       players.map(async (player) => {
         const puuid = player.config.league.leagueAccount.puuid;
-        const currentRank = rankForQueue(player.ranks, queue); // This is POST-match rank (already fetched by getPlayer)
-
-        // Look up the most recent rank before this match
-        const previousRank = await getLatestRankBefore(
-          puuid,
-          queue,
-          matchData.info.gameEndTimestamp,
-        );
-
-        // Store this match's rank history
-        await saveMatchRankHistory({
+        const transition = await captureOrReuseMatchRankHistory({
           matchId,
           puuid,
           queueType: queue,
-          rankBefore: previousRank,
-          rankAfter: currentRank,
+          currentRank: rankForQueue(player.ranks, queue),
           matchGameCreationTimestamp: canonicalMatchCreatedAt(matchData),
           matchGameEndTimestamp: matchData.info.gameEndTimestamp,
         });
-
-        playerRanksMap.set(puuid, {
-          before: previousRank,
-          after: currentRank,
-        });
+        playerRanksMap.set(puuid, transition);
       }),
     );
   }
@@ -292,8 +274,6 @@ async function prepareStandardMatch(
  * Options for generating a match report
  */
 export type GenerateMatchReportOptions = {
-  /** Guild IDs that will receive this report - used for feature flag checks */
-  targetGuildIds: DiscordGuildId[];
   /** Player/rank data captured before Dare settlement. */
   prefetchedPlayers?: Player[] | undefined;
   prefetchedRankChanges?: PostmatchRankChanges | undefined;
@@ -319,17 +299,16 @@ const defaultGenerateMatchReportDependencies: GenerateMatchReportDependencies =
 /**
  * Prepare the render model and message furniture for a Discord match report.
  *
- * @param matchData - The match data from Riot API
- * @param trackedPlayers - List of player configs to include in the match (should be in the match)
- * @param options - Options including target guild IDs for feature flag checks
- * @returns Prepared report model, a text-only notice, or undefined if no tracked players were found
+ * Requires a branded `GuildTrackedRoster` so cross-server aliases and foreign
+ * players cannot be passed to report generation at compile time.
  */
 export async function prepareMatchReport(
   matchData: CanonicalMatch,
-  trackedPlayers: PlayerConfigEntry[],
-  options: GenerateMatchReportOptions,
+  roster: GuildTrackedRoster,
+  options: GenerateMatchReportOptions = {},
   dependencies: GenerateMatchReportDependencies = defaultGenerateMatchReportDependencies,
 ): Promise<PreparedMatchReportImage | PreparedMatchReportNotice | undefined> {
+  const trackedPlayers = [...roster.players];
   const matchId = matchData.metadata.matchId;
   logger.info(
     `[generateMatchReport] 🎮 Generating report for match ${matchId}`,
@@ -455,13 +434,13 @@ export async function attachPreparedMatchReport(
 /** Build a report for callers that prepare and attach in the same process. */
 export async function generateMatchReport(
   matchData: CanonicalMatch,
-  trackedPlayers: PlayerConfigEntry[],
-  options: GenerateMatchReportOptions,
+  roster: GuildTrackedRoster,
+  options: GenerateMatchReportOptions = {},
   dependencies: GenerateMatchReportDependencies = defaultGenerateMatchReportDependencies,
 ): Promise<MessageCreateOptions | undefined> {
   const prepared = await prepareMatchReport(
     matchData,
-    trackedPlayers,
+    roster,
     options,
     dependencies,
   );

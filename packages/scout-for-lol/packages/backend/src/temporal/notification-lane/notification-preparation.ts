@@ -12,7 +12,7 @@ import {
 } from "@scout-for-lol/domain/identity/brands.ts";
 import {
   ReceiptKindSchema,
-  type ReceiptScope,
+  type ReceiptKind,
 } from "@scout-for-lol/domain/match-processing/states.ts";
 import { z } from "zod";
 import { prisma } from "#src/database/index.ts";
@@ -116,12 +116,11 @@ export function notificationPreparationKind(
     : PREMATCH_ORDINARY_RECEIPT;
 }
 
-export function notificationPreparationScope(
-  presentation?: PrematchPresentation,
-): ReceiptScope {
-  return presentation === undefined
-    ? { kind: "global" }
-    : { kind: "guild", guildId: presentation.guildId };
+export function notificationPreparationScope(guildId: DiscordGuildId): {
+  readonly kind: "guild";
+  readonly guildId: DiscordGuildId;
+} {
+  return { kind: "guild", guildId };
 }
 
 export function serializeNotificationPreparation(
@@ -134,17 +133,15 @@ export function serializeNotificationPreparation(
 
 async function readPreparation(
   riotMatchId: RiotMatchId,
-  kind: "postmatch" | "prematch",
-  presentation?: PrematchPresentation,
+  receiptKind: ReceiptKind,
+  guildId?: DiscordGuildId,
 ): Promise<string | null> {
-  const receiptKind = notificationPreparationKind(kind, presentation);
   const receipts = await listReceipts(prisma, { matchId: riotMatchId });
   const row = receipts.find(({ receipt }) => {
     if (receipt.kind !== receiptKind) return false;
-    return presentation === undefined
+    return guildId === undefined
       ? receipt.scope.kind === "global"
-      : receipt.scope.kind === "guild" &&
-          receipt.scope.guildId === presentation.guildId;
+      : receipt.scope.kind === "guild" && receipt.scope.guildId === guildId;
   });
   if (row === undefined) return null;
   if (row.evidence === null) {
@@ -171,17 +168,50 @@ function parsePreparation<Preparation extends { riotMatchId: RiotMatchId }>(
   return preparation;
 }
 
+/** Read a guild-scoped postmatch preparation (`guildId` required). */
 export async function readPostmatchPreparation(
   riotMatchId: RiotMatchId,
+  guildId: DiscordGuildId,
 ): Promise<PostmatchPreparation | null> {
-  const evidence = await readPreparation(riotMatchId, "postmatch");
+  const evidence = await readPreparation(
+    riotMatchId,
+    POSTMATCH_RECEIPT,
+    guildId,
+  );
   return parsePreparation(evidence, riotMatchId, postmatchCodec.parse);
 }
 
+/**
+ * Read-only legacy fallback for pre-deploy in-flight postmatch intents that
+ * were prepared globally. There is intentionally no writer for global receipts.
+ */
+export async function readLegacyGlobalPostmatchPreparation(
+  riotMatchId: RiotMatchId,
+): Promise<PostmatchPreparation | null> {
+  const evidence = await readPreparation(riotMatchId, POSTMATCH_RECEIPT);
+  return parsePreparation(evidence, riotMatchId, postmatchCodec.parse);
+}
+
+/** Read a guild-scoped prematch preparation (`presentation` required). */
 export async function readPrematchPreparation(
   riotMatchId: RiotMatchId,
-  presentation?: PrematchPresentation,
+  presentation: PrematchPresentation,
 ): Promise<PrematchPreparation | null> {
-  const evidence = await readPreparation(riotMatchId, "prematch", presentation);
+  const evidence = await readPreparation(
+    riotMatchId,
+    notificationPreparationKind("prematch", presentation),
+    presentation.guildId,
+  );
+  return parsePreparation(evidence, riotMatchId, prematchCodec.parse);
+}
+
+/**
+ * Read-only legacy fallback for pre-deploy in-flight prematch intents that
+ * were prepared globally. There is intentionally no writer for global receipts.
+ */
+export async function readLegacyGlobalPrematchPreparation(
+  riotMatchId: RiotMatchId,
+): Promise<PrematchPreparation | null> {
+  const evidence = await readPreparation(riotMatchId, PREMATCH_RECEIPT);
   return parsePreparation(evidence, riotMatchId, prematchCodec.parse);
 }

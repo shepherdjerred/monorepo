@@ -300,6 +300,22 @@ async function subscribe(
   });
 }
 
+test("a postmatch channel records its guild presentation for guild-scoped preparation", async () => {
+  await resetBlockedChannels();
+  channelFetch.fetchChannelForDelivery.mockResolvedValue({
+    guildId: blockedGuild,
+  });
+
+  const saved = await prepareNotificationPresentation(
+    record("postmatch", "90", false, blockedChannel),
+    prisma,
+  );
+
+  expect(saved?.serverId).toBe(blockedGuild);
+  expect(saved?.clashEnabled).toBe(false);
+  expect(saved?.guildPrematchArtifact).toBe(false);
+});
+
 test("a channel Discord will not show still gets its subscribed guild's prematch presentation", async () => {
   await resetBlockedChannels();
   channelFetch.fetchChannelForDelivery.mockRejectedValue({

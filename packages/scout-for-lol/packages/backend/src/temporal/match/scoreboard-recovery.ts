@@ -1,15 +1,14 @@
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { GameResult } from "@scout-for-lol/domain/artifacts/game-result.ts";
 import { gameResultTimestamp } from "@scout-for-lol/domain/artifacts/game-result.ts";
-import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
 import { prisma } from "#src/database/index.ts";
-import { getAccountConfigsByPuuids } from "#src/database/player-accounts.ts";
+import { registeredResultPuuids } from "#src/evidence/result-accounts.ts";
 import { resolveResultEvidence } from "#src/evidence/results.ts";
 import {
   freezeReportScoreboard,
   readReportScoreboard,
 } from "#src/evidence/report-scoreboard.ts";
-import { buildScoreboardReport } from "#src/league/tasks/postmatch/scoreboard-report.ts";
+import { isScoreboardReportable } from "#src/league/tasks/postmatch/scoreboard-report.ts";
 import { mintPostmatchIntents } from "#src/temporal/notification/match-intents.ts";
 import { clientEvidenceReadyAt } from "#src/evidence/source-grace.ts";
 
@@ -34,13 +33,8 @@ export async function reconcileScoreboardReport(
         ).getTime()
     )
       return false;
-    const puuids = resolution.value.participants.flatMap((player) =>
-      player.identity.kind === "riot"
-        ? [LeaguePuuidSchema.parse(player.identity.puuid)]
-        : [],
-    );
-    const players = await getAccountConfigsByPuuids(puuids, prisma);
-    if (buildScoreboardReport(resolution.value, players) === null) return false;
+    const trackedPuuids = await registeredResultPuuids(resolution.value);
+    if (!isScoreboardReportable(resolution.value, trackedPuuids)) return false;
     snapshot = await freezeReportScoreboard(matchId, resolution.value);
   }
   if (snapshot === null) return false;

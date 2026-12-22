@@ -1795,10 +1795,15 @@ advisory lock serializes tip selection and claiming. Delivery confirms the
 claim; a definitive terminal non-send releases it. Ambiguous delivery keeps it.
 Retries reuse the saved presentation and never select another tip.
 
-New prematch presentations freeze the guild's Clash decision. Render receipts
-and S3 artifact keys include that guild and decision, so mixed-guild targeting
-cannot share the wrong chrome. Older global render receipts retain their
-original scope and remain readable.
+New prematch and postmatch presentations record the target guild in
+`NotificationPresentation` so each server prepares its own guild-scoped
+notification receipt (`scope: guild`) using a branded `GuildTrackedRoster`
+containing only the tracked accounts and aliases registered in that Discord
+server. Unresolved or deleted channels never fall back to writing global
+receipts. Prematch also freezes the guild's Clash decision so mixed-guild
+targeting cannot share the wrong chrome. Older global render and preparation
+receipts retain their original scope and remain readable only for pre-deploy
+in-flight deliveries.
 
 The release procedure is maintained in the
 [Scout Temporal rollout guide](https://wiki.sjer.red/how-to/roll-out-scout-temporal/).
@@ -2115,11 +2120,12 @@ derived from the intent key, so retrying that Activity keeps one event identity.
 ### Discord attachments are rendered at delivery
 
 `renderNotificationArtifact` runs on `background` under the effect fence and
-prepares the structured inputs for the Discord attachment. Post-match
-preparation captures rank history once per match and freezes the report model,
-content and components. Pre-match preparation freezes the loading screen inputs
-for the shared or guild-specific presentation. A queue without a loading
-screen receives the fallback embed.
+prepares the structured inputs for the Discord attachment per target guild.
+Post-match preparation captures rank history once per match (reusing recorded
+`MatchRankHistory` rows across guilds so later renders do not overwrite match
+LP) and freezes the guild-scoped report model, content and components.
+Pre-match preparation freezes the guild-scoped loading screen inputs (or
+fallback embed for queues without a loading screen).
 
 `deliverNotification` reads that JSON and uses the render worker to produce an
 in-memory attachment within the pre-send budget. Retries reuse the prepared

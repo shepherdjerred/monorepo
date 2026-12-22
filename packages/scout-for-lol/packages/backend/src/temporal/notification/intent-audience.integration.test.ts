@@ -456,7 +456,7 @@ describe("beginNotificationSend and a deleted audience", () => {
       stage: "dev",
       intentKey: key,
     });
-    expect(rendered).toEqual({ outcome: "rendered" });
+    expect(rendered).toEqual({ outcome: "reused" });
     const begun = await beginNotificationSend(attempt(key, NONCE_A));
 
     expect(begun.state).toEqual({

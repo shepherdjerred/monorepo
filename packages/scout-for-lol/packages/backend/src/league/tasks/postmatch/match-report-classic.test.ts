@@ -4,12 +4,14 @@ import { z } from "zod";
 import {
   type ClassicMatch,
   ClassicMatchSchema,
+  DiscordGuildIdSchema,
   type Player,
   PlayerConfigEntrySchema,
   RawMatchSchema,
   type RawMatch,
 } from "@scout-for-lol/data";
 import { classicMatchToSvg } from "@scout-for-lol/report";
+import { createGuildTrackedRoster } from "#src/database/tenancy/scope.ts";
 import { buildClassicMatch } from "./match-report-classic.ts";
 import {
   generateMatchReport,
@@ -33,6 +35,7 @@ const arenaFixtureUrl = new URL(
   import.meta.url,
 );
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
+const TEST_GUILD_ID = DiscordGuildIdSchema.parse("100000000000000099");
 
 async function classicMatchFixture(
   options: {
@@ -276,9 +279,11 @@ describe("buildClassicMatch", () => {
     expect(result.teams.blue[0]?.championName).toBe("Jade_Pantheon");
     expect(result.teams.blue[0]?.spells).toEqual([74, 32]);
 
-    const prepared = await prepareMatchReport(rawMatch, [trackedPlayer], {
-      targetGuildIds: [],
-    });
+    const prepared = await prepareMatchReport(
+      rawMatch,
+      createGuildTrackedRoster(TEST_GUILD_ID, [trackedPlayer]),
+      {},
+    );
     if (prepared === undefined || "notice" in prepared) {
       throw new Error("The recorded match did not prepare an image model");
     }
@@ -481,10 +486,13 @@ describe("generateMatchReport with a pre-rendered image", () => {
     });
     const prerenderedImage = new Uint8Array([...PNG_SIGNATURE, 42, 42, 42]);
 
-    const result = await generateMatchReport(rawMatch, [trackedPlayer], {
-      targetGuildIds: [],
-      prerenderedImage,
-    });
+    const result = await generateMatchReport(
+      rawMatch,
+      createGuildTrackedRoster(TEST_GUILD_ID, [trackedPlayer]),
+      {
+        prerenderedImage,
+      },
+    );
 
     expect(result).toBeDefined();
     const files = z.array(z.instanceof(AttachmentBuilder)).parse(result?.files);
@@ -506,10 +514,13 @@ async function reportFor(rawMatch: RawMatch) {
       leagueAccount: { puuid: tracked.puuid, region: "AMERICA_NORTH" },
     },
   });
-  return await generateMatchReport(rawMatch, [trackedPlayer], {
-    targetGuildIds: [],
-    prerenderedImage: new Uint8Array([...PNG_SIGNATURE, 1]),
-  });
+  return await generateMatchReport(
+    rawMatch,
+    createGuildTrackedRoster(TEST_GUILD_ID, [trackedPlayer]),
+    {
+      prerenderedImage: new Uint8Array([...PNG_SIGNATURE, 1]),
+    },
+  );
 }
 
 describe("generateMatchReport match links", () => {
@@ -591,8 +602,8 @@ describe("generateMatchReport Classic routing", () => {
 
     const result = await prepareMatchReport(
       rawMatch,
-      [trackedPlayer],
-      { targetGuildIds: [] },
+      createGuildTrackedRoster(TEST_GUILD_ID, [trackedPlayer]),
+      {},
       {
         prepareClassicMatch: prepareClassicMatchSpy,
         getPlayer: getPlayerSpy,

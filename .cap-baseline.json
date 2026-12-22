@@ -1403,7 +1403,7 @@
     "packages/scout-for-lol/packages/backend/src/league/competition/leaderboard.ts": 436,
     "packages/scout-for-lol/packages/backend/src/league/crawl/crawl-visit.ts": 404,
     "packages/scout-for-lol/packages/backend/src/league/initial-history/worker.ts": 483,
-    "packages/scout-for-lol/packages/backend/src/league/tasks/postmatch/match-report-generator.ts": 427,
+    "packages/scout-for-lol/packages/backend/src/league/tasks/postmatch/match-report-generator.ts": 411,
     "packages/scout-for-lol/packages/backend/src/lib/confirmation-intent/creation.ts": 403,
     "packages/scout-for-lol/packages/backend/src/lib/discord/bot-rest.ts": 404,
     "packages/scout-for-lol/packages/backend/src/lib/player-admin/account-mutations.ts": 408,

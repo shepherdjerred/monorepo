@@ -5,14 +5,15 @@ import {
   resolveClassicChampionKey,
   resolveQueueTypeFromGame,
   type ClassicMatch,
+  type LeaguePuuid,
   type PlayerConfigEntry,
 } from "@scout-for-lol/data";
 import type { GameResult } from "@scout-for-lol/domain/artifacts/game-result.ts";
+import type { GuildTrackedRoster } from "#src/database/tenancy/scope.ts";
 
-/** Renderer capability: enough stated scoreboard facts, independent of their source. */
-export function buildScoreboardReport(
+function buildScoreboardModel(
   result: GameResult,
-  trackedPlayers: PlayerConfigEntry[],
+  trackedPlayers: readonly PlayerConfigEntry[],
 ): ClassicMatch | null {
   const queue = resolveQueueTypeFromGame(
     result.queueId,
@@ -93,4 +94,30 @@ export function buildScoreboardReport(
     },
   });
   return parsed.success ? parsed.data : null;
+}
+
+/**
+ * Renderer capability for a single guild's scoreboard report. Requires a
+ * branded `GuildTrackedRoster` so cross-server aliases can never enter a report.
+ */
+export function buildScoreboardReport(
+  result: GameResult,
+  roster: GuildTrackedRoster,
+): ClassicMatch | null {
+  return buildScoreboardModel(result, roster.players);
+}
+
+/**
+ * Whether a game result has enough complete scoreboard data to freeze and
+ * render for at least one tracked PUUID (alias-free global check).
+ */
+export function isScoreboardReportable(
+  result: GameResult,
+  trackedPuuids: readonly LeaguePuuid[],
+): boolean {
+  const syntheticPlayers: PlayerConfigEntry[] = trackedPuuids.map((puuid) => ({
+    alias: "tracked",
+    league: { leagueAccount: { puuid, region: "AMERICA_NORTH" } },
+  }));
+  return buildScoreboardModel(result, syntheticPlayers) !== null;
 }

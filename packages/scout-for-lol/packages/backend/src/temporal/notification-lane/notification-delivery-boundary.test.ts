@@ -8,6 +8,12 @@ import type * as NotificationArtifactModule from "#src/temporal/notification/not
 vi.mock("#src/temporal/notification-lane/notification-preparation.ts", () => ({
   readPostmatchPreparation: () => Promise.resolve(null),
   readPrematchPreparation: () => Promise.resolve(null),
+  readLegacyGlobalPostmatchPreparation: () => Promise.resolve(null),
+  readLegacyGlobalPrematchPreparation: () => Promise.resolve(null),
+}));
+vi.mock("#src/temporal/notification/notification-presentation.ts", () => ({
+  freezeNotificationMessage: (_record: unknown, message: unknown) =>
+    Promise.resolve(message),
 }));
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { NOTIFICATION_PRE_SEND_BUDGET_MS } from "@scout-for-lol/temporal/activity-contracts";
@@ -441,6 +447,9 @@ describe("the prematch-shaped path", () => {
     stubs.requireIntentRecord.mockResolvedValue(
       intentRecord("channel", "prematch"),
     );
+    stubs.fetchChannelForDelivery.mockResolvedValue({
+      guildId: "100000000000000001",
+    });
     stubs.resolveNotificationGate.mockResolvedValue({
       kind: "prematch",
       target: "channel",
@@ -471,6 +480,11 @@ describe("a preference changed after the delivery attempt started", () => {
       stubs.requireIntentRecord.mockResolvedValue(
         intentRecord("channel", kind),
       );
+      if (kind === "prematch") {
+        stubs.fetchChannelForDelivery.mockResolvedValue({
+          guildId: "100000000000000001",
+        });
+      }
       stubs.resolveNotificationGate.mockResolvedValue({
         kind,
         target: "channel",

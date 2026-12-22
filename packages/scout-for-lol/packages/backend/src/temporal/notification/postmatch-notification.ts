@@ -1,7 +1,6 @@
 import { prisma } from "#src/database/index.ts";
-import { getAccountConfigsByPuuids } from "#src/database/player-accounts.ts";
+import { getGuildTrackedRoster } from "#src/database/player-accounts.ts";
 import { readReportScoreboard } from "#src/evidence/report-scoreboard.ts";
-import { resolvePostmatchDeliveryChannels } from "#src/league/tasks/notification-filters.ts";
 import { matchLinkComponents } from "#src/league/tasks/postmatch/match-report-components.ts";
 import {
   attachPreparedMatchReport,
@@ -11,18 +10,14 @@ import {
 } from "#src/league/tasks/postmatch/match-report-generator.ts";
 import { attachReportImage } from "#src/league/tasks/postmatch/match-report-image.ts";
 import { buildScoreboardReport } from "#src/league/tasks/postmatch/scoreboard-report.ts";
-import { resolveScoutObservedMatchContext } from "#src/temporal/match/match-context.ts";
+import { resolveGuildObservedMatchContext } from "#src/temporal/match/match-context.ts";
 import type { ScoutReportComponentsSchema } from "#src/temporal/notification-lane/notification-receipts.ts";
 import type {
   ScoutAttestedReportArtifact,
   ScoutAttestedUnsupportedQueueNotice,
 } from "#src/temporal/notification/notification-artifact.ts";
 import { buildUnsupportedQueueMessage } from "#src/league/tasks/postmatch/unsupported-queue-notice.ts";
-import {
-  canonicalMatchTournamentCode,
-  classifyGame,
-  resolveQueueTypeFromGame,
-} from "@scout-for-lol/data";
+import { classifyGame, type DiscordGuildId } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { ApplicationFailure } from "@temporalio/common";
 import type { MessageCreateOptions } from "discord.js";
@@ -42,14 +37,22 @@ export type ScoutPreparedPostmatchNotification = {
 
 export async function preparePostmatchNotification(
   riotMatchId: RiotMatchId,
+  guildId: DiscordGuildId,
 ): Promise<ScoutPreparedPostmatchNotification> {
   const scoreboard = await readReportScoreboard(riotMatchId);
   if (scoreboard !== null) {
-    const players = await getAccountConfigsByPuuids(
+    const roster = await getGuildTrackedRoster(
+      guildId,
       scoreboard.trackedPuuids,
       prisma,
     );
-    const report = buildScoreboardReport(scoreboard.result, players);
+    if (roster.players.length === 0) {
+      throw ApplicationFailure.nonRetryable(
+        `No tracked player remains for ${riotMatchId} in guild ${guildId}`,
+        "MissingDomainRecord",
+      );
+    }
+    const report = buildScoreboardReport(scoreboard.result, roster);
     if (report === null)
       throw new Error(
         `Frozen report evidence is not renderable for ${riotMatchId}`,
@@ -63,34 +66,11 @@ export async function preparePostmatchNotification(
       components: "none",
     };
   }
-  // The OBSERVED roster, which is the one the minter used to decide this
-  // report was owed. Rebuilding it here asked a different question and could
-  // answer it differently for reasons outside the match: the live roster is
-  // narrowed by the Discord gateway's guild cache, and this Activity runs on
-  // the `background` queue while the mint runs on `realtime`, so the two are
-  // different worker pools. An empty rebuild produced no report at all, after
-  // the cursor had already advanced past the match.
-  //
-  // The subscription lookup below still asks who subscribes NOW, which is
-  // right — a channel that unsubscribed should not receive this. It is only
-  // the PUUIDs it is keyed by that belong to the past.
-  const context = await resolveScoutObservedMatchContext(riotMatchId);
-  const audience = await resolvePostmatchDeliveryChannels({
-    puuids: context.trackedPlayers.map(
-      (player) => player.league.leagueAccount.puuid,
-    ),
-    queueType: resolveQueueTypeFromGame(
-      context.matchData.info.queueId,
-      context.matchData.info.gameMode,
-      context.matchData.info.gameType,
-      canonicalMatchTournamentCode(context.matchData),
-    ),
-  });
-  const report = await prepareMatchReport(
-    context.matchData,
-    context.trackedPlayers,
-    { targetGuildIds: audience.guildIds },
-  );
+  // The OBSERVED roster, narrowed to `guildId`'s branded `GuildTrackedRoster`
+  // so each Discord server's report only ever includes the accounts and aliases
+  // configured in that server.
+  const context = await resolveGuildObservedMatchContext(riotMatchId, guildId);
+  const report = await prepareMatchReport(context.matchData, context.roster);
   if (report === undefined || "notice" in report) {
     // The report generator found no tracked player it could render. An intent
     // exists for this match, so that is a disagreement between the producer
@@ -176,32 +156,35 @@ function unsupportedGame(
 
 /**
  * Whether this match's queue is one Scout cannot classify, and if so what the
- * notice must say. Reads the same evidence the minter classified: the frozen
- * report scoreboard when one stands, otherwise the observed payload and roster.
+ * notice must say for `guildId`. Reads the same evidence the minter classified:
+ * the frozen report scoreboard when one stands, otherwise the observed payload
+ * and guild-scoped roster.
  */
 export async function resolveUnsupportedPostmatchGame(
   riotMatchId: RiotMatchId,
+  guildId: DiscordGuildId,
 ): Promise<ScoutUnsupportedPostmatchGame | null> {
   const scoreboard = await readReportScoreboard(riotMatchId);
   if (scoreboard !== null) {
     const classification = classifyGame(scoreboard.result);
     if (classification.kind === "queue") return null;
-    const players = await getAccountConfigsByPuuids(
+    const roster = await getGuildTrackedRoster(
+      guildId,
       scoreboard.trackedPuuids,
       prisma,
     );
     return unsupportedGame(
       classification,
-      players.map((player) => player.alias),
+      roster.players.map((player) => player.alias),
     );
   }
-  const context = await resolveScoutObservedMatchContext(riotMatchId);
+  const context = await resolveGuildObservedMatchContext(riotMatchId, guildId);
   const classification = classifyGame(context.matchData.info);
   return classification.kind === "queue"
     ? null
     : unsupportedGame(
         classification,
-        context.trackedPlayers.map((player) => player.alias),
+        context.roster.players.map((player) => player.alias),
       );
 }
 

@@ -1,4 +1,3 @@
-import { clashSurfaceEnabledForPuuids } from "#src/league/clash/access.ts";
 import { attachClashChrome } from "#src/league/clash/chrome.ts";
 import { readClientObservedBots } from "#src/league/tasks/prematch/client-bot-roster.ts";
 import {
@@ -11,23 +10,29 @@ import {
   buildFallbackPrematchEmbed,
   buildPrematchPayload,
 } from "#src/league/tasks/prematch/prematch-notification.ts";
-import type { ScoutAttestedPrematchArtifact } from "#src/temporal/notification/notification-artifact.ts";
 import {
   PrematchFallbackEmbedSchema,
   type PrematchPreparation,
+  type PrematchPresentation,
 } from "#src/temporal/notification-lane/notification-preparation.ts";
 import type { ScoutPrematchContext } from "#src/temporal/prematch/prematch-context.ts";
-import { resumeArchivedPrematchContext } from "#src/temporal/prematch/prematch-resume.ts";
+import {
+  resumeArchivedPrematchContext,
+  resumeGuildArchivedPrematchContext,
+  type ScoutGuildPrematchContext,
+} from "#src/temporal/prematch/prematch-resume.ts";
 import {
   resolveQueueTypeFromGame,
+  type DiscordGuildId,
   type LoadingScreenData,
 } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { loadingScreenToImage } from "@scout-for-lol/report";
+import { ApplicationFailure } from "@temporalio/common";
 import type { MessageCreateOptions } from "discord.js";
 import { AttachmentBuilder, EmbedBuilder } from "discord.js";
 
-/** The snapshot this intent announces, or a broken contract. */
+/** The archived prematch snapshot for global PUUID checks (not guild display). */
 export async function requireArchivedPrematchContext(
   riotMatchId: RiotMatchId,
   abortSignal?: AbortSignal,
@@ -45,23 +50,44 @@ export async function requireArchivedPrematchContext(
   return context;
 }
 
-function regionOf(context: ScoutPrematchContext) {
-  const first = context.trackedPlayers[0];
-  if (first === undefined) {
+/** The archived prematch snapshot scoped strictly to ONE Discord guild. */
+async function requireGuildArchivedPrematchContext(
+  riotMatchId: RiotMatchId,
+  guildId: DiscordGuildId,
+  abortSignal?: AbortSignal,
+): Promise<ScoutGuildPrematchContext> {
+  const context = await resumeGuildArchivedPrematchContext(
+    riotMatchId,
+    guildId,
+    undefined,
+    abortSignal,
+  );
+  if (context === null) {
     throw new Error(
+      `A prematch intent names ${riotMatchId} but no prematch snapshot was ever archived for it, so there is nothing to announce`,
+    );
+  }
+  return context;
+}
+
+function regionOf(context: ScoutGuildPrematchContext) {
+  const first = context.roster.players[0];
+  if (first === undefined) {
+    throw ApplicationFailure.nonRetryable(
       `The archived prematch snapshot for ${context.riotMatchId} names no tracked player, so no region can be resolved for it`,
+      "MissingDomainRecord",
     );
   }
   return first.league.leagueAccount.region;
 }
 
-export async function buildPrematchLoadingScreenData(
-  context: ScoutPrematchContext,
-  clashEnabled?: boolean,
+async function buildPrematchLoadingScreenData(
+  context: ScoutGuildPrematchContext,
+  clashEnabled: boolean,
 ): Promise<LoadingScreenData> {
   const region = regionOf(context);
   const trackedPuuids = new Set(
-    context.trackedPlayers.map((player) => player.league.leagueAccount.puuid),
+    context.roster.players.map((player) => player.league.leagueAccount.puuid),
   );
   const [ranks, observedBots] = await Promise.all([
     fetchParticipantRanks(context.gameInfo, region),
@@ -74,59 +100,47 @@ export async function buildPrematchLoadingScreenData(
       prefetchedRanks: ranks,
       observedBots,
     }),
-    clashEnabled ?? (await clashSurfaceEnabledForPuuids([...trackedPuuids])),
+    clashEnabled,
   );
 }
 
-async function prematchBaseContent(
-  context: ScoutPrematchContext,
-  clashEnabled?: boolean,
-): Promise<string> {
+function prematchBaseContent(
+  context: ScoutGuildPrematchContext,
+  clashEnabled: boolean,
+): string {
   const gameInfo = context.gameInfo;
   return formatPrematchMessage(
-    context.trackedPlayers,
+    context.roster,
     resolveQueueTypeFromGame(
       gameInfo.gameQueueConfigId,
       gameInfo.gameMode,
       gameInfo.gameType,
     ),
     gameInfo.gameMode,
-    clashEnabled ??
-      (await clashSurfaceEnabledForPuuids(
-        context.trackedPlayers.map(
-          (player) => player.league.leagueAccount.puuid,
-        ),
-      )),
+    clashEnabled,
   );
-}
-
-export async function resolvePrematchContentBase(
-  context: ScoutPrematchContext,
-  artifact: ScoutAttestedPrematchArtifact["artifact"],
-  clashEnabled?: boolean,
-): Promise<string> {
-  return artifact === "image"
-    ? await prematchBaseContent(context, clashEnabled)
-    : "";
 }
 
 export async function preparePrematchNotification(
   riotMatchId: RiotMatchId,
-  clashEnabled?: boolean,
+  presentation: PrematchPresentation,
 ): Promise<PrematchPreparation["message"]> {
-  const context = await requireArchivedPrematchContext(riotMatchId);
+  const context = await requireGuildArchivedPrematchContext(
+    riotMatchId,
+    presentation.guildId,
+  );
   let data: LoadingScreenData;
   try {
-    data = await buildPrematchLoadingScreenData(context, clashEnabled);
+    data = await buildPrematchLoadingScreenData(
+      context,
+      presentation.clashEnabled,
+    );
   } catch (error) {
     if (error instanceof UnsupportedLoadingScreenQueueError) {
       return {
         kind: "text",
         embed: PrematchFallbackEmbedSchema.parse(
-          buildFallbackPrematchEmbed(
-            context.gameInfo,
-            context.trackedPlayers,
-          ).toJSON(),
+          buildFallbackPrematchEmbed(context.gameInfo, context.roster).toJSON(),
         ),
       };
     }
@@ -135,7 +149,7 @@ export async function preparePrematchNotification(
   return {
     kind: "loading-screen",
     data,
-    content: await prematchBaseContent(context, clashEnabled),
+    content: prematchBaseContent(context, presentation.clashEnabled),
   };
 }
 
@@ -166,11 +180,12 @@ export async function buildPreparedPrematchNotificationMessage(
 export async function buildPrematchNotificationMessage(
   riotMatchId: RiotMatchId,
   artifact: { artifact: "image"; bytes: Uint8Array } | { artifact: "none" },
-  clashEnabled?: boolean,
+  presentation: PrematchPresentation,
   abortSignal?: AbortSignal,
 ): Promise<MessageCreateOptions> {
-  const context = await requireArchivedPrematchContext(
+  const context = await requireGuildArchivedPrematchContext(
     riotMatchId,
+    presentation.guildId,
     abortSignal,
   );
   const gameInfo = context.gameInfo;
@@ -179,10 +194,9 @@ export async function buildPrematchNotificationMessage(
       ? loadingScreenAttachment(gameInfo.gameId.toString(), artifact.bytes)
       : [undefined, undefined];
   return buildPrematchPayload({
-    baseContent: await prematchBaseContent(context, clashEnabled),
+    baseContent: prematchBaseContent(context, presentation.clashEnabled),
     loadingScreenAttachment: attachment,
     loadingScreenEmbed: embed,
-    fallbackEmbed: () =>
-      buildFallbackPrematchEmbed(gameInfo, context.trackedPlayers),
+    fallbackEmbed: () => buildFallbackPrematchEmbed(gameInfo, context.roster),
   });
 }
