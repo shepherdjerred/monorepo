@@ -5,7 +5,13 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { Size, type Chart } from "cdk8s";
-import { Cpu, EnvValue, Secret } from "cdk8s-plus-31";
+import {
+  Cpu,
+  DeploymentStrategy,
+  EnvValue,
+  PercentOrAbsolute,
+  Secret,
+} from "cdk8s-plus-31";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
@@ -34,6 +40,47 @@ import {
 /** Egress to one endpoint's pods on its port. */
 function endpointEgress(endpoint: Endpoint) {
   return { to: [endpoint.peer()], ports: [endpoint.tcp()] };
+}
+
+function createDeliveryWorkerNetworkPolicy(
+  chart: Chart,
+  activation: DeliveryExecutorActivation,
+) {
+  new KubeNetworkPolicy(chart, "delivery-worker-network", {
+    spec: {
+      podSelector: { matchLabels: { component: "delivery-worker" } },
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [prometheusIngressRule([9464, 9465])],
+      egress: [
+        dnsEgressRule(),
+        endpointEgress(ERRORS_INGEST_ENDPOINT),
+        ...temporalTelemetryEgressRules(),
+        externalHttpsEgressRule(),
+        tailnetHttpsEgressRule(),
+        ...(activation.workerRegistryItemId === undefined
+          ? []
+          : [kubernetesApiEgressRule()]),
+        {
+          to: [{ podSelector: { matchLabels: { app: "temporal-server" } } }],
+          ports: [tcp(7233)],
+        },
+        {
+          to: [DELIVERY_ENDPOINT.namespacePeer()],
+          ports: [DELIVERY_ENDPOINT.tcp()],
+        },
+        flagsEgress(),
+        // The stream-idle gate reads Streambot's `GET /busy` before a media
+        // release restarts it.
+        endpointEgress(STREAMBOT_METRICS_ENDPOINT),
+        // Worker poller proofs query Prometheus. NetworkPolicy matches the pod
+        // port, the authenticated gateway's, not the Service's 9090.
+        {
+          to: [prometheusServerPeer()],
+          ports: [tcp(PROMETHEUS_GATEWAY_PORT)],
+        },
+      ],
+    },
+  });
 }
 
 export function createDeliveryWorker(
@@ -164,6 +211,12 @@ export function createDeliveryWorker(
     name: "temporal-delivery-worker",
     deploymentName: "temporal-delivery-worker",
     component: "delivery-worker",
+    // Stateless activity worker (no PVCs, maxConcurrentActivityTaskExecutions=4):
+    // RollingUpdate keeps a replacement poller ready before terminating the old pod.
+    strategy: DeploymentStrategy.rollingUpdate({
+      maxSurge: PercentOrAbsolute.absolute(1),
+      maxUnavailable: PercentOrAbsolute.absolute(0),
+    }),
     cpuRequest: Cpu.millis(100),
     cpuLimit: Cpu.millis(1000),
     memoryRequest: Size.mebibytes(320),
@@ -203,40 +256,6 @@ export function createDeliveryWorker(
       }),
     },
   });
-  new KubeNetworkPolicy(chart, "delivery-worker-network", {
-    spec: {
-      podSelector: { matchLabels: { component: "delivery-worker" } },
-      policyTypes: ["Ingress", "Egress"],
-      ingress: [prometheusIngressRule([9464, 9465])],
-      egress: [
-        dnsEgressRule(),
-        endpointEgress(ERRORS_INGEST_ENDPOINT),
-        ...temporalTelemetryEgressRules(),
-        externalHttpsEgressRule(),
-        tailnetHttpsEgressRule(),
-        ...(activation.workerRegistryItemId === undefined
-          ? []
-          : [kubernetesApiEgressRule()]),
-        {
-          to: [{ podSelector: { matchLabels: { app: "temporal-server" } } }],
-          ports: [tcp(7233)],
-        },
-        {
-          to: [DELIVERY_ENDPOINT.namespacePeer()],
-          ports: [DELIVERY_ENDPOINT.tcp()],
-        },
-        flagsEgress(),
-        // The stream-idle gate reads Streambot's `GET /busy` before a media
-        // release restarts it.
-        endpointEgress(STREAMBOT_METRICS_ENDPOINT),
-        // Worker poller proofs query Prometheus. NetworkPolicy matches the pod
-        // port, the authenticated gateway's, not the Service's 9090.
-        {
-          to: [prometheusServerPeer()],
-          ports: [tcp(PROMETHEUS_GATEWAY_PORT)],
-        },
-      ],
-    },
-  });
+  createDeliveryWorkerNetworkPolicy(chart, activation);
   return deployment;
 }

@@ -1,7 +1,12 @@
 import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { Size, type Chart } from "cdk8s";
-import { Cpu, EnvValue } from "cdk8s-plus-31";
+import {
+  Cpu,
+  DeploymentStrategy,
+  EnvValue,
+  PercentOrAbsolute,
+} from "cdk8s-plus-31";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
   dnsEgressRule,
@@ -20,6 +25,12 @@ export function createDeliveryWorkflowWorker(
     name: "temporal-delivery-workflows",
     deploymentName: "temporal-delivery-workflows",
     component: "delivery-workflows",
+    // Stateless deterministic workflow worker (no PVCs): RollingUpdate prevents
+    // poller gaps during delivery-control-plane rollouts.
+    strategy: DeploymentStrategy.rollingUpdate({
+      maxSurge: PercentOrAbsolute.absolute(1),
+      maxUnavailable: PercentOrAbsolute.absolute(0),
+    }),
     featureFlagsEnabled: false,
     cpuRequest: Cpu.millis(100),
     cpuLimit: Cpu.millis(1000),

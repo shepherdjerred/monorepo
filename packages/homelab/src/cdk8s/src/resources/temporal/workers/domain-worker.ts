@@ -1,5 +1,4 @@
-import type { Chart } from "cdk8s";
-import { Size } from "cdk8s";
+import { Duration, Size, type Chart } from "cdk8s";
 import {
   Capability,
   type Cpu,
@@ -77,6 +76,17 @@ export type TemporalDomainWorkerProps = {
    * Callers setting this must size `memoryLimit` to include this tmpfs budget.
    */
   tmpSizeLimitInMemory?: Size;
+  /**
+   * Deployment rollout strategy. Defaults to `Recreate` so PVC-mounted or
+   * single-executor workers never overlap; stateless workers with zero PVCs
+   * may opt into `RollingUpdate`.
+   */
+  strategy?: DeploymentStrategy;
+  /**
+   * Optional pod termination grace period in seconds. When omitted, the
+   * Deployment uses Kubernetes' default (30 s).
+   */
+  terminationGracePeriodSeconds?: number;
 };
 
 function createTmpVolume(
@@ -99,6 +109,19 @@ function createTmpVolume(
     `${props.component}-tmp`,
     options,
   );
+}
+
+function workerRolloutOptions(props: TemporalDomainWorkerProps) {
+  return {
+    strategy: props.strategy ?? DeploymentStrategy.recreate(),
+    ...(props.terminationGracePeriodSeconds === undefined
+      ? {}
+      : {
+          terminationGracePeriod: Duration.seconds(
+            props.terminationGracePeriodSeconds,
+          ),
+        }),
+  };
 }
 
 function workerMetricsServiceName(
@@ -147,7 +170,7 @@ export function createTemporalDomainWorker(
       : undefined);
   const deployment = new Deployment(chart, props.name, {
     replicas: 1,
-    strategy: DeploymentStrategy.recreate(),
+    ...workerRolloutOptions(props),
     dns: DEFAULT_POD_DNS,
     metadata: {
       ...(deploymentName === undefined ? {} : { name: deploymentName }),
