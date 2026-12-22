@@ -56,6 +56,7 @@ export function ChallengeCatalog() {
             <span className="sr-only">Search challenges</span>
             <Input
               id="challenge-search"
+              name="search"
               type="search"
               placeholder="Search challenges"
               value={query}

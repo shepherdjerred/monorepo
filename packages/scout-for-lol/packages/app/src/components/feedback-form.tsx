@@ -17,6 +17,16 @@ type Screenshot = {
   file: File | null;
   status: "uploading" | "ready" | "failed";
 };
+const SUPPORTED_IMAGE_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+]);
+
+function isSupportedScreenshot(file: File): boolean {
+  return file.size <= 10 * 1024 * 1024 && SUPPORTED_IMAGE_TYPES.has(file.type);
+}
+
 function fileBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -194,6 +204,7 @@ export function FeedbackForm(props: {
           <Label htmlFor={fieldId}>Your message</Label>
           <Textarea
             id={fieldId}
+            name="message"
             value={body}
             rows={5}
             maxLength={4000}
@@ -211,6 +222,7 @@ export function FeedbackForm(props: {
             <Label htmlFor={`${fieldId}-files`}>Screenshots (optional)</Label>
             <input
               id={`${fieldId}-files`}
+              name="screenshots"
               type="file"
               accept="image/png,image/jpeg,image/webp"
               multiple
@@ -221,13 +233,7 @@ export function FeedbackForm(props: {
                 event.target.value = "";
                 if (
                   files.length + screenshots.length > 5 ||
-                  files.some(
-                    (file) =>
-                      file.size > 10 * 1024 * 1024 ||
-                      !["image/png", "image/jpeg", "image/webp"].includes(
-                        file.type,
-                      ),
-                  )
+                  files.some((file) => !isSupportedScreenshot(file))
                 ) {
                   setError(
                     "Choose up to five PNG, JPEG, or WebP screenshots, 10 MiB or less each.",

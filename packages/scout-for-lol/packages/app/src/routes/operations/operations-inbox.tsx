@@ -82,6 +82,8 @@ function ConversationDetail(props: {
   if (detail.isPending) return <p role="status">Loading conversation…</p>;
   if (detail.error !== null) return <p role="alert">{detail.error.message}</p>;
   if (conversation === undefined) return null;
+  const statuses = ["OPEN", "WAITING_ON_USER", "RESOLVED"] as const;
+  const categories = ["", "HELP", "BUG", "IDEA"] as const;
   return (
     <section className="space-y-5 rounded-lg border border-border p-5">
       <h2 className="text-xl font-semibold">
@@ -93,17 +95,13 @@ function ConversationDetail(props: {
         <Label htmlFor="support-status">Status</Label>
         <select
           id="support-status"
+          name="status"
           className="rounded border border-border bg-scout-surface p-2"
           value={conversation.status}
           disabled={update.isPending}
           onChange={(event) => {
-            const status = event.target.value;
-            if (
-              status === "OPEN" ||
-              status === "WAITING_ON_USER" ||
-              status === "RESOLVED"
-            )
-              update.mutate({ id: props.id, status });
+            const status = statuses.find((s) => s === event.target.value);
+            if (status !== undefined) update.mutate({ id: props.id, status });
           }}
         >
           <option value="OPEN">Open</option>
@@ -113,17 +111,13 @@ function ConversationDetail(props: {
         <Label htmlFor="support-category">Label</Label>
         <select
           id="support-category"
+          name="category"
           className="rounded border border-border bg-scout-surface p-2"
           value={conversation.category ?? ""}
           disabled={update.isPending}
           onChange={(event) => {
-            const category = event.target.value;
-            if (
-              category === "" ||
-              category === "HELP" ||
-              category === "BUG" ||
-              category === "IDEA"
-            )
+            const category = categories.find((c) => c === event.target.value);
+            if (category !== undefined)
               update.mutate({
                 id: props.id,
                 category: category === "" ? null : category,
@@ -202,6 +196,7 @@ function ConversationDetail(props: {
         </Label>
         <Textarea
           id="support-reply"
+          name="reply"
           value={body}
           required
           rows={4}
@@ -286,14 +281,14 @@ export function OperationsInbox() {
       refetchInterval: 30_000,
     }),
   );
+  const refresh = () =>
+    void queryClient.invalidateQueries({
+      queryKey: trpc.operations.inbox.pathKey(),
+    });
   const retryStorage = useMutation(
     trpc.operations.inbox.retryStorage.mutationOptions({
       retry: false,
-      onSuccess: () => {
-        void queryClient.invalidateQueries({
-          queryKey: trpc.operations.inbox.pathKey(),
-        });
-      },
+      onSuccess: refresh,
     }),
   );
   const inbox = useInfiniteQuery(
@@ -305,11 +300,6 @@ export function OperationsInbox() {
       },
     ),
   );
-  const refresh = () => {
-    void queryClient.invalidateQueries({
-      queryKey: trpc.operations.inbox.pathKey(),
-    });
-  };
   const selected = params.get("conversation");
   const first = inbox.data?.pages[0];
   return (
@@ -365,6 +355,7 @@ export function OperationsInbox() {
       <div className="flex flex-wrap gap-4 text-sm">
         <label className="flex items-center gap-2">
           <input
+            name="unreadOnly"
             type="checkbox"
             checked={unreadOnly}
             onChange={(event) => {
@@ -375,6 +366,7 @@ export function OperationsInbox() {
         </label>
         <label className="flex items-center gap-2">
           <input
+            name="needsReplyOnly"
             type="checkbox"
             checked={needsReplyOnly}
             onChange={(event) => {

@@ -79,6 +79,7 @@ function FilterBar(props: {
       <div className="w-56">
         <FilterSelect
           label="Queue"
+          name="queue"
           value={props.filter.queue}
           options={QUEUE_FILTER_OPTIONS}
           onChange={(queue) => {
@@ -90,6 +91,7 @@ function FilterBar(props: {
         <Label htmlFor="operations-search">Match, intent or batch</Label>
         <Input
           id="operations-search"
+          name="search"
           value={props.filter.search}
           placeholder="NA1_1234567890"
           onChange={(event) => {
@@ -144,6 +146,7 @@ function MatchLookup(props: {
           <div className="flex gap-2">
             <Input
               id="operations-match"
+              name="matchId"
               className="max-w-xs"
               value={props.value}
               placeholder="NA1_1234567890"

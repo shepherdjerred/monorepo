@@ -68,27 +68,20 @@ function guildNavIcon(to: string) {
 function ToolNavIcon(props: { to: string }) {
   if (props.to === "/feedback")
     return <MessageSquare className="size-4 shrink-0 text-scout-subtle" />;
-  if (props.to === "/") {
+  if (props.to === "/")
     return <House className="size-4 shrink-0 text-scout-subtle" />;
-  }
-  if (props.to === "/explore") {
+  if (props.to === "/explore")
     return <Compass className="size-4 shrink-0 text-scout-subtle" />;
-  }
-  if (props.to === "/players") {
+  if (props.to === "/players")
     return <Users className="size-4 shrink-0 text-scout-subtle" />;
-  }
-  if (props.to === "/challenges") {
+  if (props.to === "/challenges")
     return <Target className="size-3.5 shrink-0 text-scout-subtle" />;
-  }
-  if (props.to === "/clash") {
+  if (props.to === "/clash")
     return <Trophy className="size-4 shrink-0 text-scout-subtle" />;
-  }
-  if (props.to === "/dares") {
+  if (props.to === "/dares")
     return <Target className="size-4 shrink-0 text-scout-subtle" />;
-  }
-  if (props.to.startsWith("/halls")) {
+  if (props.to.startsWith("/halls"))
     return <Trophy className="size-4 shrink-0 text-scout-subtle" />;
-  }
   return props.to.startsWith("/operations") ? (
     <Wrench className="size-4 shrink-0 text-scout-subtle" />
   ) : null;
@@ -259,6 +252,7 @@ function ManageScoutSection(props: {
       </label>
       <select
         id="manage-scout-server"
+        name="guildId"
         value={props.guildId ?? ""}
         onChange={(event) => {
           const guildId = event.target.value;

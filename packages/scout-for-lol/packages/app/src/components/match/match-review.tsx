@@ -87,6 +87,7 @@ function MatchReviewContent(props: {
       <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
         Review player
         <select
+          name="reviewPlayer"
           className="max-w-full rounded-md border bg-background p-2"
           value={selectedId ?? ""}
           onChange={(event) => {

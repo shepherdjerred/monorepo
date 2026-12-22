@@ -37,6 +37,7 @@ function SuppressFields(props: {
       <Label htmlFor="operations-note">Why now</Label>
       <Textarea
         id="operations-note"
+        name="note"
         rows={3}
         maxLength={280}
         value={props.draft.note}
@@ -65,6 +66,7 @@ function DeliveryFields(props: {
         <Label htmlFor="operations-attempt">Attempt</Label>
         <Input
           id="operations-attempt"
+          name="attemptNonce"
           readOnly
           value={draft.attemptNonce}
           className="font-mono"
@@ -110,6 +112,7 @@ function DeliveryFields(props: {
             <Label htmlFor="operations-message">Message id</Label>
             <Input
               id="operations-message"
+              name="messageId"
               value={draft.messageId}
               inputMode="numeric"
               onChange={(event) => {
@@ -122,6 +125,7 @@ function DeliveryFields(props: {
             <div className="flex gap-2">
               <Input
                 id="operations-delivered-at"
+                name="deliveredAt"
                 value={draft.deliveredAt}
                 placeholder="2026-09-13T10:30:00Z"
                 onChange={(event) => {

@@ -94,6 +94,7 @@ export function AutoGraphSeedForm(props: {
           </div>
           <Switch
             id="auto-setup-exclude-aram"
+            name="excludeAram"
             checked={props.excludeAram}
             disabled={props.isBusy}
             onCheckedChange={props.onExcludeAramChange}

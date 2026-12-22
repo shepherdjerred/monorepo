@@ -64,7 +64,9 @@ export const ExploreSidebar = memo(function ExploreSidebarView(props: {
         <div className="relative px-0.5">
           <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-scout-subtle" />
           <input
+            name="chatSearch"
             type="search"
+            aria-label="Search chats"
             value={search}
             placeholder="Search chats…"
             className="h-8 w-full rounded-md border border-transparent bg-scout-hover/50 px-2.5 pl-7 text-sm text-scout-ink placeholder:text-scout-subtle !outline-none transition-colors hover:bg-scout-hover/80 focus:border-scout-border/70 focus:bg-scout-surface focus:!outline-none focus-visible:!outline-none"

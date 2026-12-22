@@ -169,6 +169,7 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
         </label>
         <input
           id="review-time"
+          name="reviewTime"
           className="w-full accent-primary"
           type="range"
           min={first.timestampMs}
@@ -181,29 +182,23 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
           }}
         />
         <div className="flex flex-wrap gap-2">
-          {[600_000, 900_000, 1_200_000]
-            .filter((value) => value <= end)
-            .map((value) => (
-              <Button
-                key={value}
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setTime(value);
-                }}
-              >
-                {matchClock(value)}
-              </Button>
-            ))}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setTime(end);
-            }}
-          >
-            End
-          </Button>
+          {[
+            ...[600_000, 900_000, 1_200_000]
+              .filter((value) => value <= end)
+              .map((value) => [value, matchClock(value)] as const),
+            [end, "End"] as const,
+          ].map(([value, label]) => (
+            <Button
+              key={label}
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setTime(value);
+              }}
+            >
+              {label}
+            </Button>
+          ))}
         </div>
         <p className="text-sm text-scout-subtle" aria-live="polite">
           {snapshot === undefined
@@ -314,6 +309,7 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
           <label className="text-sm">
             Team
             <select
+              name="teamFilter"
               className="ml-2 rounded border bg-background p-2"
               value={teamFilter}
               onChange={(event) => {
@@ -331,6 +327,7 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
           <label className="text-sm">
             Player
             <select
+              name="playerFilter"
               className="ml-2 max-w-52 rounded border bg-background p-2"
               value={playerFilter}
               onChange={(event) => {

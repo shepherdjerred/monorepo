@@ -79,6 +79,7 @@ export function PeopleTab(props: {
         </label>
         <select
           id="community-player"
+          name="playerId"
           className="block rounded border border-scout-border bg-scout-surface p-2 text-sm"
           value={selected ?? ""}
           onChange={(event) => {
