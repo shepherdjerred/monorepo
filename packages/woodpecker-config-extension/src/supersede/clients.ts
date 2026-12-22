@@ -66,7 +66,7 @@ function isOlderMainPush(
     entry.event === "push" &&
     entry.branch === defaultBranch &&
     entry.ref === `refs/heads/${defaultBranch}` &&
-    ["created", "pending", "running"].includes(entry.status)
+    ["pending", "running"].includes(entry.status)
   );
 }
 
@@ -110,7 +110,7 @@ export async function listActiveCandidates(
   defaultBranch: string,
 ): Promise<ActiveMainSummary[]> {
   const candidates = new Map<number, ActiveMainSummary>();
-  for (const status of ["running", "pending", "created"]) {
+  for (const status of ["running", "pending"]) {
     await collectCandidatesForStatus({
       api,
       prefix,
@@ -133,7 +133,7 @@ export async function loadActiveDetails(
     const detail = ActiveMainDetailSchema.parse(
       await api.json(`${prefix}/${summary.number.toString()}`),
     );
-    if (["created", "pending", "running"].includes(detail.status)) {
+    if (["pending", "running"].includes(detail.status)) {
       details.push(detail);
     }
   }
