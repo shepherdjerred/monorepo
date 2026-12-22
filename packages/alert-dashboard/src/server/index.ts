@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/bun";
 import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
+import { sanitizeConsoleError } from "@shepherdjerred/console-server";
 import {
   SERVICE_CATALOG,
   ServiceIndex,
@@ -39,12 +40,15 @@ import { reconcileAndPublish } from "#server/reconciliation";
 import { serializedWorker } from "#server/serialized-worker";
 import { systemClock } from "#shared/time";
 
-Sentry.init(
-  privateServerErrorOptions(
+const errorReplacement = "Hub error (details redacted)";
+Sentry.init({
+  ...privateServerErrorOptions(
     Bun.env["ENVIRONMENT"] ?? "production",
-    "Hub error (details redacted)",
+    errorReplacement,
   ),
-);
+  beforeSend: (event, hint) =>
+    sanitizeConsoleError(event, hint.originalException, errorReplacement),
+});
 
 const metrics = new Metrics();
 const featureFlags = await initFeatureFlagClient({

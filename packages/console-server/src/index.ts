@@ -47,6 +47,7 @@ export { cacheControlFor } from "./static.ts";
 export {
   reportConsoleError,
   runWithConsoleErrorReporting,
+  sanitizeConsoleError,
 } from "./error-reporting.ts";
 export {
   buildServerThemeCookie,

@@ -1,11 +1,14 @@
 import * as Sentry from "@sentry/bun";
+import { HTTPException } from "hono/http-exception";
 import { expect, test } from "vitest";
+import { z } from "zod";
 import { createConsoleServer } from "./server.ts";
 import {
   consoleErrorReporter,
   flushConsoleReporting,
   reportConsoleError,
   runWithConsoleErrorReporting,
+  sanitizeConsoleError,
 } from "./error-reporting.ts";
 
 test("opted-in console listeners send private errors and flush independently", async () => {
@@ -47,6 +50,8 @@ test("opted-in console listeners send private errors and flush independently", a
     const second = makeServer("second");
     Sentry.setUser({ email: "private@example.invalid" });
     Sentry.setTag("private", "secret-tag-value");
+    Sentry.setTag("prismaCode", "P1017");
+    Sentry.setTag("httpStatus", "599");
     Sentry.setContext("private", { value: "secret-context-value" });
     const firstResponse = await first.app.request("/fail");
     expect(firstResponse.status).toBe(500);
@@ -73,10 +78,37 @@ test("opted-in console listeners send private errors and flush independently", a
       }),
     ).rejects.toBe(startupFailure);
     reportConsoleError(new Error("private background detail"));
+    reportConsoleError(
+      new HTTPException(503, {
+        message: "private upstream body",
+        cause: Object.assign(new Error("private database detail"), {
+          name: "PrismaClientKnownRequestError",
+          code: "P2028",
+          meta: { values: "private column values" },
+        }),
+      }),
+    );
     await flushConsoleReporting();
-    expect(envelopes).toHaveLength(4);
+    expect(envelopes).toHaveLength(5);
     expect(envelopes[2]).not.toContain("private startup detail");
     expect(envelopes[3]).not.toContain("private background detail");
+    const event = z
+      .object({
+        tags: z.record(z.string(), z.string()),
+        fingerprint: z.array(z.string()).optional(),
+        exception: z.object({
+          values: z.array(z.object({ value: z.string() })),
+        }),
+      })
+      .parse(JSON.parse(envelopes[4]?.trim().split("\n").at(-1) ?? ""));
+    expect(event.tags).toEqual({ prismaCode: "P2028", httpStatus: "503" });
+    expect(event.fingerprint).toBeUndefined();
+    expect(event.exception.values).toEqual([
+      { value: "Error details redacted" },
+    ]);
+    expect(envelopes.join(" ")).not.toMatch(
+      /"prismaCode":"P1017"|"httpStatus":"599"|private upstream body|private database detail|private column values/,
+    );
     expect(() =>
       consoleErrorReporter({
         ...config,
@@ -86,4 +118,29 @@ test("opted-in console listeners send private errors and flush independently", a
   } finally {
     await ingest.stop();
   }
+});
+
+test("omits arbitrary or malformed fields and keeps the configured replacement", () => {
+  const event: Sentry.ErrorEvent = {
+    type: undefined,
+    tags: { prismaCode: "P2028", httpStatus: "500" },
+    exception: { values: [{ type: "Error", value: "private" }] },
+    fingerprint: ["existing-group"],
+  };
+  const arbitrary = Object.assign(new Error("private"), {
+    code: "P2028",
+    status: 503,
+  });
+  expect(
+    sanitizeConsoleError(event, arbitrary, "redacted by producer"),
+  ).toEqual({
+    type: undefined,
+    exception: { values: [{ type: "Error", value: "redacted by producer" }] },
+    fingerprint: ["existing-group"],
+  });
+  const malformed = Object.assign(new Error("private"), {
+    name: "PrismaClientKnownRequestError",
+    code: "P2028 with private suffix",
+  });
+  expect(sanitizeConsoleError(event, malformed).tags).toBeUndefined();
 });
