@@ -44,10 +44,11 @@ test("refresh runner completes its bootstrap without a GitHub token", async () =
       `#!/bin/bash\nif [ "\${1:-}" = -e ]; then printf '%s' '${"a".repeat(40)}'; else echo BOOTSTRAP_COMPLETE; fi\n`,
       { mode: 0o755 },
     );
+    const bunxLog = path.join(directory, "bunx.log");
     const envFile = path.join(directory, "functions.sh");
     await writeFile(
       envFile,
-      `git() { if [ "\${3:-}" = rev-parse ]; then printf '%s\\n' '${"a".repeat(40)}'; fi; }\nmise() { [ -z "\${GH_TOKEN+x}" ] || return 1; if [ "\${1:-}" = bin-paths ]; then echo /usr/bin; fi; }\nbun() { :; }\nbunx() { :; }\n`,
+      `git() { if [ "\${3:-}" = rev-parse ]; then printf '%s\\n' '${"a".repeat(40)}'; fi; }\nmise() { [ -z "\${GH_TOKEN+x}" ] || return 1; if [ "\${1:-}" = bin-paths ]; then echo /usr/bin; fi; }\nbun() { :; }\nbunx() { printf '%s\\n' "$*" >> ${quoteBashPath(bunxLog)}; }\n`,
     );
     const source = await readFile(
       new URL("../../../../ci/ci-image/image-refresh-run.sh", import.meta.url),
@@ -75,6 +76,11 @@ test("refresh runner completes its bootstrap without a GitHub token", async () =
     });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("BOOTSTRAP_COMPLETE");
+    const bunxCalls = await readFile(bunxLog, "utf8");
+    expect(bunxCalls).toContain("turbo run generate");
+    expect(bunxCalls).toContain("--filter=@homelab/cdk8s...");
+    expect(bunxCalls).toContain("--filter=@shepherdjerred/delivery...");
+    expect(bunxCalls).not.toContain("tasknotes-windows");
     expect(
       job().spec.template.spec.containers[0]!.env.map((entry) => entry.name),
     ).not.toContain("GITHUB_DOWNLOAD_TOKEN");

@@ -22,7 +22,17 @@ test -n "$tool_paths"
 tool_path_list=$(printf '%s\n' "$tool_paths" | paste -sd: -)
 export PATH="$tool_path_list:$PATH"
 bun install --frozen-lockfile
-bunx turbo run generate
+# Generate only the workspace closure needed by the Linux image-refresh runner
+# (generate-caddyfile, llm-models runtime, and protected-image-refresh); an
+# unfiltered generate runs Windows-only tasknotes-windows (.NET restore) and
+# OpenTofu binding generation.
+bunx turbo run generate \
+  --filter='@homelab/cdk8s...' \
+  --filter='homelab...' \
+  --filter='@shepherdjerred/delivery...' \
+  --filter='@shepherdjerred/ops-model...' \
+  --filter='@shepherdjerred/root-scripts...' \
+  --filter='@shepherdjerred/llm-models...'
 bun run --cwd packages/llm-models build:runtime
 bun --no-install ci/scripts/reporting/dockerhub-env.ts
 exec /usr/local/bin/image-refresh-bun /opt/image-refresh/run.mjs
