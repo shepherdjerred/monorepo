@@ -40,7 +40,11 @@ export function statusText(batch: MergeStatus) {
 export function group(batch: MergeStatus) {
   if (batch.needsAction) return "attention";
   if (batch.state === "landed") return "waiting";
-  if (batch.state === "merged" && batch.mainPipeline?.status !== "success")
+  if (
+    batch.state === "merged" &&
+    batch.mainPipeline?.status !== "success" &&
+    batch.mainPipeline?.status !== "superseded"
+  )
     return "attention";
   return batch.terminal ? "finished" : "waiting";
 }
@@ -69,7 +73,10 @@ export function phaseStatus(batch: MergeStatus, phase: Phase): PhaseStatus {
   if (phase === "merge") return landingPhase(batch.state);
   if (batch.state === "landed") return "active";
   if (batch.state !== "merged") return "pending";
-  return batch.mainPipeline?.status === "success" ? "done" : "attention";
+  return batch.mainPipeline?.status === "success" ||
+    batch.mainPipeline?.status === "superseded"
+    ? "done"
+    : "attention";
 }
 
 function landingPhase(state: MergeState): PhaseStatus {

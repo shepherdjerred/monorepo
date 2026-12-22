@@ -630,6 +630,9 @@ describe("merge train red-main guards and recovery", () => {
         staleRecovery.io,
       ),
     ).toMatchObject({ kind: "stale-base", newBaseSha: NEW_BASE });
+    expect(staleRecovery.deleted).toContain(
+      "/repos/shepherdjerred/monorepo/git/refs/heads/merge-train/MT-7-a1",
+    );
 
     const recovery = makeRedLandIO(BASE);
     expect(
@@ -965,11 +968,17 @@ describe("verifyTrain transient infra-error retry", () => {
       kind: "ci-failed",
       pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/905",
     });
+    expect(killedAfterFailure.deleted).toContain(
+      "/repos/shepherdjerred/monorepo/git/refs/heads/merge-train/MT-7-a1",
+    );
+    expect(exhausted.deleted).toContain(
+      "/repos/shepherdjerred/monorepo/git/refs/heads/merge-train/MT-7-a3",
+    );
   });
 
-  test("fails early and cancels remaining workflows when a running train already has a failed workflow", async () => {
+  test("fails early, cancels remaining workflows, and best-effort deletes branch when a running train already has a failed workflow", async () => {
     const cancelTrainPipeline = vi.fn(() => Promise.resolve());
-    const { io } = makeTrainIO({
+    const { io, deleted } = makeTrainIO({
       cancelTrainPipeline,
       trainPipeline: vi.fn(async () => ({
         url: "https://woodpecker.sjer.red/repos/1/pipeline/906",
@@ -992,6 +1001,29 @@ describe("verifyTrain transient infra-error retry", () => {
     expect(cancelTrainPipeline).toHaveBeenCalledWith(
       "merge-train/MT-7-a1",
       TRAIN_SHA,
+    );
+    expect(deleted).toContain(
+      "/repos/shepherdjerred/monorepo/git/refs/heads/merge-train/MT-7-a1",
+    );
+
+    // Branch deletion failure is best-effort and never blocks reporting ci-failed.
+    const deleteFailure = makeTrainIO({
+      send: vi.fn(async () => new Response("server error", { status: 500 })),
+      trainPipeline: vi.fn(async () => ({
+        url: "https://woodpecker.sjer.red/repos/1/pipeline/908",
+        pipeline: {
+          number: 908,
+          commit: TRAIN_SHA,
+          status: "failure",
+          workflows: [{ name: "verify", state: "failure" }],
+        },
+      })),
+    });
+    expect(await runMergeTrainWork(verifyWork, deleteFailure.io)).toMatchObject(
+      {
+        kind: "ci-failed",
+        pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/908",
+      },
     );
 
     const redCancel = vi.fn(() => Promise.resolve());

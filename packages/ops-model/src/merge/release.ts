@@ -46,6 +46,7 @@ export const MERGE_RELEASE = MergeReleaseSchema.parse({
     "scout-lane-priors": "long-summer-intern[bot]",
     "scout-champion-meta": "long-summer-intern[bot]",
     "scout-tips": "long-summer-intern[bot]",
+    "glitter-context": "long-summer-intern[bot]",
   },
   producerItems: {
     "ci-image-pin": "vrb3yecxkfu7rrtmsyuncmxpmu",
@@ -56,6 +57,7 @@ export const MERGE_RELEASE = MergeReleaseSchema.parse({
     "scout-lane-priors": "lj5mjreyxh3d665mxuuur4mm24",
     "scout-champion-meta": "di3mbcuspy5scblpmm4p35d5dy",
     "scout-tips": "c323t4o65npkfdgjqjrjkriyv4",
+    "glitter-context": "ui6pxqkhgntkqibp6kiwugfyau",
   },
 });
 export const MERGE_WRITER_RULESET = "merge-writer";

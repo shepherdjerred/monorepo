@@ -27,6 +27,7 @@ export const MergeProducerSchema = z.enum([
   "scout-lane-priors",
   "scout-champion-meta",
   "scout-tips",
+  "glitter-context",
 ]);
 export type MergeProducer = z.infer<typeof MergeProducerSchema>;
 export function mergeProducerTokenName(producer: MergeProducer): string {

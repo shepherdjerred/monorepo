@@ -33,6 +33,21 @@ export function waitSatisfied(status: MergeStatus, after: number): boolean {
   return status.terminal || (status.needsAction && status.attempt > after);
 }
 
+/** Superseded intermediate main pushes are covered by a later main push and are
+ * not actionable; failed, missing, and ambiguous main proofs still require review. */
+export function batchNeedsAction(
+  change: Pick<MergeStatus, "state" | "mainPipeline">,
+): boolean {
+  return (
+    change.state === "needs-action" ||
+    change.state === "unknown" ||
+    (change.state === "merged" &&
+      change.mainPipeline !== undefined &&
+      change.mainPipeline.status !== "success" &&
+      change.mainPipeline.status !== "superseded")
+  );
+}
+
 /** Only an explicit, fresh retry may change a frozen head. */
 export function mutate(
   status: MergeStatus,

@@ -225,6 +225,7 @@ describe("Merge activity isolation", () => {
       "recordMergeResult",
       "claimAndRunMergeTrain",
       "recordMergeTrainResult",
+      "reapOrphanMergeTrainRefs",
     ]);
     for (const worker of QUEUE_WORKER_DEFINITIONS) {
       if (worker.kind === "activity" && worker.role !== "merge") {
@@ -232,6 +233,9 @@ describe("Merge activity isolation", () => {
         expect(worker.activities).not.toHaveProperty("recordMergeResult");
         expect(worker.activities).not.toHaveProperty("claimAndRunMergeTrain");
         expect(worker.activities).not.toHaveProperty("recordMergeTrainResult");
+        expect(worker.activities).not.toHaveProperty(
+          "reapOrphanMergeTrainRefs",
+        );
       }
     }
   });

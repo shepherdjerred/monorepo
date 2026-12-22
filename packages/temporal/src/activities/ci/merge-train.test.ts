@@ -201,6 +201,16 @@ test("propagates incidentId on claimed MergeTrainWork into execute for verify an
     request: vi.fn(async () => Response.json({ work: recoveryWork })),
   });
   expect(result?.outcome).toEqual({ kind: "verified" });
+  expect(mint).toHaveBeenCalledWith(
+    expect.objectContaining({
+      permissions: {
+        contents: "write",
+        pull_requests: "read",
+        checks: "read",
+        statuses: "read",
+      },
+    }),
+  );
   expect(execute).toHaveBeenCalledWith(
     recoveryWork,
     expect.objectContaining({

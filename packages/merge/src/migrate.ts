@@ -7,6 +7,7 @@ export async function migrateMerge(database: SQL): Promise<void> {
     await sql`SELECT pg_advisory_xact_lock(hashtext('merge:migrate'))`;
     await sql.file(import.meta.dir + "/001-merge.sql");
     await sql.file(import.meta.dir + "/002-merge-train.sql");
+    await sql.file(import.meta.dir + "/003-clear-superseded-needs-action.sql");
   });
 }
 
