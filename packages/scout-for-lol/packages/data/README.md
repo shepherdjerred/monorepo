@@ -480,6 +480,12 @@ An unchanged corpus skips generation and writes no files.
 each patch, archived by the refresh before any model call. Patches missing from
 it are fetched, with no model, by `bun run backfill-patch-notes`.
 
+The refresh requires the structured patch analysis before publishing its
+changelog entry. Missing Anthropic/gateway credentials, model failures, and
+persistence errors fail the refresh. The raw official notes remain archived when
+analysis fails. The Temporal Scout worker routes Anthropic calls through
+`llm-gateway` using its `temporal-scout-worker` virtual key.
+
 `src/data-dragon/assets/patch-changes.generated.json` is derived from that
 archive by `src/data-dragon/patch-changes-parser.ts` (a streaming `HTMLRewriter`
 pass over the champions and items sections): one entry per `before ⇒ after`

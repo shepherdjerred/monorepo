@@ -46,7 +46,8 @@ import { downloadAbilityIcons } from "./ability-icons.ts";
 import { buildAugmentNameCatalog } from "./augment-names.ts";
 import type { AugmentNameCatalog } from "#src/data-dragon/augment-names-schema.ts";
 import { analyzePatch, fetchOfficialPatchNotes } from "./patch-analysis.ts";
-import { archiveThenAnalyze } from "./patch-notes-archive.ts";
+import { archivePatchNotes } from "./patch-notes-archive.ts";
+import { refreshPatchChangeset } from "./patch-changeset-refresh.ts";
 import { writePatchChanges } from "./generate-patch-changes.ts";
 import { classifySplashFacing } from "./classify-splash-facing.ts";
 import {
@@ -1561,33 +1562,16 @@ async function maybeAppendChangelogEntry(
     return;
   }
 
-  // Ask Opus to analyze deterministically fetched patch notes
-  // (`summary` + per-change data feed Scout analysis) plus the Scout-focused
-  // `changelogHighlights` consumed here for the "What's New" entry.
-  // Best-effort: a failure (no credential, timeout, bad output) falls back to just
-  // the data-refresh line and leaves the committed changeset untouched, rather
-  // than blocking the asset PR or shipping a garbage changeset.
-  let highlights: string[] = [];
-  try {
-    console.log(`🤖 Analyzing patch ${patch.patch} notes via Opus...`);
-    const officialPatchContent = await fetchOfficialPatchNotes(patch);
-    // Archives the raw HTML before the model call: the deterministic
-    // patch-changes parser reads it, so a model failure must not lose it.
-    const changeset = await archiveThenAnalyze(
-      patch,
-      officialPatchContent,
-      analyzePatch,
-    );
-    await savePatchChangeset(changeset);
-    console.log(
-      `✓ Wrote patch changeset (${String(changeset.champions.length)} champion, ${String(changeset.items.length)} item, ${String(changeset.systems.length)} system changes)`,
-    );
-    highlights = changeset.changelogHighlights;
-  } catch (error) {
-    console.warn(
-      `⚠ Patch analysis failed; using data-refresh line only and leaving patch-notes.json unchanged: ${String(error)}`,
-    );
-  }
+  // `changelogHighlights` feed the "What's New" entry below. Analysis is
+  // required: a missing credential, timeout or off-spec output fails the
+  // refresh (and so the Temporal activity) instead of shipping a changelog
+  // that silently lacks the patch summary.
+  const highlights = await refreshPatchChangeset(patch, {
+    fetchNotes: fetchOfficialPatchNotes,
+    analyze: analyzePatch,
+    save: savePatchChangeset,
+    saveRaw: archivePatchNotes,
+  });
 
   console.log(
     `📝 Adding "What's New" entry for League patch ${patch.patch}...`,

@@ -5,7 +5,7 @@ import {
   PATCH_NOTES_HISTORY_ASSET,
 } from "./update-data-dragon-paths.ts";
 import path from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   assertSnapshotUpdateSucceeded,
   classicCatalogEntryFromCDragon,
@@ -16,6 +16,8 @@ import {
   validateClassicMetadata,
 } from "./update-data-dragon.ts";
 import { ChampionListSchema } from "./update-data-dragon-schemas.ts";
+import { parsePatchAnalysis } from "./patch-analysis.ts";
+import { refreshPatchChangeset } from "./patch-changeset-refresh.ts";
 
 describe("Data Dragon formatter paths", () => {
   test("the changelog path is normalized for the data-only fallback", () => {
@@ -176,5 +178,80 @@ describe("assertSnapshotUpdateSucceeded", () => {
     }).toThrow(
       "Snapshot update failed for ranked-square/square.integration.test.ts (exit 1): snapshot mismatch",
     );
+  });
+});
+
+describe("refreshPatchChangeset", () => {
+  const patch = {
+    patch: "26.23",
+    major: 26,
+    minor: 23,
+    title: "Patch 26.23 Notes",
+    tagline: "",
+    url: "https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-23-notes/",
+  };
+
+  test("propagates an analysis failure instead of continuing without it", async () => {
+    const save = vi.fn();
+    const saveRaw = vi.fn();
+    await expect(
+      refreshPatchChangeset(patch, {
+        fetchNotes: () => Promise.resolve("notes"),
+        analyze: () =>
+          Promise.reject(
+            new Error(
+              "Model claude-opus-5-5 routes to anthropic, but no anthropic credentials are configured",
+            ),
+          ),
+        save,
+        saveRaw,
+      }),
+    ).rejects.toThrow(/no anthropic credentials/);
+    expect(save).not.toHaveBeenCalled();
+    expect(saveRaw).toHaveBeenCalledWith(patch, "notes");
+  });
+
+  test("returns the changelog highlights after persisting the analysis", async () => {
+    const save = vi.fn(() => Promise.resolve());
+    const saveRaw = vi.fn(() => Promise.resolve());
+    const highlights = await refreshPatchChangeset(patch, {
+      fetchNotes: () => Promise.resolve("notes"),
+      analyze: () =>
+        Promise.resolve(
+          parsePatchAnalysis(
+            {
+              overview: "The patch introduces a champion.",
+              themes: [],
+              summary: ["A new champion joins the roster."],
+              champions: [],
+              items: [],
+              systems: [],
+              changelogHighlights: ["New champion"],
+            },
+            patch,
+            new Date("2026-12-01T00:00:00.000Z"),
+          ),
+        ),
+      save,
+      saveRaw,
+    });
+    expect(highlights).toEqual(["New champion"]);
+    expect(save).toHaveBeenCalledOnce();
+    expect(saveRaw).toHaveBeenCalledWith(patch, "notes");
+  });
+
+  test("does not analyze notes whose archive failed", async () => {
+    const analyze = vi.fn();
+    const save = vi.fn();
+    await expect(
+      refreshPatchChangeset(patch, {
+        fetchNotes: () => Promise.resolve("notes"),
+        saveRaw: () => Promise.reject(new Error("archive failed")),
+        analyze,
+        save,
+      }),
+    ).rejects.toThrow("archive failed");
+    expect(analyze).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
 });
