@@ -39,6 +39,7 @@ import {
   publicationWorkflowKeys,
   type SupersededMainLog,
 } from "#src/supersede/superseded-main.ts";
+import { isMainPushSuperseded } from "#src/supersede/clients.ts";
 
 function sha(num: number): string {
   return num.toString(16).padStart(40, "0");
@@ -144,6 +145,7 @@ function createSupersedeHarness(options: {
       currentNumber: number,
       currentCommit = sha(currentNumber),
       currentCreated?: number,
+      onRecentCreated?: () => void,
     ) =>
       cancelSupersededMain({
         repoId: 1,
@@ -168,6 +170,7 @@ function createSupersedeHarness(options: {
         log: (entry) => {
           logs.push(entry);
         },
+        ...(onRecentCreated === undefined ? {} : { onRecentCreated }),
       }),
   };
 }
@@ -579,5 +582,121 @@ describe("supersedeMainConfig fail-safe behavior", () => {
       cancel: cancelSpy,
     });
     expect(cancelSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("main push supersession skip and delayed follow-up", () => {
+  test("triggers onRecentCreated only for recent (<120s) compiling created siblings, not zombies", async () => {
+    const baseCreated = 1_790_000_000;
+    const recentTriggered = vi.fn();
+    const recentCreatedHarness = createSupersedeHarness({
+      pipelines: [
+        {
+          number: 501,
+          commit: sha(501),
+          ref: "refs/heads/main",
+          branch: "main",
+          event: "push",
+          status: "created",
+          created: baseCreated + 10,
+          workflows: null,
+        },
+      ],
+    });
+    await recentCreatedHarness.run(
+      502,
+      sha(502),
+      baseCreated + 25,
+      recentTriggered,
+    );
+    expect(recentTriggered).toHaveBeenCalledTimes(1);
+
+    const zombieTriggered = vi.fn();
+    const zombieOnlyHarness = createSupersedeHarness({
+      pipelines: [
+        {
+          number: 212,
+          commit: sha(212),
+          ref: "refs/heads/main",
+          branch: "main",
+          event: "push",
+          status: "created",
+          created: baseCreated - 99_999,
+          workflows: null,
+        },
+      ],
+    });
+    await zombieOnlyHarness.run(
+      503,
+      sha(503),
+      baseCreated + 25,
+      zombieTriggered,
+    );
+    expect(zombieTriggered).not.toHaveBeenCalled();
+  });
+
+  test("isMainPushSuperseded detects when default branch tip is strictly ahead and fails open otherwise", async () => {
+    const tipSha = sha(999);
+    const makeFetch =
+      (refStatus: number, compareStatus: string): FetchLike =>
+      (input) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url.includes("/git/ref/heads/main")) {
+          return Promise.resolve(
+            Response.json({ object: { sha: tipSha } }, { status: refStatus }),
+          );
+        }
+        return Promise.resolve(Response.json({ status: compareStatus }));
+      };
+    const pushPipeline = {
+      event: "push",
+      branch: "main",
+      ref: "refs/heads/main",
+      commit: sha(998),
+    };
+    expect(
+      await isMainPushSuperseded(
+        {
+          repo: "shepherdjerred/monorepo",
+          token: "gh-token",
+          fetchImpl: makeFetch(200, "ahead"),
+        },
+        pushPipeline,
+        "main",
+      ),
+    ).toBe(tipSha);
+    expect(
+      await isMainPushSuperseded(
+        {
+          repo: "shepherdjerred/monorepo",
+          token: "gh-token",
+          fetchImpl: makeFetch(200, "ahead"),
+        },
+        { ...pushPipeline, commit: tipSha },
+        "main",
+      ),
+    ).toBeNull();
+    expect(
+      await isMainPushSuperseded(
+        {
+          repo: "shepherdjerred/monorepo",
+          token: "gh-token",
+          fetchImpl: makeFetch(200, "diverged"),
+        },
+        pushPipeline,
+        "main",
+      ),
+    ).toBeNull();
+    expect(
+      await isMainPushSuperseded(
+        {
+          repo: "shepherdjerred/monorepo",
+          token: "gh-token",
+          fetchImpl: makeFetch(500, "ahead"),
+        },
+        pushPipeline,
+        "main",
+      ),
+    ).toBeNull();
   });
 });

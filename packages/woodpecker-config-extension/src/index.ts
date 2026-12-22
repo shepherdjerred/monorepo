@@ -15,6 +15,7 @@ import { stackSelection } from "#src/github-stack.ts";
 import { mergeTrainSelection } from "#src/merge-train.ts";
 import { cancelSupersededPr } from "#src/superseded-pr.ts";
 import { cancelSupersededMain } from "#src/supersede/superseded-main.ts";
+import { isMainPushSuperseded } from "#src/supersede/clients.ts";
 import { supersedeMainEnabled } from "#src/supersede/supersede-main-config.ts";
 import { initFeatureFlags } from "@shepherdjerred/feature-flags";
 import { sourceCacheConfig } from "#src/checkout/config.ts";
@@ -107,14 +108,41 @@ const app = createApp({
       token: apiToken,
     }),
   supersedeMainEnabled,
-  cancelSupersededMain: (repoId, pipeline, defaultBranch) =>
-    cancelSupersededMain({
+  mainSupersededBy: (pipeline, defaultBranch) =>
+    isMainPushSuperseded(
+      { repo: repoSlug, token: approvalReadToken },
+      pipeline,
+      defaultBranch,
+    ),
+  cancelSupersededMain: (repoId, pipeline, defaultBranch) => {
+    const baseInput = {
       repoId,
       defaultBranch,
       current: pipeline,
       woodpecker: { baseUrl: serverUrl, token: apiToken },
       github: { repo: repoSlug, token: approvalReadToken },
-    }),
+    };
+    return cancelSupersededMain({
+      ...baseInput,
+      // Woodpecker compiles 18 main YAML workflows in ~15-18s (status="created")
+      // before transitioning to "pending"/"running". If a recent (<120s) sibling
+      // was still compiling during this webhook, run one bounded follow-up pass.
+      onRecentCreated: () => {
+        const timer = setTimeout(() => {
+          void (async () => {
+            try {
+              await cancelSupersededMain(baseInput);
+            } catch (error) {
+              console.warn(
+                `Delayed main supersession follow-up failed: ${error instanceof Error ? error.message : String(error)}`,
+              );
+            }
+          })();
+        }, 20_000);
+        timer.unref();
+      },
+    });
+  },
   trustedGateImage,
   publicKey,
   imageFetcher: createRawFetcher(repoSlug),

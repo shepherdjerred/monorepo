@@ -85,6 +85,11 @@ export type AppOptions = {
   ) => Promise<unknown>;
   /** Gates pre-publication push main supersession (`AI-823`). */
   readonly supersedeMainEnabled?: () => Promise<boolean>;
+  /** Returns a newer default-branch tip SHA when a push main commit is already superseded. */
+  readonly mainSupersededBy?: (
+    pipeline: Pipeline,
+    defaultBranch: string,
+  ) => Promise<string | null>;
   /** Best-effort pre-publication push main coalescing (`AI-823`). */
   readonly cancelSupersededMain?: (
     repoId: number,
@@ -210,6 +215,35 @@ async function shouldSkipMergeTrainFirstPr(
   );
 }
 
+async function shouldSkipSupersededMain(
+  pipeline: Pipeline,
+  defaultBranch: string,
+  options: Pick<AppOptions, "supersedeMainEnabled" | "mainSupersededBy">,
+): Promise<boolean> {
+  if (
+    pipeline.event !== "push" ||
+    pipeline.branch !== defaultBranch ||
+    options.mainSupersededBy === undefined
+  ) {
+    return false;
+  }
+  try {
+    if ((await options.supersedeMainEnabled?.()) !== true) return false;
+    const tip = await options.mainSupersededBy(pipeline, defaultBranch);
+    if (tip === null) return false;
+    process.stdout.write(
+      `${JSON.stringify({
+        component: "superseded-main",
+        currentPipeline: pipeline.number,
+        skippedAsSupersededBy: tip,
+      })}\n`,
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function handleCiConfig(
   context: Context,
   options: AppOptions,
@@ -284,6 +318,9 @@ async function handleCiConfig(
     )
   ) {
     await cleanupSupersededPr(options.cancelSupersededPr, repo.id, pipeline);
+    return context.json({ configs: [] });
+  }
+  if (await shouldSkipSupersededMain(pipeline, repo.default_branch, options)) {
     return context.json({ configs: [] });
   }
 
