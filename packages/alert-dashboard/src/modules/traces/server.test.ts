@@ -44,6 +44,24 @@ function buildTestApp(mod: ServerModule): Hono {
   return app;
 }
 
+async function withTempoApp(
+  tempo: TempoPort,
+  run: (app: Hono) => Promise<void>,
+): Promise<void> {
+  const store = LlmTraceArchiveStore.open(":memory:");
+  const mod = createTracesServerModule({
+    store,
+    tempo,
+    opsIngestToken: TEST_TOKEN,
+    now: () => NOW_MS,
+  });
+  try {
+    await run(buildTestApp(mod));
+  } finally {
+    await mod.close?.();
+  }
+}
+
 async function getJson(app: Hono, path: string): Promise<unknown> {
   const response = await app.request(path);
   return response.json();
@@ -154,33 +172,73 @@ describe("createTracesServerModule auth and ingest", () => {
   });
 
   it("maps Tempo UpstreamError failures to HTTP 502", async () => {
-    const store = LlmTraceArchiveStore.open(":memory:");
-    const failingTempo: TempoPort = {
-      health: () => Promise.resolve(false),
-      search: () => Promise.reject(new UpstreamError("tempo", "HTTP 503", 503)),
-      getTrace: () =>
-        Promise.reject(new UpstreamError("tempo", "HTTP 503", 503)),
-    };
-    const mod = createTracesServerModule({
-      store,
-      tempo: failingTempo,
-      opsIngestToken: TEST_TOKEN,
-      now: () => NOW_MS,
-    });
-    const app = buildTestApp(mod);
-
-    const searchRes = await app.request("/api/traces/search?range=1h");
-    expect(searchRes.status).toBe(502);
-
-    const detailRes = await app.request(
-      `/api/traces/${FIXTURE_TRACE_IDS.aiSdkChat}`,
+    await withTempoApp(
+      {
+        health: () => Promise.resolve(false),
+        search: () =>
+          Promise.reject(new UpstreamError("tempo", "HTTP 503", 503)),
+        getTrace: () =>
+          Promise.reject(new UpstreamError("tempo", "HTTP 503", 503)),
+      },
+      async (app) => {
+        const searchRes = await app.request("/api/traces/search?range=1h");
+        expect(searchRes.status).toBe(502);
+        const detailRes = await app.request(
+          `/api/traces/${FIXTURE_TRACE_IDS.aiSdkChat}`,
+        );
+        expect(detailRes.status).toBe(502);
+        const readyRes = await app.request("/readyz/traces");
+        expect(readyRes.status).toBe(503);
+      },
     );
-    expect(detailRes.status).toBe(502);
+  });
 
-    const readyRes = await app.request("/readyz/traces");
-    expect(readyRes.status).toBe(503);
+  it("maps Tempo transport resets and timeouts to HTTP 502 without throwing", async () => {
+    await withTempoApp(
+      {
+        health: () => Promise.resolve(false),
+        search: () =>
+          Promise.reject(
+            new TypeError(
+              "ECONNRESET: The socket connection was closed unexpectedly.",
+            ),
+          ),
+        getTrace: () =>
+          Promise.reject(
+            new DOMException("The connection was closed.", "AbortError"),
+          ),
+      },
+      async (app) => {
+        const searchRes = await app.request("/api/traces/search?range=1h");
+        expect(searchRes.status).toBe(502);
+        const detailRes = await app.request(
+          `/api/traces/${FIXTURE_TRACE_IDS.aiSdkChat}`,
+        );
+        expect(detailRes.status).toBe(502);
+      },
+    );
+  });
 
-    await mod.close?.();
+  it("returns HTTP 499 when the caller aborts a Tempo trace search", async () => {
+    const controller = new AbortController();
+    await withTempoApp(
+      {
+        health: () => Promise.resolve(true),
+        search: () => {
+          controller.abort();
+          return Promise.reject(
+            new DOMException("The operation was aborted.", "AbortError"),
+          );
+        },
+        getTrace: () => Promise.resolve(null),
+      },
+      async (app) => {
+        const searchRes = await app.request("/api/traces/search?range=1h", {
+          signal: controller.signal,
+        });
+        expect(searchRes.status).toBe(499);
+      },
+    );
   });
 });
 
