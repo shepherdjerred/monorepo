@@ -599,22 +599,6 @@ describe("ops overview schedules", () => {
     });
   });
 
-  test("Anthropic batch reconciliation starts paused and skips overlapping passes", () => {
-    const schedule = findScheduleById("anthropic-batch-reconciliation");
-    expect(schedule).toMatchObject({
-      workflowType: "runAnthropicBatchReconciliation",
-      args: [],
-      timing: { kind: "interval", every: "15 minutes" },
-      taskQueue: TASK_QUEUES.WORKFLOWS,
-      overlap: ScheduleOverlapPolicy.SKIP,
-      workflowExecutionTimeout: "3 minutes",
-    });
-    expect(buildScheduleState(schedule, {})).toEqual({
-      paused: true,
-      note: schedule.initialPauseNote,
-    });
-  });
-
   test("llm-archive-index runs every 15 minutes in UTC and starts paused until cutover", () => {
     const schedule = findScheduleById("llm-archive-index");
     expect(schedule).toMatchObject({

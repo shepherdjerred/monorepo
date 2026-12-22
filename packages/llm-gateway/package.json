@@ -11,8 +11,5 @@
     "test": "mise exec rust sccache -- cargo test --workspace --locked",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended"
-  },
-  "devDependencies": {
-    "@shepherdjerred/test-postgres": "workspace:*"
   }
 }
