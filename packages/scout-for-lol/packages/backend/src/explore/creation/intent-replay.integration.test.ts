@@ -119,7 +119,9 @@ describe("confirmation cards in replayed history", () => {
       await mint("Hourly", "refused"),
     ];
     const history = [assistantTurn(trace)];
-    const states = await loadCreationIntentStates(prisma, history, NOW);
+    const states = await loadCreationIntentStates(prisma, history, NOW, [
+      GUILD,
+    ]);
     const context = creationIntentReplayContext(trace, states);
 
     expect(context).toContain('Report "Weekly" — CONFIRMED');
@@ -136,7 +138,9 @@ describe("confirmation cards in replayed history", () => {
 
   test("the model sees a confirmation that happened after its answer", async () => {
     const history = [assistantTurn([await mint("Weekly", "confirmed")])];
-    const states = await loadCreationIntentStates(prisma, history, NOW);
+    const states = await loadCreationIntentStates(prisma, history, NOW, [
+      GUILD,
+    ]);
     const messages = buildMessages(
       {
         runId: "run",
@@ -169,7 +173,7 @@ describe("confirmation cards in replayed history", () => {
       },
     });
     await expect(
-      loadCreationIntentStates(prisma, [assistantTurn([entry])], NOW),
+      loadCreationIntentStates(prisma, [assistantTurn([entry])], NOW, [GUILD]),
     ).rejects.toThrow();
   });
 

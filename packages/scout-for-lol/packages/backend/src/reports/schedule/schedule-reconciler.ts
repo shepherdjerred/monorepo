@@ -11,7 +11,10 @@ import {
   scoutTaskQueues,
   type ScoutStage,
 } from "@scout-for-lol/temporal";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import {
   scoutTemporalReportScheduleDrift,
   scoutTemporalReportScheduleOrphans,
@@ -168,7 +171,7 @@ async function upsertReportSchedule(input: {
   stage: ScoutStage;
   reportId: number;
   revision: number;
-  database: ExtendedPrismaClient;
+  database: UnscopedPrismaClient;
 }): Promise<void> {
   const report = await input.database.report.findUnique({
     where: { id: input.reportId },
@@ -211,7 +214,7 @@ async function upsertReportSchedule(input: {
 async function auditReportSchedules(
   client: Client,
   stage: ScoutStage,
-  database: ExtendedPrismaClient,
+  database: UnscopedPrismaClient,
 ): Promise<void> {
   const reports = await database.report.findMany({
     where: { isEnabled: true },
@@ -282,7 +285,7 @@ async function auditReportSchedules(
 async function reconcileDesiredReportSchedules(input: {
   client: Client;
   stage: ScoutStage;
-  database: ExtendedPrismaClient;
+  database: UnscopedPrismaClient;
   reports: EnabledReportSchedule[];
   ownedIds: Set<string>;
   unknownIds: Set<string>;
@@ -355,7 +358,7 @@ async function deleteOrphanedReportSchedules(
 export async function drainReportScheduleOutbox(
   client: Client,
   stage: ScoutStage,
-  database: ExtendedPrismaClient = prisma,
+  database: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<{ processed: number; remaining: number }> {
   const rows = await database.reportScheduleOutbox.findMany({
     where: { processedAt: null },

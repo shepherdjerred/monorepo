@@ -75,11 +75,6 @@ export type ExploreAgentResult = {
   loadoutCards: ExploreLoadoutCard[];
 };
 
-/** Whether the turn carries a game context the coach policy projected. */
-function hasGameContext(coach: ExploreAgentParams["coach"]): boolean {
-  return coach !== undefined && coach !== null;
-}
-
 /**
  * Whether this is a beta proactive coach turn (`coach/triggers`): a live
  * section, a question the trigger route worded, and not production, where
@@ -181,7 +176,7 @@ async function streamExploreAgentInternal(
     riotHistory: riotHistoryEnabled,
     clash: clashEnabled,
     hallOfFame: hallCapability !== null,
-    liveGame: hasGameContext(params.coach),
+    liveGame: params.coach !== undefined && params.coach !== null,
     proactiveCoach: isProactiveCoachTurn(params),
     surface: params.surface,
   };
@@ -233,7 +228,12 @@ async function streamExploreAgentInternal(
   const stream = await agent.stream({
     messages: buildMessages(
       params,
-      await loadCreationIntentStates(prisma, params.history, new Date()),
+      await loadCreationIntentStates(
+        prisma,
+        params.history,
+        new Date(),
+        params.guildIds,
+      ),
     ),
     abortSignal: params.abortSignal,
   });
@@ -255,14 +255,11 @@ async function streamExploreAgentInternal(
     inputTokens: number | undefined;
     outputTokens: number | undefined;
   }) => {
-    const inputTokens = tokens.inputTokens ?? 0;
-    const outputTokens = tokens.outputTokens ?? 0;
-    scoutExploreTokensUsedTotal.inc({ model, kind: "prompt" }, inputTokens);
-    scoutExploreTokensUsedTotal.inc(
-      { model, kind: "completion" },
-      outputTokens,
-    );
-    recordTokenUsage(inputTokens, outputTokens, model);
+    const input = tokens.inputTokens ?? 0;
+    const output = tokens.outputTokens ?? 0;
+    scoutExploreTokensUsedTotal.inc({ model, kind: "prompt" }, input);
+    scoutExploreTokensUsedTotal.inc({ model, kind: "completion" }, output);
+    recordTokenUsage(input, output, model);
   };
   recordUsage(usage);
   let answer = ExploreAnswerSchema.parse(await stream.output);
@@ -291,10 +288,7 @@ async function streamExploreAgentInternal(
     outputTokensUsed: usage.outputTokens ?? settings.maxOutputTokens,
     recordUsage,
   });
-  answer = {
-    ...answer,
-    ...withReviewCards({ selection: cards, reviewed }),
-  };
+  answer = { ...answer, ...withReviewCards({ selection: cards, reviewed }) };
   // Every surface selects and hydrates the same cards; Discord renders them
   // as embeds and voice keeps them in the saved conversation.
   const matchCards = await hydrateExploreMatchCards({

@@ -18,6 +18,7 @@ import {
 } from "@scout-for-lol/domain/identity/league-account.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import { prisma, type Db } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { flattenMatch } from "#src/report-lake/flatten.ts";
 import { lockHallRecords } from "./baseline.ts";
 import { announceHallRecordBreak } from "./break-announcement.ts";
@@ -252,7 +253,7 @@ export async function evaluateHallMatch(
   if (match === null || match.rows.size === 0) {
     return;
   }
-  const accounts = await prisma.account.findMany({
+  const accounts = await unscopedPrisma.account.findMany({
     where: { puuid: { in: [...match.rows.keys()] } },
     select: { serverId: true },
     distinct: ["serverId"],

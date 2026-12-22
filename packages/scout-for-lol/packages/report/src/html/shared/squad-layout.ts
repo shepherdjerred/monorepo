@@ -1,14 +1,13 @@
+import type { LeaguePuuid } from "@scout-for-lol/data";
+
 const MAX_PLAYERS_PER_ROW = 5;
 
 /**
  * Split tracked players into balanced rows, guaranteeing no row ever exceeds
- * MAX_PLAYERS_PER_ROW. A single match has at most ten distinct participants, so
- * the common case is one or two rows — but the same puuid can be tracked in
- * multiple guilds, and polling passes each config through without deduping, so
- * `players` can exceed ten. Deriving the row count from the cap (rather than
- * hardcoding two rows) keeps every row within the limit instead of overflowing
- * the banner columns. For one to ten players this yields the exact same split
- * as before (one row up to five; two balanced rows for six to ten).
+ * MAX_PLAYERS_PER_ROW. A guild-scoped match report has at most ten distinct
+ * tracked participants (one per player in the match), yielding one row up to
+ * five players and two balanced rows for six to ten. Deriving the row count
+ * from the cap keeps every row bounded even for larger custom fixtures.
  */
 export function splitSquad<T>(players: readonly T[]): T[][] {
   if (players.length <= MAX_PLAYERS_PER_ROW) {
@@ -22,4 +21,20 @@ export function splitSquad<T>(players: readonly T[]): T[][] {
     rows.push(players.slice(start, start + perRow));
   }
   return rows;
+}
+
+type PuuidCarrier = {
+  readonly playerConfig: {
+    readonly league: {
+      readonly leagueAccount: { readonly puuid: LeaguePuuid };
+    };
+  };
+};
+
+export function playerPuuid(player: PuuidCarrier): LeaguePuuid {
+  return player.playerConfig.league.leagueAccount.puuid;
+}
+
+export function squadGroupKey(players: readonly PuuidCarrier[]): string {
+  return players.map((player) => playerPuuid(player)).join("|");
 }

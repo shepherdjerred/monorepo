@@ -9,6 +9,8 @@ import {
   type DiscordAccountId,
 } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import { authorizedGuildsWhere } from "#src/database/tenancy/prisma.ts";
+import type { AuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
 import { evaluateChallengeContractInDuckDb } from "#src/progression/challenges/duckdb-evaluator.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -49,17 +51,17 @@ export async function getChallengeDraft(
 
 async function ownedAccounts(
   db: ExtendedPrismaClient,
-  ownerDiscordId: DiscordAccountId,
+  scope: AuthorizedGuildScope,
   requestedAccountIds: readonly z.infer<typeof AccountIdSchema>[],
 ) {
   if (new Set(requestedAccountIds).size !== requestedAccountIds.length) {
     throw new Error("A challenge preview cannot select an account twice");
   }
   const accounts = await db.account.findMany({
-    where: {
+    where: authorizedGuildsWhere(scope, {
       id: { in: [...requestedAccountIds] },
-      player: { discordId: ownerDiscordId },
-    },
+      player: { discordId: scope.userId },
+    }),
   });
   if (accounts.length !== requestedAccountIds.length) {
     throw new Error(
@@ -108,7 +110,7 @@ export async function validateChallengeDraft(
 export async function previewChallengeDraft(
   db: ExtendedPrismaClient,
   options: {
-    readonly ownerDiscordId: DiscordAccountId;
+    readonly scope: AuthorizedGuildScope;
     readonly draftId: string;
     readonly accountIds: z.infer<typeof AccountIdSchema>[];
     readonly startAt: Date;
@@ -122,11 +124,11 @@ export async function previewChallengeDraft(
     db.challengeDraft.findFirstOrThrow({
       where: {
         id: options.draftId,
-        ownerDiscordId: options.ownerDiscordId,
+        ownerDiscordId: options.scope.userId,
         expiresAt: { gt: new Date() },
       },
     }),
-    ownedAccounts(db, options.ownerDiscordId, options.accountIds),
+    ownedAccounts(db, options.scope, options.accountIds),
   ]);
   const contract = freezeChallengeCatalogs(
     ChallengeContractV1Schema.parse(JSON.parse(draft.contractJson)),

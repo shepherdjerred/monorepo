@@ -12,6 +12,7 @@ import {
 import type { ScoutIntentRef } from "@scout-for-lol/temporal/pipeline-contracts";
 import { ApplicationFailure } from "@temporalio/common";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { recordReceipt } from "#src/database/durable/receipt-repository.ts";
 import type { MatchNotificationIntentRecord } from "#src/database/durable/intent-row.ts";
 import { subscriptionRetirementOf } from "#src/durable/match/intent-retirement.ts";
@@ -154,7 +155,7 @@ async function guildNoLongerFollowsMatch(
   record: MatchNotificationIntentRecord,
   guildId: DiscordGuildId,
 ): Promise<boolean> {
-  if ((await subscriptionRetirementOf(prisma, record)) !== undefined) {
+  if ((await subscriptionRetirementOf(unscopedPrisma, record)) !== undefined) {
     return true;
   }
   if (record.intent.target.kind !== "channel") return false;

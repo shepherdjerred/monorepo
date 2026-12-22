@@ -1,5 +1,6 @@
 import type { DiscordAccountId } from "@scout-for-lol/domain/identity/discord.ts";
 import {
+  CompetitionIdSchema,
   RankSchema,
   parseCompetition,
   rankToLeaguePoints,
@@ -79,15 +80,14 @@ export async function rankReportResult(
   input: RankReportInput,
 ): Promise<ReportQueryResult> {
   const serverId = requireGuildScope(input.scope, "Competition reports");
-  const competition = parseCompetition(
-    await input.prisma.competition.findUniqueOrThrow({
-      where: { id: input.competitionId },
-      include: { season: true },
-    }),
-  );
-  if (competition.serverId !== serverId) {
-    throw new Error("Report competition does not belong to this server.");
+  const row = await input.prisma.competition.findFirst({
+    where: { id: CompetitionIdSchema.parse(input.competitionId), serverId },
+    include: { season: true },
+  });
+  if (row === null) {
+    throw new Error("Competition not found.");
   }
+  const competition = parseCompetition(row);
   // Dynamic import breaks the eager cycle with leaderboard.ts, whose match
   // criteria evaluate through query-engine.ts (which dispatches rank sources here).
   const { calculateLeaderboard } =

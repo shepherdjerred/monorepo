@@ -18,6 +18,7 @@ import type {
   ScoutIntentRef,
 } from "@scout-for-lol/temporal/pipeline-contracts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { transitionIntent } from "#src/database/durable/intent-repository.ts";
 import { toIsoInstant } from "#src/durable/match/match-identity.ts";
 import { hallRecordBreakDeliveries } from "#src/metrics/progression.ts";
@@ -122,7 +123,7 @@ export async function beginNotificationSend(
     // Discord read to answer.
     return await notificationTransition(input.intentKey, suppressed);
   }
-  const retired = await retireIfAudienceGone(prisma, record);
+  const retired = await retireIfAudienceGone(unscopedPrisma, record);
   if (retired !== undefined) {
     // No attempt is minted and the count does not move: the intent is
     // `suppressed` with the reason its audience went, which the Workflow

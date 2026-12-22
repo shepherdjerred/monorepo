@@ -10,6 +10,7 @@ import {
   refreshDynamicConfig,
 } from "#src/config/dynamic.ts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { databaseSnapshotId } from "./snapshot-identity.ts";
 import { writableRowCounts } from "./writable-rows.ts";
 import { ME, MY_SERVER } from "#src/configuration/flags.ts";
@@ -213,7 +214,7 @@ export async function capturePinForStage(input: {
   }
   const [parquetRows, databaseRows, guilds] = await Promise.all([
     parquetAccountRows(input.lakeDir, buildId),
-    prisma.account.count(),
+    unscopedPrisma.account.count(),
     targetGuilds(input.stage, input.top),
   ]);
 

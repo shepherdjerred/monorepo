@@ -3,7 +3,10 @@ import type {
   DiscordGuildId,
 } from "@scout-for-lol/domain/identity/discord.ts";
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { fetchChannelForDelivery } from "#src/discord/utils/channel.ts";
 import { isPermissionError } from "#src/discord/utils/permissions.ts";
 
@@ -19,7 +22,7 @@ import { isPermissionError } from "#src/discord/utils/permissions.ts";
  */
 export async function subscribedGuildId(
   channelId: DiscordChannelId,
-  database: ExtendedPrismaClient = prisma,
+  database: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<DiscordGuildId | undefined> {
   const rows = await database.subscription.findMany({
     where: { channelId },

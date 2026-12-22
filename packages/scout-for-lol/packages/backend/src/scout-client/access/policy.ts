@@ -3,7 +3,7 @@ import {
   type DiscordAccountId,
 } from "@scout-for-lol/data";
 import { isPolicyEnabled, ME, MY_SERVER } from "#src/configuration/flags.ts";
-import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 
 /** The two feature flags that gate the Scout Client. */
 export type ScoutClientFlag =
@@ -57,7 +57,7 @@ export async function isScoutClientEnabledFor(
 ): Promise<boolean> {
   if (await isPolicyEnabled(flag, { user: owner })) return true;
   if (!(await isScoutClientLive(flag))) return false;
-  const guilds = await prisma.player.findMany({
+  const guilds = await unscopedPrisma.player.findMany({
     where: { discordId: owner },
     select: { serverId: true },
     distinct: ["serverId"],

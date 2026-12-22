@@ -1,5 +1,6 @@
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import {
   testAccountId,
   testChannelId,
@@ -179,7 +180,7 @@ export async function seedReceipt(
 
 /** Empty every table the gap reads touch, children before parents. */
 export async function clearGapTables(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
 ): Promise<void> {
   await prisma.riotAccountPreference.deleteMany();
   await prisma.matchNotificationIntent.deleteMany();

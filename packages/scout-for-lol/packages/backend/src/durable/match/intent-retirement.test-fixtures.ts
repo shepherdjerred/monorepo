@@ -85,10 +85,10 @@ export async function seedTrackedAccount(
  * commits between that read and the sweep's write — the race the repository's
  * state guard exists for. `raced()` says whether the interposition happened.
  */
-export function raceFirstIntentUpdate(
-  prisma: ExtendedPrismaClient,
+export function raceFirstIntentUpdate<TClient extends ExtendedPrismaClient>(
+  prisma: TClient,
   interpose: () => Promise<void>,
-): { db: ExtendedPrismaClient; raced: () => boolean } {
+): { db: TClient; raced: () => boolean } {
   let raced = false;
   const db = new Proxy(prisma, {
     get(target, property, receiver) {

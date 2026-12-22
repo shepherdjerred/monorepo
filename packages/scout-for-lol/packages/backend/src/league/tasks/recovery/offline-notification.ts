@@ -1,4 +1,7 @@
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { createLogger } from "#src/logger.ts";
 import {
   DiscordChannelIdSchema,
@@ -29,7 +32,7 @@ const OFFLINE_NOTICE_FRESHNESS_MS = 60 * 60 * 1000;
  */
 export async function sendOfflineNotification(
   outageStartedAt: Date = new Date(0),
-  database: ExtendedPrismaClient = prisma,
+  database: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<void> {
   logger.info("Queueing offline recovery notification to subscribed channels");
 

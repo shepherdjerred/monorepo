@@ -5,6 +5,7 @@ import {
 import configuration from "#src/configuration.ts";
 import { addFlagOverride } from "#src/configuration/flags.ts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { streamExploreAgent } from "#src/explore/agent.ts";
 import type { ExploreQuestionImage } from "#src/explore/analysis/agent-types.ts";
 import { exploreCapabilityEvalSha256 } from "#src/explore/capability-eval.ts";
@@ -110,11 +111,10 @@ async function runOne(input: {
     },
   });
   let history: ExploreMessage[] = [...input.priorHistory];
-  const transcript: { question: string; answer: string }[] =
-    run.entry.priorTurns.map((turn) => ({
-      question: turn.question,
-      answer: turn.answer,
-    }));
+  const transcript = run.entry.priorTurns.map(({ question, answer }) => ({
+    question,
+    answer,
+  }));
   const turns: ScenarioRunSummary["turns"][number][] = [];
   const evidence: unknown[] = [];
 
@@ -338,7 +338,10 @@ export async function runScenarios(
     // Guild scope in ScoutQL reads the lake's accounts file, which the lake
     // build derives from Postgres. Rewriting it from the seeded database is
     // what makes each fixture guild's players visible to a guild query.
-    const accountRows = await writeAccountsParquet(prisma, input.lake.buildDir);
+    const accountRows = await writeAccountsParquet(
+      unscopedPrisma,
+      input.lake.buildDir,
+    );
     process.stderr.write(
       `Seeded ${worlds.length.toString()} worlds; ${accountRows.toString()} fixture accounts in the lake.\n`,
     );
@@ -405,18 +408,12 @@ export async function runScenarios(
         );
       }
     };
+    const workers = Math.max(
+      1,
+      Math.min(input.options.concurrency, worlds.length),
+    );
     try {
-      await Promise.all(
-        Array.from(
-          {
-            length: Math.max(
-              1,
-              Math.min(input.options.concurrency, worlds.length),
-            ),
-          },
-          () => worker(),
-        ),
-      );
+      await Promise.all(Array.from({ length: workers }, () => worker()));
     } finally {
       restoreDiscord();
     }

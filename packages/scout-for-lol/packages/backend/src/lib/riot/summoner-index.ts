@@ -12,6 +12,7 @@ import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.
 import { LeaguePuuidSchema, RegionSchema } from "@scout-for-lol/data";
 import type { Prisma } from "#generated/prisma/client/index.js";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { fetchDistinctPrematchIdentities } from "#src/reports/duckdb/prematch-lake-reads.ts";
 import { createLogger } from "#src/logger.ts";
 
@@ -175,7 +176,7 @@ export async function backfillFromExisting(): Promise<{
     });
   };
 
-  const accounts = await prisma.account.findMany({
+  const accounts = await unscopedPrisma.account.findMany({
     where: { riotGameName: { not: null }, riotTagLine: { not: null } },
     select: {
       puuid: true,
@@ -202,7 +203,7 @@ export async function backfillFromExisting(): Promise<{
   // an empty lake yields no identities and the idempotent backfill simply
   // re-runs on the next startup.
   const regionByPuuid = new Map<string, string>();
-  for (const account of await prisma.account.findMany({
+  for (const account of await unscopedPrisma.account.findMany({
     select: { puuid: true, region: true },
   })) {
     regionByPuuid.set(account.puuid, account.region);

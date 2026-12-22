@@ -2,12 +2,13 @@ import { currentDareState } from "#src/dares/dare-common.ts";
 import { pendingDareCalloutRefresh } from "#src/dares/presentation/dare-callout-refresh-state.ts";
 import { mintDareStatusIntents } from "#src/dares/presentation/notify/dare-status-intent.ts";
 import type { Db } from "#src/database/index.ts";
-import type { DiscordAccountId } from "@scout-for-lol/data";
+import type { DiscordAccountId, DiscordGuildId } from "@scout-for-lol/data";
 
 export async function declineDareInTransaction(
   tx: Db,
   input: {
     dareId: number;
+    serverId: DiscordGuildId;
     revision: number;
     actorDiscordId: DiscordAccountId;
     now: Date;
@@ -16,6 +17,7 @@ export async function declineDareInTransaction(
   const claim = await tx.dare.updateMany({
     where: {
       id: input.dareId,
+      serverId: input.serverId,
       dareState: "pending_accept",
       publishedRevision: input.revision,
       targets: {
@@ -35,7 +37,7 @@ export async function declineDareInTransaction(
   if (claim.count !== 1) {
     return {
       kind: "not_declineable",
-      dareState: await currentDareState(tx, input.dareId),
+      dareState: await currentDareState(tx, input.dareId, input.serverId),
     } as const;
   }
   const stamp = await tx.dareTarget.updateMany({
@@ -54,6 +56,7 @@ export async function declineDareInTransaction(
   }
   await mintDareStatusIntents(tx, {
     dareId: input.dareId,
+    serverId: input.serverId,
     revision: input.revision,
     category: "lifecycle",
     kind: "declined",
@@ -69,6 +72,7 @@ export async function cancelDareInTransaction(
   tx: Db,
   input: {
     dareId: number;
+    serverId: DiscordGuildId;
     revision: number;
     actorDiscordId: DiscordAccountId;
     now: Date;
@@ -77,6 +81,7 @@ export async function cancelDareInTransaction(
   const claim = await tx.dare.updateMany({
     where: {
       id: input.dareId,
+      serverId: input.serverId,
       challengerDiscordId: input.actorDiscordId,
       dareState: "pending_accept",
       publishedRevision: input.revision,
@@ -90,11 +95,12 @@ export async function cancelDareInTransaction(
   if (claim.count !== 1) {
     return {
       kind: "not_cancellable",
-      dareState: await currentDareState(tx, input.dareId),
+      dareState: await currentDareState(tx, input.dareId, input.serverId),
     } as const;
   }
   await mintDareStatusIntents(tx, {
     dareId: input.dareId,
+    serverId: input.serverId,
     revision: input.revision,
     category: "lifecycle",
     kind: "cancelled",

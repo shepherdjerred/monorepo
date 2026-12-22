@@ -15,6 +15,7 @@ import type {
   ScoutDuelSeriesRefreshResult,
 } from "@scout-for-lol/temporal";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { duelRolloutAllowed } from "#src/progression/duels/access.ts";
 import { duelCompetitorsUseOneRiotRegion } from "#src/progression/duels/competitors.ts";
 import { mintDuelStatusIntent } from "#src/progression/duels/status-intent.ts";
@@ -59,7 +60,7 @@ async function currentRefreshResult(
   seriesId: string,
   fallbackDeadlineAt: Date,
 ): Promise<ScoutDuelSeriesRefreshResult> {
-  const current = await prisma.duelSeries.findUniqueOrThrow({
+  const current = await unscopedPrisma.duelSeries.findUniqueOrThrow({
     where: { id: seriesId },
     select: { seriesState: true, deadlineAt: true },
   });
@@ -83,7 +84,7 @@ async function transitionSeries(options: {
   if (options.currentState === options.nextState) {
     return refreshResult(options.nextState, options.deadlineAt);
   }
-  const updated = await prisma.duelSeries.updateMany({
+  const updated = await unscopedPrisma.duelSeries.updateMany({
     where: { id: options.seriesId, seriesState: options.currentState },
     data: {
       seriesState: options.nextState,
@@ -151,7 +152,7 @@ async function resetStaleParticipantConsent(options: {
   readonly currentState: string;
   readonly deadlineAt: Date;
 }): Promise<ScoutDuelSeriesRefreshResult> {
-  const reset = await prisma.$transaction(async (tx) => {
+  const reset = await unscopedPrisma.$transaction(async (tx) => {
     const updated = await tx.duelSeries.updateMany({
       where: { id: options.seriesId, seriesState: options.currentState },
       data: { seriesState: "awaiting_acceptance" },
@@ -180,7 +181,11 @@ async function readyGameForObservedLobby(options: {
 }): Promise<boolean> {
   return await prisma.$transaction(async (tx) => {
     const transitioned = await tx.duelSeries.updateMany({
-      where: { id: options.seriesId, seriesState: options.currentState },
+      where: {
+        id: options.seriesId,
+        guildId: options.guildId,
+        seriesState: options.currentState,
+      },
       data: { seriesState: "code_ready" },
     });
     if (transitioned.count === 0) return false;
@@ -219,7 +224,7 @@ async function readyGameForObservedLobby(options: {
 export async function refreshDuelSeriesWorkflowState(
   input: ScoutDuelSeriesInput,
 ): Promise<ScoutDuelSeriesRefreshResult> {
-  const series = await prisma.duelSeries.findUniqueOrThrow({
+  const series = await unscopedPrisma.duelSeries.findUniqueOrThrow({
     where: { id: input.seriesId },
     include: {
       participants: true,
@@ -307,7 +312,7 @@ export async function markDuelSeriesOverdue(
   input: ScoutDuelSeriesInput,
 ): Promise<void> {
   const now = new Date();
-  const transitioned = await prisma.$transaction(async (tx) => {
+  const transitioned = await unscopedPrisma.$transaction(async (tx) => {
     const series = await tx.duelSeries.findUniqueOrThrow({
       where: { id: input.seriesId },
       include: { participants: true },

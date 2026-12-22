@@ -181,7 +181,7 @@ export async function buildCustomNightSnapshot(
     participant.playerId === null ? [] : [participant.playerId],
   );
   const accounts = await client.account.findMany({
-    where: { playerId: { in: playerIds } },
+    where: { serverId: night.guildId, playerId: { in: playerIds } },
     orderBy: { id: "asc" },
   });
   const participants = night.participants.map((participant) =>

@@ -11,6 +11,7 @@ import {
   recordStoredObservation,
 } from "./telemetry/capture-metrics.ts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { withoutShadowedClashGames } from "#src/league/clash/alias.ts";
 import { Prisma } from "#generated/prisma/client/index.js";
 import configuration from "#src/configuration.ts";
@@ -263,7 +264,7 @@ export async function ingestObservationBatch(
     ),
   ];
   const [ownedAccounts, authenticatedVersions] = await Promise.all([
-    prisma.account.findMany({
+    unscopedPrisma.account.findMany({
       where: {
         puuid: { in: localPuuids },
         player: { discordId: device.ownerId },

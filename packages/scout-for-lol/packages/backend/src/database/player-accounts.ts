@@ -11,6 +11,10 @@ import {
   createGuildTrackedRoster,
   type GuildTrackedRoster,
 } from "#src/database/tenancy/scope.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 
 const logger = createLogger("database");
 
@@ -20,7 +24,73 @@ export type PlayerAccountWithState = {
   lastCheckedAt: Date | undefined;
 };
 
-type AccountStateClient = Pick<ExtendedPrismaClient, "player">;
+type AccountStateClient = Pick<UnscopedPrismaClient, "player">;
+type TenantAccountStateClient = Pick<ExtendedPrismaClient, "player">;
+
+function mapAccountRowsToConfigs(
+  accounts: readonly {
+    puuid: LeaguePuuid;
+    region: string;
+    player: { alias: string; discordId: string | null };
+  }[],
+): PlayerConfigEntry[] {
+  return accounts.map((account) => ({
+    alias: account.player.alias,
+    league: {
+      leagueAccount: LeagueAccountSchema.parse({
+        puuid: account.puuid,
+        region: account.region,
+      }),
+    },
+    discordAccount: {
+      id:
+        account.player.discordId === null
+          ? undefined
+          : DiscordAccountIdSchema.parse(account.player.discordId),
+    },
+  }));
+}
+
+function mapPlayersToAccountStates(
+  players: readonly {
+    alias: string;
+    discordId: string | null;
+    accounts: readonly {
+      puuid: LeaguePuuid;
+      region: string;
+      lastMatchTime: Date | null;
+      lastCheckedAt: Date | null;
+    }[];
+  }[],
+): PlayerAccountWithState[] {
+  return players.flatMap((player): PlayerAccountWithState[] =>
+    player.accounts.map((account): PlayerAccountWithState => {
+      const leagueAccount = LeagueAccountSchema.parse({
+        puuid: account.puuid,
+        region: account.region,
+      });
+
+      const config: PlayerConfigEntry = {
+        alias: player.alias,
+        league: {
+          leagueAccount,
+        },
+        discordAccount: {
+          id:
+            player.discordId === null
+              ? undefined
+              : DiscordAccountIdSchema.parse(player.discordId),
+        },
+      };
+
+      return {
+        config,
+        lastMatchTime: account.lastMatchTime ?? undefined,
+        lastCheckedAt: account.lastCheckedAt ?? undefined,
+      };
+    }),
+  );
+}
 
 /**
  * The configs behind a FIXED set of PUUIDs, with no live-guild filter.
@@ -44,7 +114,7 @@ type AccountStateClient = Pick<ExtendedPrismaClient, "player">;
  */
 export async function getAccountConfigsByPuuids(
   puuids: readonly LeaguePuuid[],
-  prismaClient: Pick<ExtendedPrismaClient, "account"> = prisma,
+  prismaClient: Pick<UnscopedPrismaClient, "account"> = unscopedPrisma,
   serverId?: DiscordGuildId,
 ): Promise<PlayerConfigEntry[]> {
   if (puuids.length === 0) return [];
@@ -56,21 +126,7 @@ export async function getAccountConfigsByPuuids(
     include: { player: true },
     orderBy: [{ puuid: "asc" }, { id: "asc" }],
   });
-  return accounts.map((account) => ({
-    alias: account.player.alias,
-    league: {
-      leagueAccount: LeagueAccountSchema.parse({
-        puuid: account.puuid,
-        region: account.region,
-      }),
-    },
-    discordAccount: {
-      id:
-        account.player.discordId === null
-          ? undefined
-          : DiscordAccountIdSchema.parse(account.player.discordId),
-    },
-  }));
+  return mapAccountRowsToConfigs(accounts);
 }
 
 /**
@@ -85,12 +141,18 @@ export async function getGuildTrackedRoster(
   puuids: readonly LeaguePuuid[],
   prismaClient: Pick<ExtendedPrismaClient, "account"> = prisma,
 ): Promise<GuildTrackedRoster> {
-  const players = await getAccountConfigsByPuuids(
-    puuids,
-    prismaClient,
-    guildId,
-  );
-  return createGuildTrackedRoster(guildId, players);
+  if (puuids.length === 0) {
+    return createGuildTrackedRoster(guildId, []);
+  }
+  const accounts = await prismaClient.account.findMany({
+    where: {
+      puuid: { in: [...puuids] },
+      serverId: guildId,
+    },
+    include: { player: true },
+    orderBy: [{ puuid: "asc" }, { id: "asc" }],
+  });
+  return createGuildTrackedRoster(guildId, mapAccountRowsToConfigs(accounts));
 }
 
 /**
@@ -99,9 +161,13 @@ export async function getGuildTrackedRoster(
  */
 export async function getGuildAccountConfigs(
   guildId: DiscordGuildId,
-  prismaClient: AccountStateClient = prisma,
+  prismaClient: TenantAccountStateClient = prisma,
 ): Promise<GuildTrackedRoster> {
-  const accounts = await getAccountsWithState(prismaClient, new Set([guildId]));
+  const players = await prismaClient.player.findMany({
+    where: { serverId: guildId },
+    include: { accounts: true },
+  });
+  const accounts = mapPlayersToAccountStates(players);
   return createGuildTrackedRoster(
     guildId,
     accounts.map((account) => account.config),
@@ -116,7 +182,7 @@ export async function getGuildAccountConfigs(
  * @returns Array of player accounts with their polling state
  */
 export async function getAccountsWithState(
-  prismaClient: AccountStateClient = prisma,
+  prismaClient: AccountStateClient = unscopedPrisma,
   activeServerIds?: Set<string>,
 ): Promise<PlayerAccountWithState[]> {
   logger.info("🔍 Fetching all player accounts with state");
@@ -143,36 +209,7 @@ export async function getAccountsWithState(
       `📊 Found ${players.length.toString()} players in ${queryTime.toString()}ms`,
     );
 
-    // transform
-    const result = players.flatMap((player): PlayerAccountWithState[] => {
-      return player.accounts.map((account): PlayerAccountWithState => {
-        // Extract and validate only the fields needed for LeagueAccountSchema
-        // Prisma account has many extra fields that shouldn't be in the config
-        const leagueAccount = LeagueAccountSchema.parse({
-          puuid: account.puuid,
-          region: account.region,
-        });
-
-        const config: PlayerConfigEntry = {
-          alias: player.alias,
-          league: {
-            leagueAccount,
-          },
-          discordAccount: {
-            id:
-              player.discordId === null
-                ? undefined
-                : DiscordAccountIdSchema.parse(player.discordId),
-          },
-        };
-
-        return {
-          config,
-          lastMatchTime: account.lastMatchTime ?? undefined,
-          lastCheckedAt: account.lastCheckedAt ?? undefined,
-        };
-      });
-    });
+    const result = mapPlayersToAccountStates(players);
 
     logger.info(
       `📋 Returning ${result.length.toString()} player account entries with state`,

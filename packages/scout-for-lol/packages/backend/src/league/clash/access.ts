@@ -1,10 +1,18 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { TRPCError } from "@trpc/server";
-import { DiscordGuildIdSchema } from "@scout-for-lol/data";
+import {
+  DiscordAccountIdSchema,
+  DiscordGuildIdSchema,
+} from "@scout-for-lol/data";
 import type { User } from "#generated/prisma/client/index.js";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
-import { prisma } from "#src/database/index.ts";
+import {
+  createAuthorizedGuildScope,
+  type AuthorizedGuildScope,
+} from "#src/database/tenancy/scope.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { isDevGuildOverrideGuild } from "#src/lib/discord-rest.ts";
+import { fetchUserGuildsForRequest } from "#src/trpc/discord-upstream.ts";
 import {
   guildFeatureStatus,
   type GuildFeatureStatus,
@@ -20,8 +28,16 @@ export async function clashSurfaceStatus(
   );
 }
 
-export async function assertClashSurfaceEnabled(user: User): Promise<void> {
-  if (await clashSurfaceEnabled(user)) return;
+export async function assertClashSurfaceEnabled(
+  user: User,
+): Promise<AuthorizedGuildScope> {
+  if (await clashSurfaceEnabled(user)) {
+    const guilds = await fetchUserGuildsForRequest(user);
+    return createAuthorizedGuildScope(
+      DiscordAccountIdSchema.parse(user.discordId),
+      guilds.map((guild) => DiscordGuildIdSchema.parse(guild.id)),
+    );
+  }
   throw new TRPCError({
     code: "NOT_FOUND",
     message: "Clash is unavailable",
@@ -33,16 +49,18 @@ export async function clashSurfaceEnabled(user: User): Promise<boolean> {
   return status.state === "available";
 }
 
-export async function clashSnapshotEnabledGuildIds(): Promise<string[]> {
-  const guilds = await prisma.player.findMany({
+export async function clashSnapshotEnabledGuildIds(): Promise<
+  DiscordGuildId[]
+> {
+  const guilds = await unscopedPrisma.player.findMany({
     distinct: ["serverId"],
     select: { serverId: true },
   });
-  const enabled: string[] = [];
+  const enabled: DiscordGuildId[] = [];
   for (const guild of guilds) {
     const parsed = DiscordGuildIdSchema.parse(guild.serverId);
     if (await isPolicyEnabled("clash_surface", { server: parsed })) {
-      enabled.push(guild.serverId);
+      enabled.push(parsed);
     }
   }
   return enabled;
@@ -97,7 +115,7 @@ export async function clashSurfaceEnabledForPuuids(
   if (puuids.length === 0) {
     return false;
   }
-  const guilds = await prisma.account.findMany({
+  const guilds = await unscopedPrisma.account.findMany({
     where: { puuid: { in: [...puuids] } },
     distinct: ["serverId"],
     select: { serverId: true },

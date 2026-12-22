@@ -1,4 +1,7 @@
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { isUnknownGuildError } from "#src/discord/utils/permissions.ts";
 import { cleanupRemovedGuild } from "#src/league/tasks/cleanup/remove-guild.ts";
 import {
@@ -71,7 +74,7 @@ const CONFIRMATION_DELAY_MS = 24 * 60 * 60 * 1000;
  */
 export async function reconcileRemovedGuilds(
   client: Client,
-  db: ExtendedPrismaClient = prisma,
+  db: UnscopedPrismaClient = unscopedPrisma,
   options: { now?: Date } = {},
 ): Promise<void> {
   const now = options.now ?? new Date();

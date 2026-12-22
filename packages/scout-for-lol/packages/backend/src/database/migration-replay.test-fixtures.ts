@@ -2,6 +2,7 @@ import path from "node:path";
 import type { LeaguePuuid, RiotMatchId } from "@scout-for-lol/data";
 import { z } from "zod";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import {
   devPostgresPort,
   ensureDevPostgres,
@@ -144,7 +145,7 @@ export async function waitForBlockedCursorRepair(
 }
 
 export async function runCursorRepairUnderRowLock(args: {
-  prisma: ExtendedPrismaClient;
+  prisma: UnscopedPrismaClient;
   puuid: LeaguePuuid;
   lastProcessedMatchId: RiotMatchId;
   lastMatchTime: Date;

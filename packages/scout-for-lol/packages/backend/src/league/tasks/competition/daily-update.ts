@@ -3,6 +3,7 @@ import {
   type CompetitionWithCriteria,
 } from "@scout-for-lol/data/index.ts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { getActiveCompetitions } from "#src/database/competition/queries.ts";
 import { calculateLeaderboard } from "#src/league/competition/leaderboard.ts";
 import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
@@ -186,6 +187,7 @@ async function backfillStartSnapshots(
       await createSnapshot(prisma, {
         competitionId: competition.id,
         playerId: participant.playerId,
+        serverId: competition.serverId,
         snapshotType: "START",
         criteria: competition.criteria,
       });
@@ -330,7 +332,7 @@ export async function runDailyLeaderboardUpdate(): Promise<void> {
   logger.info("[DailyLeaderboard] Running daily leaderboard update");
 
   try {
-    const activeCompetitions = await getActiveCompetitions(prisma);
+    const activeCompetitions = await getActiveCompetitions(unscopedPrisma);
 
     logger.info(
       `[DailyLeaderboard] Found ${activeCompetitions.length.toString()} active competition(s)`,

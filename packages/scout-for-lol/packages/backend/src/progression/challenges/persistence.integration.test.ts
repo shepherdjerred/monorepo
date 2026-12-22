@@ -6,6 +6,7 @@ import {
   type DiscordAccountId,
   type RawMatch,
 } from "@scout-for-lol/data";
+import { createAuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
 import {
   publishChallengeDraft,
   searchChallengeCatalog,
@@ -37,6 +38,7 @@ import {
 const { prisma: db, dbPath } = createTestDatabase("challenge-persistence");
 const OWNER_ID = testAccountId("721");
 const GUILD_ID = testGuildId("721");
+const OWNER_SCOPE = createAuthorizedGuildScope(OWNER_ID, [GUILD_ID]);
 
 function challengeContract(title: string) {
   return ChallengeContractV1Schema.parse({
@@ -145,7 +147,7 @@ async function verifyCompletedRunCannotDisplaceRestart(): Promise<void> {
   });
   const { first, second } = await createOwnedAccounts();
   const completed = await startChallengeRun(db, {
-    ownerDiscordId: OWNER_ID,
+    scope: OWNER_SCOPE,
     templateId: template.templateId,
     templateVersionId: template.id,
     accountIds: [first.id],
@@ -158,7 +160,7 @@ async function verifyCompletedRunCannotDisplaceRestart(): Promise<void> {
   });
   await db.challengeActiveRun.deleteMany({ where: { runId: completed.runId } });
   const restarted = await startChallengeRun(db, {
-    ownerDiscordId: OWNER_ID,
+    scope: OWNER_SCOPE,
     templateId: template.templateId,
     templateVersionId: template.id,
     accountIds: [first.id],
@@ -168,7 +170,7 @@ async function verifyCompletedRunCannotDisplaceRestart(): Promise<void> {
 
   await expect(
     changeChallengeRunAccounts(db, {
-      ownerDiscordId: OWNER_ID,
+      scope: OWNER_SCOPE,
       runId: completed.runId,
       accountIds: [second.id],
       stage: "beta",
@@ -211,7 +213,7 @@ describe("challenge persistence", () => {
 
     await expect(
       previewChallengeDraft(db, {
-        ownerDiscordId: OWNER_ID,
+        scope: OWNER_SCOPE,
         draftId: draft.id,
         accountIds: [first.id, first.id],
         startAt: new Date(0),
@@ -295,7 +297,7 @@ describe("challenge persistence", () => {
     const { first } = await createOwnedAccounts();
 
     const started = await startChallengeRun(db, {
-      ownerDiscordId: OWNER_ID,
+      scope: OWNER_SCOPE,
       templateId: original.templateId,
       templateVersionId: original.id,
       accountIds: [first.id],
@@ -320,7 +322,7 @@ describe("challenge persistence", () => {
     });
     const { first, second } = await createOwnedAccounts();
     const oldRun = await startChallengeRun(db, {
-      ownerDiscordId: OWNER_ID,
+      scope: OWNER_SCOPE,
       templateId: template.templateId,
       templateVersionId: template.id,
       accountIds: [first.id],
@@ -328,7 +330,7 @@ describe("challenge persistence", () => {
       stage: "beta",
     });
     const restarted = await startChallengeRun(db, {
-      ownerDiscordId: OWNER_ID,
+      scope: OWNER_SCOPE,
       templateId: template.templateId,
       templateVersionId: template.id,
       accountIds: [first.id],
@@ -366,7 +368,7 @@ describe("challenge persistence", () => {
     });
 
     const changed = await changeChallengeRunAccounts(db, {
-      ownerDiscordId: OWNER_ID,
+      scope: OWNER_SCOPE,
       runId: restarted.runId,
       accountIds: [first.id, second.id],
       stage: "beta",
@@ -395,7 +397,7 @@ describe("challenge timeline durability", () => {
     });
     const { first, second } = await createOwnedAccounts();
     const run = await startChallengeRun(db, {
-      ownerDiscordId: OWNER_ID,
+      scope: OWNER_SCOPE,
       templateId: template.templateId,
       templateVersionId: template.id,
       accountIds: [first.id],
@@ -467,7 +469,7 @@ describe("challenge timeline durability", () => {
         draftId: draft.id,
       });
       const run = await startChallengeRun(db, {
-        ownerDiscordId: OWNER_ID,
+        scope: OWNER_SCOPE,
         templateId: template.templateId,
         templateVersionId: template.id,
         accountIds: [first.id],

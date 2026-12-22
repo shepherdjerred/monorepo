@@ -13,6 +13,7 @@ import { z } from "zod";
 import { createLogger } from "#src/logger.ts";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import configuration from "#src/configuration.ts";
 import { createS3Client } from "#src/storage/s3-client.ts";
 import {
@@ -212,7 +213,7 @@ try {
   for (const line of formatRemediationPlan(plan)) logger.info(line);
   if (apply) {
     logger.info("Applying.");
-    await applyRemediationPlan(prisma, plan, deps);
+    await applyRemediationPlan(unscopedPrisma, plan, deps);
     logger.info("Applied. Rerun without --apply to confirm nothing remains.");
   } else {
     logger.info(

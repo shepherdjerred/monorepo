@@ -43,13 +43,15 @@ export type RiotAccountInputData = z.infer<typeof RiotAccountInput>;
 export type TransferAccountInputData = z.infer<typeof TransferAccountInput>;
 export type UpdateAccountInputData = z.infer<typeof UpdateAccountInput>;
 
+type RawExecutor = {
+  $executeRaw: (
+    query: TemplateStringsArray,
+    ...values: unknown[]
+  ) => Promise<number>;
+};
+
 async function lockPlayerAccountMutations(
-  tx: {
-    $executeRaw: (
-      query: TemplateStringsArray,
-      ...values: unknown[]
-    ) => Promise<number>;
-  },
+  tx: RawExecutor,
   playerId: number,
 ): Promise<void> {
   // The last-account invariant is a read-then-write check. Serialize every
@@ -59,12 +61,7 @@ async function lockPlayerAccountMutations(
 }
 
 async function lockAccountRow(
-  tx: {
-    $executeRaw: (
-      query: TemplateStringsArray,
-      ...values: unknown[]
-    ) => Promise<number>;
-  },
+  tx: RawExecutor,
   accountId: number,
 ): Promise<void> {
   // The account owner can change between the lookup and the advisory lock.
@@ -198,7 +195,7 @@ async function lockAccountAndPlayer(
 
   await lockAccountRow(tx, account.id);
   const currentAccount = await tx.account.findUniqueOrThrow({
-    where: { id: account.id },
+    where: { id: account.id, serverId: guildId },
     include: { player: true },
   });
   await lockPlayerAccountMutations(tx, currentAccount.player.id);
@@ -215,7 +212,7 @@ export async function deleteAccount(ctx: WebCtx, input: RiotAccountInputData) {
       puuid,
     );
     const sourceAccountCount = await tx.account.count({
-      where: { playerId: currentAccount.player.id },
+      where: { serverId: input.guildId, playerId: currentAccount.player.id },
     });
     if (sourceAccountCount === 1) {
       throw conflict("Cannot remove the last account from a player");
@@ -289,7 +286,7 @@ export async function transferAccount(
     }
 
     const sourceAccountCount = await tx.account.count({
-      where: { playerId: currentAccount.player.id },
+      where: { serverId: input.guildId, playerId: currentAccount.player.id },
     });
     if (sourceAccountCount === 1) {
       throw conflict("Cannot transfer the last account from a player");
@@ -300,7 +297,10 @@ export async function transferAccount(
       data: { playerId: targetPlayer.id, updatedTime: now },
     });
     await tx.player.updateMany({
-      where: { id: { in: [currentAccount.player.id, targetPlayer.id] } },
+      where: {
+        serverId: input.guildId,
+        id: { in: [currentAccount.player.id, targetPlayer.id] },
+      },
       data: { updatedTime: now },
     });
     await recordAudit(
@@ -346,13 +346,10 @@ export async function updateAccount(
   input: UpdateAccountInputData,
 ) {
   const account = await prisma.account.findUnique({
-    where: { id: input.accountId },
+    where: { id: input.accountId, serverId: input.guildId },
     include: { player: true },
   });
-  if (account === null) {
-    throw notFound("Account was not found");
-  }
-  if (account.serverId !== input.guildId) {
+  if (account === null || account.serverId !== input.guildId) {
     throw notFound("Account was not found");
   }
 

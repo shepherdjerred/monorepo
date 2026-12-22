@@ -61,8 +61,8 @@ registerConsumerProfileFeatureTestLifecycle({
     profileFeature.enable(guildId);
     trpc.setMembership([{ guildId, asAdmin: false }]);
     await trpc.prisma.matchRankHistory.deleteMany();
-    await trpc.prisma.account.deleteMany();
-    await trpc.prisma.player.deleteMany();
+    await trpc.prisma.account.deleteMany({ where: { serverId: guildId } });
+    await trpc.prisma.player.deleteMany({ where: { serverId: guildId } });
     await profileFeature.resetLake();
   },
   cleanup: async () => {

@@ -6,6 +6,7 @@ import {
 import type { NotificationRetirementReason } from "@scout-for-lol/domain/notifications/intent.ts";
 import type { NotificationTransitionResult } from "@scout-for-lol/domain/notifications/intent-transitions.ts";
 import type { Db } from "#src/database/index.ts";
+import type { UnscopedDb } from "#src/database/tenancy/unscoped.ts";
 import type {
   MatchNotificationIntentRecord,
   NotificationIntentRecord,
@@ -144,7 +145,7 @@ export async function hallInstallationRetirementOf(
 
 /** The reason this intent's audience is gone, or `undefined` if it stands. */
 export async function audienceRetirementOf(
-  db: Db,
+  db: UnscopedDb,
   record: NotificationIntentRecord,
   discord: AudienceDiscordPort,
 ): Promise<NotificationRetirementReason | undefined> {
@@ -175,7 +176,7 @@ export async function audienceRetirementOf(
  * this step.
  */
 export async function retireIfAudienceGone(
-  db: Db,
+  db: UnscopedDb,
   record: NotificationIntentRecord,
   discord: AudienceDiscordPort = defaultAudienceDiscordPort(),
 ): Promise<NotificationTransitionResult | undefined> {

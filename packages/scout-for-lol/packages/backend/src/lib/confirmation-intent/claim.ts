@@ -1,9 +1,10 @@
-import type { DiscordAccountId } from "@scout-for-lol/data";
+import type { DiscordAccountId, DiscordGuildId } from "@scout-for-lol/data";
 import type { ConfirmationIntent } from "#generated/prisma/client/index.js";
 import type { Db, ExtendedPrismaClient } from "#src/database/index.ts";
 
 export type ClaimConfirmationIntentInput = {
   intentId: string;
+  serverId: DiscordGuildId;
   actorDiscordId: DiscordAccountId;
   now: Date;
 };
@@ -35,6 +36,7 @@ export async function claimAndExecute<Result>(
     const claimed = await tx.confirmationIntent.updateManyAndReturn({
       where: {
         id: input.intentId,
+        serverId: input.serverId,
         actorDiscordId: input.actorDiscordId,
         consumedAt: null,
         expiresAt: { gt: input.now },
@@ -44,7 +46,7 @@ export async function claimAndExecute<Result>(
     const intent = claimed[0];
     if (intent === undefined || claimed.length !== 1) {
       const current = await tx.confirmationIntent.findUniqueOrThrow({
-        where: { id: input.intentId },
+        where: { id: input.intentId, serverId: input.serverId },
       });
       return current.consumedAt === null
         ? ({ kind: "intent_expired" } as const)

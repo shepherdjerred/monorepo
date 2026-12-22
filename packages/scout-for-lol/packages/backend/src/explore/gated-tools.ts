@@ -1,4 +1,5 @@
 import { prisma } from "#src/database/index.ts";
+import { createAuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
 import type { CreationCapability } from "#src/explore/creation/capability.ts";
 import { createCreationExploreTools } from "#src/explore/creation/tools.ts";
 import { createChallengeReadTools } from "#src/explore/tools/challenge-read-tools.ts";
@@ -45,7 +46,10 @@ export function createGatedExploreTools(input: {
     ...(input.challengesEnabled
       ? {
           ...createChallengeExploreTools({
-            requesterId: input.requesterId,
+            scope: createAuthorizedGuildScope(
+              input.requesterId,
+              input.guildIds,
+            ),
             track: input.track,
           }),
           ...createChallengeReadTools({

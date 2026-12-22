@@ -4,6 +4,7 @@ import {
   type ScoutClientObservation,
 } from "@scout-for-lol/data";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import {
   readIdentityAliases,
   withRiotIdentities,
@@ -27,7 +28,7 @@ export async function revalidateClientObservation(
   const observer = aliases.get(row.localPuuid) ?? row.localPuuid;
   const riotObserver = LeaguePuuidSchema.safeParse(observer);
   if (!riotObserver.success) return null;
-  const accounts = await prisma.account.findMany({
+  const accounts = await unscopedPrisma.account.findMany({
     where: {
       puuid: riotObserver.data,
       player: { discordId: row.device.ownerId },

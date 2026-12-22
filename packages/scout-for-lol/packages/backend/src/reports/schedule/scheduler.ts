@@ -6,7 +6,7 @@ import {
 } from "@scout-for-lol/data";
 import { computeNextScheduledUpdateAt } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
 import * as Sentry from "@sentry/bun";
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import {
   scheduledReportCompileFailuresTotal,
   scheduledReportsActive,
@@ -43,7 +43,7 @@ export type ScheduledReportDispatch = {
 };
 
 type RunDueReportsParams = {
-  prisma: ExtendedPrismaClient;
+  prisma: UnscopedPrismaClient;
   now?: Date;
   limit?: number;
   reportId?: number;
@@ -57,14 +57,14 @@ type ScheduledReportClaim = {
 };
 
 type RunScheduledReportOccurrenceParams = {
-  prisma: ExtendedPrismaClient;
+  prisma: UnscopedPrismaClient;
   report: Report;
   workflowRunId: string;
   now?: Date;
 };
 
 export async function getDueReports(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
   now: Date,
   limit: number,
   reportId?: number,
@@ -85,10 +85,9 @@ export async function runDueReports(
 ): Promise<ScheduledReportDispatch[]> {
   const now = params.now ?? new Date();
   const limit = params.limit ?? 10;
-  const activeReports = await params.prisma.report.count({
-    where: { isEnabled: true },
-  });
-  scheduledReportsActive.set(activeReports);
+  scheduledReportsActive.set(
+    await params.prisma.report.count({ where: { isEnabled: true } }),
+  );
   const reports = await getDueReports(
     params.prisma,
     now,
@@ -164,40 +163,35 @@ export async function runScheduledReportOccurrence(
 }
 
 async function claimScheduledReport(params: {
-  prisma: ExtendedPrismaClient;
+  prisma: UnscopedPrismaClient;
   report: Report;
   now: Date;
   workflowRunId?: string;
 }): Promise<ScheduledReportClaim | null> {
-  if (params.workflowRunId !== undefined) {
-    const existing = await findWorkflowClaim(
-      params.prisma,
-      params.report,
-      params.workflowRunId,
-    );
+  const { prisma, report, now, workflowRunId } = params;
+  if (workflowRunId !== undefined) {
+    const existing = await findWorkflowClaim(prisma, report, workflowRunId);
     if (existing !== null) return existing;
   }
 
-  const scheduledAt = params.report.nextScheduledRunAt ?? params.now;
-  const localDate = scheduledLocalDate(
-    scheduledAt,
-    params.report.scheduleTimezone,
-  );
+  const scheduledAt = report.nextScheduledRunAt ?? now;
+  const localDate = scheduledLocalDate(scheduledAt, report.scheduleTimezone);
   const nextScheduledRunAt = computeNextScheduledUpdateAt(
-    params.report.cronExpression,
-    params.now,
-    params.report.scheduleTimezone,
+    report.cronExpression,
+    now,
+    report.scheduleTimezone,
   );
   try {
-    return await params.prisma.$transaction(async (tx) => {
+    return await prisma.$transaction(async (tx) => {
       const claim = await tx.report.updateMany({
         where: {
-          id: params.report.id,
-          revision: params.report.revision,
+          id: report.id,
+          serverId: report.serverId,
+          revision: report.revision,
           isEnabled: true,
           OR: [
             { nextScheduledRunAt: null },
-            { nextScheduledRunAt: { lte: params.now } },
+            { nextScheduledRunAt: { lte: now } },
           ],
           AND: {
             OR: [
@@ -209,26 +203,23 @@ async function claimScheduledReport(params: {
         data: {
           lastScheduledLocalDate: localDate,
           nextScheduledRunAt,
-          lastScheduledRunAt: params.now,
+          lastScheduledRunAt: now,
           updatedTime: new Date(),
         },
       });
       if (claim.count === 0) {
-        if (params.workflowRunId !== undefined) {
+        if (workflowRunId !== undefined) {
           const raced = await tx.reportRun.findUnique({
-            where: { temporalWorkflowRunId: params.workflowRunId },
+            where: { temporalWorkflowRunId: workflowRunId },
           });
           if (raced !== null) {
-            if (
-              raced.reportId !== params.report.id ||
-              raced.trigger !== "SCHEDULED"
-            ) {
+            if (raced.reportId !== report.id || raced.trigger !== "SCHEDULED") {
               throw new Error(
-                `Temporal Workflow Run ${params.workflowRunId} raced with an incompatible report execution`,
+                `Temporal Workflow Run ${workflowRunId} raced with an incompatible report execution`,
               );
             }
             return {
-              report: params.report,
+              report,
               runId: raced.id,
               status: raced.status,
               isNew: false,
@@ -237,73 +228,69 @@ async function claimScheduledReport(params: {
         }
         const duplicate = await tx.report.updateMany({
           where: {
-            id: params.report.id,
-            revision: params.report.revision,
+            id: report.id,
+            serverId: report.serverId,
+            revision: report.revision,
             isEnabled: true,
             lastScheduledLocalDate: localDate,
             OR: [
               { nextScheduledRunAt: null },
-              { nextScheduledRunAt: { lte: params.now } },
+              { nextScheduledRunAt: { lte: now } },
             ],
           },
           data: { nextScheduledRunAt, updatedTime: new Date() },
         });
         if (duplicate.count > 0) {
           logger.warn(
-            `[ReportScheduler] Suppressed duplicate local-date run for report ${params.report.id.toString()} on ${localDate}`,
+            `[ReportScheduler] Suppressed duplicate local-date run for report ${report.id.toString()} on ${localDate}`,
           );
         }
         return null;
       }
       const run = await tx.reportRun.create({
         data: {
-          reportId: params.report.id,
-          serverId: params.report.serverId,
-          deliveryChannelId: params.report.channelId,
-          deliveryServerId: params.report.serverId,
+          reportId: report.id,
+          serverId: report.serverId,
+          deliveryChannelId: report.channelId,
+          deliveryServerId: report.serverId,
           trigger: "SCHEDULED",
           status: "RUNNING",
-          startedAt: params.now,
-          querySnapshot: params.report.queryText,
+          startedAt: now,
+          querySnapshot: report.queryText,
           deliveryState: "PENDING",
-          ...(params.workflowRunId === undefined
+          ...(workflowRunId === undefined
             ? {}
-            : { temporalWorkflowRunId: params.workflowRunId }),
+            : { temporalWorkflowRunId: workflowRunId }),
         },
       });
-      if (params.report.sourceCompetitionId !== null) {
+      if (report.sourceCompetitionId !== null) {
         await tx.competition.update({
-          where: { id: params.report.sourceCompetitionId },
+          where: { id: report.sourceCompetitionId },
           data: {
             nextScheduledUpdateAt: nextScheduledRunAt,
-            lastScheduledUpdateAt: params.now,
+            lastScheduledUpdateAt: now,
           },
         });
       }
-      return {
-        report: params.report,
-        runId: run.id,
-        status: run.status,
-        isNew: true,
-      };
+      return { report, runId: run.id, status: run.status, isNew: true };
     });
   } catch (error) {
-    if (params.workflowRunId !== undefined) {
-      const existing = await params.prisma.reportRun.findUnique({
-        where: { temporalWorkflowRunId: params.workflowRunId },
+    if (workflowRunId !== undefined) {
+      const existing = await prisma.reportRun.findUnique({
+        where: { temporalWorkflowRunId: workflowRunId },
       });
       if (existing !== null) {
         if (
-          existing.reportId !== params.report.id ||
+          existing.reportId !== report.id ||
           existing.trigger !== "SCHEDULED"
         ) {
           throw new Error(
-            `Temporal Workflow Run ${params.workflowRunId} raced with an incompatible report execution`,
+            `Temporal Workflow Run ${workflowRunId} raced with an incompatible report execution`,
             { cause: error },
           );
         }
         return {
-          report: params.report,
+          report,
           runId: existing.id,
           status: existing.status,
           isNew: false,
@@ -315,7 +302,7 @@ async function claimScheduledReport(params: {
 }
 
 async function findWorkflowClaim(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
   report: Report,
   workflowRunId: string,
 ): Promise<ScheduledReportClaim | null> {
@@ -337,7 +324,7 @@ async function findWorkflowClaim(
 }
 
 async function finishSuccessfulScheduledBookkeeping(
-  database: ExtendedPrismaClient,
+  database: UnscopedPrismaClient,
   claim: ScheduledReportClaim,
 ): Promise<void> {
   const run = await database.reportRun.findUniqueOrThrow({
@@ -360,7 +347,7 @@ async function finishSuccessfulScheduledBookkeeping(
 }
 
 async function executeScheduledReportClaim(
-  database: ExtendedPrismaClient,
+  database: UnscopedPrismaClient,
   claim: ScheduledReportClaim,
 ): Promise<ReportRunResult> {
   if (claim.status === "SUCCESS") {

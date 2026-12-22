@@ -326,6 +326,7 @@ export const competitionRouter = router({
       try {
         return await addParticipant({
           prisma,
+          guildId: input.guildId,
           competitionId: input.competitionId,
           playerId: PlayerIdSchema.parse(player.id),
           status: "INVITED",

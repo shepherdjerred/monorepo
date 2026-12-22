@@ -1,6 +1,7 @@
 import type { Rank } from "@scout-for-lol/data";
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import { MULTI_GUILD_SERVER_ORDER } from "#src/database/tenancy/prisma.ts";
 import { LIVE_ROSTER_LIVE_WINDOW_MS } from "#src/live-roster/live-roster-retention.ts";
 import {
   LiveRecentFormMapSchema,
@@ -80,22 +81,24 @@ async function friendsByPuuid(
 ): Promise<Map<string, LiveFriend>> {
   const accounts = await database.account.findMany({
     where: { serverId: { in: [...guildIds] } },
+    orderBy: MULTI_GUILD_SERVER_ORDER,
     select: {
       puuid: true,
       serverId: true,
       player: { select: { id: true, alias: true } },
     },
   });
-  return new Map(
-    accounts.map((account) => [
-      account.puuid,
-      {
+  const byPuuid = new Map<string, LiveFriend>();
+  for (const account of accounts) {
+    if (!byPuuid.has(account.puuid)) {
+      byPuuid.set(account.puuid, {
         playerId: account.player.id,
         alias: account.player.alias,
         guildId: account.serverId,
-      },
-    ]),
-  );
+      });
+    }
+  }
+  return byPuuid;
 }
 
 async function endedAmong(
@@ -128,26 +131,32 @@ function viewOf(
     ended,
     recentFormComplete: row.recentFormCompletedAt !== null,
     participants: LiveRosterParticipantsSchema.parse(row.participants).map(
-      (participant) => ({
-        riotId: participant.riotId,
-        teamId: participant.teamId,
-        championId: participant.championId,
-        spell1Id: participant.spell1Id,
-        spell2Id: participant.spell2Id,
-        keystoneId: participant.keystoneId,
-        primaryTreeId: participant.primaryTreeId,
-        secondaryTreeId: participant.secondaryTreeId,
-        lane: participant.lane,
-        rank: participant.rank,
-        friend:
+      (participant) => {
+        const friend =
           participant.puuid === null
             ? null
-            : (friends.get(participant.puuid) ?? null),
-        recentForm:
-          participant.puuid === null || participant.isTracked
-            ? null
-            : (forms[participant.puuid] ?? null),
-      }),
+            : (friends.get(participant.puuid) ?? null);
+        // Gate tracked rank and stranger recentForm solely on whether this
+        // viewer tracks the participant in one of their own servers so a
+        // foreign guild's tracking cannot leak via `rank` or suppress scouting.
+        return {
+          riotId: participant.riotId,
+          teamId: participant.teamId,
+          championId: participant.championId,
+          spell1Id: participant.spell1Id,
+          spell2Id: participant.spell2Id,
+          keystoneId: participant.keystoneId,
+          primaryTreeId: participant.primaryTreeId,
+          secondaryTreeId: participant.secondaryTreeId,
+          lane: participant.lane,
+          rank: friend === null ? null : participant.rank,
+          friend,
+          recentForm:
+            friend !== null || participant.puuid === null
+              ? null
+              : (forms[participant.puuid] ?? null),
+        };
+      },
     ),
   };
 }

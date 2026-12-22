@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { ChallengeContractV1Schema } from "@scout-for-lol/data";
+import { createAuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
 import { resetChallengeTestTables } from "#src/testing/progression/challenge-fixtures.ts";
 import {
   createTestDatabase,
@@ -85,7 +86,7 @@ async function setupRun(targetWins: number) {
     draftId: draft.id,
   });
   const started = await startChallengeRun(db, {
-    ownerDiscordId: OWNER_ID,
+    scope: createAuthorizedGuildScope(OWNER_ID, [GUILD_ID]),
     templateId: template.templateId,
     templateVersionId: template.id,
     accountIds: [account.id],

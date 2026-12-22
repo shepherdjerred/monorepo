@@ -1,12 +1,12 @@
 import type { DiscordAccountId } from "@scout-for-lol/data";
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 
 /**
  * Clear challenge persistence tables and seed a test owner user so
  * challenge integration tests share one cleanup sequence.
  */
 export async function resetChallengeTestTables(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
   owner: {
     readonly discordId: DiscordAccountId;
     readonly discordUsername: string;

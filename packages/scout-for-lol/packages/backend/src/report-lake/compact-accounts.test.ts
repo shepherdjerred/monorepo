@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { prisma as realPrisma } from "#src/database/index.ts";
+import { unscopedPrisma as realPrisma } from "#src/database/tenancy/unscoped.ts";
 import { writeAccountsParquet } from "#src/report-lake/compact-accounts.ts";
 
 let buildDir: string | undefined;

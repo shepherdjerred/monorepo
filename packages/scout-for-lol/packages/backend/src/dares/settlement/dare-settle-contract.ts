@@ -24,6 +24,7 @@ import {
   executeDareSql,
 } from "#src/dares/sql/dare-sql.ts";
 import type { Db, ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import { getLatestRankAfterAndAtOrBefore } from "#src/league/model/rank-history.ts";
 import {
   DareContractSchema,
@@ -138,6 +139,7 @@ async function resolveDare(
   const value = input.finality.value;
   const resolution = await claimActiveDareSettlement(tx, {
     dareId: input.dare.id,
+    serverId: input.dare.serverId,
     value,
     proof: input.proof,
     now: input.now,
@@ -276,23 +278,16 @@ export async function captureDareSqlForMatch(input: {
     canonicalMatchTournamentCode(matchData),
   );
   if (queue === undefined) return undefined;
-  const evidence = await evaluateContract(
-    contract,
-    new Date(matchData.info.gameEndTimestamp),
-    prismaClient,
-  );
+  const gameEnd = new Date(matchData.info.gameEndTimestamp);
+  const evidence = await evaluateContract(contract, gameEnd, prismaClient);
   const finality = dareFinalityForEvidence(contract, evidence, false);
-  const targetKeys = await settlementTargetKeys(
-    contract,
-    evidence,
-    new Date(matchData.info.gameEndTimestamp),
-  );
+  const targetKeys = await settlementTargetKeys(contract, evidence, gameEnd);
   const proof = finality.final
     ? proofForEvidence(contract, evidence, targetKeys, now)
     : null;
   return await prismaClient.$transaction(async (tx) => {
     const claimed = await tx.dare.updateMany({
-      where: { id: dare.id, dareState: "active" },
+      where: { id: dare.id, serverId: dare.serverId, dareState: "active" },
       data: { updatedAt: now, ...pendingDareCalloutRefresh() },
     });
     if (claimed.count !== 1) return;
@@ -322,10 +317,11 @@ export async function captureDareSqlForMatch(input: {
       // and a backfill says neither.
       await announceOrWithholdDare(
         tx,
-        { dareId: dare.id, notify: input.notify },
+        { dareId: dare.id, serverId: dare.serverId, notify: input.notify },
         async () => {
           await enqueueMaterialDareProgressNotification(tx, {
             dareId: dare.id,
+            serverId: dare.serverId,
             contract,
             evidence: rows,
             matchId: matchData.metadata.matchId,
@@ -354,17 +350,10 @@ export async function settleDareSqlAtDeadline(
   prismaClient: ExtendedPrismaClient,
   now: Date,
 ): Promise<DareSettlementSummary | undefined> {
-  const evidence = await evaluateContract(
-    contract,
-    new Date(contract.deadlineAt),
-    prismaClient,
-  );
+  const deadline = new Date(contract.deadlineAt);
+  const evidence = await evaluateContract(contract, deadline, prismaClient);
   const finality = dareFinalityForEvidence(contract, evidence, true);
-  const targetKeys = await settlementTargetKeys(
-    contract,
-    evidence,
-    new Date(contract.deadlineAt),
-  );
+  const targetKeys = await settlementTargetKeys(contract, evidence, deadline);
   const proof = proofForEvidence(contract, evidence, targetKeys, now);
   return await prismaClient.$transaction(async (tx) => {
     const resolution = await resolveDare(tx, {
@@ -391,7 +380,7 @@ export async function settleDareSqlAtDeadline(
 }
 
 export async function settleMatureDareSqlRaces(
-  prismaClient: ExtendedPrismaClient,
+  prismaClient: UnscopedPrismaClient,
   evidenceWatermark: Date,
   now: Date = new Date(),
 ): Promise<DareSettlementSummary[]> {

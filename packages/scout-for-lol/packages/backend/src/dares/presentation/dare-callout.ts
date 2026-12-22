@@ -4,7 +4,10 @@ import { renderDareCallout } from "#src/dares/presentation/dare-callout-content.
 import { dareCalloutComponents } from "#src/dares/presentation/dare-components.ts";
 import { deriveDareProgress } from "#src/dares/presentation/dare-progress.ts";
 import { runSerialized } from "#src/dares/refresh-queue.ts";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { fetchChannelForDelivery } from "#src/discord/utils/channel.ts";
 import { send } from "#src/league/discord/channel.ts";
 import { createLogger } from "#src/logger.ts";
@@ -56,7 +59,7 @@ const defaultEditor: DareMessageEditor = async (input) => {
 };
 
 export type DareCalloutDependencies = {
-  prismaClient: ExtendedPrismaClient;
+  prismaClient: UnscopedPrismaClient;
   sendMessage: DareMessageSender;
   editMessage: DareMessageEditor;
   /**
@@ -81,7 +84,7 @@ export type DareCalloutDependencies = {
 };
 
 export const defaultDareCalloutDependencies: DareCalloutDependencies = {
-  prismaClient: prisma,
+  prismaClient: unscopedPrisma,
   sendMessage: send,
   editMessage: defaultEditor,
 };
@@ -113,7 +116,7 @@ function allowedMentionUsers(
 
 export async function loadDareCalloutState(
   dareId: number,
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<DareCalloutState | null> {
   const dare = await prismaClient.dare.findUnique({
     where: { id: dareId },
@@ -187,7 +190,7 @@ export async function persistDareMessageRef(
     calloutRefreshVersion: number;
     ref: { channelId: DiscordChannelId; messageId: DiscordMessageId };
   },
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<void> {
   const persisted = await prismaClient.dare.updateMany({
     where: {
@@ -433,18 +436,11 @@ export async function refreshPendingDareCallouts(
     orderBy: { id: "asc" },
     select: { id: true, serverId: true },
   });
-  const awaitingResultPost = await daresAwaitingResultPost(
-    pending,
-    dependencies,
-  );
+  const awaiting = await daresAwaitingResultPost(pending, dependencies);
   const dareIds = pending
     .map((dare) => dare.id)
-    .filter((dareId) => !awaitingResultPost.has(dareId));
-  await Promise.all(
-    dareIds.map(async (dareId) => {
-      await ensureDareCallout(dareId, dependencies);
-    }),
-  );
+    .filter((id) => !awaiting.has(id));
+  await Promise.all(dareIds.map((id) => ensureDareCallout(id, dependencies)));
   return dareIds;
 }
 

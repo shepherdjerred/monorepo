@@ -4,7 +4,10 @@ import type {
   ScoutInitialHistoryInput,
 } from "@scout-for-lol/temporal";
 import type { InitialMatchHistoryImport } from "#generated/prisma/client/index.js";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { PermanentImportError } from "#src/league/initial-history/errors.ts";
 import {
   claimTrackedJobOrCompleteUntracked,
@@ -23,7 +26,7 @@ function workflowCursor(job: InitialMatchHistoryImport): string {
 
 export async function processInitialHistoryWorkflowPage(
   input: ScoutInitialHistoryInput,
-  db: ExtendedPrismaClient = prisma,
+  db: UnscopedPrismaClient = unscopedPrisma,
   now = new Date(),
 ): Promise<InitialHistoryPageResult> {
   const puuid = LeaguePuuidSchema.parse(input.puuid);

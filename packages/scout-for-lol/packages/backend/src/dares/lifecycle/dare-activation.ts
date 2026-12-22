@@ -6,7 +6,10 @@ import { pendingDareCalloutRefresh } from "#src/dares/presentation/dare-callout-
 import { mintDareStatusIntents } from "#src/dares/presentation/notify/dare-status-intent.ts";
 import { voidDare } from "#src/dares/settlement/dare-void.ts";
 import { executeDareSql } from "#src/dares/sql/dare-sql.ts";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { getRankByPuuid } from "#src/league/model/rank.ts";
 import {
   DareActivationSnapshotSchema,
@@ -32,14 +35,14 @@ type ActivatingRow = Prisma.DareGetPayload<{
 }>;
 
 export type DareActivationDependencies = {
-  prismaClient: ExtendedPrismaClient;
+  prismaClient: UnscopedPrismaClient;
   getRank: typeof getRankByPuuid;
   executeSql: typeof executeDareSql;
   clock: () => Date;
 };
 
 const DEFAULT_DEPENDENCIES: DareActivationDependencies = {
-  prismaClient: prisma,
+  prismaClient: unscopedPrisma,
   getRank: getRankByPuuid,
   executeSql: executeDareSql,
   clock: () => new Date(),
@@ -269,7 +272,11 @@ async function activateOne(
     return await dependencies.prismaClient.$transaction(
       async (tx): Promise<"activated"> => {
         const claim = await tx.dare.updateMany({
-          where: { id: row.id, dareState: "activating" },
+          where: {
+            id: row.id,
+            serverId: row.serverId,
+            dareState: "activating",
+          },
           data: {
             dareState: "active",
             activatedAt: activationAt,
@@ -288,6 +295,7 @@ async function activateOne(
         });
         await mintDareStatusIntents(tx, {
           dareId: row.id,
+          serverId: row.serverId,
           revision: revision.revision,
           category: "lifecycle",
           kind: "activated",

@@ -16,6 +16,7 @@ import type {
 } from "@scout-for-lol/temporal/activity-contracts";
 import type { ScoutDurableCommit } from "@scout-for-lol/temporal/pipeline-contracts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { createLogger } from "#src/logger.ts";
 import {
   getObservation,
@@ -447,7 +448,7 @@ export async function commitMatchObservation(
   await recordTrackedAccounts(
     prisma,
     await trackedAccountRecords(
-      prisma,
+      unscopedPrisma,
       input.riotMatchId,
       context.trackedPlayers.map((player) => player.league.leagueAccount.puuid),
     ),

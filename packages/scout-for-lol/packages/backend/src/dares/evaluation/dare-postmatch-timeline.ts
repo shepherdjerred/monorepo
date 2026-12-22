@@ -6,7 +6,10 @@ import {
 import { refreshPendingDareCallouts } from "#src/dares/presentation/dare-callout.ts";
 import type { DareNotificationDisposition } from "#src/dares/presentation/notify/dare-status-intent.ts";
 import { settleDaresForMatch } from "#src/dares/settlement/dare-settle.ts";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { getRankByPuuid } from "#src/league/model/rank.ts";
 import { fetchPostmatchTimeline } from "#src/league/tasks/postmatch/match-report-standard.ts";
 import {
@@ -39,7 +42,7 @@ export async function settleDaresWithTimeline(
     matchData: CanonicalMatch;
     matchDataSource: MatchDataSource;
     trackedPlayers: PlayerConfigEntry[];
-    prismaClient?: ExtendedPrismaClient | undefined;
+    prismaClient?: UnscopedPrismaClient | undefined;
     /** Passed straight through; see `settleDaresForMatch`. */
     notify?: DareNotificationDisposition | undefined;
   },
@@ -50,7 +53,7 @@ export async function settleDaresWithTimeline(
   prefetchedPlayers: Player[] | undefined;
   prefetchedRankChanges: PostmatchRankChanges | undefined;
 }> {
-  const prismaClient = input.prismaClient ?? prisma;
+  const prismaClient = input.prismaClient ?? unscopedPrisma;
   // An end-of-game record has no timeline to wait for: the contracts that
   // need one are ineligible for the game, so nothing is fetched or awaited.
   const completeMatch = completeMatchOf(input.matchData);

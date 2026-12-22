@@ -24,7 +24,7 @@ const target = DiscordAccountIdSchema.parse("900000000000000002");
 const other = DiscordAccountIdSchema.parse("900000000000000003");
 
 async function reset() {
-  await trpc.prisma.competition.deleteMany({});
+  await trpc.prisma.competition.deleteMany({ where: { serverId: guildId } });
   await trpc.prisma.serverPermission.deleteMany({});
   await trpc.prisma.auditLog.deleteMany({});
   clearAllRateLimits();

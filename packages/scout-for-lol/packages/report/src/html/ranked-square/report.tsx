@@ -2,8 +2,8 @@ import {
   championNameToDisplayName,
   divisionToString,
   leaguePointsDelta,
+  type CompletedMatch,
 } from "@scout-for-lol/data";
-import type { CompletedMatch } from "@scout-for-lol/data";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { font, fontForText } from "@scout-for-lol/design-system/satori/fonts";
 import { QueueHeader } from "#src/html/shared/queue-header.tsx";
@@ -18,7 +18,7 @@ import {
   heroPlayer,
 } from "#src/html/shared/grade.ts";
 import { formatDuration, winningTeamOf } from "#src/html/shared/format.ts";
-import { splitSquad } from "#src/html/shared/squad-layout.ts";
+import { splitSquad, squadGroupKey } from "#src/html/shared/squad-layout.ts";
 
 export const SQUARE_WIDTH = 4760;
 export const SQUARE_HEIGHT = 4760;
@@ -339,9 +339,7 @@ export function RankedSquareReport({ match }: { match: CompletedMatch }) {
             >
               {squadRows.map((row) => (
                 <div
-                  key={row
-                    .map((player) => player.champion.riotIdGameName)
-                    .join("|")}
+                  key={squadGroupKey(row)}
                   style={{
                     display: "flex",
                     gap: "1.5rem",
@@ -350,7 +348,7 @@ export function RankedSquareReport({ match }: { match: CompletedMatch }) {
                 >
                   {row.map((player) => (
                     <PlayerCard
-                      key={player.champion.riotIdGameName}
+                      key={squadGroupKey([player])}
                       player={player}
                       isMvp={match.players.indexOf(player) === mvpIndex}
                       width={squadCardWidth(row.length)}

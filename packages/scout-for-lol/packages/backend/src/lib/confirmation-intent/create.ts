@@ -39,13 +39,14 @@ async function createOrRead(
     ExtendedPrismaClient["confirmationIntent"]["create"]
   >[0]["data"],
   idempotencyKey: string,
-): Promise<ConfirmationIntent> {
+  serverId: DiscordGuildId,
+): Promise<ConfirmationIntent | null> {
   try {
     return await prismaClient.confirmationIntent.create({ data });
   } catch (error) {
     if (!UniqueViolationSchema.safeParse(error).success) throw error;
-    return await prismaClient.confirmationIntent.findUniqueOrThrow({
-      where: { idempotencyKey },
+    return await prismaClient.confirmationIntent.findUnique({
+      where: { idempotencyKey, serverId },
     });
   }
 }
@@ -65,9 +66,10 @@ export async function createConfirmationIntent(
 ): Promise<CreateConfirmationIntentResult> {
   const payload = ConfirmationIntentPayloadSchema.parse(input.payload);
   const serialized = JSON.stringify(payload);
+  const serverId = DiscordGuildIdSchema.parse(input.serverId);
   const data = {
     kind: payload.kind,
-    serverId: DiscordGuildIdSchema.parse(input.serverId),
+    serverId,
     actorDiscordId: DiscordAccountIdSchema.parse(input.actorDiscordId),
     payload: serialized,
     idempotencyKey: input.idempotencyKey,
@@ -75,8 +77,14 @@ export async function createConfirmationIntent(
     dareId: input.dareId ?? null,
     expectedRevision: input.expectedRevision ?? null,
   };
-  const intent = await createOrRead(prismaClient, data, input.idempotencyKey);
-  return intent.kind === data.kind &&
+  const intent = await createOrRead(
+    prismaClient,
+    data,
+    input.idempotencyKey,
+    serverId,
+  );
+  return intent !== null &&
+    intent.kind === data.kind &&
     intent.serverId === data.serverId &&
     intent.actorDiscordId === data.actorDiscordId &&
     intent.payload === data.payload &&

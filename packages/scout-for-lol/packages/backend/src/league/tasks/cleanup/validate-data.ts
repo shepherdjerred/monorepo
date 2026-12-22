@@ -15,7 +15,10 @@ import {
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data/index.ts";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { getCompetitionsByChannelId } from "#src/database/competition/queries.ts";
 import { botRest } from "#src/lib/discord/bot-rest.ts";
 import type { DiscordChannel } from "#src/lib/discord/bot-rest-schemas.ts";
@@ -42,7 +45,7 @@ const logger = createLogger("cleanup-validate-data");
  */
 export type GuildValidationDependencies = {
   /** The database every read and every delete in this job goes through. */
-  readonly db: ExtendedPrismaClient;
+  readonly db: UnscopedPrismaClient;
   /** Which of these guilds have a live install row. One query, no Discord. */
   readonly installedAmong: (
     guildIds: DiscordGuildId[],
@@ -68,7 +71,7 @@ export type GuildValidationDependencies = {
 
 export function defaultGuildValidationDependencies(): GuildValidationDependencies {
   return {
-    db: prisma,
+    db: unscopedPrisma,
     installedAmong: async (guildIds) => await installedGuildIdsAmong(guildIds),
     isInstalled: async (guildId) => await isScoutInstalledInGuild(guildId),
     readChannel: async (channelId) => await botRest().channel(channelId),
@@ -230,7 +233,7 @@ async function validateGuilds(
  * the one that knows there are other guilds to get to.
  */
 async function cleanupOrphanedGuild(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
   serverId: DiscordGuildId,
 ): Promise<void> {
   logger.info(`[DataValidation] Cleaning up orphaned guild ${serverId}`);
@@ -377,7 +380,7 @@ async function validateChannels(
 }
 
 async function cleanupSingleOrphanedChannel(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
   channelId: DiscordChannelId,
   competitionsByOwner: Map<string, { id: number; title: string }[]>,
 ): Promise<void> {
@@ -462,7 +465,7 @@ async function notifyOwnerOfMissingChannels(
  * Groups notifications by owner to prevent spam
  */
 async function cleanupOrphanedChannels(
-  db: ExtendedPrismaClient,
+  db: UnscopedPrismaClient,
   client: Client,
   channelIds: DiscordChannelId[],
 ): Promise<void> {

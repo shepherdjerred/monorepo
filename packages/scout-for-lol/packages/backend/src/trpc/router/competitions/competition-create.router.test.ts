@@ -5,6 +5,7 @@ import {
   DiscordGuildIdSchema,
   PlayerIdSchema,
   permissionKey,
+  type DiscordGuildId,
   type PlayerId,
   type Permission,
   type CompetitionVisibility,
@@ -20,11 +21,14 @@ const { prisma: testPrisma } = trpc;
 // The create procedure rate-limits per (guild, owner) in memory, so each
 // test uses its own guild id (the harness stubs guild membership checks).
 let guildCounter = 0;
+const usedGuildIds: DiscordGuildId[] = [];
 function nextGuildId() {
   guildCounter += 1;
-  return DiscordGuildIdSchema.parse(
+  const id = DiscordGuildIdSchema.parse(
     `10000000000000${guildCounter.toString().padStart(4, "0")}`,
   );
+  usedGuildIds.push(id);
+  return id;
 }
 const channelId = DiscordChannelIdSchema.parse("200000000000000005");
 const actorDiscordId = DiscordAccountIdSchema.parse("300000000000000005");
@@ -81,8 +85,14 @@ function createInput(
 beforeEach(async () => {
   await testPrisma.auditLog.deleteMany();
   await testPrisma.competitionParticipant.deleteMany();
-  await testPrisma.competition.deleteMany();
-  await testPrisma.player.deleteMany();
+  if (usedGuildIds.length > 0) {
+    await testPrisma.competition.deleteMany({
+      where: { serverId: { in: usedGuildIds } },
+    });
+    await testPrisma.player.deleteMany({
+      where: { serverId: { in: usedGuildIds } },
+    });
+  }
   await testPrisma.serverPermission.deleteMany();
   clearAllRateLimits();
   trpc.setMembership("root");
@@ -156,7 +166,7 @@ describe("competition.create auto-enrollment", () => {
       },
     });
     const saved = await testPrisma.competition.findUniqueOrThrow({
-      where: { id: competition.id },
+      where: { id: competition.id, serverId: guildId },
     });
     const participants = await testPrisma.competitionParticipant.findMany({
       where: { competitionId: competition.id },
@@ -239,7 +249,7 @@ describe("competition.create auto-enrollment", () => {
       .authedCaller()
       .competition.create(createInput(guildId, "OPEN"));
     const saved = await testPrisma.competition.findUniqueOrThrow({
-      where: { id: competition.id },
+      where: { id: competition.id, serverId: guildId },
     });
     expect(saved.scheduledUpdatesEnabled).toBe(false);
     expect(saved.scheduleTimezone).toBe("UTC");
@@ -253,7 +263,7 @@ describe("competition.create auto-enrollment", () => {
     );
     const competition = await trpc.authedCaller().competition.create(input);
     const saved = await testPrisma.competition.findUniqueOrThrow({
-      where: { id: competition.id },
+      where: { id: competition.id, serverId: guildId },
     });
     expect(competition.maxParticipants).toBe(100);
     expect(saved.maxParticipants).toBe(100);

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import { pruneOrphanedPlayers } from "#src/league/tasks/cleanup/prune-players.ts";
 import {
   testGuildId,
@@ -15,7 +15,7 @@ import { createTestDatabase } from "#src/testing/test-database.ts";
 /**
  * Create test competition
  */
-async function createTestCompetition(prisma: ExtendedPrismaClient, now: Date) {
+async function createTestCompetition(prisma: UnscopedPrismaClient, now: Date) {
   return prisma.competition.create({
     data: {
       serverId: testGuildId("1000000001"),
@@ -37,7 +37,7 @@ async function createTestCompetition(prisma: ExtendedPrismaClient, now: Date) {
  * Create test player with subscription
  */
 async function createPlayerWithSubscription(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
   alias: string,
   now: Date,
 ) {
@@ -65,7 +65,7 @@ async function createPlayerWithSubscription(
  * Create test player with competition participation
  */
 async function createPlayerWithCompetition(options: {
-  prisma: ExtendedPrismaClient;
+  prisma: UnscopedPrismaClient;
   alias: string;
   competitionId: CompetitionId;
   status: "JOINED" | "LEFT" | "INVITED";
@@ -98,7 +98,7 @@ async function createPlayerWithCompetition(options: {
  * Setup test database
  */
 function setupTestDatabase(): {
-  prisma: ExtendedPrismaClient;
+  prisma: UnscopedPrismaClient;
   testDir: string;
   testDbPath: string;
 } {
@@ -112,7 +112,7 @@ function setupTestDatabase(): {
 }
 
 async function seedConflictingHallBaseline(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
   now: Date,
 ) {
   const guildId = testGuildId("1000000001");
@@ -148,7 +148,7 @@ async function seedConflictingHallBaseline(
 }
 
 async function expectHallIntentFailureRollsBack(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
 ): Promise<void> {
   const guildId = await seedConflictingHallBaseline(prisma, new Date());
   await expect(pruneOrphanedPlayers(prisma, false, null)).rejects.toThrow();
@@ -159,7 +159,7 @@ async function expectHallIntentFailureRollsBack(
 }
 
 describe("pruneOrphanedPlayers", () => {
-  let prisma: ExtendedPrismaClient;
+  let prisma: UnscopedPrismaClient;
   let testDir: string;
 
   beforeEach(async () => {

@@ -307,7 +307,10 @@ export async function listVisibleDarePage(
   const limit = input.limit ?? VISIBLE_DARE_PAGE_SIZE;
   const pageIndex = matches.slice(start, start + limit);
   const pageRows = await prisma.dare.findMany({
-    where: { id: { in: pageIndex.map((item) => item.id) } },
+    where: {
+      serverId: input.serverId,
+      id: { in: pageIndex.map((item) => item.id) },
+    },
     include: includeVisibleDare,
   });
   const pageRowsById = new Map(pageRows.map((row) => [row.id, row]));

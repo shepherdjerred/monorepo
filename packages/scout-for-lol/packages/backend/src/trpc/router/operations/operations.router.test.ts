@@ -46,6 +46,7 @@ import {
   recordWorkflowStartAccepted,
   requestWorkflowStart,
 } from "#src/database/durable/workflow-start-repository.ts";
+import { SCOUT_OPERATIONS_GUILD } from "#src/operations/operator-allowlist.ts";
 import {
   firstOperator,
   instant,
@@ -113,7 +114,7 @@ async function prepare(payload: OperationsIntentPayload): Promise<string> {
 
 async function readStoredResult(intentId: string): Promise<unknown> {
   const row = await db.confirmationIntent.findUniqueOrThrow({
-    where: { id: intentId },
+    where: { id: intentId, serverId: SCOUT_OPERATIONS_GUILD },
   });
   expect(row.consumedAt).not.toBeNull();
   return row.resultJson === null ? null : JSON.parse(row.resultJson);

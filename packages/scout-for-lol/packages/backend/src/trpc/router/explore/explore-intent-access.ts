@@ -63,10 +63,13 @@ export async function requireGuildIntent(
   intentId: string,
   guildIds: DiscordGuildId[],
 ): Promise<ConfirmationIntent> {
-  const intent = await prisma.confirmationIntent.findUnique({
-    where: { id: intentId },
+  if (guildIds.length === 0) {
+    throw confirmationNotFound();
+  }
+  const intent = await prisma.confirmationIntent.findFirst({
+    where: { id: intentId, serverId: { in: guildIds } },
   });
-  if (intent === null || !guildIds.includes(intent.serverId)) {
+  if (intent === null) {
     throw confirmationNotFound();
   }
   return intent;

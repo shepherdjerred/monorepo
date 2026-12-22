@@ -46,8 +46,12 @@ async function seedUsers(): Promise<void> {
 }
 
 beforeEach(async () => {
-  await trpc.prisma.confirmationIntent.deleteMany();
-  await trpc.prisma.dare.deleteMany();
+  await trpc.prisma.confirmationIntent.deleteMany({
+    where: { serverId: { in: [ALLOWED_GUILD, OTHER_GUILD] } },
+  });
+  await trpc.prisma.dare.deleteMany({
+    where: { serverId: { in: [ALLOWED_GUILD, OTHER_GUILD] } },
+  });
   await trpc.prisma.exploreMessage.deleteMany();
   await trpc.prisma.exploreConversation.deleteMany();
   await seedUsers();

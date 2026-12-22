@@ -176,19 +176,23 @@ describe("summarizeRankedGames", () => {
 });
 
 describe("recordLiveRosterRecentForm", () => {
-  test("reads the last five ranked games of the nine strangers and stores a short summary", async () => {
+  test("reads the last five ranked games of every identified participant and stores a short summary", async () => {
     const { riot, calls } = scriptedRiot();
 
     const result = await recordLiveRosterRecentForm(LIVE_MATCH_ID, deps(riot));
 
-    expect(result).toEqual({ status: "completed", fetched: 9, unavailable: 0 });
-    // Nine strangers: the tracked seat is never read, and each is asked for
-    // five games and a rank.
-    expect(calls.some((call) => call.seat === 2)).toBe(false);
+    expect(result).toEqual({
+      status: "completed",
+      fetched: 10,
+      unavailable: 0,
+    });
+    // Every identified participant is fetched uniformly so a player tracked
+    // only in another Discord server still gets a scouting card without leaking
+    // foreign tracking state.
     expect(
       calls.filter((call) => call.name === "ids:5").map((call) => call.seat),
-    ).toEqual([0, 1, 3, 4, 5, 6, 7, 8, 9]);
-    expect(calls.filter((call) => call.name === "league")).toHaveLength(9);
+    ).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(calls.filter((call) => call.name === "league")).toHaveLength(10);
 
     const { row, forms } = await storedForms();
     expect(row.recentFormCompletedAt).toEqual(NOW);
@@ -208,7 +212,7 @@ describe("recordLiveRosterRecentForm", () => {
       streak: { result: "win", length: 5 },
     });
     expect(forms[seatPuuid(0)]).toMatchObject({ games: 0, streak: null });
-    expect(forms[seatPuuid(2)]).toBeUndefined();
+    expect(forms[seatPuuid(2)]).toMatchObject({ status: "fetched" });
   });
 
   test("keeps only the summary: nothing of any match is stored", async () => {
@@ -256,9 +260,9 @@ describe("recordLiveRosterRecentForm", () => {
     if (!(failure instanceof ApplicationFailure)) return;
     expect(failure.type).toBe("LiveRosterRateLimited");
     expect(failure.nonRetryable).toBe(false);
-    // Seats 0, 1, 3 and 4 finished before the limit; nothing after it was asked.
+    // Seats 0 through 4 finished before the limit; nothing after it was asked.
     const afterLimit = await storedForms();
-    expect(Object.keys(afterLimit.forms)).toHaveLength(4);
+    expect(Object.keys(afterLimit.forms)).toHaveLength(5);
     expect(limited.calls.some((call) => call.seat > 5)).toBe(false);
 
     const resumed = scriptedRiot();
@@ -308,7 +312,7 @@ describe("recordLiveRosterRecentForm", () => {
 
     expect(
       await recordLiveRosterRecentForm(LIVE_MATCH_ID, deps(hidden.riot)),
-    ).toEqual({ status: "completed", fetched: 8, unavailable: 1 });
+    ).toEqual({ status: "completed", fetched: 9, unavailable: 1 });
     const { forms } = await storedForms();
     expect(forms[seatPuuid(3)]).toEqual({
       status: "unavailable",

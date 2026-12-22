@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
 import { router, webMutationProcedure, webProcedure } from "#src/trpc/trpc.ts";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { feedbackSubmittedTotal } from "#src/metrics/platform/web.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import {
@@ -51,7 +52,7 @@ export const feedbackRouter = router({
   })),
   eligibility: webProcedure.query(async ({ ctx }) => {
     const [created, promptState] = await Promise.all([
-      prisma.subscription.count({
+      unscopedPrisma.subscription.count({
         where: { creatorDiscordId: ctx.user.discordId },
       }),
       prisma.feedbackPromptState.findUnique({

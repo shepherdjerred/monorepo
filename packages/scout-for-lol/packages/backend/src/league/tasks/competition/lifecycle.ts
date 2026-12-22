@@ -1,11 +1,13 @@
 import type { CompetitionWithCriteria } from "@scout-for-lol/data/index.ts";
 import { parseCompetition } from "@scout-for-lol/data/index.ts";
-import { prisma } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
 import { createSnapshotsForAllParticipants } from "#src/league/competition/snapshots.ts";
 import { calculateLeaderboard } from "#src/league/competition/leaderboard.ts";
 import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { z } from "zod";
 import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
@@ -135,7 +137,7 @@ function finalLeaderboardMessage(
  * Filters at the DB level, joining to the `Season` row for season-based comps.
  */
 export async function handleCompetitionStarts(
-  prismaClient: ExtendedPrismaClient,
+  prismaClient: UnscopedPrismaClient,
   now: Date,
 ): Promise<void> {
   logger.info("[CompetitionLifecycle] Checking for competitions to start...");
@@ -211,7 +213,7 @@ export async function handleCompetitionStarts(
  * Filters at the DB level, joining to the `Season` row for season-based comps.
  */
 export async function handleCompetitionEnds(
-  prismaClient: ExtendedPrismaClient,
+  prismaClient: UnscopedPrismaClient,
   now: Date,
 ): Promise<void> {
   logger.info("[CompetitionLifecycle] Checking for competitions to end...");
@@ -298,10 +300,10 @@ export async function runLifecycleCheck(): Promise<void> {
 
   try {
     // Handle competitions that need to start
-    await handleCompetitionStarts(prisma, now);
+    await handleCompetitionStarts(unscopedPrisma, now);
 
     // Handle competitions that need to end
-    await handleCompetitionEnds(prisma, now);
+    await handleCompetitionEnds(unscopedPrisma, now);
 
     logger.info("[CompetitionLifecycle] ✅ Lifecycle check complete");
   } catch (error) {

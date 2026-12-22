@@ -1,6 +1,6 @@
 import type { RiotMatchId } from "@scout-for-lol/data";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
-import type { Db } from "#src/database/index.ts";
+import type { UnscopedDb } from "#src/database/tenancy/unscoped.ts";
 
 /**
  * The authoritative post-match cursor on `Account`, advanced monotonically.
@@ -37,7 +37,7 @@ export type AdvanceAccountCursorResult =
   | { outcome: "already-applied" };
 
 export async function advanceAccountCursor(
-  db: Db,
+  db: UnscopedDb,
   args: { puuid: LeaguePuuid; matchId: RiotMatchId; matchTime: Date },
 ): Promise<AdvanceAccountCursorResult> {
   // `updateMany` by puuid alone, exactly as the v1 write does: one PUUID can

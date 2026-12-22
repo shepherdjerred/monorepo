@@ -1,4 +1,4 @@
-import type { Db } from "#src/database/index.ts";
+import type { UnscopedDb } from "#src/database/tenancy/unscoped.ts";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
 import {
@@ -17,7 +17,7 @@ import type { MatchTrackedAccountRecord } from "#src/database/durable/tracked-ac
  * the column means.
  */
 async function registrationsByPuuid(
-  db: Db,
+  db: UnscopedDb,
   puuids: readonly string[],
 ): Promise<Map<string, { accountId: number; playerId: number }>> {
   const accounts = await db.account.findMany({
@@ -45,7 +45,7 @@ async function registrationsByPuuid(
  * was.
  */
 export async function trackedAccountRecords(
-  db: Db,
+  db: UnscopedDb,
   matchId: RiotMatchId,
   puuids: readonly string[],
 ): Promise<MatchTrackedAccountRecord[]> {

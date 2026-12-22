@@ -209,17 +209,19 @@ export function scoutRuntimeSubsystems(
       "database-seeding": async () => {
         const [
           { prisma },
+          { unscopedPrisma },
           { seedSeasons },
           { seedScheduledReportLastSuccessMetric },
         ] = await Promise.all([
           import("#src/database/index.ts"),
+          import("#src/database/tenancy/unscoped.ts"),
           import("#src/database/season-seeder.ts"),
           import("#src/reports/schedule/schedule-metric-seed.ts"),
         ]);
         logger.info("🌱 Seeding Season table from SEASONS constant");
         await seedSeasons(prisma);
         logger.info("📈 Seeding scheduled-report freshness gauge from DB");
-        await seedScheduledReportLastSuccessMetric(prisma);
+        await seedScheduledReportLastSuccessMetric(unscopedPrisma);
       },
     },
 

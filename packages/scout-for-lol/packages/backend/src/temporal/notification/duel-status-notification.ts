@@ -101,7 +101,7 @@ export async function buildDuelStatusNotificationMessage(
     throw new Error("Duel status requires a channel target");
   }
   const series = await prisma.duelSeries.findUnique({
-    where: { id: record.duelId },
+    where: { id: record.duelId, guildId: announcement.guildId },
     select: { guildId: true, channelId: true },
   });
   if (

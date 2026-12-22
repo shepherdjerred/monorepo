@@ -1,11 +1,11 @@
 import type { LeaguePuuid, RiotMatchId } from "@scout-for-lol/data";
 import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
+import { isTransientDatabaseError } from "#src/database/index.ts";
 import {
-  isTransientDatabaseError,
-  prisma,
-  type ExtendedPrismaClient,
-} from "#src/database/index.ts";
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 
 const logger = createLogger("database");
 
@@ -18,7 +18,7 @@ const logger = createLogger("database");
  */
 export async function getLastProcessedMatch(
   puuid: LeaguePuuid,
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<RiotMatchId | null> {
   try {
     const account = await prismaClient.account.findFirst({
@@ -66,7 +66,7 @@ export async function getLastProcessedMatch(
 export async function updateLastMatchTime(
   puuid: LeaguePuuid,
   matchTime: Date,
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<void> {
   logger.info(
     `📝 Updating lastMatchTime for ${puuid} to ${matchTime.toISOString()}`,
@@ -104,7 +104,7 @@ export async function updateLastMatchTime(
 export async function updateLastCheckedAt(
   puuid: LeaguePuuid,
   checkedAt: Date,
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
 ): Promise<void> {
   logger.info(
     `📝 Updating lastCheckedAt for ${puuid} to ${checkedAt.toISOString()}`,

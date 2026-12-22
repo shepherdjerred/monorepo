@@ -10,7 +10,10 @@ import {
 } from "#src/dares/settlement/dare-settle-types.ts";
 import { settleActiveDareAtBound } from "#src/dares/settlement/dare-settle.ts";
 import { voidDare } from "#src/dares/settlement/dare-void.ts";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  unscopedPrisma,
+  type UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import { createLogger } from "#src/logger.ts";
 
 const logger = createLogger("dare-sweep-v2");
@@ -25,13 +28,14 @@ function hasReadableContract(raw: string | null): boolean {
 
 async function expireOne(
   dare: PendingDare,
-  prismaClient: ExtendedPrismaClient,
+  prismaClient: UnscopedPrismaClient,
   now: Date,
 ): Promise<boolean> {
   return await prismaClient.$transaction(async (tx) => {
     const claim = await tx.dare.updateMany({
       where: {
         id: dare.id,
+        serverId: dare.serverId,
         dareState: "pending_accept",
         acceptDeadline: { lt: now },
       },
@@ -44,6 +48,7 @@ async function expireOne(
     if (claim.count !== 1) return false;
     await mintDareStatusIntents(tx, {
       dareId: dare.id,
+      serverId: dare.serverId,
       revision: dare.publishedRevision ?? dare.currentRevision,
       category: "lifecycle",
       kind: "expired",
@@ -56,7 +61,7 @@ async function expireOne(
 }
 
 export async function expireDareAcceptWindows(
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
   now: Date = new Date(),
 ): Promise<number[]> {
   const rows = await prismaClient.dare.findMany({
@@ -72,7 +77,7 @@ export async function expireDareAcceptWindows(
 }
 
 export async function settleEndedDareWindows(
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
   now: Date = new Date(),
 ): Promise<DareSettlementSummary[]> {
   const cutoff = new Date(now.getTime() - DARE_WINDOW_INGESTION_GRACE_MS);

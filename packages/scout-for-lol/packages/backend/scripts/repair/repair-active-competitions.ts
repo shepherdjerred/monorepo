@@ -9,6 +9,7 @@ import {
 } from "@scout-for-lol/data/index.ts";
 import { z } from "zod";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
 import { createSnapshot } from "#src/league/competition/snapshots.ts";
 import { calculateLeaderboard } from "#src/league/competition/leaderboard.ts";
@@ -111,6 +112,7 @@ async function createMissingRankBaselines(
       await createSnapshot(prisma, {
         competitionId: competition.id,
         playerId: participant.playerId,
+        serverId: competition.serverId,
         snapshotType: "START",
         criteria: competition.criteria,
       });
@@ -247,7 +249,7 @@ async function repairCompetition(
 }
 
 export async function repairActiveCompetitions(args: RepairArgs) {
-  const rawCompetitions = await prisma.competition.findMany({
+  const rawCompetitions = await unscopedPrisma.competition.findMany({
     where: { isCancelled: false },
     include: competitionWithSeasonInclude,
   });

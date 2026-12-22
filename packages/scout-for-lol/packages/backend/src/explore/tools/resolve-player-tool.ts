@@ -1,4 +1,5 @@
 import { prisma } from "#src/database/index.ts";
+import { MULTI_GUILD_SERVER_ORDER } from "#src/database/tenancy/prisma.ts";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import {
   QueryServersSchema,
@@ -69,11 +70,11 @@ export function createResolvePlayerTool(options: {
           found.map(async (identity) => {
             const profile = await prisma.player.findFirst({
               where: {
-                serverId: { in: params.guildIds },
+                serverId: { in: turn.guildIds },
                 accounts: { some: { puuid: { in: identity.puuids } } },
               },
               select: { id: true },
-              orderBy: { id: "asc" },
+              orderBy: MULTI_GUILD_SERVER_ORDER,
             });
             const profileUrl =
               profile === null ? null : `/app/players/${profile.id.toString()}`;

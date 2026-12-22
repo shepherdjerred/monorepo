@@ -3,7 +3,7 @@ import { refreshPendingDareCallouts } from "#src/dares/presentation/dare-callout
 import { settleMatureDareSqlRaces } from "#src/dares/settlement/dare-settle-contract.ts";
 import { DarePartialSettlementError } from "#src/dares/settlement/dare-settle-types.ts";
 import { settleEndedDareWindows } from "#src/dares/settlement/dare-sweep.ts";
-import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { runMaintenanceSteps } from "#src/league/tasks/maintenance-steps.ts";
 import {
   markPostMatchPollCompleted,
@@ -40,7 +40,10 @@ export async function runPostMatchMaintenance(options: {
           settleDareV2Deadlines &&
           options.dareEvidenceWatermark !== undefined
         ) {
-          await settleMatureDareSqlRaces(prisma, options.dareEvidenceWatermark);
+          await settleMatureDareSqlRaces(
+            unscopedPrisma,
+            options.dareEvidenceWatermark,
+          );
         }
       },
     },

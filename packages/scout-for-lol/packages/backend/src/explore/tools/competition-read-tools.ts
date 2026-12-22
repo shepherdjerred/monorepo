@@ -5,13 +5,12 @@ import {
   CompetitionIdSchema,
   DiscordGuildIdSchema,
   getCompetitionStatus,
+  parseCompetition,
   type CompetitionWithCriteria,
 } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
-import {
-  getCompetitionById,
-  getCompetitionsByServerPaginated,
-} from "#src/database/competition/queries.ts";
+import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
+import { getCompetitionsByServerPaginated } from "#src/database/competition/queries.ts";
 import { loadCachedLeaderboard } from "#src/storage/s3-leaderboard.ts";
 import { serverNames } from "#src/explore/tools/hall-tools.ts";
 import type { ToolTracker } from "#src/reports/ai/scoutql-tools.ts";
@@ -160,17 +159,24 @@ export function createCompetitionReadTools(
       outputSchema: CompetitionReadResultSchema,
       execute: (input) =>
         options.track("get_competition_standings", async () => {
-          const competition = await getCompetitionById(
-            options.db,
-            input.competitionId,
-          );
+          const rawCompetition =
+            inScope.length === 0
+              ? null
+              : await options.db.competition.findFirst({
+                  where: {
+                    id: input.competitionId,
+                    serverId: { in: inScope },
+                  },
+                  include: competitionWithSeasonInclude,
+                });
+          const competition =
+            rawCompetition === null
+              ? undefined
+              : parseCompetition(rawCompetition);
           // An id from a server outside the turn is reported exactly like one
           // that does not exist, so the tool never confirms a competition in a
           // server the user is not in.
-          if (
-            competition === undefined ||
-            !inScope.includes(competition.serverId)
-          ) {
+          if (competition === undefined) {
             return {
               kind: "competition_not_found",
               message:

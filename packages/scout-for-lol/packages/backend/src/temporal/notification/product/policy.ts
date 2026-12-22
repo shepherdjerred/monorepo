@@ -15,7 +15,7 @@ async function competitionSuppression(
   database: ExtendedPrismaClient,
 ): Promise<Suppression> {
   const competition = await database.competition.findUnique({
-    where: { id: effect.competitionId },
+    where: { id: effect.competitionId, serverId: guildId },
   });
   if (competition === null || competition.isCancelled)
     return "recipient-preference";
@@ -34,7 +34,9 @@ async function reportRunSuppression(
 ): Promise<Suppression> {
   if (record.intent.target.kind !== "channel") return "recipient-preference";
   const [report, run] = await Promise.all([
-    database.report.findUnique({ where: { id: effect.reportId } }),
+    database.report.findUnique({
+      where: { id: effect.reportId, serverId: guildId },
+    }),
     database.reportRun.findUnique({ where: { id: effect.reportRunId } }),
   ]);
   if (

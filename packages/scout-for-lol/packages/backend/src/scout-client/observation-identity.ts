@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ScoutClientObservation } from "@scout-for-lol/data";
 import { prisma } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import type { AuthenticatedScoutClient } from "./access/authentication.ts";
 import {
   type AttemptCandidate,
@@ -101,7 +102,7 @@ export async function learnBatchIdentities(
         : [],
     ),
   );
-  const owned = await prisma.account.findMany({
+  const owned = await unscopedPrisma.account.findMany({
     where: { player: { discordId: device.ownerId } },
     select: { puuid: true },
   });

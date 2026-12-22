@@ -22,6 +22,7 @@ import {
   type ScoutPrematchGameRef,
 } from "@scout-for-lol/temporal/pipeline-contracts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { getAccountsWithState } from "#src/database/player-accounts.ts";
 import { listIntentsForMatch } from "#src/database/durable/intent-repository.ts";
 import type { MatchNotificationIntentRecord } from "#src/database/durable/intent-row.ts";
@@ -162,7 +163,10 @@ function compareByLastCheckedAt(
  * with all three — the next poll covers what is left.
  */
 export async function discoverPrematchGames(): Promise<ScoutPrematchScanResult> {
-  const accounts = await getAccountsWithState(prisma, getActiveServerIds());
+  const accounts = await getAccountsWithState(
+    unscopedPrisma,
+    getActiveServerIds(),
+  );
   const now = new Date();
   const eligible = accounts
     .filter(({ lastMatchTime, lastCheckedAt }) =>

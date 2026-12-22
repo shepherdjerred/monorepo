@@ -28,6 +28,7 @@ import {
 } from "#src/configuration/flags.ts";
 import { upsertIntent } from "#src/database/durable/intent-repository.ts";
 import type { OperationsMachineCredential } from "#src/operations/machine-credential.ts";
+import { SCOUT_OPERATIONS_GUILD } from "#src/operations/operator-allowlist.ts";
 import {
   firstOperator,
   instant,
@@ -235,7 +236,11 @@ describe("authentication and authorization", () => {
     expect(response.status).toBe(403);
     expect(await errorCode(response)).toBe("forbidden");
     // Refused before anything was minted or moved.
-    expect(await db.confirmationIntent.count()).toBe(0);
+    expect(
+      await db.confirmationIntent.count({
+        where: { serverId: SCOUT_OPERATIONS_GUILD },
+      }),
+    ).toBe(0);
     expect(await intentState()).toBe("unknown-delivery");
   });
 
@@ -247,7 +252,11 @@ describe("authentication and authorization", () => {
       body: resolveNotDelivered("flag-off-attempt-1"),
     });
     expect(response.status).toBe(404);
-    expect(await db.confirmationIntent.count()).toBe(0);
+    expect(
+      await db.confirmationIntent.count({
+        where: { serverId: SCOUT_OPERATIONS_GUILD },
+      }),
+    ).toBe(0);
   });
 });
 
@@ -314,7 +323,11 @@ describe("submitting an operation", () => {
       },
     });
     expect(await db.auditLog.count()).toBe(1);
-    expect(await db.confirmationIntent.count()).toBe(1);
+    expect(
+      await db.confirmationIntent.count({
+        where: { serverId: SCOUT_OPERATIONS_GUILD },
+      }),
+    ).toBe(1);
 
     const status = await call(
       `/api/operations/v1/intents/${executed.intentId}`,
@@ -404,7 +417,11 @@ describe("submitting an operation", () => {
     const error = await errorOf(response);
     expect(error.error).toBe("invalid_request");
     expect(error.issues?.length).toBeGreaterThan(0);
-    expect(await db.confirmationIntent.count()).toBe(0);
+    expect(
+      await db.confirmationIntent.count({
+        where: { serverId: SCOUT_OPERATIONS_GUILD },
+      }),
+    ).toBe(0);
   });
 
   test("a body that is not JSON is a 400 and a non-JSON content type is a 415", async () => {

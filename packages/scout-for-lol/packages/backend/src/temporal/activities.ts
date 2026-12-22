@@ -165,10 +165,7 @@ function createBackgroundActivities(): ScoutTemporalActivityGroups["background"]
           });
         },
       );
-      Context.current().heartbeat({
-        puuid: input.puuid,
-        phase: "complete",
-      });
+      Context.current().heartbeat({ puuid: input.puuid, phase: "complete" });
     },
     runBackgroundJob: async (input) => {
       if (temporalWorkRetired(input.kind)) return;
@@ -198,8 +195,9 @@ function createBackgroundActivities(): ScoutTemporalActivityGroups["background"]
         async () => {
           const { syncSystemReports } =
             await import("#src/reports/system-reports.ts");
-          const { prisma } = await import("#src/database/index.ts");
-          await syncSystemReports({ prisma });
+          const { unscopedPrisma } =
+            await import("#src/database/tenancy/unscoped.ts");
+          await syncSystemReports({ prisma: unscopedPrisma });
           Context.current().heartbeat({ phase: "draining-outbox" });
           const runtimeModule = await import("#src/temporal/runtime.ts");
           const supervisor = runtimeModule.currentScoutTemporalSupervisor();

@@ -1,4 +1,4 @@
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import type { ReportLakeStagingTable } from "#src/report-lake/staging.ts";
 
 export type ReportLakeProgress = {
@@ -10,7 +10,7 @@ export type ReportLakeProgress = {
 };
 
 export type CompactionOptions = {
-  prisma?: ExtendedPrismaClient;
+  prisma?: UnscopedPrismaClient;
   lakeDir?: string;
   onProgress?: (progress: ReportLakeProgress) => void;
   abortSignal?: AbortSignal;

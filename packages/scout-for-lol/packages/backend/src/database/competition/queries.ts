@@ -14,9 +14,12 @@ import {
   DEFAULT_COMPETITION_CRON,
   DEFAULT_SCHEDULE_TIMEZONE,
 } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
-import type { Prisma } from "#generated/prisma/client/index.js";
 import { match } from "ts-pattern";
 import type { Db, ExtendedPrismaClient } from "#src/database/index.ts";
+import type {
+  UnscopedDb,
+  UnscopedPrismaClient,
+} from "#src/database/tenancy/unscoped.ts";
 import type { CompetitionDates } from "#src/database/competition/competition-dates.ts";
 import { validateCompetitionConfiguration } from "#src/database/competition/configuration-validation.ts";
 import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
@@ -33,7 +36,7 @@ import { competitionWithSeasonInclude } from "#src/database/competition/include.
  * fixed-date competitions and on the joined `Season` row for season-based
  * competitions.
  */
-export function activeOnlyWhere(now: Date): Prisma.CompetitionWhereInput {
+export function activeOnlyWhere(now: Date) {
   return {
     isCancelled: false,
     endProcessedAt: null,
@@ -140,14 +143,30 @@ export async function createCompetition(
 // ============================================================================
 
 /**
- * Get competition by ID
+ * Get competition by ID scoped to one Discord server.
+ */
+export async function getGuildCompetitionById(
+  prisma: Db,
+  id: number,
+  serverId: DiscordGuildId,
+): Promise<CompetitionWithCriteria | undefined> {
+  const raw = await prisma.competition.findUnique({
+    where: { id, serverId },
+    include: competitionWithSeasonInclude,
+  });
+
+  return raw ? parseCompetition(raw) : undefined;
+}
+
+/**
+ * Get competition by ID without guild scoping (for global/internal lookups).
  *
- * @param prisma - Prisma client instance
+ * @param prisma - Unscoped Prisma client instance
  * @param id - Competition ID
- * @returns Competition with parsed criteria, or null if not found
+ * @returns Competition with parsed criteria, or undefined if not found
  */
 export async function getCompetitionById(
-  prisma: Db,
+  prisma: UnscopedDb,
   id: number,
 ): Promise<CompetitionWithCriteria | undefined> {
   const raw = await prisma.competition.findUnique({
@@ -244,7 +263,7 @@ export async function getCompetitionsByServerPaginated(
  * @returns Array of active competitions with parsed criteria
  */
 export async function getActiveCompetitions(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
   now = new Date(),
 ): Promise<CompetitionWithCriteria[]> {
   const raw = await prisma.competition.findMany({
@@ -269,7 +288,7 @@ export async function getActiveCompetitions(
  *     initialization).
  */
 export async function getDueCompetitions(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
   now: Date,
 ): Promise<CompetitionWithCriteria[]> {
   const raw = await prisma.competition.findMany({
@@ -419,7 +438,7 @@ export async function updateCompetition(
  * @returns List of competitions using this channel
  */
 export async function getCompetitionsByChannelId(
-  prisma: ExtendedPrismaClient,
+  prisma: UnscopedPrismaClient,
   channelId: DiscordChannelId,
 ): Promise<CompetitionWithCriteria[]> {
   const raw = await prisma.competition.findMany({
