@@ -3,6 +3,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import type { LitterRobotMetricsPollResult } from "#activities/ha/litter-robot-metrics.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 import { runLitterRobotMetricsPoll } from "./litter-robot-metrics.ts";
 
 let env: TestWorkflowEnvironment;
@@ -29,7 +30,9 @@ describe("runLitterRobotMetricsPoll", () => {
     const worker = await Worker.create({
       connection: env.nativeConnection,
       taskQueue: TASK_QUEUES.HOME,
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
       activities: {
         pollLitterRobotMetrics:
           async (): Promise<LitterRobotMetricsPollResult> => {

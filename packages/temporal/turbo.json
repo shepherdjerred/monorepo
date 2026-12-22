@@ -38,13 +38,32 @@
     // ~9 minutes of Temporal suites behind CI_VITEST_MAX_WORKERS=2.
     "test:ci": {
       "dependsOn": [
-        "test:ci:unit",
+        "test:ci:unit-activities",
+        "test:ci:unit-core",
         "test:ci:workflows-media",
         "test:ci:workflows-delivery-ci",
         "test:ci:workflows-core"
       ]
     },
-    "test:ci:unit": {
+    "test:ci:unit-activities": {
+      "env": ["NODE_ENV"],
+      "passThroughEnv": ["MISE_DATA_DIR"],
+      "dependsOn": ["^build", "^generate", "generate"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
+        "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
+        "$TURBO_ROOT$/scripts/ci/gradle-junit.ts",
+        "$TURBO_ROOT$/scripts/ci/run-ci-test.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-coverage.ts",
+        "$TURBO_ROOT$/packages/script-kit/src/run-temporal-node.ts",
+        "$TURBO_ROOT$/vitest.config.ts",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
+        "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
+      ]
+    },
+    "test:ci:unit-core": {
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
       "dependsOn": ["^build", "^generate", "generate"],

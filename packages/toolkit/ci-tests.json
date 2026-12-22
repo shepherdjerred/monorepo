@@ -4,6 +4,14 @@
   "steps": [
     {
       "runner": "vitest",
+      "name": "lib-git",
+      "group": "lib-git",
+      "args": ["test/lib/tend", "test/lib/git-spice"]
+    },
+    {
+      "runner": "vitest",
+      "name": "core",
+      "group": "core",
       "args": [
         "test/commands",
         "test/lib",
@@ -15,12 +23,17 @@
         "test/promotion",
         "test/service.test.ts",
         "scripts",
-        "test-integration/catalog.integration.test.ts"
+        "test-integration/catalog.integration.test.ts",
+        "--exclude",
+        "test/lib/tend/**",
+        "--exclude",
+        "test/lib/git-spice/**"
       ]
     },
     {
       "runner": "vitest",
       "name": "artifacts-contract",
+      "group": "contracts",
       "tier": "extended",
       "args": [
         "test-integration/artifacts.contract.integration.test.ts",

@@ -26,8 +26,9 @@
     "test:integration": "bun --no-install --bun vitest --config ../../vitest.config.ts run test-integration",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run . && check-architecture",
-    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
-    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+    "test:extended:contracts": "bun ../../scripts/ci/run-ci-test.ts --group contracts --tier extended",
+    "test:ci:lib-git": "bun ../../scripts/ci/run-ci-test.ts --group lib-git",
+    "test:ci:core": "bun ../../scripts/ci/run-ci-test.ts --group core"
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",

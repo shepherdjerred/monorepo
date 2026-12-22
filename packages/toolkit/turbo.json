@@ -44,12 +44,56 @@
         "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
       ]
     },
+    // Transit task: Turbo reaches both balanced parallel test groups through
+    // it so `turbo run test:ci` runs the heavy git/worktree suites concurrently
+    // with the remaining toolkit unit suites under CI_VITEST_MAX_WORKERS=2.
     "test:ci": {
+      "dependsOn": ["test:ci:lib-git", "test:ci:core"]
+    },
+    "test:ci:lib-git": {
+      "env": ["NODE_ENV"],
+      "passThroughEnv": ["MISE_DATA_DIR"],
+      "dependsOn": ["^build", "^generate", "generate"],
       "inputs": [
-        "$TURBO_EXTENDS$",
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
+        "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
+        "$TURBO_ROOT$/scripts/ci/gradle-junit.ts",
+        "$TURBO_ROOT$/scripts/ci/run-ci-test.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-coverage.ts",
+        "$TURBO_ROOT$/packages/script-kit/src/run-temporal-node.ts",
+        "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
         "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
       ]
+    },
+    "test:ci:core": {
+      "env": ["NODE_ENV"],
+      "passThroughEnv": ["MISE_DATA_DIR"],
+      "dependsOn": ["^build", "^generate", "generate"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
+        "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
+        "$TURBO_ROOT$/scripts/ci/gradle-junit.ts",
+        "$TURBO_ROOT$/scripts/ci/run-ci-test.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-coverage.ts",
+        "$TURBO_ROOT$/packages/script-kit/src/run-temporal-node.ts",
+        "$TURBO_ROOT$/vitest.config.ts",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
+        "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
+      ]
+    },
+    "test:extended": {
+      "dependsOn": ["test:extended:contracts"]
+    },
+    "test:extended:contracts": {
+      "cache": false,
+      "env": ["NODE_ENV"],
+      "passThroughEnv": ["MISE_DATA_DIR"],
+      "dependsOn": ["^build", "^generate", "generate"]
     }
   }
 }

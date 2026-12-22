@@ -19,6 +19,7 @@ import {
   patchIds,
   withMaintenanceWorkers as withWorkers,
 } from "./maintenance-test-support.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const WORKFLOWS = new URL("../index.ts", import.meta.url).pathname;
 const BEFORE_GOLDEN_RAM = new URL(
@@ -130,7 +131,10 @@ test("an execution recorded before the RAM kind replays, then seeds the RAM gold
     ]);
     // Every recorded tick reached candidate selection with the NVMe candidate
     // present, where the new code would read the RAM candidate unpatched.
-    await Worker.runReplayHistory({ workflowsPath: WORKFLOWS }, recorded);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(WORKFLOWS) },
+      recorded,
+    );
 
     // After: the new code takes over the same execution.
     observation.pending = null;
@@ -199,7 +203,10 @@ test("an execution recorded before the RAM kind replays, then seeds the RAM gold
           RAM_TRIM_PATCH,
           RAM_TRIM_ON_FULL_PATCH,
         ]);
-        await Worker.runReplayHistory({ workflowsPath: WORKFLOWS }, history);
+        await Worker.runReplayHistory(
+          { workflowBundle: await workflowBundleFor(WORKFLOWS) },
+          history,
+        );
         await handle.terminate("Test complete");
       },
     );
@@ -275,7 +282,7 @@ test("a RAM claim that cannot be made ready yields the tick to the NVMe golden r
             { timeout: 20_000 },
           );
           await Worker.runReplayHistory(
-            { workflowsPath: WORKFLOWS },
+            { workflowBundle: await workflowBundleFor(WORKFLOWS) },
             await handle.fetchHistory(),
           );
         } finally {
@@ -347,7 +354,7 @@ test("a RAM seed waiting for old clone references defers without consuming a wor
             });
           });
           await Worker.runReplayHistory(
-            { workflowsPath: WORKFLOWS },
+            { workflowBundle: await workflowBundleFor(WORKFLOWS) },
             await handle.fetchHistory(),
           );
         } finally {

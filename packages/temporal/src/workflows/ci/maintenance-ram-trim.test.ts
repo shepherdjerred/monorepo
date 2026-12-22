@@ -16,6 +16,7 @@ import {
   patchIds,
   withMaintenanceWorkers,
 } from "./maintenance-test-support.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const WORKFLOWS = new URL("../index.ts", import.meta.url).pathname;
 const GIB = 1024 ** 3;
@@ -223,7 +224,10 @@ test("the coordinator trims the RAM pool on drift, records the residual, and doe
           const history = await handle.fetchHistory();
           expect(patchIds(history)).toContain(RAM_TRIM_PATCH);
           expect(patchIds(history)).toContain(RAM_TRIM_ON_FULL_PATCH);
-          await Worker.runReplayHistory({ workflowsPath: WORKFLOWS }, history);
+          await Worker.runReplayHistory(
+            { workflowBundle: await workflowBundleFor(WORKFLOWS) },
+            history,
+          );
         } finally {
           await handle.terminate("Test complete");
         }

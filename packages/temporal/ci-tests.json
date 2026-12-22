@@ -4,14 +4,26 @@
   "steps": [
     {
       "runner": "command",
-      "name": "ha-schema-unit",
-      "group": "unit",
+      "name": "ha-schema-unit-activities",
+      "group": "unit-activities",
+      "command": ["bun", "run", "scripts/homelab/ensure-ha-schema.ts"]
+    },
+    {
+      "runner": "vitest",
+      "name": "unit-activities",
+      "group": "unit-activities",
+      "args": ["src/activities", "--exclude", "**/*.integration.test.ts"]
+    },
+    {
+      "runner": "command",
+      "name": "ha-schema-unit-core",
+      "group": "unit-core",
       "command": ["bun", "run", "scripts/homelab/ensure-ha-schema.ts"]
     },
     {
       "runner": "command",
       "name": "forum-assembly-layer-proof",
-      "group": "unit",
+      "group": "unit-core",
       "command": [
         "python3",
         "-B",
@@ -20,10 +32,9 @@
     },
     {
       "runner": "vitest",
-      "name": "unit",
-      "group": "unit",
+      "name": "unit-core",
+      "group": "unit-core",
       "args": [
-        "src/activities",
         "src/event-bridge",
         "src/observability",
         "src/config",
