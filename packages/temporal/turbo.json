@@ -59,7 +59,7 @@
         "test:ci:workflows-core"
       ],
       "inputs": [
-        "$TURBO_DEFAULT$",
+        "$TURBO_EXTENDS$",
         "!**/README.md",
         "!**/AGENTS.md",
         "!**/CLAUDE.md"
