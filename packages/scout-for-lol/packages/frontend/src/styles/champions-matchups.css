@@ -1,0 +1,68 @@
+/* Matchup row link chevrons and expandable full-matchups toggle on public
+   champion pages. */
+
+a.champions-vs {
+  transition:
+    background var(--scout-motion-duration-fast) var(--scout-motion-easing),
+    box-shadow var(--scout-motion-duration-fast) var(--scout-motion-easing);
+}
+
+a.champions-vs:hover,
+a.champions-vs:focus-visible {
+  background: var(--scout-surface-inset);
+  box-shadow: var(--scout-ring);
+}
+
+a.champions-vs:focus-visible .scout-face {
+  --scout-face-ground: var(--scout-surface-inset);
+}
+
+.champions-vs-chevron {
+  justify-self: end;
+  color: var(--scout-color-text-muted);
+  opacity: 0.72;
+  transition:
+    color var(--scout-motion-duration-fast) var(--scout-motion-easing),
+    opacity var(--scout-motion-duration-fast) var(--scout-motion-easing);
+}
+
+a.champions-vs:hover .champions-vs-chevron,
+a.champions-vs:focus-visible .champions-vs-chevron {
+  color: var(--scout-color-primary);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .champions-vs-chevron {
+    transition:
+      color var(--scout-motion-duration-fast) var(--scout-motion-easing),
+      opacity var(--scout-motion-duration-fast) var(--scout-motion-easing),
+      transform var(--scout-motion-duration-fast) var(--scout-motion-easing);
+  }
+
+  a.champions-vs:hover .champions-vs-chevron,
+  a.champions-vs:focus-visible .champions-vs-chevron {
+    transform: translateX(3px);
+  }
+}
+
+.champions-vs-more {
+  display: flex;
+  margin-top: 18px;
+}
+
+.champions-vs-toggle-chevron {
+  flex: none;
+  color: var(--scout-color-text-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .champions-vs-toggle-chevron {
+    transition: transform var(--scout-motion-duration-normal)
+      var(--scout-motion-easing);
+  }
+}
+
+.champions-vs-toggle-chevron[data-expanded="true"] {
+  transform: rotate(180deg);
+}

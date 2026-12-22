@@ -319,7 +319,7 @@
 .champions-vs-head,
 .champions-vs {
   display: grid;
-  grid-template-columns: 46px minmax(0, 1fr) 84px 84px;
+  grid-template-columns: 46px minmax(0, 1fr) 84px 84px 20px;
   align-items: center;
   column-gap: 12px;
 }
@@ -328,7 +328,7 @@
    become one. */
 .champions-versus[data-lane="false"] .champions-vs-head,
 .champions-versus[data-lane="false"] .champions-vs {
-  grid-template-columns: 46px minmax(0, 1fr) 84px;
+  grid-template-columns: 46px minmax(0, 1fr) 84px 20px;
 }
 
 .champions-vs-head {
@@ -398,7 +398,7 @@
 /* A matchup row that has its own page is a link: it tints like a card does. */
 a.champions-vs {
   margin-inline: -8px;
-  padding: 4px 8px;
+  padding: 5px 8px;
   border-radius: var(--scout-radius-panel);
   color: inherit;
   text-decoration: none;
@@ -743,13 +743,13 @@ a.champions-vs:hover .scout-face {
 
   .champions-vs-head,
   .champions-vs {
-    grid-template-columns: 40px minmax(0, 1fr) 72px 72px;
+    grid-template-columns: 40px minmax(0, 1fr) 72px 72px 18px;
     column-gap: 10px;
   }
 
   .champions-versus[data-lane="false"] .champions-vs-head,
   .champions-versus[data-lane="false"] .champions-vs {
-    grid-template-columns: 40px minmax(0, 1fr) 72px;
+    grid-template-columns: 40px minmax(0, 1fr) 72px 18px;
   }
 
   .champions-vs .scout-face {

@@ -1,3 +1,7 @@
+import type { MetaRole } from "@scout-for-lol/data/meta/meta-serving.ts";
+import type { MatchupPickerOption } from "@scout-for-lol/design-system/domain/profile/matchup-picker";
+import { formatPercent } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
+import { matchupHref } from "#src/components/champions/matchup/pages.ts";
 import type { SnapshotChampion } from "#src/lib/champion-meta/snapshot-v2-schema.ts";
 
 /**
@@ -26,7 +30,7 @@ export type MatchupsModel = {
   hardAgainst: MatchupRow[];
 };
 
-/** Rows listed on each side. */
+/** Rows listed on each side in the collapsed summary. */
 const SIDE_ROWS = 3;
 
 function noteOf(opponent: Opponent): string | null {
@@ -68,6 +72,52 @@ export function matchupsModel(opponents: readonly Opponent[]): MatchupsModel {
     .slice(0, SIDE_ROWS)
     .map((opponent) => matchupRow(opponent));
   return { wellAgainst, hardAgainst };
+}
+
+/**
+ * Every opponent in the role split across the two columns so the expanded
+ * Matchups panel exposes every generated matchup page (including exact 50%
+ * matchups on the favorable side).
+ */
+export function allMatchupsModel(
+  opponents: readonly Opponent[],
+): MatchupsModel {
+  const wellAgainst = opponents
+    .filter((opponent) => opponent.winRate.value >= 0.5)
+    .toSorted(
+      (a, b) =>
+        b.winRate.lower - a.winRate.lower ||
+        b.games - a.games ||
+        a.name.localeCompare(b.name),
+    )
+    .map((opponent) => matchupRow(opponent));
+  const hardAgainst = opponents
+    .filter((opponent) => opponent.winRate.value < 0.5)
+    .toSorted(
+      (a, b) =>
+        a.winRate.upper - b.winRate.upper ||
+        b.games - a.games ||
+        a.name.localeCompare(b.name),
+    )
+    .map((opponent) => matchupRow(opponent));
+  return { wellAgainst, hardAgainst };
+}
+
+/** Every opponent with a matchup page in `role`, most played first, for the hero picker. */
+export function pickerOpponents(
+  champion: Pick<SnapshotChampion, "slug" | "matchups">,
+  role: MetaRole,
+): MatchupPickerOption[] {
+  const opponents =
+    champion.matchups.find((group) => group.role === role)?.opponents ?? [];
+  return opponents
+    .toSorted((a, b) => b.games - a.games || a.name.localeCompare(b.name))
+    .map((opponent) => ({
+      id: opponent.id,
+      name: opponent.name,
+      href: matchupHref(champion.slug, role, opponent.slug),
+      detail: `${formatPercent(opponent.winRate.value * 100)} · ${opponent.games.toLocaleString("en-US")} games`,
+    }));
 }
 
 /**

@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { SnapshotChampion } from "#src/lib/champion-meta/snapshot-v2-schema.ts";
-import { hasLaneColumn, matchupsModel } from "./matchups.ts";
+import {
+  allMatchupsModel,
+  hasLaneColumn,
+  matchupsModel,
+  pickerOpponents,
+} from "./matchups.ts";
 
 type Opponent = SnapshotChampion["matchups"][number]["opponents"][number];
 
@@ -114,5 +119,56 @@ describe("hasLaneColumn", () => {
     expect(hasLaneColumn([{ rows: wellAgainst }, { rows: hardAgainst }])).toBe(
       true,
     );
+  });
+});
+
+describe("allMatchupsModel", () => {
+  test("keeps every opponent, placing exact 50% matchups on the favorable side", () => {
+    const many = [
+      opponent(1, "Akali", 0.58),
+      opponent(2, "Yasuo", 0.54),
+      opponent(3, "Fizz", 0.53),
+      opponent(4, "Galio", 0.52),
+      opponent(5, "Even", 0.5),
+      opponent(6, "Syndra", 0.47),
+      opponent(7, "Orianna", 0.44),
+    ];
+    const all = allMatchupsModel(many);
+    expect(all.wellAgainst).toHaveLength(5);
+    expect(all.wellAgainst.map((row) => row.name)).toContain("Even");
+    expect(all.hardAgainst).toHaveLength(2);
+  });
+});
+
+describe("pickerOpponents", () => {
+  test("sorts opponents by games descending with matchup links and summary details", () => {
+    const champion: Pick<SnapshotChampion, "slug" | "matchups"> = {
+      slug: "ahri",
+      matchups: [
+        {
+          role: "MIDDLE",
+          opponents: [
+            opponent(134, "Syndra", 0.472, { games: 72 }),
+            opponent(84, "Akali", 0.584, { games: 89 }),
+          ],
+        },
+      ],
+    };
+
+    const options = pickerOpponents(champion, "MIDDLE");
+    expect(options).toEqual([
+      {
+        id: 84,
+        name: "Akali",
+        href: "/champions/ahri/middle/vs/akali/",
+        detail: "58.4% · 89 games",
+      },
+      {
+        id: 134,
+        name: "Syndra",
+        href: "/champions/ahri/middle/vs/syndra/",
+        detail: "47.2% · 72 games",
+      },
+    ]);
   });
 });

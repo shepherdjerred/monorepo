@@ -1,9 +1,11 @@
 import type { DiscordGuildId, Lane } from "@scout-for-lol/data";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { MatchupPicker } from "@scout-for-lol/design-system/domain/profile/matchup-picker";
 import { PageState } from "@scout-for-lol/design-system/domain/profile/page-states";
 import { Loaded } from "@shepherdjerred/loaded";
-import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
 import { MatchupsPanel } from "#src/components/champions/champion-matchups.tsx";
 import { ChampionPlayingSection } from "#src/components/champions/champion-playing.tsx";
 import { MasteryPanel } from "#src/components/champions/champion-side.tsx";
@@ -16,6 +18,7 @@ import { ServerChips } from "#src/components/champions/server-chips.tsx";
 import { track } from "#src/lib/analytics.ts";
 import {
   activeLane,
+  appMatchupPickerOptions,
   championScopeInput,
 } from "#src/lib/champions/champion-pages.ts";
 import { usePlayerProfileUrlState } from "#src/lib/player/use-player-profile-url-state.ts";
@@ -25,6 +28,7 @@ import { useConsumerChampionParams } from "#src/lib/routes/route-params.ts";
 /** One champion in the viewer's servers: who is best on it, and the viewer's matchups. */
 export function ConsumerChampion() {
   const { championId } = useConsumerChampionParams();
+  const navigate = useNavigate();
   const { filters } = usePlayerProfileUrlState();
   const trpc = useTRPC();
   const [guildIds, setGuildIds] = useState<DiscordGuildId[] | undefined>();
@@ -114,6 +118,15 @@ export function ConsumerChampion() {
       qualified={page.data.qualified.rows}
       small={page.data.small.rows}
       truncated={page.data.qualified.nextCursor !== null}
+      matchupPicker={championMatchupPicker({
+        championId,
+        championName: page.data.qualified.champion.name,
+        lane,
+        result: matchupsResult,
+        onSelect: (href) => {
+          void navigate(href);
+        },
+      })}
       servers={
         <ServerChips
           servers={page.data.qualified.availableGuilds}
@@ -192,6 +205,38 @@ function matchupsSection(options: {
       lanes={options.lanes}
       lane={options.lane}
       onLane={options.onLane}
+    />
+  );
+}
+
+function championMatchupPicker(options: {
+  championId: number;
+  championName: string;
+  lane: Lane | undefined;
+  result: Loaded<RouterOutputs["consumerChampion"]["matchups"]>;
+  onSelect: (href: string) => void;
+}) {
+  if (options.lane === undefined || options.result.status !== "done") {
+    return null;
+  }
+  const pickerData = appMatchupPickerOptions({
+    championId: options.championId,
+    lane: options.lane,
+    matchups: options.result.data.matchups,
+  });
+  return (
+    <MatchupPicker
+      championName={options.championName}
+      opponents={pickerData.options}
+      quickPickCount={pickerData.quickPickCount}
+      onSelect={(option) => {
+        options.onSelect(option.href);
+      }}
+      renderLink={({ href, className, children }) => (
+        <Link to={href} className={className}>
+          {children}
+        </Link>
+      )}
     />
   );
 }
