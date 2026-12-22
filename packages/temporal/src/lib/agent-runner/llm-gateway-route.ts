@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import {
@@ -101,9 +100,9 @@ function configured(value: string | undefined): string | undefined {
 }
 
 /** Read the Claude CLI's gateway proxy route; both variables or neither. */
-export function claudeLlmProxyRoute(
+export async function claudeLlmProxyRoute(
   env: SourceEnvironment = Bun.env,
-): ClaudeLlmProxyRoute | undefined {
+): Promise<ClaudeLlmProxyRoute | undefined> {
   const url = configured(env[AGENT_LLM_PROXY_URL_ENV]);
   const caCertificateFile = configured(env[AGENT_LLM_PROXY_CA_FILE_ENV]);
   if (url === undefined && caCertificateFile === undefined) return undefined;
@@ -127,7 +126,7 @@ export function claudeLlmProxyRoute(
   }
   let caPem: string;
   try {
-    caPem = readFileSync(caCertificateFile, "utf8");
+    caPem = await Bun.file(caCertificateFile).text();
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(
@@ -171,13 +170,13 @@ export function claudeLlmProxyEnvironment(
  * misconfigured worker fails before it claims the turn. Codex chats sign in
  * with ChatGPT and are unchanged.
  */
-export function withClaudeLlmProxy(
+export async function withClaudeLlmProxy(
   provider: string,
   environment: Record<string, string>,
   sourceEnv: SourceEnvironment,
-): Record<string, string> {
+): Promise<Record<string, string>> {
   const route =
-    provider === "claude" ? claudeLlmProxyRoute(sourceEnv) : undefined;
+    provider === "claude" ? await claudeLlmProxyRoute(sourceEnv) : undefined;
   if (route === undefined) return environment;
   return {
     ...environment,

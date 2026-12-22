@@ -75,11 +75,11 @@ function sessionPaths(
     workspacePath: path.join(root, "workspace"),
   };
 }
-function providerEnvironment(input: {
+async function providerEnvironment(input: {
   provider: "claude" | "codex";
   sessionHome: string;
   sourceEnv: Readonly<Record<string, string | undefined>>;
-}): Record<string, string> {
+}): Promise<Record<string, string>> {
   const environment = envForEvidenceCollector(
     path.join(input.sessionHome, "home"),
     input.sourceEnv,
@@ -88,7 +88,7 @@ function providerEnvironment(input: {
   if (input.provider === "codex") {
     environment["CODEX_HOME"] = path.join(input.sessionHome, "codex-home");
   }
-  return withClaudeLlmProxy(input.provider, environment, input.sourceEnv);
+  return await withClaudeLlmProxy(input.provider, environment, input.sourceEnv);
 }
 async function prepareProviderRuntime(input: {
   provider: "claude" | "codex";
@@ -256,7 +256,7 @@ export async function runAgentChatTurnWithDependencies(
       });
     }
 
-    const env = providerEnvironment({
+    const env = await providerEnvironment({
       provider: input.config.provider,
       sessionHome: paths.sessionHome,
       sourceEnv: dependencies.sourceEnv,
