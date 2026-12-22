@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ApplicationFailure, CancelledFailure } from "@temporalio/activity";
 import {
   markActivityReported,
@@ -7,18 +7,27 @@ import {
 
 describe("activity error reporting", () => {
   it("reports one payload-free event and rethrows the original failure", async () => {
-    const reports: string[] = [];
-    const error = new Error("secret in provider response");
+    const report = vi.fn();
+    const runId = "11111111-1111-4111-8111-111111111111";
+    const cause = Object.assign(new Error("private provider response"), {
+      code: "ECONNRESET",
+    });
+    const error = new Error("private request", { cause });
     await expect(
       reportActivityFailure(
-        { activityType: "syncData", attempt: 1 },
-        (message) => reports.push(message),
+        { activityType: "syncData", attempt: 1, runId },
+        report,
         async () => {
           throw error;
         },
       ),
     ).rejects.toBe(error);
-    expect(reports).toEqual(["Temporal activity failed: syncData"]);
+    expect(report.mock.calls).toEqual([
+      [
+        "Temporal activity failed: syncData",
+        { runId, attempt: "1", reason: "connection-reset" },
+      ],
+    ]);
   });
   it("does not report retries or cancellation", async () => {
     const reports: string[] = [];
