@@ -2,8 +2,8 @@ import { z } from "zod";
 import type { SeasonalAnnouncement } from "#shared/storm-seasonal-calendar.ts";
 import {
   kubectl,
-  run,
-  StatefulSetReplicas,
+  stormRcon,
+  stormServerReady,
   type Command,
 } from "./mining-reset-kubectl.ts";
 
@@ -17,35 +17,13 @@ export async function broadcastStormSeasonalWithCommand(
   command: Command,
 ): Promise<"sent" | "sleeping" | "paused"> {
   const { eventId, kind } = Broadcast.parse(announcement);
-  const server = StatefulSetReplicas.parse(
-    JSON.parse(
-      await run(command, [
-        "--request-timeout=15s",
-        "-n",
-        "minecraft-tsmc",
-        "get",
-        "statefulset",
-        "minecraft-tsmc",
-        "-o",
-        "json",
-      ]),
-    ),
-  );
-  if (server.spec.replicas === 0 || (server.status?.readyReplicas ?? 0) === 0) {
+  if (!(await stormServerReady(command))) {
     return "sleeping";
   }
-  const response = await run(command, [
-    "--request-timeout=15s",
-    "-n",
-    "minecraft-tsmc",
-    "exec",
-    "minecraft-tsmc-0",
-    "-c",
-    "minecraft-tsmc",
-    "--",
-    "rcon-cli",
+  const response = await stormRcon(
+    command,
     `seasonal broadcast ${eventId} ${kind}`,
-  ]);
+  );
   const lines = new Set(response.split(/\r?\n/).map((line) => line.trim()));
   if (lines.has(`SEASONAL_BROADCAST SENT ${eventId} ${kind}`)) return "sent";
   if (lines.has(`SEASONAL_BROADCAST PAUSED ${eventId} ${kind}`))

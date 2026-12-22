@@ -27,7 +27,7 @@ describe("seasonal Minecraft delivery", () => {
       .mockResolvedValueOnce(success(replicas(1)))
       .mockResolvedValueOnce(
         success(
-          `Seasonal broadcast\nSEASONAL_BROADCAST ${ack} winter_vigil start\n`,
+          `Seasonal broadcast\nSEASONAL_BROADCAST ${ack} winter_vigil start${String.fromCodePoint(0x1b)}[0m\n`,
         ),
       );
     await expect(
