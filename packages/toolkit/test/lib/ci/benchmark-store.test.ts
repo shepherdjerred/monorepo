@@ -212,11 +212,11 @@ test("archive readback compares original bytes rather than UTF-8 replacement tex
 test("oversized declared bodies are canceled before consumption", async () => {
   const cancel = vi.fn().mockResolvedValue(undefined);
   mocks.send.mockResolvedValueOnce({
-    ContentLength: 129 * 1024 ** 2,
+    ContentLength: 513 * 1024 ** 2,
     Body: { transformToWebStream: () => ({ cancel }) },
   });
   await expect(inspectBenchmark(123, options, config)).rejects.toThrow(
-    "128 MiB",
+    "512 MiB",
   );
   expect(cancel).toHaveBeenCalledOnce();
   expect(mocks.destroy).toHaveBeenCalledOnce();

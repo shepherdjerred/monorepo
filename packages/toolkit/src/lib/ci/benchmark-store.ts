@@ -12,7 +12,7 @@ import {
   type WoodpeckerConfig,
 } from "#lib/woodpecker/ci.ts";
 
-const MAX_REPORT_BYTES = 128 * 1024 ** 2;
+const MAX_REPORT_BYTES = 512 * 1024 ** 2;
 const BUCKET = "ci-handoff";
 
 export async function boundedBenchmarkBody(
@@ -45,7 +45,7 @@ export async function boundedBenchmarkBody(
       bytes += next.value.byteLength;
       if (bytes > maxBytes)
         throw new Error(
-          "Benchmark artifact exceeds its size bound (maximum 128 MiB)",
+          `Benchmark artifact exceeds its size bound (maximum ${String(Math.round(maxBytes / 1024 ** 2))} MiB)`,
         );
       chunks.push(next.value);
     }
@@ -70,7 +70,9 @@ async function read(client: S3Client, key: string): Promise<Uint8Array> {
     response.ContentLength > MAX_REPORT_BYTES
   ) {
     await response.Body.transformToWebStream().cancel();
-    throw new Error("Benchmark artifact exceeds 128 MiB");
+    throw new Error(
+      `Benchmark artifact exceeds ${String(Math.round(MAX_REPORT_BYTES / 1024 ** 2))} MiB`,
+    );
   }
   return boundedBenchmarkBody(
     response.Body.transformToWebStream(),

@@ -61,7 +61,7 @@ export async function prepareDiagnostics(
 
 async function publish(report: TaskDiagnostics): Promise<void> {
   const { writeJsonHandoff } = await import("../lib/ci/ci-handoff.ts");
-  const signal = AbortSignal.timeout(20_000);
+  const signal = AbortSignal.timeout(60_000);
   await writeJsonHandoff(
     `diagnostics-${report.workflow}`,
     report,

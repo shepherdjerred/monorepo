@@ -101,6 +101,11 @@ export const cubicProvider: ReviewProvider = {
       reason: "usage-limited",
       remediation: "Wait for Cubic rate limit to reset",
     },
+    {
+      matches: ["monthly review limit"],
+      reason: "usage-limited",
+      remediation: "Wait for Cubic monthly review limit to reset",
+    },
   ],
   requestReview: { command: "@cubic-dev-ai review this PR" },
 };

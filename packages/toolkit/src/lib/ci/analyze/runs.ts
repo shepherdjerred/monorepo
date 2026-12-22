@@ -7,7 +7,7 @@ import { z } from "zod";
 import { boundedBenchmarkBody } from "#lib/ci/benchmark-store.ts";
 
 const BUCKET = "ci-handoff";
-const MAX_DIAGNOSTIC_BYTES = 128 * 1024 ** 2;
+const MAX_DIAGNOSTIC_BYTES = 512 * 1024 ** 2;
 
 /**
  * The fields of scripts/lib/ci/task-diagnostics.ts that the analysis reads.
