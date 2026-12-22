@@ -109,6 +109,20 @@ function syncedItem(chart: Chart, title: string): ISecret {
   return secret;
 }
 
+/** The workload's Gemini API key, minted by the Google stack. */
+export function geminiApiKeyEnv(chart: Chart, workload: string): EnvValue {
+  const title = ITEMS.gemini[workload];
+  if (title === undefined) {
+    throw new Error(
+      `LLM workload ${workload} is not declared in google desired state`,
+    );
+  }
+  return EnvValue.fromSecretValue({
+    secret: syncedItem(chart, title),
+    key: "GEMINI_API_KEY",
+  });
+}
+
 /**
  * Give one container an Anthropic identity: a projected service-account token
  * for Anthropic's audience, and the federation identifiers the LLM runtime

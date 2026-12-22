@@ -13,6 +13,7 @@ import {
   seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
+import { geminiApiKeyEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   blackboxExporterPeer,
   dnsEgressRule,
@@ -95,11 +96,10 @@ export function createLlmGatewayDeployment(
           },
         );
 
-        const s3Item = seaweedfsS3.item(chart, "llm-gateway-s3-1p");
         const s3Secret = Secret.fromSecretName(
           chart,
           "llm-gateway-s3-secret",
-          s3Item.name,
+          seaweedfsS3.item(chart, "llm-gateway-s3-1p").name,
         );
         const anthropicItem = onePasswordSecret(
           chart,
@@ -174,6 +174,7 @@ export function createLlmGatewayDeployment(
                 secret: openaiSecret,
                 key: "OPENAI_API_KEY",
               }),
+              GEMINI_API_KEY: geminiApiKeyEnv(chart, "llm-gateway-prod"),
               GROQ_API_KEY: EnvValue.fromSecretValue({
                 secret: groqSecret,
                 key: "credential",
