@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.titles.domain.CustomTitleText;
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleProgressSnapshot;
+import com.shepherdjerred.thestorm.titles.domain.TitlesCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Locale;
@@ -77,18 +78,16 @@ final class TitleCommands {
   int ogUsage(CommandSender sender) {
     sender.sendMessage(
         HouseStyle.info(
-            "Titles",
-            Component.text(
-                "Usage: /title og <text> to reword your OG title (up to "
-                    + CustomTitleText.MAX_LENGTH
-                    + " characters), /title og reset to change it back.")));
+            TitlesCopy.label(),
+            Component.text(TitlesCopy.commandOgUsage(CustomTitleText.MAX_LENGTH))));
     return Command.SINGLE_SUCCESS;
   }
 
   int customizeOg(CommandSender sender, String text) {
     if (!(sender instanceof Player player)) {
       sender.sendMessage(
-          HouseStyle.error("Titles", Component.text("Only players can reword the OG title.")));
+          HouseStyle.error(
+              TitlesCopy.label(), Component.text(TitlesCopy.commandOnlyPlayersReword())));
       return Command.SINGLE_SUCCESS;
     }
     runtime.customize(player, text);
@@ -98,7 +97,8 @@ final class TitleCommands {
   int resetOg(CommandSender sender) {
     if (!(sender instanceof Player player)) {
       sender.sendMessage(
-          HouseStyle.error("Titles", Component.text("Name a player: /title og reset <player>.")));
+          HouseStyle.error(
+              TitlesCopy.label(), Component.text(TitlesCopy.commandResetPlayerUsage())));
       return Command.SINGLE_SUCCESS;
     }
     runtime.resetCustom(player);
@@ -109,7 +109,7 @@ final class TitleCommands {
     if (!sender.hasPermission(TitlePermissions.ADMIN)) {
       sender.sendMessage(
           HouseStyle.error(
-              "Titles", Component.text("You do not have permission to reset other titles.")));
+              TitlesCopy.label(), Component.text(TitlesCopy.commandResetPermission())));
       return Command.SINGLE_SUCCESS;
     }
     runtime.resetCustomFor(sender, name);
@@ -119,7 +119,8 @@ final class TitleCommands {
   int openMenu(CommandSender sender) {
     if (!(sender instanceof Player player)) {
       sender.sendMessage(
-          HouseStyle.error("Titles", Component.text("Only players can open the Titles menu.")));
+          HouseStyle.error(
+              TitlesCopy.label(), Component.text(TitlesCopy.commandOnlyPlayersMenu())));
       return Command.SINGLE_SUCCESS;
     }
     menu.open(player, 0);
@@ -129,7 +130,8 @@ final class TitleCommands {
   int list(CommandSender sender) {
     if (!(sender instanceof Player player)) {
       sender.sendMessage(
-          HouseStyle.error("Titles", Component.text("Only players have unlocked titles.")));
+          HouseStyle.error(
+              TitlesCopy.label(), Component.text(TitlesCopy.commandOnlyPlayersList())));
       return Command.SINGLE_SUCCESS;
     }
     var _ =
@@ -151,7 +153,8 @@ final class TitleCommands {
   int set(CommandSender sender, String titleId) {
     if (!(sender instanceof Player player)) {
       sender.sendMessage(
-          HouseStyle.error("Titles", Component.text("Only players can equip titles.")));
+          HouseStyle.error(
+              TitlesCopy.label(), Component.text(TitlesCopy.commandOnlyPlayersEquip())));
       return Command.SINGLE_SUCCESS;
     }
     runtime.equip(player, titleId);
@@ -161,7 +164,8 @@ final class TitleCommands {
   int clear(CommandSender sender) {
     if (!(sender instanceof Player player)) {
       sender.sendMessage(
-          HouseStyle.error("Titles", Component.text("Only players can clear titles.")));
+          HouseStyle.error(
+              TitlesCopy.label(), Component.text(TitlesCopy.commandOnlyPlayersClear())));
       return Command.SINGLE_SUCCESS;
     }
     runtime.clear(player);
@@ -173,7 +177,8 @@ final class TitleCommands {
     String active = runtime.equippedId(player.getUniqueId());
     var text = runtime.text();
     player.sendMessage(
-        HouseStyle.info("Titles", Component.text("Unlocked titles (" + unlocked.size() + "):")));
+        HouseStyle.info(
+            TitlesCopy.label(), Component.text(TitlesCopy.commandUnlockedCount(unlocked.size()))));
     for (var def :
         unlocked.stream()
             .sorted()
@@ -182,23 +187,26 @@ final class TitleCommands {
             .toList()) {
       boolean isEquipped = def.id().equals(active);
       var line =
-          Component.text(" - ", NamedTextColor.DARK_GRAY)
+          Component.text(TitlesCopy.commandListBullet(), NamedTextColor.DARK_GRAY)
               .append(runtime.styled(player.getUniqueId(), def))
-              .append(Component.text(" (" + def.id() + ") ", NamedTextColor.GRAY));
+              .append(Component.text(TitlesCopy.commandListId(def.id()), NamedTextColor.GRAY));
       var unlock = runtime.unlockOf(player.getUniqueId(), def.id());
       if (unlock.isPresent()) {
-        line = line.append(text.earned(unlock.orElseThrow())).append(Component.text(" "));
+        line =
+            line.append(text.earned(unlock.orElseThrow()))
+                .append(Component.text(TitlesCopy.commandListSpace()));
       }
       if (isEquipped) {
-        line = line.append(Component.text("[Equipped]", NamedTextColor.GREEN));
+        line =
+            line.append(Component.text(TitlesCopy.commandEquippedButton(), NamedTextColor.GREEN));
       } else {
         line =
             line.append(
-                Component.text("[Equip]", NamedTextColor.GOLD)
+                Component.text(TitlesCopy.commandEquipButton(), NamedTextColor.GOLD)
                     .clickEvent(ClickEvent.runCommand("/title set " + def.id()))
                     .hoverEvent(
                         HoverEvent.showText(
-                            Component.text("Click to equip " + def.displayName()))));
+                            Component.text(TitlesCopy.commandEquipHover(def.displayName())))));
       }
       player.sendMessage(line);
     }

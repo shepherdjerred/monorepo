@@ -76,7 +76,7 @@ public final class StatsCommand {
   private int inspectSelf(CommandContext<CommandSourceStack> context) {
     var sender = context.getSource().getSender();
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(HouseStyle.error(LABEL, Component.text("Usage: /seen <player>")));
+      sender.sendMessage(HouseStyle.error(LABEL, Component.text(StatsCopy.commandSeenUsage())));
       return Command.SINGLE_SUCCESS;
     }
     return inspectTarget(sender, player.getName());

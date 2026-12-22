@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.titles.adapter.paper;
 
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleSource;
+import com.shepherdjerred.thestorm.titles.domain.TitlesCopy;
 import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.permissions.Permission;
@@ -26,8 +27,7 @@ final class TitlePermissions {
   }
 
   void register() {
-    var admin =
-        new Permission(ADMIN, "Reset another player's OG title wording", PermissionDefault.OP);
+    var admin = new Permission(ADMIN, TitlesCopy.permissionAdmin(), PermissionDefault.OP);
     manager.addPermission(admin);
     registered.add(admin);
     for (var definition : TitleCatalog.all()) {
@@ -35,7 +35,7 @@ final class TitlePermissions {
         var permission =
             new Permission(
                 definition.meta().requirementKey(),
-                "Show the " + definition.displayName() + " chat title",
+                TitlesCopy.permissionTitle(definition.displayName()),
                 PermissionDefault.FALSE);
         manager.addPermission(permission);
         registered.add(permission);

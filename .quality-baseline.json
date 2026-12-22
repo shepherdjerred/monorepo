@@ -415,7 +415,6 @@
     "packages/the-storm/plugin/modules/stats/src/test/java/com/shepherdjerred/thestorm/stats/IngestContractTest.java": 703,
     "packages/the-storm/plugin/modules/stats/src/test/java/com/shepherdjerred/thestorm/stats/adapter/paper/StatsPaperTest.java": 1291,
     "packages/the-storm/plugin/modules/titles/src/main/java/com/shepherdjerred/thestorm/titles/adapter/paper/TitleRuntime.java": 1206,
-    "packages/the-storm/plugin/modules/titles/src/main/java/com/shepherdjerred/thestorm/titles/domain/TitleCatalog.java": 522,
     "packages/the-storm/plugin/modules/titles/src/test/java/com/shepherdjerred/thestorm/titles/adapter/paper/TitlePaperTest.java": 1015,
     "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/db/JooqTownsStore.java": 584,
     "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/LockCommands.java": 939,

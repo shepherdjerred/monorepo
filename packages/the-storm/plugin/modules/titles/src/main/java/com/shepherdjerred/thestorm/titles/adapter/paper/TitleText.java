@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.titles.adapter.paper;
 import com.shepherdjerred.thestorm.titles.domain.CustomTitleText;
 import com.shepherdjerred.thestorm.titles.domain.TitleDefinition;
 import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
+import com.shepherdjerred.thestorm.titles.domain.TitlesCopy;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -21,7 +22,8 @@ final class TitleText {
   private final DateTimeFormatter dates;
 
   TitleText(ZoneId zone) {
-    this.dates = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US).withZone(zone);
+    this.dates =
+        DateTimeFormatter.ofPattern(TitlesCopy.earnedDatePattern(), Locale.US).withZone(zone);
   }
 
   /** {@code definition}'s name in its own style. */
@@ -44,7 +46,9 @@ final class TitleText {
   /** An exact earn date, or "Date unknown" when we only know the title was already held. */
   Component earned(TitleUnlock unlock) {
     var label =
-        unlock.backfilled() ? "Date unknown" : "Earned " + dates.format(unlock.unlockedAt());
+        unlock.backfilled()
+            ? TitlesCopy.earnedUnknown()
+            : TitlesCopy.earnedOn(dates.format(unlock.unlockedAt()));
     return Component.text(label, NamedTextColor.DARK_AQUA);
   }
 

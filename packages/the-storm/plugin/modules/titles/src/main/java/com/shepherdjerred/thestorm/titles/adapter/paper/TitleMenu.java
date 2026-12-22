@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleDefinition;
 import com.shepherdjerred.thestorm.titles.domain.TitleProgressSnapshot;
 import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
+import com.shepherdjerred.thestorm.titles.domain.TitlesCopy;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -86,7 +87,7 @@ public final class TitleMenu {
     }
 
     var holder = new TitleMenuHolder(page, totalPages, slots);
-    var title = Component.text("Titles (" + (page + 1) + "/" + totalPages + ")", HouseStyle.BRAND);
+    var title = Component.text(TitlesCopy.menuTitle(page + 1, totalPages), HouseStyle.BRAND);
     var inventory = runtime.context().plugin().getServer().createInventory(holder, SIZE, title);
     holder.bind(inventory);
 
@@ -136,20 +137,21 @@ public final class TitleMenu {
       return item(
           Material.NETHER_STAR,
           styled,
-          heldLore(Component.text("Equipped", NamedTextColor.GOLD), def, unlock));
+          heldLore(Component.text(TitlesCopy.menuEquipped(), NamedTextColor.GOLD), def, unlock));
     }
     if (standing.unlocked()) {
       return item(
           Material.NAME_TAG,
           styled,
-          heldLore(Component.text("Unlocked — Click to equip", NamedTextColor.GREEN), def, unlock));
+          heldLore(Component.text(TitlesCopy.menuUnlocked(), NamedTextColor.GREEN), def, unlock));
     }
     return item(
         Material.GRAY_DYE,
         Component.text(def.displayName(), NamedTextColor.DARK_GRAY),
         List.of(
-            Component.text("Locked", NamedTextColor.RED),
-            Component.text("Requirement: " + def.meta().requirementHint(), NamedTextColor.GRAY)));
+            Component.text(TitlesCopy.menuLocked(), NamedTextColor.RED),
+            Component.text(
+                TitlesCopy.menuRequirement(def.meta().requirementHint()), NamedTextColor.GRAY)));
   }
 
   private List<Component> heldLore(
@@ -167,22 +169,22 @@ public final class TitleMenu {
           PREV_PAGE_SLOT,
           item(
               Material.ARROW,
-              Component.text("Previous Page", NamedTextColor.YELLOW),
-              List.of(Component.text("Go to page " + page, NamedTextColor.GRAY))));
+              Component.text(TitlesCopy.menuPreviousPage(), NamedTextColor.YELLOW),
+              List.of(Component.text(TitlesCopy.menuGoToPage(page), NamedTextColor.GRAY))));
     }
     inventory.setItem(
         CLEAR_SLOT,
         item(
             Material.BARRIER,
-            Component.text("Clear Title", NamedTextColor.RED),
-            List.of(Component.text("Remove your active chat title", NamedTextColor.GRAY))));
+            Component.text(TitlesCopy.menuClearTitle(), NamedTextColor.RED),
+            List.of(Component.text(TitlesCopy.menuClearTitleLore(), NamedTextColor.GRAY))));
     if (page + 1 < totalPages) {
       inventory.setItem(
           NEXT_PAGE_SLOT,
           item(
               Material.ARROW,
-              Component.text("Next Page", NamedTextColor.YELLOW),
-              List.of(Component.text("Go to page " + (page + 2), NamedTextColor.GRAY))));
+              Component.text(TitlesCopy.menuNextPage(), NamedTextColor.YELLOW),
+              List.of(Component.text(TitlesCopy.menuGoToPage(page + 2), NamedTextColor.GRAY))));
     }
   }
 

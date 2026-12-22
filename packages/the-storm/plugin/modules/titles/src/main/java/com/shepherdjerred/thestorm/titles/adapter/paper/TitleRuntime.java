@@ -29,6 +29,7 @@ import com.shepherdjerred.thestorm.titles.domain.TitleDefinition;
 import com.shepherdjerred.thestorm.titles.domain.TitleProgressSnapshot;
 import com.shepherdjerred.thestorm.titles.domain.TitleSource;
 import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
+import com.shepherdjerred.thestorm.titles.domain.TitlesCopy;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
 import com.shepherdjerred.thestorm.tracks.app.TrackSignals;
@@ -501,7 +502,9 @@ public final class TitleRuntime implements Listener {
   public void equip(Player player, String titleId) {
     var found = definition(player.getUniqueId(), titleId);
     if (found.isEmpty()) {
-      player.sendMessage(HouseStyle.error("Titles", Component.text("Unknown title: " + titleId)));
+      player.sendMessage(
+          HouseStyle.error(
+              TitlesCopy.label(), Component.text(TitlesCopy.runtimeUnknownTitle(titleId))));
       return;
     }
     var definition = found.orElseThrow();
@@ -527,7 +530,8 @@ public final class TitleRuntime implements Listener {
                   }
                 },
                 context.scheduler().mainThread());
-    player.sendMessage(HouseStyle.info("Titles", Component.text("Your title has been cleared.")));
+    player.sendMessage(
+        HouseStyle.info(TitlesCopy.label(), Component.text(TitlesCopy.runtimeCleared())));
   }
 
   /**
@@ -634,15 +638,12 @@ public final class TitleRuntime implements Listener {
                   }
                   if (failure != null) {
                     context.logger().warn("Could not check the OG title for {}", id, failure);
-                    error(player, "Could not check the OG title right now; try again soon.");
+                    error(player, TitlesCopy.runtimeOgCheckFailed());
                     return;
                   }
                   switch (access) {
-                    case NOT_LEGACY ->
-                        error(
-                            player,
-                            "The OG title is for players who played on The Storm before 2026.");
-                    case UNAVAILABLE -> error(player, "The OG title is not available right now.");
+                    case NOT_LEGACY -> error(player, TitlesCopy.runtimeOgLegacyOnly());
+                    case UNAVAILABLE -> error(player, TitlesCopy.runtimeOgUnavailable());
                     case ALLOWED -> {
                       switch (CustomTitleText.parse(input)) {
                         case Result.Err<CustomTitleText, String>(var problem) ->
@@ -667,7 +668,7 @@ public final class TitleRuntime implements Listener {
                   if (failure != null) {
                     context.logger().warn("Failed to save the OG title for {}", id, failure);
                     if (player.isOnline()) {
-                      error(player, "Could not save your title; try again.");
+                      error(player, TitlesCopy.runtimeOgSaveFailed());
                     }
                     return;
                   }
@@ -681,10 +682,10 @@ public final class TitleRuntime implements Listener {
                   var og = TitleCatalog.byId(TitleCatalog.OG_ID).orElseThrow();
                   player.sendMessage(
                       HouseStyle.success(
-                          "Titles",
-                          Component.text("Your OG title now reads ")
+                          TitlesCopy.label(),
+                          Component.text(TitlesCopy.runtimeOgUpdatedPrefix())
                               .append(styled(id, og))
-                              .append(Component.text("."))));
+                              .append(Component.text(TitlesCopy.runtimePeriod()))));
                   reconcile(player, false);
                 },
                 context.scheduler().mainThread());
@@ -701,7 +702,7 @@ public final class TitleRuntime implements Listener {
                   if (failure != null) {
                     context.logger().warn("Failed to reset the OG title for {}", id, failure);
                     if (player.isOnline()) {
-                      error(player, "Could not reset your title; try again.");
+                      error(player, TitlesCopy.runtimeOgResetFailed());
                     }
                     return;
                   }
@@ -709,11 +710,11 @@ public final class TitleRuntime implements Listener {
                   if (player.isOnline()) {
                     player.sendMessage(
                         HouseStyle.info(
-                            "Titles",
+                            TitlesCopy.label(),
                             Component.text(
                                 Boolean.TRUE.equals(removed)
-                                    ? "Your OG title reads OG again."
-                                    : "Your OG title already reads OG.")));
+                                    ? TitlesCopy.runtimeOgReset()
+                                    : TitlesCopy.runtimeOgAlreadyReset())));
                   }
                 },
                 context.scheduler().mainThread());
@@ -737,11 +738,11 @@ public final class TitleRuntime implements Listener {
                 (outcome, failure) -> {
                   if (failure != null) {
                     context.logger().warn("Failed to reset the OG title of {}", name, failure);
-                    error(staff, "Could not reset that title; nothing was changed.");
+                    error(staff, TitlesCopy.runtimeStaffResetFailed());
                     return;
                   }
                   if (outcome.isEmpty()) {
-                    error(staff, name + " has not joined The Storm.");
+                    error(staff, TitlesCopy.runtimePlayerNotJoined(name));
                     return;
                   }
                   var reset = outcome.orElseThrow();
@@ -749,20 +750,21 @@ public final class TitleRuntime implements Listener {
                   if (!reset.removed()) {
                     staff.sendMessage(
                         HouseStyle.info(
-                            "Titles",
-                            Component.text(target.lastName() + " has no custom OG title.")));
+                            TitlesCopy.label(),
+                            Component.text(TitlesCopy.runtimePlayerNoCustomOg(target.lastName()))));
                     return;
                   }
                   forgetCustom(target.uuid());
                   staff.sendMessage(
                       HouseStyle.success(
-                          "Titles",
-                          Component.text("Reset " + target.lastName() + "'s OG title to OG.")));
+                          TitlesCopy.label(),
+                          Component.text(TitlesCopy.runtimeStaffResetSuccess(target.lastName()))));
                   var online = context.plugin().getServer().getPlayer(target.uuid());
                   if (online != null) {
                     online.sendMessage(
                         HouseStyle.info(
-                            "Titles", Component.text("Staff reset your OG title to OG.")));
+                            TitlesCopy.label(),
+                            Component.text(TitlesCopy.runtimeStaffResetNotification())));
                   }
                 },
                 context.scheduler().mainThread());
@@ -778,7 +780,7 @@ public final class TitleRuntime implements Listener {
   }
 
   private static void error(CommandSender sender, String message) {
-    sender.sendMessage(HouseStyle.error("Titles", Component.text(message)));
+    sender.sendMessage(HouseStyle.error(TitlesCopy.label(), Component.text(message)));
   }
 
   private CompletableFuture<Void> runCheck(
@@ -887,19 +889,17 @@ public final class TitleRuntime implements Listener {
     if (failure != null || snap == null) {
       context.logger().warn("Failed to check title unlock for {}", player.getUniqueId(), failure);
       player.sendMessage(
-          HouseStyle.error("Titles", Component.text("Could not verify title right now.")));
+          HouseStyle.error(TitlesCopy.label(), Component.text(TitlesCopy.runtimeVerifyFailed())));
       return;
     }
     var id = player.getUniqueId();
     if (!TitleCatalog.holds(definition, snap, unlocks.getOrDefault(id, Map.of()).keySet())) {
       player.sendMessage(
           HouseStyle.error(
-              "Titles",
+              TitlesCopy.label(),
               Component.text(
-                  definition.displayName()
-                      + " is locked ("
-                      + definition.meta().requirementHint()
-                      + ").")));
+                  TitlesCopy.runtimeLocked(
+                      definition.displayName(), definition.meta().requirementHint()))));
       return;
     }
     revisions.merge(id, 1L, Long::sum);
@@ -917,10 +917,10 @@ public final class TitleRuntime implements Listener {
                 context.scheduler().mainThread());
     player.sendMessage(
         HouseStyle.success(
-            "Titles",
-            Component.text("Equipped title ")
+            TitlesCopy.label(),
+            Component.text(TitlesCopy.runtimeEquippedPrefix())
                 .append(styled(id, definition))
-                .append(Component.text("."))));
+                .append(Component.text(TitlesCopy.runtimePeriod()))));
   }
 
   private void onSkill(SkillLevelUp levelUp) {
