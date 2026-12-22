@@ -66,6 +66,7 @@ const DeploymentSchema = z.object({
   kind: z.literal("Deployment"),
   metadata: z.object({ name: z.literal("alert-dashboard") }).loose(),
   spec: z.object({
+    strategy: z.unknown().optional(),
     template: z.object({
       spec: z
         .object({
@@ -770,8 +771,13 @@ test("wires internal BFF URLs and egress rules for Tracker, Errors, and Delivery
   }
 });
 
-test("gives alert-dashboard CPU headroom and 5s liveness/readiness probe timeouts", () => {
-  const server = synthesizeDeployment().spec.template.spec.containers.find(
+test("gives alert-dashboard CPU headroom, RollingUpdate strategy, and 5s liveness/readiness probe timeouts", () => {
+  const deployment = synthesizeDeployment();
+  expect(deployment.spec.strategy).toEqual({
+    type: "RollingUpdate",
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 },
+  });
+  const server = deployment.spec.template.spec.containers.find(
     (container) => container.name === "alert-dashboard",
   );
   const parsed = z

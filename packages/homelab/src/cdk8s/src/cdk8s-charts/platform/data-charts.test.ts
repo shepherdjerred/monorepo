@@ -114,6 +114,7 @@ describe("PostgreSQL data-layer charts", () => {
           return createSingleAppPostgreSQL(chart, {
             app: "delivery",
             userFlags: [],
+            resources: { limits: { cpu: "1000m" } },
           });
         }),
       ),
@@ -125,6 +126,19 @@ describe("PostgreSQL data-layer charts", () => {
         ),
       ),
     );
+  });
+
+  test("size delivery and temporal PostgreSQL CPU limits above the default cap", () => {
+    expect(
+      find(deliveryData, "postgresql", "delivery-postgresql").spec,
+    ).toMatchObject({
+      resources: { limits: { cpu: "1000m" } },
+    });
+    expect(
+      find(temporalData, "postgresql", "temporal-postgresql").spec,
+    ).toMatchObject({
+      resources: { limits: { cpu: "2000m" } },
+    });
   });
 
   test("keep Delete=false and add Prune=false on every cluster", () => {

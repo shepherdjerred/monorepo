@@ -108,7 +108,7 @@ export function createSingleAppPostgreSQL(
           memory: resources?.requests?.memory ?? "256Mi",
         },
         limits: {
-          cpu: resources?.limits?.cpu ?? "250m",
+          cpu: resources?.limits?.cpu ?? "500m",
           memory: resources?.limits?.memory ?? "512Mi",
         },
       },

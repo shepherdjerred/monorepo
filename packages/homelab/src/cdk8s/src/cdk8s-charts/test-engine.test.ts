@@ -47,7 +47,7 @@ test("an activated service renders its workload with a valid Postgres database n
       },
       resources: {
         requests: { memory: "768Mi" },
-        limits: { memory: "1536Mi" },
+        limits: { cpu: "1000m", memory: "1536Mi" },
       },
     },
   });

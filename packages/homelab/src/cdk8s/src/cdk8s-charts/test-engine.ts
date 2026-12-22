@@ -32,7 +32,7 @@ export function createTestEngineChart(app: App, active = TEST_ENGINE_ACTIVE) {
     },
     resources: {
       requests: { memory: "768Mi" },
-      limits: { memory: "1536Mi" },
+      limits: { cpu: "1000m", memory: "1536Mi" },
     },
   });
   database.createClusterIngressPolicy(

@@ -190,7 +190,7 @@ export function createTemporalPostgreSQLDatabase(chart: Chart) {
           memory: "1536Mi",
         },
         limits: {
-          cpu: "250m",
+          cpu: "2000m",
           memory: "3Gi",
         },
       },

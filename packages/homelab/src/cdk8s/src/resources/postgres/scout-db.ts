@@ -66,7 +66,7 @@ export function createScoutPostgreSQLDatabase(chart: Chart, stage: Stage) {
           memory: "288Mi",
         },
         limits: {
-          cpu: "250m",
+          cpu: "500m",
           memory: "512Mi",
         },
       },
