@@ -234,7 +234,10 @@ export async function latestRetainableArtifact(
   return artifactView(row.artifact);
 }
 
-export async function detail(this: DeliveryContext, deploymentId: string) {
+export async function detailWithRow(
+  this: DeliveryContext,
+  deploymentId: string,
+) {
   const row = required(
     await this.database.deployment.findUnique({
       where: { id: deploymentId },
@@ -243,6 +246,7 @@ export async function detail(this: DeliveryContext, deploymentId: string) {
         approval: true,
         stages: true,
         recoveryIntents: { orderBy: { createdAt: "desc" } },
+        preparedPlatformPlan: { select: { receipt: true } },
       },
     }),
     "Deployment",
@@ -254,33 +258,32 @@ export async function detail(this: DeliveryContext, deploymentId: string) {
           where: { id: row.previousAcceptedDeploymentId },
           select: { configurationId: true, pipelineRevisionId: true },
         });
-  const [
-    env,
-    selected,
-    pipeline,
-    configuration,
-    previousAcceptedVersionSet,
-    previousAcceptedConfiguration,
-    previousAcceptedPipeline,
-  ] = await Promise.all([
+  // Keep fan-out <= 3 concurrent DB queries so detail reads do not exhaust the pool.
+  const [env, selected, pipeline] = await Promise.all([
     environment(this.database, row.environmentId),
     readVersion(this.database, row.versionSetRevisionId),
     this.database.pipeline.findUnique({
       where: { id: row.pipelineRevisionId },
     }),
+  ]);
+  const [configuration, previousAcceptedVersionSet] = await Promise.all([
     configurationRevision(this.database, row.configurationId),
     row.previousAcceptedVersionSetRevisionId === null
       ? null
       : readVersion(this.database, row.previousAcceptedVersionSetRevisionId),
-    previousAccepted === null
-      ? null
-      : configurationRevision(this.database, previousAccepted.configurationId),
-    previousAccepted === null
-      ? null
-      : this.database.pipeline.findUniqueOrThrow({
-          where: { id: previousAccepted.pipelineRevisionId },
-        }),
   ]);
+  const [previousAcceptedConfiguration, previousAcceptedPipeline] =
+    previousAccepted === null
+      ? [null, null]
+      : await Promise.all([
+          configurationRevision(
+            this.database,
+            previousAccepted.configurationId,
+          ),
+          this.database.pipeline.findUniqueOrThrow({
+            where: { id: previousAccepted.pipelineRevisionId },
+          }),
+        ]);
   const intents = (kind: string) =>
     row.recoveryIntents.filter((intent) => intent.kind === kind);
   const recipe = PipelineRevisionSchema.parse(
@@ -289,7 +292,7 @@ export async function detail(this: DeliveryContext, deploymentId: string) {
   const service = await this.database.service.findUniqueOrThrow({
     where: { id: row.serviceId },
   });
-  return DeploymentDetailSchema.parse(
+  const detailValue = DeploymentDetailSchema.parse(
     wire({
       deployment: row,
       selfHosted: service.selfHosted,
@@ -320,6 +323,12 @@ export async function detail(this: DeliveryContext, deploymentId: string) {
       ),
     }),
   );
+  return { detail: detailValue, row };
+}
+
+export async function detail(this: DeliveryContext, deploymentId: string) {
+  const result = await detailWithRow.call(this, deploymentId);
+  return result.detail;
 }
 
 export async function versions(this: DeliveryContext, serviceId?: string) {

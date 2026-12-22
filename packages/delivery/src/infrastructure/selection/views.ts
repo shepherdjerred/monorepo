@@ -135,14 +135,16 @@ function pendingAttestationStages(
   );
 }
 
+type DeploymentDetailRow = Deployment & {
+  approval: Approval | null;
+  recoveryIntents: RecoveryIntent[];
+  preparedPlatformPlan: { receipt: unknown } | null;
+};
+
 /** `GET /deployments/:id`: the detail with the deployment view, approval and intents. */
 export function detailView(
   detail: DeploymentDetail,
-  row: Deployment & {
-    approval: Approval | null;
-    recoveryIntents: RecoveryIntent[];
-    preparedPlatformPlan: { receipt: unknown } | null;
-  },
+  row: DeploymentDetailRow,
   acceptedRelease: {
     deploymentId: string;
     revision: number;
@@ -363,32 +365,35 @@ export async function environmentSelection(
   });
 }
 
-/** `GET /deployments/:id` (model view). */
+/**
+ * `GET /deployments/:id` (model view).
+ * Reuses the `Deployment` row loaded by `detailWithRow` so serving a detail
+ * view does not issue a second `Deployment` query with duplicate relation
+ * includes against the shared pool.
+ */
 export async function deploymentDetailV2(
   delivery: {
     database: Database;
-    detail: (id: string) => Promise<DeploymentDetail>;
+    detailWithRow: (
+      id: string,
+    ) => Promise<{ detail: DeploymentDetail; row: DeploymentDetailRow }>;
   },
   deploymentId: string,
 ) {
-  const detail = await delivery.detail(deploymentId);
-  const row = await delivery.database.deployment.findUniqueOrThrow({
-    where: { id: deploymentId },
-    include: {
-      approval: true,
-      recoveryIntents: { orderBy: { sequence: "asc" } },
-      preparedPlatformPlan: { select: { receipt: true } },
-    },
-  });
-  return detailView(
-    detail,
-    row,
-    await acceptedReleaseOf(
-      delivery.database,
-      detail.environment.acceptedDeploymentId,
-    ),
-    await newerRequestOf(delivery.database, row),
+  const { detail, row } = await delivery.detailWithRow(deploymentId);
+  const orderedIntents = row.recoveryIntents.toSorted(
+    (left, right) => left.sequence - right.sequence,
   );
+  const orderedRow: DeploymentDetailRow = {
+    ...row,
+    recoveryIntents: orderedIntents,
+  };
+  const accepted = await acceptedReleaseOf(
+    delivery.database,
+    detail.environment.acceptedDeploymentId,
+  );
+  const newer = await newerRequestOf(delivery.database, row);
+  return detailView(detail, orderedRow, accepted, newer);
 }
 
 /** A deployment as the model routes return it, read by id. */

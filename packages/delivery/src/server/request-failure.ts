@@ -24,11 +24,42 @@ export const TRANSIENT_DATABASE_CODES: ReadonlySet<string> = new Set([
   "P2034",
 ]);
 
+/** Closed set of Prometheus label values for transient database failures. */
+export const TRANSIENT_DATABASE_FAILURE_REASONS = [
+  "pool_timeout",
+  "connection_closed",
+  "database_unavailable",
+  "transaction_timeout",
+  "serialization_conflict",
+] as const;
+
+export type TransientDatabaseFailureReason =
+  (typeof TRANSIENT_DATABASE_FAILURE_REASONS)[number];
+
 /** Prisma's known request errors carry a `P####` code; nothing else does. */
 const PrismaFailureSchema = z.object({
   code: z.string().regex(/^P\d{4}$/u),
   meta: z.unknown().optional(),
 });
+
+const PG_UNAVAILABLE_SQLSTATES: ReadonlySet<string> = new Set([
+  "57P01", // admin_shutdown
+  "57P02", // crash_shutdown
+  "57P03", // cannot_connect_now
+  "08001", // sqlclient_unable_to_establish_sqlconnection
+  "08003", // connection_does_not_exist
+  "08006", // connection_failure
+]);
+
+const SOCKET_CLOSED_CODES: ReadonlySet<string> = new Set([
+  "ECONNRESET",
+  "EPIPE",
+]);
+
+const SOCKET_UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
+  "ECONNREFUSED",
+  "ETIMEDOUT",
+]);
 
 /** A unique-constraint violation (P2002) is a conflict the caller can act on. */
 export function isUniqueViolation(error: unknown) {
@@ -48,10 +79,103 @@ export function invalidRequestMessage(error: z.ZodError | SyntaxError): string {
   return `Invalid request: ${issues.join("; ")}`;
 }
 
+function classifyCode(code: string): TransientDatabaseFailureReason | null {
+  switch (code) {
+    case "P2024":
+      return "pool_timeout";
+    case "P1017":
+      return "connection_closed";
+    case "P1001":
+    case "P1002":
+    case "P1008":
+      return "database_unavailable";
+    case "P2028":
+      return "transaction_timeout";
+    case "P2034":
+      return "serialization_conflict";
+    default:
+      if (SOCKET_CLOSED_CODES.has(code)) return "connection_closed";
+      if (
+        PG_UNAVAILABLE_SQLSTATES.has(code) ||
+        SOCKET_UNAVAILABLE_CODES.has(code)
+      )
+        return "database_unavailable";
+      return null;
+  }
+}
+
+function classifyDriverMessage(
+  message: string,
+): TransientDatabaseFailureReason | null {
+  const normalized = message.toLowerCase();
+  if (normalized.includes("timeout exceeded when trying to connect"))
+    return "pool_timeout";
+  if (
+    normalized.includes("connection terminated unexpectedly") ||
+    normalized.includes("connection terminated due to connection timeout")
+  )
+    return "connection_closed";
+  return null;
+}
+
+const ErrorCodeObjectSchema = z.object({
+  code: z.string(),
+});
+
+const ErrorCauseObjectSchema = z.object({
+  cause: z.unknown(),
+});
+
+function classifyPrismaFailure(
+  error: unknown,
+): TransientDatabaseFailureReason | null {
+  const parsed = PrismaFailureSchema.safeParse(error);
+  if (!parsed.success) return null;
+  const byPrismaCode = classifyCode(parsed.data.code);
+  if (byPrismaCode !== null) return byPrismaCode;
+  const meta = prismaMeta(parsed.data.meta);
+  return typeof meta["originalCode"] === "string"
+    ? classifyCode(meta["originalCode"])
+    : null;
+}
+
+function classifySingleError(
+  error: unknown,
+): TransientDatabaseFailureReason | null {
+  const byPrisma = classifyPrismaFailure(error);
+  if (byPrisma !== null) return byPrisma;
+  const coded = ErrorCodeObjectSchema.safeParse(error);
+  if (coded.success) {
+    const byCode = classifyCode(coded.data.code);
+    if (byCode !== null) return byCode;
+  }
+  return error instanceof Error ? classifyDriverMessage(error.message) : null;
+}
+
+/**
+ * Classifies transient database connectivity, pool-acquisition, and
+ * transaction-contention failures into a bounded Prometheus reason label.
+ * Walks wrapped error causes so driver-adapter and raw `pg`/`pg-pool`
+ * failures are recognized alongside Prisma `P####` codes.
+ */
+export function transientDatabaseFailureReason(
+  error: unknown,
+): TransientDatabaseFailureReason | null {
+  let current: unknown = error;
+  for (let depth = 0; depth < 8; depth += 1) {
+    if (current === null || current === undefined) return null;
+    const reason = classifySingleError(current);
+    if (reason !== null) return reason;
+    const wrapped = ErrorCauseObjectSchema.safeParse(current);
+    if (!wrapped.success) return null;
+    current = wrapped.data.cause;
+  }
+  return null;
+}
+
 /** A database failure the same request may not meet again. */
 export function isTransientDatabaseFailure(error: unknown) {
-  const parsed = PrismaFailureSchema.safeParse(error);
-  return parsed.success && TRANSIENT_DATABASE_CODES.has(parsed.data.code);
+  return transientDatabaseFailureReason(error) !== null;
 }
 
 const MAX_VALUE_LENGTH = 120;
@@ -165,12 +289,42 @@ export function describeFailure(error: Error) {
 /**
  * The answer to a request that failed unexpectedly, after logging why: a
  * database that dropped, timed out or aborted the work is unavailable (503, so
- * the same request can be sent again); anything else is an internal failure.
+ * the same request can be sent again) and logged as a structured warning with
+ * its bounded reason; anything else is an internal failure.
  */
 export function failedRequest(
   c: Context<{ Variables: { principal: Principal; requestId: string } }>,
   error: Error,
+  options?: {
+    readonly recordTransientDatabaseFailure?: (
+      reason: TransientDatabaseFailureReason,
+    ) => void;
+  },
 ) {
+  const transientReason = transientDatabaseFailureReason(error);
+  if (transientReason !== null) {
+    options?.recordTransientDatabaseFailure?.(transientReason);
+    console.warn(
+      JSON.stringify({
+        message: "delivery_transient_database_failure",
+        reason: transientReason,
+        requestId: c.get("requestId"),
+        method: c.req.method,
+        route: routePath(c),
+        ...describeFailure(error),
+      }),
+    );
+    return c.json(
+      {
+        error: {
+          code: "UNAVAILABLE",
+          message: "Delivery's database was unavailable; retry the request",
+          requestId: c.get("requestId"),
+        },
+      },
+      503,
+    );
+  }
   console.error(
     JSON.stringify({
       message: "delivery_request_failed",
@@ -180,17 +334,14 @@ export function failedRequest(
       ...describeFailure(error),
     }),
   );
-  const transient = isTransientDatabaseFailure(error);
   return c.json(
     {
       error: {
-        code: transient ? "UNAVAILABLE" : "INTERNAL",
-        message: transient
-          ? "Delivery's database was unavailable; retry the request"
-          : "Delivery request failed",
+        code: "INTERNAL",
+        message: "Delivery request failed",
         requestId: c.get("requestId"),
       },
     },
-    transient ? 503 : 500,
+    500,
   );
 }

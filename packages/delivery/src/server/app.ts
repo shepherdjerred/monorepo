@@ -9,13 +9,15 @@ import type { Principal } from "#shared/contract.ts";
 import {
   failedRequest,
   invalidRequestMessage,
+  isTransientDatabaseFailure,
   isUniqueViolation,
 } from "./request-failure.ts";
 import { writableWhilePaused } from "./browser/write-pause.ts";
 import { settlesExistingStage } from "./stage-settlement.ts";
 import {
+  createDeliveryMetricsScraper,
   createRetainableQualificationCounters,
-  deliveryMetrics,
+  createTransientDatabaseFailureCounters,
 } from "./metrics.ts";
 import { createBrowserRouter } from "./browser/router.ts";
 import { mountDeliveryTRPC } from "./browser/trpc.ts";
@@ -94,11 +96,14 @@ export function createApp(options: AppOptions) {
     drain: options.drain,
   });
   const retainableQualifications = createRetainableQualificationCounters();
+  const transientDatabaseFailures = createTransientDatabaseFailureCounters();
+  const scrapeMetrics = createDeliveryMetricsScraper(options.delivery.database);
   app.get("/metrics", async (c) => {
     c.header("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
     return c.body(
-      await deliveryMetrics(options.delivery.database, {
+      await scrapeMetrics({
         retainablePendingQualifications: retainableQualifications.snapshot(),
+        transientDatabaseFailures: transientDatabaseFailures.snapshot(),
         requests: requestCounts.snapshot(),
         trpcProcedures: trpcCounts.snapshot(),
       }),
@@ -149,6 +154,9 @@ export function createApp(options: AppOptions) {
     },
     recordProcedure: (procedure, type, result) => {
       trpcCounts.record(procedure, type, result);
+    },
+    recordTransientDatabaseFailure: (reason) => {
+      transientDatabaseFailures.record(reason);
     },
   });
   registerRestRoutes(app, handlers);
@@ -214,8 +222,12 @@ export function createApp(options: AppOptions) {
         },
         409,
       );
-    options.reportError?.(error);
-    return failedRequest(c, error);
+    if (!isTransientDatabaseFailure(error)) options.reportError?.(error);
+    return failedRequest(c, error, {
+      recordTransientDatabaseFailure: (reason) => {
+        transientDatabaseFailures.record(reason);
+      },
+    });
   });
   return app;
 }

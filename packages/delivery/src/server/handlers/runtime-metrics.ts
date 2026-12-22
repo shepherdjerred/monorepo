@@ -3,6 +3,10 @@ import type {
   RequestCount,
   TrpcProcedureCount,
 } from "#server/request-counts.ts";
+import {
+  TRANSIENT_DATABASE_FAILURE_REASONS,
+  type TransientDatabaseFailureReason,
+} from "#server/request-failure.ts";
 
 export const RETAINABLE_QUALIFICATION_OUTCOMES = [
   "pending",
@@ -13,6 +17,9 @@ export type RetainableQualificationOutcome =
   (typeof RETAINABLE_QUALIFICATION_OUTCOMES)[number];
 export type RetainableQualificationCounts = Readonly<
   Record<RetainableQualificationOutcome, number>
+>;
+export type TransientDatabaseFailureCounts = Readonly<
+  Record<TransientDatabaseFailureReason, number>
 >;
 
 const MetricValue = z.number().nonnegative();
@@ -42,6 +49,7 @@ export function createMetricEmitter() {
 
 export type RuntimeMetricsInput = {
   retainablePendingQualifications?: RetainableQualificationCounts;
+  transientDatabaseFailures?: TransientDatabaseFailureCounts;
   requests?: readonly RequestCount[];
   trpcProcedures?: readonly TrpcProcedureCount[];
 };
@@ -68,6 +76,16 @@ export function emitRuntimeAndScalarMetrics(
     RETAINABLE_QUALIFICATION_OUTCOMES.map((outcome) => ({
       labels: { outcome },
       value: retainableQualifications?.[outcome] ?? 0,
+    })),
+    "counter",
+  );
+  const transientDatabaseFailures = runtime?.transientDatabaseFailures;
+  emit(
+    "delivery_transient_database_failures_total",
+    "Requests answered 503 UNAVAILABLE due to transient database pool or connection failures, by reason.",
+    TRANSIENT_DATABASE_FAILURE_REASONS.map((reason) => ({
+      labels: { reason },
+      value: transientDatabaseFailures?.[reason] ?? 0,
     })),
     "counter",
   );

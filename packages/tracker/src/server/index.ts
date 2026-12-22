@@ -1,5 +1,5 @@
-import { runWithServerErrors } from "@shepherdjerred/bugsink-config/server";
+import { runWithTrackerErrors } from "#infrastructure/observability.ts";
 
-await runWithServerErrors(async () => {
+await runWithTrackerErrors(async () => {
   await import("./main.ts");
 });

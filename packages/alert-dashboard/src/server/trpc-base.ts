@@ -19,10 +19,8 @@ import type { ReportService } from "#application/reports/report-service";
 import { hasBearer } from "#server/bearer";
 import type { ChangeBus } from "#server/change-bus";
 import type { CiDashboardHandlers } from "#server/ci-dashboard-routes";
-import {
-  InvestigateError,
-  type InvestigateHandlers,
-} from "#server/investigate-routes";
+import { InvestigateError } from "./investigate/tempo.ts";
+import type { InvestigateHandlers } from "#server/investigate-routes";
 import type { Metrics } from "#server/metrics";
 import {
   PromotionProxyError,
@@ -108,6 +106,8 @@ function httpStatusToTrpcCode(status: number): TRPC_ERROR_CODE_KEY {
       return "UNPROCESSABLE_CONTENT";
     case 429:
       return "TOO_MANY_REQUESTS";
+    case 499:
+      return "CLIENT_CLOSED_REQUEST";
     case 502:
       return "BAD_GATEWAY";
     case 503:
