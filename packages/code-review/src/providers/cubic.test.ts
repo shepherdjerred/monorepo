@@ -115,11 +115,12 @@ describe("cubicProvider", () => {
 
   test("matches all configured usage-limit block notices", () => {
     const strategies = cubicProvider.detectBlocked ?? [];
-    expect(strategies).toHaveLength(3);
+    expect(strategies).toHaveLength(4);
     const notices = [
       "This repository has reached full reviewed-line capacity for the billing cycle.",
       "This repository exceeded its public fair-use allowance.",
       "Cubic hit a rate limit while reviewing this pull request.",
+      "cubic can't start this review because your workspace has reached its free monthly review limit. cubic has reviewed 80,680 of the 80,000 allowed lines of code this month.",
     ];
     for (const notice of notices) {
       expect(
