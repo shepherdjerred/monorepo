@@ -78,7 +78,12 @@ export async function deleteBranchRef(
 async function validateMemberHeads(
   api: TrainGitApi,
   entry: MergeTrainMember,
-): Promise<MergeTrainEviction | null> {
+): Promise<
+  | { ok: true; mergeableAgainstMain: boolean | null }
+  | { ok: false; eviction: MergeTrainEviction }
+> {
+  let hasConflict = false;
+  let hasUnknown = false;
   for (const member of entry.members) {
     const pull = LandingPullSchema.parse(await api.read(pullPath(member.pr)));
     if (
@@ -87,24 +92,60 @@ async function validateMemberHeads(
       pull.head.sha !== member.headSha
     ) {
       return {
-        batchId: entry.batchId,
-        pr: member.pr,
-        reason: `PR #${String(member.pr)} changed state or head before Merge Train assembly. Resubmit with the current head.`,
+        ok: false,
+        eviction: {
+          batchId: entry.batchId,
+          pr: member.pr,
+          reason: `PR #${String(member.pr)} changed state or head before Merge Train assembly. Resubmit with the current head.`,
+        },
       };
     }
+    if (pull.mergeable === false) hasConflict = true;
+    else if (pull.mergeable !== true) hasUnknown = true;
   }
-  return null;
+  return {
+    ok: true,
+    mergeableAgainstMain: hasConflict ? false : hasUnknown ? null : true,
+  };
+}
+
+function conflictEviction(params: {
+  batchId: string;
+  pr: number;
+  trainId: string;
+  hasEarlierMembers: boolean;
+  mergeableAgainstMain: boolean | null;
+}): MergeTrainEviction {
+  if (params.hasEarlierMembers && params.mergeableAgainstMain !== false) {
+    return {
+      batchId: params.batchId,
+      pr: params.pr,
+      reason: `Deferred to next Merge Train: PR #${String(params.pr)} conflicted with an earlier PR in ${params.trainId} (still mergeable against main).`,
+      requeue: true,
+    };
+  }
+  return {
+    batchId: params.batchId,
+    pr: params.pr,
+    reason: `PR #${String(params.pr)} has a merge conflict against main. Rebase onto main and resolve conflicts.`,
+  };
 }
 
 async function mergeEntryOntoStaging(
   api: TrainGitApi,
-  stagingBranch: string,
-  entry: MergeTrainMember,
-  previousSha: string,
+  params: {
+    stagingBranch: string;
+    entry: MergeTrainMember;
+    previousSha: string;
+    trainId: string;
+    hasEarlierMembers: boolean;
+    mergeableAgainstMain: boolean | null;
+  },
 ): Promise<
   | { ok: true; tipSha: string; treeSha: string }
   | { ok: false; eviction: MergeTrainEviction }
 > {
+  const { stagingBranch, entry, previousSha } = params;
   let tipSha = previousSha;
   let treeSha: string | null = null;
   for (const member of entry.members) {
@@ -135,11 +176,13 @@ async function mergeEntryOntoStaging(
       }
       return {
         ok: false,
-        eviction: {
+        eviction: conflictEviction({
           batchId: entry.batchId,
           pr: member.pr,
-          reason: `PR #${String(member.pr)} has a merge conflict against main or earlier Merge Train PRs. Rebase onto main and resolve conflicts.`,
-        },
+          trainId: params.trainId,
+          hasEarlierMembers: params.hasEarlierMembers,
+          mergeableAgainstMain: params.mergeableAgainstMain,
+        }),
       };
     }
     const body = sanitizeText(await response.text().catch(() => "")).slice(
@@ -186,17 +229,19 @@ export async function assembleTrain(
   try {
     for (const entry of work.members) {
       if (entry.status !== "included") continue;
-      const invalid = await validateMemberHeads(api, entry);
-      if (invalid !== null) {
-        evicted.push(invalid);
+      const headCheck = await validateMemberHeads(api, entry);
+      if (!headCheck.ok) {
+        evicted.push(headCheck.eviction);
         continue;
       }
-      const merged = await mergeEntryOntoStaging(
-        api,
+      const merged = await mergeEntryOntoStaging(api, {
         stagingBranch,
         entry,
-        stagingTip,
-      );
+        previousSha: stagingTip,
+        trainId: work.id,
+        hasEarlierMembers: included.length > 0,
+        mergeableAgainstMain: headCheck.mergeableAgainstMain,
+      });
       if (!merged.ok) {
         evicted.push(merged.eviction);
         continue;

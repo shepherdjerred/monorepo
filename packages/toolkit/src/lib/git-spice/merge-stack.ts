@@ -22,6 +22,7 @@ export const LandingPullSchema = z.object({
   number: z.int().positive(),
   state: z.enum(["open", "closed"]),
   merged: z.boolean(),
+  mergeable: z.boolean().nullish(),
   head: branch,
   base: branch,
   merge_commit_sha: revision.nullish(),

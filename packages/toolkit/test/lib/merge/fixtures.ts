@@ -15,6 +15,31 @@ export const UUID = crypto.randomUUID();
 function branch(ref: string, sha: string) {
   return { ref, sha, repo: { id: 15, full_name: REPOSITORY } };
 }
+export function trainOpenPull(
+  pr: number,
+  headSha: string,
+  baseSha: string,
+  mergeable: boolean | null = true,
+) {
+  return {
+    number: pr,
+    state: "open",
+    merged: false,
+    mergeable,
+    head: {
+      ref: `feat-${String(pr)}`,
+      sha: headSha,
+      repo: { full_name: REPOSITORY },
+    },
+    base: {
+      ref: "main",
+      sha: baseSha,
+      repo: { full_name: REPOSITORY },
+    },
+    merge_commit_sha: null,
+    stack: null,
+  };
+}
 export function pending(head: string) {
   return {
     status: "pending",

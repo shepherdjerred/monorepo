@@ -7,7 +7,7 @@ import { pullPath } from "#lib/git-spice/merge-stack.ts";
 import { runMergeTrainWork } from "#lib/merge/train-worker.ts";
 import type { TrainLandIO } from "#lib/merge/train-land.ts";
 import { CI_BASE, CI_HEAD } from "#test/lib/ci/fixtures.ts";
-import { candidate, FIRST, LAST, UUID } from "./fixtures.ts";
+import { candidate, FIRST, LAST, trainOpenPull, UUID } from "./fixtures.ts";
 
 const BASE = "a".repeat(40);
 const NEW_BASE = "b".repeat(40);
@@ -61,24 +61,12 @@ function trainWork(overrides: Partial<MergeTrainWork> = {}): MergeTrainWork {
   };
 }
 
-function openPull(pr: number, headSha: string) {
-  return {
-    number: pr,
-    state: "open",
-    merged: false,
-    head: {
-      ref: `feat-${String(pr)}`,
-      sha: headSha,
-      repo: { full_name: "shepherdjerred/monorepo" },
-    },
-    base: {
-      ref: "main",
-      sha: BASE,
-      repo: { full_name: "shepherdjerred/monorepo" },
-    },
-    merge_commit_sha: null,
-    stack: null,
-  };
+function openPull(
+  pr: number,
+  headSha: string,
+  mergeable: boolean | null = true,
+) {
+  return trainOpenPull(pr, headSha, BASE, mergeable);
 }
 
 function makeTrainIO(overrides: Partial<TrainLandIO> = {}): {
@@ -89,9 +77,9 @@ function makeTrainIO(overrides: Partial<TrainLandIO> = {}): {
   const deleted: string[] = [];
   const merges: string[] = [];
   const pulls = new Map<string, unknown>([
-    [pullPath(101), openPull(101, HEAD1)],
-    [pullPath(102), openPull(102, HEAD2)],
-    [pullPath(103), openPull(103, HEAD3)],
+    [pullPath(101), openPull(101, HEAD1, true)],
+    [pullPath(102), openPull(102, HEAD2, false)],
+    [pullPath(103), openPull(103, HEAD3, true)],
   ]);
   const io: TrainLandIO = {
     main: vi.fn(async () => BASE),
