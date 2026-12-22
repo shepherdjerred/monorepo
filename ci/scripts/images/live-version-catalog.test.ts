@@ -231,3 +231,23 @@ test("retainable image lookups cap in-flight Delivery concurrency", async () => 
   expect(peakInFlight).toBeLessThanOrEqual(RETAINABLE_IMAGE_CONCURRENCY);
   expect([...inventory.keys()]).toEqual(activeTargets);
 });
+
+test("retainable image lookups stop claiming new targets after a worker fails", async () => {
+  const owners = publicationOwners();
+  let started = 0;
+  await expect(
+    readRetainableImages(
+      async (query) => {
+        started += 1;
+        if (started === 1)
+          throw new DeliveryClientError(500, "INTERNAL", "boom");
+        await delay(10);
+        return original(query.component.slice("image:".length));
+      },
+      43,
+      owners,
+    ),
+  ).rejects.toThrow("boom");
+  await delay(25);
+  expect(started).toBeLessThanOrEqual(RETAINABLE_IMAGE_CONCURRENCY);
+});

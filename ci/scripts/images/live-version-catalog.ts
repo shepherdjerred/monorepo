@@ -91,23 +91,30 @@ export async function readRetainableImages(
     Awaited<ReturnType<typeof readSingleRetainableImage>>
   >({ length: activeTargets.length });
   let nextIndex = 0;
+  let failed = false;
   const workerCount = Math.min(
     RETAINABLE_IMAGE_CONCURRENCY,
     activeTargets.length,
   );
   await Promise.all(
     Array.from({ length: workerCount }, async () => {
-      while (nextIndex < activeTargets.length) {
+      while (!failed && nextIndex < activeTargets.length) {
         const index = nextIndex;
         nextIndex += 1;
         const name = activeTargets[index];
-        if (name !== undefined)
-          entries[index] = await readSingleRetainableImage(
-            name,
-            reader,
-            beforePipeline,
-            owners,
-          );
+        if (name !== undefined) {
+          try {
+            entries[index] = await readSingleRetainableImage(
+              name,
+              reader,
+              beforePipeline,
+              owners,
+            );
+          } catch (error: unknown) {
+            failed = true;
+            throw error;
+          }
+        }
       }
     }),
   );

@@ -1058,10 +1058,10 @@ function sha256Fingerprint(name: string): string {
   return `sha256:${createHash("sha256").update(name).digest("hex")}`;
 }
 
-test("planningBases caps concurrent Delivery retainable lookups", async () => {
+function planningFixtures(prefix: string) {
   const chartNames = Array.from(
     { length: PLANNING_BASE_CONCURRENCY * 3 },
-    (_, index) => `svc-${String(index)}`,
+    (_, index) => `${prefix}-${String(index)}`,
   );
   const manyInputs = chartNames.map((name) => ({
     name,
@@ -1073,6 +1073,27 @@ test("planningBases caps concurrent Delivery retainable lookups", async () => {
     ...publicationOwners(),
     chart: (name: string) => name,
   };
+  return { chartNames, manyInputs, owners };
+}
+
+function retainableChartArtifact(name: string) {
+  return ArtifactVersionSchema.parse({
+    id: `ci/1/30/chart/${name}`,
+    buildId: `ci/1/30/${name}`,
+    serviceId: name,
+    component: `chart:${name}`,
+    kind: "chart",
+    uri: `https://charts.tailnet-1a49.ts.net/charts/${name}-${qualifiedVersion}.tgz`,
+    digest,
+    version: qualifiedVersion,
+    sourceRevision: "b".repeat(40),
+    createdAt: "2026-10-17T10:00:00.000Z",
+    contentFingerprint: sha256Fingerprint(name),
+  });
+}
+
+test("planningBases caps concurrent Delivery retainable lookups", async () => {
+  const { chartNames, manyInputs, owners } = planningFixtures("svc");
   let inFlight = 0;
   let peakInFlight = 0;
   const client: ChartPlanningClient = {
@@ -1081,20 +1102,7 @@ test("planningBases caps concurrent Delivery retainable lookups", async () => {
       peakInFlight = Math.max(peakInFlight, inFlight);
       await delay(5);
       inFlight -= 1;
-      const name = query.component.slice("chart:".length);
-      return ArtifactVersionSchema.parse({
-        id: `ci/1/30/chart/${name}`,
-        buildId: `ci/1/30/${name}`,
-        serviceId: name,
-        component: `chart:${name}`,
-        kind: "chart",
-        uri: `https://charts.tailnet-1a49.ts.net/charts/${name}-${qualifiedVersion}.tgz`,
-        digest,
-        version: qualifiedVersion,
-        sourceRevision: "b".repeat(40),
-        createdAt: "2026-10-17T10:00:00.000Z",
-        contentFingerprint: sha256Fingerprint(name),
-      });
+      return retainableChartArtifact(query.component.slice("chart:".length));
     },
   };
   const bases = await planningBases(manyInputs, {
@@ -1110,4 +1118,31 @@ test("planningBases caps concurrent Delivery retainable lookups", async () => {
   expect(peakInFlight).toBeGreaterThan(1);
   expect(peakInFlight).toBeLessThanOrEqual(PLANNING_BASE_CONCURRENCY);
   expect([...bases.keys()]).toEqual(chartNames);
+});
+
+test("planningBases stops starting new Delivery lookups after a worker fails", async () => {
+  const { manyInputs, owners } = planningFixtures("fail-svc");
+  let started = 0;
+  const client: ChartPlanningClient = {
+    latestRetainableArtifact: async (query) => {
+      started += 1;
+      if (started === 1) throw new DeliveryClientError(500, "INTERNAL", "boom");
+      await delay(10);
+      return retainableChartArtifact(query.component.slice("chart:".length));
+    },
+  };
+  await expect(
+    planningBases(manyInputs, {
+      version,
+      dryRun: false,
+      deliveryCatalog: true,
+      inventory: new Map(),
+      archive: unexpected,
+      client,
+      pipelineNumber: 42,
+      owners,
+    }),
+  ).rejects.toThrow("boom");
+  await delay(25);
+  expect(started).toBeLessThanOrEqual(PLANNING_BASE_CONCURRENCY);
 });
