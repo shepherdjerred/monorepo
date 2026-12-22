@@ -1,0 +1,21 @@
+<job>
+  <script language="JScript">
+    // Run an executable with a hidden console window and return its exact exit
+    // code to Task Scheduler. Headless conhost.exe returns zero even when its
+    // child fails.
+    if (WScript.Arguments.length < 1) {
+      WScript.Quit(2);
+    }
+
+    function quoteArg(arg) {
+      return '"' + arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1') + '"';
+    }
+
+    var parts = [];
+    for (var i = 0; i < WScript.Arguments.length; i++) {
+      parts.push(quoteArg(WScript.Arguments.Item(i)));
+    }
+    var shell = new ActiveXObject("WScript.Shell");
+    WScript.Quit(shell.Run(parts.join(" "), 0, true));
+  </script>
+</job>

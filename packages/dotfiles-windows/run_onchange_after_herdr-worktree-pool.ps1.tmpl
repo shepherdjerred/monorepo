@@ -1,11 +1,23 @@
 $ErrorActionPreference = 'Stop'
 
+# Registers the logon task that seeds and refills the Herdr monorepo worktree
+# pool while hiding the console and preserving bun's exit code for Task
+# Scheduler (headless conhost.exe swallows non-zero exits).
+# Launcher hash: {{ include "dot_local/bin/run-hidden-command.wsf" | sha256sum }}
 $name = 'HerdrWorktreePool'
-$bun = (Get-Command bun).Source
-$worker = Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' 'bin\herdr-worktree-pool.ts'
-$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless `"$bun`" `"$worker`" --seed"
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+$homeDir = '{{ .chezmoi.homeDir | replace "'" "''" }}'
+$localBun = Join-Path $homeDir '.local\bin\bun.exe'
+$bun = if (Test-Path -LiteralPath $localBun -PathType Leaf) { $localBun } else { (Get-Command bun).Source }
+$worker = Join-Path $homeDir 'bin\herdr-worktree-pool.ts'
+$launcher = Join-Path $homeDir '.local\bin\run-hidden-command.wsf'
+$user = "$env:USERDOMAIN\$env:USERNAME"
+
+$action = New-ScheduledTaskAction -Execute (Join-Path $env:WINDIR 'System32/wscript.exe') `
+    -Argument "//B //NoLogo `"$launcher`" `"$bun`" `"$worker`" --seed"
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -StartWhenAvailable -MultipleInstances Queue
-Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
+Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger `
+    -Principal $principal -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName $name

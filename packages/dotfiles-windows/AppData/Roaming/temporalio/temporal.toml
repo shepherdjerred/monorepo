@@ -1,0 +1,36 @@
+# Temporal CLI profiles (Windows counterpart of
+# packages/dotfiles/Library/Application Support/temporalio/temporal.toml).
+#
+# Location note: on Windows, Go's os.UserConfigDir() resolves to
+# %APPDATA%\temporalio\temporal.toml (AppData\Roaming\temporalio\temporal.toml).
+#
+# `default` deliberately stays on localhost. packages/temporal/scripts/*.ts all
+# read `Bun.env["TEMPORAL_ADDRESS"] ?? DEFAULT_TEMPORAL_ADDRESS`, so exporting a
+# global TEMPORAL_ADDRESS pointing at the homelab would silently retarget every
+# "local" script at production. Reach the cluster explicitly instead:
+#
+#   temporal --profile homelab workflow list
+#
+# `toolkit temporal` resolves the API token through its credential broker and
+# exports it only to the Temporal process. The token is never written to this
+# profile or exported into the interactive shell.
+
+[profile]
+
+[profile.default]
+address = "localhost:7233"
+namespace = "dev"
+
+[profile.homelab]
+address = "temporal.tailnet-1a49.ts.net:443"
+namespace = "prod"
+
+[profile.homelab.tls]
+disabled = false
+
+[profile.beta]
+address = "temporal.tailnet-1a49.ts.net:443"
+namespace = "beta"
+
+[profile.beta.tls]
+disabled = false

@@ -1,8 +1,12 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
+
+if (process.platform === "win32") {
+  vi.setConfig({ testTimeout: 30_000 });
+}
 
 const ToastSchema = z.object({
   title: z.string(),
@@ -213,6 +217,8 @@ $procInfo = {
       const stateDir = await mkdtemp(path.join(tmpdir(), "hc-ensure-"));
       temporaryDirectories.push(stateDir);
 
+      // Run both invocations in a single pwsh process to avoid paying two
+      // PowerShell cold startups while still proving marker deduplication.
       const driver = `
 $invokeHc = {
     param([string[]]$HcArgs)
@@ -221,20 +227,20 @@ $invokeHc = {
 }
 & $scriptPath -StateDir $stateDir -SessionName 'test-elev' -CurrentSessionId 1 -CurrentProcessElevated $false \`
     -InvokeHc $invokeHc -TestPipeExists { $true } -GetElevatedCoreMarker { 'holders-abc123' } -SendToast $sendToast -StopProcessById $stopProcess
+& $scriptPath -StateDir $stateDir -SessionName 'test-elev' -CurrentSessionId 1 -CurrentProcessElevated $false \`
+    -InvokeHc $invokeHc -TestPipeExists { $true } -GetElevatedCoreMarker { 'holders-abc123' } -SendToast $sendToast -StopProcessById $stopProcess
 `;
-      const first = await runEnsureScenario(stateDir, driver);
-      expect(first.exitCode).toBe(0);
-      expect(first.calls).toEqual(["server status --json"]);
-      expect(first.log).toContain("OSC 7577 auto-resume is disabled");
-      expect(first.toasts).toHaveLength(1);
-      expect(first.toasts[0]?.title).toBe("Herdr core is elevated");
-      expect(first.stoppedPids).toEqual([]);
-
-      // Second run must be completely silent (deduplicated by marker).
-      const second = await runEnsureScenario(stateDir, driver);
-      expect(second.exitCode).toBe(0);
-      expect(second.toasts).toHaveLength(1);
-      expect(second.log.trim().split(/\r?\n/)).toHaveLength(1);
+      const result = await runEnsureScenario(stateDir, driver);
+      expect(result.exitCode).toBe(0);
+      expect(result.calls).toEqual([
+        "server status --json",
+        "server status --json",
+      ]);
+      expect(result.log).toContain("OSC 7577 auto-resume is disabled");
+      expect(result.toasts).toHaveLength(1);
+      expect(result.toasts[0]?.title).toBe("Herdr core is elevated");
+      expect(result.stoppedPids).toEqual([]);
+      expect(result.log.trim().split(/\r?\n/)).toHaveLength(1);
     });
 
     test("restarts an unelevated wrong-session core and stops idle wrong-session holder only when childless", async () => {

@@ -99,4 +99,5 @@ test.skipIf(process.platform !== "win32")(
       String.raw`\.local\bin\toolkit.exe" aws credential agent-share`,
     );
   },
+  30_000,
 );

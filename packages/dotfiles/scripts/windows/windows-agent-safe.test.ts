@@ -2,6 +2,8 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
+import { z } from "zod";
+import { compileCsharpStub } from "./csharp-stub.ts";
 
 const profile = path.resolve(
   import.meta.dirname,
@@ -37,50 +39,133 @@ test("Windows Codex wrappers leave syntax colors to Codex and keep Herdr launche
   }
 });
 
-async function safeFlags(name: string, args: readonly string[]) {
+type SafeFlagCase = {
+  readonly name: string;
+  readonly args: readonly string[];
+};
+
+const SafeFlagResultSchema = z.object({
+  code: z.number(),
+  error: z.string(),
+});
+
+async function runSafeFlagBatch(cases: readonly SafeFlagCase[]) {
   const text = await Bun.file(profile).text();
   const start = text.indexOf("function Get-AgentSafeFlags {");
   const end = text.indexOf("function Invoke-AgentCli {", start);
   if (start === -1 || end === -1)
     throw new Error("Missing agent safety functions");
-  const script = `${text.slice(start, end)}\ntry { Get-AgentSafeFlags -Name ${quote(name)} -Arguments @(${args.map((arg) => quote(arg)).join(",")}) } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 2 }`;
+  const invocations = cases.map(
+    ({ name, args }) =>
+      `try { $null = Get-AgentSafeFlags -Name ${quote(name)} -Arguments @(${args.map((arg) => quote(arg)).join(",")}); [PSCustomObject]@{ code = 0; error = '' } } catch { [PSCustomObject]@{ code = 2; error = $_.Exception.Message } }`,
+  );
+  const script = `${text.slice(start, end)}\n@(\n${invocations.join("\n")}\n) | ConvertTo-Json -Compress`;
   const result = Bun.spawnSync(["pwsh", "-NoProfile", "-Command", script], {
     stdout: "pipe",
     stderr: "pipe",
     windowsHide: true,
   });
-  return {
-    code: result.exitCode,
-    error: new TextDecoder().decode(result.stderr),
-  };
+  expect(result.exitCode, new TextDecoder().decode(result.stderr)).toBe(0);
+  const parsed: unknown = JSON.parse(new TextDecoder().decode(result.stdout));
+  return z
+    .array(SafeFlagResultSchema)
+    .parse(Array.isArray(parsed) ? parsed : [parsed]);
 }
+
+test("Windows agent wrappers set real cat.exe paths for PAGER/GIT_PAGER and expose gs alias", async () => {
+  const [powershell, fish] = await Promise.all([
+    Bun.file(profile).text(),
+    Bun.file(fishConfig).text(),
+  ]);
+  expect(powershell).toContain(String.raw`usr\bin\cat.exe`);
+  expect(powershell).toContain("PAGER = $catExe; GIT_PAGER = $gitPager");
+  expect(powershell).not.toContain("PAGER = 'cat'");
+  expect(powershell).toContain("Set-Alias -Name gs -Value git-spice");
+
+  expect(fish).toContain("(/usr/bin/cygpath -m /usr/bin/cat.exe)");
+  expect(fish).toContain("(/usr/bin/cygpath -m /usr/bin/true.exe)");
+  expect(fish).toContain("PAGER=$pager GIT_PAGER=$pager");
+  expect(fish).not.toContain("PAGER=cat");
+});
+
+test.skipIf(process.platform !== "win32")(
+  "chezmoi diff succeeds when PAGER is Git's cat.exe executable",
+  async () => {
+    const gitExe = Bun.which("git");
+    if (gitExe === null) throw new Error("git not found on PATH");
+    let dir = path.dirname(gitExe);
+    let catExe = "";
+    while (dir !== path.dirname(dir)) {
+      const candidate = path.join(dir, "usr", "bin", "cat.exe");
+      if (await Bun.file(candidate).exists()) {
+        catExe = candidate;
+        break;
+      }
+      dir = path.dirname(dir);
+    }
+    expect(catExe).not.toBe("");
+
+    const dest = await mkdtemp(path.join(tmpdir(), "chezmoi-pager-"));
+    try {
+      const windowsSource = path.resolve(
+        import.meta.dirname,
+        "../../../dotfiles-windows",
+      );
+      const target = path.join(dest, ".gitconfig");
+      const result = Bun.spawnSync(
+        [
+          "chezmoi",
+          "--source",
+          windowsSource,
+          "--destination",
+          dest,
+          "diff",
+          target,
+        ],
+        {
+          env: { ...Bun.env, PAGER: catExe },
+          stdout: "pipe",
+          stderr: "pipe",
+          windowsHide: true,
+        },
+      );
+      expect(result.exitCode, new TextDecoder().decode(result.stderr)).toBe(0);
+      expect(new TextDecoder().decode(result.stdout)).toContain("[user]");
+    } finally {
+      await rm(dest, { recursive: true, force: true });
+    }
+  },
+  30_000,
+);
 
 test.skipIf(process.platform !== "win32")(
   "Windows safe mode protects prompts and rejects bypass flags",
   async () => {
-    for (const flag of ["--auto", "--auto=true", "-y", "--yolo"]) {
-      const result = await safeFlags("kimi", [flag]);
-      expect(result.code).toBe(2);
-      expect(result.error).toContain("conflicts with AGENT_SAFE");
+    const kimiFlags = ["--auto", "--auto=true", "-y", "--yolo"] as const;
+    const results = await runSafeFlagBatch([
+      ...kimiFlags.map((flag) => ({ name: "kimi", args: [flag] })),
+      { name: "kimi", args: ["--", "--auto"] },
+      { name: "codex", args: ["--", "Explain sandbox_mode"] },
+      { name: "codex", args: ["-c", 'sandbox_mode="danger-full-access"'] },
+      { name: "codex", args: ['--config=sandbox_mode="danger-full-access"'] },
+      { name: "muse", args: ["--disable-sandbox"] },
+    ]);
+    for (let i = 0; i < kimiFlags.length; i += 1) {
+      expect(results[i]?.code).toBe(2);
+      expect(results[i]?.error).toContain("conflicts with AGENT_SAFE");
     }
-    const kimiPrompt = await safeFlags("kimi", ["--", "--auto"]);
-    const codexPrompt = await safeFlags("codex", [
-      "--",
-      "Explain sandbox_mode",
-    ]);
-    const codexOverride = await safeFlags("codex", [
-      "-c",
-      'sandbox_mode="danger-full-access"',
-    ]);
-    const codexInlineOverride = await safeFlags("codex", [
-      '--config=sandbox_mode="danger-full-access"',
-    ]);
-    const museBypass = await safeFlags("muse", ["--disable-sandbox"]);
-    expect(kimiPrompt.code).toBe(0);
-    expect(codexPrompt.code).toBe(0);
-    expect(codexOverride.code).toBe(2);
-    expect(codexInlineOverride.code).toBe(2);
-    expect(museBypass.code).toBe(2);
+    const [
+      kimiPrompt,
+      codexPrompt,
+      codexOverride,
+      codexInlineOverride,
+      museBypass,
+    ] = results.slice(kimiFlags.length);
+    expect(kimiPrompt?.code).toBe(0);
+    expect(codexPrompt?.code).toBe(0);
+    expect(codexOverride?.code).toBe(2);
+    expect(codexInlineOverride?.code).toBe(2);
+    expect(museBypass?.code).toBe(2);
   },
   30_000,
 );
@@ -144,8 +229,9 @@ test.skipIf(!hasWindowsFish)(
 
       const stubCs = path.join(root, "MuseStub.cs");
       const stubExe = path.join(museDir, `muse-bin-${fakeVersion}.exe`);
-      await Bun.write(
+      await compileCsharpStub(
         stubCs,
+        stubExe,
         [
           "using System;",
           "class P {",
@@ -155,20 +241,6 @@ test.skipIf(!hasWindowsFish)(
           "  }",
           "}",
         ].join("\n") + "\n",
-      );
-      const cscPath = path.join(
-        Bun.env["WINDIR"] ?? String.raw`C:\Windows`,
-        "Microsoft.NET",
-        "Framework64",
-        "v4.0.30319",
-        "csc.exe",
-      );
-      const compiled = Bun.spawnSync(
-        [cscPath, "/nologo", `/out:${stubExe}`, stubCs],
-        { stdout: "pipe", stderr: "pipe", windowsHide: true },
-      );
-      expect(compiled.exitCode, new TextDecoder().decode(compiled.stderr)).toBe(
-        0,
       );
 
       const fishConfigPosix = fishConfig.replaceAll("\\", "/");
