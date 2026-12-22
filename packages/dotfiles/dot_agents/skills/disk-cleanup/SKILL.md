@@ -23,36 +23,67 @@ from warm caches or user data.
 
 1. **Read-only accounting before any deletion:** Measure real physical free
    space (`df` / `diskutil apfs list` / `IO.DriveInfo`), cloud placeholders
-   (iCloud Drive, OneDrive), TCC-hidden VM disks (macOS OrbStack), and all
-   checkout sprawl roots before proposing or removing anything. Present
-   full-drive accounting and before/after deltas in `duckdb -markdown` tables
-   (never mental math or hand-drawn tables).
+   (iCloud Drive, OneDrive), TCC-hidden VM disks (macOS OrbStack) and
+   TCC-blocked `~/.Trash` entry counts, and all checkout sprawl roots before
+   proposing or removing anything. Present full-drive accounting and
+   before/after deltas in `duckdb -markdown` tables everywhere, paired with
+   inline `uplot bar -o -M` charts piped from `duckdb -csv -noheader` on
+   macOS/Linux (and anywhere `uplot` is installed; `uplot` is not installed
+   natively on Windows; never use mental math or hand-drawn charts; on large
+   audits, optionally also publish an interactive HTML breakdown via
+   `toolkit artifacts`).
 2. **Protect live work transitively:** Never remove a checkout owned by an open
-   Herdr space (check **both** `mac-current` and `desktop` UIs), a live `hc`
-   terminal or foreground CWD, a transitive Claude Code / Codex / Antigravity
-   subagent or team, a live non-watcher OS/WSL process, a running
-   Docker/OrbStack container bind mount, an open PR branch, a Git lock, a Herdr
-   pool slot (`.herdr/worktrees/.pool/*`), an active Tend lease, or an open
-   Tracker Forum notice. If the Central Agent Registry is unreachable (e.g.
-   HTTP 502) or paginated/incomplete, **hold** ambiguous worktrees instead of
-   assuming unowned.
+   Herdr space (query local `herdr-app ls` on `macbook` **and** remote Herdr
+   UIs such as `desktop`), a `state == "live"` `hc` terminal or foreground CWD
+   (filter out `hc ls --all` records with `state == "finished"`, even when
+   `keep: true`), a transitive Claude Code / Codex / Antigravity subagent or
+   team, a live non-watcher OS/WSL process, a running Docker/OrbStack container
+   bind mount, an open PR branch, a Git lock, a Herdr pool slot
+   (`.herdr/worktrees/.pool/*`), an active Tend lease, or an open Tracker Forum
+   notice (checking both body text and
+   `creator`/`owner`/`lastReplyAuthor.metadata.{worktree,cwd}`). Union your
+   ownership graph with `toolkit tend worktrees` — neither source alone catches
+   every hold. Query `toolkit agent ls --active --machine <host> --limit 200
+   --json` first (keeping stderr separate so CLI warnings never break JSON
+   parsing), and filter out `status == "stale"` records — only
+   `active`/`working`/`idle` entries (`+ parentKey` descendants) are live
+   owners. If the Central Agent Registry is unreachable (e.g. HTTP 502) or
+   paginated/incomplete, **hold** ambiguous worktrees instead of assuming
+   unowned.
 3. **Zero data loss:** Preserve named branches in `.git` and verify every
-   removed branch ref still resolves to its original SHA. Before removing any
-   dirty or unmerged-detached worktree or standalone clone, create and verify a
-   lossless rescue commit under `refs/rescue/cleanup-YYYYMMDD/*` in the main
-   repository (capturing any multi-entry `git stash list` entries in order, or
-   backing up modified files to `~/.local/state/disk-cleanup-patches/` when a
-   `--shared` clone's alternate is missing). Before deleting archived packs
-   during archive compaction, verify compact `git bundle` restores against the
-   canonical repository and leave any failed shallow archive intact.
+   removed branch ref still resolves to its original SHA (restoring from intact
+   `.git/objects` if a concurrent `git-spice repo sync` prunes merged local
+   branches mid-sweep). Before removing any dirty, stale-`REBASE_HEAD`, or
+   unmerged-detached worktree or standalone clone, create and verify a lossless
+   rescue commit under `refs/rescue/cleanup-YYYYMMDD/*` in the main repository
+   (capturing `REBASE_HEAD` and multi-entry `git stash list` entries in order).
+   Inspect `.git` gitfile targets across standalone clones *before* deleting
+   any parent clone so linked-worktree-of-a-clone dirs are rescued and removed
+   first (or reconstructed via `GIT_DIR=<main>/.git GIT_WORK_TREE=<clone>` when
+   `HEAD` is in `origin/main`, plus backing up modified files to
+   `~/.local/state/disk-cleanup-patches/`). Target only verified clone
+   subdirectories (`source/`, `checkout/`, `repo/`) so sibling logs, patches,
+   and bundles survive untouched. Before deleting archived packs during archive
+   compaction, verify compact `git bundle` restores against the canonical
+   repository and leave any failed shallow archive intact.
 4. **Separate pure bloat from warm caches and user data:** Never delete
-   installed games (Steam, Riot, XboxGames, `~/Games`), `LarpCity\cache` and
-   `~/Git/larp` on Windows, macOS Aerial Wallpapers when `Shuffle All Aerials`
-   is active, Docker build-cache volumes, or warm tool/package/shader caches
-   (`~/.bun`, `mise`, `uv`, `pip`, `.gradle`, `.rustup`, `.nuget`,
-   `.terraform.d`, `NVIDIA\DXCache`, Homebrew) without explicit user approval.
-   Present opt-in candidates as a lettered menu (`A`, `B`, `C`...) with exact
-   sizes and trade-offs.
+   installed games (Steam, Riot, XboxGames, `~/Games`), `LarpCity\cache`,
+   `AppData\Local\darner`, and `~/Git/larp` on Windows, macOS Aerial Wallpapers
+   when `Shuffle All Aerials` is active, Docker build-cache volumes, or warm
+   tool/package/shader caches (`~/.bun`, `mise`, `uv`, `pip`, `.gradle`,
+   `.rustup`, `.nuget`, `.terraform.d`, `NVIDIA\DXCache`, Homebrew) without
+   explicit user approval. Check `pgrep syncthing` (and `C:\Users\SyncthingServiceAcct`
+   on Windows) before deleting synced data so local deletes do not propagate to
+   other devices unexpectedly, cross-check `git remote get-url origin` on
+   standalone repos before assuming a numeric directory name is a monorepo PR
+   (e.g. `6035-workspace` is `sj-omscs/6035-workspace` coursework, not PR
+   `#6035`), cross-check repo history and `sandbox/` before deleting
+   game-adjacent assets, and flag `root:wheel` apps (e.g.
+   `/Applications/OneDrive.app`) for interactive `sudo` or Finder Trash.
+   Present opt-in candidates — including deep-dive surfaces (old toolchains,
+   uninstalled editor/harness remnants, idle games/never-opened apps, `.git`
+   packs) — as a lettered menu (`A`, `B`, `C`...) with exact sizes and
+   trade-offs.
 
 ## Workflow
 
@@ -67,10 +98,12 @@ free space, not nominal `dust` totals.
 
 - **macOS (`macbook`, `karpathy`, `jobs`) & Linux:** See
   [references/macos-linux.md](references/macos-linux.md) for `df`/`diskutil`,
-  APFS snapshots, TCC-hidden OrbStack VM measurement, checkout sprawl roots
-  (`~/.herdr/worktrees`, `.claude/worktrees`, `/private/tmp`, `$TMPDIR`,
-  `~/.cache`, `~/.gemini/antigravity-cli/worktrees`, `~/.toolkit/`), and
-  `.turbo/cache`.
+  APFS snapshots, TCC-hidden OrbStack VM measurement, depth-2 checkout sprawl
+  roots (`~/.herdr/worktrees`, `.claude/worktrees`, `/private/tmp`, `$TMPDIR`,
+  `~/.cache`, `~/.local/state`, `~/.gemini/antigravity-cli/worktrees`,
+  `~/.toolkit/`), `.turbo/cache`, `uplot bar` chart recipes, and deep-dive
+  toolchain/editor/game/git-pack surfaces. Prefer multithreaded `dust` over
+  single-threaded `du -sk` across 40+ worktrees.
 - **Windows (`desktop`):** See
   [references/windows-wsl-docker.md](references/windows-wsl-docker.md) for
   batched `C:` / `AppData` / `Temp` / `.herdr` scans, WSL2 (`du -xh`), and
@@ -81,13 +114,16 @@ free space, not nominal `dust` totals.
 Build the live protection set from **all** sources before classifying
 candidates:
 
-- **Herdr UI + `hc`:** Query `herdr-app ls` on both `mac-current` and `desktop`,
-  plus `hc ls --all --json` and `hc get --json <addr>` (launch + foreground
-  CWDs, recursively walking `parent` links).
-- **Central Agent Registry & harness records:** Walk `toolkit agent ls --machine
-  <host> --limit 200 --json` (`parentKey` edges from live roots plus any
-  unended active/working/idle agent), `~/.local/state/agent-reporter/worktrees/*.json`,
-  Claude `~/.claude/projects/*/*/subagents/agent-*.meta.json` and
+- **Herdr UI + `hc`:** Query local `herdr-app ls` on `macbook` (`machine ==
+  null || "macbook"`) and remote Herdr UIs (`hc exec --on desktop -- herdr-app
+  ls`), plus `hc ls --all --json` and `hc get --json <addr>` (launch +
+  foreground CWDs, recursively walking `parent` links).
+- **Central Agent Registry & harness records:** Run `toolkit agent ls --active
+  --machine <host> --limit 200 --json` first (isolating stderr from stdout) so
+  historical ended records do not cause pagination truncation; walk `parentKey`
+  edges from live roots plus any unended active/working/idle agent,
+  `~/.local/state/agent-reporter/worktrees/*.json`, Claude
+  `~/.claude/projects/*/*/subagents/agent-*.meta.json` and
   `~/.claude/teams/*/config.json`, Codex `~/.codex/state_5.sqlite`
   (`thread_spawn_edges` + `attached_thread_parent_id`) / session rollouts, and
   Antigravity `~/.gemini/antigravity-cli/worktrees/<conv-id>/*` (check parent
@@ -99,11 +135,13 @@ candidates:
   auto-protect unrelated nested `.claude/worktrees/*`.
 - **External holds & cross-checks:** Open GitHub PRs (`gh pr list --state
   open`), running container bind mounts (`docker inspect` `.Mounts[].Source`),
-  active `toolkit tend lease list --json`, open Tracker Forum notices,
+  active `toolkit tend lease list --json`, open Tracker Forum notices (both
+  body text and `creator`/`owner`/`lastReplyAuthor.metadata.{worktree,cwd}`),
   Git-locked worktrees, and `toolkit tend worktrees --verbose --json` (note
-  that `tend` holds worktrees `<3d` old and does not see standalone clones in
-  `~/.cache` or Temp; use `--worktree-min-age 0s` for wider dry runs and
-  temporary `toolkit tend lease` entries to exclude kept paths, releasing
+  that `tend` holds worktrees `<3d` old, does not see standalone clones in
+  `~/.cache`/`~/.local/state`/Temp, and can miss live UI spaces — always union
+  with your own ownership graph; use `--worktree-min-age 0s` for wider dry runs
+  and temporary `toolkit tend lease` entries to exclude kept paths, releasing
   temporary leases afterward).
 - **Resolved-incident `hc` orphans:** Check `incident-inc-*` worktrees held
   only by idle `brim`/`muse` terminals against live `toolkit incident check
@@ -145,30 +183,41 @@ before mutations and resolve it afterward.
   idle `$TMPDIR/media-file-activity-*` fixtures (after checking open handles),
   verified `origin/main` TARs, and `.dmp` crash dumps (keeping adjacent `.txt`
   reports).
-- **Ask before touching (lettered menu `A`, `B`, `C`...):** Dirty/unmerged
-  worktrees (even with rescue commits), resolved-incident `hc` terminal kills,
-  OrbStack/Docker prunes or `docker_data.vhdx` wipes, Turborepo cache caps,
-  WSL2 shutdown/compaction when services are running, large project caches
-  (replay/training/benchmark caches), personal media/audio outputs, game
-  installs (even duplicates), and warm caches.
+- **Ask before touching (lettered menu `A`, `B`, `C`...):** Dirty/unmerged or
+  stale-`REBASE_HEAD` worktrees (even with rescue commits), `<24h` checkouts,
+  resolved-incident `hc` terminal kills, OrbStack/Docker prunes or
+  `docker_data.vhdx` wipes, Turborepo cache caps, WSL2 shutdown/compaction when
+  services are running, old toolchains (`mise prune`, `rustup`, Homebrew
+  casks/downloads, Terraform providers), uninstalled editor/harness remnants,
+  `.git` pack compaction, large project caches (replay/training/benchmark
+  caches), personal media/audio outputs, Syncthing-synced files, game installs
+  or never-opened apps, and warm caches.
 - **Removal mechanics:** Refresh live Herdr/terminal protection and `git status`
-  immediately before each removal, never run overlapping workers on the same
-  worktree list, stop `git fsmonitor--daemon` if active, and remove with
-  non-forced `git worktree remove` (preserving named branches). On Windows,
-  delete `.gitignore`d `node_modules`/`.turbo` first via native Win32 `rmdir`
-  so non-forced `git worktree remove` completes in seconds (see
-  [references/windows-wsl-docker.md](references/windows-wsl-docker.md)).
+  immediately before each removal, classify/rescue/remove nested
+  `.claude/worktrees/*` children before removing a clean parent worktree,
+  inspect `.git` gitfiles and `.git/objects/info/alternates` across standalone
+  clones to rescue/remove dependent child/shared clones before their parent or
+  alternate source clone, delete only verified clone subdirs (`source/`,
+  `checkout/`, `repo/`) to keep sibling logs/patches/bundles intact, never run
+  overlapping workers on the same worktree list, stop `git fsmonitor--daemon`
+  if active, and remove with non-forced `git worktree remove` (preserving named
+  branches). On Windows, delete `.gitignore`d `node_modules`/`.turbo` first via
+  native Win32 `rmdir` so non-forced `git worktree remove` completes in seconds
+  (see [references/windows-wsl-docker.md](references/windows-wsl-docker.md)).
 
 ### Phase 4: Verify & Report
 
 1. Record exact host free space before and after each batch (real OS free
-   space, not nominal `dust` totals) in a `duckdb -markdown` table.
-2. Verify every open Herdr space folder still exists on both `mac-current` and
-   `desktop` (`missing=[]`), every removed named branch still matches its
-   original commit SHA, every created rescue ref resolves
-   (`git for-each-ref refs/rescue/cleanup-YYYYMMDD/`), protected paths
-   (LarpCity cache, games, warm caches/Docker volumes) remain intact, and the
-   primary checkout is clean.
+   space, not nominal `dust` totals) in a `duckdb -markdown` table, paired with
+   inline `uplot bar -o -M` charts (free-space progression and GiB reclaimed
+   per batch) on macOS/Linux (and anywhere `uplot` is installed).
+2. Verify every open Herdr space folder still exists on both local `macbook`
+   and `desktop` (`missing=[]`), every removed named branch still matches its
+   original commit SHA (restoring from `.git/objects` if a concurrent
+   `git-spice repo sync` pruned merged branches mid-sweep), every created
+   rescue ref resolves (`git for-each-ref refs/rescue/cleanup-YYYYMMDD/`),
+   protected paths (LarpCity cache, games, warm caches/Docker volumes) remain
+   intact, and the primary checkout is clean.
 3. Resolve any scoped Tracker Forum thread (`--expected-revision <N>`).
 4. List exact paths removed, paths held (with reason), and any remaining
    opt-in cleanup options with sizes and trade-offs.
