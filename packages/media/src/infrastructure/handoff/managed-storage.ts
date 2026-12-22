@@ -24,6 +24,7 @@ function observationFailure(interruption: unknown, hasProof: boolean) {
 export async function refreshManagedStorage(
   db: Database,
   observer: StorageObserver,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   const before = await db.mediaRuntimeState.findUniqueOrThrow({
     where: { id: "singleton" },
@@ -56,7 +57,7 @@ export async function refreshManagedStorage(
   let interruption: unknown;
   try {
     const observed = CanonicalMountEvidenceSchema.parse(
-      await observer.observeCanonicalMounts(),
+      await observer.observeCanonicalMounts(signal),
     );
     const now = Date.now();
     if (
@@ -68,6 +69,7 @@ export async function refreshManagedStorage(
     )
       proof = observed;
   } catch (error) {
+    signal?.throwIfAborted();
     interruption = error;
   }
   const replacement = await observeReplacement(db, observer, before, {

@@ -36,9 +36,9 @@ const network = proxyActivities<
   Pick<MediaNetworkActivities, "finishMediaOperation">
 >({
   taskQueue: TASK_QUEUES.MEDIA_NETWORK,
-  scheduleToStartTimeout: "30 seconds",
+  scheduleToStartTimeout: "2 minutes",
   startToCloseTimeout: "2 minutes",
-  scheduleToCloseTimeout: "3 minutes",
+  scheduleToCloseTimeout: "5 minutes",
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
   retry: { maximumAttempts: 2, initialInterval: "2 seconds" },
 });

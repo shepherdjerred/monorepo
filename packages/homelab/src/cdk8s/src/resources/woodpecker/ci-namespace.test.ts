@@ -125,9 +125,13 @@ it("isolates source caches on disposable NVMe claims and mounts them in maintena
     expect(deployment).toContain(`woodpecker-source-${kind}`);
     expect(deployment).toContain(`/woodpecker/source-${kind}`);
   }
-  expect(
-    JSON.stringify(find("ConfigMap", "woodpecker-bun-cache-gc")),
-  ).toContain("source-cache-gc.ts");
+  expect(deployment).toContain("woodpecker-tool-cache");
+  expect(deployment).toContain("/woodpecker/tool-cache");
+  const gcConfigMap = JSON.stringify(
+    find("ConfigMap", "woodpecker-bun-cache-gc"),
+  );
+  expect(gcConfigMap).toContain("source-cache-gc.ts");
+  expect(gcConfigMap).toContain("tool-cache-gc.ts");
 });
 
 it("pins review execution to the deployed configuration policy image", () => {

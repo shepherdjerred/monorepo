@@ -330,7 +330,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     overlap: ScheduleOverlapPolicy.SKIP,
     // Three 30-minute attempts plus exponential backoff and workflow overhead.
     workflowExecutionTimeout: "2 hours",
-    memo: "Weekly uv cache prune on the CI node",
+    memo: "Weekly uv and tool cache prune on the CI node",
   },
   {
     id: "ci-trivy-db-refresh",

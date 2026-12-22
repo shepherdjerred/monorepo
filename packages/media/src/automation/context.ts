@@ -53,8 +53,8 @@ export type MediaAutomationContext = {
     runId: string;
   } | null>;
   permittedSections: () => Promise<{ movie: string; series: string }>;
-  refreshExclusionProofs: () => Promise<void>;
-  refreshWriterLease: () => Promise<void>;
+  refreshExclusionProofs: (signal?: AbortSignal) => Promise<void>;
+  refreshWriterLease: (signal?: AbortSignal) => Promise<void>;
   gates: {
     acquisition: () => Promise<boolean>;
     sourceCleanup: () => Promise<boolean>;

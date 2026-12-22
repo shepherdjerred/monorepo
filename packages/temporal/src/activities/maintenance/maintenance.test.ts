@@ -3,14 +3,16 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
-  buildMaintenanceCommand,
   cleanTurboCache,
   executeMaintenance,
   spawnMaintenanceCommand,
-  type MaintenanceCommand,
   type MaintenanceCommandHooks,
   type MaintenanceFetch,
 } from "./maintenance.ts";
+import {
+  buildMaintenanceCommand,
+  type MaintenanceCommand,
+} from "./commands/maintenance-commands.ts";
 import { register } from "#observability/metrics.ts";
 
 function setEnvironment(name: string, value: string | undefined): boolean {
@@ -82,6 +84,10 @@ describe("maintenance command construction", () => {
     expect(await buildMaintenanceCommand("ci-uv-cache-prune")).toMatchObject({
       command: ["uv", "cache", "prune", "--ci"],
       env: { UV_CACHE_DIR: "/woodpecker/uv-cache" },
+    });
+    expect(await buildMaintenanceCommand("ci-tool-cache-prune")).toMatchObject({
+      command: ["bun", "/woodpecker/maintenance/tool-cache-gc.ts"],
+      secretValues: [],
     });
     expect(await buildMaintenanceCommand("ci-trivy-db-refresh")).toMatchObject({
       command: [

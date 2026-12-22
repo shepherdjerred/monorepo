@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { RamTrimRecord } from "#shared/ci-ram/ci-ram-pool-trim.ts";
+import { settleStartedFailure } from "./ci-maintenance-retries.ts";
 
 export const CI_MAINTENANCE_ID = "ci-maintenance-coordinator";
 export const CI_MAINTENANCE_KINDS = [
@@ -27,10 +28,13 @@ export const MAX_PRE_WORK_RETRIES = 6;
  * blocks for an operator.
  */
 export const MAX_RAM_SEED_RETRIES = 6;
-/** Streams whose started-work failures retry, bounded, before they block. */
-const RETRIED_AFTER_WORK: ReadonlySet<CiMaintenanceKind> = new Set([
-  "workspace-golden-ram",
-]);
+/**
+ * Automatic retries for a `release-notes` run that failed closed because
+ * another commit landed on `main` during `release-please`. Each retry runs on
+ * the newer verified `main` SHA; six consecutive races still block so a broken
+ * loop never spins silently forever.
+ */
+export const MAX_MAIN_MOVED_RETRIES = 6;
 /**
  * How long a submitted request waits in Woodpecker's queue before the
  * coordinator checks whether it is stuck. Healthy maintenance runs have waited
@@ -112,6 +116,12 @@ export type MaintenanceState = {
    */
   workRetries?: Partial<Record<CiMaintenanceKind, number>>;
   /**
+   * Consecutive benign `main`-moved races during `release-please` since the
+   * stream's last success or block. Optional because earlier coordinator
+   * states predate it.
+   */
+  mainMovedRetries?: Partial<Record<CiMaintenanceKind, number>>;
+  /**
    * Consecutive stuck age-outs per stream since one of its requests last left
    * the queue. Optional because earlier coordinator states predate it.
    */
@@ -165,6 +175,7 @@ export type MaintenanceObservation = {
     source: string;
     deferred?: boolean;
     startedWork?: boolean;
+    mainMoved?: boolean;
   } | null;
   busy: boolean;
   observedAt?: string;
@@ -276,7 +287,11 @@ export function nextMaintenanceCandidate(
   );
 }
 
-type StreamCounter = "preWorkRetries" | "ageOuts" | "workRetries";
+type StreamCounter =
+  | "preWorkRetries"
+  | "ageOuts"
+  | "workRetries"
+  | "mainMovedRetries";
 
 function clearStreamCount(
   state: MaintenanceState,
@@ -294,6 +309,7 @@ function clearStreamCounts(state: MaintenanceState, kind: CiMaintenanceKind) {
   clearStreamCount(state, "preWorkRetries", kind);
   clearStreamCount(state, "ageOuts", kind);
   clearStreamCount(state, "workRetries", kind);
+  clearStreamCount(state, "mainMovedRetries", kind);
 }
 
 /** The coordinator's own age-out settled: count it, and block a stream that keeps getting stuck. */
@@ -366,29 +382,6 @@ function recordPreWorkEnding(
   state.observation = `Pipeline ${pipeline} ended ${receipt.status} before starting work; retry ${retries.toString()} of ${MAX_PRE_WORK_RETRIES.toString()} next tick`;
 }
 
-/** A disposable stream's started-work failure retries a bounded number of times. */
-function recordRetriedWorkFailure(
-  state: MaintenanceState,
-  { request, receipt, observed }: Settlement,
-): void {
-  const pipeline = receipt.number.toString();
-  const retries = (state.workRetries?.[request.kind] ?? 0) + 1;
-  // A failure after work started ends any run of pre-work endings.
-  clearStreamCount(state, "preWorkRetries", request.kind);
-  if (retries > MAX_RAM_SEED_RETRIES) {
-    clearStreamCounts(state, request.kind);
-    blockStream(
-      state,
-      request,
-      `Pipeline ${pipeline} ended ${receipt.status} after ${MAX_RAM_SEED_RETRIES.toString()} automatic retries of the disposable ${request.kind} stream; inspect before retrying`,
-      observed,
-    );
-    return;
-  }
-  state.workRetries = { ...state.workRetries, [request.kind]: retries };
-  state.observation = `Pipeline ${pipeline} ended ${receipt.status}; ${request.kind} is disposable, retry ${retries.toString()} of ${MAX_RAM_SEED_RETRIES.toString()} next tick`;
-}
-
 function recordSettledReceipt(
   state: MaintenanceState,
   settlement: Settlement,
@@ -424,8 +417,23 @@ function recordSettledReceipt(
     recordPreWorkEnding(state, settlement);
     return;
   }
-  if (policy.bounded && RETRIED_AFTER_WORK.has(request.kind)) {
-    recordRetriedWorkFailure(state, settlement);
+  const retried = settleStartedFailure(state, {
+    kind: request.kind,
+    pipeline: receipt.number.toString(),
+    status: receipt.status,
+    bounded: policy.bounded,
+    mainMoved: receipt.mainMoved === true,
+    maxMainMovedRetries: MAX_MAIN_MOVED_RETRIES,
+    maxRamSeedRetries: MAX_RAM_SEED_RETRIES,
+    clearPreWork: () => {
+      clearStreamCount(state, "preWorkRetries", request.kind);
+    },
+  });
+  if (retried.handled) {
+    if (retried.blockedReason !== undefined) {
+      clearStreamCounts(state, request.kind);
+      blockStream(state, request, retried.blockedReason, observed);
+    }
     return;
   }
   if (policy.bounded) clearStreamCounts(state, request.kind);

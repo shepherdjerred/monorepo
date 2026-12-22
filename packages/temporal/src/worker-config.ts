@@ -152,7 +152,7 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
       ...nativeCompensationNetworkActivities,
       ...plexExclusionNetworkWorkerActivities,
     },
-    maxConcurrentActivityTaskExecutions: 4,
+    maxConcurrentActivityTaskExecutions: 8,
   },
   {
     kind: "activity",

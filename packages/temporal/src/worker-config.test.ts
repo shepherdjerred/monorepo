@@ -232,6 +232,8 @@ describe("Temporal worker role contracts", () => {
     expect(concurrency.get("home")).toBe(4);
     expect(concurrency.get("reports")).toBe(4);
     expect(concurrency.get("control")).toBe(4);
+    expect(concurrency.get("media-network")).toBe(8);
+    expect(concurrency.get("media-files")).toBe(1);
     const serialRoles: Exclude<
       QueueWorkerRole,
       "workflows" | "delivery-workflows"

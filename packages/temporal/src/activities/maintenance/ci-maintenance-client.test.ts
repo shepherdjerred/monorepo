@@ -6,6 +6,7 @@ import {
 } from "./ci-maintenance-age-out.ts";
 import {
   findMaintenanceReceipt,
+  isReleaseTargetMovedLog,
   maintenanceAdmissionBusy,
   MaintenancePipelineSchema,
   newestVerifiedMaintenanceSource,
@@ -353,6 +354,95 @@ test("distinguishes pre-command errors and cancellations from started command fa
     source: verifiedSource,
     status: "failure",
     startedWork: true,
+  });
+});
+
+describe("release-notes main-moved log classification", () => {
+  const oldSha = "1".repeat(40);
+  const newSha = "2".repeat(40);
+
+  test.each([
+    `Error: Release target main moved from ${oldSha} to ${newSha} during release-please; retry the release lane`,
+    `Error: Release target main moved from ${oldSha} to ${newSha} before release-please loaded its manifest; retry the release lane`,
+    `Error: Release target main moved while release-please loaded its manifest (${oldSha} -> ${newSha}); retry the release lane`,
+  ])("recognizes %s", (line) => {
+    expect(isReleaseTargetMovedLog(["--- release-please", line])).toBe(true);
+  });
+
+  test("ignores unrelated release-please failures", () => {
+    expect(
+      isReleaseTargetMovedLog([
+        "--- release-please",
+        "Error: Release-please proposed ineligible package(s): packages/foo",
+      ]),
+    ).toBe(false);
+  });
+
+  test("marks a failed release-notes receipt mainMoved only when the step log reports target movement", async () => {
+    const request: MaintenanceRequest = {
+      kind: "release-notes",
+      source: verifiedSource,
+      fingerprint: verifiedSource,
+      frozen: false,
+      requestId: "request-main-moved",
+      pipeline: 27_129,
+    };
+    const failedPipeline = {
+      ...canary,
+      number: 27_129,
+      branch: "main",
+      ref: "refs/heads/main",
+      status: "failure",
+      message: "ci-maintenance/request-main-moved",
+      workflows: [
+        {
+          name: "maintenance-release-notes",
+          state: "failure",
+          children: [
+            {
+              id: 1,
+              name: "clone",
+              type: "clone",
+              state: "success",
+              started: 1_732_000_000,
+            },
+            {
+              id: 2,
+              name: "maintenance-release-notes",
+              type: "commands",
+              state: "failure",
+              started: 1_732_000_015,
+            },
+          ],
+        },
+      ],
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = nativeUrl(input);
+      if (url.pathname === "/api/repos/1/pipelines/27129") {
+        return Promise.resolve(Response.json(failedPipeline));
+      }
+      if (url.pathname === "/api/repos/1/logs/27129/2") {
+        return Promise.resolve(
+          Response.json([
+            {
+              line: 1,
+              data: Buffer.from(
+                `Error: Release target main moved from ${oldSha} to ${newSha} during release-please; retry the release lane\n`,
+              ).toString("base64"),
+            },
+          ]),
+        );
+      }
+      throw new Error(`Unexpected URL ${url.pathname}`);
+    });
+    expect(await findMaintenanceReceipt(request, [])).toEqual({
+      number: 27_129,
+      source: verifiedSource,
+      status: "failure",
+      startedWork: true,
+      mainMoved: true,
+    });
   });
 });
 

@@ -9,9 +9,9 @@ const network = proxyActivities<
   Pick<CapacityActivities, "observeMediaCapacityMounts">
 >({
   taskQueue: TASK_QUEUES.MEDIA_NETWORK,
-  scheduleToStartTimeout: "30 seconds",
+  scheduleToStartTimeout: "2 minutes",
   startToCloseTimeout: "45 seconds",
-  scheduleToCloseTimeout: "90 seconds",
+  scheduleToCloseTimeout: "3 minutes",
   heartbeatTimeout: "40 seconds",
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
   retry: { maximumAttempts: 2, initialInterval: "2 seconds" },

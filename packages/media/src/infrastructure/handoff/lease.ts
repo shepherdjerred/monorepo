@@ -16,6 +16,7 @@ import type { Prisma } from "#generated/prisma/client.ts";
 export async function refreshManagedWriterLease(
   db: Database,
   observe: () => Promise<QuiescenceEvidence>,
+  signal?: AbortSignal,
 ): Promise<void> {
   const before = await db.mediaRuntimeState.findUniqueOrThrow({
     where: { id: "singleton" },
@@ -24,6 +25,7 @@ export async function refreshManagedWriterLease(
   try {
     evidence = await observe();
   } catch {
+    signal?.throwIfAborted();
     const failedAt = new Date();
     await db.$transaction(async (tx) => {
       const runtime = await lockUnchangedRuntime(tx, before);

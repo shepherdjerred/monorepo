@@ -430,8 +430,9 @@ test("billed LLM cost reconciles hourly on the shared Workflow queue", () => {
   });
 });
 
-test("external account monitoring polls every 6 hours on the shared Workflow queue", () => {
-  expect(findScheduleById("external-account-monitoring")).toMatchObject({
+test("external account monitoring polls every 6 hours on the shared Workflow queue and lifts its rollout pause", () => {
+  const schedule = findScheduleById("external-account-monitoring");
+  expect(schedule).toMatchObject({
     workflowType: "runExternalAccountMonitoring",
     args: [],
     timing: { kind: "cron", expression: "23 */6 * * *", timezone: "UTC" },
@@ -439,6 +440,21 @@ test("external account monitoring polls every 6 hours on the shared Workflow que
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "10 minutes",
   });
+  expect(schedule.initialPauseNote).toBeUndefined();
+  expect(buildScheduleState(schedule, {})).toEqual({ paused: false });
+  expect(
+    buildScheduleState(
+      schedule,
+      {},
+      {
+        paused: true,
+        note: "Awaiting 100% candidate traffic for runExternalAccountMonitoring; stable workers do not register this Workflow",
+      },
+    ),
+  ).toEqual({ paused: false });
+  expect(
+    buildScheduleState(schedule, {}, { paused: true, note: "operator hold" }),
+  ).toEqual({ paused: true, note: "operator hold" });
 });
 
 test.each([

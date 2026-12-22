@@ -48,6 +48,7 @@ export async function refreshPlexExclusionProofs(
   db: Database,
   plex: PlexMaintenanceClient,
   config: { machineId: string; movieSectionId: string; tvSectionId: string },
+  signal?: AbortSignal,
 ): Promise<void> {
   const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
     where: { id: "singleton" },
@@ -61,9 +62,10 @@ export async function refreshPlexExclusionProofs(
     Awaited<ReturnType<PlexMaintenanceClient["topology"]>>
   >();
   for (const proof of proofs) {
+    signal?.throwIfAborted();
     let topology = cache.get(proof.sectionId);
     if (topology === undefined) {
-      topology = await plex.topology(proof.sectionId);
+      topology = await plex.topology(proof.sectionId, signal);
       cache.set(proof.sectionId, topology);
     }
     const matching =

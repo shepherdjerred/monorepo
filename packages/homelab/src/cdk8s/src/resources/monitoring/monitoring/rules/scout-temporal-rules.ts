@@ -1,4 +1,7 @@
-import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
+import type {
+  PrometheusRuleSpecGroups,
+  PrometheusRuleSpecGroupsRules,
+} from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { escapePrometheusTemplate } from "./shared.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
@@ -6,6 +9,64 @@ import {
   SCOUT_TEMPORAL_WORKER_MISSING,
   SCOUT_WORKFLOW_ROUTING_UNKNOWN,
 } from "./scout-worker-ownership.ts";
+
+function getScoutTemporalServerMetricRules(): PrometheusRuleSpecGroupsRules[] {
+  return [
+    {
+      // Query exhausted activity failures (`activity_fail`, matching
+      // `TemporalActivityRetriesExhausted`) rather than per-attempt
+      // `activity_task_fail` so transient retryable errors (such as Riot 429
+      // backoff on advisory `recordLiveRosterRecentForm`) do not page.
+      alert: "ScoutTemporalActivityFailing",
+      annotations: {
+        summary: "Scout Temporal activities are failing",
+        description: escapePrometheusTemplate(
+          "Activity {{ $labels.activityType }} on queue {{ $labels.taskqueue }} in {{ $labels.exported_namespace }} permanently failed after exhausting retries in the last 30 minutes, stalling dependent workflows. Inspect the workflow execution history and effect claims in Temporal before retrying manually.",
+        ),
+      },
+      expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+        'sum by (exported_namespace, taskqueue, activityType) (increase(activity_fail{exported_namespace=~"beta|prod", taskqueue=~"scout(_.*)?"}[30m])) > 0',
+      ),
+      for: "10m",
+      labels: { severity: "warning" },
+    },
+    {
+      // Interactive, realtime, gateway, workflow, report, and probe queues
+      // must dispatch quickly. Single-slot serialized queues (`background`,
+      // `crawl`, `lake` — `WORK_QUEUE_SLOTS = 1`) use the looser rule below.
+      alert: "ScoutTemporalTaskScheduleToStartHigh",
+      annotations: {
+        summary: "Scout Temporal tasks are delayed waiting for workers",
+        description: escapePrometheusTemplate(
+          "Tasks on latency-sensitive queue {{ $labels.taskqueue }} in {{ $labels.exported_namespace }} have a p95 schedule-to-start latency above 10 seconds, delaying durable processing. Check worker pod health, CPU saturation, and poller capacity before adjusting concurrency.",
+        ),
+      },
+      expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+        'histogram_quantile(0.95, sum by (exported_namespace, taskqueue, le) (rate(task_schedule_to_start_latency_bucket{exported_namespace=~"beta|prod", taskqueue=~"scout(_.*)?", taskqueue!~".*_(background|crawl|lake)"}[5m]))) > 10',
+      ),
+      for: "5m",
+      labels: { severity: "warning" },
+    },
+    {
+      // `background`, `crawl`, and `lake` are intentionally single-slot
+      // serialized (`WORK_QUEUE_SLOTS = 1`), so normal queueing routinely
+      // exceeds the 10-second interactive threshold.
+      alert: "ScoutTemporalBackgroundScheduleToStartHigh",
+      annotations: {
+        summary:
+          "Scout Temporal background tasks are delayed waiting for workers",
+        description: escapePrometheusTemplate(
+          "Tasks on single-slot queue {{ $labels.taskqueue }} in {{ $labels.exported_namespace }} have a p95 schedule-to-start latency above 60 seconds for 10 minutes, indicating sustained backlog beyond normal single-slot serialization. Check worker pod health, long-running activities, and Riot API backoff before adjusting concurrency.",
+        ),
+      },
+      expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+        'histogram_quantile(0.95, sum by (exported_namespace, taskqueue, le) (rate(task_schedule_to_start_latency_bucket{exported_namespace=~"beta|prod", taskqueue=~"scout_.*_(background|crawl|lake)"}[5m]))) > 60',
+      ),
+      for: "10m",
+      labels: { severity: "warning" },
+    },
+  ];
+}
 
 // Extracted from scout.ts (which is at the max-lines limit) to keep the
 // "scout-temporal" rule group's definition alongside the rest of Scout's
@@ -57,34 +118,7 @@ export function getScoutTemporalRuleGroup(
         for: "5m",
         labels: { severity: "warning" },
       },
-      {
-        alert: "ScoutTemporalActivityFailing",
-        annotations: {
-          summary: "Scout Temporal activities are failing",
-          description: escapePrometheusTemplate(
-            "Activity {{ $labels.activityType }} on queue {{ $labels.taskqueue }} in {{ $labels.exported_namespace }} has failed in the last 30 minutes, stalling dependent workflows. Inspect the workflow execution history and effect claims in Temporal before retrying manually.",
-          ),
-        },
-        expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-          'sum by (exported_namespace, taskqueue, activityType) (increase(activity_task_fail{exported_namespace=~"beta|prod", taskqueue=~"scout(_.*)?"}[30m])) > 0',
-        ),
-        for: "10m",
-        labels: { severity: "warning" },
-      },
-      {
-        alert: "ScoutTemporalTaskScheduleToStartHigh",
-        annotations: {
-          summary: "Scout Temporal tasks are delayed waiting for workers",
-          description: escapePrometheusTemplate(
-            "Tasks on queue {{ $labels.taskqueue }} in {{ $labels.exported_namespace }} have a p95 schedule-to-start latency above 10 seconds, delaying durable background processing. Check worker pod health, CPU saturation, and poller capacity before adjusting concurrency.",
-          ),
-        },
-        expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-          'histogram_quantile(0.95, sum by (exported_namespace, taskqueue, le) (rate(task_schedule_to_start_latency_bucket{exported_namespace=~"beta|prod", taskqueue=~"scout(_.*)?"}[5m]))) > 10',
-        ),
-        for: "5m",
-        labels: { severity: "warning" },
-      },
+      ...getScoutTemporalServerMetricRules(),
       {
         alert: "ScoutTemporalDurabilityMetricsUnknown",
         annotations: {

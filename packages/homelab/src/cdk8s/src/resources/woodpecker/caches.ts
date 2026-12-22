@@ -50,6 +50,7 @@ export const WOODPECKER_CODEX_AUTH_CLAIM = "woodpecker-codex-auth";
 export const WOODPECKER_CARGO_CACHE_CLAIM = "woodpecker-cargo-cache";
 export const WOODPECKER_GO_CACHE_CLAIM = "woodpecker-go-cache";
 export const WOODPECKER_TOOL_CACHE_CLAIM = "woodpecker-tool-cache";
+export const WOODPECKER_TOOL_CACHE_PATH = "/woodpecker/tool-cache";
 export const WOODPECKER_GRADLE_HOME_CLAIM = "woodpecker-gradle-home";
 /**
  * mise's install and download roots for tools a stale ci-base or
@@ -107,6 +108,9 @@ const BUN_CACHE_GC_SCRIPT = await Bun.file(
 ).text();
 const SOURCE_CACHE_GC_SCRIPT = await Bun.file(
   new URL("source-cache-gc.ts", import.meta.url),
+).text();
+const TOOL_CACHE_GC_SCRIPT = await Bun.file(
+  new URL("tool-cache-gc.ts", import.meta.url),
 ).text();
 if (BUN_CACHE_GC_SCRIPT.length === 0) {
   throw new Error("bun-cache-gc.sh must not be empty");
@@ -173,6 +177,7 @@ export function createWoodpeckerCaches(chart: Chart): void {
     data: {
       "bun-cache-gc.sh": BUN_CACHE_GC_SCRIPT,
       "source-cache-gc.ts": SOURCE_CACHE_GC_SCRIPT,
+      "tool-cache-gc.ts": TOOL_CACHE_GC_SCRIPT,
     },
   });
 
@@ -242,11 +247,14 @@ export function createWoodpeckerCaches(chart: Chart): void {
     WOODPECKER_GO_CACHE_CLAIM,
     "30Gi",
   );
+  // Sized for live XDG/NuGet/bunx caches with headroom; stale files untouched
+  // for > 30 days are pruned weekly by `ci-uv-cache-prune-weekly`
+  // (`tool-cache-gc.ts` on `temporal-maintenance-worker`).
   createCacheClaim(
     chart,
     "woodpecker-tool-cache-pvc",
     WOODPECKER_TOOL_CACHE_CLAIM,
-    "10Gi",
+    "20Gi",
   );
   // mise's install and download roots for tools a stale ci-base/ci-playwright
   // image lacks; the image's /opt/mise/installs stays the read-only shared

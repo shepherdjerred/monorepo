@@ -1,5 +1,8 @@
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
-import { WOODPECKER_UV_CACHE_CLAIM } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/caches.ts";
+import {
+  WOODPECKER_TOOL_CACHE_CLAIM,
+  WOODPECKER_UV_CACHE_CLAIM,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/caches.ts";
 
 export const memoryLeakExpression = [
   "((node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) - on(instance) ",
@@ -20,6 +23,12 @@ export const PERIODICALLY_PRUNED_PVCS = [
   {
     namespace: WOODPECKER_CI_NAMESPACE,
     claim: WOODPECKER_UV_CACHE_CLAIM,
+    // packages/temporal/src/schedules/schedule-definitions.ts
+    prunedBy: "ci-uv-cache-prune-weekly",
+  },
+  {
+    namespace: WOODPECKER_CI_NAMESPACE,
+    claim: WOODPECKER_TOOL_CACHE_CLAIM,
     // packages/temporal/src/schedules/schedule-definitions.ts
     prunedBy: "ci-uv-cache-prune-weekly",
   },

@@ -21,7 +21,7 @@ export const MEDIA_SCHEDULES: ScheduleDefinition[] = [
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     catchupWindow: "1 minute",
-    workflowExecutionTimeout: "3 minutes",
+    workflowExecutionTimeout: "5 minutes",
     initialPauseNote:
       "Awaiting capacity observation acceptance and compatible workers",
     memo: "Observe canonical media library capacity without granting file authority",

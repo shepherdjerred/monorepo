@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   initialMaintenanceState,
+  MAX_MAIN_MOVED_RETRIES,
   MAX_PRE_WORK_RETRIES,
   MAX_QUEUED_AGE_OUTS,
   MAX_RAM_SEED_RETRIES,
@@ -45,6 +46,25 @@ function observe(
     candidates: [],
     observedAt,
     pending: { number: 100, status, source, startedWork },
+  };
+}
+
+function observeMainMoved(
+  observedAt: string,
+  status = "failure",
+): MaintenanceObservation {
+  return {
+    enabled: true,
+    busy: false,
+    candidates: [],
+    observedAt,
+    pending: {
+      number: 27_129,
+      status,
+      source,
+      startedWork: true,
+      mainMoved: true,
+    },
   };
 }
 
@@ -197,6 +217,96 @@ describe("bounded RAM golden seed retries", () => {
       );
       expect(state.workRetries).toBeUndefined();
     }
+  });
+});
+
+describe("bounded release-notes main-moved retries", () => {
+  test("retries a release-notes failure caused by main moving mid-run, then blocks after the bound", () => {
+    const state = initialMaintenanceState();
+    expect(MAX_MAIN_MOVED_RETRIES).toBe(6);
+    for (let attempt = 1; attempt <= MAX_MAIN_MOVED_RETRIES; attempt++) {
+      submit(state, "release-notes", `rel-${attempt.toString()}`);
+      recordMaintenanceObservation(
+        state,
+        observeMainMoved(at(attempt)),
+        bounded,
+      );
+      expect(state.pending).toBeNull();
+      expect(state.blocked).toEqual({});
+      expect(state.mainMovedRetries).toEqual({ "release-notes": attempt });
+      expect(state.observation).toBe(
+        `Pipeline 27129 ended failure because main moved during release-please; retry ${attempt.toString()} of 6 next tick`,
+      );
+      // Not completed and not blocked, so the next tick selects release-notes on the newer main SHA.
+      expect(
+        nextMaintenanceCandidate(
+          state,
+          [
+            {
+              kind: "release-notes",
+              source: "b".repeat(40),
+              fingerprint: "b".repeat(40),
+              frozen: false,
+            },
+          ],
+          bounded,
+        )?.source,
+      ).toBe("b".repeat(40));
+    }
+    submit(state, "release-notes", "rel-final");
+    recordMaintenanceObservation(state, observeMainMoved(at(99)), bounded);
+    expect(state.blocked["release-notes"]).toEqual({
+      requestId: "rel-final",
+      reason:
+        "Pipeline 27129 ended failure because main moved during release-please after 6 automatic retries; inspect before retrying",
+      blockedAt: at(99),
+    });
+    expect(state.mainMovedRetries).toEqual({});
+  });
+
+  test("resets main-moved retries on success and blocks immediately on a genuine release-notes failure", () => {
+    const state = initialMaintenanceState();
+    submit(state, "release-notes", "rel-1");
+    recordMaintenanceObservation(state, observeMainMoved(at(1)), bounded);
+    expect(state.mainMovedRetries).toEqual({ "release-notes": 1 });
+
+    submit(state, "release-notes", "rel-2");
+    recordMaintenanceObservation(
+      state,
+      observe("success", at(2), true),
+      bounded,
+    );
+    expect(state.mainMovedRetries).toEqual({});
+    expect(state.completed["release-notes"]).toBe("release-notes-v1");
+
+    // A genuine failure (mainMoved omitted) still blocks immediately even after prior main-moved retries.
+    submit(state, "release-notes", "rel-3");
+    recordMaintenanceObservation(state, observeMainMoved(at(3)), bounded);
+    expect(state.mainMovedRetries).toEqual({ "release-notes": 1 });
+    submit(state, "release-notes", "rel-4");
+    recordMaintenanceObservation(
+      state,
+      observe("failure", at(4), true),
+      bounded,
+    );
+    expect(state.blocked["release-notes"]).toEqual({
+      requestId: "rel-4",
+      reason: "Pipeline 100 ended failure; inspect before retrying",
+      blockedAt: at(4),
+    });
+    expect(state.mainMovedRetries).toEqual({});
+  });
+
+  test("does not apply release-notes main-moved retries to unrelated streams", () => {
+    const state = initialMaintenanceState();
+    submit(state, "ci-images", "img-1");
+    recordMaintenanceObservation(state, observeMainMoved(at(1)), bounded);
+    expect(state.blocked["ci-images"]).toEqual({
+      requestId: "img-1",
+      reason: "Pipeline 27129 ended failure; inspect before retrying",
+      blockedAt: at(1),
+    });
+    expect(state.mainMovedRetries).toBeUndefined();
   });
 });
 

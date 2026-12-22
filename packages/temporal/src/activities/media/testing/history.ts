@@ -11,9 +11,30 @@ const Payload = z.object({
 });
 
 function scopedMovieBudgets(name: string) {
-  return name === "prepareSubtitleSpeechV1"
-    ? { startToClose: 3600, scheduleToClose: 7200 }
-    : { startToClose: 120, scheduleToClose: 180 };
+  if (name === "prepareSubtitleSpeechV1")
+    return { startToClose: 3600, scheduleToClose: 7200, scheduleToStart: 30 };
+  if (name === "findMovieSubtitlesV4" || name === "finishMediaOperation")
+    return { startToClose: 120, scheduleToClose: 300, scheduleToStart: 120 };
+  return { startToClose: 120, scheduleToClose: 180, scheduleToStart: 30 };
+}
+
+function assertScopedMovieActivityTimeouts(
+  activity: RetentionScheduledActivity,
+  name: string,
+) {
+  const budgets = scopedMovieBudgets(name);
+  assert.equal(
+    Number(activity.startToCloseTimeout?.seconds?.toString()),
+    budgets.startToClose,
+  );
+  assert.equal(
+    Number(activity.scheduleToCloseTimeout?.seconds?.toString()),
+    budgets.scheduleToClose,
+  );
+  assert.equal(
+    Number(activity.scheduleToStartTimeout?.seconds?.toString()),
+    budgets.scheduleToStart,
+  );
 }
 
 /** SDK history proves the actual caller's budgets, not just mock Activity defaults. */
@@ -47,19 +68,7 @@ export function assertScopedMovieActivityBudgets(
       typeof name === "string",
       "Movie history omitted its Activity identity",
     );
-    const budgets = scopedMovieBudgets(name);
-    assert.equal(
-      Number(activity.startToCloseTimeout?.seconds?.toString()),
-      budgets.startToClose,
-    );
-    assert.equal(
-      Number(activity.scheduleToCloseTimeout?.seconds?.toString()),
-      budgets.scheduleToClose,
-    );
-    assert.equal(
-      Number(activity.scheduleToStartTimeout?.seconds?.toString()),
-      30,
-    );
+    assertScopedMovieActivityTimeouts(activity, name);
     assert.equal(
       activity.retryPolicy?.maximumAttempts,
       quotaMethods.has(name) ? 1 : 2,
@@ -205,15 +214,7 @@ function assertRestoreScheduledActivity(activity: RetentionScheduledActivity) {
     ].includes(name),
     "Unexpected restore Activity",
   );
-  assert.equal(Number(activity.startToCloseTimeout?.seconds?.toString()), 120);
-  assert.equal(
-    Number(activity.scheduleToCloseTimeout?.seconds?.toString()),
-    180,
-  );
-  assert.equal(
-    Number(activity.scheduleToStartTimeout?.seconds?.toString()),
-    30,
-  );
+  assertScopedMovieActivityTimeouts(activity, name);
   assert.equal(activity.retryPolicy?.maximumAttempts, 2);
   assert.equal(
     activity.taskQueue?.name,

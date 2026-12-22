@@ -1,12 +1,14 @@
 import { mkdir, rm } from "node:fs/promises";
 import {
-  maintenanceCommandEnvironment,
   spawnMaintenanceCommand,
   spawnMaintenanceCommandCapturingStdout,
-  type MaintenanceCommand,
   type MaintenanceCommandHooks,
-  type MaintenanceSubprocessKind,
 } from "./maintenance.ts";
+import {
+  maintenanceCommandEnvironment,
+  type MaintenanceCommand,
+  type MaintenanceSubprocessKind,
+} from "./commands/maintenance-commands.ts";
 
 const REPO_URL = "https://github.com/shepherdjerred/monorepo.git";
 const MAIN_BRANCH = "main";

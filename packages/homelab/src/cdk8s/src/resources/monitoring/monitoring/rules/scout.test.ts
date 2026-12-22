@@ -20,6 +20,7 @@ describe("Scout Temporal alert rules", () => {
         "ScoutTemporalWorkflowRoutingUnknown",
         "ScoutTemporalActivityFailing",
         "ScoutTemporalTaskScheduleToStartHigh",
+        "ScoutTemporalBackgroundScheduleToStartHigh",
         "ScoutTemporalDurabilityMetricsUnknown",
         "ScoutTemporalReportOutboxStale",
         "ScoutProductAnnouncementFollowUpStale",
@@ -88,11 +89,20 @@ describe("Scout Temporal alert rules", () => {
     const scheduleToStart = temporal.rules.find(
       (rule) => rule.alert === "ScoutTemporalTaskScheduleToStartHigh",
     );
-    if (activityFailure === undefined || scheduleToStart === undefined) {
+    const backgroundScheduleToStart = temporal.rules.find(
+      (rule) => rule.alert === "ScoutTemporalBackgroundScheduleToStartHigh",
+    );
+    if (
+      activityFailure === undefined ||
+      scheduleToStart === undefined ||
+      backgroundScheduleToStart === undefined
+    ) {
       throw new Error("Missing Scout Temporal server-metric alert rules");
     }
 
     const activityExpression = JSON.stringify(activityFailure.expr);
+    expect(activityExpression).toContain("increase(activity_fail{");
+    expect(activityExpression).not.toContain("activity_task_fail");
     expect(activityExpression).toContain(
       "sum by (exported_namespace, taskqueue, activityType)",
     );
@@ -111,9 +121,29 @@ describe("Scout Temporal alert rules", () => {
     expect(latencyExpression).toContain(
       "task_schedule_to_start_latency_bucket",
     );
+    expect(latencyExpression).toContain(
+      String.raw`taskqueue!~\".*_(background|crawl|lake)\"`,
+    );
     expect(latencyExpression).toContain("> 10");
+    expect(scheduleToStart.for).toBe("5m");
     expect(latencyExpression).not.toContain("10000");
     expect(latencyExpression).not.toContain("task_queue");
+
+    const backgroundLatencyExpression = JSON.stringify(
+      backgroundScheduleToStart.expr,
+    );
+    expect(backgroundLatencyExpression).toContain(
+      "sum by (exported_namespace, taskqueue, le)",
+    );
+    expect(backgroundLatencyExpression).toContain(
+      "task_schedule_to_start_latency_bucket",
+    );
+    expect(backgroundLatencyExpression).toContain(
+      String.raw`taskqueue=~\"scout_.*_(background|crawl|lake)\"`,
+    );
+    expect(backgroundLatencyExpression).toContain("> 60");
+    expect(backgroundScheduleToStart.for).toBe("10m");
+    expect(backgroundLatencyExpression).not.toContain("task_queue");
   });
 });
 

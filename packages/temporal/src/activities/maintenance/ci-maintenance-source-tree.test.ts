@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { Octokit } from "octokit";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { maintenanceCandidates } from "./ci-maintenance-client.ts";
 import {
   goldenMaintenanceFingerprint,
   imageMaintenanceFingerprint,
-  maintenanceCandidates,
-} from "./ci-maintenance-client.ts";
-import { sourceTreeEntries } from "./ci-maintenance-source-tree.ts";
+  sourceTreeEntries,
+} from "./ci-maintenance-source-tree.ts";
 
 vi.mock("#config/ci-maintenance.ts", () => ({
   ciWorkspaceSeedRefreshEnabled: () => Promise.resolve(true),
