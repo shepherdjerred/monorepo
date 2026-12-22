@@ -58,4 +58,8 @@ test("updates Homebrew without exporting installed state to the managed Brewfile
   expect(commands.flatMap((command) => command.args).join("\n")).not.toContain(
     "write_brewfile.sh",
   );
+  expect(commands).toContainEqual({
+    executable: "toolkit",
+    args: ["browser", "upgrade"],
+  });
 });

@@ -1,5 +1,7 @@
 import path from "node:path";
 
+import { buildBrowserContainerConfig } from "#src/host/browser-args.ts";
+
 import {
   AgentOutputSchema,
   AgentTurnInputSchema,
@@ -181,27 +183,9 @@ export class DockerAgentRunner {
         "--volume",
         `${input.outputDirectory}:/jpe-evidence`,
       ];
-      const pinchtabEnv: Record<string, string> = {};
-      for (const name of [
-        "PINCHTAB_BASE_URL",
-        "PINCHTAB_TOKEN",
-        "PINCHTAB_PROFILE",
-      ]) {
-        const value = Bun.env[name];
-        if (value !== undefined) {
-          args.push("--env", name);
-          pinchtabEnv[name] = value;
-        }
-      }
-      const pinchtabConfig = Bun.env["PINCHTAB_CONFIG"];
-      if (pinchtabConfig !== undefined) {
-        args.push(
-          "--volume",
-          `${pinchtabConfig}:/root/.pinchtab/config.json:ro`,
-          "--env",
-          "PINCHTAB_CONFIG=/root/.pinchtab/config.json",
-        );
-      }
+      const { dockerArgs: browserDockerArgs, env: browserEnv } =
+        buildBrowserContainerConfig();
+      args.push(...browserDockerArgs);
       args.push(
         image,
         "bun",
@@ -222,7 +206,7 @@ export class DockerAgentRunner {
       requireSuccess(
         "Sandboxed visual verification",
         await this.run(args, {
-          env: pinchtabEnv,
+          env: browserEnv,
           timeoutMs: 10 * 60_000,
         }),
       );

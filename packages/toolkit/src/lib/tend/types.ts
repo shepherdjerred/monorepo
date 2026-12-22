@@ -20,6 +20,7 @@ export const LeaseKindSchema = z.enum([
   "docker-container",
   "dir",
   "process",
+  "browser",
   "pinchtab",
   "temporal",
 ]);

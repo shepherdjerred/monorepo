@@ -19,62 +19,14 @@ import {
   setViewport,
 } from "#lib/pinchtab-cli/client.ts";
 import { ensurePinchtabDaemon } from "#lib/pinchtab-cli/daemon.ts";
+import {
+  authUrlFor,
+  type BaseCaptureOptions,
+  stripTrailingSlash,
+} from "./auth-flow.ts";
 import { createPinchtabLease } from "./pinchtab-lease.ts";
-import type { AuthFlow } from "./types.ts";
 
 const AGENT_ID = "toolkit-screenshot";
-
-/**
- * Login path per auth flow. Add entries here (not a switch) when another
- * package needs its own local/fixture login route.
- */
-const AUTH_LOGIN_PATHS: Record<AuthFlow, string> = {
-  "scout-dev-login": "/api/dev/login",
-  "streambot-preview-login": "/api/auth/discord/start",
-};
-
-/**
- * The path prefix each auth flow's post-login `returnTo` is constrained to.
- * Scout's `safeReturnTo` rewrites anything outside `/app/` back to `/app/`
- * (open-redirect guard), while Streambot's preview OAuth permits any valid `/`
- * route served by the web remote.
- */
-const AUTH_ROUTE_PREFIX: Record<AuthFlow, string> = {
-  "scout-dev-login": "/app/",
-  "streambot-preview-login": "/",
-};
-
-/**
- * Reject a route that the auth flow's redirect would rewrite — otherwise the
- * command would sign in, land on the rewritten page (e.g. `/app/`), and report
- * success for the requested URL (e.g. `/`) while having screenshotted a
- * different page. Fail fast with an actionable message instead.
- */
-export function assertAuthRouteReachable(flow: AuthFlow, route: string): void {
-  const prefix = AUTH_ROUTE_PREFIX[flow];
-  if (!route.startsWith(prefix)) {
-    throw new Error(
-      `Route "${route}" can't be reached through the ${flow} auth flow: the login redirect only lands on paths under "${prefix}" (anything else is rewritten to "${prefix}"). Request a "${prefix}…" route.`,
-    );
-  }
-}
-
-/**
- * Builds the URL to navigate to first for a given auth flow — PinchTab's
- * `nav` follows redirects itself, so one navigation to this URL both signs
- * the tab in and lands it on `route` once the flow's own redirect resolves.
- */
-function authUrlFor(
-  flow: AuthFlow,
-  route: string,
-  discordId: string | undefined,
-): string {
-  const params = new URLSearchParams({ returnTo: route });
-  if (discordId !== undefined) {
-    params.set("discordId", discordId);
-  }
-  return `${AUTH_LOGIN_PATHS[flow]}?${params.toString()}`;
-}
 
 export type PinchtabDriverClient = {
   createSession: typeof createSession;
@@ -102,22 +54,7 @@ const defaultClient: PinchtabDriverClient = {
   closeTab,
 };
 
-export type CaptureOptions = {
-  baseUrl: string;
-  route: string;
-  outPath: string;
-  authFlow?: { flow: AuthFlow; discordId?: string | undefined } | undefined;
-  waitForSelector?: string | undefined;
-  viewport?: { width: number; height: number } | undefined;
-  theme?: "light" | "dark" | undefined;
-  fullPage?: boolean | undefined;
-  timeoutMs?: number | undefined;
-  /**
-   * Register a teardown action with the orchestrator so it can run on a
-   * SIGINT/SIGTERM that would otherwise kill the process before `finally`
-   * blocks complete. See screenshotCommand.
-   */
-  registerCleanup?: ((cleanup: () => Promise<void>) => void) | undefined;
+export type CaptureOptions = BaseCaptureOptions & {
   /** Optional PinchTab client override for unit tests. */
   client?: PinchtabDriverClient | undefined;
   /** Optional daemon ensure override; runs automatically for the default client. */
@@ -136,11 +73,6 @@ function unwrap<T>(
     throw new Error(`${action} failed: ${result.error ?? "unknown error"}`);
   }
   return result.data;
-}
-
-/** Normalize a path for comparison: drop a single trailing slash (keep "/"). */
-function stripTrailingSlash(path: string): string {
-  return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
 }
 
 /**

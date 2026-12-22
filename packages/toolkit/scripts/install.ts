@@ -2,6 +2,7 @@ import { $ } from "bun";
 import { mkdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { recordBrowserRuntimeHint } from "#lib/browser/spawn.ts";
 import { resolveToolkitBuildStamp } from "#lib/version/build-stamp.ts";
 import {
   buildSteps,
@@ -65,4 +66,5 @@ if (import.meta.main) {
   } else {
     await rm(paths.legacyBinary, { force: true });
   }
+  await recordBrowserRuntimeHint(path.resolve(root, "../.."));
 }

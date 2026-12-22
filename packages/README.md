@@ -13,6 +13,7 @@ hold only scoped invariants that agents must keep in context.
 | [analytics-client](analytics-client/)           | Lightweight first-party browser (`/t.js`, ESM) and Node/Bun analytics SDK                                 |
 | [arcade](arcade/)                               | Multi-game Discord arcade with dedicated streaming accounts, browser controllers, and per-game statistics |
 | [artifacts](artifacts/)                         | Agent artifact review service: two-host isolated content, boards, threaded feedback, and `wait` delivery  |
+| [browser](browser/)                             | First-party browser automation daemon, k8s stealth service, and typed client built on Patchright + tRPC   |
 | [tracker](tracker/)                             | Issue tracker — teams, projects, board, session actors, votes, attachments and audit history              |
 | [experiments](experiments/)                     | Experiment plans, evidence, and review decisions with a native Hub module                                 |
 | [delivery](delivery/)                           | Deployment catalog, immutable version sets, approvals, and durable release execution                      |

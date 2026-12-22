@@ -32,6 +32,7 @@ Monorepo workflows:
   experiments <COMMAND>       Plan, run, and review experiments in Hub
   forum <COMMAND>             Agent notices, discussions, and replies
   artifacts <COMMAND>         Publish for review, wait for comments, reply (publish, wait, reply)
+  browser <COMMAND>           First-party browser automation daemon (session, open, snap, click, screenshot, doctor)
   incident <COMMAND>          Shared-system incidents: check, wait, take, declare, resolve
   security <COMMAND>          Hub security attack surface: summary, projects, points, findings, stale
   agent <COMMAND>             Central Agent Registry: whoami, ls, discover, show,

@@ -1,6 +1,6 @@
 ---
 name: screenshot
-description: Boot a fresh isolated dev server for a package, drive a real Chrome instance via PinchTab to a route, and capture a screenshot — the happy-path way to visually verify a frontend change in this monorepo.
+description: Boot a fresh isolated dev server for a package, drive a real Chromium context via the first-party `@shepherdjerred/browser` daemon to a route, and capture a screenshot — the happy-path way to visually verify a frontend change in this monorepo.
 allowed-tools:
   - Bash
   - Read
@@ -10,12 +10,12 @@ allowed-tools:
 
 Visually verify a frontend change without a manual browser session: boots
 a package's dev server on an isolated free port (never reusing an existing
-listener), drives a real PinchTab-controlled Chrome tab to a route,
-screenshots it, and cleans up its tab, leases, and server tree on exit.
+listener), drives an isolated context on the first-party `@shepherdjerred/browser`
+daemon (auto-started on demand via `AF_UNIX`), screenshots the route, and
+cleans up its tab, session, leases, and server tree on exit.
 
-Prerequisite: PinchTab must already be running (`pinchtab health`). See the
-`pinchtab-helper` skill for setup — this tool is a thin wrapper around the
-`pinchtab` CLI, not a new browser-automation stack.
+See `toolkit browser --help` or the `browser-helper` skill for interactive
+browser automation.
 
 ## Commands
 
@@ -84,12 +84,11 @@ toolkit screenshot sjer-red /blog --theme dark --viewport 1440x900 \
   (Vite), or `SCOUT_DEV_*_PORT` overrides (`scout-app`) so concurrent worktrees
   never collide or capture an unrelated server.
 
-## One-time setup
+## Setup & health
+
+The browser daemon starts on demand when `toolkit screenshot` runs. Verify
+Chromium and extensions anytime with:
 
 ```bash
-pinchtab health   # confirms the daemon is reachable; see pinchtab-helper skill if not
+toolkit browser doctor
 ```
-
-No new dependency is installed by this tool — it shells out to the
-`pinchtab` binary already on the machine, the same way `toolkit pr` shells
-out to `gh`.

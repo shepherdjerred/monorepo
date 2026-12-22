@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
-import { reapPinchtabLeaseTarget } from "#lib/pinchtab-cli/client.ts";
 import type { PinchtabClientOptions } from "#lib/pinchtab-cli/http.ts";
+import { teardownLeaseTarget } from "#lib/tend/lease-teardown.ts";
 import {
   acquireLease,
   listLeases,
@@ -184,19 +184,14 @@ async function runLeaseReleaseAction(
   }
   const allLeases = await listLeases({ paths });
   const existing = allLeases.find((item) => item.lease.id === leaseId);
-  if (existing?.lease.kind === "tailscale-serve") {
-    await releaseTailscaleServeTargetIfApplicable(
-      existing.lease.target,
-      runner,
-    );
-  } else if (existing?.lease.kind === "pinchtab") {
-    const teardown = await reapPinchtabLeaseTarget(
-      existing.lease.target,
+  if (existing !== undefined) {
+    const warning = await teardownLeaseTarget({
+      lease: existing.lease,
+      onTailscaleServe: (target) =>
+        releaseTailscaleServeTargetIfApplicable(target, runner),
       pinchtab,
-    );
-    if (!teardown.ok && teardown.detail !== undefined) {
-      console.error(`Warning: ${teardown.detail}`);
-    }
+    });
+    if (warning !== null) console.error(`Warning: ${warning}`);
   }
   const released = await releaseLease(leaseId, { paths });
   if (values.json) {

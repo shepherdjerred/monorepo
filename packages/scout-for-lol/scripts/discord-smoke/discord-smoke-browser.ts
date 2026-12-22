@@ -1,76 +1,71 @@
 import type {
-  DiscordGuildIdSchema,
   DiscordChannelIdSchema,
+  DiscordGuildIdSchema,
   DiscordMessageIdSchema,
 } from "@scout-for-lol/data";
-import { z } from "zod";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { z } from "zod";
 import { readPipedProcess } from "./discord-smoke-process.ts";
 
 const ProfileSchema = z.object({
-  id: z.string().min(1),
-  name: z.string(),
+  name: z.string().min(1),
   running: z.boolean(),
 });
-const InstanceSchema = z.object({
+const TabSchema = z.object({
   id: z.string().min(1),
-  profileId: z.string().min(1),
-  profileName: z.string().min(1),
-  url: z.url(),
-  status: z.string(),
+  url: z.string(),
 });
 const BrowserLocationSchema = z.object({
   url: z.url(),
 });
 const BrowserTextSchema = z.object({ text: z.string() });
 
-async function runPinchTabJson(args: readonly string[]): Promise<unknown> {
-  const stdout = await runPinchTab(args);
+async function runBrowserJson(args: readonly string[]): Promise<unknown> {
+  const stdout = await runBrowser(args);
   const parsed: unknown = JSON.parse(stdout);
   return parsed;
 }
 
-async function runPinchTab(args: readonly string[]): Promise<string> {
-  const child = Bun.spawn(["pinchtab", ...args], {
+async function runBrowser(args: readonly string[]): Promise<string> {
+  const child = Bun.spawn(["toolkit", "browser", ...args], {
     stdout: "pipe",
     stderr: "pipe",
     windowsHide: true,
   });
-  return readPipedProcess(child, "PinchTab command failed");
+  return readPipedProcess(child, "toolkit browser command failed");
 }
 
-async function resolveRunningInstance(profileName: string): Promise<{
-  readonly profile: z.infer<typeof ProfileSchema>;
-  readonly instance: z.infer<typeof InstanceSchema>;
-}> {
+async function ensureProfileTab(
+  profileName: string,
+  url: string,
+): Promise<string> {
   const profiles = z
     .array(ProfileSchema)
-    .parse(await runPinchTabJson(["profiles", "--json"]));
+    .parse(await runBrowserJson(["profile", "list", "--json"]));
   const profile = profiles.find((candidate) => candidate.name === profileName);
   if (profile === undefined) {
     throw new Error(
-      `PinchTab profile ${profileName} does not exist; create it and sign into Discord once`,
+      `Browser profile ${profileName} does not exist; create it with \`toolkit browser profile start ${profileName} --headed\` and sign into Discord once`,
     );
   }
   if (!profile.running) {
-    throw new Error(
-      `PinchTab profile ${profileName} is not running; start its signed-in instance before smoke testing`,
-    );
+    await runBrowserJson(["profile", "start", profileName, "--json"]);
   }
-  const instances = z
-    .array(InstanceSchema)
-    .parse(await runPinchTabJson(["instance", "list", "--json"]));
-  const instance = instances.find(
-    (candidate) =>
-      candidate.profileId === profile.id && candidate.status === "running",
+  const tabs = z
+    .array(TabSchema)
+    .parse(
+      await runBrowserJson(["tab", "list", "--profile", profileName, "--json"]),
+    );
+  const existing = tabs[0];
+  if (existing !== undefined) {
+    await runBrowserJson(["nav", url, "--tab", existing.id, "--json"]);
+    return existing.id;
+  }
+  const opened = TabSchema.parse(
+    await runBrowserJson(["open", url, "--profile", profileName, "--json"]),
   );
-  if (instance === undefined) {
-    throw new Error(
-      `PinchTab profile ${profileName} has no running browser instance`,
-    );
-  }
-  return { profile, instance };
+  return opened.id;
 }
 
 export async function verifyPinchTabProfile(
@@ -78,27 +73,19 @@ export async function verifyPinchTabProfile(
   guildId: string,
   channelId: string,
 ): Promise<void> {
-  const { instance } = await resolveRunningInstance(profileName);
-
   const channelUrl = `https://discord.com/channels/${guildId}/${channelId}`;
-  await runPinchTabJson([
-    "nav",
-    "--server",
-    instance.url,
-    channelUrl,
-    "--json",
-  ]);
+  const tabId = await ensureProfileTab(profileName, channelUrl);
   const location = BrowserLocationSchema.parse(
-    await runPinchTabJson(["url", "--server", instance.url, "--json"]),
+    await runBrowserJson(["url", "--tab", tabId, "--json"]),
   );
   if (new URL(location.url).pathname.startsWith("/login")) {
     throw new Error(
-      `PinchTab profile ${profileName} is not signed into Discord; complete the one-time browser login before smoke testing`,
+      `Browser profile ${profileName} is not signed into Discord; complete the one-time headed login (\`toolkit browser profile start ${profileName} --headed\`) before smoke testing`,
     );
   }
   if (location.url !== channelUrl) {
     throw new Error(
-      `PinchTab profile ${profileName} could not open the smoke channel; reached ${location.url}`,
+      `Browser profile ${profileName} could not open the smoke channel; reached ${location.url}`,
     );
   }
 }
@@ -111,47 +98,37 @@ export async function captureDiscordMessage(input: {
   readonly expectedVisibleFragments: readonly string[];
   readonly outputPath: string;
 }): Promise<void> {
-  const { instance } = await resolveRunningInstance(input.profileName);
   const messageUrl = `https://discord.com/channels/${input.guildId}/${input.channelId}/${input.messageId}`;
-  await runPinchTabJson([
-    "nav",
-    "--server",
-    instance.url,
-    messageUrl,
-    "--json",
-  ]);
-  await runPinchTabJson([
-    "wait",
-    "--server",
-    instance.url,
-    "--text",
-    input.expectedVisibleFragments[0] ?? "",
-    "--timeout",
-    "30000",
-    "--json",
-  ]);
-  const page = BrowserTextSchema.parse(
-    await runPinchTabJson([
-      "text",
-      "--server",
-      instance.url,
-      "--full",
-      "--json",
-    ]),
-  );
+  const tabId = await ensureProfileTab(input.profileName, messageUrl);
+  const deadline = Date.now() + 30_000;
+  let lastText = "";
+  while (Date.now() < deadline) {
+    const page = BrowserTextSchema.parse(
+      await runBrowserJson(["text", "--tab", tabId, "--json"]),
+    );
+    lastText = page.text;
+    if (
+      input.expectedVisibleFragments.every((fragment) =>
+        lastText.includes(fragment),
+      )
+    ) {
+      break;
+    }
+    await Bun.sleep(500);
+  }
   for (const fragment of input.expectedVisibleFragments) {
-    if (!page.text.includes(fragment)) {
+    if (!lastText.includes(fragment)) {
       throw new Error(
         `Discord client did not visibly render expected receipt text: ${fragment}`,
       );
     }
   }
   await mkdir(path.dirname(input.outputPath), { recursive: true });
-  await runPinchTab([
+  await runBrowser([
     "screenshot",
-    "--server",
-    instance.url,
-    "--output",
+    "--tab",
+    tabId,
+    "-o",
     input.outputPath,
     "--format",
     "png",

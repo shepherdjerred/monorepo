@@ -1,0 +1,54 @@
+{
+  "name": "@shepherdjerred/browser",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "First-party browser automation daemon, k8s service, and client built on Patchright/Playwright, Hono, and tRPC.",
+  "exports": {
+    "./protocol/*": "./src/protocol/*",
+    "./contract": "./src/contract/schemas.ts",
+    "./fleet-contract": "./src/contract/fleet-schemas.ts",
+    "./trpc-contract": "./src/contract/trpc-contract.ts",
+    "./client": "./src/client/index.ts",
+    "./router": "./src/server/trpc.ts",
+    "./app": "./src/server/app.ts",
+    "./manager": "./src/core/manager.ts",
+    "./extensions": "./src/engine/extensions.ts",
+    "./diff-image": "./src/engine/diff-image.ts"
+  },
+  "imports": {
+    "#protocol/*": "./src/protocol/*",
+    "#contract/*": "./src/contract/*",
+    "#security/*": "./src/security/*",
+    "#engine/*": "./src/engine/*",
+    "#core/*": "./src/core/*",
+    "#server/*": "./src/server/*"
+  },
+  "scripts": {
+    "build": "bun build src/server/daemon-entry.ts src/server/cluster-entry.ts --target=bun --outdir=dist --external=patchright-core --external=sharp",
+    "typecheck": "bun --no-install run tsrs --noEmit",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test --exclude '**/*.integration.test.ts'",
+    "test:integration": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/chromium.integration.test.ts",
+    "lint": "oxlint-run . && check-architecture",
+    "daemon": "bun run src/server/daemon-entry.ts",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended"
+  },
+  "dependencies": {
+    "@shepherdjerred/unix-socket-daemon": "workspace:*",
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
+    "hono": "catalog:",
+    "patchright-core": "1.64.3",
+    "sharp": "0.35.5",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@types/bun": "1.4.5",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

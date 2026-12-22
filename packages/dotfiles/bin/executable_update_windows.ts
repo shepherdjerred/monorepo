@@ -242,11 +242,22 @@ async function runParallelMaintenance(
     const toolkitDir = winPath.join(monorepoRoot, "packages", "toolkit");
     if (await deps.fileExists(winPath.join(toolkitDir, "package.json"))) {
       tasks.push(
-        runOrLog(deps, options, {
-          executable: "bun",
-          args: ["run", "install:local"],
-          cwd: toolkitDir,
-        }),
+        (async () => {
+          await runOrLog(deps, options, {
+            executable: "bun",
+            args: ["run", "install:local"],
+            cwd: toolkitDir,
+          });
+          await runOrLog(deps, options, {
+            executable: winPath.join(
+              deps.homeDir(),
+              ".local",
+              "bin",
+              "toolkit.exe",
+            ),
+            args: ["browser", "upgrade"],
+          });
+        })(),
       );
     }
   }

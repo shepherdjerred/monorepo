@@ -1,0 +1,108 @@
+import path from "node:path";
+import { IdpiBlockModeSchema, type ScopeName } from "#contract/schemas.ts";
+import { BrowserManager } from "#core/manager.ts";
+import { EXTENSIONS_MANIFEST_REL } from "#protocol/paths.ts";
+import { createBearerScopeResolver, createBrowserApp } from "./app.ts";
+
+const SCOPE_ENV_VARS: readonly (readonly [string, ScopeName])[] = [
+  ["BROWSER_TOKEN_STREAMBOT", "streambot"],
+  ["BROWSER_TOKEN_TEMPORAL", "temporal"],
+  ["BROWSER_TOKEN_MEDIA", "media"],
+  ["BROWSER_TOKEN_BAZARR", "bazarr"],
+  ["BROWSER_TOKEN_HUB", "hub"],
+  ["BROWSER_TOKEN_DEVICE", "device"],
+  ["BROWSER_TOKEN_LOCAL", "local"],
+];
+
+export function loadClusterTokens(
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): Map<string, ScopeName> {
+  const map = new Map<string, ScopeName>();
+  for (const [envName, scope] of SCOPE_ENV_VARS) {
+    const value = env[envName]?.trim();
+    if (value !== undefined && value.length > 0) {
+      map.set(value, scope);
+    }
+  }
+  return map;
+}
+
+export async function startClusterServer(): Promise<void> {
+  const port = Number(Bun.env["PORT"] ?? "7490");
+  const bind = Bun.env["BROWSER_BIND"] ?? "0.0.0.0";
+  const dataDir = Bun.env["BROWSER_DATA_DIR"] ?? "/data";
+  const extensionsDir =
+    Bun.env["BROWSER_EXTENSIONS_DIR"] ?? "/opt/browser-extensions";
+  const browsersDir = Bun.env["BROWSER_BINARIES_DIR"] ?? "/ms-playwright";
+  const manifestPath =
+    Bun.env["BROWSER_EXTENSIONS_MANIFEST"] ??
+    path.resolve(
+      import.meta.dirname,
+      "..",
+      "..",
+      "..",
+      "..",
+      EXTENSIONS_MANIFEST_REL,
+    );
+
+  const tokens = loadClusterTokens();
+  if (tokens.size === 0) {
+    throw new Error(
+      "No BROWSER_TOKEN_* credentials configured; refusing to start unauthenticated cluster browser",
+    );
+  }
+
+  const parsedMode = IdpiBlockModeSchema.safeParse(
+    Bun.env["BROWSER_IDPI_MODE"],
+  );
+  const idpiMode = parsedMode.success ? parsedMode.data : "untrusted-external";
+  const useXvfbForStealth = Bun.env["BROWSER_XVFB_ENABLED"] !== "0";
+
+  const manager = new BrowserManager({
+    host: Bun.env["BROWSER_HOST_NAME"] ?? "cluster-browser",
+    hostKind: "cluster",
+    profilesDir: path.join(dataDir, "profiles"),
+    extensionsDir,
+    browsersDir,
+    recordingsDir: path.join(dataDir, "recordings"),
+    extensionsManifestPath: manifestPath,
+    idpiMode,
+    useXvfbForStealth,
+    maxEphemeralContexts: Number(Bun.env["BROWSER_MAX_CONTEXTS"] ?? "16"),
+    maxPersistentBrowsers: Number(Bun.env["BROWSER_MAX_PERSISTENT"] ?? "4"),
+  });
+  await manager.init();
+
+  const app = createBrowserApp({
+    manager,
+    resolveScope: createBearerScopeResolver(tokens),
+  });
+
+  const reaper = setInterval(() => {
+    void manager.reapExpired();
+  }, 60_000);
+
+  const server = Bun.serve({
+    hostname: bind,
+    port,
+    fetch: (request) => app.fetch(request),
+  });
+
+  const shutdown = async (): Promise<void> => {
+    clearInterval(reaper);
+    await server.stop(true);
+    await manager.shutdown();
+    process.exit(0);
+  };
+
+  process.on("SIGTERM", () => {
+    void shutdown();
+  });
+  process.on("SIGINT", () => {
+    void shutdown();
+  });
+}
+
+if (import.meta.main) {
+  await startClusterServer();
+}

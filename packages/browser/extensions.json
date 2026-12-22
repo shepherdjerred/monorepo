@@ -1,0 +1,20 @@
+{
+  "extensions": [
+    {
+      "id": "ublock-origin-lite",
+      "version": "2026.1204.2038",
+      "url": "https://github.com/uBlockOrigin/uBOL-home/releases/download/2026.1204.2038/uBOLite_2026.1204.2038.chromium.zip",
+      "sha256": "d50802f5ebbcd4b3a7d346f1e062e000db2bcf0557d9a314594383419d6038d4",
+      "manifestSubdir": ".",
+      "patch": "ubol-cookie-notices-complete"
+    },
+    {
+      "id": "anticaptcha",
+      "version": "0.83",
+      "url": "https://antcpt.com/downloads/anticaptcha/chrome/anticaptcha-plugin_v0.83.zip",
+      "sha256": "4b8f433df512a1a112c444293dbb9c06cfab646bc2cd7e6cf101f6e33ccf12ff",
+      "manifestSubdir": ".",
+      "patch": "anticaptcha-api-key"
+    }
+  ]
+}
