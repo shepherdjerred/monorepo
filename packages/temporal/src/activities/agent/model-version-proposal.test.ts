@@ -1,5 +1,7 @@
+import { stat } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import {
+  SCANNER_CLI_PATH,
   actionableVersionFindings,
   modelVersionProposalBranch,
   modelVersionReviewEvidence,
@@ -25,6 +27,11 @@ const REPORT = {
 };
 
 describe("model version proposal", () => {
+  it("resolves the in-repo model version scanner CLI path", async () => {
+    const file = await stat(SCANNER_CLI_PATH);
+    expect(file.isFile()).toBe(true);
+  });
+
   it("bounds review evidence by count, field size, and encoded bytes", () => {
     const findings = Array.from({ length: 500 }, () => ({
       ...FINDING,

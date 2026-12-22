@@ -108,6 +108,25 @@ a remediated finding closes on the next refresh. A field no upstream covers gets
 no drift occurrence at all; `LlmCatalogEvidenceMissing` fires for it instead, so
 the gap is stated rather than left as silence.
 
+## Model version scanner
+
+`scripts/model-version-scanner/cli.ts` audits `src/catalog.json` for newer
+stable provider releases and scans tracked UTF-8 files across the repository
+(excluding `sandbox/archive/`) for stale, deprecated, or uncataloged model IDs.
+The weekly `llm-catalog-refresh-weekly` Temporal schedule runs it against a
+clean checkout of `main` and opens a draft PR with verified edits and findings
+needing review.
+
+```bash
+bun run scan -- --repo ../..
+bun run scan -- --repo ../.. --format json
+```
+
+Use a tracked `.model-version-scanner.json` at the repository root for
+intentional pins (`{ "pins": [{ "path", "id", "reason", "expiresAt" }] }`),
+where `expiresAt` is the UTC `YYYY-MM-DD` date when the pin stops suppressing
+review findings.
+
 ## Development
 
 ```bash

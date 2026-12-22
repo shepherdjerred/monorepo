@@ -1,13 +1,13 @@
 # Repository agent guidance
 
-This is Jerred's personal production homelab monorepo. Treat it as a live
-system, not a sample repository.
+This is Jerred's personal production homelab monorepo; treat it as a live system.
 
 Every first-party hosted site, API, bot, worker, and supporting service runs
-through the repo-owned homelab infrastructure and GitOps release path. Native
-applications, browser extensions, libraries, and published packages are not
-hosted workloads. External APIs and control planes are dependencies, never
-deployment targets.
+through the repo-owned homelab infrastructure and GitOps release path. Put new
+monorepo tooling, automation, and maintained forks in this repository rather
+than creating standalone GitHub repositories. Native applications, browser
+extensions, libraries, and published packages are not hosted workloads. External
+APIs and control planes are dependencies, never deployment targets.
 
 ## Where guidance belongs
 
