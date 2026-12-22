@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Prisma, type Torrent } from "#generated/prisma/client.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import {
   CleanupEvaluationSchema,
   type CleanupEvaluation,

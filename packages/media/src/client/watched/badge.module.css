@@ -1,0 +1,59 @@
+@layer components {
+  .cardPill {
+    position: absolute;
+    inset-block-end: var(--space-2);
+    inset-inline-end: var(--space-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px 3px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-raised);
+    color: var(--ok);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .icon {
+    width: 12px;
+    height: 12px;
+    flex: none;
+  }
+  /* On narrow phone posters the state pill occupies the foot of the art,
+     so move the watched pill to the top-end corner where it stays clear. */
+  @container (max-width: 126px) {
+    .cardPill {
+      inset-block: var(--space-2) auto;
+      inset-inline: auto var(--space-2);
+    }
+  }
+
+  .detailLine {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--border));
+    border-radius: var(--radius-control);
+    background: var(--ok-soft);
+    color: var(--ok);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .detailIcon {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+
+  @media (forced-colors: active) {
+    .cardPill,
+    .detailLine {
+      border: 1px solid CanvasText;
+    }
+  }
+}

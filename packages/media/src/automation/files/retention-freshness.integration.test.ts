@@ -11,7 +11,7 @@ import { z } from "zod";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { RequestInterestCommands } from "#infrastructure/request-interest/commands.ts";
 import { RemovalPlanSchema } from "./types.ts";
-import { elapsedQuarantineClient } from "./plex-binding/elapsed-quarantine.test-support.ts";
+import { elapsedQuarantineClient } from "#testing/plex-binding-fixture.ts";
 import {
   captureWatchReset,
   assertWatchResetAndNewWarning,

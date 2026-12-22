@@ -1,11 +1,8 @@
 import { z } from "zod";
 import { CommandResultSchema, MediaDetailSchema } from "#shared/api.ts";
 import { UserSchema } from "#shared/contract.ts";
-import { MovieEditionContextV3Schema } from "#shared/movie-editions/view.ts";
-import {
-  MovieRequestResultV3Schema,
-  MovieRequestV3Schema,
-} from "#shared/movie-editions/commands.ts";
+import { DefaultTargetViewSchema } from "#shared/editions/target-view.ts";
+import { DefaultCommandResultV2Schema } from "#shared/editions/commands.ts";
 import { SystemHttpBrowser } from "#testing/system/browser.ts";
 import { PlexProfilesSchema } from "#shared/plex-admin.ts";
 import { SYSTEM_MOVIE } from "#testing/system/external.ts";
@@ -79,49 +76,31 @@ export async function requestSystemMovie(
   const { mediaId } = z
     .object({ mediaId: z.uuid() })
     .parse(await json(adopted, 201));
-  const choices = await browser.request(
-    `/api/v3/media/${mediaId}/movie-edition-context`,
+  const targetResponse = await browser.request(
+    `/api/v1/media/${mediaId}/targets/default`,
   );
-  const context = MovieEditionContextV3Schema.parse(await json(choices, 200));
-  const selected = context.options.find(
-    (option) => option.edition === "default",
-  );
-  if (selected === undefined)
-    throw new Error("Explicit unmarked choice missing");
-  const input = MovieRequestV3Schema.parse({
-    schemaVersion: 3,
-    mediaId,
-    subjectUserId: account.user.id,
-    expected: {
-      mediaVersion: context.mediaVersion,
-      targetVersion: selected.targetVersion,
-      definition: selected.storedDefinition,
-      request:
-        selected.request === null
-          ? null
-          : {
-              id: selected.request.id,
-              version: selected.request.version,
-              choiceRevision: selected.request.choiceRevision,
-            },
+  const target = DefaultTargetViewSchema.parse(await json(targetResponse, 200));
+  const input = {
+    schemaVersion: 2 as const,
+    scope: target.scope,
+    expected: target.expected,
+    command: {
+      action: "request" as const,
+      subtitleLanguages: ["en"],
+      keepingPolicy: "temporary" as const,
+      includeFutureEpisodes: false,
+      includeSpecials: false,
     },
-    selection: {
-      edition: "default",
-      definitionVersion: selected.definitionVersion,
-      definitionDigest: selected.definitionDigest,
-      registryVersion: context.registryVersion,
-    },
-    options: { subtitleLanguages: ["en"], keepingPolicy: "temporary" },
-  });
+  };
   const key = crypto.randomUUID();
-  const route = `/api/v3/media/${mediaId}/movie-requests`;
+  const route = `/api/v1/media/${mediaId}/commands`;
   const response = await browser.request(route, { key, body: input });
-  const request = MovieRequestResultV3Schema.parse(await json(response, 200));
+  const request = DefaultCommandResultV2Schema.parse(await json(response, 202));
   const replay = await browser.request(route, { key, body: input });
-  const replayed = MovieRequestResultV3Schema.parse(await json(replay, 200));
+  const replayed = DefaultCommandResultV2Schema.parse(await json(replay, 202));
   if (JSON.stringify(replayed) !== JSON.stringify(request))
     throw new Error("HTTP command replay changed its durable response");
-  const operationId = z.uuid().parse(request.operationId);
+  const operationId = z.uuid().parse(request.result.operationId);
   return {
     browser,
     mediaId,
@@ -135,17 +114,13 @@ export async function requestSystemMovie(
       PlexProfilesSchema.parse(await json(profilesResponse, 200));
       const detailResponse = await browser.request(`/api/v1/media/${mediaId}`);
       const detail = MediaDetailSchema.parse(await json(detailResponse, 200));
-      const own = detail.visibility.movieRequests.find(
-        (row) => row.requestId === request.requestId,
-      );
       if (
         detail.availability !== "available" ||
         !detail.visibility.playback.playable ||
-        detail.visibility.playback.currentAssetId !== assetId ||
-        own?.fulfillment.status !== "fulfilled"
+        detail.visibility.playback.currentAssetId !== assetId
       )
         throw new Error(
-          "The requester cannot see the completed playable edition through HTTP",
+          "The requester cannot see the completed playable movie through HTTP",
         );
       const current = detail.assets.find(
         (row) => row.current && row.asset.id === assetId,

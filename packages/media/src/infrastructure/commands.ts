@@ -26,8 +26,6 @@ import { confirmRemoval } from "./removal-confirmation.ts";
 import { targetWhere } from "./editions/targets.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { prepareActionAuthority } from "./acquisition-identity/action.ts";
-
-import type { MovieChoiceAccess } from "./movie-editions/access.ts";
 import { QualityProfileCommands } from "./quality-profiles/commands.ts";
 
 export class PrismaMediaCommands extends QualityProfileCommands {
@@ -38,15 +36,11 @@ export class PrismaMediaCommands extends QualityProfileCommands {
     beforeNewCommand?: () => Promise<void>,
   ) {
     const input = DefaultCommandV2Schema.parse(raw);
-    let movieChoiceAccess: MovieChoiceAccess | undefined;
     const prepare =
       input.command.action === "select_release"
         ? async () => {
             await beforeNewCommand?.();
             assertOwnerAction(actor, "select_release");
-            movieChoiceAccess = await this.movieChoiceAccessForMedia(
-              input.scope.mediaId,
-            );
           }
         : beforeNewCommand;
     return this.commandWithProtocol(
@@ -87,7 +81,6 @@ export class PrismaMediaCommands extends QualityProfileCommands {
                     expectedVersion: expected.mediaVersion,
                   }),
                   expected,
-                  movieChoiceAccess,
                 });
         return DefaultCommandResultV2Schema.parse({
           schemaVersion: 2,
@@ -105,7 +98,6 @@ export class PrismaMediaCommands extends QualityProfileCommands {
     mediaId: string,
     input: MediaAction,
   ) {
-    let movieChoiceAccess: MovieChoiceAccess | undefined;
     return this.commandWithProtocol(
       actor,
       key,
@@ -114,14 +106,13 @@ export class PrismaMediaCommands extends QualityProfileCommands {
         decode: (value) => CommandResultSchema.parse(value),
         beforeNewCommand:
           input.action === "select_release"
-            ? async () => {
+            ? () => {
                 assertOwnerAction(actor, input.action);
-                movieChoiceAccess =
-                  await this.movieChoiceAccessForMedia(mediaId);
+                return Promise.resolve();
               }
             : undefined,
       },
-      (db) => this.actionWork(db, actor, { mediaId, input, movieChoiceAccess }),
+      (db) => this.actionWork(db, actor, { mediaId, input }),
     );
   }
 
@@ -132,7 +123,6 @@ export class PrismaMediaCommands extends QualityProfileCommands {
       mediaId: string;
       input: MediaAction;
       expected?: ExpectedTarget;
-      movieChoiceAccess?: MovieChoiceAccess | undefined;
     },
   ) {
     const { mediaId, input, expected } = options;
@@ -147,7 +137,6 @@ export class PrismaMediaCommands extends QualityProfileCommands {
         input,
         settings: this.settings,
         expected,
-        movieChoiceAccess: options.movieChoiceAccess,
       });
     assertOwnerAction(currentActor, input.action);
     await validateAction(db, currentActor, {

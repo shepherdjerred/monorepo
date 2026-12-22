@@ -8,7 +8,7 @@ import {
 import { z } from "zod";
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
-import { assertDefaultPhysicalAsset } from "#infrastructure/handoff/default-edition.ts";
+import { assertDefaultPhysicalAsset } from "#infrastructure/runtime/default-edition.ts";
 import {
   FileGuardError,
   FilePlanSchema,
@@ -17,7 +17,6 @@ import {
   type Transaction,
 } from "./types.ts";
 import { assertRuntime, lockMedia } from "./guards.ts";
-import { assertNoSubtitleReplacement } from "#infrastructure/subtitle-replacement/locks.ts";
 import { fileOperations } from "./file-operations.ts";
 import { quarantineInitialPublication } from "./rollback-initial.ts";
 import { preparePublicationProof } from "./content-proof.ts";
@@ -93,10 +92,6 @@ export async function rollbackPromotion(
             .object({ recoveryEpoch: z.number().int() })
             .parse(current).recoveryEpoch;
           await assertRuntime(tx, epoch);
-          await assertNoSubtitleReplacement(tx, [
-            entry.assetId,
-            previousAssetId,
-          ]);
           const intents = await tx.mediaIntent.findMany({
             where: { mediaId: { in: entry.mediaIds }, edition: "default" },
           });

@@ -46,7 +46,11 @@ function catalog(
     database,
     new TmdbClient({ kind: "bearer", token: "fixture-token" }, transport),
     {},
-    { library, ...(options.now === undefined ? {} : { now: options.now }) },
+    {
+      library,
+      watched: () => Promise.resolve(new Map()),
+      ...(options.now === undefined ? {} : { now: options.now }),
+    },
   );
   return { app, library };
 }
@@ -82,6 +86,7 @@ const movieItem = {
   posterPath: "/movie-poster.jpg",
   backdropPath: "/movie-backdrop.jpg",
   originalLanguage: "en",
+  viewerWatch: null,
 };
 const seriesItem = {
   externalId: 12,
@@ -92,6 +97,7 @@ const seriesItem = {
   posterPath: null,
   backdropPath: null,
   originalLanguage: "ja",
+  viewerWatch: null,
 };
 
 test("search results carry the TMDB backdrop beside the poster, including its absence, and nothing the household lacks", async () => {
@@ -240,7 +246,11 @@ test("an old tab's catalog contract still reads a response that carries the new 
       }),
     ),
   });
-  const { backdropPath: _backdropPath, ...earlierItem } = movieItem;
+  const {
+    backdropPath: _backdropPath,
+    viewerWatch: _viewerWatch,
+    ...earlierItem
+  } = movieItem;
   const { app } = catalog(
     () =>
       Promise.resolve(

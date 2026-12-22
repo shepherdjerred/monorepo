@@ -1,7 +1,6 @@
 import { MediaError } from "#application/errors.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { assessDefaultFeedCandidate } from "#automation/acquisition-candidates.ts";
-import { NativeArchiveScopeProtection } from "#infrastructure/native-archive/errors.ts";
 import type { MatchFeedSourceV1 } from "#shared/feeds/contract.ts";
 import { CapturedSeriesPackV1Schema } from "#shared/acquisition/series-pack-v1.ts";
 import type { ProviderCandidate } from "#integrations/providers.ts";
@@ -29,7 +28,6 @@ export async function matchSeriesPackFeedTargetV1(
       context,
       target.mediaId,
       source,
-      invocation.budget,
     );
     if (selected === null)
       return { status: "rejected" as const, protection: null };
@@ -48,17 +46,14 @@ export async function matchSeriesPackFeedTargetV1(
       ? { status: "paused" as const }
       : { status: "committed" as const, progress };
   } catch (error) {
-    if (
-      !(error instanceof NativeArchiveScopeProtection) &&
-      !(
-        error instanceof MediaError &&
-        [
-          "series_pack_interpretation_changed",
-          "library_management_unconfirmed",
-          "plex_library_access_required",
-        ].includes(error.code)
-      )
-    )
+    if (!(
+      error instanceof MediaError &&
+      [
+        "series_pack_interpretation_changed",
+        "library_management_unconfirmed",
+        "plex_library_access_required",
+      ].includes(error.code)
+    ))
       throw error;
     return {
       status: "rejected" as const,

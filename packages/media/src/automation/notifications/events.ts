@@ -2,6 +2,15 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import { z } from "zod";
 import { defaultIntent, assertDefaultEdition } from "#shared/editions/scope.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
+import {
+  effectivePreference,
+  isKindEnabledForPreference,
+} from "./dispatch/preferences.ts";
+import {
+  enqueueChunkDeliveries,
+  queueDeliveryWithDelay,
+} from "./dispatch/in-app.ts";
+import { queueSeasonBatchedSubtitles } from "./dispatch/subtitle-batch.ts";
 
 export type LifecycleKind =
   | "media_available"
@@ -28,6 +37,7 @@ type LifecycleInput = {
   items: NotificationItem[];
   ownerOnly?: boolean;
   operationId?: string;
+  now?: Date;
 };
 type Recipient = Prisma.MediaUserGetPayload<{
   include: { notificationPreference: true };
@@ -77,43 +87,58 @@ export async function queueLifecycleNotifications(
   for (const user of users) await queueForUser(tx, input, user);
 }
 
+async function resolveUserItems(
+  tx: Prisma.TransactionClient,
+  input: LifecycleInput,
+  userId: string,
+): Promise<NotificationItem[]> {
+  if (input.ownerOnly === true) return input.items;
+  const requests = await tx.mediaRequest.findMany({
+    where: {
+      userId,
+      mediaId: { in: input.items.map((item) => item.mediaId) },
+      ...effectiveRequestWhere,
+      edition: "default",
+    },
+  });
+  return input.items.filter((item) =>
+    requests.some(
+      (claim) =>
+        claim.mediaId === item.mediaId &&
+        (input.kind === "subtitles_ready" ||
+          item.language === undefined ||
+          claim.subtitleLanguages.includes(item.language)),
+    ),
+  );
+}
+
 async function queueForUser(
   tx: Prisma.TransactionClient,
   input: LifecycleInput,
   user: Recipient,
 ): Promise<void> {
-  const preference = user.notificationPreference;
-  if (preference === null || !recipientEnabled(input.kind, preference)) return;
-  const requests =
-    input.ownerOnly === true
-      ? []
-      : await tx.mediaRequest.findMany({
-          where: {
-            userId: user.id,
-            mediaId: { in: input.items.map((item) => item.mediaId) },
-            ...effectiveRequestWhere,
-            edition: "default",
-          },
-        });
-  const items =
-    input.ownerOnly === true
-      ? input.items
-      : input.items.filter((item) =>
-          requests.some(
-            (claim) =>
-              claim.mediaId === item.mediaId &&
-              (input.kind === "subtitles_ready" ||
-                item.language === undefined ||
-                claim.subtitleLanguages.includes(item.language)),
-          ),
-        );
+  const preference = effectivePreference(user.notificationPreference);
+  if (!isKindEnabledForPreference(input.kind, preference)) return;
+  const items = await resolveUserItems(tx, input, user.id);
   if (items.length === 0 && input.ownerOnly !== true) return;
-  const ordered = [...items].sort((left, right) =>
+  const sorted = [...items].sort((left, right) =>
     left.mediaId.localeCompare(right.mediaId),
   );
+  const remaining =
+    input.kind === "subtitles_ready" && input.ownerOnly !== true
+      ? await queueSeasonBatchedSubtitles(tx, {
+          key: input.key,
+          epoch: input.epoch,
+          userId: user.id,
+          preference,
+          items: sorted,
+          ...(input.now === undefined ? {} : { now: input.now }),
+        })
+      : sorted;
+  if (remaining.length === 0 && input.ownerOnly !== true) return;
   const chunks = Array.from(
-    { length: Math.max(1, Math.ceil(ordered.length / 1000)) },
-    (_, index) => ordered.slice(index * 1000, (index + 1) * 1000),
+    { length: Math.max(1, Math.ceil(remaining.length / 1000)) },
+    (_, index) => remaining.slice(index * 1000, (index + 1) * 1000),
   );
   for (const [index, chunk] of chunks.entries()) {
     const key = `${input.key}:recipient:${user.id}:batch:${String(index)}`;
@@ -134,69 +159,25 @@ async function queueForUser(
       },
       update: {},
     });
-    for (const channel of [
-      preference.emailEnabled ? "email" : null,
-      preference.discordEnabled ? "discord" : null,
-    ].filter((value) => value !== null)) {
-      const delivery = await tx.notificationDelivery.upsert({
-        where: {
-          eventId_userId_channel: {
-            eventId: event.id,
-            userId: user.id,
-            channel,
-          },
-        },
-        create: {
-          eventId: event.id,
-          userId: user.id,
-          channel,
-          state: "pending",
-          recoveryEpoch: input.epoch,
-        },
-        update: {},
-      });
-      await queueDelivery(
-        tx,
-        delivery.id,
-        user.id,
-        `notification:${delivery.id}`,
-      );
-    }
+    await enqueueChunkDeliveries(tx, {
+      eventId: event.id,
+      kind: input.kind,
+      mediaIds: chunk.map((item) => item.mediaId),
+      userId: user.id,
+      epoch: input.epoch,
+      preference,
+      ...(input.now === undefined ? {} : { now: input.now }),
+    });
   }
 }
 
-function recipientEnabled(
-  kind: LifecycleInput["kind"],
-  preference: NonNullable<Recipient["notificationPreference"]>,
-): boolean {
-  return (
-    (kind !== "media_upgraded" || preference.upgrades) &&
-    (!["files_quarantined", "files_purged"].includes(kind) ||
-      preference.removalCompleted)
-  );
-}
-
-export async function queueDelivery(
+export function queueDelivery(
   tx: Prisma.TransactionClient,
   notificationId: string,
   userId: string,
   key: string,
 ): Promise<void> {
-  const operationId = crypto.randomUUID();
-  const payload = { operationId, kind: "deliver_notification", notificationId };
-  await tx.operation.upsert({
-    where: { idempotencyKey: key },
-    update: {},
-    create: {
-      id: operationId,
-      idempotencyKey: key,
-      userId,
-      kind: "deliver_notification",
-      targetId: notificationId,
-      payload,
-      outbox: { create: { kind: "deliver_notification", payload } },
-    },
-  });
+  return queueDeliveryWithDelay(tx, { notificationId, userId, key });
 }
 
 export async function queuePublicationNotifications(

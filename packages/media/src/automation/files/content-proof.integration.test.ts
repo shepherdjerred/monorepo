@@ -3,7 +3,7 @@ import { access, readFile, rm } from "node:fs/promises";
 import nodePath from "node:path";
 import { automationTestHarness } from "#testing/automation.ts";
 import { boundRetentionFixture } from "#automation/retention/lifecycle.test-fixture.ts";
-import { elapsedQuarantineClient } from "./plex-binding/elapsed-quarantine.test-support.ts";
+import { elapsedQuarantineClient } from "#testing/plex-binding-fixture.ts";
 import { PrismaMediaCommands } from "#infrastructure/commands.ts";
 import { RequestInterestCommands } from "#infrastructure/request-interest/commands.ts";
 import { fileFixture } from "./test-support.ts";

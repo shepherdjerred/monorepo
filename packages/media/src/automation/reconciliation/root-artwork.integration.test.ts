@@ -87,7 +87,6 @@ async function footprint() {
     operations: await db.operation.count(),
     outbox: await db.outboxCommand.count(),
     releaseDates: await db.mediaReleaseDate.count(),
-    editions: await db.mediaEditionDefinition.count(),
     events: await db.applicationEvent.count(),
   };
 }

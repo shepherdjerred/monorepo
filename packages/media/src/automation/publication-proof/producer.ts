@@ -12,8 +12,8 @@ import {
   commitPublicationOutcome,
 } from "#infrastructure/publication-proof/store.ts";
 import { snapshotPublicationAsset } from "#infrastructure/publication-proof/snapshots.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
 import { FileOperations } from "#filesystem/operations.ts";
 import { importDescriptor } from "#automation/files/paths/import-descriptor.ts";
 import { capturePublicationIntent } from "./intent.ts";
@@ -111,9 +111,6 @@ export async function producePublication(
   input: PublicationProducer,
 ): Promise<void> {
   const snapshots = new WeakMap<Transaction, LockedPublicationSnapshots>();
-  const budget = input.context.libraryManagement?.budget;
-  if (budget === undefined && input.phase !== undefined)
-    throw new Error("Split publication requires its original allowance");
   const reader = (tx: Transaction) => {
     if (input.phase === undefined) return;
     const current = snapshots.get(tx);
@@ -127,28 +124,17 @@ export async function producePublication(
       ? {}
       : {
           lockRows: async (tx: Transaction) => {
-            if (budget === undefined)
-              throw new Error("Publication allowance missing");
             snapshots.set(
               tx,
-              await lockPublicationSnapshots(
-                tx,
-                {
-                  attemptId: input.attempt.id,
-                  mediaIds: input.attempt.mediaIds,
-                  entries: input.plan.map((entry) => ({ entry })),
-                },
-                budget,
-              ),
+              await lockPublicationSnapshots(tx, {
+                attemptId: input.attempt.id,
+                mediaIds: input.attempt.mediaIds,
+                entries: input.plan.map((entry) => ({ entry })),
+              }),
             );
           },
         }),
-    load: (tx, attemptId) =>
-      loadPublicationIntent(
-        tx,
-        attemptId,
-        input.context.libraryManagement?.budget,
-      ),
+    load: (tx, attemptId) => loadPublicationIntent(tx, attemptId),
     capture: async (tx, attempt, transitionId) => {
       const captured = await capturePublicationIntent(
         tx,
@@ -162,24 +148,15 @@ export async function producePublication(
         reader(tx),
       );
       assertPublicationActive(input.context);
-      const result = await createPublicationIntent(
-        tx,
-        captured,
-        input.context.libraryManagement?.budget,
-        reader(tx),
-      );
+      const result = await createPublicationIntent(tx, captured, reader(tx));
       assertPublicationActive(input.context);
       return result;
     },
     snapshot: (tx, assetId) => {
       const current = reader(tx);
       return current === undefined
-        ? snapshotPublicationAsset(
-            tx,
-            assetId,
-            input.context.libraryManagement?.budget,
-          )
-        : readLockedPublicationSnapshot(tx, assetId, budget, current);
+        ? snapshotPublicationAsset(tx, assetId)
+        : readLockedPublicationSnapshot(tx, assetId, current);
     },
     complete: async (tx, parent, outcome) => {
       await commitPublicationOutcome(
@@ -188,7 +165,6 @@ export async function producePublication(
           intent: parent,
           outcome: { schemaVersion: 1, ...outcome },
         },
-        input.context.libraryManagement?.budget,
         reader(tx),
       );
     },
@@ -262,9 +238,6 @@ export async function producePublicationWithProtocol<
                   input: input.upgradeAttempt,
                   context,
                   phase: "prepare",
-                  budget:
-                    context.libraryManagement?.budget ??
-                    context.movieManagement?.budget,
                 });
                 const result = await protocol.capture(
                   tx,
@@ -307,9 +280,6 @@ export async function producePublicationWithProtocol<
           input: input.upgradeAttempt,
           context,
           phase: "publish",
-          budget:
-            context.libraryManagement?.budget ??
-            context.movieManagement?.budget,
         });
         await recording.assertCurrent();
         for (const entry of plan) {

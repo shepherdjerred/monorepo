@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { QuiescenceEvidenceSchema } from "#shared/legacy-observer.ts";
 import { MediaReferenceSchema } from "#shared/household/media-reference.ts";
+import { HistoryCatalogRefSchema } from "#shared/watch-history/contract.ts";
 
 export const PlaybackDecisionSchema = z.enum([
   "direct_play",
@@ -36,6 +36,9 @@ export const PlaybackSessionViewSchema = z.object({
   // The movie or episode that was played. Null when the play matches no title
   // Media holds in Plex today, or the reader may not open that title.
   media: MediaReferenceSchema.nullable(),
+  posterPath: z.string().nullable().optional(),
+  href: z.string().nullable().optional(),
+  catalog: HistoryCatalogRefSchema.nullable().optional(),
 });
 export const PlaybackHistorySchema = z.object({
   items: z.array(PlaybackSessionViewSchema),
@@ -54,6 +57,9 @@ const PlaybackTimelineItemSchema = z.discriminatedUnion("kind", [
     episodeNumber: z.int().nullable(),
     viewedAt: z.iso.datetime(),
     userName: z.string().nullable(),
+    posterPath: z.string().nullable().optional(),
+    href: z.string().nullable().optional(),
+    catalog: HistoryCatalogRefSchema.nullable().optional(),
   }),
 ]);
 export const PlaybackTimelineSchema = z.object({
@@ -89,6 +95,9 @@ export const PlaybackStatisticsSchema = z.object({
   ),
   minimumPlayMs: z.literal(120_000),
   completionPercent: z.literal(85),
+  totalPlays: z.number().int().nonnegative().optional(),
+  uniqueTitles: z.number().int().nonnegative().optional(),
+  earliestWatchedAt: z.iso.datetime().nullable().optional(),
 });
 export const PlaybackQuerySchema = z
   .object({
@@ -196,12 +205,11 @@ export type PlaybackHandoffEvidence = {
   expiresAt: Date;
   inventoryDigest: string;
 };
-export const PlaybackLegacyWriterObservationSchema =
-  QuiescenceEvidenceSchema.pick({
-    capturedAt: true,
-    expiresAt: true,
-    inventoryDigest: true,
-  });
+export const PlaybackLegacyWriterObservationSchema = z.strictObject({
+  capturedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  inventoryDigest: z.string().min(1),
+});
 export const PlaybackHandoffStatusSchema = z.object({
   version: z.number().int().nonnegative(),
   sourceInstanceId: z.string().nullable(),

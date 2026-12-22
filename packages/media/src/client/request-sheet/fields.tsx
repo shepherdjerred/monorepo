@@ -45,7 +45,7 @@ export function ForWhom({
       </Choice>
       {profiles.error !== null && (
         <Problem>
-          The household’s profiles did not load, so this request can only be for
+          The library’s profiles did not load, so this request can only be for
           you. {profiles.error.message}
         </Problem>
       )}

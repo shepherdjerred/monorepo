@@ -6,9 +6,8 @@ import {
   identityHash,
 } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { CandidateSourceEvidenceSchema } from "#shared/acquisition/identity.ts";
-import { canonicalJson } from "#migration/profile-import.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 import type { LibraryManagementInvocation } from "#infrastructure/acquisition-identity/library-policy.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
 import {
   SeriesPackInterpretationEnvelopeV1Schema,
   SeriesPackInterpretationV1Schema,
@@ -24,21 +23,18 @@ import {
 export async function appendSeriesPackInterpretationV1(
   tx: Prisma.TransactionClient,
   input: { value: SeriesPackInterpretationV1; primaryMediaId: string },
-  invocation: LibraryManagementInvocation,
+  _invocation: LibraryManagementInvocation,
 ) {
-  invocation.freshness.assertActive();
   const proposed = SeriesPackInterpretationV1Schema.parse(input.value);
   await lockAcquisitionMedia(tx, proposed.attributes.mediaIds);
   await tx.$queryRaw`SELECT id FROM "ReleaseCandidate" WHERE id=${proposed.releaseId} FOR UPDATE`;
   const source = await tx.releaseCandidate.findUniqueOrThrow({
     where: { id: proposed.releaseId },
   });
-  invocation.budget.consume(1);
-  const current = await seriesPackCatalogV1(
-    tx,
-    { primaryMediaId: input.primaryMediaId, range: proposed.range },
-    invocation.budget,
-  );
+  const current = await seriesPackCatalogV1(tx, {
+    primaryMediaId: input.primaryMediaId,
+    range: proposed.range,
+  });
   if (
     candidateDigest(source) !== proposed.sourceHash ||
     current.canonicalHash !== proposed.canonicalHash ||
@@ -51,7 +47,6 @@ export async function appendSeriesPackInterpretationV1(
   const prior = await tx.operation.findUnique({
     where: { idempotencyKey: key },
   });
-  invocation.budget.consume(prior === null ? 0 : 1);
   if (prior !== null) return readSeriesPackInterpretationV1(prior);
   const value = SeriesPackInterpretationV1Schema.parse({
     ...proposed,
@@ -72,7 +67,6 @@ export async function appendSeriesPackInterpretationV1(
     )
   )
     throw seriesPackChanged("Pack immutable evidence exceeds its byte bound");
-  await bindPlexTransactionDeadline(tx, invocation.freshness);
   await tx.operation.createMany({
     data: [
       {
@@ -90,8 +84,6 @@ export async function appendSeriesPackInterpretationV1(
   const stored = await tx.operation.findUniqueOrThrow({
     where: { idempotencyKey: key },
   });
-  invocation.budget.consume(1);
-  invocation.freshness.assertActive();
   return readSeriesPackInterpretationV1(stored);
 }
 

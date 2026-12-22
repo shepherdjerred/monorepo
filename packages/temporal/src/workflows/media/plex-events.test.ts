@@ -127,7 +127,7 @@ test("unchanged polling Workflow supplies a finite attempt budget without an ove
         calls++;
         expect(Context.current().info.startToCloseTimeoutMs).toBe(300_000);
         const execution = watchExecution();
-        execution.assertActive();
+        expect(execution.signal.aborted).toBe(false);
         return Promise.resolve({ processed: 1, nextCursor: null });
       },
     },

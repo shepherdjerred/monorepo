@@ -132,11 +132,7 @@ export async function claimSubtitleDownload(
       .parse(operation.result ?? {});
     if (existing.subtitleDownload !== undefined)
       throw new IntegrationError(providerId, "outcome-unknown");
-    if (
-      operation.targetId !== null &&
-      (operation.kind === "acquire_subtitles" ||
-        operation.kind === "acquire_movie_subtitles_v4")
-    )
+    if (operation.targetId !== null && operation.kind === "acquire_subtitles")
       await assertCandidateUnclaimed(
         tx,
         operation.targetId,
@@ -256,7 +252,7 @@ export async function fromAssrt(
   const provider = new AssrtProvider(credential.token, transport);
   const intervalSeconds = await provider.paceLookup(
     105_000,
-    input.assrtLookupInvocation ?? context.movieManagement?.execution,
+    input.assrtLookupInvocation,
   );
   input.setAssrtLookupDelay?.(intervalSeconds);
   const candidates = await provider.search(input.query);

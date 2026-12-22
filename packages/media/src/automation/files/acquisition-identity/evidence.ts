@@ -2,7 +2,6 @@ import nodePath from "node:path";
 import { z } from "zod";
 import type { FileIdentityEvidence } from "#shared/acquisition/identity.ts";
 import type { DefaultAcquisitionIdentity } from "#shared/acquisition/library-management.ts";
-import type { MovieAcquisitionIdentity } from "#shared/movie-editions/management/contracts.ts";
 import { parseEpisodeCoordinates } from "#domain/acquisition-identity/parser.ts";
 import { resolveEpisodeCoordinates } from "#domain/acquisition-identity/coordinates.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
@@ -22,7 +21,7 @@ export const IdentityTorrentFileSchema = z.object({
 export type IdentityTorrentFile = z.infer<typeof IdentityTorrentFileSchema>;
 
 export function fileIdentityEvidence(
-  identity: DefaultAcquisitionIdentity | MovieAcquisitionIdentity,
+  identity: DefaultAcquisitionIdentity,
   file: IdentityTorrentFile,
 ): DefaultFileIdentityEvidence {
   const canonical = identity.canonical;
@@ -55,7 +54,7 @@ export function fileIdentityEvidence(
 
 /** Recorded v1 plans retain the original basename-only interpretation. */
 function legacyFileIdentityEvidence(
-  identity: DefaultAcquisitionIdentity | MovieAcquisitionIdentity,
+  identity: DefaultAcquisitionIdentity,
   file: IdentityTorrentFile,
 ): FileIdentityEvidence {
   if (file.index === undefined)
@@ -90,7 +89,7 @@ function legacyFileIdentityEvidence(
 }
 
 export function assertFileIdentity(
-  identity: DefaultAcquisitionIdentity | MovieAcquisitionIdentity,
+  identity: DefaultAcquisitionIdentity,
   entry: FilePlanEntry,
   files: IdentityTorrentFile[],
 ): void {

@@ -135,7 +135,6 @@ export async function assertAttemptIdentity(
       throw new Error(
         "Series pack authority needs its original Activity invocation",
       );
-    invocation.budget.consume(1);
     await assertSeriesPackAuthorityV1(
       tx,
       {
@@ -175,14 +174,12 @@ async function assertIdentityPermission(
       authority.libraryManagement,
     );
     if (management === null) protectLibraryManagement();
-    management.freshness.assertActive();
   } else
     await assertSponsorAuthority(tx, {
       authority: identity.sponsorAuthority,
       sponsorRequestId: identity.sponsorRequestId,
       operationId: attempt.operationId,
       mediaIds: attempt.mediaIds,
-      movieAccess: authority?.movieAccess,
       recordedAttemptId: attempt.id,
     });
 }

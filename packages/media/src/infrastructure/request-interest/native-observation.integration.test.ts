@@ -3,8 +3,8 @@ import { rm } from "node:fs/promises";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
-import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
-import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
+import { sharedTvFileFixture } from "#testing/shared-tv-fixture.ts";
+import { preparePhysicalPublication } from "#testing/plex-binding-fixture.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import {
@@ -22,16 +22,12 @@ import { reconcileRequestInterests } from "./reconcile.ts";
 import { RequestInterestCommands } from "./commands.ts";
 import { getRequestInterestProgress } from "./progress.ts";
 import { householdRetentionState } from "./protection.ts";
-import { requestTestMovieV4 } from "#testing/movie-v4.ts";
 import { noticeAcceptance } from "./acceptance.ts";
 import { InterestCheckNoticeSchema } from "#shared/household/interests.ts";
-import { queueExistingPlexBinding } from "#automation/plex-binding/queue.ts";
-import { createPlexBindingActivities } from "#automation/plex-binding/activities.ts";
-import { ReverifyPlexBindingInputSchema } from "#shared/plex-binding/activities.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { PrismaPlaybackCollector } from "#infrastructure/playback/collector.ts";
 import { PrismaPlaybackHistory } from "#infrastructure/playback/service.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import type { PlexPlaybackSession } from "#integrations/plex-playback.ts";
 import { createRetentionActivities } from "#automation/retention.ts";
 import { elapsedInterestNoticeQueries } from "#automation/retention/fixtures/elapsed.ts";
@@ -67,10 +63,9 @@ async function prepareExpiredPlayback(
   });
   if (mapping.serverAccountId === null)
     throw new Error("Native playback requires exact account mapping");
-  const claim = await f.db.plexItemClaim.findFirstOrThrow({
+  const claim = await f.db.plexBinding.findFirstOrThrow({
     where: {
       mediaId: f.rootId,
-      edition: "default",
       serverMachineId: mapping.serverMachineId,
     },
   });
@@ -525,23 +520,6 @@ async function fixture(tv = false) {
       });
   };
   const refreshServing = async (watched: boolean) => {
-    // Catalog growth changes the complete numbering digest. Obtain a new
-    // native binding and watch observation instead of reusing stale authority.
-    const queued = await queueExistingPlexBinding(
-      transport.context,
-      published.entry.assetId,
-    );
-    if (queued.status !== "queued")
-      throw new Error(`Fixture binding refresh protected: ${queued.reason}`);
-    const operation = await db.operation.findUniqueOrThrow({
-      where: { id: queued.operationId },
-    });
-    expect(
-      await createPlexBindingActivities(transport.context).reverify(
-        ReverifyPlexBindingInputSchema.parse(operation.payload),
-        transport.context.plexBindingExecution(),
-      ),
-    ).toEqual({ status: "verified", bindingCount: ids.length });
     await observe(watched);
   };
   const read = () =>
@@ -581,10 +559,10 @@ async function fixture(tv = false) {
 test("actual watched Temporary movie finishes without rewriting its publication or watch authority", async () => {
   const f = await fixture();
   await f.observe(true);
-  const before = await f.db.plexWatchProjection.findMany({
+  const before = await f.db.watchState.findMany({
     where: { mediaId: f.rootId },
   });
-  const binding = await f.db.plexBindingCurrent.findMany({
+  const binding = await f.db.plexBinding.findMany({
     where: { mediaId: f.rootId },
   });
   expect(await f.facts()).toMatchObject({
@@ -597,143 +575,116 @@ test("actual watched Temporary movie finishes without rewriting its publication 
     interestReleaseReason: "watched",
   });
   expect(
-    await f.db.plexWatchProjection.findMany({ where: { mediaId: f.rootId } }),
+    await f.db.watchState.findMany({ where: { mediaId: f.rootId } }),
   ).toEqual(before);
   expect(
-    await f.db.plexBindingCurrent.findMany({ where: { mediaId: f.rootId } }),
+    await f.db.plexBinding.findMany({ where: { mediaId: f.rootId } }),
   ).toEqual(binding);
 }, 60_000);
 
-test.each(["default", "directors_cut"] as const)(
-  "%s cancellation withdraws consent and preserves owner-granted Keep until an explicit owner release",
-  async (edition) => {
-    const db = h.database();
-    const base = await h.fixture();
-    const owner = await db.mediaUser.create({
-      data: {
-        plexAccountId: crypto.randomUUID(),
-        displayName: "Owner",
-        role: "owner",
-      },
+test("default cancellation withdraws consent and preserves owner-granted Keep until an explicit owner release", async () => {
+  const db = h.database();
+  const base = await h.fixture();
+  const edition = "default";
+  const owner = await db.mediaUser.create({
+    data: {
+      plexAccountId: crypto.randomUUID(),
+      displayName: "Owner",
+      role: "owner",
+    },
+  });
+  const priorProfile = await db.qualityProfileDefault.findUnique({
+    where: { kind: "movie" },
+  });
+  await new PrismaMediaApplication(db, { keepDays: 30 }).setProfileDefault(
+    owner,
+    crypto.randomUUID(),
+    "movie",
+    {
+      expectedVersion: priorProfile?.version ?? 0,
+      profileId: base.profile.id,
+    },
+  );
+  const created = await new PrismaMediaApplication(db, {
+    keepDays: 30,
+    serverMachineId: "fixture-server",
+  }).createRequest(base.user, crypto.randomUUID(), {
+    mediaId: base.media.id,
+    subtitleLanguages: [],
+    includeSpecials: false,
+    keepingPolicy: "temporary",
+  });
+  const interests = new RequestInterestCommands(db, { keepDays: 30 });
+  const request = await db.mediaRequest.findUniqueOrThrow({
+    where: { id: z.uuid().parse(created.requestId) },
+  });
+  await interests.execute(owner, crypto.randomUUID(), {
+    schemaVersion: 1,
+    requestId: request.id,
+    expectedVersion: request.version,
+    expectedInterestRevision: request.interestRevision,
+    action: "keep",
+  });
+  const temporary = async () => {
+    const media = await db.mediaItem.findUniqueOrThrow({
+      where: { id: base.media.id },
     });
-    const priorProfile = await db.qualityProfileDefault.findUnique({
-      where: { kind: "movie" },
+    const target = await db.mediaIntent.findUniqueOrThrow({
+      where: { mediaId_edition: { mediaId: media.id, edition } },
     });
-    await new PrismaMediaApplication(db, { keepDays: 30 }).setProfileDefault(
-      owner,
-      crypto.randomUUID(),
-      "movie",
-      {
-        expectedVersion: priorProfile?.version ?? 0,
-        profileId: base.profile.id,
-      },
-    );
-    const chosen = await requestTestMovieV4(
-      db,
-      base.user,
-      base.media.id,
-      edition,
-    );
-    const interests = new RequestInterestCommands(db, { keepDays: 30 });
-    const request = await db.mediaRequest.findUniqueOrThrow({
-      where: { id: chosen.result.requestId },
-    });
-    await interests.execute(owner, crypto.randomUUID(), {
+    await interests.libraryPolicy(owner, crypto.randomUUID(), {
       schemaVersion: 1,
-      requestId: request.id,
-      expectedVersion: request.version,
-      expectedInterestRevision: request.interestRevision,
-      action: "keep",
+      mediaId: media.id,
+      edition,
+      expectedMediaVersion: media.version,
+      expectedTargetVersion: target.version,
+      keepingPolicy: "temporary",
     });
-    const temporary = async () => {
-      const media = await db.mediaItem.findUniqueOrThrow({
-        where: { id: base.media.id },
-      });
-      const target = await db.mediaIntent.findUniqueOrThrow({
-        where: { mediaId_edition: { mediaId: media.id, edition } },
-      });
-      await interests.libraryPolicy(owner, crypto.randomUUID(), {
-        schemaVersion: 1,
-        mediaId: media.id,
-        edition,
-        expectedMediaVersion: media.version,
-        expectedTargetVersion: target.version,
-        keepingPolicy: "temporary",
-      });
-    };
-    await temporary();
-    expect(
-      await db.$transaction((tx) =>
-        householdRetentionState(tx, base.media.id, edition),
-      ),
-    ).toMatchObject({
-      reason: "request_kept_indefinitely",
-      libraryKeep: false,
-    });
-    const current = await db.mediaRequest.findUniqueOrThrow({
-      where: { id: request.id },
-    });
-    if (edition === "default")
-      await new MediaRequestCommands(db, { keepDays: 30 }).cancelRequest(
-        base.user,
-        crypto.randomUUID(),
-        current.id,
-        current.version,
-      );
-    else {
-      const target = await db.mediaIntent.findUniqueOrThrow({
-        where: { mediaId_edition: { mediaId: base.media.id, edition } },
-      });
-      await chosen.commands.cancelMovieEditionRequestV4(
-        base.user,
-        crypto.randomUUID(),
-        {
-          schemaVersion: 4,
-          action: "cancel_request",
-          scope: {
-            rootMediaId: base.media.id,
-            mediaId: base.media.id,
-            edition,
-          },
-          subjectUserId: base.user.id,
-          requestId: current.id,
-          expected: {
-            targetVersion: target.version,
-            requestVersion: current.version,
-            choiceRevision: current.movieEditionChoiceRevision,
-          },
-        },
-      );
-    }
-    expect(
-      await db.mediaRequest.findUniqueOrThrow({ where: { id: request.id } }),
-    ).toMatchObject({
-      active: false,
-      direct: false,
-      excluded: true,
-      movieEditionChoiceId: null,
-    });
-    expect(
-      await db.$transaction((tx) =>
-        householdRetentionState(tx, base.media.id, edition),
-      ),
-    ).toMatchObject({ reason: "library_kept_indefinitely", libraryKeep: true });
-    const transferred = await db.mediaIntent.findUniqueOrThrow({
-      where: { mediaId_edition: { mediaId: base.media.id, edition } },
-    });
-    expect(transferred).toMatchObject({
-      libraryPolicyExplicit: true,
-      libraryPolicyActorId: null,
-    });
-    await temporary();
-    expect(
-      await db.$transaction((tx) =>
-        householdRetentionState(tx, base.media.id, edition),
-      ),
-    ).toMatchObject({ reason: null, libraryKeep: false });
-  },
-  60_000,
-);
+  };
+  await temporary();
+  expect(
+    await db.$transaction((tx) =>
+      householdRetentionState(tx, base.media.id, edition),
+    ),
+  ).toMatchObject({
+    reason: "request_kept_indefinitely",
+    libraryKeep: false,
+  });
+  const current = await db.mediaRequest.findUniqueOrThrow({
+    where: { id: request.id },
+  });
+  await new MediaRequestCommands(db, { keepDays: 30 }).cancelRequest(
+    base.user,
+    crypto.randomUUID(),
+    current.id,
+    current.version,
+  );
+  expect(
+    await db.mediaRequest.findUniqueOrThrow({ where: { id: request.id } }),
+  ).toMatchObject({
+    active: false,
+    direct: false,
+    excluded: true,
+  });
+  expect(
+    await db.$transaction((tx) =>
+      householdRetentionState(tx, base.media.id, edition),
+    ),
+  ).toMatchObject({ reason: "library_kept_indefinitely", libraryKeep: true });
+  const transferred = await db.mediaIntent.findUniqueOrThrow({
+    where: { mediaId_edition: { mediaId: base.media.id, edition } },
+  });
+  expect(transferred).toMatchObject({
+    libraryPolicyExplicit: true,
+    libraryPolicyActorId: null,
+  });
+  await temporary();
+  expect(
+    await db.$transaction((tx) =>
+      householdRetentionState(tx, base.media.id, edition),
+    ),
+  ).toMatchObject({ reason: null, libraryKeep: false });
+}, 60_000);
 
 test.each(["continuing", "ended", "cancelled"] as const)(
   "actual watched %s TV uses complete requested coverage",
@@ -778,7 +729,6 @@ test("known unaired and missing requested episodes protect complete-show release
       airDate: new Date(Date.now() + DAY),
     },
   });
-  expect(await f.facts()).toMatchObject({ watchedComplete: null });
   await f.refreshServing(true);
   expect(await f.facts()).toMatchObject({
     requestedCoverageComplete: false,
@@ -870,7 +820,6 @@ test.each(["unaired", "missing", "captions_pending"] as const)(
           airDate: new Date(Date.now() + (blocked === "unaired" ? DAY : -DAY)),
         },
       });
-      expect(await f.facts()).toMatchObject({ watchedComplete: null });
       await f.refreshServing(false);
     }
     const request = await f.read();
@@ -960,7 +909,6 @@ test("snapshot request masks later catalog additions but unknown air dates remai
       episodeNumber: 3,
     },
   });
-  expect(await f.facts()).toMatchObject({ watchedComplete: null });
   await f.refreshServing(true);
   expect(await f.facts()).toMatchObject({
     requestedCoverageComplete: true,
@@ -1168,11 +1116,7 @@ test.each([
       ...f.transport.context,
       db: policyDb,
       publicOrigin: page.url.origin,
-      notify: (
-        message: Parameters<typeof f.transport.context.notify>[0],
-        mutation?: Parameters<typeof f.transport.context.notify>[1],
-      ) => {
-        mutation?.beforeMutation();
+      notify: (message: Parameters<typeof f.transport.context.notify>[0]) => {
         const receipt = `synthetic-interest:${message.idempotencyKey}`;
         sent.set(receipt, message.recipient);
         return Promise.resolve({ receipt });

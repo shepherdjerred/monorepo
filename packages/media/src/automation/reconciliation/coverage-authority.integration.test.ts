@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import { createTestDefaultTarget } from "#testing/editions.ts";
 import { automationTestHarness } from "#testing/automation.ts";
-import { grantTestLease } from "#testing/authority.ts";
 import { createCoverageActivities } from "./coverage.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
 import { householdRetentionState } from "#infrastructure/request-interest/protection.ts";
@@ -13,7 +12,7 @@ test("observe-mode bootstrap projects metadata without granting or downgrading l
   const f = await setup();
   await f.db.mediaRuntimeState.update({
     where: { id: "singleton" },
-    data: { mode: "observe", ownershipConfirmed: false },
+    data: { mode: "paused" },
   });
   await f.db.mediaIntent.update({
     where: { mediaId_edition: { mediaId: f.series.id, edition: "default" } },
@@ -141,7 +140,6 @@ test("catalog expansion cannot renew an old root or its leaves after runtime rec
   const before = await f.db.mediaIntent.findUniqueOrThrow({
     where: { mediaId_edition: { mediaId: f.episode.id, edition: "default" } },
   });
-  await grantTestLease(f.db, 1);
   await f.db.mediaRuntimeState.update({
     where: { id: "singleton" },
     data: { recoveryEpoch: 1 },
@@ -262,7 +260,6 @@ async function advanceRecoveryEpochForEpisode(
 
 test("old-root cancellation can remove inherited authority without downgrading a current direct leaf", async () => {
   const f = await setup();
-  await grantTestLease(f.db, 1);
   await advanceRecoveryEpochForEpisode(f.db, f.episode.id);
   await f.db.mediaRequest.update({
     where: {

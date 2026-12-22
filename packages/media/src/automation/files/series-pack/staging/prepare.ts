@@ -13,7 +13,6 @@ import {
 } from "#infrastructure/acquisition-identity/series-pack/staging/scope.ts";
 import { createSeriesPackStagingReceiptV1 } from "#infrastructure/acquisition-identity/series-pack/staging/receipts.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { authorizeSeriesPackStagingV1 } from "./current.ts";
 
 /** Exact existing inspect/prepare transaction; no grant or capture is reused across invocations. */
@@ -26,7 +25,6 @@ export async function prepareSeriesPackStagingBatchV1(
     input: SeriesPackStagingInputV1;
     members: ReturnType<typeof seriesPackStagingMembersV1>;
   },
-  budget: PublicationAuthorityReadBudget,
 ) {
   const { attempt, scope, input } = selected;
   const members = selected.members;
@@ -52,7 +50,6 @@ export async function prepareSeriesPackStagingBatchV1(
           file,
           media,
           savePath: observed.torrent.save_path,
-          movieAccess: undefined,
           seriesPackStagingV1: true,
           ...(scope.verifyUpgradeBeforeReplaceV1 === true
             ? { verifyUpgradeBeforeReplaceV1: true }
@@ -85,12 +82,8 @@ export async function prepareSeriesPackStagingBatchV1(
         current.torrent.observation,
         prepared.entries,
       );
-      const stored = await createSeriesPackStagingReceiptV1(
-        tx,
-        prepared,
-        budget,
-      );
-      current.deadline.assertActive();
+      const stored = await createSeriesPackStagingReceiptV1(tx, prepared);
+      current.assertActive();
       return stored;
     },
     { timeout: 30_000, maxWait: 30_000 },

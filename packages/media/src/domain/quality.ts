@@ -57,12 +57,18 @@ export function evaluateRelease(
   ) {
     reasons.push("size_rejected");
   }
-  const score = [...new Set(release.scoreTags)].reduce(
-    (sum, tag) => sum + (profile.tagScores[tag] ?? 0),
-    0,
-  );
+  const matchedFormats = [...new Set(release.scoreTags)]
+    .map((tag) => ({ name: tag, score: profile.tagScores[tag] ?? 0 }))
+    .filter((item) => item.score !== 0);
+  const score = matchedFormats.reduce((sum, item) => sum + item.score, 0);
   if (score < profile.minimumScore) reasons.push("score_below_minimum");
-  return { accepted: reasons.length === 0, reasons, qualityRank, score };
+  return {
+    accepted: reasons.length === 0,
+    reasons,
+    qualityRank,
+    score,
+    matchedFormats,
+  };
 }
 
 function validateProfile(profile: QualityProfile): void {

@@ -10,7 +10,6 @@ import {
   lockCanonicalMedia,
   lockExistingDefaultTargets,
 } from "#infrastructure/editions/locks.ts";
-import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
 import {
   lockEffectiveRequests,
   effectiveRequestWhere,
@@ -18,12 +17,7 @@ import {
 import {
   lockRuntimeAuthority,
   runtimeAuthority,
-} from "#infrastructure/handoff/authority.ts";
-import { assertCurrentMovieAssessment } from "#infrastructure/movie-editions/release-assessment.ts";
-import { requireMovieSponsor } from "#automation/editions/choice.ts";
-import { requireMovieSponsorV4 } from "#automation/movie-editions/candidates.ts";
-import { MovieChoiceProtection } from "#infrastructure/movie-editions/errors.ts";
-import { MovieEditionScopeSchema } from "#shared/movie-editions/registry.ts";
+} from "#infrastructure/runtime/authority.ts";
 import {
   FeedMatchProgressV1Schema,
   MatchFeedSourceV1Schema,
@@ -72,11 +66,8 @@ export async function findMonitoredFeedTargets(
     include: { media: { include: { parent: { include: { parent: true } } } } },
   });
 }
-import { movieManagementContext } from "#automation/movie-editions/management-context.ts";
 import { MediaError } from "#application/errors.ts";
 import { queueManagedFeedMatchV1 } from "./managed-commit.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
 
 type Cursor = MatchFeedSourceV1["cursor"];
 type Selected = Awaited<ReturnType<typeof selectFeedCandidateV1>>;
@@ -86,12 +77,10 @@ const position = (value: NonNullable<Cursor>) =>
 async function matchCommand(
   tx: Prisma.TransactionClient,
   input: MatchFeedSourceV1,
-  budget?: PublicationAuthorityReadBudget,
 ) {
   const operation = await tx.operation.findUniqueOrThrow({
     where: { id: input.operationId },
   });
-  budget?.consume(1);
   const command = z
     .object({
       ...MatchFeedSourceV1Schema.shape,
@@ -124,23 +113,17 @@ async function matchCommand(
 
 /** One Activity examines at most 25 target scopes; each outbox decision advances its cursor atomically. */
 export async function matchProviderFeedSourceV1(
-  initialContext: MediaAutomationContext,
+  context: MediaAutomationContext,
   raw: MatchFeedSourceV1,
 ) {
-  const context = movieManagementContext(initialContext);
-  context.movieManagement.execution.assertActive();
+  context.plexBindingExecution().signal.throwIfAborted();
   const input = MatchFeedSourceV1Schema.parse(raw);
   const source = await readFeedSourceV1(
     context.db,
     context.cipher,
     input.sourceId,
   );
-  context.movieManagement.budget.consume(1);
-  const initial = await matchCommand(
-    context.db,
-    input,
-    context.movieManagement.budget,
-  );
+  const initial = await matchCommand(context.db, input);
   if (initial.progress.completed)
     return { status: "processed" as const, processed: 0, nextCursor: null };
   const cursor = initial.progress.cursor;
@@ -204,19 +187,14 @@ export async function matchProviderFeedSourceV1(
 
 /** Rejected metadata advances in one batch; it acquires no request, runtime or physical authority. */
 async function advanceCursor(
-  context: Pick<MediaAutomationContext, "db" | "movieManagement">,
+  context: Pick<MediaAutomationContext, "db" | "plexBindingExecution">,
   input: MatchFeedSourceV1,
   next: { cursor: Cursor; completed: boolean },
 ) {
   return serializable(context.db, async (tx) => {
-    if (context.movieManagement !== undefined)
-      await bindPlexTransactionDeadline(tx, context.movieManagement.execution);
+    context.plexBindingExecution().signal.throwIfAborted();
     await tx.$queryRaw`SELECT id FROM "Operation" WHERE id=${input.operationId} FOR UPDATE`;
-    const { progress } = await matchCommand(
-      tx,
-      input,
-      context.movieManagement?.budget,
-    );
+    const { progress } = await matchCommand(tx, input);
     if (progress.completed) return { cursor: progress.cursor, completed: true };
     const cursor =
       progress.cursor !== null &&
@@ -226,7 +204,7 @@ async function advanceCursor(
         : next.cursor;
     const completed = next.completed;
     await writeProgress(tx, input, cursor, completed);
-    context.movieManagement?.execution.assertActive();
+    context.plexBindingExecution().signal.throwIfAborted();
     return { cursor, completed };
   });
 }
@@ -265,11 +243,7 @@ async function commitMatchedTarget(
     });
     if (!provider.enabled) return false;
     await tx.$queryRaw`SELECT id FROM "Operation" WHERE id=${input.input.operationId} FOR UPDATE`;
-    const command = await matchCommand(
-      tx,
-      input.input,
-      context.movieManagement?.budget,
-    );
+    const command = await matchCommand(tx, input.input);
     const cursor = { mediaId: target.mediaId, edition: target.edition };
     if (
       command.progress.completed ||
@@ -298,16 +272,14 @@ async function commitMatchedTarget(
       }
     }
     await writeProgress(tx, input.input, cursor, false);
-    selected?.freshness?.assertActive();
     return true;
   });
 }
 
 function feedSelectionProtected(error: unknown) {
   return (
-    error instanceof MovieChoiceProtection ||
-    (error instanceof MediaError &&
-      error.code === "library_management_unconfirmed")
+    error instanceof MediaError &&
+    error.code === "library_management_unconfirmed"
   );
 }
 
@@ -316,16 +288,7 @@ async function lockFeedTarget(
   target: FeedMatchTarget,
   selected: Selected,
 ) {
-  if (target.media.kind === "movie")
-    await lockMovieCommand(
-      tx,
-      MovieEditionScopeSchema.parse({
-        mediaId: target.mediaId,
-        rootMediaId: target.editionRootId,
-        edition: target.edition,
-      }),
-    );
-  else if (selected?.protocol === "library-episode") {
+  if (selected?.protocol === "library-episode") {
     await lockCanonicalMedia(tx, [target.mediaId]);
     await lockExistingDefaultTargets(tx, [
       selected.management.seriesId,
@@ -359,86 +322,39 @@ async function queueSelectedMatch(
   },
 ) {
   const { current, selected } = input;
-  const scope = {
-    mediaId: current.mediaId,
-    rootMediaId: current.editionRootId,
-    edition: current.edition,
-  };
   const key = `feed-acquire-v1:${input.input.input.sourceId}:${current.mediaId}:${current.edition}:${String(current.generation)}`;
-  if (
-    selected.protocol === "library-movie-v4" ||
-    selected.protocol === "library-episode"
-  )
+  if (selected.protocol === "library-episode")
     return queueManagedFeedMatchV1(tx, context, {
       key,
       current,
       selected,
       sourceId: input.input.input.sourceId,
     });
-  if (selected.protocol === "movie-v4") {
-    const movieScope = MovieEditionScopeSchema.parse(scope);
-    const sponsor = await requireMovieSponsorV4(
-      tx,
-      movieScope,
-      selected.access,
-      context.movieManagement?.budget,
-    );
-    const assessed = await assertCurrentMovieAssessment(
-      tx,
-      selected.selected.assessment,
-      movieScope,
-      selected.selected.releaseId,
-    );
-    await queueOperation(tx, {
-      key,
-      kind: "reconcile_movie_edition_v4",
-      targetId: current.mediaId,
-      userId: sponsor.choice.actorId,
-      payload: {
-        schemaVersion: 4,
-        mediaId: current.mediaId,
-        scope: movieScope,
-        generation: current.generation,
-        ...(isProgressiveQualityProfile(assessed.current.rules)
-          ? { feedSourceId: input.input.input.sourceId }
-          : { releaseId: selected.selected.releaseId }),
-        cursor: null,
-      },
-    });
-    sponsor.freshness.assertActive();
-  } else {
-    const sponsor = await requireMovieSponsor(
-      tx,
-      current.mediaId,
-      selected.access,
-    );
-    const demand = await tx.mediaRequest.count({
-      where: { mediaId: current.mediaId, ...effectiveRequestWhere },
-    });
-    if (demand === 0) return;
-    const profile = await tx.qualityProfile.findUniqueOrThrow({
-      where: { id: selected.selected.profileId },
-    });
-    if (
-      profile.id !== current.profileId ||
-      profile.version !== selected.selected.profileVersion
-    )
-      return;
-    await queueOperation(tx, {
-      key,
-      kind: "reconcile_media",
-      targetId: current.mediaId,
-      payload: {
-        mediaId: current.mediaId,
-        generation: current.generation,
-        ...(isProgressiveQualityProfile(QualityRulesSchema.parse(profile.rules))
-          ? { feedSourceId: input.input.input.sourceId }
-          : { releaseId: selected.selected.id }),
-        cursor: null,
-      },
-    });
-    sponsor?.freshness.assertActive();
-  }
+  const demand = await tx.mediaRequest.count({
+    where: { mediaId: current.mediaId, ...effectiveRequestWhere },
+  });
+  if (demand === 0) return;
+  const profile = await tx.qualityProfile.findUniqueOrThrow({
+    where: { id: selected.selected.profileId },
+  });
+  if (
+    profile.id !== current.profileId ||
+    profile.version !== selected.selected.profileVersion
+  )
+    return;
+  await queueOperation(tx, {
+    key,
+    kind: "reconcile_media",
+    targetId: current.mediaId,
+    payload: {
+      mediaId: current.mediaId,
+      generation: current.generation,
+      ...(isProgressiveQualityProfile(QualityRulesSchema.parse(profile.rules))
+        ? { feedSourceId: input.input.input.sourceId }
+        : { releaseId: selected.selected.id }),
+      cursor: null,
+    },
+  });
 }
 
 async function writeProgress(

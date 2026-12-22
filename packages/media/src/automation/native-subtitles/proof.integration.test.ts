@@ -177,11 +177,6 @@ test.each(["accepted", "unverified", "rejected"] as const)(
         where: { id: f.publication.attempt.id },
       }),
     ).toMatchObject({ recoveryEpoch: 0 });
-    expect(
-      await f.db.recoveryHold.findUniqueOrThrow({
-        where: targetWhere(defaultScope(f.media.id)),
-      }),
-    ).toMatchObject({ recoveryEpoch: 1, releasedAt: null });
     expect(await readFile(f.sidecarPath, "utf8")).toBe(f.text);
   },
 );

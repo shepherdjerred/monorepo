@@ -105,16 +105,6 @@ test("availability mirror changes only the default state and rolls back the orig
   await db.$transaction((tx) =>
     lockDefaultScopes(tx, [defaultScope(media.id)], { createMissing: true }),
   );
-  await db.mediaEditionDefinition.create({
-    data: {
-      rootMediaId: media.id,
-      key: "future-inert",
-      policy: "unavailable",
-      pathLabel: "future",
-      plexLabel: "future",
-      displayLabel: "Inert test target",
-    },
-  });
   await db.mediaIntent.create({
     data: {
       mediaId: media.id,

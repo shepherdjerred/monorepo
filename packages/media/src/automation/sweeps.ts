@@ -1,9 +1,3 @@
-import {
-  SERIES_PACK_NATIVE_TV_WATCH_CURSOR,
-  sweepSeriesPackNativeTvWatchV1,
-  hasSeriesPackNativeTvWatchTargetsV1,
-  seriesPackNativeTvWatchDeferralsV1,
-} from "./reconciliation/series-pack-native-watch.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import type { MediaAutomationContext } from "./context.ts";
 import { queueOperation, serializable } from "./store.ts";
@@ -15,12 +9,6 @@ import { sweepPlexLeavingSoon } from "./retention/collection/sweep.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { queueMediaSubtitleTargets } from "./subtitles/queue.ts";
 import { defaultIntent } from "#shared/editions/scope.ts";
-import {
-  LIBRARY_MOVIE_DUE_CURSOR,
-  queueLibraryMovieDue,
-  sweepLibraryMovieDue,
-} from "./reconciliation/library-movies.ts";
-import { movieManagementContext } from "./movie-editions/management-context.ts";
 import { artworkBackfillTurn } from "#domain/household/artwork-backfill.ts";
 import { observeUntargetedRootArtwork } from "./reconciliation/root-artwork.ts";
 import {
@@ -28,14 +16,6 @@ import {
   catalogRefreshAvailableAt,
   sweepCatalogReceipts,
 } from "./reconciliation/catalog-recovery.ts";
-import {
-  MOVIE_WATCH_CURSOR,
-  sweepMovieWatch,
-} from "./reconciliation/movie-watch.ts";
-import {
-  PERSONAL_MOVIE_DUE_CURSOR,
-  sweepPersonalMovieDueV4,
-} from "./reconciliation/personal-movie-due.ts";
 
 /** Rows in one default-target sweep page. */
 const INTENT_PAGE_SIZE = 50;
@@ -53,27 +33,16 @@ export function createSweepActivities(
 ): Pick<MediaNetworkActivities, "sweepMediaWork"> {
   return {
     async sweepMediaWork(input) {
-      const invocation = movieManagementContext(context);
       if (input.kind === "watch" && input.cursor === null)
         await sweepPlexLeavingSoon(context);
-      if (
-        input.kind === "watch" &&
-        input.cursor?.startsWith(SERIES_PACK_NATIVE_TV_WATCH_CURSOR) === true
-      )
-        return sweepSeriesPackNativeTvWatchV1(invocation, input.cursor);
-      if (input.kind === "due") return sweepDuePage(invocation, input.cursor);
-      if (
-        input.kind === "watch" &&
-        input.cursor?.startsWith(MOVIE_WATCH_CURSOR) === true
-      )
-        return sweepMovieWatchWithNativeTail(invocation, input.cursor);
+      if (input.kind === "due") return sweepDuePage(context, input.cursor);
       if (input.kind === "downloads")
-        return sweepDownloads(invocation, input.cursor);
+        return sweepDownloads(context, input.cursor);
       if (input.kind === "feeds")
         return sweepFeeds(context, input.cursor, input.sweepId);
       return input.kind === "inventory"
         ? sweepInventory(context, input.sweepId)
-        : sweepIntentPage(invocation, {
+        : sweepIntentPage(context, {
             kind: input.kind,
             cursor: input.cursor,
           });
@@ -87,41 +56,15 @@ async function sweepDuePage(
 ) {
   if (cursor?.startsWith(CATALOG_RECOVERY_CURSOR) === true)
     return sweepCatalogReceipts(context, cursor);
-  if (cursor?.startsWith(PERSONAL_MOVIE_DUE_CURSOR) === true) {
-    const page = await sweepPersonalMovieDueV4(context, cursor);
-    if (page.nextCursor !== null) return page;
-    const receipts = await sweepCatalogReceipts(context, null);
-    return {
-      processed: page.processed + receipts.processed,
-      nextCursor: receipts.nextCursor,
-    };
-  }
-  if (cursor?.startsWith(LIBRARY_MOVIE_DUE_CURSOR) === true)
-    return sweepLibraryThenPersonalMovieDue(context, cursor);
   // A root without a default target is on no intent page.
   if (cursor === null) await observeUntargetedRootArtwork(context, duePeriod());
-  return sweepIntentPage(context, { kind: "due", cursor });
-}
-
-async function sweepMovieWatchWithNativeTail(
-  context: MediaAutomationContext,
-  cursor: string,
-) {
-  const page = await sweepMovieWatch(context, cursor);
-  return page.nextCursor === null &&
-    (await hasSeriesPackNativeTvWatchTargetsV1(context))
-    ? { ...page, nextCursor: `${SERIES_PACK_NATIVE_TV_WATCH_CURSOR}start` }
-    : page;
-}
-
-async function sweepLibraryThenPersonalMovieDue(
-  context: MediaAutomationContext,
-  cursor: string,
-) {
-  const page = await sweepLibraryMovieDue(context, cursor);
-  return page.nextCursor === null
-    ? { ...page, nextCursor: `${PERSONAL_MOVIE_DUE_CURSOR}start` }
-    : page;
+  const page = await sweepIntentPage(context, { kind: "due", cursor });
+  if (page.nextCursor !== null) return page;
+  const receipts = await sweepCatalogReceipts(context, null);
+  return {
+    processed: page.processed + receipts.processed,
+    nextCursor: receipts.nextCursor,
+  };
 }
 
 async function sweepIntentPage(
@@ -143,13 +86,6 @@ async function sweepIntentPage(
     take: INTENT_PAGE_SIZE,
     include: { intents: { where: { edition: "default" } } },
   });
-  const deferred =
-    input.kind === "watch"
-      ? await seriesPackNativeTvWatchDeferralsV1(
-          context,
-          media.map((item) => item.id),
-        )
-      : new Set<string>();
   const artwork =
     input.kind === "due"
       ? await artworkBackfillTitles(context, media)
@@ -158,30 +94,23 @@ async function sweepIntentPage(
     const intent = defaultIntent(item.intents);
     if (intent === null) throw new Error("Sweep item lost default target");
     await (input.kind === "watch"
-      ? sweepDefaultWatchItem(
-          context,
-          { id: item.id, availability: intent.availability },
-          deferred,
-        )
+      ? sweepDefaultWatchItem(context, {
+          id: item.id,
+          availability: intent.availability,
+        })
       : queueDue(context, item, artwork));
   }
   return {
     processed: media.length,
     nextCursor:
-      media.length === INTENT_PAGE_SIZE
-        ? (media.at(-1)?.id ?? null)
-        : input.kind === "watch"
-          ? `${MOVIE_WATCH_CURSOR}start`
-          : `${LIBRARY_MOVIE_DUE_CURSOR}start`,
+      media.length === INTENT_PAGE_SIZE ? (media.at(-1)?.id ?? null) : null,
   };
 }
 
 async function sweepDefaultWatchItem(
   context: MediaAutomationContext,
   item: { id: string; availability: string },
-  deferred: ReadonlySet<string>,
 ) {
-  if (deferred.has(item.id)) return;
   if (item.availability !== "available" && item.availability !== "quarantined")
     return;
   await observeRequesterWatch(context, item.id);
@@ -210,39 +139,7 @@ async function queueDue(
     queueMediaSubtitleTargets(tx, item.id),
   );
   if (!intent.monitoring) return;
-  if (
-    item.kind === "movie" &&
-    (await queueLibraryMovieDue(context, {
-      rootMediaId: item.id,
-      mediaId: item.id,
-      edition: "default",
-    })) !== null
-  )
-    return;
   if (item.airDate !== null && item.airDate.getTime() > Date.now()) return;
-  if (item.kind === "movie") {
-    const demand = await context.db.mediaRequest.findFirst({
-      where: {
-        mediaId: item.id,
-        edition: "default",
-        active: true,
-        direct: true,
-        excluded: false,
-        movieEditionChoiceId: { not: null },
-      },
-      select: { id: true },
-    });
-    const invocation = context.movieManagement;
-    if (invocation === undefined)
-      throw new Error("Default movie due work lost its original capability");
-    invocation.budget.consume(demand === null ? 0 : 1);
-    if (demand !== null) {
-      // The personal tail processes one chosen target per Activity under its
-      // original shared budget. This discovery page cannot fall through to
-      // historical unscoped acquisition, including when the choice is blocked.
-      return;
-    }
-  }
   await queueDueOperation(context, item, intent.generation, calendarQueued);
 }
 

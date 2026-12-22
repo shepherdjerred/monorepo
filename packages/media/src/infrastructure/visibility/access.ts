@@ -7,7 +7,7 @@ import { PublicAssetPropertiesSchema } from "#shared/visibility/detail.ts";
 import {
   PlexAccessSchema,
   type PlexAccess,
-} from "#shared/plex-binding/contract.ts";
+} from "#shared/plex-events/contract.ts";
 
 export type VisibleMedia = Pick<MediaItem, "kind" | "externalIds"> & {
   parent?:

@@ -1,9 +1,8 @@
 import { z } from "zod";
 import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { nativeAttempt } from "#infrastructure/native-recovery/snapshots.ts";
+import { nativeAttempt } from "#infrastructure/publication-proof/attempt-snapshot.ts";
 import { loadSeriesPackPreparationsV1 } from "#infrastructure/acquisition-identity/series-pack/publication/receipts.ts";
 import { loadSeriesPackPublicationRecordV1 } from "#infrastructure/acquisition-identity/series-pack/publication/store.ts";
 import {
@@ -24,24 +23,17 @@ import {
 } from "./context.ts";
 import { authorizeSeriesPackPublicationV1 } from "./current.ts";
 import { prepareSeriesPackPublicationProofV1 } from "./proof.ts";
-import { reserveSeriesPackPublicationSqlV1 } from "./sql-budget.ts";
 
 /** A whole immutable preparation seal exists before the first forward syscall. */
 export async function sealSeriesPackPublicationIntentV1(
   initial: FileContext,
   raw: MediaAttemptOperation,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const input = SeriesPackPublicationSealInputV1Schema.parse(raw);
-  const invocation = await seriesPackPublicationContextV1(
-    initial,
-    input,
-    budget,
-  );
+  const invocation = await seriesPackPublicationContextV1(initial, input);
   const existing = await loadSeriesPackPublicationRecordV1(
     initial.db,
     input.attemptId,
-    budget,
   );
   if (existing !== null) {
     if (
@@ -54,7 +46,6 @@ export async function sealSeriesPackPublicationIntentV1(
   const receipts = await loadSeriesPackPreparationsV1(
     initial.db,
     invocation.scope,
-    budget,
   );
   const intent = SeriesPackPublicationIntentV3Schema.parse({
     schemaVersion: 3,
@@ -87,10 +78,6 @@ export async function sealSeriesPackPublicationIntentV1(
     invocation.plan,
     parent,
   );
-  reserveSeriesPackPublicationSqlV1(budget, "intent", {
-    identity: invocation.attempt.identityEvidence,
-    batches: receipts.length,
-  });
   const stores = await preparePublicationStores(context, {
     transitionId: intent.transitionId,
     plan: invocation.plan,
@@ -127,7 +114,7 @@ export async function sealSeriesPackPublicationIntentV1(
               intent: z.record(z.string(), z.json()).parse(intent),
             },
           });
-          authority.deadline.assertActive();
+          authority.assertActive();
           await context.checkpoint(
             "series-pack-publication-intent-before-commit",
           );

@@ -297,13 +297,13 @@ test.describe("profiles this page cannot edit", () => {
 });
 
 test.describe("the living-room guide", () => {
-  test("previews with typed overrides, then applies what was previewed", async ({
+  test("previews with named format overrides, then applies what was previewed", async ({
     page,
   }) => {
     const movies = fixtureProfile(PROFILE_IDS.movies4k);
     const guide = movies.rules.managedGuide;
     if (guide === undefined) throw new Error("The fixture is not managed");
-    const formatId = "0123456789abcdef0123456789abcdef";
+    const formatId = "493b6d1dbec3c3364c59d7607f7e3405";
     const previews = await answerWrites(page, "/admin/quality-guide/preview", {
       json: {
         kind: "movie",
@@ -335,17 +335,12 @@ test.describe("the living-room guide", () => {
     await form.getByRole("radio", { name: "Standard 4K" }).check();
     expect(previews).toEqual([]);
     const overrides = form.getByRole("group", { name: "Score overrides" });
-    await overrides.getByRole("button", { name: "Add an override" }).click();
-    await overrides.getByLabel("TRaSH format ID, row 1").fill("not-an-id");
-    await overrides.getByLabel(/^Score for/u).fill("250");
-    await form.getByRole("button", { name: "Preview current guide" }).click();
-    await expect(overrides.getByLabel("TRaSH format ID, row 1")).toBeFocused();
-    await expect(
-      overrides.getByLabel("TRaSH format ID, row 1"),
-    ).toHaveAccessibleDescription(/32 characters of the format ID/u);
-    expect(previews).toEqual([]);
-
-    await overrides.getByLabel("TRaSH format ID, row 1").fill(formatId);
+    await overrides.getByRole("combobox").fill("HDR");
+    await overrides
+      .getByRole("option", { name: /^HDR\b/u })
+      .first()
+      .click();
+    await overrides.getByLabel("Score for HDR").fill("250");
     await form.getByRole("button", { name: "Preview current guide" }).click();
     await expect(page.getByText("upgrading up to Bluray-2160p")).toBeVisible();
     await expect(page.getByText(/about 25 GB for two hours/u)).toBeVisible();
@@ -403,7 +398,9 @@ for (const scheme of ["light", "dark"] as const) {
         .filter({ hasText: "Advanced" })
         .click();
       await openProfile(page, "Start a new profile");
-      await page.getByRole("button", { name: "Add an override" }).click();
+      await page
+        .getByRole("combobox", { name: /TRaSH custom format/u })
+        .fill("HDR");
       await expect(editor(page, "Start a new profile")).toBeVisible();
       expect(await violations(page)).toEqual([]);
       expect(await horizontalOverflow(page)).toBe(0);

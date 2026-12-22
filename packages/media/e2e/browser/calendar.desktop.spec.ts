@@ -5,7 +5,7 @@ import {
   monthLabel,
   monthOf,
 } from "#client/calendar/dates.ts";
-import { BUSY_DAY } from "#testing/fixture-api/fixtures/calendar.ts";
+import { BUSY_DAY } from "#testing/fixture-api/fixtures/calendar-seeds.ts";
 import { address, openAs, settle, test } from "./support.ts";
 
 /*
@@ -42,11 +42,11 @@ test("the calendar opens as a month grid, and a full day says how many more it h
     page.getByRole("link", { name: "Month", exact: true }),
   ).toHaveAttribute("aria-current", "true");
 
-  // Five releases: two are listed, the rest are one link to that day.
+  // Four releases: two are listed, the rest are one link to that day.
   const busy = day(page, BUSY);
   await expect(busy.getByRole("listitem")).toHaveCount(2);
   const first = busy.getByRole("link", {
-    name: "Frieren: Beyond Journey's End Season 2, episode 7: The Hero's Party.",
+    name: "Anora In cinemas. Requested",
   });
   await expect(first).toHaveAttribute("href", /^\/media\/[\da-f-]+$/u);
   await expect(first.locator("img")).toHaveAttribute(
@@ -57,14 +57,14 @@ test("the calendar opens as a month grid, and a full day says how many more it h
   if (box === null) throw new Error("The thumbnail has no box");
   expect(box.height / box.width).toBeCloseTo(1.5, 1);
   await busy
-    .getByRole("link", { name: `3 more on ${dayLabel(BUSY, LOCALE)}` })
+    .getByRole("link", { name: `2 more on ${dayLabel(BUSY, LOCALE)}` })
     .click();
   await expect
     .poll(() => page.url())
     .toMatch(new RegExp(String.raw`/calendar\?view=agenda#day-${BUSY}$`, "u"));
   const group = page.locator(`section[aria-labelledby="day-${BUSY}"]`);
   await expect(group).toHaveAttribute("data-marked", "true");
-  await expect(group.getByRole("listitem")).toHaveCount(5);
+  await expect(group.getByRole("listitem")).toHaveCount(4);
   await expect(group).toBeInViewport();
 });
 
@@ -153,7 +153,7 @@ test("Tab walks the releases of the day focus is on, then leaves the grid", asyn
   await page.keyboard.press("Tab");
   await expect(busy.getByRole("link").nth(1)).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(busy.getByRole("link", { name: /^3 more on / })).toBeFocused();
+  await expect(busy.getByRole("link", { name: /^2 more on / })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.locator("#main table :focus")).toHaveCount(0);
 
@@ -161,9 +161,9 @@ test("Tab walks the releases of the day focus is on, then leaves the grid", asyn
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await expect(busy.getByRole("link").nth(1)).toBeFocused();
-  await expect(busy.getByRole("link").nth(1)).toContainText("Parasite");
+  await expect(busy.getByRole("link").nth(1)).toContainText("Arrival");
   await page.keyboard.press("Enter");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Parasite" }),
+    page.getByRole("heading", { level: 1, name: "Arrival" }),
   ).toBeVisible();
 });

@@ -53,14 +53,14 @@ export async function hasPendingInterestProgress(
       JOIN "PlexIdentityMapping" m ON m."userId"=r."userId"
       JOIN "PlaybackSession" s ON s."userId"=r."userId"
         AND s."serverMachineId"=m."serverMachineId" AND s."serverAccountId"=m."serverAccountId"
-      JOIN "PlexItemClaim" c ON c."serverMachineId"=s."serverMachineId" AND c."ratingKey"=s."ratingKey" AND c.edition=r.edition
+      JOIN "PlexBinding" c ON c."serverMachineId"=s."serverMachineId" AND c."ratingKey"=s."ratingKey"
       WHERE r.id IN (${Prisma.join(requestIds)}) AND r.active AND r.direct AND NOT r.excluded
         AND r."keepingPolicy"='temporary' AND r."interestState"='expired' AND r."interestReleaseReason"='lost_interest'
         AND s.source='plex' AND s."meaningfulProgressAt" <= ${now}
         AND s."meaningfulProgressAt" > r."interestReleasedAt"
         AND s."meaningfulProgressAt" > r."interestRenewedAt"
         AND (r."lastMeaningfulProgressAt" IS NULL OR s."meaningfulProgressAt" > r."lastMeaningfulProgressAt")
-        AND c."sectionId"=ANY(m."permittedSectionIds")
+        AND c."sectionKey"=ANY(m."permittedSectionIds")
         AND (c."mediaId"=r."mediaId" OR EXISTS (
           SELECT 1 FROM "RequestCoverage" rc JOIN "MediaRequest" leaf ON leaf.id=rc."requestId"
           WHERE rc."rootRequestId"=r.id AND rc."mediaId"=c."mediaId" AND rc.edition=r.edition AND rc.active

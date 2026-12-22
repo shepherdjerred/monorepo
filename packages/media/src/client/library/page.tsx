@@ -30,7 +30,7 @@ export function LibraryPage() {
     <>
       <div className={cx("header")}>
         <PageTitle title="Library">
-          <p>Everything your household has, and what is on its way.</p>
+          <p>Everything in the shared library, and what is on its way.</p>
         </PageTitle>
         <Segmented
           label="Library views"

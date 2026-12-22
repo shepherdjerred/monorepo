@@ -1,6 +1,5 @@
 import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { importDescriptor } from "#automation/files/paths/import-descriptor.ts";
 import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
@@ -41,18 +40,12 @@ import {
 export async function publishSeriesPackMembersV1(
   initial: FileContext,
   raw: SeriesPackPublicationInputV1,
-  budget: PublicationAuthorityReadBudget,
 ): Promise<SeriesPackPublicationBatchResultV1<"published">> {
   const input = SeriesPackPublicationInputV1Schema.parse(raw);
-  const invocation = await seriesPackPublicationContextV1(
-    initial,
-    input,
-    budget,
-  );
+  const invocation = await seriesPackPublicationContextV1(initial, input);
   const parent = await loadSeriesPackPublicationRecordV1(
     initial.db,
     input.attemptId,
-    budget,
   );
   if (parent === null)
     throw new FileGuardError("publication_preparation_required");
@@ -83,7 +76,6 @@ export async function publishSeriesPackMembersV1(
       ),
     },
   });
-  budget.consume(existing === null ? 0 : 1);
   const result = (
     receiptId: string,
   ): SeriesPackPublicationBatchResultV1<"published"> => ({
@@ -111,7 +103,6 @@ export async function publishSeriesPackMembersV1(
         ),
       },
     });
-    budget.consume(1);
     const receipt = readSeriesPackPhysicalV1(previous);
     if (
       receipt.command.intentHash !== parent.reference.intentHash ||
@@ -129,7 +120,6 @@ export async function publishSeriesPackMembersV1(
     {
       reference: parent.reference,
       plan: invocation.plan,
-      budget,
       phase: "physical",
       identity: invocation.attempt.identityEvidence,
       batchIndex: input.batchIndex,
@@ -148,14 +138,14 @@ export async function publishSeriesPackMembersV1(
           recoveryEpoch: invocation.scope.birthEpoch,
         });
         store.bindAuthority(() => {
-          authority.deadline.assertActive();
+          authority.assertActive();
           guard();
         });
       }
       const operations = recording.operations(async (entry) => {
         if (!selected.some((item) => item.operationId === entry.operationId))
           throw new FileGuardError("series_pack_publication_batch_changed");
-        authority.deadline.assertActive();
+        authority.assertActive();
         await assertSeriesPackPublicationEntryV1(
           tx,
           context,
@@ -180,7 +170,6 @@ export async function publishSeriesPackMembersV1(
               },
               phase: "publish",
               context,
-              budget,
             },
           );
           await recording.assertCurrent();
@@ -254,7 +243,7 @@ export async function publishSeriesPackMembersV1(
             effects: recording.state.refs,
             entries,
           });
-          authority.deadline.assertActive();
+          authority.assertActive();
           await context.checkpoint(
             "series-pack-publication-physical-before-commit",
           );

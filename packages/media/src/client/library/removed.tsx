@@ -2,10 +2,6 @@ import { ArchiveIcon } from "lucide-react";
 import { Link } from "react-router";
 import type { MediaUser } from "#shared/contract.ts";
 import { RemovalHistoryPageSchema } from "#shared/household/calendar.ts";
-import {
-  MovieEditionKeySchema,
-  movieEditionDisplayLabel,
-} from "#shared/movie-editions/registry.ts";
 import { readApi } from "#client/api.ts";
 import {
   REMOVAL_REASON_COPY,
@@ -32,17 +28,10 @@ import {
 
 const cx = classNames(styles);
 
-/**
- * "Film", "Film, Director's cut", "Season 2", or "Season 2, episode 4:
- * Headspace". A named cut is named, because the same film's default version
- * can be in the list beside it; the default version is just the film.
- */
+/** "Film", "Season 2", or "Season 2, episode 4: Headspace". */
 function part(item: Removed): string {
   if (item.seasonNumber === null) {
-    const edition = MovieEditionKeySchema.parse(item.edition);
-    return edition === "default"
-      ? REMOVED_KIND_COPY[item.kind]
-      : `${REMOVED_KIND_COPY[item.kind]}, ${movieEditionDisplayLabel(edition)}`;
+    return REMOVED_KIND_COPY[item.kind];
   }
   return item.episodeNumber === null
     ? `Season ${String(item.seasonNumber)}`
@@ -224,7 +213,7 @@ export function LibraryRemoved({ user }: { user: MediaUser }) {
           </button>
         }
       >
-        None of the household’s most recent removals were of something you asked
+        None of the library’s most recent removals were of something you asked
         for. There are earlier ones still to look through.
       </EmptyState>
     ) : (

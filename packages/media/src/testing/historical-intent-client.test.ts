@@ -40,9 +40,11 @@ test("the historical fixture client excludes the later retirement column", () =>
 // historical client there as well.
 test("artwork column names belong to MediaItem alone", () => {
   const current = scalarFields(Current);
+  const historical = scalarFields(Historical);
   expect(current.size).toBeGreaterThan(1);
   for (const [model, fields] of current) {
-    if (model === "MediaItemScalarFieldEnum") continue;
+    if (model === "MediaItemScalarFieldEnum" || !historical.has(model))
+      continue;
     for (const name of artwork) expect(fields, model).not.toContain(name);
   }
 });

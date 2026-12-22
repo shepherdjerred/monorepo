@@ -7,10 +7,22 @@ import { ArtworkSchema } from "#shared/artwork/contract.ts";
 export const CalendarDateSchema = z.iso.date();
 export const CalendarReleaseKindSchema = z.enum([
   "episode",
+  "binge_drop",
   "theatrical",
   "digital",
   "physical",
 ]);
+export const CalendarViewModeSchema = z.enum(["upcoming", "month", "tba"]);
+export const CalendarFilterKindSchema = z.enum([
+  "all",
+  "movie",
+  "series",
+  "episode",
+  "theatrical",
+  "digital",
+  "physical",
+]);
+export const CalendarScopeSchema = z.enum(["all", "mine"]);
 export const SeriesStatusSchema = z.enum([
   "unknown",
   "continuing",
@@ -19,7 +31,7 @@ export const SeriesStatusSchema = z.enum([
 ]);
 export const MovieReleaseDateSchema = z
   .object({
-    kind: CalendarReleaseKindSchema.exclude(["episode"]),
+    kind: CalendarReleaseKindSchema.exclude(["episode", "binge_drop"]),
     region: z.literal("US"),
     date: CalendarDateSchema.nullable(),
     precision: z.enum(["day", "unknown"]),
@@ -33,29 +45,50 @@ export const MovieReleaseDateSchema = z
 export type MovieReleaseDate = z.infer<typeof MovieReleaseDateSchema>;
 export const CalendarCursorSchema = z.object({
   date: CalendarDateSchema.nullable(),
-  id: z.string().min(1).max(100),
+  id: z.string().min(1).max(160),
 });
+
+const BooleanQueryParamSchema = z
+  .union([z.boolean(), z.enum(["true", "false", "1", "0"])])
+  .transform((value) => value === true || value === "true" || value === "1")
+  .default(false);
 
 export const CalendarQuerySchema = z
   .object({
-    from: CalendarDateSchema,
-    to: CalendarDateSchema,
-    kind: z
-      .enum(["all", "episode", "theatrical", "digital", "physical"])
-      .default("all"),
+    view: CalendarViewModeSchema.default("upcoming"),
+    from: CalendarDateSchema.optional(),
+    to: CalendarDateSchema.optional(),
+    kind: CalendarFilterKindSchema.default("all"),
     status: z.enum(["all", "available", "missing"]).default("all"),
+    includeOwned: BooleanQueryParamSchema,
+    scope: CalendarScopeSchema.default("all"),
     cursor: z.string().max(512).nullable().default(null),
+    offset: z.coerce.number().int().min(0).max(10_000).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(100),
   })
-  .refine(
-    (value) =>
-      value.from <= value.to &&
-      Date.parse(value.to) - Date.parse(value.from) <= 93 * 86_400_000,
-    {
-      error: "Choose a calendar range of at most 94 days",
-    },
-  )
   .superRefine((value, context) => {
+    if (
+      value.view !== "tba" &&
+      (value.from === undefined || value.to === undefined)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["from"],
+        message: "Calendar date range requires from and to dates",
+      });
+    }
+    if (
+      value.from !== undefined &&
+      value.to !== undefined &&
+      (value.from > value.to ||
+        Date.parse(value.to) - Date.parse(value.from) > 93 * 86_400_000)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["to"],
+        message: "Choose a calendar range of at most 94 days",
+      });
+    }
     if (value.cursor === null) return;
     try {
       CalendarCursorSchema.parse(JSON.parse(value.cursor));
@@ -68,6 +101,20 @@ export const CalendarQuerySchema = z
     }
   });
 export type CalendarQuery = z.infer<typeof CalendarQuerySchema>;
+
+export const CalendarGroupedEpisodeSchema = z.object({
+  id: z.string(),
+  mediaId: z.string(),
+  title: z.string(),
+  seasonNumber: z.int().nonnegative(),
+  episodeNumber: z.int().nonnegative(),
+  availability: AvailabilitySchema,
+  observedAt: DateTimeSchema.nullable(),
+});
+export type CalendarGroupedEpisode = z.infer<
+  typeof CalendarGroupedEpisodeSchema
+>;
+
 export const CalendarEventSchema = z.object({
   id: z.string(),
   mediaId: z.string(),
@@ -83,10 +130,16 @@ export const CalendarEventSchema = z.object({
   precision: z.enum(["day", "unknown"]),
   availability: AvailabilitySchema,
   observedAt: DateTimeSchema.nullable(),
+  episodeCount: z.int().positive().optional(),
+  episodeRange: z.string().optional(),
+  groupedEpisodes: z.array(CalendarGroupedEpisodeSchema).optional(),
 });
 export const CalendarPageSchema = z.object({
   events: z.array(CalendarEventSchema).max(100),
   nextCursor: z.string().nullable(),
+  totalCount: z.int().nonnegative().optional(),
+  hasMore: z.boolean().optional(),
+  tbaCount: z.int().nonnegative().optional(),
 });
 export type CalendarEvent = z.infer<typeof CalendarEventSchema>;
 export const RemovalHistoryCursorSchema = z.object({

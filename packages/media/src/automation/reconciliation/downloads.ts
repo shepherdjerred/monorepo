@@ -6,26 +6,15 @@ import path from "node:path";
 import { queueOperation, serializable } from "#automation/store.ts";
 import { requireActiveRuntime } from "#automation/runtime.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
+import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
 import { reconcileUnconfirmedSubmission } from "#automation/acquisition-management/recovery.ts";
-import { sweepSubtitleReplacements } from "#infrastructure/subtitle-replacement/sweep.ts";
 import { acquisitionInvocation } from "#automation/acquisition-management/invocation.ts";
 import { managedAttemptAuthority } from "#automation/acquisition-management/attempt.ts";
 import { recordedAcquisitionIdentity } from "#shared/acquisition/recorded-identity.ts";
 import { MediaError } from "#application/errors.ts";
-import { movieManagementContext } from "#automation/movie-editions/management-context.ts";
 import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
-import { queueTerminalMovieRetryV4 } from "#automation/movie-editions/retry/sweep.ts";
 import { settleRedundantTransfer } from "#automation/transfer-recovery/settle.ts";
-import {
-  PLEX_EXCLUSION_PROOF_REQUIRED,
-  hasLibraryPlexExclusionDatabaseProof,
-} from "#automation/plex-exclusion/proof.ts";
-import {
-  fetchOwnedTorrentObservation,
-  runCursorNullDownloadSweepPhases,
-} from "./download-phases.ts";
 
 const failedStatuses = new Set([
   "FAILED",
@@ -35,26 +24,14 @@ const failedStatuses = new Set([
 ]);
 
 export async function sweepDownloads(
-  initial: MediaAutomationContext,
+  context: MediaAutomationContext,
   cursor: string | null,
 ) {
-  const context = movieManagementContext(initial);
-  const execution = context.plexBindingExecution();
-  execution.assertActive();
   if (cursor === null) {
-    await runCursorNullDownloadSweepPhases({
-      execution,
-      refreshWriterLease: (signal) => context.refreshWriterLease(signal),
-      refreshExclusionProofs: (signal) =>
-        context.refreshExclusionProofs(signal),
-      sweepSubtitleReplacements: () => sweepSubtitleReplacements(context),
-      settleRuntime: async () => {
-        const runtime = await requireActiveRuntime(context.db);
-        await (runtime.active
-          ? settleRedundantTransfer(context, runtime.epoch)
-          : settleUnstartedAcquisitionHolds(context.db));
-      },
-    });
+    const runtime = await requireActiveRuntime(context.db);
+    await (runtime.active
+      ? settleRedundantTransfer(context, runtime.epoch)
+      : settleUnstartedAcquisitionHolds(context.db));
   }
   return await sweepDownloadAttempts(context, cursor);
 }
@@ -90,11 +67,7 @@ async function sweepDownloadAttempts(
 ) {
   const attempts = await context.db.acquisitionAttempt.findMany({
     where: {
-      OR: [
-        { edition: "default" },
-        { identityEvidence: { path: ["schemaVersion"], equals: 2 } },
-        { identityEvidence: { path: ["schemaVersion"], equals: 3 } },
-      ],
+      edition: "default",
       ...(cursor === null ? {} : { id: { gt: cursor } }),
       state: { notIn: ["completed", "obsolete", "rejected"] },
     },
@@ -119,64 +92,25 @@ async function sweepDownloadAttempt(
   runtime: Awaited<ReturnType<typeof requireActiveRuntime>>,
 ) {
   if (!runtime.active || attempt.recoveryEpoch !== runtime.epoch) return;
-  const recorded = recordedAcquisitionIdentity(attempt.identityEvidence);
-  if (
-    recorded !== null &&
-    (recorded.schemaVersion === 2 || recorded.schemaVersion === 3)
-  ) {
-    context.movieManagement?.budget.consume(
-      1 + (attempt.torrent === null ? 0 : 1),
-    );
-    await reconcileUnconfirmedSubmission(
-      context,
-      attempt.id,
-      context.movieManagement?.budget,
-    );
-    await queueTerminalMovieRetryV4(context, {
-      attemptId: attempt.id,
-      scope: recorded.scope,
-    });
-    return;
-  }
   await sweepOrdinaryDownloadAttempt(context, attempt, runtime.epoch);
 }
 
-async function ordinaryExclusionGate(
+async function isRecoverableCompleted(
   context: MediaAutomationContext,
   observedAttempt: AcquisitionAttempt,
   coordinatorId: string,
-): Promise<{ allowed: boolean; recoverableCompleted: boolean }> {
+): Promise<boolean> {
+  if (observedAttempt.state === "cancelled") return false;
   const coordinator = await context.db.operation.findUnique({
     where: { id: coordinatorId },
     select: { status: true, result: true },
   });
-  const recoverableCompleted =
-    observedAttempt.state !== "cancelled" &&
-    ((coordinator?.status === "reconciling" &&
-      z
-        .object({ reason: z.literal(PLEX_EXCLUSION_PROOF_REQUIRED) })
-        .safeParse(coordinator.result).success) ||
-      (coordinator?.status === "completed" &&
-        z
-          .object({ reason: z.literal("intent_changed") })
-          .safeParse(coordinator.result).success));
-  if (observedAttempt.state === "imported")
-    return { allowed: true, recoverableCompleted };
-  const item = await context.db.mediaItem.findFirst({
-    where: { id: { in: observedAttempt.mediaIds } },
-    select: { kind: true },
-  });
-  if (item === null) {
-    throw new Error(
-      `Acquisition attempt ${observedAttempt.id} has no existing media item`,
-    );
-  }
-  const libraryKind = item.kind === "movie" ? "movies" : "tv";
-  const allowed = await hasLibraryPlexExclusionDatabaseProof(
-    context.db,
-    libraryKind,
+  return (
+    coordinator?.status === "completed" &&
+    z
+      .object({ reason: z.literal("intent_changed") })
+      .safeParse(coordinator.result).success
   );
-  return { allowed, recoverableCompleted };
 }
 
 async function sweepOrdinaryDownloadAttempt(
@@ -196,19 +130,18 @@ async function sweepOrdinaryDownloadAttempt(
       sourcePath: path.join(context.downloadRoot, "media", attempt.id),
     });
   const coordinatorId = attempt.coordinatorOperationId ?? attempt.operationId;
-  const gate = await ordinaryExclusionGate(
+  const recoverableCompleted = await isRecoverableCompleted(
     context,
     observedAttempt,
     coordinatorId,
   );
-  if (!gate.allowed) return;
   const root = await context.describeWorkflow(
     `media-operation-${coordinatorId}`,
   );
   if (
     root === null ||
     (!failedStatuses.has(root.status) &&
-      !(gate.recoverableCompleted && root.status === "COMPLETED"))
+      !(recoverableCompleted && root.status === "COMPLETED"))
   )
     return;
   const child = await context.describeWorkflow(`media-acquire-${attempt.id}`);
@@ -247,7 +180,7 @@ async function recoverTerminalCoordinator(
     : context;
   await serializable(context.db, async (tx) => {
     await lockAcquisitionMedia(tx, attempt.mediaIds);
-    await assertNoPublicationCompensationFence(tx, {
+    await assertNoPendingSeriesPackPublicationV1(tx, {
       mediaIds: attempt.mediaIds,
     });
     await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
@@ -259,7 +192,6 @@ async function recoverTerminalCoordinator(
     });
     if (
       state.mode !== "active" ||
-      !state.ownershipConfirmed ||
       state.recoveryEpoch !== terminal.epoch ||
       (current.coordinatorOperationId ?? current.operationId) !==
         terminal.coordinatorId
@@ -311,7 +243,6 @@ async function recoverTerminalCoordinator(
       targetId: mediaId,
       payload: { mediaId, generation: intent.generation },
     });
-    if (managed) invocation.libraryManagement?.freshness.assertActive();
   });
 }
 
@@ -327,28 +258,29 @@ async function observeDownload(
   },
 ) {
   if (!torrent.owned || torrent.sourcePath === null) return;
-  const observation = await fetchOwnedTorrentObservation(
-    context.qbittorrent,
-    context.plexBindingExecution(),
-    {
-      infoHash: torrent.infoHash,
-      operationId: torrent.operationId,
-      sourcePath: torrent.sourcePath,
-      attemptId: torrent.attemptId,
-    },
-  );
-  if (observation === null) {
+  await context.qbittorrent.login();
+  const observed = await context.qbittorrent.observe(torrent.infoHash);
+  if (observed === null) {
     await context.db.torrent.update({
       where: { id: torrent.id },
       data: { state: "missing", observedAt: new Date() },
     });
     return;
   }
+  context.qbittorrent.validateOwnership(observed, {
+    attemptId: torrent.attemptId,
+    operationId: torrent.operationId,
+    savePath: torrent.sourcePath,
+  });
+  const files =
+    observed.progress === 1
+      ? await context.qbittorrent.files(observed.hash)
+      : [];
   await serializable(context.db, async (tx) => {
     await tx.torrent.update({
       where: { id: torrent.id },
       data: {
-        observation,
+        observation: { torrent: observed, files },
         observedAt: new Date(),
       },
     });

@@ -4,7 +4,6 @@ import { PrismaLibraryApplication } from "#infrastructure/library/views/library.
 import { libraryMember } from "#infrastructure/library/views/library.test-support.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { RequestInterestCommands } from "#infrastructure/request-interest/commands.ts";
-import { grantTestLease } from "#testing/authority.ts";
 
 const settings = {
   serverMachineId: "fixture-server",
@@ -49,10 +48,9 @@ export async function titleHousehold(db: Database) {
 
 /** Commands, unlike reads, need a household that is running. */
 export async function runningHousehold(db: Database) {
-  await grantTestLease(db);
   await db.mediaRuntimeState.update({
     where: { id: "singleton" },
-    data: { mode: "active", ownershipConfirmed: true, recoveryEpoch: 0 },
+    data: { mode: "active", recoveryEpoch: 0 },
   });
 }
 

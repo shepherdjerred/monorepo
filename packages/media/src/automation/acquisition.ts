@@ -36,15 +36,11 @@ import {
   RankedCandidateUnavailable,
 } from "./acquisition-management/series-pack/ranked-selection.ts";
 import { seriesPackIdentityV1 } from "#shared/acquisition/library-management.ts";
-import { assertNoExternalLibrary } from "#infrastructure/external-library/protection.ts";
 import { EpisodeSearchDeferred } from "./provider-search/episode-search.ts";
 import { FilePlanSchema } from "./files/types.ts";
 import { hasUpgradeOverlap } from "./files/paths/upgrade-overlap.ts";
+import { isUpgradeLocked } from "./variants/acquisition-filter.ts";
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
-import {
-  PLEX_EXCLUSION_PROOF_REQUIRED,
-  hasLibraryPlexExclusionDatabaseProof,
-} from "./plex-exclusion/proof.ts";
 type AcquisitionActivities = Pick<
   MediaNetworkActivities,
   "reconcileMediaIntent" | "submitMediaTorrent" | "observeMediaAcquisition"
@@ -55,8 +51,6 @@ async function inactiveRuntimeHold(
   runtime: { active: boolean; epoch: number },
   target: {
     automationEpoch: number;
-    libraryKind: "movies" | "tv";
-    skipExclusionProof: boolean;
   },
 ): Promise<
   | { status: "waiting"; attemptId: null; reason: "runtime_observe" }
@@ -65,11 +59,6 @@ async function inactiveRuntimeHold(
       status: "blocked";
       attemptId: null;
       reason: "intent_ownership_unconfirmed";
-    }
-  | {
-      status: "blocked";
-      attemptId: null;
-      reason: typeof PLEX_EXCLUSION_PROOF_REQUIRED;
     }
   | null
 > {
@@ -88,18 +77,6 @@ async function inactiveRuntimeHold(
       status: "blocked",
       attemptId: null,
       reason: "intent_ownership_unconfirmed",
-    };
-  if (
-    !target.skipExclusionProof &&
-    !(await hasLibraryPlexExclusionDatabaseProof(
-      context.db,
-      target.libraryKind,
-    ))
-  )
-    return {
-      status: "blocked",
-      attemptId: null,
-      reason: PLEX_EXCLUSION_PROOF_REQUIRED,
     };
   return null;
 }
@@ -142,19 +119,11 @@ async function reconcile(
     intent.media.airDate.getTime() > Date.now()
   )
     return { status: "waiting", attemptId: null, reason: "not_yet_aired" };
-  const existingReservation =
-    await context.db.acquisitionReservation.findUnique({
-      where: targetWhere(defaultScope(input.mediaId)),
-      select: { attempt: { select: { state: true } } },
-    });
   const runtime = await requireActiveRuntime(context.db);
   const hold = await inactiveRuntimeHold(context, runtime, {
     automationEpoch: intent.automationEpoch,
-    libraryKind: intent.media.kind === "movie" ? "movies" : "tv",
-    skipExclusionProof: existingReservation?.attempt.state === "imported",
   });
   if (hold !== null) return hold;
-  await assertNoExternalLibrary(context.db, [input.mediaId]);
   const profile = await loadProfile(context.db, input.mediaId);
   if (profile === null)
     return {
@@ -192,6 +161,7 @@ async function reconcileSelection(
       releaseId: z.string().optional(),
       feedSourceId: z.uuid().optional(),
       identityDecision: z.unknown().optional(),
+      force: z.boolean().optional(),
     })
     .parse(operation.payload);
   const rankedEpisode =
@@ -205,6 +175,15 @@ async function reconcileSelection(
     ? readSeriesPackSelectionV1(operation)
     : null;
   const selected = selection.releaseId ?? pinnedPack?.releaseId;
+  if (
+    selected === undefined &&
+    (await isUpgradeLocked(context.db, input.mediaId))
+  )
+    return {
+      status: "available",
+      attemptId: null,
+      reason: "upgrade_locked",
+    };
   const candidates =
     selected === undefined
       ? await searchCandidates(context, input.mediaId, profile, {
@@ -225,7 +204,8 @@ async function reconcileSelection(
     releaseId,
     profile,
     mediaId: input.mediaId,
-    reviewed: selection.identityDecision !== undefined,
+    reviewed:
+      selection.identityDecision !== undefined || selection.force === true,
     operationId: input.operationId,
     generation: input.generation,
     mediaKind: media.kind,
@@ -233,11 +213,7 @@ async function reconcileSelection(
   if (blocker !== null)
     return { status: "blocked", attemptId: null, reason: blocker };
   return reservationResult(
-    await reserveCandidate(context, input, {
-      releaseId,
-      profile,
-      epoch,
-    }),
+    await reserveCandidate(context, input, { releaseId, profile, epoch }),
   );
 }
 

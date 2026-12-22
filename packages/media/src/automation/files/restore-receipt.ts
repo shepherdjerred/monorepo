@@ -1,5 +1,5 @@
 import { storedFilePath } from "./paths/locations.ts";
-import { assertDefaultPhysicalAsset } from "#infrastructure/handoff/default-edition.ts";
+import { assertDefaultPhysicalAsset } from "#infrastructure/runtime/default-edition.ts";
 import { z } from "zod";
 import {
   FileGuardError,
@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from "./types.ts";
 import { assertRuntime } from "./guards.ts";
-import { recordsAuthorized } from "#infrastructure/handoff/authority.ts";
+import { recordsAuthorized } from "#infrastructure/runtime/authority.ts";
 
 export async function recordRestoreReceipt(input: {
   tx: Transaction;

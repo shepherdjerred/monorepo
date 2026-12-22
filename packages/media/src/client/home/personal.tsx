@@ -1,5 +1,3 @@
-import { ShieldCheckIcon } from "lucide-react";
-import { Link } from "react-router";
 import type { MediaUser } from "#shared/contract.ts";
 import type { RequestInterestCommand } from "#shared/household/interests.ts";
 import { ErrorNotice } from "#client/components.tsx";
@@ -32,7 +30,6 @@ import {
   playedOf,
   type InterestCheck,
   type OnTheWayTitle,
-  type OwnerDecision,
 } from "./model.ts";
 import type { HomeReads, PlaybackSession, Read } from "./reads.ts";
 
@@ -125,79 +122,9 @@ function CheckItem({
   );
 }
 
-/** "Dune", "Dune and Alien", or "Dune, Alien, Heat, and 2 more". */
-function named(titles: readonly string[]): string {
-  const NAMED = 3;
-  const more = titles.length - NAMED;
-  return new Intl.ListFormat(undefined, { type: "conjunction" }).format(
-    more > 0
-      ? [...titles.slice(0, NAMED), `${String(more)} more`]
-      : [...titles],
-  );
-}
-
-/** The recovery read lists at most this many held titles. */
-const HELD_LIMIT = 100;
-
-function heldTitle(count: number): string {
-  if (count >= HELD_LIMIT) {
-    return `At least ${String(HELD_LIMIT)} titles are held after a restore`;
-  }
-  return count === 1
-    ? "1 title is held after a restore"
-    : `${String(count)} titles are held after a restore`;
-}
-
-function DecisionItem({ decision }: { decision: OwnerDecision }) {
-  const mark = (
-    <div className={cx("mark")}>
-      <ShieldCheckIcon aria-hidden="true" />
-    </div>
-  );
-  if (decision.kind === "held") {
-    return (
-      <Item
-        media={mark}
-        title={heldTitle(decision.count)}
-        action={
-          <Link className="button" to="/recovery">
-            Review held titles
-          </Link>
-        }
-      >
-        <ItemDetail>
-          They stay in the library until a household review says what everyone
-          still wants.
-        </ItemDetail>
-      </Item>
-    );
-  }
-  return (
-    <Item
-      media={mark}
-      title="A household review is open"
-      action={
-        <Link
-          className="button"
-          to={`/recovery/${encodeURIComponent(decision.reviewId)}`}
-        >
-          Open the review
-        </Link>
-      }
-    >
-      <ItemDetail>
-        {`${named(decision.titles)} ${
-          decision.titles.length === 1 ? "stays" : "stay"
-        } protected until everyone has answered and you apply the review.`}
-      </ItemDetail>
-    </Item>
-  );
-}
-
 /**
  * What is waiting on the reader: their "still watching?" checks, with the
- * answers the Library's Mine view gives, and for the owner what a restore
- * left to decide, each with a link to the page that decides it.
+ * answers the Library's Mine view gives.
  */
 export function NeedsAnswer({
   user,
@@ -215,7 +142,7 @@ export function NeedsAnswer({
     ...read.checks.filter((check) => !answered.has(check.interest.requestId)),
     ...[...answered.values()].map((entry) => entry.check),
   ].sort(byDeadline);
-  const count = checks.length + read.decisions.length;
+  const count = checks.length;
   // For most people nothing is waiting, so the section holds no place while
   // its reads are out: it is on the page once one of them brings something.
   if (!sectionShown(read, count, false)) return null;
@@ -235,12 +162,6 @@ export function NeedsAnswer({
               check={check}
               answer={answered.get(check.interest.requestId)?.action}
               onAnswered={onAnswered}
-            />
-          ))}
-          {read.decisions.map((decision) => (
-            <DecisionItem
-              key={decision.kind === "review" ? decision.reviewId : "held"}
-              decision={decision}
             />
           ))}
         </Items>

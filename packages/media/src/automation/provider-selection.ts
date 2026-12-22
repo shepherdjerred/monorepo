@@ -8,6 +8,7 @@ import {
 import type { QualityProfile } from "#shared/contract.ts";
 import type { ProgressiveRank } from "#shared/quality-guide/contract.ts";
 import { evaluateProviderSelection } from "#domain/provider-selection.ts";
+import { defaultProviderPriority } from "#domain/provider-tier.ts";
 import { StoredCandidateSchema } from "./providers.ts";
 import {
   observedProviderSeeders,
@@ -63,6 +64,7 @@ export async function selectProviderCandidate(
   return admission.accepted || (discovery && admission.eligibleAt !== null)
     ? {
         id: input.releaseId,
+        providerId: admission.providerId,
         rank: input.rank,
         score: input.score,
         priority: admission.priority,
@@ -89,16 +91,12 @@ export async function providerCandidateAdmission(
     return context.db.$transaction((tx) =>
       providerCandidateAdmission(context, input, tx),
     );
-  const budget =
-    context.movieManagement?.budget ?? context.libraryManagement?.budget;
-  budget?.consume(4);
   const result = await readProviderCandidateAdmission(
     context,
     input,
     transaction,
   );
   if (result.eligibleAt !== null) {
-    budget?.consume(2);
     await queueDelayRecheck(transaction, input, new Date(result.eligibleAt));
   }
   return result;
@@ -121,7 +119,7 @@ export async function readProviderCandidateAdmission(
     ...z.record(z.string(), z.unknown()).parse(provider.configuration),
   });
   const policy = configuration.selection ?? {
-    priority: 25,
+    priority: defaultProviderPriority(provider.id),
     minimumSeeders: 0,
     delaySeconds: 0,
     bypassAtHighestQuality: false,
@@ -132,6 +130,7 @@ export async function readProviderCandidateAdmission(
       reason: "provider_disabled",
       eligibleAt: null,
       priority: policy.priority,
+      providerId: provider.id,
     };
   if (await hasRetainedSeasonCompensation(context, transaction, release, input))
     return {
@@ -139,6 +138,7 @@ export async function readProviderCandidateAdmission(
       reason: duplicateObsolete.reason,
       eligibleAt: null,
       priority: policy.priority,
+      providerId: provider.id,
     };
   const failed = await transaction.acquisitionAttempt.findFirst({
     where: {
@@ -203,7 +203,7 @@ export async function readProviderCandidateAdmission(
     highestQualityRank: highestProviderQualityRank(input.profile),
     rejected: failed !== null || rejectedAsset !== null,
   });
-  return { ...result, priority: policy.priority };
+  return { ...result, priority: policy.priority, providerId: provider.id };
 }
 
 function legacyAvailability(

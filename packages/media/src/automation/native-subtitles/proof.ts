@@ -3,13 +3,13 @@ import { lstat } from "node:fs/promises";
 import type { ContentProof } from "#filesystem/content-proof.ts";
 import type { MediaProbe } from "#filesystem/media-tools.ts";
 import { safePath } from "#filesystem/operations-io.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import {
   NativeSubtitleEvidenceSchema,
   type NativeSubtitleEvidence,
   type NativeSubtitleSnapshot,
 } from "#shared/native-subtitles.ts";
-import { unmanagedSidecars } from "#automation/handoff/sidecars.ts";
+import { unmanagedSidecars } from "#automation/subtitles/sidecars.ts";
 
 export type NativeSubtitleFile = {
   assetId: string;

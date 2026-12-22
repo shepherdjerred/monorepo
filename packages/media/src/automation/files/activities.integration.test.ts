@@ -331,11 +331,6 @@ test("only an authenticated owner confirmation bypasses watch and notification g
   });
   expect(retainedOperation.result).toBeNull();
   expect(
-    await db.retentionPlexProjection.count({
-      where: { decisionId: decision.id },
-    }),
-  ).toBe(0);
-  expect(
     await activities.purgeMediaFiles({
       ...input,
       operationId: crypto.randomUUID(),

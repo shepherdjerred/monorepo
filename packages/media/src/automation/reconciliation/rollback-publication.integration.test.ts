@@ -3,8 +3,8 @@ import { rm } from "node:fs/promises";
 import { automationTestHarness } from "#testing/automation.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
-import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
-import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
+import { sharedTvFileFixture } from "#testing/shared-tv-fixture.ts";
+import { preparePhysicalPublication } from "#testing/plex-binding-fixture.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 

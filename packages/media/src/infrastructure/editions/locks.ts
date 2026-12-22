@@ -136,19 +136,6 @@ export async function lockDefaultScopes(
       (item) => !existing.some((target) => target.mediaId === item.id),
     )) {
       const root = canonicalRootId(row);
-      if (root !== null)
-        await tx.mediaEditionDefinition.upsert({
-          where: { rootMediaId_key: { rootMediaId: root, key: "default" } },
-          create: {
-            rootMediaId: root,
-            key: "default",
-            policy: "standard_unmarked",
-            pathLabel: "",
-            plexLabel: "",
-            displayLabel: "No specific edition",
-          },
-          update: {},
-        });
       await tx.mediaIntent.create({
         data: {
           mediaId: row.id,

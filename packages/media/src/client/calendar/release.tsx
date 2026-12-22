@@ -1,13 +1,21 @@
 import { CheckIcon } from "lucide-react";
 import { Link } from "react-router";
-import type { CalendarEvent } from "#shared/household/calendar.ts";
-import { AVAILABILITY_COPY } from "#client/presentation/availability.ts";
+import type {
+  CalendarEvent,
+  CalendarGroupedEpisode,
+} from "#shared/household/calendar.ts";
+import { CALENDAR_STATUS_COPY } from "#client/presentation/calendar.ts";
 import { classNames } from "#client/ui/class-names.ts";
 import { Poster } from "#client/ui/poster.tsx";
 import { StatePill } from "#client/ui/poster-card.tsx";
 import { useOpensTitle } from "#client/ui/motion/title-transition.ts";
-import styles from "./calendar.module.css";
-import { releaseDetail, releaseShortDetail, releaseTitle } from "./events.ts";
+import styles from "./release.module.css";
+import {
+  releaseDetail,
+  releaseKindPill,
+  releaseShortDetail,
+  releaseTitle,
+} from "./events.ts";
 
 const cx = classNames(styles);
 
@@ -16,13 +24,53 @@ function titleAddress(event: CalendarEvent): string {
   return `/media/${encodeURIComponent(event.rootMediaId)}`;
 }
 
-/** One release as a row of a list: poster, title, what it is, where it stands. */
+function padEpisodeNumber(episodeNumber: number): string {
+  return `E${String(episodeNumber).padStart(2, "0")}`;
+}
+
+/**
+ * Native `<details>` disclosure for a grouped binge drop so a viewer can
+ * inspect individual episodes without cluttering the day list.
+ */
+function BingeEpisodesDisclosure({
+  episodes,
+}: {
+  episodes: readonly CalendarGroupedEpisode[];
+}) {
+  return (
+    <details className={cx("bingeDetails")}>
+      <summary className={cx("bingeSummary")}>
+        {`Show ${String(episodes.length)} episodes`}
+      </summary>
+      <ol className={cx("bingeList")}>
+        {episodes.map((episode) => (
+          <li key={episode.id} className={cx("bingeEpisode")}>
+            <span className={cx("bingeCode")}>
+              {padEpisodeNumber(episode.episodeNumber)}
+            </span>
+            <span className={cx("bingeTitle")}>{episode.title}</span>
+            <StatePill state={CALENDAR_STATUS_COPY[episode.availability]} />
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+/** One release as a row of a list: poster, title, kind pill, status pill. */
 function ReleaseRow({ event }: { event: CalendarEvent }) {
   const opens = useOpensTitle(
     titleAddress(event),
     { path: event.artwork.posterPath, title: releaseTitle(event) },
     `row ${event.id}`,
   );
+  const grouped =
+    event.kind === "binge_drop" &&
+    event.groupedEpisodes !== undefined &&
+    event.groupedEpisodes.length > 0
+      ? event.groupedEpisodes
+      : null;
+
   return (
     <li className={cx("release")}>
       <div className={cx("releasePoster")}>
@@ -44,13 +92,21 @@ function ReleaseRow({ event }: { event: CalendarEvent }) {
         <p className={cx("releaseDetail")}>{releaseDetail(event)}</p>
       </div>
       <div className={cx("releaseState")}>
-        <StatePill state={AVAILABILITY_COPY[event.availability]} />
+        <span className={cx("kindPill")} data-kind={event.kind}>
+          {releaseKindPill(event)}
+        </span>
+        <StatePill state={CALENDAR_STATUS_COPY[event.availability]} />
       </div>
+      {grouped !== null && (
+        <div className={cx("releaseDisclosure")}>
+          <BingeEpisodesDisclosure episodes={grouped} />
+        </div>
+      )}
     </li>
   );
 }
 
-/** A day's releases, or the undated ones, as rows. */
+/** A day's releases, or the TBA queue, as rows. */
 export function ReleaseList({
   events,
   label,
@@ -80,7 +136,7 @@ export function SquareRelease({
   /** Whether Tab stops here: only in the day the grid's focus is on. */
   reachable: boolean;
 }) {
-  const state = AVAILABILITY_COPY[event.availability];
+  const state = CALENDAR_STATUS_COPY[event.availability];
   const opens = useOpensTitle(
     titleAddress(event),
     { path: event.artwork.posterPath, title: releaseTitle(event) },

@@ -10,9 +10,7 @@ import {
 } from "@shepherdjerred/media/testing/system";
 import { createLeasedLocalTemporalEnvironment } from "#lib/fixtures/temporal-lease.ts";
 import { watchExecution } from "#activities/media/watch-execution.ts";
-import { compensationExecution } from "#activities/media/compensation-execution.ts";
-import { plexBindingExecution } from "#activities/media/plex-binding-execution.ts";
-import { createPlexBindingNetworkActivities } from "#activities/media/plex-binding.ts";
+import { mediaExecution } from "#activities/media/execution.ts";
 import { createPlexPublicationActivities } from "#activities/media/plex-publication.ts";
 import { createPlexBoundConsumerActivities } from "#activities/media/plex-consumers.ts";
 import { createPlexCleanupActivities } from "#activities/media/plex-cleanup.ts";
@@ -57,8 +55,8 @@ try {
     startWorkflow: starter.start,
     describeWorkflow: starter.describe,
     watchExecution,
-    plexBindingExecution,
-    compensationExecution,
+    plexBindingExecution: watchExecution,
+    compensationExecution: mediaExecution,
     ui: inspectUi,
     checkpoint: (phase) => {
       heartbeat({ phase });
@@ -125,7 +123,6 @@ try {
     },
     activities: {
       ...scenario.network,
-      ...createPlexBindingNetworkActivities(load),
       ...createPlexPublicationActivities(load),
       ...createPlexBoundConsumerActivities(load),
       ...createPlexCleanupActivities(load),

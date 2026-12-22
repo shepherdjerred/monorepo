@@ -4,7 +4,6 @@ import type {
   Prisma,
   ReleaseCandidate,
 } from "#generated/prisma/client.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import type { LibraryManagementInvocation } from "#infrastructure/acquisition-identity/library-policy.ts";
 import {
   SeriesPackSelectionV1Schema,
@@ -12,7 +11,6 @@ import {
 } from "#shared/acquisition/series-pack-v1.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
 import { loadSeriesPackInterpretationV1 } from "./parent.ts";
 import { seriesPackCatalogV1, seriesPackChanged } from "./catalog.ts";
 
@@ -47,7 +45,6 @@ export function readSeriesPackSelectionV1(operation: Operation) {
 export async function selectedSeriesPackCandidateV1(
   tx: Prisma.TransactionClient,
   input: { operation: Operation; release: ReleaseCandidate },
-  budget: PublicationAuthorityReadBudget,
 ) {
   const selection = readSeriesPackSelectionV1(input.operation);
   if (selection === null) return null;
@@ -56,7 +53,6 @@ export async function selectedSeriesPackCandidateV1(
   const parent = await loadSeriesPackInterpretationV1(
     tx,
     selection.selected,
-    budget,
     input.release,
   );
   if (parent.value.releaseId !== input.release.id)
@@ -75,20 +71,14 @@ export async function recordSeriesPackSelectionV1(
     generation: number;
     captured: CapturedSeriesPackV1;
   },
-  invocation: LibraryManagementInvocation,
+  _invocation: LibraryManagementInvocation,
 ) {
-  invocation.freshness.assertActive();
   await lockAcquisitionMedia(tx, input.captured.attributes.mediaIds);
   await tx.$queryRaw`SELECT id FROM "Operation" WHERE id=${input.operationId} FOR UPDATE`;
   const operation = await tx.operation.findUniqueOrThrow({
     where: { id: input.operationId },
   });
-  invocation.budget.consume(1);
-  const parent = await loadSeriesPackInterpretationV1(
-    tx,
-    input.captured,
-    invocation.budget,
-  );
+  const parent = await loadSeriesPackInterpretationV1(tx, input.captured);
   const value = SeriesPackSelectionV1Schema.parse({
     schemaVersion: 1,
     releaseId: parent.value.releaseId,
@@ -104,11 +94,10 @@ export async function recordSeriesPackSelectionV1(
       );
     return prior;
   }
-  const current = await seriesPackCatalogV1(
-    tx,
-    { primaryMediaId: input.primaryMediaId, range: parent.value.range },
-    invocation.budget,
-  );
+  const current = await seriesPackCatalogV1(tx, {
+    primaryMediaId: input.primaryMediaId,
+    range: parent.value.range,
+  });
   const command = z
     .object({
       operationId: z.uuid(),
@@ -132,8 +121,6 @@ export async function recordSeriesPackSelectionV1(
     throw seriesPackChanged(
       "Original coordinator generation or whole-pack interpretation changed",
     );
-  await bindPlexTransactionDeadline(tx, invocation.freshness);
   await tx.$executeRaw`UPDATE "Operation" SET result=COALESCE(result,'{}'::jsonb) || jsonb_build_object('seriesPackSelectionV1',${JSON.stringify(value)}::jsonb) WHERE id=${input.operationId}`;
-  invocation.freshness.assertActive();
   return value;
 }

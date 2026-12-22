@@ -16,7 +16,7 @@ import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks
 import { providerCandidateAdmission } from "#automation/provider-selection.ts";
 import { compileQualityGuide } from "#domain/quality-guide/compile.ts";
 import guides from "#domain/quality-guide/guide-fixture.json";
-import { prepareResolvedEvidence } from "#migration/runtime-evidence.ts";
+import { prepareResolvedEvidence } from "#automation/resolved-evidence/runtime-evidence.ts";
 import type { QualityProfile, ReleaseAttributes } from "#shared/contract.ts";
 
 const h = automationTestHarness(),
@@ -30,12 +30,12 @@ test.each([
   {
     kind: "movie",
     measuredBytes: null,
-    workflow: "reconcile_movie_edition_v4",
+    workflow: "reconcile_media",
   },
   {
     kind: "movie",
     measuredBytes: 100_000_000_001,
-    workflow: "reconcile_movie_edition_v4",
+    workflow: "reconcile_media",
   },
   {
     kind: "series",

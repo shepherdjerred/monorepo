@@ -1,13 +1,9 @@
 import { expect } from "vitest";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
-import {
-  grantTestLease,
-  grantTestRequesterAccess,
-} from "#testing/authority.ts";
+import { grantTestRequesterAccess } from "#testing/authority.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { PrismaAuthStore } from "#infrastructure/auth-store.ts";
 import { createMediaApp, type MediaAppDependencies } from "./app.ts";
-import { createTestDefaultTarget } from "#testing/editions.ts";
 
 /** Real command and HTTP middleware; identity is deliberately stale across revocation. */
 export async function verifyRevokedRetryHttp(
@@ -17,10 +13,9 @@ export async function verifyRevokedRetryHttp(
   const cluster = await startMediaTestPostgres();
   const db = cluster.database;
   try {
-    await grantTestLease(db, 2);
     await db.mediaRuntimeState.update({
       where: { id: "singleton" },
-      data: { mode: "active", ownershipConfirmed: true, recoveryEpoch: 2 },
+      data: { mode: "active", recoveryEpoch: 2 },
     });
     const actor = await db.mediaUser.create({
       data: {
@@ -36,9 +31,14 @@ export async function verifyRevokedRetryHttp(
         externalIds: { plexSectionId: "1" },
       },
     });
-    await createTestDefaultTarget(db, media.id, {
-      automationEpoch: 1,
-      generation: 4,
+    await db.mediaIntent.create({
+      data: {
+        mediaId: media.id,
+        edition: "default",
+        editionRootId: media.id,
+        automationEpoch: 1,
+        generation: 4,
+      },
     });
     await db.mediaRequest.create({
       data: { mediaId: media.id, userId: actor.id },

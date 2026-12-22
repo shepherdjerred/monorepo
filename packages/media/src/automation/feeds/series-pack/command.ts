@@ -5,7 +5,6 @@ import {
   MatchFeedSourceV1Schema,
   type MatchFeedSourceV1,
 } from "#shared/feeds/contract.ts";
-import type { LibraryManagementInvocation } from "#infrastructure/acquisition-identity/library-policy.ts";
 
 export const SeriesPackFeedProgressV1Schema = FeedMatchProgressV1Schema.extend({
   protection: z
@@ -22,10 +21,7 @@ export const cursorPosition = (
 export async function seriesPackFeedCommandV1(
   tx: Prisma.TransactionClient,
   input: MatchFeedSourceV1,
-  invocation: LibraryManagementInvocation,
 ) {
-  invocation.freshness.assertActive();
-  invocation.budget.consume(1);
   const operation = await tx.operation.findUniqueOrThrow({
     where: { id: input.operationId },
   });
@@ -60,7 +56,6 @@ export async function seriesPackFeedCommandV1(
     (operation.status === "completed" && !progress.completed)
   )
     throw new Error("Series pack feed progress changed its actual source");
-  invocation.freshness.assertActive();
   return { operation, progress, raw };
 }
 
@@ -73,9 +68,7 @@ export async function advanceSeriesPackFeedV1(
     prior: SeriesPackFeedProgressV1 | undefined;
     next: SeriesPackFeedProgressV1;
   },
-  invocation: LibraryManagementInvocation,
 ) {
-  invocation.freshness.assertActive();
   const next = SeriesPackFeedProgressV1Schema.parse(input.next);
   if (next.sourceId !== input.sourceId)
     throw new Error("Series pack feed checkpoint changed source");
@@ -86,6 +79,5 @@ export async function advanceSeriesPackFeedV1(
     AND (result->'seriesPackFeedMatchV1') IS NOT DISTINCT FROM ${prior}::jsonb`;
   if (count !== 1)
     throw new Error("Series pack feed checkpoint changed concurrently");
-  invocation.freshness.assertActive();
   return next;
 }

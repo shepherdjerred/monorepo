@@ -94,7 +94,6 @@ async function releaseCompensatedReservation(
     const receipt = ReceiptSchema.parse(attempt.failure).rollbackReceipt;
     if (
       runtime.mode !== "active" ||
-      !runtime.ownershipConfirmed ||
       runtime.recoveryEpoch !== attempt.recoveryEpoch ||
       attempt.state !== "rolled_back" ||
       attempt.edition !== "default" ||

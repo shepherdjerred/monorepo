@@ -3,10 +3,8 @@ import { automationTestHarness } from "#testing/automation.ts";
 import { createAcquisitionActivities } from "#automation/acquisition.ts";
 import { PrismaMediaCommands } from "#infrastructure/commands.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
-import { prepareMediaRestore } from "#infrastructure/recovery.ts";
 import { setTimeout } from "node:timers/promises";
-import { grantTestLease } from "#testing/authority.ts";
-import { plexBindingFixture } from "#automation/plex-binding/test-fixture.ts";
+import { plexBindingFixture } from "#testing/plex-binding-fixture.ts";
 import { rm } from "node:fs/promises";
 
 const { database, context, fixture } = automationTestHarness();
@@ -149,14 +147,12 @@ test("cancellation during qBit lookup revokes the final submission authority", a
   const original = await db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: reservation.attemptId },
   });
-  expect(original.movieEditionChoiceId).not.toBeNull();
-  expect(original.movieEditionAuthority).not.toBeNull();
   expect(
     await activities.submitMediaTorrent({
       operationId: f.input.operationId,
       attemptId: reservation.attemptId,
     }),
-  ).toEqual({ status: "blocked", reason: "movie_edition_choice_changed" });
+  ).toEqual({ status: "obsolete", reason: "intent_changed" });
   expect(adds).toBe(0);
   expect(
     await db.torrent.count({ where: { infoHash: f.source.infoHash } }),
@@ -168,18 +164,11 @@ test("cancellation during qBit lookup revokes the final submission authority", a
     direct: false,
     excluded: true,
     version: claim.version + 1,
-    movieEditionChoiceId: null,
-    movieEditionChoiceRevision: claim.movieEditionChoiceRevision + 1,
   });
   const current = await db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: original.id },
   });
-  expect(current.state).toBe("reserved");
-  expect(current.movieEditionChoiceId).toBe(original.movieEditionChoiceId);
-  expect(current.movieEditionChoiceRevision).toBe(
-    original.movieEditionChoiceRevision,
-  );
-  expect(current.movieEditionAuthority).toEqual(original.movieEditionAuthority);
+  expect(current.state).toBe("cancelled");
 });
 
 test.each([false, true])(
@@ -197,16 +186,13 @@ test.each([false, true])(
           ),
         ).toEqual({ status: "available", reason: null });
       const callsBeforeRestore = [...f.calls];
-      await prepareMediaRestore(database(), {
-        recoveryId: crypto.randomUUID(),
-        expectedEpoch: 0,
-        reason: "restore epoch test",
-      });
-      // Simulate a separately reviewed later ownership transfer, leaving old attempt untouched.
-      await grantTestLease(database(), 1);
       await database().mediaRuntimeState.update({
         where: { id: "singleton" },
-        data: { mode: "active", ownershipConfirmed: true },
+        data: {
+          mode: "active",
+          recoveryEpoch: { increment: 1 },
+          version: { increment: 1 },
+        },
       });
       const input = {
         operationId: f.published.input.operationId,
@@ -221,7 +207,7 @@ test.each([false, true])(
       );
       await expect(
         createPublicationActivities(ctx).finalizeMediaAcquisition(input),
-      ).rejects.toThrow("Plex association requires a fresh exact verification");
+      ).rejects.toThrow("Finalization ownership authority changed");
       expect(f.calls).toEqual(callsBeforeRestore);
       expect(
         await database().acquisitionAttempt.findUniqueOrThrow({

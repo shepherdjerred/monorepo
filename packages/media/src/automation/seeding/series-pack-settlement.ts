@@ -1,9 +1,8 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { loadSeriesPackPublicationRecordV1 } from "#infrastructure/acquisition-identity/series-pack/publication/store.ts";
 import { readSeriesPackInverseV1 } from "#infrastructure/acquisition-identity/series-pack/publication/inverse-receipts.ts";
-import { readPlexRollbackAttempt } from "#infrastructure/plex-binding/rollback.ts";
+import { FilePlanSchema } from "#automation/files/types.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   SERIES_PACK_PUBLICATION_BATCH_SIZE_V1,
   type SeriesPackPublicationOutcomeV3,
@@ -17,10 +16,9 @@ export type SeriesPackSourceParentV1 = NonNullable<
 export async function seriesPackSourceSettlementV1(
   tx: Prisma.TransactionClient,
   parent: SeriesPackSourceParentV1,
-  budget: PublicationAuthorityReadBudget,
 ) {
   if (parent.outcome?.kind === "published")
-    return publishedSettlement(tx, parent, budget);
+    return publishedSettlement(tx, parent);
   if (
     parent.attempt.state !== "obsolete" ||
     parent.outcome?.kind !== "compensated"
@@ -40,9 +38,7 @@ export async function seriesPackSourceSettlementV1(
       id: { in: refs.map((ref) => ref.operationId) },
       kind: "compensate_series_pack_members_v1",
     },
-    take: budget.take,
   });
-  budget.consume(rows.length);
   if (rows.length !== refs.length) return null;
   const inverse = rows
     .map((row) => readSeriesPackInverseV1(row))
@@ -72,7 +68,6 @@ export async function seriesPackSourceSettlementV1(
 async function publishedSettlement(
   tx: Prisma.TransactionClient,
   parent: SeriesPackSourceParentV1,
-  budget: PublicationAuthorityReadBudget,
 ) {
   if (parent.attempt.state === "completed")
     return {
@@ -80,11 +75,15 @@ async function publishedSettlement(
       plan: parent.reference.intent.entries.map((row) => row.entry),
     };
   if (parent.attempt.state !== "rolled_back") return null;
-  budget.consume(2); // Actual rollback attempt and original birth Operation.
-  const restored = await readPlexRollbackAttempt(tx, parent.attempt.id);
-  return identityHash(restored.attempt.filePlan) ===
-    parent.reference.intent.filePlanHash
-    ? { mode: "rolled_back" as const, plan: restored.plan }
+  const attempt = await tx.acquisitionAttempt.findUnique({
+    where: { id: parent.attempt.id },
+  });
+  if (attempt?.filePlan == null) return null;
+  return identityHash(attempt.filePlan) === parent.reference.intent.filePlanHash
+    ? {
+        mode: "rolled_back" as const,
+        plan: FilePlanSchema.parse(attempt.filePlan),
+      }
     : null;
 }
 

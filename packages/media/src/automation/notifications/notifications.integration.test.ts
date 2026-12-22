@@ -3,7 +3,6 @@ import { rm } from "node:fs/promises";
 import { verifiedPublicationFixture } from "#automation/publication-proof/verified.test-fixture.ts";
 import { queryFixtureDatabase } from "#testing/query-client.ts";
 import { automationTestHarness } from "#testing/automation.ts";
-import { grantTestLease } from "#testing/authority.ts";
 import {
   queueLifecycleNotifications,
   queuePublicationNotifications,
@@ -17,8 +16,6 @@ import { deliveryInclude } from "./message.ts";
 import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
-import { chooseTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
-import { captureMovieAttemptChoice } from "#infrastructure/movie-editions/authority.ts";
 
 const { database, context, cipher } = automationTestHarness();
 const directories: string[] = [];
@@ -64,7 +61,6 @@ async function setup(kind: "movie" | "episode" = "movie") {
     }),
   };
   directories.push(data.directory);
-  await grantTestLease(db);
   await db.mediaIntent.update({
     where: { mediaId_edition: { mediaId: data.media.id, edition: "default" } },
     data: { automationEpoch: 0 },
@@ -91,14 +87,35 @@ async function setup(kind: "movie" | "episode" = "movie") {
   const service = new PrismaNotificationApplication(db, cipher, null, {
     publicOrigin: "https://media.fixture",
     plexAccess: context().plexAccess,
-    movieAccess: () =>
-      Promise.resolve({
-        serverMachineId: "fixture-server",
-        movieSectionId: "1",
-      }),
   });
   return { ...data, user, asset, item, service };
 }
+async function createPublishingAttempt(
+  data: Awaited<ReturnType<typeof setup>>,
+  sponsorRequestId: string,
+) {
+  return database().acquisitionAttempt.create({
+    data: {
+      releaseId: data.release.id,
+      sponsorRequestId,
+      mediaIds: [data.media.id],
+      generations: { [data.media.id]: data.item.generation },
+      state: "publishing",
+      operationId: data.input.operationId,
+      recoveryEpoch: 0,
+      filePlan: [
+        {
+          assetId: data.asset.id,
+          mediaIds: [data.media.id],
+          generations: { [data.media.id]: data.item.generation },
+          checksum: data.asset.checksum,
+          previousAssetId: null,
+        },
+      ],
+    },
+  });
+}
+
 async function queue(
   data: Awaited<ReturnType<typeof setup>>,
   kind: "media_available" | "subtitles_ready" = "media_available",
@@ -112,7 +129,7 @@ async function queue(
     }),
   );
   return await database().notificationDelivery.findFirstOrThrow({
-    where: { userId: data.user.id },
+    where: { userId: data.user.id, channel: "email" },
     orderBy: { createdAt: "desc" },
   });
 }
@@ -198,7 +215,7 @@ test("a TV acquisition groups new episodes, preserves upgrade opt-in, and never 
       queuePublicationNotifications(tx, attempt.id),
     );
   const deliveries = await db.notificationDelivery.findMany({
-    where: { userId: data.user.id },
+    where: { userId: data.user.id, channel: "email" },
     include: { event: true },
   });
   expect(deliveries).toHaveLength(1);
@@ -207,6 +224,15 @@ test("a TV acquisition groups new episodes, preserves upgrade opt-in, and never 
       (a?.mediaId ?? "").localeCompare(b?.mediaId ?? ""),
     ),
   });
+  expect(
+    await db.notificationDelivery.count({
+      where: {
+        userId: data.user.id,
+        channel: "in_app",
+        eventId: deliveries[0]?.eventId ?? "",
+      },
+    }),
+  ).toBe(1);
   expect(
     await db.applicationEvent.count({
       where: {
@@ -230,7 +256,9 @@ test("a TV acquisition groups new episodes, preserves upgrade opt-in, and never 
   });
   await db.$transaction((tx) => queuePublicationNotifications(tx, attempt.id));
   expect(
-    await db.notificationDelivery.count({ where: { userId: data.user.id } }),
+    await db.notificationDelivery.count({
+      where: { userId: data.user.id, channel: "email" },
+    }),
   ).toBe(2);
 });
 
@@ -244,10 +272,6 @@ test.each(["movie", "episode"] as const)(
         : new PrismaNotificationApplication(database(), cipher, null, {
             publicOrigin: "https://media.fixture",
             plexAccess: context().plexAccess,
-            movieAccess: () =>
-              Promise.reject(
-                new Error("TV retry must not resolve movie configuration"),
-              ),
           });
     const delivery = await queue(data);
     let sends = 0;
@@ -308,10 +332,6 @@ test.each(["movie", "episode"] as const)(
         Promise.reject(
           new Error("Exact retry replay must precede Plex configuration"),
         ),
-      movieAccess: () =>
-        Promise.reject(
-          new Error("Exact retry replay must precede configuration"),
-        ),
     });
     expect(
       await replay.retryDelivery(
@@ -360,39 +380,7 @@ test("independent movie and TV acquisitions can deliver a mixed readiness batch 
         },
       },
     });
-    const birth =
-      data.media.kind === "movie"
-        ? await captureMovieAttemptChoice(db, {
-            sponsorRequestId: claim.id,
-            scope: {
-              rootMediaId: data.media.id,
-              mediaId: data.media.id,
-              edition: "default",
-            },
-            access: { serverMachineId: "fixture-server", movieSectionId: "1" },
-          })
-        : {};
-    const attempt = await db.acquisitionAttempt.create({
-      data: {
-        ...birth,
-        releaseId: data.release.id,
-        sponsorRequestId: claim.id,
-        mediaIds: [data.media.id],
-        generations: { [data.media.id]: data.item.generation },
-        state: "publishing",
-        operationId: data.input.operationId,
-        recoveryEpoch: 0,
-        filePlan: [
-          {
-            assetId: data.asset.id,
-            mediaIds: [data.media.id],
-            generations: { [data.media.id]: data.item.generation },
-            checksum: data.asset.checksum,
-            previousAssetId: null,
-          },
-        ],
-      },
-    });
+    const attempt = await createPublishingAttempt(data, claim.id);
     await db.$transaction((tx) =>
       queuePublicationNotifications(tx, attempt.id),
     );
@@ -407,7 +395,11 @@ test("independent movie and TV acquisitions can deliver a mixed readiness batch 
     }),
   );
   const delivery = await db.notificationDelivery.findFirstOrThrow({
-    where: { userId: movie.user.id, event: { dedupeKey: { startsWith: key } } },
+    where: {
+      userId: movie.user.id,
+      channel: "email",
+      event: { dedupeKey: { startsWith: key } },
+    },
     include: { event: true },
   });
   expect(delivery.event.payload).toMatchObject({
@@ -432,7 +424,7 @@ test("independent movie and TV acquisitions can deliver a mixed readiness batch 
   expect(messages[0]).toContain("2 requested titles");
 }, 30_000);
 
-test("a rejected readiness delivery cannot be retried after actual revocation leaves pending movie demand", async () => {
+test("a rejected readiness delivery cannot be retried after request cancellation", async () => {
   const data = await setup();
   const db = database();
   const delivery = await queue(data);
@@ -459,30 +451,17 @@ test("a rejected readiness delivery cannot be retried after actual revocation le
       },
     },
   });
-  const target = await db.mediaIntent.findUniqueOrThrow({
-    where: { mediaId_edition: { mediaId: data.media.id, edition: "default" } },
-  });
   const app = new PrismaMediaApplication(db, {
     keepDays: 7,
     serverMachineId: "fixture-server",
     movieSectionId: "1",
   });
-  await app.revokeMovieEditionChoice(data.user, crypto.randomUUID(), {
-    schemaVersion: 3,
-    action: "revoke_choice",
-    subjectUserId: data.user.id,
-    scope: {
-      rootMediaId: data.media.id,
-      mediaId: data.media.id,
-      edition: "default",
-    },
-    requestId: request.id,
-    expected: {
-      requestVersion: request.version,
-      targetVersion: target.version,
-      choiceRevision: request.movieEditionChoiceRevision,
-    },
-  });
+  await app.cancelRequest(
+    data.user,
+    crypto.randomUUID(),
+    request.id,
+    request.version,
+  );
   const key = crypto.randomUUID();
   const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 61_000);
   try {
@@ -553,7 +532,6 @@ test("unknown sends never retry; exact receipt reconciliation cannot cross a res
     where: { id: "singleton" },
     data: { recoveryEpoch: 1 },
   });
-  await grantTestLease(database(), 1);
   expect(await activity.deliverMediaNotification(input)).toMatchObject({
     reason: "notification_runtime_protected",
   });
@@ -602,11 +580,14 @@ test.each(["obsolete_version", "unverified_quality"])(
         notificationId: delivery.id,
       }),
     ).toMatchObject({ status: "failed" });
-    await chooseTestMovieEdition(database(), {
-      actor: data.user,
+    await new PrismaMediaApplication(database(), {
+      keepDays: 7,
+      serverMachineId: "fixture-server",
+      movieSectionId: "1",
+    }).createRequest(data.user, crypto.randomUUID(), {
       mediaId: data.media.id,
-      access: { serverMachineId: "fixture-server", movieSectionId: "1" },
       subtitleLanguages: ["en"],
+      includeSpecials: false,
     });
     const renewed = await database().mediaIntent.findUniqueOrThrow({
       where: {
@@ -639,7 +620,11 @@ test.each(["obsolete_version", "unverified_quality"])(
       }),
     );
     const subtitle = await database().notificationDelivery.findFirstOrThrow({
-      where: { userId: data.user.id, event: { kind: "subtitles_ready" } },
+      where: {
+        userId: data.user.id,
+        channel: "email",
+        event: { kind: "subtitles_ready" },
+      },
     });
     await (reason === "unverified_quality"
       ? database().subtitleAsset.update({
@@ -673,35 +658,7 @@ test("shared announcements never use personal content or preferences", async () 
   const claim = await db.mediaRequest.findFirstOrThrow({
     where: { mediaId: data.media.id },
   });
-  const attempt = await db.acquisitionAttempt.create({
-    data: {
-      ...(await captureMovieAttemptChoice(db, {
-        sponsorRequestId: claim.id,
-        scope: {
-          rootMediaId: data.media.id,
-          mediaId: data.media.id,
-          edition: "default",
-        },
-        access: { serverMachineId: "fixture-server", movieSectionId: "1" },
-      })),
-      releaseId: data.release.id,
-      sponsorRequestId: claim.id,
-      mediaIds: [data.media.id],
-      generations: { [data.media.id]: 1 },
-      state: "publishing",
-      operationId: data.input.operationId,
-      recoveryEpoch: 0,
-      filePlan: [
-        {
-          assetId: data.asset.id,
-          mediaIds: [data.media.id],
-          checksum: data.asset.checksum,
-          generations: { [data.media.id]: 1 },
-          previousAssetId: null,
-        },
-      ],
-    },
-  });
+  const attempt = await createPublishingAttempt(data, claim.id);
   const settings = {
     enabled: true,
     upgrades: false,

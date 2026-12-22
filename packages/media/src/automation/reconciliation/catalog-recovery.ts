@@ -19,10 +19,12 @@ export async function sweepCatalogReceipts(
   context: MediaAutomationContext,
   cursor: string | null,
 ) {
+  const rawAfter =
+    cursor === null ? null : cursor.slice(CATALOG_RECOVERY_CURSOR.length);
   const after =
-    cursor === null
+    rawAfter === null || rawAfter === "" || rawAfter === "start"
       ? null
-      : z.uuid().parse(cursor.slice(CATALOG_RECOVERY_CURSOR.length));
+      : z.uuid().parse(rawAfter);
   const page = await context.db.operation.findMany({
     where: {
       kind: "refresh_catalog",

@@ -75,7 +75,33 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    gap: var(--space-3);
+  }
+  .ownedToggle {
+    display: inline-flex;
+    align-items: center;
     gap: var(--space-2);
+    min-height: 36px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--text);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+  }
+  .ownedToggle:has(.ownedInput:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .ownedInput {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
   }
 
   /* Month grid. Its squares follow the grid's own width. */
@@ -158,50 +184,9 @@
     display: grid;
     gap: 2px;
   }
-  .square {
-    display: grid;
-    grid-template-columns: 26px minmax(0, 1fr);
-    align-items: center;
-    gap: var(--space-2);
-    padding: 2px;
-    border-radius: 6px;
-  }
-  .square:hover {
-    background: var(--surface-selected);
-  }
-  .square:focus-visible,
   .more:focus-visible,
   .tally:focus-visible {
     outline-offset: 1px;
-  }
-  .squarePoster,
-  .squareText {
-    min-width: 0;
-  }
-  .squareTitle {
-    overflow: hidden;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .squareDetail {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    overflow: hidden;
-    color: var(--text-muted);
-    font-size: var(--text-xs);
-    line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .squareReady {
-    flex: none;
-    width: 12px;
-    height: 12px;
-    color: var(--ok);
   }
   .more {
     display: inline-flex;
@@ -256,7 +241,8 @@
 
   /* Agenda: a gutter of dates, and each date's releases beside it. */
   .agenda,
-  .undated {
+  .undated,
+  .tbaSection {
     /* A row's state stays within reach of its title on a wide screen. */
     max-width: 920px;
   }
@@ -337,9 +323,8 @@
     padding: var(--space-4) 0;
   }
 
-  /* A release as a row, in the agenda and among the undated. */
+  /* Skeleton rows mirror release row layout. */
   .releases {
-    container-type: inline-size;
     list-style: none;
     margin: 0;
     padding: 0;
@@ -349,46 +334,22 @@
   .release {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr);
-    grid-template-areas:
-      "poster text"
-      "poster state";
+    grid-template-areas: "poster text";
     align-items: center;
     gap: var(--space-1) var(--space-4);
-  }
-  .releasePoster {
-    grid-area: poster;
-    align-self: start;
   }
   .releaseText {
     grid-area: text;
     min-width: 0;
   }
-  .releaseState {
-    grid-area: state;
+
+  /* Dedicated TBA tab section. */
+  .tbaSection {
+    margin-top: var(--space-2);
   }
-  .releaseLink {
-    font-weight: 600;
-    overflow-wrap: anywhere;
-    border-radius: 2px;
-  }
-  .releaseLink:hover {
-    color: var(--text-accent);
-  }
-  .releaseDetail {
-    margin: 2px 0 0;
-    color: var(--text-muted);
-    font-size: var(--text-sm);
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-  }
-  @container (min-width: 520px) {
-    .release {
-      grid-template-columns: 44px minmax(0, 1fr) auto;
-      grid-template-areas: "poster text state";
-    }
-    .releasePoster {
-      align-self: center;
-    }
+  .tbaSection ul {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
   }
 
   /* Releases with no date: their own group, never squeezed onto a day. */

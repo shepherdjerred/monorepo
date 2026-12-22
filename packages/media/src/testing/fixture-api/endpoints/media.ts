@@ -1,9 +1,10 @@
-import { z } from "zod";
-import {
-  memberDetail,
-  memberMovieTarget,
-} from "#infrastructure/visibility/member-detail.ts";
+import { memberDetail } from "#infrastructure/visibility/member-detail.ts";
 import { MediaDetailSchema, ReleaseListSchema } from "#shared/api.ts";
+import {
+  InteractiveGrabResponseSchema,
+  InteractiveSearchResponseSchema,
+} from "#shared/interactive-search/contract.ts";
+import { MediaIssueSummarySchema } from "#shared/issues/contract.ts";
 import {
   DEFAULT_TARGET_BATCH_LIMIT,
   DefaultTargetBatchIdsSchema,
@@ -11,20 +12,6 @@ import {
   batchAnswers,
 } from "#shared/editions/target-batch.ts";
 import { DefaultTargetViewSchema } from "#shared/editions/target-view.ts";
-import {
-  MovieHistoryDetailV3Schema,
-  MovieHistoryPersonalDetailV3Schema,
-  PrepareMovieHistoryV3Schema,
-} from "#shared/movie-editions/history-review-v3.ts";
-import { MovieHistoryPendingV3Schema } from "#shared/movie-editions/history-review-views-v3.ts";
-import {
-  MovieEditionContextV4Schema,
-  MovieTargetContextV4Schema,
-} from "#shared/movie-editions/lifecycle/public-v4.ts";
-import { fixtureId } from "#testing/fixture-api/support.ts";
-import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
-import { MovieRollbackViewV1Schema } from "#shared/movie-editions/rollback/view.ts";
-import { MovieSubtitleTargetV2Schema } from "#shared/movie-editions/subtitle-target-v2.ts";
 import {
   endpoint,
   type FixtureEndpoint,
@@ -36,19 +23,10 @@ import {
   mediaDetail,
 } from "#testing/fixture-api/fixtures/media-detail.ts";
 import {
-  EDITIONS,
-  movieEditionContext,
-} from "#testing/fixture-api/fixtures/movies/movie-requests.ts";
-import {
-  movieRollback,
-  movieSubtitleTarget,
-  movieTarget,
-} from "#testing/fixture-api/fixtures/movies/movie-targets.ts";
-import {
-  movieHistoryContext,
-  movieHistoryDetail,
-  movieHistoryReviews,
-} from "#testing/fixture-api/fixtures/movies/movie-history.ts";
+  interactiveGrabFixture,
+  interactiveSearchFixture,
+} from "#testing/fixture-api/fixtures/interactive-search.ts";
+import { createIssueFixture } from "#testing/fixture-api/fixtures/issues.ts";
 import { releaseList } from "#testing/fixture-api/fixtures/releases.ts";
 import {
   AIRING_EPISODES,
@@ -56,27 +34,15 @@ import {
   TITLES,
   episodeId,
   resolveMedia,
-  resolveMovie,
   seasonId,
   titleNamed,
 } from "#testing/fixture-api/fixtures/titles.ts";
-import { OWNER } from "#testing/fixture-api/personas.ts";
-
-function editionOf(request: FixtureRequest) {
-  const parsed = MovieEditionKeySchema.safeParse(request.param("edition"));
-  return parsed.success ? parsed.data : null;
-}
-
-function subjectOf(request: FixtureRequest): string {
-  return request.query.get("subjectUserId") ?? request.user.id;
-}
 
 /** A rejected `ids` query is the caller's error: the router answers it 400. */
 function batchIds(request: FixtureRequest): string[] {
   return DefaultTargetBatchIdsSchema.parse(request.query.get("ids"));
 }
 
-const MOVIES = TITLES.filter((title) => title.kind === "movie");
 /** Shaped like a title's id; no fixture title has it. */
 const UNKNOWN_MEDIA_ID = "00000002-0000-4000-8000-00000000ffff";
 
@@ -91,9 +57,6 @@ const MEDIA_IDS: readonly string[] = [
     episodeId(airing.title, airing.season, airing.episode),
   ),
 ];
-const MOVIE_EDITION_PATHS: readonly string[] = MOVIES.flatMap((movie) =>
-  EDITIONS.map((edition) => `/media/${movie.id}/movie-editions/${edition}`),
-);
 
 /** The title page and every secondary read it makes. */
 export const MEDIA_ENDPOINTS: readonly FixtureEndpoint[] = [
@@ -149,7 +112,48 @@ export const MEDIA_ENDPOINTS: readonly FixtureEndpoint[] = [
     samples: MEDIA_IDS.map((id) => `/media/${id}/releases`),
   }),
   endpoint({
-    version: 2,
+    method: "POST",
+    path: "/media/:id/releases/search",
+    access: "owner",
+    schema: InteractiveSearchResponseSchema,
+    respond: (request) => {
+      const resolved = resolveMedia(request.param("id"));
+      return resolved === null ? null : interactiveSearchFixture(resolved);
+    },
+    samples: [
+      `/media/${FEATURED.movie.id}/releases/search`,
+      `/media/${episodeId(FEATURED.series, 1, 3)}/releases/search`,
+    ],
+  }),
+  endpoint({
+    method: "POST",
+    path: "/media/:id/releases/grab",
+    access: "owner",
+    schema: InteractiveGrabResponseSchema,
+    respond: (request) => {
+      const resolved = resolveMedia(request.param("id"));
+      return resolved === null
+        ? null
+        : interactiveGrabFixture(resolved.title.index);
+    },
+    samples: [`/media/${FEATURED.movie.id}/releases/grab`],
+  }),
+  endpoint({
+    method: "POST",
+    path: "/media/:id/issues",
+    schema: MediaIssueSummarySchema,
+    respond: (request) => {
+      const resolved = resolveMedia(request.param("id"));
+      return resolved === null
+        ? null
+        : createIssueFixture(resolved, request.persona);
+    },
+    samples: [
+      `/media/${FEATURED.movie.id}/issues`,
+      `/media/${episodeId(FEATURED.series, 1, 3)}/issues`,
+    ],
+  }),
+  endpoint({
     path: "/media/:id/targets/default",
     schema: DefaultTargetViewSchema,
     respond: (request) => {
@@ -161,7 +165,6 @@ export const MEDIA_ENDPOINTS: readonly FixtureEndpoint[] = [
     samples: MEDIA_IDS.map((id) => `/media/${id}/targets/default`),
   }),
   endpoint({
-    version: 2,
     path: "/targets/default",
     schema: DefaultTargetBatchSchema,
     respond: (request) =>
@@ -173,137 +176,6 @@ export const MEDIA_ENDPOINTS: readonly FixtureEndpoint[] = [
       `/targets/default?ids=${MEDIA_IDS.slice(DEFAULT_TARGET_BATCH_LIMIT).join(",")}`,
       // A repeated title and one the library does not hold.
       `/targets/default?ids=${[FEATURED.movie.id, UNKNOWN_MEDIA_ID, FEATURED.movie.id].join(",")}`,
-    ],
-  }),
-  endpoint({
-    version: 4,
-    path: "/media/:id/movie-edition-context",
-    schema: MovieEditionContextV4Schema,
-    respond: (request) => {
-      const resolved = resolveMovie(request.param("id"));
-      return resolved === null
-        ? null
-        : movieEditionContext(resolved.title, subjectOf(request));
-    },
-    belongsToRequest: (context, request) =>
-      context.mediaId === request.param("id") &&
-      context.subjectUserId === subjectOf(request),
-    samples: MOVIES.map(
-      (movie) =>
-        `/media/${movie.id}/movie-edition-context?subjectUserId=${OWNER.id}`,
-    ),
-  }),
-  endpoint({
-    version: 4,
-    path: "/media/:id/movie-editions/:edition",
-    schema: MovieTargetContextV4Schema,
-    respond: (request) => {
-      const resolved = resolveMovie(request.param("id"));
-      const edition = editionOf(request);
-      if (resolved === null || edition === null) {
-        return null;
-      }
-      const target = movieTarget(resolved, edition, request.persona);
-      // Anyone but the owner reads the server's own member projection.
-      return request.persona === "owner"
-        ? target
-        : memberMovieTarget(MovieTargetContextV4Schema.parse(target));
-    },
-    belongsToRequest: (context, request) =>
-      context.scope.mediaId === request.param("id") &&
-      context.scope.edition === request.param("edition"),
-    samples: MOVIE_EDITION_PATHS,
-  }),
-  endpoint({
-    version: 4,
-    path: "/media/:id/movie-editions/:edition/rollback",
-    access: "owner",
-    schema: MovieRollbackViewV1Schema,
-    respond: (request) => {
-      const resolved = resolveMovie(request.param("id"));
-      const edition = editionOf(request);
-      return resolved === null || edition === null
-        ? null
-        : movieRollback(resolved, edition);
-    },
-    belongsToRequest: (view, request) =>
-      view.scope.rootMediaId === request.param("id") &&
-      view.scope.mediaId === request.param("id") &&
-      view.scope.edition === request.param("edition"),
-    samples: MOVIE_EDITION_PATHS.map((path) => `${path}/rollback`),
-  }),
-  endpoint({
-    version: 2,
-    path: "/media/:id/movie-editions/:edition/subtitle-target",
-    access: "owner",
-    schema: MovieSubtitleTargetV2Schema,
-    respond: (request) => {
-      const resolved = resolveMovie(request.param("id"));
-      const edition = editionOf(request);
-      return resolved === null || edition === null
-        ? null
-        : movieSubtitleTarget(resolved, edition);
-    },
-    belongsToRequest: (target, request) =>
-      target.scope.mediaId === request.param("id") &&
-      target.scope.edition === request.param("edition"),
-    samples: MOVIE_EDITION_PATHS.map((path) => `${path}/subtitle-target`),
-  }),
-  endpoint({
-    version: 3,
-    path: "/movie-history/reviews",
-    schema: MovieHistoryPendingV3Schema,
-    respond: (request) => movieHistoryReviews(request.query),
-    belongsToRequest: (pending, request) => {
-      const mediaId = request.query.get("mediaId");
-      return (
-        mediaId === null ||
-        pending.reviews.every(
-          (review) =>
-            review.scope.mediaId === mediaId &&
-            review.scope.rootMediaId === mediaId &&
-            review.scope.edition === request.query.get("edition"),
-        )
-      );
-    },
-    samples: [
-      "/movie-history/reviews",
-      `/movie-history/reviews?mediaId=${titleNamed("Blade Runner").id}&edition=final_cut`,
-      `/movie-history/reviews?mediaId=${FEATURED.movie.id}&edition=default`,
-    ],
-  }),
-  endpoint({
-    version: 3,
-    path: "/movie-history/reviews/:id",
-    // The owner reads the whole household's review, a member only their own.
-    schema: z.union([
-      MovieHistoryDetailV3Schema,
-      MovieHistoryPersonalDetailV3Schema,
-    ]),
-    respond: (request) =>
-      movieHistoryDetail(request.persona, request.param("id")),
-    belongsToRequest: (review, request) => review.id === request.param("id"),
-    samples: [1, 2, 3].map((n) => `/movie-history/reviews/${fixtureId(19, n)}`),
-  }),
-  endpoint({
-    version: 3,
-    path: "/movie-history/context",
-    access: "owner",
-    schema: PrepareMovieHistoryV3Schema,
-    respond: (request) => {
-      const parsed = MovieEditionKeySchema.safeParse(
-        request.query.get("edition"),
-      );
-      const mediaId = request.query.get("mediaId");
-      return mediaId === null || !parsed.success
-        ? null
-        : movieHistoryContext(mediaId, parsed.data);
-    },
-    belongsToRequest: (context, request) =>
-      context.scope.mediaId === request.query.get("mediaId") &&
-      context.scope.edition === request.query.get("edition"),
-    samples: [
-      `/movie-history/context?mediaId=${titleNamed("Interstellar").id}&edition=default`,
     ],
   }),
 ];

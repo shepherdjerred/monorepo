@@ -36,7 +36,7 @@ export async function stagePlaybackTracks(
       input.context.db,
       {
         measured,
-        edition: input.movieScope?.edition ?? "default",
+        edition: "default",
         streams: embeddedStreamFactsV2.streams,
         bitmapStreams: embeddedStreamFactsV2.bitmapStreams,
       },

@@ -1,8 +1,7 @@
 import { z } from "zod";
 import type { Operation, Prisma } from "#generated/prisma/client.ts";
-import { canonicalJson } from "#migration/profile-import.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   SERIES_PACK_PUBLICATION_BATCH_SIZE_V1,
   SeriesPackPublicationPreparationPayloadV1Schema,
@@ -127,16 +126,13 @@ export function readSeriesPackPhysicalV1(row: Operation) {
 export async function loadSeriesPackPreparationsV1(
   tx: Prisma.TransactionClient,
   scope: SeriesPackPublicationScopeV1,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const rows = await tx.operation.findMany({
     where: {
       kind: "prepare_series_pack_publication_v1",
       targetId: scope.attemptId,
     },
-    take: budget.take,
   });
-  budget.consume(rows.length);
   const receipts = rows
     .map((row) => readSeriesPackPreparationV1(row))
     .sort((a, b) => a.prepared.batchIndex - b.prepared.batchIndex);

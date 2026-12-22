@@ -26,9 +26,10 @@ function Welcome({ user }: { user: MediaUser }) {
     <div className={cx("welcome")}>
       <h2 className={cx("welcomeTitle")}>{`Welcome, ${user.displayName}`}</h2>
       <p className={cx("welcomeBody")}>
-        Nothing here needs you yet. Once your household has films and series,
-        this page shows what you asked for and how far along it is, what is new
-        in the library, what comes out this week, and what is about to leave.
+        Nothing here needs you yet. Once the shared library has films and
+        series, this page shows what you asked for and how far along it is, what
+        is new in the library, what comes out this week, and what is about to
+        leave.
       </p>
       <p className={cx("welcomeBody")}>
         Start in Discover: every title there can be asked for, and it arrives in
@@ -73,7 +74,7 @@ export function HomePage({ user }: { user: MediaUser }) {
   const nothing =
     answered.size === 0 &&
     keep.runs.size === 0 &&
-    reads.needs.checks.length + reads.needs.decisions.length === 0 &&
+    reads.needs.checks.length === 0 &&
     [reads.playing, reads.onTheWay, reads.added, reads.week, reads.leaving]
       .map((read) => read.items.length)
       .every((count) => count === 0) &&
@@ -81,7 +82,7 @@ export function HomePage({ user }: { user: MediaUser }) {
   return (
     <>
       <PageTitle title="Home">
-        <p>What is waiting on you, and what is new in your household.</p>
+        <p>What is waiting on you, and what is new in the shared library.</p>
       </PageTitle>
       {nothing ? (
         <Welcome user={user} />

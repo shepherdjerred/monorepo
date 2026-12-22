@@ -1,9 +1,4 @@
 import type { Persona } from "#testing/fixture-api/personas.ts";
-import { fixtureId } from "#testing/fixture-api/support.ts";
-import { ARCHIVE_REVIEW_IDS } from "#testing/fixture-api/fixtures/migration/archive.ts";
-import { COMPENSATION_REVIEW_IDS } from "#testing/fixture-api/fixtures/migration/compensation.ts";
-import { QUARANTINE_REVIEW_IDS } from "#testing/fixture-api/fixtures/migration/quarantine.ts";
-import { SERIES_PACK_REVIEW_IDS } from "#testing/fixture-api/fixtures/migration/series-pack.ts";
 import {
   FEATURED,
   episodeId,
@@ -88,12 +83,6 @@ function shared(persona: Persona): RouteSpec[] {
       heading: "Connect your Discord account",
     },
     {
-      // The owner's address for it is a Manage page; the member's stays.
-      label: `${persona} /recovery`,
-      path: "/recovery",
-      heading: persona === "owner" ? "Recovery" : "Recovery reviews",
-    },
-    {
       label: `${persona} /media/:movie`,
       path: `/media/${movie.id}`,
       heading: movie.title,
@@ -149,26 +138,6 @@ function shared(persona: Persona): RouteSpec[] {
   ].map((route) => ({ ...route, persona }));
 }
 
-/** A household review as a member opens it, and as the owner does. */
-const REVIEW_HEADING = "Review protected titles";
-
-/** The three edition reviews the fixture API has, as their page names them. */
-const MOVIE_REVIEWS = [
-  [1, "Blade Runner — Final cut"],
-  [2, "Alien — Director's cut"],
-  [3, "Interstellar — Unmarked release — no named cut asserted"],
-] as const;
-
-/** The edition reviews, as each persona reads them. */
-function movieReviews(persona: Persona): RouteSpec[] {
-  return MOVIE_REVIEWS.map(([n, heading]) => ({
-    label: `${persona} /recovery/movies/:id (${String(n)})`,
-    persona,
-    path: `/recovery/movies/${fixtureId(19, n)}`,
-    heading,
-  }));
-}
-
 /** Every route a household member can open from navigation or a list. */
 const MEMBER_ROUTES: readonly RouteSpec[] = [
   {
@@ -207,29 +176,8 @@ const MEMBER_ROUTES: readonly RouteSpec[] = [
     path: `/media/${FEATURED.protectionOnly.id}`,
     heading: "Your request",
   },
-  {
-    label: "member /recovery/:id",
-    persona: "member",
-    path: `/recovery/${fixtureId(16, 1)}`,
-    heading: REVIEW_HEADING,
-  },
-  {
-    label: "member /recovery/:id (applied)",
-    persona: "member",
-    path: `/recovery/${fixtureId(16, 2)}`,
-    heading: REVIEW_HEADING,
-  },
-  ...movieReviews("member"),
   ...shared("member"),
 ];
-
-/** One review of each kind as the owner opens it: waiting on a household, applied, a long one, one that cannot be applied, and one ready to apply. */
-const OWNER_REVIEW_ROUTES: readonly RouteSpec[] = [1, 2, 4, 5, 6].map((n) => ({
-  label: `owner /recovery/:id (${String(n)})`,
-  persona: "owner" as const,
-  path: `/recovery/${fixtureId(16, n)}`,
-  heading: REVIEW_HEADING,
-}));
 
 /** The owner's view of a title: the operator panels behind its Manage switch. */
 const TITLE_MANAGE_ROUTES: readonly RouteSpec[] = [
@@ -247,50 +195,16 @@ const TITLE_MANAGE_ROUTES: readonly RouteSpec[] = [
   },
 ];
 
-/** Native file recovery reviews: each kind, waiting for approval and applied. */
-const NATIVE_REVIEWS = [
-  { ids: QUARANTINE_REVIEW_IDS, heading: "Recover quarantined file ownership" },
-  { ids: ARCHIVE_REVIEW_IDS, heading: "Resume archive expiry cleanup" },
-  {
-    ids: COMPENSATION_REVIEW_IDS,
-    heading: "Restore reviewed predecessor files",
-  },
-  {
-    ids: SERIES_PACK_REVIEW_IDS,
-    heading: "Restore the reviewed earlier TV files",
-  },
-].flatMap(({ ids, heading }) =>
-  [ids.awaitingReview, ids.applied].map((id) => ({
-    path: `/manage/recovery/native/${id}`,
-    heading,
-  })),
-);
-
 /** The owner's Manage pages, each opened by its own address. */
 const MANAGE_ROUTES: readonly RouteSpec[] = [
-  { path: "/manage/household", heading: "Household" },
+  { path: "/manage/members", heading: "Members" },
+  { path: "/manage/system", heading: "System" },
   { path: "/manage/quality", heading: "Quality" },
   { path: "/manage/subtitles", heading: "Subtitles" },
-  { path: "/manage/subtitles/replacements", heading: "Subtitle replacement" },
   { path: "/manage/plex", heading: "Plex" },
   { path: "/manage/numbering", heading: "Numbering" },
   { path: "/manage/providers", heading: "Providers and seeding" },
   { path: "/manage/activity", heading: "Activity" },
-  { path: "/manage/recovery", heading: "Recovery" },
-  {
-    path: "/manage/recovery/native",
-    heading: "Reprove restored library files",
-  },
-  {
-    path: "/manage/recovery/native/archives",
-    heading: "Review upgrade archives",
-  },
-  {
-    path: "/manage/recovery/native/compensations",
-    heading: "Review interrupted upgrades",
-  },
-  ...NATIVE_REVIEWS,
-  { path: "/manage/migration", heading: "Migration" },
 ].map((route) => ({
   ...route,
   label: `owner ${route.path}`,
@@ -305,8 +219,6 @@ const MANAGE_ROUTES: readonly RouteSpec[] = [
 const OWNER_ROUTES: readonly RouteSpec[] = [
   ...MANAGE_ROUTES,
   ...TITLE_MANAGE_ROUTES,
-  ...OWNER_REVIEW_ROUTES,
-  ...movieReviews("owner"),
   ...shared("owner"),
 ];
 

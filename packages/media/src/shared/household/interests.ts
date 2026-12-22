@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
 import { ArtworkSchema } from "#shared/artwork/contract.ts";
 
 export const KeepingPolicySchema = z.enum(["keep", "temporary"]);
@@ -15,7 +14,7 @@ export const InterestCheckNoticeSchema = z.strictObject({
   userId: z.uuid(),
   interestRevision: z.int().nonnegative(),
   mediaId: z.uuid(),
-  edition: MovieEditionKeySchema,
+  edition: z.literal("default"),
 });
 export const RequestInterestCommandSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -75,7 +74,7 @@ export type RequestInterestCommand = z.infer<
 export const LibraryKeepingCommandSchema = z.strictObject({
   schemaVersion: z.literal(1),
   mediaId: z.uuid(),
-  edition: MovieEditionKeySchema,
+  edition: z.literal("default"),
   expectedMediaVersion: z.int().nonnegative(),
   expectedTargetVersion: z.int().nonnegative(),
   keepingPolicy: KeepingPolicySchema,

@@ -1,18 +1,15 @@
 import { storedFilePath } from "./paths/locations.ts";
+import { readAssetVariantMetadata } from "#automation/variants/file-metadata.ts";
 import {
   ownedSubtitleSidecars,
   advanceSubtitleBindings,
 } from "./subtitle-lifecycle/ownership.ts";
 import { z } from "zod";
-import {
-  MovieEditionScopeSchema,
-  type MovieEditionScope,
-} from "#shared/movie-editions/registry.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
 import {
   defaultPhysicalRoot,
   assertDefaultPhysicalAsset,
-} from "#infrastructure/handoff/default-edition.ts";
+} from "#infrastructure/runtime/default-edition.ts";
 import { Prisma } from "#generated/prisma/client.ts";
 import {
   FileGuardError,
@@ -23,8 +20,6 @@ import {
   type FilePlanEntry,
 } from "./types.ts";
 import { assertAcquisition } from "./guards.ts";
-import { fileMovieAccess } from "#automation/editions/access.ts";
-import { MovieChoiceProtection } from "#infrastructure/movie-editions/errors.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { recoverObsoletePublication } from "./recovery.ts";
 import { commitEmbedded } from "./embedded.ts";
@@ -37,8 +32,8 @@ import {
 import { producePublication } from "#automation/publication-proof/producer.ts";
 import { loadPublicationIntent } from "#infrastructure/publication-proof/store.ts";
 import { compensateRecordedPublication } from "#automation/publication-proof/local-compensation.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
 import { assertPlanEdition } from "./editions/acquisition.ts";
 import { libraryFileInvocation } from "#automation/acquisition-management/files.ts";
 import { admitUpgradePublication } from "#automation/files/upgrade-overlap/promotion.ts";
@@ -48,7 +43,6 @@ import {
   storedMeasuredRelease,
 } from "./quality-guide/guard.ts";
 import {
-  publicationReadBudget,
   seriesPackPublicationPhase,
   type SeriesPackPublicationOptions,
 } from "./series-pack/protocol.ts";
@@ -59,13 +53,11 @@ export async function promote(
   options?: SeriesPackPublicationOptions,
 ): Promise<void> {
   const execution = initialContext.publicationExecution?.();
-  execution?.assertActive();
-  const budget = publicationReadBudget(initialContext, options);
+  execution?.signal.throwIfAborted();
   if (
     await resumeCommittedPublication({
       context: initialContext,
       attemptId,
-      budget,
       managedOnly: true,
       ...(execution === undefined ? {} : { execution }),
     })
@@ -77,7 +69,6 @@ export async function promote(
     await resumeCommittedPublication({
       context: initialContext,
       attemptId,
-      budget,
       ...(execution === undefined ? {} : { execution }),
     })
   )
@@ -87,7 +78,6 @@ export async function promote(
   });
   const phase = seriesPackPublicationPhase(attempt, options);
   const rawFilePlanHash = snapshotHash(nativeJson(attempt.filePlan));
-  const movieAccess = await fileMovieAccess(initialContext, attempt.mediaIds);
   const plan = FilePlanSchema.parse(attempt.filePlan);
   const upgradeAttempt = {
     kind:
@@ -97,7 +87,6 @@ export async function promote(
   };
   await admitUpgradePublication(initialContext, plan, attempt, {
     input: upgradeAttempt,
-    budget,
   });
   const context = await prepareRecordedPublicationProof(
     await libraryFileInvocation(
@@ -106,7 +95,6 @@ export async function promote(
         requirePublicationExecution(execution),
       ),
       attempt.identityEvidence,
-      budget,
     ),
     plan,
     attemptId,
@@ -123,13 +111,14 @@ export async function promote(
         await context.checkpoint("publication-authorization");
         if (!(await context.enabled.acquisition()))
           throw new FileGuardError("acquisition_disabled");
-        const choice = await assertAcquisition(tx, attemptId, {
+        await assertAcquisition(tx, attemptId, {
           serverMachineId: context.serverMachineId,
-          movieAccess,
           libraryManagement: context.libraryManagement,
         });
         await assertPlanEdition(tx, current, plan);
-        return () => choice?.assertActive();
+        return () => {
+          context.execution.signal.throwIfAborted();
+        };
       },
       authorizeEntry: async (tx, current, entry) => {
         await context.checkpoint("publication-authorization");
@@ -166,8 +155,8 @@ export async function promote(
     });
   } catch (error) {
     if (
-      !(error instanceof MovieChoiceProtection) &&
-      (!(error instanceof FileGuardError) || !error.reason.includes("obsolete"))
+      !(error instanceof FileGuardError) ||
+      !error.reason.includes("obsolete")
     )
       throw error;
     if (await compensateRecordedPublication(context, attemptId, plan))
@@ -175,13 +164,7 @@ export async function promote(
     await context.db.$transaction(
       async (tx) => {
         await lockAcquisitionMedia(tx, attempt.mediaIds);
-        if (
-          (await loadPublicationIntent(
-            tx,
-            attemptId,
-            context.libraryManagement?.budget,
-          )) !== null
-        )
+        if ((await loadPublicationIntent(tx, attemptId)) !== null)
           throw new FileGuardError(
             "publication_recorded_compensation_required",
           );
@@ -275,20 +258,8 @@ export async function commitPublication(input: {
   context: FileContext;
   torrentId: string | null;
   recoveryEpoch: number;
-  movieScope?: MovieEditionScope;
 }): Promise<void> {
   const { tx, entry, torrentId } = input;
-  const scope =
-    input.movieScope === undefined
-      ? undefined
-      : MovieEditionScopeSchema.parse(input.movieScope);
-  if (
-    scope !== undefined &&
-    (entry.libraryKind !== "movies" ||
-      entry.mediaIds.length !== 1 ||
-      entry.mediaIds[0] !== scope.mediaId)
-  )
-    throw new FileGuardError("movie_publication_scope_changed");
   if (
     (await tx.libraryAsset.findUnique({ where: { id: entry.assetId } })) !==
     null
@@ -338,12 +309,13 @@ export async function commitPublication(input: {
       state: "superseded",
     });
   }
+  const variantMetadata = await readAssetVariantMetadata(tx, entry.mediaIds);
   await tx.libraryAsset.create({
     data: {
       id: entry.assetId,
-      edition: scope?.edition ?? "default",
-      editionRootId:
-        scope?.rootMediaId ?? (await defaultPhysicalRoot(tx, entry.mediaIds)),
+      edition: "default",
+      editionRootId: await defaultPhysicalRoot(tx, entry.mediaIds),
+      ...variantMetadata,
       path: storedFilePath(
         input.context,
         entry.libraryKind,
@@ -371,26 +343,16 @@ export async function commitPublication(input: {
   await tx.mediaItem.updateMany({
     where: { id: { in: entry.mediaIds } },
     data: {
-      ...(scope === undefined || scope.edition === "default"
-        ? { availability: "importing" as const }
-        : {}),
+      availability: "importing" as const,
       version: { increment: 1 },
     },
   });
-  await (scope === undefined
-    ? mirrorDefaultAvailability(tx, entry.mediaIds, "importing")
-    : tx.mediaIntent.update({
-        where: {
-          mediaId_edition: { mediaId: scope.mediaId, edition: scope.edition },
-        },
-        data: { availability: "importing" },
-      }));
+  await mirrorDefaultAvailability(tx, entry.mediaIds, "importing");
   await tx.applicationEvent.createMany({
     data: entry.mediaIds.map((mediaId) => ({
       mediaId,
       kind: "files_published",
       payload: {
-        ...(scope === undefined ? {} : { schemaVersion: 4, scope }),
         assetId: entry.assetId,
         previousAssetId: entry.previousAssetId,
       },

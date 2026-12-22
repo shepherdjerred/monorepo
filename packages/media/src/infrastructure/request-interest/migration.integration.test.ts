@@ -43,12 +43,14 @@ test("household migration keeps existing library without manufacturing permanent
         airDate: new Date("2026-01-02T00:00:00.000Z"),
       },
     });
-    await db.mediaIntent.createMany({
-      data: [{ mediaId: series.id }, { mediaId: episode.id }],
-    });
-    await db.mediaRequest.create({
-      data: { userId: owner.id, mediaId: series.id },
-    });
+    await db.$executeRaw`
+      INSERT INTO "MediaIntent" ("mediaId", "updatedAt")
+      VALUES (${series.id}, NOW()), (${episode.id}, NOW())
+    `;
+    await db.$executeRaw`
+      INSERT INTO "MediaRequest" ("id", "userId", "mediaId", "updatedAt")
+      VALUES (${crypto.randomUUID()}, ${owner.id}, ${series.id}, NOW())
+    `;
     await db.retentionHold.create({
       data: { userId: owner.id, mediaId: series.id, isPin: true },
     });
@@ -56,6 +58,7 @@ test("household migration keeps existing library without manufacturing permanent
     current = createDatabase(cluster.url);
     const targets = await current.mediaIntent.findMany({
       where: { mediaId: { in: [series.id, episode.id] } },
+      select: { libraryKeep: true, libraryPolicyExplicit: true },
     });
     expect(targets).toHaveLength(2);
     expect(

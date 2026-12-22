@@ -5,7 +5,6 @@ import {
   SeriesPackPublicationOutcomeV3Schema,
 } from "#shared/acquisition/series-pack-publication-v1.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { loadSeriesPackStagingSealV1 } from "#infrastructure/acquisition-identity/series-pack/staging/seal.ts";
 import { assertSeriesPackCompletionParentV1 } from "./completion-parent.ts";
 
@@ -43,7 +42,6 @@ function assertAttemptBinding(input: {
 export async function validateSeriesPackPublicationRowV1(
   tx: Prisma.TransactionClient,
   row: Transition,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const intent = SeriesPackPublicationIntentV3Schema.parse(row.intent);
   if (
@@ -57,8 +55,7 @@ export async function validateSeriesPackPublicationRowV1(
   const attempt = await tx.acquisitionAttempt.findUniqueOrThrow({
     where: { id: row.attemptId },
   });
-  budget.consume(1);
-  const staging = await loadSeriesPackStagingSealV1(tx, row.attemptId, budget);
+  const staging = await loadSeriesPackStagingSealV1(tx, row.attemptId);
   assertAttemptBinding({ attempt, staging, row, intent });
   if ((row.outcome === null) !== (row.outcomeHash === null))
     throw new Error("Series pack publication outcome hash pair changed");
@@ -76,11 +73,7 @@ export async function validateSeriesPackPublicationRowV1(
   )
     throw new Error("Series pack publication raw outcome changed");
   if (outcome !== null)
-    await assertSeriesPackCompletionParentV1(
-      tx,
-      { row, intent, outcome },
-      budget,
-    );
+    await assertSeriesPackCompletionParentV1(tx, { row, intent, outcome });
   return {
     reference: SeriesPackPublicationIntentRefV3Schema.parse({
       transitionId: row.id,
@@ -95,12 +88,10 @@ export async function validateSeriesPackPublicationRowV1(
 export async function loadSeriesPackPublicationRecordV1(
   tx: Prisma.TransactionClient,
   attemptId: string,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const row = await tx.mediaPublicationTransition.findUnique({
     where: { attemptId },
   });
   if (row === null) return null;
-  budget.consume(1);
-  return validateSeriesPackPublicationRowV1(tx, row, budget);
+  return validateSeriesPackPublicationRowV1(tx, row);
 }

@@ -1,5 +1,4 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Link } from "react-router";
 import { classNames } from "./class-names.ts";
 import styles from "./button.module.css";
 
@@ -73,21 +72,6 @@ export function IconButton({
     >
       {children}
     </button>
-  );
-}
-
-/** A link to another page that reads as an action. */
-export function ButtonLink({
-  to,
-  children,
-}: {
-  to: string;
-  children: ReactNode;
-}) {
-  return (
-    <Link className={cx("button")} to={to}>
-      {children}
-    </Link>
   );
 }
 

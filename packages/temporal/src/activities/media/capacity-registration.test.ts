@@ -3,7 +3,8 @@ import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { MEDIA_SCHEDULES } from "#schedules/media.ts";
 import { QUEUE_WORKER_DEFINITIONS } from "#worker-config";
-test("capacity schedule is paused and each Activity has only its intended capability role", () => {
+
+test("capacity schedule is paused and sampleMediaCapacity runs only on media-files", () => {
   expect(
     MEDIA_SCHEDULES.find((item) => item.id === "media-capacity"),
   ).toMatchObject({
@@ -14,13 +15,9 @@ test("capacity schedule is paused and each Activity has only its intended capabi
     overlap: ScheduleOverlapPolicy.SKIP,
     initialPauseNote: expect.any(String),
   });
-  for (const [name, role] of [
-    ["observeMediaCapacityMounts", "media-network"],
-    ["sampleMediaCapacity", "media-files"],
-  ] as const) {
-    const owners = QUEUE_WORKER_DEFINITIONS.filter(
-      (item) => item.kind === "activity" && name in item.activities,
-    ).map((item) => item.role);
-    expect(owners).toEqual([role]);
-  }
+  const owners = QUEUE_WORKER_DEFINITIONS.filter(
+    (item) =>
+      item.kind === "activity" && "sampleMediaCapacity" in item.activities,
+  ).map((item) => item.role);
+  expect(owners).toEqual(["media-files"]);
 });

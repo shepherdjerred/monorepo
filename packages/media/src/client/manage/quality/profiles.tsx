@@ -1,6 +1,12 @@
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ProfileListSchema, type ProfileList } from "#shared/api.ts";
+import {
+  ProfileDefaultsSchema,
+  ProfileListSchema,
+  type ProfileDefaults,
+  type ProfileList,
+} from "#shared/api.ts";
+import { QualityGuideStatusSchema } from "#shared/quality-guide/view.ts";
 import { readApi } from "#client/api.ts";
 import { Badge, Callout, LoadError } from "#client/ui/feedback.tsx";
 import { useSavedNotes } from "#client/ui/forms/form.tsx";
@@ -11,21 +17,40 @@ import {
   Panel,
   SkeletonRows,
 } from "#client/ui/panel.tsx";
+import type { GuideProfile } from "./guide-profiles.tsx";
+import { ProfileActions, profileDefaultKinds } from "./profile-actions.tsx";
 import { ProfileForm } from "./profile-form.tsx";
 import { blankProfile, readProfile } from "./profile-model.ts";
 
 type Profile = ProfileList[number];
 type Notes = ReturnType<typeof useSavedNotes>;
 
-function ProfileRow({ profile, notes }: { profile: Profile; notes: Notes }) {
+function ProfileRow({
+  profile,
+  defaults,
+  guideProfiles,
+  notes,
+}: {
+  profile: Profile;
+  defaults: ProfileDefaults | undefined;
+  guideProfiles: readonly GuideProfile[] | undefined;
+  notes: Notes;
+}) {
   const headingId = useId();
   const read = readProfile(profile);
+  const defaultKinds = profileDefaultKinds(profile.id, defaults);
   return (
     <Disclosure
       title={profile.name}
       titleId={headingId}
       meta={
         <>
+          {defaultKinds.includes("movie") && (
+            <Badge tone="ok">Default for movies</Badge>
+          )}
+          {defaultKinds.includes("series") && (
+            <Badge tone="ok">Default for TV</Badge>
+          )}
           {read.kind === "managed" && <Badge>Follows the guide</Badge>}
           {read.kind === "unreadable" && (
             <Badge tone="danger">Cannot be read</Badge>
@@ -34,6 +59,17 @@ function ProfileRow({ profile, notes }: { profile: Profile; notes: Notes }) {
         </>
       }
     >
+      {read.kind !== "managed" && (
+        <ProfileActions
+          profile={profile}
+          defaults={defaults}
+          guideProfiles={guideProfiles}
+          isManaged={false}
+          onChanged={(message) => {
+            notes.saved(profile.id, message);
+          }}
+        />
+      )}
       {read.kind === "managed" && (
         <p>
           This profile is kept in step with the living-room guide, so it is
@@ -107,6 +143,14 @@ export function ProfileSections() {
     queryKey: ["profiles"],
     queryFn: async () => readApi("/profiles", ProfileListSchema),
   });
+  const defaults = useQuery({
+    queryKey: ["profile-defaults"],
+    queryFn: () => readApi("/profile-defaults", ProfileDefaultsSchema),
+  });
+  const guideProfiles = useQuery({
+    queryKey: ["quality-guide"],
+    queryFn: () => readApi("/admin/quality-guide", QualityGuideStatusSchema),
+  });
   const notes = useSavedNotes();
   return (
     <>
@@ -135,7 +179,13 @@ export function ProfileSections() {
         {profiles.data !== undefined && profiles.data.length > 0 && (
           <DisclosureList>
             {profiles.data.map((profile) => (
-              <ProfileRow key={profile.id} profile={profile} notes={notes} />
+              <ProfileRow
+                key={profile.id}
+                profile={profile}
+                defaults={defaults.data}
+                guideProfiles={guideProfiles.data}
+                notes={notes}
+              />
             ))}
           </DisclosureList>
         )}

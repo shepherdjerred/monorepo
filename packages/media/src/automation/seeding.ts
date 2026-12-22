@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { movieManagementContext } from "#automation/movie-editions/management-context.ts";
 import { evaluateSeeding } from "#domain/seeding.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import type { MediaAutomationContext } from "./context.ts";
@@ -9,7 +8,7 @@ import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { hasApplicationSeedingPolicy } from "#integrations/qbittorrent-policy.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import {
   recordCleanupEvaluation,
   type CleanupSnapshot,
@@ -234,53 +233,21 @@ export function createSeedingActivities(
 ): SeedingActivities {
   return {
     evaluateMediaSeeding: async (input) => {
-      const invocation = movieManagementContext(context);
-      const { scopedMovieSeeding } = await import("./seeding/movie-source.ts");
-      const scoped = await scopedMovieSeeding(
-        invocation,
-        input.torrentId,
-        "evaluation",
-      );
-      if (scoped !== null) return scoped;
-      const { scopedNativeSeriesPackSeedingV1 } =
-        await import("./seeding/series-pack-native/source.ts");
-      const native = await scopedNativeSeriesPackSeedingV1(
-        invocation,
-        input,
-        "evaluation",
-      );
-      if (native !== null) return native;
       const { scopedSeriesPackSeeding } =
         await import("./seeding/series-pack-source.ts");
       return (
         (await scopedSeriesPackSeeding(
-          invocation,
+          context,
           input.torrentId,
           "evaluation",
         )) ?? evaluate(context, input.torrentId)
       );
     },
     async removeMediaTorrent(input) {
-      const invocation = movieManagementContext(context);
-      const { scopedMovieSeeding } = await import("./seeding/movie-source.ts");
-      const scoped = await scopedMovieSeeding(
-        invocation,
-        input.torrentId,
-        "removal",
-      );
-      if (scoped !== null) return sourceRemovalResult(scoped);
-      const { scopedNativeSeriesPackSeedingV1 } =
-        await import("./seeding/series-pack-native/source.ts");
-      const native = await scopedNativeSeriesPackSeedingV1(
-        invocation,
-        input,
-        "removal",
-      );
-      if (native !== null) return sourceRemovalResult(native);
       const { scopedSeriesPackSeeding } =
         await import("./seeding/series-pack-source.ts");
       const series = await scopedSeriesPackSeeding(
-        invocation,
+        context,
         input.torrentId,
         "removal",
       );
@@ -349,7 +316,6 @@ export function createSeedingActivities(
               !authorized ||
               current.ownershipEpoch !== runtime.recoveryEpoch ||
               runtime.mode !== "active" ||
-              !runtime.ownershipConfirmed ||
               !(await context.gates.sourceCleanup()) ||
               current.assets.some((asset) => asset.edition !== "default") ||
               current.attempts.some(

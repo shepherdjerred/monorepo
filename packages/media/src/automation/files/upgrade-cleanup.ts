@@ -1,11 +1,6 @@
 import { Prisma } from "#generated/prisma/client.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { assertHistoricalMovieRetention } from "#infrastructure/recovery/legacy-claims/historical-movie.ts";
 import { workerFilePath } from "./paths/locations.ts";
-import {
-  assertCleanupPhysicalAsset,
-  movieCleanupRecordsAuthorized,
-} from "#infrastructure/movie-editions/cleanup/authority.ts";
+import { assertDefaultPhysicalAsset } from "#infrastructure/runtime/default-edition.ts";
 import type { SubtitleAsset } from "#generated/prisma/client.ts";
 import {
   ownedSubtitleSidecars,
@@ -18,23 +13,15 @@ import {
   UpgradeCleanupPlanSchema,
   type UpgradeCleanupPlan,
 } from "./upgrade-cleanup-plan.ts";
-import { assertRuntime } from "./guards.ts";
+import { assertRuntime, lockMedia } from "./guards.ts";
 import {
+  assertPublicationActive,
   publicationInvocation,
   requirePublicationExecution,
 } from "#automation/publication-proof/invocation.ts";
-import {
-  captureCleanupPlex,
-  lockCleanupPlex,
-  assertCleanupClaims,
-} from "./plex-binding/cleanup.ts";
+import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
-import { assertNoSubtitleReplacement } from "#infrastructure/subtitle-replacement/locks.ts";
-import { recordsAuthorized } from "#infrastructure/handoff/authority.ts";
-import {
-  PendingLegacyClaimsError,
-  reopenLegacyClaimProtection,
-} from "#infrastructure/recovery/legacy-claims/protection.ts";
+import { recordsAuthorized } from "#infrastructure/runtime/authority.ts";
 import { fileOperations } from "./file-operations.ts";
 import {
   FileGuardError,
@@ -52,15 +39,8 @@ import {
 export async function cleanupUpgrade(
   initialContext: FileContext,
   cleanupId: string,
-  operationId: string,
-  suppliedBudget?: PublicationAuthorityReadBudget,
+  _operationId: string,
 ): Promise<void> {
-  const budget =
-    suppliedBudget ??
-    initialContext.movieManagement?.budget ??
-    initialContext.libraryManagement?.budget ??
-    new PublicationAuthorityReadBudget();
-  const observed = { wall: Date.now(), monotonic: performance.now() };
   const execution = initialContext.publicationExecution?.();
   const snapshot = await initialContext.db.upgradeCleanup.findUniqueOrThrow({
     where: { id: cleanupId },
@@ -83,46 +63,18 @@ export async function cleanupUpgrade(
     initialContext,
     requirePublicationExecution(execution),
   );
-  const proof = await captureCleanupPlex(
-    invocation,
-    { cleanupId, operationId },
-    observed,
-    budget,
-  );
-  if (proof === null) return;
   const plan = await prepareUpgradeCleanupPlan(invocation, cleanupId);
-  proof.freshness.assertActive();
-  const mediaIds = proof.evidence.expected.mediaIds;
-  const movieScope =
-    proof.evidence.expected.schemaVersion === 1
-      ? undefined
-      : proof.evidence.expected.scope;
-  const edition = movieScope?.edition ?? "default";
-  const intents = proof.evidence.expected.targets;
-  if (
-    movieScope === undefined &&
-    (await reopenLegacyClaimProtection(
-      initialContext.db,
-      mediaIds,
-      (tx, selected) =>
-        assertHistoricalMovieRetention(
-          tx,
-          { mediaIds: selected, generations: intents },
-          budget,
-        ),
-    ))
-  )
-    throw new PendingLegacyClaimsError(mediaIds);
+  assertPublicationActive(invocation);
+  const mediaIds = plan.mediaIds;
+  const intents = await initialContext.db.mediaIntent.findMany({
+    where: { mediaId: { in: mediaIds }, edition: "default" },
+    select: { mediaId: true, generation: true },
+  });
   const generations = new Map(
     intents.map((intent) => [intent.mediaId, intent.generation]),
   );
-  const playback = await currentPlayback(invocation, plan.mediaIds, movieScope);
-  proof.freshness.assertActive();
-  const access = [
-    ...new Map(
-      playback.map((item) => [item.access.sectionType, item.access]),
-    ).values(),
-  ].sort((a, b) => a.sectionType.localeCompare(b.sectionType));
+  const playback = await currentPlayback(invocation, plan.mediaIds);
+  assertPublicationActive(invocation);
   const context = await prepareContentProof(invocation, [
     ...plan.files.map((file) => ({
       libraryKind: plan.libraryKind,
@@ -131,81 +83,45 @@ export async function cleanupUpgrade(
     })),
     ...playbackReferences(initialContext, plan.libraryKind, playback),
   ]);
-  proof.freshness.assertActive();
+  assertPublicationActive(invocation);
   await context.db.$transaction(
     async (tx) => {
-      const freshness = await lockCleanupPlex(tx, {
-        context: { ...context, execution: invocation.execution },
-        proof,
-        plan,
-        access,
-      });
-      if (freshness === null) return;
+      await lockMedia(tx, mediaIds);
       const current = await tx.upgradeCleanup.findUniqueOrThrow({
         where: { id: cleanupId },
       });
       if (current.state === "purged") return;
-      if (movieScope === undefined)
-        await assertHistoricalMovieRetention(
-          tx,
-          { mediaIds, generations: intents },
-          budget,
-        );
-      // The complete selected claim knowledge and identity locks survive every syscall.
-      // Traverse immutable movie parents once under those locks using this Activity's allowance.
-      if (movieScope !== undefined)
-        await assertCleanupClaims(tx, mediaIds, movieScope, {
-          epoch: snapshot.recoveryEpoch,
-          budget: proof.invocation.budget,
-        });
+      const assertActive = await publicationAuthorityGuard(
+        tx,
+        { ...context, execution: invocation.execution },
+        {
+          libraryKind: plan.libraryKind,
+          recoveryEpoch: snapshot.recoveryEpoch,
+        },
+      );
       const authorize = async () => {
         await assertPublicationUnfenced(tx, mediaIds, [
           current.assetId,
           current.successorAssetId,
           ...playback.map((item) => item.id),
         ]);
-        await assertCleanupPhysicalAsset(tx, current.assetId, movieScope);
-        await assertCleanupPhysicalAsset(
-          tx,
-          current.successorAssetId,
-          movieScope,
-        );
+        await assertDefaultPhysicalAsset(tx, current.assetId);
+        await assertDefaultPhysicalAsset(tx, current.successorAssetId);
         if (!(await context.enabled.purge()))
           throw new FileGuardError("purge_disabled");
         await assertRuntime(tx, snapshot.recoveryEpoch);
-        if (movieScope === undefined) await assertCleanupClaims(tx, mediaIds);
         if (
-          !(await (movieScope === undefined
-            ? recordsAuthorized(tx, {
-                epoch: snapshot.recoveryEpoch,
-                mediaIds,
-                assetIds: [
-                  current.assetId,
-                  current.successorAssetId,
-                  ...playback.map((item) => item.id),
-                ],
-              })
-            : movieCleanupRecordsAuthorized(tx, {
-                scope: movieScope,
-                recoveryEpoch: snapshot.recoveryEpoch,
-                assetIds: [
-                  current.assetId,
-                  current.successorAssetId,
-                  ...playback.map((item) => item.id),
-                ],
-              })))
+          !(await recordsAuthorized(tx, {
+            epoch: snapshot.recoveryEpoch,
+            mediaIds,
+            assetIds: [
+              current.assetId,
+              current.successorAssetId,
+              ...playback.map((item) => item.id),
+            ],
+          }))
         )
           throw new FileGuardError("record_ownership_unconfirmed");
-        if (
-          await tx.recoveryHold.count({
-            where: {
-              mediaId: { in: mediaIds },
-              edition,
-              releasedAt: null,
-            },
-          })
-        )
-          throw new FileGuardError("recovery_request_history_unconfirmed");
         if (
           current.state !== "pending" ||
           current.recoveryEpoch !== snapshot.recoveryEpoch ||
@@ -215,9 +131,9 @@ export async function cleanupUpgrade(
         )
           throw new FileGuardError("cleanup_plan_changed");
         await assertCleanupAssets({ tx, context, cleanup: current, plan });
-        await assertCurrentPlayback(tx, context, playback, freshness);
+        await assertCurrentPlayback(tx, context, playback);
         const latest = await tx.mediaIntent.findMany({
-          where: { mediaId: { in: mediaIds }, edition },
+          where: { mediaId: { in: mediaIds }, edition: "default" },
         });
         if (
           latest.length !== mediaIds.length ||
@@ -229,7 +145,7 @@ export async function cleanupUpgrade(
         const held = await tx.retentionHold.count({
           where: {
             mediaId: { in: mediaIds },
-            edition,
+            edition: "default",
             OR: [
               { isPin: true },
               { until: null },
@@ -239,14 +155,14 @@ export async function cleanupUpgrade(
         });
         if (held !== 0) throw new FileGuardError("cleanup_media_held");
         await assertNoRecoveryReference(tx, current.assetId);
-        freshness.assertActive();
+        assertActive();
       };
       await authorize();
       const operations = fileOperations(
         context,
         context.roots[plan.libraryKind],
         authorize,
-        freshness.assertActive,
+        assertActive,
       );
       for (const file of plan.files) {
         if (context.contentProof === undefined)
@@ -303,7 +219,7 @@ export async function cleanupUpgrade(
           payload: { cleanupId, assetId: current.assetId },
         },
       });
-      freshness.assertActive();
+      assertActive();
     },
     { timeout: 30_000, maxWait: 30_000 },
   );
@@ -316,10 +232,6 @@ async function assertCleanupAssets(input: {
   plan: UpgradeCleanupPlan;
 }): Promise<void> {
   const { tx, context, cleanup, plan } = input;
-  await assertNoSubtitleReplacement(tx, [
-    cleanup.assetId,
-    cleanup.successorAssetId,
-  ]);
   await tx.$queryRaw(
     Prisma.sql`SELECT id FROM "LibraryAsset" WHERE id IN (${Prisma.join([cleanup.assetId, cleanup.successorAssetId].sort())}) ORDER BY id FOR UPDATE`,
   );

@@ -17,7 +17,7 @@ import {
   listPlexHistoricalViews,
 } from "./plex-history.ts";
 import type { PlexPlaybackSession } from "#integrations/plex-playback.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 
 let postgres: Awaited<ReturnType<typeof startMediaTestPostgres>>;
 beforeAll(async () => {
@@ -201,6 +201,9 @@ describe("Unified playback timeline", () => {
         episodeNumber: 2,
         viewedAt: sameTime,
         userName: "Member",
+        posterPath: null,
+        href: null,
+        catalog: null,
       },
     ]);
     expect(await timeline(f.member, { cursor: view.nextCursor })).toMatchObject(
@@ -371,21 +374,26 @@ describe("Plex historical views", () => {
     ).rejects.toMatchObject({
       code: "invalid_cursor",
     });
-    const conflicting = PlexHistoricalViewImportSchema.parse({
+    const incremental = PlexHistoricalViewImportSchema.parse({
       serverMachineId: f.server,
       rows: [
-        { ...marker, sourceViewId: 1, title: "Unexpected replacement" },
+        {
+          ...marker,
+          sourceViewId: 1,
+          title: "Updated title on incremental replay",
+        },
         { ...marker, sourceViewId: 53 },
       ],
     });
-    await expect(importViews(f.owner, conflicting)).rejects.toMatchObject({
-      code: "history_changed",
+    expect(await importViews(f.owner, incremental)).toEqual({
+      imported: 1,
+      unchanged: 1,
     });
     expect(
       await f.db.plexHistoricalView.count({
         where: { serverMachineId: f.server },
       }),
-    ).toBe(53);
+    ).toBe(54);
     const statistics = await f.service.statistics(f.member, { limit: 50 });
     expect(statistics.plays).toBe(1);
     expect(await f.db.watchState.count()).toBe(0);

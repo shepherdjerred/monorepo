@@ -25,17 +25,6 @@ export function pendingSeriesPackPublicationsV1(
     where: {
       intent: { path: ["schemaVersion"], equals: 3 },
       outcome: { equals: Prisma.DbNull },
-      // Only SQL055's actual immutable verified-serving/release pair settles
-      // the pending fence; physical compensation or an owner approval does not.
-      compensations: {
-        none: {
-          descriptor: { path: ["schemaVersion"], equals: 2 },
-          state: "compensated",
-          completion: { not: Prisma.DbNull },
-          verifiedPublication: { not: Prisma.DbNull },
-          fenceRelease: { not: Prisma.DbNull },
-        },
-      },
       OR: [
         { attempt: { mediaIds: { hasSome: [...input.mediaIds] } } },
         ...(input.assetIds ?? []).flatMap((assetId) => [

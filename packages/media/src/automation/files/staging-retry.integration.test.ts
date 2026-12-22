@@ -6,7 +6,7 @@ import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { seasonPublicationFixture } from "#automation/publication-proof/season-fixture.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
-import { FilePlanSchema } from "#automation/files/types.ts";
+import { FileGuardError, FilePlanSchema } from "#automation/files/types.ts";
 
 const h = automationTestHarness();
 const directories: string[] = [];
@@ -26,15 +26,23 @@ test("a fresh TV staging invocation retains the whole original plan and acknowle
   const probe = vi.fn(inspect);
   f.context.inspect = probe;
   const originalCheckpoint = f.context.checkpoint;
-  const stagingExecution = testPublicationExecution();
+  const stagingController = new AbortController();
+  const stagingExecution = {
+    signal: stagingController.signal,
+    checkpoint: () => {
+      stagingController.signal.throwIfAborted();
+      return Promise.resolve();
+    },
+  };
   f.context.publicationExecution = () => stagingExecution;
-  const clock = vi.spyOn(Date, "now");
   let expired = false;
   f.context.checkpoint = async (phase) => {
     await originalCheckpoint(phase);
     if (phase === "staging-prepared" && !expired) {
       expired = true;
-      clock.mockReturnValue(stagingExecution.observed.wall + 60_001);
+      stagingController.abort(
+        new FileGuardError("publication_authority_expired"),
+      );
     }
   };
   const activities = createMediaFileActivities(f.context);
@@ -43,7 +51,6 @@ test("a fresh TV staging invocation retains the whole original plan and acknowle
     reason: "publication_authority_expired",
   });
   expect(expired).toBe(true);
-  clock.mockRestore();
   f.context.publicationExecution = testPublicationExecution;
   const retained = await db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: acquired.attempt.id },
@@ -99,9 +106,15 @@ test("a fresh TV staging invocation retains the whole original plan and acknowle
   expect(JSON.parse(await readFile(journal, "utf8"))).not.toHaveProperty(
     "preparedPartial",
   );
-  const publicationExecution = testPublicationExecution();
+  const publicationController = new AbortController();
+  const publicationExecution = {
+    signal: publicationController.signal,
+    checkpoint: () => {
+      publicationController.signal.throwIfAborted();
+      return Promise.resolve();
+    },
+  };
   f.context.publicationExecution = () => publicationExecution;
-  const publicationClock = vi.spyOn(Date, "now");
   let publishedPrefix = false;
   f.context.checkpoint = async (phase) => {
     await originalCheckpoint(phase);
@@ -110,8 +123,8 @@ test("a fresh TV staging invocation retains the whole original plan and acknowle
       !publishedPrefix
     ) {
       publishedPrefix = true;
-      publicationClock.mockReturnValue(
-        publicationExecution.observed.wall + 60_001,
+      publicationController.abort(
+        new FileGuardError("publication_authority_expired"),
       );
     }
   };
@@ -120,7 +133,6 @@ test("a fresh TV staging invocation retains the whole original plan and acknowle
     reason: "publication_authority_expired",
   });
   expect(publishedPrefix).toBe(true);
-  publicationClock.mockRestore();
   f.context.publicationExecution = testPublicationExecution;
   const recorded = await db.mediaPublicationTransition.findUniqueOrThrow({
     where: { attemptId: acquired.attempt.id },

@@ -1,3 +1,4 @@
+import { isValidElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToString } from "react-dom/server";
 import {
@@ -7,6 +8,7 @@ import {
   RouterProvider,
 } from "react-router";
 import { expect, test } from "vitest";
+import { z } from "zod";
 import { UserSchema } from "#shared/contract.ts";
 import { routes } from "./routes.tsx";
 import { Shell } from "./shell.tsx";
@@ -53,26 +55,19 @@ test.each([
   ["/library/leaving", "library/leaving"],
   ["/library/removed", "library/removed"],
   ["/library/no-such-view", "library/*"],
-  ["/recovery", "recovery"],
-  ["/recovery/00000000-0000-4000-8000-000000000001", "recovery/:id"],
-  ["/recovery/movies/abc", "recovery/movies/:id"],
   ["/notifications", "notifications"],
+  ["/watched", "watched"],
+  ["/issues", "issues"],
   ["/notifications/settings", "notifications/settings"],
   ["/notifications/email#verify=token", "notifications/email"],
   ["/notifications/discord?code=abc&state=def", "notifications/discord"],
   // Manage.
+  ["/manage/members", "manage/members"],
   ["/manage/household", "manage/household"],
-  ["/manage/subtitles/replacements", "manage/subtitles/replacements/:id?"],
-  ["/manage/subtitles/replacements/abc", "manage/subtitles/replacements/:id?"],
-  ["/manage/recovery", "manage/recovery"],
-  ["/manage/recovery/native/archives", "manage/recovery/native/:id?"],
-  // Moved addresses match their redirect, not a page that happens to fit:
-  // `/recovery/native` must not be read as the review named "native".
+  ["/manage/system", "manage/system"],
+  ["/manage/issues", "manage/issues"],
+  ["/manage/subtitles", "manage/subtitles"],
   ["/admin", "admin"],
-  ["/admin/migration", "admin/migration"],
-  ["/admin/subtitle-replacements/abc", "admin/subtitle-replacements/:id?"],
-  ["/recovery/native", "recovery/native/:id?"],
-  ["/recovery/native/abc", "recovery/native/:id?"],
   ["/activity", "activity"],
   // The pages the Library's segments replaced. Reminder emails carry
   // `/requests?interest=<id>`.
@@ -132,13 +127,14 @@ function links(html: string) {
   ];
 }
 
-test("navigation is Home, Discover, Library, Calendar and History, with Manage for the owner", () => {
+test("navigation is Home, Discover, Library, Calendar, History and Watched, with Manage for the owner", () => {
   expect(links(renderShell(member, "/library"))).toEqual([
     "/",
     "/discover",
     "/library",
     "/calendar",
     "/history",
+    "/watched",
   ]);
   expect(links(renderShell(owner, "/library"))).toEqual([
     "/",
@@ -146,6 +142,7 @@ test("navigation is Home, Discover, Library, Calendar and History, with Manage f
     "/library",
     "/calendar",
     "/history",
+    "/watched",
     "/manage",
   ]);
 });
@@ -196,11 +193,13 @@ test("a segment of the Library keeps Library marked", () => {
   expect(current.map((match) => match[1])).toEqual(["/library", "/library"]);
 });
 
-test("recovery reviews are in the account panel for members too, not in navigation", () => {
+test("notification settings and my issues are in the account panel for members, without recovery reviews", () => {
   const html = renderShell(member, "/library");
-  expect(html).toContain("Recovery reviews");
+  expect(html).toContain("Notification settings");
+  expect(html).toContain("My issues");
+  expect(html).toContain('href="/issues"');
   expect(html).toContain("Library member");
-  expect(html).not.toContain("Recovery review<");
+  expect(html).not.toContain("Recovery reviews");
 });
 
 test("a restricted account is told that requests are paused", () => {
@@ -210,4 +209,16 @@ test("a restricted account is told that requests are paused", () => {
   expect(renderShell(member, "/library")).not.toContain(
     "New requests are paused",
   );
+});
+
+test("/manage/household redirects to /manage/members so bookmarks keep working", () => {
+  const matches = matchRoutes(routes, "/manage/household");
+  const leaf = matches?.at(-1)?.route;
+  expect(leaf?.path).toBe("household");
+  expect(isValidElement(leaf?.element)).toBe(true);
+  if (!isValidElement(leaf?.element)) throw new Error("Expected React element");
+  const props = z
+    .object({ to: z.string(), replace: z.boolean() })
+    .parse(leaf.element.props);
+  expect(props).toEqual({ to: "/manage/members", replace: true });
 });

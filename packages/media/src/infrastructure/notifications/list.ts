@@ -19,13 +19,19 @@ import { OwnerHealthSchema } from "#shared/notification-authority.ts";
  *
  * Null as well when the event names no item or the item no longer exists.
  */
+const OWNER_ONLY_MEDIA_KINDS = new Set([
+  "system_intervention",
+  "issue_reported",
+  "new_request",
+]);
+
 export function notificationEventMedia(
   actor: Pick<MediaActor, "role">,
   event: { mediaId: string | null; kind: string },
   titles: ReadonlyMap<string, MediaReference>,
 ): MediaReference | null {
   if (event.mediaId === null) return null;
-  return event.kind === "system_intervention" && actor.role !== "owner"
+  return OWNER_ONLY_MEDIA_KINDS.has(event.kind) && actor.role !== "owner"
     ? null
     : (titles.get(event.mediaId) ?? null);
 }
@@ -66,6 +72,10 @@ export async function readNotificationList(
       providerStatus: true,
       attempts: true,
       acceptedAt: true,
+      readAt: true,
+      title: true,
+      body: true,
+      href: true,
       createdAt: true,
       event: { select: { id: true, mediaId: true, kind: true, payload: true } },
     },
@@ -107,8 +117,7 @@ export async function readNotificationList(
                   healthState:
                     runtime.recoveryEpoch === proof.data.recoveryEpoch &&
                     runtime.version === proof.data.runtimeVersion &&
-                    runtime.mode === "observe" &&
-                    !runtime.ownershipConfirmed
+                    runtime.mode === "paused"
                       ? "current"
                       : "superseded",
                 }

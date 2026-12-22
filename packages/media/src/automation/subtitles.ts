@@ -19,7 +19,7 @@ import {
   runtimeAuthority,
   lockRuntimeAuthority,
   recordsAuthorized,
-} from "#infrastructure/handoff/authority.ts";
+} from "#infrastructure/runtime/authority.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import { isMachineLabelled } from "#integrations/subtitle-validation.ts";
 import { evaluateSubtitle } from "#domain/subtitles.ts";
@@ -184,7 +184,6 @@ async function persist(
     });
     if (
       runtime.mode !== "active" ||
-      !runtime.ownershipConfirmed ||
       runtime.recoveryEpoch !== recoveryEpoch ||
       current.version !== asset.version ||
       current.checksum !== asset.checksum ||
@@ -337,9 +336,7 @@ export function createSubtitleActivities(
       const execution = context.watchExecution();
       const assrtLookupInvocation = {
         signal: execution.signal,
-        ...(execution.deadline ?? {
-          observed: { wall: Date.now(), monotonic: performance.now() },
-        }),
+        observed: { wall: Date.now(), monotonic: performance.now() },
       };
       z.string()
         .regex(/^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$/u)
@@ -349,8 +346,7 @@ export function createSubtitleActivities(
       const runtime = await context.db.mediaRuntimeState.findUniqueOrThrow({
         where: { id: "singleton" },
       });
-      if (runtime.mode !== "active" || !runtime.ownershipConfirmed)
-        return blocked("runtime_protected");
+      if (runtime.mode !== "active") return blocked("runtime_protected");
       const authority = await runtimeAuthority(context.db);
       if (!authority.active) return blocked("runtime_protected");
       const asset = await loadAsset(context, input.assetId);

@@ -8,7 +8,7 @@ import {
   NativeSubtitlePolicySnapshotSchema,
   type NativeSubtitlePolicySnapshot,
 } from "#shared/native-subtitles.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 
 /** Caller takes the policy advisory lock after media/runtime locks. Includes absent local policies. */
 export async function snapshotNativeSubtitlePolicies(

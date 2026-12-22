@@ -12,6 +12,7 @@ import {
 import type { TorrentObservation } from "#integrations/qbittorrent.ts";
 import { queueOperation } from "#automation/store.ts";
 import { hasApplicationSeedingPolicy } from "#integrations/qbittorrent-policy.ts";
+import { emitRequestStalledNotification } from "#automation/notifications/dispatch/stalled.ts";
 import { z } from "zod";
 
 const searchInterval = 30 * 60_000;
@@ -98,9 +99,42 @@ export async function recordTransferHealth(
     create: { ...where, infoHash: torrent.infoHash, health },
     update: { health, ...(health.replace ? {} : { nextSearchAt: null }) },
   });
-  if (health.replace && (prior?.nextSearchAt?.getTime() ?? 0) <= health.at)
-    await seekReplacement(tx, attempt, health.at, prior?.searchOperationId);
+  await maybeSeekReplacement(tx, attempt, { health, previous, prior });
   return true;
+}
+
+async function maybeSeekReplacement(
+  tx: Prisma.TransactionClient,
+  attempt: AcquisitionAttempt,
+  input: {
+    health: z.output<typeof TransferHealthSchema>;
+    previous: z.output<typeof TransferHealthSchema> | null;
+    prior: {
+      nextSearchAt: Date | null;
+      searchOperationId: string | null;
+    } | null;
+  },
+): Promise<void> {
+  if (
+    !input.health.replace ||
+    (input.prior?.nextSearchAt?.getTime() ?? 0) > input.health.at
+  ) {
+    return;
+  }
+  const targetMediaId = await seekReplacement(
+    tx,
+    attempt,
+    input.health.at,
+    input.prior?.searchOperationId,
+  );
+  if (targetMediaId !== null && input.previous?.replace !== true) {
+    await emitRequestStalledNotification(tx, {
+      mediaId: targetMediaId,
+      reason: input.health.phase,
+      attemptId: attempt.id,
+      epoch: attempt.recoveryEpoch,
+    });
+  }
 }
 
 async function seekReplacement(
@@ -108,26 +142,26 @@ async function seekReplacement(
   attempt: AcquisitionAttempt,
   at: number,
   previous: string | null | undefined,
-) {
+): Promise<string | null> {
   if (previous != null) {
     const search = await tx.operation.findUniqueOrThrow({
       where: { id: previous },
       select: { status: true },
     });
-    if (["running", "queued"].includes(search.status)) return;
+    if (["running", "queued"].includes(search.status)) return null;
   }
   // The original stays active if there are no acceptable alternatives. Never
   // fan out a stalled pack into one speculative replacement per episode.
   const overlap = await tx.transferRecovery.findFirst({
     where: { successorId: attempt.id, retiredAt: null },
   });
-  if (overlap !== null) return;
+  if (overlap !== null) return null;
   const coordinator = await tx.operation.findUniqueOrThrow({
     where: { id: attempt.operationId },
     select: { targetId: true },
   });
   const mediaId = coordinator.targetId;
-  if (mediaId === null || !attempt.mediaIds.includes(mediaId)) return;
+  if (mediaId === null || !attempt.mediaIds.includes(mediaId)) return null;
   const target = await tx.mediaIntent.findUniqueOrThrow({
     where: { mediaId_edition: { mediaId, edition: attempt.edition } },
   });
@@ -139,29 +173,19 @@ async function seekReplacement(
     !target.monitoring ||
     target.intentionallyRemovedAt !== null
   )
-    return;
-  const movie = attempt.movieEditionAuthority !== null;
+    return null;
   const searchOperationId = await queueOperation(tx, {
     key: `transfer-recovery:${attempt.id}:${String(at)}`,
-    kind: movie ? "reconcile_movie_edition_v4" : "reconcile_media",
+    kind: "reconcile_media",
     targetId: mediaId,
     payload: {
       mediaId,
       generation: target.generation,
-      ...(movie
-        ? {
-            schemaVersion: 4,
-            scope: {
-              rootMediaId: target.editionRootId ?? mediaId,
-              edition: attempt.edition,
-              mediaId,
-            },
-          }
-        : {}),
     },
   });
   await tx.transferRecovery.update({
     where: { attemptId: attempt.id },
     data: { searchOperationId, nextSearchAt: new Date(at + searchInterval) },
   });
+  return mediaId;
 }

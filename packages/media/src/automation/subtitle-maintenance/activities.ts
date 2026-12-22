@@ -1,17 +1,15 @@
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import { serializable } from "#automation/store.ts";
 import type { SubtitleMaintenanceActivitiesV1 } from "#shared/subtitle-maintenance/activities.ts";
 import { maintenanceScopeV1, maintenanceWorkV1 } from "./work.ts";
 import { planSubtitleTargetV1 } from "./planning.ts";
-import { automaticSubtitleReplacementV1 } from "./replacement.ts";
 
 export function subtitleMaintenanceActivitiesV1(
   context: MediaAutomationContext,
   enabled: () => Promise<boolean>,
 ): SubtitleMaintenanceActivitiesV1 {
-  const replacements = automaticSubtitleReplacementV1(context, enabled);
   return {
     async listSubtitleMaintenanceV1({ cursor }) {
       if (!(await enabled()) || !(await context.gates.acquisition()))
@@ -75,8 +73,5 @@ export function subtitleMaintenanceActivitiesV1(
         return [];
       }
     },
-    beginAutomaticSubtitleReplacementV1: (input) => replacements.begin(input),
-    approveAutomaticSubtitleReplacementV1: (input) =>
-      replacements.approve(input),
   };
 }

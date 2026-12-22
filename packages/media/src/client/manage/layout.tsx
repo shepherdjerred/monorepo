@@ -7,15 +7,16 @@ const cx = classNames(styles);
 
 /** The owner's pages, in the order the sub-navigation lists them. */
 const SECTIONS = [
-  { to: "/manage/household", label: "Household" },
+  { to: "/manage/members", label: "Members" },
+  { to: "/manage/system", label: "System" },
+  { to: "/manage/downloads", label: "Downloads" },
+  { to: "/manage/issues", label: "Issues" },
   { to: "/manage/quality", label: "Quality" },
   { to: "/manage/subtitles", label: "Subtitles" },
   { to: "/manage/plex", label: "Plex" },
   { to: "/manage/numbering", label: "Numbering" },
   { to: "/manage/providers", label: "Providers" },
   { to: "/manage/activity", label: "Activity" },
-  { to: "/manage/recovery", label: "Recovery" },
-  { to: "/manage/migration", label: "Migration" },
 ] as const;
 
 type MeasuredBox = Pick<DOMRectReadOnly, "left" | "right">;

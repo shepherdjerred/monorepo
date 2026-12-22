@@ -6,15 +6,16 @@ import type { ProviderRegistry } from "./providers.ts";
 import type { WorkflowStarter } from "./store.ts";
 import type { TmdbClient } from "#integrations/tmdb.ts";
 import type { WatchExecution } from "./plex-events/execution.ts";
-import type { PlexAccess } from "#shared/plex-binding/contract.ts";
-import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
-import type { MovieManagementInvocation } from "#infrastructure/movie-editions/management/invocation.ts";
+import type {
+  PlexAccess,
+  PlexExecution,
+} from "#shared/plex-events/contract.ts";
 import type { LibraryManagementInvocation } from "#infrastructure/acquisition-identity/library-policy.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import type {
   ReceiptQuery,
   ReceiptObservation,
 } from "#integrations/notifications/receipts.ts";
+import type { VariantDecisionClient } from "./variants/decisions.ts";
 
 export type MediaAutomationContext = {
   db: Database;
@@ -22,18 +23,17 @@ export type MediaAutomationContext = {
   now?: () => Date;
   watchExecution: () => WatchExecution;
   plexAccess: (sectionType: "movie" | "show") => Promise<PlexAccess>;
-  plexBindingExecution: () => PlexBindingExecution;
+  plexBindingExecution: () => PlexExecution;
   refreshRequesterAccess: (
     sponsors: readonly { userId: string; actorId: string }[],
-    execution: PlexBindingExecution,
-    budget: PublicationAuthorityReadBudget,
+    execution: PlexExecution,
   ) => Promise<void>;
-  movieManagement?: MovieManagementInvocation;
   libraryManagement?: LibraryManagementInvocation;
   serverMachineId?: string;
   tmdb: TmdbClient;
   cipher: CredentialCipher;
   providers: ProviderRegistry;
+  variantDecisions?: VariantDecisionClient | undefined;
   qbittorrent: QbittorrentClient;
   plex: PlexClient;
   userPlex: (serverToken: string) => PlexClient;
@@ -53,8 +53,6 @@ export type MediaAutomationContext = {
     runId: string;
   } | null>;
   permittedSections: () => Promise<{ movie: string; series: string }>;
-  refreshExclusionProofs: (signal?: AbortSignal) => Promise<void>;
-  refreshWriterLease: (signal?: AbortSignal) => Promise<void>;
   gates: {
     acquisition: () => Promise<boolean>;
     sourceCleanup: () => Promise<boolean>;
@@ -63,16 +61,13 @@ export type MediaAutomationContext = {
   };
   publicOrigin: string;
   downloadRoot: string;
-  notify: (
-    message: {
-      channel: "email" | "discord" | "discord_shared";
-      recipient: string;
-      subject: string;
-      text: string;
-      idempotencyKey: string;
-    },
-    mutation?: { beforeMutation: () => void },
-  ) => Promise<{ receipt: string }>;
+  notify: (message: {
+    channel: "email" | "discord" | "discord_shared";
+    recipient: string;
+    subject: string;
+    text: string;
+    idempotencyKey: string;
+  }) => Promise<{ receipt: string }>;
   reconcileNotification?: (input: ReceiptQuery) => Promise<ReceiptObservation>;
   personalDiscordAvailable?: () => Promise<boolean>;
   sharedAnnouncements?: () => Promise<{

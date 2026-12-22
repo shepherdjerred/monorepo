@@ -2,24 +2,19 @@ import { z } from "zod";
 import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { FilePlanEntrySchema, GenerationsSchema } from "#shared/file-plan.ts";
-import { MovieFilePlanSchema } from "#shared/movie-editions/management/contracts.ts";
 import type { MediaUpgradeAttemptV1 } from "#shared/acquisition/upgrade-overlap.ts";
 import { seriesPackIdentityV1 } from "#shared/acquisition/library-management.ts";
-import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
+import type { PlexAccess } from "#shared/plex-events/contract.ts";
 import {
   PlexBindingScopeSchema,
   plexScopeKey,
-  type PlexAccess,
-  type PlexBindingRead,
-} from "#shared/plex-binding/contract.ts";
-import {
-  readCurrentPlexBindings,
-  readPlexPhysicalGroup,
-} from "#infrastructure/plex-binding/read.ts";
-import { readPlexCanonicalTargets } from "#infrastructure/plex-binding/canonical.ts";
-import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
+} from "#automation/publication/association/types.ts";
 import { loadSeriesPackStagingSealV1 } from "#infrastructure/acquisition-identity/series-pack/staging/seal.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
+import {
+  currentPredecessor,
+  readCanonicalTargets,
+  readPredecessorBindings,
+} from "./canonical-targets.ts";
 import {
   UPGRADE_OVERLAP_BATCH_SIZE,
   UpgradeOverlapScopeV1Schema,
@@ -40,29 +35,15 @@ export class UpgradeExposureIncomplete extends Error {}
 type Entry = z.infer<typeof FilePlanEntrySchema>;
 const FilePlan = z.array(FilePlanEntrySchema).min(1).max(100);
 
-function sealedEntries(
-  attempt: AcquisitionAttempt,
-  input: MediaUpgradeAttemptV1,
-): Entry[] {
-  if (input.kind !== "movie") {
-    if (attempt.edition !== "default")
-      throw new UpgradeOverlapObsolete("scope_changed");
-    return FilePlan.parse(attempt.filePlan);
-  }
-  const movie = MovieFilePlanSchema.parse(attempt.filePlan);
-  if (
-    movie.attemptId !== attempt.id ||
-    attempt.edition !== input.scope.edition ||
-    identityHash(movie.scope) !== identityHash(input.scope)
-  )
+function sealedEntries(attempt: AcquisitionAttempt): Entry[] {
+  if (attempt.edition !== "default")
     throw new UpgradeOverlapObsolete("scope_changed");
-  return FilePlan.parse(movie.entries);
+  return FilePlan.parse(attempt.filePlan);
 }
 
 export async function readMediaUpgradePlanV1(
   tx: Prisma.TransactionClient,
   input: MediaUpgradeAttemptV1,
-  budget = new PublicationAuthorityReadBudget(),
 ) {
   const attempt = await tx.acquisitionAttempt.findUnique({
     where: { id: input.attemptId },
@@ -73,7 +54,7 @@ export async function readMediaUpgradePlanV1(
     attempt.coordinatorOperationId ?? attempt.operationId;
   if (coordinatorOperationId !== input.operationId)
     throw new UpgradeOverlapObsolete("scope_changed");
-  const entries = sealedEntries(attempt, input);
+  const entries = sealedEntries(attempt);
   // An adopted retry has its own authority at the command boundary. The
   // exposure and consumption records belong to the immutable acquisition.
   const scope = UpgradeOverlapScopeV1Schema.parse({
@@ -82,17 +63,15 @@ export async function readMediaUpgradePlanV1(
     filePlanHash: identityHash(attempt.filePlan),
     recoveryEpoch: attempt.recoveryEpoch,
   });
-  const edition = MovieEditionKeySchema.parse(attempt.edition);
+  const edition = "default" as const;
   const generations = GenerationsSchema.parse(attempt.generations);
   assertPlanCoverage(entries, attempt.mediaIds, generations);
   const sectionType = entries[0]?.libraryKind === "movies" ? "movie" : "show";
-  if (input.kind !== "movie") {
-    const packed = seriesPackIdentityV1(attempt.identityEvidence) !== null;
-    if (packed !== (input.kind === "series-pack"))
-      throw new UpgradeOverlapObsolete("scope_changed");
-  }
+  const packed = seriesPackIdentityV1(attempt.identityEvidence) !== null;
+  if (packed !== (input.kind === "series-pack"))
+    throw new UpgradeOverlapObsolete("scope_changed");
   if (input.kind === "series-pack") {
-    const seal = await loadSeriesPackStagingSealV1(tx, attempt.id, budget);
+    const seal = await loadSeriesPackStagingSealV1(tx, attempt.id);
     if (
       sectionType !== "show" ||
       seal?.seal.scope.attemptOperationId !== attempt.operationId ||
@@ -143,11 +122,7 @@ function assertPlanCoverage(
     throw new UpgradeOverlapObsolete("scope_changed");
 }
 
-async function recordedExposures(
-  tx: Prisma.TransactionClient,
-  plan: Plan,
-  budget: PublicationAuthorityReadBudget,
-) {
+async function recordedExposures(tx: Prisma.TransactionClient, plan: Plan) {
   const references = [];
   const entries: UpgradeExposureV1["entries"] = [];
   const roots = new Set<string>();
@@ -165,7 +140,6 @@ async function recordedExposures(
       tx,
       plan.scope,
       batchIndex,
-      budget,
     );
     if (recorded === null)
       throw new UpgradeExposureIncomplete("upgrade_exposure_incomplete");
@@ -241,15 +215,14 @@ export async function readMediaUpgradeObservationStateV1(
   tx: Prisma.TransactionClient,
   plan: Plan,
   access: PlexAccess,
-  budget: PublicationAuthorityReadBudget,
 ) {
   await assertCurrentTargets(tx, plan, "validating");
-  const { entries, references: exposure } = await recordedExposures(
+  const { entries, references: exposure } = await recordedExposures(tx, plan);
+  const canonicalTargets = await readCanonicalTargets(
     tx,
-    plan,
-    budget,
+    plan.scopes,
+    () => new UpgradeOverlapObsolete("scope_changed"),
   );
-  const canonicalTargets = await readPlexCanonicalTargets(tx, plan.scopes);
   const canonical = new Map(
     canonicalTargets.map((row) => [row.scope.mediaId, row]),
   );
@@ -257,7 +230,21 @@ export async function readMediaUpgradeObservationStateV1(
     where: { OR: plan.scopes, current: true },
     select: { mediaId: true, edition: true, assetId: true },
   });
-  const bindings = await readPredecessorBindings(tx, plan, access);
+  const bindings = await readPredecessorBindings(tx, plan.entries, access);
+  const previousAssetIds = [
+    ...new Set(
+      plan.entries.flatMap((entry) =>
+        entry.previousAssetId === null ? [] : [entry.previousAssetId],
+      ),
+    ),
+  ];
+  const previousAssetRows = await tx.libraryAsset.findMany({
+    where: { id: { in: previousAssetIds } },
+    include: { coverage: { where: { current: true } } },
+  });
+  const previousAssets = new Map(
+    previousAssetRows.map((asset) => [asset.id, asset]),
+  );
   const prepared = [];
   for (const [index, entry] of plan.entries.entries()) {
     const planned = entries[index];
@@ -284,7 +271,13 @@ export async function readMediaUpgradeObservationStateV1(
       path: planned.predecessorPath,
       scopes: targets.map((target) => target.scope),
       epoch: plan.scope.recoveryEpoch,
+      access,
       bindings,
+      onInvalidScope: () => new UpgradeOverlapObsolete("scope_changed"),
+      previousAsset:
+        entry.previousAssetId === null
+          ? undefined
+          : previousAssets.get(entry.previousAssetId),
     });
     prepared.push({
       planned,
@@ -300,85 +293,13 @@ export async function readMediaUpgradeObservationStateV1(
   return { exposure, prepared };
 }
 
-async function readPredecessorBindings(
-  tx: Prisma.TransactionClient,
-  plan: Plan,
-  access: PlexAccess,
-) {
-  const scopes = new Map(plan.scopes.map((scope) => [scope.mediaId, scope]));
-  const reads = plan.entries.flatMap(({ previousAssetId, mediaIds }) =>
-    previousAssetId === null
-      ? []
-      : mediaIds.map((mediaId) => {
-          const scope = scopes.get(mediaId);
-          if (scope === undefined)
-            throw new UpgradeOverlapObsolete("scope_changed");
-          return { scope, assetId: previousAssetId, access };
-        }),
-  );
-  // This is the complete current operational snapshot under the sealed
-  // 100-member plan. Historical receipt/provenance reads use one separate budget.
-  const bindings = await readCurrentPlexBindings(tx, reads);
-  return new Map(
-    reads.map(({ scope }, index) => {
-      const binding = bindings[index];
-      if (binding === undefined)
-        throw new Error("Current binding snapshot omitted an upgrade member");
-      return [plexScopeKey(scope), binding];
-    }),
-  );
-}
-
-function currentPredecessor(input: {
-  entry: Entry;
-  path: string | null;
-  scopes: Plan["scopes"];
-  epoch: number;
-  bindings: ReadonlyMap<string, PlexBindingRead>;
-}) {
-  const { entry, path: predecessorPath, scopes, epoch, bindings } = input;
-  if (predecessorPath === null || entry.previousAssetId === null) return null;
-  const assetId = entry.previousAssetId;
-  const members = scopes.map((scope) => {
-    const binding = bindings.get(plexScopeKey(scope));
-    if (binding === undefined)
-      throw new Error("Current predecessor binding omitted an upgrade member");
-    if (binding.status !== "current")
-      throw new PlexBindingProtection(binding.reason);
-    const { group, item } = binding.association;
-    if (
-      group.assetId !== assetId ||
-      group.assetVersion !== entry.previousVersion ||
-      group.ownershipEpoch !== epoch ||
-      group.checksum !== entry.previousChecksum ||
-      group.canonicalPath !== predecessorPath ||
-      identityHash(group.coverage.map((member) => plexScopeKey(member))) !==
-        identityHash(scopes.map((member) => plexScopeKey(member)).sort())
-    )
-      throw new UpgradeOverlapObsolete("scope_changed");
-    return {
-      binding: binding.snapshot,
-      predecessor: {
-        ratingKey: item.ratingKey,
-        partId: item.media[0].parts[0].id,
-      },
-      sizeBytes: group.sizeBytes,
-    };
-  });
-  const sizeBytes = members[0]?.sizeBytes;
-  if (sizeBytes === undefined)
-    throw new UpgradeOverlapObsolete("scope_changed");
-  return { members, file: { path: predecessorPath, sizeBytes } };
-}
-
 /** Call under Files' real authority locks just before first consumption. */
 export async function assertMediaUpgradeProofCurrentV1(
   tx: Prisma.TransactionClient,
   input: MediaUpgradeAttemptV1,
   proof: UpgradeOverlapProofV1,
-  budget = new PublicationAuthorityReadBudget(),
 ) {
-  const plan = await readMediaUpgradePlanV1(tx, input, budget);
+  const plan = await readMediaUpgradePlanV1(tx, input);
   if (
     !sameUpgradeOverlapScopeV1(plan.scope, proof) ||
     plan.sectionType !== proof.access.sectionType
@@ -388,7 +309,6 @@ export async function assertMediaUpgradeProofCurrentV1(
     tx,
     plan,
     proof.access,
-    budget,
   );
   if (identityHash(state) !== proof.stateHash)
     throw new UpgradeOverlapObsolete("binding_changed");
@@ -397,16 +317,19 @@ export async function assertMediaUpgradeProofCurrentV1(
 export async function readMediaUpgradeCanonicalStateV1(
   tx: Prisma.TransactionClient,
   plan: Plan,
-  budget: PublicationAuthorityReadBudget,
 ) {
   await assertCurrentTargets(tx, plan, "imported");
-  const overlap = await readConsumedMediaUpgradeProofV1(tx, plan.scope, budget);
+  const overlap = await readConsumedMediaUpgradeProofV1(tx, plan.scope);
   if (overlap === null)
     throw new UpgradeOverlapObsolete("upgrade_overlap_not_consumed");
-  const exposed = await recordedExposures(tx, plan, budget);
+  const exposed = await recordedExposures(tx, plan);
   if (identityHash(exposed.references) !== identityHash(overlap.proof.exposure))
     throw new UpgradeOverlapObsolete("scope_changed");
-  const canonical = await readPlexCanonicalTargets(tx, plan.scopes);
+  const canonical = await readCanonicalTargets(
+    tx,
+    plan.scopes,
+    () => new UpgradeOverlapObsolete("scope_changed"),
+  );
   const prepared = [];
   for (const [index, entry] of plan.entries.entries()) {
     const staged = exposed.entries[index];
@@ -419,27 +342,32 @@ export async function readMediaUpgradeCanonicalStateV1(
       original.candidatePath !== staged.candidatePath
     )
       throw new UpgradeOverlapObsolete("scope_changed");
-    const { asset, group } = await readPlexPhysicalGroup(tx, entry.assetId);
+    const asset = await tx.libraryAsset.findUniqueOrThrow({
+      where: { id: entry.assetId },
+      include: { coverage: { where: { current: true } } },
+    });
     const targets = canonical.filter((target) =>
       entry.mediaIds.includes(target.scope.mediaId),
     );
     const canonicalPath = `${exposed.root}/${entry.libraryPath}`;
+    const sizeBytes = asset.sizeBytes.toString();
     if (
       asset.state !== "published" ||
-      group.checksum !== entry.checksum ||
-      group.ownershipEpoch !== plan.scope.recoveryEpoch ||
-      group.canonicalPath !== canonicalPath ||
-      group.sizeBytes !== entry.sizeBytes ||
+      asset.checksum !== entry.checksum ||
+      asset.ownershipEpoch !== plan.scope.recoveryEpoch ||
+      asset.path !== canonicalPath ||
+      sizeBytes !== entry.sizeBytes ||
       targets.length !== entry.mediaIds.length ||
-      identityHash(group.coverage.map((scope) => plexScopeKey(scope))) !==
-        identityHash(targets.map(({ scope }) => plexScopeKey(scope)).sort())
+      identityHash(
+        asset.coverage.map((scope) => plexScopeKey(scope)).sort(),
+      ) !== identityHash(targets.map(({ scope }) => plexScopeKey(scope)).sort())
     )
       throw new UpgradeOverlapObsolete("scope_changed");
     prepared.push({
       entryOperationId: entry.operationId,
       assetId: entry.assetId,
-      canonical: { path: canonicalPath, sizeBytes: group.sizeBytes },
-      alias: { path: staged.candidatePath, sizeBytes: group.sizeBytes },
+      canonical: { path: canonicalPath, sizeBytes },
+      alias: { path: staged.candidatePath, sizeBytes },
       members: targets.map((target) => {
         const member = original.members.find(
           ({ scope }) => plexScopeKey(scope) === plexScopeKey(target.scope),
@@ -460,7 +388,6 @@ export async function readMediaUpgradeCanonicalStateV1(
               }),
         };
       }),
-      group,
     });
   }
   return {
@@ -475,15 +402,14 @@ export async function assertMediaUpgradeCanonicalProofCurrentV1(
   tx: Prisma.TransactionClient,
   input: MediaUpgradeAttemptV1,
   proof: UpgradeCanonicalProofV1,
-  budget = new PublicationAuthorityReadBudget(),
 ) {
-  const plan = await readMediaUpgradePlanV1(tx, input, budget);
+  const plan = await readMediaUpgradePlanV1(tx, input);
   if (
     !sameUpgradeOverlapScopeV1(plan.scope, proof) ||
     plan.sectionType !== proof.access.sectionType
   )
     throw new UpgradeOverlapObsolete("scope_changed");
-  const state = await readMediaUpgradeCanonicalStateV1(tx, plan, budget);
+  const state = await readMediaUpgradeCanonicalStateV1(tx, plan);
   if (
     identityHash(state.access) !== identityHash(proof.access) ||
     identityHash(state) !== proof.stateHash

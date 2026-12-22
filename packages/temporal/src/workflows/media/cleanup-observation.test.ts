@@ -54,10 +54,7 @@ test.each(["observed", "complete", "protected_then_observed"] as const)(
               expect(info.startToCloseTimeoutMs).toBe(120_000);
               expect(info.scheduleToCloseTimeoutMs).toBe(180_000);
               expect(info.heartbeatTimeoutMs).toBe(30_000);
-              execution.assertActive();
-              expect(
-                execution.expiresAtMs - execution.observed.wall,
-              ).toBeLessThanOrEqual(60_000);
+              expect(execution.signal.aborted).toBe(false);
               calls.push({ kind: "observe", input: value });
               observations++;
               return Promise.resolve(

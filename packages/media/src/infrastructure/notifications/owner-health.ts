@@ -16,8 +16,7 @@ export async function queueOwnerHealth(
     where: { id: "singleton" },
   });
   if (
-    runtime.mode !== "observe" ||
-    runtime.ownershipConfirmed ||
+    runtime.mode !== "paused" ||
     runtime.recoveryEpoch !== proof.recoveryEpoch ||
     runtime.version !== proof.runtimeVersion
   )

@@ -190,7 +190,7 @@ test.describe("search", () => {
     ).toHaveAttribute("href", /^\/media\//u);
     await expect(
       results(page).getByRole("link", {
-        name: "Request The Dark Knight Film, 2008",
+        name: "Request Watched The Dark Knight Film, 2008",
       }),
     ).toHaveAttribute("href", "/catalog/movie/155");
 
@@ -228,7 +228,7 @@ test.describe("search", () => {
     await search(page).fill("severance");
     await expect(
       results(page).getByRole("link", {
-        name: "9 of 19 episodes Severance Series, 2022 You follow this",
+        name: "9 of 19 episodes Watched Severance Series, 2022 You follow this",
       }),
     ).toBeVisible();
     await search(page).fill("dune: part");
@@ -400,7 +400,7 @@ for (const scheme of ["light", "dark"] as const) {
       });
       await expect(notice).toHaveCount(1);
       await expect(notice).toContainText(
-        "Discover does not show what your household already has",
+        "Discover does not show what the library already has",
       );
       for (const row of ROWS) {
         await expect(rail(page, row).getByRole("listitem")).toHaveCount(20);

@@ -3,14 +3,12 @@ import type { PreparedImport } from "#filesystem/operations/staging.ts";
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 import type { FileOperationManifest } from "#filesystem/operations-types.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import { assertAcquisition } from "#automation/files/guards.ts";
 import { importDescriptor } from "#automation/files/paths/import-descriptor.ts";
 import { assertPlanEdition } from "./acquisition.ts";
 import { assertProfile } from "#automation/files/quality-guide/guard.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { ORDINARY_STAGING_BATCH_SIZE } from "#shared/acquisition/ordinary-staging.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   FileGuardError,
   GenerationsSchema,
@@ -45,13 +43,11 @@ export async function stageAuthorizedPlan(
     attemptId: string;
     mediaIds: string[];
     plan: FilePlanEntry[];
-    movieAccess: MovieChoiceAccess | undefined;
     seriesPackBatch?: SeriesPackStagingSettlementV1;
     ordinaryBatch?: {
       operationId: string;
       batchIndex: number;
       filePlanHash: string;
-      budget: PublicationAuthorityReadBudget;
     };
   },
 ) {
@@ -59,16 +55,14 @@ export async function stageAuthorizedPlan(
     await lockAcquisitionMedia(tx, input.mediaIds);
     if (!(await context.enabled.acquisition()))
       throw new FileGuardError("acquisition_disabled");
-    const choice = await assertAcquisition(tx, input.attemptId, {
+    await assertAcquisition(tx, input.attemptId, {
       serverMachineId: context.serverMachineId,
-      movieAccess: input.movieAccess,
       libraryManagement: context.libraryManagement,
     });
     const current = await tx.acquisitionAttempt.findUniqueOrThrow({
       where: { id: input.attemptId },
     });
     if (input.ordinaryBatch !== undefined) {
-      input.ordinaryBatch.budget.consume(1);
       if (
         (current.coordinatorOperationId ?? current.operationId) !==
           input.ordinaryBatch.operationId ||
@@ -96,7 +90,6 @@ export async function stageAuthorizedPlan(
         }),
       );
     return (libraryKind: "movies" | "tv") => {
-      choice?.assertActive();
       const guard = guards.get(libraryKind);
       if (guard === undefined)
         throw new Error("Missing prepared-import authority");

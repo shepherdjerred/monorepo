@@ -269,9 +269,6 @@ export async function warningHistory(db: Database, decisionId: string) {
       throw new Error("Simulated elapsed warning chronology is inconsistent");
   }
   return {
-    projection: await db.retentionPlexProjection.findUniqueOrThrow({
-      where: { decisionId },
-    }),
     events,
     inApp,
     deliveries: privateDeliveries.map((row) => ({

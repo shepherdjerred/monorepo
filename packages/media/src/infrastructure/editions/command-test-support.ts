@@ -1,7 +1,6 @@
 import type { Database } from "#infrastructure/database.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { grantTestRequesterAccess } from "#testing/authority.ts";
-import { movieRequestV3 } from "#testing/system/movie-request-v3.ts";
 import { DefaultCommandV2Schema } from "#shared/editions/commands.ts";
 
 export async function holdMediaItemLock(db: Database, mediaId: string) {
@@ -17,18 +16,6 @@ export async function holdMediaItemLock(db: Database, mediaId: string) {
     release.resolve(undefined);
     await blocker;
   };
-}
-
-export async function defaultMovieRequestV3(
-  f: Awaited<ReturnType<typeof commandFixture>>,
-  subjectUserId = f.actor.id,
-) {
-  const context = await f.service.getMovieEditionContext(
-    f.actor,
-    f.media.id,
-    subjectUserId,
-  );
-  return movieRequestV3(context, "default", []);
 }
 
 export async function commandFixture(

@@ -1,6 +1,5 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   canonicalLanguage,
   originalLanguageForMedia,
@@ -21,7 +20,6 @@ export async function householdCaptionRequirements(
   tx: Prisma.TransactionClient,
   profile: CaptionProfile | null,
   originalLanguage: string | null,
-  budget?: PublicationAuthorityReadBudget,
 ) {
   if (
     profile === null ||
@@ -38,7 +36,6 @@ export async function householdCaptionRequirements(
       profileId_version: { profileId: profile.id, version: profile.version },
     },
   });
-  budget?.consume(1);
   const rules = QualityRulesSchema.parse(snapshot.rules);
   const original =
     originalLanguage === null ? null : canonicalLanguage(originalLanguage);
@@ -61,22 +58,6 @@ export async function householdCaptionRequirements(
       enabled,
     },
   };
-}
-
-export function movieHouseholdCaptionRequirements(
-  tx: Prisma.TransactionClient,
-  input: {
-    target: { profile: CaptionProfile | null } | null;
-    coverage: { media: { originalLanguage: string | null } } | undefined;
-  },
-  budget: PublicationAuthorityReadBudget,
-) {
-  return householdCaptionRequirements(
-    tx,
-    input.target?.profile ?? null,
-    input.coverage?.media.originalLanguage ?? null,
-    budget,
-  );
 }
 
 export function defaultHouseholdCaptionRequirements(

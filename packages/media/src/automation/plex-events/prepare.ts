@@ -1,14 +1,12 @@
 import { z } from "zod";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { serializable } from "#automation/store.ts";
-import type { ObserveWatchHint } from "#shared/plex-events/contract.ts";
-import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
-import type { PlexBindingFreshness } from "#shared/plex-binding/contract.ts";
-import {
-  plexBindingFreshness,
-  bindPlexTransactionDeadline,
-} from "#infrastructure/plex-binding/freshness.ts";
-import { watchDeadline } from "./deadline.ts";
+import type {
+  ObserveWatchHint,
+  PlexExecution,
+} from "#shared/plex-events/contract.ts";
+import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
+import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
 import {
   lockWatchAuthority,
   watchScope,
@@ -17,7 +15,6 @@ import {
   type WatchObservationOptions,
 } from "./authority.ts";
 import { watchAwait } from "./execution.ts";
-import { watchRequesterMappingVerification } from "#infrastructure/plex-binding/watch.ts";
 
 const CredentialSchema = z.object({ serverToken: z.string().min(1) });
 export type PreparedWatchBatch = {
@@ -25,7 +22,6 @@ export type PreparedWatchBatch = {
   revision: bigint;
   startedAt: Date;
   authority: WatchAuthority;
-  freshness: PlexBindingFreshness;
   readers: {
     userId: string;
     serverToken: string | null;
@@ -34,6 +30,33 @@ export type PreparedWatchBatch = {
   }[];
   expectedHint?: ObserveWatchHint;
 };
+
+function requesterMappingVerifiedAt(
+  user: WatchParticipant,
+  scope: {
+    serverMachineId: string | undefined;
+    sectionId: string;
+    kind: string;
+    now: Date;
+  },
+): Date | null {
+  const mapping = user.plexIdentity;
+  if (
+    mapping === null ||
+    scope.serverMachineId === undefined ||
+    mapping.serverMachineId !== scope.serverMachineId ||
+    mapping.verifiedAt === null ||
+    mapping.verifiedAt.getTime() > scope.now.getTime()
+  )
+    return null;
+  const mediaKind = scope.kind === "movie" ? "movie" : "series";
+  if (
+    !mapping.permittedMediaKinds.includes(mediaKind) ||
+    !mapping.permittedSectionIds.includes(scope.sectionId)
+  )
+    return null;
+  return mapping.verifiedAt;
+}
 
 function reader(
   context: MediaAutomationContext,
@@ -45,7 +68,7 @@ function reader(
   const credential = user.credentials[0];
   const expectedSection =
     authority.media.kind === "movie" ? sections.movie : sections.series;
-  const verifiedAt = watchRequesterMappingVerification(user, {
+  const verifiedAt = requesterMappingVerifiedAt(user, {
     serverMachineId: context.serverMachineId,
     sectionId: expectedSection,
     kind: authority.media.kind,
@@ -83,34 +106,26 @@ export async function prepareWatchBatch(
   context: MediaAutomationContext,
   mediaId: string,
   options: WatchObservationOptions,
-  execution: PlexBindingExecution,
+  execution: PlexExecution,
 ): Promise<PreparedWatchBatch | null> {
-  const startedAt = new Date(execution.observed.wall);
-  const initialFreshness = plexBindingFreshness({
-    ...execution,
-    guards: [execution],
-  });
-  const active = {
-    ...execution,
-    assertActive: () => {
-      initialFreshness.assertActive();
-    },
-  };
-  const scope = await watchScope(context, mediaId, options, active);
+  const startedAt = new Date();
+  execution.signal.throwIfAborted();
+  const scope = await watchScope(context, mediaId, options, execution);
   return await serializable(context.db, async (tx) => {
-    const authority = await lockWatchAuthority(tx, scope, active);
+    const authority = await lockWatchAuthority(tx, scope, execution);
     if (authority?.binding == null || !authority.hintCurrent) return null;
-    const freshness = await watchDeadline(tx, authority, execution);
-    await bindPlexTransactionDeadline(tx, freshness);
+    const runtime = await runtimeAuthority(tx);
+    if (!runtime.active || runtime.epoch !== authority.runtime.recoveryEpoch)
+      throw new PlexBindingProtection("ownership_changed");
     const fence = await watchAwait(
       execution,
       tx.watchObservationFence.upsert({
         where: {
-          mediaId_edition: { mediaId, edition: scope.edition ?? "default" },
+          mediaId_edition: { mediaId, edition: "default" },
         },
         create: {
           mediaId,
-          edition: scope.edition ?? "default",
+          edition: "default",
           issuedRevision: 1n,
         },
         update: { issuedRevision: { increment: 1 } },
@@ -122,13 +137,12 @@ export async function prepareWatchBatch(
         now: new Date(),
       }),
     );
-    freshness.assertActive();
+    execution.signal.throwIfAborted();
     return {
       mediaId,
       revision: fence.issuedRevision,
       startedAt,
       authority,
-      freshness,
       readers,
       ...options,
     };

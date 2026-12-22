@@ -36,13 +36,18 @@ test("the owner's tab bar is the same five, and Manage is in the account panel",
   await expect(tabs.getByRole("link")).toHaveText([...TABS]);
   await expect(tabs.getByRole("button")).toHaveCount(0);
 
-  // The panel lists Manage first, above the pages everyone has.
+  // The panel lists phone-only sidebar links (Watched, Manage) above the
+  // pages everyone has.
   await page.getByRole("button", { name: "Account" }).click();
   await page
     .getByRole("group", { name: "Theme" })
     .getByRole("radio")
     .last()
     .focus();
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Watched", exact: true }),
+  ).toBeFocused();
   await page.keyboard.press("Tab");
   const manage = page.getByRole("link", { name: "Manage", exact: true });
   await expect(manage).toBeFocused();
@@ -51,9 +56,9 @@ test("the owner's tab bar is the same five, and Manage is in the account panel",
   if (row === null) throw new Error("Manage has no box");
   expect(row.height).toBeGreaterThanOrEqual(44);
   await manage.click();
-  await expect(page).toHaveURL(/\/manage\/household$/u);
+  await expect(page).toHaveURL(/\/manage\/members$/u);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Household" }),
+    page.getByRole("heading", { level: 1, name: "Members" }),
   ).toBeFocused();
   // No tab is Manage, so none is marked while it is open.
   await expect(tabs.locator("[aria-current]")).toHaveCount(0);

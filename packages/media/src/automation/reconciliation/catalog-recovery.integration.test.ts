@@ -2,7 +2,6 @@ import { test, expect } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
 import { createOutboxActivities, queueOperation } from "#automation/store.ts";
 import { createSweepActivities } from "#automation/sweeps.ts";
-import { PERSONAL_MOVIE_DUE_CURSOR } from "./personal-movie-due.ts";
 import {
   CATALOG_RECOVERY_CURSOR,
   catalogRefreshAvailableAt,
@@ -74,7 +73,7 @@ test("the due sweep settles only dispatched terminal catalog failures and preser
   const input = { kind: "due" as const, sweepId: crypto.randomUUID() };
   const next = await sweep.sweepMediaWork({
     ...input,
-    cursor: `${PERSONAL_MOVIE_DUE_CURSOR}start`,
+    cursor: null,
   });
   expect(next.nextCursor).toMatch(CATALOG_RECOVERY_CURSOR);
   const tail = await sweep.sweepMediaWork({

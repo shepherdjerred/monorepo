@@ -5,11 +5,6 @@ import type {
   SubtitleTargetListSchema,
 } from "#shared/admin.ts";
 import type { CapacityViewSchema } from "#shared/capacity/view.ts";
-import type { BundleReviewListSchema } from "#shared/migration-handoff.ts";
-import type {
-  MigrationProposalListSchema,
-  SourceKindSchema,
-} from "#shared/migration.ts";
 import type {
   NumberingEpisodeListSchema,
   NumberingSeriesListSchema,
@@ -32,9 +27,6 @@ type ProviderStatus = z.input<typeof ProviderStatusSchema>;
 type ProviderList = z.input<typeof ProviderListSchema>;
 type Capacity = z.input<typeof CapacityViewSchema>;
 type PlexProfiles = z.input<typeof PlexProfilesSchema>;
-type MigrationList = z.input<typeof MigrationProposalListSchema>;
-type MigrationStatus = MigrationList[number]["status"];
-type BundleList = z.input<typeof BundleReviewListSchema>;
 type SubtitleTargets = z.input<typeof SubtitleTargetListSchema>;
 type NumberingSeries = z.input<typeof NumberingSeriesListSchema>;
 type NumberingEpisodes = z.input<typeof NumberingEpisodeListSchema>;
@@ -257,63 +249,6 @@ export function plexProfiles(): PlexProfiles {
   };
 }
 
-type MigrationSeed = readonly [
-  kind: z.input<typeof SourceKindSchema>,
-  version: string,
-  status: MigrationStatus,
-  daysAgo: number,
-];
-
-const MIGRATIONS: readonly MigrationSeed[] = [
-  ["radarr", "5.14.0.9383", "approved", 21],
-  ["sonarr", "4.0.11.2680", "awaiting_review", 20],
-  ["overseerr", "1.33.2", "protected", 19],
-  ["radarr", "5.14.0.9383", "revoked", 34],
-  ["bazarr", "1.4.5", "approved", 15],
-];
-
-/** One captured source per review status. */
-export function migrationProposals(): MigrationList {
-  return MIGRATIONS.map(([kind, version, status, daysAgo], index) => ({
-    source: { kind, instanceId: sha256(`instance-${kind}`), version },
-    id: fixtureId(17, index + 1),
-    captureId: fixtureId(17, 101 + index),
-    reportHash: sha256(`report-${String(index + 1)}`),
-    captureHash: sha256(`capture-${String(index + 1)}`),
-    recoveryEpoch: 1,
-    runtimeVersion: 12,
-    version: index + 1,
-    status,
-    createdAt: ago(daysAgo * DAY),
-  }));
-}
-
-export function migrationBundles(): BundleList {
-  return [
-    {
-      id: fixtureId(18, 1),
-      reportHash: sha256("bundle-1"),
-      status: "awaiting_review",
-      version: 2,
-      createdAt: ago(18 * DAY),
-    },
-    {
-      id: fixtureId(18, 2),
-      reportHash: sha256("bundle-2"),
-      status: "approved",
-      version: 4,
-      createdAt: ago(30 * DAY),
-    },
-    {
-      id: fixtureId(18, 3),
-      reportHash: sha256("bundle-3"),
-      status: "protected",
-      version: 1,
-      createdAt: ago(31 * DAY),
-    },
-  ];
-}
-
 const SUBTITLE_TARGET_LIMIT = 8;
 
 /** Available movies an owner can attach a manual caption file to. */
@@ -330,6 +265,7 @@ export function subtitleTargets(query: string): SubtitleTargets {
       const asset = assetId(titleItem(title));
       return {
         assetId: asset,
+        mediaIds: [title.id],
         version: 2,
         checksum: sha256(`asset:${asset}`),
         filename: `${title.title.replaceAll(":", "")} (${String(title.year)}).mkv`,

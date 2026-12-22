@@ -148,31 +148,31 @@ test("Mine lists each title once, with every action a request has", async ({
   ]) {
     await expect(dark.getByRole("button", { name })).toBeVisible();
   }
-  // A film request: cancel, clear the version, hold it.
+  // A film request: cancel or hold it.
   const film = entry(list, "Blade Runner");
   await film.getByText("Manage this request").click();
-  for (const name of [
-    "Cancel request",
-    "Clear the version, keep the request",
-    "Keep for 30 days",
-  ]) {
+  for (const name of ["Cancel request", "Keep for 30 days"]) {
     await expect(film.getByRole("button", { name })).toBeVisible();
   }
   expect(await violationDetails(page)).toEqual([]);
 });
 
-test("the owner changes how long a request is kept, and can view a managed profile's films", async ({
+test("the owner changes how long a request is kept, and sees other members' requests", async ({
   page,
 }) => {
   await openAs(page, "owner", "/library/mine");
   await settle(page);
+  await expect(
+    page.getByText(
+      "As the library owner you also see what other members asked for.",
+    ),
+  ).toBeVisible();
   const list = page.getByRole("list", { name: "What you asked for" });
   const dark = entry(list, "Dark");
   await dark.getByText("Manage this request").click();
   await expect(
     dark.getByRole("button", { name: "Keep for good" }),
   ).toBeVisible();
-  await expect(page.getByLabel("Show film requests of")).toHaveValue(/.+/u);
 });
 
 test("Leaving soon keeps a whole series' episodes in one action and reports each", async ({
@@ -199,7 +199,7 @@ test("Leaving soon keeps a whole series' episodes in one action and reports each
   const commands: string[] = [];
   const keys: (string | undefined)[] = [];
   let failing = true;
-  await page.route(/\/api\/v2\/media\/[^/]+\/commands$/u, async (route) => {
+  await page.route(/\/api\/v1\/media\/[^/]+\/commands$/u, async (route) => {
     const body: unknown = route.request().postDataJSON();
     const mediaId = new URL(route.request().url()).pathname.split("/")[4] ?? "";
     commands.push(mediaId);
@@ -418,27 +418,25 @@ test("restore is offered on the removal it restores, not on another cut of the f
   await allowWrites(page);
   // The control restores the film's default version, so only that version's
   // row may carry it.
-  await expect(
-    holdovers.getByRole("button", { name: "Restore to library" }),
-  ).toHaveCount(1);
-  const cut = holdovers.filter({ hasText: "Director's cut" });
-  await expect(cut).toHaveCount(1);
-  await expect(cut.getByRole("button")).toHaveCount(0);
-  // The other cut is recovered from the title, where versions are chosen.
-  await expect(cut.getByRole("link", { name: /Open/u })).toBeVisible();
+  const restoreButton = page.getByRole("button", {
+    name: "Restore to library",
+  });
+  await expect(holdovers.locator(restoreButton)).toHaveCount(1);
+  const other = holdovers.filter({ hasNot: restoreButton });
+  await expect(other).toHaveCount(1);
+  await expect(other.getByRole("button")).toHaveCount(0);
+  // The other removal links to the title page.
+  await expect(other.getByRole("link", { name: /Open/u })).toBeVisible();
 
   let sent: unknown = null;
-  await page.route(/\/api\/v2\/media\/[^/]+\/commands$/u, async (route) => {
+  await page.route(/\/api\/v1\/media\/[^/]+\/commands$/u, async (route) => {
     sent = route.request().postDataJSON();
     await route.fulfill({
       status: 409,
       json: { error: { code: "conflict", message: "This title changed." } },
     });
   });
-  await holdovers
-    .filter({ hasNotText: "Director's cut" })
-    .getByRole("button", { name: "Restore to library" })
-    .click();
+  await holdovers.filter({ has: restoreButton }).locator(restoreButton).click();
   await expect.poll(() => sent).not.toBeNull();
   expect(sent).toMatchObject({
     scope: { edition: "default" },
@@ -455,7 +453,7 @@ async function partlyKeep(page: Page) {
   const commands: string[] = [];
   const state = { failing: true, commands, listed: -1 };
   const kept = new Set<string>();
-  await page.route(/\/api\/v2\/media\/[^/]+\/commands$/u, async (route) => {
+  await page.route(/\/api\/v1\/media\/[^/]+\/commands$/u, async (route) => {
     const mediaId = new URL(route.request().url()).pathname.split("/")[4] ?? "";
     state.commands.push(mediaId);
     if (state.failing && state.commands.length === 2) {

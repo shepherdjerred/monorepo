@@ -116,12 +116,26 @@ export function evaluateResolvedPolicy(
           reasons,
           hardCeiling,
         );
+  const formatNames = new Map(
+    profile.resolved.customFormats.map((format) => [format.id, format.name]),
+  );
+  const formatScores = new Map(
+    profile.resolved.profile.formatItems.map((item) => [
+      item.format,
+      item.score,
+    ]),
+  );
+  const matchedFormats = result.matchedFormats.map((formatId) => ({
+    name: formatNames.get(formatId) ?? `Format #${String(formatId)}`,
+    score: formatScores.get(formatId) ?? 0,
+  }));
   return {
     accepted:
       (result.status === "accepted" && reasons.length === 0) ||
       distance !== undefined,
     reasons: reasons.map((reason) => `resolved_${reason}`),
     score: result.score,
+    matchedFormats,
     qualityRank:
       distance === undefined
         ? result.qualityRank

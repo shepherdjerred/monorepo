@@ -13,7 +13,6 @@ import {
 import type { Database } from "#infrastructure/database.ts";
 import { lockCommandActor } from "#infrastructure/editions/command-actor.ts";
 import { repeatableRead } from "#infrastructure/locks.ts";
-import { sonarrActivityLinks } from "./sonarr.ts";
 
 function conflict() {
   return new MediaError(
@@ -36,12 +35,11 @@ export async function importLegacyActivity(
 
   return await db.$transaction(async (tx) => {
     requireOwner(await lockCommandActor(tx, actor));
-    const links = await sonarrActivityLinks(tx, input.events);
     // Insert identical key sets in a consistent order across concurrent imports.
     const records = input.events
       .map((event) => ({
         dedupeKey: legacyActivityKey(event),
-        mediaId: links.get(legacyActivityKey(event)) ?? null,
+        mediaId: null,
         kind: LEGACY_ACTIVITY_EVENT_KIND,
         createdAt: new Date(event.sourceDate),
         payload: event,

@@ -3,7 +3,7 @@ import fixture from "#domain/quality-guide/guide-fixture.json";
 import { compileQualityGuide } from "#domain/quality-guide/compile.ts";
 import { evaluateResolvedRelease } from "#domain/resolved-quality.ts";
 import { evaluateRelease, chooseUpgrade } from "#domain/quality.ts";
-import { prepareResolvedEvidence } from "#migration/runtime-evidence.ts";
+import { prepareResolvedEvidence } from "#automation/resolved-evidence/runtime-evidence.ts";
 import type { ResolvedRelease } from "#domain/resolved-contract.ts";
 import type { ReleaseAttributes } from "#shared/contract.ts";
 

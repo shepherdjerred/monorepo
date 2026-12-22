@@ -22,7 +22,7 @@ import {
   lockExistingDefaultTargets,
   lockDefaultScopes,
 } from "./editions/locks.ts";
-import { commandAutomationEpoch } from "./handoff/authority.ts";
+import { commandAutomationEpoch } from "./runtime/authority.ts";
 import { resolveDefaultRequestQualityProfile } from "./quality-profiles/inheritance.ts";
 import { queueMediaSubtitleTargets } from "#automation/subtitles/queue.ts";
 import { CommandResultSchema } from "#shared/api.ts";
@@ -32,6 +32,11 @@ import {
   renewedCompletionFence,
   preservedClaimKeep,
 } from "./request-interest/policy.ts";
+import {
+  normalizeOptionalVariant,
+  sanitizePlexEditionLabel,
+} from "#shared/variants/contract.ts";
+import { dispatchNewRequestNotification } from "#automation/notifications/dispatch/events.ts";
 
 export class MediaRequestCommands extends MediaCommandBase {
   createRequest(actor: MediaActor, key: string, input: CreateRequest) {
@@ -72,14 +77,8 @@ export class MediaRequestCommands extends MediaCommandBase {
     options: { expected?: ExpectedTarget; operatorSubject?: string } = {},
   ) {
     const { expected, operatorSubject } = options;
-    const compensationGroup = await compensationGroupMedia(db, [input.mediaId]);
-    await lockCanonicalMedia(db, compensationGroup);
-    await lockExistingDefaultTargets(db, compensationGroup);
-    await assertCompensationGroupUnchanged(
-      db,
-      [input.mediaId],
-      compensationGroup,
-    );
+    await lockCanonicalMedia(db, [input.mediaId]);
+    await lockExistingDefaultTargets(db, [input.mediaId]);
     if (expected !== undefined)
       await assertDefaultCommandCas(db, defaultScope(input.mediaId), expected);
     const targets = await lockDefaultScopes(db, [defaultScope(input.mediaId)], {
@@ -93,7 +92,7 @@ export class MediaRequestCommands extends MediaCommandBase {
         "Canonical media ancestry requires reconciliation",
         409,
       );
-    await lockEffectiveRequests(db, compensationGroup);
+    await lockEffectiveRequests(db, [input.mediaId]);
     const automationEpoch = await commandAutomationEpoch(db);
     const media = await db.mediaItem.findUnique({
       where: { id: input.mediaId },
@@ -111,6 +110,7 @@ export class MediaRequestCommands extends MediaCommandBase {
     });
     if (operatorSubject !== undefined) requireOwner(currentActor);
     const requestOptions = requestExpansionOptions(input, media.kind);
+    const variantUpdate = requestVariantOptions(input, media.kind);
     const previousRequest = await db.mediaRequest.findUnique({
       where: { userId_mediaId_edition: { userId, ...defaultScope(media.id) } },
     });
@@ -128,11 +128,13 @@ export class MediaRequestCommands extends MediaCommandBase {
         userId,
         mediaId: media.id,
         ...requestOptions,
+        ...variantUpdate.requestCreate,
         ...interest,
         keepingPolicy,
       },
       update: {
         ...requestOptions,
+        ...variantUpdate.requestUpdate,
         ...interest,
         ...renewedCompletionFence(previousRequest, interest.interestRenewedAt),
         keepingPolicy,
@@ -157,6 +159,7 @@ export class MediaRequestCommands extends MediaCommandBase {
         generation: 1,
         profileId,
         automationEpoch,
+        ...variantUpdate.intentCreate,
       },
       update: {
         automationEpoch,
@@ -164,6 +167,7 @@ export class MediaRequestCommands extends MediaCommandBase {
         monitoring: true,
         intentionallyRemovedAt: null,
         profileId,
+        ...variantUpdate.intentUpdate,
         ...personalRequestGenerationChange(prior, automationEpoch),
         version: target.existed ? { increment: 1 } : 0,
       },
@@ -202,6 +206,16 @@ export class MediaRequestCommands extends MediaCommandBase {
           ...(operatorSubject === undefined ? {} : { operatorSubject }),
         },
       },
+    });
+    await dispatchNewRequestNotification(db, {
+      actorId: actor.id,
+      actorRole: currentActor.role,
+      requestId: request.id,
+      requesterUserId: userId,
+      mediaId: media.id,
+      mediaTitle: media.title,
+      mediaKind: media.kind,
+      epoch: automationEpoch,
     });
     return {
       requestId: request.id,
@@ -271,12 +285,6 @@ export class MediaRequestCommands extends MediaCommandBase {
         active: false,
         direct: false,
         excluded: true,
-        ...(request.media.kind === "movie"
-          ? {
-              movieEditionChoiceId: null,
-              movieEditionChoiceRevision: { increment: 1 },
-            }
-          : {}),
         version: { increment: 1 },
       },
     });
@@ -350,7 +358,23 @@ function requestExpansionOptions(
   };
 }
 
-import {
-  compensationGroupMedia,
-  assertCompensationGroupUnchanged,
-} from "#infrastructure/native-compensation/routing.ts";
+function requestVariantOptions(
+  input: CreateRequest,
+  kind: "movie" | "series" | "season" | "episode",
+) {
+  const variant = normalizeOptionalVariant(input.variant);
+  const plexEditionLabel =
+    kind === "movie" ? sanitizePlexEditionLabel(input.plexEditionLabel) : null;
+  const hasVariant = input.variant !== undefined;
+  const hasEditionLabel =
+    kind === "movie" && input.plexEditionLabel !== undefined;
+  return {
+    requestCreate: { variant },
+    requestUpdate: hasVariant ? { variant } : {},
+    intentCreate: { variant, plexEditionLabel },
+    intentUpdate: {
+      ...(hasVariant ? { variant } : {}),
+      ...(hasEditionLabel ? { plexEditionLabel } : {}),
+    },
+  };
+}

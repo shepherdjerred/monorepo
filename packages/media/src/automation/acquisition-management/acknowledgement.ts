@@ -1,12 +1,12 @@
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { managedSeriesIdentity } from "#shared/acquisition/library-management.ts";
-import { readCompletedAcquisitionPlexPublication } from "#infrastructure/plex-binding/publication-receipt.ts";
+import { findPlexBindingsForMediaIds } from "#infrastructure/plex-binding/store.ts";
 
-/** A completed transfer retry acknowledges its exact immutable command; it cannot project downloading again. */
+/** A completed transfer retry acknowledges its bound media items; it cannot project downloading again. */
 export async function acknowledgeManagedAcquisition(
   context: MediaAutomationContext,
-  input: { operationId: string; attemptId: string },
+  _input: { operationId: string; attemptId: string },
   attempt: AcquisitionAttempt,
 ) {
   if (
@@ -17,16 +17,14 @@ export async function acknowledgeManagedAcquisition(
   const invocation = context.libraryManagement;
   if (invocation === undefined)
     throw new Error("Managed acknowledgement requires its original invocation");
-  invocation.freshness.assertActive();
-  const recorded = await readCompletedAcquisitionPlexPublication(
+  context.plexBindingExecution().signal.throwIfAborted();
+  const bindings = await findPlexBindingsForMediaIds(
     context.db,
-    input,
-    invocation.budget,
+    attempt.mediaIds,
+    invocation.access.serverMachineId,
   );
-  invocation.freshness.assertActive();
-  if (recorded === null)
-    throw new Error(
-      "Completed managed acquisition lost its immutable Plex receipt",
-    );
+  context.plexBindingExecution().signal.throwIfAborted();
+  if (bindings.length !== attempt.mediaIds.length)
+    throw new Error("Completed managed acquisition is missing Plex bindings");
   return true;
 }

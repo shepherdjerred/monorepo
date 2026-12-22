@@ -5,7 +5,7 @@ import {
   type FilePlanEntry,
   type Transaction,
 } from "./types.ts";
-import { assertRuntime, assertNoMediaSubtitleReplacement } from "./guards.ts";
+import { assertRuntime } from "./guards.ts";
 import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
 import { fileOperations } from "./file-operations.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
@@ -26,7 +26,6 @@ export async function quarantineInitialPublication(input: {
       throw new FileGuardError("acquisition_disabled");
     await assertRuntime(tx, recoveryEpoch);
     await assertPublicationUnfenced(tx, entry.mediaIds, [entry.assetId]);
-    await assertNoMediaSubtitleReplacement(tx, entry.mediaIds);
     const intents = await tx.mediaIntent.findMany({
       where: { mediaId: { in: entry.mediaIds }, edition: "default" },
     });

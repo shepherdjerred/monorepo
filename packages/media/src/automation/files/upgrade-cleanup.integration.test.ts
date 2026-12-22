@@ -5,16 +5,14 @@ import { automationTestHarness } from "#testing/automation.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { recordVerifiedPublication } from "#automation/reconciliation/upgrade-cleanup.ts";
 import { createOutboxActivities } from "#automation/store.ts";
-import { bindingTestExecution } from "#automation/plex-binding/test-fixture.ts";
-import { observeMediaUpgradeCleanup } from "#automation/plex-binding/cleanup.ts";
+import { bindingTestExecution } from "#testing/plex-binding-fixture.ts";
+import { observeMediaUpgradeCleanup } from "#automation/reconciliation/upgrade-cleanup-observe.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
 import { PrismaMediaCommands } from "#infrastructure/commands.ts";
 import { upgradeCleanupFixture } from "./plex-binding/upgrade-cleanup.test-support.ts";
 import { workerFilePath } from "./paths/locations.ts";
 import { FilePlanSchema } from "./types.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
-import { captureMovieAttemptChoice } from "#infrastructure/movie-editions/authority.ts";
-import { fileMovieAccess } from "#automation/editions/access.ts";
 
 const harness = automationTestHarness();
 const directories: string[] = [];
@@ -235,28 +233,17 @@ test.each(["epoch", "recovery", "ownership", "coverage"] as const)(
         data: { current: false },
       });
     if (change === "recovery") {
-      const movieAccess = await fileMovieAccess(f.context, [f.media.id]);
-      if (movieAccess === undefined)
-        throw new Error("Movie cleanup fixture access missing");
-      const authority = await captureMovieAttemptChoice(db, {
-        sponsorRequestId: f.request.id,
-        scope: {
-          rootMediaId: f.media.id,
-          mediaId: f.media.id,
-          edition: "default",
-        },
-        access: movieAccess,
+      const intent = await db.mediaIntent.findUniqueOrThrow({
+        where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
       });
       await db.acquisitionAttempt.create({
         data: {
-          ...authority,
           releaseId: f.acquired.attempt.releaseId,
           sponsorRequestId: f.request.id,
           operationId: crypto.randomUUID(),
           mediaIds: [f.media.id],
           generations: {
-            [f.media.id]:
-              authority.movieEditionAuthority.targetGenerationAtCapture,
+            [f.media.id]: intent.generation,
           },
           recoveryEpoch: f.acquired.attempt.recoveryEpoch,
           state: "failed",

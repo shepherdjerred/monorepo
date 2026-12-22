@@ -1,13 +1,12 @@
 import { expect, test } from "vitest";
 import { FilePlanSchema } from "#automation/files/types.ts";
-import { PublicationAuthorityReadBudget } from "./read-budget.ts";
 import { lockPublicationSnapshots } from "./locked-snapshots.ts";
 import { readLockedPublicationSnapshot } from "./queried-snapshots.ts";
 import { publicationProofTestHarness } from "./test-support.ts";
 
 const harness = publicationProofTestHarness();
 
-test("queried publication snapshots require their live transaction, original allowance and exact locked assets", async () => {
+test("queried publication snapshots require their live transaction and exact locked assets", async () => {
   const { db, f, acquired } = await harness.stageFixture({ publish: true });
   const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: acquired.attempt.id },
@@ -21,16 +20,9 @@ test("queried publication snapshots require their live transaction, original all
     mediaIds: attempt.mediaIds,
     entries: plan.map((item) => ({ entry: item })),
   };
-  const budget = new PublicationAuthorityReadBudget();
   const completed = await db.$transaction(async (tx) => {
-    const token = await lockPublicationSnapshots(tx, scope, budget);
-    const first = await readLockedPublicationSnapshot(
-      tx,
-      entry.assetId,
-      budget,
-      token,
-    );
-    const remaining = budget.take;
+    const token = await lockPublicationSnapshots(tx, scope);
+    const first = await readLockedPublicationSnapshot(tx, entry.assetId, token);
     expect(first.coverage).toEqual([
       { mediaId: f.media.id, edition: "default", current: true },
     ]);
@@ -41,49 +33,25 @@ test("queried publication snapshots require their live transaction, original all
     const repeated = await readLockedPublicationSnapshot(
       tx,
       entry.assetId,
-      budget,
       token,
     );
     expect(repeated.coverage[0]?.current).toBe(true);
-    expect(budget.take).toBe(remaining);
     await expect(
-      readLockedPublicationSnapshot(
-        tx,
-        entry.assetId,
-        new PublicationAuthorityReadBudget(),
-        token,
-      ),
+      readLockedPublicationSnapshot(tx, crypto.randomUUID(), token),
     ).rejects.toThrow("another transaction, allowance or locked scope");
     await expect(
-      readLockedPublicationSnapshot(tx, crypto.randomUUID(), budget, token),
-    ).rejects.toThrow("another transaction, allowance or locked scope");
-    await expect(
-      readLockedPublicationSnapshot(tx, entry.assetId, budget, {
+      readLockedPublicationSnapshot(tx, entry.assetId, {
         transaction: tx,
-        budget,
       }),
     ).rejects.toThrow("another transaction, allowance or locked scope");
     await db.$transaction((other) =>
       expect(
-        readLockedPublicationSnapshot(other, entry.assetId, budget, token),
+        readLockedPublicationSnapshot(other, entry.assetId, token),
       ).rejects.toThrow("another transaction, allowance or locked scope"),
     );
     return { tx, token };
   });
   await expect(
-    readLockedPublicationSnapshot(
-      completed.tx,
-      entry.assetId,
-      budget,
-      completed.token,
-    ),
+    readLockedPublicationSnapshot(completed.tx, entry.assetId, completed.token),
   ).rejects.toThrow();
-  const exhausted = new PublicationAuthorityReadBudget();
-  exhausted.consume(99);
-  await expect(
-    db.$transaction(async (tx) => {
-      const token = await lockPublicationSnapshots(tx, scope, exhausted);
-      await readLockedPublicationSnapshot(tx, entry.assetId, exhausted, token);
-    }),
-  ).rejects.toThrow("100 total queried records");
 }, 60_000);

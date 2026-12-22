@@ -1,0 +1,178 @@
+@layer components {
+  .root {
+    container-type: inline-size;
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .quickLinks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .quickLink {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 40px;
+    padding: 0 var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--text);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .quickLink:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-selected);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  @container (min-width: 760px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .meta {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .statusRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+
+  .controls {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .actionRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .volumes {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .volume {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface-sunken, var(--surface));
+  }
+
+  .volumeHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .volumeTitle {
+    margin: 0;
+    font-weight: 600;
+    font-size: var(--text-sm);
+  }
+
+  .volumePath {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs, 0.75rem);
+    color: var(--text-muted);
+    margin-inline-start: var(--space-2);
+  }
+
+  /* Custom native <progress> styling per modern-web-guidance: separate vendor pseudo-elements. */
+  .bar {
+    --progress-bar-radius: 1e5px;
+    appearance: none;
+    border: 0 solid;
+    overflow: clip;
+    width: 100%;
+    height: 10px;
+    border-radius: var(--progress-bar-radius);
+    background: var(--border);
+  }
+
+  .bar::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  .bar::-webkit-progress-value {
+    background: var(--bar-fill, var(--accent-strong));
+    border-radius: var(--progress-bar-radius);
+    transition: inline-size 0.3s;
+  }
+
+  .bar::-moz-progress-bar {
+    background: var(--bar-fill, var(--accent-strong));
+    border-radius: var(--progress-bar-radius);
+    transition: inline-size 0.3s;
+  }
+
+  .bar[data-pressure="warn"] {
+    --bar-fill: var(--warn, #d97706);
+  }
+
+  .bar[data-pressure="danger"] {
+    --bar-fill: var(--danger, #dc2626);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+  }
+
+  .stats dt {
+    color: var(--text-muted);
+    font-size: var(--text-xs, 0.75rem);
+  }
+
+  .stats dd {
+    margin: 2px 0 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ruleGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  @container (min-width: 560px) {
+    .ruleGrid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .errorList {
+    margin: var(--space-2) 0 0;
+    padding-inline-start: var(--space-5);
+    font-size: var(--text-sm);
+  }
+}

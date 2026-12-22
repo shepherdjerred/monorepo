@@ -1,7 +1,5 @@
 import { defaultScope } from "#shared/editions/scope.ts";
 import { playbackProperties } from "#infrastructure/quality-guide/legacy-probe.ts";
-import { networkMovieAccess } from "./editions/access.ts";
-import { requireMovieSponsor } from "./editions/choice.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { z } from "zod";
 import type { MediaAutomationContext } from "./context.ts";
@@ -13,20 +11,20 @@ import type { QualityProfile, ReleaseAttributes } from "#shared/contract.ts";
 import { matchRelease } from "#domain/release-parser.ts";
 import { chooseUpgrade } from "#domain/quality.ts";
 import { compareProviderCandidates } from "#domain/provider-selection.ts";
+import { sortProvidersByPriority } from "#domain/provider-tier.ts";
 import { selectProviderCandidate } from "./provider-selection.ts";
 import { ProviderIdSchema } from "./providers.ts";
 import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 import type { MediaReconcileOperation } from "#shared/automation.ts";
 import { searchEpisodeProviders } from "./provider-search/episode-search.ts";
 import { heldTransferHashes } from "./transfer-recovery/reservation.ts";
-import { IntegrationError } from "#integrations/http.ts";
 import type { ProviderCandidate } from "#integrations/providers.ts";
+import { searchAndFilterProviderCandidates } from "./variants/acquisition-filter.ts";
 import {
   currentMeasuredQuality,
   currentDefaultCoverageQuery,
 } from "./acquisition-management/current-quality.ts";
 import { EpisodeNumberingSchema } from "#shared/numbering.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { canonicalReferences } from "#infrastructure/acquisition-identity/references.ts";
 import { persistCandidateSnapshot } from "./candidate-evidence.ts";
 import { storeSeriesPackCandidateV1 } from "./acquisition-management/series-pack/candidates.ts";
@@ -34,12 +32,11 @@ import { previewDefaultEdition } from "#infrastructure/editions/acquisition.ts";
 import {
   prepareResolvedEvidence,
   collectResolvedEvidence,
-} from "#migration/runtime-evidence.ts";
+} from "#automation/resolved-evidence/runtime-evidence.ts";
 
 export async function loadProfile(
   db: MediaAutomationContext["db"],
   mediaId: string,
-  budget?: PublicationAuthorityReadBudget,
 ): Promise<QualityProfile | null> {
   const intent = await db.mediaIntent.findUniqueOrThrow({
     where: targetWhere(defaultScope(mediaId)),
@@ -54,7 +51,6 @@ export async function loadProfile(
       },
     },
   });
-  budget?.consume(1);
   return {
     id: snapshot.profileId,
     version: snapshot.version,
@@ -65,7 +61,6 @@ export async function loadProfile(
 export async function currentRelease(
   context: MediaAutomationContext,
   mediaId: string,
-  budget?: PublicationAuthorityReadBudget,
 ): Promise<ReleaseAttributes | null> {
   const coverage = await context.db.assetCoverage.findFirst(
     currentDefaultCoverageQuery(mediaId),
@@ -75,7 +70,7 @@ export async function currentRelease(
     id: z.string(),
     providerId: z.string(),
     title: z.string(),
-  }).safeParse(await playbackProperties(context.db, coverage.asset, budget));
+  }).safeParse(await playbackProperties(context.db, coverage.asset));
   if (measured.success)
     return currentMeasuredQuality(
       measured.data,
@@ -89,7 +84,6 @@ export async function currentRelease(
   const release = await context.db.releaseCandidate.findUniqueOrThrow({
     where: { id: properties.releaseId },
   });
-  budget?.consume(1);
   return {
     id: release.id,
     providerId: release.providerId,
@@ -282,14 +276,11 @@ function packRuntime(
   runtimes: ReadonlyMap<string, number | null>,
   coverage: readonly string[],
 ) {
-  let sum = 0;
   if (coverage.length === 0) return null;
-  for (const id of coverage) {
-    const runtime = runtimes.get(id);
-    if (runtime == null) return null;
-    sum += runtime;
-  }
-  return sum;
+  const values = coverage.map((id) => runtimes.get(id));
+  return values.some((value) => value == null)
+    ? null
+    : values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
 }
 
 /** A broad feed must prove canonical coverage before retaining a target-specific interpretation. */
@@ -297,14 +288,13 @@ export async function assessDefaultFeedCandidate(
   context: MediaAutomationContext,
   mediaId: string,
   source: ProviderCandidate,
-  budget?: PublicationAuthorityReadBudget,
 ) {
-  const profile = await loadProfile(context.db, mediaId, budget);
+  const profile = await loadProfile(context.db, mediaId);
   if (profile === null) return null;
   const target = await searchTarget(context, mediaId);
   const selected = await storeCandidate(context, source, target, {
     profile,
-    current: await currentRelease(context, mediaId, budget),
+    current: await currentRelease(context, mediaId),
     matchedOnly: true,
   });
   return selected === null
@@ -321,19 +311,14 @@ export async function searchCandidates(
     feedSourceId?: string | undefined;
   },
 ): Promise<string[]> {
-  const movieAccess = await networkMovieAccess(context, [mediaId]);
-  await requireMovieSponsor(context.db, mediaId, movieAccess);
   const target = await searchTarget(context, mediaId);
-  const providers = await context.db.mediaProvider.findMany({
-    where: { enabled: true, id: { in: ProviderIdSchema.options } },
-    orderBy: { id: "asc" },
-  });
-  const accepted: {
-    id: string;
-    rank: number;
-    score: number;
-    priority: number;
-  }[] = [];
+  const providers = sortProvidersByPriority(
+    await context.db.mediaProvider.findMany({
+      where: { enabled: true, id: { in: ProviderIdSchema.options } },
+      orderBy: { id: "asc" },
+    }),
+  );
+  const accepted: Awaited<ReturnType<typeof selectProviderCandidate>>[] = [];
   const current = await currentRelease(context, mediaId);
   const held = await heldTransferHashes(context.db, defaultScope(mediaId));
   if (discovery !== undefined && isProgressiveQualityProfile(profile)) {
@@ -348,14 +333,7 @@ export async function searchCandidates(
         currentId: current?.id ?? null,
       },
       search: { query: target.query, kind: target.kind },
-      assertAuthority: async () => {
-        const sponsor = await requireMovieSponsor(
-          context.db,
-          mediaId,
-          movieAccess,
-        );
-        sponsor?.freshness.assertActive();
-      },
+      assertAuthority: () => Promise.resolve(),
       assess: async (candidate) => {
         if (held.has(candidate.infoHash.toLowerCase())) return null;
         const ranked = await storeCandidate(context, candidate, target, {
@@ -385,38 +363,25 @@ export async function searchCandidates(
       },
     });
   }
-  for (const provider of providers) {
-    try {
-      const candidates = await context.providers.withProvider(
-        provider.id,
-        async (client) => {
-          const sponsor = await requireMovieSponsor(
-            context.db,
-            mediaId,
-            movieAccess,
-          );
-          sponsor?.freshness.assertActive();
-          return client.search({
-            query: target.query,
-            kind: target.kind,
-            page: 1,
-          });
-        },
-      );
-      for (const candidate of candidates.filter(
-        (source) => !held.has(source.infoHash.toLowerCase()),
-      )) {
-        const stored = await storeCandidate(context, candidate, target, {
-          current,
-          profile,
-        });
-        if (stored !== null) accepted.push(stored);
-      }
-    } catch (error) {
-      if (!(error instanceof IntegrationError)) throw error;
-    }
+  const candidates = await searchAndFilterProviderCandidates({
+    db: context.db,
+    providers: context.providers,
+    decisionClient: context.variantDecisions,
+    providerIds: providers.map((provider) => provider.id),
+    mediaId,
+    query: target.query,
+    kind: target.kind,
+    held,
+  });
+  for (const candidate of candidates) {
+    const stored = await storeCandidate(context, candidate, target, {
+      current,
+      profile,
+    });
+    if (stored !== null) accepted.push(stored);
   }
   return accepted
+    .filter((candidate) => candidate !== null)
     .sort(compareProviderCandidates)
     .map((candidate) => candidate.id);
 }

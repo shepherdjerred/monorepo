@@ -1,10 +1,8 @@
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import { DefaultAcquisitionIdentitySchema } from "#shared/acquisition/library-management.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
 import { MediaError } from "#application/errors.ts";
-import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
+import type { PlexExecution } from "#shared/plex-events/contract.ts";
 import { managedSponsorActor } from "#infrastructure/acquisition-identity/sponsor.ts";
 
 /** Capture once before the first await. Never mutate a cached worker context or replace a caller's allowance. */
@@ -13,11 +11,11 @@ export async function acquisitionInvocation(
   target: { mediaId: string } | { attemptId: string },
 ) {
   if (initial.libraryManagement !== undefined) {
-    initial.libraryManagement.freshness.assertActive();
+    initial.plexBindingExecution().signal.throwIfAborted();
     return initial;
   }
   const execution = initial.plexBindingExecution();
-  execution.assertActive();
+  execution.signal.throwIfAborted();
   const attempt =
     "attemptId" in target
       ? await initial.db.acquisitionAttempt.findUniqueOrThrow({
@@ -34,36 +32,19 @@ export async function acquisitionInvocation(
   });
   const context = { ...initial, plexBindingExecution: () => execution };
   if (episode === null) return context;
-  const freshness = plexBindingFreshness({
-    observed: execution.observed,
-    expiresAtMs: execution.expiresAtMs,
-    guards: [
-      execution,
-      {
-        assertActive: () => {
-          execution.signal.throwIfAborted();
-        },
-      },
-    ],
-  });
   const access = await initial.plexAccess("show");
-  freshness.assertActive();
-  const budget =
-    initial.movieManagement?.budget ?? new PublicationAuthorityReadBudget();
+  execution.signal.throwIfAborted();
   await refreshPersonalTvAccess(context, {
     target,
     mediaIds,
     attempt,
     execution,
-    budget,
   });
-  freshness.assertActive();
+  execution.signal.throwIfAborted();
   return {
     ...context,
     libraryManagement: {
-      freshness,
       access,
-      budget,
     },
   };
 }
@@ -74,8 +55,7 @@ async function refreshPersonalTvAccess(
     target: { mediaId: string } | { attemptId: string };
     mediaIds: string[];
     attempt: { identityEvidence: unknown } | null;
-    execution: PlexBindingExecution;
-    budget: PublicationAuthorityReadBudget;
+    execution: PlexExecution;
   },
 ) {
   const reservation =
@@ -90,7 +70,6 @@ async function refreshPersonalTvAccess(
           select: { attempt: { select: { identityEvidence: true } } },
         })
       : null;
-  input.budget.consume(reservation === null ? 0 : 2);
   const retained = input.attempt ?? reservation?.attempt;
   const identity =
     retained?.identityEvidence == null
@@ -107,16 +86,9 @@ async function refreshPersonalTvAccess(
             sponsorRequestId: true,
             user: { select: { plexIdentity: { select: { kind: true } } } },
           },
-          take: Math.min(101, input.budget.takeWeighted(3)),
+          take: 101,
         })
       : [];
-  input.budget.consume(
-    requests.reduce(
-      (count, request) =>
-        count + 2 + (request.user.plexIdentity === null ? 0 : 1),
-      0,
-    ),
-  );
   if (requests.length > 100)
     throw new MediaError(
       "acquisition_sponsor_unproven",
@@ -129,7 +101,7 @@ async function refreshPersonalTvAccess(
           requests.map(async (request) => {
             const actorId =
               request.user.plexIdentity?.kind === "managed"
-                ? await managedSponsorActor(context.db, request, input.budget)
+                ? await managedSponsorActor(context.db, request)
                 : request.userId;
             if (actorId === null)
               throw new MediaError(
@@ -141,5 +113,5 @@ async function refreshPersonalTvAccess(
           }),
         )
       : [identity.sponsorAuthority];
-  await context.refreshRequesterAccess(sponsors, input.execution, input.budget);
+  await context.refreshRequesterAccess(sponsors, input.execution);
 }

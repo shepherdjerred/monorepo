@@ -90,7 +90,7 @@ test("persisted progress precedes assets; legacy playback labels and cancelled s
     currentAssetId: null,
     currentVersion: null,
     upgradeInProgress: false,
-    association: { legacyUnverifiedItems: 1, reconciliationRequiredItems: 0 },
+    association: { legacyUnverifiedItems: 0, reconciliationRequiredItems: 1 },
   });
   await f.db.acquisitionAttempt.update({
     where: { id: f.attempt.id },
@@ -133,7 +133,7 @@ test("persisted progress precedes assets; legacy playback labels and cancelled s
     playback: {
       playable: false,
       upgradeInProgress: false,
-      association: { legacyUnverifiedItems: 1, reconciliationRequiredItems: 0 },
+      association: { legacyUnverifiedItems: 0, reconciliationRequiredItems: 1 },
     },
     torrents: [
       {

@@ -2,7 +2,7 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import { z } from "zod";
 import type { CatalogIdentity } from "#shared/acquisition/catalog.ts";
 import { lockCanonicalMedia } from "#infrastructure/editions/locks.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import { mergeCatalogIdentity } from "./catalog.ts";
 import {
   MovieReleaseDateSchema,

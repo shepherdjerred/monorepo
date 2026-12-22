@@ -2,14 +2,12 @@ import { z } from "zod";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { serializable } from "#automation/store.ts";
 import { queueUpgradeCleanupPage } from "./upgrade-cleanup.ts";
-import { queueNativeArchivePage } from "./native-archive.ts";
-import { queueExistingPlexBinding } from "#automation/plex-binding/queue.ts";
+import { upsertPlexBinding } from "#infrastructure/plex-binding/store.ts";
 
 const ProgressSchema = z.object({
-  section: z.number().int().min(0).max(4),
+  section: z.number().int().min(0).max(3),
   offset: z.number().int().nonnegative(),
   assetCursor: z.string().nullable().default(null),
-  archiveCursor: z.string().nullable().default(null),
 });
 
 /** Records unowned inventory as observations only. Missing paths require a complete scan. */
@@ -28,8 +26,6 @@ export async function sweepInventory(
   });
   if (scan.state === "completed") return { processed: 0, nextCursor: null };
   const progress = ProgressSchema.parse(scan.progress);
-  if (progress.section === 4)
-    return reconcileArchives(context, scanId, progress.archiveCursor);
   if (progress.section === 3)
     return reconcileCleanup(context, scanId, progress.assetCursor);
   if (progress.section === 2)
@@ -105,6 +101,72 @@ export async function sweepInventory(
   };
 }
 
+async function reconcilePublishedAsset(
+  context: MediaAutomationContext,
+  scanId: string,
+  asset: {
+    id: string;
+    edition: string;
+    version: number;
+    path: string;
+    coverage: { mediaId: string; edition: string }[];
+  },
+) {
+  if (
+    asset.edition !== "default" ||
+    asset.coverage.some((coverage) => coverage.edition !== "default")
+  ) {
+    await context.db.applicationEvent.upsert({
+      where: { dedupeKey: `inventory-edition:${scanId}:${asset.id}` },
+      create: {
+        dedupeKey: `inventory-edition:${scanId}:${asset.id}`,
+        kind: "inventory_edition_unavailable",
+        payload: { scanId, assetId: asset.id, assetVersion: asset.version },
+      },
+      update: {},
+    });
+    return;
+  }
+  const observation = await context.db.plexInventoryObservation.findFirst({
+    where: { scanId, path: asset.path },
+  });
+  if (observation !== null) {
+    if (context.serverMachineId !== undefined) {
+      for (const coverage of asset.coverage) {
+        await upsertPlexBinding(context.db, {
+          mediaId: coverage.mediaId,
+          assetId: asset.id,
+          serverMachineId: context.serverMachineId,
+          sectionKey: observation.sectionId,
+          ratingKey: observation.ratingKey,
+          filePath: observation.path,
+          verifiedAt: observation.observedAt,
+        });
+      }
+    }
+    return;
+  }
+  // An absent Plex listing is diagnostic evidence, never authorization to delete,
+  // claim foreign files, or mutate current watched/availability projections.
+  for (const coverage of asset.coverage) {
+    const prior = await context.db.applicationEvent.findFirst({
+      where: {
+        mediaId: coverage.mediaId,
+        kind: "inventory_path_unobserved",
+        payload: { path: ["scanId"], equals: scanId },
+      },
+    });
+    if (prior === null)
+      await context.db.applicationEvent.create({
+        data: {
+          mediaId: coverage.mediaId,
+          kind: "inventory_path_unobserved",
+          payload: { scanId, assetId: asset.id, assetVersion: asset.version },
+        },
+      });
+  }
+}
+
 async function reconcileInventory(
   context: MediaAutomationContext,
   scanId: string,
@@ -120,50 +182,8 @@ async function reconcileInventory(
     orderBy: { id: "asc" },
     include: { coverage: { where: { current: true } } },
   });
-  for (const asset of assets) {
-    const queued = await queueExistingPlexBinding(context, asset.id);
-    if (
-      queued.status === "protected" &&
-      (asset.edition !== "default" ||
-        asset.coverage.some((coverage) => coverage.edition !== "default"))
-    ) {
-      // Keep unexpected physical inventory visible without attributing it to a
-      // legacy default title or granting it publication/cleanup authority.
-      await context.db.applicationEvent.upsert({
-        where: { dedupeKey: `inventory-edition:${scanId}:${asset.id}` },
-        create: {
-          dedupeKey: `inventory-edition:${scanId}:${asset.id}`,
-          kind: "inventory_edition_unavailable",
-          payload: { scanId, assetId: asset.id, assetVersion: asset.version },
-        },
-        update: {},
-      });
-      continue;
-    }
-    const observation = await context.db.plexInventoryObservation.findFirst({
-      where: { scanId, path: asset.path },
-    });
-    if (observation !== null) continue;
-    // An absent Plex listing is diagnostic evidence, never authorization to delete,
-    // claim foreign files, or mutate current watched/availability projections.
-    for (const coverage of asset.coverage) {
-      const prior = await context.db.applicationEvent.findFirst({
-        where: {
-          mediaId: coverage.mediaId,
-          kind: "inventory_path_unobserved",
-          payload: { path: ["scanId"], equals: scanId },
-        },
-      });
-      if (prior === null)
-        await context.db.applicationEvent.create({
-          data: {
-            mediaId: coverage.mediaId,
-            kind: "inventory_path_unobserved",
-            payload: { scanId, assetId: asset.id, assetVersion: asset.version },
-          },
-        });
-    }
-  }
+  for (const asset of assets)
+    await reconcilePublishedAsset(context, scanId, asset);
   const nextCursor = assets.length === 25 ? (assets.at(-1)?.id ?? null) : null;
   await context.db.reconciliationScan.update({
     where: { id: scanId },
@@ -191,30 +211,9 @@ async function reconcileCleanup(
     where: { id: scanId },
     data: {
       progress: {
-        section: result.nextCursor === null ? 4 : 3,
+        section: 3,
         offset: 0,
         assetCursor: result.nextCursor,
-        archiveCursor: null,
-      },
-    },
-  });
-  return { ...result, nextCursor: result.nextCursor ?? "archives" };
-}
-
-async function reconcileArchives(
-  context: MediaAutomationContext,
-  scanId: string,
-  cursor: string | null,
-) {
-  const result = await queueNativeArchivePage(context, { scanId, cursor });
-  await context.db.reconciliationScan.update({
-    where: { id: scanId },
-    data: {
-      progress: {
-        section: 4,
-        offset: 0,
-        assetCursor: null,
-        archiveCursor: result.nextCursor,
       },
       ...(result.nextCursor === null
         ? { state: "completed", completedAt: new Date() }

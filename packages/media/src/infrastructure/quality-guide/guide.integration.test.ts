@@ -13,10 +13,7 @@ import { householdCaptionRequirements } from "./captions.ts";
 import { currentSubtitleWork } from "#automation/subtitles/authority.ts";
 import { CredentialCipher } from "#application/security.ts";
 import { createAutomationTestContext } from "#testing/automation.ts";
-import {
-  grantTestLease,
-  grantTestRequesterAccess,
-} from "#testing/authority.ts";
+import { grantTestRequesterAccess } from "#testing/authority.ts";
 import { PrismaMediaCommands } from "#infrastructure/commands.ts";
 import {
   loadProfile,
@@ -212,24 +209,15 @@ test("daily selected changes append versions, retain overrides and preserve play
     status: "failed",
     reason: "guide_fetch_or_validation_failed",
   });
-  await expect(
-    cluster.database.qualityProfileVersion.update({
-      where: {
-        profileId_version: { profileId: created.profileId, version: 1 },
-      },
-      data: { rules: {} },
-    }),
-  ).rejects.toThrow("immutable");
 });
 
 test("an active reservation defers the current pointer until it drains without changing target generations", async () => {
   const f = fixture();
   const created = await createProfile(f, "series");
   const db = cluster.database;
-  await grantTestLease(db);
   await db.mediaRuntimeState.update({
     where: { id: "singleton" },
-    data: { mode: "active", ownershipConfirmed: true, recoveryEpoch: 0 },
+    data: { mode: "active", recoveryEpoch: 0 },
   });
   await grantTestRequesterAccess(db, member.id, "fixture-server");
   const series = await db.mediaItem.create({

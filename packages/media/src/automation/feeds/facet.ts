@@ -1,7 +1,6 @@
 import type { MediaAutomationContext } from "#automation/context.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
-import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
+import type { PlexExecution } from "#shared/plex-events/contract.ts";
 import { matchProviderFeedSourceV1 } from "./matching.ts";
 
 /** One process-local SDK capability and allowance reach every selected feed target. */
@@ -11,15 +10,13 @@ export function createProviderFeedNetworkFacetV1(
   return {
     matchProviderFeedSource: (
       input: Parameters<MediaNetworkActivities["matchProviderFeedSource"]>[0],
-      execution: PlexBindingExecution,
-      budget: PublicationAuthorityReadBudget,
+      execution: PlexExecution,
     ) => {
-      execution.assertActive();
+      execution.signal.throwIfAborted();
       return matchProviderFeedSourceV1(
         {
           ...context,
           plexBindingExecution: () => execution,
-          movieManagement: { execution, budget },
         },
         input,
       );

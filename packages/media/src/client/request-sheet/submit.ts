@@ -1,17 +1,9 @@
-import { useRef, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { MediaDetailSchema } from "#shared/api.ts";
 import type { MediaUser } from "#shared/contract.ts";
-import type { MovieRequestV4 } from "#shared/movie-editions/lifecycle/lifecycle-v4.ts";
 import { ApiError, queryClient, readApi, writeApi } from "#client/api.ts";
-import { invalidateMovieRequests } from "#client/movie-editions/api.ts";
-import {
-  movieRequestV4,
-  readMovieContextV4,
-  submitMovieRequestV4,
-} from "#client/movie-editions/request-api-v4.ts";
-import { movieAdmissionReasonV4 } from "#client/movie-editions/presentation-v4.ts";
 import {
   invalidateTarget,
   readTarget,
@@ -20,14 +12,12 @@ import {
 import type { TargetSubmission } from "#client/target-controls/mutation.ts";
 import {
   chosenSeasons,
-  movieOptions,
   partialMessage,
   requestItems,
   televisionCommand,
   type RequestItem,
   type SheetSubject,
   type SheetValues,
-  type TelevisionSubject,
 } from "./form.ts";
 
 /** What a sent request leaves behind for the sheet to say. */
@@ -78,7 +68,7 @@ type Batch = {
 };
 
 /**
- * Asks for a series, some of its seasons, a season or an episode.
+ * Asks for a film, series, some of its seasons, a season or an episode.
  *
  * Each item is one command against the versions read for it just before. A
  * command whose outcome is unknown is kept and sent again unchanged, so the
@@ -90,10 +80,7 @@ type Batch = {
  * answers stay locked until they are. Accepted seasons are not asked for
  * twice.
  */
-export function useTelevisionRequest(
-  user: MediaUser,
-  subject: TelevisionSubject,
-) {
+export function useTelevisionRequest(user: MediaUser, subject: SheetSubject) {
   const adopted = useRef<string | null>(null);
   const batch = useRef<Batch | null>(null);
   const unacknowledged = useRef<TargetSubmission | null>(null);
@@ -106,7 +93,7 @@ export function useTelevisionRequest(
           ? target.mediaId
           : (adopted.current ??= await adopt(
               user,
-              "series",
+              subject.kind === "movie" ? "movie" : "series",
               target.externalId,
             ));
       const seasons = chosenSeasons(subject, values);
@@ -171,7 +158,7 @@ export function useTelevisionRequest(
 
 /** The seasons a batch has asked for, and the ones it still has to. */
 function progress(
-  subject: TelevisionSubject,
+  subject: SheetSubject,
   batch: Batch,
 ): [requested: number[], remaining: number[]] {
   const requested = batch.accepted.flatMap((item) =>
@@ -192,88 +179,4 @@ async function seasonsOf(rootId: string) {
     MediaDetailSchema,
   );
   return series.children;
-}
-
-/**
- * Asks for one version of a film, for the reader or a profile the owner
- * manages. The request names the versions the sheet showed, so a film that
- * changed meanwhile is refused instead of overwritten.
- */
-export function useMovieRequest(
-  user: MediaUser,
-  subject: Extract<SheetSubject, { kind: "movie" }>,
-  subjectUserId: string,
-) {
-  const { target } = subject;
-  const [adoptedId, setAdoptedId] = useState<string | null>(null);
-  const unacknowledged = useRef<MovieRequestV4 | null>(null);
-  const mediaId = "mediaId" in target ? target.mediaId : adoptedId;
-  const context = useQuery({
-    queryKey: ["movie-edition-context", 4, mediaId, subjectUserId],
-    enabled: mediaId !== null,
-    queryFn: async () => {
-      if (mediaId === null) throw new Error("The film is not in the library");
-      return readMovieContextV4(mediaId, subjectUserId);
-    },
-    refetchOnWindowFocus: false,
-  });
-  const request = useMutation({
-    mutationFn: async (values: SheetValues): Promise<RequestOutcome> => {
-      if (unacknowledged.current === null) {
-        let observed = context.data;
-        if (observed === undefined) {
-          if (!("externalId" in target)) {
-            throw new Error("The film’s versions have not loaded yet.");
-          }
-          const adopted = await adopt(user, "movie", target.externalId);
-          setAdoptedId(adopted);
-          observed = await readMovieContextV4(adopted, subjectUserId);
-        }
-        const { subtitleLanguages, keepingPolicy } = movieOptions(values);
-        unacknowledged.current = movieRequestV4(
-          observed,
-          values.version,
-          subtitleLanguages,
-          keepingPolicy,
-        );
-      }
-      const result = await submitMovieRequestV4(
-        user.id,
-        unacknowledged.current,
-      );
-      if (result.reason !== null) {
-        return {
-          mediaId: result.mediaId,
-          note: movieAdmissionReasonV4(result.reason),
-        };
-      }
-      return {
-        mediaId: result.mediaId,
-        note:
-          result.state === "pending"
-            ? "Your request is saved and the film is kept for you. Media starts looking as soon as it can."
-            : null,
-      };
-    },
-    onSuccess: async (outcome) => {
-      unacknowledged.current = null;
-      await Promise.all([
-        invalidateMovieRequests(outcome.mediaId),
-        invalidateLists(),
-      ]);
-    },
-    onError: (error) => {
-      if (refused(error)) unacknowledged.current = null;
-    },
-  });
-  return {
-    request,
-    context,
-    locked: request.isPending || unacknowledged.current !== null,
-    review: () => {
-      unacknowledged.current = null;
-      request.reset();
-      void context.refetch();
-    },
-  };
 }

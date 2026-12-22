@@ -15,11 +15,7 @@ export async function queueCurrentSubtitleTargets(
   const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
     where: { id: "singleton" },
   });
-  if (
-    runtime.recoveryEpoch !== input.epoch ||
-    runtime.mode !== "active" ||
-    !runtime.ownershipConfirmed
-  )
+  if (runtime.recoveryEpoch !== input.epoch || runtime.mode !== "active")
     return 0;
   const work = await currentSubtitleWork(tx, input.assetId, input.epoch);
   if (work.protectedReasons.length > 0) {

@@ -18,39 +18,13 @@ import {
   type FilePlanEntry,
   type Transaction,
 } from "./types.ts";
-import {
-  MovieEditionScopeSchema,
-  type MovieEditionScope,
-} from "#shared/movie-editions/registry.ts";
 import { planEmbeddedStreamFacts } from "./subtitle-lifecycle/embedded-facts.ts";
 import {
   embeddedLanguage,
   usableSubtitleStream,
 } from "./subtitle-lifecycle/stream-eligibility.ts";
 import { currentSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
-import { currentMovieSubtitlePolicies } from "#infrastructure/movie-editions/subtitle-policy.ts";
 import { canonicalLanguage } from "#domain/quality-guide/language.ts";
-
-function embeddedRequestScope(input: {
-  mediaIds: string[];
-  kind: "movies" | "tv";
-  movieScope?: MovieEditionScope;
-}) {
-  if (input.movieScope === undefined) return effectiveRequestWhere;
-  const scope = MovieEditionScopeSchema.parse(input.movieScope);
-  if (
-    input.kind !== "movies" ||
-    input.mediaIds.length !== 1 ||
-    input.mediaIds[0] !== scope.mediaId
-  )
-    throw new FileGuardError("movie_subtitle_scope_changed");
-  return {
-    edition: scope.edition,
-    active: true,
-    excluded: false,
-    direct: true,
-  };
-}
 
 export async function stageEmbedded(input: {
   context: FileContext;
@@ -59,30 +33,19 @@ export async function stageEmbedded(input: {
   probe: MediaProbe;
   mediaIds: string[];
   assetId: string;
-  movieScope?: MovieEditionScope;
   householdOriginal?: string | null | undefined;
 }): Promise<{
   subtitles: FilePlanEntry["embeddedSubtitles"];
   rejectedStreams: number[];
 }> {
   const { context, kind, source, probe, mediaIds, assetId } = input;
-  const requestScope = embeddedRequestScope(input);
   if (!probe.streams.some((stream) => extractableStream(stream)))
     return { subtitles: [], rejectedStreams: [] };
-  const requests = await context.db.mediaRequest.findMany({
-    where: { ...requestScope, mediaId: { in: mediaIds } },
-  });
-  const wanted = new Set(
-    requests.flatMap((request) => request.subtitleLanguages),
+  const wanted = await collectWantedEmbeddedLanguages(
+    context.db,
+    mediaIds,
+    input.householdOriginal,
   );
-  if ((canonicalLanguage(input.householdOriginal ?? "") ?? "en") !== "en")
-    wanted.add("en");
-  const policies =
-    input.movieScope === undefined
-      ? await currentSubtitlePolicies(context.db, mediaIds)
-      : await currentMovieSubtitlePolicies(context.db, input.movieScope);
-  for (const policy of policies)
-    for (const target of policy.rules.targets) wanted.add(target.language);
   const roots = context.roots[kind];
   const subtitles: FilePlanEntry["embeddedSubtitles"] = [];
   const rejectedStreams: number[] = [];
@@ -133,6 +96,30 @@ export async function stageEmbedded(input: {
     });
   }
   return { subtitles, rejectedStreams };
+}
+
+async function collectWantedEmbeddedLanguages(
+  db: FileContext["db"],
+  mediaIds: string[],
+  householdOriginal?: string | null,
+): Promise<Set<string>> {
+  const requests = await db.mediaRequest.findMany({
+    where: { ...effectiveRequestWhere, mediaId: { in: mediaIds } },
+  });
+  const wanted = new Set(
+    requests.flatMap((request) =>
+      request.subtitleLanguages.map(
+        (language) => embeddedLanguage(language) ?? language,
+      ),
+    ),
+  );
+  if ((canonicalLanguage(householdOriginal ?? "") ?? "en") !== "en")
+    wanted.add("en");
+  const policies = await currentSubtitlePolicies(db, mediaIds);
+  for (const policy of policies)
+    for (const target of policy.rules.targets)
+      wanted.add(embeddedLanguage(target.language) ?? target.language);
+  return wanted;
 }
 
 function extractableStream(stream: MediaProbe["streams"][number]): boolean {
@@ -197,7 +184,6 @@ export async function commitEmbedded(input: {
   tx: Transaction;
   entry: FilePlanEntry;
   recoveryEpoch: number;
-  movieScope?: MovieEditionScope;
 }): Promise<void> {
   const { context, tx, entry, recoveryEpoch } = input;
   const facts = planEmbeddedStreamFacts(entry);
@@ -230,12 +216,6 @@ export async function commitEmbedded(input: {
         }),
         matchingEvidence: {
           ...embeddedProbeEvidence(facts, observed),
-          ...(input.movieScope === undefined
-            ? {}
-            : {
-                schemaVersion: 4,
-                movieScope: MovieEditionScopeSchema.parse(input.movieScope),
-              }),
           assetVersion: 0,
           assetChecksum: entry.checksum,
           exactMediaMatch: true,

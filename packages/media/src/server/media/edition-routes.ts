@@ -19,7 +19,7 @@ export function registerEditionCommandRoutes(
     ) => Promise<unknown>;
   },
 ) {
-  app.get("/api/v2/media/:id/targets/default", async (c) =>
+  app.get("/api/v1/media/:id/targets/default", async (c) =>
     c.json(
       await media.getDefaultCommandContext(
         c.get("actor"),
@@ -28,7 +28,7 @@ export function registerEditionCommandRoutes(
     ),
   );
   // A read of many titles is still a GET: only writes dispatch the outbox.
-  app.get("/api/v2/targets/default", async (c) =>
+  app.get("/api/v1/targets/default", async (c) =>
     c.json(
       await media.getDefaultCommandContexts(
         c.get("actor"),
@@ -36,7 +36,7 @@ export function registerEditionCommandRoutes(
       ),
     ),
   );
-  app.post("/api/v2/media/:id/commands", async (c) => {
+  app.post("/api/v1/media/:id/commands", async (c) => {
     const input = parseInput(DefaultCommandV2Schema, await readJson(c.req.raw));
     if (input.scope.mediaId !== c.req.param("id"))
       throw new MediaError(

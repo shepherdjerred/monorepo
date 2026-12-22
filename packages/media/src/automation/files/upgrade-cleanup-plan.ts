@@ -13,7 +13,7 @@ import {
   ownedSubtitleSidecars,
   videoSubtitleWhere,
 } from "./subtitle-lifecycle/ownership.ts";
-import * as cleanupContract from "#shared/native-recovery/archive-plan.ts";
+import * as cleanupContract from "#shared/acquisition/upgrade-cleanup.ts";
 
 export const UpgradeCleanupPlanSchema =
   cleanupContract.UpgradeCleanupPlanSchema;

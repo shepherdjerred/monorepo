@@ -35,10 +35,12 @@ export function closeSheet(control: HTMLElement) {
  */
 export function Sheet({
   title,
+  size = "default",
   onClose,
   children,
 }: {
   title: string;
+  size?: "default" | "wide";
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -67,7 +69,7 @@ export function Sheet({
   }, []);
   return (
     <dialog
-      className={cx("sheet")}
+      className={size === "wide" ? `${cx("sheet")} ${cx("wide")}` : cx("sheet")}
       ref={show}
       aria-labelledby={titleId}
       onClose={onClose}

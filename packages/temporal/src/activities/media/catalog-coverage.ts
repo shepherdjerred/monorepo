@@ -1,6 +1,7 @@
 import type { MediaNetworkActivities } from "@shepherdjerred/media/automation";
 import type { createMediaNetworkRuntime } from "@shepherdjerred/media/automation/network";
-import { plexBindingCall } from "./plex-binding-execution.ts";
+import { CancelledFailure } from "@temporalio/common";
+import { mediaNetworkCall } from "./watch-execution.ts";
 
 export function createCatalogCoverageWorkerActivities(
   load: () => Promise<
@@ -12,9 +13,10 @@ export function createCatalogCoverageWorkerActivities(
 ): Pick<MediaNetworkActivities, "expandCatalogRequests"> {
   return {
     expandCatalogRequests: (input) =>
-      plexBindingCall(async (execution) => {
+      mediaNetworkCall(async (execution) => {
         const runtime = await load();
-        execution.assertActive();
+        if (execution.signal.aborted)
+          throw new CancelledFailure("Media Activity cancelled");
         return runtime.catalogCoverage.expandCatalogRequests(input, execution);
       }),
   };

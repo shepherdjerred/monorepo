@@ -5,7 +5,7 @@ import type {
   MediaOperation,
   MediaAttemptOperation,
 } from "#shared/automation.ts";
-import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
+import type { PlexExecution } from "#shared/plex-events/contract.ts";
 import type { PublicationExecution } from "#automation/publication-proof/invocation.ts";
 import { createAcquisitionActivities } from "#automation/acquisition.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
@@ -16,32 +16,30 @@ import type { MediaUpgradeBatchV1 } from "#shared/acquisition/upgrade-overlap.ts
 
 /** Original SDK capabilities stay process-local and precede cold runtime loading. */
 export function createAcquisitionNetworkFacet(context: MediaAutomationContext) {
-  const invocation = (execution: PlexBindingExecution) => {
-    execution.assertActive();
+  const invocation = (execution: PlexExecution) => {
+    execution.signal.throwIfAborted();
     return createAcquisitionActivities({
       ...context,
       plexBindingExecution: () => execution,
     });
   };
   return {
-    reconcileMediaIntent: (
-      input: MediaOperation,
-      execution: PlexBindingExecution,
-    ) => invocation(execution).reconcileMediaIntent(input),
+    reconcileMediaIntent: (input: MediaOperation, execution: PlexExecution) =>
+      invocation(execution).reconcileMediaIntent(input),
     submitMediaTorrent: (
       input: MediaAttemptOperation,
-      execution: PlexBindingExecution,
+      execution: PlexExecution,
     ) => invocation(execution).submitMediaTorrent(input),
     observeMediaAcquisition: (
       input: MediaAttemptOperation,
-      execution: PlexBindingExecution,
+      execution: PlexExecution,
     ) => invocation(execution).observeMediaAcquisition(input),
   };
 }
 
 export function createAcquisitionFileFacet(context: FileContext) {
   const invocation = (execution: PublicationExecution) => {
-    execution.assertActive();
+    execution.signal.throwIfAborted();
     return createMediaFileActivities({
       ...context,
       publicationExecution: () => execution,

@@ -4,7 +4,6 @@ import { writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { automationTestHarness } from "#testing/automation.ts";
 import { fileFixture } from "#automation/files/test-support.ts";
-import { prepareMediaRestore } from "#infrastructure/recovery.ts";
 import { ContentProof } from "#filesystem/content-proof.ts";
 import { FileOperations } from "#filesystem/operations.ts";
 import type { MediaProbe } from "#filesystem/media-tools.ts";
@@ -100,10 +99,14 @@ export function nativeSubtitleHarness() {
           data: { ...common, state, storageKind: "sidecar", checksum },
         }),
       );
-    await prepareMediaRestore(db, {
-      recoveryId: crypto.randomUUID(),
-      expectedEpoch: 0,
-      reason: "Native subtitle fixture restore",
+    await db.mediaRuntimeState.update({
+      where: { id: "singleton" },
+      data: {
+        mode: "paused",
+        reason: "recovery_epoch_advanced",
+        recoveryEpoch: { increment: 1 },
+        version: { increment: 1 },
+      },
     });
     const probe: MediaProbe = {
       streams: [

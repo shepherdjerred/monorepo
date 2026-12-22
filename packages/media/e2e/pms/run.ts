@@ -8,7 +8,6 @@ import { z } from "zod";
 import { ManifestSchema } from "./manifest.ts";
 import { createPmsWire, readPmsBootstrap, until } from "./http.ts";
 import { assertLibraryWire } from "./assertions.ts";
-import { assertEditionEdits } from "./edition-edits.ts";
 import { pmsStartupErrors } from "./startup-errors.ts";
 
 async function stop(child: ChildProcess) {
@@ -136,7 +135,6 @@ try {
   report["identity"] = identity;
   await until("PMS library API readiness", wire.libraryReady, deadline);
   report["libraries"] = await assertLibraryWire(wire, manifest, deadline);
-  report["editionEdits"] = await assertEditionEdits(wire, deadline);
   report["status"] = "passed";
 } catch (error) {
   failures.push(error);

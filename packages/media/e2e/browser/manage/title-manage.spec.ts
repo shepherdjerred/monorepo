@@ -1,7 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { z } from "zod";
 import { DefaultCommandV2Schema } from "#shared/editions/commands.ts";
-import { MovieLifecycleCommandV4Schema } from "#shared/movie-editions/lifecycle/lifecycle-v4.ts";
 import { FEATURED, titleNamed } from "#testing/fixture-api/fixtures/titles.ts";
 import {
   horizontalOverflow as overflow,
@@ -46,7 +45,7 @@ async function answerCommands(
   status: "completed" | "queued",
 ): Promise<unknown[]> {
   const sent: unknown[] = [];
-  await page.route(/\/api\/v2\/media\/[^/]+\/commands$/u, async (route) => {
+  await page.route(/\/api\/v1\/media\/[^/]+\/commands$/u, async (route) => {
     sent.push(route.request().postDataJSON());
     await route.fulfill({
       json: {
@@ -240,7 +239,7 @@ test.describe("a series", () => {
     page,
   }) => {
     await openManage(page, manage(series.id));
-    await page.route(/\/api\/v2\/media\/[^/]+\/commands$/u, async (route) => {
+    await page.route(/\/api\/v1\/media\/[^/]+\/commands$/u, async (route) => {
       await route.fulfill({
         status: 409,
         json: {
@@ -312,7 +311,7 @@ test.describe("a series", () => {
     page,
   }) => {
     await page.route(
-      /\/api\/v2\/media\/[^/]+\/targets\/default$/u,
+      /\/api\/v1\/media\/[^/]+\/targets\/default$/u,
       async (route) => {
         const response = await route.fetch();
         const view = z
@@ -386,89 +385,13 @@ test.describe("an available series", () => {
 });
 
 test.describe("a film", () => {
-  test("has an edition panel and no title-level release list", async ({
+  test("uses the same unified management panels as a series", async ({
     page,
   }) => {
     await openManage(page, manage(movie.id));
-    expect(await panelHeadings(page)).toEqual([
-      "Where it stands",
-      "What is happening now",
-      "Change how it is acquired or kept",
-      "Change an edition",
-      "What files it has",
-      "What happened before",
-    ]);
-    const standing = page.getByRole("region", { name: "Where it stands" });
-    await expect(standing).toContainText("unmarked edition");
+    expect(await panelHeadings(page)).toEqual(PANELS_OF_A_SERIES);
     expect(await overflow(page)).toBe(0);
     expect(await violations(page)).toEqual([]);
-  });
-
-  test("an edition is chosen, read, kept and removed on its own", async ({
-    page,
-  }) => {
-    await openManage(page, manage(movie.id));
-    const panel = page.getByRole("region", { name: "Change an edition" });
-    await expect(panel.getByRole("button")).toHaveCount(0);
-    await panel.getByLabel("Movie edition").selectOption("default");
-    await expect(
-      panel.getByRole("heading", { name: /^Unmarked/u }),
-    ).toBeVisible();
-    await expect(panel).toContainText("Current edition file");
-    await expect(panel).toContainText("Subtitle requirements pending");
-    expect(await overflow(page)).toBe(0);
-    expect(await violations(page)).toEqual([]);
-
-    const sent: unknown[] = [];
-    await page.route(/\/movie-editions\/default\/actions$/u, async (route) => {
-      const body = MovieLifecycleCommandV4Schema.parse(
-        route.request().postDataJSON(),
-      );
-      sent.push(body);
-      await route.fulfill({
-        json: {
-          schemaVersion: 4,
-          scope: body.scope,
-          result: { status: "completed" },
-          applied: { mediaVersion: 9, targetVersion: 5 },
-        },
-      });
-    });
-    await panel.getByRole("button", { name: "Keep this edition" }).click();
-    await expect(
-      panel.getByText(
-        "Edition action accepted. Refresh the edition to review another action.",
-      ),
-    ).toBeVisible();
-    const [kept] = z.array(MovieLifecycleCommandV4Schema).length(1).parse(sent);
-    expect(kept).toMatchObject({
-      scope: { mediaId: movie.id, edition: "default" },
-      command: { action: "keep" },
-    });
-
-    await panel.getByRole("button", { name: "Refresh edition" }).click();
-    await panel
-      .getByRole("button", { name: "Remove this edition", exact: true })
-      .click();
-    const dialog = page.getByRole("dialog", {
-      name: "Remove this edition from the library?",
-    });
-    await expect(dialog).toContainText("Confirm removal of Dune: Part Two");
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    expect(sent).toHaveLength(1);
-    await panel
-      .getByRole("button", { name: "Remove this edition", exact: true })
-      .click();
-    await dialog
-      .getByRole("button", { name: "Remove this edition", exact: true })
-      .click();
-    await expect.poll(() => sent.length).toBe(2);
-    const removed = MovieLifecycleCommandV4Schema.parse(sent[1]);
-    expect(removed).toMatchObject({
-      scope: { mediaId: movie.id, edition: "default" },
-      command: { action: "remove" },
-    });
-    expect(JSON.stringify(removed)).toContain("confirmation");
   });
 });
 
@@ -497,7 +420,7 @@ test("a member who opens the Manage address still gets the member's page", async
   });
   await openSettled(page, "member", manage(series.id));
   await expect(
-    page.getByRole("heading", { name: "In your household" }),
+    page.getByRole("heading", { name: "In the library" }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Where it stands" }),

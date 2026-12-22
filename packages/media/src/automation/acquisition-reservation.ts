@@ -3,16 +3,8 @@ import {
   lockDefaultScopes,
 } from "#infrastructure/editions/locks.ts";
 import { MediaError } from "#application/errors.ts";
-import { assertNoExternalLibrary } from "#infrastructure/external-library/protection.ts";
-import { networkMovieAccess } from "./editions/access.ts";
-import { assertAttemptMovieChoice } from "./editions/choice.ts";
-import {
-  reservationAuthority,
-  reservationMovieChoice,
-} from "./acquisition-management/reservation.ts";
+import { reservationAuthority } from "./acquisition-management/reservation.ts";
 import { reserveProviderUpgradeAllowed } from "./acquisition-management/provider-admission.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
-import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
 import {
@@ -36,7 +28,7 @@ import {
   replacesReservation,
 } from "./transfer-recovery/reservation.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
+import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
 import {
   operationCoverage,
@@ -56,7 +48,7 @@ import {
 import {
   lockRuntimeAuthority,
   recordsAuthorized,
-} from "#infrastructure/handoff/authority.ts";
+} from "#infrastructure/runtime/authority.ts";
 const GenerationsSchema = z.record(z.string(), z.number().int().nonnegative());
 export async function reserveCandidate(
   context: MediaAutomationContext,
@@ -80,10 +72,8 @@ export async function reserveCandidate(
       proposed,
       context.libraryManagement,
     ));
-  const movieAccess = await networkMovieAccess(context, proposedIds);
   return serializable(context.db, async (tx) => {
     await lockCanonicalMedia(tx, proposedIds);
-    await assertNoExternalLibrary(tx, proposedIds);
     await readDefaultTarget(tx, defaultScope(input.mediaId));
     const targets = await lockDefaultScopes(
       tx,
@@ -109,7 +99,6 @@ export async function reserveCandidate(
       proposed,
       proposedIds,
       newTargetIds,
-      movieAccess,
       rankedPack,
     });
     if (result === null) await removeUnclaimedTargets(tx, newTargetIds);
@@ -150,7 +139,6 @@ async function reserveLockedCandidate(
     proposed: ReleaseCandidate;
     proposedIds: string[];
     newTargetIds: ReadonlySet<string>;
-    movieAccess: MovieChoiceAccess | undefined;
     rankedPack: RankedPack;
   },
 ): Promise<string | null> {
@@ -165,7 +153,7 @@ async function reserveLockedCandidate(
     rankedPack,
   } = options;
   await lockEffectiveRequests(tx, proposedIds);
-  await assertNoPublicationCompensationFence(tx, { mediaIds: proposedIds });
+  await assertNoPendingSeriesPackPublicationV1(tx, { mediaIds: proposedIds });
   if (!(await lockRuntimeAuthority(tx, epoch))) return null;
   await tx.mediaItem.update({
     where: { id: input.mediaId },
@@ -194,12 +182,9 @@ async function reserveLockedCandidate(
     mediaId: input.mediaId,
     mediaIds: proposedIds,
     epoch,
-    movieAccess: options.movieAccess,
   });
   if (authority === null)
     return declineRankedCandidate(rankedPack, "Authority changed");
-  if (authority.kind === "library")
-    await bindPlexTransactionDeadline(tx, authority.freshness);
   await recordRankedPackSelection(tx, context, input, rankedPack);
   const sponsor = authority.sponsor;
   const identity = await reservationIdentity(tx, context, proposed, {
@@ -208,7 +193,6 @@ async function reserveLockedCandidate(
     ...(authority.kind === "library" ? { management: authority.proof } : {}),
     epoch,
     mediaIds: proposedIds,
-    movieAccess: options.movieAccess,
   });
   await tx.$queryRaw`SELECT id FROM "ReleaseCandidate" WHERE id = ${releaseId} FOR SHARE`;
   const release = await tx.releaseCandidate.findUniqueOrThrow({
@@ -253,16 +237,11 @@ async function reserveLockedCandidate(
       rankedPack,
       "Candidate coverage cannot be claimed",
     );
-  const choice = await reservationMovieChoice(
-    tx,
-    authority,
-    options.movieAccess,
-  );
   const attempt = await tx.acquisitionAttempt.create({
     data: {
-      ...choice,
       releaseId,
       sponsorRequestId: sponsor?.id ?? null,
+      variant: intent.variant,
       mediaIds,
       generations,
       state: "reserved",
@@ -271,9 +250,7 @@ async function reserveLockedCandidate(
       recoveryEpoch: epoch,
       ...(identity === null
         ? {}
-        : {
-            identityEvidence: z.record(z.string(), z.json()).parse(identity),
-          }),
+        : { identityEvidence: z.record(z.string(), z.json()).parse(identity) }),
       failure: { profileId: profile.id, profileVersion: profile.version },
       reservations: {
         create: mediaIds.map((mediaId) => ({
@@ -293,7 +270,6 @@ async function reserveLockedCandidate(
     data: { availability: "searching" },
   });
   await mirrorDefaultAvailability(tx, [input.mediaId], "searching");
-  if (authority.kind === "library") authority.freshness.assertActive();
   return attempt.id;
 }
 
@@ -360,15 +336,9 @@ export async function adoptReservation(
     await replacesReservation(context.db, snapshot.attemptId, input.operationId)
   )
     return null;
-  const recorded = ["imported", "submitting", "submission_unknown"].includes(
-    snapshot.attempt.state,
-  );
-  const movieAccess = recorded
-    ? undefined
-    : await networkMovieAccess(context, snapshot.attempt.mediaIds);
   return serializable(context.db, async (tx) => {
     await lockAcquisitionMedia(tx, snapshot.attempt.mediaIds);
-    await assertNoPublicationCompensationFence(tx, {
+    await assertNoPendingSeriesPackPublicationV1(tx, {
       mediaIds: snapshot.attempt.mediaIds,
     });
     await lockEffectiveRequests(tx, snapshot.attempt.mediaIds);
@@ -400,18 +370,11 @@ export async function adoptReservation(
       attemptId: null,
       reason: "existing_acquisition",
     };
-    if (
-      !["imported", "submitting", "submission_unknown"].includes(
-        reservation.attempt.state,
-      )
-    )
-      await assertAttemptMovieChoice(tx, reservation.attemptId, movieAccess);
     const identity = await assertAttemptIdentity(
       tx,
       reservation.attempt,
       {
         serverMachineId: context.serverMachineId,
-        movieAccess,
         libraryManagement: context.libraryManagement,
       },
       "resume_recorded_submission",

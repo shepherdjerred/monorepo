@@ -3,8 +3,7 @@ import { z } from "zod";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { CredentialCipher } from "#application/security.ts";
 import { createAutomationTestContext } from "#testing/automation.ts";
-import { grantTestLease } from "#testing/authority.ts";
-import { chooseTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
+import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { KnabenProvider } from "#integrations/providers.ts";
 import { sweepFeeds } from "#automation/reconciliation/feeds.ts";
 import { matchProviderFeedSourceV1 } from "#automation/feeds/matching.ts";
@@ -21,10 +20,9 @@ export async function createProviderFeedWorkerFixture() {
   try {
     const cipher = new CredentialCipher(randomBytes(32).toString("base64"));
     const context = createAutomationTestContext(db, cipher);
-    await grantTestLease(db);
     await db.mediaRuntimeState.update({
       where: { id: "singleton" },
-      data: { mode: "active", ownershipConfirmed: true },
+      data: { mode: "active" },
     });
     const user = await db.mediaUser.create({
       data: {
@@ -68,10 +66,14 @@ export async function createProviderFeedWorkerFixture() {
     const media = await db.mediaItem.create({
       data: { kind: "movie", title: "Feed Fixture", year: 2020 },
     });
-    await chooseTestMovieEdition(db, {
-      actor: user,
+    await new PrismaMediaApplication(db, {
+      keepDays: 30,
+      serverMachineId: "fixture-server",
+    }).createRequest({ ...user, role: "member" }, crypto.randomUUID(), {
       mediaId: media.id,
-      access: { serverMachineId: "fixture-server", movieSectionId: "1" },
+      subtitleLanguages: [],
+      includeSpecials: false,
+      keepingPolicy: "temporary",
     });
     await db.mediaProvider.create({ data: { id: "knaben", enabled: true } });
     const native = new KnabenProvider((url) => {

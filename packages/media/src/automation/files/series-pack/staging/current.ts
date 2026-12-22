@@ -1,8 +1,7 @@
 import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import type { PublicationContext } from "#automation/publication-proof/invocation.ts";
 import { assertPublicationActive } from "#automation/publication-proof/invocation.ts";
-import { publicationAuthorityDeadline } from "#automation/publication-proof/authority.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
+import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import { assertAcquisition } from "#automation/files/guards.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
@@ -51,11 +50,10 @@ export async function authorizeSeriesPackStagingV1(
     attempt,
     scope,
   );
-  const deadline = await publicationAuthorityDeadline(tx, context, {
+  const assertActive = await publicationAuthorityGuard(tx, context, {
     libraryKind: "tv",
     recoveryEpoch: attempt.recoveryEpoch,
   });
-  await bindPlexTransactionDeadline(tx, deadline);
   assertPublicationActive(context);
-  return { attempt, torrent, deadline };
+  return { attempt, torrent, assertActive };
 }

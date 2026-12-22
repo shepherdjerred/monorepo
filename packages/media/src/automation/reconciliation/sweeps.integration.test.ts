@@ -4,7 +4,6 @@ import { createAcquisitionActivities } from "#automation/acquisition.ts";
 import { sweepDownloads } from "./downloads.ts";
 import { sweepInventory } from "./inventory.ts";
 import { sweepFeeds } from "./feeds.ts";
-import { prepareMediaRestore } from "#infrastructure/recovery.ts";
 
 const { database, context, fixture } = automationTestHarness();
 
@@ -126,10 +125,14 @@ test("running child, unknown Temporal history, and old recovery epochs cannot au
       where: { idempotencyKey: { startsWith: `recover:${attemptId}:` } },
     }),
   ).toBe(0);
-  await prepareMediaRestore(database(), {
-    recoveryId: crypto.randomUUID(),
-    expectedEpoch: 0,
-    reason: "isolated backup recovery",
+  await database().mediaRuntimeState.update({
+    where: { id: "singleton" },
+    data: {
+      mode: "paused",
+      reason: "recovery_epoch_advanced",
+      recoveryEpoch: { increment: 1 },
+      version: { increment: 1 },
+    },
   });
   ctx.describeWorkflow = async () => {
     throw new Error("Observe mode must not query Temporal for takeover");
@@ -208,13 +211,6 @@ test("inventory persists bounded Plex pages without adopting foreign files; abse
       where: { mediaId: f.media.id, kind: "inventory_path_unobserved" },
     }),
   ).toBe(1);
-  expect(await sweepInventory(ctx, scanId)).toEqual({
-    processed: 0,
-    nextCursor: "archives",
-  });
-  expect(
-    await db.reconciliationScan.findUniqueOrThrow({ where: { id: scanId } }),
-  ).toMatchObject({ state: "running", progress: { section: 4 } });
   expect(await sweepInventory(ctx, scanId)).toEqual({
     processed: 0,
     nextCursor: null,

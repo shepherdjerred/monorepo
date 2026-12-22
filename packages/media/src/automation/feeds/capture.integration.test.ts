@@ -113,18 +113,6 @@ test("actual recent capture commits encrypted sources, match outbox, checkpoint 
   );
   expect(await f.context.db.acquisitionAttempt.count()).toBe(0);
   expect(await f.context.db.libraryAsset.count()).toBe(0);
-  await expect(
-    f.context.db.applicationEvent.update({
-      where: { id: sourceId },
-      data: { payload: {} },
-    }),
-  ).rejects.toThrow("Provider feed source is immutable");
-  await expect(
-    f.context.db.reconciliationScan.update({
-      where: { id: f.invocationId },
-      data: { progress: {} },
-    }),
-  ).rejects.toThrow("Provider feed page receipt is immutable");
 });
 
 test("capture failure rolls back sources, match outbox and page progress", async () => {

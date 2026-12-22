@@ -60,18 +60,30 @@ test("the account menu leads to the settings: where Media reaches a member and w
   ).toBeEnabled();
 
   const by = page.getByRole("group", { name: "Send notifications by" });
+  await expect(
+    by.getByRole("checkbox", { name: "In-app notifications" }),
+  ).toBeChecked();
   await expect(by.getByRole("checkbox", { name: "Email" })).toBeChecked();
   const discord = by.getByRole("checkbox", { name: "Discord direct message" });
   await expect(discord).toBeDisabled();
   await expect(discord).toHaveAccessibleDescription("Link Discord first.");
-  const also = page.getByRole("group", { name: "Also tell me when" });
+  const about = page.getByRole("group", { name: "Tell me about" });
   await expect(
-    also.getByRole("checkbox", {
+    about.getByRole("checkbox", { name: "Subtitles ready" }),
+  ).toBeChecked();
+  await expect(
+    about.getByRole("checkbox", { name: "Issue updates" }),
+  ).toBeChecked();
+  await expect(
+    about.getByRole("checkbox", { name: "Stalled requests" }),
+  ).toBeChecked();
+  await expect(
+    about.getByRole("checkbox", {
       name: "A better version of something arrives",
     }),
   ).not.toBeChecked();
   await expect(
-    also.getByRole("checkbox", { name: "A removal completes" }),
+    about.getByRole("checkbox", { name: "A removal completes" }),
   ).toBeChecked();
   expect(await horizontalOverflow(page)).toBe(0);
   expect(await violationDetails(page)).toEqual([]);
@@ -94,10 +106,15 @@ test("saving sends the choices with the version they were read at, and says so",
       method: "PUT",
       path: "/api/v1/notifications/preferences",
       body: {
+        inAppEnabled: true,
         emailEnabled: true,
         discordEnabled: false,
+        subtitlesReady: true,
+        issues: true,
+        requestStalled: true,
         upgrades: true,
         removalCompleted: true,
+        newRequests: false,
         expectedVersion: 4,
       },
     },

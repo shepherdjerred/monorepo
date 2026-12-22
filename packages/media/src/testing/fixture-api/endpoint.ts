@@ -15,8 +15,8 @@ export type FixtureRequest = {
 };
 
 export type FixtureEndpoint = {
-  /** HTTP method; `POST` is reserved for idempotent mount-time checks. */
-  method: "GET" | "POST";
+  /** HTTP method; write methods are reserved for explicit fixture controls. */
+  method: "GET" | "POST" | "PUT";
   /** The `/api/v<version>` prefix the client reads this path under. */
   version: 1 | 2 | 3 | 4;
   /** Path below the version prefix; `:name` matches one segment. */

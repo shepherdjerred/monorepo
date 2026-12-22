@@ -11,15 +11,9 @@ import {
   MediaDetailSchema,
 } from "#shared/api.ts";
 import { UserSchema } from "#shared/contract.ts";
-import {
-  MovieEditionContextV3Schema,
-  MovieEditionRequestListV3Schema,
-} from "#shared/movie-editions/view.ts";
 import { DefaultTargetViewSchema } from "#shared/editions/target-view.ts";
-import { MovieRequestResultV3Schema } from "#shared/movie-editions/commands.ts";
-import { movieRequestV3 } from "./movie-request-v3.ts";
+import { DefaultCommandResultV2Schema } from "#shared/editions/commands.ts";
 import { SessionBoundary } from "#client/session.ts";
-import { grantTestLease } from "#testing/authority.ts";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { createSystemHttpServer } from "./http.ts";
 import { SystemHttpBrowser } from "./browser.ts";
@@ -47,23 +41,22 @@ const profileInput = {
 
 beforeAll(async () => {
   cluster = await startMediaTestPostgres();
-  external = systemExternalServices();
-  const db = cluster.database;
-  await db.mediaRuntimeState.update({
+  await cluster.database.mediaRuntimeState.update({
     where: { id: "singleton" },
-    data: { mode: "active", ownershipConfirmed: true },
+    data: { mode: "active" },
   });
-  await grantTestLease(db);
+  external = systemExternalServices();
+  const cipher = new CredentialCipher(randomBytes(32).toString("base64"));
   http = createSystemHttpServer({
+    db: cluster.database,
+    cipher,
     ...external,
-    db,
-    cipher: new CredentialCipher(randomBytes(32).toString("base64")),
     plexTransport: external.transport,
+    describeWorkflow: () => Promise.resolve(null),
     startWorkflow: (input) => {
       starts.push(input);
       return Promise.resolve();
     },
-    describeWorkflow: () => Promise.resolve(null),
   });
 }, 60_000);
 
@@ -136,40 +129,48 @@ test("a signed-in movie request reaches real PostgreSQL and the outbox through H
   const { mediaId } = z
     .object({ mediaId: z.uuid() })
     .parse(await adopted.json());
-  const choices = await browser.request(
-    `/api/v3/media/${mediaId}/movie-edition-context`,
+  const targetResponse = await browser.request(
+    `/api/v1/media/${mediaId}/targets/default`,
   );
-  expect(choices.status).toBe(200);
-  const context = MovieEditionContextV3Schema.parse(await choices.json());
-  expect(context.subjectUserId).toBe(owner.id);
-  const input = movieRequestV3(context, "default", ["en"]);
-  input.options.keepingPolicy = "temporary";
+  expect(targetResponse.status).toBe(200);
+  const target = DefaultTargetViewSchema.parse(await targetResponse.json());
+  const input = {
+    schemaVersion: 2 as const,
+    scope: target.scope,
+    expected: target.expected,
+    command: {
+      action: "request" as const,
+      subtitleLanguages: ["en"],
+      keepingPolicy: "temporary" as const,
+      includeFutureEpisodes: false,
+      includeSpecials: false,
+    },
+  };
   const key = crypto.randomUUID();
-  const path = `/api/v3/media/${mediaId}/movie-requests`;
+  const path = `/api/v1/media/${mediaId}/commands`;
   const response = await browser.request(path, { key, body: input });
   expect(response.status).toBe(200);
-  const result = MovieRequestResultV3Schema.parse(await response.json());
-  expect(result).toMatchObject({
-    state: "queued",
-    edition: "default",
-    reason: null,
+  const result = DefaultCommandResultV2Schema.parse(await response.json());
+  expect(result.result).toMatchObject({
+    status: "queued",
   });
-  const operationId = z.uuid().parse(result.operationId);
+  const operationId = z.uuid().parse(result.result.operationId);
   const db = cluster.database;
   expect(
-    await db.mediaRequest.findUniqueOrThrow({
-      where: { id: result.requestId },
+    await db.mediaRequest.findFirstOrThrow({
+      where: { userId: owner.id, mediaId },
     }),
   ).toMatchObject({
     userId: owner.id,
     mediaId,
     active: true,
-    movieEditionChoiceId: result.choiceId,
     subtitleLanguages: ["en"],
   });
   const replay = await browser.request(path, { key, body: input });
   expect(replay.status).toBe(200);
-  expect(MovieRequestResultV3Schema.parse(await replay.json())).toEqual(result);
+  expect(DefaultCommandResultV2Schema.parse(await replay.json())).toEqual(
+    result,
+  );
   expect(await db.operation.count({ where: { id: operationId } })).toBe(1);
   expect(await db.outboxCommand.count({ where: { operationId } })).toBe(1);
   await expect
@@ -187,19 +188,13 @@ test("a signed-in movie request reaches real PostgreSQL and the outbox through H
     input: expect.objectContaining({
       operationId,
       mediaId,
-      kind: "reconcile_media",
     }),
   });
   // The mounted movie page loads these views independently. Authentication
   // refreshes access for each request while the views acquire snapshot locks.
   const views = [
     [`/api/v1/media/${mediaId}`, MediaDetailSchema],
-    [`/api/v2/media/${mediaId}/targets/default`, DefaultTargetViewSchema],
-    [
-      `/api/v3/media/${mediaId}/movie-edition-context`,
-      MovieEditionContextV3Schema,
-    ],
-    ["/api/v3/movie-requests", MovieEditionRequestListV3Schema],
+    [`/api/v1/media/${mediaId}/targets/default`, DefaultTargetViewSchema],
   ] as const;
   await Promise.all(
     views.map(async ([viewPath, schema]) => {

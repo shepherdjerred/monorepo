@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { canonicalJson } from "#migration/profile-import.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 import {
   LEGACY_ACTIVITY_BATCH_SIZE,
   LegacyActivityEventSchema,

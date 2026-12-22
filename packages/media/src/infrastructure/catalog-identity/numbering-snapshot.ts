@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { MediaError } from "#application/errors.ts";
 import { NumberingProvenanceSchema } from "#shared/acquisition/coordinates.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 
 export async function numberingCatalog(
   tx: Pick<Prisma.TransactionClient, "mediaItem">,

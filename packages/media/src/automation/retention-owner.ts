@@ -10,12 +10,7 @@ import type {
 import { RETENTION_DEFAULTS } from "#domain/retention.ts";
 import type { MediaAutomationContext } from "./context.ts";
 import { serializable } from "./store.ts";
-import {
-  hasPendingLegacyClaims,
-  persistLegacyClaimProtection,
-  LEGACY_CLAIM_PROTECTION,
-} from "#infrastructure/recovery/legacy-claims/protection.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 
 const OwnerOverrideSchema = RemovalConfirmationSchema.extend({
   ownerId: z.string(),
@@ -31,9 +26,8 @@ const protectedResult = (reason: string): Result => ({
   decisionId: null,
   wakeAt: null,
 });
-async function legacyProtection(
+async function runtimeGuard(
   tx: Prisma.TransactionClient,
-  ids: string[],
   epoch: number,
   input: MediaOperation,
 ) {
@@ -49,15 +43,7 @@ async function legacyProtection(
       decisionId: null,
       wakeAt: null,
     };
-  if (await hasPendingLegacyClaims(tx, ids)) {
-    await persistLegacyClaimProtection(tx, ids);
-    return protectedResult(LEGACY_CLAIM_PROTECTION);
-  }
-  return (await tx.recoveryHold.count({
-    where: { mediaId: { in: ids }, edition: "default", releasedAt: null },
-  }))
-    ? protectedResult("recovery_hold")
-    : null;
+  return null;
 }
 
 function ownerResult(
@@ -210,18 +196,9 @@ export async function evaluateOwnerOverride(
     const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
       where: { id: "singleton" },
     });
-    const legacy = await legacyProtection(
-      tx,
-      ids,
-      runtime.recoveryEpoch,
-      input,
-    );
-    if (legacy !== null) return legacy;
-    if (
-      owner.role !== "owner" ||
-      runtime.mode !== "active" ||
-      !runtime.ownershipConfirmed
-    )
+    const blocked = await runtimeGuard(tx, runtime.recoveryEpoch, input);
+    if (blocked !== null) return blocked;
+    if (owner.role !== "owner" || runtime.mode !== "active")
       return protectedResult("owner_override_not_authorized");
     if (Date.now() - observedAt.getTime() > 30_000)
       return protectedResult("playback_observation_stale");

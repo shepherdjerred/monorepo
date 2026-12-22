@@ -12,6 +12,11 @@ export const NOTIFICATION_KINDS = [
   "files_quarantined",
   "files_purged",
   "acquisition_failed",
+  "request_stalled",
+  "issue_reported",
+  "issue_updated",
+  "issue_resolved",
+  "new_request",
   "system_intervention",
   "interest_check",
   "retention_warning",
@@ -49,6 +54,26 @@ export const NOTIFICATION_COPY = {
   acquisition_failed: {
     about: (title) => `Media could not get ${title}`,
     unnamed: "Media could not get a title you asked for",
+  },
+  request_stalled: {
+    about: (title) => `${title} download is stalled`,
+    unnamed: "A download is stalled",
+  },
+  issue_reported: {
+    about: (title) => `Issue reported for ${title}`,
+    unnamed: "An issue was reported",
+  },
+  issue_updated: {
+    about: (title) => `Issue updated for ${title}`,
+    unnamed: "Your issue was updated",
+  },
+  issue_resolved: {
+    about: (title) => `Issue resolved for ${title}`,
+    unnamed: "Your issue was resolved",
+  },
+  new_request: {
+    about: (title) => `New request for ${title}`,
+    unnamed: "A new title was requested",
   },
   system_intervention: {
     about: (title) => `${title} needs the owner`,
@@ -119,7 +144,7 @@ export const CHANNEL_COPY = {
   in_app: "In Media",
   email: "Email",
   discord: "Discord",
-  discord_shared: "Household Discord channel",
+  discord_shared: "Shared library Discord channel",
 } as const satisfies Record<NotificationChannel, string>;
 
 /** Where one delivery of a notification stands. */

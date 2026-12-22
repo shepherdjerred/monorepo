@@ -58,10 +58,12 @@ const householdFields = new Set([
   "backdropPath",
   "overview",
   "artworkObservedAt",
+  "plexBindings",
+  "watchSummaries",
 ]);
 const historicalSource = source
   .replaceAll(
-    /^model (?:MediaReleaseDate|PlaybackSession|PlaybackSessionIdentity|PlaybackCollector) \{[\s\S]+?^\}\n/gmu,
+    /^model (?:MediaReleaseDate|PlaybackSession|PlaybackSessionIdentity|PlaybackCollector|PlexBinding|PlexGuidIdentity|UserWatchSummary) \{[\s\S]+?^\}\n/gmu,
     "",
   )
   .replace(/^model QualityProfile \{[\s\S]+?^\}/mu, (profile) =>

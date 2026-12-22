@@ -21,7 +21,7 @@ export async function verifyDefaultCommandsHttp(
         csrfHash: "csrf-hash",
       });
     const app = createMediaApp(dependencies);
-    const base = `/api/v2/media/${f.media.id}`;
+    const base = `/api/v1/media/${f.media.id}`;
     const read = await app.request(`${base}/targets/default`, { headers });
     expect(read.status).toBe(200);
     const context = DefaultTargetViewSchema.parse(await read.json());
@@ -32,7 +32,7 @@ export async function verifyDefaultCommandsHttp(
     });
     const unknown = crypto.randomUUID();
     const batch = await app.request(
-      `/api/v2/targets/default?ids=${f.media.id},${unknown},${f.media.id}`,
+      `/api/v1/targets/default?ids=${f.media.id},${unknown},${f.media.id}`,
       { headers },
     );
     expect(batch.status).toBe(200);
@@ -76,7 +76,7 @@ export async function verifyDefaultCommandsHttp(
       expect(response.status).toBe(400);
     }
     const mismatch = await app.request(
-      `/api/v2/media/${crypto.randomUUID()}/commands`,
+      `/api/v1/media/${crypto.randomUUID()}/commands`,
       {
         method: "POST",
         headers,

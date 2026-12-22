@@ -18,22 +18,12 @@ import type {
   MediaFileActivities,
   MediaNetworkActivities,
 } from "@shepherdjerred/media/automation";
-import type {
-  MovieNetworkActivitiesV4,
-  MovieFileActivitiesV4,
-} from "@shepherdjerred/media/movie-lifecycle";
-import type { SubtitleReplacementNetworkActivities } from "@shepherdjerred/media/subtitle-replacement";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { findWithSubtitleLease } from "#workflows/media/subtitle-provider.ts";
 
 const network = proxyActivities<
   SubtitleMaintenanceActivitiesV1 &
-    Pick<
-      MediaNetworkActivities,
-      "findMediaSubtitles" | "finishMediaOperation"
-    > &
-    Pick<MovieNetworkActivitiesV4, "findMovieSubtitlesV4"> &
-    Pick<SubtitleReplacementNetworkActivities, "subtitleReplacementState">
+    Pick<MediaNetworkActivities, "findMediaSubtitles" | "finishMediaOperation">
 >({
   taskQueue: TASK_QUEUES.MEDIA_NETWORK,
   startToCloseTimeout: "2 minutes",
@@ -41,13 +31,12 @@ const network = proxyActivities<
   retry: { maximumAttempts: 2 },
 });
 const files = proxyActivities<
-  Pick<MediaFileActivities, "installMediaSubtitles"> &
-    Pick<MovieFileActivitiesV4, "installMovieSubtitlesV4"> & {
-      prepareSubtitleSpeechV1: (input: {
-        subtitleId: string;
-        operationId: string;
-      }) => Promise<{ status: "prepared" | "blocked"; reason?: string }>;
-    }
+  Pick<MediaFileActivities, "installMediaSubtitles"> & {
+    prepareSubtitleSpeechV1: (input: {
+      subtitleId: string;
+      operationId: string;
+    }) => Promise<{ status: "prepared" | "blocked"; reason?: string }>;
+  }
 >({
   taskQueue: TASK_QUEUES.MEDIA_FILES,
   startToCloseTimeout: "12 hours",
@@ -68,54 +57,6 @@ async function finish(
     reason,
   });
 }
-async function replace(
-  job: SubtitleMaintenanceJobV1,
-  candidateSubtitleId: string,
-) {
-  const prepared = await network.beginAutomaticSubtitleReplacementV1({
-    job,
-    candidateSubtitleId,
-  });
-  if (prepared === null)
-    return finish(job, "subtitle_upgrade_authority_unavailable");
-  let approval = await network.approveAutomaticSubtitleReplacementV1({
-    job,
-    candidateSubtitleId,
-    replacementId: prepared.replacementId,
-  });
-  while (approval === "waiting") {
-    await sleep("15 seconds");
-    approval = await network.approveAutomaticSubtitleReplacementV1({
-      job,
-      candidateSubtitleId,
-      replacementId: prepared.replacementId,
-    });
-  }
-  if (approval === "protected")
-    return finish(job, "subtitle_upgrade_requires_review", true);
-  const input = {
-    replacementId: prepared.replacementId,
-    operationId: prepared.preparationOperationId,
-    ...(job.movieScope === undefined ? {} : { movieScope: job.movieScope }),
-  };
-  let state = await network.subtitleReplacementState(input);
-  while (
-    state.receiptOutcome === null &&
-    ["preparing", "awaiting_review", "applying", "reconciling"].includes(
-      state.state,
-    )
-  ) {
-    await sleep("30 seconds");
-    state = await network.subtitleReplacementState(input);
-  }
-  return finish(
-    job,
-    state.receiptOutcome === "installed"
-      ? null
-      : "subtitle_upgrade_not_applied",
-    state.reservationActive,
-  );
-}
 function subtitleInput(job: SubtitleMaintenanceJobV1) {
   return {
     operationId: job.operationId,
@@ -131,16 +72,8 @@ function subtitleInput(job: SubtitleMaintenanceJobV1) {
   };
 }
 async function maintain(job: SubtitleMaintenanceJobV1) {
-  const { movieScope } = job;
   const input = subtitleInput(job);
-  const find = () =>
-    movieScope === undefined
-      ? network.findMediaSubtitles(input)
-      : network.findMovieSubtitlesV4({
-          ...input,
-          schemaVersion: 4,
-          scope: movieScope,
-        });
+  const find = () => network.findMediaSubtitles(input);
   let found = await findWithSubtitleLease(find);
   while (
     found.status === "waiting" &&
@@ -163,20 +96,10 @@ async function maintain(job: SubtitleMaintenanceJobV1) {
   });
   if (prepared.status !== "prepared")
     return finish(job, prepared.reason ?? "subtitle_speech_requires_review");
-  if (job.upgradeV1 !== undefined) return replace(job, found.subtitleId);
-  const installed =
-    movieScope === undefined
-      ? await files.installMediaSubtitles({
-          operationId: job.operationId,
-          subtitleId: found.subtitleId,
-        })
-      : await files.installMovieSubtitlesV4({
-          schemaVersion: 4,
-          operationId: job.operationId,
-          subtitleId: found.subtitleId,
-          assetId: job.assetId,
-          scope: movieScope,
-        });
+  const installed = await files.installMediaSubtitles({
+    operationId: job.operationId,
+    subtitleId: found.subtitleId,
+  });
   return finish(
     job,
     installed.status === "installed"

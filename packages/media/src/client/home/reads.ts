@@ -4,10 +4,9 @@ import type { z } from "zod";
 import type { MediaUser } from "#shared/contract.ts";
 import type { LibraryPageSchema } from "#shared/household/library.ts";
 import { NowPlayingSchema } from "#shared/household/playback.ts";
-import { RecoveryListSchema } from "#shared/recovery.ts";
 import { readApi } from "#client/api.ts";
 import { localToday } from "#client/calendar/dates.ts";
-import { calendarRead } from "#client/calendar/reads.ts";
+import { calendarRead, EMPTY_CALENDAR_READ } from "#client/calendar/reads.ts";
 import {
   interestsRead,
   libraryRead,
@@ -21,12 +20,10 @@ import { useCursorList } from "#client/ui/use-cursor-list.ts";
 import {
   interestChecks,
   onTheWay,
-  ownerDecisions,
   thisWeek,
   weekFrom,
   type InterestCheck,
   type OnTheWayTitle,
-  type OwnerDecision,
   type WeekDay,
 } from "./model.ts";
 
@@ -98,18 +95,10 @@ function onTheWayRead(input: {
  * with.
  */
 export function useHomeReads(user: MediaUser) {
-  const owner = user.role === "owner";
   const today = localToday();
 
   const requests = useQuery({ ...REQUESTS_READ, refetchInterval: REFRESH });
   const interests = useCursorList(interestsRead(user.id));
-  const recovery = useQuery({
-    queryKey: ["recovery"],
-    queryFn: () => readApi("/recovery", RecoveryListSchema),
-    // What a recovery review waits on is the owner's to decide.
-    enabled: owner,
-    select: ownerDecisions,
-  });
   const playing = useQuery({
     queryKey: ["playback", "now"],
     queryFn: () => readApi("/playback/now-playing", NowPlayingSchema),
@@ -127,29 +116,19 @@ export function useHomeReads(user: MediaUser) {
   const removals = useQuery({ ...REMOVALS_READ, select: leavingTitles });
 
   const checks = interestChecks(interests.items, requests.data ?? [], user.id);
-  const decisions: readonly OwnerDecision[] = owner
-    ? (recovery.data ?? [])
-    : [];
   const interestsError = interests.items.length === 0 ? interests.error : null;
-  const recoveryError =
-    owner && recovery.data === undefined ? recovery.error : null;
   const leaving: readonly LeavingTitle[] = removals.data ?? [];
 
   return {
     needs: {
       checks,
-      decisions,
-      pending:
-        checks.length + decisions.length === 0 &&
-        (interests.pending || (owner && recovery.isPending)),
-      error: interestsError ?? recoveryError,
+      pending: checks.length === 0 && interests.pending,
+      error: interestsError,
       retry: () => {
         interests.retry();
-        if (owner) void recovery.refetch();
       },
     } satisfies ReadState & {
       checks: readonly InterestCheck[];
-      decisions: readonly OwnerDecision[];
     },
     playing: {
       items: playing.data ?? [],
@@ -181,7 +160,10 @@ export function useHomeReads(user: MediaUser) {
       retry: added.retry,
     } satisfies Read<LibraryItem>,
     week: {
-      items: thisWeek(Loaded.getOrElse(calendarResult, []), today),
+      items: thisWeek(
+        Loaded.getOrElse(calendarResult, EMPTY_CALENDAR_READ).events,
+        today,
+      ),
       today,
       pending: calendarResult.status === "loading",
       error:

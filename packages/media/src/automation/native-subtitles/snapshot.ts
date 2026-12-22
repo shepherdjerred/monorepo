@@ -4,7 +4,7 @@ import {
   NativeSubtitleSnapshotSchema,
   type NativeSubtitleSnapshot,
 } from "#shared/native-subtitles.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 
 /** Caller holds selected asset rows after media/runtime locks, fencing new FK participants. */
 export async function lockNativeSubtitleRows(

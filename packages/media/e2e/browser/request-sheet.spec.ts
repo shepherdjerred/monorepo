@@ -1,7 +1,6 @@
 import { expect, type Page, type Request } from "@playwright/test";
 import { z } from "zod";
 import { DefaultCommandV2Schema } from "#shared/editions/commands.ts";
-import { MovieRequestV4Schema } from "#shared/movie-editions/lifecycle/lifecycle-v4.ts";
 import { titleNamed } from "#testing/fixture-api/fixtures/titles.ts";
 import { KIDS } from "#testing/fixture-api/personas.ts";
 import {
@@ -41,7 +40,7 @@ const opener = (page: Page) =>
 /** The series, season and episode commands a test's sheet sent, as the API reads them. */
 async function televisionCommands(page: Page) {
   const sent: Request[] = [];
-  await page.route(/\/api\/v2\/media\/[^/]+\/commands$/u, async (route) => {
+  await page.route(/\/api\/v1\/media\/[^/]+\/commands$/u, async (route) => {
     sent.push(route.request());
     const command = DefaultCommandV2Schema.parse(
       route.request().postDataJSON(),
@@ -83,7 +82,9 @@ for (const scheme of SCHEMES) {
       expect(await sheet.evaluate((dialog) => dialog.matches(":modal"))).toBe(
         true,
       );
-      await expect(sheet.getByLabel("Version")).toBeFocused();
+      await expect(
+        sheet.getByRole("checkbox", { name: "English" }),
+      ).toBeFocused();
       await expect(
         sheet.getByRole("checkbox", { name: "English" }),
       ).not.toBeChecked();
@@ -96,9 +97,9 @@ for (const scheme of SCHEMES) {
 
       // Tab reaches every control, in reading order.
       for (const control of [
-        sheet.getByRole("checkbox", { name: "English" }),
         sheet.getByRole("checkbox", { name: "Chinese (Simplified)" }),
         sheet.locator("summary").filter({ hasText: "More languages" }),
+        sheet.getByRole("textbox", { name: "Custom variant (optional)" }),
         sheet.getByRole("button", { name: "Cancel" }),
         sheet.getByRole("button", { name: "Request" }),
       ]) {
@@ -256,7 +257,7 @@ test("a batch that stops part-way keeps its answers and asks only for what is le
   const series = titleNamed("Succession");
   await open(page, "member", `/media/${series.id}`);
   const attempts: unknown[] = [];
-  await page.route(/\/api\/v2\/media\/[^/]+\/commands$/u, async (route) => {
+  await page.route(/\/api\/v1\/media\/[^/]+\/commands$/u, async (route) => {
     const command = DefaultCommandV2Schema.parse(
       route.request().postDataJSON(),
     );
@@ -323,7 +324,7 @@ test("a batch that stops part-way keeps its answers and asks only for what is le
   expect(first?.command).toEqual(refused?.command);
 });
 
-test("the owner's film request names the version, and a retry is the same request", async ({
+test("the owner's film request uses the unified command, and a retry is the same request", async ({
   page,
 }) => {
   const film = titleNamed("Interstellar");
@@ -336,66 +337,52 @@ test("the owner's film request names the version, and a retry is the same reques
     await route.fulfill({ status: 201, json: { mediaId: film.id } });
   });
   const attempts: Request[] = [];
-  await page.route(
-    /\/api\/v4\/media\/[^/]+\/movie-requests$/u,
-    async (route) => {
-      attempts.push(route.request());
-      if (attempts.length === 1) {
-        // The connection drops: whether it was applied is unknown.
-        await route.abort("connectionreset");
-        return;
-      }
-      const body = MovieRequestV4Schema.parse(route.request().postDataJSON());
-      await route.fulfill({
-        json: {
-          schemaVersion: 4,
-          mediaId: film.id,
-          subjectUserId: body.subjectUserId,
-          edition: body.selection.edition,
-          requestId: "00000005-0000-4000-8000-0000000000aa",
-          choiceId: "00000009-0000-4000-8000-0000000000aa",
-          state: "pending",
-          reason: null,
-          applied: {
-            mediaVersion: 4,
-            targetVersion: 1,
-            requestVersion: 1,
-            choiceRevision: 1,
-          },
-          operationId: null,
-        },
-      });
-    },
-  );
+  await page.route(/\/api\/v1\/media\/[^/]+\/commands$/u, async (route) => {
+    attempts.push(route.request());
+    if (attempts.length === 1) {
+      // The connection drops: whether it was applied is unknown.
+      await route.abort("connectionreset");
+      return;
+    }
+    const body = DefaultCommandV2Schema.parse(route.request().postDataJSON());
+    await route.fulfill({
+      json: {
+        schemaVersion: 2,
+        scope: body.scope,
+        result: { status: "queued" },
+        appliedVersions: { mediaVersion: 4, targetVersion: 1 },
+      },
+    });
+  });
   await opener(page).click();
   const sheet = page.getByRole("dialog", { name: "Request The Dark Knight" });
   await sheet
     .getByLabel("Who is it for")
     .selectOption({ label: KIDS.displayName });
-  await sheet.getByLabel("Version").selectOption({ label: "Director’s cut" });
-  await expect(
-    sheet.getByText(/Media looks for exactly this cut/u),
-  ).toBeVisible();
   await sheet.getByRole("radio", { name: /^Keep for good/u }).check();
   const submit = sheet.getByRole("button", { name: "Request" });
   await submit.click();
 
   // An unknown outcome is retried exactly as it was sent: the answers lock.
   await expect(sheet.locator(".notice-error")).toBeVisible();
-  await expect(sheet.getByLabel("Version")).toBeDisabled();
+  await expect(sheet.getByLabel("Who is it for")).toBeDisabled();
   await submit.click();
   await expect(sheet.getByRole("status")).toContainText("Requested.");
-  await expect(sheet).toContainText("Your request is saved");
 
   const bodies = z
-    .array(MovieRequestV4Schema)
+    .array(DefaultCommandV2Schema)
     .length(2)
     .parse(attempts.map((attempt): unknown => attempt.postDataJSON()));
   expect(bodies[0]).toMatchObject({
-    mediaId: film.id,
-    subjectUserId: KIDS.id,
-    selection: { edition: "directors_cut" },
-    options: { subtitleLanguages: [], keepingPolicy: "keep" },
+    scope: { mediaId: film.id, edition: "default" },
+    command: {
+      action: "request",
+      requesterUserId: KIDS.id,
+      subtitleLanguages: [],
+      keepingPolicy: "keep",
+      includeFutureEpisodes: false,
+      includeSpecials: false,
+    },
   });
   expect(bodies[1]).toEqual(bodies[0]);
   const keys = attempts.map((attempt) => attempt.headers()["idempotency-key"]);

@@ -233,7 +233,7 @@ test.describe("a member's Home", () => {
         "/api/v1/calendar",
         "/api/v1/removals",
         // One read for every leaving title's hold, not one each.
-        "/api/v2/targets/default",
+        "/api/v1/targets/default",
       ].toSorted(byName),
     );
 
@@ -252,42 +252,20 @@ test.describe("a member's Home", () => {
 });
 
 test.describe("the owner's Home", () => {
-  test("adds what a restore left to decide, and the household's streams", async ({
+  test("shows the household's streams alongside the owner's checks", async ({
     page,
   }) => {
-    const reads = watchReads(page);
     await openAs(page, "owner", "/");
     await settle(page);
     await expect(sectionHeadings(page)).toHaveText([...SECTIONS]);
-    expect(
-      reads.filter((read) => read.startsWith("/api/v1/recovery")),
-    ).toHaveLength(1);
 
     const needs = list(page, "Needs your answer");
     await expect(needs.getByRole("heading")).toHaveText([
       "Shōgun",
       "Slow Horses",
       "The Bear",
-      "A household review is open",
-      "6 titles are held after a restore",
     ]);
-    const review = item(needs, "A household review is open");
-    await expect(review).toContainText(
-      "Breaking Bad and Better Call Saul stay protected",
-    );
-    await expect(
-      review.getByRole("link", { name: "Open the review" }),
-    ).toHaveAttribute("href", /^\/recovery\/[\da-f-]{36}$/u);
-    await item(needs, "6 titles are held after a restore")
-      .getByRole("link", { name: "Review held titles" })
-      .click();
-    // The owner's `/recovery` is the Recovery page in Manage.
-    await expect.poll(() => address(page)).toBe("/manage/recovery");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Recovery" }),
-    ).toBeVisible();
 
-    await page.goBack();
     const playing = list(page, "Now playing");
     await expect(playing.getByRole("heading")).toHaveText([
       "Severance",
@@ -376,7 +354,7 @@ test.describe("answered on the page", () => {
     await settle(page);
     await allowWrites(page);
     const kept: string[] = [];
-    await page.route(/\/api\/v2\/media\/[^/]+\/commands$/u, async (route) => {
+    await page.route(/\/api\/v1\/media\/[^/]+\/commands$/u, async (route) => {
       const mediaId =
         new URL(route.request().url()).pathname.split("/")[4] ?? "";
       kept.push(mediaId);

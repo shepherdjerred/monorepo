@@ -1,6 +1,6 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { afterEach, expect, test, vi } from "vitest";
-import type { PlexBindingExecution } from "@shepherdjerred/media/plex-binding";
+import type { PlexExecution } from "@shepherdjerred/media/plex-events";
 import { createPlexBoundConsumerActivities } from "./plex-consumers.ts";
 
 afterEach(() => vi.restoreAllMocks());
@@ -24,32 +24,27 @@ function environment(at: number) {
   });
 }
 
-test("finalization and notification retain the original proof anchor while immutable notification ACK remains SDK-authorized", async () => {
+async function assertActiveExecution(execution: PlexExecution) {
+  expect(execution.signal.aborted).toBe(false);
+  await execution.checkpoint();
+}
+
+test("finalization and notification dispatch with active execution capabilities across lazy initialization", async () => {
   const at = Date.now();
-  const clock = vi.spyOn(Date, "now").mockReturnValue(at);
-  const assertOriginal = (execution: PlexBindingExecution) => {
-    expect(execution.observed.wall).toBe(at);
-    expect(execution.expiresAtMs).toBe(at + 60_000);
-    expect(Date.now()).toBe(at + 61_000);
-    execution.assertActive();
-  };
-  const activities = createPlexBoundConsumerActivities(() => {
-    clock.mockReturnValue(at + 61_000);
-    return Promise.resolve({
+  const activities = createPlexBoundConsumerActivities(() =>
+    Promise.resolve({
       plexBinding: {
-        finalizeMediaAcquisition: (_input, execution) => {
-          assertOriginal(execution);
-          return Promise.resolve();
+        finalizeMediaAcquisition: async (_input, execution) => {
+          await assertActiveExecution(execution);
         },
-        deliverMediaNotification: (_input, execution) => {
-          assertOriginal(execution);
-          return Promise.resolve({ status: "accepted" as const, reason: null });
+        deliverMediaNotification: async (_input, execution) => {
+          await assertActiveExecution(execution);
+          return { status: "accepted" as const, reason: null };
         },
       },
-    });
-  });
+    }),
+  );
   await environment(at).run(activities.finalizeMediaAcquisition, input);
-  clock.mockReturnValue(at);
   await expect(
     environment(at).run(activities.deliverMediaNotification, notification),
   ).resolves.toEqual({ status: "accepted", reason: null });

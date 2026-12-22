@@ -6,8 +6,7 @@ import {
   identityFixture,
   markDownloadedAttemptReady,
 } from "#infrastructure/acquisition-identity/test-fixture.ts";
-import { nativeQuarantineFixture } from "#automation/native-quarantine/test-fixture.ts";
-import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
+import type { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { createAcquisitionActivities } from "#automation/acquisition.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
@@ -27,7 +26,6 @@ const MediaOperation = z.object({
   mediaId: z.uuid(),
   generation: z.int(),
 });
-const RestoreOperation = MediaOperation.extend({ continuationId: z.uuid() });
 
 async function command(
   app: PrismaMediaApplication,
@@ -172,12 +170,27 @@ test.each(["request", "select_release"])(
           activityInput,
         ),
       ).toEqual({ status: "available", reason: null });
-      const show = [...plex.metadata.values()].find(
-        (item) => item.type === "show",
+      const episode = [...plex.metadata.values()].find(
+        (item) => item.type === "episode",
       );
-      if (show === undefined)
-        throw new Error("Actual publication omitted its canonical Plex show");
-      expect(plex.calls).toContain(`/library/metadata/${show.ratingKey}`);
+      if (episode === undefined)
+        throw new Error(
+          "Actual publication omitted its canonical Plex episode",
+        );
+      expect(plex.calls).toContain(`/library/metadata/${episode.ratingKey}`);
+      expect(
+        await db.plexBinding.findUniqueOrThrow({
+          where: {
+            mediaId_serverMachineId: {
+              mediaId: f.files.media.id,
+              serverMachineId: "fixture-server",
+            },
+          },
+        }),
+      ).toMatchObject({
+        assetId: asset.id,
+        ratingKey: episode.ratingKey,
+      });
       expect(
         await db.mediaItem.findUniqueOrThrow({
           where: { id: f.files.media.id },
@@ -206,97 +219,6 @@ test.each(["request", "select_release"])(
     }
   },
 );
-
-test("v2 request and Keep route through the native quarantine continuation without rebirthing physical history", async () => {
-  const db = harness.database();
-  const f = await nativeQuarantineFixture(db, harness.cipher);
-  try {
-    const continuation = await f.apply();
-    const decisions = await db.retentionDecision.findMany({
-      where: { mediaId: f.file.media.id },
-      orderBy: { id: "asc" },
-    });
-    const attempt = await db.acquisitionAttempt.findFirstOrThrow({
-      where: { mediaIds: { has: f.file.media.id } },
-    });
-    await db.plexIdentityMapping.upsert({
-      where: { userId: f.file.user.id },
-      create: {
-        userId: f.file.user.id,
-        serverMachineId: "server",
-        serverAccountId: f.file.user.plexAccountId,
-        kind: "account",
-        permittedSectionIds: ["1"],
-        permittedMediaKinds: ["movie"],
-        verifiedAt: new Date(),
-      },
-      update: {
-        serverMachineId: "server",
-        permittedSectionIds: ["1"],
-        permittedMediaKinds: ["movie"],
-        verifiedAt: new Date(),
-      },
-    });
-    const app = new PrismaMediaApplication(db, {
-      keepDays: 30,
-      serverMachineId: "server",
-    });
-    const requested = await command(app, f.file.user, f.file.media.id, {
-      action: "request",
-      subtitleLanguages: [],
-      includeSpecials: false,
-    });
-    const kept = await command(app, f.file.user, f.file.media.id, {
-      action: "keep",
-    });
-    const operation = await db.operation.findUniqueOrThrow({
-      where: { id: z.uuid().parse(kept.result.operationId) },
-      include: { outbox: true },
-    });
-    expect(operation.kind).toBe("restore_native_quarantine");
-    expect(operation.outbox?.payload).toEqual(operation.payload);
-    const input = RestoreOperation.parse(operation.payload);
-    expect(input.continuationId).toBe(continuation.id);
-    const obsolete = await db.operation.findUniqueOrThrow({
-      where: { id: z.uuid().parse(requested.result.operationId) },
-    });
-    expect(obsolete.kind).toBe("restore_native_quarantine");
-    expect(
-      await f.activities.restoreNativeQuarantineFiles(
-        RestoreOperation.parse(obsolete.payload),
-      ),
-    ).toMatchObject({ status: "protected" });
-    expect(await f.activities.restoreNativeQuarantineFiles(input)).toEqual({
-      status: "restored",
-    });
-    const restored = await db.nativeQuarantineContinuation.findUniqueOrThrow({
-      where: { id: continuation.id },
-    });
-    expect(restored.descriptor).toEqual(continuation.descriptor);
-    expect(restored.recoveryEpoch).toBe(continuation.recoveryEpoch);
-    expect(
-      await db.retentionDecision.findMany({
-        where: { mediaId: f.file.media.id },
-        orderBy: { id: "asc" },
-      }),
-    ).toEqual(decisions);
-    const historical = await db.acquisitionAttempt.findUniqueOrThrow({
-      where: { id: attempt.id },
-    });
-    expect(historical.filePlan).toEqual(attempt.filePlan);
-    expect(historical.identityEvidence).toEqual(attempt.identityEvidence);
-    expect(historical.recoveryEpoch).toBe(attempt.recoveryEpoch);
-    expect(await f.activities.restoreNativeQuarantineFiles(input)).toEqual({
-      status: "restored",
-    });
-    const replayed = await db.nativeQuarantineContinuation.findUniqueOrThrow({
-      where: { id: continuation.id },
-    });
-    expect(replayed.restoration).toEqual(restored.restoration);
-  } finally {
-    await rm(f.file.directory, { recursive: true, force: true });
-  }
-}, 30_000);
 
 test("revoked library access exposes only protective v2 context and still permits exact own Keep and Cancel", async () => {
   const db = harness.database();

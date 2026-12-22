@@ -7,7 +7,8 @@ import {
   request,
   type FetchTransport,
 } from "./http.ts";
-import { boundedBytes, sameOriginUrl } from "./providers.ts";
+import { boundedBytes } from "./providers.ts";
+import { sameOriginUrl } from "./provider-urls.ts";
 import { isMachineLabelled } from "./subtitle-validation.ts";
 import { allowedSubtitleUrl } from "./subtitle-providers.ts";
 import {

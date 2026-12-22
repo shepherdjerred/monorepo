@@ -1,0 +1,198 @@
+@layer components {
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface-sunken);
+  }
+  .controlGroup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .checkbox input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--accent-strong);
+  }
+  .selectLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+  }
+  .select {
+    min-height: 32px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    background: var(--field);
+    color: var(--text);
+    font-size: var(--text-sm);
+  }
+  .tableWrapper {
+    overflow: auto;
+    max-inline-size: 100%;
+    max-block-size: min(520px, 60dvh);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    container-type: inline-size;
+  }
+  .table {
+    width: 100%;
+    min-inline-size: 760px;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--text-sm);
+  }
+  .table caption {
+    text-align: left;
+    padding: var(--space-2) var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-xs, 0.75rem);
+    border-bottom: 1px solid var(--border);
+  }
+  .table thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--surface-sunken);
+  }
+  .table th,
+  .table td {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  .table th:has(> button) {
+    padding: 0;
+  }
+  .sortButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    min-height: 36px;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .sortButton:hover {
+    background: var(--surface-selected);
+  }
+  .sortButton:focus-visible {
+    outline: 2px solid var(--accent-strong);
+    outline-offset: -2px;
+  }
+  .sortIndicator {
+    font-size: 0.75em;
+    opacity: 0.75;
+  }
+  .rejectedRow {
+    opacity: 0.78;
+    background: var(--surface-sunken);
+  }
+  .releaseTitle {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .reasons {
+    margin: 4px 0 0;
+    padding-left: 1rem;
+    color: var(--danger);
+    font-size: var(--text-xs, 0.75rem);
+  }
+  .trackerCell,
+  .qualityCell {
+    display: grid;
+    gap: 4px;
+  }
+  .formats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .formatPill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--surface-selected);
+    color: var(--text);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .formatNegative {
+    background: color-mix(in srgb, var(--danger) 15%, transparent);
+    color: var(--danger);
+  }
+  .scoreValue {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .numeric {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .srStatus {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .actionCell {
+    display: grid;
+    gap: 4px;
+    justify-items: start;
+  }
+  @container (width < 600px) {
+    .table {
+      min-inline-size: 0;
+    }
+    .table,
+    .table thead,
+    .table tbody,
+    .table tr,
+    .table th,
+    .table td {
+      display: block;
+    }
+    .table thead {
+      display: none;
+    }
+    .table tr {
+      margin-block-end: var(--space-3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+    }
+    .table td::before {
+      content: attr(data-label) ": ";
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError, requireOwner } from "#application/errors.ts";
-import { MovieLifecycleCommands } from "#infrastructure/movie-editions/lifecycle/commands.ts";
+import { MediaRequestCommands } from "#infrastructure/request-commands.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { lockCommandActor } from "#infrastructure/editions/command-actor.ts";
@@ -13,7 +13,7 @@ import { QUALITY_PROFILE_ASSIGNED } from "./library-authority.ts";
 
 const ProfileGuide = z.object({ managedGuide: ManagedGuideSchema.optional() });
 
-export class QualityProfileCommands extends MovieLifecycleCommands {
+export class QualityProfileCommands extends MediaRequestCommands {
   setProfileDefault(
     actor: MediaActor,
     key: string,

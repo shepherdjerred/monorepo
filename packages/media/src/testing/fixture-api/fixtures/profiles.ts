@@ -39,16 +39,23 @@ export const PROFILE_IDS = {
 } as const;
 
 function managedGuide(kind: QualityGuideKind): ManagedGuide {
+  const scoreOverrides =
+    kind === "movie"
+      ? {
+          "493b6d1dbec3c3364c59d7607f7e3405": 600,
+          "1af239278386be2919e1bcee0bde047e": 250,
+        }
+      : {
+          "505d871304820ba7106b693be6fe4a9e": 600,
+          "4232a509ce60c4e208d13825b7c06264": 250,
+        };
   return {
     schemaVersion: 1,
     preset: "living-room-v1",
     kind,
     revision: sha1(`guide-${kind}`),
     contentHash: sha256(`guide-content-${kind}`),
-    scoreOverrides: {
-      [sha256("format-x265-hd").slice(0, 32)]: -10_000,
-      [sha256("format-atmos").slice(0, 32)]: 250,
-    },
+    scoreOverrides,
   };
 }
 

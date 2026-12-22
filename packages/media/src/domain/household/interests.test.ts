@@ -371,4 +371,38 @@ describe("mixed requested coverage protects automatic aging", () => {
       reason: "lost_interest",
     });
   });
+
+  it("honors custom owner-configured unwatched and watched stale thresholds", () => {
+    const thresholds = { neverStartedMs: 14 * day, lostInterestMs: 45 * day };
+    expect(
+      evaluateRequestInterest({
+        ...base,
+        now: 14 * day,
+        usableUnwatchedSince: 0,
+        renewedAt: 0,
+        lastProgressAt: null,
+        policyThresholds: thresholds,
+      }),
+    ).toEqual({ state: "notice_pending", usableSince: 0 });
+    expect(
+      evaluateRequestInterest({
+        ...base,
+        now: 44 * day,
+        usableUnwatchedSince: 0,
+        renewedAt: 0,
+        lastProgressAt: 1 * day,
+        policyThresholds: thresholds,
+      }),
+    ).toEqual({ state: "following", usableSince: 0 });
+    expect(
+      evaluateRequestInterest({
+        ...base,
+        now: 46 * day,
+        usableUnwatchedSince: 0,
+        renewedAt: 0,
+        lastProgressAt: 1 * day,
+        policyThresholds: thresholds,
+      }),
+    ).toEqual({ state: "notice_pending", usableSince: 0 });
+  });
 });

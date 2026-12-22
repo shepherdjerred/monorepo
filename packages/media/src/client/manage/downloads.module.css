@@ -1,0 +1,107 @@
+@layer components {
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+  .meta {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+  }
+  .tableWrapper {
+    overflow: auto;
+    max-inline-size: 100%;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    container-type: inline-size;
+  }
+  .table {
+    width: 100%;
+    min-inline-size: 720px;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--text-sm);
+  }
+  .table caption {
+    text-align: left;
+    padding: var(--space-2) var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-xs, 0.75rem);
+    border-bottom: 1px solid var(--border);
+  }
+  .table thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--surface-sunken);
+  }
+  .table th,
+  .table td {
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  .titleLink {
+    font-weight: 600;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .titleLink:hover {
+    text-decoration: underline;
+  }
+  .releaseTitle {
+    margin-top: 2px;
+    color: var(--text-muted);
+    font-size: var(--text-xs, 0.75rem);
+    overflow-wrap: anywhere;
+  }
+  .progressWrap {
+    display: grid;
+    gap: 4px;
+    min-width: 110px;
+  }
+  .progressWrap progress {
+    width: 100%;
+    height: 8px;
+  }
+  .numeric {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .errorText {
+    margin: 4px 0 0;
+    color: var(--danger);
+    font-size: var(--text-xs, 0.75rem);
+  }
+  @container (width < 600px) {
+    .table {
+      min-inline-size: 0;
+    }
+    .table,
+    .table thead,
+    .table tbody,
+    .table tr,
+    .table th,
+    .table td {
+      display: block;
+    }
+    .table thead {
+      display: none;
+    }
+    .table tr {
+      margin-block-end: var(--space-3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+    }
+    .table td::before {
+      content: attr(data-label) ": ";
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+  }
+}

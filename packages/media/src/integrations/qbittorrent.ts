@@ -267,7 +267,6 @@ export class QbittorrentClient {
       savePath: string;
     },
     signal?: AbortSignal,
-    beforeMutation?: () => void,
   ): Promise<"accepted" | "already-present"> {
     const tag = submissionTags(input);
     HashSchema.parse(input.hash);
@@ -282,7 +281,6 @@ export class QbittorrentClient {
       return "already-present";
     }
     signal?.throwIfAborted();
-    beforeMutation?.();
     const response = await this.call(
       "torrents/add",
       "POST",
@@ -331,7 +329,6 @@ export class QbittorrentClient {
       savePath: string;
     },
     signal?: AbortSignal,
-    beforeMutation?: () => void,
   ): Promise<"accepted" | "already-present"> {
     const tag = submissionTags(input);
     HashSchema.parse(input.hash);
@@ -365,7 +362,6 @@ export class QbittorrentClient {
     form.set("shareLimitAction", "Stop");
     const url = endpoint(this.config.baseUrl, "api/v2/torrents/add");
     signal?.throwIfAborted();
-    beforeMutation?.();
     const response = await request(this.transport, "qbittorrent", url, {
       method: "POST",
       headers: { Cookie: this.cookie, Origin: url.origin },
@@ -392,7 +388,6 @@ export class QbittorrentClient {
       deleteFiles: boolean;
     },
     signal?: AbortSignal,
-    beforeMutation?: () => void,
   ): Promise<void> {
     HashSchema.parse(input.hash);
     OperationSchema.parse(input.operationId);
@@ -402,7 +397,7 @@ export class QbittorrentClient {
     if (!hasApplicationSeedingPolicy(existing)) {
       throw new IntegrationError("qbittorrent", "conflict");
     }
-    beforeMutation?.();
+    signal?.throwIfAborted();
     await this.call(
       "torrents/delete",
       "POST",

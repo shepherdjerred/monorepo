@@ -14,6 +14,7 @@ import {
 } from "#client/ui/panel.tsx";
 import { LAST_ERRORS, PROVIDER_NAMES, ProviderForm } from "./provider-form.tsx";
 import { CREDENTIAL_FIELDS } from "./provider-input.ts";
+import { ProviderConnectionTest } from "./provider-test.tsx";
 
 type Notes = ReturnType<typeof useSavedNotes>;
 
@@ -42,6 +43,7 @@ function ProviderRow({
         </>
       }
     >
+      <ProviderConnectionTest provider={provider} />
       <ProviderForm
         // A saved provider comes back with a new timestamp; start its form again.
         key={provider.updatedAt ?? "new"}

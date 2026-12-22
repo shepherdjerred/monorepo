@@ -2,7 +2,6 @@ import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import { MediaError } from "#application/errors.ts";
 import type { PublicationExecution } from "#automation/publication-proof/invocation.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { prepareSeriesPackMembersPublicationV1 } from "./prepare.ts";
 import { sealSeriesPackPublicationIntentV1 } from "./intent.ts";
 import { publishSeriesPackMembersV1 } from "./physical.ts";
@@ -30,24 +29,14 @@ export function createSeriesPackBoundedPublicationFileFacetV1(
   context: FileContext,
 ) {
   function bind<Input, Result>(
-    work: (
-      context: FileContext,
-      input: Input,
-      budget: PublicationAuthorityReadBudget,
-    ) => Promise<Result>,
+    work: (context: FileContext, input: Input) => Promise<Result>,
   ) {
-    return async (
-      input: Input,
-      execution: PublicationExecution,
-      budget: PublicationAuthorityReadBudget,
-    ) => {
-      execution.assertActive();
+    return async (input: Input, execution: PublicationExecution) => {
       execution.signal.throwIfAborted();
       try {
         return await work(
           { ...context, publicationExecution: () => execution },
           input,
-          budget,
         );
       } catch (error) {
         return publicationFailure(error);
@@ -58,12 +47,10 @@ export function createSeriesPackBoundedPublicationFileFacetV1(
     rollbackPublishedSeriesPackV1: async (
       input: MediaAttemptOperation,
       execution: PublicationExecution,
-      budget: PublicationAuthorityReadBudget,
     ) => {
       const result = await bind(rollbackPublishedSeriesPackV1)(
         input,
         execution,
-        budget,
       );
       if (result.status === "rolled_back") return result;
       return {

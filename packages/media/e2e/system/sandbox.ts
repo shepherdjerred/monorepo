@@ -13,16 +13,15 @@ import { createRetentionActivities } from "#automation/retention.ts";
 import { createSubtitleActivities } from "#automation/subtitles.ts";
 import { createNotificationActivities } from "#automation/notifications.ts";
 import { createMediaPathMapping } from "#filesystem/media-paths.ts";
-import { requireStorageAuthority } from "#infrastructure/handoff/storage.ts";
+import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
+import { FileGuardError } from "#automation/files/types.ts";
 import { KnabenProvider } from "#integrations/providers.ts";
 import { PlexClient } from "#integrations/plex.ts";
 import { createSystemHttpServer } from "#testing/system/http.ts";
 import { systemExternalServices } from "#testing/system/external.ts";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
-import { grantTestLease } from "#testing/authority.ts";
 import { configureTestExclusion } from "#testing/exclusion.ts";
-import { requireLibraryPlexExclusionDatabaseProof } from "#automation/plex-exclusion/proof.ts";
-import type { NativeCompensationExecutionContext } from "#shared/native-recovery/compensation-runtime.ts";
+import type { MediaExecutionContext } from "#automation/network.ts";
 import { startLocalQbittorrent } from "./qbittorrent.ts";
 import {
   connectLocalPeer,
@@ -56,7 +55,7 @@ export async function createMediaSystemSandbox(
     | "watchExecution"
     | "plexBindingExecution"
   > & {
-    compensationExecution: () => NativeCompensationExecutionContext;
+    compensationExecution: () => MediaExecutionContext;
     checkpoint: (phase: string) => Promise<void>;
     ui?: boolean;
   },
@@ -128,7 +127,7 @@ export async function createMediaSystemSandbox(
     }
     await db.mediaRuntimeState.update({
       where: { id: "singleton" },
-      data: { mode: "active", ownershipConfirmed: true },
+      data: { mode: "active" },
     });
     await db.mediaProvider.create({
       data: { id: "knaben", enabled: true, seedingPolicy: { kind: "public" } },
@@ -165,11 +164,6 @@ export async function createMediaSystemSandbox(
       startWorkflow: ports.startWorkflow,
       describeWorkflow: ports.describeWorkflow,
       permittedSections: () => Promise.resolve({ movie: "1", series: "2" }),
-      refreshExclusionProofs: async () => {
-        await requireLibraryPlexExclusionDatabaseProof(db, "movies");
-        await requireLibraryPlexExclusionDatabaseProof(db, "tv");
-      },
-      refreshWriterLease: () => grantTestLease(db),
       gates: {
         acquisition: () => Promise.resolve(true),
         sourceCleanup: () => Promise.resolve(true),
@@ -230,36 +224,16 @@ export async function createMediaSystemSandbox(
       publicationExecution: () =>
         capturePublicationExecution(ports.compensationExecution, "publication"),
       enabled: context.gates,
-      verifyStorageAuthority: (target) =>
-        requireStorageAuthority(
-          db,
-          target.library === roots.movies.library
-            ? canonical.movies.library
-            : canonical.tv.library,
-          "system-files-worker",
-        ),
+      verifyStorageAuthority: async () => {
+        const authority = await runtimeAuthority(db);
+        if (!authority.active) throw new FileGuardError("runtime_paused");
+      },
     };
     const refreshAuthority = async () => {
-      await grantTestLease(db);
-      for (const kind of ["movies", "tv"] as const) {
-        const observedAt = new Date();
-        const data = {
-          recoveryEpoch: 0,
-          pvcUid: `synthetic-${kind}`,
-          volumeName: `synthetic-${kind}`,
-          volumePath: canonical[kind].library,
-          workerPodUid: "system-files-worker",
-          evidence: { fixture: true, source: "isolated-system-acceptance" },
-          observedAt,
-          expiresAt: new Date(observedAt.getTime() + 120_000),
-          revokedAt: null,
-        };
-        await db.mediaStorageAuthority.upsert({
-          where: { rootPath: canonical[kind].library },
-          create: { rootPath: canonical[kind].library, ...data },
-          update: data,
-        });
-      }
+      await db.mediaRuntimeState.update({
+        where: { id: "singleton" },
+        data: { mode: "active" },
+      });
     };
     await refreshAuthority();
     const network = createMediaNetworkActivities(context, {

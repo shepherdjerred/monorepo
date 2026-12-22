@@ -13,7 +13,7 @@ import {
   type PreviewNumberingGroup,
   type CommitNumberingGroup,
 } from "#shared/acquisition/numbering.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import { numberingCatalog } from "./numbering-snapshot.ts";
 import {
   loadNumberingGroup,

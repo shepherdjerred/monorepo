@@ -39,7 +39,6 @@ async function inheritedWatchRequest(h: ReturnType<typeof watchHarness>) {
     active: true,
     direct: false,
     excluded: false,
-    movieEditionChoiceId: null,
   });
   await db.requestCoverage.create({
     data: {
@@ -89,16 +88,6 @@ describe("watch authority across external reads", () => {
     const db = h.database();
     const user = await db.mediaUser.create({
       data: { plexAccountId: crypto.randomUUID(), displayName: "Named only" },
-    });
-    await db.mediaEditionDefinition.create({
-      data: {
-        rootMediaId: f.media.id,
-        key: "extended",
-        policy: "named",
-        pathLabel: "Extended",
-        plexLabel: "Extended",
-        displayLabel: "Extended",
-      },
     });
     await db.mediaIntent.create({
       data: {

@@ -3,7 +3,6 @@ import { assertDefaultAcquisitionEdition } from "#infrastructure/editions/acquis
 import type { MediaActor } from "#application/auth.ts";
 import type { MediaAction } from "#shared/contract.ts";
 import type { MediaCommandSettings } from "#infrastructure/command-base.ts";
-import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import {
   lockCanonicalMedia,
   lockExistingDefaultTargets,
@@ -11,7 +10,7 @@ import {
 } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
-import { commandAutomationEpoch } from "#infrastructure/handoff/authority.ts";
+import { commandAutomationEpoch } from "#infrastructure/runtime/authority.ts";
 import { authorizeRenewal } from "#infrastructure/action-guards.ts";
 import { confirmIdentity } from "./decision.ts";
 import { assertAutomaticIdentity } from "./automatic.ts";
@@ -20,10 +19,6 @@ import { MediaError } from "#application/errors.ts";
 import type { ExpectedTarget } from "#shared/editions/commands.ts";
 import { assertDefaultCommandCas } from "#infrastructure/editions/command-cas.ts";
 import { lockCommandActor } from "#infrastructure/editions/command-actor.ts";
-import {
-  compensationGroupMedia,
-  assertCompensationGroupUnchanged,
-} from "#infrastructure/native-compensation/routing.ts";
 
 export async function prepareActionAuthority(
   tx: Prisma.TransactionClient,
@@ -33,7 +28,6 @@ export async function prepareActionAuthority(
     input: MediaAction;
     settings: MediaCommandSettings;
     expected?: ExpectedTarget | undefined;
-    movieChoiceAccess?: MovieChoiceAccess | undefined;
   },
 ) {
   const { mediaId, input, settings } = options;
@@ -45,10 +39,8 @@ export async function prepareActionAuthority(
   });
   const renewal = input.action === "select_release" || input.action === "retry";
   const affected = [...new Set([...selectedIds, mediaId])];
-  const compensationGroup = await compensationGroupMedia(tx, affected);
-  await lockCanonicalMedia(tx, compensationGroup);
-  await lockExistingDefaultTargets(tx, compensationGroup);
-  await assertCompensationGroupUnchanged(tx, affected, compensationGroup);
+  await lockCanonicalMedia(tx, affected);
+  await lockExistingDefaultTargets(tx, affected);
   if (options.expected !== undefined)
     await assertDefaultCommandCas(tx, defaultScope(mediaId), options.expected);
   const targets = await lockDefaultScopes(tx, [defaultScope(mediaId)], {
@@ -63,7 +55,7 @@ export async function prepareActionAuthority(
   const primary = targets.find(({ target }) => target.mediaId === mediaId);
   if (primary === undefined)
     throw new Error("Action primary target is missing");
-  await lockEffectiveRequests(tx, compensationGroup);
+  await lockEffectiveRequests(tx, affected);
   const authority = renewal
     ? { automationEpoch: await commandAutomationEpoch(tx) }
     : {};
@@ -82,7 +74,6 @@ export async function prepareActionAuthority(
           releaseId: input.releaseId,
           confirmation: input.identityConfirmation,
           ...settings,
-          movieChoiceAccess: options.movieChoiceAccess,
         })
       : null;
   if (input.action === "select_release")

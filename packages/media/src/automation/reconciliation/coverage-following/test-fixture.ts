@@ -14,7 +14,7 @@ import { reserveCandidate } from "#automation/acquisition-reservation.ts";
 import { assertAttemptIdentity } from "#infrastructure/acquisition-identity/authority.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 
 export async function followingCoverageFixture(
   harness: ReturnType<typeof automationTestHarness>,

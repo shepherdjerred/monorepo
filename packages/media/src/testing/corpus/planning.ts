@@ -15,7 +15,7 @@ import {
   prepareResolvedEvidence,
   collectResolvedEvidence,
   regexRequests,
-} from "#migration/runtime-evidence.ts";
+} from "#automation/resolved-evidence/runtime-evidence.ts";
 import { measureQuality } from "#automation/files/resolved-measurement.ts";
 import { evaluateDefaultCut } from "#domain/editions/selection.ts";
 import type { ReleaseAttributes } from "#shared/contract.ts";

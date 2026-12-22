@@ -4,12 +4,11 @@ import type {
   Prisma,
   ReleaseCandidate,
 } from "#generated/prisma/client.ts";
-import { canonicalJson } from "#migration/profile-import.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 import {
   identityHash,
   candidateDigest,
 } from "#infrastructure/acquisition-identity/snapshot.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   SeriesPackInterpretationEnvelopeV1Schema,
   type SeriesPackInterpretationV1,
@@ -60,13 +59,11 @@ export function readSeriesPackInterpretationV1(row: Operation) {
 export async function loadSeriesPackInterpretationV1(
   tx: Prisma.TransactionClient,
   captured: CapturedSeriesPackV1,
-  budget: PublicationAuthorityReadBudget,
   suppliedSource?: ReleaseCandidate,
 ) {
   const row = await tx.operation.findUniqueOrThrow({
     where: { id: captured.operationId },
   });
-  budget.consume(1);
   const parent = readSeriesPackInterpretationV1(row);
   if (identityHash(parent.captured) !== identityHash(captured))
     throw new Error(
@@ -77,7 +74,6 @@ export async function loadSeriesPackInterpretationV1(
     (await tx.releaseCandidate.findUniqueOrThrow({
       where: { id: parent.value.releaseId },
     }));
-  if (suppliedSource === undefined) budget.consume(1);
   if (
     source.id !== parent.value.releaseId ||
     candidateDigest(source) !== parent.value.sourceHash

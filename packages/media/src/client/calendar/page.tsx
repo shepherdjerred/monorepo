@@ -2,27 +2,17 @@ import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { CalendarXIcon, SearchXIcon } from "lucide-react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { Notice, PageTitle } from "#client/components.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { Segmented } from "#client/ui/segmented.tsx";
-import { EmptyState, ErrorState } from "#client/ui/states.tsx";
+import { ErrorState } from "#client/ui/states.tsx";
 import { useMediaQuery } from "#client/ui/use-media-query.ts";
-import { Agenda } from "./agenda.tsx";
 import styles from "./calendar.module.css";
-import {
-  firstDay,
-  localToday,
-  monthLabel,
-  monthOf,
-  weekLabel,
-  type CivilDate,
-} from "./dates.ts";
+import { firstDay, localToday, monthOf, type CivilDate } from "./dates.ts";
+import { CalendarBody } from "./empty-views.tsx";
 import { releaseDays, type ReleaseDays } from "./events.ts";
-import { MonthGrid } from "./month-grid.tsx";
 import { calendarRead } from "./reads.ts";
-import { ReleaseList } from "./release.tsx";
 import { CalendarSkeleton } from "./skeleton.tsx";
 import { CalendarToolbar } from "./toolbar.tsx";
 import {
@@ -30,7 +20,6 @@ import {
   calendarSearch,
   calendarViewOnDay,
   dayAnchor,
-  isFiltered,
   LAYOUTS,
   readCalendarView,
   visibleRange,
@@ -39,92 +28,51 @@ import {
 } from "./view.ts";
 
 const cx = classNames(styles);
-
-/** Wide enough for a month of squares with words in them. */
 const ROOM_FOR_A_MONTH = "(min-width: 761px)";
-
 const LAYOUT_NAMES = {
   agenda: "Agenda",
   week: "Week",
   month: "Month",
+  tba: "TBA",
 } as const satisfies Record<CalendarLayout, string>;
 
-/** A period with no releases: what is missing and what to do about it. */
-function NothingScheduled({
-  view,
-  clearedSearch,
-}: {
+function noReleases(releases: ReleaseDays, layout: CalendarLayout): boolean {
+  return layout === "tba"
+    ? releases.undated.length === 0
+    : releases.days.size === 0;
+}
+
+function nextLayoutSearch(input: {
   view: CalendarView;
-  /** The address of this period with no filters. */
-  clearedSearch: string;
-}) {
-  const name =
-    view.week === undefined
-      ? monthLabel(view.month)
-      : `the week of ${weekLabel(view.week)}`;
-  if (isFiltered(view)) {
-    return (
-      <EmptyState
-        icon={SearchXIcon}
-        title="No releases match"
-        action={
-          <Link
-            className="button"
-            to={{ search: clearedSearch }}
-            replace
-            preventScrollReset
-          >
-            Clear filters
-          </Link>
-        }
-      >
-        Nothing in {name} fits these filters.
-      </EmptyState>
-    );
+  layout: CalendarLayout;
+  nextLayout: CalendarLayout;
+  today: CivilDate;
+  marked: CivilDate | null;
+  range: { from: CivilDate; to: CivilDate } | null;
+}): string {
+  const { view, layout, nextLayout, today, marked, range } = input;
+  const next = { ...view, layout: nextLayout };
+  if (nextLayout === layout || (layout !== "week" && nextLayout !== "week")) {
+    return calendarSearch(next, today);
   }
-  return (
-    <EmptyState
-      icon={CalendarXIcon}
-      title={`Nothing on the calendar for ${name}`}
-      action={
-        <Link className="button primary" to="/discover">
-          Find something to watch
-        </Link>
-      }
-    >
-      Episodes of series you follow and the release dates of films you asked for
-      appear here.
-    </EmptyState>
-  );
-}
-
-/** Releases that have no date yet, apart from every day. */
-function Undated({ releases }: { releases: ReleaseDays }) {
-  const heading = useId();
-  if (releases.undated.length === 0) return null;
-  return (
-    <section className={cx("undated")} aria-labelledby={heading}>
-      <h2 id={heading}>Date not announced</h2>
-      <p className={cx("undatedNote")}>
-        These have no release date yet. Each moves onto the calendar when its
-        date is announced.
-      </p>
-      <ReleaseList
-        events={releases.undated}
-        label="Releases with no date yet"
-      />
-    </section>
-  );
-}
-
-function noReleases(releases: ReleaseDays): boolean {
-  return releases.days.size === 0 && releases.undated.length === 0;
+  const inRange = (date: CivilDate) =>
+    range !== null && date >= range.from && date <= range.to;
+  const currentDay =
+    view.week === undefined
+      ? view.month === monthOf(today)
+        ? today
+        : firstDay(view.month)
+      : inRange(today)
+        ? today
+        : view.week;
+  const day = marked !== null && inRange(marked) ? marked : currentDay;
+  return calendarSearch(calendarViewOnDay(next, day), today);
 }
 
 /**
- * The household's calendar: the episodes of series it follows as they air,
- * and the cinema, digital and disc dates of its films. The address selects
- * a week, a month grid or an agenda. The default layout follows the screen.
+ * The household's calendar: upcoming episodes of monitored series and
+ * theatrical, digital, and disc releases of followed films. Supports Agenda,
+ * Week, Month, and a dedicated TBA tab.
  */
 export function CalendarPage() {
   const [params] = useSearchParams();
@@ -138,98 +86,56 @@ export function CalendarPage() {
   const layout = view.layout ?? (wide ? "month" : "agenda");
   const marked = anchoredDay(hash);
   const grid = layout === "month" || (layout === "week" && wide);
-  const range = visibleRange(view.month, layout, view.week);
+  const range =
+    layout === "tba" ? null : visibleRange(view.month, layout, view.week);
   const search = (next: CalendarView) => calendarSearch(next, today);
-  const inRange = (date: CivilDate) => date >= range.from && date <= range.to;
+  const inRange = (date: CivilDate) =>
+    range !== null && date >= range.from && date <= range.to;
 
-  function layoutSearch(nextLayout: CalendarLayout) {
-    const next = { ...view, layout: nextLayout };
-    if (nextLayout === layout || (layout !== "week" && nextLayout !== "week")) {
-      return search(next);
-    }
-    const currentDay =
-      view.week === undefined
-        ? view.month === monthOf(today)
-          ? today
-          : firstDay(view.month)
-        : inRange(today)
-          ? today
-          : view.week;
-    const day = marked !== null && inRange(marked) ? marked : currentDay;
-    return search(calendarViewOnDay(next, day));
-  }
-
-  const calendar = useQuery(calendarRead(view, range));
+  const apiView =
+    layout === "tba" ? "tba" : layout === "month" ? "month" : "upcoming";
+  const calendar = useQuery(
+    calendarRead(
+      {
+        kind: view.kind,
+        status: view.status,
+        includeOwned: view.includeOwned,
+        view: apiView,
+      },
+      range,
+    ),
+  );
   const placeholder = calendar.isPlaceholderData;
   const retry = () => {
     void calendar.refetch({ cancelRefetch: false });
   };
-  // While another period loads, the previous answer is still held; only the
-  // part of it that belongs to the days now on screen is shown.
+
+  const outcome = Loaded.fromQueryOutcome(calendar);
+  const tbaCount = outcome.status === "done" ? outcome.data.tbaCount : 0;
+
   const periodReleases = Loaded.flatMap(
     Loaded.fromQueryOutcome(calendar),
-    (events) => {
-      const days = releaseDays(
-        events.filter((event) => event.date === null || inRange(event.date)),
-      );
-      return placeholder && layout !== "week" && noReleases(days)
+    ({ events }) => {
+      const filtered =
+        layout === "tba"
+          ? events.filter((event) => event.date === null)
+          : events.filter(
+              (event) => event.date !== null && inRange(event.date),
+            );
+      const days = releaseDays(filtered);
+      return placeholder &&
+        !grid &&
+        layout !== "week" &&
+        noReleases(days, layout)
         ? Loaded.loading()
         : Loaded.done(days);
     },
   );
+
   function show(next: CalendarView, day: CivilDate | null = null) {
     void navigate(
       { search: search(next), hash: day === null ? "" : dayAnchor(day) },
       { replace: true, preventScrollReset: true },
-    );
-  }
-
-  function content(releases: ReleaseDays) {
-    const nothing = noReleases(releases);
-    const empty =
-      nothing && !placeholder ? (
-        <NothingScheduled
-          view={view}
-          clearedSearch={search({ ...view, kind: "all", status: "all" })}
-        />
-      ) : null;
-    if (nothing && layout !== "week") return empty;
-    return (
-      <>
-        {grid ? (
-          <MonthGrid
-            month={view.month}
-            week={view.week}
-            today={today}
-            marked={marked}
-            releases={releases}
-            busy={placeholder}
-            labelledBy={periodHeading}
-            agendaAddress={(date) => ({
-              search: search({
-                ...view,
-                month: monthOf(date),
-                layout: "agenda",
-              }),
-              hash: dayAnchor(date),
-            })}
-            onLeave={(date) => {
-              show(calendarViewOnDay(view, date));
-            }}
-          />
-        ) : (
-          <Agenda
-            month={view.month}
-            week={view.week}
-            today={today}
-            marked={marked}
-            releases={releases}
-            busy={placeholder}
-          />
-        )}
-        {empty}
-        <Undated releases={releases} />
-      </>
     );
   }
 
@@ -238,9 +144,8 @@ export function CalendarPage() {
       <div className={cx("header")}>
         <PageTitle title="Calendar">
           <p>
-            New episodes of the series your household follows, and when its
-            films reach cinemas, streaming and disc in the United States. Dates
-            can change.
+            Upcoming episodes of monitored series and US theatrical, digital,
+            and disc releases for films you follow. Dates can change.
           </p>
         </PageTitle>
         <Segmented
@@ -248,13 +153,35 @@ export function CalendarPage() {
           marks="true"
           segments={LAYOUTS.map((value) => ({
             label: LAYOUT_NAMES[value],
-            to: { search: layoutSearch(value), hash },
+            to: {
+              search: nextLayoutSearch({
+                view,
+                layout,
+                nextLayout: value,
+                today,
+                marked,
+                range,
+              }),
+              hash: value === "tba" ? "" : hash,
+            },
             current: layout === value,
+            ...(value === "tba" && tbaCount > 0
+              ? {
+                  count: {
+                    value: tbaCount,
+                    label:
+                      tbaCount === 1
+                        ? "1 unannounced release"
+                        : `${String(tbaCount)} unannounced releases`,
+                  },
+                }
+              : {}),
           }))}
         />
       </div>
       <CalendarToolbar
         view={view}
+        layout={layout}
         today={today}
         marked={marked}
         headingId={periodHeading}
@@ -296,7 +223,18 @@ export function CalendarPage() {
                 </button>
               </Notice>
             )}
-            {content(releases)}
+            <CalendarBody
+              releases={releases}
+              view={view}
+              layout={layout}
+              grid={grid}
+              today={today}
+              marked={marked}
+              placeholder={placeholder}
+              headingId={periodHeading}
+              search={search}
+              onShow={show}
+            />
           </>
         )}
       </LoadingBlock>

@@ -80,7 +80,7 @@ export async function verifyDefaultReplayHttp(
     });
     const key = crypto.randomUUID();
     const post = (idempotencyKey = key, body: unknown = input) =>
-      app.request(`/api/v2/media/${f.media.id}/commands`, {
+      app.request(`/api/v1/media/${f.media.id}/commands`, {
         method: "POST",
         headers: { ...headers, "Idempotency-Key": idempotencyKey },
         body: JSON.stringify(body),

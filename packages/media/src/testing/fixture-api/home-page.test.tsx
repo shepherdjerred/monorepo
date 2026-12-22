@@ -17,8 +17,8 @@ import {
 import { RequestInterestListSchema } from "#shared/household/interests.ts";
 import { LibraryPageSchema } from "#shared/household/library.ts";
 import { NowPlayingSchema } from "#shared/household/playback.ts";
-import { RecoveryListSchema } from "#shared/recovery.ts";
 import { ApiError } from "#client/api.ts";
+import type { CalendarReadData } from "#client/calendar/reads.ts";
 import { localToday } from "#client/calendar/dates.ts";
 import { titleNamed } from "./fixtures/titles.ts";
 import { personaUser, type Persona } from "./personas.ts";
@@ -54,7 +54,6 @@ function keys(persona: Persona) {
   return {
     requests: ["requests"],
     interests: ["request-interests", personaUser(persona).id],
-    recovery: ["recovery"],
     playing: ["playback", "now"],
     added: [
       "library",
@@ -91,8 +90,11 @@ function wholeList<Item>(items: readonly Item[]) {
 
 function calendarRange(
   events: readonly CalendarEvent[],
-): QueryOutcome<readonly CalendarEvent[]> {
-  return { kind: "data", value: events };
+): QueryOutcome<CalendarReadData> {
+  return {
+    kind: "data",
+    value: { events, tbaCount: 0, totalCount: events.length },
+  };
 }
 
 function interests(persona: Persona, scenario: FixtureScenario) {
@@ -122,10 +124,6 @@ function answered(persona: Persona, scenario: FixtureScenario = "default") {
     served("/v1/requests", RequestListSchema, persona, scenario),
   );
   client.setQueryData(key.interests, wholeList(interests(persona, scenario)));
-  client.setQueryData(
-    key.recovery,
-    served("/v1/recovery", RecoveryListSchema, persona, scenario),
-  );
   client.setQueryData(
     key.playing,
     served("/v1/playback/now-playing", NowPlayingSchema, persona, scenario),
@@ -213,26 +211,6 @@ test("needs your answer: the reader's open checks, each with one main answer", (
   ]) {
     expect(count(needs, `>${answer}</button>`), answer).toBe(3);
   }
-  expect(count(needs, 'class="button primary"')).toBe(3);
-  // Nothing a restore left is the member's to decide, even with the read
-  // in the cache.
-  expect(needs).not.toContain("review");
-  expect(needs).not.toContain("/recovery");
-});
-
-test("needs your answer: the owner also has what a restore left to decide", () => {
-  const needs = section(home(answered("owner"), "owner"), "Needs your answer");
-  expect(count(needs, "Still watching?")).toBe(3);
-  expect(needs).toContain("A household review is open");
-  expect(needs).toContain("Breaking Bad and Better Call Saul stay protected");
-  expect(needs).toContain(
-    'href="/recovery/00000010-0000-4000-8000-000000000001"',
-  );
-  expect(needs).toContain("6 titles are held after a restore");
-  expect(needs).toContain('href="/recovery"');
-  // Released reviews are not waiting on anyone.
-  expect(needs).not.toContain("The Godfather");
-  // The links are not a second main action.
   expect(count(needs, 'class="button primary"')).toBe(3);
 });
 
@@ -322,7 +300,7 @@ test("leaving soon: the three that leave first, each with its keep", () => {
     client.setQueryData(
       ["target", removal.mediaId],
       served(
-        `/v2/media/${removal.mediaId}/targets/default`,
+        `/v1/media/${removal.mediaId}/targets/default`,
         DefaultTargetViewSchema,
         "member",
         "default",
@@ -351,11 +329,6 @@ const EMPTY: Record<
 > = {
   "Needs your answer": (client, persona) => {
     client.setQueryData(keys(persona).interests, wholeList([]));
-    client.setQueryData(keys(persona).recovery, {
-      authority: null,
-      holds: [],
-      reviews: [],
-    });
   },
   "Now playing": (client, persona) => {
     client.setQueryData(keys(persona).playing, {
@@ -418,22 +391,16 @@ test("until its read answers, a section that usually has content holds its place
   expect(html).not.toContain("See all");
 });
 
-test.each([
-  ["what a restore left for the owner", "recovery"],
-  ["what is playing", "playing"],
-] as const)(
-  "the welcome waits for %s, which holds no place while it loads",
-  (_what, pending) => {
-    // Every other read has answered, with nothing.
-    const client = answered("owner", "new-household");
-    client.removeQueries({ queryKey: keys("owner")[pending] });
-    const html = home(client, "owner");
-    expect(html).not.toContain("Welcome,");
-    // Nothing is on the page for it either: no heading, no placeholder.
-    expect(headings(html)).toEqual([]);
-    expect(html).not.toContain('role="status"');
-  },
-);
+test("the welcome waits for what is playing, which holds no place while it loads", () => {
+  // Every other read has answered, with nothing.
+  const client = answered("owner", "new-household");
+  client.removeQueries({ queryKey: keys("owner").playing });
+  const html = home(client, "owner");
+  expect(html).not.toContain("Welcome,");
+  // Nothing is on the page for it either: no heading, no placeholder.
+  expect(headings(html)).toEqual([]);
+  expect(html).not.toContain('role="status"');
+});
 
 test("the welcome waits for the reader's interests, which only On the way waits on with a placeholder", () => {
   const client = answered("owner", "new-household");

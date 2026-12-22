@@ -1,8 +1,9 @@
 import type { Database } from "#infrastructure/database.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { PlexClient, type PlexItem } from "#integrations/plex.ts";
-import { readPlexCanonicalTargets } from "#infrastructure/plex-binding/canonical.ts";
-import type { PlexAccess } from "#shared/plex-binding/contract.ts";
+import { basicPlexFixtureResponse } from "#testing/plex-binding-fixture.ts";
+import { readFixtureCanonicalTargets } from "#testing/plex-binding/targets.ts";
+import type { PlexAccess } from "#shared/plex-events/contract.ts";
 import type { FetchTransport } from "#integrations/http.ts";
 
 let nextKey = 300_000;
@@ -25,9 +26,9 @@ export async function visibilityPublicationContext(
   });
   if (rows.length !== mediaIds.length)
     throw new Error("Visibility publication omitted an actual asset");
-  const targets = await readPlexCanonicalTargets(
+  const targets = await readFixtureCanonicalTargets(
     db,
-    rows.map((row) => ({ mediaId: row.mediaId, edition: "default" })),
+    rows.map((row) => row.mediaId),
   );
   const kind = targets[0]?.kind;
   if (kind === undefined || targets.some((target) => target.kind !== kind))
@@ -118,29 +119,12 @@ function visibilityPlexTransport(input: {
   const { access, items, metadata, calls } = input;
   return (url) => {
     calls.push(url.pathname);
-    if (url.pathname === "/identity")
-      return Promise.resolve(
-        Response.json({
-          MediaContainer: { machineIdentifier: access.serverMachineId },
-        }),
-      );
-    if (url.pathname === "/library/sections")
-      return Promise.resolve(
-        Response.json({
-          MediaContainer: {
-            size: 1,
-            Directory: [
-              {
-                key: access.sectionId,
-                type: access.sectionType,
-                title: "Synthetic visibility library",
-              },
-            ],
-          },
-        }),
-      );
-    if (url.pathname === `/library/sections/${access.sectionId}/refresh`)
-      return Promise.resolve(new Response(null, { status: 200 }));
+    const common = basicPlexFixtureResponse(
+      url,
+      access,
+      "Synthetic visibility library",
+    );
+    if (common !== null) return Promise.resolve(common);
     if (url.pathname === `/library/sections/${access.sectionId}/all`) {
       const offset = Number(url.searchParams.get("X-Plex-Container-Start"));
       const limit = Number(url.searchParams.get("X-Plex-Container-Size"));

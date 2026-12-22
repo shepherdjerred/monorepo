@@ -56,16 +56,6 @@ export function TitleSkeleton() {
   );
 }
 
-/** The actions of a title whose standing is still being read. */
-export function ActionsSkeleton() {
-  return (
-    <div role="status">
-      <span className="sr-only">Loading what you can do</span>
-      <div className={`${block} ${cx("skeletonButton")}`} aria-hidden="true" />
-    </div>
-  );
-}
-
 function WaysOut() {
   return (
     <div className={cx("waysOut")}>

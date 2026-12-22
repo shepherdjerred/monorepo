@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MatchedFormatSchema } from "./interactive-search/matched-format.ts";
 import { MediaVisibilitySchema } from "./visibility/detail.ts";
 import { MovieImportProgressSchema } from "./visibility/import-progress.ts";
 import {
@@ -33,6 +34,7 @@ import {
   LibraryKeepingSchema,
   LibraryPolicySchema,
 } from "./household/library.ts";
+import { ViewerWatchSchema } from "./watch-history/contract.ts";
 
 export const DateTimeSchema = z
   .union([z.date(), z.iso.datetime()])
@@ -48,9 +50,6 @@ export const CommandResultSchema = z.object({
   handoffId: z.uuid().optional(),
   nativeRecoveryId: z.uuid().optional(),
   subtitleId: z.uuid().optional(),
-  subtitleReplacementId: z.uuid().optional(),
-  recoveryReviewId: z.uuid().optional(),
-  recoveryReceiptId: z.uuid().optional(),
   status: z.enum(["queued", "completed"]).optional(),
   version: z.number().int().optional(),
   restricted: z.boolean().optional(),
@@ -113,6 +112,10 @@ export const NotificationListSchema = z.array(
     providerStatus: z.string().nullable(),
     attempts: z.number().int(),
     acceptedAt: DateTimeSchema.nullable(),
+    readAt: DateTimeSchema.nullable().optional(),
+    title: z.string().nullable().optional(),
+    body: z.string().nullable().optional(),
+    href: z.string().nullable().optional(),
     createdAt: DateTimeSchema,
     event: z.object({
       // One event is delivered once per channel: rows that share this id are
@@ -188,6 +191,9 @@ export const MediaDetailSchema = MediaItemSchema.extend({
       desiredPresence: z.boolean(),
       monitoring: z.boolean(),
       profileId: z.string().nullable(),
+      variant: z.string().nullable().default(null),
+      plexEditionLabel: z.string().nullable().default(null),
+      upgradeLocked: z.boolean().default(false),
       version: z.number().int(),
       intentionallyRemovedAt: DateTimeSchema.nullable(),
     })
@@ -196,6 +202,7 @@ export const MediaDetailSchema = MediaItemSchema.extend({
     z.object({
       id: z.string(),
       userId: z.string(),
+      variant: z.string().nullable().default(null),
       subtitleLanguages: z.array(z.string()),
       version: z.number().int(),
       user: z.object({ displayName: z.string() }),
@@ -233,12 +240,16 @@ export const MediaDetailSchema = MediaItemSchema.extend({
       observedAt: DateTimeSchema,
     }),
   ),
+  viewerWatch: ViewerWatchSchema.nullable().optional(),
   assets: z.array(
     z.object({
       current: z.boolean(),
       edition: z.string(),
       asset: z.object({
         id: z.string(),
+        variant: z.string().nullable().default(null),
+        plexEditionLabel: z.string().nullable().default(null),
+        upgradeLocked: z.boolean().default(false),
         properties: z.json(),
         state: z.string(),
         createdAt: DateTimeSchema,
@@ -275,6 +286,7 @@ export const CatalogItemSchema = z.object({
   originalLanguage: z.string(),
   // Null when the household does not have the title or the actor may not see it.
   library: CatalogLibraryStateSchema.nullable(),
+  viewerWatch: ViewerWatchSchema.nullable().optional(),
 });
 /** One page of search results or of a discover feed. */
 export const CatalogSearchSchema = z.object({
@@ -309,26 +321,6 @@ export type MediaDetail = z.output<typeof MediaDetailSchema>;
 export type CatalogSearch = z.output<typeof CatalogSearchSchema>;
 export type CatalogDetail = z.output<typeof CatalogDetailSchema>;
 
-export const NotificationPreferencesSchema = z.object({
-  email: z.email().nullable(),
-  emailVerified: z.boolean(),
-  discordLinked: z.boolean(),
-  discordAvailable: z.boolean(),
-  emailEnabled: z.boolean(),
-  discordEnabled: z.boolean(),
-  upgrades: z.boolean(),
-  removalCompleted: z.boolean(),
-  version: z.number().int(),
-});
-export const UpdateNotificationPreferencesSchema = z
-  .object({
-    emailEnabled: z.boolean(),
-    discordEnabled: z.boolean(),
-    upgrades: z.boolean(),
-    removalCompleted: z.boolean(),
-    expectedVersion: z.number().int().nonnegative(),
-  })
-  .strict();
 export const PublicReleaseAttributesSchema = z.object({
   mediaIds: z.array(z.string()),
   identityConfidence: z.enum(["exact", "ambiguous", "mismatch"]),
@@ -346,6 +338,7 @@ export const PublicReleaseEvaluationSchema = z.object({
   accepted: z.boolean(),
   qualityRank: z.number().int(),
   score: z.number(),
+  matchedFormats: z.array(MatchedFormatSchema).optional(),
   fallbackDistanceBytes: z.int().nonnegative().optional(),
   progressive: ProgressiveRankSchema.optional(),
   reasons: z.array(
@@ -405,12 +398,6 @@ export const SaveQualityProfileSchema = z
     rules: QualityRulesSchema,
   })
   .strict();
-export type NotificationPreferences = z.output<
-  typeof NotificationPreferencesSchema
->;
-export type UpdateNotificationPreferences = z.output<
-  typeof UpdateNotificationPreferencesSchema
->;
 export type ReleaseList = z.output<typeof ReleaseListSchema>;
 export type SaveQualityProfile = z.output<typeof SaveQualityProfileSchema>;
 export const ProfileDefaultsSchema = z.array(

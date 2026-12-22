@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 import { StoredTorrentObservationSchema } from "#integrations/qbittorrent.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { canonicalJson } from "#migration/profile-import.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import type { SeriesPackStagingScopeV1 } from "#shared/acquisition/series-pack-staging-v1.ts";
 import { SeriesPackStagingObservationV1Schema } from "./scope.ts";

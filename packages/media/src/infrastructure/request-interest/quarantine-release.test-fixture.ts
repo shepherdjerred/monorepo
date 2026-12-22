@@ -1,14 +1,13 @@
 import { expect } from "vitest";
 import { z } from "zod";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
 import { observeRequesterWatch } from "#automation/watch.ts";
 import { createNotificationActivities } from "#automation/notifications.ts";
 import { refreshInterestNoticeReceipts } from "#automation/notifications/interest-receipts.ts";
 import { queryFixtureDatabase } from "#testing/query-client.ts";
 import { PrismaPlaybackHistory } from "#infrastructure/playback/service.ts";
 import { PrismaPlaybackCollector } from "#infrastructure/playback/collector.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import { RequestInterestCommands } from "./commands.ts";
 import { MediaRequestCommands } from "#infrastructure/request-commands.ts";
 import type { MediaActor } from "#application/auth.ts";
@@ -28,7 +27,7 @@ export async function continueQuarantinedInterest(
   context: Pick<MediaAutomationContext, "db">,
   user: MediaActor,
   mediaId: string,
-  edition: MovieEditionKey = "default",
+  edition = "default",
 ) {
   const request = await context.db.mediaRequest.findUniqueOrThrow({
     where: {
@@ -58,7 +57,7 @@ export async function continueQuarantinedInterest(
 export async function prepareInitialReleasedInterest(
   context: MediaAutomationContext,
   mediaIds: readonly string[],
-  input: { edition?: MovieEditionKey; scenario: InitialInterestScenario },
+  input: { edition?: string; scenario: InitialInterestScenario },
 ) {
   const edition = input.edition ?? "default";
   await preparePlaybackOwner(context, input.scenario);
@@ -74,7 +73,7 @@ export async function prepareInitialReleasedInterest(
   });
   expect(requests.length).toBeGreaterThan(0);
   for (const mediaId of mediaIds)
-    expect(await observeRequesterWatch(context, mediaId, { edition })).toEqual({
+    expect(await observeRequesterWatch(context, mediaId)).toEqual({
       complete: true,
       reason: null,
     });
@@ -219,7 +218,7 @@ async function prepareOwnerTemporary(
     version: number;
     user: MediaActor;
   }[],
-  edition: MovieEditionKey,
+  edition: string,
 ) {
   if (edition !== "default")
     throw new Error(

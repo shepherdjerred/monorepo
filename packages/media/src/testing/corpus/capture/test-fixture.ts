@@ -3,8 +3,8 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { FetchTransport } from "#integrations/http.ts";
-import snapshot from "#migration/fixtures/resolved-profiles.json";
-import type { InventorySource } from "#migration/source-inventory.ts";
+import snapshot from "#automation/resolved-evidence/fixtures/resolved-profiles.json";
+import type { InventorySource } from "#testing/corpus/capture/source-inventory.ts";
 
 export function captureTempDirHarness(prefix: string) {
   const directories: string[] = [];

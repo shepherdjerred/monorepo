@@ -4,13 +4,6 @@ import { tmpdir } from "node:os";
 import { runMediaTool } from "#filesystem/media-tools.ts";
 import { movieSpeechWav } from "./movie-speech.ts";
 
-/**
- * 1-minute WEBDL-1080p episodes require >= 15 MiB/min (15,728,640 bytes).
- * 66,000 kbps over the 2s fixture yields ~16.5 MB with identical 1080p
- * H.264/AAC/2-subrip streams, cutting 24-file pack I/O by ~2.4x.
- */
-export const PER_EPISODE_UPGRADE_BITRATE_KBPS = 66_000;
-
 /** Disposable real MKV with known video/audio and independently labelled English/Simplified Chinese text tracks. */
 export async function movieVideoFixture(
   width = 1920,

@@ -1,23 +1,14 @@
 import nodePath from "node:path";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
-import { assertCleanupPhysicalAsset } from "#infrastructure/movie-editions/cleanup/authority.ts";
-import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
+import { assertDefaultPhysicalAsset } from "#infrastructure/runtime/default-edition.ts";
 import type { ContentReference } from "#automation/files/content-proof.ts";
 import {
   FileGuardError,
   type FileContext,
   type Transaction,
 } from "#automation/files/types.ts";
-import {
-  readPlexPhysicalGroup,
-  readCurrentPlexBindings,
-} from "#infrastructure/plex-binding/read.ts";
-import { assertPlexBindingSnapshot } from "#infrastructure/plex-binding/authority.ts";
-import type {
-  PlexAccess,
-  PlexBindingFreshness,
-  PlexBindingSnapshot,
-} from "#shared/plex-binding/contract.ts";
+import { findPlexBindingsForMediaIds } from "#infrastructure/plex-binding/store.ts";
+import type { PlexAccess } from "#shared/plex-events/contract.ts";
 import { libraryLocation } from "#automation/files/removal-plan.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 
@@ -27,21 +18,18 @@ export type PlaybackSnapshot = {
   path: string;
   checksum: string;
   mediaIds: string[];
-  bindings: PlexBindingSnapshot[];
   access: PlexAccess;
-  movieScope?: MovieEditionScope;
 };
 
 /** Verify the version currently serving each title, even after several upgrades in one rollback window. */
 export async function currentPlayback(
   context: FileContext,
   mediaIds: readonly string[],
-  movieScope?: MovieEditionScope,
 ): Promise<PlaybackSnapshot[]> {
   const coverage = await context.db.assetCoverage.findMany({
     where: {
       current: true,
-      edition: movieScope?.edition ?? "default",
+      edition: "default",
       mediaId: { in: [...mediaIds] },
     },
     include: { asset: true, media: true },
@@ -52,53 +40,48 @@ export async function currentPlayback(
   for (const assetId of [
     ...new Set(coverage.map((item) => item.assetId)),
   ].sort()) {
-    const { asset, group } = await readPlexPhysicalGroup(context.db, assetId);
+    const asset = await context.db.libraryAsset.findUniqueOrThrow({
+      where: { id: assetId },
+      include: { coverage: { where: { current: true } } },
+    });
+    const coveredIds = asset.coverage.map((row) => row.mediaId).sort();
     const location = libraryLocation(context, asset.path);
     const access = await context.plexAccess(
       location.libraryKind === "movies" ? "movie" : "show",
     );
-    const reads = await readCurrentPlexBindings(
+    const bindings = await findPlexBindingsForMediaIds(
       context.db,
-      group.coverage.map((scope) => ({ scope, assetId, access })),
+      coveredIds,
+      access.serverMachineId,
     );
-    const bindings = reads.map((read) => {
-      if (read.status !== "current") throw new FileGuardError(read.reason);
-      return read.snapshot;
+    if (
+      bindings.length !== coveredIds.length ||
+      bindings.some(
+        (binding) =>
+          binding.assetId !== assetId ||
+          binding.sectionKey !== access.sectionId,
+      )
+    )
+      throw new FileGuardError("missing_binding");
+    const available = await context.db.mediaItem.count({
+      where: { id: { in: coveredIds }, availability: "available" },
     });
-    const available =
-      movieScope === undefined
-        ? await context.db.mediaItem.count({
-            where: {
-              id: { in: group.coverage.map((scope) => scope.mediaId) },
-              availability: "available",
-            },
-          })
-        : await context.db.mediaIntent.count({
-            where: {
-              mediaId: movieScope.mediaId,
-              edition: movieScope.edition,
-              availability: "available",
-            },
-          });
     if (
       !asset.owned ||
       asset.state !== "published" ||
       asset.checksum === null ||
       asset.plexPublishedAt === null ||
-      available !== group.coverage.length
+      available !== coveredIds.length
     )
       throw new FileGuardError("cleanup_playback_unverified");
-    const snapshot = {
+    snapshots.set(asset.id, {
       id: asset.id,
       version: asset.version,
       path: asset.path,
       checksum: asset.checksum,
-      mediaIds: group.coverage.map((scope) => scope.mediaId),
-      bindings,
+      mediaIds: coveredIds,
       access,
-      ...(movieScope === undefined ? {} : { movieScope }),
-    };
-    snapshots.set(asset.id, snapshot);
+    });
   }
   return [...snapshots.values()];
 }
@@ -122,17 +105,25 @@ export async function assertCurrentPlayback(
   tx: Transaction,
   context: FileContext,
   snapshots: readonly PlaybackSnapshot[],
-  freshness: PlexBindingFreshness,
 ): Promise<void> {
   if (context.contentProof === undefined)
     throw new Error("Cleanup requires content proofs");
   for (const snapshot of snapshots) {
-    await assertPlexBindingSnapshot(
+    const bindings = await findPlexBindingsForMediaIds(
       tx,
-      { bindings: snapshot.bindings, access: [snapshot.access] },
-      freshness,
+      snapshot.mediaIds,
+      snapshot.access.serverMachineId,
     );
-    await assertCleanupPhysicalAsset(tx, snapshot.id, snapshot.movieScope);
+    if (
+      bindings.length !== snapshot.mediaIds.length ||
+      bindings.some(
+        (binding) =>
+          binding.assetId !== snapshot.id ||
+          binding.sectionKey !== snapshot.access.sectionId,
+      )
+    )
+      throw new FileGuardError("binding_changed");
+    await assertDefaultPhysicalAsset(tx, snapshot.id);
     const asset = await tx.libraryAsset.findUniqueOrThrow({
       where: { id: snapshot.id },
       include: {
@@ -152,22 +143,9 @@ export async function assertCurrentPlayback(
         (id) =>
           !asset.coverage.some(
             (item) =>
-              item.mediaId === id &&
-              (snapshot.movieScope !== undefined ||
-                item.media.availability === "available"),
+              item.mediaId === id && item.media.availability === "available",
           ),
       )
-    )
-      throw new FileGuardError("cleanup_playback_changed");
-    if (
-      snapshot.movieScope !== undefined &&
-      (await tx.mediaIntent.count({
-        where: {
-          mediaId: snapshot.movieScope.mediaId,
-          edition: snapshot.movieScope.edition,
-          availability: "available",
-        },
-      })) !== 1
     )
       throw new FileGuardError("cleanup_playback_changed");
     if (
@@ -176,6 +154,5 @@ export async function assertCurrentPlayback(
       )) !== snapshot.checksum
     )
       throw new FileGuardError("cleanup_playback_content_changed");
-    freshness.assertActive();
   }
 }

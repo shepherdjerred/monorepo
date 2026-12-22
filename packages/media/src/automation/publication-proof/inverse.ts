@@ -1,20 +1,33 @@
 import path from "node:path";
 import type { FileContext, FilePlanEntry } from "#automation/files/types.ts";
 import type { PublicationPath } from "#shared/publication-proof/effects.ts";
-import type { NativeCompensationStep } from "#shared/native-recovery/compensation.ts";
 import {
   FileOperationConflict,
   ManifestSchema,
   type FileOperationManifest,
 } from "#filesystem/operations-types.ts";
-import type { FileOperations } from "#filesystem/operations.ts";
 import { type PublicationEffectState, physicalKey } from "./effect-state.ts";
 import type { PublicationStep } from "./steps.ts";
 import { storedFilePath } from "#automation/files/paths/locations.ts";
 
+export type PublicationInverseStep = {
+  stepId: string;
+  entryOperationId: string;
+  kind: "rollback_video" | "restore_sidecar";
+  operationId: string;
+  assetId: string;
+  subtitleId: string | null;
+  libraryKind: "movies" | "tv";
+  sourcePath: string;
+  targetPath: string;
+  checksum: string;
+  previousChecksum: string | null;
+  retainedSuccessorPath: string | null;
+};
+
 export type InverseAction = {
   entry: FilePlanEntry;
-  descriptor: NativeCompensationStep;
+  descriptor: PublicationInverseStep;
   events: PublicationStep[];
 };
 
@@ -316,31 +329,42 @@ function moveInverse(
     continuationId: input.continuationId,
     manifest,
   };
-  const events: PublicationStep[] = [];
-  if (!input.alreadyLinked)
-    events.push({
+  const events: PublicationStep[] = [
+    ...(input.alreadyLinked
+      ? []
+      : [
+          {
+            ...base,
+            step: "move_link" as const,
+            primitive: "link" as const,
+            source: input.source,
+            target: input.target,
+          },
+        ]),
+    ...(input.alreadyRemoved === true
+      ? []
+      : [
+          {
+            ...base,
+            step: "move_unlink" as const,
+            primitive: "unlink" as const,
+            source: input.source,
+            target: null,
+          },
+        ]),
+    {
       ...base,
-      step: "move_link",
-      primitive: "link",
-      source: input.source,
-      target: input.target,
-    });
-  if (input.alreadyRemoved !== true)
-    events.push({
-      ...base,
-      step: "move_unlink",
-      primitive: "unlink",
-      source: input.source,
+      step: "journal_complete" as const,
+      primitive: "journal_complete" as const,
+      source: null,
       target: null,
-    });
-  events.push({
-    ...base,
-    step: "journal_complete",
-    primitive: "journal_complete",
-    source: null,
-    target: null,
-    completionPaths: [input.source, input.target],
-  });
+      completionPaths: [input.source, input.target],
+    },
+  ];
+  const loc = (p: PublicationPath) =>
+    storedFilePath(context, entry.libraryKind, p.root, p.path);
+  const sourcePath = loc(input.source);
+  const targetPath = loc(input.target);
   return {
     entry,
     descriptor: {
@@ -351,65 +375,12 @@ function moveInverse(
       assetId: input.assetId,
       subtitleId: input.subtitleId,
       libraryKind: entry.libraryKind,
-      sourcePath: storedFilePath(
-        context,
-        entry.libraryKind,
-        input.source.root,
-        input.source.path,
-      ),
-      targetPath: storedFilePath(
-        context,
-        entry.libraryKind,
-        input.target.root,
-        input.target.path,
-      ),
+      sourcePath,
+      targetPath,
       checksum: input.checksum,
       previousChecksum: null,
-      retainedSuccessorPath:
-        input.subtitleId === null
-          ? storedFilePath(
-              context,
-              entry.libraryKind,
-              input.target.root,
-              input.target.path,
-            )
-          : null,
+      retainedSuccessorPath: input.subtitleId === null ? targetPath : null,
     },
     events,
   };
-}
-
-export async function executePublicationInverse(
-  files: FileOperations,
-  action: InverseAction,
-): Promise<void> {
-  const { entry, descriptor } = action;
-  if (descriptor.subtitleId === null) {
-    await (entry.previousChecksum === null
-      ? files.quarantine({
-          operationId: descriptor.operationId,
-          quarantineId: entry.assetId,
-          libraryPath: entry.libraryPath,
-          sha256: entry.checksum,
-        })
-      : files.rollbackImport({
-          operationId: entry.operationId,
-          rollbackOperationId: descriptor.operationId,
-          libraryPath: entry.libraryPath,
-          sha256: entry.checksum,
-          previousSha256: entry.previousChecksum,
-        }));
-  } else {
-    const sidecar = entry.previousSidecars.find(
-      (item) => item.subtitleId === descriptor.subtitleId,
-    );
-    if (sidecar === undefined)
-      throw new Error("Inverse sidecar missing from original plan");
-    await files.restore({
-      operationId: descriptor.operationId,
-      quarantineId: sidecar.quarantineId,
-      libraryPath: sidecar.libraryPath,
-      sha256: sidecar.checksum,
-    });
-  }
 }

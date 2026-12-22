@@ -7,12 +7,7 @@ import { RequestSheet } from "#client/request-sheet/sheet.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { Menu, type MenuItem } from "#client/ui/menu.tsx";
 import { CommandFeedback, type CommandRunner } from "./commands.tsx";
-import {
-  COMMAND_COPY,
-  targetCommand,
-  type TargetCommand,
-  type TitleCommand,
-} from "./copy.ts";
+import { COMMAND_COPY, type TitleCommand } from "./copy.ts";
 import {
   titleActions,
   type MenuAction,
@@ -31,19 +26,6 @@ const STANDING_COPY = {
   following: "Following",
   kept_for_good: KEEPING_COPY.keep,
 } as const satisfies Partial<Record<PrimaryAction, string>>;
-
-/** The commands among a title's actions, the primary one first. */
-function offeredCommands(facts: TitleFacts): TitleCommand[] {
-  const { primary, menu } = titleActions(facts);
-  return [
-    ...(primary === "hold" ||
-    primary === "restore" ||
-    primary === "keep_for_good"
-      ? [primary]
-      : []),
-    ...menu.filter((action) => action !== "request"),
-  ];
-}
 
 function menuItems(
   menu: readonly MenuAction[],
@@ -184,43 +166,6 @@ function Standing({
       }
       disabled={disabled}
       items={items}
-    />
-  );
-}
-
-/**
- * The commands of one row of a list, behind a small menu named for the row.
- * A row is acted on through its own target; the household's commands belong
- * to the title and are at the head of the page.
- */
-export function RowActions({
-  name,
-  facts,
-  runner,
-}: {
-  name: string;
-  facts: TitleFacts;
-  runner: CommandRunner<TargetCommand>;
-}) {
-  const commands = offeredCommands(facts).flatMap((command) => {
-    const own = targetCommand(command);
-    return own === null ? [] : [own];
-  });
-  if (commands.length === 0) return null;
-  return (
-    <Menu
-      label={`Actions for ${name}`}
-      trigger={<EllipsisIcon aria-hidden="true" />}
-      alignEndOnPhone
-      disabled={runner.busy}
-      items={commands.map((command) => ({
-        key: command,
-        label: COMMAND_COPY[command].label,
-        detail: COMMAND_COPY[command].detail,
-        onSelect: () => {
-          runner.run(command);
-        },
-      }))}
     />
   );
 }

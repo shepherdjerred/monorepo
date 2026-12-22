@@ -8,11 +8,10 @@ import {
   SeriesPackPublicationPhysicalResultV1Schema,
   type SeriesPackPublicationOutcomeV3,
 } from "#shared/acquisition/series-pack-publication-v1.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { loadSeriesPackPublicationRecordV1 } from "#infrastructure/acquisition-identity/series-pack/publication/store.ts";
 import { requirePublicationExecution } from "#automation/publication-proof/invocation.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { canonicalJson } from "#migration/profile-import.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 
 export function seriesPackSealPayload(
   input: { attemptId: string; operationId: string },
@@ -58,7 +57,6 @@ export function seriesPackSealOutcomeData(
 export async function loadSeriesPackSealParentV1(
   initial: FileContext,
   raw: MediaAttemptOperation,
-  budget: PublicationAuthorityReadBudget,
   outcome: {
     expectedKind: "compensated" | "published";
     mismatchError: string;
@@ -72,7 +70,6 @@ export async function loadSeriesPackSealParentV1(
   const parent = await loadSeriesPackPublicationRecordV1(
     initial.db,
     input.attemptId,
-    budget,
   );
   if (parent === null)
     throw new FileGuardError("publication_preparation_required");

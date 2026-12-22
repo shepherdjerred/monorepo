@@ -11,18 +11,12 @@ import {
   effectiveRequestWhere,
   lockEffectiveRequests,
 } from "#infrastructure/request-claims.ts";
-import {
-  compensationGroupMedia,
-  assertCompensationGroupUnchanged,
-  pendingCompensationGroups,
-  queueHouseholdCompensations,
-} from "#infrastructure/native-compensation/routing.ts";
 import { needsRestore } from "#infrastructure/locks.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { defaultScope, assertDefaultEdition } from "#shared/editions/scope.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
-import { commandAutomationEpoch } from "#infrastructure/handoff/authority.ts";
+import { commandAutomationEpoch } from "#infrastructure/runtime/authority.ts";
 import { readTvQualityProfileFallbacks } from "#infrastructure/quality-profiles/inheritance.ts";
 import {
   personalRequestGenerationChange,
@@ -116,18 +110,12 @@ export function createCoverageActivities(
           take: 25,
         });
         const initialIds = [root.mediaId, ...episodes.map((item) => item.id)];
-        const compensationGroup = await compensationGroupMedia(tx, initialIds);
         const targets = await lockDefaultScopes(
           tx,
-          compensationGroup.map((id) => defaultScope(id)),
+          initialIds.map((id) => defaultScope(id)),
           { createMissing: true },
         );
-        await assertCompensationGroupUnchanged(
-          tx,
-          initialIds,
-          compensationGroup,
-        );
-        await lockEffectiveRequests(tx, compensationGroup);
+        await lockEffectiveRequests(tx, initialIds);
         const current = await tx.mediaRequest.findUniqueOrThrow({
           where: { id: root.id },
         });
@@ -183,10 +171,6 @@ export function createCoverageActivities(
             targetExisted: existingTargets.has(episode.id),
           });
         }
-        await queueHouseholdCompensations(tx, {
-          mediaIds: compensationGroup,
-          triggerKey: `coverage:${input.operationId}:${input.cursor ?? "first"}`,
-        });
         if (
           episodes.length < 25 &&
           catalogReady(root.media) &&
@@ -252,6 +236,10 @@ function catalogReady(media: {
   );
 }
 
+function inheritedVariantData(variant: string | null) {
+  return variant === null ? {} : { variant };
+}
+
 async function projectEpisode(
   tx: Prisma.TransactionClient,
   input: {
@@ -260,6 +248,7 @@ async function projectEpisode(
       userId: string;
       version: number;
       subtitleLanguages: string[];
+      variant: string | null;
     };
     mediaId: string;
     active: boolean;
@@ -286,6 +275,7 @@ async function projectEpisode(
       active,
       sponsorRequestId: root.id,
       subtitleLanguages: root.subtitleLanguages,
+      ...inheritedVariantData(root.variant),
     },
     update: {},
   });
@@ -322,6 +312,7 @@ async function projectEpisode(
       subtitleLanguages: [
         ...new Set([...claim.subtitleLanguages, ...root.subtitleLanguages]),
       ],
+      ...inheritedVariantData(root.variant),
       version: { increment: 1 },
     },
   });
@@ -345,6 +336,7 @@ async function projectEpisode(
       automationEpoch: wants ? input.automationEpoch : -1,
       desiredPresence: wants,
       monitoring,
+      ...inheritedVariantData(root.variant),
     },
     update: {
       ...(wants && input.automationEpoch >= 0
@@ -354,6 +346,7 @@ async function projectEpisode(
       ...personalRequestGenerationChange(prior, input.automationEpoch),
       version: input.targetExisted ? { increment: 1 } : 0,
       monitoring,
+      ...inheritedVariantData(root.variant),
       ...(wants ? { desiredPresence: true, intentionallyRemovedAt: null } : {}),
     },
   });
@@ -362,8 +355,6 @@ async function projectEpisode(
     data: { version: { increment: 1 } },
   });
   await invalidateRetention(tx, mediaId);
-  const pending = await pendingCompensationGroups(tx, [mediaId]);
-  if (pending.length > 0) return;
   await queueMediaSubtitleTargets(tx, mediaId);
   await queueOperation(tx, {
     key: `coverage:${root.id}:${String(root.version)}:${mediaId}`,

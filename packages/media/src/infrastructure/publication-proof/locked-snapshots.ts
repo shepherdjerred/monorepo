@@ -1,5 +1,4 @@
 import type { Prisma } from "#generated/prisma/client.ts";
-import type { PublicationAuthorityReadBudget } from "./read-budget.ts";
 import { lockPublicationRows } from "./locks.ts";
 import {
   bindLockedPublicationSnapshots,
@@ -10,7 +9,6 @@ import {
 export async function lockPublicationSnapshots(
   tx: Prisma.TransactionClient,
   scope: Parameters<typeof lockPublicationRows>[1],
-  budget: PublicationAuthorityReadBudget,
 ): Promise<LockedPublicationSnapshots> {
   await lockPublicationRows(tx, scope);
   return bindLockedPublicationSnapshots(
@@ -19,6 +17,5 @@ export async function lockPublicationSnapshots(
       entry.assetId,
       ...(entry.previousAssetId === null ? [] : [entry.previousAssetId]),
     ]),
-    budget,
   );
 }

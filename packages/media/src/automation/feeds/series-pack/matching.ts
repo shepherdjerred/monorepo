@@ -1,5 +1,5 @@
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
 import {
   MatchFeedSourceV1Schema,
   type MatchFeedSourceV1,
@@ -25,9 +25,8 @@ export async function matchSeriesPackFeedSourceV1(
     throw new Error(
       "Series pack feed matching needs its original configured invocation",
     );
-  invocation.freshness.assertActive();
-  const initial = await seriesPackFeedCommandV1(context.db, input, invocation);
-  invocation.budget.consume(1);
+  context.plexBindingExecution().signal.throwIfAborted();
+  const initial = await seriesPackFeedCommandV1(context.db, input);
   const source = await readFeedSourceV1(
     context.db,
     context.cipher,
@@ -50,7 +49,7 @@ export async function matchSeriesPackFeedSourceV1(
   const provider = await context.db.mediaProvider.findUniqueOrThrow({
     where: { id: source.providerId },
   });
-  invocation.freshness.assertActive();
+  context.plexBindingExecution().signal.throwIfAborted();
   if (
     !runtime.active ||
     !provider.enabled ||
@@ -69,16 +68,12 @@ export async function matchSeriesPackFeedSourceV1(
   });
   const target = targets[0];
   if (target === undefined) {
-    await advanceSeriesPackFeedV1(
-      context.db,
-      {
-        operationId: input.operationId,
-        sourceId: input.sourceId,
-        prior: initial.raw,
-        next: { ...initial.progress, completed: true },
-      },
-      invocation,
-    );
+    await advanceSeriesPackFeedV1(context.db, {
+      operationId: input.operationId,
+      sourceId: input.sourceId,
+      prior: initial.raw,
+      next: { ...initial.progress, completed: true },
+    });
     return { status: "processed" as const, processed: 0, nextCursor: null };
   }
   const next = { mediaId: target.mediaId, edition: target.edition };
@@ -98,21 +93,17 @@ export async function matchSeriesPackFeedSourceV1(
     };
   // A known oversized whole cohort advances exactly one candidate. No more
   // provenance queries occur after budget exhaustion; the prior checkpoint is a CAS.
-  const progress = await advanceSeriesPackFeedV1(
-    context.db,
-    {
-      operationId: input.operationId,
-      sourceId: input.sourceId,
-      prior: initial.raw,
-      next: {
-        ...initial.progress,
-        cursor: next,
-        completed: targets.length < 2,
-        protection: matched.protection,
-      },
+  const progress = await advanceSeriesPackFeedV1(context.db, {
+    operationId: input.operationId,
+    sourceId: input.sourceId,
+    prior: initial.raw,
+    next: {
+      ...initial.progress,
+      cursor: next,
+      completed: targets.length < 2,
+      protection: matched.protection,
     },
-    invocation,
-  );
+  });
   return {
     status: "processed" as const,
     processed: 1,

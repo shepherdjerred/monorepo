@@ -181,7 +181,7 @@ RUN apt-get update -qq \
 COPY --parents \
     packages/media/scripts/regex-oracle/*.cs \
     packages/media/scripts/regex-oracle/RegexOracle.csproj \
-    packages/media/src/migration/regex-protocol.schema.json \
+    packages/media/src/automation/resolved-evidence/regex-protocol.schema.json \
     ./
 RUN case "$(dpkg --print-architecture)" in \
       amd64) rid=linux-x64 ;; arm64) rid=linux-arm64 ;; \

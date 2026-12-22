@@ -1,10 +1,12 @@
 import type { PlexItem } from "#integrations/plex.ts";
-import type { PlexCanonicalTarget } from "#shared/plex-binding/canonical.ts";
-import { PlexEpisodeHierarchySchema } from "#shared/plex-binding/contract.ts";
+import {
+  PlexEpisodeHierarchySchema,
+  type AssociationContext,
+  type PlexCanonicalTarget,
+} from "./types.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
 import { decimalId, itemGuids, matchesReferences } from "./projection.ts";
 import { plexRead } from "./io.ts";
-import type { AssociationContext } from "./types.ts";
 
 export async function readMetadata(
   context: AssociationContext,

@@ -1,0 +1,127 @@
+@layer components {
+  .picker {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 36px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: var(--field);
+    color: var(--text);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip[aria-pressed="true"] {
+    border-color: var(--accent-strong);
+    background: var(--surface-selected);
+    color: var(--text-accent);
+  }
+  .chipCount {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--surface-sunken);
+    color: var(--text-muted);
+    font-size: var(--text-xs, 0.75rem);
+    font-variant-numeric: tabular-nums;
+  }
+  .input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    background: var(--field);
+    color: var(--text);
+  }
+  .input:focus-visible {
+    outline-offset: 2px;
+  }
+  .editionBox {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface-sunken);
+  }
+  .label {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .preview {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+  }
+  .preview code {
+    font-family: var(--font-mono, monospace);
+    color: var(--text);
+  }
+  .badgeRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-3);
+  }
+  .variantBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 4px var(--space-3);
+    border: 1px solid var(--accent-strong);
+    border-radius: 999px;
+    background: var(--surface-selected);
+    color: var(--text-accent);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .lockRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+  .lockLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 36px;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  @media (pointer: coarse) {
+    .lockLabel {
+      min-height: 44px;
+    }
+  }
+  .lockLabel input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--accent-strong);
+  }
+  .lockHint {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+  }
+  .lockError {
+    margin: 0;
+    color: var(--danger);
+    font-size: var(--text-sm);
+  }
+}

@@ -4,7 +4,7 @@ import { assertPublicationUnfenced } from "#automation/publication-proof/fence.t
 import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
-import { recordsAuthorized } from "#infrastructure/handoff/authority.ts";
+import { recordsAuthorized } from "#infrastructure/runtime/authority.ts";
 import {
   FileGuardError,
   RemovalPlanSchema,
@@ -12,11 +12,7 @@ import {
   type RemovalEntry,
 } from "./types.ts";
 import { prepareRemovalProof } from "./content-proof.ts";
-import {
-  assertRuntime,
-  assertNoMediaSubtitleReplacement,
-  lockMedia,
-} from "./guards.ts";
+import { assertRuntime, lockMedia } from "./guards.ts";
 import { assertOwnedAsset } from "./removal-plan.ts";
 import { advanceSubtitleBindings } from "./subtitle-lifecycle/ownership.ts";
 import { fileOperations } from "./file-operations.ts";
@@ -28,8 +24,7 @@ import {
   publicationInvocation,
   requirePublicationExecution,
 } from "#automation/publication-proof/invocation.ts";
-import { publicationAuthorityDeadline } from "#automation/publication-proof/authority.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
+import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { lockRemovalAuthority } from "./plex-binding/locks.ts";
 
 export async function restoreFiles(
@@ -38,7 +33,7 @@ export async function restoreFiles(
   operationId: string,
 ): Promise<boolean> {
   const execution = initialContext.publicationExecution?.();
-  execution?.assertActive();
+  execution?.signal.throwIfAborted();
   if (!(await initialContext.enabled.acquisition()))
     throw new FileGuardError("acquisition_disabled");
   const decision = await initialContext.db.retentionDecision.findFirst({
@@ -113,8 +108,6 @@ export async function restoreFiles(
       await lockRemovalAuthority(tx, {
         plan,
         epoch,
-        access: [],
-        evidence: currentDecision.evidence,
       });
       const deadlines: (() => void)[] = [];
       for (const entry of plan) {
@@ -124,7 +117,6 @@ export async function restoreFiles(
           if (!(await context.enabled.acquisition()))
             throw new FileGuardError("acquisition_disabled");
           await assertRuntime(tx, epoch);
-          await assertNoMediaSubtitleReplacement(tx, entry.mediaIds);
           if (
             !(await recordsAuthorized(tx, {
               epoch,
@@ -142,7 +134,7 @@ export async function restoreFiles(
           );
         };
         await authorize();
-        const freshness = await publicationAuthorityDeadline(
+        const assertActive = await publicationAuthorityGuard(
           tx,
           { ...context, execution: invocation.execution },
           {
@@ -150,16 +142,13 @@ export async function restoreFiles(
             recoveryEpoch: epoch,
           },
         );
-        await bindPlexTransactionDeadline(tx, freshness);
-        deadlines.push(freshness.assertActive);
+        deadlines.push(assertActive);
         const previousAsset = await tx.libraryAsset.findUniqueOrThrow({
           where: { id: entry.assetId },
         });
         await restoreEntry(context, entry, operationId, {
           authorize,
-          beforeEffect: () => {
-            freshness.assertActive();
-          },
+          beforeEffect: assertActive,
         });
         const restoredAsset = await tx.libraryAsset.update({
           where: { id: entry.assetId },

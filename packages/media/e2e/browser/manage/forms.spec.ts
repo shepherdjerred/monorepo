@@ -15,7 +15,7 @@ test.describe("household", () => {
     page,
   }) => {
     const writes = await answerWrites(page, "/admin/users/*");
-    await openManage(page, "/manage/household");
+    await openManage(page, "/manage/members");
     const mei = page.getByRole("listitem").filter({ hasText: "Mei" });
     await mei.getByRole("button", { name: "Pause requests" }).click();
     await expect(mei.getByRole("status")).toHaveText(
@@ -48,7 +48,7 @@ test.describe("household", () => {
         },
       },
     });
-    await openManage(page, "/manage/household");
+    await openManage(page, "/manage/members");
     const mei = page.getByRole("listitem").filter({ hasText: "Mei" });
     const pause = mei.getByRole("button", { name: "Pause requests" });
     await pause.click();
@@ -439,7 +439,7 @@ for (const scheme of ["light", "dark"] as const) {
 
     test("the other Manage forms fit the window", async ({ page }) => {
       for (const path of [
-        "/manage/household",
+        "/manage/members",
         "/manage/subtitles",
         "/manage/plex",
       ]) {

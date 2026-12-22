@@ -12,11 +12,9 @@ import {
   persistCatalogMedia,
 } from "#infrastructure/catalog-identity/persist.ts";
 import { lockCanonicalMedia } from "#infrastructure/editions/locks.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
-import {
-  normalizeMovieReleases,
-  seriesLifecycleStatus,
-} from "#domain/household/calendar.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
+import { normalizeMovieReleases } from "#domain/calendar/release-dates.ts";
+import { seriesLifecycleStatus } from "#domain/household/calendar.ts";
 
 const SeasonSchema = z.object({
   id: z.number().int(),
@@ -191,20 +189,21 @@ async function refreshMovieCalendar(
     context.tmdb,
     media.tmdbId,
   );
+  const originalYear =
+    movie.release_date === "" ? null : Number(movie.release_date.slice(0, 4));
   await serializable(context.db, async (tx) => {
     await persistCatalogMedia(tx, {
       kind: "movie",
       tmdbId: movie.id,
       title: movie.title,
-      year:
-        movie.release_date === ""
-          ? null
-          : Number(movie.release_date.slice(0, 4)),
+      year: originalYear,
       originalLanguage: movie.original_language,
       runtimeMinutes: movie.runtime,
       identity,
       artwork: catalogArtwork(movie),
-      releaseDates: normalizeMovieReleases(movie.release_dates?.results ?? []),
+      releaseDates: normalizeMovieReleases(movie.release_dates?.results ?? [], {
+        originalYear,
+      }),
     });
     await tx.$executeRaw`UPDATE "Operation" SET result = COALESCE(result, '{}'::jsonb) || '{"movieCalendarComplete":true}'::jsonb WHERE id = ${input.operationId}`;
   });

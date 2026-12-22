@@ -30,23 +30,8 @@ import {
   mediaNetworkWorkerActivities,
   mediaFileWorkerActivities,
 } from "./activities/media.ts";
-import {
-  plexExclusionNetworkWorkerActivities,
-  plexExclusionFileWorkerActivities,
-} from "./activities/media-maintenance.ts";
-import {
-  capacityNetworkActivities,
-  capacityFileActivities,
-} from "./activities/media/capacity.ts";
+import { capacityFileActivities } from "./activities/media/capacity.ts";
 import { plexEventNetworkActivities } from "./activities/media/plex-events.ts";
-import {
-  nativeArchiveNetworkActivities,
-  nativeArchiveFileActivities,
-} from "./activities/media/native-archive.ts";
-import {
-  nativeCompensationNetworkActivities,
-  nativeCompensationFileActivities,
-} from "./activities/media/native-compensation.ts";
 import {
   promotionAgentActivities,
   promotionControlActivities,
@@ -146,11 +131,7 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     taskQueue: TASK_QUEUES.MEDIA_NETWORK,
     activities: {
       ...mediaNetworkWorkerActivities,
-      ...capacityNetworkActivities,
       ...plexEventNetworkActivities,
-      ...nativeArchiveNetworkActivities,
-      ...nativeCompensationNetworkActivities,
-      ...plexExclusionNetworkWorkerActivities,
     },
     maxConcurrentActivityTaskExecutions: 8,
   },
@@ -161,9 +142,6 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     activities: {
       ...mediaFileWorkerActivities,
       ...capacityFileActivities,
-      ...nativeArchiveFileActivities,
-      ...nativeCompensationFileActivities,
-      ...plexExclusionFileWorkerActivities,
     },
     maxConcurrentActivityTaskExecutions: 4,
   },

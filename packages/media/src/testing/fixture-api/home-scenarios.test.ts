@@ -10,13 +10,10 @@ import { CalendarPageSchema } from "#shared/household/calendar.ts";
 import { RequestInterestListSchema } from "#shared/household/interests.ts";
 import { LibraryPageSchema } from "#shared/household/library.ts";
 import { NowPlayingSchema } from "#shared/household/playback.ts";
-import { MovieEditionRequestListV4Schema } from "#shared/movie-editions/lifecycle/public-v4.ts";
-import { RecoveryListSchema } from "#shared/recovery.ts";
 import { localToday } from "#client/calendar/dates.ts";
 import {
   interestChecks,
   onTheWay,
-  ownerDecisions,
   thisWeek,
   weekFrom,
 } from "#client/home/model.ts";
@@ -102,14 +99,6 @@ function sections(
         requests(),
         user.id,
       ).length,
-    ...(persona === "owner"
-      ? {
-          decisions: () =>
-            ownerDecisions(
-              read("/v1/recovery", RecoveryListSchema, persona, scenario),
-            ).length,
-        }
-      : {}),
     playing: () =>
       read("/v1/playback/now-playing", NowPlayingSchema, persona, scenario)
         .items.length,
@@ -197,14 +186,6 @@ describe("Home's fixtures", () => {
         expect(shown(), section).toBe(0);
       }
       // The Library's other reads agree with it.
-      expect(
-        read(
-          "/v4/movie-requests",
-          MovieEditionRequestListV4Schema,
-          persona,
-          "new-household",
-        ).items,
-      ).toEqual([]);
       expect(
         read(
           "/v1/library?query=&kind=all",

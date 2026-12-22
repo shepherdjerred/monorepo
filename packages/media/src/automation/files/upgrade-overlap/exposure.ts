@@ -28,16 +28,10 @@ import {
 } from "#automation/publication-proof/invocation.ts";
 import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { libraryFileInvocation } from "#automation/acquisition-management/files.ts";
-import { fileMovieAccess } from "#automation/editions/access.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
-import { MovieChoiceProtection } from "#infrastructure/movie-editions/errors.ts";
-import { requireMovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { prepareContentProof } from "#automation/files/content-proof.ts";
-import { movieContentMeasurementsForInvocation } from "#automation/publication-proof/movie-content-measurements.ts";
 import {
   FileGuardError,
   type FileContext,
@@ -46,7 +40,6 @@ import {
 } from "#automation/files/types.ts";
 import { assertAcquisition } from "#automation/files/guards.ts";
 import { assertPlanEdition } from "#automation/files/editions/acquisition.ts";
-import { authorizeMovieFilesV4 } from "#automation/files/movie-editions/authority.ts";
 import { importDescriptor } from "#automation/files/paths/import-descriptor.ts";
 import { plannedUpgradeAlias } from "#automation/files/paths/upgrade-overlap.ts";
 import { storedFilePath } from "#automation/files/paths/locations.ts";
@@ -73,8 +66,7 @@ export async function changeMediaUpgradeExposureV1<
     const execution = requirePublicationExecution(
       initial.publicationExecution?.(),
     );
-    const budget = new PublicationAuthorityReadBudget();
-    const plan = await readMediaUpgradePlanV1(initial.db, input, budget);
+    const plan = await readMediaUpgradePlanV1(initial.db, input);
     const batch = plan.entries.slice(
       batchIndex * UPGRADE_OVERLAP_BATCH_SIZE,
       (batchIndex + 1) * UPGRADE_OVERLAP_BATCH_SIZE,
@@ -97,50 +89,23 @@ export async function changeMediaUpgradeExposureV1<
         input,
         plan,
         batchIndex,
-        budget,
       })
     )
       return settled;
     const contentProof = await prepareExposureContent(base, batch, first, {
       action,
-      movie: input.kind === "movie",
     });
     const attempt = await initial.db.acquisitionAttempt.findUniqueOrThrow({
       where: { id: plan.scope.attemptId },
     });
-    const invocation = {
-      ...base,
-      contentProof,
-      movieManagement: { execution, budget },
-    };
-    const context =
-      input.kind === "movie"
-        ? invocation
-        : await libraryFileInvocation(
-            invocation,
-            attempt.identityEvidence,
-            budget,
-          );
-    const movieAccess = await fileMovieAccess(context, attempt.mediaIds);
+    const context = await libraryFileInvocation(
+      { ...base, contentProof },
+      attempt.identityEvidence,
+    );
     await initial.db.$transaction(
       async (tx) => {
-        let assertChoice: (() => void) | undefined;
-        if (action === "exposed" && input.kind === "movie") {
-          const authority = await authorizeMovieFilesV4(
-            tx,
-            context,
-            movieInput(input),
-            requireMovieChoiceAccess(movieAccess ?? {}),
-          );
-          assertChoice = () => {
-            authority.freshness.assertActive();
-          };
-        } else if (input.kind === "movie") {
-          await lockMovieCommand(tx, input.scope);
-        } else {
-          await lockAcquisitionMedia(tx, attempt.mediaIds);
-        }
-        const current = await readMediaUpgradePlanV1(tx, input, budget);
+        await lockAcquisitionMedia(tx, attempt.mediaIds);
+        const current = await readMediaUpgradePlanV1(tx, input);
         if (identityHash(plan.scope) !== identityHash(current.scope))
           throw new UpgradeOverlapObsolete("upgrade_plan_changed");
         if (!(await lockRuntimeAuthority(tx, current.scope.recoveryEpoch)))
@@ -151,32 +116,20 @@ export async function changeMediaUpgradeExposureV1<
           plan: current,
           batchIndex,
           input,
-          budget,
           check: async () => {
             if (!(await context.enabled.acquisition()))
               throw new FileGuardError("acquisition_disabled");
-            if (input.kind !== "movie") {
-              const choice = await assertAcquisition(tx, attempt.id, {
-                serverMachineId: context.serverMachineId,
-                movieAccess,
-                libraryManagement: context.libraryManagement,
-              });
-              assertChoice = () => {
-                choice?.assertActive();
-              };
-              assertChoice();
-              await assertPlanEdition(tx, attempt, current.entries);
-            }
+            await assertAcquisition(tx, attempt.id, {
+              serverMachineId: context.serverMachineId,
+              libraryManagement: context.libraryManagement,
+            });
+            await assertPlanEdition(tx, attempt, current.entries);
           },
         });
-        const assertStorage = await publicationAuthorityGuard(tx, context, {
+        const assertActive = await publicationAuthorityGuard(tx, context, {
           libraryKind,
           recoveryEpoch: current.scope.recoveryEpoch,
         });
-        const assertActive = () => {
-          assertStorage();
-          assertChoice?.();
-        };
         const files = new FileOperations(context.roots[libraryKind], {
           contentProof,
           authorize: () => {
@@ -248,8 +201,6 @@ export async function changeMediaUpgradeExposureV1<
       return { status: "protected", reason: "upgrade_exposure_file_conflict" };
     if (error instanceof FileGuardError)
       return { status: "protected", reason: error.reason };
-    if (error instanceof MovieChoiceProtection)
-      return { status: "protected", reason: error.code };
     throw error;
   }
 }
@@ -258,7 +209,7 @@ async function prepareExposureContent(
   context: PublicationContext,
   batch: readonly FilePlanEntry[],
   first: FilePlanEntry,
-  { action, movie }: { action: ExposureAction; movie: boolean },
+  { action }: { action: ExposureAction },
 ) {
   const { libraryKind } = first;
   const proof = await prepareContentProof(
@@ -277,9 +228,6 @@ async function prepareExposureContent(
         path: plannedUpgradeAlias(entry),
       },
     ]),
-    movie && action !== "aborted"
-      ? movieContentMeasurementsForInvocation(context, first.operationId)
-      : undefined,
   );
   if (proof.contentProof === undefined)
     throw new Error("Upgrade exposure content proof missing");
@@ -293,25 +241,23 @@ async function admitExposureAction(
     input,
     plan,
     batchIndex,
-    budget,
   }: {
     action: ExposureAction;
     input: MediaUpgradeAttemptV1;
     plan: Plan;
     batchIndex: number;
-    budget: PublicationAuthorityReadBudget;
   },
 ) {
   if (action === "retired")
-    await admitCanonicalRetirement(context, input, plan, budget);
+    await admitCanonicalRetirement(context, input, plan);
   if (action !== "aborted") return false;
   if (
     input.kind === "series-pack" &&
     plan.attemptState === "obsolete" &&
-    (await retireCompensatedPackUpgrade(context, input, batchIndex, budget))
+    (await retireCompensatedPackUpgrade(context, input, batchIndex))
   )
     return true;
-  await admitExposureAbort(context, input, plan, budget);
+  await admitExposureAbort(context, input, plan);
   return false;
 }
 
@@ -349,11 +295,6 @@ async function applyExposureAction(
   else await files.retireStagedImportExposure(descriptor, alias);
 }
 
-function movieInput(input: Extract<MediaUpgradeAttemptV1, { kind: "movie" }>) {
-  const { kind: _kind, ...attempt } = input;
-  return attempt;
-}
-
 async function authorizeExposure(
   tx: Transaction,
   {
@@ -363,7 +304,6 @@ async function authorizeExposure(
     batchIndex,
     check,
     input,
-    budget,
   }: {
     action: ExposureAction;
     context: FileContext;
@@ -371,14 +311,12 @@ async function authorizeExposure(
     batchIndex: number;
     check: () => Promise<void>;
     input: MediaUpgradeAttemptV1;
-    budget: PublicationAuthorityReadBudget;
   },
 ) {
   if (action === "retired") {
     const receipt = await readConsumedMediaUpgradeCanonicalProofV1(
       tx,
       plan.scope,
-      budget,
     );
     if (receipt === null)
       throw new FileGuardError("upgrade_canonical_verification_required");
@@ -387,45 +325,23 @@ async function authorizeExposure(
       identityHash(receipt.proof.access)
     )
       throw new FileGuardError("upgrade_plex_access_changed");
-    await assertMediaUpgradeCanonicalProofCurrentV1(
-      tx,
-      input,
-      receipt.proof,
-      budget,
-    );
+    await assertMediaUpgradeCanonicalProofCurrentV1(tx, input, receipt.proof);
     return;
   }
   if (action === "aborted") {
     if (
-      !(await hasMediaUpgradeExposureAbortV1(
-        tx,
-        plan.scope,
-        input.operationId,
-        budget,
-      ))
+      !(await hasMediaUpgradeExposureAbortV1(tx, plan.scope, input.operationId))
     )
       throw new FileGuardError("upgrade_exposure_abort_unconfirmed");
     return;
   }
-  if (
-    await hasMediaUpgradeExposureAbortV1(
-      tx,
-      plan.scope,
-      input.operationId,
-      budget,
-    )
-  )
+  if (await hasMediaUpgradeExposureAbortV1(tx, plan.scope, input.operationId))
     throw new UpgradeOverlapObsolete("upgrade_exposure_aborted");
   if (plan.attemptState !== "validating")
     throw new UpgradeOverlapObsolete("acquisition_obsolete");
   if (
     batchIndex > 0 &&
-    (await readMediaUpgradeExposureV1(
-      tx,
-      plan.scope,
-      batchIndex - 1,
-      budget,
-    )) === null
+    (await readMediaUpgradeExposureV1(tx, plan.scope, batchIndex - 1)) === null
   )
     throw new UpgradeOverlapObsolete("upgrade_exposure_prefix_missing");
   await check();
@@ -435,16 +351,15 @@ async function admitExposureAbort(
   context: FileContext,
   input: MediaUpgradeAttemptV1,
   plan: Plan,
-  budget: PublicationAuthorityReadBudget,
 ) {
   await context.db.$transaction(async (tx) => {
     await lockUpgradeRuntime(tx, input, plan);
-    const current = await readMediaUpgradePlanV1(tx, input, budget);
+    const current = await readMediaUpgradePlanV1(tx, input);
     // A verification may have committed while its response was lost. Once
     // observed, only publication recovery may decide when to remove the alias.
     if (
       current.attemptState !== "validating" ||
-      (await readMediaUpgradeProofV1(tx, current.scope, budget)) !== null
+      (await readMediaUpgradeProofV1(tx, current.scope)) !== null
     )
       throw new FileGuardError("upgrade_exposure_verified");
     await recordMediaUpgradeExposureAbortV1(
@@ -459,23 +374,16 @@ async function admitCanonicalRetirement(
   context: FileContext,
   input: MediaUpgradeAttemptV1,
   plan: Plan,
-  budget: PublicationAuthorityReadBudget,
 ) {
   await context.db.$transaction(async (tx) => {
     await lockUpgradeRuntime(tx, input, plan);
     const receipt = await consumeMediaUpgradeCanonicalProofV1(
       tx,
       plan.scope,
-      (proof) =>
-        assertMediaUpgradeCanonicalProofCurrentV1(tx, input, proof, budget),
-      budget,
+      (proof) => assertMediaUpgradeCanonicalProofCurrentV1(tx, input, proof),
     );
     if (receipt === null) {
-      const previous = await readMediaUpgradeCanonicalProofV1(
-        tx,
-        plan.scope,
-        budget,
-      );
+      const previous = await readMediaUpgradeCanonicalProofV1(tx, plan.scope);
       throw new FileGuardError(
         previous === null
           ? "upgrade_canonical_verification_required"
@@ -487,15 +395,13 @@ async function admitCanonicalRetirement(
 
 async function lockUpgradeRuntime(
   tx: Transaction,
-  input: MediaUpgradeAttemptV1,
+  _input: MediaUpgradeAttemptV1,
   plan: Plan,
 ) {
-  await (input.kind === "movie"
-    ? lockMovieCommand(tx, input.scope)
-    : lockAcquisitionMedia(
-        tx,
-        plan.scopes.map((scope) => scope.mediaId),
-      ));
+  await lockAcquisitionMedia(
+    tx,
+    plan.scopes.map((scope) => scope.mediaId),
+  );
   if (!(await lockRuntimeAuthority(tx, plan.scope.recoveryEpoch)))
     throw new UpgradeOverlapObsolete("upgrade_runtime_changed");
 }

@@ -1,4 +1,5 @@
 import nodePath from "node:path";
+import { formatPlexEditionTag } from "#shared/variants/contract.ts";
 import { FileGuardError } from "./types.ts";
 
 type Identity = {
@@ -12,6 +13,7 @@ export type NamingItem = Identity & {
   seasonNumber: number | null;
   episodeNumber: number | null;
   parent: (Identity & { parent: Identity | null }) | null;
+  plexEditionLabel?: string | null | undefined;
 };
 function safeTitle(title: string): string {
   const result = title
@@ -28,16 +30,33 @@ function identityName(item: Identity): string {
   return `${safeTitle(item.title)}${year} {tmdb-${String(item.tmdbId)}}`;
 }
 
+/** Formats a Plex movie directory/stem name with optional `{tmdb-...}` and `{edition-...}` tags. */
+export function formatMovieEditionName(input: {
+  title: string;
+  year: number | null;
+  tmdbId?: number | null | undefined;
+  plexEditionLabel?: string | null | undefined;
+}): string {
+  const year = input.year === null ? "" : ` (${String(input.year)})`;
+  const tmdb =
+    input.tmdbId === null || input.tmdbId === undefined
+      ? ""
+      : ` {tmdb-${String(input.tmdbId)}}`;
+  return `${safeTitle(input.title)}${year}${tmdb}${formatPlexEditionTag(input.plexEditionLabel)}`;
+}
+
 /** Plex filenames use catalog identities and explicit episode numbers, never local UUIDs. */
 export function newLibraryPath(
   items: readonly NamingItem[],
   sourceFilename: string,
+  options: { plexEditionLabel?: string | null | undefined } = {},
 ): string {
   const first = items[0];
   if (first === undefined) throw new FileGuardError("media_missing");
   const extension = nodePath.extname(sourceFilename).toLowerCase();
   if (first.kind === "movie" && items.length === 1) {
-    const name = identityName(first);
+    const editionLabel = options.plexEditionLabel ?? first.plexEditionLabel;
+    const name = `${identityName(first)}${formatPlexEditionTag(editionLabel)}`;
     return `${name}/${name}${extension}`;
   }
   const series =

@@ -1,6 +1,5 @@
 import type { FileContext } from "#automation/files/types.ts";
 import type { ReleaseAttributes } from "#shared/contract.ts";
-import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import { assertMeasuredUpgrade } from "./guard.ts";
 import {
   MeasuredContentRejection,
@@ -17,7 +16,6 @@ export async function assertInspectedQualityV1(
     measured: ReleaseAttributes;
     mediaIds: string[];
     attemptMediaIds: string[];
-    movieAccess: MovieChoiceAccess | undefined;
   },
 ) {
   try {
@@ -37,7 +35,7 @@ export async function rejectMeasuredContent(
   context: FileContext,
   input: Pick<
     Parameters<typeof assertInspectedQualityV1>[1],
-    "attemptId" | "attemptMediaIds" | "movieAccess"
+    "attemptId" | "attemptMediaIds"
   >,
   error: MeasuredContentRejection,
 ) {
@@ -45,14 +43,8 @@ export async function rejectMeasuredContent(
     await lockAcquisitionMedia(tx, input.attemptMediaIds);
     await assertAcquisition(tx, input.attemptId, {
       serverMachineId: context.serverMachineId,
-      movieAccess: input.movieAccess,
       libraryManagement: context.libraryManagement,
     });
-    await rejectUnstagedContentV1(
-      tx,
-      input.attemptId,
-      error,
-      context.libraryManagement?.budget,
-    );
+    await rejectUnstagedContentV1(tx, input.attemptId, error);
   });
 }

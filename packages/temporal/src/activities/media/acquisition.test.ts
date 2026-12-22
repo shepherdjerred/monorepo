@@ -1,6 +1,6 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { afterEach, expect, test, vi } from "vitest";
-import type { PlexBindingExecution } from "@shepherdjerred/media/plex-binding";
+import type { PlexExecution } from "@shepherdjerred/media/plex-events";
 import type { createMediaFileRuntime } from "@shepherdjerred/media/automation/network";
 import {
   createAcquisitionNetworkWorkerActivities,
@@ -55,13 +55,10 @@ function environment(at: number) {
     heartbeatTimeoutMs: 30_000,
   });
 }
-function networkRuntime(check: (execution: PlexBindingExecution) => void) {
+function networkRuntime(check: (execution: PlexExecution) => void) {
   return {
     acquisition: {
-      reconcileMediaIntent: (
-        _input: unknown,
-        execution: PlexBindingExecution,
-      ) => {
+      reconcileMediaIntent: (_input: unknown, execution: PlexExecution) => {
         check(execution);
         return Promise.resolve({
           status: "waiting" as const,
@@ -69,17 +66,11 @@ function networkRuntime(check: (execution: PlexBindingExecution) => void) {
           reason: null,
         });
       },
-      submitMediaTorrent: (
-        _input: unknown,
-        execution: PlexBindingExecution,
-      ) => {
+      submitMediaTorrent: (_input: unknown, execution: PlexExecution) => {
         check(execution);
         return Promise.resolve({ status: "submitted" as const, reason: null });
       },
-      observeMediaAcquisition: (
-        _input: unknown,
-        execution: PlexBindingExecution,
-      ) => {
+      observeMediaAcquisition: (_input: unknown, execution: PlexExecution) => {
         check(execution);
         return Promise.resolve({ status: "ready" as const, reason: null });
       },
@@ -213,58 +204,32 @@ function fileRuntime(check: (execution: FileExecution) => void) {
 }
 
 test.each(networkMethods)(
-  "%s captures original SDK observation before a cold runtime and rejects expiry during load",
+  "%s dispatches with active execution across a cold runtime load",
   async (method) => {
     const at = Date.now();
-    const clock = vi.spyOn(Date, "now").mockReturnValue(at);
-    const effect = vi.fn((execution: PlexBindingExecution) => {
-      expect(execution.observed.wall).toBe(at);
-      execution.assertActive();
+    const effect = vi.fn((execution: PlexExecution) => {
+      expect(execution.signal.aborted).toBe(false);
     });
-    const activity = createAcquisitionNetworkWorkerActivities(() => {
-      clock.mockReturnValue(at + 1);
-      return Promise.resolve(networkRuntime(effect));
-    })[method];
+    const activity = createAcquisitionNetworkWorkerActivities(() =>
+      Promise.resolve(networkRuntime(effect)),
+    )[method];
     await environment(at).run(activity, input);
     expect(effect).toHaveBeenCalledTimes(1);
-    clock.mockReturnValue(at);
-    effect.mockClear();
-    const expired = createAcquisitionNetworkWorkerActivities(() => {
-      clock.mockReturnValue(at + 120_001);
-      return Promise.resolve(networkRuntime(effect));
-    })[method];
-    await expect(environment(at).run(expired, input)).rejects.toMatchObject({
-      type: "PlexBindingActivityFailure",
-    });
-    expect(effect).not.toHaveBeenCalled();
   },
 );
 
 test.each(fileMethods)(
-  "%s retains the original Files SDK observation and cannot renew it after lazy loading",
+  "%s dispatches with active Files execution across lazy loading",
   async (method) => {
     const at = Date.now();
-    const clock = vi.spyOn(Date, "now").mockReturnValue(at);
     const effect = vi.fn((execution: FileExecution) => {
-      expect(execution.observed.wall).toBe(at);
-      execution.assertActive();
+      expect(execution.signal.aborted).toBe(false);
     });
-    const activity = createAcquisitionFileWorkerActivities(() => {
-      clock.mockReturnValue(at + 1);
-      return Promise.resolve(fileRuntime(effect));
-    })[method];
+    const activity = createAcquisitionFileWorkerActivities(() =>
+      Promise.resolve(fileRuntime(effect)),
+    )[method];
     await environment(at).run(activity, input);
     expect(effect).toHaveBeenCalledTimes(1);
-    clock.mockReturnValue(at);
-    effect.mockClear();
-    const expired = createAcquisitionFileWorkerActivities(() => {
-      clock.mockReturnValue(at + 120_001);
-      return Promise.resolve(fileRuntime(effect));
-    })[method];
-    await expect(environment(at).run(expired, input)).rejects.toMatchObject({
-      type: "CompensationActivityFailure",
-    });
-    expect(effect).not.toHaveBeenCalled();
   },
 );
 

@@ -4,9 +4,6 @@ import {
   settleCompensatedSeasonDuplicate,
 } from "./acquisition-management/compensated-season-pack.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
-import { networkMovieAccess } from "./editions/access.ts";
-import { assertAttemptMovieChoice } from "./editions/choice.ts";
-import { MovieChoiceProtection } from "#infrastructure/movie-editions/errors.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { z } from "zod";
 import type { MediaAutomationContext } from "./context.ts";
@@ -25,7 +22,7 @@ import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 import { loadProfile } from "./acquisition-candidates.ts";
 import { authorizedSubmission } from "./reconciliation/submission.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
+import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { assertAttemptIdentity } from "#infrastructure/acquisition-identity/authority.ts";
 import { assertLegacySubmissionSponsor } from "#infrastructure/acquisition-identity/sponsor.ts";
 import { effectiveCandidate } from "#domain/acquisition-identity/effective.ts";
@@ -33,7 +30,7 @@ import {
   lockEffectiveRequests,
   effectiveRequestWhere,
 } from "#infrastructure/request-claims.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
 import { managedSeriesIdentity } from "#shared/acquisition/library-management.ts";
 import { acknowledgeManagedAcquisition } from "./acquisition-management/acknowledgement.ts";
@@ -41,10 +38,6 @@ import {
   validManagedAttempt,
   projectManagedSubmission,
 } from "./acquisition-management/attempt.ts";
-import {
-  PLEX_EXCLUSION_PROOF_REQUIRED,
-  hasLibraryPlexExclusionDatabaseProof,
-} from "./plex-exclusion/proof.ts";
 const GenerationsSchema = z.record(z.string(), z.number().int().nonnegative());
 const ProfileSnapshotSchema = z.object({
   profileId: z.string(),
@@ -67,11 +60,7 @@ export async function validAttempt(
   if (!runtime.active || runtime.epoch !== attempt.recoveryEpoch) return false;
   if (managedSeriesIdentity(attempt.identityEvidence) !== null)
     return validManagedAttempt(context, attempt);
-  const movieAccess =
-    attempt.state === "imported"
-      ? undefined
-      : await networkMovieAccess(context, attempt.mediaIds);
-  const access = { serverMachineId: context.serverMachineId, movieAccess };
+  const access = { serverMachineId: context.serverMachineId };
   const generations = GenerationsSchema.parse(attempt.generations);
   if (attempt.state !== "imported")
     ProfileSnapshotSchema.parse(attempt.failure);
@@ -109,13 +98,12 @@ export async function validAttempt(
   }
   const identity = await serializable(context.db, async (tx) => {
     await lockAcquisitionMedia(tx, attempt.mediaIds);
-    await assertNoPublicationCompensationFence(tx, {
+    await assertNoPendingSeriesPackPublicationV1(tx, {
       mediaIds: attempt.mediaIds,
     });
     await lockEffectiveRequests(tx, attempt.mediaIds);
     if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch))) return null;
     if (attempt.state !== "imported") {
-      await assertAttemptMovieChoice(tx, attempt.id, movieAccess);
       await assertLegacySubmissionSponsor(tx, attempt, access);
     }
     return await assertAttemptIdentity(tx, attempt, access);
@@ -138,14 +126,12 @@ export async function validAttempt(
     if (intent.generation === generations[intent.mediaId]) continue;
     await serializable(context.db, async (tx) => {
       await lockAcquisitionMedia(tx, attempt.mediaIds);
-      await assertNoPublicationCompensationFence(tx, {
+      await assertNoPendingSeriesPackPublicationV1(tx, {
         mediaIds: attempt.mediaIds,
       });
       await lockEffectiveRequests(tx, attempt.mediaIds);
       if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch)))
         throw new IntegrationError("media", "conflict");
-      if (attempt.state !== "imported")
-        await assertAttemptMovieChoice(tx, attempt.id, movieAccess);
       await assertAttemptIdentity(tx, attempt, access);
       await tx.mediaItem.update({
         where: { id: intent.mediaId },
@@ -246,15 +232,6 @@ async function submissionPrerequisite(
     return { status: "obsolete", reason: "intent_changed" };
   if (!recovering && !(await context.gates.acquisition()))
     return { status: "blocked", reason: "acquisition_disabled" };
-  if (
-    !recovering &&
-    !["imported", "completed"].includes(attempt.state) &&
-    !(await hasLibraryPlexExclusionDatabaseProof(
-      context.db,
-      context.libraryManagement === undefined ? "movies" : "tv",
-    ))
-  )
-    return { status: "blocked", reason: PLEX_EXCLUSION_PROOF_REQUIRED };
   return null;
 }
 
@@ -277,8 +254,7 @@ async function prepareAndSubmit(
   });
   if (
     reason === "submission_authority_changed" &&
-    managedSeriesIdentity(attempt.identityEvidence) !== null &&
-    !(await validManagedAttempt(context, attempt))
+    !(await validAttempt(context, attempt.id))
   )
     return { status: "obsolete", reason: "intent_changed" };
   return reason === null ? null : { status: "blocked", reason };
@@ -297,7 +273,7 @@ async function registerObservedSubmission(
   });
   const registered = await serializable(context.db, async (tx) => {
     await lockAcquisitionMedia(tx, attempt.mediaIds);
-    await assertNoPublicationCompensationFence(tx, {
+    await assertNoPendingSeriesPackPublicationV1(tx, {
       mediaIds: attempt.mediaIds,
     });
     await lockEffectiveRequests(tx, attempt.mediaIds);
@@ -308,7 +284,6 @@ async function registerObservedSubmission(
     });
     if (
       currentRuntime.mode !== "active" ||
-      !currentRuntime.ownershipConfirmed ||
       currentRuntime.recoveryEpoch !== attempt.recoveryEpoch
     )
       return false;
@@ -434,38 +409,32 @@ export async function submitNew(
   if (claimed.count !== 1) return "submission_outcome_unknown";
   try {
     const savePath = path.join(context.downloadRoot, "media", attempt.id);
-    const authorized = await authorize(
-      context,
-      attempt,
-      async (signal, beforeMutation) => {
-        if (candidate.download.kind === "magnet")
-          await context.qbittorrent.submit(
-            {
-              operationId: attempt.operationId,
-              attemptId: attempt.id,
-              hash: candidate.infoHash,
-              magnet: candidate.download.value,
-              savePath,
-            },
-            signal,
-            beforeMutation,
-          );
-        else {
-          if (bytes === null) throw new Error("Prepared torrent bytes missing");
-          await context.qbittorrent.submitTorrent(
-            {
-              operationId: attempt.operationId,
-              attemptId: attempt.id,
-              hash: candidate.infoHash,
-              bytes,
-              savePath,
-            },
-            signal,
-            beforeMutation,
-          );
-        }
-      },
-    );
+    const authorized = await authorize(context, attempt, async (signal) => {
+      if (candidate.download.kind === "magnet")
+        await context.qbittorrent.submit(
+          {
+            operationId: attempt.operationId,
+            attemptId: attempt.id,
+            hash: candidate.infoHash,
+            magnet: candidate.download.value,
+            savePath,
+          },
+          signal,
+        );
+      else {
+        if (bytes === null) throw new Error("Prepared torrent bytes missing");
+        await context.qbittorrent.submitTorrent(
+          {
+            operationId: attempt.operationId,
+            attemptId: attempt.id,
+            hash: candidate.infoHash,
+            bytes,
+            savePath,
+          },
+          signal,
+        );
+      }
+    });
     if (!authorized) {
       await context.db.acquisitionAttempt.updateMany({
         where: { id: attempt.id, state: "submitting" },
@@ -475,13 +444,6 @@ export async function submitNew(
     }
     return null;
   } catch (error) {
-    if (error instanceof MovieChoiceProtection) {
-      await context.db.acquisitionAttempt.updateMany({
-        where: { id: attempt.id, state: "submitting" },
-        data: { state: "reserved" },
-      });
-      return error.code;
-    }
     await context.db.acquisitionAttempt.update({
       where: { id: attempt.id },
       data: { state: "submission_unknown" },

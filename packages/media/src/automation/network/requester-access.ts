@@ -22,7 +22,7 @@ export function createRequesterAccessRefresh(
         behavior.get("permittedMovieSectionId"),
         behavior.get("permittedTvSectionId"),
       ]);
-      execution.assertActive();
+      execution.signal.throwIfAborted();
       return new PlexPinAuthentication(
         {
           ...settings,

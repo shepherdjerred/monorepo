@@ -6,6 +6,7 @@ import type { MediaAutomationContext } from "#automation/context.ts";
 import { effectiveCandidate } from "#domain/acquisition-identity/effective.ts";
 import { chooseUpgrade } from "#domain/quality.ts";
 import { currentRelease } from "#automation/acquisition-candidates.ts";
+import { isUpgradeLocked } from "#automation/variants/acquisition-filter.ts";
 
 /** Every episode in a pack must improve under the actual captured profile. */
 export async function candidateUpgradeAllowed(
@@ -25,7 +26,8 @@ export async function candidateUpgradeAllowed(
   };
   const candidate =
     input.identity === null ? raw : effectiveCandidate(raw, input.identity);
-  for (const mediaId of input.mediaIds)
+  for (const mediaId of input.mediaIds) {
+    if (await isUpgradeLocked(context.db, mediaId)) return false;
     if (
       !chooseUpgrade({
         phase: "listing",
@@ -36,5 +38,6 @@ export async function candidateUpgradeAllowed(
       }).upgrade
     )
       return false;
+  }
   return true;
 }

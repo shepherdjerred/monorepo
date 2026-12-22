@@ -12,7 +12,22 @@ import {
   type FetchTransport,
 } from "./http.ts";
 import { releaseTitleEvidence } from "./provider-title-evidence.ts";
+import {
+  ProviderHashSchema as HashSchema,
+  checkedMagnet,
+  magnetFor,
+  sameOriginUrl,
+} from "./provider-urls.ts";
 import type { TrackerProviderIdSchema } from "#shared/admin.ts";
+function optionalMeta(
+  leechers: number | null | undefined,
+  publishDate: string | null | undefined,
+) {
+  return {
+    ...(leechers === undefined ? {} : { leechers }),
+    ...(publishDate === undefined ? {} : { publishDate }),
+  };
+}
 export function boundedBytes(
   response: Response,
   maximum: number,
@@ -21,10 +36,6 @@ export function boundedBytes(
   return readBoundedBytes(response, maximum, service);
 }
 
-const HashSchema = z
-  .string()
-  .regex(/^(?:[a-f\d]{40}|[a-f\d]{64})$/iu)
-  .transform((value) => value.toLowerCase());
 const CountSchema = z.union([
   z.number().int().nonnegative(),
   z.string().regex(/^\d+$/u).transform(Number),
@@ -61,6 +72,8 @@ export type ProviderCandidate = {
   title: string;
   sizeBytes: number;
   seeders: number | null;
+  leechers?: number | null | undefined;
+  publishDate?: string | null | undefined;
   infoHash: string;
   detailsUrl: string;
   download: { kind: "magnet" | "torrent"; value: string };
@@ -78,6 +91,8 @@ const KnabenResponseSchema = z.object({
       bytes: CountSchema,
       hash: HashSchema.nullable(),
       seeders: CountSchema,
+      peers: CountSchema.nullish(),
+      date: z.string().nullish(),
       details: z.url(),
       magnetUrl: z.string().nullable(),
       link: z.url().nullish(),
@@ -175,6 +190,7 @@ export class KnabenProvider {
               ]),
               sizeBytes: hit.bytes,
               seeders: hit.seeders,
+              ...optionalMeta(hit.peers, hit.date),
               infoHash: hit.hash,
               detailsUrl: hit.details,
               download:
@@ -197,6 +213,8 @@ const PirateBayResponseSchema = z.array(
     info_hash: z.string(),
     size: CountSchema,
     seeders: CountSchema,
+    leechers: CountSchema.nullish(),
+    added: z.string().nullish(),
     category: CountSchema.optional(),
   }),
 );
@@ -272,6 +290,7 @@ export class PirateBayProvider {
         ]),
         sizeBytes: item.size,
         seeders: item.seeders,
+        ...optionalMeta(item.leechers, item.added),
         infoHash: hash,
         detailsUrl: `https://thepiratebay.org/description.php?id=${encodeURIComponent(item.id)}`,
         download: { kind: "magnet", value: magnetFor(hash, item.name) },
@@ -290,6 +309,8 @@ const PrivateResponseSchema = z.object({
       info_hash: HashSchema,
       file_size: CountSchema,
       seed: CountSchema.nullable(),
+      leech: CountSchema.nullish(),
+      created_at: z.string().nullish(),
     }),
   ),
 });
@@ -433,6 +454,7 @@ export class AvistazFamilyProvider {
             : item.file_name,
         sizeBytes: item.file_size,
         seeders: item.seed,
+        ...optionalMeta(item.leech, item.created_at),
         infoHash: item.info_hash,
         detailsUrl: details.href,
         download: { kind: "torrent", value: download.href },
@@ -472,37 +494,4 @@ export class AvistazFamilyProvider {
       Authorization: `Bearer ${this.token}`,
     };
   }
-}
-
-export function sameOriginUrl(value: string, base: string): URL {
-  const url = new URL(value, base);
-  if (
-    url.origin !== new URL(base).origin ||
-    url.username !== "" ||
-    url.password !== "" ||
-    url.hash !== ""
-  )
-    throw new IntegrationError("provider", "invalid-response");
-  return url;
-}
-
-export function magnetFor(hash: string, name: string): string {
-  HashSchema.parse(hash);
-  return `magnet:?${new URLSearchParams({ xt: hash.length === 40 ? `urn:btih:${hash}` : `urn:btmh:1220${hash}`, dn: name }).toString()}`;
-}
-
-function checkedMagnet(value: string, hash: string): string {
-  const parsed = new URL(value);
-  if (
-    parsed.protocol !== "magnet:" ||
-    !parsed.searchParams
-      .getAll("xt")
-      .some(
-        (xt) =>
-          xt.toLowerCase() === `urn:btih:${hash}` ||
-          xt.toLowerCase() === `urn:btmh:1220${hash}`,
-      )
-  )
-    throw new IntegrationError("provider", "invalid-response");
-  return value;
 }

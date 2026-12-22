@@ -2,16 +2,12 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import type { PublicationContext } from "#automation/publication-proof/invocation.ts";
 import { assertPublicationActive } from "#automation/publication-proof/invocation.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import {
-  assertRuntime,
-  assertNoMediaSubtitleReplacement,
-} from "#automation/files/guards.ts";
-import { recordsAuthorized } from "#infrastructure/handoff/authority.ts";
+import { assertRuntime } from "#automation/files/guards.ts";
+import { recordsAuthorized } from "#infrastructure/runtime/authority.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { lockPublicationRows } from "#infrastructure/publication-proof/locks.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { publicationAuthorityDeadline } from "#automation/publication-proof/authority.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
+import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import type { SeriesPackPublicationIntentRefV3 } from "#shared/acquisition/series-pack-publication-v1.ts";
 
 /** Reverting an actual uncommitted prefix needs present ownership, not renewed acquisition consent. */
@@ -52,16 +48,14 @@ export async function authorizeSeriesPackInverseV1(
     }))
   )
     throw new FileGuardError("record_ownership_unconfirmed");
-  await assertNoMediaSubtitleReplacement(tx, intent.mediaIds);
   for (const item of intent.entries) {
     if (await tx.libraryAsset.count({ where: { id: item.entry.assetId } }))
       throw new FileGuardError("publication_compensation_committed");
   }
-  const deadline = await publicationAuthorityDeadline(tx, context, {
+  const assertActive = await publicationAuthorityGuard(tx, context, {
     libraryKind: "tv",
     recoveryEpoch: intent.birthEpoch,
   });
-  await bindPlexTransactionDeadline(tx, deadline);
-  deadline.assertActive();
-  return deadline;
+  assertActive();
+  return assertActive;
 }

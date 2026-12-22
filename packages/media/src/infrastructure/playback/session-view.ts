@@ -88,7 +88,7 @@ export function readPlaybackMedia(
   return repeatableRead(db, async (tx) => {
     const { reader } = await assessVisibilityAccess(tx, actor, server);
     if (reader === null) return new Map();
-    const claims = await tx.plexItemClaim.findMany({
+    const bindings = await tx.plexBinding.findMany({
       where: {
         serverMachineId: server.serverMachineId,
         ratingKey: { in: ratingKeys },
@@ -96,10 +96,10 @@ export function readPlaybackMedia(
       select: { ratingKey: true, mediaId: true },
     });
     const titles = await tx.mediaItem.findMany({
-      where: { id: { in: [...new Set(claims.map((row) => row.mediaId))] } },
+      where: { id: { in: [...new Set(bindings.map((row) => row.mediaId))] } },
       select: linkSelect,
     });
-    return playbackMediaByRatingKey(claims, titles, reader.visible);
+    return playbackMediaByRatingKey(bindings, titles, reader.visible);
   });
 }
 

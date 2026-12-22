@@ -17,15 +17,9 @@ import { validateSubtitle } from "#integrations/subtitle-validation.ts";
 import {
   lockRuntimeAuthority,
   recordsAuthorized,
-} from "#infrastructure/handoff/authority.ts";
-import { assertNoSubtitleReplacement } from "#infrastructure/subtitle-replacement/locks.ts";
+} from "#infrastructure/runtime/authority.ts";
 import { fileOperations } from "#automation/files/file-operations.ts";
 import { requirePublicationExecution } from "#automation/publication-proof/invocation.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import {
-  authorizeMovieSubtitleSpeechV4,
-  movieSubtitleSpeechOperation,
-} from "./movie-speech-authority.ts";
 
 /** Read-only video measurement and candidate-only evidence; never publishes or changes the provider's forced label. */
 export async function prepareSubtitleSpeechV1(
@@ -71,29 +65,8 @@ export async function prepareSubtitleSpeechV1(
   );
   const asset = subtitle.asset;
   const mediaIds = asset.coverage.map((c) => c.mediaId);
-  const movie = movieSubtitleSpeechOperation(operation, subtitle);
-  const budget =
-    context.movieManagement?.budget ?? new PublicationAuthorityReadBudget();
-  let movieFreshness:
-    | Awaited<ReturnType<typeof authorizeMovieSubtitleSpeechV4>>
-    | undefined;
-  if (movie !== null) budget.consume(3 + asset.coverage.length);
   const authorize = async () => {
-    execution.assertActive();
     execution.signal.throwIfAborted();
-    if (movie !== null) {
-      movieFreshness?.assertActive();
-      const current = await authorizeMovieSubtitleSpeechV4(context, {
-        target: movie,
-        subtitle,
-        asset,
-        budget,
-        execution,
-      });
-      movieFreshness ??= current;
-      movieFreshness.assertActive();
-      return;
-    }
     if (
       !(await context.enabled.acquisition()) ||
       !asset.owned ||
@@ -113,7 +86,6 @@ export async function prepareSubtitleSpeechV1(
     await context.db.$transaction(async (tx) => {
       if (!(await lockRuntimeAuthority(tx, subtitle.ownershipEpoch)))
         throw new FileGuardError("runtime_protected");
-      await assertNoSubtitleReplacement(tx, [asset.id]);
       const current = await tx.libraryAsset.findUniqueOrThrow({
         where: { id: asset.id },
       });
@@ -138,9 +110,7 @@ export async function prepareSubtitleSpeechV1(
   if ((await realpath(path)) !== path)
     throw new FileGuardError("subtitle_speech_video_unsafe");
   const checkpoint = async () => {
-    execution.assertActive();
     execution.signal.throwIfAborted();
-    movieFreshness?.assertActive();
     await context.checkpoint("subtitle-speech-measurement");
   };
   // One full integrity read; subsequent checks retain that descriptor/ancestor identity, not a second hash.

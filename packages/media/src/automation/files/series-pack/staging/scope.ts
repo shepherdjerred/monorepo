@@ -1,6 +1,5 @@
 import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   loadSeriesPackStagingReceiptV1,
   type SeriesPackStagingReceiptV1,
@@ -22,17 +21,15 @@ export async function retainedSeriesPackStagingScopeV1(
     input: SeriesPackStagingInputV1;
     own: SeriesPackStagingReceiptV1 | null;
   },
-  budget: PublicationAuthorityReadBudget,
 ) {
   const { attempt, observation, input, own } = selected;
   const first =
     input.batchIndex === 0
       ? own
-      : await loadSeriesPackStagingReceiptV1(
-          tx,
-          { attemptId: input.attemptId, batchIndex: 0 },
-          budget,
-        );
+      : await loadSeriesPackStagingReceiptV1(tx, {
+          attemptId: input.attemptId,
+          batchIndex: 0,
+        });
   if (input.batchIndex > 0 && first?.result == null)
     throw new FileGuardError("series_pack_staging_first_batch_required");
   const scope =

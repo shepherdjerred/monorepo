@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { replacementReady } from "./replacement.ts";
 import { compileQualityGuide } from "#domain/quality-guide/compile.ts";
 import guide from "#domain/quality-guide/guide-fixture.json";
-import { prepareResolvedEvidence } from "#migration/runtime-evidence.ts";
+import { prepareResolvedEvidence } from "#automation/resolved-evidence/runtime-evidence.ts";
 
 const profile = compileQualityGuide("movie", {
   revision: guide.revision,

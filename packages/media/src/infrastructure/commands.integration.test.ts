@@ -153,11 +153,6 @@ test("catalog-only detail and release reads leave the target absent", async () =
     await cluster.database.mediaIntent.count({ where: { mediaId: media.id } }),
   ).toBe(0);
   expect(
-    await cluster.database.mediaEditionDefinition.count({
-      where: { rootMediaId: media.id },
-    }),
-  ).toBe(0);
-  expect(
     await cluster.database.mediaItem.findUniqueOrThrow({
       where: { id: media.id },
     }),

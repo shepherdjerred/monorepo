@@ -3,15 +3,14 @@ import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { expect, test } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
 import { searchCandidates, loadProfile } from "./acquisition-candidates.ts";
-import { importResolvedProfiles } from "#migration/profile-import.ts";
-import snapshot from "#migration/fixtures/resolved-profiles.json";
+import { importResolvedProfiles } from "#automation/resolved-evidence/profile-import.ts";
+import snapshot from "#automation/resolved-evidence/fixtures/resolved-profiles.json";
 import {
   QualityRulesSchema,
   PublicReleaseAttributesSchema,
 } from "#shared/api.ts";
 import { persistCandidateSnapshot } from "./candidate-evidence.ts";
 import { StoredCandidateSchema } from "./providers.ts";
-import { captureMovieAttemptChoice } from "#infrastructure/movie-editions/authority.ts";
 
 const { database, context, fixture } = automationTestHarness();
 test("candidate selection persists source evidence and refreshes only unclaimed immutable identities", async () => {
@@ -86,15 +85,6 @@ test("candidate selection persists source evidence and refreshes only unclaimed 
   });
   await db.acquisitionAttempt.create({
     data: {
-      ...(await captureMovieAttemptChoice(db, {
-        sponsorRequestId: request.id,
-        scope: {
-          rootMediaId: f.media.id,
-          mediaId: f.media.id,
-          edition: "default",
-        },
-        access: { serverMachineId: "fixture-server", movieSectionId: "1" },
-      })),
       releaseId: release.id,
       sponsorRequestId: request.id,
       mediaIds: [f.media.id],

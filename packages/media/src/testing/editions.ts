@@ -12,14 +12,12 @@ export async function createTestDefaultTarget(
     Prisma.MediaIntentUpdateInput,
     | "media"
     | "edition"
-    | "definition"
     | "requests"
     | "reservations"
     | "coverage"
     | "watchStates"
     | "holds"
     | "retention"
-    | "recoveryHolds"
     | "subtitlePolicies"
   > = {},
 ) {

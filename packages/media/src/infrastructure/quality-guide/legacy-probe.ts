@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 export const LEGACY_PROBE_KIND = "media_playback_evidence_v1";
 
@@ -41,7 +40,6 @@ export function legacyProbeKey(asset: PhysicalIdentity) {
 export async function playbackProperties(
   db: Pick<Prisma.TransactionClient, "applicationEvent">,
   asset: PhysicalIdentity & { properties: unknown },
-  budget?: PublicationAuthorityReadBudget,
 ) {
   const properties = z.record(z.string(), z.json()).parse(asset.properties);
   if (properties["videoCompatibility"] !== undefined || asset.checksum === null)
@@ -50,7 +48,6 @@ export async function playbackProperties(
     where: { dedupeKey: legacyProbeKey(asset) },
     select: { kind: true, payload: true },
   });
-  budget?.consume(1);
   if (observation === null) return properties;
   const proof = LegacyProbeSchema.parse(observation.payload);
   if (

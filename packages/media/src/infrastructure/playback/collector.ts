@@ -9,6 +9,7 @@ import {
   playbackCompleted,
 } from "#domain/household/playback.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
+import { syncCompletedPlaybackSummary } from "#infrastructure/watch-history/live-sync.ts";
 
 /** Whole-server observation, with a separate owner-scoped Plex token and model. */
 export class PrismaPlaybackCollector {
@@ -61,7 +62,13 @@ export class PrismaPlaybackCollector {
             state: { not: "stopped" },
             source: "plex",
           },
-          select: { id: true, lastSeenAt: true },
+          select: {
+            id: true,
+            lastSeenAt: true,
+            ratingKey: true,
+            userId: true,
+            reportingCompleted: true,
+          },
           take: 1001,
         });
         if (active.length > 1000)
@@ -86,6 +93,14 @@ export class PrismaPlaybackCollector {
               where: { id: row.id },
               data: { state: "stopped", stoppedAt: row.lastSeenAt },
             });
+            if (row.reportingCompleted) {
+              await syncCompletedPlaybackSummary(tx, {
+                serverMachineId: this.serverMachineId,
+                ratingKey: row.ratingKey,
+                userId: row.userId,
+                watchedAt: row.lastSeenAt,
+              });
+            }
             completed++;
           }
         }
@@ -122,38 +137,25 @@ export class PrismaPlaybackCollector {
   }
 }
 
-async function observeSession(
+async function updateExistingSession(
   tx: Prisma.TransactionClient,
+  previous: {
+    id: string;
+    serverAccountId: string;
+    ratingKey: string;
+    playerId: string;
+    state: string;
+    lastSeenAt: Date;
+    lastProgressMs: number;
+    maxProgressMs: number;
+    watchedMs: number;
+    userId: string | null;
+  },
   session: PlexPlaybackSession,
   context: { serverMachineId: string; userId: string | null; now: Date },
 ) {
   const { serverMachineId, userId, now } = context;
   const completed = session.state === "stopped";
-  const identity = {
-    source: "plex",
-    sourceInstanceId: serverMachineId,
-    sourceSessionId: session.sessionId,
-  };
-  const prior = await tx.playbackSessionIdentity.findUnique({
-    where: { source_sourceInstanceId_sourceSessionId: identity },
-    include: { session: true },
-  });
-  if (prior === null) {
-    const row = await tx.playbackSession.create({
-      data: {
-        ...snapshot(session),
-        serverMachineId,
-        userId,
-        startedAt: now,
-        lastSeenAt: now,
-        stoppedAt: completed ? now : null,
-        source: "plex",
-        identities: { create: identity },
-      },
-    });
-    return { id: row.id, completed };
-  }
-  const previous = prior.session;
   if (
     previous.serverAccountId !== session.serverAccountId ||
     previous.ratingKey !== session.ratingKey ||
@@ -173,12 +175,17 @@ async function observeSession(
     previousState: previous.state,
     state: session.state,
   });
+  const isReportingCompleted = playbackCompleted(
+    Math.max(previous.maxProgressMs, session.progressMs),
+    session.durationMs,
+  );
+  const nextUserId = previous.userId === userId ? userId : null;
   await tx.playbackSession.update({
     where: { id: previous.id },
     data: {
       // A session spanning a profile reassignment has no single verified
       // viewer. Keep it owner-only, including on subsequent samples.
-      userId: previous.userId === userId ? userId : null,
+      userId: nextUserId,
       state: session.state,
       stoppedAt: completed ? now : null,
       decision: session.decision,
@@ -187,16 +194,62 @@ async function observeSession(
       maxProgressMs: Math.max(previous.maxProgressMs, session.progressMs),
       watchedMs: { increment: advance },
       durationMs: session.durationMs,
-      reportingCompleted: playbackCompleted(
-        Math.max(previous.maxProgressMs, session.progressMs),
-        session.durationMs,
-      ),
+      reportingCompleted: isReportingCompleted,
       ...(advance > 0 && previous.watchedMs + advance >= MINIMUM_PLAY_MS
         ? { meaningfulProgressAt: now }
         : {}),
     },
   });
+  if (completed && isReportingCompleted) {
+    await syncCompletedPlaybackSummary(tx, {
+      serverMachineId,
+      ratingKey: session.ratingKey,
+      userId: nextUserId,
+      watchedAt: now,
+    });
+  }
   return { id: previous.id, completed };
+}
+
+async function observeSession(
+  tx: Prisma.TransactionClient,
+  session: PlexPlaybackSession,
+  context: { serverMachineId: string; userId: string | null; now: Date },
+) {
+  const { serverMachineId, userId, now } = context;
+  const completed = session.state === "stopped";
+  const identity = {
+    source: "plex",
+    sourceInstanceId: serverMachineId,
+    sourceSessionId: session.sessionId,
+  };
+  const prior = await tx.playbackSessionIdentity.findUnique({
+    where: { source_sourceInstanceId_sourceSessionId: identity },
+    include: { session: true },
+  });
+  if (prior !== null)
+    return updateExistingSession(tx, prior.session, session, context);
+  const row = await tx.playbackSession.create({
+    data: {
+      ...snapshot(session),
+      serverMachineId,
+      userId,
+      startedAt: now,
+      lastSeenAt: now,
+      stoppedAt: completed ? now : null,
+      source: "plex",
+      identities: { create: identity },
+    },
+  });
+  if (completed && row.reportingCompleted) {
+    await syncCompletedPlaybackSummary(tx, {
+      serverMachineId,
+      ratingKey: session.ratingKey,
+      userId,
+      watchedAt: now,
+    });
+  }
+  return { id: row.id, completed };
 }
 
 function snapshot(session: PlexPlaybackSession) {

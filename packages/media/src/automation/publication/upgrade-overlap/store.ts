@@ -1,8 +1,7 @@
 import { z } from "zod";
 import type { Operation, Prisma } from "#generated/prisma/client.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { canonicalJson } from "#migration/profile-import.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 import {
   UpgradeCanonicalProofV1Schema,
   UpgradeExposureV1Schema,
@@ -132,12 +131,10 @@ export async function readMediaUpgradeExposureV1(
   tx: Prisma.TransactionClient,
   scope: UpgradeOverlapScopeV1,
   batchIndex: number,
-  budget?: PublicationAuthorityReadBudget,
 ) {
   const key = `${prefix(exposureKind, scope)}:${String(batchIndex)}`;
   const row = await tx.operation.findUnique({ where: { idempotencyKey: key } });
   if (row === null) return null;
-  budget?.consume(1);
   const envelope = readEnvelope(row, exposureKind, key, scope);
   const exposure = UpgradeExposureV1Schema.parse(envelope.value);
   assertScope(exposure, scope);
@@ -161,10 +158,8 @@ function readProof(row: Operation, scope: UpgradeOverlapScopeV1) {
 export async function readMediaUpgradeProofV1(
   tx: Prisma.TransactionClient,
   scope: UpgradeOverlapScopeV1,
-  budget?: PublicationAuthorityReadBudget,
 ) {
   const row = await latestProof(tx, scope, proofKind);
-  budget?.consume(row === null ? 0 : 1);
   return row === null ? null : readProof(row, scope);
 }
 
@@ -199,9 +194,8 @@ export function recordMediaUpgradeProofV1(
 export async function readConsumedMediaUpgradeProofV1(
   tx: Prisma.TransactionClient,
   scope: UpgradeOverlapScopeV1,
-  budget?: PublicationAuthorityReadBudget,
 ) {
-  const parent = await readConsumption(tx, consumeKind, scope, budget);
+  const parent = await readConsumption(tx, consumeKind, scope);
   if (parent === null) return null;
   const receipt = readProof(parent.proofRow, scope);
   assertConsumedProof(parent.consumed, receipt);
@@ -212,12 +206,10 @@ async function readConsumption(
   tx: Prisma.TransactionClient,
   kind: string,
   scope: UpgradeOverlapScopeV1,
-  budget: PublicationAuthorityReadBudget | undefined,
 ) {
   const key = prefix(kind, scope);
   const row = await tx.operation.findUnique({ where: { idempotencyKey: key } });
   if (row === null) return null;
-  budget?.consume(1);
   const consumed = UpgradeOverlapConsumptionV1Schema.parse(
     readEnvelope(row, kind, key, scope).value,
   );
@@ -225,7 +217,6 @@ async function readConsumption(
   const proofRow = await tx.operation.findUniqueOrThrow({
     where: { id: consumed.proof.receiptId },
   });
-  budget?.consume(1);
   return { consumed, proofRow };
 }
 
@@ -253,11 +244,10 @@ export async function consumeMediaUpgradeProofV1(
   tx: Prisma.TransactionClient,
   scope: UpgradeOverlapScopeV1,
   confirmCurrent: (proof: UpgradeOverlapProofV1) => Promise<void>,
-  budget?: PublicationAuthorityReadBudget,
 ) {
-  const consumed = await readConsumedMediaUpgradeProofV1(tx, scope, budget);
+  const consumed = await readConsumedMediaUpgradeProofV1(tx, scope);
   if (consumed !== null) return consumed;
-  const current = await readMediaUpgradeProofV1(tx, scope, budget);
+  const current = await readMediaUpgradeProofV1(tx, scope);
   return consumeFreshProof(tx, {
     kind: consumeKind,
     scope,
@@ -305,19 +295,16 @@ function canonicalProofKey(proof: UpgradeCanonicalProofV1) {
 export async function readMediaUpgradeCanonicalProofV1(
   tx: Prisma.TransactionClient,
   scope: UpgradeOverlapScopeV1,
-  budget?: PublicationAuthorityReadBudget,
 ) {
   const row = await latestProof(tx, scope, canonicalProofKind);
   if (row === null) return null;
-  budget?.consume(1);
-  return readCanonicalProof(tx, row, scope, budget);
+  return readCanonicalProof(tx, row, scope);
 }
 
 async function readCanonicalProof(
   tx: Prisma.TransactionClient,
   row: Operation,
   scope: UpgradeOverlapScopeV1,
-  budget: PublicationAuthorityReadBudget | undefined,
 ) {
   const proof = UpgradeCanonicalProofV1Schema.parse(
     Envelope.parse(row.payload).value,
@@ -329,18 +316,17 @@ async function readCanonicalProof(
     scope,
   );
   assertScope(proof, scope);
-  await assertOriginalOverlap(tx, proof, budget);
+  await assertOriginalOverlap(tx, proof);
   return { receiptId: row.id, receiptHash: envelope.hash, proof };
 }
 
 export async function readConsumedMediaUpgradeCanonicalProofV1(
   tx: Prisma.TransactionClient,
   scope: UpgradeOverlapScopeV1,
-  budget?: PublicationAuthorityReadBudget,
 ) {
-  const parent = await readConsumption(tx, canonicalConsumeKind, scope, budget);
+  const parent = await readConsumption(tx, canonicalConsumeKind, scope);
   if (parent === null) return null;
-  const receipt = await readCanonicalProof(tx, parent.proofRow, scope, budget);
+  const receipt = await readCanonicalProof(tx, parent.proofRow, scope);
   assertConsumedProof(parent.consumed, receipt);
   return receipt;
 }
@@ -350,18 +336,13 @@ export async function consumeMediaUpgradeCanonicalProofV1(
   tx: Prisma.TransactionClient,
   scope: UpgradeOverlapScopeV1,
   confirmCurrent: (proof: UpgradeCanonicalProofV1) => Promise<void>,
-  budget?: PublicationAuthorityReadBudget,
 ) {
-  const consumed = await readConsumedMediaUpgradeCanonicalProofV1(
-    tx,
-    scope,
-    budget,
-  );
+  const consumed = await readConsumedMediaUpgradeCanonicalProofV1(tx, scope);
   if (consumed !== null) {
     await confirmCurrent(consumed.proof);
     return consumed;
   }
-  const current = await readMediaUpgradeCanonicalProofV1(tx, scope, budget);
+  const current = await readMediaUpgradeCanonicalProofV1(tx, scope);
   return consumeFreshProof(tx, {
     kind: canonicalConsumeKind,
     scope,
@@ -373,10 +354,9 @@ export async function consumeMediaUpgradeCanonicalProofV1(
 export async function recordMediaUpgradeCanonicalProofV1(
   tx: Prisma.TransactionClient,
   raw: UpgradeCanonicalProofV1,
-  budget?: PublicationAuthorityReadBudget,
 ) {
   const proof = UpgradeCanonicalProofV1Schema.parse(raw);
-  await assertOriginalOverlap(tx, proof, budget);
+  await assertOriginalOverlap(tx, proof);
   return writeEnvelope(tx, {
     kind: canonicalProofKind,
     key: canonicalProofKey(proof),
@@ -388,9 +368,8 @@ export async function recordMediaUpgradeCanonicalProofV1(
 async function assertOriginalOverlap(
   tx: Prisma.TransactionClient,
   proof: UpgradeCanonicalProofV1,
-  budget?: PublicationAuthorityReadBudget,
 ) {
-  const overlap = await readConsumedMediaUpgradeProofV1(tx, proof, budget);
+  const overlap = await readConsumedMediaUpgradeProofV1(tx, proof);
   if (
     overlap?.receiptId !== proof.overlap.receiptId ||
     overlap.receiptHash !== proof.overlap.receiptHash

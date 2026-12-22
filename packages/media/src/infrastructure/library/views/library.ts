@@ -9,7 +9,6 @@ import {
 import type { Database } from "#infrastructure/database.ts";
 import { repeatableRead } from "#infrastructure/locks.ts";
 import { visibilityReader } from "#infrastructure/visibility/access.ts";
-import { externalAvailableMediaIds } from "#infrastructure/external-library/availability.ts";
 import {
   libraryInterest,
   libraryKeepingView,
@@ -18,7 +17,6 @@ import {
 } from "#infrastructure/library/views/policy.ts";
 import {
   libraryAvailability,
-  permittedPlexAccess,
   type LibraryReadSettings,
 } from "#infrastructure/library/views/plex-access.ts";
 import { rootArtwork } from "#infrastructure/library/views/artwork.ts";
@@ -68,11 +66,7 @@ export class PrismaLibraryApplication {
       const idsOf = (kind: "movie" | "series") =>
         visible.filter((media) => media.kind === kind).map((media) => media.id);
       const ids = visible.map((media) => media.id);
-      const external = await externalAvailableMediaIds(
-        tx,
-        idsOf("movie"),
-        permittedPlexAccess(this.settings, reader.user),
-      );
+      const external = new Set<string>();
       const episodes = await seriesEpisodeCounts(tx, idsOf("series"));
       const leavingSoon = await readLeavingSoon(tx, ids);
       const addedAt = page.addedAt ?? (await libraryAddedAt(tx, ids));

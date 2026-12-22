@@ -27,10 +27,10 @@ import {
   catalogArtwork,
   persistCatalogMedia,
 } from "./catalog-identity/persist.ts";
-import {
-  normalizeMovieReleases,
-  seriesLifecycleStatus,
-} from "#domain/household/calendar.ts";
+import { normalizeMovieReleases } from "#domain/calendar/release-dates.ts";
+import { seriesLifecycleStatus } from "#domain/household/calendar.ts";
+import type { ViewerWatch } from "#shared/watch-history/contract.ts";
+import { readViewerWatchMap, viewerWatchKey } from "./watch-history/summary.ts";
 
 function year(date: string | null): number | null {
   if (date === null || date.length === 0) return null;
@@ -84,11 +84,17 @@ type CatalogLibraryReader = (
   titles: readonly CatalogTitle[],
 ) => Promise<CatalogLibraryRead>;
 
+type CatalogWatchReader = (
+  actor: MediaActor,
+  titles: readonly { kind: "movie" | "series"; externalId: number }[],
+) => Promise<ReadonlyMap<string, ViewerWatch>>;
+
 export class TmdbCatalogApplication implements CatalogApplication {
   private readonly feeds: CatalogFeedCache<
     Awaited<ReturnType<TmdbClient["list"]>>
   >;
   private readonly library: CatalogLibraryReader;
+  private readonly watched: CatalogWatchReader;
 
   /**
    * Without the Plex `settings` no reader's library access can be confirmed,
@@ -98,7 +104,11 @@ export class TmdbCatalogApplication implements CatalogApplication {
     private readonly db: Database,
     private readonly tmdb: TmdbClient,
     settings: LibraryReadSettings = {},
-    options: { now?: () => number; library?: CatalogLibraryReader } = {},
+    options: {
+      now?: () => number;
+      library?: CatalogLibraryReader;
+      watched?: CatalogWatchReader;
+    } = {},
   ) {
     this.feeds = new CatalogFeedCache(
       (feed, page) => tmdb.list(feed, page),
@@ -107,6 +117,9 @@ export class TmdbCatalogApplication implements CatalogApplication {
     this.library =
       options.library ??
       ((actor, titles) => readCatalogLibraryState(db, settings, actor, titles));
+    this.watched =
+      options.watched ??
+      ((actor, titles) => readViewerWatchMap(db, actor.id, titles));
   }
 
   async search(
@@ -145,11 +158,15 @@ export class TmdbCatalogApplication implements CatalogApplication {
         404,
       ),
     );
-    const library = await this.library(actor, [item]);
+    const [library, watched] = await Promise.all([
+      this.library(actor, [item]),
+      this.watched(actor, [{ kind, externalId }]),
+    ]);
     return {
       ...item,
       library: library.state(item),
       libraryAccess: library.libraryAccess,
+      viewerWatch: watched.get(viewerWatchKey(kind, externalId)) ?? null,
     };
   }
 
@@ -159,12 +176,20 @@ export class TmdbCatalogApplication implements CatalogApplication {
     result: Awaited<ReturnType<TmdbClient["search"]>>,
   ): Promise<CatalogSearch> {
     const items = result.results.map((item) => catalogItem(item));
-    const library = await this.library(actor, items);
+    const [library, watched] = await Promise.all([
+      this.library(actor, items),
+      this.watched(actor, items),
+    ]);
     return {
       page: result.page,
       totalPages: Math.min(result.totalPages, CATALOG_MAX_PAGE),
       libraryAccess: library.libraryAccess,
-      results: items.map((item) => ({ ...item, library: library.state(item) })),
+      results: items.map((item) => ({
+        ...item,
+        library: library.state(item),
+        viewerWatch:
+          watched.get(viewerWatchKey(item.kind, item.externalId)) ?? null,
+      })),
     };
   }
 
@@ -197,18 +222,20 @@ export class TmdbCatalogApplication implements CatalogApplication {
         this.tmdb,
         externalId,
       );
+      const originalYear = year(movie.release_date);
       const item = await serializable(this.db, (tx) =>
         persistCatalogMedia(tx, {
           kind,
           tmdbId: movie.id,
           title: movie.title,
-          year: year(movie.release_date),
+          year: originalYear,
           runtimeMinutes: movie.runtime,
           originalLanguage: movie.original_language,
           identity,
           artwork: catalogArtwork(movie),
           releaseDates: normalizeMovieReleases(
             movie.release_dates?.results ?? [],
+            { originalYear },
           ),
         }),
       );

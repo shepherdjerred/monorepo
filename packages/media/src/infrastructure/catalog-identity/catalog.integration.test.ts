@@ -4,7 +4,7 @@ import { TmdbCatalogApplication } from "#infrastructure/catalog.ts";
 import { CatalogIdentitySchema } from "#shared/acquisition/catalog.ts";
 import { z } from "zod";
 import { persistCatalogMedia } from "./persist.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
@@ -13,7 +13,6 @@ import { PrismaLibraryApplication } from "#infrastructure/library/views/library.
 import type { CatalogSearch } from "#shared/api.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { LibraryQuerySchema } from "#shared/household/library.ts";
-import { externalLibraryFixture } from "#testing/external-library-fixture.ts";
 
 const harness = automationTestHarness();
 let nextId = 4000;
@@ -516,66 +515,6 @@ test("library access that is no longer verified is reported as stale, not as an 
     ).tmdb,
   ).search(owner, "fixture", 1);
   expect(unconfigured).toMatchObject({ libraryAccess: "stale", results: [] });
-});
-
-test("a series a registered external Plex library holds reports its episode count as unknown, not as zero", async () => {
-  const db = harness.database();
-  const fixture = await externalLibraryFixture(db, "episode");
-  await fixture.register();
-  await db.$transaction((tx) =>
-    lockDefaultScopes(tx, [defaultScope(fixture.root.id)], {
-      createMissing: true,
-    }),
-  );
-  await db.mediaIntent.update({
-    where: targetWhere(defaultScope(fixture.root.id)),
-    data: { libraryKeep: true },
-  });
-  // Media's own state does not say the episode is available; Plex has the file.
-  const episodeRow = await db.mediaItem.findUniqueOrThrow({
-    where: { id: fixture.media.id },
-  });
-  expect(episodeRow.availability).not.toBe("available");
-  const ctx = harness.context(() =>
-    Promise.resolve(
-      Response.json({
-        page: 1,
-        total_pages: 1,
-        results: [
-          {
-            id: fixture.root.tmdbId,
-            name: fixture.root.title,
-            original_name: fixture.root.title,
-            overview: "",
-            first_air_date: "2024-01-01",
-            poster_path: null,
-            backdrop_path: null,
-            original_language: "en",
-            media_type: "tv",
-          },
-        ],
-      }),
-    ),
-  );
-  const page = await new TmdbCatalogApplication(db, ctx.tmdb, {
-    serverMachineId: fixture.access.serverMachineId,
-    sections: { movie: "1", series: "2" },
-  }).search(fixture.owner, "external", 1);
-  expect(page).toMatchObject({
-    libraryAccess: "current",
-    results: [
-      {
-        externalId: fixture.root.tmdbId,
-        library: {
-          mediaId: fixture.root.id,
-          availability: null,
-          episodes: null,
-          requested: false,
-          myInterest: "none",
-        },
-      },
-    ],
-  });
 });
 
 test.each([

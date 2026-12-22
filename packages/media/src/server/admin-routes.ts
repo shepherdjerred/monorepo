@@ -10,7 +10,8 @@ import {
 } from "#shared/admin.ts";
 import { IdempotencyKeySchema } from "#infrastructure/commands.ts";
 import { SetRuntimeSchema } from "#shared/runtime/contract.ts";
-import { RetireWritersSchema } from "#infrastructure/handoff/retirement/command.ts";
+import type { SystemAdministration } from "#infrastructure/system/service.ts";
+import { registerSystemRoutes } from "./system-routes.ts";
 import { parseInput, readJson } from "./validation.ts";
 
 export type AdminApplication = Pick<
@@ -21,35 +22,32 @@ export type AdminApplication = Pick<
   | "uploadSubtitle"
   | "runtime"
   | "setRuntime"
-  | "retireWriters"
 >;
 
 /** Register after the application's authenticated, CSRF-protected /api middleware. */
 export function registerAdminRoutes(
   app: Hono<{ Variables: { actor: MediaActor; requestId: string } }>,
   admin: AdminApplication,
+  system?: SystemAdministration,
 ): void {
+  registerSystemRoutes(app, system);
   app.get("/api/v1/admin/runtime", async (c) =>
     c.json(await admin.runtime(c.get("actor"))),
   );
-  app.put("/api/v1/admin/runtime", async (c) =>
+  const updateRuntime = async (c: {
+    get: (key: "actor") => MediaActor;
+    req: { header: (name: string) => string | undefined; raw: Request };
+    json: (data: unknown) => Response;
+  }) =>
     c.json(
       await admin.setRuntime(
         c.get("actor"),
         parseInput(IdempotencyKeySchema, c.req.header("Idempotency-Key")),
         parseInput(SetRuntimeSchema, await readJson(c.req.raw)),
       ),
-    ),
-  );
-  app.post("/api/v1/admin/runtime/retire-writers", async (c) =>
-    c.json(
-      await admin.retireWriters(
-        c.get("actor"),
-        parseInput(IdempotencyKeySchema, c.req.header("Idempotency-Key")),
-        parseInput(RetireWritersSchema, await readJson(c.req.raw)),
-      ),
-    ),
-  );
+    );
+  app.put("/api/v1/admin/runtime", updateRuntime);
+  app.post("/api/v1/admin/runtime", updateRuntime);
   app.get("/api/v1/admin/providers", async (c) =>
     c.json(await admin.providers(c.get("actor"))),
   );

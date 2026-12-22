@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { InventorySource } from "#migration/source-inventory.ts";
+import type { InventorySource } from "#testing/corpus/capture/source-inventory.ts";
 
 const Instance = z.object({
   base_url: z.url(),

@@ -48,10 +48,10 @@ describe("the notification fixture", () => {
     );
   });
 
-  it("has an unread reminder and a read one, each delivered on two channels", () => {
+  it("has unread in-app notifications including retention warnings and sensible Wave 5.3 events", () => {
     for (const persona of ["member", "owner"] as const) {
       const rows = read(persona);
-      expect(unreadCount(rows), persona).toBe(1);
+      expect(unreadCount(rows), persona).toBe(persona === "owner" ? 5 : 4);
       const warnings = groupNotifications(rows).filter(
         (event) => event.kind === "retention_warning",
       );

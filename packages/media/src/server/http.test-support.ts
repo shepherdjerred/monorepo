@@ -21,73 +21,11 @@ function emptyCatalogPage() {
     results: [],
   });
 }
-const migrationFixture: MediaAppDependencies["migrationAdmin"] = {
-  discover() {
-    return Promise.reject(
-      new MediaError("unavailable", "No fixture catalog", 503),
-    );
-  },
-  bundles: {
-    create() {
-      return Promise.reject(
-        new MediaError("invalid_bundle", "No fixture bundle", 422),
-      );
-    },
-    detail() {
-      return Promise.reject(
-        new MediaError("not_found", "No fixture bundle", 404),
-      );
-    },
-    list() {
-      return Promise.resolve([]);
-    },
-    review() {
-      return Promise.resolve({ status: "completed" });
-    },
-  },
-  detail() {
-    return Promise.reject(
-      new MediaError("not_found", "No fixture proposal", 404),
-    );
-  },
-  list() {
-    return Promise.resolve([]);
-  },
-  upload() {
-    return Promise.reject(
-      new MediaError("invalid_capture", "No fixture capture", 422),
-    );
-  },
-  review() {
-    return Promise.resolve({ status: "completed" });
-  },
-  importActivity(current, input) {
-    requireOwner(current);
-    return Promise.resolve({ imported: input.events.length, unchanged: 0 });
-  },
-};
-
-export const handoffFixture = {
-  subtitlePolicyVersions() {
-    return Promise.reject(
-      new Error("Unexpected fixture subtitle policy versions"),
-    );
-  },
-  prepare() {
-    return Promise.reject(new Error("Unexpected fixture handoff prepare"));
-  },
-  detail() {
-    return Promise.reject(new Error("Unexpected fixture handoff detail"));
-  },
-  apply() {
-    return Promise.reject(new Error("Unexpected fixture handoff apply"));
-  },
-};
 const numberingFixture = {
-  groups: unavailableSubtitleReplacement,
-  group: unavailableSubtitleReplacement,
-  previewGroup: unavailableSubtitleReplacement,
-  commitGroup: unavailableSubtitleReplacement,
+  groups: unavailableFixture,
+  group: unavailableFixture,
+  previewGroup: unavailableFixture,
+  commitGroup: unavailableFixture,
   series() {
     return Promise.resolve([]);
   },
@@ -98,88 +36,92 @@ const numberingFixture = {
     return Promise.resolve({ status: "completed" as const });
   },
 };
-const recoveryFixture = {
-  list: () => Promise.resolve({ authority: null, holds: [], reviews: [] }),
-  detail: () => Promise.reject(new Error("Unexpected recovery detail")),
-  prepare: () => Promise.reject(new Error("Unexpected recovery prepare")),
-  respond: () => Promise.reject(new Error("Unexpected recovery response")),
-  release: () => Promise.reject(new Error("Unexpected recovery release")),
-};
 
-function nativeRecoveryFixture() {
+function unavailableFixture(): Promise<never> {
+  return Promise.reject(new MediaError("conflict", "No fixture handler", 409));
+}
+function subtitleReplaceFixture() {
   return {
-    prepareCompensation(): Promise<never> {
-      return Promise.reject(
-        new MediaError("conflict", "No fixture publication compensation", 409),
-      );
-    },
-    retryCompensation(): Promise<never> {
-      return Promise.reject(
-        new MediaError("conflict", "No fixture publication compensation", 409),
-      );
-    },
-    compensationInventory() {
-      return Promise.resolve({ items: [], nextCursor: null });
-    },
-    prepareArchive(): Promise<never> {
-      return Promise.reject(
-        new MediaError("conflict", "No fixture archive recovery", 409),
-      );
-    },
-    archiveInventory() {
+    replaceSubtitle: unavailableFixture,
+  };
+}
+function interactiveSearchFixture(): NonNullable<
+  MediaAppDependencies["interactiveSearch"]
+> {
+  return {
+    searchReleases(current, mediaId) {
+      requireOwner(current);
       return Promise.resolve({
-        nextCursor: null,
-        runtime: { mode: "observe", recoveryEpoch: 0, version: 0 },
-        restoreOperationId: null,
-        prerequisites: [],
-        cleanups: [],
+        mediaId,
+        searchedAt: new Date(0).toISOString(),
+        providersQueried: [],
+        providerErrors: [],
+        results: [],
       });
     },
-    prepareQuarantine(): Promise<never> {
-      return Promise.reject(
-        new MediaError("conflict", "No fixture quarantine recovery", 409),
-      );
-    },
-    inventory() {
+    grabRelease(current, _mediaId, input) {
+      requireOwner(current);
       return Promise.resolve({
-        runtime: { mode: "observe", recoveryEpoch: 0, version: 0 },
-        restoreOperationId: null,
-        assets: [],
-        plans: [],
-        nextCursor: null,
-        prerequisites: [],
+        ok: true as const,
+        operationId: "operation",
+        upgradeLocked: input.lockUpgrade,
       });
     },
-    prepare(): Promise<never> {
-      return Promise.reject(
-        new MediaError("conflict", "No fixture native recovery", 409),
-      );
+    activeDownloads(current) {
+      requireOwner(current);
+      return Promise.resolve({ asOf: new Date(0).toISOString(), items: [] });
     },
-    detail(): Promise<never> {
-      return Promise.reject(
-        new MediaError("conflict", "No fixture native recovery", 409),
-      );
-    },
-    apply(): Promise<never> {
-      return Promise.reject(
-        new MediaError("conflict", "No fixture native recovery", 409),
-      );
+    testProvider(current, providerId) {
+      requireOwner(current);
+      return Promise.resolve({
+        ok: true,
+        latencyMs: 12,
+        message: `Connected to ${providerId}.`,
+        sampleCount: 3,
+      });
     },
   };
 }
 
-function unavailableSubtitleReplacement(): Promise<never> {
-  return Promise.reject(
-    new MediaError("conflict", "No fixture subtitle replacement", 409),
-  );
-}
-function subtitleReplacementFixture() {
+function issuesFixture(): NonNullable<MediaAppDependencies["issues"]> {
   return {
-    list: () => Promise.resolve({ items: [], nextCursor: null }),
-    detail: unavailableSubtitleReplacement,
-    prepare: unavailableSubtitleReplacement,
-    apply: unavailableSubtitleReplacement,
-    reconcile: unavailableSubtitleReplacement,
+    createIssue(current, mediaId, input) {
+      return Promise.resolve({
+        id: "issue-1",
+        mediaId,
+        mediaTitle: "Fixture Title",
+        mediaKind: "movie",
+        mediaYear: 2024,
+        rootMediaId: mediaId,
+        rootTitle: "Fixture Title",
+        reporter: { id: current.id, displayName: current.displayName },
+        category: input.category,
+        state: "open",
+        seasonNumber: input.seasonNumber ?? null,
+        episodeNumber: input.episodeNumber ?? null,
+        description: input.description,
+        ownerNote: null,
+        resolutionSummary: null,
+        createdAt: new Date(0).toISOString(),
+        updatedAt: new Date(0).toISOString(),
+        resolvedAt: null,
+        eventCount: 1,
+      });
+    },
+    listIssues(current, query) {
+      if (query.scope === "all") requireOwner(current);
+      return Promise.resolve({ items: [] });
+    },
+    getIssue() {
+      return Promise.reject(
+        new MediaError("issue_not_found", "Issue not found", 404),
+      );
+    },
+    updateIssue() {
+      return Promise.reject(
+        new MediaError("issue_not_found", "Issue not found", 404),
+      );
+    },
   };
 }
 
@@ -197,15 +139,10 @@ function mediaFixture() {
     }),
   );
   const media: MediaApplication = {
-    getMovieEditionContext: unavailableSubtitleReplacement,
-    listMovieEditionRequests: unavailableSubtitleReplacement,
-    requestMovieEdition: unavailableSubtitleReplacement,
-    cancelMovieEditionRequest: unavailableSubtitleReplacement,
-    revokeMovieEditionChoice: unavailableSubtitleReplacement,
-    getDefaultCommandContext: unavailableSubtitleReplacement,
-    getDefaultCommandContexts: unavailableSubtitleReplacement,
-    executeDefaultCommand: unavailableSubtitleReplacement,
-    identityPreview: unavailableSubtitleReplacement,
+    getDefaultCommandContext: unavailableFixture,
+    getDefaultCommandContexts: unavailableFixture,
+    executeDefaultCommand: unavailableFixture,
+    identityPreview: unavailableFixture,
     createRequest,
     act,
     cancelRequest() {
@@ -257,6 +194,10 @@ function mediaFixture() {
     retireProfile() {
       return Promise.resolve({ status: "completed" });
     },
+    setUpgradeLock(current, mediaId, upgradeLocked) {
+      requireOwner(current);
+      return Promise.resolve({ mediaId, upgradeLocked, version: 1 });
+    },
   };
   return { media, act, createRequest };
 }
@@ -265,6 +206,9 @@ export function fixture() {
   const { media, act, createRequest } = mediaFixture();
   const notifications: NotificationApplication = {
     acknowledgeRead() {
+      return Promise.resolve({ status: "completed" });
+    },
+    acknowledgeAllRead() {
       return Promise.resolve({ status: "completed" });
     },
     retryDelivery() {
@@ -279,10 +223,15 @@ export function fixture() {
         emailVerified: false,
         discordLinked: false,
         discordAvailable: false,
+        inAppEnabled: true,
         emailEnabled: false,
         discordEnabled: false,
         upgrades: false,
         removalCompleted: false,
+        subtitlesReady: true,
+        issues: true,
+        requestStalled: true,
+        newRequests: false,
         version: 0,
       });
     },
@@ -325,7 +274,7 @@ export function fixture() {
             {
               role: "movies",
               state: "missing",
-              reason: "mount_missing",
+              reason: "sample_missing",
               sampledAt: null,
               totalBytes: null,
               availableBytes: null,
@@ -333,7 +282,7 @@ export function fixture() {
             {
               role: "tv",
               state: "missing",
-              reason: "mount_missing",
+              reason: "sample_missing",
               sampledAt: null,
               totalBytes: null,
               availableBytes: null,
@@ -376,27 +325,20 @@ export function fixture() {
     admin: {
       runtime() {
         return Promise.resolve({
-          mode: "observe",
+          mode: "paused",
+          reason: null,
           recoveryEpoch: 0,
-          ownershipConfirmed: false,
           version: 0,
+          updatedAt: new Date(0).toISOString(),
         });
-      },
-      retireWriters() {
-        return Promise.reject(
-          new MediaError(
-            "retirement_unverified",
-            "No fixture retirement approval",
-            409,
-          ),
-        );
       },
       setRuntime(_actor, _key, input) {
         return Promise.resolve({
           mode: input.mode,
+          reason: input.reason ?? null,
           recoveryEpoch: 0,
-          ownershipConfirmed: input.mode === "active",
           version: input.expectedVersion + 1,
+          updatedAt: new Date(0).toISOString(),
         });
       },
       providers() {
@@ -429,43 +371,9 @@ export function fixture() {
       },
     },
     numberingAdmin: numberingFixture,
-    migrationAdmin: migrationFixture,
-    handoffAdmin: handoffFixture,
-    nativeRecoveryAdmin: nativeRecoveryFixture(),
-    subtitleReplacements: subtitleReplacementFixture(),
-    recoveryAdmin: recoveryFixture,
-    legacyRequesterBindings: {
-      list: unavailableSubtitleReplacement,
-      bind: unavailableSubtitleReplacement,
-    },
-    plexExclusionAdmin: {
-      list() {
-        return Promise.resolve({
-          runtime: { mode: "observe", recoveryEpoch: 0, version: 0 },
-          runs: [],
-        });
-      },
-      recover() {
-        return Promise.reject(
-          new MediaError("conflict", "No fixture exclusion plan", 409),
-        );
-      },
-      prepare() {
-        return Promise.reject(
-          new MediaError("conflict", "No fixture exclusion plan", 409),
-        );
-      },
-      detail() {
-        return Promise.reject(
-          new MediaError("not_found", "No fixture exclusion plan", 404),
-        );
-      },
-      execute() {
-        return Promise.reject(
-          new MediaError("conflict", "No fixture exclusion plan", 409),
-        );
-      },
-    },
+    subtitleReplace: subtitleReplaceFixture(),
+    interactiveSearch: interactiveSearchFixture(),
+    issues: issuesFixture(),
     catalog: {
       search: emptyCatalogPage,
       discover: emptyCatalogPage,

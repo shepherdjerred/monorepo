@@ -1,17 +1,17 @@
 import { useId, useState } from "react";
 import {
   BellIcon,
+  FlagIcon,
   LogOutIcon,
   MonitorIcon,
   MoonIcon,
-  ShieldCheckIcon,
   SunIcon,
   type LucideIcon,
 } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import type { MediaUser } from "#shared/contract.ts";
 import { NOTIFICATION_SETTINGS_PATH } from "#client/notifications/paths.ts";
-import { MANAGE_NAV } from "./navigation.ts";
+import { MANAGE_NAV, WATCHED_NAV } from "./navigation.ts";
 import { chooseTheme, useThemeChoice, type ThemeChoice } from "./theme.ts";
 import { classNames } from "#client/ui/class-names.ts";
 import { useDismissal } from "#client/ui/use-dismissal.ts";
@@ -19,6 +19,7 @@ import styles from "./account-menu.module.css";
 
 const cx = classNames(styles);
 const ManageIcon = MANAGE_NAV.icon;
+const WatchedIcon = WATCHED_NAV.icon;
 
 const THEMES: readonly {
   value: ThemeChoice;
@@ -121,6 +122,12 @@ export function AccountMenu({
           </p>
         </div>
         <ul className={cx("links")}>
+          <li className={cx("onPhone")}>
+            <Link className={cx("item")} to={WATCHED_NAV.to}>
+              <WatchedIcon aria-hidden="true" />
+              {WATCHED_NAV.label}
+            </Link>
+          </li>
           {user.role === "owner" && (
             // On a phone only: everywhere else Manage is in the sidebar.
             <li className={cx("onPhone")}>
@@ -131,15 +138,15 @@ export function AccountMenu({
             </li>
           )}
           <li>
-            <Link className={cx("item")} to={NOTIFICATION_SETTINGS_PATH}>
-              <BellIcon aria-hidden="true" />
-              Notification settings
+            <Link className={cx("item")} to="/issues">
+              <FlagIcon aria-hidden="true" />
+              My issues
             </Link>
           </li>
           <li>
-            <Link className={cx("item")} to="/recovery">
-              <ShieldCheckIcon aria-hidden="true" />
-              Recovery reviews
+            <Link className={cx("item")} to={NOTIFICATION_SETTINGS_PATH}>
+              <BellIcon aria-hidden="true" />
+              Notification settings
             </Link>
           </li>
         </ul>

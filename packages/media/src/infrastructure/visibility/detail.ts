@@ -3,9 +3,7 @@ import { MediaVisibilitySchema } from "#shared/visibility/detail.ts";
 import { torrentVisibility } from "./torrent.ts";
 import { visibilityAncestry, type VisibleMedia } from "./access.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
-import { visibleMovieRequests } from "./movie-requests.ts";
-import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
-import type { PlexAccess } from "#shared/plex-binding/contract.ts";
+import type { PlexAccess } from "#shared/plex-events/contract.ts";
 import { visiblePlayback } from "./playback.ts";
 
 export async function mediaVisibility(
@@ -17,7 +15,6 @@ export async function mediaVisibility(
     epoch: number;
     serverMachineId?: string | undefined;
     movieSectionId?: string | undefined;
-    movieChoiceAccess?: MovieChoiceAccess | undefined;
     plexAccess: PlexAccess;
     visible: (item: VisibleMedia) => boolean;
   },
@@ -95,15 +92,7 @@ export async function mediaVisibility(
   const { playable, association, externalAvailableItems } =
     await visiblePlayback(tx, visible, input.plexAccess);
   const current = collection ? null : playable[0]?.asset;
-  const movieRequests = await visibleMovieRequests(tx, {
-    media: input.media,
-    userId: input.userId,
-    serverMachineId: input.serverMachineId,
-    movieSectionId: input.movieSectionId,
-    movieChoiceAccess: input.movieChoiceAccess,
-  });
   return MediaVisibilitySchema.parse({
-    movieRequests,
     playback: {
       scope: collection ? "collection" : "title",
       playable: playable.length > 0,

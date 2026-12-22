@@ -1,9 +1,9 @@
 import type { MediaActor } from "./auth.ts";
+import type { CommandResult } from "#shared/api.ts";
 import type {
-  CommandResult,
   NotificationPreferences,
   UpdateNotificationPreferences,
-} from "#shared/api.ts";
+} from "#shared/notifications/preferences.ts";
 
 export type NotificationApplication = {
   acknowledgeRead: (
@@ -11,6 +11,10 @@ export type NotificationApplication = {
     key: string,
     id: string,
     expectedVersion: number,
+  ) => Promise<CommandResult>;
+  acknowledgeAllRead: (
+    actor: MediaActor,
+    key: string,
   ) => Promise<CommandResult>;
   preferences: (actor: MediaActor) => Promise<NotificationPreferences>;
   updatePreferences: (

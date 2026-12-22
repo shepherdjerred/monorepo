@@ -9,19 +9,17 @@ import {
 import { parseEpisodeCoordinates } from "#domain/acquisition-identity/parser.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { candidateDigest } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
-import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
+import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
-import { readCurrentPlexBinding } from "#infrastructure/plex-binding/read.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
+import { findPlexBindingForMedia } from "#infrastructure/plex-binding/store.ts";
 import type { TorrentObservation } from "#integrations/qbittorrent.ts";
 import {
   AcquisitionIdentitySnapshotSchema,
   CandidateSourceEvidenceSchema,
 } from "#shared/acquisition/identity.ts";
 import { ManagedSeriesAcquisitionIdentitySchema } from "#shared/acquisition/library-management.ts";
-import { defaultScope } from "#shared/editions/scope.ts";
 import { GenerationsSchema } from "#shared/file-plan.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { serializable } from "#automation/store.ts";
@@ -86,12 +84,10 @@ function ordinarySeasonSource(
 type SeasonSource = NonNullable<ReturnType<typeof ordinarySeasonSource>>;
 
 async function retainedCompensations(
-  context: MediaAutomationContext,
   tx: Prisma.TransactionClient,
   source: SeasonSource,
   epoch?: number,
 ) {
-  const budget = context.libraryManagement?.budget;
   const matches = await tx.acquisitionAttempt.findMany({
     where: {
       releaseId: source.releaseId,
@@ -123,9 +119,8 @@ async function retainedCompensations(
       identityEvidence: true,
       torrent: { select: { id: true, qbittorrentId: true, state: true } },
     },
-    take: Math.min(2, budget?.takeWeighted(2) ?? 2),
+    take: 2,
   });
-  budget?.consume(matches.length * 2);
   return matches;
 }
 
@@ -160,41 +155,33 @@ export async function hasRetainedSeasonCompensation(
     input.mediaIds ?? release.mediaIds,
   );
   if (source === null) return false;
-  context.libraryManagement?.freshness.assertActive();
+  context.plexBindingExecution().signal.throwIfAborted();
   let epoch = input.epoch;
   if (epoch === undefined) {
-    const plausible = await retainedCompensations(context, tx, source);
+    const plausible = await retainedCompensations(tx, source);
     if (plausible.length === 0) return false;
-    context.libraryManagement?.budget.consume(1);
     const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
       where: { id: "singleton" },
       select: { recoveryEpoch: true },
     });
     epoch = runtime.recoveryEpoch;
   }
-  const [prior, other] = await retainedCompensations(
-    context,
-    tx,
-    source,
-    epoch,
-  );
+  const [prior, other] = await retainedCompensations(tx, source, epoch);
   if (prior === undefined) return false;
   const seriesId = ordinaryIdentity(prior, source, epoch);
   return (
     other !== undefined ||
     seriesId === null ||
-    (await coversCurrentSeason(context, tx, source, seriesId))
+    (await coversCurrentSeason(tx, source, seriesId))
   );
 }
 
 async function coversCurrentSeason(
-  context: MediaAutomationContext,
   tx: Prisma.TransactionClient,
   source: SeasonSource,
   seriesId: string,
 ) {
   const count = source.coverage.length;
-  context.libraryManagement?.budget.consume(1);
   const [season] = await tx.$queryRaw<{ same: boolean }[]>(
     Prisma.sql`SELECT COUNT(*) = ${count} AND
       COUNT(*) FILTER (WHERE leaf.id IN (${Prisma.join(source.coverage)})) = ${count} AS same
@@ -247,27 +234,14 @@ export async function settleCompensatedSeasonDuplicate(
     (observed !== null && ownedTorrent(context, observed, attempt))
   )
     return null;
-  const invocation = context.libraryManagement;
-  invocation?.freshness.assertActive();
   const epoch = attempt.recoveryEpoch;
   if (observed === null) {
-    const [prior] = await retainedCompensations(
-      context,
-      context.db,
-      source,
-      epoch,
-    );
+    const [prior] = await retainedCompensations(context.db, source, epoch);
     return prior === undefined ? null : ownershipConflict;
   }
   return serializable(context.db, async (tx) => {
-    invocation?.freshness.assertActive();
     await lockAcquisitionMedia(tx, source.coverage);
-    const [prior, other] = await retainedCompensations(
-      context,
-      tx,
-      source,
-      epoch,
-    );
+    const [prior, other] = await retainedCompensations(tx, source, epoch);
     if (prior === undefined) return null;
     if (
       other !== undefined ||
@@ -276,7 +250,7 @@ export async function settleCompensatedSeasonDuplicate(
       source.infoHash !== input.infoHash
     )
       return ownershipConflict;
-    await assertNoPublicationCompensationFence(tx, {
+    await assertNoPendingSeriesPackPublicationV1(tx, {
       mediaIds: source.coverage,
     });
     await lockEffectiveRequests(tx, source.coverage);
@@ -300,14 +274,13 @@ export async function settleCompensatedSeasonDuplicate(
     if (
       seriesId === null ||
       ordinaryIdentity(prior, source, epoch) !== seriesId ||
-      !(await coversCurrentSeason(context, tx, source, seriesId))
+      !(await coversCurrentSeason(tx, source, seriesId))
     )
       return ownershipConflict;
     const released = await releaseDuplicate(tx, context, current, {
       source,
       operationId,
     });
-    invocation?.freshness.assertActive();
     return released ? duplicateObsolete : ownershipConflict;
   });
 }
@@ -409,9 +382,8 @@ async function restoreServingEpisode(
   context: MediaAutomationContext,
   mediaId: string,
 ) {
-  const invocation = context.libraryManagement;
-  if (invocation === undefined) return;
-  invocation.freshness.assertActive();
+  const access = context.libraryManagement?.access;
+  if (access === undefined) return;
   const assets = await tx.assetCoverage.findMany({
     where: { mediaId, edition: "default", current: true },
     select: { assetId: true },
@@ -419,18 +391,16 @@ async function restoreServingEpisode(
   });
   const [asset] = assets;
   if (asset === undefined || assets.length !== 1) return;
-  await bindPlexTransactionDeadline(tx, invocation.freshness);
-  const binding = await readCurrentPlexBinding(
+  const binding = await findPlexBindingForMedia(
     tx,
-    {
-      scope: defaultScope(mediaId),
-      assetId: asset.assetId,
-      access: invocation.access,
-    },
-    invocation.budget,
+    mediaId,
+    access.serverMachineId,
   );
-  if (binding.status !== "current") return;
-  invocation.freshness.assertActive();
+  if (
+    binding?.assetId !== asset.assetId ||
+    binding.sectionKey !== access.sectionId
+  )
+    return;
   const projected = await tx.mediaItem.updateMany({
     where: { id: mediaId, kind: "episode", availability: "searching" },
     data: { availability: "available" },

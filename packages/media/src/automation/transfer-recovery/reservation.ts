@@ -1,6 +1,5 @@
 import type { Prisma, AcquisitionAttempt } from "#generated/prisma/client.ts";
 import { TransferHealthSchema } from "#domain/transfer-health.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { CandidateSourceEvidenceSchema } from "#shared/acquisition/identity.ts";
 import { z } from "zod";
 import type { MediaAutomationContext } from "#automation/context.ts";
@@ -62,7 +61,6 @@ export async function claimableReservation(
 export async function heldTransferHashes(
   db: DB,
   target: { mediaId: string; edition: string },
-  budget?: PublicationAuthorityReadBudget,
 ) {
   const rows = await db.transferRecovery.findMany({
     where: {
@@ -73,9 +71,7 @@ export async function heldTransferHashes(
       ],
     },
     select: { infoHash: true },
-    ...(budget === undefined ? {} : { take: budget.take }),
   });
-  budget?.consume(rows.length);
   return new Set(rows.map((row) => row.infoHash));
 }
 

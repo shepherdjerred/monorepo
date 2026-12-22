@@ -33,12 +33,16 @@ import type { FixtureRequest } from "#testing/fixture-api/endpoint.ts";
 import { plexRequestHistory } from "./migration/plex-history.ts";
 import { mediaReference } from "./artwork.ts";
 import { TITLES, episodeItem, titleItem } from "./titles.ts";
+import {
+  fixtureHistoryExtras,
+  fixturePlexViewMeta,
+  rankFixturePlayback,
+} from "./watched.ts";
 
 type Session = z.input<typeof PlaybackSessionViewSchema>;
 type History = z.input<typeof PlaybackHistorySchema>;
 type Timeline = z.input<typeof PlaybackTimelineSchema>;
 type Statistics = z.input<typeof PlaybackStatisticsSchema>;
-type Ranking = Statistics["topTitles"][number];
 type People = z.input<typeof PlaybackPeopleSchema>;
 type NowPlaying = z.input<typeof NowPlayingSchema>;
 
@@ -243,6 +247,7 @@ function fixtureViews(request: FixtureRequest): (Extract<
         id: `${view.source}:${String(sourceViewId)}`,
         userId: person.id,
         userName: person.displayName,
+        ...fixturePlexViewMeta(view.seriesTitle ?? view.title),
       }),
     );
   });
@@ -296,28 +301,6 @@ export function playbackTimeline(request: FixtureRequest): Timeline {
 /** The visible history is one page of a much longer one; totals reflect that. */
 const VOLUME = 23;
 
-function ranking(
-  rows: readonly Session[],
-  label: (row: Session) => string,
-): Ranking[] {
-  const groups = new Map<string, Ranking>();
-  for (const row of rows) {
-    const key = label(row);
-    const group = groups.get(key) ?? { label: key, plays: 0, watchedMs: 0 };
-    groups.set(key, {
-      label: key,
-      plays: group.plays + VOLUME,
-      watchedMs: group.watchedMs + row.watchedMs * VOLUME,
-    });
-  }
-  return [...groups.values()]
-    .sort(
-      (left, right) =>
-        right.plays - left.plays || right.watchedMs - left.watchedMs,
-    )
-    .slice(0, 8);
-}
-
 export function playbackStatistics(
   parameters: URLSearchParams,
   reader: Reader,
@@ -331,15 +314,24 @@ export function playbackStatistics(
     plays: rows.length * VOLUME,
     watchedMs: rows.reduce((sum, row) => sum + row.watchedMs, 0) * VOLUME,
     completedPlays: rows.filter((row) => row.completed).length * VOLUME,
-    topTitles: ranking(rows, (row) => row.seriesTitle ?? row.title),
-    topUsers: ranking(rows, (row) => row.userName ?? "Unmapped account"),
-    topPlatforms: ranking(rows, (row) => row.platform),
+    topTitles: rankFixturePlayback(
+      rows,
+      VOLUME,
+      (row) => row.seriesTitle ?? row.title,
+    ),
+    topUsers: rankFixturePlayback(
+      rows,
+      VOLUME,
+      (row) => row.userName ?? "Unmapped account",
+    ),
+    topPlatforms: rankFixturePlayback(rows, VOLUME, (row) => row.platform),
     decisions: PlaybackDecisionSchema.options.map((decision) => ({
       decision,
       plays: rows.filter((row) => row.decision === decision).length * VOLUME,
     })),
     minimumPlayMs,
     completionPercent: 85,
+    ...fixtureHistoryExtras(rows, VOLUME),
   };
 }
 

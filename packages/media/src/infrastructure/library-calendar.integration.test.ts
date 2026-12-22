@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
-import { externalLibraryFixture } from "#testing/external-library-fixture.ts";
 import { PrismaCalendarApplication } from "#infrastructure/library/views/calendar.ts";
 import { readCatalogLibraryState } from "#infrastructure/library/views/catalog-state.ts";
 import { PrismaLibraryApplication } from "#infrastructure/library/views/library.ts";
@@ -28,7 +27,7 @@ const settings = {
   sections: { movie: "1", series: "2" },
 };
 
-test("subtitle authority guards preserve unrelated application-event writes and protect download history", async () => {
+test("application-event writes, updates, and deletes succeed cleanly without legacy triggers", async () => {
   const db = harness.database();
   const eventId = crypto.randomUUID();
   expect(
@@ -44,99 +43,6 @@ test("subtitle authority guards preserve unrelated application-event writes and 
   expect(
     await db.applicationEvent.findUnique({ where: { id: eventId } }),
   ).toBeNull();
-
-  const download = await db.applicationEvent.create({
-    data: {
-      kind: "subtitle_download_requested",
-      payload: { candidateId: "guard-control" },
-    },
-  });
-  await expect(
-    db.$executeRaw`UPDATE "ApplicationEvent" SET payload='{}'::jsonb WHERE id=${download.id}`,
-  ).rejects.toThrow("Automatic subtitle authority events are immutable");
-  await expect(
-    db.$executeRaw`DELETE FROM "ApplicationEvent" WHERE id=${download.id}`,
-  ).rejects.toThrow("Automatic subtitle authority events are immutable");
-  expect(
-    await db.applicationEvent.findUnique({ where: { id: download.id } }),
-  ).toMatchObject({
-    kind: "subtitle_download_requested",
-    payload: { candidateId: "guard-control" },
-  });
-});
-
-test("library and calendar show proved external presence without taking ownership, and enforce fresh access", async () => {
-  const db = harness.database();
-  const fixture = await externalLibraryFixture(db);
-  await fixture.register();
-  await db.mediaIntent.update({
-    where: {
-      mediaId_edition: { mediaId: fixture.media.id, edition: "default" },
-    },
-    data: { libraryKeep: true },
-  });
-  await db.mediaReleaseDate.create({
-    data: {
-      id: crypto.randomUUID(),
-      mediaId: fixture.media.id,
-      region: "US",
-      kind: "digital",
-      date: "2026-11-13",
-      precision: "day",
-      observedAt: new Date(),
-    },
-  });
-  const observedSettings = {
-    ...settings,
-    serverMachineId: fixture.access.serverMachineId,
-  };
-  const library = new PrismaLibraryApplication(db, observedSettings);
-  const calendar = new PrismaCalendarApplication(db, observedSettings);
-  const before = await db.libraryAsset.findMany({ orderBy: { id: "asc" } });
-  const libraryPage = await library.list(
-    fixture.owner,
-    LibraryQuerySchema.parse({}),
-  );
-  const calendarPage = await calendar.list(
-    fixture.owner,
-    CalendarQuerySchema.parse({
-      from: "2026-11-01",
-      to: "2026-11-30",
-      status: "available",
-    }),
-  );
-  expect(
-    libraryPage.items.find((row) => row.id === fixture.media.id),
-  ).toMatchObject({ availability: "available", policy: "keep" });
-  expect(
-    calendarPage.events.find((row) => row.mediaId === fixture.media.id),
-  ).toMatchObject({ availability: "available", date: "2026-11-13" });
-  expect(await db.libraryAsset.findMany({ orderBy: { id: "asc" } })).toEqual(
-    before,
-  );
-  // The availability filter follows the proof, not the title's own state.
-  const filtered = async (availability: string) => {
-    const page = await library.list(
-      fixture.owner,
-      LibraryQuerySchema.parse({ query: fixture.media.title, availability }),
-    );
-    return page.items.map((row) => row.id);
-  };
-  expect(await filtered("available")).toEqual([fixture.media.id]);
-  expect(await filtered("unavailable")).toEqual([]);
-  await db.plexIdentityMapping.update({
-    where: { userId: fixture.owner.id },
-    data: { verifiedAt: new Date(Date.now() - 301_000) },
-  });
-  await expect(
-    library.list(fixture.owner, LibraryQuerySchema.parse({})),
-  ).rejects.toMatchObject({ code: "plex_library_access_required" });
-  await expect(
-    calendar.list(
-      fixture.owner,
-      CalendarQuerySchema.parse({ from: "2026-11-01", to: "2026-11-30" }),
-    ),
-  ).rejects.toMatchObject({ code: "plex_library_access_required" });
 });
 
 test("former requesters retain their own completed removal history without household watch details or external disappearance claims", async () => {
@@ -236,7 +142,7 @@ test("library, calendar and removal history rows carry their title's artwork, an
   };
   await db.mediaItem.update({
     where: { id: f.media.id },
-    data: { title, ...art },
+    data: { title, year: 2026, ...art },
   });
   await db.mediaReleaseDate.create({
     data: {
@@ -342,14 +248,17 @@ test("calendar and removal history episodes retain their followed series identit
   await db.mediaRequest.create({
     data: { mediaId: series.id, userId: f.user.id },
   });
-  for (const mediaId of [f.media.id, nested.id])
+  for (const [mediaId, date] of [
+    [f.media.id, "2026-11-15"],
+    [nested.id, "2026-11-16"],
+  ] as const)
     await db.mediaReleaseDate.create({
       data: {
         id: `episode:${mediaId}`,
         mediaId,
         region: "",
         kind: "episode",
-        date: "2026-11-15",
+        date,
         precision: "day",
         observedAt: new Date(),
       },

@@ -6,7 +6,7 @@ import { rm } from "node:fs/promises";
 import { createAutomationTestContext } from "#testing/automation.ts";
 import { verifiedPublicationFixture } from "#automation/publication-proof/verified.test-fixture.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
-import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
+import { sharedTvFileFixture } from "#testing/shared-tv-fixture.ts";
 import {
   elapsedWarningClient,
   pendingInAppWarningHistory,
@@ -37,7 +37,7 @@ beforeAll(async () => {
   cluster = await startMediaTestPostgres();
   await cluster.database.mediaRuntimeState.update({
     where: { id: "singleton" },
-    data: { mode: "active", ownershipConfirmed: true },
+    data: { mode: "active" },
   });
 }, 60_000);
 afterAll(async () => {
@@ -70,7 +70,7 @@ test("observe mode and a changed recovery epoch cannot send restored pending not
   try {
     await cluster.database.mediaRuntimeState.update({
       where: { id: "singleton" },
-      data: { mode: "observe" },
+      data: { mode: "paused" },
     });
     await expect(
       notifications.deliverMediaNotification(input),
@@ -87,8 +87,8 @@ test("observe mode and a changed recovery epoch cannot send restored pending not
       notifications.deliverMediaNotification(input),
     ).resolves.toMatchObject({
       status: "failed",
-      // The restored epoch cannot reuse the old exact Plex binding.
-      reason: "missing_binding",
+      // A changed recovery epoch protects pending notifications from the old epoch.
+      reason: "notification_runtime_protected",
     });
     expect(item.observation.sends).toBe(0);
     expect(
@@ -322,11 +322,6 @@ test("a late bounce revokes grace and explicit retry starts seven fresh days", a
     {
       publicOrigin: item.context.publicOrigin,
       plexAccess: item.context.plexAccess,
-      movieAccess: () =>
-        Promise.resolve({
-          serverMachineId: "fixture-server",
-          movieSectionId: "1",
-        }),
     },
   );
   const now = Date.now();
@@ -489,11 +484,6 @@ test("missing requester credentials removes stale watched evidence", async () =>
   ).resolves.toMatchObject({ reason: "requester_watch_unknown" });
   expect(
     await cluster.database.watchState.count({
-      where: { mediaId: item.media.id },
-    }),
-  ).toBe(0);
-  expect(
-    await cluster.database.plexWatchProjection.count({
       where: { mediaId: item.media.id },
     }),
   ).toBe(0);

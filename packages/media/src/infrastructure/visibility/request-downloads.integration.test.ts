@@ -1,12 +1,9 @@
 import { expect, test } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
 import { DOWNLOAD_PROGRESS_MAX_AGE_MS } from "#shared/api.ts";
-import { captureMovieAttemptChoice } from "#infrastructure/movie-editions/authority.ts";
-import { chooseTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
 import { visibilityFixture } from "./test-fixture.ts";
 
 const harness = automationTestHarness();
-const access = { serverMachineId: "visibility-fixture", movieSectionId: "1" };
 
 async function activeDownload() {
   const db = harness.database();
@@ -52,7 +49,7 @@ async function activeDownload() {
 
 test("request telemetry follows exact reservation, reading user and observation freshness", async () => {
   const f = await activeDownload();
-  const { db, member, owner, scope, target, torrent } = f;
+  const { db, owner, scope, target, torrent } = f;
   const observedAt = await f.observe(torrent.id, { progress: 0.62, eta: 480 });
   expect(await f.read()).toEqual({
     progress: 0.62,
@@ -66,24 +63,6 @@ test("request telemetry follows exact reservation, reading user and observation 
   );
   expect(otherUsersRow).toBeDefined();
   expect(otherUsersRow).not.toHaveProperty("download");
-
-  const named = await chooseTestMovieEdition(db, {
-    actor: member,
-    mediaId: scope.mediaId,
-    edition: "directors_cut",
-    access,
-  });
-  await db.mediaIntent.update({
-    where: { mediaId_edition: { ...scope, edition: "directors_cut" } },
-    data: { availability: "downloading" },
-  });
-  const memberRequests = await f.app.listRequests(member);
-  const namedRow = memberRequests.find(
-    (request) => request.id === named.result.requestId,
-  );
-  expect(namedRow).toBeDefined();
-  expect(namedRow).not.toHaveProperty("download");
-  expect(await f.read()).toMatchObject({ progress: 0.62, etaSeconds: 480 });
 
   await f.observe(
     torrent.id,
@@ -128,11 +107,6 @@ test("a replaced attempt cannot lend a fresh observation to its successor", asyn
   });
   const successor = await db.acquisitionAttempt.create({
     data: {
-      ...(await captureMovieAttemptChoice(db, {
-        sponsorRequestId: f.request.id,
-        scope: { ...scope, rootMediaId: scope.mediaId },
-        access,
-      })),
       operationId: operation.id,
       releaseId: f.release.id,
       sponsorRequestId: f.request.id,
@@ -193,7 +167,7 @@ test("post-download status follows the current edition, attempt and coordinator"
   const coordinator = await db.operation.create({
     data: {
       userId: member.id,
-      kind: "reconcile_movie_edition_v4",
+      kind: "reconcile_media",
       targetId: scope.mediaId,
       payload: {},
       status: "running",
@@ -226,16 +200,6 @@ test("post-download status follows the current edition, attempt and coordinator"
   expect(await f.app.getMedia(member, scope.mediaId)).toMatchObject({
     importProgress: blocked,
   });
-  const named = await chooseTestMovieEdition(db, {
-    actor: member,
-    mediaId: scope.mediaId,
-    edition: "directors_cut",
-    access,
-  });
-  const memberRows = await f.app.listRequests(member);
-  const namedRow = memberRows.find((row) => row.id === named.result.requestId);
-  expect(namedRow).toBeDefined();
-  expect(namedRow).not.toHaveProperty("importProgress");
   const ownerRows = await f.app.listRequests(owner);
   const ownerRow = ownerRows.find((row) => row.id === f.request.id);
   expect(ownerRow).toBeDefined();

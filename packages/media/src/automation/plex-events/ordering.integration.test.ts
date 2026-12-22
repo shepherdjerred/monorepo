@@ -4,7 +4,7 @@ import {
   queueRetentionCheck,
 } from "#automation/watch.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
-import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
+import { testWatchExecution as testPlexBindingExecution } from "#testing/watch-execution.ts";
 import { prepareWatchBatch } from "./prepare.ts";
 import { finalizeWatchBatch } from "./finalize.ts";
 import {
@@ -36,8 +36,7 @@ test("an unexpected internal second-user client failure commits none of the batc
   expect(baseline).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
-        kind: "movie_edition_chosen",
-        actorId: f.user.id,
+        kind: "media_available",
       }),
     ]),
   );
@@ -91,11 +90,6 @@ test("malformed external metadata clears only that requester's bound value to un
       where: { userId_mediaId_edition: { ...f.key, userId: second.id } },
     }),
   ).toBeNull();
-  expect(
-    await h.database().plexWatchProjection.count({
-      where: { ...defaultScope(f.media.id), userId: second.id },
-    }),
-  ).toBe(0);
 });
 test("retention queue waits for canonical authority and uses the committed generation", async () => {
   const f = await h.fixture();
@@ -166,7 +160,7 @@ test.each(["success", "failure"])(
       await h.database().mediaIntent.findUnique({
         where: { mediaId_edition: defaultScope(f.media.id) },
       }),
-    ).toMatchObject({ generation: 2 });
+    ).toMatchObject({ generation: 1 });
     expect(
       await h.database().applicationEvent.count({
         where: { mediaId: f.media.id, kind: "media_marked_unwatched" },
@@ -180,8 +174,7 @@ test("newer issuance alone fences an older completion, and replay cannot apply t
   expect(baseline).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
-        kind: "movie_edition_chosen",
-        actorId: f.user.id,
+        kind: "media_available",
       }),
     ]),
   );
@@ -198,7 +191,6 @@ test("newer issuance alone fences an older completion, and replay cannot apply t
         kind: "observed",
         watched: false,
         scopedAccess: false,
-        freshness: second.freshness,
       },
     },
   ] as const;
@@ -218,7 +210,7 @@ test("newer issuance alone fences an older completion, and replay cannot apply t
     {
       kind: "media_marked_unwatched",
       actorId: f.user.id,
-      payload: { generation: 2 },
+      payload: { generation: 1 },
     },
   ]);
   expect(await finalizeWatchBatch(ctx, second, outcomes, execution)).toBe(
@@ -233,8 +225,7 @@ test("two legitimate unwatched outcomes commit atomically despite their own gene
   expect(baseline).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
-        kind: "movie_edition_chosen",
-        actorId: f.user.id,
+        kind: "media_available",
       }),
     ]),
   );
@@ -254,7 +245,7 @@ test("two legitimate unwatched outcomes commit atomically despite their own gene
     await h.database().mediaIntent.findUnique({
       where: { mediaId_edition: defaultScope(f.media.id) },
     }),
-  ).toMatchObject({ generation: 3 });
+  ).toMatchObject({ generation: 2 });
   const added = eventDelta(baseline, await events(f.media.id));
   expect(added).toHaveLength(2);
   expect(added.map((event) => event.kind)).toEqual([
@@ -268,7 +259,7 @@ test("two legitimate unwatched outcomes commit atomically despite their own gene
   });
   expect(actors.sort()).toEqual([f.user.id, second.id].sort());
   expect(added.map((event) => event.payload)).toEqual(
-    expect.arrayContaining([{ generation: 2 }, { generation: 3 }]),
+    expect.arrayContaining([{ generation: 1 }, { generation: 2 }]),
   );
 });
 async function finalizeWatchedBatchAtOffset(offsetMs: number) {
@@ -288,7 +279,6 @@ async function finalizeWatchedBatchAtOffset(offsetMs: number) {
           kind: "observed",
           watched: true,
           scopedAccess: false,
-          freshness: batch.freshness,
         },
       },
     ],

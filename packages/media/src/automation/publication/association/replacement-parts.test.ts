@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import type { PlexItem } from "#integrations/plex.ts";
-import { MOVIE_EDITION_REGISTRY } from "#shared/movie-editions/registry.ts";
-import { PlexEpisodeHierarchySchema } from "#shared/plex-binding/contract.ts";
+import { PlexEpisodeHierarchySchema } from "./types.ts";
 import { associationFixture } from "./test-fixture.ts";
 import {
   matchCanonicalReplacementParts,
@@ -32,20 +31,17 @@ function hierarchy(item: PlexItem) {
 
 function fixture(kind: "movie" | "episode" = "movie", count = 1) {
   const f = associationFixture(kind, count);
-  const access = f.input.access[0];
-  const group = f.input.expected.newGroups[0];
-  if (access === undefined || group === undefined)
-    throw new Error("Fixture scope missing");
-  const predecessor = { path: group.canonicalPath, sizeBytes: "128" };
+  const access = f.access;
+  const predecessor = { path: f.canonicalPath, sizeBytes: "128" };
   const candidate = {
-    path: group.canonicalPath.replace(".mkv", " - New.mkv"),
+    path: f.canonicalPath.replace(".mkv", " - New.mkv"),
     sizeBytes: "256",
   };
   const section = {
     sectionId: access.sectionId,
     sectionType: access.sectionType,
   };
-  const members = f.input.canonicalTargets.map((target, index) => ({
+  const members = f.canonicalTargets.map((target, index) => ({
     target,
     predecessor: { ratingKey: String(index + 10), partId: "500" },
   }));
@@ -234,29 +230,6 @@ test("a candidate Part observed on an unrelated file is protected", () => {
   ).toEqual({
     status: "protected",
     reason: "ambiguous_item",
-  });
-});
-
-test("both movies must have the selected registered edition", () => {
-  const f = fixture();
-  const edition = "directors_cut";
-  const members: ReplacementPartsInput["members"] = f.members.map((member) => ({
-    ...member,
-    target: { ...member.target, scope: { ...member.target.scope, edition } },
-  }));
-  expect(matchReplacementParts({ ...f, members })).toEqual({
-    status: "protected",
-    reason: "metadata_changed",
-  });
-  const inventory = f.inventory.map((row) => ({
-    ...row,
-    item: {
-      ...row.item,
-      editionTitle: MOVIE_EDITION_REGISTRY[edition].plexLabel,
-    },
-  }));
-  expect(matchReplacementParts({ ...f, members, inventory })).toMatchObject({
-    status: "matched",
   });
 });
 

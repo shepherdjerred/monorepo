@@ -164,8 +164,7 @@ test("real verified publication remains playable during a newly submitted upgrad
       where: { id: "singleton" },
       data: {
         recoveryEpoch: { increment: 1 },
-        mode: "observe",
-        ownershipConfirmed: false,
+        mode: "paused",
       },
     });
     const restored = await f.service.getMedia(f.actor, media.id);

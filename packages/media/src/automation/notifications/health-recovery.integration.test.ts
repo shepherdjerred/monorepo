@@ -1,8 +1,7 @@
 import { expect, test, vi } from "vitest";
-import { healthHarness, writerObservation } from "./health-fixture.ts";
+import { healthHarness, pauseAndQueueOwnerHealth } from "./health-fixture.ts";
 import { createNotificationActivities } from "#automation/notifications.ts";
 import { IntegrationError } from "#integrations/http.ts";
-import { refreshWriterLease } from "#infrastructure/handoff/lease.ts";
 
 const health = healthHarness();
 
@@ -172,11 +171,10 @@ test.each(["pending", "rejected", "accepted", "unknown"] as const)(
       where: { id: "singleton" },
       data: {
         mode: "active",
-        ownershipConfirmed: true,
         version: { increment: 1 },
       },
     });
-    await refreshWriterLease(f.db, async () => writerObservation(false));
+    await pauseAndQueueOwnerHealth(f.db);
     const fresh = await health.delivery(f.user.id);
     expect(fresh.id).not.toBe(delivery.id);
     expect(fresh.recoveryEpoch).toBe(1);

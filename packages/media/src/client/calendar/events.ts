@@ -10,7 +10,7 @@ export type ReleaseDays = {
   undated: readonly CalendarEvent[];
 };
 
-/** The name a release goes by: its series for an episode, itself for a film. */
+/** The name a release goes by: its series for an episode or binge drop, itself for a film. */
 export function releaseTitle(event: CalendarEvent): string {
   return event.seriesTitle ?? event.title;
 }
@@ -64,11 +64,34 @@ function hasOwnName(title: string, episode: number): boolean {
   return title.trim().toLowerCase() !== `episode ${String(episode)}`;
 }
 
+function bingeEpisodesLabel(event: CalendarEvent): string {
+  const episodes = event.groupedEpisodes;
+  const first = episodes?.[0]?.episodeNumber;
+  const last = episodes?.at(-1)?.episodeNumber;
+  if (first !== undefined && last !== undefined) {
+    return first === last
+      ? `Episode ${String(first)}`
+      : `Episodes ${String(first)}–${String(last)}`;
+  }
+  if (event.episodeRange !== undefined) return event.episodeRange;
+  return event.episodeCount === undefined
+    ? RELEASE_KIND_COPY.binge_drop.label
+    : `${String(event.episodeCount)} episodes`;
+}
+
 /**
- * What a release is, in a sentence's worth: which episode, or which kind of
- * film release.
+ * What a release is, in a sentence's worth: which episode, season drop range,
+ * or which kind of film release.
  */
 export function releaseDetail(event: CalendarEvent): string {
+  if (event.kind === "binge_drop") {
+    const season =
+      event.seasonNumber === null
+        ? null
+        : `Season ${String(event.seasonNumber)}`;
+    const range = bingeEpisodesLabel(event);
+    return season === null ? range : `${season} (${range})`;
+  }
   if (event.kind !== "episode") return RELEASE_KIND_COPY[event.kind].label;
   const numbers = episodeNumbers(event);
   if (numbers === null) return event.title;
@@ -78,13 +101,25 @@ export function releaseDetail(event: CalendarEvent): string {
     : which;
 }
 
-/** The same in the room a calendar square has: "S2 E7", or the kind. */
+/** The same in the room a calendar square has: "S2 E7", "S3 E01–E08", or the kind. */
 export function releaseShortDetail(event: CalendarEvent): string {
+  if (event.kind === "binge_drop") {
+    const prefix =
+      event.seasonNumber === null ? "" : `S${String(event.seasonNumber)} `;
+    const range =
+      event.episodeRange ?? `${String(event.episodeCount ?? 0)} eps`;
+    return `${prefix}${range}`.trim();
+  }
   if (event.kind !== "episode") return RELEASE_KIND_COPY[event.kind].label;
   const numbers = episodeNumbers(event);
   return numbers === null
     ? event.title
     : `S${String(numbers.season)} E${String(numbers.episode)}`;
+}
+
+/** Compact pill text for the release kind badge. */
+export function releaseKindPill(event: CalendarEvent): string {
+  return RELEASE_KIND_COPY[event.kind].pill;
 }
 
 /** How many releases, in words: "1 release", "3 releases". */

@@ -37,7 +37,7 @@ describe("Plex hints invoke authoritative current watch observation", () => {
       await h.database().operation.findFirst({
         where: { targetId: f.media.id, kind: "retain_media" },
       }),
-    ).toMatchObject({ payload: { generation: 2, recoveryEpoch: 0 } });
+    ).toMatchObject({ payload: { generation: 1, recoveryEpoch: 0 } });
     expect(
       await h.database().watchObservationFence.findUnique({
         where: { mediaId_edition: defaultScope(f.media.id) },

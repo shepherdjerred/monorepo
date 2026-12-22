@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import type { MediaUser } from "#shared/contract.ts";
 import { PageTitle } from "#client/components.tsx";
 import { HistoryFilters } from "./filters.tsx";
@@ -21,8 +21,9 @@ export function HistoryPage({ user }: { user: MediaUser }) {
       <PageTitle title="History">
         <p>
           {owner
-            ? "What is playing now, and what the household has watched."
-            : "What is playing now, and what you have watched."}
+            ? "What is playing now, and what members have watched."
+            : "What is playing now, and what you have watched."}{" "}
+          <Link to="/watched">Browse watched titles</Link>
         </p>
       </PageTitle>
       <NowPlaying showsViewer={owner} />

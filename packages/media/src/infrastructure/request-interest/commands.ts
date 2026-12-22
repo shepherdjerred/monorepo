@@ -3,7 +3,6 @@ import { MediaError } from "#application/errors.ts";
 import { MediaCommandBase } from "#infrastructure/command-base.ts";
 import { lockCommandActor } from "#infrastructure/editions/command-actor.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
-import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
 import { invalidateRetention } from "#infrastructure/action-guards.ts";
 import {
   RequestInterestCommandSchema,
@@ -15,7 +14,6 @@ import {
   InterestCheckNoticeSchema,
 } from "#shared/household/interests.ts";
 import { renewedInterest, renewedCompletionFence } from "./policy.ts";
-import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
 import { continuedRequestRestore } from "./continue-restore.ts";
 import type {
   MediaRequest,
@@ -34,17 +32,11 @@ export class RequestInterestCommands extends MediaCommandBase {
         decode: (value) => LibraryKeepingResultSchema.parse(value),
       },
       async (tx) => {
-        await (input.edition === "default"
-          ? lockDefaultScopes(
-              tx,
-              [{ mediaId: input.mediaId, edition: "default" }],
-              { createMissing: false },
-            )
-          : lockMovieCommand(tx, {
-              rootMediaId: input.mediaId,
-              mediaId: input.mediaId,
-              edition: input.edition,
-            }));
+        await lockDefaultScopes(
+          tx,
+          [{ mediaId: input.mediaId, edition: "default" }],
+          { createMissing: false },
+        );
         const currentActor = await lockCommandActor(tx, actor);
         if (currentActor.role !== "owner" || currentActor.restricted)
           throw new MediaError(
@@ -136,17 +128,11 @@ export class RequestInterestCommands extends MediaCommandBase {
             "Request does not exist",
             404,
           );
-        await (initial.media.kind === "movie"
-          ? lockMovieCommand(tx, {
-              rootMediaId: initial.mediaId,
-              mediaId: initial.mediaId,
-              edition: MovieEditionKeySchema.parse(initial.edition),
-            })
-          : lockDefaultScopes(
-              tx,
-              [{ mediaId: initial.mediaId, edition: "default" }],
-              { createMissing: false },
-            ));
+        await lockDefaultScopes(
+          tx,
+          [{ mediaId: initial.mediaId, edition: "default" }],
+          { createMissing: false },
+        );
         const currentActor = await lockCommandActor(tx, actor);
         await tx.$queryRaw`SELECT id FROM "MediaRequest" WHERE id=${initial.id} FOR UPDATE`;
         const request = await tx.mediaRequest.findUniqueOrThrow({

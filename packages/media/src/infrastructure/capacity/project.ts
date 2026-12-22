@@ -11,9 +11,9 @@ import {
 import type { CapacityRecord } from "./records.ts";
 
 export type CapacitySnapshot = {
-  recoveryEpoch: number;
   rows: CapacityRecord[];
 };
+
 export function projectCapacity(
   snapshot: CapacitySnapshot,
   options: { samplingEnabled: boolean; now: Date },
@@ -30,16 +30,15 @@ export function projectCapacity(
       projectRole(
         role,
         snapshot.rows.find((row) => row.role === role),
-        snapshot.recoveryEpoch,
         options.now,
       ),
     ),
   });
 }
+
 function projectRole(
   role: CapacityRole,
   row: CapacityRecord | undefined,
-  epoch: number,
   now: Date,
 ): CapacityRoleView {
   const sample = row?.sample;
@@ -58,23 +57,14 @@ function projectRole(
     totalBytes: null,
     availableBytes: null,
   });
-  const mount = row?.mount;
-  if (mount === undefined || mount === null)
-    return result("missing", "mount_missing");
-  if (futureObservation(mount, now)) return result("future", "mount_future");
-  if (mount.epoch !== epoch) return result("old_epoch", "epoch_changed");
-  if (mount.outcome === "unavailable")
-    return result("unavailable", mount.reason);
-  if (mount.expiresAt <= now) return result("unavailable", "mount_expired");
-  if (sample === undefined || sample === null)
-    return result("missing", "sample_missing");
-  if (sample.startedAt > now || futureObservation(sample, now))
+  if (sample === undefined) return result("missing", "sample_missing");
+  if (
+    sample.completedAt > now ||
+    (sample.outcome === "observed" && sample.observedAt > now)
+  )
     return result("future", "sample_future");
-  if (sample.epoch !== epoch) return result("old_epoch", "epoch_changed");
   if (sample.outcome === "unavailable")
     return result("unavailable", sample.reason);
-  if (sample.bindingDigest !== mount.bindingDigest)
-    return result("root_changed", "binding_changed");
   if (now.getTime() - sample.observedAt.getTime() > CAPACITY_SAMPLE_MAX_AGE_MS)
     return result("stale", "sample_stale");
   return {
@@ -85,14 +75,4 @@ function projectRole(
     totalBytes: sample.totalBytes.toString(),
     availableBytes: sample.availableBytes.toString(),
   };
-}
-
-function futureObservation(
-  value: NonNullable<CapacityRecord["mount"] | CapacityRecord["sample"]>,
-  now: Date,
-) {
-  return (
-    value.completedAt > now ||
-    (value.outcome === "observed" && value.observedAt > now)
-  );
 }

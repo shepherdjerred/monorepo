@@ -180,7 +180,7 @@ Leaving soon belongs to the whole household. `GET /api/v1/removals` and
 `leavingSoon` show a member every title that is `warning_pending` or in its
 `grace_period` and sits in a Plex library that member may currently open,
 whoever asked for it. Any such member may place the 30-day hold on it (`keep`
-through `POST /api/v2/media/:id/commands`); `GET /api/v2/media/:id/targets/default`
+through `POST /api/v1/media/:id/commands`); `GET /api/v1/media/:id/targets/default`
 lists `keep` in `allowedProtectiveActions` for them while the removal is open.
 
 Only that is shared. The hold is the holder's own: it protects the title for
@@ -318,433 +318,36 @@ and corruption are also logged as JSON lines.
 ## Edition scope
 
 Canonical media identity and lifecycle intent are separate. Current-state
-requests, reservations, watches, holds, policies and coverage address a
-`(mediaId, edition)` scope. Version-1 and version-2 public commands address
-`default`, meaning no named cut is asserted; this does not prove a theatrical
-cut. They retain their original command hashes and replay results. A movie
-request created through those commands remains pending until its subject makes
-an explicit edition choice. TV requests retain their existing behavior.
+requests, reservations, watches, holds, policies, and coverage address a
+`(mediaId, edition)` scope on the single unified `default` edition pipeline for
+both movies and TV. All public routes and default-target commands
+(`/api/v1/media/:id/targets/default`, `/api/v1/targets/default`,
+`/api/v1/media/:id/commands`, `/api/v1/media/:id/subtitles/replace`) live under
+one unified `/api/v1/*` API.
 
-The version-3 movie API exposes the closed registry in
-`shared/movie-editions/registry.ts`. The request form begins with no selection;
-even **Unmarked release** requires a deliberate choice. The authenticated
-subject, or a current owner acting for an exactly mapped managed Home profile,
-chooses against the current target, request and choice revisions. The immutable
-choice records actor and subject separately. Cancellation, exclusion or loss of
-direct demand revokes the live pointer while preserving its history; reviving
-the request does not revive that choice.
+The former parallel `movie-editions` v2/v3/v4 APIs, closed-enum cut registry,
+dedicated `*MovieEditionV4Workflow` coordinators, and `MovieEditionChoice`,
+`MediaEditionDefinition`, and `MovieReleaseAssessment` tables were removed so
+movies and TV share one request, acquisition, staging, publication, subtitle,
+retention, and notification lifecycle.
 
-New choices and fulfillment reads resolve current movie-library configuration
-outside their database transactions. Cancel and clear-choice commands use
-server and identity authorization independently, so a configuration outage or
-revoked library access does not block self protection.
-
-| Route                                                            | Contract                                                                                                                               |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v3/media/:id/movie-edition-context`                    | Read-only definitions, subject and current request/target revisions.                                                                   |
-| `GET /api/v3/movie-requests?subjectUserId=:id`                   | Paginated requests for the authorized subject, including named pending requests and protection-only rows after library access is lost. |
-| `POST /api/v3/media/:id/movie-requests`                          | Explicit edition request with expected revisions and an idempotency key.                                                               |
-| `POST /api/v3/media/:id/movie-requests/:requestId/cancel`        | Cancel the exact request without requiring download permission.                                                                        |
-| `POST /api/v3/media/:id/movie-requests/:requestId/revoke-choice` | Clear the choice while retaining protective demand.                                                                                    |
-
-The household client no longer calls these routes; it uses the version-4 routes
-below. They stay mounted so an acknowledged version-3 command replays its
-original result, and integration tests drive them directly.
-
-The v3 producer leaves named acquisitions pending with `edition_acquisition_not_ready`.
-Those commands grant no named download or physical classification authority. An unmarked
-choice can sponsor ordinary compatible quality upgrades, subject to the existing
-cut checks. Every new movie attempt captures its original choice and revision at
-birth; later retries cannot attach or replace that authority. Search, reservation,
-submission and file publication recheck the current exact choice. Copying and
-hashing prepare an operation-owned partial outside PostgreSQL locks; accepting
-staging rechecks the whole attempt under those locks before bounded filesystem
-effects. Before copying, preparation refuses an existing partial without proof
-of creation; a path or matching checksum does not authorize replacement. Newly
-completed copies retain a journal acknowledgment of their exact native file
-identity. A fresh invocation can reuse an acknowledged partial only after
-rechecking its source, bytes, inode, timestamps and ancestors. If a worker
-remount changes outer directory identities and the same complete copy remains
-on the verified storage roots, Media starts fresh checksum verification of
-both the source and staged copy against the original plan. It saves new
-checkpoints under the current file identities until both checks finish.
-Unacknowledged, foreign or incomplete partials require explicit owner recovery and are never
-overwritten by staging retries. Exact local publication invocation expiry uses
-the existing bounded Temporal Activity retries; each retry reacquires current
-authority with its own original sixty-second limit. Current
-Plex access has a process-local expiry guard checked after final awaited work,
-alongside the existing storage and execution deadlines. Previously committed
-receipts and exact recorded compensation retain their separate recovery paths.
-
-Opted-in ordinary staging partitions the original immutable plan into private
-batches. Each batch rechecks the whole plan, current coordinator and complete
-acquisition authority; final publication still verifies every file's bytes.
-Torn or unacknowledged partials and changed acknowledgment identities remain
-protected and require owner recovery.
-
-Personal movie Network activities renew stale Plex access through the existing
-registered account or managed-profile credential before checking current choice
-authority. Renewal retains the immutable birth actor/subject pair, the shared
-100-record allowance and the invocation's original deadline; it creates no
-browser session or new consent. Search uses its recorded request; the one-target
-due page and independent caption discovery use only live choices of the exact
-edition scope. Download recovery renews the retained birth pair before queueing
-a continuation of the same attempt and torrent. Loss of access still blocks
-forward work. Library-management births, committed receipts and inverse recovery
-keep their existing authority boundaries.
-
-The version-4 public movie API starts exact-edition acquisition for new choices.
-The UI uses it for requests, cancellation, choice revocation and edition lifecycle
-actions. Existing version-3 choices need an explicit activation of the same
-request, immutable choice and revision; activation preserves their original
-command acknowledgements. An uncertain browser response retries the original
-reviewed command, while a version conflict requires another review.
-
-| Route                                                              | Contract                                                                                                                                |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v4/media/:id/movie-edition-context`                      | Current choices, activation requirements and admission reasons.                                                                         |
-| `GET /api/v4/movie-requests`                                       | Paginated exact-edition fulfillment and personal protections, including redacted rows when library access is unavailable.               |
-| `GET /api/v4/media/:id/movie-editions/:edition`                    | Edition state, own holds, allowed actions, safe file/caption summary, bounded recorded transfer history and owner removal confirmation. |
-| `POST /api/v4/media/:id/movie-requests`                            | New explicit edition choice and scoped acquisition intent.                                                                              |
-| `POST /api/v4/media/:id/movie-requests/:requestId/activate-choice` | Start the exact existing saved choice after current permission and version checks.                                                      |
-| `POST /api/v4/media/:id/movie-requests/:requestId/cancel`          | Cancel the exact personal request, including older requests without a saved choice.                                                     |
-| `POST /api/v4/media/:id/movie-requests/:requestId/revoke-choice`   | Clear the live choice while preserving request protection and immutable history.                                                        |
-| `POST /api/v4/media/:id/movie-editions/:edition/actions`           | Scoped Keep, pin, unpin, restore, removal, retry, choice reconfirmation and release selection.                                          |
-
-If Plex fills in a previously missing server account ID, the original owner can
-open **Manage → Change an edition**, choose that edition and select **Reconfirm
-this edition**. The button appears only for a personal request the owner still
-follows on the same server and Home profile, with monitoring enabled. Media
-verifies the reviewed account again, appends a new choice and queues the
-existing request for discovery. Playback, acquisition history, retention
-preferences and the current monitoring policy stay intact. A different known
-account requires a new choice.
-
-Owner removal reviews the selected edition's complete current file set and moves
-its video and owned captions to recoverable quarantine. It does not authorize
-permanent deletion without retention consent. Owner-only Keep and pin preserve
-quarantine when no personal or library demand remains; an explicit Restore can
-restore those bytes without manufacturing a personal request or monitoring policy.
-
-The v4 movie producer appends `MovieReleaseAssessment` records rather
-than replacing provider snapshots. Each assessment binds the original source
-digest, one movie edition, canonical metadata, parser version and immutable
-quality-profile version. This allows a result previously rejected by the older
-title parser, including one first discovered for another movie, to receive a
-new interpretation without changing its original attributes, query coverage or
-acquisition receipts. PostgreSQL protects both the assessment and its referenced
-provider snapshot from modification. Concurrent equivalent observations reuse
-the first literal assessment; profile or catalog changes create another record.
-Version-2 movie acquisition identities bind an exact assessment ID and hash.
-These assessment contracts are internal; the public v3 routes above retain their behavior.
-
-Scoped v4 acquisition commands dispatch to dedicated movie coordinators. Discovery,
-reservation and transfer observation run on the Network queue; inspection,
-staging and publication run on Files; exact Plex verification and finalization
-return to Network. Each worker captures its original execution before lazy
-initialization. A quota-bearing add has one automatic attempt, and an uncertain
-outcome remains observation-only. Imported/completed attempts resume from their
-actual publication receipts. A prepared publication whose consent changes stays
-under reconciliation. Workflow inputs and results carry scoped IDs and status,
-while source data, file plans and credentials remain inside Activities.
-
-Within the current authorized ownership epoch, cancelling a v4 request or
-revoking its reviewed choice releases that attempt's
-exact edition reservation when no file publication is prepared. Its original
-request/choice identity and acquisition birth remain unchanged. An in-flight or
-uncertain torrent add retains its reservation until its outcome is recorded;
-recording a successful prior add preserves independent seeding responsibility
-before releasing a cancelled request's reservation. Prepared or imported file
-publications retain their reservation for their existing recovery path. These
-transitions do not remove files, remove transfers or change another cut's intent.
-Cancellation remains available while ownership is paused; reservation settlement
-waits for authorized acquisition reconciliation in the same epoch.
-
-Requester watch observation can select the exact edition of a currently serving
-movie. Acquired and initial-library files use their actual current Plex binding;
-the requester response must retain the same item, cut label, GUIDs and Part.
-Observation fences, known/unknown projections and unwatched intent changes stay
-within that edition. Unknown metadata clears the bound value without crediting
-another cut, and an older batch cannot overwrite a newer observation.
-
-Scoped movie retention evaluates the selected target's generation, complete
-requester cohort, holds and current serving binding. Each requester needs a
-fulfilled choice for that cut and fresh authenticated watch evidence. Requests
-and holds for another edition retain their own authority. Unclaimed files and
-unresolved household request-history holds remain protected.
-
-Version-3 movie history reviews address one exact cut of an adopted
-library movie. They reuse the existing recovery review, response and release
-tables, with distinct scope and accounting envelopes. Each applicable household
-member supplies their own declaration; a current owner may act for a verified
-managed profile. Requests, edition choices, cancellations and Keep decisions must
-already exist through their actual commands before the review captures them.
-Releasing a review creates none of those decisions. It clears only the selected
-history hold, advances that target's generation, cancels its stale removal
-warnings and queues scoped retention evaluation. Library monitoring, physical
-ownership, Plex binding and original adoption records remain unchanged.
-Optional Seerr claims require actual requester identity bindings and exact-cut
-accounting; unresolved claims continue to protect the file. Independent accounts
-map to their confirmed server account with no managed Home-profile identity.
-Historical unversioned and version-2 recovery scopes retain their original
-readers and cannot consume the version-3 accounting envelope.
-
-The owner opens household history from the selected movie edition. Each person
-finds their pending declarations in Recovery review, with only their own captured
-request, choice and Keep lineage. The review page is `/recovery/movies/:id`.
-Declarations are immutable; changed requests or protections need a new capture.
-The owner releases the exact reviewed household response set after confirming
-the missing-history baseline and existing pins. Unknown browser writes retain
-their original actor, scope, body and idempotency key across a background refresh.
-
-The review page says first where the review stands (who it waits for, ready to
-release, released, or closed), then gives each person the owner may declare
-for one declaration form. The three declarations are radios that say what each
-records; one that is not open, such as Keep with no captured hold or "no longer
-request" while a request is active, is shown disabled with the reason. A Keep
-declaration then asks for which captured hold it uses. The owner sees who has
-declared and, once everyone has and nothing blocks the review, the release: three
-statements, then a dialog that names the film. A refused write says that nothing
-was recorded; one whose result was never acknowledged offers "Retry original
-action", which sends the same command again. Raw identifiers and hashes are under
-"Technical details" for the owner only. A member's own page carries none of the
-household's declarations.
-
-Version-4 removal warnings retain the selected edition and original decision's
-Plex projection. Delivery rechecks watch evidence, Keep, generation and configured
-access after its durable claim. Receipt reconciliation preserves the original
-warning and acceptance; quarantine eligibility follows seven full days of grace.
-The original SDK, writer, storage and mapping deadlines remain in force across
-the evaluation and send. Historical default warning bodies remain literal.
-
-Quarantine moves the exact video and its owned caption files through the existing
-filesystem journals. Its scoped receipt retains the original decision, manifest
-and Plex projection before retiring that binding. Quarantined requester reads
-use this committed parent; they cannot borrow a serving pointer from another cut.
-Purge requires a further seven days from the actual quarantine commit and fresh
-watch, warning, hold and ownership checks. A later retention command can continue
-the same decision. Missing bytes without that purge's own journal remain protected.
-Database settlement failures resume the same physical journals.
-
-Restoration records an actual physical successor without changing acquisition or
-initial-library history. It restores the same video and captions, then verifies
-the original Plex item and Part before publishing a fresh binding. A separate
-rebinding timestamp preserves the asset's original publication time. Subtitle
-work and later upgrades follow the exact restored version and its receipt;
-restoring the serving copy does not renew an earlier upgrade's rollback deadline.
-Logical completion queues current caption requirements and personal availability
-notices without creating a transfer or seeding record.
-
-The periodic watch sweep follows its existing default/TV phase with ordered
-available and quarantined named movie targets. Each Activity observes one complete
-cohort using its original provenance allowance, then continues its cursor.
-Initial-library files use their actual adoption binding without constructing
-acquisition history. Plex hints resolve the exact current item claim. Version-2
-movie associations, including the unmarked choice, queue scoped v4 watch and
-retention work; version-1 associations retain their original payloads and hashes.
-Each hint checks its stored operation, generation, epoch and binding before reading
-the requester's current metadata. A scrobble event alone never proves watched
-state. An authenticated unwatched observation of quarantined v4 bytes remains
-observational after released interest; explicit renewed interest queues
-restoration for that exact edition.
-
-The internal movie Files contract is a version-2 object, separate from the
-historical array file plan. It records exact edition scope, original request
-consent, selected torrent member, assessed release/member cut evidence, measured
-quality, checksum and predecessor. PostgreSQL prevents replacing a captured
-version-2 plan. Inspection rejects conflicting or missing named-cut labels
-before probing. Staging accepts only the operation-owned copy after rechecking
-current consent, profile, source identity and physical authority. The original
-invocation observation, SDK expiry and sixty-second publication bound cover
-each window of work. Movie staging records completed copy ranges and independent
-SHA-256 verification in the private control directory. A new Workflow run
-continues the same acquisition from a durable checkpoint, with fresh checks
-before accepting staging or publishing files. Physical verification for
-publication can also resume across windows. An unfinished version-1 SHA-256
-checkpoint from hash-wasm 4.12 restarts at byte zero on the same verified
-file. The worker saves subsequent windows as version 2 for hash-wasm 4.13.
-Completed receipts remain valid. The final staged journal retains
-its literal version-1 shape, and the previous Plex copy stays available through
-upgrade verification. Embedded English and Simplified Chinese text tracks
-follow requests and applicable policy for that exact edition.
-
-Movie publication uses a distinct version-2 intent/outcome containing the exact
-movie scope and literal file-plan hash. It shares the existing filesystem
-executor and causal effect journal. The intent commits before file publication;
-the final transaction records scoped file ownership, extracted caption content
-and the observed physical outcome. Retries retain the original intent and
-completed receipt. Same-epoch cancellation of unfinished publication replays
-only its recorded inverse, preserving the downloaded source. Scope, current
-consent, profile, storage authority and the original execution deadline are
-checked before new effects. Provenance reads share one 100-record allowance
-across the invocation. File publication alone does not prove Plex availability.
-
-New scoped movie acquisition histories call `prepareMoviePublicationV4` after
-staging, then publish through the existing Files Activity. Preparation commits
-the same literal version-2 intent and complete predecessor/caption authority
-without changing library assets or captions. Publication rechecks current
-authority and follows that exact committed intent. Each actual Activity retains
-its own original SDK deadline and one 100-record allowance; neither phase resets
-an allowance within an invocation. The `movie-publication-preparation-v1` history
-marker preserves the original Activity sequence for older executions.
-
-The `movie-publication-rollback-v1` acquisition history branch uses
-`publishMovieWithRollbackV4` to retain an actual protected Plex observation before
-requesting rollback. Files first commits private rollback admission, then a
-separate Activity restores the predecessor through the existing causal file
-journal. Both phases carry the actual Workflow and run identity and their own
-original SDK capability and provenance allowance. A missing negative observation
-or a successful successor Plex receipt protects automatic rollback. The original
-acquisition, publication outcome, Plex receipts and publication timestamps remain
-literal. Fresh Network verification must prove the predecessor's original item
-and Part before restoring serving authority; the failed upgrade remains blocked.
-Recorded rollback admission routes retries through inverse recovery before any
-forward publication. Histories preceding this marker keep their recorded
-publisher and failure behavior.
-
-The separate owner command `rollback_movie_edition_v1` reviews the currently
-served successor, its retained predecessor, the exact Plex binding and the
-original cleanup window. `PrismaMovieRollbackCommandsV1` checks the current
-owner's own Plex permissions and compares those reviewed versions before
-queuing a new operation. It does not borrow the upgrade requester's consent or
-extend the cleanup deadline. The private command retains the reason and review;
-the `rollbackMovieEditionV1Workflow` outbox projection carries only its new
-operation ID, source attempt ID and movie scope. The workflow requires fresh
-Network playback observations before admission and again before physical
-restoration. Files admission must win the original cleanup race before any
-inverse effects. Completion belongs to this
-new owner command, while the original successful acquisition remains literal.
-
-The owner opens **Recover the previous file for this edition** from the selected
-movie's controls. `GET /api/v4/media/:id/movie-editions/:edition/rollback`
-returns the eligible file pair and its original deadline; the matching `POST`
-requires that exact review, a reason and separate confirmations to restore the
-predecessor and retain the rejected successor. A queued command is shown as in
-progress before Files admission. Unknown executor state remains protected.
-Browser retries retain the original actor, reviewed body and idempotency key;
-a changed pair or binding requires a fresh review.
-
-An admitted rollback can resume after its exact previous Workflow run reaches
-a terminal state. Owner retry creates a distinct command and executor, with an
-immutable handoff event and a compare-and-swap of the original operation's
-current executor. Running or unknown runs remain protected. Each Activity
-rechecks current permissions and playback under its own SDK deadline; the
-original intent, file journal, acquisition history and cleanup window remain
-unchanged. An interrupted automatic rollback also requires a fresh complete
-playback observation before the owner resumes its inverse.
-
-The internal v4 Plex publisher verifies complete stable server inventories and
-exact metadata readbacks before advancing the selected edition's availability.
-Its version-2 movie association includes the registered edition title as well as
-the exact movie identity, section, file Part and physical asset. A matching movie
-GUID cannot substitute another cut or a merged file. Successful publication
-records a distinct immutable completion and verified timestamp; retries read that
-receipt before current configuration. Matching requests can be fulfilled from
-this exact named association without changing an older request acknowledgement.
-Historical version-1 Plex observations retain their literal format and hashes.
-
-Movie finalization consumes that actual Plex receipt and the current scoped
-serving binding. It completes the imported attempt, releases its edition's
-reservation, reuses the Media-created transfer's seeding command and queues that
-cut's subtitle requirements in one transaction. An unverified publication or
-expired invocation/writer authority cannot advance finalization. Completed
-retries validate the original publication before consulting current
-configuration; they do not repeat downstream work.
-
-Movie publication notices use a separate version-4 body tied to the actual Plex
-receipt, physical asset and recipient's immutable edition choice. They reuse the
-delivery-attempt journal while checking current consent, generation, library
-access, preferences and serving bindings before claim and send. The original
-SDK, writer and Plex mapping deadlines span both phases; refreshing a lease or
-mapping cannot extend them. Source and recipient selection are immutable, and
-receipt reconciliation does not authorize another send. Email subjects and
-bodies retain the selected edition label. Older default-only event bodies retain
-their existing semantics.
-
-Movie caption-ready notices use the actual caption installation receipt and its
-original video parent, including an initial library adoption with no acquisition
-attempt. Both caption installation and serving publication check for completed
-requirements, so either completion order queues the same readiness notice.
-Household policy alone does not create personal notification consent. Delivery
-rechecks the current cut's complete requirements and serving binding while
-retaining the source receipt and one invocation-wide provenance allowance.
-
-The internal movie subtitle protocol carries version-4 operation IDs, asset IDs,
-exact edition scope and a current target digest. Named editions inherit the
-canonical movie's household subtitle policy when no edition override exists.
-An explicit empty override is honored; malformed rules and unconfirmed epochs
-remain protected. Personal subtitle targets require current edition consent.
-Caption progress does not change the digest for a sibling target.
+Copying and hashing prepare an operation-owned partial outside PostgreSQL locks;
+accepting staging rechecks the whole attempt under those locks before bounded
+filesystem effects. Opted-in ordinary staging partitions the original immutable
+plan into private batches, rechecking the whole plan and verifying every file's
+bytes before final publication.
 
 Tracker configuration can capture source priority, minimum seeders, a first-seen
-delay and highest-allowed-quality bypass. Admission and final reservation use the
-same policy, and delayed sources receive a durable outbox recheck. Mutable native
-availability observations live separately from immutable assessed release bytes;
-observations older than 30 minutes cannot establish a positive seeder floor.
-Pirate Bay feeds consume its actual bounded recent snapshot without fabricating
-pagination. Existing transfer ownership and seeding obligations are unchanged.
-
-New inspections record version-2 embedded-stream observations alongside their
-literal file plans. Each normalized extraction binds the actual probe hash,
-stream index, video checksum and observed forced/hearing-impaired flags.
-Missing historical observations remain unknown. Regular, forced and SDH tracks
-remain distinct, including when policy alone requires extraction. Exact new
-extractions can be reused without provider calls. Provider lookup uses the same
-adapters, ordering, global quotas and uncertain-download claims as TV, while
-retaining the imported release filename's exact version and cut.
-Quota-consuming download claims recheck the current target while retaining the
-lookup's original requester observation.
-
-Providers without a forced flag retain `forced: null`. A regular English or
-Simplified Chinese target can use that candidate only after the Files worker
-measures speech independently from the owned video's first audio stream and
-proves caption coverage throughout the video. The proof binds both content
-digests; sparse forced captions do not satisfy the regular target. A dedicated
-patched Activity performs this work without changing retained installation
-deadlines. Its private speech reference also supplies ffsubsync timing with the
-configured 60-second maximum offset and frame-rate correction disabled. Original
-caption bytes remain recoverable when a synchronized candidate is accepted.
-
-Movie caption installation stages validated bytes outside PostgreSQL and checks
-current scope, policy, consent, runtime, storage and physical publication before
-the library write. Writer, storage and requester observations captured before
-staging keep their original expiry through final publication. Identical
-unmanaged destination bytes require owner review.
-A distinct immutable completion binds the actual installation journal, original
-invocation/SDK deadline, caption facts and physical video parent. Completed
-retries acknowledge that record before dynamic configuration. Later publication
-lineage follows the actual caption completion using the caller's shared
-100-record allowance. Scoped caption commands dispatch to their own Workflow:
-Network finds or reuses the candidate and Files installs it. A validated embedded
-track still needs that installation step; it does not consume a provider download.
-Quota-bearing lookups use the durable download journal and one automatic attempt.
-Public v4 routes remain closed until the downstream lifecycle is complete.
-
-Playable shared bytes do not fulfill an unchosen request. Readiness delivery
-requires matching choice and verified Plex publication; automatic retention
-keeps every pending subject's demand protective, including owner and named
-requests. The visibility response exposes only the viewer's movie request
-fulfillment separately from playback. Unknown command responses retry the
-original body and idempotency key; revision conflicts require explicit review.
-
-Default acquisition separately evaluates cut markers in every retained provider
-title, original selected torrent member, and current file's original provenance.
-Recognized named cuts and ambiguous or conflicting cut labels protect the default
-target, including when the current file fails its quality profile. Canonical
-title/alias matches prevent titles such as “The Final Cut” from becoming cut
-labels. Identity confirmation cannot override this check. Preview exposes the
-cut assessment separately from quality; final reservation, submission and file
-publication recheck it. Generated library filenames do not prove an unmarked
-original. Already committed effects retain their receipt recovery path.
+delay, and highest-allowed-quality bypass. Admission and final reservation use
+the same policy, and delayed sources receive a durable outbox recheck. New
+inspections record version-2 embedded-stream observations alongside their
+literal file plans so regular, forced, and SDH tracks can be reused without
+provider calls.
 
 `MediaItem.availability` remains the public default-target projection and is
 mirrored transactionally into the default intent. An unrequested catalog item
 may have no intent; reading it never creates demand. Missing expected effect
-state is an error. Historical default scopes without proven canonical ancestry
-retain their references and protections rather than receiving invented lineage
-or current ownership authority. Immutable operation, file and recovery evidence
-keeps its original serialization and hashes; default scope is interpreted after
-validation.
+state is an error.
 
 ## Development
 
@@ -798,22 +401,19 @@ outside it is wrong. Open `/api/fixture/scenario/<name>` to choose one for the
 browser (it sets the `media-fixture-scenario` cookie, which a browser test sets
 directly) and `/api/fixture/scenario/default` to leave it:
 
-| Scenario               | What the fixture API does                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------------ |
-| `stale-library-access` | Every catalog read reports `libraryAccess: "stale"` and no title carries a `library`.                  |
-| `feed-unavailable`     | The `popular_series` feed answers 502 `catalog_unavailable`; the rest keep working.                    |
-| `catalog-unavailable`  | Every catalog read answers 502 `catalog_unavailable`, as when TMDB is down.                            |
-| `new-household`        | A household on its first day: every list is empty and no catalog title is held.                        |
-| `library-unavailable`  | `GET /library` answers 500 `internal_error`; every other read keeps working.                           |
-| `recovery-long`        | A restore with 42 held titles, three open household reviews (one of 26 episodes) and ten applied ones. |
-| `recovery-all-clear`   | A restore that has been dealt with: nothing held, every household review applied.                      |
-| `recovery-unavailable` | `GET /recovery` answers 500 `internal_error`; every other read keeps working.                          |
+| Scenario               | What the fixture API does                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| `stale-library-access` | Every catalog read reports `libraryAccess: "stale"` and no title carries a `library`. |
+| `feed-unavailable`     | The `popular_series` feed answers 502 `catalog_unavailable`; the rest keep working.   |
+| `catalog-unavailable`  | Every catalog read answers 502 `catalog_unavailable`, as when TMDB is down.           |
+| `new-household`        | A household on its first day: every list is empty and no catalog title is held.       |
+| `library-unavailable`  | `GET /library` answers 500 `internal_error`; every other read keeps working.          |
 
 A fixture answers a scenario by reading `request.scenario`, and throws
 `FixtureFailure` (`src/testing/fixture-api/scenario.ts`) for an error the real
 API sends. `new-household` empties the reads Home, the Library and the Calendar
 are made of (requests, interests, film requests, the library, the calendar,
-removals, what is playing, the watch history, notifications, what a restore left held, and the owner's migration captures and library reports), which is how Home's
+removals, what is playing, the watch history, and notifications), which is how Home's
 welcome is seen; `library-unavailable` is one of Home's sections failing among
 the others.
 
@@ -879,38 +479,20 @@ and, on a phone, as the five tabs along the bottom (`shell/navigation.ts`). Home
 is `/`, the index route, and the logo leads to it; its item is marked only at
 its own address, because every address starts with it. Notifications are reached
 from the bell in the top bar, which carries the unread count, and notification
-settings and recovery reviews from the account panel, because members use all
-three. The owner also gets Manage: in the sidebar, and on a phone in the account
+settings from the account panel. The owner also gets Manage: in the sidebar, and on a phone in the account
 panel, because five tabs are what a phone's width holds. It is one page per
 topic under `/manage`:
 
-| Address                               | Page                                             |
-| ------------------------------------- | ------------------------------------------------ |
-| `/manage/household`                   | Who can make requests                            |
-| `/manage/quality`                     | Living-room guide and quality profiles           |
-| `/manage/subtitles`                   | Subtitle upload                                  |
-| `/manage/subtitles/replacements/:id?` | Subtitle replacement reviews                     |
-| `/manage/plex`                        | Plex identities                                  |
-| `/manage/numbering`                   | Anime absolute numbering                         |
-| `/manage/providers`                   | Providers and seeding policy                     |
-| `/manage/activity`                    | Operations                                       |
-| `/manage/recovery`                    | Recovery: reviews, held titles, and file proofs  |
-| `/manage/recovery/native/:id?`        | Native file recovery, archives, and compensation |
-| `/manage/migration`                   | Migration captures and library import            |
-
-The native file recovery pages (`src/client/native-recovery/`) share one shape:
-what must be true first, the files or upgrades to choose, and the reviews
-prepared from them. A review says where it stands, what approving changes and
-what stays as it is, and asks in a dialog before the one approval that changes
-ownership or cleanup. Preparing a review changes nothing. Paths, checksums, and
-plan digests sit behind "Technical details". The fixture API serves the
-inventories, and file reviews in each state
-(`src/testing/fixture-api/fixtures/migration/native-recovery.ts`); the quarantine,
-archive, interrupted-upgrade (compensation), and series-pack reviews each have
-one waiting, one ready to approve, and one applied
-(`fixtures/migration/`: `quarantine.ts`, `archive.ts`, `compensation.ts`,
-`series-pack.ts`, built on `parts.ts`). A refused and a
-stale approval are written in `e2e/browser/manage/native-reviews.spec.ts`.
+| Address                               | Page                                   |
+| ------------------------------------- | -------------------------------------- |
+| `/manage/household`                   | Who can make requests                  |
+| `/manage/quality`                     | Living-room guide and quality profiles |
+| `/manage/subtitles`                   | Subtitle upload                        |
+| `/manage/subtitles/replacements/:id?` | Subtitle replacement reviews           |
+| `/manage/plex`                        | Plex identities                        |
+| `/manage/numbering`                   | Anime absolute numbering               |
+| `/manage/providers`                   | Providers and seeding policy           |
+| `/manage/activity`                    | Operations                             |
 
 Each Manage page is a lazy route, so its code is a separate chunk that a member
 never downloads; a member who opens a Manage address is sent to Home, as is
@@ -928,9 +510,8 @@ The Library is one page with four views, each a route beneath `/library`:
 | `/library/removed` | Removed      | What left and why, with restore for whoever may still use it.                |
 
 Addresses that moved redirect, keeping their path parameters, query string, and
-fragment: `/admin` to `/manage/household`,
-`/admin/migration`, `/admin/subtitle-replacements/:id?`, `/recovery/native/:id?`,
-and `/activity` to their Manage pages; `/requests` to `/library/mine`,
+fragment: `/admin` to `/manage/household`
+and `/activity` to `/manage/activity`; `/requests` to `/library/mine`,
 `/removals` to `/library/leaving`, and `/removed` to `/library/removed`.
 Notification emails, Discord messages, and OAuth returns carry client addresses,
 so a route may move only if its old address is added to `movedRoutes` in the
@@ -962,14 +543,14 @@ is dropped instead of undoing what they did.
 me?". It is six sections, each from its own read, and a section whose read has
 nothing in it is not on the page:
 
-| Section            | Read                                              | Shows                                                                                                                                               |
-| ------------------ | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Needs your answer  | `GET /request-interests`; `GET /recovery` (owner) | The reader's own open "still watching?" checks with the three answers Mine gives, and for the owner each open household review and the held titles. |
-| Now playing        | `GET /playback/now-playing`                       | Current streams (the household's for the owner), each linked to its title when the session carries `media`. Nothing while the read is `stale`.      |
-| On the way         | `GET /requests`, `GET /request-interests`         | The reader's own active requests they still follow that have not all arrived, one entry per film or series, furthest along first.                   |
-| New in the library | `GET /library?sort=added`                         | The first 20 titles as a `PosterRail`; "See all" opens the Library sorted the same way.                                                             |
-| This week          | `GET /calendar` for today and the six days after  | Dated releases a day to a column, as the Calendar's own rows; at most twelve, with the rest counted and left to the calendar.                       |
-| Leaving soon       | `GET /removals`                                   | The three titles that leave first, each with the Library's own 30-day hold, including "Keep all N episodes".                                        |
+| Section            | Read                                             | Shows                                                                                                                                          |
+| ------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Needs your answer  | `GET /request-interests`                         | The reader's own open "still watching?" checks with the three answers Mine gives.                                                              |
+| Now playing        | `GET /playback/now-playing`                      | Current streams (the household's for the owner), each linked to its title when the session carries `media`. Nothing while the read is `stale`. |
+| On the way         | `GET /requests`, `GET /request-interests`        | The reader's own active requests they still follow that have not all arrived, one entry per film or series, furthest along first.              |
+| New in the library | `GET /library?sort=added`                        | The first 20 titles as a `PosterRail`; "See all" opens the Library sorted the same way.                                                        |
+| This week          | `GET /calendar` for today and the six days after | Dated releases a day to a column, as the Calendar's own rows; at most twelve, with the rest counted and left to the calendar.                  |
+| Leaving soon       | `GET /removals`                                  | The three titles that leave first, each with the Library's own 30-day hold, including "Keep all N episodes".                                   |
 
 `home/model.ts` turns each answer into what its section shows, as pure
 functions. Where one can fail on an answer the client does not understand (a
@@ -1030,9 +611,7 @@ disappears.
 
 A check answered on Home stays where it was as its own confirmation, in the
 words of the button that sent it (`INTEREST_DONE_COPY`), until the reader leaves
-the page. The owner's two items link to `/recovery` and `/recovery/:id`; Home
-decides nothing about a restore. A member's recovery reviews are not listed:
-the list read does not say whether the reader has already answered one.
+the page.
 
 When every read has answered and no section has anything (the `new-household`
 fixture scenario), the page is a welcome that says what it will show and leads
@@ -2144,65 +1723,22 @@ profiles are owner configuration: `GET /api/v1/profiles` returns the list to a
 current owner and an empty list to anyone else, and
 `GET /api/v1/profile-defaults` refuses anyone who is not a current owner.
 
-## Plex association contract
+## Plex binding contract
 
-An availability timestamp or Plex rating key does not establish current playback.
-`infrastructure/plex-binding` stores immutable associations between canonical
-media, complete physical coverage, exact configured server/library, Plex metadata
-and Part identity. TV associations include the actual episode, season and show
-links and numbering. All leaves sharing one video are verified together,
-including members hidden from the viewer. Detail counts include only visible
-leaves; an independent valid physical group can still be playable.
+`infrastructure/plex-binding/store.ts` persists one `PlexBinding` row per
+`(mediaId, serverMachineId)` with the current `assetId`, `sectionKey`,
+`ratingKey`, optional `partKey`, `filePath`, and `verifiedAt` timestamp.
+Publication refreshes the configured Plex section, matches published library
+paths, and upserts `PlexBinding` atomically with availability and
+`LibraryAsset` publication timestamps. Inventory reconciliation upserts
+observed bindings directly, watch observation updates `WatchState` directly
+from Plex for the bound `ratingKey`, and purge clears bindings for removed
+assets.
 
-Publication verifies two complete bounded Plex inventories, fresh selected
-metadata and TV ancestors, then server and library identity again. Inventory
-limits are 100 sections and 10,000 items per pass; unsupported multipart files,
-ambiguous identity, incomplete pages and conflicting paths protect the group.
-The final database transaction rechecks the original publication parent,
-ownership, versions, canonical identity and complete lock scope before committing
-the association with availability. The `publicationExecution` adapter captures
-the invocation's original wall and monotonic timestamps and actual SDK expiry
-before awaited work. Fresh authority uses the earliest of entry plus sixty
-seconds, the SDK bound, and the existing proof, mapping, root/storage,
-writer-lease and exclusion deadlines; awaited work cannot restart that window.
-Deferred SQL checks enforce the same minimum at commit, including work performed
-after the last JavaScript guard.
-
-Inventory reconciliation queues ordinary default-only cold verification for
-already owned assets. Owned movies with a current schema2 association use their
-explicit immutable movie physical parent to renew either the default or a named
-cut through the same reverification workflow. Renewal changes the scoped binding
-and invalidates only that cut's derived watch and retention projections. It
-neither creates requests nor refreshes consent or old publication receipts.
-The `@shepherdjerred/media/plex-binding` export defines
-`reverifyPlexBinding`: its strict input contains schema version, operation ID,
-recovery epoch and up to 100 sorted unique asset IDs. Complete coverage remains
-in PostgreSQL. Its result is verified with a binding count, superseded, or
-protected with a bounded reason; the UTF-8 history envelope is at most 128 bytes.
-An exact completed receipt can be read after proof expiry without new Plex I/O.
-
-Native authority resolvers share one `PublicationAuthorityReadBudget` across an
-invocation. Its 100-record allowance covers receipt and transition provenance,
-including the model rows selected to validate their proof parents. Included
-relations and repeated queries consume the allowance; JSON fields remain part of
-their containing record. Weighted queries request one extra result to detect
-overflow and protect the complete operation.
-
-Known parent rows may be reused within the transaction that read them, under the
-same allowance and required locks, with their raw hashes and bindings checked.
-Each transaction creates its own reader. Current ownership, requests, holds,
-mounts and expiry checks remain live. Complete current scope snapshots retain
-their separate native video, coverage and sidecar bounds.
-
-Scoped movie publication captures full authority separately in both transactions
-and revalidates its exact file plan after locking the physical rows. Torrent
-observations and the edition definition are locked too. Filesystem callbacks
-retain that transaction's authority and original deadlines while checking current
-configuration and acquisition gates, avoiding repeated reads of immutable parents.
-
-The allowance can reserve a known query cost before SQL executes. A refused
-charge describes admission cost; it does not establish how many rows the query
-returned. Existing conservative charges remain part of the allowance.
+The former 12-table `PlexClaim*` / `PlexBindingCurrent` /
+`PlexAssociationEvidence` / `PlexWatchProjection` /
+`RetentionPlexProjection` / `PlexBindingVerification*` machinery and the
+`@shepherdjerred/media/plex-binding` subpath export were removed.
 
 Archive cleanup and publication compensation measure bounded file and journal
 content before acquiring database or path locks. Discovery supplies comparison
@@ -2293,61 +1829,7 @@ neither reserve space nor grant ownership, cleanup or write permission. Existing
 immediate copy-time capacity checks remain authoritative; collection never
 changes acknowledgement of an existing file operation.
 
-## External library registration API
-
-Existing Plex libraries can be registered separately through the owner-only
-external-library API while Radarr and Sonarr continue running. First adopt each
-canonical movie or series through `catalog.adopt` and finish its catalog refresh.
-`GET /api/v1/admin/external-library/items?sectionType=movie&offset=0` (or `show`)
-lists bounded Plex items and their actual GUIDs and Parts. `POST
-/api/v1/admin/external-library/preview` takes `{sectionType,ratingKey}` and an
-`Idempotency-Key`; inspect the returned canonical mapping, physical cohort and
-protected conflicts. `POST /api/v1/admin/external-library/apply` takes
-`{previewOperationId,previewHash}` and its own stable `Idempotency-Key` within the
-60-second review lifetime. It rechecks the current owner, PMS server/section,
-GUID hierarchy, exact Part/path/size, canonical versions and complete normal
-inventory cohort before recording the explicit command and registration event.
-Each episode must expose its exact canonical TMDB episode GUID; matching season
-and episode numbers or IMDb/TVDB GUIDs alone do not prove that identity. The same
-check gates availability from historical registrations against the current
-canonical episode and inventory, without rewriting their stored records.
-Missing catalog identities, stale reviews and changed proofs require a new
-preview. Owned paths, any owned coverage history and active reservations are
-preserved and reported rather than overwritten.
-
-Before registration, a fresh observation in the latest complete Plex source
-collection can block a duplicate grab. It must match the catalog ID and cut
-or the exact episode ID and coordinates. Media checks each member of a pack.
-The observation grants neither ownership nor playback readiness. Registered
-external coverage continues to block acquisition even if the scan expires.
-
-Registration creates only passive default targets when missing, unowned
-published assets and their current coverage. It creates no request, monitoring,
-profile binding, torrent, filesystem ownership or automation grant, and leaves
-existing targets unchanged. Movie and episode reads project generic available
-presence only while the registered inventory evidence is fresh; registration
-does not change their stored lifecycle, target availability or collection state.
-Generic externally managed Plex availability is
-separate from owned playable bindings. Movie labels are retained as observed;
-an unmarked or unverified cut never implies Theatrical or fulfills a canonical
-edition request. Availability requires the latest normal inventory source
-collection (phase `section >= 2`, independently of later owned cleanup) within
-25 hours: the 24-hour cadence plus its one-hour execution bound. Current
-unowned coverage continues protecting against duplicate acquisition and
-upgrades when that observation becomes stale. Inventory itself remains
-observation-only; registration requires the explicit owner command.
-During an incomplete or failed inventory collection, replaced cohort evidence
-temporarily shows reconciliation until a complete collection is available.
-
-Edition correction is a separate owner-reviewed metadata-only command
-(`edition-preview`, `edition-apply`). It verifies the configured server/section,
-canonical GUID and filename cut, single Part/path/size and watch facts, then
-records durable intent before changing only `editionTitle`. It grants no
-filesystem ownership or automation authority and leaves exclusive v3 handoff
-unchanged. Unmarked files never imply Theatrical; ambiguous markers remain
-protected. An uncertain intent permits readback only, never another PUT.
-
-## Ownership handoff API contract
+## Runtime mode & origin contract
 
 Before cutover the tailnet origin continues to serve Media directly, including
 when the ingress forwards over HTTP. Once the configured public origin is the
@@ -2355,109 +1837,12 @@ household Seerr address, HTML navigation from the old Media bookmark redirects
 to the same path and query on that address. The alias never accepts a second
 write origin. API requests, assets and probes do not use the redirect.
 
-The owner-only handoff API accepts stored immutable migration bundle reviews.
-Normal session authentication, CSRF protection, and an `Idempotency-Key` apply to
-commands. The application never accepts caller assertions of stopped managers,
-verified files, or trusted mount identities.
-
-| Endpoint                                                   | Contract                                                                                                                                                                                                                                                                                                    |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/v1/admin/handoffs`                              | Exact bundle/review hashes and versions, runtime epoch/version, explicit provenance selection, and immutable imported profile bindings. Initial library adoption uses per-file movie classifications; schema version 3 adds explicitly approved Plex label correction. Returns an operation and handoff ID. |
-| `GET /api/v1/admin/handoffs/:id`                           | Current preparation state, exact selected scope, complete proof plan/hash, expiry, and eventual receipt ID.                                                                                                                                                                                                 |
-| `GET /api/v1/admin/handoffs/subtitle-policies?mediaId=:id` | Owner-only, bounded lookup of each target's own default-edition policy version, or `-1` when absent. Inherited effective policies do not substitute for a local version.                                                                                                                                    |
-| `POST /api/v1/admin/handoffs/:id/apply`                    | Exact prepared plan hash/version and runtime epoch/version, with the matching protocol. `ApplyLibraryHandoffV2Schema` acknowledges household holds; historical `ApplyHandoffSchema` also acknowledges protected legacy sources. Queues fresh proof and an apply operation.                                  |
-
-Preparation authorizes observation only. File hashing and probing run on
-`media-files`; a concurrent Temporal activity refreshes network evidence every
-30 seconds on `media-network`. Apply hashes again, compares the exact reviewed
-identity evidence, and checks current owner authority under the final database
-locks. Video content remains unchanged. A durable receipt makes a committed
-apply idempotent after an interrupted response.
-
-Library-only reports use an explicit `schemaVersion: 2` and
-`purpose: "initial_library"` when creating the review bundle. They require the
-Radarr and Sonarr library captures; Bazarr captions and policies are optional.
-They exclude request and torrent captures, associations and requester inventory.
-Proposed source/canonical roots remain unverified until the trusted handoff
-observer proves the actual mounts. Earlier complete-bundle bodies and hashes
-retain their original format and source requirements.
-
-Handoff Files workers resolve the approved canonical paths through the existing
-worker path mapping for hashing, probes, sidecar discovery and native file locks.
-The approved paths, reports and hashes remain canonical; file identities describe
-the actual local files. Each mapped path must round-trip to its approved library
-root before use. Workers without a mapping retain direct path access.
-
-The owner screen builds this library-only report from selected captures and
-explicit source/Media root paths. After approving the canonical mappings, select
-up to 25 existing files, choose the matching imported quality profiles, and
-resolve any ambiguous movie cuts. Captions and policies are associated by exact
-manager instance, source ancestry and video path. Generic Chinese remains
-unresolved unless the owner selects Simplified Chinese. The separately prepared
-review shows the classified files and exact before/after Plex edition labels;
-its URL retains the handoff ID for reloads. Adoption requires that plan's explicit
-approval and current proof, rather than report approval alone.
-
-Initial library adoption uses schema version 2 for observation or schema version 3
-with `plexEditionLabels: "update_in_place"` for automatic label correction.
-Each selected movie file needs
-one registered edition and either matching conventional filename evidence or an
-explicit owner resolution of that exact captured source record. Missing cut
-labels establish only an unmarked release; `DC` requires review. Classification
-suggestions in schema version 3 can come from conventional filenames before the
-separate owner review. Omitted movie overrides do not approve the suggestion or
-grant file ownership; ambiguous names require an explicit file-level override.
-Classification
-precedes the first physical ownership record, retains the existing path, and
-cannot reassign an already tracked file. Multiple cuts of one movie retain
-separate assets and targets. TV/anime shared files retain exact episode coverage.
-
-The network observer verifies the same server, section, movie/episode identity,
-Plex Part, existing path and registered movie edition label. Schema version 2
-protects adoption when a label differs. Schema version 3 presents exact per-file
-label changes in the owner-reviewed plan, including clearing the label for an
-unmarked release. Files Activities reprove the reviewed bytes before Network
-Activities edit only the existing item's edition field. A durable intent precedes
-each PUT; a retry observes that intent without resending it. Readback must retain
-the same server, section, item, Part, path and identity, with no decrease in watch
-count or progress. An uncertain write fences later ownership of that file until
-confirmed. Failed or cancelled application requires owner review. Historical
-completed acknowledgements retain their original sources and SDK expiry.
-Shared TV/anime files retain every exact episode association. Plex can assign
-distinct Part IDs to those episode items despite their identical physical path;
-each item retains its own Part identity. Serving verification still requires
-complete coverage, the exact path and size, and the canonical show/season/episode
-hierarchy in both stable passes.
-
-The adoption transaction queues one `verify_library_plex_binding` command for
-each physical file. Its separate Network Workflow receives only operation,
-receipt, asset and epoch IDs. It resolves the original approved receipt and
-literal source report, then verifies the current Plex cut or complete TV
-hierarchy in two stable passes before installing serving bindings. Catalog
-refreshes may add identifiers; changing an original title identifier or episode
-coordinate requires reconciliation. The receipt preserves its original SDK,
-writer and 60-second verification bounds. Historical acknowledgements use the
-immutable source and association rows independently of current ownership or
-configuration. Adoption creates no personal requests or acquisition attempts,
-and the serving check does not edit Plex watch history.
-The receipt retains the initial asset and caption snapshots as well as the
-reviewed filesystem and Plex evidence, plus actual label-edit checkpoints for
-schema version 3. Caption ownership does not establish
-subtitle quality. These reads share one 100-record provenance allowance across
-the batch. Request consent and existing torrent ownership are not inferred.
-Request and torrent records are excluded from this library-only protocol;
-its network observations do not authenticate with or inventory qBittorrent.
-Overseerr request import is optional and separate. Historical handoff records
-retain their original format and acknowledgement behavior.
-
-Movie file and caption operations can use the distinct
-`movie_library_adoption_v2` physical parent. The reader validates the original
-immutable plan, receipt, exact classified asset snapshot, file identity evidence
-and Plex association before comparing current physical state. Installed captions
-prove their own completion lineage. Historical acknowledgements read these
-original records before current flags or intent. This ownership proof creates
-no acquisition attempt, requester consent or authority over existing torrents;
-new acquisition sponsorship remains a separate check.
+Automation execution is gated by the operator-controlled `MediaRuntimeState`
+toggle (`mode: "active" | "paused"`, optional `reason`, `updatedAt`), managed
+by owners via `GET /api/v1/admin/runtime` and `PUT`/`POST /api/v1/admin/runtime`
+and exported as the `media_runtime_active` Prometheus gauge (`1` when active,
+`0` when paused). Pod restarts and rollouts never automatically pause or revoke
+an active runtime.
 
 For an adopted movie, the actual applied library approval can authorize monitored
 quality upgrades independently of personal requests. The coordinator reads the
@@ -2667,151 +2052,12 @@ unbound manager instances, and unselected neighboring files remain protected. Le
 torrents are recorded as unowned obligations; this API does not change their
 paths, tags, cleanup authority, or assert that legacy hooks have drained.
 
-Every adopted physical item retains a separate household recovery hold.
-Checksums cannot reconstruct lost post-backup requesters, Keep actions, or pins.
-Ordinary Keep/unpin commands cannot release that hold. The explicit recovery
-review below reconstructs present household intent; it does not prove that a
-backup contained every past request. Reviewed permanent retirement of deleted
-legacy controllers remains a separate contract; absent controllers currently
-protect rather than prove quiescence.
+## Plex control exclusion
 
-## Recovery reconciliation API
-
-Recovery is two pages over one read. The owner's is `/manage/recovery`; `/recovery`
-sends the owner there and is a member's own page. A review itself, `/recovery/:id`,
-is the same page for both, so a link in a message works for whoever opens it.
-The owner's page says first what is waiting (open reviews, held titles), then
-lists the household reviews with the applied ones folded away, the held titles
-grouped by why they are held with a filter, the owner's identity associations,
-the file proofs, the read-only automation authority, and storage capacity. A
-review shows its standing (who it waits for, or that it is ready), the titles,
-a declaration form for each person the reader may declare for, and, for the
-owner, who has declared, what stays as it is, and the apply form: three
-statements, then a dialog that names the titles. A review that cannot be
-applied, or was, shows no form and says why. Raw identifiers and hashes are
-under "Technical details".
-
-Owners select media to prepare a review; shared physical files expand the scope
-to all covered episodes. Independent accounts sign in and declare retain/request,
-Keep for a stated period, or no longer request for their applicable titles. The
-owner may declare for an exactly mapped managed Plex Home profile; the immutable
-response records both actor and subject. Members never receive another person's
-roster, excluded titles, source requester identity or declarations.
-Declarations are immutable and **pending** until the owner applies the exact
-review. An immediate ordinary Keep/pin remains available and invalidates a stale
-review instead of releasing the system hold.
-
-`shared/recovery.ts` defines the request and response schemas:
-
-| Route                                         | Contract                                                                                                                                                   |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/recovery`                        | Accessible reviews; owners also receive active recovery holds.                                                                                             |
-| `POST /api/v1/recovery/reviews`               | Owner prepares up to 100 media items with `PrepareRecoverySchema`.                                                                                         |
-| `GET /api/v1/recovery/reviews/:id`            | Owner sees exact scope, outstanding respondents, pins, blockers and responses. Members see only currently permitted titles and their own declaration.      |
-| `POST /api/v1/recovery/reviews/:id/responses` | Self declaration, or current owner declaration for an exact managed subject, using `RespondRecoverySchema` and the subject's exact claim acknowledgements. |
-| `POST /api/v1/recovery/reviews/:id/release`   | Current owner confirms household completeness, existing pins and the limits of lost history using `ReleaseRecoverySchema`.                                 |
-
-Writes require the authenticated session, CSRF and an idempotency key. Release
-compares the reviewed scope and response hashes under sorted media, effective
-root-request, runtime, hold, identity and review locks. Versions, root coverage,
-exclusions, physical coverage/checksums, personal holds and authority must still
-match. Only the listed holds are released, with an immutable receipt. The same
-transaction applies the declarations, invalidates old retention authorization,
-preserves restoration manifests and clears cached watch evidence. Existing
-personal pins remain intact. Asset ownership and old acquisition/delivery birth
-epochs are never renewed by this flow.
-
-Fresh denial is evaluated per person and selected title. A person with no
-relevant current or historical request/personal hold need not declare for that
-inaccessible title. Unknown access never counts as denial; a relevant old claim
-keeps the person in scope even after access revocation.
-
-Completed series/season requests can be reconciled one complete physical group
-at a time. Only selected leaf declarations change: root future-episode settings,
-outside claims, pins and authority epochs remain unchanged. A negative leaf
-declaration persists through later root projection. Incomplete root projection
-remains protected. Old immutable reviews retain their original v1 meaning.
-
-The owner can associate a captured legacy requester with an exact household
-identity through `GET`/`POST /api/v1/admin/legacy-requester-bindings`. This
-versioned, owner-declared association grants no demand or ownership. A fresh
-review binds capture and record hashes, binding revisions and selected leaves;
-each subject explicitly acknowledges that evidence. Outside claim coverage
-remains unresolved until separately reviewed.
-
-Retention and final file removal recheck later captured claims. An unaccounted
-claim reopens the affected household hold and invalidates the previous warning
-and grace period, while preserving any quarantine manifest for recovery.
-Historical accounting covers only its exact capture, record, selected leaves
-and recovery epoch; a later capture requires fresh review.
-
-Silence, unknown identity or coordinates, unresolved relevant migration claims,
-and stale Plex access keep protection in place. Each respondent's scoped access must have been
-verified within five minutes of release. Unrelated protected legacy torrent or
-subtitle records do not block household review; their own ownership guards
-remain independent. Reviews expire after seven days; changes require a new
-review and fresh declarations. Quarantined Plex 404 responses remain unknown
-watch state and cannot be overridden here. Normal cleanup still requires fresh
-watch evidence, personal notification receipts and the normal grace period.
-
-## Plex exclusion API contract
-
-`@shepherdjerred/media/plex-exclusion` exports the identifier-only maintenance
-Activity contracts. `@shepherdjerred/media/automation/plex-exclusion` exports
-the network/files runtime factories. Central Temporal workflows execute on
-`monorepo-workflows`, with Plex I/O on `media-network` and probe file operations
-on `media-files`.
-
-The owner API below requires the normal authenticated session and CSRF header.
-POST commands also require an `Idempotency-Key`. The runtime must be in observe
-mode, at the reviewed version and recovery epoch, with acquisition effects
-quiescent. Preparation does not modify the scanned library.
-
-| Endpoint                                        | Request and result                                                                                             |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/admin/plex-exclusion`              | Current runtime mode/version/epoch and the latest 20 runs.                                                     |
-| `POST /api/v1/admin/plex-exclusion/prepare`     | `{ "kind": "movies" or "tv", "expectedRuntimeVersion": N }`; returns `runId` and `operationId`.                |
-| `GET /api/v1/admin/plex-exclusion/:id`          | Preparation state, exact plan, digest, version, probe checksum, and cleanup review.                            |
-| `POST /api/v1/admin/plex-exclusion/:id/execute` | `{ "planDigest": "…", "expectedVersion": N }`; approves that exact prepared plan.                              |
-| `POST /api/v1/admin/plex-exclusion/:id/recover` | The same digest/version shape; requires an intervention run and a confirmed terminal prior Temporal execution. |
-
-Read the runtime version, request preparation, then inspect the returned run
-until it is `prepared`. Review the exact server/section identity, scanner,
-library/control roots, existing and proposed marker contents, synthetic probe
-paths, and cleanup policy before submitting its digest/version to `execute`.
-Execution preserves existing `.plexignore` lines, adds the reviewed exclusion,
-writes two identical valid synthetic videos, and requests a scan of the reviewed
-section without a path restriction so Plex advances its section scan watermark.
-It never scans other sections or the hidden control subtree directly.
-
-Scan issuance waits until the whole second after staging or cleanup finishes;
-proof rejects any watermark from that completion second or earlier. Proof
-requires a newer scan watermark and two complete stable Part inventories,
-with the positive probe visible and every control-directory path absent.
-HTTP success alone is insufficient. Files are removed using their durable
-local journal, hashes, and filesystem identities. A cleanup scan must then show
-probe disappearance before a trusted proof is issued. Markers and recovery
-evidence remain in the control directory.
-
-Plex's metadata DELETE also deletes media bytes, so the application does not
-expose it or empty global library trash. If Plex retains probe metadata, the run
-enters `intervention`. Inspect `cleanupReview`: it supplies rating keys, all
-observed Part paths, and whether every Part belongs to the synthetic probes.
-An unrelated merged Part must remain protected. Resolve the exact retained
-entry through a separately reviewed Plex operator action, then call `recover`
-with the current run version and original digest. Recovery cleans only the
-existing journal's probes and reconciles observations; it does not reissue an
-unknown scan or silently reopen an old recovery epoch. A missing or still
-running prior workflow blocks recovery. Interrupted preparation with no reviewed
-plan requires a new preparation.
-
-The files worker accepts only the dedicated proof record, exact current marker
-hashes, and the current recovery epoch. The minute downloads sweep refreshes
-topology evidence; a server/section/scanner/root change revokes the proof, and
-an attestation older than 15 minutes protects files. Same-epoch activation does
-not invalidate an otherwise matching proof. These contracts do not establish
-live exclusion: activation requires executing and observing both library proofs
-on the actual deployed worker and Plex versions.
+Control directories under library roots (`.media-control`) are excluded from
+Plex scans via static `.plexignore` marker files (`.media-control/*` at the
+library root and `*` inside `.media-control`). Files worker operations validate
+those static markers directly.
 
 The API runs with `bun run --cwd packages/media start` after building the client.
 Bootstrap credentials and endpoints are validated by
@@ -2917,26 +2163,6 @@ by `/notifications/discord` to the same application's redirects. Both OAuth
 fields must be configured together; partial configuration fails API startup.
 Keep Discord flags disabled until provisioning, deployment, and authenticated
 delivery verification are complete; optional secret references are prohibited.
-
-## Restore preparation command
-
-`bun scripts/restore-observe.ts --recovery-id <UUID> --expected-epoch <N> --reason <text>`
-requires an explicit `DATABASE_URL`. Run it against the restored database while
-the API and both media worker roles are stopped and schedules remain paused,
-before allowing any worker to reconnect. Inspect the restored
-`MediaRuntimeState.recoveryEpoch` to choose `N`; do not assume a backup contains
-observe mode. The command atomically sets observe mode, clears ownership
-confirmation, advances the recovery epoch, and records an idempotent receipt.
-It prints only that receipt. Reusing the same recovery identity and input is safe;
-conflicting input or a changed runtime fails without mutation.
-
-Verify the returned epoch and `mode: observe` before restarting workers for
-inspection. Existing acquisition and notification birth epochs cannot authorize
-effects in the new epoch. This command does not transfer ownership, activate
-schedules, repair files, or assert that a restored database matches external
-state. Reconcile inventory and effect journals before a separately reviewed
-ownership transfer. Keep acquisition, cleanup, quarantine, and purge gates closed
-through that review.
 
 ## Bounded reconciliation
 
@@ -3165,8 +2391,7 @@ where the new column already exists.
 | `src/infrastructure` | PostgreSQL transactions, encrypted credentials, and adapters for application interfaces |
 | `src/integrations`   | External service and provider clients                                                   |
 | `src/filesystem`     | Journaled file publication and removal operations                                       |
-| `src/automation`     | Durable Activity implementations and PostgreSQL reconciliation                          |
-| `src/migration`      | Read-only source-profile validation, semantic evidence, and adoption reports            |
+| `src/automation`     | Durable Activity implementations, library scanning, and PostgreSQL reconciliation       |
 | `src/server`         | HTTP boundary and process bootstrap                                                     |
 | `src/client`         | Household web interface                                                                 |
 
@@ -3199,10 +2424,10 @@ Authentication returns the refreshed actor, so the first `/me` response exposes
 the new version. Account-row locking makes concurrent identical refreshes advance
 the version once; refreshing unchanged access does not retire the browser cache.
 
-Default-target browser controls use the default-only v2 command protocol.
-`GET /api/v2/media/:id/targets/default` returns the observed media version and
+Default-target browser controls use the unified `/api/v1` target command routes.
+`GET /api/v1/media/:id/targets/default` returns the observed media version and
 target version; a null target version means the target is absent. The read never
-creates an intent. `POST /api/v2/media/:id/commands` accepts a strict
+creates an intent. `POST /api/v1/media/:id/commands` accepts a strict
 `{schemaVersion: 2, scope: {mediaId, edition: "default"}, expected:
 {mediaVersion, targetVersion}, command}` envelope. The inner `action` selects
 request, Keep, pin/unpin, restore, remove, Retry, release selection, or request
@@ -3227,7 +2452,7 @@ keeps its existing permission, epoch, quality, and cut checks. Orphan lineage
 stays unresolved, and protective actions do not renew its automation authority.
 
 List pages read the same context for many titles at once.
-`GET /api/v2/targets/default?ids=<id>,<id>` takes up to 50 comma-separated media
+`GET /api/v1/targets/default?ids=<id>,<id>` takes up to 50 comma-separated media
 IDs and returns `{schemaVersion: 2, items}` with one item per distinct ID, in
 request order. An item is `{status: "ok", view}`, where `view` is exactly the
 single read's response, or `{status: "unavailable", mediaId, code}`, where
@@ -3353,7 +2578,7 @@ protects files. Quarantine retains bytes and therefore does not reclaim space.
 
 ## Resolved profile evidence
 
-The [profile importer](src/migration/profile-import.ts) validates captured
+The [profile importer](src/automation/resolved-evidence/profile-import.ts) validates captured
 Radarr/Sonarr profiles and records source versions and stable snapshot hashes.
 It preserves quality groups, cutoffs, custom-format definitions and scores.
 Reports distinguish live source configuration from desired profile names;
@@ -3473,229 +2698,23 @@ allowance and locked asset set.
 Attributed edition text alone does not define an edition target or permit
 replacing a different edition; the explicit movie choice supplies that scope.
 
-To produce a repeatable read-only import report from a saved nonsecret snapshot:
+TypeScript and C# validate the shared
+[protocol](src/automation/resolved-evidence/regex-protocol.schema.json).
 
-```sh
-bun scripts/migration-profiles.ts --snapshot src/migration/fixtures/resolved-profiles.json --desired-profile Best
-```
+## Filesystem library scanner
 
-For live inventory, use `--recyclarr-reference` with the configured 1Password
-field reference. The command reads it in memory through the repository service
-account wrapper. Optional `--radarr-url` and `--sonarr-url` accept localhost
-port-forward endpoints only. Two consecutive GET-only captures must agree;
-the output contains validated profile data, provenance, and desired/live drift.
-The command never writes to either application or transfers ownership.
+[`src/automation/library-scan.ts`](src/automation/library-scan.ts) walks the
+configured `/data/movies` and `/data/tv` roots read-only (never moving,
+renaming, or deleting files on disk), skips hidden/control directories
+(`.media-control`, `@Recycle`, `.plexignore`, etc.), recognizes standard video
+extensions, parses `{tmdb-<id>}` tags or title/year/`SxxExx` coordinates
+(resolving missing TMDB IDs via an optional catalog resolver), optionally probes
+files with `ffprobe`, and idempotently upserts `MediaItem`, `MediaIntent`
+(`libraryKeep: true`, `automationEpoch`), `LibraryAsset` (`state: "published"`,
+`owned: true`), and `AssetCoverage`.
 
-To regenerate regex observations from the sanitized source snapshots and
-synthetic release fixtures, run from this package:
-
-```sh
-bun scripts/migration-fixtures.ts
-```
-
-This uses the repository's .NET SDK to run
-[`RegexOracle`](scripts/regex-oracle/RegexOracle.csproj) as a self-contained
-process. That keeps the observations on the pinned runtime even when a newer
-patch is installed locally. TypeScript and C# validate the shared
-[protocol](src/migration/regex-protocol.schema.json).
-The command reads committed fixtures and writes the regex evidence fixture;
-it does not contact a tracker or modify a live library.
-
-## Migration capture and review
-
-The [capture adapters](src/migration/capture/manager-capture.ts) and their bounded
-HTTP, pagination, wire-validation, and snapshot-validation helpers live in
-`src/migration/capture`. Normalization, catalog discovery, and persisted review
-remain in `src/migration`.
-
-The migration inventory command performs bounded read-only Radarr, Sonarr,
-Seerr (including Overseerr/Jellyseerr), Bazarr, and qBittorrent captures. It reads credentials
-through the repository's 1Password wrapper;
-the source instance identifier is an opaque SHA-256 identifier assigned by the
-operator, never an endpoint or credential. Capture output whitelists identities,
-file coverage, local paths, quality assignments, and monitoring state. It omits
-contact details, provider configuration, private URLs, and credentials.
-
-```sh
-bun scripts/migration-inventory.ts --capture sonarr --base-url "$MEDIA_SOURCE_URL" --api-key-reference "$MEDIA_SOURCE_KEY_REFERENCE" --instance-id "$MEDIA_SOURCE_INSTANCE_HASH"
-bun scripts/migration-inventory.ts --capture qbittorrent --base-url "$MEDIA_SOURCE_URL" --username-reference "$MEDIA_USERNAME_REFERENCE" --password-reference "$MEDIA_PASSWORD_REFERENCE" --instance-id "$MEDIA_SOURCE_INSTANCE_HASH"
-bun scripts/migration-inventory.ts --snapshot capture.json --targets targets.json --baseline previous-capture.json
-bun scripts/migration-inventory.ts --capture sonarr --drain --base-url "$MEDIA_SOURCE_URL" --api-key-reference "$MEDIA_SOURCE_KEY_REFERENCE" --instance-id "$MEDIA_SOURCE_INSTANCE_HASH"
-```
-
-The output contains `snapshot`, a protected normalization report, and an optional
-final delta. Save the `snapshot` object for subsequent CLI comparisons; the owner
-UI also accepts the complete command output. Two consecutive observations must
-agree. Limits are 500 total GETs, 50,000 records, and 24 MiB per capture pass or
-uploaded snapshot. Missing records establish deletion only when both captures
-are complete and stable. Unknown checksums, identities, requester mappings,
-subtitle provenance, and overlapping files remain protected. Identity hashes
-use locale-independent ordering.
-
-The qBittorrent capture adapter retains separate full v1/v2 infohashes and the
-40-character API ID, configured and effective seed limits, ratio state, paths,
-tags, and categories. It never treats a category or path as ownership proof.
-Changing torrent observations remain protected. Seerr capture verifies permission
-to inventory all requests and preserves source requester IDs; it never equates a
-display name or source `plexId` with a global Plex account. Bazarr capture retains
-per-language forced, hearing-impaired and audio inclusion/exclusion settings,
-cutoffs, embedded track provenance, and hashed text constraints. Its numeric
-manager IDs remain unbound until an exact source-instance association is reviewed.
-For Bazarr, `--radarr-instance-id` and `--sonarr-instance-id` declare the opaque
-manager instance IDs used by the corresponding captures. These declarations are
-recorded as owner supplied, not discovered authority. Association requires the
-same manager kind, instance, numeric media ID, and captured video path in a
-complete, stable combined bundle. Fresh handoff evidence additionally checks the
-actual worker/PVC roots and video bytes; matching path suffixes never suffice.
-
-### Frozen Seerr request capture
-
-Once the Seerr writer has stopped and SQLite's WAL has settled, read the
-existing database image with the original source-instance SHA-256 and the
-verified Seerr version.
-
-```sh
-bun packages/media/scripts/migration-seerr.ts \
-  --sqlite "$SEERR_DATABASE_PATH" \
-  --source-instance-id "$MEDIA_SOURCE_INSTANCE_HASH" \
-  --source-version "$MEDIA_SOURCE_VERSION" \
-  --writer-stopped
-```
-
-The reader works on a private in-memory copy and rejects a nonempty WAL,
-corrupt or changing files, dangling references, and conflicting requester
-identities. Upload the wrapper's `snapshot` through migration administration
-for owner review. It preserves exact request and season statuses, the original
-creation time where available, and the Plex account ID joined from the
-requester's Seerr account. A requester without a stored Plex ID remains
-unmapped. The export carries no credentials, sessions, or email addresses.
-
-The wrapper's `sqliteDigest` hashes the original bytes. Its
-`unassignedSeasonCount` counts season rows whose Seerr `requestId` is SQL
-`NULL`. Those rows stay in the frozen database and do not enter the request
-snapshot.
-`apiComparableDigest` clears the Plex identity fields for comparison with the
-final HTTP capture, which leaves those fields unmapped. A discrepancy calls
-for review of the original source captures.
-
-### Personal state import contract
-
-The [personal migration service](src/migration/personal-state/service.ts) uses
-persisted complete, stable captures and the existing owner-reviewed requester
-bindings. `POST /api/v1/admin/migration/personal/preview` takes `captureIds`,
-explicit `movieEditions: [{ mediaId, edition }]`, and `historyOnly` provenance
-keys for obsolete source requests. Preview is read-only and repeatable. It
-includes source monitoring masks, subtitle policies, exact claim dispositions,
-and a hash of the captures, bindings, catalog, requests and library state.
-
-To apply reviewed Seerr requests while other claimants are unresolved, first
-preview the full capture, then preview again with `selectedSeerrRequests`
-containing 1–100 exact `{ captureId, provenanceKey }` pairs from that review.
-Pass the same selection and its new hash to apply. A scoped receipt accounts
-only those reviewed requests. Omitted rows remain in the complete capture and
-unresolved requests retain their existing protections. `historyOnly` entries
-must belong to the selected requests when applying a scoped review.
-
-Set `deferUnboundRequesters: true` on both preview and apply to use the exact
-Plex account IDs in a frozen Seerr capture. The owner can approve the full
-request set before household members sign in. Media keeps each eligible
-request pending under the captured Plex account ID until that person signs in
-with current access to the relevant libraries. **My requests** also retries
-attachment for people who signed in before the library transition. A deferred
-request with unresolved catalog targets or a movie edition needs another
-review before it can attach. TV requests need current Media runtime authority.
-Newer reviewed history supersedes an earlier pending request.
-
-`POST /api/v1/admin/migration/personal/apply` takes the same selection,
-`previewHash`, `acknowledgeExistingLibraryKeep: true`, and
-`acknowledgeTemporaryFollowingClaims: true`, with an `Idempotency-Key` header.
-Changed evidence requires another preview. Existing native requests, including
-cancellations and explicit Keep choices, are preserved. Imported claims are
-Temporary/following. Seerr Approved and Completed are eligible; Completed means
-source fulfillment, never that a viewer finished watching. Pending, declined,
-failed and explicitly obsolete requests remain source history. Older captures
-without raw statuses must be recaptured before activation.
-
-Imported independent Plex accounts retain genuine source consent. Import does
-not impersonate those accounts or create a native movie edition-choice audit.
-`GET /api/v1/requests/imported` exposes the source/status and any pending movie
-choice to the owner or the claim's own user. The requester makes that choice
-through the existing movie detail flow. TV imports preserve selected season
-requests, including explicitly selected specials.
-
-`GET /api/v1/requests/imported-history` reads reviewed history-only requests
-from the same source receipts. In **My requests**, the archive shows the
-original request date and status when the capture contains them. A person can
-see their own verified history. The owner can also see records whose requester
-has yet to be matched. Archived requests carry no acquisition or retention
-authority.
-
-While Seerr still accepts requests, set `recordHistoryOnly: true` in both
-preview and apply. Select the exact requests and include every selected
-provenance key in `historyOnly`, with an empty `movieEditions` list. The
-entries appear in **My requests** with the captured date and status. This mode
-leaves active requests, Keep policies, approvals, and recovery holds untouched.
-
-The immutable `personal_state_imported` receipt accounts only its exact captured
-record digest, reviewed requester binding, and real native request identities.
-Once all relevant approved claims reconcile and library Keep defaults are
-established, import releases only the generated
-`migration_household_intent_review_required` hold. Unmapped or incomplete
-claims retain protection; manual and other recovery holds remain intact. This
-does not manufacture a household recovery release receipt.
-Apply returns the immutable `eventId` and a `next` hold cursor. If non-null,
-call `POST /api/v1/admin/migration/personal/reconcile` with `{eventId, after: next}`
-and a fresh idempotency key, continuing until `next` is null. Each page inspects
-at most 25 holds without extending ordinary transaction deadlines. Protected
-rows remain held and can be reconsidered from `after: null` once evidence is
-resolved. File adoption also reconciles its selected targets against existing
-genuine personal-import receipts.
-
-Initial-library v3 approvals may explicitly include `registeredAssets` with the
-exact provenance key, passive asset ID/version zero, registration event ID,
-registration hash, and `registrationRaw` containing its canonical JSON. This permits promotion only of that unchanged passive
-registration. The existing Files checksum/probe, current Plex item/Part,
-storage and stopped-writer proofs remain required. Already-corrected Plex
-labels and reviewed named editions are preserved in place. No torrent or
-acquisition is adopted. New imports begin with library Keep while preserving
-any later explicit owner library policy. Optional `seriesMonitoring` masks
-retain captured disabled seasons and per-episode overrides for future catalog
-expansion; historical approvals retain their literal representations.
-
-The `--drain` inventory above reads each manager's entire queue and active
-commands twice. An empty stable result proves drainage, not stopped writers.
-Use the existing `--baseline` comparison for the final manager/request/subtitle
-delta, then the trusted legacy-writer observer for actual quiescence.
-
-The [frozen playback reader](src/migration/personal-state/frozen-playback.ts)
-normalizes a stopped Tautulli writer's consistent SQLite snapshot:
-
-```sh
-bun scripts/migration-playback.ts --sqlite /path/to/frozen-tautulli.db
-```
-
-For a stopped source read through existing storage tooling, pipe the complete
-SQLite image to `--sqlite - --wal-settled` after independently proving its WAL
-is empty/settled. Stdin is bounded and deserialized read-only in memory; no
-credential-bearing database file is written. The flag acknowledges observed
-source evidence and does not itself prove the writer stopped.
-
-After the Network worker observes the stopped writers, run the frozen reader.
-It opens SQLite read-only, requires zero active sessions, preserves every
-ungrouped history ID, and returns validated rows, the observation boundary
-(`through`), row count, and canonical snapshot digest. Import those rows in
-bounded chunks. The owner-only `GET /api/v1/admin/playback/handoff` returns the
-import version, count, digest, and latest stored `legacyWriterObservation`.
-Compare the imported manifest to the frozen capture, then submit that
-observation's `capturedAt` as `quiescenceCapturedAt` and its `inventoryDigest`
-with the seal request. Sealing rechecks the current observation and active Plex
-sessions. If the stored observation is absent or expired, obtain a fresh
-Network observation. If the current observation is newer than the frozen
-reader's `through`, read the same stopped source again, import its rows with
-the new `through`, then verify the manifest and read the updated version
-before retrying seal.
-Existing session rows are never deduplicated by time or title, and this import
-never changes Plex watched truth.
+Owners trigger a scan via `POST /api/v1/manage/library/scan`, which returns
+`{ scannedFiles, adoptedMovies, adoptedEpisodes, updatedAssets, skippedFiles, errors }`.
 
 ### Historical Plex views
 
@@ -3832,56 +2851,17 @@ that profile or starts it when needed. Existing `instanceId` credentials can
 still target an operator-managed instance. Browser challenges require human
 interaction.
 
-An existing owned but quality-unverified sidecar does not satisfy readiness and
-is never silently overwritten by a newly accepted candidate. A canonical-path
-collision ends the install with `subtitle_path_requires_owner_review`. Owners can
-select an installed sidecar in the upload form at `/manage/subtitles` to create a
-separate validated candidate without queuing installation. At
-`/manage/subtitles/replacements`, select the current subtitle and candidate, prepare the file review, and approve
-its exact observation and version. Only the same video, destination and subtitle
-format are supported; embedded, unowned, cross-epoch and ambiguous files remain
-protected. The video's version does not change.
-
-The review page states where a replacement stands in one phrase per state
-(`REPLACEMENT_STATE` in `src/client/subtitle-replacement/vocabulary.ts` is
-exhaustive over the server's states), shows what is replaced, and asks in a
-dialog before approving, naming the file and saying the page offers no undo. A
-conflict says the title changed and nothing was applied; a request that got no
-answer says the page cannot tell and offers the original action again, unchanged.
-The fixture API serves one replacement in each state
-(`src/testing/fixture-api/fixtures/movies/subtitle-replacements.ts`).
-
-The movie replacement protocol uses a separate schema2 admission for
-all registered cuts. `PrismaMovieSubtitleReplacements` binds owner upload and
-review to the exact cut, current caption demand, unchanged video and actual
-adoption, restoration, installation or prior replacement receipt. Files retains
-the original Activity capability and caller-owned 100-record provenance budget
-through the native swap. Its immutable receipt records both caption transitions,
-the completed journal and original source; later publication and retention follow
-the actual installation-to-replacement ancestry. An accepted replacement can
-satisfy current caption targets and produce a personal ready notice from its own
-receipt, with the existing readiness cohort dedupe and historical acknowledgement.
-Owners select the edition's installed sidecar on the movie page, upload a
-candidate and open its exact replacement review. The authenticated routes are
-`GET /api/v2/media/:id/movie-editions/:edition/subtitle-target`,
-`POST /api/v2/media/:id/movie-editions/:edition/subtitle-replacements/candidates`
-and `POST /api/v2/media/:id/movie-editions/:edition/subtitle-replacements`.
-The shared review displays the movie edition and binds approval to its current
-version and observation hash. An acknowledged preparation opens that review;
-it does not reselect the reserved video. Historical schema1 replacement inputs,
-receipts and default administration retain their original meaning.
-
-An unsettled replacement reserves the video against concurrent file lifecycle
-changes and ordinary subtitle installation. Reconcile an expired or abandoned
-review to check its actual effects; reservations are released only after proven
-settlement, never by ignoring an uncertain journal. The retained original is a
-recovery-only archive with preserved quality and provenance, not a post-commit
-undo option. Its receipt owns its cleanup independently of later video upgrades,
-quarantine and restore. Temporal retains settled replacement artifacts for seven
-days before attempting guarded cleanup. The review shows a protected operation's
-reason and any separate cleanup failure; unresolved ownership or effects retain
-the reservation or archive for reconciliation. An expired review cannot approve
-a replacement, and reconciliation requires the prior coordinator to be terminal.
+An existing owned sidecar can be replaced atomically through
+`POST /api/v1/media/:id/subtitles/replace` (owner-only). Accepting
+`{ language, forced?, provider?, candidateId?, reason? }`, the endpoint
+verifies the media item has a published owned `LibraryAsset`, marks any active
+sidecar `SubtitleAsset` matching `(assetId, language, forced)` as `replaced`,
+and enqueues an `acquire_subtitles` outbox command so ordinary subtitle
+acquisition and atomic file installation replace the sidecar cleanly. Owners
+can trigger this directly for installed sidecars from `/manage/subtitles`, and
+scheduled subtitle maintenance upgrades install directly through the same
+atomic sidecar replacement path without separate review tables or coordinator
+workflows.
 
 A worker killed after creating subtitle source or staging bytes but before saving
 their durable file identity leaves
@@ -3941,96 +2921,12 @@ with a deliberately different schema, which must return exit 2 and a nonempty
 diff. Prisma's schema-only diff can silently exit without output when no
 datasource is configured; see Tracker AI-305.
 
-## Legacy-writer evidence
+## Storage capacity observation
 
-The read-only [observer](src/integrations/legacy-observer/runtime.ts) takes two
-bounded Kubernetes snapshots in the `media` namespace. Repository-owned typed
-topology requires Radarr, Sonarr, Seerr, Bazarr, Maintainerr, Recyclarr, Prowlarr,
-and Tautulli to have zero desired/current/ready replicas and an
-observed current generation. Live or terminating descendants, relevant writable
-PVC consumers, active jobs, and unsuspended schedules prevent quiescence.
-Streambot remains a separate read-only library consumer. Plex and qBittorrent
-remain running; this observation does not prove that qBittorrent hooks drained.
-
-Only the network worker receives a namespace-scoped Kubernetes account with
-`get`/`list` access to workload metadata and PVC identity. It receives no library
-mount, Secret access, exec, scaling, or mutation permission. API requests use the
-mounted service-account token and CA with normal TLS verification. Snapshot
-limits are five pages per resource kind, 2,000 objects, 16 MiB, and 30 seconds;
-evidence expires 15 minutes after capture begins. Raw specs remain in memory;
-persisted evidence contains identities, digests, counts, and protection reasons.
-
-Mount evidence proves an explicit source-root mapping through the same PVC UID,
-PV name, and volume-relative path. It rejects ambiguous mounts, `subPathExpr`,
-replacement claims, and changing snapshots. Canonical mounts come from the
-unique ready files-worker Pod with a current ReplicaSet/Deployment lineage;
-old, competing, or terminating pollers prevent proof. Physical execution must
-match its trusted `MEDIA_FILE_WORKER_POD_UID` Downward API value to that proof.
-Source controller UID/spec evidence must match the current quiescence lease.
-These are expiring observations, not ownership transfer or authorization by
-themselves; effect guards must consume a current nonrevoked lease.
-
-### Retiring the stopped writers
-
-Finish the initial handoff while all nine stopped Deployments still exist.
-After checking the receipts, an owner can record their retirement with
-`POST /api/v1/admin/runtime/retire-writers`. Use CSRF and an `Idempotency-Key`.
-Supply `expectedVersion` and `expectedEpoch` from the current runtime's
-`version` and `recoveryEpoch`. Preserve the returned `approvalId` and
-`recoveryEpoch` for the removal review. This command records permission to
-recognize retired controllers. It neither deletes resources nor starts Media.
-
-The receipt binds the observed stopped controller identities, PostgreSQL
-StatefulSet UID, protected claim names, storage approvals and recovery epoch.
-Each refresh still checks the inventory and both mounted volumes. A recreated
-controller, unknown writer, changed volume or missing proof blocks renewal.
-An absent Deployment alone cannot establish retirement. After a database
-restore, supply the completed restore's `recoveryId` with the new runtime
-version and epoch to revalidate the prior approval against the same installation
-before native recovery.
-
-The [handoff network producer](src/migration/handoff-network/producer.ts) accepts
-only a stored plan ID. It binds fresh controller and actual Pod/PVC evidence,
-complete bounded Plex section inventory with exact external identity and Part
-paths, current requester access, and selected torrents' full cryptographic
-identities and effective seeding policies. Plex scans are limited to 10,000 items
-per section; larger or incomplete inventories protect the handoff. Observations
-expire after at most 90 seconds and append immutable database records. Final
-publication rechecks runtime, review, media, profile, and requester versions under
-database locks. This producer performs external GETs only and grants no ownership.
-Managed Plex Home claims currently remain protected because an account token does
-not independently prove the managed profile's access. Legacy torrent source
-cleanup remains protected even when its identity matches; evolving seed counters
-are audit evidence and do not change the stable identity/policy review hash.
-
-The [storage refresher](src/infrastructure/handoff/storage-observer.ts) permits
-a replacement files-worker Pod only on the same PVC UID, PV name, and
-volume-relative path. The source controller UID, generation, spec digest, and
-full mount binding must still equal the approved evidence as well as the current
-lease; a fresh lease cannot approve a replacement legacy controller. Changed,
-ambiguous, unavailable, or expired evidence
-revokes storage authority and returns an active runtime to observation mode.
-It never adopts a replacement PVC or automatically clears revoked authority.
-
-Native restore uses the [canonical observer](src/integrations/legacy-observer/canonical-mounts.ts)
-and [native network producer](src/migration/native-network/producer.ts). Both
-`/data/movies` and `/data/tv` must match a previous applied, hash-verified owner
-receipt and its persisted storage identity. Two bounded observations bind the
-actual ready files Pod, controller lineage, PVC UID, PV name, and volume-relative
-path. Native authority refresh preserves that approved identity while allowing a
-new Pod on the same storage; it does not invent legacy manager mount mappings.
-Legacy handoff authority continues to enforce its original source-controller
-binding. Both branches require the independent fresh legacy-writer lease;
-missing retired controller definitions remain protected.
-
-Native network observations append immutable evidence without changing asset,
-request, or torrent ownership. Fresh Plex identity and Part paths must match the
-selected physical coverage. Retained torrents bind full cryptographic identity
-and effective policy while excluding changing seed counters from review hashes.
-A previously removed source is accepted only with its owned, terminal attempt
-history at the recorded epoch and fresh qBittorrent absence. Unknown removal or
-unexpected presence protects recovery; this observation grants no source cleanup
-authority.
+`observeMediaCapacityWorkflow` samples `/data/movies` and `/data/tv` directly
+on `media-files` via `statfs`, persisting `{ role, outcome, reason, observedAt, completedAt, totalBytes, availableBytes }`
+in `MediaCapacityObservation` and exporting Prometheus gauges without touching
+`MediaRuntimeState`.
 
 ### Rebaseline Media-published files after restoring a backup
 

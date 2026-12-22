@@ -4,32 +4,8 @@ import { observeRequesterWatch } from "#automation/watch.ts";
 import { nativeInterestFacts } from "#infrastructure/request-interest/facts.ts";
 import { reconcileRequestInterests } from "#infrastructure/request-interest/reconcile.ts";
 import type { Database } from "#infrastructure/database.ts";
-import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
-import { RequestInterestCommands } from "#infrastructure/request-interest/commands.ts";
-import type { MediaActor } from "#application/auth.ts";
 import type { PrismaPlaybackCollector } from "#infrastructure/playback/collector.ts";
 import type { PlexPlaybackSession } from "#integrations/plex-playback.ts";
-
-/** Read current CAS versions immediately before genuine personal Continue. */
-export async function continueFixtureRequest(
-  db: Database,
-  user: MediaActor,
-  requestId: string,
-) {
-  const request = await db.mediaRequest.findUniqueOrThrow({
-    where: { id: requestId },
-  });
-  const result = await new RequestInterestCommands(db, {
-    keepDays: 30,
-  }).execute(user, crypto.randomUUID(), {
-    schemaVersion: 1,
-    requestId: request.id,
-    expectedVersion: request.version,
-    expectedInterestRevision: request.interestRevision,
-    action: "continue",
-  });
-  return { request, result };
-}
 
 /** Exact private-provider receipts for synthetic notification transports. */
 export function fixtureNotificationReceipts(
@@ -38,8 +14,7 @@ export function fixtureNotificationReceipts(
 ): Pick<MediaAutomationContext, "notify" | "reconcileNotification"> {
   const receipts = new Map<string, string>();
   return {
-    notify: (message, mutation) => {
-      mutation?.beforeMutation();
+    notify: (message) => {
       onSend?.(message);
       const receipt = `${prefix}:${message.idempotencyKey}`;
       receipts.set(receipt, message.recipient);
@@ -116,18 +91,17 @@ export async function seedFixtureReleasedEpisodes(
 export async function completeFixtureRetentionInterests(
   context: MediaAutomationContext,
   mediaIds: readonly string[],
-  edition: MovieEditionKey = "default",
 ) {
   const db = context.db;
   for (const mediaId of [...new Set(mediaIds)].sort())
-    expect(await observeRequesterWatch(context, mediaId, { edition })).toEqual({
+    expect(await observeRequesterWatch(context, mediaId, {})).toEqual({
       complete: true,
       reason: null,
     });
   const requests = await db.mediaRequest.findMany({
     where: {
       mediaId: { in: [...mediaIds] },
-      edition,
+      edition: "default",
       active: true,
       direct: true,
       excluded: false,

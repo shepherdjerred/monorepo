@@ -2,10 +2,8 @@ import { expect, test } from "vitest";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
-import { movieFilesV4Fixture } from "#testing/movie-files-v4.ts";
-import { retentionMovieFixtures } from "#testing/retention/movie-fixtures.ts";
-import { inspectAndStageMovieV4 } from "#automation/files/movie-editions/inspection.ts";
-import { promoteMovieV4 } from "#automation/files/movie-editions/publication.ts";
+import { fileFixture } from "#automation/files/test-support.ts";
+import { retentionVideoFixtures } from "#testing/retention/fixtures.ts";
 import { createSubtitleActivities } from "#automation/subtitles.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import {
@@ -20,23 +18,38 @@ import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { installSubtitle } from "#automation/files/subtitles.ts";
 
 const h = automationTestHarness();
-const movies = retentionMovieFixtures();
+const movies = retentionVideoFixtures();
 const directories = movies.directories;
 
 async function fixture() {
-  const f = await movieFilesV4Fixture(
-    h.database(),
-    h.context(),
-    await h.fixture(),
-    { bytes: movies.bytes(), edition: "default" },
-  );
-  directories.push(f.files.directory);
-  await inspectAndStageMovieV4(f.files.context, f.input);
-  await promoteMovieV4(f.files.context, f.input);
-  const coverage = await h.database().assetCoverage.findFirstOrThrow({
-    where: { mediaId: f.media.id, edition: "default", current: true },
+  const db = h.database();
+  const files = await fileFixture(db, undefined, {
+    sourceContent: movies.bytes(),
   });
-  return { ...f, assetId: coverage.assetId };
+  directories.push(files.directory);
+  delete files.context.inspect;
+  await db.mediaRequest.update({
+    where: { id: files.request.id },
+    data: { subtitleLanguages: ["en", "zh-Hans"] },
+  });
+  const acquired = await files.acquisition();
+  const activities = createMediaFileActivities(files.context);
+  expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({
+    status: "staged",
+  });
+  expect(await activities.promoteMediaFiles(acquired.input)).toEqual({
+    status: "published",
+  });
+  const coverage = await db.assetCoverage.findFirstOrThrow({
+    where: { mediaId: files.media.id, edition: "default", current: true },
+  });
+  return {
+    files,
+    context: h.context(),
+    media: files.media,
+    attempt: acquired.attempt,
+    assetId: coverage.assetId,
+  };
 }
 
 test("actual probed English and Chinese extractions satisfy queued targets without providers and bind their installation to the actual command", async () => {

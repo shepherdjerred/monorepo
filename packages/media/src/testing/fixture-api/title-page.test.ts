@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { MediaDetailSchema } from "#shared/api.ts";
 import { DefaultTargetViewSchema } from "#shared/editions/target-view.ts";
-import { MovieTargetContextV4Schema } from "#shared/movie-editions/lifecycle/public-v4.ts";
 import { FEATURED, titleNamed } from "./fixtures/titles.ts";
 import { personaUser, type Persona } from "./personas.ts";
 import { routeFixture } from "./router.ts";
@@ -12,7 +11,6 @@ import {
   leavingOf,
   ownInterest,
   televisionFacts,
-  versionFacts,
 } from "#client/title/facts.ts";
 import {
   householdFacts,
@@ -51,23 +49,15 @@ async function television(name: string, persona: Persona) {
   const user = personaUser(persona);
   const media = await read(`/api/v1/media/${id}`, MediaDetailSchema, persona);
   const context = await read(
-    `/api/v2/media/${id}/targets/default`,
+    `/api/v1/media/${id}/targets/default`,
     DefaultTargetViewSchema,
     persona,
   );
   return { user, media, context, facts: televisionFacts(media, context, user) };
 }
 
-async function film(name: string, persona: Persona, edition = "default") {
-  const { id } = titleNamed(name);
-  const user = personaUser(persona);
-  const media = await read(`/api/v1/media/${id}`, MediaDetailSchema, persona);
-  const version = await read(
-    `/api/v4/media/${id}/movie-editions/${edition}`,
-    MovieTargetContextV4Schema,
-    persona,
-  );
-  return { user, media, version, facts: versionFacts(version, media, user) };
+async function film(name: string, persona: Persona) {
+  return television(name, persona);
 }
 
 describe("where a reader stands with a series", () => {
@@ -158,7 +148,7 @@ describe("where a reader stands with a series", () => {
       "owner",
     );
     const context = await read(
-      `/api/v2/media/${season.id}/targets/default`,
+      `/api/v1/media/${season.id}/targets/default`,
       DefaultTargetViewSchema,
       "owner",
     );
@@ -210,7 +200,7 @@ describe("where a reader stands with a film", () => {
     const { facts } = await film(FEATURED.movie.title, "member");
     expect(titleActions(facts)).toEqual({
       primary: "following",
-      menu: ["request", "cancel_request"],
+      menu: ["cancel_request"],
     });
   });
 
@@ -218,7 +208,7 @@ describe("where a reader stands with a film", () => {
     const { facts } = await film("Anora", "member");
     expect(titleActions(facts)).toEqual({
       primary: "following",
-      menu: ["request", "hold", "stop_following"],
+      menu: ["hold", "stop_following"],
     });
   });
 
@@ -255,22 +245,6 @@ describe("where a reader stands with a film", () => {
     const stranger = await film(name, "member");
     expect(titleActions(owner.facts).primary).toBe("restore");
     expect(titleActions(stranger.facts).primary).toBe("request");
-  });
-
-  it("each version has its own standing, and only the standard one the title's", async () => {
-    const standard = await film("Blade Runner", "owner");
-    const finalCut = await film("Blade Runner", "owner", "final_cut");
-    expect(standard.facts.following).toBe(false);
-    expect(standard.facts.availability).toBe("available");
-    expect(standard.facts.keeping).toBe("keep");
-    expect(finalCut.facts.following).toBe(true);
-    expect(finalCut.facts.availability).toBe("wanted");
-    // Only the standard version takes part in removals and in keeping, and
-    // only its request has an interest to let go.
-    expect(finalCut.facts.leavingSoon).toBe(false);
-    expect(finalCut.facts.keeping).toBeNull();
-    expect(finalCut.facts.mayStopFollowing).toBe(false);
-    expect(titleActions(finalCut.facts).menu).toContain("cancel_request");
   });
 });
 

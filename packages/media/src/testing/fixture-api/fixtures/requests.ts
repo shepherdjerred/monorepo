@@ -7,7 +7,6 @@ import {
   type RequestInterestViewSchema,
 } from "#shared/household/interests.ts";
 import type { RequestInterestProgressSchema } from "#shared/household/progress.ts";
-import type { ImportedPersonalClaimsSchema } from "#shared/personal-migration/contract.ts";
 import {
   KIDS,
   personaUser,
@@ -21,7 +20,6 @@ import {
   fixtureId,
   parseFixtureId,
   pick,
-  sha256,
 } from "#testing/fixture-api/support.ts";
 import { storedArtwork } from "./artwork.ts";
 import {
@@ -36,7 +34,6 @@ type RequestList = z.input<typeof RequestListSchema>;
 type InterestView = z.input<typeof RequestInterestViewSchema>;
 type InterestList = z.input<typeof RequestInterestListSchema>;
 type InterestProgress = z.input<typeof RequestInterestProgressSchema>;
-type ImportedClaims = z.input<typeof ImportedPersonalClaimsSchema>;
 
 export function requestId(sequence: number): string {
   return fixtureId(5, sequence);
@@ -96,7 +93,7 @@ const REQUEST_SEEDS: readonly RequestSeed[] = [
     item: root("The Lord of the Rings: The Fellowship of the Ring"),
     languages: ["en"],
   },
-  { sequence: 21, item: root("Alien") },
+  { sequence: 21, item: root("Alien"), active: false },
   { sequence: 22, item: root("The Matrix") },
   { sequence: 23, item: root("Heat"), active: false },
   { sequence: 24, item: root("The Social Network") },
@@ -325,53 +322,6 @@ export function requestInterest(
     interestState: "following",
     keepingPolicy: "temporary",
   };
-}
-
-/** Requests carried over from the previous request manager. */
-export function importedClaims(persona: Persona): ImportedClaims {
-  const userId = personaUser(persona).id;
-  const captureId = fixtureId(9, 301);
-  return [
-    {
-      requestId: requestId(1),
-      mediaId: titleNamed("Severance").id,
-      userId,
-      edition: "default",
-      captureId,
-      provenanceKey: sha256("claim-1"),
-      sourceId: "1401",
-      sourceStatus: 5,
-      needsAcquisitionChoice: false,
-      sourceKind: "seerr",
-      sourceFulfilled: true,
-    },
-    {
-      requestId: requestId(18),
-      mediaId: titleNamed("Oppenheimer").id,
-      userId,
-      edition: "default",
-      captureId,
-      provenanceKey: sha256("claim-18"),
-      sourceId: "1418",
-      sourceStatus: 2,
-      needsAcquisitionChoice: true,
-      sourceKind: "overseerr",
-      sourceFulfilled: false,
-    },
-    {
-      requestId: requestId(15),
-      mediaId: titleNamed("The Expanse").id,
-      userId,
-      edition: "default",
-      captureId,
-      provenanceKey: sha256("claim-15"),
-      sourceId: "1415",
-      sourceStatus: 5,
-      needsAcquisitionChoice: false,
-      sourceKind: "jellyseerr",
-      sourceFulfilled: true,
-    },
-  ];
 }
 
 type ProgressVariant = Pick<InterestProgress, "status" | "reason" | "counts">;

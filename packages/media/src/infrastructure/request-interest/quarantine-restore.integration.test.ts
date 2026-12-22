@@ -1,9 +1,8 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { rm } from "node:fs/promises";
 import { z } from "zod";
 import type { MediaActor } from "#application/auth.ts";
 import type { Database } from "#infrastructure/database.ts";
-import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
 import { RequestInterestCommands } from "./commands.ts";
 import { MediaRequestCommands } from "#infrastructure/request-commands.ts";
 import { automationTestHarness } from "#testing/automation.ts";
@@ -13,33 +12,23 @@ import {
 } from "#automation/retention/lifecycle.test-fixture.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
-import { createMovieRetentionFixture } from "#testing/movie-workflow/retention-fixture.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
-import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { observeRequesterWatch } from "#automation/watch.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { quarantineMovieFilesV4 } from "#automation/movie-editions/retention/quarantine.ts";
-import { restoreMovieFilesV4 } from "#automation/movie-editions/retention/restore.ts";
-import { MovieOperationV4Schema } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
-import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
-import {
-  retentionMovieFixtures,
-  acceptedFixtureMovieWarning,
-} from "#testing/retention/movie-fixtures.ts";
+import { sharedTvFileFixture } from "#testing/shared-tv-fixture.ts";
 import { seedFixtureReleasedEpisodes } from "#testing/retention-interest.ts";
-import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
+import { preparePhysicalPublication } from "#testing/plex-binding-fixture.ts";
 import { createCoverageActivities } from "#automation/reconciliation/coverage.ts";
 import { continueQuarantinedInterest } from "./quarantine-release.test-fixture.ts";
 
 const h = automationTestHarness();
-const movies = retentionMovieFixtures();
-const close = movies.closers;
+const close: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const fn of close.splice(0)) await fn();
+});
 type Subject = {
   db: Database;
   user: MediaActor;
   mediaId: string;
-  edition: MovieEditionKey;
+  edition: string;
 };
 
 async function continued(subject: Subject) {
@@ -150,111 +139,6 @@ test("Keep watching restores an actual legacy-default quarantine through its exi
     path: f.asset.path,
   });
 }, 60_000);
-
-function movieFiles(
-  f: Awaited<ReturnType<typeof createMovieRetentionFixture>>,
-) {
-  const execution = testPublicationExecution();
-  return {
-    ...f.source.files.context,
-    publicationExecution: () => execution,
-    movieManagement: {
-      execution,
-      budget: new PublicationAuthorityReadBudget(),
-    },
-  };
-}
-
-test.each(["default", "directors_cut"] as const)(
-  "Keep watching uses the actual V4 %s quarantine parent without a new movie choice or acquisition",
-  async (edition) => {
-    const f = await createMovieRetentionFixture(edition, movies.bytes());
-    close.push(f.close);
-    const { due, now } = await acceptedFixtureMovieWarning(
-      f,
-      "Native V4 quarantine prerequisite failed",
-    );
-    await quarantineMovieFilesV4(
-      { ...movieFiles(f), now },
-      {
-        schemaVersion: 4,
-        operationId: f.input.operationId,
-        decisionId: due.decisionId,
-        scope: f.scope,
-      },
-    );
-    const parent = await f.db.operation.findUniqueOrThrow({
-      where: { id: f.input.operationId },
-    });
-    const before = await f.db.mediaRequest.findUniqueOrThrow({
-      where: {
-        userId_mediaId_edition: {
-          userId: f.source.user.id,
-          mediaId: f.scope.mediaId,
-          edition,
-        },
-      },
-    });
-    f.source.wire.setWatched(false);
-    const execution = testPlexBindingExecution();
-    expect(
-      await observeRequesterWatch(
-        {
-          ...f.context,
-          now: () => new Date(),
-          plexBindingExecution: () => execution,
-          movieManagement: {
-            execution,
-            budget: new PublicationAuthorityReadBudget(),
-          },
-        },
-        f.scope.mediaId,
-        { edition },
-      ),
-    ).toEqual({ complete: true, reason: null });
-    expect(
-      await f.db.operation.count({
-        where: {
-          targetId: f.scope.mediaId,
-          kind: "restore_movie_edition_v4",
-        },
-      }),
-    ).toBe(0);
-    expect(
-      await f.db.mediaRequest.findUniqueOrThrow({ where: { id: before.id } }),
-    ).toEqual(before);
-    const command = await continued({
-      db: f.db,
-      user: f.source.user,
-      mediaId: f.scope.mediaId,
-      edition,
-    });
-    expect(command.kind).toBe("restore_movie_edition_v4");
-    const input = MovieOperationV4Schema.parse(
-      z.object(MovieOperationV4Schema.shape).parse(command.payload),
-    );
-    expect(input.scope).toEqual(f.scope);
-    const current = await f.db.mediaRequest.findUniqueOrThrow({
-      where: { id: before.id },
-    });
-    expect(current.movieEditionChoiceId).toBe(before.movieEditionChoiceId);
-    expect(current.movieEditionChoiceRevision).toBe(
-      before.movieEditionChoiceRevision,
-    );
-    await restoreMovieFilesV4(movieFiles(f), input);
-    expect(
-      await f.db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
-    ).toMatchObject({
-      state: "published",
-      checksum: f.asset.checksum,
-      path: f.asset.path,
-    });
-    expect(
-      await f.db.operation.findUniqueOrThrow({ where: { id: parent.id } }),
-    ).toEqual(parent);
-  },
-  60_000,
-);
 
 test.each(["wrong_actor", "stale", "cancelled"] as const)(
   "Keep watching rejects %s consent without changing the actual quarantine or queuing restoration",

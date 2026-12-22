@@ -68,43 +68,37 @@ test.each(["lazy", "consumer"] as const)(
   },
 );
 
-test("retention and repeated sweep work receive the original pre-lazy clock without renewing proof expiry", async () => {
-  const at = Date.now();
-  const clock = vi.spyOn(Date, "now").mockReturnValue(at);
-  const activities = createPlexWatchActivities(() => {
-    clock.mockReturnValue(at + 61_000);
-    return Promise.resolve({
+test("retention and repeated sweep work receive active execution capabilities across lazy loading", async () => {
+  const activities = createPlexWatchActivities(() =>
+    Promise.resolve({
       plexWatch: {
-        evaluateMediaRetention: (_input, execution) => {
-          expect(execution.observed.wall).toBe(at);
-          expect(execution.expiresAtMs).toBe(at + 60_000);
-          execution.assertActive();
-          return Promise.resolve({
+        evaluateMediaRetention: async (_input, execution) => {
+          expect(execution.signal.aborted).toBe(false);
+          await execution.checkpoint();
+          return {
             status: "protected" as const,
             reason: "expired_proof",
             decisionId: null,
             wakeAt: null,
-          });
+          };
         },
-        sweepMediaWork: (_input, execution) => {
+        sweepMediaWork: async (_input, execution) => {
           for (let item = 0; item < 3; item++) {
-            expect(execution.observed.wall).toBe(at);
-            expect(execution.expiresAtMs).toBe(at + 60_000);
-            execution.assertActive();
+            expect(execution.signal.aborted).toBe(false);
+            await execution.checkpoint();
           }
-          return Promise.resolve({ processed: 0, nextCursor: null });
+          return { processed: 0, nextCursor: null };
         },
         observePlexEventHint: () =>
           Promise.resolve({ status: "superseded" as const, complete: false }),
       },
-    });
-  });
+    }),
+  );
   await expect(
-    environment(at).run(activities.evaluateMediaRetention, operation),
+    environment().run(activities.evaluateMediaRetention, operation),
   ).resolves.toMatchObject({ reason: "expired_proof" });
-  clock.mockReturnValue(at);
   await expect(
-    environment(at).run(activities.sweepMediaWork, sweep),
+    environment().run(activities.sweepMediaWork, sweep),
   ).resolves.toEqual({ processed: 0, nextCursor: null });
 });
 

@@ -9,15 +9,12 @@ import { PublicReleaseAttributesSchema } from "#shared/api.ts";
 import { referenceConflict } from "./evaluation.ts";
 import { buildCanonicalIdentity, identityHash } from "./snapshot.ts";
 import { canonicalReferences } from "./references.ts";
-import { matchMovieReleaseV4 } from "#domain/editions/release-v4.ts";
-import type { MovieCutEvidenceV2 } from "#shared/movie-editions/cut-v2.ts";
 
 /** Recheck identity only; never replace immutable quality evidence with reparsed fields. */
 export async function assertAutomaticIdentity(
   tx: Prisma.TransactionClient,
   release: ReleaseCandidate,
   canonical?: CanonicalIdentity,
-  editionEvidence?: MovieCutEvidenceV2,
 ) {
   const current =
     canonical ?? (await buildCanonicalIdentity(tx, release.mediaIds));
@@ -80,10 +77,7 @@ export async function assertAutomaticIdentity(
               : { absoluteNumber: episode.absoluteNumber }),
           })),
   };
-  const matched =
-    editionEvidence === undefined
-      ? matchRelease(matchInput)
-      : matchMovieReleaseV4(matchInput, editionEvidence);
+  const matched = matchRelease(matchInput);
   if (
     matched.attributes.identityConfidence !== "exact" ||
     identityHash([...matched.attributes.mediaIds].sort()) !==

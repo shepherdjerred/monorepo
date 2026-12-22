@@ -1,6 +1,7 @@
 import type { MediaNetworkActivities } from "@shepherdjerred/media/automation";
-import type { PlexBindingExecution } from "@shepherdjerred/media/plex-binding";
-import { plexBindingExecution } from "./plex-binding-execution.ts";
+import type { PlexExecution } from "@shepherdjerred/media/plex-events";
+import { CancelledFailure } from "@temporalio/common";
+import { watchExecution } from "./watch-execution.ts";
 import { mediaCall } from "./call.ts";
 
 type Activities = Pick<
@@ -11,26 +12,24 @@ type Runtime = {
   plexBinding: {
     [K in keyof Activities]: (
       input: Parameters<Activities[K]>[0],
-      execution: PlexBindingExecution,
+      execution: PlexExecution,
     ) => ReturnType<Activities[K]>;
   };
 };
 
-/** Generic Media categories and immutable receipt reads retain their existing public contracts. */
+/** Generic Media categories retain their existing public contracts. */
 export function createPlexBoundConsumerActivities(
   load: () => Promise<Runtime>,
 ): Activities {
   async function call<T>(
-    work: (runtime: Runtime, execution: PlexBindingExecution) => Promise<T>,
+    work: (runtime: Runtime, execution: PlexExecution) => Promise<T>,
   ) {
     return mediaCall(async () => {
-      const execution = plexBindingExecution();
-      execution.assertActive();
+      const execution = watchExecution();
       const runtime = await load();
-      execution.assertActive();
-      const result = await work(runtime, execution);
-      execution.assertActive();
-      return result;
+      if (execution.signal.aborted)
+        throw new CancelledFailure("Media Activity cancelled");
+      return await work(runtime, execution);
     });
   }
   return {

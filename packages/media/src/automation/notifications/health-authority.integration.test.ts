@@ -94,7 +94,7 @@ test.each([
   if (mode === "active")
     await f.db.mediaRuntimeState.update({
       where: { id: "singleton" },
-      data: { mode: "active", ownershipConfirmed: true },
+      data: { mode: "active" },
     });
   expect(
     await createNotificationActivities(f.ctx).deliverMediaNotification({

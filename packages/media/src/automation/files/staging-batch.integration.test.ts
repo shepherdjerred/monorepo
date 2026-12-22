@@ -10,14 +10,13 @@ import {
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
-import { grantTestLease } from "#testing/authority.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { fixtureStorageAuthority } from "./fixtures/storage.ts";
 import {
   personalSeasonFixture,
   changePersonalSeasonAuthority,
 } from "./fixtures/personal-season.ts";
-import { FilePlanSchema } from "./types.ts";
+import { FileGuardError, FilePlanSchema } from "./types.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { exists } from "#filesystem/operations-io.ts";
 import { prepareInspectionPlan } from "./inspection.ts";
@@ -119,7 +118,6 @@ async function fixture(count = 10) {
 
 test("one ordinary ten-file owner acquisition stages 4/4/2 across original invocation clocks and publishes the unchanged plan once", async () => {
   const f = await fixture();
-  await grantTestLease(f.db);
   await fixtureStorageAuthority(f.db, f.files.roots.library);
   let wall = Date.now();
   const firstObserved = wall;
@@ -350,16 +348,22 @@ test.each([
   },
 );
 
-test("the opt-in planning call cannot extend its original deadline or start a video copy", async () => {
+test("the opt-in planning call stops on abort without persisting a plan or starting a video copy", async () => {
   const f = await fixture(),
     originalProbe = f.files.context.inspect;
   if (originalProbe === undefined) throw new Error("Original probe missing");
-  const execution = testPublicationExecution();
+  const controller = new AbortController();
+  const execution = {
+    signal: controller.signal,
+    checkpoint: () => {
+      controller.signal.throwIfAborted();
+      return Promise.resolve();
+    },
+  };
   f.files.context.publicationExecution = () => execution;
-  const clock = vi.spyOn(Date, "now");
   f.files.context.inspect = async (filename) => {
     const result = await originalProbe(filename);
-    clock.mockReturnValue(execution.observed.wall + 60_001);
+    controller.abort(new FileGuardError("publication_authority_expired"));
     return result;
   };
   expect(await f.call(null)).toEqual({
@@ -410,20 +414,25 @@ test("ordinary batch hints cannot adopt an unacknowledged torn partial or ignore
 test("a genuine prepared ACK with changed native ctime remains protected instead of being rewritten by a later batch", async () => {
   const f = await fixture();
   await f.call(null);
-  const execution = testPublicationExecution(),
-    clock = vi.spyOn(Date, "now"),
+  const controller = new AbortController(),
+    execution = {
+      signal: controller.signal,
+      checkpoint: () => {
+        controller.signal.throwIfAborted();
+        return Promise.resolve();
+      },
+    },
     checkpoint = f.files.context.checkpoint;
   f.files.context.publicationExecution = () => execution;
   f.files.context.checkpoint = async (phase) => {
     await checkpoint(phase);
     if (phase === "staging-prepared")
-      clock.mockReturnValue(execution.observed.wall + 60_001);
+      controller.abort(new FileGuardError("publication_authority_expired"));
   };
   expect(await f.call(0)).toEqual({
     status: "blocked",
     reason: "publication_authority_expired",
   });
-  clock.mockRestore();
   f.files.context.publicationExecution = testPublicationExecution;
   f.files.context.checkpoint = checkpoint;
   const plan = await f.plan(),

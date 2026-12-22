@@ -1,6 +1,10 @@
 import type { z } from "zod";
 import type { MediaDetailSchema } from "#shared/api.ts";
-import type { Availability, MediaItem } from "#shared/contract.ts";
+import type { MediaItem } from "#shared/contract.ts";
+import {
+  EVENT_KINDS,
+  fixtureSubtitle as subtitle,
+} from "./media-detail-events.ts";
 import type { DefaultTargetBatchSchema } from "#shared/editions/target-batch.ts";
 import type { DefaultTargetViewSchema } from "#shared/editions/target-view.ts";
 import {
@@ -8,12 +12,8 @@ import {
   storedArtwork,
   storedOverview,
 } from "./artwork.ts";
+import type { SubtitlePolicySatisfactionSchema } from "#shared/subtitle-policy.ts";
 import { titleFollowers } from "./followers.ts";
-import {
-  CAPTIONS_MISSING,
-  CAPTIONS_SATISFIED,
-  CHINESE_CAPTIONS,
-} from "./movies/movie-targets.ts";
 import {
   OWNER,
   SAM,
@@ -40,31 +40,35 @@ import {
   type ResolvedMedia,
 } from "./titles.ts";
 import { assetId, mediaVisibility } from "./visibility.ts";
+import { fixtureViewerWatch } from "./watched.ts";
 
 type MediaDetail = z.input<typeof MediaDetailSchema>;
 type DetailAsset = MediaDetail["assets"][number];
-type DetailSubtitle = DetailAsset["asset"]["subtitles"][number];
 type DefaultTarget = z.input<typeof DefaultTargetViewSchema>;
 type DefaultTargetBatch = z.input<typeof DefaultTargetBatchSchema>;
+type SubtitleStatus = z.input<typeof SubtitlePolicySatisfactionSchema>;
 
-function subtitle(
-  item: MediaItem,
-  ordinal: number,
-  overrides: Partial<DetailSubtitle> = {},
-): DetailSubtitle {
-  return {
-    id: derivedId(20, item.id, ordinal),
-    language: "en",
-    providerId: "opensubtitles",
-    state: "installed",
-    qualityStatus: "accepted",
-    storageKind: "sidecar",
-    accepted: true,
-    forced: false,
-    hearingImpaired: false,
-    ...overrides,
-  };
-}
+const CHINESE_CAPTIONS = {
+  sourceItemId: 12,
+  language: "zh-Hans",
+  audioLanguage: "en",
+  forced: false,
+  hearingImpaired: "any",
+  audio: "any",
+} as const;
+
+const CAPTIONS_SATISFIED: SubtitleStatus = {
+  satisfied: true,
+  missing: [],
+  householdMissing: [],
+  protectedReasons: [],
+};
+const CAPTIONS_MISSING: SubtitleStatus = {
+  satisfied: false,
+  missing: [CHINESE_CAPTIONS],
+  householdMissing: [],
+  protectedReasons: ["subtitle_cutoff_requires_resolution"],
+};
 
 function hasFile(item: MediaItem): boolean {
   return (
@@ -166,56 +170,6 @@ function assets(resolved: ResolvedMedia): DetailAsset[] {
     },
   ];
 }
-
-/** Newest first: the lifecycle events a title in each state has been through. */
-const EVENT_KINDS: Record<Availability, readonly string[]> = {
-  available: [
-    "media_upgraded",
-    "subtitles_ready",
-    "media_available",
-    "import_completed",
-    "download_started",
-    "release_selected",
-    "request_created",
-  ],
-  downloading: [
-    "download_started",
-    "release_selected",
-    "search_completed",
-    "request_created",
-  ],
-  searching: [
-    "acquisition_failed",
-    "search_completed",
-    "search_started",
-    "request_created",
-  ],
-  wanted: ["request_created"],
-  validating: [
-    "validation_started",
-    "download_completed",
-    "download_started",
-    "request_created",
-  ],
-  importing: [
-    "import_started",
-    "download_completed",
-    "download_started",
-    "request_created",
-  ],
-  quarantined: [
-    "files_quarantined",
-    "removal_warning",
-    "media_available",
-    "request_created",
-  ],
-  removed: [
-    "files_purged",
-    "files_quarantined",
-    "media_available",
-    "request_created",
-  ],
-};
 
 function holds(
   resolved: ResolvedMedia,
@@ -360,6 +314,7 @@ export function mediaDetail(
     overview: storedOverview(title),
     runtimeMinutes: runtimeMinutes(resolved),
     catalog: { kind: title.kind, externalId: title.tmdbId },
+    viewerWatch: fixtureViewerWatch(title.kind, title.tmdbId),
     // A season or episode page reports its series' keeping, as the library does.
     policy: libraryPolicy(title),
     libraryKeeping: libraryKeeping(title, persona),
@@ -392,11 +347,7 @@ export function mediaDetail(
     requests: requesters(resolved, persona),
     holds: holds(resolved, persona),
     retention: retention(resolved),
-    // What the owner confirms to take an available series, season or episode
-    // out of the library. A film is removed one edition at a time instead.
-    ...(persona === "owner" &&
-    item.kind !== "movie" &&
-    item.availability === "available"
+    ...(persona === "owner" && item.availability === "available"
       ? {
           removalConfirmation: {
             media: [
@@ -474,9 +425,8 @@ export function defaultTarget(
       leaving: item.id === title.id && leavingSoon(title) !== null,
     }),
   } as const;
-  if (title === FEATURED.protectionOnly) {
+  if (title === FEATURED.protectionOnly)
     return { ...common, access: "protection_only" };
-  }
   return {
     ...common,
     access: "detail",

@@ -1,10 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
-import {
-  commitClaims,
-  first,
-  graph,
-} from "#infrastructure/plex-binding/schema/schema.test-support.ts";
+import { upsertPlexBinding } from "#infrastructure/plex-binding/store.ts";
 import { PrismaPlaybackHistory } from "./service.ts";
 
 let postgres: Awaited<ReturnType<typeof startMediaTestPostgres>>;
@@ -26,16 +22,40 @@ function titleLinks(items: readonly { title: string; media: unknown }[]) {
 /** One series whose two episodes Plex holds, and three plays: both episodes and an unclaimed key. */
 async function fixture() {
   const db = postgres.database;
-  const [group] = await graph(db, { leaves: 2 });
-  if (group === undefined) throw new Error("Claim fixture missing");
-  await commitClaims(db, [group]);
-  const association = first(group).value;
-  const server = association.access.serverMachineId;
-  const seriesId = association.editionRootId;
-  await db.mediaItem.update({
-    where: { id: seriesId },
-    data: { ...artwork, title: SERIES },
+  const server = `fixture-server-${crypto.randomUUID()}`;
+  const series = await db.mediaItem.create({
+    data: {
+      kind: "series",
+      title: SERIES,
+      externalIds: { plexSectionId: SECTION },
+      ...artwork,
+    },
   });
+  const seriesId = series.id;
+  const episodes = await Promise.all(
+    [1, 2].map((episodeNumber) =>
+      db.mediaItem.create({
+        data: {
+          kind: "episode",
+          title: `Episode ${String(episodeNumber)}`,
+          parentId: seriesId,
+          seasonNumber: 1,
+          episodeNumber,
+        },
+      }),
+    ),
+  );
+  const bound = await Promise.all(
+    episodes.map((episode, index) =>
+      upsertPlexBinding(db, {
+        mediaId: episode.id,
+        serverMachineId: server,
+        sectionKey: SECTION,
+        ratingKey: String(100 + index),
+        filePath: `/data/tv/S01E0${String(index + 1)}.mkv`,
+      }),
+    ),
+  );
   const owner = await db.mediaUser.create({
     data: {
       plexAccountId: crypto.randomUUID(),
@@ -62,10 +82,7 @@ async function fixture() {
   await access(owner.id);
   await access(member.id);
   const now = new Date();
-  const plays = [
-    ...group.associations.map((row) => row.value.item.ratingKey),
-    "unclaimed",
-  ];
+  const plays = [...bound.map((row) => row.ratingKey), "unclaimed"];
   await db.playbackSession.createMany({
     data: plays.map((ratingKey, index) => ({
       serverMachineId: server,
@@ -86,19 +103,12 @@ async function fixture() {
       source: "plex",
     })),
   });
-  const episodes = await db.mediaItem.findMany({
-    where: {
-      id: { in: group.associations.map((row) => row.value.scope.mediaId) },
-    },
-  });
   const expected = new Map<string, unknown>(
-    group.associations.map((row) => {
-      const episode = episodes.find(
-        (item) => item.id === row.value.scope.mediaId,
-      );
+    bound.map((row) => {
+      const episode = episodes.find((item) => item.id === row.mediaId);
       if (episode === undefined) throw new Error("Episode fixture missing");
       return [
-        `Play ${row.value.item.ratingKey}`,
+        `Play ${row.ratingKey}`,
         {
           id: episode.id,
           rootMediaId: seriesId,

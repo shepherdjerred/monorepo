@@ -15,7 +15,7 @@ export default recommended({
       rules: { "custom-rules/prefer-bun-apis": "off" },
     },
     {
-      files: ["src/migration/regex-process.ts"],
+      files: ["src/automation/resolved-evidence/regex-process.ts"],
       // This subprocess boundary runs in both Bun tooling and Node Temporal workers.
       // Keep environment access portable; Bun APIs remain required elsewhere.
       rules: { "custom-rules/prefer-bun-apis": "off" },

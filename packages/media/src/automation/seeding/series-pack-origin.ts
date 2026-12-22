@@ -1,19 +1,18 @@
 import type { Prisma } from "#generated/prisma/client.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   seriesPackLibraryRollbackOriginsV1,
   loadSeriesPackLibraryRollbackOriginsV1,
   assertSeriesPackLibraryPredecessorV1,
 } from "#infrastructure/acquisition-identity/series-pack/publication/rollback-origin.ts";
 import type { PublicationAssetSnapshot } from "#shared/publication-proof/intent.ts";
-import type { PlexPhysicalGroup } from "#shared/plex-binding/contract.ts";
+import type { SeriesPackOriginGroup } from "#infrastructure/acquisition-identity/series-pack/publication/rollback-origin.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import type { SeriesPackSourceParentV1 } from "./series-pack-settlement.ts";
 
 export function completedSeriesPackSourceGroupV1(
   parent: SeriesPackSourceParentV1,
 ) {
-  return (group: PlexPhysicalGroup) => {
+  return (group: SeriesPackOriginGroup) => {
     const snapshot = parent.outcome?.entries.find(
       (row) => row.successor?.id === group.assetId,
     )?.successor;
@@ -30,18 +29,13 @@ export async function seriesPackSourceLibraryOriginsV1(
     epoch: number;
     mode: "rolled_back" | "compensated";
   },
-  budget: PublicationAuthorityReadBudget,
 ) {
   if (input.mode === "rolled_back")
-    return seriesPackLibraryRollbackOriginsV1(tx, input, budget);
-  const originals = await loadSeriesPackLibraryRollbackOriginsV1(
-    tx,
-    input,
-    budget,
-  );
+    return seriesPackLibraryRollbackOriginsV1(tx, input);
+  const originals = await loadSeriesPackLibraryRollbackOriginsV1(tx, input);
   if (originals === null) return null;
   return (
-    group: PlexPhysicalGroup,
+    group: SeriesPackOriginGroup,
     predecessor: PublicationAssetSnapshot | null,
   ) => {
     const original = originals.get(group.assetId);
@@ -53,7 +47,7 @@ export async function seriesPackSourceLibraryOriginsV1(
 
 function sameSnapshotGroup(
   snapshot: PublicationAssetSnapshot,
-  group: PlexPhysicalGroup,
+  group: SeriesPackOriginGroup,
 ) {
   return (
     group.assetVersion === snapshot.version &&
@@ -62,7 +56,6 @@ function sameSnapshotGroup(
     group.sizeBytes === snapshot.sizeBytes &&
     group.ownershipEpoch === snapshot.ownershipEpoch &&
     group.canonicalRootId === snapshot.editionRootId &&
-    group.edition === snapshot.edition &&
     identityHash(group.coverage) ===
       identityHash(
         snapshot.coverage

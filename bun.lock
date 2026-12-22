@@ -1856,6 +1856,7 @@
         "@prisma/client-runtime-utils": "7.10.1",
         "@shepherdjerred/config": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
+        "@shepherdjerred/llm-runtime": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
         "@shepherdjerred/mail": "workspace:*",
         "@tanstack/react-query": "^5.101.2",

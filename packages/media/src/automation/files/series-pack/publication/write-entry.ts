@@ -3,7 +3,7 @@ import type { Transaction, FilePlanEntry } from "#automation/files/types.ts";
 import type { PublicationContext } from "#automation/publication-proof/invocation.ts";
 import type { PublicationAssetSnapshot } from "#shared/publication-proof/intent.ts";
 import { storedFilePath } from "#automation/files/paths/locations.ts";
-import { defaultPhysicalRoot } from "#infrastructure/handoff/default-edition.ts";
+import { defaultPhysicalRoot } from "#infrastructure/runtime/default-edition.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
 import { seriesPackWriteSnapshotV1 } from "./write-snapshots.ts";
 import { writeSeriesPackPredecessorV1 } from "./write-predecessor.ts";

@@ -6,11 +6,9 @@ import {
 } from "#automation/files/types.ts";
 import { snapshotPublicationAsset } from "#infrastructure/publication-proof/snapshots.ts";
 import { findPublicationOriginalGrant } from "#infrastructure/publication-proof/grants.ts";
-import {
-  nativeAttempt,
-  nativeJson,
-} from "#infrastructure/native-recovery/snapshots.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { nativeAttempt } from "#infrastructure/publication-proof/attempt-snapshot.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import { PublicationIntentSchema } from "#shared/publication-proof/intent.ts";
 import { durablePublicationJournal } from "#filesystem/publication-proof/journal.ts";
 import { safePath, exists } from "#filesystem/operations-io.ts";
@@ -66,15 +64,10 @@ export async function captureEntry(
     entry.previousAssetId === null
       ? null
       : snapshots === undefined
-        ? await snapshotPublicationAsset(
-            tx,
-            entry.previousAssetId,
-            context.libraryManagement?.budget,
-          )
+        ? await snapshotPublicationAsset(tx, entry.previousAssetId)
         : await readLockedPublicationSnapshot(
             tx,
             entry.previousAssetId,
-            context.libraryManagement?.budget,
             snapshots,
           );
   const { participants, journal } = await captureInitialPublicationJournal(
@@ -84,14 +77,10 @@ export async function captureEntry(
   const originalGrant =
     predecessor === null
       ? null
-      : await findPublicationOriginalGrant(
-          tx,
-          {
-            asset: predecessor,
-            libraryKind: entry.libraryKind,
-          },
-          context.libraryManagement?.budget,
-        );
+      : await findPublicationOriginalGrant(tx, {
+          asset: predecessor,
+          libraryKind: entry.libraryKind,
+        });
   const lineage = originalGrant?.subtitleLineage;
   const prepared =
     predecessor === null

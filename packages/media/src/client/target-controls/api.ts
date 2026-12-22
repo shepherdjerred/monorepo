@@ -25,7 +25,6 @@ export function readTarget(mediaId: string): Promise<DefaultTargetView> {
   return readApi(
     `/media/${encodeURIComponent(mediaId)}/targets/default`,
     DefaultTargetViewSchema,
-    2,
   );
 }
 
@@ -47,7 +46,6 @@ function readTargetBatch(mediaIds: readonly string[]) {
       (batch) => batchAnswers(batch, mediaIds),
       "Batch response does not match the requested titles",
     ),
-    2,
   );
 }
 
@@ -105,7 +103,6 @@ export function writeTarget(
   return writeApi({
     actorId,
     path: `/media/${encodeURIComponent(context.scope.mediaId)}/commands`,
-    version: 2,
     body: targetCommand(context, command),
     schema: DefaultCommandResultV2Schema.refine(
       (result) => result.scope.mediaId === context.scope.mediaId,

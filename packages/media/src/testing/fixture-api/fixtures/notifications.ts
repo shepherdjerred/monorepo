@@ -1,14 +1,17 @@
 import type { z } from "zod";
 import type {
   NotificationListSchema,
-  NotificationPreferencesSchema,
   OperationListSchema,
 } from "#shared/api.ts";
+import type { NotificationPreferencesSchema } from "#shared/notifications/preferences.ts";
 import type { Persona } from "#testing/fixture-api/personas.ts";
 import type { FixtureScenario } from "#testing/fixture-api/scenario.ts";
-import { requestId } from "./requests.ts";
 import { HOUR, MINUTE, ago, fixtureId } from "#testing/fixture-api/support.ts";
 import { mediaReference } from "./artwork.ts";
+import {
+  NOTIFICATION_EVENT_SEEDS,
+  type EventSeed,
+} from "./notification-seeds.ts";
 import { episodeItem, titleItem, titleNamed } from "./titles.ts";
 
 type NotificationList = z.input<typeof NotificationListSchema>;
@@ -17,193 +20,6 @@ type NotificationEvent = Notification["event"];
 type Preferences = z.input<typeof NotificationPreferencesSchema>;
 type OperationList = z.input<typeof OperationListSchema>;
 type OperationStatus = OperationList[number]["status"];
-
-type DeliverySeed = {
-  channel: string;
-  state: string;
-  providerStatus?: string;
-  failureReason?: string;
-  attempts?: number;
-};
-
-type EventSeed = {
-  kind: string;
-  /** The title the event is about; null for an event about no title. */
-  title: string | null;
-  /** The event is about this episode of the title's first season. */
-  episode?: number;
-  event?: Partial<NotificationEvent>;
-  ownerOnly?: boolean;
-  /** One row per channel the event was delivered on. */
-  deliveries: readonly DeliverySeed[];
-};
-
-/** A title that was deleted after its last event was recorded. */
-const DELETED_TITLE_ID = fixtureId(2, 9999);
-
-/**
- * Every channel, delivery state, and failure the notifications page renders.
- * Several events reached their recipient on two channels, two are about an
- * episode, and some name no title: account email, owner health, the
- * household's shared announcement, and a title that no longer exists. One
- * leaving-soon reminder is still unread and one has been read.
- */
-const EVENTS: readonly EventSeed[] = [
-  {
-    // Unread: the reminder in Media has not been acknowledged.
-    kind: "retention_warning",
-    title: "The Expanse",
-    deliveries: [
-      { channel: "in_app", state: "pending", attempts: 0 },
-      { channel: "email", state: "accepted", providerStatus: "delivered" },
-    ],
-  },
-  {
-    kind: "media_available",
-    title: "Dune: Part Two",
-    deliveries: [
-      { channel: "email", state: "accepted", providerStatus: "delivered" },
-      { channel: "discord", state: "accepted" },
-    ],
-  },
-  {
-    kind: "media_upgraded",
-    title: "Dune: Part Two",
-    deliveries: [{ channel: "discord", state: "accepted" }],
-  },
-  {
-    kind: "subtitles_ready",
-    title: "Parasite",
-    deliveries: [
-      { channel: "email", state: "accepted", providerStatus: "sent" },
-    ],
-  },
-  {
-    kind: "interest_check",
-    title: "The Bear",
-    event: { interestRequestId: requestId(2), interestRevision: 2 },
-    deliveries: [{ channel: "email", state: "sending" }],
-  },
-  {
-    kind: "interest_check",
-    title: "Slow Horses",
-    event: { interestRequestId: requestId(5), interestRevision: 2 },
-    deliveries: [
-      { channel: "email", state: "accepted", providerStatus: "bounced" },
-    ],
-  },
-  {
-    kind: "acquisition_failed",
-    title: "Anora",
-    deliveries: [
-      {
-        channel: "email",
-        state: "failed",
-        failureReason: "provider_rejected",
-        attempts: 2,
-      },
-    ],
-  },
-  {
-    kind: "files_quarantined",
-    title: "The Holdovers",
-    deliveries: [
-      { channel: "email", state: "accepted", providerStatus: "delivered" },
-    ],
-  },
-  {
-    // The announcement in the household's channel is recorded against the
-    // owner and names no item.
-    kind: "media_available",
-    title: null,
-    ownerOnly: true,
-    deliveries: [{ channel: "discord_shared", state: "accepted" }],
-  },
-  {
-    kind: "files_purged",
-    title: "Moonlight",
-    deliveries: [
-      { channel: "email", state: "accepted", providerStatus: "delivered" },
-    ],
-  },
-  {
-    kind: "files_purged",
-    title: null,
-    event: { mediaId: DELETED_TITLE_ID },
-    deliveries: [
-      { channel: "email", state: "accepted", providerStatus: "delivered" },
-      { channel: "discord", state: "accepted" },
-    ],
-  },
-  {
-    kind: "owner_health",
-    title: null,
-    event: {
-      healthReason: "legacy_writer_authority_revoked",
-      healthState: "current",
-    },
-    ownerOnly: true,
-    deliveries: [
-      { channel: "email", state: "accepted", providerStatus: "delivered" },
-    ],
-  },
-  {
-    kind: "owner_health",
-    title: null,
-    event: {
-      healthReason: "media_storage_authority_revoked",
-      healthState: "superseded",
-    },
-    ownerOnly: true,
-    deliveries: [{ channel: "discord", state: "accepted" }],
-  },
-  {
-    kind: "system_intervention",
-    title: "Severance",
-    ownerOnly: true,
-    deliveries: [{ channel: "email", state: "unknown" }],
-  },
-  {
-    kind: "media_available",
-    title: "Shōgun",
-    episode: 4,
-    deliveries: [
-      {
-        channel: "email",
-        state: "failed",
-        failureReason: "authority_changed_before_send",
-        attempts: 3,
-      },
-    ],
-  },
-  {
-    kind: "media_available",
-    title: "The Bear",
-    episode: 7,
-    deliveries: [{ channel: "discord", state: "accepted" }],
-  },
-  {
-    // Read: the same reminder, acknowledged.
-    kind: "retention_warning",
-    title: "Moonlight",
-    deliveries: [
-      { channel: "in_app", state: "accepted", providerStatus: "viewed" },
-      { channel: "email", state: "accepted", providerStatus: "delivered" },
-    ],
-  },
-  {
-    kind: "subtitles_ready",
-    title: "Spirited Away",
-    deliveries: [{ channel: "discord", state: "accepted" }],
-  },
-  {
-    kind: "email_verification",
-    title: null,
-    deliveries: [
-      { channel: "email", state: "accepted", providerStatus: "delivered" },
-    ],
-  },
-];
 
 /** The item an event is about, and how its row refers to it. */
 function eventMedia(
@@ -227,8 +43,7 @@ export function notificationList(
   persona: Persona,
   scenario: FixtureScenario,
 ): NotificationList {
-  // A household nobody has asked anything of has been told nothing.
-  const events = scenario === "new-household" ? [] : EVENTS;
+  const events = scenario === "new-household" ? [] : NOTIFICATION_EVENT_SEEDS;
   return events
     .map((seed, index) => ({ seed, index }))
     .filter(({ seed }) => persona === "owner" || seed.ownerOnly !== true)
@@ -251,6 +66,14 @@ export function notificationList(
       providerStatus: delivery.providerStatus ?? null,
       attempts: delivery.attempts ?? 1,
       acceptedAt: delivery.state === "accepted" ? ago(age) : null,
+      readAt: delivery.read === true ? ago(age) : null,
+      title: delivery.title ?? null,
+      body: delivery.body ?? null,
+      href:
+        delivery.href ??
+        (delivery.channel === "in_app" && event.mediaId !== null
+          ? `/media/${encodeURIComponent(event.mediaId)}`
+          : null),
       createdAt: ago(age + 3 * MINUTE),
       event,
     }));
@@ -263,10 +86,15 @@ export function notificationPreferences(persona: Persona): Preferences {
     emailVerified: true,
     discordLinked: owner,
     discordAvailable: true,
+    inAppEnabled: true,
     emailEnabled: true,
     discordEnabled: owner,
     upgrades: false,
     removalCompleted: true,
+    subtitlesReady: true,
+    issues: true,
+    requestStalled: true,
+    newRequests: owner,
     version: 4,
   };
 }

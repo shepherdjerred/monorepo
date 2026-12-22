@@ -6,11 +6,6 @@ import { createAcquisitionActivities } from "#automation/acquisition.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { sweepFeeds } from "#automation/reconciliation/feeds.ts";
 import { matchProviderFeedSourceV1 } from "./matching.ts";
-import { requestTestMovieV4 } from "#testing/movie-v4.ts";
-import {
-  MovieEditionKeySchema,
-  MOVIE_EDITION_REGISTRY,
-} from "#shared/movie-editions/registry.ts";
 import {
   FeedSourceV1Schema,
   MatchFeedSourceV1Schema,
@@ -166,68 +161,12 @@ test("an unrelated monitored title cannot poison the retained candidate before i
   ).toBe(0);
 });
 
-test.each(MovieEditionKeySchema.options)(
-  "a native %s movie source queues its acquisition scope without selecting another cut",
-  async (edition) => {
-    const f = await h.fixture();
-    const db = h.database();
-    // Distinct canonical works must not compete for one synthetic same-title
-    // source; retained candidate identity is intentionally immutable.
-    const workTitle = `Source ${z.string().parse(["Cardinal", "Osprey", "Falcon", "Heron", "Raven", "Swift", "Finch"][MovieEditionKeySchema.options.indexOf(edition)])}`;
-    await h.database().mediaItem.update({
-      where: { id: f.media.id },
-      data: { title: workTitle },
-    });
-    await db.qualityProfileDefault.upsert({
-      where: { kind: "movie" },
-      create: { kind: "movie", profileId: f.profile.id },
-      update: { profileId: f.profile.id },
-    });
-    const requested = await requestTestMovieV4(db, f.user, f.media.id, edition);
-    const label = MOVIE_EDITION_REGISTRY[edition].plexLabel;
-    const title = `${workTitle.replaceAll(" ", ".")}.2020.${label === "" ? "" : `${label.replaceAll(" ", ".")}.`}WEB-DL.1080p`;
-    const feed = await captured(title);
-    await matchProviderFeedSourceV1(feed.context, feed.input);
-    const release = await db.releaseCandidate.findUniqueOrThrow({
-      where: {
-        providerId_providerReleaseId: {
-          providerId: "knaben",
-          providerReleaseId: feed.release,
-        },
-      },
-    });
-    const command = await db.operation.findFirstOrThrow({
-      where: {
-        kind:
-          edition === "default"
-            ? "reconcile_media"
-            : "reconcile_movie_edition_v4",
-        targetId: f.media.id,
-        payload: { path: ["releaseId"], equals: release.id },
-      },
-      include: { outbox: true },
-    });
-    expect(command.outbox).toMatchObject({
-      payload: { releaseId: release.id },
-    });
-    if (edition !== "default")
-      expect(command.outbox).toMatchObject({
-        payload: { schemaVersion: 4, scope: requested.input.scope },
-      });
-    expect(
-      await h
-        .database()
-        .acquisitionAttempt.count({ where: { releaseId: release.id } }),
-    ).toBe(0);
-  },
-);
-
 test("ownership loss pauses matching without advancing its checkpoint or granting acquisition", async () => {
   await h.fixture();
   const feed = await captured("Example.2020.WEB-DL.1080p");
   await h.database().mediaRuntimeState.update({
     where: { id: "singleton" },
-    data: { mode: "observe", ownershipConfirmed: false },
+    data: { mode: "paused" },
   });
   expect(await matchProviderFeedSourceV1(feed.context, feed.input)).toEqual({
     status: "paused",
@@ -247,37 +186,25 @@ test("actual cancellation before matching removes that scope's acquisition autho
   const request = await db.mediaRequest.findFirstOrThrow({
     where: { userId: f.user.id, mediaId: f.media.id, edition: "default" },
   });
-  const target = await db.mediaIntent.findUniqueOrThrow({
-    where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
-  });
   await new PrismaMediaApplication(db, {
     keepDays: 7,
     serverMachineId: "fixture-server",
     movieSectionId: "1",
-  }).cancelMovieEditionRequest(f.user, crypto.randomUUID(), {
-    schemaVersion: 3,
-    action: "cancel_request",
-    subjectUserId: f.user.id,
-    scope: { rootMediaId: f.media.id, mediaId: f.media.id, edition: "default" },
-    requestId: request.id,
-    expected: {
-      targetVersion: target.version,
-      requestVersion: request.version,
-      choiceRevision: request.movieEditionChoiceRevision,
-    },
-  });
+  }).cancelRequest(f.user, crypto.randomUUID(), request.id, request.version);
   await matchProviderFeedSourceV1(feed.context, feed.input);
   expect(
-    await db.operation.count({
-      where: {
-        targetId: f.media.id,
-        idempotencyKey: {
-          startsWith: `feed-acquire-v1:${feed.input.sourceId}:`,
-        },
-      },
-    }),
+    await countFeedAcquireOperations(f.media.id, feed.input.sourceId),
   ).toBe(0);
 });
+
+async function countFeedAcquireOperations(mediaId: string, sourceId: string) {
+  return h.database().operation.count({
+    where: {
+      targetId: mediaId,
+      idempotencyKey: { startsWith: `feed-acquire-v1:${sourceId}:` },
+    },
+  });
+}
 
 test("a known future episode does not acquire from a current recent listing", async () => {
   const f = await h.fixture("123", { kind: "episode" });
@@ -293,45 +220,18 @@ test("a known future episode does not acquire from a current recent listing", as
   const feed = await captured("Future.Series.2020.S01E01.WEB-DL.1080p");
   await matchProviderFeedSourceV1(feed.context, feed.input);
   expect(
-    await h.database().operation.count({
-      where: {
-        targetId: f.media.id,
-        idempotencyKey: {
-          startsWith: `feed-acquire-v1:${feed.input.sourceId}:`,
-        },
-      },
-    }),
+    await countFeedAcquireOperations(f.media.id, feed.input.sourceId),
   ).toBe(0);
 });
 
-test.each([
-  "Example.2020.Theatrical.Cut.WEB-DL.1080p",
-  "Example.2020.Directors.Cut.WEB-DL.720p",
-])(
-  "feed scope and quality guards reject %s for the requested director's cut",
-  async (title) => {
-    const f = await h.fixture();
-    await h.database().qualityProfileDefault.upsert({
-      where: { kind: "movie" },
-      create: { kind: "movie", profileId: f.profile.id },
-      update: { profileId: f.profile.id },
-    });
-
-    await requestTestMovieV4(h.database(), f.user, f.media.id, "directors_cut");
-    const feed = await captured(title);
-    await matchProviderFeedSourceV1(feed.context, feed.input);
-    expect(
-      await h.database().operation.count({
-        where: {
-          targetId: f.media.id,
-          idempotencyKey: {
-            startsWith: `feed-acquire-v1:${feed.input.sourceId}:`,
-          },
-        },
-      }),
-    ).toBe(0);
-  },
-);
+test("feed quality guards reject unacceptable quality for a requested movie", async () => {
+  const f = await h.fixture();
+  const feed = await captured("Example.2020.WEB-DL.720p");
+  await matchProviderFeedSourceV1(feed.context, feed.input);
+  expect(
+    await countFeedAcquireOperations(f.media.id, feed.input.sourceId),
+  ).toBe(0);
+});
 
 test("matching pages remain bounded, resume their committed cursor and retain immutable completion", async () => {
   for (let index = 0; index < 26; index++) await h.fixture();
@@ -349,12 +249,6 @@ test("matching pages remain bounded, resume their committed cursor and retain im
     cursor = next.nextCursor;
   }
   expect(cursor).toBeNull();
-  await expect(
-    h.database().operation.update({
-      where: { id: feed.input.operationId },
-      data: { result: {} },
-    }),
-  ).rejects.toThrow("cannot disappear");
   expect(await matchProviderFeedSourceV1(feed.context, feed.input)).toEqual({
     status: "processed",
     processed: 0,

@@ -9,7 +9,7 @@ import {
   lockEffectiveRequests,
   effectiveRequestWhere,
 } from "#infrastructure/request-claims.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { reservationAuthority } from "#automation/acquisition-management/reservation.ts";
 import { captureSponsorAuthority } from "#infrastructure/acquisition-identity/sponsor.ts";
 import { recordSeriesPackSelectionV1 } from "#infrastructure/acquisition-identity/series-pack/selection.ts";
@@ -51,11 +51,7 @@ export async function commitSeriesPackFeedV1(
     });
     if (!provider.enabled || !(await context.gates.acquisition())) return null;
     await tx.$queryRaw`SELECT id FROM "Operation" WHERE id=${input.command.operationId} FOR UPDATE`;
-    const command = await seriesPackFeedCommandV1(
-      tx,
-      input.command,
-      invocation,
-    );
+    const command = await seriesPackFeedCommandV1(tx, input.command);
     const cursor = {
       mediaId: input.target.mediaId,
       edition: input.target.edition,
@@ -78,11 +74,7 @@ export async function commitSeriesPackFeedV1(
       isProgressiveQualityProfile(
         QualityRulesSchema.parse(primary.profile.rules),
       );
-    const parent = await loadSeriesPackInterpretationV1(
-      tx,
-      input.captured,
-      invocation.budget,
-    );
+    const parent = await loadSeriesPackInterpretationV1(tx, input.captured);
     await assertSeriesPackAuthorityV1(
       tx,
       {
@@ -98,7 +90,6 @@ export async function commitSeriesPackFeedV1(
       mediaId: primary.mediaId,
       mediaIds,
       epoch: primary.automationEpoch,
-      movieAccess: undefined,
     });
     if (authority === null) return null;
     if (authority.kind === "request") {
@@ -125,12 +116,10 @@ export async function commitSeriesPackFeedV1(
           : { releaseId: parent.value.releaseId }),
         cursor: null,
       },
-      budget: invocation.budget,
     });
     const queued = await tx.operation.findUniqueOrThrow({
       where: { id: operationId },
     });
-    invocation.budget.consume(1);
     const coordinator = z
       .object({
         operationId: z.uuid(),
@@ -169,21 +158,17 @@ export async function commitSeriesPackFeedV1(
         invocation,
       );
     }
-    return advanceSeriesPackFeedV1(
-      tx,
-      {
-        operationId: input.command.operationId,
-        sourceId: input.command.sourceId,
-        prior: command.raw,
-        next: {
-          ...command.progress,
-          cursor,
-          completed: input.completed,
-          protection: null,
-        },
+    return advanceSeriesPackFeedV1(tx, {
+      operationId: input.command.operationId,
+      sourceId: input.command.sourceId,
+      prior: command.raw,
+      next: {
+        ...command.progress,
+        cursor,
+        completed: input.completed,
+        protection: null,
       },
-      invocation,
-    );
+    });
   });
 }
 

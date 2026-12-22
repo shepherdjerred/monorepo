@@ -2,8 +2,6 @@ import type { Database } from "#infrastructure/database.ts";
 import { z } from "zod";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { grantTestRequesterAccess } from "#testing/authority.ts";
-import { chooseTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
-import { captureMovieAttemptChoice } from "#infrastructure/movie-editions/authority.ts";
 import { createTestDefaultTarget } from "#testing/editions.ts";
 
 export async function visibilityFixture(db: Database) {
@@ -41,11 +39,6 @@ export async function visibilityFixture(db: Database) {
   await createTestDefaultTarget(db, media.id, { availability: "downloading" });
   const request = await db.mediaRequest.create({
     data: { mediaId: media.id, userId: member.id },
-  });
-  await chooseTestMovieEdition(db, {
-    actor: { ...member, role: "member" },
-    mediaId: media.id,
-    access: { serverMachineId: "visibility-fixture", movieSectionId: "1" },
   });
   const intent = await db.mediaIntent.findUniqueOrThrow({
     where: { mediaId_edition: { mediaId: media.id, edition: "default" } },
@@ -110,11 +103,6 @@ export async function visibilityFixture(db: Database) {
   });
   const attempt = await db.acquisitionAttempt.create({
     data: {
-      ...(await captureMovieAttemptChoice(db, {
-        sponsorRequestId: request.id,
-        scope: { rootMediaId: media.id, mediaId: media.id, edition: "default" },
-        access: { serverMachineId: "visibility-fixture", movieSectionId: "1" },
-      })),
       operationId: operation.id,
       releaseId: release.id,
       sponsorRequestId: request.id,

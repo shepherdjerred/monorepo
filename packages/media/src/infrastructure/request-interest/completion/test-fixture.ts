@@ -4,22 +4,17 @@ import { z } from "zod";
 import type { automationTestHarness } from "#testing/automation.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
-import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
+import { sharedTvFileFixture } from "#testing/shared-tv-fixture.ts";
 import { prepareBoundRetention } from "#automation/retention/lifecycle.test-fixture.ts";
-import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
+import { preparePhysicalPublication } from "#testing/plex-binding-fixture.ts";
+import { upsertPlexBinding } from "#infrastructure/plex-binding/store.ts";
 import { seedFixtureReleasedEpisodes } from "#testing/retention-interest.ts";
 import { PrismaMediaCommands } from "#infrastructure/commands.ts";
 import { RequestInterestCommands } from "#infrastructure/request-interest/commands.ts";
 import { createCoverageActivities } from "#automation/reconciliation/coverage.ts";
 import { nativeInterestFacts } from "#infrastructure/request-interest/facts.ts";
 import { reconcileRequestInterests } from "#infrastructure/request-interest/reconcile.ts";
-import { queueExistingPlexBinding } from "#automation/plex-binding/queue.ts";
-import { createPlexBindingActivities } from "#automation/plex-binding/activities.ts";
-import { ReverifyPlexBindingInputSchema } from "#shared/plex-binding/activities.ts";
 import { queryFixtureDatabase } from "#testing/query-client.ts";
-import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
-import { MovieLifecycleCommands } from "#infrastructure/movie-editions/lifecycle/commands.ts";
-import { MovieRequestV4Schema } from "#shared/movie-editions/lifecycle/lifecycle-v4.ts";
 import { PrismaAuthStore } from "#infrastructure/auth-store.ts";
 
 const DAY = 86_400_000;
@@ -209,62 +204,20 @@ export async function completionFixture(
     );
     return read();
   };
-  const refreshBinding = async (changedPointer = false) => {
-    const before = await db.plexBindingCurrent.findMany({
-      where: { mediaId: { in: f.published.entry.mediaIds } },
-      orderBy: { mediaId: "asc" },
-    });
-    const physical = await db.libraryAsset.findUniqueOrThrow({
-      where: { id: f.asset.id },
-    });
-    if (changedPointer) reindexCompletionItems(f);
-    const queued = await queueExistingPlexBinding(f.context, f.asset.id);
-    if (queued.status !== "queued")
-      throw new Error(`Native rebind protected: ${queued.reason}`);
-    const command = await db.operation.findUniqueOrThrow({
-      where: { id: queued.operationId },
-    });
-    expect(
-      await createPlexBindingActivities(f.context).reverify(
-        ReverifyPlexBindingInputSchema.parse(command.payload),
-        f.context.plexBindingExecution(),
-      ),
-    ).toMatchObject({ status: "verified" });
-    const after = await db.plexBindingCurrent.findMany({
-      where: { mediaId: { in: f.published.entry.mediaIds } },
-      orderBy: { mediaId: "asc" },
-    });
-    expect(after).toHaveLength(before.length);
-    for (const [index, previous] of before.entries()) {
-      const current = after[index];
-      if (current === undefined)
-        throw new Error("Native reverify lost physical cohort coverage");
-      if (changedPointer) {
-        expect(current.evidenceId).not.toBe(previous.evidenceId);
-        expect(current.associationHash).not.toBe(previous.associationHash);
-        expect(current.revision).toBe(previous.revision + 1);
-      } else {
-        expect(current.evidenceId).toBe(previous.evidenceId);
-        expect(current.associationHash).toBe(previous.associationHash);
-        expect(current.revision).toBe(previous.revision);
-      }
-    }
-    expect(
-      await db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
-    ).toEqual(physical);
-  };
+  const refreshBinding = (changedPointer = false) =>
+    refreshFixtureBindings(db, f, tv, changedPointer);
   const requestAgain = async () => {
+    const created = await commands.createRequest(
+      files.user,
+      crypto.randomUUID(),
+      {
+        mediaId: rootId,
+        subtitleLanguages: [],
+        includeSpecials: false,
+        keepingPolicy: "temporary",
+      },
+    );
     if (tv) {
-      const created = await commands.createRequest(
-        files.user,
-        crypto.randomUUID(),
-        {
-          mediaId: rootId,
-          subtitleLanguages: [],
-          includeSpecials: false,
-          keepingPolicy: "temporary",
-        },
-      );
       const root = await read();
       await createCoverageActivities({ db }).expandMediaRequest({
         requestId: root.id,
@@ -272,46 +225,8 @@ export async function completionFixture(
         cursor: null,
         operationId: z.uuid().parse(created.operationId),
       });
-      return created;
     }
-    const settings = {
-      keepDays: 30,
-      serverMachineId: "fixture-server",
-      movieSectionId: "1",
-    };
-    const current = await new PrismaMediaApplication(
-      db,
-      settings,
-    ).getMovieEditionContext(files.user, rootId, files.user.id);
-    const option = current.options.find((value) => value.edition === "default");
-    if (option?.request == null)
-      throw new Error("Actual re-request lost its previous declaration");
-    return new MovieLifecycleCommands(db, settings).requestMovieEditionV4(
-      files.user,
-      crypto.randomUUID(),
-      MovieRequestV4Schema.parse({
-        schemaVersion: 4,
-        mediaId: rootId,
-        subjectUserId: files.user.id,
-        expected: {
-          mediaVersion: current.mediaVersion,
-          targetVersion: option.targetVersion,
-          definition: option.storedDefinition,
-          request: {
-            id: option.request.id,
-            version: option.request.version,
-            choiceRevision: option.request.choiceRevision,
-          },
-        },
-        selection: {
-          edition: "default",
-          definitionVersion: option.definitionVersion,
-          definitionDigest: option.definitionDigest,
-          registryVersion: current.registryVersion,
-        },
-        options: { subtitleLanguages: [], keepingPolicy: "temporary" },
-      }),
-    );
+    return created;
   };
   return {
     ...f,
@@ -363,4 +278,34 @@ function reindexCompletionItems(
     f.metadata.delete(previous.ratingKey);
     f.metadata.set(ratingKey, current);
   }
+}
+
+async function refreshFixtureBindings(
+  db: Database,
+  f: Awaited<ReturnType<typeof prepareBoundRetention>>,
+  tv: boolean,
+  changedPointer: boolean,
+) {
+  const physical = await db.libraryAsset.findUniqueOrThrow({
+    where: { id: f.asset.id },
+  });
+  if (changedPointer) reindexCompletionItems(f);
+  for (const mediaId of f.published.entry.mediaIds) {
+    const item = f.items.get(mediaId);
+    if (item === undefined)
+      throw new Error("Fixture item missing during refreshBinding");
+    const part = item.Media?.[0]?.Part[0];
+    await upsertPlexBinding(db, {
+      mediaId,
+      assetId: f.asset.id,
+      serverMachineId: "fixture-server",
+      sectionKey: tv ? "2" : "1",
+      ratingKey: item.ratingKey,
+      partKey: part === undefined ? null : String(part.id),
+      filePath: f.asset.path,
+    });
+  }
+  expect(
+    await db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
+  ).toEqual(physical);
 }

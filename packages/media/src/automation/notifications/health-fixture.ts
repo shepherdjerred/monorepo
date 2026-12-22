@@ -1,11 +1,33 @@
-import { writerObservation as fixtureWriterObservation } from "#testing/authority.ts";
 import { vi } from "vitest";
+import type { Database } from "#infrastructure/database.ts";
 import { automationTestHarness } from "#testing/automation.ts";
-import { refreshWriterLease } from "#infrastructure/handoff/lease.ts";
-import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
-import type { MountEvidence } from "#shared/legacy-observer.ts";
 import { PrismaNotificationApplication } from "#infrastructure/notification-service.ts";
+import { queueOwnerHealth } from "#infrastructure/notifications/owner-health.ts";
+
+export async function pauseAndQueueOwnerHealth(
+  db: Database,
+  reason:
+    | "legacy_writer_authority_revoked"
+    | "media_storage_authority_revoked" = "legacy_writer_authority_revoked",
+) {
+  await db.$transaction(async (tx) => {
+    const runtime = await tx.mediaRuntimeState.update({
+      where: { id: "singleton" },
+      data: {
+        mode: "paused",
+        reason,
+        version: { increment: 1 },
+      },
+    });
+    await queueOwnerHealth(tx, {
+      schemaVersion: 1,
+      reason,
+      recoveryEpoch: runtime.recoveryEpoch,
+      runtimeVersion: runtime.version,
+      evidenceDigest: "a".repeat(64),
+    });
+  });
+}
 
 export function healthHarness() {
   const harness = automationTestHarness();
@@ -29,10 +51,7 @@ export function healthHarness() {
       where: { id: "singleton" },
       data: { version: { increment: 1 } },
     });
-    if (revoke)
-      await refreshWriterLease(db, () =>
-        Promise.resolve(writerObservation(false)),
-      );
+    if (revoke) await pauseAndQueueOwnerHealth(db);
     const ctx = harness.context();
     const notify = vi.fn(() =>
       Promise.resolve({ receipt: "fixture-health-receipt" }),
@@ -54,51 +73,4 @@ export function healthHarness() {
     });
   }
   return { ...harness, setup, delivery };
-}
-
-export function writerObservation(quiescent: boolean) {
-  return fixtureWriterObservation(quiescent);
-}
-
-export function mountObservation(): MountEvidence {
-  return {
-    schemaVersion: 1,
-    namespace: "media",
-    capturedAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 90_000).toISOString(),
-    configurationDigest: snapshotHash(LEGACY_OBSERVER_CONFIG),
-    bindings: ["movies", "tv"].map((kind) => {
-      const source = {
-        deployment: kind === "movies" ? "media-radarr" : "media-sonarr",
-        deploymentUid: kind === "movies" ? "media-radarr" : "media-sonarr",
-        generation: 1,
-        specDigest: "b".repeat(64),
-        container: "source",
-        root: `/${kind}`,
-        mountPath: `/${kind}`,
-        subPath: "",
-        readOnly: false,
-        pvcName: kind,
-        pvcUid: `pvc-${kind}`,
-        volumeName: `pv-${kind}`,
-        volumePath: ".",
-      };
-      return {
-        source,
-        canonical: {
-          ...source,
-          deployment: "media-media-files",
-          deploymentUid: "files",
-          container: "media-files",
-          root: `/data/${kind}`,
-          mountPath: `/data/${kind}`,
-          podName: "files-pod",
-          podUid: "files-pod",
-          podSpecDigest: "c".repeat(64),
-          replicaSetUid: "files-set",
-        },
-        evidenceHash: "d".repeat(64),
-      };
-    }),
-  };
 }

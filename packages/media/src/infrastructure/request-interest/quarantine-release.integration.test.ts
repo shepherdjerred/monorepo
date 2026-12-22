@@ -1,36 +1,30 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { access, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { automationTestHarness } from "#testing/automation.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
-import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
-import {
-  retentionMovieFixtures,
-  acceptedFixtureMovieWarning,
-} from "#testing/retention/movie-fixtures.ts";
+import { sharedTvFileFixture } from "#testing/shared-tv-fixture.ts";
 import { seedFixtureReleasedEpisodes } from "#testing/retention-interest.ts";
-import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
+import {
+  elapsedQuarantineClient,
+  preparePhysicalPublication,
+} from "#testing/plex-binding-fixture.ts";
 import {
   prepareBoundRetention,
   defaultRetentionInterestSnapshot,
 } from "#automation/retention/lifecycle.test-fixture.ts";
-import { elapsedQuarantineClient } from "#automation/files/plex-binding/elapsed-quarantine.test-support.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { RemovalPlanSchema } from "#automation/files/types.ts";
-import { createMovieRetentionFixture } from "#testing/movie-workflow/retention-fixture.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
-import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { quarantineMovieFilesV4 } from "#automation/movie-editions/retention/quarantine.ts";
-import { observeRequesterWatch } from "#automation/watch.ts";
 import { RequestInterestCommands } from "./commands.ts";
 import { MediaRequestCommands } from "#infrastructure/request-commands.ts";
 import { householdRetentionState } from "./protection.ts";
 import type { InitialInterestScenario } from "./quarantine-release.test-fixture.ts";
 
 const h = automationTestHarness();
-const movies = retentionMovieFixtures();
-const closers = movies.closers;
+const closers: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const close of closers.splice(0)) await close();
+});
 
 async function ordinary(
   scenario: InitialInterestScenario | "watched",
@@ -165,122 +159,6 @@ test.each([
           },
         }),
       ).toBe(0);
-  },
-  60_000,
-);
-
-test.each([
-  "lost_interest",
-  "finished_manually",
-  "dropped_manually",
-  "watched",
-] as const)(
-  "named %s false settles without reviving the claim or creating a restore",
-  async (scenario) => {
-    const f = await createMovieRetentionFixture(
-      "directors_cut",
-      movies.bytes(),
-      true,
-      scenario === "watched" ? undefined : scenario,
-    );
-    closers.push(f.close);
-    const { due, now } = await acceptedFixtureMovieWarning(
-      f,
-      "Native named quarantine prerequisite failed",
-    );
-    const execution = testPublicationExecution();
-    await quarantineMovieFilesV4(
-      {
-        ...f.source.files.context,
-        now,
-        publicationExecution: () => execution,
-        movieManagement: {
-          execution,
-          budget: new PublicationAuthorityReadBudget(),
-        },
-      },
-      {
-        schemaVersion: 4,
-        operationId: f.input.operationId,
-        decisionId: due.decisionId,
-        scope: f.scope,
-      },
-    );
-    f.source.wire.setWatched(false);
-    const before = {
-      request: await f.db.mediaRequest.findMany({
-        where: { mediaId: f.scope.mediaId, edition: f.scope.edition },
-      }),
-      target: await f.db.mediaIntent.findUniqueOrThrow({
-        where: {
-          mediaId_edition: {
-            mediaId: f.scope.mediaId,
-            edition: f.scope.edition,
-          },
-        },
-      }),
-      decision: await f.db.retentionDecision.findUniqueOrThrow({
-        where: { id: due.decisionId },
-      }),
-      parent: await f.db.operation.findUniqueOrThrow({
-        where: { id: f.input.operationId },
-      }),
-    };
-    const networkExecution = testPlexBindingExecution();
-    expect(
-      await observeRequesterWatch(
-        {
-          ...f.context,
-          now: () => new Date(),
-          plexBindingExecution: () => networkExecution,
-          movieManagement: {
-            execution: networkExecution,
-            budget: new PublicationAuthorityReadBudget(),
-          },
-        },
-        f.scope.mediaId,
-        { edition: f.scope.edition },
-      ),
-    ).toEqual({ complete: true, reason: null });
-    expect(
-      await f.db.mediaRequest.findMany({
-        where: { mediaId: f.scope.mediaId, edition: f.scope.edition },
-      }),
-    ).toEqual(before.request);
-    expect(
-      await f.db.mediaIntent.findUniqueOrThrow({
-        where: {
-          mediaId_edition: {
-            mediaId: f.scope.mediaId,
-            edition: f.scope.edition,
-          },
-        },
-      }),
-    ).toEqual(before.target);
-    expect(
-      await f.db.retentionDecision.findUniqueOrThrow({
-        where: { id: due.decisionId },
-      }),
-    ).toEqual(before.decision);
-    expect(
-      await f.db.operation.findUniqueOrThrow({
-        where: { id: f.input.operationId },
-      }),
-    ).toEqual(before.parent);
-    expect(
-      await f.db.operation.count({
-        where: {
-          targetId: f.scope.mediaId,
-          kind: {
-            in: [
-              "restore_media",
-              "restore_native_quarantine",
-              "restore_movie_edition_v4",
-            ],
-          },
-        },
-      }),
-    ).toBe(0);
   },
   60_000,
 );

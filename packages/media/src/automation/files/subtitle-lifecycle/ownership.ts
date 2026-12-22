@@ -5,13 +5,10 @@ import type {
 } from "#generated/prisma/client.ts";
 import { FileGuardError, type Transaction } from "#automation/files/types.ts";
 
-/** These immutable receipts own subtitle-only archives independently of the video lifecycle. */
+/** Exclude sidecars superseded by an atomic subtitle replacement independently of the video lifecycle. */
 export const videoSubtitleWhere = {
   NOT: {
-    state: { in: ["superseded", "purged"] },
-    oldReplacementArchives: {
-      some: { receipt: { is: { outcome: "installed" } } },
-    },
+    state: "replaced",
   },
 } satisfies Prisma.SubtitleAssetWhereInput;
 

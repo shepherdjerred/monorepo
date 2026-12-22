@@ -5,10 +5,6 @@ import {
   subtitleScorePercent,
   type SubtitleScoreReferenceV1,
 } from "#shared/subtitle-maintenance/score.ts";
-import {
-  MOVIE_EDITION_REGISTRY,
-  MovieEditionKeySchema,
-} from "#shared/movie-editions/registry.ts";
 
 const movie: SubtitleScoreReferenceV1 = {
   schemaVersion: 1,
@@ -131,11 +127,13 @@ test.each(["WEBRip-1080p", "unknown"])(
   },
 );
 
-test.each(MovieEditionKeySchema.options)(
-  "the actual initial %s library caption filename earns observed points",
-  (edition) => {
-    const label = MOVIE_EDITION_REGISTRY[edition].plexLabel;
-    const filename = `Synthetic.Film${edition === "default" ? "" : ` {edition-${label}}`}.1080p.WEB-DL.H264-GROUP`;
+test.each([
+  { edition: "default", label: "" },
+  { edition: "directors_cut", label: "Director's Cut" },
+])(
+  "the actual initial $edition library caption filename earns observed points",
+  ({ edition, label }) => {
+    const filename = `Synthetic.Film${label.length === 0 ? "" : ` {edition-${label}}`}.1080p.WEB-DL.H264-GROUP`;
     const score = subtitleSourceScoreV1(
       {
         ...movie,

@@ -3,17 +3,17 @@ import { rm } from "node:fs/promises";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
-import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
+import { sharedTvFileFixture } from "#testing/shared-tv-fixture.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { observeRequesterWatch } from "#automation/watch.ts";
-import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
+import { findPlexBindingsForMediaIds } from "#infrastructure/plex-binding/store.ts";
 import {
   prepareBoundRetention,
   defaultRetentionInterestSnapshot,
 } from "./lifecycle.test-fixture.ts";
 import { continueQuarantinedInterest } from "#infrastructure/request-interest/quarantine-release.test-fixture.ts";
-import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
+import { preparePhysicalPublication } from "#testing/plex-binding-fixture.ts";
 import { seedFixtureReleasedEpisodes } from "#testing/retention-interest.ts";
 
 const harness = automationTestHarness();
@@ -125,14 +125,17 @@ test("a shared-TV unwatch preserves released interests and quarantine until expl
     await createPublicationActivities(f.context).publishRestoredMedia(input),
   ).toEqual({ status: "available", reason: null });
   const access = await f.context.plexAccess("show");
-  const bindings = await readCurrentPlexBindings(
+  const bindings = await findPlexBindingsForMediaIds(
     db,
-    ids.map((mediaId) => ({
-      scope: { mediaId, edition: "default" },
-      assetId: f.asset.id,
-      access,
-    })),
+    ids,
+    access.serverMachineId,
   );
   expect(bindings).toHaveLength(2);
-  expect(bindings.every((binding) => binding.status === "current")).toBe(true);
+  expect(
+    bindings.every(
+      (binding) =>
+        binding.assetId === f.asset.id &&
+        binding.sectionKey === access.sectionId,
+    ),
+  ).toBe(true);
 });

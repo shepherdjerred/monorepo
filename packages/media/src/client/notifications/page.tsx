@@ -1,16 +1,23 @@
-import { BellIcon, SettingsIcon } from "lucide-react";
+import { BellIcon, CheckCheckIcon, SettingsIcon } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
+import { CommandResultSchema } from "#shared/api.ts";
 import type { MediaUser } from "#shared/contract.ts";
+import { queryClient, writeApi } from "#client/api.ts";
 import { PageTitle } from "#client/components.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { RowsSkeleton } from "#client/ui/skeleton.tsx";
 import { EmptyState, ErrorState } from "#client/ui/states.tsx";
 import { NotificationCallback } from "./callback.tsx";
-import { groupNotifications, isCutOff } from "./model.ts";
+import {
+  groupNotifications,
+  hasBulkReadableUnread,
+  isCutOff,
+} from "./model.ts";
 import styles from "./notifications.module.css";
 import { NOTIFICATION_SETTINGS_PATH } from "./paths.ts";
 import { NotificationRow } from "./row.tsx";
-import { useNotifications } from "./use-notifications.ts";
+import { NOTIFICATIONS_KEY, useNotifications } from "./use-notifications.ts";
 
 const cx = classNames(styles);
 
@@ -22,10 +29,24 @@ const cx = classNames(styles);
 export function NotificationsPage({ user }: { user: MediaUser }) {
   const location = useLocation();
   const notifications = useNotifications();
+  const markAllRead = useMutation({
+    mutationFn: async () =>
+      writeApi({
+        actorId: user.id,
+        path: "/notifications/read-all",
+        body: {},
+        schema: CommandResultSchema,
+      }),
+    onSuccess: async () =>
+      queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+  });
   // An older verification email links here with its token in the fragment.
   if (new URLSearchParams(location.hash.slice(1)).has("verify")) {
     return <NotificationCallback user={user} channel="email" />;
   }
+  const canMarkAll =
+    notifications.data !== undefined &&
+    hasBulkReadableUnread(notifications.data);
 
   function content() {
     if (notifications.error !== null) {
@@ -86,11 +107,31 @@ export function NotificationsPage({ user }: { user: MediaUser }) {
             arrives, and before anything leaves.
           </p>
         </PageTitle>
-        <Link className={cx("settingsLink")} to={NOTIFICATION_SETTINGS_PATH}>
-          <SettingsIcon aria-hidden="true" />
-          Notification settings
-        </Link>
+        <div className={cx("headerActions")}>
+          {canMarkAll && (
+            <button
+              className="button subtle"
+              type="button"
+              disabled={markAllRead.isPending}
+              onClick={() => {
+                markAllRead.mutate();
+              }}
+            >
+              <CheckCheckIcon aria-hidden="true" />
+              {markAllRead.isPending ? "Marking read…" : "Mark all read"}
+            </button>
+          )}
+          <Link className={cx("settingsLink")} to={NOTIFICATION_SETTINGS_PATH}>
+            <SettingsIcon aria-hidden="true" />
+            Notification settings
+          </Link>
+        </div>
       </div>
+      {markAllRead.error !== null && (
+        <p className={cx("formError")} role="alert">
+          {markAllRead.error.message}
+        </p>
+      )}
       {content()}
     </>
   );

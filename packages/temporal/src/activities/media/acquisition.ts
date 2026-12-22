@@ -6,12 +6,12 @@ import type {
   createMediaNetworkRuntime,
   createMediaFileRuntime,
 } from "@shepherdjerred/media/automation/network";
-import { plexBindingCall } from "./plex-binding-execution.ts";
-import { compensationCall } from "./compensation-execution.ts";
-import { PublicationAuthorityReadBudget } from "@shepherdjerred/media/publication-authority-budget";
+import { mediaNetworkCall } from "./watch-execution.ts";
+import { mediaExecutionCall } from "./execution.ts";
 import { createSeriesPackStagingWorkerActivitiesV1 } from "./series-pack/staging.ts";
 import { createSeriesPackPublicationWorkerActivitiesV1 } from "./series-pack/publication.ts";
 import { ApplicationFailure } from "@temporalio/activity";
+import { CancelledFailure } from "@temporalio/common";
 
 /** Local invocation expiry is retryable; a new Activity still reacquires every real guard. */
 function retryPublicationExpiry<T extends { status: string; reason?: string }>(
@@ -44,14 +44,13 @@ function callUpgradeFiles<T extends { status: string; reason?: string }>(
     execution: FilePublicationExecution,
   ) => Promise<T>,
 ) {
-  const observed = { wall: Date.now(), monotonic: performance.now() };
-  return compensationCall(async (sdk) => {
+  return mediaExecutionCall(async (sdk) => {
     const { acquisition } = await load();
-    sdk.assertActive();
+    if (sdk.signal.aborted)
+      throw new CancelledFailure("Media Activity cancelled");
     return retryPublicationExpiry(
       await work(acquisition, {
-        ...sdk,
-        observed,
+        signal: sdk.signal,
         checkpoint: () => sdk.checkpoint(phase),
       }),
     );
@@ -69,21 +68,24 @@ export function createAcquisitionNetworkWorkerActivities(
 > {
   return {
     reconcileMediaIntent: (input) =>
-      plexBindingCall(async (execution) => {
+      mediaNetworkCall(async (execution) => {
         const runtime = await load();
-        execution.assertActive();
+        if (execution.signal.aborted)
+          throw new CancelledFailure("Media Activity cancelled");
         return runtime.acquisition.reconcileMediaIntent(input, execution);
       }),
     submitMediaTorrent: (input) =>
-      plexBindingCall(async (execution) => {
+      mediaNetworkCall(async (execution) => {
         const runtime = await load();
-        execution.assertActive();
+        if (execution.signal.aborted)
+          throw new CancelledFailure("Media Activity cancelled");
         return runtime.acquisition.submitMediaTorrent(input, execution);
       }),
     observeMediaAcquisition: (input) =>
-      plexBindingCall(async (execution) => {
+      mediaNetworkCall(async (execution) => {
         const runtime = await load();
-        execution.assertActive();
+        if (execution.signal.aborted)
+          throw new CancelledFailure("Media Activity cancelled");
         return runtime.acquisition.observeMediaAcquisition(input, execution);
       }),
   };
@@ -125,62 +127,49 @@ export function createAcquisitionFileWorkerActivities(
       ),
     ...createSeriesPackStagingWorkerActivitiesV1(load),
     ...createSeriesPackPublicationWorkerActivitiesV1(load),
-    prepareSeriesPackPublication: (input) => {
-      const observed = { wall: Date.now(), monotonic: performance.now() };
-      const budget = new PublicationAuthorityReadBudget();
-      return compensationCall(async (sdk) => {
+    prepareSeriesPackPublication: (input) =>
+      mediaExecutionCall(async (sdk) => {
         const runtime = await load();
-        sdk.assertActive();
-        return runtime.acquisition.prepareSeriesPackPublication(
-          input,
-          {
-            ...sdk,
-            observed,
-            checkpoint: () => sdk.checkpoint("series-pack-publication-prepare"),
-          },
-          budget,
-        );
-      });
-    },
-    cleanupSupersededMediaFile: (input) => {
-      const observed = { wall: Date.now(), monotonic: performance.now() };
-      return compensationCall(async (sdk) => {
+        if (sdk.signal.aborted)
+          throw new CancelledFailure("Media Activity cancelled");
+        return runtime.acquisition.prepareSeriesPackPublication(input, {
+          signal: sdk.signal,
+          checkpoint: () => sdk.checkpoint("series-pack-publication-prepare"),
+        });
+      }),
+    cleanupSupersededMediaFile: (input) =>
+      mediaExecutionCall(async (sdk) => {
         const runtime = await load();
-        sdk.assertActive();
+        if (sdk.signal.aborted)
+          throw new CancelledFailure("Media Activity cancelled");
         return runtime.acquisition.cleanupSupersededMediaFile(input, {
-          ...sdk,
-          observed,
+          signal: sdk.signal,
           checkpoint: () => sdk.checkpoint("media-upgrade-cleanup"),
         });
-      });
-    },
-    inspectAndStageMedia: (input) => {
-      const observed = { wall: Date.now(), monotonic: performance.now() };
-      return compensationCall(async (sdk) => {
+      }),
+    inspectAndStageMedia: (input) =>
+      mediaExecutionCall(async (sdk) => {
         const runtime = await load();
-        sdk.assertActive();
+        if (sdk.signal.aborted)
+          throw new CancelledFailure("Media Activity cancelled");
         return retryPublicationExpiry(
           await runtime.acquisition.inspectAndStageMedia(input, {
-            ...sdk,
-            observed,
+            signal: sdk.signal,
             checkpoint: () => sdk.checkpoint("media-inspection"),
           }),
         );
-      });
-    },
-    promoteMediaFiles: (input) => {
-      const observed = { wall: Date.now(), monotonic: performance.now() };
-      return compensationCall(async (sdk) => {
+      }),
+    promoteMediaFiles: (input) =>
+      mediaExecutionCall(async (sdk) => {
         const runtime = await load();
-        sdk.assertActive();
+        if (sdk.signal.aborted)
+          throw new CancelledFailure("Media Activity cancelled");
         return retryPublicationExpiry(
           await runtime.acquisition.promoteMediaFiles(input, {
-            ...sdk,
-            observed,
+            signal: sdk.signal,
             checkpoint: () => sdk.checkpoint("media-publication"),
           }),
         );
-      });
-    },
+      }),
   };
 }

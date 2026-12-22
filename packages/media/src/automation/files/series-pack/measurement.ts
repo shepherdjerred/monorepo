@@ -4,8 +4,8 @@ import type { ResolvedProfile } from "#domain/resolved-contract.ts";
 import {
   prepareResolvedEvidence,
   type EvidenceInput,
-} from "#migration/runtime-evidence.ts";
-import { seriesPackResolvedEvidenceV1 } from "#migration/series-pack-evidence.ts";
+} from "#automation/resolved-evidence/runtime-evidence.ts";
+import { seriesPackResolvedEvidenceV1 } from "#automation/resolved-evidence/series-pack-evidence.ts";
 import { parseResolvedSeriesPackMemberV1 } from "#domain/acquisition-identity/series-pack-scene.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { FileGuardError } from "#automation/files/types.ts";

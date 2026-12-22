@@ -15,6 +15,7 @@ import {
   QualityGuideStatusSchema,
 } from "#shared/quality-guide/view.ts";
 import { compileQualityGuide } from "#domain/quality-guide/compile.ts";
+import { qualityGuideFormatCatalog } from "#domain/quality-guide/format-catalog.ts";
 import type { TrashGuideClient } from "#integrations/trash-guide/client.ts";
 import { saveCompiledGuide, type CompiledGuide } from "./persistence.ts";
 
@@ -102,6 +103,11 @@ export class PrismaQualityGuideAdministration extends MediaCommandBase {
         });
       },
     );
+  }
+
+  async formats(actor: MediaActor) {
+    await this.owner(actor);
+    return qualityGuideFormatCatalog();
   }
 
   async status(actor: MediaActor) {

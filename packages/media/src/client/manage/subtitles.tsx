@@ -1,19 +1,19 @@
 import { useId, useState, type SyntheticEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
 import { SearchIcon } from "lucide-react";
-import { CommandResultSchema, type CommandResult } from "#shared/api.ts";
+import { CommandResultSchema } from "#shared/api.ts";
 import {
   MAX_MANUAL_SUBTITLE_BYTES,
   SubtitleTargetListSchema,
   type ManualSubtitle,
   type SubtitleTarget,
 } from "#shared/admin.ts";
+import { ReplaceSubtitleResponseSchema } from "#shared/subtitles/replace.ts";
 import { ApiError, queryClient, readApi, writeApi } from "#client/api.ts";
 import { PageTitle } from "#client/components.tsx";
 import { useUser } from "#client/shell/user.ts";
 import { submitSubtitleUpload } from "#client/subtitle-upload.ts";
-import { Button, ButtonLink } from "#client/ui/button.tsx";
+import { Button } from "#client/ui/button.tsx";
 import { LoadError } from "#client/ui/feedback.tsx";
 import {
   CheckboxField,
@@ -27,7 +27,6 @@ import { EmptyNote, Panel, SkeletonRows } from "#client/ui/panel.tsx";
 
 const SUBTITLE_FILE = /\.(?:srt|ass|ssa|vtt)$/iu;
 
-/** Problems with the chosen file that the file input itself cannot state. */
 function fileProblems(form: HTMLFormElement): Record<string, string> {
   const file = new FormData(form).get("subtitle");
   if (!(file instanceof File) || file.name === "") return {};
@@ -40,18 +39,57 @@ function fileProblems(form: HTMLFormElement): Record<string, string> {
     : {};
 }
 
-/** What happened to a file the server accepted. */
-function Accepted({ result }: { result: CommandResult }) {
-  return result.subtitleId === undefined ? (
-    "Subtitle checked and queued to be installed."
-  ) : (
-    <span>
-      Subtitle checked and held; nothing has changed yet.{" "}
-      <Link to="/manage/subtitles/replacements">
-        Prepare its replacement review
-      </Link>
-      .
-    </span>
+function ReplaceSidecars({
+  target,
+  actorId,
+}: {
+  target: SubtitleTarget;
+  actorId: string;
+}) {
+  const mediaId = target.mediaIds?.[0];
+  const installed = target.subtitles.filter(
+    (item) => item.state === "installed" && item.storageKind === "sidecar",
+  );
+  const replace = useMutation({
+    mutationFn: async (input: { language: string; forced: boolean }) => {
+      if (mediaId === undefined) throw new Error("No media target available.");
+      return writeApi({
+        actorId,
+        path: `/media/${encodeURIComponent(mediaId)}/subtitles/replace`,
+        body: input,
+        schema: ReplaceSubtitleResponseSchema,
+      });
+    },
+    onSuccess: async () =>
+      queryClient.invalidateQueries({ queryKey: ["subtitle-targets"] }),
+  });
+
+  if (mediaId === undefined || installed.length === 0) return null;
+
+  return (
+    <div>
+      {installed.map((subtitle) => (
+        <FieldRow key={subtitle.id}>
+          <span>{subtitle.filename ?? subtitle.language}</span>
+          <Button
+            type="button"
+            disabled={replace.isPending}
+            onClick={() => {
+              replace.mutate({
+                language: subtitle.language,
+                forced: subtitle.forced ?? false,
+              });
+            }}
+          >
+            Replace subtitle
+          </Button>
+        </FieldRow>
+      ))}
+      {replace.isSuccess && (
+        <p role="status">Subtitle replacement queued for re-acquisition.</p>
+      )}
+      {replace.error !== null && <p role="alert">{replace.error.message}</p>}
+    </div>
   );
 }
 
@@ -66,11 +104,6 @@ function UploadForm({
   const [assetId, setAssetId] = useState("");
   const [unsent, setUnsent] = useState<Error | null>(null);
   const target = targets.find((item) => item.assetId === assetId);
-  const replaceable =
-    target?.subtitles.filter(
-      (subtitle) =>
-        subtitle.state === "installed" && subtitle.storageKind === "sidecar",
-    ) ?? [];
   const upload = useMutation({
     mutationFn: async (input: ManualSubtitle) =>
       writeApi({
@@ -93,7 +126,6 @@ function UploadForm({
       form.reset();
       setAssetId("");
     } catch (error) {
-      // The server's own refusal is shown as it was worded.
       if (error instanceof ApiError) return;
       setUnsent(
         new Error(
@@ -103,116 +135,106 @@ function UploadForm({
     }
   }
   return (
-    <Form
-      labelledBy={headingId}
-      validate={fileProblems}
-      onSubmit={(form) => {
-        void submit(form);
-      }}
-    >
-      <SelectField
-        label="Video file"
-        description="Choose the exact file. A title can have more than one."
-        name="assetId"
-        required
-        requiredMessage="Choose the video this subtitle is for."
-        value={assetId}
-        onChange={(event) => {
-          setAssetId(event.target.value);
+    <>
+      <Form
+        labelledBy={headingId}
+        validate={fileProblems}
+        onSubmit={(form) => {
+          void submit(form);
         }}
       >
-        <option value="" disabled>
-          Choose a video
-        </option>
-        {targets.map((item) => (
-          <option key={item.assetId} value={item.assetId}>
-            {item.titles.join(" / ")}: {item.filename} (version {item.version})
+        <SelectField
+          label="Video file"
+          description="Choose the exact file. A title can have more than one."
+          name="assetId"
+          required
+          requiredMessage="Choose the video this subtitle is for."
+          value={assetId}
+          onChange={(event) => {
+            setAssetId(event.target.value);
+          }}
+        >
+          <option value="" disabled>
+            Choose a video
           </option>
-        ))}
-      </SelectField>
-      <SelectField
-        // The choices belong to the video, so they start again with it.
-        key={assetId}
-        label="Replace a subtitle this video already has"
-        description={
-          target === undefined
-            ? "Choose a video to see its installed subtitles."
-            : "Replacing never happens straight away: the file is checked and held for your review."
-        }
-        optional
-        name="replacementFor"
-        defaultValue=""
-      >
-        <option value="">No, add it as a new subtitle</option>
-        {replaceable.map((subtitle) => (
-          <option key={subtitle.id} value={subtitle.id}>
-            {subtitle.filename}
-          </option>
-        ))}
-      </SelectField>
-      <ChoiceField
-        legend="Language"
-        name="language"
-        defaultValue="en"
-        options={[
-          { value: "en", label: "English" },
-          { value: "zh-Hans", label: "Simplified Chinese" },
-        ]}
-      />
-      <CheckboxField
-        label="Forced subtitles"
-        description="Only the lines that are not in the main spoken language."
-        name="forced"
-      />
-      <ChoiceField
-        legend="Captions for the deaf and hard of hearing"
-        description="If you are not sure, this file cannot satisfy a request that asks for these captions or asks to leave them out."
-        name="hearingImpaired"
-        defaultValue="unknown"
-        options={[
-          { value: "unknown", label: "Not sure" },
-          { value: "no", label: "Not included" },
-          { value: "yes", label: "Included" },
-        ]}
-      />
-      <TextField
-        label="Subtitle file"
-        description="SRT, ASS, SSA, or WebVTT, up to 8 MiB."
-        name="subtitle"
-        type="file"
-        accept=".srt,.ass,.ssa,.vtt"
-        required
-        requiredMessage="Choose the subtitle file."
-      />
-      <SelectField label="Text encoding" name="encoding">
-        <option value="bom">UTF-8, or Unicode with a BOM</option>
-        <option value="gb18030">GB18030, confirmed by the source</option>
-        <option value="utf-16le">UTF-16, little endian</option>
-        <option value="utf-16be">UTF-16, big endian</option>
-      </SelectField>
-      <TextAreaField
-        label="Where it comes from and how it matches"
-        description="The translator or source, and the release this subtitle was timed for."
-        name="description"
-        rows={3}
-        maxLength={2000}
-        required
-        requiredMessage="Say where this subtitle comes from."
-      />
-      <CheckboxField
-        label="I checked that this subtitle matches the chosen video file and episode"
-        name="confirmed"
-        required
-        requiredMessage="Confirm the match before sending the file."
-      />
-      <FormFooter
-        submitLabel="Check and add subtitle"
-        pendingLabel="Sending…"
-        pending={upload.isPending}
-        error={unsent ?? upload.error}
-        saved={upload.isSuccess ? <Accepted result={upload.data} /> : null}
-      />
-    </Form>
+          {targets.map((item) => (
+            <option key={item.assetId} value={item.assetId}>
+              {item.titles.join(" / ")}: {item.filename} (version {item.version}
+              )
+            </option>
+          ))}
+        </SelectField>
+        <ChoiceField
+          legend="Language"
+          name="language"
+          defaultValue="en"
+          options={[
+            { value: "en", label: "English" },
+            { value: "zh-Hans", label: "Simplified Chinese" },
+          ]}
+        />
+        <CheckboxField
+          label="Forced subtitles"
+          description="Only the lines that are not in the main spoken language."
+          name="forced"
+        />
+        <ChoiceField
+          legend="Captions for the deaf and hard of hearing"
+          description="If you are not sure, this file cannot satisfy a request that asks for these captions or asks to leave them out."
+          name="hearingImpaired"
+          defaultValue="unknown"
+          options={[
+            { value: "unknown", label: "Not sure" },
+            { value: "no", label: "Not included" },
+            { value: "yes", label: "Included" },
+          ]}
+        />
+        <TextField
+          label="Subtitle file"
+          description="SRT, ASS, SSA, or WebVTT, up to 8 MiB."
+          name="subtitle"
+          type="file"
+          accept=".srt,.ass,.ssa,.vtt"
+          required
+          requiredMessage="Choose the subtitle file."
+        />
+        <SelectField label="Text encoding" name="encoding">
+          <option value="bom">UTF-8, or Unicode with a BOM</option>
+          <option value="gb18030">GB18030, confirmed by the source</option>
+          <option value="utf-16le">UTF-16, little endian</option>
+          <option value="utf-16be">UTF-16, big endian</option>
+        </SelectField>
+        <TextAreaField
+          label="Where it comes from and how it matches"
+          description="The translator or source, and the release this subtitle was timed for."
+          name="description"
+          rows={3}
+          maxLength={2000}
+          required
+          requiredMessage="Say where this subtitle comes from."
+        />
+        <CheckboxField
+          label="I checked that this subtitle matches the chosen video file and episode"
+          name="confirmed"
+          required
+          requiredMessage="Confirm the match before sending the file."
+        />
+        <FormFooter
+          submitLabel="Check and add subtitle"
+          pendingLabel="Sending…"
+          pending={upload.isPending}
+          error={unsent ?? upload.error}
+          saved={
+            upload.isSuccess
+              ? "Subtitle checked and queued to be installed."
+              : null
+          }
+        />
+      </Form>
+      {target !== undefined && (
+        <ReplaceSidecars target={target} actorId={user.id} />
+      )}
+    </>
   );
 }
 
@@ -240,7 +262,7 @@ export function SubtitlesPage() {
       </PageTitle>
       <Panel
         title="Add a subtitle file"
-        description="Media checks the file before anything changes. If the video already has a subtitle in the same language and of the same kind, the new file has to go through a replacement review."
+        description="Media checks the file before installing it. Choose an installed sidecar below to queue a replacement."
       >
         <search>
           <form onSubmit={find}>
@@ -285,16 +307,6 @@ export function SubtitlesPage() {
         {targets.data !== undefined && targets.data.length > 0 && (
           <UploadForm targets={targets.data} headingId={headingId} />
         )}
-      </Panel>
-      <Panel
-        title="Replacement reviews"
-        description="Subtitles held as replacements wait here. Each one is compared with the subtitle it would replace before anything is swapped."
-      >
-        <div>
-          <ButtonLink to="/manage/subtitles/replacements">
-            Review subtitle replacements
-          </ButtonLink>
-        </div>
       </Panel>
     </>
   );

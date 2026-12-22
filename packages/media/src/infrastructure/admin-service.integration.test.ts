@@ -33,7 +33,7 @@ afterAll(async () => {
   if (cluster !== undefined) await cluster.close();
 });
 
-test("runtime controls enforce ownership, current version, and storage proof with immutable replay", async () => {
+test("runtime controls enforce ownership and current version with immutable replay", async () => {
   expect(() =>
     admin.setRuntime(member, "member-start", {
       mode: "active",
@@ -42,27 +42,26 @@ test("runtime controls enforce ownership, current version, and storage proof wit
   ).toThrow();
   await expect(admin.runtime(member)).rejects.toMatchObject({ status: 403 });
   const state = await admin.runtime(owner);
-  await expect(
-    admin.setRuntime(owner, "unproved-start", {
-      mode: "active",
-      expectedVersion: state.version,
-    }),
-  ).rejects.toMatchObject({ status: 409 });
-  const paused = await admin.setRuntime(owner, "owner-pause", {
-    mode: "observe",
+  const active = await admin.setRuntime(owner, "owner-start", {
+    mode: "active",
     expectedVersion: state.version,
   });
-  expect(paused).toMatchObject({ mode: "observe", version: state.version + 1 });
+  expect(active).toMatchObject({ mode: "active", version: state.version + 1 });
+  const paused = await admin.setRuntime(owner, "owner-pause", {
+    mode: "paused",
+    expectedVersion: active.version,
+  });
+  expect(paused).toMatchObject({ mode: "paused", version: active.version + 1 });
   expect(
     await admin.setRuntime(owner, "owner-pause", {
-      mode: "observe",
-      expectedVersion: state.version,
+      mode: "paused",
+      expectedVersion: active.version,
     }),
   ).toEqual(paused);
   await expect(
     admin.setRuntime(owner, "stale-pause", {
-      mode: "observe",
-      expectedVersion: state.version,
+      mode: "paused",
+      expectedVersion: active.version,
     }),
   ).rejects.toMatchObject({ status: 409 });
 });

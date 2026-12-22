@@ -3,7 +3,6 @@ import { z } from "zod";
 import { fileOperations } from "./file-operations.ts";
 import {
   assertRuntime,
-  assertNoMediaSubtitleReplacement,
   assertPredecessorCoverageAuthorized,
 } from "./guards.ts";
 import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
@@ -43,7 +42,6 @@ export async function recoverObsoletePublication(input: {
         ...(entry.previousAssetId === null ? [] : [entry.previousAssetId]),
       ]);
       await assertRuntime(tx, epoch);
-      await assertNoMediaSubtitleReplacement(tx, entry.mediaIds);
       await assertPredecessorCoverageAuthorized(tx, entry, epoch);
     };
     await authorize();

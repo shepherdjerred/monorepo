@@ -11,6 +11,16 @@
   .header > header {
     margin-bottom: 0;
   }
+  .headerActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .headerActions svg {
+    width: 16px;
+    height: 16px;
+  }
   .settingsLink {
     display: inline-flex;
     align-items: center;

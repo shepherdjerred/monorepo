@@ -29,7 +29,7 @@ test("a native caption job owns only its exact target until it finishes", async 
           mode: "wanted",
           epoch: 0,
           now: new Date(),
-          resolved: { movieScope: undefined, access: undefined },
+          resolved: { mediaId: f.media.id },
         });
         if (job !== null) jobs.push(job);
       }
@@ -112,7 +112,20 @@ test("actual target queue dispatches distinct regular and forced inputs, validat
     ).toBe(index === 1);
     expect(
       await f.db.notificationDelivery.count({
-        where: { userId: f.user.id, event: { kind: "subtitles_ready" } },
+        where: {
+          userId: f.user.id,
+          channel: "email",
+          event: { kind: "subtitles_ready" },
+        },
+      }),
+    ).toBe(index === 1 ? 1 : 0);
+    expect(
+      await f.db.notificationDelivery.count({
+        where: {
+          userId: f.user.id,
+          channel: "in_app",
+          event: { kind: "subtitles_ready" },
+        },
       }),
     ).toBe(index === 1 ? 1 : 0);
   }

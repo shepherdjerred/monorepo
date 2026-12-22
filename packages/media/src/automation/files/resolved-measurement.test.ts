@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import fixture from "#domain/quality-guide/guide-fixture.json";
 import { compileQualityGuide } from "#domain/quality-guide/compile.ts";
-import { prepareResolvedEvidence } from "#migration/runtime-evidence.ts";
+import { prepareResolvedEvidence } from "#automation/resolved-evidence/runtime-evidence.ts";
 import { measureQuality } from "./resolved-measurement.ts";
 
 const compiled = compileQualityGuide("movie", {

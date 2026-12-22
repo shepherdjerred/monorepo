@@ -27,6 +27,11 @@ export type InterestFacts = {
     acceptedAt: number | null;
     failed: boolean;
   } | null;
+  /** Optional owner-configured stale-library thresholds overriding defaults. */
+  policyThresholds?: {
+    neverStartedMs: number;
+    lostInterestMs: number;
+  };
 };
 
 export type InterestEvaluation =
@@ -79,12 +84,17 @@ export function evaluateRequestInterest(
     input.renewedAt,
     input.lastProgressAt ?? 0,
   );
-  const delay = currentCycleProgress(input)
-    ? INTEREST_POLICY.lostInterestMs
-    : INTEREST_POLICY.neverStartedMs;
+  const delay = interestDelay(input);
   return input.now - baseline < delay
     ? { state: "following", usableSince }
     : evaluateReply(input, usableSince, baseline, delay);
+}
+
+function interestDelay(input: InterestFacts): number {
+  return currentCycleProgress(input)
+    ? (input.policyThresholds?.lostInterestMs ?? INTEREST_POLICY.lostInterestMs)
+    : (input.policyThresholds?.neverStartedMs ??
+        INTEREST_POLICY.neverStartedMs);
 }
 
 function cycleCompleted(input: InterestFacts) {

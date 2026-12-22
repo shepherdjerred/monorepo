@@ -1,19 +1,4 @@
-import type { Prisma } from "#generated/prisma/client.ts";
-import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
-import { z } from "zod";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { NativeArchiveScopeProtection } from "#infrastructure/native-archive/errors.ts";
-import {
-  assertHistoricalMovieRetention,
-  HistoricalMovieRetentionProtection,
-} from "#infrastructure/recovery/legacy-claims/historical-movie.ts";
-import { MediaError } from "#application/errors.ts";
-import { networkMovieAccess } from "./editions/access.ts";
-import { currentFulfillmentAsset } from "./editions/fulfillment.ts";
-import type { MovieChoiceFreshness } from "#infrastructure/movie-editions/freshness.ts";
-import { MovieChoiceProtection } from "#infrastructure/movie-editions/errors.ts";
-import { lockMovieChoiceIdentities } from "#infrastructure/movie-editions/access.ts";
-import { readMovieDemandFulfillment } from "#infrastructure/movie-editions/fulfillment.ts";
+import type { PlexExecution } from "#shared/plex-events/contract.ts";
 import { defaultIntent, defaultScope } from "#shared/editions/scope.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import type {
@@ -28,19 +13,9 @@ import {
   lockBoundCohortRows,
   type BoundMediaCohort,
 } from "./retention/binding.ts";
-import {
-  evaluateRetentionItem,
-  RetentionEvidenceSchema as EvidenceSchema,
-} from "./retention/evaluation.ts";
-import { reconcileRetentionProjection } from "./retention/projection.ts";
-import { retentionDeadline } from "./retention/deadline.ts";
+import { evaluateRetentionItem } from "./retention/evaluation.ts";
 import { retentionPlayback } from "./retention/sessions.ts";
-import {
-  plexBindingFreshness,
-  bindPlexTransactionDeadline,
-} from "#infrastructure/plex-binding/freshness.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
-import type { PlexBindingFreshness } from "#shared/plex-binding/contract.ts";
 import {
   mediaInclude,
   lineageResolved,
@@ -52,19 +27,10 @@ import { serializable } from "./store.ts";
 import {
   lockRuntimeAuthority,
   runtimeAuthority,
-} from "#infrastructure/handoff/authority.ts";
+} from "#infrastructure/runtime/authority.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
 import { evaluateOwnerOverride, readOwnerOverride } from "./retention-owner.ts";
 import { refreshRetentionReceipts } from "./notifications/retention-receipts.ts";
-import {
-  hasPendingLegacyClaims,
-  persistLegacyClaimProtection,
-  LEGACY_CLAIM_PROTECTION,
-} from "#infrastructure/recovery/legacy-claims/protection.ts";
-import {
-  historicalRetentionProtection,
-  historicalRetentionResult,
-} from "./retention/historical.ts";
 
 type Result = Awaited<
   ReturnType<MediaNetworkActivities["evaluateMediaRetention"]>
@@ -84,46 +50,19 @@ function incompleteWatchReason(observation: {
     : (observation.reason ?? "watch_unknown");
 }
 type BoundObservation = {
-  budget: PublicationAuthorityReadBudget;
   ids: string[];
   snapshots: Media[];
   observedAt: Date;
   cohort: BoundMediaCohort;
-  freshness: PlexBindingFreshness;
+  execution: PlexExecution;
 };
-async function pendingMovieDemand(
-  context: MediaAutomationContext,
-  ids: string[],
-) {
-  try {
-    const access = await networkMovieAccess(context, ids);
-    if (access === undefined) return null;
-    for (const mediaId of ids) {
-      const demands = await readMovieDemandFulfillment(context.db, {
-        mediaId,
-        access,
-        currentAsset: await currentFulfillmentAsset(context.db, mediaId),
-      });
-      const pending = demands.find(
-        (row) => row.fulfillment.status !== "fulfilled",
-      );
-      if (pending !== undefined) return pending.fulfillment.reason;
-    }
-    return null;
-  } catch (error) {
-    if (error instanceof MediaError && error.code === "plex_scope_unconfigured")
-      return error.code;
-    throw error;
-  }
-}
 async function evaluateGroup(
   context: MediaAutomationContext,
   input: MediaOperation,
   observation: BoundObservation,
 ): Promise<Result> {
-  const { ids, snapshots, observedAt } = observation;
-  const movieAccess = await networkMovieAccess(context, ids);
-  observation.freshness.assertActive();
+  const { ids, snapshots, observedAt, execution } = observation;
+  execution.signal.throwIfAborted();
   return await serializable(context.db, async (tx) => {
     await lockDefaultScopes(
       tx,
@@ -138,26 +77,8 @@ async function evaluateGroup(
     });
     if (!(await lockRuntimeAuthority(tx, runtime.recoveryEpoch)))
       return protect("runtime_protected");
-    await lockMovieChoiceIdentities(tx, { mediaIds: ids });
-    await lockBoundCohortRows(tx, observation.cohort, observation.freshness);
-    const binding = await assertBoundMediaCohort(
-      tx,
-      observation.cohort,
-      observation.freshness,
-    );
-    await bindPlexTransactionDeadline(tx, observation.freshness);
-    await assertHistoricalMovieRetention(
-      tx,
-      {
-        mediaIds: ids,
-        generation: { mediaId: input.mediaId, generation: input.generation },
-      },
-      observation.budget,
-    );
-    if (await hasPendingLegacyClaims(tx, ids)) {
-      await persistLegacyClaimProtection(tx, ids);
-      return protect(LEGACY_CLAIM_PROTECTION);
-    }
+    await lockBoundCohortRows(tx, observation.cohort);
+    const binding = await assertBoundMediaCohort(tx, observation.cohort);
     const items = await tx.mediaItem.findMany({
       where: { id: { in: ids } },
       include: mediaInclude,
@@ -174,12 +95,6 @@ async function evaluateGroup(
       )
     )
       return protect("ownership_epoch_unconfirmed");
-    if (
-      (await tx.recoveryHold.count({
-        where: { mediaId: { in: ids }, edition: "default", releasedAt: null },
-      })) > 0
-    )
-      return protect("recovery_hold");
     if (
       items.some(
         (item) =>
@@ -201,51 +116,24 @@ async function evaluateGroup(
       };
     if (Date.now() - observedAt.getTime() > 30_000)
       return protect("playback_observation_stale");
-    await reconcileRetentionProjection(
-      tx,
-      { mediaIds: ids, binding },
-      observation.freshness,
-    );
     const results = new Map<string, Result>();
-    const freshness: MovieChoiceFreshness[] = [];
     for (const item of items)
       results.set(
         item.id,
         await evaluateRetentionItem(tx, item, {
           epoch: runtime.recoveryEpoch,
           timestamp: observedAt,
-          movieAccess,
-          captureFreshness: (guard) => {
-            freshness.push(guard);
-          },
           binding,
         }),
       );
-    for (const guard of freshness) {
-      guard.assertActive();
-      await bindPlexTransactionDeadline(tx, guard);
-    }
-    observation.freshness.assertActive();
+    execution.signal.throwIfAborted();
     const result = results.get(input.mediaId);
     if (result === undefined) throw new Error("Retention target missing");
     const protectedResult = [...results.values()].find(
       (value) => value.status === "protected",
     );
     if (protectedResult !== undefined) return protectedResult;
-    const plexExpiresAtMs = z
-      .int()
-      .nonnegative()
-      .parse(
-        Math.floor(
-          Math.min(
-            observation.freshness.expiresAtMs,
-            ...freshness.map((guard) => guard.expiresAtMs),
-          ),
-        ),
-      );
-    await persistDecisionDeadlines(tx, results, plexExpiresAtMs);
-    for (const guard of freshness) guard.assertActive();
-    observation.freshness.assertActive();
+    execution.signal.throwIfAborted();
     const pending = [...results.values()].find(
       (value) => value.status === "warning",
     );
@@ -277,15 +165,9 @@ async function groupWatch(
   context: MediaAutomationContext,
   ids: string[],
   quarantined: boolean,
-  captureFreshness: (freshness: PlexBindingFreshness) => void,
 ): Promise<Result | null> {
   for (const id of ids) {
-    const watch = await observeRequesterWatch(
-      context,
-      id,
-      {},
-      captureFreshness,
-    );
+    const watch = await observeRequesterWatch(context, id, {});
     if (!watch.complete)
       return protect(
         incompleteWatchReason({ quarantined, reason: watch.reason }),
@@ -302,16 +184,7 @@ async function evaluateObservedGroup(
   try {
     return await evaluateGroup(context, input, observation);
   } catch (error) {
-    if (error instanceof HistoricalMovieRetentionProtection)
-      return historicalRetentionResult(error.reason);
-    if (error instanceof NativeArchiveScopeProtection)
-      return protect(error.code);
     if (error instanceof PlexBindingProtection) return protect(error.reason);
-    if (
-      error instanceof MovieChoiceProtection ||
-      (error instanceof MediaError && error.code === "plex_scope_unconfigured")
-    )
-      return protect(error.code);
     throw error;
   }
 }
@@ -321,10 +194,8 @@ export function createRetentionActivities(
 ): Pick<MediaNetworkActivities, "evaluateMediaRetention"> {
   return {
     async evaluateMediaRetention(input) {
-      const budget =
-        base.movieManagement?.budget ?? new PublicationAuthorityReadBudget();
       const execution = base.plexBindingExecution();
-      execution.assertActive();
+      execution.signal.throwIfAborted();
       const context = {
         ...base,
         plexBindingExecution: () => execution,
@@ -337,13 +208,7 @@ export function createRetentionActivities(
         ownerOverride === null
           ? await coveredMedia(context, input.mediaId)
           : ownerOverride.media.map((item) => item.id);
-      const legacy = await historicalRetentionProtection(
-        context,
-        ids,
-        input,
-        budget,
-      );
-      if (legacy !== null) return legacy;
+      if (ids.length > 500) return protect("coverage_requires_review");
       const snapshots = await context.db.mediaItem.findMany({
         where: { id: { in: ids } },
         include: mediaInclude,
@@ -378,100 +243,53 @@ export function createRetentionActivities(
           snapshots,
           ownerOverride,
         });
-      const pending = await pendingMovieDemand(context, ids);
-      if (pending !== null) return protect(pending);
-      const prepared = await prepareRetentionCohort(context, ids, execution);
+      const prepared = await prepareRetentionCohort(context, ids);
       if (prepared.status === "protected") return protect(prepared.reason);
       const { cohort } = prepared;
-      let { freshness } = prepared;
       const completeSnapshots = await context.db.mediaItem.findMany({
         where: { id: { in: cohort.mediaIds } },
         include: mediaInclude,
       });
-      freshness.assertActive();
-      const watchFreshness: PlexBindingFreshness[] = [];
+      execution.signal.throwIfAborted();
       const watch = await groupWatch(
         context,
         cohort.mediaIds,
         target.availability === "quarantined",
-        (guard) => {
-          watchFreshness.push(guard);
-        },
       );
       if (watch !== null) return watch;
-      freshness = plexBindingFreshness({
-        observed: execution.observed,
-        expiresAtMs: Math.min(
-          freshness.expiresAtMs,
-          ...watchFreshness.map((guard) => guard.expiresAtMs),
-        ),
-        guards: [freshness, ...watchFreshness],
-      });
-      freshness.assertActive();
+      execution.signal.throwIfAborted();
       if (!(await refreshRetentionReceipts(context, cohort.mediaIds)))
         return protect("warning_receipt_reconciliation_required");
-      freshness.assertActive();
-      if (await retentionPlayback(context, cohort, execution, freshness))
+      execution.signal.throwIfAborted();
+      if (await retentionPlayback(context, cohort, execution))
         return protect("active_playback");
-      freshness.assertActive();
+      execution.signal.throwIfAborted();
       return await evaluateObservedGroup(context, input, {
-        budget,
         ids: cohort.mediaIds,
         snapshots: completeSnapshots,
         observedAt: new Date(),
         cohort,
-        freshness,
+        execution,
       });
     },
   };
 }
 
-async function persistDecisionDeadlines(
-  tx: Prisma.TransactionClient,
-  results: ReadonlyMap<string, Result>,
-  plexExpiresAtMs: number,
-) {
-  for (const value of results.values()) {
-    if (value.decisionId === null || value.status === "warning") continue;
-    const decision = await tx.retentionDecision.findUniqueOrThrow({
-      where: { id: value.decisionId },
-    });
-    await tx.retentionDecision.update({
-      where: { id: decision.id },
-      data: {
-        evidence: {
-          ...EvidenceSchema.parse(decision.evidence),
-          plexExpiresAtMs,
-        },
-      },
-    });
-  }
-}
-
 async function prepareRetentionCohort(
   context: MediaAutomationContext,
   ids: string[],
-  execution: PlexBindingExecution,
 ): Promise<
   | {
       status: "ready";
       cohort: BoundMediaCohort;
-      freshness: PlexBindingFreshness;
     }
   | { status: "protected"; reason: string }
 > {
   try {
-    const cohort = await prepareBoundMediaCohort(
-      context,
-      ids,
-      plexBindingFreshness({ ...execution, guards: [execution] }),
-    );
-    const freshness = await retentionDeadline(
-      context.db,
-      cohort.access,
-      execution,
-    );
-    return { status: "ready", cohort, freshness };
+    const cohort = await prepareBoundMediaCohort(context, ids);
+    const runtime = await runtimeAuthority(context.db);
+    if (!runtime.active) throw new PlexBindingProtection("ownership_changed");
+    return { status: "ready", cohort };
   } catch (error) {
     if (error instanceof PlexBindingProtection)
       return { status: "protected", reason: error.reason };

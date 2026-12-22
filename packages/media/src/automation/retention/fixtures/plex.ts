@@ -1,6 +1,6 @@
 import type { Database } from "#infrastructure/database.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { readPlexCanonicalTargets } from "#infrastructure/plex-binding/canonical.ts";
+import { readFixtureCanonicalTargets } from "#testing/plex-binding/targets.ts";
 import { PlexClient, type PlexItem } from "#integrations/plex.ts";
 import type { FetchTransport } from "#integrations/http.ts";
 
@@ -13,10 +13,7 @@ export async function retentionPlexContext(
   mediaIds: readonly string[],
 ) {
   const ids = [...new Set(mediaIds)].sort();
-  const canonical = await readPlexCanonicalTargets(
-    db,
-    ids.map((mediaId) => ({ mediaId, edition: "default" })),
-  );
+  const canonical = await readFixtureCanonicalTargets(db, ids);
   const coverage = await db.assetCoverage.findMany({
     where: { mediaId: { in: ids }, edition: "default", current: true },
     include: { asset: true, media: true },

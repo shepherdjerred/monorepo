@@ -8,8 +8,8 @@ import type {
   MediaFileActivities,
 } from "@shepherdjerred/media/automation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { plexBindingExecution } from "#activities/media/plex-binding-execution.ts";
-import { compensationExecution } from "#activities/media/compensation-execution.ts";
+import { watchExecution } from "#activities/media/watch-execution.ts";
+import { mediaExecution } from "#activities/media/execution.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("media/core.ts", import.meta.url).pathname;
@@ -65,16 +65,18 @@ test("episode provider deferral resumes the same discovery checkpoint after a du
   });
 }, 60_000);
 
-test("real scheduled Network and Files Activities satisfy the production SDK deadline adapters", async () => {
+test("real scheduled Network and Files Activities satisfy the production SDK execution adapters", async () => {
   const observed: string[] = [];
-  const networkBudget = (phase: string) => {
-    const execution = plexBindingExecution();
-    execution.assertActive();
+  const networkBudget = async (phase: string) => {
+    const execution = watchExecution();
+    expect(execution.signal.aborted).toBe(false);
+    await execution.checkpoint();
     observed.push(phase);
   };
-  const fileBudget = (phase: string) => {
-    const execution = compensationExecution();
-    execution.assertActive();
+  const fileBudget = async (phase: string) => {
+    const execution = mediaExecution();
+    expect(execution.signal.aborted).toBe(false);
+    await execution.checkpoint(phase);
     observed.push(phase);
   };
   const result = await runScenario({
@@ -82,32 +84,32 @@ test("real scheduled Network and Files Activities satisfy the production SDK dea
     args: { operationId: "deadline-operation", attemptId: "deadline-attempt" },
     network: {
       publishRolledBackMedia: async () => {
-        networkBudget("rollback-check");
+        await networkBudget("rollback-check");
         return { status: "not_applicable", reason: null };
       },
       submitMediaTorrent: async () => {
-        networkBudget("submission");
+        await networkBudget("submission");
         return { status: "submitted", reason: null };
       },
       observeMediaAcquisition: async () => ({ status: "ready", reason: null }),
       publishMediaToPlex: async () => {
-        networkBudget("plex");
+        await networkBudget("plex");
         return { status: "available", reason: null };
       },
       finalizeMediaAcquisition: async () => {
-        networkBudget("finalize");
+        await networkBudget("finalize");
       },
       finishMediaOperation: async () => {
-        networkBudget("finish");
+        await networkBudget("finish");
       },
     },
     files: {
       inspectAndStageMedia: async () => {
-        fileBudget("stage");
+        await fileBudget("stage");
         return { status: "staged" };
       },
       promoteMediaFiles: async () => {
-        fileBudget("promote");
+        await fileBudget("promote");
         return { status: "published" };
       },
     },

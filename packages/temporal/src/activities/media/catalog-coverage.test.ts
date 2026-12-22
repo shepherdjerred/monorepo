@@ -1,6 +1,6 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { afterEach, expect, test, vi } from "vitest";
-import type { PlexBindingExecution } from "@shepherdjerred/media/plex-binding";
+import type { PlexExecution } from "@shepherdjerred/media/plex-events";
 import type { MediaNetworkActivities } from "@shepherdjerred/media/automation";
 import { createCatalogCoverageWorkerActivities } from "./catalog-coverage.ts";
 
@@ -11,9 +11,8 @@ const input: Parameters<MediaNetworkActivities["expandCatalogRequests"]>[0] = {
   cursor: "library-series:start",
 };
 
-test("household coverage retains its original SDK observation across cold loading", async () => {
+test("household coverage passes input and active execution across cold loading", async () => {
   const at = Date.now();
-  const clock = vi.spyOn(Date, "now").mockReturnValue(at);
   const env = new MockActivityEnvironment({
     scheduledTimestampMs: at,
     currentAttemptScheduledTimestampMs: at,
@@ -21,36 +20,23 @@ test("household coverage retains its original SDK observation across cold loadin
     scheduleToCloseTimeoutMs: 180_000,
   });
   const effect = vi.fn(
-    (_input: typeof input, execution: PlexBindingExecution) => {
-      expect(execution.observed.wall).toBe(at);
+    async (_input: typeof input, execution: PlexExecution) => {
       expect(_input).toEqual(input);
-      execution.assertActive();
-      return Promise.resolve({ processed: 25, nextCursor: null });
+      expect(execution.signal.aborted).toBe(false);
+      await execution.checkpoint();
+      return { processed: 25, nextCursor: null };
     },
   );
-  const activity = createCatalogCoverageWorkerActivities(() => {
-    clock.mockReturnValue(at + 1);
-    return Promise.resolve({
+  const activity = createCatalogCoverageWorkerActivities(() =>
+    Promise.resolve({
       catalogCoverage: { expandCatalogRequests: effect },
-    });
-  }).expandCatalogRequests;
+    }),
+  ).expandCatalogRequests;
   expect(await env.run(activity, input)).toEqual({
     processed: 25,
     nextCursor: null,
   });
   expect(effect).toHaveBeenCalledTimes(1);
-  effect.mockClear();
-  clock.mockReturnValue(at);
-  const expired = createCatalogCoverageWorkerActivities(() => {
-    clock.mockReturnValue(at + 120_001);
-    return Promise.resolve({
-      catalogCoverage: { expandCatalogRequests: effect },
-    });
-  }).expandCatalogRequests;
-  await expect(env.run(expired, input)).rejects.toMatchObject({
-    type: "PlexBindingActivityFailure",
-  });
-  expect(effect).not.toHaveBeenCalled();
 });
 
 test("cancelling a cold household coverage load cannot project episodes", async () => {

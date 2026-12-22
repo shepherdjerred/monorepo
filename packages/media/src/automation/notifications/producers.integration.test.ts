@@ -99,7 +99,7 @@ test("actual committed import Retry publishes once using adopted authority witho
       [f.media.id]: retryTarget.generation,
     });
     const deliveries = await db.notificationDelivery.findMany({
-      where: { userId: f.user.id },
+      where: { userId: f.user.id, channel: "email" },
       include: { event: true },
     });
     expect(deliveries).toHaveLength(1);
@@ -112,6 +112,11 @@ test("actual committed import Retry publishes once using adopted authority witho
         },
       ],
     });
+    expect(
+      await db.notificationDelivery.count({
+        where: { userId: f.user.id, channel: "in_app", state: "accepted" },
+      }),
+    ).toBe(1);
   } finally {
     await rm(f.directory, { recursive: true, force: true });
   }
@@ -151,7 +156,12 @@ test("completed removal delivery is opt-in while per-item history remains idempo
   ).toBe(1);
   expect(
     await database().notificationDelivery.count({
-      where: { userId: data.user.id },
+      where: { userId: data.user.id, channel: "email" },
+    }),
+  ).toBe(1);
+  expect(
+    await database().notificationDelivery.count({
+      where: { userId: data.user.id, channel: "in_app", state: "accepted" },
     }),
   ).toBe(1);
 });
@@ -195,6 +205,7 @@ test("ordinary automatic retries retain progress but only page owners for distin
   const notices = () =>
     db.notificationDelivery.findMany({
       where: {
+        channel: "email",
         event: { mediaId: data.media.id },
         userId: { in: [data.user.id, owner.id] },
       },
@@ -230,6 +241,7 @@ test("ordinary automatic retries retain progress but only page owners for distin
   const pending = await db.notificationDelivery.findFirstOrThrow({
     where: {
       userId: owner.id,
+      channel: "email",
       event: { dedupeKey: { startsWith: legacyKey } },
     },
   });
@@ -276,7 +288,7 @@ test("provider/storage interventions notify the owner once and retain the operat
       reason: "storage_requires_review",
     });
   const deliveries = await database().notificationDelivery.findMany({
-    where: { userId: owner.id },
+    where: { userId: owner.id, channel: "email" },
     include: { event: true },
   });
   expect(deliveries).toHaveLength(1);
@@ -284,6 +296,11 @@ test("provider/storage interventions notify the owner once and retain the operat
     recoveryEpoch: 0,
     event: { kind: "system_intervention" },
   });
+  expect(
+    await database().notificationDelivery.count({
+      where: { userId: owner.id, channel: "in_app", state: "accepted" },
+    }),
+  ).toBe(1);
   expect(
     await database().applicationEvent.count({
       where: { mediaId: data.media.id, kind: "acquisition_failed" },

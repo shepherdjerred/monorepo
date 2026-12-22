@@ -1,5 +1,5 @@
 import type { Prisma } from "#generated/prisma/client.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import {
   AuthorityRevocationSchema,
   OwnerHealthSchema,
@@ -43,8 +43,7 @@ async function ownerHealthAuthority(
     runtime.recoveryEpoch !== delivery.recoveryEpoch ||
     proof.recoveryEpoch !== runtime.recoveryEpoch ||
     proof.runtimeVersion !== runtime.version ||
-    runtime.mode !== "observe" ||
-    runtime.ownershipConfirmed
+    runtime.mode !== "paused"
   )
     return "owner_health_superseded";
   if (

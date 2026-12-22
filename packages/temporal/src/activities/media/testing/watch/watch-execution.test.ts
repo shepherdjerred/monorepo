@@ -1,5 +1,5 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { ObservePlexHintInputSchema } from "@shepherdjerred/media/plex-events";
 import {
   watchCall,
@@ -38,13 +38,7 @@ test("hint is registered only on the network worker", () => {
     ).map((item) => item.role),
   ).toEqual(["media-network"]);
 });
-test("expired and cancelled hints reject before lazy runtime credentials initialize", async () => {
-  await expect(
-    environment(Date.now() - 120_001).run(
-      (value) => plexEventNetworkActivities.observePlexEventHint(value),
-      input,
-    ),
-  ).rejects.toThrow("Watch observation failed");
+test("cancelled hints reject before lazy runtime credentials initialize", async () => {
   const cancelled = environment();
   cancelled.cancel();
   await expect(
@@ -54,71 +48,14 @@ test("expired and cancelled hints reject before lazy runtime credentials initial
     ),
   ).rejects.toThrow("Watch observation cancelled");
 });
-test("missing overall SDK timeout fails before work", async () => {
-  const absent = environment();
-  Object.defineProperty(absent.context.info, "scheduleToCloseTimeoutMs", {
-    value: undefined,
-  });
-  const work = vi.fn(() => Promise.resolve());
-  await expect(absent.run(() => watchCall(work))).rejects.toThrow(
-    "Watch observation failed",
-  );
-  expect(work).not.toHaveBeenCalled();
-});
-test.each([Number.NaN, Infinity, -Infinity, 0, -1])(
-  "invalid present overall timeout %s fails before work",
-  async (overall) => {
-    const work = vi.fn(() => Promise.resolve());
-    await expect(
-      environment(Date.now(), overall).run(() => watchCall(work)),
-    ).rejects.toThrow("Watch observation failed");
-    expect(work).not.toHaveBeenCalled();
-  },
-);
-test("a missing attempt budget fails before work", async () => {
-  const absent = environment();
-  Object.defineProperty(absent.context.info, "startToCloseTimeoutMs", {
-    value: undefined,
-  });
-  const work = vi.fn(() => Promise.resolve());
-  await expect(absent.run(() => watchCall(work))).rejects.toThrow(
-    "Watch observation failed",
-  );
-  expect(work).not.toHaveBeenCalled();
-});
-test("overall queue budget and monotonic elapsed time cannot be renewed by wall clock changes", async () => {
-  await expect(
-    environment(Date.now() - 60_001, 60_000).run(() =>
-      watchCall(() => Promise.resolve()),
-    ),
-  ).rejects.toThrow("Watch observation failed");
-  const at = Date.now();
-  await environment(at, 90_000).run(() => {
-    expect(watchExecution().deadline.expiresAtMs).toBe(at + 90_000);
-    return Promise.resolve();
-  });
-  await environment().run(() => {
-    const execution = watchExecution();
-    const wall = vi.spyOn(Date, "now").mockReturnValue(Date.now() - 300_000);
-    const monotonic = vi
-      .spyOn(performance, "now")
-      .mockReturnValue(performance.now() + 120_001);
-    try {
-      expect(() => execution.assertActive()).toThrow("deadline exceeded");
-    } finally {
-      wall.mockRestore();
-      monotonic.mockRestore();
-    }
-    return Promise.resolve();
-  });
-  await environment().run(() => watchExecution().checkpoint());
-});
-test("each invocation obtains its own signal and exception details are discarded", async () => {
+test("each invocation obtains its own signal, cancelled checkpoint throws, and exception details are discarded", async () => {
   const first = environment();
-  const signal = await first.run(() =>
-    Promise.resolve(watchExecution().signal),
-  );
-  first.cancel();
+  const signal = await first.run(() => {
+    const execution = watchExecution();
+    first.cancel();
+    expect(() => execution.checkpoint()).toThrow("Watch observation cancelled");
+    return Promise.resolve(execution.signal);
+  });
   await environment().run(() => {
     const next = watchExecution();
     expect(next.signal).not.toBe(signal);

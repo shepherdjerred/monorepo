@@ -23,11 +23,36 @@ import {
 } from "./snapshot.ts";
 import { authorizeRenewal } from "#infrastructure/action-guards.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
-import { eligibleAcquisitionSponsors } from "#infrastructure/movie-editions/authority.ts";
-import {
-  requireMovieChoiceAccess,
-  type MovieChoiceAccess,
-} from "#infrastructure/movie-editions/access.ts";
+
+async function loadPreviewRelease(
+  tx: Prisma.TransactionClient,
+  mediaId: string,
+  releaseId: string,
+) {
+  await tx.$queryRaw`SELECT id FROM "ReleaseCandidate" WHERE id = ${releaseId} FOR SHARE`;
+  const release = await tx.releaseCandidate.findUniqueOrThrow({
+    where: { id: releaseId },
+  });
+  if (
+    !release.mediaIds.includes(mediaId) &&
+    !release.searchedForMediaIds.includes(mediaId)
+  )
+    throw new MediaError(
+      "invalid_release",
+      "Release was not discovered for this title",
+      422,
+    );
+  if (release.sourceEvidence === null)
+    throw new MediaError(
+      "identity_source_missing",
+      "Search again to capture source identity evidence",
+      409,
+    );
+  return {
+    release,
+    source: CandidateSourceEvidenceSchema.parse(release.sourceEvidence),
+  };
+}
 
 export async function buildIdentityPreview(
   tx: Prisma.TransactionClient,
@@ -37,7 +62,6 @@ export async function buildIdentityPreview(
     releaseId: string;
     serverMachineId?: string;
     sections?: { movie: string; series: string } | undefined;
-    movieChoiceAccess?: MovieChoiceAccess | undefined;
   },
 ) {
   const ids = [...input.mediaIds].sort();
@@ -55,26 +79,11 @@ export async function buildIdentityPreview(
         ? {}
         : { serverMachineId: input.serverMachineId }),
     });
-  await tx.$queryRaw`SELECT id FROM "ReleaseCandidate" WHERE id = ${input.releaseId} FOR SHARE`;
-  const release = await tx.releaseCandidate.findUniqueOrThrow({
-    where: { id: input.releaseId },
-  });
-  if (
-    !release.mediaIds.includes(input.mediaId) &&
-    !release.searchedForMediaIds.includes(input.mediaId)
-  )
-    throw new MediaError(
-      "invalid_release",
-      "Release was not discovered for this title",
-      422,
-    );
-  if (release.sourceEvidence === null)
-    throw new MediaError(
-      "identity_source_missing",
-      "Search again to capture source identity evidence",
-      409,
-    );
-  const source = CandidateSourceEvidenceSchema.parse(release.sourceEvidence);
+  const { release, source } = await loadPreviewRelease(
+    tx,
+    input.mediaId,
+    input.releaseId,
+  );
   const canonical = await buildCanonicalIdentity(tx, ids);
   const rootId =
     canonical.kind === "movie"
@@ -92,7 +101,10 @@ export async function buildIdentityPreview(
   const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
     where: { id: "singleton" },
   });
-  const { chosen, sponsor } = await previewSponsor(tx, { ...input, canonical });
+  const sponsor = await tx.mediaRequest.findFirst({
+    where: { mediaId: input.mediaId, ...effectiveRequestWhere },
+    orderBy: { createdAt: "asc" },
+  });
   const rows = await tx.mediaItem.findMany({
     where: { id: { in: ids } },
     include: {
@@ -114,12 +126,12 @@ export async function buildIdentityPreview(
     },
     canonical,
     coverage: ids,
-    ...previewSponsorIdentity({
-      sponsor,
-      chosen,
+    sponsorRequestId: sponsor?.id ?? actor.id,
+    sponsorAuthority: {
+      userId: sponsor?.userId ?? actor.id,
       actorId: actor.id,
-      serverMachineId: input.serverMachineId,
-    }),
+      serverMachineId: z.string().min(1).parse(input.serverMachineId),
+    },
     birthEpoch: runtime.recoveryEpoch,
   };
   const blockers = previewQuality(rows, input.mediaId, release, proposed);
@@ -128,8 +140,6 @@ export async function buildIdentityPreview(
     mediaIds: ids,
   });
   if (sponsor === null) blockers.add("request_required");
-  if (chosen === undefined && canonical.kind === "movie")
-    blockers.add("movie_edition_choice_required");
   const unsigned = {
     schemaVersion: 1 as const,
     releaseId: release.id,
@@ -176,57 +186,6 @@ export async function buildIdentityPreview(
   });
 }
 
-function previewSponsorIdentity(input: {
-  sponsor: { id: string; userId: string } | null;
-  chosen: { actor: { id: string } } | undefined;
-  actorId: string;
-  serverMachineId: string | undefined;
-}) {
-  return {
-    sponsorRequestId: input.sponsor?.id ?? input.actorId,
-    sponsorAuthority: {
-      userId: input.sponsor?.userId ?? input.actorId,
-      actorId:
-        input.chosen === undefined ? input.actorId : input.chosen.actor.id,
-      serverMachineId: z.string().min(1).parse(input.serverMachineId),
-    },
-  };
-}
-
-async function previewSponsor(
-  tx: Prisma.TransactionClient,
-  input: {
-    canonical: AcquisitionIdentitySnapshot["canonical"];
-    mediaId: string;
-    movieChoiceAccess?: MovieChoiceAccess | undefined;
-    serverMachineId?: string;
-    sections?: { movie: string; series: string } | undefined;
-  },
-) {
-  if (input.canonical.kind !== "movie")
-    return {
-      chosen: undefined,
-      sponsor: await tx.mediaRequest.findFirst({
-        where: { mediaId: input.mediaId, ...effectiveRequestWhere },
-        orderBy: { createdAt: "asc" },
-      }),
-    };
-  const sponsors = await eligibleAcquisitionSponsors(tx, {
-    scope: {
-      rootMediaId: input.canonical.mediaId,
-      mediaId: input.canonical.mediaId,
-      edition: "default",
-    },
-    access: requireMovieChoiceAccess(
-      input.movieChoiceAccess ?? {
-        serverMachineId: input.serverMachineId,
-        movieSectionId: input.sections?.movie,
-      },
-    ),
-  });
-  const chosen = sponsors[0];
-  return { chosen, sponsor: chosen?.request ?? null };
-}
 function permitsConfirmation(
   identityReasons: readonly string[],
   qualityBlockers: ReadonlySet<string>,

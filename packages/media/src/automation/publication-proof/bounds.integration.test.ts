@@ -6,8 +6,8 @@ import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { FilePlanSchema } from "#automation/files/types.ts";
 import { PublicationIntentSchema } from "#shared/publication-proof/intent.ts";
 import { PublicationOutcomeSchema } from "#shared/publication-proof/outcome.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
 import { seasonPublicationFixture } from "./season-fixture.ts";
 
 let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;

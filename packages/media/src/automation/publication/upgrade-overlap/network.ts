@@ -7,25 +7,21 @@ import {
   type MediaUpgradeVerificationV1,
 } from "#shared/acquisition/upgrade-overlap.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
-import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
 import {
   PlexAccessSchema,
-  plexScopeKey,
   type PlexAccess,
-} from "#shared/plex-binding/contract.ts";
+  type PlexExecution,
+} from "#shared/plex-events/contract.ts";
+import { plexScopeKey } from "#automation/publication/association/types.ts";
 import type { PlexItem } from "#integrations/plex.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { assertMediaUpgradeExposureActiveV1 } from "./cancellation.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
-import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import {
   lockRuntimeAuthority,
   runtimeAuthority,
-} from "#infrastructure/handoff/authority.ts";
-import { NativeArchiveScopeProtection } from "#infrastructure/native-archive/errors.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
+} from "#infrastructure/runtime/authority.ts";
 import {
   assertAssociationActive,
   plexRead,
@@ -71,7 +67,10 @@ type CanonicalState = Awaited<
   ReturnType<typeof readMediaUpgradeCanonicalStateV1>
 >;
 type Plan = Awaited<ReturnType<typeof readMediaUpgradePlanV1>>;
-type UpgradeObserver = AssociationContext & { execution: PlexBindingExecution };
+type UpgradeObserver = AssociationContext & {
+  execution: PlexExecution;
+  startedAtMs: number;
+};
 type HydratedInventory = Awaited<ReturnType<typeof hydrateInventory>>;
 
 class UpgradeObservationPending extends Error {}
@@ -80,40 +79,28 @@ class UpgradeObservationPending extends Error {}
 export async function verifyMediaUpgradeInPlexV1(
   context: MediaAutomationContext,
   raw: MediaUpgradeVerificationInputV1,
-  execution: PlexBindingExecution,
+  execution: PlexExecution,
 ): Promise<MediaUpgradeVerificationV1> {
   const { phase, ...input } = MediaUpgradeVerificationInputV1Schema.parse(raw);
-  const budget =
-    context.movieManagement?.budget ??
-    context.libraryManagement?.budget ??
-    new PublicationAuthorityReadBudget();
+  const startedAtMs = Date.now();
   try {
-    const observer = {
+    const observer: UpgradeObserver = {
       plex: context.plex,
       execution,
-      freshness: plexBindingFreshness({
-        observed: execution.observed,
-        expiresAtMs: execution.expiresAtMs,
-        guards: [execution],
-      }),
+      startedAtMs,
     };
     assertAssociationActive(observer);
-    const plan = await readMediaUpgradePlanV1(context.db, input, budget);
+    const plan = await readMediaUpgradePlanV1(context.db, input);
     if (
       phase !== "canonical" &&
-      (await readConsumedMediaUpgradeProofV1(context.db, plan.scope, budget))
+      (await readConsumedMediaUpgradeProofV1(context.db, plan.scope))
     )
       return { status: "verified" };
     const access = PlexAccessSchema.parse(
       await context.plexAccess(plan.sectionType),
     );
-    await assertNetworkAuthority(
-      context,
-      observer,
-      plan.scope.recoveryEpoch,
-      budget,
-    );
-    const invocation = { input, plan, access, budget };
+    await assertNetworkAuthority(context, observer, plan.scope.recoveryEpoch);
+    const invocation = { input, plan, access };
     await (phase === "canonical"
       ? verifyCanonical(context, observer, invocation)
       : verifyOverlap(context, observer, invocation));
@@ -121,7 +108,6 @@ export async function verifyMediaUpgradeInPlexV1(
     return { status: "verified" };
   } catch (error) {
     execution.signal.throwIfAborted();
-    execution.assertActive();
     return verificationFailure(error);
   }
 }
@@ -139,11 +125,6 @@ function verificationFailure(error: unknown): MediaUpgradeVerificationV1 {
       status: error.reason === "verification_expired" ? "waiting" : "protected",
       reason: error.reason,
     };
-  if (error instanceof NativeArchiveScopeProtection)
-    return {
-      status: "protected",
-      reason: "publication_authority_budget_exceeded",
-    };
   throw error;
 }
 
@@ -151,11 +132,10 @@ async function assertNetworkAuthority(
   context: MediaAutomationContext,
   observer: AssociationContext,
   epoch: number,
-  budget: PublicationAuthorityReadBudget,
 ) {
   if (!(await context.gates.acquisition()))
     throw new UpgradeOverlapObsolete("acquisition_disabled");
-  const runtime = await runtimeAuthority(context.db, budget);
+  const runtime = await runtimeAuthority(context.db);
   if (!runtime.active || runtime.epoch !== epoch)
     throw new UpgradeOverlapObsolete("ownership_changed");
   assertAssociationActive(observer);
@@ -165,7 +145,6 @@ type UpgradeInvocation = {
   input: MediaUpgradeAttemptV1;
   plan: Plan;
   access: PlexAccess;
-  budget: PublicationAuthorityReadBudget;
 };
 
 function proofIsCurrent(
@@ -185,25 +164,19 @@ async function verifyOverlap(
   observer: UpgradeObserver,
   invocation: UpgradeInvocation,
 ) {
-  const { plan, access, budget } = invocation;
+  const { plan, access } = invocation;
   await assertMediaUpgradeExposureActiveV1(
     context.db,
     plan.scope,
     invocation.input.operationId,
-    budget,
   );
   const before = await readMediaUpgradeObservationStateV1(
     context.db,
     plan,
     access,
-    budget,
   );
   const stateHash = identityHash(before);
-  const previous = await readMediaUpgradeProofV1(
-    context.db,
-    plan.scope,
-    budget,
-  );
+  const previous = await readMediaUpgradeProofV1(context.db, plan.scope);
   if (proofIsCurrent(stateHash, access, previous?.proof)) return;
   const paths = before.prepared.flatMap(({ planned }) =>
     planned.predecessorPath === null
@@ -225,15 +198,12 @@ async function verifyOverlap(
         tx,
         current.scope,
         invocation.input.operationId,
-        budget,
       );
-      if (await readConsumedMediaUpgradeProofV1(tx, current.scope, budget))
-        return;
+      if (await readConsumedMediaUpgradeProofV1(tx, current.scope)) return;
       const latest = await readMediaUpgradeObservationStateV1(
         tx,
         current,
         access,
-        budget,
       );
       if (identityHash(latest) !== stateHash)
         throw new UpgradeOverlapObsolete("binding_changed");
@@ -255,19 +225,14 @@ async function verifyCanonical(
   observer: UpgradeObserver,
   invocation: UpgradeInvocation,
 ) {
-  const { plan, access, budget } = invocation;
-  const before = await readMediaUpgradeCanonicalStateV1(
-    context.db,
-    plan,
-    budget,
-  );
+  const { plan, access } = invocation;
+  const before = await readMediaUpgradeCanonicalStateV1(context.db, plan);
   if (identityHash(before.access) !== identityHash(access))
     throw new PlexBindingProtection("wrong_section");
   const stateHash = identityHash(before);
   const consumed = await readConsumedMediaUpgradeCanonicalProofV1(
     context.db,
     plan.scope,
-    budget,
   );
   if (consumed !== null) {
     if (consumed.proof.stateHash !== stateHash)
@@ -277,7 +242,6 @@ async function verifyCanonical(
   const previous = await readMediaUpgradeCanonicalProofV1(
     context.db,
     plan.scope,
-    budget,
   );
   if (proofIsCurrent(stateHash, access, previous?.proof)) return;
   const paths = before.prepared.flatMap(({ canonical, alias }) => [
@@ -296,24 +260,19 @@ async function verifyCanonical(
     invocation,
     async (tx, current) => {
       if (
-        identityHash(
-          await readMediaUpgradeCanonicalStateV1(tx, current, budget),
-        ) !== stateHash
+        identityHash(await readMediaUpgradeCanonicalStateV1(tx, current)) !==
+        stateHash
       )
         throw new UpgradeOverlapObsolete("binding_changed");
-      await recordMediaUpgradeCanonicalProofV1(
-        tx,
-        {
-          ...current.scope,
-          ...timing(observer),
-          schemaVersion: 1,
-          stateHash,
-          access,
-          overlap: before.overlap,
-          ...observation,
-        },
-        budget,
-      );
+      await recordMediaUpgradeCanonicalProofV1(tx, {
+        ...current.scope,
+        ...timing(observer),
+        schemaVersion: 1,
+        stateHash,
+        access,
+        overlap: before.overlap,
+        ...observation,
+      });
     },
   );
 }
@@ -457,7 +416,7 @@ async function hydrateInventory(
 async function withLockedUpgradePlan(
   context: MediaAutomationContext,
   observer: UpgradeObserver,
-  { input, plan, access, budget }: UpgradeInvocation,
+  { input, plan, access }: UpgradeInvocation,
   body: (tx: Prisma.TransactionClient, current: Plan) => Promise<void>,
 ) {
   const { scope, sectionType } = plan;
@@ -467,19 +426,17 @@ async function withLockedUpgradePlan(
     throw new PlexBindingProtection("wrong_section");
   await serializable(context.db, async (tx) => {
     assertAssociationActive(observer);
-    const prior = await readMediaUpgradePlanV1(tx, input, budget);
-    await (input.kind === "movie"
-      ? lockMovieCommand(tx, input.scope)
-      : lockAcquisitionMedia(
-          tx,
-          prior.scopes.map(({ mediaId }) => mediaId),
-        ));
+    const prior = await readMediaUpgradePlanV1(tx, input);
+    await lockAcquisitionMedia(
+      tx,
+      prior.scopes.map(({ mediaId }) => mediaId),
+    );
     if (
       !(await context.gates.acquisition()) ||
-      !(await lockRuntimeAuthority(tx, scope.recoveryEpoch, budget))
+      !(await lockRuntimeAuthority(tx, scope.recoveryEpoch))
     )
       throw new UpgradeOverlapObsolete("ownership_changed");
-    const current = await readMediaUpgradePlanV1(tx, input, budget);
+    const current = await readMediaUpgradePlanV1(tx, input);
     if (identityHash(current.scope) !== identityHash(scope))
       throw new UpgradeOverlapObsolete("scope_changed");
     await body(tx, current);
@@ -489,12 +446,10 @@ async function withLockedUpgradePlan(
 
 function timing(observer: UpgradeObserver) {
   assertAssociationActive(observer);
-  const verifiedAtMs = Date.now();
-  if (verifiedAtMs >= observer.freshness.expiresAtMs)
-    throw new PlexBindingProtection("verification_expired");
+  const verifiedAtMs = Math.max(observer.startedAtMs, Date.now());
   return {
-    observedAtMs: observer.execution.observed.wall,
+    observedAtMs: observer.startedAtMs,
     verifiedAtMs,
-    expiresAtMs: observer.freshness.expiresAtMs,
+    expiresAtMs: verifiedAtMs + 60_000,
   };
 }

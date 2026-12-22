@@ -1,17 +1,6 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { queueOperation } from "#automation/store.ts";
-import { captureRetentionPlexProjection } from "#infrastructure/plex-binding/retention.ts";
-import type {
-  PlexBindingSnapshot,
-  PlexPhysicalGroup,
-} from "#shared/plex-binding/contract.ts";
-import type {
-  MovieEditionScope,
-  MovieEditionKey,
-} from "#shared/movie-editions/registry.ts";
 import { defaultIntent } from "#shared/editions/scope.ts";
-import { MovieRetentionWarningV4Schema } from "#shared/movie-editions/retention-v4.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 type WarningDecision = Prisma.RetentionDecisionGetPayload<{
   include: { media: { include: { intents: true; holds: true } } };
@@ -22,22 +11,13 @@ export function retentionWarningCurrent(
   decision: WarningDecision,
   expected: {
     mediaId: string | null;
-    edition: MovieEditionKey;
     generation: number;
     epoch: number;
   },
 ): boolean {
-  if (
-    decision.mediaId !== expected.mediaId ||
-    decision.edition !== expected.edition
-  )
+  if (decision.mediaId !== expected.mediaId || decision.edition !== "default")
     return false;
-  const intent =
-    expected.edition === "default"
-      ? defaultIntent(decision.media.intents)
-      : decision.media.intents.find(
-          (target) => target.edition === expected.edition,
-        );
+  const intent = defaultIntent(decision.media.intents);
   return (
     decision.generation === expected.generation &&
     intent?.generation === expected.generation &&
@@ -66,57 +46,25 @@ export async function createWarning(
   authority: {
     generation: number;
     epoch: number;
-    scope?: MovieEditionScope;
-    budget?: PublicationAuthorityReadBudget;
-    binding: {
-      groups: readonly PlexPhysicalGroup[];
-      bindings: readonly PlexBindingSnapshot[];
-    };
   },
 ) {
-  const { generation, epoch, binding, scope } = authority;
-  if (
-    scope !== undefined &&
-    (scope.mediaId !== item.id ||
-      scope.rootMediaId !== item.id ||
-      binding.bindings.length !== 1 ||
-      binding.bindings[0]?.scope.edition !== scope.edition ||
-      item.requests.some((request) => request.edition !== scope.edition))
-  )
-    throw new Error(
-      "Scoped retention warning differs from its selected movie cohort",
-    );
+  const { generation, epoch } = authority;
   const decisionId = crypto.randomUUID();
   await tx.retentionDecision.create({
     data: {
       id: decisionId,
       mediaId: item.id,
       generation,
-      edition: scope?.edition ?? "default",
+      edition: "default",
       state: "eligible",
       evidence: { recoveryEpoch: epoch },
     },
   });
-  await captureRetentionPlexProjection(
-    tx,
-    { decisionId, ...binding },
-    authority.budget,
-  );
   const event = await tx.applicationEvent.create({
     data: {
       mediaId: item.id,
       kind: "retention_warning",
-      payload:
-        scope === undefined
-          ? { decisionId, generation }
-          : MovieRetentionWarningV4Schema.parse({
-              schemaVersion: 4,
-              kind: "movie_retention_warning",
-              scope,
-              decisionId,
-              generation,
-              recoveryEpoch: epoch,
-            }),
+      payload: { decisionId, generation },
     },
   });
   const decision = await tx.retentionDecision.update({
@@ -171,6 +119,7 @@ async function queueWarningDeliveries(
           channel,
           state: "pending",
           recoveryEpoch: input.epoch,
+          ...(channel === "in_app" ? { href: "/library/leaving" } : {}),
         },
       });
       if (channel !== "in_app")

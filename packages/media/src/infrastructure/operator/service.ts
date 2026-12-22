@@ -1,14 +1,12 @@
 import { MediaError, requireOwner } from "#application/errors.ts";
 import type { MediaActor, PlexAuthentication } from "#application/auth.ts";
-import type { MovieLifecycleApplicationV4 } from "#application/movie-lifecycle-ports-v4.ts";
 import { refreshPlexAccountAccess } from "#application/plex-account-access.ts";
 import { type CredentialCipher, tokenHash } from "#application/security.ts";
 import type { CreateRequest } from "#shared/contract.ts";
-import type { MovieRequestV4 } from "#shared/movie-editions/lifecycle/lifecycle-v4.ts";
 import type { SetRuntimeSchema } from "#shared/runtime/contract.ts";
 import type { z } from "zod";
 import type { Database } from "#infrastructure/database.ts";
-import type { PrismaRuntimeAdministration } from "#infrastructure/handoff/runtime-admin.ts";
+import type { PrismaRuntimeAdministration } from "#infrastructure/runtime/runtime-admin.ts";
 import { PrismaAuthStore } from "#infrastructure/auth-store.ts";
 import type { MediaRequestCommands } from "#infrastructure/request-commands.ts";
 
@@ -19,11 +17,7 @@ export function createMediaOperator(
     cipher: CredentialCipher;
     plex: Pick<PlexAuthentication, "resolveServerAccess" | "refresh">;
     admin: Pick<PrismaRuntimeAdministration, "runtime" | "setRuntime">;
-    media: Pick<MediaRequestCommands, "createOperatorRequest"> &
-      Pick<
-        MovieLifecycleApplicationV4,
-        "getMovieEditionContextV4" | "requestMovieEditionV4"
-      >;
+    media: Pick<MediaRequestCommands, "createOperatorRequest">;
   },
 ) {
   const store = new PrismaAuthStore(db);
@@ -64,9 +58,6 @@ export function createMediaOperator(
         store,
         plex: ports.plex,
         cipher: ports.cipher,
-        assertActive: () => {
-          // HTTP requests have no Temporal activity deadline.
-        },
       },
     );
     if (refreshed === null)
@@ -119,11 +110,6 @@ export function createMediaOperator(
         );
       return target;
     },
-    movieEditionContext: async (mediaId: string) => {
-      const actor = await owner();
-      await refreshOwnerAccess(actor);
-      return ports.media.getMovieEditionContextV4(actor, mediaId, actor.id);
-    },
     createRequest: async (
       subject: string,
       key: string,
@@ -137,22 +123,6 @@ export function createMediaOperator(
         {
           subject,
           refreshAccess: () => refreshOwnerAccess(actor),
-        },
-      );
-    },
-    createMovieRequest: async (
-      subject: string,
-      key: string,
-      input: Omit<MovieRequestV4, "subjectUserId">,
-    ) => {
-      const actor = await owner();
-      return ports.media.requestMovieEditionV4(
-        actor,
-        operatorKey(subject, key),
-        { ...input, subjectUserId: actor.id },
-        {
-          beforeNewCommand: () => refreshOwnerAccess(actor),
-          operatorSubject: subject,
         },
       );
     },

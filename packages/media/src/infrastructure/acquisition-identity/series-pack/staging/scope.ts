@@ -14,7 +14,7 @@ import {
   type SeriesPackStagingScopeV1,
   type SeriesPackStagingPreparedV1,
 } from "#shared/acquisition/series-pack-staging-v1.ts";
-import { canonicalJson } from "#migration/profile-import.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 
 export const SeriesPackStagingObservationV1Schema = z.object({
   torrent: z.object({ progress: z.literal(1), save_path: z.string() }),

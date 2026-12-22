@@ -6,20 +6,19 @@ import { CalendarPage } from "#client/calendar/page.tsx";
 import { Loading, Notice, PageTitle } from "#client/components.tsx";
 import { DiscoverFeedPage, DiscoverPage } from "#client/discover/page.tsx";
 import { HistoryPage } from "#client/history/page.tsx";
+import { WatchedPage } from "#client/watched/page.tsx";
 import { HomePage } from "#client/home/page.tsx";
+import { MemberIssuesPage } from "#client/issues/member-page.tsx";
 import { LibraryAll } from "#client/library/all.tsx";
 import { LibraryLeaving } from "#client/library/leaving.tsx";
 import { LibraryMine } from "#client/library/mine.tsx";
 import { LibraryPage } from "#client/library/page.tsx";
 import { LibraryRemoved } from "#client/library/removed.tsx";
-
-import { MovieHistoryPageV3 } from "#client/movie-history/page.tsx";
 import { NotificationCallback } from "#client/notifications/callback.tsx";
 import { NotificationsPage } from "#client/notifications/page.tsx";
 import { NotificationSettingsPage } from "#client/notifications/settings.tsx";
-import { RecoveryPage, RecoveryReview } from "#client/recovery/page.tsx";
 import { CatalogTitlePage, MediaTitlePage } from "#client/title/page.tsx";
-import { HOME_PATH, MovedForOwner, MovedTo, OwnerOnly } from "./redirects.tsx";
+import { HOME_PATH, MovedTo, OwnerOnly } from "./redirects.tsx";
 import { useUser } from "./user.ts";
 
 /** A page that takes the signed-in user, as a route element. */
@@ -35,13 +34,11 @@ const LibraryMineSegment = withUser(LibraryMine);
 const LibraryLeavingSegment = withUser(LibraryLeaving);
 const LibraryRemovedSegment = withUser(LibraryRemoved);
 const History = withUser(HistoryPage);
+const Issues = withUser(MemberIssuesPage);
 const Catalog = withUser(CatalogTitlePage);
 const Media = withUser(MediaTitlePage);
 const Notifications = withUser(NotificationsPage);
 const NotificationSettings = withUser(NotificationSettingsPage);
-const Recovery = withUser(RecoveryPage);
-const RecoveryReviewRoute = withUser(RecoveryReview);
-const MovieHistory = withUser(MovieHistoryPageV3);
 
 function EmailCallback() {
   return <NotificationCallback user={useUser()} channel="email" />;
@@ -81,12 +78,35 @@ function RouteError() {
  * this code is in the bundle a household member downloads.
  */
 const manageRoutes: RouteObject[] = [
-  { index: true, element: <Navigate to="/manage/household" replace /> },
+  { index: true, element: <Navigate to="/manage/members" replace /> },
   {
-    path: "household",
+    path: "members",
     lazy: async () => {
       const { HouseholdPage } = await import("#client/manage/household.tsx");
       return { Component: HouseholdPage };
+    },
+  },
+  { path: "household", element: <Navigate to="/manage/members" replace /> },
+  {
+    path: "system",
+    lazy: async () => {
+      const { SystemPage } = await import("#client/manage/system/page.tsx");
+      return { Component: SystemPage };
+    },
+  },
+  {
+    path: "downloads",
+    lazy: async () => {
+      const { DownloadsPage } = await import("#client/manage/downloads.tsx");
+      return { Component: DownloadsPage };
+    },
+  },
+  {
+    path: "issues",
+    lazy: async () => {
+      const { ManageIssuesPage } =
+        await import("#client/issues/manage-page.tsx");
+      return { Component: ManageIssuesPage };
     },
   },
   {
@@ -101,14 +121,6 @@ const manageRoutes: RouteObject[] = [
     lazy: async () => {
       const { SubtitlesPage } = await import("#client/manage/subtitles.tsx");
       return { Component: SubtitlesPage };
-    },
-  },
-  {
-    path: "subtitles/replacements/:id?",
-    lazy: async () => {
-      const { SubtitleReplacementPage } =
-        await import("#client/subtitle-replacement/page.tsx");
-      return { Component: withUser(SubtitleReplacementPage) };
     },
   },
   {
@@ -140,30 +152,7 @@ const manageRoutes: RouteObject[] = [
       return { Component: ActivityPage };
     },
   },
-  {
-    path: "recovery",
-    lazy: async () => {
-      const { ManageRecoveryPage } =
-        await import("#client/manage/recovery.tsx");
-      return { Component: ManageRecoveryPage };
-    },
-  },
-  {
-    path: "recovery/native/:id?",
-    lazy: async () => {
-      const { NativeRecoveryPage } =
-        await import("#client/native-recovery/page.tsx");
-      return { Component: withUser(NativeRecoveryPage) };
-    },
-  },
-  {
-    path: "migration",
-    lazy: async () => {
-      const { MigrationPage } = await import("#client/migration/page.tsx");
-      return { Component: withUser(MigrationPage) };
-    },
-  },
-  { path: "*", element: <Navigate to="/manage/household" replace /> },
+  { path: "*", element: <Navigate to="/manage/members" replace /> },
 ];
 
 /**
@@ -191,19 +180,7 @@ const movedRoutes: RouteObject[] = [
   { path: "removed", element: <MovedTo path="/library/removed" /> },
   {
     path: "admin",
-    element: <MovedTo path="/manage/household" ownerOnly />,
-  },
-  {
-    path: "admin/migration",
-    element: <MovedTo path="/manage/migration" ownerOnly />,
-  },
-  {
-    path: "admin/subtitle-replacements/:id?",
-    element: <MovedTo path="/manage/subtitles/replacements/:id?" ownerOnly />,
-  },
-  {
-    path: "recovery/native/:id?",
-    element: <MovedTo path="/manage/recovery/native/:id?" ownerOnly />,
+    element: <MovedTo path="/manage/members" ownerOnly />,
   },
   {
     path: "activity",
@@ -231,6 +208,8 @@ export const routes: RouteObject[] = [
           },
           { path: "calendar", element: <CalendarPage /> },
           { path: "history", element: <History /> },
+          { path: "watched", element: <WatchedPage /> },
+          { path: "issues", element: <Issues /> },
           { path: "catalog/:kind/:id", element: <Catalog /> },
           { path: "media/:id", element: <Media /> },
           { path: "notifications", element: <Notifications /> },
@@ -242,18 +221,6 @@ export const routes: RouteObject[] = [
           // the second to Discord as its return address.
           { path: "notifications/email", element: <EmailCallback /> },
           { path: "notifications/discord", element: <DiscordCallback /> },
-          // A member answers reviews here; the owner works from Manage.
-          {
-            path: "recovery",
-            element: (
-              <MovedForOwner path="/manage/recovery">
-                <Recovery />
-              </MovedForOwner>
-            ),
-          },
-          // The reviews are answered where they are by owner and member alike.
-          { path: "recovery/movies/:id", element: <MovieHistory /> },
-          { path: "recovery/:id", element: <RecoveryReviewRoute /> },
           {
             path: "manage",
             element: <OwnerOnly />,

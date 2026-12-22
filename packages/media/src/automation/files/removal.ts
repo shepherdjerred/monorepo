@@ -1,5 +1,3 @@
-import { fileMovieAccess } from "#automation/editions/access.ts";
-import type { MovieChoiceFreshness } from "#infrastructure/movie-editions/freshness.ts";
 import {
   FileGuardError,
   type FileContext,
@@ -9,16 +7,10 @@ import {
 } from "./types.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
 import { assertRetention, lockMedia } from "./guards.ts";
-import {
-  PendingLegacyClaimsError,
-  reopenLegacyClaimProtection,
-} from "#infrastructure/recovery/legacy-claims/protection.ts";
 import { removalPlan, assertOwnedAsset } from "./removal-plan.ts";
 import { advanceSubtitleBindings } from "./subtitle-lifecycle/ownership.ts";
 import { fileOperations } from "./file-operations.ts";
 import { z } from "zod";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { assertHistoricalMovieRetention } from "#infrastructure/recovery/legacy-claims/historical-movie.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
 import { prepareRemovalProof } from "./content-proof.ts";
 import { queueLifecycleNotifications } from "#automation/notifications/events.ts";
@@ -28,35 +20,19 @@ import {
   requireFreshRetentionStart,
 } from "./retention-freshness.ts";
 import {
+  assertPublicationActive,
   publicationInvocation,
   requirePublicationExecution,
 } from "#automation/publication-proof/invocation.ts";
+import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { lockRemovalAuthority } from "./plex-binding/locks.ts";
-import {
-  captureRemovalQuarantineScopes,
-  removalPlexAccess,
-  readRetentionPlexAuthority,
-} from "./plex-binding/retention.ts";
-import {
-  retentionPlexFreshness,
-  removalEffectFreshness,
-} from "./plex-binding/freshness.ts";
-import {
-  capturePlexQuarantineCommit,
-  recordCommittedPlexQuarantine,
-} from "#infrastructure/plex-binding/quarantine-commit.ts";
+import { clearPlexBindingsForAsset } from "#infrastructure/plex-binding/store.ts";
 
-type RemovalOptions =
-  | boolean
-  | { purge: boolean; budget: PublicationAuthorityReadBudget };
-function removalOptions(context: FileContext, options: RemovalOptions) {
+type RemovalOptions = boolean | { purge: boolean };
+function removalOptions(options: RemovalOptions) {
   return typeof options === "boolean"
     ? {
         purge: options,
-        budget:
-          context.movieManagement?.budget ??
-          context.libraryManagement?.budget ??
-          new PublicationAuthorityReadBudget(),
       }
     : options;
 }
@@ -67,10 +43,9 @@ export async function removeFiles(
   operationId: string,
   options: RemovalOptions,
 ): Promise<void> {
-  const observed = { wall: Date.now(), monotonic: performance.now() };
-  const { purge, budget } = removalOptions(initialContext, options);
+  const { purge } = removalOptions(options);
   const execution = initialContext.publicationExecution?.();
-  execution?.assertActive();
+  execution?.signal.throwIfAborted();
   const enabled = purge
     ? initialContext.enabled.purge
     : initialContext.enabled.quarantine;
@@ -89,11 +64,6 @@ export async function removeFiles(
     if (!completed) {
       await lockEffectiveRequests(tx, [decision.mediaId]);
       await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id='singleton' FOR SHARE`;
-      await assertHistoricalMovieRetention(
-        tx,
-        { mediaIds: [decision.mediaId], decisionId },
-        budget,
-      );
     }
     const epoch = RetentionEpochSchema.parse(decision.evidence).recoveryEpoch;
     if (!completed) {
@@ -121,52 +91,24 @@ export async function removeFiles(
     initialContext,
     requirePublicationExecution(execution),
   );
-  const originalFreshness = snapshot.ownerOverride
-    ? null
-    : retentionPlexFreshness({
-        context: invocation,
-        observed,
-        evidence: snapshot.evidence,
-      });
-  const access = snapshot.ownerOverride
-    ? []
-    : await removalPlexAccess(invocation, plan);
-  originalFreshness?.assertActive();
-  const quarantinedScopes =
-    purge && originalFreshness !== null
-      ? await captureRemovalQuarantineScopes(initialContext.db, {
-          plan,
-          access,
-          freshness: originalFreshness,
-        })
-      : [];
-  const mediaIds = [...new Set(plan.flatMap((entry) => entry.mediaIds))];
-  const movieAccess = snapshot.ownerOverride
+  const assertOriginal = snapshot.ownerOverride
     ? undefined
-    : await fileMovieAccess(initialContext, mediaIds);
-  if (
-    await reopenLegacyClaimProtection(
-      initialContext.db,
-      mediaIds,
-      (tx, selected) =>
-        assertHistoricalMovieRetention(
-          tx,
-          { mediaIds: selected, decisionId },
-          budget,
-        ),
-    )
-  )
-    throw new PendingLegacyClaimsError(mediaIds);
+    : () => {
+        assertPublicationActive(invocation);
+        requireFreshRetentionStart(invocation, snapshot.evidence);
+      };
+  assertOriginal?.();
+  const mediaIds = [...new Set(plan.flatMap((entry) => entry.mediaIds))];
   const context = await prepareRemovalProof(invocation, plan);
-  originalFreshness?.assertActive();
+  assertOriginal?.();
   await awaitRetentionFreshness(context, {
     decisionId,
     plan,
     epoch: snapshot.epoch,
     purge,
-    assertOriginal: originalFreshness?.assertActive,
+    assertOriginal,
   });
-  originalFreshness?.assertActive();
+  assertOriginal?.();
   const completeState = purge ? "purged" : "quarantined";
   const previousSubtitleState = purge ? "quarantined" : "installed";
   await context.db.$transaction(
@@ -174,40 +116,26 @@ export async function removeFiles(
       await lockRemovalAuthority(tx, {
         plan,
         epoch: snapshot.epoch,
-        access,
-        evidence: snapshot.evidence,
-        quarantinedScopes,
       });
       const decision = await tx.retentionDecision.findUniqueOrThrow({
         where: { id: decisionId },
       });
       if (decision.state === completeState) return;
-      const effectFreshness = await removalEffectFreshness(tx, {
-        context: { ...context, execution: invocation.execution },
-        plan,
-        epoch: snapshot.epoch,
-        observed,
-        original: originalFreshness,
-      });
-      const plex = snapshot.ownerOverride
-        ? undefined
-        : await readRetentionPlexAuthority(tx, {
-            plan,
-            purge,
-            access,
-            freshness: effectFreshness,
-          });
-      const receipt =
-        purge || snapshot.ownerOverride
-          ? null
-          : await capturePlexQuarantineCommit(
-              tx,
-              { operationId, decisionId, plan, access },
-              effectFreshness,
-            );
-      const choices: MovieChoiceFreshness[] = [];
+      const authorityGuards: (() => void)[] = [];
+      for (const libraryKind of new Set(plan.map((entry) => entry.libraryKind)))
+        authorityGuards.push(
+          await publicationAuthorityGuard(
+            tx,
+            { ...context, execution: invocation.execution },
+            { libraryKind, recoveryEpoch: snapshot.epoch },
+          ),
+        );
+      const assertEffectActive = () => {
+        assertOriginal?.();
+        for (const guard of authorityGuards) guard();
+      };
       for (const entry of plan) {
-        const choice = await removeAuthorizedEntry(context, entry, {
+        await removeAuthorizedEntry(context, entry, {
           authorization: {
             tx,
             context,
@@ -215,15 +143,11 @@ export async function removeFiles(
             mediaIds: entry.mediaIds,
             generations: entry.generations,
             purge,
-            budget,
-            movieAccess,
-            plex,
           },
           operationId,
           enabled,
-          effectFreshness,
+          assertActive: assertEffectActive,
         });
-        if (choice !== null) choices.push(choice);
       }
       await commitRemovalEntries(tx, {
         plan,
@@ -251,12 +175,11 @@ export async function removeFiles(
               }),
         },
       });
-      if (receipt !== null)
-        await recordCommittedPlexQuarantine(
-          tx,
-          { expected: receipt },
-          effectFreshness,
-        );
+      if (purge) {
+        for (const entry of plan) {
+          await clearPlexBindingsForAsset(tx, entry.assetId);
+        }
+      }
       await tx.mediaItem.updateMany({
         where: { id: { in: mediaIds } },
         data: {
@@ -285,8 +208,7 @@ export async function removeFiles(
           decisionId,
         })),
       });
-      for (const choice of choices) choice.assertActive();
-      effectFreshness.assertActive();
+      assertEffectActive();
     },
     { timeout: 30_000, maxWait: 30_000 },
   );
@@ -332,32 +254,27 @@ async function removeAuthorizedEntry(
     authorization: Parameters<typeof assertRetention>[0];
     operationId: string;
     enabled: () => Promise<boolean>;
-    effectFreshness: MovieChoiceFreshness;
+    assertActive: () => void;
   },
-) {
-  const choice: { current: MovieChoiceFreshness | null } = { current: null };
+): Promise<void> {
   const authorize = async () => {
     await context.checkpoint("retention-authorization");
     if (!(await input.enabled()))
       throw new FileGuardError("retention_disabled");
-    choice.current = await assertRetention(input.authorization);
+    await assertRetention(input.authorization);
     await assertOwnedAsset(
       input.authorization.tx,
       entry,
       input.authorization.purge ? "quarantined" : "published",
     );
-    choice.current?.assertActive();
-    input.effectFreshness.assertActive();
+    input.assertActive();
   };
   await authorize();
   const operations = fileOperations(
     context,
     context.roots[entry.libraryKind],
     authorize,
-    () => {
-      choice.current?.assertActive();
-      input.effectFreshness.assertActive();
-    },
+    input.assertActive,
   );
   await removeEntry(
     operations,
@@ -365,7 +282,6 @@ async function removeAuthorizedEntry(
     input.operationId,
     input.authorization.purge,
   );
-  return choice.current;
 }
 
 export async function removeEntry(

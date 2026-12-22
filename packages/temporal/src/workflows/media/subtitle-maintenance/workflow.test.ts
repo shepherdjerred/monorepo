@@ -114,33 +114,26 @@ async function replay(...handles: WorkflowHandle[]) {
 }
 
 test.each([
-  { delays: [30], reason: null, movie: false },
-  { delays: [34, 30], reason: "matching_subtitles_not_found", movie: true },
-  { delays: [], reason: "rate-limited", movie: false },
-  { delays: [3600], reason: "subtitle_provider_busy", movie: true },
+  { delays: [30], reason: null },
+  { delays: [34, 30], reason: "matching_subtitles_not_found" },
+  { delays: [], reason: "rate-limited" },
+  { delays: [3600], reason: "subtitle_provider_busy" },
   {
     delays: Array.from({ length: 12 }, () => 5),
     reason: "subtitle_provider_busy",
-    movie: false,
   },
 ])(
-  "subtitle lease timers preserve the job and finish on $reason (movie=$movie)",
-  async ({ delays, reason, movie }) => {
-    const mediaId = crypto.randomUUID();
-    const selected: SubtitleMaintenanceJobV1 = movie
-      ? {
-          ...job,
-          movieScope: { mediaId, rootMediaId: mediaId, edition: "default" },
-        }
-      : job;
-    const seen: { operationId: string; movie: boolean }[] = [];
+  "subtitle lease timers preserve the job and finish on $reason",
+  async ({ delays, reason }) => {
+    const selected: SubtitleMaintenanceJobV1 = job;
+    const seen: string[] = [];
     const effects: string[] = [];
     const finished: Finished[] = [];
     const find: MediaNetworkActivities["findMediaSubtitles"] = async (
       input,
     ) => {
       const delay = delays[seen.length];
-      seen.push({ operationId: input.operationId, movie: "scope" in input });
+      seen.push(input.operationId);
       if (delay === undefined && reason === null)
         return { status: "found", subtitleId: "candidate", reason: null };
       return {
@@ -151,10 +144,7 @@ test.each([
       };
     };
     await withWorkers(
-      {
-        ...networkForJobs([selected], find, finished),
-        findMovieSubtitlesV4: find,
-      },
+      networkForJobs([selected], find, finished),
       speechAndInstall(effects),
       async (environment) => {
         const parent = await startPlanner(environment);
@@ -167,10 +157,7 @@ test.each([
             : [],
         );
         expect(seen).toEqual(
-          Array.from({ length: delays.length + 1 }, () => ({
-            operationId: job.operationId,
-            movie,
-          })),
+          Array.from({ length: delays.length + 1 }, () => job.operationId),
         );
         expect(finished).toEqual([
           { operationId: job.operationId, status: "completed", reason },

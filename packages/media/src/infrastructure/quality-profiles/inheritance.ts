@@ -3,9 +3,6 @@ import type {
   Prisma,
   QualityProfile,
 } from "#generated/prisma/client.ts";
-import { defaultScope } from "#shared/editions/scope.ts";
-import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
-import { targetWhere } from "#infrastructure/editions/targets.ts";
 
 const inheritedProfile = { id: true, replacedByProfileId: true } as const;
 const inheritanceSource = {
@@ -69,24 +66,6 @@ export async function readTvQualityProfileFallbacks(
   return new Map(
     assignments.map(([id, profileId]) => [id, profileId ?? householdDefault]),
   );
-}
-
-/** Preserve an assigned cut; a new cut uses the film assignment before the movie default. */
-export async function resolveMovieQualityProfile(
-  tx: Prisma.TransactionClient,
-  scope: { mediaId: string; edition: MovieEditionKey },
-  assignedProfileId: string | null,
-): Promise<string | null> {
-  if (assignedProfileId !== null) return assignedProfileId;
-  if (scope.edition !== "default") {
-    const film = await tx.mediaIntent.findUnique({
-      where: targetWhere(defaultScope(scope.mediaId)),
-      select: { profile: { select: inheritedProfile } },
-    });
-    const profileId = profileIdForNewTarget(film?.profile);
-    if (profileId !== null) return profileId;
-  }
-  return readDefaultQualityProfile(tx, "movie");
 }
 
 async function readDefaultQualityProfile(

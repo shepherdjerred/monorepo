@@ -2,15 +2,13 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { renderToString } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
-import { z } from "zod";
 import { UserSchema } from "#shared/contract.ts";
-import { RecoveryDetailSchema } from "#shared/recovery.ts";
+import { NotificationListSchema } from "#shared/api.ts";
 import { queryClient, readApi, readSession } from "./api.ts";
 import { routes as clientRoutes } from "./shell/routes.tsx";
 
-export const reviewId = "00000000-0000-4000-8000-000000000001";
 export const privateTitle = "Fictional Owner Private Film";
-export const recoveryKey = ["recovery", reviewId];
+export const privateKey = ["notifications"] as const;
 export const owner = UserSchema.parse({
   id: "00000000-0000-4000-8000-000000000002",
   plexAccountId: "synthetic-owner",
@@ -26,42 +24,32 @@ export const member = UserSchema.parse({
   displayName: "Synthetic Member",
   role: "member",
 });
-export const ownerReview = RecoveryDetailSchema.parse({
-  id: reviewId,
-  state: "awaiting_responses",
-  version: 1,
-  scopeHash: "a".repeat(64),
-  responseHash: null,
-  expiresAt: "2099-01-01T00:00:00.000Z",
-  scope: {
-    excludedUsers: [],
-    recoveryEpoch: 1,
-    runtimeVersion: 1,
-    media: [
-      {
+export const ownerNotifications = NotificationListSchema.parse([
+  {
+    id: "00000000-0000-4000-8000-000000000001",
+    channel: "in_app",
+    state: "accepted",
+    version: 1,
+    failureReason: null,
+    providerStatus: "viewed",
+    attempts: 1,
+    acceptedAt: "2026-10-17T00:00:00.000Z",
+    createdAt: "2026-10-17T00:00:00.000Z",
+    event: {
+      id: "00000000-0000-4000-8000-000000000005",
+      mediaId: "00000000-0000-4000-8000-000000000004",
+      kind: "media_available",
+      media: {
         id: "00000000-0000-4000-8000-000000000004",
-        title: privateTitle,
+        rootMediaId: "00000000-0000-4000-8000-000000000004",
+        rootTitle: privateTitle,
         kind: "movie",
-        sectionId: "1",
-        version: 1,
-        generation: 1,
-        automationEpoch: 1,
+        title: privateTitle,
+        artwork: { posterPath: null, backdropPath: null },
       },
-    ],
-    holds: [],
-    users: [],
-    assets: [],
-    requests: [],
-    coverage: [],
-    personalHolds: [],
-    handoffReceipts: [],
-    nativeReceipts: [],
-    blockers: [],
+    },
   },
-  responses: [],
-  missingUserIds: [],
-  receiptId: null,
-});
+]);
 
 export function denied(status = 403) {
   return Response.json(
@@ -84,9 +72,7 @@ export function sessionFixture() {
     },
   };
   routes.set("/api/v1/me", () => Response.json(owner));
-  routes.set(`/api/v1/recovery/reviews/${reviewId}`, () =>
-    Response.json(ownerReview),
-  );
+  routes.set("/api/v1/notifications", () => Response.json(ownerNotifications));
   routes.set("/api/v1/auth/plex/poll/synthetic", () =>
     Response.json({
       status: "authenticated",
@@ -112,15 +98,15 @@ export const sessionQuery = {
   queryFn: readSession,
   staleTime: 0,
 };
-export const recoveryQuery = {
-  queryKey: recoveryKey,
-  queryFn: () => readApi(`/recovery/reviews/${reviewId}`, RecoveryDetailSchema),
+export const privateQuery = {
+  queryKey: privateKey,
+  queryFn: () => readApi("/notifications", NotificationListSchema),
   staleTime: 0,
 };
 
 export async function loadOwner() {
   await queryClient.query(sessionQuery);
-  await queryClient.query(recoveryQuery);
+  await queryClient.query(privateQuery);
 }
 
 export async function captureFailure(promise: Promise<unknown>) {
@@ -137,31 +123,9 @@ export async function captureFailure(promise: Promise<unknown>) {
  * production route table in a memory router, so the session gate, the shell,
  * and the page are the ones that ship.
  */
-export function stubLostFirstWriteFetch(options: {
-  firstError: string;
-  onRetry: () => Response;
-  onRead?: () => Response;
-}) {
-  const sent: { url: string; key: string | null; body: unknown }[] = [];
-  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
-    if (init.method === undefined && options.onRead !== undefined) {
-      return Promise.resolve(options.onRead());
-    }
-    sent.push({
-      url,
-      key: new Headers(init.headers).get("Idempotency-Key"),
-      body: JSON.parse(z.string().parse(init.body)),
-    });
-    return sent.length === 1
-      ? Promise.reject(new TypeError(options.firstError))
-      : Promise.resolve(options.onRetry());
-  });
-  return sent;
-}
-
 export function renderSession() {
   const router = createMemoryRouter(clientRoutes, {
-    initialEntries: [`/recovery/${reviewId}`],
+    initialEntries: ["/notifications"],
   });
   try {
     return renderToString(

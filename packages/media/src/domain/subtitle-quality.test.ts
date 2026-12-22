@@ -4,7 +4,7 @@ import {
   translateSubtitlePolicy,
   subtitlePolicySatisfaction,
 } from "./subtitle-policy.ts";
-import { SubtitleSourceProfileSchema } from "#shared/migration-subtitles.ts";
+import { SubtitleSourceProfileSchema } from "#shared/subtitle-policy.ts";
 
 const asset = {
   id: "video",

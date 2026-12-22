@@ -1,16 +1,10 @@
 export type WatchExecution = {
   signal: AbortSignal;
-  assertActive: () => void;
   checkpoint: () => Promise<void>;
-  deadline?: {
-    observed: { wall: number; monotonic: number };
-    expiresAtMs: number;
-  };
 };
 
 export function assertWatchActive(execution: WatchExecution): void {
   execution.signal.throwIfAborted();
-  execution.assertActive();
 }
 
 export async function watchCheckpoint(
@@ -21,7 +15,7 @@ export async function watchCheckpoint(
   assertWatchActive(execution);
 }
 
-/** Synchronous authority checks surround awaited database work, including lock waits. */
+/** Check cancellation around awaited work. */
 export async function watchAwait<T>(
   execution: WatchExecution,
   work: PromiseLike<T>,

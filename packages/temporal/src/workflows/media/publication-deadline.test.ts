@@ -4,7 +4,7 @@ import { Worker } from "@temporalio/worker";
 import { Context } from "@temporalio/activity";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { compensationExecution } from "#activities/media/compensation-execution.ts";
+import { mediaExecution } from "#activities/media/execution.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
@@ -33,9 +33,9 @@ test("ordinary publication uses the actual SDK finite overall budget without cha
         const info = Context.current().info;
         expect(info.startToCloseTimeoutMs).toBe(43_200_000);
         expect(info.scheduleToCloseTimeoutMs).toBe(315_360_000_000);
-        const execution = compensationExecution();
+        const execution = mediaExecution();
         await execution.checkpoint("publication");
-        execution.assertActive();
+        expect(execution.signal.aborted).toBe(false);
         promoted++;
         return { status: "published" };
       },

@@ -1,10 +1,10 @@
 import { rm } from "node:fs/promises";
-import { afterAll, expect, onTestFinished, test } from "vitest";
+import { afterAll, expect, test } from "vitest";
 import { createPublicationActivities } from "./publication.ts";
 import { automationTestHarness } from "#testing/automation.ts";
 import { mappedPublicationFixture } from "./publication-proof/test-fixture.ts";
-import { sharedTvFileFixture } from "./native-archive/fixtures/shared-tv.ts";
-import { preparePhysicalPublication } from "./plex-binding/test-fixture.ts";
+import { sharedTvFileFixture } from "#testing/shared-tv-fixture.ts";
+import { preparePhysicalPublication } from "#testing/plex-binding-fixture.ts";
 import { retentionPlexContext } from "./retention/fixtures/plex.ts";
 import { prepareBoundRetention } from "./retention/lifecycle.test-fixture.ts";
 import { seedFixtureReleasedEpisodes } from "#testing/retention-interest.ts";
@@ -13,7 +13,6 @@ import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { RequestInterestCommands } from "#infrastructure/request-interest/commands.ts";
 import { grantTestRequesterAccess } from "#testing/authority.ts";
-import { grantTestManagedStorage } from "#testing/managed-storage.ts";
 
 const { database, context } = automationTestHarness();
 const directories: string[] = [];
@@ -30,8 +29,6 @@ test.each(["acquisition", "restore", "parallel acquisition"])(
     directories.push(files.directory);
     if (mode === "restore")
       await seedFixtureReleasedEpisodes(db, files.user.id);
-    if (mode === "parallel acquisition")
-      onTestFinished(await grantTestManagedStorage(db));
     const published = await preparePhysicalPublication(files);
     const mediaIds = published.entry.mediaIds;
     expect(mediaIds).toHaveLength(2);
@@ -126,7 +123,7 @@ test.each(["acquisition", "restore", "parallel acquisition"])(
         automationEpoch: prior.automationEpoch,
       });
     expect(
-      await db.plexAssociationEvidence.count({
+      await db.plexBinding.count({
         where: { mediaId: { in: mediaIds } },
       }),
     ).toBeGreaterThanOrEqual(2);
@@ -170,7 +167,7 @@ test("a correct Plex path with the wrong canonical movie identity stays unavaila
     await db.mediaItem.findUniqueOrThrow({ where: { id: files.media.id } }),
   ).toMatchObject({ availability: "importing" });
   expect(
-    await db.plexAssociationEvidence.count({
+    await db.plexBinding.count({
       where: { mediaId: files.media.id },
     }),
   ).toBe(0);
@@ -208,7 +205,7 @@ test("Plex verification cannot mark a concurrently quarantined asset available",
     await db.mediaItem.findUniqueOrThrow({ where: { id: files.media.id } }),
   ).toMatchObject({ availability: "quarantined" });
   expect(
-    await db.plexAssociationEvidence.count({
+    await db.plexBinding.count({
       where: { mediaId: files.media.id },
     }),
   ).toBe(0);

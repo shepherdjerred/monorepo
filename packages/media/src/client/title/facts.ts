@@ -2,7 +2,6 @@ import type { MediaDetail } from "#shared/api.ts";
 import type { MediaUser } from "#shared/contract.ts";
 import type { DefaultTargetView } from "#shared/editions/target-view.ts";
 import { LeavingSoonSchema } from "#shared/household/library.ts";
-import type { MovieTargetContextV4 } from "#shared/movie-editions/lifecycle/public-v4.ts";
 import type { TitleFacts } from "./primary-action.ts";
 
 /**
@@ -143,59 +142,5 @@ export function televisionFacts(
     mayRestore: media.availability === "quarantined" && (owner || asked),
     // The owner can ask again on behalf of a profile they manage.
     mayRequestAgain: owner,
-  };
-}
-
-/** The reader's request for one version of a film that can be withdrawn. */
-export function cancellableVersionRequest(version: MovieTargetContextV4) {
-  return version.ownRequests.find(
-    (request) => request.active && request.canCancel,
-  );
-}
-
-/**
- * Where the reader stands with one version of a film. Only the standard
- * version takes part in the library's removals and its keeping, and only its
- * request has an interest the detail read reports: any other version is
- * followed for as long as its request stands.
- */
-export function versionFacts(
-  version: MovieTargetContextV4,
-  media: Pick<
-    MediaDetail,
-    | "id"
-    | "rootMediaId"
-    | "retention"
-    | "availability"
-    | "requests"
-    | "policy"
-    | "libraryKeeping"
-  >,
-  user: MediaUser,
-): TitleFacts {
-  const protective = version.allowedProtectiveActions;
-  const standard = version.scope.edition === "default";
-  const asked = version.ownRequests.some((request) => request.active);
-  const following = asked && (!standard || listedAsFollowing(media, user));
-  return {
-    availability:
-      version.access === "detail"
-        ? version.target.availability
-        : media.availability,
-    role: user.role,
-    following,
-    mayStopFollowing: standard && following && mayStopFollowing(media, user),
-    canCancel: cancellableVersionRequest(version) !== undefined,
-    leavingSoon: standard && leavingOf(media)?.kind === "leaving",
-    pinned: version.ownHold?.isPin === true,
-    keptForGood: standard && media.policy === "keep",
-    keeping: standard ? keepingSwitch(media) : null,
-    mayHold: protective.includes("keep"),
-    mayPin: protective.includes("pin"),
-    mayUnpin: protective.includes("unpin"),
-    mayRestore:
-      version.access === "detail" && version.allowedActions.includes("restore"),
-    // A film can always be asked for in another version.
-    mayRequestAgain: true,
   };
 }

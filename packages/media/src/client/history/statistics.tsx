@@ -74,15 +74,34 @@ function Ranking({ title, bars }: { title: string; bars: readonly Bar[] }) {
   );
 }
 
+function earliestYear(iso: string | null | undefined): string | null {
+  if (iso === null || iso === undefined) return null;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : String(date.getUTCFullYear());
+}
+
 function Totals({ data }: { data: Statistics }) {
   const finished = share(data.completedPlays, data.plays);
+  const totalPlays = Math.max(data.plays, data.totalPlays ?? 0);
+  const since = earliestYear(data.earliestWatchedAt);
   return (
     <>
       <dl className={cx("tiles")}>
         <div className={cx("tile")}>
-          <dt>Plays</dt>
-          <dd>{wholeNumber(data.plays)}</dd>
+          <dt>Total plays</dt>
+          <dd>
+            {wholeNumber(totalPlays)}
+            {since !== null && (
+              <span className={cx("tileAside")}>since {since}</span>
+            )}
+          </dd>
         </div>
+        {data.uniqueTitles !== undefined && (
+          <div className={cx("tile")}>
+            <dt>Unique titles</dt>
+            <dd>{wholeNumber(data.uniqueTitles)}</dd>
+          </div>
+        )}
         <div className={cx("tile")}>
           <dt>Watch time</dt>
           <dd>{watchTime(data.watchedMs)}</dd>
@@ -98,8 +117,8 @@ function Totals({ data }: { data: Statistics }) {
         </div>
       </dl>
       <p className={cx("note")}>
-        Totals use timed Plex and Tautulli sessions of at least{" "}
-        {watchTime(data.minimumPlayMs)}. A play counts as finished at{" "}
+        Totals include Plex watch history and timed sessions of at least{" "}
+        {watchTime(data.minimumPlayMs)}. A timed play counts as finished at{" "}
         {String(data.completionPercent)}% watched.
       </p>
     </>
@@ -187,7 +206,12 @@ export function StatisticsSection({
   }
 
   // No plays and nothing wrong: the list's own empty state covers it.
-  if (stats.data?.plays === 0 && stats.error === null) return null;
+  const totalCount = Math.max(
+    stats.data?.plays ?? 0,
+    stats.data?.totalPlays ?? 0,
+  );
+  if (totalCount === 0 && stats.error === null && stats.data !== undefined)
+    return null;
   return (
     <section className={cx("section")} aria-labelledby={heading}>
       <h2 id={heading}>Statistics</h2>

@@ -32,9 +32,6 @@ function execution(): CapacityExecution {
   return {
     signal,
     checkpoint: () => Promise.resolve(),
-    assertActive: () => {
-      signal.throwIfAborted();
-    },
   };
 }
 test("real statfs returns exact bigint capacity and private physical identity", async () => {
@@ -115,30 +112,21 @@ test("directory replacement during measurement is unavailable", async () => {
   }).sample("movies", execution());
   expect(result).toEqual({ status: "unavailable", reason: "root_changed" });
 });
-test("cancellation or deadline after unabortable IO cannot return observed", async () => {
+test("cancellation after unabortable IO cannot return observed", async () => {
   const f = await fixture();
-  for (const mode of ["cancel", "deadline"] as const) {
-    const controller = new AbortController();
-    let expired = false;
-    const run = {
-      ...execution(),
-      signal: controller.signal,
-      assertActive: () => {
-        if (expired) throw new Error("deadline");
-      },
-    };
-    const io = createCapacityRootIO({
-      resolve: () => f.root,
-      statfs: () => {
-        if (mode === "cancel") controller.abort(new Error("cancelled"));
-        else expired = true;
-        return Promise.resolve({ bsize: 1n, blocks: 10n, bavail: 5n });
-      },
-    });
-    await expect(io.sample("movies", run)).rejects.toThrow(
-      mode === "cancel" ? "cancelled" : "deadline",
-    );
-  }
+  const controller = new AbortController();
+  const run: CapacityExecution = {
+    ...execution(),
+    signal: controller.signal,
+  };
+  const io = createCapacityRootIO({
+    resolve: () => f.root,
+    statfs: () => {
+      controller.abort(new Error("cancelled"));
+      return Promise.resolve({ bsize: 1n, blocks: 10n, bavail: 5n });
+    },
+  });
+  await expect(io.sample("movies", run)).rejects.toThrow("cancelled");
   const fresh = await createCapacityRootIO({ resolve: () => f.root }).sample(
     "movies",
     execution(),
