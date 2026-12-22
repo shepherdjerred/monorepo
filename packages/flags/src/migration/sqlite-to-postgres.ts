@@ -233,6 +233,7 @@ export async function copySqliteToPostgres(
     await tx.$executeRawUnsafe(
       "TRUNCATE flag_audit, flag, deployment, store_meta RESTART IDENTITY CASCADE",
     );
+    // bounded-small-table: deployment catalog holds a handful of environment rows (<20)
     const deployments = db
       .query<SqliteDeploymentRow, []>(
         "SELECT id, revision FROM deployment ORDER BY id",
@@ -241,6 +242,7 @@ export async function copySqliteToPostgres(
     if (deployments.length > 0) {
       await tx.deployment.createMany({ data: deployments });
     }
+    // bounded-small-table: feature flag definitions are a small static config catalog (<500 rows)
     const flags = db
       .query<SqliteFlagRow, []>(
         "SELECT deployment_id, key, body FROM flag ORDER BY deployment_id, key",
@@ -256,6 +258,7 @@ export async function copySqliteToPostgres(
       });
     }
     const auditCopied = await copyAuditRows(db, tx);
+    // bounded-small-table: store_meta holds a handful of key-value metadata rows (<20)
     const meta = db
       .query<SqliteMetaRow, [string]>(
         "SELECT name, value FROM store_meta WHERE name <> ? ORDER BY name",

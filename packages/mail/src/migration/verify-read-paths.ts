@@ -2,6 +2,9 @@ import { MESSAGE_STATUSES } from "@shepherdjerred/mail/shared/contract.ts";
 import type { RelayOverviewMetadata } from "@shepherdjerred/mail/server/store-queries.ts";
 import type { MailRepository } from "@shepherdjerred/mail/server/store-types.ts";
 import type { MailSqliteSnapshot } from "./sqlite-to-postgres.ts";
+import { forEachKeysetBatch } from "./streaming-parity.ts";
+
+const READ_PATH_MESSAGE_BATCH = 200;
 
 export type ReadPathParitySummary = {
   readonly checks: number;
@@ -33,10 +36,9 @@ type ParityChecker = (
 async function checkMessageReadPaths(
   messages: readonly SnapshotMessageHeader[],
   assertEqual: ParityChecker,
+  seenTags: Set<string>,
+  seenQueries: Set<string>,
 ): Promise<void> {
-  const seenTags = new Set<string>();
-  const seenQueries = new Set<string>();
-
   for (const msg of messages) {
     await assertEqual(
       `detail:${msg.id}`,
@@ -100,6 +102,7 @@ export async function compareReadPaths(
     async (s) => await s.nextDueTimestamp(),
   );
 
+  // bounded-small-table: distinct SMTP/HTTP client identifiers are a tiny static tenant set (<50 clients)
   const clientIds = snapshot.db
     .query<{ readonly client_id: string }, []>(
       "SELECT DISTINCT client_id FROM messages ORDER BY client_id ASC",
@@ -138,13 +141,24 @@ export async function compareReadPaths(
     );
   }
 
-  const messages = snapshot.db
-    .query<SnapshotMessageHeader, []>(
-      "SELECT id, client_id, idempotency_key, tag, subject FROM messages ORDER BY id ASC",
-    )
-    .all();
+  const firstPage = snapshot.db.query<SnapshotMessageHeader, [number]>(
+    "SELECT id, client_id, idempotency_key, tag, subject FROM messages ORDER BY id ASC LIMIT ?",
+  );
+  const nextPage = snapshot.db.query<SnapshotMessageHeader, [string, number]>(
+    "SELECT id, client_id, idempotency_key, tag, subject FROM messages WHERE id > ? ORDER BY id ASC LIMIT ?",
+  );
+  const seenTags = new Set<string>();
+  const seenQueries = new Set<string>();
 
-  await checkMessageReadPaths(messages, assertEqual);
+  await forEachKeysetBatch({
+    batchSize: READ_PATH_MESSAGE_BATCH,
+    fetchPage: (cursor: string | undefined, limit) =>
+      cursor === undefined ? firstPage.all(limit) : nextPage.all(cursor, limit),
+    getCursor: (row) => row.id,
+    onBatch: async (batch) => {
+      await checkMessageReadPaths(batch, assertEqual, seenTags, seenQueries);
+    },
+  });
 
   return { checks, mismatches };
 }

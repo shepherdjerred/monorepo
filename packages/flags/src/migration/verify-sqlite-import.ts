@@ -227,6 +227,7 @@ function readPathChecks(snapshot: SqliteSnapshot): readonly ReadPathCheck[] {
     { name: "archiveView", run: (store) => archiveView(store) },
   ];
 
+  // bounded-small-table: deployment catalog holds a handful of environment rows (<20)
   const deployments = snapshot.db
     .query<{ readonly id: string }, []>("SELECT id FROM deployment ORDER BY id")
     .all();
@@ -244,6 +245,7 @@ function readPathChecks(snapshot: SqliteSnapshot): readonly ReadPathCheck[] {
     );
   }
 
+  // bounded-small-table: feature flag definitions are a small static config catalog (<500 rows)
   const liveFlags = snapshot.db
     .query<{ readonly deployment_id: string; readonly key: string }, []>(
       "SELECT deployment_id, key FROM flag ORDER BY deployment_id, key",
@@ -262,6 +264,7 @@ function readPathChecks(snapshot: SqliteSnapshot): readonly ReadPathCheck[] {
     );
   }
 
+  // bounded-small-table: distinct audited flag keys are bounded by the static flag catalog
   const auditKeys = snapshot.db
     .query<{ readonly deployment_id: string; readonly key: string }, []>(
       "SELECT DISTINCT deployment_id, key FROM flag_audit ORDER BY deployment_id, key",

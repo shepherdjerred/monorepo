@@ -1,7 +1,12 @@
-import { createHash, type Hash } from "node:crypto";
 import type { PrismaClient } from "#generated/prisma/client.ts";
 import type { DeliveryAttemptRow } from "@shepherdjerred/mail/server/schema.ts";
 import type { MailSqliteSnapshot, MailTable } from "./sqlite-to-postgres.ts";
+import {
+  createStreamingTableHasher,
+  forEachKeysetBatch,
+  forEachUnseenPrismaRows,
+  type StreamingTableHasher,
+} from "./streaming-parity.ts";
 
 const VERIFY_ATTEMPT_BATCH = 500;
 
@@ -28,11 +33,6 @@ type CanonicalAttemptRecord = {
   readonly error: string | null;
 };
 
-export function feedJsonHash(hash: Hash, record: unknown): void {
-  hash.update(JSON.stringify(record));
-  hash.update("\n");
-}
-
 function canonicalizeSqliteAttempt(
   row: DeliveryAttemptRow,
 ): CanonicalAttemptRecord {
@@ -53,25 +53,20 @@ function canonicalizeSqliteAttempt(
 async function recordExtraPostgresAttempts(options: {
   readonly prisma: PrismaClient;
   readonly seenIds: ReadonlySet<number>;
-  readonly pgHash: Hash;
+  readonly pgHash: StreamingTableHasher;
   readonly mismatches: string[];
 }): Promise<number> {
   const { prisma, seenIds, pgHash, mismatches } = options;
-  const allPgIds = await prisma.deliveryAttempt.findMany({
-    select: { id: true },
-    orderBy: { id: "asc" },
-  });
-  const extraIds = allPgIds
-    .map((row) => row.id)
-    .filter((id) => !seenIds.has(id));
-  for (let i = 0; i < extraIds.length; i += VERIFY_ATTEMPT_BATCH) {
-    const slice = extraIds.slice(i, i + VERIFY_ATTEMPT_BATCH);
-    const rows = await prisma.deliveryAttempt.findMany({
-      where: { id: { in: slice } },
-      orderBy: { id: "asc" },
-    });
-    for (const row of rows) {
-      feedJsonHash(pgHash, {
+  return await forEachUnseenPrismaRows({
+    idScanBatchSize: VERIFY_ATTEMPT_BATCH,
+    rowFetchBatchSize: VERIFY_ATTEMPT_BATCH,
+    seenIds,
+    findIdPage: (args) =>
+      prisma.deliveryAttempt.findMany({ ...args, take: args.take }),
+    findRowsByIds: (args) =>
+      prisma.deliveryAttempt.findMany({ ...args, take: args.take }),
+    onRow: (row) => {
+      pgHash.feedJson({
         id: row.id,
         messageId: row.messageId,
         attemptNumber: row.attemptNumber,
@@ -84,9 +79,8 @@ async function recordExtraPostgresAttempts(options: {
         error: row.error,
       });
       mismatches.push(`delivery_attempts:extra-in-postgres:${String(row.id)}`);
-    }
-  }
-  return extraIds.length;
+    },
+  });
 }
 
 export async function compareDeliveryAttemptsTable(
@@ -96,59 +90,58 @@ export async function compareDeliveryAttemptsTable(
   const page = snapshot.db.query<DeliveryAttemptRow, [number, number]>(
     "SELECT * FROM delivery_attempts WHERE id > ? ORDER BY id ASC LIMIT ?",
   );
-  const sqliteHash = createHash("sha256");
-  const pgHash = createHash("sha256");
+  const sqliteHash = createStreamingTableHasher();
+  const pgHash = createStreamingTableHasher();
   const seenSqliteIds = new Set<number>();
   const mismatches: string[] = [];
 
-  let sqliteRows = 0;
   let matchedPgRows = 0;
-  let afterId = 0;
 
-  for (;;) {
-    const batch = page.all(afterId, VERIFY_ATTEMPT_BATCH);
-    const last = batch.at(-1);
-    if (last === undefined) break;
+  await forEachKeysetBatch({
+    batchSize: VERIFY_ATTEMPT_BATCH,
+    fetchPage: (cursor: number | undefined, limit) =>
+      page.all(cursor ?? 0, limit),
+    getCursor: (row) => row.id,
+    onBatch: async (batch) => {
+      const batchIds = batch.map((row) => row.id);
+      const pgBatch = await prisma.deliveryAttempt.findMany({
+        where: { id: { in: batchIds } },
+        take: batchIds.length,
+      });
+      const pgById = new Map(pgBatch.map((row) => [row.id, row]));
 
-    const batchIds = batch.map((row) => row.id);
-    const pgBatch = await prisma.deliveryAttempt.findMany({
-      where: { id: { in: batchIds } },
-    });
-    const pgById = new Map(pgBatch.map((row) => [row.id, row]));
+      for (const sqliteRow of batch) {
+        const left = canonicalizeSqliteAttempt(sqliteRow);
+        seenSqliteIds.add(left.id);
+        sqliteHash.feedJson(left);
 
-    for (const sqliteRow of batch) {
-      const left = canonicalizeSqliteAttempt(sqliteRow);
-      seenSqliteIds.add(left.id);
-      sqliteRows += 1;
-      feedJsonHash(sqliteHash, left);
-
-      const pgRow = pgById.get(left.id);
-      if (pgRow === undefined) {
-        mismatches.push(
-          `delivery_attempts:missing-in-postgres:${String(left.id)}`,
-        );
-        continue;
+        const pgRow = pgById.get(left.id);
+        if (pgRow === undefined) {
+          mismatches.push(
+            `delivery_attempts:missing-in-postgres:${String(left.id)}`,
+          );
+          continue;
+        }
+        const right: CanonicalAttemptRecord = {
+          id: pgRow.id,
+          messageId: pgRow.messageId,
+          attemptNumber: pgRow.attemptNumber,
+          startedAt: pgRow.startedAt,
+          finishedAt: pgRow.finishedAt,
+          durationMs: pgRow.durationMs,
+          outcome: pgRow.outcome,
+          smtpCode: pgRow.smtpCode,
+          smtpResponse: pgRow.smtpResponse,
+          error: pgRow.error,
+        };
+        matchedPgRows += 1;
+        pgHash.feedJson(right);
+        if (!Bun.deepEquals(left, right, true)) {
+          mismatches.push(`delivery_attempts:row-mismatch:${String(left.id)}`);
+        }
       }
-      const right: CanonicalAttemptRecord = {
-        id: pgRow.id,
-        messageId: pgRow.messageId,
-        attemptNumber: pgRow.attemptNumber,
-        startedAt: pgRow.startedAt,
-        finishedAt: pgRow.finishedAt,
-        durationMs: pgRow.durationMs,
-        outcome: pgRow.outcome,
-        smtpCode: pgRow.smtpCode,
-        smtpResponse: pgRow.smtpResponse,
-        error: pgRow.error,
-      };
-      matchedPgRows += 1;
-      feedJsonHash(pgHash, right);
-      if (!Bun.deepEquals(left, right, true)) {
-        mismatches.push(`delivery_attempts:row-mismatch:${String(left.id)}`);
-      }
-    }
-    afterId = last.id;
-  }
+    },
+  });
 
   const totalPgCount = await prisma.deliveryAttempt.count();
   const extraPgRows =
@@ -161,9 +154,10 @@ export async function compareDeliveryAttemptsTable(
           mismatches,
         });
 
+  const sqliteRows = sqliteHash.count();
   const postgresRows = matchedPgRows + extraPgRows;
-  const sqliteSha256 = sqliteHash.digest("hex");
-  const postgresSha256 = pgHash.digest("hex");
+  const sqliteSha256 = sqliteHash.digestHex();
+  const postgresSha256 = pgHash.digestHex();
 
   return {
     table: "delivery_attempts",

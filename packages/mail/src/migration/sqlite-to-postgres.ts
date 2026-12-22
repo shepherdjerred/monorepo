@@ -20,6 +20,10 @@ import {
 } from "@shepherdjerred/mail/server/schema.ts";
 import { MailStore } from "@shepherdjerred/mail/server/store.ts";
 import { toPrismaBytes } from "@shepherdjerred/mail/server/postgres/sql.ts";
+import {
+  applyBoundedSqlitePragmas,
+  forEachKeysetBatch,
+} from "./streaming-parity.ts";
 
 /** Written once the cutover import passes every verification gate. */
 export const STORAGE_CUTOVER_KEY = "storage_cutover";
@@ -93,9 +97,7 @@ export async function openMailSqliteSnapshot(
     await copyIfExists(`${sqlitePath}-shm`, `${stagedPath}-shm`);
 
     const db = new Database(stagedPath);
-    db.run("PRAGMA cache_size = -16000;");
-    db.run("PRAGMA mmap_size = 0;");
-    db.run("PRAGMA foreign_keys = ON;");
+    applyBoundedSqlitePragmas(db, { foreignKeys: true });
     db.run("BEGIN");
     // First read pins the snapshot transaction for every subsequent query.
     db.query("SELECT COUNT(*) AS n FROM messages").get();
@@ -157,82 +159,73 @@ async function copyMessages(db: Database, tx: Tx): Promise<number> {
   const nextPage = db.query<MessageRow, [string, number]>(
     "SELECT * FROM messages WHERE id > ? ORDER BY id ASC LIMIT ?",
   );
-  let copied = 0;
-  let afterId: string | null = null;
-  for (;;) {
-    const rows: MessageRow[] =
-      afterId === null
-        ? firstPage.all(MESSAGE_BATCH)
-        : nextPage.all(afterId, MESSAGE_BATCH);
-    const last = rows.at(-1);
-    if (last === undefined) {
-      return copied;
-    }
-    await tx.message.createMany({
-      data: rows.map((row) => ({
-        id: row.id,
-        clientId: row.client_id,
-        protocol: parseMessageProtocol(row.protocol),
-        idempotencyKey: row.idempotency_key,
-        rfcMessageId: row.rfc_message_id,
-        mailFrom: row.mail_from,
-        rcptToJson: row.rcpt_to_json,
-        fromHeader: row.from_header,
-        toHeader: row.to_header,
-        subject: row.subject,
-        tag: row.tag,
-        plainBody: row.plain_body,
-        htmlBody: row.html_body,
-        headersJson: row.headers_json,
-        rawMime: toPrismaBytes(new Uint8Array(row.raw_mime)),
-        sizeBytes: row.size_bytes,
-        status: parseMessageStatus(row.status),
-        attemptCount: row.attempt_count,
-        nextAttemptAt: row.next_attempt_at,
-        claimedAt: row.claimed_at,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-        sentAt: row.sent_at,
-        failedAt: row.failed_at,
-        lastSmtpCode: row.last_smtp_code,
-        lastSmtpResponse: row.last_smtp_response,
-        lastError: row.last_error,
-      })),
-    });
-    copied += rows.length;
-    afterId = last.id;
-  }
+  return await forEachKeysetBatch({
+    batchSize: MESSAGE_BATCH,
+    fetchPage: (cursor: string | undefined, limit) =>
+      cursor === undefined ? firstPage.all(limit) : nextPage.all(cursor, limit),
+    getCursor: (row) => row.id,
+    onBatch: async (rows) => {
+      await tx.message.createMany({
+        data: rows.map((row) => ({
+          id: row.id,
+          clientId: row.client_id,
+          protocol: parseMessageProtocol(row.protocol),
+          idempotencyKey: row.idempotency_key,
+          rfcMessageId: row.rfc_message_id,
+          mailFrom: row.mail_from,
+          rcptToJson: row.rcpt_to_json,
+          fromHeader: row.from_header,
+          toHeader: row.to_header,
+          subject: row.subject,
+          tag: row.tag,
+          plainBody: row.plain_body,
+          htmlBody: row.html_body,
+          headersJson: row.headers_json,
+          rawMime: toPrismaBytes(new Uint8Array(row.raw_mime)),
+          sizeBytes: row.size_bytes,
+          status: parseMessageStatus(row.status),
+          attemptCount: row.attempt_count,
+          nextAttemptAt: row.next_attempt_at,
+          claimedAt: row.claimed_at,
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+          sentAt: row.sent_at,
+          failedAt: row.failed_at,
+          lastSmtpCode: row.last_smtp_code,
+          lastSmtpResponse: row.last_smtp_response,
+          lastError: row.last_error,
+        })),
+      });
+    },
+  });
 }
 
 async function copyDeliveryAttempts(db: Database, tx: Tx): Promise<number> {
   const page = db.query<DeliveryAttemptRow, [number, number]>(
     "SELECT * FROM delivery_attempts WHERE id > ? ORDER BY id ASC LIMIT ?",
   );
-  let copied = 0;
-  let afterId = 0;
-  for (;;) {
-    const rows = page.all(afterId, ATTEMPT_BATCH);
-    const last = rows.at(-1);
-    if (last === undefined) {
-      return copied;
-    }
-    await tx.deliveryAttempt.createMany({
-      data: rows.map((row) => ({
-        id: row.id,
-        messageId: row.message_id,
-        attemptNumber: row.attempt_number,
-        startedAt: row.started_at,
-        finishedAt: row.finished_at,
-        durationMs: row.duration_ms,
-        outcome: AttemptOutcomeSchema.parse(row.outcome),
-        smtpCode: row.smtp_code,
-        smtpResponse: row.smtp_response,
-        error: row.error,
-      })),
-    });
-    copied += rows.length;
-    afterId = last.id;
-  }
+  return await forEachKeysetBatch({
+    batchSize: ATTEMPT_BATCH,
+    fetchPage: (cursor: number | undefined, limit) =>
+      page.all(cursor ?? 0, limit),
+    getCursor: (row) => row.id,
+    onBatch: async (rows) => {
+      await tx.deliveryAttempt.createMany({
+        data: rows.map((row) => ({
+          id: row.id,
+          messageId: row.message_id,
+          attemptNumber: row.attempt_number,
+          startedAt: row.started_at,
+          finishedAt: row.finished_at,
+          durationMs: row.duration_ms,
+          outcome: AttemptOutcomeSchema.parse(row.outcome),
+          smtpCode: row.smtp_code,
+          smtpResponse: row.smtp_response,
+          error: row.error,
+        })),
+      });
+    },
+  });
 }
 
 async function advanceDeliveryAttemptsSequence(
