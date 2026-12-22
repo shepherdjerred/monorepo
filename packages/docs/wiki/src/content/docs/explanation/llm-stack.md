@@ -155,9 +155,10 @@ workspace spend caps:
 | Anthropic | Workload identity federation or scoped key | Workspace spend limit (Console)       | OpenTofu (`anthropic-federation` / `anthropic`)             |
 | Google    | Service-account-bound Gemini API key       | AI Studio project spend cap (Console) | OpenTofu (`google`), operator-applied                       |
 
-The gateway's upstream keys come from dedicated provider containers, the
-`llm-gateway` OpenAI project and the `llm-gateway` Anthropic workspace, each
-with its own hard cap, so gateway traffic never bills to a workload's project.
+The gateway uses a dedicated `llm-gateway` OpenAI project and Anthropic
+workspace. OpenAI's organization and gateway project each have a declared
+$200 monthly hard limit. The Anthropic workspace inherits the declared $200
+monthly organization limit.
 
 OpenAI has no federation, so production holds a static key minted by OpenTofu
 and handed off to 1Password. The operator-applied Google and Anthropic stacks
