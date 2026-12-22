@@ -4142,7 +4142,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tempo/prod/4",
-      "configurationRevisionId": "tempo/prod/4"
+      "configurationRevisionId": "tempo/prod/5"
     },
     {
       "id": "pyroscope/prod",

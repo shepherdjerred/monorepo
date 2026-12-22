@@ -25,7 +25,13 @@ const TempoApplicationSchema = z.object({
       helm: z.object({
         valuesObject: z.object({
           config: z.string(),
+          persistence: z.object({
+            enabled: z.boolean(),
+            storageClassName: z.string(),
+            size: z.string(),
+          }),
           tempo: z.object({
+            retention: z.string(),
             memBallastSizeMbs: z.number(),
             extraEnv: z.array(
               z.object({ name: z.string(), value: z.string() }),
@@ -118,6 +124,20 @@ describe("Tempo Argo CD application", () => {
           options: ["blob"],
         })),
       },
+    });
+  });
+
+  it("configures 7-day retention and 256Gi NVMe persistence", () => {
+    const { config, tempo, persistence } =
+      tempoApplication().spec.source.helm.valuesObject;
+    expect(config).toContain(
+      'block_retention: {{ "{{" }} .Values.tempo.retention {{ "}}" }}',
+    );
+    expect(tempo.retention).toBe("168h");
+    expect(persistence).toEqual({
+      enabled: true,
+      storageClassName: "zfs-ssd",
+      size: "256Gi",
     });
   });
 

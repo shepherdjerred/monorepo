@@ -160,8 +160,10 @@ metrics_generator:
           },
         },
       },
-      // Retention configuration
-      retention: "720h", // 30 days of traces
+      // Retention configuration: 7 days keeps compacted vParquet5 blocks
+      // (including full LLM span body blob columns at ~25 GiB/day on disk)
+      // comfortably within the 256 GiB PVC (~175 GiB steady state + headroom).
+      retention: "168h",
       // Store traces in vParquet5 with smaller row groups and dictionary-less
       // `blob` dedicated columns for large LLM body attributes so compaction
       // and search stay bounded inside the 4 GiB container limit.
@@ -254,11 +256,11 @@ metrics_generator:
         },
       ],
     },
-    // Persistence configuration
+    // Persistence configuration (matches the live 256Gi online PVC expansion)
     persistence: {
       enabled: true,
       storageClassName: NVME_STORAGE_CLASS,
-      size: Size.gibibytes(64).asString(),
+      size: Size.gibibytes(256).asString(),
       labels: {
         "velero.io/backup": "disabled",
         "velero.io/exclude-from-backup": "true",
