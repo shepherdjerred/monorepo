@@ -228,7 +228,9 @@ describe("parallel Prism session isolation", () => {
       logPath: "/tmp/artifacts/client.log",
     });
     expect(launchArgv).toContain("--project-cache-dir");
-    expect(launchArgv).toContain("/tmp/mc-client-xyz/gradle-cache");
+    expect(launchArgv).toContain(
+      path.join("/tmp/mc-client-xyz", "gradle-cache"),
+    );
 
     const captureName = "storm-capture-fail-case";
     await preparePrismInstance({

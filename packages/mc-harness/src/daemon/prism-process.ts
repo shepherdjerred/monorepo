@@ -1,28 +1,8 @@
+import { findPidsByCommandLine } from "#protocol/process-lookup.ts";
+
 /** The session path is unique; verify `-Dstorm.client.session=<bootstrapPath>` before signaling. */
 export function findSessionPids(bootstrapPath: string): number[] {
-  const marker = `-Dstorm.client.session=${bootstrapPath}`;
-  const result = Bun.spawnSync(["pgrep", "-f", bootstrapPath], {
-    stdout: "pipe",
-    stderr: "ignore",
-    windowsHide: true,
-  });
-  if (result.exitCode > 1) {
-    throw new Error("Could not inspect controlled client session processes");
-  }
-  const pids = result.stdout
-    .toString()
-    .trim()
-    .split("\n")
-    .map(Number)
-    .filter((pid) => Number.isInteger(pid) && pid > 1 && pid !== process.pid);
-  return pids.filter((pid) => {
-    const info = Bun.spawnSync(["ps", "-p", String(pid), "-o", "command="], {
-      stdout: "pipe",
-      stderr: "ignore",
-      windowsHide: true,
-    });
-    return info.exitCode === 0 && info.stdout.toString().includes(marker);
-  });
+  return findPidsByCommandLine(`-Dstorm.client.session=${bootstrapPath}`);
 }
 
 function normalizeFoundPids(

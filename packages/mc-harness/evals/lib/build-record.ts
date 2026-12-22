@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readSchematic } from "@shepherdjerred/mc-build/core/schem.ts";
 import { gridHash } from "@shepherdjerred/mc-build/core/site.ts";
 import { JudgeRecordSchema, type JudgeRecord } from "#protocol/build.ts";
+import { toPosixPath } from "#protocol/local-path.ts";
 
 /** Resolve symlinks before accepting any caller-controlled artifact path. */
 async function allowedFile(file: string, root: string): Promise<string> {
@@ -37,16 +38,16 @@ async function portableRecord(
   ): Promise<string> => {
     const absolute = await allowedFile(path.resolve(source, file), root);
     const bytes = await Bun.file(absolute).bytes();
-    const relative = path.relative(path.resolve(source), absolute);
+    const relative = toPosixPath(path.relative(path.resolve(source), absolute));
     const hash = createHash("sha256").update(bytes).digest("hex");
     const schematic = kind === "schem" ? await readSchematic(bytes) : null;
     const identity = schematic === null ? hash : gridHash(schematic.grid);
     if (expectedHash !== undefined && identity !== expectedHash)
       throw new Error(`build record input hash does not match: ${file}`);
     const archived =
-      path.dirname(relative) === "judge"
+      path.posix.dirname(relative) === "judge"
         ? relative
-        : path.join(
+        : path.posix.join(
             "judge",
             kind === "png" ? "inputs" : "grids",
             `${hash}.${kind}`,

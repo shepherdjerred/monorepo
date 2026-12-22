@@ -79,7 +79,14 @@ export const gradleLauncher: ClientLauncher = (spec) => {
     windowsHide: true,
   });
   const terminateLeftoverJvms = (signal: NodeJS.Signals): void => {
-    for (const pid of findSessionPids(spec.bootstrapPath)) {
+    let pids: number[];
+    try {
+      pids = findSessionPids(spec.bootstrapPath);
+    } catch {
+      // Process lookup failure must never reject child.exited or take down the daemon.
+      return;
+    }
+    for (const pid of pids) {
       signalIgnoreGone(pid, signal);
     }
   };

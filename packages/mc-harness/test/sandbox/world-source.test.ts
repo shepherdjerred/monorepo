@@ -32,9 +32,17 @@ describe("saved-world input", () => {
       await stageWorldDirectory(source, destination);
       const sourceInfo = await stat(path.join(source, "level.dat"));
       const copiedInfo = await stat(path.join(destination, "level.dat"));
-      expect(sourceInfo.mode & 0o777).toBe(0o600);
-      expect(copiedInfo.mode & 0o777).toBe(0o666);
+      if (process.platform === "win32") {
+        expect(copiedInfo.mode & 0o666).toBe(0o666);
+      } else {
+        expect(sourceInfo.mode & 0o777).toBe(0o600);
+        expect(copiedInfo.mode & 0o777).toBe(0o666);
+      }
       expect(await readFile(path.join(destination, "level.dat"), "utf8")).toBe(
+        "native metadata",
+      );
+      await writeFile(path.join(destination, "level.dat"), "copy modified");
+      expect(await readFile(path.join(source, "level.dat"), "utf8")).toBe(
         "native metadata",
       );
     } finally {

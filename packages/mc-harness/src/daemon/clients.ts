@@ -3,7 +3,6 @@ import {
   chmod,
   copyFile,
   constants,
-  lstat,
   mkdir,
   mkdtemp,
   rm,
@@ -16,7 +15,10 @@ import {
   ClientStateSchema,
   type ClientSummary,
 } from "#protocol/client.ts";
-import { ClientRefusedError } from "#protocol/client-socket.ts";
+import {
+  ClientRefusedError,
+  isControlSocketPresent,
+} from "#protocol/client-socket.ts";
 import { clientRequest } from "./client-socket.ts";
 import { DaemonError } from "./http.ts";
 import { AUTOMATED_CLIENT_OPTIONS_TXT, stageAndLaunchPrism } from "./prism.ts";
@@ -47,8 +49,7 @@ const CaptureResultSchema = z.object({ path: z.string() });
 
 async function isSocket(file: string): Promise<boolean> {
   try {
-    const info = await lstat(file);
-    return info.isSocket();
+    return await isControlSocketPresent(file);
   } catch {
     return false;
   }
@@ -296,8 +297,16 @@ export class ClientManager {
   private async reapOnExit(session: Session): Promise<void> {
     const child = session.child;
     if (child === undefined) return;
-    const code = await child.exited;
-    await this.ended(session, code);
+    try {
+      const code = await child.exited;
+      await this.ended(session, code);
+    } catch (error) {
+      this.options.log("client exit cleanup failed", {
+        name: session.summary.name,
+        error: describe(error),
+      });
+      await ignoreError(this.ended(session, child.exitCode()));
+    }
   }
 
   private async waitUntilJoined(

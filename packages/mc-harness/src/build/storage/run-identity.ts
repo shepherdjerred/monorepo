@@ -42,7 +42,7 @@ async function filesOf(workspace: ArtifactWorkspace): Promise<string[]> {
     );
     for (const entry of entries) {
       if (!entry.isFile()) throw new Error("unexpected frozen run artifact");
-      files.push(path.join(BUILD_FILES.expectedParts, entry.name));
+      files.push(path.posix.join(BUILD_FILES.expectedParts, entry.name));
     }
   }
   return files.toSorted();

@@ -54,7 +54,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       return original.appendFile(...args);
     },
     rename: async (...args: Parameters<typeof original.rename>) => {
-      const from = String(args[0]);
+      const from = String(args[0]).replaceAll("\\", "/");
       if (failure.preparation && from.endsWith("/.prepared.pending")) {
         failure.preparation = false;
         throw new Error("simulated preparation marker failure");
@@ -66,7 +66,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
           from.includes(".compile-") ||
           from.includes(".render-") ||
           from.includes(".critique-publish-")) &&
-        from.endsWith(failure.install)
+        from.endsWith(failure.install.replaceAll("\\", "/"))
       ) {
         failure.install = "";
         throw new Error("simulated evidence install failure");

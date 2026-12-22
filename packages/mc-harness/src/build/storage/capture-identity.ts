@@ -5,6 +5,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { BoxSchema } from "#protocol/bridge.ts";
 import { BUILD_FILES, type BuildManifest } from "#protocol/build.ts";
+import { toPosixPath } from "#protocol/local-path.ts";
 import { lastOf, readLog } from "#build/build-log.ts";
 import { buildArtifactPath, type ArtifactWorkspace } from "./artifact-path.ts";
 
@@ -20,9 +21,8 @@ async function captureDigest(workspace: ArtifactWorkspace): Promise<string> {
   const entries = await readdir(root, { recursive: true, withFileTypes: true });
   const files = new Map<string, string>();
   for (const entry of entries) {
-    const relative = path.relative(
-      root,
-      path.join(entry.parentPath, entry.name),
+    const relative = toPosixPath(
+      path.relative(root, path.join(entry.parentPath, entry.name)),
     );
     if (relative === "parts" && entry.isDirectory()) continue;
     if (!entry.isFile())

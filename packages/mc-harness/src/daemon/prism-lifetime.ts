@@ -1,5 +1,7 @@
-import { lstat, appendFile, readFile } from "node:fs/promises";
+import { appendFile } from "node:fs/promises";
 import { z } from "zod";
+import { isControlSocketPresent } from "#protocol/client-socket.ts";
+import { getProcessCommandLine } from "#protocol/process-lookup.ts";
 import { clientRequest } from "./client-socket.ts";
 import type { LaunchedClient, LaunchSpec } from "./client-launch.ts";
 import { createPrismMemoryMonitor } from "./prism.ts";
@@ -16,17 +18,6 @@ function alive(pid: number): boolean {
     return true;
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ESRCH")
-      return false;
-    throw error;
-  }
-}
-
-async function socketExists(socket: string): Promise<boolean> {
-  try {
-    const stat = await lstat(socket);
-    return stat.isSocket();
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT")
       return false;
     throw error;
   }
@@ -68,7 +59,7 @@ export function ownPrismGame(
         throw new Error(
           "Prism game did not expose its owned control socket; diagnostics copied to artifacts",
         );
-      if (await socketExists(spec.bootstrap.socket)) {
+      if (await isControlSocketPresent(spec.bootstrap.socket)) {
         const status = await clientRequest(
           spec.bootstrap.socket,
           "status",
@@ -119,7 +110,7 @@ export function ownPrismGame(
       }
       if (!alive(pid)) return;
       // Verify the exact bootstrap property before a signal, including PID-reuse protection.
-      if (!(await hasSession(pid, spec.bootstrapPath)))
+      if (!hasSession(pid, spec.bootstrapPath))
         throw new Error(
           "Refusing to signal a process whose capture-session identity differs",
         );
@@ -128,20 +119,7 @@ export function ownPrismGame(
   };
 }
 
-async function hasSession(pid: number, bootstrap: string): Promise<boolean> {
+function hasSession(pid: number, bootstrap: string): boolean {
   const argument = `-Dstorm.client.session=${bootstrap}`;
-  if (process.platform === "linux") {
-    const arguments_ = await readFile(
-      `/proc/${pid.toString()}/cmdline`,
-      "utf8",
-    );
-    return arguments_.split("\0").includes(argument);
-  }
-  const ps = Bun.spawn(["ps", "-p", pid.toString(), "-o", "command="], {
-    stdout: "pipe",
-    stderr: "ignore",
-    windowsHide: true,
-  });
-  const command = await new Response(ps.stdout).text();
-  return (await ps.exited) === 0 && command.includes(argument);
+  return getProcessCommandLine(pid)?.includes(argument) === true;
 }

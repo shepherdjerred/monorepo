@@ -451,7 +451,7 @@ export async function writeJudgeRecord(
   dir: string,
   record: JudgeRecord,
 ): Promise<string> {
-  const judgeDir = path.join(dir, BUILD_FILES.judgeDir);
+  const judgeDir = path.resolve(dir, BUILD_FILES.judgeDir);
   await mkdir(judgeDir, { recursive: true });
   const stamp = record.at.replaceAll(/[:.]/gu, "-");
   const content = `${JSON.stringify(record, null, 2)}\n`;

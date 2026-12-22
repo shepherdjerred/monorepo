@@ -5,6 +5,7 @@ import {
   BuildLogEntrySchema,
   type BuildLogEntry,
 } from "#protocol/build.ts";
+import { toPosixPath } from "#protocol/local-path.ts";
 import { isDeepStrictEqual } from "node:util";
 import { appendLog, readLog } from "#build/build-log.ts";
 import type { BuildWorkspace } from "#build/workspace.ts";
@@ -17,7 +18,7 @@ export async function stagedFiles(dir: string): Promise<string[]> {
       (entry) => entry.isFile() && entry.name !== ".publication-lock.sqlite",
     )
     .map((entry) =>
-      path.relative(dir, path.join(entry.parentPath, entry.name)),
+      toPosixPath(path.relative(dir, path.join(entry.parentPath, entry.name))),
     );
 }
 

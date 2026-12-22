@@ -25,6 +25,7 @@ import {
   type BuildManifest,
   type JudgeRubric,
 } from "#protocol/build.ts";
+import { toPosixPath } from "#protocol/local-path.ts";
 import { iterationOf, readLog } from "#build/build-log.ts";
 import { publishFiles } from "#build/file-transaction.ts";
 import { stageJournal } from "#build/storage/evidence-publication.ts";
@@ -113,7 +114,7 @@ export async function saveCandidate(
 ): Promise<Candidate> {
   const workspace = new BuildWorkspace(dir);
   const target = candidateDir(workspace, name);
-  const relative = path.relative(workspace.dir, target);
+  const relative = toPosixPath(path.relative(workspace.dir, target));
   let savedCandidate: Candidate | undefined;
   await publishFiles(workspace, {
     prefix: `.candidate-${name}-`,

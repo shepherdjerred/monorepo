@@ -3,6 +3,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import * as dockerCli from "#providers/docker/docker-cli.ts";
 import {
   defaultDockerTimeoutMs,
   DOCKER_CLI_TIMEOUT_MS,
@@ -20,12 +21,34 @@ import {
   type SandboxRow,
 } from "#providers/docker/rows.ts";
 import { BOOT_TIMEOUT_MS, newSandboxId } from "#sandbox/boot.ts";
-import { parsePortBinding } from "#providers/docker/paper-container.ts";
+import {
+  parsePortBinding,
+  seedSandboxContainer,
+} from "#providers/docker/paper-container.ts";
 import { resolveProfile } from "#sandbox/profiles.ts";
 import { SandboxStore, type SandboxRecord } from "#sandbox/record.ts";
 import { publishedStorm } from "#test/fixtures/published-storm.ts";
 
 const secrets = { bridgeToken: "b".repeat(48), rconPassword: "c".repeat(48) };
+
+async function writeFakeDocker(root: string, jsBody: string): Promise<void> {
+  if (process.platform === "win32") {
+    const script = path.join(root, "fake-docker.mjs");
+    await Bun.write(script, jsBody);
+    await Bun.write(
+      path.join(root, "docker.cmd"),
+      `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`,
+    );
+    return;
+  }
+  const fakeDocker = path.join(root, "docker");
+  await Bun.write(fakeDocker, `#!${process.execPath}\n${jsBody}`);
+  await chmod(fakeDocker, 0o755);
+}
+
+function prependPath(root: string): string {
+  return `${root}${path.delimiter}${Bun.env["PATH"] ?? ""}`;
+}
 
 function mounts(instance: string): string[] {
   vi.stubEnv("TOOLKIT_MC_INSTANCE", instance);
@@ -48,7 +71,7 @@ describe("docker sandbox argv", () => {
       const second = mounts("other-task");
       expect(first).toHaveLength(3);
       expect(first).toContain(
-        "/tmp/cache/instances/skylands/paperclip/cache:/data/cache",
+        `${path.join("/tmp/cache", "instances/skylands", "paperclip/cache")}:/data/cache`,
       );
       expect(first.every((mount) => !second.includes(mount))).toBe(true);
     } finally {
@@ -83,7 +106,7 @@ describe("docker sandbox argv", () => {
     );
     expect(args).toContain(`${LABELS.daemonPid}=${process.pid.toString()}`);
     expect(args).toContain(`${LABELS.keep}=false`);
-    expect(args).toContain("/tmp/plugins:/plugins:ro");
+    expect(args).toContain(`${path.join("/tmp/plugins", "")}:/plugins:ro`);
     expect(args).toContain(`MC_BRIDGE_TOKEN=${secrets.bridgeToken}`);
     expect(args.at(-1)).toMatch(/^itzg\/minecraft-server:.+@sha256:/u);
     expect(args).not.toContain("--add-host");
@@ -108,12 +131,14 @@ describe("docker sandbox argv", () => {
       keep: false,
     });
     expect(args).toContain(
-      "/tmp/storm-staging/plugins/TheStorm/config.yml:/plugins/TheStorm/config.yml:ro",
+      `${path.join("/tmp/storm-staging/plugins", "TheStorm/config.yml")}:/plugins/TheStorm/config.yml:ro`,
     );
     expect(args).toContain(
-      "/tmp/storm-staging/plugins/TheStormFixtures.jar:/plugins/TheStormFixtures.jar:ro",
+      `${path.join("/tmp/storm-staging/plugins", "TheStormFixtures.jar")}:/plugins/TheStormFixtures.jar:ro`,
     );
-    expect(args).not.toContain("/tmp/storm-staging/plugins:/plugins:ro");
+    expect(args).not.toContain(
+      `${path.join("/tmp/storm-staging/plugins", "")}:/plugins:ro`,
+    );
     expect(args).toContain("1000:3000");
     expect(args).toContain("2000");
     expect(args).toContain("type=volume,destination=/data,volume-nocopy");
@@ -329,18 +354,15 @@ describe("docker CLI timeouts", () => {
   it("kills wedged docker children cleanly when timeoutMs expires", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "mc-docker-timeout-"));
     const pidFile = path.join(root, "docker.pid");
-    const fakeDocker = path.join(root, "docker");
     try {
-      await Bun.write(
-        fakeDocker,
-        `#!${process.execPath}
-import { writeFileSync } from "node:fs";
+      await writeFakeDocker(
+        root,
+        `import { writeFileSync } from "node:fs";
 writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
 setInterval(() => {}, 10_000);
 `,
       );
-      await chmod(fakeDocker, 0o755);
-      vi.stubEnv("PATH", `${root}:${Bun.env["PATH"] ?? ""}`);
+      vi.stubEnv("PATH", prependPath(root));
 
       await expect(
         docker(["info", "--format", "{{.ServerVersion}}"], { timeoutMs: 300 }),
@@ -358,17 +380,14 @@ setInterval(() => {}, 10_000);
 
   it("surfaces non-zero docker preflight failures with context", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "mc-docker-preflight-"));
-    const fakeDocker = path.join(root, "docker");
     try {
-      await Bun.write(
-        fakeDocker,
-        String.raw`#!${process.execPath}
-process.stderr.write("Cannot connect to the Docker daemon\n");
+      await writeFakeDocker(
+        root,
+        String.raw`process.stderr.write("Cannot connect to the Docker daemon\n");
 process.exit(1);
 `,
       );
-      await chmod(fakeDocker, 0o755);
-      vi.stubEnv("PATH", `${root}:${Bun.env["PATH"] ?? ""}`);
+      vi.stubEnv("PATH", prependPath(root));
 
       const provider = new DockerSandboxProvider({
         repoRoot: root,
@@ -426,8 +445,6 @@ async function probeProxy(port: number): Promise<string> {
 describe("docker restart port reconciliation", () => {
   it("persists reassigned ports for plain sandboxes and recreates real-map capture proxies", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "mc-docker-restart-"));
-    const stateFile = path.join(root, "ps-output.txt");
-    const fakeDocker = path.join(root, "docker");
     const backendA = await listenEchoBackend("before");
     const backendB = await listenEchoBackend("after");
     const store = new SandboxStore(path.join(root, "sandboxes"));
@@ -436,13 +453,14 @@ describe("docker restart port reconciliation", () => {
       store,
       owner: "me@host",
     });
+    let psOutput = "";
+    const dockerSpy = vi
+      .spyOn(dockerCli, "docker")
+      .mockImplementation(async (argv) => ({
+        stdout: argv[0] === "ps" ? psOutput : "",
+        stderr: "",
+      }));
     try {
-      await Bun.write(
-        fakeDocker,
-        `#!${process.execPath}\nimport { readFileSync } from "node:fs";\nif (process.argv[2] === "ps") process.stdout.write(readFileSync(${JSON.stringify(stateFile)}, "utf8"));\n`,
-      );
-      await chmod(fakeDocker, 0o755);
-      vi.stubEnv("PATH", `${root}:${Bun.env["PATH"] ?? ""}`);
       vi.stubEnv("TOOLKIT_MC_INSTANCE", "");
 
       const baseRecord = (
@@ -477,10 +495,7 @@ describe("docker restart port reconciliation", () => {
         baseRecord("sbx-bb0002", "222222222222bbbb", "real-map"),
       );
 
-      await Bun.write(
-        stateFile,
-        `${rowLine({ cid: "111111111111", id: "sbx-aa0001", ports: [41_001, 41_002, 41_003] })}\n${rowLine({ cid: "222222222222", id: "sbx-bb0002", ports: [backendA.port, 42_002, 42_003] })}\n`,
-      );
+      psOutput = `${rowLine({ cid: "111111111111", id: "sbx-aa0001", ports: [41_001, 41_002, 41_003] })}\n${rowLine({ cid: "222222222222", id: "sbx-bb0002", ports: [backendA.port, 42_002, 42_003] })}\n`;
       const firstList = await provider.list();
       const plainFirst = firstList.find((r) => r.id === "sbx-aa0001");
       const realFirst = firstList.find((r) => r.id === "sbx-bb0002");
@@ -496,10 +511,7 @@ describe("docker restart port reconciliation", () => {
       const firstProxyPort = realFirst?.endpoints.game.port ?? 0;
       expect(await probeProxy(firstProxyPort)).toContain("before:");
 
-      await Bun.write(
-        stateFile,
-        `${rowLine({ cid: "111111111111", id: "sbx-aa0001", ports: [51_001, 51_002, 51_003] })}\n${rowLine({ cid: "222222222222", id: "sbx-bb0002", ports: [backendB.port, 52_002, 52_003] })}\n`,
-      );
+      psOutput = `${rowLine({ cid: "111111111111", id: "sbx-aa0001", ports: [51_001, 51_002, 51_003] })}\n${rowLine({ cid: "222222222222", id: "sbx-bb0002", ports: [backendB.port, 52_002, 52_003] })}\n`;
       const secondList = await provider.list();
       const plainSecond = secondList.find((r) => r.id === "sbx-aa0001");
       const realSecond = secondList.find((r) => r.id === "sbx-bb0002");
@@ -521,6 +533,7 @@ describe("docker restart port reconciliation", () => {
       await provider.destroy("sbx-bb0002").catch(() => {
         // Best-effort cleanup when mock docker has no real container.
       });
+      dockerSpy.mockRestore();
       await backendA.close();
       await backendB.close();
       vi.unstubAllEnvs();
@@ -536,3 +549,77 @@ function rowLine(row: {
 }): string {
   return `${row.cid}\t${row.id}\t1791079200000\ttrue\trunning\t127.0.0.1:${row.ports[0].toString()}->25565/tcp, 127.0.0.1:${row.ports[1].toString()}->25575/tcp, 127.0.0.1:${row.ports[2].toString()}->25580/tcp\tme@host\t${process.pid.toString()}`;
 }
+
+async function captureSeedCalls(
+  prefix: string,
+  runs: readonly { hasMapSource: boolean; hasSavedWorld?: boolean }[],
+): Promise<(readonly string[])[][]> {
+  const root = await mkdtemp(path.join(os.tmpdir(), prefix));
+  const perRun: (readonly string[])[][] = [];
+  const spy = vi.spyOn(dockerCli, "docker").mockImplementation(async () => ({
+    stdout: "",
+    stderr: "",
+  }));
+  try {
+    for (const flags of runs) {
+      const calls: (readonly string[])[] = [];
+      spy.mockImplementation(async (argv) => {
+        calls.push(argv);
+        return { stdout: "", stderr: "" };
+      });
+      await seedSandboxContainer({
+        id: "sbx-abc123",
+        owner: "me@host",
+        expiresAtMs: 1_800_000_000_000,
+        containerId: "container-1",
+        dir: root,
+        image: "itzg/minecraft-server:test@sha256:0",
+        publishedStorm: false,
+        seedFiles: [],
+        ...flags,
+      });
+      perRun.push(calls);
+    }
+    return perRun;
+  } finally {
+    spy.mockRestore();
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+describe("seedSandboxContainer world permissions", () => {
+  it("normalizes write permissions on /data/world and /data/config for real-map imports", async () => {
+    const [calls] = await captureSeedCalls("mc-seed-map-", [
+      { hasMapSource: true },
+    ]);
+    const chmodCall = calls?.find(
+      (argv) => argv[0] === "run" && argv.includes("chmod"),
+    );
+    expect(chmodCall).toBeDefined();
+    expect(chmodCall).toContain("--user");
+    expect(chmodCall).toContain("0:0");
+    expect(chmodCall?.slice(-4)).toEqual([
+      "-R",
+      "a+rwX",
+      "/data/world",
+      "/data/config",
+    ]);
+  });
+
+  it("normalizes write permissions on /data/world for saved-world imports and skips chmod for stock worlds", async () => {
+    const [savedCalls, stockCalls] = await captureSeedCalls("mc-seed-world-", [
+      { hasMapSource: false, hasSavedWorld: true },
+      { hasMapSource: false, hasSavedWorld: false },
+    ]);
+    const chmodCall = savedCalls?.find(
+      (argv) => argv[0] === "run" && argv.includes("chmod"),
+    );
+    expect(chmodCall).toBeDefined();
+    expect(chmodCall).toContain("--user");
+    expect(chmodCall).toContain("0:0");
+    expect(chmodCall?.slice(-3)).toEqual(["-R", "a+rwX", "/data/world"]);
+    expect(
+      stockCalls?.some((argv) => argv[0] === "run" && argv.includes("chmod")),
+    ).toBe(false);
+  });
+});

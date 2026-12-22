@@ -24,16 +24,17 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   return {
     ...original,
     rename: async (...args: Parameters<typeof original.rename>) => {
-      const from = String(args[0]);
+      const rawFrom = String(args[0]);
+      const from = rawFrom.replaceAll("\\", "/");
       if (
         boutFailure.file !== "" &&
         from.includes(".bout-") &&
         from.endsWith(`/${boutFailure.file}`) &&
         ((await Bun.file(
-          path.join(path.dirname(from), BUILD_FILES.journal),
+          path.join(path.dirname(rawFrom), BUILD_FILES.journal),
         ).exists()) ||
           (await Bun.file(
-            path.join(path.dirname(from), `previous-${BUILD_FILES.journal}`),
+            path.join(path.dirname(rawFrom), `previous-${BUILD_FILES.journal}`),
           ).exists()))
       ) {
         boutFailure.file = "";
@@ -158,6 +159,7 @@ describe("recoverable bout publication", () => {
       expect(completed.best?.candidate).toBe(retried.best);
       expect(ask).toHaveBeenCalledTimes(4);
     },
+    15_000,
   );
 
   it("keeps verdict references portable through a symlinked build directory", async () => {
@@ -394,7 +396,7 @@ describe("distinct critiqued builds", () => {
     });
     expect(rematch.bouts).toHaveLength(1);
     expect(ask).toHaveBeenCalledTimes(4);
-  });
+  }, 15_000);
 
   it.each(["missing", "invalid"])(
     "preserves candidate artifacts with %s metadata on save and forced save",

@@ -262,6 +262,7 @@ export class DockerSandboxProvider implements SandboxProvider {
         image: profile.image,
         publishedStorm: isPublishedStorm(request.profile),
         hasMapSource: mapSource !== undefined,
+        hasSavedWorld: request.worldDirectory !== undefined,
         seedFiles,
       });
       progress("booting Paper");

@@ -4,6 +4,7 @@ import { ConnectedClientStateShape } from "./client-socket.ts";
 import { GameModeSchema } from "./bridge.ts";
 import { SandboxIdSchema } from "./ipc.ts";
 import { LIVE_TARGET_ID } from "./live.ts";
+import { isAbsoluteLocalPath } from "./local-path.ts";
 const uiLimits = z
   .strictObject({
     minimumGuiScale: z.number().int().positive(),
@@ -127,7 +128,10 @@ export const ClientCaptureRequestSchema = z.strictObject({
   /** Absolute .png path to copy the capture to. */
   out: z
     .string()
-    .regex(/^\/.*\.png$/u, "out must be an absolute .png path")
+    .refine(
+      (value) => isAbsoluteLocalPath(value) && value.endsWith(".png"),
+      "out must be an absolute .png path",
+    )
     .optional(),
 });
 

@@ -34,7 +34,7 @@ export async function boutVerdict(
   const key = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const parent = await buildArtifactPath(workspace, BUILD_FILES.judgeDir);
   const file = path.join(parent, `pair-bout-${key}.json`);
-  const relative = path.join(BUILD_FILES.judgeDir, path.basename(file));
+  const relative = path.posix.join(BUILD_FILES.judgeDir, path.basename(file));
   let present = false;
   try {
     await lstat(file);

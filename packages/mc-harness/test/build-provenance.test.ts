@@ -92,7 +92,9 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   return {
     ...original,
     rename: async (...args: Parameters<typeof original.rename>) => {
-      const [from, to] = args.map(String);
+      const [from, to] = args.map((value) =>
+        String(value).replaceAll("\\", "/"),
+      );
       if (
         restoreFailure.enabled &&
         from?.includes(".pick-") === true &&

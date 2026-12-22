@@ -43,7 +43,10 @@ it("retains and resolves a custom suite path instead of selecting TSMC", async (
     const restored = await readSuiteRun(store, cache, run.id);
     expect(restored).toEqual(run);
     expect(retainedSuiteFile("/another-checkout", restored)).toBe(
-      "/another-checkout/packages/the-storm/tools/captures/custom.ts",
+      path.join(
+        "/another-checkout",
+        "packages/the-storm/tools/captures/custom.ts",
+      ),
     );
     for (const suiteFile of [
       "../custom.ts",

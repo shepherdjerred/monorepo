@@ -33,6 +33,19 @@ function tryKill(
 async function stopWedgedDockerProcess(
   child: ReturnType<typeof Bun.spawn>,
 ): Promise<void> {
+  if (process.platform === "win32" && child.pid > 0) {
+    try {
+      Bun.spawnSync(["taskkill", "/PID", child.pid.toString(), "/T", "/F"], {
+        stdout: "ignore",
+        stderr: "ignore",
+        windowsHide: true,
+      });
+    } catch {
+      tryKill(child, "SIGKILL");
+    }
+    await Promise.race([child.exited, Bun.sleep(500)]);
+    return;
+  }
   if (!tryKill(child, "SIGTERM")) return;
   const terminated = await Promise.race([
     child.exited.then(() => true),

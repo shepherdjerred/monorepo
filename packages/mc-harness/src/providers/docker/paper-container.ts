@@ -174,6 +174,7 @@ export async function seedSandboxContainer(options: {
   image: string;
   publishedStorm: boolean;
   hasMapSource: boolean;
+  hasSavedWorld?: boolean;
   seedFiles: readonly { source: string; target: string }[];
 }): Promise<void> {
   const slow = { timeoutMs: BOOT_TIMEOUT_MS };
@@ -228,6 +229,10 @@ export async function seedSandboxContainer(options: {
       slow,
     );
   }
+  const writableDirs: string[] = [];
+  if (options.hasMapSource || options.hasSavedWorld === true) {
+    writableDirs.push("/data/world");
+  }
   if (options.hasMapSource) {
     const config = path.join(options.dir, "config");
     await mkdir(config, { mode: 0o777 });
@@ -236,11 +241,19 @@ export async function seedSandboxContainer(options: {
       "_version: 31\nproxies:\n  proxy-protocol: true\n",
     );
     await docker(["cp", config, `${options.containerId}:/data/`], slow);
+    writableDirs.push("/data/config");
+  }
+  if (writableDirs.length > 0) {
+    // Windows hosts cannot set POSIX write bits before `docker cp`; normalize
+    // imported world/config trees inside the container so UID 1000 Paper can
+    // acquire world/session.lock and update config.
     await docker(
       [
         "run",
         "--rm",
         ...helperLabels,
+        "--user",
+        "0:0",
         "--volumes-from",
         options.containerId,
         "--entrypoint",
@@ -248,7 +261,7 @@ export async function seedSandboxContainer(options: {
         options.image,
         "-R",
         "a+rwX",
-        "/data/config",
+        ...writableDirs,
       ],
       slow,
     );

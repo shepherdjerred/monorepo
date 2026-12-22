@@ -114,11 +114,12 @@ async function renderVideo(
     const original = path.join(inputDir, entry.file);
     if ((await sha256(original)) !== entry.sha256)
       throw new Error(`Source frame changed: ${entry.file}`);
-    const metadata = await sharp(original).metadata();
+    const originalBytes = await Bun.file(original).bytes();
+    const metadata = await sharp(originalBytes).metadata();
     if (metadata.width !== width || metadata.height !== height)
       throw new Error("Source frame dimensions differ");
     const milliseconds = (entry.frame.index * 1000) / receipt.fps;
-    await sharp(original)
+    await sharp(originalBytes)
       .composite([
         {
           input: Buffer.from(
@@ -179,7 +180,7 @@ async function renderVideo(
   }
   const first = receipt.frames[0];
   if (first === undefined) throw new Error("Missing poster frame");
-  await sharp(path.join(inputDir, first.file))
+  await sharp(await Bun.file(path.join(inputDir, first.file)).bytes())
     .webp({ quality: 90 })
     .toFile(path.join(destination, "poster.webp"));
   for (const entry of receipt.frames)
@@ -195,18 +196,19 @@ async function renderImage(
 ) {
   if (cues.some((cue) => cue.atStep !== undefined))
     throw new Error("Step annotations require a recorded clip");
-  const metadata = await sharp(source).metadata();
+  const sourceBytes = await Bun.file(source).bytes();
+  const metadata = await sharp(sourceBytes).metadata();
   if (metadata.width <= 0 || metadata.height <= 0)
     throw new Error("Missing image dimensions");
   const width = metadata.width;
   const height = metadata.height;
-  await sharp(source)
+  await sharp(sourceBytes)
     .webp({ quality: 90 })
     .toFile(path.join(destination, "original.webp"));
-  await sharp(source)
+  await sharp(sourceBytes)
     .webp({ quality: 90 })
     .toFile(path.join(destination, "poster.webp"));
-  await sharp(source)
+  await sharp(sourceBytes)
     .composite([{ input: Buffer.from(overlaySvg(cues, width, height)) }])
     .webp({ quality: 90 })
     .toFile(path.join(destination, "annotated.webp"));

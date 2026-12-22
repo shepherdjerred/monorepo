@@ -1,5 +1,33 @@
+import { access, lstat } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { z } from "zod";
+
+/**
+ * Detects an AF_UNIX control socket across POSIX and Windows.
+ * On Windows, Bun's `lstat()` throws `EACCES` on AF_UNIX reparse points while
+ * `access()` succeeds; regular files succeed in `lstat()` with `isSocket() === false`.
+ */
+export async function isControlSocketPresent(
+  socketPath: string,
+): Promise<boolean> {
+  try {
+    const info = await lstat(socketPath);
+    return info.isSocket();
+  } catch (error) {
+    const code =
+      error instanceof Error && "code" in error ? error.code : undefined;
+    if (code === "ENOENT") return false;
+    if (code === "EACCES" && process.platform === "win32") {
+      try {
+        await access(socketPath);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    throw error;
+  }
+}
 
 export const RequestSchema = z.strictObject({
   version: z.literal(1),

@@ -3,7 +3,9 @@ import path from "node:path";
 import { access, cp, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { z } from "zod";
 import { RunSchema, type CaptureRun } from "#src/capture/model.ts";
+import { toPosixPath } from "#protocol/local-path.ts";
 import { DocsFramesSchema } from "#protocol/media.ts";
+import { findPidsByCommandLine } from "#protocol/process-lookup.ts";
 import { retainBlob, cachedBlob, type BlobStore } from "./store.ts";
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/u);
@@ -52,7 +54,7 @@ export function retainedSuiteFile(repoRoot: string, run: SuiteRun): string {
 }
 
 export function relativeSuiteFile(repoRoot: string, file: string): string {
-  return suiteFile.parse(path.relative(repoRoot, file));
+  return suiteFile.parse(toPosixPath(path.relative(repoRoot, file)));
 }
 
 export async function archiveCapture(
@@ -204,27 +206,14 @@ async function ignoreBestEffort(action: Promise<unknown>): Promise<void> {
 }
 
 function defaultSessionAlive(bootstrapPath: string): boolean {
-  const marker = `-Dstorm.client.session=${bootstrapPath}`;
-  const result = Bun.spawnSync(["pgrep", "-f", bootstrapPath], {
-    stdout: "pipe",
-    stderr: "ignore",
-    windowsHide: true,
-  });
-  if (result.exitCode !== 0) return false;
-  const pids = result.stdout
-    .toString()
-    .trim()
-    .split("\n")
-    .map(Number)
-    .filter((pid) => Number.isInteger(pid) && pid > 1 && pid !== process.pid);
-  return pids.some((pid) => {
-    const info = Bun.spawnSync(["ps", "-p", String(pid), "-o", "command="], {
-      stdout: "pipe",
-      stderr: "ignore",
-      windowsHide: true,
-    });
-    return info.exitCode === 0 && info.stdout.toString().includes(marker);
-  });
+  try {
+    return (
+      findPidsByCommandLine(`-Dstorm.client.session=${bootstrapPath}`).length >
+      0
+    );
+  } catch {
+    return false;
+  }
 }
 
 async function archiveHarnessDirectories(

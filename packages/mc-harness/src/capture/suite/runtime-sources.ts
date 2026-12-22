@@ -1,5 +1,6 @@
 import path from "node:path";
 import { z } from "zod";
+import { toPosixPath } from "#protocol/local-path.ts";
 import { command } from "./process.ts";
 
 export const RuntimeSourcePathSchema = z
@@ -22,7 +23,9 @@ export async function verifyRuntimeInputs(
   git: (argv: string[]) => Promise<string> = command,
 ): Promise<void> {
   if (suiteFile !== undefined)
-    RuntimeSourcePathSchema.parse(path.relative(repoRoot, suiteFile));
+    RuntimeSourcePathSchema.parse(
+      toPosixPath(path.relative(repoRoot, suiteFile)),
+    );
   const paths = await Promise.all([
     git(["git", "-C", repoRoot, "diff", "--name-only", "-z", "HEAD"]),
     git([

@@ -20,7 +20,7 @@ import {
   normalizeDataPath,
   RwfListResponseSchema,
 } from "#protocol/files.ts";
-import { isAbsoluteLocalPath } from "#protocol/local-path.ts";
+import { isAbsoluteLocalPath, toPosixPath } from "#protocol/local-path.ts";
 import { Kubectl } from "#providers/kubernetes/kubectl.ts";
 import {
   type DataFiles,
@@ -256,9 +256,12 @@ class LocalDataFiles implements DataFiles {
     if (real === null) {
       return null;
     }
-    return real.startsWith(`${this.root}/`)
-      ? `/data/${real.slice(this.root.length + 1)}`
-      : real;
+    const rel = path.relative(this.root, real);
+    if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) {
+      const posix = toPosixPath(rel);
+      return posix === "" ? "/data" : `/data/${posix}`;
+    }
+    return toPosixPath(real);
   }
 
   async list(abs: string, recursive: boolean): Promise<RawEntry[]> {
@@ -268,7 +271,7 @@ class LocalDataFiles implements DataFiles {
       names.map(async (rel) => {
         const info = await lstat(path.join(dir, rel));
         return {
-          rel,
+          rel: toPosixPath(rel),
           type: info.isSymbolicLink() ? "link" : info.isFile() ? "file" : "dir",
           size: info.size,
           mtime: info.mtime.toISOString(),
