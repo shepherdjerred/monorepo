@@ -193,13 +193,18 @@ test("rejects inactive recipes even when an original is provided", () => {
 
 test("accepts a signed multi-image subset only when every target has the same owner", () => {
   const targets = ["media", "streambot"];
+  const owners = publicationOwners();
+  const sharedOwners = { ...owners, image: () => "shared-service" };
   const originals = new Map(
-    targets.map((target) => [target, original(target)]),
+    targets.map((target) => [
+      target,
+      { ...original(target), serviceId: "shared-service" },
+    ]),
   );
   expect(
     signedTargets(
       { ...input, targets, originalArtifacts: [...originals.values()] },
-      publicationOwners(),
+      sharedOwners,
       originals,
     ),
   ).toEqual(targets);

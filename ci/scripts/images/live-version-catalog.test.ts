@@ -65,7 +65,7 @@ test("all canonical recipes match image-targets.json and have a fixed component/
   });
   expect(CANONICAL_IMAGE_TARGETS).toContain("media");
   expect(imageIdentity("media")).toEqual({
-    serviceId: "streambot",
+    serviceId: "media",
     component: "image:media",
     kind: "image",
     uri: "docker.io/shepherdjerred/media",
