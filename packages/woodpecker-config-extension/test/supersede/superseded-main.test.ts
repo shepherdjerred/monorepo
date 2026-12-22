@@ -47,7 +47,7 @@ function sha(num: number): string {
 type MockWorkflow = {
   readonly name: string;
   readonly state: string;
-  readonly started?: number;
+  readonly started?: number | null;
 };
 
 type MockPipeline = {
@@ -57,8 +57,8 @@ type MockPipeline = {
   readonly branch: string;
   readonly event: string;
   readonly status: string;
-  readonly created?: number;
-  readonly workflows: readonly MockWorkflow[];
+  readonly created?: number | null;
+  readonly workflows: readonly MockWorkflow[] | null;
 };
 
 function makeMainPipeline(
@@ -386,6 +386,39 @@ describe("rapid merge-train burst supersession", () => {
     const boundaryResult = await boundary.run(205, sha(205), baseCreated + 120);
     expect(boundaryResult.canceledPipelines).toEqual([201]);
     expect(boundaryResult.keptPipelines).toEqual([]);
+  });
+
+  test("handles Go null started/workflows fields and created status during rapid bursts", async () => {
+    const baseCreated = 1_790_000_000;
+    const pipelines: MockPipeline[] = [
+      {
+        number: 401,
+        commit: sha(401),
+        ref: "refs/heads/main",
+        branch: "main",
+        event: "push",
+        status: "running",
+        created: baseCreated,
+        workflows: [
+          { name: "verify", state: "running", started: baseCreated + 2 },
+          { name: "images", state: "pending", started: null },
+        ],
+      },
+      {
+        number: 402,
+        commit: sha(402),
+        ref: "refs/heads/main",
+        branch: "main",
+        event: "push",
+        status: "created",
+        created: baseCreated + 10,
+        workflows: null,
+      },
+    ];
+    const harness = createSupersedeHarness({ pipelines });
+    const result = await harness.run(403, sha(403), baseCreated + 25);
+    expect(result.canceledPipelines).toEqual([401, 402]);
+    expect(result.keptPipelines).toEqual([]);
   });
 
   test("still protects >120s-old running pipelines, publishing pipelines, and non-ahead bursts", async () => {

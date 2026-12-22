@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { KeyObject } from "node:crypto";
 import { ConfigExtensionRequestSchema, type Pipeline } from "#src/schemas.ts";
-import { authorizePipeline } from "#src/authorization.ts";
+import { authorizePipeline, TRUSTED_ACTORS } from "#src/authorization.ts";
 import { verifySignedRequest } from "#src/signature.ts";
 import { isWorkEvent } from "#src/pipeline/select.ts";
 import {
@@ -93,6 +93,14 @@ export type AppOptions = {
   ) => Promise<unknown>;
 };
 
+function isNonWorkPrLifecycleEvent(pipeline: Pipeline): boolean {
+  return (
+    pipeline.event === "pull_request_closed" ||
+    (pipeline.event === "pull_request_metadata" &&
+      !isPrVerificationEvent(pipeline))
+  );
+}
+
 async function authenticatedRequest(context: Context, options: AppOptions) {
   const body = await context.req.text();
   const headers: Record<string, string> = {};
@@ -111,6 +119,17 @@ async function authenticatedRequest(context: Context, options: AppOptions) {
   const { repo, pipeline } = parsed.data;
   const authorization = authorizePipeline(pipeline);
   if (!authorization.allowed) {
+    // Non-work PR lifecycle webhooks (merge-bot closing/retargeting PRs,
+    // review bots editing descriptions/labels) never run CI for any actor.
+    // Returning empty configs avoids recording spurious 403 error pipelines
+    // against a trusted PR's head SHA.
+    if (
+      !pipeline.from_fork &&
+      isNonWorkPrLifecycleEvent(pipeline) &&
+      TRUSTED_ACTORS.includes(pipeline.author)
+    ) {
+      return context.json({ configs: [] });
+    }
     console.warn(`refused pipeline for ${repo.name}: ${authorization.reason}`);
     return context.json({ error: "actor is not permitted to run CI" }, 403);
   }

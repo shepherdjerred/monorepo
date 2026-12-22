@@ -257,17 +257,35 @@ export function requiresPrWoodpecker(snapshot: Snapshot): boolean {
   );
 }
 
+function isIgnorableEmptyTrainFirstError(
+  pipeline: WoodpeckerPipeline,
+): boolean {
+  if (
+    pipeline.status.toLowerCase() !== "error" ||
+    pipeline.workflows.length > 0
+  ) {
+    return false;
+  }
+  if (pipeline.event === "pull_request_metadata") return true;
+  const errors = nonWarningPipelineErrors(pipeline);
+  return (
+    errors.length > 0 &&
+    errors.every((entry) => entry.message === "pipeline definition not found")
+  );
+}
+
 /** Under Merge-Train-First (`!requiresPrWoodpecker`), a cancelled legacy PR
- * pipeline or a passing draft-preflight on a now-ready PR is not a blocking
- * standalone PR CI run. Only an actively running or genuinely failing
- * standalone pipeline affects readiness. */
+ * pipeline, a passing draft-preflight on a now-ready PR, or a zero-workflow
+ * skipped/metadata error is not a blocking standalone PR CI run. Only an
+ * actively running or genuinely failing standalone pipeline affects readiness. */
 export function effectivePrPipeline(
   snapshot: Snapshot,
 ): WoodpeckerPipeline | null {
   const { pipeline } = snapshot;
   if (pipeline === null || requiresPrWoodpecker(snapshot)) return pipeline;
   if (
-    IGNORED_TRAIN_FIRST_PIPELINE_STATUSES.has(pipeline.status.toLowerCase())
+    IGNORED_TRAIN_FIRST_PIPELINE_STATUSES.has(pipeline.status.toLowerCase()) ||
+    isIgnorableEmptyTrainFirstError(pipeline)
   ) {
     return null;
   }

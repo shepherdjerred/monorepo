@@ -248,11 +248,19 @@ describe("merge train worker", () => {
       pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/900",
     });
 
-    const stale = makeTrainIO({ main: vi.fn(async () => NEW_BASE) });
+    const cancelTrainPipeline = vi.fn(() => Promise.resolve());
+    const stale = makeTrainIO({
+      main: vi.fn(async () => NEW_BASE),
+      cancelTrainPipeline,
+    });
     expect(await runMergeTrainWork(work, stale.io)).toMatchObject({
       kind: "stale-base",
       newBaseSha: NEW_BASE,
     });
+    expect(cancelTrainPipeline).toHaveBeenCalledWith(
+      "merge-train/MT-7-a1",
+      TRAIN_SHA,
+    );
   });
 
   test("Mode B2 landTrain merges verified PRs sequentially, verifies expectedTreeSha, and holds on pending main", async () => {

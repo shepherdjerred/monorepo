@@ -140,12 +140,12 @@ export type CancelSupersededMainInput = {
 };
 
 function isWithinRapidMergeBurst(
-  currentCreated: number | undefined,
-  candidateCreated: number | undefined,
+  currentCreated: number | null | undefined,
+  candidateCreated: number | null | undefined,
 ): boolean {
   if (
-    currentCreated === undefined ||
-    candidateCreated === undefined ||
+    currentCreated == null ||
+    candidateCreated == null ||
     currentCreated <= 0 ||
     candidateCreated <= 0
   ) {
@@ -181,7 +181,8 @@ async function revalidateAndCancel(input: {
   ) {
     throw new Error("Main supersession identity changed during revalidation");
   }
-  if (!["pending", "running"].includes(fresh.status)) return "settled";
+  if (!["created", "pending", "running"].includes(fresh.status))
+    return "settled";
   if (hasStartedPublicationWorkflow(fresh.workflows)) return "publishing";
   if (
     needProtectedRunner &&
@@ -198,7 +199,7 @@ async function revalidateAndCancel(input: {
     if (
       after.number !== fresh.number ||
       after.commit !== fresh.commit ||
-      ["pending", "running"].includes(after.status)
+      ["created", "pending", "running"].includes(after.status)
     ) {
       throw error;
     }
@@ -340,9 +341,9 @@ export async function cleanupSupersededMain(input: {
   try {
     if ((await enabled?.()) !== true) return;
     await cancel?.(repoId, pipeline, defaultBranch);
-  } catch {
+  } catch (error) {
     console.warn(
-      "Main supersession cleanup failed; preserving current pipeline",
+      `Main supersession cleanup failed; preserving current pipeline: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 }

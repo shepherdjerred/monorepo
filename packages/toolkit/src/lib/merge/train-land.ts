@@ -28,6 +28,7 @@ export type TrainLandIO = TrainGitApi & {
     branch: string,
     sha: string,
   ) => Promise<{ pipeline: WoodpeckerPipeline; url: string } | null>;
+  cancelTrainPipeline?: (branch: string, sha: string) => Promise<void>;
   sleep?: (ms: number) => Promise<void>;
 };
 
@@ -46,19 +47,33 @@ function pipelineCiWindow(pipeline: WoodpeckerPipeline) {
   };
 }
 
+async function cleanupStaleTrain(
+  work: MergeTrainWork,
+  io: TrainLandIO,
+): Promise<void> {
+  if (work.branchName !== null && work.trainSha !== null) {
+    try {
+      await io.cancelTrainPipeline?.(work.branchName, work.trainSha);
+    } catch {
+      // Best-effort cancellation; stale train re-assembly proceeds regardless.
+    }
+  }
+  if (work.branchName !== null) {
+    try {
+      await deleteBranchRef(io, work.branchName);
+    } catch {
+      // Cleanup will retry asynchronously if delete fails here.
+    }
+  }
+}
+
 export async function verifyTrain(
   work: MergeTrainWork,
   io: TrainLandIO,
 ): Promise<MergeTrainOutcome> {
   const currentMain = await io.main();
   if (currentMain !== work.baseSha) {
-    if (work.branchName !== null) {
-      try {
-        await deleteBranchRef(io, work.branchName);
-      } catch {
-        // Cleanup will retry asynchronously if delete fails here.
-      }
-    }
+    await cleanupStaleTrain(work, io);
     return {
       kind: "stale-base",
       newBaseSha: currentMain,

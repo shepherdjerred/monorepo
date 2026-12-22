@@ -469,6 +469,58 @@ test("ruleset without ci/woodpecker/pr/* is ready without a standalone PR pipeli
     workflows: [{ name: "draft-preflight", state: "failure" }],
   };
   expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("failure");
+
+  // Zero-workflow pull_request_metadata error (e.g. review/merge bot edit 403)
+  // and manual restart of skipped Merge-Train-First PR ("pipeline definition not found")
+  // do not block queue admission.
+  snapshot.pipeline = {
+    number: 16,
+    commit: CI_HEAD,
+    event: "pull_request_metadata",
+    status: "error",
+    workflows: [],
+    errors: [
+      {
+        type: "generic",
+        message: "actor is not permitted to run CI",
+        is_warning: false,
+      },
+    ],
+  };
+  expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("ready");
+
+  snapshot.pipeline = {
+    number: 17,
+    commit: CI_HEAD,
+    event: "pull_request",
+    status: "error",
+    workflows: [],
+    errors: [
+      {
+        type: "generic",
+        message: "pipeline definition not found",
+        is_warning: false,
+      },
+    ],
+  };
+  expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("ready");
+
+  // A genuine zero-workflow pull_request config error still fails fast.
+  snapshot.pipeline = {
+    number: 18,
+    commit: CI_HEAD,
+    event: "pull_request",
+    status: "error",
+    workflows: [],
+    errors: [
+      {
+        type: "generic",
+        message: "yaml syntax error in generated pipeline",
+        is_warning: false,
+      },
+    ],
+  };
+  expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("failure");
 });
 
 test("main stays red during recovery, detects early failure, and clears on success", () => {
