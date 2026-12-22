@@ -1,13 +1,24 @@
 import {
+  Chip,
   DescriptionList,
   RelativeTime,
+  StatusGlyph,
   type DescriptionItem,
 } from "@shepherdjerred/console-ui";
+import type { FlagsExceptionMetadata } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import {
   useFlagMetadata,
   type FlagMetadata,
 } from "@shepherdjerred/flags/client/management-api.ts";
 import { actorLabel, addedText } from "./history-model.ts";
+import {
+  EXCEPTION_STATUS_LABEL,
+  exceptionSeverity,
+  httpUrlOrUndefined,
+  hubExperimentUrl,
+  isOverdueException,
+  trackerIssueUrl,
+} from "./review-model.ts";
 
 /** A deployment's flag descriptions by key, for the table and its search. */
 export function descriptionsOf(
@@ -20,16 +31,105 @@ export function descriptionsOf(
   );
 }
 
+/** A deployment's declared default-off / targeted exception metadata by key. */
+export function exceptionsOf(
+  flags: readonly FlagMetadata[] | undefined,
+): ReadonlyMap<string, FlagsExceptionMetadata> {
+  return new Map(
+    (flags ?? []).flatMap((flag) =>
+      flag.exception === undefined ? [] : [[flag.key, flag.exception] as const],
+    ),
+  );
+}
+
 const INVENTORY_FACTS = [
   { name: "owner", label: "Owner" },
   { name: "namespace", label: "Namespace" },
   { name: "source", label: "Source" },
 ] as const;
 
+function exceptionItems(exception: FlagsExceptionMetadata): DescriptionItem[] {
+  const overdue = isOverdueException(exception);
+  const label = EXCEPTION_STATUS_LABEL[exception.status];
+  const items: DescriptionItem[] = [
+    {
+      label: "Lifecycle",
+      value: (
+        <span className="ui-chips">
+          <Chip severity={exceptionSeverity(exception)}>{label}</Chip>
+          {overdue ? <StatusGlyph severity="error" label="Overdue" /> : null}
+        </span>
+      ),
+      wide: true,
+    },
+    {
+      label: "Reason",
+      value: exception.reason,
+      wide: true,
+    },
+  ];
+  if (exception.whereToTest !== undefined) {
+    const url = httpUrlOrUndefined(exception.whereToTest);
+    items.push({
+      label: "Where to test",
+      value:
+        url === undefined ? (
+          exception.whereToTest
+        ) : (
+          <a href={url} target="_blank" rel="noreferrer">
+            {exception.whereToTest}
+          </a>
+        ),
+      wide: true,
+    });
+  }
+  if (exception.enableWhen !== undefined) {
+    items.push({
+      label: "Enable when",
+      value: exception.enableWhen,
+      wide: true,
+    });
+  }
+  if (exception.issue !== undefined) {
+    items.push({
+      label: "Issue",
+      value: (
+        <Chip href={trackerIssueUrl(exception.issue)} external>
+          {exception.issue}
+        </Chip>
+      ),
+    });
+  }
+  if (exception.experimentId !== undefined) {
+    items.push({
+      label: "Experiment",
+      value: (
+        <Chip
+          href={hubExperimentUrl(exception.experimentId)}
+          external
+          title={exception.experimentId}
+        >
+          {exception.experimentId}
+        </Chip>
+      ),
+      mono: true,
+    });
+  }
+  if (exception.reviewBy !== undefined) {
+    items.push({
+      label: "Review by",
+      value: overdue ? `${exception.reviewBy} (overdue)` : exception.reviewBy,
+      mono: true,
+      ...(overdue ? { severity: "error" as const } : {}),
+    });
+  }
+  return items;
+}
+
 /**
  * The inventory's facts about a flag (read-only: they are edited in
  * `managed-flag-inventory.json`): its description, owner, namespace and
- * source, and when it was added and last changed.
+ * source, lifecycle exception metadata, and when it was added and last changed.
  */
 function inventoryItems(
   meta: FlagMetadata,
@@ -38,6 +138,9 @@ function inventoryItems(
   const items: DescriptionItem[] = [];
   if (meta.purpose !== undefined) {
     items.push({ label: "Description", value: meta.purpose, wide: true });
+  }
+  if (meta.exception !== undefined) {
+    items.push(...exceptionItems(meta.exception));
   }
   if (!meta.declared) {
     items.push({

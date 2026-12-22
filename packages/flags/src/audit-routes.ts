@@ -2,7 +2,12 @@ import type { ConsoleEnv } from "@shepherdjerred/console-server";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { FlagsActor } from "./audit.ts";
-import { archiveView, historyView, metadataView } from "./audit-views.ts";
+import {
+  archiveView,
+  exceptionsView,
+  historyView,
+  metadataView,
+} from "./audit-views.ts";
 import type { FlagsPrincipal } from "./auth.ts";
 import type { FlagsRepository } from "./repository.ts";
 import { HISTORY_PAGE_LIMIT } from "./store-shared.ts";
@@ -86,4 +91,6 @@ export function registerAuditRoutes(
   });
 
   app.get("/v1/archive", async (c) => c.json(await archiveView(store)));
+
+  app.get("/v1/exceptions", async (c) => c.json(await exceptionsView(store)));
 }

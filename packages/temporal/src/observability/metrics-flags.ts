@@ -22,7 +22,13 @@ import { register } from "./metrics.ts";
 
 const pairLabels = ["deployment"] as const;
 const flagLabels = [...pairLabels, "flag"] as const;
-const exceptionLabels = [...flagLabels, "issue"] as const;
+const exceptionLabels = [...flagLabels, "issue", "status"] as const;
+
+type RecordedExceptionIdentity = {
+  flag: string;
+  issue: string;
+  status: DefaultOffException["status"];
+};
 
 function recordScopedException(
   entry: DefaultOffException,
@@ -34,16 +40,18 @@ function recordScopedException(
     exception: Gauge<(typeof exceptionLabels)[number]>;
     review: Gauge<(typeof exceptionLabels)[number]>;
   },
-): { flag: string; issue: string } {
-  const identity = { ...flagIdentity, issue: entry.issue };
+): RecordedExceptionIdentity {
+  const issue = entry.issue ?? "none";
+  const status = entry.status;
+  const identity = { ...flagIdentity, issue, status };
   gauges.exception.set(identity, 1);
-  if (entry.reviewBy !== undefined) {
+  if ("reviewBy" in entry && entry.reviewBy !== undefined) {
     gauges.review.set(
       identity,
       Date.parse(`${entry.reviewBy}T23:59:59Z`) / 1000,
     );
   }
-  return { flag: flagIdentity.flag, issue: entry.issue };
+  return { flag: flagIdentity.flag, issue, status };
 }
 
 /** A caller updates only successfully parsed documents; failures retain the last good timestamp. */
@@ -83,7 +91,7 @@ export function createFlagInventoryMetrics(
     registers: [registry],
   });
   const expectedIds = new Set(deployments.map((deployment) => deployment.id));
-  const previous = new Map<string, { flag: string; issue: string }[]>();
+  const previous = new Map<string, RecordedExceptionIdentity[]>();
   const previousFlags = new Map<string, string[]>();
   for (const deployment of deployments) {
     expected.set(
@@ -135,7 +143,7 @@ export function createFlagInventoryMetrics(
           state.remove({ ...labels, flag: old, state: value });
         }
       }
-      const exceptions: { flag: string; issue: string }[] = [];
+      const exceptions: RecordedExceptionIdentity[] = [];
       for (const item of flags) {
         const flagIdentity = { ...labels, flag: item.flag.key };
         for (const value of FLAG_ROLLOUT_STATES) {

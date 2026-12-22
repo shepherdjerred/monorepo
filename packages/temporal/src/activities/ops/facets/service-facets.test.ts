@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { managedFlagInventory } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
+import { DEFAULT_OFF_EXCEPTION_STATUSES } from "@shepherdjerred/feature-flags/exception-status.ts";
+import {
+  managedFlagInventory,
+  ManagedFlagInventorySchema,
+} from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { CloudflareClient } from "@shepherdjerred/ops-clients/cloudflare.ts";
 import { GolinkClient } from "@shepherdjerred/ops-clients/golink.ts";
 import { TailscaleClient } from "@shepherdjerred/ops-clients/tailscale.ts";
@@ -326,6 +330,182 @@ describe("bugsink, tracker, and flags facets", () => {
           Promise.resolve(Response.json({ flags: [{ key: 123 }] })),
       }),
     ).rejects.toThrow();
+  });
+});
+
+function createStructuredFlagsInventory(experimentId: string) {
+  const baseFlag = {
+    namespace: "scout",
+    owner: "scout",
+    source: "scout",
+    purpose: "test",
+    type: "boolean" as const,
+    default: false,
+    rollouts: [],
+    rules: [],
+    thresholdRollouts: [],
+  };
+  return ManagedFlagInventorySchema.parse({
+    version: 3,
+    namespaces: [{ key: "scout", name: "Scout", description: "Scout flags" }],
+    environments: [
+      { key: "prod", overrides: [] },
+      { key: "beta", overrides: [] },
+    ],
+    exemptions: [],
+    flags: [
+      {
+        ...baseFlag,
+        key: "overdue-implementing",
+        defaultOffExceptions: [
+          {
+            environment: "prod",
+            status: "implementing",
+            reason: "still building",
+            issue: "AI-10",
+            enableWhen: "PR merged",
+            reviewBy: "2026-11-01",
+          },
+        ],
+      },
+      {
+        ...baseFlag,
+        key: "overdue-rollout-gated",
+        defaultOffExceptions: [
+          {
+            environment: "prod",
+            status: "rollout_gated",
+            reason: "awaiting experiment read",
+            issue: "AI-11",
+            enableWhen: "experiment passes",
+            reviewBy: "2026-11-15",
+            experimentId,
+          },
+        ],
+      },
+      {
+        ...baseFlag,
+        key: "future-implementing",
+        defaultOffExceptions: [
+          {
+            environment: "prod",
+            status: "implementing",
+            reason: "in progress",
+            issue: "AI-12",
+            enableWhen: "feature ready",
+            reviewBy: "2026-12-01",
+          },
+        ],
+      },
+      {
+        ...baseFlag,
+        key: "past-product-review",
+        defaultOffExceptions: [
+          {
+            environment: "prod",
+            status: "product_review",
+            reason: "ready for review",
+            enableWhen: "owner signs off",
+            whereToTest: "https://beta.scout.sjer.red",
+            reviewBy: "2026-10-01",
+          },
+        ],
+      },
+      {
+        ...baseFlag,
+        key: "past-beta-only-and-parked",
+        defaultOffExceptions: [
+          {
+            environment: "beta",
+            status: "beta_only",
+            reason: "beta preview",
+            enableWhen: "beta validated",
+            reviewBy: "2026-09-01",
+          },
+          {
+            environment: "prod",
+            status: "parked",
+            reason: "paused work",
+            issue: "AI-13",
+            enableWhen: "resumed",
+            reviewBy: "2026-10-15",
+          },
+        ],
+      },
+      {
+        ...baseFlag,
+        key: "beta-alerting-prod-review",
+        defaultOffExceptions: [
+          {
+            environment: "beta",
+            status: "implementing",
+            reason: "beta setup",
+            issue: "AI-14",
+            enableWhen: "beta wired",
+            reviewBy: "2026-12-10",
+          },
+          {
+            environment: "prod",
+            status: "product_review",
+            reason: "prod sign-off",
+            enableWhen: "owner approval",
+            whereToTest: "https://beta.scout.sjer.red/demo",
+            reviewBy: "2026-11-25",
+          },
+        ],
+      },
+    ],
+  });
+}
+
+describe("flags facet structured exception statuses", () => {
+  test("counts statuses, alerts only on overdue alerting statuses, and preserves primary metadata", async () => {
+    expect(
+      FlagsFacetSchema.shape.flags.element.shape.exceptionStatus.unwrap()
+        .options,
+    ).toEqual([...DEFAULT_OFF_EXCEPTION_STATUSES]);
+
+    const experimentId = "11111111-1111-4111-8111-111111111111";
+    const facet = await collectFlagsFacet({
+      flagsUrl: "",
+      inventory: createStructuredFlagsInventory(experimentId),
+      now,
+    });
+    expect(FlagsFacetSchema.safeParse(facet).success).toBe(true);
+    expect(facet.defaultOffExceptionsCount).toBe(8);
+    expect(facet.overdueExceptionsCount).toBe(2);
+    expect(facet.productReviewCount).toBe(2);
+    expect(facet.implementingCount).toBe(3);
+    expect(facet.rolloutGatedCount).toBe(1);
+
+    const byKey = new Map(facet.flags.map((flag) => [flag.key, flag]));
+    expect(byKey.get("overdue-rollout-gated")).toMatchObject({
+      exceptionStatus: "rollout_gated",
+      issue: "AI-11",
+      experimentId,
+      defaultOffReason: "awaiting experiment read",
+      reviewBy: "2026-11-15",
+    });
+    expect(byKey.get("past-product-review")).toMatchObject({
+      exceptionStatus: "product_review",
+      whereToTest: "https://beta.scout.sjer.red",
+      defaultOffReason: "ready for review",
+      reviewBy: "2026-10-01",
+    });
+    // Prefers prod over beta for primary metadata even when beta appears first.
+    expect(byKey.get("past-beta-only-and-parked")).toMatchObject({
+      exceptionStatus: "parked",
+      issue: "AI-13",
+      defaultOffReason: "paused work",
+      reviewBy: "2026-09-01",
+    });
+    // Prefers prod for primary metadata, and prefers earliest alerting reviewBy over non-alerting reviewBy.
+    expect(byKey.get("beta-alerting-prod-review")).toMatchObject({
+      exceptionStatus: "product_review",
+      whereToTest: "https://beta.scout.sjer.red/demo",
+      defaultOffReason: "prod sign-off",
+      reviewBy: "2026-12-10",
+    });
   });
 });
 

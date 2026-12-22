@@ -197,9 +197,10 @@ describe("default-on governance", () => {
   test("every non-global declaration has a scoped exception", () => {
     expect(defaultOnPolicyViolations(managedFlagInventory)).toEqual([]);
   });
-  test("exception dates may expire, but environments and identities must be valid", () => {
+  test("exception dates may expire, and status rules enforce required fields", () => {
     const exception = {
       environment: "prod",
+      status: "implementing" as const,
       reason: "owner gate",
       issue: "AI-1",
       enableWhen: "acceptance complete",
@@ -213,27 +214,84 @@ describe("default-on governance", () => {
       exemptions: [],
     };
     expect(ManagedFlagInventorySchema.safeParse(value).success).toBe(true);
-    const noConsumerException = {
-      environment: "prod",
-      reason: "production-only service",
-      issue: "AI-2",
-      enableWhen: "a consumer is deployed in this environment",
-      noDeployedConsumer: true as const,
-    };
-    expect(
-      ManagedFlagInventorySchema.safeParse({
-        ...value,
-        flags: [{ ...baseline, defaultOffExceptions: [noConsumerException] }],
-      }).success,
-    ).toBe(true);
+
+    for (const valid of [
+      {
+        environment: "prod",
+        status: "rollout_gated" as const,
+        reason: "experiment running",
+        issue: "AI-2",
+        enableWhen: "experiment passes guardrails",
+        reviewBy: "2027-01-15",
+        experimentId: "3584a24c-648c-4b69-b892-59583fd2b749",
+      },
+      {
+        environment: "prod",
+        status: "product_review" as const,
+        reason: "implemented on beta, awaiting product sign-off",
+        enableWhen: "owner verifies UX on beta",
+        whereToTest: "https://beta.scout-for-lol.com",
+      },
+      {
+        environment: "prod",
+        status: "beta_only" as const,
+        reason: "beta-only surface",
+        enableWhen: "prod launch authorized",
+      },
+      {
+        environment: "prod",
+        status: "parked" as const,
+        reason: "kept off for foreseeable future",
+        enableWhen: "re-prioritized",
+      },
+      {
+        environment: "prod",
+        status: "entitlement" as const,
+        reason: "permanent operator entitlement",
+      },
+      {
+        environment: "prod",
+        status: "no_deployed_consumer" as const,
+        reason: "production-only service",
+        enableWhen: "a consumer is deployed in this environment",
+      },
+    ]) {
+      expect(
+        ManagedFlagInventorySchema.safeParse({
+          ...value,
+          flags: [{ ...baseline, defaultOffExceptions: [valid] }],
+        }).success,
+      ).toBe(true);
+    }
+
     const { reviewBy: _omittedReviewBy, ...missingReviewBy } = exception;
+    const { issue: _omittedIssue, ...missingIssue } = exception;
     for (const invalid of [
       { ...exception, environment: "unknown" },
       { ...exception, issue: "SJ-1" },
       { ...exception, reviewBy: "2026-02-30" },
+      { ...exception, experimentId: "not-a-uuid" },
       missingReviewBy,
-      { ...missingReviewBy, noDeployedConsumer: false },
-      { ...exception, noDeployedConsumer: false },
+      missingIssue,
+      {
+        environment: "prod",
+        status: "entitlement",
+        reason: "permanent entitlement cannot carry reviewBy",
+        reviewBy: "2027-01-01",
+      },
+      {
+        environment: "prod",
+        status: "no_deployed_consumer",
+        reason: "no consumer cannot carry reviewBy",
+        enableWhen: "consumer deployed",
+        reviewBy: "2027-01-01",
+      },
+      {
+        environment: "prod",
+        status: "unknown_status",
+        reason: "bad status",
+        enableWhen: "never",
+      },
     ]) {
       expect(
         ManagedFlagInventorySchema.safeParse({

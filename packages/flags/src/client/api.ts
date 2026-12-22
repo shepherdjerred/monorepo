@@ -83,6 +83,7 @@ function keepSummariesFresh(
     if (known === undefined || known.revision === saved.data.revision) return;
     void queryClient.invalidateQueries({ queryKey: listKey });
     void queryClient.invalidateQueries(trpc.diff.queryFilter());
+    void queryClient.invalidateQueries(trpc.exceptions.queryFilter());
   });
 }
 

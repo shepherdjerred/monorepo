@@ -86,6 +86,56 @@
   white-space: nowrap;
 }
 
+.fl-state-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
+/* Review table */
+.fl-review-key {
+  color: var(--ui-accent);
+  font-weight: var(--ui-weight-medium);
+}
+
+.fl-review-states {
+  display: grid;
+  gap: var(--ui-space-1);
+}
+
+.fl-review-beta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-1);
+  font-size: var(--ui-text-sm);
+}
+
+.fl-review-details {
+  display: grid;
+  gap: var(--ui-space-1);
+  min-width: 0;
+  max-width: 44rem;
+}
+
+.fl-review-line {
+  margin: 0;
+}
+
+.fl-review-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding-top: var(--ui-space-1);
+}
+
+@media (width > 600px) {
+  .fl-review-details {
+    min-width: 16rem;
+  }
+}
+
 /* Editor */
 .fl-form {
   display: grid;
@@ -378,7 +428,9 @@
   }
 
   .fl-drift-key:hover,
-  .fl-clean a:hover {
+  .fl-clean a:hover,
+  .fl-review-key:hover,
+  .fl-review-line a:hover {
     text-decoration: underline;
   }
 }

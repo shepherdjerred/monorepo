@@ -44,6 +44,7 @@ function fakeRouter(handler: FlagsHandler) {
     diff: query("diff"),
     usage: query("usage"),
     archive: query("archive"),
+    exceptions: query("exceptions"),
   });
 }
 

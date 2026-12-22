@@ -1,60 +1,11 @@
+import { PLATFORM_FLAGS_FIXTURE } from "./ops-facets-flags.ts";
+
 const GITHUB_REPO = "https://github.com/shepherdjerred/monorepo";
 const TRACKER_BASE = "https://tracker.tailnet-1a49.ts.net";
 const GRAFANA_BASE = "https://grafana.tailnet-1a49.ts.net";
 
 export const PLATFORM_FIXTURE_FACETS = {
-  flags: {
-    totalFlags: 34,
-    prodEnabledCount: 31,
-    betaEnabledCount: 33,
-    defaultOffExceptionsCount: 3,
-    overdueExceptionsCount: 0,
-    namespaces: [
-      {
-        namespace: "default",
-        name: "Platform & Ops",
-        flagCount: 12,
-        prodStatus: "ok",
-        betaStatus: "ok",
-      },
-      {
-        namespace: "scout",
-        name: "Scout for LoL",
-        flagCount: 14,
-        prodStatus: "ok",
-        betaStatus: "ok",
-      },
-      {
-        namespace: "golink",
-        name: "Golink",
-        flagCount: 8,
-        prodStatus: "ok",
-        betaStatus: "ok",
-      },
-    ],
-    flags: [
-      {
-        namespace: "default",
-        key: "alert-dashboard-digest-emails-enabled",
-        prodEnabled: true,
-        betaEnabled: true,
-      },
-      {
-        namespace: "golink",
-        key: "golink-dynamic-aliases-enabled",
-        prodEnabled: true,
-        betaEnabled: true,
-      },
-      {
-        namespace: "scout",
-        key: "scout-experimental-voice-recap",
-        prodEnabled: false,
-        betaEnabled: true,
-        defaultOffReason: "Validating Opus TTS budget in scout-beta first",
-        reviewBy: "2026-12-15",
-      },
-    ],
-  },
+  flags: PLATFORM_FLAGS_FIXTURE,
   tracker: {
     openByTeam: { AI: 24, SJ: 7 },
     triageCount: 2,

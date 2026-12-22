@@ -7,6 +7,7 @@ import {
 import { deploymentIdOf } from "@shepherdjerred/flags/client/api.ts";
 import {
   useTRPC,
+  type FlagsExceptions,
   type FlagsHistoryPage,
   type FlagsMetadata,
   type FlagsUsage,
@@ -21,6 +22,7 @@ import {
 export type HistoryEntry = FlagsHistoryPage["entries"][number];
 export type FlagMetadata = FlagsMetadata["flags"][number];
 export type ReadSite = FlagsUsage["static"]["flags"][string][number];
+export type FlagExceptionItem = FlagsExceptions["items"][number];
 
 /** How often an open page re-reads consumer liveness. */
 export const USAGE_REFRESH_MS = 60_000;
@@ -75,6 +77,12 @@ export function useArchive() {
   return useQuery(trpc.archive.queryOptions());
 }
 
+/** Declared default-off and targeted exceptions across every active deployment. */
+export function useFlagExceptions() {
+  const trpc = useTRPC();
+  return useQuery(trpc.exceptions.queryOptions());
+}
+
 /**
  * Refetches a key's history and its deployment's metadata, for after a write
  * (or a conflict, which means someone else wrote) changes them.
@@ -94,5 +102,6 @@ export function useRefreshFlagAudit(
     void queryClient.invalidateQueries(
       trpc.deployments.metadata.queryFilter({ deployment }),
     );
+    void queryClient.invalidateQueries(trpc.exceptions.queryFilter());
   };
 }

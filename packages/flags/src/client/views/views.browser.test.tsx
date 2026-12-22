@@ -261,7 +261,7 @@ async function type(input: Element, value: string): Promise<void> {
 const rowKeys = (page: Awaited<ReturnType<typeof mount>>): string[] =>
   page.all(".fl-cmp-body tbody a").map((link) => link.textContent);
 
-test("the sidebar leads with a Views group and counts drift", () => {
+test("the sidebar leads with a Views group and counts drift and review", () => {
   const html = renderWithRouter(
     <FlagsShell
       ids={["scout/beta", "scout/prod", "golink/prod"]}
@@ -270,6 +270,7 @@ test("the sidebar leads with a Views group and counts drift", () => {
       theme={theme}
       view="drift"
       driftCount={4}
+      reviewCount={3}
     >
       <main id="main" />
     </FlagsShell>,
@@ -280,12 +281,14 @@ test("the sidebar leads with a Views group and counts drift", () => {
   const drift = /<a[^>]*href="\/drift"[^>]*>.*?<\/a>/.exec(html)?.[0] ?? "";
   expect(drift).toContain('aria-current="page"');
   expect(drift).toContain('Drift</span><span class="ui-nav-count">4</span>');
+  const review = /<a[^>]*href="\/review"[^>]*>.*?<\/a>/.exec(html)?.[0] ?? "";
+  expect(review).toContain('Review</span><span class="ui-nav-count">3</span>');
   expect(html).toContain('aria-label="Search deployments and flags"');
   expect(html).toContain('aria-label="Flags"');
   // Every row carries an icon.
   const rows = html.match(/<a[^>]*class="ui-nav-item"[^>]*>.*?<\/a>/g) ?? [];
-  // Four views (Overview, Compare, Drift, Archived) and three deployments.
-  expect(rows).toHaveLength(7);
+  // Five views (Overview, Compare, Drift, Review, Archived) and three deployments.
+  expect(rows).toHaveLength(8);
   for (const row of rows) expect(row).toContain("ui-nav-icon");
 });
 

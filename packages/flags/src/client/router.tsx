@@ -23,8 +23,11 @@ import { searchText, zodSearch } from "@shepherdjerred/console-client";
 import { z } from "zod";
 import type { Route } from "./model.ts";
 
-/** A deployment page's search: `?q=` filters its flags. */
-export const deploymentSearch = zodSearch({ q: searchText });
+/** A deployment page's search: `?q=` filters its flags and `?status=` filters by lifecycle status. */
+export const deploymentSearch = zodSearch({
+  q: searchText,
+  status: searchText,
+});
 
 /** The compare page's search: the two sides, the filter, `same=1`, the open key. */
 export const compareSearch = zodSearch({
@@ -36,6 +39,15 @@ export const compareSearch = zodSearch({
 });
 
 export type CompareSearch = ReturnType<typeof compareSearch>;
+
+/** The review page's search: lifecycle status filter, deployment filter, and query. */
+export const reviewSearch = zodSearch({
+  status: searchText,
+  deployment: searchText,
+  q: searchText,
+});
+
+export type ReviewSearch = ReturnType<typeof reviewSearch>;
 
 const SearchRecordSchema = z.record(z.string(), z.unknown());
 const ParamsSchema = z.object({
@@ -56,6 +68,12 @@ export function useDeploymentSearch() {
 export function useCompareSearch(): CompareSearch {
   const search: unknown = useSearch({ strict: false });
   return compareSearch(SearchRecordSchema.parse(search));
+}
+
+/** The review page's validated search. */
+export function useReviewSearch(): ReviewSearch {
+  const search: unknown = useSearch({ strict: false });
+  return reviewSearch(SearchRecordSchema.parse(search));
 }
 
 /** The deployment and flag the URL names; undefined on pages outside a deployment. */
@@ -196,12 +214,13 @@ export type FlagsPages = {
   readonly home: () => ReactNode;
   readonly compare: () => ReactNode;
   readonly drift: () => ReactNode;
+  readonly review: () => ReactNode;
   readonly archive: () => ReactNode;
   readonly deployment: () => ReactNode;
 };
 
 /**
- * Code-based routes. `/compare`, `/drift` and `/archive` outrank the
+ * Code-based routes. `/compare`, `/drift`, `/review` and `/archive` outrank the
  * `$catalog/$stage` patterns; anything else shows the overview, as before.
  * Search is plain text both ways: no JSON on top of the query-string decoder,
  * and a string is written as typed, never quoted.
@@ -219,6 +238,12 @@ export function createFlagsRouter(pages: FlagsPages, history?: RouterHistory) {
       component: pages.compare,
     }),
     page("/drift", pages.drift),
+    createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/review",
+      validateSearch: reviewSearch,
+      component: pages.review,
+    }),
     page("/archive", pages.archive),
     // One route for a deployment and its flags (`key` is optional), so choosing
     // a flag keeps the page mounted and the list where it was.

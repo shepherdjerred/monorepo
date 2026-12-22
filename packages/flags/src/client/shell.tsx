@@ -76,6 +76,8 @@ export type NavigationProps = {
   readonly view?: View | undefined;
   /** Drifted items across every deployment, once the drift report loads. */
   readonly driftCount?: number | undefined;
+  /** Actionable exceptions (product review or overdue) across every deployment, once loaded. */
+  readonly reviewCount?: number | undefined;
   /** Retired flags across every deployment, once the archive loads. */
   readonly archivedCount?: number | undefined;
   readonly status?: string | undefined;
@@ -89,6 +91,7 @@ function NavigationGroups({
   route,
   view,
   driftCount,
+  reviewCount,
   archivedCount,
   status,
   failure,
@@ -102,6 +105,7 @@ function NavigationGroups({
   const groups = entries.filter((entry) => entry.kind === "group");
   const viewCounts = new Map<View, number | undefined>([
     ["drift", driftCount],
+    ["review", reviewCount],
     ["archive", archivedCount],
   ]);
   return (

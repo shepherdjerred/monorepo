@@ -5,11 +5,17 @@ flag names, types, targeting, environment overrides, and default-off exceptions.
 [Active deployments](src/deployments.ts) project that inventory onto one
 `<catalog>/<stage>` document per workload reader (`scout/beta`, `scout/prod`,
 `streambot/prod`, `minecraft/tsmc`, `storm/prod`, and the other hosted
-services). New boolean features default on in production and beta. A non-global
-rollout requires an environment-scoped reason, `AI` issue, enablement criteria,
-and either a `reviewBy` date or `noDeployedConsumer: true` (when an environment
-has no deployed consumer) in `defaultOffExceptions`. A deferred owner decision
-is recorded as such.
+services). New boolean features default on in production and beta. Any
+non-global rollout requires an environment-scoped `defaultOffExceptions` entry
+with an explicit lifecycle `status` (see [exception-status.ts](src/exception-status.ts))
+and `reason`: alerting statuses (`implementing` and `rollout_gated`) require an
+`AI` `issue`, `enableWhen` criteria, and a `reviewBy` date (plus optional
+`whereToTest` and `experimentId` for linked experiments) and alert when
+`reviewBy` is overdue; alert-free statuses (`product_review`, `beta_only`,
+`parked`, `entitlement`, and `no_deployed_consumer`) do not alert on overdue
+reviews (`product_review` holds ready-for-sign-off flags with optional
+`whereToTest` and `experimentId`, while permanent `entitlement` and
+`no_deployed_consumer` entries omit `reviewBy`).
 
 ## Dynamic consumers
 

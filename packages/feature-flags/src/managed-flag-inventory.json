@@ -206,6 +206,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "Discord application provisioning and recipient-visible acceptance remain deferred by the owner; the deployed Media bootstrap omits Discord credentials.",
           "issue": "AI-300",
           "enableWhen": "The owner provisions the dedicated Discord application and credentials, verifies account linking and private recipient-visible delivery, and authorizes this environment's Discord rollout.",
@@ -227,6 +228,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "The optional shared Discord channel and dedicated bot are not provisioned or accepted; personal notification acceptance does not authorize shared publication.",
           "issue": "AI-300",
           "enableWhen": "The owner provisions the bot and explicit shared channel, accepts a non-personal availability announcement in that channel, and authorizes this environment's shared announcements.",
@@ -248,6 +250,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "Optional shared upgrade announcements require a separate owner decision and channel acceptance; neither availability announcements nor implementation completion supplies that decision.",
           "issue": "AI-300",
           "enableWhen": "The owner accepts the configured shared channel and bot, explicitly opts into shared upgrade announcements, and verifies an upgrade announcement without personal information.",
@@ -317,6 +320,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "The API and both workers require a fresh capacity decision. Keep collection off when the stage is unknown or the provider is unavailable.",
           "issue": "AI-605",
           "enableWhen": "Verify a scheduled observation for both roots through the owner API and confirm that collection during a Flags outage is acceptable before enabling the offline default.",
@@ -353,6 +357,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "The deployed Plex event endpoint and authenticated server/library binding have not completed live watch-observation acceptance; implementation evidence does not establish that binding.",
           "issue": "AI-300",
           "enableWhen": "The owner verifies authenticated event ingress and exact current server/library and household identity mappings, confirms scoped watch observation, and authorizes event hints for this environment.",
@@ -374,6 +379,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "Automatic source deletion awaits live acceptance of Media-created transfer ownership, tracker-specific seeding obligations and dependent publication coverage; existing torrents are explicitly excluded.",
           "issue": "AI-300",
           "enableWhen": "The owner accepts a real compliant Media-created seed cycle and exact source/dependency checks before authorizing source cleanup; no existing torrent is adopted or cleaned up.",
@@ -395,6 +401,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "Live ownership, Plex exclusion, current household watch evidence and recipient-visible warning delivery have not completed the separately authorized quarantine acceptance.",
           "issue": "AI-300",
           "enableWhen": "The owner accepts deployed ownership and Plex exclusion, fresh scoped watch and playback checks, personal warning/grace behavior and a real quarantine/restore journey, then authorizes quarantine.",
@@ -416,6 +423,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "Irreversible purge remains gated until the separately authorized live recoverable-quarantine and restore-or-purge acceptance; source implementation is not deletion authorization.",
           "issue": "AI-300",
           "enableWhen": "The owner accepts a real recoverable quarantine and restoration, verifies expiry plus fresh ownership/hold/watch/notification protections, and explicitly authorizes final purge for this environment.",
@@ -886,6 +894,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "rollout_gated",
           "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
           "issue": "AI-269",
           "enableWhen": "Owner accepts current fleet runtime, physical-write and resource evidence under AI-269 before production promotion.",
@@ -958,6 +967,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "rollout_gated",
           "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
           "issue": "AI-269",
           "enableWhen": "Owner accepts current fleet runtime, physical-write and resource evidence under AI-269 before production promotion.",
@@ -994,6 +1004,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "rollout_gated",
           "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
           "issue": "AI-269",
           "enableWhen": "Owner accepts current fleet runtime, physical-write and resource evidence under AI-269 before production promotion.",
@@ -1039,6 +1050,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "rollout_gated",
           "reason": "Gates the Merge-Train-First CI cutover (FM-1088); remains off until the GitHub main ruleset removes ci/woodpecker/pr/ci-complete and Hub enables trainFirst mode.",
           "issue": "AI-2022",
           "enableWhen": "Merge-Train-First PRs (main ruleset update, Hub trainFirst preflight/coalescer, Woodpecker merge-train priority routing, and toolkit readiness) are deployed to prod.",
@@ -1060,6 +1072,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "rollout_gated",
           "reason": "Routing waits for liskov's RAM workspace pool to pass its live canary after #5495-#5500 roll out; merging the routing change must not route workspaces before then.",
           "issue": "AI-1474",
           "enableWhen": "The ci-ram-pool pod runs with zfspv-pool-ram ONLINE, the RAM golden is seeded, the pr-ram and main-ram agents are Ready and connected, and the liskov README routing canary passes, including the velero.io/backup readback.",
@@ -1096,6 +1109,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "rollout_gated",
           "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
           "issue": "AI-269",
           "enableWhen": "Owner accepts current fleet runtime, physical-write and resource evidence under AI-269 before production promotion.",
@@ -1165,6 +1179,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "rollout_gated",
           "reason": "Existing targeting is retained outside the owner-approved production rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes broader availability and the feature passes acceptance in its intended consumer.",
@@ -1198,6 +1213,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "rollout_gated",
           "reason": "Existing targeting is retained outside the owner-approved production rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes broader availability and the feature passes acceptance in its intended consumer.",
@@ -1231,6 +1247,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "parked",
           "reason": "Owner retains ticket-scoped authorization for autonomous delivery.",
           "issue": "AI-442",
           "enableWhen": "Owner explicitly authorizes additional curated tickets and autonomous-delivery acceptance passes.",
@@ -1267,6 +1284,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -1274,6 +1292,7 @@
         },
         {
           "environment": "prod",
+          "status": "product_review",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -1310,17 +1329,17 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "entitlement",
           "reason": "Operator-only entitlement; global enablement would broaden privileged or unlimited behavior.",
           "issue": "AI-442",
-          "enableWhen": "Owner explicitly changes the entitlement policy and access-boundary acceptance passes.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Owner explicitly changes the entitlement policy and access-boundary acceptance passes."
         },
         {
           "environment": "prod",
+          "status": "entitlement",
           "reason": "Operator-only entitlement; global enablement would broaden privileged or unlimited behavior.",
           "issue": "AI-442",
-          "enableWhen": "Owner explicitly changes the entitlement policy and access-boundary acceptance passes.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Owner explicitly changes the entitlement policy and access-boundary acceptance passes."
         }
       ]
     },
@@ -1353,6 +1372,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -1360,6 +1380,7 @@
         },
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -1396,6 +1417,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -1403,6 +1425,7 @@
         },
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -1439,6 +1462,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -1446,6 +1470,7 @@
         },
         {
           "environment": "prod",
+          "status": "product_review",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -1467,6 +1492,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -1474,6 +1500,7 @@
         },
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -1510,17 +1537,17 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "entitlement",
           "reason": "Operator-only entitlement; global enablement would broaden privileged or unlimited behavior.",
           "issue": "AI-442",
-          "enableWhen": "Owner explicitly changes the entitlement policy and access-boundary acceptance passes.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Owner explicitly changes the entitlement policy and access-boundary acceptance passes."
         },
         {
           "environment": "prod",
+          "status": "entitlement",
           "reason": "Operator-only entitlement; global enablement would broaden privileged or unlimited behavior.",
           "issue": "AI-442",
-          "enableWhen": "Owner explicitly changes the entitlement policy and access-boundary acceptance passes.",
-          "reviewBy": "2026-12-07"
+          "enableWhen": "Owner explicitly changes the entitlement policy and access-boundary acceptance passes."
         }
       ]
     },
@@ -1553,6 +1580,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -1560,6 +1588,7 @@
         },
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -1593,6 +1622,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -1614,6 +1644,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -1621,6 +1652,7 @@
         },
         {
           "environment": "prod",
+          "status": "rollout_gated",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -1657,6 +1689,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -1664,6 +1697,7 @@
         },
         {
           "environment": "prod",
+          "status": "product_review",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -1700,6 +1734,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -1707,6 +1742,7 @@
         },
         {
           "environment": "prod",
+          "status": "product_review",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -1728,6 +1764,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "product_review",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -1812,6 +1849,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -1819,6 +1857,7 @@
         },
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -2116,6 +2155,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "Riot's published policy prohibits unprompted alerts from live game state, so proactive coach turns are beta-only and the backend hard-disables them in production in code.",
           "issue": "AI-558",
           "enableWhen": "Riot's published policy permits app-initiated coaching from live game state; then the production hard-disable is removed in code and the flag turned on.",
@@ -2149,6 +2189,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "product_review",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -2182,6 +2223,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "product_review",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -2287,6 +2329,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "beta_only",
           "reason": "Promotion gated on replay and admission evidence: production keeps its existing Riot processing contract until workflow replay is clean and every new match gets an admission row with live intents unchanged.",
           "issue": "AI-553",
           "enableWhen": "Workflow replay against production histories is clean, and after promotion every new match gets an admission row with live intents per match unchanged.",
@@ -2368,6 +2411,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -2389,6 +2433,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "beta_only",
           "reason": "Production rollout gated on owner-first evidence (AI-553): the client reaches the owner, then the owner's server, then everyone, each step taken in Flags only on evidence.",
           "issue": "AI-553",
           "enableWhen": "1. scout-evidence-recovery-enabled is on in prod with workflow replay clean, every new match getting an admission row, and live intents per match unchanged. 2. The lake migration rebuild publishes and a known Riot match reads identically before and after. 3. Owner only: one real game each of Classic, ARAM Mayhem, bot custom and human custom reaches Discord once and appears on its match page. 4. Owner's server, then everyone: no duplicate posts, quarantines explained, backlogs draining, with AI-524 (unknown deliveries) fixed before widening past the owner.",
@@ -2410,6 +2455,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "beta_only",
           "reason": "Production rollout gated on owner-first evidence (AI-553): recovery follows scout_client_ingestion to the owner, then the owner's server, then everyone, each step taken in Flags only on evidence.",
           "issue": "AI-553",
           "enableWhen": "1. scout-evidence-recovery-enabled is on in prod with workflow replay clean, every new match getting an admission row, and live intents per match unchanged. 2. The lake migration rebuild publishes and a known Riot match reads identically before and after. 3. Owner only: one real game each of Classic, ARAM Mayhem, bot custom and human custom reaches Discord once and appears on its match page. 4. Owner's server, then everyone: no duplicate posts, quarantines explained, backlogs draining, with AI-524 (unknown deliveries) fixed before widening past the owner.",
@@ -2431,6 +2477,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -2438,6 +2485,7 @@
         },
         {
           "environment": "prod",
+          "status": "product_review",
           "reason": "Owner authorized the operations console for the Scout operations guild only; the Git-managed operator allowlist still gates access.",
           "issue": "AI-442",
           "enableWhen": "Owner widens the console beyond the operations guild after operator acceptance; otherwise retain the guild targeting.",
@@ -3011,6 +3059,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "parked",
           "reason": "Owner retains detection without corrective actions pending legitimate custom-gameplay qualification.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes correction and native movement, abilities and legitimate gameplay compatibility pass.",
@@ -3044,6 +3093,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "parked",
           "reason": "Production client-IP enforcement remains deferred pending verified Java and Bedrock forwarding paths.",
           "issue": "AI-442",
           "enableWhen": "Real public client IPs are verified through both supported ingress paths without proxy or private-address lockout.",
@@ -3209,6 +3259,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "rollout_gated",
           "reason": "Irreversible log deletion remains outside the approved rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner reviews the exact dry-run candidates and retention policy before authorizing deletion.",
@@ -3446,6 +3497,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "No accepted learned Trooper model has passed the bounded pilot gates.",
           "issue": "AI-287",
           "enableWhen": "The frozen model passes genuine demonstrations, win-rate, blind preference, parity, regression and load gates.",
@@ -3467,6 +3519,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "No accepted learned Trooper model has passed the bounded pilot gates.",
           "issue": "AI-287",
           "enableWhen": "The frozen model passes genuine demonstrations, win-rate, blind preference, parity, regression and load gates.",
@@ -3767,6 +3820,7 @@
       "defaultOffExceptions": [
         {
           "environment": "beta",
+          "status": "beta_only",
           "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
           "issue": "AI-442",
           "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
@@ -3774,6 +3828,7 @@
         },
         {
           "environment": "prod",
+          "status": "implementing",
           "reason": "Owner deferred this Scout production feature; only Temporal tracing changes in this rollout.",
           "issue": "AI-442",
           "enableWhen": "Owner authorizes this feature and compatible artifacts plus its feature-specific production acceptance pass.",
@@ -3970,6 +4025,7 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
+          "status": "rollout_gated",
           "reason": "Gates the Phase 1 Autonomous Merge Train Hub Experiment (FM-1088); remains off until the server-side train assembly, merge-train-refs ruleset, and Hub Merge Queue consumer deploy.",
           "issue": "AI-2022",
           "enableWhen": "Phase 1 Autonomous Merge Train PRs (merge-train-refs ruleset, Hub Merge Queue coalescing, Temporal worker assembly, Woodpecker train pipelines, and Hub UI) land and deploy to production, and the Hub Experiment is started.",

@@ -33,13 +33,58 @@ Before adding a key:
    `packages/feature-flags/src/managed-flag-inventory.json` declarations, and
    active deployment projections (`packages/feature-flags/src/deployments.ts`)
    aligned, including environment overrides. Use flags to disable a feature
-   when needed. A temporary default-off exception requires a concrete blocker
-   and tracked follow-up with enablement criteria. Missing declared keys are
-   created in live Flags deployments automatically; existing targeting needs an
-   explicit revision-checked rollout change via `toolkit flags` or
-   `bun run check-flag-inventory`.
+   when needed. Any non-global boolean requires an environment-scoped
+   `defaultOffExceptions` entry with an explicit lifecycle `status` (see below).
+   Missing declared keys are created in live Flags deployments automatically;
+   existing targeting needs an explicit revision-checked rollout change via
+   `toolkit flags` or `bun run check-flag-inventory`.
 5. Test absence, explicit false/zero, invalid values, source failures, and
    provenance.
+
+## Default-off exceptions and review handoff
+
+Every entry in `defaultOffExceptions` (`packages/feature-flags/src/managed-flag-inventory.json`,
+validated against `packages/feature-flags/src/exception-status.ts`) carries a
+`status` from seven bounded values:
+
+| Status                 | Overdue alert? | Required fields (`environment` + `reason` always) | Optional fields                                    | When to use                                                                          |
+| ---------------------- | -------------- | ------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `implementing`         | Yes            | `issue`, `enableWhen`, `reviewBy`                 | `whereToTest`, `experimentId`                      | Active gated WIP before code and beta verification are complete.                     |
+| `rollout_gated`        | Yes            | `issue`, `enableWhen`, `reviewBy`                 | `experimentId`, `whereToTest`                      | Held back by a staged rollout, external acceptance, or live Hub Experiment.          |
+| `product_review`       | No             | `enableWhen`                                      | `whereToTest`, `issue`, `reviewBy`, `experimentId` | Implementation and beta verification are done; waiting on Jerred's product sign-off. |
+| `beta_only`            | No             | `enableWhen`                                      | `issue`, `reviewBy`, `whereToTest`                 | Beta-stage targeting retained during a prod-only rollout or beta-only capability.    |
+| `parked`               | No             | `enableWhen`                                      | `issue`, `reviewBy`                                | Intentionally paused pending an explicit future decision.                            |
+| `entitlement`          | No             | _(none beyond `environment`, `reason`)_           | `issue`, `enableWhen` _(no `reviewBy`)_            | Permanent operator or user entitlement that should never default on globally.        |
+| `no_deployed_consumer` | No             | `enableWhen`                                      | `issue` _(no `reviewBy`)_                          | Environment has no deployed workload reading this key yet.                           |
+
+Agent handoff workflow:
+
+1. Start gated work-in-progress with `status: "implementing"`, a tracked `AI`
+   `issue`, concrete `enableWhen` criteria, and a realistic `reviewBy` date.
+2. Once code and beta verification are complete and the feature is ready for
+   Jerred's product sign-off, transition the exception to
+   `status: "product_review"` and populate `whereToTest` with exact steps or
+   URLs so it lands in the review queue without firing overdue alerts.
+3. For flags gating a live Hub Experiment (`experiments` skill), use
+   `status: "rollout_gated"` with `issue`, `reviewBy`, and `experimentId` (the
+   experiment UUID), and link the flag (`--flag <deployment>:<key>`).
+4. For permanent operator or user entitlements, use `status: "entitlement"`
+   with no `reviewBy`.
+5. Remove the `defaultOffExceptions` entry once the flag is enabled globally in
+   that environment (schema validation rejects obsolete exceptions on always-on
+   flags).
+
+Inspect and triage exceptions via `toolkit flags` or the Flags UI:
+
+- `toolkit flags exceptions [--status <status>] [--deployment <id>] [--overdue] [--json]`
+  lists declared exceptions with live/beta state, issue, review date, and
+  `whereToTest`/reason. `--overdue` matches only alerting statuses
+  (`implementing`, `rollout_gated`) with `reviewBy < today` (UTC).
+- `toolkit flags review` is a shorthand alias for `exceptions` that defaults to
+  `--status product_review` when neither `--status` nor `--overdue` is passed.
+- The Flags UI **Review** page (`https://flags.tailnet-1a49.ts.net/review`)
+  shows the same queue for interactive review and direct links to each flag's
+  editor.
 
 Delivery includes verifying the feature is enabled in the intended live
 deployment (`toolkit flags get <deployment> <flag>` or the Flags UI at
@@ -47,8 +92,8 @@ deployment (`toolkit flags get <deployment> <flag>` or the Flags UI at
 A merge behind a disabled flag is incomplete unless the default-off exception
 is recorded. When a flag gates an uncertain trial rather than a straightforward
 feature rollout, pair it with a Hub Experiment (`experiments` skill), link the
-flag (`--flag <deployment>:<key>`), and attach the observed flag-change receipt
-as evidence.
+flag (`--flag <deployment>:<key>`), set `status: "rollout_gated"` with
+`experimentId`, and attach the observed flag-change receipt as evidence.
 
 Do not make `@shepherdjerred/config` depend on the Flags provider;
 `@shepherdjerred/feature-flags` injects the source. Never label metrics by

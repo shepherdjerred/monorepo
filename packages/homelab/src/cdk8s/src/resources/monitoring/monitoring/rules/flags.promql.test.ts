@@ -55,6 +55,10 @@ test("replacement observer OFF wins over old ON and stale observations disappear
       ?.for,
   ).toBe("15m");
   expect(
+    rules.find((rule) => rule.alert === "FeatureFlagExceptionReviewOverdue")
+      ?.annotations?.["description"],
+  ).toContain("$labels.status");
+  expect(
     rules.find((rule) => rule.alert === "FeatureFlagEvaluationErrors")?.for,
   ).toBe("10m");
   for (const flagRule of rules) {
@@ -83,7 +87,7 @@ test("replacement observer OFF wins over old ON and stale observations disappear
           },
           {
             series:
-              'feature_flag_exception_review_timestamp_seconds{job="worker",deployment="scout/prod",flag="feature",issue="AI-100"}',
+              'feature_flag_exception_review_timestamp_seconds{job="worker",deployment="scout/prod",flag="feature",issue="AI-100",status="implementing"}',
             values: "600+0x30",
           },
           ...["old", "new"].flatMap((instance) => [
@@ -210,6 +214,64 @@ test("ignores retained workflow pods exporting feature_flag_inventory_expected",
             expr: `count(${stale})`,
             eval_time: "5m",
             exp_samples: [{ labels: "{}", value: 1 }],
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("FeatureFlagExceptionReviewOverdue fires only for implementing and rollout_gated statuses", async () => {
+  const { overdue } = ruleExpressions();
+  await runPromtoolFixture({
+    evaluation_interval: "1m",
+    tests: [
+      {
+        interval: "1m",
+        input_series: [
+          {
+            series:
+              'feature_flag_exception_review_timestamp_seconds{job="worker",deployment="scout/prod",flag="impl_flag",issue="AI-101",status="implementing"}',
+            values: "600+0x30",
+          },
+          {
+            series:
+              'feature_flag_exception_review_timestamp_seconds{job="worker",deployment="scout/prod",flag="gated_flag",issue="AI-102",status="rollout_gated"}',
+            values: "600+0x30",
+          },
+          {
+            series:
+              'feature_flag_exception_review_timestamp_seconds{job="worker",deployment="scout/prod",flag="review_flag",issue="none",status="product_review"}',
+            values: "600+0x30",
+          },
+          {
+            series:
+              'feature_flag_exception_review_timestamp_seconds{job="worker",deployment="scout/prod",flag="beta_flag",issue="none",status="beta_only"}',
+            values: "600+0x30",
+          },
+          {
+            series:
+              'feature_flag_exception_review_timestamp_seconds{job="worker",deployment="scout/prod",flag="parked_flag",issue="AI-103",status="parked"}',
+            values: "600+0x30",
+          },
+        ],
+        promql_expr_test: [
+          { expr: overdue, eval_time: "5m", exp_samples: [] },
+          {
+            expr: overdue,
+            eval_time: "20m",
+            exp_samples: [
+              {
+                labels:
+                  '{deployment="scout/prod",flag="impl_flag",issue="AI-101",status="implementing"}',
+                value: 600,
+              },
+              {
+                labels:
+                  '{deployment="scout/prod",flag="gated_flag",issue="AI-102",status="rollout_gated"}',
+                value: 600,
+              },
+            ],
           },
         ],
       },

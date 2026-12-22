@@ -131,12 +131,31 @@ const FlagsNamespaceStatusInternalSchema = z.enum([
   "unknown",
 ]);
 
+/**
+ * Mirrors `DEFAULT_OFF_EXCEPTION_STATUSES` in
+ * `@shepherdjerred/feature-flags/exception-status.ts` so `@shepherdjerred/ops-model`
+ * keeps zero workspace runtime dependencies; lockstep parity is asserted in
+ * `packages/temporal/src/activities/ops/facets/service-facets.test.ts`.
+ */
+const FlagsExceptionStatusInternalSchema = z.enum([
+  "implementing",
+  "product_review",
+  "rollout_gated",
+  "beta_only",
+  "parked",
+  "entitlement",
+  "no_deployed_consumer",
+]);
+
 export const flagsFacetShape = {
   totalFlags: z.number(),
   prodEnabledCount: z.number(),
   betaEnabledCount: z.number(),
   defaultOffExceptionsCount: z.number(),
   overdueExceptionsCount: z.number(),
+  productReviewCount: z.number().optional(),
+  implementingCount: z.number().optional(),
+  rolloutGatedCount: z.number().optional(),
   namespaces: z.array(
     z.object({
       namespace: z.string(),
@@ -154,6 +173,10 @@ export const flagsFacetShape = {
       betaEnabled: z.boolean(),
       defaultOffReason: z.string().optional(),
       reviewBy: z.string().optional(),
+      exceptionStatus: FlagsExceptionStatusInternalSchema.optional(),
+      issue: z.string().optional(),
+      whereToTest: z.string().optional(),
+      experimentId: z.string().optional(),
     }),
   ),
 };
