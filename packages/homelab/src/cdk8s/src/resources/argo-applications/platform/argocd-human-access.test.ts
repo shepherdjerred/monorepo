@@ -98,7 +98,7 @@ describe("human ArgoCD access", () => {
   ];
   const objects = ["cluster/arcade", "workloads/tracker", "default/apps"];
 
-  test.each(
+  test.concurrent.each(
     accounts.flatMap((account) =>
       objects.map((object) => ({ account, object })),
     ),
@@ -106,7 +106,7 @@ describe("human ArgoCD access", () => {
     expect(await accountMay(account, "get", object)).toBe(true);
   });
 
-  test.each(
+  test.concurrent.each(
     accounts.flatMap((account) =>
       ["create", "update", "delete", "sync", "override"].flatMap((action) =>
         objects.map((object) => ({ account, action, object })),

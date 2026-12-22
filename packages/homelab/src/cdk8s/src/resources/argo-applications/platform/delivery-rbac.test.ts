@@ -421,7 +421,7 @@ const permissions: PolicyCase[] = [
   }),
 ];
 
-test.each(permissions)(
+test.concurrent.each(permissions)(
   "$state: $subject $action $resource on $project/$application: allowed=$allowed",
   async ({
     state,
@@ -508,7 +508,7 @@ test("registered release inventory includes all reviewed application/controller 
   expect(registrationFiles).toContain("ordinary/analytics/pipeline.json");
   expect(registrationFiles).toContain("ordinary/storm-account/pipeline.json");
 });
-test.each(
+test.concurrent.each(
   registrations
     .filter(({ definition }) =>
       ["argocd", "control-plane"].includes(definition.kind),
@@ -592,33 +592,85 @@ async function allows(
 }
 
 test("the argocd stack's account issues only the tokens the stack mints", async () => {
-  for (const state of ["off", "on"] as const)
-    for (const account of [
-      "delivery",
-      "delivery-observer",
-      "delivery-platform",
-      WORKSTATION_ARGOCD_ACCOUNT,
-      HOMELAB_AUDIT_ARGOCD_ACCOUNT,
-    ]) {
+  const tokenAccounts = [
+    "delivery",
+    "delivery-observer",
+    "delivery-platform",
+    WORKSTATION_ARGOCD_ACCOUNT,
+    HOMELAB_AUDIT_ARGOCD_ACCOUNT,
+  ] as const;
+  for (const state of ["off", "on"] as const) {
+    for (const account of tokenAccounts) {
       // The native evaluator knows only create and update for accounts, but
       // the server checks `get` on GetAccount, so that row is asserted as text.
       expect(policyRows[state]).toContain(
         `p, ${TOFU_ARGOCD_ACCOUNT}, accounts, get, ${account}, allow`,
       );
-      expect(
-        await allows(state, "update", "accounts", account),
-        `${state} ${account}`,
-      ).toBe(true);
     }
-  expect(await allows("on", "update", "accounts", "operator-run")).toBe(true);
-  expect(await allows("off", "update", "accounts", "operator-run")).toBe(false);
-  for (const account of ["operator", "admin", TOFU_ARGOCD_ACCOUNT])
-    expect(await allows("on", "update", "accounts", account), account).toBe(
-      false,
-    );
-  for (const action of ["get", "update", "sync", "delete"])
-    expect(
-      await allows("on", action, "applications", "workloads/delivery"),
+  }
+  const checks: readonly {
+    label: string;
+    state: SwitchState;
+    action: string;
+    resource: string;
+    object: string;
+    expected: boolean;
+  }[] = [
+    ...(["off", "on"] as const).flatMap((state) =>
+      tokenAccounts.map((account) => ({
+        label: `${state} ${account}`,
+        state,
+        action: "update",
+        resource: "accounts",
+        object: account,
+        expected: true,
+      })),
+    ),
+    {
+      label: "on operator-run",
+      state: "on",
+      action: "update",
+      resource: "accounts",
+      object: "operator-run",
+      expected: true,
+    },
+    {
+      label: "off operator-run",
+      state: "off",
+      action: "update",
+      resource: "accounts",
+      object: "operator-run",
+      expected: false,
+    },
+    ...(["operator", "admin", TOFU_ARGOCD_ACCOUNT] as const).map((account) => ({
+      label: account,
+      state: "on" as const,
+      action: "update",
+      resource: "accounts",
+      object: account,
+      expected: false,
+    })),
+    ...(["get", "update", "sync", "delete"] as const).map((action) => ({
+      label: action,
+      state: "on" as const,
       action,
-    ).toBe(false);
+      resource: "applications",
+      object: "workloads/delivery",
+      expected: false,
+    })),
+  ];
+  const results = await Promise.all(
+    checks.map(async (check) => ({
+      check,
+      actual: await allows(
+        check.state,
+        check.action,
+        check.resource,
+        check.object,
+      ),
+    })),
+  );
+  for (const { check, actual } of results) {
+    expect(actual, check.label).toBe(check.expected);
+  }
 });

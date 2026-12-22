@@ -3,11 +3,31 @@
   "package": "@homelab/cdk8s",
   "steps": [
     {
-      "runner": "vitest"
+      "runner": "vitest",
+      "name": "argo-applications",
+      "group": "argo-applications",
+      "args": ["src/resources/argo-applications"]
+    },
+    {
+      "runner": "vitest",
+      "name": "resources",
+      "group": "resources",
+      "args": [
+        "src/resources",
+        "--exclude",
+        "src/resources/argo-applications/**"
+      ]
+    },
+    {
+      "runner": "vitest",
+      "name": "core",
+      "group": "core",
+      "args": ["--exclude", "src/resources/**"]
     },
     {
       "runner": "command",
       "name": "gpu-resources",
+      "group": "core",
       "command": ["bun", "run", "test:gpu-resources"]
     }
   ]

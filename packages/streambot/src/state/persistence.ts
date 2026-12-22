@@ -244,8 +244,9 @@ export async function loadState(
 }
 
 /**
- * Atomically write resume state: write a temp file then `rename` over the target, so a crash mid-write
- * can never leave a half-written file that would fail to load (the rename is atomic on the same fs).
+ * Atomically write resume state: write a unique temp file then `rename` over the target, so a crash
+ * mid-write can never leave a half-written file and overlapping saves on the same channel never
+ * race on a shared `.tmp` path.
  */
 export async function saveState(
   filePath: string,
@@ -253,8 +254,15 @@ export async function saveState(
 ): Promise<void> {
   const dir = path.dirname(filePath);
   await mkdir(dir, { recursive: true });
-  const tmp = `${filePath}.tmp`;
-  await Bun.write(tmp, JSON.stringify(state));
-  await rename(tmp, filePath);
+  const tmp = `${filePath}.${crypto.randomUUID()}.tmp`;
+  try {
+    await Bun.write(tmp, JSON.stringify(state));
+    await rename(tmp, filePath);
+  } catch (error) {
+    await rm(tmp, { force: true }).catch(() => {
+      /* best-effort temp cleanup */
+    });
+    throw error;
+  }
 }
 import { QueuedDisplaySchema } from "@shepherdjerred/streambot/metadata/queued-display.ts";
