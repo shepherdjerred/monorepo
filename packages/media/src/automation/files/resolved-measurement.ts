@@ -1,7 +1,7 @@
 import type { ReleaseAttributes } from "#shared/contract.ts";
 import type { FileContext } from "./types.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
-import { collectResolvedEvidence } from "#migration/runtime-evidence.ts";
+import { collectResolvedEvidence } from "#automation/resolved-evidence/runtime-evidence.ts";
 import { originalLanguageForMedia } from "#domain/quality-guide/language.ts";
 import {
   cameraSource,

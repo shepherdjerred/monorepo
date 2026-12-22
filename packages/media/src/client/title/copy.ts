@@ -36,27 +36,6 @@ export type HouseholdCommand = Extract<
 export type TargetCommand = Exclude<TitleCommand, HouseholdCommand>;
 
 /**
- * The command when it is one against the title's own target, which a row of
- * a list can send; null for one of the household's.
- */
-export function targetCommand(command: TitleCommand): TargetCommand | null {
-  switch (command) {
-    case "keep_for_good":
-    case "keep_for_now":
-    case "stop_following": {
-      return null;
-    }
-    case "hold":
-    case "pin":
-    case "unpin":
-    case "cancel_request":
-    case "restore": {
-      return command;
-    }
-  }
-}
-
-/**
  * Each command in the reader's words: the button, what it means, and the
  * confirmation, which uses the button's own verb. `started` is the
  * confirmation of a command the server queued instead of finishing.

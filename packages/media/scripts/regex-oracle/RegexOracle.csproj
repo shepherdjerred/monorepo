@@ -7,6 +7,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="../../src/migration/regex-protocol.schema.json" LogicalName="protocol.json" />
+    <EmbeddedResource Include="../../src/automation/resolved-evidence/regex-protocol.schema.json" LogicalName="protocol.json" />
   </ItemGroup>
 </Project>

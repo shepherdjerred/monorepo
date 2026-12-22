@@ -1,10 +1,4 @@
 import { MediaError } from "#application/errors.ts";
-import { NativeArchiveScopeProtection } from "#infrastructure/native-archive/errors.ts";
-import {
-  assertHistoricalMovieRetention,
-  HistoricalMovieRetentionProtection,
-} from "#infrastructure/recovery/legacy-claims/historical-movie.ts";
-import { MovieChoiceProtection } from "#infrastructure/movie-editions/errors.ts";
 import type { MediaFileActivities } from "#shared/automation.ts";
 import { FileGuardError, type FileContext } from "./types.ts";
 import { inspectAndStage } from "./inspection.ts";
@@ -15,7 +9,6 @@ import { promote } from "./publication.ts";
 import { prepareSeriesPackPublicationV1 } from "./series-pack/publication.ts";
 import { createSeriesPackStagingFileFacetV1 } from "./series-pack/staging/facet.ts";
 import { createSeriesPackBoundedPublicationActivitiesV1 } from "./series-pack/publication/activities.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { requirePublicationExecution } from "#automation/publication-proof/invocation.ts";
 import { removeFiles } from "./removal.ts";
 import { restoreFiles } from "./restoration.ts";
@@ -24,37 +17,9 @@ import { installSubtitle } from "./subtitles.ts";
 import { prepareSubtitleSpeechV1 } from "./subtitle-lifecycle/speech.ts";
 import { MediaToolError } from "#filesystem/media-tools.ts";
 import { FileOperationConflict } from "#filesystem/operations-types.ts";
-import { PLEX_EXCLUSION_PROOF_REQUIRED } from "#automation/plex-exclusion/proof.ts";
 import { rollbackPromotion } from "./rollback.ts";
 import { cleanupUpgrade } from "./upgrade-cleanup.ts";
 import { compensateRejectedCut } from "./editions/recovery.ts";
-import { compensateRejectedChoice } from "./editions/choice-recovery.ts";
-import {
-  LEGACY_CLAIM_PROTECTION,
-  PendingLegacyClaimsError,
-  reopenLegacyClaimProtection,
-} from "#infrastructure/recovery/legacy-claims/protection.ts";
-
-async function repairLegacyProtection(
-  context: FileContext,
-  error: unknown,
-  budget: PublicationAuthorityReadBudget,
-) {
-  if (!(error instanceof PendingLegacyClaimsError)) return null;
-  try {
-    await reopenLegacyClaimProtection(
-      context.db,
-      error.mediaIds,
-      (tx, mediaIds) =>
-        assertHistoricalMovieRetention(tx, { mediaIds }, budget),
-    );
-    return LEGACY_CLAIM_PROTECTION;
-  } catch (error_) {
-    if (error_ instanceof HistoricalMovieRetentionProtection)
-      return error_.reason;
-    throw error_;
-  }
-}
 
 /** Callbacks heartbeat and throw on Activity cancellation; only IDs leave the worker. */
 export function createMediaFileActivities(
@@ -94,19 +59,13 @@ export function createMediaFileActivities(
       const execution = requirePublicationExecution(
         context.publicationExecution?.(),
       );
-      const budget =
-        context.libraryManagement?.budget ??
-        new PublicationAuthorityReadBudget();
-      return staging.stageSeriesPackMembersV1(input, execution, budget);
+      return staging.stageSeriesPackMembersV1(input, execution);
     },
     sealSeriesPackStagingV1: (input) => {
       const execution = requirePublicationExecution(
         context.publicationExecution?.(),
       );
-      const budget =
-        context.libraryManagement?.budget ??
-        new PublicationAuthorityReadBudget();
-      return staging.sealSeriesPackStagingV1(input, execution, budget);
+      return staging.sealSeriesPackStagingV1(input, execution);
     },
     prepareSeriesPackPublication: async (input) => {
       try {
@@ -123,17 +82,11 @@ export function createMediaFileActivities(
       }
     },
     cleanupSupersededMediaFile: async ({ cleanupId, operationId }) => {
-      const budget =
-        context.movieManagement?.budget ??
-        context.libraryManagement?.budget ??
-        new PublicationAuthorityReadBudget();
       try {
-        await cleanupUpgrade(context, cleanupId, operationId, budget);
+        await cleanupUpgrade(context, cleanupId, operationId);
         return { status: "purged" };
       } catch (error_) {
         const error = physicalError(error_);
-        const repaired = await repairLegacyProtection(context, error, budget);
-        if (repaired !== null) return { status: "protected", reason: repaired };
         if (
           error instanceof FileGuardError &&
           error.reason === "cleanup_cancelled"
@@ -162,7 +115,6 @@ export function createMediaFileActivities(
           ? await inspectAndStage(context, attemptId, input)
           : await inspectAndStageBatch(context, input);
       } catch (error_) {
-        await compensateRejectedChoice(context, attemptId, error_);
         const error = physicalError(error_);
         await compensateRejectedCut(context, attemptId, error);
         if (error instanceof FileGuardError)
@@ -186,37 +138,23 @@ export function createMediaFileActivities(
       }
     },
     quarantineMediaFiles: async ({ decisionId, operationId }) => {
-      const budget =
-        context.movieManagement?.budget ??
-        context.libraryManagement?.budget ??
-        new PublicationAuthorityReadBudget();
       try {
         await removeFiles(context, decisionId, operationId, {
           purge: false,
-          budget,
         });
         return { status: "quarantined" };
       } catch (error_) {
-        const error = physicalError(error_);
-        const repaired = await repairLegacyProtection(context, error, budget);
-        return protectedRemovalResult(error, repaired);
+        return protectedRemovalResult(physicalError(error_));
       }
     },
     purgeMediaFiles: async ({ decisionId, operationId }) => {
-      const budget =
-        context.movieManagement?.budget ??
-        context.libraryManagement?.budget ??
-        new PublicationAuthorityReadBudget();
       try {
         await removeFiles(context, decisionId, operationId, {
           purge: true,
-          budget,
         });
         return { status: "purged" };
       } catch (error_) {
-        const error = physicalError(error_);
-        const repaired = await repairLegacyProtection(context, error, budget);
-        return protectedRemovalResult(error, repaired);
+        return protectedRemovalResult(physicalError(error_));
       }
     },
     restoreMediaFiles: async ({ mediaId, operationId }) => {
@@ -256,26 +194,19 @@ function physicalError(error: unknown): unknown {
     error instanceof FileOperationConflict &&
     error.message.startsWith("Plex control exclusion")
   )
-    return new FileGuardError(PLEX_EXCLUSION_PROOF_REQUIRED);
-  if (error instanceof NativeArchiveScopeProtection)
-    return new FileGuardError(error.code);
-  if (error instanceof HistoricalMovieRetentionProtection)
-    return new FileGuardError(error.reason);
+    return new FileGuardError("plex_exclusion_proof_required");
   if (error instanceof PlexBindingProtection)
     return new FileGuardError(error.reason);
-  if (error instanceof MovieChoiceProtection)
-    return new FileGuardError(error.code);
   return error instanceof MediaError &&
     ["lineage_unresolved", "edition_not_available"].includes(error.code)
     ? new FileGuardError(error.code)
     : error;
 }
 
-function protectedRemovalResult(
-  error: unknown,
-  repaired: string | null,
-): { status: "protected"; reason: string } {
-  if (repaired !== null) return { status: "protected", reason: repaired };
+function protectedRemovalResult(error: unknown): {
+  status: "protected";
+  reason: string;
+} {
   if (error instanceof FileGuardError)
     return { status: "protected", reason: error.reason };
   throw error;

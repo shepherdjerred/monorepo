@@ -251,10 +251,10 @@ test.describe("with view transitions", () => {
 
   test("only the card that was opened carries the name", async ({ page }) => {
     await watchTransitions(page);
-    // Several episodes of one series in a week, each a row to the same
+    // Several releases of one title in a month, each a row to the same
     // title page.
     await openSettled(page, "member", "/calendar?view=agenda");
-    const rows = page.getByRole("link", { name: /Severance/u });
+    const rows = page.getByRole("link", { name: /^Anora$/u });
     expect(await rows.count()).toBeGreaterThan(1);
     await rows.nth(1).click();
     expect(await finished(page, 0)).toMatchObject({

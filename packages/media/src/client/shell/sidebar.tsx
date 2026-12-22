@@ -1,6 +1,6 @@
 import { Link, NavLink } from "react-router";
 import type { MediaUser } from "#shared/contract.ts";
-import { MANAGE_NAV, PRIMARY_NAV, type NavItem } from "./navigation.ts";
+import { MANAGE_NAV, SIDEBAR_NAV, type NavItem } from "./navigation.ts";
 import { HOME_PATH } from "./redirects.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import styles from "./shell.module.css";
@@ -40,7 +40,7 @@ export function Sidebar({ user }: { user: MediaUser }) {
         media<span className={cx("brandDot")}>.</span>
       </Link>
       <nav className={cx("nav")} aria-label="Main">
-        <NavList items={PRIMARY_NAV} />
+        <NavList items={SIDEBAR_NAV} />
         {user.role === "owner" && (
           <div className={cx("navGroup")}>
             <p className={cx("navGroupLabel")} id="nav-owner">

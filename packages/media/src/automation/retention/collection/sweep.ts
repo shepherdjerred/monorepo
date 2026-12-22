@@ -4,17 +4,16 @@ import type { MediaAutomationContext } from "#automation/context.ts";
 import {
   lockRuntimeAuthority,
   runtimeAuthority,
-} from "#infrastructure/handoff/authority.ts";
+} from "#infrastructure/runtime/authority.ts";
 import { IntegrationError } from "#integrations/http.ts";
 import type { PlexCollectionTarget } from "#integrations/plex-collections/contract.ts";
-import type { PlexAccess } from "#shared/plex-binding/contract.ts";
+import type { PlexAccess } from "#shared/plex-events/contract.ts";
 import { desiredCollectionMembers } from "./decision.ts";
 import {
   CollectionMembershipSchema,
   nextCollectionChange,
   type CollectionMembership,
 } from "./membership.ts";
-import { retiredWriterExpiry } from "./writer-proof.ts";
 import {
   recordCollectionAttempt,
   runCollectionAttempt,
@@ -48,17 +47,6 @@ type CollectionScope = {
   signal: AbortSignal;
 };
 
-async function retiredWritersUntil(
-  tx: Prisma.TransactionClient,
-  epoch: number,
-) {
-  if (!(await lockRuntimeAuthority(tx, epoch))) return null;
-  const lease = await tx.legacyWriterLease.findUnique({
-    where: { id: "singleton" },
-  });
-  return retiredWriterExpiry(lease, epoch, Date.now());
-}
-
 async function sweepCollection(
   context: MediaAutomationContext,
   scope: CollectionScope,
@@ -77,19 +65,9 @@ async function sweepCollection(
       SELECT pg_try_advisory_xact_lock(hashtextextended(${dedupeKey}, 0)) AS locked
     `;
       if (locked[0]?.locked !== true) return;
-      const expires = await retiredWritersUntil(tx, epoch);
-      if (expires === null) return;
-      const active = AbortSignal.any([
-        signal,
-        AbortSignal.timeout(Math.max(0, expires - Date.now())),
-      ]);
-      if (!active.aborted)
-        await projectCollection(
-          context,
-          tx,
-          { ...scope, signal: active },
-          dedupeKey,
-        );
+      if (!(await lockRuntimeAuthority(tx, epoch))) return;
+      if (!signal.aborted)
+        await projectCollection(context, tx, { ...scope, signal }, dedupeKey);
     },
     { timeout: 10_000 },
   );

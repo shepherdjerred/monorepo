@@ -6,9 +6,9 @@ import {
 } from "#shared/contract.ts";
 import type { DefaultCommandV2 } from "#shared/editions/commands.ts";
 import {
-  MovieEditionKeySchema,
-  type MovieEditionKey,
-} from "#shared/movie-editions/registry.ts";
+  normalizeOptionalVariant,
+  sanitizePlexEditionLabel,
+} from "#shared/variants/contract.ts";
 
 /** A season the reader can ask for on its own. */
 type SheetSeason = {
@@ -26,6 +26,8 @@ type SheetSeason = {
 export type SheetSubject = {
   title: string;
   target: { mediaId: string } | { externalId: number };
+  catalog?: { kind: "movie" | "series"; externalId: number } | null | undefined;
+  year?: number | null | undefined;
 } & (
   | { kind: "movie" }
   | { kind: "series"; seasons: readonly SheetSeason[] }
@@ -33,16 +35,12 @@ export type SheetSubject = {
   | { kind: "episode" }
 );
 
-/** A subject asked for through the series, season and episode commands. */
-export type TelevisionSubject = Exclude<SheetSubject, { kind: "movie" }>;
-
 /** How long the library keeps a title; empty until the owner has chosen. */
 export type KeepingChoice = "" | "keep" | "temporary";
 
 export type SheetValues = {
   /** Who the request is for: the reader, or a profile the owner manages. */
   requesterUserId: string;
-  version: MovieEditionKey;
   keeping: KeepingChoice;
   languages: readonly string[];
   /** The whole series, or only the seasons ticked. */
@@ -50,6 +48,8 @@ export type SheetValues = {
   seasons: readonly number[];
   future: boolean;
   specials: boolean;
+  variant: string;
+  plexEditionLabel: string;
 };
 
 /** The API accepts at most this many subtitle languages on a request. */
@@ -65,19 +65,15 @@ export function initialValues(
 ): SheetValues {
   return {
     requesterUserId: user.id,
-    version: "default",
     keeping: user.role === "owner" ? "" : "temporary",
     languages: [],
     scope: "series",
     seasons: [],
     future: subject.kind === "series",
     specials: false,
+    variant: "",
+    plexEditionLabel: "",
   };
-}
-
-/** The version a `<select>` reports, which must be one the registry lists. */
-export function readVersion(value: string): MovieEditionKey {
-  return MovieEditionKeySchema.parse(value);
 }
 
 type Checked = {
@@ -134,7 +130,7 @@ const SPECIALS_SEASON = 0;
  * - `series`: the whole series. Whether it follows new episodes and brings
  *   its specials are the sheet's two answers.
  * - `specials`: the Specials season, asked for by itself.
- * - `part`: a numbered season, or one episode, asked for as it is.
+ * - `part`: a film, a numbered season, or one episode, asked for as it is.
  */
 export type RequestScope = "series" | "specials" | "part";
 
@@ -145,7 +141,7 @@ function seasonScope(seasonNumber: number | null): RequestScope {
 /** One command of a request: the library item it names and what it covers. */
 export type RequestItem = {
   mediaId: string;
-  /** The season the item is; null for a series or an episode. */
+  /** The season the item is; null for a film, series or episode. */
   seasonNumber: number | null;
   scope: RequestScope;
 };
@@ -158,7 +154,7 @@ type LibrarySeason = Pick<MediaItem, "id" | "kind" | "seasonNumber">;
  * items in the library, where each chosen season is found by its number.
  */
 export function requestItems(
-  subject: TelevisionSubject,
+  subject: SheetSubject,
   rootId: string,
   seasons: readonly number[],
   children: readonly LibrarySeason[],
@@ -192,7 +188,7 @@ export function requestItems(
 }
 
 /** A season as the sheet lists it, or by its number when the sheet does not. */
-function seasonName(subject: TelevisionSubject, seasonNumber: number): string {
+function seasonName(subject: SheetSubject, seasonNumber: number): string {
   const listed =
     subject.kind === "series"
       ? subject.seasons.find((season) => season.seasonNumber === seasonNumber)
@@ -206,7 +202,7 @@ function seasonName(subject: TelevisionSubject, seasonNumber: number): string {
  * the same answers.
  */
 export function partialMessage(
-  subject: TelevisionSubject,
+  subject: SheetSubject,
   requested: readonly number[],
   remaining: readonly number[],
 ): string {
@@ -222,17 +218,18 @@ export function partialMessage(
 }
 
 /**
- * The command for a series, season or episode. Following new episodes is a
- * question about a whole series. So is bringing its specials, except for
- * the Specials season itself: the server leaves season-zero episodes out of
- * any request that does not include specials, a request for that season
- * among them.
+ * The command for a film, series, season or episode. Following new episodes is
+ * a question about a whole series. So is bringing its specials, except for the
+ * Specials season itself: the server leaves season-zero episodes out of any
+ * request that does not include specials, a request for that season among them.
  */
 export function televisionCommand(
   values: SheetValues,
   user: MediaUser,
   scope: RequestScope,
 ): RequestCommand {
+  const variant = normalizeOptionalVariant(values.variant);
+  const plexEditionLabel = sanitizePlexEditionLabel(values.plexEditionLabel);
   return {
     action: "request",
     ...checked(values),
@@ -243,12 +240,9 @@ export function televisionCommand(
     ...(values.requesterUserId === user.id
       ? {}
       : { requesterUserId: values.requesterUserId }),
+    ...(variant === null ? {} : { variant }),
+    ...(plexEditionLabel === null ? {} : { plexEditionLabel }),
   };
-}
-
-/** What a film request adds to the version the reader chose. */
-export function movieOptions(values: SheetValues): Checked {
-  return checked(values);
 }
 
 /** The seasons a series request names, in season order; empty for the whole series. */

@@ -15,7 +15,6 @@ import {
 import { assessSeriesPackV1 } from "./assessment.ts";
 import { seriesPackChanged } from "#infrastructure/acquisition-identity/series-pack/catalog.ts";
 import { MediaError } from "#application/errors.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 /** Undefined selects the literal old producer. An explicit range never falls back to old coverage. */
 export async function storeSeriesPackCandidateV1(
@@ -43,19 +42,15 @@ export async function storeSeriesPackCandidateV1(
     throw seriesPackChanged(
       "The source producer needs its original caller-owned allowance",
     );
-  invocation.freshness.assertActive();
+  context.plexBindingExecution().signal.throwIfAborted();
   // A discovery listing has its own bounded authority read. The selected pack
   // still uses the enclosing invocation's allowance for reservation and submit.
-  const budget =
-    input.discovery === true
-      ? new PublicationAuthorityReadBudget()
-      : invocation.budget;
-  const releaseId = await retainSeriesPackSource(context, input, budget);
+  const releaseId = await retainSeriesPackSource(context, input);
   if (syntax.status !== "resolved") return null;
   const interpreted = await assessSeriesPackV1(
     {
       ...context,
-      libraryManagement: { ...invocation, budget },
+      libraryManagement: { ...invocation },
     },
     {
       releaseId,
@@ -103,7 +98,7 @@ export async function storeSeriesPackCandidateV1(
     profile: input.profile,
     mediaIds: [input.literal.media.id],
   });
-  invocation.freshness.assertActive();
+  context.plexBindingExecution().signal.throwIfAborted();
   const ranked = await selectProviderCandidate(context, {
     releaseId,
     mediaId: input.literal.media.id,
@@ -127,7 +122,6 @@ export async function storeSeriesPackCandidateV1(
 async function retainSeriesPackSource(
   context: MediaAutomationContext,
   input: Parameters<typeof storeSeriesPackCandidateV1>[1],
-  budget: PublicationAuthorityReadBudget,
 ) {
   const existing = await context.db.releaseCandidate.findUnique({
     where: {
@@ -137,7 +131,6 @@ async function retainSeriesPackSource(
       },
     },
   });
-  budget.consume(existing === null ? 0 : 1);
   let releaseId = existing?.id;
   if (releaseId === undefined) {
     // This is an actual legacy parse performed now, retained independently of the new interpretation.
@@ -154,7 +147,6 @@ async function retainSeriesPackSource(
       attributes: literal,
       evaluation: legacy.evaluation,
       searchedForMediaId: input.literal.media.id,
-      budget,
     });
     if (retained === null) {
       const raced = await context.db.releaseCandidate.findUniqueOrThrow({
@@ -165,7 +157,6 @@ async function retainSeriesPackSource(
           },
         },
       });
-      budget.consume(1);
       releaseId = raced.id;
     } else releaseId = retained.id;
   }

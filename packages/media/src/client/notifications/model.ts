@@ -62,9 +62,11 @@ export function deliveryState(state: string): DeliveryState {
  * delivery it does not understand is simply not one of them.
  */
 function isUnread(delivery: Delivery): boolean {
-  const channel: NotificationChannel = "in_app";
-  const state: DeliveryState = "pending";
-  return delivery.channel === channel && delivery.state === state;
+  if (delivery.channel !== "in_app") return false;
+  if (delivery.readAt != null || delivery.providerStatus === "viewed") {
+    return false;
+  }
+  return delivery.state === "pending" || delivery.state === "accepted";
 }
 
 /**
@@ -110,6 +112,13 @@ export function unreadCount(rows: readonly Delivery[]): number {
     .size;
 }
 
+/** Whether any unread in-app notification can be cleared with "Mark all read". */
+export function hasBulkReadableUnread(rows: readonly Delivery[]): boolean {
+  return rows.some(
+    (row) => isUnread(row) && row.event.kind !== "retention_warning",
+  );
+}
+
 /**
  * Whether the list may have been cut short. The API returns at most its cap
  * of deliveries and does not say whether more exist, so only an answer that
@@ -123,8 +132,16 @@ function capitalized(sentence: string): string {
   return sentence.replace(/^./u, (letter) => letter.toUpperCase());
 }
 
+function inAppRow(notification: Notification): Delivery | undefined {
+  return notification.deliveries.find(
+    (delivery) => delivery.channel === "in_app",
+  );
+}
+
 /** What happened, as the entry's one sentence. */
 export function notificationTitle(notification: Notification): string {
+  const customTitle = inAppRow(notification)?.title;
+  if (customTitle != null && customTitle !== "") return customTitle;
   const copy = NOTIFICATION_COPY[notification.kind];
   const { media } = notification.event;
   return media === null
@@ -132,11 +149,33 @@ export function notificationTitle(notification: Notification): string {
     : capitalized(copy.about(NOTIFICATION_SUBJECT[media.kind](media)));
 }
 
+/** Optional supporting sentence for an in-app notification. */
+export function notificationBody(notification: Notification): string | null {
+  const body = inAppRow(notification)?.body;
+  return body != null && body !== "" ? body : null;
+}
+
+/** Destination link for a notification, preferring the in-app href. */
+export function notificationHref(notification: Notification): string | null {
+  const customHref = inAppRow(notification)?.href;
+  if (customHref != null && customHref !== "") return customHref;
+  if (notification.kind === "issue_reported") return "/manage/issues";
+  if (
+    notification.kind === "issue_updated" ||
+    notification.kind === "issue_resolved"
+  ) {
+    return "/issues";
+  }
+  return notification.event.media === null
+    ? null
+    : `/media/${encodeURIComponent(notification.event.media.id)}`;
+}
+
 /** How one delivery ended up, for the word after its channel's name. */
 export function deliveryOutcome(delivery: Delivery): DeliveryOutcome {
   const state = deliveryState(delivery.state);
   if (deliveryChannel(delivery.channel) === "in_app") {
-    return state === "pending" ? "unread" : "read";
+    return isUnread(delivery) ? "unread" : "read";
   }
   // The mail provider's own verdict outranks the fact that it took the mail.
   if (delivery.providerStatus === "bounced") return "bounced";

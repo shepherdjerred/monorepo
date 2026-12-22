@@ -1,4 +1,4 @@
-import { assertDefaultPhysicalAsset } from "#infrastructure/handoff/default-edition.ts";
+import { assertDefaultPhysicalAsset } from "#infrastructure/runtime/default-edition.ts";
 import { storedFilePath } from "./paths/locations.ts";
 import { z } from "zod";
 import { evaluateRelease } from "#domain/quality.ts";
@@ -7,7 +7,6 @@ import { FileOperationConflict } from "#filesystem/operations-types.ts";
 import type { VerifiedFileProof } from "#filesystem/verification.ts";
 import { assertAcquisition } from "./guards.ts";
 import { managedSeriesIdentity } from "#shared/acquisition/library-management.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { loadPublicationIntentRecord } from "#infrastructure/publication-proof/store.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { requirePublicationExecution } from "#automation/publication-proof/invocation.ts";
@@ -37,7 +36,6 @@ function sameIds(left: readonly string[], right: readonly string[]): boolean {
 export async function resumeCommittedPublication(input: {
   context: FileContext;
   attemptId: string;
-  budget?: PublicationAuthorityReadBudget;
   execution?: ReturnType<typeof requirePublicationExecution>;
   managedOnly?: true;
 }): Promise<boolean> {
@@ -52,17 +50,7 @@ export async function resumeCommittedPublication(input: {
     ["imported", "completed"].includes(attempt.state)
   ) {
     const execution = requirePublicationExecution(input.execution);
-    const budget = input.budget ?? context.libraryManagement?.budget;
-    if (budget === undefined)
-      throw new Error(
-        "Managed publication acknowledgement requires its caller's provenance allowance",
-      );
-    const original = await loadPublicationIntentRecord(
-      context.db,
-      attempt.id,
-      budget,
-    );
-    execution.assertActive();
+    const original = await loadPublicationIntentRecord(context.db, attempt.id);
     execution.signal.throwIfAborted();
     if (
       original?.outcome?.kind !== "published" ||

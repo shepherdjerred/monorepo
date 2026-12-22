@@ -1,22 +1,17 @@
 import type { Prisma } from "#generated/prisma/client.ts";
-import { assertDefaultPhysicalAsset } from "#infrastructure/handoff/default-edition.ts";
+import { assertDefaultPhysicalAsset } from "#infrastructure/runtime/default-edition.ts";
 import { queueOperation, serializable } from "#automation/store.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
-import { assertCleanupPhysicalAsset } from "#infrastructure/movie-editions/cleanup/authority.ts";
 
 /** The rollback clock starts at verified Plex publication, never at filesystem promotion. */
 export async function recordVerifiedPublication(
   tx: Prisma.TransactionClient,
   assetIds: readonly string[],
   recoveryEpoch: number,
-  movieScope?: MovieEditionScope,
 ): Promise<void> {
   const timestamp = new Date();
   for (const assetId of new Set(assetIds)) {
-    await (movieScope === undefined
-      ? assertDefaultPhysicalAsset(tx, assetId)
-      : assertCleanupPhysicalAsset(tx, assetId, movieScope));
+    await assertDefaultPhysicalAsset(tx, assetId);
     await tx.libraryAsset.updateMany({
       where: { id: assetId, plexPublishedAt: null },
       data: { plexPublishedAt: timestamp },
@@ -32,7 +27,7 @@ export async function recordVerifiedPublication(
     const previous = await tx.libraryAsset.findMany({
       where: {
         supersededByAssetId: assetId,
-        edition: movieScope?.edition ?? "default",
+        edition: "default",
         state: "superseded",
         owned: true,
       },

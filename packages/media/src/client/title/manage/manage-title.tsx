@@ -2,7 +2,6 @@ import type { MediaDetail } from "#shared/api.ts";
 import type { MediaUser } from "#shared/contract.ts";
 import type { DefaultTargetView } from "#shared/editions/target-view.ts";
 import { MediaProgress } from "#client/media-progress/panel.tsx";
-import { MovieEditionControlsV4 } from "#client/movie-editions/target-controls-v4.tsx";
 import { ReleaseCandidates } from "#client/releases/candidates.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { ChangePanel } from "./change.tsx";
@@ -35,7 +34,6 @@ export function ManageTitle({
   context: DefaultTargetView;
   paired: boolean;
 }) {
-  const movie = media.kind === "movie";
   return (
     <div className={cx("page")}>
       <Standing user={user} media={media} id="standing" />
@@ -44,35 +42,21 @@ export function ManageTitle({
         visibility={media.visibility}
         importProgress={media.importProgress}
         heading="What is happening now"
-        description={
-          movie
-            ? "Whether the film can be watched, and the download and seeding of its unmarked edition."
-            : "Whether the title can be watched, and the downloads and seeding behind it."
-        }
+        description="Whether the title can be watched, and the downloads and seeding behind it."
       />
       <div inert={!paired}>
         <ChangePanel user={user} media={media} context={context} id="change" />
       </div>
-      {movie && (
-        <MovieEditionControlsV4
+      <RecordedFiles media={media} id="files" />
+      <div inert={!paired}>
+        <ReleaseCandidates
           key={media.id}
           user={user}
           mediaId={media.id}
-          id="edition"
+          context={context}
+          id="releases"
         />
-      )}
-      <RecordedFiles media={media} id="files" />
-      {!movie && (
-        <div inert={!paired}>
-          <ReleaseCandidates
-            key={media.id}
-            user={user}
-            mediaId={media.id}
-            context={context}
-            id="releases"
-          />
-        </div>
-      )}
+      </div>
       <History media={media} id="history" />
     </div>
   );

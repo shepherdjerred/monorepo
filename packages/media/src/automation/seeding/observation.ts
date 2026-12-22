@@ -1,7 +1,6 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import type { TorrentObservation } from "#integrations/qbittorrent.ts";
-import type { PlexBindingFreshness } from "#shared/plex-binding/contract.ts";
 
 export function seedingObservation(
   observed: Pick<
@@ -31,10 +30,13 @@ export async function removeVerifiedSeedingTorrent(
     attemptId: string;
     savePath: string;
     signal: AbortSignal;
-    freshness: PlexBindingFreshness;
     mutation: { started: boolean };
   },
 ): Promise<boolean> {
+  input.signal.throwIfAborted();
+  const existing = await context.qbittorrent.observe(input.hash, input.signal);
+  if (existing === null) return false;
+  input.mutation.started = true;
   await context.qbittorrent.remove(
     {
       hash: input.hash,
@@ -44,13 +46,8 @@ export async function removeVerifiedSeedingTorrent(
       deleteFiles: true,
     },
     input.signal,
-    () => {
-      input.freshness.assertActive();
-      input.mutation.started = true;
-    },
   );
-  input.freshness.assertActive();
-  if (!input.mutation.started) return false;
+  input.signal.throwIfAborted();
   await tx.torrent.update({
     where: { id: input.torrentId },
     data: { state: "removed" },

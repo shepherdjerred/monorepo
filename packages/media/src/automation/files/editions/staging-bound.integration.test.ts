@@ -38,11 +38,7 @@ test("the supported 100-file, 100-leaf TV bound stages exact original journals w
     fixture.mediaIds.toSorted(),
   );
   expect(new Set(plan.flatMap((entry) => entry.mediaIds)).size).toBe(100);
-  expect(attempt).toMatchObject({
-    movieEditionChoiceId: null,
-    movieEditionChoiceRevision: null,
-    movieEditionAuthority: null,
-  });
+  expect(attempt).toMatchObject({ edition: "default" });
   expect(
     await db.mediaPublicationTransition.count({
       where: { attemptId: attempt.id },

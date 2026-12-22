@@ -4,7 +4,7 @@ import {
   subtitleAccepted,
   type SubtitleTarget,
 } from "#domain/subtitle-quality.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import { hasUnresolvedSubtitleClaim } from "#automation/subtitles/claims.ts";
 import {
   currentSubtitleUpgradeScoreV1,
@@ -24,10 +24,7 @@ import type { maintenanceWorkV1, maintenanceScopeV1 } from "./work.ts";
 export function nativeSubtitleMaintenanceInputV1(
   job: SubtitleMaintenanceJobV1,
 ) {
-  const { movieScope, ...input } = job;
-  return movieScope === undefined
-    ? input
-    : { ...input, schemaVersion: 4 as const, scope: movieScope };
+  return job;
 }
 
 type PlanInput = {
@@ -82,13 +79,11 @@ async function wantedTargetCovered(
   tx: Prisma.TransactionClient,
   input: PlanInput,
 ) {
-  const { work, target, resolved } = input;
+  const { work, target } = input;
   if (currentCaptions(input).length > 0) return true;
   // Native acquisition polls independently. Its journal predates maintenance history.
   const idempotencyKey = nativeSubtitleKey(
-    resolved.movieScope === undefined
-      ? "acquire_subtitles"
-      : "acquire_movie_subtitles_v4",
+    "acquire_subtitles",
     work.asset.id,
     target,
     work.authority,
@@ -139,9 +134,6 @@ function maintenanceJob(
     ...input.target,
     recoveryEpoch: input.epoch,
     targetAuthority: input.work.authority,
-    ...(input.resolved.movieScope === undefined
-      ? {}
-      : { movieScope: input.resolved.movieScope }),
     ...(old === undefined || score === null
       ? {}
       : {
@@ -203,10 +195,7 @@ export async function planSubtitleTargetV1(
     return null;
   const job = maintenanceJob(input, old, score);
   const operationId = job.operationId;
-  const kind =
-    job.movieScope === undefined
-      ? "acquire_subtitles"
-      : "acquire_movie_subtitles_v4";
+  const kind = "acquire_subtitles";
   await tx.operation.create({
     data: {
       id: operationId,

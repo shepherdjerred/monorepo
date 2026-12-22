@@ -7,17 +7,10 @@ import type { Database } from "#infrastructure/database.ts";
 import type { FileContext } from "./types.ts";
 import { createMediaFileActivities } from "./activities.ts";
 import { FilePlanSchema } from "./types.ts";
-import {
-  grantTestLease,
-  grantTestRequesterAccess,
-} from "#testing/authority.ts";
-import { chooseTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
-import { captureMovieAttemptChoice } from "#infrastructure/movie-editions/authority.ts";
+import { grantTestRequesterAccess } from "#testing/authority.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
 import { recordVerifiedPublication } from "#automation/reconciliation/upgrade-cleanup.ts";
-import type { MediaUser } from "#generated/prisma/client.ts";
-import { fileMovieAccess } from "#automation/editions/access.ts";
 import { fixtureAcquisitionScope } from "./fixtures/acquisition.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { fixtureStorageAuthority } from "./fixtures/storage.ts";
@@ -51,19 +44,6 @@ export async function stageAndPromoteFixtureAttempt(
   return { activities, attempt, entry };
 }
 
-async function chooseFixtureMovie(
-  db: Database,
-  media: { id: string; kind: string },
-  user: MediaUser,
-) {
-  if (media.kind !== "movie") return;
-  await chooseTestMovieEdition(db, {
-    actor: { ...user, role: "member" },
-    mediaId: media.id,
-    access: { serverMachineId: "fixture-server", movieSectionId: "1" },
-  });
-}
-
 export async function fileFixture(
   db: Database,
   episode?: { seriesId: string; title?: string },
@@ -74,7 +54,6 @@ export async function fileFixture(
     sourceContent?: Uint8Array;
   } = {},
 ) {
-  await grantTestLease(db);
   const directory = await realpath(
     await mkdtemp(nodePath.join(tmpdir(), "media-file-activity-")),
   );
@@ -200,11 +179,10 @@ export async function fileFixture(
   });
   await db.mediaRuntimeState.upsert({
     where: { id: "singleton" },
-    create: { id: "singleton", mode: "active", ownershipConfirmed: true },
-    update: { mode: "active", ownershipConfirmed: true, recoveryEpoch: 0 },
+    create: { id: "singleton", mode: "active" },
+    update: { mode: "active", recoveryEpoch: 0 },
   });
   await grantTestRequesterAccess(db, user.id, "fixture-server");
-  await chooseFixtureMovie(db, media, user);
 
   async function acquisition(
     content = "Fixture media contents",
@@ -221,7 +199,6 @@ export async function fileFixture(
     });
     if (
       runtime.mode !== "active" ||
-      !runtime.ownershipConfirmed ||
       intent.automationEpoch !== runtime.recoveryEpoch ||
       intent.editionRootId === null ||
       !intent.desiredPresence
@@ -301,22 +278,8 @@ export async function fileFixture(
         },
       },
     });
-    const movieAccess = await fileMovieAccess(context, scope.mediaIds);
-    const choice =
-      movieAccess === undefined
-        ? {}
-        : await captureMovieAttemptChoice(db, {
-            sponsorRequestId: request.id,
-            scope: {
-              rootMediaId: media.id,
-              mediaId: media.id,
-              edition: "default",
-            },
-            access: movieAccess,
-          });
     const attempt = await db.acquisitionAttempt.create({
       data: {
-        ...choice,
         releaseId: release.id,
         sponsorRequestId: request.id,
         mediaIds: scope.mediaIds,

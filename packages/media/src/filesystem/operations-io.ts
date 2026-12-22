@@ -114,11 +114,9 @@ export type ManifestSaveHooks = {
   acknowledge?: (installed: ManifestInstallation) => Promise<void>;
 };
 
-export async function verifyControlExclusion(
-  roots: MediaFileRoots,
-  verify?: (roots: MediaFileRoots) => Promise<void>,
+export async function verifyStaticPlexIgnoreMarkers(
+  roots: Pick<MediaFileRoots, "library" | "control">,
 ): Promise<void> {
-  if (roots.controlPolicy !== "plex-excluded") return;
   const [rootMarker, controlMarker] = await Promise.all([
     safePath(roots.library, ".plexignore", false),
     safePath(roots.control, ".plexignore", false),
@@ -134,6 +132,14 @@ export async function verifyControlExclusion(
     throw new FileOperationConflict(
       "Plex control exclusion markers are missing",
     );
+}
+
+export async function verifyControlExclusion(
+  roots: MediaFileRoots,
+  verify?: (roots: MediaFileRoots) => Promise<void>,
+): Promise<void> {
+  if (roots.controlPolicy !== "plex-excluded") return;
+  await verifyStaticPlexIgnoreMarkers(roots);
   if (verify === undefined)
     throw new FileOperationConflict(
       "Plex control exclusion has not been verified",

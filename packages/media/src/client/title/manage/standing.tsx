@@ -11,6 +11,20 @@ import styles from "./manage.module.css";
 
 const cx = classNames(styles);
 
+function upgradeMonitoringDetail(intent: MediaDetail["intent"]): string {
+  if (intent?.upgradeLocked === true) {
+    return "Locked (automatic upgrades disabled)";
+  }
+  return intent?.monitoring === true ? "Active" : "Paused";
+}
+
+function variantStandingFacts(
+  intent: MediaDetail["intent"],
+): { term: string; detail: string }[] {
+  const variant = intent?.variant ?? "";
+  return variant.length > 0 ? [{ term: "Variant", detail: variant }] : [];
+}
+
 /**
  * Where the title stands in the library: whether it is available, whether it
  * is still being upgraded, which quality profile judges it, who asked for it,
@@ -51,8 +65,9 @@ export function Standing({
           },
           {
             term: "Upgrade monitoring",
-            detail: media.intent?.monitoring === true ? "Active" : "Paused",
+            detail: upgradeMonitoringDetail(media.intent),
           },
+          ...variantStandingFacts(media.intent),
           ...(operator
             ? [
                 {

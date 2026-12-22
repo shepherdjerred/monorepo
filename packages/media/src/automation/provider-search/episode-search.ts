@@ -141,7 +141,6 @@ async function queueEpisodeSearchDelay(
   { mediaId, generation }: MediaReconcileOperation,
   eligibleAt: number,
 ) {
-  context.libraryManagement?.budget.consume(2);
   await serializable(context.db, async (tx) => {
     const [locked] = await lockDefaultScopes(tx, [defaultScope(mediaId)], {
       createMissing: false,
@@ -154,7 +153,7 @@ async function queueEpisodeSearchDelay(
       target.intentionallyRemovedAt !== null
     )
       return;
-    context.libraryManagement?.freshness.assertActive();
+    context.plexBindingExecution().signal.throwIfAborted();
     await queueOperation(tx, {
       key: `provider-delay:episode-search:${mediaId}:${String(generation)}:${String(eligibleAt)}`,
       kind: "reconcile_media",

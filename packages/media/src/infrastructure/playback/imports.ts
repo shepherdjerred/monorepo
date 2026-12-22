@@ -5,7 +5,7 @@ import type {
 } from "#generated/prisma/client.ts";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError, requireOwner } from "#application/errors.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import { z } from "zod";
 import type {
   ImportPlaybackHistory,

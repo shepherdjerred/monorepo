@@ -3,13 +3,13 @@ import type {
   PlexIdentityMapping,
   Prisma,
 } from "#generated/prisma/client.ts";
-import { BoundWatchAuthoritySchema } from "#shared/plex-binding/watch.ts";
-import { readCurrentBoundWatch } from "#infrastructure/plex-binding/watch.ts";
-import { subtitleAccepted } from "#domain/subtitle-quality.ts";
-import { PlexAssociationSchema } from "#shared/plex-binding/contract.ts";
-import { parsePlexRecord } from "#infrastructure/plex-binding/records.ts";
-import type { requestLeaves } from "./fact-scope.ts";
+import {
+  findPlexBindingForMedia,
+  watchBindingAuthorityKey,
+} from "#infrastructure/plex-binding/store.ts";
 import { completionAfterFence } from "#domain/household/completion.ts";
+import { subtitleAccepted } from "#domain/subtitle-quality.ts";
+import type { requestLeaves } from "./fact-scope.ts";
 import { managedRequestPlayback } from "#infrastructure/quality-guide/request-playback.ts";
 
 type Leaf = Awaited<ReturnType<typeof requestLeaves>>[number];
@@ -58,9 +58,9 @@ export async function observeInterestLeaf(
     };
   const fence = input.request.completionRequiredAfter;
   const completionCurrent =
+    current.watched &&
     (fence === null ||
-      completionAfterFence(current.completion, fence.getTime())) &&
-    current.watched;
+      completionAfterFence(current.completion, fence.getTime()));
   if (fence === null && current.watched)
     return {
       state: "watched",
@@ -158,7 +158,17 @@ async function leafWatch(
   input: { leaf: Leaf; request: MediaRequest; mapping: PlexIdentityMapping },
 ) {
   const { leaf, request, mapping } = input;
-  const projection = await tx.plexWatchProjection.findUnique({
+  const binding = await findPlexBindingForMedia(
+    tx,
+    leaf.id,
+    mapping.serverMachineId,
+  );
+  if (
+    binding === null ||
+    !mapping.permittedSectionIds.includes(binding.sectionKey)
+  )
+    return null;
+  const watchState = await tx.watchState.findUnique({
     where: {
       userId_mediaId_edition: {
         userId: request.userId,
@@ -167,51 +177,30 @@ async function leafWatch(
       },
     },
   });
-  if (projection === null) return null;
-  const authority = BoundWatchAuthoritySchema.parse(projection.authority);
-  if (authority.purpose !== "current_serving") return null;
-  const evidence = await tx.plexAssociationEvidence.findUniqueOrThrow({
-    where: { id: authority.binding.evidenceId },
+  if (watchState === null) return null;
+  const expectedAuthority = watchBindingAuthorityKey({
+    ratingKey: binding.ratingKey,
+    sectionKey: binding.sectionKey,
+    assetId: binding.assetId,
+    partKey: binding.partKey,
+    filePath: binding.filePath,
+    serverAccountId: mapping.serverAccountId,
   });
-  const association = parsePlexRecord(
-    PlexAssociationSchema,
-    evidence.evidence,
-    evidence.associationHash,
-  );
-  const claim = await tx.plexItemClaim.findUnique({
-    where: {
-      serverMachineId_sectionId_ratingKey: {
-        serverMachineId: mapping.serverMachineId,
-        sectionId: association.access.sectionId,
-        ratingKey: association.item.ratingKey,
-      },
-    },
-  });
-  if (
-    claim?.mediaId !== leaf.id ||
-    claim.edition !== request.edition ||
-    !mapping.permittedSectionIds.includes(claim.sectionId)
-  )
-    return null;
-  const watched = await readCurrentBoundWatch(tx, {
-    userId: request.userId,
-    authority,
-  });
-  return watched.status === "known"
-    ? {
-        watched: watched.projection.watched,
-        ratingKey: claim.ratingKey,
-        completion:
-          watched.completion === null
-            ? null
-            : {
-                previousObservedAt:
-                  watched.completion.previousObservedAt.getTime(),
-                completedObservedAt:
-                  watched.completion.completedObservedAt.getTime(),
-              },
-      }
-    : null;
+  const completion =
+    watchState.bindingAuthority === expectedAuthority &&
+    watchState.completionPreviousObservedAt !== null &&
+    watchState.completionObservedAt !== null
+      ? {
+          previousObservedAt: watchState.completionPreviousObservedAt.getTime(),
+          completedObservedAt: watchState.completionObservedAt.getTime(),
+        }
+      : null;
+  return {
+    watched: watchState.watched,
+    observedAt: watchState.observedAt,
+    ratingKey: binding.ratingKey,
+    completion,
+  };
 }
 
 function assetUsable(

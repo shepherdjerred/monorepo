@@ -13,6 +13,7 @@ import type { SheetSubject } from "#client/request-sheet/form.ts";
 import { RequestSheet } from "#client/request-sheet/sheet.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { Menu } from "#client/ui/menu.tsx";
+import { WatchedBadge } from "#client/watched/badge.tsx";
 import { BackLink } from "./back.tsx";
 import { fullDate } from "./copy.ts";
 import { Hero } from "./hero.tsx";
@@ -80,21 +81,23 @@ export function CatalogTitle({
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
   const [requested, setRequested] = useState<string | null>(null);
+  const year = item.date.slice(0, 4);
+  const parsedYear = year.length === 4 ? Number(year) : null;
   const target = { externalId: item.externalId };
   const subject: SheetSubject =
     item.kind === "movie"
-      ? { kind: "movie", title: item.title, target }
+      ? { kind: "movie", title: item.title, target, year: parsedYear }
       : {
           kind: "series",
           title: item.title,
           target,
+          year: parsedYear,
           seasons: item.seasons.map((season) => ({
             seasonNumber: season.seasonNumber,
             title: season.title,
             episodeCount: season.episodeCount,
           })),
         };
-  const year = item.date.slice(0, 4);
   const choose = useChooseEpisodes(user, item);
   return (
     <>
@@ -115,6 +118,13 @@ export function CatalogTitle({
         state={{ label: "Not in the library", tone: "neutral" }}
         overview={item.overview}
       >
+        {item.viewerWatch != null && (
+          <WatchedBadge
+            watch={item.viewerWatch}
+            kind={item.kind}
+            onDisk={item.library !== null}
+          />
+        )}
         <div className={cx("actions")}>
           <div className={cx("actionRow")}>
             <button
@@ -170,11 +180,11 @@ export function CatalogTitle({
           }}
         />
       )}
-      <Section title="In your household">
+      <Section title="In the library">
         <p className={cx("quiet")}>
           {item.libraryAccess === "stale"
-            ? "Media could not confirm your Plex access just now, so it cannot say whether the household already has this."
-            : "Nobody in your household has asked for this yet."}
+            ? "Media could not confirm your Plex access just now, so it cannot say whether the library already has this."
+            : "No one has asked for this yet."}
         </p>
       </Section>
       <Section title="About">

@@ -1,8 +1,6 @@
 import type { MediaItem } from "#shared/contract.ts";
 import type { MediaVisibility } from "#shared/visibility/detail.ts";
-import { movieRequestsFor } from "./movies/movie-requests.ts";
 import type { Persona } from "#testing/fixture-api/personas.ts";
-import { requestId } from "./requests.ts";
 import {
   DAY,
   HOUR,
@@ -343,14 +341,6 @@ export function mediaVisibility(
   const collection = item.kind === "series" || item.kind === "season";
   const { attempts, torrents } = progress(resolved, persona);
   return {
-    movieRequests:
-      item.kind === "movie"
-        ? movieRequestsFor(title).map((request) => ({
-            requestId: requestId(request.sequence),
-            edition: request.edition,
-            fulfillment: request.fulfillment,
-          }))
-        : [],
     playback: collection
       ? collectionPlayback(resolved)
       : titlePlayback(resolved),

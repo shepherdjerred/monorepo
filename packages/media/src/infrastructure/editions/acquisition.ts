@@ -1,4 +1,3 @@
-import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { MediaError } from "#application/errors.ts";
 import { parseCutEvidence } from "#domain/editions/parse.ts";
@@ -76,19 +75,6 @@ export async function assertDefaultAcquisitionEdition(
 ): Promise<void> {
   await tx.$queryRaw`SELECT id FROM "ReleaseCandidate" WHERE id = ${input.releaseId} FOR SHARE`;
   const canonical = await cutCanonical(tx, input.mediaIds);
-  const definition = await tx.mediaEditionDefinition.findUniqueOrThrow({
-    where: {
-      rootMediaId_key: { rootMediaId: canonical.rootMediaId, key: "default" },
-    },
-  });
-  z.object({
-    rootMediaId: z.literal(canonical.rootMediaId),
-    key: z.literal("default"),
-    policy: z.literal("standard_unmarked"),
-    definitionVersion: z.int().nonnegative(),
-    pathLabel: z.literal(""),
-    plexLabel: z.literal(""),
-  }).parse(definition);
   const targets = await tx.mediaIntent.findMany({
     where: { mediaId: { in: [...input.mediaIds] }, edition: "default" },
   });

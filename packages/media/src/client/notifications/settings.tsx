@@ -1,11 +1,11 @@
 import { useId, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
+import { CommandResultSchema } from "#shared/api.ts";
 import {
-  CommandResultSchema,
   NotificationPreferencesSchema,
   type NotificationPreferences,
-} from "#shared/api.ts";
+} from "#shared/notifications/preferences.ts";
 import type { MediaUser } from "#shared/contract.ts";
 import { queryClient, readApi, writeApi } from "#client/api.ts";
 import { PageTitle } from "#client/components.tsx";
@@ -14,6 +14,7 @@ import { SkeletonStatus } from "#client/ui/skeleton.tsx";
 import skeletonStyles from "#client/ui/skeleton.module.css";
 import { ErrorState } from "#client/ui/states.tsx";
 import styles from "./notifications.module.css";
+import { PreferencesForm } from "./preferences-form.tsx";
 
 const cx = classNames(styles);
 const block = classNames(skeletonStyles)("block");
@@ -165,160 +166,6 @@ function DiscordAccount({
   );
 }
 
-type Draft = Pick<
-  NotificationPreferences,
-  "emailEnabled" | "discordEnabled" | "upgrades" | "removalCompleted"
->;
-
-function Check({
-  label,
-  hint = null,
-  checked,
-  disabled = false,
-  onChange,
-}: {
-  label: string;
-  /** Why the box cannot be ticked yet. */
-  hint?: string | null;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  const hintId = useId();
-  return (
-    <div className={cx("check")}>
-      <label>
-        <input
-          type="checkbox"
-          checked={checked}
-          disabled={disabled}
-          aria-describedby={hint === null ? undefined : hintId}
-          onChange={(event) => {
-            onChange(event.target.checked);
-          }}
-        />
-        {label}
-      </label>
-      {hint !== null && (
-        <p className={cx("checkHint")} id={hintId}>
-          {hint}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/**
- * Which channels Media uses and which optional news it sends. Saved as one
- * change that names the version it was read at.
- */
-function Preferences({
-  user,
-  preferences,
-  saved,
-  onSaved,
-}: {
-  user: MediaUser;
-  preferences: NotificationPreferences;
-  /** Whether what is stored is what this form last saved. */
-  saved: boolean;
-  onSaved: (saved: boolean) => void;
-}) {
-  const [draft, setDraftOnly] = useState<Draft>({
-    emailEnabled: preferences.emailEnabled,
-    discordEnabled: preferences.discordEnabled,
-    upgrades: preferences.upgrades,
-    removalCompleted: preferences.removalCompleted,
-  });
-  const save = useMutation({
-    mutationFn: async () =>
-      writeApi({
-        actorId: user.id,
-        path: "/notifications/preferences",
-        method: "PUT",
-        body: { ...draft, expectedVersion: preferences.version },
-        schema: CommandResultSchema,
-      }),
-    onSuccess: async () => {
-      onSaved(true);
-      await refreshPreferences();
-    },
-  });
-  /** A change after a save means the form no longer shows what is stored. */
-  function setDraft(next: Draft) {
-    onSaved(false);
-    setDraftOnly(next);
-  }
-  const discordHint = preferences.discordAvailable
-    ? preferences.discordLinked
-      ? null
-      : "Link Discord first."
-    : "Discord messages are not set up here.";
-  return (
-    <form
-      className={cx("preferences")}
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate();
-      }}
-    >
-      <fieldset className={cx("checks")}>
-        <legend>Send notifications by</legend>
-        <Check
-          label="Email"
-          hint={preferences.emailVerified ? null : "Confirm an address first."}
-          checked={draft.emailEnabled}
-          disabled={!preferences.emailVerified}
-          onChange={(emailEnabled) => {
-            setDraft({ ...draft, emailEnabled });
-          }}
-        />
-        <Check
-          label="Discord direct message"
-          hint={discordHint}
-          checked={draft.discordEnabled}
-          disabled={discordHint !== null}
-          onChange={(discordEnabled) => {
-            setDraft({ ...draft, discordEnabled });
-          }}
-        />
-      </fieldset>
-      <fieldset className={cx("checks")}>
-        <legend>Also tell me when</legend>
-        <Check
-          label="A better version of something arrives"
-          checked={draft.upgrades}
-          onChange={(upgrades) => {
-            setDraft({ ...draft, upgrades });
-          }}
-        />
-        <Check
-          label="A removal completes"
-          checked={draft.removalCompleted}
-          onChange={(removalCompleted) => {
-            setDraft({ ...draft, removalCompleted });
-          }}
-        />
-      </fieldset>
-      <div className={cx("formActions")}>
-        <button
-          className="button primary"
-          type="submit"
-          disabled={save.isPending}
-        >
-          {save.isPending ? "Saving…" : "Save preferences"}
-        </button>
-        {saved && (
-          <p className={cx("formDone")} role="status">
-            Preferences saved.
-          </p>
-        )}
-      </div>
-      <Problem error={save.error} />
-    </form>
-  );
-}
-
 /**
  * How Media reaches the reader and what it tells them: the email address and
  * Discord account it uses, and which messages it sends. Reached from the
@@ -380,12 +227,13 @@ export function NotificationSettingsPage({ user }: { user: MediaUser }) {
             whatever you choose here.
           </p>
           {/* A saved or refetched version starts the form from what is stored. */}
-          <Preferences
+          <PreferencesForm
             key={preferences.version}
             user={user}
             preferences={preferences}
             saved={saved}
             onSaved={setSaved}
+            onRefresh={refreshPreferences}
           />
         </section>
       </div>

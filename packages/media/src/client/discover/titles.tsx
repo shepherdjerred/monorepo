@@ -41,6 +41,7 @@ export function CatalogCard({
       posterPath={item.posterPath}
       state={household.state}
       invites={household.invites}
+      watched={item.viewerWatch?.watched === true}
       headingLevel={headingLevel}
       layout={layout}
     />
@@ -62,9 +63,9 @@ export function AccessNotice() {
         Media could not confirm your Plex access just now
       </h2>
       <p className={cx("noticeBody")}>
-        Until it can, Discover does not show what your household already has.
-        You can still open any title. Check again in a few minutes; if this
-        keeps happening, ask the library owner.
+        Until it can, Discover does not show what the library already has. You
+        can still open any title. Check again in a few minutes; if this keeps
+        happening, ask the library owner.
       </p>
       <button
         className="button"

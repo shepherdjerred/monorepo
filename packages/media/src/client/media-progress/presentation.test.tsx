@@ -1,13 +1,11 @@
 import { expect, test } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { MediaVisibility } from "#shared/visibility/detail.ts";
-import { movieFulfillmentLabel } from "#client/movie-editions/presentation.ts";
 import { MediaProgress } from "./panel.tsx";
 import { policyDescription } from "./presentation.ts";
 
 function fixture(): MediaVisibility {
   return {
-    movieRequests: [],
     playback: {
       scope: "title",
       playableItems: 0,
@@ -253,35 +251,6 @@ test("mixed collection counts separate current playback from legacy and reconcil
   expect(html).not.toContain(torrent.id);
   expect(html).not.toContain("knaben");
   expect(html).not.toContain("Recorded policy");
-});
-
-test("verified household playback does not fulfill a personal request with no edition choice", () => {
-  const value = fixture();
-  const assetId = crypto.randomUUID();
-  const requestId = crypto.randomUUID();
-  value.playback.playable = true;
-  value.playback.playableItems = 1;
-  value.playback.currentAssetId = assetId;
-  value.playback.currentVersion = 2;
-  value.movieRequests = [
-    {
-      requestId,
-      edition: "default",
-      fulfillment: {
-        status: "pending_choice",
-        reason: "movie_edition_choice_required",
-      },
-    },
-  ];
-  const html = renderToStaticMarkup(<MediaProgress visibility={value} />);
-  expect(html).toContain("Ready to watch");
-  expect(html).not.toContain(assetId);
-  expect(html).not.toContain(requestId);
-  const [request] = value.movieRequests;
-  if (request === undefined) throw new Error("The fixture lost its request");
-  const label = movieFulfillmentLabel(request.fulfillment);
-  expect(label).toContain("Your request is kept until you choose");
-  expect(label).not.toContain("Ready to watch in the version");
 });
 
 test("work before a torrent exists still exposes its acquisition phase", () => {

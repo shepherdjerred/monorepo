@@ -49,7 +49,7 @@ export async function changePersonalSeasonAuthority(
     case "runtime":
       await f.db.mediaRuntimeState.update({
         where: { id: "singleton" },
-        data: { mode: "observe", ownershipConfirmed: false },
+        data: { mode: "paused" },
       });
       break;
   }

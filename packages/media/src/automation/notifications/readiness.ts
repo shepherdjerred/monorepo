@@ -11,9 +11,6 @@ import {
   currentSubtitleWork,
   subtitleTargetsReady,
 } from "#automation/subtitles/authority.ts";
-import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
-import type { MovieChoiceFreshness } from "#infrastructure/movie-editions/freshness.ts";
-import { requestFulfillment } from "#automation/editions/fulfillment.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
 
 export const ItemSchema = z.object({
@@ -129,15 +126,12 @@ export async function eligibleRequester(
     ownerOnly: boolean;
     userId: string;
     mediaId: string;
-    mediaKind: string;
     eventKind: string;
     item: {
       language?: string | undefined;
       assetId?: string | undefined;
       assetVersion?: number | undefined;
     };
-    movieAccess: MovieChoiceAccess | undefined;
-    captureFreshness: ((guard: MovieChoiceFreshness) => void) | undefined;
   },
 ) {
   if (input.ownerOnly && !isReadiness(input.eventKind)) return [];
@@ -156,24 +150,5 @@ export async function eligibleRequester(
       !claim.subtitleLanguages.includes(input.item.language))
   )
     return null;
-  if (!isReadiness(input.eventKind)) return claim.subtitleLanguages;
-  const fulfillment = await requestFulfillment(tx, {
-    kind: input.mediaKind,
-    requestId: claim.id,
-    currentAsset:
-      input.item.assetId === undefined || input.item.assetVersion === undefined
-        ? null
-        : {
-            assetId: input.item.assetId,
-            assetVersion: input.item.assetVersion,
-          },
-    access: input.movieAccess,
-    ...(input.captureFreshness === undefined
-      ? {}
-      : { captureFreshness: input.captureFreshness }),
-  });
-  return fulfillment.status === "not_applicable" ||
-    fulfillment.status === "fulfilled"
-    ? claim.subtitleLanguages
-    : null;
+  return claim.subtitleLanguages;
 }

@@ -20,7 +20,6 @@ export async function selectSeriesPackV1(
     throw seriesPackChanged(
       "A derived selection needs its original Activity allowance",
     );
-  invocation.budget.consume(1);
   if (syntax.status !== "resolved")
     throw seriesPackChanged(
       "Conflicting or invalid range cannot select a pack",

@@ -5,7 +5,6 @@ import {
 import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import type { MediaAttemptOperation } from "#shared/automation.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { readSeriesPackInverseV1 } from "#infrastructure/acquisition-identity/series-pack/publication/inverse-receipts.ts";
 import { readSeriesPackPhysicalV1 } from "#infrastructure/acquisition-identity/series-pack/publication/receipts.ts";
@@ -18,20 +17,18 @@ import {
 import { seriesPackPublicationContextV1 } from "./context.ts";
 import { prepareSeriesPackPublicationProofV1 } from "./proof.ts";
 import { authorizeSeriesPackInverseV1 } from "./inverse-current.ts";
-import { reserveSeriesPackPublicationSqlV1 } from "./sql-budget.ts";
 
 export async function sealSeriesPackCompensationV1(
   initial: FileContext,
   raw: MediaAttemptOperation,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const { fixed, input, parent, alreadySealed } =
-    await loadSeriesPackSealParentV1(initial, raw, budget, {
+    await loadSeriesPackSealParentV1(initial, raw, {
       expectedKind: "compensated",
       mismatchError: "publication_compensation_committed",
     });
   if (alreadySealed) return { status: "compensated" as const };
-  const invocation = await seriesPackPublicationContextV1(fixed, input, budget);
+  const invocation = await seriesPackPublicationContextV1(fixed, input);
   const rows = await initial.db.operation.findMany({
     where: {
       targetId: input.attemptId,
@@ -42,9 +39,7 @@ export async function sealSeriesPackCompensationV1(
         ],
       },
     },
-    take: budget.take,
   });
-  budget.consume(rows.length);
   const forward = rows
     .filter((row) => row.kind === "publish_series_pack_members_v1")
     .map((row) => readSeriesPackPhysicalV1(row))
@@ -69,11 +64,6 @@ export async function sealSeriesPackCompensationV1(
     invocation.plan,
     parent.reference,
   );
-  reserveSeriesPackPublicationSqlV1(budget, "compensated", {
-    identity: invocation.attempt.identityEvidence,
-    batches: inverse.length,
-    forwardBatches: forward.length,
-  });
   const stores = await preparePublicationStores(context, {
     transitionId: parent.reference.transitionId,
     plan: invocation.plan,
@@ -90,7 +80,7 @@ export async function sealSeriesPackCompensationV1(
     throw new FileGuardError("series_pack_compensation_incomplete");
   await context.db.$transaction(
     async (tx) => {
-      const deadline = await authorizeSeriesPackInverseV1(
+      const assertActive = await authorizeSeriesPackInverseV1(
         tx,
         context,
         parent.reference,
@@ -103,7 +93,20 @@ export async function sealSeriesPackCompensationV1(
         ),
         async () => {
           await recording.assertCurrent();
-          await tx.$queryRaw`SELECT media_series_pack_begin_inverse_v1(${parent.reference.transitionId})::text`;
+          const locked = await tx.mediaPublicationTransition.findUniqueOrThrow({
+            where: { id: parent.reference.transitionId },
+          });
+          if (locked.outcome !== null)
+            throw new FileGuardError("series_pack_inverse_already_settled");
+          const plannedAssetIds = parent.reference.intent.entries.map(
+            (item) => item.entry.assetId,
+          );
+          if (
+            (await tx.libraryAsset.count({
+              where: { id: { in: plannedAssetIds } },
+            })) > 0
+          )
+            throw new FileGuardError("series_pack_inverse_assets_committed");
           const entries = parent.reference.intent.entries.map((item) => {
             const physical = inverse
               .flatMap((receipt) => receipt.completion.entries)
@@ -161,7 +164,7 @@ export async function sealSeriesPackCompensationV1(
             intentHash: parent.reference.intentHash,
             outcome,
           });
-          deadline.assertActive();
+          assertActive();
           await context.checkpoint(
             "series-pack-compensation-seal-before-commit",
           );

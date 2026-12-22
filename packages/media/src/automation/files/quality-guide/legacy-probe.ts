@@ -8,7 +8,7 @@ import {
   lockRuntimeAuthority,
   runtimeAuthority,
   recordsAuthorized,
-} from "#infrastructure/handoff/authority.ts";
+} from "#infrastructure/runtime/authority.ts";
 import {
   LEGACY_PROBE_KIND,
   LegacyProbeSchema,

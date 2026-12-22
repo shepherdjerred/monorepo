@@ -1,11 +1,7 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
-import { expect, test, vi } from "vitest";
-import { CapacityCycleSchema } from "@shepherdjerred/media/capacity";
+import { expect, test } from "vitest";
 import { capacityExecution } from "./capacity-execution.ts";
-import {
-  capacityFileActivities,
-  capacityNetworkActivities,
-} from "./capacity.ts";
+import { capacityFileActivities } from "./capacity.ts";
 
 function environment(at: number) {
   return new MockActivityEnvironment({
@@ -16,44 +12,29 @@ function environment(at: number) {
     heartbeatTimeoutMs: 15_000,
   });
 }
-test("queue-expired invocation rejects before bootstrapping files or credentials", async () => {
-  const expired = environment(Date.now() - 20_001);
-  await expect(
-    expired.run(
-      capacityFileActivities.sampleMediaCapacity,
-      CapacityCycleSchema.parse({
-        recoveryEpoch: 0,
-        cycles: [
-          { role: "movies", revision: "1" },
-          { role: "tv", revision: "1" },
-        ],
-      }),
-    ),
-  ).rejects.toThrow("Capacity observation failed");
-});
-test("monotonic deadline rejects late IO even if wall clock moves backwards; next invocation is independent", async () => {
-  const at = Date.now();
-  const env = environment(at);
-  await env.run(() => {
+
+test("each invocation gets an independent signal and cancelled checkpoint throws", async () => {
+  const first = environment(Date.now());
+  let prior: AbortSignal | undefined;
+  await first.run(() => {
     const execution = capacityExecution();
-    const wall = vi.spyOn(Date, "now").mockReturnValue(at - 60_000);
-    const monotonic = vi
-      .spyOn(performance, "now")
-      .mockReturnValue(performance.now() + 21_000);
-    try {
-      expect(() => execution.assertActive()).toThrow("deadline exceeded");
-    } finally {
-      wall.mockRestore();
-      monotonic.mockRestore();
-    }
+    prior = execution.signal;
+    first.cancel();
+    expect(() => execution.checkpoint()).toThrow("cancelled");
     return Promise.resolve();
   });
-  await environment(Date.now()).run(() => capacityExecution().checkpoint());
+  await environment(Date.now()).run(() => {
+    const execution = capacityExecution();
+    expect(execution.signal).not.toBe(prior);
+    expect(execution.signal.aborted).toBe(false);
+    return execution.checkpoint();
+  });
 });
-test("cancelled capacity roles do not initialize cached worker runtime", async () => {
+
+test("cancelled capacity activity does not initialize cached worker runtime", async () => {
   const env = environment(Date.now());
   env.cancel();
   await expect(
-    env.run(capacityNetworkActivities.observeMediaCapacityMounts),
+    env.run(capacityFileActivities.sampleMediaCapacity),
   ).rejects.toThrow("cancelled");
 });

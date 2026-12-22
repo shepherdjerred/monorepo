@@ -1,6 +1,5 @@
 import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { prepareRecordedPublicationProof } from "#automation/publication-proof/embedded.ts";
 import { withPublicationPaths } from "#automation/publication-proof/recording.ts";
 import { captureEntry } from "#automation/publication-proof/intent.ts";
@@ -23,7 +22,6 @@ import {
   createSeriesPackReadOnlyFilesV1,
 } from "./context.ts";
 import { authorizeSeriesPackPublicationV1 } from "./current.ts";
-import { reserveSeriesPackPublicationSqlV1 } from "./sql-budget.ts";
 import {
   admitUpgradePublication,
   requireUpgradeOverlapProof,
@@ -33,14 +31,9 @@ import {
 export async function prepareSeriesPackMembersPublicationV1(
   initial: FileContext,
   raw: SeriesPackPublicationInputV1,
-  budget: PublicationAuthorityReadBudget,
 ): Promise<SeriesPackPublicationBatchResultV1<"prepared">> {
   const input = SeriesPackPublicationInputV1Schema.parse(raw);
-  const invocation = await seriesPackPublicationContextV1(
-    initial,
-    input,
-    budget,
-  );
+  const invocation = await seriesPackPublicationContextV1(initial, input);
   const selected = seriesPackPublicationEntriesV1(
     invocation.plan,
     input.batchIndex,
@@ -53,7 +46,6 @@ export async function prepareSeriesPackMembersPublicationV1(
       ),
     },
   });
-  budget.consume(previous === null ? 0 : 1);
   const next = input.batchIndex + 1;
   const result = (
     receiptId: string,
@@ -78,7 +70,6 @@ export async function prepareSeriesPackMembersPublicationV1(
         operationId: input.operationId,
         attemptId: input.attemptId,
       },
-      budget,
     },
   );
   const context = await prepareRecordedPublicationProof(
@@ -86,10 +77,6 @@ export async function prepareSeriesPackMembersPublicationV1(
     selected,
     input.attemptId,
   );
-  reserveSeriesPackPublicationSqlV1(budget, "prepare", {
-    identity: invocation.attempt.identityEvidence,
-    batches: Math.ceil(invocation.plan.length / 4),
-  });
   const receipt = await context.db.$transaction(
     async (tx) => {
       const authority = await authorizeSeriesPackPublicationV1(
@@ -97,15 +84,11 @@ export async function prepareSeriesPackMembersPublicationV1(
         { ...invocation, context },
         selected,
       );
-      const snapshots = await lockPublicationSnapshots(
-        tx,
-        {
-          attemptId: input.attemptId,
-          mediaIds: invocation.scope.mediaIds,
-          entries: invocation.plan.map((entry) => ({ entry })),
-        },
-        budget,
-      );
+      const snapshots = await lockPublicationSnapshots(tx, {
+        attemptId: input.attemptId,
+        mediaIds: invocation.scope.mediaIds,
+        entries: invocation.plan.map((entry) => ({ entry })),
+      });
       const files = createSeriesPackReadOnlyFilesV1(context);
       return withPublicationPaths(
         context,
@@ -124,7 +107,6 @@ export async function prepareSeriesPackMembersPublicationV1(
               },
               phase: "prepare",
               context,
-              budget,
             },
           );
           const entries = [];
@@ -142,7 +124,7 @@ export async function prepareSeriesPackMembersPublicationV1(
             prepared,
             authority.attempt.filePlan,
           );
-          authority.deadline.assertActive();
+          authority.assertActive();
           await context.checkpoint(
             "series-pack-publication-preparation-before-commit",
           );

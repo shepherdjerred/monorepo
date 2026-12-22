@@ -1,5 +1,8 @@
 import {
+  AlertCircleIcon,
+  AlertTriangleIcon,
   BellIcon,
+  CheckCircle2Icon,
   MailCheckIcon,
   ShieldAlertIcon,
   type LucideIcon,
@@ -24,6 +27,8 @@ import {
   deliveryChannel,
   deliveryOutcome,
   needsAttention,
+  notificationBody,
+  notificationHref,
   notificationTitle,
   type Delivery,
   type Notification,
@@ -36,27 +41,36 @@ const cx = classNames(styles);
 const KIND_ICONS: Partial<Record<NotificationKind, LucideIcon>> = {
   owner_health: ShieldAlertIcon,
   email_verification: MailCheckIcon,
+  issue_reported: AlertCircleIcon,
+  issue_updated: AlertCircleIcon,
+  issue_resolved: CheckCircle2Icon,
+  request_stalled: AlertTriangleIcon,
 };
 
-/**
- * The reminder a reader has not acknowledged yet, and the button that does.
- * Reading it is what starts the title's seven-day warning, so the button
- * says so before it is pressed.
- */
-function MarkRead({ user, delivery }: { user: MediaUser; delivery: Delivery }) {
+function MarkRead({
+  user,
+  delivery,
+  retentionWarning,
+}: {
+  user: MediaUser;
+  delivery: Delivery;
+  retentionWarning: boolean;
+}) {
   const command = useDeliveryCommand(user, delivery);
   return (
     <div className={cx("unreadAction")}>
-      <p className={cx("line")}>
-        Marking this as read starts its seven-day warning. To keep following it,
-        choose {INTEREST_ACTION_NAMES.continue} under{" "}
-        <Link className="text-link" to="/library/mine">
-          {LIBRARY_VIEW_NAMES.mine}
-        </Link>{" "}
-        in the Library.
-      </p>
+      {retentionWarning && (
+        <p className={cx("line")}>
+          Marking this as read starts its seven-day warning. To keep following
+          it, choose {INTEREST_ACTION_NAMES.continue} under{" "}
+          <Link className="text-link" to="/library/mine">
+            {LIBRARY_VIEW_NAMES.mine}
+          </Link>{" "}
+          in the Library.
+        </p>
+      )}
       <button
-        className="button"
+        className="button subtle"
         type="button"
         disabled={command.isPending}
         onClick={() => {
@@ -101,11 +115,56 @@ function HealthNotes({
         </p>
       )}
       {owner && (
-        <Link className="text-link" to="/recovery">
-          Review recovery protections
+        <Link className="text-link" to="/manage">
+          Review system status in Manage
         </Link>
       )}
     </>
+  );
+}
+
+function TitleLink({
+  user,
+  title,
+  href,
+  unread,
+  canMarkOnClick,
+}: {
+  user: MediaUser;
+  title: string;
+  href: string;
+  unread: Delivery | null;
+  canMarkOnClick: boolean;
+}) {
+  if (unread === null || !canMarkOnClick) {
+    return <Link to={href}>{title}</Link>;
+  }
+  return (
+    <MarkOnClickLink user={user} title={title} href={href} delivery={unread} />
+  );
+}
+
+function MarkOnClickLink({
+  user,
+  title,
+  href,
+  delivery,
+}: {
+  user: MediaUser;
+  title: string;
+  href: string;
+  delivery: Delivery;
+}) {
+  const command = useDeliveryCommand(user, delivery);
+  return (
+    <Link
+      to={href}
+      onClick={() => {
+        if (!command.isPending) command.mutate({ kind: "read" });
+      }}
+    >
+      {title}
+    </Link>
   );
 }
 
@@ -126,6 +185,8 @@ export function NotificationRow({
 }) {
   const { event, kind, unread, deliveries } = notification;
   const title = notificationTitle(notification);
+  const body = notificationBody(notification);
+  const href = notificationHref(notification);
   const Icon = KIND_ICONS[kind] ?? BellIcon;
   // An alert about an earlier state is history: no command applies to it.
   const settled =
@@ -154,12 +215,16 @@ export function NotificationRow({
               <span className={cx("unreadTag")}>Unread</span>{" "}
             </>
           )}
-          {event.media === null ? (
+          {href === null ? (
             title
           ) : (
-            <Link to={`/media/${encodeURIComponent(event.media.id)}`}>
-              {title}
-            </Link>
+            <TitleLink
+              user={user}
+              title={title}
+              href={href}
+              unread={unread}
+              canMarkOnClick={!settled && kind !== "retention_warning"}
+            />
           )}
         </h2>
         <p className={cx("when")}>
@@ -167,6 +232,7 @@ export function NotificationRow({
             {dateLabel(notification.createdAt)}
           </time>
         </p>
+        {body !== null && <p className={cx("line")}>{body}</p>}
         {kind === "owner_health" && (
           <HealthNotes
             notification={notification}
@@ -182,7 +248,11 @@ export function NotificationRow({
           </Link>
         )}
         {unread !== null && !settled && (
-          <MarkRead user={user} delivery={unread} />
+          <MarkRead
+            user={user}
+            delivery={unread}
+            retentionWarning={kind === "retention_warning"}
+          />
         )}
         <ul className={cx("channels")} aria-label="Sent by">
           {deliveries.map((delivery) => {

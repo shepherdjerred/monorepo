@@ -1,7 +1,5 @@
-import type { z } from "zod";
 import { DOWNLOAD_PROGRESS_MAX_AGE_MS } from "#shared/api.ts";
 import type { CalendarEvent } from "#shared/household/calendar.ts";
-import type { RecoveryListSchema } from "#shared/recovery.ts";
 import { dayLabel, shiftDays, type CivilDate } from "#client/calendar/dates.ts";
 import { releaseDays } from "#client/calendar/events.ts";
 import type { LeavingEntry } from "#client/library/keep-run.ts";
@@ -87,43 +85,6 @@ export function byDeadline(left: InterestCheck, right: InterestCheck): number {
       right.interest.replyBy ?? never,
     ) || left.name.localeCompare(right.name)
   );
-}
-
-type RecoveryList = z.infer<typeof RecoveryListSchema>;
-
-/**
- * Whether a recovery review still waits on the household, by the states the
- * server gives one. The read types the state as a string; a state that is
- * not listed is a contract this client does not know.
- */
-const REVIEW_IS_OPEN: Readonly<Record<string, boolean>> = {
-  awaiting_responses: true,
-  released: false,
-};
-
-/** Something only the library owner can decide, and the page it is on. */
-export type OwnerDecision =
-  | { kind: "review"; reviewId: string; titles: readonly string[] }
-  | { kind: "held"; count: number };
-
-/**
- * What waits on the owner after a restore from backup: each household
- * review that is still open, and the titles that stay protected until a
- * review covers them. Both are decided on the recovery pages.
- */
-export function ownerDecisions(list: RecoveryList): OwnerDecision[] {
-  const reviews = list.reviews.flatMap((review): OwnerDecision[] => {
-    const open = REVIEW_IS_OPEN[review.state];
-    if (open === undefined) {
-      throw new Error(`Unknown recovery review state "${review.state}"`);
-    }
-    return open
-      ? [{ kind: "review", reviewId: review.id, titles: review.titles }]
-      : [];
-  });
-  return list.holds.length === 0
-    ? reviews
-    : [...reviews, { kind: "held", count: list.holds.length }];
 }
 
 /** A film or series the reader asked for that is not all there yet. */

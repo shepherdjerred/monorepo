@@ -1,8 +1,5 @@
 import { useState, type ReactNode } from "react";
 import type { MediaUser } from "#shared/contract.ts";
-import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
-import { movieAdmissionReasonV4 } from "#client/movie-editions/presentation-v4.ts";
-import { VERSION_COPY, VERSION_HINT } from "#client/presentation/version.ts";
 import {
   CommandError,
   commandNeedsReview,
@@ -14,22 +11,17 @@ import {
   closeSheet,
 } from "#client/ui/sheet.tsx";
 import { classNames } from "#client/ui/class-names.ts";
-import { Choice, LanguagePicker, Note, Problem, Report } from "./controls.tsx";
+import { LanguagePicker, Note, Problem, Report } from "./controls.tsx";
 import styles from "./controls.module.css";
 import { Episodes, ForWhom, Keeping, Seasons } from "./fields.tsx";
+import { VariantPicker } from "#client/title/variant-picker.tsx";
 import {
   initialValues,
-  readVersion,
   validationMessage,
   type SheetSubject,
   type SheetValues,
-  type TelevisionSubject,
 } from "./form.ts";
-import {
-  useMovieRequest,
-  useTelevisionRequest,
-  type RequestOutcome,
-} from "./submit.ts";
+import { useTelevisionRequest, type RequestOutcome } from "./submit.ts";
 
 const cx = classNames(styles);
 
@@ -42,9 +34,9 @@ type Props = {
   onRequested?: (outcome: { mediaId: string }) => void;
 };
 
-type FormProps<Subject extends SheetSubject> = {
+type FormProps = {
   user: MediaUser;
-  subject: Subject;
+  subject: SheetSubject;
   onRequested: (outcome: { mediaId: string }) => void;
 };
 
@@ -52,11 +44,9 @@ type FormProps<Subject extends SheetSubject> = {
 function Requested({
   subject,
   outcome,
-  another,
 }: {
   subject: SheetSubject;
   outcome: RequestOutcome;
-  another?: () => void;
 }) {
   return (
     <>
@@ -68,11 +58,6 @@ function Requested({
         {outcome.note !== null && <Note>{outcome.note}</Note>}
       </SheetBody>
       <SheetActions>
-        {another !== undefined && (
-          <button className="button" type="button" onClick={another}>
-            Request another version
-          </button>
-        )}
         <button
           className="button primary"
           type="button"
@@ -187,100 +172,7 @@ function useSheetValues(subject: SheetSubject, user: MediaUser) {
   };
 }
 
-function MovieRequest({
-  user,
-  subject,
-  onRequested,
-}: FormProps<Extract<SheetSubject, { kind: "movie" }>>) {
-  const { values, change } = useSheetValues(subject, user);
-  const { request, context, locked, review } = useMovieRequest(
-    user,
-    subject,
-    values.requesterUserId,
-  );
-  if (request.data !== undefined) {
-    return (
-      <Requested
-        subject={subject}
-        outcome={request.data}
-        another={() => {
-          change({ keeping: user.role === "owner" ? "" : "temporary" });
-          request.reset();
-        }}
-      />
-    );
-  }
-  const chosen = context.data?.options.find(
-    (option) => option.edition === values.version,
-  );
-  return (
-    <RequestForm
-      user={user}
-      problem={validationMessage(subject, values)}
-      error={request.error ?? context.error}
-      pending={request.isPending}
-      // A film already in the library is asked for at the versions shown.
-      blocked={"mediaId" in subject.target && context.data === undefined}
-      onSubmit={() => {
-        request.mutate(values, { onSuccess: onRequested });
-      }}
-      onReview={review}
-    >
-      <ForWhom
-        user={user}
-        value={values.requesterUserId}
-        disabled={locked}
-        onChange={(requesterUserId) => {
-          change({ requesterUserId });
-        }}
-      />
-      <Choice
-        label="Version"
-        hint={
-          values.version === "default"
-            ? VERSION_HINT.standard
-            : VERSION_HINT.named
-        }
-        value={values.version}
-        disabled={locked}
-        autoFocus={user.role !== "owner"}
-        onChange={(version) => {
-          change({ version: readVersion(version) });
-        }}
-      >
-        {MovieEditionKeySchema.options.map((edition) => (
-          <option key={edition} value={edition}>
-            {VERSION_COPY[edition]}
-          </option>
-        ))}
-      </Choice>
-      {chosen?.reasons.map((reason) => (
-        <Note key={reason}>{movieAdmissionReasonV4(reason)}</Note>
-      ))}
-      <Keeping
-        user={user}
-        value={values.keeping}
-        disabled={locked}
-        onChange={(keeping) => {
-          change({ keeping });
-        }}
-      />
-      <LanguagePicker
-        value={values.languages}
-        disabled={locked}
-        onChange={(languages) => {
-          change({ languages });
-        }}
-      />
-    </RequestForm>
-  );
-}
-
-function TelevisionRequest({
-  user,
-  subject,
-  onRequested,
-}: FormProps<TelevisionSubject>) {
+function TitleRequest({ user, subject, onRequested }: FormProps) {
   const { values, change } = useSheetValues(subject, user);
   const { request, locked, partial, review } = useTelevisionRequest(
     user,
@@ -339,6 +231,25 @@ function TelevisionRequest({
           change({ languages });
         }}
       />
+      <VariantPicker
+        kind={subject.kind === "movie" ? "movie" : "series"}
+        tmdbId={
+          "externalId" in subject.target
+            ? subject.target.externalId
+            : (subject.catalog?.externalId ?? null)
+        }
+        title={subject.title}
+        year={subject.year}
+        variant={values.variant}
+        plexEditionLabel={values.plexEditionLabel}
+        disabled={locked}
+        onVariantChange={(variant) => {
+          change({ variant });
+        }}
+        onPlexEditionLabelChange={(plexEditionLabel) => {
+          change({ plexEditionLabel });
+        }}
+      />
       {subject.kind === "series" && values.scope === "series" && (
         <Episodes values={values} disabled={locked} change={change} />
       )}
@@ -347,8 +258,8 @@ function TelevisionRequest({
 }
 
 /**
- * The one place a title is asked for: who it is for, which version or which
- * seasons, how long to keep it, and the subtitle languages.
+ * The one place a title is asked for: who it is for, which seasons, how long
+ * to keep it, and the subtitle languages.
  *
  * It is open for as long as it is rendered:
  *
@@ -370,15 +281,7 @@ export function RequestSheet({ user, subject, onClose, onRequested }: Props) {
   };
   return (
     <Sheet title={`Request ${subject.title}`} onClose={onClose}>
-      {subject.kind === "movie" ? (
-        <MovieRequest user={user} subject={subject} onRequested={requested} />
-      ) : (
-        <TelevisionRequest
-          user={user}
-          subject={subject}
-          onRequested={requested}
-        />
-      )}
+      <TitleRequest user={user} subject={subject} onRequested={requested} />
     </Sheet>
   );
 }

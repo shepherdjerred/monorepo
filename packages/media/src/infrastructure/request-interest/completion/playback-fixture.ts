@@ -3,7 +3,7 @@ import { expect } from "vitest";
 import type { completionFixture } from "./test-fixture.ts";
 import { PrismaPlaybackHistory } from "#infrastructure/playback/service.ts";
 import { PrismaPlaybackCollector } from "#infrastructure/playback/collector.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import type { PlexPlaybackSession } from "#integrations/plex-playback.ts";
 import { sampleFixturePlayback } from "#testing/retention-interest.ts";
 
@@ -16,10 +16,9 @@ export async function incompleteNativeRewatch(
   });
   if (mapping.serverAccountId === null)
     throw new Error("Native viewer mapping missing");
-  const claim = await f.db.plexItemClaim.findFirstOrThrow({
+  const claim = await f.db.plexBinding.findFirstOrThrow({
     where: {
       mediaId: f.rootId,
-      edition: "default",
       serverMachineId: mapping.serverMachineId,
     },
   });

@@ -3,18 +3,8 @@ import { CheckIcon } from "lucide-react";
 import type { MediaUser } from "#shared/contract.ts";
 import type { DefaultCommandV2 } from "#shared/editions/commands.ts";
 import type { DefaultTargetView } from "#shared/editions/target-view.ts";
-import type { MovieTargetContextV4 } from "#shared/movie-editions/lifecycle/public-v4.ts";
 import { ApiError } from "#client/api.ts";
 import { ErrorNotice } from "#client/components.tsx";
-import {
-  movieProtectionSubmission,
-  unresolvedMovieProtection,
-  useMovieProtection,
-} from "#client/movie-editions/protection-v4.ts";
-import {
-  invalidateMovieTargetV4,
-  useMovieLifecycleCommandV4,
-} from "#client/movie-editions/target-api-v4.ts";
 import { invalidateTarget } from "#client/target-controls/api.ts";
 import {
   CommandError,
@@ -23,7 +13,7 @@ import {
 import { useTargetCommand } from "#client/target-controls/mutation.ts";
 import { classNames } from "#client/ui/class-names.ts";
 import { COMMAND_COPY, type TargetCommand, type TitleCommand } from "./copy.ts";
-import { cancellableRequest, cancellableVersionRequest } from "./facts.ts";
+import { cancellableRequest } from "./facts.ts";
 import styles from "./title.module.css";
 
 const cx = classNames(styles);
@@ -97,10 +87,9 @@ function televisionCommand(
 }
 
 /**
- * Runs the commands of a series, season or episode against the versions the
- * page read. One command at a time: after one succeeds the buttons wait for
- * the page to read the title again, so nothing is sent against stale
- * versions.
+ * Runs the commands of a title against the versions the page read. One
+ * command at a time: after one succeeds the buttons wait for the page to read
+ * the title again, so nothing is sent against stale versions.
  */
 export function useTelevisionRunner(
   user: MediaUser,
@@ -149,13 +138,6 @@ export function useTelevisionRunner(
   };
 }
 
-const VERSION_ACTIONS = {
-  hold: "keep",
-  pin: "pin",
-  unpin: "unpin",
-  restore: "restore",
-} as const;
-
 /** One of the writes a runner is made of, as the runner sees it. */
 export type Part = {
   busy: boolean;
@@ -166,123 +148,6 @@ export type Part = {
   retry: (() => void) | null;
   review: () => void;
 };
-
-/** Keeping, letting go and restoring: commands against the version itself. */
-function useVersionLifecycle(user: MediaUser, version: MovieTargetContextV4) {
-  const mutation = useMovieLifecycleCommandV4(user.id);
-  const sent = mutation.variables?.expected;
-  const settling =
-    mutation.isSuccess &&
-    sent?.mediaVersion === version.expected.mediaVersion &&
-    sent.targetVersion === version.expected.targetVersion;
-  const part: Part = {
-    busy:
-      mutation.isPending ||
-      settling ||
-      mutation.unresolved !== null ||
-      commandNeedsReview(mutation.error),
-    isPending: mutation.isPending,
-    finished:
-      mutation.data === undefined
-        ? null
-        : (mutation.data.result.status ?? "completed"),
-    error: mutation.error,
-    retry: mutation.unresolved === null ? null : mutation.retryOriginal,
-    review: mutation.reset,
-  };
-  return {
-    part,
-    submit: (command: Exclude<TargetCommand, "cancel_request">) => {
-      mutation.submit(version, { action: VERSION_ACTIONS[command] });
-    },
-  };
-}
-
-/** Withdrawing the reader's own request for the version. */
-function useVersionStop(user: MediaUser, version: MovieTargetContextV4) {
-  const mutation = useMovieProtection();
-  const unresolved = unresolvedMovieProtection(mutation);
-  const stopping = mutation.variables?.body.requestId;
-  // Until the page reads the version again, the request still looks active.
-  const settling =
-    mutation.isSuccess &&
-    version.ownRequests.some(
-      (request) => request.active && request.id === stopping,
-    );
-  const part: Part = {
-    busy:
-      mutation.isPending ||
-      settling ||
-      unresolved !== null ||
-      commandNeedsReview(mutation.error),
-    isPending: mutation.isPending,
-    finished: mutation.data === undefined ? null : "completed",
-    error: mutation.error,
-    retry:
-      unresolved === null
-        ? null
-        : () => {
-            mutation.submit(unresolved);
-          },
-    review: mutation.reset,
-  };
-  return {
-    part,
-    submit: () => {
-      const request = cancellableVersionRequest(version);
-      if (request === undefined) {
-        throw new Error("There is no request of yours to cancel");
-      }
-      mutation.submit(
-        movieProtectionSubmission({
-          actorId: user.id,
-          subjectUserId: user.id,
-          request: {
-            scope: version.scope,
-            requestId: request.id,
-            targetVersion: version.expected.targetVersion,
-            requestVersion: request.version,
-            choiceRevision: request.choiceRevision,
-          },
-          action: "cancel_request",
-        }),
-      );
-    },
-  };
-}
-
-/**
- * Runs the commands of one version of a film. A command whose outcome is
- * unknown must be sent again as it was before anything else is tried, which
- * is what `retry` does.
- */
-export function useVersionRunner(
-  user: MediaUser,
-  version: MovieTargetContextV4,
-): CommandRunner<TargetCommand> {
-  const lifecycle = useVersionLifecycle(user, version);
-  const stop = useVersionStop(user, version);
-  const [last, setLast] = useState<TargetCommand | null>(null);
-  const { finished } = last === "cancel_request" ? stop.part : lifecycle.part;
-  return {
-    run: (command) => {
-      setLast(command);
-      if (command === "cancel_request") stop.submit();
-      else lifecycle.submit(command);
-    },
-    busy: lifecycle.part.busy || stop.part.busy,
-    pending: lifecycle.part.isPending || stop.part.isPending ? last : null,
-    done: confirmation(last, finished),
-    error: lifecycle.part.error ?? stop.part.error,
-    notice: null,
-    retry: lifecycle.part.retry ?? stop.part.retry,
-    review: () => {
-      lifecycle.part.review();
-      stop.part.review();
-      void invalidateMovieTargetV4(version.scope.mediaId);
-    },
-  };
-}
 
 /** What the last command did, or why it did not, under the buttons. */
 export function CommandFeedback({

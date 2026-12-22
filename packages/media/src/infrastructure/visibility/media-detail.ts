@@ -6,8 +6,7 @@ import type {
   MediaRequest,
   Prisma,
 } from "#generated/prisma/client.ts";
-import type { PlexAccess } from "#shared/plex-binding/contract.ts";
-import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
+import type { PlexAccess } from "#shared/plex-events/contract.ts";
 import { MediaDetailSchema, type MediaDetail } from "#shared/api.ts";
 import { LEGACY_ACTIVITY_EVENT_KIND } from "#shared/legacy-activity/contract.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
@@ -31,7 +30,6 @@ import {
   readMovieImportProgress,
 } from "./import-progress.ts";
 import { memberDetail } from "./member-detail.ts";
-import { externalAvailableMediaIds } from "#infrastructure/external-library/availability.ts";
 import {
   rootArtwork,
   rootMedia,
@@ -44,6 +42,41 @@ import {
   hasPendingSeriesPackPublicationV1,
   SERIES_PACK_PUBLICATION_PENDING,
 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
+import { readViewerWatchForTitle } from "#infrastructure/watch-history/summary.ts";
+
+const DETAIL_REQUEST_SELECT = {
+  id: true,
+  userId: true,
+  variant: true,
+  subtitleLanguages: true,
+  version: true,
+  user: { select: { displayName: true } },
+  direct: true,
+  interestRevision: true,
+  interestState: true,
+  keepingPolicy: true,
+} as const;
+
+const DETAIL_ASSET_SELECT = {
+  current: true,
+  edition: true,
+  asset: {
+    select: {
+      id: true,
+      variant: true,
+      plexEditionLabel: true,
+      upgradeLocked: true,
+      checksum: true,
+      version: true,
+      owned: true,
+      ownershipEpoch: true,
+      properties: true,
+      state: true,
+      createdAt: true,
+      subtitles: true,
+    },
+  },
+} as const;
 
 /** Existing detail transaction; configuration was captured before entering PG. */
 export function readMediaDetail(
@@ -54,12 +87,11 @@ export function readMediaDetail(
     expectedKind: MediaItem["kind"] | undefined;
     plexAccess: PlexAccess | null;
     sections: VisibilitySections | undefined;
-    movieChoiceAccess: MovieChoiceAccess | undefined;
     serverMachineId: string | undefined;
     movieSectionId: string | undefined;
   },
 ) {
-  const { actor, mediaId, plexAccess, movieChoiceAccess } = input;
+  const { actor, mediaId, plexAccess } = input;
   return db.$transaction(async (tx) => {
     const reader = await visibilityReader(tx, actor, {
       serverMachineId: input.serverMachineId,
@@ -87,17 +119,7 @@ export function readMediaDetail(
             ...effectiveRequestWhere,
             ...(reader.owner ? {} : { userId: actor.id }),
           },
-          select: {
-            id: true,
-            userId: true,
-            subtitleLanguages: true,
-            version: true,
-            user: { select: { displayName: true } },
-            direct: true,
-            interestRevision: true,
-            interestState: true,
-            keepingPolicy: true,
-          },
+          select: DETAIL_REQUEST_SELECT,
         },
         holds: {
           where: {
@@ -130,23 +152,7 @@ export function readMediaDetail(
         },
         assets: {
           where: { edition: "default", asset: { edition: "default" } },
-          select: {
-            current: true,
-            edition: true,
-            asset: {
-              select: {
-                id: true,
-                checksum: true,
-                version: true,
-                owned: true,
-                ownershipEpoch: true,
-                properties: true,
-                state: true,
-                createdAt: true,
-                subtitles: true,
-              },
-            },
-          },
+          select: DETAIL_ASSET_SELECT,
         },
       },
     });
@@ -192,13 +198,6 @@ export function readMediaDetail(
       reader.user.plexIdentity?.permittedSectionIds.includes(
         plexAccess.sectionId,
       ) === true;
-    const external = await externalAvailableMediaIds(
-      tx,
-      [item, ...children]
-        .filter((row) => row.kind === "movie" || row.kind === "episode")
-        .map((row) => row.id),
-      externalPermitted ? [plexAccess] : [],
-    );
     const visibility = await mediaVisibility(tx, {
       media: item,
       userId: actor.id,
@@ -206,7 +205,6 @@ export function readMediaDetail(
       epoch: runtime.recoveryEpoch,
       serverMachineId: input.serverMachineId,
       movieSectionId: input.movieSectionId,
-      movieChoiceAccess,
       plexAccess,
       visible: reader.visible,
     });
@@ -225,18 +223,15 @@ export function readMediaDetail(
     });
     const detail = MediaDetailSchema.parse({
       ...item,
-      availability: external.has(item.id) ? "available" : item.availability,
       intent: defaultIntent(item.intents),
-      children: children.map((child) => ({
-        ...child,
-        availability: external.has(child.id) ? "available" : child.availability,
-      })),
+      children,
       ...progress,
       subtitlePolicies: policies,
       rootMediaId: root.id,
       artwork: rootArtwork(item),
       overview: root.overview,
       catalog: catalogPage(root),
+      viewerWatch: await readRootViewerWatch(tx, actor.id, root),
       runtimeMinutes: knownRuntimeMinutes(item.runtimeMinutes),
       ...titleHousehold,
       requests: item.requests.map(
@@ -350,6 +345,16 @@ function catalogPage(root: Pick<MediaItem, "kind" | "tmdbId">) {
     root.tmdbId !== null
     ? { kind: root.kind, externalId: root.tmdbId }
     : null;
+}
+
+function readRootViewerWatch(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  root: Pick<MediaItem, "kind" | "tmdbId">,
+) {
+  if ((root.kind !== "movie" && root.kind !== "series") || root.tmdbId === null)
+    return Promise.resolve(null);
+  return readViewerWatchForTitle(tx, userId, root.kind, root.tmdbId);
 }
 
 function pendingSubtitleStatus(

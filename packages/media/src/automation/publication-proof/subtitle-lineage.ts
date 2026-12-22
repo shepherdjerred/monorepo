@@ -1,4 +1,6 @@
 import path from "node:path";
+import { constants, open } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import type { FileContext, FilePlanEntry } from "#automation/files/types.ts";
 import type { ContentReference } from "#automation/files/content-proof.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
@@ -7,21 +9,24 @@ import { findPublicationOriginalGrant } from "#infrastructure/publication-proof/
 import {
   inspectHandoffJournals,
   verifyJournalProof,
-} from "#automation/handoff/journals.ts";
+  type JournalProof,
+} from "#automation/publication-proof/journals.ts";
 import {
-  verifyInstallationJournal,
-  verifyTerminalJournal,
-  terminalFileEvidence,
-} from "#automation/native-recovery/terminal-proof.ts";
-import type { PublicationSubtitleLineage } from "#shared/publication-proof/subtitle-lineage.ts";
+  PublicationSubtitleEvidenceSchema,
+  type PublicationSubtitleLineage,
+  type SubtitleLineageFile,
+  type SubtitleLineageJournal,
+} from "#shared/publication-proof/subtitle-lineage.ts";
 import {
   durablePublicationJournal,
   assertPublicationJournalIdentity,
 } from "#filesystem/publication-proof/journal.ts";
-import { FileOperationConflict } from "#filesystem/operations-types.ts";
-import { PublicationSubtitleEvidenceSchema } from "#shared/publication-proof/subtitle-lineage.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
+import {
+  FileOperationConflict,
+  ManifestSchema,
+} from "#filesystem/operations-types.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
 import type { ContentProof } from "#filesystem/content-proof.ts";
 import type { PublicationIOIntent } from "#shared/publication-proof/io.ts";
 
@@ -133,16 +138,11 @@ export async function preparePublicationSubtitleLineages(
     const asset = await snapshotPublicationAsset(
       context.db,
       entry.previousAssetId,
-      context.libraryManagement?.budget,
     );
-    const grant = await findPublicationOriginalGrant(
-      context.db,
-      {
-        asset,
-        libraryKind: entry.libraryKind,
-      },
-      context.libraryManagement?.budget,
-    );
+    const grant = await findPublicationOriginalGrant(context.db, {
+      asset,
+      libraryKind: entry.libraryKind,
+    });
     if (grant?.subtitleLineage === undefined) continue;
     prepared.set(
       asset.id,
@@ -259,4 +259,108 @@ export async function publicationSubtitleEvidence(
     files,
     journals: prepared.observed,
   });
+}
+
+async function readBoundedJournal(target: string) {
+  const handle = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    const bytes = Buffer.alloc(64 * 1024 + 1);
+    const { bytesRead } = await handle.read(bytes);
+    if (bytesRead === bytes.length)
+      throw new Error("Terminal journal exceeds bound");
+    return bytes.subarray(0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+}
+
+async function verifyTerminalJournal(
+  input: {
+    journals: JournalProof[];
+    resolvePath: (canonical: string) => string;
+  },
+  expected: SubtitleLineageJournal,
+) {
+  const proof = input.journals
+    .flatMap((journal) => journal.files)
+    .find(
+      (file) => path.basename(file.target) === `${expected.operationId}.json`,
+    );
+  if (proof === undefined) throw new Error("Terminal journal is missing");
+  const bytes = await readBoundedJournal(proof.target);
+  if (
+    bytes.length > 64 * 1024 ||
+    createHash("sha256").update(bytes).digest("hex") !== proof.sha256
+  )
+    throw new Error("Terminal journal changed");
+  const actual = ManifestSchema.parse(JSON.parse(bytes.toString("utf8")));
+  const source =
+    expected.kind === "import" &&
+    !/^\/(?:data\/(?:movies|tv)|downloads)\//u.test(expected.source)
+      ? expected.source
+      : input.resolvePath(expected.source);
+  if (
+    actual.phase !== "complete" ||
+    actual.operationId !== expected.operationId ||
+    actual.kind !== expected.kind ||
+    actual.source !== source ||
+    actual.target !== input.resolvePath(expected.target) ||
+    actual.sha256 !== expected.sha256 ||
+    actual.previousSha256 !== expected.previousSha256
+  )
+    throw new Error("Terminal journal does not prove the recorded effect");
+  return {
+    operationId: expected.operationId,
+    sha256: proof.sha256,
+  };
+}
+
+async function verifyInstallationJournal(
+  input: {
+    journals: JournalProof[];
+    resolvePath: (canonical: string) => string;
+  },
+  candidates: SubtitleLineageJournal[],
+) {
+  const matches = [];
+  for (const expected of candidates) {
+    const proof = input.journals
+      .flatMap((journal) => journal.files)
+      .find(
+        (file) => path.basename(file.target) === `${expected.operationId}.json`,
+      );
+    if (proof === undefined) continue;
+    const bytes = await readBoundedJournal(proof.target);
+    const actual = ManifestSchema.parse(JSON.parse(bytes.toString("utf8")));
+    if (actual.source === input.resolvePath(expected.source))
+      matches.push(expected);
+  }
+  const match = matches[0];
+  if (match === undefined || matches.length !== 1)
+    throw new Error(
+      "Additional subtitle requires one exact installation journal",
+    );
+  return await verifyTerminalJournal(input, match);
+}
+
+async function terminalFileEvidence(
+  input: {
+    content: Pick<ContentProof, "digest" | "reviewAbsence" | "reviewIdentity">;
+    resolvePath: (canonical: string) => string;
+  },
+  file: SubtitleLineageFile,
+) {
+  const local = input.resolvePath(file.canonicalPath);
+  const sha256 = await input.content.digest(local);
+  if (sha256 !== file.expectedChecksum)
+    throw new Error("Terminal artifact contradicts the settled effect");
+  const absence =
+    sha256 === null ? await input.content.reviewAbsence(local) : null;
+  return {
+    canonicalPath: file.canonicalPath,
+    sha256,
+    identity:
+      sha256 === null ? null : await input.content.reviewIdentity(local),
+    absentAncestors: absence?.ancestors ?? [],
+  };
 }

@@ -2,7 +2,6 @@ import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import type { QualityProfile } from "#shared/contract.ts";
 import { MediaError } from "#application/errors.ts";
-import { z } from "zod";
 import type { MediaAutomationContext } from "./context.ts";
 import { PublicReleaseAttributesSchema } from "#shared/api.ts";
 import type {
@@ -36,15 +35,17 @@ import {
   RankedCandidateUnavailable,
 } from "./acquisition-management/series-pack/ranked-selection.ts";
 import { seriesPackIdentityV1 } from "#shared/acquisition/library-management.ts";
-import { assertNoExternalLibrary } from "#infrastructure/external-library/protection.ts";
 import { EpisodeSearchDeferred } from "./provider-search/episode-search.ts";
 import { FilePlanSchema } from "./files/types.ts";
 import { hasUpgradeOverlap } from "./files/paths/upgrade-overlap.ts";
-import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
+import { isUpgradeLocked } from "./variants/acquisition-filter.ts";
 import {
-  PLEX_EXCLUSION_PROOF_REQUIRED,
-  hasLibraryPlexExclusionDatabaseProof,
-} from "./plex-exclusion/proof.ts";
+  manualOverrideFor,
+  noReleaseResult,
+  parseSelectionPayload,
+  reservationResult,
+} from "./acquisition-management/selection-payload.ts";
+import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 type AcquisitionActivities = Pick<
   MediaNetworkActivities,
   "reconcileMediaIntent" | "submitMediaTorrent" | "observeMediaAcquisition"
@@ -55,8 +56,6 @@ async function inactiveRuntimeHold(
   runtime: { active: boolean; epoch: number },
   target: {
     automationEpoch: number;
-    libraryKind: "movies" | "tv";
-    skipExclusionProof: boolean;
   },
 ): Promise<
   | { status: "waiting"; attemptId: null; reason: "runtime_observe" }
@@ -65,11 +64,6 @@ async function inactiveRuntimeHold(
       status: "blocked";
       attemptId: null;
       reason: "intent_ownership_unconfirmed";
-    }
-  | {
-      status: "blocked";
-      attemptId: null;
-      reason: typeof PLEX_EXCLUSION_PROOF_REQUIRED;
     }
   | null
 > {
@@ -88,18 +82,6 @@ async function inactiveRuntimeHold(
       status: "blocked",
       attemptId: null,
       reason: "intent_ownership_unconfirmed",
-    };
-  if (
-    !target.skipExclusionProof &&
-    !(await hasLibraryPlexExclusionDatabaseProof(
-      context.db,
-      target.libraryKind,
-    ))
-  )
-    return {
-      status: "blocked",
-      attemptId: null,
-      reason: PLEX_EXCLUSION_PROOF_REQUIRED,
     };
   return null;
 }
@@ -142,19 +124,11 @@ async function reconcile(
     intent.media.airDate.getTime() > Date.now()
   )
     return { status: "waiting", attemptId: null, reason: "not_yet_aired" };
-  const existingReservation =
-    await context.db.acquisitionReservation.findUnique({
-      where: targetWhere(defaultScope(input.mediaId)),
-      select: { attempt: { select: { state: true } } },
-    });
   const runtime = await requireActiveRuntime(context.db);
   const hold = await inactiveRuntimeHold(context, runtime, {
     automationEpoch: intent.automationEpoch,
-    libraryKind: intent.media.kind === "movie" ? "movies" : "tv",
-    skipExclusionProof: existingReservation?.attempt.state === "imported",
   });
   if (hold !== null) return hold;
-  await assertNoExternalLibrary(context.db, [input.mediaId]);
   const profile = await loadProfile(context.db, input.mediaId);
   if (profile === null)
     return {
@@ -187,24 +161,21 @@ async function reconcileSelection(
   const operation = await context.db.operation.findUniqueOrThrow({
     where: { id: input.operationId },
   });
-  const selection = z
-    .object({
-      releaseId: z.string().optional(),
-      feedSourceId: z.uuid().optional(),
-      identityDecision: z.unknown().optional(),
-    })
-    .parse(operation.payload);
+  const selection = parseSelectionPayload(operation.payload);
   const rankedEpisode =
     selection.releaseId === undefined &&
     selection.identityDecision === undefined &&
     media.kind === "episode" &&
     isProgressiveQualityProfile(profile);
-  // Older coordinators may already have durably selected a pack. Its
-  // interpretation cannot be replaced after the fact.
   const pinnedPack = rankedEpisode
     ? readSeriesPackSelectionV1(operation)
     : null;
   const selected = selection.releaseId ?? pinnedPack?.releaseId;
+  if (
+    selected === undefined &&
+    (await isUpgradeLocked(context.db, input.mediaId))
+  )
+    return { status: "available", attemptId: null, reason: "upgrade_locked" };
   const candidates =
     selected === undefined
       ? await searchCandidates(context, input.mediaId, profile, {
@@ -225,7 +196,8 @@ async function reconcileSelection(
     releaseId,
     profile,
     mediaId: input.mediaId,
-    reviewed: selection.identityDecision !== undefined,
+    reviewed:
+      selection.identityDecision !== undefined || selection.force === true,
     operationId: input.operationId,
     generation: input.generation,
     mediaKind: media.kind,
@@ -237,27 +209,9 @@ async function reconcileSelection(
       releaseId,
       profile,
       epoch,
+      manualOverride: manualOverrideFor(operation.kind, selection),
     }),
   );
-}
-
-function noReleaseResult(availability: string) {
-  return {
-    status:
-      availability === "available"
-        ? ("available" as const)
-        : ("waiting" as const),
-    attemptId: null,
-    reason: "no_acceptable_release",
-  };
-}
-
-function reservationResult(attemptId: string | null) {
-  return {
-    status: attemptId === null ? ("waiting" as const) : ("acquire" as const),
-    attemptId,
-    reason: null,
-  };
 }
 
 async function reserveRankedEpisode(

@@ -24,13 +24,11 @@ export async function assertSeriesPackAuthorityV1(
     primaryMediaId: string;
     historical?: boolean;
   },
-  invocation: LibraryManagementInvocation,
+  _invocation: LibraryManagementInvocation,
 ) {
-  invocation.freshness.assertActive();
   const parent = await loadSeriesPackInterpretationV1(
     tx,
     input.captured,
-    invocation.budget,
     input.release,
   );
   const value = parent.value;
@@ -45,11 +43,10 @@ export async function assertSeriesPackAuthorityV1(
       "Derived source changed its complete canonical coverage",
     );
   if (input.historical === true) return parent;
-  const current = await seriesPackCatalogV1(
-    tx,
-    { primaryMediaId: input.primaryMediaId, range: value.range },
-    invocation.budget,
-  );
+  const current = await seriesPackCatalogV1(tx, {
+    primaryMediaId: input.primaryMediaId,
+    range: value.range,
+  });
   if (
     current.canonicalHash !== value.canonicalHash ||
     identityHash(current.profile) !== identityHash(value.profile)
@@ -103,6 +100,5 @@ export async function assertSeriesPackAuthorityV1(
     throw seriesPackChanged(
       "The original source no longer proves its exact whole-season identity",
     );
-  invocation.freshness.assertActive();
   return parent;
 }

@@ -1,4 +1,9 @@
 import type { ProgressiveRank } from "#shared/quality-guide/contract.ts";
+import {
+  providerTier,
+  providerTierBonus,
+  type ProviderTier,
+} from "./provider-tier.ts";
 
 export type ProviderSelection = {
   priority: number;
@@ -52,10 +57,22 @@ type RankedProviderCandidate = {
   score: number;
   priority: number;
   id: string;
+  providerId?: string | undefined;
+  providerTier?: ProviderTier | undefined;
   fallbackDistanceBytes?: number | undefined;
   seeders?: number | null | undefined;
   progressive?: ProgressiveRank | undefined;
 };
+
+function candidateTierBonus(candidate: RankedProviderCandidate): number {
+  if (candidate.providerTier !== undefined) {
+    return providerTierBonus(candidate.providerTier);
+  }
+  if (candidate.providerId !== undefined) {
+    return providerTierBonus(providerTier(candidate.providerId));
+  }
+  return 0;
+}
 
 /** Three independent seeds provide headroom if a source disappears.
  * Popularity within the same band stays a tiebreaker behind guide preference. */
@@ -82,11 +99,13 @@ export function compareProviderCandidates(
   left: RankedProviderCandidate,
   right: RankedProviderCandidate,
 ) {
+  const leftScore = left.score + candidateTierBonus(left);
+  const rightScore = right.score + candidateTierBonus(right);
   return (
     compareProgressive(left, right) ||
     (left.fallbackDistanceBytes ?? -1) - (right.fallbackDistanceBytes ?? -1) ||
     right.rank - left.rank ||
-    right.score - left.score ||
+    rightScore - leftScore ||
     left.priority - right.priority ||
     (right.seeders ?? -1) - (left.seeders ?? -1) ||
     left.id.localeCompare(right.id)

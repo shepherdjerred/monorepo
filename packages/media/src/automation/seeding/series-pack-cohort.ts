@@ -3,8 +3,7 @@ import type { Prisma, Torrent } from "#generated/prisma/client.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { loadSeriesPackPublicationRecordV1 } from "#infrastructure/acquisition-identity/series-pack/publication/store.ts";
 import { loadSeriesPackInterpretationV1 } from "#infrastructure/acquisition-identity/series-pack/parent.ts";
-import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
+import { findPlexBindingsForMediaIds } from "#infrastructure/plex-binding/store.ts";
 import { managedSeriesIdentity } from "#shared/acquisition/library-management.ts";
 import { CandidateSourceEvidenceSchema } from "#shared/acquisition/identity.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
@@ -28,12 +27,10 @@ type Parent = NonNullable<
 export async function loadSeriesPackInterpretedProfileV1(
   tx: Prisma.TransactionClient,
   rawSeriesPackV1: unknown,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const interpreted = await loadSeriesPackInterpretationV1(
     tx,
     CapturedSeriesPackV1Schema.parse(rawSeriesPackV1),
-    budget,
   );
   const profile = await tx.qualityProfileVersion.findUniqueOrThrow({
     where: {
@@ -43,7 +40,6 @@ export async function loadSeriesPackInterpretedProfileV1(
       },
     },
   });
-  budget.consume(1);
   return { interpreted, profile };
 }
 
@@ -147,9 +143,6 @@ async function hasDependentInventory(
     (await tx.acquisitionReservation.count({
       where: { attemptId: input.attemptId },
     })) !== 0 ||
-    (await tx.subtitleReplacement.count({
-      where: { assetId: { in: input.ids }, reservationActive: true },
-    })) !== 0 ||
     (await tx.subtitleAsset.count({
       where: {
         assetId: { in: input.ids },
@@ -169,6 +162,89 @@ async function hasDependentInventory(
   );
 }
 
+async function verifySettledServingAssets(
+  tx: Prisma.TransactionClient,
+  input: {
+    parent: NonNullable<
+      Awaited<ReturnType<typeof loadSeriesPackPublicationRecordV1>>
+    >;
+    management: { serverMachineId: string; sectionId: string };
+    settlement: NonNullable<
+      Awaited<ReturnType<typeof seriesPackSourceSettlementV1>>
+    >;
+    isolated: string;
+    origins:
+      | ReturnType<typeof completedSeriesPackSourceGroupV1>
+      | NonNullable<
+          Awaited<ReturnType<typeof seriesPackSourceLibraryOriginsV1>>
+        >;
+  },
+): Promise<boolean> {
+  const { parent, management, settlement, isolated, origins } = input;
+  const expectedMediaIds = settlement.plan.flatMap((entry) => {
+    const assetId =
+      settlement.mode === "completed" ? entry.assetId : entry.previousAssetId;
+    return assetId === null ? [] : entry.mediaIds;
+  });
+  const bindings = await findPlexBindingsForMediaIds(
+    tx,
+    expectedMediaIds,
+    management.serverMachineId,
+  );
+  const bindingByMedia = new Map(
+    bindings.map((binding) => [binding.mediaId, binding]),
+  );
+  for (const entry of settlement.plan) {
+    const expectedAssetId =
+      settlement.mode === "completed" ? entry.assetId : entry.previousAssetId;
+    if (expectedAssetId === null) continue;
+    const currentAsset = await tx.libraryAsset.findUnique({
+      where: { id: expectedAssetId },
+      include: { coverage: { where: { current: true } } },
+    });
+    if (
+      currentAsset === null ||
+      !outside(currentAsset.path, isolated) ||
+      entry.mediaIds.some((mediaId) => {
+        const binding = bindingByMedia.get(mediaId);
+        return (
+          binding === undefined ||
+          binding.assetId !== expectedAssetId ||
+          binding.sectionKey !== management.sectionId ||
+          !outside(binding.filePath, isolated)
+        );
+      })
+    )
+      return false;
+    const captured = parent.reference.intent.entries.find(
+      ({ entry: planned }) =>
+        (settlement.mode === "completed"
+          ? planned.assetId
+          : planned.previousAssetId) === expectedAssetId,
+    );
+    if (
+      captured === undefined ||
+      !origins(
+        {
+          assetId: currentAsset.id,
+          assetVersion: currentAsset.version,
+          checksum: currentAsset.checksum ?? "",
+          canonicalPath: currentAsset.path,
+          sizeBytes: currentAsset.sizeBytes.toString(),
+          ownershipEpoch: currentAsset.ownershipEpoch,
+          canonicalRootId: currentAsset.editionRootId ?? "",
+          coverage: currentAsset.coverage
+            .map(({ mediaId, edition }) => ({ mediaId, edition }))
+            .sort((a, b) => a.mediaId.localeCompare(b.mediaId)),
+        },
+        captured.predecessor,
+      )
+    )
+      return false;
+  }
+  return true;
+}
+
 /** Complete, literal v3 lineage. Current operational absence checks never construct grant snapshots. */
 export async function seriesPackSettledSourceCohortV1(
   tx: Prisma.TransactionClient,
@@ -179,13 +255,8 @@ export async function seriesPackSettledSourceCohortV1(
     observed: TorrentObservation;
     files: TorrentFile[];
   },
-  budget: PublicationAuthorityReadBudget,
 ) {
-  const parent = await loadSeriesPackPublicationRecordV1(
-    tx,
-    input.attemptId,
-    budget,
-  );
+  const parent = await loadSeriesPackPublicationRecordV1(tx, input.attemptId);
   if (parent?.outcome == null) return null;
   const owner = parent.attempt;
   const identity = managedSeriesIdentity(owner.identityEvidence);
@@ -213,11 +284,9 @@ export async function seriesPackSettledSourceCohortV1(
     mediaIds: owner.mediaIds,
     entries: parent.reference.intent.entries,
   });
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"media-plex-binding:" + identity.management.serverMachineId},0))::text`;
   const { interpreted, profile } = await loadSeriesPackInterpretedProfileV1(
     tx,
     identity.source.seriesPackV1,
-    budget,
   );
   if (
     !historicalSourceMatches({
@@ -229,14 +298,12 @@ export async function seriesPackSettledSourceCohortV1(
     })
   )
     return null;
-  const settlement = await seriesPackSourceSettlementV1(tx, parent, budget);
+  const settlement = await seriesPackSourceSettlementV1(tx, parent);
   if (settlement === null) return null;
   const isolated = path.join(context.downloadRoot, "media", owner.id);
   const assets = await tx.libraryAsset.findMany({
     where: { torrentId },
-    take: budget.take,
   });
-  budget.consume(assets.length);
   if (
     assets.length !==
       (settlement.mode === "compensated" ? 0 : parent.outcome.entries.length) ||
@@ -281,47 +348,18 @@ export async function seriesPackSettledSourceCohortV1(
   const origins =
     settlement.mode === "completed"
       ? completedSeriesPackSourceGroupV1(parent)
-      : await seriesPackSourceLibraryOriginsV1(
-          tx,
-          { identity, epoch: owner.recoveryEpoch, mode: settlement.mode },
-          budget,
-        );
+      : await seriesPackSourceLibraryOriginsV1(tx, {
+          identity,
+          epoch: owner.recoveryEpoch,
+          mode: settlement.mode,
+        });
   if (origins === null || !completeServingPlan(settlement)) return null;
-  const inputs = settlement.plan.flatMap((entry) => {
-    const assetId =
-      settlement.mode === "completed" ? entry.assetId : entry.previousAssetId;
-    return assetId === null
-      ? []
-      : entry.mediaIds.map((mediaId) => ({
-          scope: { mediaId, edition: "default" as const },
-          assetId,
-          access: {
-            serverMachineId: identity.management.serverMachineId,
-            sectionId: identity.management.sectionId,
-            sectionType: "show" as const,
-          },
-        }));
+  const verified = await verifySettledServingAssets(tx, {
+    parent,
+    management: identity.management,
+    settlement,
+    isolated,
+    origins,
   });
-  const serving = await readCurrentPlexBindings(tx, inputs, budget);
-  if (
-    serving.some((read) => {
-      if (
-        read.status !== "current" ||
-        !outside(read.association.group.canonicalPath, isolated)
-      )
-        return true;
-      const captured = parent.reference.intent.entries.find(
-        ({ entry }) =>
-          (settlement.mode === "completed"
-            ? entry.assetId
-            : entry.previousAssetId) === read.association.group.assetId,
-      );
-      return (
-        captured === undefined ||
-        !origins(read.association.group, captured.predecessor)
-      );
-    })
-  )
-    return null;
-  return { owner, parent, identity, assets, isolated };
+  return verified ? { owner, parent, identity, assets, isolated } : null;
 }

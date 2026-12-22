@@ -37,12 +37,13 @@ test("a member sees one entry per event, with its channels as badges", async ({
   await openAs(page, "member", "/notifications");
   await settle(page);
   await expect(page).toHaveTitle("Notifications · Media");
-  await expect(entries(page)).toHaveCount(15);
+  await expect(entries(page)).toHaveCount(18);
 
-  // Two channels, one entry.
+  // Three channels, one entry.
   const ready = entry(page, "Dune: Part Two is ready to watch");
   await expect(ready).toHaveCount(1);
   await expect(channels(ready)).toHaveText([
+    "In Media: read",
     "Email: delivered",
     "Discord: sent",
   ]);
@@ -63,20 +64,31 @@ test("a member sees one entry per event, with its channels as badges", async ({
     entry(page, "A better version of Dune: Part Two arrived"),
   ).toHaveCount(1);
 
-  // Newest first, and the unread reminder says so in words.
+  // Newest first: season-batched subtitles ready notification.
   const first = entries(page).first();
   await expect(first.getByRole("heading")).toHaveText(
-    "Unread The Expanse is leaving soon",
+    "Unread The Bear Season 1 has requested subtitles ready (8 episodes)",
   );
   await expect(first).toHaveAttribute("data-unread", "true");
   await expect(channels(first)).toHaveText([
     "In Media: not read yet",
     "Email: delivered",
   ]);
+
+  // The unread retention warning says so in words and links to Mine.
+  const leaving = entry(page, /The Expanse is leaving soon/u);
+  await expect(leaving.getByRole("heading")).toHaveText(
+    "Unread The Expanse is leaving soon",
+  );
+  await expect(leaving).toHaveAttribute("data-unread", "true");
+  await expect(channels(leaving)).toHaveText([
+    "In Media: not read yet",
+    "Email: delivered",
+  ]);
   await expect(
-    first.getByRole("button", { name: "Mark as read" }),
+    leaving.getByRole("button", { name: "Mark as read" }),
   ).toBeVisible();
-  await expect(first.getByRole("link", { name: "Mine" })).toHaveAttribute(
+  await expect(leaving.getByRole("link", { name: "Mine" })).toHaveAttribute(
     "href",
     "/library/mine",
   );
@@ -158,12 +170,12 @@ test("a delivery that needs its reader opens its details; the rest keep theirs o
   );
 
   // A delivery that simply arrived keeps its details closed until asked.
-  const fine = entry(page, "Subtitles for Parasite are ready");
+  const fine = entry(page, "Subtitles for Spirited Away are ready");
   const check = fine.getByRole("button", { name: "Check delivery" });
   await expect(check).toBeHidden();
   await fine.getByText("Delivery details").click();
   await expect(check).toBeVisible();
-  await expect(fine).toContainText("Email: sent");
+  await expect(fine).toContainText("Discord: sent");
 });
 
 test("the owner also sees the system's own alerts, and what a member is spared", async ({
@@ -171,7 +183,7 @@ test("the owner also sees the system's own alerts, and what a member is spared",
 }) => {
   await openAs(page, "owner", "/notifications");
   await settle(page);
-  await expect(entries(page)).toHaveCount(19);
+  await expect(entries(page)).toHaveCount(24);
 
   const alerts = entry(page, "Media paused its automation");
   await expect(alerts).toHaveCount(2);
@@ -179,8 +191,10 @@ test("the owner also sees the system's own alerts, and what a member is spared",
     "A legacy media manager resumed or its writer authority could not be confirmed.",
   );
   await expect(
-    alerts.first().getByRole("link", { name: "Review recovery protections" }),
-  ).toHaveAttribute("href", "/recovery");
+    alerts
+      .first()
+      .getByRole("link", { name: "Review system status in Manage" }),
+  ).toHaveAttribute("href", "/manage");
   // An alert about an earlier state is history: it takes no commands.
   const earlier = alerts.filter({
     hasText: "This alert describes an earlier state.",
@@ -199,7 +213,7 @@ test("the owner also sees the system's own alerts, and what a member is spared",
   // The household's shared announcement names no title.
   const shared = entry(page, "Something new is ready to watch");
   await expect(channels(shared)).toHaveText([
-    "Household Discord channel: sent",
+    "Shared library Discord channel: sent",
   ]);
   await expect(shared.getByRole("heading").getByRole("link")).toHaveCount(0);
 
@@ -216,8 +230,8 @@ test("the bell counts what is unread, and marking a reminder read clears it", as
   await openAs(page, "member", "/library");
   await allowWrites(page);
   // The count is on every page, from the same read the list uses.
-  await expect(bell(page)).toHaveAccessibleName("Notifications, 1 unread");
-  await expect(bell(page)).toHaveText("1");
+  await expect(bell(page)).toHaveAccessibleName("Notifications, 4 unread");
+  await expect(bell(page)).toHaveText("4");
   await bell(page).click();
   await expect.poll(() => address(page)).toBe("/notifications");
   await settle(page);
@@ -228,6 +242,7 @@ test("the bell counts what is unread, and marking a reminder read clears it", as
   const sent: { url: string; body: unknown; key: string | undefined }[] = [];
   await page.route(/\/api\/v1\/notifications\/[^/]+\/read$/u, async (route) => {
     const request = route.request();
+    const deliveryId = new URL(request.url()).pathname.split("/")[4];
     sent.push({
       url: request.url(),
       body: request.postDataJSON() as unknown,
@@ -238,7 +253,7 @@ test("the bell counts what is unread, and marking a reminder read clears it", as
       const rows = NotificationListSchema.parse(await answer.json());
       await list.fulfill({
         json: rows.map((row) =>
-          row.channel === "in_app" && row.state === "pending"
+          row.id === deliveryId
             ? { ...row, state: "accepted", providerStatus: "viewed" }
             : row,
         ),
@@ -247,7 +262,7 @@ test("the bell counts what is unread, and marking a reminder read clears it", as
     await route.fulfill({ json: {} });
   });
 
-  const reminder = entries(page).first();
+  const reminder = entry(page, /The Expanse is leaving soon/u);
   const unread = reminder.locator('[aria-label="Sent by"] li').first();
   await expect(unread).toHaveText("In Media: not read yet");
   await reminder.getByRole("button", { name: "Mark as read" }).click();
@@ -259,8 +274,8 @@ test("the bell counts what is unread, and marking a reminder read clears it", as
   await expect(reminder.getByRole("heading")).toHaveText(
     "The Expanse is leaving soon",
   );
-  await expect(bell(page)).toHaveAccessibleName("Notifications");
-  await expect(bell(page)).toHaveText("");
+  await expect(bell(page)).toHaveAccessibleName("Notifications, 3 unread");
+  await expect(bell(page)).toHaveText("3");
 
   expect(sent).toHaveLength(1);
   expect(sent[0]?.body).toEqual({ expectedVersion: expect.any(Number) });
@@ -348,5 +363,5 @@ test("the list takes its room while it loads, then says when it could not", asyn
   );
   expect(await violationDetails(page)).toEqual([]);
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(entries(page)).toHaveCount(15);
+  await expect(entries(page)).toHaveCount(18);
 });

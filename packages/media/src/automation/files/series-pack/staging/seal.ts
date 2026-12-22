@@ -16,7 +16,6 @@ import {
   requirePublicationExecution,
   assertPublicationActive,
 } from "#automation/publication-proof/invocation.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { assertSeriesPackStagingPlanV1 } from "#infrastructure/acquisition-identity/series-pack/staging/scope.ts";
 import {
@@ -44,20 +43,14 @@ import {
 export async function sealSeriesPackStagingV1(
   initial: FileContext,
   raw: MediaAttemptOperation,
-  suppliedBudget?: PublicationAuthorityReadBudget,
 ): Promise<SeriesPackStagingSealResultV1> {
   const execution = requirePublicationExecution(
     initial.publicationExecution?.(),
   );
-  const budget =
-    suppliedBudget ??
-    initial.libraryManagement?.budget ??
-    new PublicationAuthorityReadBudget();
   const input = SeriesPackStagingSealInputV1Schema.parse(raw);
   const existing = await loadSeriesPackStagingSealV1(
     initial.db,
     input.attemptId,
-    budget,
   );
   const attempt = await initial.db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: input.attemptId },
@@ -68,16 +61,15 @@ export async function sealSeriesPackStagingV1(
       throw new FileGuardError("acquisition_obsolete");
     if (existing.seal.filePlanHash !== identityHash(attempt.filePlan))
       throw new Error("Sealed original staging FilePlan changed");
-    execution.assertActive();
+    execution.signal.throwIfAborted();
     return stagedFilePlanResult(FilePlanSchema.parse(attempt.filePlan));
   }
   if (attempt.filePlan !== null || attempt.torrent?.owned !== true)
     throw new FileGuardError("series_pack_staging_seal_required");
-  const first = await loadSeriesPackStagingReceiptV1(
-    initial.db,
-    { attemptId: input.attemptId, batchIndex: 0 },
-    budget,
-  );
+  const first = await loadSeriesPackStagingReceiptV1(initial.db, {
+    attemptId: input.attemptId,
+    batchIndex: 0,
+  });
   if (first?.result == null)
     throw new FileGuardError("series_pack_staging_first_batch_required");
   const scope = first.prepared.scope;
@@ -91,13 +83,8 @@ export async function sealSeriesPackStagingV1(
   const context = await libraryFileInvocation(
     publicationInvocation(initial, execution),
     attempt.identityEvidence,
-    budget,
   );
-  const captured = await loadSeriesPackStagingBatchesV1(
-    context.db,
-    scope,
-    budget,
-  );
+  const captured = await loadSeriesPackStagingBatchesV1(context.db, scope);
   const references: ContentReference[] = captured.plan.flatMap((entry) => [
     {
       libraryKind: entry.libraryKind,
@@ -132,7 +119,7 @@ export async function sealSeriesPackStagingV1(
       const current = await authorizeSeriesPackStagingV1(tx, context, scope);
       if (current.attempt.filePlan !== null)
         throw new FileGuardError("series_pack_staging_already_sealed");
-      const actual = await loadSeriesPackStagingBatchesV1(tx, scope, budget);
+      const actual = await loadSeriesPackStagingBatchesV1(tx, scope);
       if (identityHash(actual) !== identityHash(captured))
         throw new FileGuardError("series_pack_staging_parent_changed");
       assertSeriesPackStagingPlanV1(
@@ -176,9 +163,8 @@ export async function sealSeriesPackStagingV1(
               }),
             },
             actual.plan,
-            budget,
           );
-          current.deadline.assertActive();
+          current.assertActive();
           assertPublicationActive(context);
         },
         actual.plan.map((entry) => entry.operationId),

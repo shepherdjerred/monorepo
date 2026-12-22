@@ -161,6 +161,30 @@ test("a release is named by its series or its own title, and says what it is", (
   expect(releaseDetail(release({ id: "o", kind: "digital" }))).toBe(
     "Digital release",
   );
+
+  const binge = release({
+    id: "binge:bear:s3:2026-12-28",
+    title: "Season 3 (E01–E08)",
+    seriesTitle: "The Bear",
+    seasonNumber: 3,
+    episodeNumber: null,
+    kind: "binge_drop",
+    region: null,
+    episodeCount: 8,
+    episodeRange: "E01–E08",
+    groupedEpisodes: Array.from({ length: 8 }, (_, index) => ({
+      id: `ep-${String(index + 1)}`,
+      mediaId: `m-${String(index + 1)}`,
+      title: `Episode ${String(index + 1)}`,
+      seasonNumber: 3,
+      episodeNumber: index + 1,
+      availability: "wanted" as const,
+      observedAt: null,
+    })),
+  });
+  expect(releaseTitle(binge)).toBe("The Bear");
+  expect(releaseDetail(binge)).toBe("Season 3 (Episodes 1–8)");
+  expect(releaseShortDetail(binge)).toBe("S3 E01–E08");
 });
 
 test("a square lists a day that fits and gives a fuller one's last line to the count", () => {

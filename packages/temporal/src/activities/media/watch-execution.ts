@@ -1,39 +1,14 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import { CancelledFailure } from "@temporalio/common";
+import type { PlexExecution } from "@shepherdjerred/media/plex-events";
 
 /** Invoked inside each observation, never captured by the cached runtime. */
-export function watchExecution(context = Context.current()) {
-  const observed = { wall: Date.now(), monotonic: performance.now() };
-  const info = context.info;
-  const required = [
-    info.currentAttemptScheduledTimestampMs,
-    info.startToCloseTimeoutMs,
-    info.scheduledTimestampMs,
-    info.scheduleToCloseTimeoutMs,
-  ];
-  if (required.some((value) => !Number.isFinite(value) || value <= 0))
-    throw new Error("Watch Activity requires finite SDK deadlines");
-  const wallDeadline = Math.min(
-    info.currentAttemptScheduledTimestampMs + info.startToCloseTimeoutMs,
-    info.scheduledTimestampMs + info.scheduleToCloseTimeoutMs,
-  );
-  const monotonicDeadline =
-    observed.monotonic + Math.max(0, wallDeadline - observed.wall);
-  const assertActive = () => {
-    if (context.cancellationSignal.aborted)
-      throw new CancelledFailure("Watch observation cancelled");
-    if (Date.now() >= wallDeadline || performance.now() >= monotonicDeadline)
-      throw ApplicationFailure.create({
-        message: "Watch observation deadline exceeded",
-        type: "WatchDeadlineExceeded",
-      });
-  };
+export function watchExecution(context = Context.current()): PlexExecution {
   return {
     signal: context.cancellationSignal,
-    deadline: { observed, expiresAtMs: wallDeadline },
-    assertActive,
     checkpoint: () => {
-      assertActive();
+      if (context.cancellationSignal.aborted)
+        throw new CancelledFailure("Watch observation cancelled");
       context.heartbeat({ phase: "watch-observation" });
       return Promise.resolve();
     },
@@ -44,16 +19,34 @@ export function watchExecution(context = Context.current()) {
 export async function watchCall<T>(work: () => Promise<T>): Promise<T> {
   try {
     const execution = watchExecution();
-    execution.assertActive();
-    const result = await work();
-    execution.assertActive();
-    return result;
+    if (execution.signal.aborted)
+      throw new CancelledFailure("Watch observation cancelled");
+    return await work();
   } catch (error) {
     if (error instanceof CancelledFailure)
       throw new CancelledFailure("Watch observation cancelled");
     throw ApplicationFailure.create({
       message: "Watch observation failed",
       type: "WatchObservationFailure",
+    });
+  }
+}
+
+/** Run a media network activity with a fresh cancellation/heartbeat execution handle. */
+export async function mediaNetworkCall<T>(
+  work: (execution: PlexExecution) => Promise<T>,
+): Promise<T> {
+  try {
+    const execution = watchExecution();
+    if (execution.signal.aborted)
+      throw new CancelledFailure("Media Activity cancelled");
+    return await work(execution);
+  } catch (error) {
+    if (error instanceof CancelledFailure)
+      throw new CancelledFailure("Media Activity cancelled");
+    throw ApplicationFailure.create({
+      message: "Media Activity failed; inspect protected operation status",
+      type: "MediaNetworkActivityFailure",
     });
   }
 }

@@ -5,7 +5,6 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import { lockDelivery } from "#automation/notifications/locks.ts";
 import { deliveryAuthority } from "#automation/notifications/authority.ts";
 import { retentionWarningCurrent } from "#automation/notifications/retention-warning.ts";
-import { readMovieRetentionWarningV4 } from "#shared/movie-editions/retention-v4.ts";
 import { lockCommandActor } from "#infrastructure/editions/command-actor.ts";
 import { householdRetentionState } from "#infrastructure/request-interest/protection.ts";
 
@@ -23,11 +22,7 @@ export async function acknowledgeNotificationRead(
 ) {
   const delivery = await lockDelivery(tx, id);
   const currentActor = await lockCommandActor(tx, actor);
-  if (
-    delivery.userId !== currentActor.id ||
-    delivery.channel !== "in_app" ||
-    delivery.event.kind !== "retention_warning"
-  )
+  if (delivery.userId !== currentActor.id || delivery.channel !== "in_app")
     throw new MediaError(
       "forbidden",
       "Only the recipient can acknowledge this in-app reminder",
@@ -39,6 +34,38 @@ export async function acknowledgeNotificationRead(
       "The reminder changed; refresh before acknowledging it",
       409,
     );
+  if (delivery.event.kind !== "retention_warning") {
+    return acknowledgeGeneralInAppRead(tx, delivery);
+  }
+  return acknowledgeRetentionWarningRead(tx, currentActor.id, delivery);
+}
+
+async function acknowledgeGeneralInAppRead(
+  tx: Prisma.TransactionClient,
+  delivery: Awaited<ReturnType<typeof lockDelivery>>,
+) {
+  if (delivery.readAt !== null || delivery.providerStatus === "viewed") {
+    return { status: "completed" as const, version: delivery.version };
+  }
+  const now = new Date();
+  await tx.notificationDelivery.update({
+    where: { id: delivery.id },
+    data: {
+      state: "accepted",
+      acceptedAt: delivery.acceptedAt ?? now,
+      readAt: now,
+      providerStatus: "viewed",
+      version: { increment: 1 },
+    },
+  });
+  return { status: "completed" as const, version: delivery.version + 1 };
+}
+
+async function acknowledgeRetentionWarningRead(
+  tx: Prisma.TransactionClient,
+  actorId: string,
+  delivery: Awaited<ReturnType<typeof lockDelivery>>,
+) {
   if ((await deliveryAuthority(tx, delivery)) !== null)
     throw new MediaError(
       "notice_obsolete",
@@ -46,9 +73,7 @@ export async function acknowledgeNotificationRead(
       409,
     );
   const warning = WarningSchema.parse(delivery.event.payload);
-  const edition =
-    readMovieRetentionWarningV4(delivery.event.payload)?.scope.edition ??
-    "default";
+  const edition = "default";
   const decision = await tx.retentionDecision.findUniqueOrThrow({
     where: { id: warning.decisionId },
     include: { media: { include: { intents: true, holds: true } } },
@@ -66,7 +91,6 @@ export async function acknowledgeNotificationRead(
     household.reason !== null ||
     !retentionWarningCurrent(decision, {
       mediaId: delivery.event.mediaId,
-      edition,
       generation: warning.generation,
       epoch: delivery.recoveryEpoch,
     })
@@ -86,21 +110,22 @@ export async function acknowledgeNotificationRead(
     );
   const now = new Date();
   await tx.notificationDelivery.update({
-    where: { id },
+    where: { id: delivery.id },
     data: {
       state: "accepted",
       acceptedAt: now,
+      readAt: now,
       providerStatus: "viewed",
       version: { increment: 1 },
     },
   });
   await tx.applicationEvent.create({
     data: {
-      actorId: currentActor.id,
+      actorId,
       mediaId: decision.mediaId,
       kind: "notification_viewed",
       payload: {
-        deliveryId: id,
+        deliveryId: delivery.id,
         eventId: delivery.eventId,
         decisionId: decision.id,
         generation: warning.generation,
@@ -109,4 +134,33 @@ export async function acknowledgeNotificationRead(
     },
   });
   return { status: "completed" as const, version: delivery.version + 1 };
+}
+
+/**
+ * Mark all non-retention-warning in-app notifications as read for the actor.
+ * Retention warnings require explicit per-item acknowledgement because viewing
+ * starts the seven-day removal grace window.
+ */
+export async function acknowledgeAllNotificationsRead(
+  tx: Prisma.TransactionClient,
+  actor: MediaActor,
+) {
+  const currentActor = await lockCommandActor(tx, actor);
+  const now = new Date();
+  await tx.notificationDelivery.updateMany({
+    where: {
+      userId: currentActor.id,
+      channel: "in_app",
+      readAt: null,
+      OR: [{ providerStatus: null }, { providerStatus: { not: "viewed" } }],
+      event: { kind: { not: "retention_warning" } },
+    },
+    data: {
+      state: "accepted",
+      readAt: now,
+      providerStatus: "viewed",
+      version: { increment: 1 },
+    },
+  });
+  return { status: "completed" as const };
 }

@@ -42,9 +42,9 @@ function sectionRow(
   return row;
 }
 
-test("marks the active Manage section in the rail", () => {
+test("marks the active Manage section in the rail and links to Members and System", () => {
   const html = renderToStaticMarkup(
-    <MemoryRouter initialEntries={["/manage/subtitles/replacements/abc"]}>
+    <MemoryRouter initialEntries={["/manage/subtitles"]}>
       <Routes>
         <Route path="/manage/*" element={<ManageLayout />} />
       </Routes>
@@ -54,17 +54,22 @@ test("marks the active Manage section in the rail", () => {
     ...html.matchAll(/<a [^>]*aria-current="page"[^>]*href="([^"]+)"/gu),
   ];
   expect(current.map((match) => match[1])).toEqual(["/manage/subtitles"]);
+  expect(html).toContain('href="/manage/members"');
+  expect(html).toContain(">Members<");
+  expect(html).toContain('href="/manage/system"');
+  expect(html).toContain(">System<");
+  expect(html).not.toContain(">Household<");
 });
 
 test("recomputes scrollLeft after document.fonts.ready when link geometry shifts", async () => {
   const fonts = deferredFontReady();
   let linkLeft = 520;
-  const row = sectionRow("/manage/migration", () => ({
+  const row = sectionRow("/manage/activity", () => ({
     left: linkLeft,
     width: 90,
   }));
 
-  revealCurrentSection(row, "/manage/migration");
+  revealCurrentSection(row, "/manage/activity");
   expect(row.scrollLeft).toBe(504);
 
   // Self-hosted fonts widen preceding pills; the post-font offset matches a
@@ -92,12 +97,12 @@ test("scrolls a borderline section once fonts push its trailing edge past 390px"
 test("stops waiting on document.fonts.ready when the effect cleans up", async () => {
   const fonts = deferredFontReady();
   let linkLeft = 520;
-  const row = sectionRow("/manage/migration", () => ({
+  const row = sectionRow("/manage/activity", () => ({
     left: linkLeft,
     width: 90,
   }));
 
-  const cleanup = revealCurrentSection(row, "/manage/migration");
+  const cleanup = revealCurrentSection(row, "/manage/activity");
   expect(row.scrollLeft).toBe(504);
 
   cleanup?.();

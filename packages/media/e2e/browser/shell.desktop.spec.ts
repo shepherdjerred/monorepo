@@ -17,12 +17,13 @@ test("the sidebar moves between pages and marks the current one", async ({
     "Library",
     "Calendar",
     "History",
+    "Watched",
     "Manage",
   ]);
   // The sidebar has Manage, so the account panel does not repeat it here.
   await page.getByRole("button", { name: "Account" }).click();
   await expect(
-    page.getByRole("link", { name: "Recovery reviews" }),
+    page.getByRole("link", { name: "Notification settings" }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Manage" })).toHaveCount(1);
   await page.keyboard.press("Escape");
@@ -40,9 +41,9 @@ test("the sidebar moves between pages and marks the current one", async ({
 
   // A page inside Manage keeps Manage marked.
   await sidebar.getByRole("link", { name: "Manage" }).click();
-  await expect(page).toHaveURL(/\/manage\/household$/u);
+  await expect(page).toHaveURL(/\/manage\/members$/u);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Household" }),
+    page.getByRole("heading", { level: 1, name: "Members" }),
   ).toBeFocused();
   await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Manage");
   const manage = page.getByRole("navigation", { name: "Manage" });

@@ -13,39 +13,28 @@ import {
 } from "#shared/quality-guide/contract.ts";
 import {
   QualityGuideApplyResultSchema,
+  QualityGuideFormatCatalogSchema,
   QualityGuidePreviewResultSchema,
   QualityGuideStatusSchema,
 } from "#shared/quality-guide/view.ts";
 import { Button } from "#client/ui/button.tsx";
 import { classNames } from "#client/ui/class-names.ts";
-import { Callout, LoadError } from "#client/ui/feedback.tsx";
+import { LoadError } from "#client/ui/feedback.tsx";
 import { ChoiceField, SelectField } from "#client/ui/forms/field.tsx";
 import { Form } from "#client/ui/forms/form.tsx";
 import { Panel, SkeletonRows } from "#client/ui/panel.tsx";
-import { GuideProfiles, guideSizeTarget } from "./guide-profiles.tsx";
+import { FormatOverridePicker } from "./format-picker.tsx";
+import {
+  buildApplyPayload,
+  overrideRows,
+  overridesFrom,
+} from "./guide-helpers.ts";
+import { GuideProfiles } from "./guide-profiles.tsx";
+import { GuideResultCallouts } from "./guide-result.tsx";
 import type { ScoreRow } from "./profile-model.ts";
-import { ScoreRows } from "./score-rows.tsx";
 import styles from "./quality.module.css";
 
 const cx = classNames(styles);
-
-function overrideRows(overrides: Readonly<Record<string, number>>): ScoreRow[] {
-  return Object.entries(overrides).map(([key, score], index) => ({
-    id: `loaded-${String(index)}`,
-    key,
-    score: String(score),
-  }));
-}
-
-function formatCount(count: number | undefined): string {
-  return count === undefined
-    ? "The guide’s formats"
-    : `${String(count)} formats from the guide`;
-}
-
-function overridesFrom(rows: readonly ScoreRow[]): unknown {
-  return Object.fromEntries(rows.map((row) => [row.key, Number(row.score)]));
-}
 
 /** The living-room profiles, which follow the published quality guide. */
 export function GuideSection() {
@@ -54,6 +43,11 @@ export function GuideSection() {
   const profiles = useQuery({
     queryKey: ["quality-guide"],
     queryFn: () => readApi("/admin/quality-guide", QualityGuideStatusSchema),
+  });
+  const formatCatalog = useQuery({
+    queryKey: ["quality-guide-formats"],
+    queryFn: () =>
+      readApi("/admin/quality-guide/formats", QualityGuideFormatCatalogSchema),
   });
   const [kind, setKind] = useState<QualityGuideKind>("movie");
   const [variant, setVariant] = useState<QualityGuideVariant>("trash");
@@ -75,24 +69,11 @@ export function GuideSection() {
   });
   const apply = useMutation({
     mutationFn: async () => {
-      if (pending.current === null) {
-        if (preview.data === undefined)
-          throw new Error("Preview the selected guide first.");
-        if (preview.data.rules.managedGuide === undefined)
-          throw new Error("The guide preview omitted its source contract.");
-        const profile = profiles.data?.find((entry) => entry.id === profileId);
-        if (profileId !== null && profile === undefined)
-          throw new Error("Refresh the selected profile before applying.");
-        pending.current = {
-          kind: preview.data.kind,
-          variant: preview.data.variant,
-          scoreOverrides: preview.data.rules.managedGuide.scoreOverrides,
-          expectedRevision: preview.data.revision,
-          expectedContentHash: preview.data.contentHash,
-          profileId,
-          expectedVersion: profile?.version ?? 0,
-        };
-      }
+      pending.current ??= buildApplyPayload(
+        preview.data,
+        profiles.data,
+        profileId,
+      );
       return writeApi({
         actorId: user.id,
         path: "/admin/quality-guide/apply",
@@ -237,22 +218,14 @@ export function GuideSection() {
                 </option>
               ))}
           </SelectField>
-          <ScoreRows
-            legend="Score overrides"
-            description="Your own score for one of the guide’s formats, by its 32-character TRaSH format ID. An override stays in place through the daily updates. With none, the guide’s scores and the household’s rules apply."
-            prefix="overrides"
+          <FormatOverridePicker
+            formats={formatCatalog.data?.[kind] ?? []}
+            loading={formatCatalog.isPending}
             rows={overrides}
             onChange={(rows) => {
               setOverrides(rows);
               resetReview();
             }}
-            keyLabel="TRaSH format ID"
-            keyPattern="[a-f0-9]{32}"
-            keyPatternMessage="Enter the 32 characters of the format ID: digits and the letters a to f."
-            wholeScores
-            scoreRange={{ min: -100_000, max: 100_000 }}
-            addLabel="Add an override"
-            empty="No overrides. The guide’s scores apply."
           />
         </fieldset>
         <div>
@@ -266,44 +239,17 @@ export function GuideSection() {
           </Button>
         </div>
       </Form>
-      {preview.error !== null && (
-        <Callout tone="danger">{preview.error.message}</Callout>
-      )}
-      {preview.data !== undefined && (
-        <Callout
-          title={preview.data.name}
-          action={
-            <Button
-              variant="primary"
-              busy={apply.isPending}
-              onClick={() => {
-                apply.mutate();
-              }}
-            >
-              {apply.isPending
-                ? "Applying…"
-                : pending.current === null
-                  ? "Apply reviewed profile"
-                  : "Retry saved application"}
-            </Button>
-          }
-        >
-          {formatCount(preview.data.rules.resolved?.customFormats.length)},
-          upgrading up to {preview.data.rules.cutoffQuality}.{" "}
-          {guideSizeTarget(preview.data.variant)} Audio is checked before a
-          title is published. A release whose listing does not name its language
-          is only downloaded provisionally.
-        </Callout>
-      )}
-      {apply.error !== null && (
-        <Callout tone="danger">{apply.error.message}</Callout>
-      )}
-      {apply.isSuccess && (
-        <Callout tone="ok">
-          Profile saved. To use it for new requests, make it the default in the
-          list above. Files already in the library are left as they are.
-        </Callout>
-      )}
+      <GuideResultCallouts
+        previewError={preview.error}
+        previewData={preview.data}
+        applyPending={apply.isPending}
+        applyError={apply.error}
+        applySuccess={apply.isSuccess}
+        hasSavedApplication={pending.current !== null}
+        onApply={() => {
+          apply.mutate();
+        }}
+      />
     </Panel>
   );
 }

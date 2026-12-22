@@ -3,15 +3,7 @@ import { assertPublicationUnfenced } from "#automation/publication-proof/fence.t
 import { defaultIntent, defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { z } from "zod";
-import {
-  lockMovieChoiceIdentities,
-  type MovieChoiceAccess,
-} from "#infrastructure/movie-editions/access.ts";
-import { assertAttemptMovieChoice } from "#automation/editions/choice.ts";
-import { readCurrentBoundWatch } from "#infrastructure/plex-binding/watch.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
-import type { RetentionPlexAuthority } from "./plex-binding/retention.ts";
-import type { MovieChoiceFreshness } from "#infrastructure/movie-editions/freshness.ts";
+import { RETENTION_DEFAULTS } from "#domain/retention.ts";
 import {
   FileGuardError,
   GenerationsSchema,
@@ -26,12 +18,11 @@ import { assertLegacySubmissionSponsor } from "#infrastructure/acquisition-ident
 import type { AcquisitionAccess } from "#infrastructure/acquisition-identity/sponsor.ts";
 import { managedSeriesIdentity } from "#shared/acquisition/library-management.ts";
 import { MediaError } from "#application/errors.ts";
-import { lockDefaultMedia } from "#infrastructure/handoff/default-edition.ts";
-import { assertLegacyClaimsResolved } from "#infrastructure/recovery/legacy-claims/protection.ts";
+import { lockDefaultMedia } from "#infrastructure/runtime/default-edition.ts";
 import {
   lockRuntimeAuthority,
   recordsAuthorized,
-} from "#infrastructure/handoff/authority.ts";
+} from "#infrastructure/runtime/authority.ts";
 import {
   effectiveRequestWhere,
   retentionRequestWhere,
@@ -39,23 +30,6 @@ import {
 } from "#infrastructure/request-claims.ts";
 import { householdRetentionState } from "#infrastructure/request-interest/protection.ts";
 import { removalNoticeAcceptance } from "#infrastructure/request-interest/notice-proof.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { captureRetentionMovieAuthority } from "./plex-binding/movie-retention-authority.ts";
-
-/** Caller holds all affected MediaItem rows, shared with reservation creation. */
-export async function assertNoMediaSubtitleReplacement(
-  tx: Transaction,
-  mediaIds: readonly string[],
-) {
-  const reserved = await tx.subtitleReplacement.findFirst({
-    where: {
-      reservationActive: true,
-      asset: { coverage: { some: { mediaId: { in: [...mediaIds] } } } },
-    },
-  });
-  if (reserved !== null)
-    throw new FileGuardError("subtitle_replacement_unsettled");
-}
 
 export async function lockMedia(
   tx: Transaction,
@@ -127,10 +101,6 @@ export async function assertAcquisition(
     throw new FileGuardError("edition_not_available");
   await lockEffectiveRequests(tx, attempt.mediaIds);
   await assertRuntime(tx, epoch);
-  const choice =
-    attempt.state === "imported"
-      ? null
-      : await assertAttemptMovieChoice(tx, attemptId, authority.movieAccess);
   if (attempt.state !== "imported") {
     try {
       await assertLegacySubmissionSponsor(tx, attempt, authority);
@@ -139,7 +109,6 @@ export async function assertAcquisition(
       throw error;
     }
   }
-  await assertNoMediaSubtitleReplacement(tx, attempt.mediaIds);
   const generations = GenerationsSchema.parse(attempt.generations);
   const intents = await tx.mediaIntent.findMany({
     where: { edition: "default", mediaId: { in: attempt.mediaIds } },
@@ -176,8 +145,6 @@ export async function assertAcquisition(
   if (["failed", "cancelled", "obsolete"].includes(attempt.state))
     throw new FileGuardError("attempt_obsolete");
   await assertAcquisitionIdentity(tx, attempt, authority);
-  choice?.assertActive();
-  return choice;
 }
 
 export async function assertRetention(input: {
@@ -187,13 +154,9 @@ export async function assertRetention(input: {
   mediaIds: readonly string[];
   generations: Readonly<Record<string, number>>;
   purge: boolean;
-  budget: PublicationAuthorityReadBudget;
-  movieAccess?: MovieChoiceAccess | undefined;
-  plex?: RetentionPlexAuthority | undefined;
-}): Promise<MovieChoiceFreshness | null> {
+}): Promise<void> {
   const { tx, context } = input;
   await assertPublicationUnfenced(tx, input.mediaIds);
-  await assertNoMediaSubtitleReplacement(tx, input.mediaIds);
   await lockEffectiveRequests(tx, input.mediaIds);
   const decision = await tx.retentionDecision.findUniqueOrThrow({
     where: { id: input.decisionId },
@@ -232,12 +195,11 @@ export async function assertRetention(input: {
       mediaIds: input.mediaIds,
       purge: input.purge,
     });
-    return null;
+    return;
   }
   if (evidence.data.warningEventId === undefined)
     throw new FileGuardError("warning_unconfirmed");
-  await lockMovieChoiceIdentities(tx, { mediaIds: input.mediaIds });
-  const guards: MovieChoiceFreshness[] = [];
+  if (input.mediaIds.length === 0) throw new FileGuardError("coverage_missing");
   for (const mediaId of input.mediaIds) {
     const warning =
       mediaId === decision.mediaId
@@ -247,27 +209,14 @@ export async function assertRetention(input: {
           }
         : await coveredWarning({ ...input, mediaId, timestamp });
     assertWarningGrace(warning.acceptedAt, timestamp);
-    const guard = await assertRetentionItem({
+    await assertRetentionItem({
       tx,
       mediaId,
       generations: input.generations,
       timestamp,
       warningEventId: warning.warningEventId,
-      budget: input.budget,
-      movieAccess: input.movieAccess,
-      plex: input.plex,
     });
-    guards.push(guard);
   }
-  const assertActive = () => {
-    for (const guard of guards) guard.assertActive();
-  };
-  if (guards.length === 0) throw new FileGuardError("coverage_missing");
-  assertActive();
-  return {
-    assertActive,
-    expiresAtMs: Math.min(...guards.map((guard) => guard.expiresAtMs)),
-  };
 }
 
 function assertWarningGrace(acceptedAt: Date | null, timestamp: number) {
@@ -285,7 +234,6 @@ async function assertRetentionAuthority(
   mediaIds: readonly string[],
   epoch: number,
 ): Promise<void> {
-  await assertLegacyClaimsResolved(tx, mediaIds);
   if (
     !(await recordsAuthorized(tx, {
       epoch,
@@ -293,16 +241,6 @@ async function assertRetentionAuthority(
     }))
   )
     throw new FileGuardError("record_ownership_unconfirmed");
-  if (
-    await tx.recoveryHold.count({
-      where: {
-        edition: "default",
-        mediaId: { in: [...mediaIds] },
-        releasedAt: null,
-      },
-    })
-  )
-    throw new FileGuardError("recovery_request_history_unconfirmed");
 }
 
 function assertQuarantineElapsed(
@@ -358,9 +296,6 @@ async function assertRetentionItem(input: {
   generations: Readonly<Record<string, number>>;
   timestamp: number;
   warningEventId: string;
-  budget: PublicationAuthorityReadBudget;
-  movieAccess?: MovieChoiceAccess | undefined;
-  plex?: RetentionPlexAuthority | undefined;
 }) {
   const { tx, mediaId, generations, timestamp } = input;
   const household = await householdRetentionState(tx, mediaId);
@@ -371,18 +306,7 @@ async function assertRetentionItem(input: {
       intents: { where: { edition: "default" } },
       holds: { where: { edition: "default" } },
       requests: {
-        where: {
-          OR: [
-            retentionRequestWhere,
-            {
-              edition: { not: "default" },
-              media: { kind: "movie" },
-              active: true,
-              excluded: false,
-              direct: true,
-            },
-          ],
-        },
+        where: retentionRequestWhere,
         include: { user: true },
       },
     },
@@ -392,56 +316,37 @@ async function assertRetentionItem(input: {
   const requesters = household.recipients;
   if (requesters.length === 0)
     throw new FileGuardError("owner_only_or_unclaimed");
-  const deadlines: number[] = [];
-  const observed = { wall: Date.now(), monotonic: performance.now() };
-  const movieGuards = await captureRetentionMovieAuthority(tx, {
-    mediaId,
-    kind: item.kind,
-    requests: item.requests,
-    household,
-    access: input.movieAccess,
-    budget: input.budget,
-    plex: input.plex,
-  });
-  deadlines.push(...movieGuards.map((guard) => guard.expiresAtMs));
   for (const requester of requesters) {
-    const authority = input.plex?.byMedia.get(mediaId);
-    if (authority === undefined)
-      throw new FileGuardError("reconciliation_required");
-    const watch = await readCurrentBoundWatch(tx, {
-      userId: requester.userId,
-      authority,
+    const watch = await tx.watchState.findUnique({
+      where: {
+        userId_mediaId_edition: {
+          userId: requester.userId,
+          mediaId,
+          edition: "default",
+        },
+      },
     });
-    input.plex?.freshness.assertActive();
-    if (watch.status !== "known") throw new FileGuardError("watch_unconfirmed");
-    const projection = watch.projection;
-    deadlines.push(Date.parse(projection.observedAt) + 900_000);
-    deadlines.push(
-      ...(await removalNoticeDeadlines(tx, {
-        eventId: input.warningEventId,
-        userId: requester.userId,
-        mediaId,
-        timestamp,
-      })),
-    );
+    if (
+      watch === null ||
+      watch.observedAt.getTime() > timestamp ||
+      timestamp - watch.observedAt.getTime() >
+        RETENTION_DEFAULTS.maximumWatchAgeMs
+    )
+      throw new FileGuardError("watch_unconfirmed");
+    await assertRemovalNoticeAccepted(tx, {
+      eventId: input.warningEventId,
+      userId: requester.userId,
+      mediaId,
+      timestamp,
+    });
   }
   const reservation = await tx.acquisitionReservation.findUnique({
     where: targetWhere(defaultScope(mediaId)),
   });
   if (reservation !== null) throw new FileGuardError("acquisition_active");
-  if (input.plex !== undefined)
-    deadlines.push(input.plex.freshness.expiresAtMs);
-  const deadline = Math.min(...deadlines);
-  const freshness = retentionDeadline(observed, deadline, () => {
-    input.plex?.freshness.assertActive();
-    for (const guard of movieGuards) guard.assertActive();
-  });
-  freshness.assertActive();
-  await bindPlexTransactionDeadline(tx, freshness);
-  return freshness;
 }
 
-async function removalNoticeDeadlines(
+async function assertRemovalNoticeAccepted(
   tx: Transaction,
   input: {
     eventId: string;
@@ -449,7 +354,7 @@ async function removalNoticeDeadlines(
     mediaId: string;
     timestamp: number;
   },
-) {
+): Promise<void> {
   const accepted = await tx.notificationDelivery.findFirst({
     where: {
       eventId: input.eventId,
@@ -460,28 +365,9 @@ async function removalNoticeDeadlines(
     },
   });
   if (accepted === null) throw new FileGuardError("warning_unconfirmed");
-  if (accepted.channel === "in_app") return [];
+  if (accepted.channel === "in_app") return;
   if (accepted.reconciledAt === null)
     throw new Error(
       "Accepted warning lost its checked reconciliation timestamp",
     );
-  return [accepted.reconciledAt.getTime() + 60_000];
-}
-
-function retentionDeadline(
-  observed: { wall: number; monotonic: number },
-  deadline: number,
-  assertCurrent: () => void,
-) {
-  const monotonicDeadline = observed.monotonic + deadline - observed.wall;
-  const assertActive = () => {
-    assertCurrent();
-    if (
-      Date.now() < observed.wall ||
-      Date.now() >= deadline ||
-      performance.now() >= monotonicDeadline
-    )
-      throw new FileGuardError("retention_evidence_expired");
-  };
-  return { assertActive, expiresAtMs: deadline };
 }

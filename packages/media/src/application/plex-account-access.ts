@@ -21,7 +21,7 @@ export async function refreshPlexAccountAccess(
     store: Pick<AuthStore, "updateAccess" | "updateCredential">;
     plex: Pick<PlexAuthentication, "resolveServerAccess" | "refresh">;
     cipher: CredentialCipher;
-    assertActive: () => void;
+    signal?: AbortSignal;
   },
 ): Promise<MediaActor | null> {
   const credential = z
@@ -40,25 +40,25 @@ export async function refreshPlexAccountAccess(
     );
   let access: PlexServerAccess | null;
   let refreshed = false;
-  ports.assertActive();
+  ports.signal?.throwIfAborted();
   try {
     access = await ports.plex.resolveServerAccess(credential.token);
   } catch (error) {
     if (!(error instanceof MediaError) || error.code !== "plex_token_expired")
       throw error;
-    ports.assertActive();
+    ports.signal?.throwIfAborted();
     credential.token = await ports.plex.refresh(credential.deviceState);
     refreshed = true;
-    ports.assertActive();
+    ports.signal?.throwIfAborted();
     access = await ports.plex.resolveServerAccess(credential.token);
   }
-  ports.assertActive();
+  ports.signal?.throwIfAborted();
   if (access?.accountId !== input.actor.plexAccountId) return null;
   const actor = await ports.store.updateAccess(
     input.actor.id,
     permissionSnapshot(access),
   );
-  ports.assertActive();
+  ports.signal?.throwIfAborted();
   if (refreshed || credential.serverToken !== access.serverToken) {
     credential.serverToken = access.serverToken;
     await ports.store.updateCredential(
@@ -70,6 +70,6 @@ export async function refreshPlexAccountAccess(
       input.encryptedCredential,
     );
   }
-  ports.assertActive();
+  ports.signal?.throwIfAborted();
   return actor;
 }

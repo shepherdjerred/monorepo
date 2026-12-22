@@ -1,11 +1,7 @@
 import type { MediaNetworkActivities } from "@shepherdjerred/media/automation";
-import type { NativeCompensationNetworkActivities } from "@shepherdjerred/media/native-compensation";
-import type { PlexBindingExecution } from "@shepherdjerred/media/plex-binding";
-import {
-  compensationCall,
-  type compensationExecution,
-} from "./compensation-execution.ts";
-import { plexBindingCall } from "./plex-binding-execution.ts";
+import type { PlexExecution } from "@shepherdjerred/media/plex-events";
+import { CancelledFailure } from "@temporalio/common";
+import { mediaNetworkCall } from "./watch-execution.ts";
 
 type Publications = Pick<
   MediaNetworkActivities,
@@ -15,32 +11,35 @@ type Runtime = {
   plexBinding: {
     [K in keyof Publications]: (
       input: Parameters<Publications[K]>[0],
-      execution: PlexBindingExecution,
+      execution: PlexExecution,
     ) => ReturnType<Publications[K]>;
   };
 };
 
-/** The original proof window starts before the first lazy/configuration await. */
+/** Lazy runtime loader with per-invocation cancellation checks. */
 export function createPlexPublicationActivities(
   load: () => Promise<Runtime>,
 ): Publications {
   return {
     publishMediaToPlex: (input) =>
-      plexBindingCall(async (execution) => {
+      mediaNetworkCall(async (execution) => {
         const runtime = await load();
-        execution.assertActive();
+        if (execution.signal.aborted)
+          throw new CancelledFailure("Media Activity cancelled");
         return runtime.plexBinding.publishMediaToPlex(input, execution);
       }),
     publishRestoredMedia: (input) =>
-      plexBindingCall(async (execution) => {
+      mediaNetworkCall(async (execution) => {
         const runtime = await load();
-        execution.assertActive();
+        if (execution.signal.aborted)
+          throw new CancelledFailure("Media Activity cancelled");
         return runtime.plexBinding.publishRestoredMedia(input, execution);
       }),
     publishRolledBackMedia: (input) =>
-      plexBindingCall(async (execution) => {
+      mediaNetworkCall(async (execution) => {
         const runtime = await load();
-        execution.assertActive();
+        if (execution.signal.aborted)
+          throw new CancelledFailure("Media Activity cancelled");
         return runtime.plexBinding.publishRolledBackMedia(input, execution);
       }),
   };
@@ -51,7 +50,7 @@ type UpgradeRuntime = {
   plexBinding: {
     verifyMediaUpgradeInPlexV1: (
       input: Parameters<VerifyUpgrade>[0],
-      execution: PlexBindingExecution,
+      execution: PlexExecution,
     ) => ReturnType<VerifyUpgrade>;
   };
 };
@@ -60,39 +59,10 @@ export function createPlexUpgradeVerificationActivity(
   load: () => Promise<UpgradeRuntime>,
 ): VerifyUpgrade {
   return (input) =>
-    plexBindingCall(async (execution) => {
+    mediaNetworkCall(async (execution) => {
       const runtime = await load();
-      execution.assertActive();
+      if (execution.signal.aborted)
+        throw new CancelledFailure("Media Activity cancelled");
       return runtime.plexBinding.verifyMediaUpgradeInPlexV1(input, execution);
     });
-}
-
-type Compensated =
-  NativeCompensationNetworkActivities["publishCompensatedMedia"];
-type CompensatedRuntime = {
-  plexBinding: {
-    publishCompensatedMedia: (
-      input: Parameters<Compensated>[0],
-      execution: PlexBindingExecution,
-      compensation: ReturnType<typeof compensationExecution>,
-    ) => ReturnType<Compensated>;
-  };
-};
-
-export function createPlexCompensatedPublication(
-  load: () => Promise<CompensatedRuntime>,
-): Compensated {
-  return (input) =>
-    plexBindingCall((binding) =>
-      compensationCall(async (compensation) => {
-        const runtime = await load();
-        binding.assertActive();
-        compensation.assertActive();
-        return runtime.plexBinding.publishCompensatedMedia(
-          input,
-          binding,
-          compensation,
-        );
-      }),
-    );
 }

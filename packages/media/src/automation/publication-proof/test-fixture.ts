@@ -1,11 +1,10 @@
 import path from "node:path";
-import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, writeFile, rm } from "node:fs/promises";
 import type { Database } from "#infrastructure/database.ts";
 import { fileFixture } from "#automation/files/test-support.ts";
 import { createMediaPathMapping } from "#filesystem/media-paths.ts";
 import { grantTestExclusionProofs } from "#testing/exclusion.ts";
-import { requirePlexExclusionDatabaseProof } from "#automation/plex-exclusion/proof.ts";
-import { textDigest } from "#automation/plex-exclusion/evidence.ts";
+import { verifyStaticPlexIgnoreMarkers } from "#filesystem/operations-io.ts";
 import type { MediaFileRoots } from "#filesystem/operations-types.ts";
 
 /** Declares the trusted namespace before its first publication; Plex/mount evidence is synthetic. */
@@ -70,19 +69,13 @@ export async function mappedPublicationFixture(
             : null;
       if (kind === null || current.control !== workerRoots[kind].control)
         throw new Error("Unknown mapped fixture roots");
-      const proof = await requirePlexExclusionDatabaseProof(
-        db,
-        canonicalRoots[kind],
-      );
-      if (
-        textDigest(
-          await readFile(path.join(current.library, ".plexignore"), "utf8"),
-        ) !== proof.rootMarkerSha256 ||
-        textDigest(
-          await readFile(path.join(current.control, ".plexignore"), "utf8"),
-        ) !== proof.controlMarkerSha256
-      )
-        throw new Error("Mapped fixture exclusion markers changed");
+      try {
+        await verifyStaticPlexIgnoreMarkers(current);
+      } catch (error) {
+        throw new Error("Mapped fixture exclusion markers changed", {
+          cause: error,
+        });
+      }
     };
     return {
       ...f,

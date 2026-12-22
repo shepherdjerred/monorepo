@@ -43,64 +43,6 @@ export type MediaReconcileOperation = MediaOperation & {
   providerSearchProgress?: EpisodeProviderSearchProgress;
 };
 export type MediaAttemptOperation = { operationId: string; attemptId: string };
-export type MediaHandoffOperation = { operationId: string; planId: string };
-export type LibraryPlexEditOperation = MediaHandoffOperation & {
-  schemaVersion: 3;
-  assetId: string;
-};
-export type HandoffObservationReference = { id: string; evidenceHash: string };
-export type LibraryHandoffNetworkActivities = {
-  plannedLibraryPlexEdits: (
-    input: MediaHandoffOperation,
-  ) => Promise<{ assetIds: string[] }>;
-  editLibraryPlexEdition: (
-    input: LibraryPlexEditOperation & {
-      filesObservation: HandoffObservationReference;
-    },
-  ) => Promise<HandoffObservationReference>;
-  protectLibraryHandoff: (input: MediaHandoffOperation) => Promise<void>;
-};
-export type LibraryHandoffFileActivities = {
-  prepareLibraryPlexEditFile: (
-    input: LibraryPlexEditOperation,
-  ) => Promise<HandoffObservationReference>;
-};
-export type NativeRecoveryOperation = { operationId: string; planId: string };
-export type NativeQuarantineRestoreOperation = MediaOperation & {
-  continuationId: string;
-};
-export type NativeQuarantineNetworkActivities = {
-  observeNativeQuarantine: (input: NativeRecoveryOperation) => Promise<void>;
-};
-export type NativeQuarantineFileActivities = {
-  prepareNativeQuarantineFiles: (
-    input: NativeRecoveryOperation,
-  ) => Promise<void>;
-  applyNativeQuarantineFiles: (input: NativeRecoveryOperation) => Promise<void>;
-  restoreNativeQuarantineFiles: (
-    input: NativeQuarantineRestoreOperation,
-  ) => Promise<{ status: "restored" | "protected"; reason?: string }>;
-};
-export type NativeRecoveryNetworkActivities = {
-  observeNativeRecovery: (input: NativeRecoveryOperation) => Promise<void>;
-  nativeRecoveryState: (
-    input: NativeRecoveryOperation,
-  ) => Promise<{ state: string; applied: boolean }>;
-};
-export type NativeRecoveryFileActivities = {
-  prepareNativeRecoveryFiles: (input: NativeRecoveryOperation) => Promise<void>;
-  applyNativeRecoveryFiles: (input: NativeRecoveryOperation) => Promise<void>;
-};
-export type MediaHandoffNetworkActivities = {
-  observeMediaHandoff: (input: MediaHandoffOperation) => Promise<void>;
-  mediaHandoffState: (
-    input: MediaHandoffOperation,
-  ) => Promise<{ state: string; applied: boolean }>;
-};
-export type MediaHandoffFileActivities = {
-  prepareMediaHandoffFiles: (input: MediaHandoffOperation) => Promise<void>;
-  applyMediaHandoffFiles: (input: MediaHandoffOperation) => Promise<void>;
-};
 export type MediaDecisionOperation = {
   operationId: string;
   decisionId: string;
@@ -111,7 +53,7 @@ export type MediaWorkflowResult = {
 };
 
 /** Workflow payloads contain identifiers only. Providers and paths stay in Activities. */
-export type MediaNetworkActivities = PlexBindingActivities & {
+export type MediaNetworkActivities = {
   observeMediaUpgradeCleanup: (
     input: UpgradeCleanupPlexInput,
   ) => Promise<ObserveMediaUpgradeCleanupResult>;
@@ -321,8 +263,7 @@ export type MediaFileActivities = {
     reason?: string;
   }>;
 };
-import type { PlexBindingActivities } from "./plex-binding/activities.ts";
 import type {
   UpgradeCleanupPlexInput,
   ObserveMediaUpgradeCleanupResult,
-} from "./plex-binding/cleanup.ts";
+} from "./acquisition/upgrade-cleanup.ts";

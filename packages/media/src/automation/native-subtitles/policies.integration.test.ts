@@ -100,17 +100,6 @@ test("reviewed inherited policy renewal appends only selected media and preserve
     }),
   ).toMatchObject({ automationEpoch: 0 });
   expect(await f.db.operation.count()).toBe(operationCount);
-  expect(
-    await f.db.recoveryHold.findUniqueOrThrow({
-      where: targetWhere(defaultScope(f.media.id)),
-    }),
-  ).toMatchObject({ releasedAt: null, recoveryEpoch: 1 });
-  await expect(
-    f.db.mediaSubtitlePolicyVersion.update({
-      where: { id: prior.id },
-      data: { recoveryEpoch: 1 },
-    }),
-  ).rejects.toThrow();
 });
 
 test("policy changes after review protect renewal rather than silently approving different rules", async () => {

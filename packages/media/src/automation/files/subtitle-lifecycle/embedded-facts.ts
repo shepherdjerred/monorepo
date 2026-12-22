@@ -9,8 +9,8 @@ import {
   embeddedLanguage,
   usableSubtitleStream,
 } from "./stream-eligibility.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
 
 /** New observations bind actual ffprobe flags to the exact normalized extraction and physical video. */
 export function captureEmbeddedStreamFacts(input: {

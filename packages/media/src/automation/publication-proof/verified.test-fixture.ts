@@ -5,7 +5,7 @@ import { createPublicationActivities } from "#automation/publication.ts";
 import {
   bindingTestExecution,
   preparePhysicalPublication,
-} from "#automation/plex-binding/test-fixture.ts";
+} from "#testing/plex-binding-fixture.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
 import { mappedPublicationFixture } from "./test-fixture.ts";
 

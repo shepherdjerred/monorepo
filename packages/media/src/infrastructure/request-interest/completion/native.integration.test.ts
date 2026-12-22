@@ -7,10 +7,6 @@ import { remapCompletionViewer } from "./remap-fixture.ts";
 import { RequestInterestCommands } from "#infrastructure/request-interest/commands.ts";
 import { getRequestInterestProgress } from "#infrastructure/request-interest/progress.ts";
 import { queryFixtureDatabase } from "#testing/query-client.ts";
-import {
-  bindPlexTransactionDeadline,
-  plexBindingFreshness,
-} from "#infrastructure/plex-binding/freshness.ts";
 
 const h = automationTestHarness();
 const directories: string[] = [];
@@ -264,42 +260,20 @@ test("Keep watching and Drop/re-request during a strict rewatch preserve complet
   });
 });
 
-test("native SQL rejects a forged completion window and watch invalidation removes its proof", async () => {
+test("watch invalidation removes watch state and clears completion", async () => {
   const f = await fixture();
   await f.continued();
   await f.observe(1);
+  await f.observe(2);
+  expect(await f.facts()).toMatchObject({ completionComplete: true });
   const key = {
     userId: f.files.user.id,
     mediaId: f.rootId,
     edition: "default",
   };
-  const baseline = await f.db.plexWatchProjection.findUniqueOrThrow({
-    where: { userId_mediaId_edition: key },
-  });
-  const observed = { wall: Date.now(), monotonic: performance.now() };
-  const freshness = plexBindingFreshness({
-    observed,
-    expiresAtMs: observed.wall + 60_000,
-    guards: [],
-  });
-  await expect(
-    f.db.$transaction(async (tx) => {
-      await bindPlexTransactionDeadline(tx, freshness);
-      return tx.plexWatchProjection.update({
-        where: { userId_mediaId_edition: key },
-        data: {
-          completionPreviousObservedAt: baseline.observedAt,
-          completionObservedAt: baseline.observedAt,
-        },
-      });
-    }),
-  ).rejects.toThrow("consecutive settled");
-  await f.observe(2);
-  expect(await f.facts()).toMatchObject({ completionComplete: true });
-  // Actual WatchState invalidation is also used by remap and recovery producers.
   await f.db.watchState.delete({ where: { userId_mediaId_edition: key } });
   expect(
-    await f.db.plexWatchProjection.findUnique({
+    await f.db.watchState.findUnique({
       where: { userId_mediaId_edition: key },
     }),
   ).toBeNull();
@@ -313,7 +287,7 @@ test("a genuine profile remap invalidates old completion even when the physical 
   await f.observe(1);
   await f.observe(2);
   expect(await f.facts()).toMatchObject({ completionComplete: true });
-  const binding = await f.db.plexBindingCurrent.findMany({
+  const binding = await f.db.plexBinding.findMany({
     where: { mediaId: f.rootId },
   });
   await remapCompletionViewer(f);
@@ -321,12 +295,7 @@ test("a genuine profile remap invalidates old completion even when the physical 
     await f.db.watchState.count({ where: { userId: f.files.user.id } }),
   ).toBe(0);
   expect(
-    await f.db.plexWatchProjection.count({
-      where: { userId: f.files.user.id },
-    }),
-  ).toBe(0);
-  expect(
-    await f.db.plexBindingCurrent.findMany({ where: { mediaId: f.rootId } }),
+    await f.db.plexBinding.findMany({ where: { mediaId: f.rootId } }),
   ).toEqual(binding);
   await f.observe(3);
   expect(await f.facts()).toMatchObject({

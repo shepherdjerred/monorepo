@@ -1,7 +1,6 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { z } from "zod";
 import {
   createEmptyTestDatabase,
   createTemplateTestDatabase,
@@ -10,32 +9,10 @@ import {
   runCommandAsync,
   runCommandSync,
 } from "@shepherdjerred/test-postgres";
-import { createDatabase, type Database } from "#infrastructure/database.ts";
+import { createDatabase } from "#infrastructure/database.ts";
 import { historicalIntentFixtureDatabase } from "./historical-intent-client.ts";
 
 const MEDIA_TEST_DB_NAME_PATTERN = /^media_(?:test|mig)_[a-z0-9_]+$/u;
-
-const MediaTestDatabaseTargetSchema = z
-  .array(
-    z.strictObject({
-      database: z.string().regex(MEDIA_TEST_DB_NAME_PATTERN),
-      user: z.string().min(1),
-      port: z.int().positive(),
-    }),
-  )
-  .length(1);
-
-export async function mediaTestDatabaseUrl(source: Database): Promise<string> {
-  const [target] = MediaTestDatabaseTargetSchema.parse(
-    await source.$queryRaw`
-      SELECT current_database() AS database, current_user AS "user", inet_server_port() AS port
-    `,
-  );
-  if (target === undefined) {
-    throw new Error("Disposable media test database endpoint missing");
-  }
-  return `postgres://${encodeURIComponent(target.user)}@127.0.0.1:${String(target.port)}/${encodeURIComponent(target.database)}`;
-}
 
 const packageRoot = fileURLToPath(new URL("../..", import.meta.url));
 const migrationsDir = path.join(packageRoot, "prisma/migrations");

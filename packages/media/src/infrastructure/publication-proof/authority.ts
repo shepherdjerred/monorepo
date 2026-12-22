@@ -5,27 +5,19 @@ import {
   type PublicationAuthorityReference,
 } from "#shared/publication-proof/references.ts";
 import type { PublicationAssetSnapshot } from "#shared/publication-proof/intent.ts";
-import type { MoviePublicationAssetV2 } from "#shared/movie-editions/publication-v2.ts";
-import { assertPriorNativeBinding } from "#infrastructure/native-archive/prior-binding.ts";
-import { compensationRecord } from "#infrastructure/native-compensation/records.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import { loadPublicationIntentRecord } from "./store.ts";
 import type { SeriesPackPublicationOutcomeV3 } from "#shared/acquisition/series-pack-publication-v1.ts";
-import type { NativeReceiptReadPort } from "#infrastructure/plex-binding/native/receipt-port.ts";
 import { snapshotPublicationAsset } from "./snapshots.ts";
-import {
-  publicationArchiveSnapshot,
-  publicationPhysicalSnapshot,
-} from "./projection.ts";
-import type { PublicationAuthorityReadBudget } from "./read-budget.ts";
-import { compensationSubtitleLineage } from "#infrastructure/native-compensation/subtitle-lineage.ts";
+import { publicationPhysicalSnapshot } from "./projection.ts";
+import { publicationSubtitleLineage } from "./subtitle-lineage.ts";
 import { assertRecordedCaptionLineage } from "./caption-authority.ts";
 
 /** Only write-once ordinary verified-publication timestamps may follow the physical commit. */
 export function assertPublicationSnapshotSuccessor(
-  before: PublicationAssetSnapshot | MoviePublicationAssetV2,
-  current: PublicationAssetSnapshot | MoviePublicationAssetV2,
+  before: PublicationAssetSnapshot,
+  current: PublicationAssetSnapshot,
 ): void {
   const expected = {
     ...before,
@@ -46,13 +38,8 @@ export function assertPublicationSnapshotSuccessor(
 export async function resolvePublicationTransitionAuthority(
   tx: Prisma.TransactionClient,
   input: { transitionId: string; assetId: string },
-  budget?: PublicationAuthorityReadBudget,
-  projection?: NativeReceiptReadPort,
 ) {
-  const result = await resolveTransition(tx, input, new Set<string>(), {
-    budget,
-    projection,
-  });
+  const result = await resolveTransition(tx, input, new Set<string>());
   const current = await snapshotPublicationAsset(tx, input.assetId);
   assertPublicationSnapshotSuccessor(
     { ...result.snapshot, subtitles: current.subtitles },
@@ -63,19 +50,15 @@ export async function resolvePublicationTransitionAuthority(
     snapshotHash(nativeJson(result.snapshot.subtitles)) !==
     snapshotHash(nativeJson(current.subtitles))
   ) {
-    const resolved = await compensationSubtitleLineage(
-      tx,
-      {
-        baseline: {
-          ...result.snapshot,
-          plexPublishedAt: current.plexPublishedAt,
-          rollbackExpiresAt: current.rollbackExpiresAt,
-        },
-        current,
-        libraryKind: result.libraryKind,
+    const resolved = await publicationSubtitleLineage(tx, {
+      baseline: {
+        ...result.snapshot,
+        plexPublishedAt: current.plexPublishedAt,
+        rollbackExpiresAt: current.rollbackExpiresAt,
       },
-      budget,
-    );
+      current,
+      libraryKind: result.libraryKind,
+    });
     subtitleLineage = resolved.lineage;
   }
   await assertPublicationTimes(tx, result, current);
@@ -86,33 +69,10 @@ export async function resolvePublicationTransitionAuthority(
   };
 }
 
-/** Validate a frozen predecessor's original grant, never synthesize authority for a later version. */
-export async function assertRecordedPublicationGrant(
-  tx: Prisma.TransactionClient,
-  input: {
-    reference: PublicationAuthorityReference;
-    snapshot: PublicationAssetSnapshot;
-    libraryKind: "movies" | "tv";
-  },
-  budget?: PublicationAuthorityReadBudget,
-  projection?: NativeReceiptReadPort,
-): Promise<void> {
-  await validateOriginal(
-    tx,
-    { ...input, seen: new Set<string>() },
-    budget,
-    projection,
-  );
-}
-
 async function resolveTransition(
   tx: Prisma.TransactionClient,
   input: { transitionId: string; assetId: string },
   seen: Set<string>,
-  options: {
-    budget: PublicationAuthorityReadBudget | undefined;
-    projection: NativeReceiptReadPort | undefined;
-  },
 ): Promise<{
   reference: ReturnType<typeof PublicationTransitionReferenceSchema.parse>;
   originalGrant: Exclude<
@@ -125,15 +85,13 @@ async function resolveTransition(
     | SeriesPackPublicationOutcomeV3;
   libraryKind: "movies" | "tv";
 }> {
-  const { budget, projection } = options;
   if (seen.has(input.transitionId) || seen.size >= 100)
     throw new Error("Publication transition chain exceeds bound");
   seen.add(input.transitionId);
-  budget?.consume(1);
   const row = await tx.mediaPublicationTransition.findUniqueOrThrow({
     where: { id: input.transitionId },
   });
-  const record = await loadPublicationIntentRecord(tx, row.attemptId, budget);
+  const record = await loadPublicationIntentRecord(tx, row.attemptId);
   if (record?.outcome == null || row.outcomeHash === null)
     throw new Error("Publication transition lacks committed physical outcome");
   const intent = record.reference;
@@ -157,17 +115,12 @@ async function resolveTransition(
       : result.successor;
   if (snapshot === null)
     throw new Error("Publication transition exact result missing");
-  const originalGrant = await validateOriginal(
-    tx,
-    {
-      reference: before.originalGrant,
-      snapshot: before.predecessor,
-      libraryKind: before.entry.libraryKind,
-      seen,
-    },
-    budget,
-    projection,
-  );
+  const originalGrant = await validateOriginal(tx, {
+    reference: before.originalGrant,
+    snapshot: before.predecessor,
+    libraryKind: before.entry.libraryKind,
+    seen,
+  });
   return {
     reference: PublicationTransitionReferenceSchema.parse({
       kind: "publication_transition_binding",
@@ -193,69 +146,26 @@ async function validateOriginal(
     libraryKind: "movies" | "tv";
     seen: Set<string>;
   },
-  budget?: PublicationAuthorityReadBudget,
-  projection?: NativeReceiptReadPort,
 ): Promise<
   Exclude<
     PublicationAuthorityReference,
     { kind: "publication_transition_binding" }
   >
 > {
-  const { reference, snapshot, libraryKind, seen } = input;
+  const { reference, snapshot, seen } = input;
   if (reference.assetId !== snapshot.id)
     throw new Error("Publication original grant names a different predecessor");
-  if (reference.kind === "prior_native_binding") {
-    await assertPriorNativeBinding(
-      tx,
-      publicationArchiveSnapshot(snapshot, libraryKind),
-      reference,
-      { budget, projection },
+  if (
+    reference.kind === "prior_native_binding" ||
+    reference.kind === "compensation_completion"
+  )
+    throw new Error(
+      "Removed native recovery/compensation grants are no longer supported",
     );
-    return reference;
-  }
-  if (reference.kind === "compensation_completion") {
-    const record = await compensationRecord(
-      tx,
-      reference.continuationId,
-      budget,
-      projection,
-    );
-    const binding = record.completion?.predecessorBindings.find(
-      (item) => item.after.id === snapshot.id,
-    );
-    if (
-      binding === undefined ||
-      record.completion === null ||
-      reference.receiptId !== record.row.receiptId ||
-      reference.planHash !== record.row.receipt.planHash ||
-      reference.descriptorHash !== record.row.descriptorHash ||
-      reference.completionHash !==
-        snapshotHash(nativeJson(record.completion)) ||
-      reference.bindingHash !== snapshotHash(nativeJson(binding)) ||
-      reference.physicalEvidenceHash !==
-        snapshotHash(nativeJson(binding.participants))
-    )
-      throw new Error("Publication original compensation reference changed");
-    if (reference.subtitleLineage === undefined) {
-      assertPublicationSnapshotSuccessor(binding.after, snapshot);
-    } else {
-      assertRecordedCaptionLineage(
-        reference.subtitleLineage,
-        binding.after.subtitles,
-        snapshot.subtitles,
-      );
-      assertPublicationSnapshotSuccessor(
-        { ...binding.after, subtitles: snapshot.subtitles },
-        snapshot,
-      );
-    }
-    return reference;
-  }
   const previous = await resolveTransition(
     tx,
     { transitionId: reference.transitionId, assetId: reference.assetId },
     seen,
-    { budget, projection },
   );
   const { subtitleLineage, ...originalReference } = reference;
   if (

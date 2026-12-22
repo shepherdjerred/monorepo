@@ -14,17 +14,8 @@ export async function messageBindingCurrent(
   )
     return true;
   if (context.binding === undefined) return false;
-  await assertBoundMediaCohort(
-    tx,
-    context.binding.cohort,
-    context.binding.freshness,
-  );
-  if (
-    context.binding.cohort.original.some(
-      (value) => value.authority.purpose !== "current_serving",
-    )
-  )
+  await assertBoundMediaCohort(tx, context.binding.cohort);
+  if (context.binding.cohort.original.some((value) => value.quarantined))
     return false;
-  context.captureFreshness?.(context.binding.freshness);
   return true;
 }

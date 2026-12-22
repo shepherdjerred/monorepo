@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "vitest";
 import { rm } from "node:fs/promises";
 import { automationTestHarness } from "#testing/automation.ts";
-import { plexBindingFixture } from "#automation/plex-binding/test-fixture.ts";
+import { plexBindingFixture } from "#testing/plex-binding-fixture.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import {

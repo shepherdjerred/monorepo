@@ -1,5 +1,4 @@
 import type { MediaDetail } from "#shared/api.ts";
-import type { MovieTargetContextV4 } from "#shared/movie-editions/lifecycle/public-v4.ts";
 import type { MediaVisibility } from "#shared/visibility/detail.ts";
 
 /**
@@ -32,13 +31,4 @@ export function memberDetail(detail: MediaDetail): MediaDetail {
     libraryKeeping: null,
     visibility: memberProgress(detail.visibility),
   };
-}
-
-/** The same projection for one movie edition's own transfers. */
-export function memberMovieTarget(
-  context: MovieTargetContextV4,
-): MovieTargetContextV4 {
-  return context.access !== "detail" || context.progress === null
-    ? context
-    : { ...context, progress: memberProgress(context.progress) };
 }

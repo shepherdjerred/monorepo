@@ -4,7 +4,7 @@ import { writeFile, readFile, access, rm } from "node:fs/promises";
 import path from "node:path";
 import { automationTestHarness } from "#testing/automation.ts";
 import { prepareBoundRetention } from "#automation/retention/lifecycle.test-fixture.ts";
-import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
+import { preparePhysicalPublication } from "#testing/plex-binding-fixture.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { storedWorkerPath } from "#automation/files/paths/locations.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";

@@ -3,7 +3,6 @@ import {
   requirePublicationExecution,
   type PublicationExecution,
 } from "#automation/publication-proof/invocation.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { createSeriesPackBoundedPublicationFileFacetV1 } from "./facet.ts";
 
 export function createSeriesPackBoundedPublicationActivitiesV1(
@@ -12,20 +11,13 @@ export function createSeriesPackBoundedPublicationActivitiesV1(
   const facet = createSeriesPackBoundedPublicationFileFacetV1(context);
   const bind =
     <Input, Result>(
-      work: (
-        input: Input,
-        execution: PublicationExecution,
-        budget: PublicationAuthorityReadBudget,
-      ) => Promise<Result>,
+      work: (input: Input, execution: PublicationExecution) => Promise<Result>,
     ) =>
     (input: Input) => {
       const execution = requirePublicationExecution(
         context.publicationExecution?.(),
       );
-      const budget =
-        context.libraryManagement?.budget ??
-        new PublicationAuthorityReadBudget();
-      return work(input, execution, budget);
+      return work(input, execution);
     };
   return {
     rollbackPublishedSeriesPackV1: bind(facet.rollbackPublishedSeriesPackV1),

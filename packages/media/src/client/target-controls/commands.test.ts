@@ -75,7 +75,7 @@ test("an observed absent target remains absent in the command and is not created
   expect(body.command).not.toHaveProperty("mediaId");
   expect(body.command).not.toHaveProperty("expectedVersion");
   expect(calls[1]?.url).toBe(
-    `/api/v2/media/${observed.scope.mediaId}/commands`,
+    `/api/v1/media/${observed.scope.mediaId}/commands`,
   );
   expect(result.appliedVersions.targetVersion).toBe(0);
 });

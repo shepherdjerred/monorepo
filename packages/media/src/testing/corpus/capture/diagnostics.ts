@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CaptureReadError } from "#migration/capture/capture-http.ts";
+import { CaptureReadError } from "#testing/corpus/capture/capture-http.ts";
 
 const Source = z.enum(["local", "radarr", "sonarr"]);
 const Stage = z.enum([

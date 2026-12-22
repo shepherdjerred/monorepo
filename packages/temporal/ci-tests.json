@@ -73,9 +73,7 @@
       "args": [
         "src/workflows/media/",
         "--exclude",
-        "src/workflows/media/retention.test.ts",
-        "--exclude",
-        "src/workflows/media/movie-editions/retention.test.ts"
+        "src/workflows/media/retention.test.ts"
       ]
     },
     {
@@ -144,10 +142,7 @@
       "tier": "extended",
       "runtime": "node",
       "runtimeReason": "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.",
-      "args": [
-        "src/workflows/media/retention.test.ts",
-        "src/workflows/media/movie-editions/retention.test.ts"
-      ]
+      "args": ["src/workflows/media/retention.test.ts"]
     }
   ],
   "excludedSuites": [

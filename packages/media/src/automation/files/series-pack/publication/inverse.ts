@@ -1,6 +1,5 @@
 import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { loadSeriesPackPublicationRecordV1 } from "#infrastructure/acquisition-identity/series-pack/publication/store.ts";
 import {
@@ -15,7 +14,7 @@ import {
 } from "#shared/acquisition/series-pack-publication-v1.ts";
 import { withPublicationPaths } from "#automation/publication-proof/recording.ts";
 import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
-import { executePublicationInverse } from "#automation/publication-proof/inverse.ts";
+import { executePublicationInverse } from "#automation/publication-proof/local-compensation.ts";
 import { observePublicationParticipants } from "#automation/publication-proof/participants.ts";
 import {
   seriesPackPublicationContextV1,
@@ -33,18 +32,12 @@ import {
 export async function compensateSeriesPackMembersV1(
   initial: FileContext,
   raw: SeriesPackPublicationInputV1,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const input = SeriesPackPublicationInputV1Schema.parse(raw);
-  const invocation = await seriesPackPublicationContextV1(
-    initial,
-    input,
-    budget,
-  );
+  const invocation = await seriesPackPublicationContextV1(initial, input);
   const parent = await loadSeriesPackPublicationRecordV1(
     initial.db,
     input.attemptId,
-    budget,
   );
   if (parent === null)
     throw new FileGuardError("publication_preparation_required");
@@ -77,7 +70,6 @@ export async function compensateSeriesPackMembersV1(
       idempotencyKey: seriesPackInverseKeyV1(input.attemptId, input.batchIndex),
     },
   });
-  budget.consume(existing === null ? 0 : 1);
   if (existing !== null) {
     const receipt = readSeriesPackInverseV1(existing);
     if (identityHash(receipt.command) !== identityHash(command))
@@ -96,7 +88,6 @@ export async function compensateSeriesPackMembersV1(
     {
       reference: parent.reference,
       plan: invocation.plan,
-      budget,
       phase: "inverse",
       identity: invocation.attempt.identityEvidence,
       batchIndex: input.batchIndex,
@@ -105,7 +96,7 @@ export async function compensateSeriesPackMembersV1(
   );
   const receipt = await context.db.$transaction(
     async (tx) => {
-      const deadline = await authorizeSeriesPackInverseV1(
+      const assertActive = await authorizeSeriesPackInverseV1(
         tx,
         context,
         parent.reference,
@@ -116,14 +107,14 @@ export async function compensateSeriesPackMembersV1(
           recoveryEpoch: invocation.scope.birthEpoch,
         });
         store.bindAuthority(() => {
-          deadline.assertActive();
+          assertActive();
           guard();
         });
       }
       const operations = recording.operations(async (entry) => {
         if (!selected.some((item) => item.operationId === entry.operationId))
           throw new FileGuardError("series_pack_publication_batch_changed");
-        deadline.assertActive();
+        assertActive();
         await context.checkpoint(
           "series-pack-publication-inverse-authorization",
         );
@@ -192,7 +183,7 @@ export async function compensateSeriesPackMembersV1(
             effects: recording.state.refs,
             entries,
           });
-          deadline.assertActive();
+          assertActive();
           await context.checkpoint(
             "series-pack-publication-inverse-before-commit",
           );

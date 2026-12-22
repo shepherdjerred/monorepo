@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import { ownedTorrent } from "#automation/acquisition-management/ownership.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { hasApplicationSeedingPolicy } from "#integrations/qbittorrent-policy.ts";
 import {
   activelyDownloading,
@@ -91,7 +91,7 @@ export async function settleRedundantTransfer(
       )
         return;
       if (!(await context.gates.acquisition())) return;
-      execution.assertActive();
+      execution.signal.throwIfAborted();
       await context.qbittorrent.stopRedundant(
         observed,
         {

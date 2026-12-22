@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_MIGRATION_RECORDS } from "#shared/migration.ts";
+import { MAX_CAPTURE_RECORDS } from "./capture-http.ts";
 
 const Id = z.int().positive();
 const Text = z.string().min(1).max(4096);
@@ -68,19 +68,19 @@ export const InstalledCaptureSchema = z
       source: z.literal("radarr"),
       privacyOmissions: z.array(z.never()).length(0),
       sourceVersion: Text,
-      movies: z.array(CapturedMovieSchema).max(MAX_MIGRATION_RECORDS),
-      files: z.array(CapturedMovieFileSchema).max(MAX_MIGRATION_RECORDS),
+      movies: z.array(CapturedMovieSchema).max(MAX_CAPTURE_RECORDS),
+      files: z.array(CapturedMovieFileSchema).max(MAX_CAPTURE_RECORDS),
     }),
     z.strictObject({
       schemaVersion: z.literal(2),
       source: z.literal("sonarr"),
       privacyOmissions: z
         .array(CapturePrivacyOmissionSchema)
-        .max(MAX_MIGRATION_RECORDS),
+        .max(MAX_CAPTURE_RECORDS),
       sourceVersion: Text,
-      series: z.array(CapturedSeriesSchema).max(MAX_MIGRATION_RECORDS),
-      episodes: z.array(CapturedEpisodeSchema).max(MAX_MIGRATION_RECORDS),
-      files: z.array(CapturedEpisodeFileSchema).max(MAX_MIGRATION_RECORDS),
+      series: z.array(CapturedSeriesSchema).max(MAX_CAPTURE_RECORDS),
+      episodes: z.array(CapturedEpisodeSchema).max(MAX_CAPTURE_RECORDS),
+      files: z.array(CapturedEpisodeFileSchema).max(MAX_CAPTURE_RECORDS),
     }),
   ])
   .refine(

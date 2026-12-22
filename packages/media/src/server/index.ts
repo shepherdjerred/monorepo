@@ -7,7 +7,6 @@ import { mediaRequestFailure } from "./validation.ts";
 import { CredentialCipher } from "#application/security.ts";
 import { PrismaAuthStore } from "#infrastructure/auth-store.ts";
 import { TmdbCatalogApplication } from "#infrastructure/catalog.ts";
-import { createExternalLibraryAdministration } from "./bootstrap/external-library.ts";
 import {
   BootstrapSchema,
   mediaBehaviorConfig,
@@ -26,29 +25,31 @@ import { PrismaNotificationApplication } from "#infrastructure/notification-serv
 import { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
 import { PrismaPlexAdministration } from "#infrastructure/plex-admin.ts";
 import { PrismaNumberingAdministration } from "#infrastructure/numbering-admin.ts";
-import { PrismaMigrationAdministration } from "#migration/persistence.ts";
-import { PrismaMediaHandoff } from "#infrastructure/handoff/service.ts";
-import { PrismaNativeRecovery } from "#infrastructure/native-recovery/service.ts";
-import { PrismaMovieSubtitleReplacements } from "#infrastructure/movie-editions/subtitle-replacement/service.ts";
-import { PrismaMovieRollbackCommandsV1 } from "#infrastructure/movie-editions/rollback/manual/manual-command.ts";
-import { PrismaRecovery } from "#infrastructure/recovery/service.ts";
-import { PrismaMovieHistoryReviews } from "#infrastructure/movie-editions/history-review/service.ts";
-import { PrismaLegacyRequesterBindings } from "#infrastructure/recovery/legacy-claims/service.ts";
-import { MigrationCatalogDiscovery } from "#migration/catalog-discovery.ts";
-import { PrismaPlexExclusionAdministration } from "#infrastructure/plex-exclusion-service.ts";
+import { replaceMediaSubtitle } from "#infrastructure/subtitle-replace.ts";
+import { DatabaseProviderRegistry } from "#automation/providers.ts";
+import { createMediaVariantDecisionClient } from "#automation/variants/decisions.ts";
+import { createInteractiveSearchService } from "#infrastructure/interactive-search/service.ts";
+import { createMediaIssuesService } from "#infrastructure/issues/service.ts";
+import { createCatalogVariantSuggestionsService } from "#infrastructure/variants/catalog-variants.ts";
 import { DiscordOAuth } from "#infrastructure/discord-auth.ts";
 import { createMediaWorkflowStarter } from "#automation/temporal-client.ts";
+import { scanMediaLibrary } from "#automation/library-scan.ts";
+import {
+  createFfprobeFileProber,
+  createTmdbCatalogResolver,
+} from "#automation/library-scan/adapters.ts";
 import { createGates } from "#automation/network/bootstrap.ts";
 import { createOutboxActivities } from "#automation/store.ts";
 import { renderMediaMetrics } from "#infrastructure/metrics.ts";
 import { PrismaCapacityAdministration } from "#infrastructure/capacity/service.ts";
+import { createSystemAdministration } from "#infrastructure/system/service.ts";
 import { PrismaPlexEventIngress } from "#infrastructure/plex-events/ingress.ts";
 import { PrismaPlaybackHistory } from "#infrastructure/playback/service.ts";
 import {
   importPlexHistoricalViews,
   listPlexHistoricalViews,
 } from "#infrastructure/playback/plex-history.ts";
-import { playbackHandoffReady } from "#infrastructure/playback/handoff.ts";
+import { createWatchHistoryService } from "#infrastructure/watch-history/service.ts";
 import { PrismaCalendarApplication } from "#infrastructure/library/views/calendar.ts";
 import { PrismaRemovalHistoryApplication } from "#infrastructure/library/views/removals.ts";
 import { PrismaLibraryApplication } from "#infrastructure/library/views/library.ts";
@@ -159,28 +160,9 @@ const plexAdministration = new PrismaPlexAdministration(
     serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
   },
 );
-async function movieAccess() {
-  const section = await mediaBehaviorConfig(bootstrap.ENVIRONMENT, true).get(
-    "permittedMovieSectionId",
-  );
-  return {
-    serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-    movieSectionId: section.value,
-  };
-}
-const movieSubtitleReplacements = new PrismaMovieSubtitleReplacements(
-  database,
-  {
-    keepDays: keepDays.value,
-    serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-    movieAccess,
-  },
-  temporal.describe,
-);
 const media = new PrismaMediaApplication(database, {
   keepDays: keepDays.value,
   serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-  movieAccess,
   plexAccess: async (sectionType) => {
     const section = await mediaBehaviorConfig(bootstrap.ENVIRONMENT, true).get(
       sectionType === "movie"
@@ -201,13 +183,13 @@ const media = new PrismaMediaApplication(database, {
 const requestInterestCommands = new RequestInterestCommands(database, {
   keepDays: keepDays.value,
   serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-  movieAccess,
   sections: {
     movie: permittedMovieSectionId.value,
     series: permittedTvSectionId.value,
   },
 });
 const admin = new PrismaAdminApplication(database, cipher);
+const providerRegistry = new DatabaseProviderRegistry(database, cipher);
 const requestGates = {
   afterWrite: () => {
     dispatching ??= dispatchCommittedCommands();
@@ -218,6 +200,22 @@ const requestGates = {
     console.error(JSON.stringify(mediaRequestFailure(error, requestId)));
   },
 };
+const serverSections = {
+  serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
+  sections: {
+    movie: permittedMovieSectionId.value,
+    series: permittedTvSectionId.value,
+  },
+};
+const capacityAdmin = new PrismaCapacityAdministration(
+  database,
+  capacityEnabled,
+);
+const playbackHistory = new PrismaPlaybackHistory(
+  database,
+  serverSections,
+  () => new Date(),
+);
 const app = createMediaApp({
   auth,
   media,
@@ -231,20 +229,13 @@ const app = createMediaApp({
     libraryPolicy: (actor, key, input) =>
       requestInterestCommands.libraryPolicy(actor, key, input),
   },
-  playback: new PrismaPlaybackHistory(
-    database,
-    {
-      serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-      sections: {
-        movie: permittedMovieSectionId.value,
-        series: permittedTvSectionId.value,
-      },
-    },
-    () => new Date(),
-    playbackHandoffReady(database, (actor) =>
-      plexAdministration.libraryClient(actor),
-    ),
-  ),
+  playback: playbackHistory,
+  watchHistory: createWatchHistoryService({
+    db: database,
+    serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
+    playback: playbackHistory,
+    tmdb: tmdbClient,
+  }),
   plexHistory: {
     list: (actor, query) =>
       listPlexHistoricalViews(
@@ -262,35 +253,15 @@ const app = createMediaApp({
       ),
   },
   artwork,
-  library: new PrismaLibraryApplication(database, {
-    serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-    sections: {
-      movie: permittedMovieSectionId.value,
-      series: permittedTvSectionId.value,
-    },
-  }),
-  calendar: new PrismaCalendarApplication(database, {
-    serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-    sections: {
-      movie: permittedMovieSectionId.value,
-      series: permittedTvSectionId.value,
-    },
-  }),
-  removalHistory: new PrismaRemovalHistoryApplication(database, {
-    serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-    sections: {
-      movie: permittedMovieSectionId.value,
-      series: permittedTvSectionId.value,
-    },
-  }),
+  library: new PrismaLibraryApplication(database, serverSections),
+  calendar: new PrismaCalendarApplication(database, serverSections),
+  removalHistory: new PrismaRemovalHistoryApplication(database, serverSections),
   qualityGuide: new PrismaQualityGuideAdministration(
     database,
     new TrashGuideClient(),
   ),
-  movieLifecycle: media,
   notifications: new PrismaNotificationApplication(database, cipher, discord, {
     publicOrigin: bootstrap.PUBLIC_ORIGIN,
-    movieAccess,
     plexAccess: async (sectionType) => {
       const section = await mediaBehaviorConfig(
         bootstrap.ENVIRONMENT,
@@ -314,7 +285,13 @@ const app = createMediaApp({
     },
   }),
   admin,
-  capacityAdmin: new PrismaCapacityAdministration(database, capacityEnabled),
+  capacityAdmin,
+  systemAdmin: createSystemAdministration({
+    db: database,
+    admin,
+    capacityAdmin,
+    serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
+  }),
   plexEvents: {
     ingress: new PrismaPlexEventIngress(database, {
       serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
@@ -337,64 +314,35 @@ const app = createMediaApp({
     secret: bootstrap.PLEX_WEBHOOK_SECRET,
   },
   numberingAdmin: new PrismaNumberingAdministration(database, tmdbClient),
-  handoffAdmin: new PrismaMediaHandoff(database),
-  movieHistory: new PrismaMovieHistoryReviews(
-    database,
-    {
-      keepDays: keepDays.value,
-      serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-      movieAccess,
-    },
-    {
-      refreshManaged: (actor, userId) =>
-        plexAdministration.refreshProfileAccess(actor, userId),
-    },
-  ),
-  nativeRecoveryAdmin: new PrismaNativeRecovery(database, temporal.describe),
-  subtitleReplacements: movieSubtitleReplacements.review,
-  movieSubtitleReplacements,
-  movieRollback: new PrismaMovieRollbackCommandsV1(
-    database,
-    {
-      keepDays: keepDays.value,
-      serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-      movieAccess,
-    },
-    temporal.describe,
-  ),
-  recoveryAdmin: new PrismaRecovery(
-    database,
-    bootstrap.PLEX_SERVER_MACHINE_ID,
-    (actor, userId) => plexAdministration.refreshProfileAccess(actor, userId),
-  ),
-  legacyRequesterBindings: new PrismaLegacyRequesterBindings(
-    database,
-    bootstrap.PLEX_SERVER_MACHINE_ID,
-  ),
-  migrationAdmin: new PrismaMigrationAdministration(
-    database,
-    new MigrationCatalogDiscovery(database, tmdbClient, catalogApplication),
-    {
-      keepDays: keepDays.value,
-      serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-      movieAccess,
-      sections: {
-        movie: permittedMovieSectionId.value,
-        series: permittedTvSectionId.value,
-      },
-    },
-  ),
-  plexExclusionAdmin: new PrismaPlexExclusionAdministration(
-    database,
-    temporal.describe,
-  ),
+  subtitleReplace: {
+    replaceSubtitle: (actor, mediaId, request, idempotencyKey) =>
+      replaceMediaSubtitle(database, actor, {
+        mediaId,
+        request,
+        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+      }),
+  },
   plexAdmin: plexAdministration,
-  externalLibrary: createExternalLibraryAdministration(
-    database,
-    bootstrap,
-    plexAdministration,
-  ),
+  libraryScan: {
+    scan: () =>
+      scanMediaLibrary(database, {
+        resolveCatalog: createTmdbCatalogResolver(tmdbClient),
+        probeFile: createFfprobeFileProber(),
+      }),
+  },
   catalog: catalogApplication,
+  variantSuggestions: createCatalogVariantSuggestionsService({
+    db: database,
+    catalog: catalogApplication,
+    providers: providerRegistry,
+  }),
+  interactiveSearch: createInteractiveSearchService({
+    db: database,
+    cipher,
+    providers: providerRegistry,
+    decisionClient: createMediaVariantDecisionClient(),
+  }),
+  issues: createMediaIssuesService(database),
   publicOrigin: bootstrap.PUBLIC_ORIGIN,
   ...requestGates,
 });
@@ -448,9 +396,5 @@ const stop = async () => {
   await database.$disconnect();
   await shutdownFeatureFlags();
 };
-process.on("SIGTERM", () => {
-  void stop();
-});
-process.on("SIGINT", () => {
-  void stop();
-});
+process.on("SIGTERM", () => void stop());
+process.on("SIGINT", () => void stop());

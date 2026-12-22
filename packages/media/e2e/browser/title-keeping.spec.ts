@@ -82,7 +82,7 @@ function switchOf(title: Title) {
 function household(page: Page) {
   return page
     .getByRole("main")
-    .getByRole("heading", { name: "In your household" })
+    .getByRole("heading", { name: "In the library" })
     .locator("..");
 }
 

@@ -9,7 +9,6 @@ import {
   workerFilePath,
   storedFilePath,
 } from "#automation/files/paths/locations.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import type {
   PublicationEntryIntent,
   PublicationAssetSnapshot,
@@ -55,7 +54,6 @@ export async function captureSeriesPackRollbackPathsV1(
     origins: ReadonlyMap<string, PublicationAssetSnapshot> | null;
     published: Pick<PublicationOutcome, "entries">;
   },
-  budget: PublicationAuthorityReadBudget,
 ) {
   const { entries, origins } = input;
   const paths = new Map<
@@ -85,12 +83,10 @@ export async function captureSeriesPackRollbackPathsV1(
       workerFilePath(context, predecessor.path) !== physical(entry.libraryPath)
     )
       throw new FileGuardError("rollback_asset_changed");
-    const sidecars = await captureSidecarPaths(
-      tx,
-      context,
-      { entry, predecessor },
-      budget,
-    );
+    const sidecars = await captureSidecarPaths(tx, context, {
+      entry,
+      predecessor,
+    });
     const versions = publishedVersions(input.published, { entry, predecessor });
     paths.set(entry.operationId, {
       video: predecessor.path,
@@ -131,7 +127,6 @@ async function captureSidecarPaths(
   tx: Transaction,
   context: FileContext,
   input: { entry: FilePlanEntry; predecessor: PublicationAssetSnapshot },
-  budget: PublicationAuthorityReadBudget,
 ) {
   const { entry, predecessor } = input;
   const sidecars = new Map<string, string>();
@@ -139,9 +134,7 @@ async function captureSidecarPaths(
     where: {
       id: { in: entry.previousSidecars.map((row) => row.subtitleId) },
     },
-    take: budget.take,
   });
-  budget.consume(currentSidecars.length);
   if (currentSidecars.length !== entry.previousSidecars.length)
     throw new FileGuardError("subtitle_manifest_changed");
   for (const sidecar of entry.previousSidecars) {

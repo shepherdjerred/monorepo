@@ -17,8 +17,8 @@ import { parseSeriesSeasonSetV1 } from "#domain/acquisition-identity/series-seas
 import { matchSeriesPackReleaseV1 } from "#domain/acquisition-identity/series-pack-matcher.ts";
 import { SeriesPackInterpretationV1Schema } from "#shared/acquisition/series-pack-v1.ts";
 import { PublicReleaseAttributesSchema } from "#shared/api.ts";
-import { collectResolvedEvidence } from "#migration/runtime-evidence.ts";
-import { prepareSeriesPackResolvedEvidenceV1 } from "#migration/series-pack-evidence.ts";
+import { collectResolvedEvidence } from "#automation/resolved-evidence/runtime-evidence.ts";
+import { prepareSeriesPackResolvedEvidenceV1 } from "#automation/resolved-evidence/series-pack-evidence.ts";
 
 /** A real current assessment of retained bytes creates no requester, ownership or historical acquisition. */
 export async function assessSeriesPackV1(
@@ -34,11 +34,10 @@ export async function assessSeriesPackV1(
     throw seriesPackChanged(
       "A pack assessment needs its original Activity allowance and execution",
     );
-  invocation.freshness.assertActive();
+  context.plexBindingExecution().signal.throwIfAborted();
   const release = await context.db.releaseCandidate.findUniqueOrThrow({
     where: { id: input.releaseId },
   });
-  invocation.budget.consume(1);
   if (release.encryptedSource === null || release.sourceEvidence === null)
     throw seriesPackChanged(
       "Pack interpretation requires actual retained provider bytes",
@@ -57,11 +56,10 @@ export async function assessSeriesPackV1(
     throw seriesPackChanged(
       "The source has no one explicit bounded season range",
     );
-  const current = await seriesPackCatalogV1(
-    context.db,
-    { primaryMediaId: input.primaryMediaId, range: parsed.range },
-    invocation.budget,
-  );
+  const current = await seriesPackCatalogV1(context.db, {
+    primaryMediaId: input.primaryMediaId,
+    range: parsed.range,
+  });
   const catalog = canonicalReferences(current.root);
   const matched = matchSeriesPackReleaseV1(
     {
@@ -124,7 +122,7 @@ export async function assessSeriesPackV1(
         parsed.range,
       ),
     );
-  invocation.freshness.assertActive();
+  context.plexBindingExecution().signal.throwIfAborted();
   const value = SeriesPackInterpretationV1Schema.parse({
     schemaVersion: 1,
     parserVersion: "series-season-range-v1",

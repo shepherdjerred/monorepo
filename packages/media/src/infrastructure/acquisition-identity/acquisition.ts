@@ -20,14 +20,6 @@ import {
 import { assertIdentityDecision } from "./authority.ts";
 import { assertAutomaticIdentity } from "./automatic.ts";
 import { captureSponsorAuthority } from "./sponsor.ts";
-import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
-import {
-  MovieEditionScopeSchema,
-  type MovieEditionScope,
-} from "#shared/movie-editions/registry.ts";
-import { assertMovieCutV2 } from "#infrastructure/movie-editions/cut-v2.ts";
-import { assertMovieAcquisitionOperationV4 } from "#infrastructure/movie-editions/lifecycle/operation.ts";
-import type { MovieCutEvidenceV2 } from "#shared/movie-editions/cut-v2.ts";
 import type { LibraryManagementInvocation } from "./library-policy.ts";
 import {
   selectedSeriesPackCandidateV1,
@@ -49,12 +41,10 @@ export async function operationCoverage(
       throw new Error(
         "Selected series pack needs its original caller allowance",
       );
-    invocation.budget.consume(2);
-    const selected = await selectedSeriesPackCandidateV1(
-      tx,
-      { operation: row, release },
-      invocation.budget,
-    );
+    const selected = await selectedSeriesPackCandidateV1(tx, {
+      operation: row,
+      release,
+    });
     if (selected === null)
       throw new Error("Actual series pack selection disappeared");
     return selected.value.attributes.mediaIds;
@@ -82,69 +72,14 @@ type IdentityInput = {
   epoch: number;
   mediaIds: string[];
   serverMachineId?: string;
-  movieAccess?: MovieChoiceAccess | undefined;
-  movieScope?: MovieEditionScope | undefined;
   libraryManagement?: LibraryManagementInvocation | undefined;
 };
-
-async function candidateScope(
-  tx: Prisma.TransactionClient,
-  release: ReleaseCandidate,
-  input: IdentityInput,
-) {
-  let editionEvidence: MovieCutEvidenceV2 | undefined;
-  const scope =
-    input.movieScope === undefined
-      ? undefined
-      : MovieEditionScopeSchema.parse(input.movieScope);
-  if (scope === undefined)
-    await assertDefaultAcquisitionEdition(tx, {
-      releaseId: release.id,
-      mediaIds: input.mediaIds,
-    });
-  else {
-    if (input.mediaIds.length !== 1 || input.mediaIds[0] !== scope.mediaId)
-      throw new MediaError(
-        "identity_scope_changed",
-        "Movie identity coverage differs from its edition scope",
-        409,
-      );
-    await assertMovieAcquisitionOperationV4(
-      tx,
-      input.operationId,
-      scope,
-      input.epoch,
-    );
-    if (release.sourceEvidence === null)
-      throw new MediaError(
-        "identity_source_missing",
-        "A v4 movie acquisition requires retained provider source evidence",
-        409,
-      );
-    const assessed = await assertMovieCutV2(tx, {
-      scope,
-      releaseId: release.id,
-      predecessorAssetIds: [],
-      phase: "candidate",
-      members: [],
-    });
-    editionEvidence = assessed.candidate;
-  }
-  return { scope, editionEvidence };
-}
 
 async function reviewedDecision(
   tx: Prisma.TransactionClient,
   input: IdentityInput,
-  scope: MovieEditionScope | undefined,
 ) {
   const decision = await assertIdentityDecision(tx, input.operationId);
-  if (scope !== undefined && decision !== null)
-    throw new MediaError(
-      "identity_review_scope_required",
-      "Historical unscoped identity review cannot authorize a v4 movie edition",
-      409,
-    );
   if (decision !== null)
     await assertReviewedGenerations(tx, input.operationId, decision);
   return decision;
@@ -155,7 +90,10 @@ export async function acquisitionIdentity(
   release: ReleaseCandidate,
   input: IdentityInput,
 ) {
-  const { scope, editionEvidence } = await candidateScope(tx, release, input);
+  await assertDefaultAcquisitionEdition(tx, {
+    releaseId: release.id,
+    mediaIds: input.mediaIds,
+  });
   const sponsorAuthority =
     release.sourceEvidence === null || input.management !== undefined
       ? null
@@ -170,7 +108,7 @@ export async function acquisitionIdentity(
     throw new Error(
       "Managed library acquisition needs its own actual retained source and no request sponsor",
     );
-  const decision = await reviewedDecision(tx, input, scope);
+  const decision = await reviewedDecision(tx, input);
   if (release.sourceEvidence === null) {
     if (decision !== null)
       throw new MediaError(
@@ -200,7 +138,6 @@ export async function acquisitionIdentity(
     mediaIds: input.mediaIds,
     pack,
     decision,
-    editionEvidence,
   });
   const digest = candidateDigest(release);
   if (
@@ -265,11 +202,9 @@ async function assertSelectedCoordinates(
     mediaIds: string[];
     pack: Awaited<ReturnType<typeof selectedSeriesPackIdentityV1>>;
     decision: IdentityDecision | null;
-    editionEvidence: MovieCutEvidenceV2 | undefined;
   },
 ) {
-  const { canonical, release, mediaIds, pack, decision, editionEvidence } =
-    input;
+  const { canonical, release, mediaIds, pack, decision } = input;
   const blockers =
     pack === undefined
       ? await coordinateBlockers(tx, canonical, release.title, mediaIds)
@@ -284,7 +219,7 @@ async function assertSelectedCoordinates(
     pack?.value.attributes ??
     PublicReleaseAttributesSchema.parse(release.attributes);
   if (decision === null && pack === undefined)
-    await assertAutomaticIdentity(tx, release, canonical, editionEvidence);
+    await assertAutomaticIdentity(tx, release, canonical);
   if (decision === null && attributes.identityConfidence !== "exact")
     throw new MediaError(
       "identity_unconfirmed",

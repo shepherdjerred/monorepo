@@ -34,6 +34,20 @@ export function ReleaseEvidence({ release }: { release: Release }) {
           { term: "Identity", detail: humanize(attributes.identityConfidence) },
         ]}
       />
+      {evaluation.matchedFormats !== undefined &&
+        evaluation.matchedFormats.length > 0 && (
+          <div>
+            <p className={cx("reasonsTitle")}>Matched TRaSH formats</p>
+            <ul className={cx("reasons")}>
+              {evaluation.matchedFormats.map((fmt) => (
+                <li key={`${fmt.name}:${String(fmt.score)}`}>
+                  {fmt.name} (
+                  {fmt.score > 0 ? `+${String(fmt.score)}` : String(fmt.score)})
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       {evaluation.reasons.length > 0 && (
         <div>
           <p className={cx("reasonsTitle")}>Reasons recorded</p>

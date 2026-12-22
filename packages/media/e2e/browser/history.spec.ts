@@ -55,8 +55,11 @@ test("the owner sees every stream, the household's numbers, and plays that link 
   await expect(position).toHaveAccessibleName("Spirited Away: how far through");
   await expect(streams.nth(1)).toContainText("of 125 min");
 
-  // Statistics: three totals and four rankings.
-  await expect(tile(page, "Plays")).toHaveText(/^[\d,]+$/u);
+  // Statistics: totals (with Unique titles & earliest year) and four rankings.
+  await expect(tile(page, "Total plays")).toHaveText(
+    /^[\d,]+(?:since \d{4})?$/u,
+  );
+  await expect(tile(page, "Unique titles")).toHaveText(/^[\d,]+$/u);
   await expect(tile(page, "Watch time")).toHaveText(/^[\d,]+ hr$/u);
   // The count, then its share of plays.
   await expect(tile(page, "Finished")).toHaveText(/^[\d,]+% of plays$/u);
@@ -125,7 +128,11 @@ test("prior Plex views are searchable in History alongside timed sessions", asyn
     .filter({ hasText: "Plex view" });
   await expect(archived).toContainText("The Bear");
   await expect(archived).toContainText("System · Season 1 · Episode 1");
-  await expect(archived.getByRole("link")).toHaveCount(0);
+  await expect(archived.getByRole("link")).toHaveCount(1);
+  await expect(archived.getByRole("link")).toHaveAttribute(
+    "href",
+    /^\/(?:media|catalog)\//u,
+  );
   await expect(archived.locator("time")).toHaveAttribute(
     "datetime",
     "2025-07-17T20:43:00.000Z",
@@ -208,7 +215,7 @@ test("search and filters narrow the numbers and the list, and live in the addres
 }) => {
   await openAs(page, "owner", "/history");
   await settle(page);
-  const everything = (await tile(page, "Plays").textContent()) ?? "";
+  const everything = (await tile(page, "Total plays").textContent()) ?? "";
 
   await page
     .getByRole("searchbox", { name: "Search the watch history by title" })
@@ -222,7 +229,7 @@ test("search and filters narrow the numbers and the list, and live in the addres
       items.every((item) => item.textContent.includes("The Bear")),
     ),
   ).toBe(true);
-  await expect(tile(page, "Plays")).not.toHaveText(everything);
+  await expect(tile(page, "Total plays")).not.toHaveText(everything);
   await expect(section(page, "Most watched").getByRole("listitem")).toHaveCount(
     1,
   );
@@ -275,7 +282,7 @@ test("search and filters narrow the numbers and the list, and live in the addres
     .click();
   await expect.poll(() => address(page)).toBe("/history");
   await expect(rows).toHaveCount(25);
-  await expect(tile(page, "Plays")).toHaveText(everything);
+  await expect(tile(page, "Total plays")).toHaveText(everything);
   await expect(page.getByLabel("From this day")).toHaveValue("");
 });
 
@@ -351,5 +358,7 @@ test("each part loads in its own room and fails on its own", async ({
   await section(page, "Statistics")
     .getByRole("button", { name: "Try again" })
     .click();
-  await expect(tile(page, "Plays")).toHaveText(/^[\d,]+$/u);
+  await expect(tile(page, "Total plays")).toHaveText(
+    /^[\d,]+(?:since \d{4})?$/u,
+  );
 });

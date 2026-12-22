@@ -1,16 +1,49 @@
+import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
-import {
-  parsePlexRecord,
-  readPlexPointers,
-} from "#infrastructure/plex-binding/records.ts";
-import { RetentionPlexProjectionV1Schema } from "#shared/plex-binding/watch.ts";
-import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
-import {
-  PlexBindingScopeSchema,
-  type PlexAccess,
-} from "#shared/plex-binding/contract.ts";
+import type { PlexAccess } from "#shared/plex-events/contract.ts";
+import { findPlexBindingsForMediaIds } from "#infrastructure/plex-binding/store.ts";
 
 const LIMIT = 1000;
+const ExternalGuidSchema = z.object({
+  plexGuid: z.string().min(1).optional(),
+  plexRatingKey: z.string().min(1).optional(),
+  plexShowRatingKey: z.string().min(1).optional(),
+  plexShowGuid: z.string().min(1).optional(),
+});
+
+function resolveCollectionMember(
+  row: {
+    mediaId: string;
+    media: {
+      kind: string;
+      externalIds: Prisma.JsonValue;
+      parent: {
+        externalIds: Prisma.JsonValue;
+        parent: { externalIds: Prisma.JsonValue } | null;
+      } | null;
+    };
+  },
+  binding: { sectionKey: string; ratingKey: string } | undefined,
+  sectionId: string,
+): { ratingKey: string; guid: string } | null {
+  if (binding === undefined || binding.sectionKey !== sectionId) return null;
+  const itemExt = ExternalGuidSchema.parse(row.media.externalIds);
+  if (row.media.kind === "movie") {
+    return itemExt.plexGuid === undefined
+      ? null
+      : { ratingKey: binding.ratingKey, guid: itemExt.plexGuid };
+  }
+  const showExt = ExternalGuidSchema.parse(
+    row.media.parent?.parent?.externalIds ??
+      row.media.parent?.externalIds ??
+      {},
+  );
+  const ratingKey = showExt.plexRatingKey ?? itemExt.plexShowRatingKey;
+  const guid = showExt.plexGuid ?? itemExt.plexShowGuid;
+  return ratingKey === undefined || guid === undefined
+    ? null
+    : { ratingKey, guid };
+}
 
 export async function desiredCollectionMembers(
   tx: Prisma.TransactionClient,
@@ -28,10 +61,20 @@ export async function desiredCollectionMembers(
     select: {
       id: true,
       mediaId: true,
-      edition: true,
       generation: true,
-      target: { select: { generation: true, editionRootId: true } },
-      plexProjection: { select: { projection: true, projectionHash: true } },
+      target: { select: { generation: true } },
+      media: {
+        select: {
+          kind: true,
+          externalIds: true,
+          parent: {
+            select: {
+              externalIds: true,
+              parent: { select: { externalIds: true } },
+            },
+          },
+        },
+      },
     },
   });
   if (decisions.length > LIMIT) return null;
@@ -39,51 +82,25 @@ export async function desiredCollectionMembers(
     (row) => row.generation === row.target.generation,
   );
   if (current.length === 0) return [];
-  const pointers = await readPlexPointers(
+  const bindings = await findPlexBindingsForMediaIds(
     tx,
-    current.map((row) =>
-      PlexBindingScopeSchema.parse({
-        mediaId: row.mediaId,
-        edition: MovieEditionKeySchema.parse(row.edition),
-      }),
-    ),
+    current.map((row) => row.mediaId),
+    access.serverMachineId,
+  );
+  const bindingByMedia = new Map(
+    bindings.map((binding) => [binding.mediaId, binding]),
   );
   const members = new Map<string, { ratingKey: string; guid: string }>();
-  for (const [index, row] of current.entries()) {
-    const binding = pointers[index]?.current;
-    if (binding == null || row.plexProjection === null) return null;
-    const projection = parsePlexRecord(
-      RetentionPlexProjectionV1Schema,
-      row.plexProjection.projection,
-      row.plexProjection.projectionHash,
+  for (const row of current) {
+    const member = resolveCollectionMember(
+      row,
+      bindingByMedia.get(row.mediaId),
+      access.sectionId,
     );
-    const { association, snapshot } = binding;
-    if (
-      projection.decisionId !== row.id ||
-      !projection.bindings.some(
-        (pinned) =>
-          pinned.evidenceId === snapshot.evidenceId &&
-          pinned.associationHash === snapshot.associationHash &&
-          pinned.revision === snapshot.revision,
-      ) ||
-      association.group.ownershipEpoch !== epoch ||
-      association.editionRootId !== row.target.editionRootId ||
-      association.access.serverMachineId !== access.serverMachineId ||
-      association.access.sectionId !== access.sectionId ||
-      association.access.sectionType !== access.sectionType
-    )
-      return null;
-    const item =
-      association.kind === "movie"
-        ? association.item
-        : association.hierarchy.show;
-    const guid = item.guids.find((candidate) =>
-      candidate.startsWith(`plex://${item.type}/`),
-    );
-    if (guid === undefined) return null;
-    const prior = members.get(item.ratingKey);
-    if (prior !== undefined && prior.guid !== guid) return null;
-    members.set(item.ratingKey, { ratingKey: item.ratingKey, guid });
+    if (member === null) return null;
+    const prior = members.get(member.ratingKey);
+    if (prior !== undefined && prior.guid !== member.guid) return null;
+    members.set(member.ratingKey, member);
   }
   return [...members.values()];
 }

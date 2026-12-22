@@ -21,20 +21,14 @@ import { subtitleAccepted } from "#domain/subtitle-quality.ts";
 import { currentSubtitleWork } from "#automation/subtitles/authority.ts";
 import { lockSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
 import { createHash } from "node:crypto";
-import { PrismaRuntimeAdministration } from "./handoff/runtime-admin.ts";
+import { PrismaRuntimeAdministration } from "./runtime/runtime-admin.ts";
 import type { Database } from "./database.ts";
 import {
   parseManualSubtitle,
   lockSubtitleAsset,
   manualSubtitleMetadata,
 } from "./manual-subtitle.ts";
-import { createManualReplacementCandidate } from "./manual-subtitle-replacement.ts";
 import { queueOperation } from "#automation/store.ts";
-import {
-  retireWriters,
-  RetireWritersSchema,
-  RetirementReceiptSchema,
-} from "#infrastructure/handoff/retirement/command.ts";
 
 const credentialProviders = new Set<AdminProviderId>([
   ...avistazFamilyTrackers,
@@ -126,30 +120,6 @@ export class PrismaAdminApplication extends PrismaRuntimeAdministration {
     private readonly cipher: CredentialCipher,
   ) {
     super(db);
-  }
-
-  retireWriters(
-    actor: MediaActor,
-    key: string,
-    raw: z.input<typeof RetireWritersSchema>,
-  ) {
-    requireOwner(actor);
-    if (actor.restricted)
-      throw new MediaError(
-        "owner_required",
-        "An unrestricted owner must confirm retirement",
-        403,
-      );
-    const input = RetireWritersSchema.parse(raw);
-    return this.commandWithProtocol(
-      actor,
-      key,
-      {
-        command: { kind: "retire_writers", input },
-        decode: (value) => RetirementReceiptSchema.parse(value),
-      },
-      (tx) => retireWriters(tx, actor.id, input),
-    );
   }
 
   async providers(actor: MediaActor) {
@@ -309,6 +279,7 @@ export class PrismaAdminApplication extends PrismaRuntimeAdministration {
       );
     return assets.map((asset) => ({
       assetId: asset.id,
+      mediaIds: asset.coverage.map((coverage) => coverage.mediaId),
       version: asset.version,
       checksum: z.string().parse(asset.checksum),
       filename: nodePath.basename(asset.sourcePath ?? asset.path),
@@ -349,14 +320,6 @@ export class PrismaAdminApplication extends PrismaRuntimeAdministration {
         422,
       );
     const validated = parseManualSubtitle(input, bytes);
-    if (input.replacementFor !== undefined)
-      return this.command(
-        actor,
-        key,
-        { kind: "upload_subtitle_replacement", input },
-        (tx) =>
-          createManualReplacementCandidate(tx, { actor, input, validated }),
-      );
     return this.command(
       actor,
       key,

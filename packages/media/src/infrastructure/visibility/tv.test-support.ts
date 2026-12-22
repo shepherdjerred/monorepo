@@ -8,13 +8,13 @@ import { mappedPublicationFixture } from "#automation/publication-proof/test-fix
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { visibilityPublicationContext } from "./plex.test-support.ts";
-import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
+import { sharedTvFileFixture } from "#testing/shared-tv-fixture.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { createCoverageActivities } from "#automation/reconciliation/coverage.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { StoredTorrentObservationSchema } from "#integrations/qbittorrent.ts";
 
-export async function completeTvObservation(db: Database, torrent: Torrent) {
+async function completeTvObservation(db: Database, torrent: Torrent) {
   const raw = z.record(z.string(), z.json()).parse(torrent.observation);
   const prior = z
     .object({

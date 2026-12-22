@@ -7,10 +7,8 @@ import { rm } from "node:fs/promises";
 import {
   plexBindingFixture,
   bindingTestExecution,
-} from "#automation/plex-binding/test-fixture.ts";
-import { queueExistingPlexBinding } from "#automation/plex-binding/queue.ts";
-import { reverifyPlexBinding } from "#automation/plex-binding/reverify.ts";
-import { ReverifyPlexBindingInputSchema } from "#shared/plex-binding/activities.ts";
+} from "#testing/plex-binding-fixture.ts";
+import { upsertPlexBinding } from "#infrastructure/plex-binding/store.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { observeRequesterWatch } from "#automation/watch.ts";
 import type { PlexItem } from "#integrations/plex.ts";
@@ -73,26 +71,16 @@ export function watchHarness() {
         where: { mediaId_edition: defaultScope(media.id) },
       });
     const rebind = async () => {
-      const queued = await queueExistingPlexBinding(
-        produced.context,
-        produced.asset.id,
-      );
-      if (queued.status !== "queued")
-        throw new Error(
-          "Actual watch fixture failed to queue replacement binding",
-        );
-      const operation = await harness
-        .database()
-        .operation.findUniqueOrThrow({ where: { id: queued.operationId } });
-      const result = await reverifyPlexBinding(
-        produced.context,
-        ReverifyPlexBindingInputSchema.parse(operation.payload),
-        bindingTestExecution(),
-      );
-      if (result.status !== "verified")
-        throw new Error(
-          "Actual watch fixture failed replacement binding verification",
-        );
+      await upsertPlexBinding(harness.database(), {
+        mediaId: produced.files.media.id,
+        assetId: produced.asset.id,
+        serverMachineId: "fixture-server",
+        sectionKey: "1",
+        ratingKey: produced.item.ratingKey,
+        partKey: String(produced.item.Media[0]?.Part[0]?.id ?? "1"),
+        filePath: produced.asset.path,
+      });
+      bindingTestExecution();
     };
     return {
       ...produced.files,

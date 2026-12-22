@@ -40,14 +40,6 @@ export async function readSubtitleUpload(
   const file = form.get("subtitle");
   if (!(file instanceof File)) throw new TypeError("Choose a subtitle file.");
   const declaredEncoding = text(form, "encoding");
-  const replacementId = text(form, "replacementFor");
-  const old = target.subtitles.find(
-    (subtitle) => subtitle.id === replacementId,
-  );
-  if (replacementId !== "" && old === undefined)
-    throw new Error(
-      "The replacement subtitle must belong to the selected video.",
-    );
   return ManualSubtitleSchema.parse({
     assetId: target.assetId,
     expectedAssetVersion: target.version,
@@ -62,14 +54,6 @@ export async function readSubtitleUpload(
       ? {}
       : { hearingImpaired: text(form, "hearingImpaired") === "yes" }),
     ...(declaredEncoding === "bom" ? {} : { declaredEncoding }),
-    ...(old === undefined
-      ? {}
-      : {
-          replacementFor: {
-            oldSubtitleId: old.id,
-            expectedOldVersion: old.version,
-          },
-        }),
   });
 }
 

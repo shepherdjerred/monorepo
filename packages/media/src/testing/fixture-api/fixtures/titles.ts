@@ -446,8 +446,3 @@ export function resolveMedia(id: string): ResolvedMedia | null {
       return null;
   }
 }
-
-export function resolveMovie(id: string): ResolvedMedia | null {
-  const resolved = resolveMedia(id);
-  return resolved?.item.kind === "movie" ? resolved : null;
-}

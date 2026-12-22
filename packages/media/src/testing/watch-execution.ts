@@ -1,16 +1,13 @@
 import type { WatchExecution } from "#automation/plex-events/execution.ts";
 
-/** Explicit bounded fixture invocation; production obtains its deadline from Temporal. */
+/** Disposable fixture capability for watch activities. */
 export function testWatchExecution(): WatchExecution {
-  const deadline = performance.now() + 60_000;
   const signal = new AbortController().signal;
   return {
     signal,
-    assertActive: () => {
+    checkpoint: () => {
       signal.throwIfAborted();
-      if (performance.now() >= deadline)
-        throw new Error("Fixture watch execution expired");
+      return Promise.resolve();
     },
-    checkpoint: () => Promise.resolve(),
   };
 }

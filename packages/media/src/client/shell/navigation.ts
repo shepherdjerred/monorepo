@@ -1,6 +1,7 @@
 import {
   CalendarDaysIcon,
   CompassIcon,
+  EyeIcon,
   HistoryIcon,
   HouseIcon,
   LibraryBigIcon,
@@ -32,6 +33,15 @@ export const PRIMARY_NAV: readonly NavItem[] = [
   { to: "/calendar", label: "Calendar", icon: CalendarDaysIcon },
   { to: "/history", label: "History", icon: HistoryIcon },
 ];
+
+export const WATCHED_NAV: NavItem = {
+  to: "/watched",
+  label: "Watched",
+  icon: EyeIcon,
+};
+
+/** Sidebar destinations, including the browsable Watched poster grid. */
+export const SIDEBAR_NAV: readonly NavItem[] = [...PRIMARY_NAV, WATCHED_NAV];
 
 /**
  * The owner's area; its own pages are listed in `manage/sections.ts`. It is

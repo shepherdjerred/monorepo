@@ -3,7 +3,7 @@ import type { MediaApplication } from "#application/ports.ts";
 import { createMediaApp } from "#server/app.ts";
 import { actor, fixture, headers } from "#server/http.test-support.ts";
 
-const url = "/api/v2/targets/default";
+const url = "/api/v1/targets/default";
 
 function batchApp() {
   const { dependencies } = fixture();

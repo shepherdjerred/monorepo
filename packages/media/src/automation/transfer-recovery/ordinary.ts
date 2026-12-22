@@ -2,8 +2,8 @@ import type { MediaAutomationContext } from "#automation/context.ts";
 import { serializable } from "#automation/store.ts";
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
-import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
+import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import type {
   TorrentFile,
   TorrentObservation,
@@ -25,7 +25,7 @@ export async function recordOrdinaryObservation(
   return serializable(context.db, async (tx) => {
     const { mediaIds } = attempt;
     await lockAcquisitionMedia(tx, mediaIds);
-    await assertNoPublicationCompensationFence(tx, { mediaIds });
+    await assertNoPendingSeriesPackPublicationV1(tx, { mediaIds });
     if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch))) return false;
     const current = await tx.acquisitionAttempt.findUniqueOrThrow({
       where: { id: attempt.id },

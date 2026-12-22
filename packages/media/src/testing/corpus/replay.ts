@@ -11,11 +11,9 @@ import {
   prepareResolvedEvidence,
   collectResolvedEvidence,
   regexRequests,
-} from "#migration/runtime-evidence.ts";
-import {
-  importResolvedProfiles,
-  snapshotHash,
-} from "#migration/profile-import.ts";
+} from "#automation/resolved-evidence/runtime-evidence.ts";
+import { importResolvedProfiles } from "#automation/resolved-evidence/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import { parseCutEvidence } from "#domain/editions/parse.ts";
 import { evaluateDefaultCut } from "#domain/editions/selection.ts";
 import type { QualityProfile, ReleaseAttributes } from "#shared/contract.ts";

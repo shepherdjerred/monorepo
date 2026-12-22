@@ -19,9 +19,6 @@ test("an accepted acquisition_failed notice with provider proof does not re-run 
       snapshot: { ...acquisitionFailed, providerStatus: "delivered" },
       acknowledge: lostAcquisition,
       reconcile: reconcileThrows,
-      assertActive() {
-        // A proven receipt returns before the deadline check.
-      },
     }),
   ).resolves.toEqual({ status: "accepted", reason: null });
   await expect(
@@ -29,9 +26,6 @@ test("an accepted acquisition_failed notice with provider proof does not re-run 
       snapshot: { ...acquisitionFailed, providerStatus: "bounced" },
       acknowledge: lostAcquisition,
       reconcile: reconcileThrows,
-      assertActive() {
-        // A proven receipt returns before the deadline check.
-      },
     }),
   ).resolves.toEqual({ status: "accepted", reason: null });
 });
@@ -48,9 +42,6 @@ test("an accepted acquisition_failed notice still reconciles after the attempt l
         );
       },
       reconcile: () => Promise.resolve({ status: "accepted", reason: null }),
-      assertActive() {
-        // Reconciliation still checks the activity deadline.
-      },
     }),
   ).resolves.toEqual({ status: "accepted", reason: null });
   expect(acknowledged).toBe(true);
@@ -69,9 +60,6 @@ test("owner health with provider proof still reconciles", async () => {
         Promise.reject(
           new Error("observation continued past a proven receipt"),
         ),
-      assertActive() {
-        // Owner health keeps the receipt read.
-      },
     }),
   ).rejects.toThrow("observation continued past a proven receipt");
 });
@@ -89,9 +77,6 @@ test("a sending notice still fails when acknowledgement rejects the source", asy
           new Error("Movie intervention lost its actual failed acquisition"),
         ),
       reconcile: () => Promise.resolve({ status: "accepted", reason: null }),
-      assertActive() {
-        // The send has not been accepted, so the rejection still fails it.
-      },
     }),
   ).rejects.toThrow("Movie intervention lost its actual failed acquisition");
 });

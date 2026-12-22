@@ -1,5 +1,4 @@
 import type { MediaNetworkActivities } from "#shared/automation.ts";
-import type { PlexBindingActivities } from "#shared/plex-binding/activities.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { createAcquisitionActivities } from "#automation/acquisition.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
@@ -24,10 +23,7 @@ type LifecycleActivities = Pick<
 export function createMediaNetworkActivities(
   context: MediaAutomationContext,
   lifecycle: LifecycleActivities,
-): Omit<
-  MediaNetworkActivities,
-  keyof PlexBindingActivities | "observeMediaUpgradeCleanup"
-> {
+): Omit<MediaNetworkActivities, "observeMediaUpgradeCleanup"> {
   const outbox = createOutboxActivities(context.db, context.startWorkflow);
   return {
     verifyMediaUpgradeInPlexV1(input) {

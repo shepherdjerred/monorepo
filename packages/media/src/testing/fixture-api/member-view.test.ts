@@ -8,7 +8,6 @@ import {
 } from "#shared/api.ts";
 import { RequestInterestListSchema } from "#shared/household/interests.ts";
 import { LibraryPageSchema } from "#shared/household/library.ts";
-import { MovieTargetContextV4Schema } from "#shared/movie-editions/lifecycle/public-v4.ts";
 import { FEATURED, episodeId, seasonId } from "./fixtures/titles.ts";
 import { KIDS, MEMBER, OWNER, SAM } from "./personas.ts";
 import type { Persona } from "./personas.ts";
@@ -34,11 +33,6 @@ async function read(
 const TITLES = [FEATURED.movie, FEATURED.series, FEATURED.quarantinedMovie].map(
   (title) => ({ name: title.title, id: title.id }),
 );
-
-const MOVIES = [FEATURED.movie, FEATURED.quarantinedMovie].map((title) => ({
-  name: title.title,
-  id: title.id,
-}));
 
 describe("what a member reads, as the server projects it", () => {
   it.each(TITLES)(
@@ -92,55 +86,6 @@ describe("what a member reads, as the server projects it", () => {
       expect(await read(`/media/${id}/releases`, "member")).toEqual([]);
     },
   );
-
-  it.each(MOVIES)(
-    "$name: its unmarked edition's transfer without acquisition detail",
-    async ({ id }) => {
-      const path = `/media/${id}/movie-editions/default`;
-      const owner = MovieTargetContextV4Schema.parse(
-        await read(path, "owner", 4),
-      );
-      const member = MovieTargetContextV4Schema.parse(
-        await read(path, "member", 4),
-      );
-      if (owner.access !== "detail" || member.access !== "detail") {
-        throw new Error(`${path} lost its detail access`);
-      }
-      expect(owner.progress?.attempts.length).toBeGreaterThan(0);
-      expect(owner.progress?.torrents.length).toBeGreaterThan(0);
-      expect(member.progress).toEqual({
-        attempts: [],
-        torrents: owner.progress?.torrents.map((torrent) => ({
-          id: torrent.id,
-          state: torrent.state,
-          freshness: torrent.freshness,
-          progress: torrent.progress,
-          observedAt: null,
-          ratio: null,
-          seededSeconds: null,
-          diagnostics: null,
-        })),
-        historyTruncated: owner.progress?.historyTruncated,
-      });
-      expect(member.currentAsset).toEqual(owner.currentAsset);
-    },
-  );
-
-  it("the owner keeps an edition's attempts and seeding figures", async () => {
-    const owner = MovieTargetContextV4Schema.parse(
-      await read(
-        `/media/${FEATURED.movie.id}/movie-editions/default`,
-        "owner",
-        4,
-      ),
-    );
-    if (owner.access !== "detail") {
-      throw new Error("The featured movie lost its detail access");
-    }
-    expect(
-      owner.progress?.torrents.some((torrent) => torrent.ratio !== null),
-    ).toBe(true);
-  });
 
   it("quality profiles only for the owner, as an empty list for a member", async () => {
     const owner = ProfileListSchema.parse(await read("/profiles", "owner"));

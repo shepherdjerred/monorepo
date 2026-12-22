@@ -7,11 +7,7 @@ import { createAcquisitionActivities } from "#automation/acquisition.ts";
 import { requesterAccessRefresher } from "./refresh.ts";
 import { PlexPinAuthentication } from "#infrastructure/plex-auth.ts";
 import { authorizeRequester } from "#infrastructure/requester-authorization.ts";
-import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { NativeArchiveScopeProtection } from "#infrastructure/native-archive/errors.ts";
-import { PrismaAuthStore } from "#infrastructure/auth-store.ts";
-import { permissionSnapshot } from "#application/plex-account-access.ts";
+import { testWatchExecution as testPlexBindingExecution } from "#testing/watch-execution.ts";
 
 const h = automationTestHarness();
 let nextAccount = 90_000;
@@ -223,29 +219,19 @@ test("an expired account token uses its registered device and stores refreshed e
   }
 });
 
-test("requester renewal retains the original shared record allowance and cannot call Plex after cancellation", async () => {
+test("requester renewal cannot call Plex after cancellation", async () => {
   const f = await fixture();
   try {
     const before = await f.expire();
     const sponsors = [{ userId: f.f.actor.id, actorId: f.f.actor.id }];
-    const budget = new PublicationAuthorityReadBudget();
-    budget.consume(99);
-    await expect(
-      f.refresh(sponsors, testPlexBindingExecution(), budget),
-    ).rejects.toThrow(NativeArchiveScopeProtection);
     const execution = testPlexBindingExecution();
     const controller = new AbortController();
     controller.abort();
     await expect(
-      f.refresh(
-        sponsors,
-        {
-          ...execution,
-          signal: controller.signal,
-          assertActive: () => controller.signal.throwIfAborted(),
-        },
-        new PublicationAuthorityReadBudget(),
-      ),
+      f.refresh(sponsors, {
+        ...execution,
+        signal: controller.signal,
+      }),
     ).rejects.toThrow();
     expect(f.calls).toEqual([]);
     const mapping = await f.db.plexIdentityMapping.findUniqueOrThrow({
@@ -253,42 +239,6 @@ test("requester renewal retains the original shared record allowance and cannot 
     });
     expect(mapping.verifiedAt).toEqual(before);
   } finally {
-    await f.close();
-  }
-});
-
-test("an access snapshot cannot commit after the original SQL deadline", async () => {
-  const f = await fixture();
-  try {
-    const before = await f.expire();
-    const access = await f.auth.resolveServerAccess("account-token");
-    if (access === null)
-      throw new Error("Permission fixture omitted its real resolver result");
-    await f.db.$executeRawUnsafe(
-      "CREATE FUNCTION requester_access_commit_delay() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(0.15); RETURN NEW; END $$",
-    );
-    await f.db.$executeRawUnsafe(
-      'CREATE TRIGGER requester_access_commit_delay AFTER UPDATE ON "PlexIdentityMapping" FOR EACH ROW EXECUTE FUNCTION requester_access_commit_delay()',
-    );
-    const execution = testPlexBindingExecution();
-    const store = new PrismaAuthStore(f.db, {
-      expiresAtMs: Date.now() + 75,
-      assertActive: execution.assertActive,
-    });
-    await expect(
-      store.updateAccess(f.f.actor.id, permissionSnapshot(access)),
-    ).rejects.toThrow("Plex authority deadline missing or expired");
-    const mapping = await f.db.plexIdentityMapping.findUniqueOrThrow({
-      where: { userId: f.f.actor.id },
-    });
-    expect(mapping.verifiedAt).toEqual(before);
-  } finally {
-    await f.db.$executeRawUnsafe(
-      'DROP TRIGGER IF EXISTS requester_access_commit_delay ON "PlexIdentityMapping"',
-    );
-    await f.db.$executeRawUnsafe(
-      "DROP FUNCTION IF EXISTS requester_access_commit_delay()",
-    );
     await f.close();
   }
 });
@@ -387,7 +337,6 @@ test.each([
         f.refresh(
           [{ userId: profile.id, actorId: owner.id }],
           testPlexBindingExecution(),
-          new PublicationAuthorityReadBudget(),
         );
       if (mode === "allowed" || mode === "library_changed") {
         await execute();

@@ -59,8 +59,7 @@ export async function renderMediaMetrics(
       watch.required !== watch.observed || watch.oldest === null
         ? 0
         : watch.oldest.getTime() / 1000,
-    media_runtime_active:
-      runtime.mode === "active" && runtime.ownershipConfirmed ? 1 : 0,
+    media_runtime_active: runtime.mode === "active" ? 1 : 0,
   };
   return (
     Object.entries(values)

@@ -4,7 +4,7 @@ import { Prisma } from "#generated/prisma/client.ts";
 import { currentSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
 import { householdCaptionRequirements } from "#infrastructure/quality-guide/captions.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import {
   subtitleAccepted,
   type SubtitleQuality,
@@ -339,12 +339,6 @@ export function reusableSubtitle(
   )
     return false;
   if (subtitle.state === "installed") return true;
-  if (
-    z
-      .object({ replacementFor: z.unknown() })
-      .safeParse(subtitle.matchingEvidence).success
-  )
-    return false;
   if (reusableEmbeddedSubtitle(subtitle, work.asset)) return true;
   const binding = z
     .object({ targetAuthority: z.literal(work.authority) })

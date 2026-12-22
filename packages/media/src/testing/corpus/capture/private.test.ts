@@ -9,7 +9,7 @@ import {
   captureTempDirHarness,
   installedCaptureFixture,
 } from "./test-fixture.ts";
-import snapshot from "#migration/fixtures/resolved-profiles.json";
+import snapshot from "#automation/resolved-evidence/fixtures/resolved-profiles.json";
 import { z } from "zod";
 
 const fixture = captureTempDirHarness("media-private-capture-");

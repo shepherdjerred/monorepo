@@ -2,7 +2,6 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import { MediaError } from "#application/errors.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
 import type { SeriesSeasonSetV1 } from "#shared/acquisition/series-pack-v1.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   buildCanonicalIdentity,
   canonicalSemantics,
@@ -13,7 +12,6 @@ import {
 export async function seriesPackCatalogV1(
   tx: Prisma.TransactionClient,
   input: { primaryMediaId: string; range: SeriesSeasonSetV1 },
-  budget: PublicationAuthorityReadBudget,
 ) {
   const primary = await tx.mediaItem.findUniqueOrThrow({
     where: { id: input.primaryMediaId },
@@ -87,7 +85,6 @@ export async function seriesPackCatalogV1(
       },
     },
   });
-  budget.consume(1);
   const metadata = episodes.map((episode) => ({
     mediaId: episode.id,
     runtimeMinutes: episode.runtimeMinutes,

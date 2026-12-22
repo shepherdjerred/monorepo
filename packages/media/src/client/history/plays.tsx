@@ -63,38 +63,63 @@ function PlayRow({ play, showsViewer }: { play: Play; showsViewer: boolean }) {
   );
 }
 
+type PlexViewItem = Extract<PlaybackTimelineItem, { kind: "plex_view" }>;
+
+function plexViewDetail(
+  view: PlexViewItem,
+  name: string,
+  title: string,
+): string {
+  const parts: string[] = [];
+  if (name !== title) parts.push(title);
+  if (view.seasonNumber !== null && view.seasonNumber >= 0) {
+    parts.push(`Season ${String(view.seasonNumber)}`);
+  }
+  if (view.episodeNumber !== null && view.episodeNumber >= 0) {
+    parts.push(`Episode ${String(view.episodeNumber)}`);
+  }
+  return parts.join(" · ");
+}
+
+function plexViewHref(view: PlexViewItem): string | null {
+  if (view.href != null) return view.href;
+  if (view.catalog != null) {
+    return `/catalog/${view.catalog.kind}/${String(view.catalog.tmdbId)}`;
+  }
+  return null;
+}
+
 function PlexViewRow({
   view,
   showsViewer,
 }: {
-  view: Extract<PlaybackTimelineItem, { kind: "plex_view" }>;
+  view: PlexViewItem;
   showsViewer: boolean;
 }) {
-  const title =
-    view.title ||
-    (view.mediaKind === "movie"
+  const fallbackTitle =
+    view.mediaKind === "movie"
       ? "Movie title unavailable"
-      : "Episode title unavailable");
-  const seriesTitle = view.seriesTitle === "" ? null : view.seriesTitle;
-  const name = seriesTitle ?? title;
-  const detail = [
-    name === title ? null : title,
-    view.seasonNumber !== null && view.seasonNumber >= 0
-      ? `Season ${String(view.seasonNumber)}`
-      : null,
-    view.episodeNumber !== null && view.episodeNumber >= 0
-      ? `Episode ${String(view.episodeNumber)}`
-      : null,
-  ]
-    .filter((part) => part !== null)
-    .join(" · ");
+      : "Episode title unavailable";
+  const title = view.title || fallbackTitle;
+  const name =
+    view.seriesTitle !== null && view.seriesTitle !== ""
+      ? view.seriesTitle
+      : title;
+  const detail = plexViewDetail(view, name, title);
+  const href = plexViewHref(view);
   return (
     <li className={cx("play")}>
       <div className={cx("playPoster")}>
-        <Poster path={null} title={name} sizes="44px" />
+        <Poster path={view.posterPath ?? null} title={name} sizes="44px" />
       </div>
       <div className={cx("playTitle")}>
-        <span className={cx("playName")}>{name}</span>
+        {href === null ? (
+          <span className={cx("playName")}>{name}</span>
+        ) : (
+          <Link className={cx("playName")} to={href}>
+            {name}
+          </Link>
+        )}
         {detail !== "" && <p className={cx("detail")}>{detail}</p>}
       </div>
       <div className={cx("playWhen")}>
@@ -174,7 +199,7 @@ export function PlaysSection({
           }
         >
           {owner
-            ? "Plays appear here once someone in the household watches something in Plex."
+            ? "Plays appear here once a member watches something in Plex."
             : "Plays appear here once you watch something in Plex."}
         </EmptyState>
       );

@@ -24,27 +24,40 @@ test("an address with nothing in it is this month, unfiltered, laid out by the s
     month: "2026-11",
     kind: "all",
     status: "all",
+    includeOwned: false,
     layout: null,
   });
   expect(calendarSearch(read(""), TODAY)).toBe("");
   expect(isFiltered(read(""))).toBe(false);
 });
 
-test("the month, both filters and the layout round-trip through the address", () => {
-  const search = "?month=2027-02&kind=episode&status=missing&view=agenda";
+test("the month, filters, owned toggle and layout round-trip through the address", () => {
+  const search = "?month=2027-02&kind=movie&status=missing&owned=1&view=agenda";
   const view = read(search);
   expect(view).toEqual({
     month: "2027-02",
-    kind: "episode",
+    kind: "movie",
     status: "missing",
+    includeOwned: true,
     layout: "agenda",
   });
   expect(calendarSearch(view, TODAY)).toBe(search);
   expect(isFiltered(view)).toBe(true);
   // The month the viewer is in is left out, so the link means "this month".
   expect(calendarSearch({ ...view, month: "2026-11" }, TODAY)).toBe(
-    "?kind=episode&status=missing&view=agenda",
+    "?kind=movie&status=missing&owned=1&view=agenda",
   );
+  // Dedicated TBA view omits month and builds view=tba API path.
+  const tba = read("?view=tba&kind=series");
+  expect(tba.layout).toBe("tba");
+  expect(calendarSearch(tba, TODAY)).toBe("?kind=series&view=tba");
+  expect(
+    calendarReadPath(
+      { kind: "series", status: "all", view: "tba" },
+      null,
+      null,
+    ),
+  ).toBe("/calendar?view=tba&kind=series&status=all&limit=100");
 });
 
 test("a value the page does not know reads as that setting's default", () => {

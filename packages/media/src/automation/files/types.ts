@@ -5,18 +5,14 @@ import type { MediaFileRoots } from "#filesystem/operations-types.ts";
 import type { MediaProbe } from "#filesystem/media-tools.ts";
 import type { ContentProof } from "#filesystem/content-proof.ts";
 import type { MediaPathMapping } from "#filesystem/media-paths.ts";
-import type { PlexAccess } from "#shared/plex-binding/contract.ts";
+import type { PlexAccess } from "#shared/plex-events/contract.ts";
 import type { LibraryManagementInvocation } from "#infrastructure/acquisition-identity/library-policy.ts";
-import type { MovieManagementInvocation } from "#infrastructure/movie-editions/management/invocation.ts";
-import type { MovieRollbackExecution } from "#shared/movie-editions/rollback/execution.ts";
 import * as filePlan from "#shared/file-plan.ts";
 
 export type Transaction = Prisma.TransactionClient;
 export type FileContext = {
   db: Database;
   libraryManagement?: LibraryManagementInvocation;
-  movieManagement?: MovieManagementInvocation;
-  movieRollbackExecution?: MovieRollbackExecution;
   serverMachineId?: string;
   permittedMovieSection?: () => Promise<string>;
   plexAccess: (sectionType: "movie" | "show") => Promise<PlexAccess>;
@@ -24,10 +20,7 @@ export type FileContext = {
   pathMapping?: MediaPathMapping;
   checkpoint: (phase: string) => Promise<void>;
   publicationExecution?: () => {
-    readonly observed: { readonly wall: number; readonly monotonic: number };
-    readonly expiresAtMs: number;
-    signal: AbortSignal;
-    assertActive: () => void;
+    readonly signal: AbortSignal;
     checkpoint: () => Promise<void>;
   };
   verifyStorageAuthority: (roots: MediaFileRoots) => Promise<void>;

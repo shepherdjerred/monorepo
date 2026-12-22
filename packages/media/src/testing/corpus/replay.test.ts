@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { fileURLToPath } from "node:url";
 import movie from "./seeds/movie.json";
 import profile from "./seeds/profile.json";
-import sourceSnapshot from "#migration/fixtures/resolved-profiles.json";
+import sourceSnapshot from "#automation/resolved-evidence/fixtures/resolved-profiles.json";
 import { SourceInventorySchema } from "#domain/resolved-contract.ts";
 import { CorpusInputSchema, CorpusManifestSchema } from "./contract.ts";
 import manifest from "./seeds/manifest.json";

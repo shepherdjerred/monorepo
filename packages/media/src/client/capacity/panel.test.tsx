@@ -52,16 +52,6 @@ test.each([
     message: "could not be measured",
   },
   { state: "future", reason: "sample_future", message: "Time check required" },
-  {
-    state: "old_epoch",
-    reason: "epoch_changed",
-    message: "current recovery state",
-  },
-  {
-    state: "root_changed",
-    reason: "binding_changed",
-    message: "different storage connection",
-  },
 ])(
   "$state reports its reason without inventing zero capacity",
   ({ state, reason, message }) => {

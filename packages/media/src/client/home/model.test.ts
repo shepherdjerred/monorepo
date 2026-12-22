@@ -10,7 +10,6 @@ import {
   type CalendarEvent,
 } from "#shared/household/calendar.ts";
 import { RequestInterestViewSchema } from "#shared/household/interests.ts";
-import { RecoveryListSchema } from "#shared/recovery.ts";
 import { leavingEntries, runStarted } from "#client/library/keep-run.ts";
 import type { Interest, Request } from "#client/library/mine-model.ts";
 import { leavingTitles } from "#client/library/removals.ts";
@@ -19,7 +18,6 @@ import {
   firstOfWeek,
   interestChecks,
   onTheWay,
-  ownerDecisions,
   playedOf,
   soonestEntries,
   thisWeek,
@@ -191,42 +189,6 @@ test("checks are ordered by how soon they are due, the undated last", () => {
     "Late",
     "Undated",
   ]);
-});
-
-function recovery(states: readonly string[], held: number) {
-  return RecoveryListSchema.parse({
-    authority: null,
-    holds: Array.from({ length: held }, (_, index) => ({
-      mediaId: crypto.randomUUID(),
-      title: `Held ${String(index)}`,
-      reason: "restored_from_backup",
-    })),
-    reviews: states.map((state, index) => ({
-      id: crypto.randomUUID(),
-      state,
-      createdAt: "2026-11-01T00:00:00.000Z",
-      titles: [`Reviewed ${String(index)}`],
-    })),
-  });
-}
-
-test("the owner decides each open review and the titles still held", () => {
-  const list = recovery(["released", "awaiting_responses"], 3);
-  expect(ownerDecisions(list)).toEqual([
-    {
-      kind: "review",
-      reviewId: list.reviews[1]?.id,
-      titles: ["Reviewed 1"],
-    },
-    { kind: "held", count: 3 },
-  ]);
-  expect(ownerDecisions(recovery(["released"], 0))).toEqual([]);
-});
-
-test("a review in a state this client does not know fails instead of being guessed at", () => {
-  expect(() => ownerDecisions(recovery(["under_appeal"], 0))).toThrow(
-    'Unknown recovery review state "under_appeal"',
-  );
 });
 
 test("what is on the way is the reader's own requests that have not arrived", () => {

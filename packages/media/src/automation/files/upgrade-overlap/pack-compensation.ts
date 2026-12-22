@@ -1,5 +1,4 @@
 import type { PublicationContext } from "#automation/publication-proof/invocation.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import { retireCompensatedUpgradeAliases } from "#automation/publication-proof/compensated-alias.ts";
 import { authorizeSeriesPackInverseV1 } from "#automation/files/series-pack/publication/inverse-current.ts";
@@ -12,12 +11,10 @@ export async function retireCompensatedPackUpgrade(
   context: PublicationContext,
   input: Pick<MediaUpgradeAttemptV1, "attemptId" | "operationId">,
   batchIndex: number,
-  budget: PublicationAuthorityReadBudget,
 ): Promise<boolean> {
   const saved = await loadSeriesPackPublicationRecordV1(
     context.db,
     input.attemptId,
-    budget,
   );
   if (saved?.outcome?.kind !== "compensated") return false;
   if (saved.attempt.coordinatorOperationId !== input.operationId)
@@ -30,7 +27,7 @@ export async function retireCompensatedPackUpgrade(
     {
       batchIndex,
       authorize: async (tx, measured) => {
-        const authority = await authorizeSeriesPackInverseV1(
+        const assertActive = await authorizeSeriesPackInverseV1(
           tx,
           measured,
           saved.reference,
@@ -41,7 +38,7 @@ export async function retireCompensatedPackUpgrade(
         });
         if (current.outcomeHash !== expected)
           throw new FileGuardError("publication_compensation_obsolete");
-        return authority.assertActive;
+        return assertActive;
       },
     },
   );

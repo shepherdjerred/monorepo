@@ -1,5 +1,25 @@
 import { z } from "zod";
-import { SubtitleSourceProfileSchema } from "./migration-subtitles.ts";
+
+export const SubtitleSourceProfileSchema = z.strictObject({
+  profileId: z.number().int().positive(),
+  cutoff: z.number().int().nonnegative().nullable(),
+  items: z
+    .array(
+      z.strictObject({
+        id: z.number().int().positive(),
+        language: z.string().regex(/^[a-z]{2,3}$/u),
+        forced: z.enum(["True", "False"]),
+        hi: z.enum(["True", "False", "Excluded"]),
+        audio_exclude: z.enum(["True", "False"]),
+        audio_only_include: z.enum(["True", "False"]).optional(),
+      }),
+    )
+    .max(20),
+  originalFormat: z.union([z.boolean(), z.literal(0), z.literal(1)]),
+  // Hash these source constraints instead of persisting arbitrary user-entered strings.
+  constraintHash: z.string().regex(/^[a-f0-9]{64}$/u),
+  hasConstraints: z.boolean(),
+});
 
 export const SubtitlePolicyTargetSchema = z.strictObject({
   sourceItemId: z.int().positive(),
@@ -27,18 +47,4 @@ export const SubtitlePolicySatisfactionSchema = z.object({
     )
     .default([]),
   protectedReasons: z.array(z.string()),
-});
-export const SubtitlePolicyResolutionSchema = z.strictObject({
-  provenanceKey: z.string().regex(/^[a-f0-9]{64}$/u),
-  expectedPolicyVersion: z.int().min(-1),
-  // An explicit language choice changes the desired policy, never the quality of existing files.
-  chinese: z.enum(["unresolved", "require_simplified"]).default("unresolved"),
-});
-export const HandoffSubtitlePolicySchema = z.strictObject({
-  provenanceKey: z.string().regex(/^[a-f0-9]{64}$/u),
-  mediaIds: z.array(z.uuid()).min(1).max(100),
-  expectedPolicyVersion: z.int().min(-1),
-  source: SubtitleSourceProfileSchema,
-  resolution: z.enum(["unresolved", "require_simplified"]),
-  rules: SubtitlePolicySchema,
 });

@@ -5,17 +5,6 @@ import {
 import type { CapacityActivities } from "@shepherdjerred/media/capacity";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
-const network = proxyActivities<
-  Pick<CapacityActivities, "observeMediaCapacityMounts">
->({
-  taskQueue: TASK_QUEUES.MEDIA_NETWORK,
-  scheduleToStartTimeout: "2 minutes",
-  startToCloseTimeout: "45 seconds",
-  scheduleToCloseTimeout: "3 minutes",
-  heartbeatTimeout: "40 seconds",
-  cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
-  retry: { maximumAttempts: 2, initialInterval: "2 seconds" },
-});
 const files = proxyActivities<Pick<CapacityActivities, "sampleMediaCapacity">>({
   taskQueue: TASK_QUEUES.MEDIA_FILES,
   scheduleToStartTimeout: "30 seconds",
@@ -27,8 +16,5 @@ const files = proxyActivities<Pick<CapacityActivities, "sampleMediaCapacity">>({
 });
 
 export async function observeMediaCapacityWorkflow() {
-  const mounts = await network.observeMediaCapacityMounts();
-  return mounts.status === "observed"
-    ? await files.sampleMediaCapacity(mounts.cycle)
-    : mounts;
+  return await files.sampleMediaCapacity();
 }

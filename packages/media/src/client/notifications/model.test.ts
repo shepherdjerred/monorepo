@@ -4,8 +4,11 @@ import {
   deliveryOutcome,
   DELIVERY_CAP,
   groupNotifications,
+  hasBulkReadableUnread,
   isCutOff,
   needsAttention,
+  notificationBody,
+  notificationHref,
   notificationTitle,
   unreadCount,
   type Delivery,
@@ -272,4 +275,34 @@ test("a kind, channel or state this client does not know fails instead of being 
   expect(() =>
     deliveryOutcome(row(event("e"), "email", { state: "lost" })),
   ).toThrow('Unknown delivery state "lost"');
+});
+
+test("in_app notifications with state=accepted and readAt=null are unread until readAt is set", () => {
+  const ready = event("ready-in-app", { kind: "subtitles_ready" });
+  const unread = row(ready, "in_app", {
+    state: "accepted",
+    providerStatus: null,
+    readAt: null,
+    title: "The Bear Season 1 has requested subtitles ready (8 episodes)",
+    body: "Episodes: E01, E02, E03, E04, E05, E06, E07, E08",
+    href: "/media/series-1",
+  });
+  expect(unreadCount([unread])).toBe(1);
+  expect(hasBulkReadableUnread([unread])).toBe(true);
+  expect(deliveryOutcome(unread)).toBe("unread");
+
+  const [grouped] = groupNotifications([unread]);
+  if (grouped === undefined) throw new Error("Expected grouped notification");
+  expect(notificationTitle(grouped)).toBe(
+    "The Bear Season 1 has requested subtitles ready (8 episodes)",
+  );
+  expect(notificationBody(grouped)).toBe(
+    "Episodes: E01, E02, E03, E04, E05, E06, E07, E08",
+  );
+  expect(notificationHref(grouped)).toBe("/media/series-1");
+
+  const read = { ...unread, readAt: "2026-12-21T12:10:00.000Z" };
+  expect(unreadCount([read])).toBe(0);
+  expect(hasBulkReadableUnread([read])).toBe(false);
+  expect(deliveryOutcome(read)).toBe("read");
 });

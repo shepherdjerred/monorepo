@@ -75,16 +75,16 @@ test.describe("a film the household has", () => {
     await expect(
       main.getByRole("button", { name: /^Stop following/u }),
     ).toHaveCount(0);
-    await expect(
-      main.getByRole("button", { name: /^Request another version/u }),
-    ).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(following).toBeFocused();
     await expect(following).toHaveAttribute("aria-expanded", "false");
+    await expect(
+      main.getByRole("button", { name: "Report an issue" }),
+    ).toBeVisible();
 
     // The household's side of it, in a member's words.
     const household = main
-      .getByRole("heading", { name: "In your household" })
+      .getByRole("heading", { name: "In the library" })
       .locator("..");
     // Who follows it, by name, the reader first and never by their own name.
     await expect(household).toContainText("You and Sam");
@@ -134,7 +134,7 @@ test.describe("a film the household has", () => {
     // How long the library keeps it and the owner's pin are two facts, each
     // under its own name, and one line says how they relate.
     const household = main
-      .getByRole("heading", { name: "In your household" })
+      .getByRole("heading", { name: "In the library" })
       .locator("..");
     await expect(
       household.getByText("For good: it stays even when nobody follows it"),
@@ -161,12 +161,11 @@ test.describe("a film the household has", () => {
     ).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(manageCode).toHaveLength(1);
-    // The owner's panels, one per question.
+    // The owner's panels, one per question (unified for movies and series).
     for (const name of [
       "Where it stands",
       "What is happening now",
       "Change how it is acquired or kept",
-      "Change an edition",
       "What files it has",
     ]) {
       await expect(page.getByRole("heading", { name })).toBeVisible();
@@ -180,7 +179,7 @@ test.describe("a film the household has", () => {
     await views.getByRole("link", { name: "Overview" }).click();
     await expect(page).toHaveURL(new RegExp(`${movie.id}$`, "u"));
     await expect(
-      page.getByRole("heading", { name: "In your household" }),
+      page.getByRole("heading", { name: "In the library" }),
     ).toBeVisible();
   });
 
@@ -189,38 +188,35 @@ test.describe("a film the household has", () => {
   }) => {
     await open(page, "member", `${mediaPath(movie.id)}?view=manage`);
     await expect(
-      page.getByRole("heading", { name: "In your household" }),
+      page.getByRole("heading", { name: "In the library" }),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "What happened before" }),
     ).toHaveCount(0);
   });
 
-  test("a film with several versions lists each with its own standing", async ({
+  test("title controls expose issue reporting, owner upgrade lock, and variant requests", async ({
     page,
   }) => {
-    await open(page, "member", mediaPath(titleNamed("Blade Runner").id));
-    const versions = page
-      .getByRole("heading", { name: "Versions" })
-      .locator("..");
-    await expect(versions.getByRole("listitem")).toHaveCount(2);
-    const standard = versions.getByRole("listitem").filter({
-      has: page.getByRole("heading", { name: "Standard version" }),
-    });
-    await expect(standard).toContainText("Ready to watch");
-    const finalCut = versions.getByRole("listitem").filter({
-      has: page.getByRole("heading", { name: "Final cut" }),
-    });
-    await expect(finalCut).toContainText("Not found yet");
-    await expect(finalCut).toContainText(
-      "You asked for this: looking for this version.",
-    );
-    await finalCut
-      .getByRole("button", { name: "Actions for Final cut" })
-      .click();
+    await open(page, "owner", mediaPath(titleNamed("Blade Runner").id));
+    const main = page.getByRole("main");
     await expect(
-      finalCut.getByRole("button", { name: /^Cancel request/u }),
+      main.getByRole("button", { name: "Report an issue" }),
     ).toBeVisible();
+    await expect(
+      main.getByRole("checkbox", { name: "Upgrade lock" }),
+    ).toBeVisible();
+    expect(await violationDetails(page)).toEqual([]);
+
+    await open(page, "member", CATALOG_MOVIE);
+    await main
+      .locator('button[type="button"]', { hasText: /^Request$/u })
+      .click();
+    const sheet = page.getByRole("dialog", { name: "Request The Dark Knight" });
+    await sheet
+      .getByRole("textbox", { name: "Custom variant (optional)" })
+      .fill("IMAX Enhanced");
+    await expect(sheet.getByText("{edition-IMAX Enhanced}")).toBeVisible();
     expect(await violationDetails(page)).toEqual([]);
   });
 });
@@ -315,7 +311,7 @@ test.describe("a title the household does not have", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
       await expect(main.getByText("Not in the library")).toBeVisible();
       await expect(
-        main.getByText("Nobody in your household has asked for this yet."),
+        main.getByText("No one has asked for this yet."),
       ).toBeVisible();
       await expect(
         main.getByRole("button", { name: "Request", exact: true }),

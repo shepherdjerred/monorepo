@@ -5,7 +5,7 @@ import {
   monthLabel,
   monthOf,
 } from "#client/calendar/dates.ts";
-import { BUSY_DAY } from "#testing/fixture-api/fixtures/calendar.ts";
+import { BUSY_DAY } from "#testing/fixture-api/fixtures/calendar-seeds.ts";
 import {
   address,
   openAs,
@@ -37,7 +37,7 @@ test("the calendar opens as an agenda, and the month grid counts each day's rele
     page
       .locator(`section[aria-labelledby="day-${BUSY}"]`)
       .getByRole("listitem"),
-  ).toHaveCount(5);
+  ).toHaveCount(4);
 
   await page.getByRole("link", { name: "Month", exact: true }).click();
   await expect.poll(() => address(page)).toBe("/calendar?view=month");
@@ -55,9 +55,9 @@ test("the calendar opens as an agenda, and the month grid counts each day's rele
   const busy = grid.locator(`td[data-date="${BUSY}"]`);
   await expect(busy.getByRole("listitem")).toHaveCount(0);
   const tally = busy.getByRole("link", {
-    name: `5 releases on ${dayLabel(BUSY, LOCALE)}`,
+    name: `4 releases on ${dayLabel(BUSY, LOCALE)}`,
   });
-  await expect(tally).toHaveText("5");
+  await expect(tally).toHaveText("4");
   const target = await tally.boundingBox();
   if (target === null) throw new Error("The count has no box");
   expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(24);

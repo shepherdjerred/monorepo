@@ -7,7 +7,10 @@ import {
   shiftMonth,
 } from "#client/calendar/dates.ts";
 import { CalendarPageSchema } from "#shared/household/calendar.ts";
-import { BUSY_DAY } from "#testing/fixture-api/fixtures/calendar.ts";
+import {
+  BINGE_DROP_DAY,
+  BUSY_DAY,
+} from "#testing/fixture-api/fixtures/calendar-seeds.ts";
 import {
   address,
   inScenario,
@@ -31,6 +34,7 @@ const TODAY = localToday();
 const THIS_MONTH = monthOf(TODAY);
 const NEXT_MONTH = shiftMonth(THIS_MONTH, 1);
 const BUSY = `${THIS_MONTH}-${String(BUSY_DAY).padStart(2, "0")}`;
+const BINGE = `${THIS_MONTH}-${String(BINGE_DROP_DAY).padStart(2, "0")}`;
 const CALENDAR_READS = /\/api\/v1\/calendar\?/u;
 
 const monthHeading = (page: Page, month: string) =>
@@ -40,66 +44,65 @@ const agendaDay = (page: Page, date: string) =>
   page.getByRole("region", {
     name: new RegExp(`^${dayLabel(date, LOCALE)}( Today)?$`, "u"),
   });
-const undated = (page: Page) =>
-  page.getByRole("region", { name: "Date not announced" });
 
 for (const persona of ["member", "owner"] as const) {
   test.describe(`as the ${persona}`, () => {
-    test("the agenda lists the month's days, each release with its poster, title page and state", async ({
+    test("the agenda lists the month's days, binge drops, pills, and separates TBA into its tab", async ({
       page,
     }) => {
       await openAs(page, persona, "/calendar?view=agenda");
       await settle(page);
       await expect(monthHeading(page, THIS_MONTH)).toBeVisible();
 
-      // Several releases on one day share that day's group.
+      // Several upcoming non-owned releases on one day share that day's group.
       const busy = agendaDay(page, BUSY);
       const rows = busy.getByRole("listitem");
-      await expect(rows).toHaveCount(5);
+      await expect(rows).toHaveCount(4);
       await expect(rows.getByRole("link")).toHaveText([
-        "Frieren: Beyond Journey's End",
-        "Parasite",
-        "Silo",
-        "Spirited Away",
+        "Anora",
+        "Arrival",
+        "Oppenheimer",
         "The Social Network",
       ]);
       for (const link of await rows.getByRole("link").all()) {
         await expect(link).toHaveAttribute("href", /^\/media\/[\da-f-]+$/u);
       }
-      await expect(rows.nth(0)).toContainText(
-        "Season 2, episode 7: The Hero's Party",
-      );
-      await expect(rows.nth(1)).toContainText("Disc release");
-      await expect(rows.nth(3)).toContainText("Digital release");
-      await expect(rows.nth(4)).toContainText("In cinemas");
-      await expect(rows.nth(4)).toContainText("Not found yet");
-      const poster = rows.nth(1).locator("img");
+      await expect(rows.nth(0)).toContainText("Theatrical");
+      await expect(rows.nth(0)).toContainText("Requested");
+      await expect(rows.nth(1)).toContainText("Disc");
+      await expect(rows.nth(1)).toContainText("Downloading");
+      await expect(rows.nth(2)).toContainText("Digital");
+      await expect(rows.nth(3)).toContainText("Monitoring");
+      const poster = rows.nth(0).locator("img");
       await expect(poster).toHaveAttribute("loading", "lazy");
       await expect(poster).toHaveAttribute(
         "srcset",
         /\/api\/v1\/artwork\/w185\//u,
       );
 
-      // Today is in the list whether or not anything is out.
+      const binge = agendaDay(page, BINGE);
+      await expect(binge).toContainText("The Bear");
+      await expect(binge).toContainText("Season 5 (Episodes 1–8)");
+      await expect(binge).toContainText("Season Drop");
+      await binge.getByText("Show 8 episodes").click();
+      await expect(binge).toContainText("Opening Night");
+      await expect(binge).toContainText("Morning Shift");
       await expect(agendaDay(page, TODAY)).toContainText("Today");
-
-      // No date is not a date: those releases are in no day's group.
-      await expect(undated(page).getByRole("listitem")).toHaveCount(2);
-      await expect(undated(page).getByRole("link")).toHaveText([
-        "Anatomy of a Fall",
-        "The Holdovers",
-      ]);
+      await expect(page.locator("#main")).not.toContainText("The Holdovers");
+      await page
+        .getByRole("link", { name: /^TBA, 2 unannounced releases$/u })
+        .click();
       await expect(
-        page.locator("section[aria-labelledby^='day-']").filter({
-          hasText: /Anatomy of a Fall|The Holdovers/u,
-        }),
-      ).toHaveCount(0);
-
-      // No member sees a contract value, and nothing asks to load more.
+        page.getByRole("heading", { level: 2, name: "To be announced" }),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByRole("list", { name: "Releases with no date yet" })
+          .getByRole("link"),
+      ).toHaveText(["Anatomy of a Fall", "The Holdovers"]);
       await expect(page.locator("#main")).not.toContainText(
-        /theatrical|physical|wanted|quarantined|importing|unknown/iu,
+        /wanted|quarantined|importing|unknown/iu,
       );
-      await expect(page.getByRole("button", { name: /more/iu })).toHaveCount(0);
       expect(await horizontalOverflow(page)).toBe(0);
       expect(await violationDetails(page)).toEqual([]);
     });
@@ -116,54 +119,49 @@ for (const persona of ["member", "owner"] as const) {
       expect((await grid.getByRole("gridcell").count()) % 7).toBe(0);
       await expect(
         grid.getByRole("gridcell", {
-          name: `${dayLabel(BUSY, LOCALE)}${BUSY === TODAY ? ", today" : ""}, 5 releases`,
+          name: `${dayLabel(BUSY, LOCALE)}${BUSY === TODAY ? ", today" : ""}, 4 releases`,
         }),
       ).toHaveAttribute("data-date", BUSY);
       const today = grid.locator('[aria-current="date"]');
       await expect(today).toHaveCount(1);
       await expect(today).toHaveAttribute("data-date", TODAY);
-      await expect(undated(page).getByRole("listitem")).toHaveCount(2);
       expect(await horizontalOverflow(page)).toBe(0);
       expect(await violationDetails(page)).toEqual([]);
     });
   });
 }
 
-test("the filters live in the address and survive a reload", async ({
+test("the filters and owned toggle live in the address and survive a reload", async ({
   page,
 }) => {
   await openAs(page, "member", "/calendar?view=agenda");
   await settle(page);
-  await page.getByLabel("Kind of release").selectOption("Disc releases");
+  await page.getByRole("link", { name: "Movies", exact: true }).click();
   await expect
     .poll(() => address(page))
-    .toBe("/calendar?kind=physical&view=agenda");
+    .toBe("/calendar?kind=movie&view=agenda");
   await expect(agendaDay(page, BUSY).getByRole("link")).toHaveText([
-    "Parasite",
-  ]);
-  await expect(undated(page).getByRole("link")).toHaveText([
-    "Anatomy of a Fall",
+    "Anora",
+    "Arrival",
+    "Oppenheimer",
+    "The Social Network",
   ]);
 
-  await page.getByLabel("Ready to watch or not").selectOption("Ready to watch");
+  await page.getByRole("switch", { name: "Show already in library" }).click();
   await expect
     .poll(() => address(page))
-    .toBe("/calendar?kind=physical&status=available&view=agenda");
+    .toBe("/calendar?kind=movie&owned=1&view=agenda");
   await page.reload();
   await settle(page);
-  await expect(page.getByLabel("Kind of release")).toHaveValue("physical");
-  await expect(page.getByLabel("Ready to watch or not")).toHaveValue(
-    "available",
-  );
-  // The two discs that can be watched, and no undated release among them.
   await expect(
-    page.getByRole("list", { name: /^Releases / }).getByRole("link"),
-  ).toHaveText(["Dune: Part Two", "Parasite"]);
-  await expect(undated(page)).toHaveCount(0);
+    page.getByRole("switch", { name: "Show already in library" }),
+  ).toBeChecked();
+  await expect(page.locator("#main")).toContainText("Dune: Part Two");
+  await expect(page.locator("#main")).toContainText("In library");
 
   // A month in which nothing fits says so, and offers the way out.
   const later = shiftMonth(THIS_MONTH, 6);
-  await page.goto(`/calendar?month=${later}&kind=digital&status=available`);
+  await page.goto(`/calendar?month=${later}&kind=movie&owned=1`);
   await expect(
     page.getByRole("heading", { name: "No releases match" }),
   ).toBeVisible();
@@ -173,7 +171,6 @@ test("the filters live in the address and survive a reload", async ({
   expect(await violationDetails(page)).toEqual([]);
   await page.getByRole("link", { name: "Clear filters" }).click();
   await expect.poll(() => address(page)).toBe(`/calendar?month=${later}`);
-  await expect(undated(page).getByRole("listitem")).toHaveCount(2);
 });
 
 test("previous, next and today move a month at a time, with the month in the address", async ({
@@ -201,7 +198,7 @@ test("previous, next and today move a month at a time, with the month in the add
   await expect
     .poll(() => address(page))
     .toBe(`/calendar?month=${previous}&view=agenda`);
-  await expect(agendaDay(page, `${previous}-22`)).toContainText("Poor Things");
+  await expect(agendaDay(page, `${previous}-22`)).toContainText("Arrival");
 
   // Back undoes a step; Today returns to the month the viewer is in.
   await page.goBack();
@@ -257,14 +254,13 @@ test("the whole range is read by following the cursor, with nothing to press", a
   });
   await openAs(page, "member", "/calendar?view=agenda");
   await settle(page);
-  expect(cursors.length).toBeGreaterThan(3);
+  expect(cursors.length).toBeGreaterThanOrEqual(3);
   expect(cursors[0]).toBeNull();
   expect(cursors.slice(1).every((cursor) => cursor !== null)).toBe(true);
   expect(new Set(cursors).size).toBe(cursors.length);
   // The last day with releases, and the undated ones that sort after it.
   await expect(agendaDay(page, `${THIS_MONTH}-27`)).toContainText("Silo");
-  await expect(agendaDay(page, BUSY).getByRole("listitem")).toHaveCount(5);
-  await expect(undated(page).getByRole("listitem")).toHaveCount(2);
+  await expect(agendaDay(page, BUSY).getByRole("listitem")).toHaveCount(4);
   await expect(page.getByRole("button", { name: /more/iu })).toHaveCount(0);
 });
 
@@ -297,8 +293,7 @@ test("a failed later page never publishes a partial range", async ({
 
   await page.unroute(CALENDAR_READS);
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(agendaDay(page, BUSY).getByRole("listitem")).toHaveCount(5);
-  await expect(undated(page).getByRole("listitem")).toHaveCount(2);
+  await expect(agendaDay(page, BUSY).getByRole("listitem")).toHaveCount(4);
 });
 
 test("a failed refresh keeps releases until the server denies access", async ({
@@ -307,7 +302,7 @@ test("a failed refresh keeps releases until the server denies access", async ({
   await page.clock.install();
   await openAs(page, "member", "/calendar?view=agenda");
   const releases = agendaDay(page, BUSY).getByRole("listitem");
-  await expect(releases).toHaveCount(5);
+  await expect(releases).toHaveCount(4);
 
   let deny = false;
   await page.route(CALENDAR_READS, (route) =>
@@ -328,7 +323,7 @@ test("a failed refresh keeps releases until the server denies access", async ({
     hasText: "The last refresh failed",
   });
   await expect(staleNotice).toBeVisible();
-  await expect(releases).toHaveCount(5);
+  await expect(releases).toHaveCount(4);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   deny = true;
@@ -358,7 +353,7 @@ test("a failed refresh keeps releases until the server denies access", async ({
 
   await page.unroute(CALENDAR_READS);
   await retry.click();
-  await expect(releases).toHaveCount(5);
+  await expect(releases).toHaveCount(4);
   await expect(accessError).toHaveCount(0);
 });
 

@@ -14,7 +14,6 @@ import type { MediaActor } from "#application/auth.ts";
 import { MediaError, requireOwner } from "#application/errors.ts";
 import type { PlaybackHistoryApplication } from "#application/playback-ports.ts";
 import {
-  PlaybackSessionViewSchema,
   PlaybackTimelineSchema,
   type ImportPlaybackHistory,
   type PlaybackQuery,
@@ -22,21 +21,18 @@ import {
   type SealPlaybackHandoff,
   type PlaybackHandoffEvidence,
 } from "#shared/household/playback.ts";
-import { readPlaybackLegacyWriterObservation } from "./handoff-status.ts";
 import {
   playbackSessionView,
   readPlaybackMedia,
   type PlaybackServer,
 } from "./session-view.ts";
 import { readPlaybackTimeline } from "./timeline.ts";
+import {
+  enrichSessionViews,
+  enrichTimelineEntries,
+} from "#infrastructure/watch-history/history-enrichment.ts";
+import { readPlaybackStatistics } from "#infrastructure/watch-history/history-stats.ts";
 import { playbackScope } from "./scope.ts";
-
-function rank(
-  label: string,
-  row: { _count: number; _sum: { watchedMs: number | null } },
-) {
-  return { label, plays: row._count, watchedMs: row._sum.watchedMs ?? 0 };
-}
 
 export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
   private readonly serverMachineId: string;
@@ -126,15 +122,16 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
         : { cursor: { id: query.cursor }, skip: 1 }),
     });
     const page = rows.slice(0, query.limit);
-    const names = await this.names(page);
-    const media = await readPlaybackMedia(
+    const [names, media] = await Promise.all([
+      this.names(page),
+      readPlaybackMedia(this.database, actor, this.server, page),
+    ]);
+    const items = await enrichSessionViews(
       this.database,
-      actor,
-      this.server,
-      page,
+      page.map((row) => playbackSessionView(row, names, media)),
     );
     return {
-      items: page.map((row) => playbackSessionView(row, names, media)),
+      items,
       nextCursor:
         rows.length > query.limit
           ? (rows.at(query.limit - 1)?.id ?? null)
@@ -162,17 +159,16 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
       this.names(sessions),
       readPlaybackMedia(this.database, reader, this.server, sessions),
     ]);
-    return PlaybackTimelineSchema.parse({
-      items: page.map((row) =>
-        row.kind === "session"
-          ? {
-              kind: row.kind,
-              session: playbackSessionView(row.value, names, media),
-            }
-          : row,
-      ),
-      nextCursor,
-    });
+    const raw = page.map((row) =>
+      row.kind === "session"
+        ? {
+            kind: row.kind,
+            session: playbackSessionView(row.value, names, media),
+          }
+        : row,
+    );
+    const items = await enrichTimelineEntries(this.database, raw);
+    return PlaybackTimelineSchema.parse({ items, nextCursor });
   }
 
   async nowPlaying(actor: MediaActor) {
@@ -213,72 +209,12 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
 
   async statistics(actor: MediaActor, query: PlaybackQuery) {
     actor = await this.currentActor(actor);
-    const where = {
+    return readPlaybackStatistics(this.database, {
+      actor,
       serverMachineId: this.serverMachineId,
-      ...playbackScope(actor, query),
-    };
-    const [total, titles, users, platforms, decisions, completed] =
-      await Promise.all([
-        this.database.playbackSession.aggregate({
-          where,
-          _count: true,
-          _sum: { watchedMs: true },
-        }),
-        this.database.playbackSession.groupBy({
-          by: ["title"],
-          where,
-          _count: true,
-          _sum: { watchedMs: true },
-          orderBy: { _count: { id: "desc" } },
-          take: 10,
-        }),
-        this.database.playbackSession.groupBy({
-          by: ["userId"],
-          where,
-          _count: true,
-          _sum: { watchedMs: true },
-          orderBy: { _count: { id: "desc" } },
-          take: 10,
-        }),
-        this.database.playbackSession.groupBy({
-          by: ["platform"],
-          where,
-          _count: true,
-          _sum: { watchedMs: true },
-          orderBy: { _count: { id: "desc" } },
-          take: 10,
-        }),
-        this.database.playbackSession.groupBy({
-          by: ["decision"],
-          where,
-          _count: true,
-        }),
-        this.database.playbackSession.count({
-          where: { ...where, reportingCompleted: true },
-        }),
-      ]);
-    const names = await this.names(users);
-    return {
-      plays: total._count,
-      watchedMs: total._sum.watchedMs ?? 0,
-      completedPlays: completed,
-      topTitles: titles.map((row) => rank(row.title, row)),
-      topUsers: users.map((row) =>
-        rank(
-          row.userId === null
-            ? "Unmapped account"
-            : (names.get(row.userId) ?? "Former account"),
-          row,
-        ),
-      ),
-      topPlatforms: platforms.map((row) => rank(row.platform, row)),
-      decisions: decisions.map((row) => ({
-        decision: PlaybackSessionViewSchema.shape.decision.parse(row.decision),
-        plays: row._count,
-      })),
-      minimumPlayMs: 120_000 as const,
-      completionPercent: 85 as const,
-    };
+      query,
+      readNames: (rows) => this.names(rows),
+    });
   }
 
   async importHistory(actor: MediaActor, input: ImportPlaybackHistory) {
@@ -473,9 +409,7 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
       collectionStartedAt:
         checkpoint?.collectionStartedAt?.toISOString() ?? null,
       ...manifest,
-      legacyWriterObservation: await readPlaybackLegacyWriterObservation(
-        this.database,
-      ),
+      legacyWriterObservation: null,
     };
   }
 }

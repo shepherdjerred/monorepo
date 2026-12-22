@@ -7,12 +7,8 @@ import {
   request,
   type FetchTransport,
 } from "./http.ts";
-import {
-  boundedBytes,
-  magnetFor,
-  sameOriginUrl,
-  type ProviderCandidate,
-} from "./providers.ts";
+import { boundedBytes, type ProviderCandidate } from "./providers.ts";
+import { magnetFor, sameOriginUrl } from "./provider-urls.ts";
 import { releaseTitleEvidence } from "./provider-title-evidence.ts";
 
 export const MagnetDownloadResultSchema = z.object({

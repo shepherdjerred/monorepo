@@ -13,7 +13,6 @@ import {
   numberingOf,
 } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { canonicalReferences } from "#infrastructure/acquisition-identity/references.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 export async function cutCanonical(
   tx: Prisma.TransactionClient,
@@ -110,10 +109,8 @@ export async function currentCuts(
   input: {
     mediaIds: readonly string[];
     predecessorAssetIds?: readonly string[];
-    budget?: PublicationAuthorityReadBudget;
   },
 ): Promise<CutEvidence[]> {
-  input.budget?.consume(0);
   const assets = await tx.libraryAsset.findMany({
     where: {
       OR: [
@@ -130,9 +127,7 @@ export async function currentCuts(
       ],
     },
     orderBy: { id: "asc" },
-    ...(input.budget === undefined ? {} : { take: input.budget.take }),
   });
-  input.budget?.consume(assets.length);
   const result: CutEvidence[] = [];
   assertPredecessorPresence(assets, input.predecessorAssetIds);
   for (const asset of assets) {
@@ -180,7 +175,6 @@ export async function currentCuts(
       const release = await tx.releaseCandidate.findUniqueOrThrow({
         where: { id: properties.releaseId },
       });
-      input.budget?.consume(1);
       result.push(releaseCut(release, canonical));
     }
     if (

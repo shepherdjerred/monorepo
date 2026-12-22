@@ -18,7 +18,7 @@ export function playName(play: Play): string {
 export function PlayPoster({ play, sizes }: { play: Play; sizes: string }) {
   return (
     <Poster
-      path={play.media?.artwork.posterPath ?? null}
+      path={play.media?.artwork.posterPath ?? play.posterPath ?? null}
       title={playName(play)}
       sizes={sizes}
     />
@@ -26,21 +26,21 @@ export function PlayPoster({ play, sizes }: { play: Play; sizes: string }) {
 }
 
 /**
- * What was played: the title, as a link to its page when the household
- * holds it, and for an episode its own name beneath. A play that matches no
- * title Media has today is named and links nowhere.
+ * What was played: the title, as a link to its library or catalog page when
+ * resolved, and for an episode its own name beneath.
  */
 export function PlayTitle({ play }: { play: Play }) {
   const name = playName(play);
+  const href =
+    play.media === null
+      ? (play.href ?? null)
+      : `/media/${encodeURIComponent(play.media.rootMediaId)}`;
   return (
     <>
-      {play.media === null ? (
+      {href === null ? (
         <span className={cx("playName")}>{name}</span>
       ) : (
-        <Link
-          className={cx("playName")}
-          to={`/media/${encodeURIComponent(play.media.rootMediaId)}`}
-        >
+        <Link className={cx("playName")} to={href}>
           {name}
         </Link>
       )}

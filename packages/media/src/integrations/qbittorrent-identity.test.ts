@@ -66,30 +66,27 @@ test("reads ETA with an active download and omits it from other persisted observ
 });
 
 test.each(["magnet", "torrent"])(
-  "%s refuses an expired guard after observe without wrapping it as an uncertain add",
+  "%s refuses an aborted signal after observe without wrapping it as an uncertain add",
   async (kind) => {
     const identity = fixture.uploads[0];
     if (identity === undefined)
       throw new Error("Actual torrent fixture missing");
     let observed = false;
     let adds = 0;
+    const controller = new AbortController();
+    const refused = new Error("Aborted during observation");
     const client = new QbittorrentClient(config, async (url, init) => {
       if (url.pathname.endsWith("/login")) return login();
       expect(init.signal).toBeDefined();
       if (url.pathname.endsWith("/info")) {
         observed = true;
+        controller.abort(refused);
         return Response.json([]);
       }
       adds++;
       throw new Error("Unexpected add POST");
     });
     await client.login();
-    const refused = new Error("Trusted authority expired during observation");
-    const beforeMutation = () => {
-      expect(observed).toBe(true);
-      throw refused;
-    };
-    const signal = new AbortController().signal;
     const common = {
       operationId,
       attemptId,
@@ -103,15 +100,14 @@ test.each(["magnet", "torrent"])(
               ...common,
               magnet: `magnet:?xt=urn:btih:${identity.infohash_v1}`,
             },
-            signal,
-            beforeMutation,
+            controller.signal,
           )
         : client.submitTorrent(
             { ...common, bytes: Buffer.from(identity.torrentBase64, "base64") },
-            signal,
-            beforeMutation,
+            controller.signal,
           );
     await expect(result).rejects.toBe(refused);
+    expect(observed).toBe(true);
     expect(adds).toBe(0);
   },
 );

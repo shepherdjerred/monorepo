@@ -133,7 +133,7 @@ test("watch cohort excludes cancelled roots and exclusions, includes direct+effe
     await f.publish(h.context());
     await f.db.mediaRuntimeState.update({
       where: { id: "singleton" },
-      data: { mode: "active", ownershipConfirmed: true },
+      data: { mode: "active" },
     });
     const root = await f.cover(f.member);
     // Retain the existing TV claim while selecting its inherited source only.

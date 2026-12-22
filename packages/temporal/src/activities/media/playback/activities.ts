@@ -1,3 +1,4 @@
+import { CancelledFailure } from "@temporalio/common";
 import type { PlaybackActivities } from "@shepherdjerred/media/playback";
 import {
   watchCall,
@@ -22,20 +23,20 @@ export function createPlaybackWorkerActivities(
       watchCall(async () => {
         const execution = watchExecution();
         const runtime = await load();
-        execution.assertActive();
         await execution.checkpoint();
         const result = await runtime.playback.reconcile(execution.signal);
-        execution.assertActive();
+        if (execution.signal.aborted)
+          throw new CancelledFailure("Watch observation cancelled");
         return result;
       }),
     reconcileMediaRequestInterests: () =>
       watchCall(async () => {
         const execution = watchExecution();
         const runtime = await load();
-        execution.assertActive();
         await execution.checkpoint();
         const result = await runtime.requestInterests.reconcile();
-        execution.assertActive();
+        if (execution.signal.aborted)
+          throw new CancelledFailure("Watch observation cancelled");
         return result;
       }),
   };

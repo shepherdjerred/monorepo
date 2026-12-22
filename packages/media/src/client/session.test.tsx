@@ -14,12 +14,11 @@ import {
   loadOwner,
   member,
   owner,
-  ownerReview,
+  ownerNotifications,
   privateTitle,
-  recoveryKey,
-  recoveryQuery,
+  privateKey,
+  privateQuery,
   renderSession,
-  reviewId,
   sessionFixture,
   sessionQuery,
 } from "./session.test-support.tsx";
@@ -45,18 +44,15 @@ test("owner expiry retires private cache before Login and before a member's deni
   f.routes.set("/api/v1/me", () => denied(401));
   await queryClient.query(sessionQuery);
   expect(renderSession()).toContain("Sign in with Plex");
-  expect(queryClient.getQueryData(recoveryKey)).toBeUndefined();
+  expect(queryClient.getQueryData(privateKey)).toBeUndefined();
   await pollPlexLogin("synthetic");
   expect(sessionBoundary.getSnapshot().generation).toBeGreaterThan(previous);
   expect(renderSession()).toContain("Synthetic Member");
   expect(renderSession()).not.toContain(privateTitle);
   const deniedResponse = Promise.withResolvers<Response>();
-  f.routes.set(
-    `/api/v1/recovery/reviews/${reviewId}`,
-    () => deniedResponse.promise,
-  );
+  f.routes.set("/api/v1/notifications", () => deniedResponse.promise);
   const observer = new QueryObserver(queryClient, {
-    ...recoveryQuery,
+    ...privateQuery,
     enabled: false,
   });
   const unsubscribe = observer.subscribe(vi.fn());
@@ -67,7 +63,7 @@ test("owner expiry retires private cache before Login and before a member's deni
     deniedResponse.resolve(denied());
     await pending;
     expect(observer.getCurrentResult().error).toMatchObject({ status: 403 });
-    expect(queryClient.getQueryState(recoveryKey)).toMatchObject({
+    expect(queryClient.getQueryState(privateKey)).toMatchObject({
       status: "error",
       data: undefined,
     });
@@ -99,9 +95,9 @@ test.each([
     try {
       await observer.refetch();
       expect(sessionBoundary.getSnapshot().generation).toBe(generation + 1);
-      expect(queryClient.getQueryData(recoveryKey)).toBeUndefined();
+      expect(queryClient.getQueryData(privateKey)).toBeUndefined();
       expect(renderSession()).not.toContain(privateTitle);
-      expect(renderSession()).toContain("Review protected titles");
+      expect(renderSession()).toContain("Notifications");
     } finally {
       unsubscribe();
       observer.destroy();
@@ -123,14 +119,14 @@ test("private cache removal precedes publication of the next principal", async (
   await loadOwner();
   const duringRemoval: (string | undefined)[] = [];
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-    if (event.type === "removed" && event.query.queryKey[0] === "recovery")
+    if (event.type === "removed" && event.query.queryKey[0] === "notifications")
       duringRemoval.push(sessionBoundary.getSnapshot().user?.id);
   });
   try {
     await pollPlexLogin("synthetic");
     expect(duringRemoval).toEqual([owner.id]);
     expect(sessionBoundary.getSnapshot().user?.id).toBe(member.id);
-    expect(queryClient.getQueryData(recoveryKey)).toBeUndefined();
+    expect(queryClient.getQueryData(privateKey)).toBeUndefined();
   } finally {
     unsubscribe();
   }
@@ -140,14 +136,14 @@ test("a cancelled old read cannot overwrite a new account's result even if trans
   const f = sessionFixture();
   await loadOwner();
   const response = Promise.withResolvers<Response>();
-  f.routes.set(`/api/v1/recovery/reviews/${reviewId}`, () => response.promise);
+  f.routes.set("/api/v1/notifications", () => response.promise);
   const settled = Promise.withResolvers<undefined>();
   const pending = captureFailure(
     queryClient.query({
-      ...recoveryQuery,
+      ...privateQuery,
       queryFn: async () => {
         try {
-          return await recoveryQuery.queryFn();
+          return await privateQuery.queryFn();
         } finally {
           settled.resolve(undefined);
         }
@@ -155,18 +151,15 @@ test("a cancelled old read cannot overwrite a new account's result even if trans
     }),
   );
   await pollPlexLogin("synthetic");
-  const currentReview = {
-    ...ownerReview,
-    scope: { ...ownerReview.scope, media: [] },
-  };
-  f.routes.set(`/api/v1/recovery/reviews/${reviewId}`, () =>
-    Response.json(currentReview),
+  const currentNotifications: typeof ownerNotifications = [];
+  f.routes.set("/api/v1/notifications", () =>
+    Response.json(currentNotifications),
   );
-  await queryClient.query(recoveryQuery);
-  response.resolve(Response.json(ownerReview));
+  await queryClient.query(privateQuery);
+  response.resolve(Response.json(ownerNotifications));
   await pending;
   await settled.promise;
-  expect(queryClient.getQueryData(recoveryKey)).toEqual(currentReview);
+  expect(queryClient.getQueryData(privateKey)).toEqual(currentNotifications);
   expect(renderSession()).not.toContain(privateTitle);
   expect(f.calls.some(({ input }) => input?.signal?.aborted === true)).toBe(
     true,
@@ -218,7 +211,7 @@ test("fresh member and successful logout do not inherit an owner's private cache
   await loadOwner();
   await logout();
   expect(renderSession()).toContain("Sign in with Plex");
-  expect(queryClient.getQueryData(recoveryKey)).toBeUndefined();
+  expect(queryClient.getQueryData(privateKey)).toBeUndefined();
   await pollPlexLogin("synthetic");
   expect(renderSession()).toContain("Synthetic Member");
   expect(renderSession()).not.toContain(privateTitle);

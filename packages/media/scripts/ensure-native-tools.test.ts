@@ -22,7 +22,7 @@ const evidencePaths = [
   "packages/media/scripts/regex-oracle/RegexOracle.csproj",
   "packages/media/scripts/regex-oracle/Program.cs",
   "packages/media/scripts/regex-oracle/ProtocolValidator.cs",
-  "packages/media/src/migration/regex-protocol.schema.json",
+  "packages/media/src/automation/resolved-evidence/regex-protocol.schema.json",
   "packages/media/scripts/subtitle-build-requirements.txt",
   "packages/media/scripts/subtitle-requirements.txt",
 ];

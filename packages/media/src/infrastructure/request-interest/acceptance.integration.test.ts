@@ -87,7 +87,6 @@ test.each([
   ["wrong requester", { userId: "00000000-0000-4000-8000-000000000001" }],
   ["wrong request", { requestId: "00000000-0000-4000-8000-000000000002" }],
   ["wrong media", { mediaId: "00000000-0000-4000-8000-000000000003" }],
-  ["wrong edition", { edition: "directors_cut" }],
   ["wrong revision", { interestRevision: 2 }],
 ] as const)(
   "%s notice cannot start expiry even with a delivered receipt",
@@ -97,6 +96,12 @@ test.each([
     expect(await f.read()).toBeNull();
   },
 );
+
+test("non-default edition notice payload fails schema validation loudly", async () => {
+  const f = await fixture({ edition: "directors_cut" });
+  await f.receipt();
+  await expect(f.read()).rejects.toThrow(/invalid_value/u);
+});
 
 test.each([
   "missing",

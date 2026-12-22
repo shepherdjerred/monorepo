@@ -5,12 +5,6 @@ import { tokenHash } from "#application/security.ts";
 import type { Database } from "./database.ts";
 import { CommandResultSchema } from "#shared/api.ts";
 import { isRetryableTransaction } from "./locks.ts";
-import { routeNativeQuarantineOperation } from "./native-quarantine/continuation.ts";
-import { routeCompensationDemand } from "./native-compensation/routing.ts";
-import {
-  requireMovieChoiceAccess,
-  type MovieChoiceAccess,
-} from "./movie-editions/access.ts";
 type Transaction = Prisma.TransactionClient;
 type JsonResult = Prisma.InputJsonObject;
 function canonical(value: unknown): string {
@@ -27,7 +21,6 @@ export type MediaCommandSettings = {
   keepDays: number;
   serverMachineId?: string;
   movieSectionId?: string | undefined;
-  movieAccess?: (() => Promise<MovieChoiceAccess>) | undefined;
   sections?: { movie: string; series: string } | undefined;
 };
 
@@ -36,24 +29,6 @@ export class MediaCommandBase {
     private readonly database: Database,
     protected readonly settings: MediaCommandSettings,
   ) {}
-
-  protected async configuredMovieChoiceAccess(): Promise<MovieChoiceAccess> {
-    const configured =
-      this.settings.movieAccess === undefined
-        ? this.settings
-        : await this.settings.movieAccess();
-    return requireMovieChoiceAccess(configured);
-  }
-
-  protected async movieChoiceAccessForMedia(mediaId: string) {
-    const media = await this.database.mediaItem.findUnique({
-      where: { id: mediaId },
-      select: { kind: true },
-    });
-    return media?.kind === "movie"
-      ? this.configuredMovieChoiceAccess()
-      : undefined;
-  }
 
   protected async command(
     actor: MediaActor,
@@ -79,7 +54,6 @@ export class MediaCommandBase {
       command: unknown;
       decode: (value: unknown) => T;
       beforeNewCommand?: (() => Promise<void>) | undefined;
-      assertCommit?: (() => void) | undefined;
     },
     work: (db: Transaction) => Promise<JsonResult>,
   ): Promise<T> {
@@ -103,7 +77,6 @@ export class MediaCommandBase {
               data: { userId: actor.id, key, requestHash, response: result },
             });
             const decoded = decode(result);
-            protocol.assertCommit?.();
             return decoded;
           },
           { isolationLevel: "Serializable", timeout: 15_000 },
@@ -155,7 +128,7 @@ export class MediaCommandBase {
     const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
       where: { id: "singleton" },
     });
-    const initialPayload = {
+    const payload = {
       operationId,
       kind,
       mediaId,
@@ -163,29 +136,11 @@ export class MediaCommandBase {
       recoveryEpoch: runtime.recoveryEpoch,
       ...details,
     };
-    const compensation = await routeCompensationDemand(db, {
-      kind,
-      targetId: mediaId,
-      payload: initialPayload,
-      key: `compensation-demand:${operationId}`,
-      userId: actor.id,
-    });
-    if (compensation !== null) return compensation;
-    const route = await routeNativeQuarantineOperation(db, {
-      kind,
-      targetId: mediaId,
-      payload: initialPayload,
-    });
-    const selectedKind = route?.kind ?? kind;
-    const payload = {
-      ...(route?.payload ?? initialPayload),
-      kind: selectedKind,
-    };
     await db.operation.create({
       data: {
         id: operationId,
         userId: actor.id,
-        kind: selectedKind,
+        kind,
         targetId: mediaId,
         payload,
         ...(command.createdAt === undefined
@@ -193,7 +148,7 @@ export class MediaCommandBase {
           : { createdAt: command.createdAt }),
         outbox: {
           create: {
-            kind: selectedKind,
+            kind,
             payload,
             ...(command.createdAt === undefined
               ? {}
@@ -205,15 +160,6 @@ export class MediaCommandBase {
         },
       },
     });
-    if (route !== null)
-      await db.nativeQuarantineContinuation.update({
-        where: { id: route.continuationId },
-        data: {
-          coordinatorOperationId: operationId,
-          state: route.state,
-          version: { increment: 1 },
-        },
-      });
     return operationId;
   }
 }

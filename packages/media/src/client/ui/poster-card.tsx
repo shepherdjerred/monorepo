@@ -3,6 +3,7 @@ import { Link, type To } from "react-router";
 import type { Copy } from "#client/presentation/copy.ts";
 import { classNames } from "./class-names.ts";
 import { Poster } from "./poster.tsx";
+import { WatchedCardBadge } from "#client/watched/badge.tsx";
 import { PosterPlace, useOpensTitle } from "./motion/title-transition.ts";
 import styles from "./poster-card.module.css";
 
@@ -47,13 +48,60 @@ export function StatePill({
   );
 }
 
+function posterCardLabelIds(
+  id: string,
+  parts: { hasState: boolean; watched: boolean; hasNote: boolean },
+): string {
+  const named = [`${id}-title`, `${id}-detail`];
+  if (parts.watched) named.unshift(`${id}-watched`);
+  if (parts.hasState) named.unshift(`${id}-state`);
+  if (parts.hasNote) named.push(`${id}-note`);
+  return named.join(" ");
+}
+
+function PosterCardArt({
+  id,
+  posterPath,
+  title,
+  inRail,
+  carries,
+  state,
+  invites,
+  watched,
+}: {
+  id: string;
+  posterPath: string | null;
+  title: string;
+  inRail: boolean;
+  carries: boolean;
+  state: Copy | null;
+  invites: boolean;
+  watched: boolean;
+}) {
+  return (
+    <div className={cx("art")}>
+      <Poster
+        path={posterPath}
+        title={title}
+        sizes={inRail ? RAIL_SIZES : GRID_SIZES}
+        carries={carries}
+      />
+      {state !== null && (
+        <StatePill state={state} invites={invites} onArt id={`${id}-state`} />
+      )}
+      {state !== null && watched && " "}
+      {watched && <WatchedCardBadge id={`${id}-watched`} />}
+    </div>
+  );
+}
+
 /**
  * A title as its poster: the art, one phrase saying where the title stands,
  * its name, and a line of detail. The whole card is one link, so it holds no
  * other control. The link is named in the order its words are drawn, state,
- * title, detail and note, so its spoken name starts with the words in sight
- * (WCAG 2.5.3, Label in Name). The spaces between the blocks render nothing;
- * they keep the words apart when the text is read as one string.
+ * watched, title, detail and note, so its spoken name starts with the words in
+ * sight (WCAG 2.5.3, Label in Name). The spaces between the blocks render
+ * nothing; they keep the words apart when the text is read as one string.
  *
  * `state` is null when nothing is known about the title, which is not the
  * same as any state. `note` is a second line of detail for the cards that
@@ -68,6 +116,7 @@ export function PosterCard({
   posterPath,
   state,
   invites = false,
+  watched = false,
   headingLevel = 2,
   layout = "grid",
 }: {
@@ -79,6 +128,8 @@ export function PosterCard({
   state: Copy | null;
   /** See `StatePill`. */
   invites?: boolean;
+  /** Marks titles the signed-in viewer has watched previously. */
+  watched?: boolean;
   /** One below the heading of the list the card is in. */
   headingLevel?: 2 | 3;
   layout?: "grid" | "rail";
@@ -87,36 +138,29 @@ export function PosterCard({
   const opens = useOpensTitle(to, { path: posterPath, title });
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const inRail = layout === "rail";
-  const named = [
-    ...(state === null ? [] : [`${id}-state`]),
-    `${id}-title`,
-    `${id}-detail`,
-    ...(note === null ? [] : [`${id}-note`]),
-  ];
+  const labelledBy = posterCardLabelIds(id, {
+    hasState: state !== null,
+    watched,
+    hasNote: note !== null,
+  });
   return (
     <article>
       <Link
         className={inRail ? `${cx("card")} ${cx("inRail")}` : cx("card")}
         to={to}
         {...opens.link}
-        aria-labelledby={named.join(" ")}
+        aria-labelledby={labelledBy}
       >
-        <div className={cx("art")}>
-          <Poster
-            path={posterPath}
-            title={title}
-            sizes={inRail ? RAIL_SIZES : GRID_SIZES}
-            carries={opens.carries}
-          />
-          {state !== null && (
-            <StatePill
-              state={state}
-              invites={invites}
-              onArt
-              id={`${id}-state`}
-            />
-          )}
-        </div>{" "}
+        <PosterCardArt
+          id={id}
+          posterPath={posterPath}
+          title={title}
+          inRail={inRail}
+          carries={opens.carries}
+          state={state}
+          invites={invites}
+          watched={watched}
+        />{" "}
         <div className={cx("text")}>
           <Heading className={cx("title")} id={`${id}-title`}>
             {title}

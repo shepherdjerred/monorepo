@@ -252,13 +252,21 @@ test.describe("top bar", () => {
     await account.focus();
     await page.keyboard.press("Tab");
     await expect(theme.getByRole("radio", { name: "System" })).toBeFocused();
+    // On a phone, Watched lives in the account panel instead of the tab bar.
+    const panelId = await account.getAttribute("aria-controls");
+    const panel = page.locator(`[id="${panelId ?? ""}"]`);
+    const watched = panel.getByRole("link", { name: "Watched", exact: true });
+    if (await watched.isVisible()) {
+      await page.keyboard.press("Tab");
+      await expect(watched).toBeFocused();
+    }
     await page.keyboard.press("Tab");
     await expect(
-      page.getByRole("link", { name: "Notification settings" }),
+      page.getByRole("link", { name: "My issues", exact: true }),
     ).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(
-      page.getByRole("link", { name: "Recovery reviews" }),
+      page.getByRole("link", { name: "Notification settings" }),
     ).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Sign out" })).toBeFocused();
@@ -276,10 +284,10 @@ test.describe("top bar", () => {
       .click();
     await expect(theme).toBeHidden();
 
-    // Members answer recovery reviews, so the link is theirs too.
+    // Following a link in the panel closes it.
     await account.click();
-    await page.getByRole("link", { name: "Recovery reviews" }).click();
-    await expect(page).toHaveURL(/\/recovery$/u);
+    await page.getByRole("link", { name: "Notification settings" }).click();
+    await expect(page).toHaveURL(/\/notifications\/settings$/u);
     await expect(theme).toBeHidden();
   });
 });
@@ -347,28 +355,10 @@ for (const scheme of ["light", "dark"] as const) {
 test.describe("addresses that moved", () => {
   // Query string and fragment travel with every redirect.
   const OWNER_MOVES = [
-    ["/admin?from=email#access", "/manage/household?from=email#access"],
-    ["/admin/migration?from=email#top", "/manage/migration?from=email#top"],
-    [
-      "/admin/subtitle-replacements?from=email#top",
-      "/manage/subtitles/replacements?from=email#top",
-    ],
-    [
-      "/admin/subtitle-replacements/abc?from=email#top",
-      "/manage/subtitles/replacements/abc?from=email#top",
-    ],
-    [
-      "/recovery/native?from=email#top",
-      "/manage/recovery/native?from=email#top",
-    ],
-    [
-      "/recovery/native/archives?from=email#top",
-      "/manage/recovery/native/archives?from=email#top",
-    ],
+    ["/admin?from=email#access", "/manage/members?from=email#access"],
     ["/activity?from=email#top", "/manage/activity?from=email#top"],
-    // Recovery is where a member answers; the owner works from Manage.
-    ["/recovery?from=email#top", "/manage/recovery?from=email#top"],
-    ["/manage", "/manage/household"],
+    ["/manage", "/manage/members"],
+    ["/manage/household", "/manage/members"],
     ["/no-such-page", "/"],
   ] as const;
 
@@ -393,10 +383,8 @@ test.describe("addresses that moved", () => {
   // Manage is the owner's: a member is sent home, not to a page that refuses.
   for (const from of [
     "/admin",
-    "/admin/migration",
-    "/admin/subtitle-replacements/abc",
-    "/recovery/native",
     "/activity",
+    "/manage/members",
     "/manage/household",
   ]) {
     test(`a member's ${from} opens Home`, async ({ page }) => {
@@ -407,7 +395,7 @@ test.describe("addresses that moved", () => {
 
   // Addresses the server still writes into messages, which did not move,
   // and the front door, which is Home and no longer sends anyone on.
-  const KEPT = ["/", "/library", "/recovery", "/notifications"] as const;
+  const KEPT = ["/", "/library", "/notifications"] as const;
 
   for (const kept of KEPT) {
     test(`${kept} is still its own page`, async ({ page }) => {

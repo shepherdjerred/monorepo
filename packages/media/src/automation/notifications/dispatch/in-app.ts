@@ -1,0 +1,257 @@
+import type { Prisma } from "#generated/prisma/client.ts";
+import type { EffectiveNotificationPreference } from "./preferences.ts";
+
+export type InAppRender = {
+  title: string;
+  body: string | null;
+  href: string;
+};
+
+export async function queueDeliveryWithDelay(
+  tx: Prisma.TransactionClient,
+  input: {
+    notificationId: string;
+    userId: string;
+    key: string;
+    availableAt?: Date;
+  },
+): Promise<void> {
+  const operationId = crypto.randomUUID();
+  const payload = {
+    operationId,
+    kind: "deliver_notification",
+    notificationId: input.notificationId,
+  };
+  await tx.operation.upsert({
+    where: { idempotencyKey: input.key },
+    update: {},
+    create: {
+      id: operationId,
+      idempotencyKey: input.key,
+      userId: input.userId,
+      kind: "deliver_notification",
+      targetId: input.notificationId,
+      payload,
+      outbox: {
+        create: {
+          kind: "deliver_notification",
+          payload,
+          ...(input.availableAt === undefined
+            ? {}
+            : { availableAt: input.availableAt }),
+        },
+      },
+    },
+  });
+}
+
+export async function upsertInAppDelivery(
+  tx: Prisma.TransactionClient,
+  input: {
+    eventId: string;
+    userId: string;
+    epoch: number;
+    rendered: InAppRender;
+    now?: Date;
+    refreshOnUpdate?: boolean;
+  },
+) {
+  const now = input.now ?? new Date();
+  const updateData: Prisma.NotificationDeliveryUpdateInput =
+    input.refreshOnUpdate === true
+      ? {
+          title: input.rendered.title,
+          body: input.rendered.body,
+          href: input.rendered.href,
+          readAt: null,
+          providerStatus: null,
+          acceptedAt: now,
+          version: { increment: 1 },
+        }
+      : {};
+  return tx.notificationDelivery.upsert({
+    where: {
+      eventId_userId_channel: {
+        eventId: input.eventId,
+        userId: input.userId,
+        channel: "in_app",
+      },
+    },
+    create: {
+      eventId: input.eventId,
+      userId: input.userId,
+      channel: "in_app",
+      state: "accepted",
+      acceptedAt: now,
+      readAt: null,
+      title: input.rendered.title,
+      body: input.rendered.body,
+      href: input.rendered.href,
+      recoveryEpoch: input.epoch,
+    },
+    update: updateData,
+  });
+}
+
+const LIFECYCLE_TITLES: Record<string, (subject: string) => string> = {
+  media_available: (subject) => `${subject} is ready to watch`,
+  media_upgraded: (subject) => `A better version of ${subject} arrived`,
+  subtitles_ready: (subject) => `${subject} has requested subtitles ready`,
+  files_quarantined: (subject) =>
+    `${subject} was removed and can still be restored`,
+  files_purged: (subject) => `${subject} was removed for good`,
+  acquisition_failed: (subject) => `Media could not get ${subject}`,
+  system_intervention: (subject) => `${subject} needs owner attention`,
+};
+
+export async function enqueueExternalChannelDeliveries(
+  tx: Prisma.TransactionClient,
+  input: {
+    eventId: string;
+    userId: string;
+    epoch: number;
+    preference: EffectiveNotificationPreference;
+    availableAt?: Date;
+  },
+): Promise<void> {
+  const externalChannels = [
+    input.preference.emailEnabled ? "email" : null,
+    input.preference.discordEnabled ? "discord" : null,
+  ].filter((value) => value !== null);
+  for (const channel of externalChannels) {
+    const delivery = await tx.notificationDelivery.upsert({
+      where: {
+        eventId_userId_channel: {
+          eventId: input.eventId,
+          userId: input.userId,
+          channel,
+        },
+      },
+      create: {
+        eventId: input.eventId,
+        userId: input.userId,
+        channel,
+        state: "pending",
+        recoveryEpoch: input.epoch,
+      },
+      update: {},
+    });
+    await queueDeliveryWithDelay(tx, {
+      notificationId: delivery.id,
+      userId: input.userId,
+      key: `notification:${delivery.id}`,
+      ...(input.availableAt === undefined
+        ? {}
+        : { availableAt: input.availableAt }),
+    });
+  }
+}
+
+export function formatMediaSubject(media: {
+  kind: string;
+  title: string;
+  seasonNumber: number | null;
+  episodeNumber: number | null;
+  parent: {
+    kind: string;
+    title: string;
+    seasonNumber: number | null;
+    parent: { title: string } | null;
+  } | null;
+}): string {
+  if (media.kind !== "episode") return media.title;
+  const seriesTitle =
+    media.parent?.kind === "season"
+      ? (media.parent.parent?.title ?? media.parent.title)
+      : (media.parent?.title ?? null);
+  const season = media.seasonNumber ?? media.parent?.seasonNumber ?? null;
+  if (seriesTitle !== null && season !== null && media.episodeNumber !== null) {
+    const code = `S${String(season).padStart(2, "0")}E${String(media.episodeNumber).padStart(2, "0")}`;
+    return `${seriesTitle} ${code}`;
+  }
+  return seriesTitle === null ? media.title : `${seriesTitle} — ${media.title}`;
+}
+
+export async function enqueueChunkDeliveries(
+  tx: Prisma.TransactionClient,
+  input: {
+    eventId: string;
+    kind: string;
+    mediaIds: readonly string[];
+    userId: string;
+    epoch: number;
+    preference: EffectiveNotificationPreference;
+    now?: Date;
+  },
+): Promise<void> {
+  if (input.preference.inAppEnabled) {
+    await upsertInAppDelivery(tx, {
+      eventId: input.eventId,
+      userId: input.userId,
+      epoch: input.epoch,
+      rendered: await renderLifecycleInApp(tx, {
+        kind: input.kind,
+        mediaIds: input.mediaIds,
+      }),
+      ...(input.now === undefined ? {} : { now: input.now }),
+    });
+  }
+  await enqueueExternalChannelDeliveries(tx, {
+    eventId: input.eventId,
+    userId: input.userId,
+    epoch: input.epoch,
+    preference: input.preference,
+  });
+}
+
+export async function renderLifecycleInApp(
+  tx: Prisma.TransactionClient,
+  input: { kind: string; mediaIds: readonly string[] },
+): Promise<InAppRender> {
+  const uniqueIds = [...new Set(input.mediaIds)];
+  const rows =
+    uniqueIds.length === 0
+      ? []
+      : await tx.mediaItem.findMany({
+          where: { id: { in: uniqueIds.slice(0, 10) } },
+          select: {
+            id: true,
+            kind: true,
+            title: true,
+            seasonNumber: true,
+            episodeNumber: true,
+            parent: {
+              select: {
+                kind: true,
+                title: true,
+                seasonNumber: true,
+                parent: { select: { title: true } },
+              },
+            },
+          },
+        });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const subjects = uniqueIds
+    .slice(0, 10)
+    .map((id) => byId.get(id))
+    .filter((row) => row !== undefined)
+    .map((row) => formatMediaSubject(row));
+  const summary =
+    subjects.length === 0
+      ? "Media"
+      : uniqueIds.length === 1
+        ? (subjects[0] ?? "Media")
+        : `${String(uniqueIds.length)} requested titles`;
+  const template = LIFECYCLE_TITLES[input.kind];
+  const title =
+    template === undefined ? `${summary} updated` : template(summary);
+  const body = uniqueIds.length > 1 ? subjects.slice(0, 5).join(", ") : null;
+  const firstId = uniqueIds[0];
+  const href =
+    input.kind === "system_intervention"
+      ? "/manage"
+      : firstId !== undefined && uniqueIds.length === 1
+        ? `/media/${encodeURIComponent(firstId)}`
+        : "/notifications";
+  return { title, body, href };
+}

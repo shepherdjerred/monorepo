@@ -1,8 +1,7 @@
 import { z } from "zod";
 import type { Operation, Prisma } from "#generated/prisma/client.ts";
-import { canonicalJson } from "#migration/profile-import.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   SERIES_PACK_STAGING_BATCH_SIZE_V1,
   SeriesPackStagingSealPayloadV1Schema,
@@ -44,26 +43,21 @@ export function readSeriesPackStagingSealV1(row: Operation) {
 export async function loadSeriesPackStagingSealV1(
   tx: Prisma.TransactionClient,
   attemptId: string,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const row = await tx.operation.findUnique({
     where: { idempotencyKey: seriesPackStagingSealKeyV1(attemptId) },
   });
-  budget.consume(row === null ? 0 : 1);
   return row === null ? null : readSeriesPackStagingSealV1(row);
 }
 
 export async function loadSeriesPackStagingBatchesV1(
   tx: Prisma.TransactionClient,
   scope: SeriesPackStagingScopeV1,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const rows = await tx.operation.findMany({
     where: { kind: "stage_series_pack_members_v1", targetId: scope.attemptId },
     orderBy: { id: "asc" },
-    take: budget.take,
   });
-  budget.consume(rows.length);
   const receipts = rows.map((row) => readSeriesPackStagingReceiptV1(row));
   return completeSeriesPackStagingPartitionV1(scope, receipts);
 }
@@ -111,7 +105,6 @@ export async function createSeriesPackStagingSealV1(
   tx: Prisma.TransactionClient,
   seal: SeriesPackStagingSealV1,
   filePlan: unknown,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const payload = SeriesPackStagingSealPayloadV1Schema.parse({
     schemaVersion: 1,
@@ -123,7 +116,6 @@ export async function createSeriesPackStagingSealV1(
     filePlanRaw: canonicalJson(z.json().parse(filePlan)),
   });
   // The final SQL seal independently queries every actual immutable batch parent.
-  budget.consume(seal.receipts.length);
   const row = await tx.operation.create({
     data: {
       idempotencyKey: seriesPackStagingSealKeyV1(seal.attemptId),
@@ -134,6 +126,5 @@ export async function createSeriesPackStagingSealV1(
       payload: z.record(z.string(), z.json()).parse(payload),
     },
   });
-  budget.consume(1);
   return readSeriesPackStagingSealV1(row);
 }

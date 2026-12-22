@@ -1,16 +1,15 @@
 import type { PlexItem } from "#integrations/plex.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
-import { MOVIE_EDITION_REGISTRY } from "#shared/movie-editions/registry.ts";
-import type { PlexCanonicalTarget } from "#shared/plex-binding/canonical.ts";
+import type { PlexAccess } from "#shared/plex-events/contract.ts";
 import {
   plexScopeKey,
-  type PlexAccess,
   type PlexBindingScope,
-} from "#shared/plex-binding/contract.ts";
-import type { PlexVerificationProtected } from "#shared/plex-binding/observations.ts";
+  type PlexCanonicalTarget,
+  type PlexVerificationProtected,
+  type VideoSection,
+} from "./types.ts";
 import { matchesTarget, type readHierarchy } from "./hierarchy.ts";
 import { observedEditionTitle, projectItem } from "./projection.ts";
-import type { VideoSection } from "./types.ts";
 
 type File = { path: string; sizeBytes: string };
 type Part = {
@@ -281,10 +280,8 @@ function assertScope(input: Scope, files: readonly File[]) {
       ({ target }) =>
         target.kind !== first.kind ||
         target.canonicalRootId !== first.canonicalRootId ||
-        target.scope.edition !== first.scope.edition ||
         (target.kind === "episode" &&
-          (target.scope.edition !== "default" ||
-            target.coordinate.mediaId !== target.scope.mediaId ||
+          (target.coordinate.mediaId !== target.scope.mediaId ||
             target.coordinate.seriesId !== target.canonicalRootId)),
     )
   )
@@ -330,11 +327,7 @@ function memberScope(
   if (target === undefined)
     throw new PlexBindingProtection("unresolved_identity");
   if (matches.length !== 1) throw new PlexBindingProtection("ambiguous_item");
-  if (
-    target.kind === "movie" &&
-    observedEditionTitle(item) !==
-      (MOVIE_EDITION_REGISTRY[target.scope.edition].plexLabel || null)
-  )
+  if (target.kind === "movie" && observedEditionTitle(item) !== null)
     throw new PlexBindingProtection("metadata_changed");
   return plexScopeKey(target.scope);
 }

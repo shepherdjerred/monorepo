@@ -16,7 +16,6 @@ type Message = {
   text: string;
   idempotencyKey: string;
 };
-export type NotificationMutation = { beforeMutation: () => void };
 export type NotificationTransportConfig = {
   mail?: {
     baseUrl: string;
@@ -29,16 +28,12 @@ export type NotificationTransportConfig = {
 export function createNotificationTransport(
   config: NotificationTransportConfig,
   transport?: FetchTransport,
-): (
-  message: Message,
-  mutation?: NotificationMutation,
-) => Promise<{ receipt: string }> {
-  return async (message, mutation) => {
+): (message: Message) => Promise<{ receipt: string }> {
+  return async (message) => {
     if (message.channel === "email") {
       if (config.mail === undefined)
         throw new IntegrationError("mail", "interaction-required");
       const sender = mediaMailSender(config.mail, transport);
-      mutation?.beforeMutation();
       const recipient = z.email().parse(message.recipient);
       let accepted: unknown;
       try {
@@ -64,7 +59,6 @@ export function createNotificationTransport(
       "Content-Type": "application/json",
       Authorization: `Bot ${config.discord.botToken}`,
     };
-    mutation?.beforeMutation();
     const channel =
       message.channel === "discord_shared"
         ? {
@@ -102,7 +96,6 @@ export function createNotificationTransport(
     const content = `${message.subject}\n${message.text}`;
     if (content.length > 2000)
       throw new IntegrationError("discord", "interaction-required");
-    mutation?.beforeMutation();
     const result = z.object({ id: z.string().regex(/^\d+$/u) }).parse(
       await json(
         await request(

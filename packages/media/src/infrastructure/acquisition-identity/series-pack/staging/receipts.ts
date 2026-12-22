@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import type { Operation, Prisma } from "#generated/prisma/client.ts";
-import { canonicalJson } from "#migration/profile-import.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   SeriesPackStagingPayloadV1Schema,
   SeriesPackStagingResultV1Schema,
@@ -85,14 +84,12 @@ export type SeriesPackStagingReceiptV1 = ReturnType<
 export async function loadSeriesPackStagingReceiptV1(
   tx: Prisma.TransactionClient,
   input: { attemptId: string; batchIndex: number },
-  budget: PublicationAuthorityReadBudget,
 ) {
   const row = await tx.operation.findUnique({
     where: {
       idempotencyKey: seriesPackStagingKeyV1(input.attemptId, input.batchIndex),
     },
   });
-  budget.consume(row === null ? 0 : 1);
   return row === null ? null : readSeriesPackStagingReceiptV1(row);
 }
 
@@ -100,17 +97,12 @@ export async function loadSeriesPackStagingReceiptV1(
 export async function createSeriesPackStagingReceiptV1(
   tx: Prisma.TransactionClient,
   prepared: SeriesPackStagingPreparedV1,
-  budget: PublicationAuthorityReadBudget,
 ) {
   assertSeriesPackStagingEntriesV1(prepared);
-  const previous = await loadSeriesPackStagingReceiptV1(
-    tx,
-    {
-      attemptId: prepared.scope.attemptId,
-      batchIndex: prepared.batchIndex,
-    },
-    budget,
-  );
+  const previous = await loadSeriesPackStagingReceiptV1(tx, {
+    attemptId: prepared.scope.attemptId,
+    batchIndex: prepared.batchIndex,
+  });
   if (previous !== null) {
     if (previous.preparedHash !== identityHash(prepared))
       throw new Error(
@@ -127,7 +119,6 @@ export async function createSeriesPackStagingReceiptV1(
     raw: canonicalJson(z.json().parse(prepared)),
   });
   // SQL birth independently queries this real immutable first parent again.
-  if (prepared.batchIndex > 0) budget.consume(1);
   const row = await tx.operation.create({
     data: {
       idempotencyKey: seriesPackStagingKeyV1(
@@ -141,7 +132,6 @@ export async function createSeriesPackStagingReceiptV1(
       status: "running",
     },
   });
-  budget.consume(1);
   return readSeriesPackStagingReceiptV1(row);
 }
 
@@ -150,7 +140,6 @@ export async function completeSeriesPackStagingReceiptV1(
   tx: Prisma.TransactionClient,
   receipt: SeriesPackStagingReceiptV1,
   completion: z.infer<typeof SeriesPackStagingResultV1Schema>["completion"],
-  budget: PublicationAuthorityReadBudget,
 ) {
   const result = SeriesPackStagingResultV1Schema.parse({
     schemaVersion: 1,
@@ -169,6 +158,5 @@ export async function completeSeriesPackStagingReceiptV1(
       result: z.record(z.string(), z.json()).parse(result),
     },
   });
-  budget.consume(1);
   readSeriesPackStagingReceiptV1(updated);
 }

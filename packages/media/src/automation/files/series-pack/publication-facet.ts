@@ -5,7 +5,6 @@ import type {
   MediaAttemptOperation,
   MediaFileActivities,
 } from "#shared/automation.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
 import { prepareSeriesPackPublicationV1 } from "./publication.ts";
 
@@ -14,15 +13,12 @@ export function createSeriesPackPublicationFileFacet(context: FileContext) {
   return async (
     input: MediaAttemptOperation,
     execution: PublicationExecution,
-    budget: PublicationAuthorityReadBudget,
   ): ReturnType<MediaFileActivities["prepareSeriesPackPublication"]> => {
-    execution.assertActive();
     execution.signal.throwIfAborted();
     try {
       await prepareSeriesPackPublicationV1(
         { ...context, publicationExecution: () => execution },
         input,
-        budget,
       );
       return { status: "prepared" };
     } catch (error) {

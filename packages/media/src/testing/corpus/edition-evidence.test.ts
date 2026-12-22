@@ -4,7 +4,7 @@ import type { ReleaseCandidate } from "#generated/prisma/client.ts";
 import { AvistazFamilyProvider } from "#integrations/providers.ts";
 import { releaseCut } from "#infrastructure/editions/cut-context.ts";
 import { evaluateDefaultCut } from "#domain/editions/selection.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import movie from "./seeds/movie.json";
 import manifest from "./seeds/manifest.json";
 import profile from "./seeds/profile.json";

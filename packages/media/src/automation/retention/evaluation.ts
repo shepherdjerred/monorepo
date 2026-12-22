@@ -2,17 +2,10 @@ import { z } from "zod";
 import type { Prisma, RetentionDecision } from "#generated/prisma/client.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import { defaultIntent } from "#shared/editions/scope.ts";
-import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
-import type { MovieChoiceFreshness } from "#infrastructure/movie-editions/freshness.ts";
 import { evaluateRetention, RETENTION_DEFAULTS } from "#domain/retention.ts";
 import { createWarning } from "#automation/notifications/retention-warning.ts";
 import { boundRequesterWatch, type assertBoundMediaCohort } from "./binding.ts";
 import { lineageResolved, type Media } from "./scope.ts";
-import type {
-  MovieEditionKey,
-  MovieEditionScope,
-} from "#shared/movie-editions/registry.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { householdRetentionState } from "#infrastructure/request-interest/protection.ts";
 import { removalNoticeAcceptance } from "#infrastructure/request-interest/notice-proof.ts";
 
@@ -24,11 +17,7 @@ type RetentionEvaluationAuthority = {
   epoch: number;
   timestamp: Date;
   policyTime?: Date;
-  movieAccess: MovieChoiceAccess | undefined;
-  captureFreshness: (freshness: MovieChoiceFreshness) => void;
   binding: Awaited<ReturnType<typeof assertBoundMediaCohort>>;
-  scope?: MovieEditionScope;
-  budget?: PublicationAuthorityReadBudget;
 };
 export const RetentionEvidenceSchema = z
   .object({ warningEventId: z.string() })
@@ -48,9 +37,6 @@ function warningAuthority(
   return {
     generation,
     epoch: authority.epoch,
-    binding: authority.binding,
-    ...(authority.scope === undefined ? {} : { scope: authority.scope }),
-    ...(authority.budget === undefined ? {} : { budget: authority.budget }),
   };
 }
 
@@ -65,13 +51,13 @@ function quarantineDeadline(decision: RetentionDecision): number | null {
       );
 }
 
-function ownedRetentionAssets(item: Media, edition: MovieEditionKey): boolean {
+function ownedRetentionAssets(item: Media): boolean {
   return (
     item.assets.length > 0 &&
     item.assets.every(
       ({ asset }) =>
         asset.owned &&
-        asset.edition === edition &&
+        asset.edition === "default" &&
         asset.checksum !== null &&
         ["published", "quarantined"].includes(asset.state),
     )
@@ -84,20 +70,15 @@ export async function evaluateRetentionItem(
   authority: RetentionEvaluationAuthority,
 ): Promise<Result> {
   const { epoch, timestamp } = authority;
-  const edition = authorityEdition(authority);
-  const generation = (
-    edition === "default"
-      ? defaultIntent(item.intents)
-      : item.intents.find((target) => target.edition === edition)
-  )?.generation;
+  const generation = defaultIntent(item.intents)?.generation;
   if (generation === undefined) return protect("intent_missing");
-  if (!lineageResolved(item, edition)) return protect("lineage_unresolved");
-  const household = await householdRetentionState(tx, item.id, edition);
+  if (!lineageResolved(item)) return protect("lineage_unresolved");
+  const household = await householdRetentionState(tx, item.id, "default");
   if (household.reason !== null) return protect(household.reason);
   let decision = await tx.retentionDecision.findFirst({
     where: {
       mediaId: item.id,
-      edition,
+      edition: "default",
       generation,
       state: { in: ["warning_pending", "grace_period", "quarantined"] },
     },
@@ -118,7 +99,7 @@ export async function evaluateRetentionItem(
           orderBy: { acceptedAt: "asc" },
         });
   const reserved = await tx.acquisitionReservation.findUnique({
-    where: { mediaId_edition: { mediaId: item.id, edition } },
+    where: { mediaId_edition: { mediaId: item.id, edition: "default" } },
   });
   const watches = await retentionDemandFacts(
     tx,
@@ -131,7 +112,7 @@ export async function evaluateRetentionItem(
     policyNow: (authority.policyTime ?? timestamp).getTime(),
     generation,
     decisionGeneration: decision?.generation ?? generation,
-    owned: ownedRetentionAssets(item, edition),
+    owned: ownedRetentionAssets(item),
     identityConfirmed: true,
     activePlayback: false,
     operationInProgress: reserved !== null,
@@ -220,32 +201,23 @@ export async function evaluateRetentionItem(
   };
 }
 
-function authorityEdition(
-  authority: RetentionEvaluationAuthority,
-): MovieEditionKey {
-  return authority.scope?.edition ?? "default";
-}
-
-/** Every demand and watch row belongs to the selected edition's complete cohort. */
+/** Every demand and watch row belongs to the complete cohort. */
 async function retentionDemandFacts(
   tx: Prisma.TransactionClient,
   item: Media,
   authority: RetentionEvaluationAuthority,
   recipientIds: readonly string[],
 ) {
-  const binding = authority.binding.members.find(
-    (value) => value.authority.binding.scope.mediaId === item.id,
+  const member = authority.binding.members.find(
+    (value) => value.binding.mediaId === item.id,
   );
-  if (binding === undefined)
+  if (member === undefined)
     throw new Error("Retention omitted a bound cohort member");
   const watches = new Map<
     string,
     Awaited<ReturnType<typeof boundRequesterWatch>>
   >();
   for (const userId of recipientIds)
-    watches.set(
-      userId,
-      await boundRequesterWatch(tx, binding, userId, authority.budget),
-    );
+    watches.set(userId, await boundRequesterWatch(tx, item.id, userId));
   return watches;
 }

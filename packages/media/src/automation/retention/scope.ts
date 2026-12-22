@@ -3,23 +3,11 @@ import { defaultIntent, assertDefaultEdition } from "#shared/editions/scope.ts";
 import { retentionRequestWhere } from "#infrastructure/request-claims.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { PlexIdentitySchema } from "#automation/watch.ts";
-import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
 
 export const mediaInclude = {
   intents: { where: { edition: "default" } },
   requests: {
-    where: {
-      OR: [
-        retentionRequestWhere,
-        {
-          edition: { not: "default" },
-          media: { kind: "movie" },
-          active: true,
-          excluded: false,
-          direct: true,
-        },
-      ],
-    },
+    where: retentionRequestWhere,
     include: { user: { include: { notificationPreference: true } } },
   },
   holds: { where: { edition: "default" } },
@@ -34,15 +22,8 @@ export type Media = Prisma.MediaItemGetPayload<{
   include: typeof mediaInclude;
 }>;
 
-export function lineageResolved(
-  item: Media,
-  edition: MovieEditionKey = "default",
-): boolean {
-  const root = (
-    edition === "default"
-      ? defaultIntent(item.intents)
-      : item.intents.find((target) => target.edition === edition)
-  )?.editionRootId;
+export function lineageResolved(item: Media): boolean {
+  const root = defaultIntent(item.intents)?.editionRootId;
   return (
     root != null &&
     item.assets.every(({ asset }) => asset.editionRootId === root)

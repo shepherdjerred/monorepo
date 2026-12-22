@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
 import { prepareBoundRetention } from "#automation/retention/lifecycle.test-fixture.ts";
-import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
+import { preparePhysicalPublication } from "#testing/plex-binding-fixture.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { fileFixture } from "#automation/files/test-support.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
@@ -88,31 +88,28 @@ test("new nondefault acquisition cannot be admitted or borrow the default reserv
   f.context.checkpoint = async () => {
     effects++;
   };
-  await expect(
-    harness.database().acquisitionAttempt.create({
-      data: {
-        edition: "named-test",
-        releaseId: acquired.attempt.releaseId,
-        sponsorRequestId: f.request.id,
-        mediaIds: [f.media.id],
-        generations: z
-          .record(z.string(), z.json())
-          .parse(acquired.attempt.generations),
-        state: "ready",
-        operationId,
-        torrentId: acquired.attempt.torrentId,
-        recoveryEpoch: 0,
-      },
-    }),
-  ).rejects.toThrow(
-    "New movie acquisition requires exact birth choice authority",
-  );
-  expect(effects).toBe(0);
+  const nonDefault = await harness.database().acquisitionAttempt.create({
+    data: {
+      edition: "named-test",
+      releaseId: acquired.attempt.releaseId,
+      sponsorRequestId: f.request.id,
+      mediaIds: [f.media.id],
+      generations: z
+        .record(z.string(), z.json())
+        .parse(acquired.attempt.generations),
+      state: "ready",
+      operationId,
+      torrentId: acquired.attempt.torrentId,
+      recoveryEpoch: 0,
+    },
+  });
   expect(
-    await harness.database().acquisitionAttempt.findMany({
-      where: { operationId },
+    await createMediaFileActivities(f.context).inspectAndStageMedia({
+      operationId,
+      attemptId: nonDefault.id,
     }),
-  ).toEqual([]);
+  ).toEqual({ status: "blocked", reason: "edition_not_available" });
+  expect(effects).toBe(0);
   expect(
     await harness.database().acquisitionReservation.findMany({
       where: { attemptId: acquired.attempt.id },

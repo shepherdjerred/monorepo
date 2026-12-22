@@ -6,7 +6,6 @@ import type {
 import type { Database } from "#infrastructure/database.ts";
 import { repeatableRead } from "#infrastructure/locks.ts";
 import { assessVisibilityAccess } from "#infrastructure/visibility/access.ts";
-import { externalAvailableMediaIds } from "#infrastructure/external-library/availability.ts";
 import {
   libraryInterest,
   libraryMemberWhere,
@@ -15,7 +14,6 @@ import {
 } from "#infrastructure/library/views/policy.ts";
 import {
   libraryAvailability,
-  permittedPlexAccess,
   type LibraryReadSettings,
 } from "#infrastructure/library/views/plex-access.ts";
 import { seriesEpisodeCounts } from "#infrastructure/library/views/series-episodes.ts";
@@ -76,11 +74,7 @@ export function readCatalogLibraryState(
     const visible = rows.filter((media) => reader.visible(media));
     const idsOf = (kind: CatalogTitle["kind"]) =>
       visible.filter((media) => media.kind === kind).map((media) => media.id);
-    const external = await externalAvailableMediaIds(
-      tx,
-      idsOf("movie"),
-      permittedPlexAccess(settings, user),
-    );
+    const external = new Set<string>();
     const episodes = await seriesEpisodeCounts(tx, idsOf("series"));
     const states = new Map<string, CatalogLibraryState>();
     for (const media of visible) {

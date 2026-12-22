@@ -40,3 +40,19 @@ export const QualityGuideApplyResultSchema = z.strictObject({
   version: z.int().nonnegative(),
   status: z.literal("completed"),
 });
+export const GuideFormatCatalogEntrySchema = z.strictObject({
+  trashId: z.string().regex(/^[a-f0-9]{32}$/u),
+  name: z.string().min(1).max(200),
+  category: z.string().min(1).max(60),
+  defaultScore: z.int().nullable(),
+});
+export type GuideFormatCatalogEntry = z.infer<
+  typeof GuideFormatCatalogEntrySchema
+>;
+export const QualityGuideFormatCatalogSchema = z.strictObject({
+  movie: z.array(GuideFormatCatalogEntrySchema).max(200),
+  series: z.array(GuideFormatCatalogEntrySchema).max(200),
+});
+export type QualityGuideFormatCatalog = z.infer<
+  typeof QualityGuideFormatCatalogSchema
+>;

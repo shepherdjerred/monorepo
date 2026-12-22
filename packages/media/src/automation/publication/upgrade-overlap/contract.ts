@@ -2,11 +2,12 @@ import { z } from "zod";
 import { PublicationHashSchema } from "#shared/publication-proof/effects.ts";
 import {
   PlexAccessSchema,
+  PlexDecimalIdSchema,
+} from "#shared/plex-events/contract.ts";
+import {
   PlexBindingScopeSchema,
-  PlexBindingSnapshotSchema,
   PlexPartIdentitySchema,
-} from "#shared/plex-binding/contract.ts";
-import { PlexDecimalIdSchema } from "#shared/plex-events/contract.ts";
+} from "#automation/publication/association/types.ts";
 
 export const UpgradeOverlapScopeV1Schema = z.strictObject({
   operationId: z.uuid(),
@@ -41,10 +42,16 @@ const ObservedPart = z.strictObject({
     sizeBytes: z.string().regex(/^[1-9]\d*$/u),
   }),
 });
+const PredecessorBindingRefSchema = z.strictObject({
+  ratingKey: PlexDecimalIdSchema,
+  partKey: PlexDecimalIdSchema.nullable(),
+  sectionKey: PlexDecimalIdSchema,
+  filePath: z.string().min(1).max(4096),
+});
 const VerifiedMember = z.strictObject({
   scope: PlexBindingScopeSchema,
   predecessor: ObservedPart.nullable(),
-  predecessorBinding: PlexBindingSnapshotSchema.nullable(),
+  predecessorBinding: PredecessorBindingRefSchema.nullable(),
   candidate: ObservedPart,
 });
 export const UpgradeOverlapProofV1Schema = UpgradeOverlapScopeV1Schema.extend({

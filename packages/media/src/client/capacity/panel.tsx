@@ -25,8 +25,6 @@ const STATE_TONES = {
   missing: "warn",
   unavailable: "warn",
   future: "warn",
-  old_epoch: "warn",
-  root_changed: "warn",
   stale: "warn",
 } as const satisfies Record<CapacityRoleView["state"], StatusTone>;
 

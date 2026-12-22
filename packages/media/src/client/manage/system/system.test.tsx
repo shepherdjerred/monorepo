@@ -1,0 +1,151 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+import { UserSchema } from "#shared/contract.ts";
+import {
+  DEFAULT_STALE_LIBRARY_RULES,
+  SystemOverviewSchema,
+} from "#shared/system/contract.ts";
+import { ShellUserContext } from "#client/shell/user.ts";
+import { CollectorCard } from "./collector-card.tsx";
+import { LibraryScanCard } from "./library-scan-card.tsx";
+import { RetentionRulesCard } from "./retention-card.tsx";
+import { RuntimeCard } from "./runtime-card.tsx";
+import { StorageCard, formatStorageBytes } from "./storage-card.tsx";
+
+const owner = UserSchema.parse({
+  id: "00000000-0000-4000-8000-000000000002",
+  plexAccountId: "owner-1",
+  displayName: "Owner",
+  role: "owner",
+  restricted: false,
+  version: 1,
+});
+
+function renderWithProviders(node: React.ReactNode) {
+  return renderToStaticMarkup(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <ShellUserContext value={owner}>{node}</ShellUserContext>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+describe("/manage/system control panel cards", () => {
+  const overview = SystemOverviewSchema.parse({
+    runtime: {
+      mode: "active",
+      reason: null,
+      recoveryEpoch: 1,
+      version: 12,
+      updatedAt: "2026-10-17T15:00:00.000Z",
+    },
+    capacity: {
+      schemaVersion: 1,
+      samplingEnabled: true,
+      asOf: "2026-10-17T15:00:00.000Z",
+      roles: [
+        {
+          role: "movies",
+          state: "current",
+          reason: null,
+          sampledAt: "2026-10-17T14:56:00.000Z",
+          totalBytes: "87961930563584",
+          availableBytes: "19240532279296",
+        },
+        {
+          role: "tv",
+          state: "stale",
+          reason: "sample_stale",
+          sampledAt: "2026-10-14T15:00:00.000Z",
+          totalBytes: null,
+          availableBytes: null,
+        },
+      ],
+    },
+    activeDownloadCount: 3,
+    openIssueCount: 2,
+    playbackCollector: {
+      active: false,
+      collectionStartedAt: null,
+      observedAt: null,
+      version: 0,
+    },
+    retentionPolicy: {
+      ...DEFAULT_STALE_LIBRARY_RULES,
+      updatedAt: null,
+    },
+  });
+
+  it("renders RuntimeCard with Active badge, reason field, and Pause toggle", () => {
+    const activeHtml = renderWithProviders(
+      <RuntimeCard runtime={overview.runtime} />,
+    );
+    expect(activeHtml).toContain("Automation runtime");
+    expect(activeHtml).toContain("Active");
+    expect(activeHtml).toContain("Pause automation");
+    expect(activeHtml).toContain("Reason (optional)");
+
+    const pausedHtml = renderWithProviders(
+      <RuntimeCard
+        runtime={{
+          ...overview.runtime,
+          mode: "paused",
+          reason: "Disk maintenance",
+        }}
+      />,
+    );
+    expect(pausedHtml).toContain("Paused");
+    expect(pausedHtml).toContain("Activate automation");
+    expect(pausedHtml).toContain("Disk maintenance");
+  });
+
+  it("renders StorageCard with /data/movies and /data/tv usage bars and human byte sizes", () => {
+    expect(formatStorageBytes(87_961_930_563_584n)).toContain("TiB");
+    expect(formatStorageBytes(536_870_912_000n)).toContain("GiB");
+
+    const html = renderWithProviders(
+      <StorageCard capacity={overview.capacity} />,
+    );
+    expect(html).toContain("/data/movies");
+    expect(html).toContain("/data/tv");
+    expect(html).toContain("<progress");
+    expect(html).toContain("Used / total");
+    expect(html).toContain("Free space");
+  });
+
+  it("renders LibraryScanCard with one-click scan trigger", () => {
+    const html = renderWithProviders(<LibraryScanCard />);
+    expect(html).toContain("Library scan");
+    expect(html).toContain("Scan library files");
+  });
+
+  it("renders CollectorCard with playback collector status, activation trigger, and quick links", () => {
+    const html = renderWithProviders(
+      <CollectorCard
+        collector={overview.playbackCollector}
+        activeDownloadCount={overview.activeDownloadCount}
+        openIssueCount={overview.openIssueCount}
+      />,
+    );
+    expect(html).toContain("Watch history collector");
+    expect(html).toContain("Not activated");
+    expect(html).toContain("Activate playback collector");
+    expect(html).toContain('href="/manage/downloads"');
+    expect(html).toContain('href="/manage/issues"');
+  });
+
+  it("renders RetentionRulesCard with Maintainerr-style Unwatched and Watched stale thresholds", () => {
+    const html = renderWithProviders(
+      <RetentionRulesCard policy={overview.retentionPolicy} />,
+    );
+    expect(html).toContain("Stale-library age rules");
+    expect(html).toContain("Unwatched stale threshold");
+    expect(html).toContain("Watched stale threshold");
+    expect(html).toContain('value="30"');
+    expect(html).toContain('value="60"');
+    expect(html).toContain("Save age rules");
+  });
+});

@@ -1,46 +1,43 @@
 import {
+  CommandResultSchema,
   ProfileDefaultsSchema,
   ProfileListSchema,
   UserListSchema,
 } from "#shared/api.ts";
 import { ProviderListSchema, SubtitleTargetListSchema } from "#shared/admin.ts";
-import { CapacityViewSchema } from "#shared/capacity/view.ts";
-import { HandoffPlanDetailSchema } from "#client/library-import/plan-detail.ts";
-import { NativeRecoveryInventorySchema } from "#shared/native-recovery.ts";
-import { NativeArchiveInventorySchema } from "#shared/native-recovery/archive-view.ts";
-import { NativeCompensationInventorySchema } from "#shared/native-recovery/compensation-runtime.ts";
-import { NativeRecoveryDetailProtocolSchema } from "#shared/native-recovery/series-pack/detail.ts";
-import { BundleReviewProtocolSchema } from "#shared/handoff/library-bundle.ts";
-import { BundleReviewListSchema } from "#shared/migration-handoff.ts";
 import {
-  MigrationProposalListSchema,
-  MigrationProposalSchema,
-} from "#shared/migration.ts";
+  ActiveDownloadsResponseSchema,
+  ProviderTestResponseSchema,
+} from "#shared/interactive-search/contract.ts";
+import { CapacityViewSchema } from "#shared/capacity/view.ts";
+import { RuntimeStateSchema } from "#shared/runtime/contract.ts";
 import {
   NumberingEpisodeListSchema,
   NumberingSeriesListSchema,
 } from "#shared/numbering.ts";
-import {
-  SubtitleReplacementDetailSchema,
-  SubtitleReplacementListSchema,
-} from "#shared/subtitle-replacement.ts";
 import { PlexProfilesSchema } from "#shared/plex-admin.ts";
-import { QualityGuideStatusSchema } from "#shared/quality-guide/view.ts";
-import { RecoveryDetailSchema, RecoveryListSchema } from "#shared/recovery.ts";
-import { LegacyRequesterListSchema } from "#shared/recovery-claims.ts";
+import {
+  QualityGuideFormatCatalogSchema,
+  QualityGuideStatusSchema,
+} from "#shared/quality-guide/view.ts";
+import {
+  CollectorActivationResultSchema,
+  DEFAULT_STALE_LIBRARY_RULES,
+  LibraryScanSummarySchema,
+  StaleLibraryRulesViewSchema,
+  SystemOverviewSchema,
+} from "#shared/system/contract.ts";
+import { qualityGuideFormatCatalog } from "#domain/quality-guide/format-catalog.ts";
 import {
   endpoint,
   type FixtureEndpoint,
 } from "#testing/fixture-api/endpoint.ts";
 import {
-  recoveryDetail,
-  recoveryList,
-  legacyRequesters,
-} from "#testing/fixture-api/fixtures/migration/recovery.ts";
+  activeDownloadsFixture,
+  providerTestFixture,
+} from "#testing/fixture-api/fixtures/interactive-search.ts";
 import {
   capacityView,
-  migrationBundles,
-  migrationProposals,
   numberingEpisodes,
   numberingSeries,
   plexProfiles,
@@ -48,27 +45,7 @@ import {
   subtitleTargets,
 } from "#testing/fixture-api/fixtures/owner.ts";
 import {
-  NATIVE_REVIEW_SAMPLES,
-  nativeArchiveInventory,
-  nativeCompensationInventory,
-  nativeReviewDetail,
-  nativeRecoveryInventory,
-} from "#testing/fixture-api/fixtures/migration/native-recovery.ts";
-import {
-  REPLACEMENT_IDS,
-  subtitleReplacementDetail,
-  subtitleReplacementList,
-} from "#testing/fixture-api/fixtures/movies/subtitle-replacements.ts";
-import {
-  HANDOFF_IDS,
-  handoffDetail,
-} from "#testing/fixture-api/fixtures/migration/handoff.ts";
-import {
-  BUNDLE_IDS,
-  bundleReviewDetail,
-  migrationProposalDetail,
-} from "#testing/fixture-api/fixtures/migration/migration.ts";
-import {
+  PROFILE_IDS,
   profileDefaults,
   profileList,
   qualityGuideStatus,
@@ -78,11 +55,10 @@ import {
   resolveMedia,
 } from "#testing/fixture-api/fixtures/titles.ts";
 import { HOUSEHOLD } from "#testing/fixture-api/personas.ts";
-import { fixtureId } from "#testing/fixture-api/support.ts";
 
 /**
- * Quality profiles and recovery state. Profiles are owner data: a member's
- * list read succeeds, empty, and the defaults refuse a member.
+ * Quality profiles. Profiles are owner data: a member's list read succeeds,
+ * empty, and the defaults refuse a member.
  */
 const shared: readonly FixtureEndpoint[] = [
   endpoint({
@@ -97,23 +73,6 @@ const shared: readonly FixtureEndpoint[] = [
     schema: ProfileDefaultsSchema,
     respond: () => profileDefaults(),
     samples: ["/profile-defaults"],
-  }),
-  endpoint({
-    path: "/recovery",
-    schema: RecoveryListSchema,
-    // A household that was never restored has no holds or reviews, and the
-    // `recovery-*` scenarios are the other states the page shows.
-    respond: (request) => recoveryList(request.persona, request.scenario),
-    samples: ["/recovery"],
-  }),
-  endpoint({
-    path: "/recovery/reviews/:id",
-    schema: RecoveryDetailSchema,
-    respond: (request) => recoveryDetail(request.persona, request.param("id")),
-    belongsToRequest: (review, request) => review.id === request.param("id"),
-    samples: [1, 2, 3, 4, 5, 6].map(
-      (n) => `/recovery/reviews/${fixtureId(16, n)}`,
-    ),
   }),
 ];
 
@@ -131,6 +90,24 @@ const administration: readonly FixtureEndpoint[] = [
     schema: ProviderListSchema,
     respond: () => providerList(),
     samples: ["/admin/providers"],
+  }),
+  endpoint({
+    path: "/manage/downloads",
+    access: "owner",
+    schema: ActiveDownloadsResponseSchema,
+    respond: () => activeDownloadsFixture(),
+    samples: ["/manage/downloads"],
+  }),
+  endpoint({
+    method: "POST",
+    path: "/manage/providers/:id/test",
+    access: "owner",
+    schema: ProviderTestResponseSchema,
+    respond: (request) => providerTestFixture(request.param("id")),
+    samples: [
+      "/manage/providers/privatehd/test",
+      "/manage/providers/avistaz/test",
+    ],
   }),
   endpoint({
     path: "/admin/capacity",
@@ -154,113 +131,122 @@ const administration: readonly FixtureEndpoint[] = [
     samples: ["/admin/quality-guide"],
   }),
   endpoint({
-    path: "/admin/migration",
+    path: "/admin/quality-guide/formats",
     access: "owner",
-    schema: MigrationProposalListSchema,
-    // A household on its first day has captured nothing.
-    respond: (request) =>
-      request.scenario === "new-household" ? [] : migrationProposals(),
-    samples: ["/admin/migration"],
+    schema: QualityGuideFormatCatalogSchema,
+    respond: () => qualityGuideFormatCatalog(),
+    samples: ["/admin/quality-guide/formats"],
   }),
   endpoint({
-    path: "/admin/legacy-requester-bindings",
+    method: "PUT",
+    path: "/admin/profile-defaults/:kind",
     access: "owner",
-    schema: LegacyRequesterListSchema,
-    respond: (request) => {
-      const captureId = request.query.get("captureId");
-      return captureId === null ? null : legacyRequesters(captureId);
-    },
-    belongsToRequest: (inventory, request) =>
-      inventory.captureId === request.query.get("captureId"),
+    schema: CommandResultSchema,
+    respond: () => ({ status: "completed" as const, version: 3 }),
     samples: [
-      `/admin/legacy-requester-bindings?captureId=${fixtureId(17, 102)}`,
+      "/admin/profile-defaults/movie",
+      "/admin/profile-defaults/series",
     ],
   }),
   endpoint({
-    path: "/admin/migration/bundles",
+    method: "POST",
+    path: "/admin/profiles/:id/retire",
     access: "owner",
-    schema: BundleReviewListSchema,
-    respond: (request) =>
-      request.scenario === "new-household" ? [] : migrationBundles(),
-    samples: ["/admin/migration/bundles"],
+    schema: CommandResultSchema,
+    respond: () => ({ status: "completed" as const }),
+    samples: [`/admin/profiles/${PROFILE_IDS.moviesHd}/retire`],
   }),
   endpoint({
-    path: "/admin/native-recovery",
+    path: "/admin/runtime",
     access: "owner",
-    schema: NativeRecoveryInventorySchema,
-    respond: () => nativeRecoveryInventory(),
-    samples: ["/admin/native-recovery"],
+    schema: RuntimeStateSchema,
+    respond: () => ({
+      mode: "active" as const,
+      reason: null,
+      recoveryEpoch: 1,
+      version: 12,
+      updatedAt: "2026-10-17T15:00:00.000Z",
+    }),
+    samples: ["/admin/runtime"],
   }),
   endpoint({
-    path: "/admin/native-recovery/archives",
+    method: "POST",
+    path: "/admin/runtime",
     access: "owner",
-    schema: NativeArchiveInventorySchema,
-    respond: () => nativeArchiveInventory(),
-    samples: ["/admin/native-recovery/archives"],
+    schema: RuntimeStateSchema,
+    respond: () => ({
+      mode: "paused" as const,
+      reason: "Maintenance",
+      recoveryEpoch: 1,
+      version: 13,
+      updatedAt: "2026-10-17T15:05:00.000Z",
+    }),
+    samples: ["/admin/runtime"],
   }),
   endpoint({
-    path: "/admin/native-recovery/compensations",
+    path: "/manage/system",
     access: "owner",
-    schema: NativeCompensationInventorySchema,
-    respond: () => nativeCompensationInventory(),
-    samples: ["/admin/native-recovery/compensations"],
+    schema: SystemOverviewSchema,
+    respond: () => ({
+      runtime: {
+        mode: "active" as const,
+        reason: null,
+        recoveryEpoch: 1,
+        version: 12,
+        updatedAt: "2026-10-17T15:00:00.000Z",
+      },
+      capacity: capacityView(),
+      activeDownloadCount: activeDownloadsFixture().items.length,
+      openIssueCount: 2,
+      playbackCollector: {
+        active: true,
+        collectionStartedAt: "2026-09-01T00:00:00.000Z",
+        observedAt: "2026-10-17T14:55:00.000Z",
+        version: 4,
+      },
+      retentionPolicy: {
+        ...DEFAULT_STALE_LIBRARY_RULES,
+        updatedAt: null,
+      },
+    }),
+    samples: ["/manage/system"],
   }),
   endpoint({
-    path: "/admin/native-recovery/:id",
+    method: "POST",
+    path: "/manage/library/scan",
     access: "owner",
-    schema: NativeRecoveryDetailProtocolSchema,
-    respond: (request) => nativeReviewDetail(request.param("id")),
-    samples: NATIVE_REVIEW_SAMPLES.map((id) => `/admin/native-recovery/${id}`),
+    schema: LibraryScanSummarySchema,
+    respond: () => ({
+      scannedFiles: 142,
+      adoptedMovies: 2,
+      adoptedEpisodes: 6,
+      updatedAssets: 1,
+      skippedFiles: 133,
+      errors: [],
+    }),
+    samples: ["/manage/library/scan"],
   }),
   endpoint({
-    path: "/admin/migration/bundles/:id",
+    method: "POST",
+    path: "/manage/watch-history/activate-collector",
     access: "owner",
-    schema: BundleReviewProtocolSchema,
-    respond: (request) => {
-      const id = request.param("id");
-      const summary = migrationBundles().find((bundle) => bundle.id === id);
-      return summary === undefined ? null : bundleReviewDetail(id, summary);
-    },
-    samples: Object.values(BUNDLE_IDS).map(
-      (id) => `/admin/migration/bundles/${id}`,
-    ),
+    schema: CollectorActivationResultSchema,
+    respond: () => ({
+      collectionStartedAt: "2026-10-17T15:10:00.000Z",
+      version: 5,
+    }),
+    samples: ["/manage/watch-history/activate-collector"],
   }),
   endpoint({
-    path: "/admin/migration/:id",
+    method: "PUT",
+    path: "/manage/retention/policy",
     access: "owner",
-    schema: MigrationProposalSchema,
-    respond: (request) => {
-      const summary = migrationProposals().find(
-        (proposal) => proposal.id === request.param("id"),
-      );
-      return summary === undefined ? null : migrationProposalDetail(summary);
-    },
-    samples: migrationProposals().map(
-      (proposal) => `/admin/migration/${proposal.id}`,
-    ),
-  }),
-  endpoint({
-    path: "/admin/handoffs/:id",
-    access: "owner",
-    schema: HandoffPlanDetailSchema,
-    respond: (request) => handoffDetail(request.param("id")),
-    samples: Object.values(HANDOFF_IDS).map((id) => `/admin/handoffs/${id}`),
-  }),
-  endpoint({
-    path: "/admin/subtitle-replacements",
-    access: "owner",
-    schema: SubtitleReplacementListSchema,
-    respond: () => subtitleReplacementList(),
-    samples: ["/admin/subtitle-replacements"],
-  }),
-  endpoint({
-    path: "/admin/subtitle-replacements/:id",
-    access: "owner",
-    schema: SubtitleReplacementDetailSchema,
-    respond: (request) => subtitleReplacementDetail(request.param("id")),
-    samples: Object.values(REPLACEMENT_IDS).map(
-      (id) => `/admin/subtitle-replacements/${id}`,
-    ),
+    schema: StaleLibraryRulesViewSchema,
+    respond: () => ({
+      ...DEFAULT_STALE_LIBRARY_RULES,
+      updatedAt: "2026-10-17T15:10:00.000Z",
+    }),
+    samples: ["/manage/retention/policy"],
   }),
   endpoint({
     path: "/admin/subtitles/targets",

@@ -129,9 +129,6 @@ export class MediaAuth {
       store: this.store,
       plex: this.plex,
       cipher: this.cipher,
-      assertActive: () => {
-        // HTTP authentication retains its session checks; it has no Activity deadline.
-      },
     });
     if (actor === null) {
       await this.store.revokeSession(tokenHash(token));

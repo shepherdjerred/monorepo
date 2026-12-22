@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
-import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 
 test("019 preserves historical watch/intent/operation bytes and creates only bounded ordering rows", async () => {
@@ -12,24 +11,24 @@ test("019 preserves historical watch/intent/operation bytes and creates only bou
     const media = await db.mediaItem.create({
       data: { kind: "movie", title: "Historical" },
     });
-    await db.$transaction(async (tx) =>
-      lockDefaultScopes(tx, [defaultScope(media.id)], { createMissing: true }),
-    );
+    await db.$executeRaw`
+      INSERT INTO "MediaEditionDefinition" ("rootMediaId", "key", "policy", "pathLabel", "plexLabel", "displayLabel")
+      VALUES (${media.id}, 'default', 'default', '', '', 'Default')
+    `;
+    await db.$executeRaw`
+      INSERT INTO "MediaIntent" ("mediaId", "edition", "editionRootId", "updatedAt")
+      VALUES (${media.id}, 'default', ${media.id}, NOW())
+    `;
     const user = await db.mediaUser.create({
       data: {
         plexAccountId: crypto.randomUUID(),
         displayName: "Historical user",
       },
     });
-    await db.watchState.create({
-      data: {
-        ...defaultScope(media.id),
-        userId: user.id,
-        watched: true,
-        observedAt: new Date("2020-01-01"),
-        source: "plex_current",
-      },
-    });
+    await db.$executeRaw`
+      INSERT INTO "WatchState" ("userId", "mediaId", "edition", "watched", "observedAt", "source")
+      VALUES (${user.id}, ${media.id}, 'default', true, '2020-01-01T00:00:00.000Z'::timestamp, 'plex_current')
+    `;
     await db.operation.create({
       data: {
         idempotencyKey: crypto.randomUUID(),

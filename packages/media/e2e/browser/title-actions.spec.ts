@@ -2,7 +2,6 @@ import { expect } from "@playwright/test";
 import { z } from "zod";
 import { DefaultCommandV2Schema } from "#shared/editions/commands.ts";
 import { DefaultTargetViewSchema } from "#shared/editions/target-view.ts";
-import { MovieLifecycleCommandV4Schema } from "#shared/movie-editions/lifecycle/lifecycle-v4.ts";
 import { requestId } from "#testing/fixture-api/fixtures/requests.ts";
 import {
   FEATURED,
@@ -128,15 +127,13 @@ test.describe("the primary action follows the title's state", () => {
     });
   }
 
-  test("holding a leaving film sends the keep command for that version", async ({
-    page,
-  }) => {
+  test("holding a leaving film sends the keep command", async ({ page }) => {
     const film = titleNamed("Get Out");
     await open(page, "member", mediaPath(film.id));
     await allowWrites(page);
     await expect(page.getByText(/unless someone keeps it/u)).toBeVisible();
     const sent: unknown[] = [];
-    await page.route(/\/movie-editions\/default\/actions$/u, async (route) => {
+    await page.route(/\/api\/v1\/media\/[^/]+\/commands$/u, async (route) => {
       sent.push(route.request().postDataJSON());
       await route.fulfill({
         status: 409,
@@ -150,10 +147,7 @@ test.describe("the primary action follows the title's state", () => {
       "This title changed. Your action was not applied.",
     );
     // Exactly one command, and one the API accepts.
-    const [command] = z
-      .array(MovieLifecycleCommandV4Schema)
-      .length(1)
-      .parse(sent);
+    const [command] = z.array(DefaultCommandV2Schema).length(1).parse(sent);
     expect(command).toMatchObject({
       scope: { mediaId: film.id, edition: "default" },
       command: { action: "keep" },
@@ -171,7 +165,7 @@ test.describe("the primary action follows the title's state", () => {
     // to let go, so withdrawing is the way out of this one part.
     const season = seasonId(series, 2);
     await page.route(
-      new RegExp(`/api/v2/media/${season}/targets/default$`, "u"),
+      new RegExp(`/api/v1/media/${season}/targets/default$`, "u"),
       async (route) => {
         const response = await route.fetch();
         const context = DefaultTargetViewSchema.parse(await response.json());
@@ -190,7 +184,7 @@ test.describe("the primary action follows the title's state", () => {
     await open(page, "member", mediaPath(season));
     await allowWrites(page);
     const sent: unknown[] = [];
-    await page.route(/\/api\/v2\/media\/[^/]+\/commands$/u, async (route) => {
+    await page.route(/\/api\/v1\/media\/[^/]+\/commands$/u, async (route) => {
       sent.push(route.request().postDataJSON());
       await route.fulfill({
         json: {

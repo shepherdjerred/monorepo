@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   UpgradeOverlapScopeV1Schema,
   type UpgradeOverlapScopeV1,
@@ -26,12 +25,10 @@ export async function hasMediaUpgradeExposureAbortV1(
   tx: Prisma.TransactionClient,
   scope: UpgradeOverlapScopeV1,
   coordinatorOperationId: string,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const idempotencyKey = key(scope, coordinatorOperationId);
   const row = await tx.operation.findUnique({ where: { idempotencyKey } });
   if (row === null) return false;
-  budget.consume(1);
   const record = Cancellation.parse(
     readEnvelope(row, kind, idempotencyKey, scope).value,
   );
@@ -49,16 +46,8 @@ export async function assertMediaUpgradeExposureActiveV1(
   tx: Prisma.TransactionClient,
   scope: UpgradeOverlapScopeV1,
   coordinatorOperationId: string,
-  budget: PublicationAuthorityReadBudget,
 ) {
-  if (
-    await hasMediaUpgradeExposureAbortV1(
-      tx,
-      scope,
-      coordinatorOperationId,
-      budget,
-    )
-  )
+  if (await hasMediaUpgradeExposureAbortV1(tx, scope, coordinatorOperationId))
     throw new UpgradeOverlapObsolete("upgrade_exposure_aborted");
 }
 

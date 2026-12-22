@@ -2,7 +2,7 @@ import type { MediaAutomationContext } from "#automation/context.ts";
 import { serializable } from "#automation/store.ts";
 import { ProviderIdSchema } from "#automation/providers.ts";
 import { IntegrationError } from "#integrations/http.ts";
-import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
 import {
   NativeFeedProviderSchema,
   readFeedCursorV1,

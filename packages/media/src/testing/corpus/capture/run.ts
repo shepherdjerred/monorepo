@@ -4,11 +4,9 @@ import type { SourceInventory } from "#domain/resolved-contract.ts";
 import {
   inventoryProfiles,
   type InventorySource,
-} from "#migration/source-inventory.ts";
-import {
-  ProfileSnapshotSchema,
-  snapshotHash,
-} from "#migration/profile-import.ts";
+} from "#testing/corpus/capture/source-inventory.ts";
+import { ProfileSnapshotSchema } from "#automation/resolved-evidence/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import { captureInstalledCatalog } from "./manager.ts";
 import { omitPrivateEpisodeTitles } from "./privacy.ts";
 import { captureStage, PrivateCaptureError } from "./diagnostics.ts";

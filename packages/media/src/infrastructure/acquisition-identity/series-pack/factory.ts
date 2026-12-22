@@ -31,7 +31,6 @@ export async function selectedSeriesPackIdentityV1(
     throw new Error("Series pack acquisition lost its original invocation");
   // The actual coordinator and supplied ReleaseCandidate are historical parents,
   // although their bounded operational reads precede this explicit dispatch.
-  invocation.budget.consume(2);
   return assertSeriesPackAuthorityV1(
     tx,
     {

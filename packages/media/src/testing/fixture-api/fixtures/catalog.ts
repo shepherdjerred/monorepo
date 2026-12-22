@@ -30,6 +30,7 @@ import {
   libraryPolicy,
 } from "./library.ts";
 import { AIRINGS, TITLES, type Title } from "./titles.ts";
+import { fixtureViewerWatch } from "./watched.ts";
 
 type CatalogItem = z.input<typeof CatalogItemSchema>;
 type CatalogPage = z.input<typeof CatalogSearchSchema>;
@@ -165,10 +166,11 @@ function libraryAccess(
 }
 
 function asRead(item: CatalogItem, scenario: FixtureScenario): CatalogItem {
+  const viewerWatch = fixtureViewerWatch(item.kind, item.externalId, scenario);
   // Nothing is known of the library, or (`new-household`) nothing is in it.
   return scenario === "new-household" || libraryAccess(scenario) === "stale"
-    ? { ...item, library: null }
-    : item;
+    ? { ...item, library: null, viewerWatch }
+    : { ...item, viewerWatch };
 }
 
 function pageOf(

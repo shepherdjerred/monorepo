@@ -1,16 +1,9 @@
 import { z } from "zod";
-import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import {
   allHouseholdInterestsReleased,
   type RequesterWatchContext,
 } from "./requester-watch.ts";
-import {
-  ItemSchema,
-  eligibleRequester,
-  isReadiness,
-  publishedItemCurrent,
-} from "./readiness.ts";
-import { defaultIntent } from "#shared/editions/scope.ts";
+import { eligibleRequester, isReadiness } from "./readiness.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { CredentialCipher } from "#application/security.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
@@ -20,34 +13,25 @@ import {
 } from "#shared/notification-authority.ts";
 import { messageBindingCurrent } from "./binding-current.ts";
 import { assertBoundMediaCohort } from "#automation/retention/binding.ts";
-import { assertRetentionPlexProjection } from "#infrastructure/plex-binding/retention.ts";
-import { readMovieNoticeV4 } from "#shared/movie-editions/notifications-v4.ts";
-import { composeMovieNoticeV4 } from "#automation/movie-editions/notifications/message.ts";
-import type { PreparedMovieNoticeV4 } from "#automation/movie-editions/notifications/authority.ts";
-import {
-  readMovieRetentionWarningV4,
-  movieRetentionWarningMatches,
-} from "#shared/movie-editions/retention-v4.ts";
-import { movieEditionDisplayLabel } from "#shared/movie-editions/registry.ts";
 import { retentionWarningCurrent } from "./retention-warning.ts";
-import { readMovieRemovalNoticeV4 } from "#shared/movie-editions/removal-v4.ts";
-import { composeMovieRemovalNoticeV4 } from "#automation/movie-editions/notifications/removal-message.ts";
-import type { PreparedMovieRemovalNoticeV4 } from "#automation/movie-editions/notifications/removal-authority.ts";
-import { readMovieInterventionNoticeV4 } from "#shared/movie-editions/intervention/v4.ts";
-import { composeMovieInterventionV4 } from "#automation/movie-editions/notifications/intervention/message.ts";
-import type { PreparedMovieInterventionV4 } from "#automation/movie-editions/notifications/intervention/authority.ts";
-import { composeEmailVerification, personalTarget } from "./recipient.ts";
+import { personalTarget } from "./recipient.ts";
 import { composeInterestCheck } from "./interest-check.ts";
 import { retentionWarningText } from "./copy.ts";
 import { householdRetentionState } from "#infrastructure/request-interest/protection.ts";
 import { interventionCurrent } from "./intervention-policy.ts";
+import {
+  BatchSchema,
+  itemCurrent,
+  loadCurrentDeliveryMedia,
+  sharedMessage,
+  verificationMessage,
+} from "./message-channels.ts";
+import {
+  composeSensibleMessage,
+  composeSubtitleBatchMessage,
+  SENSIBLE_EVENT_KINDS,
+} from "./dispatch/compose.ts";
 
-export const BatchSchema = z.object({
-  items: z.array(ItemSchema).max(1000),
-  ownerOnly: z.boolean(),
-  recoveryEpoch: z.number().int(),
-  operationId: z.string().optional(),
-});
 export const deliveryInclude = {
   event: true,
   user: { include: { notificationPreference: true } },
@@ -64,9 +48,6 @@ export type Message = {
 type Context = {
   cipher: CredentialCipher;
   publicOrigin: string;
-  movieNotice?: PreparedMovieNoticeV4 | undefined;
-  movieRemoval?: PreparedMovieRemovalNoticeV4;
-  movieIntervention?: PreparedMovieInterventionV4;
   onUnavailable?: (reason: string) => void;
 } & RequesterWatchContext &
   Pick<
@@ -83,42 +64,15 @@ export function eventMediaIds(delivery: Delivery): string[] {
       : [delivery.event.mediaId];
 }
 
-function noteUnavailable(context: Context, reason: string): null {
-  context.onUnavailable?.(reason);
-  return null;
-}
-
-async function composeMovieV4Message(
-  tx: Prisma.TransactionClient,
-  context: Context,
-  delivery: Delivery,
-): Promise<Message | null | undefined> {
-  if (readMovieInterventionNoticeV4(delivery.event.payload) !== null)
-    return composeMovieInterventionV4(tx, context, delivery);
-  if (readMovieRemovalNoticeV4(delivery.event.payload) !== null)
-    return composeMovieRemovalNoticeV4(tx, context, delivery);
-  if (readMovieNoticeV4(delivery.event.payload) !== null)
-    return composeMovieNoticeV4(
-      tx,
-      {
-        ...context,
-        movieNotice: context.movieNotice,
-        captureFreshness: context.captureFreshness,
-      },
-      delivery,
-    );
-  return undefined;
-}
-
 export async function composeMessage(
   tx: Prisma.TransactionClient,
   context: Context,
   delivery: Delivery,
 ): Promise<Message | null> {
-  const movieV4 = await composeMovieV4Message(tx, context, delivery);
-  if (movieV4 !== undefined) return movieV4;
-  if (!(await messageBindingCurrent(tx, context, delivery)))
-    return noteUnavailable(context, "binding_not_current");
+  if (!(await messageBindingCurrent(tx, context, delivery))) {
+    context.onUnavailable?.("binding_not_current");
+    return null;
+  }
   if (delivery.channel === "discord_shared")
     return delivery.event.kind === "interest_check"
       ? null
@@ -126,26 +80,58 @@ export async function composeMessage(
   if (
     delivery.channel === "discord" &&
     (await context.personalDiscordAvailable?.()) !== true
-  )
-    return noteUnavailable(context, "personal_discord_unavailable");
+  ) {
+    context.onUnavailable?.("personal_discord_unavailable");
+    return null;
+  }
+  return composePersonalMessage(tx, context, delivery);
+}
+
+async function composePersonalMessage(
+  tx: Prisma.TransactionClient,
+  context: Context,
+  delivery: Delivery,
+): Promise<Message | null> {
   if (delivery.event.kind === "interest_check")
     return composeInterestCheck(tx, context.publicOrigin, delivery);
   if (delivery.event.kind === "email_verification")
-    return composeEmailVerification(tx, context, delivery);
+    return verificationMessage(tx, context, delivery);
   const target = personalTarget(delivery);
-  if (target === null)
-    return noteUnavailable(context, "recipient_disabled_or_unverified");
+  if (target === null) {
+    context.onUnavailable?.("recipient_disabled_or_unverified");
+    return null;
+  }
   if (delivery.event.kind === "owner_health") {
     const proof = OwnerHealthSchema.parse(delivery.event.payload);
     return {
       ...target,
       subject: "Media automation needs owner attention",
-      text: `${ownerHealthDescriptions[proof.reason]}\nReview recovery protections before resuming automation; opening this page does not restore writer or storage authority.\n${new URL("/recovery", context.publicOrigin).toString()}`,
+      text: `${ownerHealthDescriptions[proof.reason]}\nReview system status in Manage before resuming automation.\n${new URL("/manage", context.publicOrigin).toString()}`,
     };
+  }
+  if (SENSIBLE_EVENT_KINDS.has(delivery.event.kind)) {
+    return composeSensibleMessage(tx, context.publicOrigin, delivery, target);
   }
   return delivery.event.kind === "retention_warning"
     ? warning(tx, context, delivery, target)
     : batchMessage(tx, context, delivery, target);
+}
+
+function batchSummary(
+  titles: readonly string[],
+  items: readonly { mediaId: string }[],
+) {
+  const title =
+    titles.length === 0
+      ? "Media"
+      : titles.length === 1
+        ? (titles[0] ?? "Media")
+        : `${String(titles.length)} requested titles`;
+  const path =
+    titles.length === 1 && items.length === 1
+      ? `/media/${encodeURIComponent(items[0]?.mediaId ?? "")}`
+      : "/notifications";
+  return { title, path };
 }
 
 async function batchMessage(
@@ -160,30 +146,29 @@ async function batchMessage(
     (batch.ownerOnly && delivery.user.role !== "owner")
   )
     return null;
-  const titles = await eligibleTitles(tx, delivery, {
-    batch,
-    movieAccess: context.movieAccess,
-    captureFreshness: context.captureFreshness,
-  });
+  const eligible = await eligibleTitles(tx, delivery, { batch });
+  const titles = eligible.map((entry) => entry.title);
   if (!(await interventionCurrent(tx, delivery, batch, titles.length)))
     return null;
   if (
     titles.length === 0 &&
     (!batch.ownerOnly || isReadiness(delivery.event.kind))
-  )
-    return noteUnavailable(context, "no_eligible_ready_titles");
+  ) {
+    context.onUnavailable?.("no_eligible_ready_titles");
+    return null;
+  }
+  if (delivery.event.kind === "subtitles_ready") {
+    const formatted = composeSubtitleBatchMessage({
+      payload: delivery.event.payload,
+      eligibleMediaIds: new Set(eligible.map((entry) => entry.mediaId)),
+      publicOrigin: context.publicOrigin,
+      target,
+    });
+    if (formatted !== null) return formatted;
+  }
   const description = descriptions[delivery.event.kind];
   if (description === undefined) throw new Error("Unknown notification kind");
-  const title =
-    titles.length === 0
-      ? "Media"
-      : titles.length === 1
-        ? (titles[0] ?? "Media")
-        : `${String(titles.length)} requested titles`;
-  const path =
-    titles.length === 1 && batch.items.length === 1
-      ? `/media/${encodeURIComponent(batch.items[0]?.mediaId ?? "")}`
-      : "/notifications";
+  const { title, path } = batchSummary(titles, batch.items);
   return {
     ...target,
     subject: `Media: ${title.slice(0, 160)}`,
@@ -194,33 +179,15 @@ async function batchMessage(
   };
 }
 
-async function loadCurrentDeliveryMedia(
-  tx: Prisma.TransactionClient,
-  item: { mediaId: string; generation: number },
-  recoveryEpoch: number,
-) {
-  const media = await tx.mediaItem.findUniqueOrThrow({
-    where: { id: item.mediaId },
-    include: { intents: { where: { edition: "default" } } },
-  });
-  const intent = defaultIntent(media.intents);
-  return intent?.generation === item.generation &&
-    intent.automationEpoch === recoveryEpoch
-    ? media
-    : null;
-}
-
 async function eligibleTitles(
   tx: Prisma.TransactionClient,
   delivery: Delivery,
   input: {
     batch: z.infer<typeof BatchSchema>;
-    movieAccess: MovieChoiceAccess | undefined;
-    captureFreshness: Context["captureFreshness"];
   },
-): Promise<string[]> {
+): Promise<{ mediaId: string; title: string }[]> {
   const { batch } = input;
-  const titles: string[] = [];
+  const titles: { mediaId: string; title: string }[] = [];
   for (const item of batch.items) {
     const media = await loadCurrentDeliveryMedia(
       tx,
@@ -232,11 +199,8 @@ async function eligibleTitles(
       ownerOnly: batch.ownerOnly,
       userId: delivery.userId,
       mediaId: item.mediaId,
-      mediaKind: media.kind,
       eventKind: delivery.event.kind,
       item,
-      movieAccess: input.movieAccess,
-      captureFreshness: input.captureFreshness,
     });
     if (subtitleLanguages === null) continue;
     if (
@@ -248,7 +212,7 @@ async function eligibleTitles(
       ))
     )
       continue;
-    titles.push(media.title);
+    titles.push({ mediaId: item.mediaId, title: media.title });
   }
   return titles;
 }
@@ -263,89 +227,12 @@ const descriptions: Record<string, string> = {
   files_purged: "has been removed",
 };
 
-async function sharedMessage(
-  tx: Prisma.TransactionClient,
-  context: Context,
-  delivery: Delivery,
-): Promise<Message | null> {
-  if (
-    !["media_available", "media_upgraded"].includes(delivery.event.kind) ||
-    delivery.user.role !== "owner"
-  )
-    return null;
-  const settings = await context.sharedAnnouncements?.();
-  if (
-    settings?.enabled !== true ||
-    !settings.available ||
-    settings.channelId === "" ||
-    (delivery.event.kind === "media_upgraded" && !settings.upgrades)
-  )
-    return null;
-  const batch = BatchSchema.extend({ channelId: z.string() }).parse(
-    delivery.event.payload,
-  );
-  if (
-    batch.channelId !== settings.channelId ||
-    batch.recoveryEpoch !== delivery.recoveryEpoch
-  )
-    return null;
-  const titles: string[] = [];
-  for (const item of batch.items) {
-    const media = await loadCurrentDeliveryMedia(
-      tx,
-      item,
-      delivery.recoveryEpoch,
-    );
-    if (
-      media !== null &&
-      (await itemCurrent(tx, delivery.event.kind, item, delivery.recoveryEpoch))
-    )
-      titles.push(media.title);
-  }
-  if (titles.length === 0) return null;
-  return {
-    channel: "discord_shared",
-    recipient: settings.channelId,
-    subject:
-      delivery.event.kind === "media_upgraded"
-        ? "Plex library upgrades"
-        : "New in Plex",
-    text: `${String(titles.length)} title(s):\n${titles
-      .slice(0, 10)
-      .map((title) => title.slice(0, 100))
-      .join("\n")}`,
-  };
-}
-
-async function itemCurrent(
-  tx: Prisma.TransactionClient,
-  kind: string,
-  item: z.infer<typeof ItemSchema> & { subtitleLanguages?: readonly string[] },
-  epoch: number,
-): Promise<boolean> {
-  if (["media_available", "media_upgraded", "subtitles_ready"].includes(kind)) {
-    return publishedItemCurrent(tx, kind, item, epoch);
-  }
-  if (kind === "files_quarantined" || kind === "files_purged") {
-    const decision = await tx.retentionDecision.findUnique({
-      where: { id: item.decisionId ?? "" },
-    });
-    return (
-      decision?.edition === "default" &&
-      decision.state === (kind === "files_purged" ? "purged" : "quarantined")
-    );
-  }
-  return true;
-}
-
 async function warning(
   tx: Prisma.TransactionClient,
   context: Context,
   delivery: Delivery,
   target: { channel: "email" | "discord"; recipient: string },
 ): Promise<Message | null> {
-  const scoped = readMovieRetentionWarningV4(delivery.event.payload);
-  const edition = scoped?.scope.edition ?? "default";
   const { decisionId, generation } = z
     .object({ decisionId: z.string(), generation: z.number().int() })
     .parse(delivery.event.payload);
@@ -354,8 +241,8 @@ async function warning(
     include: {
       media: {
         include: {
-          intents: { where: { edition } },
-          holds: { where: { edition } },
+          intents: { where: { edition: "default" } },
+          holds: { where: { edition: "default" } },
         },
       },
     },
@@ -364,38 +251,17 @@ async function warning(
     decision === null ||
     !retentionWarningCurrent(decision, {
       mediaId: delivery.event.mediaId,
-      edition,
       generation,
       epoch: delivery.recoveryEpoch,
     })
   )
     return null;
-  if (
-    scoped !== null &&
-    !movieRetentionWarningMatches(scoped, {
-      decision,
-      recoveryEpoch: delivery.recoveryEpoch,
-      eventId: delivery.event.id,
-      scope: context.binding?.cohort.movieScope,
-    })
-  )
-    return null;
   if (context.binding === undefined) return null;
-  const binding = await assertBoundMediaCohort(
-    tx,
-    context.binding.cohort,
-    context.binding.freshness,
-  );
-  await assertRetentionPlexProjection(
-    tx,
-    { decisionId: decision.id, ...binding },
-    context.binding.freshness,
-    context.binding.budget,
-  );
+  await assertBoundMediaCohort(tx, context.binding.cohort);
   const household = await householdRetentionState(
     tx,
     decision.mediaId,
-    edition,
+    "default",
   );
   if (
     household.reason !== null ||
@@ -405,10 +271,7 @@ async function warning(
     !(await allHouseholdInterestsReleased(tx, context))
   )
     return null;
-  const title =
-    scoped === null
-      ? decision.media.title
-      : `${decision.media.title} (${movieEditionDisplayLabel(edition)})`;
+  const title = decision.media.title;
   return {
     ...target,
     subject: `Media: ${title.slice(0, 160)}`,

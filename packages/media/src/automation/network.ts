@@ -5,15 +5,11 @@ import {
   DeliveryBootstrapSchema,
   createGates,
 } from "./network/bootstrap.ts";
+import { createPlexRuntimeFacets } from "./network/plex-facets.ts";
 import {
-  createPlexRuntimeFacets,
-  createNativePlexFacet,
-  createNativePlanObservers,
-} from "./network/plex-facets.ts";
-import { createNativeFileFacets } from "./network/native-files.ts";
-import { createSeriesPackNativeCompensationFileFacetV1 } from "./native-compensation/series-pack/facet.ts";
-import { createSeriesPackNativeCompensationNetworkFacetV1 } from "#migration/native-compensation/series-pack/facet.ts";
-import { capturePublicationExecution } from "./publication-proof/invocation.ts";
+  capturePublicationExecution,
+  type PublicationExecution,
+} from "./publication-proof/invocation.ts";
 import { z } from "zod";
 import { createDatabase } from "#infrastructure/database.ts";
 import { CredentialCipher } from "#application/security.ts";
@@ -26,11 +22,11 @@ import { createRequestInterestReconciler } from "./request-interests.ts";
 import { createLibraryMaintenanceFacets } from "./network/library-maintenance.ts";
 import { presentationActivities } from "./plex-presentation/activities.ts";
 import { QbittorrentClient } from "#integrations/qbittorrent.ts";
-import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
-import { PlexAccessSchema } from "#shared/plex-binding/contract.ts";
+import {
+  PlexAccessSchema,
+  type PlexExecution,
+} from "#shared/plex-events/contract.ts";
 import { DatabaseProviderRegistry } from "./providers.ts";
-import { createMovieNetworkFacetV4 } from "./movie-editions/activities.ts";
-import { createMovieFileFacetV4 } from "./files/movie-editions/activities.ts";
 import { createCatalogCoverageFacet } from "./reconciliation/library-series.ts";
 import { TmdbClient } from "#integrations/tmdb.ts";
 import type { MediaAutomationContext } from "./context.ts";
@@ -45,50 +41,17 @@ import { createMediaNetworkActivities } from "./network/activities.ts";
 import { createSeriesPackFeedFacetV1 } from "./feeds/series-pack/facet.ts";
 import { createSeedingNetworkFacet } from "./seeding/facet.ts";
 import { createProviderFeedNetworkFacetV1 } from "./feeds/facet.ts";
-import {
-  requirePlexExclusionProof,
-  refreshPlexExclusionProofs,
-} from "./plex-exclusion/proof.ts";
-import { PlexMaintenanceClient } from "#integrations/plex-maintenance.ts";
-import { createLegacyObserver } from "#integrations/legacy-observer/runtime.ts";
-import { retirementObserver } from "#infrastructure/handoff/retirement/observer.ts";
-import {
-  refreshManagedWriterLease,
-  refreshWriterLease,
-} from "#infrastructure/handoff/lease.ts";
-import type { Database } from "#infrastructure/database.ts";
-import { refreshManagedStorage } from "#infrastructure/handoff/managed-storage.ts";
-import { refreshStorageAuthorities } from "#infrastructure/handoff/storage-observer.ts";
-import { requireStorageAuthority } from "#infrastructure/handoff/storage.ts";
-import { createHandoffNetworkActivities } from "./network/handoff.ts";
-import { createHandoffFileActivities } from "./handoff/activities.ts";
-import {
-  createLibraryHandoffFileFacet,
-  createLibraryHandoffNetworkFacet,
-} from "./handoff/plex-edit-facets.ts";
-import { createNativeFileActivities } from "./native-recovery/activities.ts";
-import { createSubtitleReplacementActivities } from "./subtitle-replacement/activities.ts";
-import { createMovieSubtitleReplacementFileFacet } from "./movie-editions/subtitle-replacement/facet.ts";
-import { createSubtitleReplacementNetworkActivities } from "#infrastructure/subtitle-replacement/activities.ts";
-import { createNativePlexObserver } from "#migration/native-plex/review.ts";
-import { observePairedCompensationExecution } from "#migration/native-plex/compensation.ts";
-import { observePairedArchiveCleanup } from "#migration/native-plex/archive.ts";
-import { createNativeQuarantineFileActivities } from "#automation/native-quarantine/activities.ts";
-import type { FileContext } from "./files/types.ts";
+import { verifyStaticPlexIgnoreMarkers } from "#filesystem/operations-io.ts";
+import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
+import { FileGuardError, type FileContext } from "./files/types.ts";
 import { createCapacityFileProducer } from "./capacity/files.ts";
-import { createCapacityNetworkProducer } from "./capacity/network.ts";
 import { createPlexEventActivities } from "./plex-events/activities.ts";
-import { createNativeArchiveFileActivities } from "./native-archive/activities.ts";
-import type { NativeArchiveExecution } from "./native-archive/execution.ts";
-import { createNativeArchiveNetworkActivities } from "#migration/native-archive/activities.ts";
-import { createNativeCompensationNetworkActivities } from "#migration/native-compensation/activities.ts";
-import { createNativeCompensationFileActivities } from "./native-compensation/activities.ts";
-import type { NativeCompensationExecutionContext } from "#shared/native-recovery/compensation-runtime.ts";
 import { createMediaPathMapping } from "#filesystem/media-paths.ts";
 import {
   createAcquisitionNetworkFacet,
   createAcquisitionFileFacet,
 } from "./acquisition-management/facets.ts";
+import { createMediaVariantDecisionClient } from "./variants/decisions.ts";
 
 export async function createMediaNetworkContext(
   environment: Record<string, string | undefined>,
@@ -123,38 +86,16 @@ export async function createMediaNetworkContext(
       publicOrigin: config.PUBLIC_ORIGIN,
     }),
     async plexAccess(sectionType) {
-      const key =
+      const configured = await behavior.get(
         sectionType === "movie"
           ? "permittedMovieSectionId"
-          : "permittedTvSectionId";
-      const configured = await behavior.get(key);
+          : "permittedTvSectionId",
+      );
       return PlexAccessSchema.parse({
         serverMachineId: config.PLEX_SERVER_MACHINE_ID,
         sectionId: configured.value,
         sectionType,
       });
-    },
-    refreshWriterLease: async (signal?: AbortSignal) =>
-      refreshMediaRuntimeAuthorities(
-        db,
-        createLegacyObserver(environment),
-        signal,
-      ),
-    async refreshExclusionProofs(signal?: AbortSignal) {
-      const [movie, series] = await Promise.all([
-        behavior.get("permittedMovieSectionId"),
-        behavior.get("permittedTvSectionId"),
-      ]);
-      await refreshPlexExclusionProofs(
-        db,
-        new PlexMaintenanceClient(plexConfig),
-        {
-          machineId: config.PLEX_SERVER_MACHINE_ID,
-          movieSectionId: movie.value,
-          tvSectionId: series.value,
-        },
-        signal,
-      );
     },
     async permittedSections() {
       const [movie, series] = await Promise.all([
@@ -170,6 +111,8 @@ export async function createMediaNetworkContext(
     ),
     cipher,
     providers: new DatabaseProviderRegistry(db, cipher),
+    variantDecisions:
+      createMediaVariantDecisionClient(environment) ?? undefined,
     plex: new PlexClient(plexConfig),
     userPlex: (token) => new PlexClient({ ...plexConfig, token }),
     qbittorrent: new QbittorrentClient({
@@ -185,24 +128,14 @@ export async function createMediaNetworkContext(
   };
 }
 
-/** Managed storage and legacy handoff evidence have independent authority. */
-export async function refreshMediaRuntimeAuthorities(
-  db: Database,
-  observer: ReturnType<typeof createLegacyObserver>,
-  signal?: AbortSignal,
-): Promise<void> {
-  const observe = () => retirementObserver(db, observer).observe(signal);
-  if (await refreshManagedStorage(db, observer, signal))
-    return refreshManagedWriterLease(db, observe, signal);
-  await refreshWriterLease(db, observe);
-  await refreshStorageAuthorities(db, observer, signal);
-}
+export type MediaExecutionContext = Omit<PublicationExecution, "checkpoint"> & {
+  checkpoint: (phase: string) => Promise<void>;
+};
 
 export async function createMediaFileRuntime(
   environment: Record<string, string | undefined>,
   checkpoint: (phase: string) => Promise<void>,
-  archiveExecution: () => NativeArchiveExecution,
-  compensationExecution: () => NativeCompensationExecutionContext,
+  publicationExecution: () => MediaExecutionContext,
 ) {
   const config = FilesBootstrapSchema.parse(environment);
   const db = createDatabase(config.DATABASE_URL);
@@ -248,51 +181,18 @@ export async function createMediaFileRuntime(
     }),
     checkpoint,
     publicationExecution: () =>
-      capturePublicationExecution(compensationExecution, "publication"),
-    verifyStorageAuthority: (root) =>
-      requireStorageAuthority(
-        db,
-        root.library,
-        config.MEDIA_FILE_WORKER_POD_UID,
-      ),
+      capturePublicationExecution(publicationExecution, "publication"),
+    verifyStorageAuthority: async () => {
+      const authority = await runtimeAuthority(db);
+      if (!authority.active) throw new FileGuardError("runtime_paused");
+    },
     enabled: createGates(config.ENVIRONMENT),
-    verifyPlexExclusion: (root) => requirePlexExclusionProof(db, root),
+    verifyPlexExclusion: (root) => verifyStaticPlexIgnoreMarkers(root),
   };
-  const activities = {
-    ...createNativeCompensationFileActivities(
-      { files: fileContext, workerPodUid: config.MEDIA_FILE_WORKER_POD_UID },
-      compensationExecution,
-    ),
-    ...createNativeArchiveFileActivities(
-      { files: fileContext, workerPodUid: config.MEDIA_FILE_WORKER_POD_UID },
-      archiveExecution,
-    ),
-    ...createMediaFileActivities(fileContext),
-    ...createSubtitleReplacementActivities(fileContext),
-    ...createHandoffFileActivities({
-      files: fileContext,
-      workerPodUid: config.MEDIA_FILE_WORKER_POD_UID,
-    }),
-    ...createNativeFileActivities({
-      files: fileContext,
-      workerPodUid: config.MEDIA_FILE_WORKER_POD_UID,
-    }),
-    ...createNativeQuarantineFileActivities({
-      files: fileContext,
-      workerPodUid: config.MEDIA_FILE_WORKER_POD_UID,
-    }),
-  };
-  const workerPodUid = config.MEDIA_FILE_WORKER_POD_UID;
-  const workerContext = { files: fileContext, workerPodUid };
+  const activities = createMediaFileActivities(fileContext);
   return {
     activities,
     acquisition: createAcquisitionFileFacet(fileContext),
-    movie: createMovieFileFacetV4(fileContext),
-    movieReplacement: createMovieSubtitleReplacementFileFacet(fileContext),
-    libraryHandoff: createLibraryHandoffFileFacet(workerContext),
-    nativeFiles: createNativeFileFacets(workerContext),
-    seriesPackNativeCompensation:
-      createSeriesPackNativeCompensationFileFacetV1(workerContext),
     capacity: {
       sampleMediaCapacity: createCapacityFileProducer({
         db,
@@ -301,7 +201,6 @@ export async function createMediaFileRuntime(
           return flag.value;
         },
         roots: { movies: roots.movies.library, tv: roots.tv.library },
-        workerPodUid,
       }),
     },
     close: () => db.$disconnect(),
@@ -311,16 +210,11 @@ export async function createMediaFileRuntime(
 export async function createMediaNetworkRuntime(
   environment: Record<string, string | undefined>,
   watchExecution: MediaAutomationContext["watchExecution"],
-  archiveExecution: () => NativeArchiveExecution,
   executions: {
-    compensation: () => NativeCompensationExecutionContext;
-    plexBinding: () => PlexBindingExecution;
+    plexBinding: () => PlexExecution;
   },
 ) {
-  const {
-    compensation: compensationExecution,
-    plexBinding: plexBindingExecution,
-  } = executions;
+  const { plexBinding: plexBindingExecution } = executions;
   const config = DeliveryBootstrapSchema.parse(environment);
   const temporal = createMediaWorkflowStarter({
     address: config.TEMPORAL_ADDRESS,
@@ -357,10 +251,9 @@ export async function createMediaNetworkRuntime(
       const flag = await behavior.get("personalDiscordEnabled");
       return config.DISCORD_BOT_TOKEN !== undefined && flag.value;
     },
-    notify: async (message, mutation) => {
+    notify: async (message) => {
       const delivery = await deliveryConfig();
-      mutation?.beforeMutation();
-      return createNotificationTransport(delivery)(message, mutation);
+      return createNotificationTransport(delivery)(message);
     },
     reconcileNotification: async (input) =>
       createNotificationReceiptReader(await deliveryConfig())(input),
@@ -384,20 +277,7 @@ export async function createMediaNetworkRuntime(
     ...createSubtitleActivities(context),
   };
   const bootstrap = NetworkBootstrapSchema.parse(environment);
-  const nativeContext = {
-    ...context,
-    observer: retirementObserver(context.db, createLegacyObserver(environment)),
-    expectedServerMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-  };
-  const observeNative = createNativePlexObserver(nativeContext);
-  const handoff = createHandoffNetworkActivities(context, {
-    observer: createLegacyObserver(environment),
-    expectedServerMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
-    serverUrl: bootstrap.PLEX_SERVER_URL,
-    publicOrigin: bootstrap.PUBLIC_ORIGIN,
-  });
   return {
-    libraryHandoff: createLibraryHandoffNetworkFacet(nativeContext),
     acquisition: createAcquisitionNetworkFacet(context),
     seeding: createSeedingNetworkFacet(context),
     providerFeed: createProviderFeedNetworkFacetV1(context),
@@ -427,65 +307,16 @@ export async function createMediaNetworkRuntime(
       matchSeriesPackFeedSource: createSeriesPackFeedFacetV1(context),
     },
     catalogCoverage: createCatalogCoverageFacet(context),
-    movie: createMovieNetworkFacetV4(context),
-    nativePlex: createNativePlexFacet(nativeContext, observeNative),
-    seriesPackNativeCompensation:
-      createSeriesPackNativeCompensationNetworkFacetV1(nativeContext),
     ...createPlexRuntimeFacets(context, async () => {
       const flag = await behavior.get("plexEventHintsEnabled");
       return flag.value;
     }),
-    capacity: {
-      observeMediaCapacityMounts: createCapacityNetworkProducer({
-        db: context.db,
-        enabled: async () => {
-          const flag = await behavior.get("capacityObservationEnabled");
-          return flag.value;
-        },
-        observeMounts: (signal) =>
-          createLegacyObserver(environment).observeCanonicalMounts(signal),
-      }),
-    },
     activities: {
-      ...createNativeCompensationNetworkActivities(
-        nativeContext,
-        compensationExecution,
-      ),
       ...createMediaNetworkActivities(context, lifecycle),
-      ...createNativeArchiveNetworkActivities({
-        ...nativeContext,
-        archiveExecution,
-      }),
       ...createPlexEventActivities(context, async () => {
         const flag = await behavior.get("plexEventHintsEnabled");
         return flag.value;
       }),
-      ...createSubtitleReplacementNetworkActivities(context.db),
-      ...createNativePlanObservers(observeNative, plexBindingExecution),
-      observeNativeCompensationExecution: (
-        input: Parameters<typeof observePairedCompensationExecution>[1],
-      ) =>
-        observePairedCompensationExecution(
-          nativeContext,
-          input,
-          plexBindingExecution(),
-        ),
-      observeNativeArchiveCleanup: (
-        input: Parameters<typeof observePairedArchiveCleanup>[1],
-      ) =>
-        observePairedArchiveCleanup(
-          nativeContext,
-          input,
-          plexBindingExecution(),
-        ),
-      nativeRecoveryState: async (input: { planId: string }) => {
-        const plan = await context.db.nativeRecoveryPlan.findUniqueOrThrow({
-          where: { id: input.planId },
-          include: { receipt: true },
-        });
-        return { state: plan.state, applied: plan.receipt !== null };
-      },
-      ...handoff,
     },
     close: async () => {
       await temporal.close();

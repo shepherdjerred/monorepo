@@ -1,7 +1,7 @@
 import type { PublicationAssetSnapshot } from "#shared/publication-proof/intent.ts";
 import type { PublicationSubtitleLineage } from "#shared/publication-proof/subtitle-lineage.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
 
 /** Parent validation uses only immutable baseline, recorded predecessor and its bound supplement. */
 export function assertRecordedCaptionLineage(

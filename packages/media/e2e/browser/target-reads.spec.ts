@@ -2,8 +2,8 @@ import { expect } from "@playwright/test";
 import { ROUTES } from "./routes.ts";
 import { open, test, watchForFailures } from "./support.ts";
 
-const SINGLE_READ = /^\/api\/v2\/media\/[^/]+\/targets\/default$/u;
-const BATCH_READ = "/api/v2/targets/default";
+const SINGLE_READ = /^\/api\/v1\/media\/[^/]+\/targets\/default$/u;
+const BATCH_READ = "/api/v1/targets/default";
 
 /**
  * The Library views whose rows each need their title's default-target view,

@@ -2,38 +2,32 @@ import { z } from "zod";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import { createCoverageActivities } from "./coverage.ts";
-import { movieManagementContext } from "#automation/movie-editions/management-context.ts";
-import {
-  plexBindingFreshness,
-  bindPlexTransactionDeadline,
-} from "#infrastructure/plex-binding/freshness.ts";
 import { readLibrarySeriesPolicy } from "#infrastructure/acquisition-identity/series-policy.ts";
 import { LIBRARY_SERIES_EPISODE_MONITORED } from "#infrastructure/quality-profiles/library-authority.ts";
 import { protectLibraryManagement } from "#infrastructure/acquisition-identity/library-policy.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { requireActiveRuntime } from "#automation/runtime.ts";
 import { serializable, queueOperation } from "#automation/store.ts";
-import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
+import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { MediaError } from "#application/errors.ts";
-import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
+import type { PlexExecution } from "#shared/plex-events/contract.ts";
 import type { MediaItem } from "#generated/prisma/client.ts";
 import type { EditionTarget } from "#infrastructure/editions/targets.ts";
 import {
   libraryEpisodeMonitored,
   type LibraryMonitoringMask,
-} from "#shared/handoff/monitoring-mask.ts";
+} from "#shared/acquisition/monitoring-mask.ts";
 
 export const LIBRARY_SERIES_CURSOR = "library-series:";
 type Input = Parameters<MediaNetworkActivities["expandCatalogRequests"]>[0];
 
 /** Existing requester pages retain their contract; the next phase projects household policy without requester rows. */
 export async function expandCatalogCoverage(
-  initial: MediaAutomationContext,
+  context: MediaAutomationContext,
   input: Input,
 ) {
-  const context = movieManagementContext(initial);
   if (input.cursor?.startsWith(LIBRARY_SERIES_CURSOR) === true)
     return expandLibrarySeries(context, input);
   const result =
@@ -45,28 +39,14 @@ export async function expandCatalogCoverage(
 }
 
 async function expandLibrarySeries(
-  initial: MediaAutomationContext,
+  context: MediaAutomationContext,
   input: Input,
 ) {
-  const context = movieManagementContext(initial);
-  const execution = context.movieManagement.execution;
-  const freshness = plexBindingFreshness({
-    observed: execution.observed,
-    expiresAtMs: execution.expiresAtMs,
-    guards: [
-      execution,
-      {
-        assertActive: () => {
-          execution.signal.throwIfAborted();
-        },
-      },
-    ],
-  });
+  const execution = context.plexBindingExecution();
+  execution.signal.throwIfAborted();
   const access = await context.plexAccess("show");
   const invocation = {
-    freshness,
     access,
-    budget: context.movieManagement.budget,
   };
   const runtime = await requireActiveRuntime(context.db);
   if (!runtime.active) return { processed: 0, nextCursor: null };
@@ -86,7 +66,7 @@ async function expandLibrarySeries(
   });
   try {
     await serializable(context.db, async (tx) => {
-      await bindPlexTransactionDeadline(tx, freshness);
+      execution.signal.throwIfAborted();
       const targets = await lockDefaultScopes(
         tx,
         [input.mediaId, ...episodes.map((episode) => episode.id)].map(
@@ -96,7 +76,7 @@ async function expandLibrarySeries(
       );
       if (!(await lockRuntimeAuthority(tx, runtime.epoch)))
         protectLibraryManagement();
-      await assertNoPublicationCompensationFence(tx, {
+      await assertNoPendingSeriesPackPublicationV1(tx, {
         mediaIds: [input.mediaId, ...episodes.map((episode) => episode.id)],
       });
       const managed = await readLibrarySeriesPolicy(
@@ -153,7 +133,7 @@ async function expandLibrarySeries(
           },
         });
       }
-      freshness.assertActive();
+      execution.signal.throwIfAborted();
     });
   } catch (error) {
     if (
@@ -240,8 +220,8 @@ function existingTarget(
 /** Capture before lazy worker loading; only the process-local execution enters this facet. */
 export function createCatalogCoverageFacet(context: MediaAutomationContext) {
   return {
-    expandCatalogRequests: (input: Input, execution: PlexBindingExecution) => {
-      execution.assertActive();
+    expandCatalogRequests: (input: Input, execution: PlexExecution) => {
+      execution.signal.throwIfAborted();
       return expandCatalogCoverage(
         { ...context, plexBindingExecution: () => execution },
         input,

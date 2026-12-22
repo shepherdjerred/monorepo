@@ -1,4 +1,7 @@
-import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
+import {
+  assertActiveRuntime,
+  lockRuntimeAuthority,
+} from "#infrastructure/runtime/authority.ts";
 import {
   seedingObservation,
   removeVerifiedSeedingTorrent,
@@ -6,9 +9,7 @@ import {
 import path from "node:path";
 import type { Prisma, Torrent } from "#generated/prisma/client.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { movieManagementContext } from "#automation/movie-editions/management-context.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { seriesPackSettledSourceCohortV1 } from "./series-pack-cohort.ts";
 import {
   recordOutcome,
@@ -21,16 +22,11 @@ import {
 } from "#shared/visibility/seeding.ts";
 import { evaluateSeeding } from "#domain/seeding.ts";
 import { hasApplicationSeedingPolicy } from "#integrations/qbittorrent-policy.ts";
-import {
-  bindPlexTransactionDeadline,
-  plexBindingFreshness,
-} from "#infrastructure/plex-binding/freshness.ts";
-import { NativeArchiveScopeProtection } from "#infrastructure/native-archive/errors.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
 import type { TorrentObservation } from "#integrations/qbittorrent.ts";
 
 type Phase = CleanupEvaluation["phase"];
-type Context = ReturnType<typeof movieManagementContext>;
+type Context = MediaAutomationContext;
 type Outcome = {
   status: CleanupEvaluation["status"];
   reason: CleanupEvaluation["reason"];
@@ -85,7 +81,6 @@ async function selectedOwner(context: Context, torrentId: string) {
     },
     select: { id: true, mediaIds: true, recoveryEpoch: true },
   });
-  context.movieManagement.budget.consume(owner === null ? 0 : 1);
   return owner;
 }
 
@@ -107,19 +102,17 @@ async function record(
 /** Whole-cohort v3 settled-publication independence, once per Activity under one held
  * transaction. Old completed/cancelled source semantics remain separate. */
 export async function scopedSeriesPackSeeding(
-  initial: MediaAutomationContext,
+  context: MediaAutomationContext,
   torrentId: string,
   phase: Phase,
 ) {
-  const context = movieManagementContext(initial);
-  const { execution, budget } = context.movieManagement;
-  execution.assertActive();
+  const execution = context.plexBindingExecution();
+  execution.signal.throwIfAborted();
   const selected = await selectedOwner(context, torrentId);
   if (selected === null) return null;
   const torrent = await context.db.torrent.findUniqueOrThrow({
     where: { id: torrentId },
   });
-  budget.consume(1);
   if (torrent.state === "removed")
     return record(context.db, torrent, phase, {
       status: "removed",
@@ -153,11 +146,7 @@ export async function scopedSeriesPackSeeding(
         where: { id: torrent.id, state: "removing" },
         data: { state: torrent.state },
       });
-    if (
-      !mutation.started &&
-      (error instanceof NativeArchiveScopeProtection ||
-        error instanceof PlexBindingProtection)
-    )
+    if (!mutation.started && error instanceof PlexBindingProtection)
       return record(context.db, torrent, phase, {
         status: "protected",
         reason: "source_dependencies_changed",
@@ -173,15 +162,14 @@ async function underLocks(
   mutation: { started: boolean },
 ): Promise<Outcome> {
   const { selected, phase, torrent: prior } = input;
-  const { execution, budget } = context.movieManagement;
-  execution.assertActive();
+  const execution = context.plexBindingExecution();
+  execution.signal.throwIfAborted();
   await lockAcquisitionMedia(tx, selected.mediaIds);
   const active = await lockRuntimeAuthority(tx, selected.recoveryEpoch);
   await tx.$queryRaw`SELECT id FROM "Torrent" WHERE id=${prior.id} FOR UPDATE`;
   const current = await tx.torrent.findUniqueOrThrow({
     where: { id: prior.id },
   });
-  budget.consume(1);
   let snapshot = current;
   const protect = async (
     reason: NonNullable<Outcome["reason"]>,
@@ -206,7 +194,7 @@ async function underLocks(
     current.infoHash,
     execution.signal,
   );
-  execution.assertActive();
+  execution.signal.throwIfAborted();
   if (observed === null) return protect("torrent_missing");
   if (!hasApplicationSeedingPolicy(observed))
     return protect("torrent_policy_drift");
@@ -214,13 +202,13 @@ async function underLocks(
     observed.hash,
     execution.signal,
   );
-  execution.assertActive();
-  const dependencies = await seriesPackSettledSourceCohortV1(
-    tx,
-    context,
-    { torrent: current, attemptId: selected.id, observed, files },
-    budget,
-  );
+  execution.signal.throwIfAborted();
+  const dependencies = await seriesPackSettledSourceCohortV1(tx, context, {
+    torrent: current,
+    attemptId: selected.id,
+    observed,
+    files,
+  });
   if (dependencies === null) return protect("source_dependencies_changed");
   const { owner, isolated } = dependencies;
   if (!exactIsolatedPath(observed, isolated))
@@ -247,15 +235,8 @@ async function underLocks(
   }
   if (!(await sourceDirectoryExclusive(context, observed.hash, isolated)))
     return protect("source_directory_shared");
-  const writer = await readRuntimeProof(tx);
-  budget.consume(1);
-  const freshness = plexBindingFreshness({
-    observed: execution.observed,
-    expiresAtMs: Math.min(execution.expiresAtMs, writer.expiresAt.getTime()),
-    guards: [execution],
-  });
-  await bindPlexTransactionDeadline(tx, freshness);
-  freshness.assertActive();
+  await assertActiveRuntime(tx);
+  execution.signal.throwIfAborted();
   const removed = await removeVerifiedSeedingTorrent(tx, context, {
     torrentId: current.id,
     hash: current.infoHash,
@@ -263,7 +244,6 @@ async function underLocks(
     attemptId: owner.id,
     savePath: isolated,
     signal: execution.signal,
-    freshness,
     mutation,
   });
   if (!removed) return protect("torrent_missing");

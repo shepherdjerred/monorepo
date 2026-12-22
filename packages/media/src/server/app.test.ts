@@ -1,12 +1,7 @@
-import {
-  actor,
-  fixture,
-  headers,
-  handoffFixture,
-} from "./http.test-support.ts";
+import { actor, fixture, headers } from "./http.test-support.ts";
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
-import { createMediaApp, type MediaAppDependencies } from "./app.ts";
+import { createMediaApp } from "./app.ts";
 import type { RequestInterestApplication } from "./household/interests.ts";
 import { TmdbCatalogApplication } from "#infrastructure/catalog.ts";
 import type { PrismaLibraryApplication } from "#infrastructure/library/views/library.ts";
@@ -14,11 +9,6 @@ import { createDatabase } from "#infrastructure/database.ts";
 import { TmdbClient } from "#integrations/tmdb.ts";
 
 import { verifyPlexEventHttp } from "./plex-events/http.test-support.ts";
-import { verifyExternalLibraryHttp } from "./external-library-http.test-support.ts";
-
-test("external library owner API retains session, origin and CSRF gates", async () => {
-  await verifyExternalLibraryHttp(fixture().dependencies, headers);
-});
 
 test("public Media keeps canonical Origin and CSRF authority while the old owner HTML bookmark redirects", async () => {
   const f = fixture();
@@ -81,7 +71,7 @@ test("capacity route is registered behind normal session authentication", async 
   });
 });
 
-test("imported activity uses the authenticated activity and migration endpoints", async () => {
+test("imported activity uses the authenticated activity endpoint", async () => {
   const { dependencies } = fixture();
   const memberApp = createMediaApp(dependencies);
   const activity = "/api/v1/activity?source=sonarr";
@@ -106,46 +96,6 @@ test("imported activity uses the authenticated activity and migration endpoints"
     headers,
   });
   expect(invalid.status).toBe(400);
-
-  const url = "/api/v1/admin/migration";
-  const body = JSON.stringify({
-    kind: "legacy_activity",
-    events: [
-      {
-        source: "radarr",
-        sourceInstanceId: "31b72d44-11fc-4411-9bc8-6304a2c588a4",
-        table: "history",
-        originalId: 1,
-        sourceDate: "2026-09-28T22:18:01Z",
-        action: "grabbed",
-        actionCode: null,
-        fileId: null,
-        movieId: 50,
-        qualityId: null,
-        customFormatScore: null,
-        provider: null,
-      },
-    ],
-  });
-  const memberWrite = await memberApp.request(url, {
-    method: "POST",
-    headers,
-    body,
-  });
-  expect(memberWrite.status).toBe(403);
-  const denied = await ownerApp.request(url, {
-    method: "POST",
-    headers: { ...headers, "X-CSRF-Token": "wrong" },
-    body,
-  });
-  expect(denied.status).toBe(403);
-  const imported = await ownerApp.request(url, {
-    method: "POST",
-    headers,
-    body,
-  });
-  expect(imported.status).toBe(200);
-  expect(await imported.json()).toEqual({ imported: 1, unchanged: 0 });
 });
 
 function unusedInterestRead() {
@@ -331,77 +281,6 @@ test("Plex hints authenticate before body reads and sanitize all event errors", 
 });
 
 describe("media HTTP security and errors", () => {
-  test("recovery declarations use current authenticated identity and enforce CSRF before service calls", async () => {
-    const { dependencies } = fixture();
-    const respond = vi.fn<MediaAppDependencies["recoveryAdmin"]["respond"]>(
-      async () => ({ status: "completed" }),
-    );
-    dependencies.recoveryAdmin = { ...dependencies.recoveryAdmin, respond };
-    const app = createMediaApp(dependencies);
-    const id = crypto.randomUUID();
-    const input = {
-      scopeHash: "a".repeat(64),
-      acknowledgePending: true,
-      declarations: [{ mediaId: crypto.randomUUID(), intent: "request" }],
-    };
-    const rejected = await app.request(
-      `/api/v1/recovery/reviews/${id}/responses`,
-      {
-        method: "POST",
-        headers: { ...headers, "X-CSRF-Token": "wrong" },
-        body: JSON.stringify(input),
-      },
-    );
-    expect(rejected.status).toBe(403);
-    expect(respond).not.toHaveBeenCalled();
-    const accepted = await app.request(
-      `/api/v1/recovery/reviews/${id}/responses`,
-      { method: "POST", headers, body: JSON.stringify(input) },
-    );
-    expect(accepted.status).toBe(200);
-    expect(respond).toHaveBeenCalledWith(
-      actor,
-      headers["Idempotency-Key"],
-      id,
-      input,
-    );
-  });
-  test("handoff apply forwards the authenticated actor and exact reviewed hash; malformed scope is rejected", async () => {
-    const { dependencies } = fixture();
-    const apply = vi.fn<MediaAppDependencies["handoffAdmin"]["apply"]>(
-      async () => ({ status: "queued", operationId: crypto.randomUUID() }),
-    );
-    dependencies.handoffAdmin = { ...handoffFixture, apply };
-    const app = createMediaApp(dependencies);
-    const id = crypto.randomUUID();
-    const input = {
-      expectedVersion: 2,
-      planHash: "a".repeat(64),
-      recoveryEpoch: 3,
-      runtimeVersion: 4,
-      acknowledgeProtectedLegacySources: true,
-      acknowledgeRecoveryHolds: true,
-    };
-    const response = await app.request(`/api/v1/admin/handoffs/${id}/apply`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(input),
-    });
-    expect(response.status).toBe(202);
-    expect(apply).toHaveBeenCalledWith(
-      actor,
-      headers["Idempotency-Key"],
-      id,
-      input,
-    );
-    const invalid = await app.request(`/api/v1/admin/handoffs/${id}/apply`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ ...input, acknowledgeRecoveryHolds: false }),
-    });
-    expect(invalid.status).toBe(400);
-    expect(apply).toHaveBeenCalledOnce();
-  });
   test("only manual subtitle upload accepts a body larger than the normal API limit", async () => {
     const { dependencies } = fixture();
     const app = createMediaApp(dependencies);
@@ -512,34 +391,4 @@ describe("media HTTP security and errors", () => {
     expect(await response.text()).not.toContain("123");
     expect(dependencies.onError).toHaveBeenCalledOnce();
   });
-});
-
-test("Plex login attempts Seerr attachment and still sets secure cookies when attachment needs a retry", async () => {
-  const { dependencies } = fixture();
-  const attachImportedRequests = vi.fn(() =>
-    Promise.reject(new Error("Synthetic attachment failure")),
-  );
-  dependencies.migrationAdmin.personal = {
-    apply: unusedInterestRead,
-    passive: unusedInterestRead,
-    preview: unusedInterestRead,
-    reconcile: unusedInterestRead,
-    imported: unusedInterestRead,
-    importedHistory: unusedInterestRead,
-    attachImportedRequests,
-  };
-  const app = createMediaApp(dependencies);
-  const response = await app.request("/api/v1/auth/plex/poll/login", {
-    method: "POST",
-    headers: {
-      Origin: headers.Origin,
-      Cookie: "__Host-media-login=browser-token",
-    },
-  });
-  expect(response.status).toBe(200);
-  expect(attachImportedRequests).toHaveBeenCalledExactlyOnceWith(actor);
-  expect(dependencies.onError).toHaveBeenCalledOnce();
-  expect(response.headers.get("Set-Cookie")).toContain("HttpOnly");
-  expect(response.headers.get("Set-Cookie")).toContain("Secure");
-  expect(await response.text()).not.toContain("session-token");
 });

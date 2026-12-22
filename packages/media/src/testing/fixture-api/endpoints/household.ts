@@ -3,12 +3,13 @@ import {
   CatalogDetailSchema,
   CatalogSearchSchema,
   NotificationListSchema,
-  NotificationPreferencesSchema,
   OperationListSchema,
   RemovalListSchema,
   RequestListSchema,
 } from "#shared/api.ts";
+import { NotificationPreferencesSchema } from "#shared/notifications/preferences.ts";
 import { CatalogFeedSchema } from "#shared/catalog/contract.ts";
+import { CatalogVariantSuggestionsResponseSchema } from "#shared/variants/contract.ts";
 import { UserSchema } from "#shared/contract.ts";
 import {
   CalendarPageSchema,
@@ -23,14 +24,9 @@ import {
   PlaybackStatisticsSchema,
   PlaybackTimelineSchema,
 } from "#shared/household/playback.ts";
+import { WATCH_HISTORY_ENDPOINTS } from "./watch-history.ts";
 import { PlexHistoricalViewsSchema } from "#shared/household/plex-history.ts";
 import { RequestInterestProgressSchema } from "#shared/household/progress.ts";
-import { MovieEditionRequestListV4Schema } from "#shared/movie-editions/lifecycle/public-v4.ts";
-import {
-  AttachImportedRequestsSchema,
-  ImportedPersonalClaimsSchema,
-} from "#shared/personal-migration/contract.ts";
-import { ImportedRequestHistorySchema } from "#shared/personal-migration/history.ts";
 import {
   endpoint,
   type FixtureEndpoint,
@@ -43,7 +39,6 @@ import {
   catalogSearch,
 } from "#testing/fixture-api/fixtures/catalog.ts";
 import { libraryPage } from "#testing/fixture-api/fixtures/library.ts";
-import { movieRequestList } from "#testing/fixture-api/fixtures/movies/movie-requests.ts";
 import {
   notificationList,
   notificationPreferences,
@@ -62,15 +57,12 @@ import {
   removalList,
 } from "#testing/fixture-api/fixtures/removals.ts";
 import {
-  importedClaims,
   interestList,
   interestProgress,
   requestId,
   requestList,
 } from "#testing/fixture-api/fixtures/requests.ts";
-import { seerrRequestHistory } from "#testing/fixture-api/fixtures/seerr-history.ts";
 import { FEATURED, titleNamed } from "#testing/fixture-api/fixtures/titles.ts";
-import { KIDS, OWNER } from "#testing/fixture-api/personas.ts";
 import { FixtureFailure } from "#testing/fixture-api/scenario.ts";
 import { NOW } from "#testing/fixture-api/support.ts";
 import {
@@ -78,10 +70,6 @@ import {
   LegacyActivityQuerySchema,
 } from "#shared/legacy-activity/contract.ts";
 import { importedActivityPage } from "#testing/fixture-api/fixtures/imported-activity.ts";
-
-function subjectOf(request: FixtureRequest): string {
-  return request.query.get("subjectUserId") ?? request.user.id;
-}
 
 /**
  * A read's usual answer, or `empty` for the household of the `new-household`
@@ -134,6 +122,52 @@ const catalog: readonly FixtureEndpoint[] = [
       ),
       "/catalog/discover?feed=trending&page=2",
       "/catalog/discover?feed=on_the_air&page=5",
+    ],
+  }),
+  endpoint({
+    path: "/catalog/:kind/:tmdbId/variants",
+    schema: CatalogVariantSuggestionsResponseSchema,
+    respond: (request) => {
+      const kind = z.enum(["movie", "series"]).parse(request.param("kind"));
+      const tmdbId = z.coerce
+        .number()
+        .int()
+        .positive()
+        .parse(request.param("tmdbId"));
+      const suggestions =
+        kind === "movie" && tmdbId === FEATURED.movie.tmdbId
+          ? [
+              {
+                label: "IMAX",
+                sampleTitle: `${FEATURED.movie.title}.2024.IMAX.2160p.WEB-DL`,
+                releaseCount: 4,
+                trackers: ["knaben", "privatehd"],
+                plexEditionLabel: "IMAX",
+              },
+            ]
+          : kind === "series" && tmdbId === FEATURED.series.tmdbId
+            ? [
+                {
+                  label: "Peacock Superfan",
+                  sampleTitle: `${FEATURED.series.title}.S01.Peacock.Superfan.1080p`,
+                  releaseCount: 3,
+                  trackers: ["knaben"],
+                  plexEditionLabel: null,
+                },
+              ]
+            : [];
+      return {
+        kind,
+        tmdbId,
+        cached: true,
+        scannedAt: new Date(NOW).toISOString(),
+        suggestions,
+      };
+    },
+    samples: [
+      `/catalog/movie/${String(FEATURED.movie.tmdbId)}/variants`,
+      `/catalog/series/${String(FEATURED.series.tmdbId)}/variants`,
+      "/catalog/movie/155/variants",
     ],
   }),
   endpoint({
@@ -209,29 +243,6 @@ const requests: readonly FixtureEndpoint[] = [
     samples: ["/requests"],
   }),
   endpoint({
-    path: "/requests/imported",
-    schema: ImportedPersonalClaimsSchema,
-    respond: (request) =>
-      unlessNewHousehold(request, [], () => importedClaims(request.persona)),
-    samples: ["/requests/imported"],
-  }),
-  endpoint({
-    method: "POST",
-    path: "/requests/imported/attach",
-    schema: AttachImportedRequestsSchema,
-    respond: () => ({ attached: 0 }),
-    samples: ["/requests/imported/attach"],
-  }),
-  endpoint({
-    path: "/requests/imported-history",
-    schema: ImportedRequestHistorySchema,
-    respond: (request) =>
-      unlessNewHousehold(request, [], () =>
-        seerrRequestHistory(request.persona),
-      ),
-    samples: ["/requests/imported-history"],
-  }),
-  endpoint({
     path: "/requests/plex-history",
     schema: PlexHistoricalViewsSchema,
     respond: (request) =>
@@ -263,24 +274,6 @@ const requests: readonly FixtureEndpoint[] = [
       (_, index) => `/request-interests/${requestId(index + 1)}/progress`,
     ),
   }),
-  endpoint({
-    version: 4,
-    path: "/movie-requests",
-    schema: MovieEditionRequestListV4Schema,
-    respond: (request) =>
-      unlessNewHousehold(
-        request,
-        { schemaVersion: 4, subjectUserId: subjectOf(request), ...NO_ITEMS },
-        () => movieRequestList(subjectOf(request)),
-      ),
-    belongsToRequest: (page, request) =>
-      page.subjectUserId === subjectOf(request),
-    samples: [
-      "/movie-requests",
-      `/movie-requests?subjectUserId=${OWNER.id}`,
-      `/movie-requests?subjectUserId=${KIDS.id}`,
-    ],
-  }),
 ];
 
 const calendar: readonly FixtureEndpoint[] = [
@@ -290,8 +283,9 @@ const calendar: readonly FixtureEndpoint[] = [
     respond: (request) => calendarPage(request.query, request.scenario),
     samples: [
       `/calendar?${CALENDAR_RANGE}&kind=all&status=all`,
-      `/calendar?${CALENDAR_RANGE}&kind=episode&status=missing`,
-      `/calendar?${CALENDAR_RANGE}&kind=digital&status=available`,
+      `/calendar?${CALENDAR_RANGE}&kind=movie&includeOwned=true`,
+      `/calendar?${CALENDAR_RANGE}&kind=series&status=missing`,
+      `/calendar?view=tba&kind=all`,
     ],
   }),
 ];
@@ -330,6 +324,7 @@ const playback: readonly FixtureEndpoint[] = [
     respond: (request) => nowPlaying(request),
     samples: ["/playback/now-playing"],
   }),
+  ...WATCH_HISTORY_ENDPOINTS,
 ];
 
 const removals: readonly FixtureEndpoint[] = [

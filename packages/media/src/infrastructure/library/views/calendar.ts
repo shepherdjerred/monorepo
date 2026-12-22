@@ -1,9 +1,12 @@
 import type { MediaActor } from "#application/auth.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
+import { groupBingeDrops } from "#domain/calendar/binge-group.ts";
 import {
+  CalendarCursorSchema,
+  CalendarEventSchema,
   CalendarPageSchema,
   CalendarQuerySchema,
-  CalendarCursorSchema,
+  type CalendarEvent,
   type CalendarQuery,
 } from "#shared/household/calendar.ts";
 import type { Database } from "#infrastructure/database.ts";
@@ -12,21 +15,21 @@ import {
   visibilityReader,
   type VisibilitySections,
 } from "#infrastructure/visibility/access.ts";
-import {
-  libraryViewInclude,
-  libraryViewPolicy,
-} from "#infrastructure/library/views/policy.ts";
-import { externalAvailableMediaIds } from "#infrastructure/external-library/availability.ts";
-import { permittedPlexAccess } from "#infrastructure/library/views/plex-access.ts";
+import { libraryViewInclude } from "#infrastructure/library/views/policy.ts";
 import { rootArtwork } from "#infrastructure/library/views/artwork.ts";
+import { queryCalendarSlots, type CalendarSlotRow } from "./calendar-query.ts";
 
 export type CalendarReadSettings = {
   serverMachineId?: string | undefined;
   sections?: Partial<VisibilitySections> | undefined;
+  today?: (() => string) | undefined;
 };
 
 type CalendarMedia = Prisma.MediaItemGetPayload<{
   include: typeof libraryViewInclude;
+}>;
+type CalendarReleaseRow = Prisma.MediaReleaseDateGetPayload<{
+  include: { media: { include: typeof libraryViewInclude } };
 }>;
 
 function episodeSeries(media: CalendarMedia) {
@@ -34,6 +37,43 @@ function episodeSeries(media: CalendarMedia) {
   return media.parent?.kind === "series"
     ? media.parent
     : (media.parent?.parent ?? null);
+}
+
+function toCalendarEvent(row: CalendarReleaseRow): CalendarEvent {
+  const media = row.media;
+  const series = episodeSeries(media);
+  return CalendarEventSchema.parse({
+    id: row.id,
+    mediaId: media.id,
+    rootMediaId: series?.id ?? media.id,
+    artwork: rootArtwork(media),
+    title: media.title,
+    seriesTitle: series?.title ?? null,
+    seasonNumber: media.seasonNumber,
+    episodeNumber: media.episodeNumber,
+    kind: row.kind,
+    region: row.region === "US" ? "US" : null,
+    date: row.date,
+    precision: row.precision,
+    availability: media.availability,
+    observedAt: row.observedAt,
+  });
+}
+
+function materializeSlots(
+  slots: readonly CalendarSlotRow[],
+  rowsById: ReadonlyMap<string, CalendarReleaseRow>,
+): CalendarEvent[] {
+  const events: CalendarEvent[] = [];
+  for (const slot of slots) {
+    const slotEvents: CalendarEvent[] = [];
+    for (const rowId of slot.rowIds) {
+      const row = rowsById.get(rowId);
+      if (row !== undefined) slotEvents.push(toCalendarEvent(row));
+    }
+    events.push(...groupBingeDrops(slotEvents));
+  }
+  return events;
 }
 
 export class PrismaCalendarApplication {
@@ -48,115 +88,43 @@ export class PrismaCalendarApplication {
       query.cursor === null
         ? null
         : CalendarCursorSchema.parse(JSON.parse(query.cursor));
+    const today =
+      this.settings.today?.() ?? new Date().toISOString().slice(0, 10);
     return repeatableRead(this.db, async (tx) => {
       const reader = await visibilityReader(tx, actor, this.settings);
-      const request = {
-        active: true,
-        excluded: false,
-        interestState: "following" as const,
-        ...(reader.owner ? {} : { userId: actor.id }),
-      };
-      const requested: Prisma.MediaItemWhereInput = {
-        requests: { some: request },
-      };
-      const kept: Prisma.MediaItemWhereInput = {
-        OR: [
-          { intents: { some: { libraryKeep: true } } },
-          {
-            requests: {
-              some: { active: true, excluded: false, keepingPolicy: "keep" },
-            },
-          },
-        ],
-      };
-      const scopes = [requested, kept];
-      const scope: Prisma.MediaItemWhereInput = {
-        OR: scopes.flatMap((where) => [
-          where,
-          { parent: where },
-          { parent: { parent: where } },
-        ]),
-      };
-      const after: Prisma.MediaReleaseDateWhereInput =
-        cursor === null
-          ? {}
-          : cursor.date === null
-            ? { date: null, id: { gt: cursor.id } }
-            : {
-                OR: [
-                  { date: { gt: cursor.date } },
-                  { date: cursor.date, id: { gt: cursor.id } },
-                  { date: null },
-                ],
-              };
-      const rows = await tx.mediaReleaseDate.findMany({
-        where: {
-          AND: [
-            {
-              OR: [
-                { date: { gte: query.from, lte: query.to } },
-                { date: null },
-              ],
-            },
-            after,
-            { media: scope },
-            query.kind === "all" ? {} : { kind: query.kind },
-          ],
-        },
-        include: { media: { include: libraryViewInclude } },
-        orderBy: [{ date: { sort: "asc", nulls: "last" } }, { id: "asc" }],
-        take: query.limit + 1,
+      const mapping = reader.user.plexIdentity;
+      const slotPage = await queryCalendarSlots(tx, {
+        actorId: actor.id,
+        owner: reader.owner,
+        permittedMediaKinds: mapping?.permittedMediaKinds ?? [],
+        permittedSectionIds: mapping?.permittedSectionIds ?? [],
+        defaultMovieSection: this.settings.sections?.movie ?? null,
+        defaultSeriesSection: this.settings.sections?.series ?? null,
+        query,
+        cursor,
+        today,
       });
-      const page = rows.slice(0, query.limit);
-      const last = page.at(-1);
-      const visible = page.filter((row) => {
-        const policy = libraryViewPolicy(row.media, actor.id);
-        return (
-          reader.visible(row.media) &&
-          (policy.kept ||
-            policy.following ||
-            (reader.owner && policy.householdFollowing))
-        );
-      });
-      const external = await externalAvailableMediaIds(
-        tx,
-        visible.map((row) => row.mediaId),
-        permittedPlexAccess(this.settings, reader.user),
-      );
+
+      const allRowIds = slotPage.slots.flatMap((slot) => slot.rowIds);
+      const rows =
+        allRowIds.length === 0
+          ? []
+          : await tx.mediaReleaseDate.findMany({
+              where: { id: { in: allRowIds } },
+              include: { media: { include: libraryViewInclude } },
+            });
+      const rowsById = new Map(rows.map((row) => [row.id, row]));
+      const events = materializeSlots(slotPage.slots, rowsById);
+      const last = slotPage.slots.at(-1);
       return CalendarPageSchema.parse({
-        events: visible
-          .map((row) => {
-            const media = row.media;
-            const series = episodeSeries(media);
-            return {
-              id: row.id,
-              mediaId: media.id,
-              rootMediaId: series?.id ?? media.id,
-              artwork: rootArtwork(media),
-              title: media.title,
-              seriesTitle: series?.title ?? null,
-              seasonNumber: media.seasonNumber,
-              episodeNumber: media.episodeNumber,
-              kind: row.kind,
-              region: row.region === "US" ? "US" : null,
-              date: row.date,
-              precision: row.precision,
-              availability: external.has(media.id)
-                ? "available"
-                : media.availability,
-              observedAt: row.observedAt,
-            };
-          })
-          .filter(
-            (row) =>
-              query.status === "all" ||
-              (row.availability === "available") ===
-                (query.status === "available"),
-          ),
+        events,
         nextCursor:
-          last !== undefined && rows.length > query.limit
-            ? JSON.stringify({ date: last.date, id: last.id })
+          last !== undefined && slotPage.hasMore
+            ? JSON.stringify({ date: last.slotDate, id: last.slotId })
             : null,
+        totalCount: slotPage.totalCount,
+        hasMore: slotPage.hasMore,
+        tbaCount: slotPage.tbaCount,
       });
     });
   }

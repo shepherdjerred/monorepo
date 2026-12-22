@@ -1,6 +1,8 @@
 import type { z } from "zod";
-import type { SubtitleSourceProfileSchema } from "#shared/migration-subtitles.ts";
-import { SubtitlePolicySchema } from "#shared/subtitle-policy.ts";
+import {
+  SubtitlePolicySchema,
+  type SubtitleSourceProfileSchema,
+} from "#shared/subtitle-policy.ts";
 import {
   subtitleAccepted,
   type SubtitleQuality,

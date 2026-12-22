@@ -36,10 +36,13 @@ describe("durable media Activity invariants in PostgreSQL", () => {
         source: "plex_current",
       },
     });
+    const beforeIntent = await database().mediaIntent.findUniqueOrThrow({
+      where: targetWhere(defaultScope(data.media.id)),
+    });
     const decision = await database().retentionDecision.create({
       data: {
         mediaId: data.media.id,
-        generation: 1,
+        generation: beforeIntent.generation,
         state: "grace_period",
         evidence: {},
         warningAcceptedAt: new Date(0),
@@ -65,7 +68,7 @@ describe("durable media Activity invariants in PostgreSQL", () => {
       await database().mediaIntent.findUnique({
         where: targetWhere(defaultScope(data.media.id)),
       }),
-    ).toMatchObject({ generation: 2 });
+    ).toMatchObject({ generation: beforeIntent.generation + 1 });
     expect(
       await database().retentionDecision.findUnique({
         where: { id: decision.id },

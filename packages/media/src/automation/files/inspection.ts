@@ -23,13 +23,11 @@ import {
   type FilePlanEntry,
 } from "./types.ts";
 import { assertAcquisition } from "./guards.ts";
-import { fileMovieAccess } from "#automation/editions/access.ts";
 import { stageAuthorizedPlan } from "./editions/staging.ts";
 import {
   publicationInvocation,
   requirePublicationExecution,
 } from "#automation/publication-proof/invocation.ts";
-import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import {
   assertInspectedQualityV1,
@@ -40,14 +38,14 @@ import {
   upgradeOverlapForStaging,
   stagedFilePlanResult,
 } from "./paths/upgrade-overlap.ts";
-import { newLibraryPath, type NamingItem } from "./library-path.ts";
+import type { NamingItem } from "./library-path.ts";
+import { resolveInspectionLibraryPath } from "#automation/variants/file-metadata.ts";
 import { resumeCommittedPublication } from "./committed-publication.ts";
 import { measureResolvedEvidence } from "./resolved-measurement.ts";
 import {
   assertObservedEdition,
   assertPlanEdition,
 } from "./editions/acquisition.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { libraryFileInvocation } from "#automation/acquisition-management/files.ts";
 import { seriesPackMeasurementV1 } from "./series-pack/measurement.ts";
 import {
@@ -161,7 +159,6 @@ export async function inspectAndStage(
     attemptId,
     mediaIds: prepared.attempt.mediaIds,
     plan: prepared.plan,
-    movieAccess: prepared.movieAccess,
   });
   return stagedFilePlanResult(prepared.plan);
 }
@@ -172,22 +169,16 @@ export async function prepareInspectionPlan(
   attemptId: string,
   options: {
     requireExisting?: boolean;
-    budget?: PublicationAuthorityReadBudget;
     operationId?: string;
     verifyUpgradeBeforeReplaceV1?: true;
   } = {},
 ) {
   const execution = initialContext.publicationExecution?.();
-  execution?.assertActive();
-  const budget =
-    options.budget ??
-    initialContext.libraryManagement?.budget ??
-    new PublicationAuthorityReadBudget();
+  execution?.signal.throwIfAborted();
   if (
     await resumeCommittedPublication({
       context: initialContext,
       attemptId,
-      budget,
       managedOnly: true,
       ...(execution === undefined ? {} : { execution }),
     })
@@ -204,7 +195,6 @@ export async function prepareInspectionPlan(
     await resumeCommittedPublication({
       context: initialContext,
       attemptId,
-      budget,
       ...(execution === undefined ? {} : { execution }),
     })
   )
@@ -215,12 +205,9 @@ export async function prepareInspectionPlan(
       requirePublicationExecution(execution),
     ),
     attempt.identityEvidence,
-    budget,
   );
-  const movieAccess = await fileMovieAccess(context, attempt.mediaIds);
   const alreadyCommitted = await authorizeInspection(context, attemptId, {
     mediaIds: attempt.mediaIds,
-    movieAccess,
   });
   if (alreadyCommitted) return null;
   let rawFilePlan = attempt.filePlan;
@@ -252,7 +239,6 @@ export async function prepareInspectionPlan(
           file,
           media,
           savePath: observation.torrent.save_path,
-          movieAccess,
           verifyUpgradeBeforeReplaceV1: options.verifyUpgradeBeforeReplaceV1,
         }),
       );
@@ -267,7 +253,6 @@ export async function prepareInspectionPlan(
       await lockAcquisitionMedia(tx, attempt.mediaIds);
       await assertAcquisition(tx, attemptId, {
         serverMachineId: context.serverMachineId,
-        movieAccess,
         libraryManagement: context.libraryManagement,
       });
       const current = await tx.acquisitionAttempt.findUniqueOrThrow({
@@ -286,7 +271,7 @@ export async function prepareInspectionPlan(
     plan = FilePlanSchema.parse(rawFilePlan);
   }
   await assertPlanEdition(context.db, attempt, plan);
-  return { context, attempt, plan, rawFilePlan, movieAccess };
+  return { context, attempt, plan, rawFilePlan };
 }
 
 type AttemptWithRelease = Prisma.AcquisitionAttemptGetPayload<{
@@ -296,15 +281,13 @@ type AttemptWithRelease = Prisma.AcquisitionAttemptGetPayload<{
 export async function authorizeInspection(
   context: Awaited<ReturnType<typeof libraryFileInvocation>>,
   attemptId: string,
-  authority: { mediaIds: string[]; movieAccess: MovieChoiceAccess | undefined },
+  authority: { mediaIds: string[] },
 ): Promise<boolean> {
   const acknowledgement = {
     context,
     attemptId,
     execution: context.execution,
-    ...(context.libraryManagement === undefined
-      ? {}
-      : { budget: context.libraryManagement.budget }),
+    ...(context.libraryManagement === undefined ? {} : {}),
   };
   if (await resumeCommittedPublication(acknowledgement)) return true;
   const committedWhileWaiting = await context.db.$transaction(
@@ -316,7 +299,6 @@ export async function authorizeInspection(
       if (current.state === "imported") return true;
       await assertAcquisition(tx, attemptId, {
         serverMachineId: context.serverMachineId,
-        movieAccess: authority.movieAccess,
         libraryManagement: context.libraryManagement,
       });
       return false;
@@ -334,7 +316,6 @@ export async function inspectEntry(input: {
   file: IdentityTorrentFile;
   media: NamingItem[];
   savePath: string;
-  movieAccess: MovieChoiceAccess | undefined;
   /** New pack batching may only acknowledge a concurrently committed original receipt. */
   seriesPackStagingV1?: true;
   verifyUpgradeBeforeReplaceV1?: true | undefined;
@@ -384,7 +365,6 @@ export async function inspectEntry(input: {
     measured,
     mediaIds,
     attemptMediaIds: attempt.mediaIds,
-    movieAccess: input.movieAccess,
   };
   const { profileVersions, qualityFallbackReasons, progressive } =
     await assertInspectedQualityV1(context, inspection);
@@ -392,23 +372,20 @@ export async function inspectEntry(input: {
     await context.checkpoint("hashing");
   });
   const previous = await previousAsset(context, mediaIds);
-  const libraryPath =
-    previous === null
-      ? newLibraryPath(
-          media.filter((item) => mediaIds.includes(item.id)),
-          file.name,
-        )
-      : nodePath.relative(
-          context.roots[kind].library,
-          workerFilePath(context, previous.path),
-        );
+  const libraryPath = await resolveInspectionLibraryPath({
+    context,
+    kind,
+    media,
+    mediaIds,
+    sourceFilename: file.name,
+    previous,
+  });
   const previousSidecars = inspectPreviousSidecars(context, kind, previous);
   const assetId = crypto.randomUUID();
   // Member probing and hashing may outlive the original authorization. Recheck
   // the complete attempt before preparing extracted subtitle control bytes.
   const committed = await authorizeInspection(context, attempt.id, {
     mediaIds: attempt.mediaIds,
-    movieAccess: input.movieAccess,
   });
   if (committed && input.seriesPackStagingV1 === true)
     throw new FileGuardError("series_pack_staging_ack_required");
@@ -491,4 +468,4 @@ async function previousAsset(context: FileContext, mediaIds: string[]) {
   return asset;
 }
 
-import { assertDefaultPhysicalAsset } from "#infrastructure/handoff/default-edition.ts";
+import { assertDefaultPhysicalAsset } from "#infrastructure/runtime/default-edition.ts";

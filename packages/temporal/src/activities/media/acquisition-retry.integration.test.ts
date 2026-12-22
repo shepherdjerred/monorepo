@@ -15,9 +15,6 @@ type FileExecution = Parameters<
 type InvocationObservation = {
   execution: FileExecution;
   attempt: number;
-  entered: { wall: number; monotonic: number };
-  attemptDeadline: number;
-  scheduleDeadline: number;
 };
 const input = {
   operationId: "00000000-0000-4000-8000-000000000001",
@@ -57,17 +54,11 @@ test.each([false, true])(
               _input: unknown,
               execution: FileExecution,
             ) => {
-              execution.assertActive();
+              expect(execution.signal.aborted).toBe(false);
               const info = Context.current().info;
               observations.push({
                 execution,
                 attempt: info.attempt,
-                entered: { wall: Date.now(), monotonic: performance.now() },
-                attemptDeadline:
-                  info.currentAttemptScheduledTimestampMs +
-                  info.startToCloseTimeoutMs,
-                scheduleDeadline:
-                  info.scheduledTimestampMs + info.scheduleToCloseTimeoutMs,
               });
               return Promise.resolve(
                 exhausted || observations.length === 1
@@ -129,27 +120,8 @@ test.each([false, true])(
       );
       expect(new Set(executions).size).toBe(observations.length);
       expect(
-        new Set(executions.map((execution) => execution.observed)).size,
+        new Set(executions.map((execution) => execution.signal)).size,
       ).toBe(observations.length);
-      for (const [index, observation] of observations.entries()) {
-        const { execution, entered } = observation;
-        expect(execution.observed.wall).toBeLessThanOrEqual(entered.wall);
-        expect(execution.observed.monotonic).toBeLessThanOrEqual(
-          entered.monotonic,
-        );
-        expect(entered.wall).toBeLessThan(execution.expiresAtMs);
-        expect(execution.expiresAtMs).toBeLessThanOrEqual(
-          observation.attemptDeadline,
-        );
-        expect(execution.expiresAtMs).toBeLessThanOrEqual(
-          observation.scheduleDeadline,
-        );
-        const previous = observations[index - 1];
-        if (previous !== undefined)
-          expect(execution.observed.monotonic).toBeGreaterThanOrEqual(
-            previous.entered.monotonic,
-          );
-      }
       const history = await handle.fetchHistory();
       const scheduled = history.events?.find(
         (event) =>

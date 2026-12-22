@@ -1,20 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { LanguageSchema, type MediaUser } from "#shared/contract.ts";
 import { DefaultCommandV2Schema } from "#shared/editions/commands.ts";
-import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
-import { VERSION_COPY } from "#client/presentation/version.ts";
 import {
   LANGUAGE_LIMIT,
   chosenSeasons,
   initialValues,
-  movieOptions,
   partialMessage,
-  readVersion,
   requestItems,
   televisionCommand,
   validationMessage,
   type SheetSubject,
-  type TelevisionSubject,
 } from "./form.ts";
 import { COMMON_LANGUAGES, MORE_LANGUAGES, languageName } from "./languages.ts";
 
@@ -34,7 +29,7 @@ const film: SheetSubject = {
   title: "Arrival",
   target: { externalId: 329_865 },
 };
-const series: TelevisionSubject = {
+const series: SheetSubject = {
   kind: "series",
   title: "Severance",
   target: { mediaId: "20000000-0000-4000-8000-000000000001" },
@@ -44,19 +39,19 @@ const series: TelevisionSubject = {
     { seasonNumber: 2, title: "Season 2", episodeCount: 10 },
   ],
 };
-const season: TelevisionSubject = {
+const season: SheetSubject = {
   kind: "season",
   seasonNumber: 2,
   title: "Severance, Season 2",
   target: { mediaId: "30000000-0000-4000-8000-000000000002" },
 };
-const specialsSeason: TelevisionSubject = {
+const specialsSeason: SheetSubject = {
   kind: "season",
   seasonNumber: 0,
   title: "Severance, Specials",
   target: { mediaId: "30000000-0000-4000-8000-000000000000" },
 };
-const episode: TelevisionSubject = {
+const episode: SheetSubject = {
   kind: "episode",
   title: "Severance, Good News About Hell",
   target: { mediaId: "40000000-0000-4000-8000-000000000101" },
@@ -81,7 +76,7 @@ const children = [
 ] as const;
 const seriesId = "20000000-0000-4000-8000-000000000001";
 /** The library item the sheet was opened for. */
-function idOf(subject: TelevisionSubject): string {
+function idOf(subject: SheetSubject): string {
   return "mediaId" in subject.target ? subject.target.mediaId : seriesId;
 }
 
@@ -89,13 +84,14 @@ describe("the sheet as it opens", () => {
   it("a member's request starts without extra subtitle requirements", () => {
     expect(initialValues(film, member)).toEqual({
       requesterUserId: member.id,
-      version: "default",
       keeping: "temporary",
       languages: [],
       scope: "series",
       seasons: [],
       future: false,
       specials: false,
+      variant: "",
+      plexEditionLabel: "",
     });
     expect(validationMessage(film, initialValues(film, member))).toBeNull();
   });
@@ -254,7 +250,7 @@ describe("choosing seasons", () => {
 });
 
 /** Each command a request sends: what it names and whether it brings specials. */
-function commands(subject: TelevisionSubject, seasons: readonly number[]) {
+function commands(subject: SheetSubject, seasons: readonly number[]) {
   return requestItems(subject, idOf(subject), seasons, children).map(
     (item) => ({
       mediaId: item.mediaId,
@@ -315,20 +311,44 @@ describe("a request for several seasons that stopped part-way", () => {
 describe("a film request", () => {
   it("carries how long to keep it and the subtitle languages", () => {
     expect(
-      movieOptions({
-        ...initialValues(film, owner),
-        keeping: "temporary",
-        languages: ["zh-Hans"],
-      }),
-    ).toEqual({ keepingPolicy: "temporary", subtitleLanguages: ["zh-Hans"] });
+      televisionCommand(
+        {
+          ...initialValues(film, owner),
+          keeping: "temporary",
+          languages: ["zh-Hans"],
+        },
+        owner,
+        "part",
+      ),
+    ).toEqual({
+      action: "request",
+      keepingPolicy: "temporary",
+      subtitleLanguages: ["zh-Hans"],
+      includeFutureEpisodes: false,
+      includeSpecials: false,
+    });
   });
 
-  it("offers every version the registry lists, each by a plain name", () => {
-    for (const edition of MovieEditionKeySchema.options) {
-      expect(readVersion(edition)).toBe(edition);
-      expect(VERSION_COPY[edition]).not.toMatch(/unmarked|edition|_/iu);
-    }
-    expect(() => readVersion("imax")).toThrow();
+  it("carries plaintext variant and sanitized Plex edition label when set", () => {
+    const command = televisionCommand(
+      {
+        ...initialValues(film, owner),
+        keeping: "keep",
+        variant: "  Final   Cut ",
+        plexEditionLabel: "Final Cut",
+      },
+      owner,
+      "part",
+    );
+    expect(command).toEqual({
+      action: "request",
+      keepingPolicy: "keep",
+      subtitleLanguages: [],
+      includeFutureEpisodes: false,
+      includeSpecials: false,
+      variant: "Final Cut",
+      plexEditionLabel: "Final Cut",
+    });
   });
 });
 

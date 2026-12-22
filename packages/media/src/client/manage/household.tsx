@@ -44,8 +44,8 @@ export function HouseholdPage() {
   });
   return (
     <>
-      <PageTitle title="Household">
-        <p>Choose who in your household can make new requests.</p>
+      <PageTitle title="Members">
+        <p>Choose who in the shared library can make new requests.</p>
       </PageTitle>
       <Panel
         title="Members"

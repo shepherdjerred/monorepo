@@ -388,10 +388,9 @@ export function LibraryLeaving({ user }: { user: MediaUser }) {
   return (
     <>
       <p className={cx("intro")}>
-        These leave when nobody follows them and they are not kept for good.
-        Anyone in the household can keep one for another 30 days. After
-        something leaves, its files can still be restored for a week; that is
-        under Removed.
+        These leave when nobody follows them and they are not kept for good. Any
+        member can keep one for another 30 days. After something leaves, its
+        files can still be restored for a week; that is under Removed.
       </p>
       <ListedTargets mediaIds={entryTargetIds(entries)}>
         <ul className={cx("entries")} aria-label="Leaving soon">

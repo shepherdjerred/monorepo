@@ -8,14 +8,11 @@ import { QbittorrentClient } from "#integrations/qbittorrent.ts";
 import type { FetchTransport } from "#integrations/http.ts";
 import { queueOperation, serializable } from "#automation/store.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { grantTestLease } from "#testing/authority.ts";
-import { chooseTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { testWatchExecution } from "./watch-execution.ts";
-import { testPlexBindingExecution } from "./plex-binding-execution.ts";
 
 export async function ensureTestProvider(db: Database) {
   await db.mediaProvider.createMany({
@@ -41,7 +38,7 @@ export function createAutomationTestContext(
     // Account-renewal tests inject the actual refresher with a protocol boundary.
     refreshRequesterAccess: () => Promise.resolve(),
     watchExecution: testWatchExecution,
-    plexBindingExecution: testPlexBindingExecution,
+    plexBindingExecution: testWatchExecution,
     plexAccess: (sectionType) =>
       Promise.resolve({
         serverMachineId: "fixture-server",
@@ -77,8 +74,6 @@ export function createAutomationTestContext(
     describeWorkflow: () =>
       Promise.reject(new Error("Unexpected workflow description")),
     permittedSections: () => Promise.resolve({ movie: "1", series: "2" }),
-    refreshExclusionProofs: () => Promise.resolve(),
-    refreshWriterLease: () => grantTestLease(db),
     notify: () => Promise.reject(new Error("Unexpected notification")),
   };
 }
@@ -107,10 +102,9 @@ export function automationTestHarness(
     options: { chooseMovieEdition?: boolean; kind?: "movie" | "episode" } = {},
   ) {
     const db = cluster.database;
-    await grantTestLease(db);
     await db.mediaRuntimeState.update({
       where: { id: "singleton" },
-      data: { mode: "active", ownershipConfirmed: true, recoveryEpoch: 0 },
+      data: { mode: "active", recoveryEpoch: 0 },
     });
     const user = await db.mediaUser.create({
       data: { plexAccountId: crypto.randomUUID(), displayName: "Requester" },
@@ -171,10 +165,7 @@ export function automationTestHarness(
       await tx.mediaIntent.update({
         where: targetWhere(defaultScope(media.id)),
         data: {
-          generation:
-            media.kind !== "movie" || options.chooseMovieEdition === false
-              ? 1
-              : 0,
+          generation: 1,
           profileId: profile.id,
           automationEpoch: 0,
           desiredPresence: true,
@@ -185,12 +176,6 @@ export function automationTestHarness(
     await db.mediaRequest.create({
       data: { userId: user.id, mediaId: media.id },
     });
-    if (media.kind === "movie" && options.chooseMovieEdition !== false)
-      await chooseTestMovieEdition(db, {
-        actor: { ...user, role: "member" },
-        mediaId: media.id,
-        access: { serverMachineId: "fixture-server", movieSectionId: "1" },
-      });
     const currentTarget = await db.mediaIntent.findUniqueOrThrow({
       where: targetWhere(defaultScope(media.id)),
     });

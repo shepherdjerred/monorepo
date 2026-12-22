@@ -16,8 +16,7 @@ import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks
 import { lockPublicationRows } from "#infrastructure/publication-proof/locks.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { assertSeriesPackStagingScopeCurrentV1 } from "#automation/files/series-pack/staging/current.ts";
-import { publicationAuthorityDeadline } from "#automation/publication-proof/authority.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
+import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import type { seriesPackPublicationContextV1 } from "./context.ts";
 
 export async function assertSeriesPackPublicationEntryV1(
@@ -79,11 +78,10 @@ export async function authorizeSeriesPackPublicationV1(
   });
   for (const entry of entries)
     await assertSeriesPackPublicationEntryV1(tx, context, attempt, entry);
-  const deadline = await publicationAuthorityDeadline(tx, context, {
+  const assertActive = await publicationAuthorityGuard(tx, context, {
     libraryKind: "tv",
     recoveryEpoch: scope.birthEpoch,
   });
-  await bindPlexTransactionDeadline(tx, deadline);
-  deadline.assertActive();
-  return { attempt, deadline };
+  assertActive();
+  return { attempt, assertActive };
 }

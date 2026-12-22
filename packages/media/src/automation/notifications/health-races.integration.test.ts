@@ -43,7 +43,7 @@ test.each([
       if (change === "activate")
         await f.db.mediaRuntimeState.update({
           where: { id: "singleton" },
-          data: { mode: "active", ownershipConfirmed: true },
+          data: { mode: "active" },
         });
       if (change === "restrict")
         await f.db.mediaUser.update({

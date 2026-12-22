@@ -1,14 +1,11 @@
 import { expect, test } from "vitest";
 import { RemovalListSchema, RequestListSchema } from "#shared/api.ts";
 import { RequestInterestListSchema } from "#shared/household/interests.ts";
-import { MovieEditionRequestListV4Schema } from "#shared/movie-editions/lifecycle/public-v4.ts";
 import { mineTitles } from "#client/library/mine-model.ts";
 import { RemovalHistoryPageSchema } from "#shared/household/calendar.ts";
 import { leavingTitles, restoreControls } from "#client/library/removals.ts";
-import { movieRequestList } from "./fixtures/movies/movie-requests.ts";
 import { removalHistory, removalList } from "./fixtures/removals.ts";
 import { interestList, requestList } from "./fixtures/requests.ts";
-import { MEMBER } from "./personas.ts";
 
 /*
  * The Library's views are joins over several reads. These run those joins
@@ -155,11 +152,6 @@ function mine(persona: "owner" | "member") {
   return mineTitles({
     requests: RequestListSchema.parse(requestList(persona)),
     interests,
-    movieRequests: MovieEditionRequestListV4Schema.parse(
-      movieRequestList(MEMBER.id),
-    ).items,
-    movieSubjectId: MEMBER.id,
-    imported: [],
   });
 }
 
@@ -170,13 +162,12 @@ test("each title is listed once, however many reads mention it", () => {
   const names = titles.flatMap((title) => title.name ?? []);
   expect(new Set(names).size).toBe(names.length);
 
-  // A film the request list, the interests and the film requests all hold.
+  // A film the request list and the interests both hold.
   const dune = titles.find((title) => title.name === "Dune: Part Two");
   expect(dune?.asks).toHaveLength(1);
   expect(dune?.asks[0]).toMatchObject({
     request: { rootTitle: "Dune: Part Two" },
     interest: { keepingPolicy: "keep" },
-    movie: { access: "detail" },
   });
   // A request for a season and one for an episode name their series.
   expect(names).toContain("Andor");
@@ -184,7 +175,7 @@ test("each title is listed once, however many reads mention it", () => {
   expect(names).not.toContain("Season 2");
 });
 
-test("titles waiting on an answer come first, and a withheld film has no name", () => {
+test("titles waiting on an answer come first", () => {
   const titles = mine("member");
   const waiting = titles.filter((title) => title.needsAnswer);
   expect(waiting.map((title) => title.name)).toEqual([
@@ -193,8 +184,4 @@ test("titles waiting on an answer come first, and a withheld film has no name", 
     "The Bear",
   ]);
   expect(titles.slice(0, waiting.length)).toEqual(waiting);
-  const withheld = titles.filter((title) => title.name === null);
-  expect(withheld).toHaveLength(1);
-  expect(withheld[0]?.posterPath).toBeNull();
-  expect(withheld[0]?.asks[0]?.movie?.access).toBe("protection_only");
 });

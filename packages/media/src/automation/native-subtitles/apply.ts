@@ -4,7 +4,7 @@ import type {
   NativeSubtitleEvidence,
   NativeSubtitleSnapshot,
 } from "#shared/native-subtitles.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import { assertNativeSubtitleSnapshot } from "./snapshot.ts";
 import {
   assertNativeSubtitleNeighbors,

@@ -8,7 +8,6 @@ import {
   requirePublicationExecution,
   assertPublicationActive,
 } from "#automation/publication-proof/invocation.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import {
   SeriesPackStagingInputV1Schema,
@@ -29,8 +28,7 @@ import { durablePublicationJournal } from "#filesystem/publication-proof/journal
 import { assertSeriesPackStagingScopeCurrentV1 } from "./current.ts";
 import { prepareEmbeddedContent } from "#automation/publication-proof/embedded.ts";
 import { prepareContentProof } from "#automation/files/content-proof.ts";
-import { publicationAuthorityDeadline } from "#automation/publication-proof/authority.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
+import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { retainedSeriesPackStagingScopeV1 } from "./scope.ts";
 import { prepareSeriesPackStagingBatchV1 } from "./prepare.ts";
 
@@ -52,18 +50,13 @@ function stagedResult(
 async function completedBatchAcknowledgement(
   context: FileContext,
   input: SeriesPackStagingInputV1,
-  budget: PublicationAuthorityReadBudget,
 ): Promise<SeriesPackStagingBatchResultV1> {
-  const original = await loadSeriesPackStagingReceiptV1(
-    context.db,
-    input,
-    budget,
-  );
+  const original = await loadSeriesPackStagingReceiptV1(context.db, input);
   if (original?.result == null)
     throw new FileGuardError("series_pack_staging_already_sealed");
   if (original.prepared.scope.operationId !== input.operationId)
     throw new FileGuardError("acquisition_obsolete");
-  requirePublicationExecution(context.publicationExecution?.()).assertActive();
+  requirePublicationExecution(context.publicationExecution?.());
   return stagedResult(original);
 }
 
@@ -71,31 +64,26 @@ async function completedBatchAcknowledgement(
 export async function stageSeriesPackMembersV1(
   initial: FileContext,
   raw: SeriesPackStagingInputV1,
-  suppliedBudget?: PublicationAuthorityReadBudget,
 ): Promise<SeriesPackStagingBatchResultV1> {
   const execution = requirePublicationExecution(
     initial.publicationExecution?.(),
   );
-  const budget =
-    suppliedBudget ??
-    initial.libraryManagement?.budget ??
-    new PublicationAuthorityReadBudget();
   const input = SeriesPackStagingInputV1Schema.parse(raw);
-  let receipt = await loadSeriesPackStagingReceiptV1(initial.db, input, budget);
+  let receipt = await loadSeriesPackStagingReceiptV1(initial.db, input);
   if (
     receipt !== null &&
     receipt.prepared.scope.operationId !== input.operationId
   )
     throw new FileGuardError("acquisition_obsolete");
   if (receipt?.result != null) {
-    execution.assertActive();
+    execution.signal.throwIfAborted();
     return stagedResult(receipt);
   }
   const attempt = await initial.db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: input.attemptId },
     include: { release: true, torrent: true },
   });
-  budget.consume(1); // Included original retained source; the current attempt is separately scope-bounded.
+  // Included original retained source; the current attempt is separately scope-bounded.
   if (
     attempt.filePlan !== null ||
     ["imported", "completed"].includes(attempt.state)
@@ -103,38 +91,33 @@ export async function stageSeriesPackMembersV1(
     throw new FileGuardError("series_pack_staging_already_sealed");
   if (attempt.torrent?.owned !== true)
     throw new FileGuardError("torrent_unowned");
-  const scope = await retainedSeriesPackStagingScopeV1(
-    initial.db,
-    { attempt, observation: attempt.torrent.observation, input, own: receipt },
-    budget,
-  );
+  const scope = await retainedSeriesPackStagingScopeV1(initial.db, {
+    attempt,
+    observation: attempt.torrent.observation,
+    input,
+    own: receipt,
+  });
   const members = seriesPackStagingMembersV1(scope, input.batchIndex);
   const context = await libraryFileInvocation(
     publicationInvocation(initial, execution),
     attempt.identityEvidence,
-    budget,
   );
   if (
     await authorizeInspection(context, attempt.id, {
       mediaIds: attempt.mediaIds,
-      movieAccess: undefined,
     })
   )
-    return completedBatchAcknowledgement(context, input, budget);
+    return completedBatchAcknowledgement(context, input);
   if (receipt === null) {
-    const prepared = await prepareSeriesPackStagingBatchV1(
-      context,
-      {
-        attempt,
-        observation: attempt.torrent.observation,
-        scope,
-        input,
-        members,
-      },
-      budget,
-    );
+    const prepared = await prepareSeriesPackStagingBatchV1(context, {
+      attempt,
+      observation: attempt.torrent.observation,
+      scope,
+      input,
+      members,
+    });
     if (prepared.kind === "ack")
-      return completedBatchAcknowledgement(context, input, budget);
+      return completedBatchAcknowledgement(context, input);
     receipt = prepared.receipt;
   }
   if (receipt.prepared.scopeHash !== identityHash(scope))
@@ -165,7 +148,6 @@ export async function stageSeriesPackMembersV1(
     attemptId: attempt.id,
     mediaIds: attempt.mediaIds,
     plan: exact.prepared.entries,
-    movieAccess: undefined,
     seriesPackBatch: {
       assertCurrent: async (tx, current) => {
         const torrent = await assertSeriesPackStagingScopeCurrentV1(
@@ -173,7 +155,7 @@ export async function stageSeriesPackMembersV1(
           current,
           scope,
         );
-        const parent = await loadSeriesPackStagingReceiptV1(tx, input, budget);
+        const parent = await loadSeriesPackStagingReceiptV1(tx, input);
         if (
           parent?.operationId !== exact.operationId ||
           parent.preparedHash !== exact.preparedHash ||
@@ -195,18 +177,16 @@ export async function stageSeriesPackMembersV1(
               item.manifest,
             ),
           );
-        const deadline = await publicationAuthorityDeadline(tx, context, {
+        const assertActive = await publicationAuthorityGuard(tx, context, {
           libraryKind: "tv",
           recoveryEpoch: attempt.recoveryEpoch,
         });
-        await bindPlexTransactionDeadline(tx, deadline);
-        await completeSeriesPackStagingReceiptV1(
-          tx,
-          exact,
-          { schemaVersion: 1, preparedHash: exact.preparedHash, journals },
-          budget,
-        );
-        deadline.assertActive();
+        await completeSeriesPackStagingReceiptV1(tx, exact, {
+          schemaVersion: 1,
+          preparedHash: exact.preparedHash,
+          journals,
+        });
+        assertActive();
         assertPublicationActive(preparedContext);
       },
     },

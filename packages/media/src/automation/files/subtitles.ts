@@ -1,10 +1,11 @@
-import { assertDefaultPhysicalAsset } from "#infrastructure/handoff/default-edition.ts";
+import { assertDefaultPhysicalAsset } from "#infrastructure/runtime/default-edition.ts";
 import { storedFilePath } from "./paths/locations.ts";
 import { z } from "zod";
 import {
   FileGuardError,
   GenerationsSchema,
   type FileContext,
+  type Transaction,
 } from "./types.ts";
 import { assertRuntime, lockMedia } from "./guards.ts";
 import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
@@ -19,13 +20,92 @@ import {
 } from "#automation/subtitles/install-authority.ts";
 import { subtitleTargetsReady } from "#automation/subtitles/authority.ts";
 import { stageSubtitleContent } from "./subtitle-lifecycle/content.ts";
-import { assertNoSubtitleReplacement } from "#infrastructure/subtitle-replacement/locks.ts";
 import {
   publicationInvocation,
   requirePublicationExecution,
 } from "#automation/publication-proof/invocation.ts";
-import { publicationAuthorityDeadline } from "#automation/publication-proof/authority.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
+import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
+
+async function priorSidecarChecksum(
+  tx: Transaction,
+  assetId: string,
+  subtitleId: string,
+  storedPath: string,
+) {
+  const prior = await tx.subtitleAsset.findFirst({
+    where: {
+      assetId,
+      id: { not: subtitleId },
+      storageKind: "sidecar",
+      path: storedPath,
+      state: { in: ["installed", "replaced"] },
+      checksum: { not: null },
+    },
+    orderBy: [{ version: "desc" }, { createdAt: "desc" }],
+    select: { checksum: true },
+  });
+  return prior?.checksum ?? undefined;
+}
+
+async function markSupersededSidecars(
+  tx: Transaction,
+  assetId: string,
+  subtitleId: string,
+  storedPath: string,
+) {
+  await tx.subtitleAsset.updateMany({
+    where: {
+      assetId,
+      id: { not: subtitleId },
+      storageKind: "sidecar",
+      path: storedPath,
+      state: "installed",
+    },
+    data: { state: "replaced", version: { increment: 1 } },
+  });
+}
+
+async function notifySubtitleReady(
+  tx: Transaction,
+  input: {
+    operationId: string;
+    subtitleId: string;
+    assetId: string;
+    language: string;
+    mediaIds: readonly string[];
+    evidence: {
+      recoveryEpoch: number;
+      assetVersion: number;
+      assetChecksum: string;
+      generations: Readonly<Record<string, number>>;
+    };
+  },
+) {
+  const work = await assertSubtitleTarget(tx, {
+    operationId: input.operationId,
+    subtitleId: input.subtitleId,
+    epoch: input.evidence.recoveryEpoch,
+  });
+  if (
+    work.targets.length === 0 ||
+    !subtitleTargetsReady(work, input.evidence.recoveryEpoch)
+  )
+    return;
+  await queueLifecycleNotifications(tx, {
+    key: `subtitle-installed:${input.subtitleId}:${String(input.evidence.assetVersion)}`,
+    kind: "subtitles_ready",
+    epoch: input.evidence.recoveryEpoch,
+    items: input.mediaIds.map((mediaId) => ({
+      mediaId,
+      generation: z.number().int().parse(input.evidence.generations[mediaId]),
+      assetId: input.assetId,
+      assetVersion: input.evidence.assetVersion,
+      assetChecksum: input.evidence.assetChecksum,
+      subtitleId: input.subtitleId,
+      language: input.language,
+    })),
+  });
+}
 
 export async function installSubtitle(
   initialContext: FileContext,
@@ -34,7 +114,7 @@ export async function installSubtitle(
 ): Promise<void> {
   let context = initialContext;
   const execution = context.publicationExecution?.();
-  execution?.assertActive();
+  execution?.signal.throwIfAborted();
   z.string()
     .regex(/^[\w-]{1,100}$/u)
     .parse(subtitleId);
@@ -42,18 +122,11 @@ export async function installSubtitle(
     where: { id: subtitleId },
     include: { asset: { include: { coverage: { where: { current: true } } } } },
   });
-  if (
-    z
-      .object({ replacementFor: z.unknown() })
-      .safeParse(subtitle.matchingEvidence).success
-  )
-    throw new FileGuardError("subtitle_replacement_review_required");
   if (subtitle.storageKind === "embedded" || subtitle.state === "installed") {
     await context.db.$transaction(async (tx) => {
       const ids = subtitle.asset.coverage.map((item) => item.mediaId);
       await lockMedia(tx, ids);
       await assertPublicationUnfenced(tx, ids, [subtitle.assetId]);
-      await assertNoSubtitleReplacement(tx, [subtitle.assetId]);
       await lockEffectiveRequests(tx, ids);
       await assertRuntime(tx, subtitle.ownershipEpoch);
       await lockSubtitlePolicies(tx);
@@ -98,7 +171,6 @@ export async function installSubtitle(
         (coverage) => coverage.mediaId,
       );
       await lockMedia(tx, mediaIds);
-      await assertNoSubtitleReplacement(tx, [subtitle.assetId]);
       await lockEffectiveRequests(tx, mediaIds);
       await assertRuntime(tx, evidence.recoveryEpoch);
       await lockSubtitlePolicies(tx);
@@ -155,17 +227,32 @@ export async function installSubtitle(
           throw new FileGuardError("subtitle_obsolete");
       };
       await authorize();
-      const freshness = await publicationAuthorityDeadline(tx, invocation, {
+      const assertActive = await publicationAuthorityGuard(tx, invocation, {
         libraryKind: location.libraryKind,
         recoveryEpoch: evidence.recoveryEpoch,
       });
-      await bindPlexTransactionDeadline(tx, freshness);
+      const storedPath = storedFilePath(
+        context,
+        location.libraryKind,
+        "library",
+        libraryPath,
+      );
+      const previousSha256 = await priorSidecarChecksum(
+        tx,
+        subtitle.assetId,
+        subtitleId,
+        storedPath,
+      );
       await fileOperations(
         context,
         { ...roots, downloads: roots.control },
         authorize,
-        freshness.assertActive,
-      ).importFile({ ...descriptor, allowDuplicateTarget: false });
+        assertActive,
+      ).importFile({
+        ...descriptor,
+        ...(previousSha256 === undefined ? {} : { previousSha256 }),
+        allowDuplicateTarget: false,
+      });
       const installation = {
         operationId,
         subtitleId,
@@ -177,46 +264,32 @@ export async function installSubtitle(
         installation,
         currentWork,
       );
+      await markSupersededSidecars(
+        tx,
+        subtitle.assetId,
+        subtitleId,
+        storedPath,
+      );
       await tx.subtitleAsset.update({
         where: { id: subtitleId },
         data: {
           state: "installed",
-          path: storedFilePath(
-            context,
-            location.libraryKind,
-            "library",
-            libraryPath,
-          ),
+          path: storedPath,
           provenance: { ...provenance, checksum },
           checksum,
           matchingEvidence,
           version: { increment: 1 },
         },
       });
-      const work = await assertSubtitleTarget(tx, {
+      await notifySubtitleReady(tx, {
         operationId,
         subtitleId,
-        epoch: evidence.recoveryEpoch,
+        assetId: subtitle.assetId,
+        language: subtitle.language,
+        mediaIds,
+        evidence,
       });
-      if (
-        work.targets.length > 0 &&
-        subtitleTargetsReady(work, evidence.recoveryEpoch)
-      )
-        await queueLifecycleNotifications(tx, {
-          key: `subtitle-installed:${subtitleId}:${String(evidence.assetVersion)}`,
-          kind: "subtitles_ready",
-          epoch: evidence.recoveryEpoch,
-          items: mediaIds.map((mediaId) => ({
-            mediaId,
-            generation: z.number().int().parse(evidence.generations[mediaId]),
-            assetId: subtitle.assetId,
-            assetVersion: evidence.assetVersion,
-            assetChecksum: evidence.assetChecksum,
-            subtitleId,
-            language: subtitle.language,
-          })),
-        });
-      freshness.assertActive();
+      assertActive();
     },
     { timeout: 60_000 },
   );

@@ -4,7 +4,7 @@ import {
   CanonicalIdentitySchema,
 } from "./identity.ts";
 import { SeriesPackSourceV1Schema } from "./series-pack-v1.ts";
-import { LibraryMonitoringMaskSchema } from "#shared/handoff/monitoring-mask.ts";
+import { LibraryMonitoringMaskSchema } from "#shared/acquisition/monitoring-mask.ts";
 
 const Hash = z.string().regex(/^[a-f0-9]{64}$/u);
 const Targets = z

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { SubtitleUpgradeV1Schema } from "./score.ts";
-import { MovieEditionScopeSchema } from "#shared/movie-editions/registry.ts";
 
 export const SubtitleMaintenanceModeV1Schema = z.enum(["wanted", "upgrade"]);
 export const SubtitleMaintenanceJobV1Schema = z.strictObject({
@@ -11,7 +10,6 @@ export const SubtitleMaintenanceJobV1Schema = z.strictObject({
   hearingImpaired: z.enum(["required", "excluded", "any"]).optional(),
   recoveryEpoch: z.int().nonnegative(),
   targetAuthority: z.string().regex(/^[a-f0-9]{64}$/u),
-  movieScope: MovieEditionScopeSchema.optional(),
   upgradeV1: SubtitleUpgradeV1Schema.optional(),
 });
 export type SubtitleMaintenanceJobV1 = z.infer<
@@ -28,16 +26,4 @@ export type SubtitleMaintenanceActivitiesV1 = {
     assetId: string;
     mode: SubtitleMaintenanceModeV1;
   }) => Promise<SubtitleMaintenanceJobV1[]>;
-  beginAutomaticSubtitleReplacementV1: (input: {
-    job: SubtitleMaintenanceJobV1;
-    candidateSubtitleId: string;
-  }) => Promise<{
-    replacementId: string;
-    preparationOperationId: string;
-  } | null>;
-  approveAutomaticSubtitleReplacementV1: (input: {
-    job: SubtitleMaintenanceJobV1;
-    candidateSubtitleId: string;
-    replacementId: string;
-  }) => Promise<"waiting" | "queued" | "protected">;
 };

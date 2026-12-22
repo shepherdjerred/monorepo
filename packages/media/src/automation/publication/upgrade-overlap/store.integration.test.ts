@@ -163,7 +163,7 @@ function proofFixture(
     throw new Error("Replacement fixture omitted predecessor");
   const scope = {
     mediaId: crypto.randomUUID(),
-    edition: "extended_cut" as const,
+    edition: "default" as const,
   };
   return {
     schemaVersion: 1,
@@ -193,10 +193,10 @@ function proofFixture(
               part: { id: "10", file: first.predecessorPath, sizeBytes: "100" },
             },
             predecessorBinding: {
-              scope,
-              evidenceId: crypto.randomUUID(),
-              associationHash: "d".repeat(64),
-              revision: 1,
+              ratingKey: "9",
+              partKey: "10",
+              sectionKey: "1",
+              filePath: first.predecessorPath,
             },
             candidate: {
               ratingKey: "9",

@@ -5,7 +5,6 @@ import {
 import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import type { MediaAttemptOperation } from "#shared/automation.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import {
   loadSeriesPackPreparationsV1,
@@ -21,25 +20,22 @@ import { seriesPackPublicationContextV1 } from "./context.ts";
 import { authorizeSeriesPackPublicationV1 } from "./current.ts";
 import { prepareSeriesPackPublicationProofV1 } from "./proof.ts";
 import { writeSeriesPackPublicationEntryV1 } from "./write-entry.ts";
-import { reserveSeriesPackPublicationSqlV1 } from "./sql-budget.ts";
 
 /** All DB publication is one transaction; immutable batch parents never stand in for write outputs. */
 export async function sealSeriesPackPublicationOutcomeV1(
   initial: FileContext,
   raw: MediaAttemptOperation,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const { fixed, input, parent, alreadySealed } =
-    await loadSeriesPackSealParentV1(initial, raw, budget, {
+    await loadSeriesPackSealParentV1(initial, raw, {
       expectedKind: "published",
       mismatchError: "series_pack_publication_compensated",
     });
   if (alreadySealed) return { status: "published" as const };
-  const invocation = await seriesPackPublicationContextV1(fixed, input, budget);
+  const invocation = await seriesPackPublicationContextV1(fixed, input);
   const preparations = await loadSeriesPackPreparationsV1(
     initial.db,
     invocation.scope,
-    budget,
   );
   if (
     identityHash(
@@ -57,9 +53,7 @@ export async function sealSeriesPackPublicationOutcomeV1(
       targetId: input.attemptId,
       kind: "publish_series_pack_members_v1",
     },
-    take: budget.take,
   });
-  budget.consume(rows.length);
   const receipts = rows
     .map((row) => readSeriesPackPhysicalV1(row))
     .sort((a, b) => a.command.batchIndex - b.command.batchIndex);
@@ -84,10 +78,6 @@ export async function sealSeriesPackPublicationOutcomeV1(
     invocation.plan,
     parent.reference,
   );
-  reserveSeriesPackPublicationSqlV1(budget, "complete", {
-    identity: invocation.attempt.identityEvidence,
-    batches: receipts.length,
-  });
   const stores = await preparePublicationStores(context, {
     transitionId: parent.reference.transitionId,
     plan: invocation.plan,
@@ -118,9 +108,22 @@ export async function sealSeriesPackPublicationOutcomeV1(
         operations,
         async () => {
           await recording.assertCurrent();
-          // This SQL gate checks every current predecessor/caption inventory against
-          // the paid immutable preparation and binds the ensuing writes to this tx.
-          await tx.$queryRaw`SELECT media_series_pack_begin_commit_v1(${parent.reference.transitionId})::text`;
+          const locked = await tx.mediaPublicationTransition.findUniqueOrThrow({
+            where: { id: parent.reference.transitionId },
+          });
+          if (locked.outcome !== null)
+            throw new FileGuardError("series_pack_publication_already_settled");
+          const plannedAssetIds = parent.reference.intent.entries.map(
+            (item) => item.entry.assetId,
+          );
+          if (
+            (await tx.libraryAsset.count({
+              where: { id: { in: plannedAssetIds } },
+            })) > 0
+          )
+            throw new FileGuardError(
+              "series_pack_publication_assets_already_exist",
+            );
           const entries = [];
           for (const item of parent.reference.intent.entries) {
             const physical = receipts
@@ -178,7 +181,7 @@ export async function sealSeriesPackPublicationOutcomeV1(
             intentHash: parent.reference.intentHash,
             outcome,
           });
-          authority.deadline.assertActive();
+          authority.assertActive();
           await recording.assertCurrent();
           await context.checkpoint("series-pack-publication-before-commit");
         },

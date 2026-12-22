@@ -1,5 +1,5 @@
 import type { Database } from "#infrastructure/database.ts";
-import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
 
 export async function requireActiveRuntime(
   db: Database,

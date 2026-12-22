@@ -11,7 +11,6 @@ import {
   preparePublicationStores,
   publicationRecording,
 } from "#automation/publication-proof/recording.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { loadSeriesPackStagingSealV1 } from "#infrastructure/acquisition-identity/series-pack/staging/seal.ts";
 import {
@@ -20,13 +19,11 @@ import {
   type SeriesPackPublicationInputV1,
   type SeriesPackPublicationIntentRefV3,
 } from "#shared/acquisition/series-pack-publication-v1.ts";
-import { reserveSeriesPackPublicationSqlV1 } from "./sql-budget.ts";
 
 /** The SDK execution and original allowance are supplied by the actual pre-lazy-load Activity boundary. */
 export async function seriesPackPublicationContextV1(
   initial: FileContext,
   input: Omit<SeriesPackPublicationInputV1, "batchIndex">,
-  budget: PublicationAuthorityReadBudget,
 ) {
   const execution = requirePublicationExecution(
     initial.publicationExecution?.(),
@@ -34,12 +31,10 @@ export async function seriesPackPublicationContextV1(
   const staging = await loadSeriesPackStagingSealV1(
     initial.db,
     input.attemptId,
-    budget,
   );
   const attempt = await initial.db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: input.attemptId },
   });
-  budget.consume(1);
   if (
     staging?.seal.operationId !== input.operationId ||
     attempt.coordinatorOperationId !== input.operationId
@@ -73,9 +68,8 @@ export async function seriesPackPublicationContextV1(
   const context = await libraryFileInvocation(
     publicationInvocation(initial, execution),
     attempt.identityEvidence,
-    budget,
   );
-  return { context, attempt, plan, scope, budget, staging };
+  return { context, attempt, plan, scope, staging };
 }
 
 export function seriesPackPublicationEntriesV1(
@@ -108,18 +102,12 @@ export async function prepareSeriesPackBatchRecordingV1(
   input: {
     reference: SeriesPackPublicationIntentRefV3;
     plan: readonly FilePlanEntry[];
-    budget: PublicationAuthorityReadBudget;
     phase: "inverse" | "physical";
     identity: unknown;
     batchIndex: number;
     inverse?: { continuationId: string | null };
   },
 ) {
-  reserveSeriesPackPublicationSqlV1(input.budget, input.phase, {
-    identity: input.identity,
-    batches: input.reference.intent.seriesPackPublication.preparations.length,
-    batchIndex: input.batchIndex,
-  });
   const stores = await preparePublicationStores(context, {
     transitionId: input.reference.transitionId,
     plan: input.plan,

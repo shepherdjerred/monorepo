@@ -1,4 +1,41 @@
-import { Prisma } from "#generated/prisma/client.ts";
+import {
+  Prisma,
+  type NotificationPreference,
+} from "#generated/prisma/client.ts";
+
+function resolveFlag(
+  incoming: boolean | undefined,
+  previous: boolean | undefined,
+  fallback: boolean,
+): boolean {
+  return incoming ?? previous ?? fallback;
+}
+
+function buildPreferenceUpdateData(
+  input: UpdateNotificationPreferences,
+  previous: NotificationPreference | null,
+) {
+  return {
+    inAppEnabled: resolveFlag(input.inAppEnabled, previous?.inAppEnabled, true),
+    emailEnabled: input.emailEnabled,
+    discordEnabled: input.discordEnabled,
+    upgrades: input.upgrades,
+    removalCompleted: input.removalCompleted,
+    subtitlesReady: resolveFlag(
+      input.subtitlesReady,
+      previous?.subtitlesReady,
+      true,
+    ),
+    issues: resolveFlag(input.issues, previous?.issues, true),
+    requestStalled: resolveFlag(
+      input.requestStalled,
+      previous?.requestStalled,
+      true,
+    ),
+    newRequests: resolveFlag(input.newRequests, previous?.newRequests, false),
+    version: input.expectedVersion + 1,
+  };
+}
 import type { MediaActor } from "#application/auth.ts";
 import type {
   DiscordIdentityProvider,
@@ -7,16 +44,15 @@ import type {
 import { MediaError } from "#application/errors.ts";
 import type { CredentialCipher } from "#application/security.ts";
 import { randomToken, tokenHash } from "#application/security.ts";
+import type { CommandResult } from "#shared/api.ts";
 import {
   NotificationPreferencesSchema,
   type UpdateNotificationPreferences,
-  type CommandResult,
-} from "#shared/api.ts";
+} from "#shared/notifications/preferences.ts";
 import { NotificationDeliveryCommands } from "./notifications/commands.ts";
 import { VerificationAuthoritySchema } from "#shared/notification-authority.ts";
 import type { Database } from "./database.ts";
-import type { MovieChoiceAccess } from "./movie-editions/access.ts";
-import type { PlexAccess } from "#shared/plex-binding/contract.ts";
+import type { PlexAccess } from "#shared/plex-events/contract.ts";
 
 export class PrismaNotificationApplication
   extends NotificationDeliveryCommands
@@ -29,13 +65,11 @@ export class PrismaNotificationApplication
     private readonly options: {
       publicOrigin: string;
       discordEnabled?: () => Promise<boolean>;
-      movieAccess?: () => Promise<MovieChoiceAccess>;
       plexAccess?: (sectionType: "movie" | "show") => Promise<PlexAccess>;
     },
   ) {
     super(db, cipher, options.publicOrigin, {
       personalDiscordAvailable: options.discordEnabled,
-      movieAccess: options.movieAccess,
       plexAccess: options.plexAccess,
     });
   }
@@ -54,10 +88,15 @@ export class PrismaNotificationApplication
       emailVerified: user.emailVerifiedAt !== null,
       discordLinked: user.discordId !== null,
       discordAvailable: this.discord !== null && (await this.discordEnabled()),
+      inAppEnabled: true,
       emailEnabled: false,
       discordEnabled: false,
       upgrades: false,
       removalCompleted: false,
+      subtitlesReady: true,
+      issues: true,
+      requestStalled: true,
+      newRequests: false,
       version: 0,
       ...user.notificationPreference,
     });
@@ -103,13 +142,7 @@ export class PrismaNotificationApplication
             "Preferences changed; refresh first",
             409,
           );
-        const data = {
-          emailEnabled: input.emailEnabled,
-          discordEnabled: input.discordEnabled,
-          upgrades: input.upgrades,
-          removalCompleted: input.removalCompleted,
-          version: input.expectedVersion + 1,
-        };
+        const data = buildPreferenceUpdateData(input, previous);
         await db.notificationPreference.upsert({
           where: { userId: actor.id },
           create: { userId: actor.id, ...data },

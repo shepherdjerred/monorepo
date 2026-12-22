@@ -2,7 +2,7 @@ import type { MediaActor } from "#application/auth.ts";
 import { MediaError, requireOwner } from "#application/errors.ts";
 import type { Database } from "#infrastructure/database.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import {
   PLEX_HISTORICAL_VIEW_PAGE_SIZE,
   PlexHistoricalViewsSchema,
@@ -83,16 +83,9 @@ export async function importPlexHistoricalViews(
         identity.user.plexAccountId,
       ]),
     );
-    const inserted = await tx.plexHistoricalView.createMany({
-      data: records.map((row) => ({
-        ...row,
-        boundPlexAccountId: accounts.get(row.serverAccountId) ?? null,
-      })),
-      skipDuplicates: true,
-    });
-    // Compare after the insert so concurrently imported keys get the same
-    // immutable replay check. A conflict also rolls back the new rows.
-    const persisted = await tx.plexHistoricalView.findMany({
+    // Incremental upsert: replay of overlapping or updated Plex view rows
+    // updates existing records idempotently instead of failing with 409.
+    const existing = await tx.plexHistoricalView.findMany({
       where: {
         serverMachineId,
         OR: [
@@ -122,36 +115,57 @@ export async function importPlexHistoricalViews(
         boundPlexAccountId: true,
       },
     });
-    if (
-      persisted.length !== records.length ||
-      persisted.some(
-        (row) =>
-          candidateDigests.get(`${row.source}:${String(row.sourceViewId)}`) !==
-          row.sourceSnapshotDigest,
-      )
-    )
-      throw new MediaError(
-        "history_changed",
-        "A previously imported Plex view changed",
-        409,
+    const existingByKey = new Map(
+      existing.map((row) => [`${row.source}:${String(row.sourceViewId)}`, row]),
+    );
+    const inserted = await tx.plexHistoricalView.createMany({
+      data: records
+        .filter(
+          (row) =>
+            !existingByKey.has(`${row.source}:${String(row.sourceViewId)}`),
+        )
+        .map((row) => ({
+          ...row,
+          boundPlexAccountId: accounts.get(row.serverAccountId) ?? null,
+        })),
+      skipDuplicates: true,
+    });
+    for (const row of records) {
+      const prior = existingByKey.get(
+        `${row.source}:${String(row.sourceViewId)}`,
       );
-    // Replaying the same source can bind an unclaimed row after its person
-    // verifies their identity. A reassignment never transfers prior history.
-    const unboundByAccount = new Map<
-      string,
-      { source: string; sourceViewId: bigint }[]
-    >();
-    for (const row of persisted) {
+      if (prior === undefined) continue;
       const account = accounts.get(row.serverAccountId);
-      if (account === undefined || row.boundPlexAccountId !== null) continue;
-      const pending = unboundByAccount.get(account) ?? [];
-      pending.push({ source: row.source, sourceViewId: row.sourceViewId });
-      unboundByAccount.set(account, pending);
-    }
-    for (const [boundPlexAccountId, keys] of unboundByAccount) {
-      await tx.plexHistoricalView.updateMany({
-        where: { serverMachineId, boundPlexAccountId: null, OR: keys },
-        data: { boundPlexAccountId },
+      const nextBound = prior.boundPlexAccountId ?? account ?? null;
+      if (
+        prior.sourceSnapshotDigest === row.sourceSnapshotDigest &&
+        prior.boundPlexAccountId === nextBound
+      )
+        continue;
+      await tx.plexHistoricalView.update({
+        where: {
+          serverMachineId_source_sourceViewId: {
+            serverMachineId,
+            source: row.source,
+            sourceViewId: row.sourceViewId,
+          },
+        },
+        data: {
+          boundPlexAccountId: nextBound,
+          sectionId: row.sectionId,
+          guid: row.guid,
+          kind: row.kind,
+          title: row.title,
+          seriesTitle: row.seriesTitle,
+          seriesGuid: row.seriesGuid,
+          seasonNumber: row.seasonNumber,
+          episodeNumber: row.episodeNumber,
+          viewedAt: row.viewedAt,
+          originallyAvailableAt: row.originallyAvailableAt,
+          viewType: row.viewType,
+          viewCount: row.viewCount,
+          sourceSnapshotDigest: row.sourceSnapshotDigest,
+        },
       });
     }
     return {

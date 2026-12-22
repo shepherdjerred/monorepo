@@ -9,13 +9,9 @@ import { candidateUpgradeAllowed } from "./quality.ts";
 /** Existing reservations drain on their captured rules. A fresh one must not
  * keep a retired profile busy across the next guide sync. */
 async function profileAllowsReservation(
-  context: MediaAutomationContext,
   tx: Prisma.TransactionClient,
   profile: QualityProfile,
 ) {
-  const budget =
-    context.movieManagement?.budget ?? context.libraryManagement?.budget;
-  budget?.consume(1);
   // Retirement sets the replacement pointer without incrementing the version.
   const [current] = await tx.$queryRaw<
     { version: number; replacedByProfileId: string | null }[]
@@ -35,8 +31,7 @@ export async function reserveProviderUpgradeAllowed(
   },
   tx: Prisma.TransactionClient,
 ) {
-  if (!(await profileAllowsReservation(context, tx, input.profile)))
-    return false;
+  if (!(await profileAllowsReservation(tx, input.profile))) return false;
   if (!(await candidateUpgradeAllowed(context, input))) return false;
   const listing = {
     candidate: {
@@ -59,34 +54,6 @@ export async function reserveProviderUpgradeAllowed(
       epoch: input.epoch,
       profile: input.profile,
       rank: chooseUpgrade(listing).evaluation.qualityRank,
-    },
-    tx,
-  );
-  return admission.accepted;
-}
-
-export async function reserveMovieProviderUpgradeAllowed(
-  context: MediaAutomationContext,
-  input: Parameters<typeof chooseUpgrade>[0] & {
-    mediaId: string;
-    releaseId: string;
-    edition: string;
-  },
-  tx: Prisma.TransactionClient,
-) {
-  if (!(await profileAllowsReservation(context, tx, input.profile)))
-    return false;
-  const listing = { ...input, phase: "listing" as const };
-  const chosen = chooseUpgrade(listing);
-  if (!chosen.upgrade) return false;
-  const admission = await providerCandidateAdmission(
-    context,
-    {
-      releaseId: input.releaseId,
-      mediaId: input.mediaId,
-      edition: input.edition,
-      profile: input.profile,
-      rank: chosen.evaluation.qualityRank,
     },
     tx,
   );

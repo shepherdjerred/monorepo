@@ -13,7 +13,6 @@ export type RetentionRequester = {
   observedAt: number | null;
   warningAcceptedAt: number | null;
   warningFailed: boolean;
-  fulfillment: MovieEditionFulfillment;
   /** A durable lifecycle release is distinct from the current watched boolean. */
   released?: boolean;
 };
@@ -57,8 +56,6 @@ export function evaluateRetention(input: RetentionInput): RetentionEvaluation {
     )
   )
     return protectRetention("keep_hold");
-  const unfulfilled = fulfillmentProtection(input.requesters);
-  if (unfulfilled !== null) return protectRetention(unfulfilled);
   const requesters = input.requesters.filter(
     (requester) => !requester.owner || requester.released !== undefined,
   );
@@ -90,20 +87,6 @@ export function evaluateRetention(input: RetentionInput): RetentionEvaluation {
         graceUntil,
         purgeAfter: policyNow + RETENTION_DEFAULTS.quarantineMs,
       };
-}
-
-function fulfillmentProtection(
-  requesters: readonly RetentionRequester[],
-): string | null {
-  for (const requester of requesters) {
-    if (requester.released === true) continue;
-    if (
-      requester.fulfillment.status !== "fulfilled" &&
-      requester.fulfillment.status !== "not_applicable"
-    )
-      return requester.fulfillment.reason;
-  }
-  return null;
 }
 
 function watchProtection(
@@ -147,4 +130,3 @@ export function canPurge(input: {
     input.now >= input.quarantinedAt + RETENTION_DEFAULTS.quarantineMs
   );
 }
-import type { MovieEditionFulfillment } from "#shared/movie-editions/fulfillment.ts";

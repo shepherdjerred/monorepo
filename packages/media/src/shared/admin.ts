@@ -168,17 +168,12 @@ export const ManualSubtitleSchema = z
       .enum(["utf8", "utf-16le", "utf-16be", "gb18030"])
       .optional(),
     confirmedMatchingVideo: z.literal(true),
-    replacementFor: z
-      .strictObject({
-        oldSubtitleId: z.uuid(),
-        expectedOldVersion: z.int().nonnegative(),
-      })
-      .optional(),
   })
   .strict();
 export const SubtitleTargetListSchema = z.array(
   z.object({
     assetId: z.uuid(),
+    mediaIds: z.array(z.uuid()).optional(),
     version: z.number().int(),
     checksum: z.string(),
     filename: z.string(),

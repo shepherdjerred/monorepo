@@ -38,7 +38,7 @@ function view(mediaId: string) {
   };
 }
 
-const SINGLE = /^\/api\/v2\/media\/([^/]+)\/targets\/default$/u;
+const SINGLE = /^\/api\/v1\/media\/([^/]+)\/targets\/default$/u;
 
 /** The two target reads, answered from `view`. Records every request made. */
 function serve(
@@ -85,7 +85,7 @@ test("a list of titles is one request that fills the key each row reads", async 
   expect(await readListedTargets(listed, new AbortController().signal)).toEqual(
     [],
   );
-  expect(requests).toEqual([{ path: "/api/v2/targets/default", ids: listed }]);
+  expect(requests).toEqual([{ path: "/api/v1/targets/default", ids: listed }]);
   // Each key holds exactly what that title's own read returns.
   for (const mediaId of listed)
     expect(queryClient.getQueryData(["target", mediaId])).toEqual(

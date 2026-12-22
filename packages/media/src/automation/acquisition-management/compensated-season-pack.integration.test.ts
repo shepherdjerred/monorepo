@@ -15,8 +15,8 @@ import {
 import { acquisitionInvocation } from "./invocation.ts";
 import { readRetainedProviderSource } from "./retained-source.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
-import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
-import { tvBindingContext } from "#automation/plex-binding/tv.test-fixture.ts";
+import { sharedTvFileFixture } from "#testing/shared-tv-fixture.ts";
+import { tvBindingContext } from "#testing/plex-binding-fixture.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { readProviderCandidateAdmission } from "#automation/provider-selection.ts";
@@ -327,7 +327,7 @@ async function duplicateFixture(
 
 async function servingState(db: Database, mediaIds: string[]) {
   return {
-    bindings: await db.plexBindingCurrent.findMany({
+    bindings: await db.plexBinding.findMany({
       where: { mediaId: { in: mediaIds } },
       orderBy: { mediaId: "asc" },
     }),

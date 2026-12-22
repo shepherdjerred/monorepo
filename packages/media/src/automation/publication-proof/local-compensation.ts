@@ -2,7 +2,6 @@ import type { FilePlanEntry, Transaction } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import {
   assertRuntime,
-  assertNoMediaSubtitleReplacement,
   assertPredecessorCoverageAuthorized,
 } from "#automation/files/guards.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
@@ -12,8 +11,8 @@ import {
   commitPublicationOutcome,
 } from "#infrastructure/publication-proof/store.ts";
 import { snapshotPublicationAsset } from "#infrastructure/publication-proof/snapshots.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
 import { assertPublicationUnfenced } from "./fence.ts";
 import {
   assertPublicationActive,
@@ -25,7 +24,43 @@ import {
   withPublicationPaths,
 } from "./recording.ts";
 import { publicationAuthorityGuard } from "./authority.ts";
-import { executePublicationInverse } from "./inverse.ts";
+import type { FileOperations } from "#filesystem/operations.ts";
+import type { InverseAction } from "./inverse.ts";
+
+export async function executePublicationInverse(
+  files: FileOperations,
+  action: InverseAction,
+): Promise<void> {
+  const { entry, descriptor } = action;
+  if (descriptor.subtitleId === null) {
+    await (entry.previousChecksum === null
+      ? files.quarantine({
+          operationId: descriptor.operationId,
+          quarantineId: entry.assetId,
+          libraryPath: entry.libraryPath,
+          sha256: entry.checksum,
+        })
+      : files.rollbackImport({
+          operationId: entry.operationId,
+          rollbackOperationId: descriptor.operationId,
+          libraryPath: entry.libraryPath,
+          sha256: entry.checksum,
+          previousSha256: entry.previousChecksum,
+        }));
+  } else {
+    const sidecar = entry.previousSidecars.find(
+      (item) => item.subtitleId === descriptor.subtitleId,
+    );
+    if (sidecar === undefined)
+      throw new Error("Inverse sidecar missing from original plan");
+    await files.restore({
+      operationId: descriptor.operationId,
+      quarantineId: sidecar.quarantineId,
+      libraryPath: sidecar.libraryPath,
+      sha256: sidecar.checksum,
+    });
+  }
+}
 import { observePublicationParticipants } from "./participants.ts";
 import { PublicationOutcomeSchema } from "#shared/publication-proof/outcome.ts";
 import { retireCompensatedUpgradeAliases } from "./compensated-alias.ts";
@@ -36,11 +71,7 @@ export async function compensateRecordedPublication(
   attemptId: string,
   plan: readonly FilePlanEntry[],
 ): Promise<boolean> {
-  const intent = await loadPublicationIntent(
-    context.db,
-    attemptId,
-    context.libraryManagement?.budget,
-  );
+  const intent = await loadPublicationIntent(context.db, attemptId);
   if (intent === null) return false;
   const settled = await context.db.mediaPublicationTransition.findUniqueOrThrow(
     { where: { id: intent.transitionId } },
@@ -106,7 +137,6 @@ export async function compensateRecordedPublication(
           entry.assetId,
           ...(entry.previousAssetId === null ? [] : [entry.previousAssetId]),
         ]);
-        await assertNoMediaSubtitleReplacement(tx, entry.mediaIds);
         await assertUncommitted(tx, entry, intent.intent.birthEpoch);
         assertPublicationActive(context);
       };
@@ -139,11 +169,7 @@ export async function compensateRecordedPublication(
             predecessor:
               entry.previousAssetId === null
                 ? null
-                : await snapshotPublicationAsset(
-                    tx,
-                    entry.previousAssetId,
-                    context.libraryManagement?.budget,
-                  ),
+                : await snapshotPublicationAsset(tx, entry.previousAssetId),
             successor: null,
             participants: await observePublicationParticipants(context, entry),
             journals: [...recording.state.journals.entries()]
@@ -174,14 +200,10 @@ export async function compensateRecordedPublication(
           entries,
           completedAt: new Date().toISOString(),
         });
-        await commitPublicationOutcome(
-          tx,
-          {
-            intent,
-            outcome,
-          },
-          context.libraryManagement?.budget,
-        );
+        await commitPublicationOutcome(tx, {
+          intent,
+          outcome,
+        });
         await tx.acquisitionAttempt.update({
           where: { id: attemptId },
           data: {

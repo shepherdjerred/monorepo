@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { automationTestHarness } from "#testing/automation.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
-import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
+import { findPlexBindingForMedia } from "#infrastructure/plex-binding/store.ts";
 import { z } from "zod";
 import {
   boundRetentionFixture,
@@ -39,27 +39,11 @@ test("actual quarantine observes Plex unwatch without restoring; explicit Keep w
     activePlayback: false,
   });
   expect(await f.quarantine()).toEqual({ status: "quarantined" });
-  const quarantine = await db.operation.findUniqueOrThrow({
-    where: { id: f.retention.input.operationId },
-  });
-  const receipt = z
-    .object({ quarantinePlexReceipt: z.json() })
-    .parse(quarantine.result).quarantinePlexReceipt;
-  expect(
-    await db.plexBindingCurrent.count({
-      where: { mediaId: f.files.media.id, evidenceId: { not: null } },
-    }),
-  ).toBe(0);
   expect(await f.observe(null)).toEqual([
     { complete: false, reason: "requester_watch_unknown" },
   ]);
   expect(
     await db.watchState.count({ where: { mediaId: f.files.media.id } }),
-  ).toBe(0);
-  expect(
-    await db.plexWatchProjection.count({
-      where: { mediaId: f.files.media.id },
-    }),
   ).toBe(0);
   expect(
     await db.operation.count({
@@ -118,28 +102,26 @@ test("actual quarantine observes Plex unwatch without restoring; explicit Keep w
   const restore = restores[0];
   if (restore === undefined)
     throw new Error("Explicit Keep watching omitted its restore command");
-  const input = z
+  const restorePayload = z
     .object({ operationId: z.uuid(), mediaId: z.uuid(), generation: z.int() })
     .parse(restore.payload);
-  expect(
-    await createMediaFileActivities(f.files.context).restoreMediaFiles(input),
-  ).toEqual({ status: "restored" });
-  expect(
-    await createPublicationActivities(f.context).publishRestoredMedia(input),
-  ).toEqual({ status: "available", reason: null });
-  const binding = await readCurrentPlexBindings(db, [
-    {
-      scope: { mediaId: f.files.media.id, edition: "default" },
-      assetId: f.asset.id,
-      access: await f.context.plexAccess("movie"),
-    },
-  ]);
-  expect(binding[0]?.status).toBe("current");
-  const quarantineOperation = await db.operation.findUniqueOrThrow({
-    where: { id: quarantine.id },
-  });
-  expect(quarantineOperation.result).toMatchObject({
-    quarantinePlexReceipt: receipt,
+  const restored = await createMediaFileActivities(
+    f.files.context,
+  ).restoreMediaFiles(restorePayload);
+  expect(restored.status).toBe("restored");
+  const published = await createPublicationActivities(
+    f.context,
+  ).publishRestoredMedia(restorePayload);
+  expect(published).toEqual({ status: "available", reason: null });
+  const access = await f.context.plexAccess("movie");
+  const binding = await findPlexBindingForMedia(
+    db,
+    f.files.media.id,
+    access.serverMachineId,
+  );
+  expect(binding).toMatchObject({
+    assetId: f.asset.id,
+    sectionKey: access.sectionId,
   });
 });
 

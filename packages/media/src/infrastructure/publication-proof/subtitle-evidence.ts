@@ -1,6 +1,8 @@
-import type {
-  PublicationSubtitleLineage,
-  PublicationSubtitleEvidence,
+import {
+  SubtitleLineageJournalSchema,
+  type SubtitleLineageJournal,
+  type PublicationSubtitleLineage,
+  type PublicationSubtitleEvidence,
 } from "#shared/publication-proof/subtitle-lineage.ts";
 import type {
   PublicationAssetSnapshot,
@@ -9,11 +11,10 @@ import type {
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { NativeTerminalDependencySchema } from "#shared/native-recovery/terminal.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 
-const Journal = NativeTerminalDependencySchema.shape.journals.element.extend({
+const Journal = SubtitleLineageJournalSchema.extend({
   version: z.literal(1),
   phase: z.enum(["prepared", "staged", "complete"]),
 });
@@ -106,11 +107,7 @@ export function assertPublicationSubtitleEvidence(
     return manifest;
   });
   const used = new Set<string>();
-  const match = (
-    expected: z.infer<
-      typeof NativeTerminalDependencySchema
-    >["journals"][number],
-  ) =>
+  const match = (expected: SubtitleLineageJournal) =>
     journals.filter(
       (journal) =>
         journal.operationId === expected.operationId &&

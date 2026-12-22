@@ -14,10 +14,9 @@ import {
 import { prepareInspectionPlan } from "#automation/files/inspection.ts";
 import { stageAuthorizedPlan } from "./staging.ts";
 import {
-  publicationDeadline,
+  assertPublicationActive,
   requirePublicationExecution,
 } from "#automation/publication-proof/invocation.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { durablePublicationJournal } from "#filesystem/publication-proof/journal.ts";
 import { safePath, verifyControlExclusion } from "#filesystem/operations-io.ts";
@@ -56,32 +55,25 @@ export async function inspectAndStageBatch(
   const execution = requirePublicationExecution(
     initial.publicationExecution?.(),
   );
-  const deadline = publicationDeadline(execution, execution.expiresAtMs);
-  const budget =
-    initial.libraryManagement?.budget ?? new PublicationAuthorityReadBudget();
   const prepared = await prepareInspectionPlan(
     {
       ...initial,
-      publicationExecution: () => ({
-        ...execution,
-        assertActive: deadline.assertActive,
-      }),
+      publicationExecution: () => execution,
     },
     input.attemptId,
     {
       ...input,
       requireExisting: batch.batchIndex !== null,
-      budget,
     },
   );
   if (prepared === null) return { status: "staged" };
-  const { context, attempt, plan, rawFilePlan, movieAccess } = prepared;
+  const { context, attempt, plan, rawFilePlan } = prepared;
   if (
     plan.length > 100 ||
     seriesPackIdentityV1(attempt.identityEvidence) !== null
   )
     throw new FileGuardError("staging_batch_scope_invalid");
-  deadline.assertActive();
+  assertPublicationActive(context);
   if (batch.batchIndex === null)
     return {
       status: "staging",
@@ -94,20 +86,18 @@ export async function inspectAndStageBatch(
   if (first >= plan.length)
     throw new FileGuardError("staging_batch_scope_invalid");
   await stagedPrefix(context, plan, first);
-  deadline.assertActive();
+  assertPublicationActive(context);
   await stageAuthorizedPlan(context, {
     attemptId: input.attemptId,
     mediaIds: attempt.mediaIds,
     plan,
-    movieAccess,
     ordinaryBatch: {
       operationId: input.operationId,
       batchIndex: batch.batchIndex,
       filePlanHash: batch.filePlanHash,
-      budget,
     },
   });
-  deadline.assertActive();
+  assertPublicationActive(context);
   const next = first + ORDINARY_STAGING_BATCH_SIZE;
   if (next < plan.length)
     return {
@@ -116,6 +106,6 @@ export async function inspectAndStageBatch(
       filePlanHash: batch.filePlanHash,
     };
   await stagedPrefix(context, plan, plan.length);
-  deadline.assertActive();
+  assertPublicationActive(context);
   return stagedFilePlanResult(plan);
 }

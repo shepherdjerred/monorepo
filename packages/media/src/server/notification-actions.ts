@@ -9,6 +9,14 @@ export function registerNotificationActions(
   app: Hono<{ Variables: { actor: MediaActor; requestId: string } }>,
   notifications: NotificationApplication,
 ): void {
+  app.post("/api/v1/notifications/read-all", async (c) =>
+    c.json(
+      await notifications.acknowledgeAllRead(
+        c.get("actor"),
+        parseInput(IdempotencyKeySchema, c.req.header("Idempotency-Key")),
+      ),
+    ),
+  );
   app.post("/api/v1/notifications/:id/read", async (c) => {
     const input = parseInput(
       z.strictObject({ expectedVersion: z.int().nonnegative() }),

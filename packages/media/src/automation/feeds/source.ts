@@ -4,7 +4,7 @@ import type { ProviderCandidate } from "#integrations/providers.ts";
 import { StoredCandidateSchema } from "#automation/providers.ts";
 import { candidateSourceIdentity } from "#automation/candidate-evidence.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
 import { FeedSourceV1Schema } from "#shared/feeds/contract.ts";
 import { queueOperation } from "#automation/store.ts";
 import { parseSeriesSeasonSetV1 } from "#domain/acquisition-identity/series-season-set.ts";

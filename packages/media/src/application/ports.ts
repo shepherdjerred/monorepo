@@ -25,47 +25,8 @@ import type {
   SaveQualityProfile,
   ProfileDefaults,
 } from "#shared/api.ts";
-import type {
-  MovieEditionContextV3,
-  MovieEditionRequestListV3,
-} from "#shared/movie-editions/view.ts";
-import type {
-  MovieRequestV3,
-  MovieRequestResultV3,
-  CancelMovieRequestV3,
-  CancelMovieRequestResultV3,
-  RevokeMovieEditionChoiceV3,
-  RevokeMovieEditionChoiceResultV3,
-} from "#shared/movie-editions/commands.ts";
 
 export type MediaApplication = {
-  getMovieEditionContext: (
-    actor: MediaActor,
-    mediaId: string,
-    subjectUserId: string,
-  ) => Promise<MovieEditionContextV3>;
-  listMovieEditionRequests: (
-    actor: MediaActor,
-    input: { subjectUserId: string; cursor: string | null },
-  ) => Promise<MovieEditionRequestListV3>;
-  requestMovieEdition: (
-    actor: MediaActor,
-    key: string,
-    input: MovieRequestV3,
-    beforeNewCommand?: () => Promise<void>,
-  ) => Promise<MovieRequestResultV3>;
-  cancelMovieEditionRequest: (
-    actor: MediaActor,
-    key: string,
-    input: CancelMovieRequestV3,
-    beforeNewCommand?: () => Promise<void>,
-  ) => Promise<CancelMovieRequestResultV3>;
-  revokeMovieEditionChoice: (
-    actor: MediaActor,
-    key: string,
-    input: RevokeMovieEditionChoiceV3,
-    beforeNewCommand?: () => Promise<void>,
-  ) => Promise<RevokeMovieEditionChoiceResultV3>;
   getDefaultCommandContext: (
     actor: MediaActor,
     mediaId: string,
@@ -150,12 +111,32 @@ export type MediaApplication = {
       kind: "movie" | "series";
     },
   ) => Promise<CommandResult>;
+  setUpgradeLock: (
+    actor: MediaActor,
+    mediaId: string,
+    upgradeLocked: boolean,
+  ) => Promise<UpgradeLockResponse>;
 };
 import type {
   IdentityPreview,
   IdentityPreviewInput,
 } from "#shared/acquisition/preview.ts";
 import type { CatalogFeed } from "#shared/catalog/contract.ts";
+
+export type CatalogVariantSuggestionsPort = {
+  suggest: (input: {
+    actor: MediaActor;
+    kind: "movie" | "series";
+    tmdbId: number;
+    title?: string | undefined;
+    year?: number | null | undefined;
+    forceRefresh?: boolean | undefined;
+  }) => Promise<CatalogVariantSuggestionsResponse>;
+};
+import type {
+  CatalogVariantSuggestionsResponse,
+  UpgradeLockResponse,
+} from "#shared/variants/contract.ts";
 
 /** Reads take the actor because each title carries what that actor may know of the household's copy. */
 export type CatalogApplication = {

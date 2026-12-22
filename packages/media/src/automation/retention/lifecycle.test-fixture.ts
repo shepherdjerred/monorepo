@@ -16,7 +16,7 @@ import { createRetentionActivities } from "#automation/retention.ts";
 import {
   bindingTestExecution,
   preparePhysicalPublication,
-} from "#automation/plex-binding/test-fixture.ts";
+} from "#testing/plex-binding-fixture.ts";
 import { retentionPlexContext } from "./fixtures/plex.ts";
 import {
   completeFixtureRetentionInterests,

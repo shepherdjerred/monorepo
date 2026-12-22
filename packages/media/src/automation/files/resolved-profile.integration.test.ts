@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { importResolvedProfiles } from "#migration/profile-import.ts";
-import snapshot from "#migration/fixtures/resolved-profiles.json";
+import { importResolvedProfiles } from "#automation/resolved-evidence/profile-import.ts";
+import snapshot from "#automation/resolved-evidence/fixtures/resolved-profiles.json";
 import { fileFixture } from "./test-support.ts";
 import {
   filePostgresTestHarness,

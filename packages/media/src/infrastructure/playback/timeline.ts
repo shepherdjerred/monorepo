@@ -241,6 +241,8 @@ export async function readPlaybackTimeline(
         id: cursorId(row),
         source: row.value.source,
         mediaKind: row.value.kind,
+        guid: row.value.guid,
+        seriesGuid: row.value.seriesGuid,
         title: row.value.title,
         seriesTitle: row.value.seriesTitle,
         seasonNumber: row.value.seasonNumber,

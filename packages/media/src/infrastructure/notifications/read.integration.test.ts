@@ -6,7 +6,7 @@ import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { CredentialCipher } from "#application/security.ts";
 import { createAutomationTestContext } from "#testing/automation.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
-import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
+import { preparePhysicalPublication } from "#testing/plex-binding-fixture.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { createRetentionActivities } from "#automation/retention.ts";
@@ -28,7 +28,7 @@ beforeAll(async () => {
   cluster = await startMediaTestPostgres();
   await cluster.database.mediaRuntimeState.update({
     where: { id: "singleton" },
-    data: { mode: "active", ownershipConfirmed: true },
+    data: { mode: "active" },
   });
 });
 afterAll(async () => {
@@ -119,11 +119,6 @@ async function fixture() {
     where: { eventId: event.id, userId: member.id, channel: "in_app" },
   });
   expect(intent.automationEpoch).toBe(delivery.recoveryEpoch);
-  expect(
-    await db.retentionPlexProjection.count({
-      where: { decisionId: decision.id },
-    }),
-  ).toBe(1);
   expect(delivery).toMatchObject({ state: "pending", acceptedAt: null });
   const commands = new NotificationDeliveryCommands(
     db,
@@ -241,11 +236,11 @@ test("a new permanent Keep invalidates an old in-app removal reminder", async ()
   ).toBe(0);
 });
 
-test("revoked runtime authority cannot accept a notice or invent a provider receipt", async () => {
+test("paused runtime cannot accept a notice or invent a provider receipt", async () => {
   const f = await fixture();
-  await f.db.legacyWriterLease.update({
+  await f.db.mediaRuntimeState.update({
     where: { id: "singleton" },
-    data: { revokedAt: new Date() },
+    data: { mode: "paused", reason: "maintenance" },
   });
   await expect(
     f.commands.acknowledgeRead(

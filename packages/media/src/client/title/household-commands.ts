@@ -13,7 +13,6 @@ import {
   LIBRARY_VIEW_NAMES,
 } from "#shared/household/names.ts";
 import { ApiError, queryClient, writeApi } from "#client/api.ts";
-import { invalidateMovieTargetV4 } from "#client/movie-editions/target-api-v4.ts";
 import { invalidateTarget } from "#client/target-controls/api.ts";
 import { commandNeedsReview } from "#client/target-controls/errors.tsx";
 import {
@@ -39,7 +38,6 @@ type Title = Pick<
 async function rereadTitle(title: Title): Promise<void> {
   await Promise.all([
     invalidateTarget(title.id),
-    ...(title.kind === "movie" ? [invalidateMovieTargetV4(title.id)] : []),
     ...[
       "library",
       "calendar",

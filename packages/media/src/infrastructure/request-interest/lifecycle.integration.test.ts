@@ -16,7 +16,7 @@ beforeAll(async () => {
   cluster = await startMediaTestPostgres();
   await cluster.database.mediaRuntimeState.update({
     where: { id: "singleton" },
-    data: { mode: "active", ownershipConfirmed: true },
+    data: { mode: "active" },
   });
 }, 60_000);
 afterAll(async () => {
@@ -398,7 +398,7 @@ test("private check-in composition is revision-bound and links never mutate inte
   ).toBe(null);
 });
 
-test("wrong private recipient or edition cannot render or accept a check-in", async () => {
+test("wrong private recipient or revision cannot render or accept a check-in", async () => {
   const f = await noticeFixture();
   expect(
     await f.db.$transaction((tx) =>
@@ -413,7 +413,7 @@ test("wrong private recipient or edition cannot render or accept a check-in", as
     data: {
       payload: {
         ...InterestCheckNoticeSchema.parse(f.event.payload),
-        edition: "extended_cut",
+        interestRevision: f.request.interestRevision + 1,
       },
     },
   });

@@ -1,55 +1,32 @@
 import { Hono } from "hono";
-import {
-  registerExternalLibraryRoutes,
-  type ExternalLibraryAdministration,
-} from "./external-library-routes.ts";
 import { registerAcquisitionRoutes } from "./media/acquisition-routes.ts";
-import { registerMediaEditionRoutes } from "./media/movie-edition-routes.ts";
-import { registerMovieLifecycleRoutesV4 } from "./media/movie-lifecycle-routes-v4.ts";
-import { attachSeerrAfterLogin } from "./notify-write.ts";
+import { registerEditionCommandRoutes } from "./media/edition-routes.ts";
+import {
+  registerInteractiveSearchRoutes,
+  type InteractiveSearchPort,
+} from "./media/interactive-search-routes.ts";
+import {
+  registerIssueRoutes,
+  type MediaIssuesPort,
+} from "./media/issue-routes.ts";
+import { registerVariantRoutes } from "./media/variant-routes.ts";
 import { mediaRequestContext } from "./http/request-context.ts";
-import type { MovieLifecycleApplicationV4 } from "#application/movie-lifecycle-ports-v4.ts";
-import type { MovieHistoryAdministration } from "#application/movie-history-ports.ts";
-import { registerMovieHistoryRoutes } from "./movie-history-routes.ts";
-import type { MovieSubtitleReplacementAdministrationV2 } from "#application/movie-subtitle-replacement-ports.ts";
-import type { MovieRollbackAdministrationV1 } from "#application/movie-rollback-ports.ts";
-import { registerMovieRollbackRoutesV4 } from "./movie-rollback-routes-v4.ts";
-import { registerMovieSubtitleReplacementRoutesV2 } from "./movie-subtitle-replacement-routes-v2.ts";
 import { mediaRequestBodyLimit } from "./request-body-limit.ts";
-import {
-  registerLegacyRequesterBindingRoutes,
-  type LegacyRequesterBindings,
-} from "./legacy-requester-binding-routes.ts";
-import {
-  registerRecoveryRoutes,
-  type RecoveryAdministration,
-} from "./recovery-routes.ts";
 import { registerNotificationActions } from "./notification-actions.ts";
 import {
-  registerSubtitleReplacementRoutes,
-  type SubtitleReplacementAdministration,
-} from "./subtitle-replacement-routes.ts";
-import {
-  registerHandoffRoutes,
-  type HandoffAdministration,
-} from "./handoff-routes.ts";
-import {
-  registerNativeRecoveryRoutes,
-  type NativeRecoveryAdministration,
-} from "./native-recovery-routes.ts";
+  registerSubtitleReplaceRoutes,
+  type SubtitleReplacementPort,
+} from "./media/subtitle-replace-routes.ts";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { mediaSecurityHeaders } from "./static/security-headers.ts";
 import { canonicalMediaHtmlOrigin } from "./static/canonical-origin.ts";
 import { registerAdminRoutes, type AdminApplication } from "./admin-routes.ts";
 import { registerPlexRoutes, type PlexAdministration } from "./plex-routes.ts";
 import {
-  registerMigrationRoutes,
-  type MigrationAdministration,
-} from "./migration-routes.ts";
-import {
-  registerPlexExclusionRoutes,
-  type PlexExclusionAdministration,
-} from "./plex-exclusion-routes.ts";
+  registerLibraryScanRoutes,
+  type LibraryScanAdministration,
+} from "./library-scan-routes.ts";
+import type { SystemAdministration } from "#infrastructure/system/service.ts";
 import {
   registerNumberingRoutes,
   type NumberingAdministration,
@@ -66,6 +43,7 @@ import {
 import type { CapacityAdministration } from "#infrastructure/capacity/service.ts";
 import type {
   CatalogApplication,
+  CatalogVariantSuggestionsPort,
   MediaApplication,
 } from "#application/ports.ts";
 import { CreateRequestSchema } from "#shared/contract.ts";
@@ -74,6 +52,10 @@ import {
   registerPlaybackRoutes,
   registerPlexHistoricalViewRoutes,
 } from "./household/playback.ts";
+import {
+  registerWatchHistoryRoutes,
+  type WatchHistoryRoutesService,
+} from "./household/watch-history.ts";
 import { registerCalendarRoutes } from "./household/calendar.ts";
 import { registerRemovalHistoryRoutes } from "./household/removals.ts";
 import type { PrismaCalendarApplication } from "#infrastructure/library/views/calendar.ts";
@@ -99,7 +81,7 @@ import {
 import { registerQualityProfileRoutes } from "./quality-profile-routes.ts";
 import { registerActivityRoute } from "./household/activity.ts";
 import type { NotificationApplication } from "#application/notification-ports.ts";
-import { UpdateNotificationPreferencesSchema } from "#shared/api.ts";
+import { UpdateNotificationPreferencesSchema } from "#shared/notifications/preferences.ts";
 
 export type MediaAppDependencies = {
   auth: Pick<
@@ -109,36 +91,59 @@ export type MediaAppDependencies = {
   media: MediaApplication;
   playback?: PlaybackHistoryApplication;
   plexHistory?: Parameters<typeof registerPlexHistoricalViewRoutes>[1];
+  watchHistory?: WatchHistoryRoutesService;
   calendar?: Pick<PrismaCalendarApplication, "list">;
   removalHistory?: Pick<PrismaRemovalHistoryApplication, "list">;
   library?: Pick<PrismaLibraryApplication, "list">;
   artwork?: Parameters<typeof registerArtworkRoutes>[1];
   requestInterests?: RequestInterestApplication;
   qualityGuide?: Parameters<typeof registerQualityGuideRoutes>[1];
-  movieLifecycle?: MovieLifecycleApplicationV4;
-  externalLibrary?: ExternalLibraryAdministration;
-  movieHistory?: MovieHistoryAdministration;
-  movieSubtitleReplacements?: MovieSubtitleReplacementAdministrationV2;
-  movieRollback?: MovieRollbackAdministrationV1;
   catalog: CatalogApplication;
+  variantSuggestions?: CatalogVariantSuggestionsPort;
   notifications: NotificationApplication;
   admin: AdminApplication;
   capacityAdmin: CapacityAdministration;
   plexEvents: PlexEventRouteDependencies;
   plexAdmin: PlexAdministration;
+  libraryScan?: LibraryScanAdministration;
+  systemAdmin?: SystemAdministration;
   numberingAdmin: NumberingAdministration;
-  migrationAdmin: MigrationAdministration;
-  handoffAdmin: HandoffAdministration;
-  nativeRecoveryAdmin: NativeRecoveryAdministration;
-  subtitleReplacements: SubtitleReplacementAdministration;
-  recoveryAdmin: RecoveryAdministration;
-  legacyRequesterBindings: LegacyRequesterBindings;
-  plexExclusionAdmin: PlexExclusionAdministration;
+  subtitleReplace: SubtitleReplacementPort;
+  interactiveSearch?: InteractiveSearchPort;
+  issues?: MediaIssuesPort;
   publicOrigin: string;
   requestsEnabled: () => Promise<boolean>;
   onError: (error: Error, requestId: string) => void;
   afterWrite?: () => Promise<void>;
 };
+
+function registerOptionalReadRoutes(
+  app: Hono<{ Variables: { actor: MediaActor; requestId: string } }>,
+  dependencies: MediaAppDependencies,
+) {
+  if (dependencies.playback !== undefined)
+    registerPlaybackRoutes(app, dependencies.playback);
+  if (dependencies.plexHistory !== undefined)
+    registerPlexHistoricalViewRoutes(app, dependencies.plexHistory);
+  if (dependencies.watchHistory !== undefined)
+    registerWatchHistoryRoutes(app, dependencies.watchHistory);
+  if (dependencies.calendar !== undefined)
+    registerCalendarRoutes(app, dependencies.calendar);
+  if (dependencies.removalHistory !== undefined)
+    registerRemovalHistoryRoutes(app, dependencies.removalHistory);
+  if (dependencies.library !== undefined)
+    registerLibraryRoutes(app, dependencies.library);
+  if (dependencies.artwork !== undefined)
+    registerArtworkRoutes(app, dependencies.artwork);
+  if (dependencies.requestInterests !== undefined)
+    registerRequestInterestRoutes(app, dependencies.requestInterests);
+  if (dependencies.qualityGuide !== undefined)
+    registerQualityGuideRoutes(app, dependencies.qualityGuide);
+  if (dependencies.interactiveSearch !== undefined)
+    registerInteractiveSearchRoutes(app, dependencies.interactiveSearch);
+  if (dependencies.issues !== undefined)
+    registerIssueRoutes(app, dependencies.issues);
+}
 
 export function createMediaApp(dependencies: MediaAppDependencies) {
   const app = new Hono<{
@@ -196,7 +201,6 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
       readCookie(c.req.raw, loginName) ?? "",
     );
     if (!result) return c.json({ status: "pending" }, 202);
-    await attachSeerrAfterLogin(dependencies, result.actor, c.get("requestId"));
     setCookie(c, sessionName, result.sessionToken, {
       ...cookie,
       expires: result.expiresAt,
@@ -227,28 +231,8 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
     await next();
   });
   app.get("/api/v1/me", (c) => c.json(c.get("actor")));
-  if (dependencies.playback !== undefined)
-    registerPlaybackRoutes(app, dependencies.playback);
-  if (dependencies.plexHistory !== undefined)
-    registerPlexHistoricalViewRoutes(app, dependencies.plexHistory);
-  if (dependencies.calendar !== undefined)
-    registerCalendarRoutes(app, dependencies.calendar);
-  if (dependencies.removalHistory !== undefined)
-    registerRemovalHistoryRoutes(app, dependencies.removalHistory);
-  if (dependencies.library !== undefined)
-    registerLibraryRoutes(app, dependencies.library);
-  if (dependencies.artwork !== undefined)
-    registerArtworkRoutes(app, dependencies.artwork);
-  if (dependencies.requestInterests !== undefined)
-    registerRequestInterestRoutes(app, dependencies.requestInterests);
-  if (dependencies.qualityGuide !== undefined)
-    registerQualityGuideRoutes(app, dependencies.qualityGuide);
-  registerRecoveryRoutes(app, dependencies.recoveryAdmin);
+  registerOptionalReadRoutes(app, dependencies);
   registerCapacityRoutes(app, dependencies.capacityAdmin);
-  registerLegacyRequesterBindingRoutes(
-    app,
-    dependencies.legacyRequesterBindings,
-  );
   app.post("/api/v1/auth/logout", async (c) => {
     await dependencies.auth.logout(readCookie(c.req.raw, sessionName) ?? "");
     deleteCookie(c, sessionName, cookie);
@@ -264,6 +248,7 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
       );
   };
   registerCatalogRoutes(app, dependencies.catalog, requireRequestsEnabled);
+  registerVariantRoutes(app, dependencies);
   app.get("/api/v1/requests", async (c) =>
     c.json(await dependencies.media.listRequests(c.get("actor"))),
   );
@@ -311,17 +296,11 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
     return c.json(detail.children);
   });
   registerAcquisitionRoutes(app, dependencies.media, requireRequestsEnabled);
-  registerMediaEditionRoutes(app, dependencies.media, {
+  registerEditionCommandRoutes(app, dependencies.media, {
     requireRequestsEnabled,
-    refreshProfileAccess: (actor, userId) =>
-      dependencies.plexAdmin.refreshProfileAccess(actor, userId),
+    refreshProfileAccess: (a, u) =>
+      dependencies.plexAdmin.refreshProfileAccess(a, u),
   });
-  if (dependencies.movieLifecycle !== undefined)
-    registerMovieLifecycleRoutesV4(app, dependencies.movieLifecycle, {
-      requireRequestsEnabled,
-      refreshProfileAccess: (actor, userId) =>
-        dependencies.plexAdmin.refreshProfileAccess(actor, userId),
-    });
   registerActivityRoute(app, dependencies.media);
   app.get("/api/v1/removals", async (c) =>
     c.json(await dependencies.media.removals(c.get("actor"))),
@@ -405,25 +384,12 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
   app.delete("/api/v1/notifications/discord", async (c) =>
     c.json(await dependencies.notifications.unlinkDiscord(c.get("actor"))),
   );
-  registerAdminRoutes(app, dependencies.admin);
+  registerAdminRoutes(app, dependencies.admin, dependencies.systemAdmin);
   registerNotificationActions(app, dependencies.notifications);
   registerPlexRoutes(app, dependencies.plexAdmin);
-  registerExternalLibraryRoutes(app, dependencies.externalLibrary);
+  registerLibraryScanRoutes(app, dependencies.libraryScan);
   registerNumberingRoutes(app, dependencies.numberingAdmin);
-  registerMigrationRoutes(app, dependencies.migrationAdmin);
-  registerHandoffRoutes(app, dependencies.handoffAdmin);
-  if (dependencies.movieHistory !== undefined)
-    registerMovieHistoryRoutes(app, dependencies.movieHistory);
-  registerNativeRecoveryRoutes(app, dependencies.nativeRecoveryAdmin);
-  registerSubtitleReplacementRoutes(app, dependencies.subtitleReplacements);
-  if (dependencies.movieSubtitleReplacements !== undefined)
-    registerMovieSubtitleReplacementRoutesV2(
-      app,
-      dependencies.movieSubtitleReplacements,
-    );
-  registerPlexExclusionRoutes(app, dependencies.plexExclusionAdmin);
-  if (dependencies.movieRollback !== undefined)
-    registerMovieRollbackRoutesV4(app, dependencies.movieRollback);
+  registerSubtitleReplaceRoutes(app, dependencies.subtitleReplace);
   app.notFound((c) =>
     c.json(
       { error: { code: "not_found", message: "Endpoint does not exist" } },

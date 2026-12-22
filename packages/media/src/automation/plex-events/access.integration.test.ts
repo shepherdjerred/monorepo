@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { observeRequesterWatch } from "#automation/watch.ts";
-import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
+import { testWatchExecution as testPlexBindingExecution } from "#testing/watch-execution.ts";
 import {
   watchHarness,
   watchedTransport,
@@ -102,7 +102,6 @@ describe("scoped watch permission proof", () => {
     context.plexBindingExecution = () => ({
       ...testPlexBindingExecution(),
       signal: controller.signal,
-      assertActive: () => controller.signal.throwIfAborted(),
       checkpoint: () => Promise.resolve(),
     });
     const result = observeRequesterWatch(context, f.media.id);

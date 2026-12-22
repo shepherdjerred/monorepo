@@ -1,9 +1,8 @@
 import { z } from "zod";
 import type { FetchTransport } from "#integrations/http.ts";
-import { CaptureReader } from "#migration/capture/capture-http.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
-import type { InventorySource } from "#migration/source-inventory.ts";
-import { MAX_MIGRATION_RECORDS } from "#shared/migration.ts";
+import { CaptureReader, MAX_CAPTURE_RECORDS } from "./capture-http.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
+import type { InventorySource } from "./source-inventory.ts";
 import {
   captureStage,
   PrivateCaptureError,
@@ -25,8 +24,7 @@ function uniqueIds(rows: readonly { id: number }[]) {
 }
 function boundedCount(...rows: readonly unknown[][]) {
   if (
-    rows.reduce((count, group) => count + group.length, 0) >
-    MAX_MIGRATION_RECORDS
+    rows.reduce((count, group) => count + group.length, 0) > MAX_CAPTURE_RECORDS
   )
     throw new Error("Installed capture record limit exceeded");
 }
@@ -51,14 +49,14 @@ async function pass(
   if (source.source === "radarr") {
     const movies = await read(
       "movie",
-      z.array(CapturedMovieSchema).max(MAX_MIGRATION_RECORDS),
+      z.array(CapturedMovieSchema).max(MAX_CAPTURE_RECORDS),
     );
     uniqueIds(movies);
     const files: z.infer<typeof CapturedMovieFileSchema>[] = [];
     for (const movie of movies.toSorted((a, b) => a.id - b.id)) {
       const selected = await read(
         "moviefile",
-        z.array(CapturedMovieFileSchema).max(MAX_MIGRATION_RECORDS),
+        z.array(CapturedMovieFileSchema).max(MAX_CAPTURE_RECORDS),
         `?movieId=${String(movie.id)}`,
       );
       if (selected.some((file) => file.movieId !== movie.id))
@@ -78,7 +76,7 @@ async function pass(
   }
   const series = await read(
     "series",
-    z.array(CapturedSeriesSchema).max(MAX_MIGRATION_RECORDS),
+    z.array(CapturedSeriesSchema).max(MAX_CAPTURE_RECORDS),
   );
   uniqueIds(series);
   const episodes: z.infer<typeof CapturedEpisodeSchema>[] = [];
@@ -86,12 +84,12 @@ async function pass(
   for (const show of series.toSorted((a, b) => a.id - b.id)) {
     const selectedEpisodes = await read(
       "episode",
-      z.array(CapturedEpisodeSchema).max(MAX_MIGRATION_RECORDS),
+      z.array(CapturedEpisodeSchema).max(MAX_CAPTURE_RECORDS),
       `?seriesId=${String(show.id)}`,
     );
     const selectedFiles = await read(
       "episodefile",
-      z.array(CapturedEpisodeFileSchema).max(MAX_MIGRATION_RECORDS),
+      z.array(CapturedEpisodeFileSchema).max(MAX_CAPTURE_RECORDS),
       `?seriesId=${String(show.id)}`,
     );
     if (

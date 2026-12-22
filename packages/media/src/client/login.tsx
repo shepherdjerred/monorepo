@@ -51,8 +51,8 @@ export function Login() {
           <em>All in one place.</em>
         </h1>
         <p className={cx("description")}>
-          Request a film. Follow a series. Find out when it’s ready. Your
-          household’s library, with everything taken care of.
+          Request a film. Follow a series. Find out when it’s ready. Your shared
+          library, with everything taken care of.
         </p>
         {login === undefined || poll.isError ? (
           <button

@@ -8,8 +8,8 @@ import { createPublicationActivities } from "#automation/publication.ts";
 import {
   plexBindingFixture,
   bindingTestExecution,
-} from "#automation/plex-binding/test-fixture.ts";
-import { observeMediaUpgradeCleanup } from "#automation/plex-binding/cleanup.ts";
+} from "#testing/plex-binding-fixture.ts";
+import { observeMediaUpgradeCleanup } from "#automation/reconciliation/upgrade-cleanup-observe.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
 import { elapsedPublicationClient } from "./elapsed-publication.test-support.ts";
 import { storedWorkerPath } from "#automation/files/paths/locations.ts";

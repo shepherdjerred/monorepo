@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { normalizeMovieReleases, seriesLifecycleStatus } from "./calendar.ts";
+import { normalizeMovieReleases } from "#domain/calendar/release-dates.ts";
+import { seriesLifecycleStatus } from "./calendar.ts";
 import {
   CalendarQuerySchema,
   RemovalHistoryQuerySchema,
@@ -8,24 +9,27 @@ import {
 describe("calendar catalog semantics", () => {
   test("US release types remain distinct civil dates without regional or timezone substitution", () => {
     expect(
-      normalizeMovieReleases([
-        {
-          iso_3166_1: "GB",
-          release_dates: [
-            { type: 4, release_date: "2026-11-12T00:00:00.000Z" },
-          ],
-        },
-        {
-          iso_3166_1: "US",
-          release_dates: [
-            { type: 2, release_date: "2026-11-13T00:00:00.000Z" },
-            { type: 3, release_date: "2026-11-13T00:00:00.000Z" },
-            { type: 4, release_date: "2026-11-20T00:00:00.000Z" },
-            { type: 5, release_date: "" },
-            { type: 6, release_date: "2026-12-01T00:00:00.000Z" },
-          ],
-        },
-      ]),
+      normalizeMovieReleases(
+        [
+          {
+            iso_3166_1: "GB",
+            release_dates: [
+              { type: 4, release_date: "2026-11-12T00:00:00.000Z" },
+            ],
+          },
+          {
+            iso_3166_1: "US",
+            release_dates: [
+              { type: 2, release_date: "2026-11-13T00:00:00.000Z" },
+              { type: 3, release_date: "2026-11-13T00:00:00.000Z" },
+              { type: 4, release_date: "2026-11-20T00:00:00.000Z" },
+              { type: 5, release_date: "" },
+              { type: 6, release_date: "2026-12-01T00:00:00.000Z" },
+            ],
+          },
+        ],
+        { originalYear: 2026, today: "2026-11-01" },
+      ),
     ).toEqual([
       {
         kind: "theatrical",
@@ -34,16 +38,17 @@ describe("calendar catalog semantics", () => {
         precision: "day",
       },
       { kind: "digital", region: "US", date: "2026-11-20", precision: "day" },
-      { kind: "physical", region: "US", date: null, precision: "unknown" },
     ]);
   });
-  test("unknown movie dates are honestly TBA rather than the global movie release date", () => {
-    expect(normalizeMovieReleases([])).toHaveLength(3);
+  test("unknown movie dates are honestly TBA only for genuinely unreleased movies", () => {
     expect(
-      normalizeMovieReleases([]).every(
-        (row) => row.date === null && row.precision === "unknown",
-      ),
-    ).toBe(true);
+      normalizeMovieReleases([], { originalYear: 2027, today: "2026-12-22" }),
+    ).toEqual([
+      { kind: "theatrical", region: "US", date: null, precision: "unknown" },
+    ]);
+    expect(
+      normalizeMovieReleases([], { originalYear: 2015, today: "2026-12-22" }),
+    ).toEqual([]);
     expect(() =>
       normalizeMovieReleases([
         {

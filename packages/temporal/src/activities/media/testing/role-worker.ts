@@ -82,19 +82,6 @@ export async function closeMovieRoleFixture(
   }
 }
 
-export async function stopRoleWorkers(
-  roles:
-    | {
-        workers: readonly Pick<Worker, "shutdown">[];
-        running: readonly Promise<void>[];
-      }
-    | undefined,
-): Promise<void> {
-  if (roles === undefined) return;
-  for (const worker of roles.workers) worker.shutdown();
-  await Promise.all(roles.running);
-}
-
 export async function stopOptionalWorker(
   worker: Pick<Worker, "shutdown"> | undefined,
   running: Promise<void> | undefined,
@@ -102,29 +89,6 @@ export async function stopOptionalWorker(
   if (running === undefined) return;
   worker?.shutdown();
   await running;
-}
-
-export function createWorkflowDescriptionRecorder(
-  environment: Pick<TestWorkflowEnvironment, "client">,
-) {
-  const descriptions: {
-    workflowId: string;
-    runId: string;
-    status: string;
-  }[] = [];
-  const describe = async (workflowId: string) => {
-    const actual = await environment.client.workflow
-      .getHandle(workflowId)
-      .describe();
-    const record = {
-      workflowId,
-      runId: actual.runId,
-      status: actual.status.name,
-    };
-    descriptions.push(record);
-    return { runId: actual.runId, status: actual.status.name };
-  };
-  return { descriptions, describe };
 }
 
 export async function startWorkflowOnMediaQueue(
@@ -136,18 +100,6 @@ export async function startWorkflowOnMediaQueue(
     taskQueue: TASK_QUEUES.WORKFLOWS,
     args: [start.input],
   });
-}
-
-export async function awaitWorkflowResultWithDeadline(
-  environment: Pick<TestWorkflowEnvironment, "client">,
-  workflowId: string,
-  timeoutMs = 20_000,
-): Promise<unknown> {
-  const handle = environment.client.workflow.getHandle(workflowId);
-  return environment.client.connection.withDeadline(
-    Date.now() + timeoutMs,
-    () => handle.result(),
-  );
 }
 
 export function createMovieRoleTempDir(prefix: string) {

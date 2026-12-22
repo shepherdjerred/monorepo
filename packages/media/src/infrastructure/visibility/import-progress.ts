@@ -3,10 +3,6 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import { StoredTorrentObservationSchema } from "#integrations/qbittorrent.ts";
 import { GenerationsSchema } from "#shared/file-plan.ts";
 import type { MovieImportProgress } from "#shared/visibility/import-progress.ts";
-import {
-  readChangedMovieCatalogs,
-  type HeldMovieImport,
-} from "./import-catalog.ts";
 
 type Scope = { mediaId: string; edition: string };
 
@@ -141,7 +137,6 @@ export async function readMovieImportProgress(
   const byId = new Map(
     operations.map((operation) => [operation.id, operation]),
   );
-  const held: HeldMovieImport[] = [];
   for (const row of current) {
     const operation = byId.get(row.operationId);
     if (operation?.targetId !== row.mediaId) continue;
@@ -154,16 +149,6 @@ export async function readMovieImportProgress(
       reason !== null &&
       reason !== "" &&
       reason !== "movie_staging_checkpoint";
-    const { reservation } = row;
-    if (
-      reason === "movie_file_operation_conflict" &&
-      reservation.attempt.state === "validating" &&
-      reservation.attempt.coordinatorOperationId === operation.id &&
-      reservation.target.editionRootId === reservation.mediaId &&
-      reservation.target.automationEpoch === recoveryEpoch &&
-      row.complete()
-    )
-      held.push({ key: row.key, reservation, operation });
     progress.set(
       row.key,
       blocked
@@ -171,7 +156,5 @@ export async function readMovieImportProgress(
         : { state: row.state },
     );
   }
-  for (const key of await readChangedMovieCatalogs(tx, held))
-    progress.set(key, { state: "blocked", reason: "catalog_verification" });
   return progress;
 }

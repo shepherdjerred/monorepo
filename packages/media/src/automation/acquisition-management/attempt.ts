@@ -3,12 +3,11 @@ import type { MediaAutomationContext } from "#automation/context.ts";
 import { MediaError } from "#application/errors.ts";
 import { serializable } from "#automation/store.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
-import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
+import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { assertAttemptIdentity } from "#infrastructure/acquisition-identity/authority.ts";
 import { GenerationsSchema } from "#shared/file-plan.ts";
 import { protectLibraryManagement } from "#infrastructure/acquisition-identity/library-policy.ts";
-import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
 
 type Context = Pick<
   MediaAutomationContext,
@@ -23,7 +22,7 @@ export async function validManagedAttempt(
   try {
     return await serializable(context.db, async (tx) => {
       await lockAcquisitionMedia(tx, attempt.mediaIds);
-      await assertNoPublicationCompensationFence(tx, {
+      await assertNoPendingSeriesPackPublicationV1(tx, {
         mediaIds: attempt.mediaIds,
       });
       if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch)))
@@ -66,7 +65,6 @@ export async function managedAttemptAuthority(
   const invocation = context.libraryManagement;
   if (invocation === undefined)
     throw new Error("Managed TV recovery needs its original invocation");
-  await bindPlexTransactionDeadline(tx, invocation.freshness);
   const reservations = await tx.acquisitionReservation.findMany({
     where: { attemptId: attempt.id },
   });
@@ -85,7 +83,6 @@ export async function managedAttemptAuthority(
     serverMachineId: context.serverMachineId,
     libraryManagement: invocation,
   });
-  invocation.freshness.assertActive();
   return true;
 }
 
@@ -122,7 +119,7 @@ export async function projectManagedSubmission(
   if (!(await validManagedAttempt(context, attempt))) return;
   await serializable(context.db, async (tx) => {
     await lockAcquisitionMedia(tx, attempt.mediaIds);
-    await assertNoPublicationCompensationFence(tx, {
+    await assertNoPendingSeriesPackPublicationV1(tx, {
       mediaIds: attempt.mediaIds,
     });
     if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch))) return;
@@ -146,6 +143,5 @@ export async function projectManagedSubmission(
       where: { id: { in: attempt.mediaIds } },
       data: { availability: "downloading" },
     });
-    context.libraryManagement?.freshness.assertActive();
   });
 }

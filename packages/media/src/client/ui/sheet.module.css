@@ -11,6 +11,10 @@
     /* The page behind must not scroll with a gesture that starts here. */
     overscroll-behavior: contain;
   }
+  .wide {
+    width: min(1140px, calc(100vw - 2 * var(--space-4)));
+    max-height: min(860px, calc(100dvh - 2 * var(--space-4)));
+  }
   /* A closed dialog stays `display: none`: lay out only the open one. */
   .sheet[open] {
     display: flex;

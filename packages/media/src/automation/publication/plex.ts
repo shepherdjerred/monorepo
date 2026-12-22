@@ -1,20 +1,15 @@
 import { z } from "zod";
 import type { PlexItem } from "#integrations/plex.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import type { NativeCompensationExecutionContext } from "#shared/native-recovery/compensation-runtime.ts";
-import { publicationAwait } from "./execution.ts";
-import type { Prisma } from "#generated/prisma/client.ts";
 
 export async function publicationSections(
   context: MediaAutomationContext,
   kind: "movie" | "episode",
-  execution?: NativeCompensationExecutionContext,
+  signal?: AbortSignal,
 ) {
-  const allSections = await publicationAwait(execution, () =>
-    context.plex.sections(execution?.signal),
-  );
-  const permitted = await publicationAwait(execution, () =>
-    context.plexAccess(kind === "movie" ? "movie" : "show"),
+  const allSections = await context.plex.sections(signal);
+  const permitted = await context.plexAccess(
+    kind === "movie" ? "movie" : "show",
   );
   return allSections.filter(
     (section) =>
@@ -43,38 +38,32 @@ export async function findPublished(
     paths: ReadonlySet<string>;
     operationId: string;
     scope: string;
-    execution?: NativeCompensationExecutionContext | undefined;
+    signal?: AbortSignal | undefined;
   },
 ): Promise<Map<string, PlexItem[]>> {
   const { sectionId, kind, paths, operationId } = input;
   const found = new Map<string, PlexItem[]>();
-  const operation = await publicationAwait(input.execution, () =>
-    context.db.operation.findUniqueOrThrow({
-      where: { id: operationId },
-    }),
-  );
+  const operation = await context.db.operation.findUniqueOrThrow({
+    where: { id: operationId },
+  });
   const stored = ScanCheckpointSchema.parse(operation.result ?? {}).plexScan;
   const checkpoint = stored?.scope === input.scope ? stored : undefined;
   let offset = checkpoint?.sectionId === sectionId ? checkpoint.offset : 0;
   for (const match of checkpoint?.matches ?? [])
     collectPaths(
       found,
-      await publicationAwait(input.execution, () =>
-        context.plex.metadata(match.ratingKey, input.execution?.signal),
-      ),
+      await context.plex.metadata(match.ratingKey, input.signal),
       paths,
     );
   for (let page = 0; page < 20; page++) {
-    const result = await publicationAwait(input.execution, () =>
-      context.plex.libraryPage(
-        {
-          sectionId,
-          kind,
-          offset,
-          limit: 200,
-        },
-        input.execution?.signal,
-      ),
+    const result = await context.plex.libraryPage(
+      {
+        sectionId,
+        kind,
+        offset,
+        limit: 200,
+      },
+      input.signal,
     );
     for (const item of result.items) collectPaths(found, item, paths);
     offset += result.items.length;
@@ -86,15 +75,8 @@ export async function findPublished(
   const matches = [...found].flatMap(([path, items]) =>
     items.map((item) => ({ path, ratingKey: item.ratingKey })),
   );
-  const save = (tx: Prisma.TransactionClient) =>
-    publicationAwait(
-      input.execution,
-      () =>
-        tx.$executeRaw`UPDATE "Operation" SET result = COALESCE(result, '{}'::jsonb) || ${JSON.stringify({ plexScan: { sectionId, scope: input.scope, offset, matches } })}::jsonb, "updatedAt" = NOW() WHERE id = ${operationId}`,
-    );
-  await (input.execution === undefined
-    ? save(context.db)
-    : publicationAwait(input.execution, () => context.db.$transaction(save)));
+  await context.db
+    .$executeRaw`UPDATE "Operation" SET result = COALESCE(result, '{}'::jsonb) || ${JSON.stringify({ plexScan: { sectionId, scope: input.scope, offset, matches } })}::jsonb, "updatedAt" = NOW() WHERE id = ${operationId}`;
   return found;
 }
 

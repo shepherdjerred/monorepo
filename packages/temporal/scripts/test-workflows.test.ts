@@ -36,8 +36,6 @@ describe("temporalWorkflowVitestNodeArgs", () => {
           "src/workflows/media/",
           "--exclude",
           "src/workflows/media/retention.test.ts",
-          "--exclude",
-          "src/workflows/media/movie-editions/retention.test.ts",
         ],
       },
       {
@@ -64,7 +62,6 @@ describe("temporalWorkflowVitestNodeArgs", () => {
     );
     expect(retentionStep?.args).toEqual([
       "src/workflows/media/retention.test.ts",
-      "src/workflows/media/movie-editions/retention.test.ts",
     ]);
 
     const nodeArgs = temporalWorkflowVitestNodeArgs({

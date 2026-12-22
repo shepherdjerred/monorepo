@@ -1,6 +1,7 @@
 import type { MediaNetworkActivities } from "@shepherdjerred/media/automation";
-import type { PlexBindingExecution } from "@shepherdjerred/media/plex-binding";
-import { plexBindingExecution } from "./plex-binding-execution.ts";
+import type { PlexExecution } from "@shepherdjerred/media/plex-events";
+import { CancelledFailure } from "@temporalio/common";
+import { watchExecution } from "./watch-execution.ts";
 import { mediaCall } from "./call.ts";
 
 type Activity = MediaNetworkActivities["observeMediaUpgradeCleanup"];
@@ -8,28 +9,26 @@ type Runtime = {
   plexBinding: {
     observeMediaUpgradeCleanup: (
       input: Parameters<Activity>[0],
-      execution: PlexBindingExecution,
+      execution: PlexExecution,
     ) => ReturnType<Activity>;
   };
 };
 
-/** Preserve the original proof clock across lazy configuration and the purged ACK path. */
+/** Preserve cancellation checks across lazy configuration and the purged ACK path. */
 export function createPlexCleanupActivities(
   load: () => Promise<Runtime>,
 ): Pick<MediaNetworkActivities, "observeMediaUpgradeCleanup"> {
   return {
     observeMediaUpgradeCleanup: (input) =>
       mediaCall(async () => {
-        const execution = plexBindingExecution();
-        execution.assertActive();
+        const execution = watchExecution();
         const runtime = await load();
-        execution.assertActive();
-        const result = await runtime.plexBinding.observeMediaUpgradeCleanup(
+        if (execution.signal.aborted)
+          throw new CancelledFailure("Media Activity cancelled");
+        return await runtime.plexBinding.observeMediaUpgradeCleanup(
           input,
           execution,
         );
-        execution.assertActive();
-        return result;
       }),
   };
 }

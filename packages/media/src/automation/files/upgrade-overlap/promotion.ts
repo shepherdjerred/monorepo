@@ -14,10 +14,8 @@ import {
   readConsumedMediaUpgradeProofV1,
 } from "#automation/publication/upgrade-overlap/store.ts";
 import { assertMediaUpgradeProofCurrentV1 } from "#automation/publication/upgrade-overlap/plan.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
+import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { hasMediaUpgradeExposureAbortV1 } from "#automation/publication/upgrade-overlap/cancellation.ts";
 import {
   FileGuardError,
@@ -30,15 +28,17 @@ import {
   plannedUpgradeAlias,
 } from "#automation/files/paths/upgrade-overlap.ts";
 
-async function verifyReplacementEntries(
+export async function requireUpgradeOverlapProof(
   tx: Transaction,
   plan: readonly FilePlanEntry[],
   attempt: AcquisitionAttempt,
   options: {
+    input: MediaUpgradeAttemptV1 | undefined;
     context: FileContext;
-    budget: PublicationAuthorityReadBudget | undefined;
+    phase: "prepare" | "publish";
   },
 ) {
+  if (!hasUpgradeOverlap(plan)) return;
   for (const entry of plan) {
     if (entry.previousAssetId === null) continue;
     const facts = planEmbeddedStreamFacts(entry);
@@ -54,32 +54,12 @@ async function verifyReplacementEntries(
         // Commit the rejection in an independent transaction so throwing
         // MeasuredContentRejection does not roll back the attempt settlement.
         await options.context.db.$transaction((rejectTx) =>
-          rejectStagedContentV1(rejectTx, attempt.id, error, options.budget),
+          rejectStagedContentV1(rejectTx, attempt.id, error),
         );
       },
     );
   }
-}
-
-export async function requireUpgradeOverlapProof(
-  tx: Transaction,
-  plan: readonly FilePlanEntry[],
-  attempt: AcquisitionAttempt,
-  options: {
-    input: MediaUpgradeAttemptV1 | undefined;
-    context: FileContext;
-    phase: "prepare" | "publish";
-    budget: PublicationAuthorityReadBudget | undefined;
-  },
-) {
-  if (!hasUpgradeOverlap(plan)) return;
-  await verifyReplacementEntries(tx, plan, attempt, options);
-  const {
-    input,
-    context,
-    phase,
-    budget = new PublicationAuthorityReadBudget(),
-  } = options;
+  const { input, context, phase } = options;
   if (input === undefined)
     throw new FileGuardError("upgrade_overlap_verification_required");
   const scope = {
@@ -88,9 +68,7 @@ export async function requireUpgradeOverlapProof(
     recoveryEpoch: attempt.recoveryEpoch,
     filePlanHash: identityHash(attempt.filePlan),
   };
-  if (
-    await hasMediaUpgradeExposureAbortV1(tx, scope, input.operationId, budget)
-  )
+  if (await hasMediaUpgradeExposureAbortV1(tx, scope, input.operationId))
     throw new FileGuardError("upgrade_exposure_aborted");
   const section = plan[0]?.libraryKind === "movies" ? "movie" : "show";
   const requireAccess = async (
@@ -103,24 +81,17 @@ export async function requireUpgradeOverlapProof(
   };
   const receipt =
     phase === "prepare"
-      ? await consumeMediaUpgradeProofV1(
-          tx,
-          scope,
-          async (proof) => {
-            await requireAccess(proof.access);
-            await assertMediaUpgradeProofCurrentV1(tx, input, proof, budget);
-          },
-          budget,
-        )
-      : await readConsumedMediaUpgradeProofV1(tx, scope, budget);
+      ? await consumeMediaUpgradeProofV1(tx, scope, async (proof) => {
+          await requireAccess(proof.access);
+          await assertMediaUpgradeProofCurrentV1(tx, input, proof);
+        })
+      : await readConsumedMediaUpgradeProofV1(tx, scope);
   if (receipt !== null) {
     await requireAccess(receipt.proof.access);
     return;
   }
   const prior =
-    phase === "prepare"
-      ? await readMediaUpgradeProofV1(tx, scope, budget)
-      : null;
+    phase === "prepare" ? await readMediaUpgradeProofV1(tx, scope) : null;
   throw new FileGuardError(
     prior === null
       ? "upgrade_overlap_verification_required"
@@ -134,16 +105,11 @@ export async function admitUpgradePublication(
   context: FileContext,
   plan: readonly FilePlanEntry[],
   attempt: AcquisitionAttempt,
-  {
-    input,
-    budget,
-  }: { input: MediaUpgradeAttemptV1; budget: PublicationAuthorityReadBudget },
+  { input }: { input: MediaUpgradeAttemptV1 },
 ) {
   if (!hasUpgradeOverlap(plan)) return;
   await context.db.$transaction(async (tx) => {
-    await (input.kind === "movie"
-      ? lockMovieCommand(tx, input.scope)
-      : lockAcquisitionMedia(tx, attempt.mediaIds));
+    await lockAcquisitionMedia(tx, attempt.mediaIds);
     if (
       !(await context.enabled.acquisition()) ||
       !(await lockRuntimeAuthority(tx, attempt.recoveryEpoch))
@@ -162,7 +128,6 @@ export async function admitUpgradePublication(
       input,
       context,
       phase: "prepare",
-      budget,
     });
   });
 }

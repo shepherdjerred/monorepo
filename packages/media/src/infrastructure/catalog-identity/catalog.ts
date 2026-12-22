@@ -5,7 +5,7 @@ import {
   type CatalogIdentity,
   type CatalogReference,
 } from "#shared/acquisition/catalog.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 
 function buildCatalogIdentity(input: {
   kind: "movie" | "series";

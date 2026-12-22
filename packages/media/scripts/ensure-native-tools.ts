@@ -23,7 +23,7 @@ const regexOracleInputs = [
   "scripts/regex-oracle/RegexOracle.csproj",
   "scripts/regex-oracle/Program.cs",
   "scripts/regex-oracle/ProtocolValidator.cs",
-  "src/migration/regex-protocol.schema.json",
+  "src/automation/resolved-evidence/regex-protocol.schema.json",
 ] as const;
 const subtitleBuildRequirements = "scripts/subtitle-build-requirements.txt";
 const subtitleRequirements = "scripts/subtitle-requirements.txt";

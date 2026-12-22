@@ -2,6 +2,10 @@ import { z } from "zod";
 import type { ResolvedProfile } from "#domain/resolved-contract.ts";
 import type { ResolvedEvidence } from "#domain/resolved-evidence.ts";
 import type { ManagedGuide } from "./quality-guide/contract.ts";
+import {
+  PlexEditionLabelSchema,
+  VariantTextSchema,
+} from "./variants/contract.ts";
 
 export const MediaKindSchema = z.enum(["movie", "series", "season", "episode"]);
 export const AvailabilitySchema = z.enum([
@@ -49,6 +53,8 @@ export const CreateRequestSchema = z
     subtitleLanguages: z.array(LanguageSchema).max(20).default([]),
     includeFutureEpisodes: z.boolean().optional(),
     includeSpecials: z.boolean().default(false),
+    variant: VariantTextSchema.nullable().optional(),
+    plexEditionLabel: PlexEditionLabelSchema.nullable().optional(),
   })
   .strict();
 export const RemovalConfirmationSchema = z
@@ -112,6 +118,7 @@ export const RequestSchema = z.object({
   userId: IdentifierSchema,
   mediaId: IdentifierSchema,
   active: z.boolean(),
+  variant: z.string().nullable().default(null),
   subtitleLanguages: z.array(LanguageSchema),
   includeFutureEpisodes: z.boolean(),
   includeSpecials: z.boolean(),

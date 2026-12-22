@@ -11,10 +11,10 @@ import {
 import { InterestCheckNoticeSchema } from "#shared/household/interests.ts";
 import { queueOperation } from "#automation/store.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
-import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
+import { readStaleLibraryRules } from "#infrastructure/system/service.ts";
+import { DAY_MS } from "#domain/retention.ts";
 import { nativeInterestFacts } from "./facts.ts";
 import { noticeAcceptance } from "./acceptance.ts";
-import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
 import {
   automaticallyExpired,
   renewExpiredInterest,
@@ -47,6 +47,11 @@ export async function reconcileRequestInterests(
     take: 1,
     select: { id: true, interestNoticeEventId: true },
   });
+  const staleRules = await readStaleLibraryRules(db);
+  const policyThresholds = {
+    neverStartedMs: staleRules.unwatchedStaleDays * DAY_MS,
+    lostInterestMs: staleRules.watchedStaleDays * DAY_MS,
+  };
   for (const snapshot of requests) {
     // Providers are queried before locks. The transaction still rechecks exact
     // event/revision, recipient and reconciledAt, so a concurrent renewal wins.
@@ -62,17 +67,11 @@ export async function reconcileRequestInterests(
           where: { id: snapshot.id },
           include: { media: true },
         });
-        await (initial.media.kind === "movie"
-          ? lockMovieCommand(tx, {
-              mediaId: initial.mediaId,
-              rootMediaId: initial.mediaId,
-              edition: MovieEditionKeySchema.parse(initial.edition),
-            })
-          : lockDefaultScopes(
-              tx,
-              [{ mediaId: initial.mediaId, edition: "default" }],
-              { createMissing: false },
-            ));
+        await lockDefaultScopes(
+          tx,
+          [{ mediaId: initial.mediaId, edition: "default" }],
+          { createMissing: false },
+        );
         await tx.$queryRaw`SELECT id FROM "MediaRequest" WHERE id=${initial.id} FOR UPDATE`;
         const request = await tx.mediaRequest.findUniqueOrThrow({
           where: { id: initial.id },
@@ -104,6 +103,7 @@ export async function reconcileRequestInterests(
           acceptance,
           kind: initial.media.kind,
           now,
+          policyThresholds,
         });
         await applyEvaluation(tx, {
           request,
@@ -128,8 +128,9 @@ function currentInterestEvaluation(input: {
   acceptance: Date | null;
   kind: MediaKind;
   now: Date;
+  policyThresholds: { neverStartedMs: number; lostInterestMs: number };
 }) {
-  const { request, facts, acceptance, kind, now } = input;
+  const { request, facts, acceptance, kind, now, policyThresholds } = input;
   return evaluateRequestInterest({
     now: now.getTime(),
     kind,
@@ -146,6 +147,7 @@ function currentInterestEvaluation(input: {
     requestedCoverageComplete: facts.requestedCoverageComplete,
     terminalStatus: facts.terminalStatus,
     terminalObservedAt: facts.terminalObservedAt,
+    policyThresholds,
     notice:
       request.interestNoticeEventId === null
         ? null

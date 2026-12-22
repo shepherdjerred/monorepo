@@ -1,6 +1,6 @@
 import { MediaError } from "#application/errors.ts";
 import type { TmdbClient } from "#integrations/tmdb.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import {
   NumberingGroupDetailSchema,
   NumberingGroupPreviewSchema,

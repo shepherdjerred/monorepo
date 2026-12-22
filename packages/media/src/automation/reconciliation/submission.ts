@@ -1,17 +1,18 @@
-import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
+import {
+  assertActiveRuntime,
+  lockRuntimeAuthority,
+} from "#infrastructure/runtime/authority.ts";
 import { z } from "zod";
-import { networkMovieAccess } from "#automation/editions/access.ts";
-import { assertAttemptMovieChoice } from "#automation/editions/choice.ts";
-import type { AcquisitionAccess } from "#infrastructure/acquisition-identity/sponsor.ts";
+import {
+  type AcquisitionAccess,
+  assertLegacySubmissionSponsor,
+} from "#infrastructure/acquisition-identity/sponsor.ts";
 import { MediaError } from "#application/errors.ts";
-import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
-import { Prisma } from "#generated/prisma/client.ts";
+import { type AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
+import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { assertAttemptIdentity } from "#infrastructure/acquisition-identity/authority.ts";
-import { assertLegacySubmissionSponsor } from "#infrastructure/acquisition-identity/sponsor.ts";
-import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { managedSeriesIdentity } from "#shared/acquisition/library-management.ts";
 import {
   effectiveRequestWhere,
@@ -22,18 +23,17 @@ import {
 export async function authorizedSubmission(
   context: MediaAutomationContext,
   attempt: AcquisitionAttempt,
-  effect: (signal: AbortSignal, beforeMutation: () => void) => Promise<void>,
+  effect: (signal: AbortSignal) => Promise<void>,
 ): Promise<boolean> {
   const execution =
     context.libraryManagement === undefined
       ? undefined
       : context.plexBindingExecution();
-  execution?.assertActive();
-  const movieAccess = await networkMovieAccess(context, attempt.mediaIds);
+  execution?.signal.throwIfAborted();
   return context.db.$transaction(
     async (tx) => {
       await lockAcquisitionMedia(tx, attempt.mediaIds);
-      await assertNoPublicationCompensationFence(tx, {
+      await assertNoPendingSeriesPackPublicationV1(tx, {
         mediaIds: attempt.mediaIds,
       });
       await lockEffectiveRequests(tx, attempt.mediaIds);
@@ -46,15 +46,9 @@ export async function authorizedSubmission(
       const current = await tx.acquisitionAttempt.findUniqueOrThrow({
         where: { id: attempt.id },
       });
-      const choice = await assertAttemptMovieChoice(
-        tx,
-        current.id,
-        movieAccess,
-      );
       if (
         !(await submissionIdentityAuthorized(tx, current, {
           serverMachineId: context.serverMachineId,
-          movieAccess,
           libraryManagement: context.libraryManagement,
         }))
       )
@@ -62,7 +56,6 @@ export async function authorizedSubmission(
       if (
         current.edition !== "default" ||
         runtime.mode !== "active" ||
-        !runtime.ownershipConfirmed ||
         runtime.recoveryEpoch !== attempt.recoveryEpoch ||
         current.state !== "submitting" ||
         current.coordinatorOperationId !== attempt.coordinatorOperationId
@@ -108,35 +101,14 @@ export async function authorizedSubmission(
         !(await context.gates.acquisition())
       )
         return false;
-      const lease = execution === undefined ? null : await readRuntimeProof(tx);
+      if (execution !== undefined) await assertActiveRuntime(tx);
       const signal =
         execution === undefined
           ? AbortSignal.timeout(10_000)
           : AbortSignal.any([execution.signal, AbortSignal.timeout(10_000)]);
-      const beforeMutation = () => {
-        signal.throwIfAborted();
-        execution?.assertActive();
-        context.libraryManagement?.freshness.assertActive();
-        if (
-          execution !== undefined &&
-          lease !== null &&
-          (Date.now() < lease.observedAt.getTime() ||
-            Date.now() >= lease.expiresAt.getTime() ||
-            performance.now() >=
-              execution.observed.monotonic +
-                lease.expiresAt.getTime() -
-                execution.observed.wall)
-        )
-          throw new MediaError(
-            "submission_authority_expired",
-            "Original writer observation expired before torrent submission",
-            409,
-          );
-        choice?.assertActive();
-      };
-      beforeMutation();
-      await effect(signal, beforeMutation);
-      execution?.assertActive();
+      signal.throwIfAborted();
+      await effect(signal);
+      execution?.signal.throwIfAborted();
       return true;
     },
     { timeout: 20_000 },

@@ -1,24 +1,11 @@
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
-import { FileGuardError, type FileContext } from "#automation/files/types.ts";
+import { FileGuardError } from "#automation/files/types.ts";
 import { seriesPackIdentityV1 } from "#shared/acquisition/library-management.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 export type SeriesPackPublicationOptions = {
   operationId?: string;
   seriesPackPhase?: "prepare" | "publish";
-  budget?: PublicationAuthorityReadBudget;
 };
-
-export function publicationReadBudget(
-  context: FileContext,
-  options?: SeriesPackPublicationOptions,
-) {
-  return (
-    options?.budget ??
-    context.libraryManagement?.budget ??
-    new PublicationAuthorityReadBudget()
-  );
-}
 
 export function seriesPackPublicationPhase(
   attempt: AcquisitionAttempt,

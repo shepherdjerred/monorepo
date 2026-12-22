@@ -9,7 +9,6 @@ export default defineArchitecture({
       from: "domain",
       to: [
         "automation",
-        "migration",
         "application",
         "infrastructure",
         "integrations",
@@ -25,7 +24,6 @@ export default defineArchitecture({
       from: "application",
       to: [
         "automation",
-        "migration",
         "infrastructure",
         "integrations",
         "filesystem",
@@ -40,7 +38,6 @@ export default defineArchitecture({
       from: "client",
       to: [
         "automation",
-        "migration",
         "application",
         "infrastructure",
         "integrations",

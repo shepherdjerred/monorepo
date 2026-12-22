@@ -11,23 +11,15 @@ import { PrismaAuthStore } from "#infrastructure/auth-store.ts";
 import { PrismaCapacityAdministration } from "#infrastructure/capacity/service.ts";
 import { TmdbCatalogApplication } from "#infrastructure/catalog.ts";
 import type { Database } from "#infrastructure/database.ts";
-import { PrismaMediaHandoff } from "#infrastructure/handoff/service.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
-import { PrismaNativeRecovery } from "#infrastructure/native-recovery/service.ts";
 import { PrismaNotificationApplication } from "#infrastructure/notification-service.ts";
 import { PrismaNumberingAdministration } from "#infrastructure/numbering-admin.ts";
 import { PrismaPlexAdministration } from "#infrastructure/plex-admin.ts";
 import { PrismaPlexEventIngress } from "#infrastructure/plex-events/ingress.ts";
-import { PrismaPlexExclusionAdministration } from "#infrastructure/plex-exclusion-service.ts";
-import { PrismaLegacyRequesterBindings } from "#infrastructure/recovery/legacy-claims/service.ts";
-import { PrismaRecovery } from "#infrastructure/recovery/service.ts";
-import { PrismaMovieHistoryReviews } from "#infrastructure/movie-editions/history-review/service.ts";
-import { PrismaMovieSubtitleReplacements } from "#infrastructure/movie-editions/subtitle-replacement/service.ts";
-import { PrismaMovieRollbackCommandsV1 } from "#infrastructure/movie-editions/rollback/manual/manual-command.ts";
+import { replaceMediaSubtitle } from "#infrastructure/subtitle-replace.ts";
+import { createMediaIssuesService } from "#infrastructure/issues/service.ts";
 import type { FetchTransport } from "#integrations/http.ts";
 import type { TmdbClient } from "#integrations/tmdb.ts";
-import { MigrationCatalogDiscovery } from "#migration/catalog-discovery.ts";
-import { PrismaMigrationAdministration } from "#migration/persistence.ts";
 import { createMediaApp } from "#server/app.ts";
 
 /** Real HTTP, authentication, commands and outbox; only external services are supplied by the sandbox. */
@@ -55,13 +47,6 @@ export function createSystemHttpServer(input: {
     serverMachineId,
     transport: input.plexTransport,
   });
-  const movieAccess = () =>
-    Promise.resolve({ serverMachineId, movieSectionId: "1" });
-  const movieSubtitleReplacements = new PrismaMovieSubtitleReplacements(
-    db,
-    { keepDays: 30, serverMachineId, movieAccess },
-    input.describeWorkflow,
-  );
   const plexAccess = (sectionType: "movie" | "show") =>
     Promise.resolve({
       serverMachineId,
@@ -79,7 +64,6 @@ export function createSystemHttpServer(input: {
   const media = new PrismaMediaApplication(db, {
     keepDays: 30,
     serverMachineId,
-    movieAccess,
     plexAccess,
     visibilitySections: { movie: "1", series: "2" },
   });
@@ -89,7 +73,6 @@ export function createSystemHttpServer(input: {
       sessionLifetimeMs: 3_600_000,
     }),
     media,
-    movieLifecycle: media,
     catalog,
     admin: new PrismaAdminApplication(db, cipher),
     capacityAdmin: new PrismaCapacityAdministration(db, () =>
@@ -97,7 +80,6 @@ export function createSystemHttpServer(input: {
     ),
     notifications: new PrismaNotificationApplication(db, cipher, null, {
       publicOrigin: origin,
-      movieAccess,
       plexAccess,
     }),
     plexAdmin,
@@ -110,38 +92,15 @@ export function createSystemHttpServer(input: {
       }),
     },
     numberingAdmin: new PrismaNumberingAdministration(db, input.tmdb),
-    migrationAdmin: new PrismaMigrationAdministration(
-      db,
-      new MigrationCatalogDiscovery(db, input.tmdb, catalog),
-    ),
-    handoffAdmin: new PrismaMediaHandoff(db),
-    movieHistory: new PrismaMovieHistoryReviews(
-      db,
-      { keepDays: 30, serverMachineId, movieAccess },
-      {
-        refreshManaged: (actor, userId) =>
-          plexAdmin.refreshProfileAccess(actor, userId),
-      },
-    ),
-    nativeRecoveryAdmin: new PrismaNativeRecovery(db, input.describeWorkflow),
-    subtitleReplacements: movieSubtitleReplacements.review,
-    movieSubtitleReplacements,
-    movieRollback: new PrismaMovieRollbackCommandsV1(
-      db,
-      { keepDays: 30, serverMachineId, movieAccess },
-      input.describeWorkflow,
-    ),
-    recoveryAdmin: new PrismaRecovery(db, serverMachineId, (actor, userId) =>
-      plexAdmin.refreshProfileAccess(actor, userId),
-    ),
-    legacyRequesterBindings: new PrismaLegacyRequesterBindings(
-      db,
-      serverMachineId,
-    ),
-    plexExclusionAdmin: new PrismaPlexExclusionAdministration(
-      db,
-      input.describeWorkflow,
-    ),
+    subtitleReplace: {
+      replaceSubtitle: (actor, mediaId, request, idempotencyKey) =>
+        replaceMediaSubtitle(db, actor, {
+          mediaId,
+          request,
+          ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+        }),
+    },
+    issues: createMediaIssuesService(db),
     publicOrigin: origin,
     requestsEnabled: () => Promise.resolve(true),
     afterWrite: async () => {
@@ -153,6 +112,7 @@ export function createSystemHttpServer(input: {
   });
   return {
     app,
+    media,
     origin,
     outbox,
     errors,

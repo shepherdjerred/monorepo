@@ -6,7 +6,6 @@ import type { ReleaseEvaluation } from "#domain/release-evaluation.ts";
 import { definitiveMeasuredRejection } from "#domain/content-rejection.ts";
 import { candidateDigest } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { queueOperation } from "#automation/store.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 export class MeasuredContentRejection extends FileGuardError {
   constructor(
@@ -63,9 +62,7 @@ export async function rejectUnstagedContentV1(
   tx: Prisma.TransactionClient,
   attemptId: string,
   error: MeasuredContentRejection,
-  budget?: PublicationAuthorityReadBudget,
 ) {
-  budget?.consume(3);
   const attempt = await tx.acquisitionAttempt.findUniqueOrThrow({
     where: { id: attemptId },
     include: { release: true, torrent: true },
@@ -77,7 +74,6 @@ export async function rejectUnstagedContentV1(
   if (!observation.success) return false;
   await commitMeasuredRejection(tx, attempt, error, {
     restoreServing: false,
-    budget,
   });
   return true;
 }
@@ -111,9 +107,7 @@ export async function rejectStagedContentV1(
   tx: Prisma.TransactionClient,
   attemptId: string,
   error: MeasuredContentRejection,
-  budget?: PublicationAuthorityReadBudget,
 ) {
-  budget?.consume(3);
   const attempt = await tx.acquisitionAttempt.findUniqueOrThrow({
     where: { id: attemptId },
     include: { release: true, torrent: true },
@@ -126,7 +120,6 @@ export async function rejectStagedContentV1(
     return false;
   await commitMeasuredRejection(tx, attempt, error, {
     restoreServing: true,
-    budget,
   });
   return true;
 }
@@ -139,10 +132,9 @@ async function commitMeasuredRejection(
   error: MeasuredContentRejection,
   options: {
     restoreServing: boolean;
-    budget: PublicationAuthorityReadBudget | undefined;
   },
 ) {
-  const { restoreServing, budget } = options;
+  const { restoreServing } = options;
   const rejection = {
     ...error.evidence,
     releaseDigest: candidateDigest(attempt.release),
@@ -176,7 +168,6 @@ async function commitMeasuredRejection(
     update: {},
   });
   for (const mediaId of attempt.mediaIds) {
-    budget?.consume(1);
     if (restoreServing) {
       const serving = await tx.assetCoverage.findFirst({
         where: {
@@ -212,25 +203,13 @@ async function commitMeasuredRejection(
       target.automationEpoch !== attempt.recoveryEpoch
     )
       continue;
-    const movie = attempt.movieEditionAuthority !== null;
     await queueOperation(tx, {
-      ...(budget === undefined ? {} : { budget }),
       key: `content-rejection:${attempt.id}:${mediaId}:${String(target.generation)}`,
-      kind: movie ? "reconcile_movie_edition_v4" : "reconcile_media",
+      kind: "reconcile_media",
       targetId: mediaId,
       payload: {
         mediaId,
         generation: target.generation,
-        ...(movie
-          ? {
-              schemaVersion: 4,
-              scope: {
-                mediaId,
-                rootMediaId: target.editionRootId ?? mediaId,
-                edition: target.edition,
-              },
-            }
-          : {}),
       },
     });
   }

@@ -42,31 +42,6 @@ export const PublicationAuthorityReferenceSchema = z.discriminatedUnion(
     PublicationTransitionReferenceSchema,
   ],
 );
-export const ClosedWorkflowObservationFields = {
-  operationId: z.uuid(),
-  workflowId: z.string().min(1),
-  runId: z.string().min(1),
-  status: z.enum([
-    "COMPLETED",
-    "FAILED",
-    "CANCELLED",
-    "TERMINATED",
-    "TIMED_OUT",
-  ]),
-  observedAt: z.iso.datetime(),
-};
-export const ClosedCoordinatorObservationSchema = z
-  .strictObject(ClosedWorkflowObservationFields)
-  .refine(
-    (proof) => proof.workflowId === `media-operation-${proof.operationId}`,
-    "Coordinator workflow identity changed",
-  );
 export type PublicationAuthorityReference = z.infer<
   typeof PublicationAuthorityReferenceSchema
->;
-export type CompensationPhysicalReference = z.infer<
-  typeof CompensationPhysicalReferenceSchema
->;
-export type ClosedCoordinatorObservation = z.infer<
-  typeof ClosedCoordinatorObservationSchema
 >;

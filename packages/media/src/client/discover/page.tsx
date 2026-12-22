@@ -72,7 +72,7 @@ export function DiscoverPage() {
       <PageTitle title="Discover">
         <p>
           Browse what is popular, or search above for any film or series. Each
-          title shows what your household already has.
+          title shows what the library already has.
         </p>
       </PageTitle>
       {query === "" ? <DiscoverFeeds /> : <SearchResults query={query} />}

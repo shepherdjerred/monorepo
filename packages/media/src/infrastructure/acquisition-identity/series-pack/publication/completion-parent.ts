@@ -1,8 +1,7 @@
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
-import { canonicalJson } from "#migration/profile-import.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   SeriesPackPublicationOutcomeV3Schema,
   type SeriesPackPublicationIntentV3,
@@ -16,13 +15,11 @@ export async function assertSeriesPackCompletionParentV1(
     intent: SeriesPackPublicationIntentV3;
     outcome: SeriesPackPublicationOutcomeV3;
   },
-  budget: PublicationAuthorityReadBudget,
 ) {
   const { row, intent, outcome } = input;
   const seal = await tx.operation.findUniqueOrThrow({
     where: { id: outcome.seriesPackPublication.sealOperationId },
   });
-  budget.consume(1);
   const payload = z
     .strictObject({
       schemaVersion: z.literal(1),

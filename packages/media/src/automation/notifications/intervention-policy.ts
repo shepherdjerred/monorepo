@@ -25,7 +25,6 @@ export function interventionReason(operation: Pick<Operation, "result">) {
 const reviewRequired = new Set([
   "archive_transition_reconciliation_required",
   "identity_source_changed",
-  "legacy_claim_reconciliation_required",
   "movie_file_operation_conflict",
   "movie_publication_reconciliation_required",
   "plex_identity_ambiguous",

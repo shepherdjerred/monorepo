@@ -1,6 +1,6 @@
 import { Prisma } from "#generated/prisma/client.ts";
 import { lockNativeSubtitleRows } from "#automation/native-subtitles/snapshot.ts";
-import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
+import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 
 /** Lock upgrade-cleanup, asset, coverage, and native subtitle rows for sorted asset IDs. */
 export async function lockPublicationAssetRows(
@@ -39,7 +39,7 @@ export async function lockPublicationRows(
       ]),
     ),
   ].sort();
-  await assertNoPublicationCompensationFence(tx, {
+  await assertNoPendingSeriesPackPublicationV1(tx, {
     mediaIds: intent.mediaIds,
     assetIds: assets,
     ...(intent.seriesPackPublicationAttemptId === undefined

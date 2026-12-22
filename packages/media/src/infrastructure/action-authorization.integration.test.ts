@@ -1,10 +1,103 @@
-import { expect, test } from "vitest";
-import { recoveryHarness } from "./recovery/test-support.ts";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { z } from "zod";
+import type { MediaActor } from "#application/auth.ts";
+import { startMediaTestPostgres } from "#testing/postgres.ts";
+import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
+import { defaultScope } from "#shared/editions/scope.ts";
+import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { PrismaMediaCommands } from "./commands.ts";
 import { PrismaAuthStore } from "./auth-store.ts";
-import { z } from "zod";
 
-const { fixture } = recoveryHarness();
+function authorizationHarness() {
+  let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
+  let owner: MediaActor;
+  let member: MediaActor;
+  beforeAll(async () => {
+    cluster = await startMediaTestPostgres();
+    owner = await cluster.database.mediaUser.create({
+      data: { plexAccountId: "100", displayName: "Owner", role: "owner" },
+    });
+    member = await cluster.database.mediaUser.create({
+      data: { plexAccountId: "200", displayName: "Member", role: "member" },
+    });
+  }, 60_000);
+  afterAll(async () => {
+    await cluster.close();
+  });
+  async function fixture() {
+    const db = cluster.database;
+    await db.mediaRuntimeState.update({
+      where: { id: "singleton" },
+      data: { mode: "active", recoveryEpoch: 3, version: 7 },
+    });
+    for (const user of [owner, member]) {
+      await db.mediaUser.update({
+        where: { id: user.id },
+        data: { restricted: false, role: user.role },
+      });
+      const permission = {
+        kind: "account",
+        homeUserId: null,
+        serverMachineId: "fixture",
+        permittedSectionIds: ["1", "2"],
+        permittedMediaKinds: ["movie", "series"],
+        plexRestricted: false,
+        verifiedAt: new Date(),
+      };
+      await db.plexIdentityMapping.upsert({
+        where: { userId: user.id },
+        create: { userId: user.id, ...permission },
+        update: permission,
+      });
+    }
+    const media = await db.mediaItem.create({
+      data: {
+        kind: "movie",
+        title: "Restored film",
+        externalIds: { plexSectionId: "1" },
+        availability: "available",
+      },
+    });
+    const rootId = await db.$transaction(async (tx) => {
+      const targets = await lockDefaultScopes(tx, [defaultScope(media.id)], {
+        createMissing: true,
+      });
+      const root = targets[0]?.target.editionRootId;
+      if (root === undefined || root === null)
+        throw new Error("Fixture requires proven lineage");
+      await tx.mediaIntent.update({
+        where: targetWhere(defaultScope(media.id)),
+        data: {
+          automationEpoch: 3,
+          generation: 4,
+          desiredPresence: true,
+          monitoring: true,
+        },
+      });
+      return root;
+    });
+    const claim = await db.mediaRequest.create({
+      data: { userId: member.id, mediaId: media.id },
+    });
+    await db.libraryAsset.create({
+      data: {
+        path: `/fixture/${media.id}.mkv`,
+        editionRootId: rootId,
+        sizeBytes: 100,
+        checksum: "a".repeat(64),
+        owned: true,
+        ownershipEpoch: 3,
+        state: "published",
+        properties: {},
+        coverage: { create: { mediaId: media.id, current: true } },
+      },
+    });
+    return { db, owner, member, media, claim };
+  }
+  return { fixture };
+}
+
+const { fixture } = authorizationHarness();
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
 function makeCommands(db: Fixture["db"]) {
@@ -322,7 +415,7 @@ test("manual release selection uses current owner role and scoped access; protec
   ).toMatchObject({ isPin: true });
 });
 
-test("currently scoped Retry grants current intent authority and a new operation while the system hold remains", async () => {
+test("currently scoped Retry grants current intent authority and a new operation", async () => {
   const f = await fixture();
   await f.db.mediaIntent.update({
     where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
@@ -342,9 +435,4 @@ test("currently scoped Retry grants current intent authority and a new operation
       where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
     }),
   ).toMatchObject({ automationEpoch: 3, generation: 5 });
-  expect(
-    await f.db.recoveryHold.findUniqueOrThrow({
-      where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
-    }),
-  ).toMatchObject({ releasedAt: null });
 });

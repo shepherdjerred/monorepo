@@ -3,14 +3,6 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import { requireOwner } from "#application/errors.ts";
 import { readOperationActivity } from "./visibility/operation-activity.ts";
 import type { MediaApplication } from "#application/ports.ts";
-import type { MovieLifecycleApplicationV4 } from "#application/movie-lifecycle-ports-v4.ts";
-import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import {
-  readMovieEditionContextV4,
-  readMovieEditionRequestsV4,
-} from "./movie-editions/lifecycle/public/public-view.ts";
-import { readMovieTargetContextV4 } from "./movie-editions/lifecycle/target-view.ts";
 import { PrismaMediaCommands } from "./commands.ts";
 import type { MediaCommandSettings } from "./command-base.ts";
 import type { Database } from "./database.ts";
@@ -28,7 +20,6 @@ import {
 import { readMediaDetail } from "./visibility/media-detail.ts";
 import { rootReference } from "./library/views/artwork.ts";
 import { readRemovalList } from "./library/views/removal-list.ts";
-import { projectExternalRequests } from "./external-library/availability.ts";
 import { readRequestDownloads } from "./visibility/request-downloads.ts";
 import {
   importProgressKey,
@@ -40,13 +31,9 @@ import {
   readDefaultCommandContexts,
 } from "./editions/command-context.ts";
 import { repeatableRead } from "./locks.ts";
-import {
-  readMovieEditionContext,
-  readMovieEditionRequests,
-} from "./movie-editions/view.ts";
-import { captureMovieActionAccessV4 } from "./movie-editions/lifecycle/public/public-access.ts";
 import type { LegacyActivityQuery } from "#shared/legacy-activity/contract.ts";
 import { readLegacyActivity } from "./legacy-activity/persistence.ts";
+import { setMediaUpgradeLock } from "./variants/upgrade-lock.ts";
 
 /**
  * A series request fans out into one claim per episode, and the list holds 200
@@ -61,7 +48,7 @@ const requestListOrder = [
 
 export class PrismaMediaApplication
   extends PrismaMediaCommands
-  implements MediaApplication, MovieLifecycleApplicationV4
+  implements MediaApplication
 {
   constructor(
     private readonly db: Database,
@@ -84,99 +71,6 @@ export class PrismaMediaApplication
   private readonly visibilitySections: VisibilitySections | undefined;
   private readonly visibilityPlexAccess: VisibilityPlexAccess | undefined;
 
-  async getMovieEditionContextV4(
-    actor: MediaActor,
-    mediaId: string,
-    subjectUserId: string,
-  ) {
-    const budget = new PublicationAuthorityReadBudget();
-    const access = await this.configuredMovieChoiceAccess();
-    return repeatableRead(this.db, (tx) =>
-      readMovieEditionContextV4(
-        tx,
-        actor,
-        { mediaId, subjectUserId, access },
-        budget,
-      ),
-    );
-  }
-
-  async listMovieEditionRequestsV4(
-    actor: MediaActor,
-    input: { subjectUserId: string; cursor: string | null },
-  ) {
-    const budget = new PublicationAuthorityReadBudget();
-    const access = await captureMovieActionAccessV4(
-      this.settings,
-      () => this.configuredMovieChoiceAccess(),
-      "keep",
-    );
-    return repeatableRead(this.db, (tx) =>
-      readMovieEditionRequestsV4(
-        tx,
-        actor,
-        { ...input, access: access.choice, protection: access.protection },
-        budget,
-      ),
-    );
-  }
-
-  async getMovieTargetContextV4(
-    actor: MediaActor,
-    scope: MovieEditionScope,
-    includeDiscovery = false,
-    includePresentation = false,
-  ) {
-    const budget = new PublicationAuthorityReadBudget();
-    const access = await captureMovieActionAccessV4(
-      this.settings,
-      () => this.configuredMovieChoiceAccess(),
-      "keep",
-    );
-    return repeatableRead(this.db, (tx) =>
-      readMovieTargetContextV4(
-        tx,
-        actor,
-        {
-          scope,
-          access: access.choice,
-          protection: access.protection,
-          includeDiscovery,
-          includePresentation,
-        },
-        budget,
-      ),
-    );
-  }
-
-  async getMovieEditionContext(
-    actor: MediaActor,
-    mediaId: string,
-    subjectUserId: string,
-  ) {
-    const access = await this.configuredMovieChoiceAccess();
-    return repeatableRead(this.db, (tx) =>
-      readMovieEditionContext(tx, actor, {
-        mediaId,
-        subjectUserId,
-        access,
-      }),
-    );
-  }
-
-  async listMovieEditionRequests(
-    actor: MediaActor,
-    input: { subjectUserId: string; cursor: string | null },
-  ) {
-    const access = await this.configuredMovieChoiceAccess();
-    return repeatableRead(this.db, (tx) =>
-      readMovieEditionRequests(tx, actor, {
-        ...input,
-        access,
-      }),
-    );
-  }
-
   getDefaultCommandContext(actor: MediaActor, mediaId: string) {
     return repeatableRead(this.db, (tx) =>
       readDefaultCommandContext(tx, actor, mediaId, {
@@ -196,44 +90,6 @@ export class PrismaMediaApplication
   }
 
   async listRequests(actor: MediaActor) {
-    const selected = await this.db.mediaRequest.findMany({
-      where: actor.role === "owner" ? {} : { userId: actor.id },
-      select: { mediaId: true },
-      orderBy: requestListOrder,
-      take: 200,
-    });
-    const candidates = await this.db.assetCoverage.findMany({
-      where: {
-        current: true,
-        edition: "default",
-        mediaId: { in: selected.map((request) => request.mediaId) },
-        asset: {
-          owned: false,
-          properties: { path: ["externalLibrary", "schemaVersion"], equals: 1 },
-        },
-      },
-      select: { mediaId: true, media: { select: { kind: true } } },
-    });
-    const kinds = [
-      ...new Set(
-        candidates.map((row) =>
-          row.media.kind === "movie" ? "movie" : "episode",
-        ),
-      ),
-    ];
-    const access = await Promise.all(
-      kinds.map((kind) =>
-        captureVisibilityPlexAccess(
-          {
-            serverMachineId: this.settings.serverMachineId,
-            movieSectionId: this.settings.movieSectionId,
-            sections: this.visibilitySections ?? this.settings.sections,
-            plexAccess: this.visibilityPlexAccess,
-          },
-          kind,
-        ),
-      ),
-    );
     return repeatableRead(this.db, async (tx) => {
       const requests = await tx.mediaRequest.findMany({
         where: actor.role === "owner" ? {} : { userId: actor.id },
@@ -241,14 +97,10 @@ export class PrismaMediaApplication
         orderBy: requestListOrder,
         take: 200,
       });
-      const projected = await projectExternalRequests(tx, actor, requests, {
-        access,
-        serverMachineId: this.settings.serverMachineId,
-      });
       const downloads = await readRequestDownloads(
         tx,
         actor.id,
-        projected
+        requests
           .filter(
             (request) =>
               request.userId === actor.id &&
@@ -258,7 +110,7 @@ export class PrismaMediaApplication
           .map((request) => request.id),
       );
       const movieScopes = new Map(
-        projected
+        requests
           .filter(
             (request) =>
               request.userId === actor.id &&
@@ -274,7 +126,7 @@ export class PrismaMediaApplication
         ...movieScopes.values(),
       ]);
       return RequestListSchema.parse(
-        projected.map((request) => {
+        requests.map((request) => {
           const download = downloads.get(request.id);
           const movieScope = movieScopes.get(request.id);
           const importProgress =
@@ -309,16 +161,11 @@ export class PrismaMediaApplication
             },
             selected.kind,
           );
-    const movieChoiceAccess =
-      this.settings.movieAccess === undefined || selected?.kind !== "movie"
-        ? undefined
-        : await this.configuredMovieChoiceAccess();
     return readMediaDetail(this.db, {
       actor,
       mediaId,
       expectedKind: selected?.kind,
       plexAccess,
-      movieChoiceAccess,
       sections: this.visibilitySections,
       serverMachineId: this.settings.serverMachineId,
       movieSectionId: this.settings.movieSectionId,
@@ -357,7 +204,6 @@ export class PrismaMediaApplication
     releaseId: string,
     input: IdentityPreviewInput,
   ) {
-    const movieChoiceAccess = await this.movieChoiceAccessForMedia(mediaId);
     return this.db.$transaction(
       async (tx) => {
         await lockCanonicalMedia(tx, input.mediaIds);
@@ -369,7 +215,6 @@ export class PrismaMediaApplication
           mediaId,
           releaseId,
           ...this.settings,
-          movieChoiceAccess,
         });
       },
       { isolationLevel: "Serializable" },
@@ -430,6 +275,10 @@ export class PrismaMediaApplication
       }),
     );
   }
+
+  setUpgradeLock(actor: MediaActor, mediaId: string, upgradeLocked: boolean) {
+    return setMediaUpgradeLock(this.db, actor, mediaId, upgradeLocked);
+  }
 }
 import {
   readProfileDefaults,
@@ -442,5 +291,5 @@ import {
   lockExistingDefaultTargets,
 } from "./editions/locks.ts";
 import { lockEffectiveRequests } from "./request-claims.ts";
-import { commandAutomationEpoch } from "./handoff/authority.ts";
+import { commandAutomationEpoch } from "./runtime/authority.ts";
 import { authorizeRenewal } from "./action-guards.ts";

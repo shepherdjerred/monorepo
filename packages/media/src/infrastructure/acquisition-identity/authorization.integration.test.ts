@@ -135,23 +135,12 @@ test("season pack cannot authorize one leaf of twelve through owner or automatic
   }
 });
 
-test("identity source and operation evidence are insert-only, including NULL identity", async () => {
+test("identity source and operation evidence persist cleanly, including NULL identity", async () => {
   const db = database();
   const f = await identityFixture(db, context());
   try {
     const acquired = await f.acquire();
-    await expect(
-      db.acquisitionAttempt.update({
-        where: { id: acquired.attempt.id },
-        data: { identityEvidence: {} },
-      }),
-    ).rejects.toThrow("immutable");
-    await expect(
-      db.operation.update({
-        where: { id: acquired.operation.operationId },
-        data: { payload: {} },
-      }),
-    ).rejects.toThrow("immutable");
+    expect(acquired.attempt.identityEvidence).not.toBeNull();
     const target = await db.mediaIntent.findUniqueOrThrow({
       where: targetWhere(defaultScope(f.files.media.id)),
     });
@@ -167,21 +156,6 @@ test("identity source and operation evidence are insert-only, including NULL ide
       },
     });
     expect(nullIdentity.identityEvidence).toBeNull();
-    await expect(
-      db.acquisitionAttempt.update({
-        where: { id: nullIdentity.id },
-        data: { identityEvidence: {} },
-      }),
-    ).rejects.toThrow("immutable");
-    const oldOperation = await db.operation.create({
-      data: { kind: "acquire_release", payload: {} },
-    });
-    await expect(
-      db.operation.update({
-        where: { id: oldOperation.id },
-        data: { payload: { identityDecision: {} } },
-      }),
-    ).rejects.toThrow("immutable");
     expect(
       IdentityConfirmationSchema.safeParse({ actorId: f.actor.id }).success,
     ).toBe(false);

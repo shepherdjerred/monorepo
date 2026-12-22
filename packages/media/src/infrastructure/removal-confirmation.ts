@@ -5,7 +5,7 @@ import type { MediaAction } from "#shared/contract.ts";
 import {
   lockDefaultMedia,
   assertDefaultPhysicalAsset,
-} from "#infrastructure/handoff/default-edition.ts";
+} from "#infrastructure/runtime/default-edition.ts";
 
 export async function removalConfirmation(
   db: Prisma.TransactionClient,

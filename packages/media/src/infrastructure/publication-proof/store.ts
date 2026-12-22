@@ -11,13 +11,10 @@ import {
   type PublicationOutcome,
 } from "#shared/publication-proof/outcome.ts";
 import { FilePlanEntrySchema } from "#shared/file-plan.ts";
-import {
-  nativeAttempt,
-  nativeJson,
-} from "#infrastructure/native-recovery/snapshots.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { nativeAttempt } from "#infrastructure/publication-proof/attempt-snapshot.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import { snapshotPublicationAsset } from "./snapshots.ts";
-import type { PublicationAuthorityReadBudget } from "./read-budget.ts";
 import { assertPublicationSubtitleEvidence } from "./subtitle-evidence.ts";
 import {
   readLockedPublicationSnapshot,
@@ -88,9 +85,8 @@ export async function persistPublicationTransitionIntent<
 export async function loadPublicationIntent(
   tx: Prisma.TransactionClient,
   attemptId: string,
-  budget?: PublicationAuthorityReadBudget,
 ): Promise<PublicationIntentRef | null> {
-  const record = await loadPublicationIntentRecord(tx, attemptId, budget);
+  const record = await loadPublicationIntentRecord(tx, attemptId);
   if (record === null) return null;
   if (record.reference.intent.schemaVersion !== 1)
     throw new Error(
@@ -103,9 +99,8 @@ export async function loadPublicationIntent(
 export async function loadHistoricalPublicationIntent(
   tx: Prisma.TransactionClient,
   attemptId: string,
-  budget?: PublicationAuthorityReadBudget,
 ) {
-  const record = await loadPublicationIntentRecord(tx, attemptId, budget);
+  const record = await loadPublicationIntentRecord(tx, attemptId);
   return record?.reference ?? null;
 }
 
@@ -113,30 +108,19 @@ export async function loadHistoricalPublicationIntent(
 export async function loadPublicationIntentRecord(
   tx: Prisma.TransactionClient,
   attemptId: string,
-  budget?: PublicationAuthorityReadBudget,
 ): Promise<StoredPublicationRecord | null> {
   const row = await tx.mediaPublicationTransition.findUnique({
     where: { attemptId },
   });
   if (row === null) return null;
-  budget?.consume(1);
   if (z.object({ schemaVersion: z.literal(3) }).safeParse(row.intent).success) {
-    if (budget === undefined)
-      throw new Error(
-        "Versioned pack publication requires its caller's provenance allowance",
-      );
     const { reference, outcome } = await validateSeriesPackPublicationRowV1(
       tx,
       row,
-      budget,
     );
     return { reference, outcome };
   }
-  const { reference, outcome } = await validatePublicationIntentRow(
-    tx,
-    row,
-    budget,
-  );
+  const { reference, outcome } = await validatePublicationIntentRow(tx, row);
   return { reference, outcome };
 }
 
@@ -144,68 +128,9 @@ type TransitionRow = Prisma.MediaPublicationTransitionGetPayload<
   Record<string, never>
 >;
 
-/** Actual queried immutable parent and locked attempt, local to one transaction. */
-export type QueriedPublicationParent = Awaited<
-  ReturnType<typeof loadPublicationIntentFromQueriedTransition>
->;
-
-export async function loadPublicationIntentFromQueriedTransition(
-  tx: Prisma.TransactionClient,
-  input: {
-    transaction: Prisma.TransactionClient;
-    transition: TransitionRow;
-    budget: PublicationAuthorityReadBudget;
-  },
-) {
-  if (input.transaction !== tx)
-    throw new Error("Publication parent belongs to another transaction");
-  const record = z
-    .object({ schemaVersion: z.literal(3) })
-    .safeParse(input.transition.intent).success
-    ? await validateSeriesPackPublicationRowV1(
-        tx,
-        input.transition,
-        input.budget,
-      )
-    : await validatePublicationIntentRow(tx, input.transition, input.budget);
-  return {
-    ...record,
-    transaction: tx,
-    budget: input.budget,
-    transition: input.transition,
-    rawHash: snapshotHash(
-      nativeJson({ transition: input.transition, ...record }),
-    ),
-  };
-}
-
-export function assertQueriedPublicationParent(
-  tx: Prisma.TransactionClient,
-  parent: QueriedPublicationParent,
-  budget: PublicationAuthorityReadBudget,
-) {
-  if (
-    parent.transaction !== tx ||
-    parent.budget !== budget ||
-    parent.rawHash !==
-      snapshotHash(
-        nativeJson({
-          transition: parent.transition,
-          reference: parent.reference,
-          outcome: parent.outcome,
-          attempt: parent.attempt,
-        }),
-      )
-  )
-    throw new Error(
-      "Publication parent changed or belongs to another transaction/budget",
-    );
-}
-
 async function validatePublicationIntentRow(
   tx: Prisma.TransactionClient,
   row: TransitionRow,
-  budget?: PublicationAuthorityReadBudget,
 ) {
   if (
     snapshotHash(nativeJson(row.intent)) !== row.intentHash ||
@@ -218,7 +143,6 @@ async function validatePublicationIntentRow(
   const attempt = await tx.acquisitionAttempt.findUniqueOrThrow({
     where: { id: row.attemptId },
   });
-  budget?.consume(1);
   if (
     snapshotHash(nativeJson(attempt.filePlan)) !== row.filePlanHash ||
     attempt.recoveryEpoch !== row.birthEpoch ||
@@ -249,12 +173,11 @@ async function validatePublicationIntentRow(
 export async function createPublicationIntent(
   tx: Prisma.TransactionClient,
   input: PublicationIntent,
-  budget?: PublicationAuthorityReadBudget,
   snapshots?: LockedPublicationSnapshots,
 ): Promise<PublicationIntentRef> {
   const intent = PublicationIntentSchema.parse(input);
   for (const entry of intent.entries) assertPublicationSubtitleEvidence(entry);
-  const previous = await loadPublicationIntent(tx, intent.attemptId, budget);
+  const previous = await loadPublicationIntent(tx, intent.attemptId);
   if (previous !== null) {
     if (previous.intentHash !== snapshotHash(nativeJson(intent)))
       throw new Error("Publication intent cannot be replaced");
@@ -285,7 +208,7 @@ export async function createPublicationIntent(
   if (plan.length !== intent.entries.length)
     throw new Error("Publication intent omitted plan entries");
   for (const item of intent.entries)
-    await assertEntry(tx, item, plan, { budget, snapshots });
+    await assertEntry(tx, item, plan, { snapshots });
   return persistPublicationTransitionIntent(tx, intent);
 }
 
@@ -293,15 +216,10 @@ export async function createPublicationIntent(
 export async function commitPublicationOutcome(
   tx: Prisma.TransactionClient,
   input: { intent: PublicationIntentRef; outcome: PublicationOutcome },
-  budget?: PublicationAuthorityReadBudget,
   snapshots?: LockedPublicationSnapshots,
 ): Promise<void> {
   await tx.$queryRaw`SELECT id FROM "MediaPublicationTransition" WHERE id=${input.intent.transitionId} FOR UPDATE`;
-  const stored = await loadPublicationIntent(
-    tx,
-    input.intent.intent.attemptId,
-    budget,
-  );
+  const stored = await loadPublicationIntent(tx, input.intent.intent.attemptId);
   if (
     stored === null ||
     snapshotHash(nativeJson(stored)) !== snapshotHash(nativeJson(input.intent))
@@ -329,7 +247,7 @@ export async function commitPublicationOutcome(
       throw new Error("Publication outcome is immutable");
     return;
   }
-  await assertOutcomeEntries(tx, stored, outcome, { budget, snapshots });
+  await assertOutcomeEntries(tx, stored, outcome, { snapshots });
   if (outcome.effects.some((effect, index) => effect.ordinal !== index))
     throw new Error("Publication outcome effect prefix is not contiguous");
   await tx.mediaPublicationTransition.update({
@@ -366,11 +284,10 @@ async function assertEntry(
   item: PublicationIntent["entries"][number],
   plan: z.infer<typeof FilePlanEntrySchema>[],
   reads: {
-    budget: PublicationAuthorityReadBudget | undefined;
     snapshots: LockedPublicationSnapshots | undefined;
   },
 ) {
-  const { budget, snapshots } = reads;
+  const { snapshots } = reads;
   const entry = plan.find((row) => row.operationId === item.entry.operationId);
   if (
     entry === undefined ||
@@ -386,9 +303,7 @@ async function assertEntry(
     item.predecessor.version !== entry.previousVersion ||
     item.predecessor.checksum !== entry.previousChecksum ||
     snapshotHash(
-      nativeJson(
-        await readSnapshot(tx, entry.previousAssetId, budget, snapshots),
-      ),
+      nativeJson(await readSnapshot(tx, entry.previousAssetId, snapshots)),
     ) !== snapshotHash(nativeJson(item.predecessor))
   ) {
     throw new Error("Publication predecessor snapshot changed");
@@ -410,11 +325,10 @@ async function assertOutcomeEntries(
   stored: PublicationIntentRef,
   outcome: PublicationOutcome,
   reads: {
-    budget: PublicationAuthorityReadBudget | undefined;
     snapshots: LockedPublicationSnapshots | undefined;
   },
 ) {
-  const { budget, snapshots } = reads;
+  const { snapshots } = reads;
   for (const result of outcome.entries) {
     const item = stored.intent.entries.find(
       (entry) => entry.entry.operationId === result.entryOperationId,
@@ -425,7 +339,7 @@ async function assertOutcomeEntries(
       if (
         asset !== null &&
         snapshotHash(
-          nativeJson(await readSnapshot(tx, asset.id, budget, snapshots)),
+          nativeJson(await readSnapshot(tx, asset.id, snapshots)),
         ) !== snapshotHash(nativeJson(asset))
       )
         throw new Error(
@@ -448,10 +362,9 @@ async function assertOutcomeEntries(
 async function readSnapshot(
   tx: Prisma.TransactionClient,
   assetId: string,
-  budget: PublicationAuthorityReadBudget | undefined,
   snapshots: LockedPublicationSnapshots | undefined,
 ) {
   return snapshots === undefined
-    ? snapshotPublicationAsset(tx, assetId, budget)
-    : readLockedPublicationSnapshot(tx, assetId, budget, snapshots);
+    ? snapshotPublicationAsset(tx, assetId)
+    : readLockedPublicationSnapshot(tx, assetId, snapshots);
 }

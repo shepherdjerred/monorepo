@@ -88,7 +88,7 @@ function NothingHere({
         </Link>
       }
     >
-      Films and series appear here once someone in the household asks for them.
+      Films and series appear here once a member asks for them.
     </EmptyState>
   );
 }

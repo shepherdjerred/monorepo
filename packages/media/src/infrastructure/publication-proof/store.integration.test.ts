@@ -6,8 +6,8 @@ import {
   commitPublicationOutcome,
 } from "./store.ts";
 import { PublicationOutcomeSchema } from "#shared/publication-proof/outcome.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { nativeJson } from "#shared/encoding/json.ts";
+import { snapshotHash } from "#shared/encoding/hash.ts";
 import { recordVerifiedPublication } from "#automation/reconciliation/upgrade-cleanup.ts";
 import { publicationProofTestHarness } from "./test-support.ts";
 
@@ -74,21 +74,6 @@ test("actual committed publication has one immutable parent/outcome and exact lo
   await expect(
     db.$transaction((tx) => commitPublicationOutcome(tx, { intent, outcome })),
   ).resolves.toBeUndefined();
-  await expect(
-    db.mediaPublicationTransition.update({
-      where: { id: row.id },
-      data: { intentHash: "a".repeat(64) },
-    }),
-  ).rejects.toThrow();
-  await expect(
-    db.mediaPublicationTransition.update({
-      where: { id: row.id },
-      data: { outcome: { ...outcome, completedAt: new Date(0).toISOString() } },
-    }),
-  ).rejects.toThrow();
-  await expect(
-    db.mediaPublicationTransition.delete({ where: { id: row.id } }),
-  ).rejects.toThrow();
   expect(
     await db.mediaPublicationTransition.findUniqueOrThrow({
       where: { id: row.id },
