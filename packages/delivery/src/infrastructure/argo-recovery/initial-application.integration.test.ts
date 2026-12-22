@@ -276,20 +276,21 @@ async function prepareInitialFailure(
   };
 }
 
-let cluster: Awaited<ReturnType<typeof createTestDatabase>>;
+let cluster: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
 let delivery: Delivery;
 let failed: Awaited<ReturnType<typeof prepareInitialFailure>>;
 
 beforeAll(async () => {
-  cluster = await createTestDatabase();
-  delivery = new Delivery(cluster.database);
+  const created = await createTestDatabase();
+  cluster = created;
+  delivery = new Delivery(created.database);
   await seedDelivery(delivery, arcadeRegistration);
   await publishCiRunner(delivery);
-  failed = await prepareInitialFailure(delivery, cluster.database);
+  failed = await prepareInitialFailure(delivery, created.database);
 }, 60_000);
 
 afterAll(async () => {
-  await cluster.close();
+  await cluster?.close();
 });
 
 test.each([

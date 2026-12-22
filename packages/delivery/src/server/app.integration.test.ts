@@ -42,49 +42,59 @@ async function assertPublisherMetadataBoundary(
   }
 }
 
+function createAuthorizationApp(
+  delivery: Delivery,
+  drain: ReturnType<typeof createDrain>,
+  writesEnabled: () => Promise<boolean>,
+) {
+  return createApp({
+    delivery,
+    drain,
+    ciOrigin: "https://woodpecker.sjer.red",
+    ciRepositoryId: 1,
+    qualifyBuild: async () => "verified",
+    peerAddress: () => "127.0.0.1",
+    config: {
+      publicOrigin: "http://delivery.test",
+      machineCredentials: [
+        {
+          token: "test-executor-credential-32-characters",
+          principal: testExecutor,
+        },
+        {
+          token: "test-publisher-credential-32-characters",
+          principal: {
+            id: "publisher",
+            kind: "machine",
+            scopes: ["read", "publish"],
+          },
+        },
+      ],
+      writesEnabled,
+      operatorLogins: async () => ["operator@example.com"],
+      trustedProxyAddresses: async () => ["127.0.0.1"],
+    },
+  });
+}
+
 describe("Delivery API authorization and kill switch", () => {
-  let cluster: Awaited<ReturnType<typeof createTestDatabase>>;
+  let cluster: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
+  let database: Awaited<ReturnType<typeof createTestDatabase>>["database"];
   let delivery: Delivery;
   let fixture: Awaited<ReturnType<typeof seedDelivery>>;
   let writes = true;
   let app: ReturnType<typeof createApp>;
   const drain = createDrain({ quietMs: 0, maxMs: 0 });
   beforeAll(async () => {
-    cluster = await createTestDatabase();
-    delivery = new Delivery(cluster.database);
+    const created = await createTestDatabase();
+    cluster = created;
+    database = created.database;
+    delivery = new Delivery(database);
     fixture = await seedDelivery(delivery);
-    app = createApp({
-      delivery,
-      drain,
-      ciOrigin: "https://woodpecker.sjer.red",
-      ciRepositoryId: 1,
-      qualifyBuild: async () => "verified",
-      peerAddress: () => "127.0.0.1",
-      config: {
-        publicOrigin: "http://delivery.test",
-        machineCredentials: [
-          {
-            token: "test-executor-credential-32-characters",
-            principal: testExecutor,
-          },
-          {
-            token: "test-publisher-credential-32-characters",
-            principal: {
-              id: "publisher",
-              kind: "machine",
-              scopes: ["read", "publish"],
-            },
-          },
-        ],
-        writesEnabled: async () => writes,
-        // v2 admits by lifecycle; the enable list is not read (4.10).
-        operatorLogins: async () => ["operator@example.com"],
-        trustedProxyAddresses: async () => ["127.0.0.1"],
-      },
-    });
+    app = createAuthorizationApp(delivery, drain, async () => writes);
   }, 60_000);
   afterAll(async () => {
-    await cluster.close();
+    await cluster?.close();
   });
   const human = {
     "Tailscale-User-Login": "operator@example.com",
@@ -112,10 +122,10 @@ describe("Delivery API authorization and kill switch", () => {
       body: "{}",
     });
     expect(response.status).toBe(403);
-    expect(await cluster.database.deployment.count()).toBe(0);
+    expect(await database.deployment.count()).toBe(0);
   });
   test("a retired environment denies a correctly authenticated deployment whatever the enable list says", async () => {
-    await cluster.database.environment.update({
+    await database.environment.update({
       where: { id: fixture.environment.id },
       data: { lifecycle: "retired" },
     });
@@ -132,8 +142,8 @@ describe("Delivery API authorization and kill switch", () => {
     });
     expect(response.status).toBe(409);
     expect(await response.text()).toMatch(/retired and admits no deployment/u);
-    expect(await cluster.database.deployment.count()).toBe(0);
-    await cluster.database.environment.update({
+    expect(await database.deployment.count()).toBe(0);
+    await database.environment.update({
       where: { id: fixture.environment.id },
       data: { lifecycle: "active" },
     });

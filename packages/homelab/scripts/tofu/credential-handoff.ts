@@ -269,15 +269,15 @@ export async function assertCleanHandoffSource(
 }
 
 async function loadStackTargetsAndDesired(stack: HandoffStack) {
+  const stackUrl = new URL(`../../src/tofu/${stack}/`, import.meta.url);
+
   const desired = handoffDesiredState(
     stack === "application-secrets"
       ? applicationSecrets
-      : await loadPlatformDesiredState(
-          new URL(`../../src/tofu/${stack}/`, import.meta.url).pathname,
-          stack,
-        ),
+      : await loadPlatformDesiredState(Bun.fileURLToPath(stackUrl), stack),
     stack,
   );
+
   const targets =
     stack === "application-secrets"
       ? applicationTargets

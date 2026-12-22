@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import { describe, expect, test } from "vitest";
 import { captureCommand } from "#activities/command-runner.ts";
 import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
@@ -131,8 +132,8 @@ describe("captureCommand cancellation", () => {
 
     try {
       await expect(
-        captureCommand(["sleep", "30"], {
-          cwd: "/tmp",
+        captureCommand([process.execPath, "-e", "await Bun.sleep(30_000)"], {
+          cwd: tmpdir(),
           signal: controller.signal,
         }),
       ).rejects.toThrow("activity canceled");

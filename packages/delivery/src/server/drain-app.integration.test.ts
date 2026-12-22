@@ -4,14 +4,17 @@ import { Delivery } from "#infrastructure/delivery.ts";
 import { createTestApp } from "#testing/http-app.ts";
 import { createDrain } from "./drain.ts";
 
-let cluster: Awaited<ReturnType<typeof createTestDatabase>>;
+let cluster: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
+let database: Awaited<ReturnType<typeof createTestDatabase>>["database"];
 
 beforeAll(async () => {
-  cluster = await createTestDatabase();
+  const created = await createTestDatabase();
+  cluster = created;
+  database = created.database;
 }, 60_000);
 
 afterAll(async () => {
-  await cluster.close();
+  await cluster?.close();
 });
 
 /**
@@ -50,7 +53,7 @@ test("a request the app serves while draining extends the drain; a probe does no
     },
   });
   served.app = createTestApp(
-    new Delivery(cluster.database),
+    new Delivery(database),
     {
       machineCredentials: [],
       writesEnabled: async () => true,
@@ -67,7 +70,7 @@ test("a request the app serves while draining extends the drain; a probe does no
 });
 
 test("readiness asks PostgreSQL through the pool on every probe, so a pool that fails after startup turns unready", async () => {
-  const delivery = new Delivery(cluster.database);
+  const delivery = new Delivery(database);
   const querySpy = vi.spyOn(delivery.database, "$queryRaw");
   try {
     const app = createTestApp(delivery, {

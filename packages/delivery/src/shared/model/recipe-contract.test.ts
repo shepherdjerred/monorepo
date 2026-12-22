@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { PipelineDefinitionSchema } from "#shared/pipeline-contract.ts";
 import { recipeFromPipeline } from "./recipe-adapter.ts";
@@ -30,10 +31,13 @@ async function registrations() {
   const root = new URL("../../../registrations/", import.meta.url);
   const files = [
     "arcade.pipeline.json",
-    ...new Bun.Glob("**/pipeline.json").scanSync({
-      cwd: root.pathname,
-      onlyFiles: true,
-    }),
+    ...Array.from(
+      new Bun.Glob("**/pipeline.json").scanSync({
+        cwd: fileURLToPath(root),
+        onlyFiles: true,
+      }),
+      (entry) => entry.replaceAll("\\", "/"),
+    ),
   ].toSorted();
   return Promise.all(
     files.map(async (file) => ({

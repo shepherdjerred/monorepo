@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import {
@@ -9,10 +10,13 @@ test("reviewed registration pairs use canonical services, image owners and promo
   const root = new URL("../../registrations/", import.meta.url);
   const files = [
     "arcade.pipeline.json",
-    ...new Bun.Glob("**/pipeline.json").scanSync({
-      cwd: root.pathname,
-      onlyFiles: true,
-    }),
+    ...Array.from(
+      new Bun.Glob("**/pipeline.json").scanSync({
+        cwd: fileURLToPath(root),
+        onlyFiles: true,
+      }),
+      (entry) => entry.replaceAll("\\", "/"),
+    ),
   ].toSorted();
   const catalog = new ServiceIndex();
   const definitions = await Promise.all(

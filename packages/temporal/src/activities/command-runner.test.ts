@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import { describe, expect, test } from "vitest";
 import { captureCommand, mergeCommandEnvironment } from "./command-runner.ts";
 
@@ -24,7 +25,7 @@ describe("captureCommand", () => {
         "-e",
         String.raw`process.stdout.write(process.env.COMMAND_VALUE ?? ""); process.stderr.write("problem\n"); process.exit(7)`,
       ],
-      { cwd: "/tmp", env: { COMMAND_VALUE: "raw output\n" } },
+      { cwd: tmpdir(), env: { COMMAND_VALUE: "raw output\n" } },
     );
 
     expect(result).toEqual({

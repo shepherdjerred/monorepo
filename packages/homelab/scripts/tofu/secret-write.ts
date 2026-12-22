@@ -20,7 +20,9 @@ import {
   type RawOpItem,
 } from "./secret-read.ts";
 
-const repositoryRoot = new URL("../../../../", import.meta.url).pathname;
+const repositoryRoot = Bun.fileURLToPath(
+  new URL("../../../..", import.meta.url),
+);
 const ALLOWED_OP_ENV_KEYS = [
   "PATH",
   "HOME",
@@ -120,6 +122,13 @@ function killTemplateProcessTree(child: ChildProcess, detached: boolean): void {
   child.kill("SIGKILL");
 }
 
+function assertPosixTemplateHost(): void {
+  if (process.platform === "win32")
+    throw new Error(
+      "1Password template writes require a POSIX host (/dev/fd/3) and are not supported on Windows.",
+    );
+}
+
 /**
  * Updates a 1Password item via `/dev/fd/3` backed by a POSIX FIFO so `op` reads
  * an explicit template descriptor on both Linux and macOS without touching disk.
@@ -132,9 +141,8 @@ export async function editVaultItemTemplate(options: {
   timeoutMs?: number;
   env?: Record<string, string | undefined>;
 }): Promise<OpItem> {
-  const vaultId = options.vaultId ?? VAULT_ID;
-  const dryRun = options.dryRun ?? false;
-  const timeoutMs = options.timeoutMs ?? 20_000;
+  assertPosixTemplateHost();
+
   const env = isolatedOpEnvironment(options.env ?? Bun.env);
   const opExecutable = Bun.which("op", { PATH: env["PATH"] ?? "" }) ?? "op";
   const args = [
@@ -143,49 +151,43 @@ export async function editVaultItemTemplate(options: {
     "edit",
     options.itemId,
     "--vault",
-    vaultId,
-    ...(dryRun ? ["--dry-run"] : []),
+    options.vaultId ?? VAULT_ID,
+    ...(options.dryRun === true ? ["--dry-run"] : []),
     "--template",
     "/dev/fd/3",
     "--format",
     "json",
   ];
-
-  const detached = process.platform !== "win32";
   const child = spawn(
     "/bin/sh",
     ["-c", OP_TEMPLATE_PIPE_BRIDGE, opExecutable, ...args],
     {
       cwd: repositoryRoot,
       env,
-      detached,
+      detached: true,
       stdio: ["ignore", "pipe", "pipe", "ignore", "pipe"],
       windowsHide: true,
     },
   );
-
   const input = child.stdio[4];
   if (!input || !("end" in input)) {
-    killTemplateProcessTree(child, detached);
+    killTemplateProcessTree(child, true);
     throw new Error("Credential template pipe is unavailable.");
   }
   input.on("error", () => {
     // Suppress broken-pipe errors; non-zero exit handles failure.
   });
   input.end(JSON.stringify(options.template));
-
   let output = "";
   child.stdout?.setEncoding("utf8");
   child.stdout?.on("data", (chunk: string) => {
     output += chunk;
   });
   child.stderr?.resume();
-
   const timer = setTimeout(() => {
-    killTemplateProcessTree(child, detached);
-  }, timeoutMs);
+    killTemplateProcessTree(child, true);
+  }, options.timeoutMs ?? 20_000);
   timer.unref();
-
   let exitCode: number | null;
   try {
     exitCode = await new Promise<number | null>((resolve, reject) => {
@@ -203,16 +205,14 @@ export async function editVaultItemTemplate(options: {
   } finally {
     clearTimeout(timer);
   }
-
-  if (exitCode !== 0) {
+  if (exitCode !== 0)
     throw new Error(
       "1Password template update failed; no credential values were logged.",
     );
-  }
+  const vaultId = options.vaultId ?? VAULT_ID;
   const edited = parsePrivateJson(output, OpItemSchema);
-  if (edited.vault !== undefined && edited.vault.id !== vaultId) {
+  if (edited.vault !== undefined && edited.vault.id !== vaultId)
     throw new Error("1Password returned an item from a different vault.");
-  }
   return { ...edited, vault: { ...edited.vault, id: vaultId } };
 }
 

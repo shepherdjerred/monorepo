@@ -21,27 +21,32 @@ export function useDeliveryFixture(
     catalog?: ServiceIndex;
   } = {},
 ) {
-  let cluster: Awaited<ReturnType<typeof createTestDatabase>>;
+  let cluster: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
   let delivery: Delivery;
   let fixture: Awaited<ReturnType<typeof seedDelivery>>;
   beforeAll(async () => {
-    cluster = await createTestDatabase();
+    const created = await createTestDatabase();
+    cluster = created;
     delivery = new Delivery(
-      cluster.database,
+      created.database,
       1,
       options.catalog,
       options.forumPolicyReader,
     );
   }, 60_000);
   afterAll(async () => {
-    await cluster.close();
+    await cluster?.close();
   });
   beforeEach(async () => {
+    if (cluster === undefined)
+      throw new Error("The delivery cluster starts in beforeAll");
     await resetDeliveryTables(cluster.database, options.catalog);
     fixture = await seedDelivery(delivery, options.registration);
   });
   return {
     get cluster() {
+      if (cluster === undefined)
+        throw new Error("The delivery cluster starts in beforeAll");
       return cluster;
     },
     get delivery() {

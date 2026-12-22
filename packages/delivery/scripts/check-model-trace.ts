@@ -11,8 +11,14 @@ const packageRoot = fileURLToPath(new URL("..", import.meta.url));
 async function readSources(): Promise<TracedFile[]> {
   const files: TracedFile[] = [];
   const glob = new Bun.Glob("src/**/*.{ts,tsx}");
-  for await (const path of glob.scan({ cwd: packageRoot, onlyFiles: true })) {
-    files.push({ path, text: await Bun.file(`${packageRoot}${path}`).text() });
+  for await (const relativePath of glob.scan({
+    cwd: packageRoot,
+    onlyFiles: true,
+  })) {
+    files.push({
+      path: relativePath.replaceAll("\\", "/"),
+      text: await Bun.file(`${packageRoot}${relativePath}`).text(),
+    });
   }
   return files.toSorted((left, right) => left.path.localeCompare(right.path));
 }

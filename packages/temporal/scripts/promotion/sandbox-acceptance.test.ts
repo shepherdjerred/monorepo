@@ -156,7 +156,7 @@ describe("evaluate", () => {
 });
 
 describe("probeScript", () => {
-  it("is valid POSIX shell", async () => {
+  it.skipIf(process.platform === "win32")("is valid POSIX shell", async () => {
     const child = Bun.spawn(["sh", "-n"], {
       stdin: new Blob([probeScript("0.172.0", "x86_64-unknown-linux-musl")]),
       stderr: "pipe",

@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import {
   buildMaintenanceCommand,
   cleanTurboCache,
@@ -28,14 +31,26 @@ const testHooks: MaintenanceCommandHooks = {
 const invalidTurboCacheFetcher: MaintenanceFetch = () =>
   Promise.resolve(Response.json({ deleted: "bad", scanned: 1 }));
 
+let scratchDir = "";
+
+beforeAll(async () => {
+  scratchDir = await mkdtemp(path.join(tmpdir(), "maintenance-test-"));
+});
+
+afterAll(async () => {
+  if (scratchDir !== "") {
+    await rm(scratchDir, { recursive: true, force: true });
+  }
+});
+
 describe("maintenance command construction", () => {
   it("builds all four direct commands and their mounted paths", async () => {
-    const plexTokenFile = Bun.file("/tmp/kometa-plex-token-test");
-    const tmdbKeyFile = Bun.file("/tmp/kometa-tmdb-key-test");
-    await Bun.write(plexTokenFile, "plex-secret-for-test");
-    await Bun.write(tmdbKeyFile, "tmdb-secret-for-test");
-    setEnvironment("KOMETA_PLEXTOKEN_FILE", "/tmp/kometa-plex-token-test");
-    setEnvironment("KOMETA_TMDBAPIKEY_FILE", "/tmp/kometa-tmdb-key-test");
+    const plexTokenPath = path.join(scratchDir, "kometa-plex-token-test");
+    const tmdbKeyPath = path.join(scratchDir, "kometa-tmdb-key-test");
+    await Bun.write(plexTokenPath, "plex-secret-for-test");
+    await Bun.write(tmdbKeyPath, "tmdb-secret-for-test");
+    setEnvironment("KOMETA_PLEXTOKEN_FILE", plexTokenPath);
+    setEnvironment("KOMETA_TMDBAPIKEY_FILE", tmdbKeyPath);
 
     expect(await buildMaintenanceCommand("kometa")).toMatchObject({
       command: ["kometa", "--config", "/etc/kometa/config.yml", "--run"],
@@ -96,8 +111,12 @@ describe("maintenance subprocess runner", () => {
   it("propagates non-zero exits without exposing secret values", async () => {
     const command: MaintenanceCommand = {
       kind: "kometa",
-      command: ["sh", "-c", "echo stdout-value; echo secret-value >&2; exit 7"],
-      cwd: "/tmp",
+      command: [
+        process.execPath,
+        "-e",
+        'console.log("stdout-value"); console.error("secret-value"); process.exit(7)',
+      ],
+      cwd: tmpdir(),
       env: {},
       secretValues: ["secret-value"],
     };
@@ -121,8 +140,8 @@ describe("maintenance subprocess runner", () => {
     let cancellations = 0;
     const command: MaintenanceCommand = {
       kind: "ci-uv-cache-prune",
-      command: ["sleep", "60"],
-      cwd: "/tmp",
+      command: [process.execPath, "-e", "await Bun.sleep(60_000)"],
+      cwd: tmpdir(),
       env: {},
       secretValues: [],
     };
@@ -154,10 +173,12 @@ describe("maintenance subprocess runner", () => {
       commands.push(command);
       return 0;
     };
-    setEnvironment("KOMETA_PLEXTOKEN_FILE", "/tmp/kometa-plex-token-test");
-    setEnvironment("KOMETA_TMDBAPIKEY_FILE", "/tmp/kometa-tmdb-key-test");
-    await Bun.write("/tmp/kometa-plex-token-test", "plex-secret-for-test");
-    await Bun.write("/tmp/kometa-tmdb-key-test", "tmdb-secret-for-test");
+    const plexTokenPath = path.join(scratchDir, "kometa-plex-token-test");
+    const tmdbKeyPath = path.join(scratchDir, "kometa-tmdb-key-test");
+    setEnvironment("KOMETA_PLEXTOKEN_FILE", plexTokenPath);
+    setEnvironment("KOMETA_TMDBAPIKEY_FILE", tmdbKeyPath);
+    await Bun.write(plexTokenPath, "plex-secret-for-test");
+    await Bun.write(tmdbKeyPath, "tmdb-secret-for-test");
     await executeMaintenance("kometa", runner, testHooks);
     expect(commands).toHaveLength(1);
     const exposition = await register.metrics();
@@ -188,8 +209,9 @@ async function failingMaintenanceRunner(
 
 describe("Turbo cache cleanup", () => {
   it("authenticates, cleans both trusted and pull-request slugs, and records summed counts", async () => {
-    await Bun.write("/tmp/turbo-cache-token-test", "turbo-secret-for-test");
-    setEnvironment("TURBO_CACHE_TOKEN_FILE", "/tmp/turbo-cache-token-test");
+    const turboTokenPath = path.join(scratchDir, "turbo-cache-token-test");
+    await Bun.write(turboTokenPath, "turbo-secret-for-test");
+    setEnvironment("TURBO_CACHE_TOKEN_FILE", turboTokenPath);
     const requestUrls: string[] = [];
     let authorization = "";
     const fetcher: MaintenanceFetch = (input, init) => {
@@ -238,8 +260,9 @@ describe("Turbo cache cleanup", () => {
   });
 
   it("rejects invalid responses and never includes the token in errors", async () => {
-    await Bun.write("/tmp/turbo-cache-token-test", "never-log-this-token");
-    setEnvironment("TURBO_CACHE_TOKEN_FILE", "/tmp/turbo-cache-token-test");
+    const turboTokenPath = path.join(scratchDir, "turbo-cache-token-test");
+    await Bun.write(turboTokenPath, "never-log-this-token");
+    setEnvironment("TURBO_CACHE_TOKEN_FILE", turboTokenPath);
 
     let message = "";
     try {
