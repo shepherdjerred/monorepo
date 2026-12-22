@@ -157,6 +157,11 @@ test("an activated service renders HA workload, Postgres, 1Password secrets, CA 
             },
             {
               namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "agents" },
+              },
+            },
+            {
+              namespaceSelector: {
                 matchLabels: {
                   "kubernetes.io/metadata.name": "alert-dashboard",
                 },

@@ -4,24 +4,23 @@ import {
   type AgentKey,
   type AgentLink,
   type AgentLinkCounts,
+  type AgentLinkSummary,
   type AgentPlan,
   type AgentRecord,
   type AgentStatus,
   type AgentWorktree,
+  type HerdrPriorityLevel,
   type LinksByRefInput,
   type LinksByRefOutput,
   type LinkWithAgent,
   type ListAgentsInput,
   type ListAgentsOutput,
-  type ParsedAgentTarget,
-  type ResolveTargetOutput,
 } from "#shared/contract.ts";
 import { isLiveAgentStatus } from "#domain/staleness.ts";
-import { parseAgentTarget } from "#domain/target.ts";
 import {
   accumulateLinkKindCount,
   emptyAgentLinkCounts,
-  sortAgentsByLiveness,
+  selectTopAgentLinks,
 } from "#infrastructure/repository.ts";
 
 export type StoredAgent = {
@@ -72,6 +71,11 @@ export type InMemorySnapshotState = {
   readonly worktrees: ReadonlyMap<string, AgentWorktree>;
   readonly links: ReadonlyMap<string, AgentLink>;
   readonly plans: ReadonlyMap<string, AgentPlan>;
+  readonly activePriorityForAgent?: (
+    agentId: string,
+    coreId: string | null,
+    terminalId: string | null,
+  ) => HerdrPriorityLevel | null;
 };
 
 export function toAgentRecord(stored: StoredAgent): AgentRecord {
@@ -86,7 +90,7 @@ export function toAgentRecord(stored: StoredAgent): AgentRecord {
   });
 }
 
-function joinParts(
+export function joinParts(
   parts: readonly (string | null | undefined)[],
   sep: string,
 ): string {
@@ -95,7 +99,7 @@ function joinParts(
     .join(sep);
 }
 
-function readAgentBranchAndWorktree(agent: StoredAgent) {
+export function readAgentBranchAndWorktree(agent: StoredAgent) {
   const parsed = AgentMetadataSchema.safeParse(agent.metadata);
   return parsed.success
     ? {
@@ -147,27 +151,64 @@ function matchesAgentFilter(
   return haystack.includes(queryLower);
 }
 
-function buildInMemoryCountsByKey(
+function collectInMemoryLinksForPage(
+  links: Iterable<AgentLink>,
+  idToKey: ReadonlyMap<string, string>,
+  countsByKey: Record<string, AgentLinkCounts>,
+  topLinksByKey: Record<string, AgentLinkSummary[]>,
+): void {
+  const linksByAgentId = new Map<string, AgentLink[]>();
+  for (const link of links) {
+    const key = idToKey.get(link.agentId);
+    const entry = key === undefined ? undefined : countsByKey[key];
+    if (entry === undefined) continue;
+    accumulateLinkKindCount(entry, link.kind, 1);
+    const bucket = linksByAgentId.get(link.agentId) ?? [];
+    bucket.push(link);
+    linksByAgentId.set(link.agentId, bucket);
+  }
+  for (const [agentId, agentLinks] of linksByAgentId.entries()) {
+    const key = idToKey.get(agentId);
+    if (key !== undefined) topLinksByKey[key] = selectTopAgentLinks(agentLinks);
+  }
+}
+
+function buildInMemoryListEnrichments(
   state: InMemorySnapshotState,
   page: readonly StoredAgent[],
-): Record<string, AgentLinkCounts> {
+): {
+  readonly countsByKey: Record<string, AgentLinkCounts>;
+  readonly prioritiesByKey: Record<string, HerdrPriorityLevel>;
+  readonly topLinksByKey: Record<string, AgentLinkSummary[]>;
+} {
   const idToKey = new Map<string, string>();
   const countsByKey: Record<string, AgentLinkCounts> = {};
+  const prioritiesByKey: Record<string, HerdrPriorityLevel> = {};
+  const topLinksByKey: Record<string, AgentLinkSummary[]> = {};
   for (const agent of page) {
     idToKey.set(agent.id, agent.key);
     countsByKey[agent.key] = emptyAgentLinkCounts();
+    topLinksByKey[agent.key] = [];
+    const priority =
+      state.activePriorityForAgent?.(
+        agent.id,
+        agent.herdrCoreId,
+        agent.hcTerminal,
+      ) ?? null;
+    if (priority !== null) prioritiesByKey[agent.key] = priority;
   }
-  for (const link of state.links.values()) {
-    const key = idToKey.get(link.agentId);
-    const entry = key === undefined ? undefined : countsByKey[key];
-    if (entry !== undefined) accumulateLinkKindCount(entry, link.kind, 1);
-  }
+  collectInMemoryLinksForPage(
+    state.links.values(),
+    idToKey,
+    countsByKey,
+    topLinksByKey,
+  );
   for (const plan of state.plans.values()) {
     const key = idToKey.get(plan.agentId);
     const entry = key === undefined ? undefined : countsByKey[key];
     if (entry !== undefined) entry.plans += 1;
   }
-  return countsByKey;
+  return { countsByKey, prioritiesByKey, topLinksByKey };
 }
 
 export function listInMemoryAgents(
@@ -193,164 +234,16 @@ export function listInMemoryAgents(
   const page = filtered.slice(startIndex, startIndex + limit);
   const hasMore = startIndex + limit < filtered.length;
   const last = page.at(-1);
+  const { countsByKey, prioritiesByKey, topLinksByKey } =
+    buildInMemoryListEnrichments(state, page);
   return {
     items: page.map((agent) => toAgentRecord(agent)),
     nextCursor: hasMore && last !== undefined ? last.key : null,
     total,
-    countsByKey: buildInMemoryCountsByKey(state, page),
-  };
-}
-
-function matchesPrRef(
-  refId: string,
-  prNumber: number,
-  repo: string | null,
-): boolean {
-  const normalized = refId.toLowerCase();
-  const suffix = `#${String(prNumber)}`;
-  return repo === null
-    ? normalized === suffix ||
-        normalized === String(prNumber) ||
-        normalized.endsWith(suffix)
-    : normalized === `${repo.toLowerCase()}${suffix}` ||
-        normalized === String(prNumber) ||
-        normalized === suffix;
-}
-
-function matchByLinkKind(
-  state: InMemorySnapshotState,
-  kind: "tracker_issue" | "forum_post" | "incident",
-  refId: string,
-): StoredAgent[] {
-  const targetRef = refId.toUpperCase();
-  return [...state.links.values()].flatMap((link) => {
-    if (link.kind !== kind || link.refId.toUpperCase() !== targetRef) return [];
-    const agent = state.agentsById.get(link.agentId);
-    return agent === undefined ? [] : [agent];
-  });
-}
-
-function matchByPr(
-  state: InMemorySnapshotState,
-  prNumber: number,
-  repo: string | null,
-): StoredAgent[] {
-  return [...state.links.values()].flatMap((link) => {
-    if (link.kind !== "pr" || !matchesPrRef(link.refId, prNumber, repo)) {
-      return [];
-    }
-    const agent = state.agentsById.get(link.agentId);
-    return agent === undefined ? [] : [agent];
-  });
-}
-
-function matchByHcAddress(
-  state: InMemorySnapshotState,
-  parsed: Extract<ParsedAgentTarget, { kind: "hc_address" }>,
-): StoredAgent[] {
-  return [...state.agentsByKey.values()].filter((agent) => {
-    const sameCoreTerminal =
-      parsed.coreId !== null &&
-      parsed.terminalId !== null &&
-      agent.herdrCoreId === parsed.coreId &&
-      agent.hcTerminal === parsed.terminalId;
-    return agent.hcAddress === parsed.hcAddress || sameCoreTerminal;
-  });
-}
-
-function matchByWorktree(
-  state: InMemorySnapshotState,
-  hostname: string,
-  wtPath: string,
-): StoredAgent[] {
-  const fromWorktrees = [...state.worktrees.values()].flatMap((wt) => {
-    const sameHost = wt.hostname === hostname || wt.machineId === hostname;
-    if (!sameHost || wt.path !== wtPath) return [];
-    const agent = state.agentsById.get(wt.agentId);
-    return agent === undefined ? [] : [agent];
-  });
-  const fromMetadata = [...state.agentsByKey.values()].filter((agent) => {
-    const sameHost =
-      agent.hostname === hostname || agent.machineId === hostname;
-    return sameHost && readAgentBranchAndWorktree(agent).worktree === wtPath;
-  });
-  return [...fromWorktrees, ...fromMetadata];
-}
-
-function matchByQuery(
-  state: InMemorySnapshotState,
-  query: string,
-): StoredAgent[] {
-  const needle = query.toLowerCase();
-  return [...state.agentsByKey.values()].filter((agent) => {
-    const { branch } = readAgentBranchAndWorktree(agent);
-    return joinParts([agent.key, agent.name, branch, agent.sessionId], " ")
-      .toLowerCase()
-      .includes(needle);
-  });
-}
-
-function resolveTargetMatches(
-  state: InMemorySnapshotState,
-  parsed: ParsedAgentTarget,
-): { readonly matches: StoredAgent[]; readonly matchedVia: string } {
-  switch (parsed.kind) {
-    case "agent_key": {
-      const found = state.agentsByKey.get(parsed.agentKey);
-      return {
-        matches: found === undefined ? [] : [found],
-        matchedVia: parsed.kind,
-      };
-    }
-    case "tracker_issue":
-    case "forum_post":
-    case "incident": {
-      return {
-        matches: matchByLinkKind(state, parsed.kind, parsed.refId),
-        matchedVia: `link:${parsed.kind}`,
-      };
-    }
-    case "pr": {
-      return {
-        matches: matchByPr(state, parsed.prNumber, parsed.repo),
-        matchedVia: "link:pr",
-      };
-    }
-    case "hc_address": {
-      return {
-        matches: matchByHcAddress(state, parsed),
-        matchedVia: parsed.kind,
-      };
-    }
-    case "worktree": {
-      return {
-        matches: matchByWorktree(state, parsed.hostname, parsed.path),
-        matchedVia: parsed.kind,
-      };
-    }
-    case "query": {
-      return {
-        matches: matchByQuery(state, parsed.query),
-        matchedVia: parsed.kind,
-      };
-    }
-  }
-}
-
-export function resolveInMemoryTarget(
-  state: InMemorySnapshotState,
-  target: string,
-): ResolveTargetOutput {
-  const parsed = parseAgentTarget(target);
-  const { matches, matchedVia } = resolveTargetMatches(state, parsed);
-  const unique = new Map<string, AgentRecord>();
-  for (const agent of matches) unique.set(agent.key, toAgentRecord(agent));
-  const agents = sortAgentsByLiveness([...unique.values()]);
-  return {
-    parsed,
-    agents,
-    primaryAgent: agents[0] ?? null,
-    matchedVia,
+    countsByKey,
+    prioritiesByKey,
+    topLinksByKey,
+    usageByKey: {},
   };
 }
 

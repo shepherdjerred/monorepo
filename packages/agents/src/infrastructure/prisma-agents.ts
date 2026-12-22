@@ -32,6 +32,30 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
+async function backlinkHerdrPriorityInTx(
+  tx: Tx,
+  row: Pick<
+    PrismaAgentRow,
+    "id" | "herdrCoreId" | "hcTerminal" | "lastHeartbeatAt"
+  >,
+): Promise<void> {
+  if (row.herdrCoreId === null || row.hcTerminal === null) return;
+  await tx.herdrPriority.updateMany({
+    where: {
+      coreId: row.herdrCoreId,
+      terminalId: row.hcTerminal,
+      OR: [
+        { agentId: null },
+        {
+          agentId: { not: row.id },
+          agent: { lastHeartbeatAt: { lte: row.lastHeartbeatAt } },
+        },
+      ],
+    },
+    data: { agentId: row.id },
+  });
+}
+
 export async function recordSnapshotIfChangedInTx(
   tx: Tx,
   params: {
@@ -107,6 +131,7 @@ export async function upsertAgentInTx(
     });
     return { row, created: false, snapshotRecorded: false };
   }
+  await backlinkHerdrPriorityInTx(tx, updatedRow);
   const snapshotRecorded = await recordSnapshotIfChangedInTx(tx, {
     previous,
     row: updatedRow,
@@ -145,6 +170,9 @@ export async function createAgentIfAbsentInTx(
     where: { key: options.envelope.key },
   });
   const created = result.count === 1;
+  if (created) {
+    await backlinkHerdrPriorityInTx(tx, row);
+  }
   const snapshotRecorded = created
     ? await recordSnapshotIfChangedInTx(tx, {
         previous: null,
@@ -155,31 +183,18 @@ export async function createAgentIfAbsentInTx(
   return { row, created, snapshotRecorded };
 }
 
-function resolveLinkUpdateFields(
-  input: ExtendedAgentLinkInput,
-  existing: PrismaAgentLinkRow | null,
-) {
-  return {
-    title: input.title ?? existing?.title ?? null,
-    url: input.url ?? existing?.url ?? null,
-    status: input.status ?? existing?.status ?? null,
-    viaLinkId: input.viaLinkId ?? existing?.viaLinkId ?? null,
-  };
-}
-
 function buildLinkUpsertPayload(
   agentId: string,
   input: ExtendedAgentLinkInput,
   existing: PrismaAgentLinkRow | null,
   source: string | undefined,
 ) {
-  const resolvedSource = input.source ?? source;
-  const mergedMetadata: Record<string, unknown> = {
+  const resolvedSource = firstDefined(input.source, source);
+  const metadata = toInputJson({
     ...(existing === null ? {} : asJsonRecord(existing.metadata)),
     ...input.metadata,
-    ...(resolvedSource === undefined ? {} : { source: resolvedSource }),
-  };
-  const metadata = toInputJson(mergedMetadata);
+    ...(resolvedSource === null ? {} : { source: resolvedSource }),
+  });
   return {
     create: {
       agentId,
@@ -192,7 +207,13 @@ function buildLinkUpsertPayload(
       viaLinkId: input.viaLinkId ?? null,
       metadata,
     },
-    update: { ...resolveLinkUpdateFields(input, existing), metadata },
+    update: {
+      title: firstDefined(input.title, existing?.title),
+      url: firstDefined(input.url, existing?.url),
+      status: firstDefined(input.status, existing?.status),
+      viaLinkId: firstDefined(input.viaLinkId, existing?.viaLinkId),
+      metadata,
+    },
   };
 }
 
@@ -221,32 +242,30 @@ export async function upsertLinksInTx(
   return results;
 }
 
-function resolveWorktreeCreateAttrs(
-  agent: PrismaAgentRow,
-  input: HeartbeatWorktree,
-) {
-  return {
-    machineId: input.machineId ?? agent.machineId ?? null,
-    repo: input.repo ?? null,
-    branch: input.branch ?? null,
-    headSha: input.headSha ?? null,
-    dirty: input.dirty ?? false,
-    createdByAgent: input.createdByAgent ?? false,
-  };
+function firstDefined<T>(
+  ...values: readonly (T | null | undefined)[]
+): T | null {
+  for (const v of values) if (v !== undefined && v !== null) return v;
+  return null;
 }
 
-function resolveWorktreeUpdateAttrs(
+function resolveWorktreeAttrs(
   agent: PrismaAgentRow,
   input: HeartbeatWorktree,
   existing: PrismaAgentWorktreeRow | null,
 ) {
   return {
-    machineId: input.machineId ?? existing?.machineId ?? agent.machineId,
-    repo: input.repo ?? existing?.repo ?? null,
-    branch: input.branch ?? existing?.branch ?? null,
-    headSha: input.headSha ?? existing?.headSha ?? null,
-    dirty: input.dirty ?? existing?.dirty ?? false,
-    createdByAgent: input.createdByAgent ?? existing?.createdByAgent ?? false,
+    machineId: firstDefined(
+      input.machineId,
+      existing?.machineId,
+      agent.machineId,
+    ),
+    repo: firstDefined(input.repo, existing?.repo),
+    branch: firstDefined(input.branch, existing?.branch),
+    headSha: firstDefined(input.headSha, existing?.headSha),
+    dirty: firstDefined(input.dirty, existing?.dirty) ?? false,
+    createdByAgent:
+      firstDefined(input.createdByAgent, existing?.createdByAgent) ?? false,
   };
 }
 
@@ -261,32 +280,24 @@ function buildWorktreeUpsertPayload(params: {
 }) {
   const { agent, hostname, input, existing, observedAt } = params;
   const removed = input.removed === true;
-  const isHerdrPool =
-    input.isHerdrPool ??
-    existing?.isHerdrPool ??
-    input.path.includes(".herdr/worktrees");
-  const status = removed ? "removed" : "active";
-  const removedAt = removed ? observedAt : null;
-
+  const common = {
+    isHerdrPool:
+      firstDefined(input.isHerdrPool, existing?.isHerdrPool) ??
+      input.path.includes(".herdr/worktrees"),
+    status: removed ? "removed" : "active",
+    lastSeenAt: observedAt,
+    removedAt: removed ? observedAt : null,
+  };
   return {
     create: {
       agentId: agent.id,
       hostname,
       path: input.path,
-      ...resolveWorktreeCreateAttrs(agent, input),
-      isHerdrPool,
-      status,
+      ...resolveWorktreeAttrs(agent, input, null),
+      ...common,
       firstSeenAt: observedAt,
-      lastSeenAt: observedAt,
-      removedAt,
     },
-    update: {
-      ...resolveWorktreeUpdateAttrs(agent, input, existing),
-      isHerdrPool,
-      status,
-      lastSeenAt: observedAt,
-      removedAt,
-    },
+    update: { ...resolveWorktreeAttrs(agent, input, existing), ...common },
   };
 }
 
@@ -297,11 +308,12 @@ export async function upsertWorktreeInTx(
   observedAt: Date,
 ): Promise<AgentWorktree> {
   const hostname =
-    input.hostname ??
-    agent.hostname ??
-    input.machineId ??
-    agent.machineId ??
-    "unknown";
+    firstDefined(
+      input.hostname,
+      agent.hostname,
+      input.machineId,
+      agent.machineId,
+    ) ?? "unknown";
   const where = {
     agentId_hostname_path: { agentId: agent.id, hostname, path: input.path },
   };

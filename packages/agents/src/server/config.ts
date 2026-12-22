@@ -11,6 +11,19 @@ export type TailscaleConfig = {
   readonly required: boolean;
 };
 
+export type LlmGatewayConfig = {
+  readonly adminUrl: string;
+  readonly adminToken?: string | undefined;
+};
+
+export type S3ArchiveConfig = {
+  readonly endpoint: string;
+  readonly bucket: string;
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
+  readonly region: string;
+};
+
 export type AgentsServerConfig = {
   readonly host: string;
   readonly port: number;
@@ -19,6 +32,8 @@ export type AgentsServerConfig = {
   readonly tokens: BearerTokensConfig;
   readonly tailscale: TailscaleConfig | undefined;
   readonly staticDir: string | undefined;
+  readonly llmGateway: LlmGatewayConfig | undefined;
+  readonly s3Archive: S3ArchiveConfig | undefined;
 };
 
 const nonEmpty = z
@@ -40,6 +55,13 @@ const RawEnvSchema = z.object({
   OPERATOR_LOGINS: nonEmpty,
   PUBLIC_ORIGIN: z.url().optional(),
   REQUIRE_TAILSCALE_IDENTITY: z.enum(["true", "false", "1", "0"]).optional(),
+  LLM_GATEWAY_ADMIN_URL: z.url().optional(),
+  LLM_GATEWAY_ADMIN_TOKEN: nonEmpty,
+  S3_ENDPOINT: z.url().optional(),
+  AWS_ACCESS_KEY_ID: nonEmpty,
+  AWS_SECRET_ACCESS_KEY: nonEmpty,
+  LLM_ARCHIVE_S3_BUCKET: nonEmpty,
+  AWS_REGION: nonEmpty,
 });
 
 type ParsedEnv = z.infer<typeof RawEnvSchema>;
@@ -98,6 +120,34 @@ function parseTailscale(parsed: ParsedEnv): TailscaleConfig | undefined {
   };
 }
 
+function parseLlmGateway(parsed: ParsedEnv): LlmGatewayConfig | undefined {
+  if (parsed.LLM_GATEWAY_ADMIN_URL === undefined) return undefined;
+  return {
+    adminUrl: parsed.LLM_GATEWAY_ADMIN_URL,
+    ...(parsed.LLM_GATEWAY_ADMIN_TOKEN === undefined
+      ? {}
+      : { adminToken: parsed.LLM_GATEWAY_ADMIN_TOKEN }),
+  };
+}
+
+function parseS3Archive(parsed: ParsedEnv): S3ArchiveConfig | undefined {
+  if (
+    parsed.S3_ENDPOINT === undefined ||
+    parsed.AWS_ACCESS_KEY_ID === undefined ||
+    parsed.AWS_SECRET_ACCESS_KEY === undefined ||
+    parsed.LLM_ARCHIVE_S3_BUCKET === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    endpoint: parsed.S3_ENDPOINT,
+    bucket: parsed.LLM_ARCHIVE_S3_BUCKET,
+    accessKeyId: parsed.AWS_ACCESS_KEY_ID,
+    secretAccessKey: parsed.AWS_SECRET_ACCESS_KEY,
+    region: parsed.AWS_REGION ?? "us-east-1",
+  };
+}
+
 export function loadAgentsConfig(
   rawEnv: Readonly<Record<string, string | undefined>>,
   options?: { readonly fixtureMode?: boolean },
@@ -119,5 +169,7 @@ export function loadAgentsConfig(
     tokens: parseTokens(parsed),
     tailscale: parseTailscale(parsed),
     staticDir: parsed.AGENTS_STATIC_DIR,
+    llmGateway: parseLlmGateway(parsed),
+    s3Archive: parseS3Archive(parsed),
   };
 }

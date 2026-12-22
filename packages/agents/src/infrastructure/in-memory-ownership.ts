@@ -9,7 +9,9 @@ import type {
 } from "#shared/contract.ts";
 import {
   buildAgentOwnership,
+  graphFromAgents,
   listAgentOrphans,
+  subtreeKeys,
   type PullRequestLinkRow,
   type WorktreeOwnershipRow,
 } from "#domain/ownership.ts";
@@ -62,6 +64,15 @@ export function ownershipFromMemory(
     worktrees: ownershipWorktrees(state),
     links: ownershipLinks(state),
   });
+}
+
+export function subtreeAgentsFromMemory(
+  state: InMemorySnapshotState,
+  rootKey: AgentKey,
+): AgentRecord[] {
+  const agents = recordsFrom(state);
+  const keys = subtreeKeys(rootKey, graphFromAgents(agents));
+  return agents.filter((agent) => keys.has(agent.key));
 }
 
 function worktreeRows(state: InMemorySnapshotState): WorktreeOwnershipRow[] {

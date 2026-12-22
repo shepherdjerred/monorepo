@@ -13,7 +13,6 @@ import {
   type EndAgentInput,
   type HeartbeatBatchInput,
   type HeartbeatBatchOutput,
-  type ListPlansInput,
   type ListWorktreesInput,
   type MarkWorktreeRemovedOutput,
   type RegisterAgentExpandedInput,
@@ -21,7 +20,6 @@ import {
   type SweepStaleOutput,
   type UpsertAgentLinksExpandedInput,
   type UpsertAgentLinksOutput,
-  type UpsertPlanInput,
 } from "#shared/contract.ts";
 import { toPriorityState } from "#domain/priorities.ts";
 import { LIVE_AGENT_STATUSES, staleCutoffDate } from "#domain/staleness.ts";
@@ -39,6 +37,7 @@ import {
   getPrismaAgentOwnership,
   listPrismaAgentKeys,
   listPrismaOrphans,
+  listPrismaSubtreeAgents,
 } from "#infrastructure/prisma-ownership.ts";
 import {
   TRANSACTION_OPTIONS,
@@ -51,6 +50,7 @@ import {
   toStoredPriority,
   toWorktree,
 } from "#infrastructure/prisma-mapping.ts";
+import { createPrismaPlanQueries } from "#infrastructure/prisma-plan-queries.ts";
 import {
   findPrismaLinksByRef,
   listPrismaAgents,
@@ -63,15 +63,18 @@ import {
   groupLinksByKind,
   sortAgentsByLiveness,
   type AgentsRepository,
+  type UpsertPlanRecordInput,
 } from "#infrastructure/repository.ts";
 
 export function createPrismaAgentsRepository(
   prisma: PrismaClient,
 ): AgentsRepository {
   const priorities = createPrismaPriorityOperations(prisma);
+  const planQueries = createPrismaPlanQueries(prisma);
 
   return {
     ...priorities,
+    ...planQueries,
 
     async registerAgent(
       input: RegisterAgentExpandedInput,
@@ -210,10 +213,12 @@ export function createPrismaAgentsRepository(
           priorityRow === null
             ? null
             : toPriorityState(toStoredPriority(priorityRow)),
+        usage: null,
       };
     },
 
     getAgentOwnership: (key) => getPrismaAgentOwnership(prisma, key),
+    listSubtreeAgents: (rootKey) => listPrismaSubtreeAgents(prisma, rootKey),
     listOrphans: (input) => listPrismaOrphans(prisma, input),
     listAgentKeys: () => listPrismaAgentKeys(prisma),
 
@@ -378,7 +383,10 @@ export function createPrismaAgentsRepository(
       return rows.map((row) => toWorktree(row, row.agent.key));
     },
 
-    async upsertPlan(input: UpsertPlanInput, now: Date): Promise<AgentPlan> {
+    async upsertPlan(
+      input: UpsertPlanRecordInput,
+      now: Date,
+    ): Promise<AgentPlan> {
       return prisma.$transaction(async (tx) => {
         let agent = await tx.agent.findUnique({
           where: { key: input.agentKey },
@@ -431,45 +439,6 @@ export function createPrismaAgentsRepository(
         });
         return toPlan(row, agent.key);
       }, TRANSACTION_OPTIONS);
-    },
-
-    async findPlanById(id: string): Promise<AgentPlan | null> {
-      const row = await prisma.agentPlan.findUnique({
-        where: { id },
-        include: { agent: { select: { key: true } } },
-      });
-      return row === null ? null : toPlan(row, row.agent.key);
-    },
-
-    async findPlanByAgentAndPath(
-      agentKey: AgentKey,
-      sourcePath: string,
-    ): Promise<AgentPlan | null> {
-      const row = await prisma.agentPlan.findFirst({
-        where: { agent: { key: agentKey }, sourcePath },
-        include: { agent: { select: { key: true } } },
-      });
-      return row === null ? null : toPlan(row, row.agent.key);
-    },
-
-    async listPlans(input: ListPlansInput): Promise<AgentPlan[]> {
-      const rows = await prisma.agentPlan.findMany({
-        where: {
-          ...(input.agentKey === undefined
-            ? {}
-            : { agent: { key: input.agentKey } }),
-          ...(input.machineId === undefined
-            ? {}
-            : { machineId: input.machineId }),
-          ...(input.sha256 === undefined
-            ? {}
-            : { sha256: input.sha256.toLowerCase() }),
-        },
-        include: { agent: { select: { key: true } } },
-        orderBy: { updatedAt: "desc" },
-        take: input.limit ?? 100,
-      });
-      return rows.map((row) => toPlan(row, row.agent.key));
     },
 
     searchEntities: (options) => searchPrismaEntities(prisma, options),

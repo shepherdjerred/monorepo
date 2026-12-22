@@ -48,11 +48,18 @@ test("registry list args are flags toolkit agent ls already accepts", async () =
       "../../agent-identity/src/registry-contract.ts",
     ),
   ).text();
+  const schema = await Bun.file(
+    path.join(import.meta.dirname, "../../agent-identity/src/schema.ts"),
+  ).text();
   expect(contract).toMatch(
     /limit: z\.number\(\)\.int\(\)\.min\(1\)\.max\(200\)/,
   );
-  expect(contract).toContain("parentKey: z.string().nullable()");
-  expect(contract).toContain("hcAddress: z.string().nullable()");
+  expect(`${contract}\n${schema}`).toContain(
+    "parentKey: z.string().nullable()",
+  );
+  expect(`${contract}\n${schema}`).toContain(
+    "hcAddress: z.string().nullable()",
+  );
 });
 
 test("reads the list payload's items and rejects an unusable body", () => {

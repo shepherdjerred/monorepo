@@ -87,6 +87,7 @@ export function buildInMemoryAgentProfile(params: {
     children,
     snapshots,
     priority,
+    usage: null,
   };
 }
 

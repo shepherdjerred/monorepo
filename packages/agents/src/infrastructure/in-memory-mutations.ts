@@ -12,7 +12,6 @@ import type {
   ListPlansInput,
   ListWorktreesInput,
   RegisterAgentOutput,
-  UpsertPlanInput,
   HeartbeatBatchInput,
 } from "#shared/contract.ts";
 import { RECOVERED_SHELL_EXIT_REASON } from "@shepherdjerred/agent-identity/registry-contract";
@@ -20,6 +19,27 @@ import { extractMaterialState, mergeAgentMetadata } from "#domain/snapshot.ts";
 import { isLiveAgentStatus } from "#domain/staleness.ts";
 import { buildInitialAgentFields } from "#infrastructure/agent-fields.ts";
 import type { StoredAgent } from "#infrastructure/in-memory-search.ts";
+import type { UpsertPlanRecordInput } from "#infrastructure/repository.ts";
+
+export function findLatestAgentIdForTerminal(
+  agents: Iterable<StoredAgent>,
+  coreId: string,
+  terminalId: string,
+): string | null {
+  let latest: StoredAgent | null = null;
+  for (const agent of agents) {
+    if (agent.herdrCoreId !== coreId || agent.hcTerminal !== terminalId) {
+      continue;
+    }
+    if (
+      latest === null ||
+      agent.lastHeartbeatAt.getTime() > latest.lastHeartbeatAt.getTime()
+    ) {
+      latest = agent;
+    }
+  }
+  return latest?.id ?? null;
+}
 
 export function unchangedRegistration(agent: AgentRecord): RegisterAgentOutput {
   return { agent, created: false, snapshotRecorded: false, linksUpserted: 0 };
@@ -297,9 +317,56 @@ export function filterInMemoryPlans(
     .slice(0, limit);
 }
 
+export function upsertInMemoryLinks(
+  store: Map<string, AgentLink>,
+  params: {
+    readonly agentId: string;
+    readonly links: readonly ExtendedAgentLinkInput[];
+    readonly source: string | undefined;
+    readonly observedAt: Date;
+  },
+): AgentLink[] {
+  return params.links.map((input) => {
+    const key = `${params.agentId}\u0000${input.kind}\u0000${input.ref}\u0000${input.role ?? "related"}`;
+    const record = buildLinkRecord({
+      agentId: params.agentId,
+      input,
+      existing: store.get(key),
+      source: params.source,
+      observedAt: params.observedAt,
+    });
+    store.set(key, record);
+    return record;
+  });
+}
+
+export function upsertInMemoryWorktree(
+  store: Map<string, AgentWorktree>,
+  agent: StoredAgent,
+  input: HeartbeatWorktree & { readonly removed?: boolean | undefined },
+  observedAt: Date,
+): AgentWorktree {
+  const hostname =
+    input.hostname ??
+    agent.hostname ??
+    input.machineId ??
+    agent.machineId ??
+    "unknown";
+  const key = `${agent.id}\u0000${hostname}\u0000${input.path}`;
+  const record = buildWorktreeRecord({
+    agent,
+    hostname,
+    input,
+    existing: store.get(key),
+    observedAt,
+  });
+  store.set(key, record);
+  return record;
+}
+
 export function buildPlanRecord(
   agent: StoredAgent,
-  input: UpsertPlanInput,
+  input: UpsertPlanRecordInput,
   existing: AgentPlan | undefined,
   now: Date,
 ): AgentPlan {

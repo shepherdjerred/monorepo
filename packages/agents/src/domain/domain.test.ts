@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TerminalId } from "#shared/contract.ts";
 import {
   evaluatePriorityDelete,
   evaluatePriorityPut,
@@ -59,6 +60,21 @@ describe("parseAgentTarget", () => {
       coreId: "karpathy",
       terminalId: "t4",
     });
+    expect(parseAgentTarget("karpathy/t16w")).toEqual({
+      kind: "hc_address",
+      hcAddress: "karpathy/t16w",
+      coreId: "karpathy",
+      terminalId: "t16w",
+    });
+    expect(parseAgentTarget("hc://karpathy/t16w")).toEqual({
+      kind: "hc_address",
+      hcAddress: "hc://karpathy/t16w",
+      coreId: "karpathy",
+      terminalId: "t16w",
+    });
+    expect(TerminalId.safeParse("t5d").success).toBe(true);
+    expect(TerminalId.safeParse("t16w").success).toBe(true);
+    expect(TerminalId.safeParse("T16W").success).toBe(false);
     expect(
       parseAgentTarget("macbook:/Users/jerred/.herdr/worktrees/monorepo/a"),
     ).toEqual({

@@ -9,17 +9,22 @@ import {
   AgentKindSchema,
   AgentLinkInputSchema,
   AgentLinkKindSchema,
+  AgentLinkSummarySchema,
   AgentMetadataSchema,
   AgentStatusSchema,
+  AgentUsageSummarySchema,
   AgentWorktreeRemovedInputSchema,
   AgentWorktreeReportSchema,
+  HerdrPriorityLevelSchema,
   KNOWN_AGENT_HARNESSES,
   MAX_AGENT_IDENTITY_HEADER_CHARS,
+  MAX_PLAN_CONTENT_BYTES,
   RegisterAgentInputSchema,
   UpsertAgentLinksInputSchema,
   decodeAgentIdentityHeader,
   encodeAgentIdentityHeader,
 } from "./schema.ts";
+import { UpsertPlanInputSchema } from "./registry-contract.ts";
 
 describe("agent identity schemas", () => {
   test("AgentKeySchema accepts canonical namespace:id keys and rejects malformed keys", () => {
@@ -125,6 +130,10 @@ describe("agent identity schemas", () => {
       herdrTab: "tab-1",
       herdrTabName: "agent-registry",
       herdrPane: "pane-1",
+      herdrAgentName: "Connected Graph Builder",
+      herdrTask: "Implement PR 2 agent enrichments",
+      herdrPinned: true,
+      herdrStatusOverride: "needs_review",
       parentKey: "codex:parent-1",
       plan: "central-agent-registry",
       brimSessionId: "brim-123",
@@ -272,5 +281,84 @@ describe("x-agent-identity header codec", () => {
         "A".repeat(MAX_AGENT_IDENTITY_HEADER_CHARS + 4),
       ),
     ).toThrow(AgentIdentityHeaderError);
+  });
+});
+
+describe("enrichment and plan schemas", () => {
+  test("rejects invalid Herdr metadata field values", () => {
+    expect(AgentMetadataSchema.safeParse({ herdrAgentName: "" }).success).toBe(
+      false,
+    );
+    expect(AgentMetadataSchema.safeParse({ herdrTask: "" }).success).toBe(
+      false,
+    );
+    expect(
+      AgentMetadataSchema.safeParse({ herdrStatusOverride: "" }).success,
+    ).toBe(false);
+    expect(AgentMetadataSchema.safeParse({ herdrPinned: "yes" }).success).toBe(
+      false,
+    );
+  });
+
+  test("validates HerdrPriorityLevel, AgentLinkSummary, AgentUsageSummary, and UpsertPlanInput", () => {
+    expect(HerdrPriorityLevelSchema.options).toEqual([
+      "p0",
+      "p1",
+      "p2",
+      "p3",
+      "p4",
+      "later",
+    ]);
+    expect(
+      AgentLinkSummarySchema.parse({
+        kind: "pr",
+        role: "authored",
+        refId: "shepherdjerred/monorepo#5201",
+        title: "Connected graph",
+        url: "https://github.com/shepherdjerred/monorepo/pull/5201",
+        status: "open",
+      }).kind,
+    ).toBe("pr");
+    expect(
+      AgentUsageSummarySchema.parse({
+        turns: 4,
+        inputTokens: 1000,
+        cachedInputTokens: 200,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        outputTokens: 400,
+        reasoningTokens: 50,
+        totalTokens: 1400,
+        costUsd: 0.12,
+        lastSeenAt: "2026-12-20T12:00:00.000Z",
+        billingMode: "api",
+        providers: ["openai"],
+        models: ["gpt-5.4"],
+      }).turns,
+    ).toBe(4);
+
+    expect(
+      UpsertPlanInputSchema.safeParse({
+        agentKey: "claude-code:sess-1",
+        title: "Plan",
+        sourcePath: "/plans/p.md",
+        content: "# Plan\n\nBody",
+      }).success,
+    ).toBe(true);
+    expect(
+      UpsertPlanInputSchema.safeParse({
+        agentKey: "claude-code:sess-1",
+        title: "Plan",
+        sourcePath: "/plans/p.md",
+      }).success,
+    ).toBe(false);
+    expect(
+      UpsertPlanInputSchema.safeParse({
+        agentKey: "claude-code:sess-1",
+        title: "Plan",
+        sourcePath: "/plans/p.md",
+        content: "x".repeat(MAX_PLAN_CONTENT_BYTES + 1),
+      }).success,
+    ).toBe(false);
   });
 });

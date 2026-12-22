@@ -146,7 +146,7 @@ export function ArchivePage(): React.JSX.Element {
         >
           <SearchField
             label="Search agents, transcripts, plans, worktrees, issues, PRs, and deliveries"
-            placeholder="Search AI-412, PR #5201, branch, plan, or transcript text…"
+            placeholder="Search AI-412, PR #5201, branch, plan, or archived trace metadata…"
             value={draftQuery}
             onChange={(event) => {
               setDraftQuery(event.currentTarget.value);

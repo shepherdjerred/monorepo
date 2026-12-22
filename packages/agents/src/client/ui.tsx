@@ -158,7 +158,6 @@ export function buildAgentRuntimeItems(
   options: {
     readonly chipsClassName: string;
     readonly formatTime: (iso: string) => string;
-    readonly includeBrimSessionId?: boolean | undefined;
     readonly includeHeartbeat?: boolean | undefined;
   },
 ): readonly DescriptionItem[] {
@@ -200,15 +199,6 @@ export function buildAgentRuntimeItems(
     { label: "Branch", value: branch ?? "—", mono: true },
     { label: "Worktree", value: worktree ?? "—", mono: true, wide: true },
     { label: "Session ID", value: agent.sessionId ?? "—", mono: true },
-    ...(options.includeBrimSessionId === true
-      ? [
-          {
-            label: "Brim session ID",
-            value: agent.brimSessionId ?? "—",
-            mono: true,
-          },
-        ]
-      : []),
     {
       label: "Session file",
       value: agent.sessionFile ?? "—",

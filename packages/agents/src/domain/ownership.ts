@@ -197,6 +197,8 @@ export function buildAgentOwnership(input: {
     children,
     worktrees,
     links: ownershipLinks(input.links, subtree),
+    usage: null,
+    subtreeUsage: null,
   };
 }
 

@@ -22,17 +22,25 @@ import {
   SweepStaleInputSchema,
   UpsertAgentLinksExpandedInputSchema,
   UpsertPlanInputSchema,
+  type AgentOwnership,
+  type AgentProfile,
+  type ListAgentsOutput,
 } from "#shared/contract.ts";
-import type { AgentsArchive } from "#infrastructure/plan-store.ts";
 import {
-  AgentNotFoundError,
-  PlanNotFoundError,
-  type AgentsRepository,
-} from "#infrastructure/repository.ts";
+  sumUsageSummaries,
+  type LlmGatewayUsageClient,
+} from "#infrastructure/llm-gateway-usage.ts";
+import type { AgentsArchive } from "#infrastructure/plan-store.ts";
+import type { AgentsRepository } from "#infrastructure/repository.ts";
+import {
+  mapDomainError,
+  resolvePlanRecordInput,
+} from "#server/router-helpers.ts";
 
 export type AgentsTRPCContext = ConsoleTRPCContext & {
   readonly repository: AgentsRepository;
   readonly archive: AgentsArchive;
+  readonly usageClient: LlmGatewayUsageClient;
   readonly now: () => Date;
   readonly enforceAuth: boolean;
 };
@@ -67,20 +75,6 @@ const readProcedure = requireScopes(["read", "hub", "device", "service"]);
 const writeProcedure = requireScopes(["write", "device", "service"]);
 const opsProcedure = requireScopes(["ops", "scheduler", "service", "device"]);
 
-function mapDomainError(error: unknown): never {
-  if (
-    error instanceof AgentNotFoundError ||
-    error instanceof PlanNotFoundError
-  ) {
-    throw new TRPCError({
-      code: "NOT_FOUND",
-      message: error.message,
-      cause: error,
-    });
-  }
-  throw error;
-}
-
 export const appRouter = router({
   agents: router({
     register: writeProcedure
@@ -107,9 +101,13 @@ export const appRouter = router({
 
     list: readProcedure
       .input(ListAgentsInputSchema.optional())
-      .query(async ({ ctx, input }) =>
-        ctx.repository.listAgents(input ?? { limit: 50 }),
-      ),
+      .query(async ({ ctx, input }): Promise<ListAgentsOutput> => {
+        const result = await ctx.repository.listAgents(input ?? { limit: 50 });
+        const usageByKey = await ctx.usageClient.resolveUsageForAgents(
+          result.items,
+        );
+        return { ...result, usageByKey };
+      }),
 
     discover: readProcedure
       .input(DiscoverAgentsInputSchema)
@@ -140,7 +138,7 @@ export const appRouter = router({
 
     byKey: readProcedure
       .input(AgentByKeyInputSchema)
-      .query(async ({ ctx, input }) => {
+      .query(async ({ ctx, input }): Promise<AgentProfile> => {
         const profile = await ctx.repository.getAgentProfile(input.key);
         if (profile === null) {
           throw new TRPCError({
@@ -148,12 +146,18 @@ export const appRouter = router({
             message: `Agent not found: ${input.key}`,
           });
         }
-        return profile;
+        const usageByKey = await ctx.usageClient.resolveUsageForAgents([
+          profile.agent,
+        ]);
+        return {
+          ...profile,
+          usage: usageByKey[profile.agent.key] ?? null,
+        };
       }),
 
     ownership: readProcedure
       .input(AgentByKeyInputSchema)
-      .query(async ({ ctx, input }) => {
+      .query(async ({ ctx, input }): Promise<AgentOwnership> => {
         const ownership = await ctx.repository.getAgentOwnership(input.key);
         if (ownership === null) {
           throw new TRPCError({
@@ -161,7 +165,20 @@ export const appRouter = router({
             message: `Agent not found: ${input.key}`,
           });
         }
-        return ownership;
+        const subtreeAgents = await ctx.repository.listSubtreeAgents(
+          ownership.agent.key,
+        );
+        const usageByKey =
+          await ctx.usageClient.resolveUsageForAgents(subtreeAgents);
+        const subtreeSummaries = subtreeAgents.flatMap((agent) => {
+          const item = usageByKey[agent.key];
+          return item === undefined ? [] : [item];
+        });
+        return {
+          ...ownership,
+          usage: usageByKey[ownership.agent.key] ?? null,
+          subtreeUsage: sumUsageSummaries(subtreeSummaries),
+        };
       }),
 
     orphans: readProcedure
@@ -179,6 +196,7 @@ export const appRouter = router({
       .query(async ({ ctx, input }) => {
         let sessionId = input.sessionId;
         let brimSessionId = input.brimSessionId;
+        let launchId: string | undefined;
         const source = input.source;
 
         if (input.agentKey !== undefined) {
@@ -191,9 +209,15 @@ export const appRouter = router({
           }
           sessionId ??= agent.sessionId ?? undefined;
           brimSessionId ??= agent.brimSessionId ?? undefined;
+          launchId = agent.launchId ?? undefined;
         }
 
-        if (sessionId === undefined && brimSessionId === undefined) {
+        if (
+          launchId === undefined &&
+          sessionId === undefined &&
+          brimSessionId === undefined &&
+          input.agentKey === undefined
+        ) {
           return {
             found: false,
             session: null,
@@ -204,6 +228,8 @@ export const appRouter = router({
         }
 
         return ctx.archive.getTranscript({
+          agentKey: input.agentKey,
+          launchId,
           sessionId,
           brimSessionId,
           source,
@@ -286,8 +312,15 @@ export const appRouter = router({
     upsert: writeProcedure
       .input(UpsertPlanInputSchema)
       .mutation(async ({ ctx, input }) => {
+        const { record, content } = resolvePlanRecordInput(input);
+        if (
+          content !== undefined &&
+          ctx.archive.writePlanContent !== undefined
+        ) {
+          await ctx.archive.writePlanContent(record.s3Key, content);
+        }
         try {
-          return await ctx.repository.upsertPlan(input, ctx.now());
+          return await ctx.repository.upsertPlan(record, ctx.now());
         } catch (error: unknown) {
           mapDomainError(error);
         }

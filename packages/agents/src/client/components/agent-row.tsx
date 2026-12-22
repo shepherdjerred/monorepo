@@ -34,6 +34,7 @@ function AgentLinkCountChips({
     { label: "PRs", count: counts.prs, tab: "links" },
     { label: "Deliveries", count: counts.deliveries, tab: "links" },
     { label: "Artifacts", count: counts.artifacts, tab: "links" },
+    { label: "Traces", count: counts.traces, tab: "links" },
     { label: "Plans", count: counts.plans, tab: "plans" },
   ];
   const items = candidates.filter((item) => item.count > 0);

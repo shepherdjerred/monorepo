@@ -11,7 +11,7 @@ const TRACKER_ISSUE_PATTERN = /^([A-Z]{2,8})-(\d+)$/u;
 const REPO_PR_PATTERN = /^([\w.-]+\/[\w.-]+)#(\d+)$/u;
 const SHORT_PR_PATTERN = /^#(\d+)$/u;
 const HC_URI_PATTERN = /^hc:\/\/([^/\s]+)(?:\/([^/\s]+))?(?:\/.*)?$/iu;
-const CORE_TERMINAL_PATTERN = /^([\w-]{1,128})\/(t\d{1,20})$/u;
+const CORE_TERMINAL_PATTERN = /^([\w-]{1,128})\/(t[a-z0-9]{1,20})$/u;
 const WORKTREE_PATTERN = /^([\w.-]+):(\/.*)$/u;
 
 function parseTrackerOrOpsRef(trimmed: string): ParsedAgentTarget | null {

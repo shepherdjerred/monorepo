@@ -110,7 +110,6 @@ export function OverviewTab({
           items={buildAgentRuntimeItems(agent, {
             chipsClassName: "agents-chips",
             formatTime: formatShortTime,
-            includeBrimSessionId: true,
             includeHeartbeat: true,
           })}
         />

@@ -122,6 +122,7 @@ const SAMPLE_PROFILE = {
   children: [],
   snapshots: [],
   priority: null,
+  usage: null,
 } satisfies AgentProfile;
 
 const ROOT_ID = "22222222-2222-4222-8222-222222222222";
@@ -237,6 +238,8 @@ const POPULATED_OWNERSHIP = {
       url: null,
     }),
   ],
+  usage: null,
+  subtreeUsage: null,
 } satisfies AgentOwnership;
 
 const EMPTY_OWNERSHIP = {
@@ -250,6 +253,8 @@ const EMPTY_OWNERSHIP = {
   children: [],
   worktrees: [],
   links: [],
+  usage: null,
+  subtreeUsage: null,
 } satisfies AgentOwnership;
 
 const ORPHAN_WORKTREE = {
@@ -374,6 +379,9 @@ describe("Hub Agents client module", () => {
           plans: 0,
         },
       },
+      prioritiesByKey: {},
+      topLinksByKey: {},
+      usageByKey: {},
     };
     const { container: fleetContainer } = await mountHub(
       "/agents",
@@ -507,7 +515,15 @@ describe("Hub agent ownership neighborhood", () => {
     const { container } = await mountHub("/agents", (queryClient) => {
       queryClient.setQueryData(
         agentsListQuery({ activeOnly: true, limit: 100 }).queryKey,
-        { items: [], nextCursor: null, total: 0, countsByKey: {} },
+        {
+          items: [],
+          nextCursor: null,
+          total: 0,
+          countsByKey: {},
+          prioritiesByKey: {},
+          topLinksByKey: {},
+          usageByKey: {},
+        },
       );
       queryClient.setQueryData(agentsOrphansQuery("worktree").queryKey, {
         kind: "worktree",

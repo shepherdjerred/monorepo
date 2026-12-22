@@ -66,6 +66,43 @@ test("an activated service renders its PostgreSQL cluster, migration init, and w
                   securityContext: expect.objectContaining({
                     readOnlyRootFilesystem: true,
                   }),
+                  env: expect.arrayContaining([
+                    {
+                      name: "LLM_GATEWAY_ADMIN_URL",
+                      value:
+                        "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
+                    },
+                    expect.objectContaining({
+                      name: "LLM_GATEWAY_ADMIN_TOKEN",
+                      valueFrom: expect.objectContaining({
+                        secretKeyRef: expect.objectContaining({
+                          key: "ADMIN_TOKEN",
+                        }),
+                      }),
+                    }),
+                    {
+                      name: "S3_ENDPOINT",
+                      value:
+                        "http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333",
+                    },
+                    { name: "LLM_ARCHIVE_S3_BUCKET", value: "llm-archive" },
+                    expect.objectContaining({
+                      name: "AWS_ACCESS_KEY_ID",
+                      valueFrom: expect.objectContaining({
+                        secretKeyRef: expect.objectContaining({
+                          key: "SEAWEEDFS_ACCESS_KEY_ID",
+                        }),
+                      }),
+                    }),
+                    expect.objectContaining({
+                      name: "AWS_SECRET_ACCESS_KEY",
+                      valueFrom: expect.objectContaining({
+                        secretKeyRef: expect.objectContaining({
+                          key: "SEAWEEDFS_SECRET_ACCESS_KEY",
+                        }),
+                      }),
+                    }),
+                  ]),
                 }),
               ],
             }),
@@ -141,6 +178,32 @@ test("admits only the Agents tailnet proxy, Prometheus, Hub, first-party service
                 },
               ],
               ports: [{ port: 7460, protocol: "TCP" }],
+            },
+          ]),
+          egress: expect.arrayContaining([
+            {
+              to: [
+                expect.objectContaining({
+                  namespaceSelector: {
+                    matchLabels: {
+                      "kubernetes.io/metadata.name": "seaweedfs",
+                    },
+                  },
+                }),
+              ],
+              ports: [{ port: 8333, protocol: "TCP" }],
+            },
+            {
+              to: [
+                {
+                  namespaceSelector: {
+                    matchLabels: {
+                      "kubernetes.io/metadata.name": "llm-gateway",
+                    },
+                  },
+                },
+              ],
+              ports: [{ port: 7480, protocol: "TCP" }],
             },
           ]),
         }),

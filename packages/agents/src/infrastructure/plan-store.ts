@@ -1,13 +1,16 @@
-import type {
-  AgentTranscriptOutput,
-  DiscoverHit,
-  TranscriptMessage,
+import {
+  MAX_PLAN_CONTENT_BYTES,
+  type AgentTranscriptOutput,
+  type DiscoverHit,
+  type TranscriptMessage,
 } from "#shared/contract.ts";
 import { transcriptDiscoverHit } from "#domain/transcript-agent.ts";
 
 export const PLAN_BLOB_PREFIX = "plans/v1/";
 
 export type TranscriptLookup = {
+  readonly agentKey?: string | undefined;
+  readonly launchId?: string | undefined;
   readonly sessionId?: string | undefined;
   readonly brimSessionId?: string | undefined;
   readonly source?: string | undefined;
@@ -25,8 +28,25 @@ export type AgentsArchive = {
     lookup: TranscriptLookup,
   ) => Promise<AgentTranscriptOutput>;
   readonly readPlanContent: (s3Key: string) => Promise<string | null>;
+  readonly writePlanContent?: (s3Key: string, content: string) => Promise<void>;
   readonly close: () => void;
 };
+
+export function sanitizePlanAgentKey(agentKey: string): string {
+  const cleaned = agentKey
+    .replaceAll(/[^\w.-]+/gu, "-")
+    .replaceAll(/\.{2,}/gu, "-")
+    .replaceAll(/-{2,}/gu, "-")
+    .replaceAll(/^[.-]+|[.-]+$/gu, "")
+    .slice(0, 128);
+  return cleaned.length > 0 ? cleaned : "agent";
+}
+
+export function buildPlanS3Key(agentKey: string, sha256Hex: string): string {
+  const s3Key = `${PLAN_BLOB_PREFIX}${sanitizePlanAgentKey(agentKey)}/${sha256Hex.toLowerCase()}.md`;
+  validatePlanS3Key(s3Key);
+  return s3Key;
+}
 
 export function validatePlanS3Key(s3Key: string): void {
   if (
@@ -56,7 +76,7 @@ export function createMemoryArchive(options?: {
   readonly transcripts?: readonly FixtureTranscriptRecord[];
 }): AgentsArchive {
   const transcripts = options?.transcripts ?? [];
-  const planContents = options?.planContents ?? new Map<string, string>();
+  const planContents = new Map<string, string>(options?.planContents);
 
   return {
     searchTranscripts(query, limit, agentKeys): Promise<DiscoverHit[]> {
@@ -136,6 +156,18 @@ export function createMemoryArchive(options?: {
     readPlanContent(s3Key): Promise<string | null> {
       validatePlanS3Key(s3Key);
       return Promise.resolve(planContents.get(s3Key) ?? null);
+    },
+    writePlanContent(s3Key, content): Promise<void> {
+      validatePlanS3Key(s3Key);
+      if (Buffer.byteLength(content, "utf8") > MAX_PLAN_CONTENT_BYTES) {
+        return Promise.reject(
+          new Error(
+            `Plan content exceeds ${String(MAX_PLAN_CONTENT_BYTES)} bytes`,
+          ),
+        );
+      }
+      planContents.set(s3Key, content);
+      return Promise.resolve();
     },
     close() {
       // No external resources to close.

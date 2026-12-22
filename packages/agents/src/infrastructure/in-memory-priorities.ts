@@ -1,4 +1,5 @@
 import type {
+  HerdrPriorityLevel,
   PriorityDelete,
   PriorityImport,
   PriorityPut,
@@ -20,6 +21,70 @@ function priorityKey(coreId: string, terminalId: string): string {
 
 export class InMemoryPrioritiesStore {
   readonly #priorities = new Map<string, StoredPriorityRecord>();
+  readonly #agentIds = new Map<string, string>();
+  readonly #resolveAgentId:
+    | ((coreId: string, terminalId: string) => string | null)
+    | undefined;
+  readonly #getAgentHeartbeatAt: ((agentId: string) => Date | null) | undefined;
+
+  constructor(
+    resolveAgentId?: (coreId: string, terminalId: string) => string | null,
+    getAgentHeartbeatAt?: (agentId: string) => Date | null,
+  ) {
+    this.#resolveAgentId = resolveAgentId;
+    this.#getAgentHeartbeatAt = getAgentHeartbeatAt;
+  }
+
+  backlinkAgent(
+    coreId: string,
+    terminalId: string,
+    agentId: string,
+    candidateHeartbeatAt?: Date,
+  ): void {
+    const key = priorityKey(coreId, terminalId);
+    if (!this.#priorities.has(key)) return;
+    const currentOwnerId = this.#agentIds.get(key);
+    if (currentOwnerId === agentId) return;
+    if (currentOwnerId !== undefined && candidateHeartbeatAt !== undefined) {
+      const ownerHeartbeatAt =
+        this.#getAgentHeartbeatAt?.(currentOwnerId) ?? null;
+      if (
+        ownerHeartbeatAt !== null &&
+        ownerHeartbeatAt > candidateHeartbeatAt
+      ) {
+        return;
+      }
+    }
+    this.#agentIds.set(key, agentId);
+  }
+
+  getLinkedAgentId(coreId: string, terminalId: string): string | null {
+    return this.#agentIds.get(priorityKey(coreId, terminalId)) ?? null;
+  }
+
+  activePriorityForAgent(
+    agentId: string,
+    coreId: string | null,
+    terminalId: string | null,
+  ): HerdrPriorityLevel | null {
+    if (coreId !== null && terminalId !== null) {
+      const key = priorityKey(coreId, terminalId);
+      const linkedId = this.#agentIds.get(key);
+      if (linkedId !== undefined && linkedId !== agentId) return null;
+      const row = this.#priorities.get(key);
+      return row !== undefined && !row.ended && row.priority !== null
+        ? row.priority
+        : null;
+    }
+    for (const [key, linkedId] of this.#agentIds.entries()) {
+      if (linkedId !== agentId) continue;
+      const row = this.#priorities.get(key);
+      if (row !== undefined && !row.ended && row.priority !== null) {
+        return row.priority;
+      }
+    }
+    return null;
+  }
 
   findPriority(coreId: string, terminalId: string): PriorityState | null {
     const row = this.#priorities.get(priorityKey(coreId, terminalId));
@@ -65,6 +130,10 @@ export class InMemoryPrioritiesStore {
     );
     if (decision.kind === "write") {
       this.#priorities.set(key, decision.next);
+      if (!this.#agentIds.has(key)) {
+        const linked = this.#resolveAgentId?.(coreId, terminalId) ?? null;
+        if (linked !== null) this.#agentIds.set(key, linked);
+      }
     }
     return { applied: decision.applied, state: decision.state };
   }
@@ -108,6 +177,11 @@ export class InMemoryPrioritiesStore {
         machineName: entry.machineName ?? null,
         origin: input.source,
       });
+      if (!this.#agentIds.has(key)) {
+        const linked =
+          this.#resolveAgentId?.(entry.coreId, entry.terminalId) ?? null;
+        if (linked !== null) this.#agentIds.set(key, linked);
+      }
       imported += 1;
     }
     return imported;

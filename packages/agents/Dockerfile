@@ -42,6 +42,7 @@ COPY --parents \
   packages/ops-model \
   packages/oxlint-config \
   packages/loaded \
+  packages/s3-signed-request \
   ./
 RUN cd packages/agents && bun run generate && bun run build
 
@@ -65,6 +66,7 @@ COPY --parents \
   packages/bugsink-config \
   packages/feature-flags \
   packages/llm-models \
+  packages/s3-signed-request \
   packages/toolkit \
   ./
 # Bake Prisma's migration engines into the production tree as root so uid 1000
