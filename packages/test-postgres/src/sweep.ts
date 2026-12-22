@@ -92,6 +92,7 @@ export function ensureDatabase(
 export const TEST_DATABASE_PREFIXES = [
   "scout",
   "delivery",
+  "llm_gateway",
   "media",
   "tracker",
 ] as const;

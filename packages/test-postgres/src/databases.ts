@@ -27,7 +27,7 @@ import {
 } from "./templates.ts";
 
 const OWNED_EPHEMERAL_DB_PATTERN =
-  /^(?:scout|delivery|media|tracker)_(?:test|mig)_[a-z0-9_]+$/u;
+  /^(?:scout|delivery|llm_gateway|media|tracker)_(?:test|mig)_[a-z0-9_]+$/u;
 
 function randomDatabaseSuffix(): string {
   return crypto.randomUUID().replaceAll("-", "");

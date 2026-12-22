@@ -5,6 +5,32 @@
     {
       "runner": "cargo",
       "args": ["--workspace", "--locked"]
+    },
+    {
+      "runner": "command",
+      "name": "anthropic-batch-postgres",
+      "tier": "extended",
+      "command": [
+        "bun",
+        "../test-postgres/src/run-with-db.ts",
+        "--prefix",
+        "llm_gateway",
+        "--env",
+        "LLM_GATEWAY_BATCH_TEST_DATABASE_URL",
+        "--",
+        "mise",
+        "exec",
+        "--",
+        "cargo",
+        "test",
+        "--locked",
+        "--features",
+        "postgres-tests",
+        "--lib",
+        "postgres_batch",
+        "--",
+        "--test-threads=1"
+      ]
     }
   ]
 }

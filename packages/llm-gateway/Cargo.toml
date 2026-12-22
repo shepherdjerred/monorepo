@@ -5,6 +5,9 @@ edition = "2024"
 rust-version = "1.85"
 publish = false
 
+[features]
+postgres-tests = []
+
 [dependencies]
 async-trait = "0.1"
 axum = { version = "0.8", features = ["ws"] }

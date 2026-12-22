@@ -158,11 +158,8 @@ import { runExternalAccountMonitoring as _runExternalAccountMonitoring } from ".
 import * as opsSnapshot from "./ops-snapshot.ts";
 import * as agentDeliverySync from "./ops/agent-delivery-sync.ts";
 import * as opsCiDashboard from "./ops/ci-dashboard.ts";
-import {
-  runLlmArchiveIndex as _runLlmArchiveIndex,
-  type LlmArchiveIndexWorkflowInput,
-} from "./ops/llm-archive-index.ts";
-import type { SyncLlmArchiveIndexResult } from "#activities/ops/llm-archive/llm-archive-index.ts";
+import * as llmArchiveIndex from "./ops/llm-archive-index.ts";
+import { runAnthropicBatchReconciliation as _runAnthropicBatchReconciliation } from "./ops/reconcile-anthropic-batches.ts";
 import { runRenovateDeltaEnrichment as _runRenovateDeltaEnrichment } from "./ops/renovate-delta-enrichment.ts";
 import * as renovate from "./ops/renovate-automation.ts";
 import * as agentChat from "./agent-chat/entrypoints.ts";
@@ -368,6 +365,8 @@ export const runLlmBilledCostReconciliation = () =>
   _runLlmBilledCostReconciliation();
 export const runExternalAccountMonitoring = () =>
   _runExternalAccountMonitoring();
+export const runAnthropicBatchReconciliation = () =>
+  _runAnthropicBatchReconciliation();
 export const runOpsSnapshot = opsSnapshot.runOpsSnapshot;
 export const runAgentDeliverySync = () =>
   agentDeliverySync.runAgentDeliverySync();
@@ -377,11 +376,7 @@ export const runRenovateDeltaEnrichment = () => _runRenovateDeltaEnrichment();
 export const runDailyRenovateRanking = renovate.runDailyRenovateRanking;
 export const runRenovateBundleDispatch = renovate.runRenovateBundleDispatch;
 export const runRenovateProposalCanary = renovate.runRenovateProposalCanary;
-export async function runLlmArchiveIndex(
-  input: LlmArchiveIndexWorkflowInput = {},
-): Promise<SyncLlmArchiveIndexResult> {
-  return _runLlmArchiveIndex(input);
-}
+export const runLlmArchiveIndex = llmArchiveIndex.runLlmArchiveIndex;
 export const runOpsDigest = opsSnapshot.runOpsDigest;
 export const agentChatWorkflow = agentChat.agentChatWorkflow;
 export const agentChatTurnReceiptWorkflow =

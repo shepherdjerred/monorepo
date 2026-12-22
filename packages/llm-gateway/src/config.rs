@@ -38,6 +38,7 @@ pub struct GatewayConfig {
     pub database_url: Option<String>,
     pub catalog_path: PathBuf,
     pub admin_token: Option<String>,
+    pub batch_reconcile_token: Option<String>,
     pub otlp_endpoint: Option<String>,
     pub seaweedfs_endpoint: Option<String>,
     pub seaweedfs_bucket: String,
@@ -55,6 +56,15 @@ impl GatewayConfig {
     pub fn from_env() -> Result<Self, GatewayError> {
         let port = parse_port("PORT", 7480)?;
         let proxy_port = parse_port("PROXY_PORT", 8080)?;
+        let admin_token = non_empty_env("ADMIN_TOKEN");
+        let batch_reconcile_token = non_empty_env("LLM_GATEWAY_BATCH_RECONCILE_TOKEN");
+        if let (Some(admin), Some(reconcile)) = (&admin_token, &batch_reconcile_token)
+            && admin.trim() == reconcile.trim()
+        {
+            return Err(GatewayError::Config(
+                "Anthropic batch reconciliation requires a distinct credential".to_owned(),
+            ));
+        }
 
         let catalog_path = env::var("CATALOG_PATH")
             .map(PathBuf::from)
@@ -75,7 +85,8 @@ impl GatewayConfig {
             proxy_port,
             database_url: non_empty_env("DATABASE_URL"),
             catalog_path,
-            admin_token: non_empty_env("ADMIN_TOKEN"),
+            admin_token,
+            batch_reconcile_token,
             otlp_endpoint: non_empty_env("OTEL_EXPORTER_OTLP_ENDPOINT"),
             seaweedfs_endpoint: non_empty_env("SEAWEEDFS_ENDPOINT"),
             seaweedfs_bucket: non_empty_env("SEAWEEDFS_BUCKET")
@@ -103,6 +114,7 @@ impl GatewayConfig {
     pub fn configured_secret_values(&self) -> Vec<String> {
         [
             self.admin_token.as_ref(),
+            self.batch_reconcile_token.as_ref(),
             self.seaweedfs_access_key.as_ref(),
             self.seaweedfs_secret_key.as_ref(),
             self.upstream_keys.openai.as_ref(),
@@ -128,6 +140,7 @@ impl GatewayConfig {
             database_url: None,
             catalog_path: PathBuf::from("catalog.json"),
             admin_token: Some(admin_token.to_owned()),
+            batch_reconcile_token: None,
             otlp_endpoint: None,
             seaweedfs_endpoint: None,
             seaweedfs_bucket: "llm-archive".to_owned(),

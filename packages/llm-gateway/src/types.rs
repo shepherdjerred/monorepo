@@ -412,14 +412,11 @@ pub struct CreateVirtualKeyInput {
     pub tpm_limit: Option<i32>,
 }
 
-/// Counts returned by [`GatewayStore::import_legacy_traces`].
+/// Counts returned by [`SpendLedger::import_legacy_traces`] (new/existing traces and spend events).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TraceImportOutcome {
-    /// Rows whose `(trace_id, span_id)` was not yet indexed.
     pub inserted_traces: u64,
-    /// Identities already present and left untouched, under the legacy response field name.
     pub updated_traces: u64,
-    /// Spend events written for newly inserted rows.
     pub inserted_spend_events: u64,
 }
 
@@ -447,6 +444,10 @@ pub trait GatewayStore: Send + Sync {
         hard_limit_usd: f64,
     ) -> Result<BudgetPolicy, GatewayError>;
     async fn spend_since(&self, key_id: Uuid, since: DateTime<Utc>) -> Result<f64, GatewayError>;
+    /// Budget debit includes reservations that have been admitted but not yet settled.
+    async fn budget_debit_since(&self, id: Uuid, from: DateTime<Utc>) -> Result<f64, GatewayError> {
+        self.spend_since(id, from).await
+    }
     async fn record_spend(&self, event: SpendEventRecord) -> Result<(), GatewayError>;
     async fn summarize_spend(
         &self,

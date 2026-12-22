@@ -182,7 +182,7 @@ export function createTemporalOperationsWorkers(
         secret: props.secret,
         key: "OPENAI_API_KEY",
       }),
-      ...llmGatewayEnvVars(props.secret, "temporal-infra-worker"),
+      ...llmGatewayEnvVars(props.secret, "temporal-infra-worker", chart),
       ...temporalWorkloadOpenAiEnv(props.secret, [
         "renovate-enrichment",
         "homelab-audit",

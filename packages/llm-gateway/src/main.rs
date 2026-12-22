@@ -64,18 +64,19 @@ async fn run() -> Result<(), GatewayError> {
         "loaded model catalog"
     );
 
-    let (store, ledger): (Arc<dyn GatewayStore>, Arc<dyn SpendLedger>) = match &config.database_url
-    {
-        Some(url) => {
-            let pg = Arc::new(PostgresStore::connect_and_migrate(url).await?);
-            (pg.clone(), pg)
-        }
-        None => {
-            tracing::warn!("DATABASE_URL not set; using ephemeral in-memory store");
-            let memory = Arc::new(MemoryStore::new());
-            (memory.clone(), memory)
-        }
-    };
+    let (store, ledger, batch_pool): (Arc<dyn GatewayStore>, Arc<dyn SpendLedger>, _) =
+        match &config.database_url {
+            Some(url) => {
+                let postgres = Arc::new(PostgresStore::connect_and_migrate(url).await?);
+                let pool = postgres.pool().clone();
+                (postgres.clone(), postgres, Some(pool))
+            }
+            None => {
+                tracing::warn!("DATABASE_URL not set; using ephemeral in-memory store");
+                let memory = Arc::new(MemoryStore::new());
+                (memory.clone(), memory, None)
+            }
+        };
 
     let telemetry = Arc::new(TelemetryPipeline::from_config(&config, store.clone())?);
     let telemetry_sink: Arc<dyn TelemetrySink> = telemetry.clone();
@@ -93,16 +94,21 @@ async fn run() -> Result<(), GatewayError> {
     };
 
     let policy = Arc::new(PolicyEngine::new(store.clone()));
-    let proxy_state = Arc::new(ReverseProxyState::new(
+    let proxy_state = ReverseProxyState::new(
         config.clone(),
         store.clone(),
         policy,
         catalog.clone(),
         telemetry_sink.clone(),
-    )?);
+    )?;
+    let proxy_state = Arc::new(match batch_pool {
+        Some(pool) => proxy_state.with_anthropic_batch_pool(pool)?,
+        None => proxy_state,
+    });
     let admin_state = Arc::new(
         AdminState::new(config.clone(), store.clone(), ledger, catalog.clone())
-            .with_ca_cert_pem(cert_authority.ca_cert_pem().to_owned()),
+            .with_ca_cert_pem(cert_authority.ca_cert_pem().to_owned())
+            .with_anthropic_batch_proxy(&proxy_state),
     );
 
     let metrics_pipeline = telemetry.clone();

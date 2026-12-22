@@ -333,6 +333,18 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     memo: "Drain aged, needed dependency upgrades when Woodpecker can admit verified bundles",
   },
   {
+    id: "anthropic-batch-reconciliation",
+    workflowType: "runAnthropicBatchReconciliation",
+    args: [],
+    timing: { kind: "interval", every: "15 minutes" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "3 minutes",
+    memo: "Settle Anthropic batch usage in the LLM gateway ledger",
+    initialPauseNote:
+      "Approve rollout after the scoped reconciliation credential and gateway endpoint are verified",
+  },
+  {
     id: "llm-archive-index",
     workflowType: "runLlmArchiveIndex",
     args: [{}],

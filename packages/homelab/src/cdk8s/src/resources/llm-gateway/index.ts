@@ -25,6 +25,7 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { llmGatewayOperatorEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/batch-reconciliation-env.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
@@ -144,15 +145,12 @@ export function createLlmGatewayDeployment(
             resources: LLM_GATEWAY_RESOURCES,
             envVariables: {
               ...database.env,
+              ...llmGatewayOperatorEnv(chart, gatewaySecret),
               HOME: EnvValue.fromValue("/tmp"),
               HOST: EnvValue.fromValue("0.0.0.0"),
               PORT: EnvValue.fromValue(String(LLM_GATEWAY_ENDPOINT.port)),
               PROXY_PORT: EnvValue.fromValue(String(LLM_PROXY_PORT)),
               CATALOG_PATH: EnvValue.fromValue("/etc/llm-gateway/catalog.json"),
-              ADMIN_TOKEN: EnvValue.fromSecretValue({
-                secret: gatewaySecret,
-                key: "ADMIN_TOKEN",
-              }),
               CA_CERT_PATH: EnvValue.fromValue(
                 `${LLM_GATEWAY_CA_MOUNT_PATH}/ca.pem`,
               ),
