@@ -4,13 +4,14 @@
   "steps": [
     {
       "runner": "command",
-      "name": "ha-schema",
-      "tier": "shared",
+      "name": "ha-schema-unit",
+      "group": "unit",
       "command": ["bun", "run", "scripts/homelab/ensure-ha-schema.ts"]
     },
     {
       "runner": "command",
       "name": "forum-assembly-layer-proof",
+      "group": "unit",
       "command": [
         "python3",
         "-B",
@@ -19,6 +20,8 @@
     },
     {
       "runner": "vitest",
+      "name": "unit",
+      "group": "unit",
       "args": [
         "src/activities",
         "src/event-bridge",
@@ -45,23 +48,18 @@
     },
     {
       "runner": "command",
-      "name": "media-native-tools",
-      "tier": "extended",
-      "command": ["bun", "run", "../media/scripts/ensure-native-tools.ts"]
+      "name": "ha-schema-workflows-media",
+      "group": "workflows-media",
+      "command": ["bun", "run", "scripts/homelab/ensure-ha-schema.ts"]
     },
     {
       "runner": "vitest",
-      "name": "integration",
-      "tier": "extended",
-      "args": ["--dir", "src", ".integration.test.ts", "--maxWorkers=1"]
-    },
-    {
-      "runner": "vitest",
-      "name": "workflows",
+      "name": "workflows-media",
+      "group": "workflows-media",
       "runtime": "node",
       "runtimeReason": "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.",
       "args": [
-        "src/workflows",
+        "src/workflows/media/",
         "--exclude",
         "src/workflows/media/retention.test.ts",
         "--exclude",
@@ -69,8 +67,68 @@
       ]
     },
     {
+      "runner": "command",
+      "name": "ha-schema-workflows-delivery-ci",
+      "group": "workflows-delivery-ci",
+      "command": ["bun", "run", "scripts/homelab/ensure-ha-schema.ts"]
+    },
+    {
+      "runner": "vitest",
+      "name": "workflows-delivery-ci",
+      "group": "workflows-delivery-ci",
+      "runtime": "node",
+      "runtimeReason": "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.",
+      "args": ["src/workflows/delivery", "src/workflows/ci/"]
+    },
+    {
+      "runner": "command",
+      "name": "ha-schema-workflows-core",
+      "group": "workflows-core",
+      "command": ["bun", "run", "scripts/homelab/ensure-ha-schema.ts"]
+    },
+    {
+      "runner": "vitest",
+      "name": "workflows-core",
+      "group": "workflows-core",
+      "runtime": "node",
+      "runtimeReason": "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.",
+      "args": [
+        "src/workflows",
+        "--exclude",
+        "src/workflows/media/**",
+        "--exclude",
+        "src/workflows/delivery/**",
+        "--exclude",
+        "src/workflows/delivery*.test.ts",
+        "--exclude",
+        "src/workflows/ci/**"
+      ]
+    },
+    {
+      "runner": "command",
+      "name": "ha-schema-runtime",
+      "group": "runtime",
+      "tier": "extended",
+      "command": ["bun", "run", "scripts/homelab/ensure-ha-schema.ts"]
+    },
+    {
+      "runner": "command",
+      "name": "media-native-tools",
+      "group": "runtime",
+      "tier": "extended",
+      "command": ["bun", "run", "../media/scripts/ensure-native-tools.ts"]
+    },
+    {
+      "runner": "vitest",
+      "name": "integration",
+      "group": "runtime",
+      "tier": "extended",
+      "args": ["--dir", "src", ".integration.test.ts", "--maxWorkers=1"]
+    },
+    {
       "runner": "vitest",
       "name": "workflows-retention",
+      "group": "runtime",
       "tier": "extended",
       "runtime": "node",
       "runtimeReason": "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.",

@@ -570,29 +570,66 @@ describe("CI reporting manifest", () => {
       },
     ]);
     // Pre-bundled parallel Temporal workflow suites run in the ci tier on
-    // affected PRs and main; only the two real-time sleep media retention
-    // suites stay in extended tier.
-    expect(temporal?.steps.find((step) => step.name === "workflows")).toEqual({
-      runner: "vitest",
-      name: "workflows",
-      runtime: "node",
-      runtimeReason:
-        "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.",
-      args: [
-        "src/workflows",
-        "--exclude",
-        "src/workflows/media/retention.test.ts",
-        "--exclude",
-        "src/workflows/media/movie-editions/retention.test.ts",
-      ],
-    });
+    // affected PRs and main across three balanced parallel groups; only the
+    // two real-time sleep media retention suites stay in extended tier.
+    const temporalRuntimeReason =
+      "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.";
+    expect(
+      temporal?.steps.filter(
+        (step) =>
+          step.runner === "vitest" &&
+          step.name?.startsWith("workflows-") === true &&
+          step.tier !== "extended",
+      ),
+    ).toEqual([
+      {
+        runner: "vitest",
+        name: "workflows-media",
+        group: "workflows-media",
+        runtime: "node",
+        runtimeReason: temporalRuntimeReason,
+        args: [
+          "src/workflows/media/",
+          "--exclude",
+          "src/workflows/media/retention.test.ts",
+          "--exclude",
+          "src/workflows/media/movie-editions/retention.test.ts",
+        ],
+      },
+      {
+        runner: "vitest",
+        name: "workflows-delivery-ci",
+        group: "workflows-delivery-ci",
+        runtime: "node",
+        runtimeReason: temporalRuntimeReason,
+        args: ["src/workflows/delivery", "src/workflows/ci/"],
+      },
+      {
+        runner: "vitest",
+        name: "workflows-core",
+        group: "workflows-core",
+        runtime: "node",
+        runtimeReason: temporalRuntimeReason,
+        args: [
+          "src/workflows",
+          "--exclude",
+          "src/workflows/media/**",
+          "--exclude",
+          "src/workflows/delivery/**",
+          "--exclude",
+          "src/workflows/delivery*.test.ts",
+          "--exclude",
+          "src/workflows/ci/**",
+        ],
+      },
+    ]);
     expect(temporal?.steps.at(-1)).toEqual({
       runner: "vitest",
       name: "workflows-retention",
+      group: "runtime",
       tier: "extended",
       runtime: "node",
-      runtimeReason:
-        "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.",
+      runtimeReason: temporalRuntimeReason,
       args: [
         "src/workflows/media/retention.test.ts",
         "src/workflows/media/movie-editions/retention.test.ts",
@@ -897,6 +934,7 @@ describe("runSelectedTestSteps", () => {
       {
         runner: "vitest",
         name: "integration",
+        group: "runtime",
         tier: "extended",
         args: ["--dir", "src", ".integration.test.ts", "--maxWorkers=1"],
       },
