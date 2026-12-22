@@ -213,7 +213,7 @@ fn parse_unified_ratelimit_headers(
         .map(str::to_owned);
 
     Some(QuotaSnapshot {
-        provider: Provider::Anthropic,
+        provider: Provider::Anthropic.into(),
         account_key: "default".to_owned(),
         source_cli: SOURCE_CLI.to_owned(),
         host: caller_host.to_owned(),
@@ -361,7 +361,7 @@ mod tests {
 
         assert_eq!(parsed.quotas.len(), 1);
         let quota = &parsed.quotas[0];
-        assert_eq!(quota.provider, Provider::Anthropic);
+        assert_eq!(quota.provider, Provider::Anthropic.into());
         assert_eq!(quota.source_cli, "claude-code");
         assert_eq!(quota.windows.len(), 3);
         assert!((quota.windows[0].used_percent - 34.0).abs() < 1e-6);

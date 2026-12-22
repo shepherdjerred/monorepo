@@ -106,8 +106,6 @@ brew "innoextract", args: ["HEAD"]
 brew "john-jumbo"
 # Lightweight and flexible command-line JSON processor
 brew "jq"
-# AI coding agent for your terminal
-brew "kimi-code"
 # Static analysis tool for Kubernetes YAML files and Helm charts
 brew "kube-linter"
 # Kubernetes command-line interface

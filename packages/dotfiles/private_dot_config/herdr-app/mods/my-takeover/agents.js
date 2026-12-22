@@ -17,7 +17,6 @@ export const PROVIDER = {
   gemini: "antigravity",
   grok: "grok",
   "grok-build": "grok",
-  kimi: "kimi",
   muse: "muse",
 };
 
@@ -26,7 +25,6 @@ export const ICON = {
   codex: "mods/my-status/icons/codex.svg",
   antigravity: "mods/my-status/icons/antigravity.svg",
   grok: "icons/grok.svg",
-  kimi: "mods/my-status/icons/kimi.svg",
   muse: "icons/muse.svg",
 };
 
@@ -85,12 +83,6 @@ export const AGENTS = {
     efforts: ["low", "medium", "high", "xhigh"],
     model: (m) => ["-m", m],
     effort: (e) => ["--effort", e],
-  },
-  kimi: {
-    modes: [{ id: "plan", label: "Plan", args: ["--plan"], safe: true }],
-    efforts: [],
-    model: (m) => ["-m", m],
-    effort: null,
   },
   muse: {
     modes: [],
@@ -194,14 +186,6 @@ export function parseGrokModels(text) {
     .map((line) => /^\s*[*-]\s+(\S+)/.exec(line)?.[1])
     .filter(Boolean)
     .map((id) => ({ id, label: id }));
-}
-
-/** ~/.kimi-code/config.toml: its [models."id"] tables. */
-export function parseKimiModels(text) {
-  return [...text.matchAll(/^\[models\."([^"]+)"\]\s*$/gm)].map((m) => ({
-    id: m[1],
-    label: m[1].replace(/^kimi-code\//, ""),
-  }));
 }
 
 /** Claude Code takes aliases for the latest of each family. */

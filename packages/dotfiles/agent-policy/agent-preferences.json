@@ -9,8 +9,7 @@
     "GROK_TELEMETRY_ENABLED": "0",
     "GROK_FEEDBACK_ENABLED": "0",
     "GROK_TELEMETRY_MIXPANEL_ENABLED": "0",
-    "GROK_TELEMETRY_TRACE_UPLOAD": "0",
-    "KIMI_DISABLE_TELEMETRY": "1"
+    "GROK_TELEMETRY_TRACE_UPLOAD": "0"
   },
   "agy": {
     "json": {
@@ -199,22 +198,6 @@
         "contributor_mode_enabled": true,
         "contributor_mode_disclosure_acknowledged": true
       },
-      "remove": []
-    }
-  },
-  "kimi": {
-    "configToml": {
-      "topLevel": {
-        "telemetry": "false"
-      },
-      "sections": {},
-      "remove": []
-    },
-    "tuiToml": {
-      "topLevel": {
-        "theme": "\"auto\""
-      },
-      "sections": {},
       "remove": []
     }
   }

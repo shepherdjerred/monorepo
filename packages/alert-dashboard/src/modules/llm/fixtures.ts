@@ -17,7 +17,7 @@ import {
   BillingModeSchema,
   CreateVirtualKeyInputSchema,
   DailySpendQuerySchema,
-  ProviderSchema,
+  RecordedProviderSchema,
   SetPriorityRequestSchema,
   ToggleKeyRequestSchema,
   UpsertAliasRequestSchema,
@@ -214,7 +214,9 @@ function buildFixtureUpstreamApp(state: FixtureState): Hono {
     const sessionParam = c.req.query("session_id");
     const limitParam = c.req.query("limit");
     const provider =
-      providerParam === undefined ? null : ProviderSchema.parse(providerParam);
+      providerParam === undefined
+        ? null
+        : RecordedProviderSchema.parse(providerParam);
     const billingMode =
       billingParam === undefined ? null : BillingModeSchema.parse(billingParam);
     const limit =

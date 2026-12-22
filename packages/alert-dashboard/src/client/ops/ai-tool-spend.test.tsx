@@ -23,9 +23,9 @@ function usage(source: string, monthToDateUsd: number): Signal {
 }
 
 const TOOLS: readonly Signal[] = [
-  usage("kimi", 3.94),
+  usage("grok", 3.94),
   usage("claude-code", 412.37),
-  usage("cursor", 21.18),
+  usage("muse", 21.18),
   usage("codex", 188.02),
 ];
 
@@ -35,8 +35,8 @@ describe("toolSpend", () => {
     expect(spend.rows.map((row) => [row.label, row.monthToDateUsd])).toEqual([
       ["Claude Code", 412.37],
       ["Codex", 188.02],
-      ["Cursor", 21.18],
-      ["Kimi", 3.94],
+      ["Muse", 21.18],
+      ["Grok", 3.94],
     ]);
     expect(spend.totalUsd).toBeCloseTo(625.51, 6);
     expect(spend.invalid).toEqual([]);
@@ -58,9 +58,9 @@ describe("toolSpend", () => {
 
   it("keeps a signal with incomplete attributes out of the total", () => {
     const missing = tool("codex", { source: "codex" });
-    const text = tool("cursor", { source: "cursor", monthToDateUsd: "21.18" });
-    const spend = toolSpend([usage("kimi", 4), missing, text]);
-    expect(spend.rows.map((row) => row.source)).toEqual(["kimi"]);
+    const text = tool("muse", { source: "muse", monthToDateUsd: "21.18" });
+    const spend = toolSpend([usage("grok", 4), missing, text]);
+    expect(spend.rows.map((row) => row.source)).toEqual(["grok"]);
     expect(spend.totalUsd).toBe(4);
     expect(spend.invalid).toEqual([missing, text]);
   });
@@ -85,8 +85,8 @@ describe("ToolSpendPanel", () => {
     ).toEqual([
       ["Claude Code", "$412.37"],
       ["Codex", "$188.02"],
-      ["Cursor", "$21.18"],
-      ["Kimi", "$3.94"],
+      ["Muse", "$21.18"],
+      ["Grok", "$3.94"],
       ["Total", "$625.51"],
     ]);
     expect(html).toContain(
@@ -108,7 +108,7 @@ describe("ToolSpendPanel", () => {
   it("renders a signal with incomplete attributes as an alert naming it", () => {
     const html = renderToStaticMarkup(
       <ToolSpendPanel
-        signals={[usage("kimi", 4), tool("codex", { source: "codex" })]}
+        signals={[usage("grok", 4), tool("codex", { source: "codex" })]}
       />,
     );
     expect(html).toContain(

@@ -106,7 +106,7 @@ test("Usage shows each agent once, including detached helpers and quiet agents f
     ]),
   );
   const reports = new Map([["t1", { address: "t1", space_name: "Work" }]]);
-  const usage = { provider: "kimi" };
+  const usage = { provider: "muse" };
   const cache = new Map([
     ["t2", { usage, fingerprint: usageFingerprint(quiet) }],
   ]);
@@ -132,9 +132,9 @@ test("Usage labels unnamed agents by provider instead of an automatic numeric ta
     usageAgentName({
       terminal,
       agent: { tab_name: "1" },
-      usage: { provider: "kimi" },
+      usage: { provider: "muse" },
     }),
-  ).toBe("Kimi Code");
+  ).toBe("Meta Muse");
   expect(
     usageAgentName({ terminal, agent: { tab_name: "1", app: "claude-code" } }),
   ).toBe("Claude Code");

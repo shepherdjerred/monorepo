@@ -126,7 +126,7 @@ fn parse_subscription_usage_event(
     }
 
     Some(QuotaSnapshot {
-        provider: Provider::Meta,
+        provider: Provider::Meta.into(),
         account_key: "default".to_owned(),
         source_cli: SOURCE_CLI.to_owned(),
         host: caller_host.to_owned(),
@@ -158,7 +158,7 @@ fn parse_muse_key_response(
     }
 
     Some(QuotaSnapshot {
-        provider: Provider::Meta,
+        provider: Provider::Meta.into(),
         account_key: "default".to_owned(),
         source_cli: SOURCE_CLI.to_owned(),
         host: caller_host.to_owned(),

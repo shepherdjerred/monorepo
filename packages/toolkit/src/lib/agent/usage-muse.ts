@@ -255,7 +255,6 @@ export async function readMuseUsage(
   if (log === undefined) return {};
   const usage = await readLiveTranscriptUsage({
     home: input.home,
-    provider: "muse",
     terminalId: input.id,
     filePath: log,
     read: async () => {

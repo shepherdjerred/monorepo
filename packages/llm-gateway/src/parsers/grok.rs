@@ -30,7 +30,7 @@ pub fn parse_http(exchange: &HttpExchange<'_>) -> ParsedExchange {
         let windows = parse_x_ratelimit_headers(exchange.response_headers, exchange.ended_at);
         if plan_tier.is_some() || !windows.is_empty() {
             parsed.quotas.push(QuotaSnapshot {
-                provider: Provider::Xai,
+                provider: Provider::Xai.into(),
                 account_key: "default".to_owned(),
                 source_cli: SOURCE_CLI.to_owned(),
                 host: exchange.caller_host.to_owned(),
@@ -46,7 +46,7 @@ pub fn parse_http(exchange: &HttpExchange<'_>) -> ParsedExchange {
     let windows = parse_x_ratelimit_headers(exchange.response_headers, exchange.ended_at);
     if !windows.is_empty() {
         parsed.quotas.push(QuotaSnapshot {
-            provider: Provider::Xai,
+            provider: Provider::Xai.into(),
             account_key: "default".to_owned(),
             source_cli: SOURCE_CLI.to_owned(),
             host: exchange.caller_host.to_owned(),
@@ -185,7 +185,7 @@ pub fn parse_grok_usage_body(
         .ok_or_else(|| GatewayError::BadRequest("grok usage resetsAt is invalid".to_owned()))?;
 
     Ok(QuotaSnapshot {
-        provider: Provider::Xai,
+        provider: Provider::Xai.into(),
         account_key: "default".to_owned(),
         source_cli: GROK_USAGE_SOURCE_CLI.to_owned(),
         host: host.to_owned(),
@@ -415,7 +415,7 @@ mod tests {
         });
         let captured_at = Utc::now();
         let snapshot = parse_grok_usage_body(&body, "macbook", captured_at)?;
-        assert_eq!(snapshot.provider, Provider::Xai);
+        assert_eq!(snapshot.provider, Provider::Xai.into());
         assert_eq!(snapshot.plan_tier.as_deref(), Some("Premium"));
         assert_eq!(snapshot.source_cli, GROK_USAGE_SOURCE_CLI);
         assert_eq!(snapshot.windows.len(), 1);

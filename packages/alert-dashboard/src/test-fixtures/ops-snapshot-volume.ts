@@ -248,10 +248,10 @@ const QUOTA_WINDOWS: readonly QuotaWindow[] = [
   ["antigravity", "antigravity-gemini-weekly", "weekly", 0.37, 120],
   ["antigravity", "antigravity-3p-5h", "modelScoped", 0.91, 1.2],
   ["antigravity", "antigravity-3p-weekly", "weekly", 0.37, 120],
-  ["cursor", "monthly", "monthly", 0.74, 260],
+  ["grok", "monthly", "monthly", 0.74, 260],
   ["grok", "weekly", "weekly", 0.12, 140],
-  ["kimi", "five-hour", "rolling", 0.05, 4.4],
-  ["kimi", "shared", "providerDefined", 0.29, 400],
+  ["grok", "five-hour", "rolling", 0.05, 4.4],
+  ["grok", "shared", "providerDefined", 0.29, 400],
   ["muse", "five-hour", "rolling", 0.66, 0.8],
   ["muse", "weekly", "weekly", 0.44, 75],
 ];
@@ -314,8 +314,8 @@ function aiSpendSignals(): SignalInput[] {
     ["claude", 412.37],
     ["codex", 188.02],
     ["antigravity", 64.5],
-    ["cursor", 21.18],
-    ["kimi", 3.94],
+    ["grok", 21.18],
+    ["muse", 3.94],
   ] as const;
   return [
     ...fixtureApiSpendSignals({ healthy: true }),

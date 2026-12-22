@@ -101,12 +101,6 @@ export function pricingCatalogFingerprint(models: Catalog = MODELS): string {
     .digest("hex");
 }
 
-export function resolveKimiModelCandidates(model: string): readonly string[] {
-  const bare = model.replace(/^kimi-code\//u, "");
-  const api = bare.startsWith("kimi-") ? bare : `kimi-${bare}`;
-  return [...new Set([model, api])];
-}
-
 function validatedUsageNumber(
   source: string,
   value: unknown,
@@ -264,15 +258,6 @@ export function epochTimestamp(
   return new Date(Math.floor(value / unitsPerMs)).toISOString();
 }
 
-export async function pathExists(filePath: string): Promise<boolean> {
-  try {
-    await stat(filePath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function rows<T extends z.ZodType>(
   database: Database,
   sql: string,
@@ -332,10 +317,6 @@ export async function readImmutableDatabase(
       constants.SQLITE_OPEN_READONLY | constants.SQLITE_OPEN_URI,
     );
   }
-}
-
-export function kimiSessionsDir(home: string): string {
-  return path.join(home, ".kimi-code/sessions");
 }
 
 export function museRoot(home: string): string {

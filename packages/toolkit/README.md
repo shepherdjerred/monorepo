@@ -300,15 +300,14 @@ optional metadata. Arbitrary environment variables are never recorded.
 Codex uses `CODEX_THREAD_ID` directly. Grok uses `GROK_SESSION_ID` directly;
 `GROK_AGENT` still fails closed when that session id is missing. Antigravity
 uses `ANTIGRAVITY_CONVERSATION_ID` (or `ANTIGRAVITY_TRAJECTORY_ID`);
-`ANTIGRAVITY_AGENT` fails closed when neither is set. Kimi (`KIMI_SESSION_ID`)
-and Muse (`MUSE_SESSION_ID`) fall back to the per-launch `AGENT_LAUNCH_ID` UUID
-exported by `agent-exec` when `AGENT_CLI` (or `AI_AGENT`) names `kimi` or
-`muse`; harnesses with native session hooks never fall back to
-`AGENT_LAUNCH_ID`. The dotfiles install a Claude SessionStart hook through
-`CLAUDE_ENV_FILE` and a Cursor Shell `preToolUse` hook through `updated_input`.
-They forward the native session ID and select the child harness when another
-harness launched it. An earlier session id wins when several are set, unless
-`TRACKER_ACTOR_HARNESS` names the child. Agent environments (including
+`ANTIGRAVITY_AGENT` fails closed when neither is set. Muse (`MUSE_SESSION_ID`)
+falls back to the per-launch `AGENT_LAUNCH_ID` UUID exported by `agent-exec`
+when `AGENT_CLI` (or `AI_AGENT`) names `muse`; harnesses with native session
+hooks never fall back to `AGENT_LAUNCH_ID`. The dotfiles install a Claude
+SessionStart hook through `CLAUDE_ENV_FILE`. It forwards the native session ID
+and selects the child harness when another harness launched it. An earlier
+session id wins when several are set, unless `TRACKER_ACTOR_HARNESS` names the
+child. Agent environments (including
 `agent-exec` git/GitHub config paths and harness markers) never default to a
 human identity in interactive PTYs and refuse `human:*` actor keys or
 `TRACKER_ACTOR_KIND=human`.
@@ -891,7 +890,7 @@ toolkit agent backfill --dry-run --limit 200 --json
   Herdr confirms that a previously reported local agent has returned to a bare
   root shell, the daemon ends only that prior agent and preserves the
   terminal's priority.
-- **`identity-hook`** is the canonical `claude-code`, `cursor`, and `codex`
+- **`identity-hook`** is the canonical `claude-code` and `codex`
   session hook (`--event start|end`), writing local session state and
   best-effort registering/ending the session in `packages/agents` (`toolkit
   tracker identity-hook` delegates here).
@@ -2519,7 +2518,7 @@ toolkit pinterest api <GET|POST|PATCH|DELETE> <v5-path> [--file <json>|--input-j
 
 ## LLM gateway proxy (`toolkit llm proxy`)
 
-`toolkit llm proxy` manages opt-in routing of coding-agent CLIs (`claude`, `codex`, `grok`, `agy`, `muse`, `kimi`) through the homelab LLM gateway forward proxy and syncs its CA certificate cross-platform (macOS, Linux, Windows). It requires no credentials.
+`toolkit llm proxy` manages opt-in routing of coding-agent CLIs (`claude`, `codex`, `grok`, `agy`, `muse`) through the homelab LLM gateway forward proxy and syncs its CA certificate cross-platform (macOS, Linux, Windows). It requires no credentials.
 
 ```bash
 toolkit llm proxy sync-ca [--url https://llm-gateway.tailnet-1a49.ts.net] [--json]
@@ -2531,7 +2530,7 @@ toolkit llm proxy env <cli> [--format sh|fish|powershell|json] [--launch-id <id>
 
 State lives under `~/.toolkit/llm-gateway/`: `config.json` (`enabled`, `proxyUrl`, `adminUrl`), `ca.pem` (the gateway CA), and `ca-bundle.pem` (OS system root certificates plus `ca.pem`). `sync-ca` fetches `${adminUrl}/ca.pem`, validates PEM certificate boundaries, writes `ca.pem`, and builds `ca-bundle.pem` from macOS `SystemRootCertificates.keychain`, Linux `/etc/ssl/certs/ca-certificates.crt` (or `/etc/pki/tls/certs/ca-bundle.crt`), or Windows `Cert:\LocalMachine\Root`.
 
-`proxy env` emits `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`, `NO_PROXY=localhost,127.0.0.1,::1,.tailnet-1a49.ts.net`, `no_proxy`, and the CLI's CA trust variable (`NODE_EXTRA_CA_CERTS` for `claude`/`kimi` plus `NODE_USE_ENV_PROXY=1` for `kimi`, `CODEX_CA_CERTIFICATE` for `codex`, and `SSL_CERT_FILE` + `REQUESTS_CA_BUNDLE` pointing to `ca-bundle.pem` for `grok`/`agy`/`muse`). When disabled and `LLM_GATEWAY_PROXY_URL` is unset, `proxy env` emits nothing (`{}` for `--format json`) and exits 0; when enabled with a missing CA file it exits 1 with remediation instructions. Setting `LLM_GATEWAY_PROXY_URL` activates proxy env generation for a single shell or command without editing `config.json`. The agent shell wrappers (`agent-exec`, PowerShell `Invoke-AgentCli`, and Windows MSYS2 fish `__agent_exec`) activate automatically only when `config.json` is enabled or `LLM_GATEWAY_PROXY_URL` is set.
+`proxy env` emits `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`, `NO_PROXY=localhost,127.0.0.1,::1,.tailnet-1a49.ts.net`, `no_proxy`, and the CLI's CA trust variable (`NODE_EXTRA_CA_CERTS` for `claude`, `CODEX_CA_CERTIFICATE` for `codex`, and `SSL_CERT_FILE` + `REQUESTS_CA_BUNDLE` pointing to `ca-bundle.pem` for `grok`/`agy`/`muse`). When disabled and `LLM_GATEWAY_PROXY_URL` is unset, `proxy env` emits nothing (`{}` for `--format json`) and exits 0; when enabled with a missing CA file it exits 1 with remediation instructions. Setting `LLM_GATEWAY_PROXY_URL` activates proxy env generation for a single shell or command without editing `config.json`. The agent shell wrappers (`agent-exec`, PowerShell `Invoke-AgentCli`, and Windows MSYS2 fish `__agent_exec`) activate automatically only when `config.json` is enabled or `LLM_GATEWAY_PROXY_URL` is set.
 
 ## Configuration
 

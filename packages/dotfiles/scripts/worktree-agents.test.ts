@@ -6,12 +6,11 @@ import {
   parseAgyModels,
   parseCodexModels,
   parseGrokModels,
-  parseKimiModels,
 } from "../private_dot_config/herdr-app/mods/my-worktree/agents.js";
 
 test("every Brim provider has a capability entry", () => {
   expect(Object.keys(AGENTS).sort()).toEqual(
-    ["antigravity", "claude-code", "codex", "grok", "kimi", "muse"].sort(),
+    ["antigravity", "claude-code", "codex", "grok", "muse"].sort(),
   );
 });
 
@@ -45,9 +44,6 @@ test("choices become each CLI's own flags and export AGENT_EFFORT when configure
     env: { AGENT_EFFORT: "max" },
   });
   expect(
-    agentArgs("kimi", { mode: "plan", model: null, effort: null }),
-  ).toEqual({ args: ["--plan"], safe: true, env: {} });
-  expect(
     agentArgs("grok", { mode: "plan", model: null, effort: null }),
   ).toEqual({ args: ["--permission-mode", "plan"], safe: true, env: {} });
 });
@@ -56,7 +52,9 @@ test.each([
   ["antigravity", "plan"],
   ["antigravity", "accept-edits"],
   ["antigravity", "auto"],
-  ["kimi", "plan"],
+  ["claude-code", "plan"],
+  ["claude-code", "auto"],
+  ["grok", "plan"],
 ])("%s %s bypasses default wrapper flags", (provider, mode) => {
   expect(agentArgs(provider, { mode, model: null, effort: null }).safe).toBe(
     true,
@@ -119,8 +117,8 @@ test("a choice the agent doesn't offer is an error", () => {
     agentArgs("codex", { mode: "plan", model: null, effort: null }),
   ).toThrow("codex has no mode plan");
   expect(() =>
-    agentArgs("kimi", { mode: null, model: null, effort: "high" }),
-  ).toThrow("kimi takes no effort");
+    agentArgs("opencode", { mode: null, model: null, effort: "high" }),
+  ).toThrow("opencode takes no effort");
   expect(capabilities("opencode")).toEqual({
     modes: [],
     efforts: [],
@@ -150,7 +148,7 @@ test("Codex models come listed, ordered, with their reasoning levels", () => {
   expect(() => parseCodexModels("{}")).toThrow("No models");
 });
 
-test("agy, grok and kimi catalogs parse from their own output", () => {
+test("agy and grok catalogs parse from their own output", () => {
   expect(
     parseAgyModels(
       "Fetching available models...\ngemini-3.8-flash-high\tGemini 3.8 Flash (High)\nclaude-sonnet-4-6\tClaude Sonnet 4.6\n",
@@ -164,12 +162,4 @@ test("agy, grok and kimi catalogs parse from their own output", () => {
       "You are logged in.\n\nDefault model: grok-4.7\n\nAvailable models:\n  * grok-4.7 (default)\n  - grok-4.6\n",
     ).map((m) => m.id),
   ).toEqual(["grok-4.7", "grok-4.6"]);
-  expect(
-    parseKimiModels(
-      'default_model = "kimi-code/k3.1-pro"\n[models."kimi-code/k3"]\nx = 1\n[models."kimi-code/k3.1-pro"]\n',
-    ),
-  ).toEqual([
-    { id: "kimi-code/k3", label: "k3" },
-    { id: "kimi-code/k3.1-pro", label: "k3.1-pro" },
-  ]);
 });

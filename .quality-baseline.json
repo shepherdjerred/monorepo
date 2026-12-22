@@ -61,7 +61,6 @@
   },
   "php-suppressions": {},
   "shellcheck-disable": {
-    "packages/dotfiles/dot_local/bin/executable_hc-agent-status": 2,
     "packages/dotfiles/dot_local/share/agent-bin/executable_agent-exec": 1,
     "packages/dotfiles/dot_local/share/agent-bin/executable_codex": 1
   },
@@ -155,11 +154,11 @@
     "packages/charts/tests/http_integration_test.rs": 595,
     "packages/ci-cache/src/store.rs": 1292,
     "packages/ci-cache/tests/protocols_and_eviction.rs": 704,
-    "packages/dotfiles/private_dot_config/herdr-app/mods/my-agents/main.js": 2190,
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-agents/main.js": 2186,
     "packages/dotfiles/private_dot_config/herdr-app/mods/my-menu/main.js": 979,
-    "packages/dotfiles/private_dot_config/herdr-app/mods/my-spaces/main.js": 1542,
-    "packages/dotfiles/private_dot_config/herdr-app/mods/my-takeover/main.js": 1999,
-    "packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/main.js": 1880,
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-spaces/main.js": 1541,
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-takeover/main.js": 1991,
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/main.js": 1875,
     "packages/glitter-boys-launcher/crates/launcher-app/src/ui/dialogs.rs": 581,
     "packages/glitter-boys-launcher/crates/launcher-core/src/diagnostics.rs": 763,
     "packages/glitter-boys-launcher/crates/launcher-core/src/install.rs": 517,

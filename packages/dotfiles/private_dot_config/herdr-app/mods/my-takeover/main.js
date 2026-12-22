@@ -30,7 +30,6 @@ import {
   parseAgyModels,
   parseCodexModels,
   parseGrokModels,
-  parseKimiModels,
 } from "./agents.js";
 
 const CATALOGS = {
@@ -43,10 +42,6 @@ const CATALOGS = {
   antigravity: async (on) =>
     parseAgyModels(await output("agy", ["models"], on)),
   grok: async (on) => parseGrokModels(await output("grok", ["models"], on)),
-  kimi: async (on, userHome) =>
-    parseKimiModels(
-      (await readTextFile(`${userHome}/.kimi-code/config.toml`, { on })) ?? "",
-    ),
 };
 
 async function output(command, args, on) {
@@ -84,7 +79,6 @@ const PROVIDER = {
   gemini: "antigravity",
   grok: "grok",
   "grok-build": "grok",
-  kimi: "kimi",
   muse: "muse",
 };
 
@@ -93,7 +87,6 @@ const DISPLAY_NAME = {
   codex: "Codex",
   antigravity: "Antigravity",
   grok: "Grok",
-  kimi: "Kimi",
   muse: "Muse",
 };
 
@@ -102,7 +95,6 @@ const ICON = {
   codex: "mods/my-status/icons/codex.svg",
   antigravity: "mods/my-status/icons/antigravity.svg",
   grok: "icons/grok.svg",
-  kimi: "mods/my-status/icons/kimi.svg",
   muse: "icons/muse.svg",
 };
 

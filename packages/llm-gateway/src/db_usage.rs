@@ -1,6 +1,7 @@
 use crate::db::u64_to_i64;
 use crate::types::{
-    BillingMode, CostBasis, GatewayError, Provider, SpendEventRecord, TraceArchiveRow, TraceQuery,
+    BillingMode, CostBasis, GatewayError, RecordedProvider, SpendEventRecord, TraceArchiveRow,
+    TraceQuery,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -88,7 +89,7 @@ pub(crate) fn row_to_trace(row: &PgRow) -> Result<TraceArchiveRow, GatewayError>
         span_id: decode_col(row, "span_id")?,
         parent_span_id: decode_col(row, "parent_span_id")?,
         billing_mode: parse_billing_mode(&billing_mode_raw)?,
-        provider: Provider::parse(&provider_raw)?,
+        provider: RecordedProvider::parse(&provider_raw)?,
         model: decode_col(row, "model")?,
         caller: decode_col(row, "caller")?,
         host: decode_col(row, "host")?,
@@ -146,8 +147,8 @@ pub(crate) async fn query_traces_pg(
 
 fn push_trace_filters(builder: &mut QueryBuilder<'_, Postgres>, query: TraceQuery) {
     if let Some(provider) = query.provider {
-        builder.push(" AND provider = ");
-        builder.push_bind(provider.as_str().to_owned());
+        builder.push(" AND provider = ANY(");
+        builder.push_bind(provider.storage_labels()).push(")");
     }
     if let Some(mode) = query.billing_mode {
         builder.push(" AND billing_mode = ");
@@ -471,27 +472,16 @@ fn merge_into_summary(entry: &mut SessionUsageSummary, ev: &SpendEventRecord) {
         entry.provider = ev.provider.as_str().to_owned();
         entry.caller = ev.caller.clone();
         entry.billing_mode = ev.billing_mode.as_str().to_owned();
-        override_if_some(&mut entry.launch_id, &ev.launch_id);
-        override_if_some(&mut entry.agent_key, &ev.agent_key);
-        override_if_some(&mut entry.session_id, &ev.session_id);
-        override_if_some(&mut entry.hc_terminal, &ev.hc_terminal);
-    } else {
-        fill_if_none(&mut entry.launch_id, &ev.launch_id);
-        fill_if_none(&mut entry.agent_key, &ev.agent_key);
-        fill_if_none(&mut entry.session_id, &ev.session_id);
-        fill_if_none(&mut entry.hc_terminal, &ev.hc_terminal);
     }
-}
-
-fn override_if_some(dst: &mut Option<String>, src: &Option<String>) {
-    if src.is_some() {
-        *dst = src.clone();
-    }
-}
-
-fn fill_if_none(dst: &mut Option<String>, src: &Option<String>) {
-    if dst.is_none() {
-        *dst = src.clone();
+    for (dst, src) in [
+        (&mut entry.launch_id, &ev.launch_id),
+        (&mut entry.agent_key, &ev.agent_key),
+        (&mut entry.session_id, &ev.session_id),
+        (&mut entry.hc_terminal, &ev.hc_terminal),
+    ] {
+        if src.is_some() && (is_newer || dst.is_none()) {
+            *dst = src.clone();
+        }
     }
 }
 

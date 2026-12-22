@@ -923,7 +923,7 @@ test("a model flag picks a routable catalog model from a grouped select", async 
   ).toEqual(["Current", "Deprecated", "Other"]);
   const listed = optionTexts();
   expect(listed.join("\n")).not.toContain("text-embedding-3-small");
-  expect(listed.join("\n")).not.toContain("kimi-k3.1-pro");
+  expect(listed.join("\n")).not.toContain("grok-4.7");
   expect(listed.at(-1)).toBe(CUSTOM);
   expect(customInput(page)).toBeNull();
   expect(modelNotice(page)).toBeNull();

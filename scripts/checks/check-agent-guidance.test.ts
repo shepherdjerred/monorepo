@@ -256,19 +256,14 @@ describe("agent guidance guard", () => {
     expect(rules(entries)).toContain("claude-compatibility");
   });
 
-  test("rejects repository Cursor prose and client-specific skill copies", () => {
+  test("rejects repository Gemini prose and client-specific skill copies", () => {
     const entries = validFixture();
     entries.push(
-      file("packages/app/.cursor/rules/local.mdc", "duplicated prose"),
       file("packages/app/GEMINI.md", "duplicated guidance"),
       file(".claude/skills/delivery/SKILL.md", "duplicated skill"),
       skill(
         "packages/app/.claude/skills/package-copy/SKILL.md",
         "package-copy",
-      ),
-      skill(
-        "packages/dotfiles/private_dot_cursor/skills/cursor-copy/SKILL.md",
-        "cursor-copy",
       ),
       skill(
         "packages/dotfiles/dot_gemini/config/skills/gemini-copy/SKILL.md",
@@ -281,11 +276,10 @@ describe("agent guidance guard", () => {
       skill(".gemini/config/skills/literal-copy/SKILL.md", "literal-copy"),
     );
     const found = rules(entries);
-    expect(found).toEqual(expect.arrayContaining(["repository-cursor-rule"]));
     expect(found).toContain("repository-gemini-guidance");
     expect(
       found.filter((rule) => rule === "duplicate-client-skill"),
-    ).toHaveLength(6);
+    ).toHaveLength(5);
   });
 
   test("rejects an oversized personal skill catalog", () => {
@@ -311,10 +305,7 @@ describe("agent guidance guard", () => {
 
   test("ignores archived sandbox guidance", () => {
     const entries = validFixture();
-    entries.push(
-      file("sandbox/archive/old/AGENTS.md", "x\n".repeat(1000)),
-      file("sandbox/archive/old/.cursor/rules/old.mdc", "old"),
-    );
+    entries.push(file("sandbox/archive/old/AGENTS.md", "x\n".repeat(1000)));
     expect(validateAgentGuidance(entries)).toEqual([]);
   });
 });

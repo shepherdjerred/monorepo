@@ -42,9 +42,7 @@ export const AGENT_ENVIRONMENT_MARKERS = [
   "ANTIGRAVITY_AGENT",
   "CLAUDECODE",
   "CODEX_HOME",
-  "CURSOR_AGENT",
   "GROK_AGENT",
-  "KIMI_AGENT",
   "MUSE_AGENT",
   "HC_AGENT_APP",
 ] as const;
@@ -105,16 +103,14 @@ export function detectNativeSession(
   ])[] = [
     ["codex", rawNonEmpty(env["CODEX_THREAD_ID"])],
     ["claude-code", rawNonEmpty(env["CLAUDE_CODE_SESSION_ID"])],
-    ["cursor", rawNonEmpty(env["CURSOR_CONVERSATION_ID"])],
     ["grok", rawNonEmpty(env["GROK_SESSION_ID"])],
     [
       "antigravity",
       rawNonEmpty(env["ANTIGRAVITY_CONVERSATION_ID"]) ??
         rawNonEmpty(env["ANTIGRAVITY_TRAJECTORY_ID"]),
     ],
-    ["kimi", rawNonEmpty(env["KIMI_SESSION_ID"])],
     ["muse", rawNonEmpty(env["MUSE_SESSION_ID"])],
-    ...(launchId !== undefined && (cli === "kimi" || cli === "muse")
+    ...(launchId !== undefined && cli === "muse"
       ? ([[cli, launchId]] as const)
       : []),
   ];

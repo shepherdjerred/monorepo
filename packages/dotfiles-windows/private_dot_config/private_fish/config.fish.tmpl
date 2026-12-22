@@ -146,12 +146,6 @@ function __agent_exec
             echo 'Unsafe permission mode for AGENT_SAFE' >&2; return 2
           end
       end
-      if test "$name" = kimi; and contains -- "$arg" --auto -y
-        echo "$arg conflicts with AGENT_SAFE" >&2; return 2
-      end
-      if test "$name" = kimi; and string match -q -- '--auto=*' "$arg"
-        echo "$arg conflicts with AGENT_SAFE" >&2; return 2
-      end
       if test "$name" = agy; and string match -q -- '--settings' "$arg"; or test "$name" = agy; and string match -q -- '--settings=*' "$arg"; or test "$name" = agy; and string match -q -- '--sandbox=*' "$arg"
         echo "$arg conflicts with AGENT_SAFE session settings" >&2; return 2
       end
@@ -233,7 +227,7 @@ function __agent_exec
     CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 GROK_MEMORY=0 DO_NOT_TRACK=1 \
     DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1 \
     GROK_TELEMETRY_ENABLED=0 GROK_FEEDBACK_ENABLED=0 GROK_TELEMETRY_MIXPANEL_ENABLED=0 \
-    GROK_TELEMETRY_TRACE_UPLOAD=0 KIMI_DISABLE_TELEMETRY=1 \
+    GROK_TELEMETRY_TRACE_UPLOAD=0 \
     $executable $bypass $rest
 end
 
@@ -241,7 +235,6 @@ end
 command -q claude; and function claude --wraps claude; __agent_exec claude --dangerously-skip-permissions -- $argv; end
 command -q agy; and function agy --wraps agy; __agent_exec agy --dangerously-skip-permissions -- $argv; end
 command -q grok; and function grok --wraps grok; __agent_exec grok --permission-mode auto --no-memory -- $argv; end
-command -q kimi; and function kimi --wraps kimi; __agent_exec kimi --auto -- $argv; end
 if command -q muse; or __muse_binary >/dev/null
   function muse --wraps muse
     switch "$argv[1]"

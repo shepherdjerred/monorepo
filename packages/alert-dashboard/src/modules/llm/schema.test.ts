@@ -13,7 +13,6 @@ import {
   ModelAliasSchema,
   ProviderPrioritySchema,
   ProviderSchema,
-  QuotaProviderSchema,
   QuotaSnapshotSchema,
   QuotaWindowSchema,
   SetPriorityRequestSchema,
@@ -44,7 +43,6 @@ describe("LLM Gateway enum and virtual key schemas", () => {
       "groq",
       "xai",
       "meta",
-      "moonshot",
     ]) {
       expect(ProviderSchema.parse(provider)).toBe(provider);
     }
@@ -120,8 +118,8 @@ describe("LLM Gateway enum and virtual key schemas", () => {
   });
 });
 
-describe("LLM Gateway policy, quota, and priority schemas", () => {
-  it("validates budgets, aliases, kill switches, quotas, and priorities", () => {
+describe("LLM Gateway policy schemas", () => {
+  it("validates budgets, aliases, and kill switches", () => {
     const budgetReq = UpsertBudgetRequestSchema.parse({
       virtual_key_id: UUID_1,
       period: "daily",
@@ -189,6 +187,19 @@ describe("LLM Gateway policy, quota, and priority schemas", () => {
       updated_at: TS,
     });
     expect(alias.enabled).toBe(true);
+    expect(
+      ModelAliasSchema.parse({
+        ...alias,
+        target_provider: "moonshot",
+        fallback_provider: "kimi",
+      }),
+    ).toMatchObject({ target_provider: "moonshot", fallback_provider: "kimi" });
+    expect(
+      UpsertAliasRequestSchema.safeParse({
+        ...aliasReq,
+        target_provider: "moonshot",
+      }).success,
+    ).toBe(false);
 
     expect(AliasSlugSchema.parse("smart-v2.1_beta")).toBe("smart-v2.1_beta");
     expect(() => AliasSlugSchema.parse("bad/slug")).toThrow();
@@ -224,7 +235,11 @@ describe("LLM Gateway policy, quota, and priority schemas", () => {
       updated_at: TS,
     });
     expect(ks.active).toBe(false);
+  });
+});
 
+describe("LLM Gateway quota and priority schemas", () => {
+  it("validates quota snapshots, windows, and priority updates", () => {
     const quota = QuotaSnapshotSchema.parse({
       provider: "anthropic",
       account_key: "personal-claude",
@@ -245,9 +260,14 @@ describe("LLM Gateway policy, quota, and priority schemas", () => {
     });
     expect(quota.windows).toHaveLength(1);
 
-    expect(QuotaProviderSchema.parse("cursor")).toBe("cursor");
-    expect(QuotaProviderSchema.parse("kimi")).toBe("kimi");
-    expect(() => QuotaProviderSchema.parse("bedrock")).toThrow();
+    for (const provider of ["moonshot", "kimi", "cursor"]) {
+      expect(QuotaSnapshotSchema.parse({ ...quota, provider }).provider).toBe(
+        provider,
+      );
+    }
+    expect(() =>
+      QuotaSnapshotSchema.parse({ ...quota, provider: "bedrock" }),
+    ).toThrow();
 
     expect(
       QuotaWindowSchema.parse({
@@ -270,7 +290,7 @@ describe("LLM Gateway policy, quota, and priority schemas", () => {
     expect(
       QuotaSnapshotSchema.parse({
         ...quota,
-        provider: "cursor",
+        provider: "xai",
         credits_balance: 48.5,
       }).credits_balance,
     ).toBe("$48.5");
@@ -311,6 +331,14 @@ describe("LLM Gateway policy, quota, and priority schemas", () => {
       updated_at: TS,
     });
     expect(priority.provider).toBe("anthropic");
+    expect(
+      ProviderPrioritySchema.parse({ ...priority, provider: "moonshot" })
+        .provider,
+    ).toBe("moonshot");
+    expect(
+      SetPriorityRequestSchema.safeParse({ ...priorityReq, provider: "kimi" })
+        .success,
+    ).toBe(false);
   });
 });
 
@@ -341,6 +369,15 @@ describe("LLM Gateway trace and spend schemas", () => {
       started_at: TS,
     });
     expect(traceRow.billing_mode).toBe("subscription");
+    expect(
+      TraceArchiveRowSchema.parse({ ...traceRow, provider: "moonshot" })
+        .provider,
+    ).toBe("moonshot");
+    expect(TracesQuerySchema.parse({ provider: "kimi" }).provider).toBe("kimi");
+    expect(
+      TraceArchiveRowSchema.safeParse({ ...traceRow, provider: "bedrock" })
+        .success,
+    ).toBe(false);
 
     const spendRow = SpendSummaryRowSchema.parse({
       caller: "scout-for-lol",

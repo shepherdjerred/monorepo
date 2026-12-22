@@ -79,10 +79,6 @@ Library/Application Support/eza/theme.yml
 .config/contact-profiles
 install-fastmail-contacts.sh
 .config/zed
-.cursor/hooks.json
-.cursor/mcp.json
-.cursor/rules
-Library/Application Support/Cursor
 Library/Application Support/Sublime Text
 install-sublime-package-control.sh
 set-default-apps.sh
@@ -118,17 +114,14 @@ AGENTS.md
 .agents
 .claude
 .codex
-.cursor
 .gemini
 .grok
-.kimi-code
 .config/agent
 .config/muse
 .config/opencode
 .local/share/agent-bin
 .local/share/agent-statusline.mjs
 .local/share/toolkit
-.local/bin/hc-agent-status
 install-claude-managed-settings.sh
 # Toolchains: mise runs in shims mode for the shell, with no runtimes installed.
 .bunfig.toml

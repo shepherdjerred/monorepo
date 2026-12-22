@@ -459,7 +459,7 @@ mod tests {
 
         metrics.record_turn(&turn);
         metrics.record_quota(&QuotaSnapshot {
-            provider: Provider::Anthropic,
+            provider: Provider::Anthropic.into(),
             account_key: "default".to_owned(),
             source_cli: "claude".to_owned(),
             host: "macbook".to_owned(),

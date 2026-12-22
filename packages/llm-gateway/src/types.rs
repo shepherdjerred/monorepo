@@ -1,12 +1,16 @@
 use crate::db_usage::{SessionUsageQuery, SessionUsageSummary};
 pub use crate::parsers::agy_quota::{AgyQuotaResponse, AgyQuotaRpc, AgyQuotaShape, AgyQuotaStatus};
 pub use crate::pricing::{CostBasis, DailySpendRow, SpendSummaryRow};
-use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use thiserror::Error;
 use uuid::Uuid;
+
+mod recorded_provider;
+mod store;
+pub use recorded_provider::{RecordedProvider, RetiredProvider};
+pub use store::{GatewayStore, SpendLedger, TelemetrySink, TraceImportOutcome};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -17,7 +21,6 @@ pub enum Provider {
     Groq,
     Xai,
     Meta,
-    Moonshot,
 }
 
 impl Provider {
@@ -30,7 +33,6 @@ impl Provider {
             Self::Groq => "groq",
             Self::Xai => "xai",
             Self::Meta => "meta",
-            Self::Moonshot => "moonshot",
         }
     }
 
@@ -42,7 +44,6 @@ impl Provider {
             "groq" => Ok(Self::Groq),
             "xai" | "x.ai" | "grok" => Ok(Self::Xai),
             "meta" | "muse" => Ok(Self::Meta),
-            "moonshot" | "kimi" => Ok(Self::Moonshot),
             other => Err(GatewayError::BadRequest(format!(
                 "unknown provider: {other}"
             ))),
@@ -124,7 +125,7 @@ pub struct QuotaWindow {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuotaSnapshot {
-    pub provider: Provider,
+    pub provider: RecordedProvider,
     pub account_key: String,
     pub source_cli: String,
     pub host: String,
@@ -132,6 +133,20 @@ pub struct QuotaSnapshot {
     pub credits_balance: Option<String>,
     pub windows: Vec<QuotaWindow>,
     pub captured_at: DateTime<Utc>,
+}
+
+impl QuotaSnapshot {
+    pub(crate) fn parse_update(body: serde_json::Value) -> Result<Self, GatewayError> {
+        let snapshot: Self = serde_json::from_value(body)
+            .map_err(|err| GatewayError::BadRequest(format!("quota snapshot is invalid: {err}")))?;
+        if let RecordedProvider::Retired(_) = snapshot.provider {
+            return Err(GatewayError::BadRequest(format!(
+                "quota updates are disabled for retired provider '{}'",
+                snapshot.provider.as_str()
+            )));
+        }
+        Ok(snapshot)
+    }
 }
 
 /// `source_cli` for a `grok usage --json` reading. A `cli-chat-proxy` settings
@@ -251,7 +266,7 @@ pub struct SpendEventRecord {
     pub caller: String,
     pub host: String,
     pub billing_mode: BillingMode,
-    pub provider: Provider,
+    pub provider: RecordedProvider,
     pub model: String,
     pub usage: NormalizedUsage,
     pub cost_usd: f64,
@@ -270,12 +285,25 @@ pub struct SpendEventRecord {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModelAlias {
     pub alias: String,
-    pub target_provider: Provider,
+    pub target_provider: RecordedProvider,
     pub target_model: String,
-    pub fallback_provider: Option<Provider>,
+    pub fallback_provider: Option<RecordedProvider>,
     pub fallback_model: Option<String>,
     pub enabled: bool,
     pub updated_at: DateTime<Utc>,
+}
+
+impl ModelAlias {
+    pub(crate) fn active_target(&self) -> Result<Provider, GatewayError> {
+        match self.target_provider {
+            RecordedProvider::Active(provider) => Ok(provider),
+            retired => Err(GatewayError::BadRequest(format!(
+                "model alias '{}' targets retired provider '{}'",
+                self.alias,
+                retired.as_str()
+            ))),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -323,7 +351,7 @@ pub struct KillSwitch {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProviderPriority {
-    pub provider: Provider,
+    pub provider: RecordedProvider,
     pub priority: i32,
     pub updated_at: DateTime<Utc>,
 }
@@ -334,7 +362,7 @@ pub struct TraceArchiveRow {
     pub span_id: String,
     pub parent_span_id: Option<String>,
     pub billing_mode: BillingMode,
-    pub provider: Provider,
+    pub provider: RecordedProvider,
     pub model: String,
     pub caller: String,
     pub host: String,
@@ -391,7 +419,7 @@ pub enum GatewayError {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct TraceQuery {
     pub limit: Option<i64>,
-    pub provider: Option<Provider>,
+    pub provider: Option<RecordedProvider>,
     pub billing_mode: Option<BillingMode>,
     pub caller: Option<String>,
     pub session_id: Option<String>,
@@ -410,90 +438,4 @@ pub struct CreateVirtualKeyInput {
     pub allowed_models: Vec<String>,
     pub rpm_limit: Option<i32>,
     pub tpm_limit: Option<i32>,
-}
-
-/// Counts returned by [`SpendLedger::import_legacy_traces`] (new/existing traces and spend events).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TraceImportOutcome {
-    pub inserted_traces: u64,
-    pub updated_traces: u64,
-    pub inserted_spend_events: u64,
-}
-
-#[async_trait]
-pub trait GatewayStore: Send + Sync {
-    async fn health_check(&self) -> Result<(), GatewayError>;
-    async fn find_virtual_key_by_hash(
-        &self,
-        key_hash: &str,
-    ) -> Result<Option<VirtualKeyRecord>, GatewayError>;
-    async fn list_virtual_keys(&self) -> Result<Vec<VirtualKeyRecord>, GatewayError>;
-    async fn create_virtual_key(
-        &self,
-        input: CreateVirtualKeyInput,
-        key_prefix: String,
-        key_hash: String,
-    ) -> Result<VirtualKeyRecord, GatewayError>;
-    async fn set_virtual_key_enabled(&self, id: Uuid, enabled: bool) -> Result<(), GatewayError>;
-    async fn list_budgets(&self, key_id: Option<Uuid>) -> Result<Vec<BudgetPolicy>, GatewayError>;
-    async fn upsert_budget(
-        &self,
-        key_id: Uuid,
-        period: BudgetPeriod,
-        soft_limit_usd: Option<f64>,
-        hard_limit_usd: f64,
-    ) -> Result<BudgetPolicy, GatewayError>;
-    async fn spend_since(&self, key_id: Uuid, since: DateTime<Utc>) -> Result<f64, GatewayError>;
-    /// Budget debit includes reservations that have been admitted but not yet settled.
-    async fn budget_debit_since(&self, id: Uuid, from: DateTime<Utc>) -> Result<f64, GatewayError> {
-        self.spend_since(id, from).await
-    }
-    async fn record_spend(&self, event: SpendEventRecord) -> Result<(), GatewayError>;
-    async fn summarize_spend(
-        &self,
-        since: DateTime<Utc>,
-    ) -> Result<Vec<SpendSummaryRow>, GatewayError>;
-    async fn summarize_session_usage(
-        &self,
-        query: SessionUsageQuery,
-    ) -> Result<Vec<SessionUsageSummary>, GatewayError>;
-    async fn list_aliases(&self) -> Result<Vec<ModelAlias>, GatewayError>;
-    async fn upsert_alias(&self, alias: ModelAlias) -> Result<ModelAlias, GatewayError>;
-    async fn delete_alias(&self, alias: &str) -> Result<(), GatewayError>;
-    async fn list_kill_switches(&self) -> Result<Vec<KillSwitch>, GatewayError>;
-    async fn upsert_kill_switch(
-        &self,
-        scope: KillSwitchScope,
-        target: String,
-        reason: String,
-        active: bool,
-    ) -> Result<KillSwitch, GatewayError>;
-    async fn upsert_quota_snapshot(&self, snapshot: QuotaSnapshot) -> Result<(), GatewayError>;
-    async fn list_quotas(&self) -> Result<Vec<QuotaSnapshot>, GatewayError>;
-    async fn list_priorities(&self) -> Result<Vec<ProviderPriority>, GatewayError>;
-    async fn set_priority(&self, provider: Provider, priority: i32) -> Result<(), GatewayError>;
-    async fn record_trace_archive(&self, row: TraceArchiveRow) -> Result<(), GatewayError>;
-    async fn query_traces(&self, query: TraceQuery) -> Result<Vec<TraceArchiveRow>, GatewayError>;
-}
-
-/// Spend reporting and legacy import for the admin API.
-#[async_trait]
-pub trait SpendLedger: Send + Sync {
-    async fn daily_spend(
-        &self,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
-    ) -> Result<Vec<DailySpendRow>, GatewayError>;
-    async fn import_legacy_traces(
-        &self,
-        rows: Vec<(TraceArchiveRow, SpendEventRecord)>,
-    ) -> Result<TraceImportOutcome, GatewayError>;
-}
-
-#[async_trait]
-pub trait TelemetrySink: Send + Sync {
-    async fn record_turn(&self, turn: CapturedTurn);
-    async fn record_quota(&self, snapshot: QuotaSnapshot);
-    fn record_agy_quota_response(&self, _response: AgyQuotaResponse) {}
-    async fn record_budget_rejected(&self, caller: &str, provider: Provider, reason: &str);
 }

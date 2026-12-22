@@ -257,7 +257,7 @@ impl BatchLedger {
                 caller: batch.caller.clone(),
                 host: batch.host.clone(),
                 billing_mode: BillingMode::Api,
-                provider: Provider::Anthropic,
+                provider: Provider::Anthropic.into(),
                 model: billed.model,
                 usage: billed.usage,
                 cost_usd: amount,

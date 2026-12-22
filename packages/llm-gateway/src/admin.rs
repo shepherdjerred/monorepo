@@ -369,9 +369,9 @@ async fn upsert_alias(
     }
     let alias = ModelAlias {
         alias: req.alias,
-        target_provider: req.target_provider,
+        target_provider: req.target_provider.into(),
         target_model: req.target_model,
-        fallback_provider: req.fallback_provider,
+        fallback_provider: req.fallback_provider.map(Into::into),
         fallback_model: req.fallback_model,
         enabled: req.enabled.unwrap_or(true),
         updated_at: Utc::now(),
@@ -435,13 +435,9 @@ async fn upsert_quota(
             Err(err) => return error_response(&err),
         }
     } else {
-        match serde_json::from_value::<QuotaSnapshot>(body) {
+        match QuotaSnapshot::parse_update(body) {
             Ok(snapshot) => snapshot,
-            Err(err) => {
-                return error_response(&GatewayError::BadRequest(format!(
-                    "quota snapshot is invalid: {err}"
-                )));
-            }
+            Err(err) => return error_response(&err),
         }
     };
     match state.store.upsert_quota_snapshot(snapshot).await {

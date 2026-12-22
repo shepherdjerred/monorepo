@@ -13,8 +13,6 @@ const PROVIDERS: ReadonlyMap<string, string> = new Map([
   ["claude-code", "claude-code"],
   ["codex", "codex"],
   ["grok", "grok"],
-  ["kimi", "kimi"],
-  ["kimi-code", "kimi"],
   ["muse", "muse"],
 ]);
 

@@ -1052,7 +1052,7 @@ fn build_upstream_headers(
                 out.insert(HeaderName::from_static("x-goog-api-key"), val);
             }
         }
-        Provider::Xai | Provider::Meta | Provider::Moonshot => {}
+        Provider::Xai | Provider::Meta => {}
     }
 
     out

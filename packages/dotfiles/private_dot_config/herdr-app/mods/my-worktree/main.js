@@ -40,7 +40,6 @@ import {
   parseAgyModels,
   parseCodexModels,
   parseGrokModels,
-  parseKimiModels,
 } from "./agents.js";
 
 // The detached worktree worker can switch modes before the first prompt.
@@ -59,10 +58,6 @@ const CATALOGS = {
   antigravity: async (on) =>
     parseAgyModels(await output("agy", ["models"], on)),
   grok: async (on) => parseGrokModels(await output("grok", ["models"], on)),
-  kimi: async (on, userHome) =>
-    parseKimiModels(
-      (await readTextFile(`${userHome}/.kimi-code/config.toml`, { on })) ?? "",
-    ),
 };
 
 async function output(command, args, on) {

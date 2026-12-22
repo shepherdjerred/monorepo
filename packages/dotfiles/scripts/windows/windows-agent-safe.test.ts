@@ -14,6 +14,31 @@ const fishConfig = path.resolve(
   "../../../dotfiles-windows/private_dot_config/private_fish/config.fish.tmpl",
 );
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
+const retiredApiKeys = ["MOONSHOT_API_KEY", "KIMI_API_KEY", "CURSOR_API_KEY"];
+
+test.skipIf(process.platform !== "win32")(
+  "PowerShell keeps retired provider credentials on the scrub list",
+  async () => {
+    const text = await Bun.file(profile).text();
+    const start = text.indexOf("$script:AgentScrubbed =");
+    const end = text.indexOf("function Get-AgentSafeFlags", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const result = Bun.spawnSync(
+      [
+        "pwsh",
+        "-NoProfile",
+        "-Command",
+        `${text.slice(start, end)}\n$script:AgentScrubbed`,
+      ],
+      { stdout: "pipe", stderr: "pipe", windowsHide: true },
+    );
+    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    expect(result.stdout.toString().split(/\r?\n/u)).toEqual(
+      expect.arrayContaining(retiredApiKeys),
+    );
+  },
+);
 
 test("Windows Codex wrappers leave syntax colors to Codex and keep Herdr launches local", async () => {
   const powershell = await Bun.file(profile).text();
@@ -141,31 +166,24 @@ test.skipIf(process.platform !== "win32")(
 test.skipIf(process.platform !== "win32")(
   "Windows safe mode protects prompts and rejects bypass flags",
   async () => {
-    const kimiFlags = ["--auto", "--auto=true", "-y", "--yolo"] as const;
+    const museFlags = ["--yolo", "--yolo=true", "--disable-sandbox"] as const;
     const results = await runSafeFlagBatch([
-      ...kimiFlags.map((flag) => ({ name: "kimi", args: [flag] })),
-      { name: "kimi", args: ["--", "--auto"] },
+      ...museFlags.map((flag) => ({ name: "muse", args: [flag] })),
+      { name: "muse", args: ["--", "--yolo"] },
       { name: "codex", args: ["--", "Explain sandbox_mode"] },
       { name: "codex", args: ["-c", 'sandbox_mode="danger-full-access"'] },
       { name: "codex", args: ['--config=sandbox_mode="danger-full-access"'] },
-      { name: "muse", args: ["--disable-sandbox"] },
     ]);
-    for (let i = 0; i < kimiFlags.length; i += 1) {
+    for (let i = 0; i < museFlags.length; i += 1) {
       expect(results[i]?.code).toBe(2);
       expect(results[i]?.error).toContain("conflicts with AGENT_SAFE");
     }
-    const [
-      kimiPrompt,
-      codexPrompt,
-      codexOverride,
-      codexInlineOverride,
-      museBypass,
-    ] = results.slice(kimiFlags.length);
-    expect(kimiPrompt?.code).toBe(0);
+    const [musePrompt, codexPrompt, codexOverride, codexInlineOverride] =
+      results.slice(museFlags.length);
+    expect(musePrompt?.code).toBe(0);
     expect(codexPrompt?.code).toBe(0);
     expect(codexOverride?.code).toBe(2);
     expect(codexInlineOverride?.code).toBe(2);
-    expect(museBypass?.code).toBe(2);
   },
   30_000,
 );
@@ -236,6 +254,8 @@ test.skipIf(!hasWindowsFish)(
           "using System;",
           "class P {",
           "  static void Main(string[] args) {",
+          `    foreach (var key in new string[]{${retiredApiKeys.map((key) => JSON.stringify(key)).join(", ")}})`,
+          "      if (Environment.GetEnvironmentVariable(key) != null) Environment.Exit(97);",
           '    Console.WriteLine("OPENAI_API_KEY=" + (Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? ""));',
           '    foreach (var a in args) Console.WriteLine("ARG=" + a);',
           "  }",
@@ -273,6 +293,9 @@ test.skipIf(!hasWindowsFish)(
               Path: pathEntries,
               LOCALAPPDATA: emptyLocalAppData,
               OPENAI_API_KEY: "should-be-scrubbed",
+              ...Object.fromEntries(
+                retiredApiKeys.map((key) => [key, "retired-fixture"]),
+              ),
               AGENT_SAFE: options.agentSafe ? "1" : "",
               HC_TERMINAL_ID: "",
             },

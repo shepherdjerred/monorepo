@@ -11,8 +11,6 @@ const PROVIDER_LABELS = {
   agy: "Antigravity",
   grok: "Grok",
   "grok-build": "Grok",
-  kimi: "Kimi Code",
-  "kimi-code": "Kimi Code",
   muse: "Meta Muse",
 };
 
@@ -277,8 +275,6 @@ function quotaProvidersFor(provider) {
   }
   if (key === "openai" || key === "codex") return ["codex"];
   if (key === "xai" || key === "grok" || key === "grok-build") return ["grok"];
-  if (key === "moonshot" || key === "kimi" || key === "kimi-code")
-    return ["kimi"];
   if (key === "meta" || key === "muse") return ["muse"];
   return [key];
 }
