@@ -47,6 +47,7 @@ const AGENT: AgentRecord = {
   key: "claude-code:sess-42",
   kind: "agent",
   name: "claude-code",
+  initiator: "human",
   parentKey: null,
   launchId: "launch-42",
   hostname: "karpathy.local",

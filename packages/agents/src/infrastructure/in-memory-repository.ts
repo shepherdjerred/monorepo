@@ -58,6 +58,7 @@ import {
   upsertInMemoryLinks,
   upsertInMemoryWorktree,
 } from "#infrastructure/in-memory-mutations.ts";
+import { InMemoryWorkerVitalsStore } from "#infrastructure/vitals/in-memory.ts";
 import {
   countStoredAgentsByStatus,
   findInMemoryLinksByRef,
@@ -70,6 +71,7 @@ import { resolveInMemoryTarget } from "#infrastructure/in-memory-target.ts";
 import {
   AgentNotFoundError,
   buildPlanFallbackEnvelope,
+  buildWorktreeFallbackEnvelope,
   type AgentsRepository,
   type UpsertPlanRecordInput,
 } from "#infrastructure/repository.ts";
@@ -84,6 +86,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
   readonly #worktrees = new Map<string, AgentWorktree>();
   readonly #links = new Map<string, AgentLink>();
   readonly #plans = new Map<string, AgentPlan>();
+  readonly #workerVitals = new InMemoryWorkerVitalsStore();
   readonly #snapshots: AgentSnapshot[] = [];
   readonly #priorities = new InMemoryPrioritiesStore(
     (coreId, terminalId) =>
@@ -275,6 +278,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       endedKeys.push(...res.endedKeys);
       snapshotsRecorded += res.snapshots;
     }
+    this.#workerVitals.recordIfPresent(input.hostVitals, batchTime);
     return Promise.resolve({
       processed: input.entries.length,
       endedKeys,
@@ -384,12 +388,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     const agent =
       this.#agentsByKey.get(agentKey) ??
       this.#upsertAgentInternal({
-        envelope: {
-          key: agentKey,
-          kind: input.agentKey === undefined ? "system" : "agent",
-          name: input.agentKey === undefined ? hostname : agentKey,
-          metadata: { hostname, machineId: input.machineId },
-        },
+        envelope: buildWorktreeFallbackEnvelope(input, agentKey, hostname),
         status: "active",
         observedAt,
       }).stored;
@@ -467,6 +466,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
   claimPendingWakeups = this.#wakeups.claimPending;
   ackWakeup = this.#wakeups.ack;
   listWakeups = this.#wakeups.list;
+  listWorkerVitals = () => Promise.resolve(this.#workerVitals.list());
   ping = () => Promise.resolve(true);
   close = () => Promise.resolve();
 }

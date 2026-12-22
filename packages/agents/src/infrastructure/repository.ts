@@ -47,6 +47,7 @@ import {
   type UpsertAgentLinksExpandedInput,
   type UpsertAgentLinksOutput,
   type UpsertPlanInput,
+  type WorkerVitalsRecord,
 } from "#shared/contract.ts";
 import { compareAgentLiveness } from "#domain/staleness.ts";
 
@@ -179,6 +180,8 @@ export type AgentsRepository = {
   ) => Promise<ClaimPendingWakeupsOutput>;
   ackWakeup: (input: AckWakeupInput, now: Date) => Promise<AckWakeupOutput>;
   listWakeups: (input: ListWakeupsInput) => Promise<ListWakeupsOutput>;
+  // ── Worker Vitals ────────────────────────────────────────────────────────
+  listWorkerVitals: () => Promise<WorkerVitalsRecord[]>;
 
   // ── Lifecycle ────────────────────────────────────────────────────────────
   ping: () => Promise<boolean>;
@@ -296,6 +299,19 @@ export function buildPlanFallbackEnvelope(
       ...(input.machineId === undefined ? {} : { machineId: input.machineId }),
       plan: input.sourcePath,
     },
+  };
+}
+
+export function buildWorktreeFallbackEnvelope(
+  input: Pick<AgentWorktreeReport, "agentKey" | "machineId">,
+  agentKey: AgentKey,
+  hostname: string,
+): AgentEnvelope {
+  return {
+    key: agentKey,
+    kind: input.agentKey === undefined ? "system" : "agent",
+    name: input.agentKey === undefined ? hostname : agentKey,
+    metadata: { hostname, machineId: input.machineId },
   };
 }
 

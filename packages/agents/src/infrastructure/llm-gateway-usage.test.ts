@@ -15,6 +15,7 @@ function makeAgent(overrides: Partial<AgentRecord> = {}): AgentRecord {
     key: "claude-code:sess-1",
     kind: "agent",
     name: "Test Agent",
+    initiator: "human",
     parentKey: null,
     launchId: null,
     hostname: "karpathy",

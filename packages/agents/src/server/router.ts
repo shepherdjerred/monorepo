@@ -30,6 +30,7 @@ import {
   type AgentOwnership,
   type AgentProfile,
   type ListAgentsOutput,
+  type WorkerVitalsRecord,
 } from "#shared/contract.ts";
 import {
   sumUsageSummaries,
@@ -283,6 +284,11 @@ export const appRouter = router({
           mapDomainError(error);
         }
       }),
+
+    workerVitals: readProcedure.query(
+      async ({ ctx }): Promise<WorkerVitalsRecord[]> =>
+        ctx.repository.listWorkerVitals(),
+    ),
   }),
 
   links: router({

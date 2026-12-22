@@ -17,6 +17,7 @@ function makeAgent(overrides: Partial<AgentRecord> = {}): AgentRecord {
     key: "codex:sess-42",
     kind: "agent",
     name: "codex",
+    initiator: "human",
     parentKey: null,
     launchId: "launch-42",
     hostname: "macbook.local",

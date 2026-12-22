@@ -121,6 +121,9 @@ export function HubAgentRow({
           ) : null}
           <span className="hub-agents-key">{agent.key}</span>
           {agent.harness === null ? null : <Chip>{agent.harness}</Chip>}
+          {agent.initiator === "machine" ? (
+            <Chip severity="info">Machine</Chip>
+          ) : null}
           {agent.terminalState === null ? null : (
             <Chip severity="info">{agent.terminalState}</Chip>
           )}

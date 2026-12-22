@@ -27,6 +27,7 @@ import {
   checking,
 } from "herdr";
 import { readdir } from "fs/promises";
+import { allAtLimit, matchesInitiatorTab } from "./initiator.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -47,43 +48,8 @@ function place(s, ps) {
   return ps.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder;
 }
 // Providers hidden in the agent filter ("agents.providerHidden", which
-// my-agents also updates automatically when llm-gateway reports a limit): a space
-// whose chats all belong to hidden providers is left out, unless it's active.
-// Provider ids, by the app an agent reports, its program's key, or, for a
-// terminal that reports neither (Windows codex), the programs it was started with.
-const PROVIDER = {
-  "claude-code": "claude-code",
-  claude: "claude-code",
-  codex: "codex",
-  antigravity: "antigravity",
-  agy: "antigravity",
-  gemini: "antigravity",
-  grok: "grok",
-  "grok-build": "grok",
-  muse: "muse",
-};
-const fromArgv = (argv) =>
-  argv
-    .flatMap((a) => a.split(/[\s'"]+/))
-    .map((w) =>
-      w
-        .split(/[\\/]/)
-        .pop()
-        .replace(/\.exe$/i, "")
-        .toLowerCase(),
-    )
-    .find((w) => PROVIDER[w]);
-function allAtLimit(s, ps, argvOf, limits) {
-  const tabs = new Set((s.tabs ?? []).map((c) => c.id));
-  const provider = (p) =>
-    PROVIDER[p.app] ??
-    PROVIDER[p.program?.key] ??
-    PROVIDER[fromArgv(argvOf.get(p.terminal) ?? [])];
-  const mine = ps.filter(
-    (p) => tabs.has(p.tab) && (p.program?.agent || provider(p)),
-  );
-  return mine.length > 0 && mine.every((p) => limits[provider(p)]);
-}
+// my-agents also updates automatically when llm-gateway reports a limit) and
+// initiator tabs ("agents.initiatorTab") filter spaces via ./initiator.js.
 const rowHeight = ({ tree }) => (tree ? 28 : 30);
 const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]);
 const base = (path) => path.replace(/\/+$/, "").split("/").pop();
@@ -942,15 +908,23 @@ export default class Spaces extends View {
     if (limits["antigravity-gemini"] && limits["antigravity-3p"])
       limits.antigravity = filt;
     const hiding = Object.keys(limits).length > 0;
+    const initiatorTab = shared("agents.initiatorTab");
+    const filteringInitiator =
+      initiatorTab === "human" || initiatorTab === "machine";
+    const allTerms = hiding || filteringInitiator ? terminals() : [];
     const argvOf = new Map(
-      hiding ? terminals().map((k) => [k.address, k.argv ?? []]) : [],
+      hiding ? allTerms.map((k) => [k.address, k.argv ?? []]) : [],
+    );
+    const termByAddr = new Map(
+      filteringInitiator ? allTerms.map((k) => [k.address, k]) : [],
     );
     const list = sp
       .map((w, i) => ({ w, i, g: this.git[where(w, ps)] ?? null }))
       .filter(
         (r) =>
           this.shown.has(r.w.id) &&
-          !(hiding && !r.w.active && allAtLimit(r.w, ps, argvOf, limits)),
+          !(hiding && !r.w.active && allAtLimit(r.w, ps, argvOf, limits)) &&
+          matchesInitiatorTab(r.w, ps, termByAddr, initiatorTab),
       );
     const mains = new Set(
       list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo),

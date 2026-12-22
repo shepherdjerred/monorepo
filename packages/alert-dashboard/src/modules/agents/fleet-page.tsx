@@ -1,12 +1,5 @@
+import type { AgentRecord } from "@shepherdjerred/agents/contract";
 import {
-  AGENT_STATUSES,
-  AgentHarnessSchema,
-  AgentStatusSchema,
-  KNOWN_AGENT_HARNESSES,
-  type AgentStatus,
-} from "@shepherdjerred/agents/contract";
-import {
-  AGENT_STATUS_LABEL,
   formatMachineGroupLabel,
   machineGroupOf,
 } from "@shepherdjerred/agents/format";
@@ -17,13 +10,7 @@ import {
   QueryErrorState,
 } from "@shepherdjerred/agents/ui";
 import { useRouteSearch } from "@shepherdjerred/console-client";
-import {
-  Button,
-  FigureStrip,
-  SearchField,
-  Section,
-  State,
-} from "@shepherdjerred/console-ui";
+import { FigureStrip, Section, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
@@ -39,6 +26,11 @@ import {
   type AgentsFleetSearch,
 } from "./api.ts";
 import { HubAgentRow } from "./fleet-row.tsx";
+import {
+  FleetFilterToolbar,
+  type InitiatorCounts,
+  type InitiatorFilter,
+} from "./fleet-toolbar.tsx";
 import { HubOrphansSection } from "./orphans-section.tsx";
 import "./agents.css";
 
@@ -47,18 +39,6 @@ const HUB_AGENT_VIEWS = [
   { to: "/agents/archive", label: "Discover & Archive" },
   { to: "/llm", label: "LLM Console" },
 ] as const;
-
-const MACHINE_FILTER_OPTIONS = [
-  { value: "", label: "All machines" },
-  { value: "macbook", label: "MacBook" },
-  { value: "karpathy", label: "Karpathy" },
-  { value: "desktop", label: "Desktop" },
-  { value: "cluster", label: "Cluster" },
-] as const;
-
-function nonEmpty(value: string): string | undefined {
-  return value.length === 0 ? undefined : value;
-}
 
 export function HubAgentsShell({
   title,
@@ -93,12 +73,39 @@ export function HubAgentsShell({
   );
 }
 
+function filterByMachine(
+  items: readonly AgentRecord[],
+  machine: string | undefined,
+): readonly AgentRecord[] {
+  if (machine === undefined) return items;
+  return items.filter(
+    (agent) =>
+      machineGroupOf(agent) === machine ||
+      agent.hostname === machine ||
+      agent.machineId === machine,
+  );
+}
+
+function countByInitiator(items: readonly AgentRecord[]): InitiatorCounts {
+  let human = 0;
+  let machine = 0;
+  for (const agent of items) {
+    if (agent.initiator === "machine") {
+      machine += 1;
+    } else {
+      human += 1;
+    }
+  }
+  return { all: items.length, human, machine };
+}
+
 export function AgentsFleetPageView(): React.JSX.Element {
   const search = useRouteSearch(agentsFleetSearch);
   const navigate = useNavigate();
 
   const scope = search.scope ?? "live";
   const groupBy = search.groupBy ?? "machine";
+  const initiatorFilter: InitiatorFilter = search.initiator ?? "all";
 
   const listQuery = useQuery(agentsListQuery(buildFleetListQueryInput(search)));
 
@@ -113,11 +120,10 @@ export function AgentsFleetPageView(): React.JSX.Element {
     void navigate({ to: "/agents", search: next, replace: true });
   }
 
-  const hasFilters =
-    search.machine !== undefined ||
-    search.harness !== undefined ||
-    search.status !== undefined ||
-    search.q !== undefined;
+  const initiatorCounts =
+    listQuery.data === undefined
+      ? undefined
+      : countByInitiator(filterByMachine(listQuery.data.items, search.machine));
 
   return (
     <HubAgentsShell
@@ -134,104 +140,11 @@ export function AgentsFleetPageView(): React.JSX.Element {
         />
       }
     >
-      <div
-        className="hub-agents-toolbar"
-        role="search"
-        aria-label="Filter agent fleet"
-      >
-        <SearchField
-          label="Filter agents"
-          placeholder="Filter key, name, model, branch…"
-          value={search.q ?? ""}
-          onChange={(event) => {
-            const value = event.currentTarget.value.trim();
-            updateSearch({ q: value.length === 0 ? undefined : value });
-          }}
-        />
-        <label className="hub-agents-field">
-          Machine
-          <select
-            className="hub-agents-select"
-            aria-label="Filter by machine"
-            value={search.machine ?? ""}
-            onChange={(event) => {
-              updateSearch({ machine: nonEmpty(event.currentTarget.value) });
-            }}
-          >
-            {MACHINE_FILTER_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="hub-agents-field">
-          Harness
-          <select
-            className="hub-agents-select"
-            aria-label="Filter by harness"
-            value={search.harness ?? ""}
-            onChange={(event) => {
-              const parsed = AgentHarnessSchema.safeParse(
-                event.currentTarget.value,
-              );
-              updateSearch({
-                harness: parsed.success ? parsed.data : undefined,
-              });
-            }}
-          >
-            <option value="">All harnesses</option>
-            {KNOWN_AGENT_HARNESSES.map((harness) => (
-              <option key={harness} value={harness}>
-                {harness}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="hub-agents-field">
-          Status
-          <select
-            className="hub-agents-select"
-            aria-label="Filter by status"
-            value={search.status ?? ""}
-            onChange={(event) => {
-              const parsed = AgentStatusSchema.safeParse(
-                event.currentTarget.value,
-              );
-              const nextStatus: AgentStatus | undefined = parsed.success
-                ? parsed.data
-                : undefined;
-              updateSearch({
-                status: nextStatus,
-                ...(nextStatus === "ended" || nextStatus === "stale"
-                  ? { scope: "all" }
-                  : {}),
-              });
-            }}
-          >
-            <option value="">Any status</option>
-            {AGENT_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {AGENT_STATUS_LABEL[status]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {hasFilters ? (
-          <Button
-            onClick={() => {
-              updateSearch({
-                machine: undefined,
-                harness: undefined,
-                status: undefined,
-                q: undefined,
-              });
-            }}
-          >
-            Clear filters
-          </Button>
-        ) : null}
-      </div>
+      <FleetFilterToolbar
+        search={search}
+        initiatorCounts={initiatorCounts}
+        onUpdateSearch={updateSearch}
+      />
 
       <LoadingBlock
         values={{ list: Loaded.fromQuery(listQuery, ["fleet"]) }}
@@ -246,14 +159,12 @@ export function AgentsFleetPageView(): React.JSX.Element {
         )}
       >
         {({ list }, meta) => {
+          const machineFiltered = filterByMachine(list.items, search.machine);
           const items =
-            search.machine === undefined
-              ? list.items
-              : list.items.filter(
-                  (agent) =>
-                    machineGroupOf(agent) === search.machine ||
-                    agent.hostname === search.machine ||
-                    agent.machineId === search.machine,
+            initiatorFilter === "all"
+              ? machineFiltered
+              : machineFiltered.filter(
+                  (agent) => agent.initiator === initiatorFilter,
                 );
           const groups = groupAgentsByMachine(items);
           const liveCount = items.filter(

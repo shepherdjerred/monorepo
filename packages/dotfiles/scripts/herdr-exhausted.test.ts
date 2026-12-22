@@ -33,6 +33,10 @@ async function writeRegistrySubagents(tempDir: string): Promise<void> {
     path.join(tempDir, "machines.js"),
     await Bun.file(path.join(modsDir, "my-agents/machines.js")).text(),
   );
+  await Bun.write(
+    path.join(tempDir, "initiator.js"),
+    await Bun.file(path.join(modsDir, "my-agents/initiator.js")).text(),
+  );
 }
 
 const WINDOWS_KNOWN_AGENTS = [
@@ -424,6 +428,10 @@ test("my-spaces hides remote and antigravity exhausted spaces and loads Windows 
       ].join("\n"),
     );
     await writeQuotaModule(tempDir);
+    await Bun.write(
+      path.join(tempDir, "initiator.js"),
+      await Bun.file(path.join(modsDir, "my-spaces/initiator.js")).text(),
+    );
     await Bun.write(path.join(tempDir, "main.js"), instrumented);
 
     const runnerPath = path.join(tempDir, "runner.js");
@@ -897,6 +905,10 @@ test("my-agents synced status overrides persist via hc label and auto-expire whe
       ].join("\n"),
     );
     await writeQuotaModule(tempDir);
+    await Bun.write(
+      path.join(tempDir, "initiator.js"),
+      await Bun.file(path.join(modsDir, "my-spaces/initiator.js")).text(),
+    );
     await Bun.write(path.join(tempDir, "main.js"), instrumented);
     await writeRegistrySubagents(tempDir);
 

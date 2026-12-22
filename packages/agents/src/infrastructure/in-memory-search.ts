@@ -31,6 +31,7 @@ export type StoredAgent = {
   key: AgentKey;
   kind: AgentRecord["kind"];
   name: string;
+  initiator: AgentRecord["initiator"];
   parentKey: string | null;
   launchId: string | null;
   hostname: string | null;
@@ -118,6 +119,9 @@ function matchesAgentFilter(
   queryLower: string | undefined,
 ): boolean {
   if (input.status !== undefined && agent.status !== input.status) return false;
+  if (input.initiator !== undefined && agent.initiator !== input.initiator) {
+    return false;
+  }
   if (input.activeOnly === true && !isLiveAgentStatus(agent.status)) {
     return false;
   }

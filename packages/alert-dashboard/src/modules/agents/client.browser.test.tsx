@@ -57,6 +57,7 @@ const SAMPLE_AGENT: AgentRecord = {
   key: "claude-code:sess-hub-01",
   kind: "agent",
   name: "Hub Registry Coordinator",
+  initiator: "human",
   parentKey: null,
   launchId: null,
   hostname: "macbook",
@@ -236,6 +237,31 @@ function ownershipLink(input: {
     updatedAt: NOW_ISO,
   };
 }
+
+const MACHINE_AGENT_ID = "77777777-7777-4777-8777-777777777771";
+
+const MACHINE_AGENT: AgentRecord = agentRecord({
+  id: MACHINE_AGENT_ID,
+  key: "temporal:wf-incident-commander-14",
+  kind: "runner",
+  name: "Incident Commander Workflow",
+  initiator: "machine",
+  hostname: "temporal-worker-0",
+  machineId: "talos-node-1",
+  platform: "linux",
+  harness: "temporal",
+  model: "claude-sonnet-4-6",
+  herdrCoreId: null,
+  hcTerminal: null,
+  hcAddress: null,
+  herdrSpace: null,
+  herdrSpaceName: null,
+  herdrTab: null,
+  herdrTabName: null,
+  herdrPane: null,
+  terminalState: null,
+  status: "active",
+});
 
 const ROOT_AGENT = agentRecord({
   id: ROOT_ID,
@@ -651,6 +677,135 @@ describe("Hub Agents client module", () => {
     expect(traceLink?.getAttribute("href")).toBe(
       "/llm/traces?traceId=trace-abc123def456",
     );
+  });
+});
+
+describe("Hub Agents initiator badge and filter", () => {
+  it("renders a Machine badge only for machine-initiated agents and filters the fleet via All / Human / Machine tabs", async () => {
+    const listData: ListAgentsOutput = {
+      items: [SAMPLE_AGENT, MACHINE_AGENT],
+      nextCursor: null,
+      total: 2,
+      countsByKey: {},
+      prioritiesByKey: {},
+      topLinksByKey: {},
+      usageByKey: {},
+    };
+
+    const { container } = await mountHub("/agents", (queryClient) => {
+      queryClient.setQueryData(
+        agentsListQuery({ activeOnly: true, limit: 100 }).queryKey,
+        listData,
+      );
+      seedEmptyOrphans(queryClient);
+    });
+
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Hub Consolidation Lead");
+      expect(container.textContent).toContain("Incident Commander Workflow");
+    }, 10_000);
+
+    const rows = [...container.querySelectorAll("li.hub-agents-row")];
+    expect(rows).toHaveLength(2);
+    const humanRow = rows.find((row) =>
+      row.textContent?.includes("Hub Consolidation Lead"),
+    );
+    const machineRow = rows.find((row) =>
+      row.textContent?.includes("Incident Commander Workflow"),
+    );
+    expect(humanRow).toBeDefined();
+    expect(machineRow).toBeDefined();
+
+    const humanRowMachineChip = [
+      ...(humanRow?.querySelectorAll<HTMLElement>(".ui-chip") ?? []),
+    ].find((chip) => chip.textContent === "Machine");
+    expect(humanRowMachineChip).toBeUndefined();
+
+    const machineRowMachineChip = [
+      ...(machineRow?.querySelectorAll<HTMLElement>(".ui-chip") ?? []),
+    ].find((chip) => chip.textContent === "Machine");
+    expect(machineRowMachineChip).toBeDefined();
+    expect(machineRowMachineChip?.dataset["sev"]).toBe("info");
+
+    const initiatorGroup = container.querySelector(
+      '[role="radiogroup"][aria-label="Filter by initiator"]',
+    );
+    expect(initiatorGroup).not.toBeNull();
+    const initiatorTabs = [
+      ...(initiatorGroup?.querySelectorAll<HTMLButtonElement>(
+        '[role="radio"]',
+      ) ?? []),
+    ];
+    expect(initiatorTabs.map((tab) => tab.textContent)).toEqual([
+      "All2",
+      "Human1",
+      "Machine1",
+    ]);
+    expect(initiatorTabs[0]?.getAttribute("aria-checked")).toBe("true");
+
+    initiatorTabs[2]?.click();
+    await vi.waitFor(() => {
+      expect(initiatorTabs[2]?.getAttribute("aria-checked")).toBe("true");
+      expect(container.querySelectorAll("li.hub-agents-row")).toHaveLength(1);
+    }, 10_000);
+    expect(container.textContent).toContain("Incident Commander Workflow");
+    expect(container.textContent).not.toContain("Hub Consolidation Lead");
+    // Live counts stay accurate across all tabs while filtered.
+    expect(initiatorTabs.map((tab) => tab.textContent)).toEqual([
+      "All2",
+      "Human1",
+      "Machine1",
+    ]);
+
+    initiatorTabs[1]?.click();
+    await vi.waitFor(() => {
+      expect(initiatorTabs[1]?.getAttribute("aria-checked")).toBe("true");
+      expect(container.querySelectorAll("li.hub-agents-row")).toHaveLength(1);
+    }, 10_000);
+    expect(container.textContent).toContain("Hub Consolidation Lead");
+    expect(container.textContent).not.toContain("Incident Commander Workflow");
+
+    initiatorTabs[0]?.click();
+    await vi.waitFor(() => {
+      expect(initiatorTabs[0]?.getAttribute("aria-checked")).toBe("true");
+      expect(container.querySelectorAll("li.hub-agents-row")).toHaveLength(2);
+    }, 10_000);
+  });
+
+  it("initializes the fleet initiator filter from the URL query parameter", async () => {
+    const listData: ListAgentsOutput = {
+      items: [SAMPLE_AGENT, MACHINE_AGENT],
+      nextCursor: null,
+      total: 2,
+      countsByKey: {},
+      prioritiesByKey: {},
+      topLinksByKey: {},
+      usageByKey: {},
+    };
+
+    const { container } = await mountHub(
+      "/agents?initiator=machine",
+      (queryClient) => {
+        queryClient.setQueryData(
+          agentsListQuery({ activeOnly: true, limit: 100 }).queryKey,
+          listData,
+        );
+        seedEmptyOrphans(queryClient);
+      },
+    );
+
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Incident Commander Workflow");
+    }, 10_000);
+    expect(container.textContent).not.toContain("Hub Consolidation Lead");
+
+    const initiatorGroup = container.querySelector(
+      '[role="radiogroup"][aria-label="Filter by initiator"]',
+    );
+    const machineTab = [
+      ...(initiatorGroup?.querySelectorAll('[role="radio"]') ?? []),
+    ].find((tab) => tab.textContent?.startsWith("Machine"));
+    expect(machineTab?.getAttribute("aria-checked")).toBe("true");
   });
 });
 

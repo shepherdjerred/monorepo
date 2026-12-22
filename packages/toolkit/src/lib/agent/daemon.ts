@@ -7,33 +7,27 @@ import {
   type LaunchAgentSpec,
 } from "#lib/launchd.ts";
 import type { AgentsClient } from "./client.ts";
+import type { HeartbeatBatchOutput } from "@shepherdjerred/agent-identity/registry-contract";
 import {
-  RECOVERED_SHELL_EXIT_REASON,
-  type HeartbeatBatchOutput,
-  type HeartbeatEntry,
-  type VanishedTerminal,
-} from "@shepherdjerred/agent-identity/registry-contract";
-import {
-  buildHeartbeatEntry,
-  buildWorktreePayload,
   CodexRestartIdentitySchema,
   isLocalHerdrTerminal,
-  matchSessionForTerminal,
-  matchWorktreeForTerminal,
   normalizeCodexIdentities,
 } from "./daemon-entry.ts";
+import type { HerdrClient, HerdrLocation } from "./herdr.ts";
+import { createHostVitalsSampler } from "./daemon/host-vitals.ts";
 import {
-  isShellProgram,
-  type HerdrClient,
-  type HerdrLocation,
-  type HerdrTerminal,
-} from "./herdr.ts";
+  collectEntries,
+  detectBareShells,
+  reconcileTerminals,
+  resolveHostVitals,
+  sendHeartbeatBatchIfNeeded,
+  type HostVitalsSampler,
+} from "./daemon/heartbeat-batch.ts";
 import { syncLocalPlansIfSupported } from "./daemon/plans-sync.ts";
 import { readUsageSessionRecords } from "./daemon/usage-sessions.ts";
 import { deliverPendingWakeupsIfSupported } from "./daemon/wakeups-delivery.ts";
 import {
   defaultGitWorktreeProbe,
-  probeTerminalWorktree,
   type GitWorktreeProbe,
 } from "./daemon/worktree-probe.ts";
 import {
@@ -44,9 +38,6 @@ import {
   readDaemonState,
   readJsonDirectory,
   type AgentReporterPaths,
-  type DaemonTerminalSnapshot,
-  type LocalSessionRecord,
-  type LocalWorktreeRecord,
 } from "./state.ts";
 
 export const AGENT_DAEMON_LABEL = "com.jerred.agent-reporter";
@@ -67,6 +58,7 @@ export type AgentDaemonDeps = {
   readonly platform?: string | undefined;
   readonly now?: (() => Date) | undefined;
   readonly gitProbe?: GitWorktreeProbe | null | undefined;
+  readonly sampleVitals?: HostVitalsSampler | null | undefined;
 };
 
 export type AgentDaemonTickReport = {
@@ -111,97 +103,6 @@ function tryMachineId(host: string): string {
   }
 }
 
-async function collectEntries(params: {
-  readonly terminals: readonly HerdrTerminal[];
-  readonly bareShells: ReadonlySet<string>;
-  readonly locations: ReadonlyMap<string, HerdrLocation>;
-  readonly sessions: readonly LocalSessionRecord[];
-  readonly worktrees: readonly LocalWorktreeRecord[];
-  readonly probe: GitWorktreeProbe | null;
-  readonly host: string;
-  readonly machineId: string;
-  readonly platform: string;
-  readonly observedAt: string;
-}) {
-  const entries: HeartbeatEntry[] = [];
-  const liveSnapshots: DaemonTerminalSnapshot[] = [];
-
-  for (const terminal of params.terminals) {
-    if (params.bareShells.has(terminal.address)) continue;
-    const session = matchSessionForTerminal(terminal, params.sessions);
-    const localWorktree = matchWorktreeForTerminal(terminal, params.worktrees);
-    const probed = await probeTerminalWorktree(
-      terminal,
-      localWorktree,
-      params.probe,
-    );
-    const worktree = buildWorktreePayload({
-      host: params.host,
-      machineId: params.machineId,
-      localRecord: localWorktree,
-      probed,
-    });
-    const entry = buildHeartbeatEntry({
-      terminal,
-      location: params.locations.get(terminal.address),
-      session,
-      worktree,
-      host: params.host,
-      machineId: params.machineId,
-      platform: params.platform,
-      observedAt: params.observedAt,
-      terminals: params.terminals,
-      sessions: params.sessions,
-    });
-    if (entry !== null) {
-      const coreId =
-        session?.herdrCoreId ?? terminal.machine ?? params.machineId;
-      entries.push(entry);
-      liveSnapshots.push({
-        herdrCoreId: coreId,
-        hcTerminal: terminal.bare,
-        hcAddress: terminal.address,
-        agentKey: entry.agent.key,
-      });
-    }
-  }
-  return { entries, liveSnapshots };
-}
-
-function reconcileTerminals(params: {
-  readonly previous: readonly DaemonTerminalSnapshot[];
-  readonly liveSnapshots: readonly DaemonTerminalSnapshot[];
-  readonly terminals: readonly HerdrTerminal[];
-  readonly bareShells: ReadonlySet<string>;
-}) {
-  const { previous, liveSnapshots, terminals, bareShells } = params;
-  const observed = new Set(terminals.map((terminal) => terminal.address));
-  const reported = new Set(liveSnapshots.map((snapshot) => snapshot.hcAddress));
-  const nextSnapshots = [...liveSnapshots];
-  const vanishedTerminals: VanishedTerminal[] = [];
-  for (const { hcAddress, hcTerminal, herdrCoreId, agentKey } of previous) {
-    // Ignore legacy remote-peer entries; each peer runs its own agent-reporter.
-    if (hcAddress.includes("/") || reported.has(hcAddress)) continue;
-    if (agentKey !== undefined && bareShells.has(hcAddress)) {
-      vanishedTerminals.push({
-        herdrCoreId,
-        hcTerminal,
-        recoveredAgentKey: agentKey,
-        reason: RECOVERED_SHELL_EXIT_REASON,
-      });
-    } else if (observed.has(hcAddress)) {
-      nextSnapshots.push({ hcAddress, hcTerminal, herdrCoreId, agentKey });
-    } else {
-      vanishedTerminals.push({
-        herdrCoreId,
-        hcTerminal,
-        reason: "terminal_vanished",
-      });
-    }
-  }
-  return { vanishedTerminals, nextSnapshots };
-}
-
 export async function runAgentDaemonOnce(
   deps: AgentDaemonDeps,
 ): Promise<AgentDaemonTickReport> {
@@ -209,7 +110,8 @@ export async function runAgentDaemonOnce(
   const host = deps.hostname ?? os.hostname();
   const machineId = deps.machineId ?? tryMachineId(host);
   const platform = deps.platform ?? process.platform;
-  const observedAt = (deps.now ?? (() => new Date()))().toISOString();
+  const observedDate = (deps.now ?? (() => new Date()))();
+  const observedAt = observedDate.toISOString();
   const probe =
     deps.gitProbe === undefined ? defaultGitWorktreeProbe : deps.gitProbe;
   const warnings: string[] = [];
@@ -239,16 +141,7 @@ export async function runAgentDaemonOnce(
     isLocalHerdrTerminal(terminal),
   );
 
-  let bareShells = new Set<string>();
-  if (terminals.some((terminal) => isShellProgram(terminal.app))) {
-    try {
-      bareShells = await deps.herdr.bareShells();
-    } catch (error: unknown) {
-      warnings.push(
-        `Could not verify Herdr shell recovery: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }
+  const bareShells = await detectBareShells(terminals, deps.herdr, warnings);
   const sessions = [
     ...rawSessions,
     ...normalizeCodexIdentities(rawCodex),
@@ -274,15 +167,21 @@ export async function runAgentDaemonOnce(
     bareShells,
   });
 
-  let batchResult: HeartbeatBatchOutput | null = null;
-  if (entries.length > 0 || vanishedTerminals.length > 0) {
-    batchResult = await deps.client.heartbeatBatch({
-      entries,
-      ...(vanishedTerminals.length === 0 ? {} : { vanishedTerminals }),
-      source: "agent-reporter",
-      observedAt,
-    });
-  }
+  const hostVitals = await resolveHostVitals({
+    sampleVitals: deps.sampleVitals,
+    machineId,
+    hostname: host,
+    platform,
+    now: observedDate,
+    warnings,
+  });
+  const batchResult = await sendHeartbeatBatchIfNeeded({
+    client: deps.client,
+    entries,
+    vanishedTerminals,
+    hostVitals,
+    observedAt,
+  });
 
   const { plansUploaded, uploadedPlans } = await syncLocalPlansIfSupported({
     upsertPlan: deps.client.upsertPlan?.bind(deps.client),
@@ -348,6 +247,10 @@ export async function runAgentDaemonLoop(
 ): Promise<void> {
   const sec = options.intervalSec ?? DEFAULT_AGENT_DAEMON_INTERVAL_SEC;
   const intervalMs = Math.max(1000, sec * 1000);
+  const loopDeps: AgentDaemonDeps =
+    deps.sampleVitals === undefined
+      ? { ...deps, sampleVitals: createHostVitalsSampler() }
+      : deps;
   const controller = new AbortController();
   const stop = (): void => {
     controller.abort();
@@ -358,7 +261,7 @@ export async function runAgentDaemonLoop(
   try {
     while (!controller.signal.aborted) {
       try {
-        options.onTick?.(await runAgentDaemonOnce(deps));
+        options.onTick?.(await runAgentDaemonOnce(loopDeps));
       } catch (error: unknown) {
         options.onError?.(error);
       }

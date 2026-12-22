@@ -151,6 +151,7 @@ bin/herdr_new_worktree*.ts
 bin/herdr-takeover
 bin/herdr_takeover*.ts
 bin/herdr_worker_cli.ts
+bin/herdr-worker-cli-args.ts
 bin/herdr-worktree-pool
 bin/herdr_worktree_pool*.ts
 Library/LaunchAgents/com.jerred.herdr-worktree-pool.plist

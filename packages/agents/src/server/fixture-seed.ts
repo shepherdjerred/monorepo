@@ -3,9 +3,9 @@ import {
   PLAN_BLOB_PREFIX,
   createMemoryArchive,
   type AgentsArchive,
-  type FixtureTranscriptRecord,
 } from "#infrastructure/plan-store.ts";
 import type { AgentsRepository } from "#infrastructure/repository.ts";
+import { seedWorkerVitals } from "#server/fixture-vitals.ts";
 
 const PLAN_MARKDOWN = `# Central Agent Metadata Registry Plan
 
@@ -103,6 +103,8 @@ async function seedAgents(
           hcAddress: "hc://karpathy/t4",
           herdrSpace: "sp-monorepo",
           herdrSpaceName: "monorepo",
+          herdrInitiator: "machine",
+          herdrOriginInitiator: "machine",
         },
       },
       status: "active",
@@ -126,6 +128,8 @@ async function seedAgents(
           platform: "linux",
           sessionId: "wf-incident-commander-14",
           costProvenance: "api_billed",
+          herdrInitiator: "machine",
+          herdrOriginInitiator: "machine",
         },
       },
       status: "stale",
@@ -329,10 +333,7 @@ async function seedWorktreesLinksAndPlans(
   );
 }
 
-async function seedPriorities(
-  repository: AgentsRepository,
-  now: Date,
-): Promise<void> {
+async function seedPriorities(repository: AgentsRepository, now: Date) {
   await repository.putHerdrPriority(
     "macbook",
     "t12",
@@ -362,35 +363,34 @@ export async function seedFixtureData(
   await seedAgents(repository, times);
   await seedWorktreesLinksAndPlans(repository, times, planS3Key);
   await seedPriorities(repository, now);
+  await seedWorkerVitals(repository, times);
 
-  const syncIso = times.twoMinutesAgo.toISOString();
-  const transcripts: FixtureTranscriptRecord[] = [
-    {
-      sessionId: "sess-macbook-registry-01",
-      source: "claude-mirror",
-      title: "Central Agent Metadata Registry Design & Rollout",
-      workspace:
-        "/Users/jerred/.herdr/worktrees/monorepo/central-agent-registry",
-      createdAt: times.twoHoursAgo.toISOString(),
-      updatedAt: syncIso,
-      messages: [
-        {
-          role: "user",
-          text: "Build the canonical Agent Metadata Registry in packages/agents.",
-          timestamp: times.twoHoursAgo.toISOString(),
-        },
-        {
-          role: "assistant",
-          text: "Designing Prisma 7 PostgreSQL tables, pure domain rules, and tRPC routes.",
-          timestamp: times.tenMinutesAgo.toISOString(),
-        },
-      ],
-    },
-  ];
   return {
     archive: createMemoryArchive({
       planContents: new Map([[planS3Key, PLAN_MARKDOWN]]),
-      transcripts,
+      transcripts: [
+        {
+          sessionId: "sess-macbook-registry-01",
+          source: "claude-mirror",
+          title: "Central Agent Metadata Registry Design & Rollout",
+          workspace:
+            "/Users/jerred/.herdr/worktrees/monorepo/central-agent-registry",
+          createdAt: times.twoHoursAgo.toISOString(),
+          updatedAt: times.twoMinutesAgo.toISOString(),
+          messages: [
+            {
+              role: "user",
+              text: "Build the canonical Agent Metadata Registry in packages/agents.",
+              timestamp: times.twoHoursAgo.toISOString(),
+            },
+            {
+              role: "assistant",
+              text: "Designing Prisma 7 PostgreSQL tables, pure domain rules, and tRPC routes.",
+              timestamp: times.tenMinutesAgo.toISOString(),
+            },
+          ],
+        },
+      ],
     }),
   };
 }

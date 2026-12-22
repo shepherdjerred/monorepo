@@ -8,11 +8,11 @@ import type {
   AgentWorktree,
   AgentWorktreeRemovedInput,
   ExtendedAgentLinkInput,
+  HeartbeatBatchInput,
   HeartbeatWorktree,
   ListPlansInput,
   ListWorktreesInput,
   RegisterAgentOutput,
-  HeartbeatBatchInput,
 } from "#shared/contract.ts";
 import { RECOVERED_SHELL_EXIT_REASON } from "@shepherdjerred/agent-identity/registry-contract";
 import { extractMaterialState, mergeAgentMetadata } from "#domain/snapshot.ts";
@@ -89,7 +89,16 @@ export function buildNewStoredAgent(options: {
   };
 }
 
+function applySessionFields(existing: StoredAgent, meta: AgentMetadata): void {
+  existing.sessionId = meta.sessionId ?? existing.sessionId;
+  existing.sessionFile = meta.sessionFile ?? existing.sessionFile;
+  existing.sessionLink = meta.sessionLink ?? existing.sessionLink;
+  existing.brimSessionId = meta.brimSessionId ?? existing.brimSessionId;
+  existing.costProvenance = meta.costProvenance ?? existing.costProvenance;
+}
+
 function applyIdentityFields(existing: StoredAgent, meta: AgentMetadata): void {
+  existing.initiator = meta.herdrInitiator ?? existing.initiator;
   existing.parentKey = meta.parentKey ?? existing.parentKey;
   existing.launchId = meta.launchId ?? existing.launchId;
   existing.hostname = meta.hostname ?? existing.hostname;
@@ -100,11 +109,7 @@ function applyIdentityFields(existing: StoredAgent, meta: AgentMetadata): void {
   existing.executable = meta.executable ?? existing.executable;
   existing.model = meta.model ?? existing.model;
   existing.effort = meta.effort ?? existing.effort;
-  existing.sessionId = meta.sessionId ?? existing.sessionId;
-  existing.sessionFile = meta.sessionFile ?? existing.sessionFile;
-  existing.sessionLink = meta.sessionLink ?? existing.sessionLink;
-  existing.brimSessionId = meta.brimSessionId ?? existing.brimSessionId;
-  existing.costProvenance = meta.costProvenance ?? existing.costProvenance;
+  applySessionFields(existing, meta);
 }
 
 function applyHerdrFields(existing: StoredAgent, meta: AgentMetadata): void {

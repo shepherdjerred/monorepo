@@ -27,6 +27,7 @@ import {
   type Runtime,
   type Step,
 } from "./herdr_new_worktree_core.ts";
+import { formatWorktreeJsonOutcome } from "./herdr_new_worktree_labels.ts";
 import { writeAgentWorktreeRecord } from "./herdr_worktree_pool_record.ts";
 import {
   captureHcExec,
@@ -44,6 +45,7 @@ import {
   recordWorkerEvent,
   reportWorkerOutcome,
   resolveNamingKey,
+  type WorkerRunOptions,
 } from "./herdr_worker_cli.ts";
 
 const home = homedir();
@@ -332,7 +334,7 @@ function runtime(): Runtime {
         );
       return parseAllocation(result.stdout);
     },
-    async newSpace(args) {
+    async newSpace(args, labels) {
       const r = await capture([
         herdrAppPath,
         "do",
@@ -351,7 +353,7 @@ function runtime(): Runtime {
       }
       const herdrError = firstLine(r.stderr || r.stdout, "no output");
       const hcArgs = HEADLESS_SPACE_ERROR.test(`${r.stderr}\n${r.stdout}`)
-        ? headlessSpaceArgs(args)
+        ? headlessSpaceArgs(args, labels)
         : null;
       if (hcArgs === null)
         throw new Error(`Herdr didn't open the space: ${herdrError}`);
@@ -398,7 +400,7 @@ function summary(event: Event): string {
     : `${logTag}: FAILED at ${event.step}; ${where}; error: ${event.error ?? "unknown"}`;
 }
 
-async function run(json: string): Promise<number> {
+async function run(json: string, options?: WorkerRunOptions): Promise<number> {
   const started = Date.now();
   let step: Step | "request" = "request";
   let parsedRequest: Request | null = null;
@@ -425,6 +427,8 @@ async function run(json: string): Promise<number> {
     messageSent: null,
     dedupe: null,
   };
+  const activeJson = (body: unknown): Promise<void> =>
+    publishActive(activeFile, body);
   try {
     try {
       await sweepActive();
@@ -437,52 +441,41 @@ async function run(json: string): Promise<number> {
       activeFile = path.join(activeDir, `${request.retryId}.json`);
     event.provider = request.provider;
     event.machine = request.machine;
-    const outcome = await createWorktree(
-      request,
-      runtime(),
-      async (update: Progress) => {
-        step = update.step;
-        lastProgress = {
-          title: update.title,
-          branch: update.branch,
-          path: update.path,
-        };
-        try {
-          await publishActive(
-            activeFile,
-            activeRun(request, update, process.pid),
-          );
-        } catch {
-          // The sidebar indicator is optional; the worktree still proceeds.
-        }
-      },
-    );
+    const outcome = await createWorktree(request, runtime(), async (update) => {
+      step = update.step;
+      lastProgress = {
+        title: update.title,
+        branch: update.branch,
+        path: update.path,
+      };
+      await activeJson(activeRun(request, update, process.pid)).catch(
+        () => null,
+      );
+    });
     Object.assign(event, outcome, { ok: true });
   } catch (error) {
     event.error = describeWorkerError(error);
     if (parsedRequest !== null) {
-      try {
-        await publishActive(
-          activeFile,
-          failedRun(parsedRequest, lastProgress, {
-            step,
-            error: event.error,
-            failedAt: new Date().toISOString(),
-          }),
-        );
-        preservedFailure = true;
-      } catch {
-        // Best-effort preservation; fall through to error reporting.
-      }
+      preservedFailure = await activeJson(
+        failedRun(parsedRequest, lastProgress, {
+          step,
+          error: event.error,
+          failedAt: new Date().toISOString(),
+        }),
+      ).then(
+        () => true,
+        () => false,
+      );
     }
   } finally {
-    if (!preservedFailure) {
+    if (!preservedFailure)
       await rm(activeFile, { force: true }).catch(() => null);
-    }
   }
   event.step = step;
   await recordWorkerEvent(eventsPath, event, started);
   const line = summary(event);
+  if (options?.json === true)
+    process.stdout.write(`${formatWorktreeJsonOutcome(event)}\n`);
   if (!event.ok) process.stderr.write(`${line}\n`);
   await reportWorkerOutcome({
     ok: event.ok,

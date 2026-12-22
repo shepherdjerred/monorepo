@@ -43,6 +43,21 @@
     background: var(--ui-head);
   }
 
+  .hub-agents-initiator-tabs {
+    display: inline-flex;
+    align-items: center;
+    padding-inline-end: var(--ui-space-2);
+    border-inline-end: 1px solid var(--ui-line);
+  }
+
+  @media (width <= 840px) {
+    .hub-agents-initiator-tabs {
+      inline-size: 100%;
+      padding-inline-end: 0;
+      border-inline-end: 0;
+    }
+  }
+
   .hub-agents-field {
     display: inline-flex;
     align-items: center;

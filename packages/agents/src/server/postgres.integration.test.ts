@@ -41,6 +41,7 @@ async function clean(): Promise<void> {
       agent_links,
       agent_worktrees,
       herdr_priorities,
+      worker_vitals,
       agents
     CASCADE
   `;
@@ -806,5 +807,110 @@ describe("PostgreSQL AgentsRepository — AgentWakeup queue", () => {
       new Date(T0.getTime() + 35_000),
     );
     expect(acked.wakeup.status).toBe("delivered");
+  });
+});
+
+describe("PostgreSQL AgentsRepository — initiator and WorkerVitals", () => {
+  it("persists and promotes initiator, filters listAgents by initiator, and upserts worker_vitals preserving last_dispatched_at", async () => {
+    await clean();
+    const repo = createRepository();
+
+    const human = await repo.registerAgent(
+      {
+        agent: {
+          key: "claude-code:pg-human",
+          kind: "agent",
+          name: "PG Human",
+        },
+      },
+      T0,
+    );
+    expect(human.agent.initiator).toBe("human");
+
+    const machine = await repo.registerAgent(
+      {
+        agent: {
+          key: "codex:pg-machine",
+          kind: "agent",
+          name: "PG Machine",
+          metadata: { herdrInitiator: "machine" },
+        },
+      },
+      T0,
+    );
+    expect(machine.agent.initiator).toBe("machine");
+
+    const machineList = await repo.listAgents({
+      initiator: "machine",
+      limit: 10,
+    });
+    expect(machineList.items.map((item) => item.key)).toEqual([
+      "codex:pg-machine",
+    ]);
+
+    const t1 = new Date(T0.getTime() + 5000);
+    await repo.heartbeatBatch(
+      {
+        entries: [
+          {
+            agent: {
+              key: "codex:pg-machine",
+              kind: "agent",
+              name: "PG Machine",
+              metadata: { herdrInitiator: "human" },
+            },
+          },
+        ],
+        hostVitals: {
+          machineId: "karpathy-linux",
+          hostname: "karpathy",
+          platform: "linux",
+          cpuUtilPct: 30,
+          cpuCores: 16,
+          memoryUsedPct: 42,
+          freeMemoryMb: 32_000,
+          onBattery: false,
+          observedAt: t1.toISOString(),
+        },
+      },
+      t1,
+    );
+    const promoted = await repo.findAgentByKey("codex:pg-machine");
+    expect(promoted?.initiator).toBe("human");
+
+    const dispatchedAt = new Date(T0.getTime() + 6000);
+    await db().workerVitals.update({
+      where: { machineId: "karpathy-linux" },
+      data: { lastDispatchedAt: dispatchedAt },
+    });
+
+    const t2 = new Date(T0.getTime() + 10_000);
+    await repo.heartbeatBatch(
+      {
+        entries: [],
+        hostVitals: {
+          machineId: "karpathy-linux",
+          cpuUtilPct: 75,
+          cpuCores: 16,
+          memoryUsedPct: 60,
+          freeMemoryMb: 20_000,
+          observedAt: t2.toISOString(),
+        },
+      },
+      t2,
+    );
+
+    const vitals = await repo.listWorkerVitals();
+    expect(vitals).toHaveLength(1);
+    expect(vitals[0]).toMatchObject({
+      machineId: "karpathy-linux",
+      hostname: "karpathy",
+      platform: "linux",
+      cpuUtilPct: 75,
+      freeMemoryMb: 20_000,
+      onBattery: false,
+      observedAt: t2.toISOString(),
+      lastDispatchedAt: dispatchedAt.toISOString(),
+    });
   });
 });

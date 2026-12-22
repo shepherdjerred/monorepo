@@ -50,6 +50,21 @@ import {
   usageHint,
 } from "./fleet-graph.js";
 import {
+  FILTER_LABELS,
+  INITIATOR_TAB_KEY,
+  PROVIDER,
+  PROVIDER_ICONS,
+  PROVIDER_LABELS,
+  filterByInitiatorTab,
+  fromArgv,
+  isMachineTerminal,
+  readInitiatorTab,
+  renderAutoPill,
+  renderInitiatorTabs,
+  summarizeInitiators,
+  writeInitiatorTab,
+} from "./initiator.js";
+import {
   PRIORITIES,
   PRIORITY_BUCKETS,
   RANK,
@@ -98,42 +113,6 @@ const limits = () => {
 
 const syncExhaustedFilter = (prev, next, hidden, autoHidden) =>
   syncQuotaFilter({ prev, next, hidden, autoHidden, isKnown: knownProvider });
-// Provider ids, by the app an agent reports or its program's key.
-const PROVIDER = {
-  "claude-code": "claude-code",
-  claude: "claude-code",
-  codex: "codex",
-  antigravity: "antigravity",
-  agy: "antigravity",
-  gemini: "antigravity",
-  grok: "grok",
-  "grok-build": "grok",
-  muse: "muse",
-};
-const PROVIDER_LABELS = {
-  "claude-code": "Claude Code",
-  codex: "Codex",
-  antigravity: "Antigravity",
-  grok: "Grok",
-  muse: "Meta Muse",
-};
-const FILTER_LABELS = {
-  "claude-code": "Claude Code",
-  codex: "Codex",
-  "antigravity-gemini": "Antigravity Gemini",
-  "antigravity-3p": "Antigravity Claude/GPT",
-  grok: "Grok",
-  muse: "Meta Muse",
-};
-const PROVIDER_ICONS = {
-  "claude-code": "mods/my-status/icons/claude.svg",
-  codex: "mods/my-status/icons/codex.svg",
-  antigravity: "mods/my-status/icons/antigravity.svg",
-  "antigravity-gemini": "mods/my-status/icons/antigravity.svg",
-  "antigravity-3p": "mods/my-status/icons/antigravity.svg",
-  grok: "icons/grok.svg",
-  muse: "icons/muse.svg",
-};
 const providerOf = (a, argvOf) =>
   a.provider ??
   PROVIDER[a.app] ??
@@ -141,33 +120,6 @@ const providerOf = (a, argvOf) =>
   fromArgv(argvOf?.get(a.address));
 const atLimit = (a, argvOf) =>
   isProviderLimited(providerOf(a, argvOf), limits());
-// The agent a terminal was started with, when the program table doesn't say (a Windows
-// codex runs as powershell, and a macOS login-shell command wraps the agent binary).
-// Never matches arbitrary words inside a script.
-function fromArgv(argv) {
-  const list = argv ?? [];
-  const word = (a) => (a ?? "").replace(/^[&\s'"]+/, "").split(/['"\s]/)[0];
-  const leaf = (w) =>
-    w
-      .split(/[\\/]/)
-      .pop()
-      .replace(/\.exe$/i, "")
-      .toLowerCase();
-  const head = list.includes("--") ? list.slice(0, list.indexOf("--")) : list;
-  if (
-    /^-[a-z]*c$/i.test(head[1] ?? "") &&
-    head[4] &&
-    leaf(word(head[3])) === leaf(word(head[0]))
-  ) {
-    const wrapped = PROVIDER[leaf(word(head[4]))];
-    if (wrapped) return wrapped;
-  }
-  return list
-    .map(word)
-    .filter((w, i) => i === 0 || /[\\/]/.test(w))
-    .map((w) => PROVIDER[leaf(w)])
-    .find(Boolean);
-}
 
 // Live coding agents (by the program table, else their launch argv) that report no
 // status, like `claude attach`, still get a row, with no status: shaped like agents()
@@ -477,6 +429,9 @@ export default class Agents extends View {
     this.priorityError = null;
     this.priorityPoll = false;
     if (checking()) return;
+    if (shared(INITIATOR_TAB_KEY) == null) {
+      setShared(INITIATOR_TAB_KEY, readInitiatorTab(shared));
+    }
     cx.spawn(async (cx) => {
       try {
         const r = await exec("hostname", []);
@@ -1422,7 +1377,12 @@ export default class Agents extends View {
     const matched = hiddenPri.length
       ? list.filter((a) => !hiddenPri.includes(priorityOf(a.address) ?? "none"))
       : list;
-    list = matched;
+    const initiatorTab = readInitiatorTab(shared);
+    const { humanCount, machineCount, machineAttention } = summarizeInitiators(
+      matched,
+      termByAddr,
+    );
+    list = filterByInitiatorTab(matched, termByAddr, initiatorTab);
 
     // Compute row labels/details before sorting so Name sort matches displayed text.
     const tabs = spaces().flatMap((s) => s.tabs);
@@ -1699,6 +1659,7 @@ export default class Agents extends View {
       );
       const workChip = primaryWorkChip(fleetEntry);
       const spendHint = usageHint(fleetEntry);
+      const machineInitiated = isMachineTerminal(termByAddr.get(a.address));
       return h_flex()
         .id(`ag-${a.address}`)
         .px(8)
@@ -1774,6 +1735,9 @@ export default class Agents extends View {
                   .text_color(idle ? t.muted : t.foreground)
                   .child(name),
               ),
+            )
+            .when(initiatorTab === "all" && machineInitiated, (el) =>
+              el.child(renderAutoPill(div, t)),
             )
             .when(Boolean(workChip), (el) =>
               el.child(
@@ -2138,6 +2102,23 @@ export default class Agents extends View {
                     .child(svg(sort.icon).size(14)),
                 ),
             ),
+        ),
+      )
+      .when(!collapsed, (el) =>
+        el.child(
+          renderInitiatorTabs({
+            div,
+            h_flex,
+            t,
+            initiatorTab,
+            humanCount,
+            machineCount,
+            machineAttention,
+            onSelect: (id, cx) => {
+              writeInitiatorTab(id, setShared);
+              cx.notify();
+            },
+          }),
         ),
       )
       .when(list.length === 0 && !collapsed, (el) =>

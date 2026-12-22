@@ -15,6 +15,7 @@ const DEAD_AGENT: AgentRecord = {
   key: "claude-code:sess-42",
   kind: "agent",
   name: "claude-code",
+  initiator: "human",
   parentKey: null,
   launchId: null,
   hostname: "karpathy.local",

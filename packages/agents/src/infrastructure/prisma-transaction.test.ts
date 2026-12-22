@@ -34,6 +34,7 @@ function makeAgentRow(overrides: {
     key: overrides.key,
     kind: "agent",
     name: overrides.key,
+    initiator: "human",
     parentKey: null,
     launchId: null,
     hostname: null,
