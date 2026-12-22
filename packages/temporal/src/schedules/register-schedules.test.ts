@@ -488,7 +488,9 @@ test("Storm seasonal calendar and fountain schedules retire bootstrap pauses and
   expect(buildScheduleState(fountain, {}, operatorHold)).toEqual(operatorHold);
 });
 
-test("Storm seasonal world reconciliation runs every 15 minutes and starts paused", () => {
+test("Storm seasonal world reconciliation runs every 15 minutes and unpauses after visual sign-off", () => {
+  const note =
+    "Awaiting Snowy/Festive Spawn overlay deployment and sandbox sign-off";
   const schedule = findScheduleById("the-storm-seasonal-world");
   expect(schedule).toMatchObject({
     workflowType: "runStormSeasonalWorldReconciliationWorkflow",
@@ -496,14 +498,11 @@ test("Storm seasonal world reconciliation runs every 15 minutes and starts pause
     timing: { kind: "interval", every: "15 minutes" },
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
-    catchupWindow: "5 minutes",
-    workflowExecutionTimeout: "5 minutes",
-    initialPauseNote:
-      "Awaiting Snowy/Festive Spawn overlay deployment and sandbox sign-off",
+    retiredPauseNotes: [note],
   });
-  expect(buildScheduleState(schedule, {})).toEqual({
-    paused: true,
-    note: schedule.initialPauseNote,
+  expect(buildScheduleState(schedule, {})).toEqual({ paused: false });
+  expect(buildScheduleState(schedule, {}, { paused: true, note })).toEqual({
+    paused: false,
   });
 });
 

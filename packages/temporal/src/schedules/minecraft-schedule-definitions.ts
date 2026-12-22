@@ -149,8 +149,9 @@ export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "5 minutes",
     workflowExecutionTimeout: "5 minutes",
     memo: "Reconcile seasonal Spawn world overlays and automatic thaw when Paper is available",
-    initialPauseNote:
+    retiredPauseNotes: [
       "Awaiting Snowy/Festive Spawn overlay deployment and sandbox sign-off",
+    ],
   },
   {
     id: "the-storm-rwf-recording-archive",

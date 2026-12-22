@@ -42,14 +42,14 @@ final class WorldOverlaySpecTest {
             .findFirst()
             .orElseThrow();
 
-    assertThat(snow.enabled()).isFalse();
+    assertThat(snow.enabled()).isTrue();
     assertThat(snow.firstDay()).isEqualTo("12-21");
     assertThat(snow.lastDay()).isEqualTo("01-24");
     assertThat(snow.thawNaturalSnow()).isTrue();
     assertThat(snow.blocks()).isNotEmpty();
     assertThat(snow.biomes()).isNotEmpty();
 
-    assertThat(festive.enabled()).isFalse();
+    assertThat(festive.enabled()).isTrue();
     assertThat(festive.firstDay()).isEqualTo("12-21");
     assertThat(festive.lastDay()).isEqualTo("01-04");
     assertThat(festive.thawNaturalSnow()).isFalse();
