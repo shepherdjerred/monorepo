@@ -66,7 +66,7 @@ final class ExperienceCommands {
 
   private int setCheat(CommandSender sender, BotCheats.Cheat cheat, boolean on) {
     if (!runner.features().hostSettings() || !runner.features().botCheats()) {
-      Texts.error(sender, "Bot cheats need host settings and the bot cheats flag on.");
+      Texts.error(sender, SndCopy.adminCheatsUnavailable());
       return 0;
     }
     var session = runner.session();
@@ -74,12 +74,11 @@ final class ExperienceCommands {
     session.override(selected.withCheats(selected.cheats().with(cheat, on)));
     Texts.info(
         sender,
-        cheat.displayName()
-            + (on ? " on" : " off")
-            + (session.locked() ? " from the next round" : " this round")
-            + "; resets when the lobby empties. Bot cheats: "
-            + BotCopy.cheatList(session.selected().cheats())
-            + ".");
+        SndCopy.adminCheatsUpdated(
+            cheat.displayName(),
+            on ? SndCopy.adminCheatsStateOn() : SndCopy.adminCheatsStateOff(),
+            session.locked() ? SndCopy.adminCheatsTimingNext() : SndCopy.adminCheatsTimingThis(),
+            BotCopy.cheatList(session.selected().cheats())));
     return Command.SINGLE_SUCCESS;
   }
 

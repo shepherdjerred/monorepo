@@ -80,7 +80,7 @@ final class LobbySettings {
       return;
     }
     if (!session.hosts(player.getUniqueId())) {
-      Texts.info(player, "Only the host can change settings.");
+      Texts.info(player, SndCopy.lobbySettingsHostOnly());
       openCheats(player);
       return;
     }

@@ -103,7 +103,7 @@ public final class NpcsModule implements StormModule {
         LiveMapPoints.start(
             context,
             "thestorm-npcs",
-            "NPCs",
+            NpcsCopy.mapResidentsLabel(),
             () ->
                 catalog.content().sortedNpcs().stream()
                     .filter(npc -> !npc.roles().contains("quest-giver"))
@@ -113,7 +113,7 @@ public final class NpcsModule implements StormModule {
         LiveMapPoints.start(
             context,
             "thestorm-quest-givers",
-            "Quest givers",
+            NpcsCopy.mapQuestGiversLabel(),
             () ->
                 catalog.content().sortedNpcs().stream()
                     .filter(npc -> npc.roles().contains("quest-giver"))
@@ -123,10 +123,10 @@ public final class NpcsModule implements StormModule {
         LiveMapPoints.start(
             context,
             "thestorm-snd",
-            "Search & Destroy",
+            NpcsCopy.mapSndLabel(),
             () ->
                 catalog.content().npc("cassian").stream()
-                    .map(npc -> mapPoint(npc, "Search & Destroy guide · /snd join"))
+                    .map(npc -> mapPoint(npc, NpcsCopy.mapSndGuidePoint()))
                     .toList());
     running =
         () -> {

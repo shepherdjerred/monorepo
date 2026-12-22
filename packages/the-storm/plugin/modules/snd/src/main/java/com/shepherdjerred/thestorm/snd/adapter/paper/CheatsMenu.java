@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.shepherdjerred.thestorm.snd.app.BotCheats;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import java.util.List;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
@@ -27,27 +28,33 @@ final class CheatsMenu implements InventoryHolder {
 
   private CheatsMenu(Server server, View view) {
     inventory =
-        server.createInventory(this, SIZE, Component.text("Bot cheats", NamedTextColor.DARK_RED));
+        server.createInventory(
+            this, SIZE, Component.text(SndCopy.lobbyCheatsTitle(), NamedTextColor.DARK_RED));
     inventory.setItem(
         4,
         item(
             Material.BOOK,
-            "Bot cheats",
-            "Bots on teams without a human cheat;",
-            "if every team has one, every bot does",
-            view.editable() ? "Click a cheat to toggle it" : "Only the host can change cheats",
-            view.locked() ? "Changes apply next round" : "Changes apply this round"));
+            SndCopy.lobbyCheatsTitle(),
+            SndCopy.lobbyCheatsLoreTeams(),
+            SndCopy.lobbyCheatsLoreAllTeams(),
+            view.editable() ? SndCopy.lobbyCheatsLoreEditable() : SndCopy.lobbyCheatsLoreHostOnly(),
+            view.locked() ? SndCopy.lobbySettingsApplyNext() : SndCopy.lobbySettingsApplyThis()));
     for (var cheat : BotCheats.Cheat.values()) {
       var on = view.cheats().on(cheat);
       inventory.setItem(
           slot(cheat),
           item(
               on ? Material.LIME_DYE : Material.GRAY_DYE,
-              cheat.displayName() + ": " + (on ? "On" : "Off"),
+              SndCopy.lobbyCheatsToggle(
+                  cheat.displayName(),
+                  on ? SndCopy.lobbyCheatsStateOn() : SndCopy.lobbyCheatsStateOff()),
               BotCopy.describe(cheat),
-              view.editable() ? "Click to turn " + (on ? "off" : "on") : "Host only"));
+              view.editable()
+                  ? (on ? SndCopy.lobbyCheatsClickOff() : SndCopy.lobbyCheatsClickOn())
+                  : SndCopy.lobbyCheatsHostOnly()));
     }
-    inventory.setItem(BACK, item(Material.ARROW, "Back", "Return to Match settings"));
+    inventory.setItem(
+        BACK, item(Material.ARROW, SndCopy.lobbyCheatsBack(), SndCopy.lobbyCheatsBackLore()));
   }
 
   static void open(Server server, Player player, View view) {

@@ -70,3 +70,9 @@ admin:
   here_copy_hover: "Copy"
   reconcile_report: "{spawned} spawned, {updated} updated, {kept} unchanged, {removed} removed{pending}"
   reconcile_report_pending: ", {pending} awaiting safe placement"
+
+map:
+  residents_label: "NPCs"
+  quest_givers_label: "Quest givers"
+  snd_label: "Search & Destroy"
+  snd_guide_point: "Search & Destroy guide · /snd join"

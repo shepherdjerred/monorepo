@@ -36,6 +36,7 @@ import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
 import com.shepherdjerred.thestorm.creative.app.ReviewBook;
 import com.shepherdjerred.thestorm.creative.app.ReviewStore.Snapshot;
 import com.shepherdjerred.thestorm.creative.domain.CreativeConfig;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.FriendTrust;
 import com.shepherdjerred.thestorm.creative.domain.PlotFootprint;
 import com.shepherdjerred.thestorm.creative.domain.PlotId;
@@ -367,7 +368,7 @@ public final class CreativeModule implements StormModule {
 
     @Override
     public Component hint() {
-      return Component.text("Type /creative leave to go back.");
+      return Component.text(CreativeCopy.sessionExitHint());
     }
   }
 

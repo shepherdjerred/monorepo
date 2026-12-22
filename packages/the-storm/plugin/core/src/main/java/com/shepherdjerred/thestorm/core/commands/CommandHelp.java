@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.core.commands;
 
+import com.shepherdjerred.thestorm.core.domain.CoreCopy;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -21,7 +22,7 @@ public final class CommandHelp {
   /** The searchable list of every player command. */
   public static final String ALL = DOCS + "all/";
 
-  static final String LABEL = "Help";
+  static final String LABEL = CoreCopy.helpLabel();
 
   private CommandHelp() {}
 
@@ -65,11 +66,11 @@ public final class CommandHelp {
     }
     if (!entry.aliases().isEmpty()) {
       lines.add(
-          Component.text("  Also: ", NamedTextColor.DARK_GRAY)
+          Component.text(CoreCopy.helpAlsoPrefix(), NamedTextColor.DARK_GRAY)
               .append(
                   Component.text("/" + String.join(", /", entry.aliases()), NamedTextColor.GRAY)));
     }
-    docs.ifPresent(url -> lines.add(link("  More: ", url)));
+    docs.ifPresent(url -> lines.add(link(CoreCopy.helpMorePrefix(), url)));
     return List.copyOf(lines);
   }
 
@@ -82,7 +83,7 @@ public final class CommandHelp {
                 .hoverEvent(
                     HoverEvent.showText(
                         Component.text(
-                            "Click to type " + usage.suggestion(), NamedTextColor.GRAY))))
+                            CoreCopy.helpClickToType(usage.suggestion()), NamedTextColor.GRAY))))
         .append(Component.text(" — ", NamedTextColor.DARK_GRAY))
         .append(Component.text(usage.does(), NamedTextColor.GRAY));
   }
@@ -95,6 +96,7 @@ public final class CommandHelp {
                 .decorate(TextDecoration.UNDERLINED)
                 .clickEvent(ClickEvent.openUrl(url))
                 .hoverEvent(
-                    HoverEvent.showText(Component.text("Open " + url, NamedTextColor.GRAY))));
+                    HoverEvent.showText(
+                        Component.text(CoreCopy.helpOpenUrl(url), NamedTextColor.GRAY))));
   }
 }

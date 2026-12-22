@@ -70,14 +70,14 @@ final class MatchRestarts {
         gate.allows(player.getUniqueId()),
         allowed -> {
           if (!allowed) {
-            Texts.error(player, "Search and Destroy is not open to you yet.");
+            Texts.error(player, SndCopy.commandJoinNotOpen());
             return;
           }
           if (!player.isOnline()) {
             return;
           }
           if (outside(player)) {
-            Texts.error(player, "Leave the sealed world before starting a new match.");
+            Texts.error(player, SndCopy.restartSealedWorld());
             return;
           }
           restart(player).ifPresent(message -> Texts.error(player, message));
@@ -88,7 +88,7 @@ final class MatchRestarts {
   /** Stops the match for {@code player} and queues everyone out of it, or says why not. */
   Optional<String> restart(Player player) {
     if (!runner.ready()) {
-      return Optional.of("The match is still being prepared; try again in a moment.");
+      return Optional.of(SndCopy.lobbyAdmissionPreparing());
     }
     var match = runner.match();
     var requester =
@@ -104,7 +104,7 @@ final class MatchRestarts {
     }
     var fallen = fallenHumans();
     var watching = watchingPlayers();
-    var told = player.getName() + " started a new match.";
+    var told = SndCopy.restartStarted(player.getName());
     fallen.forEach(one -> Texts.info(one, told));
     watching.forEach(one -> Texts.info(one, told));
     // Queued while still in the match's world, before the stop restores them.
@@ -118,7 +118,7 @@ final class MatchRestarts {
           .watchThenJoin(watcher)
           .ifPresentOrElse(
               message -> Texts.error(watcher, message),
-              () -> Texts.info(watcher, "You will join the next game."));
+              () -> Texts.info(watcher, SndCopy.spectateNextGameQueued()));
     }
     context
         .logger()

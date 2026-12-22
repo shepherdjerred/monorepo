@@ -36,6 +36,7 @@ import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.discord.app.HostPresenceConfig;
 import com.shepherdjerred.thestorm.discord.app.HostPresenceService;
 import com.shepherdjerred.thestorm.discord.app.Links;
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import com.shepherdjerred.thestorm.discord.domain.DiscordCredentials;
 import com.shepherdjerred.thestorm.discord.domain.PendingLinks;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
@@ -173,7 +174,7 @@ public final class DiscordModule implements StormModule {
                 relay.notifyPlayer(
                     recipient,
                     com.shepherdjerred.thestorm.discord.app.DmCategory.MAIL,
-                    "You have new mail in The Storm. Open `/mail` in game.");
+                    DiscordCopy.mailNewMailDm());
               } catch (RuntimeException failure) {
                 context.logger().error("Could not send Discord mail notice", failure);
               }

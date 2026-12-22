@@ -50,6 +50,8 @@ item:
   costs_reagents: "Costs {reagents}"
   cooldown: "Cooldown {duration}"
   scroll_single_use: "Single-use scroll · read to cast"
+  book_name: "Spellbook: {spell}"
+  book_lore: "Read to learn this spell permanently"
 
 command:
   list_header_player: "Spells (yours in green):"
