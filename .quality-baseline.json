@@ -668,7 +668,6 @@
       "ignore playwright-report/**": "legacy: unreviewed",
       "ignore test-results/**": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ e2e/server.ts": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ e2e/traces.spec.ts": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ src/client/modules.ts": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ src/server/modules.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ playwright.config.ts": "legacy: unreviewed",
@@ -1634,5 +1633,5 @@
       "off no-console @ *": "legacy: unreviewed"
     }
   },
-  "config-suppressions-unreviewed": 680
+  "config-suppressions-unreviewed": 679
 }

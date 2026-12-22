@@ -17,7 +17,11 @@ import { StaleNotice } from "#client/stale-notice.tsx";
 import { age } from "#client/time.ts";
 
 import { llmTracesQuery, llmTracesSearch } from "./api.ts";
-import { LlmConsoleShell, TracePayloadInspector } from "./layout.tsx";
+import {
+  DirectTracePayloadInspector,
+  TracePayloadInspector,
+} from "./direct-trace-inspector.tsx";
+import { LlmConsoleShell } from "./layout.tsx";
 import {
   TRACE_MODE_FILTER_OPTIONS,
   TRACE_PROVIDER_FILTER_OPTIONS,
@@ -34,6 +38,45 @@ import { formatTraceCost } from "./trace-cost.ts";
 
 function traceKey(row: TraceArchiveRow): string {
   return `${row.trace_id}:${row.span_id}`;
+}
+
+function TraceStreamItem({
+  row,
+  isSelected,
+  onSelect,
+}: {
+  readonly row: TraceArchiveRow;
+  readonly isSelected: boolean;
+  readonly onSelect: () => void;
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      className="llm-trace-item"
+      data-selected={isSelected ? "true" : "false"}
+      aria-pressed={isSelected}
+      onClick={onSelect}
+    >
+      <div className="llm-trace-item-head">
+        <strong>{row.caller}</strong>
+        <div className="ui-chips">
+          <Chip severity={row.billing_mode === "subscription" ? "info" : "ok"}>
+            {billingModeLabel(row.billing_mode)}
+          </Chip>
+          <Chip severity={row.status_code >= 400 ? "error" : "ok"}>
+            {String(row.status_code)}
+          </Chip>
+        </div>
+      </div>
+      <span className="ui-mono">{`${row.provider}/${row.model}`}</span>
+      <div className="llm-trace-item-meta">
+        <span>{`${row.host} · ${age(row.started_at)}`}</span>
+        <span className="llm-num">
+          {`${formatInt(row.input_tokens + row.output_tokens)} tok · ${formatTraceCost(row)}`}
+        </span>
+      </div>
+    </button>
+  );
 }
 
 export function LlmTracesPage(): React.JSX.Element {
@@ -120,19 +163,33 @@ export function LlmTracesPage(): React.JSX.Element {
               return haystack.includes(needle);
             });
 
+            const matchedRouteTrace =
+              routeTraceId === undefined
+                ? undefined
+                : filtered.find(
+                    (row) =>
+                      row.trace_id.toLowerCase() === routeTraceId.toLowerCase(),
+                  );
+
             const activeTrace =
-              (selectedKey === null
+              selectedKey === null
                 ? routeTraceId === undefined
-                  ? undefined
-                  : filtered.find((row) => row.trace_id === routeTraceId)
-                : filtered.find((row) => traceKey(row) === selectedKey)) ??
-              filtered[0] ??
-              null;
+                  ? (filtered[0] ?? null)
+                  : (matchedRouteTrace ?? null)
+                : (filtered.find((row) => traceKey(row) === selectedKey) ??
+                  null);
+
+            const directLookupTraceId =
+              selectedKey === null &&
+              routeTraceId !== undefined &&
+              matchedRouteTrace === undefined
+                ? routeTraceId
+                : null;
 
             return (
               <>
                 <StaleNotice errors={meta.errors} label="Traces" />
-                {filtered.length === 0 ? (
+                {directLookupTraceId === null && filtered.length === 0 ? (
                   <State kind="empty">
                     No traces match the selected filters.
                   </State>
@@ -143,56 +200,28 @@ export function LlmTracesPage(): React.JSX.Element {
                       role="region"
                       aria-label="Trace stream"
                     >
-                      {filtered.map((row) => {
-                        const key = traceKey(row);
-                        const isSelected =
-                          activeTrace !== null && traceKey(activeTrace) === key;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            className="llm-trace-item"
-                            data-selected={isSelected ? "true" : "false"}
-                            aria-pressed={isSelected}
-                            onClick={() => {
-                              setSelection({ routeTraceId, key });
-                            }}
-                          >
-                            <div className="llm-trace-item-head">
-                              <strong>{row.caller}</strong>
-                              <div className="ui-chips">
-                                <Chip
-                                  severity={
-                                    row.billing_mode === "subscription"
-                                      ? "info"
-                                      : "ok"
-                                  }
-                                >
-                                  {billingModeLabel(row.billing_mode)}
-                                </Chip>
-                                <Chip
-                                  severity={
-                                    row.status_code >= 400 ? "error" : "ok"
-                                  }
-                                >
-                                  {String(row.status_code)}
-                                </Chip>
-                              </div>
-                            </div>
-                            <span className="ui-mono">
-                              {`${row.provider}/${row.model}`}
-                            </span>
-                            <div className="llm-trace-item-meta">
-                              <span>
-                                {`${row.host} · ${age(row.started_at)}`}
-                              </span>
-                              <span className="llm-num">
-                                {`${formatInt(row.input_tokens + row.output_tokens)} tok · ${formatTraceCost(row)}`}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
+                      {filtered.length === 0 ? (
+                        <State kind="empty">
+                          No traces match the selected filters.
+                        </State>
+                      ) : (
+                        filtered.map((row) => {
+                          const key = traceKey(row);
+                          const isSelected =
+                            activeTrace !== null &&
+                            traceKey(activeTrace) === key;
+                          return (
+                            <TraceStreamItem
+                              key={key}
+                              row={row}
+                              isSelected={isSelected}
+                              onSelect={() => {
+                                setSelection({ routeTraceId, key });
+                              }}
+                            />
+                          );
+                        })
+                      )}
                     </div>
 
                     <div
@@ -200,15 +229,22 @@ export function LlmTracesPage(): React.JSX.Element {
                       role="region"
                       aria-label="Selected trace details"
                     >
-                      {activeTrace === null ? (
-                        <State kind="empty">
-                          Select a trace to inspect its trajectory and redacted
-                          payload.
-                        </State>
+                      {directLookupTraceId === null ? (
+                        activeTrace === null ? (
+                          <State kind="empty">
+                            Select a trace to inspect its trajectory and
+                            redacted payload.
+                          </State>
+                        ) : (
+                          <TracePayloadInspector
+                            key={traceKey(activeTrace)}
+                            trace={activeTrace}
+                          />
+                        )
                       ) : (
-                        <TracePayloadInspector
-                          key={traceKey(activeTrace)}
-                          trace={activeTrace}
+                        <DirectTracePayloadInspector
+                          key={directLookupTraceId}
+                          traceId={directLookupTraceId}
                         />
                       )}
                     </div>

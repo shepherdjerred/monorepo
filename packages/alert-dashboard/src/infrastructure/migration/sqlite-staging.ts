@@ -225,7 +225,7 @@ export function readNullableInt(
   return readRequiredInt(row, field);
 }
 
-export function readRequiredBool(
+function readRequiredBool(
   row: Record<string, unknown>,
   field: string,
 ): boolean {

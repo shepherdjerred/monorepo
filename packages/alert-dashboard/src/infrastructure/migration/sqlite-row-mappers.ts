@@ -7,7 +7,6 @@ import {
   readNullableInt,
   readNullableString,
   readRequiredBigInt,
-  readRequiredBool,
   readRequiredInt,
   readRequiredString,
 } from "#infrastructure/migration/sqlite-staging";

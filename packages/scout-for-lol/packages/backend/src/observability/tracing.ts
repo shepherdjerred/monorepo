@@ -9,6 +9,7 @@ import {
 } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { buildRedactionSpanProcessor } from "@shepherdjerred/llm-observability";
 import {
   buildTracingInitializationFields,
   buildTracingResource,
@@ -105,10 +106,12 @@ export function initializeTracing(
     exportTimeoutMillis: 30_000,
   });
 
+  const spanProcessor = buildRedactionSpanProcessor(batchProcessor);
+
   sdk = new NodeSDK({
     contextManager,
     resource,
-    spanProcessors: [batchProcessor],
+    spanProcessors: [spanProcessor],
   });
 
   sdk.start();

@@ -17,6 +17,7 @@ import {
   BatchLogRecordProcessor,
   LoggerProvider,
 } from "@opentelemetry/sdk-logs";
+import { buildRedactionSpanProcessor } from "@shepherdjerred/llm-observability";
 import {
   buildTracingInitializationFields,
   buildTracingResource,
@@ -128,9 +129,11 @@ export function initializeTracing(
   });
   logsAPI.setGlobalLoggerProvider(loggerProvider);
 
+  const spanProcessor = buildRedactionSpanProcessor(batchProcessor);
+
   sdk = new NodeSDK({
     resource,
-    spanProcessors: [batchProcessor],
+    spanProcessors: [spanProcessor],
   });
 
   sdk.start();

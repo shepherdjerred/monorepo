@@ -25,6 +25,11 @@ import {
   readArchiveObject as innerReadArchiveObject,
   type ArchiveConfig as InnerArchiveConfig,
 } from "./archive-uploader.ts";
+import {
+  BODY_ATTR_KEYS as INNER_BODY_ATTR_KEYS,
+  LlmRedactionSpanProcessor as InnerLlmRedactionSpanProcessor,
+  buildRedactionSpanProcessor as innerBuildRedactionSpanProcessor,
+} from "./redaction-span-processor.ts";
 import { redactSecrets as innerRedactSecrets } from "./redact.ts";
 import {
   traceClaudeAgent as innerTraceClaudeAgent,
@@ -65,6 +70,16 @@ export function redactSecrets(
   ...args: Parameters<typeof innerRedactSecrets>
 ): ReturnType<typeof innerRedactSecrets> {
   return innerRedactSecrets(...args);
+}
+
+export const BODY_ATTR_KEYS = [...INNER_BODY_ATTR_KEYS] as const;
+
+export class LlmRedactionSpanProcessor extends InnerLlmRedactionSpanProcessor {}
+
+export function buildRedactionSpanProcessor(
+  ...args: Parameters<typeof innerBuildRedactionSpanProcessor>
+): ReturnType<typeof innerBuildRedactionSpanProcessor> {
+  return innerBuildRedactionSpanProcessor(...args);
 }
 
 export const traceClaudeAgent: typeof innerTraceClaudeAgent = (
