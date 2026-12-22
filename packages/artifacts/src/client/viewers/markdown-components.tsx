@@ -3,10 +3,9 @@ import {
   LightbulbIcon,
   MessageSquareWarningIcon,
   OctagonAlertIcon,
-  PinIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { createContext, createElement, use } from "react";
+import { createContext, createElement, useContext } from "react";
 import type { Components, ExtraProps } from "react-markdown";
 import { noop } from "#client/lib/noop.ts";
 import type { LineRange } from "#client/lib/doc-diff.ts";
@@ -16,12 +15,6 @@ import { MermaidBlock } from "./mermaid-block.tsx";
 import type { CalloutKind } from "./remark-admonitions.ts";
 
 const PROTOCOL = /^[a-z][a-z0-9+.-]*:|^\/\//iu;
-
-export type TocEntry = {
-  readonly id: string;
-  readonly text: string;
-  readonly level: 2 | 3;
-};
 
 type HastElement = NonNullable<ExtraProps["node"]>;
 type HastChild = HastElement["children"][number];
@@ -88,17 +81,6 @@ function extractCodeBlock(
     }
   }
   return null;
-}
-
-export function slugifyHeading(text: string): string {
-  return (
-    text
-      .toLowerCase()
-      .replaceAll(/[^a-z0-9\s-]/gu, "")
-      .trim()
-      .replaceAll(/\s+/gu, "-")
-      .slice(0, 64) || "section"
-  );
 }
 
 /**
@@ -190,7 +172,7 @@ function makeFlashElement<K extends keyof React.JSX.IntrinsicElements>(tag: K) {
     className,
     ...rest
   }: React.ComponentPropsWithoutRef<K> & ExtraProps): React.JSX.Element {
-    const { ranges } = use(MarkdownRenderContext);
+    const { ranges } = useContext(MarkdownRenderContext);
     const active = overlapsRanges(node, ranges);
     return createElement(tag, {
       ...rest,
@@ -207,7 +189,7 @@ function MarkdownLink({
   href,
   children,
 }: React.ComponentPropsWithoutRef<"a">): React.JSX.Element {
-  const { documentUrl, prefix } = use(MarkdownRenderContext);
+  const { documentUrl, prefix } = useContext(MarkdownRenderContext);
   if (href?.startsWith("#") === true) {
     return <a href={href}>{children}</a>;
   }
@@ -230,7 +212,7 @@ function MarkdownImage({
   alt,
 }: React.ComponentPropsWithoutRef<"img">): React.JSX.Element {
   const { documentUrl, prefix, onViewChange, commentMode, onOpenLightbox } =
-    use(MarkdownRenderContext);
+    useContext(MarkdownRenderContext);
   if (documentUrl === null || prefix === null) {
     return <span>{alt ?? "Image"}</span>;
   }
@@ -271,7 +253,7 @@ function MarkdownPre({
   children,
   ...rest
 }: React.ComponentPropsWithoutRef<"pre"> & ExtraProps): React.JSX.Element {
-  const { ranges, onViewChange, commentMode, onOpenLightbox } = use(
+  const { ranges, onViewChange, commentMode, onOpenLightbox } = useContext(
     MarkdownRenderContext,
   );
   const active = overlapsRanges(node, ranges);
@@ -321,7 +303,7 @@ function MarkdownAside({
   children,
   ...rest
 }: React.ComponentPropsWithoutRef<"aside"> & ExtraProps): React.JSX.Element {
-  const { ranges } = use(MarkdownRenderContext);
+  const { ranges } = useContext(MarkdownRenderContext);
   const kind = asCalloutKind(Reflect.get(rest, "data-callout"));
   const active = overlapsRanges(node, ranges);
   if (kind === null) {
@@ -361,7 +343,7 @@ function MarkdownTable({
   children,
   ...rest
 }: React.ComponentPropsWithoutRef<"table"> & ExtraProps): React.JSX.Element {
-  const { ranges } = use(MarkdownRenderContext);
+  const { ranges } = useContext(MarkdownRenderContext);
   const active = overlapsRanges(node, ranges);
   return (
     <div
@@ -397,57 +379,3 @@ export const MARKDOWN_COMPONENTS: Components = {
   blockquote: makeFlashElement("blockquote"),
   hr: makeFlashElement("hr"),
 };
-
-export function DocumentOutlineRail({
-  entries,
-  activeId,
-  pinned,
-  onTogglePin,
-  onSelect,
-}: {
-  readonly entries: readonly TocEntry[];
-  readonly activeId: string | null;
-  readonly pinned: boolean;
-  readonly onTogglePin: () => void;
-  readonly onSelect: (id: string) => void;
-}): React.JSX.Element | null {
-  if (entries.length < 2) return null;
-  return (
-    <nav
-      className={`ar-md-toc${pinned ? " ar-md-toc-pinned" : ""}`}
-      aria-label="Document outline"
-      data-testid="markdown-toc"
-    >
-      <ul className="ar-md-toc-list">
-        {entries.map((entry) => (
-          <li
-            key={entry.id}
-            className={`ar-md-toc-item ar-md-toc-l${String(entry.level)}${activeId === entry.id ? " ar-md-toc-active" : ""}`}
-          >
-            <button
-              type="button"
-              className="ar-md-toc-link"
-              aria-current={activeId === entry.id ? "location" : undefined}
-              onClick={() => {
-                onSelect(entry.id);
-              }}
-            >
-              <span className="ar-md-toc-rail" aria-hidden="true" />
-              <span className="ar-md-toc-label">{entry.text}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <button
-        type="button"
-        className="ar-md-toc-pin"
-        aria-pressed={pinned}
-        title={pinned ? "Unpin outline" : "Pin outline open"}
-        onClick={onTogglePin}
-      >
-        <PinIcon aria-hidden="true" size={12} />
-        <span>{pinned ? "Unpin outline" : "Pin outline"}</span>
-      </button>
-    </nav>
-  );
-}

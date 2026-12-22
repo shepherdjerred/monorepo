@@ -150,9 +150,8 @@ function count(pattern: RegExp, text: string): number {
 
 function fontViolation(property: string, value: string): boolean {
   const usesToken = TOKEN_FONT.test(value);
-  return property === "font-family"
-    ? !usesToken
-    : property === "font" && !value.includes("var(--ui-font-") && !usesToken;
+  if (property === "font-family") return !usesToken;
+  return property === "font" && !value.includes("var(--ui-font-") && !usesToken;
 }
 
 type Counter = (rule: ConformanceRule, amount?: number) => void;
@@ -473,9 +472,7 @@ export async function scanConformance(
   );
 }
 
-function key(rule: string, file: string): string {
-  return `${rule} ${file}`;
-}
+const key = (rule: string, file: string): string => `${rule} ${file}`;
 
 /**
  * Compares the scan with the allowlist and returns one message per

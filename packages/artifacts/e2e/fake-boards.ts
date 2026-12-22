@@ -17,6 +17,7 @@ import type {
   VersionSummarySchema,
   VersionViewSchema,
 } from "#shared/procedures.ts";
+import { applyBoardOps } from "#domain/board-ops.ts";
 import { emitChange } from "./fake-hub.ts";
 import {
   badRequest,
@@ -30,7 +31,6 @@ import {
 } from "./fake-types.ts";
 
 const DAY_MS = 86_400_000;
-const FRAME_GAP = 40;
 
 const DEFAULT_SIZE: Record<ArtifactKind, { w: number; h: number }> = {
   html: { w: 640, h: 420 },
@@ -240,135 +240,15 @@ export function detailArtifact(
 
 // ── Board index operations ──────────────────────────────────────────────────
 
-function withoutId(index: BoardIndex, id: string): void {
-  index.order = index.order.filter((entry) => entry !== id);
-}
-
-function framePosition(
-  index: BoardIndex,
-  rightOf: string | undefined,
-): { page: number; x: number; y: number } {
-  const anchor = rightOf === undefined ? undefined : index.frames[rightOf];
-  if (anchor !== undefined)
-    return {
-      page: anchor.page,
-      x: anchor.x + anchor.w + FRAME_GAP,
-      y: anchor.y,
-    };
-  const onFirst = Object.values(index.frames).filter(
-    (frame) => frame.page === 0,
-  );
-  return {
-    page: 0,
-    x: onFirst.reduce(
-      (right, frame) => Math.max(right, frame.x + frame.w + FRAME_GAP),
-      0,
-    ),
-    y: 0,
-  };
-}
-
-function placeFrame(
-  store: Store,
-  index: BoardIndex,
-  op: Extract<BoardOp, { op: "placeFrame" }>,
-): void {
-  if (!store.artifacts.has(op.artifactId))
+function validateOp(store: Store, board: BoardRec, op: BoardOp): void {
+  if (op.op === "placeFrame" && !store.artifacts.has(op.artifactId)) {
     throw notFound(`artifact ${op.artifactId}`);
-  if (op.artifactId in index.frames) return;
-  const existingCount = Object.keys(index.frames).length;
-  const hasNotes = Object.keys(index.notes).length > 0;
-  index.frames[op.artifactId] = {
-    ...framePosition(index, op.rightOf),
-    w: op.w,
-    h: op.h,
-  };
-  index.order.push(op.artifactId);
-  if (
-    existingCount === 0 &&
-    !hasNotes &&
-    index.launch.view === "canvas" &&
-    index.launch.artifactId === undefined
-  ) {
-    index.launch = { view: "focused", artifactId: op.artifactId };
-  } else if (existingCount >= 1 && index.launch.view === "focused") {
-    index.launch = { view: "canvas" };
   }
-}
-
-function moveFrames(
-  index: BoardIndex,
-  moves: Extract<BoardOp, { op: "moveFrames" }>["moves"],
-): void {
-  for (const move of moves) {
-    const frame = index.frames[move.artifactId];
-    if (frame === undefined) continue;
-    frame.x = move.x;
-    frame.y = move.y;
-    if (move.w !== undefined) frame.w = move.w;
-    if (move.h !== undefined) frame.h = move.h;
-    if (move.page !== undefined) frame.page = move.page;
-  }
-}
-
-function dropEntry(
-  index: BoardIndex,
-  kind: "frames" | "notes",
-  id: string,
-): void {
-  index[kind] = Object.fromEntries(
-    Object.entries(index[kind]).filter(([key]) => key !== id),
-  );
-  withoutId(index, id);
-}
-
-function reorder(index: BoardIndex, requested: readonly string[]): void {
-  const known = new Set([
-    ...Object.keys(index.frames),
-    ...Object.keys(index.notes),
-  ]);
-  const next: string[] = [];
-  for (const id of requested)
-    if (known.has(id) && !next.includes(id)) next.push(id);
-  for (const id of index.order) if (!next.includes(id)) next.push(id);
-  index.order = next;
-}
-
-function applyOp(
-  store: Store,
-  board: BoardRec,
-  index: BoardIndex,
-  op: BoardOp,
-): void {
-  switch (op.op) {
-    case "placeFrame":
-      placeFrame(store, index, op);
-      return;
-    case "moveFrames":
-      moveFrames(index, op.moves);
-      return;
-    case "reorder":
-      reorder(index, op.order);
-      return;
-    case "putNote":
-      index.notes[op.id] = op.note;
-      if (!index.order.includes(op.id)) index.order.push(op.id);
-      if (index.launch.view === "focused") index.launch = { view: "canvas" };
-      return;
-    case "deleteNote":
-      dropEntry(index, "notes", op.id);
-      return;
-    case "removeFrame":
-      dropEntry(index, "frames", op.artifactId);
-      return;
-    case "setLaunch":
-      if (op.launch.artifactId !== undefined) {
-        const artifact = store.artifacts.get(op.launch.artifactId);
-        if (artifact?.boardId !== board.id)
-          throw badRequest("launch.artifactId is not on this board");
-      }
-      index.launch = op.launch;
-      return;
+  if (op.op === "setLaunch" && op.launch.artifactId !== undefined) {
+    const artifact = store.artifacts.get(op.launch.artifactId);
+    if (artifact?.boardId !== board.id) {
+      throw badRequest("launch.artifactId is not on this board");
+    }
   }
 }
 
@@ -390,8 +270,8 @@ export function applyOps(
   board: BoardRec,
   ops: readonly BoardOp[],
 ): void {
-  const index = structuredClone(board.index);
-  for (const op of ops) applyOp(store, board, index, op);
+  for (const op of ops) validateOp(store, board, op);
+  const index = applyBoardOps(structuredClone(board.index), [...ops]);
   const checked = BoardIndexSchema.safeParse(index);
   if (!checked.success)
     throw new TRPCError({
@@ -423,10 +303,9 @@ export function deleteArtifact(store: Store, artifact: ArtifactRec): void {
     if (thread.artifactId === artifact.id) store.threads.delete(id);
   store.artifacts.delete(artifact.id);
   if (board === undefined) return;
-  const index = structuredClone(board.index);
-  dropEntry(index, "frames", artifact.id);
-  if (index.launch.artifactId === artifact.id)
-    index.launch = { view: index.launch.view };
+  const index = applyBoardOps(structuredClone(board.index), [
+    { op: "removeFrame", artifactId: artifact.id },
+  ]);
   commitIndex(store, board, index);
   emitChange(store, board.id, "artifact.deleted", artifact.id);
 }

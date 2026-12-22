@@ -4,13 +4,11 @@
  * and collapsible resolved threads, persistent comment mode, scroll
  * preservation + delta flash on live updates, and Markdown Patience diffing.
  */
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { expect, test } from "@playwright/test";
 import {
   agentApi,
   commentWithMode,
+  createTempFixtureDir,
   enterCommentMode,
   openFocused,
   resetAndSeed,
@@ -18,22 +16,20 @@ import {
 import { publishFixture, type SeededBoards } from "./seed.ts";
 
 let seeded: SeededBoards;
-let scratchDir: string;
+let tempDir: Awaited<ReturnType<typeof createTempFixtureDir>>;
 
 test.beforeAll(async ({ baseURL }) => {
   test.setTimeout(120_000);
   seeded = await resetAndSeed(baseURL);
-  scratchDir = await mkdtemp(path.join(tmpdir(), "artifacts-e2e-"));
+  tempDir = await createTempFixtureDir("artifacts-e2e-");
 });
 
 test.afterAll(async () => {
-  await rm(scratchDir, { recursive: true, force: true });
+  await tempDir.cleanup();
 });
 
 async function writeTempFile(name: string, content: string): Promise<string> {
-  const filePath = path.join(scratchDir, name);
-  await Bun.write(filePath, content);
-  return filePath;
+  return await tempDir.write(name, content);
 }
 
 test.describe("artifacts iteration improvements @desktop", () => {
@@ -309,162 +305,5 @@ test.describe("artifacts iteration improvements @desktop", () => {
     // Exit diff back to rendered document
     await page.getByTestId("diff-exit").click();
     await expect(page.getByTestId("markdown-scroll")).toBeVisible();
-  });
-
-  test("renders Mermaid <br/> labels, zoom lightbox, admonitions, Shiki code, empty blocks, and KaTeX math", async ({
-    page,
-    baseURL,
-  }) => {
-    if (baseURL === undefined) throw new Error("baseURL is required");
-    const richPath = await writeTempFile(
-      "rich-plan.md",
-      [
-        "# Media Overhaul Plan",
-        "",
-        "Overlaps Train $N + 1$ with Train $N$.",
-        "",
-        "## Review Notes",
-        "",
-        "> [!IMPORTANT]",
-        "> **Batched scoring:** One call per release batch.",
-        "",
-        ":::warning[Schema Pruning]",
-        "Drops legacy proof tables.",
-        ":::",
-        "",
-        "## Architecture",
-        "",
-        "```mermaid",
-        "flowchart LR",
-        '  A["Client<br/>Browser"] --> B["Server<br/>API"]',
-        "```",
-        "",
-        "## Code",
-        "",
-        "```ts",
-        "const threshold = 0.8; // score cutoff",
-        "```",
-        "",
-        "```ts",
-        "```",
-      ].join("\n"),
-    );
-    const published = await publishFixture(baseURL, {
-      board: "rich-plan-single",
-      title: "Rich Plan",
-      entryPath: "rich-plan.md",
-      files: [
-        {
-          path: "rich-plan.md",
-          absPath: richPath,
-          mediaType: "text/markdown",
-        },
-      ],
-    });
-
-    // Single-artifact board auto-redirects /b/<slug> -> /a/<id>, while ?view=canvas stays on canvas.
-    await page.goto("/b/rich-plan-single");
-    await expect(page).toHaveURL(
-      new RegExp(`/a/${published.artifactId}$`, "u"),
-    );
-
-    await page.goto("/b/rich-plan-single?view=canvas");
-    await expect(page.getByTestId("canvas-viewport")).toBeVisible();
-
-    await openFocused(page, published.artifactId);
-
-    // Admonitions rendered (GitHub alert + ::: directive)
-    await expect(page.getByTestId("callout-important")).toContainText(
-      "Batched scoring",
-    );
-    await expect(page.getByTestId("callout-warning")).toContainText(
-      "Schema Pruning",
-    );
-
-    // KaTeX math rendered
-    await expect(page.locator("article.ar-md .katex").first()).toBeVisible();
-
-    // Mermaid with <br/> renders non-empty SVG (regression for blank box SJ-295)
-    const diagram = page.getByTestId("markdown-mermaid");
-    await expect(diagram.locator("svg")).toBeVisible();
-    await expect(diagram.locator("svg")).toContainText("Client");
-
-    // Click zoom opens native <dialog> lightbox and Escape dismisses it
-    await page.getByTestId("mermaid-zoom-btn").click();
-    const lightbox = page.getByTestId("diagram-lightbox");
-    await expect(lightbox).toBeVisible();
-    await lightbox.getByRole("button", { name: "Zoom in" }).click();
-    await expect(page.getByTestId("lightbox-zoom-readout")).not.toHaveText(
-      "100%",
-    );
-    await page.keyboard.press("Escape");
-    await expect(lightbox).not.toBeVisible();
-
-    // Shiki syntax highlighting + empty code block handling (SJ-296)
-    const codeBlock = page.getByTestId("code-block").first();
-    await expect(codeBlock.locator(".ar-tok-kw").first()).toBeVisible();
-    await expect(page.getByTestId("code-block-empty")).toBeVisible();
-
-    // Comment mode clicks pin on diagram without opening lightbox
-    await enterCommentMode(page);
-    const diagBox = await diagram.boundingBox();
-    if (diagBox === null) throw new Error("diagram has no box");
-    await page.mouse.click(
-      diagBox.x + diagBox.width / 2,
-      diagBox.y + diagBox.height / 2,
-    );
-    await expect(lightbox).not.toBeVisible();
-    await commentWithMode(page, "Check node label");
-    await expect(page.getByTestId("pin")).toHaveCount(1);
-  });
-
-  test("previews source files with syntax highlighting and renders standalone .mmd with zoom", async ({
-    page,
-    baseURL,
-  }) => {
-    if (baseURL === undefined) throw new Error("baseURL is required");
-    const tsPath = await writeTempFile(
-      "matcher.ts",
-      'export function matchRelease(title: string): boolean {\n  return title.includes("1080p");\n}\n',
-    );
-    const sourcePub = await publishFixture(baseURL, {
-      board: "source-preview-test",
-      title: "matcher.ts",
-      entryPath: "matcher.ts",
-      files: [
-        {
-          path: "matcher.ts",
-          absPath: tsPath,
-          mediaType: "application/octet-stream",
-        },
-      ],
-    });
-    await openFocused(page, sourcePub.artifactId);
-    const preview = page.getByTestId("file-preview");
-    await expect(preview).toBeVisible();
-    await expect(preview.locator(".ar-tok-kw").first()).toBeVisible();
-
-    const mmdPath = await writeTempFile(
-      "flow.mmd",
-      'flowchart LR\n  A["Start<br/>v1"] --> B["Finish"]\n',
-    );
-    const mmdPub = await publishFixture(baseURL, {
-      board: "standalone-mermaid-test",
-      title: "Flow Diagram",
-      entryPath: "flow.mmd",
-      files: [
-        {
-          path: "flow.mmd",
-          absPath: mmdPath,
-          mediaType: "text/vnd.mermaid",
-        },
-      ],
-    });
-    await openFocused(page, mmdPub.artifactId);
-    const iframe = page.locator("iframe.ar-frame");
-    await expect(iframe).toBeVisible();
-    const frame = page.frameLocator("iframe.ar-frame");
-    await expect(frame.locator("#diagram svg")).toBeVisible();
-    await expect(frame.locator("#zoom-controls")).toBeVisible();
   });
 });

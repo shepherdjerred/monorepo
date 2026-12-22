@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { agentActor, createApiClient } from "./client.ts";
 import { generateFixtures, type Fixtures } from "./fixtures.ts";
@@ -133,4 +136,21 @@ export async function selectVersion(page: Page, number: number): Promise<void> {
       name: new RegExp(`^Version v${String(number)}`, "u"),
     })
     .click();
+}
+
+export async function createTempFixtureDir(prefix: string): Promise<{
+  readonly write: (name: string, content: string) => Promise<string>;
+  readonly cleanup: () => Promise<void>;
+}> {
+  const dir = await mkdtemp(path.join(tmpdir(), prefix));
+  return {
+    async write(name: string, content: string): Promise<string> {
+      const filePath = path.join(dir, name);
+      await Bun.write(filePath, content);
+      return filePath;
+    },
+    async cleanup(): Promise<void> {
+      await rm(dir, { recursive: true, force: true });
+    },
+  };
 }

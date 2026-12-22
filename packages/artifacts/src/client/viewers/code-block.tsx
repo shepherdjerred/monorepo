@@ -6,6 +6,7 @@ import {
   highlightCode,
   normalizeLanguage,
   plainCodeLines,
+  type HighlightedLine,
 } from "./shiki-highlighter.ts";
 
 export type CodeBlockProps = {
@@ -17,7 +18,111 @@ export type CodeBlockProps = {
   readonly onRendered?: (() => void) | undefined;
 };
 
+type CopyState = "idle" | "copied" | "failed";
+
 const COPY_FEEDBACK_MS = 2000;
+
+function announcementFor(copied: CopyState): string {
+  if (copied === "copied") return "Copied";
+  if (copied === "failed") return "Copy failed";
+  return "";
+}
+
+function CodeBlockHeader({
+  label,
+  filename,
+  wrapped,
+  copied,
+  onToggleWrap,
+  onCopy,
+}: {
+  readonly label: string;
+  readonly filename: string | undefined;
+  readonly wrapped: boolean;
+  readonly copied: CopyState;
+  readonly onToggleWrap: () => void;
+  readonly onCopy: () => void;
+}): React.JSX.Element {
+  return (
+    <div className="ar-code-head">
+      <span className="ar-code-meta">
+        <span className="ar-code-lang">{label}</span>
+        {filename === undefined ? null : (
+          <span className="ar-code-file">{filename}</span>
+        )}
+      </span>
+      <div className="ar-code-actions">
+        <span className="ar-code-status" role="status">
+          {announcementFor(copied)}
+        </span>
+        <button
+          type="button"
+          className="ar-md-tool-btn"
+          aria-pressed={wrapped}
+          onClick={onToggleWrap}
+        >
+          <WrapTextIcon aria-hidden="true" size={13} />
+          <span>Wrap</span>
+        </button>
+        <button
+          type="button"
+          className="ar-md-tool-btn"
+          aria-label={`Copy ${label} code`}
+          onClick={onCopy}
+        >
+          {copied === "copied" ? (
+            <CheckIcon aria-hidden="true" size={13} />
+          ) : (
+            <CopyIcon aria-hidden="true" size={13} />
+          )}
+          <span>{copied === "copied" ? "Copied" : "Copy"}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CodeBlockLines({
+  lines,
+  showLineNumbers,
+}: {
+  readonly lines: readonly HighlightedLine[];
+  readonly showLineNumbers: boolean;
+}): React.JSX.Element {
+  return (
+    <div className="ar-code-body">
+      {showLineNumbers ? (
+        <div className="ar-code-gutter" aria-hidden="true">
+          {lines.map((line) => (
+            <span key={line.lineNumber} className="ar-code-lnum">
+              {line.lineNumber}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      <pre tabIndex={0}>
+        <code>
+          {lines.map((line) => (
+            <span key={line.lineNumber} className="ar-code-line">
+              {line.spans.length === 0
+                ? "\n"
+                : line.spans.map((span) =>
+                    span.tokenClass === undefined ? (
+                      span.content
+                    ) : (
+                      <span key={span.key} className={span.tokenClass}>
+                        {span.content}
+                      </span>
+                    ),
+                  )}
+              {line.lineNumber < lines.length ? "\n" : null}
+            </span>
+          ))}
+        </code>
+      </pre>
+    </div>
+  );
+}
 
 export function CodeBlock({
   code,
@@ -28,7 +133,7 @@ export function CodeBlock({
   onRendered,
 }: CodeBlockProps): React.JSX.Element {
   const [wrapped, setWrapped] = useState(false);
-  const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
+  const [copied, setCopied] = useState<CopyState>("idle");
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -52,9 +157,7 @@ export function CodeBlock({
   );
 
   useEffect(() => {
-    if (highlighted.data !== undefined) {
-      onRenderedRef.current?.();
-    }
+    if (highlighted.data !== undefined) onRenderedRef.current?.();
   }, [highlighted.data]);
 
   useEffect(
@@ -98,9 +201,6 @@ export function CodeBlock({
     }, COPY_FEEDBACK_MS);
   }
 
-  const copyAnnouncement =
-    copied === "copied" ? "Copied" : copied === "failed" ? "Copy failed" : "";
-
   return (
     <div
       className={`ar-code${wrapped ? " ar-code-wrapped" : ""}${flashClass}`}
@@ -108,76 +208,19 @@ export function CodeBlock({
       data-language={canonical ?? "text"}
       {...flashProps}
     >
-      <div className="ar-code-head">
-        <span className="ar-code-meta">
-          <span className="ar-code-lang">{label}</span>
-          {filename === undefined ? null : (
-            <span className="ar-code-file">{filename}</span>
-          )}
-        </span>
-        <div className="ar-code-actions">
-          <span className="ar-code-status" role="status">
-            {copyAnnouncement}
-          </span>
-          <button
-            type="button"
-            className="ar-md-tool-btn"
-            aria-pressed={wrapped}
-            onClick={() => {
-              setWrapped((current) => !current);
-            }}
-          >
-            <WrapTextIcon aria-hidden="true" size={13} />
-            <span>Wrap</span>
-          </button>
-          <button
-            type="button"
-            className="ar-md-tool-btn"
-            aria-label={`Copy ${label} code`}
-            onClick={() => {
-              void handleCopy();
-            }}
-          >
-            {copied === "copied" ? (
-              <CheckIcon aria-hidden="true" size={13} />
-            ) : (
-              <CopyIcon aria-hidden="true" size={13} />
-            )}
-            <span>{copied === "copied" ? "Copied" : "Copy"}</span>
-          </button>
-        </div>
-      </div>
-      <div className="ar-code-body">
-        {showLineNumbers ? (
-          <div className="ar-code-gutter" aria-hidden="true">
-            {lines.map((line) => (
-              <span key={line.lineNumber} className="ar-code-lnum">
-                {line.lineNumber}
-              </span>
-            ))}
-          </div>
-        ) : null}
-        <pre tabIndex={0}>
-          <code>
-            {lines.map((line) => (
-              <span key={line.lineNumber} className="ar-code-line">
-                {line.spans.length === 0
-                  ? "\n"
-                  : line.spans.map((span) =>
-                      span.tokenClass === undefined ? (
-                        span.content
-                      ) : (
-                        <span key={span.key} className={span.tokenClass}>
-                          {span.content}
-                        </span>
-                      ),
-                    )}
-                {line.lineNumber < lines.length ? "\n" : null}
-              </span>
-            ))}
-          </code>
-        </pre>
-      </div>
+      <CodeBlockHeader
+        label={label}
+        filename={filename}
+        wrapped={wrapped}
+        copied={copied}
+        onToggleWrap={() => {
+          setWrapped((current) => !current);
+        }}
+        onCopy={() => {
+          void handleCopy();
+        }}
+      />
+      <CodeBlockLines lines={lines} showLineNumbers={showLineNumbers} />
     </div>
   );
 }

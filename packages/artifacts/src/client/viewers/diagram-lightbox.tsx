@@ -58,6 +58,116 @@ function isOutsideRect(
   );
 }
 
+function LightboxToolbar({
+  titleId,
+  title,
+  scale,
+  onZoomIn,
+  onZoomOut,
+  onReset,
+}: {
+  readonly titleId: string;
+  readonly title: string;
+  readonly scale: number;
+  readonly onZoomIn: () => void;
+  readonly onZoomOut: () => void;
+  readonly onReset: () => void;
+}): React.JSX.Element {
+  return (
+    <div className="ar-lightbox-bar">
+      <h2 id={titleId} className="ar-lightbox-title">
+        {title}
+      </h2>
+      <div className="ar-lightbox-controls" role="group" aria-label="Zoom">
+        <button
+          type="button"
+          className="ar-md-tool-btn"
+          aria-label="Zoom out"
+          title="Zoom out (-)"
+          onClick={onZoomOut}
+        >
+          <MinusIcon aria-hidden="true" size={14} />
+        </button>
+        <span
+          className="ar-lightbox-readout"
+          data-testid="lightbox-zoom-readout"
+        >
+          {Math.round(scale * 100)}%
+        </span>
+        <button
+          type="button"
+          className="ar-md-tool-btn"
+          aria-label="Zoom in"
+          title="Zoom in (+)"
+          onClick={onZoomIn}
+        >
+          <PlusIcon aria-hidden="true" size={14} />
+        </button>
+        <button
+          type="button"
+          className="ar-md-tool-btn"
+          title="Reset zoom (0)"
+          onClick={onReset}
+        >
+          <RotateCcwIcon aria-hidden="true" size={13} />
+          <span>Fit</span>
+        </button>
+        <form method="dialog" className="ar-lightbox-close-form">
+          <button
+            type="submit"
+            className="ar-md-tool-btn"
+            aria-label="Close lightbox"
+          >
+            <XIcon aria-hidden="true" size={14} />
+            <span>Close</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function useLightboxBackdropDismiss(
+  dialogRef: React.RefObject<HTMLDialogElement | null>,
+) {
+  const backdropDownRef = useRef(false);
+
+  function onPointerDown(event: React.PointerEvent<HTMLDialogElement>): void {
+    if ("closedBy" in HTMLDialogElement.prototype) return;
+    const dialog = dialogRef.current;
+    if (dialog === null || event.target !== dialog) {
+      backdropDownRef.current = false;
+      return;
+    }
+    backdropDownRef.current = isOutsideRect(
+      dialog.getBoundingClientRect(),
+      event.clientX,
+      event.clientY,
+    );
+  }
+
+  function onPointerUp(event: React.PointerEvent<HTMLDialogElement>): void {
+    if ("closedBy" in HTMLDialogElement.prototype || !backdropDownRef.current) {
+      backdropDownRef.current = false;
+      return;
+    }
+    backdropDownRef.current = false;
+    const dialog = dialogRef.current;
+    if (
+      dialog !== null &&
+      isOutsideRect(
+        dialog.getBoundingClientRect(),
+        event.clientX,
+        event.clientY,
+      )
+    ) {
+      dialog.close();
+    }
+  }
+
+  return { onPointerDown, onPointerUp };
+}
+
 /**
  * Native `<dialog>` zoom/pan lightbox for inline Mermaid diagrams and inline
  * Markdown images. Uses `closedby="any"` with a pointer-bounds fallback for
@@ -72,8 +182,8 @@ export function DiagramLightbox({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const svgHostRef = useRef<HTMLDivElement>(null);
-  const backdropDownRef = useRef(false);
   const [view, setView] = useState<ZoomView>(INITIAL_VIEW);
+  const backdrop = useLightboxBackdropDismiss(dialogRef);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -90,11 +200,8 @@ export function DiagramLightbox({
     const host = svgHostRef.current;
     if (host === null || content?.kind !== "svg") return;
     const svg = parseSafeSvg(content.html);
-    if (svg === null) {
-      host.textContent = "";
-    } else {
-      host.replaceChildren(document.importNode(svg, true));
-    }
+    if (svg === null) host.textContent = "";
+    else host.replaceChildren(document.importNode(svg, true));
   }, [content]);
 
   useEffect(() => {
@@ -103,10 +210,9 @@ export function DiagramLightbox({
     const onWheel = (event: WheelEvent): void => {
       event.preventDefault();
       const rect = stage.getBoundingClientRect();
-      const factor = Math.exp(-event.deltaY * 0.002);
       setView((current) =>
         zoomViewAt(current, {
-          factor,
+          factor: Math.exp(-event.deltaY * 0.002),
           cursor: { x: event.clientX, y: event.clientY },
           origin: {
             x: rect.left + rect.width / 2,
@@ -121,8 +227,6 @@ export function DiagramLightbox({
       stage.removeEventListener("wheel", onWheel);
     };
   }, [content]);
-
-  const isOpen = content !== null;
 
   function stepZoom(factor: number): void {
     const rect = stageRef.current?.getBoundingClientRect();
@@ -162,41 +266,6 @@ export function DiagramLightbox({
     }
   }
 
-  function handlePointerDown(
-    event: React.PointerEvent<HTMLDialogElement>,
-  ): void {
-    if ("closedBy" in HTMLDialogElement.prototype) return;
-    const dialog = dialogRef.current;
-    if (dialog === null || event.target !== dialog) {
-      backdropDownRef.current = false;
-      return;
-    }
-    backdropDownRef.current = isOutsideRect(
-      dialog.getBoundingClientRect(),
-      event.clientX,
-      event.clientY,
-    );
-  }
-
-  function handlePointerUp(event: React.PointerEvent<HTMLDialogElement>): void {
-    if ("closedBy" in HTMLDialogElement.prototype || !backdropDownRef.current) {
-      backdropDownRef.current = false;
-      return;
-    }
-    backdropDownRef.current = false;
-    const dialog = dialogRef.current;
-    if (
-      dialog !== null &&
-      isOutsideRect(
-        dialog.getBoundingClientRect(),
-        event.clientX,
-        event.clientY,
-      )
-    ) {
-      dialog.close();
-    }
-  }
-
   function handlePan(event: React.PointerEvent<HTMLDivElement>): void {
     if (event.buttons !== 1) return;
     const dx = event.movementX;
@@ -219,71 +288,25 @@ export function DiagramLightbox({
         onClose();
       }}
       onKeyDown={handleDialogKeyDown}
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
+      onPointerDown={backdrop.onPointerDown}
+      onPointerUp={backdrop.onPointerUp}
     >
-      {isOpen ? (
+      {content === null ? null : (
         <>
-          <div className="ar-lightbox-bar">
-            <h2 id={titleId} className="ar-lightbox-title">
-              {content.title}
-            </h2>
-            <div
-              className="ar-lightbox-controls"
-              role="group"
-              aria-label="Zoom"
-            >
-              <button
-                type="button"
-                className="ar-md-tool-btn"
-                aria-label="Zoom out"
-                title="Zoom out (-)"
-                onClick={() => {
-                  stepZoom(1 / 1.3);
-                }}
-              >
-                <MinusIcon aria-hidden="true" size={14} />
-              </button>
-              <span
-                className="ar-lightbox-readout"
-                data-testid="lightbox-zoom-readout"
-              >
-                {Math.round(view.scale * 100)}%
-              </span>
-              <button
-                type="button"
-                className="ar-md-tool-btn"
-                aria-label="Zoom in"
-                title="Zoom in (+)"
-                onClick={() => {
-                  stepZoom(1.3);
-                }}
-              >
-                <PlusIcon aria-hidden="true" size={14} />
-              </button>
-              <button
-                type="button"
-                className="ar-md-tool-btn"
-                title="Reset zoom (0)"
-                onClick={() => {
-                  setView(INITIAL_VIEW);
-                }}
-              >
-                <RotateCcwIcon aria-hidden="true" size={13} />
-                <span>Fit</span>
-              </button>
-              <form method="dialog" className="ar-lightbox-close-form">
-                <button
-                  type="submit"
-                  className="ar-md-tool-btn"
-                  aria-label="Close lightbox"
-                >
-                  <XIcon aria-hidden="true" size={14} />
-                  <span>Close</span>
-                </button>
-              </form>
-            </div>
-          </div>
+          <LightboxToolbar
+            titleId={titleId}
+            title={content.title}
+            scale={view.scale}
+            onZoomIn={() => {
+              stepZoom(1.3);
+            }}
+            onZoomOut={() => {
+              stepZoom(1 / 1.3);
+            }}
+            onReset={() => {
+              setView(INITIAL_VIEW);
+            }}
+          />
           <div
             ref={stageRef}
             className="ar-lightbox-stage"
@@ -311,7 +334,7 @@ export function DiagramLightbox({
             </div>
           </div>
         </>
-      ) : null}
+      )}
     </dialog>
   );
 }
