@@ -10,7 +10,7 @@ MinecraftStatusSchema.parse(
   await Bun.file("/opt/storm-forum/test/fixtures/minecraft-status.json").json(),
 );
 assert.equal(typeof NativeConnection.connect, "function");
-assert.equal(await createForumConfig().value("registrationEnabled"), false);
+assert.equal(await createForumConfig().value("registrationEnabled"), true);
 assert.equal(
   await Bun.file("/app/forum/src/XF.php").exists(),
   false,

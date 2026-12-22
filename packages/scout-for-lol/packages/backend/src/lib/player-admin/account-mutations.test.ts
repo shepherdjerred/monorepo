@@ -92,6 +92,9 @@ describe("account admin mutations", () => {
     await createPlayer("Legacy Player");
     const puuid = testPuuid("legacy-account");
     puuidsByRiotName.set("LegacyMain", puuid);
+    addFlagOverride("initial_match_history_import_enabled", false, {
+      server: guildId,
+    });
 
     await addAccount(ctx, {
       guildId,

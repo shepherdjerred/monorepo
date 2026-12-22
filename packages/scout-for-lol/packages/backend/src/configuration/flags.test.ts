@@ -43,12 +43,20 @@ const SCOUT_CLIENT_FLAGS = [
  * list the denial test passes just as well when the policy denies everything.
  */
 const PRODUCTION_ALLOWED_FLAGS = [
-  "ai_reports_enabled",
   "ai_reports_unlimited",
   "challenge_runs_enabled",
   "clash_surface",
   "explore_on_demand_riot_enabled",
   "hall_of_fame_enabled",
+] as const;
+
+/** Flags enabled by default in both beta and production. */
+const DEFAULT_ON_FLAGS = [
+  "riot_account_linking_enabled",
+  "ai_reports_enabled",
+  "explore_creation_enabled",
+  "scout_operations_console_enabled",
+  "initial_match_history_import_enabled",
 ] as const;
 
 beforeEach(() => {
@@ -193,7 +201,6 @@ describe("production hard-disable policy", () => {
     await initFeatureFlags({
       environment: { FEATURE_FLAGS_MODE: "disabled" },
       provider: new StaticProvider({
-        ai_reports_enabled: true,
         ai_reports_unlimited: true,
         challenge_runs_enabled: true,
         clash_surface: true,
@@ -218,9 +225,9 @@ describe("Dare flag", () => {
   });
 });
 
-describe("Riot account linking flag", () => {
+describe("Default-on production flags", () => {
   test.each(["beta", "prod"])(
-    "defaults on for every user in %s and honors a provider disable",
+    "default on for every user in %s and honor a provider disable",
     async (environment) => {
       Bun.env["ENVIRONMENT"] = environment;
       resetConfigurationForTests();
@@ -229,15 +236,19 @@ describe("Riot account linking flag", () => {
         user: SOMEONE,
         server: OTHER_GUILD,
       };
-      expect(getFlag("riot_account_linking_enabled", attributes)).toBe(true);
+      for (const flag of DEFAULT_ON_FLAGS) {
+        expect(getFlag(flag, attributes)).toBe(true);
+      }
       await initFeatureFlags({
         environment: { FEATURE_FLAGS_MODE: "disabled" },
-        provider: new StaticProvider({ riot_account_linking_enabled: false }),
+        provider: new StaticProvider(
+          Object.fromEntries(DEFAULT_ON_FLAGS.map((flag) => [flag, false])),
+        ),
       });
       try {
-        await expect(
-          isPolicyEnabled("riot_account_linking_enabled", attributes),
-        ).resolves.toBe(false);
+        for (const flag of DEFAULT_ON_FLAGS) {
+          await expect(isPolicyEnabled(flag, attributes)).resolves.toBe(false);
+        }
       } finally {
         await shutdownFeatureFlags();
       }
@@ -246,23 +257,23 @@ describe("Riot account linking flag", () => {
 });
 
 describe("initial history import flag", () => {
-  test("is default-off and can target one guild in production", () => {
+  test("is default-on and can disable one guild in production", () => {
     Bun.env["ENVIRONMENT"] = "prod";
     resetConfigurationForTests();
     expect(
       getFlag("initial_match_history_import_enabled", {
         server: OTHER_GUILD,
       }),
-    ).toBe(false);
+    ).toBe(true);
 
-    addFlagOverride("initial_match_history_import_enabled", true, {
+    addFlagOverride("initial_match_history_import_enabled", false, {
       server: OTHER_GUILD,
     });
     expect(
       getFlag("initial_match_history_import_enabled", {
         server: OTHER_GUILD,
       }),
-    ).toBe(true);
+    ).toBe(false);
     resetFlagOverrides("initial_match_history_import_enabled");
   });
 });
@@ -387,10 +398,10 @@ describe("isPolicyEnabled", () => {
     });
 
     await expect(
-      isPolicyEnabled("ai_reports_enabled", { server: OTHER_GUILD }),
+      isPolicyEnabled("hall_of_fame_enabled", { server: OTHER_GUILD }),
     ).resolves.toBe(false);
     await expect(
-      isPolicyEnabled("ai_reports_enabled", { server: MY_SERVER }),
+      isPolicyEnabled("hall_of_fame_enabled", { server: MY_SERVER }),
     ).resolves.toBe(true);
   });
 });

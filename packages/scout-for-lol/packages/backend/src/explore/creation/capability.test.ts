@@ -88,6 +88,7 @@ function countedAccess(
 describe("resolveCreationCapability", () => {
   test("returns null when no guild in scope has creation enabled", async () => {
     clearFlagOverrides("explore_creation_enabled");
+    addFlagOverride("explore_creation_enabled", false, {});
     await expect(
       resolveCreationCapability({
         surface: "web",
@@ -98,6 +99,7 @@ describe("resolveCreationCapability", () => {
 
   test("keeps only the guilds the flag is on for", async () => {
     clearFlagOverrides("explore_creation_enabled");
+    addFlagOverride("explore_creation_enabled", false, {});
     addFlagOverride("explore_creation_enabled", true, {
       server: ENABLED_GUILD,
     });
@@ -113,6 +115,7 @@ describe("resolveCreationCapability", () => {
     "%s gets the same creation capability as the web",
     async (surface) => {
       clearFlagOverrides("explore_creation_enabled");
+      addFlagOverride("explore_creation_enabled", false, {});
       addFlagOverride("explore_creation_enabled", true, {
         server: ENABLED_GUILD,
       });
@@ -129,6 +132,7 @@ describe("creation tool registration", () => {
     // the setup path of every Explore turn would let a Discord outage degrade
     // ordinary analytics questions that never touch creation.
     clearFlagOverrides("explore_creation_enabled");
+    addFlagOverride("explore_creation_enabled", false, {});
     const counters: AccessCounters = { oauth: 0, permission: 0 };
     const capability = await resolveCreationCapability({
       surface: "web",
@@ -154,6 +158,7 @@ describe("creation tool registration", () => {
 
   test("registering the tools pays nothing; the first call pays once", async () => {
     clearFlagOverrides("explore_creation_enabled");
+    addFlagOverride("explore_creation_enabled", false, {});
     addFlagOverride("explore_creation_enabled", true, {
       server: ENABLED_GUILD,
     });

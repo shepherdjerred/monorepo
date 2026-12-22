@@ -728,6 +728,7 @@ describe("explore.confirmCreationIntent — authorization", () => {
     await grant({ resource: "reports", action: "create" });
     const intentId = await mintIntent(reportPayload());
     resetFlagOverrides("explore_creation_enabled");
+    addFlagOverride("explore_creation_enabled", false, { server: GUILD });
 
     await expect(
       caller().explore.confirmCreationIntent({ intentId }),
@@ -817,6 +818,7 @@ describe("explore.creationIntentStatus", () => {
   test("is blocked when the feature flag is off", async () => {
     const intentId = await mintIntent(reportPayload());
     resetFlagOverrides("explore_creation_enabled");
+    addFlagOverride("explore_creation_enabled", false, { server: GUILD });
 
     await expect(
       caller().explore.creationIntentStatus({ intentId }),
@@ -828,6 +830,7 @@ describe("explore.creationIntentStatus", () => {
     const intentId = await mintIntent(reportPayload());
     await caller().explore.confirmCreationIntent({ intentId });
     resetFlagOverrides("explore_creation_enabled");
+    addFlagOverride("explore_creation_enabled", false, { server: GUILD });
 
     const status = await caller().explore.creationIntentStatus({ intentId });
     expect(status.state).toBe("consumed");
