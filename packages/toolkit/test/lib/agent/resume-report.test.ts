@@ -27,7 +27,12 @@ const tempDirs: string[] = [];
 
 afterEach(async () => {
   for (const dir of tempDirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 50,
+    });
   }
 });
 
@@ -337,7 +342,7 @@ describe("session resolvers", () => {
     expect(await resolveMuse(ctxFor(home, "/none"))).toBeNull();
     expect(await resolveMuse(ctxFor("/nonexistent", "/w"))).toBeNull();
     insert.run("another", "/w", "root", (START_MS + 3000) * 1000);
-    db.close();
+    db.close(true);
     expect(await resolveMuse(ctxFor(home, "/w"))).toBeNull();
     expect(await resolveMuse(ctxFor(home, "/w", { explicitId: "mine" }))).toBe(
       "mine",
@@ -366,7 +371,7 @@ describe("session resolvers", () => {
     insert.run("win-codex", `\\\\?\\${winCwd}`, "cli", 0, START_MS + 2500);
     expect(await resolveCodex(ctxFor(home, winCwd))).toBe("win-codex");
     insert.run("another", "/w", "cli", 0, START_MS + 3000);
-    db.close();
+    db.close(true);
     expect(await resolveCodex(ctxFor(home, "/w"))).toBeNull();
     expect(await resolveCodex(ctxFor(home, "/w", { explicitId: "mine" }))).toBe(
       "mine",
@@ -493,7 +498,7 @@ describe("antigravity usage, summaries, and Windows path resolution", () => {
       "",
       0,
     );
-    db.close();
+    db.close(true);
     await Bun.write(
       path.join(home, ".gemini/antigravity-cli/history.jsonl"),
       historyLine("/w/a", "from-history", START_MS + 1000),

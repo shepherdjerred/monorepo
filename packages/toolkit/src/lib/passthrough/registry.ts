@@ -1,4 +1,9 @@
 import { isAgentEnvironment } from "#lib/tracker/actor.ts";
+import {
+  TEMPORAL_HOMELAB_ADDRESS,
+  TEMPORAL_HOMELAB_NAMESPACE,
+  TEMPORAL_HOMELAB_TLS,
+} from "./temporal.ts";
 import type { PassthroughSpec } from "./types.ts";
 
 const GIT_SPICE_SPEC: PassthroughSpec = {
@@ -71,10 +76,24 @@ export function createPassthroughRegistry(
       "temporal",
       {
         executable: "temporal",
-        defaultArgs: [
+        defaultEnvironment: [
           {
-            args: ["--profile", "homelab"],
-            overrideFlags: ["--profile"],
+            name: "TEMPORAL_ADDRESS",
+            value: TEMPORAL_HOMELAB_ADDRESS,
+            overrideFlags: ["--profile", "--address"],
+            skipWhenFirstArgumentIs: ["--help", "-h", "--version", "-v"],
+          },
+          {
+            name: "TEMPORAL_NAMESPACE",
+            value: TEMPORAL_HOMELAB_NAMESPACE,
+            overrideFlags: ["--profile", "--address", "--namespace", "-n"],
+            overrideEnvironment: ["TEMPORAL_ADDRESS"],
+            skipWhenFirstArgumentIs: ["--help", "-h", "--version", "-v"],
+          },
+          {
+            name: "TEMPORAL_TLS",
+            value: TEMPORAL_HOMELAB_TLS,
+            overrideFlags: ["--profile", "--address", "--tls"],
             overrideEnvironment: ["TEMPORAL_ADDRESS"],
             skipWhenFirstArgumentIs: ["--help", "-h", "--version", "-v"],
           },

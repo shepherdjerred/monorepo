@@ -94,7 +94,7 @@ describe("toolkit config", () => {
 
   test("lives under ~/.toolkit", () => {
     expect(defaultToolkitConfigPath("/home/test")).toBe(
-      "/home/test/.toolkit/config.toml",
+      path.join("/home/test", ".toolkit", "config.toml"),
     );
   });
 });

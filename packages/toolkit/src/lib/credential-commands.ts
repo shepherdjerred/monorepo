@@ -62,7 +62,30 @@ function bingCredentialsFor(
   return ["BING_WEBMASTER_API_KEY"];
 }
 
-function discordCredentialsFor(args: readonly string[]): readonly string[] {
+function discordCredentialsFor(
+  subcommand: string | undefined,
+  args: readonly string[],
+): readonly string[] {
+  if (
+    subcommand === undefined ||
+    subcommand === "--help" ||
+    subcommand === "-h" ||
+    subcommand === "help"
+  ) {
+    return [];
+  }
+  if (subcommand === "daemon") {
+    const action = args[0] === "daemon" ? args[1] : args[0];
+    if (
+      action === "status" ||
+      action === "stop" ||
+      action === "--help" ||
+      action === "-h" ||
+      action === "help"
+    ) {
+      return [];
+    }
+  }
   if (args.includes("--password-login")) return [];
   return args.includes("--user-only")
     ? ["DISCORD_USER_TOKEN"]
@@ -85,7 +108,7 @@ export function requiredCredentialsFor(
     case "perf":
       return subcommand === "local" ? [] : ["GOOGLE_WEB_INSIGHTS_API_KEY"];
     case "discord":
-      return discordCredentialsFor(args);
+      return discordCredentialsFor(subcommand, args);
     case "pr":
       return subcommand === "health" || subcommand === "land"
         ? ["WOODPECKER_TOKEN"]

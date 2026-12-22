@@ -40,8 +40,13 @@ test("a saved token is private to this user and readable once by its handle", as
     stat(dir),
     stat(path.join(dir, handle)),
   ]);
-  expect(directoryMode.mode & 0o777).toBe(0o700);
-  expect(fileMode.mode & 0o777).toBe(0o600);
+  if (process.platform === "win32") {
+    expect(directoryMode.isDirectory()).toBe(true);
+    expect(fileMode.isFile()).toBe(true);
+  } else {
+    expect(directoryMode.mode & 0o777).toBe(0o700);
+    expect(fileMode.mode & 0o777).toBe(0o600);
+  }
   await expect(handles.read(handle)).resolves.toBe(token);
   await handles.remove(handle);
   await expect(handles.read(handle)).resolves.toBeNull();
@@ -71,8 +76,8 @@ test("saving sweeps tokens left by sessions that never claimed", async () => {
 test("the store follows XDG_STATE_HOME", () => {
   expect(
     defaultDispatchHandleDir({ XDG_STATE_HOME: "/state" }, "/home/a"),
-  ).toBe("/state/toolkit/incident-dispatch");
+  ).toBe(path.join("/state", "toolkit", "incident-dispatch"));
   expect(defaultDispatchHandleDir({}, "/home/a")).toBe(
-    "/home/a/.local/state/toolkit/incident-dispatch",
+    path.join("/home/a", ".local", "state", "toolkit", "incident-dispatch"),
   );
 });

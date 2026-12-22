@@ -174,3 +174,46 @@ describe("isolated Discord credential login", () => {
     ).toEqual([]);
   });
 });
+
+describe("Discord credential resolution and Windows daemon env (AI-1741)", () => {
+  it("skips credential resolution for help and daemon status/stop", () => {
+    expect(requiredCredentialsFor("discord", undefined, {}, [])).toEqual([]);
+    expect(requiredCredentialsFor("discord", "--help", {}, ["--help"])).toEqual(
+      [],
+    );
+    expect(requiredCredentialsFor("discord", "-h", {}, ["-h"])).toEqual([]);
+    expect(requiredCredentialsFor("discord", "help", {}, ["help"])).toEqual([]);
+    expect(
+      requiredCredentialsFor("discord", "daemon", {}, ["daemon", "status"]),
+    ).toEqual([]);
+    expect(
+      requiredCredentialsFor("discord", "daemon", {}, ["daemon", "stop"]),
+    ).toEqual([]);
+    expect(
+      requiredCredentialsFor("discord", "daemon", {}, ["daemon", "start"]),
+    ).toEqual(["DISCORD_BOT_TOKEN", "DISCORD_USER_TOKEN"]);
+  });
+
+  it("preserves Windows runtime env vars while stripping unrelated secrets", () => {
+    expect(
+      discordDaemonEnvironment(
+        {
+          PATH: String.raw`C:\Windows\System32`,
+          USERPROFILE: String.raw`C:\Users\alice`,
+          SYSTEMROOT: String.raw`C:\Windows`,
+          TEMP: String.raw`C:\Users\alice\AppData\Local\Temp`,
+          DISCORD_BOT_TOKEN: "fixture-bot",
+          OP_SERVICE_ACCOUNT_TOKEN: "secret",
+          OPENAI_API_KEY: "secret",
+        },
+        { passwordLogin: false, userOnly: false },
+      ),
+    ).toEqual({
+      PATH: String.raw`C:\Windows\System32`,
+      USERPROFILE: String.raw`C:\Users\alice`,
+      SYSTEMROOT: String.raw`C:\Windows`,
+      TEMP: String.raw`C:\Users\alice\AppData\Local\Temp`,
+      DISCORD_BOT_TOKEN: "fixture-bot",
+    });
+  });
+});

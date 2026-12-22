@@ -10,8 +10,10 @@ import {
 import {
   awaitDiscordDaemonReady,
   discordDaemonLogPath,
+  formatMissingDiscordTokenMessage,
   hasAutoStartDiscordTokens,
 } from "#lib/discord/spawn.ts";
+import { formatDiscordStartHint } from "#lib/discord/client.ts";
 import {
   attachRunningDaemon,
   shutdownUnixDaemon,
@@ -44,9 +46,26 @@ describe("discord daemon spawn helpers", () => {
     );
   });
 
+  test("formats platform-specific workstation secret enrollment commands", () => {
+    expect(formatMissingDiscordTokenMessage("win32")).toContain(
+      "pwsh scripts/onepassword/enroll-workstation-secret.ps1 -Service monorepo-workstation-discord-bot-token",
+    );
+    expect(formatMissingDiscordTokenMessage("win32")).toContain(
+      "pwsh scripts/onepassword/enroll-workstation-secret.ps1 -Service monorepo-workstation-discord-user-token",
+    );
+    expect(formatMissingDiscordTokenMessage("darwin")).toContain(
+      "swift scripts/onepassword/enroll-workstation-secret.swift --service monorepo-workstation-discord-bot-token",
+    );
+    expect(formatDiscordStartHint("win32")).toContain(
+      "pwsh scripts/onepassword/enroll-workstation-secret.ps1 -Service monorepo-workstation-discord-bot-token",
+    );
+  });
+
   test("discord daemon status cleans leftover dead state.json and daemon.sock", async () => {
     tempDir = await mkdtemp(path.join(tmpdir(), "toolkit-discord-stale-"));
-    const deadChild = Bun.spawn(["true"], { windowsHide: true });
+    const deadChild = Bun.spawn([process.execPath, "-e", ""], {
+      windowsHide: true,
+    });
     await deadChild.exited;
 
     const socketPath = path.join(tempDir, "daemon.sock");
@@ -96,15 +115,17 @@ describe("discord daemon spawn helpers", () => {
   });
 
   test("attachRunningDaemon fails loudly when a live matching daemon stays unresponsive", async () => {
-    const sleeper = Bun.spawn(["sleep", "30"], { windowsHide: true });
+    const marker = "discord-attach-unresponsive-fixture";
+    const sleeper = Bun.spawn(
+      [process.execPath, "-e", `await Bun.sleep(30_000); /* ${marker} */`],
+      { windowsHide: true },
+    );
     try {
-      await expect
-        .poll(() => daemonRunning(sleeper.pid, "sleep 30"))
-        .toBe(true);
+      await expect.poll(() => daemonRunning(sleeper.pid, marker)).toBe(true);
       await expect(
         attachRunningDaemon({
           label: "Discord daemon",
-          marker: "sleep 30",
+          marker,
           readState: () => Promise.resolve({ pid: sleeper.pid }),
           probeStatus: () => Promise.resolve(null),
           settleMs: 120,
@@ -123,16 +144,18 @@ describe("discord daemon spawn helpers", () => {
     const lockPath = `${socketPath}.lock`;
     await writeFile(socketPath, "placeholder", "utf8");
 
-    const sleeper = Bun.spawn(["sleep", "30"], { windowsHide: true });
+    const marker = "discord-shutdown-missing-state-fixture";
+    const sleeper = Bun.spawn(
+      [process.execPath, "-e", `await Bun.sleep(30_000); /* ${marker} */`],
+      { windowsHide: true },
+    );
     try {
-      await expect
-        .poll(() => daemonRunning(sleeper.pid, "sleep 30"))
-        .toBe(true);
+      await expect.poll(() => daemonRunning(sleeper.pid, marker)).toBe(true);
       await shutdownUnixDaemon({
         lockPath,
         socketPath,
         statePath,
-        marker: "sleep 30",
+        marker,
         waitMs: 120,
         readState: () => Promise.resolve(null),
         probeStatus: () => Promise.resolve({ pid: sleeper.pid }),

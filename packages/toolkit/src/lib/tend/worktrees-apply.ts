@@ -1,11 +1,8 @@
-import { readdir, rm, rmdir } from "node:fs/promises";
+import { readdir, rmdir } from "node:fs/promises";
 import path from "node:path";
 import { canonicalizeExistingPath, isPathInside } from "./paths.ts";
 import type { CommandRunner } from "./types.ts";
-import {
-  isGitPathTooLongDeletionError,
-  type WorktreePorcelainEntry,
-} from "./worktrees-git.ts";
+import type { WorktreePorcelainEntry } from "./worktrees-git.ts";
 import type { RepoSweepContext } from "./worktrees-inspect.ts";
 import type { WorktreeDecision } from "./worktrees-policy.ts";
 import {
@@ -16,68 +13,7 @@ import {
   snapshotDirtyWorktree,
   writeRescueRef,
 } from "./worktrees-rescue.ts";
-import { readWorktreeStatus } from "./worktrees-status.ts";
-
-type RemovalResult = {
-  readonly ok: boolean;
-  readonly detail?: string | undefined;
-};
-
-async function isWorktreeClean(
-  wtPath: string,
-  runner: CommandRunner,
-): Promise<boolean> {
-  const status = await readWorktreeStatus(wtPath, runner, "all");
-  return status.kind === "clean";
-}
-
-async function removeWorktreeDirectory(options: {
-  readonly repoPath: string;
-  readonly wtPath: string;
-  /** Uncommitted work is already in a rescue ref. */
-  readonly snapshotted: boolean;
-  readonly runner: CommandRunner;
-}): Promise<RemovalResult> {
-  const { repoPath, wtPath, snapshotted, runner } = options;
-  const rmRes = await runner(
-    ["git", "worktree", "remove", ...(snapshotted ? ["--force"] : []), wtPath],
-    { cwd: repoPath, timeoutMs: 600_000 },
-  );
-  if (rmRes.exitCode === 0) {
-    return { ok: true };
-  }
-  // Git cannot unlink over-long paths. Deleting the tree directly is safe
-  // only when nothing in it is unsaved.
-  const canDeleteDirectly =
-    isGitPathTooLongDeletionError(rmRes.stderr) &&
-    (snapshotted || (await isWorktreeClean(wtPath, runner)));
-  if (!canDeleteDirectly) {
-    const detail =
-      rmRes.stderr.trim() ||
-      `git worktree remove exited ${String(rmRes.exitCode)}`;
-    // Git may have deleted part of the tree, or its own metadata, before it
-    // gave up. Nothing here can prove the rest is disposable, so it stays.
-    return {
-      ok: false,
-      detail: isGitPathTooLongDeletionError(rmRes.stderr)
-        ? `${detail}; ${wtPath} may be partly removed and was left for a manual check`
-        : detail,
-    };
-  }
-  try {
-    await rm(wtPath, { recursive: true, force: true });
-    await runner(["git", "worktree", "prune"], {
-      cwd: repoPath,
-      timeoutMs: 5000,
-    });
-    return { ok: true };
-  } catch (error: unknown) {
-    return {
-      ok: false,
-      detail: error instanceof Error ? error.message : String(error),
-    };
-  }
-}
+import { removeWorktreeDirectory } from "./worktrees/timeout-recheck.ts";
 
 /** Lock reason recorded in the worktree's git dir; `null` when unlocked. */
 async function readLockReason(gitDir: string): Promise<string | null> {
@@ -257,8 +193,10 @@ export async function applyWorktreeRemoval(options: {
   readonly decision: WorktreeDecision;
   readonly runner: CommandRunner;
   readonly nowMs: number;
+  readonly platform?: NodeJS.Platform | undefined;
 }): Promise<WorktreeRemovalOutcome> {
   const { repoPath, wt, decision, runner } = options;
+  const platform = options.platform ?? process.platform;
   const target: RemovalTarget = { wt, gitDir: options.gitDir, runner };
   const stale = await changedSinceInspection(target);
   if (stale !== null) {
@@ -300,6 +238,7 @@ export async function applyWorktreeRemoval(options: {
     wtPath: wt.path,
     snapshotted: decision.preserve.includes("dirty-snapshot"),
     runner,
+    platform,
   });
   if (!removed.ok) {
     return {

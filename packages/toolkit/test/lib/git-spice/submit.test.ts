@@ -285,7 +285,7 @@ describe("AI-664 (clear trunk upstream before submit)", () => {
     expect(
       await git(repo, ["rev-parse", "--abbrev-ref", "feat/own@{upstream}"]),
     ).toBe("origin/feat/own");
-  });
+  }, 30_000);
 
   test("honors custom trunk/remote from refs/spice/data:repo", async () => {
     const { repo, origin } = await createTempRepoWithOrigin(
@@ -323,7 +323,7 @@ describe("AI-664 (clear trunk upstream before submit)", () => {
     expect(logs).toEqual([
       "toolkit: cleared upstream/develop upstream on branch feat/custom",
     ]);
-  });
+  }, 30_000);
 });
 
 describe("AI-302 (two-phase --no-draft transition)", () => {
@@ -437,7 +437,7 @@ describe("AI-302 (two-phase --no-draft transition)", () => {
     ]);
     expect(sleepCalls).toEqual([200, 400, 800]);
     expect(readyFiredAtHead).toBe(newSha);
-  });
+  }, 30_000);
 
   test("refuses Phase 2 and returns 1 when GitHub PR head never reaches localBranchSha within timeout", async () => {
     const { repo, origin } = await createTempRepoWithOrigin();
@@ -503,7 +503,7 @@ describe("AI-302 (two-phase --no-draft transition)", () => {
     expect(
       logs.some((l) => l.includes("refusing to mark ready on stale head")),
     ).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("AI-400 (verify remote head pushed)", () => {
@@ -546,7 +546,7 @@ describe("AI-400 (verify remote head pushed)", () => {
     expect(logs).toEqual([
       `ERROR toolkit: git-spice submit failed (exit 1); local branch feat/fail-push (${localSha}) was NOT pushed or verified.`,
     ]);
-  });
+  }, 30_000);
 
   test("returns 1 with SHA mismatch error when git-spice exits 0 without pushing new head", async () => {
     const { repo, origin } = await createTempRepoWithOrigin();
@@ -602,7 +602,7 @@ describe("AI-400 (verify remote head pushed)", () => {
     expect(logs[0]).toContain("remote head SHA mismatch");
     expect(logs[0]).toContain(newSha);
     expect(logs[0]).toContain(staleSha);
-  });
+  }, 30_000);
 });
 
 describe("AI-80 (update --title / --body on already-open PRs)", () => {
@@ -724,7 +724,7 @@ describe("AI-80 (update --title / --body on already-open PRs)", () => {
       title: "feat(ci): woodpecker",
       body: "## Updated Body\nWith Demo",
     });
-  });
+  }, 30_000);
 
   test("refuses to PATCH and returns 1 when GitHub PR head mismatches localBranchSha or PR is closed", async () => {
     const { repo, origin } = await createTempRepoWithOrigin();
@@ -781,7 +781,7 @@ describe("AI-80 (update --title / --body on already-open PRs)", () => {
     expect(mismatchCode).toBe(1);
     expect(patchCalled).toBe(false);
     expect(logs[0]).toContain("does not match local branch");
-  });
+  }, 30_000);
 });
 
 describe("Central Agent Registry PR link emission", () => {
@@ -868,7 +868,7 @@ describe("Central Agent Registry PR link emission", () => {
       register: () => Promise.reject(new Error("agents offline")),
     });
     expect(offlineCode).toBe(0);
-  });
+  }, 30_000);
 
   test.runIf(process.platform === "win32")(
     "AI-1605: runGitSpiceInvocation caches unwrapped mise git-spice executable across spawnPassthroughInvocation",

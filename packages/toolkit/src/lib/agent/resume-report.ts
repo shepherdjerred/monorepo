@@ -258,7 +258,7 @@ export function resolveMuse(ctx: ResolveContext): Promise<string | null> {
         .all(ctx.cwd, ctx.startedAtMs * 1000)
         .map((row) => row.session_id);
     } finally {
-      db.close();
+      db.close(true);
     }
   } catch {
     // No index yet.
@@ -290,7 +290,7 @@ export async function resolveCodex(
         .filter((row) => sameWorkspacePath(row.cwd, ctx.cwd))
         .map((row) => row.id);
     } finally {
-      db.close();
+      db.close(true);
     }
   } catch {
     // No thread database yet.

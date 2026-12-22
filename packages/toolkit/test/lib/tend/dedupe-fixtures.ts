@@ -12,9 +12,9 @@ import os from "node:os";
 import path from "node:path";
 import { sweepDedupe, type SweepDedupeOptions } from "#lib/tend/dedupe.ts";
 import type { FileProbes } from "#lib/tend/dedupe/types.ts";
-import { resolveTendPaths } from "#lib/tend/paths.ts";
+import { normalizeHostPath, resolveTendPaths } from "#lib/tend/paths.ts";
 import type { CommandRunner, SurfaceSweepResult } from "#lib/tend/types.ts";
-import { computeWorktreeLastActivityMs } from "#lib/tend/worktrees-git.ts";
+import { computeWorktreeLastActivityMs } from "#lib/tend/worktrees/activity.ts";
 import { gitThrough, realGitRunner } from "./real-git.ts";
 import { makeLiveness } from "./worktree-fixtures.ts";
 
@@ -250,7 +250,11 @@ export async function sharedFileFacts(wt: string) {
 }
 
 export function actionFor(result: SurfaceSweepResult, worktree: string) {
-  return result.actions.find((action) => action.candidate.target === worktree);
+  const expected = normalizeHostPath(worktree, process.platform);
+  return result.actions.find(
+    (action) =>
+      normalizeHostPath(action.candidate.target, process.platform) === expected,
+  );
 }
 
 /** Directories in which the sweep ran `git update-index --refresh`. */

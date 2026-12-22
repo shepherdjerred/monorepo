@@ -38,14 +38,17 @@ describe("local Lighthouse runner", () => {
   });
 
   test("resolveLighthouseCli locates toolkit node_modules entrypoint", async () => {
-    const cli = await resolveLighthouseCli(
+    const expected = nodePath.join(
       "/repo",
-      (p) =>
-        p === "/repo/packages/toolkit/node_modules/lighthouse/cli/index.js",
+      "packages",
+      "toolkit",
+      "node_modules",
+      "lighthouse",
+      "cli",
+      "index.js",
     );
-    expect(cli).toBe(
-      "/repo/packages/toolkit/node_modules/lighthouse/cli/index.js",
-    );
+    const cli = await resolveLighthouseCli("/repo", (p) => p === expected);
+    expect(cli).toBe(expected);
 
     await expect(resolveLighthouseCli("/repo", () => false)).rejects.toThrow(
       /Lighthouse CLI not found/,

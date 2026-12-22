@@ -73,8 +73,14 @@ describe("reviewRecheckCommand", () => {
   const head = "b".repeat(40);
 
   test("infers the open PR, signals Temporal recheckReview, and supports JSON output", async () => {
-    const priorTemporalAddress = Bun.env["TEMPORAL_ADDRESS"];
+    const priorTemporalEnv = {
+      TEMPORAL_ADDRESS: Bun.env["TEMPORAL_ADDRESS"],
+      TEMPORAL_NAMESPACE: Bun.env["TEMPORAL_NAMESPACE"],
+      TEMPORAL_TLS: Bun.env["TEMPORAL_TLS"],
+    };
     delete Bun.env["TEMPORAL_ADDRESS"];
+    delete Bun.env["TEMPORAL_NAMESPACE"];
+    delete Bun.env["TEMPORAL_TLS"];
     const logs: string[] = [];
     vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
       logs.push(args.map(String).join(" "));
@@ -116,18 +122,26 @@ describe("reviewRecheckCommand", () => {
         },
       );
     } finally {
-      if (priorTemporalAddress === undefined) {
+      if (priorTemporalEnv.TEMPORAL_ADDRESS === undefined) {
         delete Bun.env["TEMPORAL_ADDRESS"];
       } else {
-        Bun.env["TEMPORAL_ADDRESS"] = priorTemporalAddress;
+        Bun.env["TEMPORAL_ADDRESS"] = priorTemporalEnv.TEMPORAL_ADDRESS;
+      }
+      if (priorTemporalEnv.TEMPORAL_NAMESPACE === undefined) {
+        delete Bun.env["TEMPORAL_NAMESPACE"];
+      } else {
+        Bun.env["TEMPORAL_NAMESPACE"] = priorTemporalEnv.TEMPORAL_NAMESPACE;
+      }
+      if (priorTemporalEnv.TEMPORAL_TLS === undefined) {
+        delete Bun.env["TEMPORAL_TLS"];
+      } else {
+        Bun.env["TEMPORAL_TLS"] = priorTemporalEnv.TEMPORAL_TLS;
       }
     }
 
     expect(spawned).toHaveLength(1);
     expect(spawned[0]?.cmd).toEqual([
       "/usr/local/bin/temporal",
-      "--profile",
-      "homelab",
       "--namespace",
       "prod",
       "workflow",
@@ -137,6 +151,11 @@ describe("reviewRecheckCommand", () => {
       "--name",
       "recheckReview",
     ]);
+    expect(spawned[0]?.env["TEMPORAL_ADDRESS"]).toBe(
+      "temporal.tailnet-1a49.ts.net:443",
+    );
+    expect(spawned[0]?.env["TEMPORAL_TLS"]).toBe("true");
+    expect(spawned[0]?.env["TEMPORAL_NAMESPACE"]).toBeUndefined();
     expect(JSON.parse(logs[0] ?? "{}")).toEqual({
       repo: "shepherdjerred/monorepo",
       pr: 128,
@@ -177,6 +196,9 @@ describe("reviewRecheckCommand", () => {
       "--name",
       "recheckReview",
     ]);
+    expect(spawned[1]?.env["TEMPORAL_ADDRESS"]).toBe("127.0.0.1:7233");
+    expect(spawned[1]?.env["TEMPORAL_TLS"]).toBeUndefined();
+    expect(spawned[1]?.env["TEMPORAL_NAMESPACE"]).toBeUndefined();
   });
 
   test("redacts tokens from failed temporal signal stderr", async () => {

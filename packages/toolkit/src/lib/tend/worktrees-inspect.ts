@@ -12,6 +12,10 @@ import type {
 } from "./types.ts";
 import {
   computeWorktreeLastActivityMs,
+  evaluateRecentCheapActivity,
+  readCommitEpochMs,
+} from "./worktrees/activity.ts";
+import {
   countCommitsAhead,
   directoryExists,
   evaluateBranchAndPrEligibility,
@@ -64,6 +68,8 @@ export type RepoSweepContext = {
    * once and a sweep that removes worktrees can run for minutes.
    */
   readonly listLiveTerminals: () => Promise<readonly HcTerminalEntry[] | null>;
+  /** Pre-batched commit epoch ms keyed by full HEAD SHA, when available. */
+  readonly commitEpochsBySha?: ReadonlyMap<string, number> | undefined;
   /** Best-effort hook invoked after a worktree is removed. */
   readonly onWorktreeRemoved?: ((wtPath: string) => Promise<void>) | undefined;
 };
@@ -214,6 +220,10 @@ async function listPullRequests(
       };
     }
     notAuthenticated ??= ghAuthenticationFailure(ghRes);
+    // Only try the fallback binary path when `gh` itself was not found.
+    if (ghRes.exitCode !== 127) {
+      break;
+    }
   }
   return { records: null, notAuthenticated };
 }
@@ -233,8 +243,10 @@ export async function fetchRepoPullRequests(
   if (!hasNamedBranches || !ctx.checkPullRequests) {
     return { byBranch: new Map(), openKnown: true };
   }
-  const openListing = await listPullRequests(ctx, "open", OPEN_PR_LIMIT);
-  const recentListing = await listPullRequests(ctx, "all", RECENT_PR_LIMIT);
+  const [openListing, recentListing] = await Promise.all([
+    listPullRequests(ctx, "open", OPEN_PR_LIMIT),
+    listPullRequests(ctx, "all", RECENT_PR_LIMIT),
+  ]);
   const open = openListing.records;
   const recent = recentListing.records;
   const byBranch = new Map(recent);
@@ -285,28 +297,32 @@ async function gatherWorkFacts(options: {
   readonly defaultBranch: string;
   readonly pr: RepoPrRecord | undefined;
   readonly ctx: RepoSweepContext;
+  readonly knownCheapMtimeMs?: number | undefined;
+  readonly knownCommitEpochMs?: number | undefined;
 }): Promise<WorktreeWorkFacts> {
   const { wt, gitDir, defaultBranch, pr, ctx } = options;
-  const status = await readWorktreeStatus(wt.path, ctx.runner, "all");
+  const [status, commitEpochMs, aheadOfDefault, dotGitModules, gitDirModules] =
+    await Promise.all([
+      readWorktreeStatus(wt.path, ctx.runner, "all"),
+      readCommitEpochMs(wt.path, ctx.runner, options.knownCommitEpochMs),
+      countCommitsAhead(wt.path, `origin/${defaultBranch}..HEAD`, ctx.runner),
+      fileOrDirExists(path.join(wt.path, ".gitmodules")),
+      fileOrDirExists(path.join(gitDir, "modules")),
+    ]);
   if (status.kind === "timeout") {
     return { status: "timeout", timeoutMs: status.timeoutMs };
   }
   if (status.kind === "failed") {
     return { status: "failed", detail: status.detail };
   }
-  const { lastActivityMs, commitEpochMs } = await computeWorktreeLastActivityMs(
-    {
-      wtPath: wt.path,
-      gitDir,
-      runner: ctx.runner,
-      changedPaths: status.kind === "dirty" ? status.paths : [],
-    },
-  );
-  const aheadOfDefault = await countCommitsAhead(
-    wt.path,
-    `origin/${defaultBranch}..HEAD`,
-    ctx.runner,
-  );
+  const { lastActivityMs } = await computeWorktreeLastActivityMs({
+    wtPath: wt.path,
+    gitDir,
+    runner: ctx.runner,
+    changedPaths: status.kind === "dirty" ? status.paths : [],
+    knownCheapMtimeMs: options.knownCheapMtimeMs,
+    knownCommitEpochMs: commitEpochMs,
+  });
   const branchVerdict = await evaluateBranchAndPrEligibility({
     wt,
     defaultBranch,
@@ -316,9 +332,7 @@ async function gatherWorkFacts(options: {
     includeClosedPrs: ctx.includeClosedPrs,
     runner: ctx.runner,
   });
-  const hasSubmodules =
-    (await fileOrDirExists(path.join(wt.path, ".gitmodules"))) ||
-    (await fileOrDirExists(path.join(gitDir, "modules")));
+  const hasSubmodules = dotGitModules || gitDirModules;
   return {
     status: status.kind,
     lastActivityMs,
@@ -400,12 +414,27 @@ export async function inspectWorktree(
       ...(gitDir === null ? {} : { gitDir }),
     };
   }
+  const { knownCheapMtimeMs, knownCommitEpochMs, recentDecision } =
+    await evaluateRecentCheapActivity({
+      wtPath: wt.path,
+      gitDir,
+      headSha: wt.headSha,
+      commitEpochsBySha: ctx.commitEpochsBySha,
+      prState: facts.prState,
+      nowMs: ctx.nowMs,
+      minAgeMs: ctx.worktreeMinAgeMs,
+    });
+  if (recentDecision !== null) {
+    return { decision: recentDecision, gitDir };
+  }
   const work = await gatherWorkFacts({
     wt,
     gitDir,
     defaultBranch,
     pr: wt.branch === undefined ? undefined : prs.byBranch.get(wt.branch),
     ctx,
+    knownCheapMtimeMs,
+    knownCommitEpochMs,
   });
   return { decision: decideWorktree({ ...facts, work }), gitDir };
 }

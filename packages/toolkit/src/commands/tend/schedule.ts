@@ -49,10 +49,12 @@ export async function resolveScheduleGhConfigDir(options: {
 }): Promise<string | undefined> {
   const fromShell = options.env["GH_CONFIG_DIR"];
   if (fromShell !== undefined && fromShell !== "") {
-    return path.resolve(fromShell);
+    return path.posix.resolve(fromShell);
   }
-  const agentDir = path.join(options.homeDir, ".config", "gh-agent");
-  const hasLogin = await options.fileExists(path.join(agentDir, "hosts.yml"));
+  const agentDir = path.posix.join(options.homeDir, ".config", "gh-agent");
+  const hasLogin = await options.fileExists(
+    path.posix.join(agentDir, "hosts.yml"),
+  );
   return hasLogin ? agentDir : undefined;
 }
 
@@ -66,16 +68,20 @@ export function tendLaunchAgent(
   homeDir: string,
   ghConfigDir?: string,
 ): LaunchAgentSpec {
+  const defaultRoot = path.posix.join(homeDir, ".toolkit", "tend");
+  const posixRootDir = paths.rootDir
+    .replaceAll("\\", "/")
+    .replace(/^[A-Za-z]:/u, "");
   return {
     label: TEND_LAUNCH_AGENT_LABEL,
-    plistPath: path.join(
+    plistPath: path.posix.join(
       homeDir,
       "Library",
       "LaunchAgents",
       `${TEND_LAUNCH_AGENT_LABEL}.plist`,
     ),
     programArguments: selfArgv([...TEND_SCHEDULE_ARGS]),
-    logsDir: path.join(paths.rootDir, "logs"),
+    logsDir: path.posix.join(posixRootDir, "logs"),
     keepAlive: false,
     // A calendar time, not an interval: launchd drops an interval firing that
     // falls while the machine sleeps, but runs a missed calendar firing at
@@ -87,13 +93,13 @@ export function tendLaunchAgent(
     // launchd's own PATH has neither `gh` (Homebrew) nor `hc` (~/.local/bin),
     // and a sweep that cannot see Herdr sessions holds itself.
     environment: {
-      PATH: `${path.join(homeDir, ".local", "bin")}:${HOMEBREW_JOB_PATH}`,
+      PATH: `${path.posix.join(homeDir, ".local", "bin")}:${HOMEBREW_JOB_PATH}`,
       // launchd passes nothing on from the shell that installed the job. An
       // overridden state directory has to travel with it, or the job would
       // keep its lock, leases and events somewhere else than its logs.
-      ...(paths.rootDir === path.join(homeDir, ".toolkit", "tend")
+      ...(posixRootDir === defaultRoot
         ? {}
-        : { TOOLKIT_TEND_DIR: paths.rootDir }),
+        : { TOOLKIT_TEND_DIR: posixRootDir }),
       ...(ghConfigDir === undefined ? {} : { GH_CONFIG_DIR: ghConfigDir }),
     },
   };

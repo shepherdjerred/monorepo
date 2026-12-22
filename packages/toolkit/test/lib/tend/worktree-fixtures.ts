@@ -16,7 +16,7 @@ export function makeLiveness(
 ): LivenessSnapshot {
   return {
     capturedAt: "2026-11-15T20:00:00Z",
-    platform: "darwin",
+    platform: process.platform,
     localHost: "karpathy",
     localHostAliases: new Set(["karpathy"]),
     hcAvailable: true,

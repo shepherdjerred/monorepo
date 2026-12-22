@@ -1,5 +1,5 @@
 import { formatDurationCompact } from "./paths.ts";
-import { parseProcessStartMs } from "./process-probe.ts";
+import { parseProcessStartMs } from "./process-start.ts";
 import type { EligibilityVerdict } from "./worktrees-git.ts";
 
 /** Lock reason Herdr writes on its pre-created pool slots. */

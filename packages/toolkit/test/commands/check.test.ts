@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, test, vi } from "vitest";
 import { runCheckCommand } from "#handlers/check/index.ts";
 
@@ -41,7 +42,13 @@ describe("toolkit check handler", () => {
       [
         "bun",
         "--no-install",
-        "/repo/scripts/checks/platform-conventions/index.ts",
+        path.join(
+          "/repo",
+          "scripts",
+          "checks",
+          "platform-conventions",
+          "index.ts",
+        ),
         "--json",
         "--gate",
         "onepassword",

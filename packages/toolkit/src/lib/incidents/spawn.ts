@@ -139,14 +139,13 @@ export function repoLocation(
   cwd: string = process.cwd(),
   home: string = os.homedir(),
 ): RepoLocation {
-  const commonDir = git(
-    ["rev-parse", "--path-format=absolute", "--git-common-dir"],
-    cwd,
+  const commonDir = path.resolve(
+    git(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd),
   );
   const repoMain = path.dirname(commonDir);
   return {
     repoMain,
-    repoTop: git(["rev-parse", "--show-toplevel"], cwd),
+    repoTop: path.resolve(git(["rev-parse", "--show-toplevel"], cwd)),
     root: path.join(home, ".herdr/worktrees", path.basename(repoMain)),
   };
 }

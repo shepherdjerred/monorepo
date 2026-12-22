@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   evaluateAxeThreshold,
@@ -111,7 +112,7 @@ describe("axe-core violation grouping and thresholds", () => {
 
     expect(capturedCommand).toEqual([
       "bun",
-      "/repo/packages/toolkit/scripts/axe-runner.ts",
+      path.join("/repo", "packages", "toolkit", "scripts", "axe-runner.ts"),
       "--viewport",
       "both",
       "--color-scheme",

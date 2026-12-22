@@ -9,6 +9,11 @@ import {
   shimDirectory,
   spawnPassthroughInvocation,
 } from "#lib/passthrough.ts";
+import {
+  TEMPORAL_HOMELAB_ADDRESS,
+  TEMPORAL_HOMELAB_NAMESPACE,
+  TEMPORAL_HOMELAB_TLS,
+} from "#lib/passthrough/temporal.ts";
 import { isAgentEnvironment } from "#lib/tracker/actor.ts";
 
 const HelpReport = z.object({
@@ -45,7 +50,7 @@ describe("passthrough registry", () => {
     ["prom", "gcx", ["metrics"]],
     ["loki", "gcx", ["logs"]],
     ["tempo", "gcx", ["traces"]],
-    ["temporal", "temporal", ["--profile", "homelab"]],
+    ["temporal", "temporal", []],
     ["argocd", "argocd", ["--grpc-web"]],
     ["cf", "cf", []],
     ["tailscale", "tailscale", []],
@@ -133,17 +138,6 @@ describe("passthrough registry", () => {
     ).toBeNull();
   });
 
-  test("forwards Temporal root help and version flags without a profile", () => {
-    expect(invocation("temporal", ["--help"]).args).toEqual(["--help"]);
-    expect(invocation("temporal", ["--version"]).args).toEqual(["--version"]);
-    expect(invocation("temporal", ["workflow", "--help"]).args).toEqual([
-      "--profile",
-      "homelab",
-      "workflow",
-      "--help",
-    ]);
-  });
-
   test("preserves every user argument after the fixed prefix", () => {
     const args = ["query", "a b", "", "--", "--literal"];
     expect(invocation("loki", args).args).toEqual(["logs", ...args]);
@@ -213,6 +207,110 @@ describe("passthrough registry", () => {
         ).toEqual(skipped);
       }
     }
+  });
+});
+
+describe("Temporal passthrough homelab defaults (AI-1393)", () => {
+  test("forwards Temporal root help and version flags without homelab env defaults", () => {
+    for (const rootFlag of ["--help", "-h", "--version", "-v"]) {
+      const result = buildPassthroughInvocation("temporal", [rootFlag], {});
+      expect(result?.args).toEqual([rootFlag]);
+      expect(result?.env["TEMPORAL_ADDRESS"]).toBeUndefined();
+      expect(result?.env["TEMPORAL_NAMESPACE"]).toBeUndefined();
+      expect(result?.env["TEMPORAL_TLS"]).toBeUndefined();
+    }
+
+    const subcommandHelp = buildPassthroughInvocation(
+      "temporal",
+      ["workflow", "--help"],
+      {},
+    );
+    expect(subcommandHelp?.args).toEqual(["workflow", "--help"]);
+    expect(subcommandHelp?.env["TEMPORAL_ADDRESS"]).toBe(
+      TEMPORAL_HOMELAB_ADDRESS,
+    );
+    expect(subcommandHelp?.env["TEMPORAL_NAMESPACE"]).toBe(
+      TEMPORAL_HOMELAB_NAMESPACE,
+    );
+    expect(subcommandHelp?.env["TEMPORAL_TLS"]).toBe(TEMPORAL_HOMELAB_TLS);
+  });
+
+  test("injects deterministic homelab env defaults without --profile homelab", () => {
+    const defaulted = invocation("temporal", ["workflow", "list"]);
+    expect(defaulted.args).toEqual(["workflow", "list"]);
+    expect(defaulted.env["TEMPORAL_ADDRESS"]).toBe(TEMPORAL_HOMELAB_ADDRESS);
+    expect(defaulted.env["TEMPORAL_NAMESPACE"]).toBe(
+      TEMPORAL_HOMELAB_NAMESPACE,
+    );
+    expect(defaulted.env["TEMPORAL_TLS"]).toBe(TEMPORAL_HOMELAB_TLS);
+
+    const explicitProfile = invocation("temporal", [
+      "--profile",
+      "homelab",
+      "workflow",
+      "list",
+    ]);
+    expect(explicitProfile.args).toEqual([
+      "--profile",
+      "homelab",
+      "workflow",
+      "list",
+    ]);
+    expect(explicitProfile.env["TEMPORAL_ADDRESS"]).toBeUndefined();
+    expect(explicitProfile.env["TEMPORAL_NAMESPACE"]).toBeUndefined();
+    expect(explicitProfile.env["TEMPORAL_TLS"]).toBeUndefined();
+  });
+
+  test("honors explicit Temporal flags and TEMPORAL_ADDRESS env override", () => {
+    const explicitAddress = invocation("temporal", [
+      "workflow",
+      "list",
+      "--address=localhost:7233",
+    ]);
+    expect(explicitAddress.args).toEqual([
+      "workflow",
+      "list",
+      "--address=localhost:7233",
+    ]);
+    expect(explicitAddress.env["TEMPORAL_ADDRESS"]).toBeUndefined();
+    expect(explicitAddress.env["TEMPORAL_NAMESPACE"]).toBeUndefined();
+    expect(explicitAddress.env["TEMPORAL_TLS"]).toBeUndefined();
+
+    const explicitNamespace = invocation("temporal", [
+      "workflow",
+      "list",
+      "-n",
+      "staging",
+    ]);
+    expect(explicitNamespace.env["TEMPORAL_ADDRESS"]).toBe(
+      TEMPORAL_HOMELAB_ADDRESS,
+    );
+    expect(explicitNamespace.env["TEMPORAL_NAMESPACE"]).toBeUndefined();
+    expect(explicitNamespace.env["TEMPORAL_TLS"]).toBe(TEMPORAL_HOMELAB_TLS);
+
+    const explicitTls = invocation("temporal", [
+      "workflow",
+      "list",
+      "--tls=false",
+    ]);
+    expect(explicitTls.env["TEMPORAL_ADDRESS"]).toBe(TEMPORAL_HOMELAB_ADDRESS);
+    expect(explicitTls.env["TEMPORAL_NAMESPACE"]).toBe(
+      TEMPORAL_HOMELAB_NAMESPACE,
+    );
+    expect(explicitTls.env["TEMPORAL_TLS"]).toBeUndefined();
+
+    const explicitEnvAddress = buildPassthroughInvocation(
+      "temporal",
+      ["workflow", "list"],
+      {
+        TEMPORAL_ADDRESS: "temporal-temporal-server-service:7233",
+      },
+    );
+    expect(explicitEnvAddress?.env["TEMPORAL_ADDRESS"]).toBe(
+      "temporal-temporal-server-service:7233",
+    );
+    expect(explicitEnvAddress?.env["TEMPORAL_NAMESPACE"]).toBeUndefined();
+    expect(explicitEnvAddress?.env["TEMPORAL_TLS"]).toBeUndefined();
   });
 });
 

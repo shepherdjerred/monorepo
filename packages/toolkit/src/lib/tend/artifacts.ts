@@ -3,11 +3,15 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import {
+  buildProtectedSet,
+  isReparsePointOrSymlink,
+  sweepWorktreeTurboCachesHelper,
+} from "./artifacts/allowlist.ts";
+import {
   canonicalizeExistingPath,
   formatDurationCompact,
   isPathProtected,
   isUnderProtectedPrefix,
-  normalizeHostPath,
   readSortedNames,
   statDirectoryMtime,
 } from "./paths.ts";
@@ -33,11 +37,10 @@ const BRIM_INSTALL_MIN_AGE_MS = 60 * 60 * 1000;
 const BRIM_INSTALL_KEEP_NEWEST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MC_ARTIFACT_MIN_AGE_MS = 72 * 60 * 60 * 1000;
 const TEMP_ARTIFACT_MIN_AGE_MS = 6 * 60 * 60 * 1000;
-const WORKTREE_TURBO_CACHE_MIN_AGE_MS = 48 * 60 * 60 * 1000;
 const PRISM_INSTANCE_PATTERN = /^storm-(?:capture|control)-/u;
 const MC_SUBDIRS = ["runs", "clients", "suites", "reviews", "evals"] as const;
 const TEMP_DIR_PATTERN =
-  /^(?:mc-client-|storm-client-|e2e-goal-|tasknotes-e2e-|scout-temporal-)/u;
+  /^(?:mc-client-|storm-client-|e2e-goal-|tasknotes-e2e-|scout-temporal-|toolkit-argocd-help-|toolkit-screenshot)/u;
 
 const SimctlDeviceSchema = z.looseObject({
   udid: z.string().min(1),
@@ -81,23 +84,6 @@ function isArtifactPathHeld(
   );
 }
 
-function buildProtectedSet(
-  liveness: LivenessSnapshot,
-  leases: readonly ClassifiedLease[],
-): Set<string> {
-  const set = new Set<string>(liveness.protectedPaths);
-  for (const item of leases) {
-    if (item.status !== "active") continue;
-    if (item.lease.kind === "dir") {
-      set.add(normalizeHostPath(item.lease.target, liveness.platform));
-    }
-    if (item.lease.worktree !== undefined) {
-      set.add(normalizeHostPath(item.lease.worktree, liveness.platform));
-    }
-  }
-  return set;
-}
-
 function hasLiveStormJvm(
   liveness: LivenessSnapshot,
   instancePath: string,
@@ -122,6 +108,14 @@ async function recordFsCandidate(
     collector.actions.push({ candidate, status: "planned" });
     return;
   }
+  if (await isReparsePointOrSymlink(candidate.target)) {
+    collector.actions.push({
+      candidate,
+      status: "skipped",
+      detail: "refused to remove symlink or reparse point",
+    });
+    return;
+  }
   try {
     await rm(candidate.target, { recursive: true, force: true });
     collector.actions.push({ candidate, status: "removed" });
@@ -131,20 +125,36 @@ async function recordFsCandidate(
   }
 }
 
+function prismInstancesDir(
+  homeDir: string,
+  platform: NodeJS.Platform,
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): string | null {
+  if (platform === "darwin") {
+    return path.join(
+      homeDir,
+      "Library/Application Support/PrismLauncher/instances",
+    );
+  }
+  if (platform === "win32") {
+    const appData =
+      env["APPDATA"] !== undefined && env["APPDATA"].trim().length > 0
+        ? env["APPDATA"].trim()
+        : path.join(homeDir, "AppData", "Roaming");
+    return path.join(appData, "PrismLauncher", "instances");
+  }
+  return null;
+}
+
 async function sweepPrismInstances(ctx: ArtifactSweepContext): Promise<void> {
-  if (
-    ctx.liveness.platform !== "darwin" ||
-    hasLiveMcHarnessDaemon(ctx.liveness.processes)
-  ) {
+  const instancesDir = prismInstancesDir(ctx.homeDir, ctx.liveness.platform);
+  if (instancesDir === null || hasLiveMcHarnessDaemon(ctx.liveness.processes)) {
     return;
   }
-  const instancesDir = path.join(
-    ctx.homeDir,
-    "Library/Application Support/PrismLauncher/instances",
-  );
   for (const name of await readSortedNames(instancesDir)) {
     if (!PRISM_INSTANCE_PATTERN.test(name)) continue;
     const target = path.join(instancesDir, name);
+    if (await isReparsePointOrSymlink(target)) continue;
     const mtimeMs = await statDirectoryMtime(target);
     if (mtimeMs === null) continue;
     ctx.collector.inspected += 1;
@@ -336,6 +346,7 @@ async function sweepSingleTempRoot(
   for (const name of await readSortedNames(rootDir)) {
     if (!TEMP_DIR_PATTERN.test(name)) continue;
     const target = path.join(rootDir, name);
+    if (await isReparsePointOrSymlink(target)) continue;
     const mtimeMs = await statDirectoryMtime(target);
     if (mtimeMs === null) continue;
     ctx.collector.inspected += 1;
@@ -382,60 +393,19 @@ async function sweepTempDirectories(ctx: ArtifactSweepContext): Promise<void> {
   }
 }
 
-async function latestTurboCacheTouchMs(
-  cacheDir: string,
-): Promise<number | null> {
-  const baseMtime = await statDirectoryMtime(cacheDir);
-  if (baseMtime === null) {
-    return null;
-  }
-  let newest = baseMtime;
-  for (const entry of await readSortedNames(cacheDir)) {
-    try {
-      const info = await stat(path.join(cacheDir, entry));
-      newest = Math.max(newest, info.mtimeMs);
-    } catch {
-      // Ignore vanished cache file.
-    }
-  }
-  return newest;
-}
-
 async function sweepWorktreeTurboCaches(
   ctx: ArtifactSweepContext,
 ): Promise<void> {
-  const worktreesRoot = path.join(ctx.homeDir, ".herdr", "worktrees");
-  for (const repoName of await readSortedNames(worktreesRoot)) {
-    const repoDir = path.join(worktreesRoot, repoName);
-    for (const wtName of await readSortedNames(repoDir)) {
-      const wtDir = path.join(repoDir, wtName);
-      const cacheDir = path.join(wtDir, ".turbo", "cache");
-      const lastTouchMs = await latestTurboCacheTouchMs(cacheDir);
-      if (lastTouchMs === null) {
-        continue;
-      }
+  await sweepWorktreeTurboCachesHelper({
+    homeDir: ctx.homeDir,
+    liveness: ctx.liveness,
+    nowMs: ctx.nowMs,
+    isHeld: (targetPath) => isArtifactPathHeld(targetPath, ctx),
+    onInspected: () => {
       ctx.collector.inspected += 1;
-      const ageMs = Math.max(0, ctx.nowMs - lastTouchMs);
-      if (ageMs <= WORKTREE_TURBO_CACHE_MIN_AGE_MS) {
-        continue;
-      }
-      const canonicalWt = await canonicalizeExistingPath(
-        wtDir,
-        ctx.liveness.platform,
-      );
-      if (isArtifactPathHeld(canonicalWt, ctx)) {
-        continue;
-      }
-      await recordFsCandidate(ctx.collector, {
-        id: `turbo-cache:${cacheDir}`,
-        surface: "artifacts",
-        kind: "turbo-cache",
-        target: cacheDir,
-        reason: `stale worktree .turbo/cache idle > 48h (${formatDurationCompact(ageMs)})`,
-        ageSeconds: Math.floor(ageMs / 1000),
-      });
-    }
-  }
+    },
+    onCandidate: (candidate) => recordFsCandidate(ctx.collector, candidate),
+  });
 }
 
 export type SweepArtifactsOptions = {

@@ -1,9 +1,13 @@
 import path from "node:path";
 import { z } from "zod";
 import { formatDurationCompact } from "./paths.ts";
-import { processStartsMatch } from "./process-probe.ts";
+import {
+  PsqlUnavailableError,
+  type SharedPostgresAdapter,
+  type SharedPostgresDatabaseRow,
+} from "./postgres/psql.ts";
+import { processStartsMatch } from "./process-start.ts";
 import type {
-  CommandRunner,
   LivenessSnapshot,
   OsProcessEntry,
   TendActionOutcome,
@@ -27,18 +31,6 @@ const DbOwnerCommentJsonSchema = z.looseObject({
   templateHash: z.string().optional(),
 });
 export type DbOwnerComment = z.infer<typeof DbOwnerCommentJsonSchema>;
-
-export type SharedPostgresDatabaseRow = {
-  readonly name: string;
-  readonly comment: string | null;
-  readonly connections: number;
-  readonly pgVersionMtimeMs?: number | undefined;
-};
-
-export type SharedPostgresAdapter = {
-  readonly listDatabases: () => Promise<readonly SharedPostgresDatabaseRow[]>;
-  readonly dropDatabase: (databaseName: string) => Promise<void>;
-};
 
 export type ParsedOwnerPid = {
   readonly pid: number;
@@ -109,95 +101,6 @@ export function isOwnerDeadOnThisHost(
   return { dead: false, reason: `owner pid ${String(owner.pid)} still alive` };
 }
 
-const PsqlDbRowSchema = z.array(
-  z.looseObject({
-    name: z.string(),
-    comment: z.string().nullable(),
-    connections: z.number().int().nonnegative(),
-    mtimeEpoch: z.number().nullable().optional(),
-  }),
-);
-
-export function createPsqlSharedAdapter(
-  port: number,
-  runner: CommandRunner,
-): SharedPostgresAdapter {
-  const querySql =
-    "SELECT coalesce(json_agg(json_build_object(" +
-    "'name', d.datname, " +
-    "'comment', shobj_description(d.oid, 'pg_database'), " +
-    "'connections', (SELECT count(*)::int FROM pg_stat_activity a WHERE a.datid = d.oid), " +
-    "'mtimeEpoch', extract(epoch FROM (pg_stat_file('base/' || d.oid::text || '/PG_VERSION', true)).modification)" +
-    ")), '[]') FROM pg_database d WHERE d.datname NOT IN ('postgres', 'template0', 'template1')";
-
-  async function runPsql(sql: string): Promise<string> {
-    const urls = [
-      `postgres://scout@127.0.0.1:${String(port)}/postgres`,
-      `postgres://postgres@127.0.0.1:${String(port)}/postgres`,
-    ];
-    for (const url of urls) {
-      const res = await runner(
-        ["psql", "--no-psqlrc", "-X", "-A", "-t", "--dbname", url, "-c", sql],
-        { timeoutMs: 4000 },
-      );
-      if (res.exitCode === 0) {
-        return res.stdout.trim();
-      }
-    }
-    const fallback = await runner(
-      [
-        "psql",
-        "--no-psqlrc",
-        "-X",
-        "-A",
-        "-t",
-        "-h",
-        "127.0.0.1",
-        "-p",
-        String(port),
-        "-d",
-        "postgres",
-        "-c",
-        sql,
-      ],
-      { timeoutMs: 4000 },
-    );
-    if (fallback.exitCode !== 0) {
-      throw new Error(fallback.stderr.trim() || "psql query failed");
-    }
-    return fallback.stdout.trim();
-  }
-
-  return {
-    async listDatabases(): Promise<readonly SharedPostgresDatabaseRow[]> {
-      const raw = await runPsql(querySql);
-      if (raw.length === 0) {
-        return [];
-      }
-      const parsed = PsqlDbRowSchema.parse(JSON.parse(raw));
-      return parsed.map((row) => ({
-        name: row.name,
-        comment: row.comment,
-        connections: row.connections,
-        ...(row.mtimeEpoch === null || row.mtimeEpoch === undefined
-          ? {}
-          : { pgVersionMtimeMs: row.mtimeEpoch * 1000 }),
-      }));
-    },
-    async dropDatabase(databaseName: string): Promise<void> {
-      if (!/^[\w-]+$/u.test(databaseName)) {
-        throw new Error(`Refusing unsafe database identifier: ${databaseName}`);
-      }
-      if (databaseName.includes("_template_")) {
-        await runPsql(
-          `ALTER DATABASE "${databaseName}" WITH IS_TEMPLATE = FALSE`,
-        );
-      }
-      await runPsql(`DROP DATABASE "${databaseName}"`);
-    },
-  };
-}
-
 function evaluateOwnedTestDatabase(
   row: SharedPostgresDatabaseRow,
   liveness: LivenessSnapshot,
@@ -265,6 +168,27 @@ export function evaluateSharedDatabaseRow(options: {
     : { drop: false, reason: "not eligible", ageMs: 0 };
 }
 
+async function applySharedDbDrop(
+  candidate: TendCandidate,
+  databaseName: string,
+  adapter: SharedPostgresAdapter,
+  apply: boolean,
+): Promise<TendActionOutcome> {
+  if (!apply) {
+    return { candidate, status: "planned" };
+  }
+  try {
+    await adapter.dropDatabase(databaseName);
+    return { candidate, status: "removed" };
+  } catch (error: unknown) {
+    return {
+      candidate,
+      status: "failed",
+      detail: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 export async function sweepSharedPostgresDatabases(options: {
   readonly adapter: SharedPostgresAdapter;
   readonly sharedPort: number;
@@ -297,23 +221,20 @@ export async function sweepSharedPostgresDatabases(options: {
         ageSeconds: Math.floor(verdict.ageMs / 1000),
       };
       options.candidates.push(candidate);
-      if (!options.apply) {
-        options.actions.push({ candidate, status: "planned" });
-        continue;
-      }
-      try {
-        await options.adapter.dropDatabase(row.name);
-        options.actions.push({ candidate, status: "removed" });
-      } catch (error: unknown) {
-        options.actions.push({
+      options.actions.push(
+        await applySharedDbDrop(
           candidate,
-          status: "failed",
-          detail: error instanceof Error ? error.message : String(error),
-        });
-      }
+          row.name,
+          options.adapter,
+          options.apply,
+        ),
+      );
     }
     return dbRows.length;
   } catch (error: unknown) {
+    if (error instanceof PsqlUnavailableError) {
+      return 0;
+    }
     options.warnings.push(
       `Shared Postgres inspection on 127.0.0.1:${String(options.sharedPort)} failed: ${error instanceof Error ? error.message : String(error)}`,
     );

@@ -207,7 +207,7 @@ export class DiskStore implements KeyValueStore {
         mode: 0o600,
       });
       await retryOnTransientLock(() => renameFn(temporary, file), {
-        maxRetries: 6,
+        maxRetries: 15,
         baseDelayMs: 10,
         maxDelayMs: 160,
         sleep: sleepFn,

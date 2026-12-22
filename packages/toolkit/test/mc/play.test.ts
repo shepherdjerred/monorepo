@@ -118,7 +118,9 @@ describe("rendering", () => {
     expect(text).toContain("FAILED  lamp  (2.5s, pt-20261004-015929-585a)");
     expect(text).toContain("step ✗ light it: not lit");
     expect(text).toContain("assert ✗ lamp is lit (found unlit)");
-    expect(text).toContain("report /runs/pt-20261004-015929-585a/report.json");
+    expect(text).toContain(
+      `report ${path.join("/runs/pt-20261004-015929-585a", "report.json")}`,
+    );
   });
 });
 

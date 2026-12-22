@@ -115,7 +115,7 @@ export function resumeArgv(
     ];
   }
   return [
-    path.join(home, ".local", "share", "agent-bin", wrapperName),
+    path.posix.join(home, ".local", "share", "agent-bin", wrapperName),
     ...args,
   ];
 }

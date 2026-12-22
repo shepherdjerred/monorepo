@@ -10,17 +10,28 @@ import {
   hasAutoStartDiscordTokens,
   probeDiscordDaemonStatus,
 } from "#lib/discord/spawn.ts";
+import { workstationSecretEnrollment } from "#lib/windows-secret-store.ts";
 
-const START_HINT = [
-  "Discord daemon is not running. toolkit resolves DISCORD_BOT_TOKEN / DISCORD_USER_TOKEN itself",
-  "(env, ~/.toolkit/config.toml [credentials], macOS Keychain), so just start it:",
-  "",
-  "  toolkit discord daemon start",
-  "",
-  "If resolution fails, enroll each token in the Keychain (one Touch ID each):",
-  "  swift scripts/onepassword/enroll-workstation-secret.swift --service monorepo-workstation-discord-bot-token --ref op://Personal/ytv272dyktkeipt347f2yf5kue/BOT_TOKEN",
-  "  swift scripts/onepassword/enroll-workstation-secret.swift --service monorepo-workstation-discord-user-token --ref op://Personal/sskm6skq3mwnyqnhrmqwji6dne/TOKEN",
-].join("\n");
+export function formatDiscordStartHint(
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const storeName =
+    platform === "win32" ? "Windows DPAPI secret store" : "macOS Keychain";
+  const enrollPrompt =
+    platform === "win32"
+      ? `If resolution fails, enroll each token in the ${storeName}:`
+      : "If resolution fails, enroll each token in the Keychain (one Touch ID each):";
+  return [
+    "Discord daemon is not running. toolkit resolves DISCORD_BOT_TOKEN / DISCORD_USER_TOKEN itself",
+    `(env, ~/.toolkit/config.toml [credentials], ${storeName}), so just start it:`,
+    "",
+    "  toolkit discord daemon start",
+    "",
+    enrollPrompt,
+    `  ${workstationSecretEnrollment("monorepo-workstation-discord-bot-token", "op://Personal/ytv272dyktkeipt347f2yf5kue/BOT_TOKEN", platform)}`,
+    `  ${workstationSecretEnrollment("monorepo-workstation-discord-user-token", "op://Personal/sskm6skq3mwnyqnhrmqwji6dne/TOKEN", platform)}`,
+  ].join("\n");
+}
 
 async function ensureReadyDiscordDaemon(): Promise<void> {
   const existing = await probeDiscordDaemonStatus();
@@ -33,7 +44,7 @@ async function ensureReadyDiscordDaemon(): Promise<void> {
     !hasAutoStartDiscordTokens()
   ) {
     await cleanDeadDiscordDaemonFiles();
-    throw new Error(START_HINT);
+    throw new Error(formatDiscordStartHint());
   }
 
   const { status, started } = await ensureDiscordDaemon({
@@ -63,7 +74,7 @@ export async function daemonRequest<Schema extends z.ZodType>(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `Could not reach the Discord daemon (${message}). The daemon may have exited after accepting the request, so a send or slash command may already have run. Check the target before retrying.\n\n${START_HINT}`,
+      `Could not reach the Discord daemon (${message}). The daemon may have exited after accepting the request, so a send or slash command may already have run. Check the target before retrying.\n\n${formatDiscordStartHint()}`,
       { cause: error },
     );
   }

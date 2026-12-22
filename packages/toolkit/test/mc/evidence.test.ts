@@ -49,7 +49,11 @@ describe("private evidence", () => {
       ).toBe(true);
       const metadata = await stat(output);
       const content = await readFile(output, "utf8");
-      expect(metadata.mode & 0o777).toBe(0o600);
+      if (process.platform === "win32") {
+        expect(metadata.isFile()).toBe(true);
+      } else {
+        expect(metadata.mode & 0o777).toBe(0o600);
+      }
       expect(content.trim().split("\n")).toHaveLength(5);
       expect(content.split("\n")[0]).toContain('"target":"sbx-fixture"');
       expect(content.split("\n")[0]).not.toContain("private filter");

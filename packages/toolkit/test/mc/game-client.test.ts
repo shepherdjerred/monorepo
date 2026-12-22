@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { runMcCommand } from "./command.ts";
 import {
@@ -44,7 +45,9 @@ describe("client argument bodies", () => {
   });
 
   test("capture --out resolves against the caller's directory", () => {
-    expect(captureOut("shots/a.png", "/work")).toBe("/work/shots/a.png");
+    expect(captureOut("shots/a.png", "/work")).toBe(
+      path.resolve("/work", "shots/a.png"),
+    );
     expect(captureOut(undefined, "/work")).toBeUndefined();
     expect(() => captureOut("a.jpg", "/work")).toThrow("must end in .png");
   });

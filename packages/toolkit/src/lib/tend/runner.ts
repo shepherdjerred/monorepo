@@ -20,9 +20,10 @@ import {
   type TendPaths,
 } from "./paths.ts";
 import { sweepPostgres } from "./postgres.ts";
-import type { SharedPostgresAdapter } from "./postgres-databases.ts";
+import type { SharedPostgresAdapter } from "./postgres/psql.ts";
 import { defaultCommandRunner, defaultTcpPortProbe } from "./process-probe.ts";
-import { type ProcessSignaler, sweepProcesses } from "./processes.ts";
+import { sweepProcesses } from "./processes.ts";
+import type { ProcessSignaler } from "./processes/signal.ts";
 import { acquireTendRunLockWaiting, type LockTiming } from "./run-lock.ts";
 import { sweepTailscaleServe } from "./tailscale-serve.ts";
 import {

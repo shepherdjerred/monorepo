@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { handleTendCommand } from "#commands/tend/tend.ts";
 import { formatTendReport } from "#commands/tend/tend-format.ts";
 import { sweepArtifacts } from "#lib/tend/artifacts.ts";
+import { sweepAllowlistedArtifactPaths } from "#lib/tend/artifacts/allowlist.ts";
 import {
   DOCKER_BUILDER_PRUNE_ARGV,
   DOCKER_IMAGE_PRUNE_ARGV,
@@ -13,6 +14,7 @@ import {
 } from "#lib/tend/docker.ts";
 import { resolveTendPaths } from "#lib/tend/paths.ts";
 import { sweepPostgres } from "#lib/tend/postgres.ts";
+import { createPsqlSharedAdapter } from "#lib/tend/postgres/psql.ts";
 import { readSingleProcessStart } from "#lib/tend/process-probe.ts";
 import { sweepProcesses } from "#lib/tend/processes.ts";
 import { acquireTendRunLock } from "#lib/tend/run-lock.ts";
@@ -42,6 +44,7 @@ afterEach(async () => {
 });
 
 function makeLiveness(options: {
+  readonly platform?: NodeJS.Platform;
   readonly processes?: ReadonlyMap<number, OsProcessEntry>;
   readonly liveTerminalPids?: Iterable<number>;
   readonly holdSurfaces?: ReadonlyMap<TendSurface, string>;
@@ -49,7 +52,7 @@ function makeLiveness(options: {
 }): LivenessSnapshot {
   return {
     capturedAt: "2026-11-15T20:00:00Z",
-    platform: "darwin",
+    platform: options.platform ?? "darwin",
     localHost: "karpathy",
     localHostAliases: new Set(["karpathy"]),
     hcAvailable: true,
@@ -601,6 +604,7 @@ describe("worktree turbo cache sweep and status disk telemetry", () => {
 
     const sweepRes = await sweepArtifacts({
       liveness: makeLiveness({
+        platform: process.platform,
         protectedPaths: [path.join(protectedWt, "packages", "toolkit")],
       }),
       homeDir,
@@ -663,5 +667,211 @@ describe("worktree turbo cache sweep and status disk telemetry", () => {
     expect(
       statusCrit.liveness.warnings.some((w) => w.includes("CRITICAL")),
     ).toBe(true);
+  });
+});
+
+describe("Windows tend parity (AI-944, AI-810, AI-1559)", () => {
+  it("resolves mise psql when the bare psql shim fails outside the monorepo, and skips cleanly if unavailable (AI-944)", async () => {
+    const seen: (readonly string[])[] = [];
+    const adapter = createPsqlSharedAdapter(
+      5471,
+      (argv) => {
+        seen.push(argv);
+        if (argv[0] === "psql") {
+          return Promise.resolve({
+            exitCode: 1,
+            stdout: "",
+            stderr: "mise ERROR No version is set for shim: psql",
+          });
+        }
+        if (argv[0] === "mise" && argv[1] === "which" && argv[2] === "psql") {
+          return Promise.resolve({
+            exitCode: 0,
+            stdout:
+              String.raw`C:\mise\installs\postgres\18.7.0\bin\psql.exe` + "\n",
+            stderr: "",
+          });
+        }
+        if (
+          argv[0] === String.raw`C:\mise\installs\postgres\18.7.0\bin\psql.exe`
+        ) {
+          return Promise.resolve({
+            exitCode: 0,
+            stdout: "[]",
+            stderr: "",
+          });
+        }
+        return Promise.resolve({
+          exitCode: 1,
+          stdout: "",
+          stderr: "unexpected",
+        });
+      },
+      { platform: "win32" },
+    );
+
+    expect(await adapter.listDatabases()).toEqual([]);
+    expect(seen.some((argv) => argv[0] === "mise" && argv[1] === "which")).toBe(
+      true,
+    );
+    expect(
+      seen.some(
+        (argv) =>
+          argv[0] === String.raw`C:\mise\installs\postgres\18.7.0\bin\psql.exe`,
+      ),
+    ).toBe(true);
+
+    // When psql cannot be resolved at all, sweepPostgres skips cleanly without warnings.
+    const emptyTemp = await makeTempDir();
+    const unavailableAdapter = createPsqlSharedAdapter(
+      5471,
+      (argv) => {
+        if (argv[0] === "psql") {
+          return Promise.resolve({
+            exitCode: 1,
+            stdout: "",
+            stderr: "mise ERROR No version is set for shim: psql",
+          });
+        }
+        return Promise.resolve({ exitCode: 1, stdout: "", stderr: "" });
+      },
+      {
+        platform: "win32",
+        homeDir: emptyTemp,
+        env: { LOCALAPPDATA: emptyTemp },
+      },
+    );
+    const skipped = await sweepPostgres({
+      liveness: makeLiveness({ platform: "win32" }),
+      tempDirs: [emptyTemp],
+      sharedAdapter: unavailableAdapter,
+      probePort: () => Promise.resolve(true),
+      apply: false,
+    });
+    expect(skipped.warnings).toEqual([]);
+  });
+
+  it("discovers and terminates orphaned Windows Bun replay demo listeners while protecting leased and unrelated Bun processes (AI-810)", async () => {
+    const processes = new Map<number, OsProcessEntry>([
+      [
+        8101,
+        {
+          pid: 8101,
+          ppid: 99_999, // dead parent -> orphan on win32
+          processStart: "/Date(1700000000000)/",
+          elapsedSeconds: 1800,
+          command: "bun.exe",
+          args: String.raw`"C:\Users\Jerred\.local\bin\bun.exe" e2e\serve-demo.ts 4321 0`,
+        },
+      ],
+      [
+        8102,
+        {
+          pid: 8102,
+          ppid: 99_998,
+          processStart: "/Date(1700000000000)/",
+          elapsedSeconds: 1800,
+          command: "bun.exe",
+          args: "bun.exe scripts/replay-demo.ts --port 4322",
+        },
+      ],
+      [
+        8103,
+        {
+          pid: 8103,
+          ppid: 99_997,
+          processStart: "/Date(1700000000000)/",
+          elapsedSeconds: 1800,
+          command: "bun.exe",
+          args: "bun.exe run dev --port 4323",
+        },
+      ],
+    ]);
+
+    const killed: number[] = [];
+    const alive = new Set([8101, 8102, 8103]);
+    const res = await sweepProcesses({
+      liveness: makeLiveness({ platform: "win32", processes }),
+      leases: [
+        {
+          lease: {
+            version: 1,
+            id: "lease-replay",
+            kind: "process",
+            target: "8102",
+            ownerPid: 8102,
+            processStart: "/Date(1700000000000)/",
+            createdAt: "2026-11-15T19:00:00Z",
+            expiresAt: "2026-11-15T23:00:00Z",
+          },
+          status: "active",
+          reason: "active",
+        },
+      ],
+      apply: true,
+      probePort: (_host, port) => Promise.resolve(port === 4321),
+      signaler: {
+        kill: (pid) => {
+          killed.push(pid);
+          alive.delete(pid);
+        },
+        isAlive: (pid) => alive.has(pid),
+        readStart: () => Promise.resolve("/Date(1700000000000)/"),
+        sleep: () => Promise.resolve(),
+      },
+    });
+
+    expect(killed).toEqual([8101]);
+    expect(res.candidates).toEqual([
+      expect.objectContaining({
+        id: "proc:8101",
+        kind: "bun-replay-demo",
+      }),
+    ]);
+    expect(res.candidates[0]?.reason).toContain("127.0.0.1:4321");
+  });
+
+  it("sweeps allowlisted temp/cache targets on Windows, reports freed bytes, and rejects out-of-scope or protected paths (AI-1559)", async () => {
+    const root = await makeTempDir();
+    const allowedDir = path.join(root, "allowed-cache");
+    const outsideDir = path.join(root, "outside");
+    await mkdir(allowedDir, { recursive: true });
+    await mkdir(outsideDir, { recursive: true });
+
+    const staleFile = path.join(allowedDir, "old.tmp");
+    const heldFile = path.join(allowedDir, "held.tmp");
+    const outsideFile = path.join(outsideDir, "keep.tmp");
+    await Bun.write(staleFile, "x".repeat(512));
+    await Bun.write(heldFile, "y".repeat(256));
+    await Bun.write(outsideFile, "z".repeat(128));
+
+    const liveness = makeLiveness({
+      platform: process.platform,
+      protectedPaths: [heldFile],
+    });
+
+    const preview = await sweepAllowlistedArtifactPaths({
+      targets: [staleFile, heldFile, outsideFile],
+      allowedRoots: [allowedDir],
+      liveness,
+      apply: false,
+    });
+    expect(preview.candidates.map((c) => c.target)).toEqual([staleFile]);
+    expect(preview.reclaimedBytes).toBe(0);
+    expect(await Bun.file(staleFile).exists()).toBe(true);
+
+    const applied = await sweepAllowlistedArtifactPaths({
+      targets: [staleFile, heldFile, outsideFile],
+      allowedRoots: [allowedDir],
+      liveness,
+      apply: true,
+    });
+    expect(applied.actions).toEqual([
+      expect.objectContaining({ status: "removed" }),
+    ]);
+    expect(applied.reclaimedBytes).toBe(512);
+    expect(await Bun.file(staleFile).exists()).toBe(false);
+    expect(await Bun.file(heldFile).exists()).toBe(true);
+    expect(await Bun.file(outsideFile).exists()).toBe(true);
   });
 });

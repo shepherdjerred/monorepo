@@ -18,6 +18,7 @@ import {
   setMedia,
   setViewport,
 } from "#lib/pinchtab-cli/client.ts";
+import { ensurePinchtabDaemon } from "#lib/pinchtab-cli/daemon.ts";
 import { createPinchtabLease } from "./pinchtab-lease.ts";
 import type { AuthFlow } from "./types.ts";
 
@@ -119,6 +120,8 @@ export type CaptureOptions = {
   registerCleanup?: ((cleanup: () => Promise<void>) => void) | undefined;
   /** Optional PinchTab client override for unit tests. */
   client?: PinchtabDriverClient | undefined;
+  /** Optional daemon ensure override; runs automatically for the default client. */
+  ensureDaemon?: (() => Promise<unknown>) | undefined;
 };
 
 function unwrap<T>(
@@ -343,6 +346,11 @@ export async function captureScreenshot(
   options: CaptureOptions,
 ): Promise<{ path: string }> {
   const client = options.client ?? defaultClient;
+  if (options.ensureDaemon !== undefined) {
+    await options.ensureDaemon();
+  } else if (options.client === undefined) {
+    await ensurePinchtabDaemon();
+  }
   const session = unwrap(
     await client.createSession(AGENT_ID, `toolkit screenshot ${options.route}`),
     "pinchtab session create",

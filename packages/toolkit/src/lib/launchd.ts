@@ -74,8 +74,8 @@ export function launchAgentLogPaths(spec: LaunchAgentSpec): {
   readonly stderr: string;
 } {
   return {
-    stdout: path.join(spec.logsDir, "launchd.stdout.log"),
-    stderr: path.join(spec.logsDir, "launchd.stderr.log"),
+    stdout: path.posix.join(spec.logsDir, "launchd.stdout.log"),
+    stderr: path.posix.join(spec.logsDir, "launchd.stderr.log"),
   };
 }
 
