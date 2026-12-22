@@ -676,3 +676,76 @@ test("valid priority-0 recovery train lands with incidentId ahead of routine tra
     commits: [commit1],
   });
 });
+
+test("requeues pairwise-conflict evictions into the next train instead of needs-action", async () => {
+  const fx = await setup({ trainFirst: true, coalesceWindowSeconds: 0 });
+  const b1 = await fx.submitPr(301);
+  const b2 = await fx.submitPr(302);
+  for (const _ of [b1, b2]) {
+    const work = await fx.claimBatch();
+    if (!work) throw new Error("Expected prepare work");
+    await fx.reportBatch(work, {
+      kind: "needs-train",
+      baseSha,
+      reason: "Behind main; eligible for Merge Train",
+    });
+  }
+
+  const assemble1 = await fx.claimTrain();
+  expect(assemble1?.kind).toBe("assemble");
+  expect(assemble1?.members.map((m) => m.batchId)).toEqual([b1.id, b2.id]);
+  if (!assemble1) throw new Error("Expected assemble1");
+
+  await fx.reportTrain(assemble1, {
+    kind: "assembled",
+    baseSha,
+    branchName: "merge-train/MT-1-a1",
+    trainSha,
+    included: [{ batchId: b1.id, expectedTreeSha: tree1 }],
+    evicted: [
+      {
+        batchId: b2.id,
+        pr: 302,
+        reason:
+          "Deferred to next Merge Train: PR #302 conflicted with an earlier PR in MT-1 (still mergeable against main).",
+        requeue: true,
+      },
+    ],
+  });
+
+  // Deferred batch stays queued (not needs-action), detached from MT-1, and eligible for MT-2.
+  const deferredRes = await fx.app.request(`${base}/${b2.id}`, {
+    headers: operator,
+  });
+  const deferred = MergeStatusSchema.parse(await deferredRes.json());
+  expect(deferred).toMatchObject({
+    state: "queued",
+    trainEligibleBaseSha: baseSha,
+    reason: expect.stringContaining("Deferred to next Merge Train"),
+  });
+  expect(deferred.trainId).toBeUndefined();
+  expect(deferred.affectedPr).toBeUndefined();
+
+  // While MT-1 is still verifying, b2 does not spawn an overlapping train.
+  expect(await fx.claimTrain()).toBeNull();
+
+  // Once MT-1 lands, b2 automatically coalesces into MT-2.
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble1.id}`;
+  const verify1 = await fx.claimTrain();
+  if (!verify1) throw new Error("Expected verify1");
+  await fx.reportTrain(verify1, {
+    kind: "verified",
+    pipelineUrl: woodpeckerPipelineLink(94).url,
+  });
+  const land1 = await fx.claimTrain();
+  if (!land1) throw new Error("Expected land1");
+  await fx.reportTrain(land1, {
+    kind: "landed",
+    reason: "Landed 1/1 batch",
+    memberResults: [{ batchId: b1.id, status: "landed", commits: [commit1] }],
+  });
+
+  const assemble2 = await fx.claimTrain();
+  expect(assemble2?.kind).toBe("assemble");
+  expect(assemble2?.members.map((m) => m.batchId)).toEqual([b2.id]);
+});

@@ -1,5 +1,6 @@
 import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
 import type {
+  MergeTrainEviction,
   MergeTrainMember,
   MergeTrainOutcome,
   MergeTrainStatus,
@@ -34,16 +35,32 @@ export type CreateChildTrainFn = (
 
 export async function propagateEvictions(
   sql: SQL,
-  evicted: readonly {
-    batchId: string;
-    pr?: number | undefined;
-    reason: string;
-  }[],
+  evicted: readonly MergeTrainEviction[],
   persistBatch: PersistBatchFn,
 ) {
   for (const item of evicted) {
     const { status: batch } = await load(sql, item.batchId);
     if (batch.terminal) continue;
+    if (item.requeue === true) {
+      const trainEligibleBaseSha =
+        batch.trainEligibleBaseSha ?? batch.prepared?.baseSha;
+      await persistBatch(
+        sql,
+        {
+          ...batch,
+          state: "queued",
+          trainId: undefined,
+          ...(trainEligibleBaseSha === undefined
+            ? {}
+            : { trainEligibleBaseSha }),
+          prepared: null,
+          reason: item.reason,
+          affectedPr: undefined,
+        },
+        { actor: worker, event: "train-deferred" },
+      );
+      continue;
+    }
     await persistBatch(
       sql,
       {

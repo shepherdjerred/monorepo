@@ -174,6 +174,7 @@ export const MergeTrainEvictionSchema = z.strictObject({
   batchId: MergeIdSchema,
   pr: positive.optional(),
   reason,
+  requeue: z.boolean().optional(),
 });
 export type MergeTrainEviction = z.infer<typeof MergeTrainEvictionSchema>;
 
