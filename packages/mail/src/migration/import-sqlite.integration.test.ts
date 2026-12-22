@@ -255,8 +255,10 @@ describe("SQLite -> PostgreSQL cutover importer and parity verifier", () => {
       await db.drop();
     }
   });
+});
 
-  test("verifier catches single-byte raw_mime tampering in PostgreSQL", async () => {
+describe("SQLite -> PostgreSQL parity discrepancy detection", () => {
+  test("verifier catches single-byte raw_mime tampering and extra PostgreSQL rows", async () => {
     const db = await createMigratedMailTestDatabase();
     const seeded = await seedSampleSqliteDatabase();
     const prisma = createMailPrismaClient(db.databaseUrl);
@@ -293,6 +295,55 @@ describe("SQLite -> PostgreSQL cutover importer and parity verifier", () => {
           `raw_mime:sha256-mismatch:${seeded.binaryMessageId}`,
         );
         expect(report.tables[0]?.rowsEqual).toBe(false);
+
+        // Also insert an extra PostgreSQL message + attempt to exercise keyset extra-row scanning.
+        await prisma.message.create({
+          data: {
+            id: "zzz-extra-pg-message",
+            clientId: "alert-dashboard",
+            protocol: "http",
+            rfcMessageId: "<extra-pg@sjer.red>",
+            mailFrom: "mail@sjer.red",
+            rcptToJson: '["ops@sjer.red"]',
+            fromHeader: "mail@sjer.red",
+            toHeader: "ops@sjer.red",
+            subject: "Extra Postgres row",
+            headersJson: "{}",
+            rawMime: new Uint8Array([0x41, 0x42]),
+            sizeBytes: 2,
+            status: "queued",
+            attemptCount: 0,
+            nextAttemptAt: "2026-12-16T11:00:00.000Z",
+            createdAt: "2026-12-16T11:00:00.000Z",
+            updatedAt: "2026-12-16T11:00:00.000Z",
+          },
+        });
+        const extraAttempt = await prisma.deliveryAttempt.create({
+          data: {
+            messageId: "zzz-extra-pg-message",
+            attemptNumber: 1,
+            startedAt: "2026-12-16T11:00:01.000Z",
+            finishedAt: "2026-12-16T11:00:02.000Z",
+            durationMs: 12,
+            outcome: "sent",
+          },
+        });
+        const extraReport = await verifyMailSqliteImport({
+          snapshot,
+          sqlite: snapshot.store,
+          postgres,
+          prisma,
+        });
+        expect(extraReport.ok).toBe(false);
+        expect(extraReport.tables[0]?.mismatches).toContain(
+          "messages:extra-in-postgres:zzz-extra-pg-message",
+        );
+        expect(extraReport.rawMime.mismatches).toContain(
+          "raw_mime:extra-in-postgres:zzz-extra-pg-message",
+        );
+        expect(extraReport.tables[1]?.mismatches).toContain(
+          `delivery_attempts:extra-in-postgres:${String(extraAttempt.id)}`,
+        );
       } finally {
         await snapshot.release();
       }

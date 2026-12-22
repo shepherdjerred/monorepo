@@ -94,6 +94,10 @@ pre-commit:
                   glob: "{scripts/**,package.json}"
                   run: bun scripts/checks/check-script-migrations.ts
 
+                - name: check-migration-pagination
+                  glob: "{packages/**/migration/**/*.ts,scripts/checks/migration/**}"
+                  run: bun scripts/checks/migration/check-migration-pagination.ts
+
                 - name: compliance-check
                   run: bun scripts/checks/compliance-check.ts
 

@@ -79,8 +79,8 @@ function sampleSqliteRows(
   if (total === 0) return [];
   if (total <= SAMPLE_SLICE * 3) {
     return db
-      .query(`SELECT * FROM "${table}" ORDER BY ${orderBy}`)
-      .all()
+      .query(`SELECT * FROM "${table}" ORDER BY ${orderBy} LIMIT ?`)
+      .all(SAMPLE_SLICE * 3)
       .map((raw) => asRawRecord(raw));
   }
   const stmt = db.query(
