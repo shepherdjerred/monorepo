@@ -96,5 +96,13 @@ export class DockerhubStack extends HomelabStack {
       from: 'docker_hub_repository.image["brim-service"]',
       as: "docker_hub_repository.retired_brim_service",
     });
+
+    // The Hacker News client was renamed from `hn` to `orange` before image
+    // publication; OpenTofu forgets the repository instead of planning a
+    // destroy that `prevent_destroy` would refuse.
+    retire(this, {
+      from: 'docker_hub_repository.image["hn"]',
+      as: "docker_hub_repository.retired_hn",
+    });
   }
 }
