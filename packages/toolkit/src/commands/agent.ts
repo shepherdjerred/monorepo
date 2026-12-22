@@ -166,9 +166,10 @@ async function tryResolveFromRegistry(
   readonly error: string | null;
 }> {
   if (deps.agents === undefined) return { result: null, error: null };
+  const parsed = parseTarget(targetRaw);
   try {
     const resolved = await deps.agents.resolveTarget({
-      target: toOverride ?? targetRaw,
+      target: toOverride ?? (parsed.kind === "pr" ? parsed.ref : targetRaw),
     });
     if (resolved.primaryAgent === null) return { result: null, error: null };
     const result = await resolveWithDetail(deps, {
@@ -179,10 +180,8 @@ async function tryResolveFromRegistry(
     });
     return { result, error: null };
   } catch (error: unknown) {
-    return {
-      result: null,
-      error: error instanceof Error ? error.message : String(error),
-    };
+    const msg = error instanceof Error ? error.message : String(error);
+    return { result: null, error: msg };
   }
 }
 

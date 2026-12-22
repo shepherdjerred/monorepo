@@ -865,11 +865,18 @@ toolkit agent backfill --dry-run --limit 200 --json
   direct children, and the worktrees plus `pr` / `plan` / `artifact` /
   `session_archive` links owned by the agent and its descendants.
 - **`orphans --kind worktree|pr`** lists active worktrees whose machine and
-  path have no live root, or PR links whose every linked root is not live.
-  A stopped child does not orphan a worktree while its root is live.
-  `--kind pr` then keeps rows that `gh pr list --state open` still shows for
-  `shepherdjerred/monorepo`. If `gh` fails, the command prints the registry
-  rows and a warning.
+  path have no live root (a stopped child does not orphan a worktree while its
+  root is live), or runs the GitHub-first PR ownership classifier
+  (`@shepherdjerred/agent-identity/pr-ownership`, shared with
+  `toolkit pr orphans`) for `--kind pr`. Rather than iterating only
+  `agent_links`, `--kind pr` starts from open GitHub PRs, correlates
+  `packages/agents` PR links (`links.byKind`), live Herdr agents (with
+  `launchId` and live `(herdrCoreId, hcTerminal)` cluster unification), active
+  worktree branches, and Hub Merge Queue batches, and surfaces `orphan`,
+  `queue_autopilot`, and `owner_blocked` PRs (including PRs with no registry
+  link at all) while skipping default exemptions (`release-please--branches--*`,
+  labels `unowned-ok`, `poc`, `wip-poc`). See
+  [PR ownership and orphan detection](#pr-ownership-and-orphan-detection).
 - **`reach` and `send`** resolve targets (`AI-N`, `FM-N`, `INC-N`, `PR#N`,
   `owner/repo#N`, worktree paths, `harness:session` keys, or direct `hc`
   addresses) via `packages/agents` first, seamlessly falling back to Tracker +
@@ -884,8 +891,11 @@ toolkit agent backfill --dry-run --limit 200 --json
   Each tick collects local Herdr terminals (`hc ls --json`, `terminal.list`,
   and `herdr-app ls`), skipping remote `<machine>/` peers so each host only
   heartbeats and stamps its own terminals. It correlates
-  `~/.local/state/agent-reporter/{sessions,worktrees}/*.json` and
-  `~/.local/state/codex-theme-restart/identities/*.json`, sends
+  `~/.local/state/agent-reporter/{sessions,worktrees,usage}/*.json` and
+  `~/.local/state/codex-theme-restart/identities/*.json` — reading
+  `usage/*.json` to unify Antigravity CLI session IDs with their Herdr terminal
+  heartbeat rows (via `launchId` and live `(herdrCoreId, hcTerminal)` identity)
+  so liveness and PR ownership do not split across rows — sends
   `agents.heartbeatBatch`, and reports vanished local terminals as ended. When
   Herdr confirms that a previously reported local agent has returned to a bare
   root shell, the daemon ends only that prior agent and preserves the
@@ -905,11 +915,15 @@ toolkit agent backfill --dry-run --limit 200 --json
 - **`backfill`** performs a one-time import of Tracker actors/issues/forum
   posts, Hub incidents, and Artifacts into `packages/agents`.
 
-`toolkit git-spice` submit commands also register PR links (`kind: "pr"`,
-`role: "creator"`) on `packages/agents` best-effort when running inside an agent
-environment, and `toolkit tend` calls `worktrees.markRemoved` best-effort when
-reaping worktrees. Every Tracker mutation continues to stamp the actor's
-`hcAddress` and Herdr space/tab into its metadata on a best-effort basis.
+`toolkit git-spice` submit commands (`role: "creator"`), `toolkit pr land`,
+`toolkit merge submit`, `toolkit merge wait`, and `toolkit ci wait`
+(`role: "owner"`) automatically register PR ownership links (`kind: "pr"`) on
+`packages/agents` best-effort when running inside an agent environment.
+Read-only PR inspection commands (`toolkit pr health`, `toolkit pr review list`,
+`toolkit pr orphans`) never register or steal custody. `toolkit tend` calls
+`worktrees.markRemoved` best-effort when reaping worktrees, and every Tracker
+mutation continues to stamp the actor's `hcAddress` and Herdr space/tab into
+its metadata on a best-effort basis.
 
 ## Platform commands
 
@@ -1547,6 +1561,57 @@ is required (`brew install agg`): if it is missing or fails, the command exits
 1 before uploading anything. It uses the `agent-share` AWS profile unless
 `--profile` names another; files over 16 MiB upload in parts. `toolkit share`
 (below) shares ad-hoc files outside a PR.
+
+### PR ownership and orphan detection
+
+```bash
+toolkit pr orphans [--all-repos] [--include-exempt] [--fail-on-orphan] [--stale-hours <n>] [--json]
+toolkit pr claim <PR...> [--note <text>] [--repo <owner/repo>] [--json]
+toolkit pr unclaim <PR...> [--repo <owner/repo>] [--json]
+toolkit pr handoff <PR...> --to <hc-addr|agent-key> [--message <text>] [--dry-run] [--json]
+```
+
+`toolkit pr orphans` runs the GitHub-first PR ownership classifier
+(`@shepherdjerred/agent-identity/pr-ownership`, also rendered in Hub at
+`/agents` Orphans and `/merge` owner chips). It fetches open GitHub PRs
+(`shepherdjerred/monorepo` by default; `--all-repos` widens across repos),
+joins `packages/agents` PR links (`links.byKind`), live Herdr agents (unifying
+split rows that share a `launchId` or live `(herdrCoreId, hcTerminal)`), active
+worktree branches, and Hub Merge Queue batches, and suggests live, non-blocked
+Herdr handoff candidates for unowned PRs.
+
+| State             | Meaning                                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `orphan`          | No live Herdr owner and not in Hub Merge Queue (urgent)                                                                     |
+| `queue_autopilot` | Queued in Hub Merge Queue with no live Herdr owner (urgent when evicted or `needs-action`)                                  |
+| `owner_blocked`   | Owning root is `blocked` (e.g. usage limit or permission prompt), or `idle` >= 6 h while the PR needs attention             |
+| `active`          | Owned by a live, non-blocked Herdr agent (`claimed` via registry link or `inferred` from a live worktree branch)            |
+| `exempt`          | Excluded by policy (`release-please--branches--*`, labels `unowned-ok`, `poc`, `wip-poc`; hidden unless `--include-exempt`) |
+
+Pass `--fail-on-orphan` to exit nonzero when unhandled orphan or urgent
+autopilot PRs remain (useful for end-of-day sweeps). `pr orphans` is read-only
+and never steals custody.
+
+- **`toolkit pr claim <PR...>`** registers the current agent session as `owner`
+  for one or more PRs (`<N>`, `PR#<N>`, `owner/repo#<N>`, or PR URL) in
+  `packages/agents` — intended for parked or stacked PRs not yet in Merge Queue
+  or when adopting an orphan or inferred PR.
+- **`toolkit pr unclaim <PR...>`** marks the current session's PR link
+  `released` when parking a branch or stepping away.
+- **`toolkit pr handoff <PR...> --to <hc-addr|agent-key> [--dry-run]`**
+  resolves a live, non-blocked Herdr recipient (refusing blocked terminals
+  rather than force-sending), transfers PR custody in `packages/agents`, and
+  delivers a handoff prompt over `hc send`. `--dry-run` previews the resolved
+  target and message without mutating links or sending.
+
+Automatic ownership capture: `toolkit git-spice` submit commands
+(`role: "creator"`), `toolkit pr land`, `toolkit merge submit`,
+`toolkit merge wait`, and `toolkit ci wait` (`role: "owner"`) register PR
+ownership links in `packages/agents` best-effort when running inside an agent
+environment. Read-only inspection commands (`toolkit pr health`,
+`toolkit pr review list`, `toolkit pr orphans`) never register or steal
+custody. See `.agents/skills/pr-ownership/SKILL.md` for the triage and
+end-of-day sweep procedure.
 
 ### Sharing files
 

@@ -3,13 +3,14 @@ import {
   handleOrphansSubcommand,
   handleOwnershipSubcommand,
 } from "#commands/agent-ownership-cli.ts";
-import type {
-  AgentOrphansOutput,
-  AgentOwnership,
+import {
+  AgentOrphansOutputSchema,
+  type AgentOrphansOutput,
+  type AgentOwnership,
 } from "@shepherdjerred/agent-identity/ownership-contract";
 import type { AgentRecord } from "@shepherdjerred/agent-identity/registry-contract";
 
-const AGENT: AgentRecord = {
+const DEAD_AGENT: AgentRecord = {
   id: "11111111-1111-4111-8111-111111111111",
   key: "claude-code:sess-42",
   kind: "agent",
@@ -48,12 +49,39 @@ const AGENT: AgentRecord = {
   firstMetadata: {},
   metadata: {},
   createdAt: "2026-12-15T00:00:00.000Z",
-  updatedAt: "2026-12-15T01:00:00.000Z",
+  updatedAt: "2026-12-15T00:00:00.000Z",
+};
+
+const LIVE_AGENT: AgentRecord = {
+  ...DEAD_AGENT,
+  id: "22222222-2222-4222-8222-222222222222",
+  key: "codex:live-1",
+  name: "codex",
+  harness: "codex",
+  sessionId: "live-1",
+  herdrCoreId: "karpathy",
+  hcTerminal: "t5d",
+  hcAddress: "karpathy/t5d",
+  status: "active",
+  endedAt: null,
+  exitReason: null,
+};
+
+const BLOCKED_AGENT: AgentRecord = {
+  ...LIVE_AGENT,
+  id: "33333333-3333-4333-8333-333333333333",
+  key: "antigravity:blocked-1",
+  name: "antigravity",
+  harness: "antigravity",
+  sessionId: "blocked-1",
+  hcTerminal: "t9a",
+  hcAddress: "karpathy/t9a",
+  status: "blocked",
 };
 
 const OWNERSHIP: AgentOwnership = {
-  agent: AGENT,
-  root: AGENT,
+  agent: DEAD_AGENT,
+  root: DEAD_AGENT,
   rootLive: false,
   children: [],
   worktrees: [],
@@ -62,7 +90,7 @@ const OWNERSHIP: AgentOwnership = {
   subtreeUsage: null,
 };
 
-const ORPHANS: AgentOrphansOutput = {
+const REGISTRY_ORPHANS: AgentOrphansOutput = {
   kind: "pr",
   items: [
     {
@@ -70,16 +98,8 @@ const ORPHANS: AgentOrphansOutput = {
       title: "Open me",
       url: "https://github.com/shepherdjerred/monorepo/pull/12",
       status: "open",
-      agentKeys: [AGENT.key],
-      rootKeys: [AGENT.key],
-    },
-    {
-      refId: "shepherdjerred/monorepo#13",
-      title: "Already merged",
-      url: "https://github.com/shepherdjerred/monorepo/pull/13",
-      status: "merged",
-      agentKeys: [AGENT.key],
-      rootKeys: [AGENT.key],
+      agentKeys: [DEAD_AGENT.key],
+      rootKeys: [DEAD_AGENT.key],
     },
   ],
 };
@@ -118,13 +138,75 @@ describe("toolkit agent ownership", () => {
   });
 });
 
+const SAMPLE_OPEN_PRS = [
+  {
+    repo: "shepherdjerred/monorepo",
+    number: 10,
+    title: "Active PR",
+    url: "https://github.com/shepherdjerred/monorepo/pull/10",
+    authorLogin: "shepherdjerred",
+    isBot: false,
+    draft: false,
+    branch: "feat/active",
+    baseRefName: "main",
+    mergeable: "MERGEABLE",
+    checks: "PASSING",
+    labels: [],
+    updatedAt: "2026-12-22T00:00:00.000Z",
+  },
+  {
+    repo: "shepherdjerred/monorepo",
+    number: 11,
+    title: "Blocked PR",
+    url: "https://github.com/shepherdjerred/monorepo/pull/11",
+    authorLogin: "shepherdjerred",
+    isBot: false,
+    draft: false,
+    branch: "feat/blocked",
+    baseRefName: "main",
+    mergeable: "MERGEABLE",
+    checks: "PASSING",
+    labels: [],
+    updatedAt: "2026-12-22T00:00:00.000Z",
+  },
+  {
+    repo: "shepherdjerred/monorepo",
+    number: 12,
+    title: "Never-linked orphan PR",
+    url: "https://github.com/shepherdjerred/monorepo/pull/12",
+    authorLogin: "shepherdjerred",
+    isBot: false,
+    draft: false,
+    branch: "feat/orphan",
+    baseRefName: "main",
+    mergeable: "MERGEABLE",
+    checks: "PASSING",
+    labels: [],
+    updatedAt: "2026-12-22T00:00:00.000Z",
+  },
+  {
+    repo: "shepherdjerred/monorepo",
+    number: 13,
+    title: "Release please",
+    url: "https://github.com/shepherdjerred/monorepo/pull/13",
+    authorLogin: "release-please[bot]",
+    isBot: true,
+    draft: false,
+    branch: "release-please--branches--main",
+    baseRefName: "main",
+    mergeable: "MERGEABLE",
+    checks: "PASSING",
+    labels: [],
+    updatedAt: "2026-12-22T00:00:00.000Z",
+  },
+];
+
 describe("toolkit agent orphans", () => {
-  test("forwards kind and limit, and intersects PR rows with open pull requests", async () => {
+  test("uses the GitHub-first PR ownership classifier and emits AgentOrphansOutputSchema JSON", async () => {
     const logs: unknown[] = [];
     vi.spyOn(console, "log").mockImplementation((line) => {
       logs.push(line);
     });
-    const seen: { kind: string; limit?: number | undefined }[] = [];
     let seenUrl: string | undefined;
     await handleOrphansSubcommand(
       [
@@ -140,27 +222,86 @@ describe("toolkit agent orphans", () => {
         openClient: async (baseUrl) => {
           seenUrl = baseUrl;
           return {
-            orphans: async (input) => {
-              seen.push(input);
-              return ORPHANS;
-            },
+            orphans: async () => REGISTRY_ORPHANS,
+            list: async () => ({
+              items: [DEAD_AGENT, LIVE_AGENT, BLOCKED_AGENT],
+              nextCursor: null,
+              total: 3,
+              countsByKey: {},
+              prioritiesByKey: {},
+              topLinksByKey: {},
+              usageByKey: {},
+            }),
+            listLinksByKind: async () => ({
+              items: [
+                {
+                  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  agentId: LIVE_AGENT.id,
+                  kind: "pr" as const,
+                  role: "owner",
+                  refId: "shepherdjerred/monorepo#10",
+                  title: "Active PR",
+                  url: "https://github.com/shepherdjerred/monorepo/pull/10",
+                  status: "claimed",
+                  viaLinkId: null,
+                  metadata: {},
+                  createdAt: "2026-12-22T00:00:00.000Z",
+                  updatedAt: "2026-12-22T00:00:00.000Z",
+                  agent: LIVE_AGENT,
+                },
+                {
+                  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                  agentId: BLOCKED_AGENT.id,
+                  kind: "pr" as const,
+                  role: "owner",
+                  refId: "shepherdjerred/monorepo#11",
+                  title: "Blocked PR",
+                  url: "https://github.com/shepherdjerred/monorepo/pull/11",
+                  status: "claimed",
+                  viaLinkId: null,
+                  metadata: {},
+                  createdAt: "2026-12-22T00:00:00.000Z",
+                  updatedAt: "2026-12-22T00:00:00.000Z",
+                  agent: BLOCKED_AGENT,
+                },
+              ],
+            }),
+            listWorktrees: async () => ({ items: [] }),
           };
         },
-        listOpenPullRequests: async () => ({
+        listOpenPullRequestsDetailed: async () => ({
           ok: true,
-          numbers: new Set([12]),
+          prs: SAMPLE_OPEN_PRS,
         }),
+        listMergeBatches: async () => [],
       },
     );
     expect(seenUrl).toBe("https://agents.example");
-    expect(seen).toEqual([{ kind: "pr", limit: 10 }]);
-    expect(JSON.parse(String(logs[0]))).toEqual({
+    const parsed = AgentOrphansOutputSchema.parse(JSON.parse(String(logs[0])));
+    expect(parsed).toEqual({
       kind: "pr",
-      items: [ORPHANS.items[0]],
+      items: [
+        {
+          refId: "shepherdjerred/monorepo#12",
+          title: "Never-linked orphan PR",
+          url: "https://github.com/shepherdjerred/monorepo/pull/12",
+          status: "orphan",
+          agentKeys: [],
+          rootKeys: [],
+        },
+        {
+          refId: "shepherdjerred/monorepo#11",
+          title: "Blocked PR",
+          url: "https://github.com/shepherdjerred/monorepo/pull/11",
+          status: "owner_blocked",
+          agentKeys: [BLOCKED_AGENT.key],
+          rootKeys: [BLOCKED_AGENT.key],
+        },
+      ],
     });
   });
 
-  test("prints registry PR rows with a warning when gh fails", async () => {
+  test("falls back to registry PR rows with a warning when gh fails", async () => {
     const logs: unknown[] = [];
     const errors: unknown[] = [];
     vi.spyOn(console, "log").mockImplementation((line) => {
@@ -170,15 +311,15 @@ describe("toolkit agent orphans", () => {
       errors.push(line);
     });
     await handleOrphansSubcommand(["--kind", "pr", "--json"], {
-      openClient: async () => ({ orphans: async () => ORPHANS }),
-      listOpenPullRequests: async () => ({
+      openClient: async () => ({ orphans: async () => REGISTRY_ORPHANS }),
+      listOpenPullRequestsDetailed: async () => ({
         ok: false,
         warning:
           "gh pr list --state open failed for shepherdjerred/monorepo: down. Showing registry candidates.",
       }),
     });
     expect(String(errors[0])).toContain("Showing registry candidates");
-    expect(JSON.parse(String(logs[0]))).toEqual(ORPHANS);
+    expect(JSON.parse(String(logs[0]))).toEqual(REGISTRY_ORPHANS);
   });
 
   test("does not call gh for worktree orphans", async () => {
@@ -186,13 +327,13 @@ describe("toolkit agent orphans", () => {
     vi.spyOn(console, "log").mockImplementation((line) => {
       logs.push(line);
     });
-    const listOpenPullRequests = vi.fn();
+    const listOpenPullRequestsDetailed = vi.fn();
     const worktrees: AgentOrphansOutput = { kind: "worktree", items: [] };
     await handleOrphansSubcommand(["--kind", "worktree", "--json"], {
       openClient: async () => ({ orphans: async () => worktrees }),
-      listOpenPullRequests,
+      listOpenPullRequestsDetailed,
     });
-    expect(listOpenPullRequests).not.toHaveBeenCalled();
+    expect(listOpenPullRequestsDetailed).not.toHaveBeenCalled();
     expect(JSON.parse(String(logs[0]))).toEqual(worktrees);
   });
 

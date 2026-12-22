@@ -47,6 +47,8 @@ Monorepo workflows:
   share <public|private> <PATH...>  Share files by URL (private = tailnet-only;
                                public = world-readable, only when asked)
   pr review <ACTION> <PR>      Inspect or resolve review-provider findings
+  pr orphans|claim|unclaim|handoff
+                               Audit, claim, release, or hand off PR ownership
   deployed [SELECTOR]          Trace a commit or service to the live homelab
   deploy <COMMAND>            Select, promote, approve, and inspect releases
   service <new|activate>      Scaffold a Hub module or hosted service, or activate a prepared one

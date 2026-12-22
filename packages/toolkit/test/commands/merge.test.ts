@@ -330,3 +330,44 @@ test("trains parses without a batch ID, calls Hub /trains, and formats train + b
     withTrain,
   );
 });
+
+test("merge submit and wait auto-claim every PR member once", async () => {
+  const stackMembers = [
+    { pr: 6501, headSha },
+    { pr: 6502, headSha },
+  ];
+  const claims: { prs: readonly number[]; source: string }[] = [];
+  const submitBatch = batch({ mode: "atomic", members: stackMembers });
+  const request = vi
+    .fn((_url: string, _init: RequestInit) =>
+      Promise.resolve(
+        Response.json(
+          batch({
+            mode: "atomic",
+            members: stackMembers,
+            terminal: true,
+            state: "merged",
+          }),
+        ),
+      ),
+    )
+    .mockResolvedValueOnce(Response.json(submitBatch))
+    .mockResolvedValueOnce(Response.json(submitBatch));
+
+  const runtime = {
+    client: new MergeClient(base, request),
+    signal,
+    members: () => Promise.resolve(stackMembers),
+    claimPrs: async (prs: readonly number[], source: string) => {
+      claims.push({ prs, source });
+    },
+  };
+
+  await runMerge(parseMergeOptions("submit", ["--stack", "--atomic"]), runtime);
+  await runMerge(parseMergeOptions("wait", [id, "--after", "1"]), runtime);
+
+  expect(claims).toEqual([
+    { prs: [6501, 6502], source: "toolkit:merge-submit" },
+    { prs: [6501, 6502], source: "toolkit:merge-wait" },
+  ]);
+});

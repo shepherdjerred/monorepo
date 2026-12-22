@@ -739,3 +739,91 @@ test("forwards Herdr metadata labels and uploads registered local plans once", a
   expect(tick2.plansUploaded).toBe(0);
   expect(plans).toHaveLength(1);
 });
+
+describe("Antigravity usage/*.json identity unification", () => {
+  test("binds an Antigravity Herdr terminal to canonical antigravity:<uuid> when usage/<terminal>.json matches launchId", async () => {
+    const home = await mkdtemp(path.join(os.tmpdir(), "agent-daemon-usage-"));
+    tempDirs.push(home);
+    const paths = defaultAgentReporterPaths(home);
+
+    await writePrivateJson(path.join(paths.root, "usage", "t17v.json"), {
+      launchId: "launch-agy-42",
+      session: {
+        provider: "agy",
+        sessionId: "a3676c31-020d-433c-8eee-adb173482e81",
+        model: "gemini-3-pro",
+        effort: "high",
+      },
+    });
+    // Stale record from an earlier launch on t18v must NOT bind to launch-new.
+    await writePrivateJson(path.join(paths.root, "usage", "t18v.json"), {
+      launchId: "launch-old",
+      session: {
+        provider: "antigravity",
+        sessionId: "11111111-1111-4111-8111-111111111111",
+      },
+    });
+
+    const { batches, heartbeatBatch } = makeBatchRecorder();
+    await runAgentDaemonOnce({
+      paths,
+      hostname: "macbook.local",
+      machineId: "macbook",
+      platform: "darwin",
+      now: () => new Date("2026-12-22T12:00:00.000Z"),
+      gitProbe: null,
+      herdr: {
+        list: async () => ({
+          machines: ["macbook"],
+          terminals: [
+            {
+              address: "t17v",
+              bare: "t17v",
+              machine: null,
+              app: "antigravity",
+              state: "working",
+              cwd: "/Users/jerred/repo",
+              where: null,
+              labels: { "sj.usage.launch": "launch-agy-42" },
+            },
+            {
+              address: "t18v",
+              bare: "t18v",
+              machine: null,
+              app: "antigravity",
+              state: "idle",
+              cwd: "/Users/jerred/repo",
+              where: null,
+              labels: { "sj.usage.launch": "launch-new" },
+            },
+          ],
+        }),
+        bareShells: async () => new Set<string>(),
+        locations: async () => new Map(),
+      },
+      client: { heartbeatBatch },
+    });
+
+    const entries = batches[0]?.entries ?? [];
+    const matched = entries.find(
+      (e) => e.agent.metadata?.hcTerminal === "t17v",
+    );
+    expect(matched).toMatchObject({
+      agent: {
+        key: "antigravity:a3676c31-020d-433c-8eee-adb173482e81",
+        metadata: {
+          harness: "antigravity",
+          sessionId: "a3676c31-020d-433c-8eee-adb173482e81",
+          launchId: "launch-agy-42",
+          model: "gemini-3-pro",
+          effort: "high",
+          hcTerminal: "t17v",
+        },
+      },
+    });
+    const mismatched = entries.find(
+      (e) => e.agent.metadata?.hcTerminal === "t18v",
+    );
+    expect(mismatched?.agent.key).toBe("antigravity:macbook-t18v");
+  });
+});
