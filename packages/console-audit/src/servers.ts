@@ -433,20 +433,6 @@ export const SERVERS: readonly ServerSpec[] = [
     },
   },
   {
-    // The registry's in-memory fixture, with auth off.
-    id: "agents",
-    directory: "packages/agents",
-    start: (logs) =>
-      spawnHarness({
-        id: "agents",
-        cwd: "packages/agents",
-        command: () => ["bun", "src/index.ts", "--fixture"],
-        env: (port) => ({ HOST: "127.0.0.1", PORT: String(port) }),
-        readyPath: "/readyz",
-        logs,
-      }),
-  },
-  {
     id: "test-engine",
     directory: "packages/test-engine",
     start: async (logs) => {

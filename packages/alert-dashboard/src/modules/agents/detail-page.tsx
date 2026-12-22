@@ -1,7 +1,13 @@
 import {
   AGENT_STATUS_LABEL,
+  prioritySeverity,
   statusSeverity,
 } from "@shepherdjerred/agents/format";
+import {
+  agentDisplayName,
+  formatPriorityLabel,
+  readAgentHerdrMeta,
+} from "@shepherdjerred/agents/usage-format";
 import {
   agentDetailSectionTabOptions,
   QueryErrorState,
@@ -102,69 +108,84 @@ export function AgentDetailPageView({
           </>
         )}
       >
-        {({ profile }, meta) => (
-          <>
-            <title>{`${profile.agent.name} · Agents · Hub`}</title>
-            <PageHeading
-              title={profile.agent.name}
-              lead={backLead}
-              tabs={
-                <Tabs
-                  label="Agent sections"
-                  value={activeTab}
-                  onChange={(nextTab) => {
-                    updateSearch({ tab: nextTab });
-                  }}
-                  options={
-                    [
-                      ...agentDetailSectionTabOptions(profile),
-                      { value: "graph", label: "Graph" },
-                    ] satisfies readonly TabOption<HubAgentDetailTab>[]
-                  }
-                />
-              }
-            >
-              <span className="hub-agents-chips">
-                <StatusGlyph
-                  severity={statusSeverity(profile.agent.status)}
-                  label={AGENT_STATUS_LABEL[profile.agent.status]}
-                />
-                {profile.agent.hostname === null ? null : (
-                  <Chip>{profile.agent.hostname}</Chip>
-                )}
-              </span>
-            </PageHeading>
+        {({ profile }, meta) => {
+          const displayName = agentDisplayName(profile.agent);
+          const herdrMeta = readAgentHerdrMeta(profile.agent);
+          const priorityLabel = formatPriorityLabel(profile.priority?.priority);
+          return (
+            <>
+              <title>{`${displayName} · Agents · Hub`}</title>
+              <PageHeading
+                title={displayName}
+                lead={backLead}
+                tabs={
+                  <Tabs
+                    label="Agent sections"
+                    value={activeTab}
+                    onChange={(nextTab) => {
+                      updateSearch({ tab: nextTab });
+                    }}
+                    options={
+                      [
+                        ...agentDetailSectionTabOptions(profile),
+                        { value: "graph", label: "Graph" },
+                      ] satisfies readonly TabOption<HubAgentDetailTab>[]
+                    }
+                  />
+                }
+              >
+                <span className="hub-agents-chips">
+                  <StatusGlyph
+                    severity={statusSeverity(profile.agent.status)}
+                    label={AGENT_STATUS_LABEL[profile.agent.status]}
+                  />
+                  {priorityLabel === null ? null : (
+                    <Chip
+                      severity={prioritySeverity(profile.priority?.priority)}
+                    >
+                      {priorityLabel}
+                    </Chip>
+                  )}
+                  {herdrMeta.pinned ? (
+                    <Chip severity="info">Pinned</Chip>
+                  ) : null}
+                  {profile.agent.hostname === null ? null : (
+                    <Chip>{profile.agent.hostname}</Chip>
+                  )}
+                </span>
+              </PageHeading>
 
-            <StaleNotice errors={meta.errors} label="Agent profile" />
-            {activeTab === "overview" ? (
-              <HubOverviewTab profile={profile} />
-            ) : null}
-            {activeTab === "transcript" ? (
-              <HubTranscriptTab agentKey={profile.agent.key} />
-            ) : null}
-            {activeTab === "plans" ? (
-              <HubPlansTab
-                plans={profile.plans}
-                selectedPlanId={search.planId}
-                onSelectPlan={(planId) => {
-                  updateSearch({ tab: "plans", planId });
-                }}
-              />
-            ) : null}
-            {activeTab === "worktrees" ? (
-              <HubWorktreesTab worktrees={profile.worktrees} />
-            ) : null}
-            {activeTab === "links" ? (
-              <HubLinksTab links={profile.links} />
-            ) : null}
-            {activeTab === "timeline" ? (
-              <HubTimelineTab snapshots={profile.snapshots} />
-            ) : null}
-            {activeTab === "graph" ? (
-              <HubOwnershipGraphTab agentKey={profile.agent.key} />
-            ) : null}
-          </>
-        )}
+              <StaleNotice errors={meta.errors} label="Agent profile" />
+              {activeTab === "overview" ? (
+                <HubOverviewTab profile={profile} />
+              ) : null}
+              {activeTab === "transcript" ? (
+                <HubTranscriptTab agentKey={profile.agent.key} />
+              ) : null}
+              {activeTab === "plans" ? (
+                <HubPlansTab
+                  plans={profile.plans}
+                  selectedPlanId={search.planId}
+                  onSelectPlan={(planId) => {
+                    updateSearch({ tab: "plans", planId });
+                  }}
+                />
+              ) : null}
+              {activeTab === "worktrees" ? (
+                <HubWorktreesTab worktrees={profile.worktrees} />
+              ) : null}
+              {activeTab === "links" ? (
+                <HubLinksTab links={profile.links} />
+              ) : null}
+              {activeTab === "timeline" ? (
+                <HubTimelineTab snapshots={profile.snapshots} />
+              ) : null}
+              {activeTab === "graph" ? (
+                <HubOwnershipGraphTab agentKey={profile.agent.key} />
+              ) : null}
+            </>
+          );
+        }}
       </LoadingBlock>
     </main>
   );

@@ -663,11 +663,6 @@
         "kind": "project",
         "project": "agents",
         "source": "packages/agents/src/index.ts"
-      },
-      "browser": {
-        "kind": "project",
-        "project": "agents",
-        "source": "packages/agents/src/client/main.tsx"
       }
     }
   },

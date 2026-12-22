@@ -18,8 +18,8 @@ const PLAN_MARKDOWN = `# Central Agent Metadata Registry Plan
 - Unit tests + Postgres integration tests via \`@shepherdjerred/test-postgres\`.
 `;
 
-const COORDINATOR_KEY = "claude-code:sess-macbook-registry-01";
-const SUBAGENT_KEY = "codex:sess-karpathy-backend-02";
+export const COORDINATOR_KEY = "claude-code:sess-macbook-registry-01";
+export const SUBAGENT_KEY = "codex:sess-karpathy-backend-02";
 const TEMPORAL_KEY = "temporal:wf-incident-commander-14";
 const HISTORICAL_KEY = "antigravity:sess-macbook-brim-migration-00";
 
@@ -65,6 +65,10 @@ async function seedAgents(
           herdrTab: "tab-registry",
           herdrTabName: "Registry",
           herdrPane: "pane-1",
+          herdrAgentName: "Central Agent Registry Coordinator",
+          herdrPinned: true,
+          herdrTask: "Consolidate Agents and LLM views in Hub",
+          herdrStatusOverride: "reviewing",
         },
       },
       status: "active",

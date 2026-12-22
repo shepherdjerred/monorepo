@@ -71,27 +71,22 @@ export function buildFleetListQueryInput(search: {
   };
 }
 
+const DISCOVER_TAB_BY_KIND = {
+  transcript: "transcript",
+  plan: "plans",
+  worktree: "worktrees",
+  link: "links",
+  active_agent: "overview",
+  historical_agent: "overview",
+} as const satisfies Record<
+  DiscoverHitKind,
+  "overview" | "transcript" | "plans" | "worktrees" | "links"
+>;
+
 export function tabForDiscoverHit(
   hit: DiscoverHit,
 ): "overview" | "transcript" | "plans" | "worktrees" | "links" {
-  switch (hit.kind) {
-    case "transcript": {
-      return "transcript";
-    }
-    case "plan": {
-      return "plans";
-    }
-    case "worktree": {
-      return "worktrees";
-    }
-    case "link": {
-      return "links";
-    }
-    case "active_agent":
-    case "historical_agent": {
-      return "overview";
-    }
-  }
+  return DISCOVER_TAB_BY_KIND[hit.kind];
 }
 
 export function groupDiscoverHits(

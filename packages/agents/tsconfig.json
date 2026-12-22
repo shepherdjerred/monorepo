@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["bun", "vite/client"],
+    "types": ["bun"],
     "jsx": "react-jsx",
     "noEmit": true
   },
@@ -10,8 +10,7 @@
     "src",
     "architecture.config.ts",
     "eslint.config.ts",
-    "prisma.config.ts",
-    "vite.config.ts"
+    "prisma.config.ts"
   ],
   "exclude": ["generated", "dist", "node_modules"]
 }

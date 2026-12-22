@@ -97,6 +97,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--ui-space-2) var(--ui-space-3);
+    min-inline-size: 0;
   }
 
   .hub-agents-identity {
@@ -140,6 +141,14 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--ui-space-2);
+    min-inline-size: 0;
+  }
+
+  .hub-agents-chips > * {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .hub-agents-command-pill {
@@ -147,6 +156,7 @@
     align-items: center;
     gap: var(--ui-space-1);
     max-inline-size: 100%;
+    min-inline-size: 0;
     padding: 2px var(--ui-space-2);
     border: 1px solid var(--ui-line);
     border-radius: var(--ui-radius-sm);

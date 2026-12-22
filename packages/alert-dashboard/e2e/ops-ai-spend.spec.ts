@@ -6,6 +6,13 @@ test("Hub AI separates provider usage, catalog estimates, and cap verification",
   await page.goto("/ai");
 
   await expect(
+    page.getByRole("link", { name: "Explore LLM traces" }),
+  ).toHaveAttribute("href", "/llm/traces");
+  await expect(
+    page.getByRole("link", { name: "Open Agents Fleet" }),
+  ).toHaveAttribute("href", "/agents");
+
+  await expect(
     page.getByText(/API-key Codex catalog estimate this month is \$8\.25/u),
   ).toBeVisible();
 

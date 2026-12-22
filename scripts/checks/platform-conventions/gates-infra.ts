@@ -17,7 +17,7 @@ import {
 } from "./infra-allowlists.ts";
 import { CAPABILITY_MATRIX } from "./matrix.ts";
 
-const PERSONAL_APP_KEYS = new Set(["media", "tasknotes"]);
+const PERSONAL_APP_KEYS = new Set(["media", "tasknotes", "agents"]);
 const OP_URI_RE = /^op:\/\/([^/]+)\/([^/]+)\/(.+)$/u;
 const OPAQUE_1P_ID_RE = /^[a-z0-9]{26}$/u;
 const HOMELAB_VAULT_ID = "v64ocnykdqju4ui6j6pua56xw4";

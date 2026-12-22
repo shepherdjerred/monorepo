@@ -24,6 +24,8 @@ export type S3ArchiveConfig = {
   readonly region: string;
 };
 
+export const DEFAULT_HUB_PUBLIC_ORIGIN = "https://hub.tailnet-1a49.ts.net";
+
 export type AgentsServerConfig = {
   readonly host: string;
   readonly port: number;
@@ -31,7 +33,7 @@ export type AgentsServerConfig = {
   readonly databaseUrl: string | undefined;
   readonly tokens: BearerTokensConfig;
   readonly tailscale: TailscaleConfig | undefined;
-  readonly staticDir: string | undefined;
+  readonly hubPublicOrigin: string;
   readonly llmGateway: LlmGatewayConfig | undefined;
   readonly s3Archive: S3ArchiveConfig | undefined;
 };
@@ -46,7 +48,7 @@ const RawEnvSchema = z.object({
   HOST: z.string().trim().min(1).default("0.0.0.0"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(7460),
   AGENTS_DATABASE_URL: nonEmpty,
-  AGENTS_STATIC_DIR: nonEmpty,
+  HUB_PUBLIC_ORIGIN: z.url().optional(),
   AGENTS_HUB_TOKEN: nonEmpty,
   AGENTS_DEVICE_TOKEN: nonEmpty,
   AGENTS_SERVICE_TOKEN: nonEmpty,
@@ -168,7 +170,9 @@ export function loadAgentsConfig(
     databaseUrl: parsed.AGENTS_DATABASE_URL,
     tokens: parseTokens(parsed),
     tailscale: parseTailscale(parsed),
-    staticDir: parsed.AGENTS_STATIC_DIR,
+    hubPublicOrigin: (
+      parsed.HUB_PUBLIC_ORIGIN ?? DEFAULT_HUB_PUBLIC_ORIGIN
+    ).replace(/\/+$/u, ""),
     llmGateway: parseLlmGateway(parsed),
     s3Archive: parseS3Archive(parsed),
   };

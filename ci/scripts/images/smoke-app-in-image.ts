@@ -496,7 +496,7 @@ const commands: Record<string, SmokeCommand> = {
     env: localEnv(17_466, { DATABASE_URL: `${SMOKE_POSTGRES}test-engine` }),
   },
   agents: {
-    command: spaProbeSmoke("agents", 17_465),
+    command: healthProbeSmoke("agents", 17_465),
     env: localEnv(17_465, { AGENTS_DATABASE_URL: `${SMOKE_POSTGRES}agents` }),
   },
   "storm-account": {

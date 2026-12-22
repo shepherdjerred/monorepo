@@ -13,11 +13,6 @@ import { z } from "zod";
 
 const COCOA_EPOCH_SECONDS = 978_307_200;
 
-const CURRENCY_FORMAT = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-});
-
 const SHORT_TIME_FORMAT = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
@@ -175,32 +170,12 @@ export function isCocoaTimestampFresh(
   return expiresAt > cocoaNow;
 }
 
-export function formatCurrency(value: number): string {
-  return CURRENCY_FORMAT.format(value);
-}
-
 export function formatShortTime(iso: string | null | undefined): string {
   if (iso === null || iso === undefined || iso.length === 0) return "—";
   const parsed = new Date(iso);
   return Number.isNaN(parsed.getTime())
     ? iso
     : SHORT_TIME_FORMAT.format(parsed);
-}
-
-const PROVIDER_DISPLAY_NAMES = new Map<string, string>([
-  ["claude-code", "Claude Code"],
-  ["codex", "Codex"],
-  ["antigravity", "Antigravity"],
-  ["cursor", "Cursor"],
-  ["grok", "Grok"],
-  ["kimi", "Kimi"],
-  ["muse", "Muse"],
-  ["openai", "OpenAI"],
-  ["anthropic", "Anthropic"],
-]);
-
-export function formatProviderName(provider: string): string {
-  return PROVIDER_DISPLAY_NAMES.get(provider) ?? provider;
 }
 
 export type ProfileLinkCounts = {

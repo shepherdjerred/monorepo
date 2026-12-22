@@ -178,11 +178,11 @@ export const CONSOLES: readonly ConsoleSpec[] = [
   {
     id: "agents",
     name: "Agents",
-    server: "agents",
+    server: "hub",
     views: () => ({
-      list: { path: "/", ready: "Central Agent Registry Coordinator" },
+      list: { path: "/agents", ready: "Central Agent Registry Coordinator" },
       detail: {
-        path: "/a/claude-code%3Asess-macbook-registry-01",
+        path: "/agents/claude-code%3Asess-macbook-registry-01",
         ready: "Central Agent Registry Coordinator",
       },
     }),

@@ -18,25 +18,26 @@ function steps(page: Page): Locator {
     .getByRole("region");
 }
 
-test("navigates to /traces from sidebar and AI page, filters traces, and reconstructs >30d archive-only trace", async ({
+test("navigates to /llm/traces from AI page and /traces from sidebar, filters traces, and reconstructs >30d archive-only trace", async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto("/ai");
   await page.getByRole("link", { name: "Explore LLM traces" }).click();
-  await expect(page).toHaveURL(/\/traces$/u);
-  await expect(page).toHaveTitle("Traces · Hub");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Traces" }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/\/llm\/traces$/u);
+  await expect(page).toHaveTitle("Traces & Trajectories · LLM Console · Hub");
 
-  // Navigate via Primary navigation sidebar as well
+  // Navigate to legacy /traces via Primary navigation sidebar
   await page.goto("/");
   await page
     .getByRole("navigation", { name: "Primary navigation" })
     .getByRole("link", { name: "Traces" })
     .click();
   await expect(page).toHaveURL(/\/traces$/u);
+  await expect(page).toHaveTitle("Traces · Hub");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Traces" }),
+  ).toBeVisible();
 
   // 5 KPI cards
   const kpis = page.getByLabel("Key figures");

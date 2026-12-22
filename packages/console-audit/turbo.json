@@ -24,8 +24,6 @@
         "@shepherdjerred/tracker#build",
         "@shepherdjerred/artifacts#build",
         "@shepherdjerred/experiments#build",
-        "@shepherdjerred/agents#build",
-        "@shepherdjerred/agents#generate",
         "@shepherdjerred/test-engine#build",
         "@shepherdjerred/test-engine#generate",
         "@shepherdjerred/analytics#build",

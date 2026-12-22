@@ -211,7 +211,6 @@ const SYNTHETIC_WORKSPACE_DEPENDENCIES: Readonly<
     "@shepherdjerred/tracker",
     "@shepherdjerred/artifacts",
     "@shepherdjerred/experiments",
-    "@shepherdjerred/agents",
     "@shepherdjerred/test-engine",
     "@shepherdjerred/analytics",
   ],

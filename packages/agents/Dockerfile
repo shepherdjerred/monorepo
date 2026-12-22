@@ -24,28 +24,6 @@ COPY --parents \
 RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
   '@shepherdjerred/agents'
 
-FROM base AS deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --filter '@shepherdjerred/agents'
-
-FROM deps AS build
-ARG VERSION=dev
-ENV VITE_RELEASE=${VERSION}
-COPY --parents \
-  tsconfig.base.json \
-  packages/agents \
-  packages/agent-identity \
-  packages/console-client \
-  packages/bugsink-config \
-  packages/console-ui \
-  packages/ops-model \
-  packages/oxlint-config \
-  packages/loaded \
-  packages/s3-signed-request \
-  ./
-RUN cd packages/agents && bun run generate && bun run build
-
 FROM base AS prod-deps
 COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
@@ -57,17 +35,15 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY --from=build --exclude=node_modules /app/packages/agents /app/packages/agents
 COPY --parents \
   tsconfig.base.json \
+  packages/agents \
   packages/agent-identity \
   packages/config \
   packages/console-server \
   packages/bugsink-config \
   packages/feature-flags \
-  packages/llm-models \
   packages/s3-signed-request \
-  packages/toolkit \
   ./
 # Bake Prisma's migration engines into the production tree as root so uid 1000
 # only reads them at runtime. Keep CLI per-run state out of the layer.

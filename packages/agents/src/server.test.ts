@@ -21,7 +21,7 @@ import {
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
 import { createAgentsServer } from "#server/app.ts";
 import { TrpcResultSchema } from "#server/trpc-result.ts";
-import { loadAgentsConfig } from "#server/config.ts";
+import { DEFAULT_HUB_PUBLIC_ORIGIN, loadAgentsConfig } from "#server/config.ts";
 import { seedFixtureData } from "#server/fixture-seed.ts";
 
 const TEST_TIME = new Date("2026-12-06T20:00:00.000Z");
@@ -80,6 +80,15 @@ describe("config loading", () => {
     const fixtureConfig = loadAgentsConfig({}, { fixtureMode: true });
     expect(fixtureConfig.fixtureMode).toBe(true);
     expect(fixtureConfig.port).toBe(7460);
+    expect(fixtureConfig.hubPublicOrigin).toBe(DEFAULT_HUB_PUBLIC_ORIGIN);
+
+    const customOriginConfig = loadAgentsConfig(
+      { HUB_PUBLIC_ORIGIN: "https://hub.example.ts.net///" },
+      { fixtureMode: true },
+    );
+    expect(customOriginConfig.hubPublicOrigin).toBe(
+      "https://hub.example.ts.net",
+    );
   });
 
   it("parses AGENTS_* bearer tokens and rejects duplicates", () => {
@@ -287,6 +296,65 @@ describe("Agents server health, metrics, wire client, and auth", () => {
     expect(hubReadRes.status).toBe(200);
     expect(hubWriteRes.status).toBe(403);
     expect(sweepRes.status).toBe(200);
+  });
+});
+
+describe("Legacy standalone browser redirects", () => {
+  it("redirects /, /a/:key, and /archive to canonical Hub /agents with 302 and preserves query strings", async () => {
+    const repository = new InMemoryAgentsRepository();
+    const server = createAgentsServer({
+      repository,
+      tokens: TOKENS,
+      now: () => TEST_TIME,
+    });
+
+    const rootRes = await server.app.request("/");
+    expect(rootRes.status).toBe(302);
+    expect(rootRes.headers.get("location")).toBe(
+      `${DEFAULT_HUB_PUBLIC_ORIGIN}/agents`,
+    );
+
+    const rootWithQuery = await server.app.request(
+      "/?scope=all&machine=macbook",
+    );
+    expect(rootWithQuery.status).toBe(302);
+    expect(rootWithQuery.headers.get("location")).toBe(
+      `${DEFAULT_HUB_PUBLIC_ORIGIN}/agents?scope=all&machine=macbook`,
+    );
+
+    const detailRes = await server.app.request(
+      "/a/claude-code%3Asess-macbook-registry-01?tab=links",
+    );
+    expect(detailRes.status).toBe(302);
+    expect(detailRes.headers.get("location")).toBe(
+      `${DEFAULT_HUB_PUBLIC_ORIGIN}/agents/claude-code%3Asess-macbook-registry-01?tab=links`,
+    );
+
+    const rawDetailRes = await server.app.request(
+      "/a/claude-code:sess-macbook-registry-01",
+    );
+    expect(rawDetailRes.status).toBe(302);
+    expect(rawDetailRes.headers.get("location")).toBe(
+      `${DEFAULT_HUB_PUBLIC_ORIGIN}/agents/claude-code%3Asess-macbook-registry-01`,
+    );
+
+    const archiveRes = await server.app.request("/archive?q=registry");
+    expect(archiveRes.status).toBe(302);
+    expect(archiveRes.headers.get("location")).toBe(
+      `${DEFAULT_HUB_PUBLIC_ORIGIN}/agents/archive?q=registry`,
+    );
+
+    const customOriginServer = createAgentsServer({
+      repository,
+      hubPublicOrigin: "https://hub.staging.ts.net/",
+      now: () => TEST_TIME,
+      enforceAuth: false,
+    });
+    const customRes = await customOriginServer.app.request("/archive");
+    expect(customRes.status).toBe(302);
+    expect(customRes.headers.get("location")).toBe(
+      "https://hub.staging.ts.net/agents/archive",
+    );
   });
 });
 
