@@ -2,6 +2,11 @@ import type { ConsoleEnv } from "@shepherdjerred/console-server";
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { CreateUploadRequestSchema, Sha256Schema } from "#shared/contract.ts";
+import {
+  formatDecisionValidationError,
+  isMarkdownFile,
+  validateMarkdownDecisionBlocks,
+} from "#shared/decision-markdown.ts";
 import { ArtifactsError } from "#application/errors.ts";
 import type { Services } from "#application/services.ts";
 import type { Caller } from "#application/types.ts";
@@ -35,7 +40,17 @@ export type BlobSink = {
   /** False when another upload recorded the same digest first. */
   recordBlob: (sha256: string, key: string, size: number) => Promise<boolean>;
   onBytes: (bytes: number) => void;
+  /** Optional content validator invoked with decoded UTF-8 text after hash verification. */
+  validateText?: ((text: string) => void) | undefined;
 };
+
+function decodeChunk(
+  decoder: TextDecoder | null,
+  parts: string[],
+  chunk: Uint8Array,
+): void {
+  if (decoder !== null) parts.push(decoder.decode(chunk, { stream: true }));
+}
 
 /**
  * Streams one blob into the object store, counting bytes and hashing as they
@@ -52,6 +67,8 @@ export async function receiveBlob(
   const key = `objects/${crypto.randomUUID()}`;
   const writer = sink.store.openWriter(key);
   const hasher = new Bun.CryptoHasher("sha256");
+  const decoder = sink.validateText === undefined ? null : new TextDecoder();
+  const textParts: string[] = [];
   let received = 0;
   try {
     if (body !== null)
@@ -59,6 +76,7 @@ export async function receiveBlob(
         received += chunk.byteLength;
         if (received > declaredSize) break;
         hasher.update(chunk);
+        decodeChunk(decoder, textParts, chunk);
         await writer.write(chunk);
       }
     await writer.end();
@@ -67,6 +85,10 @@ export async function receiveBlob(
         "UNPROCESSABLE_CONTENT",
         "The body does not match the declared size and sha256",
       );
+    if (decoder !== null && sink.validateText !== undefined) {
+      textParts.push(decoder.decode());
+      sink.validateText(textParts.join(""));
+    }
     sink.onBytes(received);
     if (await sink.recordBlob(sha256, key, received))
       return { status: "stored" };
@@ -83,6 +105,29 @@ export async function receiveBlob(
     await deleteQuietly(sink.store, key);
     throw error;
   }
+}
+
+function createMarkdownDecisionValidator(
+  files: readonly { path: string; sha256: string; mediaType: string }[],
+  sha256: string,
+): ((text: string) => void) | undefined {
+  const markdownFile = files.find(
+    (entry) =>
+      entry.sha256 === sha256 && isMarkdownFile(entry.path, entry.mediaType),
+  );
+  if (markdownFile === undefined) return undefined;
+  return (text: string) => {
+    const errors = validateMarkdownDecisionBlocks(text);
+    if (errors.length === 0) return;
+    throw new ArtifactsError(
+      "BAD_REQUEST",
+      formatDecisionValidationError(markdownFile.path, errors),
+      {
+        filePath: markdownFile.path,
+        decisionErrors: errors,
+      },
+    );
+  };
 }
 
 /** `POST /api/uploads`, `PUT /api/uploads/:id/blobs/:sha256`, `POST /api/uploads/:id/commit`. */
@@ -109,7 +154,7 @@ export function registerUploadRoutes(
         "BAD_REQUEST",
         "sha256 must be 64 lowercase hex characters",
       );
-    const { size } = await services.uploads.sessionForBlob(
+    const { session, size } = await services.uploads.sessionForBlob(
       c.req.param("id"),
       sha256.data,
     );
@@ -131,6 +176,10 @@ export function registerUploadRoutes(
           onBytes: (bytes) => {
             services.deps.metrics.uploadBytes(bytes);
           },
+          validateText: createMarkdownDecisionValidator(
+            session.files,
+            sha256.data,
+          ),
         },
         c.req.raw.body,
         sha256.data,

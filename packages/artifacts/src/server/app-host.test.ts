@@ -1,6 +1,7 @@
 import { Glob } from "bun";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ALLOWED_CDN_ORIGINS, LIMIT_DEFAULTS } from "#shared/contract.ts";
+import { validateMarkdownDecisionBlocks } from "#shared/decision-markdown.ts";
 import { appPolicy } from "#domain/csp.ts";
 import {
   APP_ORIGIN,
@@ -276,7 +277,7 @@ describe("app host: agent guide", () => {
   it("renders the limits and CDNs from the same constants as the config and CSP", async () => {
     const index = await jsonOf(get("/agent/index.json", { headers }));
     expect(index).toEqual({
-      guideVersion: 4,
+      guideVersion: 5,
       files: [
         "/agent/SKILL.md",
         "/agent/reference/publishing.md",
@@ -297,6 +298,23 @@ describe("app host: agent guide", () => {
     for (const cdn of ALLOWED_CDN_ORIGINS) expect(sandbox).toContain(cdn);
     expect(sandbox).toContain("hash routing");
     expect(sandbox).toContain("localStorage");
+    for (const key of [
+      "`id`",
+      "`title`",
+      "`description`",
+      "`fields`",
+      "`name`",
+      "`label`",
+      "`type`",
+      "`required`",
+      "`options`",
+      "`placeholder`",
+      "`hint`",
+      "`default`",
+    ]) {
+      expect(sandbox).toContain(key);
+    }
+    expect(validateMarkdownDecisionBlocks(sandbox)).toEqual([]);
     const publishing = await textOf(
       get("/agent/reference/publishing.md", { headers }),
     );

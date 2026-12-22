@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FORBIDDEN_STATE_KEYS } from "#shared/state.ts";
+import { FORBIDDEN_STATE_KEYS } from "./state.ts";
 
 const OptionObjectSchema = z.strictObject({
   value: z.string().min(1),
@@ -36,6 +36,7 @@ const RawFieldSchema = z.strictObject({
     ),
   label: z.string().trim().min(1).max(200),
   type: FieldTypeSchema.default("text"),
+  required: z.boolean().optional(),
   options: z.array(RawOptionSchema).max(50).optional(),
   placeholder: z.string().max(300).optional(),
   hint: z.string().max(400).optional(),
@@ -70,6 +71,7 @@ export type DecisionField = {
   readonly name: string;
   readonly label: string;
   readonly type: DecisionFieldType;
+  readonly required?: boolean | undefined;
   readonly options: readonly DecisionOption[];
   readonly placeholder?: string | undefined;
   readonly hint?: string | undefined;
@@ -91,6 +93,24 @@ export type DecisionSpec = {
 export type DecisionParseResult =
   | { readonly ok: true; readonly spec: DecisionSpec }
   | { readonly ok: false; readonly error: string };
+
+export type ExtractedDecisionBlock = {
+  /** 1-indexed position among ```decision blocks in the document. */
+  readonly index: number;
+  /** 1-indexed line number of the opening fence. */
+  readonly line: number;
+  /** Raw source inside the fence (without opening/closing fence lines). */
+  readonly source: string;
+};
+
+export type DecisionValidationError = {
+  /** 1-indexed position among ```decision blocks in the document. */
+  readonly index: number;
+  /** 1-indexed line number of the opening fence. */
+  readonly line: number;
+  /** Human-readable validation error message. */
+  readonly error: string;
+};
 
 function normalizeOption(
   option: z.infer<typeof RawOptionSchema>,
@@ -295,6 +315,7 @@ export function parseDecisionBlock(source: string): DecisionParseResult {
         name: field.name,
         label: field.label,
         type: field.type,
+        required: field.required,
         options: (field.options ?? []).map((option) => normalizeOption(option)),
         placeholder: field.placeholder,
         hint: field.hint,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { StateJsonValue } from "#shared/state.ts";
-import type { DecisionField } from "./decision-parser.ts";
+import type { DecisionField } from "#shared/decision.ts";
 
 const TEXT_DEBOUNCE_MS = 300;
 const CHOICE_TYPES = new Set<DecisionField["type"]>([
@@ -39,6 +39,24 @@ function readBoolean(
 ): boolean {
   if (typeof raw === "boolean") return raw;
   return typeof fallback === "boolean" ? fallback : false;
+}
+
+function RequiredMark({
+  required,
+  announce = false,
+}: {
+  readonly required: boolean | undefined;
+  readonly announce?: boolean;
+}): React.JSX.Element | null {
+  if (required !== true) return null;
+  return (
+    <>
+      <span className="ar-decision-required" aria-hidden="true">
+        *
+      </span>
+      {announce ? <span className="ui-sr-only"> (required)</span> : null}
+    </>
+  );
 }
 
 function TextDraftField({
@@ -95,49 +113,43 @@ function TextDraftField({
     }
   }
 
+  const isRequired = field.required === true;
+  const controlProps = {
+    id: inputId,
+    name: field.name,
+    disabled,
+    required: isRequired,
+    "aria-required": isRequired || undefined,
+    placeholder: field.placeholder,
+    value: displayValue,
+    onFocus: () => {
+      setDraft(value);
+      setFocused(true);
+    },
+    onBlur: flush,
+    onChange: (
+      event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+    ) => {
+      schedule(event.target.value);
+    },
+  };
+
   return (
     <div className="ar-decision-field">
       <label className="ar-decision-label" htmlFor={inputId}>
         {field.label}
+        <RequiredMark required={field.required} />
       </label>
       {field.hint === undefined ? null : (
         <p className="ar-decision-hint">{field.hint}</p>
       )}
       {field.type === "textarea" ? (
-        <textarea
-          id={inputId}
-          name={field.name}
-          className="ar-decision-textarea"
-          rows={3}
-          disabled={disabled}
-          placeholder={field.placeholder}
-          value={displayValue}
-          onFocus={() => {
-            setDraft(value);
-            setFocused(true);
-          }}
-          onBlur={flush}
-          onChange={(event) => {
-            schedule(event.target.value);
-          }}
-        />
+        <textarea {...controlProps} className="ar-decision-textarea" rows={3} />
       ) : (
         <input
-          id={inputId}
-          name={field.name}
+          {...controlProps}
           type={field.type}
           className="ar-decision-input"
-          disabled={disabled}
-          placeholder={field.placeholder}
-          value={displayValue}
-          onFocus={() => {
-            setDraft(value);
-            setFocused(true);
-          }}
-          onBlur={flush}
-          onChange={(event) => {
-            schedule(event.target.value);
-          }}
         />
       )}
     </div>
@@ -157,12 +169,15 @@ function ChoiceField({
   readonly disabled: boolean;
   readonly onCommit: (next: StateJsonValue) => void;
 }): React.JSX.Element {
+  const isRequired = field.required === true;
+
   if (field.type === "select") {
     const selected = readString(raw, field.defaultValue);
     return (
       <div className="ar-decision-field">
         <label className="ar-decision-label" htmlFor={groupName}>
           {field.label}
+          <RequiredMark required={field.required} />
         </label>
         {field.hint === undefined ? null : (
           <p className="ar-decision-hint">{field.hint}</p>
@@ -172,6 +187,8 @@ function ChoiceField({
           name={field.name}
           className="ar-decision-select"
           disabled={disabled}
+          required={isRequired}
+          aria-required={isRequired || undefined}
           value={selected}
           onChange={(event) => {
             onCommit(event.target.value);
@@ -197,13 +214,18 @@ function ChoiceField({
             type="checkbox"
             name={field.name}
             disabled={disabled}
+            required={isRequired}
+            aria-required={isRequired || undefined}
             checked={checked}
             onChange={(event) => {
               onCommit(event.target.checked);
             }}
           />
           <span>
-            <span className="ar-decision-opt-label">{field.label}</span>
+            <span className="ar-decision-opt-label">
+              {field.label}
+              <RequiredMark required={field.required} />
+            </span>
             {field.hint === undefined ? null : (
               <span className="ar-decision-opt-desc">{field.hint}</span>
             )}
@@ -216,8 +238,14 @@ function ChoiceField({
   if (field.type === "checkbox") {
     const current = readStringArray(raw, field.defaultValue);
     return (
-      <fieldset className="ar-decision-field">
-        <legend className="ar-decision-label">{field.label}</legend>
+      <fieldset
+        className="ar-decision-field"
+        data-required={isRequired ? "true" : undefined}
+      >
+        <legend className="ar-decision-label">
+          {field.label}
+          <RequiredMark required={field.required} announce />
+        </legend>
         {field.hint === undefined ? null : (
           <p className="ar-decision-hint">{field.hint}</p>
         )}
@@ -257,8 +285,16 @@ function ChoiceField({
 
   const selected = readString(raw, field.defaultValue);
   return (
-    <fieldset className="ar-decision-field">
-      <legend className="ar-decision-label">{field.label}</legend>
+    <fieldset
+      className="ar-decision-field"
+      role="radiogroup"
+      aria-required={isRequired || undefined}
+      data-required={isRequired ? "true" : undefined}
+    >
+      <legend className="ar-decision-label">
+        {field.label}
+        <RequiredMark required={field.required} />
+      </legend>
       {field.hint === undefined ? null : (
         <p className="ar-decision-hint">{field.hint}</p>
       )}
@@ -274,6 +310,7 @@ function ChoiceField({
               name={groupName}
               value={option.value}
               disabled={disabled}
+              required={isRequired}
               checked={selected === option.value}
               onChange={() => {
                 onCommit(option.value);

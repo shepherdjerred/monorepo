@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ALLOWED_CDN_ORIGINS } from "#shared/contract.ts";
 
 /** Bumped whenever the guide changes in a way an agent must re-read. */
-export const GUIDE_VERSION = 4;
+export const GUIDE_VERSION = 5;
 
 export const GUIDE_REFERENCES = [
   "publishing",
@@ -160,8 +160,49 @@ a strict Content-Security-Policy.
     \`onChange((data, meta) => ...)\`, and \`submit({ summary })\` over the host's opaque-origin
     \`MessagePort\`.
   - **Markdown decision blocks:** inside Markdown artifacts, author a fenced \`\`\`decision block
-    (YAML or JSON \`title\`, \`description\`, \`fields\` with \`radio\`/\`checkbox\`/\`select\`/\`text\`/\`textarea\`/\`number\`/\`date\`)
-    to render native interactive controls sharing the same persisted state and Submit bar.
+    (JSON or clean YAML subset) to render native interactive controls sharing the same persisted
+    state and Submit bar. Fenced \`\`\`decision blocks in \`.md\`/\`.markdown\` files are validated
+    strictly on publish (unknown keys or malformed blocks fail upload with HTTP 400).
+
+    Exact schema (strict — no unknown keys):
+    - Top-level: \`id\` (optional string, <= 80 chars), \`title\` (optional string), \`description\`
+      (optional string), \`fields\` (required non-empty array, 1–50 items).
+    - \`fields[]\`:
+      - \`name\` (required string matching \`^[\\w.-]{1,80}$\`, unique within block, no reserved prototype keys)
+      - \`label\` (required non-empty string)
+      - \`type\` (optional: \`radio\` | \`checkbox\` | \`select\` | \`text\` | \`textarea\` | \`number\` | \`date\`, default \`text\`)
+      - \`required\` (optional boolean; sets \`required\`/\`aria-required\` and renders a \`*\` indicator)
+      - \`options\` (optional array of up to 50 strings or \`{ value, label, description? }\` objects)
+      - \`placeholder\` (optional string)
+      - \`hint\` (optional string)
+      - \`default\` (optional string, number, boolean, or string array)
+
+    Minimal valid YAML example:
+
+    \`\`\`\`markdown
+    \`\`\`decision
+    id: rollout-gate
+    title: Rollout Decision
+    description: Pick how to proceed.
+    fields:
+      - name: action
+        label: Action
+        type: radio
+        required: true
+        options:
+          - value: proceed
+            label: Proceed
+            description: Ship to production
+          - value: hold
+            label: Hold
+      - name: notes
+        label: Notes
+        type: textarea
+        placeholder: Optional rationale
+        hint: Included in the submitted review comment.
+        default: ""
+    \`\`\`
+    \`\`\`\`
 - \`alert\`, \`confirm\` and \`prompt\` do nothing. Do not open popups, submit forms to external URLs or navigate away.
 - The only network is the artifact's own files (\`fetch('./data.json')\`). No other origin, no WebSocket,
   no beacons.
