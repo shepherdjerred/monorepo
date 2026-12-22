@@ -88,7 +88,7 @@ export async function createPerEpisodeNativeRecoveryFixtureV1(
     const original = await movieVideoFixture(1280);
     await progress("original_video_encoded");
     const upgrade = await movieVideoFixture(1920, undefined, {
-      bitrateKbps: 160_000,
+      bitrateKbps: 66_000, // 1-minute WEBDL-1080p floor (PER_EPISODE_UPGRADE_BITRATE_KBPS)
     });
     await progress("upgrade_video_encoded");
     const f = await createPerEpisodeMultiSeasonFixture(

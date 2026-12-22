@@ -195,18 +195,22 @@ async function checkPathComponent(input: {
   createParents: boolean;
   beforeEffect?: () => void;
 }): Promise<void> {
-  if (!(await exists(input.path))) {
+  let info;
+  try {
+    info = await lstat(input.path);
+  } catch (error) {
+    if (!hasCode(error, "ENOENT")) throw error;
     if (!input.parent) return;
     if (!input.createParents)
       throw new FileOperationConflict("Media source parent missing");
     try {
       input.beforeEffect?.();
       await mkdir(input.path);
-    } catch (error) {
-      if (!hasCode(error, "EEXIST")) throw error;
+    } catch (mkdirError) {
+      if (!hasCode(mkdirError, "EEXIST")) throw mkdirError;
     }
+    info = await lstat(input.path);
   }
-  const info = await lstat(input.path);
   const valid = input.parent ? info.isDirectory() : info.isFile();
   if (!valid || info.isSymbolicLink())
     throw new FileOperationConflict("Unexpected media path type");

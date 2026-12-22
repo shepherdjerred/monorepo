@@ -4,6 +4,7 @@ import sourceCases from "#migration/fixtures/source-parse.json";
 import regexEvidence from "#migration/fixtures/regex-observations.json";
 import {
   importResolvedProfiles,
+  parseJsonValue,
   ProfileSnapshotSchema,
   reportProfileDrift,
 } from "./profile-import.ts";
@@ -173,5 +174,17 @@ describe("read-only adoption evidence", () => {
       "source_ownership_overlap",
     ]);
     expect(results.every((item) => item.state === "protected")).toBe(true);
+  });
+
+  it("parseJsonValue accepts valid JSON values and rejects non-JSON inputs", () => {
+    expect(parseJsonValue({ b: [1, true, null, "ok"], a: { x: 0 } })).toEqual({
+      b: [1, true, null, "ok"],
+      a: { x: 0 },
+    });
+    expect(() => parseJsonValue(Number.NaN)).toThrow();
+    expect(() => parseJsonValue(Number.POSITIVE_INFINITY)).toThrow();
+    expect(() => parseJsonValue(undefined)).toThrow();
+    expect(() => parseJsonValue(new Date())).toThrow();
+    expect(() => parseJsonValue({ a: undefined })).toThrow();
   });
 });

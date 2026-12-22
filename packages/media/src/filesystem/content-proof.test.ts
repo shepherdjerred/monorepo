@@ -170,3 +170,22 @@ test("interrupted purge accepts an originally proven absent source and completes
   expect(completed.phase).toBe("complete");
   expect(repeated.phase).toBe("complete");
 });
+
+test("observe reports verified present and absent paths in a single pass", async () => {
+  const f = await purgeFixture();
+  const missing = `${f.source}-absent`;
+  const proof = new ContentProof();
+  await proof.capture(f.source, () => Promise.resolve());
+  await proof.capture(missing, () => Promise.resolve());
+  proof.seal();
+  const present = await proof.observe(f.source);
+  expect(present.state).toBe("present");
+  if (present.state === "present") {
+    expect(present.file.sha256).toMatch(/^[\da-f]{64}$/u);
+    expect(present.identity.ancestors.length).toBeGreaterThan(0);
+  }
+  const absent = await proof.observe(missing);
+  expect(absent.state).toBe("absent");
+  if (absent.state === "absent")
+    expect(absent.ancestors.length).toBeGreaterThan(0);
+});

@@ -125,23 +125,22 @@ export async function observePublicationParticipants(
     throw new FileOperationConflict(
       "Publication requires a process-local content proof",
     );
-  const result: PublicationParticipant[] = [];
-  for (const item of publicationParticipants(entry, published)) {
-    const roots = context.roots[item.libraryKind];
-    const filename = await safePath(roots[item.root], item.path, false);
-    if (filename !== path.join(roots[item.root], item.path))
-      throw new FileOperationConflict("Publication participant path changed");
-    const checksum = await proof.digest(filename);
-    const physical = await observePhysical(context, item, filename, checksum);
-    result.push({
-      assetId: item.assetId,
-      subtitleId: item.subtitleId,
-      libraryKind: item.libraryKind,
-      role: item.role,
-      physical,
-    });
-  }
-  return result;
+  return await Promise.all(
+    publicationParticipants(entry, published).map(async (item) => {
+      const roots = context.roots[item.libraryKind];
+      const filename = await safePath(roots[item.root], item.path, false);
+      if (filename !== path.join(roots[item.root], item.path))
+        throw new FileOperationConflict("Publication participant path changed");
+      const physical = await observePhysical(context, item, filename);
+      return {
+        assetId: item.assetId,
+        subtitleId: item.subtitleId,
+        libraryKind: item.libraryKind,
+        role: item.role,
+        physical,
+      };
+    }),
+  );
 }
 
 /** Observe one declared path through the existing process-local proof. Domain
@@ -161,37 +160,31 @@ export async function observePublicationPhysicalPath(
   const filename = await safePath(root, input.path, false);
   if (filename !== path.join(root, input.path))
     throw new FileOperationConflict("Publication participant path changed");
-  return observePhysical(
-    context,
-    input,
-    filename,
-    await proof.digest(filename),
-  );
+  return observePhysical(context, input, filename);
 }
 
 async function observePhysical(
   context: FileContext,
   item: Pick<ParticipantPath, "root" | "path">,
   filename: string,
-  checksum: string | null,
 ) {
   const proof = context.contentProof;
   if (proof === undefined)
     throw new FileOperationConflict("Publication proof disappeared");
-  if (checksum === null)
+  const observed = await proof.observe(filename);
+  if (observed.state === "absent")
     return PhysicalPathStateSchema.parse({
       root: item.root,
       path: item.path,
       state: "absent",
-      ...(await proof.reviewAbsence(filename)),
+      ancestors: observed.ancestors,
     });
-  const verified = await proof.verifiedFile(filename);
   return PhysicalPathStateSchema.parse({
     root: item.root,
     path: item.path,
     state: "present",
-    sha256: checksum,
-    sizeBytes: verified.sizeBytes,
-    identity: await proof.reviewIdentity(filename),
+    sha256: observed.file.sha256,
+    sizeBytes: observed.file.sizeBytes,
+    identity: observed.identity,
   });
 }

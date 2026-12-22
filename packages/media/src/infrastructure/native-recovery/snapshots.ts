@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
+import { parseJsonValue } from "#migration/profile-import.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
 import { defaultIntent } from "#shared/editions/scope.ts";
 import {
@@ -13,7 +14,7 @@ import {
 
 export function nativeJson(value: unknown) {
   const encoded = JSON.stringify(value);
-  return z.json().parse(JSON.parse(encoded));
+  return parseJsonValue(JSON.parse(encoded));
 }
 export function nativeAttempt(row: {
   id: string;

@@ -4,7 +4,10 @@ import { rm } from "node:fs/promises";
 import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
+import {
+  movieVideoFixture,
+  PER_EPISODE_UPGRADE_BITRATE_KBPS,
+} from "#testing/movie-video.ts";
 import {
   stagedPerEpisodePublicationFixture,
   commitPerEpisodePublicationFixture,
@@ -34,7 +37,9 @@ let upgrade: Uint8Array;
 let published: Awaited<ReturnType<typeof imported>> | undefined;
 beforeAll(async () => {
   original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
+  upgrade = await movieVideoFixture(1920, undefined, {
+    bitrateKbps: PER_EPISODE_UPGRADE_BITRATE_KBPS,
+  });
 });
 afterEach(async () => {
   const owned = directories.splice(0);

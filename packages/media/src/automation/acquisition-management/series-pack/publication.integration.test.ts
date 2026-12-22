@@ -13,13 +13,13 @@ import { FilePlanSchema } from "#automation/files/types.ts";
 import { SeriesPackPublicationOutcomeV3Schema } from "#shared/acquisition/series-pack-publication-v1.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
-import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
 import {
   assertTwoSeasonPlexPointers,
+  perEpisodeSeriesPackTestHarness,
   readyPerEpisodePack,
 } from "./test-support.ts";
 
-const h = managedSeriesTestHarness();
+const h = perEpisodeSeriesPackTestHarness();
 
 test("twenty-four real episode files publish as one complete pack and install forty-eight requested captions under each original Activity allowance", async () => {
   const { upgrade } = h.videos();

@@ -5,7 +5,9 @@ import type { Database } from "#infrastructure/database.ts";
 import { automationTestHarness } from "#testing/automation.ts";
 import { movieVideoFixture } from "#testing/movie-video.ts";
 
-export function managedSeriesTestHarness() {
+export function managedSeriesTestHarness(options?: {
+  upgradeBitrateKbps?: number;
+}) {
   const harness = automationTestHarness();
   const directories: string[] = [];
   let original: Uint8Array | undefined;
@@ -13,7 +15,7 @@ export function managedSeriesTestHarness() {
   beforeAll(async () => {
     original = await movieVideoFixture(1280);
     upgrade = await movieVideoFixture(1920, undefined, {
-      bitrateKbps: 160_000,
+      bitrateKbps: options?.upgradeBitrateKbps ?? 160_000,
     });
   });
   afterEach(async () => {

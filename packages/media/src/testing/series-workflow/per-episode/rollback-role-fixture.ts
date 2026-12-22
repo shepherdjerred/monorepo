@@ -1,5 +1,8 @@
 import { createFixtureLifecycle } from "#testing/fixture-lifecycle.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
+import {
+  movieVideoFixture,
+  PER_EPISODE_UPGRADE_BITRATE_KBPS,
+} from "#testing/movie-video.ts";
 import { createPerEpisodeMultiSeasonFixture } from "./fixture.ts";
 import {
   createAcquisitionNetworkFacet,
@@ -21,7 +24,7 @@ export async function createPerEpisodeRollbackRoleFixtureV1() {
   try {
     const original = await movieVideoFixture(1280);
     const upgrade = await movieVideoFixture(1920, undefined, {
-      bitrateKbps: 160_000,
+      bitrateKbps: PER_EPISODE_UPGRADE_BITRATE_KBPS,
     });
     const f = await createPerEpisodeMultiSeasonFixture(
       db,

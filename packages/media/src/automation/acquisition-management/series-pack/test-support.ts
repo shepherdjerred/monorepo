@@ -18,7 +18,15 @@ import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import type { FileContext } from "#automation/files/types.ts";
+import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
+import { PER_EPISODE_UPGRADE_BITRATE_KBPS } from "#testing/movie-video.ts";
 import { createPerEpisodeMultiSeasonFixture } from "#testing/series-workflow/per-episode/fixture.ts";
+
+export function perEpisodeSeriesPackTestHarness() {
+  return managedSeriesTestHarness({
+    upgradeBitrateKbps: PER_EPISODE_UPGRADE_BITRATE_KBPS,
+  });
+}
 
 export function seedingWithBudget(context: MediaAutomationContext) {
   return (budget: PublicationAuthorityReadBudget) =>
