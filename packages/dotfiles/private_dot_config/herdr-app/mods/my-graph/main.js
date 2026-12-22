@@ -59,19 +59,23 @@ function focusedTargetAddress() {
 function lookupFleet(address) {
   const map = shared("agents.fleetGraph")?.byTerminal;
   if (!map || !address) return null;
-  if (map[address]) return map[address];
+  if (address.includes("/")) {
+    return map[address] ?? map[address.toLowerCase()] ?? null;
+  }
   const host = String(shared("herdr.local-host") ?? "")
     .trim()
     .toLowerCase()
     .replace(/\.local$/, "");
-  if (host && !address.includes("/") && map[`${host}/${address}`]) {
-    return map[`${host}/${address}`];
-  }
-  if (address.includes("/")) {
-    const bare = address.slice(address.lastIndexOf("/") + 1);
-    if (map[bare]) return map[bare];
-  }
-  return null;
+  if (host && map[`${host}/${address}`]) return map[`${host}/${address}`];
+  const bare = map[address];
+  if (!bare) return null;
+  const bareHost = String(
+    bare.herdrCoreId ?? bare.machineId ?? bare.hostname ?? "",
+  )
+    .trim()
+    .toLowerCase()
+    .replace(/\.local$/, "");
+  return !host || !bareHost || bareHost === host ? bare : null;
 }
 
 export default class Graph extends View {

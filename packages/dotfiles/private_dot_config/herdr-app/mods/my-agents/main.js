@@ -41,7 +41,6 @@ import {
 } from "./quota.js";
 import {
   buildFleetGraph,
-  loadLocalCoreId,
   lookupFleetEntry,
   primaryWorkChip,
   pushServerPriority,
@@ -62,6 +61,7 @@ import {
   device as resolveDevice,
   deviceTitle as resolveDeviceTitle,
   duration,
+  loadLocalCoreId,
   loadMachineAliases as fetchMachineAliases,
   machineRank as resolveMachineRank,
   terminalKey as resolveTerminalKey,
@@ -655,7 +655,7 @@ export default class Agents extends View {
         const parsed = JSON.parse(r.stdout);
         const items = registryAgentItems(parsed);
         if (items === null) return;
-        const graph = buildFleetGraph(parsed, Date.now());
+        const graph = buildFleetGraph(parsed, Date.now(), shared);
         if (graph) setShared("agents.fleetGraph", graph);
         if (JSON.stringify(items) === JSON.stringify(this.registryAgents))
           return;
