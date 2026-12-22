@@ -308,8 +308,8 @@ export async function nextTrainWork(
 }
 
 function trainOutcomeBackoff(outcome: MergeTrainOutcome): number {
-  if (outcome.kind === "landed" || outcome.kind === "unknown") return 30;
-  if (outcome.kind === "pending" || outcome.kind === "assembled") return 15;
+  if (outcome.kind === "landed" || outcome.kind === "unknown") return 15;
+  if (outcome.kind === "pending" || outcome.kind === "assembled") return 10;
   return 0;
 }
 

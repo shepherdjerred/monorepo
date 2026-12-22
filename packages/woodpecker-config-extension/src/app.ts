@@ -28,6 +28,7 @@ import {
 import type { PerformanceOptions } from "#src/performance-config.ts";
 import { cleanupSupersededPr } from "#src/superseded-pr.ts";
 import { cleanupSupersededMain } from "#src/supersede/superseded-main.ts";
+import { cleanupSupersededTrain } from "#src/supersede/superseded-train.ts";
 import { parseSignedPayload, registerErrorBoundary } from "#src/errors.ts";
 import {
   maintenancePipelineResponse,
@@ -80,6 +81,11 @@ export type AppOptions = {
   readonly automationHeadApproved?: (pipeline: Pipeline) => Promise<boolean>;
   /** Best-effort capacity cleanup; never substitutes for current-head gates. */
   readonly cancelSupersededPr?: (
+    repoId: number,
+    pipeline: Pipeline,
+  ) => Promise<unknown>;
+  /** Best-effort cleanup of orphaned/older active runs for the same Merge Train ID. */
+  readonly cancelSupersededTrain?: (
     repoId: number,
     pipeline: Pipeline,
   ) => Promise<unknown>;
@@ -367,6 +373,11 @@ async function handleCiConfig(
     }),
   );
   await cleanupSupersededPr(options.cancelSupersededPr, repo.id, pipeline);
+  await cleanupSupersededTrain(
+    options.cancelSupersededTrain,
+    repo.id,
+    pipeline,
+  );
   await cleanupSupersededMain({
     repoId: repo.id,
     pipeline,

@@ -405,7 +405,7 @@ test("Merge requires explicit cutover and preserves the pause across worker roll
     workflowType: "runMergeTick",
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
-    timing: { kind: "interval", every: "1 minute" },
+    timing: { kind: "interval", every: "30 seconds" },
     catchupWindow: "1 minute",
   });
   const initial = buildScheduleState(schedule, {});
