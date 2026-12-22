@@ -15,6 +15,7 @@ import { stackSelection } from "#src/github-stack.ts";
 import { mergeTrainSelection } from "#src/merge-train.ts";
 import { cancelSupersededPr } from "#src/superseded-pr.ts";
 import { cancelSupersededMain } from "#src/supersede/superseded-main.ts";
+import { cancelSupersededTrain } from "#src/supersede/superseded-train.ts";
 import { isMainPushSuperseded } from "#src/supersede/clients.ts";
 import { supersedeMainEnabled } from "#src/supersede/supersede-main-config.ts";
 import { initFeatureFlags } from "@shepherdjerred/feature-flags";
@@ -104,6 +105,11 @@ const app = createApp({
   },
   cancelSupersededPr: (repoId, pipeline) =>
     cancelSupersededPr(repoId, pipeline, {
+      baseUrl: serverUrl,
+      token: apiToken,
+    }),
+  cancelSupersededTrain: (repoId, pipeline) =>
+    cancelSupersededTrain(repoId, pipeline, {
       baseUrl: serverUrl,
       token: apiToken,
     }),

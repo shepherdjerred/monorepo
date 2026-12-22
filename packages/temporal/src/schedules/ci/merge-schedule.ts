@@ -7,7 +7,7 @@ export const MERGE_SCHEDULE: ScheduleDefinition = {
   id: "merge-tick",
   workflowType: "runMergeTick",
   args: [],
-  timing: { kind: "interval", every: "1 minute" },
+  timing: { kind: "interval", every: "30 seconds" },
   taskQueue: TASK_QUEUES.WORKFLOWS,
   overlap: ScheduleOverlapPolicy.SKIP,
   catchupWindow: "1 minute",

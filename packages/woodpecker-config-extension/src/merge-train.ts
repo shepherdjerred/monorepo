@@ -11,7 +11,7 @@ import { resolveMergeTrainPaths } from "./merge-train-paths.ts";
 
 const REPOSITORY = "shepherdjerred/monorepo";
 const SHA_RE = /^[a-f0-9]{40}$/u;
-const MAX_TRAIN_MEMBERS = 15;
+const MAX_TRAIN_MEMBERS = 30;
 const GITHUB_API_TIMEOUT_MS = 10_000;
 
 const TRAILER_TRAIN_ID_RE = /^Merge-Train: (?<id>MT-[1-9]\d*)$/u;
@@ -278,29 +278,30 @@ export async function mergeTrainSelection(
     branchRef,
   );
 
-  let credentialless = false;
-  let isolatedCache = false;
-  for (const member of trailers.members) {
-    const trust = await verifyTrainMember({
-      member,
-      pipeline,
-      readJson: (path, label) => readGitHubJson(authenticated, path, label),
-      reject: (message) => new MergeTrainRejectedError(message),
-      request,
-      token,
-      release,
-    });
-    if (trust.credentialless) credentialless = true;
-    if (trust.isolatedCache) isolatedCache = true;
-  }
-
-  const paths = await resolveMergeTrainPaths({
-    repository: REPOSITORY,
-    baseSha: trailers.baseSha,
-    headSha: pipeline.commit,
-    members: trailers.members,
-    authenticated,
-  });
+  const [trusts, paths] = await Promise.all([
+    Promise.all(
+      trailers.members.map((member) =>
+        verifyTrainMember({
+          member,
+          pipeline,
+          readJson: (path, label) => readGitHubJson(authenticated, path, label),
+          reject: (message) => new MergeTrainRejectedError(message),
+          request,
+          token,
+          release,
+        }),
+      ),
+    ),
+    resolveMergeTrainPaths({
+      repository: REPOSITORY,
+      baseSha: trailers.baseSha,
+      headSha: pipeline.commit,
+      members: trailers.members,
+      authenticated,
+    }),
+  ]);
+  const credentialless = trusts.some((trust) => trust.credentialless);
+  const isolatedCache = trusts.some((trust) => trust.isolatedCache);
   return {
     trainId: trailers.trainId,
     attempt: trailers.attempt,

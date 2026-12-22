@@ -95,7 +95,7 @@ export async function verifyTrain(
   }
   const { pipeline, url } = found;
   const ci = pipelineCiWindow(pipeline);
-  if (pipeline.status === "pending" || pipeline.status === "running") {
+  if (["created", "pending", "running"].includes(pipeline.status)) {
     return {
       kind: "pending",
       reason: `Running combined Merge Train CI (#${String(pipeline.number)})`,

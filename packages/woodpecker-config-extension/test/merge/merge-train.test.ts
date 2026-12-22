@@ -359,10 +359,20 @@ describe("merge-train protocol and trailer validation", () => {
     expect(() =>
       parseTrainCommitTrailers(trainMessage({ members: [] })),
     ).toThrow("Incomplete");
+    expect(
+      parseTrainCommitTrailers(
+        trainMessage({
+          members: Array.from({ length: 30 }, (_, i) => ({
+            pr: 7000 + i,
+            headSha: PR1_SHA,
+          })),
+        }),
+      ).members,
+    ).toHaveLength(30);
     expect(() =>
       parseTrainCommitTrailers(
         trainMessage({
-          members: Array.from({ length: 16 }, (_, i) => ({
+          members: Array.from({ length: 31 }, (_, i) => ({
             pr: 7000 + i,
             headSha: PR1_SHA,
           })),
