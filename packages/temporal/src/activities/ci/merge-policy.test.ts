@@ -1,4 +1,8 @@
 import { expect, test } from "vitest";
+import {
+  isAllowlistedBotLogin,
+  isAutoRebaseEligibleReason,
+} from "./merge-bot-rebase-policy.ts";
 import { verifyMergePolicy } from "./merge-policy.ts";
 
 const config = {
@@ -116,4 +120,58 @@ test("only an independent update-only rule, active merge-train-refs ruleset, and
   expect(await check(all, config, { ...writer, id: 3 })).toBe(false);
   expect(await check(all, { ...config, allow_auto_merge: true })).toBe(false);
   expect(await check(all, {})).toBe(false);
+});
+
+test("bot auto-rebase allowlist permits only repository automation bots", () => {
+  expect(isAllowlistedBotLogin("long-summer-intern[bot]")).toBe(true);
+  expect(isAllowlistedBotLogin("app/long-summer-intern")).toBe(true);
+  expect(isAllowlistedBotLogin("renovate[bot]")).toBe(true);
+  expect(isAllowlistedBotLogin("app/renovate")).toBe(true);
+
+  expect(isAllowlistedBotLogin("shepherdjerred")).toBe(false);
+  expect(isAllowlistedBotLogin("dependabot[bot]")).toBe(false);
+  expect(isAllowlistedBotLogin("claude[bot]")).toBe(false);
+  expect(isAllowlistedBotLogin("")).toBe(false);
+});
+
+test("bot auto-rebase reason filter admits stale-base/transient evictions and rejects conflicts and CI failures", () => {
+  expect(
+    isAutoRebaseEligibleReason(
+      `PR #42 at ${"a".repeat(40)} needs parent ${"b".repeat(40)}. After the publisher resubmits...`,
+    ),
+  ).toBe(true);
+  expect(
+    isAutoRebaseEligibleReason(
+      "GitHub rejected Merge Train landing (Base branch was modified. Review and try the merge again.)",
+    ),
+  ).toBe(true);
+  expect(
+    isAutoRebaseEligibleReason(
+      "PR #101 changed state or head before Merge Train assembly. Resubmit with the current head.",
+    ),
+  ).toBe(true);
+  expect(
+    isAutoRebaseEligibleReason(
+      "GitHub could not stage PR #101 (HTTP 502): Bad Gateway.",
+    ),
+  ).toBe(true);
+
+  expect(
+    isAutoRebaseEligibleReason(
+      "PR #101 has a merge conflict against main. Rebase onto main and resolve conflicts.",
+    ),
+  ).toBe(false);
+  expect(
+    isAutoRebaseEligibleReason(
+      "GitHub rejected Merge Train landing (Pull Request is not mergeable)",
+    ),
+  ).toBe(false);
+  expect(
+    isAutoRebaseEligibleReason("Merge Train CI #42 failed (test, lint)"),
+  ).toBe(false);
+  expect(isAutoRebaseEligibleReason("ci/code-review failed")).toBe(false);
+  expect(isAutoRebaseEligibleReason("ci/merge-conflict failed")).toBe(false);
+  expect(isAutoRebaseEligibleReason("Standalone PR pipeline #99 failed")).toBe(
+    false,
+  );
 });

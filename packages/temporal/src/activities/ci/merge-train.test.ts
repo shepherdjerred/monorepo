@@ -210,3 +210,340 @@ test("propagates incidentId on claimed MergeTrainWork into execute for verify an
     expect.any(AbortSignal),
   );
 });
+
+const updatedHeadSha = "3".repeat(40);
+const instantSleep = async () => {
+  /* Deterministic test clock. */
+};
+
+function makeBatchStatus(overrides: Record<string, unknown> = {}) {
+  const now = new Date().toISOString();
+  return {
+    id: "MB-1",
+    attempt: 1,
+    revision: 3,
+    mode: "single",
+    members: [{ pr: 101, headSha }],
+    prepared: null,
+    githubRequestId: null,
+    state: "needs-action",
+    needsAction: true,
+    terminal: false,
+    reason: `PR #101 at ${headSha} needs parent ${baseSha}.`,
+    commits: [],
+    queuePosition: null,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+function makeTrainStatus(overrides: Record<string, unknown> = {}) {
+  const now = new Date().toISOString();
+  return {
+    id: "MT-1",
+    attempt: 1,
+    revision: 3,
+    state: "failed",
+    baseSha,
+    branchName: null,
+    trainSha: null,
+    parentTrainId: null,
+    members: [
+      {
+        batchId: "MB-1",
+        members: [{ pr: 101, headSha }],
+        status: "evicted_conflict",
+        expectedTreeSha: null,
+        githubRequestId: null,
+        landedCommits: [],
+      },
+    ],
+    reason: "All 1 batch(es) conflicted or changed during assembly.",
+    terminal: true,
+    needsAction: false,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+function makePullPayload(input: {
+  sha?: string;
+  login: string;
+  type: "Bot" | "User";
+  mergeable?: boolean;
+}) {
+  const mergeable = input.mergeable ?? true;
+  return {
+    number: 101,
+    state: "open",
+    draft: false,
+    merged: false,
+    mergeable,
+    mergeable_state: mergeable ? "behind" : "dirty",
+    head: { sha: input.sha ?? headSha },
+    base: { ref: "main" },
+    user: { login: input.login, type: input.type },
+  };
+}
+
+function makeAllEvictedTrainResult() {
+  return {
+    requestId: resultId,
+    id: "MT-1",
+    attempt: 1,
+    revision: 2,
+    outcome: {
+      kind: "all-evicted" as const,
+      evicted: [
+        {
+          batchId: "MB-1",
+          pr: 101,
+          reason:
+            "PR #101 changed state or head before Merge Train assembly. Resubmit with the current head.",
+        },
+      ],
+      reason: "All 1 batch(es) evicted",
+    },
+  };
+}
+
+function makeLandedStaleBaseTrainResult(attempt = 1, revision = 2) {
+  return {
+    requestId: resultId,
+    id: "MT-1",
+    attempt,
+    revision,
+    outcome: {
+      kind: "landed" as const,
+      reason: "No train batches could land on GitHub.",
+      memberResults: [
+        {
+          batchId: "MB-1",
+          status: "needs_action" as const,
+          commits: [],
+          reason:
+            "GitHub rejected Merge Train landing (Base branch was modified. Review and try the merge again.)",
+        },
+      ],
+    },
+  };
+}
+
+test("evicted allowlisted bot PR for stale base checkpoints, updates branch, and retries once", async () => {
+  const { mint } = makeActivityMocks();
+  const calls: { method: string; url: string; body?: string }[] = [];
+  let pullReads = 0;
+
+  const request = vi.fn(async (url: string, init: RequestInit) => {
+    const method = init.method ?? "GET";
+    calls.push({
+      method,
+      url,
+      ...(typeof init.body === "string" ? { body: init.body } : {}),
+    });
+    if (url.endsWith("/api/merge/internal/v1/train/result")) {
+      return Response.json(makeTrainStatus());
+    }
+    if (url.endsWith("/api/merge/internal/v1/batches/MB-1")) {
+      return Response.json(makeBatchStatus());
+    }
+    if (
+      method === "POST" &&
+      url.endsWith("/api/merge/internal/v1/bot-rebase-checkpoint")
+    ) {
+      return Response.json(
+        makeBatchStatus({
+          botRebasePending: {
+            pr: 101,
+            previousHeadSha: headSha,
+            expectedUpdateFromSha: headSha,
+            requestedAt: new Date().toISOString(),
+          },
+        }),
+      );
+    }
+    if (method === "GET" && url.endsWith("/pulls/101")) {
+      pullReads += 1;
+      return Response.json(
+        makePullPayload({
+          sha: pullReads === 1 ? headSha : updatedHeadSha,
+          login: "long-summer-intern[bot]",
+          type: "Bot",
+        }),
+      );
+    }
+    if (method === "PUT" && url.endsWith("/pulls/101/update-branch")) {
+      return Response.json({ message: "Updating branch" }, { status: 202 });
+    }
+    if (method === "POST" && url.endsWith("/api/merge/internal/v1/bot-retry")) {
+      return Response.json(
+        makeBatchStatus({
+          attempt: 2,
+          state: "queued",
+          needsAction: false,
+          members: [{ pr: 101, headSha: updatedHeadSha }],
+          reason: null,
+        }),
+      );
+    }
+    throw new Error(`Unexpected request: ${method} ${url}`);
+  });
+
+  await recordMergeTrainResultImpl(makeAllEvictedTrainResult(), {
+    env,
+    signal,
+    mint,
+    request,
+    sleep: instantSleep,
+  });
+
+  const checkpointIndex = calls.findIndex((entry) =>
+    entry.url.endsWith("/api/merge/internal/v1/bot-rebase-checkpoint"),
+  );
+  const updateIndex = calls.findIndex((entry) =>
+    entry.url.endsWith("/pulls/101/update-branch"),
+  );
+  expect(checkpointIndex).toBeGreaterThan(-1);
+  expect(updateIndex).toBeGreaterThan(checkpointIndex);
+  expect(JSON.parse(calls[updateIndex]?.body ?? "{}")).toEqual({
+    expected_head_sha: headSha,
+  });
+  const retryCall = calls.find((entry) =>
+    entry.url.endsWith("/api/merge/internal/v1/bot-retry"),
+  );
+  expect(retryCall?.method).toBe("POST");
+  expect(JSON.parse(retryCall?.body ?? "{}")).toMatchObject({
+    id: "MB-1",
+    pr: 101,
+    previousHeadSha: headSha,
+    headSha: updatedHeadSha,
+  });
+});
+
+test("second eviction on already-retried attempt or Hub-rejected checkpoint stays needs_action (strict cap = 1)", async () => {
+  const { mint } = makeActivityMocks();
+  const calls: string[] = [];
+
+  const request = vi.fn(async (url: string) => {
+    calls.push(url);
+    if (url.endsWith("/api/merge/internal/v1/train/result")) {
+      return Response.json(makeTrainStatus());
+    }
+    if (url.endsWith("/api/merge/internal/v1/batches/MB-1")) {
+      return Response.json(makeBatchStatus({ attempt: 2 }));
+    }
+    throw new Error(`Unexpected call after cap: ${url}`);
+  });
+
+  await recordMergeTrainResultImpl(makeLandedStaleBaseTrainResult(2, 3), {
+    env,
+    signal,
+    mint,
+    request,
+    sleep: instantSleep,
+  });
+
+  expect(calls.some((url) => url.includes("/update-branch"))).toBe(false);
+  expect(calls.some((url) => url.includes("/bot-retry"))).toBe(false);
+  expect(mint).not.toHaveBeenCalled();
+
+  // If Hub rejects checkpoint (409, e.g. already settled/conflicted), never write to GitHub.
+  const rejectedCalls: string[] = [];
+  const rejectedRequest = vi.fn(async (url: string) => {
+    rejectedCalls.push(url);
+    if (url.endsWith("/api/merge/internal/v1/train/result")) {
+      return Response.json(makeTrainStatus());
+    }
+    if (url.endsWith("/api/merge/internal/v1/batches/MB-1")) {
+      return Response.json(makeBatchStatus({ attempt: 1 }));
+    }
+    if (url.endsWith("/pulls/101")) {
+      return Response.json(
+        makePullPayload({ login: "renovate[bot]", type: "Bot" }),
+      );
+    }
+    if (url.endsWith("/api/merge/internal/v1/bot-rebase-checkpoint")) {
+      return Response.json({ error: "already settled" }, { status: 409 });
+    }
+    throw new Error(`Unexpected call after Hub checkpoint refusal: ${url}`);
+  });
+  await recordMergeTrainResultImpl(makeAllEvictedTrainResult(), {
+    env,
+    signal,
+    mint,
+    request: rejectedRequest,
+    sleep: instantSleep,
+  });
+  expect(rejectedCalls.some((url) => url.includes("/update-branch"))).toBe(
+    false,
+  );
+  expect(rejectedCalls.some((url) => url.includes("/bot-retry"))).toBe(false);
+});
+
+async function runStaleBaseLandScenario(options: {
+  pull: Parameters<typeof makePullPayload>[0];
+  updateStatus?: number;
+}) {
+  const { mint } = makeActivityMocks();
+  const calls: string[] = [];
+  const request = vi.fn(async (url: string, init: RequestInit) => {
+    calls.push(`${init.method ?? "GET"} ${url}`);
+    if (url.endsWith("/api/merge/internal/v1/train/result")) {
+      return Response.json(makeTrainStatus());
+    }
+    if (url.endsWith("/api/merge/internal/v1/batches/MB-1")) {
+      return Response.json(makeBatchStatus());
+    }
+    if (url.endsWith("/api/merge/internal/v1/bot-rebase-checkpoint")) {
+      return Response.json(makeBatchStatus());
+    }
+    if (url.endsWith("/pulls/101")) {
+      return Response.json(makePullPayload(options.pull));
+    }
+    if (
+      url.endsWith("/pulls/101/update-branch") &&
+      options.updateStatus !== undefined
+    ) {
+      return Response.json(
+        { message: "merge conflict between base and head" },
+        { status: options.updateStatus },
+      );
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  await recordMergeTrainResultImpl(makeLandedStaleBaseTrainResult(), {
+    env,
+    signal,
+    mint,
+    request,
+    sleep: instantSleep,
+  });
+  return calls;
+}
+
+test("human and non-allowlisted PRs are never auto-rebased", async () => {
+  const calls = await runStaleBaseLandScenario({
+    pull: { login: "shepherdjerred", type: "User" },
+  });
+  expect(calls.some((entry) => entry.includes("/update-branch"))).toBe(false);
+  expect(calls.some((entry) => entry.includes("/bot-retry"))).toBe(false);
+});
+
+test.each([
+  { scenario: "422 from update-branch", mergeable: true, updateStatus: 422 },
+  { scenario: "mergeable === false", mergeable: false, updateStatus: 202 },
+] as const)(
+  "real merge conflict ($scenario) stays needs_action cleanly without retrying",
+  async ({ mergeable, updateStatus }) => {
+    const calls = await runStaleBaseLandScenario({
+      pull: { login: "renovate[bot]", type: "Bot", mergeable },
+      updateStatus,
+    });
+    expect(calls.some((entry) => entry.includes("/bot-retry"))).toBe(false);
+    expect(calls.some((entry) => entry.includes("/update-branch"))).toBe(
+      mergeable,
+    );
+  },
+);

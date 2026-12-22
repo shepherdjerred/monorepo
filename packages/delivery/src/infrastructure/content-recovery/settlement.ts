@@ -77,7 +77,9 @@ export async function completeContentRecovery(
       );
     return contentIntentView(existing);
   }
-  const before = await inspectContentProof(this, id, input);
+  const before = await inspectContentProof(this, id, input, {
+    settlementState: input.settlement.state,
+  });
   if (
     before.expectedSettlements[input.settlement.state] !==
     input.settlement.fingerprint

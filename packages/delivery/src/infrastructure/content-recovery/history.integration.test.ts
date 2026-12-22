@@ -140,3 +140,103 @@ test("Forum settlement covers more than forty historical native Jobs and only ex
     ),
   ).toBeNull();
 });
+
+test("Forum prior settlement succeeds without an original Job receipt (AI-1870), while desired settlement still refuses", async () => {
+  const deployment = await seedBrowserForum(scope.delivery);
+  const claimed = await scope.delivery.claim(deployment.id, testExecutor);
+  await scope.delivery.finish(
+    deployment.id,
+    {
+      status: "failed",
+      recoveryRequired: true,
+      message: "Preflight sync failure before any release Job was created",
+      evidence: [],
+    },
+    testExecutor,
+  );
+  const intent = await scope.delivery.requestContentRecovery(
+    deployment.id,
+    {
+      requestId: "forum/preflight-prior-only",
+      expectedEnvironmentGeneration: claimed.environment.generation,
+      reason: "Settle to prior after preflight failure with no release Job",
+    },
+    testOperator,
+  );
+  await scope.delivery.recordContentRecoveryBarrier(
+    intent.id,
+    contentBarrier,
+    testExecutor,
+  );
+  const context = await scope.delivery.contentRecovery(intent.id, testExecutor);
+  expect(context.intent.nativeReceipts).toHaveLength(0);
+  expect(context.expectedSettlements.prior).toBeDefined();
+  const observed = contentObservation(context);
+
+  // Desired settlement still requires an observed original release Job receipt.
+  await expect(
+    scope.delivery.completeContentRecovery(
+      intent.id,
+      {
+        ...observed,
+        settlement: {
+          state: "desired",
+          fingerprint: context.expectedSettlements.desired,
+        },
+        proofSummary: "Attempt desired settlement without original receipt",
+      },
+      testExecutor,
+    ),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+
+  // Prior settlement succeeds with zero native receipts, restores cleanly, and leaves freezeRecoveredForumRuntime null.
+  const settled = await scope.delivery.completeContentRecovery(
+    intent.id,
+    {
+      ...observed,
+      settlement: {
+        state: "prior",
+        fingerprint: context.expectedSettlements.prior ?? "",
+      },
+      proofSummary:
+        "Verified prior Forum runtime with zero candidate release Jobs",
+    },
+    testExecutor,
+  );
+  expect(settled.status).toBe("succeeded");
+
+  const restoredContext = await scope.delivery.contentRecovery(
+    intent.id,
+    testExecutor,
+  );
+  await scope.delivery.admitContentRecoveryRestore(
+    intent.id,
+    contentObservation(restoredContext),
+    testExecutor,
+  );
+  await scope.delivery.restoredContentRecovery(
+    intent.id,
+    {
+      expectedEnvironmentGeneration: claimed.environment.generation,
+      snapshotFingerprint: context.intent.snapshotFingerprint,
+      observedAt: new Date().toISOString(),
+      journalFingerprint: fingerprint(contentBarrier),
+      deploymentUID: contentBarrier.deploymentUID,
+      templateFingerprint: contentBarrier.templateFingerprint,
+      replicas: 1,
+      readyPodUIDs: ["restored-dispatch-pod-prior"],
+    },
+    testExecutor,
+  );
+
+  const original = await scope.delivery.detail(deployment.id);
+  expect(
+    await scope.cluster.database.$transaction((tx) =>
+      freezeRecoveredForumRuntime(tx, {
+        environmentId: original.environment.id,
+        pipeline: original.pipeline,
+        acceptedAt: null,
+      }),
+    ),
+  ).toBeNull();
+});

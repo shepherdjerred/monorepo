@@ -264,3 +264,281 @@ test("posts the frozen result idempotently and fails closed on Hub denial", asyn
     recordMergeResultImpl(result, { env, signal, request }),
   ).rejects.toMatchObject({ nonRetryable: true });
 });
+
+test("single-PR bot batch blocked for stale base auto-rebases and retries once, then stops on attempt 2", async () => {
+  const newSha = "e".repeat(40);
+  const now = new Date().toISOString();
+  const mint = vi.fn(async () => ({
+    token: "ghs_rebase",
+    expiresAt: new Date(Date.now() + 60_000),
+  }));
+  let pullReads = 0;
+  const request = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith("/api/merge/internal/v1/result")) {
+      return Response.json({
+        ...batch,
+        state: "needs-action",
+        needsAction: true,
+        terminal: false,
+        reason: `PR #12 at ${batch.members[0].headSha} needs parent ${"a".repeat(40)}.`,
+        commits: [],
+        queuePosition: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    if (url.endsWith("/api/merge/internal/v1/bot-rebase-checkpoint")) {
+      return Response.json({
+        ...batch,
+        state: "needs-action",
+        needsAction: true,
+        terminal: false,
+        reason: `PR #12 at ${batch.members[0].headSha} needs parent ${"a".repeat(40)}.`,
+        botRebasePending: {
+          pr: 12,
+          previousHeadSha: batch.members[0].headSha,
+          expectedUpdateFromSha: batch.members[0].headSha,
+          requestedAt: now,
+        },
+        commits: [],
+        queuePosition: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    if (url.endsWith("/pulls/12") && (init.method ?? "GET") === "GET") {
+      pullReads += 1;
+      return Response.json({
+        number: 12,
+        state: "open",
+        draft: false,
+        merged: false,
+        mergeable: true,
+        mergeable_state: "behind",
+        head: { sha: pullReads === 1 ? batch.members[0].headSha : newSha },
+        base: { ref: "main" },
+        user: { login: "renovate[bot]", type: "Bot" },
+      });
+    }
+    if (url.endsWith("/pulls/12/update-branch") && init.method === "PUT") {
+      return Response.json({ message: "Updating branch" }, { status: 202 });
+    }
+    if (url.endsWith("/api/merge/internal/v1/bot-retry")) {
+      return Response.json({
+        ...batch,
+        attempt: 2,
+        members: [{ pr: 12, headSha: newSha }],
+        state: "queued",
+        needsAction: false,
+        terminal: false,
+        reason: null,
+        commits: [],
+        queuePosition: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+
+  const first = await recordMergeResultImpl(
+    {
+      requestId: resultId,
+      id: batch.id,
+      attempt: 1,
+      revision: 3,
+      outcome: {
+        kind: "needs-action",
+        reason: `PR #12 at ${batch.members[0].headSha} needs parent ${"a".repeat(40)}.`,
+        affectedPr: 12,
+      },
+    },
+    {
+      env,
+      signal,
+      request,
+      mint,
+      sleep: async () => {
+        /* no-op */
+      },
+    },
+  );
+  expect(first).toEqual({ id: batch.id, state: "queued" });
+
+  // Second eviction on attempt 2 must stay needs-action with zero GitHub calls.
+  const secondRequest = vi.fn(async () =>
+    Response.json({
+      ...batch,
+      attempt: 2,
+      members: [{ pr: 12, headSha: newSha }],
+      state: "needs-action",
+      needsAction: true,
+      terminal: false,
+      reason: `PR #12 at ${newSha} needs parent ${"d".repeat(40)}.`,
+      commits: [],
+      queuePosition: null,
+      createdAt: now,
+      updatedAt: now,
+    }),
+  );
+  const second = await recordMergeResultImpl(
+    {
+      requestId: crypto.randomUUID(),
+      id: batch.id,
+      attempt: 2,
+      revision: 5,
+      outcome: {
+        kind: "needs-action",
+        reason: `PR #12 at ${newSha} needs parent ${"d".repeat(40)}.`,
+        affectedPr: 12,
+      },
+    },
+    {
+      env,
+      signal,
+      request: secondRequest,
+      mint,
+      sleep: async () => {
+        /* no-op */
+      },
+    },
+  );
+  expect(second).toEqual({ id: batch.id, state: "needs-action" });
+  expect(secondRequest).toHaveBeenCalledTimes(1);
+});
+
+test("defers bot-retry when update-branch head lags and resumes durably on next tick without a second GitHub write", async () => {
+  const newSha = "f".repeat(40);
+  const now = new Date().toISOString();
+  const checkpoint = {
+    pr: 12,
+    previousHeadSha: batch.members[0].headSha,
+    expectedUpdateFromSha: batch.members[0].headSha,
+    requestedAt: now,
+  };
+  const pendingBatch = {
+    ...batch,
+    state: "needs-action",
+    needsAction: true,
+    terminal: false,
+    reason: `PR #12 at ${batch.members[0].headSha} needs parent ${"a".repeat(40)}.`,
+    botRebasePending: checkpoint,
+    commits: [],
+    queuePosition: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const mint = vi.fn(async () => ({
+    token: "ghs_rebase",
+    expiresAt: new Date(Date.now() + 60_000),
+  }));
+
+  // Tick 1: GitHub returns 202, but all 3 poll reads still return the old SHA.
+  // Worker must NOT call bot-retry with the unchanged SHA.
+  const tick1Calls: string[] = [];
+  const tick1Request = vi.fn(async (url: string, init: RequestInit) => {
+    tick1Calls.push(`${init.method ?? "GET"} ${url}`);
+    if (url.endsWith("/api/merge/internal/v1/result")) {
+      return Response.json({ ...pendingBatch, botRebasePending: undefined });
+    }
+    if (url.endsWith("/api/merge/internal/v1/bot-rebase-checkpoint")) {
+      return Response.json(pendingBatch);
+    }
+    if (url.endsWith("/pulls/12")) {
+      return Response.json({
+        number: 12,
+        state: "open",
+        draft: false,
+        merged: false,
+        mergeable: true,
+        mergeable_state: "behind",
+        head: { sha: batch.members[0].headSha },
+        base: { ref: "main" },
+        user: { login: "long-summer-intern[bot]", type: "Bot" },
+      });
+    }
+    if (url.endsWith("/pulls/12/update-branch")) {
+      return Response.json({ message: "Updating branch" }, { status: 202 });
+    }
+    throw new Error(`Unexpected tick1 request: ${url}`);
+  });
+  const first = await recordMergeResultImpl(
+    {
+      requestId: resultId,
+      id: batch.id,
+      attempt: 1,
+      revision: 3,
+      outcome: {
+        kind: "needs-action",
+        reason: pendingBatch.reason,
+        affectedPr: 12,
+      },
+    },
+    {
+      env,
+      signal,
+      request: tick1Request,
+      mint,
+      sleep: async () => {
+        /* no-op */
+      },
+    },
+  );
+  expect(first).toEqual({ id: batch.id, state: "needs-action" });
+  expect(tick1Calls.some((c) => c.includes("/bot-retry"))).toBe(false);
+
+  // Tick 2: Hub /claim returns pendingBotRebases; PR head is now updated, and
+  // first Hub bot-retry transiently fails with 503. Tick 3 reconciles cleanly
+  // without ever issuing a second PUT /update-branch write.
+  let retryAttempts = 0;
+  for (const shouldSucceed of [false, true]) {
+    const calls: string[] = [];
+    const req = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push(`${init.method ?? "GET"} ${url}`);
+      if (url.endsWith("/api/merge/internal/v1/claim")) {
+        return Response.json({ work: null, pendingBotRebases: [pendingBatch] });
+      }
+      if (url.endsWith("/pulls/12")) {
+        return Response.json({
+          number: 12,
+          state: "open",
+          draft: false,
+          merged: false,
+          mergeable: true,
+          mergeable_state: "clean",
+          head: { sha: newSha },
+          base: { ref: "main" },
+          user: { login: "long-summer-intern[bot]", type: "Bot" },
+        });
+      }
+      if (url.endsWith("/api/merge/internal/v1/bot-retry")) {
+        retryAttempts += 1;
+        if (!shouldSucceed) {
+          return new Response("Hub unavailable", { status: 503 });
+        }
+        return Response.json({
+          ...pendingBatch,
+          attempt: 2,
+          state: "queued",
+          needsAction: false,
+          botRebasePending: undefined,
+          members: [{ pr: 12, headSha: newSha }],
+          reason: null,
+        });
+      }
+      throw new Error(`Unexpected reconcile request: ${url}`);
+    });
+    expect(
+      await claimAndRunMergeImpl(crypto.randomUUID(), crypto.randomUUID(), {
+        env,
+        signal,
+        request: req,
+        mint,
+        release: fixtureMergeRelease(),
+      }),
+    ).toBeNull();
+    expect(calls.some((c) => c.includes("/update-branch"))).toBe(false);
+    expect(calls.some((c) => c.includes("/bot-retry"))).toBe(true);
+  }
+  expect(retryAttempts).toBe(2);
+});

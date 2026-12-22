@@ -1,6 +1,9 @@
+import { Temporal } from "@js-temporal/polyfill";
 import { SQL } from "bun";
 import { z } from "zod";
 import type {
+  MergeBotRebaseCheckpointRequest,
+  MergeBotRetry,
   MergeClaim,
   MergeMutation,
   MergeProducer,
@@ -21,7 +24,13 @@ import {
   type CheckIncident,
 } from "./batch-ops.ts";
 import { MergeError, mutate } from "./scheduler.ts";
-import { load, MergeChangeBroker, readList, waitForBatch } from "./read.ts";
+import {
+  fromRow,
+  load,
+  MergeChangeBroker,
+  readList,
+  waitForBatch,
+} from "./read.ts";
 import {
   finishTrainWork,
   loadTrain,
@@ -58,6 +67,40 @@ async function record(
 ) {
   await sql`INSERT INTO merge_requests(request_id, payload, batch_id)
     VALUES (${requestId}, ${sql.json(payload)}, ${id})`;
+}
+
+async function requireBotRebaseEligible(
+  sql: SQL,
+  input: { id: string; pr: number; previousHeadSha: string },
+) {
+  const { status } = await load(sql, input.id);
+  if (
+    status.state !== "needs-action" ||
+    status.mode !== "single" ||
+    status.members.length !== 1 ||
+    status.incidentId !== undefined ||
+    status.trainId !== undefined
+  ) {
+    throw new MergeError(
+      "Only an unqueued single routine blocked batch is eligible for bot auto-rebase",
+    );
+  }
+  const member = status.members[0];
+  if (member?.pr !== input.pr || member.headSha !== input.previousHeadSha) {
+    throw new MergeError("Bot auto-rebase target head mismatch");
+  }
+  if (status.attempt !== 1) {
+    throw new MergeError("Bot auto-rebase is capped at one retry");
+  }
+  const prior = await sql<unknown[]>`
+    SELECT 1 FROM merge_events
+    WHERE batch_id = ${status.id}
+      AND event IN ('bot-auto-rebase', 'bot-rebase-conflict', 'bot-rebase-expired')
+    LIMIT 1`;
+  if (prior.length > 0) {
+    throw new MergeError("Bot auto-rebase already settled for batch");
+  }
+  return status;
 }
 
 export class MergeStore {
@@ -149,6 +192,76 @@ export class MergeStore {
     );
   }
 
+  botRebaseCheckpoint(input: MergeBotRebaseCheckpointRequest) {
+    return this.command(
+      input.requestId,
+      { operation: "bot-rebase-checkpoint", input },
+      async (sql) => {
+        const status = await requireBotRebaseEligible(sql, input);
+        if (input.action === "start") {
+          const existing = status.botRebasePending;
+          if (
+            existing !== undefined &&
+            existing.pr === input.pr &&
+            existing.previousHeadSha === input.previousHeadSha &&
+            existing.expectedUpdateFromSha === input.expectedUpdateFromSha
+          ) {
+            return status;
+          }
+          return persistBatch(
+            sql,
+            {
+              ...status,
+              botRebasePending: {
+                pr: input.pr,
+                previousHeadSha: input.previousHeadSha,
+                expectedUpdateFromSha: input.expectedUpdateFromSha,
+                requestedAt: Temporal.Now.instant().toString(),
+              },
+            },
+            { actor: "merge-worker", event: "bot-rebase-requested" },
+          );
+        }
+        return persistBatch(
+          sql,
+          { ...status, botRebasePending: undefined },
+          {
+            actor: "merge-worker",
+            event:
+              input.action === "conflict"
+                ? "bot-rebase-conflict"
+                : "bot-rebase-expired",
+          },
+        );
+      },
+    );
+  }
+
+  botRetry(input: MergeBotRetry) {
+    return this.command(
+      input.requestId,
+      { operation: "bot-retry", input },
+      async (sql) => {
+        if (input.headSha === input.previousHeadSha) {
+          throw new MergeError(
+            "Bot auto-rebase retry requires an updated head SHA",
+            400,
+          );
+        }
+        const status = await requireBotRebaseEligible(sql, input);
+        return persistBatch(
+          sql,
+          mutate(status, "retry", {
+            requestId: input.requestId,
+            expectedAttempt: 1,
+            members: [{ pr: input.pr, headSha: input.headSha }],
+          }),
+          { actor: "merge-worker", event: "bot-auto-rebase" },
+        );
+      },
+    );
+  }
+
   result(input: MergeResult) {
     return this.command(
       input.requestId,
@@ -169,7 +282,17 @@ export class MergeStore {
       const work = await nextBatchWork(sql, this.active, trainConfig);
       // An empty tick grants no capability and needs no durable receipt.
       if (work !== null) await record(sql, input.requestId, payload, work.id);
-      return { work };
+      const pendingRows = await sql<unknown[]>`
+        SELECT *, NULL::integer AS position FROM merge_batches
+        WHERE state = 'needs-action'
+          AND snapshot->'botRebasePending' IS NOT NULL
+        ORDER BY id
+        LIMIT 5`;
+      const pendingBotRebases = pendingRows.map((row) => fromRow(row).status);
+      return {
+        work,
+        ...(pendingBotRebases.length > 0 ? { pendingBotRebases } : {}),
+      };
     });
   }
 

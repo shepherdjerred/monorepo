@@ -21,6 +21,10 @@ import type { MergeTrainResult } from "@shepherdjerred/ops-model/merge-train.ts"
 import { z } from "zod";
 import { observeMergeMain } from "./merge-main.ts";
 import {
+  reconcilePendingBotRebases,
+  tryAutoRebaseEvictedBotBatch,
+} from "./merge-bot-rebase.ts";
+import {
   claimAndRunMergeTrainImpl,
   recordMergeTrainResultImpl,
 } from "./merge-train.ts";
@@ -51,6 +55,8 @@ type MergeDeps = {
   release?: MergeRelease;
   execute?: Adapter;
   verifyPolicy?: typeof verifyMergePolicy;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
 };
 
 const execute: Adapter = async (work, env, signal) =>
@@ -221,9 +227,16 @@ export async function claimAndRunMergeImpl(
     );
   }
   const env = configured.data;
-  const { work } = MergeClaimResponseSchema.parse(
+  const { work, pendingBotRebases } = MergeClaimResponseSchema.parse(
     await postHub("claim", { requestId }, env.MERGE_WORKER_TOKEN, deps),
   );
+  if (pendingBotRebases !== undefined && pendingBotRebases.length > 0) {
+    try {
+      await reconcilePendingBotRebases(pendingBotRebases, deps);
+    } catch {
+      deps.signal.throwIfAborted();
+    }
+  }
   if (work === null) return null;
   const { id, attempt, revision } = work;
   const outcome = await consumeLease(work, env, deps, release);
@@ -254,6 +267,16 @@ export async function recordMergeResultImpl(
       "Unexpected Merge batch identity",
       "MergeResultMismatch",
     );
+  if (status.state === "needs-action") {
+    try {
+      const rebased = await tryAutoRebaseEvictedBotBatch(status, deps);
+      if (rebased.retried) {
+        return { id: rebased.status.id, state: rebased.status.state };
+      }
+    } catch {
+      deps.signal.throwIfAborted();
+    }
+  }
   return { id: status.id, state: status.state };
 }
 
