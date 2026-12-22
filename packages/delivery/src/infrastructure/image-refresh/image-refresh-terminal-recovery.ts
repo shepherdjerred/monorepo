@@ -1,39 +1,121 @@
 import { z } from "zod";
-import { IMAGE_REFRESH_NAMESPACE } from "@shepherdjerred/ops-model/image-refresh-job.ts";
+import {
+  assertImageRefreshJob,
+  IMAGE_REFRESH_NAMESPACE,
+} from "@shepherdjerred/ops-model/image-refresh-job.ts";
 import { DeliveryError } from "#domain/error.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { lock } from "#infrastructure/delivery-records.ts";
+import type { ObservedKubernetesResource } from "#infrastructure/kubernetes/image-refresh-reader.ts";
 import { readImageRefreshIntent } from "./image-refresh-intents.ts";
 import { ImageRefreshPodMetadataSchema } from "./image-refresh-kubernetes-schema.ts";
-import { readBoundImageRefreshJob } from "./image-refresh-job-observer.ts";
 
 type Intent = Awaited<ReturnType<typeof readImageRefreshIntent>>;
 
-/** Verify terminal Kubernetes evidence independently of source or image results. */
-export async function verifyTerminalImageRefreshJob(
-  intent: Pick<
-    Intent,
-    | "id"
-    | "runnerImage"
-    | "jobNamespace"
-    | "jobName"
-    | "jobUid"
-    | "attestedPodUid"
-    | "attestedPodName"
-  >,
-  reader: {
-    readJob: (namespace: string, name: string) => Promise<unknown>;
-    readPod: (namespace: string, name: string) => Promise<unknown>;
+type RecoveryIntent = Pick<
+  Intent,
+  | "id"
+  | "runnerImage"
+  | "jobNamespace"
+  | "jobName"
+  | "jobUid"
+  | "attestedPodUid"
+  | "attestedPodName"
+>;
+
+function verifyTerminalAttestedPod(
+  rawPod: unknown,
+  expected: {
+    namespace: string;
+    jobName: string;
+    jobUid: string;
+    podName: string;
+    podUid: string;
   },
 ) {
-  if (intent.jobNamespace !== IMAGE_REFRESH_NAMESPACE)
+  const pod = z
+    .object({
+      metadata: ImageRefreshPodMetadataSchema,
+      status: z.object({ phase: z.enum(["Succeeded", "Failed"]) }),
+    })
+    .parse(rawPod);
+  if (
+    pod.metadata.uid !== expected.podUid ||
+    pod.metadata.name !== expected.podName ||
+    pod.metadata.namespace !== expected.namespace ||
+    !pod.metadata.ownerReferences.some(
+      (owner) =>
+        owner.kind === "Job" &&
+        owner.controller === true &&
+        owner.name === expected.jobName &&
+        owner.uid === expected.jobUid,
+    )
+  )
+    throw new DeliveryError(
+      "FORBIDDEN",
+      "Image refresh Pod does not match the bound Job",
+    );
+}
+
+async function verifyAttestedPodTerminalOrAbsent(
+  intent: RecoveryIntent,
+  bound: { namespace: string; jobName: string; jobUid: string },
+  readPodOrAbsent: (
+    namespace: string,
+    name: string,
+  ) => Promise<ObservedKubernetesResource>,
+) {
+  if (intent.attestedPodName === null || intent.attestedPodUid === null) return;
+  const observedPod = await readPodOrAbsent(
+    bound.namespace,
+    intent.attestedPodName,
+  );
+  if (!observedPod.found) return;
+  verifyTerminalAttestedPod(observedPod.value, {
+    ...bound,
+    podName: intent.attestedPodName,
+    podUid: intent.attestedPodUid,
+  });
+}
+
+/** Verify terminal or absent Kubernetes evidence independently of source or image results. */
+export async function verifyTerminalImageRefreshJob(
+  intent: RecoveryIntent,
+  reader: {
+    readJobOrAbsent: (
+      namespace: string,
+      name: string,
+    ) => Promise<ObservedKubernetesResource>;
+    readPodOrAbsent: (
+      namespace: string,
+      name: string,
+    ) => Promise<ObservedKubernetesResource>;
+  },
+) {
+  const { jobNamespace: namespace, jobName: name, jobUid: uid } = intent;
+  if (namespace !== IMAGE_REFRESH_NAMESPACE || name === null || uid === null)
     throw new DeliveryError(
       "FORBIDDEN",
       "Image refresh has no trusted Job binding",
     );
-  const { raw, namespace, name, uid } = await readBoundImageRefreshJob(
-    intent,
-    reader.readJob,
+  const observedJob = await reader.readJobOrAbsent(namespace, name);
+  if (!observedJob.found) {
+    if ((intent.attestedPodUid === null) !== (intent.attestedPodName === null))
+      throw new DeliveryError(
+        "FORBIDDEN",
+        "Image refresh has no trusted Pod binding",
+      );
+    await verifyAttestedPodTerminalOrAbsent(
+      intent,
+      { namespace, jobName: name, jobUid: uid },
+      reader.readPodOrAbsent,
+    );
+    return;
+  }
+  assertImageRefreshJob(
+    observedJob.value,
+    { intentId: intent.id, runnerImage: intent.runnerImage },
+    uid,
   );
   const job = z
     .object({
@@ -45,7 +127,7 @@ export async function verifyTerminalImageRefreshJob(
         })
         .optional(),
     })
-    .parse(raw);
+    .parse(observedJob.value);
   const terminal = (job.status?.conditions ?? []).filter(
     (condition) =>
       (condition.type === "Complete" || condition.type === "Failed") &&
@@ -68,28 +150,11 @@ export async function verifyTerminalImageRefreshJob(
       );
     return;
   }
-  const pod = z
-    .object({
-      metadata: ImageRefreshPodMetadataSchema,
-      status: z.object({ phase: z.enum(["Succeeded", "Failed"]) }),
-    })
-    .parse(await reader.readPod(namespace, intent.attestedPodName));
-  if (
-    pod.metadata.uid !== intent.attestedPodUid ||
-    pod.metadata.name !== intent.attestedPodName ||
-    pod.metadata.namespace !== namespace ||
-    !pod.metadata.ownerReferences.some(
-      (owner) =>
-        owner.kind === "Job" &&
-        owner.controller === true &&
-        owner.name === name &&
-        owner.uid === uid,
-    )
-  )
-    throw new DeliveryError(
-      "FORBIDDEN",
-      "Image refresh Pod does not match the bound Job",
-    );
+  await verifyAttestedPodTerminalOrAbsent(
+    intent,
+    { namespace, jobName: name, jobUid: uid },
+    reader.readPodOrAbsent,
+  );
 }
 
 /** The owner can discard only an independently verified terminal Job, without publishing results. */
