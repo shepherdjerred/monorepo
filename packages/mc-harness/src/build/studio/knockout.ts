@@ -175,6 +175,9 @@ async function bout(
   },
 ): Promise<{ result: Bout; outcomes: OutcomeInput[] }> {
   const { incumbent, challenger } = pair;
+  const baseDir = path.resolve(dir);
+  const incumbentSheet = sheetOf(pair.sheets, incumbent);
+  const challengerSheet = sheetOf(pair.sheets, challenger);
   const { record: verdict, file } = await boutVerdict(
     new BuildWorkspace(dir),
     {
@@ -185,32 +188,19 @@ async function bout(
         model: options.model,
         rubric: options.rubric,
         judge: judgeFingerprint(options.rubric),
-        a: toPosixPath(
-          path.relative(
-            path.resolve(dir),
-            sheetOf(pair.sheets, incumbent).file,
-          ),
-        ),
-        b: toPosixPath(
-          path.relative(
-            path.resolve(dir),
-            sheetOf(pair.sheets, challenger).file,
-          ),
-        ),
+        a: toPosixPath(path.relative(baseDir, incumbentSheet.file)),
+        b: toPosixPath(path.relative(baseDir, challengerSheet.file)),
         grids: {
           a: scoreOf(options.scores, incumbent).gridHash,
           b: scoreOf(options.scores, challenger).gridHash,
         },
-        hashes: {
-          a: sheetOf(pair.sheets, incumbent).hash,
-          b: sheetOf(pair.sheets, challenger).hash,
-        },
+        hashes: { a: incumbentSheet.hash, b: challengerSheet.hash },
       },
     },
     () =>
       judgePair(
-        sheetOf(pair.sheets, incumbent),
-        sheetOf(pair.sheets, challenger),
+        incumbentSheet,
+        challengerSheet,
         options.ask ?? llmJudge(options.model, options.rubric),
         options.model,
       ),

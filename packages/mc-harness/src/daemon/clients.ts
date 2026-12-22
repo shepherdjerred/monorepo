@@ -24,18 +24,10 @@ import { DaemonError } from "./http.ts";
 import { AUTOMATED_CLIENT_OPTIONS_TXT, stageAndLaunchPrism } from "./prism.ts";
 import { stopPrism } from "./prism-process.ts";
 import { prismLauncher } from "./prism-launcher.ts";
-
-async function ignoreError(action: Promise<unknown>): Promise<void> {
-  try {
-    await action;
-  } catch {
-    // Best-effort teardown.
-  }
-}
-
 import type { ClientBootstrap, ClientLauncher } from "./client-launch.ts";
 import {
   assertConnectedClientName,
+  ignoreError,
   stopManagedClientSession,
   type ManagedClientSession,
 } from "./client-session.ts";
@@ -98,14 +90,12 @@ export class ClientManager {
     if (existing !== undefined || this.starting.has(name)) {
       throw new DaemonError(`Client ${name} is already running`, 409);
     }
-    if (
-      game.host !== "127.0.0.1" &&
-      !(
-        target === "live" &&
+    const isAllowedEndpoint =
+      game.host === "127.0.0.1" ||
+      (target === "live" &&
         game.host === "mc.ts-mc.net" &&
-        game.port === 30_000
-      )
-    ) {
+        game.port === 30_000);
+    if (!isAllowedEndpoint) {
       throw new DaemonError(
         `Sandbox ${target} has no loopback game endpoint (${game.host}); the client joins 127.0.0.1 only`,
         409,
