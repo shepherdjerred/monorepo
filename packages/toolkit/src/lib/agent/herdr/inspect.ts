@@ -6,6 +6,14 @@ import type {
 } from "@shepherdjerred/agent-identity/registry-contract";
 import { AgentKeySchema } from "@shepherdjerred/agent-identity/schema";
 import type { AgentsClient } from "#lib/agent/client.ts";
+import {
+  defaultAgentRunner,
+  type AgentCommandRunner,
+} from "#lib/agent/herdr.ts";
+import {
+  parseRemoteTerminalTarget,
+  resolveHerdrMachineAliases,
+} from "#lib/agent/herdr/machine-aliases.ts";
 import { nonEmpty, tryMachineId } from "#lib/agent/identity-subagent.ts";
 import { readAgentUsage } from "#lib/agent/usage.ts";
 import {
@@ -54,7 +62,22 @@ export type AgentInspectDeps = {
     | undefined;
   readonly hostname?: string | undefined;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+  readonly runner?: AgentCommandRunner | undefined;
+  readonly resolveMachineAliases?:
+    | ((machine: string) => Promise<readonly string[]>)
+    | undefined;
 };
+
+function isBetterResolvedCandidate(
+  candidate: AgentRecord,
+  existing: AgentRecord | null,
+): boolean {
+  if (existing === null) return true;
+  const candidateLive = candidate.status !== "ended";
+  const existingLive = existing.status !== "ended";
+  if (candidateLive !== existingLive) return candidateLive;
+  return candidate.lastHeartbeatAt > existing.lastHeartbeatAt;
+}
 
 function addNormalizedId(set: Set<string>, raw: string | null | undefined) {
   const value = nonEmpty(raw);
@@ -178,12 +201,55 @@ function resolveLocalCore(
   );
 }
 
-async function resolveTargetKey(
+async function resolveRemoteTarget(
   client: AgentInspectClient,
   target: string,
-  hostname: string,
-  env: Readonly<Record<string, string | undefined>>,
+  resolveMachineAliases: (machine: string) => Promise<readonly string[]>,
+): Promise<{ readonly key: string; readonly matchedVia: string } | null> {
+  const remote = parseRemoteTerminalTarget(target);
+  if (remote === null) return null;
+  const aliases = await resolveMachineAliases(remote.machine);
+  if (aliases.length === 0) return null;
+  const probeTargets = [
+    ...aliases.map((alias) => `${alias}/${remote.terminalId}`),
+    target,
+  ];
+  const probes = await Promise.all(
+    probeTargets.map((probeTarget) =>
+      client.resolveTarget({ target: probeTarget }),
+    ),
+  );
+  let best: {
+    readonly agent: AgentRecord;
+    readonly matchedVia: string;
+  } | null = null;
+  for (const probe of probes) {
+    if (
+      probe.primaryAgent !== null &&
+      isBetterResolvedCandidate(probe.primaryAgent, best?.agent ?? null)
+    ) {
+      best = { agent: probe.primaryAgent, matchedVia: probe.matchedVia };
+    }
+  }
+  return best === null
+    ? null
+    : { key: best.agent.key, matchedVia: best.matchedVia };
+}
+
+type ResolveTargetKeyInput = {
+  readonly client: AgentInspectClient;
+  readonly target: string;
+  readonly hostname: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly resolveMachineAliases: (
+    machine: string,
+  ) => Promise<readonly string[]>;
+};
+
+async function resolveTargetKey(
+  input: ResolveTargetKeyInput,
 ): Promise<{ readonly key: string; readonly matchedVia: string }> {
+  const { client, target, hostname, env, resolveMachineAliases } = input;
   if (LocalTerminalIdSchema.safeParse(target).success) {
     const localCore = resolveLocalCore(hostname, env);
     if (localCore !== undefined) {
@@ -198,6 +264,12 @@ async function resolveTargetKey(
       }
     }
   }
+  const remoteMatch = await resolveRemoteTarget(
+    client,
+    target,
+    resolveMachineAliases,
+  );
+  if (remoteMatch !== null) return remoteMatch;
   const initial = await client.resolveTarget({ target });
   if (initial.primaryAgent !== null) {
     return { key: initial.primaryAgent.key, matchedVia: initial.matchedVia };
@@ -268,12 +340,17 @@ export async function agentInspect(
 ): Promise<AgentInspectResult> {
   const hostname = deps.hostname ?? os.hostname();
   const env = deps.env ?? Bun.env;
-  const { key, matchedVia } = await resolveTargetKey(
-    deps.client,
+  const runner = deps.runner ?? defaultAgentRunner;
+  const resolveMachineAliases =
+    deps.resolveMachineAliases ??
+    ((machine) => resolveHerdrMachineAliases(machine, runner));
+  const { key, matchedVia } = await resolveTargetKey({
+    client: deps.client,
     target,
     hostname,
     env,
-  );
+    resolveMachineAliases,
+  });
   const [profile, ownership] = await Promise.all([
     deps.client.byKey({ key }),
     deps.client.ownership({ key }),

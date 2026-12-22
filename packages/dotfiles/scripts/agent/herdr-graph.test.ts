@@ -205,9 +205,10 @@ test("fleet-graph builds shared graph, resolves byTerminal, work chips, usage hi
   expect(legacyGraph.usageByKey).toEqual({});
   expect(legacyGraph.liveCount).toBe(1);
 
+  const machinesMod = await loadModHelper("my-agents/machines.js");
   expect(
     callExport(
-      mod,
+      machinesMod,
       "parseLocalCoreId",
       JSON.stringify({ core: { id: "core-mac-1" } }),
     ),
@@ -578,4 +579,99 @@ test("my-menu/graph-actions builds Hub, Graph panel, and top linked ref items", 
       { url: "https://hub.tailnet-1a49.ts.net/incidents/INC-169" },
     ],
   ]);
+});
+
+test("fleet-graph isolates colliding bare terminal IDs across hosts and maps Herdr machine aliases", async () => {
+  const mod = await loadModHelper("my-agents/fleet-graph.js");
+  const payload = {
+    items: [
+      {
+        key: "antigravity:macbook-t16w",
+        name: "MacBook Agent",
+        harness: "antigravity",
+        status: "active",
+        parentKey: null,
+        herdrCoreId: "macbook",
+        hostname: "macbook",
+        machineId: "macbook",
+        hcTerminal: "t16w",
+        hcAddress: "t16w",
+        lastHeartbeatAt: "2026-12-22T06:00:00Z",
+      },
+      {
+        key: "antigravity:jerred-desktop-t16w",
+        name: "Desktop Agent",
+        harness: "antigravity",
+        status: "active",
+        parentKey: null,
+        herdrCoreId: "jerred-desktop",
+        hostname: "Jerred-Desktop",
+        machineId: "jerred-desktop",
+        hcTerminal: "t16w",
+        hcAddress: "t16w",
+        lastHeartbeatAt: "2026-12-22T06:05:00Z",
+      },
+      {
+        key: "claude-code:karpathy-t16w",
+        name: "Karpathy Agent",
+        harness: "claude-code",
+        status: "active",
+        parentKey: null,
+        herdrCoreId: "karpathy",
+        hostname: "karpathy",
+        machineId: "karpathy",
+        hcTerminal: "t16w",
+        hcAddress: "t16w",
+        lastHeartbeatAt: "2026-12-22T06:03:00Z",
+      },
+    ],
+  };
+  const machineHosts = {
+    desktop: ["desktop", "jerred-desktop"],
+    karpathy: ["karpathy", "mac-mini"],
+  };
+  const graph = callExport(
+    mod,
+    "buildFleetGraph",
+    payload,
+    1_700_000_000_000,
+    machineHosts,
+  );
+
+  // Even though jerred-desktop has the newest heartbeat for bare "t16w",
+  // local MacBook lookup must resolve macbook-t16w, not jerred-desktop-t16w.
+  expect(
+    callExport(mod, "lookupFleetEntry", graph, "t16w", "macbook", machineHosts),
+  ).toMatchObject({ key: "antigravity:macbook-t16w" });
+  expect(
+    callExport(
+      mod,
+      "lookupFleetEntry",
+      graph,
+      "desktop/t16w",
+      "macbook",
+      machineHosts,
+    ),
+  ).toMatchObject({ key: "antigravity:jerred-desktop-t16w" });
+  expect(
+    callExport(
+      mod,
+      "lookupFleetEntry",
+      graph,
+      "karpathy/t16w",
+      "macbook",
+      machineHosts,
+    ),
+  ).toMatchObject({ key: "claude-code:karpathy-t16w" });
+  // Unknown remote machine must never silently fall back to another host's bare t16w.
+  expect(
+    callExport(
+      mod,
+      "lookupFleetEntry",
+      graph,
+      "jobs/t16w",
+      "macbook",
+      machineHosts,
+    ),
+  ).toBeNull();
 });

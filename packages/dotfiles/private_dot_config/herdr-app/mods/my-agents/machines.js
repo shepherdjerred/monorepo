@@ -53,6 +53,21 @@ export async function loadMachineAliases(hcFn, sharedFn, setSharedFn) {
   if (JSON.stringify(ids) !== JSON.stringify(sharedFn("herdr.core-ids"))) {
     setSharedFn("herdr.core-ids", ids);
   }
+  const hosts = Object.fromEntries(
+    machines.map((m) => [
+      hostKey(m.name),
+      [
+        ...new Set(
+          [m.name, m.target, m.host, m.id].map((item) => hostKey(item)),
+        ),
+      ].filter(Boolean),
+    ]),
+  );
+  if (
+    JSON.stringify(hosts) !== JSON.stringify(sharedFn("herdr.machine-hosts"))
+  ) {
+    setSharedFn("herdr.machine-hosts", hosts);
+  }
 }
 
 export function device(machine, platform) {
@@ -142,4 +157,88 @@ export function terminalKey(address, localCore, coreIds) {
   const terminalId = address.slice(split + 1);
   const coreId = split === -1 ? localCore : coreIds?.[address.slice(0, split)];
   return coreId && terminalId ? { coreId, terminalId } : null;
+}
+
+export function entryHostKeys(entry) {
+  const keys = new Set();
+  for (const raw of [entry?.herdrCoreId, entry?.machineId, entry?.hostname]) {
+    const h = hostKey(raw);
+    if (h) keys.add(h);
+  }
+  const addr =
+    typeof entry?.hcAddress === "string" ? entry.hcAddress.trim() : "";
+  if (addr.includes("/")) {
+    const prefix = hostKey(addr.slice(0, addr.lastIndexOf("/")));
+    if (prefix) keys.add(prefix);
+  }
+  return [...keys];
+}
+
+export function reverseAliasMap(machineHosts) {
+  const byAlias = new Map();
+  if (!machineHosts || typeof machineHosts !== "object") return byAlias;
+  for (const [name, list] of Object.entries(machineHosts)) {
+    const machine = hostKey(name);
+    if (!machine || !Array.isArray(list)) continue;
+    for (const raw of list) {
+      const h = hostKey(raw);
+      if (!h) continue;
+      const set = byAlias.get(h) ?? new Set();
+      set.add(machine);
+      byAlias.set(h, set);
+    }
+  }
+  return byAlias;
+}
+
+export function candidateMatchesHosts(candidate, wantedHosts) {
+  const entryHosts = entryHostKeys(candidate);
+  if (entryHosts.length === 0) return true;
+  return entryHosts.some((h) => wantedHosts.includes(h));
+}
+
+export function remoteHostCandidates(machine, machineHosts) {
+  const list = [machine];
+  const mapped =
+    machineHosts && typeof machineHosts === "object"
+      ? machineHosts[machine]
+      : null;
+  if (Array.isArray(mapped)) {
+    for (const raw of mapped) {
+      const h = hostKey(raw);
+      if (h && !list.includes(h)) list.push(h);
+    }
+  }
+  return list;
+}
+
+/** Extracts `core.id` from `hc server status --json` output. */
+export function parseLocalCoreId(stdout) {
+  try {
+    const id = JSON.parse(stdout)?.core?.id;
+    return typeof id === "string" && id.trim().length > 0 ? id.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Builds the `toolkit agent priority` CLI args for saving or clearing a priority. */
+export function priorityCommandArgs(coreId, terminalId, level) {
+  return level
+    ? ["agent", "priority", "set", coreId, terminalId, level, "--json"]
+    : ["agent", "priority", "clear", coreId, terminalId, "--json"];
+}
+
+export async function loadLocalCoreId(hcFn, sharedFn, setSharedFn) {
+  try {
+    const r = await hcFn(["server", "status", "--json"]);
+    if (r?.code !== 0) return null;
+    const id = parseLocalCoreId(r.stdout);
+    if (id && sharedFn("herdr.local-core") !== id) {
+      setSharedFn("herdr.local-core", id);
+    }
+    return id;
+  } catch {
+    return null;
+  }
 }

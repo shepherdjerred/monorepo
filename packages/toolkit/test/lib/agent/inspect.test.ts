@@ -341,4 +341,93 @@ describe("agentInspect bare terminal resolution", () => {
     expect(fallbackRes.local).toBe(false);
     expect(fallbackRes.agent.key).toBe("codex:karpathy-t16w");
   });
+
+  test("resolves remote Herdr machine alias (desktop -> jerred-desktop) and prefers active over stale entry", async () => {
+    const staleEntry = makeAgent({
+      key: "antigravity:desktop-t16w",
+      hostname: "karpathy",
+      machineId: "karpathy",
+      herdrCoreId: "desktop",
+      hcAddress: "desktop/t16w",
+      status: "ended",
+      lastHeartbeatAt: "2026-12-22T05:58:00.000Z",
+    });
+    const liveDesktop = makeAgent({
+      key: "antigravity:jerred-desktop-t16w",
+      hostname: "Jerred-Desktop",
+      machineId: "jerred-desktop",
+      herdrCoreId: "jerred-desktop",
+      hcAddress: "t16w",
+      platform: "win32",
+      status: "active",
+      lastHeartbeatAt: "2026-12-22T06:35:00.000Z",
+    });
+    const probedTargets: string[] = [];
+    const client: AgentInspectClient = {
+      ...makeRegistryClient(liveDesktop),
+      resolveTarget: async ({ target }) => {
+        probedTargets.push(target);
+        if (target === "jerred-desktop/t16w") {
+          return {
+            parsed: {
+              kind: "hc_address",
+              hcAddress: target,
+              coreId: "jerred-desktop",
+              terminalId: "t16w",
+            },
+            agents: [liveDesktop],
+            primaryAgent: liveDesktop,
+            matchedVia: "hc_address",
+          };
+        }
+        if (target === "desktop/t16w") {
+          return {
+            parsed: {
+              kind: "hc_address",
+              hcAddress: target,
+              coreId: "desktop",
+              terminalId: "t16w",
+            },
+            agents: [staleEntry],
+            primaryAgent: staleEntry,
+            matchedVia: "hc_address",
+          };
+        }
+        return {
+          parsed: { kind: "query", query: target },
+          agents: [],
+          primaryAgent: null,
+          matchedVia: "none",
+        };
+      },
+    };
+    const result = await agentInspect(
+      {
+        client,
+        hostname: "macbook.local",
+        env: {},
+        runner: async (args) => {
+          expect(args).toEqual(["hc", "machine", "ls", "--json"]);
+          return {
+            exitCode: 0,
+            stdout: JSON.stringify({
+              machines: [
+                {
+                  name: "desktop",
+                  host: "Jerred-Desktop",
+                  target: "desktop",
+                  id: "594d114a0c8d0e6f95a577acb3136ec3",
+                },
+              ],
+            }),
+            stderr: "",
+          };
+        },
+      },
+      "desktop/t16w",
+    );
+    expect(probedTargets).toContain("jerred-desktop/t16w");
+    expect(result.agent.key).toBe("antigravity:jerred-desktop-t16w");
+    expect(result.local).toBe(false);
+  });
 });

@@ -1,6 +1,15 @@
 // Pure fleet graph builder, lookup, work-chip formatting, gateway shared-key
 // fallback, and server priority sync helpers for my-agents.
 
+import {
+  candidateMatchesHosts,
+  entryHostKeys,
+  hostKey,
+  priorityCommandArgs,
+  remoteHostCandidates,
+  reverseAliasMap,
+} from "./machines.js";
+
 export const HUB_BASE_URL = "https://hub.tailnet-1a49.ts.net";
 
 const LIVE_STATUSES = new Set(["active", "idle", "blocked"]);
@@ -201,6 +210,7 @@ function toFleetEntry(agent, key, maps) {
     effort: nonEmpty(agent.effort),
     status: nonEmpty(agent.status),
     parentKey: nonEmpty(agent.parentKey),
+    herdrCoreId: nonEmpty(agent.herdrCoreId),
     hcAddress: nonEmpty(agent.hcAddress),
     hcTerminal: nonEmpty(agent.hcTerminal),
     hostname: nonEmpty(agent.hostname),
@@ -222,22 +232,31 @@ function shortTerminalIdOf(entry) {
   return null;
 }
 
-function indexTerminalEntry(entry, agent, exactByTerminal, shortByTerminal) {
+function indexTerminalEntry(entry, agent, index) {
+  const { exactByTerminal, shortByTerminal, aliasToMachines } = index;
   const meta = {
     entry,
     parentKey: entry.parentKey,
     lastHeartbeatAt: nonEmpty(agent.lastHeartbeatAt) ?? "",
     key: entry.key,
   };
-  if (
-    entry.hcAddress &&
-    entryBetterThan(meta, exactByTerminal.get(entry.hcAddress))
-  ) {
-    exactByTerminal.set(entry.hcAddress, meta);
-  }
+  const setExact = (k) => {
+    if (k && entryBetterThan(meta, exactByTerminal.get(k))) {
+      exactByTerminal.set(k, meta);
+    }
+  };
+  setExact(entry.hcAddress);
   const shortId = shortTerminalIdOf(entry);
-  if (shortId && entryBetterThan(meta, shortByTerminal.get(shortId))) {
-    shortByTerminal.set(shortId, meta);
+  if (shortId) {
+    for (const h of entryHostKeys(entry)) {
+      setExact(`${h}/${shortId}`);
+      for (const machine of aliasToMachines.get(h) ?? []) {
+        setExact(`${machine}/${shortId}`);
+      }
+    }
+    if (entryBetterThan(meta, shortByTerminal.get(shortId))) {
+      shortByTerminal.set(shortId, meta);
+    }
   }
 }
 
@@ -260,7 +279,11 @@ function mergeTerminalMaps(shortByTerminal, exactByTerminal) {
  * Parses a `toolkit agent ls --active --json --limit 200` payload into the
  * shared `agents.fleetGraph` structure. Returns null if the payload is unusable.
  */
-export function buildFleetGraph(payload, now = Date.now()) {
+export function buildFleetGraph(
+  payload,
+  now = Date.now(),
+  machineHosts = null,
+) {
   const items = extractPayloadItems(payload);
   if (items === null) return null;
 
@@ -269,9 +292,17 @@ export function buildFleetGraph(payload, now = Date.now()) {
   const prioritiesByKey = recordOrEmpty(payload?.prioritiesByKey);
   const usageByKey = recordOrEmpty(payload?.usageByKey);
   const maps = { countsByKey, topLinksByKey, prioritiesByKey, usageByKey };
+  const resolvedHosts =
+    typeof machineHosts === "function"
+      ? machineHosts("herdr.machine-hosts")
+      : machineHosts;
+  const aliasToMachines = reverseAliasMap(resolvedHosts);
 
-  const exactByTerminal = new Map();
-  const shortByTerminal = new Map();
+  const index = {
+    exactByTerminal: new Map(),
+    shortByTerminal: new Map(),
+    aliasToMachines,
+  };
   let liveCount = 0;
   let subagentCount = 0;
 
@@ -284,12 +315,13 @@ export function buildFleetGraph(payload, now = Date.now()) {
       if (agent.parentKey != null) subagentCount++;
     }
     const entry = toFleetEntry(agent, key, maps);
-    indexTerminalEntry(entry, agent, exactByTerminal, shortByTerminal);
+    indexTerminalEntry(entry, agent, index);
   }
 
   return {
     items,
-    byTerminal: mergeTerminalMaps(shortByTerminal, exactByTerminal),
+    byTerminal: mergeTerminalMaps(index.shortByTerminal, index.exactByTerminal),
+    machineHosts: isRecord(resolvedHosts) ? resolvedHosts : null,
     countsByKey,
     topLinksByKey,
     prioritiesByKey,
@@ -300,64 +332,46 @@ export function buildFleetGraph(payload, now = Date.now()) {
   };
 }
 
+function lookupLocalEntry(map, addr, localHost) {
+  const host = hostKey(localHost);
+  if (host && map[`${host}/${addr}`]) return map[`${host}/${addr}`];
+  const bare = map[addr];
+  if (!bare) return null;
+  return !host || candidateMatchesHosts(bare, [host]) ? bare : null;
+}
+
+function lookupRemoteEntry(map, addr, machineHosts) {
+  const slash = addr.lastIndexOf("/");
+  const machine = hostKey(addr.slice(0, slash));
+  const bare = addr.slice(slash + 1);
+  if (!machine || !bare) return map[addr] ?? null;
+  const hosts = remoteHostCandidates(machine, machineHosts);
+  for (const h of hosts) {
+    if (map[`${h}/${bare}`]) return map[`${h}/${bare}`];
+  }
+  if (map[addr]) return map[addr];
+  const candidate = map[bare];
+  return candidate && candidateMatchesHosts(candidate, hosts)
+    ? candidate
+    : null;
+}
+
 /**
- * Looks up a fleet graph entry by Herdr address (with optional local hostname
- * prefix or bare terminal ID fallback).
+ * Looks up a fleet graph entry by Herdr address without colliding across hosts
+ * that share bare terminal IDs (e.g. macbook/t16w vs karpathy/t16w vs desktop/t16w).
  */
-export function lookupFleetEntry(fleetGraph, address, localHost) {
+export function lookupFleetEntry(
+  fleetGraph,
+  address,
+  localHost = "",
+  machineHosts = fleetGraph?.machineHosts ?? null,
+) {
   const map = fleetGraph?.byTerminal;
-  if (!isRecord(map) || !nonEmpty(address)) return null;
-  if (map[address]) return map[address];
-  if (!address.includes("/") && nonEmpty(localHost)) {
-    const qualified = `${localHost
-      .trim()
-      .toLowerCase()
-      .replace(/\.local$/, "")}/${address}`;
-    if (map[qualified]) return map[qualified];
-  }
-  if (address.includes("/")) {
-    const bare = address.slice(address.lastIndexOf("/") + 1);
-    const candidate = map[bare];
-    if (candidate) {
-      const machine = address.slice(0, address.lastIndexOf("/")).toLowerCase();
-      const candAddr = candidate.hcAddress?.toLowerCase() ?? "";
-      const candHost = (
-        candidate.machineId ??
-        candidate.hostname ??
-        ""
-      ).toLowerCase();
-      if (
-        candHost === machine ||
-        !candAddr.includes("/") ||
-        candAddr.startsWith(`${machine}/`)
-      ) {
-        return candidate;
-      }
-    }
-  }
-  return null;
-}
-
-/**
- * Extracts `core.id` from `hc server status --json` output.
- */
-export function parseLocalCoreId(stdout) {
-  try {
-    const parsed = JSON.parse(stdout);
-    return nonEmpty(parsed?.core?.id);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Builds the `toolkit agent priority` CLI args for saving or clearing a priority.
- */
-export function priorityCommandArgs(coreId, terminalId, level) {
-  if (level) {
-    return ["agent", "priority", "set", coreId, terminalId, level, "--json"];
-  }
-  return ["agent", "priority", "clear", coreId, terminalId, "--json"];
+  const addr = nonEmpty(address);
+  if (!addr || !isRecord(map)) return null;
+  return addr.includes("/")
+    ? lookupRemoteEntry(map, addr, machineHosts)
+    : lookupLocalEntry(map, addr, localHost);
 }
 
 function extractPriorityList(payload) {
@@ -431,20 +445,6 @@ export function mergeServerPriorities(payload, currentMarks, context) {
     if (address) next[address] = level;
   }
   return next;
-}
-
-export async function loadLocalCoreId(hcFn, sharedFn, setSharedFn) {
-  try {
-    const r = await hcFn(["server", "status", "--json"]);
-    if (r?.code !== 0) return null;
-    const id = parseLocalCoreId(r.stdout);
-    if (id && sharedFn("herdr.local-core") !== id) {
-      setSharedFn("herdr.local-core", id);
-    }
-    return id;
-  } catch {
-    return null;
-  }
 }
 
 export async function pushServerPriority(execFn, target, level) {

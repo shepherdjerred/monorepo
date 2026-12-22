@@ -119,19 +119,21 @@ export function usagePanelShown(node) {
 
 function lookupFleetForTerminal(fleetGraph, address, localHost) {
   const map = fleetGraph?.byTerminal;
-  if (!map || typeof map !== "object" || !address) return null;
-  if (map[address]) return map[address];
-  if (!address.includes("/") && text(localHost)) {
-    const host = text(localHost)
-      .toLowerCase()
-      .replace(/\.local$/, "");
-    if (map[`${host}/${address}`]) return map[`${host}/${address}`];
+  const addr = text(address);
+  if (!map || typeof map !== "object" || !addr) return null;
+  if (addr.includes("/")) {
+    return map[addr] ?? map[addr.toLowerCase()] ?? null;
   }
-  if (address.includes("/")) {
-    const bare = address.slice(address.lastIndexOf("/") + 1);
-    if (map[bare]) return map[bare];
-  }
-  return null;
+  const host = text(localHost)
+    ?.toLowerCase()
+    .replace(/\.local$/, "");
+  if (host && map[`${host}/${addr}`]) return map[`${host}/${addr}`];
+  const bare = map[addr];
+  if (!bare) return null;
+  const bareHost = text(bare.herdrCoreId ?? bare.machineId ?? bare.hostname)
+    ?.toLowerCase()
+    .replace(/\.local$/, "");
+  return !host || !bareHost || bareHost === host ? bare : null;
 }
 
 export function mergeFleetUsage(localUsage, fleetEntry) {
