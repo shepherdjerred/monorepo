@@ -11,6 +11,28 @@ export type ParseGithub = (value: unknown) => {
 type Pull = { title: string; branch?: string | undefined; authorLogin: string };
 export type Pulls = ReadonlyMap<number, Pull>;
 
+export type BatchOwnerInfo = {
+  readonly kind: "active" | "blocked" | "unowned";
+  readonly label: string;
+  readonly agentKey?: string | undefined;
+  readonly detail?: string | undefined;
+};
+export type BatchOwners = ReadonlyMap<string, BatchOwnerInfo>;
+export type ReadBatchOwners = (
+  batches: readonly MergeStatus[],
+  pulls: Pulls,
+  signal: AbortSignal,
+) => Promise<BatchOwners | null>;
+
+export function ownerChipSeverity(
+  kind: BatchOwnerInfo["kind"],
+  needsAction: boolean,
+): "info" | "warning" | "error" {
+  if (kind === "active") return "info";
+  if (kind === "blocked") return "warning";
+  return needsAction ? "error" : "warning";
+}
+
 export const queueKey = (scope: string) =>
   ["merge", "operator", scope] as const;
 export const denied = {
@@ -102,7 +124,12 @@ export function defaultBatch(items: readonly MergeStatus[]) {
   );
 }
 
-export function matches(batch: MergeStatus, pulls: Pulls, term: string) {
+export function matches(
+  batch: MergeStatus,
+  pulls: Pulls,
+  term: string,
+  owner?: BatchOwnerInfo,
+) {
   if (term.trim() === "") return true;
   const text = [
     batch.id,
@@ -111,6 +138,8 @@ export function matches(batch: MergeStatus, pulls: Pulls, term: string) {
     batch.producer,
     batch.mode,
     statusText(batch),
+    owner?.label,
+    owner?.agentKey,
     ...batch.members.flatMap(({ pr, headSha }) => {
       const pull = pulls.get(pr);
       return [

@@ -38,14 +38,17 @@ import {
   group,
   groups,
   matches,
+  type BatchOwners,
   type Group,
   type ParseGithub,
   type Pulls,
+  type ReadBatchOwners,
 } from "./queue-model.ts";
 import "./queue.css";
 
 type Metadata = { pulls: Pulls; stale: boolean };
 const request = { cache: "no-store", redirect: "error" } as const;
+const EMPTY_OWNERS: BatchOwners = new Map();
 
 async function readBatches(
   signal: AbortSignal,
@@ -176,13 +179,43 @@ function Toolbar({
   );
 }
 
+function useBatchOwners(
+  scope: string,
+  items: readonly MergeStatus[],
+  pulls: Pulls,
+  readOwners: ReadBatchOwners | undefined,
+): BatchOwners {
+  const activeBatchKey = items
+    .filter((batch) => !batch.terminal)
+    .map((batch) => `${batch.id}:${String(batch.revision)}`)
+    .join(",");
+  const ownersQuery = useQuery({
+    queryKey: [...queueKey(scope), "owners", activeBatchKey, pulls.size],
+    queryFn: ({ signal }) =>
+      readOwners === undefined
+        ? Promise.resolve(null)
+        : readOwners(items, pulls, signal),
+    retry: false,
+    gcTime: 0,
+    enabled: readOwners !== undefined && activeBatchKey.length > 0,
+    refetchInterval: 30_000,
+  });
+  return ownersQuery.data ?? EMPTY_OWNERS;
+}
+
 function Queue({
   items,
   truncated,
   parseGithub,
+  readOwners,
   stale,
   scope,
-}: MergeList & { parseGithub: ParseGithub; stale: boolean; scope: string }) {
+}: MergeList & {
+  parseGithub: ParseGithub;
+  readOwners?: ReadBatchOwners | undefined;
+  stale: boolean;
+  scope: string;
+}) {
   const [selected, select] = useState(() => defaultBatch(items));
   const [expanded, expand] = useState<string | null>(null);
   const [view, setView] = useState<View>("board");
@@ -204,7 +237,10 @@ function Queue({
     refetchInterval: 15_000,
   });
   const pulls: Pulls = titles.data?.pulls ?? new Map();
-  const matching = items.filter((batch) => matches(batch, pulls, term));
+  const owners = useBatchOwners(scope, items, pulls, readOwners);
+  const matching = items.filter((batch) =>
+    matches(batch, pulls, term, owners.get(batch.id)),
+  );
   const rows = matching.filter(
     (batch) => filter === "all" || group(batch) === filter,
   );
@@ -235,7 +271,13 @@ function Queue({
     return (
       <State kind="empty">No pull requests have been submitted to Merge.</State>
     );
-  const shared = { items: rows, selectedId: chosen, onSelect: select, pulls };
+  const shared = {
+    items: rows,
+    selectedId: chosen,
+    onSelect: select,
+    pulls,
+    owners,
+  };
   return (
     <>
       {truncated === true ? (
@@ -288,8 +330,10 @@ function Queue({
 
 export default function MergePage({
   parseGithub,
+  readOwners,
 }: {
   parseGithub: ParseGithub;
+  readOwners?: ReadBatchOwners | undefined;
 }) {
   const scope = useId();
   const query = useQuery({
@@ -345,6 +389,7 @@ export default function MergePage({
               {...batches}
               scope={scope}
               parseGithub={parseGithub}
+              readOwners={readOwners}
               stale={meta.errors.length > 0}
             />
           </>

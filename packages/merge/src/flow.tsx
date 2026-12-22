@@ -1,3 +1,4 @@
+import { Chip } from "@shepherdjerred/console-ui";
 import type {
   MergeMember,
   MergeStatus,
@@ -16,7 +17,12 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import { phaseStatus, statusText } from "./queue-model.ts";
+import {
+  ownerChipSeverity,
+  phaseStatus,
+  statusText,
+  type BatchOwnerInfo,
+} from "./queue-model.ts";
 
 export const modeLabel = {
   atomic: "Atomic stack",
@@ -192,6 +198,32 @@ function Inputs({ batch }: { batch: MergeStatus }) {
         );
       })}
     </div>
+  );
+}
+
+export function BatchOwnerChip({
+  batch,
+  owner,
+  linkToAgent = false,
+}: {
+  readonly batch: MergeStatus;
+  readonly owner: BatchOwnerInfo | undefined;
+  readonly linkToAgent?: boolean | undefined;
+}): React.JSX.Element | null {
+  if (owner === undefined || batch.terminal) return null;
+  const severity = ownerChipSeverity(owner.kind, batch.needsAction);
+  const href =
+    linkToAgent && owner.agentKey !== undefined
+      ? `/agents/${encodeURIComponent(owner.agentKey)}`
+      : undefined;
+  return (
+    <Chip
+      severity={severity}
+      {...(href === undefined ? {} : { href })}
+      {...(owner.detail === undefined ? {} : { title: owner.detail })}
+    >
+      {owner.label}
+    </Chip>
   );
 }
 

@@ -302,6 +302,12 @@
     font-size: var(--ui-text-sm);
     color: var(--ui-muted);
   }
+  .mq-board-owner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-1);
+    margin-block-start: var(--ui-space-2);
+  }
   .mq-board-card footer button,
   .mq-board-card a {
     position: relative;

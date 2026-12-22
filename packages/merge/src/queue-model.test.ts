@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
-import { defaultBatch, group, matches, phaseStatus } from "./queue-model.ts";
+import {
+  defaultBatch,
+  group,
+  matches,
+  ownerChipSeverity,
+  phaseStatus,
+} from "./queue-model.ts";
 
 const batch: MergeStatus = {
   id: "MB-123",
@@ -94,4 +100,27 @@ test("confirmed landings remain in progress until the exact main proof is availa
     expect(phaseStatus({ ...batch, state: "cancelled" }, phase)).toBe(
       "cancelled",
     );
+});
+
+test("owner chip severity and search reflect active, blocked, and autopilot ownership", () => {
+  expect(ownerChipSeverity("active", false)).toBe("info");
+  expect(ownerChipSeverity("active", true)).toBe("info");
+  expect(ownerChipSeverity("blocked", false)).toBe("warning");
+  expect(ownerChipSeverity("blocked", true)).toBe("warning");
+  expect(ownerChipSeverity("unowned", false)).toBe("warning");
+  expect(ownerChipSeverity("unowned", true)).toBe("error");
+
+  const activeOwner = {
+    kind: "active" as const,
+    label: "macbook / monorepo",
+    agentKey: "claude-code:sess-01",
+  };
+  const unowned = {
+    kind: "unowned" as const,
+    label: "Unowned (autopilot)",
+  };
+  expect(matches(batch, new Map(), "macbook monorepo", activeOwner)).toBe(true);
+  expect(matches(batch, new Map(), "sess-01", activeOwner)).toBe(true);
+  expect(matches(batch, new Map(), "autopilot", unowned)).toBe(true);
+  expect(matches(batch, new Map(), "autopilot", activeOwner)).toBe(false);
 });

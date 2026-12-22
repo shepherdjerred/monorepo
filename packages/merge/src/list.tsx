@@ -15,6 +15,7 @@ import {
   Minus,
 } from "lucide-react";
 import type { KeyboardEvent } from "react";
+import { BatchOwnerChip } from "./flow.tsx";
 import { Inspector } from "./inspector.tsx";
 import {
   group,
@@ -22,6 +23,8 @@ import {
   primaryPull,
   statusText,
   timestamp,
+  type BatchOwnerInfo,
+  type BatchOwners,
   type Pulls,
 } from "./queue-model.ts";
 import "./list.css";
@@ -33,6 +36,7 @@ type ListProps = {
   onSelect: (id: string) => void;
   onExpand: (id: string | null) => void;
   pulls: Pulls;
+  owners?: BatchOwners | undefined;
   scope: string;
   stale: boolean;
 };
@@ -73,7 +77,15 @@ const kinds = {
   atomic: "Atomic stack",
   automatic: "Automatic stack",
 };
-function Subject({ batch, pulls }: { batch: MergeStatus; pulls: Pulls }) {
+function Subject({
+  batch,
+  pulls,
+  owner,
+}: {
+  batch: MergeStatus;
+  pulls: Pulls;
+  owner: BatchOwnerInfo | undefined;
+}) {
   const pr = primaryPull(batch);
   const meta = pulls.get(pr);
   const Glyph = batch.mode === "single" ? GitPullRequest : Layers;
@@ -94,6 +106,7 @@ function Subject({ batch, pulls }: { batch: MergeStatus; pulls: Pulls }) {
           ? " · " + String(batch.members.length) + " PRs"
           : null}
         {meta ? " · " + meta.authorLogin : null}
+        <BatchOwnerChip batch={batch} owner={owner} />
       </div>
     </td>
   );
@@ -253,7 +266,11 @@ function Batch({
           </button>
           <small id={"mq-attempt-" + id}>Attempt {batch.attempt}</small>
         </th>
-        <Subject batch={batch} pulls={list.pulls} />
+        <Subject
+          batch={batch}
+          pulls={list.pulls}
+          owner={list.owners?.get(batch.id)}
+        />
         <Status batch={batch} />
         <Stages batch={batch} />
         <Links batch={batch} />
@@ -264,6 +281,7 @@ function Batch({
             <Inspector
               batch={batch}
               pulls={list.pulls}
+              owner={list.owners?.get(batch.id)}
               scope={list.scope}
               stale={list.stale}
             />

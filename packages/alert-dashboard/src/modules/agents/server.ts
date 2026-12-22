@@ -44,6 +44,7 @@ const ALLOWED_READ_PROCEDURES: ReadonlySet<string> = new Set([
   "agents.transcript",
   "agents.planContent",
   "links.byRef",
+  "links.byKind",
   "worktrees.list",
   "plans.list",
   "priorities.list",
