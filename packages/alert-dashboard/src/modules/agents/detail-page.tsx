@@ -152,6 +152,13 @@ export function AgentDetailPageView({
                   {profile.agent.hostname === null ? null : (
                     <Chip>{profile.agent.hostname}</Chip>
                   )}
+                  <Link
+                    to="/browsers"
+                    search={{ q: profile.agent.key }}
+                    className="hub-agents-inline-link"
+                  >
+                    Browsers
+                  </Link>
                 </span>
               </PageHeading>
 

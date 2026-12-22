@@ -18,6 +18,13 @@ const EnvironmentSchema = z
       .string()
       .refine((value) => value.split(",").some((login) => login.trim() !== ""))
       .optional(),
+    BROWSER_INTERNAL_URL: z.httpUrl().optional(),
+    BROWSER_HUB_TOKEN: z.string().min(32).optional(),
+    BROWSER_INGRESS_IDENTITY_DIR: z.string().min(1).optional(),
+    BROWSER_OPERATOR_LOGINS: z
+      .string()
+      .refine((value) => value.split(",").some((login) => login.trim() !== ""))
+      .optional(),
     ALERTMANAGER_URL: z.url(),
     TEMPORAL_BUGSINK_DSN: z.url().optional(),
     ALERT_DASHBOARD_WEBHOOK_TOKEN: z.string().min(32),
@@ -200,6 +207,45 @@ const EnvironmentSchema = z
         message:
           "LLM_GATEWAY_OPERATOR_LOGINS is required when the LLM Gateway proxy is configured",
         path: ["LLM_GATEWAY_OPERATOR_LOGINS"],
+      });
+    }
+  })
+  .superRefine((value, context) => {
+    const anyBrowserSet =
+      value.BROWSER_INTERNAL_URL !== undefined ||
+      value.BROWSER_HUB_TOKEN !== undefined ||
+      value.BROWSER_INGRESS_IDENTITY_DIR !== undefined ||
+      value.BROWSER_OPERATOR_LOGINS !== undefined;
+    if (!anyBrowserSet) return;
+
+    const requiredPairs = [
+      ["BROWSER_INTERNAL_URL", value.BROWSER_INTERNAL_URL],
+      ["BROWSER_HUB_TOKEN", value.BROWSER_HUB_TOKEN],
+      [
+        "BROWSER_INGRESS_IDENTITY_DIR",
+        value.BROWSER_INGRESS_IDENTITY_DIR ?? value.AGENTS_INGRESS_IDENTITY_DIR,
+      ],
+    ] as const;
+    for (const [key, resolved] of requiredPairs) {
+      if (resolved === undefined || resolved.trim() === "") {
+        context.addIssue({
+          code: "custom",
+          message: `${key} is required when the Browser proxy is configured`,
+          path: [key],
+        });
+      }
+    }
+    const operatorLogins =
+      value.BROWSER_OPERATOR_LOGINS ?? value.AGENTS_OPERATOR_LOGINS;
+    if (
+      operatorLogins === undefined ||
+      !operatorLogins.split(",").some((login) => login.trim() !== "")
+    ) {
+      context.addIssue({
+        code: "custom",
+        message:
+          "BROWSER_OPERATOR_LOGINS is required when the Browser proxy is configured",
+        path: ["BROWSER_OPERATOR_LOGINS"],
       });
     }
   })

@@ -80,6 +80,7 @@ describe("Hub's route tree", () => {
         "/agents",
         "/agents/archive",
         "/agents/$key",
+        "/browsers",
         "/llm",
         "/llm/traces",
         "/llm/policies",
@@ -149,6 +150,12 @@ describe("Hub's route tree", () => {
     });
     await expect(resolve("/llm")).resolves.toMatchObject({
       routeId: "/llm",
+    });
+    await expect(
+      resolve("/browsers?host=macbook&tab=sessions"),
+    ).resolves.toMatchObject({
+      routeId: "/browsers",
+      search: { host: "macbook", tab: "sessions" },
     });
     await expect(resolve("/llm/traces")).resolves.toMatchObject({
       routeId: "/llm/traces",

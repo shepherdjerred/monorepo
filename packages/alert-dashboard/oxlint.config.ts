@@ -6,7 +6,6 @@ import {
 export default recommended({
   react: true,
   extraIgnores: [
-    "architecture-fixtures/**",
     "dist/**",
     "generated/**",
     "playwright-report/**",

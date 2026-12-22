@@ -215,6 +215,11 @@
       "pattern": "**/*.xcassets/**",
       "aspect": "both",
       "reason": "asset catalog metadata, written by Xcode"
+    },
+    {
+      "pattern": "packages/alert-dashboard/architecture-fixtures/**",
+      "aspect": "lint",
+      "reason": "negative architecture-boundary fixtures intentionally violate import rules"
     }
   ],
   "gaps": {
@@ -439,7 +444,6 @@
         ".": 1,
         "ci": 1,
         "packages/agents": 1,
-        "packages/alert-dashboard": 12,
         "packages/analytics": 5,
         "packages/astro-opengraph-images": 4,
         "packages/better-skill-capped": 1,
