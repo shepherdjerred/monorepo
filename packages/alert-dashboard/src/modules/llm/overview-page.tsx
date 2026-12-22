@@ -18,7 +18,8 @@ import { StaleNotice } from "#client/stale-notice.tsx";
 import { age } from "#client/time.ts";
 
 import { llmTracesQuery } from "./api.ts";
-import { LlmConsoleShell, TracePayloadInspector } from "./layout.tsx";
+import { TracePayloadInspector } from "./direct-trace-inspector.tsx";
+import { LlmConsoleShell } from "./layout.tsx";
 import {
   QuotaStripSection,
   TelemetryAndPolicyRow,

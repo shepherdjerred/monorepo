@@ -430,11 +430,6 @@ test("retains the legacy SQLite PVC read-only on sqlite-import and connects Hub 
     sqliteImport?.env?.find((entry) => entry.name === "LEGACY_SQLITE_PATH")
       ?.value,
   ).toBe("/data/alert-dashboard.db");
-  expect(
-    sqliteImport?.env?.find(
-      (entry) => entry.name === "LEGACY_TRACES_INDEX_PATH",
-    )?.value,
-  ).toBe("/data/llm-traces-index.db");
 });
 
 describe("Alert Dashboard deployment", () => {

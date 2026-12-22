@@ -1,8 +1,6 @@
 import type { Database } from "bun:sqlite";
-import { LlmTraceArchiveStore } from "@shepherdjerred/llm-observability/archive-index";
 
 import type { PrismaClient } from "#generated/prisma/client/index.js";
-import { PostgresLlmTraceArchiveStore } from "#infrastructure/postgres-trace-archive-store";
 import { PrismaOpsRepository } from "#infrastructure/prisma-ops-repository";
 import { PrismaAlertLedgerRepository } from "#infrastructure/prisma-repository";
 import { PrismaReportRepository } from "#infrastructure/reports/prisma-report-repository";
@@ -19,7 +17,6 @@ import {
   assertParityEqual,
   spotCheckAlertTables,
   spotCheckOpsAndReportTables,
-  spotCheckTraceTables,
 } from "#infrastructure/migration/verify-sqlite-rows";
 import { systemClock } from "#shared/time";
 
@@ -204,84 +201,15 @@ async function verifyLedgerReadPaths(
   await verifyReportReadPaths(prisma, sqliteCounts, checks);
 }
 
-async function verifyTraceReadPaths(
-  prisma: PrismaClient,
-  tracesHandle: StagedSqliteHandle,
-  checks: string[],
-): Promise<void> {
-  const pgStore = new PostgresLlmTraceArchiveStore(prisma);
-  const sqliteStore = LlmTraceArchiveStore.open(tracesHandle.stagedPath);
-  try {
-    const pgWatermarks = await pgStore.watermarks();
-    const sqliteWatermarks = sqliteStore.watermarks();
-    assertParityEqual("traces.watermarks", pgWatermarks, sqliteWatermarks);
-    checks.push(
-      `traces.watermarks(traces=${String(pgWatermarks.totalTraces)},spans=${String(pgWatermarks.totalSpans)})`,
-    );
-
-    const pgFacets = await pgStore.facets();
-    const sqliteFacets = sqliteStore.facets();
-    assertParityEqual("traces.facets", pgFacets, sqliteFacets);
-    checks.push(
-      `traces.facets(services=${String(pgFacets.services.length)},models=${String(pgFacets.models.length)})`,
-    );
-
-    const maxStartedRow = tracesHandle.db
-      .query<{ latest: bigint | null }, []>(
-        "SELECT MAX(started_at_ms) AS latest FROM archived_traces",
-      )
-      .get();
-    const referenceNowMs =
-      maxStartedRow?.latest === null || maxStartedRow?.latest === undefined
-        ? systemClock.now().epochMilliseconds
-        : Number(maxStartedRow.latest) + 60_000;
-
-    const searchQuery = {
-      source: "archive",
-      range: "365d",
-      status: "all",
-      limit: 25,
-    } as const;
-    const pgSearch = await pgStore.searchTraces(searchQuery, referenceNowMs);
-    const sqliteSearch = sqliteStore.searchTraces(searchQuery, referenceNowMs);
-    assertParityEqual("traces.searchTraces(365d)", pgSearch, sqliteSearch);
-    checks.push(`traces.searchTraces(${String(pgSearch.items.length)})`);
-
-    const sampledIds = pgSearch.items.slice(0, 5).map((item) => item.traceId);
-    if (sampledIds.length > 0) {
-      const pgSummaries = await pgStore.summariesByTraceIds(sampledIds);
-      const sqliteSummaries = sqliteStore.summariesByTraceIds(sampledIds);
-      assertParityEqual(
-        "traces.summariesByTraceIds",
-        Object.fromEntries(pgSummaries),
-        Object.fromEntries(sqliteSummaries),
-      );
-      for (const traceId of sampledIds) {
-        const pgSpans = await pgStore.spansForTrace(traceId);
-        const sqliteSpans = sqliteStore.spansForTrace(traceId);
-        assertParityEqual(
-          `traces.spansForTrace(${traceId})`,
-          pgSpans,
-          sqliteSpans,
-        );
-      }
-      checks.push(`traces.spansForTrace(${String(sampledIds.length)} traces)`);
-    }
-  } finally {
-    sqliteStore.close();
-  }
-}
-
 /**
- * Verifies exact row counts across all 17 Hub tables, field-by-field content
- * spot-checks across every non-empty table, and Hub's own read-path queries
- * against PostgreSQL. Throws on any mismatch.
+ * Verifies exact row counts across all 14 Hub ledger tables, field-by-field
+ * content spot-checks across every non-empty table, and Hub's own read-path
+ * queries against PostgreSQL. Throws on any mismatch.
  */
 export async function verifySqliteImportParity(
   prisma: PrismaClient,
   snapshots: {
     readonly ledger: StagedSqliteHandle | null;
-    readonly traces: StagedSqliteHandle | null;
   },
 ): Promise<ParityVerificationReport> {
   const sqliteCounts = readSqliteCounts(snapshots);
@@ -310,9 +238,6 @@ export async function verifySqliteImportParity(
       spotCheckedRows,
     );
   }
-  if (snapshots.traces !== null) {
-    await spotCheckTraceTables(prisma, snapshots.traces.db, spotCheckedRows);
-  }
 
   const readPathChecks: string[] = [];
   if (snapshots.ledger !== null) {
@@ -322,9 +247,6 @@ export async function verifySqliteImportParity(
       sqliteCounts,
       readPathChecks,
     );
-  }
-  if (snapshots.traces !== null) {
-    await verifyTraceReadPaths(prisma, snapshots.traces, readPathChecks);
   }
 
   return {

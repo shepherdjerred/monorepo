@@ -139,7 +139,6 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   runOpsCiDashboardTimings: "infra",
   runOpsDigest: "infra",
   runRenovateDeltaEnrichment: "infra",
-  runLlmArchiveIndex: "infra",
   maintainStormForumWorkflow: "infra",
   stormSeasonalCalendar: "infra",
 

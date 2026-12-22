@@ -1,11 +1,4 @@
 import type { Span } from "@opentelemetry/api";
-import type { SpanProcessor } from "@opentelemetry/sdk-trace-base";
-import type { z } from "zod";
-import {
-  loadLlmObservabilityConfig as innerLoadLlmObservabilityConfig,
-  LlmObservabilityConfigSchema as InnerLlmObservabilityConfigSchema,
-  type LlmObservabilityConfig as InnerLlmObservabilityConfig,
-} from "./config.ts";
 import {
   serializeBodyAttribute as innerSerializeBodyAttribute,
   setLlmResponseAttributes as innerSetLlmResponseAttributes,
@@ -29,23 +22,14 @@ import {
 } from "./agent-trace-links.ts";
 import { activeLlmSubjectAttributes as innerActiveLlmSubjectAttributes } from "./subject.ts";
 import {
-  LlmArchiveSpanProcessor as InnerLlmArchiveSpanProcessor,
-  type ArchiveLogger as InnerArchiveLogger,
-  type LlmArchiveSpanProcessorOptions as InnerLlmArchiveSpanProcessorOptions,
-} from "./archive-span-processor.ts";
-import {
-  buildArchiveSpanProcessor as innerBuildArchiveSpanProcessor,
-  type BuildArchiveProcessorOptions as InnerBuildArchiveProcessorOptions,
-} from "./init.ts";
-import {
-  archiveObjectExists as innerArchiveObjectExists,
-  buildArchiveKey as innerBuildArchiveKey,
   readArchiveObject as innerReadArchiveObject,
-  uploadArchive as innerUploadArchive,
   type ArchiveConfig as InnerArchiveConfig,
-  type ArchiveRef as InnerArchiveRef,
-  type BuildKeyParams as InnerBuildKeyParams,
 } from "./archive-uploader.ts";
+import {
+  BODY_ATTR_KEYS as INNER_BODY_ATTR_KEYS,
+  LlmRedactionSpanProcessor as InnerLlmRedactionSpanProcessor,
+  buildRedactionSpanProcessor as innerBuildRedactionSpanProcessor,
+} from "./redaction-span-processor.ts";
 import { redactSecrets as innerRedactSecrets } from "./redact.ts";
 import {
   traceClaudeAgent as innerTraceClaudeAgent,
@@ -75,61 +59,27 @@ import {
 // TSTypeReference, which keeps the no-re-exports rule satisfied.
 type Identity<T> = { [K in keyof T]: T[K] };
 
-export function loadLlmObservabilityConfig(
-  ...args: Parameters<typeof innerLoadLlmObservabilityConfig>
-): ReturnType<typeof innerLoadLlmObservabilityConfig> {
-  return innerLoadLlmObservabilityConfig(...args);
-}
-
-// Re-bind through a local helper so the declaration init is not a bare
-// imported identifier (which the no-re-exports rule rejects). The Zod schema
-// instance itself is unchanged — we only mediate its name.
-const passthrough = <T>(value: T): T => value;
-export const LlmObservabilityConfigSchema: z.ZodType<InnerLlmObservabilityConfig> =
-  passthrough(InnerLlmObservabilityConfigSchema);
-export type LlmObservabilityConfig = Identity<InnerLlmObservabilityConfig>;
-
-export class LlmArchiveSpanProcessor extends InnerLlmArchiveSpanProcessor {}
-export type ArchiveLogger = Identity<InnerArchiveLogger>;
-export type LlmArchiveSpanProcessorOptions =
-  Identity<InnerLlmArchiveSpanProcessorOptions>;
-
-export function buildArchiveSpanProcessor(
-  ...args: Parameters<typeof innerBuildArchiveSpanProcessor>
-): SpanProcessor {
-  return innerBuildArchiveSpanProcessor(...args);
-}
-export type BuildArchiveProcessorOptions =
-  Identity<InnerBuildArchiveProcessorOptions>;
-
-export function buildArchiveKey(
-  ...args: Parameters<typeof innerBuildArchiveKey>
-): ReturnType<typeof innerBuildArchiveKey> {
-  return innerBuildArchiveKey(...args);
-}
-export function uploadArchive(
-  ...args: Parameters<typeof innerUploadArchive>
-): ReturnType<typeof innerUploadArchive> {
-  return innerUploadArchive(...args);
-}
-export function archiveObjectExists(
-  ...args: Parameters<typeof innerArchiveObjectExists>
-): ReturnType<typeof innerArchiveObjectExists> {
-  return innerArchiveObjectExists(...args);
-}
 export function readArchiveObject(
   ...args: Parameters<typeof innerReadArchiveObject>
 ): ReturnType<typeof innerReadArchiveObject> {
   return innerReadArchiveObject(...args);
 }
 export type ArchiveConfig = Identity<InnerArchiveConfig>;
-export type ArchiveRef = Identity<InnerArchiveRef>;
-export type BuildKeyParams = Identity<InnerBuildKeyParams>;
 
 export function redactSecrets(
   ...args: Parameters<typeof innerRedactSecrets>
 ): ReturnType<typeof innerRedactSecrets> {
   return innerRedactSecrets(...args);
+}
+
+export const BODY_ATTR_KEYS = [...INNER_BODY_ATTR_KEYS] as const;
+
+export class LlmRedactionSpanProcessor extends InnerLlmRedactionSpanProcessor {}
+
+export function buildRedactionSpanProcessor(
+  ...args: Parameters<typeof innerBuildRedactionSpanProcessor>
+): ReturnType<typeof innerBuildRedactionSpanProcessor> {
+  return innerBuildRedactionSpanProcessor(...args);
 }
 
 export const traceClaudeAgent: typeof innerTraceClaudeAgent = (

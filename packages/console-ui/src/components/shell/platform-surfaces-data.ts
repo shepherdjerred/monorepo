@@ -84,7 +84,6 @@ export const DEFAULT_PLATFORM_SURFACES: PlatformSurfaces = {
       path: "/incidents",
       icon: "alert-octagon",
     },
-    { id: "traces", label: "Traces", path: "/traces", icon: "activity" },
     { id: "agents", label: "Agents", path: "/agents", icon: "bot" },
     { id: "brim", label: "Brim", path: "/brim", icon: "cpu" },
     { id: "security", label: "Security", path: "/security", icon: "shield" },

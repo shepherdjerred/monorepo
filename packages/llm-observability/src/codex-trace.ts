@@ -1,8 +1,7 @@
 // Versioned Codex event stream → OTel adapter. Native SDK callers normalize
 // their events to the same JSONL representation accepted by historical CLI
 // bundles, then this subscriber synthesizes repository-owned run/turn/tool
-// spans. Any archive SpanProcessor registered on the tracer provider picks
-// them up by the `gen_ai.*` attributes and uploads bodies automatically.
+// spans carrying `gen_ai.*` attributes exported via OTLP.
 //
 // Promoted from discord-plays-pokemon's goal runner, generalized: span names,
 // tool-attribute prefix, and root attributes are parameters instead of
@@ -124,10 +123,9 @@ export function attachCodexTrace(
   };
 
   // Copied onto every tool span. OTel span attributes are NOT inherited from
-  // the parent, yet the archive processor reads gen_ai.system,
-  // gen_ai.request.model, and llm.call_site off each span it uploads — without
-  // these, tool-body archives land under provider "unknown" with no model or
-  // correlation context (e.g. pokemon.goal.id). Root attributes go first so the
+  // the parent, so copying gen_ai.system, gen_ai.request.model, and
+  // llm.call_site keeps tool spans attributable in Tempo (including
+  // correlation context like pokemon.goal.id). Root attributes go first so the
   // reserved identity keys below always win.
   const toolSpanIdentity: Record<string, string | number | boolean> = {
     ...options.rootAttributes,
@@ -495,8 +493,8 @@ function endTool(
   // credentials (`env`, `cat auth.json`) onto stdout/stderr.
   const stdout = redactText(result.stdout);
   const stderr = redactText(result.stderr);
-  // Dual-track: short snippets stay on Tempo-bound attrs; full bodies use
-  // gen_ai.tool.* keys that LlmArchiveSpanProcessor strips to S3.
+  // Dual-track: short snippets stay on concise attrs; full redacted bodies use
+  // gen_ai.tool.* keys for Tempo blob attributes.
   open.span.setAttributes({
     [`${attrPrefix}.exit_code`]: exitCode,
     [`${attrPrefix}.duration_ms`]: durationMs,

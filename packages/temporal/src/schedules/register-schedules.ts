@@ -53,6 +53,8 @@ export const DELETED_SCHEDULE_IDS = [
   "glitter-corpus-daily",
   // Brim archive sync was retired after llm-gateway superseded Brim's archive.
   "brim-archive-refresh",
+  // Legacy Hub /traces S3 index sync retired after llm-gateway backfill.
+  "llm-archive-index",
 ] as const;
 
 /**
@@ -92,6 +94,7 @@ const RETIRED_WORKFLOW_TYPES: readonly RetiredWorkflowType[] = [
   { workflowType: "runGlitterCorpusChannelBackfill", namespace: "prod" },
   { workflowType: "runGlitterCorpusChannelOverlap", namespace: "prod" },
   { workflowType: "runBrimArchiveRefresh", namespace: "prod" },
+  { workflowType: "runLlmArchiveIndex", namespace: "prod" },
 ] as const;
 
 export async function terminateRetiredWorkflowExecutions(

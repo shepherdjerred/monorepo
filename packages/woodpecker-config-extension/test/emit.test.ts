@@ -4,6 +4,7 @@ import { parse, parseDocument } from "yaml";
 import { z } from "zod";
 import { BUN_CACHE, BUN_CACHE_CONTROL } from "#src/pipeline/cache.ts";
 import { completionStep } from "#src/pipeline/completion.ts";
+import { stormE2eSteps } from "#src/pipeline/lanes/storm-e2e.ts";
 import {
   SOURCE_CACHE_PREPARATION_IMAGE,
   cacheSourceSteps,
@@ -399,7 +400,10 @@ describe("pod shape", () => {
   test("gives every clone, step and service pod requests, limits, and CI labels", () => {
     let services = 0;
     let clones = 0;
-    for (const step of testPipelineSteps()) {
+    for (const step of [
+      ...testPipelineSteps(),
+      ...stormE2eSteps(TEST_IMAGES),
+    ]) {
       if (step.backend === "local") continue;
       const emitted = EmittedServices.parse(
         parse(substitute(emitWorkflow(step, TEST_IDENTITY))),
@@ -491,50 +495,3 @@ test.each(["push", "pull_request", "tag"])(
     );
   },
 );
-
-describe("service entrypoints", () => {
-  test("starts Tempo directly without a shell wrapper", () => {
-    const step = testPipelineSteps().find(
-      (candidate) => candidate.key === "docker-e2e",
-    );
-    expect(step).toBeDefined();
-    if (step === undefined) return;
-    const emitted = z
-      .object({
-        services: z.array(
-          z.object({
-            name: z.string(),
-            entrypoint: z.array(z.string()).optional(),
-            commands: z.array(z.string()).optional(),
-          }),
-        ),
-      })
-      .parse(parse(substitute(emitWorkflow(step, TEST_IDENTITY))));
-    const tempo = emitted.services.find((service) => service.name === "tempo");
-    expect(tempo?.entrypoint).toEqual([
-      "/tempo",
-      "-config.file=/woodpecker/src/github.com/shepherdjerred/monorepo/packages/llm-observability/test/tempo.yaml",
-    ]);
-    expect(tempo?.commands).toBeUndefined();
-  });
-
-  /**
-   * Tempo and MinIO hold quota while their step waits, so a literal group caps
-   * them across every PR and main push; the admission proof counts only that
-   * cap, not one per compute slot.
-   */
-  test("caps docker-e2e's held services with a fixed repository-wide group", () => {
-    const step = testPipelineSteps().find(
-      (candidate) => candidate.key === "docker-e2e",
-    );
-    if (step === undefined) throw new Error("missing docker-e2e");
-    expect(
-      z
-        .object({
-          concurrency: z.object({ limit: z.number(), group: z.string() }),
-        })
-        .parse(parse(substitute(emitWorkflow(step, TEST_IDENTITY))))
-        .concurrency,
-    ).toEqual({ limit: 3, group: "docker-e2e" });
-  });
-});

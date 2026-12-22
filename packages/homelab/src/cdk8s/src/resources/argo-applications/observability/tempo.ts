@@ -24,9 +24,8 @@ const MAX_COMPACTED_BLOCK_BYTES = 67_108_864; // 64 MiB (Tempo default is 100 Gi
 const PARQUET_ROW_GROUP_SIZE_BYTES = 16_000_000; // 16 MB (Tempo default is 100 MB)
 
 /**
- * Large LLM span body attributes kept whole by `max_attribute_bytes` (matching
- * OTel GenAI + Codex tool keys in
- * `packages/llm-observability/src/archive-span-processor.ts`). Storing them as
+ * Large LLM span body attributes kept whole by `max_attribute_bytes` (OTel
+ * GenAI + Codex tool keys). Storing them as
  * vParquet5 dedicated `blob` columns uses dictionary-less zstd compression so
  * high-cardinality JSON bodies cannot blow up the shared `Attrs.Value`
  * `RLE_DICTIONARY` page during compaction or search.

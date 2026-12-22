@@ -439,7 +439,7 @@
         ".": 1,
         "ci": 1,
         "packages/agents": 1,
-        "packages/alert-dashboard": 13,
+        "packages/alert-dashboard": 12,
         "packages/analytics": 5,
         "packages/astro-opengraph-images": 4,
         "packages/better-skill-capped": 1,

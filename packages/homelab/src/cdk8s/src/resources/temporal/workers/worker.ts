@@ -39,7 +39,6 @@ import {
   createTemporalWorkerServiceAccount,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/worker-rbac.ts";
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
-import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
 import { createTemporalPromotionWorker } from "./promotion-worker.ts";
 import { createTemporalRenovateProposalWorker } from "./renovate-proposal-worker.ts";
 import {
@@ -361,7 +360,6 @@ export function createTemporalWorkerDeployment(
       ENVIRONMENT: EnvValue.fromValue("production"),
       DISABLE_AUTOUPDATER: EnvValue.fromValue("1"),
       ...telemetryEnv({ serviceName: "temporal-agent-worker" }),
-      ...llmArchiveEnvVars(),
       NODE_EXTRA_CA_CERTS: EnvValue.fromValue(
         "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt",
       ),

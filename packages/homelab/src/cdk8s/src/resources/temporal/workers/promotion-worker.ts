@@ -21,7 +21,6 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
-import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
 import {
   codexApiKeyEnvVars,
   llmGatewayEnvVars,
@@ -92,7 +91,6 @@ export function createTemporalPromotionWorker(
     serviceAccount,
     envVariables: {
       ...temporalFeatureFlagEnvironment(),
-      ...llmArchiveEnvVars(),
       ...temporalAddressEnv(props.serverServiceName),
       TEMPORAL_NAMESPACE: EnvValue.fromValue("prod"),
       TEMPORAL_WORKER_ROLE: EnvValue.fromValue("promotion"),

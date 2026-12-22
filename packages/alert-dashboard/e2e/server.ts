@@ -37,7 +37,6 @@ import { createFixtureIncidentsServerModule } from "../src/modules/incidents/ser
 import { createFixtureLlmServerModule } from "../src/modules/llm/fixtures.ts";
 import { mergeFixtureModule } from "../src/modules/merge/fixture.ts";
 import { createFixtureSecurityServerModule } from "../src/modules/security/server.ts";
-import { createFixtureTracesServerModule } from "../src/modules/traces/fixtures.ts";
 import { createFixtureTrackerServerModule } from "../src/modules/tracker/fixture-server.ts";
 import { createFixtureInvestigateOptions } from "./fixture-investigate.ts";
 
@@ -391,7 +390,6 @@ const app = createApp({
     await createFixtureIncidentsServerModule(),
     mergeFixtureModule,
     await createFixtureSecurityServerModule(),
-    createFixtureTracesServerModule({ opsIngestToken }).module,
     createFixtureTrackerServerModule(),
     createFixtureLlmServerModule(),
     await createFixtureAgentsServerModule(),

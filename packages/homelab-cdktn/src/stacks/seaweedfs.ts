@@ -399,11 +399,9 @@ export class SeaweedfsStack extends HomelabStack {
     this.consumed({ env: "SUPPORT_BUCKET_NAME", namespace: "scout-prod" });
 
     // LLM request/response archive: gzipped JSON envelopes per LLM call.
-    // Written by packages/llm-observability's LlmArchiveSpanProcessor; one
-    // file per call, key prefix
-    // `llm/<service>/<provider>/YYYY/MM/DD/<traceId>-<spanId>.json.gz`.
-    // 1-year retention to support cost analysis and prompt regression
-    // debugging.
+    // Written by packages/llm-gateway (and historical pre-cutover envelopes),
+    // one file per call. 1-year retention to support cost analysis and prompt
+    // regression debugging.
     const llmArchive = this.consumed({ env: "LLM_ARCHIVE_S3_BUCKET" });
 
     // Durable provider resume state for Temporal agent chats. Unlike the

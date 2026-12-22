@@ -204,7 +204,6 @@ describe("pre-publication push main supersession", () => {
       "trivy",
       "semgrep",
       "playwright-e2e",
-      "docker-e2e",
       "alert-dashboard-sqlite",
       "resume-build",
       "tofu-validate",

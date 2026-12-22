@@ -5,9 +5,6 @@ import {
   mapAlertEventRow,
   mapAlertOccurrenceLabelRow,
   mapAlertOccurrenceRow,
-  mapArchivedSpanRow,
-  mapArchivedTraceRow,
-  mapArchiveWatermarkRow,
   mapChangeEventRow,
   mapDigestRunRow,
   mapEmailOutboxRow,
@@ -276,43 +273,6 @@ export async function spotCheckOpsAndReportTables(
     mapRow: mapOpsFacetRow,
     keyLabel: (r) => r.key,
     fetchPg: (r) => prisma.opsFacet.findUnique({ where: { key: r.key } }),
-    checked,
-  });
-}
-
-export async function spotCheckTraceTables(
-  prisma: PrismaClient,
-  db: Database,
-  checked: Record<HubTableName, number>,
-): Promise<void> {
-  await spotCheckTable({
-    db,
-    table: "archived_spans",
-    orderBy: '"s3_key" ASC',
-    mapRow: mapArchivedSpanRow,
-    keyLabel: (r) => r.s3Key,
-    fetchPg: (r) =>
-      prisma.archivedSpan.findUnique({ where: { s3Key: r.s3Key } }),
-    checked,
-  });
-  await spotCheckTable({
-    db,
-    table: "archived_traces",
-    orderBy: '"trace_id" ASC',
-    mapRow: mapArchivedTraceRow,
-    keyLabel: (r) => r.traceId,
-    fetchPg: (r) =>
-      prisma.archivedTrace.findUnique({ where: { traceId: r.traceId } }),
-    checked,
-  });
-  await spotCheckTable({
-    db,
-    table: "archive_watermarks",
-    orderBy: '"prefix" ASC',
-    mapRow: mapArchiveWatermarkRow,
-    keyLabel: (r) => r.prefix,
-    fetchPg: (r) =>
-      prisma.archiveWatermark.findUnique({ where: { prefix: r.prefix } }),
     checked,
   });
 }

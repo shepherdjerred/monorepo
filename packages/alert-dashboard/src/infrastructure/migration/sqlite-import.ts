@@ -21,12 +21,10 @@ import {
 import { systemClock } from "#shared/time";
 
 export const DEFAULT_LEGACY_LEDGER_PATH = "/data/alert-dashboard.db";
-export const DEFAULT_LEGACY_TRACES_PATH = "/data/llm-traces-index.db";
 
 export type HubCutoverOptions = {
   readonly databaseUrl: string;
   readonly ledgerPath: string;
-  readonly tracesPath: string;
   /** When true, runs copy + parity verification without writing the cutover marker. */
   readonly rehearsal?: boolean | undefined;
 };
@@ -47,7 +45,6 @@ export type HubCutoverResult =
       readonly action: "imported_and_verified";
       readonly recordedMarker: boolean;
       readonly ledgerSourcePath: string | null;
-      readonly tracesSourcePath: string | null;
       readonly parity: ParityVerificationReport;
     };
 
@@ -56,13 +53,13 @@ export type HubCutoverResult =
  *
  * 1. Exits early if PostgreSQL already holds the completed cutover marker,
  *    without touching the legacy SQLite volume.
- * 2. If neither legacy SQLite file exists (fresh cluster), records an
+ * 2. If the legacy SQLite file does not exist (fresh cluster), records an
  *    `empty_init` marker and exits cleanly.
- * 3. Stages existing SQLite files (including `-wal`/`-shm`) to a private temp
- *    directory, checkpoints WAL on the disposable copy, copies all 17 tables
- *    inside one PostgreSQL transaction, verifies exact counts + field-level
- *    spot checks + Hub read paths, and writes the cutover marker ONLY after
- *    every parity check passes.
+ * 3. Stages the existing SQLite file (including `-wal`/`-shm`) to a private
+ *    temp directory, checkpoints WAL on the disposable copy, copies all 14
+ *    tables inside one PostgreSQL transaction, verifies exact counts +
+ *    field-level spot checks + Hub read paths, and writes the cutover marker
+ *    ONLY after every parity check passes.
  */
 async function finishEmptyInit(
   prisma: ReturnType<typeof createPrismaClient>,
@@ -90,7 +87,6 @@ async function finishVerifiedCutover(input: {
   readonly prisma: ReturnType<typeof createPrismaClient>;
   readonly rehearsal: boolean;
   readonly ledgerSourcePath: string | null;
-  readonly tracesSourcePath: string | null;
   readonly parity: ParityVerificationReport;
 }): Promise<HubCutoverResult> {
   if (!input.rehearsal) {
@@ -98,7 +94,7 @@ async function finishVerifiedCutover(input: {
       status: "completed",
       completedAtNs: systemClock.now().epochNanoseconds,
       ledgerSourcePath: input.ledgerSourcePath,
-      tracesSourcePath: input.tracesSourcePath,
+      tracesSourcePath: null,
       tableCounts: input.parity.postgresCounts,
       parityVerified: true,
     });
@@ -107,7 +103,6 @@ async function finishVerifiedCutover(input: {
     action: "imported_and_verified",
     recordedMarker: !input.rehearsal,
     ledgerSourcePath: input.ledgerSourcePath,
-    tracesSourcePath: input.tracesSourcePath,
     parity: input.parity,
   };
 }
@@ -118,7 +113,6 @@ export async function runHubSqliteCutover(
   const rehearsal = options.rehearsal ?? false;
   const prisma = createPrismaClient(options.databaseUrl);
   let ledger: StagedSqliteHandle | null = null;
-  let traces: StagedSqliteHandle | null = null;
 
   try {
     const existing = await readCutoverState(prisma);
@@ -132,24 +126,22 @@ export async function runHubSqliteCutover(
     }
 
     ledger = await stageAndOpenSqlite(options.ledgerPath);
-    traces = await stageAndOpenSqlite(options.tracesPath);
 
-    if (ledger === null && traces === null) {
+    if (ledger === null) {
       return await finishEmptyInit(prisma, rehearsal);
     }
 
-    await copySqliteToPostgres(prisma, { ledger, traces });
-    const parity = await verifySqliteImportParity(prisma, { ledger, traces });
+    await copySqliteToPostgres(prisma, { ledger });
+    const parity = await verifySqliteImportParity(prisma, { ledger });
 
     return await finishVerifiedCutover({
       prisma,
       rehearsal,
-      ledgerSourcePath: ledger?.sourcePath ?? null,
-      tracesSourcePath: traces?.sourcePath ?? null,
+      ledgerSourcePath: ledger.sourcePath,
       parity,
     });
   } finally {
-    await Promise.all([ledger?.release(), traces?.release()]);
+    await ledger?.release();
     await prisma.$disconnect();
   }
 }
@@ -160,7 +152,6 @@ function parseCliOptions(): HubCutoverOptions {
     options: {
       "database-url": { type: "string" },
       "ledger-path": { type: "string" },
-      "traces-path": { type: "string" },
       rehearsal: { type: "boolean", default: false },
     },
     strict: true,
@@ -173,14 +164,9 @@ function parseCliOptions(): HubCutoverOptions {
     values["ledger-path"] ??
     Bun.env["LEGACY_SQLITE_PATH"] ??
     DEFAULT_LEGACY_LEDGER_PATH;
-  const tracesPath =
-    values["traces-path"] ??
-    Bun.env["LEGACY_TRACES_INDEX_PATH"] ??
-    DEFAULT_LEGACY_TRACES_PATH;
   return {
     databaseUrl,
     ledgerPath,
-    tracesPath,
     rehearsal: values.rehearsal,
   };
 }

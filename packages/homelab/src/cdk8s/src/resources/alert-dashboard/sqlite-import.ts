@@ -7,7 +7,6 @@ import type { FirstPartyInitContainer } from "@shepherdjerred/homelab/cdk8s/src/
 
 const LEGACY_DATA_PATH = "/data";
 const LEGACY_SQLITE_PATH = `${LEGACY_DATA_PATH}/alert-dashboard.db`;
-const LEGACY_TRACES_INDEX_PATH = `${LEGACY_DATA_PATH}/llm-traces-index.db`;
 
 /** Builds one Prisma `migrate deploy` init container for a Hub database module. */
 export function prismaMigrateContainer(options: {
@@ -56,7 +55,6 @@ export function sqliteImportContainer(
     envVariables: {
       ...hubEnv,
       LEGACY_SQLITE_PATH: EnvValue.fromValue(LEGACY_SQLITE_PATH),
-      LEGACY_TRACES_INDEX_PATH: EnvValue.fromValue(LEGACY_TRACES_INDEX_PATH),
       HOME: EnvValue.fromValue("/tmp"),
     },
   };

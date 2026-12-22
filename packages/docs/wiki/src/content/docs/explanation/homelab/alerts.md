@@ -96,8 +96,8 @@ schedule, routing, quiet-suppression, and deep-link contracts.
 
 ## PostgreSQL persistence boundary
 
-Hub stores its alert ledger, ops snapshots, facets, report/digest archives, and
-365-day LLM trace archive index in its own single-instance PostgreSQL 18 cluster
+Hub stores its alert ledger, ops snapshots, facets, and report/digest archives
+in its own single-instance PostgreSQL 18 cluster
 (`alert-dashboard-postgresql`, provisioned via `singleAppDatabase()` on a 32 GiB
 `zfs-ssd-lz4` volume with Velero backups and `argocd.argoproj.io/sync-options:
 Delete=false`). It runs through Prisma 7 (`@prisma/adapter-pg`) alongside the
@@ -117,8 +117,8 @@ consoles, and lets Hub's web server run with no local data volume mount.
 During step 1 of the cutover, the deployment keeps the `Recreate` strategy and
 mounts the legacy `alert-dashboard-data` PVC `readOnly: true` exclusively on a
 one-shot `sqlite-import` init container (after `prisma-migrate`). The importer
-stages any legacy SQLite files (`alert-dashboard.db` and `llm-traces-index.db`,
-including `-wal`/`-shm` companions) into `/tmp`, copies all 17 tables in one
+stages the legacy SQLite file (`alert-dashboard.db`,
+including `-wal`/`-shm` companions) into `/tmp`, copies all 14 tables in one
 PostgreSQL transaction, verifies exact row counts, field-level spot checks, and
 Hub read-path parity, and records a `sqlite_cutover_state` completion marker so
 subsequent restarts skip the import. Step 2 removes the legacy PVC only after

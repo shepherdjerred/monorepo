@@ -579,8 +579,7 @@ holds every `pr-light` slot's largest pod (the checkout or the step) at once,
 so a light check never waits behind verify for a slot or for quota. Verify,
 browser, medium, Gradle, Cargo, dry-run and service workflows stay in `pr`.
 Main pushes keep these workflows in the main pool, and background work stays
-in `pr`. `docker-e2e` shares the fixed `docker-e2e` concurrency group (limit 3) across every PR and main push, which bounds the Tempo and MinIO services it
-holds while its step waits for compute quota.
+in `pr`.
 
 The step dump (`dump-steps.ts`) records a `checkout` tier on every workflow
 that clones, so the admission check can size a reserve that holds a whole

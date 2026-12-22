@@ -208,7 +208,7 @@ export function hubModuleRegistrationEdits(
       apply: (text) => {
         const withImport = insertBefore(
           text,
-          'import { TraceDetailPage, TracesListPage } from "#modules/traces/client.tsx";',
+          'import { openQuickCreateIssue } from "#modules/tracker/store.ts";',
           `import { ${pascal}Page } from "#modules/${name}/client.tsx";\n`,
           `${HUB_ROOT}/src/client/router.tsx`,
         );
@@ -231,7 +231,7 @@ export function hubModuleRegistrationEdits(
       apply: (text) => {
         const withImport = insertBefore(
           text,
-          'import { createTracesServerModule } from "../modules/traces/server.ts";',
+          'import { createTrackerServerModule } from "../modules/tracker/server.ts";',
           `import { create${pascal}ServerModule } from "../modules/${name}/server.ts";\n`,
           `${HUB_ROOT}/src/server/modules.ts`,
         );

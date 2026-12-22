@@ -22,12 +22,10 @@ import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zf
 import versions, {
   firstPartyImageRecipe,
 } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
-import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { peerUserbotIds } from "@shepherdjerred/homelab/cdk8s/src/resources/userbot-ids.ts";
 import {
   telemetryEnv,
-  seaweedfsS3,
   flagsEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
@@ -208,12 +206,6 @@ model = "gpt-6.1-sol"
     "arcade-credential-secret",
     credentials.name,
   );
-  const archiveItem = seaweedfsS3.item(chart, "arcade-archive");
-  const archiveSecret = Secret.fromSecretName(
-    chart,
-    "arcade-archive-secret",
-    archiveItem.name,
-  );
   return {
     image: firstPartyImageRecipe("arcade"),
     envVariables: {
@@ -250,13 +242,6 @@ model = "gpt-6.1-sol"
       CODEX_HOME: EnvValue.fromValue("/data/goal-auth/codex"),
       LIBVA_DRIVER_NAME: EnvValue.fromValue("iHD"),
       ...telemetryEnv({ serviceName: "arcade", serviceNameFirst: true }),
-      ...seaweedfsS3.credentialsEnv(archiveSecret),
-      AWS_ENDPOINT_URL: EnvValue.fromValue(seaweedfsS3.endpoint),
-      S3_ENDPOINT: EnvValue.fromValue(seaweedfsS3.endpoint),
-      S3_FORCE_PATH_STYLE: EnvValue.fromValue("true"),
-      AWS_REGION: EnvValue.fromValue("us-east-1"),
-      ...llmArchiveEnvVars(),
-      LLM_ARCHIVE_S3_PREFIX: EnvValue.fromValue("goals/arcade"),
     },
     securityContext: {
       ...restrictedContainer(1000),

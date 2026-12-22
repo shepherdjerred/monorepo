@@ -28,7 +28,6 @@ import {
   searchExperimentsSource,
   searchInternalIncidents,
   searchInternalSecurity,
-  searchInternalTraces,
   searchTrackerSource,
   type FetchLike,
   type InternalRequestFn,
@@ -294,9 +293,6 @@ export function createSearchHandlers(
       if (scope === "all") {
         add("security", (signal) =>
           searchInternalSecurity(internalRequest, parsed.q, signal),
-        );
-        add("traces", (signal) =>
-          searchInternalTraces(internalRequest, parsed.q, signal),
         );
       }
 

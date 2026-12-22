@@ -68,18 +68,6 @@ export const SecurityFindingsListSchema = z.array(
   }),
 );
 
-export const TracesSearchSchema = itemsOf(
-  z.object({
-    traceId: z.string().min(1),
-    service: z.string().nullable().optional(),
-    rootSpanName: z.string().nullable().optional(),
-    errorCount: z.number().int().nonnegative().optional(),
-    rootServiceName: z.string().nullable().optional(),
-    rootTraceName: z.string().nullable().optional(),
-    status: z.string().optional(),
-  }),
-);
-
 export const AgentsDiscoverSchema = z.object({
   query: z.string(),
   hits: z.array(

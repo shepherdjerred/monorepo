@@ -301,8 +301,7 @@ A root check, `check-ci-admission-budget.ts`, rules that out. It proves that
 every in-flight workflow's services plus the largest step always fit the
 budget. Most services use the small `SERVICE_TIER`. Paper needs a larger
 reservation, so its workflow has a shared concurrency cap across agents and
-PRs. The `docker-e2e` lane's Tempo and MinIO have a cap too, so their held
-quota stays bounded however many PRs run it. Each cap sits at or above the
+PRs. The cap sits at or above the
 most that ran at once, so the proof accounts for it without reducing the
 checks.
 

@@ -8,9 +8,6 @@ import {
   mapAlertEventRow,
   mapAlertOccurrenceLabelRow,
   mapAlertOccurrenceRow,
-  mapArchivedSpanRow,
-  mapArchivedTraceRow,
-  mapArchiveWatermarkRow,
   mapChangeEventRow,
   mapDigestRunRow,
   mapEmailOutboxRow,
@@ -83,9 +80,6 @@ async function clearTargetTables(prisma: PrismaClient): Promise<void> {
   await prisma.digestRun.deleteMany();
   await prisma.reportRun.deleteMany();
   await prisma.opsFacet.deleteMany();
-  await prisma.archivedSpan.deleteMany();
-  await prisma.archivedTrace.deleteMany();
-  await prisma.archiveWatermark.deleteMany();
 }
 
 async function copyAlertTables(
@@ -201,46 +195,16 @@ async function copyOpsAndReportTables(
   });
 }
 
-async function copyTraceTables(
-  prisma: PrismaClient,
-  db: Database,
-  counts: Record<string, number>,
-): Promise<void> {
-  counts["archived_spans"] = await streamTableInBatches({
-    db,
-    table: "archived_spans",
-    batchSize: COMPACT_BATCH_SIZE,
-    mapRow: mapArchivedSpanRow,
-    insertBatch: (data) => prisma.archivedSpan.createMany({ data }),
-  });
-  counts["archived_traces"] = await streamTableInBatches({
-    db,
-    table: "archived_traces",
-    batchSize: COMPACT_BATCH_SIZE,
-    mapRow: mapArchivedTraceRow,
-    insertBatch: (data) => prisma.archivedTrace.createMany({ data }),
-  });
-  counts["archive_watermarks"] = await streamTableInBatches({
-    db,
-    table: "archive_watermarks",
-    batchSize: COMPACT_BATCH_SIZE,
-    mapRow: mapArchiveWatermarkRow,
-    insertBatch: (data) => prisma.archiveWatermark.createMany({ data }),
-  });
-}
-
 /**
- * Streams every row from the staged SQLite ledger and trace index snapshots
- * into PostgreSQL in bounded batches, preserving exact IDs, nanosecond
- * timestamps, JSON payloads, and trace rollups. Safe to retry: target tables
- * are cleared before copying and the cutover marker is written only after
- * parity verification succeeds.
+ * Streams every row from the staged SQLite ledger snapshot into PostgreSQL in
+ * bounded batches, preserving exact IDs, nanosecond timestamps, and JSON
+ * payloads. Safe to retry: target tables are cleared before copying and the
+ * cutover marker is written only after parity verification succeeds.
  */
 export async function copySqliteToPostgres(
   prisma: PrismaClient,
   snapshots: {
     readonly ledger: StagedSqliteHandle | null;
-    readonly traces: StagedSqliteHandle | null;
   },
 ): Promise<HubTableCounts> {
   const counts = emptyTableCounts();
@@ -248,9 +212,6 @@ export async function copySqliteToPostgres(
   if (snapshots.ledger !== null) {
     await copyAlertTables(prisma, snapshots.ledger.db, counts);
     await copyOpsAndReportTables(prisma, snapshots.ledger.db, counts);
-  }
-  if (snapshots.traces !== null) {
-    await copyTraceTables(prisma, snapshots.traces.db, counts);
   }
   return counts;
 }
@@ -314,9 +275,6 @@ export async function readPostgresCounts(
     digestRun,
     reportRun,
     opsFacet,
-    archivedSpans,
-    archivedTraces,
-    archiveWatermarks,
   ] = await Promise.all([
     prisma.alertOccurrence.count(),
     prisma.alertEvent.count(),
@@ -332,9 +290,6 @@ export async function readPostgresCounts(
     prisma.digestRun.count(),
     prisma.reportRun.count(),
     prisma.opsFacet.count(),
-    prisma.archivedSpan.count(),
-    prisma.archivedTrace.count(),
-    prisma.archiveWatermark.count(),
   ]);
   return {
     AlertOccurrence: alertOccurrence,
@@ -351,8 +306,5 @@ export async function readPostgresCounts(
     DigestRun: digestRun,
     ReportRun: reportRun,
     OpsFacet: opsFacet,
-    archived_spans: archivedSpans,
-    archived_traces: archivedTraces,
-    archive_watermarks: archiveWatermarks,
   };
 }

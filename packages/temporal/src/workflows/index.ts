@@ -158,7 +158,6 @@ import { runExternalAccountMonitoring as _runExternalAccountMonitoring } from ".
 import * as opsSnapshot from "./ops-snapshot.ts";
 import * as agentDeliverySync from "./ops/agent-delivery-sync.ts";
 import * as opsCiDashboard from "./ops/ci-dashboard.ts";
-import * as llmArchiveIndex from "./ops/llm-archive-index.ts";
 import { runAnthropicBatchReconciliation as _runAnthropicBatchReconciliation } from "./ops/reconcile-anthropic-batches.ts";
 import { runRenovateDeltaEnrichment as _runRenovateDeltaEnrichment } from "./ops/renovate-delta-enrichment.ts";
 import * as renovate from "./ops/renovate-automation.ts";
@@ -376,7 +375,6 @@ export const runRenovateDeltaEnrichment = () => _runRenovateDeltaEnrichment();
 export const runDailyRenovateRanking = renovate.runDailyRenovateRanking;
 export const runRenovateBundleDispatch = renovate.runRenovateBundleDispatch;
 export const runRenovateProposalCanary = renovate.runRenovateProposalCanary;
-export const runLlmArchiveIndex = llmArchiveIndex.runLlmArchiveIndex;
 export const runOpsDigest = opsSnapshot.runOpsDigest;
 export const agentChatWorkflow = agentChat.agentChatWorkflow;
 export const agentChatTurnReceiptWorkflow =

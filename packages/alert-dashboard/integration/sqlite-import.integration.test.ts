@@ -3,7 +3,6 @@ import { chmod, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Temporal } from "@js-temporal/polyfill";
-import { LlmTraceArchiveStore } from "@shepherdjerred/llm-observability/archive-index";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { toReportRunScalarFields } from "#application/reports/report-mappers";
@@ -509,77 +508,18 @@ function seedOpsAndReportTables(db: Database, now: Temporal.Instant): void {
   );
 }
 
-function seedTracesSqlite(tracesPath: string, now: Temporal.Instant): void {
-  const tracesStore = LlmTraceArchiveStore.open(tracesPath);
-  const traceId = "abcdef0123456789abcdef0123456789";
-  tracesStore.ingest({
-    rows: [
-      {
-        s3Key: `llm/scout-backend/openai/2026/11/24/${traceId}-s1.json.gz`,
-        traceId,
-        spanId: "s1",
-        capturedAtMs: now.epochMilliseconds - 60_000,
-        service: "scout-backend",
-        provider: "openai",
-        callSite: "match-review",
-        requestModel: "gpt-5.4",
-        responseModel: "gpt-5.4",
-        responseId: "resp_1",
-        finishReason: "stop",
-        inputTokens: 450,
-        outputTokens: 130,
-        cacheReadTokens: 200,
-        cacheCreationTokens: 0,
-        hasToolIo: true,
-        bytesCompressed: 390,
-        bytesUncompressed: 1400,
-      },
-      {
-        s3Key: `llm/scout-backend/openai/2026/11/24/${traceId}-s2.json.gz`,
-        traceId,
-        spanId: "s2",
-        capturedAtMs: now.epochMilliseconds - 55_000,
-        service: "scout-backend",
-        provider: "openai",
-        callSite: "match-summary",
-        requestModel: "gpt-5.4-mini",
-        responseModel: "gpt-5.4-mini",
-        responseId: "resp_2",
-        finishReason: "error",
-        inputTokens: 150,
-        outputTokens: 40,
-        cacheReadTokens: 0,
-        cacheCreationTokens: 16,
-        hasToolIo: false,
-        bytesCompressed: 180,
-        bytesUncompressed: 520,
-      },
-    ],
-    watermarks: [
-      {
-        prefix: "llm/scout-backend/openai",
-        lastDateKey: "2026/11/24",
-        updatedAtMs: now.epochMilliseconds - 5000,
-      },
-    ],
-  });
-  tracesStore.close();
-}
-
 /**
- * Seeds a realistic legacy SQLite ledger + trace archive index with active
- * uncheckpointed WAL frames, then locks the directory (`0555`) and files
- * (`0444`) to simulate a Kubernetes `readOnly: true` PVC mount.
+ * Seeds a realistic legacy SQLite ledger with active uncheckpointed WAL frames,
+ * then locks the directory (`0555`) and files (`0444`) to simulate a Kubernetes
+ * `readOnly: true` PVC mount.
  */
 async function createReadOnlyLegacySqliteFixture(): Promise<{
   readonly dir: string;
   readonly ledgerPath: string;
-  readonly tracesPath: string;
   readonly cleanup: () => Promise<void>;
 }> {
   const dir = await mkdtemp(path.join(tmpdir(), "hub-ro-sqlite-fixture-"));
   const ledgerPath = path.join(dir, "alert-dashboard.db");
-  const tracesPath = path.join(dir, "llm-traces-index.db");
   const now = Temporal.Instant.from("2026-11-24T18:00:00Z");
 
   const db = new Database(ledgerPath, { create: true });
@@ -604,32 +544,26 @@ async function createReadOnlyLegacySqliteFixture(): Promise<{
   db.close(false);
   walHold.close(false);
 
-  seedTracesSqlite(tracesPath, now);
-
-  for (const base of [ledgerPath, tracesPath]) {
-    for (const suffix of ["", "-wal", "-shm"] as const) {
-      const target = `${base}${suffix}`;
-      if (await Bun.file(target).exists()) {
-        await chmod(target, 0o444);
-      }
+  for (const suffix of ["", "-wal", "-shm"] as const) {
+    const target = `${ledgerPath}${suffix}`;
+    if (await Bun.file(target).exists()) {
+      await chmod(target, 0o444);
     }
   }
   await chmod(dir, 0o555);
 
   const cleanup = async (): Promise<void> => {
     await chmod(dir, 0o755);
-    for (const base of [ledgerPath, tracesPath]) {
-      for (const suffix of ["", "-wal", "-shm"] as const) {
-        const target = `${base}${suffix}`;
-        if (await Bun.file(target).exists()) {
-          await chmod(target, 0o644);
-        }
+    for (const suffix of ["", "-wal", "-shm"] as const) {
+      const target = `${ledgerPath}${suffix}`;
+      if (await Bun.file(target).exists()) {
+        await chmod(target, 0o644);
       }
     }
     await rm(dir, { recursive: true, force: true });
   };
 
-  return { dir, ledgerPath, tracesPath, cleanup };
+  return { dir, ledgerPath, cleanup };
 }
 
 beforeAll(setupPostgresFixture, 60_000);
@@ -637,13 +571,12 @@ beforeEach(resetDatabase);
 afterAll(teardownPostgresFixture, 60_000);
 
 describe("Hub SQLite -> PostgreSQL 18 cutover importer and parity verifier", () => {
-  it("imports a 0555/0444 read-only WAL SQLite ledger + trace index with full parity and skips idempotently on second run", async () => {
+  it("imports a 0555/0444 read-only WAL SQLite ledger with full parity and skips idempotently on second run", async () => {
     const fixture = await createReadOnlyLegacySqliteFixture();
     try {
       const firstRun = await runHubSqliteCutover({
         databaseUrl: pgFixture.databaseUrl,
         ledgerPath: fixture.ledgerPath,
-        tracesPath: fixture.tracesPath,
       });
 
       expect(firstRun.action).toBe("imported_and_verified");
@@ -666,9 +599,6 @@ describe("Hub SQLite -> PostgreSQL 18 cutover importer and parity verifier", () 
         DigestRun: 1,
         ReportRun: 1,
         OpsFacet: 2,
-        archived_spans: 2,
-        archived_traces: 1,
-        archive_watermarks: 1,
       });
       expect(firstRun.parity.postgresCounts).toEqual(
         firstRun.parity.sqliteCounts,
@@ -685,7 +615,6 @@ describe("Hub SQLite -> PostgreSQL 18 cutover importer and parity verifier", () 
       const secondRun = await runHubSqliteCutover({
         databaseUrl: pgFixture.databaseUrl,
         ledgerPath: "/nonexistent/alert-dashboard.db",
-        tracesPath: "/nonexistent/llm-traces-index.db",
       });
       expect(secondRun.action).toBe("skipped_already_completed");
     } finally {
@@ -699,7 +628,6 @@ describe("Hub SQLite -> PostgreSQL 18 cutover importer and parity verifier", () 
       const rehearsal = await runHubSqliteCutover({
         databaseUrl: pgFixture.databaseUrl,
         ledgerPath: fixture.ledgerPath,
-        tracesPath: fixture.tracesPath,
         rehearsal: true,
       });
       expect(rehearsal.action).toBe("imported_and_verified");
@@ -715,23 +643,22 @@ describe("Hub SQLite -> PostgreSQL 18 cutover importer and parity verifier", () 
       });
 
       const ledger = await stageAndOpenSqlite(fixture.ledgerPath);
-      const traces = await stageAndOpenSqlite(fixture.tracesPath);
       try {
         await expect(
-          verifySqliteImportParity(pgFixture.prisma, { ledger, traces }),
+          verifySqliteImportParity(pgFixture.prisma, { ledger }),
         ).rejects.toThrow(/Parity mismatch at AlertOccurrence/u);
 
-        // Restore timestamp, tamper with trace row count.
+        // Restore timestamp, tamper with OpsFacet row count.
         await pgFixture.prisma.alertOccurrence.update({
           where: { id: OCC_1 },
           data: { startedAtNs: PRECISE_NS },
         });
-        await pgFixture.prisma.archivedSpan.deleteMany();
+        await pgFixture.prisma.opsFacet.deleteMany();
         await expect(
-          verifySqliteImportParity(pgFixture.prisma, { ledger, traces }),
-        ).rejects.toThrow(/row count mismatch.*archived_spans/u);
+          verifySqliteImportParity(pgFixture.prisma, { ledger }),
+        ).rejects.toThrow(/row count mismatch.*OpsFacet/u);
       } finally {
-        await Promise.all([ledger?.release(), traces?.release()]);
+        await ledger?.release();
       }
     } finally {
       await fixture.cleanup();
@@ -742,7 +669,6 @@ describe("Hub SQLite -> PostgreSQL 18 cutover importer and parity verifier", () 
     const first = await runHubSqliteCutover({
       databaseUrl: pgFixture.databaseUrl,
       ledgerPath: "/tmp/hub-definitely-missing-ledger.db",
-      tracesPath: "/tmp/hub-definitely-missing-traces.db",
     });
     expect(first.action).toBe("empty_init");
     if (first.action !== "empty_init") throw new Error("Expected empty_init");
@@ -751,7 +677,6 @@ describe("Hub SQLite -> PostgreSQL 18 cutover importer and parity verifier", () 
     const repeat = await runHubSqliteCutover({
       databaseUrl: pgFixture.databaseUrl,
       ledgerPath: "/tmp/hub-definitely-missing-ledger.db",
-      tracesPath: "/tmp/hub-definitely-missing-traces.db",
     });
     expect(repeat.action).toBe("skipped_already_completed");
   });

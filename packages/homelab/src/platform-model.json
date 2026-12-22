@@ -615,28 +615,13 @@
     },
     {
       "bucket": "llm-archive",
-      "namespace": "arcade",
-      "env": "LLM_ARCHIVE_S3_BUCKET"
-    },
-    {
-      "bucket": "llm-archive",
       "namespace": "llm-gateway",
       "env": "SEAWEEDFS_BUCKET"
     },
     {
       "bucket": "llm-archive",
-      "namespace": "scout-beta",
-      "env": "LLM_ARCHIVE_S3_BUCKET"
-    },
-    {
-      "bucket": "llm-archive",
-      "namespace": "scout-prod",
-      "env": "LLM_ARCHIVE_S3_BUCKET"
-    },
-    {
-      "bucket": "llm-archive",
       "namespace": "temporal",
-      "env": "LLM_ARCHIVE_S3_BUCKET"
+      "env": "REPORT_RECEIPT_BUCKET"
     },
     {
       "bucket": "private-sjer-red",

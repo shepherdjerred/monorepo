@@ -50,7 +50,6 @@ export default recommended({
         "src/client/modules.ts",
         "src/server/modules.ts",
         "e2e/server.ts",
-        "e2e/traces.spec.ts",
       ],
       // These files use relative imports to mount existing feature modules.
       rules: { "custom-rules/no-parent-imports": "off" },

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import {
-  buildLlmTraceQl,
   errorTraceQuery,
   slowTraceQuery,
   TempoClient,
@@ -162,7 +161,7 @@ describe("TempoClient.search", () => {
 
     const client = new TempoClient({ baseUrl: "http://tempo:3200", fetch });
     const result = await client.search({
-      query: buildLlmTraceQl({ service: "scout-backend" }),
+      query: '{ resource.service.name = "scout-backend" }',
       start,
       end,
       limit: 20,
@@ -410,46 +409,5 @@ describe("TempoClient.health and getTrace", () => {
       ["aabbccddeeff0011", "error"],
       ["aabbccddeeff0022", "ok"],
     ]);
-  });
-});
-
-describe("buildLlmTraceQl", () => {
-  test("builds base LLM query and narrows with escaped filters", () => {
-    expect(buildLlmTraceQl({})).toBe(
-      '{ span.gen_ai.system != "" || span.gen_ai.operation.name != "" || span.gen_ai.request.model != "" }',
-    );
-
-    const query = buildLlmTraceQl({
-      service: "scout-backend",
-      environment: "prod",
-      workload: String.raw`report\"v2`,
-      provider: "openai",
-      model: "openai/gpt-5.4-mini",
-      status: "error",
-      subjectId: "user-1",
-      minDurationMs: 500,
-    });
-    expect(query).toContain('resource.service.name = "scout-backend"');
-    expect(query).toContain('resource.deployment.environment.name = "prod"');
-    expect(query).toContain(String.raw`span.llm.call_site = "report\\\"v2"`);
-    expect(query).toContain('span.gen_ai.system = "openai"');
-    expect(query).toContain(
-      'span.gen_ai.request.model = "openai/gpt-5.4-mini"',
-    );
-    expect(query).toContain("status = error");
-    expect(query).toContain('span.llm.subject.id = "user-1"');
-    expect(query).toContain("duration >= 500ms");
-  });
-
-  test("rejects control characters and invalid durations", () => {
-    expect(() => buildLlmTraceQl({ workload: "bad\nline" })).toThrow(
-      /control characters/iu,
-    );
-    expect(() => buildLlmTraceQl({ service: "null\u0000byte" })).toThrow(
-      /control characters/iu,
-    );
-    expect(() => buildLlmTraceQl({ minDurationMs: -5 })).toThrow(
-      /minDurationMs/iu,
-    );
   });
 });

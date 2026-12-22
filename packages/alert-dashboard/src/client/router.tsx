@@ -35,8 +35,6 @@ import {
   reportsSearch,
   reviewSearch,
   serviceSearch,
-  traceDetailSearch,
-  tracesSearch,
 } from "./routes/search.ts";
 import { Shell } from "./shell.tsx";
 import { createSecurityRoutes } from "./security-routes.tsx";
@@ -56,7 +54,6 @@ import {
   NewPage as NewExperimentPage,
 } from "#modules/experiments/client.tsx";
 import { createLlmRoutes } from "#modules/llm/client.tsx";
-import { TraceDetailPage, TracesListPage } from "#modules/traces/client.tsx";
 import { openQuickCreateIssue } from "#modules/tracker/store.ts";
 
 function NotFoundPage(): React.JSX.Element {
@@ -82,7 +79,6 @@ function RouteError(): React.JSX.Element {
 const IdParams = z.object({ id: z.string() });
 const DigestParams = z.object({ kind: z.string(), periodKey: z.string() });
 const IncidentParams = z.object({ ref: z.string() });
-const TraceParams = z.object({ traceId: z.string() });
 const AgentParams = z.object({ key: z.string() });
 
 function useRouteParams<T>(schema: z.ZodType<T>): T {
@@ -324,21 +320,6 @@ const incidentRoute = createRoute({
 
 const mergeRoute = pageRoute("/merge", MergePage);
 
-// Traces.
-const tracesRoute = createRoute({
-  ...route("/traces"),
-  validateSearch: tracesSearch,
-  component: routePage(TracesListPage),
-});
-const traceRoute = createRoute({
-  ...route("/traces/$traceId"),
-  validateSearch: traceDetailSearch,
-  component: function TraceRoute() {
-    const { traceId } = useRouteParams(TraceParams);
-    return <TraceDetailPage traceId={traceId} />;
-  },
-});
-
 // Agents.
 const agentsRoute = createRoute({
   ...route("/agents"),
@@ -431,8 +412,6 @@ export const routeTree = rootRoute.addChildren([
   declareIncidentRoute,
   incidentRoute,
   mergeRoute,
-  tracesRoute,
-  traceRoute,
   agentsRoute,
   agentsArchiveRoute,
   agentDetailRoute,

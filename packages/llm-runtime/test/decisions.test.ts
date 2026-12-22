@@ -25,11 +25,6 @@ import {
   type Tracer,
   type TracerProvider,
 } from "@opentelemetry/api";
-import {
-  LlmArchiveSpanProcessor,
-  type ArchiveConfig,
-  type LlmArchiveSpanProcessorOptions,
-} from "@shepherdjerred/llm-observability";
 import { resetOtelGlobals } from "@shepherdjerred/llm-observability/otel-globals";
 import { withLlmSubjectSpan } from "@shepherdjerred/llm-observability/subject";
 import {
@@ -43,9 +38,37 @@ import { Registry } from "prom-client";
 import { afterEach, describe, expect, test } from "vitest";
 import { z } from "zod";
 
-type ArchiveSpan = Parameters<LlmArchiveSpanProcessor["onEnd"]>[0];
-type ArchiveInnerProcessor = LlmArchiveSpanProcessorOptions["inner"];
-type ArchiveUploader = NonNullable<LlmArchiveSpanProcessorOptions["uploader"]>;
+type RecordedSpanEvent = {
+  readonly name: string;
+  readonly attributes: Attributes;
+  readonly time: HrTime;
+  readonly droppedAttributesCount: number;
+};
+
+type RecordedSpan = {
+  readonly name: string;
+  readonly kind: SpanKind;
+  readonly spanContext: () => SpanContext;
+  readonly startTime: HrTime;
+  readonly endTime: HrTime;
+  readonly status: SpanStatus;
+  readonly attributes: Record<string, AttributeValue | undefined>;
+  readonly links: Link[];
+  readonly events: RecordedSpanEvent[];
+  readonly duration: HrTime;
+  readonly ended: boolean;
+  readonly resource: {
+    readonly attributes: Record<string, string>;
+  };
+  readonly instrumentationScope: {
+    readonly name: string;
+    readonly version: string;
+  };
+  readonly droppedAttributesCount: number;
+  readonly droppedEventsCount: number;
+  readonly droppedLinksCount: number;
+  readonly parentSpanContext?: SpanContext;
+};
 
 class TestContextManager implements ContextManager {
   private readonly storage = new AsyncLocalStorage<Context>();
@@ -104,10 +127,10 @@ class TestSpan implements Span {
   status: SpanStatus = { code: SpanStatusCode.UNSET };
   readonly attributes: Record<string, AttributeValue | undefined> = {};
   readonly links: Link[] = [];
-  readonly events: ArchiveSpan["events"] = [];
+  readonly events: RecordedSpanEvent[] = [];
   readonly duration: HrTime = [0, 5_000_000];
   ended = false;
-  readonly resource: ArchiveSpan["resource"];
+  readonly resource: RecordedSpan["resource"];
   readonly instrumentationScope = {
     name: "@shepherdjerred/llm-observability",
     version: "0.1.0",
@@ -118,7 +141,7 @@ class TestSpan implements Span {
   readonly parentSpanContext?: SpanContext;
 
   private readonly sc: SpanContext;
-  private readonly onEndCallback: (span: ArchiveSpan) => void;
+  private readonly onEndCallback: (span: RecordedSpan) => void;
 
   constructor(options: {
     name: string;
@@ -127,7 +150,7 @@ class TestSpan implements Span {
     parentSpanContext: SpanContext | undefined;
     initialAttributes: Attributes | undefined;
     serviceName: string;
-    onEnd: (span: ArchiveSpan) => void;
+    onEnd: (span: RecordedSpan) => void;
   }) {
     this.name = options.name;
     this.kind = options.kind;
@@ -140,8 +163,6 @@ class TestSpan implements Span {
     }
     this.resource = {
       attributes: { "service.name": options.serviceName },
-      merge: () => this.resource,
-      getRawAttributes: () => [["service.name", options.serviceName]],
     };
     this.onEndCallback = options.onEnd;
   }
@@ -206,7 +227,7 @@ class TestSpan implements Span {
   end(_endTime?: TimeInput): void {
     if (this.ended) return;
     this.ended = true;
-    this.onEndCallback(this.toArchiveSpan());
+    this.onEndCallback(this.toRecordedSpan());
   }
 
   isRecording(): boolean {
@@ -221,7 +242,7 @@ class TestSpan implements Span {
     this.addEvent("exception", { "exception.message": message });
   }
 
-  private toArchiveSpan(): ArchiveSpan {
+  private toRecordedSpan(): RecordedSpan {
     const base = {
       name: this.name,
       kind: this.kind,
@@ -250,11 +271,11 @@ class TestTracer implements Tracer {
   private nextTraceSeq = 1;
   private nextSpanSeq = 1;
   private readonly serviceName: string;
-  private readonly onEnd: (ended: ArchiveSpan) => void;
+  private readonly onEnd: (ended: RecordedSpan) => void;
 
   constructor(options: {
     serviceName: string;
-    onEnd: (ended: ArchiveSpan) => void;
+    onEnd: (ended: RecordedSpan) => void;
   }) {
     this.serviceName = options.serviceName;
     this.onEnd = options.onEnd;
@@ -326,62 +347,15 @@ class TestTracer implements Tracer {
 }
 
 function installTestTelemetry(serviceName: string): {
-  endedSpans: ArchiveSpan[];
-  uploads: { key: string; payload: string }[];
-  flush: () => Promise<void>;
+  endedSpans: RecordedSpan[];
 } {
-  const endedSpans: ArchiveSpan[] = [];
-  const uploads: { key: string; payload: string }[] = [];
-
-  const collector: ArchiveInnerProcessor = {
-    onStart() {
-      // no-op
-    },
-    onEnd(span) {
-      endedSpans.push(span);
-    },
-    async shutdown() {
-      await Promise.resolve();
-    },
-    async forceFlush() {
-      await Promise.resolve();
-    },
-  };
-
-  const archiveConfig: ArchiveConfig = {
-    bucket: "llm-archive",
-    prefix: "llm",
-    region: "us-east-1",
-    endpoint: "http://seaweedfs.local:8333",
-    accessKeyId: "test-access-key",
-    secretAccessKey: "test-secret-key",
-    sessionToken: undefined,
-    forcePathStyle: true,
-  };
-
-  const uploader: ArchiveUploader = (config, key, payload) => {
-    uploads.push({ key, payload });
-    const bytes = Buffer.byteLength(payload, "utf8");
-    return Promise.resolve({
-      bucket: config.bucket,
-      key,
-      sha256: "deadbeef",
-      bytesCompressed: bytes,
-      bytesUncompressed: bytes,
-      status: "ok",
-      error: undefined,
-    });
-  };
-
-  const archiveProcessor = new LlmArchiveSpanProcessor({
-    inner: collector,
-    archive: archiveConfig,
-    uploader,
-  });
+  const endedSpans: RecordedSpan[] = [];
 
   const tracer = new TestTracer({
     serviceName,
-    onEnd: (ended) => archiveProcessor.onEnd(ended),
+    onEnd: (ended) => {
+      endedSpans.push(ended);
+    },
   });
 
   const provider: TracerProvider = {
@@ -392,11 +366,7 @@ function installTestTelemetry(serviceName: string): {
   propagation.setGlobalPropagator(testTraceParentPropagator);
   trace.setGlobalTracerProvider(provider);
 
-  return {
-    endedSpans,
-    uploads,
-    flush: () => archiveProcessor.forceFlush(),
-  };
+  return { endedSpans };
 }
 
 afterEach(() => {
@@ -723,8 +693,8 @@ describe("runtime.decide metrics and structured logs", () => {
   });
 });
 
-describe("runtime.decide OpenTelemetry and SeaweedFS archiving", () => {
-  test("stamps OTel subject attributes, propagates W3C traceparent, and archives bodies via LlmArchiveSpanProcessor", async () => {
+describe("runtime.decide OpenTelemetry tracing", () => {
+  test("stamps OTel subject and gen_ai attributes and propagates W3C traceparent", async () => {
     const telemetry = installTestTelemetry("birmel");
     let outboundTraceparent: string | undefined;
 
@@ -807,8 +777,6 @@ describe("runtime.decide OpenTelemetry and SeaweedFS archiving", () => {
       },
     );
 
-    await telemetry.flush();
-
     expect(outboundTraceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
 
     const llmSpan = telemetry.endedSpans.find((span) =>
@@ -830,40 +798,32 @@ describe("runtime.decide OpenTelemetry and SeaweedFS archiving", () => {
       "llm.call_site": "birmel.moderation.gate",
       "llm.subject.kind": "discord_user",
       "llm.subject.id": "user_987654",
-      "llm.archive.status": "ok",
-      "llm.archive.s3_bucket": "llm-archive",
+      "gen_ai.system_instructions": JSON.stringify(
+        "Judge message safety carefully.",
+      ),
     });
 
-    expect(telemetry.uploads).toHaveLength(1);
-    const archivedEnvelope = z
+    const rawInput = llmSpan?.attributes["gen_ai.input.messages"];
+    const rawOutput = llmSpan?.attributes["gen_ai.output.messages"];
+    expect(typeof rawInput).toBe("string");
+    expect(typeof rawOutput).toBe("string");
+    const parsedInput = z
       .object({
-        service: z.string(),
-        provider: z.string(),
-        callSite: z.string(),
-        "gen_ai.system_instructions": z.string(),
-        "gen_ai.input.messages": z.object({
-          input: z.array(z.unknown()),
-          questions: z.array(z.unknown()),
-        }),
-        "gen_ai.output.messages": z.array(
-          z.object({
-            type: z.literal("choice"),
-            name: z.literal("moderation_gate"),
-            choice: z.literal("allow"),
-          }),
-        ),
+        input: z.array(z.unknown()),
+        questions: z.array(z.unknown()),
       })
-      .loose()
-      .parse(JSON.parse(telemetry.uploads[0]?.payload ?? "{}"));
-
-    expect(archivedEnvelope.service).toBe("birmel");
-    expect(archivedEnvelope.provider).toBe("openai");
-    expect(archivedEnvelope.callSite).toBe("birmel.moderation.gate");
-    expect(archivedEnvelope["gen_ai.system_instructions"]).toBe(
-      "Judge message safety carefully.",
-    );
-    expect(archivedEnvelope["gen_ai.input.messages"].questions).toHaveLength(1);
-    expect(archivedEnvelope["gen_ai.output.messages"]).toHaveLength(1);
+      .parse(JSON.parse(String(rawInput)));
+    const parsedOutput = z
+      .array(
+        z.object({
+          type: z.literal("choice"),
+          name: z.literal("moderation_gate"),
+          choice: z.literal("allow"),
+        }),
+      )
+      .parse(JSON.parse(String(rawOutput)));
+    expect(parsedInput.questions).toHaveLength(1);
+    expect(parsedOutput).toHaveLength(1);
   });
 });
 

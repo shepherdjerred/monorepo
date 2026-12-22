@@ -25,10 +25,6 @@ import {
   hubReportRunUrl,
   hubReportsLink,
   hubReportsUrl,
-  hubTraceDetailLink,
-  hubTraceDetailUrl,
-  hubTracesLink,
-  hubTracesUrl,
   temporalWorkflowLink,
   woodpeckerPipelineLink,
   woodpeckerStepLink,
@@ -173,20 +169,6 @@ describe("tool links", () => {
       url: "https://hub.tailnet-1a49.ts.net/reports/mail/outbox-42",
     });
 
-    expect(hubTracesUrl()).toBe("https://hub.tailnet-1a49.ts.net/traces");
-    expect(hubTracesLink()).toEqual({
-      kind: "hub",
-      label: "Hub Traces",
-      url: "https://hub.tailnet-1a49.ts.net/traces",
-    });
-    expect(hubTraceDetailUrl("abcdef0123456789")).toBe(
-      "https://hub.tailnet-1a49.ts.net/traces/abcdef0123456789",
-    );
-    expect(hubTraceDetailLink("abcdef0123456789")).toEqual({
-      kind: "hub",
-      label: "Hub trace abcdef01",
-      url: "https://hub.tailnet-1a49.ts.net/traces/abcdef0123456789",
-    });
     const lokiUrl = new URL(
       grafanaLokiTraceExploreUrl({
         grafanaUrl: TOOL_HOSTS.grafana,
@@ -234,7 +216,6 @@ describe("PLATFORM_SURFACES", () => {
       "core",
       "merge",
       "incidents",
-      "traces",
       "agents",
       "brim",
       "security",
