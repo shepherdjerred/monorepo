@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.arena.domain.arena.ArenaBundle;
+import com.shepherdjerred.thestorm.arena.domain.kit.Slot;
 import com.shepherdjerred.thestorm.arena.domain.reward.RewardLedger;
 import com.shepherdjerred.thestorm.arena.domain.wave.AbilityType;
 import com.shepherdjerred.thestorm.arena.domain.wave.Difficulty;
@@ -255,5 +256,29 @@ final class ShippedContentTest {
 
     assertThat(milestones).extracting(m -> m.wave()).containsExactly(10, 20, 50, 72);
     assertThat(milestones).extracting(m -> m.crystals()).containsExactly(5L, 5L, 10L, 10L);
+  }
+
+  @Test
+  void bossHealthGrowsMonotonicallyAndEarlyWavesAvoidHighTierWeaponCliffs() {
+    var solo = new Difficulty(1, content.settings().tier(1), content.settings().scaling());
+    var bossWaves = List.of(10, 20, 30, 40, 50, 60, 70, 72);
+    var previousBossHealth = 0.0;
+    for (var wave : bossWaves) {
+      var boss = content.waves().resolve(wave, solo).boss().orElseThrow();
+      assertThat(boss.maxHealth())
+          .as("boss wave %d max health must exceed previous boss", wave)
+          .isGreaterThan(previousBossHealth);
+      previousBossHealth = boss.maxHealth();
+    }
+    var heavyWeapons = List.of("IRON_SWORD", "DIAMOND_SWORD", "IRON_AXE", "DIAMOND_AXE");
+    for (var wave = 1; wave <= 15; wave++) {
+      var entry = content.waves().entry(wave);
+      for (var group : entry.spawns()) {
+        var mainHand = content.waves().mob(group.mob()).equipment().get(Slot.MAIN_HAND);
+        assertThat(mainHand)
+            .as("wave %d mob %s must not cause early weapon-stacking cliffs", wave, group.mob())
+            .isNotIn(heavyWeapons);
+      }
+    }
   }
 }
