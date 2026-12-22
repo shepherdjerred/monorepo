@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.protection.SettledLand;
 import com.shepherdjerred.thestorm.core.towns.NamedTown;
 import com.shepherdjerred.thestorm.core.towns.TownDirectory;
+import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
@@ -69,7 +70,8 @@ public final class TownsPaper {
       Settling settling, LockService locks, PvpService pvp, Set<String> spawnSites) {}
 
   /** The protection and settled-land ports published for other modules. */
-  public record Installed(Protection protection, SettledLand settled, TownMilestones milestones) {}
+  public record Installed(
+      Protection protection, SettledLand settled, TownMilestones milestones, Runnable stop) {}
 
   public record Plots(
       ParcelBook book,
@@ -279,9 +281,17 @@ public final class TownsPaper {
     var spawnComfort = new SpawnComfort(state, sealed, loaded.spawnSites());
     var areaModes = new AreaMessageModes(new NamespacedKey(plugin, "area_messages"));
     areaModes.bind(context);
+    var spawnChunks =
+        new SpawnChunkKeeper(
+            new SpawnChunkKeeper.Parts(
+                server,
+                services.require(ChunkTickets.class),
+                context.scheduler(),
+                context.logger()));
     List<Listener> listeners =
         List.of(
             new SpawnRegions(server, state, config),
+            spawnChunks,
             new BlockListener(guard, kinds),
             new InteractListener(guard, kinds, locks),
             new EntityListener(guard, drops),
@@ -297,7 +307,7 @@ public final class TownsPaper {
                 guard, kinds, new Neighbourhood(state, state), config.grief().raidRadiusChunks()),
             new WitherListener(state, culprits, config.grief().witherBufferChunks(), server),
             new ContactListener(guard, server, drops),
-            new ArrivalListener(guard),
+            new ArrivalListener(guard, server, spawnChunks),
             new SpawnListener(guard),
             spawnComfort,
             new AreaNotices(
@@ -327,6 +337,7 @@ public final class TownsPaper {
     for (var listener : listeners) {
       server.getPluginManager().registerEvents(listener, plugin);
     }
+    spawnChunks.start();
     spawnComfort.refreshOnline(server);
     var townCommands =
         new TownCommands(
@@ -386,7 +397,8 @@ public final class TownsPaper {
     return new Installed(
         new PaperProtection(server, guard, locks, new PaperProtection.Rendering(kinds, notices)),
         new PaperSettledLand(state),
-        towns.milestones());
+        towns.milestones(),
+        spawnChunks::close);
   }
 
   /**

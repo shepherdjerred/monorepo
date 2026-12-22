@@ -66,6 +66,7 @@ public final class TownsModule implements StormModule {
   private static final long LOAD_TIMEOUT_SECONDS = 30;
 
   private @Nullable Runnable stopMap;
+  private @Nullable Runnable stopPaper;
   private @Nullable FlagsRentalGate rentalGate;
 
   @Override
@@ -238,6 +239,7 @@ public final class TownsModule implements StormModule {
                     "plot-reconcile.json",
                     com.shepherdjerred.thestorm.towns.domain.parcel.PlotProtocol.class),
                 archiveExecutor));
+    stopPaper = installed.stop();
     context
         .services()
         .provide(
@@ -326,6 +328,11 @@ public final class TownsModule implements StormModule {
     if (gate != null) {
       gate.close();
       rentalGate = null;
+    }
+    var paper = stopPaper;
+    if (paper != null) {
+      paper.run();
+      stopPaper = null;
     }
     var stop = stopMap;
     if (stop != null) {

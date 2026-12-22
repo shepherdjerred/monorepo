@@ -102,9 +102,12 @@ domain tests and these scenarios belong in the real-server suite
 
 ## Arrivals (`ArrivalListener`)
 
-- An outsider respawns at a bed or anchor inside a town (set before they were
-  removed): they respawn on the nearest wilderness instead. Logging in inside a
-  town is covered by `ReReviewRegressionTest`.
+- An outsider logging in inside a town they logged out in stays where they
+  logged out (never teleported or kicked).
+- An outsider respawning at a bed or anchor inside a town (set before they were
+  removed) respawns on the nearest loaded wilderness or on a permitted world
+  spawn (retained asynchronously by `SpawnChunkKeeper`), without blocking the
+  main thread. Covered by `ReReviewRegressionTest` and `SpawnChunkKeeperTest`.
 
 ## Locks (`LockCommands`, `LockListener`)
 

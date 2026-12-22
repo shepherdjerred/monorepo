@@ -510,7 +510,7 @@ final class ProtectionListenersTest extends AegisServer {
     MockBukkit.unmock();
 
     server = MockBukkit.mock();
-    world = server.addSimpleWorld("world");
+    world = TownsTestPlugin.addWorld(server, "world");
     load();
     var stranger = server.addPlayer("Stranger");
 

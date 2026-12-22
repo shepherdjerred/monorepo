@@ -52,7 +52,7 @@ abstract class AegisServer {
   @BeforeEach
   void start() throws InterruptedException {
     server = MockBukkit.mock();
-    world = server.addSimpleWorld("world");
+    world = TownsTestPlugin.addWorld(server, "world");
     TownsTestPlugin.directory = directory;
     plugin = load();
     alice = server.addPlayer("Alice");
