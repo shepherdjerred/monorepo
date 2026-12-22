@@ -76,7 +76,6 @@ export const KNOWN_HUB_MODULES: readonly string[] = [
   "incidents",
   "merge",
   "security",
-  "traces",
 ];
 
 function extractTailnetLabel(url: string): string | undefined {

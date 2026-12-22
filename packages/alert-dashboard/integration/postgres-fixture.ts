@@ -12,7 +12,6 @@ import { z } from "zod";
 
 import type { PrismaClient } from "#generated/prisma/client/index.js";
 import type { IngestWebhookInput } from "#application/ports";
-import { PostgresLlmTraceArchiveStore } from "#infrastructure/postgres-trace-archive-store";
 import { createPrismaClient } from "#infrastructure/prisma-client";
 import { PrismaOpsRepository } from "#infrastructure/prisma-ops-repository";
 import { PrismaAlertLedgerRepository } from "#infrastructure/prisma-repository";
@@ -77,7 +76,6 @@ type FixtureHandles = {
   readonly repository: PrismaAlertLedgerRepository;
   readonly opsRepository: PrismaOpsRepository;
   readonly reportRepository: PrismaReportRepository;
-  readonly traceArchiveStore: PostgresLlmTraceArchiveStore;
   readonly drop: () => Promise<void>;
 };
 
@@ -108,9 +106,6 @@ export const pgFixture = {
   get reportRepository(): PrismaReportRepository {
     return requireFixture().reportRepository;
   },
-  get traceArchiveStore(): PostgresLlmTraceArchiveStore {
-    return requireFixture().traceArchiveStore;
-  },
 };
 
 export async function setupPostgresFixture(): Promise<void> {
@@ -122,7 +117,6 @@ export async function setupPostgresFixture(): Promise<void> {
     repository: new PrismaAlertLedgerRepository(client),
     opsRepository: new PrismaOpsRepository(client),
     reportRepository: new PrismaReportRepository(client),
-    traceArchiveStore: new PostgresLlmTraceArchiveStore(client),
     drop: allocated.drop,
   };
   await client.$queryRaw`SELECT 1`;
@@ -145,9 +139,6 @@ export async function resetDatabase(): Promise<void> {
     prisma.digestRun.deleteMany(),
     prisma.reportRun.deleteMany(),
     prisma.opsFacet.deleteMany(),
-    prisma.archivedSpan.deleteMany(),
-    prisma.archivedTrace.deleteMany(),
-    prisma.archiveWatermark.deleteMany(),
     prisma.sqliteCutoverState.deleteMany(),
   ]);
 }

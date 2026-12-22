@@ -20,7 +20,6 @@ import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/pro
 import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/scout.ts";
 import { match } from "ts-pattern";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
-import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
 import {
   createAnthropicFederationServiceAccount,
   llmGatewayEnvVars,
@@ -215,7 +214,6 @@ export function createScoutDeployment(
     // TELEMETRY_ENABLED.
     ...telemetryEnv({ serviceName: "scout-backend", serviceNameFirst: true }),
     ...temporalAddressEnv(),
-    ...llmArchiveEnvVars(),
     DISCORD_TOKEN: EnvValue.fromSecretValue({
       secret: Secret.fromSecretName(
         chart,

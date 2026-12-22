@@ -77,8 +77,6 @@ describe("Hub's route tree", () => {
         "/incidents/history",
         "/incidents/new",
         "/incidents/$ref",
-        "/traces",
-        "/traces/$traceId",
         "/agents",
         "/agents/archive",
         "/agents/$key",

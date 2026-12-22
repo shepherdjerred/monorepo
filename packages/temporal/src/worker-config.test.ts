@@ -326,11 +326,7 @@ describe("Ops activity isolation", () => {
     expect(Object.keys(opsWorkerActivities)).not.toContain(
       "refreshHomelabCrdImports",
     );
-    expect(Object.keys(opsWorkerActivities)).not.toContain(
-      "syncLlmArchiveIndex",
-    );
     expect(activityNamesFor("infra")).not.toContain("collectOpsKubernetes");
-    expect(activityNamesFor("infra")).toContain("syncLlmArchiveIndex");
     expect(activityNamesFor("infra")).toContain("syncAnalyticsPinterest");
     expect(activityNamesFor("infra")).toContain("runAnalyticsMaintenance");
     expect(activityNamesFor("infra")).toContain("syncStormDiscordInvites");

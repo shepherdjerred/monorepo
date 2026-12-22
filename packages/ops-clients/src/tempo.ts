@@ -66,17 +66,6 @@ export type OtlpTrace = {
   spans: OtlpSpan[];
 };
 
-export type LlmTraceQlFilters = {
-  service?: string | undefined;
-  environment?: string | undefined;
-  workload?: string | undefined;
-  provider?: string | undefined;
-  model?: string | undefined;
-  status?: "all" | "ok" | "error" | undefined;
-  subjectId?: string | undefined;
-  minDurationMs?: number | undefined;
-};
-
 /** TraceQL for traces containing an errored span. */
 export function errorTraceQuery(): string {
   return "{ status = error }";
@@ -85,87 +74,6 @@ export function errorTraceQuery(): string {
 /** TraceQL for traces longer than the given number of seconds. */
 export function slowTraceQuery(seconds: number): string {
   return `{ duration > ${String(seconds)}s }`;
-}
-
-function escapeTraceQlString(value: string): string {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.codePointAt(index) ?? 0;
-    if (code === 0x7f || code <= 0x1f) {
-      throw new Error(
-        "TraceQL string literal must not contain control characters",
-      );
-    }
-  }
-  return value.replaceAll("\\", String.raw`\\`).replaceAll('"', String.raw`\"`);
-}
-
-const BASE_LLM_SELECTOR =
-  'span.gen_ai.system != "" || span.gen_ai.operation.name != "" || span.gen_ai.request.model != ""';
-
-function pushStringFilterClauses(
-  clauses: string[],
-  filters: LlmTraceQlFilters,
-): void {
-  if (filters.service !== undefined && filters.service !== "") {
-    const escaped = escapeTraceQlString(filters.service);
-    clauses.push(
-      `(resource.service.name = "${escaped}" || span.llm.service = "${escaped}")`,
-    );
-  }
-  if (filters.environment !== undefined && filters.environment !== "") {
-    const escaped = escapeTraceQlString(filters.environment);
-    clauses.push(
-      `(resource.deployment.environment.name = "${escaped}" || resource.deployment.environment = "${escaped}")`,
-    );
-  }
-  if (filters.workload !== undefined && filters.workload !== "") {
-    clauses.push(
-      `span.llm.call_site = "${escapeTraceQlString(filters.workload)}"`,
-    );
-  }
-  if (filters.provider !== undefined && filters.provider !== "") {
-    const escaped = escapeTraceQlString(filters.provider);
-    clauses.push(
-      `(span.gen_ai.system = "${escaped}" || span.gen_ai.provider.name = "${escaped}")`,
-    );
-  }
-  if (filters.model !== undefined && filters.model !== "") {
-    const escaped = escapeTraceQlString(filters.model);
-    clauses.push(
-      `(span.gen_ai.request.model = "${escaped}" || span.gen_ai.response.model = "${escaped}")`,
-    );
-  }
-  if (filters.subjectId !== undefined && filters.subjectId !== "") {
-    clauses.push(
-      `span.llm.subject.id = "${escapeTraceQlString(filters.subjectId)}"`,
-    );
-  }
-}
-
-/** Build a TraceQL query targeting repository LLM traces with optional filters. */
-export function buildLlmTraceQl(filters: LlmTraceQlFilters): string {
-  const clauses: string[] = [];
-  pushStringFilterClauses(clauses, filters);
-
-  if (filters.status === "error") {
-    clauses.push("status = error");
-  } else if (filters.status === "ok") {
-    clauses.push("status = ok");
-  }
-  if (filters.minDurationMs !== undefined) {
-    if (!Number.isFinite(filters.minDurationMs) || filters.minDurationMs < 0) {
-      throw new Error("minDurationMs must be a finite non-negative number");
-    }
-    if (filters.minDurationMs > 0) {
-      clauses.push(
-        `duration >= ${String(Math.round(filters.minDurationMs))}ms`,
-      );
-    }
-  }
-
-  return clauses.length === 0
-    ? `{ ${BASE_LLM_SELECTOR} }`
-    : `{ (${BASE_LLM_SELECTOR}) && ${clauses.join(" && ")} }`;
 }
 
 /** Read-only Tempo client for TraceQL search, trace retrieval, and health checks. */

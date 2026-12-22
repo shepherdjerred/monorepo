@@ -212,15 +212,8 @@ Content lives on the span because agent failures are semantic rather than
 exceptional; debugging a bad turn requires reading the full trajectory without a
 mandatory two-store join. Tempo retains traces for 30 days with a 50 MB
 trace-size and attribute-size cap so serialized messages stay intact.
-SeaweedFS `llm-archive` holds the durable 365-day body record. For direct
-runtime spans, [`LlmArchiveSpanProcessor`](https://github.com/shepherdjerred/monorepo/blob/main/packages/llm-observability/src/archive-span-processor.ts)
-writes envelopes to the same bucket and the
-[`llm-archive-index`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/workflows/ops/llm-archive-index.ts)
-Temporal schedule indexes them every 15 minutes into Hub's PostgreSQL archive
-index
-([`PostgresLlmTraceArchiveStore`](https://github.com/shepherdjerred/monorepo/blob/main/packages/alert-dashboard/src/infrastructure/postgres-trace-archive-store.ts),
-tables `archived_spans`, `archived_traces`, and `archive_watermarks` in
-`alert-dashboard-postgresql`).
+SeaweedFS `llm-archive` holds the durable 365-day body record written by
+`llm-gateway`.
 
 Only credentials are masked before export — secret-shaped keys, configured
 secret values, `Bearer` tokens, and Discord webhook or invite URLs

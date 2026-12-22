@@ -886,8 +886,6 @@ spec:
               value: postgresql://$(DB_USER):$(DB_PASSWORD)@alert-dashboard-postgresql:5432/alert_dashboard_db
             - name: LEGACY_SQLITE_PATH
               value: /data/alert-dashboard.db
-            - name: LEGACY_TRACES_INDEX_PATH
-              value: /data/llm-traces-index.db
             - name: HOME
               value: /tmp
           image: '{{ required `Delivery requires image:alert-dashboard` (get (get (.Values.delivery | default dict) "images" | default dict) "alert-dashboard") }}'

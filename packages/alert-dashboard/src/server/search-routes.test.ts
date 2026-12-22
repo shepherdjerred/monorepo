@@ -349,19 +349,19 @@ describe("Hub federated search & rail-status routes", () => {
 });
 
 describe("Hub federated search deadline and dispatch ordering", () => {
-  test("bounds slow /api/traces/search to the per-source deadline and aborts its signal", async () => {
+  test("bounds slow internal module search to the per-source deadline and aborts its signal", async () => {
     const app = new Hono();
-    let tracesSignal: AbortSignal | undefined;
+    let securitySignal: AbortSignal | undefined;
     registerSearchRoutes(app, {
       service: stubAlertService(),
       ops: stubOpsService(),
       upstreams: { sourceTimeoutMs: 50 },
       internalRequest: (path, signal) => {
-        if (path.startsWith("/api/traces/search")) {
-          tracesSignal = signal;
+        if (path.startsWith("/api/security/trpc/listFindings")) {
+          securitySignal = signal;
           return new Promise<Response>((resolve) => {
             const slow = setTimeout(() => {
-              resolve(Response.json({ items: [] }));
+              resolve(Response.json({ result: { data: [] } }));
             }, 10_000);
             signal.addEventListener(
               "abort",
@@ -382,9 +382,9 @@ describe("Hub federated search deadline and dispatch ordering", () => {
 
     expect(response.status).toBe(200);
     expect(elapsedMs).toBeLessThan(1000);
-    expect(tracesSignal?.aborted).toBe(true);
+    expect(securitySignal?.aborted).toBe(true);
     const body = HubFederatedSearchResponseSchema.parse(await response.json());
-    expect(body.degradedSources).toContain("traces");
+    expect(body.degradedSources).toContain("security");
   });
 
   test("dispatches async upstreams before running local alert search in scope=all", async () => {

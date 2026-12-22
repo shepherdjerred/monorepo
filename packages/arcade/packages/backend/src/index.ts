@@ -1,4 +1,3 @@
-import { buildArchiveSpanProcessor } from "@shepherdjerred/llm-observability";
 import { Client, GatewayIntentBits } from "discord.js";
 import {
   initFeatureFlags,
@@ -54,7 +53,6 @@ initializeGameObservability({
   serviceName: "arcade",
   bugsinkDsn: "",
   logger,
-  wrapSpanProcessor: (inner) => buildArchiveSpanProcessor({ inner }),
 });
 await initFeatureFlags({
   onInitializationFailure: (message) => {

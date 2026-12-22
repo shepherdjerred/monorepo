@@ -216,7 +216,6 @@
         "@shepherdjerred/discord-plays-core": "workspace:*",
         "@shepherdjerred/discord-stream-lifecycle": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
-        "@shepherdjerred/llm-observability": "workspace:*",
         "discord.js": "^14.26.4",
         "express": "^5.0.0",
         "playwright-core": "1.65.2",

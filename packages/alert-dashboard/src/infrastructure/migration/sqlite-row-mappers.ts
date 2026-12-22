@@ -2,7 +2,6 @@ import type { Prisma } from "#generated/prisma/client/index.js";
 import {
   parseNullableSqliteJson,
   parseSqliteJson,
-  parseSqliteStringArray,
   readNullableBigInt,
   readNullableBool,
   readNullableInt,
@@ -259,67 +258,5 @@ export function mapOpsFacetRow(
     generatedAtNs: readRequiredBigInt(row, "generatedAtNs"),
     receivedAtNs: readRequiredBigInt(row, "receivedAtNs"),
     payload: parseSqliteJson(row, "payload"),
-  };
-}
-
-export function mapArchivedSpanRow(
-  row: Record<string, unknown>,
-): Prisma.ArchivedSpanCreateManyInput {
-  return {
-    s3Key: readRequiredString(row, "s3_key"),
-    traceId: readRequiredString(row, "trace_id"),
-    spanId: readRequiredString(row, "span_id"),
-    capturedAtMs: readRequiredBigInt(row, "captured_at_ms"),
-    service: readRequiredString(row, "service"),
-    provider: readRequiredString(row, "provider"),
-    callSite: readRequiredString(row, "call_site"),
-    requestModel: readNullableString(row, "request_model"),
-    responseModel: readNullableString(row, "response_model"),
-    responseId: readNullableString(row, "response_id"),
-    finishReason: readNullableString(row, "finish_reason"),
-    inputTokens: readRequiredInt(row, "input_tokens"),
-    outputTokens: readRequiredInt(row, "output_tokens"),
-    cacheReadTokens: readRequiredInt(row, "cache_read_tokens"),
-    cacheCreationTokens: readRequiredInt(row, "cache_creation_tokens"),
-    hasToolIo: readRequiredBool(row, "has_tool_io"),
-    bytesCompressed: readRequiredInt(row, "bytes_compressed"),
-    bytesUncompressed: readRequiredInt(row, "bytes_uncompressed"),
-  };
-}
-
-export function mapArchivedTraceRow(
-  row: Record<string, unknown>,
-): Prisma.ArchivedTraceCreateManyInput {
-  return {
-    traceId: readRequiredString(row, "trace_id"),
-    startedAtMs: readRequiredBigInt(row, "started_at_ms"),
-    endedAtMs: readRequiredBigInt(row, "ended_at_ms"),
-    spanCount: readRequiredInt(row, "span_count"),
-    errorCount: readRequiredInt(row, "error_count"),
-    primaryService: readRequiredString(row, "primary_service"),
-    primaryProvider: readRequiredString(row, "primary_provider"),
-    primaryCallSite: readRequiredString(row, "primary_call_site"),
-    primaryModel: readNullableString(row, "primary_model"),
-    services: parseSqliteStringArray(row, "services_json"),
-    providers: parseSqliteStringArray(row, "providers_json"),
-    callSites: parseSqliteStringArray(row, "call_sites_json"),
-    models: parseSqliteStringArray(row, "models_json"),
-    inputTokens: readRequiredBigInt(row, "input_tokens"),
-    outputTokens: readRequiredBigInt(row, "output_tokens"),
-    cacheReadTokens: readRequiredBigInt(row, "cache_read_tokens"),
-    cacheCreationTokens: readRequiredBigInt(row, "cache_creation_tokens"),
-    hasToolIo: readRequiredBool(row, "has_tool_io"),
-    bytesCompressed: readRequiredBigInt(row, "bytes_compressed"),
-    bytesUncompressed: readRequiredBigInt(row, "bytes_uncompressed"),
-  };
-}
-
-export function mapArchiveWatermarkRow(
-  row: Record<string, unknown>,
-): Prisma.ArchiveWatermarkCreateManyInput {
-  return {
-    prefix: readRequiredString(row, "prefix"),
-    lastDateKey: readRequiredString(row, "last_date_key"),
-    updatedAtMs: readRequiredBigInt(row, "updated_at_ms"),
   };
 }

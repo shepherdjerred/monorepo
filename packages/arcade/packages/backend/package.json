@@ -27,7 +27,6 @@
     "@discord-plays-mario-kart/common": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
-    "@shepherdjerred/llm-observability": "workspace:*",
     "discord.js": "^14.26.4",
     "express": "^5.0.0",
     "socket.io": "^4.8.1",

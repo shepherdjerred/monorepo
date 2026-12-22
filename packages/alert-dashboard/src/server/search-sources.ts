@@ -11,7 +11,6 @@ import {
   ExperimentsListSchema,
   IncidentsListSchema,
   SecurityFindingsListSchema,
-  TracesSearchSchema,
   TrackerForumSearchResultSchema,
   TrackerIssueSearchResultSchema,
   TrpcDataEnvelopeSchema,
@@ -297,47 +296,6 @@ export async function searchInternalSecurity(
     ),
     icon: "shield",
   }));
-}
-
-export async function searchInternalTraces(
-  internalRequest: InternalRequestFn,
-  query: string,
-  signal: AbortSignal,
-): Promise<readonly HubFederatedSearchItem[]> {
-  const response = await internalRequest(
-    `/api/traces/search?q=${encodeURIComponent(query)}&limit=${String(PER_SOURCE_LIMIT)}`,
-    signal,
-  );
-  if (response.status === 404) {
-    await response.body?.cancel();
-    return [];
-  }
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error(`HTTP ${String(response.status)}`);
-  }
-  const parsed = TracesSearchSchema.parse(await response.json());
-  return parsed.items.slice(0, PER_SOURCE_LIMIT).map((trace) => {
-    const label =
-      trace.rootSpanName ?? trace.rootTraceName ?? trace.traceId.slice(0, 12);
-    const serviceName = trace.service ?? trace.rootServiceName;
-    const statusLabel =
-      trace.status ??
-      (trace.errorCount !== undefined && trace.errorCount > 0
-        ? "error"
-        : undefined);
-    return {
-      id: `trace:${trace.traceId}`,
-      category: "Traces",
-      label,
-      ...optionalDetail(serviceName, statusLabel),
-      href: absoluteHref(
-        APP_HOSTS.hub,
-        `/traces/${encodeURIComponent(trace.traceId)}`,
-      ),
-      icon: "activity",
-    };
-  });
 }
 
 export async function searchAgentsSource(

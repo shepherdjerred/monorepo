@@ -11,7 +11,6 @@ export const MODULE_IDS: readonly string[] = [
   "llm",
   "merge",
   "security",
-  "traces",
   "experiments",
   "tracker",
 ];

@@ -12,15 +12,11 @@ import {
   type Tracer,
 } from "@opentelemetry/api";
 import { logs as logsAPI } from "@opentelemetry/api-logs";
-import {
-  BatchSpanProcessor,
-  type SpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import {
   BatchLogRecordProcessor,
   LoggerProvider,
 } from "@opentelemetry/sdk-logs";
-import { buildArchiveSpanProcessor } from "@shepherdjerred/llm-observability";
 import {
   buildTracingInitializationFields,
   buildTracingResource,
@@ -100,15 +96,6 @@ export function initializeTracing(
     exportTimeoutMillis: 30_000,
   });
 
-  // Wrap with the LLM archive processor — for any span carrying gen_ai.*
-  // body attributes, it gzips the bodies to SeaweedFS and replaces them with
-  // a ref before forwarding the slim span to the OTLP exporter. Spans without
-  // those attributes pass through unchanged. The wrapper is a no-op when
-  // LLM_OBSERVABILITY_ENABLED=false.
-  const rootProcessor: SpanProcessor = buildArchiveSpanProcessor({
-    inner: batchProcessor,
-  });
-
   // OTLP logs path. Sibling LoggerProvider that ships LogRecords to Loki via
   // OTLP HTTP at the Loki gateway. The base `OTLP_ENDPOINT` points at Tempo
   // (which doesn't accept logs), so logs use a separate endpoint resolved
@@ -143,7 +130,7 @@ export function initializeTracing(
 
   sdk = new NodeSDK({
     resource,
-    spanProcessors: [rootProcessor],
+    spanProcessors: [batchProcessor],
   });
 
   sdk.start();
@@ -159,7 +146,7 @@ export function initializeTracing(
     }),
     lokiOtlpLogsEndpoint,
   });
-  tracingRuntime = { processor: rootProcessor, resource };
+  tracingRuntime = { processor: batchProcessor, resource };
   return tracingRuntime;
 }
 

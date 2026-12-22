@@ -23,7 +23,7 @@ without leaking payloads.
 | `cloudflare.ts`   | Zones, DNSSEC + SPF/DMARC/MX/MTA-STS baselines, R2 buckets + GraphQL storage metrics, Tunnel routes, and RDAP expiry.                                                             |
 | `tailscale.ts`    | Tailnet devices (`?fields=all`) via API key or OAuth client credentials with normalized control status and key expiry.                                                            |
 | `golink.ts`       | Golink `/api/links` directory normalized by slug, tier, clicks, and shadowed target metadata.                                                                                     |
-| `tempo.ts`        | TraceQL search (with `spss` span-set and `serviceStats` enrichment), OTLP JSON `getTrace`, `/ready` health check, and `buildLlmTraceQl`; flags a full result page as truncated.   |
+| `tempo.ts`        | TraceQL search (with `spss` span-set and `serviceStats` enrichment), OTLP JSON `getTrace`, and `/ready` health check; flags a full result page as truncated.                      |
 | `woodpecker.ts`   | The newest push pipeline and the newest verdict of a branch.                                                                                                                      |
 | `web-insights/*`  | Zero-dep clients for Google Search Console (`gsc-*`), Bing Webmaster (`bing-client.ts`), Cloudflare Edge/AI-bots (`edge-*`), PageSpeed Insights (`psi.ts`), and CrUX (`crux.ts`). |
 

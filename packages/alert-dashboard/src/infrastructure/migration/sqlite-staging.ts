@@ -23,13 +23,7 @@ const LEDGER_TABLES = [
   "OpsFacet",
 ] as const;
 
-const TRACE_TABLES = [
-  "archived_spans",
-  "archived_traces",
-  "archive_watermarks",
-] as const;
-
-export const ALL_HUB_TABLES = [...LEDGER_TABLES, ...TRACE_TABLES] as const;
+export const ALL_HUB_TABLES = [...LEDGER_TABLES] as const;
 
 export type HubTableName = (typeof ALL_HUB_TABLES)[number];
 export type HubTableCounts = Readonly<Record<HubTableName, number>>;
@@ -57,9 +51,6 @@ export function emptyTableCounts(): Record<HubTableName, number> {
     DigestRun: 0,
     ReportRun: 0,
     OpsFacet: 0,
-    archived_spans: 0,
-    archived_traces: 0,
-    archive_watermarks: 0,
   };
 }
 
@@ -283,29 +274,13 @@ export function parseNullableSqliteJson(
   return InputJsonValueSchema.parse(parsed);
 }
 
-const StringArraySchema = z.array(z.string());
-
-export function parseSqliteStringArray(
-  row: Record<string, unknown>,
-  field: string,
-): string[] {
-  const raw = readRequiredString(row, field);
-  return StringArraySchema.parse(JSON.parse(raw));
-}
-
 export function readSqliteCounts(snapshots: {
   readonly ledger: StagedSqliteHandle | null;
-  readonly traces: StagedSqliteHandle | null;
 }): HubTableCounts {
   const counts = emptyTableCounts();
   if (snapshots.ledger !== null) {
     for (const table of LEDGER_TABLES) {
       counts[table] = readSqliteRowCount(snapshots.ledger.db, table);
-    }
-  }
-  if (snapshots.traces !== null) {
-    for (const table of TRACE_TABLES) {
-      counts[table] = readSqliteRowCount(snapshots.traces.db, table);
     }
   }
   return counts;

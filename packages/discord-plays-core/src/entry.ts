@@ -1,6 +1,5 @@
 import * as Sentry from "@sentry/bun";
 import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
-import type { SpanProcessor } from "@opentelemetry/sdk-trace-base";
 import { createGameBot } from "@shepherdjerred/discord-stream-lifecycle/lifecycle/game-bot";
 import type {
   CreateGameBotOptions,
@@ -46,11 +45,6 @@ export type BootGameBotOptions = {
   logger: Logger;
   /** createGameBot inputs the game provides. */
   wiring: GameBotWiring;
-  /**
-   * Optional span-processor wrapper for tracing (pokemon inserts llm-observability's
-   * archive layer here so that dependency stays out of core).
-   */
-  wrapSpanProcessor?: (processor: SpanProcessor) => SpanProcessor;
   /** Extra teardown run during shutdown before the process exits (e.g. disconnect Prisma). */
   onShutdown?: () => Promise<void>;
 };
@@ -103,10 +97,7 @@ export function bootGameBot(
 
 /** Shared process observability, independent of a single-slot game bot. */
 export function initializeGameObservability(
-  options: Pick<
-    BootGameBotOptions,
-    "serviceName" | "bugsinkDsn" | "logger" | "wrapSpanProcessor"
-  >,
+  options: Pick<BootGameBotOptions, "serviceName" | "bugsinkDsn" | "logger">,
 ): void {
   Sentry.init({
     ...bugsinkServerOptions({
@@ -127,8 +118,5 @@ export function initializeGameObservability(
   initializeTracing({
     serviceName: options.serviceName,
     logger: options.logger,
-    ...(options.wrapSpanProcessor === undefined
-      ? {}
-      : { wrapSpanProcessor: options.wrapSpanProcessor }),
   });
 }

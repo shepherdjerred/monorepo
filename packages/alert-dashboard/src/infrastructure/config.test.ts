@@ -270,7 +270,7 @@ describe("environment boundary", () => {
 });
 
 describe("module and proxy environment settings", () => {
-  test("supplies LLM archive defaults and requires all four S3 settings together", () => {
+  test("supplies LLM archive S3 defaults and requires all four S3 settings together", () => {
     const defaults = readConfig(base);
     expect(defaults.TEMPO_URL).toBeUndefined();
     expect(defaults.LLM_ARCHIVE_S3_PREFIX).toBe("llm");

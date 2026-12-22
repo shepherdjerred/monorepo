@@ -35,7 +35,6 @@ import {
   webhook,
 } from "./postgres-fixture.ts";
 import { registerOpsRepositoryCases } from "./ops-repository-cases.ts";
-import { registerTraceArchiveCases } from "./trace-archive-cases.ts";
 import { registerWriteEfficiencyCases } from "./write-efficiency-cases.ts";
 import {
   ignoresZeroDurationResolvedWithoutOpenOccurrence,
@@ -52,9 +51,7 @@ async function expectNormalizedIndexes(): Promise<void> {
       WHERE schemaname = 'public'
         AND tablename IN (
           'AlertOccurrenceLabel',
-          'WebhookDeliveryOccurrence',
-          'archived_spans',
-          'archived_traces'
+          'WebhookDeliveryOccurrence'
         )
     `,
   );
@@ -63,8 +60,6 @@ async function expectNormalizedIndexes(): Promise<void> {
   expect(names).toContain(
     "WebhookDeliveryOccurrence_occurrenceId_deliveryId_idx",
   );
-  expect(names).toContain("idx_archived_spans_trace_id");
-  expect(names).toContain("idx_archived_traces_started");
 }
 
 async function expectOpenCounts(
@@ -85,7 +80,6 @@ afterAll(teardownPostgresFixture, 60_000);
 
 registerOpsRepositoryCases();
 registerWriteEfficiencyCases();
-registerTraceArchiveCases();
 
 it("uses the ordering index to select the latest payload with a stable tie-break", async () => {
   const timestamp = "2026-09-24T11:05:00Z";

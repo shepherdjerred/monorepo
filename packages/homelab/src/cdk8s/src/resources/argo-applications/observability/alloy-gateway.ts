@@ -113,8 +113,9 @@ prometheus.remote_write "cluster" {
 
 // Grafana Alloy River config: stateless OTLP/HTTP trace forwarder for every
 // in-cluster trace producer, batching all spans directly into Tempo (where Hub
-// `/traces` reads 0–30d full-content trajectories alongside the 365d SeaweedFS
-// `llm-archive` index). Producers only ever know the gateway URL.
+// `/llm/traces` reads 0–30d OTLP waterfalls alongside the 365d SeaweedFS
+// `llm-archive` payloads written by `llm-gateway`). Producers only ever know
+// the gateway URL.
 //
 // Every producer in the repo speaks OTLP/HTTP on 4318 (several POST OTLP JSON
 // via plain fetch, which the receiver also accepts) — no gRPC receiver until a

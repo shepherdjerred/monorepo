@@ -12,11 +12,6 @@
 import { searchText, zodSearch } from "@shepherdjerred/console-client";
 import { DigestKindSchema } from "@shepherdjerred/ops-model/digest.ts";
 import { ReportVerdictSchema } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
-import {
-  TraceRangeSchema,
-  TraceSourceSchema,
-  TraceStatusFilterSchema,
-} from "@shepherdjerred/llm-observability/llm-traces";
 import { z } from "zod";
 
 import { SeriesRangeSchema } from "#shared/ops-schema";
@@ -125,28 +120,3 @@ export type HistorySearch = ReturnType<typeof historySearch>;
 
 /** Promotion: `?source=` opens that source's history. */
 export const promotionSearch = zodSearch({ source: searchText });
-
-/** The traces list: source, range and filters. */
-export const tracesSearch = zodSearch({
-  source: searchText.pipe(TraceSourceSchema),
-  range: searchText.pipe(TraceRangeSchema),
-  status: searchText.pipe(TraceStatusFilterSchema),
-  service: searchText,
-  workload: searchText,
-  provider: searchText,
-  model: searchText,
-  subjectId: searchText,
-  q: searchText,
-});
-
-export const TRACE_DETAIL_TABS = [
-  "trajectory",
-  "waterfall",
-  "archive",
-] as const;
-export type TraceDetailTab = (typeof TRACE_DETAIL_TABS)[number];
-
-/** A trace: the inspector tab. */
-export const traceDetailSearch = zodSearch({
-  tab: searchText.pipe(z.enum(TRACE_DETAIL_TABS)),
-});

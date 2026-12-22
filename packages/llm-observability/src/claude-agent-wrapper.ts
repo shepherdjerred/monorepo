@@ -64,7 +64,7 @@ type Accumulator = {
  *
  * Span carries `gen_ai.system="claude_code_sdk"` plus usage and cost extracted
  * from the terminal `result` message. Bodies (prompt + assistant messages) are
- * serialized as JSON span attributes for `LlmArchiveSpanProcessor` to upload.
+ * serialized as JSON span attributes on the OTLP span.
  *
  * The wrapper is type-agnostic: the inner iterable's message type is preserved
  * (via generic `TMessage`) but its fields are read structurally with Zod

@@ -29,7 +29,6 @@ test("only credentialed verification, smoke, and browser lanes publish task diag
     "playwright-apps-e2e",
     "playwright-media-e2e",
     "alert-dashboard-sqlite",
-    "docker-e2e",
   ]) {
     const step = testPipelineSteps().find((candidate) => candidate.key === key);
     expect(step?.commands.join("\n")).toContain(

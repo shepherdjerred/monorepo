@@ -4514,11 +4514,6 @@
       "rule": "any-accepted"
     },
     {
-      "dependent": "arcade/prod",
-      "prerequisite": "tofu-seaweedfs/prod",
-      "rule": "any-accepted"
-    },
-    {
       "dependent": "artifacts/prod",
       "prerequisite": "1password/prod",
       "rule": "any-accepted"

@@ -8,11 +8,7 @@ import {
   type Tracer,
 } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import {
-  BatchSpanProcessor,
-  type SpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
-import { buildArchiveSpanProcessor } from "@shepherdjerred/llm-observability";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import {
   buildTracingInitializationFields,
   buildTracingResource,
@@ -109,17 +105,10 @@ export function initializeTracing(
     exportTimeoutMillis: 30_000,
   });
 
-  // LLM archive layer — wraps the batch processor. No-op when
-  // LLM_OBSERVABILITY_ENABLED=false, otherwise intercepts any span carrying
-  // gen_ai.* body attributes and offloads them to SeaweedFS S3.
-  const rootProcessor: SpanProcessor = buildArchiveSpanProcessor({
-    inner: batchProcessor,
-  });
-
   sdk = new NodeSDK({
     contextManager,
     resource,
-    spanProcessors: [rootProcessor],
+    spanProcessors: [batchProcessor],
   });
 
   sdk.start();
@@ -136,7 +125,7 @@ export function initializeTracing(
       serviceVersion,
     }),
   );
-  tracingRuntime = { processor: rootProcessor, resource };
+  tracingRuntime = { processor: batchProcessor, resource };
   return tracingRuntime;
 }
 

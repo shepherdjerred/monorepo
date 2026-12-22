@@ -9,7 +9,6 @@ import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import type { AlertDashboardConfig } from "#infrastructure/config";
 import { mergeTrainConfig } from "#infrastructure/digest-flag";
 import type { ServerModule } from "#server/platform/module";
-import type { TraceArchiveStore } from "#shared/trace-archive-store";
 import {
   createAgentsOperatorCheck,
   createAgentsServerModule,
@@ -28,7 +27,6 @@ import {
   resolveLlmGatewayUpstreamConfig,
 } from "../modules/llm/server.ts";
 import { createSecurityServerModule } from "../modules/security/server.ts";
-import { createTracesServerModule } from "../modules/traces/server.ts";
 import { createTrackerServerModule } from "../modules/tracker/server.ts";
 
 function configuredExperiments(
@@ -98,7 +96,6 @@ function configuredArchive(config: AlertDashboardConfig): ArchiveConfig | null {
  */
 export function createServerModules(
   config: AlertDashboardConfig,
-  traceStore: TraceArchiveStore,
   peerAddress: (request: Request) => string | null,
   verifyOperator: ExperimentsUpstream["verifyOperator"] | undefined,
 ): readonly ServerModule[] {
@@ -145,13 +142,6 @@ export function createServerModules(
         ]),
     createSecurityServerModule({
       databaseUrl: config.SECURITY_DATABASE_URL,
-    }),
-    createTracesServerModule({
-      store: traceStore,
-      tempo,
-      archive,
-      archiveReader: readArchiveObject,
-      opsIngestToken: config.OPS_INGEST_TOKEN,
     }),
     ...(experiments === undefined
       ? []

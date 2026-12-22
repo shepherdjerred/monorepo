@@ -19,10 +19,7 @@ import {
   type Tracer,
 } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import {
-  BatchSpanProcessor,
-  type SpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import type { Logger } from "#src/logger.ts";
 
 const DEFAULT_OTLP_ENDPOINT =
@@ -33,13 +30,6 @@ export type InitializeTracingOptions = {
   serviceName: string;
   /** Structured logger the OTel diagnostics and init logs route through. */
   logger: Logger;
-  /**
-   * Optional hook to wrap the root span processor before it's handed to the SDK.
-   * discord-plays-pokemon uses this to insert llm-observability's archive layer
-   * (gen_ai.* span bodies gzipped to SeaweedFS) so the archive dependency stays
-   * out of core. Defaults to identity (the BatchSpanProcessor is used as-is).
-   */
-  wrapSpanProcessor?: (processor: SpanProcessor) => SpanProcessor;
 };
 
 let sdk: NodeSDK | undefined;
@@ -115,17 +105,12 @@ export function initializeTracing(options: InitializeTracingOptions): void {
     exportTimeoutMillis: 30_000,
   });
 
-  const rootProcessor =
-    options.wrapSpanProcessor === undefined
-      ? batchProcessor
-      : options.wrapSpanProcessor(batchProcessor);
-
   sdk = new NodeSDK({
     resource: resourceFromAttributes({
       [ATTR_SERVICE_NAME]: serviceName,
       [ATTR_SERVICE_VERSION]: serviceVersion,
     }),
-    spanProcessors: [rootProcessor],
+    spanProcessors: [batchProcessor],
     contextManager,
   });
 

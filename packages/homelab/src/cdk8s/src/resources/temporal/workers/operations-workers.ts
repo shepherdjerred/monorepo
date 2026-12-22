@@ -12,7 +12,6 @@ import {
   type ServiceAccount,
   Volume,
 } from "cdk8s-plus-31";
-import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
 import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { createTemporalDomainWorker, RAM_TMP } from "./domain-worker.ts";
 import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
@@ -187,7 +186,7 @@ export function createTemporalOperationsWorkers(
         "renovate-enrichment",
         "homelab-audit",
       ]),
-      ...llmArchiveEnvVars(),
+      ...seaweedfsS3.bucketEnv("REPORT_RECEIPT_BUCKET", "temporal"),
       ...s3Env(props.secret),
       ...githubEnv(props.secret),
       ...props.homelabAuditEnvironment,
@@ -322,7 +321,6 @@ export function createTemporalOperationsWorkers(
         secret: props.ciGithubSecret,
         key: "GITHUB_REVIEW_TOKEN",
       }),
-      ...llmArchiveEnvVars(),
       DOCKERHUB_READ_CONFIG_JSON: EnvValue.fromSecretValue({
         secret: Secret.fromSecretName(
           chart,
@@ -336,6 +334,7 @@ export function createTemporalOperationsWorkers(
         "link-rot-remediation",
         "main-vuln-remediation",
       ]),
+      ...seaweedfsS3.bucketEnv("REPORT_RECEIPT_BUCKET", "temporal"),
       ...seaweedfsS3.bucketEnv("S3_BUCKET_NAME", "temporal"),
       S3_KEY: EnvValue.fromValue("data/manifest.json"),
       WOODPECKER_TOKEN: EnvValue.fromSecretValue({

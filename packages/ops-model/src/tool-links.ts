@@ -343,26 +343,6 @@ export function hubIncidentMailLink(outboxId: string): Link {
   };
 }
 
-export function hubTracesUrl(): string {
-  return url(APP_HOSTS.hub, "traces");
-}
-
-export function hubTraceDetailUrl(traceId: string): string {
-  return url(APP_HOSTS.hub, `traces/${encodeURIComponent(traceId)}`);
-}
-
-export function hubTracesLink(): Link {
-  return { kind: "hub", label: "Hub Traces", url: hubTracesUrl() };
-}
-
-export function hubTraceDetailLink(traceId: string): Link {
-  return {
-    kind: "hub",
-    label: `Hub trace ${traceId.slice(0, 8)}`,
-    url: hubTraceDetailUrl(traceId),
-  };
-}
-
 function buildGrafanaExploreUrl(grafanaUrl: string, panes: unknown): string {
   const explore = new URL("explore", `${grafanaUrl.replace(/\/+$/u, "")}/`);
   explore.searchParams.set("schemaVersion", "1");

@@ -460,14 +460,6 @@ remain unchanged.
   built-site E2E stay in Playwright. Per-testcase JUnit reports from this lane
   and the other CI test lanes upload to `s3://test-engine` and are ingested by
   `packages/test-engine` for flake, timing, and coverage visibility.
-- **llm-observability E2E** is the dedicated tracing-stack lane. It starts Tempo
-  and MinIO as workflow services and runs only
-  `@shepherdjerred/llm-observability`'s service-dependent tests. That live
-  backing stack is what sets it apart: `alert-dashboard-sqlite` also runs
-  integration tests for the alert ledger, but against a local SQLite file rather
-  than a service. This lane is the only one needing a whole trace pipeline,
-  where a failure means the exporter/collector/object-store path broke rather
-  than a query.
 - **OpenTofu** is validated on pull requests and never planned or applied by
   CI. One credential-free step regenerates the provider bindings, fails when a
   committed `main.tf.json` differs from a fresh synthesis, and validates every

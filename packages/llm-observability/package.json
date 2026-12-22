@@ -16,18 +16,13 @@
     "./wrappers/codex": "./src/codex-trace.ts",
     "./codex-jsonl": "./src/codex-jsonl.ts",
     "./otel-globals": "./src/otel-globals.ts",
-    "./archive-index": "./src/archive-index-store.ts",
-    "./llm-traces": "./src/llm-traces/index.ts",
-    "./trajectory": "./src/trajectory.ts"
+    "./llm-traces": "./src/llm-traces/index.ts"
   },
   "scripts": {
     "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run .",
-    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/llm-traces/index.test.ts test/unit test/e2e/run*.test.ts",
-    "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage test/e2e/run.test.ts --coverage.thresholds.lines=90 --coverage.thresholds.functions=90 --coverage.thresholds.statements=90",
-    "test:e2e": "bun test/e2e/run.ts",
-    "test:e2e:ci": "bun test/e2e/run-ci.ts",
-    "test:e2e:debug": "docker compose -f test/e2e/compose.yaml up -d --wait && bun --no-install --bun vitest --config ../../vitest.config.ts test/e2e --watch",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/llm-traces/index.test.ts test/unit",
+    "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage src/llm-traces/index.test.ts test/unit",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
