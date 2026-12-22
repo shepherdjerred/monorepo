@@ -22,15 +22,42 @@ describe("temporalWorkflowVitestNodeArgs", () => {
     const manifest = CiTestsManifestSchema.parse(
       await Bun.file(path.join(packageRoot, "ci-tests.json")).json(),
     );
-    const workflowsStep = manifest.steps.find(
-      (step) => step.name === "workflows",
+    const workflowSteps = manifest.steps.filter(
+      (step) =>
+        step.name?.startsWith("workflows-") === true &&
+        step.name !== "workflows-retention",
     );
-    expect(workflowsStep?.args).toEqual([
-      "src/workflows",
-      "--exclude",
-      "src/workflows/media/retention.test.ts",
-      "--exclude",
-      "src/workflows/media/movie-editions/retention.test.ts",
+    expect(
+      workflowSteps.map((step) => ({ name: step.name, args: step.args })),
+    ).toEqual([
+      {
+        name: "workflows-media",
+        args: [
+          "src/workflows/media/",
+          "--exclude",
+          "src/workflows/media/retention.test.ts",
+          "--exclude",
+          "src/workflows/media/movie-editions/retention.test.ts",
+        ],
+      },
+      {
+        name: "workflows-delivery-ci",
+        args: ["src/workflows/delivery", "src/workflows/ci/"],
+      },
+      {
+        name: "workflows-core",
+        args: [
+          "src/workflows",
+          "--exclude",
+          "src/workflows/media/**",
+          "--exclude",
+          "src/workflows/delivery/**",
+          "--exclude",
+          "src/workflows/delivery*.test.ts",
+          "--exclude",
+          "src/workflows/ci/**",
+        ],
+      },
     ]);
     const retentionStep = manifest.steps.find(
       (step) => step.name === "workflows-retention",

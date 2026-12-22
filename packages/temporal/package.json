@@ -46,8 +46,11 @@
     "discord-archive:verify": "bun run scripts/discord-archive/verify-discord-archive.ts",
     "glitter:operate": "bun run scripts/glitter/operate-glitter-context.ts",
     "glitter:refresh-local": "bun run scripts/glitter/run-glitter-context-refresh-local.ts",
-    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
-    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended"
+    "test:ci:unit": "bun ../../scripts/ci/run-ci-test.ts --group unit",
+    "test:ci:workflows-media": "bun ../../scripts/ci/run-ci-test.ts --group workflows-media",
+    "test:ci:workflows-delivery-ci": "bun ../../scripts/ci/run-ci-test.ts --group workflows-delivery-ci",
+    "test:ci:workflows-core": "bun ../../scripts/ci/run-ci-test.ts --group workflows-core",
+    "test:extended:runtime": "bun ../../scripts/ci/run-ci-test.ts --group runtime --tier extended"
   },
   "dependencies": {
     "@shepherdjerred/agent-identity": "workspace:*",

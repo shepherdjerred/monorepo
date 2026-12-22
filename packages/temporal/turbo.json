@@ -32,13 +32,98 @@
         "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
       ]
     },
+    // Transit task: Turbo reaches the parallel group tasks below through it,
+    // so `turbo run test:ci` (verify) runs unit tests and the three balanced
+    // workflow shards concurrently on the 12-CPU verify pod instead of serializing
+    // ~9 minutes of Temporal suites behind CI_VITEST_MAX_WORKERS=2.
     "test:ci": {
+      "dependsOn": [
+        "test:ci:unit",
+        "test:ci:workflows-media",
+        "test:ci:workflows-delivery-ci",
+        "test:ci:workflows-core"
+      ]
+    },
+    "test:ci:unit": {
+      "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
+      "dependsOn": ["^build", "^generate", "generate"],
       "inputs": [
-        "$TURBO_EXTENDS$",
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
+        "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
+        "$TURBO_ROOT$/scripts/ci/gradle-junit.ts",
+        "$TURBO_ROOT$/scripts/ci/run-ci-test.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-coverage.ts",
+        "$TURBO_ROOT$/packages/script-kit/src/run-temporal-node.ts",
+        "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
         "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
       ]
+    },
+    "test:ci:workflows-media": {
+      "env": ["NODE_ENV"],
+      "passThroughEnv": ["MISE_DATA_DIR"],
+      "dependsOn": ["^build", "^generate", "generate"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
+        "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
+        "$TURBO_ROOT$/scripts/ci/gradle-junit.ts",
+        "$TURBO_ROOT$/scripts/ci/run-ci-test.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-coverage.ts",
+        "$TURBO_ROOT$/packages/script-kit/src/run-temporal-node.ts",
+        "$TURBO_ROOT$/vitest.config.ts",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
+        "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
+      ]
+    },
+    "test:ci:workflows-delivery-ci": {
+      "env": ["NODE_ENV"],
+      "passThroughEnv": ["MISE_DATA_DIR"],
+      "dependsOn": ["^build", "^generate", "generate"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
+        "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
+        "$TURBO_ROOT$/scripts/ci/gradle-junit.ts",
+        "$TURBO_ROOT$/scripts/ci/run-ci-test.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-coverage.ts",
+        "$TURBO_ROOT$/packages/script-kit/src/run-temporal-node.ts",
+        "$TURBO_ROOT$/vitest.config.ts",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
+        "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
+      ]
+    },
+    "test:ci:workflows-core": {
+      "env": ["NODE_ENV"],
+      "passThroughEnv": ["MISE_DATA_DIR"],
+      "dependsOn": ["^build", "^generate", "generate"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
+        "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
+        "$TURBO_ROOT$/scripts/ci/gradle-junit.ts",
+        "$TURBO_ROOT$/scripts/ci/run-ci-test.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-coverage.ts",
+        "$TURBO_ROOT$/packages/script-kit/src/run-temporal-node.ts",
+        "$TURBO_ROOT$/vitest.config.ts",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
+        "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
+      ]
+    },
+    "test:extended": {
+      "dependsOn": ["test:extended:runtime"]
+    },
+    "test:extended:runtime": {
+      "env": ["NODE_ENV"],
+      "passThroughEnv": ["MISE_DATA_DIR"],
+      "dependsOn": ["^build", "^generate", "generate"],
+      "cache": false
     },
     // Rehearse the scheduled PR-creating workflows' environment prep against a
     // copy of the repo tree. Drives the SAME bot-clone.ts helpers the weekly
