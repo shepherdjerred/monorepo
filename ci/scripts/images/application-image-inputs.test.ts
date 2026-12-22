@@ -213,13 +213,42 @@ describe("application image runtime inputs", () => {
     );
   });
 
-  test("provisions Scout, Media, Errors, and Feeds throwaway databases for their exact-digest smokes", async () => {
+  test("provisions throwaway PostgreSQL in exact-digest smoke for every application image whose Dockerfile smoke stage installs PostgreSQL", async () => {
     const dockerfile = await read("ci/application-image-smoke.Dockerfile");
-    expect(dockerfile).toContain("scout-for-lol|media|errors|feeds)");
+    const match = /case "\$\{SMOKE_TARGET\}" in \\\n\s+([a-z0-9|-]+)\)/u.exec(
+      dockerfile,
+    );
+    expect(match).not.toBeNull();
+    const smokeCaseTargets = (match?.[1] ?? "").split("|").sort();
     expect(dockerfile).toContain("postgresql postgresql-client");
     expect(dockerfile).toContain(
       "--mount=type=bind,source=ci/scripts/images/smoke/errors-postgres.ts,target=/app/ci/scripts/images/smoke/errors-postgres.ts",
     );
+
+    const bake = renderBakeConfig();
+    const appTargets = bake.group["app"]?.targets ?? [];
+    expect(appTargets.length).toBeGreaterThan(0);
+
+    const targetsWithSmokePostgres: string[] = [];
+    for (const target of appTargets) {
+      const targetConfig = bake.target[target];
+      const dockerfilePath = targetConfig?.dockerfile;
+      if (dockerfilePath === undefined) continue;
+      const content = await read(dockerfilePath);
+      const smokeStage = content
+        .split(/^FROM\s+/mu)
+        .find((stage) => /^\S+\s+AS\s+smoke\b/iu.test(stage));
+      if (
+        smokeStage !== undefined &&
+        /apt-get install[^\n]+\bpostgresql\b|ARG POSTGRESQL_BINARIES_VERSION=/u.test(
+          smokeStage,
+        )
+      ) {
+        targetsWithSmokePostgres.push(target);
+      }
+    }
+
+    expect(smokeCaseTargets).toEqual(targetsWithSmokePostgres.sort());
   });
 
   test("ships the shared report foundations in the Scout runtime image", async () => {
