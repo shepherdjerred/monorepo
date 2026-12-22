@@ -415,7 +415,6 @@ describe("ManagedFlagInventorySchema", () => {
     for (const key of [
       "hall_of_fame_enabled",
       "challenge_runs_enabled",
-      "mvp_votes_enabled",
       "voice_assistant_enabled",
     ]) {
       expect(scoutPolicyFlag("prod", key)).toMatchObject({
@@ -423,6 +422,11 @@ describe("ManagedFlagInventorySchema", () => {
         rollouts: [],
       });
     }
+    expect(
+      managedFlagInventory.flags.some(
+        (flag) => flag.key === "mvp_votes_enabled",
+      ),
+    ).toBe(false);
   });
 });
 

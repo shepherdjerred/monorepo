@@ -192,7 +192,6 @@ export const SCOUT_BOOLEAN_FLAG_KEYS = [
   "feature_tips_enabled",
   "hall_of_fame_enabled",
   "initial_match_history_import_enabled",
-  "mvp_votes_enabled",
   "riot_account_linking_enabled",
   "scout_desktop_explore_enabled",
   "scout_desktop_coach",
