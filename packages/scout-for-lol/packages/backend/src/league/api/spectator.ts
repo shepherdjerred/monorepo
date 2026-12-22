@@ -131,10 +131,14 @@ function spectatorFailure(
     return { kind: "not-in-game" };
   }
 
-  // 502/503/504 = Riot upstream outage — expected during maintenance windows.
-  // Do NOT report to Bugsink here; the caller's circuit breaker handles
-  // rate-limited reporting. Just log at warn level and signal upstreamError.
-  if (httpStatus !== undefined && isExpectedUpstreamError(httpStatus)) {
+  // 502/503/504/52x = Riot upstream outage; 409 = transient Spectator V5
+  // conflict during active-game state transitions. Do NOT report to Bugsink
+  // here; the caller's circuit breaker handles rate-limited reporting. Just
+  // log at warn level and signal upstream unavailability.
+  if (
+    httpStatus !== undefined &&
+    (httpStatus === 409 || isExpectedUpstreamError(httpStatus))
+  ) {
     riotApiRequestsTotal.inc({
       source: "spectator",
       status: "upstream_error",

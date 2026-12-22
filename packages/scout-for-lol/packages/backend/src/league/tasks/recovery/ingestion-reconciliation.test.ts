@@ -56,7 +56,10 @@ import {
   runIngestionReconciliation,
 } from "#src/league/tasks/recovery/ingestion-reconciliation.ts";
 import { ingestionReconciliationSkipsTotal } from "#src/metrics/recovery.ts";
-import { PendingArchiveError } from "#src/storage/raw-json.ts";
+import {
+  createPendingArchiveError,
+  PendingArchiveError,
+} from "#src/storage/raw-json.ts";
 
 async function skipCount(reason: string): Promise<number> {
   const metric = await ingestionReconciliationSkipsTotal.get();
@@ -353,6 +356,26 @@ describe("runIngestionReconciliation - durable outbox escalation", () => {
       expect(mocks.captureException).not.toHaveBeenCalled();
     },
   );
+
+  test("does not report fresh PostgreSQL disconnect or read-only failover deferrals to Sentry", async () => {
+    mocks.rawRiotArchive.mockRejectedValueOnce(
+      createPendingArchiveError("Raw Riot archives remain pending", [
+        { error: new Error("Connection terminated unexpectedly"), ageMs: 5000 },
+        {
+          error: Object.assign(
+            new Error(
+              "Database error. Code: `25006`. Message: `cannot execute UPDATE in a read-only transaction`",
+            ),
+            { code: "P2010" },
+          ),
+          ageMs: 10_000,
+        },
+      ]),
+    );
+
+    await runIngestionReconciliation();
+    expect(mocks.captureException).not.toHaveBeenCalled();
+  });
 
   test.each([
     {

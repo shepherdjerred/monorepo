@@ -2,7 +2,10 @@ import { describe, expect, test } from "vitest";
 import type { ScoutTemporalQueueClass } from "#src/configuration/runtime-role.ts";
 import {
   awaitWorkerExitOrShutdown,
+  isTransientTemporalTransportError,
   sameQueueClasses,
+  shouldReportSupervisorDegradedError,
+  TRANSIENT_TRANSPORT_ESCALATION_ATTEMPTS,
 } from "#src/temporal/supervisor.ts";
 
 /** A promise that never settles, standing in for "no shutdown yet". */
@@ -70,5 +73,42 @@ describe("connection hold", () => {
     await expect(
       awaitWorkerExitOrShutdown([failed], neverClosed()),
     ).rejects.toThrow("worker crashed");
+  });
+});
+
+describe("transient Temporal transport classification", () => {
+  test("recognizes TransportError and connection-refused causes", () => {
+    const transportError = new Error(
+      'tonic::transport::Error(Transport, ConnectError(ConnectError("tcp connect error", 10.108.248.159:7233, Os { code: 111, kind: ConnectionRefused, message: "Connection refused" })))',
+    );
+    transportError.name = "TransportError";
+    expect(isTransientTemporalTransportError(transportError)).toBe(true);
+    expect(
+      isTransientTemporalTransportError(
+        new Error("wrapped", {
+          cause: Object.assign(new Error("refused"), { code: "ECONNREFUSED" }),
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isTransientTemporalTransportError(new Error("Invalid workflow bundle")),
+    ).toBe(false);
+  });
+
+  test("only escalates transient transport failures once consecutiveFailures reaches threshold", () => {
+    const transportError = new Error("Connection refused");
+    transportError.name = "TransportError";
+    expect(shouldReportSupervisorDegradedError(transportError, 1)).toBe(false);
+    expect(shouldReportSupervisorDegradedError(transportError, 2)).toBe(false);
+    expect(
+      shouldReportSupervisorDegradedError(
+        transportError,
+        TRANSIENT_TRANSPORT_ESCALATION_ATTEMPTS,
+      ),
+    ).toBe(true);
+
+    expect(
+      shouldReportSupervisorDegradedError(new Error("Bad config"), 1),
+    ).toBe(true);
   });
 });

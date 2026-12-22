@@ -1,5 +1,8 @@
 import type { Breadcrumb, ErrorEvent } from "@sentry/react";
-import { sanitizeBrowserStackFrames } from "@shepherdjerred/bugsink-config/browser";
+import {
+  isThirdPartyBrowserError,
+  sanitizeBrowserStackFrames,
+} from "@shepherdjerred/bugsink-config/browser";
 import { routePattern, sanitizeUrl, scrubText } from "./privacy.ts";
 
 /**
@@ -40,12 +43,18 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
   };
 }
 
-/** Scrubs an error event and tags it with the Reference of the last API response, when known. */
+/**
+ * Scrubs an error event and tags it with the Reference of the last API response, when known.
+ * Drops third-party browser extension and stackless global-handler noise.
+ */
 export function scrubErrorEvent(
   event: ErrorEvent,
   reference: string | null,
   siteOrigin: string,
-): ErrorEvent {
+): ErrorEvent | null {
+  if (isThirdPartyBrowserError(event)) {
+    return null;
+  }
   const { request } = event;
   return sanitizeBrowserStackFrames({
     ...event,

@@ -377,12 +377,13 @@ describe("first-party analytics config and error reports carry no private value"
       ],
     };
     const scrubbed = scrubErrorEvent(event, "4bf92f35", SITE);
+    expect(scrubbed).not.toBeNull();
     expectClean(scrubbed);
-    expect(scrubbed.tags).toEqual({ reference: "4bf92f35" });
-    expect(scrubbed.request).toEqual({ url: SITE + "/album/:id" });
-    expect(scrubbed.breadcrumbs?.[1]?.data).toEqual({ from: "/", to: "/" });
-    expect(scrubbed.breadcrumbs?.[2]?.data?.["url"]).toBe("/api/search/v2");
-    expect(scrubErrorEvent(event, null, SITE).tags).toBeUndefined();
+    expect(scrubbed?.tags).toEqual({ reference: "4bf92f35" });
+    expect(scrubbed?.request).toEqual({ url: SITE + "/album/:id" });
+    expect(scrubbed?.breadcrumbs?.[1]?.data).toEqual({ from: "/", to: "/" });
+    expect(scrubbed?.breadcrumbs?.[2]?.data?.["url"]).toBe("/api/search/v2");
+    expect(scrubErrorEvent(event, null, SITE)?.tags).toBeUndefined();
     expectClean(
       event.breadcrumbs?.map((breadcrumb) => scrubBreadcrumb(breadcrumb)),
     );
@@ -410,10 +411,75 @@ test("scrubs private frame URL parameters and locals", () => {
     },
   };
   const scrubbed = scrubErrorEvent(event, null, SITE);
-  expect(scrubbed.exception?.values?.[0]?.stacktrace?.frames?.[0]).toEqual({
+  expect(scrubbed?.exception?.values?.[0]?.stacktrace?.frames?.[0]).toEqual({
     filename: "https://example.invalid/app.js",
     abs_path: "https://example.invalid/app.js",
   });
+});
+
+test("drops browser extension and stackless unhandled-rejection noise while keeping first-party errors", () => {
+  for (const filename of [
+    "webkit-masked-url://hidden/",
+    "chrome-extension://abcdefghijklmnop/content.js",
+    "moz-extension://12345678-1234-1234-1234-1234567890ab/script.js",
+    "safari-extension://com.example.ext/injected.js",
+    "safari-web-extension://12345678-1234-1234-1234-1234567890ab/content.js",
+  ]) {
+    const extensionEvent: ErrorEvent = {
+      type: undefined,
+      exception: {
+        values: [
+          {
+            type: "TypeError",
+            value:
+              "undefined is not an object (evaluating 'contentScriptData.init_ts')",
+            stacktrace: {
+              frames: [{ filename, function: "printTiming" }],
+            },
+          },
+        ],
+      },
+    };
+    expect(scrubErrorEvent(extensionEvent, "b8fddcdf", SITE)).toBeNull();
+  }
+
+  const stacklessUnhandled: ErrorEvent = {
+    type: undefined,
+    exception: {
+      values: [
+        {
+          type: "TypeError",
+          value: "Load failed",
+          mechanism: {
+            type: "auto.browser.global_handlers.onunhandledrejection",
+            handled: false,
+          },
+        },
+      ],
+    },
+  };
+  expect(scrubErrorEvent(stacklessUnhandled, null, SITE)).toBeNull();
+
+  const mixedEvent: ErrorEvent = {
+    type: undefined,
+    exception: {
+      values: [
+        {
+          type: "TypeError",
+          value: "Cannot read properties of null",
+          stacktrace: {
+            frames: [
+              { filename: "chrome-extension://abc/wrap.js" },
+              { filename: `${SITE}/assets/index.js` },
+            ],
+          },
+        },
+      ],
+    },
+  };
+  const kept = scrubErrorEvent(mixedEvent, "ref-123", SITE);
+  expect(kept).not.toBeNull();
+  expect(kept?.tags).toEqual({ reference: "ref-123" });
 });
 
 test("Do Not Track and Global Privacy Control turn analytics off", () => {

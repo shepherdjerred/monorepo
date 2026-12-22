@@ -4,7 +4,10 @@ import type { BrowserOptions, ErrorEvent } from "@sentry/browser";
 const sentry = vi.hoisted(() => ({ init: vi.fn() }));
 vi.mock("@sentry/browser", () => sentry);
 
-import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
+import {
+  initStaticBrowserErrors,
+  sanitizeBrowserError,
+} from "@shepherdjerred/bugsink-config/browser";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -57,6 +60,85 @@ test("reports only on permitted production hosts and removes private data", () =
           type: "Error",
           value: "[redacted]",
           stacktrace: { frames: [{ filename: "app.js" }] },
+        },
+      ],
+    },
+  });
+});
+
+test("drops browser extension and stackless third-party noise in sanitizeBrowserError", () => {
+  for (const filename of [
+    "webkit-masked-url://hidden/",
+    "chrome-extension://abcdefghijklmnop/content.js",
+    "moz-extension://12345678-1234-1234-1234-1234567890ab/script.js",
+    "safari-extension://com.example.ext/injected.js",
+    "safari-web-extension://12345678-1234-1234-1234-1234567890ab/content.js",
+  ]) {
+    const extensionEvent: ErrorEvent = {
+      type: undefined,
+      exception: {
+        values: [
+          {
+            type: "TypeError",
+            value: "extension failure",
+            stacktrace: {
+              frames: [{ filename }, { filename: "<anonymous>" }],
+            },
+          },
+        ],
+      },
+    };
+    expect(sanitizeBrowserError(extensionEvent, "wiki-sjer-red")).toBeNull();
+  }
+
+  const stacklessUnhandled: ErrorEvent = {
+    type: undefined,
+    exception: {
+      values: [
+        {
+          type: "TypeError",
+          value: "Load failed",
+          mechanism: {
+            type: "auto.browser.global_handlers.onunhandledrejection",
+            handled: false,
+          },
+        },
+      ],
+    },
+  };
+  expect(sanitizeBrowserError(stacklessUnhandled, "wiki-sjer-red")).toBeNull();
+
+  const mixedWithFirstParty: ErrorEvent = {
+    type: undefined,
+    exception: {
+      values: [
+        {
+          type: "TypeError",
+          value: "first-party bug",
+          stacktrace: {
+            frames: [
+              { filename: "chrome-extension://abc/wrap.js" },
+              { filename: "https://wiki.sjer.red/_astro/app.js?v=1" },
+            ],
+          },
+        },
+      ],
+    },
+  };
+  expect(sanitizeBrowserError(mixedWithFirstParty, "wiki-sjer-red")).toEqual({
+    type: undefined,
+    tags: { service: "wiki-sjer-red", surface: "browser" },
+    exception: {
+      values: [
+        {
+          type: "TypeError",
+          value: "[redacted]",
+          stacktrace: {
+            frames: [
+              { filename: "chrome-extension://abc/wrap.js" },
+              { filename: "https://wiki.sjer.red/_astro/app.js" },
+            ],
+          },
         },
       ],
     },

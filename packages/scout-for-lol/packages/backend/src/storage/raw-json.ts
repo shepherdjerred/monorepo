@@ -38,7 +38,36 @@ const TransientErrorCodeSchema = z.object({
     "UND_ERR_SOCKET",
     "TimeoutError",
     "RequestTimeout",
+    // PostgreSQL transient disconnect / primary-failover SQLSTATEs
+    "25006",
+    "57P01",
+    "57P02",
+    "57P03",
+    "08001",
+    "08003",
+    "08006",
+    // Prisma transient connectivity / pool-acquisition codes
+    "P1001",
+    "P1002",
+    "P1008",
+    "P1017",
+    "P2024",
   ]),
+});
+
+const TransientOriginalCodeSchema = z.object({
+  originalCode: TransientErrorCodeSchema.shape.code,
+});
+
+const PrismaDriverMetaSchema = z.object({
+  meta: z.object({
+    originalCode: z.unknown().optional(),
+    driverAdapterError: z
+      .object({
+        cause: z.unknown().optional(),
+      })
+      .optional(),
+  }),
 });
 
 const NamedErrorSchema = z.object({
@@ -50,7 +79,7 @@ const ErrorWithCauseSchema = z.object({
 });
 
 const TRANSIENT_MESSAGE_PATTERN =
-  /socket hang up|request timeout|timed out|connection reset|network error|fetch failed/iu;
+  /socket hang up|request timeout|timed out|connection reset|network error|fetch failed|connection terminated unexpectedly|connection terminated due to connection timeout|timeout exceeded when trying to connect|read-only transaction|database system is (?:shutting down|starting up)|terminating connection due to administrator command|code:\s*`?(?:25006|57P01|57P02|57P03|08001|08003|08006)`?/iu;
 
 export class PendingArchiveError extends AggregateError {
   readonly hasStaleRows: boolean;
@@ -93,24 +122,57 @@ export function createPendingArchiveError(
   );
 }
 
-export function isTransientStorageError(error: unknown, depth = 0): boolean {
-  if (error === null || error === undefined || depth > 3) {
+function isTransientS3Status(error: unknown): boolean {
+  if (!(error instanceof S3ServiceException)) {
     return false;
   }
-  if (error instanceof S3ServiceException) {
-    const status = error.$metadata.httpStatusCode;
-    if (status !== undefined) {
-      return status === 408 || status === 429 || status >= 500;
-    }
+  const status = error.$metadata.httpStatusCode;
+  return (
+    status !== undefined && (status === 408 || status === 429 || status >= 500)
+  );
+}
+
+function isDirectTransientStorageError(error: unknown): boolean {
+  if (isTransientS3Status(error)) {
+    return true;
   }
   const named = NamedErrorSchema.safeParse(error);
   if (named.success && TRANSIENT_ERROR_NAMES.has(named.data.name)) {
     return true;
   }
-  if (TransientErrorCodeSchema.safeParse(error).success) {
+  if (
+    TransientErrorCodeSchema.safeParse(error).success ||
+    TransientOriginalCodeSchema.safeParse(error).success
+  ) {
     return true;
   }
-  if (error instanceof Error && TRANSIENT_MESSAGE_PATTERN.test(error.message)) {
+  return (
+    error instanceof Error && TRANSIENT_MESSAGE_PATTERN.test(error.message)
+  );
+}
+
+function isTransientPrismaDriverMeta(error: unknown, depth: number): boolean {
+  const prismaMeta = PrismaDriverMetaSchema.safeParse(error);
+  if (!prismaMeta.success) {
+    return false;
+  }
+  if (TransientOriginalCodeSchema.safeParse(prismaMeta.data.meta).success) {
+    return true;
+  }
+  const driverCause = prismaMeta.data.meta.driverAdapterError?.cause;
+  return (
+    driverCause !== undefined && isTransientStorageError(driverCause, depth + 1)
+  );
+}
+
+export function isTransientStorageError(error: unknown, depth = 0): boolean {
+  if (error === null || error === undefined || depth > 6) {
+    return false;
+  }
+  if (
+    isDirectTransientStorageError(error) ||
+    isTransientPrismaDriverMeta(error, depth)
+  ) {
     return true;
   }
   const withCause = ErrorWithCauseSchema.safeParse(error);
