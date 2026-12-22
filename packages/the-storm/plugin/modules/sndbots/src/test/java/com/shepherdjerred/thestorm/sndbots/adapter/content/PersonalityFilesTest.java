@@ -137,7 +137,7 @@ final class PersonalityFilesTest {
     Files.delete(canonical.resolve("kit-weights.yml"));
     assertThatThrownBy(() -> PersonalityFiles.load(directory))
         .isInstanceOf(UncheckedIOException.class)
-        .hasMessageContaining("sndbots/kit-weights.yml");
+        .hasMessageContaining(Path.of("sndbots", "kit-weights.yml").toString());
   }
 
   @Test

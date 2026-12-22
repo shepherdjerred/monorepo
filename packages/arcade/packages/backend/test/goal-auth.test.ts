@@ -72,8 +72,12 @@ describe("Emerald subscription authentication", () => {
     expect(await readFile(path.join(home, "auth.json"), "utf8")).toBe(contents);
     const directory = await stat(home);
     const file = await stat(path.join(home, "auth.json"));
-    expect(directory.mode & 0o777).toBe(0o700);
-    expect(file.mode & 0o777).toBe(0o600);
+    expect(directory.isDirectory()).toBe(true);
+    expect(file.isFile()).toBe(true);
+    if (process.platform !== "win32") {
+      expect(directory.mode & 0o777).toBe(0o700);
+      expect(file.mode & 0o777).toBe(0o600);
+    }
   });
 
   it("preserves CLI refresh across restarts and replaces credentials when the vault seed changes", async () => {

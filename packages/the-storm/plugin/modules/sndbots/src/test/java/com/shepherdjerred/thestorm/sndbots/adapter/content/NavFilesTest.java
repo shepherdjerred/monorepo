@@ -85,7 +85,7 @@ final class NavFilesTest {
   void aMissingMapsFolderIsADeploymentError() {
     assertThatThrownBy(() -> NavFiles.load(directory))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("snd/maps");
+        .hasMessageContaining(Path.of("snd", "maps").toString());
   }
 
   @Test

@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { defaultDatasetPinPath, parseReplayArgs } from "./cli.ts";
 
@@ -144,16 +145,36 @@ describe("defaultDatasetPinPath", () => {
     // Mirrors defaultLakeDestination in scripts/dev/dev-lake-pull-plan.ts; if
     // these drift the harness looks for a pin the puller never wrote.
     expect(defaultDatasetPinPath("beta", { XDG_DATA_HOME: "/data-home" })).toBe(
-      "/data-home/scout-for-lol/stage-dataset/beta/dataset.json",
+      path.join(
+        "/data-home",
+        "scout-for-lol",
+        "stage-dataset",
+        "beta",
+        "dataset.json",
+      ),
     );
     expect(defaultDatasetPinPath("prod", { XDG_DATA_HOME: "/data-home" })).toBe(
-      "/data-home/scout-for-lol/stage-dataset/prod/dataset.json",
+      path.join(
+        "/data-home",
+        "scout-for-lol",
+        "stage-dataset",
+        "prod",
+        "dataset.json",
+      ),
     );
   });
 
   test("falls back to ~/.local/share", () => {
     expect(defaultDatasetPinPath("beta", { HOME: "/home/someone" })).toBe(
-      "/home/someone/.local/share/scout-for-lol/stage-dataset/beta/dataset.json",
+      path.join(
+        "/home/someone",
+        ".local",
+        "share",
+        "scout-for-lol",
+        "stage-dataset",
+        "beta",
+        "dataset.json",
+      ),
     );
   });
 });

@@ -85,6 +85,9 @@ export async function bundleLocationIssues(
   } catch {
     return [...issues, `${dir} does not exist`];
   }
+  if (process.platform === "win32") {
+    return issues;
+  }
   if (mode !== DIRECTORY_MODE) {
     issues.push(
       `${dir} has mode ${mode.toString(8)}, expected ${DIRECTORY_MODE.toString(8)}`,

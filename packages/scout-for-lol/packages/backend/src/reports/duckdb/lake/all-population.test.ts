@@ -32,30 +32,28 @@ const SRC = path.resolve(import.meta.dirname, "../../..");
 const IMPORT =
   /from\s+["']#src\/reports\/duckdb\/lake\/all-population\.ts["']/u;
 
-async function importers(): Promise<string[]> {
+async function matchingSourceFiles(pattern: RegExp): Promise<string[]> {
   const found: string[] = [];
   for await (const relative of new Bun.Glob("**/*.ts").scan({ cwd: SRC })) {
-    if (relative.endsWith(".test.ts")) continue;
+    const normalized = relative.replaceAll("\\", "/");
+    if (normalized.endsWith(".test.ts")) continue;
     const text = await Bun.file(path.join(SRC, relative)).text();
-    if (IMPORT.test(text)) found.push(relative);
+    if (pattern.test(text)) found.push(normalized);
   }
   return found.toSorted();
 }
 
 describe("the all population", () => {
   test("is imported only by the allow-listed global-scope readers", async () => {
-    expect(await importers()).toEqual([...ALLOWED_IMPORTERS].toSorted());
+    expect(await matchingSourceFiles(IMPORT)).toEqual(
+      [...ALLOWED_IMPORTERS].toSorted(),
+    );
   });
 
   test("is minted only by all-population.ts", async () => {
-    const minters: string[] = [];
-    for await (const relative of new Bun.Glob("**/*.ts").scan({ cwd: SRC })) {
-      if (relative.endsWith(".test.ts")) continue;
-      const text = await Bun.file(path.join(SRC, relative)).text();
-      if (/AllPopulationSchema\.(?:safe)?[pP]arse/u.test(text)) {
-        minters.push(relative);
-      }
-    }
+    const minters = await matchingSourceFiles(
+      /AllPopulationSchema\.(?:safe)?[pP]arse/u,
+    );
     expect(minters).toEqual(["reports/duckdb/lake/all-population.ts"]);
   });
 });

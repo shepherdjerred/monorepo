@@ -1,5 +1,6 @@
 import gzip
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -83,6 +84,7 @@ class SndWorldTransitionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "workspace already exists"):
             snd_world_transition.stage(self.data, "failed-copy")
 
+    @unittest.skipIf(os.name == "nt", "POSIX fcntl file locking is unavailable on Windows")
     def test_refuses_world_with_held_lock(self):
         lock = self.dimensions / "rwf/session.lock"
         script = (

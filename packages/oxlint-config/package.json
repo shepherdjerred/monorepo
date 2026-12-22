@@ -27,7 +27,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc --outDir ./dist && chmod +x dist/oxlint-run.js",
+    "build": "bun scripts/build.mjs",
     "lint": "node ./dist/oxlint-run.js . --max-warnings=0",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",

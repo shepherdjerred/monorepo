@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { asRecord, toStringRecord } from "../../../scripts/lib/json.ts";
 import {
@@ -761,7 +762,7 @@ describe("promotion outcome", () => {
       await Bun.write(candidatePath, JSON.stringify(candidate));
       const child = Bun.spawn(
         [
-          "bun",
+          process.execPath,
           "--no-install",
           "ci/scripts/images/update-ci-image-pin.ts",
           "--candidate",
@@ -771,7 +772,7 @@ describe("promotion outcome", () => {
           "--dry-run",
         ],
         {
-          cwd: new URL("../../..", import.meta.url).pathname,
+          cwd: fileURLToPath(new URL("../../..", import.meta.url)),
           stdout: "pipe",
           stderr: "pipe",
           windowsHide: true,

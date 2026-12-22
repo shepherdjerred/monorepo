@@ -29,11 +29,14 @@ export async function productionCommand(
   args: string[],
   input?: string,
 ): Promise<string> {
-  const commandName = path.basename(args[0] ?? "command");
-  // Bun subprocess input is a socket. The 1Password CLI recognizes templates
-  // only on an OS pipe; cat creates that pipe without putting values in argv.
+  const commandName = path
+    .basename(args[0] ?? "command")
+    .replace(/\.(?:bat|cmd|exe)$/iu, "");
+  // Bun subprocess input is a socket on POSIX. The 1Password CLI recognizes
+  // templates only on an OS pipe; cat creates that pipe without putting values
+  // in argv. On Windows, Bun's stdin pipe is already a real OS pipe.
   const executable =
-    input === undefined
+    input === undefined || process.platform === "win32"
       ? args
       : [
           "bash",

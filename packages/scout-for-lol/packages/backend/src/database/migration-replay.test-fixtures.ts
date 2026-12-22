@@ -81,7 +81,7 @@ export function replayMigrationsBefore(
     if (result.exitCode !== 0) {
       throw new Error(`psql failed (${sql}): ${result.stderr.toString()}`);
     }
-    return result.stdout.toString().trim();
+    return result.stdout.toString().replaceAll("\r\n", "\n").trim();
   }
 
   function applyMigration(name: string): void {

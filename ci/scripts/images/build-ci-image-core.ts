@@ -1,7 +1,9 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { asRecord } from "../../../scripts/lib/json.ts";
 
-const REPO_ROOT = new URL("../../..", import.meta.url).pathname.replace(
-  /\/$/,
+const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(
+  /[/\\]$/,
   "",
 );
 
@@ -34,11 +36,11 @@ const WINDOWS_CROSS_COMPILER_ROOT = "packages/windows-cross-compiler";
 function repositoryFiles(directory: string): readonly string[] {
   return [
     ...new Bun.Glob("**/*").scanSync({
-      cwd: `${REPO_ROOT}/${directory}`,
+      cwd: path.join(REPO_ROOT, directory),
       onlyFiles: true,
     }),
   ]
-    .map((file) => `${directory}/${file}`)
+    .map((file) => `${directory}/${file.replaceAll("\\", "/")}`)
     .sort();
 }
 
@@ -164,22 +166,22 @@ export function ciImageSourceCommit(
 
 export async function ciImageSourceFingerprint(
   definition: CiImageDefinition,
-  readSource: (path: string) => Promise<Uint8Array | undefined> = async (
-    path,
+  readSource: (sourcePath: string) => Promise<Uint8Array | undefined> = async (
+    sourcePath,
   ) => {
-    const file = Bun.file(`${REPO_ROOT}/${path}`);
+    const file = Bun.file(path.join(REPO_ROOT, sourcePath));
     return (await file.exists())
       ? new Uint8Array(await file.arrayBuffer())
       : undefined;
   },
 ): Promise<string> {
   const hasher = new Bun.CryptoHasher("sha256");
-  for (const path of definition.sourceFiles) {
-    const contents = await readSource(path);
+  for (const sourceFile of definition.sourceFiles) {
+    const contents = await readSource(sourceFile);
     if (contents === undefined) {
-      throw new Error(`CI image source file is missing: ${path}`);
+      throw new Error(`CI image source file is missing: ${sourceFile}`);
     }
-    hasher.update(path);
+    hasher.update(sourceFile);
     hasher.update("\0");
     hasher.update(contents);
     hasher.update("\0");

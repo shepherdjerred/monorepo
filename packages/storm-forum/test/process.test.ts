@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it, vi } from "vitest";
@@ -9,17 +9,24 @@ it("classifies only the native announcement rejection code and sanitizes failure
   const spawn = Bun.spawn;
   const invoke = vi.spyOn(Bun, "spawn");
   try {
-    const executable = path.join(directory, "php");
+    const script = path.join(directory, "php.mjs");
     await writeFile(
-      executable,
-      '#!/bin/sh\nprintf "private diagnostic" >&2\nexit 65\n',
-    );
-    await chmod(executable, 0o700);
-    invoke.mockReturnValueOnce(
-      spawn([executable], { stdout: "pipe", stderr: "pipe" }),
+      script,
+      'process.stderr.write("private diagnostic");\nprocess.exit(65);\n',
     );
     invoke.mockReturnValueOnce(
-      spawn([executable], { stdout: "pipe", stderr: "pipe" }),
+      spawn([process.execPath, script], {
+        stdout: "pipe",
+        stderr: "pipe",
+        windowsHide: true,
+      }),
+    );
+    invoke.mockReturnValueOnce(
+      spawn([process.execPath, script], {
+        stdout: "pipe",
+        stderr: "pipe",
+        windowsHide: true,
+      }),
     );
     await expect(
       runPhp(["cmd.php", "storm:announce", "--publish"], directory),
@@ -30,11 +37,15 @@ it("classifies only the native announcement rejection code and sanitizes failure
       /^PHP operation cmd.php failed \(65\); captured 18 diagnostic bytes$/,
     );
     await writeFile(
-      executable,
-      '#!/bin/sh\nprintf "private diagnostic" >&2\nexit 1\n',
+      script,
+      'process.stderr.write("private diagnostic");\nprocess.exit(1);\n',
     );
     invoke.mockReturnValueOnce(
-      spawn([executable], { stdout: "pipe", stderr: "pipe" }),
+      spawn([process.execPath, script], {
+        stdout: "pipe",
+        stderr: "pipe",
+        windowsHide: true,
+      }),
     );
     await expect(
       runPhp(["cmd.php", "storm:announce", "--publish"], directory),
