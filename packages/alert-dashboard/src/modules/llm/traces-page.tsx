@@ -23,7 +23,6 @@ import {
   TRACE_PROVIDER_FILTER_OPTIONS,
   billingModeLabel,
   formatInt,
-  formatUsd,
   type TraceModeFilter,
 } from "./presentation.ts";
 import {
@@ -31,6 +30,7 @@ import {
   type Provider,
   type TraceArchiveRow,
 } from "./schema.ts";
+import { formatTraceCost } from "./trace-cost.ts";
 
 function traceKey(row: TraceArchiveRow): string {
   return `${row.trace_id}:${row.span_id}`;
@@ -187,11 +187,7 @@ export function LlmTracesPage(): React.JSX.Element {
                                 {`${row.host} · ${age(row.started_at)}`}
                               </span>
                               <span className="llm-num">
-                                {`${formatInt(row.input_tokens + row.output_tokens)} tok · ${
-                                  row.billing_mode === "subscription"
-                                    ? "$0.00"
-                                    : formatUsd(row.cost_usd)
-                                }`}
+                                {`${formatInt(row.input_tokens + row.output_tokens)} tok · ${formatTraceCost(row)}`}
                               </span>
                             </div>
                           </button>

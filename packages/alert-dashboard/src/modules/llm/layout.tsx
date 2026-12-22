@@ -10,6 +10,7 @@ import {
   State,
   StatusGlyph,
   Tabs,
+  useNow,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -39,13 +40,13 @@ import {
   computeRecommendedHarness,
   formatInt,
   formatPercent,
-  formatUsd,
   harnessTitle,
   hasGlobalKillSwitch,
   providerTitle,
   type RecommendedHarness,
 } from "./presentation.ts";
 import type { TraceArchiveRow, TracePayloadHydration } from "./schema.ts";
+import { formatTraceCost, traceCostHint } from "./trace-cost.ts";
 import "./llm.css";
 
 export type LlmRoutePath =
@@ -138,6 +139,7 @@ export function LlmConsoleShell({
   readonly currentPath: LlmRoutePath;
   readonly children: ReactNode;
 }): React.JSX.Element {
+  const nowMs = useNow();
   const quotasQuery = useQuery(llmQuotasQuery());
   const prioritiesQuery = useQuery(llmPrioritiesQuery());
   const killSwitchesQuery = useQuery(llmKillSwitchesQuery());
@@ -145,7 +147,6 @@ export function LlmConsoleShell({
   const quotas = quotasQuery.data ?? [];
   const priorities = prioritiesQuery.data ?? [];
   const killSwitches = killSwitchesQuery.data ?? [];
-
   const isShellError =
     quotasQuery.isError || prioritiesQuery.isError || killSwitchesQuery.isError;
   const isShellLoading =
@@ -161,7 +162,7 @@ export function LlmConsoleShell({
   const recommended =
     isShellLoading || isShellError
       ? null
-      : computeRecommendedHarness(quotas, priorities, killSwitches);
+      : computeRecommendedHarness(quotas, priorities, killSwitches, nowMs);
 
   return (
     <main className="llm-page">
@@ -344,14 +345,8 @@ export function TracePayloadInspector({
                 },
                 {
                   label: "Cost",
-                  value:
-                    trace.billing_mode === "subscription"
-                      ? "$0.00 (Sub)"
-                      : formatUsd(trace.cost_usd),
-                  hint:
-                    trace.session_id === null
-                      ? "No session"
-                      : `Session ${trace.session_id}`,
+                  value: formatTraceCost(trace),
+                  hint: traceCostHint(trace),
                 },
                 {
                   label: "Archive Size",

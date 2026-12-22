@@ -7,31 +7,115 @@ import {
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { UplotChart } from "#client/charts/uplot-chart.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
 
 import { llmDailySpendQuery, llmSpendQuery } from "./api.ts";
 import { LlmConsoleShell } from "./layout.tsx";
+import type { DailySpendRow } from "./schema.ts";
+import { billingModeLabel, formatInt, providerTitle } from "./presentation.ts";
 import {
-  billingModeLabel,
   buildDailySpendSeries,
-  estimateTokenEquivUsd,
-  formatInt,
-  formatUsd,
-  providerTitle,
+  formatSpendTotal,
+  formatUnpricedRequests,
+  spendHint,
+  spendRowTotal,
   summarizeSpendMetrics,
-} from "./presentation.ts";
+} from "./spend-presentation.ts";
+import { formatRecordedUsd } from "./trace-cost.ts";
 
-const DAILY_CHART_LABEL = "Daily UTC reconciliation · last 30 days";
+function DailySpendSection({
+  dailyQuery,
+}: {
+  readonly dailyQuery: UseQueryResult<DailySpendRow[]>;
+}): React.JSX.Element {
+  const loadedDaily = Loaded.fromQuery(dailyQuery, ["daily"]);
+  return (
+    <Section
+      title="API Spend and Subscription API Equivalent"
+      actions={
+        <span className="llm-muted">
+          Daily gateway ledger · UTC · last 30 days
+        </span>
+      }
+    >
+      <LoadingBlock
+        values={{ daily: loadedDaily }}
+        fallback={<State kind="loading">Loading daily spend chart…</State>}
+        renderError={(dailyErrors) => (
+          <State
+            kind="error"
+            action={
+              <Button
+                onClick={() => {
+                  void dailyQuery.refetch();
+                }}
+              >
+                Retry
+              </Button>
+            }
+          >
+            {`Unable to load daily spend chart: ${Loaded.messageOf(dailyErrors[0].error)}`}
+          </State>
+        )}
+      >
+        {({ daily }, dailyMeta) => {
+          const dailySeries = buildDailySpendSeries(daily);
+          const hasPoints = dailySeries.some(
+            (series) => series.points.length > 0,
+          );
+          const days = new Set(
+            dailySeries.flatMap(({ points }) => points.map(([day]) => day)),
+          );
+          const unpriced = dailySeries.reduce(
+            (count, series) => count + series.unpricedRequestCount,
+            0,
+          );
+          return (
+            <>
+              <StaleNotice
+                errors={dailyMeta.errors}
+                label="Daily spend rollup"
+              />
+              {unpriced > 0 && (
+                <p className="llm-muted">
+                  {formatUnpricedRequests(unpriced)} in this period.
+                </p>
+              )}
+              <div className="llm-chart-wrap">
+                {hasPoints ? (
+                  <UplotChart
+                    series={dailySeries}
+                    unit="usd"
+                    timeZone="UTC"
+                    formatLegendValue={formatRecordedUsd}
+                    mode={days.size >= 2 ? "line" : "bar"}
+                    height={240}
+                    label="Daily API cash spend versus subscription equivalent value in USD"
+                  />
+                ) : (
+                  <State kind="empty">
+                    {daily.length === 0
+                      ? "No spend recorded in the last 30 days."
+                      : "Cost unavailable for this period."}
+                  </State>
+                )}
+              </div>
+            </>
+          );
+        }}
+      </LoadingBlock>
+    </Section>
+  );
+}
 
 export function LlmSpendPage(): React.JSX.Element {
   const spendQuery = useQuery(llmSpendQuery());
   const dailyQuery = useQuery(llmDailySpendQuery());
 
   const loadedSpend = Loaded.fromQuery(spendQuery, ["spend"]);
-  const loadedDaily = Loaded.fromQuery(dailyQuery, ["daily"]);
 
   return (
     <LlmConsoleShell title="Spend & Billing" currentPath="/llm/spend">
@@ -69,13 +153,19 @@ export function LlmSpendPage(): React.JSX.Element {
                   figures={[
                     {
                       label: "API Cash Total",
-                      value: formatUsd(summary.apiCashUsd),
-                      hint: "Direct provider API charges",
+                      value: formatSpendTotal(summary.api),
+                      hint: spendHint(
+                        summary.api,
+                        "Direct provider API charges",
+                      ),
                     },
                     {
-                      label: "Subscription Equiv Value",
-                      value: formatUsd(summary.subEquivUsd),
-                      hint: "Estimated API value covered by plans",
+                      label: "Subscription API Equivalent",
+                      value: formatSpendTotal(summary.subscription),
+                      hint: spendHint(
+                        summary.subscription,
+                        "Equivalent value covered by plans",
+                      ),
                       severity: "info",
                     },
                     {
@@ -92,67 +182,7 @@ export function LlmSpendPage(): React.JSX.Element {
                 />
               </Section>
 
-              <Section
-                title="API Cash Spend vs. Subscription Equivalent Value"
-                actions={<span className="llm-muted">{DAILY_CHART_LABEL}</span>}
-              >
-                <LoadingBlock
-                  values={{ daily: loadedDaily }}
-                  fallback={
-                    <State kind="loading">Loading daily spend chart…</State>
-                  }
-                  renderError={(dailyErrors) => (
-                    <State
-                      kind="error"
-                      action={
-                        <Button
-                          onClick={() => {
-                            void dailyQuery.refetch();
-                          }}
-                        >
-                          Retry
-                        </Button>
-                      }
-                    >
-                      {`Unable to load daily spend chart: ${Loaded.messageOf(dailyErrors[0].error)}`}
-                    </State>
-                  )}
-                >
-                  {({ daily }, dailyMeta) => {
-                    const dailySeries = buildDailySpendSeries(daily);
-                    const hasPoints = dailySeries.some(
-                      (series) => series.points.length > 0,
-                    );
-                    const chartMode =
-                      (dailySeries[0]?.points.length ?? 0) >= 2
-                        ? "line"
-                        : "bar";
-                    return (
-                      <>
-                        <StaleNotice
-                          errors={dailyMeta.errors}
-                          label="Daily spend rollup"
-                        />
-                        <div className="llm-chart-wrap">
-                          {hasPoints ? (
-                            <UplotChart
-                              series={dailySeries}
-                              unit="usd"
-                              mode={chartMode}
-                              height={240}
-                              label="Daily API cash spend versus subscription equivalent value in USD"
-                            />
-                          ) : (
-                            <State kind="empty">
-                              No spend recorded in the last 30 days.
-                            </State>
-                          )}
-                        </div>
-                      </>
-                    );
-                  }}
-                </LoadingBlock>
-              </Section>
+              <DailySpendSection dailyQuery={dailyQuery} />
 
               <Section
                 title="Per-Workload & Billing Mode Reconciliation"
@@ -163,7 +193,12 @@ export function LlmSpendPage(): React.JSX.Element {
                     No spend summary rows recorded yet.
                   </State>
                 ) : (
-                  <div className="llm-table-scroll">
+                  <div
+                    aria-label="Scrollable workload spend reconciliation"
+                    className="llm-table-scroll"
+                    role="region"
+                    tabIndex={0}
+                  >
                     <table
                       className="ui-table"
                       aria-label="Workload spend reconciliation ledger"
@@ -190,14 +225,7 @@ export function LlmSpendPage(): React.JSX.Element {
                       <tbody>
                         {spend.map((row) => {
                           const isSub = row.billing_mode === "subscription";
-                          const equivUsd =
-                            row.total_cost_usd > 0
-                              ? row.total_cost_usd
-                              : estimateTokenEquivUsd(
-                                  row.provider,
-                                  row.total_input_tokens,
-                                  row.total_output_tokens,
-                                );
+                          const cost = spendRowTotal(row);
                           return (
                             <tr
                               key={`${row.caller}-${row.provider}-${row.billing_mode}`}
@@ -219,9 +247,7 @@ export function LlmSpendPage(): React.JSX.Element {
                                 {formatInt(row.total_output_tokens)}
                               </td>
                               <td className="ui-num">
-                                {isSub
-                                  ? `$0.00 (est. ${formatUsd(equivUsd)})`
-                                  : formatUsd(row.total_cost_usd)}
+                                {spendHint(cost, formatSpendTotal(cost))}
                               </td>
                             </tr>
                           );

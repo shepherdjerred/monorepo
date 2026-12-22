@@ -209,6 +209,14 @@ export const SetPriorityRequestSchema = z.object({
 });
 export type SetPriorityRequest = z.infer<typeof SetPriorityRequestSchema>;
 
+const TraceCostBasisSchema = z.enum([
+  "unknown",
+  "catalog",
+  "provider_reported",
+  "api_equivalent",
+  "recorded",
+]);
+
 export const TraceArchiveRowSchema = z.object({
   trace_id: z.string().min(1),
   span_id: z.string().min(1),
@@ -229,6 +237,8 @@ export const TraceArchiveRowSchema = z.object({
   input_tokens: z.number().int(),
   output_tokens: z.number().int(),
   cost_usd: z.number(),
+  cost_basis: TraceCostBasisSchema.nullish(),
+  cost_basis_model: z.string().nullish(),
   status_code: z.number().int(),
   started_at: IsoDateTimeSchema,
 });
@@ -237,11 +247,12 @@ export type TraceArchiveRow = z.infer<typeof TraceArchiveRowSchema>;
 export const SpendSummaryRowSchema = z.object({
   caller: z.string(),
   provider: z.string(),
-  billing_mode: z.string(),
+  billing_mode: BillingModeSchema,
   total_cost_usd: z.number(),
   total_input_tokens: z.number().int(),
   total_output_tokens: z.number().int(),
   request_count: z.number().int(),
+  unpriced_request_count: z.number().int().nonnegative().optional(),
 });
 export type SpendSummaryRow = z.infer<typeof SpendSummaryRowSchema>;
 
@@ -249,11 +260,12 @@ export type SpendSummaryRow = z.infer<typeof SpendSummaryRowSchema>;
 export const DailySpendRowSchema = z.object({
   day: z.iso.date(),
   provider: z.string(),
-  billing_mode: z.string(),
+  billing_mode: BillingModeSchema,
   cost_usd: z.number(),
   input_tokens: z.number().int(),
   output_tokens: z.number().int(),
   request_count: z.number().int(),
+  unpriced_request_count: z.number().int().nonnegative().optional(),
 });
 export type DailySpendRow = z.infer<typeof DailySpendRowSchema>;
 
