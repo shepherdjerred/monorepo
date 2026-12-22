@@ -1,4 +1,3 @@
-import { addAnthropicFederation } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   Deployment,
   DeploymentStrategy,
@@ -276,10 +275,6 @@ export function createScoutGatewayDeployment(
   // would relabel the lake out from under the publisher.
   applyZfsVolumeSelinuxRelabeling(deployment, options.selinuxLevel);
 
-  // Discord commands run model calls on this role too, with the same stage
-  // identity as the application pod: the federation rule trusts every service
-  // account in the namespace.
-  addAnthropicFederation(deployment, { workload: `scout-${stage}` });
   setRevisionHistoryLimit(deployment);
 
   new Service(chart, `scout-gateway-service-${stage}`, {
