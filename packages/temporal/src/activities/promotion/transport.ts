@@ -14,6 +14,7 @@ import {
   recordRedditAccountSuccess,
 } from "./reddit-outreach/ownership.ts";
 import { PromotionBrowser } from "./browser.ts";
+import { resolvePromotionBrowserConnection } from "./access/browser-connection.ts";
 import { approvedDiscordCopy } from "./publication/approved-copy.ts";
 import { ensurePromotionDiscord } from "./discord-session.ts";
 import { savePromotionEvidence } from "./publication/evidence.ts";
@@ -40,6 +41,17 @@ export function promotionRequiredEnv(name: string): string {
   if (value === undefined || value === "")
     throw new Error(`${name} is required for promotion`);
   return value;
+}
+
+function createConnectedPromotionBrowser(
+  target: PromotionTarget,
+  options: ConstructorParameters<typeof PromotionBrowser>[3],
+): PromotionBrowser {
+  const conn = resolvePromotionBrowserConnection();
+  return new PromotionBrowser(target, conn.baseUrl, conn.token, {
+    ...options,
+    protocol: conn.protocol,
+  });
 }
 
 export function promotionTransport(input: {
@@ -77,44 +89,39 @@ export function promotionTransport(input: {
       ));
   const browser =
     input.target.discord === undefined
-      ? new PromotionBrowser(
-          input.target,
-          promotionRequiredEnv("PINCHTAB_BASE_URL"),
-          promotionRequiredEnv("PINCHTAB_TOKEN"),
-          {
-            signal: input.signal,
-            ...(input.target.account === "reddit"
-              ? {
-                  beforeRedditNavigation: async () => {
-                    assertRedditPromotionAccountAvailable(
-                      await readRedditPromotionAccount(input.store),
-                    );
-                    await input.beforeRedditNavigation?.();
+      ? createConnectedPromotionBrowser(input.target, {
+          signal: input.signal,
+          ...(input.target.account === "reddit"
+            ? {
+                beforeRedditNavigation: async () => {
+                  assertRedditPromotionAccountAvailable(
+                    await readRedditPromotionAccount(input.store),
+                  );
+                  await input.beforeRedditNavigation?.();
+                },
+                redditAccount: {
+                  failure: async (
+                    failure: Parameters<typeof recordRedditAccountFailure>[1],
+                  ) => {
+                    await recordRedditAccountFailure(input.store, {
+                      ...failure,
+                      detail: {
+                        ...failure.detail,
+                        source: failure.detail?.source ?? input.target.id,
+                        occurrenceId: input.occurrenceId,
+                      },
+                    });
                   },
-                  redditAccount: {
-                    failure: async (
-                      failure: Parameters<typeof recordRedditAccountFailure>[1],
-                    ) => {
-                      await recordRedditAccountFailure(input.store, {
-                        ...failure,
-                        detail: {
-                          ...failure.detail,
-                          source: failure.detail?.source ?? input.target.id,
-                          occurrenceId: input.occurrenceId,
-                        },
-                      });
-                    },
-                    success: async () => {
-                      await recordRedditAccountSuccess(input.store);
-                    },
+                  success: async () => {
+                    await recordRedditAccountSuccess(input.store);
                   },
-                }
-              : {}),
-            ...(input.browserProfile === undefined
-              ? {}
-              : { profile: input.browserProfile }),
-          },
-        )
+                },
+              }
+            : {}),
+          ...(input.browserProfile === undefined
+            ? {}
+            : { profile: input.browserProfile }),
+        })
       : undefined;
   let discordTransport: PromotionDiscordPreview | undefined;
   let expectedReceipt: PromotionTaskResult["receipt"] = null;
@@ -141,11 +148,13 @@ export function promotionTransport(input: {
         if (expectedReceipt === null)
           throw new Error("Public capture requires the selected receipt");
         const page = await browser.receiptSnapshot();
+        const conn = resolvePromotionBrowserConnection();
         return capturePublicRedditReceipt({
           target: input.target,
           url: page.url,
-          baseUrl: promotionRequiredEnv("PINCHTAB_BASE_URL"),
-          token: promotionRequiredEnv("PINCHTAB_TOKEN"),
+          baseUrl: conn.baseUrl,
+          token: conn.token,
+          protocol: conn.protocol,
           signal: input.signal,
           saveEvidence: save,
           expectedQuote: expectedReceipt.quote,
@@ -160,12 +169,10 @@ export function promotionTransport(input: {
           throw new Error(
             "News requires readback on the assigned public placement",
           );
-        const publicBrowser = new PromotionBrowser(
-          input.target,
-          promotionRequiredEnv("PINCHTAB_BASE_URL"),
-          promotionRequiredEnv("PINCHTAB_TOKEN"),
-          { signal: input.signal, temporaryProfile: true },
-        );
+        const publicBrowser = createConnectedPromotionBrowser(input.target, {
+          signal: input.signal,
+          temporaryProfile: true,
+        });
         try {
           await publicBrowser.open(expectedReceipt.url);
           const page = await publicBrowser.snapshot(

@@ -60,6 +60,13 @@ function strictBool(
  * Build the raw config object from environment variables and validate it with Zod. Throws with
  * a readable, aggregated message if the environment is misconfigured (fail fast at the boundary).
  */
+function browserConfigFromEnv(env: Record<string, string | undefined>) {
+  return {
+    baseUrl: str(env["BROWSER_URL"]),
+    token: str(env["BROWSER_TOKEN_STREAMBOT"] ?? env["BROWSER_TOKEN"]),
+  };
+}
+
 export function loadConfig(env: EnvLookup = Bun.env): Config {
   const raw = {
     scheduling:
@@ -96,6 +103,7 @@ export function loadConfig(env: EnvLookup = Bun.env): Config {
       baseUrl: str(env["PINCHTAB_BASE_URL"]),
       token: str(env["PINCHTAB_TOKEN"]),
     },
+    browser: browserConfigFromEnv(env),
     library: {
       videosDir: env["VIDEOS_DIR"],
       mediaDirs: list(env["MEDIA_DIRS"]),

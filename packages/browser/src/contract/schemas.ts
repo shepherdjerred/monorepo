@@ -106,6 +106,7 @@ export const OpenTabInputSchema = z.object({
   sessionId: z.string().min(1).optional(),
   profileName: ProfileNameSchema.optional(),
   url: z.string().min(1).optional(),
+  initScript: z.string().min(1).max(100_000).optional(),
   waitUntil: z
     .enum(["commit", "domcontentloaded", "load", "networkidle"])
     .default("domcontentloaded"),

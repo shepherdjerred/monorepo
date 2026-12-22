@@ -21,7 +21,7 @@ export async function readPairedPromotionReceipt(
   );
   return parsePairedPromotionReceipt(
     raw,
-    decodeURIComponent(path.slice("/tabs/".length)),
+    decodeURIComponent(path.replace(/^\/(?:v1\/)?tabs\//u, "")),
   );
 }
 

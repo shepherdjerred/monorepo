@@ -3,7 +3,7 @@ import {
   updatePromotionState,
   type PromotionStore,
 } from "#activities/promotion/store.ts";
-import { promotionRequiredEnv } from "#activities/promotion/transport.ts";
+import { resolvePromotionBrowserConnection } from "#activities/promotion/access/browser-connection.ts";
 import type {
   PromotionState,
   PromotionTarget,
@@ -31,11 +31,13 @@ export async function assertPreviousRedditPostVisible(input: {
   if (prior?.status !== "verified" || prior.receiptUrl === null) return;
   const expectedQuote = prior.contentExcerpt?.split("\n")[0]?.trim();
   if (expectedQuote === undefined || expectedQuote === "") return;
+  const conn = resolvePromotionBrowserConnection();
   const page = await capturePublicRedditReceipt({
     target,
     url: prior.receiptUrl,
-    baseUrl: promotionRequiredEnv("PINCHTAB_BASE_URL"),
-    token: promotionRequiredEnv("PINCHTAB_TOKEN"),
+    baseUrl: conn.baseUrl,
+    token: conn.token,
+    protocol: conn.protocol,
     signal,
     saveEvidence: (bytes) =>
       savePromotionEvidence(target.id, occurrenceId, bytes, false),

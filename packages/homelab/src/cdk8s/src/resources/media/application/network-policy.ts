@@ -16,10 +16,12 @@ import {
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { MEDIA_APPLICATION_LABEL } from "./environment.ts";
 import {
+  BROWSER_ENDPOINT,
   LLM_GATEWAY_ENDPOINT,
   MAIL_API_ENDPOINT,
   PINCHTAB_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { isBrowserActive } from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
 
 export function createMediaApplicationNetworkPolicies(
   chart: Chart,
@@ -106,6 +108,14 @@ export function createMediaApplicationNetworkPolicies(
                   to: [PINCHTAB_ENDPOINT.namespacePeer()],
                   ports: [PINCHTAB_ENDPOINT.tcp()],
                 },
+                ...(isBrowserActive()
+                  ? [
+                      {
+                        to: [BROWSER_ENDPOINT.namespacePeer()],
+                        ports: [BROWSER_ENDPOINT.tcp()],
+                      },
+                    ]
+                  : []),
                 {
                   to: [MAIL_API_ENDPOINT.peer()],
                   ports: [MAIL_API_ENDPOINT.tcp()],

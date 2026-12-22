@@ -1,160 +1,115 @@
 import type { Hono } from "hono";
 import { z } from "zod";
 import {
-  EvaluateInputSchema,
-  OpenTabInputSchema,
+  CreateSessionInputSchema,
   ProfileNameSchema,
-  type ScopeName,
 } from "#contract/schemas.ts";
 import type { BrowserManager } from "#core/manager.ts";
-import { BrowserIdpiBlockedError, BrowserNotFoundError } from "#core/types.ts";
-import { BrowserPolicyError } from "#security/policy.ts";
-
-export type ScopeResolver = (request: Request) => ScopeName | null;
+import {
+  readOptionalJson,
+  type ScopeResolver,
+  withScope,
+} from "./rest-shim-helpers.ts";
+import { mountTabRestShim } from "./rest-shim-tabs.ts";
 
 const StartProfileRestBodySchema = z
   .object({
     headed: z.boolean().optional(),
     humanize: z.boolean().optional(),
     extensions: z.boolean().optional(),
+    viewport: z
+      .object({
+        width: z.number().int().min(320).max(4096),
+        height: z.number().int().min(240).max(4096),
+      })
+      .optional(),
   })
   .default({});
 
-const EvaluateRestBodySchema = z.object({
-  expression: z.string().min(1),
-});
-
-function mapErrorStatus(error: unknown): {
-  status: 400 | 403 | 404 | 500;
-  message: string;
-} {
-  if (error instanceof BrowserPolicyError) {
-    return {
-      status: error.code === "FORBIDDEN" ? 403 : 400,
-      message: error.message,
-    };
-  }
-  if (error instanceof BrowserIdpiBlockedError) {
-    return { status: 403, message: error.message };
-  }
-  if (error instanceof BrowserNotFoundError) {
-    return { status: 404, message: error.message };
-  }
-  if (error instanceof z.ZodError) {
-    return { status: 400, message: error.message };
-  }
-  return {
-    status: 500,
-    message: error instanceof Error ? error.message : String(error),
-  };
-}
-
 /**
- * Minimal REST shim for non-TypeScript in-cluster callers (notably Bazarr's
- * Python `subhd.py` provider) plus local daemon status inspection.
+ * Typed REST API (`/v1/*`) for non-tRPC in-cluster callers (Bazarr Python
+ * `subhd.py`, Streambot, Media, Temporal promotion) and local status checks.
  */
 export function mountRestShim(
   app: Hono,
   manager: BrowserManager,
   resolveScope: ScopeResolver,
 ): void {
-  app.get("/status", async (c) => {
-    const scope = resolveScope(c.req.raw);
-    if (scope === null) return c.json({ error: "unauthorized" }, 401);
-    try {
-      return c.json(await manager.status(scope));
-    } catch (error) {
-      const mapped = mapErrorStatus(error);
-      return c.json({ error: mapped.message }, mapped.status);
-    }
-  });
+  app.get("/status", (c) =>
+    withScope(c, resolveScope, async (scope) =>
+      c.json(await manager.status(scope)),
+    ),
+  );
 
-  app.get("/v1/profiles", async (c) => {
-    const scope = resolveScope(c.req.raw);
-    if (scope === null) return c.json({ error: "unauthorized" }, 401);
-    try {
-      return c.json(await manager.listProfiles(scope));
-    } catch (error) {
-      const mapped = mapErrorStatus(error);
-      return c.json({ error: mapped.message }, mapped.status);
-    }
-  });
+  app.get("/v1/profiles", (c) =>
+    withScope(c, resolveScope, async (scope) =>
+      c.json(await manager.listProfiles(scope)),
+    ),
+  );
 
-  app.post("/v1/profiles", async (c) => {
-    const scope = resolveScope(c.req.raw);
-    if (scope === null) return c.json({ error: "unauthorized" }, 401);
-    try {
+  app.post("/v1/profiles", (c) =>
+    withScope(c, resolveScope, async (scope) => {
       const body = z
         .object({ name: ProfileNameSchema })
         .parse(await c.req.json());
       return c.json(await manager.createProfile(scope, body.name));
-    } catch (error) {
-      const mapped = mapErrorStatus(error);
-      return c.json({ error: mapped.message }, mapped.status);
-    }
-  });
+    }),
+  );
 
-  app.post("/v1/profiles/:name/start", async (c) => {
-    const scope = resolveScope(c.req.raw);
-    if (scope === null) return c.json({ error: "unauthorized" }, 401);
-    try {
-      let rawJson: unknown = {};
-      try {
-        rawJson = await c.req.json();
-      } catch {
-        rawJson = {};
-      }
-      const parsedBody = StartProfileRestBodySchema.parse(rawJson);
+  app.post("/v1/profiles/:name/start", (c) =>
+    withScope(c, resolveScope, async (scope) => {
+      const parsedBody = StartProfileRestBodySchema.parse(
+        await readOptionalJson(c.req.raw),
+      );
       const session = await manager.startProfile(scope, {
         name: ProfileNameSchema.parse(c.req.param("name")),
         headed: parsedBody.headed === true,
         humanize: parsedBody.humanize !== false,
         extensions: parsedBody.extensions !== false,
+        ...(parsedBody.viewport === undefined
+          ? {}
+          : { viewport: parsedBody.viewport }),
       });
       return c.json(session);
-    } catch (error) {
-      const mapped = mapErrorStatus(error);
-      return c.json({ error: mapped.message }, mapped.status);
-    }
-  });
+    }),
+  );
 
-  app.post("/v1/tabs/open", async (c) => {
-    const scope = resolveScope(c.req.raw);
-    if (scope === null) return c.json({ error: "unauthorized" }, 401);
-    try {
-      const parsed = OpenTabInputSchema.parse(await c.req.json());
-      return c.json(await manager.openTab(scope, parsed));
-    } catch (error) {
-      const mapped = mapErrorStatus(error);
-      return c.json({ error: mapped.message }, mapped.status);
-    }
-  });
+  app.post("/v1/profiles/:name/stop", (c) =>
+    withScope(c, resolveScope, async (scope) => {
+      const stopped = await manager.stopProfile(
+        scope,
+        ProfileNameSchema.parse(c.req.param("name")),
+      );
+      return c.json({ stopped });
+    }),
+  );
 
-  app.post("/v1/tabs/:tabId/evaluate", async (c) => {
-    const scope = resolveScope(c.req.raw);
-    if (scope === null) return c.json({ error: "unauthorized" }, 401);
-    try {
-      const raw = EvaluateRestBodySchema.parse(await c.req.json());
-      const parsed = EvaluateInputSchema.parse({
-        tabId: c.req.param("tabId"),
-        expression: raw.expression,
-      });
-      return c.json(await manager.evaluate(scope, parsed));
-    } catch (error) {
-      const mapped = mapErrorStatus(error);
-      return c.json({ error: mapped.message }, mapped.status);
-    }
-  });
+  app.post("/v1/sessions", (c) =>
+    withScope(c, resolveScope, async (scope) => {
+      const input = CreateSessionInputSchema.parse(
+        await readOptionalJson(c.req.raw),
+      );
+      return c.json(await manager.createSession(scope, input));
+    }),
+  );
 
-  app.post("/v1/tabs/:tabId/close", async (c) => {
-    const scope = resolveScope(c.req.raw);
-    if (scope === null) return c.json({ error: "unauthorized" }, 401);
-    try {
-      const closed = await manager.closeTab(scope, c.req.param("tabId"));
-      return c.json({ closed });
-    } catch (error) {
-      const mapped = mapErrorStatus(error);
-      return c.json({ error: mapped.message }, mapped.status);
-    }
-  });
+  app.delete("/v1/sessions/:sessionId", (c) =>
+    withScope(c, resolveScope, async (scope) => {
+      const revoked = await manager.revokeSession(
+        scope,
+        c.req.param("sessionId"),
+      );
+      return c.json({ revoked });
+    }),
+  );
+
+  app.get("/v1/sessions/:sessionId/tabs", (c) =>
+    withScope(c, resolveScope, async (scope) =>
+      c.json(
+        await manager.listTabs(scope, { sessionId: c.req.param("sessionId") }),
+      ),
+    ),
+  );
+
+  mountTabRestShim(app, manager, resolveScope);
 }

@@ -12,6 +12,7 @@ import { sameOriginUrl } from "./provider-urls.ts";
 import { isMachineLabelled } from "./subtitle-validation.ts";
 import { allowedSubtitleUrl } from "./subtitle-providers.ts";
 import {
+  parseOpenedSubtitleTabId,
   resolveSubtitleBrowserInstance,
   type SubtitleBrowserCredential,
 } from "./subtitle-browser-profile.ts";
@@ -126,6 +127,10 @@ export class PinchTabSubtitleBrowser {
     private readonly transport: FetchTransport = fetch,
   ) {}
 
+  private isFirstParty(): boolean {
+    return "protocol" in this.config;
+  }
+
   async openSubhd(
     subtitleId: string,
     signal?: AbortSignal,
@@ -140,12 +145,15 @@ export class PinchTabSubtitleBrowser {
       signal,
     );
     await beforeOpen?.();
-    const result = await this.post(
-      `instances/${encodeURIComponent(instanceId)}/tabs/open`,
-      { url: `https://subhd.tv/a/${subtitleId}` },
-      signal,
-    );
-    return z.object({ tabId: z.string().min(1) }).parse(result).tabId;
+    const url = `https://subhd.tv/a/${subtitleId}`;
+    const result = this.isFirstParty()
+      ? await this.post("v1/tabs/open", { sessionId: instanceId, url }, signal)
+      : await this.post(
+          `instances/${encodeURIComponent(instanceId)}/tabs/open`,
+          { url },
+          signal,
+        );
+    return parseOpenedSubtitleTabId(result);
   }
 
   /** Call again after a durable wait if the page is still loading. Challenges require human interaction. */
@@ -197,8 +205,13 @@ export class PinchTabSubtitleBrowser {
   }
 
   async close(tabId: string, signal?: AbortSignal): Promise<void> {
+    const prefix = this.isFirstParty() ? "v1/tabs" : "tabs";
     try {
-      await this.post(`tabs/${encodeURIComponent(tabId)}/close`, {}, signal);
+      await this.post(
+        `${prefix}/${encodeURIComponent(tabId)}/close`,
+        {},
+        signal,
+      );
     } catch (error) {
       if (!(error instanceof IntegrationError) || error.status !== 404)
         throw error;
@@ -234,9 +247,11 @@ export class PinchTabSubtitleBrowser {
     expression: string,
     signal?: AbortSignal,
   ): Promise<unknown> {
+    const firstParty = this.isFirstParty();
+    const prefix = firstParty ? "v1/tabs" : "tabs";
     const data = await this.post(
-      `tabs/${encodeURIComponent(tabId)}/evaluate`,
-      { expression, awaitPromise: true },
+      `${prefix}/${encodeURIComponent(tabId)}/evaluate`,
+      firstParty ? { expression } : { expression, awaitPromise: true },
       signal,
     );
     return z.object({ result: z.unknown() }).parse(data).result;

@@ -14,6 +14,7 @@ export type PromotionBrowserOptions = {
   profile?: string;
   temporaryProfile?: true;
   captureChallenges?: false;
+  protocol?: "first-party" | "pinchtab";
   beforeRedditNavigation?: () => Promise<void>;
   redditAccount?: {
     failure: (failure: {
