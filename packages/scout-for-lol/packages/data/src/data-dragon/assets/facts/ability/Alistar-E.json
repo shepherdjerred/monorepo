@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Alistar-E",
   "name": "Trample",
   "description": "Alistar begins trampling the ground, becoming Ghosted and dealing 80/110/140/170/200 (+70% AP) magic damage over 5 seconds to nearby enemies. Each pulse that damages a champion grants a stack.",

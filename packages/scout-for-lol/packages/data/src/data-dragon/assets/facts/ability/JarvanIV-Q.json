@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "JarvanIV-Q",
   "name": "Dragon Strike",
   "description": "Jarvan extends his lance, dealing 90/130/170/210/250 (+145% bonus AD) physical damage and removing 10/14/18/22/26% Armor for 3 seconds.",

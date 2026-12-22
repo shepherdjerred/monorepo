@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Udyr-E",
   "name": "Blazing Stampede",
   "description": "Udyr gains movement speed and his first attack against each target will Stun them. Recast: Gain even more movement speed and immunity to immobilizing effects for a couple seconds.",

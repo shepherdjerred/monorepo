@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ahri-E",
   "name": "Charm",
   "description": "Ahri blows a kiss that Charms the first enemy hit for 1.2/1.35/1.5/1.65/1.8 seconds and deals 80/120/160/200/240 (+85% AP) magic damage.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Janna-R",
   "name": "Monsoon",
   "description": "Janna summons a magical monsoon, Knocking Back nearby enemies then healing nearby allies for 300/450/600 (+150% AP) Health over 3 seconds. Moving or using an Ability ends the monsoon early.",

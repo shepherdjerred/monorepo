@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ekko-R",
   "name": "Chronobreak",
   "description": "Ekko turns back time, entering Stasis while teleporting to where he was 4 seconds ago and dealing 200/350/500 (+175% AP) magic damage to nearby enemies.",

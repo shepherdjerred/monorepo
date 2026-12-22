@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "LeeSin-passive",
   "name": "Flurry",
   "description": "After Lee Sin uses an ability, his next 2 basic attacks gain Attack Speed and return Energy.",

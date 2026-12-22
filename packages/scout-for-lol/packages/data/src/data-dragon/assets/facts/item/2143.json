@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "2143",
   "name": "Juice of Vitality",
   "description": "Juices do not stack with themselves, but you can have multiple different ones active. Active - Consume: Automatically activates on Combat Start.",

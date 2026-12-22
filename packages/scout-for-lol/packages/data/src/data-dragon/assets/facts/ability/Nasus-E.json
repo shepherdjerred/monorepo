@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Nasus-E",
   "name": "Spirit Fire",
   "description": "Nasus ignites a spirit flame, dealing 50/80/110/140/170 (+60% AP) magic damage. Enemies in the area lose 30/35/40/45/50% Armor and take 50/80/110/140/170 (+60% AP) magic damage over 5 seconds.",

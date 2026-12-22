@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Rammus-passive",
   "name": "Spiked Shell",
   "description": "Rammus gains bonus Attack Damage scaling with his Armor and Magic Resistance.",

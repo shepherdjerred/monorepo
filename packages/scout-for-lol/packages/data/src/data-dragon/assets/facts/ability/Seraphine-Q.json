@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Seraphine-Q",
   "name": "High Note",
   "description": "Seraphine projects a pure note, dealing 60/85/110/135/160 (+40% AP) magic damage, increased against champions and monsters by the target's missing Health percentage up to 105/148.75/192.5/236.25/280 (+70% AP) damage below 25% Health.",

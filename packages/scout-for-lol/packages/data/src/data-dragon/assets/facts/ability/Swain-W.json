@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Swain-W",
   "name": "Vision of Empire",
   "description": "Swain opens a demon eye, revealing a location for 1.5 seconds, then deals 70/115/160/205/250 (+60% AP) magic damage and Slows by 50% for 1.5 seconds. Champions hit grant Swain a Soul Fragment and are revealed for 6 seconds.",

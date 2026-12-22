@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Soraka-Q",
   "name": "Starcall",
   "description": "Soraka calls down a star, dealing 85/120/155/190/225 (+35% AP) magic damage and Slowing by 30% for 1.5 seconds.",

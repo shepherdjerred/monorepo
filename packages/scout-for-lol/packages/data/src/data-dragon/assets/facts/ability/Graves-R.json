@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Graves-R",
   "name": "Collateral Damage",
   "description": "Graves fires an explosive cartridge, blasting himself backwards. The cartridge deals 275/425/575 (+150% bonus AD) physical damage to the first enemy hit.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "TahmKench-R",
   "name": "Devour",
   "description": "Tahm Kench devours a champion for a few seconds. He can Recast to spit them out.",

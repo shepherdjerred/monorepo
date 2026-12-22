@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Yone-passive",
   "name": "Way of the Hunter",
   "description": "Yone deals magic damage with every second Attack. In addition, his critical strike chance is increased.",

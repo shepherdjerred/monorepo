@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Riven-E",
   "name": "Valor",
   "description": "Riven quickly dashes and gains 70/95/120/145/170 (+110% bonus AD) Shield for 1.5 seconds.",

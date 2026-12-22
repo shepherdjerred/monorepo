@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Lux-W",
   "name": "Prismatic Barrier",
   "description": "Lux throws her wand, granting 40/55/70/85/100 (+40% AP) Shield for 2.5 seconds to allies it passes through. Then it returns, granting the same Shield on its return.",

@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773057",
   "name": "Sheen",
   "description": "Spellblade: After using an ability, the next Basic Attack deals bonus physical damage equal to base Attack Damage On-Hit (2 second cooldown).",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Renata-Q",
   "name": "Handshake",
   "description": "Renata sends out a missile from her arm, Rooting the first enemy hit for 1 second and dealing 80/125/170/215/260 (+80% AP) magic damage.",

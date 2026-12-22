@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773155",
   "name": "Hexdrinker",
   "description": "Lifeline: Upon taking magic damage that would reduce Health below 30%, grants a Shield that absorbs 250 magic damage for 5 seconds (90 second cooldown).",

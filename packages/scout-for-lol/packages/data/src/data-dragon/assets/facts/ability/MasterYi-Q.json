@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "MasterYi-Q",
   "name": "Alpha Strike",
   "description": "Master Yi becomes Untargetable and teleports to rapidly strike enemies near his target, dealing 20/40/60/80/100 (+60% AD) physical damage to all enemies hit after 4 hits.",

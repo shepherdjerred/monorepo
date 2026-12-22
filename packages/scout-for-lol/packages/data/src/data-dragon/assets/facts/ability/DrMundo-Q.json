@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "DrMundo-Q",
   "name": "Infected Bonesaw",
   "description": "Dr. Mundo hurls his bonesaw, dealing 20/22.5/25/27.5/30% current Health magic damage to the first enemy hit and Slowing them by 40% for 2 seconds.",

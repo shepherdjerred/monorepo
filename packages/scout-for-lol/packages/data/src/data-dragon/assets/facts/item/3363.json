@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "3363",
   "name": "Farsight Alteration",
   "description": "Active: (198 - 99s) Reveals a distant area for 2 seconds and leaves a Ward that expires upon spotting an enemy champion.",

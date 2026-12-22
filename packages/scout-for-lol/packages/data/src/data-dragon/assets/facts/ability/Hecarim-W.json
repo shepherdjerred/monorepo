@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Hecarim-W",
   "name": "Spirit of Dread",
   "description": "Hecarim deals 80/120/160/200/240 (+80% AP) magic damage over 4 seconds to nearby enemies. Hecarim gains 5/10/15/20/25 Armor and Magic Resist and heals for 25% of damage nearby enemies take from Hecarim and 12.5% of damage taken from his allies.",

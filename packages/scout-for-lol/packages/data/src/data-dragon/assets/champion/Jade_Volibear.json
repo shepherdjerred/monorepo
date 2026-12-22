@@ -262,6 +262,68 @@
           "name": "Spirit Blossom Springs Volibear (Rose Quartz)",
           "chromas": false,
           "parentSkin": 29
+        },
+        {
+          "id": "106038",
+          "num": 38,
+          "name": "Snow Day Volibear",
+          "chromas": false
+        },
+        {
+          "id": "106039",
+          "num": 39,
+          "name": "Snow Day Volibear (Ruby)",
+          "chromas": true,
+          "parentSkin": 38
+        },
+        {
+          "id": "106040",
+          "num": 40,
+          "name": "Snow Day Volibear (Sapphire)",
+          "chromas": false,
+          "parentSkin": 38
+        },
+        {
+          "id": "106041",
+          "num": 41,
+          "name": "Snow Day Volibear (Citrine)",
+          "chromas": false,
+          "parentSkin": 38
+        },
+        {
+          "id": "106042",
+          "num": 42,
+          "name": "Snow Day Volibear (Tanzanite)",
+          "chromas": false,
+          "parentSkin": 38
+        },
+        {
+          "id": "106043",
+          "num": 43,
+          "name": "Snow Day Volibear (Rose Quartz)",
+          "chromas": false,
+          "parentSkin": 38
+        },
+        {
+          "id": "106044",
+          "num": 44,
+          "name": "Snow Day Volibear (Obsidian)",
+          "chromas": false,
+          "parentSkin": 38
+        },
+        {
+          "id": "106045",
+          "num": 45,
+          "name": "Snow Day Volibear (Pearl)",
+          "chromas": false,
+          "parentSkin": 38
+        },
+        {
+          "id": "106046",
+          "num": 46,
+          "name": "Snow Day Volibear (Emerald)",
+          "chromas": false,
+          "parentSkin": 38
         }
       ],
       "lore": "To those who still revere him, the Volibear is the storm made manifest. Destructive, wild, and stubbornly resolute, he existed before mortals walked the Freljord's tundra, and is fiercely protective of the lands that he and his demi-god kin created. Cultivating a deep hatred of civilization and the weakness it brought with it, he now fights to return to the old ways—when the land was untamed, and blood spilled freely—and eagerly battles all who oppose him, with tooth, claw, and thundering domination.",

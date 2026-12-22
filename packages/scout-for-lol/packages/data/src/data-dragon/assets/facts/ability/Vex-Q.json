@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Vex-Q",
   "name": "Mistral Bolt",
   "description": "Vex launches a wave of mist that deals 70/115/160/205/250 (+70% AP) magic damage. After a delay, the wave becomes smaller and faster.",

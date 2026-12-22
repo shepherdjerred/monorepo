@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Sona-R",
   "name": "Crescendo",
   "description": "Sona strikes an irresistible chord, Stunning enemy for 1.5 seconds and dealing 150/250/350 (+50% AP) magic damage.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Poppy-Q",
   "name": "Hammer Shock",
   "description": "Poppy smashes the ground, dealing 30/55/80/105/130 (+75% bonus AD) plus 7/7.5/8/8.5/9% max Health physical damage and making the ground unstable.",

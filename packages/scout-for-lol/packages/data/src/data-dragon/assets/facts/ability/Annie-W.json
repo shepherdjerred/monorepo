@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Annie-W",
   "name": "Incinerate",
   "description": "Annie projects a wave of fire, dealing 70/110/150/190/230 (+80% AP) magic damage.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Nasus-R",
   "name": "Fury of the Sands",
   "description": "Nasus becomes empowered in the sandstorm for 15 seconds, increasing his maximum Health by 300/450/600 and Armor and Magic Resistance by 40/55/70.",

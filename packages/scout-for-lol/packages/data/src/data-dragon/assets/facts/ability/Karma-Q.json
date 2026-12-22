@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Karma-Q",
   "name": "Inner Flame",
   "description": "Karma fires a blast of energy, dealing 60/110/160/210/260 (+70% AP) magic damage to the first target hit and surrounding enemies, and Slowing them by 40% for 1.5 seconds.",

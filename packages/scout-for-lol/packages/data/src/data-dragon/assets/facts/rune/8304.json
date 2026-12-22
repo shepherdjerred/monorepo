@@ -1,6 +1,6 @@
 {
   "kind": "rune",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "8304",
   "name": "Magical Footwear",
   "description": "You get free boots at 12 min but you cannot buy boots before then. Each takedown you get makes your boots come 45s sooner.",

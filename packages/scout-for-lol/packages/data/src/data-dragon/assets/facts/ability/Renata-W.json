@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Renata-W",
   "name": "Bailout",
   "description": "Renata buffs an allied champion to fight harder, delaying their death and potentially saving them if they get a takedown.",

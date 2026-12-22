@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Vayne-R",
   "name": "Final Hour",
   "description": "Vayne gains 35/50/65 Attack Damage for 8/10/12 seconds, extended by 4 seconds whenever a champion damaged by Vayne dies within 3 seconds.",

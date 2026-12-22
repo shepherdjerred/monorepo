@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Sion-E",
   "name": "Roar of the Slayer",
   "description": "Sion fires a shockwave, dealing 65/100/135/170/205 (+55% AP) magic damage, Slowing them by 40/45/50/55/60% for 2.5 seconds and removing 25% Armor for 4 seconds. Non-champions hit are Knocked Back.",

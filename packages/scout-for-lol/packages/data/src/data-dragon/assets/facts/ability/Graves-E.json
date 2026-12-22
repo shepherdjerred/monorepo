@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Graves-E",
   "name": "Quickdraw",
   "description": "Graves dashes and reloads one Shell into his shotgun. He also gains a stack for 4 seconds (max 8 stacks) or two stacks if he dashes towards an enemy champion.",

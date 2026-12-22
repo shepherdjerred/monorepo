@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Aurora-E",
   "name": "The Weirding",
   "description": "Converge the realms, sending out a blast of spirit magic dealing 80/120/160/200/240 (+70% AP) magic damage to enemies in the area and Slowing them by 80% decaying over 1 second. Aurora hops backwards a short distance after casting.",

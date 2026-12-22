@@ -198,17 +198,17 @@
         ],
         "TotalAS": [
           0.5,
-          0.6,
-          0.7,
+          0.65,
           0.8,
-          0.9
+          0.95,
+          1.1
         ],
         "DurationAfterBall": [
-          4,
-          4,
-          4,
-          4,
-          4
+          5,
+          5,
+          5,
+          5,
+          5
         ],
         "DamageToMinions": [
           0.65,
@@ -239,7 +239,7 @@
           1
         ]
       },
-      "resolvedDescription": "Kennen turns into a ball of lightning, gaining 100% Move Speed, dealing 80/120/160/200/240 (+80% AP) magic damage to enemies he passes through, and becoming Ghosted for 2 seconds. If Kennen damages at least one enemy, he gains 40 Energy. After this ability ends, Kennen gains 50/60/70/80/90% Attack Speed for 4 seconds. Critical Strikes extend this duration by 1 second(s). Kennen can Recast to end this Ability early.",
+      "resolvedDescription": "Kennen turns into a ball of lightning, gaining 100% Move Speed, dealing 80/120/160/200/240 (+80% AP) magic damage to enemies he passes through, and becoming Ghosted for 2 seconds. If Kennen damages at least one enemy, he gains 40 Energy. After this ability ends, Kennen gains 50/65/80/95/110% Attack Speed for 5 seconds. Critical Strikes extend this duration by 1 second(s). Kennen can Recast to end this Ability early.",
       "unresolved": [],
       "mechanics": {
         "targeting": "Self",
@@ -271,8 +271,8 @@
       ],
       "dataValues": {
         "BaseDamage": [
-          40,
-          80,
+          50,
+          85,
           120
         ],
         "APRatio": [
@@ -301,7 +301,7 @@
           3
         ]
       },
-      "resolvedDescription": "Kennen unleashes a magical storm, dealing 40/80/120 (+25% AP) magic damage to all nearby enemies every 0.5 seconds, and gaining 25/50/75 Armor and 25/50/75 Magic Resist for 3 seconds. Successive hits deal 10% increased damage for each hit the enemy has already suffered.",
+      "resolvedDescription": "Kennen unleashes a magical storm, dealing 50/85/120 (+25% AP) magic damage to all nearby enemies every 0.5 seconds, and gaining 25/50/75 Armor and 25/50/75 Magic Resist for 3 seconds. Successive hits deal 10% increased damage for each hit the enemy has already suffered.",
       "unresolved": [],
       "mechanics": {
         "targeting": "SelfAoe",

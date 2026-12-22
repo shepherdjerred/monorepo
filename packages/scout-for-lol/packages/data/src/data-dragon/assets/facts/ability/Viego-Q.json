@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Viego-Q",
   "name": "Blade of the Ruined King",
   "description": "Passive: Viego's Attacks deal an additional 2/3/4/5/6% current Health physical damage.",

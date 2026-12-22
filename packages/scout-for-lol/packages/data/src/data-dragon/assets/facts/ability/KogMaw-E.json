@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "KogMaw-E",
   "name": "Void Ooze",
   "description": "Kog'Maw spits bile, dealing 70/110/150/190/230 (+65% AP) magic damage and leaving a trail of ooze for 3 seconds. Enemies in the ooze are Slowed by 40/45/50/55/60%.",

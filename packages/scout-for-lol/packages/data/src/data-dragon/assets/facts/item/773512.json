@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773512",
   "name": "Zz'Rot Portal",
   "description": "Point Runner: Standing near turrets or Void Gates grants up to 30% Move Speed that builds up over 2 seconds.Active 150s Spawn a Void Gate at the target location for 150 seconds.",

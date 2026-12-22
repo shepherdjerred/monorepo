@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "324005",
   "name": "Imperial Mandate",
   "description": "Control: Gain 20 Ability Haste for your abilities with Immobilizing effects. Command: On Immobilizing an enemy champion, mark them as 7% Vulnerable for 4 seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "9407",
   "name": "Hopped-Up Hex",
   "description": "Aurora now shoots more hexes and her purge now deals damage in an area around Hexedtarget.",

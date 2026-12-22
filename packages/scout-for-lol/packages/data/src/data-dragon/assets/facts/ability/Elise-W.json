@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Elise-W",
   "name": "Volatile Spiderling / Skittering Frenzy",
   "description": "Human Form: Elise summons an explosive spider that moves to a location and explodes when it nears an enemy or after 3 seconds. The spider deals 60/100/140/180/220 (+75% AP) magic damage.",

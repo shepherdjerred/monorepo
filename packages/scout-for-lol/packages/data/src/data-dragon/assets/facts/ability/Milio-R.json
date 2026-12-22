@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Milio-R",
   "name": "Breath of Life",
   "description": "Milio unleashes a wave of soothing flames on nearby ally champions, cleansing Disabling and Immobilizing effects, restoring 150/250/350 (+50% AP) Health, and granting 65% Tenacity for 3 seconds.",

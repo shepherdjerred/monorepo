@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "RekSai-Q",
   "name": "Queen's Wrath / Prey Seeker",
   "description": "Unburrowed: Rek'Sai's next 3 Attacks within 3 seconds gain 35% Attack Speed and deal an additional 30/35/40/45/50% AD physical damage to nearby enemies. Attacks refresh the duration of this Ability.",

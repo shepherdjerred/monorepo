@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Gragas-Q",
   "name": "Barrel Roll",
   "description": "Gragas rolls a cask that explodes after 4 seconds, dealing between 80/120/160/200/240 (+80% AP) magic damage and 120/180/240/300/360 (+120% AP) magic damage and Slowing for between 40/45/50/55/60 and 60/67.5/75/82.5/90% for 2 seconds.",

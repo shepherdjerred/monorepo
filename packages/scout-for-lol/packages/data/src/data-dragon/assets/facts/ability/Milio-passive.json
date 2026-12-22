@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Milio-passive",
   "name": "Fired Up!",
   "description": "Milio's abilities enchant allies on touch, making their next damage deal a burst of extra damage and burn the target.",

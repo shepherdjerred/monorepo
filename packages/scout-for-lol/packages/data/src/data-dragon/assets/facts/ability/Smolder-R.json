@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Smolder-R",
   "name": "MMOOOMMMM!",
   "description": "Smolder's mom breathes fire from above, dealing 150/250/350 (+100% bonus AD) (+100% AP) physical damage. Enemies in the center take 225/375/525 (+150% bonus AD) (+150% AP) physical damage instead and are Slowed by 40% for 2 seconds.",

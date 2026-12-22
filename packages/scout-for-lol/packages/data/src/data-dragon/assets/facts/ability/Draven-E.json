@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Draven-E",
   "name": "Stand Aside",
   "description": "Draven chucks a sideways axe that deals 75/110/145/180/215 (+50% bonus AD) physical damage, Knocks Back, and Slows by 20/25/30/35/40% for 2 seconds.",

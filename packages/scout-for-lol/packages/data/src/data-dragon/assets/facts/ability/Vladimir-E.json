@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Vladimir-E",
   "name": "Tides of Blood",
   "description": "Begin Charging: Vladimir charges up a reservoir of blood, spending up to 8% max Health Health. While at full charge, Vladimir is Slowed by 20%.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Janna-Q",
   "name": "Howling Gale",
   "description": "Janna summons a tornado that grows stronger over 3 seconds then blows along its path.",

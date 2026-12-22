@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Corki-R",
   "name": "Missile Barrage",
   "description": "Corki fires a missile that explodes on the first enemy hit, dealing 100/190/280 (+90% bonus AD) physical damage to surrounding enemies. Every third missile instead deals 200/380/560 (+180% bonus AD) physical damage.",

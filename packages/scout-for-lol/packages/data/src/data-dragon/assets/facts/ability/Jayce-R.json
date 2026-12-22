@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Jayce-R",
   "name": "Mercury Cannon / Mercury Hammer",
   "description": "Mercury Hammer: Jayce transforms his weapon into the Mercury Cannon, gaining Attack Range and new Abilities. Jayce's next Attack removes 20-35% (based on level) Armor and Magic Resist for 5 seconds.",

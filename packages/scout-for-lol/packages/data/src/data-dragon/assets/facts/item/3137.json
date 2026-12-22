@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "3137",
   "name": "Cryptbloom",
   "description": "Life from Death: When a champion that you damaged within 3 seconds dies, a nova spreads from their corpse that heals.",

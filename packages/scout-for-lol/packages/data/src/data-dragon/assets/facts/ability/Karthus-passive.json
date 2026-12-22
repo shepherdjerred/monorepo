@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Karthus-passive",
   "name": "Death Defied",
   "description": "Upon dying, Karthus enters a spirit form that allows him to continue casting spells.",

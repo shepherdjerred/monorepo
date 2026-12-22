@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Maokai-E",
   "name": "Sapling Toss",
   "description": "Maokai flings a sapling, which stands watch for 30 seconds. Saplings chase nearby enemies, detonating on arrival to deal 50/75/100/125/150 (+25% AP) (+5% bonus Health) magic damage and Slow surrounding enemies by 45% for 2 seconds.",

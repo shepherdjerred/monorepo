@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Viktor-W",
   "name": "Gravity Field",
   "description": "Viktor deploys a gravitational imprisonment device for 4 seconds, Slowing enemies inside it by 33/36/39/42/45%. Enemies who remain within its radius for 1.25 seconds are Stunned for 1.5 seconds.",

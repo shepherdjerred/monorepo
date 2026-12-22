@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ezreal-W",
   "name": "Essence Flux",
   "description": "Ezreal fires a magical orb that sticks to the first champion, structure, or epic jungle monster hit for 4 seconds. If Ezreal hits that target with an Attack or Ability, it detonates, dealing 80/135/190/245/300 (+115% bonus AD) (+100% AP) magic damage.",

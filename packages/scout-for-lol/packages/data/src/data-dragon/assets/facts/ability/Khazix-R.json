@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Khazix-R",
   "name": "Void Assault",
   "description": "Active: Kha'Zix becomes Invisible for 1.25 seconds and gains 40% Move Speed. Kha'zix may Recast this Ability once within 12 seconds.",

@@ -47,11 +47,11 @@
       ],
       "dataValues": {
         "TotalADRatio": [
-          0.75,
           0.85,
           0.95,
           1.05,
-          1.15
+          1.15,
+          1.25
         ],
         "Duration": [
           3,
@@ -68,7 +68,7 @@
           0.5
         ]
       },
-      "resolvedDescription": "Vayne rolls a short distance, and deals an additional 75/85/95/105/115% AD (+50% AP) physical damage on her next Attack. This Ability triggers spell effects upon dealing damage.",
+      "resolvedDescription": "Vayne rolls a short distance, and deals an additional 85/95/105/115/125% AD (+50% AP) physical damage on her next Attack. This Ability triggers spell effects upon dealing damage.",
       "unresolved": [],
       "mechanics": {
         "targeting": "Location",

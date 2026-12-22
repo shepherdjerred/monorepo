@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "443069",
   "name": "Hamstringer",
   "description": "Scour: On Critical Strike: Apply a bleed, dealing 25% of the damage done + physical damage on hit over 2 seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Quinn-Q",
   "name": "Blinding Assault",
   "description": "Quinn orders Valor to dive, making the first enemy hit with Harrier, reducing their vision radius for 1.75 seconds and dealing 65/100/135/170/205 (+80/85/90/95/100% bonus AD) (+50% AP) physical damage to all surrounding enemies.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Yunara-passive",
   "name": "Vow of the First Lands",
   "description": "Yunara's Critical Strikes deal bonus magic damage.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Thresh-R",
   "name": "The Box",
   "description": "Thresh creates a prison of spectral walls, Slowing champions by 99% for 2 seconds and dealing 200/350/500 (+100% AP) magic damage. Walls break after one collision, and after one is broken, the rest deal no damage and Slow for half duration.",

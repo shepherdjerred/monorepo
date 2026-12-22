@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Naafiri-E",
   "name": "Eviscerate",
   "description": "Naafiri surges forward, dealing 15/25/35/45/55 (+40% bonus AD) physical damage, then explodes in a flurry of blades, dealing 60/85/110/135/160 (+80% bonus AD) physical damage. Packmates become Untargetable and are recalled to Naafiri restoring 100% Health.",

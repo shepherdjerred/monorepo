@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "772043",
   "name": "Vision Ward",
   "description": "Click to Consume: Places an invisible ward that reveals the surrounding area and invisible units in the area for 3 minutes.",

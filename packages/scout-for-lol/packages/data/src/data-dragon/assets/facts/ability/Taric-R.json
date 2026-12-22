@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Taric-R",
   "name": "Cosmic Radiance",
   "description": "Taric calls down protection from the heavens. After 2.5 seconds, nearby ally champions become invulnerable for 2.5 seconds.",

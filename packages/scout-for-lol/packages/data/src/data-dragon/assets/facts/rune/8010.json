@@ -1,6 +1,6 @@
 {
   "kind": "rune",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "8010",
   "name": "Conqueror",
   "description": "Gain stacks of adaptive force when attacking enemy champions. After reaching 12 stacks, heal for a portion of damage you deal to champions.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Galio-W",
   "name": "Shield of Durand",
   "description": "Passive: Galio gains a 8/11/14/17/20% max Health Magic Shield after not taking damage for 12-8 (based on level) seconds.",

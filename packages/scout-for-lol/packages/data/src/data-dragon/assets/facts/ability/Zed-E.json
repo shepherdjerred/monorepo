@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zed-E",
   "name": "Shadow Slash",
   "description": "Zed and his Shadows slash, dealing 70/92.5/115/137.5/160 (+70% bonus AD) physical damage to nearby enemies. Each enemy champion hit by Zed's slash reduces Living Shadow's Cooldown by 3 seconds.",

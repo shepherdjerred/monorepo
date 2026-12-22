@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Smolder-E",
   "name": "Flap, Flap, Flap",
   "description": "Smolder takes flight, gaining 75% Move Speed and ignoring terrain for 1.25 seconds.",

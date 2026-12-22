@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Morgana-R",
   "name": "Soul Shackles",
   "description": "Morgana chains herself to nearby enemy Champions, dealing 200/275/350 (+80% AP) magic damage and Slowing them by 20%.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kayle-Q",
   "name": "Radiant Blast",
   "description": "Kayle fires a celestial sword that stops on the first enemy hit, dealing 60/90/120/150/180 (+50% AP) (+60% bonus AD) magic damage, Slowing by 25/30/35/40/45% for 2 seconds, and removing 15% Armor and Magic Resist for 4 seconds from the target and enemies behind them.",

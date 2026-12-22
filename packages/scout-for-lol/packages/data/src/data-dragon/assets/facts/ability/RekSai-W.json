@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "RekSai-W",
   "name": "Burrow / Un-burrow",
   "description": "Unburrowed: Rek'Sai burrows into the ground, gaining access to new Abilities but cannot Attack.",

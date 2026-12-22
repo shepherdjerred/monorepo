@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Aphelios-R",
   "name": "Moonlight Vigil",
   "description": "Aphelios fires a concentrated blast of moonlight that explodes when it hits a champion, dealing 125/175/225 (+20% bonus AD) (+100% AP) physical damage to surrounding enemies.",

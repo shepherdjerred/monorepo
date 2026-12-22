@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "3155",
   "name": "Hexdrinker",
   "description": "Lifeline: Taking magic damage that would reduce your Health below 30% grants a magic damage Shield for 2.5 seconds.",

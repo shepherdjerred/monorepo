@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zaahen-W",
   "name": "Dreaded Return",
   "description": "Zaahen stabs in a direction, dealing 40/60/80/100/120 (+50% bonus AD) physical damage to enemies hit, then Pulls them toward him, dealing 30/50/70/90/110 (+30% bonus AD) physical damage.",

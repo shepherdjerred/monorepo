@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "223172",
   "name": "Zephyr",
   "description": "Like the Wind: Gain 5% Move Speed On-Hit for 6 seconds, stacking up to 25% Move Speed.",

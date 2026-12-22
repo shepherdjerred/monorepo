@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Soraka-E",
   "name": "Equinox",
   "description": "Soraka creates a starfield that deals 70/95/120/145/170 (+40% AP) magic damage to champions. The field lingers for 1.5 seconds, Silencing enemies inside.",

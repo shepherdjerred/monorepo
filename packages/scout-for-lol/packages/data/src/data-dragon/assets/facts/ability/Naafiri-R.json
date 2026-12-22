@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Naafiri-R",
   "name": "Hounds' Pursuit",
   "description": "Naafiri dashes at an enemy champion, dealing 125/200/275 (+100% bonus AD) physical damage and briefly Slowing them. Packmates become Untargetable and dash alongside Naafiri, dealing 12.5/20/27.5 (+10% bonus AD) physical damage per Packmate.",

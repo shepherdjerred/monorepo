@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kennen-E",
   "name": "Lightning Rush",
   "description": "Kennen turns into a ball of lightning, gaining 100% Move Speed, dealing 80/120/160/200/240 (+80% AP) magic damage to enemies he passes through, and becoming Ghosted for 2 seconds. If Kennen damages at least one enemy, he gains 40 Energy.",

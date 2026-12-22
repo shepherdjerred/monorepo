@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "6333",
   "name": "Death's Dance",
   "description": "Ignore Pain: A percentage of damage taken is dealt to you over 3 seconds instead. Defy: When a champion that you damaged within 3 seconds dies, cleanse",

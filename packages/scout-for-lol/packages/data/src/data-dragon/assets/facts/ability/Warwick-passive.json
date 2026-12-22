@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Warwick-passive",
   "name": "Eternal Hunger",
   "description": "Warwick's basic attacks deal bonus magic damage. If Warwick is below 50% health, he heals the same amount.",

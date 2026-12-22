@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Taric-W",
   "name": "Bastion",
   "description": "Passive: Taric gains 6/7/8/9/10% Armor Armor and forms a tether between him and the ally bound by this Ability. As long as they are near each other, the ally gains 6/7/8/9/10% Armor Armor and Taric casts all his Abilities from both himself and his linked ally.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Twitch-E",
   "name": "Contaminate",
   "description": "Deals 20/30/40/50/60 physical damage to all nearby enemies affected by Deadly Venom, plus an additional 15/20/25/30/35 (+35% bonus AD) physical damage and 35% AP magical damage per stack of Deadly Venom.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Jax-passive",
   "name": "Relentless Assault",
   "description": "Jax's consecutive basic attacks continuously increase his Attack Speed.",

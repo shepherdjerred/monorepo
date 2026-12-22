@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Senna-R",
   "name": "Dawning Shadow",
   "description": "Senna fires a beam of light that deals 250/400/550 (+70% AP) (+115% bonus AD) physical damage to all enemy champions hit.",

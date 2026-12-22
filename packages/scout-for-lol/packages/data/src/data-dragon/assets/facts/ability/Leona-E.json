@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Leona-E",
   "name": "Zenith Blade",
   "description": "Leona thrusts with a sword of light, dealing 50/90/130/170/210 (+40% AP) magic damage. The last champion struck will be Rooted for 0.5 seconds and Leona will dash to them.",

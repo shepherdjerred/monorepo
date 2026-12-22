@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Xayah-passive",
   "name": "Clean Cuts",
   "description": "After using an ability, Xayah's next basic attacks will hit all targets along their path and leave a Feather.",

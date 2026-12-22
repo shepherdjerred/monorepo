@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Shaco-R",
   "name": "Hallucinate",
   "description": "Shaco briefly disappears, then reappears with a clone that lasts 18 seconds and detonates when it dies, dealing 150/225/300 (+70% AP) magic damage and spawning three mini Jack in the Boxes that trigger immediately.",

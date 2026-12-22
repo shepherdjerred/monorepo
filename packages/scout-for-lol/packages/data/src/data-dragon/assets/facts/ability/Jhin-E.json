@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Jhin-E",
   "name": "Captive Audience",
   "description": "Passive: Champions Jhin kills will create and detonate a Lotus Trap at their location. Active: Jhin places an invisible Lotus Trap for 3 minutes that creates a zone that Slows by 35% when stepped on by an enemy.",

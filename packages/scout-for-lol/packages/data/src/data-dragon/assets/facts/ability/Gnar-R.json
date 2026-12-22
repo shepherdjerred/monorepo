@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Gnar-R",
   "name": "GNAR!",
   "description": "Mini Gnar Passive: Increase Hyper's Move Speed. Mega Gnar: Gnar tosses nearby enemies, dealing 200/300/400 (+100% AP) (+50% bonus AD) physical damage, Knocking Back, and Slowing them by 45% for 1.25/1.5/1.75 seconds.",

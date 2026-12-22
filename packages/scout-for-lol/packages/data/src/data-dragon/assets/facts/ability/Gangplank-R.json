@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Gangplank-R",
   "name": "Cannon Barrage",
   "description": "Gangplank signals his ship to fire 12 waves of cannonballs anywhere on the map over 8 seconds. Each wave Slows by 30% for 0.5 seconds and deals 40/70/100 (+10% AP) magic damage.",

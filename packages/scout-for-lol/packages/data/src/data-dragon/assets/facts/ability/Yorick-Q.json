@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Yorick-Q",
   "name": "Last Rites",
   "description": "Yorick's next Attack deals an additional 30/50/70/90/110 (+50% AD) physical damage and restores 10-68 (based on level) plus 6/7/8/9/10% of his missing Health, reduced by 50% against non-Champions.",

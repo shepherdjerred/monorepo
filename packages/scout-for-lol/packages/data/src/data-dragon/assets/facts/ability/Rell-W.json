@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Rell-W",
   "name": "Ferromancy: Crash Down",
   "description": "Passive - Mounted Alacrity: Rell gains 20/25/30/35/40 Move Speed while mounted. Active - Ferromancy: Crash Down: Rell leaps off her mount, Knocking Up enemies and dealing 60/90/120/150/180 (+60% AP) magic damage.",

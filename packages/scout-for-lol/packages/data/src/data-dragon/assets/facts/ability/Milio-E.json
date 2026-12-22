@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Milio-E",
   "name": "Warm Hugs",
   "description": "Milio wraps an ally champion in protective flames, granting 45/75/105/135/165 (+45% AP) Shield and 12/14/16/18/20% Move Speed for 2.5 seconds. This ability has 2 charges and the effects stack on repeat targets.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "XinZhao-Q",
   "name": "Three Talon Strike",
   "description": "Xin Zhao's next 3 Attacks deal an additional 15/30/45/60/75 (+45% bonus AD) physical damage and reduces his other Ability's Cooldowns by 1 second. The third Attack also Knocks Up for 0.75 seconds.",

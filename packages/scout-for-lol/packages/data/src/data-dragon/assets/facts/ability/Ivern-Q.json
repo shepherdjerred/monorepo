@@ -1,9 +1,9 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ivern-Q",
   "name": "Rootcaller",
-  "description": "Ivern conjures a vine dealing 80/125/170/215/260 (+70% AP) magic damage and Rooting the first enemy hit for 1.6/1.7/1.8/1.9/2 seconds. Allies that Attack a Rooted enemy dash into Attack Range.",
+  "description": "Ivern conjures a vine dealing 80/125/170/215/260 (+80% AP) magic damage and Rooting the first enemy hit for 1.6/1.7/1.8/1.9/2 seconds. Allies that Attack a Rooted enemy dash into Attack Range.",
   "facts": [
     {
       "label": "Cost",

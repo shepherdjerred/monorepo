@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "772004",
   "name": "Mana Potion",
   "description": "Click to Consume: Restores 100 Mana over 15 seconds.",

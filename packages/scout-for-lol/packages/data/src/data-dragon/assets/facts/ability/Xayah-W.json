@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Xayah-W",
   "name": "Deadly Plumage",
   "description": "Xayah creates a storm of blades for 4 seconds that grants her 35/40/45/50/55% Attack Speed and cause her Attacks to fire a secondary blade that deals 25% damage. When the secondary blade hits a champion, she grants herself 30% Move Speed for 1.5 seconds.",

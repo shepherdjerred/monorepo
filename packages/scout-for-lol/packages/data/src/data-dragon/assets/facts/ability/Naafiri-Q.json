@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Naafiri-Q",
   "name": "Darkin Daggers",
   "description": "Naafiri hurls Darkin-tainted blades, dealing 35/40/45/50/55 (+20% bonus AD) physical damage and inflicting a bleed, dealing 35/60/85/110/135 (+80% bonus AD) physical damage over 5 seconds. Naafiri can Recast this Ability.",

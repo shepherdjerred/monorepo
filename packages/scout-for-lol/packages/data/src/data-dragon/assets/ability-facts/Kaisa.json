@@ -94,32 +94,32 @@
       ],
       "dataValues": {
         "MaxDamage": [
-          90,
-          123.75,
-          157.5,
-          191.25,
-          225
+          78.75,
+          112.5,
+          146.25,
+          180,
+          213.75
         ],
         "MaxDamageNL": [
-          123.75,
-          157.5,
-          191.25,
-          225,
-          258.75
+          112.5,
+          146.25,
+          180,
+          213.75,
+          247.5
         ],
         "MaxDamageEvolved": [
-          150,
-          206.25,
-          262.5,
-          318.75,
-          375
+          131.25,
+          187.5,
+          243.75,
+          300,
+          356.25
         ],
         "MaxDamageEvolvedNL": [
-          206.25,
-          262.5,
-          318.75,
-          375,
-          431.25
+          187.5,
+          243.75,
+          300,
+          356.25,
+          412.5
         ],
         "BonusADRatio": [
           0.55,
@@ -129,18 +129,18 @@
           0.55
         ],
         "APRatio": [
-          0.2,
-          0.2,
-          0.2,
-          0.2,
-          0.2
+          0.15,
+          0.15,
+          0.15,
+          0.15,
+          0.15
         ],
         "BaseDamage": [
-          40,
-          55,
-          70,
-          85,
-          100
+          35,
+          50,
+          65,
+          80,
+          95
         ],
         "ExtraHitReduction": [
           0.25,
@@ -164,7 +164,7 @@
           0.35
         ]
       },
-      "resolvedDescription": "Kai'Sa launches 6 missiles that split among nearby enemies, each dealing 40/55/70/85/100 (+55% bonus AD) (+20% AP) physical damage, up to a maximum of {{ maxdamagedisplay }}. Additional missile hits on champions or monsters deal 25% damage. Evolved: Kai'Sa instead fires 12 missiles. Current: {{ f11.1 }}/100 Bonus Attack Damage",
+      "resolvedDescription": "Kai'Sa launches 6 missiles that split among nearby enemies, each dealing 35/50/65/80/95 (+55% bonus AD) (+15% AP) physical damage, up to a maximum of {{ maxdamagedisplay }}. Additional missile hits on champions or monsters deal 25% damage. Evolved: Kai'Sa instead fires 12 missiles. Current: {{ f11.1 }}/100 Bonus Attack Damage",
       "unresolved": [
         "maxdamagedisplay",
         "f11.1"

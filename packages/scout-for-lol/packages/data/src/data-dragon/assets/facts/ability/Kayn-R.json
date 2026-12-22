@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kayn-R",
   "name": "Umbral Trespass",
   "description": "Passive: Champions damaged by Kayn are marked for 3.15 seconds. Kayn infests a marked enemy, becoming Untargetable.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ornn-E",
   "name": "Searing Charge",
   "description": "Ornn charges, dealing 80/125/170/215/260 (+40% bonus Armor) (+40% bonus Magic Resist) physical damage. If Ornn rams into terrain, he creates a shockwave that Knocks Up enemies for 1.25 seconds and applies the same damage to those not hit by the charge.",

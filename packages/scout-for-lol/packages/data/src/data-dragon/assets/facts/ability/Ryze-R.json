@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ryze-R",
   "name": "Realm Warp",
   "description": "Passive: Overload damage bonus against targets with Flux increased to 40/70/100%. Active: Ryze opens a portal to another location.",

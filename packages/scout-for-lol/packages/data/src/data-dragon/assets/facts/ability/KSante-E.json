@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "KSante-E",
   "name": "Footwork",
   "description": "K'Sante dashes, gaining 70/112.5/155/197.5/240 (+13.5% bonus Health) Shield for 2 seconds. If dashing to an ally, the distance of the dash is significantly increased and the ally is also Shielded.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zilean-W",
   "name": "Rewind",
   "description": "Zilean turns time, reducing his other basic Ability Cooldowns by 10 seconds.",

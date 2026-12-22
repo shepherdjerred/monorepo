@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "443090",
   "name": "Reaper's Toll",
   "description": "Sow: Increase your Attack Speed from all sources by 15%. Reap: On-Hit, deal max Health true damage, and reduce their Max Health by the damage dealt for the rest of the round.",

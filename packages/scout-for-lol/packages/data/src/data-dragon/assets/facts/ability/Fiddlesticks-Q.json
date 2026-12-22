@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Fiddlesticks-Q",
   "name": "Terrify",
   "description": "Passive: While unseen and out of combat or impersonating an Effigy, damaging an enemy with an ability Fears them for 1.2/1.4/1.6/1.8/2 second(s).",

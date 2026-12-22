@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Lillia-R",
   "name": "Lilting Lullaby",
   "description": "Lillia causes all enemy champions with Dream Dust to become Drowsy for 1.5 seconds. Afterward, they fall Asleep for 2.5/2.75/3 seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Singed-Q",
   "name": "Poison Trail",
   "description": "Toggle: Singed lays a poisonous trail that deals 20/30/40/50/60 (+42.5% AP) magic damage per second.",

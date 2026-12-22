@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Cassiopeia-R",
   "name": "Petrifying Gaze",
   "description": "Cassiopeia unleashes a petrifying gaze, dealing 125/225/325 (+75% AP) magic damage and Stunning enemies facing her for 2 seconds. Enemies facing away are Slowed by 40% decaying over the same duration instead.",

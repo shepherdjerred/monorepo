@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Swain-R",
   "name": "Demonic Ascension",
   "description": "Swain frees the demon, which deals 15/25/35 (+4% AP) magic damage and drains 15/30/45 (+5% AP) (+1.5% bonus Health) Health per second from nearby enemies.",

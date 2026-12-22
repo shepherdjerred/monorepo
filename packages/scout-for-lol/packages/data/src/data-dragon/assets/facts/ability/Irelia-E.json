@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Irelia-E",
   "name": "Flawless Duet",
   "description": "Irelia throws a blade into the ground and can Recast for up to 3.5 seconds. Recast: Irelia throws a second blade, then they fly towards each other Stunning for 0.75 seconds and dealing 70/110/150/190/230 (+100% AP) magic damage.",

@@ -1,6 +1,6 @@
 {
   "kind": "summoner-spell",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "75",
   "name": "Clairvoyance",
   "description": "Reveals a small area of the map for your team for a short duration. Summoner's Insight: Retain sight on units revealed by Clairvoyance for 5 seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "220006",
   "name": "Legendary Support Item",
   "description": "Active - Consume: Automatically open a semi-random selection for a Legendary Support item.",

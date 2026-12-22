@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Evelynn-E",
   "name": "Whiplash",
   "description": "Evelynn whips her target with her Lasher, dealing damage. She then gains Move Speed for a short duration.",

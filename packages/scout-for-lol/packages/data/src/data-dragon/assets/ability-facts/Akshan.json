@@ -354,11 +354,11 @@
       ],
       "dataValues": {
         "BaseDamage": [
-          8,
-          16,
-          24,
-          32,
-          40
+          12,
+          21,
+          30,
+          39,
+          48
         ],
         "ADRatio": [
           0.25,
@@ -381,12 +381,12 @@
           0.5,
           0.5
         ],
-        "OnHitDamageReduction": [
-          0.25,
-          0.25,
-          0.25,
-          0.25,
-          0.25
+        "OnHitRatio": [
+          0.3,
+          0.3,
+          0.3,
+          0.3,
+          0.3
         ],
         "AttackFrequency": [
           0.2,
@@ -586,6 +586,11 @@
           5,
           6,
           7
+        ],
+        "OnHitRatio": [
+          0.3,
+          0.3,
+          0.3
         ]
       },
       "resolvedDescription": "Akshan locks onto a champion and begins overcharging his gun for up to 2.5 seconds, storing up to 5/6/7 bullets. Recast: Akshan unleashes the stored bullets, each dealing at least {{ damageperbulletwithcrit }} physical damage to the first enemy or structure hit, increased up to {{ maxdamageperbullet }} physical damage based on missing Health.",

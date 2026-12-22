@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Anivia-W",
   "name": "Crystallize",
   "description": "Anivia summons a wall of ice 400/500/600/700/800 units wide. The wall lasts for 5 seconds before it melts.",

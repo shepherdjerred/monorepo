@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Neeko-R",
   "name": "Pop Blossom",
   "description": "After a delay Neeko leaps into the air, Knocking Up all nearby enemies for 0.6 seconds. She then crashes down, dealing 150/350/550 (+120% AP) magic damage to all nearby enemies and Stunning them for 0.75 seconds.",

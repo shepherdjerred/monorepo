@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "TwistedFate-Q",
   "name": "Wild Cards",
   "description": "Twisted Fate throws three cards that deal 60/105/150/195/240 (+50% bonus AD) (+85% AP) magic damage each.",

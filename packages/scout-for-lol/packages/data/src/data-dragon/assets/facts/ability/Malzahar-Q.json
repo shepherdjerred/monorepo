@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Malzahar-Q",
   "name": "Call of the Void",
   "description": "Malzahar opens two portals to the Void that fire projectiles inward, dealing 70/105/140/175/210 (+55% AP) magic damage and Silencing for 1/1.25/1.5/1.75/2 second(s).",

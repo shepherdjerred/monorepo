@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ekko-Q",
   "name": "Timewinder",
   "description": "Ekko throws a device dealing 80/95/110/125/140 (+30% AP) magic damage. On hitting a champion or reaching the end of its range, it expands into a field that Slows enemies inside by 40/45/50/55/60%.",

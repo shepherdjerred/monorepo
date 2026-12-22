@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Olaf-R",
   "name": "Ragnarok",
   "description": "Passive: Olaf gains 10/15/20 Armor and 10/15/20 Magic Resist. Active: Olaf cleanses all Immobilizing and Disabling effects on himself and becomes immune to them for 3 seconds.",

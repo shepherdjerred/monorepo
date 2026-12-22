@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Nunu-Q",
   "name": "Consume",
   "description": "Nunu asks Willump to take a bite of an enemy, dealing 400/600/800/1000/1200 true damage and restoring 65/95/125/155/185 (+10% bonus Health) (+90% AP) Health when used against a minion or jungle monster.",

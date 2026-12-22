@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Nami-W",
   "name": "Ebb and Flow",
   "description": "Nami unleashes a stream of water that bounces between allied and enemy champions. Each champion can only be hit once, and it hits up to 3 targets.Restores 55/80/105/130/155 (+40% AP) Health to allies and will bounce to a nearby enemy champion.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Swain-passive",
   "name": "Ravenous Flock",
   "description": "Swain's ravens collect Soul Fragments that heal him and permanently increase his maximum health.",

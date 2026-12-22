@@ -1,6 +1,6 @@
 {
   "kind": "rune",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "8465",
   "name": "Guardian",
   "description": "Guard allies you cast spells on and those that are very nearby. If you or a guarded ally would take damage based on level, you're both granted a shield.",

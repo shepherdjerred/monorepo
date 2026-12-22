@@ -1,6 +1,6 @@
 {
   "kind": "rune",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "8009",
   "name": "Presence of Mind",
   "description": "Restore a small amount of mana or energy when damaging an enemy champion. Takedowns restore mana or energy.",

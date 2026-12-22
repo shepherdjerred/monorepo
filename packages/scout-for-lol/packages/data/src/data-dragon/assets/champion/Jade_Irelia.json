@@ -508,6 +508,13 @@
           "name": "Porcelain Irelia (Lustrous)",
           "chromas": false,
           "parentSkin": 45
+        },
+        {
+          "id": "39073",
+          "num": 73,
+          "name": "Divine Sword Irelia (Cloudmist)",
+          "chromas": false,
+          "parentSkin": 6
         }
       ],
       "lore": "The Noxian occupation of Ionia produced many heroes, none more unlikely than young Irelia of Navori. Trained in the ancient dances of her province, she adapted her art for war, using the graceful and carefully practised movements to levitate a host of deadly blades. After proving herself as a fighter, she was thrust into the role of resistance leader and figurehead, and to this day remains dedicated to the preservation of her homeland.",

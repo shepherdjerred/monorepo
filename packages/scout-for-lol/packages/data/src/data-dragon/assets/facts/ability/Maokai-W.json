@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Maokai-W",
   "name": "Twisted Advance",
   "description": "Maokai transforms into a moving mass of roots, becoming Untargetable and dashing to an enemy. Upon arrival, he Roots the enemy for 1/1.1/1.2/1.3/1.4 second(s) and deals 60/85/110/135/160 (+40% AP) magic damage.",

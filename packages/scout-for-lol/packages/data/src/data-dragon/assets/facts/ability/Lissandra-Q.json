@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Lissandra-Q",
   "name": "Ice Shard",
   "description": "Lissandra throws a spear of ice that shatters on the first enemy hit, dealing 80/115/150/185/220 (+75% AP) magic damage, Slowing them by 20/24/28/32/36% for 1.5 seconds, and also damaging and slowing the enemies behind them.",

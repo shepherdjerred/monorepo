@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Velkoz-E",
   "name": "Tectonic Disruption",
   "description": "Vel'Koz disrupts a nearby area, causing it to explode, Knocking Up for 0.75 seconds and dealing 70/100/130/160/190 (+30% AP) magic damage. Enemies close to Vel'Koz will be Knocked Back instead of Knocked Up.",

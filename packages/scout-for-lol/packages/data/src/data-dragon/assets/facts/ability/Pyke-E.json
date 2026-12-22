@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Pyke-E",
   "name": "Phantom Undertow",
   "description": "Pyke dashes, leaving a drowned phantom behind him that returns to him shortly. The phantom Stuns for 1.25 (+1% Lethality) seconds and deals 100/150/200/250/300 (+100% bonus AD) physical damage to champions.",

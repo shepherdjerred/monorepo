@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Diana-W",
   "name": "Pale Cascade",
   "description": "Diana creates three orbiting spheres for 5 seconds that explode on contact, each dealing 20/32/44/56/68 (+18% AP) magic damage, up to a max of 60/96/132/168/204 (+54% AP) damage.",

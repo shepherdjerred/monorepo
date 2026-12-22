@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "3112",
   "name": "Guardian's Orb",
   "description": "Recovery: Restores 10 Mana every 5 seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Brand-W",
   "name": "Pillar of Flame",
   "description": "Brand creates a pillar of pure fire, dealing 75/120/165/210/255 (+70% AP) magic damage. Units that are Ablaze take 93.75/150/206.25/262.5/318.75 (+87.5% AP) damage instead.",

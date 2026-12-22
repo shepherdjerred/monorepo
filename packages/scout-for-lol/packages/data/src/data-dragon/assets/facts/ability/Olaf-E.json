@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Olaf-E",
   "name": "Reckless Swing",
   "description": "Olaf ferociously swings his axes, dealing 70/115/160/205/250 (+50% AD) true damage. If the enemy dies, the cost is refunded.",

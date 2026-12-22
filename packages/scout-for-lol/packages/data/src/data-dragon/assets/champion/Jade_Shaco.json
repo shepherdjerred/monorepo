@@ -705,14 +705,16 @@
           "leveltip": {
             "label": [
               "Damage",
-              "Fear Duration",
+              "Damage",
               "Bonus Monster Damage",
+              "Fear Duration",
               "@AbilityResourceName@ Cost"
             ],
             "effect": [
+              "{{ aoebasedamage }} -> {{ aoebasedamageNL }}",
               "{{ stbasedamage }} -> {{ stbasedamageNL }}",
-              "{{ fearduration }} -> {{ feardurationNL }}",
               "{{ monsterbonusdamage }} -> {{ monsterbonusdamageNL }}",
+              "{{ fearduration }} -> {{ feardurationNL }}",
               "{{ cost }} -> {{ costNL }}"
             ]
           },
@@ -737,39 +739,39 @@
           "effect": [
             null,
             [
-              35,
-              50,
-              65,
-              80,
-              95
+              0,
+              0,
+              0,
+              0,
+              0
             ],
             [
-              200,
-              300,
-              400,
-              500,
-              600
+              0,
+              0,
+              0,
+              0,
+              0
             ],
             [
-              0.5,
-              0.75,
-              1,
-              1.25,
-              1.5
+              0,
+              0,
+              0,
+              0,
+              0
             ],
             [
-              40,
-              40,
-              40,
-              40,
-              40
+              0,
+              0,
+              0,
+              0,
+              0
             ],
             [
-              2,
-              2,
-              2,
-              2,
-              2
+              0,
+              0,
+              0,
+              0,
+              0
             ],
             [
               0,
@@ -809,11 +811,11 @@
           ],
           "effectBurn": [
             null,
-            "35/50/65/80/95",
-            "200/300/400/500/600",
-            "0.5/0.75/1/1.25/1.5",
-            "40",
-            "2",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
             "0",
             "0",
             "0",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Pantheon-W",
   "name": "Shield Vault",
   "description": "Pantheon dashes to a target, damaging and stunning them.",

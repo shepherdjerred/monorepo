@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Veigar-Q",
   "name": "Baleful Strike",
   "description": "Veigar unleashes a bolt of dark energy, dealing 80/120/160/200/240 (+50/55/60/65/70% AP) magic damage to the first two enemies hit. If Veigar kills an enemy with this Ability, he gains 1 stack of Phenomenal Evil.",

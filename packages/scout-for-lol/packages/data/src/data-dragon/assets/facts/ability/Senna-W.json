@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Senna-W",
   "name": "Last Embrace",
   "description": "Senna sends forth the Black Mist, dealing 70/110/150/190/230 (+90% bonus AD) physical damage to the first enemy hit. After a 1 second delay the target and other nearby enemies are Rooted for 1.25/1.5/1.75/2/2.25 second(s).",

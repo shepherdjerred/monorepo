@@ -1,6 +1,6 @@
 {
   "kind": "keyword",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "poke",
   "name": "Poke",
   "description": "Hitting an enemy from a distance to wear down their health before a real fight starts.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Amumu-E",
   "name": "Tantrum",
   "description": "Passive: Amumu takes 5/7/9/11/13 (+3% bonus Armor) (+3% bonus Magic Resist) reduced physical damage. Additionally, when Amumu is hit by an Attack, this Ability's Cooldown is reduced by 0.75 seconds.",

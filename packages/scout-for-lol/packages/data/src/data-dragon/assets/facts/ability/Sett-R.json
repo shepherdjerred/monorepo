@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Sett-R",
   "name": "The Show Stopper",
   "description": "Sett grabs an enemy champion and Suppresses them as he carries them forward, then slams them into the ground, dealing 200/300/400 (+120% bonus AD) plus 40/50/60% of the grabbed enemy's bonus Health physical damage to surrounding enemies and Slowing them by 99% for 1 second.",

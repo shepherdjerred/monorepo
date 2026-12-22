@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773084",
   "name": "Innervating Locket",
   "description": "Innervation: Restore 60 Health and 25 Mana over 2 seconds to the lowest-Health nearby allied Champion whenever you use an Ability.",

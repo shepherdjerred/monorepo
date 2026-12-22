@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Fiddlesticks-W",
   "name": "Bountiful Harvest",
   "description": "Fiddlesticks channels and drains the souls of nearby enemies, dealing 60/90/120/150/180 (+45% AP) magic damage per second for 2 seconds, plus 12/14.5/17/19.5/22% missing Health magic damage at the end.",

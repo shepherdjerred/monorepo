@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "4402",
   "name": "Innervating Locket",
   "description": "Eternity: Restore Mana equal to 15% of premitigation damage taken from champions, and Health equal to 25% of Mana spent, up to 20 Health per cast, per second. Innervate: After using an ability, restore 3% missing Health and 3% missing Mana over 3 seconds.",

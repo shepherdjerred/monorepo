@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zaahen-E",
   "name": "Aureate Rush",
   "description": "Zaahen dashes then slices around himself, dealing 40/60/80/100/120 (+50% bonus AD) physical damage to nearby enemies.",

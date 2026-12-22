@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "2520",
   "name": "Bastionbreaker",
   "description": "Shaped Charge: (0s) Dealing Ability damage to a Champion or Epic Monster deals an additional true damage. Sabotage: Taking down a champion within 3 seconds of damaging them grants Sabotage for 25000 seconds.",

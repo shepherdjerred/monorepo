@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Sona-Q",
   "name": "Hymn of Valor",
   "description": "Sona deals 50/85/120/155/190 (+40% AP) magic damage to the nearest two enemies, prioritizing champions. She then begins a new Melody.",

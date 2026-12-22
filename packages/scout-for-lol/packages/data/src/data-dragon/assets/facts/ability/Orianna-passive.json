@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Orianna-passive",
   "name": "Clockwork Windup",
   "description": "Orianna's Attacks deal additional magic damage. This damage increases the more Orianna Attacks the same target.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kalista-Q",
   "name": "Pierce",
   "description": "Kalista hurls a spear, dealing 10/75/140/205/270 (+105% AD) physical damage to the first target hit. If this kills the target, the spear continues onward, carrying any Rend stacks to the next target hit.",

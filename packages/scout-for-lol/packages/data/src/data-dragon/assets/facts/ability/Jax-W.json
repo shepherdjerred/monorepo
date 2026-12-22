@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Jax-W",
   "name": "Empower",
   "description": "Jax charges his weapon with energy, causing his next Attack or Leap Strike to deal an additional 50/85/120/155/190 (+60% AP) magic damage.",

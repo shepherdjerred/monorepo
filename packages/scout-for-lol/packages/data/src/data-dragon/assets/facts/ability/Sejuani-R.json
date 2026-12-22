@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Sejuani-R",
   "name": "Glacial Prison",
   "description": "Sejuani throws her True Ice bola, Stunning and revealing the first enemy champion hit for 1 second and dealing 125/150/175 (+40% AP) magic damage. If the bola travels at least 25% of its range, it Stuns and reveals for 1.5 seconds instead.",

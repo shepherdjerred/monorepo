@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Nautilus-E",
   "name": "Riptide",
   "description": "Nautilus creates three exploding waves around himself, each dealing 55/90/125/160/195 (+50% AP) magic damage to enemies in the area and Slows them by 30/35/40/45/50% decaying over 1.25 seconds.",

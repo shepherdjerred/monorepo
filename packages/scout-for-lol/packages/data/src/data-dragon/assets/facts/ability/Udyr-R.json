@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Udyr-R",
   "name": "Wingborne Storm",
   "description": "Storm Stance: Udyr surrounds himself in a glacial storm for 4 seconds, dealing 20/36/52/68/84/100 (+35% AP) magic damage per second to nearby enemies and Slowing them by 15/18/21/24/27/30%.",

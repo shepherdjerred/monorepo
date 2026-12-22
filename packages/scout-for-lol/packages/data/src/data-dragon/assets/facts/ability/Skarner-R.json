@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Skarner-R",
   "name": "Impale",
   "description": "Skarner's tails lash forward, dealing 150/250/350 (+100% AP) magic damage and Suppressing the first 3 champions he hits for 1.5s. Those hit are dragged along by Skarner for the duration of this Ability.",

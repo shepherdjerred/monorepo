@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Camille-Q",
   "name": "Precision Protocol",
   "description": "Camille's next Attack deals an additional 20/25/30/35/40% AD physical damage and grants her 25/30/35/40/45% Move Speed for 1 second. This ability can be Recast in the next 3.5 seconds.",

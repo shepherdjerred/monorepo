@@ -475,6 +475,68 @@
           "num": 68,
           "name": "Sunken Shadows Nami",
           "chromas": false
+        },
+        {
+          "id": "267069",
+          "num": 69,
+          "name": "Winter Wonder Nami",
+          "chromas": false
+        },
+        {
+          "id": "267070",
+          "num": 70,
+          "name": "Winter Wonder Nami (Ruby)",
+          "chromas": true,
+          "parentSkin": 69
+        },
+        {
+          "id": "267071",
+          "num": 71,
+          "name": "Winter Wonder Nami (Catseye)",
+          "chromas": false,
+          "parentSkin": 69
+        },
+        {
+          "id": "267072",
+          "num": 72,
+          "name": "Winter Wonder Nami (Amethyst)",
+          "chromas": false,
+          "parentSkin": 69
+        },
+        {
+          "id": "267073",
+          "num": 73,
+          "name": "Winter Wonder Nami (Emerald)",
+          "chromas": false,
+          "parentSkin": 69
+        },
+        {
+          "id": "267074",
+          "num": 74,
+          "name": "Winter Wonder Nami (Turquoise)",
+          "chromas": false,
+          "parentSkin": 69
+        },
+        {
+          "id": "267075",
+          "num": 75,
+          "name": "Winter Wonder Nami (Rose Quartz)",
+          "chromas": false,
+          "parentSkin": 69
+        },
+        {
+          "id": "267076",
+          "num": 76,
+          "name": "Winter Wonder Nami (Pearl)",
+          "chromas": false,
+          "parentSkin": 69
+        },
+        {
+          "id": "267077",
+          "num": 77,
+          "name": "Winter Wonder Nami (Obsidian)",
+          "chromas": false,
+          "parentSkin": 69
         }
       ],
       "lore": "A headstrong young vastaya of the seas, Nami was the first of the Marai tribe to leave the waves and venture onto dry land, when their ancient accord with the Targonians was broken. With no other option, she took it upon herself to complete the sacred ritual that would ensure the safety of her people. Amidst the chaos of this new age, Nami faces an uncertain future with grit and determination, using her Tidecaller staff to summon the strength of the oceans themselves.",

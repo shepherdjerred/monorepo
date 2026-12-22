@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "6697",
   "name": "Hubris",
   "description": "Eminence: When a champion that you damaged within 3 seconds dies, gain Attack Damage plus per champion killed for 90 seconds.",

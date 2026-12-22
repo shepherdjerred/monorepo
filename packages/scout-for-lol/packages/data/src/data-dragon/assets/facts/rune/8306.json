@@ -1,6 +1,6 @@
 {
   "kind": "rune",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "8306",
   "name": "Hextech Flashtraption",
   "description": "While Flash is on cooldown it is replaced by Hexflash. Hexflash: Channel, then blink to a new location.",

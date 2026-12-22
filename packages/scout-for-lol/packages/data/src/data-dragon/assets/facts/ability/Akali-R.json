@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Akali-R",
   "name": "Perfect Execution",
   "description": "Akali vaults over an enemy champion, dealing 110/220/330 (+50% bonus AD) (+30% AP) magic damage to all enemies in her path.",

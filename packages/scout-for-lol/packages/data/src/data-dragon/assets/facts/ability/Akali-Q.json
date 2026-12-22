@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Akali-Q",
   "name": "Five Point Strike",
   "description": "Akali slings kunai in an arc, dealing 45/70/95/120/145 (+65% AD) (+60% AP) magic damage and Slowing enemies at the tip by 50% for 0.5 seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Alistar-W",
   "name": "Headbutt",
   "description": "Alistar rams into an enemy, Knocking them Back and dealing 55/110/165/220/275 (+100% AP) magic damage.",

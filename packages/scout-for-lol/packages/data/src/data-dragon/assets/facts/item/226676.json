@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "226676",
   "name": "The Collector",
   "description": "Death: Your damage executes champions that are below 5% Health. Taxes: Champion kills grant 125 bonus gold.",

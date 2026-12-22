@@ -1,6 +1,6 @@
 {
   "kind": "summoner-spell",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "2202",
   "name": "Flash",
   "description": "Teleports your champion a short distance toward your cursor's location.",

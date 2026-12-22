@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Illaoi-R",
   "name": "Leap of Faith",
   "description": "Illaoi smashes her idol into the ground, dealing 150/250/350 (+50% bonus AD) physical damage to nearby enemies and spawning a Tentacle for each enemy champion hit.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Orianna-R",
   "name": "Command: Shockwave",
   "description": "Orianna commands her Ball to unleash a shockwave, dealing 225/350/475 (+110% AP) magic damage to nearby enemies and Knocking them in the direction of the Ball.",

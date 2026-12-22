@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zyra-R",
   "name": "Stranglethorns",
   "description": "Zyra summons the fury of nature, growing a twisted thicket that deals 200/300/400 (+70% AP) magic damage. After 2 seconds, the vines snap upwards, Knocking Up for 1 second.",

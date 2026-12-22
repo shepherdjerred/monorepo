@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Shen-R",
   "name": "Stand United",
   "description": "Shen grants an allied champion anywhere on the map between 120/220/320 (+15% bonus Health) (+135% AP) and 192/352/512 (+24% bonus Health) (+216% AP) Shield based on their missing Health for 5 seconds (max Shield at 60% missing Health).",

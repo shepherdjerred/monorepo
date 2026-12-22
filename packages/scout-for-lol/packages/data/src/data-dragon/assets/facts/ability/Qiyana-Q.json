@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Qiyana-Q",
   "name": "Elemental Wrath / Edge of Ixtal",
   "description": "If Qiyana does not have an Enchantment, she slashes, dealing 70/100/130/160/190 (+90% bonus AD) physical damage to enemies in a small area.",

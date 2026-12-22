@@ -1,9 +1,9 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Rumble-R",
   "name": "The Equalizer",
-  "description": "Rumble launches a line of rockets, creating a burning trail that lasts 4.5 seconds, Slowing by 35% and dealing 120/200/280 (+40% AP) magic damage per second. Rumble can control the direction of the trail by clicking and dragging while casting this Ability.",
+  "description": "Rumble launches a line of rockets, creating a burning trail that lasts 4.5 seconds, Slowing by 35% and dealing 120/200/280 (+48% AP) magic damage per second. Rumble can control the direction of the trail by clicking and dragging while casting this Ability.",
   "facts": [
     {
       "label": "Range",

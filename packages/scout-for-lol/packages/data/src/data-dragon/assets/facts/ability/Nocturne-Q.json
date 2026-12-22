@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Nocturne-Q",
   "name": "Duskbringer",
   "description": "Nocturne throws a shadow blade, dealing 65/105/145/185/225 (+85% bonus AD) physical damage and leaving a dusk trail for 5 seconds. Enemy champions hit also leave a trail.",

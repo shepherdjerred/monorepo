@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "KSante-Q",
   "name": "Ntofo Strikes",
   "description": "K'Sante slams his weapon, dealing 70/100/130/160/190 (+40% bonus Armor) (+40% bonus Magic Resist) physical damage and Slowing enemies by 80% for 0.5s. If he hits, he gains a stack of Ntofo Strikes for 6 seconds.",

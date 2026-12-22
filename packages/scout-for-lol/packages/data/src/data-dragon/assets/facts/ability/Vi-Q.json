@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Vi-Q",
   "name": "Vault Breaker",
   "description": "Begin Charging: Vi begins charging a powerful punch, Slowing herself by 15%.",

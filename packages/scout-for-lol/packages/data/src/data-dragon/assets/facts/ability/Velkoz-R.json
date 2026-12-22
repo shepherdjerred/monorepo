@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Velkoz-R",
   "name": "Life Form Disintegration Ray",
   "description": "Vel'Koz channels a ray of energy that follows the cursor, dealing a total of 450/700/950 (+125% AP) magic damage over 2.5 seconds and Slowing by 20%. Deals true damage instead to enemies recently damaged by Organic Deconstruction.",

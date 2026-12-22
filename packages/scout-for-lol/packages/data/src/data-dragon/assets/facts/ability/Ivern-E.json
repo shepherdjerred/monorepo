@@ -1,9 +1,9 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ivern-E",
   "name": "Triggerseed",
-  "description": "Ivern grants 75/115/155/195/235 (+50% AP) Shield to an ally champion or Daisy. After 2 seconds, it bursts, dealing 70/90/110/130/150 (+80% AP) magic damage and Slowing enemies by 40/45/50/55/60% for 2 seconds.",
+  "description": "Ivern grants 75/110/145/180/215 (+60% AP) Shield to an ally champion or Daisy. After 2 seconds, it bursts, dealing 70/90/110/130/150 (+80% AP) magic damage and Slowing enemies by 40/45/50/55/60% for 2 seconds.",
   "facts": [
     {
       "label": "Cost",

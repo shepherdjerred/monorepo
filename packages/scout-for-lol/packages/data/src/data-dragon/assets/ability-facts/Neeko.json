@@ -203,7 +203,7 @@
           0.6
         ]
       },
-      "resolvedDescription": "Passive: Every 3rd Attack deals an additional 30/65/100/135/170 (+60% AP) bonus magic damage and increases Neeko's Move Speed by 10/17.5/25/32.5/40% for 1 second. Active: Neeko becomes invisible for 0.5 seconds and projects a clone that lasts 3 seconds. Neeko and the clone gain 20/25/30/35/40% Move Speed for 3 seconds. The clone can be controlled using the Move Pet Click hotkey or by Recasting this Ability. The clone mirrors her spellcasts, emotes, and recall.",
+      "resolvedDescription": "Passive: Every 3rd Attack deals an additional 30/65/100/135/170 (+60% AP) (+30% bonus AD) bonus magic damage and increases Neeko's Move Speed by 10/17.5/25/32.5/40% for 1 second. Active: Neeko becomes invisible for 0.5 seconds and projects a clone that lasts 3 seconds. Neeko and the clone gain 20/25/30/35/40% Move Speed for 3 seconds. The clone can be controlled using the Move Pet Click hotkey or by Recasting this Ability. The clone mirrors her spellcasts, emotes, and recall.",
       "unresolved": [],
       "mechanics": {
         "targeting": "Direction",
@@ -270,11 +270,11 @@
           0.5
         ],
         "MinRootDuration": [
-          0.7,
           0.9,
           1.1,
           1.3,
-          1.5
+          1.5,
+          1.7
         ],
         "TargetsRequiredForMaxValue": [
           2,
@@ -305,7 +305,7 @@
           200
         ]
       },
-      "resolvedDescription": "Neeko slings a tangle that deals 80/115/150/185/220 (+65% AP) magic damage and Roots for 0.7/0.9/1.1/1.3/1.5 seconds. The tangle becomes empowered after hitting an enemy, growing larger, moving faster, and Rooting for 2/2.25/2.5/2.75/3 seconds.",
+      "resolvedDescription": "Neeko slings a tangle that deals 80/115/150/185/220 (+65% AP) magic damage and Roots for 0.9/1.1/1.3/1.5/1.7 seconds. The tangle becomes empowered after hitting an enemy, growing larger, moving faster, and Rooting for 2/2.25/2.5/2.75/3 seconds.",
       "unresolved": [],
       "mechanics": {
         "targeting": "Direction",

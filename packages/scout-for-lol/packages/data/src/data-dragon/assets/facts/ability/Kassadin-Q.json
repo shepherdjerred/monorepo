@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kassadin-Q",
   "name": "Null Sphere",
   "description": "Kassadin fires an orb of void energy, dealing 65/95/125/155/185 (+80% AP) magic damage and interrupting channels. Kassadin also gains 80/110/140/170/200 (+30% AP) Magic Shield for 1.5 seconds.",

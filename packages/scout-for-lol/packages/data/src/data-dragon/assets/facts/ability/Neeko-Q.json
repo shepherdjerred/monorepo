@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Neeko-Q",
   "name": "Blooming Burst",
   "description": "Neeko throws a seed that blooms to deal 60/110/160/210/260 (+60% AP) magic damage. If it kills a unit or hits a champion or large monster, it will bloom again, dealing 35/60/85/110/135 (+25% AP) magic damage.",

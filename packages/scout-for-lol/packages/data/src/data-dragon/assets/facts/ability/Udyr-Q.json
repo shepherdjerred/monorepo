@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Udyr-Q",
   "name": "Wilding Claw",
   "description": "Claw Stance: Udyr gains 20/32/44/56/68/80% Attack Speed and his Attacks deal 6/12/18/24/30/36 (+20% bonus AD) (+1/1.2/1.4/1.6/1.8/2% bonus Health) physical damage On-Hit for 4 seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "9285",
   "name": "Neverending Mobstomper",
   "description": "Fires explosives that bounce endlessly between enemies as long as it can find a target.",

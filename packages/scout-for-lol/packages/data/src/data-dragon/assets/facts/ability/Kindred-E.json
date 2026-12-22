@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kindred-E",
   "name": "Mounting Dread",
   "description": "Kindred weakens an enemy, Slowing them by 30% (+5% AP) for 1.5 second.",

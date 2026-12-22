@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773064",
   "name": "Force of Nature",
   "description": "Steadfast: Regenerate an additional health per 5 seconds.",

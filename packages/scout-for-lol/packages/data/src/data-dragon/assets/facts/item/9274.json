@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "9274",
   "name": "Prumbis's Electrocarver",
   "description": "Creates a storm around targeted enemies that deals damage for a duration.",

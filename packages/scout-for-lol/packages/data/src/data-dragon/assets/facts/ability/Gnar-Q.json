@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Gnar-Q",
   "name": "Boomerang Throw / Boulder Toss",
   "description": "Mini Gnar: Gnar throws a boomerang that deals 5/45/85/125/165 (+135% AD) physical damage and Slows by 15/20/25/30/35% for 2 seconds. The boomerang returns after hitting an enemy, dealing reduced damage to subsequent targets.",

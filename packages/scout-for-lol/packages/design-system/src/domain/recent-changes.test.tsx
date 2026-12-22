@@ -79,6 +79,7 @@ function throwMissing(): never {
 
 describe("RecentChanges", () => {
   test("every line in the notes resolves to an icon", () => {
+    const patchCount = new Set(patchChanges.map((line) => line.patch)).size;
     const championIds = new Set(
       patchChanges.flatMap((line) =>
         line.subject.kind === "champion" ? [line.subject.id] : [],
@@ -90,15 +91,18 @@ describe("RecentChanges", () => {
     for (const championId of championIds) {
       const patches = getRecentChampionChanges({
         championId,
-        patches: 10,
+        patches: patchCount,
         itemIds,
       });
+      const expectedIcons = patches.reduce(
+        (total, patch) => total + patch.changes.length,
+        0,
+      );
+      expect(expectedIcons).toBeGreaterThan(0);
       const html = renderToStaticMarkup(
         <RecentChanges patches={patches} championId={championId} now={now} />,
       );
-      expect(html.match(/<img /g)?.length).toBe(
-        patches.reduce((total, patch) => total + patch.changes.length, 0),
-      );
+      expect(html.match(/<img /g)?.length ?? 0).toBe(expectedIcons);
     }
   });
 

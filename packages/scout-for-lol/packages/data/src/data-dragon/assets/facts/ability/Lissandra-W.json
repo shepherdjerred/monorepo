@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Lissandra-W",
   "name": "Ring of Frost",
   "description": "Lissandra creates an ice field, Rooting nearby enemies for 1.25/1.35/1.45/1.55/1.65 seconds and dealing 70/105/140/175/210 (+70% AP) magic damage.",

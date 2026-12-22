@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Nunu-E",
   "name": "Snowball Barrage",
   "description": "Nunu throws three snowballs, dealing 15/22.5/30/37.5/45 (+12% AP) magic damage per snowball and Slowing enemies hit by all three by 30/35/40/45/50% for 1 second. Nunu can Recast this up to twice more.",

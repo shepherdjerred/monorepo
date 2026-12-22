@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Blitzcrank-Q",
   "name": "Rocket Grab",
   "description": "Blitzcrank fires their right hand, Pulling the first enemy hit towards them and dealing 110/160/210/260/310 (+120% AP) magic damage.",

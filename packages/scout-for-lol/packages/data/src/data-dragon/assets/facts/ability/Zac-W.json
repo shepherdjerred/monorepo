@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zac-W",
   "name": "Unstable Matter",
   "description": "Zac explodes outward towards nearby enemies, dealing a percentage of their maximum health as magic damage.",

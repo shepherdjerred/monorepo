@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Rell-Q",
   "name": "Shattering Strike",
   "description": "Rell thrusts her lance, Stunning targets for 0.65 seconds, destroying all Shields, and dealing 60/100/140/180/220 (+60% AP) magic damage.",

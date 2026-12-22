@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Vex-W",
   "name": "Personal Space",
   "description": "Vex gains 50/75/100/125/150 (+75% AP) Shield for 2.5 seconds and emits a shockwave that deals 80/120/160/200/240 (+30% AP) magic damage. Consumes Gloom on enemies hit.",

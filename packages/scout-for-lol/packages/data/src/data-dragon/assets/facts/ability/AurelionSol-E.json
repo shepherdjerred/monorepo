@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "AurelionSol-E",
   "name": "Singularity",
   "description": "Aurelion Sol summons a black hole, dealing 10/16/22/28/34 (+12/13/14/15/16% AP) magic damage per second and Dragging enemies towards the center for 5 seconds.",

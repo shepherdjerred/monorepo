@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ahri-Q",
   "name": "Orb of Deception",
   "description": "Ahri throws then pulls back her orb, dealing 35/60/85/110/135 (+50% AP) magic damage on the way out and 35/60/85/110/135 (+50% AP) true damage on the way back.",

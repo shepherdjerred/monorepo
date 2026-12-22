@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Yorick-passive",
   "name": "Shepherd of Souls",
   "description": "The Cursed Horde: Yorick can summon Mist Walkers to swarm and attack nearby enemies.",

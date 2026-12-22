@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zeri-W",
   "name": "Ultrashock Laser",
   "description": "Zeri fires an electric pulse that deals 30/70/110/150/190 (+100% AD) (+50% AP) physical damage and Slows the first enemy hit by 30/35/40/45/50% for 2 seconds.",

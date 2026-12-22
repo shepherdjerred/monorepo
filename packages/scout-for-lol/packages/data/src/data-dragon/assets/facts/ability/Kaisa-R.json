@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kaisa-R",
   "name": "Killer Instinct",
   "description": "Kai'Sa warps near an enemy champion affected by Plasma and gains 100/150/200 (+90/135/180% AD) (+120% AP) Shield for 2 seconds.",

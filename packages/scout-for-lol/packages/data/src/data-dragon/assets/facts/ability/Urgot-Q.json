@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Urgot-Q",
   "name": "Corrosive Charge",
   "description": "Urgot fires an explosive charge, dealing 25/70/115/160/205 (+70% AD) physical damage and Slowing by 45/50/55/60/65% for 1.25 seconds.",

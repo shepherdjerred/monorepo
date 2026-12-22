@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Singed-R",
   "name": "Insanity Potion",
   "description": "Singed drinks a potent brew of chemicals, granting him 25/55/85 Ability Power, Armor, Magic Resist, Move Speed, Health Regen, and Mana Regen for 25 seconds. During this effect, Singed's Poison Trail also applies 40% Grievous Wounds for 1 second.",

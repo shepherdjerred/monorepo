@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kassadin-W",
   "name": "Nether Blade",
   "description": "Passive: Kassadin's Attacks deal an additional 25 (+10% AP) magic damage.",

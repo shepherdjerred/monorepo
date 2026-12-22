@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zeri-R",
   "name": "Lightning Crash",
   "description": "Zeri discharges a nova of electricity, dealing 150/250/350 (+110% AP) (+60% bonus AD) magic damage to nearby enemies. If she hits an enemy champion, Zeri gains 30% Attack Speed and 15% Move Speed for 5 seconds.",

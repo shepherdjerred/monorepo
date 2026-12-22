@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "3071",
   "name": "Black Cleaver",
   "description": "Carve: Dealing physical damage to champions reduces the target's Armor by 6% for 6 seconds. Fervor: Dealing physical damage grants Move Speed for 2 seconds.",

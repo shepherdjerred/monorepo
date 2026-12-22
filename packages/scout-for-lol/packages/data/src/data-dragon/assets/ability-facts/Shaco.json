@@ -160,6 +160,13 @@
           25,
           30
         ],
+        "WAoEAPRatio": [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
         "STBaseDamage": [
           25,
           40,
@@ -167,12 +174,12 @@
           70,
           85
         ],
-        "MinionFearDuration": [
-          2,
-          2,
-          2,
-          2,
-          2
+        "WSingleTargetAPRatio": [
+          0.15,
+          0.15,
+          0.15,
+          0.15,
+          0.15
         ],
         "MonsterBonusDamage": [
           20,
@@ -181,13 +188,6 @@
           65,
           80
         ],
-        "MaxTraps": [
-          25000,
-          25000,
-          25000,
-          25000,
-          25000
-        ],
         "FearDuration": [
           0.5,
           0.75,
@@ -195,19 +195,12 @@
           1.25,
           1.5
         ],
-        "WAoEAPRatio": [
-          0.12,
-          0.12,
-          0.12,
-          0.12,
-          0.12
-        ],
-        "WSingleTargetAPRatio": [
-          0.18,
-          0.18,
-          0.18,
-          0.18,
-          0.18
+        "MinionFearDuration": [
+          2,
+          2,
+          2,
+          2,
+          2
         ],
         "BoxDuration": [
           40,
@@ -222,9 +215,16 @@
           2,
           2,
           2
+        ],
+        "MaxTraps": [
+          25000,
+          25000,
+          25000,
+          25000,
+          25000
         ]
       },
-      "resolvedDescription": "Shaco creates a trap that stealths itself after 2 seconds and lasts for 40 (+10% AP) seconds. It activates when an enemy comes near or when revealed, Fearing nearby enemy Champions for 0.5/0.75/1/1.25/1.5 seconds, or 2 seconds for minions and jungle monsters. Once activated, the trap fires at all nearby enemies for 5 seconds, dealing 10/15/20/25/30 (+12% AP) magic damage, or 25/40/55/70/85 (+18% AP) damage if focused on a single target. Jack in the Box's attacks deal an additional 20/35/50/65/80 damage to monsters.",
+      "resolvedDescription": "Shaco creates a trap that stealths itself after 2 seconds and lasts for 40 (+10% AP) seconds. It activates when an enemy comes near or when revealed, Fearing nearby enemy Champions for 0.5/0.75/1/1.25/1.5 seconds, or 2 seconds for minions and jungle monsters. Once activated, the trap fires at all nearby enemies for 5 seconds, dealing 10/15/20/25/30 (+10% AP) magic damage, or 25/40/55/70/85 (+15% AP) damage if focused on a single target. Jack in the Box's attacks deal an additional 20/35/50/65/80 damage to monsters.",
       "unresolved": [],
       "mechanics": {
         "targeting": "Location",

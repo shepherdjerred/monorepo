@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ambessa-E",
   "name": "Lacerate",
   "description": "Ambessa whips her chains around, dealing 40/60/80/100/120 (+50% bonus AD) physical damage and Slowing enemies by 99%, which decays over 1 second. Initiating Drakehound's Step from this Ability will trigger an additional strike.",

@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "2523",
   "name": "Hexoptics C44",
   "description": "Magnification: Deal up to 10% increased damage with Attacks, based on how far away the enemy is (max damage at 500 range). Arcane Aim: When a champion that you damaged within 3 seconds dies, gain 100 additional attack range for 8 seconds.",

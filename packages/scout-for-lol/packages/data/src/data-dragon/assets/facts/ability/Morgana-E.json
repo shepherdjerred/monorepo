@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Morgana-E",
   "name": "Black Shield",
   "description": "Morgana grants an ally champion 100/155/210/265/320 (+70% AP) Magic Shield for 5 seconds. The shield prevents Disabling and Immobilizing effects until it breaks.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kled-E",
   "name": "Jousting",
   "description": "Kled dashes, dealing 35/60/85/110/135 (+55% bonus AD) physical damage to enemies he passes through, pulling minions and small monsters towards him.",

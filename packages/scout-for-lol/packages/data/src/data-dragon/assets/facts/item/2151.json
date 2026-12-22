@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "2151",
   "name": "Elixir of Avarice",
   "description": "Consume: Grants 5 true damage on hit against minions for 60 seconds.",

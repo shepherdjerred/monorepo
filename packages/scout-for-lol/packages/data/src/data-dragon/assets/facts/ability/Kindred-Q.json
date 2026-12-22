@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kindred-Q",
   "name": "Dance of Arrows",
   "description": "Kindred tumbles and shoots up to three arrows at nearby targets.",

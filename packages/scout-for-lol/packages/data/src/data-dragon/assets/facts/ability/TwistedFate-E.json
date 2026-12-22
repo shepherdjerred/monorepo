@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "TwistedFate-E",
   "name": "Stacked Deck",
   "description": "Passive: Twisted Fate gains 15/25/35/45/55% Attack Speed and every 4th Attack deals an additional 65/90/115/140/165 (+20% bonus AD) (+40% AP) magic damage.",

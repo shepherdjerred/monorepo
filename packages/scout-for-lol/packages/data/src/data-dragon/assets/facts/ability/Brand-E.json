@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Brand-E",
   "name": "Conflagration",
   "description": "Brand conjures a powerful blast at his target, dealing 55/80/105/130/155 (+60% AP) magic damage to surrounding units. If the target is Ablaze, the spread range is doubled.",

@@ -1,9 +1,9 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kennen-R",
   "name": "Slicing Maelstrom",
-  "description": "Kennen unleashes a magical storm, dealing 40/80/120 (+25% AP) magic damage to all nearby enemies every 0.5 seconds, and gaining 25/50/75 Armor and 25/50/75 Magic Resist for 3 seconds.",
+  "description": "Kennen unleashes a magical storm, dealing 50/85/120 (+25% AP) magic damage to all nearby enemies every 0.5 seconds, and gaining 25/50/75 Armor and 25/50/75 Magic Resist for 3 seconds.",
   "facts": [
     {
       "label": "Range",

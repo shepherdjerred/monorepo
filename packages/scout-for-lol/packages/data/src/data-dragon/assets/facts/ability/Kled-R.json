@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kled-R",
   "name": "Chaaaaaaaarge!!!",
   "description": "Kled charges toward an area, leaving a trail that grants allies increasing Move Speed. While charging and for 2 seconds after Kled gains up to 200/300/400 (+300% bonus AD) Shield.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Swain-E",
   "name": "Nevermove",
   "description": "Swain launches a wave of demonic power that returns, detonating on the first enemy hit to deal 90/130/170/210/250 (+70% AP) magic damage and Root enemies in the area for 1.5 seconds.",

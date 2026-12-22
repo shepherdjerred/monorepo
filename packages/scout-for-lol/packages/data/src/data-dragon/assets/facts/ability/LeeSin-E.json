@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "LeeSin-E",
   "name": "Tempest / Cripple",
   "description": "Lee Sin smashes the ground, sending out a shockwave that deals 35/60/85/110/135 (+90% AD) magic damage and reveals them for 4 seconds. If this hits an enemy, Lee Sin can Recast for the next 3 seconds.",

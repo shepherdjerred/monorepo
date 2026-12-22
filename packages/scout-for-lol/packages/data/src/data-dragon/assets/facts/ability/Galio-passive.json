@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Galio-passive",
   "name": "Colossal Smash",
   "description": "Every few seconds, Galio's next basic attack deals bonus magic damage in an area.",

@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "6677",
   "name": "Rageknife",
   "description": "Wrath: Attacks apply 20 magic damage On-Hit. Seething Strike: Basic attacks grant 5% Attack Speed, stacking up to 3 times for a maximum of Attack Speed.",

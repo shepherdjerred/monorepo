@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "1056",
   "name": "Doran's Ring",
   "description": "Drain: Restore 1 Mana every second, increased to 2 Mana per second for 5 seconds after dealing damage to an enemy champion. Helping Hand: Attacks deal 5 bonus physical damage to minions.",

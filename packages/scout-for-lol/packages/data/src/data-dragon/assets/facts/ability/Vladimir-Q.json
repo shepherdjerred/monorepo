@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Vladimir-Q",
   "name": "Transfusion",
   "description": "Vladimir drains his target's lifeforce, dealing 80/100/120/140/160 (+60% AP) magic damage and restoring 20/25/30/35/40 (+35% AP) Health.",

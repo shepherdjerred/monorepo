@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Vladimir-W",
   "name": "Sanguine Pool",
   "description": "Vladimir sinks into a pool of blood for 2 seconds, gaining 37.5% decaying Move Speed for 1 second and becoming Untargetable and Ghosted while Slowing enemies in the pool by 40%.",

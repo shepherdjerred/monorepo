@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Taric-E",
   "name": "Dazzle",
   "description": "Taric projects a beam of starlight, bursting after 1 second to deal 90/130/170/210/250 (+50% AP) (+50% bonus Armor) magic damage and Stun enemies for 1.5 seconds.",

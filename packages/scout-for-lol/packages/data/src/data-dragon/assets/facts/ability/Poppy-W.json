@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Poppy-W",
   "name": "Steadfast Presence",
   "description": "Passive: Poppy gains 16% Armor Armor and 16% Magic Resist Magic Resist. This bonus is doubled if Poppy is below 40% Health.",

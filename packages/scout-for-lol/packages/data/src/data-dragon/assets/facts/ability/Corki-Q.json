@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Corki-Q",
   "name": "Phosphorus Bomb",
   "description": "Corki lobs a bomb, dealing 60/105/150/195/240 (+125% bonus AD) (+100% AP) magic damage. The area and champions hit are revealed for 6 seconds.",

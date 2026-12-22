@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kayle-W",
   "name": "Celestial Blessing",
   "description": "Blessed by the divine, Kayle heals and grants Move Speed to herself and the nearest ally.",

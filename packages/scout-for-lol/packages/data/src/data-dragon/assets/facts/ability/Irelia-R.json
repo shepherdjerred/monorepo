@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Irelia-R",
   "name": "Vanguard's Edge",
   "description": "Irelia launches a barrage of blades, dealing 125/200/275 (+100% AP) magic damage and making champions and large jungle monsters Unsteady for 5 seconds. The barrage explodes into a cage around the first champion hit for 2.5 seconds.",

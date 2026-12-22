@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Akshan-Q",
   "name": "Avengerang",
   "description": "Akshan throws a boomerang that deals 45/75/105/135/165 (+70% bonus AD) physical damage, extending the range each time an enemy is hit.",

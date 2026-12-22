@@ -1,6 +1,6 @@
 {
   "kind": "summoner-spell",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "712",
   "name": "Teleport",
   "description": "After a short channel, your champion teleports to a target allied minion, turret, or ward. Summoner's Insight: Teleport's channel time is reduced.",
