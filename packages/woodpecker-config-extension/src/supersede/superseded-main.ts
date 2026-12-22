@@ -8,6 +8,7 @@ import type { WoodpeckerApiOptions } from "#src/woodpecker-api.ts";
 import {
   ActiveMainDetailSchema,
   createWoodpeckerClient,
+  hasRecentCreatedMainPush,
   isCurrentStrictlyAhead,
   listActiveCandidates,
   loadActiveDetails,
@@ -137,6 +138,7 @@ export type CancelSupersededMainInput = {
     readonly fetchImpl?: FetchLike;
   };
   readonly log?: (event: SupersededMainLog) => void;
+  readonly onRecentCreated?: (() => void) | undefined;
 };
 
 function isWithinRapidMergeBurst(
@@ -243,6 +245,25 @@ function partitionCandidates(
   };
 }
 
+async function notifyIfRecentCreated(input: {
+  readonly api: ReturnType<typeof createWoodpeckerClient>;
+  readonly prefix: string;
+  readonly current: CancelSupersededMainInput["current"];
+  readonly defaultBranch: string;
+  readonly onRecentCreated: (() => void) | undefined;
+}): Promise<void> {
+  if (input.onRecentCreated === undefined) return;
+  const hasRecent = await hasRecentCreatedMainPush({
+    api: input.api,
+    prefix: input.prefix,
+    currentNumber: input.current.number,
+    currentCreated: input.current.created,
+    defaultBranch: input.defaultBranch,
+    maxAgeSeconds: RAPID_MERGE_BURST_WINDOW_SECONDS,
+  });
+  if (hasRecent) input.onRecentCreated();
+}
+
 /**
  * Coalesces pre-publication `push main` runs while preserving forward progress:
  * never cancels a pipeline that started any post-`verify` default-branch
@@ -327,6 +348,13 @@ export async function cancelSupersededMain(
     keptPipelines: keptPipelines.toSorted((a, b) => a.number - b.number),
   };
   emitLog(result);
+  await notifyIfRecentCreated({
+    api,
+    prefix,
+    current,
+    defaultBranch,
+    onRecentCreated: input.onRecentCreated,
+  });
   return result;
 }
 

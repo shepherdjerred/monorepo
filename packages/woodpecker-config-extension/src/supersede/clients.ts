@@ -29,6 +29,12 @@ const GitHubCompareStatusSchema = z.looseObject({
   status: z.string(),
 });
 
+const GitHubRefSchema = z.looseObject({
+  object: z.looseObject({
+    sha: z.string(),
+  }),
+});
+
 export type ActiveMainSummary = z.infer<typeof ActiveMainSummarySchema>;
 export type ActiveMainDetail = z.infer<typeof ActiveMainDetailSchema>;
 
@@ -138,6 +144,111 @@ export async function loadActiveDetails(
     }
   }
   return details;
+}
+
+export async function hasRecentCreatedMainPush(input: {
+  api: ReturnType<typeof createWoodpeckerClient>;
+  prefix: string;
+  currentNumber: number;
+  currentCreated: number | null | undefined;
+  defaultBranch: string;
+  maxAgeSeconds: number;
+}): Promise<boolean> {
+  const {
+    api,
+    prefix,
+    currentNumber,
+    currentCreated,
+    defaultBranch,
+    maxAgeSeconds,
+  } = input;
+  if (currentCreated === undefined || currentCreated === null) return false;
+  const query = new URLSearchParams({
+    event: "push",
+    branch: defaultBranch,
+    status: "created",
+    perPage: "25",
+    page: "1",
+  });
+  try {
+    const listed = z
+      .array(ActiveMainSummarySchema)
+      .parse(await api.json(`${prefix}?${query.toString()}`));
+    return listed.some(
+      (entry) =>
+        entry.number < currentNumber &&
+        entry.event === "push" &&
+        entry.branch === defaultBranch &&
+        entry.ref === `refs/heads/${defaultBranch}` &&
+        entry.status === "created" &&
+        entry.created !== undefined &&
+        entry.created !== null &&
+        currentCreated >= entry.created &&
+        currentCreated - entry.created <= maxAgeSeconds,
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function readBranchTip(
+  github: {
+    readonly repo: string;
+    readonly token: string;
+    readonly fetchImpl?: FetchLike;
+  },
+  branch: string,
+): Promise<string | null> {
+  const fetchImpl = github.fetchImpl ?? fetch;
+  const url = new URL(
+    `https://api.github.com/repos/${github.repo}/git/ref/heads/${encodeURIComponent(branch)}`,
+  );
+  try {
+    const response = await fetchImpl(url, {
+      headers: {
+        authorization: `Bearer ${github.token}`,
+        accept: "application/vnd.github+json",
+        "x-github-api-version": "2022-11-28",
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return null;
+    const parsed = GitHubRefSchema.safeParse(await response.json());
+    if (!parsed.success || !/^[a-f0-9]{40}$/u.test(parsed.data.object.sha)) {
+      return null;
+    }
+    return parsed.data.object.sha;
+  } catch {
+    return null;
+  }
+}
+
+export async function isMainPushSuperseded(
+  github: {
+    readonly repo: string;
+    readonly token: string;
+    readonly fetchImpl?: FetchLike;
+  },
+  pipeline: {
+    readonly event: string;
+    readonly branch: string;
+    readonly ref: string;
+    readonly commit: string;
+  },
+  defaultBranch: string,
+): Promise<string | null> {
+  if (
+    pipeline.event !== "push" ||
+    pipeline.branch !== defaultBranch ||
+    pipeline.ref !== `refs/heads/${defaultBranch}`
+  ) {
+    return null;
+  }
+  const tip = await readBranchTip(github, defaultBranch);
+  if (tip === null || tip === pipeline.commit) return null;
+  return (await isCurrentStrictlyAhead(github, pipeline.commit, tip))
+    ? tip
+    : null;
 }
 
 export async function isCurrentStrictlyAhead(

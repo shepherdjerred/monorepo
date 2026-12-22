@@ -230,14 +230,18 @@ export async function nextTrainWork(
   const [row] = await sql<unknown[]>`
     SELECT snapshot, claimed, branch_cleaned FROM merge_trains
     WHERE available_at <= clock_timestamp() AND (
-      state IN ('landing', 'reconciling', 'unknown', 'landed', 'assembling', 'verifying')
+      state IN ('landing', 'reconciling', 'unknown', 'landed', 'verifying')
       OR (
-        state = 'coalescing'
+        state IN ('coalescing', 'assembling')
         AND (
           snapshot->>'incidentId' IS NOT NULL
           OR NOT EXISTS (
-            SELECT 1 FROM merge_trains
-            WHERE state IN ('assembling', 'verifying', 'ready', 'landing', 'reconciling', 'unknown')
+            SELECT 1 FROM merge_trains other
+            WHERE other.id <> merge_trains.id
+              AND (
+                other.state IN ('verifying', 'ready', 'landing', 'reconciling', 'unknown')
+                OR (other.state = 'assembling' AND other.claimed = 'assemble')
+              )
           )
         )
       )

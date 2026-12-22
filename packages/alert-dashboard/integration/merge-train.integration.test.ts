@@ -319,13 +319,66 @@ test("auto-bisects a failing multi-batch train and isolates the guilty single ba
     headers: operator,
   });
   const trains = MergeTrainListSchema.parse(await trainsRes.json()).items;
-  const children = trains.filter((t) => t.parentTrainId === "MT-1");
+  const children = trains
+    .filter((t) => t.parentTrainId === "MT-1")
+    .toSorted((a, b) => a.id.localeCompare(b.id));
   expect(children).toHaveLength(2);
   expect(
     children
       .map((t) => t.members[0]?.batchId ?? "")
       .toSorted((a, b) => a.localeCompare(b)),
   ).toEqual([b1.id, b2.id].toSorted((a, b) => a.localeCompare(b)));
+
+  // Bisect children serialize: first child claims assemble while the sibling waits
+  // until the first child lands (preserving speculative overlap without dual CI).
+  const firstChild = await fx.claimTrain();
+  expect(firstChild).toMatchObject({ id: children[0]?.id, kind: "assemble" });
+  const parentCleanup = await fx.claimTrain();
+  expect(parentCleanup).toMatchObject({ id: "MT-1", kind: "cleanup" });
+  if (!parentCleanup) throw new Error("Expected MT-1 cleanup");
+  await fx.reportTrain(parentCleanup, { kind: "cleaned" });
+  expect(await fx.claimTrain()).toBeNull();
+  if (!firstChild) throw new Error("Expected first bisect child assemble");
+  await fx.reportTrain(firstChild, {
+    kind: "assembled",
+    baseSha,
+    branchName: `merge-train/${firstChild.id}-a1`,
+    trainSha,
+    included: [
+      {
+        batchId: firstChild.members[0]?.batchId ?? b1.id,
+        expectedTreeSha: tree1,
+      },
+    ],
+    evicted: [],
+  });
+  // While first child is verifying (backoff not elapsed), sibling still waits.
+  expect(await fx.claimTrain()).toBeNull();
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${firstChild.id}`;
+  const firstVerify = await fx.claimTrain();
+  expect(firstVerify).toMatchObject({ id: firstChild.id, kind: "verify" });
+  if (!firstVerify) throw new Error("Expected first child verify");
+  await fx.reportTrain(firstVerify, {
+    kind: "verified",
+    pipelineUrl: woodpeckerPipelineLink(91).url,
+  });
+  const firstLand = await fx.claimTrain();
+  expect(firstLand).toMatchObject({ id: firstChild.id, kind: "land" });
+  if (!firstLand) throw new Error("Expected first child land");
+  await fx.reportTrain(firstLand, {
+    kind: "landed",
+    reason: "Landed bisect left half",
+    memberResults: [
+      {
+        batchId: firstChild.members[0]?.batchId ?? b1.id,
+        status: "landed",
+        commits: [commit1],
+      },
+    ],
+  });
+  // Once first child is landed, sibling immediately claims assemble onto new main.
+  const secondChild = await fx.claimTrain();
+  expect(secondChild).toMatchObject({ id: children[1]?.id, kind: "assemble" });
 });
 
 test("idle single fresh ready batch uses 0s fast-path without spawning a Merge Train", async () => {
