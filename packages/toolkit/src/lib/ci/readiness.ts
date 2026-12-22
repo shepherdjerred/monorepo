@@ -162,7 +162,7 @@ export function reviewBlockers(snapshot: Snapshot): string[] {
   if (snapshot.pr.draft) reasons.push("PR is a draft");
   if (snapshot.rules.approvals > 0 && snapshot.reviewDecision !== "APPROVED")
     reasons.push("Required review approval is outstanding");
-  if (pipelineState(snapshot.pipeline) === "human_action")
+  if (pipelineState(effectivePrPipeline(snapshot)) === "human_action")
     reasons.push("Woodpecker requires pipeline approval");
   for (const check of requiredChecks(snapshot))
     if (check.state === "human_action")
@@ -244,17 +244,47 @@ function failuresFor(
   return [...new Set(failures)];
 }
 
+const IGNORED_TRAIN_FIRST_PIPELINE_STATUSES = new Set([
+  "killed",
+  "canceled",
+  "cancelled",
+  "skipped",
+]);
+
 export function requiresPrWoodpecker(snapshot: Snapshot): boolean {
   return snapshot.rules.checks.some((check) =>
     check.name.startsWith("ci/woodpecker/pr/"),
   );
 }
 
+/** Under Merge-Train-First (`!requiresPrWoodpecker`), a cancelled legacy PR
+ * pipeline or a passing draft-preflight on a now-ready PR is not a blocking
+ * standalone PR CI run. Only an actively running or genuinely failing
+ * standalone pipeline affects readiness. */
+export function effectivePrPipeline(
+  snapshot: Snapshot,
+): WoodpeckerPipeline | null {
+  const { pipeline } = snapshot;
+  if (pipeline === null || requiresPrWoodpecker(snapshot)) return pipeline;
+  if (
+    IGNORED_TRAIN_FIRST_PIPELINE_STATUSES.has(pipeline.status.toLowerCase())
+  ) {
+    return null;
+  }
+  const isDraftRun =
+    pipeline.pr_draft === true ||
+    pipeline.workflows.some((workflow) => workflow.name === "draft-preflight");
+  if (isDraftRun && !snapshot.pr.draft && pipeline.status === "success") {
+    return null;
+  }
+  return pipeline;
+}
+
 function pendingResults(
   snapshot: Snapshot,
   until: "first-failure" | "settled",
 ): boolean {
-  const pipeline = snapshot.pipeline;
+  const pipeline = effectivePrPipeline(snapshot);
   const pipelinePending =
     pipeline !== null || requiresPrWoodpecker(snapshot)
       ? pipelineState(pipeline) === "pending"
@@ -302,7 +332,7 @@ function waitingForMergeMetadata(snapshot: Snapshot): boolean {
 
 function readyVerdict(snapshot: Snapshot): Verdict {
   const trainFirstReady =
-    !requiresPrWoodpecker(snapshot) && snapshot.pipeline === null;
+    !requiresPrWoodpecker(snapshot) && effectivePrPipeline(snapshot) === null;
   return {
     outcome: "ready",
     reasons: [
@@ -322,7 +352,10 @@ export function evaluateReadiness(
 ): Verdict {
   const structural = structuralVerdict(snapshot, expectedHead);
   if (structural !== null) return structural;
-  const failures = failuresFor(snapshot, pipelineState(snapshot.pipeline));
+  const failures = failuresFor(
+    snapshot,
+    pipelineState(effectivePrPipeline(snapshot)),
+  );
   const pending = pendingResults(snapshot, until);
   if (failures.length > 0 && (until === "first-failure" || !pending))
     return {

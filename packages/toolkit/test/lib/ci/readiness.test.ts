@@ -429,6 +429,46 @@ test("ruleset without ci/woodpecker/pr/* is ready without a standalone PR pipeli
       "Blocking checks passed; no human review or merge conflicts remain.",
     ],
   });
+
+  // Cancelled legacy PR pipeline is ignored under Merge-Train-First.
+  snapshot.pipeline = {
+    number: 13,
+    commit: CI_HEAD,
+    status: "killed",
+    workflows: [{ name: "verify", state: "killed" }],
+  };
+  expect(evaluateReadiness(snapshot, CI_HEAD)).toMatchObject({
+    outcome: "ready",
+    reasons: [
+      "Pre-queue checks passed; submit with toolkit pr land to verify and merge via Merge Train.",
+    ],
+  });
+
+  // Passing draft-preflight on a now-ready PR at the same SHA does not stall readiness.
+  snapshot.pr.draft = false;
+  snapshot.pipeline = {
+    number: 14,
+    commit: CI_HEAD,
+    status: "success",
+    pr_draft: true,
+    workflows: [{ name: "draft-preflight", state: "success" }],
+  };
+  expect(evaluateReadiness(snapshot, CI_HEAD)).toMatchObject({
+    outcome: "ready",
+    reasons: [
+      "Pre-queue checks passed; submit with toolkit pr land to verify and merge via Merge Train.",
+    ],
+  });
+
+  // A genuinely failing draft-preflight still fails fast even when marked ready.
+  snapshot.pipeline = {
+    number: 15,
+    commit: CI_HEAD,
+    status: "failure",
+    pr_draft: true,
+    workflows: [{ name: "draft-preflight", state: "failure" }],
+  };
+  expect(evaluateReadiness(snapshot, CI_HEAD).outcome).toBe("failure");
 });
 
 test("main stays red during recovery, detects early failure, and clears on success", () => {

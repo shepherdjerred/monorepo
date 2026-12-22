@@ -9,6 +9,7 @@ import type {
 import type { GitHubRead } from "#lib/git-spice/merge-stack.ts";
 import { isPrVerificationPipeline } from "#lib/woodpecker/ci.ts";
 import {
+  effectivePrPipeline,
   evaluateReadiness,
   pipelineState,
   requiredChecks,
@@ -82,14 +83,15 @@ function checkTrainFirst(snapshot: Snapshot, member: CandidateMember) {
       return { kind: "needs-action", reason: `${gate} failed` } as const;
     }
   }
+  const effectivePipeline = effectivePrPipeline(snapshot);
   if (
-    snapshot.pipeline !== null &&
-    snapshot.pipeline.commit === member.headSha &&
-    pipelineState(snapshot.pipeline) === "fail"
+    effectivePipeline !== null &&
+    effectivePipeline.commit === member.headSha &&
+    pipelineState(effectivePipeline) === "fail"
   ) {
     return {
       kind: "needs-action",
-      reason: `Standalone PR pipeline #${String(snapshot.pipeline.number)} failed`,
+      reason: `Standalone PR pipeline #${String(effectivePipeline.number)} failed`,
     } as const;
   }
   return null;
