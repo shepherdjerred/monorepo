@@ -22,7 +22,9 @@ final class CatalogTest {
     var files = new ArrayList<String>();
     try (var walk = Files.walk(folder)) {
       walk.filter(path -> path.toString().endsWith(".json"))
-          .forEach(path -> files.add(folder.relativize(path).toString().replace(".json", "")));
+          .forEach(path ->
+              files.add(
+                  folder.relativize(path).toString().replace('\\', '/').replace(".json", "")));
     }
     assertThat(files)
         .containsExactlyInAnyOrderElementsOf(

@@ -7,9 +7,9 @@
   "types": "./dist/index.d.ts",
   "scripts": {
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "build": "bun --no-install run build:runtime && PATH=node_modules/@typescript/native/bin:$PATH tsc -p tsconfig.build.json",
+    "build": "bun --no-install run build:runtime && bunx --no-install @typescript/native -p tsconfig.build.json",
     "build:runtime": "bun --no-install build src/index.ts --outdir dist --target browser --packages external",
-    "watch": "PATH=node_modules/@typescript/native/bin:$PATH tsc --watch",
+    "watch": "bunx --no-install @typescript/native --watch",
     "lint": "oxlint-run .",
     "lint:fix": "oxlint-run . --fix"
   },

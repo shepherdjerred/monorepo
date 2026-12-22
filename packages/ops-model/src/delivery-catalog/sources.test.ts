@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { z } from "zod";
@@ -58,13 +59,15 @@ const registrationsRoot = new URL(
 );
 const v1EnvironmentFiles = await Array.fromAsync(
   new Bun.Glob("**/*environment.json").scan({
-    cwd: registrationsRoot.pathname,
+    cwd: fileURLToPath(registrationsRoot),
   }),
 );
 const v1Environments = await Promise.all(
   v1EnvironmentFiles.map(async (file) =>
     V1EnvironmentSchema.parse(
-      await Bun.file(new URL(file, registrationsRoot)).json(),
+      await Bun.file(
+        new URL(file.replaceAll("\\", "/"), registrationsRoot),
+      ).json(),
     ),
   ),
 );

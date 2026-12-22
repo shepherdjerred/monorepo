@@ -5,6 +5,25 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { assertImageRefreshJob, imageRefreshJobManifest } from "./job.ts";
 
+async function resolveBashExecutable(): Promise<string> {
+  if (process.platform !== "win32") return "/bin/bash";
+  for (const candidate of [
+    String.raw`C:\Program Files\Git\bin\bash.exe`,
+    String.raw`C:\Program Files\Git\usr\bin\bash.exe`,
+  ]) {
+    if (await Bun.file(candidate).exists()) return candidate;
+  }
+  return "bash";
+}
+
+function toPosixPath(filePath: string): string {
+  return filePath.replaceAll("\\", "/");
+}
+
+function quoteBashPath(filePath: string): string {
+  return `'${toPosixPath(filePath).replaceAll("'", String.raw`'\''`)}'`;
+}
+
 const request = {
   intentId: "c0c988d5-1111-4111-8111-111111111111",
   runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"a".repeat(64)}`,
@@ -35,9 +54,9 @@ test("refresh runner completes its bootstrap without a GitHub token", async () =
       "utf8",
     );
     const script = source
-      .replaceAll("/usr/local/bin/image-refresh-bun", fakeBun)
-      .replaceAll("/workspace", workspace)
-      .replaceAll("/opt/mise", mise);
+      .replaceAll("/usr/local/bin/image-refresh-bun", quoteBashPath(fakeBun))
+      .replaceAll("/workspace", quoteBashPath(workspace))
+      .replaceAll("/opt/mise", quoteBashPath(mise));
     const scriptFile = path.join(directory, "run.sh");
     await writeFile(scriptFile, script);
     const {
@@ -45,8 +64,12 @@ test("refresh runner completes its bootstrap without a GitHub token", async () =
       GITHUB_DOWNLOAD_TOKEN: _download,
       ...environment
     } = Bun.env;
-    const result = spawnSync("/bin/bash", [scriptFile], {
-      env: { ...environment, GH_TOKEN: "fixture-token", BASH_ENV: envFile },
+    const result = spawnSync(await resolveBashExecutable(), [scriptFile], {
+      env: {
+        ...environment,
+        GH_TOKEN: "fixture-token",
+        BASH_ENV: toPosixPath(envFile),
+      },
       encoding: "utf8",
       windowsHide: true,
     });

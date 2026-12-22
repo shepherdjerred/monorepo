@@ -53,11 +53,12 @@ def require_generation(data: Path, config: Path) -> None:
         output.write("\n")
         output.flush()
         os.fsync(output.fileno())
-    descriptor = os.open(data, os.O_RDONLY)
-    try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
+    if os.name != "nt":
+        descriptor = os.open(data, os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
 
 
 if __name__ == "__main__":

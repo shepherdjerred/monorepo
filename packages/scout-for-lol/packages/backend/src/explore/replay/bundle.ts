@@ -1,3 +1,7 @@
+import {
+  restrictWindowsPathToCurrentUser,
+  windowsBundleAclIssues,
+} from "#src/explore/replay/bundle-windows-acl.ts";
 import { REPLAY_SIGNALS } from "#src/explore/replay/signals.ts";
 import { DiscordGuildIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
 import { appendFile, chmod, mkdir, readdir, stat } from "node:fs/promises";
@@ -85,6 +89,9 @@ export async function bundleLocationIssues(
   } catch {
     return [...issues, `${dir} does not exist`];
   }
+  if (process.platform === "win32") {
+    return [...issues, ...(await windowsBundleAclIssues(dir))];
+  }
   if (mode !== DIRECTORY_MODE) {
     issues.push(
       `${dir} has mode ${mode.toString(8)}, expected ${DIRECTORY_MODE.toString(8)}`,
@@ -107,6 +114,10 @@ export async function bundleLocationIssues(
 /** Create the run directory with the modes the location check demands. */
 export async function createBundleDirectory(dir: string): Promise<void> {
   await mkdir(dir, { recursive: true, mode: DIRECTORY_MODE });
+  if (process.platform === "win32") {
+    restrictWindowsPathToCurrentUser(dir, true);
+    return;
+  }
   // `mkdir`'s mode is masked by the umask, so set it explicitly afterwards
   // rather than hoping the caller's umask was 0o077.
   await chmod(dir, DIRECTORY_MODE);
@@ -118,6 +129,10 @@ export async function writeBundleFile(
   contents: string,
 ): Promise<void> {
   await Bun.write(filePath, contents);
+  if (process.platform === "win32") {
+    restrictWindowsPathToCurrentUser(filePath, false);
+    return;
+  }
   await chmod(filePath, FILE_MODE);
 }
 
@@ -136,6 +151,10 @@ export async function appendBundleLine(
   // `mode` applies only when this call creates the file; an existing one keeps
   // what it has, which the location check already requires to be 0600.
   await appendFile(filePath, `${line}\n`, { mode: FILE_MODE });
+  if (process.platform === "win32") {
+    restrictWindowsPathToCurrentUser(filePath, false);
+    return;
+  }
   await chmod(filePath, FILE_MODE);
 }
 

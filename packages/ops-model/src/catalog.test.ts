@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import {
@@ -174,10 +175,11 @@ describe("service catalog ownership", () => {
 
   test("every packaged chart has an owner without claiming dormant Applications are active", async () => {
     const index = new ServiceIndex();
-    const cwd = new URL("../../homelab/src/cdk8s/helm/", import.meta.url)
-      .pathname;
+    const cwd = fileURLToPath(
+      new URL("../../homelab/src/cdk8s/helm/", import.meta.url),
+    );
     for await (const file of new Bun.Glob("*/Chart.yaml").scan({ cwd })) {
-      const chart = file.split("/")[0];
+      const chart = file.replaceAll("\\", "/").split("/")[0];
       if (chart === undefined)
         throw new Error("Chart fixture path has no name");
       expect(index.byChart(chart), chart).toBeDefined();

@@ -31,16 +31,17 @@ def copy_checked(source: Path, destination: Path) -> None:
         shutil.copy2(source, destination)
         if files.digest(source) != expected or files.digest(destination) != expected:
             raise ValueError("File changed during copy")
-    if destination.is_dir():
-        for path in destination.rglob("*"):
-            if path.is_file():
-                with path.open("rb") as stream:
-                    os.fsync(stream.fileno())
-        for directory, _, _ in os.walk(destination, topdown=False):
-            files.sync_directory(Path(directory))
-    else:
-        with destination.open("rb") as stream:
-            os.fsync(stream.fileno())
+    if os.name != "nt":
+        if destination.is_dir():
+            for path in destination.rglob("*"):
+                if path.is_file():
+                    with path.open("rb") as stream:
+                        os.fsync(stream.fileno())
+            for directory, _, _ in os.walk(destination, topdown=False):
+                files.sync_directory(Path(directory))
+        else:
+            with destination.open("rb") as stream:
+                os.fsync(stream.fileno())
     files.sync_directory(destination.parent)
 
 
@@ -80,18 +81,19 @@ def refresh_changed_regions(target: Path, staged: Path, root: Path, digest: str)
 def validate_payload(payload: Path) -> dict[str, str]:
     regular_path(payload)
     manifest = files.files(payload)
-    required = {str(DIMENSION / "data/minecraft/world_gen_settings.dat"), "world/level.dat", MARKER, VOLUME_MARKER}
+    dimension_prefix = DIMENSION.as_posix()
+    required = {f"{dimension_prefix}/data/minecraft/world_gen_settings.dat", "world/level.dat", MARKER, VOLUME_MARKER}
     if not required.issubset(manifest):
         raise ValueError("Transfer lacks native dimension or parent save metadata")
     for name in manifest:
         if not (
             name in {MARKER, VOLUME_MARKER, "world/level.dat"}
-            or name.startswith((str(DIMENSION) + "/", "world/data/", "world/datapacks/"))
+            or name.startswith((f"{dimension_prefix}/", "world/data/", "world/datapacks/"))
         ):
             raise ValueError("Transfer contains data outside Skylands and its parent metadata")
     if identity(payload / MARKER) != {"world": "skylands", "seed": 1731, "format": "layered-v1"}:
         raise ValueError("Unexpected Skylands generation identity")
-    if not any(name.startswith(str(DIMENSION / "region") + "/") and name.endswith(".mca") for name in manifest):
+    if not any(name.startswith(f"{dimension_prefix}/region/") and name.endswith(".mca") for name in manifest):
         raise ValueError("Transfer contains no saved region files")
     return manifest
 

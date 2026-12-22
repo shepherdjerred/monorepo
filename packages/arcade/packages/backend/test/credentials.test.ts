@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { UserbotPool } from "@shepherdjerred/discord-stream-lifecycle/pool/userbot-pool";
 import { readCredentials, startArcadePool } from "#src/credentials.ts";
@@ -99,11 +100,13 @@ describe("Arcade credential ownership", () => {
       assets: "/assets",
       databasePath: "/db/arcade.db",
     });
-    expect(configs.mk64.state_root_dir).toBe("/saves/mk64");
-    expect(configs.emerald.state_root_dir).toBe("/saves/emerald");
-    expect(configs.mk64.emulator.rom_path).toBe("/assets/mk64/rom.z64");
+    expect(configs.mk64.state_root_dir).toBe(path.join("/saves", "mk64"));
+    expect(configs.emerald.state_root_dir).toBe(path.join("/saves", "emerald"));
+    expect(configs.mk64.emulator.rom_path).toBe(
+      path.join("/assets", "mk64", "rom.z64"),
+    );
     expect(configs.emerald.game.wasm_path).toBe(
-      "/assets/emerald/pokeemerald.wasm",
+      path.join("/assets", "emerald", "pokeemerald.wasm"),
     );
     expect(configs.mk64.leaderboard.db_path).toBe("/db/arcade.db");
     expect(configs.mk64.stream.video.bitrate_kbps).toBe(5000);

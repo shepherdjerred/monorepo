@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc",
-    "watch": "PATH=node_modules/@typescript/native/bin:$PATH tsc --watch",
+    "build": "bunx --no-install @typescript/native",
+    "watch": "bunx --no-install @typescript/native --watch",
     "lint": "oxlint-run .",
     "lint:fix": "oxlint-run . --fix"
   },

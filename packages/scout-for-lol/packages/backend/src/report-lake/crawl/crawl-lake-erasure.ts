@@ -88,7 +88,7 @@ export async function eraseCrawlMatchesInBuild(input: {
         for (const row of holding) {
           input.abortSignal?.throwIfAborted();
           const file = FileRowSchema.parse(row).filename;
-          const day = /ingest_day=(\d{4}-\d{2}-\d{2})\//u.exec(file)?.[1];
+          const day = /ingest_day=(\d{4}-\d{2}-\d{2})[/\\]/u.exec(file)?.[1];
           if (day !== undefined) touched.add(day);
           const staged = path.join(
             input.buildDir,

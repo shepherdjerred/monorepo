@@ -21,7 +21,7 @@
     "test/fixtures/encoder.ts"
   ],
   "scripts": {
-    "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc -p tsconfig.build.json",
+    "build": "bunx --no-install @typescript/native -p tsconfig.build.json",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run .",

@@ -27,7 +27,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc --outDir ./dist && chmod +x dist/oxlint-run.js",
+    "build": "bunx --no-install @typescript/native --outDir ./dist && bun -e \"if (process.platform !== 'win32') require('node:fs').chmodSync('dist/oxlint-run.js', 0o755)\"",
     "lint": "node ./dist/oxlint-run.js . --max-warnings=0",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",

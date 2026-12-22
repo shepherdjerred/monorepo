@@ -90,7 +90,7 @@ final class GzipRecorderTest {
             .join();
 
     var file = directory.resolve(summary.file().orElseThrow());
-    assertThat(file.toString())
+    assertThat(file.toString().replace('\\', '/'))
         .contains("rwf-recordings/2026/10/03/" + Samples.MATCH + ".rwfrec.gz");
     assertThat(summary.bytes()).isEqualTo(size(file));
     assertThat(summary.droppedFrames()).isZero();

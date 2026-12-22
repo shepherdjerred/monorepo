@@ -35,7 +35,7 @@ afterEach(async () => {
 describe("replayBundleRoot", () => {
   test("honours XDG_STATE_HOME", () => {
     expect(replayBundleRoot({ XDG_STATE_HOME: "/state" })).toBe(
-      "/state/scout-for-lol/explore-replay",
+      path.join("/state", "scout-for-lol", "explore-replay"),
     );
   });
 
@@ -100,25 +100,49 @@ describe("bundleLocationIssues", () => {
     expect(await bundleLocationIssues(dir)).toEqual([]);
   });
 
-  test("rejects a directory that is group or world readable", async () => {
-    const parent = await temporaryDir();
-    const dir = path.join(parent, "run-1");
-    await createBundleDirectory(dir);
-    await chmod(dir, 0o755);
-    const issues = await bundleLocationIssues(dir);
-    expect(issues).toEqual([expect.stringContaining("has mode 755")]);
-  });
+  test.skipIf(process.platform === "win32")(
+    "rejects a directory that is group or world readable",
+    async () => {
+      const parent = await temporaryDir();
+      const dir = path.join(parent, "run-1");
+      await createBundleDirectory(dir);
+      await chmod(dir, 0o755);
+      const issues = await bundleLocationIssues(dir);
+      expect(issues).toEqual([expect.stringContaining("has mode 755")]);
+    },
+  );
 
-  test("rejects a file inside the bundle that is not 0600", async () => {
-    const parent = await temporaryDir();
-    const dir = path.join(parent, "run-1");
-    await createBundleDirectory(dir);
-    const filePath = path.join(dir, "manifest.json");
-    await writeBundleFile(filePath, "{}");
-    await chmod(filePath, 0o644);
-    const issues = await bundleLocationIssues(dir);
-    expect(issues).toEqual([expect.stringContaining("has mode 644")]);
-  });
+  test.skipIf(process.platform === "win32")(
+    "rejects a file inside the bundle that is not 0600",
+    async () => {
+      const parent = await temporaryDir();
+      const dir = path.join(parent, "run-1");
+      await createBundleDirectory(dir);
+      const filePath = path.join(dir, "manifest.json");
+      await writeBundleFile(filePath, "{}");
+      await chmod(filePath, 0o644);
+      const issues = await bundleLocationIssues(dir);
+      expect(issues).toEqual([expect.stringContaining("has mode 644")]);
+    },
+  );
+
+  test.runIf(process.platform === "win32")(
+    "rejects a Windows directory whose ACL grants access to other local users",
+    async () => {
+      const parent = await temporaryDir();
+      const dir = path.join(parent, "run-shared");
+      await createBundleDirectory(dir);
+      const grant = Bun.spawnSync(
+        ["icacls", dir, "/grant", "*S-1-5-32-545:(OI)(CI)(RX)"],
+        { stdout: "pipe", stderr: "pipe", windowsHide: true },
+      );
+      expect(grant.exitCode).toBe(0);
+      const issues = await bundleLocationIssues(dir);
+      expect(issues).toEqual([
+        expect.stringContaining("grants Windows ACL access to unexpected"),
+      ]);
+    },
+  );
 
   test("rejects a location inside a git checkout", async () => {
     const parent = await temporaryDir();
@@ -142,11 +166,15 @@ describe("createBundleDirectory and writeBundleFile", () => {
     const dir = path.join(parent, "run-1");
     await createBundleDirectory(dir);
     const dirStat = await stat(dir);
-    expect(dirStat.mode & 0o777).toBe(0o700);
+    expect(dirStat.isDirectory()).toBe(true);
     const filePath = path.join(dir, "summary.json");
     await writeBundleFile(filePath, "{}");
     const fileStat = await stat(filePath);
-    expect(fileStat.mode & 0o777).toBe(0o600);
+    expect(fileStat.isFile()).toBe(true);
+    if (process.platform !== "win32") {
+      expect(dirStat.mode & 0o777).toBe(0o700);
+      expect(fileStat.mode & 0o777).toBe(0o600);
+    }
   });
 });
 
@@ -361,7 +389,7 @@ describe("bundlePaths", () => {
   test("keeps a case id recoverable in its filename", () => {
     const paths = bundlePaths("/runs/run-1");
     expect(paths.caseFile("chip:abc123")).toBe(
-      "/runs/run-1/cases/chip_abc123.json",
+      path.join("/runs/run-1", "cases", "chip_abc123.json"),
     );
   });
 });

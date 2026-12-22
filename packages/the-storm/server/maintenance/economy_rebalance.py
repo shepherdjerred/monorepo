@@ -269,18 +269,24 @@ def run(data: Path, candidate: Path, image: str, plan_path: Path, apply: bool, *
 
 def write_preimage(database: Path, preimage: Path) -> None:
     regular_path(preimage)
-    with (
-        closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as source,
-        tempfile.NamedTemporaryFile(dir=preimage.parent, prefix=f".{preimage.name}.") as temporary,
-    ):
-        with closing(sqlite3.connect(temporary.name)) as target:
+    with tempfile.NamedTemporaryFile(dir=preimage.parent, prefix=f".{preimage.name}.", delete=False) as handle:
+        temporary = Path(handle.name)
+    try:
+        with (
+            closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as source,
+            closing(sqlite3.connect(temporary)) as target,
+        ):
             source.backup(target)
-        os.fsync(temporary.fileno())
+        if os.name != "nt":
+            with temporary.open("rb") as stream:
+                os.fsync(stream.fileno())
         if preimage.exists():
-            if files.digest(preimage) != files.digest(Path(temporary.name)):
+            if files.digest(preimage) != files.digest(temporary):
                 raise ValueError("Existing database preimage does not match the stopped save")
         else:
-            os.link(temporary.name, preimage)
+            os.link(temporary, preimage)
+    finally:
+        temporary.unlink(missing_ok=True)
     files.sync_directory(preimage.parent)
 
 

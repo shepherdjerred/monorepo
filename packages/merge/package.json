@@ -13,7 +13,7 @@
     "migrate:deploy": "bun src/migrate.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
-    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    "typecheck": "bunx --no-install @typescript/native --noEmit",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture"
   },
   "dependencies": {

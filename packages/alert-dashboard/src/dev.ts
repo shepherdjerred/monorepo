@@ -1,3 +1,4 @@
+import path from "node:path";
 import { OPS_POLICY } from "@shepherdjerred/ops-model/policy.ts";
 import type { OpsIngest } from "@shepherdjerred/ops-model/snapshot.ts";
 import { createTRPCClient, httpLink } from "@trpc/client";
@@ -76,12 +77,13 @@ async function pushFixtureFacets(): Promise<boolean> {
   }
 }
 
+const packageDir = path.resolve(import.meta.dir, "..");
 const api = Bun.spawn(
   fixture
     ? ["bun", "e2e/server.ts", apiPort]
     : ["bun", "run", "src/server/index.ts"],
   {
-    cwd: import.meta.dir.replace(/\/src$/u, ""),
+    cwd: packageDir,
     env: apiEnv,
     stdout: "inherit",
     stderr: "inherit",
@@ -89,7 +91,7 @@ const api = Bun.spawn(
   },
 );
 const vite = Bun.spawn(["vite"], {
-  cwd: import.meta.dir.replace(/\/src$/u, ""),
+  cwd: packageDir,
   env: viteEnv,
   stdout: "inherit",
   stderr: "inherit",

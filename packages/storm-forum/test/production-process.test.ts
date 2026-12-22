@@ -4,13 +4,20 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { productionCommand } from "#scripts/prepare-production.ts";
 
+function pythonExecutable(): string {
+  if (process.platform !== "win32") return "python3";
+  const candidate = Bun.which("python");
+  if (candidate !== null && !/WindowsApps/iu.test(candidate)) return candidate;
+  return "python";
+}
+
 test("transfers a credential template on a real OS pipe", async () => {
   const template = JSON.stringify({
     fields: [{ value: "private-test-fixture" }],
   });
   const result = await productionCommand(
     [
-      "python3",
+      pythonExecutable(),
       "-c",
       "import json,os,stat,sys; assert stat.S_ISFIFO(os.fstat(0).st_mode); data=json.load(sys.stdin); print(len(data['fields'][0]['value']))",
     ],
@@ -24,12 +31,26 @@ test("keeps echoed credential templates private on a failed 1Password command", 
     path.join(os.tmpdir(), "storm-production-op-"),
   );
   try {
-    const executable = path.join(directory, "op");
-    await writeFile(
-      executable,
-      '#!/bin/sh\ncat >&2\nprintf "\\nrejected template\\n" >&2\nexit 7\n',
-    );
-    await chmod(executable, 0o700);
+    let executable: string;
+    if (process.platform === "win32") {
+      const script = path.join(directory, "op.mjs");
+      await writeFile(
+        script,
+        "const text = await Bun.stdin.text();\nprocess.stderr.write(`${text}\\nrejected template\\n`);\nprocess.exit(7);\n",
+      );
+      executable = path.join(directory, "op.cmd");
+      await writeFile(
+        executable,
+        `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`,
+      );
+    } else {
+      executable = path.join(directory, "op");
+      await writeFile(
+        executable,
+        '#!/bin/sh\ncat >&2\nprintf "\\nrejected template\\n" >&2\nexit 7\n',
+      );
+      await chmod(executable, 0o700);
+    }
     const template = JSON.stringify({
       fields: [
         { value: "private-test-fixture" },
@@ -48,7 +69,17 @@ test("keeps echoed credential templates private on a failed 1Password command", 
 });
 
 test("does not include other subprocess output in failure diagnostics", async () => {
+  const command =
+    process.platform === "win32"
+      ? [
+          process.execPath,
+          "-e",
+          "process.stderr.write(await Bun.stdin.text()); process.exit(3);",
+        ]
+      : ["sh", "-c", "cat >&2; exit 3"];
+  const expected =
+    process.platform === "win32" ? /^bun exited 3$/ : /^sh exited 3$/;
   await expect(
-    productionCommand(["sh", "-c", "cat >&2; exit 3"], "private-test-fixture"),
-  ).rejects.toThrow(/^sh exited 3$/);
+    productionCommand(command, "private-test-fixture"),
+  ).rejects.toThrow(expected);
 });

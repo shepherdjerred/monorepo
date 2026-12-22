@@ -219,6 +219,7 @@ class LiveMapTests(unittest.TestCase):
         self.assertNotEqual(boot_result.returncode, 0)
         self.assertIn("unexpected viewer Vue bootstrap", boot_result.stderr)
 
+    @unittest.skipIf(os.name == "nt", "POSIX file ownership and mode bits are unavailable on Windows")
     def test_fresh_install_has_writable_data_volume_permissions(self):
         self.fixture()
         result = self.build()
@@ -235,7 +236,10 @@ class LiveMapTests(unittest.TestCase):
             self.assertEqual((stat.st_uid, stat.st_gid), ownership)
             self.assertEqual(stat.st_mode & 0o7777, 0o2775 if path.is_dir() else 0o664)
 
-    @unittest.skipUnless(os.getuid() == 0, "requires root to model a Kubernetes fsGroup mount")
+    @unittest.skipUnless(
+        os.name != "nt" and os.getuid() == 0,
+        "requires root to model a Kubernetes fsGroup mount",
+    )
     def test_nonroot_install_on_root_owned_group_writable_volume(self):
         self.fixture()
         result = self.build()
@@ -278,7 +282,10 @@ class LiveMapTests(unittest.TestCase):
             for path, data in retained.items():
                 self.assertEqual((target / path).read_bytes(), data)
 
-    @unittest.skipUnless(os.getuid() == 0, "requires root to model a separate Kubernetes PVC")
+    @unittest.skipUnless(
+        os.name != "nt" and os.getuid() == 0,
+        "requires root to model a separate Kubernetes PVC",
+    )
     def test_nonroot_install_preserves_root_owned_bluemap_mount(self):
         self.fixture()
         result = self.build()

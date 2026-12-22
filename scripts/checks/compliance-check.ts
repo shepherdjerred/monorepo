@@ -1,4 +1,5 @@
 import { Glob } from "bun";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { loadLocalVerification } from "../lib/local-verification.ts";
 import {
@@ -88,7 +89,7 @@ function scanWorkspacePattern(root: string, pattern: string): string[] {
     throw new Error(`workspace pattern matched no packages: ${pattern}`);
   }
   return packagePaths.map((packagePath) =>
-    packagePath.slice(0, -"/package.json".length),
+    packagePath.replaceAll("\\", "/").slice(0, -"/package.json".length),
   );
 }
 
@@ -179,7 +180,10 @@ export async function findComplianceErrors(root: string): Promise<string[]> {
 }
 
 if (import.meta.main) {
-  const root = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
+  const root = fileURLToPath(new URL("../..", import.meta.url)).replace(
+    /[/\\]$/,
+    "",
+  );
   const errors = await findComplianceErrors(root);
   if (errors.length > 0) {
     for (const error of errors) console.error(`FAIL: ${error}`);
