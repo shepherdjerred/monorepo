@@ -9,6 +9,7 @@ import {
 import { githubTagArchiveUrl } from "@shepherdjerred/homelab/cdk8s/src/github-tag-archive.ts";
 import versions, {
   ADAPTIVE_LIGHTING_TARBALL_SHA256,
+  AUDI_CONNECT_TARBALL_SHA256,
   CUSTOM_BRAND_ICONS_TARBALL_SHA256,
   DREO_TARBALL_SHA256,
   EMPORIA_VUE_TARBALL_SHA256,
@@ -65,6 +66,13 @@ export const HA_CUSTOM_COMPONENTS: HaCustomComponentSpec[] = [
     sha256: ADAPTIVE_LIGHTING_TARBALL_SHA256,
     sha256ConstName: "ADAPTIVE_LIGHTING_TARBALL_SHA256",
     install: { kind: "custom_components", slug: "adaptive_lighting" },
+  },
+  {
+    repo: "audiconnect/audi_connect_ha",
+    version: versions["audiconnect/audi_connect_ha"],
+    sha256: AUDI_CONNECT_TARBALL_SHA256,
+    sha256ConstName: "AUDI_CONNECT_TARBALL_SHA256",
+    install: { kind: "custom_components", slug: "audiconnect" },
   },
   {
     repo: "JeffSteinbok/hass-dreo",
