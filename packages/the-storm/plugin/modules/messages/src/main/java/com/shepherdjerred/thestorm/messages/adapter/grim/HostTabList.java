@@ -50,7 +50,10 @@ public final class HostTabList implements Listener {
     this.server = plugin.getServer();
     this.scheduler = scheduler;
     this.unsubscribe =
-        hostPresence.subscribe(state -> scheduler.runOnMainThread(() -> sync(state)));
+        hostPresence.subscribe(state -> {
+          // Discord deactivates the host during plugin shutdown, before this projection closes.
+          if (plugin.isEnabled()) scheduler.runOnMainThread(() -> sync(state));
+        });
     server.getPluginManager().registerEvents(this, plugin);
     hostPresence.active().ifPresent(identity -> sync(Optional.of(identity)));
   }

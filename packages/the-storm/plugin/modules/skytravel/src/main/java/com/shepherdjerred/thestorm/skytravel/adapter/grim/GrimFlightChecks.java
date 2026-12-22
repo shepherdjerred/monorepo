@@ -40,21 +40,26 @@ public final class GrimFlightChecks implements FlightChecks {
   }
 
   @Override
-  public void active(UUID player, boolean active) {
-    if (active) {
-      var token = serial.incrementAndGet();
-      if (requested.putIfAbsent(player, token) != null) return;
-      var user = users.apply(player);
-      if (user == null) {
-        requested.remove(player);
-        throw new IllegalStateException("Grim has not registered the launching player");
-      }
+  public boolean ready(UUID player) {
+    return users.apply(player) != null;
+  }
+
+  @Override
+  public boolean beginAssistance(UUID player) {
+    var user = users.apply(player);
+    if (user == null) return false;
+    var token = serial.incrementAndGet();
+    if (requested.putIfAbsent(player, token) == null) {
       user.runSafely(() -> pause(player, user, token));
-    } else {
-      requested.remove(player);
-      var saved = held.remove(player);
-      if (saved != null) saved.user().runSafely(() -> restore(saved));
     }
+    return true;
+  }
+
+  @Override
+  public void endAssistance(UUID player) {
+    requested.remove(player);
+    var saved = held.remove(player);
+    if (saved != null) saved.user().runSafely(() -> restore(saved));
   }
 
   private void pause(UUID player, GrimUser user, long token) {
@@ -80,6 +85,6 @@ public final class GrimFlightChecks implements FlightChecks {
 
   @Override
   public void stop() {
-    for (var player : Set.copyOf(requested.keySet())) active(player, false);
+    for (var player : Set.copyOf(requested.keySet())) endAssistance(player);
   }
 }

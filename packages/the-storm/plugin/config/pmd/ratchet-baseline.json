@@ -141,7 +141,6 @@
     "modules/settings/src/main/java/com/shepherdjerred/thestorm/settings/adapter/http/AccountPoller.java": 1,
     "modules/skills/src/main/java/com/shepherdjerred/thestorm/skills/adapter/paper/CraftUtilityListener.java": 1,
     "modules/skills/src/main/java/com/shepherdjerred/thestorm/skills/adapter/paper/ui/SkillGiftsView.java": 1,
-    "modules/skytravel/src/main/java/com/shepherdjerred/thestorm/skytravel/adapter/paper/LaunchFlights.java": 1,
     "modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/ExperienceCommands.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/StatsModule.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/files/VanillaPlayerDataReader.java": 1,

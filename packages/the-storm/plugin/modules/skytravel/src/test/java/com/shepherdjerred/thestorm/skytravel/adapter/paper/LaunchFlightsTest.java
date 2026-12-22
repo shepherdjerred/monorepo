@@ -56,6 +56,7 @@ final class LaunchFlightsTest {
   private LaunchFlights flights;
   private final MemoryStore store = new MemoryStore();
   private final ManualMain main = new ManualMain();
+  private final TestChecks checks = new TestChecks();
   private final Set<UUID> tagged = new HashSet<>();
   private Instant now = Instant.parse("2026-11-07T12:00:00Z");
   private CompletableFuture<Boolean> flag = CompletableFuture.completedFuture(true);
@@ -99,7 +100,7 @@ final class LaunchFlightsTest {
             context,
             new LaunchConfig("skylands", 480, 120, 30, 2, 15, List.of(tower)),
             store,
-            FlightChecks.absent());
+            checks);
     flights.start();
     main.settle();
     alice = server.addPlayer("Alice");
@@ -205,6 +206,34 @@ final class LaunchFlightsTest {
   }
 
   @Test
+  void losingMovementRegistrationDuringCountdownDoesNotCommitALease() {
+    click(alice, EquipmentSlot.HAND);
+    checks.available = false;
+    advance(2);
+
+    assertThat(store.writes).isEmpty();
+    assertThat(alice.getVelocity().lengthSquared()).isZero();
+  }
+
+  @Test
+  void losingMovementRegistrationDuringCommitEndsTheLeaseWithoutLaunching() {
+    store.saved = new CompletableFuture<>();
+    click(alice, EquipmentSlot.HAND);
+    advance(2);
+    checks.available = false;
+    store.saved.complete(null);
+    main.settle();
+
+    assertThat(store.writes)
+        .extracting(FlightLease::phase)
+        .containsExactly(FlightLease.Phase.ASCENT, FlightLease.Phase.ENDED);
+    assertThat(alice.getVelocity().lengthSquared()).isZero();
+    var floating = kick(PlayerKickEvent.Cause.FLYING_PLAYER);
+    flights.vanillaFlight(floating);
+    assertThat(floating.isCancelled()).isFalse();
+  }
+
+  @Test
   void cancelledCommitKeepsItsWriteSlotUntilCleanup() {
     store.saved = new CompletableFuture<>();
     click(alice, EquipmentSlot.HAND);
@@ -298,6 +327,26 @@ final class LaunchFlightsTest {
             BlockFace.WEST,
             hand));
     main.settle();
+  }
+
+  private static final class TestChecks implements FlightChecks {
+    boolean available = true;
+
+    @Override
+    public boolean ready(UUID player) {
+      return available;
+    }
+
+    @Override
+    public boolean beginAssistance(UUID player) {
+      return available;
+    }
+
+    @Override
+    public void endAssistance(UUID player) {}
+
+    @Override
+    public void stop() {}
   }
 
   private static final class MemoryStore implements FlightStore {
