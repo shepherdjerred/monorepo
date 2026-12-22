@@ -159,8 +159,12 @@ FROM docker.io/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a
 FROM base AS image-refresh-verifier
 COPY --from=image-refresh-trivy /usr/local/bin/trivy /usr/local/bin/trivy
 COPY ci/ci-image/image-refresh-verifier.mjs /opt/image-refresh/verifier.mjs
-COPY ci/ci-image/image-refresh-run.sh ci/ci-image/image-refresh-run.mjs /opt/image-refresh/
-RUN ln -s "$(mise which bun)" /usr/local/bin/image-refresh-bun
+COPY ci/ci-image/image-refresh-run.sh /opt/image-refresh/run.sh
+COPY ci/ci-image/image-refresh-run.mjs /opt/image-refresh/run.mjs
+RUN test -f /opt/image-refresh/verifier.mjs \
+    && test -f /opt/image-refresh/run.sh \
+    && test -f /opt/image-refresh/run.mjs \
+    && ln -s "$(mise which bun)" /usr/local/bin/image-refresh-bun
 # BuildKit secrets are not cache keys. The producer fingerprints the tracked
 # public key and passes that fingerprint here so key rotation rebuilds this layer.
 ARG IMAGE_REFRESH_INPUT_FINGERPRINT
