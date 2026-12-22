@@ -137,7 +137,7 @@ function buildFlagsSqliteImportContainer(
     securityContext: restrictedContainer(1000),
     resources: {
       cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },
-      memory: { request: Size.mebibytes(128), limit: Size.mebibytes(512) },
+      memory: { request: Size.mebibytes(128), limit: Size.gibibytes(2) },
     },
     envVariables: { ...dbEnv, HOME: EnvValue.fromValue("/tmp") },
   };

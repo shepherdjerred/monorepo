@@ -5,7 +5,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { Size, type Chart } from "cdk8s";
-import { Cpu, EnvValue, Secret } from "cdk8s-plus-31";
+import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
@@ -55,6 +55,10 @@ export function createDeliveryPlatformWorker(
     name: "temporal-delivery-platform-worker",
     deploymentName: "temporal-delivery-platform-worker",
     component: "delivery-platform-worker",
+    // Keeps Recreate intentionally: delivery-platform runs with
+    // maxConcurrentActivityTaskExecutions=1 to serialize privileged platform
+    // releases, and a surge pod would momentarily double execution slots.
+    strategy: DeploymentStrategy.recreate(),
     serviceAccount: account,
     automountServiceAccountToken: true,
     cpuRequest: Cpu.millis(100),
