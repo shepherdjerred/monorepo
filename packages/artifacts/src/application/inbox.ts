@@ -1,5 +1,5 @@
 import type { InboxBoard } from "#shared/procedures.ts";
-import { boardStats, presentBoard } from "./views.ts";
+import { boardOwners, boardStats, presentBoard } from "./views.ts";
 import type { Deps } from "./types.ts";
 
 type CountRow = { boardId: string; n: number };
@@ -19,8 +19,9 @@ export function createInbox(deps: Deps) {
         take: 500,
       });
       const ids = boards.map((board) => board.id);
-      const [stats, needsReview, open, unhandled] = await Promise.all([
+      const [stats, owners, needsReview, open, unhandled] = await Promise.all([
         boardStats(db, ids),
+        boardOwners(db, ids, deps.agents),
         db.$queryRaw<CountRow[]>`
           SELECT a."boardId" AS "boardId", COUNT(*)::int AS "n"
           FROM "Artifact" a JOIN "Version" v ON v."id" = a."currentVersionId"
@@ -54,7 +55,12 @@ export function createInbox(deps: Deps) {
       ];
       return Promise.all(
         boards.map(async (board): Promise<InboxBoard> => ({
-          ...(await presentBoard(deps, board, stats.get(board.id))),
+          ...(await presentBoard(
+            deps,
+            board,
+            stats.get(board.id),
+            owners.get(board.id) ?? null,
+          )),
           needsReviewCount: reviewOf.get(board.id) ?? 0,
           openThreadCount: openOf.get(board.id) ?? 0,
           unhandledCount: unhandledOf.get(board.id) ?? 0,

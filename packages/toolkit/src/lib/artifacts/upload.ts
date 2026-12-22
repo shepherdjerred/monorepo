@@ -19,6 +19,8 @@ export type UploadParams = {
   title: string;
   /** Title of a board the service creates for this publish. */
   boardTitle?: string | undefined;
+  /** Optional human-readable description for the board. */
+  boardDescription?: string | undefined;
   /** Omitted for a new version: an artifact's kind cannot change. */
   kind?: ArtifactKind | undefined;
   artifactId?: string | undefined;
@@ -293,6 +295,9 @@ export async function uploadVersion(
     ...(params.boardTitle === undefined
       ? {}
       : { boardTitle: params.boardTitle }),
+    ...(params.boardDescription === undefined
+      ? {}
+      : { boardDescription: params.boardDescription }),
     ...(params.artifactId === undefined
       ? {}
       : { artifactId: params.artifactId }),

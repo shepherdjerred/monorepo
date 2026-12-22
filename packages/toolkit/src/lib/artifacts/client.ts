@@ -92,6 +92,22 @@ const TrpcDataSchema = z.looseObject({
   code: z.string().optional(),
 });
 
+const TrpcErrorEnvelopeSchema = z.looseObject({
+  error: z.looseObject({
+    message: z.string(),
+    code: z.number(),
+  }),
+});
+
+function isTrpcErrorEnvelope(text: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return TrpcErrorEnvelopeSchema.safeParse(parsed).success;
+  } catch {
+    return false;
+  }
+}
+
 function messageFromBody(text: string): string {
   const trimmed = text.trim();
   try {
@@ -238,6 +254,14 @@ export function createArtifactsClient(
           });
           if (response.status === 401 || response.status === 403)
             throw failureForStatus(response.status, "", baseUrl);
+          if (!response.ok) {
+            const text = await response
+              .clone()
+              .text()
+              .catch(() => "");
+            if (!isTrpcErrorEnvelope(text))
+              throw await failureFromResponse(response, baseUrl);
+          }
           return {
             status: response.status,
             ok: response.ok,

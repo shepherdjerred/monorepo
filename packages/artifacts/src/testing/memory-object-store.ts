@@ -1,4 +1,7 @@
-import type { ObjectStore } from "#infrastructure/object-store.ts";
+import type {
+  MultipartUpload,
+  ObjectStore,
+} from "#infrastructure/object-store.ts";
 
 export type MemoryObjectStore = ObjectStore & {
   /** Keys currently stored, for assertions. */
@@ -7,6 +10,10 @@ export type MemoryObjectStore = ObjectStore & {
   put: (key: string, bytes: Uint8Array) => void;
   /** Backdates an object, for the orphan sweep. */
   setModified: (key: string, date: Date) => void;
+  /** Seeds an incomplete multipart upload, for maintenance cleanup tests. */
+  addMultipartUpload: (key: string, uploadId: string, initiated?: Date) => void;
+  /** Incomplete multipart uploads currently open, for assertions. */
+  multipartUploads: () => MultipartUpload[];
 };
 
 function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
@@ -18,10 +25,15 @@ function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
   });
 }
 
+function multipartKey(key: string, uploadId: string): string {
+  return `${key}\0${uploadId}`;
+}
+
 /** Test adapter only; production always uses the configured S3 bucket. */
 export function memoryObjectStore(): MemoryObjectStore {
   const objects = new Map<string, Uint8Array>();
   const modified = new Map<string, Date>();
+  const multiparts = new Map<string, MultipartUpload>();
   const need = (key: string) => {
     const bytes = objects.get(key);
     if (bytes === undefined) throw new Error("Test object not found");
@@ -63,6 +75,43 @@ export function memoryObjectStore(): MemoryObjectStore {
       });
     },
     exists: (key) => Promise.resolve(objects.has(key)),
+    listMultipartUploads: (prefix, cursor, limit) => {
+      const sorted = [...multiparts.values()]
+        .filter((upload) => upload.key.startsWith(prefix))
+        .toSorted((left, right) =>
+          left.key === right.key
+            ? left.uploadId < right.uploadId
+              ? -1
+              : left.uploadId > right.uploadId
+                ? 1
+                : 0
+            : left.key < right.key
+              ? -1
+              : 1,
+        )
+        .filter(
+          (upload) =>
+            cursor === null ||
+            upload.key > cursor.keyMarker ||
+            (upload.key === cursor.keyMarker &&
+              upload.uploadId > cursor.uploadIdMarker),
+        );
+      const page = sorted.slice(0, limit);
+      const truncated = sorted.length > limit;
+      const last = page.at(-1);
+      return Promise.resolve({
+        uploads: page,
+        truncated,
+        nextCursor:
+          truncated && last !== undefined
+            ? { keyMarker: last.key, uploadIdMarker: last.uploadId }
+            : null,
+      });
+    },
+    abortMultipartUpload: (key, uploadId) => {
+      multiparts.delete(multipartKey(key, uploadId));
+      return Promise.resolve();
+    },
     keys: () => [...objects.keys()],
     bytes: (key) => objects.get(key),
     put: (key, bytes) => {
@@ -72,5 +121,13 @@ export function memoryObjectStore(): MemoryObjectStore {
     setModified: (key, date) => {
       modified.set(key, date);
     },
+    addMultipartUpload: (key, uploadId, initiated = new Date()) => {
+      multiparts.set(multipartKey(key, uploadId), {
+        key,
+        uploadId,
+        initiated,
+      });
+    },
+    multipartUploads: () => [...multiparts.values()],
   };
 }

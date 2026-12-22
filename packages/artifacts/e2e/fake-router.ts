@@ -51,6 +51,7 @@ import {
   contentUrlOf,
   currentActor,
   currentScope,
+  EMPTY_CLEANUP,
   iso,
   newToken,
   type Store,
@@ -115,7 +116,7 @@ export function createFakeRouter(store: Store) {
           });
         return summarizeBoard(
           store,
-          createBoard(store, input.slug, input.title),
+          createBoard(store, input.slug, input.title, input.description ?? ""),
         );
       }),
     update: procedure
@@ -124,6 +125,8 @@ export function createFakeRouter(store: Store) {
       .mutation(({ input }) => {
         const board = requireBoard(store, input.slug);
         board.title = input.title;
+        if (input.description !== undefined)
+          board.description = input.description;
         bumpActivity(store, board);
         emitChange(store, board.id, "board.updated", board.id);
         return summarizeBoard(store, board);
@@ -415,15 +418,7 @@ export function createFakeRouter(store: Store) {
             code: "FORBIDDEN",
             message: "internal host only",
           });
-        return {
-          status: "ok" as const,
-          expiredSessions: 0,
-          purgedBoards: 0,
-          deletedBlobs: 0,
-          deletedOrphans: 0,
-          prunedEvents: 0,
-          more: false,
-        };
+        return EMPTY_CLEANUP;
       }),
   });
 

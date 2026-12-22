@@ -99,6 +99,10 @@ function CommentRow({
   const editable = isEditable(comment, now);
   const human = comment.author.kind === "human";
 
+  const closeEdit = (): void => {
+    setEditing(false);
+  };
+
   return (
     <li className="ar-comment" data-author={comment.author.kind}>
       <div className="ar-comment-head">
@@ -116,16 +120,10 @@ function CommentRow({
           onSubmit={(body) => {
             edit.mutate(
               { commentId: comment.id, body },
-              {
-                onSuccess: () => {
-                  setEditing(false);
-                },
-              },
+              { onSuccess: closeEdit },
             );
           }}
-          onCancel={() => {
-            setEditing(false);
-          }}
+          onCancel={closeEdit}
         />
       ) : (
         <div className="ar-comment-body" {...USER_CONTENT}>
@@ -225,6 +223,9 @@ function ReplyBox({
         Reply
       </button>
     );
+  const closeReply = (): void => {
+    setReplying(false);
+  };
   return (
     <Composer
       label="Reply"
@@ -233,18 +234,9 @@ function ReplyBox({
       autoFocus
       pending={reply.isPending}
       onSubmit={(body) => {
-        reply.mutate(
-          { threadId, body },
-          {
-            onSuccess: () => {
-              setReplying(false);
-            },
-          },
-        );
+        reply.mutate({ threadId, body }, { onSuccess: closeReply });
       }}
-      onCancel={() => {
-        setReplying(false);
-      }}
+      onCancel={closeReply}
     />
   );
 }
@@ -360,11 +352,12 @@ export function ThreadCard({
   );
 
   const anyEditable = thread.comments.some(
-    (comment) =>
-      comment.editableUntil !== null && comment.delivery?.state === "queued",
+    (c) => c.editableUntil !== null && c.delivery?.state === "queued",
   );
   const now = useNow(anyEditable);
   const stale = isOtherVersion(thread.versionNumber, viewedVersion);
+  const ChevronIcon = collapsed ? ChevronRightIcon : ChevronDownIcon;
+  const ResolveIcon = open ? CheckIcon : RotateCcwIcon;
 
   return (
     <li
@@ -384,11 +377,7 @@ export function ThreadCard({
           title={collapsed ? "Expand thread" : "Collapse thread"}
           onClick={toggleCollapsed}
         >
-          {collapsed ? (
-            <ChevronRightIcon aria-hidden="true" size={14} />
-          ) : (
-            <ChevronDownIcon aria-hidden="true" size={14} />
-          )}
+          <ChevronIcon aria-hidden="true" size={14} />
         </button>
         <button
           type="button"
@@ -424,11 +413,7 @@ export function ThreadCard({
             resolve.mutate({ threadId: thread.id, resolved: open });
           }}
         >
-          {open ? (
-            <CheckIcon aria-hidden="true" />
-          ) : (
-            <RotateCcwIcon aria-hidden="true" />
-          )}
+          <ResolveIcon aria-hidden="true" />
           {open ? "Resolve" : "Reopen"}
         </button>
       </div>
@@ -436,6 +421,11 @@ export function ThreadCard({
         <ThreadPreview comments={thread.comments} />
       ) : (
         <>
+          {thread.anchor.type === "text" ? (
+            <blockquote className="ar-thread-quote" data-testid="thread-quote">
+              {thread.anchor.quote}
+            </blockquote>
+          ) : null}
           <ul className="ar-comments">
             {thread.comments.map((comment) => (
               <CommentRow

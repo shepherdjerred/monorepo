@@ -1,5 +1,28 @@
 import path from "node:path";
 
+const UPPERCASE_ACRONYMS = new Set([
+  "pr",
+  "ui",
+  "ux",
+  "ci",
+  "tsmc",
+  "ssd",
+  "sql",
+  "api",
+  "url",
+  "pdf",
+  "html",
+  "css",
+  "k8s",
+  "dns",
+  "tls",
+  "ai",
+  "mcp",
+  "cli",
+  "tui",
+  "e2e",
+]);
+
 /** A valid board slug (`[a-z0-9][a-z0-9-]{0,62}`) from free text. */
 export function slugify(text: string): string {
   const slug = text
@@ -11,6 +34,25 @@ export function slugify(text: string): string {
     .slice(0, 63)
     .replaceAll(/-+$/gu, "");
   return slug === "" ? "artifact" : slug;
+}
+
+/**
+ * Turns a slug like `pr-orphan-ownership-plan` into `PR Orphan Ownership Plan`,
+ * preserving known uppercase acronyms.
+ */
+export function humanizeSlug(slug: string): string {
+  const words = slug
+    .trim()
+    .split(/[-_\s]+/u)
+    .filter((word) => word.length > 0);
+  if (words.length === 0) return slug;
+  return words
+    .map((word) => {
+      const lower = word.toLowerCase();
+      if (UPPERCASE_ACRONYMS.has(lower)) return lower.toUpperCase();
+      return `${lower.slice(0, 1).toUpperCase()}${lower.slice(1)}`;
+    })
+    .join(" ");
 }
 
 function padTwo(value: number): string {

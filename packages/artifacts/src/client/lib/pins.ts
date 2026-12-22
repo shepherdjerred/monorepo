@@ -53,6 +53,14 @@ export function pinsOf(
   return pins;
 }
 
+const MAX_TEXT_QUOTE_LABEL = 48;
+
+function truncateQuoteLabel(quote: string): string {
+  const normalized = quote.replaceAll(/\s+/gu, " ").trim();
+  if (normalized.length <= MAX_TEXT_QUOTE_LABEL) return normalized;
+  return `${normalized.slice(0, MAX_TEXT_QUOTE_LABEL - 1).trimEnd()}…`;
+}
+
 export function anchorLabel(anchor: Anchor): string {
   switch (anchor.type) {
     case "general":
@@ -63,6 +71,8 @@ export function anchorLabel(anchor: Anchor): string {
       return "On the page";
     case "doc":
       return "On the page";
+    case "text":
+      return `“${truncateQuoteLabel(anchor.quote)}”`;
     case "page":
       return `Page ${String(anchor.page)}`;
     case "time": {

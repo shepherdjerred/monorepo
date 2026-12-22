@@ -13,6 +13,7 @@ import type {
   ArtifactDetailSchema,
   ArtifactSummarySchema,
   BoardDocumentSchema,
+  BoardOwner,
   BoardSummarySchema,
   VersionSummarySchema,
   VersionViewSchema,
@@ -100,12 +101,14 @@ export function createBoard(
   store: Store,
   slug: string,
   title: string,
+  description = "",
 ): BoardRec {
   const now = store.options.now();
   const board: BoardRec = {
     id: crypto.randomUUID(),
     slug,
     title,
+    description,
     index: structuredClone(EMPTY_BOARD_INDEX),
     revision: 1,
     keep: false,
@@ -130,6 +133,68 @@ export function artifactsOf(store: Store, board: BoardRec): ArtifactRec[] {
   );
 }
 
+function deviceFromWorkspaceKey(
+  workspaceKey: string | undefined,
+): string | null {
+  if (workspaceKey === undefined) return null;
+  const sep = workspaceKey.indexOf(":");
+  if (sep <= 0) return null;
+  const prefix = workspaceKey.slice(0, sep).trim();
+  return prefix.length > 0 ? prefix : null;
+}
+
+function isNewerVersion(
+  candidate: VersionRec,
+  current: VersionRec | null,
+): boolean {
+  if (current === null) return true;
+  if (candidate.createdAt !== current.createdAt) {
+    return candidate.createdAt > current.createdAt;
+  }
+  return candidate.id > current.id;
+}
+
+function latestVersionOfBoard(
+  store: Store,
+  artifacts: readonly ArtifactRec[],
+): VersionRec | null {
+  let latest: VersionRec | null = null;
+  for (const artifact of artifacts) {
+    for (const id of artifact.versionIds) {
+      const version = store.versions.get(id);
+      if (version !== undefined && isNewerVersion(version, latest)) {
+        latest = version;
+      }
+    }
+  }
+  return latest;
+}
+
+function ownerOfBoard(
+  store: Store,
+  artifacts: readonly ArtifactRec[],
+): BoardOwner | null {
+  const latest = latestVersionOfBoard(store, artifacts);
+  if (latest === null) return null;
+  const actor = store.actors.get(latest.publisher.key);
+  const metadata = actor?.metadata;
+  return {
+    key: latest.publisher.key,
+    kind: latest.publisher.kind,
+    name: latest.publisher.name,
+    harness: metadata?.harness ?? null,
+    device:
+      metadata?.machineId ??
+      metadata?.hostname ??
+      deviceFromWorkspaceKey(actor?.workspaceKey) ??
+      null,
+    worktree: metadata?.worktree ?? null,
+    branch: metadata?.branch ?? null,
+    status: null,
+    agentUrl: null,
+  };
+}
+
 export function summarizeBoard(
   store: Store,
   board: BoardRec,
@@ -151,6 +216,8 @@ export function summarizeBoard(
     id: board.id,
     slug: board.slug,
     title: board.title,
+    description: board.description,
+    owner: ownerOfBoard(store, artifacts),
     revision: board.revision,
     keep: board.keep,
     createdAt: iso(board.createdAt),

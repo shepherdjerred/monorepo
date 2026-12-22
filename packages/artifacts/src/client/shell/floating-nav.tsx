@@ -1,17 +1,11 @@
 import { Menu } from "@base-ui/react/menu";
-import {
-  AppSwitcher,
-  IconButton,
-  THEME_ICON,
-  nextThemePreference,
-} from "@shepherdjerred/console-ui";
+import { AppSwitcher, IconButton } from "@shepherdjerred/console-ui";
 import { KeyboardIcon, MoreHorizontalIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { RouterLink } from "@shepherdjerred/console-client";
 import { useNavigate } from "@tanstack/react-router";
 import { CURRENT_APP, SWITCHER_APPS } from "./app-nav.ts";
 import { useShell } from "./shell-context.tsx";
-import { themeStore } from "./theme.ts";
 
 export type NavMenuItem = {
   readonly key: string;
@@ -21,31 +15,13 @@ export type NavMenuItem = {
   readonly onSelect?: () => void;
 };
 
-/** The theme switch: names the current theme and the next. */
-function ThemeSwitch(): React.JSX.Element {
-  const preference = themeStore.useThemePreference();
-  const next = nextThemePreference(preference);
-  return (
-    <IconButton
-      className="ar-fnav-end"
-      icon={THEME_ICON[preference]}
-      label={`Theme: ${preference}. Switch to ${next}.`}
-      title={`Theme: ${preference}`}
-      onClick={() => {
-        themeStore.setThemePreference(next);
-      }}
-    />
-  );
-}
-
 /** The gap kept between the pill's bottom edge and the content below it. */
 const NAV_GAP = 8;
 
 /**
- * Publishes how far down the pill reaches as `--ar-inset-top` (its bottom edge
- * plus a small gap), kept current as the pill wraps or resizes, so a page whose
- * content must not sit under the pill (the focused view) can start below it.
- * The canvas does not read it: its frames pass under the pill on purpose.
+ * Publishes how far down the pill reaches as `--ar-inset-top` relative to its
+ * workspace container (never double-counting mobile PhoneNav), so the focused
+ * viewer starts cleanly below the pill on both desktop and mobile.
  */
 function useNavInset(ref: React.RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
@@ -54,9 +30,13 @@ function useNavInset(ref: React.RefObject<HTMLElement | null>): void {
     const root = document.documentElement;
     const publish = (): void => {
       const { bottom } = element.getBoundingClientRect();
+      const parentTop =
+        element.offsetParent instanceof HTMLElement
+          ? element.offsetParent.getBoundingClientRect().top
+          : 0;
       root.style.setProperty(
         "--ar-inset-top",
-        `${String(Math.ceil(bottom + NAV_GAP))}px`,
+        `${String(Math.ceil(bottom - parentTop + NAV_GAP))}px`,
       );
     };
     publish();
@@ -93,11 +73,13 @@ export function FloatingNav({
   useNavInset(pill);
   return (
     <div className="ar-fnav" data-testid="floating-nav" ref={pill}>
-      <AppSwitcher current={CURRENT_APP} apps={SWITCHER_APPS} />
+      <span className="ar-fnav-switcher">
+        <AppSwitcher current={CURRENT_APP} apps={SWITCHER_APPS} />
+      </span>
       <nav aria-label="Workspace" className="ar-fnav-links">
         <RouterLink href="/">Inbox</RouterLink>
       </nav>
-      <span className="ar-fnav-sep" aria-hidden="true" />
+      <span className="ar-fnav-sep ar-fnav-desktop-sep" aria-hidden="true" />
       <div className="ar-fnav-lead">{lead}</div>
       {actions === undefined ? null : (
         <div className="ar-fnav-actions">{actions}</div>
@@ -111,7 +93,6 @@ export function FloatingNav({
         title="Keyboard shortcuts (?)"
         onClick={openShortcuts}
       />
-      <ThemeSwitch />
       <Menu.Root>
         <Menu.Trigger className="ui-icon-btn ar-fnav-more" aria-label="More">
           <MoreHorizontalIcon aria-hidden="true" />

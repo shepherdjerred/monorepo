@@ -8,6 +8,7 @@ import {
 } from "#lib/artifacts/client.ts";
 import { artifactsActorFrom, workspaceKeyFor } from "#lib/artifacts/actor.ts";
 import { ArtifactsCliError, redactTokens } from "#lib/artifacts/errors.ts";
+import { resolveActor } from "#commands/artifacts/runtime.ts";
 import {
   ACTOR,
   BASE,
@@ -217,4 +218,75 @@ test("an agent with no native session is told how to identify itself", () => {
       { name: "jerred", cwd: "/w", hostname: "h", interactive: false },
     ),
   ).toThrow(/Cannot identify this caller/u);
+});
+
+test("non-tRPC HTTP 400 responses on /trpc surface status and server error verbatim", async () => {
+  const client = createArtifactsClient({
+    baseUrl: BASE,
+    actor: null,
+    fetch: () =>
+      Promise.resolve(
+        Response.json(
+          { error: "An X-Artifacts-Actor header is required" },
+          { status: 400 },
+        ),
+      ),
+  });
+  const failure = await explained(client, () =>
+    client.trpc.boards.list.query(),
+  );
+  expect(failure).toMatchObject({ kind: "rejected", exitCode: 2 });
+  expect(failure.transient).toBe(false);
+  expect(failure.message).toContain("HTTP 400");
+  expect(failure.message).toContain("An X-Artifacts-Actor header is required");
+  expect(failure.message).not.toContain("Unable to transform response");
+});
+
+test("non-JSON error responses on /trpc surface status and body without masking as HTTP 500 transform error", async () => {
+  const client = createArtifactsClient({
+    baseUrl: BASE,
+    actor: ACTOR,
+    fetch: () =>
+      Promise.resolve(new Response("Payload Too Large", { status: 413 })),
+  });
+  const failure = await explained(client, () =>
+    client.trpc.boards.create.mutate({ slug: "big", title: "Big" }),
+  );
+  expect(failure).toMatchObject({ kind: "rejected", exitCode: 2 });
+  expect(failure.message).toContain("HTTP 413");
+  expect(failure.message).toContain("Payload Too Large");
+});
+
+test("resolveActor fails fast with usage error naming env vars when actor is required", async () => {
+  let caught: unknown;
+  try {
+    await resolveActor("required", "jerred", {}, () =>
+      Promise.reject(new Error("no session")),
+    );
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(ArtifactsCliError);
+  if (caught instanceof ArtifactsCliError) {
+    expect(caught.kind).toBe("usage");
+    expect(caught.exitCode).toBe(2);
+    expect(caught.message).toContain("CLAUDE_CODE_SESSION_ID");
+    expect(caught.message).toContain("CODEX_THREAD_ID");
+    expect(caught.message).toContain("TRACKER_ACTOR_KEY");
+    expect(caught.message).toContain("toolkit tracker whoami");
+  }
+});
+
+test("resolveActor fails fast when detection returns null for a required actor, and returns null when optional", async () => {
+  await expect(
+    resolveActor("required", "jerred", {}, () => Promise.resolve(null)),
+  ).rejects.toMatchObject({
+    kind: "usage",
+    message: expect.stringContaining("CLAUDE_CODE_SESSION_ID"),
+  });
+  await expect(
+    resolveActor("optional", "jerred", {}, () =>
+      Promise.reject(new Error("no session")),
+    ),
+  ).resolves.toBeNull();
 });

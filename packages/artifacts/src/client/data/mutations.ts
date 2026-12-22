@@ -73,21 +73,39 @@ export function useRedeliver() {
 
 export function useSaveArtifactState() {
   const trpc = useTRPC();
+  const queryClient = useQueryClient();
   return useMutation(
-    trpc.state.save.mutationOptions({ onSuccess: useRefresh() }),
-  );
-}
-
-export function useResetArtifactState() {
-  const trpc = useTRPC();
-  return useMutation(
-    trpc.state.reset.mutationOptions({ onSuccess: useRefresh() }),
+    trpc.state.save.mutationOptions({
+      onSuccess(saved) {
+        queryClient.setQueryData(
+          trpc.state.get.queryKey({ artifactId: saved.artifactId }),
+          saved,
+        );
+      },
+    }),
   );
 }
 
 export function useSubmitArtifactState() {
   const trpc = useTRPC();
+  const queryClient = useQueryClient();
   return useMutation(
-    trpc.state.submit.mutationOptions({ onSuccess: useRefresh() }),
+    trpc.state.submit.mutationOptions({
+      onSuccess(result) {
+        queryClient.setQueryData(
+          trpc.state.get.queryKey({ artifactId: result.state.artifactId }),
+          result.state,
+        );
+        void queryClient.invalidateQueries({
+          queryKey: trpc.threads.list.queryKey(),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: trpc.feedback.pending.queryKey(),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: trpc.inbox.list.queryKey(),
+        });
+      },
+    }),
   );
 }

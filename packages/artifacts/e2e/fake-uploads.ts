@@ -209,6 +209,23 @@ function newVersion(
   return version;
 }
 
+function ensureUploadBoard(store: Store, request: CreateUploadRequest) {
+  const description = request.boardDescription?.trim() ?? "";
+  const existing = boardBySlug(store, request.board);
+  if (existing === undefined) {
+    return createBoard(
+      store,
+      request.board,
+      request.boardTitle ?? request.board,
+      description,
+    );
+  }
+  if (description !== "" && existing.description === "") {
+    existing.description = description;
+  }
+  return existing;
+}
+
 function commitUpload(store: Store, id: string, actor: Actor): Response {
   const upload = liveUpload(store, id);
   if (upload instanceof Response) return upload;
@@ -218,9 +235,7 @@ function commitUpload(store: Store, id: string, actor: Actor): Response {
   const missing = missingDigests(store, request);
   if (missing.length > 0)
     return conflict({ error: "blobs are missing", missing });
-  const board =
-    boardBySlug(store, request.board) ??
-    createBoard(store, request.board, request.boardTitle ?? request.board);
+  const board = ensureUploadBoard(store, request);
   let artifact =
     request.artifactId === undefined
       ? undefined

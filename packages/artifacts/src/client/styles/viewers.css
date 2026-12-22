@@ -3,13 +3,19 @@
   position: relative;
   height: 100dvh;
   overflow: hidden;
+  background: var(--ui-track);
+}
+@media (max-width: 900px) {
+  .ar-focus {
+    height: calc(100dvh - var(--ui-topbar));
+  }
 }
 .ar-focus-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
   color: var(--ui-muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .ar-note-text {
   min-width: 0;
@@ -18,26 +24,98 @@
 }
 /*
  * The viewer fills the page below the floating pill (`--ar-inset-top`, published
- * by the pill itself) so nothing renders under it; an open comments panel takes
- * the strip on its right.
+ * by the pill itself) with a two-row grid: scrollable viewer stage (`1fr`) plus
+ * the single flush bottom bar (`auto`) so controls never stack or cover text.
  */
 .ar-viewer-pane {
   position: absolute;
   inset: 0;
   top: var(--ar-inset-top, 0px);
   right: var(--ar-inset-right, 0px);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  border-top: 1px solid var(--ui-line);
   background: var(--ui-track);
 }
-/* The viewer tools pill sits at the bottom centre of what the panel leaves. */
-.ar-focus-tools {
-  left: calc((100% - var(--ar-inset-right, 0px)) / 2);
+.ar-viewer-body {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+/* Single flush bottom bar on Focused view (no stacked floating pills over prose). */
+.ar-focus-dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 42px;
+  padding: 5px 12px;
+  border-top: 1px solid var(--ui-line);
+  background: var(--ui-head);
+}
+.ar-focus-dock-left,
+.ar-focus-dock-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ar-dock-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-md);
+  background: transparent;
+  color: var(--ui-ink-2);
+  cursor: pointer;
+}
+.ar-dock-btn:hover:not(:disabled) {
+  background: var(--ui-hover);
+  color: var(--ui-ink);
+}
+.ar-dock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-btn-edge);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-panel);
+  color: var(--ui-ink);
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-medium);
+  cursor: pointer;
+}
+.ar-dock-pill:hover {
+  background: var(--ui-hover);
+}
+.ar-dock-pill[aria-pressed="true"] {
+  border-color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 14%, var(--ui-panel));
+  color: var(--ui-accent);
+}
+@media (pointer: coarse) {
+  .ar-dock-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .ar-dock-pill {
+    min-height: 36px;
+  }
 }
 .ar-mode-hint {
   position: absolute;
-  bottom: 74px;
+  bottom: 14px;
   left: 50%;
   z-index: 20;
   padding: 6px 12px;
@@ -251,22 +329,37 @@
   z-index: 6;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0 10px;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--ui-line);
   border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-panel) 92%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--ui-shadow-menu);
+  color: var(--ui-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.ar-exit-chip:hover,
+.ar-exit-chip:focus-visible {
+  border-color: var(--ui-btn-edge);
   background: var(--ui-ink);
   color: var(--ui-panel);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
 }
 @layer ui.app {
   .ar-exit-chip svg {
-    width: 14px;
-    height: 14px;
+    width: 13px;
+    height: 13px;
   }
   .ar-exit-chip kbd {
+    border-color: var(--ui-line);
+    background: var(--ui-head);
+    color: var(--ui-muted);
+  }
+  .ar-exit-chip:hover kbd,
+  .ar-exit-chip:focus-visible kbd {
     border-color: color-mix(in srgb, var(--ui-panel) 35%, transparent);
     background: transparent;
     color: inherit;
@@ -355,8 +448,8 @@
 }
 .ar-zoom-controls {
   position: absolute;
-  right: 12px;
   bottom: 12px;
+  left: 12px;
   z-index: 5;
   display: flex;
   gap: 6px;
@@ -481,177 +574,6 @@
   .ar-update-toast button:hover {
     border-color: var(--ui-accent);
     color: var(--ui-accent);
-  }
-
-  /* ── Markdown diff viewer ──────────────────────────────────────────────── */
-  .ar-diff {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    background: var(--ui-panel);
-  }
-  .ar-diff-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 12px;
-    padding: 8px 14px;
-    border-bottom: 1px solid var(--ui-line);
-    background: var(--ui-head);
-    font-size: 12.5px;
-  }
-  .ar-diff-versions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-  .ar-diff-select select {
-    height: 26px;
-    padding: 0 6px;
-    border: 1px solid var(--ui-btn-edge);
-    border-radius: 6px;
-    background: var(--ui-panel);
-    color: var(--ui-ink);
-    font-size: 12.5px;
-  }
-  .ar-diff-arrow {
-    color: var(--ui-muted);
-  }
-  .ar-diff-target {
-    font-weight: 600;
-  }
-  .ar-diff-stats {
-    display: inline-flex;
-    gap: 6px;
-    margin-left: 6px;
-    font-family: var(--ui-font-mono);
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .ar-diff-stat-add {
-    color: var(--ui-sev-ok-text);
-  }
-  .ar-diff-stat-remove {
-    color: var(--ui-sev-error-text);
-  }
-  .ar-diff-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .ar-diff-exit {
-    height: 28px;
-    padding: 0 10px;
-    border: 1px solid var(--ui-btn-edge);
-    border-radius: 6px;
-    background: var(--ui-panel);
-    color: var(--ui-ink);
-    font-size: 12.5px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  .ar-diff-exit:hover {
-    background: var(--ui-track);
-  }
-  .ar-diff-scroll {
-    min-height: 0;
-    overflow: auto;
-    padding: 12px 16px 64px;
-  }
-  .ar-diff-table {
-    width: 100%;
-    border-collapse: collapse;
-    border: 1px solid var(--ui-line);
-    border-radius: 8px;
-    font-family: var(--ui-font-mono);
-    font-size: 12.5px;
-    line-height: 1.5;
-    table-layout: fixed;
-  }
-  .ar-diff-col-num {
-    width: 48px;
-  }
-  .ar-diff-col-sign {
-    width: 24px;
-  }
-  .ar-diff-num {
-    width: 48px;
-    padding: 1px 8px;
-    border-right: 1px solid var(--ui-line);
-    color: var(--ui-muted);
-    text-align: right;
-    vertical-align: top;
-    user-select: none;
-  }
-  .ar-diff-sign {
-    width: 20px;
-    padding: 1px 4px;
-    color: var(--ui-muted);
-    text-align: center;
-    vertical-align: top;
-    user-select: none;
-  }
-  .ar-diff-code {
-    padding: 1px 10px;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    vertical-align: top;
-  }
-  .ar-diff-code ins {
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--ui-sev-ok) 32%, transparent);
-    text-decoration: none;
-  }
-  .ar-diff-code del {
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--ui-sev-error) 32%, transparent);
-    text-decoration: none;
-  }
-  .ar-diff-add {
-    background: color-mix(in srgb, var(--ui-sev-ok) 12%, transparent);
-  }
-  .ar-diff-add .ar-diff-sign {
-    color: var(--ui-sev-ok-text);
-  }
-  .ar-diff-remove {
-    background: color-mix(in srgb, var(--ui-sev-error) 12%, transparent);
-  }
-  .ar-diff-remove .ar-diff-sign {
-    color: var(--ui-sev-error-text);
-  }
-  .ar-diff-empty {
-    background: var(--ui-head);
-  }
-  .ar-diff-gap td {
-    padding: 4px 10px;
-    border-top: 1px solid var(--ui-line);
-    border-bottom: 1px solid var(--ui-line);
-    background: var(--ui-head);
-    text-align: center;
-  }
-  .ar-diff-expand {
-    padding: 2px 10px;
-    border: 1px solid var(--ui-btn-edge);
-    border-radius: 999px;
-    background: var(--ui-panel);
-    color: var(--ui-muted);
-    font-family: var(--ui-font-sans);
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .ar-diff-expand:hover {
-    color: var(--ui-ink);
-    border-color: var(--ui-accent);
-  }
-  .ar-diff-split .ar-diff-code {
-    width: calc(50% - 44px);
-  }
-  .ar-diff-split .ar-diff-code:first-of-type {
-    border-right: 1px solid var(--ui-line);
   }
 }
 .ar-file-card {

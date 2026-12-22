@@ -1,8 +1,13 @@
-/* ── The board shell and the outline ─────────────────────────────────────── */
+/* ── The board shell, inbox, and outline ─────────────────────────────────── */
 .ar-board {
   position: relative;
   height: 100dvh;
   overflow: hidden;
+}
+@media (max-width: 900px) {
+  .ar-board {
+    height: calc(100dvh - var(--ui-topbar));
+  }
 }
 .ar-board > .ar-cv {
   position: absolute;
@@ -29,13 +34,110 @@
   margin-top: 8px;
 }
 
+.ar-inbox-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px var(--ui-gutter);
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-head);
+}
+.ar-inbox-search {
+  flex: 1 1 220px;
+  max-width: 340px;
+}
+.ar-inbox-count {
+  margin-left: auto;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.ar-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ar-sort-btn:hover {
+  color: var(--ui-ink);
+}
+.ar-inbox-board-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ar-inbox-desc {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-regular);
+}
+.ar-inbox-expiry-muted {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  white-space: nowrap;
+}
+.ar-owner-link {
+  display: inline-flex;
+  max-width: 220px;
+  text-decoration: none;
+}
+.ar-owner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  padding: 2px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-head);
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-sm);
+  white-space: nowrap;
+}
+.ar-owner-pill[data-live="true"] {
+  border-color: transparent;
+  background: var(--ui-sev-ok-soft);
+  color: var(--ui-sev-ok-text);
+  font-weight: var(--ui-weight-medium);
+}
+.ar-owner-link:hover .ar-owner-pill {
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
+}
+
+.ar-outline-summary {
+  display: grid;
+  gap: 6px;
+}
 .ar-outline-list {
   padding: 0;
   list-style: none;
 }
 .ar-outline-body {
   display: grid;
+  gap: 10px;
+}
+.ar-outline-head {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+.ar-outline-title {
+  color: var(--ui-ink);
+  font-weight: var(--ui-weight-strong);
+  text-decoration: none;
+}
+.ar-outline-title:hover {
+  color: var(--ui-accent);
+  text-decoration: underline;
 }
 
 @layer ui.app {

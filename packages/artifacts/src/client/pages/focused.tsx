@@ -1,9 +1,6 @@
 import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { HeaderBar, State } from "@shepherdjerred/console-ui";
-import type {
-  ThreadView,
-  VersionSummary,
-} from "@shepherdjerred/artifacts/procedures";
+import type { VersionSummary } from "@shepherdjerred/artifacts/procedures";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   useRouteSearch,
@@ -14,28 +11,19 @@ import { artifactIdOf, focusedSearch } from "#client/search.ts";
 import { useCreateThread, useSetResolved } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { pinsOf } from "#client/lib/pins.ts";
-import { Composer } from "#client/threads/composer.tsx";
 import {
   filterThreads,
-  ThreadList,
-  WaitingHeader,
   useThreadFilter,
 } from "#client/threads/thread-panel.tsx";
 import type { AnchorAdapter, PresetId } from "#client/viewers/types.ts";
+import { FocusedComments } from "./focused-comments.tsx";
 import { useFocusedData } from "./focused-data.ts";
 import { FocusedStage } from "./focused-stage.tsx";
 import { useFocusedArtifactState } from "./focused-state.ts";
-import { FocusedStateFooter, FocusedStateModal } from "./state-bar.tsx";
-import {
-  defaultPreset,
-  FocusedNav,
-  FocusedTools,
-  VersionMeta,
-} from "./focused-header.tsx";
-import { CommentsPanel } from "#client/shell/comments-panel.tsx";
+import { ArtifactStateInline, FocusedStateModal } from "./state-bar.tsx";
+import { defaultPreset, FocusedNav, FocusedTools } from "./focused-header.tsx";
 import {
   NARROW_QUERY,
-  PANEL_CLEARANCE,
   usePanelInset,
   usePanelState,
 } from "#client/shell/panel-state.ts";
@@ -43,11 +31,32 @@ import { useFocusedShortcuts } from "./focused-shortcuts.ts";
 import type { Placement } from "./placement-composer.tsx";
 
 const FRAME_KINDS = new Set(["html", "site", "mermaid"]);
+const WEB_DEMO_KINDS = new Set(["html", "site"]);
+
+function buildStateSlot(
+  diffMode: boolean,
+  artifactState: ReturnType<typeof useFocusedArtifactState>,
+): React.JSX.Element | null {
+  if (diffMode || !artifactState.showBar) return null;
+  return (
+    <ArtifactStateInline
+      revision={artifactState.revision}
+      submittedRev={artifactState.submittedRev}
+      hasSavedData={artifactState.hasSavedData}
+      trustedAutoSubmit={artifactState.trustedAutoSubmit}
+      autoSubmitSecondsLeft={artifactState.autoSubmitSecondsLeft}
+      saving={artifactState.saving}
+      submitting={artifactState.submitting}
+      error={artifactState.error}
+      onSubmit={artifactState.directSubmit}
+    />
+  );
+}
 
 function FocusedStatusBody({
   error,
 }: {
-  readonly error?: string;
+  readonly error?: string | undefined;
 }): React.JSX.Element {
   return error === undefined ? (
     <>
@@ -62,73 +71,19 @@ function FocusedStatusBody({
   );
 }
 
-function FocusedComments({
-  panel,
-  artifactId,
-  shown,
-  latest,
-  all,
-  numbered,
-  filter,
-  onFilter,
-  selectedId,
-  onSelect,
-  onViewVersion,
-  pending,
-  onGeneralComment,
-}: {
-  readonly panel: ReturnType<typeof usePanelState>;
-  readonly artifactId: string;
-  readonly shown: VersionSummary;
-  readonly latest: number;
-  readonly all: readonly ThreadView[];
-  readonly numbered: ReadonlyMap<string, number>;
-  readonly filter: ReturnType<typeof useThreadFilter>[0];
-  readonly onFilter: ReturnType<typeof useThreadFilter>[1];
-  readonly selectedId: string | null;
-  readonly onSelect: (id: string) => void;
-  readonly onViewVersion: (number: number) => void;
-  readonly pending: boolean;
-  readonly onGeneralComment: (body: string) => void;
-}): React.JSX.Element {
-  const openCount = all.filter((thread) => thread.state === "open").length;
-  return (
-    <CommentsPanel
-      state={panel}
-      scope={{ artifactId }}
-      openCount={openCount}
-      header={
-        <>
-          <VersionMeta shown={shown} />
-          <WaitingHeader scope={{ type: "artifact", artifactId }} />
-        </>
-      }
-      footer={
-        <Composer
-          label="General comment"
-          pending={pending}
-          onSubmit={onGeneralComment}
-        />
-      }
-    >
-      <ThreadList
-        threads={all}
-        filter={filter}
-        onFilter={onFilter}
-        selectedId={selectedId}
-        onSelect={onSelect}
-        currentVersion={latest}
-        viewedVersion={shown.number}
-        indexOf={(thread) => numbered.get(thread.id) ?? null}
-        onViewVersion={onViewVersion}
-        empty={
-          filter === "open"
-            ? "No open threads. Press C and click to comment."
-            : "No threads here."
-        }
-      />
-    </CommentsPanel>
-  );
+function computeFocusedDisplay(options: {
+  readonly kind: string;
+  readonly canDiff: boolean;
+  readonly presetChoice: PresetId | null;
+  readonly viewport: VersionSummary["viewport"];
+  readonly onOpenDiff: (baseNumber: number) => void;
+}) {
+  return {
+    preset: options.presetChoice ?? defaultPreset(options.viewport),
+    showViewportPresets:
+      WEB_DEMO_KINDS.has(options.kind) && options.viewport !== null,
+    openDiffFrom: options.canDiff ? options.onOpenDiff : undefined,
+  };
 }
 
 export function FocusedPage(): React.JSX.Element {
@@ -156,7 +111,7 @@ export function FocusedPage(): React.JSX.Element {
   const resolve = useSetResolved();
   const panel = usePanelState("focused");
   const wide = !globalThis.matchMedia(NARROW_QUERY).matches;
-  usePanelInset(wide && !panel.collapsed ? PANEL_CLEARANCE : 0);
+  usePanelInset(wide && !panel.collapsed ? panel.width : 0);
   const { expand } = panel;
 
   const [prevArtifactId, setPrevArtifactId] = useState(artifactId);
@@ -225,7 +180,6 @@ export function FocusedPage(): React.JSX.Element {
     versionId: shown?.id,
     onSubmittedThread: (threadId) => {
       setSelectedId(threadId);
-      expand();
       setFilter("open");
     },
   });
@@ -256,18 +210,15 @@ export function FocusedPage(): React.JSX.Element {
   });
 
   // Keep the focused <main> element mounted while the query settles.
-  if (artifact.isError)
+  if (shown === undefined || artifact.data === undefined || artifact.isError) {
     return (
       <main id="content" tabIndex={-1}>
-        <FocusedStatusBody error={artifact.error.message} />
+        <FocusedStatusBody
+          error={artifact.isError ? artifact.error.message : undefined}
+        />
       </main>
     );
-  if (shown === undefined || artifact.data === undefined)
-    return (
-      <main id="content" tabIndex={-1}>
-        <FocusedStatusBody />
-      </main>
-    );
+  }
 
   const detail = artifact.data;
   const latest = sorted[0]?.number ?? shown.number;
@@ -286,20 +237,24 @@ export function FocusedPage(): React.JSX.Element {
         onSuccess: (thread) => {
           setPlacement(null);
           setSelectedId(thread.id);
-          expand();
           setFilter("open");
         },
       },
     );
   }
 
-  const preset = presetChoice ?? defaultPreset(shown.viewport);
-  const openDiffFrom = canDiff
-    ? (baseNumber: number) => {
-        setDiffBaseNumber(baseNumber);
-        setDiffMode(true);
-      }
-    : undefined;
+  const { preset, showViewportPresets, openDiffFrom } = computeFocusedDisplay({
+    kind: detail.kind,
+    canDiff,
+    presetChoice,
+    viewport: shown.viewport,
+    onOpenDiff: (baseNumber) => {
+      setDiffBaseNumber(baseNumber);
+      setDiffMode(true);
+    },
+  });
+
+  const stateSlot = buildStateSlot(diffMode, artifactState);
 
   return (
     <main
@@ -328,7 +283,20 @@ export function FocusedPage(): React.JSX.Element {
         adapterRef={adapterRef}
         state={artifactState.bridge}
         footer={
-          <FocusedStateFooter state={artifactState} diffMode={diffMode} />
+          <FocusedTools
+            showViewportPresets={showViewportPresets}
+            preset={preset}
+            onPreset={setPreset}
+            commentMode={commentMode}
+            onCommentMode={(on) => {
+              setCommentMode(on);
+              if (on) setActive(false);
+            }}
+            siblings={siblings}
+            currentArtifactId={detail.id}
+            onSelectSibling={selectSibling}
+            stateSlot={stateSlot}
+          />
         }
         review={{
           commentMode,
@@ -361,19 +329,6 @@ export function FocusedPage(): React.JSX.Element {
         }}
         siblings={siblings}
         siblingIndex={siblingIndex}
-        onSelectSibling={selectSibling}
-      />
-      <FocusedTools
-        framed={framed}
-        preset={preset}
-        onPreset={setPreset}
-        commentMode={commentMode}
-        onCommentMode={(on) => {
-          setCommentMode(on);
-          if (on) setActive(false);
-        }}
-        siblings={siblings}
-        currentArtifactId={detail.id}
         onSelectSibling={selectSibling}
       />
       <FocusedComments

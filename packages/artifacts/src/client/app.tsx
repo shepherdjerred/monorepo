@@ -30,7 +30,13 @@ import {
   type AnyRouter,
   type RouterHistory,
 } from "@tanstack/react-router";
-import { InboxIcon, KeyboardIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  InboxIcon,
+  KeyboardIcon,
+  LayersIcon,
+  PinIcon,
+} from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { BoardPage } from "./pages/board.tsx";
 import { FocusedPage } from "./pages/focused.tsx";
@@ -73,6 +79,7 @@ function routerLink(close: (() => void) | undefined) {
     return (
       <Link<AnyRouter, string, string>
         to={href}
+        activeOptions={{ exact: true, includeSearch: true }}
         className={className}
         aria-current={ariaCurrent}
         onClick={close}
@@ -83,14 +90,35 @@ function routerLink(close: (() => void) | undefined) {
   };
 }
 
-function makeArtifactsNav(inboxActive: boolean) {
+function makeArtifactsNav(inboxActive: boolean, activeTab: string) {
   return (close: (() => void) | undefined): React.JSX.Element => (
     <SidebarGroup label="Review">
       <SidebarItem
         href="/"
         label="Inbox"
         icon={InboxIcon}
-        current={inboxActive}
+        current={inboxActive && activeTab === "review"}
+        renderLink={routerLink(close)}
+      />
+      <SidebarItem
+        href="/?tab=active"
+        label="Active"
+        icon={LayersIcon}
+        current={inboxActive && activeTab === "active"}
+        renderLink={routerLink(close)}
+      />
+      <SidebarItem
+        href="/?tab=kept"
+        label="Kept"
+        icon={PinIcon}
+        current={inboxActive && activeTab === "kept"}
+        renderLink={routerLink(close)}
+      />
+      <SidebarItem
+        href="/?tab=archived"
+        label="Archived"
+        icon={ArchiveIcon}
+        current={inboxActive && activeTab === "archived"}
         renderLink={routerLink(close)}
       />
     </SidebarGroup>
@@ -98,9 +126,11 @@ function makeArtifactsNav(inboxActive: boolean) {
 }
 
 function ArtifactsShell(): React.JSX.Element {
-  const pathname = useRouterState({
-    select: (state) => state.location.pathname,
+  const location = useRouterState({
+    select: (state) => state.location,
   });
+  const { pathname, searchStr } = location;
+  const searchTab = new URLSearchParams(searchStr).get("tab") ?? "review";
   const railStatus = useHubRailStatus();
   const [sheet, setSheet] = useState(false);
 
@@ -221,7 +251,7 @@ function ArtifactsShell(): React.JSX.Element {
         theme={themeStore}
         palette={{ store: paletteStore, label: PALETTE_LABEL }}
         skipLinkTarget="#content"
-        nav={makeArtifactsNav(inboxActive)}
+        nav={makeArtifactsNav(inboxActive, searchTab)}
         sidebarActions={
           <IconButton
             icon={KeyboardIcon}

@@ -1,22 +1,10 @@
 import {
-  BoardSlugSchema,
-  ViewportSchema,
-  type ArtifactKind,
-  type Viewport,
-} from "@shepherdjerred/artifacts/contract";
-import {
   ArtifactDetailSchema,
   type ArtifactDetail,
 } from "@shepherdjerred/artifacts/procedures";
-import { z } from "zod";
-import { boardSlugFor, localDate } from "#lib/artifacts/boards.ts";
-import path from "node:path";
+import { boardSlugFor } from "#lib/artifacts/boards.ts";
 import { ArtifactsCliError, EXIT, usageError } from "#lib/artifacts/errors.ts";
-import {
-  buildSource,
-  parseKind,
-  type ArtifactSource,
-} from "#lib/artifacts/manifest.ts";
+import { buildSource, type ArtifactSource } from "#lib/artifacts/manifest.ts";
 import {
   idempotencyKey,
   PublishConflictError,
@@ -25,8 +13,14 @@ import {
   type UploadResult,
 } from "#lib/artifacts/upload.ts";
 import { callOptions, type ArtifactsClient } from "#lib/artifacts/client.ts";
-import { readTextFile } from "./files.ts";
-import { parseCommandArgs, parseId } from "./options.ts";
+import {
+  frameSize,
+  parsePublishArgs,
+  resolveBoardTitle,
+  titlesFor,
+  validatePlan,
+  type Plan,
+} from "./publish-plan.ts";
 import type { Runtime } from "./runtime.ts";
 
 export const PUBLISH_HELP = `toolkit artifacts publish <path...> [OPTIONS]
@@ -38,6 +32,9 @@ Several paths publish several artifacts to one board.
 Options:
   --board <slug>            Board to publish to (default: named after the
                             artifact, or <repo>-<yyyy-mm-dd> for several paths)
+  --board-title <text>      Human-readable board title (default: humanized slug
+                            or single-artifact --title)
+  --description <text>      Short board description shown in the inbox
   --title <text>            Artifact title (one path only; default: file name)
   --note-file <file|->      Version note shown to the reviewer
   --label <A|B|C|D|E>       Concept label, one per path (repeat or comma-list)
@@ -50,134 +47,6 @@ Options:
 
 Exit: 0 published, 2 usage or service error (a stale --version-of included).
 `;
-
-const OPTIONS = {
-  board: { type: "string" },
-  title: { type: "string" },
-  "note-file": { type: "string" },
-  label: { type: "string", multiple: true },
-  viewport: { type: "string" },
-  "version-of": { type: "string" },
-  kind: { type: "string" },
-  "idempotency-key": { type: "string" },
-  url: { type: "string" },
-  json: { type: "boolean", default: false },
-  help: { type: "boolean", short: "h", default: false },
-} as const;
-
-const DEFAULT_SIZE: Readonly<Record<ArtifactKind, { w: number; h: number }>> = {
-  html: { w: 1440, h: 900 },
-  site: { w: 1440, h: 900 },
-  image: { w: 800, h: 600 },
-  video: { w: 1280, h: 720 },
-  pdf: { w: 794, h: 1123 },
-  markdown: { w: 800, h: 1000 },
-  cast: { w: 960, h: 540 },
-  mermaid: { w: 960, h: 600 },
-  file: { w: 360, h: 220 },
-};
-
-export function parseViewport(value: string): Viewport {
-  const match = /^(\d{1,5})x(\d{1,5})$/u.exec(value);
-  const parsed = ViewportSchema.safeParse({
-    width: Number(match?.[1]),
-    height: Number(match?.[2]),
-  });
-  if (match === null || !parsed.success)
-    throw usageError(
-      "--viewport must look like 1440x900 (width x height in px).",
-    );
-  return parsed.data;
-}
-
-function parseLabels(values: readonly string[] | undefined): string[] {
-  return (values ?? [])
-    .flatMap((value) => value.split(/[,|]/u))
-    .map((label) => label.trim())
-    .filter((label) => label !== "");
-}
-
-type ParsedValues = ReturnType<typeof parseValues>["values"];
-
-type Plan = {
-  paths: string[];
-  kind: ArtifactKind | undefined;
-  labels: string[];
-  title: string | undefined;
-  board: string | undefined;
-  viewport: Viewport | undefined;
-  versionOf: string | undefined;
-  key: string | undefined;
-  note: string | undefined;
-  json: boolean;
-};
-
-function parseValues(args: string[]) {
-  return parseCommandArgs("publish", args, OPTIONS);
-}
-
-function validateCombinations(plan: Plan): void {
-  const { paths, labels, title, versionOf } = plan;
-  if (paths.length === 0)
-    throw usageError(
-      "Usage: toolkit artifacts publish <path...>. Run `toolkit artifacts publish --help`.",
-    );
-  if (title !== undefined && paths.length > 1)
-    throw usageError(
-      "--title names one artifact; with several paths each is titled after its file (use --label A,B,C,D,E to tell concepts apart).",
-    );
-  if (versionOf !== undefined && paths.length > 1)
-    throw usageError("--version-of publishes one artifact: pass one path.");
-  if (labels.length > 0 && labels.length !== paths.length)
-    throw usageError(
-      `--label needs one label per path (${String(paths.length)} paths, ${String(labels.length)} labels).`,
-    );
-  if (versionOf !== undefined && labels.length > 0)
-    throw usageError(
-      "--label names new artifacts; it cannot go with --version-of.",
-    );
-}
-
-const KeySchema = z.string().regex(/^[\w-]{16,112}$/u);
-
-async function validatePlan(
-  values: ParsedValues,
-  paths: string[],
-  runtime: Runtime,
-): Promise<Plan> {
-  const { board, "idempotency-key": key } = values;
-  if (key !== undefined && !KeySchema.safeParse(key).success)
-    throw usageError(
-      "--idempotency-key must be 16-112 letters, digits, _ or -.",
-    );
-  if (board !== undefined && !BoardSlugSchema.safeParse(board).success)
-    throw usageError(
-      "--board must be a slug: lowercase letters, digits and -, starting with a letter or digit (63 characters at most).",
-    );
-  const plan: Plan = {
-    paths,
-    kind: values.kind === undefined ? undefined : parseKind(values.kind),
-    labels: parseLabels(values.label),
-    title: values.title,
-    board,
-    viewport:
-      values.viewport === undefined
-        ? undefined
-        : parseViewport(values.viewport),
-    versionOf:
-      values["version-of"] === undefined
-        ? undefined
-        : parseId(values["version-of"], "--version-of"),
-    key,
-    note:
-      values["note-file"] === undefined
-        ? undefined
-        : await readTextFile(runtime, values["note-file"], "--note-file"),
-    json: values.json,
-  };
-  validateCombinations(plan);
-  return plan;
-}
 
 type Published = { title: string; result: UploadResult };
 
@@ -214,23 +83,11 @@ type Prepared = {
   current: ArtifactDetail | null;
 };
 
-function titlesFor(
-  plan: Plan,
-  sources: readonly ArtifactSource[],
-  current: ArtifactDetail | null,
-): string[] {
-  return sources.map((source, index) => {
-    const base = plan.title ?? current?.title ?? source.defaultTitle;
-    const label = plan.labels[index];
-    return label === undefined ? base : `${label} · ${base}`;
-  });
-}
-
 async function prepare(
   args: string[],
   runtime: Runtime,
 ): Promise<Prepared | "help"> {
-  const { values, positionals } = parseValues(args);
+  const { values, positionals } = parsePublishArgs(args);
   if (values.help) return "help";
   const plan = await validatePlan(values, positionals, runtime);
   const sources: ArtifactSource[] = [];
@@ -273,21 +130,14 @@ async function prepare(
         worktree: runtime.workspace,
         now,
       }),
-    boardTitle:
-      plan.board ??
-      (several
-        ? `${path.basename(runtime.workspace)} ${localDate(now)}`
-        : firstTitle),
+    boardTitle: resolveBoardTitle({
+      plan,
+      several,
+      firstTitle,
+      workspace: runtime.workspace,
+      now,
+    }),
   };
-}
-
-function frameSize(
-  kind: ArtifactKind,
-  viewport: Viewport | undefined,
-): { w: number; h: number } {
-  return viewport === undefined
-    ? DEFAULT_SIZE[kind]
-    : { w: viewport.width, h: viewport.height };
 }
 
 function keyFor(prepared: Prepared, index: number, digest: string): string {
@@ -331,6 +181,7 @@ async function publishOne(
     {
       board,
       boardTitle: current === null ? prepared.boardTitle : undefined,
+      boardDescription: plan.description,
       title,
       kind: current === null ? source.kind : plan.kind,
       artifactId: current?.id,

@@ -18,8 +18,8 @@ import { useEffect, useRef } from "react";
 import type { CameraController } from "./controller.ts";
 import type { Tool } from "./gestures.ts";
 
-const ICON_STROKE = 1.5;
-const ICON_SIZE = 20;
+const ICON_STROKE = 1.65;
+const ICON_SIZE = 18;
 
 /** The zoom readout follows the camera without a render per frame. */
 function ZoomReadout({

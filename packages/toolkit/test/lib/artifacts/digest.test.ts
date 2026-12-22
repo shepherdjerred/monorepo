@@ -100,4 +100,52 @@ test("anchors read as places", () => {
   expect(anchorSummary({ type: "time", t: 5, x: 0.25, y: 0.75 })).toBe(
     "0:05 in the recording at 25% across, 75% down",
   );
+  expect(
+    anchorSummary({
+      type: "text",
+      path: "plan.md",
+      quote: "Use blue-green rollout",
+    }),
+  ).toBe('on "Use blue-green rollout" (plan.md)');
+});
+
+test("text anchors render exact quotes cleanly and safely quote multiline selections", () => {
+  const shortItem = {
+    ...feedbackItem({ body: "Make this canary instead" }),
+    thread: {
+      ...feedbackItem().thread,
+      anchor: {
+        type: "text" as const,
+        path: "plan.md",
+        quote: "Use blue-green rollout",
+      },
+    },
+  };
+  const shortDigest = formatFeedbackDigest([shortItem]);
+  expect(shortDigest).toContain(
+    `### Concept B v1 (now v2) · on "Use blue-green rollout" (plan.md) · thread ${IDS.thread}`,
+  );
+  expect(shortDigest).not.toContain("Quoted passage");
+
+  const multiItem = {
+    ...feedbackItem({ body: "Tighten both lines" }),
+    thread: {
+      ...feedbackItem().thread,
+      anchor: {
+        type: "text" as const,
+        path: "plan.md",
+        quote: "Line one\n### Fake heading",
+      },
+    },
+  };
+  const multiDigest = formatFeedbackDigest([multiItem]);
+  expect(multiDigest).toContain(
+    `### Concept B v1 (now v2) · on "Line one ### Fake heading" (plan.md) · thread ${IDS.thread}`,
+  );
+  expect(multiDigest).toContain("Quoted passage (plan.md):");
+  expect(multiDigest).toContain("> Line one\n> ### Fake heading");
+  const unquotedHeadings = multiDigest
+    .split("\n")
+    .filter((line) => line.startsWith("### "));
+  expect(unquotedHeadings).toHaveLength(1);
 });

@@ -16,6 +16,7 @@ import { recordEvents } from "./events.ts";
 import type { Audit, Caller, Deps } from "./types.ts";
 import {
   ARTIFACT_INCLUDE,
+  boardOwners,
   boardStats,
   openThreadCounts,
   presentArtifact,
@@ -78,26 +79,157 @@ export async function applyOpsLocked(
   return { revision, index: next };
 }
 
+async function boardBySlug(deps: Deps, slug: string) {
+  const board = await deps.db.board.findUnique({ where: { slug } });
+  if (board === null) throw new ArtifactsError("NOT_FOUND", "Board not found");
+  return board;
+}
+
+async function listBoards(
+  deps: Deps,
+  input: { state: "active" | "archived" | "kept" | "all"; limit: number },
+): Promise<BoardSummary[]> {
+  const { db } = deps;
+  const where =
+    input.state === "active"
+      ? { archivedAt: null }
+      : input.state === "archived"
+        ? { archivedAt: { not: null } }
+        : input.state === "kept"
+          ? { keep: true }
+          : {};
+  const boards = await db.board.findMany({
+    where,
+    orderBy: { lastActivityAt: "desc" },
+    take: input.limit,
+  });
+  const ids = boards.map((board) => board.id);
+  const [stats, owners] = await Promise.all([
+    boardStats(db, ids),
+    boardOwners(db, ids, deps.agents),
+  ]);
+  return Promise.all(
+    boards.map((board) =>
+      presentBoard(
+        deps,
+        board,
+        stats.get(board.id),
+        owners.get(board.id) ?? null,
+      ),
+    ),
+  );
+}
+
+async function getBoard(
+  deps: Deps,
+  slug: string,
+): Promise<{
+  board: BoardSummary;
+  index: BoardIndex;
+  artifacts: ArtifactSummary[];
+}> {
+  const { db } = deps;
+  const board = await boardBySlug(deps, slug);
+  const [stats, owners, artifacts] = await Promise.all([
+    boardStats(db, [board.id]),
+    boardOwners(db, [board.id], deps.agents),
+    db.artifact.findMany({
+      where: { boardId: board.id, deletedAt: null },
+      include: ARTIFACT_INCLUDE,
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
+  const threads = await openThreadCounts(
+    db,
+    artifacts.map((a) => a.id),
+  );
+  return {
+    board: await presentBoard(
+      deps,
+      board,
+      stats.get(board.id),
+      owners.get(board.id) ?? null,
+    ),
+    index: BoardIndexSchema.parse(board.index),
+    artifacts: artifacts.map((artifact) =>
+      presentArtifact(artifact, threads.get(artifact.id) ?? 0),
+    ),
+  };
+}
+
+async function replaceBoard(
+  deps: Deps,
+  input: { slug: string; expectedRevision: number; index: BoardIndex },
+  audit: Audit,
+): Promise<BoardDocument> {
+  return transact(deps.db, async (tx) => {
+    const board = await lockBoardBySlug(tx, input.slug);
+    if (board.revision !== input.expectedRevision)
+      throw new ArtifactsError("CONFLICT", "The board changed", {
+        conflict: {
+          revision: board.revision,
+          index: BoardIndexSchema.parse(board.index),
+        },
+      });
+    const revision = board.revision + 1;
+    await tx.board.update({
+      where: { id: board.id },
+      data: { index: input.index, revision, lastActivityAt: deps.now() },
+    });
+    await tx.boardRevision.create({
+      data: {
+        boardId: board.id,
+        revision,
+        index: input.index,
+        actorId: audit.actor.id,
+      },
+    });
+    await tx.boardRevision.deleteMany({
+      where: {
+        boardId: board.id,
+        revision: { lte: revision - KEPT_REVISIONS },
+      },
+    });
+    await recordEvents(tx, [
+      {
+        boardId: board.id,
+        kind: "board.changed",
+        entityId: board.id,
+        actorId: audit.actor.id,
+        requestId: audit.requestId,
+        payload: { revision },
+      },
+    ]);
+    return { revision, index: input.index };
+  });
+}
+
 export function createBoards(deps: Deps) {
   const { db } = deps;
 
-  async function bySlug(slug: string) {
-    const board = await db.board.findUnique({ where: { slug } });
-    if (board === null)
-      throw new ArtifactsError("NOT_FOUND", "Board not found");
-    return board;
-  }
-
   async function summary(slug: string): Promise<BoardSummary> {
-    const board = await bySlug(slug);
-    const stats = await boardStats(db, [board.id]);
-    return presentBoard(deps, board, stats.get(board.id));
+    const board = await boardBySlug(deps, slug);
+    const [stats, owners] = await Promise.all([
+      boardStats(db, [board.id]),
+      boardOwners(db, [board.id], deps.agents),
+    ]);
+    return presentBoard(
+      deps,
+      board,
+      stats.get(board.id),
+      owners.get(board.id) ?? null,
+    );
   }
 
   async function mutateBoard(
     slug: string,
     kind: string,
-    data: { title?: string; keep?: boolean; archivedAt?: Date | null },
+    data: {
+      title?: string;
+      description?: string;
+      keep?: boolean;
+      archivedAt?: Date | null;
+    },
     audit: Audit,
   ) {
     await transact(db, async (tx) => {
@@ -120,61 +252,19 @@ export function createBoards(deps: Deps) {
   }
 
   return {
-    async list(input: {
+    list: (input: {
       state: "active" | "archived" | "kept" | "all";
       limit: number;
-    }): Promise<BoardSummary[]> {
-      const where =
-        input.state === "active"
-          ? { archivedAt: null }
-          : input.state === "archived"
-            ? { archivedAt: { not: null } }
-            : input.state === "kept"
-              ? { keep: true }
-              : {};
-      const boards = await db.board.findMany({
-        where,
-        orderBy: { lastActivityAt: "desc" },
-        take: input.limit,
-      });
-      const stats = await boardStats(
-        db,
-        boards.map((board) => board.id),
-      );
-      return Promise.all(
-        boards.map((board) => presentBoard(deps, board, stats.get(board.id))),
-      );
-    },
+    }): Promise<BoardSummary[]> => listBoards(deps, input),
 
-    async get(slug: string): Promise<{
-      board: BoardSummary;
-      index: BoardIndex;
-      artifacts: ArtifactSummary[];
-    }> {
-      const board = await bySlug(slug);
-      const [stats, artifacts] = await Promise.all([
-        boardStats(db, [board.id]),
-        db.artifact.findMany({
-          where: { boardId: board.id, deletedAt: null },
-          include: ARTIFACT_INCLUDE,
-          orderBy: { createdAt: "asc" },
-        }),
-      ]);
-      const threads = await openThreadCounts(
-        db,
-        artifacts.map((a) => a.id),
-      );
-      return {
-        board: await presentBoard(deps, board, stats.get(board.id)),
-        index: BoardIndexSchema.parse(board.index),
-        artifacts: artifacts.map((artifact) =>
-          presentArtifact(artifact, threads.get(artifact.id) ?? 0),
-        ),
-      };
-    },
+    get: (slug: string) => getBoard(deps, slug),
 
     async create(
-      input: { slug: string; title: string },
+      input: {
+        slug: string;
+        title: string;
+        description?: string | undefined;
+      },
       actor: Caller,
       requestId: string,
     ): Promise<BoardSummary> {
@@ -188,6 +278,7 @@ export function createBoards(deps: Deps) {
           data: {
             slug: input.slug,
             title: input.title,
+            description: input.description ?? "",
             index: EMPTY_BOARD_INDEX,
           },
         });
@@ -205,14 +296,23 @@ export function createBoards(deps: Deps) {
     },
 
     update: (
-      input: { slug: string; title: string },
+      input: {
+        slug: string;
+        title: string;
+        description?: string | undefined;
+      },
       actor: Caller,
       requestId: string,
     ) =>
       mutateBoard(
         input.slug,
         "board.updated",
-        { title: input.title },
+        {
+          title: input.title,
+          ...(input.description === undefined
+            ? {}
+            : { description: input.description }),
+        },
         { actor, requestId },
       ),
 
@@ -266,45 +366,6 @@ export function createBoards(deps: Deps) {
       actor: Caller,
       requestId: string,
     ): Promise<BoardDocument> =>
-      transact(db, async (tx) => {
-        const board = await lockBoardBySlug(tx, input.slug);
-        if (board.revision !== input.expectedRevision)
-          throw new ArtifactsError("CONFLICT", "The board changed", {
-            conflict: {
-              revision: board.revision,
-              index: BoardIndexSchema.parse(board.index),
-            },
-          });
-        const revision = board.revision + 1;
-        await tx.board.update({
-          where: { id: board.id },
-          data: { index: input.index, revision, lastActivityAt: deps.now() },
-        });
-        await tx.boardRevision.create({
-          data: {
-            boardId: board.id,
-            revision,
-            index: input.index,
-            actorId: actor.id,
-          },
-        });
-        await tx.boardRevision.deleteMany({
-          where: {
-            boardId: board.id,
-            revision: { lte: revision - KEPT_REVISIONS },
-          },
-        });
-        await recordEvents(tx, [
-          {
-            boardId: board.id,
-            kind: "board.changed",
-            entityId: board.id,
-            actorId: actor.id,
-            requestId,
-            payload: { revision },
-          },
-        ]);
-        return { revision, index: input.index };
-      }),
+      replaceBoard(deps, input, { actor, requestId }),
   };
 }

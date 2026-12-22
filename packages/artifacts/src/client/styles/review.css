@@ -69,6 +69,10 @@
   border: 1px solid var(--ui-line);
   border-radius: 8px;
   background: var(--ui-panel);
+  transition: border-color 120ms ease;
+}
+.ar-thread:hover {
+  border-color: var(--ui-btn-edge);
 }
 .ar-thread[data-selected="true"] {
   border-color: var(--ui-accent);
@@ -76,6 +80,49 @@
 }
 .ar-thread[data-state="resolved"] {
   background: var(--ui-head);
+}
+.ar-thread-quote {
+  margin: 0;
+  padding: 5px 8px;
+  border-left: 2px solid var(--ui-sev-warning);
+  border-radius: 0 var(--ui-radius-xs) var(--ui-radius-xs) 0;
+  background: var(--ui-head);
+  color: var(--ui-ink-2);
+  font-size: var(--ui-text-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.ar-threads-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: auto 0;
+  padding: 32px 16px;
+  color: var(--ui-muted);
+  text-align: center;
+}
+.ar-threads-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-head);
+  color: var(--ui-muted);
+}
+.ar-threads-empty-title {
+  margin: 0;
+  color: var(--ui-ink);
+  font-size: var(--ui-text-base);
+  font-weight: var(--ui-weight-strong);
+}
+.ar-threads-empty-copy {
+  margin: 0;
+  max-width: 240px;
+  font-size: var(--ui-text-sm);
+  line-height: 1.45;
 }
 .ar-thread-head {
   display: flex;
@@ -146,6 +193,10 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   min-width: 0;
+}
+.ar-comment + .ar-comment {
+  padding-top: 8px;
+  border-top: 1px solid var(--ui-line-soft);
 }
 .ar-comment-head {
   display: flex;
@@ -261,6 +312,68 @@
 }
 .ar-composer-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 6px;
+}
+.ar-composer-hint {
+  margin-right: auto;
+  color: var(--ui-faint);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
+}
+.ar-composer-card {
+  gap: 0;
+  border: 1px solid var(--ui-btn-edge);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-panel);
+  overflow: hidden;
+}
+.ar-composer-card:focus-within {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 1px var(--ui-accent);
+}
+.ar-composer-card-input {
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  max-height: 140px;
+  padding: 8px 10px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-ink);
+  font: inherit;
+  line-height: 1.45;
+  resize: none;
+  outline: none;
+}
+.ar-composer-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 7px 6px 10px;
+}
+.ar-composer-compact {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.ar-composer-compact-input {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 30px;
+  max-height: 120px;
+  padding: 5px 9px;
+  border: 1px solid var(--ui-btn-edge);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-panel);
+  color: var(--ui-ink);
+  font: inherit;
+  line-height: 1.4;
+  resize: none;
+}
+.ar-composer-compact-input:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -1px;
 }

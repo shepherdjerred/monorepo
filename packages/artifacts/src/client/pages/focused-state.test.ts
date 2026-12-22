@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createStateWriteQueue,
   type SaveStateRequest,
-} from "./focused-state.ts";
+} from "./state-write-queue.ts";
 
 type Deferred<T> = {
   readonly promise: Promise<T>;
@@ -188,5 +188,28 @@ describe("createStateWriteQueue", () => {
       "save-end:1",
       "reset",
     ]);
+  });
+
+  it("reports saved artifactId and revision to onSaved for synchronous cache updates", async () => {
+    const onSaved = vi.fn();
+    const save = deferred<{ revision: number }>();
+    const queue = createStateWriteQueue({
+      save: () => save.promise,
+      onSavingChange: vi.fn(),
+      onSaved,
+      onError: vi.fn(),
+      onBatchFinished: vi.fn(),
+    });
+
+    queue.enqueue({
+      artifactId: "artifact-z",
+      versionId: "ver-9",
+      mode: "patch",
+      data: { choice: "flush" },
+    });
+
+    save.resolve({ revision: 4 });
+    await queue.waitForArtifact("artifact-z");
+    expect(onSaved).toHaveBeenCalledWith("artifact-z", 4);
   });
 });

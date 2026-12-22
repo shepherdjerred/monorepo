@@ -43,6 +43,7 @@ test("a mermaid diagram is enlarged to fill its frame, within reason", async ({
     const box = element.getBoundingClientRect();
     return {
       natural: natural?.width ?? 0,
+      naturalHeight: natural?.height ?? 0,
       width: box.width,
       bottom: box.bottom,
       room: document.body.clientWidth - 48,
@@ -52,7 +53,8 @@ test("a mermaid diagram is enlarged to fill its frame, within reason", async ({
   expect(measured.natural).toBeGreaterThan(0);
   // Enlarged to fill its frame, but never past the cap or the frame. On a tall
   // diagram inside a responsive mobile viewport, frame height limits scale
-  // below 1.5x while still filling the frame vertically.
+  // below 1.5x while still filling the frame vertically (never shrinking below
+  // 1x natural size when width fits).
   if (isMobile) {
     expect(measured.width).toBeGreaterThanOrEqual(measured.natural - 1);
     expect(measured.bottom).toBeGreaterThan(measured.height * 0.75);
@@ -61,8 +63,10 @@ test("a mermaid diagram is enlarged to fill its frame, within reason", async ({
   }
   expect(measured.width).toBeLessThanOrEqual(measured.natural * 3 + 1);
   expect(measured.width).toBeLessThanOrEqual(measured.room + 1);
-  // This diagram is tall, so the frame's height is what limits it.
-  expect(measured.bottom).toBeLessThanOrEqual(measured.height - 24 + 1);
+  // This diagram is tall, so the frame's height (or natural 1x height) limits it.
+  expect(measured.bottom).toBeLessThanOrEqual(
+    Math.max(measured.height - 24, 24 + measured.naturalHeight) + 1,
+  );
 });
 
 test("the canvas keeps its frames where they were", async ({

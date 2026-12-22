@@ -60,12 +60,19 @@ export type StateSaveAck = {
   readonly error?: string;
 };
 
+export type InteractiveRegistration = {
+  /** Trusted host-rendered controls (Markdown decision blocks) auto-submit after settle. */
+  readonly trusted?: boolean;
+  /** Declared default field values merged into every saved/submitted snapshot. */
+  readonly defaults?: StateObject;
+};
+
 /** Persisted reviewer form/decision state bridge passed to focused viewers. */
 export type ViewerStateBridge = {
   readonly data: StateObject;
   readonly revision: number;
   readonly submittedRev: number | null;
-  readonly onInteractive: () => void;
+  readonly onInteractive: (options?: InteractiveRegistration) => void;
   readonly onPatch: (
     mode: "replace" | "patch",
     data: StateObject,
