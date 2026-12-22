@@ -24,6 +24,7 @@ import {
   nonRetryableGenerationFailure,
 } from "#lib/agent-runner/errors.ts";
 import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
+import { recordAiProviderBudgetDeferred } from "#observability/metrics-ai-budget.ts";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
@@ -132,7 +133,10 @@ export async function runSeasonAgent(
       throw nonRetryableGenerationFailure(error, "ScoutSeasonRefresh");
     }
     const budget = providerBudgetFailure(error);
-    if (budget !== undefined) throw deferredProviderBudget(budget);
+    if (budget !== undefined) {
+      recordAiProviderBudgetDeferred("scout-season-refresh", budget.code);
+      throw deferredProviderBudget(budget);
+    }
     throw error;
   } finally {
     clearInterval(heartbeat);

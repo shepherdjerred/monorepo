@@ -8,11 +8,15 @@ import {
   withLlmSpan,
 } from "@shepherdjerred/llm-observability/span-helpers";
 import { register } from "#observability/metrics.ts";
+import { recordAiProviderBudgetDeferred } from "#observability/metrics-ai-budget.ts";
 import {
   openAiWorkloadKey,
   type OpenAiWorkload,
 } from "#shared/agent/openai-workload-credentials.ts";
-import { rejectOpenAiBudgetResponses } from "#lib/agent-runner/provider-budget.ts";
+import {
+  providerBudgetFailure,
+  rejectOpenAiBudgetResponses,
+} from "#lib/agent-runner/provider-budget.ts";
 
 type Runtime = ReturnType<typeof createLlmRuntime>;
 type RequestGuard = <T>(request: () => Promise<T>) => Promise<T>;
@@ -43,9 +47,12 @@ export function createTemporalLlmRuntime(
   // No up-front credential check: which provider a call needs depends on the
   // model it asks for, and the runtime refuses loudly at that point. Demanding
   // every provider here would stop a Temporal worker that only ever calls one.
-  const fetchProvider = rejectOpenAiBudgetResponses(fetch);
+  const credentials = temporalLlmCredentials(workload);
+  const fetchProvider = rejectOpenAiBudgetResponses(fetch, {
+    gatewayUrl: credentials.gateway?.url,
+  });
   return createLlmRuntime({
-    credentials: temporalLlmCredentials(workload),
+    credentials,
     service: "temporal",
     appName: "shepherdjerred-temporal",
     metricsRegister: register,
@@ -112,6 +119,10 @@ export async function generateBoundedSynthesis(input: {
       },
     );
   } catch (error: unknown) {
+    const budget = providerBudgetFailure(error);
+    if (budget !== undefined) {
+      recordAiProviderBudgetDeferred(input.credentialWorkload, budget.code);
+    }
     console.warn(
       `${input.callSite} synthesis unavailable: ${error instanceof Error ? error.message : String(error)}`,
     );

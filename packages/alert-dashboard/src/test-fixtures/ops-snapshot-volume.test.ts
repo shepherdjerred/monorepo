@@ -259,7 +259,7 @@ describe("the aggregate volume fixture", () => {
       severity: "info",
       title: "claude-code rolling: reset since last reading (was 100%)",
     });
-    // A window that resets within six hours is capped at info, title unchanged.
+    // Subscription quota windows never escalate past info regardless of reset time.
     expect(
       signalById(snapshot, "ai:quota:antigravity:antigravity-3p-5h"),
     ).toMatchObject({
@@ -267,8 +267,15 @@ describe("the aggregate volume fixture", () => {
       title: "antigravity modelScoped: 91% used",
     });
     expect(
+      signalById(snapshot, "ai:quota:claude-code:weekly-opus"),
+    ).toMatchObject({
+      severity: "info",
+      title: "claude-code modelScoped: 97% used",
+    });
+    expect(
       findMetric(findSection(snapshot, "ai"), METRIC_IDS.aiQuotaMaxUsedRatio),
-    ).toMatchObject({ value: 0.97, severity: "error" });
+    ).toMatchObject({ value: 0.97, severity: "info" });
+    expect(findSection(snapshot, "ai").severity).toBe("info");
   });
 
   test("keeps the same signal ids for the unchanged signals", () => {

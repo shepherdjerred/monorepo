@@ -12,11 +12,9 @@ import {
   type AgentTaskSdkResult,
   type AgentTaskSdkRunInput,
 } from "#activities/agent/agent-task-sdk.ts";
-import {
-  AgentTurnExecutionError,
-  deferredProviderBudget,
-} from "#lib/agent-runner/errors.ts";
+import { AgentTurnExecutionError } from "#lib/agent-runner/errors.ts";
 import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
+import { deferAiProviderBudget } from "#observability/metrics-ai-budget.ts";
 import {
   collectDeclaredAgentTaskEvidence,
   mergeAgentTaskEvidence,
@@ -105,7 +103,7 @@ function timeoutAbortController(startToCloseTimeoutMs: number | undefined): {
 function asNonRetryableSdkFailure(error: AgentTurnExecutionError): Error {
   const budget = providerBudgetFailure(error);
   if (budget !== undefined && !error.possiblyAppliedEffects)
-    return deferredProviderBudget(budget);
+    return deferAiProviderBudget("agent-task", budget);
   if (
     !error.authOrQuotaFailure &&
     !error.generationStarted &&

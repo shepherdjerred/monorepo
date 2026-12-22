@@ -654,7 +654,7 @@ function unknownReset(id: string, usedRatio: number): QuotaSamples {
 }
 
 describe("ai quota windows", () => {
-  test("thresholds apply to a window with no known reset", () => {
+  test("windows with no known reset stay informational even when near full", () => {
     expect(
       quotaResult(
         unknownReset("a", 0.5),
@@ -664,10 +664,10 @@ describe("ai quota windows", () => {
     ).toEqual({
       signals: [
         ["ai:quota:claude:a", "ok", "claude weekly: 50% used"],
-        ["ai:quota:claude:b", "warning", "claude weekly: 80% used"],
-        ["ai:quota:claude:c", "error", "claude weekly: 97% used"],
+        ["ai:quota:claude:b", "info", "claude weekly: 80% used"],
+        ["ai:quota:claude:c", "info", "claude weekly: 97% used"],
       ],
-      metric: [0.97, "error"],
+      metric: [0.97, "info"],
     });
   });
 
@@ -744,7 +744,7 @@ describe("ai quota windows", () => {
     });
   });
 
-  test("a weekly window at 96% three days before its reset is an error", () => {
+  test("a weekly window at 96% three days before its reset stays informational", () => {
     expect(
       quotaResult(
         quotaWindow({
@@ -755,12 +755,12 @@ describe("ai quota windows", () => {
         }),
       ),
     ).toEqual({
-      signals: [["ai:quota:claude:7d", "error", "claude weekly: 96% used"]],
-      metric: [0.96, "error"],
+      signals: [["ai:quota:claude:7d", "info", "claude weekly: 96% used"]],
+      metric: [0.96, "info"],
     });
   });
 
-  test("the metric reads only windows that still exist", () => {
+  test("the metric reads only windows that still exist and stays informational", () => {
     expect(
       quotaResult(
         // Stale: reset an hour ago, so its 100% is not the fullest window.
@@ -770,14 +770,14 @@ describe("ai quota windows", () => {
           usedRatio: 1,
           resetInHours: -1,
         }),
-        // Fullest current window, but it clears by itself in three hours.
+        // Fullest current window, capped at info.
         quotaWindow({
           provider: "codex",
           ...session,
           usedRatio: 0.99,
           resetInHours: 3,
         }),
-        // Less full, yet the only one that needs attention.
+        // Weekly window above 80%, also capped at info.
         quotaWindow({
           provider: "claude",
           ...weekly,
@@ -799,10 +799,10 @@ describe("ai quota windows", () => {
           "claude session: reset since last reading (was 100%)",
         ],
         ["ai:quota:codex:5h", "info", "codex session: 99% used"],
-        ["ai:quota:claude:7d", "warning", "claude weekly: 85% used"],
+        ["ai:quota:claude:7d", "info", "claude weekly: 85% used"],
         ["ai:quota:codex:7d", "ok", "codex weekly: 30% used"],
       ],
-      metric: [0.99, "warning"],
+      metric: [0.99, "info"],
     });
   });
 

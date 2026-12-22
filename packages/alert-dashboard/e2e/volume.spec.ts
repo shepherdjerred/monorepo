@@ -376,10 +376,11 @@ test("aggregate: a quota window that has reset is informational, not an error", 
   await expect(soon).toContainText("resets in 1h");
   await expect(soon.getByRole("meter")).toHaveAttribute("data-sev", "info");
 
-  // 97% with days to go is an error in both variants.
+  // 97% with days to go stays informational in the fixed collector:
+  // subscription quotas never escalate to operational alerts.
   const full = quotaRow(page, "Claude Code Weekly Opus quota used");
-  await expect(full).toHaveAttribute("data-sev", "error");
-  await expect(full).toContainText("Error");
+  await expect(full).toHaveAttribute("data-sev", "info");
+  await expect(full).toContainText("Info");
 });
 
 test("per-update: a reset quota window keeps the severity the collector reports", async ({

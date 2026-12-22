@@ -419,7 +419,7 @@ test("AI page explains its status, groups quota by provider and ranks tools", as
   const status = page.locator(".page-status");
   await expect(status).toContainText("Warning");
   await expect(status).toContainText(
-    "2 issues · 1 waiting on you · Metrics need attention",
+    "1 issue · 1 informational signal · 1 waiting on you",
   );
 
   const quota = page.getByRole("table", { name: /^Subscription quota/u });
@@ -446,9 +446,9 @@ test("AI page explains its status, groups quota by provider and ranks tools", as
     has: page.getByRole("meter", { name: "Claude 7d Weekly quota used" }),
   });
   // Severity is the signal's, as data-sev for the colour and a word beside it.
-  await expect(weekly).toHaveAttribute("data-sev", "warning");
+  await expect(weekly).toHaveAttribute("data-sev", "info");
   await expect(weekly).toContainText("84%");
-  await expect(weekly).toContainText("Warning");
+  await expect(weekly).toContainText("Info");
   await expect(weekly).toContainText(/resets in \dd/u);
   await expect(
     quota.getByRole("row").filter({

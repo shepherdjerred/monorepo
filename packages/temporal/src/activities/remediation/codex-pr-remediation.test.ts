@@ -5,6 +5,8 @@ import type {
   RunCodexAgentTurnInput,
 } from "#lib/agent-runner/contract.ts";
 import { AgentTurnExecutionError } from "#lib/agent-runner/errors.ts";
+import { ProviderBudgetExceeded } from "#lib/agent-runner/provider-budget.ts";
+import { readAiProviderBudgetDeferredCount } from "#observability/metrics-ai-budget.ts";
 import {
   REMEDIATION_DISABLED_SUMMARY,
   runCodexPrRemediation,
@@ -63,6 +65,45 @@ function baseLocalRepoDeps(repo: {
         cleanup: () => Promise.resolve(),
       }),
     cloneRepo: () => Promise.resolve(),
+  };
+}
+
+function linkRotSpec() {
+  return {
+    slug: "link-rot",
+    callSite: "link-rot-remediation" as const,
+    failureTypePrefix: "LinkRotRemediation",
+    prTitle: "fix",
+    prWhy: "Why",
+    prWhat: "What",
+    prompt: "Fix",
+    autoMerge: true,
+    isAllowedPath: () => true,
+    verifyAndFilter: () =>
+      Promise.resolve({
+        verifiedFiles: [],
+        resolvedCount: 0,
+        unresolvedCount: 0,
+        verificationSummary: "unused",
+      }),
+  };
+}
+
+function stubRemediationDeps(
+  runAgentTurn: NonNullable<CodexPrRemediationDependencies["runAgentTurn"]>,
+  cleanup: () => Promise<void> = () => Promise.resolve(),
+): CodexPrRemediationDependencies {
+  return {
+    isRemediationEnabled: () => Promise.resolve(true),
+    env: { OPENAI_API_KEY: "dummy-openai-value" },
+    createWorkspace: () =>
+      Promise.resolve({
+        tempDir: "/tmp/fake-remediation",
+        repoDir: "/tmp/fake-remediation/monorepo",
+        cleanup,
+      }),
+    cloneRepo: () => Promise.resolve(),
+    runAgentTurn,
   };
 }
 
@@ -384,38 +425,9 @@ describe("runCodexPrRemediation cancellation and failure cases", () => {
     let cleanedUp = false;
     await expect(
       runCodexPrRemediation(
-        {
-          slug: "link-rot",
-          callSite: "link-rot-remediation",
-          failureTypePrefix: "LinkRotRemediation",
-          prTitle: "fix",
-          prWhy: "Why",
-          prWhat: "What",
-          prompt: "Fix",
-          autoMerge: true,
-          isAllowedPath: () => true,
-          verifyAndFilter: () =>
-            Promise.resolve({
-              verifiedFiles: [],
-              resolvedCount: 0,
-              unresolvedCount: 0,
-              verificationSummary: "unused",
-            }),
-        },
-        {
-          isRemediationEnabled: () => Promise.resolve(true),
-          env: { OPENAI_API_KEY: "dummy-openai-value" },
-          createWorkspace: () =>
-            Promise.resolve({
-              tempDir: "/tmp/fake-remediation",
-              repoDir: "/tmp/fake-remediation/monorepo",
-              cleanup: () => {
-                cleanedUp = true;
-                return Promise.resolve();
-              },
-            }),
-          cloneRepo: () => Promise.resolve(),
-          runAgentTurn: () =>
+        linkRotSpec(),
+        stubRemediationDeps(
+          () =>
             Promise.reject(
               new AgentTurnExecutionError("quota exceeded", {
                 provider: "codex",
@@ -424,12 +436,43 @@ describe("runCodexPrRemediation cancellation and failure cases", () => {
                 authOrQuotaFailure: true,
               }),
             ),
-        },
+          () => {
+            cleanedUp = true;
+            return Promise.resolve();
+          },
+        ),
       ),
     ).rejects.toMatchObject({
       nonRetryable: true,
       type: "LinkRotRemediationPossiblyAppliedFailure",
     } satisfies Partial<ApplicationFailure>);
     expect(cleanedUp).toBe(true);
+  });
+
+  test("records provider budget deferral metric before throwing ProviderBudgetDeferred", async () => {
+    const before = await readAiProviderBudgetDeferredCount(
+      "link-rot-remediation",
+      "project_spend_limit_exceeded",
+    );
+
+    await expect(
+      runCodexPrRemediation(
+        linkRotSpec(),
+        stubRemediationDeps(() =>
+          Promise.reject(
+            new ProviderBudgetExceeded("project_spend_limit_exceeded"),
+          ),
+        ),
+      ),
+    ).rejects.toMatchObject({
+      nonRetryable: true,
+      type: "ProviderBudgetDeferred",
+    } satisfies Partial<ApplicationFailure>);
+
+    const after = await readAiProviderBudgetDeferredCount(
+      "link-rot-remediation",
+      "project_spend_limit_exceeded",
+    );
+    expect(after).toBe(before + 1);
   });
 });

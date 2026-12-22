@@ -1,6 +1,7 @@
 import { AISDKError } from "ai";
 import { StructuredOutputUsageError } from "@shepherdjerred/llm-runtime";
 import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
+import { recordAiProviderBudgetDeferred } from "#observability/metrics-ai-budget.ts";
 
 export const MAX_RATIONALE_CHARS = 600;
 
@@ -27,13 +28,15 @@ export function queueLivenessFailure(
   error: unknown,
 ) {
   const budget = providerBudgetFailure(error);
-  if (budget !== undefined)
+  if (budget !== undefined) {
+    recordAiProviderBudgetDeferred("scout-queue-windows", budget.code);
     return unresolvedQueueCheck(
       findingId,
       queue,
       `Liveness check deferred: ${budget.message}`,
       "provider-budget",
     );
+  }
   if (
     !AISDKError.isInstance(error) &&
     !(error instanceof StructuredOutputUsageError) &&

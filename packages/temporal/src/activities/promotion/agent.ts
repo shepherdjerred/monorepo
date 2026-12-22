@@ -301,6 +301,8 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
     context.heartbeat({ targetId: input.target.id });
   }, 15_000);
   const progress = localProgressHeartbeat(input);
+  const credentialWorkload =
+    input.replyAssignment === undefined ? "storm-promotion" : "reddit-outreach";
   let draft: unknown;
   try {
     await chmod(socket, 0o660);
@@ -319,10 +321,6 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
     files["maintenance.md"] = await promotionMaintenanceContext();
     for (const [name, body] of Object.entries(files))
       await Bun.write(path.join(workdir, name), body);
-    const credentialWorkload =
-      input.replyAssignment === undefined
-        ? "storm-promotion"
-        : "reddit-outreach";
     const env = {
       ...envForProvider("codex", workdir, Bun.env, credentialWorkload),
       PROMOTION_SOCKET: socket,
@@ -424,6 +422,7 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
   } catch (error: unknown) {
     return await failPromotionAgent({
       error,
+      workload: credentialWorkload,
       health: { ...input, targetId: input.target.id },
       diagnostic: {
         store: input.store,

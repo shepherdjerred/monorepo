@@ -14,14 +14,13 @@ export const OPS_POLICY = {
   alertNeedsMeAfterMinutes: 30,
   /** Open PRs untouched this long are stale. */
   pullRequestStaleDays: 7,
-  /** Subscription quota window usage thresholds (0..1). */
+  /**
+   * Subscription quota window informational threshold (0..1). Subscription
+   * quotas are informational only and never escalate past `info`.
+   */
   quotaWarningRatio: 0.8,
   quotaErrorRatio: 0.95,
-  /**
-   * A quota window that resets within this long clears by itself (a 5-hour
-   * rolling window, or a weekly one in its final hours), so it never rates
-   * worse than `info`.
-   */
+  /** Retained for historical policy compatibility; all quota windows cap at `info`. */
   quotaSelfHealingMinutes: 360,
   /** Certificates expiring within this many days warn; half of it errors. */
   certificateExpiryWarningDays: 14,

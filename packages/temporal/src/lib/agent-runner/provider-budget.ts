@@ -7,7 +7,7 @@ export const OPENAI_BUDGET_CODES = [
   "insufficient_quota",
 ] as const;
 
-type OpenAiBudgetCode = (typeof OPENAI_BUDGET_CODES)[number];
+export type OpenAiBudgetCode = (typeof OPENAI_BUDGET_CODES)[number];
 
 export class ProviderBudgetExceeded extends Error {
   constructor(
@@ -36,6 +36,21 @@ function codeIn(value: unknown): OpenAiBudgetCode | undefined {
     : undefined;
 }
 
+function budgetCodeInMessage(value: unknown): OpenAiBudgetCode | undefined {
+  if (typeof value !== "string") return undefined;
+  const direct = codeIn(value);
+  if (direct !== undefined) return direct;
+  if (
+    /\bproject has reached its (?:configured enforced )?spend limit\b/iu.test(
+      value,
+    )
+  )
+    return "project_spend_limit_exceeded";
+  if (/\bexceeded your current quota\b/iu.test(value))
+    return "insufficient_quota";
+  return undefined;
+}
+
 /** The native SDK may omit the JSON envelope and include only its error text. */
 export function providerBudgetFailure(
   error: unknown,
@@ -45,19 +60,30 @@ export function providerBudgetFailure(
   while (cause instanceof Error && !seen.has(cause)) {
     if (cause instanceof ProviderBudgetExceeded) return cause;
     seen.add(cause);
-    const code = codeIn(cause.message);
+    const code = budgetCodeInMessage(cause.message);
     if (code !== undefined) return new ProviderBudgetExceeded(code);
-    if (
-      /\bproject has reached its (?:configured enforced )?spend limit\b/iu.test(
-        cause.message,
-      )
-    )
-      return new ProviderBudgetExceeded("project_spend_limit_exceeded");
-    if (/\bexceeded your current quota\b/iu.test(cause.message))
-      return new ProviderBudgetExceeded("insufficient_quota");
     cause = cause.cause;
   }
   return undefined;
+}
+
+function parseGatewayOrigin(rawUrl: string | undefined): string | undefined {
+  const trimmed = rawUrl?.trim();
+  if (trimmed === undefined || trimmed === "") return undefined;
+  try {
+    return new URL(trimmed).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+function isOpenAiBudgetEndpoint(
+  url: URL,
+  gatewayOrigin: string | undefined,
+): boolean {
+  if (url.hostname === "api.openai.com") return true;
+  if (!/(?:^|\/)openai\/v1(?:\/|$)/u.test(url.pathname)) return false;
+  return gatewayOrigin === undefined || url.origin === gatewayOrigin;
 }
 
 type BudgetFetch = (
@@ -65,24 +91,36 @@ type BudgetFetch = (
   init?: Parameters<typeof fetch>[1],
 ) => Promise<Response>;
 
+function extractOpenAiBudgetCode(data: unknown): OpenAiBudgetCode | undefined {
+  if (typeof data !== "object" || data === null || !("error" in data))
+    return undefined;
+  const body = data.error;
+  if (typeof body !== "object" || body === null) return undefined;
+  return (
+    codeIn("code" in body ? body.code : undefined) ??
+    codeIn("type" in body ? body.type : undefined) ??
+    budgetCodeInMessage("message" in body ? body.message : undefined)
+  );
+}
+
 /** Keep provider limits out of the AI SDK's ordinary HTTP 429 retry path. */
-export function rejectOpenAiBudgetResponses(fetcher: BudgetFetch): BudgetFetch {
+export function rejectOpenAiBudgetResponses(
+  fetcher: BudgetFetch,
+  options: { readonly gatewayUrl?: string | undefined } = {},
+): BudgetFetch {
   return async (input, init) => {
     const response = await fetcher(input, init);
     if (response.status !== 429) return response;
     const url = new URL(input instanceof Request ? input.url : input);
-    if (url.hostname !== "api.openai.com") return response;
+    const configuredGatewayUrl =
+      "gatewayUrl" in options ? options.gatewayUrl : Bun.env["LLM_GATEWAY_URL"];
+    if (!isOpenAiBudgetEndpoint(url, parseGatewayOrigin(configuredGatewayUrl)))
+      return response;
     const data: unknown = await response
       .clone()
       .json()
       .catch(() => null);
-    if (typeof data !== "object" || data === null || !("error" in data))
-      return response;
-    const body = data.error;
-    if (typeof body !== "object" || body === null) return response;
-    const code =
-      codeIn("code" in body ? body.code : undefined) ??
-      codeIn("type" in body ? body.type : undefined);
+    const code = extractOpenAiBudgetCode(data);
     if (code !== undefined)
       throw new ProviderBudgetExceeded(
         code,

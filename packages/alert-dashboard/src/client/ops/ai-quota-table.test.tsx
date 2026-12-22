@@ -54,7 +54,7 @@ const WINDOWS: readonly Signal[] = [
     usedRatio: 1,
     resetsAt: "2026-11-20T11:57:00Z",
   }),
-  quota("ai:quota:claude-code:weekly-opus", "error", {
+  quota("ai:quota:claude-code:weekly-opus", "info", {
     provider: "claude-code",
     windowId: "weekly-opus",
     windowKind: "modelScoped",
@@ -118,15 +118,15 @@ describe("QuotaTable", () => {
 
   it("colours a row by its signal's severity and names that severity", () => {
     const html = render(WINDOWS);
-    const error = rowWith(html, "Weekly · Opus");
-    expect(error).toContain('class="quota-row" data-sev="error"');
-    expect(error).toContain('class="ui-meter" data-sev="error"');
-    expect(error).toMatch(/<svg[^>]*class="[^"]*ui-glyph-icon"/u);
-    expect(error).toContain('<span class="ui-glyph-label">Error</span>');
-    expect(error).toContain("resets in 2d");
+    // Subscription quotas above 80% stay informational so meters and reset
+    // countdowns remain visible without raising operational alerts.
+    const high = rowWith(html, "Weekly · Opus");
+    expect(high).toContain('class="quota-row" data-sev="info"');
+    expect(high).toContain('class="ui-meter" data-sev="info"');
+    expect(high).toMatch(/<svg[^>]*class="[^"]*ui-glyph-icon"/u);
+    expect(high).toContain('<span class="ui-glyph-label">Info</span>');
+    expect(high).toContain("resets in 2d");
 
-    // 91% is past the error threshold, but the collector capped the window
-    // at info because it resets soon; the page does not second-guess that.
     const capped = rowWith(html, "Third-party · 5h");
     expect(capped).toContain('class="quota-row" data-sev="info"');
     expect(capped).toContain('class="ui-meter" data-sev="info"');

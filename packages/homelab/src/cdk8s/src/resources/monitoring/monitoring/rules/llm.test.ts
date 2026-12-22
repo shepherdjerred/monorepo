@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
 import {
   getLlmRuleGroups,
+  LLM_BILLED_PROJECT_CAP_WARNING_RATIO,
   LLM_DAILY_SPEND_CRITICAL_USD,
   LLM_DAILY_SPEND_WARNING_USD,
   LLM_GATEWAY_ERROR_RATE_WARNING_RATIO,
   LLM_GATEWAY_MIN_REQUESTS_FOR_ERROR_RATE,
-  LLM_GATEWAY_SUBSCRIPTION_QUOTA_WARNING_RATIO,
+  LLM_GATEWAY_UPSTREAM_QUOTA_MIN_REJECTIONS,
   LLM_LONG_CONTEXT_DAILY_WARNING_USD,
   LLM_UNATTRIBUTED_WEEKLY_GAP_USD,
   LLM_WEEKLY_SPEND_CRITICAL_USD,
@@ -39,15 +40,18 @@ test("keeps LLM recording and runtime alert coverage together", () => {
   for (const retired of [
     "byok",
     'type="actual"',
-    "upstream",
+    'type="upstream"',
+    'type=~"actual|upstream"',
     "llm:cost_discrepancy:rate5m",
     "openai_usage_reconciliation_last_success_timestamp_seconds",
     "ai_usage_",
     "ai_subscription_",
     "llm_external_",
+    "gateway_subscription_quota_used_ratio",
   ]) {
     expect(serialized.toLowerCase()).not.toContain(retired.toLowerCase());
   }
+  expect(alertNamed("LlmGatewaySubscriptionQuotaHigh")).toBeUndefined();
 });
 
 test("alerts on live and provider-billed LLM spend", () => {
@@ -61,6 +65,8 @@ test("alerts on live and provider-billed LLM spend", () => {
     ["LlmUnattributedBilledSpendHigh", "warning"],
     ["LlmLongContextSpendHigh", "warning"],
     ["LlmWorkloadCostSpike", "warning"],
+    ["LlmBilledProjectCapApproaching", "warning"],
+    ["LlmBilledProjectCapExceeded", "critical"],
     ["LlmBilledReconciliationStale", "warning"],
     ["TemporalAiProviderBudgetDeferred", "warning"],
   ] as const) {
@@ -127,6 +133,33 @@ test("alerts on live and provider-billed LLM spend", () => {
   );
 });
 
+test("alerts when active API projects approach or exceed their monthly cap", () => {
+  const capApproaching = alertNamed("LlmBilledProjectCapApproaching");
+  expect(capApproaching?.for).toBe("15m");
+  expect(capApproaching?.expr?.value).toContain(
+    'llm_billed_cost_usd{account_status="active",window="mtd"}',
+  );
+  expect(capApproaching?.expr?.value).toContain(
+    'llm_billed_project_cap_usd{cap_status="api-managed"}',
+  );
+  expect(capApproaching?.expr?.value).toContain(
+    `>= ${LLM_BILLED_PROJECT_CAP_WARNING_RATIO.toString()}`,
+  );
+  expect(capApproaching?.expr?.value).toContain("< 1");
+
+  const capExceeded = alertNamed("LlmBilledProjectCapExceeded");
+  expect(capExceeded?.for).toBe("5m");
+  expect(capExceeded?.expr?.value).toContain(
+    'llm_billed_cost_usd{account_status="active",window="mtd"}',
+  );
+  expect(capExceeded?.expr?.value).toContain(
+    ">= on(provider, account_id, account) group_left()",
+  );
+  expect(capExceeded?.expr?.value).toContain(
+    'llm_billed_project_cap_usd{cap_status="api-managed"}',
+  );
+});
+
 test("keeps a budget deferral attributable to its workload and provider code", () => {
   const deferred = alertNamed("TemporalAiProviderBudgetDeferred")?.expr?.value;
   expect(deferred).toContain("sum by (workload, code)");
@@ -170,12 +203,15 @@ test("covers llm-gateway recording and alert rules using exact metrics from metr
   for (const [name, severity] of [
     ["LlmGatewayHighErrorRate", "warning"],
     ["LlmGatewayBudgetRejected", "warning"],
-    ["LlmGatewaySubscriptionQuotaHigh", "warning"],
+    ["LlmGatewayUpstreamQuotaRejected", "warning"],
     ["LlmGatewayApiDailySpendHigh", "warning"],
   ] as const) {
     const rule = alertNamed(name);
     expect(rule?.labels).toEqual({ severity, category: "llm" });
-    // Avoid apostrophes alongside escaped Go templates (breaks Helm YAML parsing).
+  }
+
+  // Avoid apostrophes alongside escaped Go templates (breaks Helm YAML parsing).
+  for (const rule of rules) {
     for (const value of Object.values(rule?.annotations ?? {})) {
       if (value.includes('{{ "{{" }}')) {
         expect(value).not.toContain("'");
@@ -184,7 +220,13 @@ test("covers llm-gateway recording and alert rules using exact metrics from metr
   }
 
   const errorRateExpr = alertNamed("LlmGatewayHighErrorRate")?.expr?.value;
-  expect(errorRateExpr).toContain('gateway_llm_requests_total{status=~"5.."}');
+  expect(errorRateExpr).toContain(
+    'gateway_llm_requests_total{billing_mode="api",status=~"5.."}',
+  );
+  expect(errorRateExpr).toContain(
+    'gateway_llm_requests_total{billing_mode="api"}',
+  );
+  expect(errorRateExpr).not.toContain("sum by (provider, billing_mode)");
   expect(errorRateExpr).toContain(
     `> ${LLM_GATEWAY_ERROR_RATE_WARNING_RATIO.toString()}`,
   );
@@ -197,11 +239,16 @@ test("covers llm-gateway recording and alert rules using exact metrics from metr
   expect(budgetExpr).toContain("sum by (provider, caller)");
   expect(budgetExpr).toContain("increase(gateway_budget_rejected_total[15m])");
 
-  const quotaExpr = alertNamed("LlmGatewaySubscriptionQuotaHigh")?.expr?.value;
-  expect(quotaExpr).toContain(
-    `max by (provider, host, window_id) (gateway_subscription_quota_used_ratio) >= ${LLM_GATEWAY_SUBSCRIPTION_QUOTA_WARNING_RATIO.toString()}`,
+  const upstreamQuotaExpr = alertNamed("LlmGatewayUpstreamQuotaRejected")?.expr
+    ?.value;
+  expect(upstreamQuotaExpr).toContain("sum by (provider, caller)");
+  expect(upstreamQuotaExpr).toContain(
+    'increase(gateway_llm_requests_total{billing_mode="api",status="429"}[15m])',
   );
-  expect(alertNamed("LlmGatewaySubscriptionQuotaHigh")?.for).toBe("5m");
+  expect(upstreamQuotaExpr).toContain(
+    `>= ${LLM_GATEWAY_UPSTREAM_QUOTA_MIN_REJECTIONS.toString()}`,
+  );
+  expect(alertNamed("LlmGatewayUpstreamQuotaRejected")?.for).toBe("5m");
 
   const spendExpr = alertNamed("LlmGatewayApiDailySpendHigh")?.expr?.value;
   expect(spendExpr).toContain('gateway_llm_cost_usd_total{billing_mode="api"}');

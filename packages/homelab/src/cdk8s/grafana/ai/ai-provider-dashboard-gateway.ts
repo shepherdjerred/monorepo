@@ -48,7 +48,7 @@ export function addLlmGatewayPanels(
     createTimeseriesPanel({
       title: "Gateway 5xx Error Ratio",
       description:
-        "Share of llm-gateway requests returning 5xx responses over the trailing 5m, grouped by provider and billing mode. LlmGatewayHighErrorRate fires above 5%.",
+        "Share of llm-gateway requests returning 5xx responses over the trailing 5m, grouped by provider and billing mode. LlmGatewayHighErrorRate fires above 5% for API-billed requests.",
       targets: [
         {
           query: `(sum by (provider, billing_mode) (rate(gateway_llm_requests_total{${gatewayFilter},status=~"5.."}[5m])) / clamp_min(sum by (provider, billing_mode) (rate(gateway_llm_requests_total{${gatewayFilter}}[5m])), 1e-9)) or on() vector(0)`,
@@ -133,7 +133,7 @@ export function addLlmGatewayPanels(
     createTimeseriesPanel({
       title: "Gateway Subscription Quota Utilization",
       description:
-        "Current subscription quota utilization ratio (0 to 1) reported via llm-gateway CONNECT proxy snapshots, by provider, host, and quota window. LlmGatewaySubscriptionQuotaHigh fires at 90%.",
+        "Current subscription quota utilization ratio (0 to 1) reported via llm-gateway CONNECT proxy snapshots, by provider, host, and quota window.",
       targets: [
         {
           query:

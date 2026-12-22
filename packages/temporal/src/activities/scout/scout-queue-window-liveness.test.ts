@@ -4,6 +4,8 @@ import {
   type LlmCallMetadata,
 } from "@shepherdjerred/llm-runtime";
 import { describe, expect, test } from "vitest";
+import { ProviderBudgetExceeded } from "#lib/agent-runner/provider-budget.ts";
+import { readAiProviderBudgetDeferredCount } from "#observability/metrics-ai-budget.ts";
 import {
   acceptLivenessVerdict,
   livenessResearchPrompt,
@@ -286,6 +288,30 @@ describe("queue liveness boundary failures", () => {
     await expect(verifyQueueLiveness(INPUT, llm)).rejects.toThrow(
       "OPENAI_API_KEY is required",
     );
+  });
+
+  test("records provider budget deferral metric when liveness check hits spend limit", async () => {
+    const before = await readAiProviderBudgetDeferredCount(
+      "scout-queue-windows",
+      "project_spend_limit_exceeded",
+    );
+    const llm: QueueLivenessLlm = {
+      research: () =>
+        Promise.reject(
+          new ProviderBudgetExceeded("project_spend_limit_exceeded"),
+        ),
+      finalize: () => Promise.reject(new Error("unreachable")),
+    };
+    const check = await verifyQueueLiveness(INPUT, llm);
+    expect(check).toMatchObject({
+      status: "unknown",
+      errorClass: "provider-budget",
+    });
+    const after = await readAiProviderBudgetDeferredCount(
+      "scout-queue-windows",
+      "project_spend_limit_exceeded",
+    );
+    expect(after).toBe(before + 1);
   });
 });
 

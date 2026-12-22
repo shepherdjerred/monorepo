@@ -1,10 +1,7 @@
 import type { PrometheusSample } from "@shepherdjerred/ops-clients/prometheus.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
 import { quotaWindowSeverity } from "@shepherdjerred/ops-model/quota.ts";
-import {
-  worstSeverity,
-  type Severity,
-} from "@shepherdjerred/ops-model/severity.ts";
+import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
 import type { SignalInput } from "@shepherdjerred/ops-model/snapshot.ts";
 import { mapProviderSpend } from "./ai/provider-spend.ts";
 import { metricsLink } from "./ops-links.ts";
@@ -102,7 +99,7 @@ type QuotaWindow = {
    * exists, and the tracker has not reported the new one yet.
    */
   resetPassed: boolean;
-  severity: Severity;
+  severity: Extract<Severity, "ok" | "info">;
 };
 
 function quotaWindows(
@@ -315,9 +312,11 @@ export function mapAi(samples: AiSamples, now: Date): OpsCollection {
         label: "Fullest quota window",
         value: maxQuota,
         unit: "ratio",
-        severity: worstSeverity(
-          currentWindows.map((window) => window.severity),
-        ),
+        // Subscription quotas are informational only and never escalate to
+        // operational warning/error alerts.
+        severity: currentWindows.some((window) => window.severity === "info")
+          ? "info"
+          : "ok",
       }),
     ],
     changes: [],
