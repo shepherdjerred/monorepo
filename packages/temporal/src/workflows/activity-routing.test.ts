@@ -13,7 +13,11 @@ async function typescriptFiles(directory: string): Promise<string[]> {
           ? []
           : typescriptFiles(entryPath);
       }
-      return entry.isFile() && entry.name.endsWith(".ts") ? [entryPath] : [];
+      return entry.isFile() &&
+        entry.name.endsWith(".ts") &&
+        !entry.name.endsWith(".test.ts")
+        ? [entryPath]
+        : [];
     }),
   );
   return nested.flat();
