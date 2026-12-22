@@ -3,34 +3,22 @@
 # A builder stage runs `xcaddy build` to compile a custom Caddy binary with the
 # S3 proxy module, then the binary is copied into the runtime Caddy Alpine image.
 #
-# Uses shepherdjerred/caddy-s3-proxy as a drop-in for the upstream lindenlab
-# module — keeps the import path so existing Caddyfiles work, but adds native
-# HEAD support, fixes the 304-on-index regression, and returns 206 +
-# Accept-Ranges on byte-range requests (Safari refuses to play video from
-# origins that answer 200 to Range requests). The pinned source is patched
-# locally to flush Caddy's deferred response headers and preserve the object's
-# Content-Length before streaming. Cloudflare needs that length to serve ranges
-# for large downloads. The build tests full and partial HTTP response framing.
+# Uses the permanent in-repo fork of lindenlab/caddy-s3-proxy under `./plugin/`
+# as a drop-in for the upstream module — keeps the `github.com/lindenlab/caddy-s3-proxy`
+# import path so existing Caddyfiles work, while integrating native HEAD support,
+# the 304-on-index fix, 206 + Accept-Ranges on byte-range requests (Safari refuses
+# to play video from origins that answer 200 to Range requests), Caddy deferred
+# header flushing with authoritative Content-Length preservation (needed by
+# Cloudflare to serve byte ranges for large downloads), and missing-directory
+# 404.html error-page handling.
 
 # renovate: datasource=docker depName=caddy
 ARG SMOKE_SOURCE=runtime
 FROM caddy:2.11.9-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee41e11405873e5931f37 AS builder
 
-# xcaddy --with module for the S3 proxy plugin. The fork keeps the upstream
-# import path and adds HEAD support, the 304-on-index fix, and 206/Accept-Ranges
-# on byte-range responses. The source commit is pinned because the compatibility
-# patch below must be applied to the exact tree it was reviewed against.
-COPY caddy-s3proxy-header-flush.patch /tmp/caddy-s3proxy-header-flush.patch
-COPY caddy-s3proxy-directory-404.patch /tmp/caddy-s3proxy-directory-404.patch
-COPY get_object_test.go /tmp/get_object_test.go
-RUN git init /tmp/caddy-s3-proxy \
-  && git -C /tmp/caddy-s3-proxy remote add origin https://github.com/shepherdjerred/caddy-s3-proxy.git \
-  && git -C /tmp/caddy-s3-proxy fetch --depth 1 origin 2333a6ed263df951a2a017ef248af8c97fbf8b42 \
-  && git -C /tmp/caddy-s3-proxy checkout --detach FETCH_HEAD \
-  && git -C /tmp/caddy-s3-proxy apply --unidiff-zero /tmp/caddy-s3proxy-header-flush.patch \
-  && git -C /tmp/caddy-s3-proxy apply /tmp/caddy-s3proxy-directory-404.patch \
-  && cp /tmp/get_object_test.go /tmp/caddy-s3-proxy/archive_get_object_test.go \
-  && go -C /tmp/caddy-s3-proxy test -run '^Test(ArchiveResponseLength|ConditionalResponse|MissingDirectoryServes404Page)$' ./... \
+# xcaddy --with module for the permanent in-repo S3 proxy plugin fork.
+COPY plugin/ /tmp/caddy-s3-proxy/
+RUN go -C /tmp/caddy-s3-proxy test ./... \
   && xcaddy build --with github.com/lindenlab/caddy-s3-proxy=/tmp/caddy-s3-proxy
 
 # renovate: datasource=docker depName=caddy

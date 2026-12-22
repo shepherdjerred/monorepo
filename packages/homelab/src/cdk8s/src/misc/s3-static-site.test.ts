@@ -273,7 +273,8 @@ describe("generateCaddyfile", () => {
 
   it("does NOT strip conditional headers (relies on caddy-s3-proxy fork that handles 304 natively)", () => {
     // These were workarounds for lindenlab/caddy-s3-proxy#63 — removed once
-    // the fork supports HEAD natively and surfaces 304s from index lookups.
+    // the in-repo fork (`packages/homelab/images/caddy-s3proxy/plugin/`)
+    // supported HEAD natively and surfaced 304s from index lookups.
     // Keeping them would force RSS readers and browsers to re-download the
     // full body on every poll instead of getting a cheap 304.
     expect(out).not.toContain("request_header -If-Modified-Since");
