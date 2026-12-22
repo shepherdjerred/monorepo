@@ -84,14 +84,9 @@ function temporalServerEgress() {
   };
 }
 
-// Every domain worker built on createTemporalDomainWorker() with
-// featureFlagsEnabled left at its default boots with
-// temporalFeatureFlagEnvironment() so it can read the
-// temporal-call-graph-tracing flag over the credentialless Flags evaluation
-// port (7361). `repo-worker` instead connects to port 7360 (which serves both
-// credentialless snapshots and authenticated inventory reconciliation) via
-// `temporal-repo-flags-netpol`, and the credentialless central-workflows track
-// keeps its own narrower NetworkPolicy (`temporal-central-workflows-netpol`).
+// Most domain workers boot with temporalFeatureFlagEnvironment() (port 7361).
+// `repo-worker` uses port 7360 via `temporal-repo-flags-netpol`;
+// `central-workflows` uses `temporal-central-workflows-netpol`.
 const FLAGS_CONSUMER_COMPONENTS = [
   "gateway",
   "home-worker",
@@ -104,53 +99,35 @@ const FLAGS_CONSUMER_COMPONENTS = [
   "promotion-worker",
 ] as const;
 
-function createTemporalWorkersFlagsEgressPolicy(chart: Chart): void {
-  new KubeNetworkPolicy(chart, "temporal-workers-flags-egress", {
-    metadata: { name: "temporal-workers-flags-egress" },
+function createComponentEgressPolicy(
+  chart: Chart,
+  name: string,
+  components: readonly string[],
+  egress: ReturnType<typeof flagsEgress>[],
+): void {
+  new KubeNetworkPolicy(chart, name, {
+    metadata: { name },
     spec: {
       podSelector: {
         matchExpressions: [
-          {
-            key: "component",
-            operator: "In",
-            values: [...FLAGS_CONSUMER_COMPONENTS],
-          },
+          { key: "component", operator: "In", values: [...components] },
         ],
       },
       policyTypes: ["Egress"],
-      egress: [flagsEgress()],
+      egress,
     },
   });
 }
 
-function createTemporalWorkersSeaweedfsEgressPolicy(chart: Chart): void {
-  new KubeNetworkPolicy(chart, "temporal-workers-seaweedfs-netpol", {
-    metadata: { name: "temporal-workers-seaweedfs-netpol" },
-    spec: {
-      podSelector: {
-        matchExpressions: [
-          {
-            key: "component",
-            operator: "In",
-            values: [
-              "reports-worker",
-              "repo-worker",
-              "scout-worker",
-              "discord-archive-worker",
-              // Reads the Glitter corpus the archive worker writes
-              // (`DISCORD_ARCHIVE_S3_ENDPOINT`).
-              "glitter-context-worker",
-              // The Red Warfare recording archive on the mining-reset queue.
-              "infra-worker",
-            ],
-          },
-        ],
-      },
-      policyTypes: ["Egress"],
-      egress: [seaweedfsEgress()],
-    },
-  });
-}
+const SEAWEEDFS_CONSUMER_COMPONENTS = [
+  "reports-worker",
+  "repo-worker",
+  "scout-worker",
+  "discord-archive-worker",
+  "glitter-context-worker",
+  "infra-worker",
+  "monarch-worker",
+] as const;
 
 const LLM_GATEWAY_CONSUMER_COMPONENTS = [
   "infra-worker",
@@ -162,32 +139,45 @@ const LLM_GATEWAY_CONSUMER_COMPONENTS = [
   "renovate-proposal-worker",
 ] as const;
 
-function createTemporalWorkersLlmGatewayEgressPolicy(chart: Chart): void {
-  new KubeNetworkPolicy(chart, "temporal-workers-llm-gateway-egress", {
-    metadata: { name: "temporal-workers-llm-gateway-egress" },
-    spec: {
-      podSelector: {
-        matchExpressions: [
-          {
-            key: "component",
-            operator: "In",
-            values: [...LLM_GATEWAY_CONSUMER_COMPONENTS],
-          },
-        ],
-      },
-      policyTypes: ["Egress"],
-      egress: [llmGatewayEgress()],
-    },
-  });
+const BASE_WORKER_COMPONENTS = [
+  "gateway",
+  "home-worker",
+  "reports-worker",
+  "infra-worker",
+  "repo-worker",
+  "scout-worker",
+  "discord-archive-worker",
+  "glitter-context-worker",
+  "billing-worker",
+  "monarch-worker",
+] as const;
+
+function createSharedComponentEgressPolicies(chart: Chart): void {
+  createComponentEgressPolicy(
+    chart,
+    "temporal-workers-flags-egress",
+    FLAGS_CONSUMER_COMPONENTS,
+    [flagsEgress()],
+  );
+  createComponentEgressPolicy(
+    chart,
+    "temporal-workers-llm-gateway-egress",
+    LLM_GATEWAY_CONSUMER_COMPONENTS,
+    [llmGatewayEgress()],
+  );
+  createComponentEgressPolicy(
+    chart,
+    "temporal-workers-seaweedfs-netpol",
+    SEAWEEDFS_CONSUMER_COMPONENTS,
+    [seaweedfsEgress()],
+  );
 }
 
 export function createTemporalWorkerNetworkPolicies(
   chart: Chart,
   agentsEnabled = AGENTS_ACTIVE,
 ): void {
-  createTemporalWorkersFlagsEgressPolicy(chart);
-  createTemporalWorkersLlmGatewayEgressPolicy(chart);
-  createTemporalWorkersSeaweedfsEgressPolicy(chart);
+  createSharedComponentEgressPolicies(chart);
 
   new KubeNetworkPolicy(chart, "temporal-errors-egress", {
     spec: {
@@ -222,17 +212,7 @@ export function createTemporalWorkerNetworkPolicies(
     },
   });
 
-  for (const component of [
-    "gateway",
-    "home-worker",
-    "reports-worker",
-    "infra-worker",
-    "repo-worker",
-    "scout-worker",
-    "discord-archive-worker",
-    "glitter-context-worker",
-    "billing-worker",
-  ]) {
+  for (const component of BASE_WORKER_COMPONENTS) {
     new KubeNetworkPolicy(chart, `${component}-network-policy`, {
       metadata: { name: `temporal-${component}-netpol` },
       spec: {

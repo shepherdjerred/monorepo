@@ -48,6 +48,8 @@ export const TASK_QUEUES = {
   MAINTENANCE: "maintenance",
   /** Official provider usage and cost reconciliation with isolated credentials. */
   BILLING: "billing",
+  /** Isolated Monarch Money daily data export to SeaweedFS S3. */
+  MONARCH: "monarch",
   /** Scheduled chat waiters, isolated from unrelated repository automation. */
   AGENT_CHAT_DISPATCH: "agent-chat-dispatch",
   /** Run-pinned chat updates; separate from dispatchers awaiting their receipts. */
@@ -106,6 +108,7 @@ export const TaskQueueSchema = z.enum([
   TASK_QUEUES.SCOUT,
   TASK_QUEUES.MAINTENANCE,
   TASK_QUEUES.BILLING,
+  TASK_QUEUES.MONARCH,
   TASK_QUEUES.AGENT_CHAT_DISPATCH,
   TASK_QUEUES.AGENT_CHAT_RECEIPTS,
   TASK_QUEUES.AGENT_CHAT_INGRESS,

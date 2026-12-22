@@ -25,6 +25,7 @@ const REPORT_RECEIPT_ACTIVATION = "2026-08-11T23:52:18.000Z";
 const SCANNER_REPORT_ACTIVATION = "2026-09-01T00:00:00.000Z";
 const HUB_CATALOG_REPORT_ACTIVATION = "2026-11-23T00:00:00.000Z";
 const GIT_BACKUP_REPORT_ACTIVATION = "2026-11-25T00:00:00.000Z";
+const MONARCH_EXPORT_REPORT_ACTIVATION = "2026-12-25T00:00:00.000Z";
 
 export function defaultReportGraceHours(cadenceHours: number): number {
   if (cadenceHours < 24) return 0.5;
@@ -108,5 +109,12 @@ export const REPORT_SCHEDULE_REGISTRY: readonly ReportScheduleRegistration[] = [
     cadenceHours: 24,
     graceHours: 4,
     receiptRequiredAfter: GIT_BACKUP_REPORT_ACTIVATION,
+  },
+  {
+    scheduleId: "monarch-export-daily",
+    reportType: "monarch-export",
+    cadenceHours: 24,
+    graceHours: 4,
+    receiptRequiredAfter: MONARCH_EXPORT_REPORT_ACTIVATION,
   },
 ];

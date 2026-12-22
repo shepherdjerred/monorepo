@@ -118,6 +118,7 @@ export function reportMailboxForType(reportType: string): MailboxPair {
       return OPS_MAILBOXES.reports.dependencies;
     case "homelab-audit":
     case "git-backup":
+    case "monarch-export":
       return OPS_MAILBOXES.reports.ops;
     case "scout-data-dragon":
     case "scout-lane-priors":

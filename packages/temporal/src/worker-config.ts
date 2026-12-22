@@ -17,6 +17,7 @@ import {
   scoutActivities,
   maintenanceWorkerActivities,
   billingActivities,
+  monarchWorkerActivities,
 } from "./activities/index.ts";
 import { TASK_QUEUES, type TaskQueue } from "./shared/task-queues.ts";
 import {
@@ -59,6 +60,7 @@ export type QueueWorkerRole =
   | "maintenance"
   | "media-network"
   | "media-files"
+  | "monarch"
   | "repo"
   | "merge"
   | "renovate-proposal"
@@ -171,6 +173,13 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     role: "billing",
     taskQueue: TASK_QUEUES.BILLING,
     activities: billingActivities,
+    maxConcurrentActivityTaskExecutions: 1,
+  },
+  {
+    kind: "activity",
+    role: "monarch",
+    taskQueue: TASK_QUEUES.MONARCH,
+    activities: monarchWorkerActivities,
     maxConcurrentActivityTaskExecutions: 1,
   },
   {

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "login": "bun run scripts/monarch-browser-login.ts",
+    "login:sync": "bun run scripts/monarch-browser-login.ts --sync-1password",
     "login:password": "bun run scripts/monarch-login.ts",
     "login:browser": "bun run scripts/monarch-browser-login.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",

@@ -332,6 +332,34 @@ const SUBJECT_CASES = [
     verdict: "inconclusive",
     expected: "The Storm promotion: Run failed",
   },
+  {
+    reportType: "monarch-export",
+    title: "Daily Monarch Money data export",
+    execution: "complete",
+    verdict: "clear",
+    expected: "Monarch export: Data verified (unchanged)",
+  },
+  {
+    reportType: "monarch-export",
+    title: "Daily Monarch Money data export",
+    execution: "complete",
+    verdict: "changed",
+    expected: "Monarch export: Daily snapshot archived",
+  },
+  {
+    reportType: "monarch-export",
+    title: "Daily Monarch Money data export",
+    execution: "complete",
+    verdict: "attention",
+    expected: "Monarch export: Session expired — refresh required",
+  },
+  {
+    reportType: "monarch-export",
+    title: "Daily Monarch Money data export",
+    execution: "failed",
+    verdict: "inconclusive",
+    expected: "Monarch export: Run failed",
+  },
 ] satisfies SubjectCase[];
 
 describe("ReportEnvelopeV1", () => {
@@ -347,7 +375,7 @@ describe("ReportEnvelopeV1", () => {
         }),
       ).toBe(subjectCase.expected);
     }
-    expect(TAILORED_REPORT_TYPES).toHaveLength(11);
+    expect(TAILORED_REPORT_TYPES).toHaveLength(12);
     expect(
       TAILORED_REPORT_TYPES.every((reportType) =>
         hasTailoredReportPresentation(reportType),
@@ -355,6 +383,7 @@ describe("ReportEnvelopeV1", () => {
     ).toBe(true);
     expect(reportEyebrow("storm-promotion")).toBe("The Storm Promotion");
     expect(reportEyebrow("git-backup")).toBe("Git Backup");
+    expect(reportEyebrow("monarch-export")).toBe("Monarch Export");
   });
 
   test("derives PR-aware changed subjects when remediation includes a PR URL", () => {

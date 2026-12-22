@@ -48,3 +48,50 @@ export const gitBackupDurationSeconds = new Histogram({
   buckets: [10, 30, 60, 180, 300, 600, 1200, 1800, 3600, 7200],
   registers: [register],
 });
+
+// ---------------------------------------------------------------------------
+// monarch-export-daily workflow metrics (temporal-monarch-worker)
+// ---------------------------------------------------------------------------
+
+export const monarchExportLastSuccessTimestampSeconds = new Gauge({
+  name: "monarch_export_last_success_timestamp_seconds",
+  help: "Unix timestamp of the last successful daily Monarch Money data export",
+  registers: [register],
+});
+
+export const monarchExportAuthExpired = new Gauge({
+  name: "monarch_export_auth_expired",
+  help: "Whether the stored Monarch Money browser session is expired (1) or healthy (0)",
+  registers: [register],
+});
+
+export const monarchExportSessionExpiresTimestampSeconds = new Gauge({
+  name: "monarch_export_session_expires_timestamp_seconds",
+  help: "Unix timestamp when the stored Monarch Money session_id cookie expires",
+  registers: [register],
+});
+
+export const monarchExportAccountsTotal = new Gauge({
+  name: "monarch_export_accounts_total",
+  help: "Number of Monarch Money accounts included in the latest export",
+  registers: [register],
+});
+
+export const monarchExportTransactionsTotal = new Gauge({
+  name: "monarch_export_transactions_total",
+  help: "Number of Monarch Money transactions included in the latest export",
+  registers: [register],
+});
+
+export const monarchExportBalanceRowsTotal = new Gauge({
+  name: "monarch_export_balance_rows_total",
+  help: "Number of daily account balance rows included in the latest export",
+  registers: [register],
+});
+
+export const monarchExportDurationSeconds = new Histogram({
+  name: "monarch_export_duration_seconds",
+  help: "Wall-clock duration of daily Monarch Money data export runs in seconds",
+  buckets: [1, 5, 10, 30, 60, 120, 300, 600],
+  registers: [register],
+});

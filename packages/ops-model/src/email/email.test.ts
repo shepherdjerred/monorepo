@@ -60,6 +60,9 @@ describe("mailbox validation and semantic routing", () => {
     expect(reportMailboxForType("git-backup")).toEqual(
       OPS_MAILBOXES.reports.ops,
     );
+    expect(reportMailboxForType("monarch-export")).toEqual(
+      OPS_MAILBOXES.reports.ops,
+    );
     for (const scoutType of [
       "scout-data-dragon",
       "scout-lane-priors",

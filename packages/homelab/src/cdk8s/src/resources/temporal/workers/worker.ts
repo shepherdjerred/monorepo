@@ -41,8 +41,10 @@ import {
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
 import { createTemporalPromotionWorker } from "./promotion-worker.ts";
 import { createTemporalRenovateProposalWorker } from "./renovate-proposal-worker.ts";
+import { createTemporalMonarchWorker } from "./monarch-worker.ts";
 import {
   createBillingWorkerSecrets,
+  createOperationsSecretVolumes,
   createWebInsightsWorkerSecrets,
 } from "./worker-secrets.ts";
 import {
@@ -75,6 +77,10 @@ export function createTemporalWorkerDeployment(
     temporalSecret: secret,
   });
   createTemporalRenovateProposalWorker(chart, {
+    serverServiceName: props.serverServiceName,
+    temporalSecret: secret,
+  });
+  const monarchDeployment = createTemporalMonarchWorker(chart, {
     serverServiceName: props.serverServiceName,
     temporalSecret: secret,
   });
@@ -233,48 +239,8 @@ export function createTemporalWorkerDeployment(
   // Snapshots the golden CI workspace and selects it for new workspaces.
   createTemporalWorkerCiWorkspaceGoldenRbac(chart, [infraServiceAccount]);
 
-  const ddnsApiTokenItem = onePasswordSecret(
-    chart,
-    "temporal-ddns-api-token-1p",
-    "nhyb6lnjpvjsau2gkmb7n42oeq",
-    { name: "temporal-ddns-api-token" },
-  );
-  const ddnsApiTokenSecret = Secret.fromSecretName(
-    chart,
-    "temporal-ddns-api-token-secret",
-    ddnsApiTokenItem.name,
-  );
-  const ddnsApiTokenVolume = Volume.fromSecret(
-    chart,
-    "temporal-ddns-api-token-volume",
-    ddnsApiTokenSecret,
-    {
-      name: "ddns-api-token",
-      items: { api_token: { path: "api-token" } },
-      defaultMode: 0o400,
-    },
-  );
-  const gitBackupTokenItem = onePasswordSecret(
-    chart,
-    "temporal-git-backup-github-token-1p",
-    "zshiow4egtiuec5n7stcskyxmm",
-    { name: "temporal-git-backup-github-token" },
-  );
-  const gitBackupTokenSecret = Secret.fromSecretName(
-    chart,
-    "temporal-git-backup-github-token-secret",
-    gitBackupTokenItem.name,
-  );
-  const gitBackupTokenVolume = Volume.fromSecret(
-    chart,
-    "temporal-git-backup-github-token-volume",
-    gitBackupTokenSecret,
-    {
-      name: "git-backup-github-token",
-      items: { password: { path: "password" } },
-      defaultMode: 0o400,
-    },
-  );
+  const { ddnsApiTokenVolume, gitBackupTokenVolume } =
+    createOperationsSecretVolumes(chart);
   const gitMirrorCachePvc = new ZfsSataVolume(
     chart,
     "temporal-git-mirror-cache",
@@ -458,6 +424,7 @@ export function createTemporalWorkerDeployment(
     repoDeployment,
     scoutDeployment,
     billingDeployment,
+    monarchDeployment,
     discordArchiveDeployment: archiveDeployment,
     glitterContextDeployment: contextDeployment,
   };
