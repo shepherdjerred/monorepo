@@ -58,8 +58,8 @@ export function resolveScoutAssetSource(
 
 /**
  * The generated tips the app and the site fetch: the index and one file per
- * champion. The generated directory holds more (the glossary, the per-lane
- * files the backend reads); only these are content.
+ * champion. The generated directory also holds the glossary; only the index
+ * and per-champion files are served as content.
  */
 function sourceForContentUrl(url: string): string | undefined {
   const prefix = `${TIPS_CONTENT_ROOT}/`;

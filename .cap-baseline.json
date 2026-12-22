@@ -1888,7 +1888,6 @@
     "packages/scout-for-lol/packages/data/src/model/scoutql/parse/parser.ts": 466,
     "packages/scout-for-lol/packages/data/src/scout-client/desktop-api.schema.ts": 453,
     "packages/scout-for-lol/packages/data/src/tips/eval/eval.ts": 428,
-    "packages/scout-for-lol/packages/data/src/tips/generate.ts": 445,
     "packages/scout-for-lol/packages/data/src/tips/prompt.ts": 449,
     "packages/scout-for-lol/packages/data/src/tips/validate.ts": 427,
     "packages/scout-for-lol/packages/data/src/tips/wiki.ts": 421,

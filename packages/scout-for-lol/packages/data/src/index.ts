@@ -35,14 +35,6 @@ export * from "./lane-priors/eval.ts";
 export * from "./tips/schema.ts";
 export * from "./tips/plan.ts";
 export * from "./tips/plan-sources.ts";
-export {
-  createTipReader,
-  getChampionLaneTips,
-  getMatchupTips,
-  type ConsumerTip,
-  type ConsumerTips,
-  type TipReader,
-} from "./tips/load.ts";
 export { getExampleMatch, type AnyMatch } from "./example/example.ts";
 export * from "./data-dragon/version.ts";
 export * from "./data-dragon/summoner.ts";
