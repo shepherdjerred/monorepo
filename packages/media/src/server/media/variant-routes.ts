@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { MediaActor } from "#application/auth.ts";
+import { requireOwner } from "#application/errors.ts";
 import type {
   CatalogVariantSuggestionsPort,
   MediaApplication,
@@ -32,6 +33,7 @@ export function registerVariantRoutes(
     );
     const year = parseInput(OptionalYearSchema, c.req.query("year"));
     const forceRefresh = c.req.query("refresh") === "true";
+    if (forceRefresh) requireOwner(c.get("actor"));
     if (dependencies.variantSuggestions === undefined) {
       return c.json({
         kind,

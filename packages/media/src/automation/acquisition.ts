@@ -2,7 +2,6 @@ import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import type { QualityProfile } from "#shared/contract.ts";
 import { MediaError } from "#application/errors.ts";
-import { z } from "zod";
 import type { MediaAutomationContext } from "./context.ts";
 import { PublicReleaseAttributesSchema } from "#shared/api.ts";
 import type {
@@ -40,6 +39,12 @@ import { EpisodeSearchDeferred } from "./provider-search/episode-search.ts";
 import { FilePlanSchema } from "./files/types.ts";
 import { hasUpgradeOverlap } from "./files/paths/upgrade-overlap.ts";
 import { isUpgradeLocked } from "./variants/acquisition-filter.ts";
+import {
+  manualOverrideFor,
+  noReleaseResult,
+  parseSelectionPayload,
+  reservationResult,
+} from "./acquisition-management/selection-payload.ts";
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 type AcquisitionActivities = Pick<
   MediaNetworkActivities,
@@ -156,21 +161,12 @@ async function reconcileSelection(
   const operation = await context.db.operation.findUniqueOrThrow({
     where: { id: input.operationId },
   });
-  const selection = z
-    .object({
-      releaseId: z.string().optional(),
-      feedSourceId: z.uuid().optional(),
-      identityDecision: z.unknown().optional(),
-      force: z.boolean().optional(),
-    })
-    .parse(operation.payload);
+  const selection = parseSelectionPayload(operation.payload);
   const rankedEpisode =
     selection.releaseId === undefined &&
     selection.identityDecision === undefined &&
     media.kind === "episode" &&
     isProgressiveQualityProfile(profile);
-  // Older coordinators may already have durably selected a pack. Its
-  // interpretation cannot be replaced after the fact.
   const pinnedPack = rankedEpisode
     ? readSeriesPackSelectionV1(operation)
     : null;
@@ -179,11 +175,7 @@ async function reconcileSelection(
     selected === undefined &&
     (await isUpgradeLocked(context.db, input.mediaId))
   )
-    return {
-      status: "available",
-      attemptId: null,
-      reason: "upgrade_locked",
-    };
+    return { status: "available", attemptId: null, reason: "upgrade_locked" };
   const candidates =
     selected === undefined
       ? await searchCandidates(context, input.mediaId, profile, {
@@ -213,27 +205,13 @@ async function reconcileSelection(
   if (blocker !== null)
     return { status: "blocked", attemptId: null, reason: blocker };
   return reservationResult(
-    await reserveCandidate(context, input, { releaseId, profile, epoch }),
+    await reserveCandidate(context, input, {
+      releaseId,
+      profile,
+      epoch,
+      manualOverride: manualOverrideFor(operation.kind, selection),
+    }),
   );
-}
-
-function noReleaseResult(availability: string) {
-  return {
-    status:
-      availability === "available"
-        ? ("available" as const)
-        : ("waiting" as const),
-    attemptId: null,
-    reason: "no_acceptable_release",
-  };
-}
-
-function reservationResult(attemptId: string | null) {
-  return {
-    status: attemptId === null ? ("waiting" as const) : ("acquire" as const),
-    attemptId,
-    reason: null,
-  };
 }
 
 async function reserveRankedEpisode(

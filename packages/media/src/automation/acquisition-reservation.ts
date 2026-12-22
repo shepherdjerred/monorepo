@@ -49,7 +49,12 @@ import {
   lockRuntimeAuthority,
   recordsAuthorized,
 } from "#infrastructure/runtime/authority.ts";
+import {
+  removeUnclaimedTargets,
+  type ManualReservationOverride,
+} from "./acquisition-management/selection-payload.ts";
 const GenerationsSchema = z.record(z.string(), z.number().int().nonnegative());
+
 export async function reserveCandidate(
   context: MediaAutomationContext,
   input: MediaOperation,
@@ -58,9 +63,10 @@ export async function reserveCandidate(
     profile: QualityProfile;
     epoch: number;
     rankedPack?: RankedPack;
+    manualOverride?: ManualReservationOverride;
   },
 ): Promise<string | null> {
-  const { releaseId, profile, epoch, rankedPack } = options;
+  const { releaseId, profile, epoch, rankedPack, manualOverride } = options;
   const proposed = await context.db.releaseCandidate.findUniqueOrThrow({
     where: { id: releaseId },
   });
@@ -100,32 +106,11 @@ export async function reserveCandidate(
       proposedIds,
       newTargetIds,
       rankedPack,
+      manualOverride,
     });
     if (result === null) await removeUnclaimedTargets(tx, newTargetIds);
     return result;
   });
-}
-
-async function removeUnclaimedTargets(
-  tx: Prisma.TransactionClient,
-  ids: ReadonlySet<string>,
-): Promise<void> {
-  if (ids.size === 0) return;
-  const removed = await tx.mediaIntent.deleteMany({
-    where: {
-      mediaId: { in: [...ids] },
-      edition: "default",
-      generation: 0,
-      version: 0,
-      automationEpoch: -1,
-      desiredPresence: false,
-      monitoring: false,
-      profileId: null,
-      intentionallyRemovedAt: null,
-    },
-  });
-  if (removed.count !== ids.size)
-    throw new Error("Fresh reservation target changed before cleanup");
 }
 
 async function reserveLockedCandidate(
@@ -140,6 +125,7 @@ async function reserveLockedCandidate(
     proposedIds: string[];
     newTargetIds: ReadonlySet<string>;
     rankedPack: RankedPack;
+    manualOverride?: ManualReservationOverride | undefined;
   },
 ): Promise<string | null> {
   const {
@@ -151,6 +137,7 @@ async function reserveLockedCandidate(
     proposedIds,
     newTargetIds,
     rankedPack,
+    manualOverride,
   } = options;
   await lockEffectiveRequests(tx, proposedIds);
   await assertNoPendingSeriesPackPublicationV1(tx, { mediaIds: proposedIds });
@@ -214,6 +201,7 @@ async function reserveLockedCandidate(
         mediaIds,
         mediaId: input.mediaId,
         epoch,
+        ...manualOverride,
       },
       tx,
     ))

@@ -9,11 +9,11 @@ import {
   readActiveDownloads,
   type ActiveDownloadsDb,
 } from "#infrastructure/interactive-search/downloads.ts";
-import {
-  runInteractiveReleaseGrab,
-  type InteractiveGrabDb,
-  type InteractiveGrabTx,
-} from "#infrastructure/interactive-search/grab.ts";
+import { runInteractiveReleaseGrab } from "#infrastructure/interactive-search/grab.ts";
+import type {
+  InteractiveGrabDb,
+  InteractiveGrabTx,
+} from "#infrastructure/interactive-search/grab-target.ts";
 import {
   testMediaProvider,
   type ProviderTestDb,
@@ -315,18 +315,28 @@ describe("interactive search and grab services", () => {
     expect(response.results[0]?.providerTier).toBe("preferred");
     expect(response.results[1]?.providerTier).toBe("fallback");
   });
+});
 
-  test("grab rejects a rejected release unless force=true and sets upgradeLocked when lockUpgrade=true", async () => {
+describe("interactive grab services", () => {
+  test("grab omits downloadUrl from queued payload, enforces force on rejected releases, and initializes epoch + profile", async () => {
     const upsertIntent = vi.fn(() =>
       Promise.resolve({ generation: 2, upgradeLocked: true }),
     );
     const updateAssets = vi.fn(() => Promise.resolve({ count: 1 }));
     const tx: InteractiveGrabTx = {
+      mediaRuntimeState: {
+        findUniqueOrThrow: vi.fn(() => Promise.resolve({ recoveryEpoch: 7 })),
+      },
+      qualityProfileDefault: {
+        findUnique: vi.fn(() => Promise.resolve({ profileId: "prof-movie-1" })),
+      },
       releaseCandidate: {
         upsert: vi.fn(() => Promise.resolve({ id: "cand-1" })),
       },
       mediaIntent: {
-        findUnique: vi.fn(() => Promise.resolve({ upgradeLocked: false })),
+        findUnique: vi.fn(() =>
+          Promise.resolve({ upgradeLocked: false, profileId: null }),
+        ),
         upsert: upsertIntent,
       },
       assetCoverage: {
@@ -367,14 +377,15 @@ describe("interactive search and grab services", () => {
       $transaction: (fn) => fn(tx),
     };
     const enqueue = vi.fn(() => Promise.resolve("op-manual-1"));
+    const privateUrl =
+      "https://privatehd.to/torrent/download/secret-passkey-99999";
 
     await expect(
       runInteractiveReleaseGrab({ db, enqueue }, ownerActor, "movie-1", {
         candidateId: "cand-rejected",
         providerId: "knaben",
         title: "Dune.2021.CAM",
-        downloadUrl:
-          "magnet:?xt=urn:btih:1111111111111111111111111111111111111111",
+        downloadUrl: privateUrl,
         force: false,
         lockUpgrade: false,
       }),
@@ -388,8 +399,7 @@ describe("interactive search and grab services", () => {
         candidateId: "cand-rejected",
         providerId: "knaben",
         title: "Dune.2021.CAM",
-        downloadUrl:
-          "magnet:?xt=urn:btih:1111111111111111111111111111111111111111",
+        downloadUrl: privateUrl,
         force: true,
         lockUpgrade: true,
       },
@@ -401,7 +411,16 @@ describe("interactive search and grab services", () => {
     });
     expect(upsertIntent).toHaveBeenCalledWith(
       expect.objectContaining({
-        update: expect.objectContaining({ upgradeLocked: true }),
+        create: expect.objectContaining({
+          automationEpoch: 7,
+          profileId: "prof-movie-1",
+          upgradeLocked: true,
+        }),
+        update: expect.objectContaining({
+          automationEpoch: 7,
+          profileId: "prof-movie-1",
+          upgradeLocked: true,
+        }),
       }),
     );
     expect(updateAssets).toHaveBeenCalledTimes(1);
@@ -409,9 +428,128 @@ describe("interactive search and grab services", () => {
       tx,
       expect.objectContaining({
         kind: "reconcile_media",
-        payload: expect.objectContaining({ force: true, manualGrab: true }),
+        payload: {
+          mediaId: "movie-1",
+          generation: 2,
+          releaseId: "cand-rejected",
+          manualGrab: true,
+          force: true,
+          lockUpgrade: true,
+        },
       }),
     );
+    expect(JSON.stringify(enqueue.mock.calls)).not.toContain("downloadUrl");
+    expect(JSON.stringify(enqueue.mock.calls)).not.toContain(
+      "secret-passkey-99999",
+    );
+  });
+});
+
+describe("interactive season/series grab targeting", () => {
+  test("season/series grab targets first concrete episode and errors cleanly without default quality profile", async () => {
+    const upsertIntent = vi.fn(() =>
+      Promise.resolve({ generation: 1, upgradeLocked: false }),
+    );
+    let defaultProfile: { profileId: string } | null = {
+      profileId: "prof-series-1",
+    };
+    const tx: InteractiveGrabTx = {
+      mediaRuntimeState: {
+        findUniqueOrThrow: vi.fn(() => Promise.resolve({ recoveryEpoch: 3 })),
+      },
+      qualityProfileDefault: {
+        findUnique: vi.fn(() => Promise.resolve(defaultProfile)),
+      },
+      releaseCandidate: {
+        upsert: vi.fn(() => Promise.resolve({ id: "cand-pack-1" })),
+      },
+      mediaIntent: {
+        findUnique: vi.fn(() => Promise.resolve(null)),
+        upsert: upsertIntent,
+      },
+      assetCoverage: { findMany: vi.fn(() => Promise.resolve([])) },
+      libraryAsset: { updateMany: vi.fn(() => Promise.resolve({ count: 0 })) },
+      mediaItem: { update: vi.fn(() => Promise.resolve({})) },
+      applicationEvent: { create: vi.fn(() => Promise.resolve({})) },
+    };
+    const seasonRow = {
+      id: "season-1",
+      kind: "season",
+      title: "Severance: Season 1",
+      year: 2022,
+      seasonNumber: 1,
+      episodeNumber: null,
+      parent: { id: "series-1", kind: "series", parent: null },
+    };
+    const episodeRow = {
+      id: "episode-1",
+      kind: "episode",
+      title: "Good News About Hell",
+      year: 2022,
+      seasonNumber: 1,
+      episodeNumber: 1,
+      parent: {
+        id: "season-1",
+        kind: "season",
+        parent: { id: "series-1", kind: "series" },
+      },
+    };
+    const db: InteractiveGrabDb<InteractiveGrabTx> = {
+      mediaItem: {
+        findUnique: vi.fn(() => Promise.resolve(seasonRow)),
+        findFirst: vi.fn(() => Promise.resolve(episodeRow)),
+      },
+      releaseCandidate: { findUnique: vi.fn(() => Promise.resolve(null)) },
+      $transaction: (fn) => fn(tx),
+    };
+    const enqueue = vi.fn(() => Promise.resolve("op-ep-1"));
+
+    const result = await runInteractiveReleaseGrab(
+      { db, enqueue },
+      ownerActor,
+      "season-1",
+      {
+        providerId: "knaben",
+        title: "Severance.S01.1080p.WEB-DL",
+        downloadUrl: "https://tracker.invalid/dl?passkey=abc123",
+        force: false,
+        lockUpgrade: false,
+      },
+    );
+    expect(result).toEqual({
+      ok: true,
+      operationId: "op-ep-1",
+      upgradeLocked: false,
+    });
+    expect(upsertIntent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          mediaId: "episode-1",
+          editionRootId: "series-1",
+          profileId: "prof-series-1",
+          automationEpoch: 3,
+        }),
+      }),
+    );
+    expect(enqueue).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        targetId: "episode-1",
+        payload: expect.objectContaining({ mediaId: "episode-1" }),
+      }),
+    );
+    expect(JSON.stringify(enqueue.mock.calls)).not.toContain("passkey=abc123");
+
+    defaultProfile = null;
+    await expect(
+      runInteractiveReleaseGrab({ db, enqueue }, ownerActor, "season-1", {
+        providerId: "knaben",
+        title: "Severance.S01.1080p.WEB-DL",
+        downloadUrl: "https://tracker.invalid/dl?passkey=abc123",
+        force: false,
+        lockUpgrade: false,
+      }),
+    ).rejects.toMatchObject({ code: "quality_profile_required", status: 409 });
   });
 });
 

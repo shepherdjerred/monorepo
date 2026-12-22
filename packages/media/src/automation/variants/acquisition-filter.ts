@@ -47,6 +47,164 @@ export async function isUpgradeLocked(
   return intent?.upgradeLocked === true || currentCoverage.asset.upgradeLocked;
 }
 
+export type IntentVariantScope = {
+  kind: "movie" | "series";
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  variant: string;
+  normalizedVariant: string;
+};
+
+type MediaRootNode = {
+  id: string;
+  kind: string;
+  title: string;
+  year: number | null;
+  tmdbId: number | null;
+};
+
+type MediaWithParents = MediaRootNode & {
+  parent: (MediaRootNode & { parent: MediaRootNode | null }) | null;
+};
+
+function resolveRootMediaNode(media: MediaWithParents): MediaRootNode {
+  if (media.kind === "movie") return media;
+  if (media.parent?.kind === "series") return media.parent;
+  return media.parent?.parent ?? media;
+}
+
+async function readEffectiveVariant(
+  db: Database,
+  mediaId: string,
+  rootId: string,
+): Promise<{ variant: string; normalizedVariant: string } | null> {
+  const intent = await db.mediaIntent.findUnique({
+    where: targetWhere(defaultScope(mediaId)),
+    select: { variant: true },
+  });
+  const direct = normalizeVariant(intent?.variant);
+  if (direct !== null && intent?.variant != null) {
+    return { variant: intent.variant, normalizedVariant: direct };
+  }
+  if (rootId === mediaId) return null;
+  const rootIntent = await db.mediaIntent.findUnique({
+    where: targetWhere(defaultScope(rootId)),
+    select: { variant: true },
+  });
+  const inherited = normalizeVariant(rootIntent?.variant);
+  if (inherited === null || rootIntent?.variant == null) return null;
+  return { variant: rootIntent.variant, normalizedVariant: inherited };
+}
+
+/**
+ * Resolves the effective plaintext variant for a target media item (falling back
+ * to its parent series intent for episodes). Returns null when no variant is set.
+ */
+export async function resolveIntentVariantScope(
+  db: Database,
+  mediaId: string,
+): Promise<IntentVariantScope | null> {
+  const media = await db.mediaItem.findUnique({
+    where: { id: mediaId },
+    select: {
+      id: true,
+      kind: true,
+      title: true,
+      year: true,
+      tmdbId: true,
+      parent: {
+        select: {
+          id: true,
+          kind: true,
+          title: true,
+          year: true,
+          tmdbId: true,
+          parent: {
+            select: {
+              id: true,
+              kind: true,
+              title: true,
+              year: true,
+              tmdbId: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  if (media === null) return null;
+  const root = resolveRootMediaNode(media);
+  if (root.tmdbId === null) return null;
+  const effective = await readEffectiveVariant(db, mediaId, root.id);
+  if (effective === null) return null;
+  return {
+    kind: root.kind === "movie" ? "movie" : "series",
+    tmdbId: root.tmdbId,
+    title: root.title,
+    year: root.year,
+    ...effective,
+  };
+}
+
+/** Marks a persisted ReleaseCandidate as rejected due to variant mismatch. */
+export async function markCandidateVariantMismatch(
+  db: Database,
+  releaseId: string,
+): Promise<void> {
+  await db.releaseCandidate.update({
+    where: { id: releaseId },
+    data: {
+      evaluation: {
+        accepted: false,
+        qualityRank: -1,
+        score: 0,
+        matchedFormats: [],
+        reasons: ["variant_mismatch"],
+      },
+    },
+  });
+}
+
+export const VARIANT_MISMATCH_EVALUATION = {
+  accepted: false,
+  qualityRank: -1,
+  score: 0,
+  matchedFormats: [],
+  reasons: ["variant_mismatch"],
+} as const;
+
+/**
+ * Evaluates a single provider candidate against a resolved intent variant scope.
+ * Makes ZERO LLM calls when `scope` is null.
+ */
+export async function candidateMatchesIntentVariant(input: {
+  db: Database;
+  decisionClient: VariantDecisionClient | undefined;
+  scope: IntentVariantScope | null;
+  candidate: ProviderCandidate;
+}): Promise<boolean> {
+  if (input.scope === null) return true;
+  const evaluation = await evaluateVariantCandidates({
+    db: input.db,
+    decisionClient: input.decisionClient ?? null,
+    kind: input.scope.kind,
+    tmdbId: input.scope.tmdbId,
+    title: input.scope.title,
+    year: input.scope.year,
+    variant: input.scope.variant,
+    candidates: [
+      {
+        candidateKey: `${input.candidate.providerId}:${input.candidate.providerReleaseId}`,
+        title: input.candidate.title,
+        providerId: input.candidate.providerId,
+        sizeBytes: input.candidate.sizeBytes,
+      },
+    ],
+  });
+  return evaluation.decisions[0]?.matched ?? true;
+}
+
 /**
  * Resolves the target intent's variant and filters tracker candidates through
  * `evaluateVariantCandidates`. Makes ZERO LLM calls when no variant is set.
@@ -58,59 +216,16 @@ export async function filterCandidatesByIntentVariant(input: {
   candidates: readonly ProviderCandidate[];
 }): Promise<ProviderCandidate[]> {
   if (input.candidates.length === 0) return [];
-  const intent = await input.db.mediaIntent.findUnique({
-    where: targetWhere(defaultScope(input.mediaId)),
-    select: {
-      variant: true,
-      media: {
-        select: {
-          kind: true,
-          title: true,
-          year: true,
-          tmdbId: true,
-          parent: {
-            select: {
-              kind: true,
-              title: true,
-              year: true,
-              tmdbId: true,
-              parent: {
-                select: {
-                  kind: true,
-                  title: true,
-                  year: true,
-                  tmdbId: true,
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
-  const variant = normalizeVariant(intent?.variant);
-  if (
-    intent === null ||
-    variant === null ||
-    input.decisionClient === undefined
-  ) {
-    return [...input.candidates];
-  }
-  const root =
-    intent.media.kind === "movie"
-      ? intent.media
-      : intent.media.parent?.kind === "series"
-        ? intent.media.parent
-        : (intent.media.parent?.parent ?? intent.media);
-  if (root.tmdbId === null) return [...input.candidates];
+  const scope = await resolveIntentVariantScope(input.db, input.mediaId);
+  if (scope === null) return [...input.candidates];
   const evaluation = await evaluateVariantCandidates({
     db: input.db,
-    decisionClient: input.decisionClient,
-    kind: root.kind === "movie" ? "movie" : "series",
-    tmdbId: root.tmdbId,
-    title: root.title,
-    year: root.year,
-    variant: intent.variant,
+    decisionClient: input.decisionClient ?? null,
+    kind: scope.kind,
+    tmdbId: scope.tmdbId,
+    title: scope.title,
+    year: scope.year,
+    variant: scope.variant,
     candidates: input.candidates.map((candidate) => ({
       candidateKey: `${candidate.providerId}:${candidate.providerReleaseId}`,
       title: candidate.title,

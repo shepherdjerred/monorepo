@@ -251,28 +251,15 @@ async function queueDelayRecheck(
         edition: input.edition ?? "default",
       },
     },
-    include: { media: true },
   });
-  const movie = target.media.kind === "movie";
-  const payload: Prisma.InputJsonObject = {
-    mediaId: target.mediaId,
-    generation: target.generation,
-    ...(movie
-      ? {
-          schemaVersion: 4,
-          scope: {
-            mediaId: target.mediaId,
-            rootMediaId: target.editionRootId ?? target.mediaId,
-            edition: target.edition,
-          },
-        }
-      : {}),
-  };
   await queueOperation(tx, {
     key: `provider-delay:${input.releaseId}:${target.mediaId}:${target.edition}:${String(target.generation)}:${input.profile.id}:${String(input.profile.version)}:${String(eligibleAt.getTime())}`,
-    kind: movie ? "reconcile_movie_edition_v4" : "reconcile_media",
+    kind: "reconcile_media",
     targetId: target.mediaId,
-    payload,
+    payload: {
+      mediaId: target.mediaId,
+      generation: target.generation,
+    },
     availableAt: eligibleAt,
   });
 }

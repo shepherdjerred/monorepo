@@ -310,3 +310,108 @@ test("a successful batch retains its conservative prepare time", async () => {
       .watchState.findUnique({ where: { userId_mediaId_edition: f.key } }),
   ).toMatchObject({ observedAt: batch.startedAt });
 });
+
+test("repeat watched polls do not inflate UserWatchSummary, while true viewCount increases increment by delta", async () => {
+  const f = await h.fixture();
+  const db = h.database();
+  const tmdbId = 555_901;
+  await db.mediaItem.update({
+    where: { id: f.media.id },
+    data: { tmdbId },
+  });
+  await db.watchState.deleteMany({ where: f.key });
+  await db.userWatchSummary.deleteMany({
+    where: { userId: f.user.id, kind: "movie", tmdbId },
+  });
+
+  const ctx = h.context();
+  const execution = testPlexBindingExecution();
+  const firstViewedAt = new Date("2026-12-20T12:00:00.000Z");
+
+  // Poll 1: first observed watched completion (viewCount = 1) -> creates summary with watchCount = 1.
+  const b1 = await prepareWatchBatch(ctx, f.media.id, {}, execution);
+  if (b1 === null) throw new Error("Missing batch 1");
+  expect(
+    await finalizeWatchBatch(
+      ctx,
+      b1,
+      [
+        {
+          userId: f.user.id,
+          outcome: {
+            kind: "observed",
+            watched: true,
+            viewCount: 1,
+            lastViewedAt: firstViewedAt,
+            scopedAccess: false,
+          },
+        },
+      ],
+      execution,
+    ),
+  ).toBe("committed");
+
+  const afterFirst = await db.userWatchSummary.findUniqueOrThrow({
+    where: { userId_kind_tmdbId: { userId: f.user.id, kind: "movie", tmdbId } },
+  });
+  expect(afterFirst.watchCount).toBe(1);
+  expect(afterFirst.lastWatchedAt).toEqual(firstViewedAt);
+
+  // Poll 2: repeat poll of same already-watched item (viewCount = 1) -> watchCount & lastWatchedAt unchanged.
+  const b2 = await prepareWatchBatch(ctx, f.media.id, {}, execution);
+  if (b2 === null) throw new Error("Missing batch 2");
+  expect(
+    await finalizeWatchBatch(
+      ctx,
+      b2,
+      [
+        {
+          userId: f.user.id,
+          outcome: {
+            kind: "observed",
+            watched: true,
+            viewCount: 1,
+            scopedAccess: false,
+          },
+        },
+      ],
+      execution,
+    ),
+  ).toBe("committed");
+
+  const afterRepeat = await db.userWatchSummary.findUniqueOrThrow({
+    where: { userId_kind_tmdbId: { userId: f.user.id, kind: "movie", tmdbId } },
+  });
+  expect(afterRepeat.watchCount).toBe(1);
+  expect(afterRepeat.lastWatchedAt).toEqual(firstViewedAt);
+
+  // Poll 3: genuine rewatch (viewCount 1 -> 2) -> increments watchCount by 1 and updates lastWatchedAt.
+  const rewatchAt = new Date("2026-12-21T18:30:00.000Z");
+  const b3 = await prepareWatchBatch(ctx, f.media.id, {}, execution);
+  if (b3 === null) throw new Error("Missing batch 3");
+  expect(
+    await finalizeWatchBatch(
+      ctx,
+      b3,
+      [
+        {
+          userId: f.user.id,
+          outcome: {
+            kind: "observed",
+            watched: true,
+            viewCount: 2,
+            lastViewedAt: rewatchAt,
+            scopedAccess: false,
+          },
+        },
+      ],
+      execution,
+    ),
+  ).toBe("committed");
+
+  const afterRewatch = await db.userWatchSummary.findUniqueOrThrow({
+    where: { userId_kind_tmdbId: { userId: f.user.id, kind: "movie", tmdbId } },
+  });
+  expect(afterRewatch.watchCount).toBe(2);
+  expect(afterRewatch.lastWatchedAt).toEqual(rewatchAt);
+});

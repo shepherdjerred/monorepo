@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { snapshotHash } from "#shared/encoding/hash.ts";
 import { nativeJson } from "#shared/encoding/json.ts";
@@ -67,6 +68,13 @@ async function ensureDefaultEditionAndIntent(
   });
 }
 
+function existingPropertiesObject(
+  value: Prisma.JsonValue,
+): Prisma.InputJsonObject {
+  const parsed = z.record(z.string(), z.json()).safeParse(value);
+  return parsed.success ? parsed.data : {};
+}
+
 async function upsertPublishedAsset(
   tx: LibraryScanTx,
   input: {
@@ -77,7 +85,7 @@ async function upsertPublishedAsset(
     facts: ProbedFileFacts;
   },
 ): Promise<{ assetId: string; created: boolean; updated: boolean }> {
-  const properties = assetProperties(input.relativePath, input.facts);
+  const scanProperties = assetProperties(input.relativePath, input.facts);
   const existing = await tx.libraryAsset.findUnique({
     where: { path: input.absolutePath },
   });
@@ -86,7 +94,7 @@ async function upsertPublishedAsset(
       data: {
         path: input.absolutePath,
         sizeBytes: input.facts.sizeBytes,
-        properties,
+        properties: scanProperties,
         owned: true,
         ownershipEpoch: input.epoch,
         state: "published",
@@ -96,6 +104,10 @@ async function upsertPublishedAsset(
     });
     return { assetId: created.id, created: true, updated: false };
   }
+  const properties: Prisma.InputJsonObject = {
+    ...existingPropertiesObject(existing.properties),
+    ...scanProperties,
+  };
   const changed =
     existing.sizeBytes !== input.facts.sizeBytes ||
     existing.state !== "published" ||
@@ -177,6 +189,7 @@ async function ensureSeasonItem(
       parentId: input.seriesId,
       seasonNumber: input.seasonNumber,
     },
+    orderBy: [{ tmdbId: "asc" }, { createdAt: "asc" }],
   });
   season ??= await tx.mediaItem.create({
     data: {
@@ -214,6 +227,7 @@ async function ensureEpisodeCoverage(
       seasonNumber: input.seasonNumber,
       episodeNumber: input.episodeNumber,
     },
+    orderBy: [{ tmdbId: "asc" }, { createdAt: "asc" }],
   });
   episode ??= await tx.mediaItem.create({
     data: {

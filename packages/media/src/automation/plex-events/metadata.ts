@@ -5,6 +5,7 @@ import { assertWatchActive } from "./execution.ts";
 export type ObservedWatchValue = {
   watched: boolean;
   viewCount: number | null;
+  lastViewedAt?: Date;
 };
 
 /** Observe watch state directly from Plex for the bound ratingKey. */
@@ -26,5 +27,8 @@ export async function observeAssociatedWatchValue(
   return {
     watched: observed.watched,
     viewCount: observed.item.viewCount ?? null,
+    ...(observed.item.lastViewedAt === undefined
+      ? {}
+      : { lastViewedAt: new Date(observed.item.lastViewedAt * 1000) }),
   };
 }

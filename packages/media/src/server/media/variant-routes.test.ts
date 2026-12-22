@@ -55,6 +55,45 @@ describe("variant & upgrade-lock HTTP routes", () => {
     });
   });
 
+  test("GET /api/v1/catalog/:kind/:tmdbId/variants?refresh=true requires owner role", async () => {
+    const f = fixture();
+    const suggest = vi.fn(() =>
+      Promise.resolve({
+        kind: "movie" as const,
+        tmdbId: 78,
+        cached: false,
+        scannedAt: "2026-12-22T00:00:00.000Z",
+        suggestions: [],
+      }),
+    );
+    f.dependencies.variantSuggestions = { suggest };
+
+    const memberApp = createMediaApp(f.dependencies);
+    const forbidden = await memberApp.request(
+      "/api/v1/catalog/movie/78/variants?refresh=true",
+      { headers: { Cookie: headers.Cookie } },
+    );
+    expect(forbidden.status).toBe(403);
+    expect(suggest).not.toHaveBeenCalled();
+
+    f.dependencies.auth.authenticate = () =>
+      Promise.resolve({ actor: ownerActor, csrfHash: "csrf-hash" });
+    const ownerApp = createMediaApp(f.dependencies);
+    const ok = await ownerApp.request(
+      "/api/v1/catalog/movie/78/variants?refresh=true",
+      { headers: { Cookie: headers.Cookie } },
+    );
+    expect(ok.status).toBe(200);
+    expect(suggest).toHaveBeenCalledWith({
+      actor: ownerActor,
+      kind: "movie",
+      tmdbId: 78,
+      title: undefined,
+      year: undefined,
+      forceRefresh: true,
+    });
+  });
+
   test("POST /api/v1/requests accepts variant and plexEditionLabel for movies and TV", async () => {
     const f = fixture();
     const app = createMediaApp(f.dependencies);

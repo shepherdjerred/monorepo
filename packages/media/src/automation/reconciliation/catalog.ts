@@ -15,6 +15,12 @@ import { lockCanonicalMedia } from "#infrastructure/editions/locks.ts";
 import { snapshotHash } from "#shared/encoding/hash.ts";
 import { normalizeMovieReleases } from "#domain/calendar/release-dates.ts";
 import { seriesLifecycleStatus } from "#domain/household/calendar.ts";
+import {
+  findCatalogEpisode,
+  findCatalogSeason,
+  upsertCatalogEpisode,
+  upsertCatalogSeason,
+} from "./catalog-rows.ts";
 
 const SeasonSchema = z.object({
   id: z.number().int(),
@@ -128,25 +134,16 @@ export function createCatalogActivities(
           season,
           page,
         );
-        const parent = await tx.mediaItem.upsert({
-          where: { kind_tmdbId: { kind: "season", tmdbId: season.id } },
-          create: {
-            kind: "season",
-            tmdbId: season.id,
-            title: `${media.title}: ${season.name}`,
-            parentId: media.id,
-            seasonNumber: season.season_number,
-            originalLanguage: media.originalLanguage,
-          },
-          update: {
-            title: `${media.title}: ${season.name}`,
-            parentId: media.id,
-            seasonNumber: season.season_number,
-            originalLanguage: media.originalLanguage,
-          },
+        const parent = await upsertCatalogSeason(tx, previousSeason, {
+          tmdbId: season.id,
+          title: `${media.title}: ${season.name}`,
+          parentId: media.id,
+          seasonNumber: season.season_number,
+          originalLanguage: media.originalLanguage,
         });
         let changed =
-          previousSeason?.title !== parent.title ||
+          previousSeason?.tmdbId !== parent.tmdbId ||
+          previousSeason.title !== parent.title ||
           previousSeason.originalLanguage !== parent.originalLanguage;
         for (const episode of page)
           changed =
@@ -216,15 +213,7 @@ async function lockCatalogPage(
   season: z.infer<typeof SeasonSchema>,
   page: z.infer<typeof EpisodeSchema>[],
 ) {
-  const previousSeason = await tx.mediaItem.findUnique({
-    where: { kind_tmdbId: { kind: "season", tmdbId: season.id } },
-  });
-  if (
-    previousSeason !== null &&
-    (previousSeason.parentId !== seriesId ||
-      previousSeason.seasonNumber !== season.season_number)
-  )
-    throw new Error("Catalog season identity conflicts with existing mapping");
+  const previousSeason = await findCatalogSeason(tx, seriesId, season);
   const episodes = await tx.mediaItem.findMany({
     where: { kind: "episode", tmdbId: { in: page.map((item) => item.id) } },
   });
@@ -232,11 +221,24 @@ async function lockCatalogPage(
     throw new Error(
       "Catalog episode identity conflicts with existing numbering",
     );
+  const placeholders =
+    previousSeason === null
+      ? []
+      : await tx.mediaItem.findMany({
+          where: {
+            kind: "episode",
+            parentId: previousSeason.id,
+            seasonNumber: season.season_number,
+            episodeNumber: { in: page.map((item) => item.episode_number) },
+            tmdbId: null,
+          },
+        });
   // Root is already held. Acquire the complete existing set once before
   // upserting any row; upstream episode order is not the database lock order.
   await lockCanonicalMedia(tx, [
     ...(previousSeason === null ? [] : [previousSeason.id]),
     ...episodes.map((item) => item.id),
+    ...placeholders.map((item) => item.id),
   ]);
   return previousSeason;
 }
@@ -246,9 +248,7 @@ async function persistEpisode(
   episode: z.infer<typeof EpisodeSchema>,
   parents: { series: MediaItem; season: MediaItem },
 ) {
-  const existing = await tx.mediaItem.findUnique({
-    where: { kind_tmdbId: { kind: "episode", tmdbId: episode.id } },
-  });
+  const existing = await findCatalogEpisode(tx, parents.season.id, episode);
   const externalIds = z
     .record(z.string(), z.json())
     .parse(existing?.externalIds ?? {});
@@ -268,6 +268,7 @@ async function persistEpisode(
       ? null
       : new Date(episode.air_date);
   const fields = {
+    tmdbId: episode.id,
     title: episode.name,
     parentId: parents.season.id,
     seasonNumber: episode.season_number,
@@ -286,6 +287,7 @@ async function persistEpisode(
     existing === null ||
     snapshotHash(
       z.json().parse({
+        tmdbId: existing.tmdbId,
         title: existing.title,
         parentId: existing.parentId,
         seasonNumber: existing.seasonNumber,
@@ -305,10 +307,9 @@ async function persistEpisode(
     await persistEpisodeRelease(tx, existing.id, airDate);
     return false;
   }
-  const media = await tx.mediaItem.upsert({
-    where: { kind_tmdbId: { kind: "episode", tmdbId: episode.id } },
-    create: { kind: "episode", tmdbId: episode.id, ...fields },
-    update: { ...fields, version: { increment: 1 } },
+  const media = await upsertCatalogEpisode(tx, existing, {
+    kind: "episode",
+    ...fields,
   });
   await persistEpisodeRelease(tx, media.id, airDate);
   return true;

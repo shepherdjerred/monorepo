@@ -1,8 +1,58 @@
-import type { WatchState } from "#generated/prisma/client.ts";
+import type { Prisma, WatchState } from "#generated/prisma/client.ts";
 import { RETENTION_DEFAULTS } from "#domain/retention.ts";
 import { nextNativeCompletionWindow } from "#domain/household/completion.ts";
 import { watchBindingAuthorityKey } from "#infrastructure/plex-binding/store.ts";
+import { recordLiveWatchSummary } from "#infrastructure/watch-history/summary.ts";
 import type { WatchAuthority } from "./authority.ts";
+
+/** Computes whether an observed watch state represents a new completion or rewatch. */
+export function newCompletionDelta(
+  prior: { watched: boolean; viewCount: number | null } | null,
+  incoming: { watched: boolean; viewCount: number | null },
+): { delta: number; firstCompletion: boolean } {
+  if (!incoming.watched) return { delta: 0, firstCompletion: false };
+  if (prior === null || !prior.watched)
+    return { delta: 1, firstCompletion: true };
+  if (
+    prior.viewCount !== null &&
+    incoming.viewCount !== null &&
+    incoming.viewCount > prior.viewCount
+  )
+    return {
+      delta: incoming.viewCount - prior.viewCount,
+      firstCompletion: false,
+    };
+  return { delta: 0, firstCompletion: false };
+}
+
+/** Records a live UserWatchSummary increment only on a new completion or viewCount increase. */
+export async function recordLiveWatchCompletionIfNew(
+  tx: Prisma.TransactionClient,
+  input: {
+    prior: { watched: boolean; viewCount: number | null } | null;
+    userId: string;
+    mediaId: string;
+    outcome: {
+      viewCount?: number | null;
+      lastViewedAt?: Date | null;
+    };
+    observedAt: Date;
+  },
+): Promise<boolean> {
+  const completion = newCompletionDelta(input.prior, {
+    watched: true,
+    viewCount: input.outcome.viewCount ?? null,
+  });
+  if (completion.delta <= 0) return false;
+  return recordLiveWatchSummary(tx, {
+    userId: input.userId,
+    mediaId: input.mediaId,
+    watchedAt: input.outcome.lastViewedAt ?? input.observedAt,
+    watchCountDelta: completion.delta,
+    newEpisodeCompletion: completion.firstCompletion,
+    source: "plex",
+  });
+}
 
 /** Build persisted WatchState fields including native rewatch completion window. */
 export function buildWatchStateFields(input: {

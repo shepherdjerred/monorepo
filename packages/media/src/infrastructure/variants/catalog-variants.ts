@@ -1,4 +1,5 @@
 import type { MediaActor } from "#application/auth.ts";
+import { requireOwner } from "#application/errors.ts";
 import type { CatalogApplication } from "#application/ports.ts";
 import type { Database } from "#infrastructure/database.ts";
 import {
@@ -64,6 +65,7 @@ export function createCatalogVariantSuggestionsService(input: {
       : createTrackerVariantSearcher(input.db, input.providers));
   return {
     async suggest(request) {
+      if (request.forceRefresh === true) requireOwner(request.actor);
       const resolved = await resolveTitleAndYear(
         input.db,
         input.catalog,

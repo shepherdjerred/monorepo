@@ -137,6 +137,8 @@ export async function recordLiveWatchSummary(
     userId: string;
     mediaId: string;
     watchedAt: Date;
+    watchCountDelta?: number | undefined;
+    newEpisodeCompletion?: boolean | undefined;
     source?: "plex" | "tautulli" | undefined;
   },
 ): Promise<boolean> {
@@ -173,6 +175,9 @@ export async function recordLiveWatchSummary(
   if ((root.kind !== "movie" && root.kind !== "series") || root.tmdbId === null)
     return false;
   const isEpisode = item.kind === "episode";
+  const countDelta = Math.max(1, input.watchCountDelta ?? 1);
+  const episodesDelta =
+    isEpisode && input.newEpisodeCompletion !== false ? 1 : 0;
   return mergeUserWatchSummary(tx, {
     userId: input.userId,
     kind: root.kind,
@@ -180,8 +185,8 @@ export async function recordLiveWatchSummary(
     title: root.title,
     year: root.year,
     posterPath: root.posterPath,
-    watchCountDelta: 1,
-    episodesWatchedDelta: isEpisode ? 1 : 0,
+    watchCountDelta: countDelta,
+    episodesWatchedDelta: episodesDelta,
     firstWatchedAt: input.watchedAt,
     lastWatchedAt: input.watchedAt,
     source: input.source ?? "plex",

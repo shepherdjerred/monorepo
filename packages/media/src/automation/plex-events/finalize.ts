@@ -14,8 +14,10 @@ import {
   assertWatchActive,
   type WatchExecution,
 } from "./execution.ts";
-import { recordLiveWatchSummary } from "#infrastructure/watch-history/summary.ts";
-import { buildWatchStateFields } from "./watch-completion.ts";
+import {
+  buildWatchStateFields,
+  recordLiveWatchCompletionIfNew,
+} from "./watch-completion.ts";
 
 export type WatchOutcome = {
   userId: string;
@@ -24,6 +26,7 @@ export type WatchOutcome = {
         kind: "observed";
         watched: boolean;
         viewCount?: number | null;
+        lastViewedAt?: Date | null;
         scopedAccess: boolean;
       }
     | { kind: "unknown" };
@@ -231,11 +234,12 @@ async function applyOutcome(
   if (result.outcome.watched) {
     await watchAwait(
       execution,
-      recordLiveWatchSummary(tx, {
+      recordLiveWatchCompletionIfNew(tx, {
+        prior,
         userId: result.userId,
         mediaId: prepared.mediaId,
-        watchedAt: prepared.startedAt,
-        source: "plex",
+        outcome: result.outcome,
+        observedAt: prepared.startedAt,
       }),
     );
     return;

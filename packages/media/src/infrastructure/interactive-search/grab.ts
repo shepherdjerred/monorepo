@@ -1,108 +1,27 @@
 import { createHash } from "node:crypto";
-import type { Prisma } from "#generated/prisma/client.ts";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError, requireOwner } from "#application/errors.ts";
 import type { CredentialCipher } from "#application/security.ts";
 import { ProviderIdSchema } from "#automation/providers.ts";
 import type { queueOperation } from "#automation/store.ts";
 import { matchRelease } from "#domain/release-parser.ts";
-import { targetWhere } from "#infrastructure/editions/targets.ts";
 import {
   PublicReleaseAttributesSchema,
   PublicReleaseEvaluationSchema,
 } from "#shared/api.ts";
 import { MediaKindSchema } from "#shared/contract.ts";
-import { defaultScope } from "#shared/editions/scope.ts";
 import {
   InteractiveGrabResponseSchema,
   type InteractiveGrabRequest,
   type InteractiveGrabResponse,
 } from "#shared/interactive-search/contract.ts";
+import {
+  ensureGrabIntent,
+  resolveConcreteGrabTarget,
+  type InteractiveGrabDb,
+  type InteractiveGrabTx,
+} from "./grab-target.ts";
 import { resolveTargetMedia } from "./target.ts";
-
-type GrabMediaRow = {
-  id: string;
-  kind: string;
-  title: string;
-  year: number | null;
-  seasonNumber: number | null;
-  episodeNumber: number | null;
-  parent: {
-    id: string;
-    kind: string;
-    parent: { id: string; kind: string } | null;
-  } | null;
-};
-
-export type InteractiveGrabTx = {
-  releaseCandidate: {
-    upsert: (args: {
-      where: {
-        providerId_providerReleaseId: {
-          providerId: string;
-          providerReleaseId: string;
-        };
-      };
-      create: Prisma.ReleaseCandidateCreateInput;
-      update: Record<string, never>;
-      select: { id: true };
-    }) => PromiseLike<{ id: string }>;
-  };
-  mediaIntent: {
-    findUnique: (args: {
-      where: ReturnType<typeof targetWhere>;
-      select: { upgradeLocked: true };
-    }) => PromiseLike<{ upgradeLocked: boolean } | null>;
-    upsert: (args: {
-      where: ReturnType<typeof targetWhere>;
-      create: Prisma.MediaIntentUncheckedCreateInput;
-      update: Prisma.MediaIntentUncheckedUpdateInput;
-      select: { generation: true; upgradeLocked: true };
-    }) => PromiseLike<{ generation: number; upgradeLocked: boolean }>;
-  };
-  assetCoverage: {
-    findMany: (args: {
-      where: { mediaId: string; edition: "default"; current: true };
-      select: { assetId: true };
-    }) => PromiseLike<{ assetId: string }[]>;
-  };
-  libraryAsset: {
-    updateMany: (args: {
-      where: { id: { in: string[] } };
-      data: { upgradeLocked: true; version: { increment: 1 } };
-    }) => PromiseLike<unknown>;
-  };
-  mediaItem: {
-    update: (args: {
-      where: { id: string };
-      data: { version: { increment: 1 } };
-    }) => PromiseLike<unknown>;
-  };
-  applicationEvent: {
-    create: (args: {
-      data: Prisma.ApplicationEventUncheckedCreateInput;
-    }) => PromiseLike<unknown>;
-  };
-};
-
-export type InteractiveGrabDb<Tx extends InteractiveGrabTx> = {
-  mediaItem: {
-    findUnique: (args: {
-      where: { id: string };
-      include: { parent: { include: { parent: true } } };
-    }) => PromiseLike<GrabMediaRow | null>;
-    findFirst: (args: {
-      where: Prisma.MediaItemWhereInput;
-      include: { parent: { include: { parent: true } } };
-    }) => PromiseLike<GrabMediaRow | null>;
-  };
-  releaseCandidate: {
-    findUnique: (args: {
-      where: { id: string };
-    }) => PromiseLike<{ id: string; evaluation: unknown } | null>;
-  };
-  $transaction: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
-};
 
 function normalizedHash(infoHash: string | null | undefined, url: string) {
   if (infoHash !== null && infoHash !== undefined && infoHash.length > 0) {
@@ -231,7 +150,8 @@ export async function runInteractiveReleaseGrab<Tx extends InteractiveGrabTx>(
   input: InteractiveGrabRequest,
 ): Promise<InteractiveGrabResponse> {
   requireOwner(actor);
-  const target = await resolveTargetMedia(deps.db, mediaId, input);
+  const resolved = await resolveTargetMedia(deps.db, mediaId, input);
+  const target = await resolveConcreteGrabTarget(deps.db, resolved);
   const existing =
     input.candidateId === undefined
       ? null
@@ -254,31 +174,7 @@ export async function runInteractiveReleaseGrab<Tx extends InteractiveGrabTx>(
     const releaseId =
       existing?.id ??
       (await ensureManualRelease(tx, deps.cipher, target, input));
-    const existingIntent = await tx.mediaIntent.findUnique({
-      where: targetWhere(defaultScope(target.id)),
-      select: { upgradeLocked: true },
-    });
-    const nextUpgradeLocked =
-      input.lockUpgrade || existingIntent?.upgradeLocked === true;
-    const intent = await tx.mediaIntent.upsert({
-      where: targetWhere(defaultScope(target.id)),
-      create: {
-        mediaId: target.id,
-        desiredPresence: true,
-        monitoring: true,
-        upgradeLocked: nextUpgradeLocked,
-        generation: 1,
-        version: 1,
-      },
-      update: {
-        desiredPresence: true,
-        monitoring: true,
-        ...(input.lockUpgrade ? { upgradeLocked: true } : {}),
-        generation: { increment: 1 },
-        version: { increment: 1 },
-      },
-      select: { generation: true, upgradeLocked: true },
-    });
+    const intent = await ensureGrabIntent(tx, target, input.lockUpgrade);
     if (input.lockUpgrade) await lockCurrentAssets(tx, target.id);
     await tx.mediaItem.update({
       where: { id: target.id },
@@ -295,7 +191,7 @@ export async function runInteractiveReleaseGrab<Tx extends InteractiveGrabTx>(
         releaseId,
         manualGrab: true,
         force: input.force,
-        downloadUrl: input.downloadUrl,
+        lockUpgrade: input.lockUpgrade,
       },
     });
     await tx.applicationEvent.create({
