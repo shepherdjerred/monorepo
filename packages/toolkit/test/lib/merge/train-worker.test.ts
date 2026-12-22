@@ -898,3 +898,84 @@ describe("merge train verification-only main landing gate", () => {
     }
   });
 });
+
+describe("verifyTrain transient infra-error retry", () => {
+  const verifyWork = trainWork({
+    kind: "verify",
+    branchName: "merge-train/MT-7-a1",
+    trainSha: TRAIN_SHA,
+  });
+
+  test("re-assembles instead of bisecting on workflow-less error or pre-failure kill before attempt 3", async () => {
+    for (const status of ["error", "killed", "canceled"] as const) {
+      const cancelTrainPipeline = vi.fn(() => Promise.resolve());
+      const { io } = makeTrainIO({
+        cancelTrainPipeline,
+        trainPipeline: vi.fn(async () => ({
+          url: "https://woodpecker.sjer.red/repos/1/pipeline/903",
+          pipeline: {
+            number: 903,
+            commit: TRAIN_SHA,
+            status,
+            workflows: [],
+          },
+        })),
+      });
+      expect(await runMergeTrainWork(verifyWork, io), status).toMatchObject({
+        kind: "stale-base",
+        newBaseSha: BASE,
+        reason: expect.stringContaining(`transient status ${status}`),
+      });
+      expect(cancelTrainPipeline).toHaveBeenCalledWith(
+        "merge-train/MT-7-a1",
+        TRAIN_SHA,
+      );
+    }
+  });
+
+  test("falls through to ci-failed once attempt cap is reached or a workflow already failed", async () => {
+    const exhausted = makeTrainIO({
+      trainPipeline: vi.fn(async () => ({
+        url: "https://woodpecker.sjer.red/repos/1/pipeline/904",
+        pipeline: {
+          number: 904,
+          commit: TRAIN_SHA,
+          status: "error",
+          workflows: [],
+        },
+      })),
+    });
+    expect(
+      await runMergeTrainWork(
+        trainWork({
+          kind: "verify",
+          attempt: 3,
+          branchName: "merge-train/MT-7-a3",
+          trainSha: TRAIN_SHA,
+        }),
+        exhausted.io,
+      ),
+    ).toMatchObject({
+      kind: "ci-failed",
+      pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/904",
+    });
+
+    const killedAfterFailure = makeTrainIO({
+      trainPipeline: vi.fn(async () => ({
+        url: "https://woodpecker.sjer.red/repos/1/pipeline/905",
+        pipeline: {
+          number: 905,
+          commit: TRAIN_SHA,
+          status: "killed",
+          workflows: [{ name: "verify", state: "failure" }],
+        },
+      })),
+    });
+    expect(
+      await runMergeTrainWork(verifyWork, killedAfterFailure.io),
+    ).toMatchObject({
+      kind: "ci-failed",
+      pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/905",
+    });
+  });
+});

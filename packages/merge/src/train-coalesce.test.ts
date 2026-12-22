@@ -63,11 +63,11 @@ describe("selectBatchesForTrain", () => {
     expect(res.cappedByPrLimit).toBe(true);
   });
 
-  test("keeps the first atomic stack even when larger than maxPrsPerTrain (up to 15 PRs)", () => {
-    const big = batch(1, 8);
+  test("keeps the first atomic stack even when larger than maxPrsPerTrain (up to 30 PRs)", () => {
+    const big = batch(1, 20);
     const next = batch(2, 1);
 
-    const res = selectBatchesForTrain([big, next], 5);
+    const res = selectBatchesForTrain([big, next], 10);
     expect(res.selected.map((item) => item.id)).toEqual(["MB-1"]);
     expect(res.cappedByPrLimit).toBe(true);
   });
