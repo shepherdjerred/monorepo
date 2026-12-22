@@ -24,6 +24,7 @@ describe("workflow bundle", () => {
       "stormSeasonalCalendar",
       "runTrackerAttachmentCleanup",
       "runHubRetentionPurge",
+      "runBrowserFreshnessCheck",
       "runMergeTick",
       "runCiBudgetAuditWorkflow",
       "runStarlightKarmaRecap",

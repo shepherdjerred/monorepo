@@ -91,14 +91,12 @@ const commands: Record<string, SmokeCommand> = {
       `bun -e 'const { readFile } = await import("node:fs/promises"); const { IMAGE_REFRESH_POLICY_IMPLEMENTATIONS } = await import("./src/infrastructure/image-refresh/image-refresh-source-policy.ts"); for (const [, specifier] of IMAGE_REFRESH_POLICY_IMPLEMENTATIONS) await readFile(new URL(import.meta.resolve(specifier)));'`,
       spaProbeSmoke("delivery", 17_353),
     ].join("\n"),
-    env: {
-      DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/delivery",
-      HOST: "127.0.0.1",
-      PORT: "17353",
+    env: localEnv(17_353, {
+      DATABASE_URL: `${SMOKE_POSTGRES}delivery`,
       ENVIRONMENT: "test",
       FEATURE_FLAGS_MODE: "disabled",
       PUBLIC_ORIGIN: "http://127.0.0.1:17353",
-    },
+    }),
   },
   golink: {
     command: spaProbeSmoke("golink", 17_352),
@@ -420,15 +418,13 @@ const commands: Record<string, SmokeCommand> = {
       "src/index.ts",
       String.raw`const contract = await Bun.file("./contracts/ingest-v1.json").json(); const health = await fetch("http://127.0.0.1:17420/healthz"); const page = await fetch("http://127.0.0.1:17420/"); const html = await page.text(); if (!health.ok || !page.ok || !/<div\b[^>]*\sid="root"(?=[\s>])[^>]*>\s*<\/div>/u.test(html)) process.exit(1); const asset = html.match(/src="([^"]+\.js)"/u)?.[1]; if (!asset || !(await fetch(new URL(asset, page.url))).ok) process.exit(1); const viewerRes = await fetch("http://127.0.0.1:17421/api/v1/viewer"); if (!viewerRes.ok || (await viewerRes.json()).role !== "staff") process.exit(1); const staffOnPublic = await fetch("http://127.0.0.1:17420/api/staff/network"); if (staffOnPublic.status !== 404 || !(staffOnPublic.headers.get("content-type") ?? "").includes("application/json")) process.exit(1); const ingestRes = await fetch("http://127.0.0.1:17422/api/v1/ingest", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer smoke-storm-stats-ingest-token-0000" }, body: JSON.stringify({ schemaVersion: contract.schemaVersion, batchId: "00000000-0000-4000-8000-000000000001", serverName: "The Storm", sentAt: "2026-11-22T19:00:00Z", events: [{ type: "connection_bounce", eventId: "00000000-0000-4000-8000-000000000002", occurredAt: "2026-11-22T19:00:00Z", playerUuid: null, playerName: "SmokeProbe", category: "maintenance", reason: "smoke test", joinAddress: "ts-mc.net" }], playerSnapshots: [], serverSnapshot: null, domainSnapshots: null }) }); if (!ingestRes.ok || (await ingestRes.json()).acceptedEvents !== 1) process.exit(1);`,
     ),
-    env: {
-      HOST: "127.0.0.1",
-      PORT: "17420",
+    env: localEnv(17_420, {
       STORM_STATS_ADMIN_PORT: "17421",
       STORM_STATS_INGEST_PORT: "17422",
       STORM_STATS_INGEST_TOKEN: "smoke-storm-stats-ingest-token-0000",
       STORM_STATS_DATABASE_PATH: "/tmp/storm-stats-smoke.sqlite",
       FEATURE_FLAGS_MODE: "disabled",
-    },
+    }),
   },
   mail: {
     command: "cd /app/packages/mail && bun src/smoke.ts",
@@ -452,13 +448,11 @@ const commands: Record<string, SmokeCommand> = {
       "src/index.ts",
       String.raw`const health = await fetch("http://127.0.0.1:17370/healthz"); const ready = await fetch("http://127.0.0.1:17370/readyz"); const page = await fetch("http://127.0.0.1:17370/"); const html = await page.text(); if (health.status !== 200 || ready.status !== 200 || page.status !== 200 || !html.includes("<div id=\"root\"></div>")) process.exit(1); const asset = html.match(/src="([^"]+\.js)"/u)?.[1]; if (!asset || (await fetch(new URL(asset, page.url))).status !== 200) process.exit(1); const ingestHealth = await fetch("http://127.0.0.1:17371/healthz"); if (ingestHealth.status !== 200) process.exit(1); const adminOnIngest = await fetch("http://127.0.0.1:17371/api/v1/projects"); if (adminOnIngest.status !== 404) process.exit(1);`,
     ),
-    env: {
-      HOST: "127.0.0.1",
-      PORT: "17370",
+    env: localEnv(17_370, {
       ERRORS_INGEST_PORT: "17371",
       ENVIRONMENT: "test",
       FEATURE_FLAGS_MODE: "disabled",
-    },
+    }),
   },
   artifacts: {
     command: healthProbeSmoke("artifacts", 17_440),
@@ -515,6 +509,10 @@ const commands: Record<string, SmokeCommand> = {
   },
   "llm-gateway": {
     command: "/usr/local/bin/llm-gateway --smoke",
+    env: {},
+  },
+  browser: {
+    command: "cd /app/packages/browser && bun src/smoke.ts",
     env: {},
   },
 };

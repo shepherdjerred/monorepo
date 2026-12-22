@@ -1062,6 +1062,23 @@
           "argoApp": "llm-gateway"
         }
       ]
+    },
+    {
+      "id": "browser",
+      "title": "Browser",
+      "kind": "product",
+      "package": "browser",
+      "aliases": [],
+      "namespaces": ["browser"],
+      "argoApps": [],
+      "charts": ["browser"],
+      "rootReleaseExclusions": { "browser": "inactive" },
+      "images": ["browser"],
+      "bootstrapImages": [],
+      "bugsinkProjects": [],
+      "analyticsSites": [],
+      "grafanaDashboards": [],
+      "deploy": []
     }
   ]
 }

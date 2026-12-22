@@ -300,6 +300,13 @@
       "kind": "product",
       "package": "llm-gateway",
       "aliases": []
+    },
+    {
+      "id": "browser",
+      "title": "Browser",
+      "kind": "product",
+      "package": "browser",
+      "aliases": []
     }
   ],
   "services": [
@@ -3418,6 +3425,34 @@
             "argoApp": "llm-gateway"
           }
         ]
+      }
+    },
+    {
+      "id": "browser",
+      "title": "Browser",
+      "package": "browser",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "browser",
+      "components": [
+        {
+          "name": "image:browser",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:browser",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "namespaces": ["browser"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "browser": "inactive"
+        },
+        "charts": ["browser"]
       }
     }
   ],

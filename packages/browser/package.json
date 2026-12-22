@@ -31,10 +31,13 @@
     "test:integration": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/chromium.integration.test.ts",
     "lint": "oxlint-run . && check-architecture",
     "daemon": "bun run src/server/daemon-entry.ts",
+    "smoke": "bun src/smoke.ts",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended"
   },
   "dependencies": {
+    "@shepherdjerred/config": "workspace:*",
+    "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/unix-socket-daemon": "workspace:*",
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",

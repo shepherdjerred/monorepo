@@ -35,7 +35,8 @@
         "analytics",
         "test-engine",
         "agents",
-        "llm-gateway"
+        "llm-gateway",
+        "browser"
       ]
     },
     "infra": {
@@ -450,6 +451,19 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/llm-gateway:buildcache"
+      ],
+      "cache-to": []
+    },
+    "browser": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/browser/Dockerfile",
+      "tags": [
+        "browser:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/browser:buildcache"
       ],
       "cache-to": []
     },

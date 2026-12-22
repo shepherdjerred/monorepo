@@ -6,6 +6,7 @@ import * as webInsightsMonitorWorkflow from "#workflows/homelab/web-insights-mon
 import * as seaweedfsLifecycle from "#workflows/maintenance/seaweedfs-lifecycle.ts";
 import * as artifactsCleanupWorkflow from "#workflows/maintenance/artifacts-cleanup.ts";
 import * as hubRetentionWorkflow from "#workflows/maintenance/hub-retention.ts";
+import * as browserFreshnessWorkflow from "#workflows/maintenance/browser-freshness.ts";
 import * as starlightKarmaRecapWorkflow from "#workflows/maintenance/starlight-karma-recap.ts";
 import * as trackerAttachments from "#workflows/maintenance/tracker-attachments.ts";
 
@@ -17,6 +18,8 @@ export const webInsightsMonitor =
   webInsightsMonitorWorkflow.runWebInsightsMonitor;
 export const artifactsCleanup = artifactsCleanupWorkflow.runArtifactsCleanup;
 export const hubRetentionPurge = hubRetentionWorkflow.runHubRetentionPurge;
+export const browserFreshness =
+  browserFreshnessWorkflow.runBrowserFreshnessCheck;
 export const starlightKarmaRecap =
   starlightKarmaRecapWorkflow.runStarlightKarmaRecap;
 export const trackerCleanup = trackerAttachments.runTrackerAttachmentCleanup;
