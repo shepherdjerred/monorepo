@@ -75,6 +75,31 @@ function resolveNextData(
   return structuredClone(checked.data);
 }
 
+function assertVersionBelongs(
+  store: Store,
+  artifactId: string,
+  versionId: string | undefined,
+): void {
+  if (versionId === undefined) return;
+  const version = requireVersion(store, versionId);
+  if (version.artifactId !== artifactId) {
+    throw badRequest("version does not belong to artifact");
+  }
+}
+
+function assertExpectedRevision(
+  existing: ArtifactStateRec | undefined,
+  expectedRevision: number | undefined,
+): void {
+  if (expectedRevision === undefined) return;
+  if (existing?.revision !== expectedRevision) {
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: `State is at revision ${String(existing?.revision ?? 0)}`,
+    });
+  }
+}
+
 export function saveState(
   store: Store,
   actor: Actor,
@@ -88,23 +113,9 @@ export function saveState(
 ): ArtifactStateView {
   assertHuman(actor);
   const artifact = requireArtifact(store, input.artifactId);
-  const board = store.boards.get(artifact.boardId);
-  if (input.versionId !== undefined) {
-    const version = requireVersion(store, input.versionId);
-    if (version.artifactId !== artifact.id) {
-      throw badRequest("version does not belong to artifact");
-    }
-  }
+  assertVersionBelongs(store, artifact.id, input.versionId);
   const existing = store.states.get(artifact.id);
-  if (
-    input.expectedRevision !== undefined &&
-    existing?.revision !== input.expectedRevision
-  ) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: `State is at revision ${String(existing?.revision ?? 0)}`,
-    });
-  }
+  assertExpectedRevision(existing, input.expectedRevision);
   const now = store.options.now();
   const next: ArtifactStateRec = {
     artifactId: artifact.id,
@@ -119,6 +130,7 @@ export function saveState(
     submissionThreadId: existing?.submissionThreadId ?? null,
   };
   store.states.set(artifact.id, next);
+  const board = store.boards.get(artifact.boardId);
   if (board !== undefined) bumpActivity(store, board);
   emitChange(store, artifact.boardId, "state.updated", artifact.id);
   return viewState(next);

@@ -9,6 +9,7 @@ import {
 import { useId, useState } from "react";
 import type { StateObject } from "#shared/state.ts";
 import { useModalDialog } from "#client/lib/modal-dialog.ts";
+import type { useFocusedArtifactState } from "./focused-state.ts";
 
 export type ArtifactStateBarProps = {
   readonly data: StateObject;
@@ -211,5 +212,46 @@ export function SubmitConfirmModal({
         </div>
       ) : null}
     </dialog>
+  );
+}
+
+export function FocusedStateFooter({
+  state,
+  diffMode,
+}: {
+  readonly state: ReturnType<typeof useFocusedArtifactState>;
+  readonly diffMode: boolean;
+}): React.JSX.Element | null {
+  if (diffMode || !state.showBar) return null;
+  return (
+    <ArtifactStateBar
+      data={state.data}
+      revision={state.revision}
+      submittedRev={state.submittedRev}
+      hasSavedData={state.hasSavedData}
+      saving={state.saving}
+      submitting={state.submitting}
+      resetting={state.resetting}
+      error={state.error}
+      onSubmit={state.directSubmit}
+      onReset={state.reset}
+    />
+  );
+}
+
+export function FocusedStateModal({
+  state,
+}: {
+  readonly state: ReturnType<typeof useFocusedArtifactState>;
+}): React.JSX.Element {
+  return (
+    <SubmitConfirmModal
+      open={state.submitPrompt !== null}
+      summary={state.submitPrompt?.summary}
+      data={state.data}
+      submitting={state.submitting}
+      onConfirm={state.confirmSubmit}
+      onClose={state.closeSubmitPrompt}
+    />
   );
 }

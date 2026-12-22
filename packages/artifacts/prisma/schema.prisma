@@ -113,24 +113,24 @@ model Artifact {
 
 /// Immutable once committed.
 model Version {
-  id           String        @id @default(uuid())
-  artifactId   String
-  artifact     Artifact      @relation("ArtifactVersions", fields: [artifactId], references: [id], onDelete: Cascade)
-  number       Int
+  id             String          @id @default(uuid())
+  artifactId     String
+  artifact       Artifact        @relation("ArtifactVersions", fields: [artifactId], references: [id], onDelete: Cascade)
+  number         Int
   /// 24 random bytes, base64url, minted at commit and rotatable. Never in events, logs, metrics or traces.
-  contentToken String        @unique
-  entryPath    String
-  totalBytes   BigInt
-  note         String        @default("")
-  viewport     Json?
-  posterSha256 String?
-  publisherId  String
-  publisher    Actor         @relation(fields: [publisherId], references: [id])
-  uploadId     String        @unique
-  upload       UploadSession @relation("UploadVersion", fields: [uploadId], references: [id])
-  createdAt    DateTime      @default(now())
+  contentToken   String          @unique
+  entryPath      String
+  totalBytes     BigInt
+  note           String          @default("")
+  viewport       Json?
+  posterSha256   String?
+  publisherId    String
+  publisher      Actor           @relation(fields: [publisherId], references: [id])
+  uploadId       String          @unique
+  upload         UploadSession   @relation("UploadVersion", fields: [uploadId], references: [id])
+  createdAt      DateTime        @default(now())
   /// Set when the cleanup workflow deletes the version's content; the row stays for threads.
-  purgedAt     DateTime?
+  purgedAt       DateTime?
   currentOf      Artifact?       @relation("CurrentVersion")
   files          VersionFile[]
   threads        Thread[]
