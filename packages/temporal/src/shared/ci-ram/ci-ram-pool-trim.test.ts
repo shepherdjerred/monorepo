@@ -2,11 +2,13 @@ import { describe, expect, test } from "vitest";
 import {
   evaluateRamPoolTrim,
   RAM_TRIM_DRIFT_THRESHOLD_BYTES,
+  RAM_TRIM_FULL_DELTA_BYTES,
   RAM_TRIM_ROUTE_MAX_AGE_MS,
   type RamPoolTrimObservation,
   type RamTrimRecord,
 } from "./ci-ram-pool-trim.ts";
 
+const MIB = 1024 ** 2;
 const GIB = 1024 ** 3;
 const POOL_A = "1234567890123456789";
 const POOL_B = "9876543210987654321";
@@ -44,8 +46,9 @@ const settled = (residual: number, poolGuid = POOL_A): RamTrimRecord => ({
   residualDriftBytes: residual,
 });
 
-test("the threshold is 2 GiB and the route may be up to 5 minutes old", () => {
+test("the thresholds are 2 GiB (ready), 256 MiB (full), and routes may be up to 5 minutes old", () => {
   expect(RAM_TRIM_DRIFT_THRESHOLD_BYTES).toBe(2 * GIB);
+  expect(RAM_TRIM_FULL_DELTA_BYTES).toBe(256 * MIB);
   expect(RAM_TRIM_ROUTE_MAX_AGE_MS).toBe(5 * 60_000);
 });
 
@@ -214,5 +217,37 @@ describe("evaluateRamPoolTrim", () => {
     expect(absent.observation).toBe(
       "RAM pool is not ONLINE (route state absent); no trim",
     );
+  });
+
+  test("trimOnFull trims on 256 MiB above residual while route state is full, without spinning on unchanged residual", () => {
+    const fullWithDelta = observed(3 * GIB + 256 * MIB, { state: "full" });
+    // Legacy behavior (trimOnFull omitted) keeps waiting for +2 GiB.
+    expect(
+      evaluateRamPoolTrim(settled(3 * GIB), fullWithDelta).trim,
+    ).toBeUndefined();
+    // With trimOnFull, state=full trims at residual + 256 MiB.
+    expect(
+      evaluateRamPoolTrim(settled(3 * GIB), fullWithDelta, { trimOnFull: true })
+        .trim,
+    ).toEqual({
+      poolGuid: POOL_A,
+      driftBytes: 3 * GIB + 256 * MIB,
+    });
+    // One byte under residual + 256 MiB does not spin-trim while full.
+    expect(
+      evaluateRamPoolTrim(
+        settled(3 * GIB),
+        observed(3 * GIB + 256 * MIB - 1, { state: "full" }),
+        { trimOnFull: true },
+      ).trim,
+    ).toBeUndefined();
+    // When route is ready, trimOnFull keeps the 2 GiB threshold.
+    expect(
+      evaluateRamPoolTrim(
+        settled(3 * GIB),
+        observed(3 * GIB + 512 * MIB, { state: "ready" }),
+        { trimOnFull: true },
+      ).trim,
+    ).toBeUndefined();
   });
 });

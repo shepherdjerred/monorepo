@@ -50,6 +50,17 @@ machine:
     # that is not clamped to it after load.
     module.zfs.parameters.zfs_dirty_data_max: "8589934592"
     module.zfs.parameters.zfs_txg_timeout: "30"
+    # RAM workspace pool trim tuning (AI-2019): zfspv-pool-ram is an ashift=12
+    # (4 KiB) sparse vdev on tmpfs where fallocate(FALLOC_FL_PUNCH_HOLE)
+    # reclaims whole 4 KiB pages. With the default 32 KiB minimum trim extent,
+    # CI small-file churn left ~2.93 GiB of sub-32 KiB extents permanently
+    # resident even after a 100% zpool trim; and with zfs_txg_timeout=30s, the
+    # default zfs_trim_txg_batch=32 held freed workspace pages for 16+ minutes
+    # (up to ~3 GiB lag) before autotrim flushed. Lowering to 4 KiB and 4 txgs
+    # (~2 min) reclaims freed tmpfs pages promptly while keeping NVMe discard
+    # batching gentle on zfspv-pool-nvme.
+    module.zfs.parameters.zfs_trim_extent_bytes_min: "4096"
+    module.zfs.parameters.zfs_trim_txg_batch: "4"
   kernel:
     modules:
       - name: zfs
