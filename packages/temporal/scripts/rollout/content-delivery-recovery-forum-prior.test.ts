@@ -29,10 +29,8 @@ import { model } from "#lib/k8s-model.ts";
 import { deliveryOperationId } from "#lib/delivery/selection.ts";
 import { inspectForumPrior } from "./content-delivery-recovery-forum-prior.ts";
 import { checkpointOriginalForumReceipt } from "./content-delivery-recovery-forum-prior-argo.ts";
-import {
-  requireForumPreMigration,
-  requireSameForumAssemblyLayers,
-} from "./content-delivery-recovery-forum-prior-native.ts";
+import { requireSameForumAssemblyLayers } from "./content-delivery-recovery-forum-prior-layers.ts";
+import { requireForumPreMigration } from "./content-delivery-recovery-forum-prior-native.ts";
 
 vi.mock("#lib/delivery/content-recovery/forum-jobs.ts", async (load) => ({
   ...(await load<typeof forumJobs>()),
@@ -780,18 +778,36 @@ function priorContextFixture(origin: string, withOriginalReceipt = false) {
   return { context, failed, prior, selection, candidateJobName, original };
 }
 
-function healthyForumExec() {
-  return async () => ({
-    stdout: JSON.stringify({
-      schemaVersion: 1,
-      state: "installed",
-      xenforoVersion: bundleVersion,
-      bundleSha256: bundleHash,
-      maintenance: false,
-      releaseLock: false,
-    }),
-    stderr: "",
-  });
+const candidateImage: ArtifactVersion = image;
+
+function healthyForumExec(options?: {
+  priorLayer?: string;
+  candidateLayer?: string;
+}) {
+  return async (argv: readonly string[]) => {
+    if (argv[0] === "docker") {
+      const inspectingPrior = argv.includes(priorReference);
+      const artifact = inspectingPrior ? priorImage : candidateImage;
+      const layer = inspectingPrior
+        ? (options?.priorLayer ?? "b")
+        : (options?.candidateLayer ?? "b");
+      return {
+        stdout: JSON.stringify(configuration(artifact, digest(layer))),
+        stderr: "",
+      };
+    }
+    return {
+      stdout: JSON.stringify({
+        schemaVersion: 1,
+        state: "installed",
+        xenforoVersion: bundleVersion,
+        bundleSha256: bundleHash,
+        maintenance: false,
+        releaseLock: false,
+      }),
+      stderr: "",
+    };
+  };
 }
 
 function useAbsentJobKubeFixture(
@@ -801,6 +817,13 @@ function useAbsentJobKubeFixture(
     const url = new URL(request.url);
     const priorRes = priorKubernetesResource(url, false);
     if (priorRes !== undefined) return priorRes;
+    if (url.pathname.endsWith("/nodes/prior-node")) {
+      return Response.json({
+        status: {
+          nodeInfo: { operatingSystem: "linux", architecture: "amd64" },
+        },
+      });
+    }
     const custom = override?.(url);
     if (custom !== undefined) return custom;
     if (url.pathname.endsWith("/pods")) return Response.json({ items: [] });
@@ -824,7 +847,10 @@ test("accepts preflight / non-Job sync failure when no candidate Job exists and 
       ]),
     );
     await expect(
-      inspectForumPrior(context, prior, kube.config, healthyForumExec()),
+      inspectForumPrior(context, prior, kube.config, async (argv) => {
+        expect(argv[0]).toBe("kubectl");
+        return healthyForumExec()(argv);
+      }),
     ).resolves.toEqual({ observedAt: expect.any(String) });
   } finally {
     await kube.stop();
@@ -835,7 +861,7 @@ test.each([
   { scenario: "without prior original receipt", withOriginalReceipt: false },
   { scenario: "with checkpointed original receipt", withOriginalReceipt: true },
 ] as const)(
-  "accepts TTL-reaped failed candidate Job (K8s 404) $scenario when Argo proves Failed hookPhase (AI-1870)",
+  "accepts TTL-reaped failed candidate Job (K8s 404) $scenario only when Argo proves Failed hookPhase and assembly layers match (AI-1870)",
   async ({ withOriginalReceipt }) => {
     const kube = useAbsentJobKubeFixture();
     try {
@@ -849,14 +875,41 @@ test.each([
       vi.mocked(argoApplicationRequest).mockResolvedValue(
         currentArgo(failed, selection),
       );
+      let inspectedImages = 0;
       await expect(
-        inspectForumPrior(context, prior, kube.config, healthyForumExec()),
+        inspectForumPrior(context, prior, kube.config, async (argv) => {
+          if (argv[0] === "docker") inspectedImages += 1;
+          return healthyForumExec()(argv);
+        }),
       ).resolves.toEqual({ observedAt: expect.any(String) });
+      expect(inspectedImages).toBe(2);
     } finally {
       await kube.stop();
     }
   },
 );
+
+test("rejects TTL-reaped failed candidate Job when candidate image altered packaged assembly layers", async () => {
+  const kube = useAbsentJobKubeFixture();
+  try {
+    const { context, failed, prior, selection } = priorContextFixture(
+      kube.origin,
+    );
+    vi.mocked(argoApplicationRequest).mockResolvedValue(
+      currentArgo(failed, selection),
+    );
+    await expect(
+      inspectForumPrior(
+        context,
+        prior,
+        kube.config,
+        healthyForumExec({ priorLayer: "b", candidateLayer: "e" }),
+      ),
+    ).rejects.toThrow("different packaged history");
+  } finally {
+    await kube.stop();
+  }
+});
 
 test.each([
   {

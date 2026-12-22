@@ -331,9 +331,8 @@ function makeLandedStaleBaseTrainResult(attempt = 1, revision = 2) {
   };
 }
 
-test("evicted allowlisted bot PR for stale base updates branch and retries once", async () => {
+test("evicted allowlisted bot PR for stale base checkpoints, updates branch, and retries once", async () => {
   const { mint } = makeActivityMocks();
-  const attemptedHeadShas = new Set<string>();
   const calls: { method: string; url: string; body?: string }[] = [];
   let pullReads = 0;
 
@@ -349,6 +348,21 @@ test("evicted allowlisted bot PR for stale base updates branch and retries once"
     }
     if (url.endsWith("/api/merge/internal/v1/batches/MB-1")) {
       return Response.json(makeBatchStatus());
+    }
+    if (
+      method === "POST" &&
+      url.endsWith("/api/merge/internal/v1/bot-rebase-checkpoint")
+    ) {
+      return Response.json(
+        makeBatchStatus({
+          botRebasePending: {
+            pr: 101,
+            previousHeadSha: headSha,
+            expectedUpdateFromSha: headSha,
+            requestedAt: new Date().toISOString(),
+          },
+        }),
+      );
     }
     if (method === "GET" && url.endsWith("/pulls/101")) {
       pullReads += 1;
@@ -382,15 +396,18 @@ test("evicted allowlisted bot PR for stale base updates branch and retries once"
     signal,
     mint,
     request,
-    attemptedHeadShas,
     sleep: instantSleep,
   });
 
-  const updateCall = calls.find((entry) =>
+  const checkpointIndex = calls.findIndex((entry) =>
+    entry.url.endsWith("/api/merge/internal/v1/bot-rebase-checkpoint"),
+  );
+  const updateIndex = calls.findIndex((entry) =>
     entry.url.endsWith("/pulls/101/update-branch"),
   );
-  expect(updateCall?.method).toBe("PUT");
-  expect(JSON.parse(updateCall?.body ?? "{}")).toEqual({
+  expect(checkpointIndex).toBeGreaterThan(-1);
+  expect(updateIndex).toBeGreaterThan(checkpointIndex);
+  expect(JSON.parse(calls[updateIndex]?.body ?? "{}")).toEqual({
     expected_head_sha: headSha,
   });
   const retryCall = calls.find((entry) =>
@@ -405,9 +422,8 @@ test("evicted allowlisted bot PR for stale base updates branch and retries once"
   });
 });
 
-test("second eviction on already-retried attempt or same head SHA stays needs_action (strict cap = 1)", async () => {
+test("second eviction on already-retried attempt or Hub-rejected checkpoint stays needs_action (strict cap = 1)", async () => {
   const { mint } = makeActivityMocks();
-  const attemptedHeadShas = new Set<string>([`101:${headSha}`]);
   const calls: string[] = [];
 
   const request = vi.fn(async (url: string) => {
@@ -426,7 +442,6 @@ test("second eviction on already-retried attempt or same head SHA stays needs_ac
     signal,
     mint,
     request,
-    attemptedHeadShas,
     sleep: instantSleep,
   });
 
@@ -434,29 +449,37 @@ test("second eviction on already-retried attempt or same head SHA stays needs_ac
   expect(calls.some((url) => url.includes("/bot-retry"))).toBe(false);
   expect(mint).not.toHaveBeenCalled();
 
-  const sameShaCalls: string[] = [];
-  const sameShaRequest = vi.fn(async (url: string) => {
-    sameShaCalls.push(url);
+  // If Hub rejects checkpoint (409, e.g. already settled/conflicted), never write to GitHub.
+  const rejectedCalls: string[] = [];
+  const rejectedRequest = vi.fn(async (url: string) => {
+    rejectedCalls.push(url);
     if (url.endsWith("/api/merge/internal/v1/train/result")) {
       return Response.json(makeTrainStatus());
     }
     if (url.endsWith("/api/merge/internal/v1/batches/MB-1")) {
       return Response.json(makeBatchStatus({ attempt: 1 }));
     }
-    throw new Error(`Unexpected call for duplicate headSha: ${url}`);
+    if (url.endsWith("/pulls/101")) {
+      return Response.json(
+        makePullPayload({ login: "renovate[bot]", type: "Bot" }),
+      );
+    }
+    if (url.endsWith("/api/merge/internal/v1/bot-rebase-checkpoint")) {
+      return Response.json({ error: "already settled" }, { status: 409 });
+    }
+    throw new Error(`Unexpected call after Hub checkpoint refusal: ${url}`);
   });
   await recordMergeTrainResultImpl(makeAllEvictedTrainResult(), {
     env,
     signal,
     mint,
-    request: sameShaRequest,
-    attemptedHeadShas,
+    request: rejectedRequest,
     sleep: instantSleep,
   });
-  expect(sameShaCalls.some((url) => url.includes("/update-branch"))).toBe(
+  expect(rejectedCalls.some((url) => url.includes("/update-branch"))).toBe(
     false,
   );
-  expect(sameShaCalls.some((url) => url.includes("/bot-retry"))).toBe(false);
+  expect(rejectedCalls.some((url) => url.includes("/bot-retry"))).toBe(false);
 });
 
 async function runStaleBaseLandScenario(options: {
@@ -464,7 +487,6 @@ async function runStaleBaseLandScenario(options: {
   updateStatus?: number;
 }) {
   const { mint } = makeActivityMocks();
-  const attemptedHeadShas = new Set<string>();
   const calls: string[] = [];
   const request = vi.fn(async (url: string, init: RequestInit) => {
     calls.push(`${init.method ?? "GET"} ${url}`);
@@ -472,6 +494,9 @@ async function runStaleBaseLandScenario(options: {
       return Response.json(makeTrainStatus());
     }
     if (url.endsWith("/api/merge/internal/v1/batches/MB-1")) {
+      return Response.json(makeBatchStatus());
+    }
+    if (url.endsWith("/api/merge/internal/v1/bot-rebase-checkpoint")) {
       return Response.json(makeBatchStatus());
     }
     if (url.endsWith("/pulls/101")) {
@@ -493,7 +518,6 @@ async function runStaleBaseLandScenario(options: {
     signal,
     mint,
     request,
-    attemptedHeadShas,
     sleep: instantSleep,
   });
   return calls;

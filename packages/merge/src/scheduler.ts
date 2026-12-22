@@ -72,6 +72,7 @@ export function mutate(
     githubRequestId: null,
     trainId: undefined,
     trainEligibleBaseSha: undefined,
+    botRebasePending: undefined,
     reason: null,
     affectedPr: undefined,
     pipelineUrl: undefined,

@@ -776,6 +776,55 @@ test("internal bot-retry endpoint retries an evicted single-PR batch once and en
 
   const previousHeadSha = submitted.members[0]?.headSha ?? "";
   const updatedHeadSha = "9".repeat(40);
+
+  // Durable checkpoint before GitHub write surfaces the batch on /claim for reconciliation.
+  const cpRes = await fx.post(
+    `${internal}/bot-rebase-checkpoint`,
+    {
+      requestId: uuid(),
+      id: submitted.id,
+      pr: 401,
+      previousHeadSha,
+      expectedUpdateFromSha: previousHeadSha,
+      action: "start",
+    },
+    auth,
+  );
+  expect(cpRes.status).toBe(200);
+  expect(
+    MergeStatusSchema.parse(await cpRes.json()).botRebasePending,
+  ).toMatchObject({
+    pr: 401,
+    previousHeadSha,
+    expectedUpdateFromSha: previousHeadSha,
+  });
+
+  const claimRes = await fx.post(
+    `${internal}/claim`,
+    { requestId: uuid() },
+    auth,
+  );
+  expect(claimRes.status).toBe(200);
+  const claimBody = MergeClaimResponseSchema.parse(await claimRes.json());
+  expect(claimBody.work).toBeNull();
+  expect(claimBody.pendingBotRebases?.map((entry) => entry.id)).toEqual([
+    submitted.id,
+  ]);
+
+  // Unchanged head SHA is rejected (400) so an unfinished update never consumes attempt 1.
+  const unchangedRes = await fx.post(
+    `${internal}/bot-retry`,
+    {
+      requestId: uuid(),
+      id: submitted.id,
+      pr: 401,
+      previousHeadSha,
+      headSha: previousHeadSha,
+    },
+    auth,
+  );
+  expect(unchangedRes.status).toBe(400);
+
   const retryRes = await fx.post(
     `${internal}/bot-retry`,
     {
@@ -788,12 +837,14 @@ test("internal bot-retry endpoint retries an evicted single-PR batch once and en
     auth,
   );
   expect(retryRes.status).toBe(200);
-  expect(MergeStatusSchema.parse(await retryRes.json())).toMatchObject({
+  const retried = MergeStatusSchema.parse(await retryRes.json());
+  expect(retried).toMatchObject({
     id: submitted.id,
     attempt: 2,
     state: "queued",
     members: [{ pr: 401, headSha: updatedHeadSha }],
   });
+  expect(retried.botRebasePending).toBeUndefined();
 
   // Fail attempt 2 and verify a second bot-retry is strictly rejected (409).
   const work2 = await fx.claimBatch();

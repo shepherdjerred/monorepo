@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import {
   isAllowlistedBotLogin,
   isAutoRebaseEligibleReason,
-} from "./merge-bot-rebase.ts";
+} from "./merge-bot-rebase-policy.ts";
 import { verifyMergePolicy } from "./merge-policy.ts";
 
 const config = {

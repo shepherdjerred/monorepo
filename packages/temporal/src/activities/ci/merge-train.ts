@@ -46,8 +46,8 @@ export type MergeTrainDeps = {
   release?: MergeRelease;
   execute?: TrainAdapter;
   verifyPolicy?: typeof verifyMergePolicy;
-  attemptedHeadShas?: Set<string>;
   sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
 };
 
 const executeTrain: TrainAdapter = async (work, env, signal) =>

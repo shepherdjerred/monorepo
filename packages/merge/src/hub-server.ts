@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import {
+  MergeBotRebaseCheckpointRequestSchema,
   MergeBotRetrySchema,
   MergeClaimSchema,
   MergeIdSchema,
@@ -127,6 +128,13 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
     const id = parse(MergeIdSchema, context.req.param("id"));
     return context.json(await store.get(id));
   });
+  app.post("/internal/v1/bot-rebase-checkpoint", async (context) =>
+    context.json(
+      await store.botRebaseCheckpoint(
+        await body(context, MergeBotRebaseCheckpointRequestSchema),
+      ),
+    ),
+  );
   app.post("/internal/v1/bot-retry", async (context) =>
     context.json(
       await store.botRetry(await body(context, MergeBotRetrySchema)),

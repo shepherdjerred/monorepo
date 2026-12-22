@@ -21,10 +21,10 @@ import { forumReleaseId } from "#lib/delivery/forum.ts";
 import { renderApplication } from "#lib/delivery/model/application.ts";
 import type { RolloutCommandRunner } from "#lib/worker-deployment-proofs.ts";
 import { verifyForumPriorArgo } from "./content-delivery-recovery-forum-prior-argo.ts";
+import { requireSameForumAssemblyLayers } from "./content-delivery-recovery-forum-prior-layers.ts";
 import {
   forumRuntimeImageMatches,
-  requireForumPreMigration,
-  requireSameForumAssemblyLayers,
+  inspectForumPreMigrationState,
 } from "./content-delivery-recovery-forum-prior-native.ts";
 
 const Namespace = z.enum(observer.namespaces);
@@ -271,8 +271,8 @@ export async function inspectForumPrior(
     accepted,
     failed.deployment.id,
   );
-  const [repaired, web] = await Promise.all([
-    requireForumPreMigration(
+  const [preMigration, web] = await Promise.all([
+    inspectForumPreMigrationState(
       context,
       { ...current, argoCandidateJob: argo.candidateJobOutcome },
       config,
@@ -280,10 +280,15 @@ export async function inspectForumPrior(
     ),
     readServingForum(config, accepted),
   ]);
-  if (repaired !== undefined)
+  if (preMigration.repaired !== undefined || preMigration.reapedCandidateJob)
     await requireSameForumAssemblyLayers(
       config,
-      { pod: repaired, image: current.image },
+      {
+        ...(preMigration.repaired === undefined
+          ? {}
+          : { pod: preMigration.repaired }),
+        image: current.image,
+      },
       { node: web.node, image: accepted.image },
       command,
     );

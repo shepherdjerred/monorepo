@@ -66,13 +66,38 @@ export const MergeMutationSchema = z.strictObject({
   members: members.optional(),
 });
 export type MergeMutation = z.infer<typeof MergeMutationSchema>;
-export const MergeBotRetrySchema = z.strictObject({
+export const MergeBotRebaseCheckpointSchema = z.strictObject({
+  pr: positive,
+  previousHeadSha: sha,
+  expectedUpdateFromSha: sha,
+  requestedAt: z.iso.datetime(),
+});
+export type MergeBotRebaseCheckpoint = z.infer<
+  typeof MergeBotRebaseCheckpointSchema
+>;
+export const MergeBotRebaseCheckpointRequestSchema = z.strictObject({
   requestId,
   id: MergeIdSchema,
   pr: positive,
   previousHeadSha: sha,
-  headSha: sha,
+  expectedUpdateFromSha: sha,
+  action: z.enum(["start", "conflict", "expired"]),
 });
+export type MergeBotRebaseCheckpointRequest = z.infer<
+  typeof MergeBotRebaseCheckpointRequestSchema
+>;
+export const MergeBotRetrySchema = z
+  .strictObject({
+    requestId,
+    id: MergeIdSchema,
+    pr: positive,
+    previousHeadSha: sha,
+    headSha: sha,
+  })
+  .refine(
+    (input) => input.headSha !== input.previousHeadSha,
+    "Bot auto-rebase retry requires an updated head SHA",
+  );
 export type MergeBotRetry = z.infer<typeof MergeBotRetrySchema>;
 
 export const MergePreparedSchema = z.strictObject({
@@ -138,6 +163,7 @@ export const MergeStatusSchema = z.strictObject({
   incidentId,
   trainId,
   trainEligibleBaseSha: sha.optional(),
+  botRebasePending: MergeBotRebaseCheckpointSchema.optional(),
   state: MergeStateSchema,
   needsAction: z.boolean(),
   terminal: z.boolean(),
@@ -201,6 +227,7 @@ export const MergeClaimSchema = z.strictObject({ requestId });
 export type MergeClaim = z.infer<typeof MergeClaimSchema>;
 export const MergeClaimResponseSchema = z.strictObject({
   work: MergeWorkSchema.nullable(),
+  pendingBotRebases: z.array(MergeStatusSchema).max(10).optional(),
 });
 export type MergeClaimResponse = z.infer<typeof MergeClaimResponseSchema>;
 

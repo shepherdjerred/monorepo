@@ -11,10 +11,8 @@ import type {
   ContentRecoveryNativeReceipt,
 } from "@shepherdjerred/delivery/contract";
 import { forumNativeObservation as observer } from "@shepherdjerred/ops-model/forum/native-observation.ts";
-import { ociImageConfigurations } from "@shepherdjerred/ops-model/oci-image-configurations.ts";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
 import { z } from "zod";
-import { forumImageProvesRelease } from "#lib/delivery/content-recovery/forum-jobs.ts";
 import {
   contentNativeReader,
   proveContentNativeJobs,
@@ -30,7 +28,6 @@ import {
   type CandidateJobOutcome,
 } from "./content-delivery-recovery-forum-prior-argo.ts";
 
-const Digest = z.string().regex(/^sha256:[a-f0-9]{64}$/u);
 const Namespace = z.enum(observer.namespaces);
 const MissingJournal =
   "Legacy Forum release has no native phase journal; inspect its retained original Job and use reviewed native repair, never remove markers or retry a migration blindly";
@@ -187,12 +184,12 @@ async function requireRepairMissingJournal(
     );
 }
 
-export async function requireForumPreMigration(
+export async function inspectForumPreMigrationState(
   context: ContentRecoveryContext,
   current: ForumNativeRelease,
   config: KubeConfig,
   command: RolloutCommandRunner,
-): Promise<V1Pod | undefined> {
+): Promise<{ repaired: V1Pod | undefined; reapedCandidateJob: boolean }> {
   const read = contentNativeReader(config);
   const core = config.makeApiClient(CoreV1Api);
   const { receipts, original, repair } = parseForumReceipts(context);
@@ -208,7 +205,10 @@ export async function requireForumPreMigration(
       core,
       argoCandidateJob: current.argoCandidateJob,
     });
-    return undefined;
+    return {
+      repaired: undefined,
+      reapedCandidateJob: current.argoCandidateJob === "failed",
+    };
   }
   const checked = await loadOriginalOrVerifyReaped({
     context,
@@ -222,7 +222,9 @@ export async function requireForumPreMigration(
     core,
     argoCandidateJob: current.argoCandidateJob,
   });
-  if (checked === undefined) return undefined;
+  if (checked === undefined) {
+    return { repaired: undefined, reapedCandidateJob: true };
+  }
   if (canonicalJson(checked.receipt) !== canonicalJson(original.receipt))
     throw new Error(
       "Forum original writer differs from its immutable native receipt",
@@ -238,7 +240,9 @@ export async function requireForumPreMigration(
   const initial = await requireFailedPod(read, original.receipt);
   await requireOriginalNeverStarted(core, initial, current);
   await requireNoActiveForumWriters(core, current.namespace);
-  if (repair === undefined) return undefined;
+  if (repair === undefined) {
+    return { repaired: undefined, reapedCandidateJob: false };
+  }
   await requireForumRepairSpec({
     read,
     checked,
@@ -247,144 +251,20 @@ export async function requireForumPreMigration(
   });
   const repaired = await requireFailedPod(read, repair.receipt);
   await requireRepairMissingJournal(core, repaired, current);
-  return repaired;
+  return { repaired, reapedCandidateJob: false };
 }
 
-const LayerConfiguration = z.object({
-  os: z.literal("linux"),
-  architecture: z.string(),
-  config: z.looseObject({ Env: z.array(z.string()) }),
-  rootfs: z.object({ type: z.literal("layers"), diff_ids: z.array(Digest) }),
-  history: z.array(
-    z.object({ created_by: z.string(), empty_layer: z.boolean().optional() }),
-  ),
-});
-
-function assemblyLayers(raw: unknown, architecture: string) {
-  const single = LayerConfiguration.safeParse(raw);
-  const configurations = single.success
-    ? [single.data]
-    : Object.values(z.record(z.string(), LayerConfiguration).parse(raw));
-  const matches = configurations.filter(
-    (image) => image.architecture === architecture,
-  );
-  const image = matches[0];
-  if (image === undefined || matches.length !== 1)
-    throw new Error(
-      "Forum image has no unique configuration for the native architecture",
-    );
-  const layers = image.history.filter((layer) => layer.empty_layer !== true);
-  const path =
-    /^COPY packages\/storm-forum \/opt\/storm-forum(?: # buildkit)?$/u;
-  const indices = layers.flatMap((layer, index) =>
-    path.test(layer.created_by) ? [index] : [],
-  );
-  const index = indices[0];
-  if (
-    index === undefined ||
-    indices.length !== 1 ||
-    layers.length !== image.rootfs.diff_ids.length
-  )
-    throw new Error(
-      "Forum image lacks its uniquely paired packaged history layer",
-    );
-  return {
-    index,
-    commands: layers.map(({ created_by: createdBy }) => createdBy),
-    diffIds: image.rootfs.diff_ids,
-    runtimeConfig: {
-      ...image.config,
-      // Forum's build and source identifiers are labels for provenance.
-      Env: image.config.Env.filter(
-        (env) => !/^(?:VERSION|GIT_SHA)=/u.test(env),
-      ),
-    },
-  };
-}
-
-export async function requireSameForumAssemblyLayers(
+export async function requireForumPreMigration(
+  context: ContentRecoveryContext,
+  current: ForumNativeRelease,
   config: KubeConfig,
-  repaired: { pod: V1Pod; image: ArtifactVersion },
-  serving: { node: string; image: ArtifactVersion },
   command: RolloutCommandRunner,
-) {
-  const core = config.makeApiClient(CoreV1Api);
-  const node = async (name: string) =>
-    z
-      .object({
-        status: z.object({
-          nodeInfo: z.object({
-            operatingSystem: z.literal("linux"),
-            architecture: z.string().min(1),
-          }),
-        }),
-      })
-      .parse(await core.readNode({ name })).status.nodeInfo.architecture;
-  const architectures = await Promise.all([
-    node(z.string().min(1).parse(repaired.pod.spec?.nodeName)),
-    node(serving.node),
-  ]);
-  const [architecture, priorArchitecture] = architectures;
-  if (architecture !== priorArchitecture)
-    throw new Error(
-      "Forum repair and accepted web Pod ran on different native architectures",
-    );
-  const inspect = async (image: ArtifactVersion) => {
-    const inspected = await command([
-      "docker",
-      "buildx",
-      "imagetools",
-      "inspect",
-      `${image.uri}@${image.digest}`,
-      "--format",
-      "{{json .Image}}",
-    ]);
-    const raw: unknown = JSON.parse(inspected.stdout);
-    if (
-      !forumImageProvesRelease(
-        ociImageConfigurations(raw),
-        image.sourceRevision,
-      )
-    )
-      throw new Error(
-        "Forum assembly image lacks its source identity or reviewed ABI",
-      );
-    return assemblyLayers(raw, architecture);
-  };
-  const [candidate, prior] = await Promise.all([
-    inspect(repaired.image),
-    inspect(serving.image),
-  ]);
-  // A later filesystem layer could overwrite the packaged history.
-  if (
-    canonicalJson(candidate.diffIds.slice(candidate.index)) ===
-    canonicalJson(prior.diffIds.slice(prior.index))
-  )
-    return;
-  if (
-    candidate.index !== prior.index ||
-    canonicalJson(candidate.runtimeConfig) !==
-      canonicalJson(prior.runtimeConfig) ||
-    canonicalJson(candidate.commands) !== canonicalJson(prior.commands) ||
-    canonicalJson(candidate.diffIds.slice(candidate.index + 1)) !==
-      canonicalJson(prior.diffIds.slice(prior.index + 1))
-  )
-    throw new Error(
-      "Forum successful repair init may have copied different packaged history",
-    );
-  const proof = await command([
-    "python3",
-    `${import.meta.dir}/verify_forum_assembly_layers.py`,
-    architecture,
-    JSON.stringify({
-      images: [repaired.image, serving.image].map(({ uri, digest }) => ({
-        uri,
-        digest,
-      })),
-      candidate: { commands: candidate.commands, diffIds: candidate.diffIds },
-      prior: { diffIds: prior.diffIds },
-    }),
-  ]);
-  if (proof.stdout.trim() !== "Forum assembly layers verified")
-    throw new Error("Forum assembly layer comparison did not return proof");
+): Promise<V1Pod | undefined> {
+  const state = await inspectForumPreMigrationState(
+    context,
+    current,
+    config,
+    command,
+  );
+  return state.repaired;
 }
