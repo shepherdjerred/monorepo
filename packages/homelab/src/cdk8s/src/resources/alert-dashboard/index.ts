@@ -15,7 +15,13 @@ import {
 } from "@shepherdjerred/ops-model/merge-release.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import type { Chart } from "cdk8s";
-import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
+import {
+  Cpu,
+  DeploymentStrategy,
+  EnvValue,
+  PercentOrAbsolute,
+  Secret,
+} from "cdk8s-plus-31";
 import { Size } from "cdk8s";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
@@ -287,7 +293,15 @@ export function createAlertDashboardDeployment(
     },
     deployment: {
       metadata: { labels: { app: "alert-dashboard" } },
-      strategy: DeploymentStrategy.recreate(),
+      // Surge one pod so the outgoing instance serves until the replacement is
+      // Ready, preventing rollout ECONNREFUSED errors in Temporal collectors.
+      // Safe after PG18 migration #6395: only the sqlite-import init container
+      // mounts the legacy PVC read-only and exits early once the cutover marker
+      // is present.
+      strategy: DeploymentStrategy.rollingUpdate({
+        maxSurge: PercentOrAbsolute.absolute(1),
+        maxUnavailable: PercentOrAbsolute.absolute(0),
+      }),
       securityContext: { fsGroup: 1000 },
       ...(agentsEnabled ? { automountServiceAccountToken: false } : {}),
     },

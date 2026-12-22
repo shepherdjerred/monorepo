@@ -166,7 +166,7 @@ spec:
     version: "18"
   resources:
     limits:
-      cpu: 250m
+      cpu: 500m
       memory: 512Mi
     requests:
       cpu: 50m
@@ -272,7 +272,7 @@ spec:
     version: "18"
   resources:
     limits:
-      cpu: 250m
+      cpu: 500m
       memory: 512Mi
     requests:
       cpu: 50m
@@ -378,7 +378,7 @@ spec:
     version: "18"
   resources:
     limits:
-      cpu: 250m
+      cpu: 500m
       memory: 512Mi
     requests:
       cpu: 50m
@@ -516,7 +516,10 @@ spec:
     matchLabels:
       cdk8s.io/metadata.addr: alert-dashboard-c8398b06
   strategy:
-    type: Recreate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
   template:
     metadata:
       labels:

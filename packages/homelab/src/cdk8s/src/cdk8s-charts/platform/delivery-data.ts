@@ -21,6 +21,9 @@ export function createDeliveryDataChart(app: App): Chart {
   const database = createSingleAppPostgreSQL(chart, {
     app: "delivery",
     userFlags: [],
+    resources: {
+      limits: { cpu: "1000m" },
+    },
   });
   retainDataLayerResource(database);
   return chart;

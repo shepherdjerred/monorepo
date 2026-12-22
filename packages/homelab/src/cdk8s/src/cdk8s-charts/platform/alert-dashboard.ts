@@ -15,7 +15,7 @@ export function createAlertDashboardChart(app: App) {
   });
   // Hub's own PostgreSQL 18 cluster (alert ledger, ops snapshots, facets,
   // reports, digests, and the LLM trace archive index). Sized above the
-  // default 250m/512Mi so the 2.3 GiB cutover import and steady-state queries
+  // default 500m/512Mi so the 2.3 GiB cutover import and steady-state queries
   // do not throttle or OOM.
   const hubDatabase = singleAppDatabase(chart, {
     app: "alert-dashboard",
