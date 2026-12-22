@@ -3,6 +3,10 @@
 import path from "node:path";
 import { z } from "zod";
 
+import {
+  mapWithConcurrency,
+  readTextIfExists,
+} from "../lib/concurrency/index.ts";
 import { run } from "../lib/run.ts";
 import {
   isProviderCredentialWiringLine,
@@ -453,50 +457,46 @@ function isActiveRuntimePath(
   );
 }
 
-async function listArchitectureFiles(): Promise<ArchitectureSourceFile[]> {
-  const repositoryRoot = path.resolve(import.meta.dir, "..", "..");
+export async function listArchitectureFiles(
+  repositoryRoot = path.resolve(import.meta.dir, "..", ".."),
+): Promise<ArchitectureSourceFile[]> {
   const rootPackage = RootPackageSchema.parse(
     await Bun.file(path.join(repositoryRoot, "package.json")).json(),
   );
-  const tracked = await run(
-    [
-      "git",
-      "ls-files",
-      "--cached",
-      "--others",
-      "--exclude-standard",
-      "-z",
-      "--",
-      "package.json",
-      "packages",
-      "scripts",
-      "ci",
-    ],
-    { cwd: repositoryRoot, capture: true, secret: true },
-  );
+  const lsFilesCmd = [
+    "git",
+    "ls-files",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+    "-z",
+    "--",
+    "package.json",
+    "packages",
+    "scripts",
+    "ci",
+  ];
+  const tracked = await run(lsFilesCmd, {
+    cwd: repositoryRoot,
+    capture: true,
+    secret: true,
+  });
   const paths = tracked.stdout
     .split("\0")
-    .filter((filePath) => filePath !== "")
     .filter(
       (filePath) =>
         isActiveRuntimePath(filePath, rootPackage.workspaces) &&
         isTextArchitectureFile(filePath),
     );
-  const existing = await Promise.all(
-    paths.map(async (filePath) => ({
-      exists: await Bun.file(path.join(repositoryRoot, filePath)).exists(),
-      path: filePath,
-    })),
-  );
-  const files = await Promise.all(
-    existing
-      .filter(({ exists }) => exists)
-      .map(async ({ path: filePath }) => ({
-        path: filePath,
-        contents: await Bun.file(path.join(repositoryRoot, filePath)).text(),
-      })),
-  );
-  return files.sort((left, right) => left.path.localeCompare(right.path));
+  const maybeFiles = await mapWithConcurrency(paths, 32, async (filePath) => {
+    const contents = await readTextIfExists(
+      path.join(repositoryRoot, filePath),
+    );
+    return contents === undefined ? undefined : { path: filePath, contents };
+  });
+  return maybeFiles
+    .flatMap((file) => (file === undefined ? [] : [file]))
+    .toSorted((left, right) => left.path.localeCompare(right.path));
 }
 
 export async function checkAiArchitecture(): Promise<void> {

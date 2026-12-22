@@ -92,6 +92,7 @@
     "check-error-reporting": "bun scripts/checks/error-reporting.ts",
     "check:site-health": "bun --no-install scripts/checks/site-health/check-site-health.ts",
     "check-test-standardization": "bun scripts/checks/check-test-standardization.ts",
+    "ensure-prisma-engines": "bun scripts/tools/ensure-prisma-engines.ts",
     "script-coverage": "bun scripts/checks/check-script-coverage.ts"
   },
   "devDependencies": {

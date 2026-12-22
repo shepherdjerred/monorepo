@@ -1,8 +1,12 @@
+import { mkdir, rm } from "node:fs/promises";
+import nodePath from "node:path";
 import { describe, expect, test } from "vitest";
 
+import { applyHermeticGitEnv, createTempGitRepo } from "../lib/test-git.ts";
 import {
   findAiArchitectureViolations,
   isTextArchitectureFile,
+  listArchitectureFiles,
 } from "./check-ai-architecture.ts";
 
 describe("SDK-bundled helper provenance boundary", () => {
@@ -514,5 +518,38 @@ describe("AI architecture guard exceptions", () => {
         },
       ]).map(({ rule }) => rule),
     ).toEqual(["direct-provider-endpoint"]);
+  });
+
+  test("listArchitectureFiles tolerates tracked files deleted in the worktree", async () => {
+    const repo = await createTempGitRepo("ai-arch-enoent-");
+    const restoreEnv = applyHermeticGitEnv(repo.directory);
+    try {
+      await Bun.write(
+        nodePath.join(repo.directory, "package.json"),
+        JSON.stringify({ workspaces: ["packages/app"] }),
+      );
+      await mkdir(nodePath.join(repo.directory, "packages/app/src"), {
+        recursive: true,
+      });
+      await Bun.write(
+        nodePath.join(repo.directory, "packages/app/src/present.ts"),
+        "export const ok = true;\n",
+      );
+      await Bun.write(
+        nodePath.join(repo.directory, "packages/app/src/deleted.ts"),
+        "export const gone = true;\n",
+      );
+      await repo.git(["add", "."]);
+      await rm(nodePath.join(repo.directory, "packages/app/src/deleted.ts"));
+
+      const files = await listArchitectureFiles(repo.directory);
+      expect(files.map((file) => file.path)).toEqual([
+        "package.json",
+        "packages/app/src/present.ts",
+      ]);
+    } finally {
+      restoreEnv();
+      await repo.cleanup();
+    }
   });
 });

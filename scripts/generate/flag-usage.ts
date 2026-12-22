@@ -41,6 +41,10 @@ import { format } from "oxfmt";
 import { z } from "zod";
 
 import { managedFlagInventory } from "../../packages/feature-flags/src/managed-flag-inventory.ts";
+import {
+  mapWithConcurrency,
+  readTextIfExists,
+} from "../lib/concurrency/index.ts";
 import { run } from "../lib/run.ts";
 import {
   extractJavaHits,
@@ -241,17 +245,10 @@ async function listCandidateFiles(
   );
   const listed = [
     ...new Set(result.stdout.split("\0").filter((file) => file !== "")),
-  ].filter((file) => isScannedPath(file));
-  const existing = await Promise.all(
-    listed.map(async (file) => ({
-      file,
-      exists: await Bun.file(path.join(root, file)).exists(),
-    })),
-  );
-  return existing
-    .filter(({ exists }) => exists)
-    .map(({ file }) => file)
+  ]
+    .filter((file) => isScannedPath(file))
     .toSorted(compareText);
+  return listed;
 }
 
 /** Read the repository and build the index the committed file must equal. */
@@ -279,12 +276,21 @@ export async function collectFlagUsageIndex(
 
   const resolvePackage = packageResolver(root);
   const candidates = await listCandidateFiles(root, scopeRoots);
-  const files = await Promise.all(
-    candidates.map(async (file) => ({
-      file,
-      package: await resolvePackage(file),
-      text: await Bun.file(path.join(root, file)).text(),
-    })),
+  const maybeFiles = await mapWithConcurrency(
+    candidates,
+    32,
+    async (file): Promise<ScannedFile | undefined> => {
+      const text = await readTextIfExists(path.join(root, file));
+      if (text === undefined) return undefined;
+      return {
+        file,
+        package: await resolvePackage(file),
+        text,
+      };
+    },
+  );
+  const files = maybeFiles.flatMap((file) =>
+    file === undefined ? [] : [file],
   );
   return buildFlagUsageIndex(managedFlagInventory.flags, scopes, files);
 }
