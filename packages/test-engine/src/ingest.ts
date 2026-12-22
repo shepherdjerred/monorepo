@@ -1,11 +1,62 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Context } from "hono";
 import type { z } from "zod";
+import { Prisma } from "#generated/prisma/client.ts";
 import type { TestEngineRepository } from "./repository.ts";
 import {
   IngestEvalPayloadSchema,
   IngestRunPayloadSchema,
 } from "./shared/ingest-schema.ts";
+
+export const DEFAULT_MAX_CONCURRENT_INGESTS = 4;
+
+const TRANSIENT_PRISMA_CODES = new Set(["P2024", "P2028"]);
+
+function getTransientPrismaErrorCode(error: unknown): string | null {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    TRANSIENT_PRISMA_CODES.has(error.code)
+  ) {
+    return error.code;
+  }
+  return null;
+}
+
+function createConcurrencyLimiter(maxConcurrent: number) {
+  const limit = Math.max(1, Math.floor(maxConcurrent));
+  let active = 0;
+  const queue: (() => void)[] = [];
+
+  const acquire = (): Promise<void> => {
+    if (active < limit) {
+      active += 1;
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      queue.push(resolve);
+    });
+  };
+
+  const release = (): void => {
+    const next = queue.shift();
+    if (next !== undefined) {
+      // Transfer the active slot directly to the queued waiter so no
+      // concurrent arrival can jump the queue or exceed `limit`.
+      next();
+      return;
+    }
+    active -= 1;
+  };
+
+  return async function run<T>(task: () => Promise<T>): Promise<T> {
+    await acquire();
+    try {
+      return await task();
+    } finally {
+      release();
+    }
+  };
+}
 
 function tokensMatch(expected: string, actual: string): boolean {
   const left = Buffer.from(expected, "utf8");
@@ -61,20 +112,46 @@ function createValidatedIngestHandler<TSchema extends z.ZodType>(options: {
       );
     }
 
-    const result = await options.handle(parsed.data);
-    return context.json(result, 200);
+    try {
+      const result = await options.handle(parsed.data);
+      return context.json(result, 200);
+    } catch (error) {
+      const transientCode = getTransientPrismaErrorCode(error);
+      if (transientCode !== null) {
+        console.warn(
+          JSON.stringify({
+            message: "test_engine_ingest_transient_db_error",
+            code: transientCode,
+          }),
+        );
+        return context.json(
+          {
+            error: "Database temporarily busy; retry shortly",
+            code: transientCode,
+          },
+          503,
+          { "Retry-After": "2" },
+        );
+      }
+      throw error;
+    }
   };
 }
 
 export function createIngestRunHandler(options: {
   readonly repository: TestEngineRepository;
   readonly ingestToken?: string | undefined;
+  readonly maxConcurrentIngests?: number | undefined;
 }): (context: Context) => Promise<Response> {
+  const limitIngest = createConcurrencyLimiter(
+    options.maxConcurrentIngests ?? DEFAULT_MAX_CONCURRENT_INGESTS,
+  );
   return createValidatedIngestHandler({
     ingestToken: options.ingestToken,
     schema: IngestRunPayloadSchema,
     errorMessage: "Invalid ingest payload",
-    handle: (payload) => options.repository.ingestRun(payload),
+    handle: (payload) =>
+      limitIngest(() => options.repository.ingestRun(payload)),
   });
 }
 

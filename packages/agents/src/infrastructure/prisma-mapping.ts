@@ -16,6 +16,7 @@ import {
   type AgentSnapshot,
   type AgentStatus,
   type AgentWorktree,
+  type HeartbeatWorktree,
 } from "#shared/contract.ts";
 import type { StoredPriorityRecord } from "#domain/priorities.ts";
 import { extractMaterialState, mergeAgentMetadata } from "#domain/snapshot.ts";
@@ -35,6 +36,11 @@ export const TRANSACTION_OPTIONS = {
   timeout: 15_000,
   maxWait: 15_000,
 } as const;
+
+export function compareCodeUnits(left: string, right: string): number {
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
+}
 
 const JsonRecordSchema = z.record(z.string(), z.unknown());
 const PrismaJsonValueSchema: z.ZodType<Prisma.InputJsonValue> = z.lazy(() =>
@@ -330,5 +336,64 @@ export function buildUpdateAgentData(
     exitReason,
     seenCount: { increment: 1 },
     metadata: toInputJson(mergedMeta),
+  };
+}
+
+export function firstDefined<T>(
+  ...values: readonly (T | null | undefined)[]
+): T | null {
+  for (const v of values) if (v !== undefined && v !== null) return v;
+  return null;
+}
+
+function resolveWorktreeAttrs(
+  agent: PrismaAgentRow,
+  input: HeartbeatWorktree,
+  existing: PrismaAgentWorktreeRow | null,
+) {
+  return {
+    machineId: firstDefined(
+      input.machineId,
+      existing?.machineId,
+      agent.machineId,
+    ),
+    repo: firstDefined(input.repo, existing?.repo),
+    branch: firstDefined(input.branch, existing?.branch),
+    headSha: firstDefined(input.headSha, existing?.headSha),
+    dirty: firstDefined(input.dirty, existing?.dirty) ?? false,
+    createdByAgent:
+      firstDefined(input.createdByAgent, existing?.createdByAgent) ?? false,
+  };
+}
+
+export function buildWorktreeUpsertPayload(params: {
+  readonly agent: PrismaAgentRow;
+  readonly hostname: string;
+  readonly input: HeartbeatWorktree & {
+    readonly removed?: boolean | undefined;
+  };
+  readonly existing: PrismaAgentWorktreeRow | null;
+  readonly observedAt: Date;
+}) {
+  const { agent, hostname, input, existing, observedAt } = params;
+  const removed = input.removed === true;
+  const common = {
+    isHerdrPool:
+      firstDefined(input.isHerdrPool, existing?.isHerdrPool) ??
+      input.path.includes(".herdr/worktrees"),
+    status: removed ? "removed" : "active",
+    lastSeenAt: observedAt,
+    removedAt: removed ? observedAt : null,
+  };
+  return {
+    create: {
+      agentId: agent.id,
+      hostname,
+      path: input.path,
+      ...resolveWorktreeAttrs(agent, input, null),
+      ...common,
+      firstSeenAt: observedAt,
+    },
+    update: { ...resolveWorktreeAttrs(agent, input, existing), ...common },
   };
 }

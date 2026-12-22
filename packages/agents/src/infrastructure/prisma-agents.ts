@@ -3,58 +3,45 @@ import {
   predatesShellRecovery,
 } from "#domain/staleness.ts";
 import { RECOVERED_SHELL_EXIT_REASON } from "@shepherdjerred/agent-identity/registry-contract";
-import type {
-  AgentEnvelope,
-  AgentKey,
-  AgentLink,
-  AgentStatus,
-  AgentWorktree,
-  ExtendedAgentLinkInput,
-  HeartbeatBatchInput,
-  HeartbeatWorktree,
+import {
+  AgentEnvelopeSchema,
+  type AgentEnvelope,
+  type AgentKey,
+  type AgentLink,
+  type AgentStatus,
+  type AgentWorktree,
+  type ExtendedAgentLinkInput,
+  type HeartbeatBatchInput,
+  type HeartbeatBatchOutput,
+  type HeartbeatWorktree,
 } from "#shared/contract.ts";
 import { detectMaterialChanges } from "#domain/snapshot.ts";
 import type {
   Agent as PrismaAgentRow,
   AgentLink as PrismaAgentLinkRow,
-  AgentWorktree as PrismaAgentWorktreeRow,
   Prisma,
 } from "#generated/prisma/client.ts";
+import {
+  applyHerdrPriorityUpdatesInTx,
+  toBacklinkCandidate,
+  type HerdrPriorityBacklinkCandidate,
+  type VanishedPriorityTarget,
+} from "#infrastructure/prisma-priorities.ts";
 import {
   asJsonRecord,
   buildCreateAgentData,
   buildUpdateAgentData,
+  buildWorktreeUpsertPayload,
+  compareCodeUnits,
+  firstDefined,
   materialFromRow,
+  parseTimestamp,
   toInputJson,
   toLink,
   toWorktree,
 } from "#infrastructure/prisma-mapping.ts";
 
 type Tx = Prisma.TransactionClient;
-
-async function backlinkHerdrPriorityInTx(
-  tx: Tx,
-  row: Pick<
-    PrismaAgentRow,
-    "id" | "herdrCoreId" | "hcTerminal" | "lastHeartbeatAt"
-  >,
-): Promise<void> {
-  if (row.herdrCoreId === null || row.hcTerminal === null) return;
-  await tx.herdrPriority.updateMany({
-    where: {
-      coreId: row.herdrCoreId,
-      terminalId: row.hcTerminal,
-      OR: [
-        { agentId: null },
-        {
-          agentId: { not: row.id },
-          agent: { lastHeartbeatAt: { lte: row.lastHeartbeatAt } },
-        },
-      ],
-    },
-    data: { agentId: row.id },
-  });
-}
 
 export async function recordSnapshotIfChangedInTx(
   tx: Tx,
@@ -81,20 +68,25 @@ export async function recordSnapshotIfChangedInTx(
   return true;
 }
 
-export async function upsertAgentInTx(
-  tx: Tx,
-  options: {
-    readonly envelope: AgentEnvelope;
-    readonly status?: AgentStatus | undefined;
-    readonly terminalState?: string | undefined;
-    readonly observedAt: Date;
-    readonly lastActivityAt?: Date | undefined;
-  },
-): Promise<{
+type UpsertAgentTxOptions = {
+  readonly envelope: AgentEnvelope;
+  readonly status?: AgentStatus | undefined;
+  readonly terminalState?: string | undefined;
+  readonly observedAt: Date;
+  readonly lastActivityAt?: Date | undefined;
+};
+
+type UpsertAgentTxResult = {
   readonly row: PrismaAgentRow;
   readonly created: boolean;
   readonly snapshotRecorded: boolean;
-}> {
+  readonly backlinkCandidate: HerdrPriorityBacklinkCandidate | null;
+};
+
+export async function upsertAgentInTx(
+  tx: Tx,
+  options: UpsertAgentTxOptions,
+): Promise<UpsertAgentTxResult> {
   let existing = await tx.agent.findUnique({
     where: { key: options.envelope.key },
   });
@@ -109,7 +101,12 @@ export async function upsertAgentInTx(
   }
 
   if (predatesShellRecovery(existing, options.observedAt)) {
-    return { row: existing, created: false, snapshotRecorded: false };
+    return {
+      row: existing,
+      created: false,
+      snapshotRecorded: false,
+      backlinkCandidate: null,
+    };
   }
 
   const previous = materialFromRow(existing);
@@ -129,31 +126,30 @@ export async function upsertAgentInTx(
     const row = await tx.agent.findUniqueOrThrow({
       where: { id: existing.id },
     });
-    return { row, created: false, snapshotRecorded: false };
+    return {
+      row,
+      created: false,
+      snapshotRecorded: false,
+      backlinkCandidate: null,
+    };
   }
-  await backlinkHerdrPriorityInTx(tx, updatedRow);
   const snapshotRecorded = await recordSnapshotIfChangedInTx(tx, {
     previous,
     row: updatedRow,
     recordedAt: options.observedAt,
   });
-  return { row: updatedRow, created: false, snapshotRecorded };
+  return {
+    row: updatedRow,
+    created: false,
+    snapshotRecorded,
+    backlinkCandidate: toBacklinkCandidate(updatedRow),
+  };
 }
 
 export async function createAgentIfAbsentInTx(
   tx: Tx,
-  options: {
-    readonly envelope: AgentEnvelope;
-    readonly status?: AgentStatus | undefined;
-    readonly terminalState?: string | undefined;
-    readonly observedAt: Date;
-    readonly lastActivityAt?: Date | undefined;
-  },
-): Promise<{
-  readonly row: PrismaAgentRow;
-  readonly created: boolean;
-  readonly snapshotRecorded: boolean;
-}> {
+  options: UpsertAgentTxOptions,
+): Promise<UpsertAgentTxResult> {
   const result = await tx.agent.createMany({
     data: [
       buildCreateAgentData({
@@ -170,9 +166,6 @@ export async function createAgentIfAbsentInTx(
     where: { key: options.envelope.key },
   });
   const created = result.count === 1;
-  if (created) {
-    await backlinkHerdrPriorityInTx(tx, row);
-  }
   const snapshotRecorded = created
     ? await recordSnapshotIfChangedInTx(tx, {
         previous: null,
@@ -180,7 +173,12 @@ export async function createAgentIfAbsentInTx(
         recordedAt: options.observedAt,
       })
     : false;
-  return { row, created, snapshotRecorded };
+  return {
+    row,
+    created,
+    snapshotRecorded,
+    backlinkCandidate: created ? toBacklinkCandidate(row) : null,
+  };
 }
 
 function buildLinkUpsertPayload(
@@ -223,8 +221,14 @@ export async function upsertLinksInTx(
   links: readonly ExtendedAgentLinkInput[],
   source: string | undefined,
 ): Promise<AgentLink[]> {
+  const sortedLinks = [...links].toSorted(
+    (left, right) =>
+      compareCodeUnits(left.kind, right.kind) ||
+      compareCodeUnits(left.ref, right.ref) ||
+      compareCodeUnits(left.role ?? "related", right.role ?? "related"),
+  );
   const results: AgentLink[] = [];
-  for (const input of links) {
+  for (const input of sortedLinks) {
     const role = input.role ?? "related";
     const where = {
       agentId_kind_refId_role: {
@@ -240,65 +244,6 @@ export async function upsertLinksInTx(
     results.push(toLink(row));
   }
   return results;
-}
-
-function firstDefined<T>(
-  ...values: readonly (T | null | undefined)[]
-): T | null {
-  for (const v of values) if (v !== undefined && v !== null) return v;
-  return null;
-}
-
-function resolveWorktreeAttrs(
-  agent: PrismaAgentRow,
-  input: HeartbeatWorktree,
-  existing: PrismaAgentWorktreeRow | null,
-) {
-  return {
-    machineId: firstDefined(
-      input.machineId,
-      existing?.machineId,
-      agent.machineId,
-    ),
-    repo: firstDefined(input.repo, existing?.repo),
-    branch: firstDefined(input.branch, existing?.branch),
-    headSha: firstDefined(input.headSha, existing?.headSha),
-    dirty: firstDefined(input.dirty, existing?.dirty) ?? false,
-    createdByAgent:
-      firstDefined(input.createdByAgent, existing?.createdByAgent) ?? false,
-  };
-}
-
-function buildWorktreeUpsertPayload(params: {
-  readonly agent: PrismaAgentRow;
-  readonly hostname: string;
-  readonly input: HeartbeatWorktree & {
-    readonly removed?: boolean | undefined;
-  };
-  readonly existing: PrismaAgentWorktreeRow | null;
-  readonly observedAt: Date;
-}) {
-  const { agent, hostname, input, existing, observedAt } = params;
-  const removed = input.removed === true;
-  const common = {
-    isHerdrPool:
-      firstDefined(input.isHerdrPool, existing?.isHerdrPool) ??
-      input.path.includes(".herdr/worktrees"),
-    status: removed ? "removed" : "active",
-    lastSeenAt: observedAt,
-    removedAt: removed ? observedAt : null,
-  };
-  return {
-    create: {
-      agentId: agent.id,
-      hostname,
-      path: input.path,
-      ...resolveWorktreeAttrs(agent, input, null),
-      ...common,
-      firstSeenAt: observedAt,
-    },
-    update: { ...resolveWorktreeAttrs(agent, input, existing), ...common },
-  };
 }
 
 export async function upsertWorktreeInTx(
@@ -333,11 +278,26 @@ export async function markVanishedTerminalsInTx(
   tx: Tx,
   vanishedTerminals: NonNullable<HeartbeatBatchInput["vanishedTerminals"]>,
   batchTime: Date,
-): Promise<{ readonly endedKeys: AgentKey[]; readonly snapshots: number }> {
+): Promise<{
+  readonly endedKeys: AgentKey[];
+  readonly snapshots: number;
+  readonly prioritiesToEnd: VanishedPriorityTarget[];
+}> {
   const endedKeys: AgentKey[] = [];
+  const prioritiesToEnd: VanishedPriorityTarget[] = [];
   let snapshots = 0;
 
-  for (const vanished of vanishedTerminals) {
+  const sortedVanished = [...vanishedTerminals].toSorted(
+    (left, right) =>
+      compareCodeUnits(left.herdrCoreId, right.herdrCoreId) ||
+      compareCodeUnits(left.hcTerminal, right.hcTerminal) ||
+      compareCodeUnits(
+        left.recoveredAgentKey ?? "",
+        right.recoveredAgentKey ?? "",
+      ),
+  );
+
+  for (const vanished of sortedVanished) {
     const { recoveredAgentKey } = vanished;
     const where = {
       herdrCoreId: vanished.herdrCoreId,
@@ -347,7 +307,10 @@ export async function markVanishedTerminalsInTx(
         ? {}
         : { key: recoveredAgentKey, lastHeartbeatAt: { lt: batchTime } }),
     };
-    const liveAgents = await tx.agent.findMany({ where });
+    const liveAgents = await tx.agent.findMany({
+      where,
+      orderBy: { id: "asc" },
+    });
     const exitReason =
       recoveredAgentKey === undefined
         ? (vanished.reason ?? "terminal_vanished")
@@ -373,29 +336,56 @@ export async function markVanishedTerminalsInTx(
     }
 
     if (recoveredAgentKey === undefined) {
-      await endVanishedTerminalPriority(tx, vanished, batchTime);
+      prioritiesToEnd.push({
+        herdrCoreId: vanished.herdrCoreId,
+        hcTerminal: vanished.hcTerminal,
+      });
     }
   }
-  return { endedKeys, snapshots };
+  return { endedKeys, snapshots, prioritiesToEnd };
 }
 
-async function endVanishedTerminalPriority(
+export async function runHeartbeatBatchInTx(
   tx: Tx,
-  vanished: { readonly herdrCoreId: string; readonly hcTerminal: string },
+  input: HeartbeatBatchInput,
   batchTime: Date,
-) {
-  await tx.herdrPriority.updateMany({
-    where: {
-      coreId: vanished.herdrCoreId,
-      terminalId: vanished.hcTerminal,
-      ended: false,
-    },
-    data: {
-      priority: null,
-      ended: true,
-      revision: { increment: 1 },
-      updatedAt: batchTime,
-      origin: "user",
-    },
+): Promise<HeartbeatBatchOutput> {
+  const sortedEntries = [...input.entries].toSorted((left, right) =>
+    compareCodeUnits(left.agent.key, right.agent.key),
+  );
+  let snapshotsRecorded = 0;
+  const backlinkCandidates: (HerdrPriorityBacklinkCandidate | null)[] = [];
+  for (const entry of sortedEntries) {
+    const observedAt = parseTimestamp(entry.observedAt, batchTime);
+    const result = await upsertAgentInTx(tx, {
+      envelope: AgentEnvelopeSchema.parse(entry.agent),
+      status: entry.status ?? "active",
+      terminalState: entry.terminalState,
+      observedAt,
+      lastActivityAt: parseTimestamp(entry.lastActivityAt, observedAt),
+    });
+    if (result.snapshotRecorded) snapshotsRecorded += 1;
+    backlinkCandidates.push(result.backlinkCandidate);
+    if (entry.worktree !== undefined) {
+      await upsertWorktreeInTx(tx, result.row, entry.worktree, observedAt);
+    }
+    if (entry.links !== undefined && entry.links.length > 0) {
+      await upsertLinksInTx(tx, result.row.id, entry.links, input.source);
+    }
+  }
+  const vanished = await markVanishedTerminalsInTx(
+    tx,
+    input.vanishedTerminals ?? [],
+    batchTime,
+  );
+  await applyHerdrPriorityUpdatesInTx(tx, {
+    backlinks: backlinkCandidates,
+    vanishedToEnd: vanished.prioritiesToEnd,
+    batchTime,
   });
+  return {
+    processed: sortedEntries.length,
+    endedKeys: vanished.endedKeys,
+    snapshotsRecorded: snapshotsRecorded + vanished.snapshots,
+  };
 }

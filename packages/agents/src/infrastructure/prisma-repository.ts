@@ -26,13 +26,16 @@ import { LIVE_AGENT_STATUSES, staleCutoffDate } from "#domain/staleness.ts";
 import type { PrismaClient } from "#generated/prisma/client.ts";
 import {
   createAgentIfAbsentInTx,
-  markVanishedTerminalsInTx,
   recordSnapshotIfChangedInTx,
+  runHeartbeatBatchInTx,
   upsertAgentInTx,
   upsertLinksInTx,
   upsertWorktreeInTx,
 } from "#infrastructure/prisma-agents.ts";
-import { createPrismaPriorityOperations } from "#infrastructure/prisma-priorities.ts";
+import {
+  backlinkHerdrPrioritiesInTx,
+  createPrismaPriorityOperations,
+} from "#infrastructure/prisma-priorities.ts";
 import {
   getPrismaAgentOwnership,
   listPrismaAgentKeys,
@@ -40,7 +43,6 @@ import {
   listPrismaSubtreeAgents,
 } from "#infrastructure/prisma-ownership.ts";
 import {
-  TRANSACTION_OPTIONS,
   materialFromRow,
   parseTimestamp,
   toAgentRecord,
@@ -82,27 +84,29 @@ export function createPrismaAgentsRepository(
     ): Promise<RegisterAgentOutput> {
       const observedAt = parseTimestamp(input.observedAt, now);
       const envelope = AgentEnvelopeSchema.parse(input.agent);
-      return prisma.$transaction(async (tx) => {
+      return retryAgentWriteConflict(prisma, async (tx) => {
         const register =
           input.createOnly === true ? createAgentIfAbsentInTx : upsertAgentInTx;
-        const { row, created, snapshotRecorded } = await register(tx, {
-          envelope,
-          status: input.status,
-          observedAt,
-        });
+        const { row, created, snapshotRecorded, backlinkCandidate } =
+          await register(tx, {
+            envelope,
+            status: input.status,
+            observedAt,
+          });
         const links =
           (!created && input.createOnly === true) ||
           input.links === undefined ||
           input.links.length === 0
             ? []
             : await upsertLinksInTx(tx, row.id, input.links, input.source);
+        await backlinkHerdrPrioritiesInTx(tx, [backlinkCandidate]);
         return {
           agent: toAgentRecord(row),
           created,
           snapshotRecorded,
           linksUpserted: links.length,
         };
-      }, TRANSACTION_OPTIONS);
+      });
     },
 
     async heartbeatBatch(
@@ -110,46 +114,14 @@ export function createPrismaAgentsRepository(
       now: Date,
     ): Promise<HeartbeatBatchOutput> {
       const batchTime = parseTimestamp(input.observedAt, now);
-      return retryAgentWriteConflict(prisma, async (tx) => {
-        let snapshotsRecorded = 0;
-        for (const entry of input.entries) {
-          const observedAt = parseTimestamp(entry.observedAt, batchTime);
-          const result = await upsertAgentInTx(tx, {
-            envelope: AgentEnvelopeSchema.parse(entry.agent),
-            status: entry.status ?? "active",
-            terminalState: entry.terminalState,
-            observedAt,
-            lastActivityAt: parseTimestamp(entry.lastActivityAt, observedAt),
-          });
-          if (result.snapshotRecorded) snapshotsRecorded += 1;
-          if (entry.worktree !== undefined) {
-            await upsertWorktreeInTx(
-              tx,
-              result.row,
-              entry.worktree,
-              observedAt,
-            );
-          }
-          if (entry.links !== undefined && entry.links.length > 0) {
-            await upsertLinksInTx(tx, result.row.id, entry.links, input.source);
-          }
-        }
-        const vanished = await markVanishedTerminalsInTx(
-          tx,
-          input.vanishedTerminals ?? [],
-          batchTime,
-        );
-        return {
-          processed: input.entries.length,
-          endedKeys: vanished.endedKeys,
-          snapshotsRecorded: snapshotsRecorded + vanished.snapshots,
-        };
-      });
+      return retryAgentWriteConflict(prisma, (tx) =>
+        runHeartbeatBatchInTx(tx, input, batchTime),
+      );
     },
 
     async endAgent(input: EndAgentInput, now: Date): Promise<AgentRecord> {
       const endedAt = parseTimestamp(input.endedAt, now);
-      return prisma.$transaction(async (tx) => {
+      return retryAgentWriteConflict(prisma, async (tx) => {
         const existing = await tx.agent.findUnique({
           where: { key: input.agentKey },
         });
@@ -167,7 +139,7 @@ export function createPrismaAgentsRepository(
           extra: { exitReason },
         });
         return toAgentRecord(updated);
-      }, TRANSACTION_OPTIONS);
+      });
     },
 
     async findAgentByKey(key: AgentKey): Promise<AgentRecord | null> {
@@ -230,12 +202,13 @@ export function createPrismaAgentsRepository(
       now: Date,
     ): Promise<SweepStaleOutput> {
       const cutoff = staleCutoffDate(now, staleAfterSeconds);
-      return prisma.$transaction(async (tx) => {
+      return retryAgentWriteConflict(prisma, async (tx) => {
         const candidates = await tx.agent.findMany({
           where: {
             status: { in: [...LIVE_AGENT_STATUSES] },
             lastHeartbeatAt: { lte: cutoff },
           },
+          orderBy: { id: "asc" },
         });
         const sweptKeys: AgentKey[] = [];
         for (const agent of candidates) {
@@ -253,7 +226,7 @@ export function createPrismaAgentsRepository(
           sweptKeys.push(updated.key);
         }
         return { sweptCount: sweptKeys.length, sweptKeys };
-      }, TRANSACTION_OPTIONS);
+      });
     },
 
     async countByStatus(): Promise<Readonly<Record<AgentStatus, number>>> {
@@ -304,7 +277,7 @@ export function createPrismaAgentsRepository(
       const observedAt = parseTimestamp(input.observedAt, now);
       const hostname = input.hostname ?? input.machineId;
       const agentKey = input.agentKey ?? `system:${input.machineId}`;
-      return prisma.$transaction(async (tx) => {
+      return retryAgentWriteConflict(prisma, async (tx) => {
         let agent = await tx.agent.findUnique({ where: { key: agentKey } });
         if (agent === null) {
           const created = await upsertAgentInTx(tx, {
@@ -335,7 +308,7 @@ export function createPrismaAgentsRepository(
           },
           observedAt,
         );
-      }, TRANSACTION_OPTIONS);
+      });
     },
 
     async markWorktreeRemoved(
@@ -387,7 +360,7 @@ export function createPrismaAgentsRepository(
       input: UpsertPlanRecordInput,
       now: Date,
     ): Promise<AgentPlan> {
-      return prisma.$transaction(async (tx) => {
+      return retryAgentWriteConflict(prisma, async (tx) => {
         let agent = await tx.agent.findUnique({
           where: { key: input.agentKey },
           select: { id: true, key: true, machineId: true },
@@ -438,7 +411,7 @@ export function createPrismaAgentsRepository(
           },
         });
         return toPlan(row, agent.key);
-      }, TRANSACTION_OPTIONS);
+      });
     },
 
     searchEntities: (options) => searchPrismaEntities(prisma, options),

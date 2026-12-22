@@ -70,7 +70,7 @@ afterAll(async () => {
   await dbHandle?.drop();
 });
 
-it("retries a rolled-back heartbeat or link write once", async () => {
+it("retries rolled-back writes up to 4 times on P2034 and skips non-conflict errors", async () => {
   await clean();
   const agent = {
     key: "codex:write-conflict",
@@ -89,7 +89,12 @@ it("retries a rolled-back heartbeat or link write once", async () => {
       repo.heartbeatBatch({ entries: [{ agent }] }, T0),
     ).resolves.toMatchObject({ processed: 1, snapshotsRecorded: 1 });
     expect(transaction).toHaveBeenCalledTimes(2);
-    transaction.mockClear().mockRejectedValueOnce(conflict);
+    transaction
+      .mockClear()
+      .mockRejectedValueOnce(conflict)
+      .mockRejectedValueOnce(conflict)
+      .mockRejectedValueOnce(conflict)
+      .mockRejectedValueOnce(conflict);
     const links = {
       agentKey: agent.key,
       links: [{ kind: "pr" as const, ref: "123" }],
@@ -97,13 +102,16 @@ it("retries a rolled-back heartbeat or link write once", async () => {
     await expect(repo.upsertLinks(links, T0)).resolves.toMatchObject({
       agentKey: agent.key,
     });
-    expect(transaction).toHaveBeenCalledTimes(2);
+    expect(transaction).toHaveBeenCalledTimes(5);
     transaction
       .mockClear()
       .mockRejectedValueOnce(conflict)
+      .mockRejectedValueOnce(conflict)
+      .mockRejectedValueOnce(conflict)
+      .mockRejectedValueOnce(conflict)
       .mockRejectedValueOnce(conflict);
     await expect(repo.upsertLinks(links, T0)).rejects.toBe(conflict);
-    expect(transaction).toHaveBeenCalledTimes(2);
+    expect(transaction).toHaveBeenCalledTimes(5);
     const expired = new Prisma.PrismaClientKnownRequestError(
       "transaction expired",
       { code: "P2028", clientVersion: "test" },
@@ -114,6 +122,55 @@ it("retries a rolled-back heartbeat or link write once", async () => {
   } finally {
     transaction.mockRestore();
   }
+});
+
+it("handles concurrent overlapping heartbeat batches and priority imports without deadlocks", async () => {
+  await clean();
+  const repoA = createRepository();
+  const repoB = createRepository();
+  const entriesAsc = Array.from({ length: 10 }, (_, index) => ({
+    agent: {
+      key: `codex:concurrent-${String(index).padStart(2, "0")}`,
+      kind: "agent" as const,
+      name: `Concurrent ${String(index)}`,
+      metadata: {
+        herdrCoreId: index % 2 === 0 ? "karpathy" : "macbook",
+        hcTerminal: `t${String(index)}`,
+      },
+    },
+    links: [
+      { kind: "pr" as const, ref: `repo#${String(index)}`, role: "authored" },
+      { kind: "tracker_issue" as const, ref: `AI-${String(index)}` },
+    ],
+  }));
+  const entriesDesc = [...entriesAsc].reverse();
+  const prioritiesAsc = entriesAsc.map((entry, index) => ({
+    coreId: entry.agent.metadata.herdrCoreId,
+    terminalId: entry.agent.metadata.hcTerminal,
+    priority: index % 2 === 0 ? ("p0" as const) : ("p1" as const),
+  }));
+  const prioritiesDesc = [...prioritiesAsc].reverse();
+
+  await Promise.all([
+    repoA.heartbeatBatch({ entries: entriesAsc }, T0),
+    repoB.heartbeatBatch(
+      { entries: entriesDesc },
+      new Date(T0.getTime() + 1000),
+    ),
+    repoA.importHerdrPriorities(
+      { source: "macbook", priorities: prioritiesAsc },
+      T0,
+    ),
+    repoB.importHerdrPriorities(
+      { source: "other", priorities: prioritiesDesc },
+      new Date(T0.getTime() + 1000),
+    ),
+  ]);
+
+  const listed = await repoA.listAgents({ limit: 20 });
+  expect(listed.total).toBe(10);
+  const priorities = await repoA.listHerdrPriorities();
+  expect(priorities).toHaveLength(10);
 });
 
 describe("PostgreSQL AgentsRepository — agents, snapshots, and pagination", () => {
