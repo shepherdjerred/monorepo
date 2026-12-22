@@ -20,7 +20,7 @@ import {
 } from "#infrastructure/plan-store.ts";
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
 import { createAgentsServer } from "#server/app.ts";
-import { TrpcResultSchema } from "#server/trpc-result.ts";
+import { trpcMutate, trpcQuery } from "#server/trpc-test-helpers.ts";
 import { DEFAULT_HUB_PUBLIC_ORIGIN, loadAgentsConfig } from "#server/config.ts";
 import { seedFixtureData } from "#server/fixture-seed.ts";
 
@@ -31,48 +31,6 @@ const TOKENS = {
   service: "service-secret-token",
   scheduler: "scheduler-secret-token",
 } as const;
-
-async function trpcQuery(
-  app: ReturnType<typeof createAgentsServer>["app"],
-  procedure: string,
-  input?: unknown,
-  token?: string,
-) {
-  const qs =
-    input === undefined
-      ? ""
-      : `?input=${encodeURIComponent(JSON.stringify(input))}`;
-  const headers = new Headers();
-  if (token !== undefined) headers.set("Authorization", `Bearer ${token}`);
-  const response = await app.request(`/trpc/${procedure}${qs}`, { headers });
-  const body = TrpcResultSchema.parse(await response.json());
-  return {
-    status: response.status,
-    data: body.result?.data,
-    error: body.error,
-  };
-}
-
-async function trpcMutate(
-  app: ReturnType<typeof createAgentsServer>["app"],
-  procedure: string,
-  input: unknown,
-  token?: string,
-) {
-  const headers = new Headers({ "Content-Type": "application/json" });
-  if (token !== undefined) headers.set("Authorization", `Bearer ${token}`);
-  const response = await app.request(`/trpc/${procedure}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(input),
-  });
-  const body = TrpcResultSchema.parse(await response.json());
-  return {
-    status: response.status,
-    data: body.result?.data,
-    error: body.error,
-  };
-}
 
 describe("config loading", () => {
   it("fails fast without AGENTS_DATABASE_URL unless fixture mode is enabled", () => {

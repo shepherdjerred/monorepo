@@ -1,11 +1,18 @@
 import { expect, test } from "vitest";
 import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
+import type { MergeTrainStatus } from "@shepherdjerred/ops-model/merge-train.ts";
 import {
+  computeThroughputSummary,
   defaultBatch,
   group,
+  groupBatchesByTrain,
   matches,
   ownerChipSeverity,
   phaseStatus,
+  pipelineNumberFromUrl,
+  trainChildrenByParent,
+  trainMemberStats,
+  trainStateTone,
 } from "./queue-model.ts";
 
 const batch: MergeStatus = {
@@ -127,4 +134,116 @@ test("owner chip severity and search reflect active, blocked, and autopilot owne
   expect(matches(batch, new Map(), "sess-01", activeOwner)).toBe(true);
   expect(matches(batch, new Map(), "autopilot", unowned)).toBe(true);
   expect(matches(batch, new Map(), "autopilot", activeOwner)).toBe(false);
+});
+
+test("merge train grouping, stats, bisection lineage, and throughput summaries", () => {
+  const b1: MergeStatus = { ...batch, id: "MB-1", trainId: "MT-7" };
+  const b2: MergeStatus = { ...batch, id: "MB-2" };
+  const b3: MergeStatus = { ...batch, id: "MB-3", trainId: "MT-7" };
+  const mergedRecent: MergeStatus = {
+    ...batch,
+    id: "MB-4",
+    state: "merged",
+    terminal: true,
+    members: [
+      { pr: 4820, headSha: "b".repeat(40) },
+      { pr: 4821, headSha: "c".repeat(40) },
+    ],
+    landedAt: "2026-12-22T19:30:00Z",
+    updatedAt: "2026-12-22T19:35:00Z",
+  };
+
+  expect(matches(b1, new Map(), "MT-7")).toBe(true);
+  expect(groupBatchesByTrain([b1, b2, b3])).toEqual([
+    { kind: "train", trainId: "MT-7", batches: [b1, b3] },
+    { kind: "standalone", batch: b2 },
+  ]);
+
+  const baseTrain: MergeTrainStatus = {
+    id: "MT-5",
+    attempt: 1,
+    revision: 2,
+    state: "bisected",
+    baseSha: "a".repeat(40),
+    branchName: "merge-train/MT-5-a1",
+    trainSha: "b".repeat(40),
+    parentTrainId: null,
+    pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/29500",
+    members: [
+      {
+        batchId: "MB-1",
+        members: [{ pr: 4815, headSha: "a".repeat(40) }],
+        status: "bisected",
+        expectedTreeSha: "c".repeat(40),
+        githubRequestId: null,
+        landedCommits: [],
+      },
+      {
+        batchId: "MB-2",
+        members: [{ pr: 4816, headSha: "d".repeat(40) }],
+        status: "evicted_conflict",
+        expectedTreeSha: null,
+        reason: "conflict",
+        githubRequestId: null,
+        landedCommits: [],
+      },
+    ],
+    reason: "Bisected",
+    terminal: true,
+    needsAction: false,
+    createdAt: "2026-12-22T18:00:00Z",
+    updatedAt: "2026-12-22T18:10:00Z",
+  };
+  const childTrain: MergeTrainStatus = {
+    ...baseTrain,
+    id: "MT-7",
+    state: "verifying",
+    terminal: false,
+    parentTrainId: "MT-5",
+    members: [
+      {
+        batchId: "MB-1",
+        members: [
+          { pr: 4815, headSha: "a".repeat(40) },
+          { pr: 4818, headSha: "e".repeat(40) },
+        ],
+        status: "included",
+        expectedTreeSha: "c".repeat(40),
+        githubRequestId: null,
+        landedCommits: [],
+      },
+    ],
+  };
+
+  expect(trainStateTone("merged")).toBe("ok");
+  expect(trainStateTone("bisected")).toBe("warn");
+  expect(trainStateTone("failed")).toBe("bad");
+  expect(trainStateTone("verifying")).toBe("active");
+  expect(pipelineNumberFromUrl(baseTrain.pipelineUrl)).toBe("29500");
+  expect(trainMemberStats(baseTrain)).toMatchObject({
+    includedBatches: 1,
+    evictedBatches: 1,
+    prCount: 2,
+    prsSummary: "#4815, #4816",
+  });
+  expect(
+    trainChildrenByParent([baseTrain, childTrain])
+      .get("MT-5")
+      ?.map((t) => t.id),
+  ).toEqual(["MT-7"]);
+
+  const throughput = computeThroughputSummary(
+    [b1, b2, mergedRecent],
+    [baseTrain, childTrain],
+    Date.parse("2026-12-22T20:00:00Z"),
+  );
+  expect(throughput).toMatchObject({
+    activeTrainCount: 1,
+    activeTrainBatchDepth: 1,
+    activeTrainPrDepth: 2,
+    queuedBatchCount: 2,
+    mergedPrsLast1h: 2,
+    prsPerHour: 2,
+    windowLabel: "1h",
+  });
 });

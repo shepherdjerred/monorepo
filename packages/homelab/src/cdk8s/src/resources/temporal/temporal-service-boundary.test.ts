@@ -15,7 +15,7 @@ function resources() {
   return synthesizeTemporalResources(".test-synth-temporal-service-boundary");
 }
 
-test("only the Temporal infra worker gets Agents archive and sync access when enabled", () => {
+test("only the Temporal infra and repo workers get Agents access when enabled, and only infra gets Delivery", () => {
   const chart = new Chart(new App(), "temporal", {
     namespace: "temporal",
     disableResourceNameHashes: true,
@@ -76,6 +76,7 @@ test("only the Temporal infra worker gets Agents archive and sync access when en
   );
   expect(consumers.map(({ metadata }) => metadata.name)).toEqual([
     "temporal-temporal-infra-worker",
+    "temporal-temporal-repo-worker",
   ]);
   expect(consumers[0]?.spec.template.spec.containers[0]?.env).toEqual(
     expect.arrayContaining([
@@ -106,6 +107,51 @@ test("only the Temporal infra worker gets Agents archive and sync access when en
         },
       },
     ]),
+  );
+  const repoEnv = consumers[1]?.spec.template.spec.containers[0]?.env ?? [];
+  expect(repoEnv).toEqual(
+    expect.arrayContaining([
+      {
+        name: "AGENTS_API_URL",
+        value: "http://agents.agents.svc.cluster.local:7460",
+      },
+      {
+        name: "AGENTS_SCHEDULER_TOKEN",
+        valueFrom: {
+          secretKeyRef: {
+            name: "fixture-secret",
+            key: "AGENTS_SCHEDULER_TOKEN",
+          },
+        },
+      },
+    ]),
+  );
+  expect(repoEnv.some(({ name }) => name.startsWith("DELIVERY_"))).toBe(false);
+  expect(manifests).toContainEqual(
+    expect.objectContaining({
+      kind: "NetworkPolicy",
+      metadata: expect.objectContaining({
+        name: "temporal-repo-agents-netpol",
+      }),
+      spec: expect.objectContaining({
+        podSelector: { matchLabels: { component: "repo-worker" } },
+        egress: [
+          {
+            to: [
+              {
+                namespaceSelector: {
+                  matchLabels: {
+                    "kubernetes.io/metadata.name": "agents",
+                  },
+                },
+                podSelector: { matchLabels: { app: "agents" } },
+              },
+            ],
+            ports: [{ port: 7460, protocol: "TCP" }],
+          },
+        ],
+      }),
+    }),
   );
   expect(manifests).toContainEqual(
     expect.objectContaining({

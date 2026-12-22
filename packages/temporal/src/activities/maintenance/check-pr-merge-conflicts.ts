@@ -10,14 +10,15 @@ import {
   prMergeConflictCheckDurationSeconds,
   prMergeConflictCheckTotal,
 } from "#observability/metrics.ts";
+import type { HttpTarget } from "#activities/ops/agents/delivery-sync-http.ts";
+import { resolveAgentsTargetFromEnv } from "#activities/ops/agents/owner-wakeups-enqueue.ts";
+import { temporalOwnerWakeupEnabled } from "#config/owner-wakeups.ts";
 import type { CheckPrMergeConflictsInput } from "#shared/schemas.ts";
 import {
   defaultCreateClient,
-  type CommitStatus,
-  type CommitStatusState,
-  type CommitStatusWrite,
   type ConflictCheckClient,
 } from "./merge-conflicts/client.ts";
+import { publishPrConflictStatus } from "./merge-conflicts/status.ts";
 import {
   PrHeadMovedError,
   defaultPrepareWorkDir,
@@ -39,7 +40,6 @@ export function parseConflictPaths(stdout: string): string[] {
 }
 
 const COMPONENT = "pr-merge-conflict-check";
-const STATUS_CONTEXT = "ci/merge-conflict";
 const CONCURRENCY_LIMIT = 5;
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
@@ -58,6 +58,8 @@ export type ConflictCheckDeps = {
   runMergeTree?: MergeTreeRunner;
   sleep?: (ms: number) => Promise<void>;
   targetUrl?: string;
+  agentsTarget?: HttpTarget | null;
+  ownerWakeupEnabled?: boolean;
 };
 
 type PrToCheck = {
@@ -101,40 +103,6 @@ function triggerLabel(input: CheckPrMergeConflictsInput): "main" | "pr" {
   return input.kind === "all-prs" ? "main" : "pr";
 }
 
-function statusMatches(
-  current: CommitStatus | null,
-  desired: CommitStatusWrite,
-): boolean {
-  return (
-    current?.state === desired.state &&
-    current.description === desired.description &&
-    current.target_url === (desired.target_url ?? null)
-  );
-}
-
-async function ensureCommitStatus(
-  client: ConflictCheckClient,
-  desired: CommitStatusWrite,
-): Promise<"posted" | "already-current"> {
-  if (statusMatches(await client.readCommitStatus(desired), desired)) {
-    return "already-current";
-  }
-  try {
-    await client.createCommitStatus(desired);
-    return "posted";
-  } catch (error: unknown) {
-    if (
-      error instanceof Error &&
-      "status" in error &&
-      error.status === 422 &&
-      statusMatches(await client.readCommitStatus(desired), desired)
-    ) {
-      return "already-current";
-    }
-    throw error;
-  }
-}
-
 async function processBatches<T, R>(
   items: T[],
   limit: number,
@@ -161,10 +129,13 @@ type ProcessPrArgs = {
   sleep: ((ms: number) => Promise<void>) | undefined;
   targetUrl: string | undefined;
   trigger: "main" | "pr";
+  mainSha: string | undefined;
+  agentsTarget: HttpTarget | null;
+  ownerWakeupEnabled: boolean;
 };
 
 async function processPr(args: ProcessPrArgs): Promise<CheckResult> {
-  const { pr, workDir, gitEnv, client, owner, repo, trigger, targetUrl } = args;
+  const { pr, workDir, gitEnv, trigger } = args;
   try {
     const mergeBase = await args.runMergeBase(workDir, pr.number, pr.headSha);
     const result = await runMergeTreeWithRetry({
@@ -191,36 +162,22 @@ async function processPr(args: ProcessPrArgs): Promise<CheckResult> {
     const conflictPaths = hasConflict
       ? parseConflictPathsImpl(result.stdout)
       : [];
-    const state: CommitStatusState = hasConflict ? "failure" : "success";
-    const description = hasConflict
-      ? `Conflicts with main in ${String(conflictPaths.length)} file(s)`
-      : "Clean merge with main";
-
-    const publication = await ensureCommitStatus(client, {
-      owner,
-      repo,
-      sha: pr.headSha,
-      context: STATUS_CONTEXT,
-      state,
-      description: description.slice(0, 140),
-      ...(targetUrl === undefined ? {} : { target_url: targetUrl }),
-    });
-    prMergeConflictCheckTotal.inc({
+    await publishPrConflictStatus({
+      prNumber: pr.number,
+      headSha: pr.headSha,
+      client: args.client,
+      owner: args.owner,
+      repo: args.repo,
       trigger,
-      result: hasConflict ? "failure" : "success",
+      targetUrl: args.targetUrl,
+      mainSha: args.mainSha,
+      mergeBase,
+      hasConflict,
+      conflictPaths,
+      agentsTarget: args.agentsTarget,
+      ownerWakeupEnabled: args.ownerWakeupEnabled,
+      onLog: jsonLog,
     });
-    jsonLog(
-      "info",
-      publication === "posted"
-        ? "posted ci/merge-conflict status"
-        : "ci/merge-conflict status already current",
-      {
-        prNumber: pr.number,
-        headSha: pr.headSha,
-        state,
-        conflictPathCount: conflictPaths.length,
-      },
-    );
     return {
       prNumber: pr.number,
       headSha: pr.headSha,
@@ -385,6 +342,13 @@ export async function runCheckPrMergeConflictsImpl(
   const prepare = deps.prepareWorkDir ?? defaultPrepareWorkDir;
   const runMergeBase = deps.runMergeBase ?? defaultRunMergeBase;
   const runMergeTree = deps.runMergeTree ?? defaultRunMergeTree;
+  const agentsTarget =
+    deps.agentsTarget === undefined
+      ? resolveAgentsTargetFromEnv()
+      : deps.agentsTarget;
+  const ownerWakeupEnabled =
+    deps.ownerWakeupEnabled ?? (await temporalOwnerWakeupEnabled());
+  const mainSha = input.kind === "all-prs" ? input.mainSha : undefined;
 
   const { workDir, gitEnv, cleanup } = await prepare({
     token: tokenResult.token,
@@ -407,6 +371,9 @@ export async function runCheckPrMergeConflictsImpl(
         sleep: deps.sleep,
         targetUrl: deps.targetUrl,
         trigger,
+        mainSha,
+        agentsTarget,
+        ownerWakeupEnabled,
       }),
     );
 

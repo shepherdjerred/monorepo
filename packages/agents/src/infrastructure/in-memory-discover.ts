@@ -1,10 +1,15 @@
 import {
   AgentMetadataSchema,
+  type AgentPlan,
   type AgentProfile,
   type AgentSnapshot,
   type DiscoverHit,
   type PriorityState,
 } from "#shared/contract.ts";
+import {
+  detectMaterialChanges,
+  extractMaterialState,
+} from "#domain/snapshot.ts";
 import { isLiveAgentStatus } from "#domain/staleness.ts";
 import {
   toAgentRecord,
@@ -231,4 +236,43 @@ export function searchInMemoryEntities(
         : right.score - left.score,
     )
     .slice(0, options.limit);
+}
+
+export function findInMemoryPlanById(
+  plans: ReadonlyMap<string, AgentPlan>,
+  id: string,
+): AgentPlan | null {
+  return [...plans.values()].find((plan) => plan.id === id) ?? null;
+}
+
+export function findInMemoryPlanByAgentAndPath(
+  state: Pick<InMemorySnapshotState, "agentsByKey" | "plans">,
+  agentKey: string,
+  sourcePath: string,
+): AgentPlan | null {
+  const id = state.agentsByKey.get(agentKey)?.id;
+  return id === undefined
+    ? null
+    : (state.plans.get(`${id}\u0000${sourcePath}`) ?? null);
+}
+
+export function recordInMemorySnapshotIfChanged(
+  snapshots: AgentSnapshot[],
+  agent: StoredAgent,
+  previous: ReturnType<typeof extractMaterialState> | null,
+  meta: {
+    readonly recordedAt: Date;
+    readonly extraPayload?: Readonly<Record<string, unknown>> | undefined;
+  },
+): boolean {
+  const diff = detectMaterialChanges(previous, extractMaterialState(agent));
+  if (!diff.changed || diff.eventKind === null) return false;
+  snapshots.push({
+    id: crypto.randomUUID(),
+    agentId: agent.id,
+    eventKind: diff.eventKind,
+    payload: { changes: diff.changes, ...meta.extraPayload },
+    recordedAt: meta.recordedAt.toISOString(),
+  });
+  return true;
 }

@@ -4,19 +4,23 @@ import {
 } from "@shepherdjerred/console-server";
 import { TRPCError } from "@trpc/server";
 import {
+  AckWakeupInputSchema,
   AgentByKeyInputSchema,
   AgentOrphansInputSchema,
   AgentPlanContentInputSchema,
   AgentTranscriptInputSchema,
   AgentWorktreeRemovedInputSchema,
   AgentWorktreeReportSchema,
+  ClaimPendingWakeupsInputSchema,
   DiscoverAgentsInputSchema,
   EndAgentInputSchema,
+  EnqueueWakeupInputSchema,
   HeartbeatBatchInputSchema,
   LinksByKindInputSchema,
   LinksByRefInputSchema,
   ListAgentsInputSchema,
   ListPlansInputSchema,
+  ListWakeupsInputSchema,
   ListWorktreesInputSchema,
   RegisterAgentExpandedInputSchema,
   ResolveTargetInputSchema,
@@ -351,6 +355,36 @@ export const appRouter = router({
     list: readProcedure.query(async ({ ctx }) => ({
       priorities: await ctx.repository.listHerdrPriorities(),
     })),
+  }),
+
+  wakeups: router({
+    enqueue: opsProcedure
+      .input(EnqueueWakeupInputSchema)
+      .mutation(async ({ ctx, input }) =>
+        ctx.repository.enqueueWakeup(input, ctx.now()),
+      ),
+
+    claimPending: writeProcedure
+      .input(ClaimPendingWakeupsInputSchema)
+      .mutation(async ({ ctx, input }) =>
+        ctx.repository.claimPendingWakeups(input, ctx.now()),
+      ),
+
+    ack: writeProcedure
+      .input(AckWakeupInputSchema)
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await ctx.repository.ackWakeup(input, ctx.now());
+        } catch (error: unknown) {
+          mapDomainError(error);
+        }
+      }),
+
+    list: readProcedure
+      .input(ListWakeupsInputSchema.optional())
+      .query(async ({ ctx, input }) =>
+        ctx.repository.listWakeups(input ?? { limit: 50 }),
+      ),
   }),
 });
 

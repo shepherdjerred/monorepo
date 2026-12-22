@@ -2,9 +2,8 @@ import {
   Banner,
   Button,
   HeaderBar,
-  SearchField,
   State,
-  useSearchShortcut,
+  useNow,
 } from "@shepherdjerred/console-ui";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -14,29 +13,25 @@ import {
   type MergeStatus,
 } from "@shepherdjerred/ops-model/merge.ts";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Columns3,
-  Eye,
-  FolderGit2,
-  GitBranch,
-  Rows3,
-  ListFilter,
-  RefreshCw,
-} from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { Eye, FolderGit2, GitBranch, RefreshCw } from "lucide-react";
+import { useId, useState } from "react";
 import {
   MergeTrainListSchema,
   type MergeTrainStatus,
 } from "@shepherdjerred/ops-model/merge-train.ts";
-import { MergeBoard } from "./board.tsx";
-import { MergeListView } from "./list.tsx";
+import {
+  QueueContent,
+  QueueToolbar,
+  ThroughputChip,
+  type QueueView,
+} from "./queue-header.tsx";
 import { MergeTrainsStrip } from "./trains-strip.tsx";
 import {
+  computeThroughputSummary,
   denied,
   defaultBatch,
   queueKey,
   group,
-  groups,
   matches,
   type BatchOwners,
   type Group,
@@ -90,93 +85,12 @@ async function readTitles(
   return { pulls, stale };
 }
 
-const categories: Group[] = ["all", "attention", "waiting", "finished"];
-type View = "board" | "list";
-
-function Toolbar({
-  matching,
-  filter,
-  term,
-  view,
-  setFilter,
-  search,
-  changeView,
-}: {
-  matching: MergeStatus[];
-  filter: Group;
-  term: string;
-  view: View;
-  setFilter: (group: Group) => void;
-  search: (value: string) => void;
-  changeView: (view: View) => void;
-}) {
-  const field = useRef<HTMLInputElement>(null);
-  useSearchShortcut(field);
-  return (
-    <div className="mq-toolbar">
-      <div role="group" aria-label="Filter batches" className="mq-filters">
-        {categories.map((category) => (
-          <button
-            type="button"
-            key={category}
-            aria-pressed={filter === category}
-            data-group={category}
-            onClick={() => {
-              setFilter(category);
-            }}
-          >
-            {groups[category]}{" "}
-            <span>
-              {category === "all"
-                ? matching.length
-                : matching.filter((batch) => group(batch) === category).length}
-            </span>
-          </button>
-        ))}
-      </div>
-      <div className="mq-tools">
-        <div className="mq-search">
-          <SearchField
-            label="Search batches"
-            ref={field}
-            aria-keyshortcuts="/"
-            placeholder="Search batches"
-            title="Find a batch by PR, title, branch or ID"
-            value={term}
-            onChange={(event) => {
-              search(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") search("");
-            }}
-          />
-          {term === "" ? <kbd aria-hidden>/</kbd> : null}
-        </div>
-        <div className="mq-switch" role="group" aria-label="Queue view">
-          <button
-            type="button"
-            aria-pressed={view === "board"}
-            onClick={() => {
-              changeView("board");
-            }}
-          >
-            <Columns3 aria-hidden size={14} />
-            Board
-          </button>
-          <button
-            type="button"
-            aria-pressed={view === "list"}
-            onClick={() => {
-              changeView("list");
-            }}
-          >
-            <Rows3 aria-hidden size={14} />
-            List
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+function resolveKnownTrainId(
+  trainId: string | null,
+  trains: readonly MergeTrainStatus[],
+): string | null {
+  if (trainId === null) return null;
+  return trains.some((train) => train.id === trainId) ? trainId : null;
 }
 
 function useBatchOwners(
@@ -205,12 +119,14 @@ function useBatchOwners(
 
 function Queue({
   items,
+  trains,
   truncated,
   parseGithub,
   readOwners,
   stale,
   scope,
 }: MergeList & {
+  trains: readonly MergeTrainStatus[];
   parseGithub: ParseGithub;
   readOwners?: ReadBatchOwners | undefined;
   stale: boolean;
@@ -218,7 +134,9 @@ function Queue({
 }) {
   const [selected, select] = useState(() => defaultBatch(items));
   const [expanded, expand] = useState<string | null>(null);
-  const [view, setView] = useState<View>("board");
+  const [selectedTrainId, setSelectedTrainId] = useState<string | null>(null);
+  const [filterTrainId, setFilterTrainId] = useState<string | null>(null);
+  const [view, setView] = useState<QueueView>("board");
   const [filter, setFilter] = useState<Group>("all");
   const [term, search] = useState("");
   const titles = useQuery({
@@ -229,17 +147,14 @@ function Queue({
     enabled: items.length > 0,
     refetchInterval: 60_000,
   });
-  const trains = useQuery({
-    queryKey: [...queueKey(scope), "trains"],
-    queryFn: ({ signal }) => readTrains(signal),
-    retry: false,
-    gcTime: 0,
-    refetchInterval: 15_000,
-  });
   const pulls: Pulls = titles.data?.pulls ?? new Map();
   const owners = useBatchOwners(scope, items, pulls, readOwners);
-  const matching = items.filter((batch) =>
-    matches(batch, pulls, term, owners.get(batch.id)),
+  const activeFilterTrain = resolveKnownTrainId(filterTrainId, trains);
+  const activeSelectedTrain = resolveKnownTrainId(selectedTrainId, trains);
+  const matching = items.filter(
+    (batch) =>
+      (activeFilterTrain === null || batch.trainId === activeFilterTrain) &&
+      matches(batch, pulls, term, owners.get(batch.id)),
   );
   const rows = matching.filter(
     (batch) => filter === "all" || group(batch) === filter,
@@ -247,15 +162,16 @@ function Queue({
   const chosen = rows.some((row) => row.id === selected)
     ? selected
     : defaultBatch(rows);
-  if (selected !== chosen) select(chosen);
-  if (expanded !== null && !rows.some((row) => row.id === expanded))
-    expand(null);
+  const activeExpanded =
+    expanded !== null && rows.some((row) => row.id === expanded)
+      ? expanded
+      : null;
 
   function details(id: string | null) {
     if (id !== null) select(id);
     expand(id);
   }
-  function changeView(next: View) {
+  function changeView(next: QueueView) {
     if (next === view) return;
     setView(next);
     if (next === "list") expand(chosen);
@@ -267,17 +183,22 @@ function Queue({
       document.querySelector<HTMLElement>("#mq-list-" + id)?.focus();
     });
   }
-  if (items.length === 0)
+  function focusBatchFromTrain(batchId: string) {
+    select(batchId);
+    if (view === "list") expand(batchId);
+    requestAnimationFrame(() => {
+      const prefix = view === "list" ? "#mq-list-" : "#mq-board-";
+      document.querySelector<HTMLElement>(prefix + batchId)?.focus();
+    });
+  }
+  function toggleFilterTrain(trainId: string) {
+    setFilterTrainId((current) => (current === trainId ? null : trainId));
+  }
+  if (items.length === 0) {
     return (
       <State kind="empty">No pull requests have been submitted to Merge.</State>
     );
-  const shared = {
-    items: rows,
-    selectedId: chosen,
-    onSelect: select,
-    pulls,
-    owners,
-  };
+  }
   return (
     <>
       {truncated === true ? (
@@ -285,8 +206,16 @@ function Queue({
           Showing the first 200 batches, active work first.
         </Banner>
       ) : null}
-      <MergeTrainsStrip trains={trains.data ?? []} />
-      <Toolbar
+      <MergeTrainsStrip
+        trains={trains}
+        selectedTrainId={activeSelectedTrain}
+        filterTrainId={activeFilterTrain}
+        pulls={pulls}
+        onSelectTrain={setSelectedTrainId}
+        onToggleFilterTrain={toggleFilterTrain}
+        onSelectBatch={focusBatchFromTrain}
+      />
+      <QueueToolbar
         matching={matching}
         filter={filter}
         term={term}
@@ -300,30 +229,29 @@ function Queue({
           PR titles may be out of date. Batch revisions come from Merge.
         </Banner>
       ) : null}
-      {rows.length === 0 ? (
-        <div className="mq-empty">
-          <ListFilter aria-hidden />
-          <strong>No matching batches</strong>
-          <Button
-            onClick={() => {
-              search("");
-              setFilter("all");
-            }}
-          >
-            Clear filters
-          </Button>
-        </div>
-      ) : view === "board" ? (
-        <MergeBoard {...shared} onDetails={openDetails} />
-      ) : (
-        <MergeListView
-          {...shared}
-          scope={scope}
-          stale={stale}
-          expandedId={expanded}
-          onExpand={details}
-        />
-      )}
+      <QueueContent
+        view={view}
+        rows={rows}
+        trains={trains}
+        selectedTrainId={activeSelectedTrain}
+        chosen={chosen}
+        expanded={activeExpanded}
+        pulls={pulls}
+        owners={owners}
+        scope={scope}
+        stale={stale}
+        onSelect={select}
+        onSelectTrain={(id) => {
+          setSelectedTrainId((current) => (current === id ? null : id));
+        }}
+        onDetails={openDetails}
+        onExpand={details}
+        onClearFilters={() => {
+          search("");
+          setFilter("all");
+          setFilterTrainId(null);
+        }}
+      />
     </>
   );
 }
@@ -336,6 +264,7 @@ export default function MergePage({
   readOwners?: ReadBatchOwners | undefined;
 }) {
   const scope = useId();
+  const now = useNow();
   const query = useQuery({
     queryKey: queueKey(scope),
     queryFn: ({ signal }) => readBatches(signal),
@@ -343,16 +272,35 @@ export default function MergePage({
     refetchInterval: 15_000,
     retry: false,
   });
+  const trainsQuery = useQuery({
+    queryKey: [...queueKey(scope), "trains"],
+    queryFn: ({ signal }) => readTrains(signal),
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 15_000,
+  });
+  const loadedBatches =
+    query.data?.kind === "data" ? query.data.value.items : null;
+  const loadedTrains = trainsQuery.data ?? [];
+  const throughput =
+    loadedBatches === null
+      ? null
+      : computeThroughputSummary(loadedBatches, loadedTrains, now);
   return (
     <main className="merge-queue">
       <title>Merge queue · Hub</title>
       <HeaderBar
         title="Merge queue"
         tabs={
-          <span className="mq-origin">
-            <FolderGit2 aria-hidden size={15} /> monorepo <span>/</span>
-            <GitBranch aria-hidden size={14} /> main
-          </span>
+          <>
+            <span className="mq-origin">
+              <FolderGit2 aria-hidden size={15} /> monorepo <span>/</span>
+              <GitBranch aria-hidden size={14} /> main
+            </span>
+            {throughput === null ? null : (
+              <ThroughputChip summary={throughput} />
+            )}
+          </>
         }
         titleId="main-heading"
         actions={
@@ -364,6 +312,7 @@ export default function MergePage({
               disabled={query.isFetching}
               onClick={() => {
                 void query.refetch();
+                void trainsQuery.refetch();
               }}
             >
               <RefreshCw aria-hidden size={14} /> Refresh
@@ -387,6 +336,7 @@ export default function MergePage({
             ) : null}
             <Queue
               {...batches}
+              trains={loadedTrains}
               scope={scope}
               parseGithub={parseGithub}
               readOwners={readOwners}

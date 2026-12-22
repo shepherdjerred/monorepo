@@ -337,8 +337,35 @@ test("active merge trains strip and batch train badges pass layout and accessibi
     await expect(strip).toContainText("2 batches: #2081, #4812");
     await expect(strip).toContainText("from MT-5");
     await expect(
-      strip.getByRole("link", { name: "CI" }).first(),
+      strip.getByRole("link", { name: /CI/u }).first(),
     ).toHaveAttribute("href", /pipeline\/29500$/u);
     await checkLayout(page);
+
+    // Click MT-7 to inspect its member batches, filter the queue, and verify List train grouping.
+    await strip.getByRole("button", { name: "Select MT-7" }).click();
+    const trainDetail = page.getByRole("region", {
+      name: "MT-7 train details",
+    });
+    await expect(trainDetail).toBeVisible();
+    await expect(trainDetail).toContainText("MB-121");
+    await expect(trainDetail).toContainText("MB-122");
+    await expect(trainDetail).toContainText("merge-train/MT-7-a1");
+    await trainDetail
+      .getByRole("button", { name: "Filter queue to MT-7" })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Select MB-121" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Select MB-123" }),
+    ).toHaveCount(0);
+    await changeView(page, "List");
+    await expect(toggle(page, "MB-121")).toBeVisible();
+    await checkLayout(page);
+    await strip.getByRole("button", { name: "Show all" }).click();
+    await trainDetail
+      .getByRole("button", { name: "Close MT-7 details" })
+      .click();
+    await expect(trainDetail).toHaveCount(0);
   }
 });

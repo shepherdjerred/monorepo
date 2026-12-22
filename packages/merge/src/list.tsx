@@ -1,4 +1,5 @@
 import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
+import type { MergeTrainStatus } from "@shepherdjerred/ops-model/merge-train.ts";
 import { githubPullRequestLink } from "@shepherdjerred/ops-model/tool-links.ts";
 import {
   ArrowUpRight,
@@ -14,15 +15,17 @@ import {
   LoaderCircle,
   Minus,
 } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import { Fragment, type KeyboardEvent } from "react";
 import { BatchOwnerChip } from "./flow.tsx";
 import { Inspector } from "./inspector.tsx";
 import {
   group,
+  groupBatchesByTrain,
   phaseStatus,
   primaryPull,
   statusText,
   timestamp,
+  trainStateTone,
   type BatchOwnerInfo,
   type BatchOwners,
   type Pulls,
@@ -31,10 +34,13 @@ import "./list.css";
 
 type ListProps = {
   items: MergeStatus[];
+  trains?: readonly MergeTrainStatus[] | undefined;
+  selectedTrainId?: string | null | undefined;
   selectedId: string | null;
   expandedId: string | null;
   onSelect: (id: string) => void;
   onExpand: (id: string | null) => void;
+  onSelectTrain?: ((id: string) => void) | undefined;
   pulls: Pulls;
   owners?: BatchOwners | undefined;
   scope: string;
@@ -105,6 +111,9 @@ function Subject({
         {batch.members.length > 1
           ? " · " + String(batch.members.length) + " PRs"
           : null}
+        {batch.trainId === undefined ? null : (
+          <span className="mq-batch-train-chip">{batch.trainId}</span>
+        )}
         {meta ? " · " + meta.authorLogin : null}
         <BatchOwnerChip batch={batch} owner={owner} />
       </div>
@@ -293,6 +302,14 @@ function Batch({
 }
 
 export function MergeListView(props: ListProps) {
+  const trainsById = new Map(
+    (props.trains ?? []).map((train) => [train.id, train]),
+  );
+  const grouped = groupBatchesByTrain(props.items);
+  const indexById = new Map(
+    props.items.map((batch, index) => [batch.id, index]),
+  );
+
   return (
     <table className="mq-list-table" aria-label="Merge batches">
       <colgroup>
@@ -315,9 +332,66 @@ export function MergeListView(props: ListProps) {
           <th scope="col">Evidence</th>
         </tr>
       </thead>
-      {props.items.map((batch, index) => (
-        <Batch key={batch.id} batch={batch} index={index} list={props} />
-      ))}
+      {grouped.map((entry) => {
+        if (entry.kind === "standalone") {
+          const { batch } = entry;
+          return (
+            <Batch
+              key={batch.id}
+              batch={batch}
+              index={indexById.get(batch.id) ?? 0}
+              list={props}
+            />
+          );
+        }
+        const train = trainsById.get(entry.trainId);
+        const isTrainSelected = props.selectedTrainId === entry.trainId;
+        return (
+          <Fragment key={entry.trainId}>
+            <tbody
+              className="mq-list-train-group"
+              data-train-selected={isTrainSelected}
+            >
+              <tr>
+                <th colSpan={7} scope="rowgroup">
+                  <div className="mq-list-train-bar">
+                    <button
+                      type="button"
+                      className="mq-list-train-btn"
+                      onClick={() => {
+                        props.onSelectTrain?.(entry.trainId);
+                      }}
+                    >
+                      <GitMerge size={13} aria-hidden />
+                      <span>{entry.trainId}</span>
+                      {train === undefined ? null : (
+                        <span
+                          className="mq-train-phase"
+                          data-tone={trainStateTone(train.state)}
+                        >
+                          {train.state}
+                        </span>
+                      )}
+                    </button>
+                    <span>
+                      {entry.batches.length} batch
+                      {entry.batches.length === 1 ? "" : "es"}
+                    </span>
+                  </div>
+                </th>
+              </tr>
+            </tbody>
+            {entry.batches.map((batch) => (
+              <Batch
+                key={batch.id}
+                batch={batch}
+                index={indexById.get(batch.id) ?? 0}
+                list={props}
+              />
+            ))}
+          </Fragment>
+        );
+      })}
     </table>
   );
 }

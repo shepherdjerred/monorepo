@@ -14,6 +14,7 @@ function fixture(
   upstreamBody: Response = Response.json([
     { result: { data: { items: [], total: 0, nextCursor: null } } },
   ]),
+  ownerWakeupEnabled?: () => Promise<boolean>,
 ) {
   const forward = vi.fn<NonNullable<HubProxyUpstreamConfig["fetch"]>>(() =>
     Promise.resolve(upstreamBody),
@@ -21,17 +22,20 @@ function fixture(
   const app = new Hono();
   app.get("/readyz", (context) => context.json({ status: "ok" }));
   mountModules(app, [
-    createAgentsServerModule({
-      origin: "http://agents.agents.svc:7460",
-      token: "agents-hub-token",
-      authorize: () =>
-        Promise.resolve(
-          status === null
-            ? null
-            : { status, error: "operator identity is not authorized" },
-        ),
-      fetch: forward,
-    }),
+    createAgentsServerModule(
+      {
+        origin: "http://agents.agents.svc:7460",
+        token: "agents-hub-token",
+        authorize: () =>
+          Promise.resolve(
+            status === null
+              ? null
+              : { status, error: "operator identity is not authorized" },
+          ),
+        fetch: forward,
+      },
+      ownerWakeupEnabled === undefined ? undefined : { ownerWakeupEnabled },
+    ),
   ]);
   return { app, forward };
 }
@@ -77,6 +81,46 @@ describe("Agents Hub proxy", () => {
     expect(orphans.status).toBe(200);
     expect(linksByKind.status).toBe(200);
     expect(forward).toHaveBeenCalledTimes(3);
+  });
+
+  it("gates wakeups.list on agent-owner-wakeup-enabled and rejects wakeup mutations", async () => {
+    const enabledFixture = fixture(null, undefined, () =>
+      Promise.resolve(true),
+    );
+    const allowed = await enabledFixture.app.request(
+      "/api/agents/trpc/wakeups.list",
+    );
+    expect(allowed.status).toBe(200);
+    expect(enabledFixture.forward).toHaveBeenCalledTimes(1);
+
+    const disabledFixture = fixture(null, undefined, () =>
+      Promise.resolve(false),
+    );
+    const blocked = await disabledFixture.app.request(
+      "/api/agents/trpc/wakeups.list",
+    );
+    expect(blocked.status).toBe(503);
+    await expect(blocked.json()).resolves.toEqual({
+      error: "Agent owner wakeups are disabled by feature flag",
+    });
+    expect(disabledFixture.forward).not.toHaveBeenCalled();
+
+    const nonWakeup = await disabledFixture.app.request(
+      "/api/agents/trpc/agents.list",
+    );
+    expect(nonWakeup.status).toBe(200);
+    expect(disabledFixture.forward).toHaveBeenCalledTimes(1);
+
+    const unauthFixture = fixture(403, undefined, () => Promise.resolve(false));
+    const unauth = await unauthFixture.app.request(
+      "/api/agents/trpc/wakeups.list",
+    );
+    expect(unauth.status).toBe(403);
+
+    const enqueue = await enabledFixture.app.request(
+      "/api/agents/trpc/wakeups.enqueue",
+    );
+    expect(enqueue.status).toBe(404);
   });
 
   it("blocks unauthorized callers before hitting upstream", async () => {

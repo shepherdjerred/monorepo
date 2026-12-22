@@ -5,7 +5,10 @@ const flag = vi.hoisted(() => vi.fn());
 vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
   createFlagConfigSource: () => ({ name: "flag", get: flag }),
 }));
-import { mergeTrainConfig } from "#infrastructure/digest-flag";
+import {
+  agentOwnerWakeupEnabled,
+  mergeTrainConfig,
+} from "#infrastructure/digest-flag";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -93,6 +96,39 @@ describe("merge train flag configuration", () => {
     flag.mockRejectedValue(new Error("flags offline"));
     try {
       expect(await mergeTrainConfig()).toEqual(DEFAULT_MERGE_TRAIN_CONFIG);
+      expect(warn).toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe("agent owner wakeup flag configuration", () => {
+  it("defaults enabled via managed inventory on absence", async () => {
+    expect(await agentOwnerWakeupEnabled()).toBe(true);
+  });
+
+  it("preserves explicit false without falling through to default", async () => {
+    flag.mockImplementation(({ key }: { key: string }) =>
+      Promise.resolve(
+        key === "agentOwnerWakeupEnabled" ? { value: false } : undefined,
+      ),
+    );
+    expect(await agentOwnerWakeupEnabled()).toBe(false);
+  });
+
+  it("rejects invalid non-boolean flag values", async () => {
+    flag.mockResolvedValue({ value: "false" });
+    await expect(agentOwnerWakeupEnabled()).rejects.toThrow();
+  });
+
+  it("observes flag source outages and falls back to managed default", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {
+      // Assert warning observation without noisy test stderr.
+    });
+    flag.mockRejectedValue(new Error("flags offline"));
+    try {
+      expect(await agentOwnerWakeupEnabled()).toBe(true);
       expect(warn).toHaveBeenCalled();
     } finally {
       warn.mockRestore();

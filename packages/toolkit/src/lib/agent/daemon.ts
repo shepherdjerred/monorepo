@@ -21,7 +21,6 @@ import {
   matchSessionForTerminal,
   matchWorktreeForTerminal,
   normalizeCodexIdentities,
-  type ProbedWorktree,
 } from "./daemon-entry.ts";
 import {
   isShellProgram,
@@ -31,6 +30,12 @@ import {
 } from "./herdr.ts";
 import { syncLocalPlansIfSupported } from "./daemon/plans-sync.ts";
 import { readUsageSessionRecords } from "./daemon/usage-sessions.ts";
+import { deliverPendingWakeupsIfSupported } from "./daemon/wakeups-delivery.ts";
+import {
+  defaultGitWorktreeProbe,
+  probeTerminalWorktree,
+  type GitWorktreeProbe,
+} from "./daemon/worktree-probe.ts";
 import {
   defaultAgentReporterPaths,
   LocalSessionRecordSchema,
@@ -47,14 +52,14 @@ import {
 export const AGENT_DAEMON_LABEL = "com.jerred.agent-reporter";
 export const DEFAULT_AGENT_DAEMON_INTERVAL_SEC = 20;
 
-export type GitWorktreeProbe = (cwd: string) => Promise<ProbedWorktree | null>;
-
 export type AgentDaemonClient = Pick<AgentsClient, "heartbeatBatch"> &
-  Partial<Pick<AgentsClient, "upsertPlan">>;
+  Partial<
+    Pick<AgentsClient, "upsertPlan" | "claimPendingWakeups" | "ackWakeup">
+  >;
 
 export type AgentDaemonDeps = {
   readonly herdr: Pick<HerdrClient, "list" | "locations" | "bareShells"> &
-    Partial<Pick<HerdrClient, "terminalEnded">>;
+    Partial<Pick<HerdrClient, "terminalEnded" | "send" | "get">>;
   readonly client: AgentDaemonClient;
   readonly paths?: AgentReporterPaths | undefined;
   readonly hostname?: string | undefined;
@@ -70,6 +75,8 @@ export type AgentDaemonTickReport = {
   readonly entriesSent: number;
   readonly vanishedCount: number;
   readonly plansUploaded: number;
+  readonly wakeupsDelivered: number;
+  readonly wakeupsSuppressed: number;
   readonly batchResult: HeartbeatBatchOutput | null;
   readonly warnings: readonly string[];
 };
@@ -101,52 +108,6 @@ function tryMachineId(host: string): string {
     return normalizeMachineId(host);
   } catch {
     return "unknown";
-  }
-}
-
-export const defaultGitWorktreeProbe: GitWorktreeProbe = (cwd) => {
-  const runGit = (args: string[]): string | undefined => {
-    const res = Bun.spawnSync(["git", ...args], {
-      cwd,
-      stdout: "pipe",
-      stderr: "ignore",
-      windowsHide: true,
-    });
-    return res.exitCode === 0
-      ? res.stdout.toString().trim() || undefined
-      : undefined;
-  };
-  const wtPath = runGit(["rev-parse", "--show-toplevel"]);
-  if (wtPath === undefined) return Promise.resolve(null);
-  const branch = runGit(["branch", "--show-current"]);
-  const headSha = runGit(["rev-parse", "HEAD"]);
-  const remoteUrl = runGit(["remote", "get-url", "origin"]);
-  const statusOut = runGit(["status", "--porcelain"]);
-  const repoMatch =
-    remoteUrl === undefined
-      ? null
-      : /[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?$/u.exec(remoteUrl);
-  return Promise.resolve({
-    path: wtPath,
-    ...(repoMatch?.[1] === undefined ? {} : { repo: repoMatch[1] }),
-    ...(branch === undefined ? {} : { branch }),
-    ...(headSha === undefined ? {} : { headSha }),
-    dirty: statusOut !== undefined && statusOut.length > 0,
-  });
-};
-
-async function probeTerminalWorktree(
-  terminal: HerdrTerminal,
-  localWorktree: LocalWorktreeRecord | undefined,
-  probe: GitWorktreeProbe | null,
-): Promise<ProbedWorktree | null> {
-  if (localWorktree !== undefined || probe === null || terminal.cwd === null) {
-    return null;
-  }
-  try {
-    return await probe(terminal.cwd);
-  } catch {
-    return null;
   }
 }
 
@@ -332,6 +293,18 @@ export async function runAgentDaemonOnce(
     warnings,
   });
 
+  const { wakeupsDelivered, wakeupsSuppressed } =
+    await deliverPendingWakeupsIfSupported({
+      hostname: host,
+      machineId,
+      terminals,
+      bareShells,
+      liveSnapshots,
+      herdr: deps.herdr,
+      client: deps.client,
+      warnings,
+    });
+
   await persistDaemonState({
     filePath: paths.daemonStateFile,
     observedAt,
@@ -346,6 +319,8 @@ export async function runAgentDaemonOnce(
     entriesSent: entries.length,
     vanishedCount: vanishedTerminals.length,
     plansUploaded,
+    wakeupsDelivered,
+    wakeupsSuppressed,
     batchResult,
     warnings,
   };

@@ -14,7 +14,6 @@ import {
   cloudflareTunnelIngressRule,
   blackboxProbeIngressRule,
   flagsEgress,
-  flagsManagementEgress,
   llmGatewayEgress,
   lokiOtlpEgress,
   otlpEgress,
@@ -33,7 +32,6 @@ import {
   ARTIFACTS_ENDPOINT,
   DELIVERY_ENDPOINT,
   ERRORS_ADMIN_ENDPOINT,
-  FEEDS_ENDPOINT,
   GOLINK_ENDPOINT,
   MAIL_API_ENDPOINT,
   MAIL_SMTP_ENDPOINT,
@@ -48,6 +46,7 @@ import {
   REPORTING_WORKER_COMPONENTS,
   errorsIngestEgressRule,
 } from "./error-reporting.ts";
+import { createTemporalRepoWorkerNetworkPolicies } from "./repo-network-policies.ts";
 
 /**
  * The gateway's public webhook listeners (GitHub, agent tasks, Xcode Cloud,
@@ -285,23 +284,7 @@ export function createTemporalWorkerNetworkPolicies(
     },
   });
 
-  new KubeNetworkPolicy(chart, "temporal-repo-alertmanager-netpol", {
-    metadata: { name: "temporal-repo-alertmanager-netpol" },
-    spec: {
-      podSelector: { matchLabels: { component: "repo-worker" } },
-      policyTypes: ["Egress"],
-      egress: [monitoringEgress(ALERTMANAGER_GATEWAY_PORT)],
-    },
-  });
-
-  new KubeNetworkPolicy(chart, "temporal-repo-flags-netpol", {
-    metadata: { name: "temporal-repo-flags-netpol" },
-    spec: {
-      podSelector: { matchLabels: { component: "repo-worker" } },
-      policyTypes: ["Egress"],
-      egress: [flagsManagementEgress()],
-    },
-  });
+  createTemporalRepoWorkerNetworkPolicies(chart, agentsEnabled);
 
   // Kubernetes API, Prometheus, and the alert/ops dashboard for the audit
   // collectors; Alertmanager, Tracker and Loki for the ops-snapshot collector;
@@ -395,15 +378,6 @@ export function createTemporalWorkerNetworkPolicies(
           ports: [tcp(5432)],
         },
       ],
-    },
-  });
-
-  new KubeNetworkPolicy(chart, "temporal-worker-feeds-netpol", {
-    metadata: { name: "temporal-worker-feeds-netpol" },
-    spec: {
-      podSelector: { matchLabels: { component: "repo-worker" } },
-      policyTypes: ["Egress"],
-      egress: [{ to: [FEEDS_ENDPOINT.peer()], ports: [FEEDS_ENDPOINT.tcp()] }],
     },
   });
 

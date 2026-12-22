@@ -1,6 +1,5 @@
 import {
   AgentsRegistryClient,
-  AgentsRegistryError,
   DEFAULT_TIMEOUT_MS,
   DEFAULT_TRPC_PATH,
   executeTrpcCall,
@@ -15,6 +14,10 @@ import type {
 import type { z } from "zod";
 import * as OC from "@shepherdjerred/agent-identity/ownership-contract";
 import * as RC from "@shepherdjerred/agent-identity/registry-contract";
+import {
+  createWakeupClientMethods,
+  parseAgentsClientOutput,
+} from "./daemon/wakeups-client.ts";
 
 export const DEFAULT_AGENTS_API_URL = "https://agents.tailnet-1a49.ts.net";
 
@@ -391,6 +394,14 @@ export class AgentsClient {
     );
   }
 
+  private readonly wakeups = createWakeupClientMethods((spec) =>
+    this.call(spec),
+  );
+  readonly enqueueWakeup = this.wakeups.enqueueWakeup;
+  readonly claimPendingWakeups = this.wakeups.claimPendingWakeups;
+  readonly ackWakeup = this.wakeups.ackWakeup;
+  readonly listWakeups = this.wakeups.listWakeups;
+
   private invoke<TIn, TOut>(
     def: ProcedureDef<TIn, TOut>,
     rawInput: unknown,
@@ -403,21 +414,8 @@ export class AgentsClient {
     return `${this.baseUrl}${this.trpcPath || DEFAULT_TRPC_PATH}/${procedure}`;
   }
 
-  private parseOutput<T>(
-    procedure: string,
-    data: unknown,
-    schema: z.ZodType<T>,
-  ): T {
-    const parsed = schema.safeParse(data);
-    if (!parsed.success) {
-      throw new AgentsRegistryError(
-        "invalid_response",
-        `Invalid response payload from ${procedure}: ${parsed.error.message}`,
-        { procedure, url: this.procedureUrl(procedure), cause: parsed.error },
-      );
-    }
-    return parsed.data;
-  }
+  private readonly parseOutput = <T>(p: string, d: unknown, s: z.ZodType<T>) =>
+    parseAgentsClientOutput(p, this.procedureUrl(p), d, s);
 
   private call<TInput, TOutput>(
     spec: ProcedureCallSpec<TInput, TOutput>,

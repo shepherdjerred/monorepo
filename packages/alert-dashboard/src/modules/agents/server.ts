@@ -48,19 +48,41 @@ const ALLOWED_READ_PROCEDURES: ReadonlySet<string> = new Set([
   "worktrees.list",
   "plans.list",
   "priorities.list",
+  "wakeups.list",
 ]);
 
-function isAllowedTrpcPath(path: string): boolean {
-  if (!path.startsWith("/trpc/")) return false;
+const WAKEUP_PROCEDURES: ReadonlySet<string> = new Set(["wakeups.list"]);
+
+function parseTrpcProcedures(path: string): readonly string[] | null {
+  if (!path.startsWith("/trpc/")) return null;
   const procedures = path.slice("/trpc/".length);
-  if (procedures.length === 0 || procedures.includes("/")) return false;
-  return procedures
-    .split(",")
-    .every((procedure) => ALLOWED_READ_PROCEDURES.has(procedure));
+  if (procedures.length === 0 || procedures.includes("/")) return null;
+  return procedures.split(",");
 }
+
+function isAllowedTrpcPath(path: string): boolean {
+  return (
+    parseTrpcProcedures(path)?.every((procedure) =>
+      ALLOWED_READ_PROCEDURES.has(procedure),
+    ) === true
+  );
+}
+
+function includesWakeupProcedure(path: string): boolean {
+  return (
+    parseTrpcProcedures(path)?.some((procedure) =>
+      WAKEUP_PROCEDURES.has(procedure),
+    ) === true
+  );
+}
+
+export type AgentsServerModuleOptions = {
+  readonly ownerWakeupEnabled?: () => Promise<boolean>;
+};
 
 export function createAgentsServerModule(
   config: HubProxyUpstreamConfig | null,
+  options?: AgentsServerModuleOptions,
 ): ServerModule {
   return createAuthenticatedProxyModule({
     id: "agents",
@@ -68,6 +90,19 @@ export function createAgentsServerModule(
     apiPrefix: "/api/agents",
     routePattern: "/trpc/*",
     isAllowedPath: isAllowedTrpcPath,
+    beforeForward:
+      options?.ownerWakeupEnabled === undefined
+        ? undefined
+        : async (path) => {
+            if (!includesWakeupProcedure(path)) return null;
+            const enabled = await options.ownerWakeupEnabled?.();
+            return enabled === false
+              ? {
+                  status: 503,
+                  error: "Agent owner wakeups are disabled by feature flag",
+                }
+              : null;
+          },
     config,
   });
 }

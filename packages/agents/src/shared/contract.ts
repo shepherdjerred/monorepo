@@ -124,6 +124,35 @@ export {
   LinksByKindOutputSchema,
   type LinksByKindOutput,
 } from "@shepherdjerred/agent-identity/ownership-contract";
+export {
+  WAKEUP_EVENT_KINDS,
+  WakeupEventKindSchema,
+  type WakeupEventKind,
+  WAKEUP_STATUSES,
+  WakeupStatusSchema,
+  type WakeupStatus,
+  WAKEUP_ACK_OUTCOMES,
+  WakeupAckOutcomeSchema,
+  type WakeupAckOutcome,
+  AgentWakeupSchema,
+  type AgentWakeup,
+  EnqueueWakeupInputSchema,
+  type EnqueueWakeupInput,
+  EnqueueWakeupOutputSchema,
+  type EnqueueWakeupOutput,
+  ClaimPendingWakeupsInputSchema,
+  type ClaimPendingWakeupsInput,
+  ClaimPendingWakeupsOutputSchema,
+  type ClaimPendingWakeupsOutput,
+  AckWakeupInputSchema,
+  type AckWakeupInput,
+  AckWakeupOutputSchema,
+  type AckWakeupOutput,
+  ListWakeupsInputSchema,
+  type ListWakeupsInput,
+  ListWakeupsOutputSchema,
+  type ListWakeupsOutput,
+} from "@shepherdjerred/agent-identity/wakeup-contract";
 export * from "#shared/priority-contract.ts";
 
 export const AgentProfileSchema = BaseAgentProfileSchema.extend({

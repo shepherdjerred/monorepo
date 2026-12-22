@@ -3,6 +3,11 @@ import type {
   MergeState,
   MergeStatus,
 } from "@shepherdjerred/ops-model/merge.ts";
+import type {
+  MergeTrainMemberStatus,
+  MergeTrainState,
+  MergeTrainStatus,
+} from "@shepherdjerred/ops-model/merge-train.ts";
 
 export type ParseGithub = (value: unknown) => {
   data: GitHubFacet | null;
@@ -140,6 +145,7 @@ export function matches(
   if (term.trim() === "") return true;
   const text = [
     batch.id,
+    batch.trainId,
     batch.reason,
     batch.incidentId,
     batch.producer,
@@ -191,4 +197,183 @@ const timeFormat = new Intl.DateTimeFormat(undefined, {
 });
 export function timestamp(instant: string) {
   return timeFormat.format(Date.parse(instant));
+}
+
+export type TrainTone = "ok" | "active" | "warn" | "bad" | "muted";
+
+export function trainStateTone(state: MergeTrainState): TrainTone {
+  if (state === "merged") return "ok";
+  if (state === "failed" || state === "unknown") return "bad";
+  if (state === "bisected") return "warn";
+  if (state === "cancelled") return "muted";
+  return "active";
+}
+
+export const memberStatusLabels: Record<MergeTrainMemberStatus, string> = {
+  included: "Included",
+  landed: "Landed",
+  evicted_conflict: "Evicted (conflict)",
+  bisected: "Bisected",
+  aborted: "Aborted",
+  needs_action: "Needs action",
+};
+
+export function memberStatusTone(status: MergeTrainMemberStatus): TrainTone {
+  if (status === "landed") return "ok";
+  if (status === "evicted_conflict" || status === "needs_action") return "bad";
+  if (status === "bisected") return "warn";
+  if (status === "aborted") return "muted";
+  return "active";
+}
+
+export function pipelineNumberFromUrl(
+  url: string | undefined,
+): string | undefined {
+  if (url === undefined) return undefined;
+  return /\/pipeline\/(\d+)\/?$/u.exec(url)?.[1];
+}
+
+export function trainMemberStats(train: MergeTrainStatus) {
+  const includedBatches = train.members.filter(
+    (entry) =>
+      entry.status === "included" ||
+      entry.status === "landed" ||
+      entry.status === "bisected",
+  ).length;
+  const evictedBatches = train.members.filter(
+    (entry) => entry.status === "evicted_conflict",
+  ).length;
+  const prs = train.members.flatMap((entry) =>
+    entry.members.map((member) => `#${String(member.pr)}`),
+  );
+  return {
+    includedBatches,
+    evictedBatches,
+    totalBatches: train.members.length,
+    prCount: prs.length,
+    prsSummary: prs.join(", "),
+  };
+}
+
+export function trainChildrenByParent(
+  trains: readonly MergeTrainStatus[],
+): ReadonlyMap<string, readonly MergeTrainStatus[]> {
+  const byParent = new Map<string, MergeTrainStatus[]>();
+  for (const train of trains) {
+    if (train.parentTrainId === null) continue;
+    const list = byParent.get(train.parentTrainId) ?? [];
+    list.push(train);
+    byParent.set(train.parentTrainId, list);
+  }
+  return byParent;
+}
+
+export type TrainBatchGroup =
+  | {
+      readonly kind: "train";
+      readonly trainId: string;
+      readonly batches: readonly MergeStatus[];
+    }
+  | {
+      readonly kind: "standalone";
+      readonly batch: MergeStatus;
+    };
+
+/** Groups batches sharing a `trainId` while preserving first-seen queue order. */
+export function groupBatchesByTrain(
+  batches: readonly MergeStatus[],
+): readonly TrainBatchGroup[] {
+  const result: TrainBatchGroup[] = [];
+  const trainBuckets = new Map<string, MergeStatus[]>();
+  for (const batch of batches) {
+    if (batch.trainId === undefined) {
+      result.push({ kind: "standalone", batch });
+      continue;
+    }
+    const existing = trainBuckets.get(batch.trainId);
+    if (existing !== undefined) {
+      existing.push(batch);
+      continue;
+    }
+    const bucket: MergeStatus[] = [batch];
+    trainBuckets.set(batch.trainId, bucket);
+    result.push({ kind: "train", trainId: batch.trainId, batches: bucket });
+  }
+  return result;
+}
+
+export type ThroughputSummary = {
+  readonly activeTrainCount: number;
+  readonly activeTrainBatchDepth: number;
+  readonly activeTrainPrDepth: number;
+  readonly queuedBatchCount: number;
+  readonly mergedPrsLast1h: number;
+  readonly mergedPrsLast24h: number;
+  readonly prsPerHour: number;
+  readonly windowLabel: "1h" | "24h";
+};
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+function activeTrainDepth(activeTrains: readonly MergeTrainStatus[]) {
+  let batchDepth = 0;
+  let prDepth = 0;
+  for (const train of activeTrains) {
+    for (const member of train.members) {
+      if (member.status === "evicted_conflict" || member.status === "aborted") {
+        continue;
+      }
+      batchDepth += 1;
+      prDepth += member.members.length;
+    }
+  }
+  return { batchDepth, prDepth };
+}
+
+function recentMergedCounts(batches: readonly MergeStatus[], nowMs: number) {
+  let mergedPrsLast1h = 0;
+  let mergedPrsLast24h = 0;
+  for (const batch of batches) {
+    if (batch.state !== "merged" && batch.state !== "landed") continue;
+    const atMs = Date.parse(batch.landedAt ?? batch.updatedAt);
+    if (!Number.isFinite(atMs)) continue;
+    const ageMs = nowMs - atMs;
+    if (ageMs < -60_000 || ageMs > DAY_MS) continue;
+    mergedPrsLast24h += batch.members.length;
+    if (ageMs <= HOUR_MS) mergedPrsLast1h += batch.members.length;
+  }
+  return { mergedPrsLast1h, mergedPrsLast24h };
+}
+
+export function computeThroughputSummary(
+  batches: readonly MergeStatus[],
+  trains: readonly MergeTrainStatus[],
+  nowMs: number,
+): ThroughputSummary {
+  const activeTrains = trains.filter((train) => !train.terminal);
+  const { batchDepth, prDepth } = activeTrainDepth(activeTrains);
+  const { mergedPrsLast1h, mergedPrsLast24h } = recentMergedCounts(
+    batches,
+    nowMs,
+  );
+  const queuedBatchCount = batches.filter((batch) => !batch.terminal).length;
+  const windowLabel: "1h" | "24h" = mergedPrsLast1h > 0 ? "1h" : "24h";
+  const prsPerHour =
+    mergedPrsLast1h > 0
+      ? mergedPrsLast1h
+      : mergedPrsLast24h > 0
+        ? Math.round((mergedPrsLast24h / 24) * 10) / 10
+        : 0;
+
+  return {
+    activeTrainCount: activeTrains.length,
+    activeTrainBatchDepth: batchDepth,
+    activeTrainPrDepth: prDepth,
+    queuedBatchCount,
+    mergedPrsLast1h,
+    mergedPrsLast24h,
+    prsPerHour,
+    windowLabel,
+  };
 }

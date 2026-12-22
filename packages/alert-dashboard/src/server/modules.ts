@@ -7,7 +7,10 @@ import { TempoClient } from "@shepherdjerred/ops-clients/tempo.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 
 import type { AlertDashboardConfig } from "#infrastructure/config";
-import { mergeTrainConfig } from "#infrastructure/digest-flag";
+import {
+  agentOwnerWakeupEnabled,
+  mergeTrainConfig,
+} from "#infrastructure/digest-flag";
 import type { ServerModule } from "#server/platform/module";
 import {
   createAgentsOperatorCheck,
@@ -122,6 +125,7 @@ export function createServerModules(
           createMergeServerModule({
             databaseUrl: config.MERGE_DATABASE_URL,
             workerToken: config.MERGE_WORKER_TOKEN,
+            opsIngestToken: config.OPS_INGEST_TOKEN,
             producerTokens: config.mergeProducerTokens,
             trainConfig: mergeTrainConfig,
             verifyOperator,
@@ -166,6 +170,7 @@ export function createServerModules(
               peerAddress,
             }),
           },
+      { ownerWakeupEnabled: agentOwnerWakeupEnabled },
     ),
     createLlmGatewayServerModule(
       llmGatewayUpstream === null

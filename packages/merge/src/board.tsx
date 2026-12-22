@@ -1,4 +1,5 @@
 import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
+import type { MergeTrainStatus } from "@shepherdjerred/ops-model/merge-train.ts";
 import { githubPullRequestLink } from "@shepherdjerred/ops-model/tool-links.ts";
 import {
   ArrowUpRight,
@@ -23,7 +24,9 @@ import {
 } from "./flow.tsx";
 import {
   group,
+  groupBatchesByTrain,
   statusText,
+  trainStateTone,
   type BatchOwnerInfo,
   type BatchOwners,
   type Pulls,
@@ -32,11 +35,14 @@ import "./board.css";
 
 type BoardProps = {
   items: MergeStatus[];
+  trains?: readonly MergeTrainStatus[] | undefined;
+  selectedTrainId?: string | null | undefined;
   selectedId: string | null;
   pulls: Pulls;
   owners?: BatchOwners | undefined;
   onSelect: (id: string) => void;
   onDetails: (id: string) => void;
+  onSelectTrain?: ((id: string) => void) | undefined;
 };
 const lanes = [
   { id: "attention", name: "Needs action", icon: CircleAlert },
@@ -146,6 +152,7 @@ type BatchProps = Pick<BoardProps, "pulls" | "onSelect" | "onDetails"> & {
   batch: MergeStatus;
   owner: BatchOwnerInfo | undefined;
   selected: boolean;
+  trainHighlighted: boolean;
   navigate: (event: KeyboardEvent<HTMLButtonElement>) => void;
 };
 
@@ -154,6 +161,7 @@ function Batch({
   owner,
   pulls,
   selected,
+  trainHighlighted,
   onSelect,
   onDetails,
   navigate,
@@ -165,6 +173,7 @@ function Batch({
     <article
       className="mq-board-card"
       data-selected={selected}
+      data-train-highlighted={trainHighlighted}
       data-closed={batch.state === "cancelled"}
     >
       <header>
@@ -206,7 +215,9 @@ function Batch({
         <div className="mq-board-meta">
           <Mode size={14} aria-hidden />
           {modeLabel[batch.mode]} · Attempt {batch.attempt}
-          {batch.trainId === undefined ? null : ` · ${batch.trainId}`}
+          {batch.trainId === undefined ? null : (
+            <span className="mq-batch-train-chip">{batch.trainId}</span>
+          )}
         </div>
         {owner === undefined || batch.terminal ? null : (
           <div className="mq-board-owner">
@@ -256,14 +267,18 @@ function move(
 
 export function MergeBoard({
   items,
+  trains = [],
+  selectedTrainId = null,
   pulls,
   owners,
   selectedId,
   onSelect,
   onDetails,
+  onSelectTrain,
 }: BoardProps) {
   const current = items.find((batch) => batch.id === selectedId) ?? items[0];
   if (current === undefined) return null;
+  const trainsById = new Map(trains.map((train) => [train.id, train]));
   const columns = lanes.map((column) => ({
     ...column,
     batches: items.filter((batch) => lane(batch) === column.id),
@@ -275,6 +290,7 @@ export function MergeBoard({
       <div className="mq-board-lanes">
         {columns.map(({ id, name, icon, batches }) => {
           const Glyph = icon;
+          const grouped = groupBatchesByTrain(batches);
           return (
             <section
               key={id}
@@ -287,20 +303,76 @@ export function MergeBoard({
                 <h2>{name}</h2>
                 <span>{batches.length}</span>
               </div>
-              {batches.map((batch) => (
-                <Batch
-                  key={batch.id}
-                  batch={batch}
-                  owner={owners?.get(batch.id)}
-                  selected={batch.id === current.id}
-                  pulls={pulls}
-                  onSelect={onSelect}
-                  onDetails={onDetails}
-                  navigate={(event) => {
-                    move(event, rows, rows.indexOf(batch), onSelect);
-                  }}
-                />
-              ))}
+              {grouped.map((entry) => {
+                if (entry.kind === "standalone") {
+                  const { batch } = entry;
+                  return (
+                    <Batch
+                      key={batch.id}
+                      batch={batch}
+                      owner={owners?.get(batch.id)}
+                      selected={batch.id === current.id}
+                      trainHighlighted={false}
+                      pulls={pulls}
+                      onSelect={onSelect}
+                      onDetails={onDetails}
+                      navigate={(event) => {
+                        move(event, rows, rows.indexOf(batch), onSelect);
+                      }}
+                    />
+                  );
+                }
+                const train = trainsById.get(entry.trainId);
+                const isTrainSelected = selectedTrainId === entry.trainId;
+                return (
+                  <div
+                    key={entry.trainId}
+                    className="mq-board-train-group"
+                    data-train-selected={isTrainSelected}
+                  >
+                    <button
+                      type="button"
+                      className="mq-board-train-head"
+                      onClick={() => {
+                        onSelectTrain?.(entry.trainId);
+                      }}
+                    >
+                      <span className="mq-board-train-head-left">
+                        <GitMerge size={13} aria-hidden />
+                        <span className="ui-sr-only">Inspect train </span>
+                        <b>{entry.trainId}</b>
+                        {train === undefined ? null : (
+                          <span
+                            className="mq-train-phase"
+                            data-tone={trainStateTone(train.state)}
+                          >
+                            {train.state}
+                          </span>
+                        )}
+                      </span>
+                      <span>
+                        {entry.batches.length} batch
+                        {entry.batches.length === 1 ? "" : "es"}
+                      </span>
+                    </button>
+                    {entry.batches.map((batch) => (
+                      <Batch
+                        key={batch.id}
+                        batch={batch}
+                        owner={owners?.get(batch.id)}
+                        selected={batch.id === current.id}
+                        trainHighlighted={isTrainSelected}
+                        pulls={pulls}
+                        onSelect={onSelect}
+                        onDetails={onDetails}
+                        navigate={(event) => {
+                          move(event, rows, rows.indexOf(batch), onSelect);
+                        }}
+                      />
+                    ))}
+                  </div>
+                );
+              })}
             </section>
           );
         })}
