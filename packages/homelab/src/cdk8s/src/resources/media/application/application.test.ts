@@ -114,8 +114,6 @@ test("active media-app chart preserves every live Kubernetes object name, immuta
     "ServiceMonitor/media-api-service-monitor",
     "Ingress/media-media-api-ingress-ingress",
     "ServiceAccount/media-network",
-    "Role/media-legacy-observer",
-    "RoleBinding/media-media-legacy-observer-binding",
     "Deployment/media-media-network",
     "Service/media-media-network-metrics-service",
     "ServiceMonitor/media-network-metrics-service-monitor",
@@ -408,9 +406,7 @@ test("separates network credentials from writable media mounts", () => {
   expect(deployments).toHaveLength(3);
   for (const deployment of deployments) {
     const pod = DeploymentSchema.parse(deployment.spec).template.spec;
-    expect(pod.automountServiceAccountToken).toBe(
-      deployment.metadata.name.endsWith("media-network"),
-    );
+    expect(pod.automountServiceAccountToken).toBe(false);
     const container = pod.containers[0];
     expect(container).toBeDefined();
     const mounts = container?.volumeMounts ?? [];
@@ -571,37 +567,77 @@ test("declares protected PostgreSQL and denies files worker external network acc
   expect(ports).not.toContain(6443);
 });
 
-test("grants only the network observer namespace-scoped metadata reads", () => {
+test("omits retired legacy-observer RBAC and wires LLM Gateway env and egress to api and network workers only", () => {
   const manifests = resources();
-  const roles = manifests.filter((resource) => resource.kind === "Role");
-  expect(roles).toHaveLength(1);
-  const rules = z
-    .array(
-      z.object({
-        apiGroups: z.array(z.string()),
-        resources: z.array(z.string()),
-        verbs: z.array(z.string()),
-      }),
-    )
-    .parse(roles[0]?.rules);
-  expect(rules.flatMap((rule) => rule.resources).sort()).toEqual([
-    "cronjobs",
-    "daemonsets",
-    "deployments",
-    "horizontalpodautoscalers",
-    "jobs",
-    "persistentvolumeclaims",
-    "pods",
-    "replicasets",
-    "statefulsets",
-  ]);
-  expect(new Set(rules.flatMap((rule) => rule.verbs))).toEqual(
-    new Set(["get", "list"]),
+  expect(manifests.filter((resource) => resource.kind === "Role")).toEqual([]);
+  expect(
+    manifests.filter((resource) => resource.kind === "RoleBinding"),
+  ).toEqual([]);
+  const EgressSchema = z.object({
+    egress: z.array(
+      z.object({ ports: z.array(z.object({ port: z.number() })) }),
+    ),
+  });
+  for (const name of ["media-media-api-netpol", "media-media-network-netpol"]) {
+    const policy = manifests.find(
+      (resource) =>
+        resource.kind === "NetworkPolicy" && resource.metadata.name === name,
+    );
+    const ports = EgressSchema.parse(policy?.spec).egress.flatMap((rule) =>
+      rule.ports.map((port) => port.port),
+    );
+    expect(ports).toContain(7480);
+    if (name === "media-media-network-netpol") {
+      expect(ports).not.toContain(6443);
+    }
+  }
+  const filesPolicy = manifests.find(
+    (resource) =>
+      resource.kind === "NetworkPolicy" &&
+      resource.metadata.name === "media-media-files-netpol",
   );
-  const binding = manifests.find((resource) => resource.kind === "RoleBinding");
-  expect(binding?.subjects).toEqual([
-    { kind: "ServiceAccount", name: "media-network", namespace: "media" },
-  ]);
+  const filesPorts = EgressSchema.parse(filesPolicy?.spec).egress.flatMap(
+    (rule) => rule.ports.map((port) => port.port),
+  );
+  expect(filesPorts).not.toContain(7480);
+
+  const EnvSchema = z.object({
+    template: z.object({
+      spec: z.object({
+        containers: z.array(
+          z.object({
+            env: z.array(
+              z.object({ name: z.string(), value: z.string().optional() }),
+            ),
+          }),
+        ),
+      }),
+    }),
+  });
+  const envFor = (deploymentName: string) =>
+    EnvSchema.parse(
+      manifests.find(
+        (resource) =>
+          resource.kind === "Deployment" &&
+          resource.metadata.name === deploymentName,
+      )?.spec,
+    ).template.spec.containers[0]?.env ?? [];
+
+  for (const [deploymentName, caller] of [
+    ["media-media-api", "media-api"],
+    ["media-media-network", "media-network"],
+  ] as const) {
+    const env = envFor(deploymentName);
+    expect(env).toContainEqual({
+      name: "LLM_GATEWAY_URL",
+      value: "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
+    });
+    expect(env).toContainEqual({ name: "LLM_GATEWAY_CALLER", value: caller });
+    expect(env.map((entry) => entry.name)).toContain("LLM_GATEWAY_API_KEY");
+  }
+  expect(envFor("media-media-files").map((entry) => entry.name)).not.toContain(
+    "LLM_GATEWAY_API_KEY",
+  );
 });
 
 test("limits Media operator authentication to a credential mounted only in the API", () => {

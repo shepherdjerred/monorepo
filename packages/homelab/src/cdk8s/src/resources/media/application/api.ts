@@ -15,6 +15,7 @@ import {
   MEDIA_PUBLIC_ORIGIN,
   mediaFeatureFlagEnvironment,
 } from "./environment.ts";
+import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 
 /**
  * The artwork cache's volume: the claim name is the backup policy's
@@ -124,6 +125,7 @@ export function createMediaApi(
           MEDIA_OPERATOR_TOKEN_REVIEW: EnvValue.fromValue("true"),
           HOME: EnvValue.fromValue("/tmp"),
           MEDIA_ARTWORK_CACHE_DIR: EnvValue.fromValue(ARTWORK_CACHE_PATH),
+          ...llmGatewayEnvVars(props.bootstrap, "media-api"),
           ...temporalAddressEnv(),
           TEMPORAL_NAMESPACE: EnvValue.fromValue("prod"),
         },
