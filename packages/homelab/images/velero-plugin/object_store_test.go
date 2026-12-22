@@ -3,13 +3,17 @@ package clouduploader
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"gocloud.dev/blob/memblob"
+	"gocloud.dev/gcerrors"
 )
 
 func ageStoreFixture(t *testing.T) *AgeObjectStore {
@@ -137,4 +141,103 @@ func TestAgeObjectStoreInitRequiresThePassphrase(t *testing.T) {
 	if err := store.Init(map[string]string{"bucket": "velero", "region": "us-west-004", EncryptionConfig: "none"}); err == nil {
 		t.Fatal("accepted another encryption mode")
 	}
+}
+
+func TestReportedObjectStoreSuppressesNotFoundAndClassifiesRealFailures(t *testing.T) {
+	received := make(chan string, 8)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		received <- string(body)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("{}"))
+	}))
+	defer srv.Close()
+	t.Setenv("ERRORS_DSN", "http://publickey@"+srv.Listener.Addr().String()+"/46")
+
+	store := &reportedObjectStore{AgeObjectStore: ageStoreFixture(t)}
+	ctx := context.Background()
+
+	// Missing object probe must return gcerrors.NotFound to Velero without reporting.
+	if _, err := store.GetObject("velero", "backups/daily/optional-missing.json"); err == nil || gcerrors.Code(err) != gcerrors.NotFound {
+		t.Fatalf("expected gcerrors.NotFound for missing object, got %v", err)
+	}
+
+	// Successful encrypted round-trip (including clean io.EOF) emits no report.
+	if err := store.PutObject("velero", "backups/daily/valid.json", strings.NewReader("ok")); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := store.GetObject("velero", "backups/daily/valid.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadAll(reader); err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Plaintext object fails decryption and emits object.get (decrypt) as the FIRST event,
+	// proving the earlier NotFound probe and clean EOF emitted nothing.
+	if err := store.conn.bucket.WriteAll(ctx, "secret-plain-key", []byte("not-age"), nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.GetObject("velero", "secret-plain-key"); err == nil {
+		t.Fatal("expected decrypt failure on plaintext object")
+	}
+	expectEnvelope := func(wantMsg string, forbidden ...string) {
+		t.Helper()
+		select {
+		case raw := <-received:
+			lines := strings.Split(strings.TrimSpace(raw), "\n")
+			if len(lines) < 3 {
+				t.Fatalf("malformed envelope: %q", raw)
+			}
+			var payload struct {
+				Message string `json:"message"`
+			}
+			if err := json.Unmarshal([]byte(lines[2]), &payload); err != nil {
+				t.Fatalf("unmarshal envelope: %v", err)
+			}
+			if payload.Message != wantMsg {
+				t.Fatalf("envelope message = %q, want %q", payload.Message, wantMsg)
+			}
+			for _, token := range forbidden {
+				if strings.Contains(raw, token) {
+					t.Fatalf("envelope leaked %q: %s", token, raw)
+				}
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("timed out waiting for %q", wantMsg)
+		}
+	}
+	expectEnvelope("Velero plugin failure: object.get (decrypt)", "secret-plain-key", "velero")
+
+	// Tampered ciphertext fails on Read and emits object.read (decrypt).
+	if err := store.PutObject("velero", "secret-tampered-key", strings.NewReader("contents")); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := store.conn.bucket.ReadAll(ctx, "secret-tampered-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored[len(stored)-1] ^= 1
+	if err := store.conn.bucket.WriteAll(ctx, "secret-tampered-key", stored, nil); err != nil {
+		t.Fatal(err)
+	}
+	reader, err = store.GetObject("velero", "secret-tampered-key")
+	if err != nil {
+		t.Fatalf("expected header parse to succeed before chunk read, got %v", err)
+	}
+	if _, err := io.ReadAll(reader); err == nil {
+		t.Fatal("expected read failure on tampered object")
+	}
+	_ = reader.Close()
+	expectEnvelope("Velero plugin failure: object.read (decrypt)", "secret-tampered-key", "velero")
+
+	// Wrong-bucket error is never suppressed as NotFound and leaks no bucket name.
+	if _, err := store.GetObject("other-secret-bucket", "secret-key"); err == nil {
+		t.Fatal("expected wrong-bucket error")
+	}
+	expectEnvelope("Velero plugin failure: object.get (unknown)", "other-secret-bucket", "secret-key")
 }

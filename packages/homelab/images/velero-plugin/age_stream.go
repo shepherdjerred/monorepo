@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"filippo.io/age"
+	er "github.com/openebs/velero-plugin/pkg/errorreporting"
 	"gocloud.dev/blob"
 )
 
@@ -203,7 +204,7 @@ func (c *Conn) readHeader(key string, n int) ([]byte, error) {
 	var plain io.Reader = reader
 	if c.age != nil {
 		if plain, err = c.age.decrypt(reader); err != nil {
-			return nil, fmt.Errorf("%s: %w", key, err)
+			return nil, er.WithClass(fmt.Errorf("%s: %w", key, err), er.ClassDecrypt)
 		}
 	}
 	data := make([]byte, n)

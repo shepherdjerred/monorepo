@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/aws/aws-sdk-go/aws/awserr"
+	er "github.com/openebs/velero-plugin/pkg/errorreporting"
 	"gocloud.dev/gcerrors"
 )
 
@@ -72,6 +73,18 @@ func safeProviderFailure(err error) (status int, provider, transport string) {
 	return status, provider, transport
 }
 func (e *cloudStreamError) Unwrap() error { return e.cause }
+
+func (e *cloudStreamError) ErrorClass() er.ErrorClass {
+	switch e.kind {
+	case "age-header", "age-stream":
+		return er.ClassDecrypt
+	case "socket-write", "socket-read", "socket-hangup", "accept-client":
+		return er.ClassNetwork
+	default:
+		return er.ClassZFS
+	}
+}
+
 func safeErrorType(err error) string {
 	if err == nil {
 		return "none"
