@@ -1,0 +1,10 @@
+{
+  "id": "media/prod",
+  "serviceId": "media",
+  "name": "prod",
+  "application": "media-app",
+  "pipelineRevisionId": "media/prod/1",
+  "configurationRevision": "media/prod/1",
+  "configuration": {},
+  "automatic": true
+}

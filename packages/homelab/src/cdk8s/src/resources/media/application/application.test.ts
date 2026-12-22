@@ -250,7 +250,7 @@ test("active media-app chart preserves every live Kubernetes object name, immuta
 
 function resources(selection = image, bindSelection = false) {
   const app = new App();
-  const chart = new Chart(app, "media", {
+  const chart = new Chart(app, "media-app", {
     namespace: "media",
     disableResourceNameHashes: true,
   });

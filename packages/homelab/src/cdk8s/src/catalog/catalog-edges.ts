@@ -78,6 +78,8 @@ const DECLARED_EDGES: readonly [dependent: string, prerequisite: string][] = [
   ["intel-gpu-device-plugin/prod", "nfd/prod"],
   // The tailnet ACL declares the tags the operator's devices take.
   ["tailscale/prod", "tofu-tailscale/prod"],
+  // Media mounts the shared ZFS PVCs, registry pull secret, and Plex/qBittorrent/Discord secrets created by the media chart.
+  ["media/prod", "streambot/prod"],
   // The arr stack configures Radarr, Sonarr and Prowlarr in the media Application.
   ["tofu-arr/prod", "streambot/prod"],
   // DNS points at the proxy's routes only once the proxy serves them.

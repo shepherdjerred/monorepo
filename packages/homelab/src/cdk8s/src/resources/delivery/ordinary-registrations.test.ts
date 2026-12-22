@@ -252,7 +252,7 @@ test.each(Object.keys(ORDINARY_DELIVERY_ENVIRONMENTS))(
       [...selected.values()].map(
         (binding) => `${binding.parameter}=${binding.image}`,
       ),
-      name !== "media",
+      name !== "media-app",
     );
     const containers: string[] = [];
     const dependencies = new Set<string>();
@@ -302,7 +302,7 @@ test.each(Object.keys(ORDINARY_DELIVERY_ENVIRONMENTS))(
 );
 
 async function reviewedBindings(name: string): Promise<unknown> {
-  if (name === "media") return mediaCatalogBindings();
+  if (name === "media-app") return mediaAppCatalogBindings();
   return (
     CATALOG_ONLY_BINDINGS[name] ??
     Bun.file(
@@ -316,8 +316,8 @@ async function reviewedBindings(name: string): Promise<unknown> {
   );
 }
 
-/** Media's parallel application is selected by its current v2 recipe. */
-async function mediaCatalogBindings() {
+/** Media's application chart also tracks temporal-worker via its v2 recipe. */
+async function mediaAppCatalogBindings() {
   const recipe = z
     .object({
       definition: z.object({
@@ -328,9 +328,7 @@ async function mediaCatalogBindings() {
       }),
     })
     .parse(
-      await Bun.file(
-        new URL("v2/streambot/prod/recipe.json", pipelines),
-      ).json(),
+      await Bun.file(new URL("v2/media/prod/recipe.json", pipelines)).json(),
     );
   return {
     namespace: "media",

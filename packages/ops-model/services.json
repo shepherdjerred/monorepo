@@ -19,6 +19,7 @@
     "llm-gateway": "llm-gateway/prod",
     "mail": "outbound-mail/prod",
     "media": "streambot/prod",
+    "media-app": "media/prod",
     "minecraft-tsmc": "minecraft/tsmc",
     "redlib": "self-hosted-apps/redlib",
     "s3-static-sites": "static-sites/proxy",
@@ -177,9 +178,8 @@
       "aliases": [],
       "namespaces": ["media"],
       "argoApps": ["media"],
-      "charts": ["media-app"],
-      "rootReleaseExclusions": { "media-app": "inactive" },
-      "images": ["streambot", "media"],
+      "charts": [],
+      "images": ["streambot"],
       "bootstrapImages": [],
       "bugsinkProjects": ["streambot"],
       "analyticsSites": ["streambot"],
@@ -189,6 +189,28 @@
           "name": "default",
           "versionKey": "shepherdjerred/streambot",
           "argoApp": "media"
+        }
+      ]
+    },
+    {
+      "id": "media",
+      "title": "Media",
+      "kind": "product",
+      "package": "media",
+      "aliases": [],
+      "namespaces": [],
+      "argoApps": ["media-app"],
+      "charts": [],
+      "images": ["media"],
+      "bootstrapImages": [],
+      "bugsinkProjects": [],
+      "analyticsSites": [],
+      "grafanaDashboards": [],
+      "deploy": [
+        {
+          "name": "default",
+          "versionKey": "shepherdjerred/media",
+          "argoApp": "media-app"
         }
       ]
     },

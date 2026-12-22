@@ -5,11 +5,7 @@ import { closeActivationGate } from "@shepherdjerred/homelab/cdk8s/src/misc/firs
 import { createUnifiedMediaApplication } from "@shepherdjerred/homelab/cdk8s/src/resources/media/application/index.ts";
 import { mediaImageReference } from "@shepherdjerred/homelab/cdk8s/src/resources/media/application/image.ts";
 
-/**
- * Render `media-app` active so `tailnetService("media")` and its blackbox
- * probe stay rendered while `Application/media-app` and `media/prod` are
- * wired in PR 2 (nothing deploys `media-app` until then).
- */
+/** Active first-party Media application deployed by `Application/media-app` (`media/prod`). */
 export const MEDIA_APP_ACTIVE = true;
 
 /** Unified Media application (API, Temporal activity workers, PostgreSQL). */
