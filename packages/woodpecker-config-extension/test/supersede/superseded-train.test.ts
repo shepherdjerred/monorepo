@@ -155,4 +155,45 @@ describe("merge train supersession", () => {
       ),
     ).toEqual([]);
   });
+
+  test("continues canceling remaining candidates when one fails and reports AggregateError", async () => {
+    const entries = [
+      makeEntry({ number: 29_843, ref: "refs/heads/merge-train/MT-18-a1" }),
+      makeEntry({ number: 29_844, ref: "refs/heads/merge-train/MT-18-a1" }),
+    ];
+    const canceledPaths: string[] = [];
+    const fetchImpl: FetchLike = async (input) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.pathname === "/api/repos/1/pipelines/29843/cancel") {
+        return new Response(null, { status: 500 });
+      }
+      if (url.pathname === "/api/repos/1/pipelines/29844/cancel") {
+        canceledPaths.push(url.pathname);
+        return new Response(null, { status: 204 });
+      }
+      const number = /\/pipelines\/(\d+)$/u.exec(url.pathname)?.[1];
+      if (number !== undefined) {
+        const entry = entries.find((item) => item.number === Number(number));
+        if (entry !== undefined) return Response.json(entry);
+      }
+      return Response.json(entries);
+    };
+
+    await expect(
+      cancelSupersededTrain(
+        1,
+        {
+          number: 29_845,
+          ref: "refs/heads/merge-train/MT-18-a2",
+          event: "push",
+        },
+        {
+          baseUrl: "https://woodpecker.example.com",
+          token: "test",
+          fetchImpl,
+        },
+      ),
+    ).rejects.toBeInstanceOf(AggregateError);
+    expect(canceledPaths).toEqual(["/api/repos/1/pipelines/29844/cancel"]);
+  });
 });

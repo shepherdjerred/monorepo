@@ -268,6 +268,23 @@ describe("merge train worker", () => {
       "merge-train/MT-7-a1",
       TRAIN_SHA,
     );
+
+    const compiling = makeTrainIO({
+      trainPipeline: vi.fn(async () => ({
+        url: "https://woodpecker.sjer.red/repos/1/pipeline/902",
+        pipeline: {
+          number: 902,
+          commit: TRAIN_SHA,
+          status: "created",
+          workflows: [],
+        },
+      })),
+    });
+    expect(await runMergeTrainWork(work, compiling.io)).toEqual({
+      kind: "pending",
+      reason: "Running combined Merge Train CI (#902)",
+      pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/902",
+    });
   });
 
   test("Mode B2 landTrain merges verified PRs sequentially, verifies expectedTreeSha, and holds on pending main", async () => {

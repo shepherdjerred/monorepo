@@ -55,8 +55,8 @@ async function collectTrainStatus(input: {
     }
     if (listed.length < 50) return;
   }
-  throw new Error(
-    "Merge train supersession exceeded its bounded active-pipeline scan",
+  console.warn(
+    `Merge train supersession reached bounded scan limit for ${trainId} (${status}); proceeding with collected candidates`,
   );
 }
 
@@ -138,9 +138,14 @@ export async function cancelSupersededTrain(
     trainId,
   );
   const canceled: number[] = [];
+  const failures: unknown[] = [];
   for (const candidate of candidates) {
-    if (await cancelTrainCandidate(api, prefix, candidate, trainId)) {
-      canceled.push(candidate.number);
+    try {
+      if (await cancelTrainCandidate(api, prefix, candidate, trainId)) {
+        canceled.push(candidate.number);
+      }
+    } catch (error) {
+      failures.push(error);
     }
   }
   if (canceled.length > 0) {
@@ -151,6 +156,12 @@ export async function cancelSupersededTrain(
         currentPipeline: current.number,
         canceledPipelines: canceled,
       })}\n`,
+    );
+  }
+  if (failures.length > 0) {
+    throw new AggregateError(
+      failures,
+      "Merge train supersession failed for one or more candidates",
     );
   }
   return canceled;

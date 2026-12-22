@@ -352,6 +352,11 @@ async function handleCiConfig(
       pipeline,
       access.credentialless,
     );
+    await cleanupSupersededTrain(
+      options.cancelSupersededTrain,
+      repo.id,
+      pipeline,
+    );
     return context.json({ configs });
   }
   const selected = await resolveSelectedPipelineSteps(options, {
