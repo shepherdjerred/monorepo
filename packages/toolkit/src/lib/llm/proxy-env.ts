@@ -3,7 +3,7 @@ import { chmod, mkdir, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { withGatewayProxyAuth } from "./proxy-auth.ts";
+import { gatewayCallerHost, withGatewayProxyAuth } from "./proxy-auth.ts";
 
 export const DEFAULT_GATEWAY_PROXY_URL =
   "http://llm-proxy.tailnet-1a49.ts.net:8080";
@@ -52,6 +52,7 @@ export type GatewayProxyStatus = {
   readonly effectiveEnabled: boolean;
   readonly envOverrideUrl: string | null;
   readonly proxyUrl: string;
+  readonly callerHost: string;
   readonly adminUrl: string;
   readonly paths: GatewayProxyPaths;
   readonly ca: {
@@ -203,6 +204,20 @@ function parseNotAfter(pem: string): string | null {
   }
 }
 
+function explicitProxyCallerHost(proxyUrl: string): string | null {
+  try {
+    const { username } = new URL(proxyUrl);
+    if (username === "") return null;
+    try {
+      return decodeURIComponent(username);
+    } catch {
+      return username;
+    }
+  } catch {
+    return null;
+  }
+}
+
 export async function gatewayProxyStatus(
   options: {
     readonly paths?: GatewayProxyPaths | undefined;
@@ -224,6 +239,8 @@ export async function gatewayProxyStatus(
     effectiveEnabled: effective.enabled,
     envOverrideUrl: effective.envOverrideUrl,
     proxyUrl: effective.proxyUrl,
+    callerHost:
+      explicitProxyCallerHost(effective.proxyUrl) ?? gatewayCallerHost(),
     adminUrl: effective.adminUrl,
     paths,
     ca: { certExists, bundleExists, notAfter },

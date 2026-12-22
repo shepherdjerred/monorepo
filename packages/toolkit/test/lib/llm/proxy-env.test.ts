@@ -510,7 +510,7 @@ describe("config enable/disable/status and CLI handler", () => {
       expect(status.callerHost).toBe("dev%box");
       expect(
         buildGatewayProxyEnv("claude", { proxyUrl, env })["HTTPS_PROXY"],
-      ).toBe(proxyUrl);
+      ).toBe("http://dev%box:x@proxy.internal:8080");
       expect(hostname).not.toHaveBeenCalled();
     } finally {
       hostname.mockRestore();
