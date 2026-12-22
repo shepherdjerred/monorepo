@@ -1,5 +1,5 @@
 import { WorkflowIdReusePolicy } from "@temporalio/common";
-import { createTemporalClient } from "#client";
+import { withBoundedTemporalClient } from "#client";
 import {
   codeReviewConfig,
   type CodeReviewRuntimeConfig,
@@ -36,10 +36,28 @@ import type {
   VerifyAndCheckBlockingThreadsResult,
 } from "./code-review-types.ts";
 
+/** Strictly below `codeReviewActivitiesProxy`'s 2-minute `startToCloseTimeout`. */
+const CODE_REVIEW_TEMPORAL_DEADLINE_MS = 45_000;
+
 export function createCodeReviewActivities(deps: CodeReviewActivityDeps = {}) {
   const createInstallationToken =
     deps.createInstallationToken ?? createGitHubAppInstallationToken;
-  const getTemporalClient = deps.getTemporalClient ?? createTemporalClient;
+  const withTemporalClient = async <T>(
+    operation: (
+      client: Awaited<
+        ReturnType<NonNullable<CodeReviewActivityDeps["getTemporalClient"]>>
+      >,
+    ) => Promise<T>,
+  ): Promise<T> => {
+    if (deps.getTemporalClient !== undefined) {
+      return await operation(await deps.getTemporalClient());
+    }
+    return await withBoundedTemporalClient(
+      undefined,
+      CODE_REVIEW_TEMPORAL_DEADLINE_MS,
+      operation,
+    );
+  };
   const getRuntimeConfig = deps.getRuntimeConfig ?? codeReviewConfig;
   const createCommitStatus =
     deps.createCommitStatus ?? defaultCreateCommitStatus;
@@ -58,26 +76,28 @@ export function createCodeReviewActivities(deps: CodeReviewActivityDeps = {}) {
     async dispatchCoordinatorClaim(
       payload: ClaimProviderSignalPayload,
     ): Promise<void> {
-      const client = await getTemporalClient();
-      await client.workflow.signalWithStart("codeReviewCoordinatorWorkflow", {
-        taskQueue: TASK_QUEUES.WORKFLOWS,
-        workflowId: CODE_REVIEW_COORDINATOR_WORKFLOW_ID,
-        workflowIdReusePolicy: WorkflowIdReusePolicy.ALLOW_DUPLICATE,
-        signal: "claimProvider",
-        signalArgs: [payload],
+      await withTemporalClient(async (client) => {
+        await client.workflow.signalWithStart("codeReviewCoordinatorWorkflow", {
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+          workflowId: CODE_REVIEW_COORDINATOR_WORKFLOW_ID,
+          workflowIdReusePolicy: WorkflowIdReusePolicy.ALLOW_DUPLICATE,
+          signal: "claimProvider",
+          signalArgs: [payload],
+        });
       });
     },
 
     async reportCoordinatorOutcome(
       payload: ReportProviderOutcomePayload,
     ): Promise<void> {
-      const client = await getTemporalClient();
-      await client.workflow.signalWithStart("codeReviewCoordinatorWorkflow", {
-        taskQueue: TASK_QUEUES.WORKFLOWS,
-        workflowId: CODE_REVIEW_COORDINATOR_WORKFLOW_ID,
-        workflowIdReusePolicy: WorkflowIdReusePolicy.ALLOW_DUPLICATE,
-        signal: "reportProviderOutcome",
-        signalArgs: [payload],
+      await withTemporalClient(async (client) => {
+        await client.workflow.signalWithStart("codeReviewCoordinatorWorkflow", {
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+          workflowId: CODE_REVIEW_COORDINATOR_WORKFLOW_ID,
+          workflowIdReusePolicy: WorkflowIdReusePolicy.ALLOW_DUPLICATE,
+          signal: "reportProviderOutcome",
+          signalArgs: [payload],
+        });
       });
       prCodeReviewAssignmentsTotal.inc({ provider: payload.providerId });
       prCodeReviewProviderOutcomesTotal.inc({

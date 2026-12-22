@@ -37,7 +37,10 @@ export type ScoutTipRefreshActivities = typeof scoutTipRefreshActivities;
 export const scoutTipRefreshActivities = {
   async readScoutTipsPublishedDataDragonVersion(): Promise<DataDragonTipVersion> {
     const url = `https://raw.githubusercontent.com/${GENERATED_REPO_SLUG}/${GENERATED_MAIN_BRANCH}/${VERSION_PATH}`;
-    const response = await fetch(url, { cache: "no-store" });
+    const response = await fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    });
     if (!response.ok) {
       throw new Error(
         `Unable to read the version landed on main (HTTP ${String(response.status)})`,
@@ -52,7 +55,11 @@ export const scoutTipRefreshActivities = {
     const [season, patch] = DataDragonTipVersion.parse(version).split(".");
     const notes = `${String(Number(season) + 10)}.${String(patch)}.html`;
     const url = `https://raw.githubusercontent.com/${GENERATED_REPO_SLUG}/${GENERATED_MAIN_BRANCH}/${DATA_ROOT}/patch-notes-archive/${notes}`;
-    const response = await fetch(url, { method: "HEAD", cache: "no-store" });
+    const response = await fetch(url, {
+      method: "HEAD",
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    });
     if (response.status === 404) return false;
     if (!response.ok) {
       throw new Error(

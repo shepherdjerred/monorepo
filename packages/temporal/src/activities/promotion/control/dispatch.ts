@@ -1,5 +1,5 @@
 import { Context } from "@temporalio/activity";
-import { createTemporalReadClient } from "#client";
+import { withBoundedTemporalReadClient } from "#client";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import { promotionConfig } from "#config/promotion.ts";
 import {
@@ -49,6 +49,9 @@ function currentPromotionExecution() {
   return execution;
 }
 
+/** Strictly below `reads`'s 2-minute `startToCloseTimeout`. */
+const PROMOTION_OWNER_CHECK_DEADLINE_MS = 30_000;
+
 export async function inspectPromotionTick(scheduled = false) {
   const config = await promotionConfig();
   for (const id of config.enabledTargets) promotionTarget(id);
@@ -62,12 +65,12 @@ export async function inspectPromotionTick(scheduled = false) {
         state,
         ownerRunning: async (workflowId, runId) => {
           unsettledOwners.add(state.targetId);
-          const client = await createTemporalReadClient(
+          const description = await withBoundedTemporalReadClient(
             parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]),
+            PROMOTION_OWNER_CHECK_DEADLINE_MS,
+            async (client) =>
+              await client.workflow.getHandle(workflowId, runId).describe(),
           );
-          const description = await client.workflow
-            .getHandle(workflowId, runId)
-            .describe();
           const running = description.status.name === "RUNNING";
           if (!running) unsettledOwners.delete(state.targetId);
           return running;

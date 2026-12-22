@@ -1,5 +1,5 @@
 import { msNumberToTs, requiredTsToMs } from "@temporalio/common/time";
-import { createTemporalReadClient } from "#client";
+import { withBoundedTemporalReadClient } from "#client";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import { promotionConfig } from "#config/promotion.ts";
 import {
@@ -31,56 +31,55 @@ export async function readPromotionPlanningObservation(
   if (!config.available || !config.enabled)
     return { ...base, schedule: { status: "unavailable" } };
   const namespace = parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]);
-  const deadline = Date.now() + 4000;
   const signal = AbortSignal.timeout(4000);
   try {
-    const client = await createTemporalReadClient(namespace, {
-      connectTimeout: 4000,
-    });
-    return await client.connection.withDeadline(deadline, () =>
-      client.connection.withAbortSignal(signal, async () => {
-        const description = await client.schedule
-          .getHandle(SCHEDULE_ID)
-          .describe();
-        if (description.state.paused)
-          return { ...base, schedule: { status: "paused" } };
-        if (description.state.remainingActions === 0)
-          return { ...base, schedule: { status: "exhausted" } };
-        const latestDue = Math.max(
-          now,
-          ...states.flatMap((state) => {
-            const target = promotionManifest.targets.find(
-              (item) => item.id === state.targetId,
-            );
-            return target === undefined ||
-              !config.enabledTargets.includes(target.id)
-              ? []
-              : [promotionDispatchAt(target, state)];
-          }),
-        );
-        const end = Math.min(now + 30 * DAY_MS, latestDue + 2 * DAY_MS);
-        const matching = await client.workflowService.listScheduleMatchingTimes(
-          {
-            namespace,
-            scheduleId: SCHEDULE_ID,
-            startTime: msNumberToTs(now),
-            endTime: msNumberToTs(end),
-          },
-        );
-        return {
-          ...base,
-          schedule: {
-            status: "active",
-            times: matching.startTime
-              .slice(0, description.state.remainingActions)
-              .map((time) =>
-                new Date(
-                  requiredTsToMs(time, "schedule start time"),
-                ).toISOString(),
-              ),
-          },
-        };
-      }),
+    return await withBoundedTemporalReadClient(
+      namespace,
+      4000,
+      async (client) =>
+        await client.connection.withAbortSignal(signal, async () => {
+          const description = await client.schedule
+            .getHandle(SCHEDULE_ID)
+            .describe();
+          if (description.state.paused)
+            return { ...base, schedule: { status: "paused" } };
+          if (description.state.remainingActions === 0)
+            return { ...base, schedule: { status: "exhausted" } };
+          const latestDue = Math.max(
+            now,
+            ...states.flatMap((state) => {
+              const target = promotionManifest.targets.find(
+                (item) => item.id === state.targetId,
+              );
+              return target === undefined ||
+                !config.enabledTargets.includes(target.id)
+                ? []
+                : [promotionDispatchAt(target, state)];
+            }),
+          );
+          const end = Math.min(now + 30 * DAY_MS, latestDue + 2 * DAY_MS);
+          const matching =
+            await client.workflowService.listScheduleMatchingTimes({
+              namespace,
+              scheduleId: SCHEDULE_ID,
+              startTime: msNumberToTs(now),
+              endTime: msNumberToTs(end),
+            });
+          return {
+            ...base,
+            schedule: {
+              status: "active",
+              times: matching.startTime
+                .slice(0, description.state.remainingActions)
+                .map((time) =>
+                  new Date(
+                    requiredTsToMs(time, "schedule start time"),
+                  ).toISOString(),
+                ),
+            },
+          };
+        }),
+      { connectTimeout: 4000 },
     );
   } catch {
     // This read-only UI remains useful when the native scheduler cannot be reached.

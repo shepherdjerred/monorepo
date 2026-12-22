@@ -60,9 +60,7 @@ const DATA_DRAGON_VERSIONS_URL =
 const SCOUT_ROOT = "packages/scout-for-lol";
 const DATA_PACKAGE_ROOT = `${SCOUT_ROOT}/packages/data`;
 
-const VersionFile = z.object({
-  version: z.string().min(1),
-});
+const VersionFile = z.object({ version: z.string().min(1) });
 
 const VersionsResponse = z.array(z.string().min(1)).min(1);
 
@@ -72,6 +70,7 @@ async function fetchJson(url: string): Promise<unknown> {
       Accept: "application/json",
       "User-Agent": "shepherdjerred-temporal-data-dragon-updater",
     },
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
     throw new Error(

@@ -6,7 +6,7 @@ import {
   type PromotionAiAllocationRequest,
 } from "@shepherdjerred/ops-model/promotion/ai-allocation.ts";
 import { z } from "zod/v4";
-import { createTemporalReadClient } from "#client";
+import { withBoundedTemporalReadClient } from "#client";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import {
   promotionStore,
@@ -297,19 +297,24 @@ export async function allocatePromotionAiWithEvidence(
   });
 }
 
+/** Strictly below `control`'s 2-minute `startToCloseTimeout`. */
+const PROMOTION_AI_ALLOCATION_DEADLINE_MS = 30_000;
+
 export async function allocatePromotionAi(raw: unknown) {
   const input = PromotionAiAllocationRequestSchema.parse(raw);
   promotionTarget(input.targetId);
   const namespace = parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]);
   if (namespace !== "prod")
     throw new Error("Operator AI allocation requires the production namespace");
-  const client = await createTemporalReadClient(namespace);
   return await allocatePromotionAiWithEvidence(input, {
     store: promotionStore(),
     inspectExecution: async (workflowId, runId) => {
-      const description = await client.workflow
-        .getHandle(workflowId, runId)
-        .describe();
+      const description = await withBoundedTemporalReadClient(
+        namespace,
+        PROMOTION_AI_ALLOCATION_DEADLINE_MS,
+        async (client) =>
+          await client.workflow.getHandle(workflowId, runId).describe(),
+      );
       if (description.closeTime === undefined)
         throw new Error("Original promotion Workflow is still running");
       return {

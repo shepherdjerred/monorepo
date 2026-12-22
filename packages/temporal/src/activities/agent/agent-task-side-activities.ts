@@ -5,7 +5,8 @@ import {
   WorkflowIdReusePolicy,
 } from "@temporalio/client";
 import { z } from "zod/v4";
-import { createTemporalClient } from "#client";
+import { withBoundedTemporalClient } from "#client";
+import { AGENT_REPORT_DELIVERY_START_TO_CLOSE_MS } from "#shared/reports/report-delivery-policy.ts";
 import { startOrScheduleAgentTask } from "#lib/agent-task-scheduler.ts";
 import {
   agentTaskEmailSentTotal,
@@ -22,15 +23,15 @@ import {
   type AgentTaskInput,
   type AgentTaskStartResult,
 } from "#shared/agent/agent-task.ts";
-import { normalizeAgentTaskV2Result } from "#shared/agent/agent-task-evidence.ts";
-import type { NormalizedAgentTaskV2Result } from "#shared/agent/agent-task-evidence.ts";
+import {
+  normalizeAgentTaskV2Result,
+  type NormalizedAgentTaskV2Result,
+} from "#shared/agent/agent-task-evidence.ts";
 import {
   createActivityReportEnvelope,
   ReportDeliveryResultSchema,
-} from "#activities/reports/report-delivery.ts";
-import type {
-  ActivityReportInput,
-  ReportDeliveryResult,
+  type ActivityReportInput,
+  type ReportDeliveryResult,
 } from "#activities/reports/report-delivery.ts";
 import type { RunAgentTaskResult } from "#shared/agent/agent-task-result-types.ts";
 import type { PrepareAgentTaskWorkdirResult } from "./agent-task-workdir.ts";
@@ -46,7 +47,6 @@ export type SendAgentTaskEmailInput = {
   input: AgentTaskInput;
   result: RunAgentTaskResult | LegacyRunAgentTaskResult;
 };
-
 const LegacyRunAgentTaskResultSchema = AgentTaskResultPayloadSchema.extend({
   provider: AgentTaskProviderSchema,
   model: z.string().min(1),
@@ -55,7 +55,6 @@ const LegacyRunAgentTaskResultSchema = AgentTaskResultPayloadSchema.extend({
 type LegacyRunAgentTaskResult = z.infer<typeof LegacyRunAgentTaskResultSchema>;
 type RunAgentTaskResultV1 = Extract<RunAgentTaskResult, { contractVersion: 1 }>;
 type RunAgentTaskResultV2 = Extract<RunAgentTaskResult, { contractVersion: 2 }>;
-
 export type SendAgentTaskEmailResult = {
   subject: string;
   messageId: string;
@@ -63,12 +62,10 @@ export type SendAgentTaskEmailResult = {
   reportRunId: string;
   receiptKey: string;
 };
-
 export type ScheduleAgentTaskFollowUpInput = {
   parent: AgentTaskInput;
   followUp: AgentTaskFollowUp;
 };
-
 export type SendAgentTaskFailureReportInput = {
   input: AgentTaskInput;
   startedAt: string;
@@ -241,9 +238,7 @@ export function agentTaskReportDeliveryWorkflowOptions(
   rawReport: ReportEnvelopeV1,
 ): AgentTaskReportDeliveryWorkflowOptions {
   const parsed = ReportEnvelopeV1Schema.safeParse(rawReport);
-  if (!parsed.success) {
-    throw parsed.error;
-  }
+  if (!parsed.success) throw parsed.error;
   const report = parsed.data;
   return {
     args: [report],
@@ -267,49 +262,59 @@ export async function deliverAgentTaskReportWithDependencies(
   );
 }
 
+const AGENT_TASK_REPORT_DELIVERY_DEADLINE_MS =
+  AGENT_REPORT_DELIVERY_START_TO_CLOSE_MS - 15_000;
+const AGENT_TASK_FOLLOW_UP_DEADLINE_MS = 45_000;
+
+function toEmailResult({
+  subject,
+  messageId,
+  recipientId,
+  reportRunId,
+  receiptKey,
+}: ReportDeliveryResult): SendAgentTaskEmailResult {
+  return { subject, messageId, recipientId, reportRunId, receiptKey };
+}
+
 async function deliverAgentTaskReport(
   report: ReportEnvelopeV1,
 ): Promise<ReportDeliveryResult> {
-  const client = await createTemporalClient();
-  return deliverAgentTaskReportWithDependencies(report, {
-    execute: async (options) => {
-      const handle = await client.workflow.start("deliverReportWorkflow", {
-        ...options,
-      });
-      const result: unknown = await handle.result();
-      return result;
-    },
-  });
+  return await withBoundedTemporalClient(
+    undefined,
+    AGENT_TASK_REPORT_DELIVERY_DEADLINE_MS,
+    (client) =>
+      deliverAgentTaskReportWithDependencies(report, {
+        execute: async (options) => {
+          const handle = await client.workflow.start(
+            "deliverReportWorkflow",
+            options,
+          );
+          const result: unknown = await handle.result();
+          return result;
+        },
+      }),
+  );
 }
 
 export async function sendEmail(
   input: SendAgentTaskEmailInput,
 ): Promise<SendAgentTaskEmailResult> {
   const runResult = normalizeRunResult(input.result);
-  const prefix = input.input.emailSubjectPrefix ?? "Agent Task";
-  const title = `${prefix}: ${input.input.title}`;
+  const title = `${input.input.emailSubjectPrefix ?? "Agent Task"}: ${input.input.title}`;
   const envelope = createActivityReportEnvelope(
     agentTaskReportInput(input.input, runResult, title),
   );
-  const subject = envelope.title;
-
   try {
     const result = await deliverAgentTaskReport(envelope);
     agentTaskEmailSentTotal.inc({ outcome: "success" });
-    return {
-      subject: result.subject,
-      messageId: result.messageId,
-      recipientId: result.recipientId,
-      reportRunId: result.reportRunId,
-      receiptKey: result.receiptKey,
-    };
+    return toEmailResult(result);
   } catch (error: unknown) {
     agentTaskEmailSentTotal.inc({ outcome: "failure" });
     agentTaskRunsTotal.inc({
       provider: input.result.provider,
       outcome: "email_failed",
     });
-    captureWithSubject(error, subject);
+    captureWithSubject(error, envelope.title);
     throw error;
   }
 }
@@ -317,17 +322,11 @@ export async function sendEmail(
 export async function sendFailureReport(
   input: SendAgentTaskFailureReportInput,
 ): Promise<SendAgentTaskEmailResult> {
-  const envelope = createActivityReportEnvelope(
-    agentTaskFailureReportInput(input),
+  return toEmailResult(
+    await deliverAgentTaskReport(
+      createActivityReportEnvelope(agentTaskFailureReportInput(input)),
+    ),
   );
-  const result = await deliverAgentTaskReport(envelope);
-  return {
-    subject: result.subject,
-    messageId: result.messageId,
-    recipientId: result.recipientId,
-    reportRunId: result.reportRunId,
-    receiptKey: result.receiptKey,
-  };
 }
 
 type FailureStageKey = NonNullable<
@@ -425,42 +424,42 @@ export async function scheduleFollowUp(
   input: ScheduleAgentTaskFollowUpInput,
 ): Promise<AgentTaskStartResult> {
   const task = agentTaskFollowUpInput(input);
-  const client = await createTemporalClient();
-  return await startOrScheduleAgentTask(client, task);
+  return await withBoundedTemporalClient(
+    undefined,
+    AGENT_TASK_FOLLOW_UP_DEADLINE_MS,
+    (client) => startOrScheduleAgentTask(client, task),
+  );
 }
 
-export function agentTaskFollowUpInput(
-  input: ScheduleAgentTaskFollowUpInput,
-): AgentTaskInput {
-  if (input.parent.contractVersion === 2) {
-    AgentTaskFollowUpV2Schema.parse(input.followUp);
-  }
+export function agentTaskFollowUpInput({
+  parent,
+  followUp,
+}: ScheduleAgentTaskFollowUpInput): AgentTaskInput {
+  if (parent.contractVersion === 2) AgentTaskFollowUpV2Schema.parse(followUp);
   const rawTask = {
-    ...(input.parent.contractVersion === 2
-      ? { contractVersion: 2, checks: input.parent.checks }
+    ...(parent.contractVersion === 2
+      ? { contractVersion: 2, checks: parent.checks }
       : {}),
-    title: input.followUp.title,
-    prompt: input.followUp.prompt,
-    provider: input.followUp.provider ?? input.parent.provider,
+    title: followUp.title,
+    prompt: followUp.prompt,
+    provider: followUp.provider ?? parent.provider,
     mode: "report-only",
-    repo: input.parent.repo,
-    runAt: input.followUp.runAt,
-    cron: input.followUp.cron,
-    source: input.parent.source,
-    model: input.followUp.model ?? input.parent.model,
-    maxTurns: input.followUp.maxTurns ?? input.parent.maxTurns,
+    repo: parent.repo,
+    runAt: followUp.runAt,
+    cron: followUp.cron,
+    source: parent.source,
+    model: followUp.model ?? parent.model,
+    maxTurns: followUp.maxTurns ?? parent.maxTurns,
     agentTimeoutMinutes:
-      input.followUp.agentTimeoutMinutes ?? input.parent.agentTimeoutMinutes,
+      followUp.agentTimeoutMinutes ?? parent.agentTimeoutMinutes,
     allowSelfCancel: false,
-    emailSubjectPrefix: input.parent.emailSubjectPrefix,
+    emailSubjectPrefix: parent.emailSubjectPrefix,
   };
-  return input.parent.contractVersion === 2
+  return parent.contractVersion === 2
     ? AgentTaskInputV2Schema.parse(rawTask)
     : AgentTaskInputSchema.parse(rawTask);
 }
 
-export async function cleanup(
-  input: PrepareAgentTaskWorkdirResult,
-): Promise<void> {
-  await cleanupWorkdir(input.workdir);
+export function cleanup(input: PrepareAgentTaskWorkdirResult): Promise<void> {
+  return cleanupWorkdir(input.workdir);
 }

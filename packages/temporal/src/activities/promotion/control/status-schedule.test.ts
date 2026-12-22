@@ -19,7 +19,7 @@ const reads = vi.hoisted(() => ({
     >(),
 }));
 vi.mock("#config/promotion.ts", () => ({ promotionConfig: reads.config }));
-vi.mock("#client", () => ({ createTemporalReadClient: reads.client }));
+vi.mock("#client", () => ({ withBoundedTemporalReadClient: reads.client }));
 import { initialPromotionState } from "#shared/promotion/model.ts";
 import { readPromotionPlanningObservation } from "./status-schedule.ts";
 
@@ -41,18 +41,23 @@ beforeEach(() => {
       msNumberToTs(Date.parse("2026-11-22T00:00:00Z")),
     ],
   });
-  reads.client.mockResolvedValue({
-    connection: {
-      withDeadline: (_deadline: number, operation: () => Promise<unknown>) =>
-        operation(),
-      withAbortSignal: (
-        _signal: AbortSignal,
-        operation: () => Promise<unknown>,
-      ) => operation(),
-    },
-    schedule: { getHandle: () => ({ describe: reads.describe }) },
-    workflowService: { listScheduleMatchingTimes: reads.matching },
-  });
+  reads.client.mockImplementation(
+    async (
+      _namespace: string,
+      _deadlineMs: number,
+      operation: (client: unknown) => Promise<unknown>,
+    ) =>
+      await operation({
+        connection: {
+          withAbortSignal: (
+            _signal: AbortSignal,
+            read: () => Promise<unknown>,
+          ) => read(),
+        },
+        schedule: { getHandle: () => ({ describe: reads.describe }) },
+        workflowService: { listScheduleMatchingTimes: reads.matching },
+      }),
+  );
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -69,7 +74,12 @@ it("reads one authoritative native range spanning the longest enabled cooldown",
     status: "active",
     times: ["2026-11-21T00:00:00.000Z", "2026-11-22T00:00:00.000Z"],
   });
-  expect(reads.client).toHaveBeenCalledWith("prod", { connectTimeout: 4000 });
+  expect(reads.client).toHaveBeenCalledWith(
+    "prod",
+    4000,
+    expect.any(Function),
+    { connectTimeout: 4000 },
+  );
   expect(reads.matching).toHaveBeenCalledTimes(1);
   const request = reads.matching.mock.calls[0]?.[0];
   expect(requiredTsToMs(request?.startTime, "start")).toBe(now);

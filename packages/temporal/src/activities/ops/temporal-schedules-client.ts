@@ -8,7 +8,7 @@ import { defineSearchAttributeKey } from "@temporalio/common";
 import { Context } from "@temporalio/activity";
 import { temporal } from "@temporalio/proto";
 import { readScheduledExecution } from "./schedules/execution.ts";
-import { createTemporalReadClient } from "#client";
+import { withBoundedTemporalReadClient } from "#client";
 import {
   withScheduleReads,
   type ScheduleRead,
@@ -332,17 +332,18 @@ export async function readTemporalScheduleHealth(
     async (scope) => {
       const groups = await Promise.all(
         temporalNamespacesForMonitoring(activeNamespace).map(
-          async (namespace) => {
-            const client = await scope.read(() =>
-              createTemporalReadClient(namespace),
-            );
-            return await inspectScheduleHealth(
-              scheduleHealthReader(client),
+          async (namespace) =>
+            await withBoundedTemporalReadClient(
               namespace,
-              now,
-              { scope, purpose: "snapshot" },
-            );
-          },
+              Math.max(1, scope.deadline - Date.now()),
+              async (client) =>
+                await inspectScheduleHealth(
+                  scheduleHealthReader(client),
+                  namespace,
+                  now,
+                  { scope, purpose: "snapshot" },
+                ),
+            ),
         ),
       );
       return groups.flat();

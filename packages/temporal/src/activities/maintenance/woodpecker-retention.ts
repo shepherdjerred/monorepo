@@ -1,7 +1,7 @@
 import { Context } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
 import { z } from "zod/v4";
-import { createTemporalReadClient } from "#client";
+import { withBoundedTemporalReadClient } from "#client";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import { woodpeckerRetentionConfig } from "#config/woodpecker-retention.ts";
 import {
@@ -21,31 +21,37 @@ import {
   stopOnRetentionContractError,
 } from "./woodpecker-retention-runtime.ts";
 
+/** Strictly below `initializeWoodpeckerRetention`'s 90-second `heartbeatTimeout`. */
+const WOODPECKER_RETENTION_TEMPORAL_DEADLINE_MS = 45_000;
+
 async function lastScheduledContinuation() {
-  const client = await createTemporalReadClient(
-    parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]),
-  );
-  const schedule = await client.schedule
-    .getHandle("woodpecker-log-retention-daily")
-    .describe();
   const currentId = z
     .object({ workflowId: z.string() })
     .parse(Context.current().info.workflowExecution).workflowId;
-  const actions = schedule.info.recentActions.toSorted(
-    (a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime(),
+  return await withBoundedTemporalReadClient(
+    parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]),
+    WOODPECKER_RETENTION_TEMPORAL_DEADLINE_MS,
+    async (client) => {
+      const schedule = await client.schedule
+        .getHandle("woodpecker-log-retention-daily")
+        .describe();
+      const actions = schedule.info.recentActions.toSorted(
+        (a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime(),
+      );
+      for (const action of actions) {
+        if (action.action.workflow.workflowId === currentId) continue;
+        const execution = client.workflow.getHandle(
+          action.action.workflow.workflowId,
+          action.action.workflow.firstExecutionRunId,
+        );
+        const description = await execution.describe();
+        if (description.status.name !== "COMPLETED") continue;
+        const result = RetentionRunResultSchema.parse(await execution.result());
+        return result.continuation;
+      }
+      return null;
+    },
   );
-  for (const action of actions) {
-    if (action.action.workflow.workflowId === currentId) continue;
-    const execution = client.workflow.getHandle(
-      action.action.workflow.workflowId,
-      action.action.workflow.firstExecutionRunId,
-    );
-    const description = await execution.describe();
-    if (description.status.name !== "COMPLETED") continue;
-    const result = RetentionRunResultSchema.parse(await execution.result());
-    return result.continuation;
-  }
-  return null;
 }
 
 export const woodpeckerRetentionActivities = {

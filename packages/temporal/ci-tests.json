@@ -46,6 +46,7 @@
         "src/config/woodpecker-retention.test.ts",
         "src/worker-config.test.ts",
         "scripts/check-workflow-tracing-safety.test.ts",
+        "scripts/check-temporal-reliability.test.ts",
         "scripts/cli-arguments.test.ts",
         "scripts/test-workflows.test.ts",
         "scripts/promotion",

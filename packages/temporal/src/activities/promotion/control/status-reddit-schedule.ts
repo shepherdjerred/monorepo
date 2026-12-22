@@ -9,7 +9,7 @@ import type {
   RedditOutreachOverview,
   RedditOutreachRun,
 } from "@shepherdjerred/ops-model/promotion/reddit-outreach.ts";
-import { createTemporalReadClient } from "#client";
+import { withBoundedTemporalReadClient } from "#client";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 
 const SCHEDULE_ID = "the-storm-reddit-outreach";
@@ -45,33 +45,35 @@ export async function readRedditOutreachSchedule(
   auditedOccurrences: ReadonlySet<string>,
   unauditedReplyRuns: ReadonlySet<string>,
 ): Promise<NativeRedditOutreachSchedule> {
-  const deadline = Date.now() + 4000;
   const signal = AbortSignal.timeout(4000);
   try {
     const namespace = parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]);
-    const client = await createTemporalReadClient(namespace, {
-      connectTimeout: 4000,
-    });
-    return await client.connection.withDeadline(deadline, () =>
-      client.connection.withAbortSignal(signal, async () => {
-        const { schedule, description } = await readScheduleSnapshot(client);
-        const recent =
-          description === undefined
-            ? []
-            : await readRecentExecutionRefs(client, description, oldestDay);
-        const refs = selectExecutionRefs(
-          recent,
-          auditedOccurrences,
-          unauditedReplyRuns,
-        );
-        const executions = await Promise.all(
-          refs.map((ref) => readNativeExecution(client, ref)),
-        );
-        return {
-          schedule,
-          executions: executions.filter((execution) => execution !== undefined),
-        };
-      }),
+    return await withBoundedTemporalReadClient(
+      namespace,
+      4000,
+      async (client) =>
+        await client.connection.withAbortSignal(signal, async () => {
+          const { schedule, description } = await readScheduleSnapshot(client);
+          const recent =
+            description === undefined
+              ? []
+              : await readRecentExecutionRefs(client, description, oldestDay);
+          const refs = selectExecutionRefs(
+            recent,
+            auditedOccurrences,
+            unauditedReplyRuns,
+          );
+          const executions = await Promise.all(
+            refs.map((ref) => readNativeExecution(client, ref)),
+          );
+          return {
+            schedule,
+            executions: executions.filter(
+              (execution) => execution !== undefined,
+            ),
+          };
+        }),
+      { connectTimeout: 4000 },
     );
   } catch (error) {
     return {

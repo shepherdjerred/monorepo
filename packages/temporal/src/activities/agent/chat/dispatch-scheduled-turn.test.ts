@@ -34,11 +34,19 @@ vi.mock("@temporalio/activity", () => ({
 }));
 
 vi.mock("#client", () => ({
-  createTemporalClient: vi.fn(() =>
-    Promise.resolve({
-      workflow: Object.create(null),
-      withAbortSignal: activityMocks.withAbortSignal,
-    }),
+  withBoundedTemporalClient: vi.fn(
+    async (
+      _namespace: string,
+      _deadlineMs: number,
+      operation: (client: {
+        workflow: unknown;
+        withAbortSignal: typeof activityMocks.withAbortSignal;
+      }) => Promise<unknown>,
+    ) =>
+      await operation({
+        workflow: Object.create(null),
+        withAbortSignal: activityMocks.withAbortSignal,
+      }),
   ),
 }));
 

@@ -7,7 +7,13 @@ const mocks = vi.hoisted(() => ({
   config: vi.fn(),
 }));
 vi.mock("#client", () => ({
-  createTemporalClient: async () => ({ workflow: {} }),
+  withBoundedTemporalClient: async (
+    _namespace: string,
+    _deadlineMs: number,
+    operation: (client: {
+      workflow: Record<string, never>;
+    }) => Promise<unknown>,
+  ) => await operation({ workflow: {} }),
 }));
 vi.mock("#config/imessage.ts", () => ({ imessageChatModels: mocks.config }));
 vi.mock("#lib/agent-chat-client.ts", () => ({

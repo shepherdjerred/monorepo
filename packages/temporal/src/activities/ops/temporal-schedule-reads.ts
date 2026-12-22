@@ -1,4 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { Client } from "@temporalio/client";
+import { withBoundedTemporalReadClient } from "#client";
+import type { TemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 
 export type ScheduleRead = <T>(operation: () => Promise<T>) => Promise<T>;
 export type ScheduleReadScope = {
@@ -84,4 +87,38 @@ export async function withScheduleReads<T>(
     controller.abort();
     signal.removeEventListener("abort", abort);
   }
+}
+
+/**
+ * Run a scoped read against a Temporal namespace using an injected client (for
+ * unit tests) or a short-lived isolated read client bounded by the read scope.
+ */
+export async function withScopedTemporalRead<T>(input: {
+  namespace: TemporalNamespace;
+  signal?: AbortSignal | undefined;
+  getClient?: (() => Promise<Client>) | undefined;
+  operation: (client: Client) => Promise<T>;
+}): Promise<T> {
+  return await withScheduleReads(
+    async (scope) => {
+      const readWithClient = async (client: Client): Promise<T> =>
+        await client.connection.withAbortSignal(scope.signal, () =>
+          client.connection.withDeadline(scope.deadline, () =>
+            input.operation(client),
+          ),
+        );
+      if (input.getClient !== undefined) {
+        const client = await scope.read(input.getClient);
+        return await scope.read(() => readWithClient(client));
+      }
+      return await scope.read(() =>
+        withBoundedTemporalReadClient(
+          input.namespace,
+          Math.max(1, scope.deadline - Date.now()),
+          readWithClient,
+        ),
+      );
+    },
+    input.signal === undefined ? {} : { signal: input.signal },
+  );
 }
