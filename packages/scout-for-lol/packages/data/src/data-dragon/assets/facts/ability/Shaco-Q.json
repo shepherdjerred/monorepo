@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Shaco-Q",
   "name": "Deceive",
   "description": "Shaco teleports and becomes Invisible for 2.5/2.75/3/3.25/3.5 seconds. Using Jack In The Box or Hallucinate does not break Invisibility.",

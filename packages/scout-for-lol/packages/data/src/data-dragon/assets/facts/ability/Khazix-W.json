@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Khazix-W",
   "name": "Void Spike",
   "description": "Kha'Zix fires a spike dealing 75/105/135/165/195 (+100% bonus AD) physical damage to the first enemy hit in a small area. If Kha'Zix is inside the area, he restores 55/75/95/115/135 (+50% AP) Health",

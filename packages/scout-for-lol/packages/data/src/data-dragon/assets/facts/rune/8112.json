@@ -1,6 +1,6 @@
 {
   "kind": "rune",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "8112",
   "name": "Electrocute",
   "description": "Hitting a champion with 3 separate attacks or abilities in 3s deals bonus adaptive damage.",

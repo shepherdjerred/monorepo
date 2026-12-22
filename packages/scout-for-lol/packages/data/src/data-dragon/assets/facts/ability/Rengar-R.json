@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Rengar-R",
   "name": "Thrill of the Hunt",
   "description": "Passive: Rengar will also leap Attack when Camouflaged. Active: Rengar gains 40/50/60% Move Speed and True Sight in a small area around the nearest enemy champion for 12/16/20 seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "772045",
   "name": "Ruby Sightstone",
   "description": "Ward Refresh: Holds 5 charges and refills upon visiting the shop.",

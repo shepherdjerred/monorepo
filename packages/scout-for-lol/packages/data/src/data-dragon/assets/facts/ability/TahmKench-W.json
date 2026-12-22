@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "TahmKench-W",
   "name": "Abyssal Dive",
   "description": "Dive down and then re-appear at target location, dealing 100/135/170/205/240 (+150% AP) magic damage and Knock Up all enemies in an area for 1 second. Hitting at least one enemy champion refunds 40/42.5/45/47.5/50% of the Cooldown and Mana cost.",

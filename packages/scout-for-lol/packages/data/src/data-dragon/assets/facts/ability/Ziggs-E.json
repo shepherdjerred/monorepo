@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ziggs-E",
   "name": "Hexplosive Minefield",
   "description": "Ziggs scatters proximity mines that detonate on enemy contact, dealing 30/70/110/150/190 (+25/30/35/40/45% AP) magic damage and Slows by 10/20/30/40/50% for 1.5 seconds. Mines last 10 seconds.",

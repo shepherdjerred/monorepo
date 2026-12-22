@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Pyke-Q",
   "name": "Bone Skewer",
   "description": "Tap: Pyke stabs, dealing 100/150/200/250/300 (+75% bonus AD) physical damage to the first enemy hit, preferring champions. They are then Slowed by 90% for 1 second.",

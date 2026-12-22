@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Graves-W",
   "name": "Smoke Screen",
   "description": "Graves creates a cloud of black smoke for 4 seconds, Slowing enemies inside by 50% and blocking their vision outside the area. The initial impact deals 60/110/160/210/260 (+60% AP) magic damage.",

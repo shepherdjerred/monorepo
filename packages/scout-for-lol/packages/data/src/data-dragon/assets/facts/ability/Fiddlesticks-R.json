@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Fiddlesticks-R",
   "name": "Crowstorm",
   "description": "Fiddlesticks channels for 1.5 seconds, then teleports and unleashes a murder of crows, dealing 750/1250/1750 (+250% AP) magic damage over 5 seconds.",

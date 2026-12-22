@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Draven-W",
   "name": "Blood Rush",
   "description": "Draven becomes Ghosted, gains 50/55/60/65/70% Move Speed decaying over 1.5 seconds and 20/25/30/35/40% Attack Speed for 3 seconds. When Draven catches a Spinning Axe, this Ability's Cooldown is refreshed.",

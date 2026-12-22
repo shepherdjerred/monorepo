@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zyra-W",
   "name": "Rampant Growth",
   "description": "Zyra plants a Seed that lasts 60 seconds. These Seeds grant True Sight of enemy champions that step on them for 2 seconds, but are still destroyed.",

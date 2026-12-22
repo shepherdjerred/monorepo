@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Aatrox-passive",
   "name": "Deathbringer Stance",
   "description": "Periodically, Aatrox's next basic attack deals bonus magic damage and heals him, based on the target's max health.",

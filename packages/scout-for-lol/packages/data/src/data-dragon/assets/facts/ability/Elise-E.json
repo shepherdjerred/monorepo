@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Elise-E",
   "name": "Cocoon / Rappel",
   "description": "Human Form: Elise fires a cocoon, Stunning and revealing the first enemy hit for 1.6/1.8/2/2.2/2.4 seconds.",

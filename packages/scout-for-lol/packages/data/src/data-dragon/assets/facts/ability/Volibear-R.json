@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Volibear-R",
   "name": "Stormbringer",
   "description": "Volibear transforms and leaps, gaining 175/350/525 Health and 50 Attack Range for the next 12 seconds.",

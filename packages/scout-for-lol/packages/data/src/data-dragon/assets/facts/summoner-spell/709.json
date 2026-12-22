@@ -1,6 +1,6 @@
 {
   "kind": "summoner-spell",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "709",
   "name": "Rally",
   "description": "Summons a temporary beacon which increases allied Attack damage in an area. Summoner's Wrath: Rally additionally gives Ability Power.",

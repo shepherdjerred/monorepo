@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Riven-Q",
   "name": "Broken Wings",
   "description": "Riven dashes forward, dealing 45/75/105/135/165 (+60/65/70/75/80% bonus AD) physical damage. She can Recast this Ability twice.",

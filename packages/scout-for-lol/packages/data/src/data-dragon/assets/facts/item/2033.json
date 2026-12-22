@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "2033",
   "name": "Corrupting Potion",
   "description": "Active - Consume: Consumes a charge to restore 100 Health and 75 Mana over 12 seconds.",

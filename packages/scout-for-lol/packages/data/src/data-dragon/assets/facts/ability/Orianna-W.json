@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Orianna-W",
   "name": "Command: Dissonance",
   "description": "Orianna commands her Ball to release an electric pulse, dealing 70/110/150/190/230 (+85% AP) magic damage to surrounding enemies.",

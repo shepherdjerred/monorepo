@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "224401",
   "name": "Force of Nature",
   "description": "Absorb: Taking magic damage from enemy Champions grants a stack of Steadfast (max 10) for 7 seconds. Dissipate: While at 10 stacks of Steadfast, gain 50 Magic Resist and 14% increased Move Speed.",

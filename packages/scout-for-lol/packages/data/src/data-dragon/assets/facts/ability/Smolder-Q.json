@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Smolder-Q",
   "name": "Super Scorcher Breath",
   "description": "Smolder breathes fire on an enemy. As he gains more stacks, this ability becomes more powerful.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kayn-Q",
   "name": "Reaping Slash",
   "description": "Kayn dashes then spins his scythe, dealing 75/105/135/165/195 (+85% bonus AD) physical damage to enemies he passes through, then deals the damage again to nearby enemies.",

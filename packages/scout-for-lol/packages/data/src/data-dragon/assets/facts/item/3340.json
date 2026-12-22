@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "3340",
   "name": "Stealth Ward",
   "description": "Active: (210 - 90s, max 2 charges) Places an Invisible Stealth Ward that grants vision for 90-120 seconds.",

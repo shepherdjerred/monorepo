@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kayn-E",
   "name": "Shadow Step",
   "description": "Kayn gains 40% Move Speed, becomes Ghosted, and can move through Terrain for 7/7.5/8/8.5/9 seconds. When he first enters terrain, he restores 90/100/110/120/130 (+45% bonus AD) Health.",

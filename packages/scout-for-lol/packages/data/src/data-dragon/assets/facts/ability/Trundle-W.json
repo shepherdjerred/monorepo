@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Trundle-W",
   "name": "Frozen Domain",
   "description": "Trundle freezes an area for 8 seconds. While inside he gains 20/28/36/44/52% Move Speed, 30/50/70/90/110% Attack Speed, and 25% increased healing.",

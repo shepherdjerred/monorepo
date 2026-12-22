@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Trundle-passive",
   "name": "King's Tribute",
   "description": "When an enemy unit dies near Trundle, he heals for a percent of its maximum Health.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Galio-E",
   "name": "Justice Punch",
   "description": "Galio lunges forward with a mighty blow, Knocking Up for 0.75 seconds and dealing 100/135/170/205/240 (+100% AP) magic damage to the first champion hit. Other enemies in the way take 80/108/136/164/192 (+80% AP) magic damage.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "DrMundo-E",
   "name": "Blunt Force Trauma",
   "description": "Passive: Dr Mundo gains 2/2.3/2.6/2.9/3.2% max Health Attack Damage.",

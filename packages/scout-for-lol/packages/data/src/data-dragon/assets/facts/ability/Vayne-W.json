@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Vayne-W",
   "name": "Silver Bolts",
   "description": "Passive: Every third consecutive Attack or Ability against an enemy deals an additional 4/5.5/7/8.5/10% max Health true damage.",

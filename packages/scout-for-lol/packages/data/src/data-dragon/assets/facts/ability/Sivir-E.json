@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Sivir-E",
   "name": "Spell Shield",
   "description": "Sivir creates a magical barrier for 1.5 seconds that blocks the next incoming enemy Ability. If an ability is blocked, Sivir restores 60/65/70/75/80% AD (+50% AP) health and triggers Fleet of Foot.",

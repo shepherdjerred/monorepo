@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "DrMundo-R",
   "name": "Maximum Dosage",
   "description": "Dr. Mundo pumps himself with chemicals, gaining 15/20/25% of his missing Health as max Health, 15/25/35% Move Speed, and regenerating 20/40/60% max Health over 10 seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Camille-E",
   "name": "Hookshot",
   "description": "Camille fires a hookshot that attaches to terrain, pulling her to it for 1 second and allowing this Ability to be Recast. Recast: Camille dashes from the wall, colliding with the first enemy champion hit.",

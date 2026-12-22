@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Amumu-R",
   "name": "Curse of the Sad Mummy",
   "description": "Amumu flares out his bandages, Stunning for 1.5 seconds, dealing 200/300/400 (+80% AP) magic damage and applying Curse.",

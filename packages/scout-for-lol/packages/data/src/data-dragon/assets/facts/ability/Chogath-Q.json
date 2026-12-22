@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Chogath-Q",
   "name": "Rupture",
   "description": "Cho'Gath ruptures the ground, Knocking Up enemies for 1 second, dealing 80/135/190/245/300 (+100% AP) magic damage, and Slowing them by 60% for 1.5 seconds.",

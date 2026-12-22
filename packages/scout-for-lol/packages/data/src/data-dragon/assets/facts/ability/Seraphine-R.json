@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Seraphine-R",
   "name": "Encore",
   "description": "Seraphine takes the stage, projecting a captivating force that Charms for 1.25/1.5/1.75 seconds and deals 150/200/250 (+40% AP) magic damage. Any champions struck (including allies) become part of the performance, extending the range of this Ability.",

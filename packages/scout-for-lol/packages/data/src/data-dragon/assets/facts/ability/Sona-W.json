@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Sona-W",
   "name": "Aria of Perseverance",
   "description": "Active: Sona restores 30/45/60/75/90 (+30% AP) Health to herself and a nearby allied champion, prioritizing the most wounded. She then begins a new Melody.",

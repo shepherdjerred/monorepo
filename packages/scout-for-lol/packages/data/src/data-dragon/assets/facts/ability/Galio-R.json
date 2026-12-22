@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Galio-R",
   "name": "Hero's Entrance",
   "description": "Galio designates an allied champion's position as his landing spot, granting all allied champions in the area Shield of Durand's passive Shield for 5 seconds. Galio then flies to his landing zone.",

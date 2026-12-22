@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Volibear-E",
   "name": "Sky Splitter",
   "description": "Volibear summons a thundercloud that fires a lightning bolt, dealing 80/110/140/170/200 (+70% AP) plus 11/12/13/14/15% max Health magic damage and Slowing by 40% for 2 seconds.",

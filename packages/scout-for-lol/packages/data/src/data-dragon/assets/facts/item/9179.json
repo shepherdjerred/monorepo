@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "9179",
   "name": "Battle Bunny Crossbow",
   "description": "Fires a cone of projectiles with bonus crit chance in a random direction.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Vi-passive",
   "name": "Blast Shield",
   "description": "Vi charges a shield over time. The shield can be activated by hitting an enemy with an ability.",

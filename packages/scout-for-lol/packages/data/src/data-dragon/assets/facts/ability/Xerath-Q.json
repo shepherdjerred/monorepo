@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Xerath-Q",
   "name": "Arcanopulse",
   "description": "Begin Charging: Xerath begins charging an arcane beam, Slowing himself gradually up to 50%. Release: Xerath fires the beam, dealing 70/110/150/190/230 (+90% AP) magic damage.",

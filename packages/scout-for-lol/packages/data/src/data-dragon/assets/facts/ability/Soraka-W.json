@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Soraka-W",
   "name": "Astral Infusion",
   "description": "Soraka restores 90/110/130/150/170 (+50% AP) Health to another allied champion. If Soraka is affected by Rejuvenation, the Health cost will be reduced by 80/85/90/95/100%, and the target will gain Rejuvenation for 2.5 seconds.",

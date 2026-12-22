@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "443060",
   "name": "Sword of the Divine",
   "description": "Excoriate: Each Critical strike deals random bonus Critical Strike Damage, scaling up to 50% of your Critical Strike Chance.",

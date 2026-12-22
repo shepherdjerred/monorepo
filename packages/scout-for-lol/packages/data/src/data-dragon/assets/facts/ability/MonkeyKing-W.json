@@ -1,9 +1,9 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "MonkeyKing-W",
   "name": "Warrior Trickster",
-  "description": "Wukong dashes and becomes Invisible for 1 second, leaving behind a stationary Clone for 4 seconds. The Clone Attacks nearby enemies Wukong has recently damaged and will mimic his ultimate, each dealing 40/45/50/55/60% of normal damage.",
+  "description": "Wukong dashes and becomes Invisible for 1 second, leaving behind a stationary Clone for 4 seconds. The Clone Attacks nearby enemies Wukong has recently damaged and will mimic his ultimate, each dealing 35/40/45/50/55% of normal damage.",
   "facts": [
     {
       "label": "Cost",

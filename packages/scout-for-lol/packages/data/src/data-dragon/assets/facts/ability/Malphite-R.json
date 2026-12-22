@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Malphite-R",
   "name": "Unstoppable Force",
   "description": "Malphite charges with the force of a landslide, dashing Unstoppably. At the end of the dash, Malphite Knocks Up for 1.5 seconds and deals 200/300/400 (+90% AP) magic damage.",

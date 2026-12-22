@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Lux-R",
   "name": "Final Spark",
   "description": "Lux fires a dazzling ray of light, dealing 300/400/500 (+120% AP) magic damage to all enemies in a line.",

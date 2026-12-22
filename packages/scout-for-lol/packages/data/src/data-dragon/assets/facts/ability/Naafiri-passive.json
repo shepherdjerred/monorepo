@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Naafiri-passive",
   "name": "We Are More",
   "description": "Naafiri spawns packmates that attack the targets of her attacks and abilities.",

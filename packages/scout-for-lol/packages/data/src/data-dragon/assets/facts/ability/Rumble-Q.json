@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Rumble-Q",
   "name": "Flamespitter",
   "description": "Rumble ignites his flamethrower, dealing 50/75/100/125/150 (+105% AP) plus 6/6.5/7/7.5/8% max Health magic damage over 3 seconds, reduced to 70% against minions.",

@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "223053",
   "name": "Sterak's Gage",
   "description": "The Claws that Catch: Gain bonus Attack Damage. Lifeline: (0s) Upon taking damage that would reduce your Health below 30%, gain a Shield decaying over 4.5 seconds.",

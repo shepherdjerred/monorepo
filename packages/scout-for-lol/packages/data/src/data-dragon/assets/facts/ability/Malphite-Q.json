@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Malphite-Q",
   "name": "Seismic Shard",
   "description": "Malphite launches a shard of earth at an enemy, dealing 70/120/170/220/270 (+60% AP) magic damage and Slowing them by 20/25/30/35/40% for 3 seconds. Malphite also steals the amount Slowed, gaining it as Move Speed for 3 seconds.",

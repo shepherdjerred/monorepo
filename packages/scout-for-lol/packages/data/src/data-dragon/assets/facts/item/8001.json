@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "8001",
   "name": "Anathema's Chains",
   "description": "Vendetta: You gain Vendetta stacks over time Each stack of Vendetta grants you 1% reduced damage from your Nemesis. Vengeance: At maximum stacks, your Nemesis has reduced Tenacity while near you.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Tristana-W",
   "name": "Rocket Jump",
   "description": "Tristana launches herself, dealing 70/105/140/175/210 (+100% bonus AD) (+50% AP) magic damage and Slowing by 40% for 2 seconds upon landing. Champion takedowns and max stack Explosive Charge detonations on champions refresh this Ability's Cooldown.",

@@ -1,9 +1,9 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ziggs-W",
   "name": "Satchel Charge",
-  "description": "Ziggs flings an explosive charge that detonates after 4 seconds, or when this ability is Recast. It deals 70/105/140/175/210 (+50% AP) magic damage to enemies and Knocks them Back.",
+  "description": "Ziggs flings an explosive charge that detonates after 4 seconds, or when this ability is Recast. It deals 70/115/160/205/250 (+50% AP) magic damage to enemies and Knocks them Back.",
   "facts": [
     {
       "label": "Cost",

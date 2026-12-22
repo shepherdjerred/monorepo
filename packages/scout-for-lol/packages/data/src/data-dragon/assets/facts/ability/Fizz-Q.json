@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Fizz-Q",
   "name": "Urchin Strike",
   "description": "Fizz dashes through an enemy, dealing 100% AD physical damage plus 10/25/40/55/70 (+55% AP) magic damage.",

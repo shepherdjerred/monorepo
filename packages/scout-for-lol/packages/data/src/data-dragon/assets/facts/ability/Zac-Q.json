@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zac-Q",
   "name": "Stretching Strikes",
   "description": "Zac stretches his arm out, attaching it to the first enemy hit to deal 60/90/120/150/180 (+30% AP) (+3% bonus Health) magic damage and briefly Slow them. Zac's next Attack gains increased range and applies the same damage and Slow.",

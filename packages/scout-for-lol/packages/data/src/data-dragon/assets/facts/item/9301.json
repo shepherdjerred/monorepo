@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "9301",
   "name": "Shield Slam",
   "description": "Leona slams her shield, dealing damage in a cone that scales with her armor.",

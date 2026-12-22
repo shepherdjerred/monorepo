@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Talon-Q",
   "name": "Noxian Diplomacy",
   "description": "Talon leaps to a target and deals 65/85/105/125/145 (+100% bonus AD) physical damage.",

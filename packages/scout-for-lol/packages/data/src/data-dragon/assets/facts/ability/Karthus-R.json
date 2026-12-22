@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Karthus-R",
   "name": "Requiem",
   "description": "Karthus channels for 3 seconds, then deals 200/350/500 (+70% AP) magic damage to enemy champions, regardless of distance.",

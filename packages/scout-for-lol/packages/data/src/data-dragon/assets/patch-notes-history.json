@@ -1,5 +1,43 @@
 [
   {
+    "patch": "26.24",
+    "title": "League of Legends Patch 26.24 Notes",
+    "url": "https://www.leagueoflegends.com/en-us/news/game-updates/league-of-legends-patch-26-24-notes",
+    "date": "2026 12 21",
+    "overview": "Patch 26.24, the final patch of 2026, focuses on Summoner's Rift balance. Meta staples Kai'Sa, Xayah, Leona, Wukong, Briar and Ekko are toned down, while underperformers like Vayne, Ryze, Kennen, Ziggs, Neeko and Akshan's on-hit build get buffs. It also includes an ARAM: Mayhem Augment pass, Classic's last balance update before its queues shut down in 27.1, and Ranked season-end timing.",
+    "themes": [
+      "Meta staple nerfs",
+      "Mid-lane mage buffs",
+      "ADC reshuffle",
+      "Season end prep"
+    ],
+    "summary": [
+      "Bot lane shake-up: Kai'Sa Q damage and Xayah AD growth are nerfed, while Vayne's Tumble gains +10% AD on every rank.",
+      "Mid mages get help: Ryze Q/E AP ratios rise, Ziggs gains W damage and mana scaling, and Ekko takes small base-stat nerfs.",
+      "Jungle shifts: Briar Q/E bonus-AD damage and Wukong's R cooldown and clone damage are cut, while Nocturne gains AD, armor and MR growth.",
+      "Leona loses 5 base armor, Iceborn Gauntlet gains 5 ability haste, and Ranked Season 3 2026 ends January 6, 2027."
+    ],
+    "changelogHighlights": [],
+    "champions": [
+      {
+        "direction": "buff",
+        "magnitude": "moderate",
+        "summary": "On-hit build support: E and R now apply on-hit effects more strongly.",
+        "details": "Heroic Swing base damage rises to 12–48 and its on-hit effectiveness goes from 25% to 30%, and Comeuppance bullets now apply on-hit/on-attack effects at 30%, making on-hit builds a real alternative to crit.",
+        "name": "Akshan"
+      },
+      {
+        "direction": "nerf",
+        "magnitude": "moderate",
+        "summary": "Bonus AD ratios on Q and E cut.",
+        "details": "Head Rush drops to 60% bonus AD, and Chilling Scream loses base damage and bonus AD scaling (wall damage 120–380 +200% bonus AD), so her jungle burst falls off after a long stretch as one of the highest-winrate junglers.",
+        "name": "x"
+      }
+    ],
+    "items": [],
+    "systems": []
+  },
+  {
     "patch": "26.19",
     "title": "League of Legends Patch 26.19 Notes",
     "url": "https://www.leagueoflegends.com/en-us/news/game-updates/league-of-legends-patch-26-19-notes",

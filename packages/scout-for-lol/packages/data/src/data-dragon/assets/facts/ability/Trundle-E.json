@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Trundle-E",
   "name": "Pillar of Ice",
   "description": "Trundle creates an icy pillar for 6 seconds, briefly Knocking Back enemies directly over it and Slowing nearby enemies by 34/38/42/46/50%.",

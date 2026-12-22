@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "226664",
   "name": "Hollow Radiance",
   "description": "Immolate: After taking or dealing damage, deal magic damage per second to nearby enemies for 3 seconds. Desolate: Killing an enemy deals magic damage around them.",

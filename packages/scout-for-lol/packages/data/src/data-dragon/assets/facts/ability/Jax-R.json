@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Jax-R",
   "name": "Grandmaster-at-Arms",
   "description": "Passive: Every third Attack within 2.5 seconds deals an additional 75/130/185 (+60% AP) magic damage. Active: Jax slams his lantern down, dealing 100/175/250 (+100% bonus AP) magic damage to nearby enemies.",

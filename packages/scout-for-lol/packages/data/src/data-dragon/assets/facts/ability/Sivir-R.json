@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Sivir-R",
   "name": "On The Hunt",
   "description": "Sivir rallies her nearby allies, granting them 20/25/30% Move Speed for 8/10/12 seconds. Sivir's attacks against champions while On The Hunt reduce the cooldown of her basic abilities by 0.5 seconds.",

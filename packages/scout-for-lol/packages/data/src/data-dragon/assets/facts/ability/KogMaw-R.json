@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "KogMaw-R",
   "name": "Living Artillery",
   "description": "Kog'Maw shoots acid at an area, dealing 100/140/180 (+35/40/45% AP) (+75% bonus AD) plus 0.83333% per 1% missing Health magic damage and revealing enemies hit for 2 seconds.",

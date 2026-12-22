@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Amumu-W",
   "name": "Despair",
   "description": "Toggle: Amumu begins crying, dealing 10 plus 1/1.25/1.5/1.75/2% (+0.5% AP) max Health magic damage to nearby enemies every second and refreshing Curse.",

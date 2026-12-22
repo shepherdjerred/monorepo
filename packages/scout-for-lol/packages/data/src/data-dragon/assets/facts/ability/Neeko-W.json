@@ -1,9 +1,9 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Neeko-W",
   "name": "Shapesplitter",
-  "description": "Passive: Every 3rd Attack deals an additional 30/65/100/135/170 (+60% AP) bonus magic damage and increases Neeko's Move Speed by 10/17.5/25/32.5/40% for 1 second. Active: Neeko becomes invisible for 0.5 seconds and projects a clone that lasts 3 seconds.",
+  "description": "Passive: Every 3rd Attack deals an additional 30/65/100/135/170 (+60% AP) (+30% bonus AD) bonus magic damage and increases Neeko's Move Speed by 10/17.5/25/32.5/40% for 1 second.",
   "facts": [
     {
       "label": "Range",

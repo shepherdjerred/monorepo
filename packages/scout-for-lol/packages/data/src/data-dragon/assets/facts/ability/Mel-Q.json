@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Mel-Q",
   "name": "Radiant Barrage",
   "description": "Mel unleashes a barrage of 6/7/8/9/10 missiles that explode at the target location.",

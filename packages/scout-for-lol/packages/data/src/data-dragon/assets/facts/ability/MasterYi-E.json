@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "MasterYi-E",
   "name": "Wuju Style",
   "description": "Master Yi's Attacks deal an additional 20/25/30/35/40 (+35% bonus AD) true damage for 5 seconds.",

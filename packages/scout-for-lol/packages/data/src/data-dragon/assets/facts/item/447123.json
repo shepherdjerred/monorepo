@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "447123",
   "name": "Puppeteer",
   "description": "Pull Their Strings: (0s) Attacking a champion adds a stack for 15 seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Chogath-E",
   "name": "Vorpal Spikes",
   "description": "Cho'Gath's attacks release deadly spikes, dealing damage and slowing all enemy units in front of him.",

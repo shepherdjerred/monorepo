@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Rakan-W",
   "name": "Grand Entrance",
   "description": "Rakan dashes, then spirals into the air, Knocking Up for 1 second and dealing 70/120/170/220/270 (+80% AP) magic damage.",

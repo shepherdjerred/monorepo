@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Leblanc-E",
   "name": "Ethereal Chains",
   "description": "LeBlanc launches a chain that shackles the first enemy hit, dealing 50/70/90/110/130 (+40% AP) magic damage and granting True Sight.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Teemo-R",
   "name": "Noxious Trap",
   "description": "Teemo tosses a mushroom trap that detonates when stepped on. The traps Slow by 30/40/50% and deal 200/325/450 (+50% AP) magic damage over 4 seconds.",

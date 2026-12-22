@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "MasterYi-R",
   "name": "Highlander",
   "description": "Passive: Champion takedowns reduce the remaining Cooldown of Master Yi's basic Abilities by 70%. Active: Master Yi enters a trance, gaining 40/50/60% Move Speed, 25/45/65% Attack Speed, and immunity to Slows for 7 seconds.",

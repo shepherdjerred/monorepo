@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Tristana-passive",
   "name": "Draw a Bead",
   "description": "Increases Tristana's Attack Range as she levels.",

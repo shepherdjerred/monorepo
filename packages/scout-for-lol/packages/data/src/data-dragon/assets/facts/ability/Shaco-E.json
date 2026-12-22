@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Shaco-E",
   "name": "Two-Shiv Poison",
   "description": "Passive: While this Ability is off Cooldown, Shaco's Attacks Slow the target by 20/22.5/25/27.5/30% for 2 seconds. Active: Shaco throws a shiv, dealing 70/95/120/145/170 (+80% bonus AD) (+60% AP) magic damage and Slowing by 20/22.5/25/27.5/30% for 3 seconds.",

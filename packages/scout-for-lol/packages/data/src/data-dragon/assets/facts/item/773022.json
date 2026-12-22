@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773022",
   "name": "Frozen Mallet",
   "description": "Icy: Basic Attacks Slow the target's Move Speed for 1.5 seconds On-Hit (40% Slow for Melee Attacks, 30% Slow for Ranged Attacks).",

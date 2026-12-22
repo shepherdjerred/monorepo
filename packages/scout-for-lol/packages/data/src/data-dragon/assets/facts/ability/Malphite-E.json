@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Malphite-E",
   "name": "Ground Slam",
   "description": "Malphite slams the ground, dealing 60/95/130/165/200 (+40% Armor) (+60% AP) magic damage and reducing Attack Speed by 30/35/40/45/50% for 3 seconds.",

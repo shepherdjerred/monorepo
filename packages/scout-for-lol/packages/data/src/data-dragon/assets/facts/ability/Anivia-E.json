@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Anivia-E",
   "name": "Frostbite",
   "description": "Anivia blasts an enemy with a freezing wind, dealing 55/80/105/130/155 (+55% AP) magic damage. Against Chilled enemies, Anivia deals 110/160/210/260/310 (+110% AP) magic damage instead.",

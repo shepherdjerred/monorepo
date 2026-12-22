@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773075",
   "name": "Thornmail",
   "description": "Enchanted Spikes: Upon being hit by a Basic Attack, returns 30% of the incoming damage (before being reduced by defenses) to the attacker as magic damage.",

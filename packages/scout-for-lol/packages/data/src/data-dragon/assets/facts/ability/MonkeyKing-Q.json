@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "MonkeyKing-Q",
   "name": "Crushing Blow",
   "description": "Wukong and his Clone's next Attack gains 135/145/155/165/175 range, deals an additional 20/45/70/95/120 (+50% bonus AD) physical damage, and removes 10/15/20/25/30% Armor for 3 seconds.",

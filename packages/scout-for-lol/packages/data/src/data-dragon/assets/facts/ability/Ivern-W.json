@@ -1,9 +1,9 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ivern-W",
   "name": "Brushmaker",
-  "description": "Passive: While in brush and for 3 seconds after leaving, Ivern's Attacks deal an additional 20/27.5/35/42.5/50 (+20% AP) magic damage. Nearby allies will gain this effect for 1.5 seconds and deal 10/15/20/25/30 (+10% AP) magic damage.",
+  "description": "Passive: While in brush and for 3 seconds after leaving, Ivern's Attacks deal an additional 20/30/40/50/60 (+30% AP) magic damage. Nearby allies will gain this effect for 1.5 seconds and deal 10/15/20/25/30 (+10% AP) magic damage.",
   "facts": [
     {
       "label": "Cost",

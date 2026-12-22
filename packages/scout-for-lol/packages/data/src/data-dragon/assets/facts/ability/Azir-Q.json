@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Azir-Q",
   "name": "Conquering Sands",
   "description": "Azir orders all Sand Soldiers to an area, dealing 75/95/115/135/155 (+35/40/45/50/55% AP) magic damage to enemies they pass through and Slowing them by 25% for 1 second.",

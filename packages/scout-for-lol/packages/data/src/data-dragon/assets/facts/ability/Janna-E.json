@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Janna-E",
   "name": "Eye Of The Storm",
   "description": "Janna grants an ally champion or turret 80/120/160/200/240 (+55% AP) Shield for 4 seconds. While shielded, they gain 10/15/20/25/30 (+10% AP) Attack Damage.",

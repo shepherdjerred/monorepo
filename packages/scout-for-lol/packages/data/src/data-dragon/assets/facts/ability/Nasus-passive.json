@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Nasus-passive",
   "name": "Soul Eater",
   "description": "Nasus drains his foe's spiritual energy, giving him bonus Life Steal.",

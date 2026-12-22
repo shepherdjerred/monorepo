@@ -417,6 +417,68 @@
           "name": "High Noon Yorick (Pearl)",
           "chromas": false,
           "parentSkin": 50
+        },
+        {
+          "id": "83059",
+          "num": 59,
+          "name": "Santa Yorick",
+          "chromas": true
+        },
+        {
+          "id": "83060",
+          "num": 60,
+          "name": "Santa Yorick (Ruby)",
+          "chromas": false,
+          "parentSkin": 59
+        },
+        {
+          "id": "83061",
+          "num": 61,
+          "name": "Santa Yorick (Sapphire)",
+          "chromas": false,
+          "parentSkin": 59
+        },
+        {
+          "id": "83062",
+          "num": 62,
+          "name": "Santa Yorick (Catseye)",
+          "chromas": false,
+          "parentSkin": 59
+        },
+        {
+          "id": "83063",
+          "num": 63,
+          "name": "Santa Yorick (Tanzanite)",
+          "chromas": false,
+          "parentSkin": 59
+        },
+        {
+          "id": "83064",
+          "num": 64,
+          "name": "Santa Yorick (Rose Quartz)",
+          "chromas": false,
+          "parentSkin": 59
+        },
+        {
+          "id": "83065",
+          "num": 65,
+          "name": "Santa Yorick (Obsidian)",
+          "chromas": false,
+          "parentSkin": 59
+        },
+        {
+          "id": "83066",
+          "num": 66,
+          "name": "Santa Yorick (Pearl)",
+          "chromas": false,
+          "parentSkin": 59
+        },
+        {
+          "id": "83067",
+          "num": 67,
+          "name": "Santa Yorick (Emerald)",
+          "chromas": false,
+          "parentSkin": 59
         }
       ],
       "lore": "The last survivor of a long-forgotten religious order, Yorick is both blessed and cursed with power over the dead. Trapped on the Shadow Isles, his only companions are the rotting corpses and shrieking wraiths that he gathers to him. Yorick's monstrous actions belie his noble purpose: to free his home from the curse of the Ruination.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Jayce-Q",
   "name": "To the Skies! / Shock Blast",
   "description": "Mercury Hammer: Jayce leaps to an enemy, dealing 60/110/160/210/260/310 (+135% bonus AD) physical damage to surrounding enemies and Slowing them by 35/40/45/50/55/60% for 2 seconds.",

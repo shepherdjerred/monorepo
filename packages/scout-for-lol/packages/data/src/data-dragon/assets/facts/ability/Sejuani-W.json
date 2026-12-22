@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Sejuani-W",
   "name": "Winter's Wrath",
   "description": "Sejuani swings her flail, dealing 5/15/25/35/45 (+30% AP) (+4% max Health) physical damage and Knocking Back minions and jungle monsters. She then lashes out again, dealing 5/25/45/65/85 (+60% AP) (+8% max Health) physical damage and briefly Slowing targets.",

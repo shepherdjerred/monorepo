@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Annie-E",
   "name": "Molten Shield",
   "description": "Annie grants an ally champion 60/95/130/165/200 (+40% AP) Shield for 3 seconds and 20-50% (based on level) Decaying Move Speed for 1.5 seconds.",

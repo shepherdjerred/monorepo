@@ -77,14 +77,14 @@
           2
         ],
         "APRatio": [
-          0.7,
-          0.7,
-          0.7,
-          0.7,
-          0.7
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8
         ]
       },
-      "resolvedDescription": "Ivern conjures a vine dealing 80/125/170/215/260 (+70% AP) magic damage and Rooting the first enemy hit for 1.6/1.7/1.8/1.9/2 seconds. Allies that Attack a Rooted enemy dash into Attack Range. Recast: Ivern dashes directly onto the Rooted enemy. Hitting non-epic monsters reduces Rootcaller's cooldown by 50%.",
+      "resolvedDescription": "Ivern conjures a vine dealing 80/125/170/215/260 (+80% AP) magic damage and Rooting the first enemy hit for 1.6/1.7/1.8/1.9/2 seconds. Allies that Attack a Rooted enemy dash into Attack Range. Recast: Ivern dashes directly onto the Rooted enemy. Hitting non-epic monsters reduces Rootcaller's cooldown by 50%.",
       "unresolved": [],
       "mechanics": {
         "targeting": "Direction",
@@ -137,10 +137,10 @@
         ],
         "BaseDamage": [
           20,
-          27.5,
-          35,
-          42.5,
-          50
+          30,
+          40,
+          50,
+          60
         ],
         "AllyBaseDamage": [
           10,
@@ -178,7 +178,7 @@
           90
         ]
       },
-      "resolvedDescription": "Passive: While in brush and for 3 seconds after leaving, Ivern's Attacks deal an additional 20/27.5/35/42.5/50 (+20% AP) magic damage. Nearby allies will gain this effect for 1.5 seconds and deal 10/15/20/25/30 (+10% AP) magic damage. Active: Ivern grows a patch of Brush, revealing the area for 8 seconds. The Brush persists until Ivern's team loses vision within it, or up to 45 seconds.",
+      "resolvedDescription": "Passive: While in brush and for 3 seconds after leaving, Ivern's Attacks deal an additional 20/30/40/50/60 (+30% AP) magic damage. Nearby allies will gain this effect for 1.5 seconds and deal 10/15/20/25/30 (+10% AP) magic damage. Active: Ivern grows a patch of Brush, revealing the area for 8 seconds. The Brush persists until Ivern's team loses vision within it, or up to 45 seconds.",
       "unresolved": [],
       "mechanics": {
         "targeting": "TargetOrLocation",
@@ -246,17 +246,17 @@
       "dataValues": {
         "BaseShield": [
           75,
-          115,
-          155,
-          195,
-          235
+          110,
+          145,
+          180,
+          215
         ],
         "ShieldAPRatio": [
-          0.5,
-          0.5,
-          0.5,
-          0.5,
-          0.5
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6
         ],
         "BaseDamage": [
           70,
@@ -294,7 +294,7 @@
           2
         ]
       },
-      "resolvedDescription": "Ivern grants 75/115/155/195/235 (+50% AP) Shield to an ally champion or Daisy. After 2 seconds, it bursts, dealing 70/90/110/130/150 (+80% AP) magic damage and Slowing enemies by 40/45/50/55/60% for 2 seconds. If Triggerseed detonates and no enemy champions are hit while the shield still persists, the ally will be shielded for 75/115/155/195/235 (+50% AP) for 2 seconds.",
+      "resolvedDescription": "Ivern grants 75/110/145/180/215 (+60% AP) Shield to an ally champion or Daisy. After 2 seconds, it bursts, dealing 70/90/110/130/150 (+80% AP) magic damage and Slowing enemies by 40/45/50/55/60% for 2 seconds. If Triggerseed detonates and no enemy champions are hit while the shield still persists, the ally will be shielded for 75/110/145/180/215 (+60% AP) for 2 seconds.",
       "unresolved": [],
       "mechanics": {
         "targeting": null,

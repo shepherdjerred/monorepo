@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Gragas-E",
   "name": "Body Slam",
   "description": "Gragas charges forward, colliding with the first enemy, Knocking Up nearby enemies for 1 second and dealing 80/125/170/215/260 (+60% AP) magic damage to them. This Ability's Cooldown is reduced by 40% if Gragas collides with an enemy.",

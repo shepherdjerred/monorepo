@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Shen-E",
   "name": "Shadow Dash",
   "description": "Passive: Dealing damage with Twilight Assault or this Ability recovers 30-50 (based on level) Energy. Active: Shen dashes, Taunting champions and jungle monsters for 1.5 seconds and dealing 60/85/110/135/160 (+11% bonus Health) physical damage.",

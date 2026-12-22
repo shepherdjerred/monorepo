@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Talon-R",
   "name": "Shadow Assault",
   "description": "Talon disperses a ring of blades that deal 90/135/180 (+100% bonus AD) physical damage, gains 40/55/70% Move Speed, and becomes Invisible for 2.5 seconds.",

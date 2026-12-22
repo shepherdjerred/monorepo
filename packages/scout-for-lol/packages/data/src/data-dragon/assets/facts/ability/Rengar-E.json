@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Rengar-E",
   "name": "Bola Strike",
   "description": "Rengar throws a bola, dealing 55/100/145/190/235 (+80% bonus AD) physical damage to the first enemy hit, revealing and Slowing them by 30/45/60/75/90% for 1.75 seconds.",

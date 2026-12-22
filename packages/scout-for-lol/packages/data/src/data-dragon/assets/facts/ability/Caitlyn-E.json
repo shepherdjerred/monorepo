@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Caitlyn-E",
   "name": "90 Caliber Net",
   "description": "Caitlyn fires a net, pushing her backwards. The net Slows the first target hit by 50% for 1 second and deals 80/130/180/230/280 (+80% AP) magic damage.",

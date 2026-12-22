@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "447108",
   "name": "Runecarver",
   "description": "Helix: Moving, attacking, and dealing damage with an ability grants 30 Energized stacks and triggers Energized Actions if it is ready. Spiral Out: On Energized Action, gain a Rune stack for the rest of the round.",

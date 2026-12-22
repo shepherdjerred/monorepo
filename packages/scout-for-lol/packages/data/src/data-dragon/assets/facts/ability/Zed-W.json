@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zed-W",
   "name": "Living Shadow",
   "description": "Passive: Zed gains 30/35/40/45/50 Energy whenever he and his Shadows strike an enemy with the same Ability. Active: Zed's Shadow dashes forward, remaining in place for 5 seconds.",

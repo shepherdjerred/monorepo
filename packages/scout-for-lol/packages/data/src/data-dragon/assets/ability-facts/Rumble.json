@@ -415,7 +415,7 @@
           1
         ]
       },
-      "resolvedDescription": "Rumble launches a line of rockets, creating a burning trail that lasts 4.5 seconds, Slowing by 35% and dealing 120/200/280 (+40% AP) magic damage per second. Rumble can control the direction of the trail by clicking and dragging while casting this Ability.",
+      "resolvedDescription": "Rumble launches a line of rockets, creating a burning trail that lasts 4.5 seconds, Slowing by 35% and dealing 120/200/280 (+48% AP) magic damage per second. Rumble can control the direction of the trail by clicking and dragging while casting this Ability.",
       "unresolved": [],
       "mechanics": {
         "targeting": "DragDirection",

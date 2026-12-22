@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "6662",
   "name": "Iceborn Gauntlet",
   "description": "Spellblade: After using an Ability, your next Attack deals bonus physical damage On-Hit and creates a frost field for 2s that Slows.",
@@ -15,7 +15,7 @@
     },
     {
       "label": "Ability Haste",
-      "value": "15"
+      "value": "20"
     }
   ],
   "parts": [

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Qiyana-E",
   "name": "Audacity",
   "description": "Qiyana dashes through an enemy and deals 50/90/130/170/210 (+50% bonus AD) physical damage to them.",

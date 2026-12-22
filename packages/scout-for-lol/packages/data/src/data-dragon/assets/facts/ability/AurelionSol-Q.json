@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "AurelionSol-Q",
   "name": "Breath of Light",
   "description": "Aurelion Sol breathes starfire for up to 3.25/3.25/3.25/3.25/9999 seconds, dealing 45/60/75/90/105 (+55% AP) magic damage per second to the first enemy hit and 50% of the damage to surrounding enemies.",

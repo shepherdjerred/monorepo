@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Volibear-W",
   "name": "Frenzied Maul",
   "description": "Volibear mauls an enemy, dealing 5/30/55/80/105 (+110% AD) (+6% bonus Health) physical damage and marking them for 8 seconds.",

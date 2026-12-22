@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Irelia-W",
   "name": "Defiant Dance",
   "description": "Begin Charging: Irelia enters a defensive stance for up to 1.5 seconds, becoming unable to act but reducing physical damage taken by 40-70% (based on level) (+8% AP) and magic damage taken by 20-35% (based on level) (+4% AP).",

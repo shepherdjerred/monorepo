@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Lulu-R",
   "name": "Wild Growth",
   "description": "Lulu enlarges an ally, Knocking Up surrounding enemies for 1 second. The enlarged ally gains 275/425/575 (+55% AP) max Health and Slows surrounding enemies by 30/45/60% for 7 seconds.",

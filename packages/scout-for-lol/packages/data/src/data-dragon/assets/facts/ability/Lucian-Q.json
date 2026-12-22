@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Lucian-Q",
   "name": "Piercing Light",
   "description": "Lucian shoots a bolt of piercing light, dealing 90/130/170/210/250 (+100% bonus AD) physical damage.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Rakan-R",
   "name": "The Quickness",
   "description": "Rakan gains 75% Move Speed for 4 seconds. Rakan deals 100/200/300 (+50% AP) magic damage and Charms enemies for 1/1.25/1.5 second(s) the first time he touches them.",

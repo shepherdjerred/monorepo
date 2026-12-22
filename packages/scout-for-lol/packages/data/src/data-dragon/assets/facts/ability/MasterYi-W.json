@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "MasterYi-W",
   "name": "Meditate",
   "description": "Master Yi channels, restoring 120/200/280/360/440 (+100% AP) Health over 4 seconds. This healing is increased by up to 100% based on Master Yi's missing Health.",

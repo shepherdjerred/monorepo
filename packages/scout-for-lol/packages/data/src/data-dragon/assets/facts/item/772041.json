@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "772041",
   "name": "Crystalline Flask",
   "description": "Replenishment: Holds 3 charges and refills upon visiting the shop.",

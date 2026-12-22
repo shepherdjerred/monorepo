@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Senna-E",
   "name": "Curse of the Black Mist",
   "description": "Senna dissolves into a cloud of Black Mist for 6/6.5/7/7.5/8 seconds, becoming a Wraith. Allied champions who enter the Mist are Camouflaged and become Wraiths when they leave.",

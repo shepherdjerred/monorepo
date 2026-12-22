@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Leona-Q",
   "name": "Shield of Daybreak",
   "description": "Leona's next Attack Stuns for 1 seconds and deals an additional 10/35/60/85/110 (+30% AP) magic damage.",

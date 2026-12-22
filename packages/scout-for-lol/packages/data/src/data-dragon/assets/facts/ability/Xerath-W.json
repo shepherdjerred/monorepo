@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Xerath-W",
   "name": "Eye of Destruction",
   "description": "Xerath calls down a blast of arcane energy, dealing 50/85/120/155/190 (+65% AP) magic damage and Slowing them by 25% for 2.5 seconds.",

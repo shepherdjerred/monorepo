@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Garen-passive",
   "name": "Perseverance",
   "description": "If Garen has not recently been struck by damage or enemy abilities, he regenerates a percentage of his total health each second.",

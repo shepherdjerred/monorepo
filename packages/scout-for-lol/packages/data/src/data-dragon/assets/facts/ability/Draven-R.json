@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Draven-R",
   "name": "Whirling Death",
   "description": "Draven hurls two massive axes that deal 200/300/400 (+110/130/150% bonus AD) physical damage. Upon hitting a champion or Recasting, they reverse direction and return to Draven.",

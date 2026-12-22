@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Viktor-E",
   "name": "Hextech Ray",
   "description": "Viktor fires a hextech ray in a chosen direction, dealing 70/110/150/190/230 (+50% AP) magic damage to any enemies it hits. Upgraded: An aftershock follows Hextech Ray, dealing 20/50/80/110/140 (+80% AP) magic damage.",

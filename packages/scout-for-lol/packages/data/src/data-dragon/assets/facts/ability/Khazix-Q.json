@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Khazix-Q",
   "name": "Taste Their Fear",
   "description": "Kha'Zix slashes a nearby enemy, dealing 80/105/130/155/180 (+105% bonus AD) physical damage. This deals 168/220.5/273/325.5/378 (+220.5% bonus AD) damage instead to enemies Isolated from their allies.",

@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773143",
   "name": "Randuin's Omen",
   "description": "Cold Steel: When hit by Basic Attacks, reduces the attacker's Attack Speed by 15% and Move Speed by 10% for 1 seconds.Active 60s Slows nearby enemy units by 35% for seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kennen-passive",
   "name": "Mark of the Storm",
   "description": "Kennen stuns enemies he hits 3 times with his abilities.",

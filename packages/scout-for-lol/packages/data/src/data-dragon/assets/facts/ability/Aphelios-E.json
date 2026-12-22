@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Aphelios-E",
   "name": "Weapon Queue System",
   "description": "Aphelios has no third ability. This slot shows the next weapon Alune will give him.",

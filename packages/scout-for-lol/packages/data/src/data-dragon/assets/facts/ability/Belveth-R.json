@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Belveth-R",
   "name": "Endless Banquet",
   "description": "Passive: Attacks deal an additional 2/4/6 (+3% bonus AD) true damage, stacking infinitely. Takedowns against champions and epic monsters leave behind a piece of Void Coral.",

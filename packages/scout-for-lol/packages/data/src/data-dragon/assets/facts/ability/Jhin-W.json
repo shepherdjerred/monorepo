@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Jhin-W",
   "name": "Deadly Flourish",
   "description": "Jhin fires a long range shot dealing 70/105/140/175/210 (+50% AD) physical damage to the first champion hit and other enemies along the way.",

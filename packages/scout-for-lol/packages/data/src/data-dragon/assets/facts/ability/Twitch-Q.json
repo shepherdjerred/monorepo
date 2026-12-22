@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Twitch-Q",
   "name": "Ambush",
   "description": "Twitch Camouflages and gains 10% Move Speed for 10/11/12/13/14 seconds. The Move Speed increases to 30% while near an enemy champion that can't see him.",

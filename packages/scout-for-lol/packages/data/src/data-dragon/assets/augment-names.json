@@ -1,5 +1,8 @@
 {
-  "sourceVersions": ["16.19", "16.23"],
+  "sourceVersions": [
+    "16.19",
+    "16.24"
+  ],
   "augments": {
     "1": {
       "apiName": "AcceleratingSorcery",
@@ -1938,7 +1941,7 @@
       "name": "Multishot"
     },
     "2062": {
-      "apiName": "Ability_SelfAOE_DoubleCast",
+      "apiName": "EchoCast",
       "name": "Echo Cast"
     },
     "2063": {

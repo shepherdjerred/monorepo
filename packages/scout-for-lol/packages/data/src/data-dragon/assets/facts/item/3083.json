@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "3083",
   "name": "Warmog's Armor",
   "description": "Warmog's Heart: If you have 2000 bonus Health and have not taken damage within 8 seconds, restore Health per second. Warmog's Vitality: Gain bonus Health equal to 12% of your Item Health (0).",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Bard-R",
   "name": "Tempered Fate",
   "description": "Bard hurls magical protective energy to an area, placing all units and structures hit into Stasis for 2.5 seconds.",

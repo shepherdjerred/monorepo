@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "KSante-R",
   "name": "All Out",
   "description": "K'Sante shatters his ntofos to Knock Back an enemy champion, dealing 80/115/150 physical damage, then dashes behind them and goes All Out for 15s.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Riven-W",
   "name": "Ki Burst",
   "description": "Riven's sword emits a burst of runic energy, dealing 65/95/125/155/185 (+100% bonus AD) physical damage and Stunning for 0.75 seconds.",

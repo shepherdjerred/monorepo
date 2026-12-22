@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Jinx-E",
   "name": "Flame Chompers!",
   "description": "Jinx tosses out 3 chompers that last for 5 seconds. They explode on contact with enemy champions, Rooting them for 1.5 seconds and dealing 90/140/190/240/290 (+100% AP) magic damage to nearby enemies.",

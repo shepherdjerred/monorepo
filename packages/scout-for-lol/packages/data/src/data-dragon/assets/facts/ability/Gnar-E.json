@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Gnar-E",
   "name": "Hop / Crunch",
   "description": "Mini Gnar: Gnar leaps, gaining 40/45/50/55/60% Attack Speed for 6 seconds. If Gnar lands on a unit he will bounce off it, traveling further.",

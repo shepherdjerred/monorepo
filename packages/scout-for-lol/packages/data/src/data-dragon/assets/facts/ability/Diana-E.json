@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Diana-E",
   "name": "Lunar Rush",
   "description": "Diana becomes as the vengeful moon, dashing to an enemy and dealing 50/70/90/110/130 (+60% AP) magic damage. If the target is afflicted with Moonlight, this Ability's Cooldown is refreshed.",

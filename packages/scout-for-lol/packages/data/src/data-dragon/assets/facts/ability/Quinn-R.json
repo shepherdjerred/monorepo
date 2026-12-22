@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Quinn-R",
   "name": "Behind Enemy Lines",
   "description": "Quinn calls to Valor, pairing up after channeling for 2 seconds gaining 70/100/130% Move Speed and allowing her to Recast this Ability. Attacking or using Blinding Assault or Vault automatically Recasts this Ability.",

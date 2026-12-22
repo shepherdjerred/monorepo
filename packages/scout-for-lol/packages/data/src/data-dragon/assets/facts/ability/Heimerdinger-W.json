@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Heimerdinger-W",
   "name": "Hextech Micro-Rockets",
   "description": "Heimerdinger unleashes a barrage of 5 rockets that deal 50/75/100/125/150 (+55% AP) magic damage to the first enemy hit. Additional rocket hits deal reduced damage.",

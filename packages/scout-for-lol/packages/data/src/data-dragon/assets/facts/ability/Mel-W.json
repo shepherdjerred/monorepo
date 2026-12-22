@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Mel-W",
   "name": "Rebuttal",
   "description": "Mel unleashes a refraction nova that destroys enemy projectiles it collides with, retaliating for 35/45/55/65/75 (+10% AP) magic damage.",

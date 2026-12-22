@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Lucian-W",
   "name": "Ardent Blaze",
   "description": "Lucian fires a shot that explodes at the end of its range or on the first enemy hit, dealing 75/110/145/180/215 (+90% AP) magic damage, briefly revealing enemies and marking them for 6 seconds.",

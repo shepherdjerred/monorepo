@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Renekton-Q",
   "name": "Cull the Meek",
   "description": "Renekton swings his blade, dealing 60/90/120/150/180 (+100% bonus AD) physical damage and restoring 2/3/4/5/6 (+2% bonus AD) Health per non-champion and 12/20/28/36/44 (+17% bonus AD) per champion hit.",

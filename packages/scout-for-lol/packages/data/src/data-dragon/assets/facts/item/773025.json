@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773025",
   "name": "Iceborn Gauntlet",
   "description": "Spellblade of True Ice: After using an ability, the next Basic Attack (On-Hit) deals bonus physical damage equal to 125% of base Attack Damage to enemies near the target, and creates a field around the target for 2 seconds that Slows enemy Move Speed by 30% (2 second cooldown, half-sized field if ranged).",

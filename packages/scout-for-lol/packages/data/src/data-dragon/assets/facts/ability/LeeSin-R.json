@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "LeeSin-R",
   "name": "Dragon's Rage",
   "description": "Lee Sin performs a powerful roundhouse kick Knocking Back an enemy champion and dealing 150/350/550 (+200% bonus AD) physical damage.",

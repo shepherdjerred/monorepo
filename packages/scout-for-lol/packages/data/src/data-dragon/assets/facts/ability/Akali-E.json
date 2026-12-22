@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Akali-E",
   "name": "Shuriken Flip",
   "description": "Akali flips backwards as she throws a shuriken, dealing 21/42/63/84/105 (+30% AD) (+33% AP) magic damage and marking the first enemy or smoke cloud hit.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Nilah-R",
   "name": "Apotheosis",
   "description": "Nilah whirls her whip-blade, dealing 60/100/140 (+40% bonus AD) physical damage over 1 second, then finishes with a burst of 125/225/325 (+100% bonus AD) physical damage that also Pulls nearby enemies toward her.",

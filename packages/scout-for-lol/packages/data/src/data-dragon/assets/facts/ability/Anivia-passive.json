@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Anivia-passive",
   "name": "Rebirth",
   "description": "Upon taking fatal damage, Anivia reverts to an egg and is reborn with full health.",

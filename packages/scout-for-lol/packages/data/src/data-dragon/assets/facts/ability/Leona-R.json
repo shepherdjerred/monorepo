@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Leona-R",
   "name": "Solar Flare",
   "description": "Leona calls down a radiant beam of solar energy dealing 150/225/300 (+80% AP) magic damage and Slowing by 80% for 1.75 seconds. Enemies in the center of the flare are Stunned instead of Slowed.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Varus-Q",
   "name": "Piercing Arrow",
   "description": "Begin Charging: Varus draws back his next shot, Slowing himself by 20%. After 4 seconds, if not fired, Varus will cancel the Ability and refund 50% of its Mana cost.",

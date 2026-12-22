@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Anivia-Q",
   "name": "Flash Frost",
   "description": "Anivia fires a massive chunk of ice, dealing 50/70/90/110/130 (+25% AP) magic damage and Chilling enemies for 3 seconds, Slowing them by 20/30/40%.",

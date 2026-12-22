@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "JarvanIV-R",
   "name": "Cataclysm",
   "description": "Jarvan heroically leaps to an enemy Champion, dealing 200/325/450 (+180% bonus AD) physical damage to them and surrounding enemies and creating an arena of impassable terrain around them for 3.5 seconds. Jarvan can Recast to collapse the terrain.",

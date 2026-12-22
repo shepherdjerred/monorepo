@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Blitzcrank-passive",
   "name": "Mana Barrier",
   "description": "Blitzcrank gains a shield based on their mana when dropping to low health.",

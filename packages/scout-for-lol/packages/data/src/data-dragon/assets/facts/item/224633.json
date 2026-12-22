@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "224633",
   "name": "Riftmaker",
   "description": "Void Corruption: For each second in combat with enemy champions, deal 2% bonus damage, up to 8%. Void Infusion: Gain 2% of your bonus Health as Ability Power.",

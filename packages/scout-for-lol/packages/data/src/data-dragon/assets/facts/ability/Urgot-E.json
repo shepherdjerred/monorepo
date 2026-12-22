@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Urgot-E",
   "name": "Disdain",
   "description": "Urgot charges forward, gaining 55/75/95/115/135 (+135% bonus AD) (+13.5% bonus Health) Shield for 4 seconds. The first champion hit is Stunned for 1.5 seconds and thrown behind Urgot.",

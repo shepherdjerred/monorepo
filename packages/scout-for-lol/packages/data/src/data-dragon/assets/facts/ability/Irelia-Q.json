@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Irelia-Q",
   "name": "Bladesurge",
   "description": "Irelia dashes to an enemy, dealing 5/25/45/65/85 (+80% AD) physical damage and restoring 9/10/11/12/13% AD Health to herself. If the enemy dies or was Unsteady, the Cooldown is refreshed.",

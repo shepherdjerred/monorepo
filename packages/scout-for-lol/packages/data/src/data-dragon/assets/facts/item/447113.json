@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "447113",
   "name": "Detonation Orb",
   "description": "The Bomb: Ability damage marks the target, storing 20% of the damage dealt (increased to 25% against Immobilized enemies). 3 seconds after you last damage the target with an ability, detonate the stored damage on them.",

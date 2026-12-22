@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Braum-R",
   "name": "Glacial Fissure",
   "description": "Braum slams the ground sending forth a fissure that Knocks Up enemies in its path and nearby Braum, and deals 150/250/350 (+60% AP) magic damage. The first target hit is Knocked Up for between 0.6 and 1/1.5/2 seconds, increasing with distance from Braum.",

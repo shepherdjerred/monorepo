@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773070",
   "name": "Tear of the Goddess",
   "description": "Mana Charge: Grants 4 maximum Mana (max 750 Mana) for each spell cast and Mana expenditure (occurs up to 2 times every 4 seconds).",

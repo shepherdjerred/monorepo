@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "1505",
   "name": "Reinforced Armor",
   "description": "Reinforced Turrets take 80% reduced damage, including True Damage, when no enemy Lane Minions or Rift Herald are nearby.",

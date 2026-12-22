@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773135",
   "name": "Void Staff",
   "description": "Touch of the Void: Magic damage ignores 35% of the target's Magic Resist.",

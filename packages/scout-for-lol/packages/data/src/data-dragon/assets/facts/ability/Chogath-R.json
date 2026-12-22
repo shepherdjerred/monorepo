@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Chogath-R",
   "name": "Feast",
   "description": "Cho'Gath ravenously feeds on an enemy, dealing 300/475/650 (+50% AP) (+10% bonus Health) true damage to champions or 1200 (+50% AP) (+10% bonus Health) to minions or jungle monsters.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Azir-E",
   "name": "Shifting Sands",
   "description": "Azir grants himself 70/110/150/190/230 (+60% AP) Shield for 1.5 seconds and dashes to one of his Sand Soldiers, dealing 70/110/150/190/230 (+60% AP) magic damage to enemies he passes through.",

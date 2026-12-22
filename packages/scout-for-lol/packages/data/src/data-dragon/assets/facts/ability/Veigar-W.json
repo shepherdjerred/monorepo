@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Veigar-W",
   "name": "Dark Matter",
   "description": "Veigar summons dark matter from the sky, dealing 85/140/195/250/305 (+70/80/90/100/110% AP) magic damage. Every 50 stacks of Phenomenal Evil reduce this Ability's Cooldown by 10%.",

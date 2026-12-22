@@ -107,7 +107,7 @@
           5
         ]
       },
-      "resolvedDescription": "Briar leaps to a target, Stunning it for 0.85 seconds, dealing 60/85/110/135/160 (+60% AP) (+80% bonus AD) physical damage and reducing 10/12.5/15/17.5/20% Armor and Magic Resist for 5 seconds. Briar will stop prioritizing champions if she casts this Ability on a minion or monster during Blood Frenzy.",
+      "resolvedDescription": "Briar leaps to a target, Stunning it for 0.85 seconds, dealing 60/85/110/135/160 (+60% AP) (+60% bonus AD) physical damage and reducing 10/12.5/15/17.5/20% Armor and Magic Resist for 5 seconds. Briar will stop prioritizing champions if she casts this Ability on a minion or monster during Blood Frenzy.",
       "unresolved": [],
       "mechanics": {
         "targeting": null,
@@ -295,11 +295,11 @@
           220
         ],
         "WallHitBaseDamage": [
-          140,
-          215,
-          290,
-          365,
-          440
+          120,
+          185,
+          250,
+          315,
+          380
         ],
         "MinMissileRange": [
           400,
@@ -400,7 +400,7 @@
           0.16
         ]
       },
-      "resolvedDescription": "Begin Charging: Briar removes Blood Frenzy and gathers energy, gaining 35% damage reduction and restoring 10/11.5/13/14.5/16% max Health Health over 1 second. Release: Briar unleashes a scream that deals up to 80/115/150/185/220 (+100% bonus AD) (+100% AP) magic damage based on time charged, and Slows by 80% for 0.5 seconds. When fully charged, the scream Knocks Back enemies, dealing 140/215/290/365/440 (+240% bonus AD) (+240% AP) magic damage to those who hit a wall and Stunning them for 1.5 seconds.",
+      "resolvedDescription": "Begin Charging: Briar removes Blood Frenzy and gathers energy, gaining 35% damage reduction and restoring 10/11.5/13/14.5/16% max Health Health over 1 second. Release: Briar unleashes a scream that deals up to 80/115/150/185/220 (+100% bonus AD) (+100% AP) magic damage based on time charged, and Slows by 80% for 0.5 seconds. When fully charged, the scream Knocks Back enemies, dealing 120/185/250/315/380 (+200% bonus AD) (+240% AP) magic damage to those who hit a wall and Stunning them for 1.5 seconds.",
       "unresolved": [],
       "mechanics": {
         "targeting": "Direction",

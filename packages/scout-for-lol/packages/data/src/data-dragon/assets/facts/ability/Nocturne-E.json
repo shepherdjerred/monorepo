@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Nocturne-E",
   "name": "Unspeakable Horror",
   "description": "Passive: Nocturne gains 90% Move Speed toward Feared enemies. Active: Nocturne plants a nightmare tether into his target, dealing 80/125/170/215/260 (+100% AP) magic damage over 2 seconds.",

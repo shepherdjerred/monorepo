@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Velkoz-Q",
   "name": "Plasma Fission",
   "description": "Vel'Koz shoots a plasma bolt that deals 80/120/160/200/240 (+90% AP) magic damage and Slows by 70% decaying over 1/1.4/1.8/2.2/2.6 second(s).",

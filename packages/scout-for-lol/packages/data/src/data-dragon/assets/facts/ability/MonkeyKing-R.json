@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "MonkeyKing-R",
   "name": "Cyclone",
   "description": "Wukong gains 20% Move Speed and spins his staff, Knocking Up nearby enemies for 0.6 seconds and take 275% AD plus 8/12/16% max Health physical damage over 2 seconds. This Ability can be cast a second time within 8 seconds before going on cooldown.",
@@ -22,8 +22,8 @@
   "maxRank": 3,
   "cooldownByRank": [
     130,
-    110,
-    90
+    120,
+    110
   ],
   "costByRank": [
     100,
@@ -38,6 +38,6 @@
   ],
   "keyFact": {
     "label": "Cooldown",
-    "value": "130/110/90 s"
+    "value": "130/120/110 s"
   }
 }

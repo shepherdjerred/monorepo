@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Darius-E",
   "name": "Apprehend",
   "description": "Passive: Darius gains 20/25/30/35/40% Armor Penetration. Active: Darius hooks with his axe, Pulling, and Knocking Up and Slowing by 40% for 1 second.",

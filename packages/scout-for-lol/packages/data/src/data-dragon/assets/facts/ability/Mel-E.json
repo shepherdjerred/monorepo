@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Mel-E",
   "name": "Solar Snare",
   "description": "Mel fires a radiating orb, Rooting enemies at its center for 0.8/0.85/0.9/0.95/1 to 1.6/1.75/1.9/2.05/2.2 seconds (based on distance travelled) and dealing 60/105/150/195/240 (+70% AP) magic damage.",

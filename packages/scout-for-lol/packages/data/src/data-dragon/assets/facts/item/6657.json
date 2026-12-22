@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "6657",
   "name": "Rod of Ages",
   "description": "Timeless: This item gains 10 Health, 30 Mana and 3 Ability Power every 60 seconds up to 10 times. Eternity: Taking damage from champions restores 10% of the damage as Mana.",

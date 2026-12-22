@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Nautilus-Q",
   "name": "Dredge Line",
   "description": "Nautilus hurls his anchor forward. If it hits an enemy, Nautilus drags himself and the target together, dealing 85/125/165/205/245 (+90% AP) magic damage and Stunning them briefly.",

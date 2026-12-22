@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Quinn-E",
   "name": "Vault",
   "description": "Quinn dashes to an enemy, dealing 40/65/90/115/140 (+20% bonus AD) physical damage and marking them with Harrier. Quinn then leaps backwards from the target, slightly Knocking them Back and Slowing them by 50%, decaying over 1.5 seconds.",

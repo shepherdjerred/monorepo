@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773165",
   "name": "Morellonomicon",
   "description": "Morello's Hatred: Dealing magic damage to enemy champions below 40% Health inflicts Grievous Wounds for 4 seconds.",

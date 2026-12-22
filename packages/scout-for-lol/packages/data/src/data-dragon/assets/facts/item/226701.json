@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "226701",
   "name": "Opportunity",
   "description": "Preparation: After being out of combat with Champions for 8 seconds gain Lethality. Extraction: When a champion that you damaged within 3 seconds dies, gain 200 decaying Move Speed for 1.5 seconds.",

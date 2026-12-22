@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Tristana-R",
   "name": "Buster Shot",
   "description": "Tristana fires a massive cannonball, dealing 225/275/325 (+70% bonus AD) (+100% AP) magic damage to the target, Knocking Back and Stunning them and surrounding enemies for 0.4/0.55/0.7 seconds.",

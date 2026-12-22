@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Leblanc-W",
   "name": "Distortion",
   "description": "LeBlanc dashes then deals 75/115/155/195/235 (+90% AP) magic damage to nearby enemies. For 4 seconds after dashing, LeBlanc can Recast.",

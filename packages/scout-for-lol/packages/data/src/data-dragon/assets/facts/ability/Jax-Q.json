@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Jax-Q",
   "name": "Leap Strike",
   "description": "Jax leaps to a friendly or enemy unit or ward, dealing 65/105/145/185/225 (+100% bonus AD) physical damage if it is an enemy.",

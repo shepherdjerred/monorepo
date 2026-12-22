@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Rammus-Q",
   "name": "Powerball",
   "description": "Rammus curls into a ball, gaining 25-39.1% (based on level) Move Speed, accelerating up to 150-234.6% (based on level) Move Speed over 6 seconds.",

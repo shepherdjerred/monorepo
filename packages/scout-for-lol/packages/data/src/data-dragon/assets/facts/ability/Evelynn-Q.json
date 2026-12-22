@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Evelynn-Q",
   "name": "Hate Spike",
   "description": "Evelynn strikes with her Lasher, dealing 25/30/35/40/45 (+25% AP) magic damage to the first enemy hit and causing Evelynn's next 3 Attacks or Abilities on that unit to deal an additional 15/25/35/45/55 (+25% AP) magic damage.",

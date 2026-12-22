@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zeri-E",
   "name": "Spark Surge",
   "description": "Zeri dashes a short distance and vaults over any terrain she touches, greatly extending the dash range.",

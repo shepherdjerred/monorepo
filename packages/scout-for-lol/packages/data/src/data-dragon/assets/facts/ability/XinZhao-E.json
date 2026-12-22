@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "XinZhao-E",
   "name": "Audacious Charge",
   "description": "Xin Zhao charges an enemy, dealing 50/75/100/125/150 (+120% AP) magic damage to nearby enemies and Slowing them by 30% for 0.5 seconds.",

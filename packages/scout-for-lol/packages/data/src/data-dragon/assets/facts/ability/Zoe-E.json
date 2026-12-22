@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zoe-E",
   "name": "Sleepy Trouble Bubble",
   "description": "Zoe dropkicks a bubble that deals 70/110/150/190/230 (+45% AP) magic damage, lingering as a trap if it hits nothing. The bubble's range is extended when flying over terrain.",

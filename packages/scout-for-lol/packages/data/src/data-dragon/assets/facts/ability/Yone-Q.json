@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Yone-Q",
   "name": "Mortal Steel",
   "description": "Yone thrusts forward, dealing 25/50/75/100/125 (+105% AD) physical damage. On hit, grants a stack for 6 seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kaisa-W",
   "name": "Void Seeker",
   "description": "Kai'Sa fires a void blast that deals 30/55/80/105/130 (+130% AD) (+45% AP) magic damage, applies 2 stacks of Plasma, and grants True Sight of the first enemy hit for 4 seconds.",

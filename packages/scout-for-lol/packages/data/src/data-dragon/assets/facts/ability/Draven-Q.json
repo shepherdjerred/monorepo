@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Draven-Q",
   "name": "Spinning Axe",
   "description": "Draven readies a Spinning Axe, causing his next Attack to deal an additional 40/45/50/55/60 (+75/85/95/105/115% bonus AD) physical damage and ricochet into the air. If Draven catches it, he readies another Spinning Axe.",

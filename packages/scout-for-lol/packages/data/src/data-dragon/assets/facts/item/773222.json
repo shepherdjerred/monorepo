@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773222",
   "name": "Mikael's Crucible",
   "description": "Mana Font: Increases Mana Regen by 1% for every 1% of missing Mana.Active 180s Removes all Stuns, Slows, Taunts, Fears, Silences, Blinds, and Immobilizes on an allied champion and Heals that champion for 150 (+10% of maximum Health).",

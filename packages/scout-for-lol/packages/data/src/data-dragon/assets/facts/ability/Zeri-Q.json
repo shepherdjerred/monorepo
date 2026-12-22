@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Zeri-Q",
   "name": "Burst Fire",
   "description": "Zeri fires a burst of 7 rounds that deals 22/26/30/34/38 (+102/104/106/108/110% AD) physical damage to the first enemy hit. This Ability is treated as an Attack.",

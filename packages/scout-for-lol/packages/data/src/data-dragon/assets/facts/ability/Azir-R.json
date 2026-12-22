@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Azir-R",
   "name": "Emperor's Divide",
   "description": "Azir summons a wall of armored soldiers that charges forward, Knocking Back enemies and dealing 200/400/600 (+75% AP) magic damage. The soldiers remain, blocking enemy paths for 5 seconds.",

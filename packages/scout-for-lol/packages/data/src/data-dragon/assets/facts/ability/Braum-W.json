@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Braum-W",
   "name": "Stand Behind Me",
   "description": "Braum leaps to an allied champion or minion. On arrival, Braum grants the target 20/25/30/35/40 (+12% bonus Armor) Armor and 20/25/30/35/40 (+12% bonus Magic Resist) Magic Resist for 3 seconds.",

@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ornn-Q",
   "name": "Volcanic Rupture",
   "description": "Ornn slams the ground, creating a fissure dealing 20/45/70/95/120 (+110% AD) physical damage and Slowing by 40% for 2 seconds. A pillar of rock forms at the fissure's end for 4 seconds.",

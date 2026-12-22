@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Mordekaiser-W",
   "name": "Indestructible",
   "description": "Passive: Mordekaiser stores 45% of the damage he deals and 7.5% of the damage he takes. Active: Mordekaiser gains the stored damage as Shield.",

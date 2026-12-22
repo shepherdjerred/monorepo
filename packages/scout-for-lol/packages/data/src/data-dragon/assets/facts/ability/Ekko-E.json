@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Ekko-E",
   "name": "Phase Dive",
   "description": "Ekko dashes and empowers his next Attack to have bonus range, teleport him to his target, and deal an additional 50/75/100/125/150 (+40% AP) magic damage.",

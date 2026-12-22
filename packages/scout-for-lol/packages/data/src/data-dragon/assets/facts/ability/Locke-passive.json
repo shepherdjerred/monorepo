@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Locke-passive",
   "name": "Silver Stake",
   "description": "Locke's attacks deal additional magic damage On-Hit, increased based on enemy missing Health.",

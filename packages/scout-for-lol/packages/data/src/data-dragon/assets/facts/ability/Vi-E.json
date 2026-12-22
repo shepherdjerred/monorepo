@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Vi-E",
   "name": "Relentless Force",
   "description": "Vi's next Attack deals 10/35/60/85/110 (+110% AD) (+100% AP) physical damage to the target and enemies behind them.",

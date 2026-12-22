@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "MonkeyKing-E",
   "name": "Nimbus Strike",
   "description": "Wukong dashes to an enemy, sending out Clones that mimic the dash to up to 2 additional enemies nearby. Each enemy struck takes 80/120/160/200/240 (+100% AP) magic damage.",

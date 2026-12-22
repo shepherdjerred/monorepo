@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Taliyah-E",
   "name": "Unraveled Earth",
   "description": "Taliyah scatters loose stones in an area, Slowing enemies hit by 20% and dealing 70/115/160/205/250 (+70% AP) magic damage.",

@@ -447,8 +447,8 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "The helmeted face is angled down and toward the right with the glowing eye and bared teeth, though the pose is dynamic and the head is somewhat frontal.",
-      "imageSha256": "4a51eb093c8b2b0fa55c81e9a70dfce9d2f106f5bb02e4e78997e2bc19a238d2",
+      "note": "The helmeted face is angled down and toward the right, with the snarling mouth and glowing eye pointing right; the turn is moderate.",
+      "imageSha256": "6ecbdbdef41926627972685b16862147867f49ab5666a3c2fa662451f6b20f43",
       "source": "model"
     },
     "Jade_Ahri_0.jpg": {
@@ -457,7 +457,7 @@
       "mirrorSafe": true,
       "confidence": "high",
       "note": "",
-      "imageSha256": "d945d22eb73def929754393aebf55f52ac2aebbbc219c300816ddca68bbae187",
+      "imageSha256": "5afbef28257c8118c54f4e9aa56706a4843b2f9bb8071154afac9a13309fc204",
       "source": "model"
     },
     "Jade_Akali_0.jpg": {
@@ -465,8 +465,8 @@
       "focusX": 0.47,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Her back is to the camera and she looks over her shoulder toward the left, with the face turned slightly left; the body leans the same way.",
-      "imageSha256": "7ca5aa834b2dfb043413717eaed70d72d92bd3f863402ee1ea54116e21b17ded",
+      "note": "Her back is to the camera, but her head looks over her shoulder toward the viewer's left, so the face decides the call.",
+      "imageSha256": "4355b383afc3564fd5bea48fac3805d700037552104d04b3b6006f1317dea4b3",
       "source": "model"
     },
     "Jade_Alistar_0.jpg": {
@@ -474,8 +474,8 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Alistar charges almost straight at the camera; the face is nearly square on, with only a slight turn, so it is a borderline call.",
-      "imageSha256": "0bb70350bc716046ece51d67440a9dfe8398258f69d39a0b9fcd46bc8770ba8f",
+      "note": "Alistar charges almost straight at the camera; his face is square-on with only a very slight lean, so no clear side.",
+      "imageSha256": "786bb59dbe147ebec576ae40d8477b08efaccac504fe2761f76c5eae0d5e62b1",
       "source": "model"
     },
     "Jade_Amumu_0.jpg": {
@@ -483,26 +483,26 @@
       "focusX": 0.49,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is nearly square to the camera, with the right eye slightly smaller and the head turned only a touch to the right; no text or emblems.",
-      "imageSha256": "f5a6cc412570a35140f0281d968719abbf7188a4d94912f16f1e52251947c5e1",
+      "note": "Face is nearly square to the camera, with only a slight turn; the eyes are almost symmetric and there is no text or logo.",
+      "imageSha256": "c434b8cf9ea5f473d14badf2a7e2ad2ac3c01ac979700966eb7d23ada596c8a7",
       "source": "model"
     },
     "Jade_Anivia_0.jpg": {
-      "facing": "right",
-      "focusX": 0.61,
+      "facing": "left",
+      "focusX": 0.6,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "The beak and head point up and to the right in profile, while the body is mostly frontal with wings spread symmetrically.",
-      "imageSha256": "9db00d00e59b68c7ec6afee3890dae59f20a1712468b440f7a311cd337f1f38a",
+      "note": "The head is tilted up with the beak open toward the left, while the body is mostly frontal with wings spread symmetrically.",
+      "imageSha256": "63ab4a86ff9091a084dac342702e1245a5090d0efb7b4a3aff338400be8e3427",
       "source": "model"
     },
     "Jade_Annie_0.jpg": {
       "facing": "center",
-      "focusX": 0.49,
+      "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is nearly square to the camera with a slight turn toward the left, and her glare is directed at the viewer; no text or logos appear.",
-      "imageSha256": "af0c11c71a7f9bce81460297c16aae96389f21f99952f6dcad6221b36c4b30c3",
+      "note": "Face is nearly square to the camera with a slight turn toward the left; her raised fire hand is on the left and her body angles slightly that way.",
+      "imageSha256": "edb0ba3ce8688cf8419e56bbb31fbd4c5650fd2b1b0257c291efc327c66cf59b",
       "source": "model"
     },
     "Jade_Ashe_0.jpg": {
@@ -510,8 +510,8 @@
       "focusX": 0.54,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is turned slightly toward the viewer's right with the body angled that way, though the gaze is nearly frontal.",
-      "imageSha256": "0769c901f100a1de9d73782e64a39d7330290d685d3b5a0452ee8841b9a472db",
+      "note": "Face is turned slightly toward the viewer's right with the gaze angled that way, while the body is nearly square to the camera.",
+      "imageSha256": "b30a824e3fecbb1f7c8a865c6a654d1bd7ccccf6c9168bf30899a4290df21dac",
       "source": "model"
     },
     "Jade_Blitzcrank_0.jpg": {
@@ -525,20 +525,20 @@
     },
     "Jade_Brand_0.jpg": {
       "facing": "center",
-      "focusX": 0.52,
+      "focusX": 0.53,
       "mirrorSafe": true,
-      "confidence": "medium",
-      "note": "Brand's head and torso are mostly square to the camera, with only a very slight lean toward the left.",
-      "imageSha256": "daab7f56a243162394bcdd1c2b6a2749e9ec4c0cfeb9f14b33bc194ffd1668cd",
+      "confidence": "high",
+      "note": "",
+      "imageSha256": "f7f85075b4e23aea2bba2a7fd71541aa4771c6bd6ef8b6bf5f31b847da33fdff",
       "source": "model"
     },
     "Jade_Caitlyn_0.jpg": {
-      "facing": "center",
-      "focusX": 0.49,
+      "facing": "left",
+      "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is nearly square to the camera with only a slight tilt toward the left under the hat brim, and the body is frontal with no clear lean.",
-      "imageSha256": "40a7ffc70645cd3085bed3b9fc3b6995314669b8a04bb725c622ace015eb388a",
+      "note": "Face is turned slightly toward the viewer's left with the gaze angled left, while the torso is nearly frontal.  No readable text or logos appear.  The head is close to the horizontal center of the frame.  .",
+      "imageSha256": "62398363e3a1a459268d4a9e02f7984592ca1a48f80e2d5da06640da834c8ac3",
       "source": "model"
     },
     "Jade_Chogath_0.jpg": {
@@ -546,8 +546,8 @@
       "focusX": 0.52,
       "mirrorSafe": true,
       "confidence": "high",
-      "note": "Cho'Gath looks straight at the camera with symmetrical horns and eyes, and the image has no text or logos.",
-      "imageSha256": "1a7cce8b546215c9f91d5cef450c0e32906b5c069dd5fe896eb916bff59e0e0c",
+      "note": "Cho'Gath's face looks straight at the camera with symmetrical eyes and horns, and there is no text or logo.",
+      "imageSha256": "368eecfca3789a571e79c35f988371b0c5c2c9c61e30d143737e4a2fb8d12619",
       "source": "model"
     },
     "Jade_Corki_0.jpg": {
@@ -555,71 +555,71 @@
       "focusX": 0.52,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Corki's face looks nearly straight at the viewer, but the plane body angles toward the lower left, so the lean is slight.",
-      "imageSha256": "ba5d7694561f7909a4a5a109670c208709484c0fa6d7494c6112a767ef728e7b",
+      "note": "Corki looks nearly straight at the camera with a slight lean, while his plane's nose points toward the lower left, so face is used for facing.",
+      "imageSha256": "b525d0806fc6bc2c86365d5f9eb1fe2608a6e82f9c3a39561464c958410e1525",
       "source": "model"
     },
     "Jade_DrMundo_0.jpg": {
       "facing": "center",
-      "focusX": 0.49,
-      "mirrorSafe": true,
+      "focusX": 0.5,
+      "mirrorSafe": false,
       "confidence": "medium",
-      "note": "Face and torso are nearly square to the camera, with only a slight head tilt, so center was chosen over a side.",
-      "imageSha256": "9fe341d0179bf9a3fa87e9eb023791d8ae601e70cdb061c931e9a377829b82c6",
+      "note": "Face is nearly square to the camera with a slight tilt; a small logo patch on the chest of the coat has text that would read backwards if mirrored.",
+      "imageSha256": "bad3aa1ffbce577bcf90fc56b74de9c3e6d6a4d75367b0141d4ea3573a839140",
       "source": "model"
     },
     "Jade_Elise_0.jpg": {
       "facing": "center",
       "focusX": 0.5,
       "mirrorSafe": true,
-      "confidence": "high",
-      "note": "",
-      "imageSha256": "34203cbb37febb38907581c44e8cf1244d5ac69668dd2075428f5da2d7621a06",
+      "confidence": "medium",
+      "note": "Face and torso are nearly square to the camera, with only a slight head tilt, so no side clearly dominates.",
+      "imageSha256": "7c5bc1ba44c479dc22febff1ee6d1fea4210185342c1f432dfcfe562a2fda4fa",
       "source": "model"
     },
     "Jade_Evelynn_0.jpg": {
       "facing": "right",
-      "focusX": 0.5,
+      "focusX": 0.49,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is turned slightly toward the viewer's right while the bare shoulder and body lean to the left, so the face decides; the head is near square to the camera.",
-      "imageSha256": "80598ac1ed5ec1cf6e4d8f47b839b8a73f8b89177d00e5e5a6f9e2d73fbd3e51",
+      "note": "Her face is turned slightly toward the viewer's right with a sidelong gaze, while her bare shoulder and body angle toward the left, so the face decided it.",
+      "imageSha256": "4d08dc4a84ea238cfd6d8e792fcab71a3514fa098d104faa564c66add56ae5eb",
       "source": "model"
     },
     "Jade_Ezreal_0.jpg": {
-      "facing": "center",
-      "focusX": 0.49,
+      "facing": "left",
+      "focusX": 0.48,
       "mirrorSafe": true,
-      "confidence": "low",
-      "note": "Face is nearly square to the camera with a slight tilt, while the armored gauntlet thrusts toward the viewer on the right; no clear lean either way.",
-      "imageSha256": "14d65725fb87147fa752bd7f10fbdfa7d98c89048538a2d24e72048a6c14cbf0",
+      "confidence": "medium",
+      "note": "Face is turned slightly toward the viewer's left with his gaze angled that way, while the gauntlet arm extends toward the camera on the right; the face decides the call.",
+      "imageSha256": "06279545481e63a6c558b0fde6a9015432f98f981642012b2d3ea3d0d840f9b8",
       "source": "model"
     },
     "Jade_Fiddlesticks_0.jpg": {
       "facing": "right",
-      "focusX": 0.5,
+      "focusX": 0.49,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "The gaping toothed maw and head tilt toward the lower right, though the body trails off to the left, so the lean is somewhat subtle.",
-      "imageSha256": "aea5386de9362cbaa0e5bbc4d4df4bfbf0842ffa023ab8b3a7cb4a9d1ee1e279",
+      "note": "The gaping toothed maw and head are angled toward the lower right while the body hunches back to the left; face used over body.",
+      "imageSha256": "69cae697721d7463eac788c924f0db7a454167885bf5fb932a39b6df927d37f6",
       "source": "model"
     },
     "Jade_Fiora_0.jpg": {
       "facing": "left",
-      "focusX": 0.49,
+      "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Her sword arm extends toward the left and her face is turned slightly left, but her gaze looks back toward the viewer, so the facing is subtle.  The rose window has no readable text.",
-      "imageSha256": "809e4cfe1fb0ca2a738a608f4276dc964a5b48b18611c0d492cb90fb3976429d",
+      "note": "Her sword arm extends toward the left and her head is turned slightly left, but her gaze looks back toward the camera with her torso leaning right.",
+      "imageSha256": "c2f0810257f2be5e6e81d5d449103ecaf3efb23c2d0877d4ea00a9177f3fe3d7",
       "source": "model"
     },
     "Jade_Fizz_0.jpg": {
       "facing": "left",
-      "focusX": 0.52,
+      "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Fizz's face is turned slightly toward the viewer's left and his trident extends leftward, but his head is nearly front-on.",
-      "imageSha256": "60200779d878dec48191dae615689c2e35fa9117f7d46502c2cd5f4675e92801",
+      "note": "Face is turned three-quarters toward the viewer's left, with the eye and snout pointing left, and the trident extends left; the body is fairly frontal.",
+      "imageSha256": "f9276bb229a5169252879ea8d832b53ea4a4db2c0ef8d0c600a1f0c97c9e218f",
       "source": "model"
     },
     "Jade_Galio_0.jpg": {
@@ -627,8 +627,8 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Galio looks down at the camera from a low angle; the head is nearly square to the viewer with only a slight tilt, so the body has no clear lean.",
-      "imageSha256": "ddf6d12e3e50696f194a369ab0479a229a8a3dc83484a88ddffe868732203b93",
+      "note": "Galio looks down at the camera from a low angle with his face nearly square on, perhaps turned slightly toward the viewer's left, and his body has no clear lean.",
+      "imageSha256": "de2c69326c2953a166d5dd1e64d6a5b709671ac0bc5c3c0e2c6c623067481bd7",
       "source": "model"
     },
     "Jade_Gangplank_0.jpg": {
@@ -636,17 +636,17 @@
       "focusX": 0.51,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face looks nearly straight at the camera with only a slight lean, so it is treated as square-on.",
-      "imageSha256": "03955066105fd74761715bf34c466fcb51d2ebe8035d7f50a0d56d329064a88c",
+      "note": "Face is nearly square to the camera with only a slight tilt, and the body is frontal with no clear lean; no text or emblems.",
+      "imageSha256": "baee1f6484fcf9465ead9d1c65bbc8e9645e21965742ef2c7ddecc15211adfd4",
       "source": "model"
     },
     "Jade_Garen_0.jpg": {
-      "facing": "right",
+      "facing": "left",
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is turned slightly toward the viewer's right with the body twisting and leaning right, though the head is nearly frontal.",
-      "imageSha256": "067251a4f632b62d8fdfda3efe83845ba57a6f7c8f79f130a5e202414193c868",
+      "note": "Face is nearly frontal but turns slightly toward the viewer's left, and the body twists with the large pauldron on the left side.",
+      "imageSha256": "a7c363af03f7c828599a5cec9391df8d583840067152825e06d72afdebc13ded",
       "source": "model"
     },
     "Jade_Gragas_0.jpg": {
@@ -654,8 +654,8 @@
       "focusX": 0.54,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face and body are nearly square to the camera, with only a slight lean; no text or logos are visible.",
-      "imageSha256": "49118755993623fbc28df69903df63f1626e678a70ab5af13c6e25d27df0c867",
+      "note": "Gragas looks nearly straight at the camera with only a faint lean; the barrel on the left has no readable text.",
+      "imageSha256": "eaa09f949655f034dcfd47978144f45b5a6eabebdda2de4a7196e601e49f88c5",
       "source": "model"
     },
     "Jade_Graves_0.jpg": {
@@ -663,26 +663,26 @@
       "focusX": 0.56,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Head is turned slightly toward the viewer's left with the gaze toward the camera; shoulders and raised gun arm also angle left.  No readable text or logos.",
-      "imageSha256": "761727f128a3fed84d609fd57b87c073ca8687a91ad078885a7b1436e944b63f",
+      "note": "Face is turned slightly toward the viewer's left with gaze toward the camera, and the body leans left with the gun raised on that side.",
+      "imageSha256": "19d1af0d172a0f400a327ec1dce0b58cacc88e2c01233dd187dc77b051301f2d",
       "source": "model"
     },
     "Jade_Hecarim_0.jpg": {
-      "facing": "center",
+      "facing": "left",
       "focusX": 0.52,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Helmeted head and armored torso face the camera nearly square, with only a slight lean toward the left as the arm swings the weapon that way.",
-      "imageSha256": "63a29458d4b817c034a5c253eaa52c82ec20e982cc464870457dfac71cc800cd",
+      "note": "Hecarim's helmeted head is turned slightly toward the viewer's left, and his body and sword arm extend left, though the face is nearly frontal. ",
+      "imageSha256": "f6a76553bb0b82bb792e542f5a9c0a773874de676b2261198c0151274def647c",
       "source": "model"
     },
     "Jade_Heimerdinger_0.jpg": {
-      "facing": "center",
-      "focusX": 0.47,
+      "facing": "left",
+      "focusX": 0.46,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is nearly square to the camera with only a slight lean left; no text or logos are present.",
-      "imageSha256": "30ed1514aa7289b77ca89a4e066dcfc79db51129f8063d67672a76ebc3e9da94",
+      "note": "Face is nearly frontal but turns slightly toward the viewer's left, and he holds his gadgets out to the left.",
+      "imageSha256": "432c03232fc7309528b1bc2179ac1fd27b3bdfcd9fd6a1b4aba0eac949978820",
       "source": "model"
     },
     "Jade_Irelia_0.jpg": {
@@ -690,8 +690,8 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is nearly square to the camera with only a slight turn; body leans subtly, so the call is close to the center threshold.",
-      "imageSha256": "af195709df0f538edc3a0ae327da9fb52a5e4c77bdf1697170666034e4be0a36",
+      "note": "Face is nearly square to the camera with only a slight turn, and her gaze is level and forward; the body angles slightly to the viewer's left.",
+      "imageSha256": "debfa4d1d68431ebd205c96e40e5a87bec4826a581b6e7ec2ecd7d351d11a1c3",
       "source": "model"
     },
     "Jade_Janna_0.jpg": {
@@ -700,34 +700,34 @@
       "mirrorSafe": true,
       "confidence": "high",
       "note": "",
-      "imageSha256": "047bf5398b31bf510775fcfc3e0234090589b606bd139187b9cc442f1255b605",
+      "imageSha256": "66b3737369da893e6e9f63dd5aeeb3bcc9eab1d3e5d2ef0a87cbaaf02d19ac3b",
       "source": "model"
     },
     "Jade_JarvanIV_0.jpg": {
       "facing": "left",
-      "focusX": 0.53,
+      "focusX": 0.52,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is turned slightly toward the viewer's left with a snarl and the body is near frontal, so the lean is subtle; no readable text is present.",
-      "imageSha256": "b3ef01eb8397762f3af866546e9eb5b59213b0deb4e683fb6b54ec0e13fb8614",
+      "note": "Face is turned slightly toward the viewer's left in a three-quarter view with a grimace, while the torso is nearly frontal.",
+      "imageSha256": "2b759d0c46187bca79e8a0c0ff7e4c690b55c1fcd5793fe81a4faba7698ba830",
       "source": "model"
     },
     "Jade_Jax_0.jpg": {
-      "facing": "center",
+      "facing": "right",
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "The masked face is nearly square to the camera with only a slight tilt, and the body hunches forward with the lamppost angled toward the right, so there is no clear lean.",
-      "imageSha256": "5d1ad9d6c45fe6c2f97758cb58df9668b64e1dfc3a8b9f18e261116dafee7c57",
+      "note": "The masked face is turned slightly toward the viewer's right and his body leans right, with the lamp post held toward that side.",
+      "imageSha256": "013bdc0f0e31261bbe1444f083ae18f6aa4ad9890f265cd76e4016c5e7ae853d",
       "source": "model"
     },
     "Jade_Karma_0.jpg": {
       "facing": "left",
       "focusX": 0.53,
       "mirrorSafe": true,
-      "confidence": "medium",
-      "note": "Her face is turned slightly toward the viewer's left and her extended arm and fan point left; no readable text or logos appear.",
-      "imageSha256": "3aedd54e9f352b2bc5180f9bdcd7ef32f50cb3541a35b3b294fbb09e6173f366",
+      "confidence": "high",
+      "note": "",
+      "imageSha256": "4669d6567fd85857324b84e1b57a90c5009e7da25284c805cf5ba78edfa3e249",
       "source": "model"
     },
     "Jade_Karthus_0.jpg": {
@@ -735,8 +735,8 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face and torso are nearly square to the camera with only a very slight turn, so no side is clearly favored.",
-      "imageSha256": "e71f4b75645444641adfce1c6f35618b32c96e1612451a3145c554ddbacd7d78",
+      "note": "Face and torso are nearly square to the camera, with only a very slight turn, so center is chosen.",
+      "imageSha256": "56a35484312d09c2da2305333142d2d1858f9762a2f72a1a9cfa83727c66b3cb",
       "source": "model"
     },
     "Jade_Kassadin_0.jpg": {
@@ -744,17 +744,17 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "high",
-      "note": "",
-      "imageSha256": "f56436bd018e0c146da23225d1376046159e3cd1f5c6988896b5a5f585c1e6cf",
+      "note": "Kassadin is shown square to the camera with a symmetrical helmet and torso, and no text or logos appear.",
+      "imageSha256": "39163ad5f4d4e711fd6900434f77e7ac847b7b052d3752e5e1ad9ceac0e084e7",
       "source": "model"
     },
     "Jade_Katarina_0.jpg": {
       "facing": "left",
-      "focusX": 0.49,
+      "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is turned slightly toward the viewer's left with her gaze toward the camera, while her body lunges toward the left foreground; no text or logos.",
-      "imageSha256": "51501fb517226563de89d3df679be4279e67fa4d9ed35820929cc1f5adab09bc",
+      "note": "Her face is turned slightly toward the viewer's left with her gaze toward the left, and her body lunges toward the left foreground, but the head is close to square on.",
+      "imageSha256": "bb8b7824a5425fd227c0f43e9661f0a291f3a8de1abc827837e1a8aaf35d3752",
       "source": "model"
     },
     "Jade_Kayle_0.jpg": {
@@ -771,8 +771,8 @@
       "focusX": 0.52,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Eyes look toward the viewer's left and the extended arm and shuriken point left, though the face is nearly frontal.",
-      "imageSha256": "7264f545d4d906fe59b994216afbce9c676aab5ac1c5dd1ba8eb68d2383421b9",
+      "note": "Face is turned in three-quarter view with eyes glancing toward the left, and the outstretched arm and shuriken point left.",
+      "imageSha256": "67fad3942d674865548d96391bbabd58fe57ca50c7dfeb789b6016a68bac6fec",
       "source": "model"
     },
     "Jade_KogMaw_0.jpg": {
@@ -780,17 +780,17 @@
       "focusX": 0.55,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Head looks nearly square to the camera with a slight lean toward the right, so it reads as center with low lean.",
-      "imageSha256": "6fa74d3b28e7d6b5e86f373b85e96b1935b8ff0ba235a3ef1d9e92c689966059",
+      "note": "Kog'Maw's wide-open mouth faces the camera nearly head-on, though the head tilts very slightly left.",
+      "imageSha256": "ccf0337b92296f1bc40b0948ac746edfbefb7f017cc3ce50a87679cbe75332c8",
       "source": "model"
     },
     "Jade_LeeSin_0.jpg": {
       "facing": "left",
-      "focusX": 0.49,
+      "focusX": 0.48,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is nearly frontal with a slight turn toward the left, and the kicking leg and body extend toward the left foreground.",
-      "imageSha256": "e8ca768fd8a09c4040645bcc473521272de7c2985c4e9323da8cfebc977ba047",
+      "note": "His head is turned slightly toward the left, and his leg kicks toward the left foreground while one arm extends right, so the face decides the call.",
+      "imageSha256": "c403bd419dcfda77278cfe756bd0281f941045afd5e2e905d19952160e7c9f24",
       "source": "model"
     },
     "Jade_Leona_0.jpg": {
@@ -798,35 +798,35 @@
       "focusX": 0.48,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face turns slightly toward the viewer's left while the shield and body angle to the right, so the face decides.",
-      "imageSha256": "53fc589942b60213434cac05e3b7551f5f2b752ada2f1c5b8d5f16b6fbc9ba7a",
+      "note": "Face and gaze turn toward the viewer's left while the torso is mostly frontal; the sun shield is an emblem but is symmetric enough to mirror.",
+      "imageSha256": "c6ab0267acfc20e690d69a2df2aa614bc8b9a45867b8992ba95fd3b5164c6294",
       "source": "model"
     },
     "Jade_Lucian_0.jpg": {
       "facing": "right",
-      "focusX": 0.52,
+      "focusX": 0.51,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "His face is turned slightly toward the viewer's right while his gun arm extends to the left, so the face decides the call.",
-      "imageSha256": "14ceb3caec6e8c6b789ff201921886b697488ef23775b65a17364c40c83b19aa",
+      "note": "Face is turned toward the viewer's right while his gun arm points up-left; face takes priority over the body.",
+      "imageSha256": "66e9b07454a99c77607a20aa6fa80f983eb5ddd551ca1feb307a9fb3ac49ba03",
       "source": "model"
     },
     "Jade_Lulu_0.jpg": {
       "facing": "left",
-      "focusX": 0.5,
+      "focusX": 0.49,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Lulu hangs upside down with her face turned toward the left, where Pix floats, though her body is mostly vertical.",
-      "imageSha256": "94b55e96564497d3a5f9de51fd2c7caaaae208605673e2ddcae0351884321ce9",
+      "note": "Lulu hangs upside down; her face is turned toward the viewer's left, looking at Pix the fairy, though the body hangs nearly vertical.",
+      "imageSha256": "41d678ee3fefb4da17cf58ad6f6069f35348c00676dd2b61e28306130bf341f5",
       "source": "model"
     },
     "Jade_Lux_0.jpg": {
       "facing": "right",
-      "focusX": 0.48,
+      "focusX": 0.47,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is turned slightly toward the viewer's right with her gaze to that side, while the torso is nearly frontal and the hair blows right.",
-      "imageSha256": "6ce4529993f5178f42f9192e93625548c68fc7352fa3ee6a512c783afc67e8a3",
+      "note": "Face is turned slightly toward the viewer's right with a gaze to the right, while the body is mostly frontal, so the lean is subtle.",
+      "imageSha256": "3ecda74d360e5ebccb79c341c39a5c41c1b179abe55135032148fc66f5a2a77a",
       "source": "model"
     },
     "Jade_Malphite_0.jpg": {
@@ -835,7 +835,7 @@
       "mirrorSafe": true,
       "confidence": "high",
       "note": "",
-      "imageSha256": "ed95ba155bcfc67947295e97f083754e11f178ad1f12a9441758005a86e6cab7",
+      "imageSha256": "3a76c0e74a0d2c5f1180c0a7a59669400f14f5d2ef4e81f436b93100ee6a59e0",
       "source": "model"
     },
     "Jade_Malzahar_0.jpg": {
@@ -843,8 +843,8 @@
       "focusX": 0.52,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face looks nearly square to the camera with glowing eyes, while the outstretched casting arm reaches left and the body leans slightly that way.",
-      "imageSha256": "cfb2e9664eb13604e1406491bf5626c0b43f5fd1c841d196a3fd24db1ee6a1fc",
+      "note": "Face is nearly square to the camera, though the outstretched glowing hand reaches toward the left and the body leans slightly that way.",
+      "imageSha256": "b0a8247452dafdd74050f1489f39bf44fe7beb8219902bf42fdb01f919e96f35",
       "source": "model"
     },
     "Jade_MasterYi_0.jpg": {
@@ -852,8 +852,8 @@
       "focusX": 0.48,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "The glowing eye lights on the helmet point toward the viewer's left, and the body leaps with a leftward lean, though the pose is dynamic and the face is partly obscured.",
-      "imageSha256": "4e4a54ebb2f8d99bdcde6122b090331b26957dbac5cc95e32d4e2baeff6d2659",
+      "note": "Face with the glowing visor is turned toward the viewer's left and the braided beard trails left, while the body leaps toward the lower right.",
+      "imageSha256": "78ed07e69a0e002baa6a77b6d54f743d3b729356be2dcff9505f58af2c586ec2",
       "source": "model"
     },
     "Jade_MissFortune_0.jpg": {
@@ -861,8 +861,8 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "high",
-      "note": "Her face is in profile blowing a kiss toward the left, though her extended pistol points right.",
-      "imageSha256": "def3c8d0b83f0f991b9782117a2fa30d10a3eee2c6b26d172ea6e0c8d7124609",
+      "note": "",
+      "imageSha256": "b3501f90cb584da4ed243530bf9b6ee95bdf4a639d999d63f1faed2999dbec36",
       "source": "model"
     },
     "Jade_Mordekaiser_0.jpg": {
@@ -870,8 +870,8 @@
       "focusX": 0.52,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Helmet and red eyes face the camera nearly square, while the body is angled slightly with the large pauldron on the right and the mace over the left shoulder.",
-      "imageSha256": "e073466cb4fa822606bd268e8d7246030823d8945a362a304844a2f48cb466f9",
+      "note": "The helmet and glowing red eyes look nearly straight at the camera, and the body is square with only a slight lean; the mace rests over his left shoulder toward the image's left.",
+      "imageSha256": "228c00a08a25462fc8186bb7124c0979a507465a1c3445232553185ad401ce92",
       "source": "model"
     },
     "Jade_Morgana_0.jpg": {
@@ -879,44 +879,44 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is turned slightly toward the viewer's left with the gaze angled that way, though the shoulders and wings are fairly frontal.",
-      "imageSha256": "381d15f5705a9c8ff6b20d51ba44019b2737b6c68577799693891f83233be45b",
+      "note": "Her face is turned slightly toward the viewer's left with her gaze angled down and left, while her torso is twisted toward the right.",
+      "imageSha256": "98bbb4a3c3ef51d2ef28a08478da5d23378c1df6325224120b1d0f4413179929",
       "source": "model"
     },
     "Jade_Nami_0.jpg": {
-      "facing": "left",
+      "facing": "center",
       "focusX": 0.51,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is turned slightly toward the viewer's left and the body twists that way while she swings the staff, so the turn is subtle.",
-      "imageSha256": "4986be0a2e264d43fdc60d5efb717370fcfa23f940e673790518334168be134d",
+      "note": "Face is nearly square to the camera with only a slight tilt, while the body and staff angle toward the left, so the facing is subtle.",
+      "imageSha256": "9325aec3457b4c763be780d32ba7ff0ad1224a42d4fa9595b6d8a9928e7abdd9",
       "source": "model"
     },
     "Jade_Nasus_0.jpg": {
       "facing": "left",
-      "focusX": 0.51,
+      "focusX": 0.52,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "The snout and snarling jaw point toward the viewer's left while the body is mostly square, so the turn is slight.",
-      "imageSha256": "42b7133f9232f23945b301ad41f2f6133ff1f3ba3f32cde1689f15d523314d8d",
+      "note": "The snout and glowing eye turn slightly toward the viewer's left while the body is mostly frontal with arms spread wide.",
+      "imageSha256": "c858644ee0ac6b2c4f5c424b75e8fcc8ec96f4e0a56b0a729d2b61f7bdbbac3b",
       "source": "model"
     },
     "Jade_Nautilus_0.jpg": {
-      "facing": "left",
-      "focusX": 0.5,
+      "facing": "center",
+      "focusX": 0.47,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Helmet is nearly frontal, but the body lunges toward the left with a huge arm reaching that way, so the pose leans left.",
-      "imageSha256": "ab131333c372401380ffb84cf3a512e40b2f35602cddfd4a544f622de463c2fa",
+      "note": "Helmet and glowing eyes face the camera nearly square, with only a slight lean left as the left arm reaches out toward the blurred anchor.",
+      "imageSha256": "c1374f1802c2291af213e9ab67a0e3b0cd0a3ed725a9c5e98e69a9ab903dfab0",
       "source": "model"
     },
     "Jade_Nidalee_0.jpg": {
       "facing": "center",
-      "focusX": 0.49,
+      "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "She crouches nearly square to the camera with her face turned slightly toward the viewer's right and her eyes locked on the viewer; no text or logos appear.",
-      "imageSha256": "632595c82a0e6cf2b77ee8c379bf0c5b3e698a3fafe07f0d712a562e50152531",
+      "note": "Face and torso are nearly square to the camera with only a slight turn; her spear extends to the right and her crouch leans slightly that way.",
+      "imageSha256": "2530ef327960fb603a4a2c3eee86b618466fde5e2c2d57ee08dccdbd41c1d3d4",
       "source": "model"
     },
     "Jade_Nunu_0.jpg": {
@@ -924,8 +924,8 @@
       "focusX": 0.49,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Nunu's face is turned slightly toward the viewer's left with his gaze to that side, while his body leans back against Willump on the right.  No text or logos appear in the art.",
-      "imageSha256": "f22cdb483884190276e9ae05d91c92d6d255889c7b665c82ff4d12c68ec502f2",
+      "note": "Nunu's face is turned slightly toward the viewer's left while he leans back against Willump, so the turn is subtle.",
+      "imageSha256": "89c98bdba5e8365e6f65ea8a02e09b91cf996eab4d516e393eb8d073995b31ef",
       "source": "model"
     },
     "Jade_Olaf_0.jpg": {
@@ -933,17 +933,17 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Helmeted face is nearly square to the camera with the body leaning slightly left, axe raised on the left side; no text or emblems.",
-      "imageSha256": "6bea999cbf345ee7ef1d55dd09704b18f6b7d6618272ea01f4a43db57bda026c",
+      "note": "Helmeted face is nearly square to the camera with only a slight lean; the axe is raised on the left side of the image.",
+      "imageSha256": "08fbca831640bca52ae4a0723cf03c7691425bc9f43d9e29548b302af5225cf9",
       "source": "model"
     },
     "Jade_Pantheon_0.jpg": {
-      "facing": "left",
-      "focusX": 0.52,
+      "facing": "right",
+      "focusX": 0.53,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "The helmet's nose guard and visor point down and to the left, while the shoulders are mostly square to the viewer, so the lean is subtle.",
-      "imageSha256": "2239c7abfd581d4216144e48327fd5639130a2eb74cefae227b0f8e4e4ad7488",
+      "note": "The helmet's nose guard and visor point down and to the right, and the head is turned slightly right while the shoulders angle left.",
+      "imageSha256": "1a532ebd0f49352ac64953e879dbf594884e426152087a6649e13e23d0304662",
       "source": "model"
     },
     "Jade_Poppy_0.jpg": {
@@ -951,8 +951,8 @@
       "focusX": 0.52,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is turned slightly toward the right with eyes glancing right, while the body is mostly square to the camera; no text or logos present.",
-      "imageSha256": "6da81bab33fed69419ca123282a7bc4d430b1c907220bebaa682bb2f60ab14a3",
+      "note": "Her face is turned slightly toward the viewer's right, with her eyes looking that way, while her arms are crossed and her body is nearly frontal.  No text or emblem is visible.  .",
+      "imageSha256": "76f221aca4979212a5e573ac6b538c1a027387e4ee39557f591c9713ae6e13bb",
       "source": "model"
     },
     "Jade_Quinn_0.jpg": {
@@ -970,16 +970,16 @@
       "mirrorSafe": true,
       "confidence": "high",
       "note": "",
-      "imageSha256": "a1f38762ee6eb231212910bbf043f70c95a78036de7043ef4466b2b8b9f97716",
+      "imageSha256": "59959ce49deb7e0133db98f6759bb424fa35cad828d4c9d5fa81b1215d7d0dc1",
       "source": "model"
     },
     "Jade_Ryze_0.jpg": {
       "facing": "right",
-      "focusX": 0.65,
+      "focusX": 0.64,
       "mirrorSafe": true,
       "confidence": "high",
-      "note": "Face and body lunge toward the right edge; the glowing runes on the arm are decorative tattoos, not readable text.",
-      "imageSha256": "ca47373269b4a6a053a424a4d0ef085a24bfbdc4659876735c91ff6019399337",
+      "note": "Ryze's face and body lunge toward the right edge, toward the glowing portal; the rune glyphs on his arm and body are decorative tattoos, not readable text.",
+      "imageSha256": "69fdc9ac8d90f6027b46145da44c64b251bec1377792de5318b243c6fe0c0b30",
       "source": "model"
     },
     "Jade_Shaco_0.jpg": {
@@ -987,26 +987,26 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face looks nearly square to the camera, with only a slight lean to the right; the body is symmetrical with no readable text or logos.",
-      "imageSha256": "244743b15aa9db719357768d04449a1c2e5ada37cf164e24151654055b103a57",
+      "note": "Face is nearly square to the camera with only a slight turn, and the body is symmetric with no clear lean to either side.",
+      "imageSha256": "fb283acdddd4a967e50a395d61a676e94ed8315451da47831be303306ce876bd",
       "source": "model"
     },
     "Jade_Shen_0.jpg": {
       "facing": "left",
-      "focusX": 0.52,
+      "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "high",
-      "note": "Head is in profile with the glowing eyes and mask pointing toward the left edge.",
-      "imageSha256": "46e609ca34e2f3029cb4af3fd60ea9689d0fa9a62d0912dcfa8e575023175ce2",
+      "note": "",
+      "imageSha256": "4a86a70141d112ea10f5bb5a7ae0f27a117d75fc2c47f3d3ef76a3da86c3869e",
       "source": "model"
     },
     "Jade_Shyvana_0.jpg": {
       "facing": "center",
-      "focusX": 0.5,
+      "focusX": 0.49,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is nearly square to the camera with only a very slight turn; the body is frontal, so it is treated as center.",
-      "imageSha256": "8c9acd4d72a7fc7d728c9e60f2986c76e57f92b22e1febf30ee4121e9ed36f4c",
+      "note": "Face and chest are nearly square to the camera with only a very slight turn, so center is a close call.",
+      "imageSha256": "35274aee8d84f86d08d9ab4ae8b436438bc71331339c07701e06d3a6ef399de8",
       "source": "model"
     },
     "Jade_Singed_0.jpg": {
@@ -1015,7 +1015,7 @@
       "mirrorSafe": true,
       "confidence": "high",
       "note": "",
-      "imageSha256": "0730b46b3a5af4364456ca5de4d3cd75b42d8b6598ce43be93359847b7044749",
+      "imageSha256": "c641486e0e41bc8b32653fe89e317e456eb5f6e01b0003bb2ddc8433227379ce",
       "source": "model"
     },
     "Jade_Sion_0.jpg": {
@@ -1023,17 +1023,17 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face looks nearly straight at the camera with a very slight tilt, and the shoulders are broad and square; the large armored shoulder on the right adds only a faint lean.",
-      "imageSha256": "67f2e77fb77b612e3fd29a8e0a5ec94e423587763f6f40246299f169f3a60fec",
+      "note": "Face is nearly square to the camera with a slight tilt, while the body angles subtly toward the right with the large shoulder armor, so lean is minimal.",
+      "imageSha256": "c408dc0ff0f5a691bbe6d28dba72ac20c749a716ccd7f4186c4e247d08531552",
       "source": "model"
     },
     "Jade_Sivir_0.jpg": {
-      "facing": "center",
-      "focusX": 0.5,
+      "facing": "right",
+      "focusX": 0.53,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face and torso are nearly square to the camera with only a slight turn toward the viewer's left; no readable text, and the small shoulder emblem is not a clear mirror problem.",
-      "imageSha256": "4a1cf067fee52ab729a4b6d75b8e2b72d4e75b241efa71b803d43658bd67d77f",
+      "note": "Her face is turned slightly toward the viewer's right while the body is nearly frontal, so the lean is subtle. No readable text or logos appear. The shoulder emblem is abstract. Mirroring is fine. ",
+      "imageSha256": "0df16680b3fd1d901d54fbd334828fe50244bc8827444d550715e877b6c7a039",
       "source": "model"
     },
     "Jade_Skarner_0.jpg": {
@@ -1041,17 +1041,17 @@
       "focusX": 0.49,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Skarner's head is almost square to the camera, looking down at the viewer, while his body curls away to the upper left, so I used the face and called it center.",
-      "imageSha256": "8a0e8a032723993491e81163c7febb71ca6b403c5d48c1e77d0c4c2339826256",
+      "note": "Head is viewed nearly head-on and looking down at the camera, while the body curls off to the left and behind it, so there is little lean either way.",
+      "imageSha256": "6a7ab614951016afa56eb82594458b60bc683e3fd109c0029afbe7d279ca35fc",
       "source": "model"
     },
     "Jade_Sona_0.jpg": {
       "facing": "center",
-      "focusX": 0.52,
+      "focusX": 0.51,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face and torso are nearly square to the viewer, with only a slight tilt, and the instrument extends to the left.",
-      "imageSha256": "3b3add09214649ed2a42b7eb08d52eca75ec41ee810e813bdff09bf4d693965e",
+      "note": "She looks nearly straight at the viewer with only a slight tilt of the head, and her body is square to the camera over the instrument.",
+      "imageSha256": "999cf65ba72ecd543706e846bb9be0ee22278efb9606de93ac1f112289e014de",
       "source": "model"
     },
     "Jade_Soraka_0.jpg": {
@@ -1059,8 +1059,8 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is turned slightly toward the viewer's left with her gaze toward the camera, and her body leans left with the staff raised on that side.",
-      "imageSha256": "591b00d7513d4deadb4d815711e33641c1b3f7ce1f0c883b8b05bc2569abf163",
+      "note": "Face is turned slightly toward the viewer's left, and her body and staff lean left, but she looks fairly close to the camera.",
+      "imageSha256": "ef3ce8f8a28b48ded519e909501fea682adb75bb2b6e49e8e4e42ed3f634de68",
       "source": "model"
     },
     "Jade_Swain_0.jpg": {
@@ -1068,8 +1068,8 @@
       "focusX": 0.52,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Swain's face and torso look nearly square to the camera, with only a very slight turn; the gold chest emblem is an abstract pattern, not readable text.",
-      "imageSha256": "3a7f3efcb747f6e60bfeeda517b6c1a7e8ab223a1036861e0da70ee28550270b",
+      "note": "Swain's head and torso are nearly square to the camera, with only a very slight turn of the face toward the viewer's right.",
+      "imageSha256": "c641adc4cc7cd92216e6a8278e43ddfc43cf8d2de2b95315422db544c8a645c1",
       "source": "model"
     },
     "Jade_Talon_0.jpg": {
@@ -1077,26 +1077,26 @@
       "focusX": 0.51,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is turned slightly toward the viewer's left and his blade points left, though the torso is fairly frontal and his other arm reaches right.",
-      "imageSha256": "e98c52a7022b50d03b12c1fc21b0d1436dd589f7626d7dfc629e1ad82c4a24c9",
+      "note": "Face and torso are turned slightly toward the viewer's left, and the blade extends down to the left, but the pose is close to three-quarter view.",
+      "imageSha256": "4b4ba097ceebd3af87c9cda677a660256db50b930d2a651c80e515f54b695d1f",
       "source": "model"
     },
     "Jade_Taric_0.jpg": {
       "facing": "center",
-      "focusX": 0.58,
+      "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is tilted up and nearly square to the camera, with only a slight turn toward the viewer's left; no text or emblem is visible.",
-      "imageSha256": "a45c2aa2624966d09e53c3c804d9a3eb7aeabb0199804eda0f1826a4eed74887",
+      "note": "Taric is viewed from a low angle, nearly square to the camera, with his head tilted back and only a very slight turn toward the viewer's right.",
+      "imageSha256": "3afbf3d09c1e49b812ee4c4c05f26180af2de9080c1a6344a2e314668d395d85",
       "source": "model"
     },
     "Jade_Teemo_0.jpg": {
       "facing": "right",
-      "focusX": 0.5,
+      "focusX": 0.47,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is nearly frontal but turns slightly toward the viewer's right, and the body and blowgun lean right; the map has only a tiny red X, not readable text.",
-      "imageSha256": "09299535bc04cc1bfecc2aa867004b1ac0b62f22fa84326efb3f18eced1d43fc",
+      "note": "Face is nearly frontal but turns slightly toward the viewer's right, and the body and legs swing to the right; the map has only faint markings, not readable text.",
+      "imageSha256": "42edf8d771ff530e2b26606ed072cbf6899371a17ebac50a43a679a7abcef168",
       "source": "model"
     },
     "Jade_Tristana_0.jpg": {
@@ -1105,7 +1105,7 @@
       "mirrorSafe": true,
       "confidence": "high",
       "note": "",
-      "imageSha256": "0e4361b93871fb4a349f9fb75bf5ce182e8dba58c863dbee0805f67652300fbe",
+      "imageSha256": "32a00a7edefbc0f0316ebb3651f79d403a0cc5aeb0f6b4517e6d096642c52e69",
       "source": "model"
     },
     "Jade_Tryndamere_0.jpg": {
@@ -1113,8 +1113,8 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "The helmeted face looks almost straight at the camera with only a slight tilt, and the body is mostly square-on, so no side is clearly favored. There is no text or logo.",
-      "imageSha256": "e43a838982595020b75da295385c97e2f1e9328ab5d07e2a7f46af0c8236f9d1",
+      "note": "The face is nearly square to the camera with only a slight turn, and the body is angled with the sword raised on the left, so there is no clear lean.",
+      "imageSha256": "c7ecc32aae4c41f4208b3610642903cdb4cc38bebbba762824747ba13fca00dc",
       "source": "model"
     },
     "Jade_TwistedFate_0.jpg": {
@@ -1123,16 +1123,16 @@
       "mirrorSafe": true,
       "confidence": "high",
       "note": "",
-      "imageSha256": "38159603405cae4642d8b28692eff10f76bf2d674f6bc1b8147f67933a58c5e4",
+      "imageSha256": "0da4fed4ac524635b42d234a6a9a7828fee4f1da8c827bfdf659f6feb864db6a",
       "source": "model"
     },
     "Jade_Twitch_0.jpg": {
       "facing": "right",
-      "focusX": 0.52,
+      "focusX": 0.51,
       "mirrorSafe": true,
       "confidence": "high",
       "note": "",
-      "imageSha256": "fc76bc066df7efc43a47e19916fa7fd5537663f6e48ef1c678ef5438bc1c5e68",
+      "imageSha256": "81c51222a1a57b53ace28742f9ddd3278f97b4be7d92a33971f638572c62527c",
       "source": "model"
     },
     "Jade_Udyr_0.jpg": {
@@ -1140,8 +1140,8 @@
       "focusX": 0.52,
       "mirrorSafe": true,
       "confidence": "high",
-      "note": "Udyr stands square to the camera with arms crossed and head tilted up; no text or emblem is present.",
-      "imageSha256": "9a71440cbaa09cc951fa85a209628e9ebbcfee5a520eb788490ab0729c9f6235",
+      "note": "Udyr stands square to the camera with arms crossed and his head tilted slightly up; no readable text or logos.",
+      "imageSha256": "201e65565824211abfe7aaef3e5e5bd6aa997abeeae6a637d1a9ff51db1c71c3",
       "source": "model"
     },
     "Jade_Urgot_0.jpg": {
@@ -1158,8 +1158,8 @@
       "focusX": 0.54,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is nearly frontal but turns slightly toward the viewer's left, and the crossbow arm and cape sweep left.  No text or emblems appear.​",
-      "imageSha256": "5e9f6919bcea816c771c2a8cb766418d840073dcf882fd3f81f3c7ab37374b36",
+      "note": "Face is nearly frontal but turns slightly toward the viewer's left, and the crossbow arm and body lean left.  No text or logos appear in the art.  ?",
+      "imageSha256": "ea1d9ad651864a9ce901ba418ed56b42a0302509a0ea352494d49b7419896e90",
       "source": "model"
     },
     "Jade_Veigar_0.jpg": {
@@ -1167,17 +1167,17 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "high",
-      "note": "Veigar looks straight at the camera with symmetrical glowing eyes; no text or emblems appear.",
-      "imageSha256": "21e40a90db64562491a94808d00d45e9cf25146cc1d019ee618b0ebd85256acc",
+      "note": "Veigar is square to the camera with both glowing eyes level and symmetric; no readable text or emblem.",
+      "imageSha256": "e311fc6c06f6292a9279dbe5eb4c7e958613910bdfc93e9dfd567049ccc7cf80",
       "source": "model"
     },
     "Jade_Volibear_0.jpg": {
       "facing": "left",
-      "focusX": 0.49,
+      "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "high",
-      "note": "Volibear's snout points up and to the left toward the lightning, and his body is mostly frontal.",
-      "imageSha256": "b280d8b21bad20d5aa098420b591c9193730dae2ffaa9581cd535dc9efdc8338",
+      "note": "Head tilts up with the snout pointing up and to the left, while the body is mostly frontal.",
+      "imageSha256": "35f3fd0739394ec16ce98580979b547efee94df3b45baa0ceaaeb00d89f10347",
       "source": "model"
     },
     "Jade_Warwick_0.jpg": {
@@ -1185,17 +1185,17 @@
       "focusX": 0.5,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "The snarling face is angled down and toward the left, with the snout pointing lower-left, though the head is close to the camera and the body is mostly hidden.",
-      "imageSha256": "8231b5579f758a578d9d2005073efaa5119c7072ef86a7607d7ecffd523a1b84",
+      "note": "The snarling face points down and toward the left, with the snout left of the eyes, though the head is nearly frontal.",
+      "imageSha256": "39832de8891d8e94e833a7faf40c09e7ad78c70cdba1bde22f0ffef4ab440c5f",
       "source": "model"
     },
     "Jade_Wukong_0.jpg": {
       "facing": "center",
-      "focusX": 0.51,
+      "focusX": 0.5,
       "mirrorSafe": true,
-      "confidence": "low",
-      "note": "Face is nearly square to the camera with a slight tilt; the body is frontal and the staff trails to the right, so there is no clear lean.",
-      "imageSha256": "d415866ad3c5e74559c3068a42221c29b85cdae1d160f3c14cd0d44519e9b54c",
+      "confidence": "medium",
+      "note": "Face and torso are mostly square to the camera with only a slight lean, so no clear side; the staff and tail trail to the right. ",
+      "imageSha256": "9b3cc223b14d5dbc828b361dd5d270c227934be0ce5641fd116d1f34ac8cafa7",
       "source": "model"
     },
     "Jade_Xerath_0.jpg": {
@@ -1203,17 +1203,17 @@
       "focusX": 0.53,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Xerath's hooded head is almost square to the camera with glowing eyes and no clear turn, and the body has no strong lean.",
-      "imageSha256": "df7a9e269b20cbe49294c2e34f302a27d0ac2e3333a755943d09c81862213b8d",
+      "note": "Hooded head with glowing eyes is nearly square to the camera with arms spread symmetrically; no readable text or emblem.",
+      "imageSha256": "392073daf331cbfdfce91c3d60f299b90555ff929c81aae413472b6f3020804c",
       "source": "model"
     },
     "Jade_XinZhao_0.jpg": {
       "facing": "right",
-      "focusX": 0.5,
+      "focusX": 0.51,
       "mirrorSafe": true,
       "confidence": "high",
       "note": "",
-      "imageSha256": "2a757e0076fd546ab978914e601495cce754a1053b93b3fdc612cb4b682d3ca4",
+      "imageSha256": "9e91203e2562d077e660d11da3964f0a9801822b16161a956528bf2979c46525",
       "source": "model"
     },
     "Jade_Yorick_0.jpg": {
@@ -1221,8 +1221,8 @@
       "focusX": 0.53,
       "mirrorSafe": true,
       "confidence": "medium",
-      "note": "Face is hidden under shaggy hair with glowing eyes, looking nearly square to the camera; the body has no clear lean.",
-      "imageSha256": "d8ed8c590a26dafb055cd967b58c96663562c72a6187a5e8865c73f0a6c3bf8f",
+      "note": "Face is hidden in shadow under hair and looks nearly square to the camera, with no clear lean to either side.",
+      "imageSha256": "848776ebdb9abcd92568bba0efc6f81cdf962c6662e3cb1cb92e0d083fffcefa",
       "source": "model"
     },
     "Jade_Zilean_0.jpg": {
@@ -1230,8 +1230,8 @@
       "focusX": 0.49,
       "mirrorSafe": true,
       "confidence": "high",
-      "note": "Zilean faces the camera squarely with arms spread; the clock behind him has no readable numerals or text.",
-      "imageSha256": "41349c244004565a7241a6f072d2bfbe90d0373e3da79cebbe6c6a8b9f1b4a91",
+      "note": "Face and body are square to the camera with arms spread symmetrically; the clock behind him has no readable numerals.",
+      "imageSha256": "ec3614422664df950a42c06596ec95d31e6ce5db46d54242ef3c29fd35e8723a",
       "source": "model"
     },
     "Janna_0.jpg": {

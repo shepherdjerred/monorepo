@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Rammus-R",
   "name": "Soaring Slam",
   "description": "Rammus hops into the air and slams down in an area, dealing 150/250/350 (+60% AP) magic damage and Slowing by 30/40/50% for 1.5 seconds.",

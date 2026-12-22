@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Illaoi-W",
   "name": "Harsh Lesson",
   "description": "Illaoi leaps to her target, dealing physical damage and causing nearby Tentacles to also swing at the target.",

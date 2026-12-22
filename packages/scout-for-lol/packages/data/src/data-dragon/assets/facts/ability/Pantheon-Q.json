@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Pantheon-Q",
   "name": "Comet Spear",
   "description": "Tap: Pantheon thrusts his spear, dealing 70/100/130/160/190 (+115% bonus AD) physical damage to enemies hit. Refunds 60% of this Ability's Cooldown.",

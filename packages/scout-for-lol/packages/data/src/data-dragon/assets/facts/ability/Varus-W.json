@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Varus-W",
   "name": "Blighted Quiver",
   "description": "Passive: Varus' Attacks deal an additional 4/10/16/22/28 (+30% AP) (+20% bonus AD) magic damage and apply a Blight stack for 6 seconds (max 3 stacks).",

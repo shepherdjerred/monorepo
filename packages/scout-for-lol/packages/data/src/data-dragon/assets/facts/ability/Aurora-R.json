@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Aurora-R",
   "name": "Between Worlds",
   "description": "Leap in a direction. Upon landing, Aurora converges the realms, sending out a pulse of spirit energy that deals 175/275/375 (+70% AP) magic damage and Slows enemies hit by 30% for 2 seconds.",

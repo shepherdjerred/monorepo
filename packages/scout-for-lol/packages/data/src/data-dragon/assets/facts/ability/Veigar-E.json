@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Veigar-E",
   "name": "Event Horizon",
   "description": "Veigar twists the edges of space, creating a cage that Stuns enemies that pass through for 1.5/1.75/2/2.25/2.5 seconds. The cage lasts for 3 seconds.",

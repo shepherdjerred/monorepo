@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Aatrox-R",
   "name": "World Ender",
   "description": "Aatrox reveals his true demonic form, Fearing nearby minions for 3 seconds and gaining 60/80/100% Move Speed decaying over 10 seconds. He also gains 20/30/40% Attack Damage and increases self-healing by 50/75/100% for the duration.",

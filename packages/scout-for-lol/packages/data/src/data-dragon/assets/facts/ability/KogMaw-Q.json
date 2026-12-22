@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "KogMaw-Q",
   "name": "Caustic Spittle",
   "description": "Passive: Kog'Maw gains 5/10/15/20/25% Attack Speed. Active: Kog'Maw vomits a corrosive projectile that deals 80/125/170/215/260 (+90% AP) magic damage to the first enemy hit and shreds 16/20/24/28/32% Armor and Magic Resist for 4 seconds.",

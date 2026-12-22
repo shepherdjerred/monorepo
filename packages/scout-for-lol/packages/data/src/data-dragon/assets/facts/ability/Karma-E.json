@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Karma-E",
   "name": "Inspire",
   "description": "Karma grants an allied champion 80/130/180/230/280 (+60% AP) Shield for 2.5s and 40% Move Speed for 2s.",

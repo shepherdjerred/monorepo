@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Nidalee-Q",
   "name": "Javelin Toss / Takedown",
   "description": "Human Form: Nidalee throws her javelin, dealing 70/90/110/130/150 (+50% AP) magic damage, increased up to 227.5/292.5/357.5/422.5/487.5 (+162.5% AP) magic damage based on distance flown.",

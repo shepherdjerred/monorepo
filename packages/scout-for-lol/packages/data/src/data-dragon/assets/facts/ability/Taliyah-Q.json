@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Taliyah-Q",
   "name": "Threaded Volley",
   "description": "Taliyah hurls 5 rocks, each dealing 55/72.5/90/107.5/125 (+50% AP) magic damage in an area around the first enemy hit while creating Worked Ground at that area. Subsequent hits against the same enemy deal 60% less damage.",

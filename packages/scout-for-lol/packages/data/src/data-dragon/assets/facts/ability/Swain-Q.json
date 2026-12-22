@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Swain-Q",
   "name": "Death's Hand",
   "description": "Swain unleashes 5 eldritch bolts, dealing 60/90/120/150/180 (+45% AP) magic damage plus 15/22.5/30/37.5/45 (+11.25% AP) magic damage per bolt past the first (max 120/180/240/300/360 (+90% AP) magic damage).",

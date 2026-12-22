@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Tristana-E",
   "name": "Explosive Charge",
   "description": "Passive: Tristana's Attacks that kill enemies deal 45/60/75/90/105 (+25% AP) magic damage to surrounding enemies.",

@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773146",
   "name": "Hextech Gunblade",
   "description": "Hex Cannon: 20% Spell Vamp Reload: Basic Attacks (On-Hit) and single-target spells against champions reduce the cooldown of this item by 3 seconds.Active 60s Deals magic damage and Slows the target champion's Move Speed by 40% for 2 seconds.",

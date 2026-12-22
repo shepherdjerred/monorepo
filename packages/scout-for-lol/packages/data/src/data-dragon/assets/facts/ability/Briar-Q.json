@@ -1,9 +1,9 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Briar-Q",
   "name": "Head Rush",
-  "description": "Briar leaps to a target, Stunning it for 0.85 seconds, dealing 60/85/110/135/160 (+60% AP) (+80% bonus AD) physical damage and reducing 10/12.5/15/17.5/20% Armor and Magic Resist for 5 seconds.",
+  "description": "Briar leaps to a target, Stunning it for 0.85 seconds, dealing 60/85/110/135/160 (+60% AP) (+60% bonus AD) physical damage and reducing 10/12.5/15/17.5/20% Armor and Magic Resist for 5 seconds.",
   "facts": [
     {
       "label": "Range",

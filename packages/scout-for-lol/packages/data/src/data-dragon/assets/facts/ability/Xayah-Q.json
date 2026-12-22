@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Xayah-Q",
   "name": "Double Daggers",
   "description": "Xayah throws two daggers, dealing 45/60/75/90/105 (+50% bonus AD) physical damage each and leaving two Feathers. Targets hit after the first take 22.5/30/37.5/45/52.5 (+25% bonus AD) damage from each dagger.",

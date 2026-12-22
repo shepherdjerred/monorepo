@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "773056",
   "name": "Ohmwrecker",
   "description": "Active 120s Prevents nearby enemy turrets from attacking for 2.5 seconds.",

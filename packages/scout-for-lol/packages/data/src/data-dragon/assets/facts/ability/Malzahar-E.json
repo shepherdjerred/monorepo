@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Malzahar-E",
   "name": "Malefic Visions",
   "description": "Malzahar inflicts terrible visions, dealing 80/115/150/185/220 (+80% AP) magic damage over 4 seconds. Applying Call of the Void or Nether Grasp to the victim during this time refreshes the visions.",

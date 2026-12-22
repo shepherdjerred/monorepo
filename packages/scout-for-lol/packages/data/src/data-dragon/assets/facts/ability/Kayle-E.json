@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Kayle-E",
   "name": "Starfire Spellblade",
   "description": "Passive: Attacks deal an additional 15/20/25/30/35 (+20% AP) (+10% bonus AD) magic damage.",

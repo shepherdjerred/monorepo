@@ -1,6 +1,6 @@
 {
   "kind": "ability",
-  "patch": "16.23.1",
+  "patch": "16.24.1",
   "key": "Shaco-W",
   "name": "Jack In The Box",
   "description": "Shaco creates a trap that stealths itself after 2 seconds and lasts for 40 (+10% AP) seconds. It activates when an enemy comes near or when revealed, Fearing nearby enemy Champions for 0.5/0.75/1/1.25/1.5 seconds, or 2 seconds for minions and jungle monsters.",
