@@ -11,7 +11,6 @@ import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data/index.ts";
-import { truncateDiscordMessage } from "#src/discord/utils/message.ts";
 import { getErrorMessage } from "#src/utils/errors.ts";
 import { prisma, type Db } from "#src/database/index.ts";
 import { createLogger } from "#src/logger.ts";
@@ -28,6 +27,10 @@ import {
   preserveAttributedReplacement,
   type GuildInstallIdentity,
 } from "#src/discord/events/guild-install-transition.ts";
+import {
+  buildWelcomeComponents,
+  buildWelcomeMessage,
+} from "#src/discord/setup/setup-ui.ts";
 
 const logger = createLogger("guild-create");
 
@@ -78,7 +81,10 @@ export function isUniqueConstraintError(error: unknown): boolean {
 
 type WelcomeChannel = {
   name: string;
-  send: (options: { content: string }) => Promise<unknown>;
+  send: (options: {
+    content: string;
+    components?: ReturnType<typeof buildWelcomeComponents>;
+  }) => Promise<unknown>;
 };
 
 async function claimReplacement(params: {
@@ -507,20 +513,10 @@ export async function handleGuildCreate(
       return;
     }
 
-    const welcomeMessage =
-      truncateDiscordMessage(`👋 **Thanks for adding Scout!**
-
-Scout tracks your friends' League of Legends matches and delivers beautiful post-match reports right here in Discord.
-
-**Get started:** open the dashboard at **https://scout-for-lol.com/app/** \
-to add the players you want to track, pick channels, and set up \
-competitions. Read the guide at https://scout-for-lol.com/docs/
-
-You can also try \`/track\` for a simple one-channel setup, or use \`/help\` to see the lightweight commands.
-
-Need help or want to report a bug? Use \`/help\` or DM Scout directly. Your message goes to the Scout team's private support inbox.`);
-
-    await channel.send({ content: welcomeMessage });
+    await channel.send({
+      content: buildWelcomeMessage(),
+      components: buildWelcomeComponents(guild.id),
+    });
     logger.info(
       `[Guild Create] Welcome message sent to ${guild.name} in #${channel.name}`,
     );

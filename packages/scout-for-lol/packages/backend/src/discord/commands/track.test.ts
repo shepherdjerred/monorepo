@@ -1,16 +1,31 @@
 import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
 import { DiscordChannelIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
 import { describe, expect, test, vi } from "vitest";
-import { MessageFlags, type ChatInputCommandInteraction } from "discord.js";
+import {
+  MessageFlags,
+  PermissionFlagsBits,
+  type ChatInputCommandInteraction,
+} from "discord.js";
 import type { AddSubscriptionResult } from "#src/lib/subscription/types.ts";
 import {
   executeTrack,
   formatTrackResult,
+  trackCommand,
 } from "#src/discord/commands/track.ts";
 
 type TrackInteraction = Parameters<typeof executeTrack>[0];
 
 describe("/track", () => {
+  test("uses ManageGuild permission and optional alias option", () => {
+    const json = trackCommand.toJSON();
+    expect(json.default_member_permissions).toBe(
+      PermissionFlagsBits.ManageGuild.toString(),
+    );
+    const aliasOption = json.options?.find((opt) => opt.name === "alias");
+    expect(aliasOption).toBeDefined();
+    expect(aliasOption?.required).toBe(false);
+  });
+
   test("rejects direct messages and invalid command input", async () => {
     const replyMock = vi.fn(
       (payload: Parameters<ChatInputCommandInteraction["reply"]>[0]) =>

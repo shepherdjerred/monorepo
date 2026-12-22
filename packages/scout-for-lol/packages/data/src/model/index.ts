@@ -1,4 +1,5 @@
 export * from "./arena/index.ts";
+export * from "./riot/auto-alias.ts";
 export * from "./riot/champion.ts";
 export * from "./competitions/competition.ts";
 export * from "./competitions/competition-format.ts";

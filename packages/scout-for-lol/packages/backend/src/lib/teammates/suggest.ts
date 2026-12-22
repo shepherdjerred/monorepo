@@ -35,7 +35,7 @@ import { createLogger } from "#src/logger.ts";
 const logger = createLogger("teammate-suggestions");
 
 /** A lobby a user created (or a tournament game): not a source of matchmade teammates. */
-function isUserLobby(match: RawMatch): boolean {
+export function isUserLobby(match: RawMatch): boolean {
   const classification = classifyGame({
     queueId: match.info.queueId,
     gameMode: match.info.gameMode,

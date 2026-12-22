@@ -83,6 +83,11 @@ describe("handleGuildCreate", () => {
     expect(content).toContain("https://scout-for-lol.com/docs/");
     expect(content).toContain("/help");
     expect(content).toContain("/track");
+    expect(sendMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        components: expect.arrayContaining([expect.anything()]),
+      }),
+    );
   });
 
   it("should find first available text channel if system channel unavailable", async () => {

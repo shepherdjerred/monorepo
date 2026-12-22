@@ -33,10 +33,9 @@ import { isPolicyEnabled } from "#src/configuration/flags.ts";
 export const trackCommand = new SlashCommandBuilder()
   .setName("track")
   .setDescription("Track one League player in this Discord channel")
-  // Same gate the replaced `/subscription add` carried. Tracking a player
-  // consumes the server's account and subscription quotas and creates
-  // recurring posts in a channel, so it stays an administrator action.
-  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+  // Tracking a player consumes the server's account and subscription quotas
+  // and creates recurring posts in a channel, so it requires Manage Server.
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
   .addStringOption((option) =>
     option
       .setName("riot-id")
@@ -58,8 +57,10 @@ export const trackCommand = new SlashCommandBuilder()
   .addStringOption((option) =>
     option
       .setName("alias")
-      .setDescription("A short name for this tracked player")
-      .setRequired(true),
+      .setDescription(
+        "Optional short name for this tracked player (defaults to Riot game name)",
+      )
+      .setRequired(false),
   );
 
 const ArgsSchema = z.object({
@@ -67,7 +68,7 @@ const ArgsSchema = z.object({
   channelId: DiscordChannelIdSchema,
   region: RegionSchema,
   riotId: RiotIdSchema,
-  alias: z.string().trim().min(1).max(100),
+  alias: z.string().trim().min(1).max(100).optional(),
   creatorDiscordId: DiscordAccountIdSchema,
 });
 type TrackInteraction = {
@@ -87,12 +88,15 @@ type TrackInteraction = {
 export async function executeTrack(
   interaction: TrackInteraction,
 ): Promise<void> {
+  const rawAlias = interaction.options.getString("alias");
+  const normalizedAlias =
+    rawAlias !== null && rawAlias.trim().length > 0 ? rawAlias : undefined;
   const args = ArgsSchema.safeParse({
     guildId: interaction.guildId,
     channelId: interaction.channelId,
     region: interaction.options.getString("region"),
     riotId: interaction.options.getString("riot-id"),
-    alias: interaction.options.getString("alias"),
+    alias: normalizedAlias,
     creatorDiscordId: interaction.user.id,
   });
 
@@ -125,6 +129,7 @@ export async function executeTrack(
     game_name: puuidResult.gameName,
     tag_line: puuidResult.tagLine,
   };
+  const effectiveAlias = args.data.alias ?? puuidResult.gameName;
   const initialHistoryImportEnabled = await isPolicyEnabled(
     "initial_match_history_import_enabled",
     { server: args.data.guildId },
@@ -138,7 +143,7 @@ export async function executeTrack(
           channelId: args.data.channelId,
           region: args.data.region,
           riotId: canonicalRiotId,
-          alias: args.data.alias,
+          alias: effectiveAlias,
           creatorDiscordId: args.data.creatorDiscordId,
           filters: null,
         },
@@ -161,7 +166,7 @@ export async function executeTrack(
             payload: {
               riotId: args.data.riotId,
               region: args.data.region,
-              alias: args.data.alias,
+              alias: effectiveAlias,
               isAddingToExistingPlayer: created.isAddingToExistingPlayer,
               source: "discord:/track",
             },
@@ -183,7 +188,7 @@ export async function executeTrack(
             payload: {
               riotId: args.data.riotId,
               region: args.data.region,
-              alias: args.data.alias,
+              alias: effectiveAlias,
               source: "discord:/track",
             },
           },
@@ -199,7 +204,7 @@ export async function executeTrack(
       // the command metric.
       if (created.kind === "internal-error") {
         throw new Error(
-          `/track failed for ${args.data.alias}: ${created.message}`,
+          `/track failed for ${effectiveAlias}: ${created.message}`,
         );
       }
       return created;
@@ -221,7 +226,7 @@ export async function executeTrack(
         result.kind === "subscription-already-exists")
     ) {
       void runBackfillAfterCommit({
-        alias: args.data.alias,
+        alias: effectiveAlias,
         puuid: LeaguePuuidSchema.parse(puuidResult.puuid),
         region: args.data.region,
         discordUserId: undefined,

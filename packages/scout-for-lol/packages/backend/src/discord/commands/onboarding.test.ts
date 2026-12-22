@@ -25,7 +25,7 @@ function interaction() {
 }
 
 describe("lightweight onboarding commands", () => {
-  test("/setup directs users to the dashboard and keeps /track optional", async () => {
+  test("/setup directs users to interactive setup & dashboard and keeps /track optional", async () => {
     const command = interaction();
     await executeSetup(command.interaction);
 
@@ -33,6 +33,7 @@ describe("lightweight onboarding commands", () => {
       expect.objectContaining({
         flags: MessageFlags.Ephemeral,
         content: expect.stringContaining("/track"),
+        components: expect.arrayContaining([expect.anything()]),
       }),
     );
   });
