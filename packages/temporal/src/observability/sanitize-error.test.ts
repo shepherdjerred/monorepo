@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import * as Sentry from "@sentry/bun";
+import { ServiceError } from "@temporalio/client";
 import { z } from "zod";
 import { reportWorkflowTaskFailureToErrors } from "#activities/maintenance/workflow-failure/workflow-task-failures.ts";
 import { reportActivityFailure } from "./activity-errors.ts";
@@ -149,5 +150,118 @@ test("SDK transport forwards deduplicated Workflow Task failure metadata while s
     expect(envelopes.join(" ")).not.toMatch(
       /secret@example|private-tag|private-context/,
     );
+  });
+});
+
+test("preserves validated component and recipe tags for Delivery stage Job failures while dropping unsafe tags", () => {
+  expect(
+    sanitizeWorkerError({
+      type: undefined,
+      message: "Delivery stage Job failed",
+      tags: {
+        component: "delivery-stage-job",
+        recipe: "worker-step",
+        secret: "private-tag",
+      },
+    }),
+  ).toEqual({
+    type: undefined,
+    message: "Delivery stage Job failed",
+    tags: {
+      component: "delivery-stage-job",
+      recipe: "worker-step",
+    },
+  });
+
+  expect(
+    sanitizeWorkerError({
+      type: undefined,
+      message: "Delivery stage Job failed",
+      tags: {
+        component: "other-component",
+        recipe: "invalid-recipe",
+        secret: "private-tag",
+      },
+    }).tags,
+  ).toBeUndefined();
+});
+
+test("preserves bounded safe diagnostic tags and gRPC status code on Temporal ServiceError events", async () => {
+  expect(
+    sanitizeWorkerError({
+      type: undefined,
+      exception: {
+        values: [{ type: "ServiceError", value: "private gRPC payload" }],
+      },
+      tags: {
+        grpcCode: "UNAVAILABLE",
+        component: "temporal-worker",
+        workflowType: "agentTaskWorkflow",
+        secret: "private-tag",
+      },
+    }),
+  ).toEqual({
+    type: undefined,
+    exception: {
+      values: [{ type: "ServiceError", value: "Error details redacted" }],
+    },
+    tags: {
+      grpcCode: "UNAVAILABLE",
+      component: "temporal-worker",
+      workflowType: "agentTaskWorkflow",
+    },
+  });
+
+  expect(
+    sanitizeWorkerError({
+      type: undefined,
+      exception: {
+        values: [{ type: "ServiceError", value: "private gRPC payload" }],
+      },
+      tags: {
+        grpcCode: "14 with secret payload",
+        component: "https://internal.example/secret",
+        workflowType: "bad workflow name",
+      },
+    }).tags,
+  ).toBeUndefined();
+
+  await withSanitizedSentryServer("12", async (envelopes) => {
+    const error = new ServiceError("private gRPC details", {
+      cause: Object.assign(new Error("14 UNAVAILABLE: private upstream host"), {
+        code: 14,
+        details: "private upstream host",
+        metadata: { get: () => [] },
+      }),
+    });
+    Sentry.captureException(error, {
+      tags: {
+        component: "schedule-reconciliation",
+        workflowType: "runOpsCiDashboard",
+        secret: "private-secret",
+      },
+    });
+    await Sentry.flush(2000);
+    expect(envelopes).toHaveLength(1);
+    const event = z
+      .object({
+        tags: z.record(z.string(), z.string()).optional(),
+        exception: z
+          .object({
+            values: z.array(z.object({ type: z.string(), value: z.string() })),
+          })
+          .optional(),
+      })
+      .parse(JSON.parse(envelopes[0]?.trim().split("\n").at(-1) ?? ""));
+    expect(event.tags).toEqual({
+      grpcCode: "14",
+      component: "schedule-reconciliation",
+      workflowType: "runOpsCiDashboard",
+    });
+    expect(event.exception?.values[0]).toEqual({
+      type: "ServiceError",
+      value: "Error details redacted",
+    });
+    expect(envelopes[0]).not.toMatch(/private/i);
   });
 });

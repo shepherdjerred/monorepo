@@ -174,6 +174,62 @@ describe("extractWorkflowTaskFailureFromHistory", () => {
       }),
     ).toBe("WORKFLOW_TASK_TIMED_OUT_START_TO_CLOSE");
   });
+
+  it("clears recovered workflow task failures once a subsequent WorkflowTaskCompleted event occurs", () => {
+    expect(
+      extractWorkflowTaskFailureFromHistory({
+        events: [
+          {
+            eventType: 8,
+            workflowTaskTimedOutEventAttributes: {
+              timeoutType:
+                temporal.api.enums.v1.TimeoutType.TIMEOUT_TYPE_START_TO_CLOSE,
+            },
+          },
+          {
+            eventType:
+              temporal.api.enums.v1.EventType
+                .EVENT_TYPE_WORKFLOW_TASK_COMPLETED,
+          },
+        ],
+      }),
+    ).toBeUndefined();
+
+    expect(
+      extractWorkflowTaskFailureFromHistory({
+        events: [
+          {
+            eventType: 9,
+            workflowTaskFailedEventAttributes: { cause: 14 },
+          },
+          {
+            event_type: "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+          },
+        ],
+      }),
+    ).toBeUndefined();
+
+    expect(
+      extractWorkflowTaskFailureFromHistory({
+        events: [
+          {
+            eventType: 8,
+            workflowTaskTimedOutEventAttributes: {
+              timeoutType:
+                temporal.api.enums.v1.TimeoutType.TIMEOUT_TYPE_START_TO_CLOSE,
+            },
+          },
+          {
+            eventType: 7,
+          },
+          {
+            eventType: 9,
+            workflowTaskFailedEventAttributes: { cause: 24 },
+          },
+        ],
+      }),
+    ).toBe("WORKFLOW_TASK_FAILED_CAUSE_NON_DETERMINISTIC_ERROR");
+  });
 });
 
 describe("pollWorkflowTaskFailuresOnce", () => {
@@ -194,6 +250,15 @@ describe("pollWorkflowTaskFailuresOnce", () => {
         type: "syncGolinks",
         taskQueue: "monorepo-workflows",
         startTime: dayTime("17:49"),
+        historyLength: 0,
+        status: { name: "RUNNING" },
+      },
+      {
+        workflowId: "wf-recovered",
+        runId: "run-recovered-1",
+        type: "reconcileClimate",
+        taskQueue: "monorepo-workflows",
+        startTime: dayTime("17:48:30"),
         historyLength: 0,
         status: { name: "RUNNING" },
       },
@@ -222,6 +287,18 @@ describe("pollWorkflowTaskFailuresOnce", () => {
             },
           ],
         },
+        "wf-recovered/run-recovered-1": {
+          events: [
+            {
+              eventType: 8,
+              workflowTaskTimedOutEventAttributes: {
+                timeoutType:
+                  temporal.api.enums.v1.TimeoutType.TIMEOUT_TYPE_START_TO_CLOSE,
+              },
+            },
+            { eventType: 7 },
+          ],
+        },
       },
       (workflowId, runId) => fetched.push(`${workflowId}/${runId}`),
     );
@@ -234,13 +311,17 @@ describe("pollWorkflowTaskFailuresOnce", () => {
     );
 
     expect(result).toEqual({
-      scanned: 2,
-      inspected: 2,
+      scanned: 3,
+      inspected: 3,
       reported: 1,
       errored: 0,
       truncated: false,
     });
-    expect(fetched).toEqual(["wf-failing/run-fail-1", "wf-healthy/run-ok-1"]);
+    expect(fetched).toEqual([
+      "wf-failing/run-fail-1",
+      "wf-healthy/run-ok-1",
+      "wf-recovered/run-recovered-1",
+    ]);
     expect(reports).toEqual([
       {
         temporalNamespace: "prod",

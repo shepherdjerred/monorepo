@@ -203,6 +203,8 @@ export function eventTypeName(value: unknown): string | undefined {
       return "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED";
     case 6:
       return "EVENT_TYPE_WORKFLOW_TASK_STARTED";
+    case 7:
+      return "EVENT_TYPE_WORKFLOW_TASK_COMPLETED";
     case 8:
       return "EVENT_TYPE_WORKFLOW_TASK_TIMED_OUT";
     case 9:

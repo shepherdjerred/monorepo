@@ -1,5 +1,6 @@
-import { describe, expect, test } from "vitest";
-import { selectNodeIpv6 } from "./ddns-talos.ts";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { PROD_NODE_INTERNAL_IP } from "homelab/src/node-addresses.ts";
+import { readNodeIpv6, selectNodeIpv6 } from "./ddns-talos.ts";
 
 const address = (ip: string, flags = "permanent", linkName = "eno1") => ({
   spec: { address: ip, family: "inet6", linkName, flags },
@@ -66,5 +67,54 @@ describe("Torvalds IPv6 observation", () => {
     expect(() =>
       selectNodeIpv6([ipv4, address("2606:4700::1/64")], [noRoute]),
     ).toThrow();
+  });
+});
+
+describe("readNodeIpv6", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test("queries torvalds over its Tailscale InternalIP rather than hostname", async () => {
+    const realSpawn = Bun.spawn;
+    const invocations: string[][] = [];
+    vi.spyOn(Bun, "spawn").mockImplementation((cmd) => {
+      const argv = Array.isArray(cmd) ? cmd.map(String) : [];
+      invocations.push(argv);
+      const resource = argv[4];
+      const payload =
+        resource === "addresses"
+          ? JSON.stringify(ipv4) +
+            "\n" +
+            JSON.stringify(address("2606:4700::1234/64"))
+          : JSON.stringify(defaultRoute);
+      return realSpawn(["sh", "-c", 'printf "%s" "$OUT"'], {
+        stdout: "pipe",
+        stderr: "pipe",
+        env: { ...Bun.env, OUT: payload },
+      });
+    });
+
+    await expect(readNodeIpv6()).resolves.toBe("2606:4700::1234");
+    expect(invocations).toEqual([
+      [
+        "talosctl",
+        "--nodes",
+        PROD_NODE_INTERNAL_IP,
+        "get",
+        "addresses",
+        "-o",
+        "json",
+      ],
+      [
+        "talosctl",
+        "--nodes",
+        PROD_NODE_INTERNAL_IP,
+        "get",
+        "routes",
+        "-o",
+        "json",
+      ],
+    ]);
   });
 });
