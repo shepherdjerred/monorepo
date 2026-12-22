@@ -37,10 +37,13 @@ export async function checkMergeConflicts(
     console.log("check-merge-conflicts: no staged source files to check");
     return;
   }
+  // Single-threaded git grep avoids glibc pthread mutex crashes (exit 134)
+  // observed under high container thread pressure in Linux CI pods.
   const result = await runAllowExit(
     [
       "git",
       "grep",
+      "--threads=1",
       "--cached",
       "-l",
       "-e",
