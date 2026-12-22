@@ -87,6 +87,11 @@
       "description": "First-party agent artifact review service runtime controls."
     },
     {
+      "key": "browser",
+      "name": "Browser",
+      "description": "First-party browser automation daemon and cluster pool runtime controls."
+    },
+    {
       "key": "analytics",
       "name": "Analytics",
       "description": "First-party web and product analytics runtime controls."
@@ -3997,6 +4002,54 @@
       "purpose": "Keep the living-room Christmas tree lit with shuffled Hue scenes whenever Jerred is home and turn it off when confirmed away.",
       "type": "boolean",
       "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "browser-idpi-block-mode",
+      "owner": "browser",
+      "namespace": "browser",
+      "source": "code",
+      "purpose": "Controls how the cluster browser handles prompt-injection patterns in untrusted page content.",
+      "type": "variant",
+      "default": "untrusted-external",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "browser-stealth-xvfb-enabled",
+      "owner": "browser",
+      "namespace": "browser",
+      "source": "code",
+      "purpose": "Run persistent cluster browser profiles under Xvfb virtual display for stealth compatibility.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "browser-pool-max-ephemeral-contexts",
+      "owner": "browser",
+      "namespace": "browser",
+      "source": "code",
+      "purpose": "Maximum concurrent isolated ephemeral BrowserContexts on the cluster browser pod.",
+      "type": "variant",
+      "default": "16",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "browser-pool-max-persistent-browsers",
+      "owner": "browser",
+      "namespace": "browser",
+      "source": "code",
+      "purpose": "Maximum concurrent persistent profile Chromium instances on the cluster browser pod.",
+      "type": "variant",
+      "default": "4",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []

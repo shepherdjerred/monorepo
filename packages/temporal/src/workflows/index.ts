@@ -163,25 +163,25 @@ import * as renovate from "./ops/renovate-automation.ts";
 import * as agentChat from "./agent-chat/entrypoints.ts";
 import * as photonMessage from "./photon/message.ts";
 import * as photonConversation from "./photon/conversation.ts";
-export const photonConversationWorkflow =
-  photonConversation.photonConversationWorkflow;
-export const photonAgentChatWorkflow = photonMessage.photonAgentChatWorkflow;
-export function workerDeploymentCanaryWorkflow(
+export const { photonConversationWorkflow, photonAgentChatWorkflow } = {
+  ...photonConversation,
+  ...photonMessage,
+};
+export const workerDeploymentCanaryWorkflow = (
   input: WorkerDeploymentCanaryInput,
-): Promise<void> {
+): Promise<void> => {
   workerDeploymentCanaryWorkflowImplementation(input);
   return Promise.resolve();
-}
+};
 export const fetchSkillCappedManifest = (): Promise<void> =>
   _fetchSkillCappedManifest();
-export async function runKometaWorkflow(): Promise<void> {
-  return runKometaWorkflowImplementation();
-}
+export const runKometaWorkflow = () => runKometaWorkflowImplementation();
 export const runMainVulnScanWorkflow = () =>
   runMainVulnScanWorkflowImplementation();
 export const runCiWorkspaceReaperWorkflow = maintenanceWorkflows.reaper;
 export const runTrackerAttachmentCleanup = maintenanceWorkflows.trackerCleanup;
 export const runHubRetentionPurge = maintenanceWorkflows.hubRetentionPurge;
+export const runBrowserFreshnessCheck = maintenanceWorkflows.browserFreshness;
 export const runStarlightKarmaRecap = maintenanceWorkflows.starlightKarmaRecap;
 export const runSeaweedfsLifecycleEnforcer = maintenanceWorkflows.seaweedfs;
 export const runPqKeyExchangeProbe = maintenanceWorkflows.pqKeyExchange;

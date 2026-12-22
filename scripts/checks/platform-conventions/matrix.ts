@@ -117,6 +117,12 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     flagCatalog: "arcade",
   },
   {
+    workspace: "packages/browser",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/browser",
+    flagCatalog: "browser",
+  },
+  {
     workspace: "packages/glitter-boys-launcher",
     workloadClass: "hosted-web",
     cdk8sSource: "cdk8s-charts/glitter-boys-launcher.ts",
@@ -280,7 +286,6 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     workspace: "packages/better-skill-capped-manifest",
     workloadClass: "library",
   },
-  { workspace: "packages/browser", workloadClass: "library" },
   { workspace: "packages/bugsink-config", workloadClass: "library" },
   { workspace: "packages/code-review", workloadClass: "library" },
   { workspace: "packages/config", workloadClass: "library" },

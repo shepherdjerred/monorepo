@@ -223,6 +223,14 @@ export const PINCHTAB_ENDPOINT = defineEndpoint({
   appLabel: false,
 });
 
+/** First-party browser automation service (`resources/browser`). */
+export const BROWSER_ENDPOINT = defineEndpoint({
+  namespace: "browser",
+  app: "browser",
+  port: 7490,
+  portName: "http",
+});
+
 /** Outbound mail broker UI, health probes, and Prometheus metrics (`resources/mail`). */
 export const MAIL_UI_ENDPOINT = defineEndpoint({
   namespace: "mail",

@@ -27,6 +27,7 @@ import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/comm
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   AGENTS_ENDPOINT,
+  BROWSER_ENDPOINT,
   DELIVERY_ENDPOINT,
   ERRORS_ADMIN_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
@@ -48,6 +49,10 @@ import {
   EXPERIMENTS_OPERATOR_LOGIN,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
+import {
+  BROWSER_ACTIVE,
+  BROWSER_VAULT_ITEM,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
 import { LLM_GATEWAY_VAULT_ITEM_ID } from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/index.ts";
 
 const IMAGE = firstPartyImageRecipe("alert-dashboard");
@@ -102,12 +107,37 @@ function llmGatewayEnv(chart: Chart): Record<string, EnvValue> {
   };
 }
 
+function browserHubEnv(
+  chart: Chart,
+  browserEnabled: boolean,
+): Record<string, EnvValue> {
+  if (!browserEnabled) return {};
+  const secret = Secret.fromSecretName(
+    chart,
+    "hub-browser-auth-secret",
+    onePasswordSecret(chart, "hub-browser-auth", BROWSER_VAULT_ITEM).name,
+  );
+  return {
+    BROWSER_INTERNAL_URL: EnvValue.fromValue(BROWSER_ENDPOINT.url),
+    BROWSER_HUB_TOKEN: EnvValue.fromSecretValue({
+      secret,
+      key: "BROWSER_TOKEN_HUB",
+    }),
+    BROWSER_INGRESS_IDENTITY_DIR: EnvValue.fromValue(HUB_INGRESS_IDENTITY_DIR),
+    BROWSER_OPERATOR_LOGINS: EnvValue.fromValue(EXPERIMENTS_OPERATOR_LOGIN),
+  };
+}
+
 function buildHubContainers(
   chart: Chart,
   databases: AlertDashboardDatabases,
-  agentsEnabled: boolean,
+  features: {
+    readonly agentsEnabled: boolean;
+    readonly browserEnabled: boolean;
+  },
   merge: ReturnType<typeof hubMergeResources>,
 ) {
+  const { agentsEnabled, browserEnabled } = features;
   const {
     hub: hubDatabase,
     incidents: incidentsDatabase,
@@ -247,6 +277,7 @@ function buildHubContainers(
         TELEMETRY_ENABLED: EnvValue.fromValue("true"),
         ...experimentsEnv(chart),
         ...llmGatewayEnv(chart),
+        ...browserHubEnv(chart, browserEnabled),
         ...(agentsEnabled
           ? {
               AGENTS_INTERNAL_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
@@ -275,9 +306,14 @@ function buildHubContainers(
 export function createAlertDashboardDeployment(
   chart: Chart,
   databases: AlertDashboardDatabases,
-  options: { agentsEnabled?: boolean; merge?: MergeRelease } = {},
+  options: {
+    agentsEnabled?: boolean;
+    browserEnabled?: boolean;
+    merge?: MergeRelease;
+  } = {},
 ) {
   const agentsEnabled = options.agentsEnabled ?? AGENTS_ACTIVE;
+  const browserEnabled = options.browserEnabled ?? BROWSER_ACTIVE;
   const mergeRelease = options.merge ?? MERGE_RELEASE;
   const merge = hubMergeResources(chart, mergeRelease);
   const web = new FirstPartyWebService(chart, "alert-dashboard-web-service", {
@@ -306,7 +342,12 @@ export function createAlertDashboardDeployment(
       ...(agentsEnabled ? { automountServiceAccountToken: false } : {}),
     },
     containers: () =>
-      buildHubContainers(chart, databases, agentsEnabled, merge),
+      buildHubContainers(
+        chart,
+        databases,
+        { agentsEnabled, browserEnabled },
+        merge,
+      ),
     tailscale: {
       probePath: "/healthz",
       // The product is Hub and `hub` is its only tailnet host.
@@ -317,7 +358,7 @@ export function createAlertDashboardDeployment(
     policies: [
       buildAlertDashboardNetworkPolicy(
         databases,
-        agentsEnabled,
+        { agentsEnabled, browserEnabled },
         merge,
         mergeRelease,
       ),

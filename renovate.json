@@ -26,6 +26,18 @@
   "customManagers": [
     {
       "customType": "regex",
+      "description": "First-party browser extension pin for uBlock Origin Lite; refresh the asset URL and SHA-256 checksum together when updating.",
+      "managerFilePatterns": ["packages/browser/extensions.json"],
+      "matchStrings": [
+        "\"id\":\\s*\"ublock-origin-lite\",\\s*\"version\":\\s*\"(?<currentValue>[0-9]+[.][0-9]+[.][0-9]+)\""
+      ],
+      "depNameTemplate": "uBlockOrigin/uBOL-home",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^uBOLite_(?<version>.+)$",
+      "versioningTemplate": "loose"
+    },
+    {
+      "customType": "regex",
       "description": "The migration regex oracle pins the exact .NET runtime used to produce compatibility evidence; treat updates as review reminders.",
       "managerFilePatterns": [
         "packages/media/scripts/regex-oracle/RegexOracle.csproj"

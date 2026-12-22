@@ -81,6 +81,7 @@ import { ciExtendedVerifyEvidenceActivities } from "./maintenance/ci-extended-ve
 import { ciExtendedVerifyReportActivities } from "./maintenance/ci-extended-verify/report.ts";
 import { artifactsCleanupActivities } from "./maintenance/artifacts/artifacts-cleanup.ts";
 import { hubRetentionActivities } from "./maintenance/hub-retention.ts";
+import { browserFreshnessActivities } from "./maintenance/browser/freshness.ts";
 import { imageRefreshCiActivities } from "./maintenance/image-refresh.ts";
 import { starlightKarmaRecapActivities } from "./maintenance/starlight-karma-recap.ts";
 import { trackerAttachmentActivities } from "./maintenance/tracker-attachments.ts";
@@ -117,6 +118,7 @@ export const infraActivities = {
   ...trackerAttachmentActivities,
   ...ciExtendedVerifyReportActivities,
   ...hubRetentionActivities,
+  ...browserFreshnessActivities,
   ...starlightKarmaRecapActivities,
   ...artifactsCleanupActivities,
   ...woodpeckerRetentionActivities,
