@@ -20,8 +20,31 @@ dust -d 1 -n 15 C:\Users\Jerred\AppData\Roaming
 
 # 4. Windows Temp and .herdr worktrees separately
 dust -d 1 -n 30 C:\Users\Jerred\AppData\Local\Temp
-dust -d 1 -n 40 C:\Users\Jerred\.herdr\worktrees\monorepo
+# Note: `dust -X .claude C:\Users\Jerred\Git` still descends into
+# `monorepo\.claude\worktrees` because `-X` matches relative to the root arg.
+# Scan `monorepo` directly with `-X .claude` and sibling `Git\*` repos separately:
+dust -d 1 -n 30 -X .claude C:\Users\Jerred\Git\monorepo
+dust -d 1 -n 20 -X monorepo C:\Users\Jerred\Git
+
+# Account for protected Syncthing service data on C:\Users:
+dust -d 1 -n 15 C:\Users\SyncthingServiceAcct
 ```
+
+- **Fast NTFS worktree sizing (`robocopy` vs. `dust`):** Running `dust` across
+  20–80 Bun worktrees on NTFS stalls 5–10+ minutes on per-file hardlink
+  resolution. Size individual worktrees in ~1.3 s using multi-threaded dry-run
+  `robocopy` (subtracting `node_modules` estimates physical non-hardlinked
+  bytes):
+
+  ```powershell
+  robocopy <worktree-dir> C:\__nonexistent__ /L /S /NFL /NDL /NJH /BYTES /MT:16 /XJ
+  ```
+
+- **Windows CLI nuances:**
+  - `herdr-app ls` has no `--ui` flag on Windows (it lists all spaces directly).
+  - `duckdb` may require `mise x duckdb -- duckdb` (e.g. `mise x duckdb@2.0.1 -- duckdb`) when no global shim is active.
+  - `uplot` is not installed natively on Windows; `duckdb -markdown` tables are
+    the required baseline on Windows (use `uplot` inside WSL only if desired).
 
 Always check free space with:
 
@@ -48,23 +71,36 @@ Always check free space with:
   `sandbox/archive/clauderon/mobile/src/types/generated/index.ts`,
   `sandbox/practice/fastbook/clean/images`). Verify every dirty line is one of
   those symlink paths and confirm the PR is `MERGED` before deleting.
+- **Deleted-working-tree clones (`*-test-source`, `errors-console-delivery-*`):**
+  Partial/torn-down clones can report 48k–52k `D` lines in `git status` with
+  zero non-`D` modifications; confirm `0` non-`D` changes and PR `MERGED` (or
+  `HEAD` in `origin/main`) before removing.
 - **Ownership script pitfalls:**
   - Always exclude your own `$PID` when scanning `Win32_Process.CommandLine`.
   - PowerShell 5.1 lacks the `??` and `? :` operators; run scripts that use them
     with `pwsh` (PowerShell 7+).
   - If a WSL process has CWD `/mnt/c/Users/Jerred`, do **not** let
     `C:\Users\Jerred` prefix-match every worktree below `C:\Users\Jerred`.
+  - Filter out Central Agent Registry `status == "stale"` records and
+    `hc ls --all` terminals with `state == "finished"` (even when `keep: true`)
+    so retired kept terminals do not falsely protect abandoned worktrees.
+  - Verify `git remote get-url origin` on standalone repos before assuming a
+    numeric folder name is a monorepo PR (e.g. `~/Git/6035-workspace` is
+    `sj-omscs/6035-workspace`, not PR `#6035`).
 
 ## Common High-Yield Windows Targets
 
 | Location | What to check | Safe handling |
 | --- | --- | --- |
-| `C:\e2e*-probe-*` | Finished Linux E2E probe checkouts + `.turbo\e2e-affected-linux\clone-*` | Confirm PR merged + no live process, then remove |
-| `%TEMP%\errors-*`, `*-restack-*`, `*.bundle` | Agent scratch clones, worktrees, and recovery bundles | Verify PR `MERGED` via `gh pr view` and symlink-only status |
+| `C:\e2e*-probe-*`, `C:\w<PR>-*` | Finished Linux E2E probe checkouts, native PR test sandboxes, + `.turbo\e2e-affected-linux\clone-*` | Confirm PR merged + no live process, then remove |
+| `C:\Users\Jerred\fm948-*`, `C:\tmp` | Home-root verification clones and OpenTofu validation scratch dirs | Verify merged/clean (or rescue if dirty) and no `*.tfstate*` before removing |
+| `%TEMP%\errors-*`, `*-restack-*`, `*-test-source`, `errors-console-delivery-*`, `*.bundle` | Agent scratch clones, deleted-working-tree clones, worktrees, and recovery bundles | Verify PR `MERGED` via `gh pr view` and symlink-only or `D`-only status |
+| `C:\Users\Jerred\.gemini\antigravity-cli\worktrees\<conv-id>\*` | Orphaned Antigravity subagent worktrees | Check parent `transcript.jsonl` age (`>=24h`) and live owners before removing |
 | `%TEMP%\wsl-crashes\*.dmp` | Old WSL crash dumps | Safe to delete `.dmp` files |
 | `AppData\Roaming\Blitz\flutter\dumps\*.dmp` | Old Blitz crash dumps (often 5+ GiB) | Delete `.dmp`; keep adjacent `.txt` reports |
 | `C:\Users\Jerred\.gemini\antigravity-cli\brain\*\scratch` | Old finished conversation scratch dirs | Check parent `transcript.jsonl` timestamp; ask before deleting large outputs |
 | `C:\Users\Jerred\VirtualBox VMs` | Leftover VM `.sav` snapshots after VirtualBox purge | Remove authorized VM dirs; app uninstall requires elevated Admin |
+| `C:\Users\SyncthingServiceAcct`, `AppData\Local\darner`, `LarpCity\cache`, `~/Git/larp` | Protected synced data and active `larp` dependencies | **Always hold** (`darner` is referenced by `~/Git/larp`); by contrast, retired Victory dirs (`jerred-victory-lab`, `VIctory-NVIDIA`) are opt-in |
 
 ## WSL2 (`Ubuntu-24.04`) Audit & Compaction
 

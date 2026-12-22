@@ -24,18 +24,50 @@ for b in $(docker --context orbstack buildx ls --format '{{.Name}}' | awk '{prin
 done
 
 # Checkout sprawl & non-checkout buckets on macOS (-x stays on one filesystem)
+# Scan ~/git (not only ~/git/monorepo) so sibling ~/git/monorepo-* worktrees
+# are never missed. Prefer multithreaded dust over single-threaded `du -sk`
+# across 40+ worktrees.
 dust -T 6 -x -d 2 -n 35 -p -r -c -b -P -w 190 \
-  ~/.herdr/worktrees ~/git/monorepo ~/.cache ~/.toolkit ~/.tart \
-  ~/.gemini ~/.gradle ~/.bun ~/.local ~/Library ~/.rustup
+  ~/.herdr/worktrees ~/git ~/.cache ~/.local/state ~/.toolkit ~/.tart \
+  ~/.gemini ~/.gradle ~/.bun ~/.local/share ~/Library ~/.rustup ~/.codex
 
 dust -T 6 -x -d 2 -n 30 -p -r -c -b -P -w 190 \
   /private/tmp "${TMPDIR%/}" \
   /System/Volumes/Data/System /System/Volumes/Data/opt \
-  /System/Volumes/Data/Applications /System/Volumes/Data/Library
+  /System/Volumes/Data/Applications /System/Volumes/Data/Library \
+  /System/Volumes/Data/private/var/folders /System/Volumes/Data/Users/Shared
+
+# TCC-blocked Trash (CLI du/dust fail with Operation not permitted):
+ls -A ~/.Trash 2>/dev/null | wc -l  # report entry count; inspect/empty in Finder
 
 # Linux home breakdown
 dust -x -d 1 -n 25 -X .herdr -X git ~
-dust -x -d 2 -n 25 ~/.cache ~/.local/share /tmp
+dust -x -d 2 -n 25 ~/.cache ~/.local/share ~/.local/state /tmp
+```
+
+### Visualizations (`duckdb` + `uplot bar -o -M`)
+
+Always pair `duckdb -markdown` accounting tables with inline `uplot bar -o -M`
+charts (never hand-drawn ASCII bars). On large multi-surface audits, you may
+also publish an interactive HTML breakdown via `toolkit artifacts publish`:
+
+```bash
+# Phase 1: storage breakdown bar chart
+duckdb -csv -noheader -c "
+  SELECT bucket, ROUND(nominal_gib, 1)
+  FROM read_json_auto('buckets.json')
+  ORDER BY nominal_gib DESC;
+" | uplot bar -d , -t "Storage Breakdown (Nominal GiB)" -o -M
+
+# Phase 4: real physical space reclaimed per batch (GiB)
+duckdb -csv -noheader -c "
+  WITH s AS (
+    SELECT row_number() OVER () AS seq, label, df_avail_kib / 1048576.0 AS gib
+    FROM read_json_auto('disk_snapshots.json')
+  )
+  SELECT replace(label, 'after_', 'Batch '), ROUND(gib - LAG(gib) OVER (ORDER BY seq), 2)
+  FROM s QUALIFY seq > 1 ORDER BY seq;
+" | uplot bar -d , -t "Physical Space Reclaimed by Batch (GiB)" -o -M
 ```
 
 ### Accounting for APFS Clone Sharing
@@ -56,15 +88,24 @@ across hundreds of worktrees can exceed the physical drive size.
 
 Combine all of the following before treating any checkout as unused:
 
-1. **Herdr UI spaces (both clients):**
+1. **Herdr UI spaces (local + remote clients):**
+
+   Do **not** pass `--on mac-current` on `macbook` (`hc exec --on mac-current`
+   fails with `unknown machine "mac-current"`). Note `herdr-app ls` semantics:
+   local spaces on the queried UI report `machine: null`, while remote spaces
+   report `machine: "<host>"`. Run `herdr-app ls` locally on `macbook`
+   (matching `machine == null || machine == "macbook"`) and query remote UI
+   clients (`desktop`) for the target host (`machine == "<host>"`):
 
    ```bash
-   hc exec --on mac-current --timeout 12 -- herdr-app ls
+   # When running on macbook:
+   herdr-app ls
    hc exec --on desktop --timeout 12 -- herdr-app ls
+   # On headless hosts (karpathy, jobs), query remote UI clients managing them.
    ```
 
-   Filter `spaces` by `machine == "<current-host>"`. Protect every open space
-   `folder` and every pane's terminal address (including idle/errored panes).
+   Protect every open space `folder` and every pane's terminal address
+   (including idle/errored panes).
 2. **Live `hc` terminals:** `hc ls --all --json`, then `hc get --json <addr>`
    for each live local terminal (`t[0-9a-z]+`) to capture both `cwd` and
    `foreground.cwd` (recursively walking `parent` links).
@@ -80,9 +121,15 @@ Combine all of the following before treating any checkout as unused:
    - Exclude your own cleanup PID, and never let a process with CWD `~`
      prefix-match worktrees under `~`.
 4. **Transitive agent ownership:**
-   - `toolkit agent ls --machine <host> --limit 200 --json` (or per harness
-     `--harness <claude-code|codex|antigravity>`) — walk `parentKey` -> `key`
-     edges from any terminal in live/panes or direct CWD, plus any unended
+   - **Isolate stderr on `toolkit --json` commands:** `toolkit` prints
+     version-lag warnings to stderr, so never merge `2>&1` into a JSON file
+     (use `2>/dev/null` or a separate `.err` file).
+   - Query active agents first to avoid hitting the 200-item pagination limit
+     on historical ended/stale records:
+     `toolkit agent ls --active --machine <host> --limit 200 --json 2>/dev/null`
+     (fall back to per-harness `--harness <claude-code|codex|antigravity>` only
+     if `--active` sets `nextCursor`). Walk `parentKey` -> `key` edges from any
+     live terminal/pane or direct CWD, plus any unended
      `active`/`working`/`idle` agent. Hold if the registry is unreachable or
      truncated.
    - Claude subagents: `~/.claude/projects/*/*/subagents/agent-*.meta.json` and
@@ -112,13 +159,22 @@ Combine all of the following before treating any checkout as unused:
      done
      ```
 
-   - Active Tend leases: `toolkit tend lease list --json` (when using
-     `toolkit tend worktrees --worktree-min-age 0s` for wider dry runs, protect
-     paths outside the approved sweep with temporary `toolkit tend lease`
+   - Active Tend leases & cross-check: `toolkit tend lease list --json 2>/dev/null`
+     and `toolkit tend worktrees --worktree-min-age 0s --verbose --json 2>/dev/null`.
+     Always **union** `tend` holds with your own live graph (`tend` catches
+     Forum metadata paths while occasionally missing an active Herdr UI space;
+     protect paths outside an approved sweep with temporary `toolkit tend lease`
      entries and release them afterward).
-   - Open Forum notices: `toolkit forum list --limit 100 --json` (extract paths
-     referenced in open `kind == "notice"` threads).
+   - Open Forum notices: `toolkit forum list --limit 100 --json 2>/dev/null` —
+     extract paths from both `title`/`body` text **and**
+     `creator`/`owner`/`lastReplyAuthor.metadata.{worktree,cwd}` on open
+     `kind == "notice"` threads (e.g. `FM-671` held `brim-hybrid-identity` via
+     `creator.metadata.worktree` without naming the path in its body).
    - Git-locked worktrees (`locked` attribute in `git worktree list --porcelain -z`).
+   - **Depth-2 standalone clone sprawl:** Scan depth 2 under `~/.local/state`,
+     `~/.cache`, and `~/.toolkit` for `.git` directories/files (e.g.
+     `~/.local/state/<run>/checkout`, `~/.cache/<dir>/source`,
+     `~/.toolkit/<dir>/repo`).
 6. **Main-repo nested-expansion boundary:**
    Nested worktrees inside an open feature worktree (e.g.
    `renovate-dependency-plan/.claude/worktrees/*`) protect their parent while
@@ -187,7 +243,7 @@ git -C "$WT" fsmonitor--daemon stop
 git -C ~/git/monorepo -c core.fsmonitor=false worktree remove --force -- "$WT"
 ```
 
-### Clean Unmerged Worktree
+### Clean Unmerged & Stale-`REBASE_HEAD` Worktrees
 
 - **Named branch:** Verify
   `git -C ~/git/monorepo rev-parse --verify "refs/heads/$BR"`, stop fsmonitor,
@@ -195,8 +251,24 @@ git -C ~/git/monorepo -c core.fsmonitor=false worktree remove --force -- "$WT"
 - **Detached HEAD not on `origin/main`:**
   `git -C ~/git/monorepo update-ref "refs/rescue/cleanup-$(date +%Y%m%d)/wt-$SLUG" "$HEAD_SHA"`
   and verify before `git worktree remove`.
+- **Stale `REBASE_HEAD` on an otherwise clean worktree:** A detached worktree
+  whose `HEAD` is in `origin/main` can still hold an unmerged commit in
+  `$(git -C "$WT" rev-parse --git-dir)/REBASE_HEAD`. Check and rescue it before
+  removal:
 
-### Standalone Clone (`~/.cache`, `/private/tmp`, `$TMPDIR`)
+  ```bash
+  GD="$(git --no-optional-locks -C "$WT" rev-parse --git-dir)"
+  if [ -f "$GD/REBASE_HEAD" ]; then
+    RH="$(cat "$GD/REBASE_HEAD")"
+    if ! git -C ~/git/monorepo merge-base --is-ancestor "$RH" origin/main 2>/dev/null; then
+      REF="refs/rescue/cleanup-$(date +%Y%m%d)/wt-${SLUG}-rebase-head"
+      git -C ~/git/monorepo update-ref "$REF" "$RH"
+      test "$(git -C ~/git/monorepo rev-parse --verify "$REF")" = "$RH"
+    fi
+  fi
+  ```
+
+### Standalone Clone (`~/.cache`, `~/.local/state`, `~/.toolkit`, `/private/tmp`, `$TMPDIR`)
 
 `git fetch <local_clone> <raw_sha>:<ref>` fails on dangling `commit-tree` SHAs.
 Point a temporary ref in the clone at `$SAVE_SHA` first, then fetch that ref:
@@ -209,10 +281,39 @@ test "$(git -C ~/git/monorepo rev-parse --verify "$REF")" = "$SAVE_SHA"
 git -C "$CLONE" fsmonitor--daemon stop
 ```
 
-If a `--shared` clone fails `read-tree` or `fetch` because its sibling alternate
-object directory was already removed, skip automatic deletion during the bulk
-pass; on explicit follow-up approval, copy modified files into
-`~/.local/state/disk-cleanup-patches/<slug>/` before removing the directory.
+- **Nested worktree & linked/shared-clone ordering:**
+  - Never remove a clean parent feature worktree (e.g.
+    `renovate-dependency-plan`) until all nested `.claude/worktrees/*` children
+    inside it have been classified, rescued, and removed first.
+  - Before deleting any standalone clone, inspect `.git` files and
+    `.git/objects/info/alternates` across all candidate clones
+    (`[ -f "$c/.git" ] && cat "$c/.git"; cat "$c/.git/objects/info/alternates" 2>/dev/null`).
+    A candidate like `renovate-root-admission/source/.git` may be a linked
+    worktree or `--shared` clone pointing into a sibling clone; rescue and
+    remove dependent child/shared clones **before** deleting their parent or
+    alternate source clone.
+- **Broken gitfile / missing alternate fallback:** If a `--shared` clone or
+  linked worktree fails `read-tree`, `status`, or `fetch` because its sibling
+  alternate source was already removed:
+  - Set `GIT_ALTERNATE_OBJECT_DIRECTORIES=~/git/monorepo/.git/objects` to run
+    `git status` / `git diff HEAD` on missing-alternate `--shared` clones so
+    you can inspect and rescue or back up modified files cleanly.
+  - When a linked worktree's `.git` gitfile target is gone but its exact base
+    `HEAD` exists in `~/git/monorepo`, reconstruct a verified lossless rescue
+    commit directly with `GIT_DIR=~/git/monorepo/.git GIT_WORK_TREE="$CLONE"
+    GIT_INDEX_FILE="$IDX"` (`read-tree <HEAD>`, `add -A`, verify
+    `diff --cached --name-status <HEAD>` matches the expected dirty files,
+    `write-tree`, `commit-tree`) and also back up modified files to
+    `~/.local/state/disk-cleanup-patches/<slug>/`.
+  - Otherwise, skip automatic deletion during the bulk pass; on explicit
+    follow-up approval, copy modified files into
+    `~/.local/state/disk-cleanup-patches/<slug>/` before removing the
+    directory.
+- **Preserve sibling evidence files:** When a parent scratch folder holds small
+  `.patch`, `.log`, `.bundle`, or `.json` artifacts alongside a large git clone
+  (`source/`, `checkout/`, `repo/`), delete only the verified clone
+  subdirectory (or archive the small siblings under
+  `~/.local/state/worktree-cleanup/<run-id>/`) so evidence is never discarded.
 
 ### Multi-Entry Stashes & Old Cleanup Archive Compaction
 
@@ -274,23 +375,47 @@ are safely refetchable from CI.
 | Surface | Inspection | Safe Handling |
 | --- | --- | --- |
 | APFS local Time Machine snapshots | `tmutil listlocalsnapshots /` | Ask before thinning (`tmutil thinlocalsnapshots / ...`) |
-| Xcode DerivedData & retired Simulators | `dust -d 2 ~/Library/Developer` and `xcrun simctl list devices -j` | `DerivedData` and `xcrun simctl delete unavailable` are rebuildable; also audit per-UDID `du -sh ~/Library/Developer/CoreSimulator/Devices/*` for retired project test devices (e.g. old `Facet Live Sync` simulators still marked "available" holding 30+ GiB of file-private APFS blocks), verify `Shutdown` + idle, and remove by exact UDID while keeping standard devices and iOS runtimes |
+| Xcode DerivedData & retired Simulators | `dust -d 2 ~/Library/Developer` and `xcrun simctl list devices -j` (strip any non-JSON CoreSimulator upgrade banner lines before the first `{`; if `CommandLineTools` is selected and `xcrun simctl` fails, inspect `~/Library/Developer/CoreSimulator/Devices/*/device.plist` via `plutil -p` for `name`, `runtime`, `state`, and `lastUsedAt`) | `DerivedData` and `xcrun simctl delete unavailable` are rebuildable; also audit per-UDID `du -sh ~/Library/Developer/CoreSimulator/Devices/*` for retired project test devices (e.g. old `Facet Live Sync` simulators still marked "available" holding 30+ GiB of file-private APFS blocks), verify `Shutdown` + idle, and remove by exact UDID while keeping standard devices and iOS runtimes |
 | Orphaned Chrome / Canary code-signing clones | `dust -d 2 ~/Library/Caches` / `CodeSignClone` | APFS-shared copies can show 80+ GiB nominal in `dust` with smaller per-file private allocation; check Chrome/Canary processes and `lsof` before removing orphaned signing copies, preserving browser profiles and `.app` bundles |
 | Idle temp media fixtures & nested e2e clones | `dust -d 1 "${TMPDIR%/}"` (`media-file-activity-*`) and worktree `.turbo`/e2e scratch dirs | Fast zero-risk headroom after confirming no open file handles via `lsof` |
 | macOS Aerial Wallpapers | `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist` | Check whether `Shuffle All Aerials` is enabled before flagging ~20 GiB of aerial videos as unused bloat |
 | Retained inactive worktrees (APFS dedup) | `toolkit tend` APFS dedup preview | Deduplicate shared blocks on worktrees that must stay on disk |
-| Homebrew old kegs & downloads | `brew cleanup -n` | Keep warm caches unless low; `brew cleanup --prune=14` removes old versions only |
-| Finished Antigravity scratch dirs | `dust -d 1 -n 15 ~/.gemini/antigravity-cli/brain` | Check `transcript.jsonl` mtime; ask before removing non-trivial outputs |
+| Homebrew old kegs & downloads | `brew cleanup -n` and `brew cleanup -s -n` (`ls -lhS ~/Library/Caches/Homebrew/downloads`) | Keep warm caches unless low; `brew cleanup --prune=14` removes old versions only, while `brew cleanup -s` drops already-installed `.dmg`/`.zip` downloads (also inspect `/opt/homebrew/Caskroom/*` for multi-GiB casks such as `mactex-no-gui`) |
+| Finished Antigravity scratch dirs | `dust -d 1 -n 15 ~/.gemini/antigravity-cli/brain` and `du -sh ~/.gemini/antigravity-cli/brain/*/scratch` | Check `transcript.jsonl` mtime; large `>48h` `scratch/` subdirs can be trimmed while keeping transcripts and artifacts intact (ask before removing non-trivial outputs) |
+| Ephemeral PinchTab profiles | `du -sh ~/.pinchtab/profiles/*` and `ps aux \| grep -- --user-data-dir=` | Offer idle `prof_*` / `instance-*` profiles; **always keep** `default` and any profile referenced by `--user-data-dir=` in `ps` |
+| Duplicate `ffmpeg-static-nodejs` & old `codex-cask` archives | `du -sh ~/Library/Caches/ffmpeg-static-nodejs ~/.local/state/codex-cask/*` | `ffmpeg-static-nodejs` accumulates duplicate ~18 MiB downloads (3–10+ GiB); `~/.local/state/codex-cask/<old-version>` holds superseded cask installs |
+| Toolkit scratch (`projection-*`, `mc/{instances,qa-*,export,probe}`) | `du -sh ~/.toolkit/projection-* ~/.toolkit/mc/*` | Offer idle `projection-*` and `mc/{instances,qa-*,export,probe}` after confirming no live server; keep `~/.toolkit/mc/cache` and Forum-held `suite-rehearsals` (e.g. `FM-250`) |
+
+### Deep-Dive Opt-In Surfaces (Toolchains, Uninstalled Editors, Games, `.git` Packs)
+
+When the user asks to dig beyond worktrees and caches, inspect these high-yield
+opt-in surfaces (never delete without explicit approval):
+
+| Surface | Inspection | Safe Handling & Guardrails |
+| --- | --- | --- |
+| Old `mise` tool versions | `mise prune --dry-run 2>&1` *(note: `mise prune` prints removable paths to stderr, not stdout)* | Often reclaims 5–10+ GiB of superseded versions across `node`, `java`, `go`, `python`, `awscli`, `argocd`, etc. |
+| Old `rustup` toolchains | `rustup toolchain list -v` and `du -sh ~/.rustup/toolchains/*` | Keep active/default toolchain (and pinned nightly if needed); offer superseded versions via `rustup toolchain uninstall` |
+| Old Terraform/OpenTofu providers, Gradle caches & Playwright browsers | `du -sh ~/.terraform.d/plugin-cache/*/*/* ~/.gradle/caches/* ~/Library/Caches/ms-playwright/*` | Offer older duplicate provider binaries (e.g. multiple ~750 MiB `hashicorp/aws` releases), superseded Gradle version caches, and older Playwright browser revisions |
+| Uninstalled editor & retired harness remnants | Cross-check `/Applications` against `~/.cursor`, `~/.local/share/cursor-agent`, `~/Library/Application Support/{Cursor,Zed,Code}`, `~/Library/Caches/com.todesktop.230313mzl4w4u92.ShipIt` (Cursor updater), `~/.kimi-code`, `~/.vscode`, and `~/git/monorepo/.git/cursor` | High-confidence opt-in reclaim when the `.app` bundle is no longer installed in `/Applications` |
+| Monorepo `.git` packs | `git -C ~/git/monorepo count-objects -vH` and `ls -lhS ~/git/monorepo/.git/objects/pack` | Note loose-object/multi-pack bloat and `.git/cursor/*` shadow repos; use `git maintenance run --task=gc` or `git gc` only when no concurrent Git writes are active |
+| Idle games & never-opened apps | Parse Steam `~/Library/Application Support/Steam/steamapps/appmanifest_*.acf` (`LastPlayed`, `SizeOnDisk`) and Spotlight `mdls -raw -name kMDItemLastUsedDate /Applications/*.app` | Always cross-check repo history and `sandbox/` (`git log --all --grep=<name>`) before deleting game-adjacent assets (e.g. `sandbox/poc/scythe`). Check `pgrep syncthing` before touching `~/Sync/` so local deletes do not propagate to other machines. Flag `root:wheel`-owned apps (e.g. `/Applications/OneDrive.app`) for interactive `sudo` or Finder Trash |
 
 ## 6. Verification & Closeout Checklist
 
 - Record `df -h /System/Volumes/Data` and `diskutil apfs list` (or `df -h /`)
   before and after each phase.
-- Confirm all open Herdr spaces on `mac-current` and `desktop` still exist on
+- Confirm all open Herdr spaces on local `macbook` and `desktop` still exist on
   disk (`missing=[]`).
+- Verify every removed worktree's pre-recorded named branch SHA still matches
+  (`git -C ~/git/monorepo rev-parse --verify "refs/heads/$BR"`). If a
+  concurrent agent's `git-spice repo sync` pruned merged local branches
+  mid-sweep while the commit objects remain in `.git/objects`
+  (`git cat-file -t <SHA>`), restore them with `git update-ref` and re-verify.
 - Confirm rescue refs exist
   (`git -C ~/git/monorepo for-each-ref refs/rescue/cleanup-YYYYMMDD/ | wc -l`).
 - Confirm preserved Docker volumes (`docker --context orbstack volume ls`) and
   untouched opt-in caches (`~/.tart`, `~/.gradle`, etc.) remain intact.
 - Resolve the scoped Tracker Forum thread with `--expected-revision <N>`.
-- Present final before/after tables using `duckdb -markdown`.
+- Present final before/after tables using `duckdb -markdown` **and** inline
+  `uplot bar -o -M` charts (free-space progression and GiB reclaimed per
+  batch).

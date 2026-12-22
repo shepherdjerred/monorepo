@@ -334,3 +334,43 @@ test("pinchtab-helper skill documents env -u PINCHTAB_SESSION cleanup and exit-0
   expect(pinchtabSkill).toContain('.status == "active"');
   expect(pinchtabSkill).toMatch(/never[^.\n]*`tail -1`/iu);
 });
+
+test("disk-cleanup skill documents uplot visualizations, active agent query, and lossless git/syncthing guards", async () => {
+  const diskSkill = await Bun.file(
+    path.join(skillsRoot, "disk-cleanup/SKILL.md"),
+  ).text();
+  const macosRef = await Bun.file(
+    path.join(skillsRoot, "disk-cleanup/references/macos-linux.md"),
+  ).text();
+  const windowsRef = await Bun.file(
+    path.join(skillsRoot, "disk-cleanup/references/windows-wsl-docker.md"),
+  ).text();
+
+  expect(diskSkill).toContain("uplot bar -o -M");
+  expect(diskSkill).toContain("toolkit agent ls --active");
+  expect(diskSkill).toContain('state == "finished"');
+  expect(diskSkill).toContain("git remote get-url origin");
+  expect(diskSkill).toContain("REBASE_HEAD");
+  expect(diskSkill).toContain("git-spice repo sync");
+  expect(diskSkill).toContain("pgrep syncthing");
+  expect(diskSkill).not.toContain("mac-current");
+
+  expect(macosRef).toContain("uplot bar -d ,");
+  expect(macosRef).toContain("toolkit agent ls --active");
+  expect(macosRef).toContain("mise prune --dry-run 2>&1");
+  expect(macosRef).toContain("REBASE_HEAD");
+  expect(macosRef).toContain("GIT_DIR=~/git/monorepo/.git");
+  expect(macosRef).toContain(
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES=~/git/monorepo/.git/objects",
+  );
+  expect(macosRef).toContain("device.plist");
+  expect(macosRef).toContain("ffmpeg-static-nodejs");
+  expect(macosRef).toContain("~/.pinchtab/profiles");
+  expect(macosRef).toContain("pgrep syncthing");
+  expect(macosRef).not.toMatch(/^\s*hc exec --on mac-current/mu);
+
+  expect(windowsRef).toContain("robocopy");
+  expect(windowsRef).toContain("SyncthingServiceAcct");
+  expect(windowsRef).toContain(String.raw`AppData\Local\darner`);
+  expect(windowsRef).toContain('state == "finished"');
+});
