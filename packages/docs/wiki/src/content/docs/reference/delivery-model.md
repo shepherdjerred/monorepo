@@ -218,10 +218,13 @@ only on Delivery's dedicated TLS listener. It uses the Job's projected
 service-account credential, not the ordinary API's machine credential
 ([Delivery server](packages/delivery/src/server/index.ts)).
 
-Terminal recovery verifies the bound Job's identity and terminal condition and,
-when present, the attested Pod's identity and ownership. A successful Job
-requires an attested terminal Pod. Recovery marks the intent canceled and does
-not publish its image results.
+Terminal recovery verifies either the bound Job's identity and terminal
+condition or that Kubernetes authoritatively reports the bound Job absent (`v1`
+`Status` `NotFound`), and when an attested Pod is recorded, verifies that the
+Pod is likewise terminal (with matching identity and Job ownership) or
+authoritatively absent. When the Job exists and succeeded, an attested Pod is
+required. Recovery marks the intent canceled and does not publish its image
+results.
 
 ## Backups
 

@@ -1,8 +1,15 @@
 import { expect, test, vi } from "vitest";
+import type { ObservedKubernetesResource } from "#infrastructure/kubernetes/image-refresh-reader.ts";
 import { completedJobFixture } from "./fixtures/completed-job.ts";
 import { verifyTerminalImageRefreshJob } from "./image-refresh-terminal-recovery.ts";
 
-test("recovery requires a verified terminal bound Job and the attested terminal Pod", async () => {
+const found = (value: unknown): ObservedKubernetesResource => ({
+  found: true,
+  value,
+});
+const absent = (): ObservedKubernetesResource => ({ found: false });
+
+function fixture() {
   const id = "00000000-0000-4000-8000-000000000001";
   const runnerImage = `docker.io/shepherdjerred/ci-base@sha256:${"c".repeat(64)}`;
   const job = completedJobFixture(id, runnerImage);
@@ -32,40 +39,49 @@ test("recovery requires a verified terminal bound Job and the attested terminal 
     attestedPodName: "pod",
   };
   const reader = {
-    readJob: vi.fn(async () => job),
-    readPod: vi.fn(async () => pod),
+    readJobOrAbsent: vi.fn(async () => found(job)),
+    readPodOrAbsent: vi.fn(async () => found(pod)),
   };
+  return { job, pod, intent, reader };
+}
+
+test("recovery requires a verified terminal bound Job and the attested terminal Pod", async () => {
+  const { job, pod, intent, reader } = fixture();
   await expect(
     verifyTerminalImageRefreshJob(intent, reader),
   ).resolves.toBeUndefined();
   await expect(
     verifyTerminalImageRefreshJob(intent, {
       ...reader,
-      readJob: async () => ({ ...job, status: { conditions: [] } }),
+      readJobOrAbsent: async () =>
+        found({ ...job, status: { conditions: [] } }),
     }),
   ).rejects.toThrow("not conclusively terminal");
   await expect(
     verifyTerminalImageRefreshJob(intent, {
       ...reader,
-      readJob: async () => ({
-        ...job,
-        metadata: { ...job.metadata, uid: "forged" },
-      }),
+      readJobOrAbsent: async () =>
+        found({
+          ...job,
+          metadata: { ...job.metadata, uid: "forged" },
+        }),
     }),
   ).rejects.toThrow();
   await expect(
     verifyTerminalImageRefreshJob(intent, {
       ...reader,
-      readPod: async () => ({
-        ...pod,
-        metadata: { ...pod.metadata, uid: "forged" },
-      }),
+      readPodOrAbsent: async () =>
+        found({
+          ...pod,
+          metadata: { ...pod.metadata, uid: "forged" },
+        }),
     }),
   ).rejects.toThrow("does not match");
   await expect(
     verifyTerminalImageRefreshJob(intent, {
       ...reader,
-      readPod: async () => ({ ...pod, status: { phase: "Running" } }),
+      readPodOrAbsent: async () =>
+        found({ ...pod, status: { phase: "Running" } }),
     }),
   ).rejects.toThrow();
   await expect(
@@ -79,11 +95,70 @@ test("recovery requires a verified terminal bound Job and the attested terminal 
       { ...intent, attestedPodUid: null, attestedPodName: null },
       {
         ...reader,
-        readJob: async () => ({
-          ...job,
-          status: { conditions: [{ type: "Failed", status: "True" }] },
-        }),
+        readJobOrAbsent: async () =>
+          found({
+            ...job,
+            status: { conditions: [{ type: "Failed", status: "True" }] },
+          }),
       },
     ),
+  ).resolves.toBeUndefined();
+});
+
+test("recovery accepts an authoritatively absent Job only when any attested Pod is terminal or absent", async () => {
+  const { pod, intent, reader } = fixture();
+  await expect(
+    verifyTerminalImageRefreshJob(intent, {
+      readJobOrAbsent: async () => absent(),
+      readPodOrAbsent: async () => absent(),
+    }),
+  ).resolves.toBeUndefined();
+  await expect(
+    verifyTerminalImageRefreshJob(intent, {
+      readJobOrAbsent: async () => absent(),
+      readPodOrAbsent: async () =>
+        found({ ...pod, status: { phase: "Failed" } }),
+    }),
+  ).resolves.toBeUndefined();
+  await expect(
+    verifyTerminalImageRefreshJob(intent, {
+      readJobOrAbsent: async () => absent(),
+      readPodOrAbsent: async () =>
+        found({ ...pod, status: { phase: "Running" } }),
+    }),
+  ).rejects.toThrow();
+  await expect(
+    verifyTerminalImageRefreshJob(intent, {
+      readJobOrAbsent: async () => absent(),
+      readPodOrAbsent: async () =>
+        found({
+          ...pod,
+          metadata: { ...pod.metadata, uid: "forged" },
+        }),
+    }),
+  ).rejects.toThrow("does not match");
+  await expect(
+    verifyTerminalImageRefreshJob(
+      { ...intent, attestedPodUid: null, attestedPodName: null },
+      {
+        readJobOrAbsent: async () => absent(),
+        readPodOrAbsent: reader.readPodOrAbsent,
+      },
+    ),
+  ).resolves.toBeUndefined();
+  await expect(
+    verifyTerminalImageRefreshJob(
+      { ...intent, attestedPodUid: "pod-uid", attestedPodName: null },
+      {
+        readJobOrAbsent: async () => absent(),
+        readPodOrAbsent: async () => absent(),
+      },
+    ),
+  ).rejects.toThrow("no trusted Pod");
+  await expect(
+    verifyTerminalImageRefreshJob(intent, {
+      readJobOrAbsent: reader.readJobOrAbsent,
+      readPodOrAbsent: async () => absent(),
+    }),
   ).resolves.toBeUndefined();
 });

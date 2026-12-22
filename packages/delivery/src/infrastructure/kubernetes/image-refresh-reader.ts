@@ -1,9 +1,77 @@
 import { readFile } from "node:fs/promises";
 import { request } from "node:https";
+import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
 
 const NAMESPACE = "delivery-image-refresh-jobs";
 const NAME = /^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$/u;
+const NOT_FOUND_BOUND = 64 * 1024;
+
+const KubernetesNotFoundStatusSchema = z.object({
+  apiVersion: z.literal("v1"),
+  kind: z.literal("Status"),
+  status: z.literal("Failure"),
+  reason: z.literal("NotFound"),
+  code: z.literal(404),
+  details: z.object({
+    name: z.string(),
+    kind: z.string(),
+    group: z.string().optional(),
+  }),
+});
+
+class ImageRefreshResourceNotFound extends Error {
+  override readonly name = "ImageRefreshResourceNotFound";
+}
+
+export type ObservedKubernetesResource =
+  | { found: true; value: unknown }
+  | { found: false };
+
+/** Accept absence only when Kubernetes itself returns a matching v1 Status NotFound for that resource. */
+export function isAuthoritativeKubernetesNotFound(
+  body: string,
+  type: "job" | "pod",
+  name: string,
+): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return false;
+  }
+  const result = KubernetesNotFoundStatusSchema.safeParse(parsed);
+  if (!result.success) return false;
+  const { details } = result.data;
+  if (details.name !== name) return false;
+  return type === "job"
+    ? details.kind === "jobs" && details.group === "batch"
+    : details.kind === "pods" &&
+        (details.group === undefined || details.group === "");
+}
+
+function collectBounded(
+  response: NodeJS.ReadableStream,
+  options: {
+    limit: number;
+    onTooLarge: (error: Error) => void;
+    onDone: (body: string) => void;
+    onError: (error: Error) => void;
+  },
+) {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  response.on("data", (chunk: Uint8Array) => {
+    size += chunk.length;
+    if (size > options.limit)
+      options.onTooLarge(new Error("Native response too large"));
+    else chunks.push(chunk);
+  });
+  response.on("error", options.onError);
+  response.on("end", () => {
+    options.onDone(Buffer.concat(chunks).toString("utf8"));
+  });
+}
 
 /** Reads only named resources in the refresh namespace, using a projected read-only identity. */
 export function createImageRefreshReader(directory: string) {
@@ -11,7 +79,8 @@ export function createImageRefreshReader(directory: string) {
     namespace: string,
     name: string,
     type: "job" | "pod" | "logs",
-  ) {
+    allowNotFound = false,
+  ): Promise<string | null> {
     if (namespace !== NAMESPACE || !NAME.test(name) || name.length > 253)
       throw new DeliveryError(
         "INVALID",
@@ -40,22 +109,40 @@ export function createImageRefreshReader(directory: string) {
           new URL(path, "https://kubernetes.default.svc"),
           { ca, headers: { Authorization: `Bearer ${token.trim()}` } },
           (response) => {
+            if (
+              allowNotFound &&
+              type !== "logs" &&
+              response.statusCode === 404
+            ) {
+              collectBounded(response, {
+                limit: NOT_FOUND_BOUND,
+                onTooLarge: (error) => {
+                  child.destroy(error);
+                },
+                onDone: (body) => {
+                  reject(
+                    isAuthoritativeKubernetesNotFound(body, type, name)
+                      ? new ImageRefreshResourceNotFound()
+                      : new Error("Native read failed"),
+                  );
+                },
+                onError: reject,
+              });
+              return;
+            }
             if (response.statusCode !== 200) {
               response.resume();
               reject(new Error("Native read failed"));
               return;
             }
-            const chunks: Uint8Array[] = [];
-            let size = 0;
-            response.on("data", (chunk: Uint8Array) => {
-              size += chunk.length;
-              if (size > (type === "logs" ? 16 * 1024 * 1024 : 1024 * 1024))
-                child.destroy(new Error("Native response too large"));
-              else chunks.push(chunk);
-            });
-            response.on("error", reject);
-            response.on("end", () => {
-              resolve(Buffer.concat(chunks).toString("utf8"));
+            const limit = type === "logs" ? 16 * 1024 * 1024 : 1024 * 1024;
+            collectBounded(response, {
+              limit,
+              onTooLarge: (error) => {
+                child.destroy(error);
+              },
+              onDone: resolve,
+              onError: reject,
             });
           },
         );
@@ -68,19 +155,64 @@ export function createImageRefreshReader(directory: string) {
         child.on("error", reject);
         child.end();
       });
-    } catch {
+    } catch (error) {
+      if (allowNotFound && error instanceof ImageRefreshResourceNotFound)
+        return null;
       throw new DeliveryError(
         "PAUSED",
         "Image refresh Kubernetes observation is unavailable",
       );
     }
   }
+  async function readStrict(
+    namespace: string,
+    name: string,
+    type: "job" | "pod",
+  ): Promise<unknown> {
+    const body = await get(namespace, name, type, false);
+    if (body === null)
+      throw new DeliveryError(
+        "PAUSED",
+        "Image refresh Kubernetes observation is unavailable",
+      );
+    return JSON.parse(body) as unknown;
+  }
+  async function readOrAbsent(
+    namespace: string,
+    name: string,
+    type: "job" | "pod",
+  ): Promise<ObservedKubernetesResource> {
+    const body = await get(namespace, name, type, true);
+    return body === null
+      ? { found: false }
+      : { found: true, value: JSON.parse(body) as unknown };
+  }
   return {
-    readJob: async (namespace: string, name: string): Promise<unknown> =>
-      JSON.parse(await get(namespace, name, "job")) as unknown,
-    readPod: async (namespace: string, name: string): Promise<unknown> =>
-      JSON.parse(await get(namespace, name, "pod")) as unknown,
-    readBoundedLogs: (namespace: string, name: string) =>
-      get(namespace, name, "logs"),
+    readJob: (namespace: string, name: string): Promise<unknown> =>
+      readStrict(namespace, name, "job"),
+    readPod: (namespace: string, name: string): Promise<unknown> =>
+      readStrict(namespace, name, "pod"),
+    readJobOrAbsent: (
+      namespace: string,
+      name: string,
+    ): Promise<ObservedKubernetesResource> =>
+      readOrAbsent(namespace, name, "job"),
+    readPodOrAbsent: (
+      namespace: string,
+      name: string,
+    ): Promise<ObservedKubernetesResource> =>
+      readOrAbsent(namespace, name, "pod"),
+    readBoundedLogs: async (
+      namespace: string,
+      name: string,
+    ): Promise<string> => {
+      const body = await get(namespace, name, "logs", false);
+      if (body === null)
+        throw new DeliveryError(
+          "PAUSED",
+          "Image refresh Kubernetes observation is unavailable",
+        );
+      return body;
+    },
   };
 }
