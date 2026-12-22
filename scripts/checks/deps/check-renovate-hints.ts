@@ -256,11 +256,16 @@ export function hintViolations(input: {
 }
 
 async function filesWithHints(): Promise<string[]> {
-  const child = Bun.spawn(["git", "grep", "-lIE", HINT_GREP, "--", "."], {
-    stdout: "pipe",
-    stderr: "inherit",
-    windowsHide: true,
-  });
+  // Single-threaded git grep avoids glibc pthread mutex crashes (exit 134)
+  // observed under high container thread pressure in Linux CI pods.
+  const child = Bun.spawn(
+    ["git", "grep", "--threads=1", "-lIE", HINT_GREP, "--", "."],
+    {
+      stdout: "pipe",
+      stderr: "inherit",
+      windowsHide: true,
+    },
+  );
   const output = await new Response(child.stdout).text();
   const exitCode = await child.exited;
   // git grep exits 1 when nothing matches.
