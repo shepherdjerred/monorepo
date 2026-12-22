@@ -1,14 +1,9 @@
 import { trpcErrorCode } from "@shepherdjerred/console-client";
 import type { DigestKind } from "@shepherdjerred/ops-model/digest.ts";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import { z } from "zod";
 
 import { trpcClient } from "#client/trpc.ts";
 import type { ReportsFeedQueryInput } from "#shared/reports-schema";
-
-const ApiErrorBodySchema = z.object({
-  error: z.string(),
-});
 
 export class ReportsApiError extends Error {
   constructor(
@@ -25,28 +20,6 @@ export function isReportsNotFound(error: unknown): boolean {
     return true;
   }
   return trpcErrorCode(error) === "NOT_FOUND";
-}
-
-export async function fetchReportsJson<T extends z.ZodType>(
-  path: string,
-  schema: T,
-  signal?: AbortSignal,
-): Promise<z.infer<T>> {
-  const response = await globalThis.fetch(path, {
-    headers: { accept: "application/json" },
-    ...(signal === undefined ? {} : { signal }),
-  });
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const parsed = ApiErrorBodySchema.safeParse(body);
-    throw new ReportsApiError(
-      response.status,
-      parsed.success
-        ? parsed.data.error
-        : `Request failed with HTTP ${String(response.status)}`,
-    );
-  }
-  return schema.parse(body);
 }
 
 const REFRESH_MS = 60_000;

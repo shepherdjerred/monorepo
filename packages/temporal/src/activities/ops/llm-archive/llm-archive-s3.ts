@@ -1,16 +1,9 @@
 import {
-  GetObjectCommand,
+  type GetObjectCommand,
   ListObjectsV2Command,
-  NoSuchKey,
   S3Client,
-  S3ServiceException,
 } from "@aws-sdk/client-s3";
-import {
-  ArchiveDateKeySchema,
-  type ArchivedSpanIndexRow,
-} from "@shepherdjerred/llm-observability/llm-traces";
-import type { StructuredLogger } from "#observability/logging.ts";
-import { parseArchiveEnvelopeToIndexRow } from "./llm-archive-envelope.ts";
+import { ArchiveDateKeySchema } from "@shepherdjerred/llm-observability/llm-traces";
 
 export const DOWNLOAD_CONCURRENCY = 8;
 
@@ -79,39 +72,6 @@ export function createS3Sender(
         ? await client.send(command)
         : await client.send(command),
   };
-}
-
-function isS3NotFound(error: unknown): boolean {
-  return (
-    error instanceof NoSuchKey ||
-    (error instanceof S3ServiceException &&
-      error.$metadata.httpStatusCode === 404)
-  );
-}
-
-async function mapWithBoundedConcurrency<T, R>(
-  items: readonly T[],
-  concurrency: number,
-  mapper: (item: T) => Promise<R>,
-): Promise<R[]> {
-  if (items.length === 0) return [];
-  const results: (R | undefined)[] = Array.from({ length: items.length });
-  let nextIndex = 0;
-  const workerCount = Math.min(Math.max(1, concurrency), items.length);
-
-  async function worker(): Promise<void> {
-    while (nextIndex < items.length) {
-      const current = nextIndex;
-      nextIndex += 1;
-      const item = items[current];
-      if (item !== undefined) {
-        results[current] = await mapper(item);
-      }
-    }
-  }
-
-  await Promise.all(Array.from({ length: workerCount }, () => worker()));
-  return results.flatMap((entry) => (entry === undefined ? [] : [entry]));
 }
 
 async function listCommonPrefixes(
@@ -299,49 +259,4 @@ export async function listDayArchiveKeys(input: {
   } while (continuationToken !== undefined);
 
   return { keys, dayCompleted: true };
-}
-
-export async function downloadAndParseArchiveWindow(input: {
-  s3: LlmArchiveS3Sender;
-  bucket: string;
-  keys: readonly string[];
-  target: ProviderTarget;
-  logger: StructuredLogger;
-}): Promise<ArchivedSpanIndexRow[]> {
-  const rows = await mapWithBoundedConcurrency(
-    input.keys,
-    DOWNLOAD_CONCURRENCY,
-    async (s3Key): Promise<ArchivedSpanIndexRow | null> => {
-      try {
-        const obj = await input.s3.send(
-          new GetObjectCommand({ Bucket: input.bucket, Key: s3Key }),
-        );
-        if (obj.Body === undefined) {
-          input.logger("warning", "Skipping empty llm-archive S3 body", {
-            s3Key,
-          });
-          return null;
-        }
-        const compressedBytes = await obj.Body.transformToByteArray();
-        return parseArchiveEnvelopeToIndexRow({
-          s3Key,
-          compressedBytes,
-          fallbackService: input.target.service,
-          fallbackProvider: input.target.provider,
-          logger: input.logger,
-        });
-      } catch (error: unknown) {
-        if (isS3NotFound(error)) {
-          input.logger(
-            "warning",
-            "Skipping vanished llm-archive S3 object during scan",
-            { s3Key },
-          );
-          return null;
-        }
-        throw error;
-      }
-    },
-  );
-  return rows.flatMap((row) => (row === null ? [] : [row]));
 }
