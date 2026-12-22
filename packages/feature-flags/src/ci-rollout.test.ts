@@ -43,7 +43,6 @@ const PromotionSettings = z.strictObject({
 const promotionTargets = [
   "pmc",
   "minecraftserver-buzz",
-  "reddit-mcservers",
   "disboard-native-bump",
   "discord-mcadverts",
   "discord-lfg-fast",
@@ -62,6 +61,8 @@ const promotionTargets = [
   "minecraft-server-list",
   "minecraftservers",
   "minebrowse",
+  "reddit-minecraftserver",
+  "reddit-minecraftservers",
 ];
 
 test("promotion fallback remains off with no audience and needs no phantom beta exception", () => {
