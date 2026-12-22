@@ -103,6 +103,15 @@
       }
     }
   },
+  "media": {
+    "kind": "components",
+    "components": {
+      "server-and-workers": {
+        "kind": "unverified",
+        "reason": "Media application API and Temporal activity workers were detached from streambot/prod; dedicated Errors project and SDK wiring are not yet configured."
+      }
+    }
+  },
   "static-site-proxy": {
     "kind": "excluded",
     "reason": "Caddy reverse proxy for static archives, not a first-party application."

@@ -15,6 +15,7 @@ export const ENVIRONMENT_APPLICATIONS: Readonly<Record<string, string>> = {
   "starlight-karma-bot/beta": "starlight-karma-bot-beta",
   "starlight-karma-bot/prod": "starlight-karma-bot-prod",
   "streambot/prod": "media",
+  "media/prod": "media-app",
   "static-site-proxy/prod": "s3-static-sites",
   "minecraft/sandbox": "mc-sandbox",
   "minecraft/tsmc": "minecraft-tsmc",

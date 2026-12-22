@@ -7,11 +7,9 @@ import {
 
 /**
  * Charts the Delivery catalog does not register. `apps` was the legacy root
- * release chart, which has no Delivery owner. `media-app` is staged by #6708
- * while `streambot/prod` detaches the Media workloads before #6742 registers
- * `media/prod` as its first-party catalog owner.
+ * release chart, which has no Delivery owner.
  */
-const UNREGISTERED_CHARTS: ReadonlySet<string> = new Set(["apps", "media-app"]);
+const UNREGISTERED_CHARTS: ReadonlySet<string> = new Set(["apps"]);
 
 export type PublicationOwners = {
   /** The owner of a first-party chart's build, or undefined when the catalog does not register it. */

@@ -324,7 +324,7 @@ describe("static ops-model catalog registration guard", () => {
 
     const owners = publicationOwners();
     expect(owners.image("alert-dashboard")).toBe("ops-dashboard");
-    expect(owners.image("media")).toBe("streambot");
+    expect(owners.image("media")).toBe("media");
     expect(owners.image("woodpecker-config-extension")).toBe("woodpecker");
     expect(owners.image("agents")).toBe("agents");
     expect(owners.image("artifacts")).toBe("artifacts");

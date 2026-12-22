@@ -267,7 +267,7 @@ export const DEFAULT_PLATFORM_SURFACES: PlatformSurfaces = {
       label: "Media",
       mark: "Md",
       icon: "clapperboard",
-      serviceId: "streambot",
+      serviceId: "media",
       host: "https://media.tailnet-1a49.ts.net",
     },
     {

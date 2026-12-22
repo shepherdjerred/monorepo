@@ -50,6 +50,13 @@
       "aliases": []
     },
     {
+      "id": "media",
+      "title": "Media",
+      "kind": "product",
+      "package": "media",
+      "aliases": []
+    },
+    {
       "id": "static-sites",
       "title": "Static sites",
       "kind": "product",
@@ -554,20 +561,6 @@
           "producer": "first-party"
         },
         {
-          "name": "image:media",
-          "producer": "first-party"
-        },
-        {
-          "name": "image:temporal-worker",
-          "producer": "reference",
-          "source": {
-            "service": "temporal-workers",
-            "component": "image:temporal-worker",
-            "mode": "tracking",
-            "environment": "temporal-workers/prod"
-          }
-        },
-        {
           "name": "chart:media",
           "producer": "first-party"
         }
@@ -582,15 +575,57 @@
         "grafanaDashboards": ["streambot", "streambot-voice"]
       },
       "legacy": {
-        "rootReleaseExclusions": {
-          "media-app": "inactive"
-        },
-        "charts": ["media-app"],
         "deploy": [
           {
             "name": "default",
             "versionKey": "shepherdjerred/streambot",
             "argoApp": "media"
+          }
+        ]
+      }
+    },
+    {
+      "id": "media",
+      "title": "Media",
+      "package": "media",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "media",
+      "components": [
+        {
+          "name": "image:media",
+          "producer": "first-party"
+        },
+        {
+          "name": "image:temporal-worker",
+          "producer": "reference",
+          "source": {
+            "service": "temporal-workers",
+            "component": "image:temporal-worker",
+            "mode": "tracking",
+            "environment": "temporal-workers/prod"
+          }
+        },
+        {
+          "name": "chart:media-app",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": ["media-app"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
+      },
+      "legacy": {
+        "deploy": [
+          {
+            "name": "default",
+            "versionKey": "shepherdjerred/media",
+            "argoApp": "media-app"
           }
         ]
       }
@@ -3480,6 +3515,15 @@
       "configurationRevisionId": "streambot/prod/1"
     },
     {
+      "id": "media/prod",
+      "role": "durable",
+      "lifecycle": "active",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "media/prod/2",
+      "configurationRevisionId": "media/prod/1"
+    },
+    {
       "id": "static-site-proxy/prod",
       "role": "durable",
       "lifecycle": "active",
@@ -3919,7 +3963,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/40"
+      "configurationRevisionId": "argocd/prod/41"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -5258,6 +5302,51 @@
       "rule": "any-accepted"
     },
     {
+      "dependent": "media/prod",
+      "prerequisite": "1password/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "media/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "media/prod",
+      "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "media/prod",
+      "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "media/prod",
+      "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "media/prod",
+      "prerequisite": "postgres-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "media/prod",
+      "prerequisite": "prometheus/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "media/prod",
+      "prerequisite": "streambot/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "media/prod",
+      "prerequisite": "temporal-workers/prod",
+      "rule": "any-accepted"
+    },
+    {
       "dependent": "minecraft/sandbox",
       "prerequisite": "1password/prod",
       "rule": "any-accepted"
@@ -5989,11 +6078,6 @@
     },
     {
       "dependent": "streambot/prod",
-      "prerequisite": "temporal-workers/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "streambot/prod",
       "prerequisite": "tofu-seaweedfs/prod",
       "rule": "any-accepted"
     },
@@ -6468,6 +6552,7 @@
       "llm-gateway": "llm-gateway/prod",
       "mail": "outbound-mail/prod",
       "media": "streambot/prod",
+      "media-app": "media/prod",
       "minecraft-tsmc": "minecraft/tsmc",
       "redlib": "self-hosted-apps/redlib",
       "s3-static-sites": "static-sites/proxy",

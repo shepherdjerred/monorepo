@@ -38,6 +38,7 @@ import { createProject } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-
 import { createRedlibApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/media/redlib.ts";
 import { createCloudflareTunnelApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/cloudflare-tunnel.ts";
 import { createMediaApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/media/media.ts";
+import { createMediaAppApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/media/media-app.ts";
 import { createHomeApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/home.ts";
 import { createSyncthingApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/media/syncthing.ts";
 import { createGolinkApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/golink.ts";
@@ -165,6 +166,7 @@ export async function createAppsChart(app: App) {
 
   // Service apps with dedicated namespaces
   createMediaApp(chart);
+  createMediaAppApp(chart);
   createHomeApp(chart);
   createSyncthingApp(chart);
   createGolinkApp(chart);

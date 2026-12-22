@@ -1,0 +1,16 @@
+{
+  "kind": "argocd",
+  "application": "media-app",
+  "chartRepository": "https://charts.tailnet-1a49.ts.net",
+  "chartName": "media-app",
+  "chartComponent": "chart:media-app",
+  "namespace": "media",
+  "parameters": {},
+  "artifactParameters": {
+    "delivery.images.media": "image:media"
+  },
+  "verification": {
+    "url": "https://media.tailnet-1a49.ts.net/readyz",
+    "expectedStatus": 200
+  }
+}

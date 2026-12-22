@@ -5,9 +5,10 @@ import {
 } from "@shepherdjerred/ops-model/delivery-catalog/core.ts";
 import { publicationOwners } from "@shepherdjerred/ops-model/delivery-catalog/publication-owners.ts";
 
-test("retains one media chart and application image owner", () => {
+test("separates media application chart and image ownership from streambot", () => {
   const owners = publicationOwners();
-  expect(owners.image("media")).toBe("streambot");
+  expect(owners.image("media")).toBe("media");
+  expect(owners.chart("media-app")).toBe("media");
   expect(owners.image("streambot")).toBe("streambot");
   expect(owners.chart("media")).toBe("streambot");
 });
@@ -18,7 +19,6 @@ test("names the catalog's first-party owners and does not register apps", () => 
   expect(owners.chart("velero-companion")).toBe("velero");
   expect(owners.chart("storm-forum-beta")).toBe("storm-forum");
   expect(owners.chart("apps")).toBeUndefined();
-  expect(owners.chart("media-app")).toBeUndefined();
   expect(owners.image("woodpecker-config-extension")).toBe("woodpecker");
   expect(owners.owns("sjer-red")).toBe(true);
   expect(owners.owns("tofu-cloudflare")).toBe(true);
