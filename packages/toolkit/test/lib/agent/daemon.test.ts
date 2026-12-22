@@ -2,7 +2,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import type { HeartbeatBatchInput } from "@shepherdjerred/agent-identity/registry-contract";
+import type {
+  AgentPlan,
+  HeartbeatBatchInput,
+  UpsertPlanInput,
+} from "@shepherdjerred/agent-identity/registry-contract";
 import {
   AGENT_DAEMON_LABEL,
   agentDaemonLaunchAgent,
@@ -15,6 +19,8 @@ import {
 } from "#lib/agent/herdr.ts";
 import {
   defaultAgentReporterPaths,
+  readDaemonState,
+  recordRegisteredPlan,
   writeDaemonState,
   writeLocalSessionRecord,
   writePrivateJson,
@@ -322,6 +328,21 @@ test("retires a registered local agent only when its terminal is confirmed as a 
   expect(next.batchResult).toBeNull();
 });
 
+function makeBatchRecorder() {
+  const batches: HeartbeatBatchInput[] = [];
+  return {
+    batches,
+    heartbeatBatch: async (input: HeartbeatBatchInput) => {
+      batches.push(input);
+      return {
+        processed: input.entries.length,
+        endedKeys: [],
+        snapshotsRecorded: input.entries.length,
+      };
+    },
+  };
+}
+
 test("skips remote peer terminals, ignores legacy remote snapshots, and falls back to Herdr labels", async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), "agent-daemon-labels-"));
   tempDirs.push(home);
@@ -339,7 +360,7 @@ test("skips remote peer terminals, ignores legacy remote snapshots, and falls ba
     ],
   });
 
-  const batches: HeartbeatBatchInput[] = [];
+  const { batches, heartbeatBatch } = makeBatchRecorder();
   const report = await runAgentDaemonOnce({
     paths,
     hostname: "macbook.local",
@@ -389,16 +410,7 @@ test("skips remote peer terminals, ignores legacy remote snapshots, and falls ba
       bareShells: async () => new Set<string>(),
       locations: async () => new Map(),
     },
-    client: {
-      heartbeatBatch: async (input: HeartbeatBatchInput) => {
-        batches.push(input);
-        return {
-          processed: input.entries.length,
-          endedKeys: [],
-          snapshotsRecorded: input.entries.length,
-        };
-      },
-    },
+    client: { heartbeatBatch },
   });
 
   expect(report.terminalsScanned).toBe(1);
@@ -614,4 +626,116 @@ test("hc ls terminals gain parent and labels from terminal.list", async () => {
     "herdr.space": "sp-1",
     "herdr.tab": "tb-1",
   });
+});
+
+test("forwards Herdr metadata labels and uploads registered local plans once", async () => {
+  const home = await mkdtemp(
+    path.join(os.tmpdir(), "agent-daemon-meta-plans-"),
+  );
+  tempDirs.push(home);
+  const paths = defaultAgentReporterPaths(home);
+  const planPath = path.join(home, "plan.md");
+  await Bun.write(planPath, "# Plan Title\n\nBody.\n");
+  await recordRegisteredPlan(paths.plansFile, {
+    path: planPath,
+    agentKey: "antigravity:macbook-t16v",
+    recordedAt: "2026-12-20T01:00:00.000Z",
+  });
+
+  const { batches, heartbeatBatch } = makeBatchRecorder();
+  const plans: UpsertPlanInput[] = [];
+  const deps = {
+    paths,
+    hostname: "macbook.local",
+    machineId: "macbook",
+    platform: "darwin",
+    now: () => new Date("2026-12-20T01:05:00.000Z"),
+    gitProbe: null,
+    herdr: {
+      list: async () => ({
+        machines: ["macbook"],
+        terminals: [
+          {
+            address: "t16v",
+            bare: "t16v",
+            machine: null,
+            app: "antigravity",
+            state: "working",
+            cwd: "/Users/jerred/repo",
+            where: null,
+            labels: {
+              "herdr.agent-name": "Graph Builder",
+              "agent.task": "Ship PR 4b",
+              "herdr.pinned": "true",
+              "herdr.status-override": "idle|error|214|1000",
+            },
+          },
+          {
+            address: "t16w",
+            bare: "t16w",
+            machine: null,
+            app: "claude",
+            state: "idle",
+            cwd: "/Users/jerred/repo",
+            where: null,
+            labels: {
+              "herdr.pinned": "1",
+              "herdr.status-override": "needs_review",
+            },
+          },
+        ],
+      }),
+      bareShells: async () => new Set<string>(),
+      locations: async () => new Map(),
+    },
+    client: {
+      heartbeatBatch,
+      upsertPlan: async (input: UpsertPlanInput): Promise<AgentPlan> => {
+        plans.push(input);
+        return {
+          id: "44444444-4444-4444-8444-444444444444",
+          agentId: "11111111-1111-4111-8111-111111111111",
+          agentKey: input.agentKey,
+          title: input.title,
+          sourcePath: input.sourcePath,
+          machineId: input.machineId ?? null,
+          artifactId: null,
+          artifactUrl: null,
+          s3Key: `plans/v1/agent/${input.sha256 ?? "0".repeat(64)}.md`,
+          sha256: input.sha256 ?? "0".repeat(64),
+          bytes: input.bytes ?? 0,
+          createdAt: "2026-12-20T01:05:00.000Z",
+          updatedAt: "2026-12-20T01:05:00.000Z",
+        };
+      },
+    },
+  };
+
+  const tick1 = await runAgentDaemonOnce(deps);
+  expect(tick1.plansUploaded).toBe(1);
+  expect(plans).toHaveLength(1);
+  expect(plans[0]).toMatchObject({
+    agentKey: "antigravity:macbook-t16v",
+    title: "Plan Title",
+    sourcePath: path.resolve(planPath),
+    machineId: "macbook",
+    content: "# Plan Title\n\nBody.\n",
+  });
+  expect(batches[0]?.entries[0]?.agent.metadata).toMatchObject({
+    herdrAgentName: "Graph Builder",
+    herdrTask: "Ship PR 4b",
+    herdrPinned: true,
+    herdrStatusOverride: "idle",
+  });
+  expect(batches[0]?.entries[1]?.agent.metadata).toMatchObject({
+    herdrPinned: true,
+    herdrStatusOverride: "needs_review",
+  });
+
+  const persisted = await readDaemonState(paths.daemonStateFile);
+  expect(persisted?.uploadedPlans).toHaveLength(1);
+
+  const tick2 = await runAgentDaemonOnce(deps);
+  expect(tick2.plansUploaded).toBe(0);
+  expect(plans).toHaveLength(1);
 });

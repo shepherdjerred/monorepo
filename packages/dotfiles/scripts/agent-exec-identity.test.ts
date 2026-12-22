@@ -616,3 +616,53 @@ test.skipIf(process.platform === "win32")(
   },
   15_000,
 );
+
+test.skipIf(process.platform === "win32")(
+  "agent-exec passes --launch-id and optional --terminal-id to toolkit llm proxy env",
+  async () => {
+    const harness = await createHarness("claude");
+    const proxyArgsFile = path.join(
+      path.dirname(harness.dummyBinary),
+      "proxy-args.txt",
+    );
+    const fakeToolkit = path.join(path.dirname(harness.dummyBinary), "toolkit");
+    await Bun.write(
+      fakeToolkit,
+      [
+        "#!/bin/sh",
+        'if [ "$1" = "llm" ] && [ "$2" = "proxy" ] && [ "$3" = "env" ]; then',
+        `  printf '%s\\n' "$*" > "${proxyArgsFile}"`,
+        String.raw`  printf "export HTTPS_PROXY=%s\n" "http://macbook:v1@proxy:8080"`,
+        "fi",
+        "",
+      ].join("\n"),
+    );
+    await chmod(fakeToolkit, 0o755);
+
+    const withTerminal = harness.run({
+      LLM_GATEWAY_PROXY_URL: "http://proxy:8080",
+      HC_TERMINAL_ID: "t16w",
+      OSC7577_TOKEN: "",
+    });
+    const launchWithTerm = LowercaseUuidSchema.parse(
+      withTerminal.env["AGENT_LAUNCH_ID"],
+    );
+    const argsWithTerm = await readFile(proxyArgsFile, "utf8");
+    expect(argsWithTerm.trim()).toBe(
+      `llm proxy env claude --format sh --launch-id ${launchWithTerm} --terminal-id t16w`,
+    );
+
+    const withoutTerminal = harness.run({
+      LLM_GATEWAY_PROXY_URL: "http://proxy:8080",
+      HC_TERMINAL_ID: "",
+      OSC7577_TOKEN: "",
+    });
+    const launchWithoutTerm = LowercaseUuidSchema.parse(
+      withoutTerminal.env["AGENT_LAUNCH_ID"],
+    );
+    const argsWithoutTerm = await readFile(proxyArgsFile, "utf8");
+    expect(argsWithoutTerm.trim()).toBe(
+      `llm proxy env claude --format sh --launch-id ${launchWithoutTerm}`,
+    );
+  },
+);

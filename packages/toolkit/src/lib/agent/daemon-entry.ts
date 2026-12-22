@@ -6,6 +6,7 @@ import type {
   HeartbeatWorktree,
 } from "@shepherdjerred/agent-identity/registry-contract";
 import type { HerdrLocation, HerdrTerminal } from "./herdr.ts";
+import { herdrLabelMetadataFields } from "./herdr/labels.ts";
 import { nonEmpty } from "./identity-subagent.ts";
 import type { LocalSessionRecord, LocalWorktreeRecord } from "./state.ts";
 
@@ -349,6 +350,7 @@ function buildEntryMetadata(
       terminal.address,
     ...sessionMetadataFields(session, terminal.labels),
     ...locationMetadataFields(location, terminal.labels, session),
+    ...herdrLabelMetadataFields(terminal.labels),
     ...gitMetadataFields(terminal, session, worktree),
     // Unknown parents stay absent. Null would overwrite a stored parentKey.
     ...compactDefined({ parentKey }),

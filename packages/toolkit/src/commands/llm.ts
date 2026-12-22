@@ -20,7 +20,7 @@ const LLM_HELP = `
 toolkit llm — manage workstation LLM gateway proxy and CA trust
 
 Usage:
-  toolkit llm proxy env <cli> [--format sh|fish|powershell|json]
+  toolkit llm proxy env <cli> [--format sh|fish|powershell|json] [--launch-id <id>] [--terminal-id <id>] [--agent-key <key>]
   toolkit llm proxy sync-ca [--url <admin-url>] [--json]
   toolkit llm proxy enable [--proxy-url <url>] [--admin-url <url>] [--json]
   toolkit llm proxy disable [--json]
@@ -43,6 +43,7 @@ Notes:
 type LlmCommandDeps = {
   readonly paths?: GatewayProxyPaths | undefined;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+  readonly callerHost?: string | undefined;
   readonly platform?: NodeJS.Platform | undefined;
   readonly fetchImpl?:
     | ((input: string, init?: RequestInit) => Promise<Response>)
@@ -99,6 +100,9 @@ async function handleProxyEnv(
     allowPositionals: true,
     options: {
       format: { type: "string", default: "sh" },
+      "launch-id": { type: "string" },
+      "terminal-id": { type: "string" },
+      "agent-key": { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -112,15 +116,15 @@ async function handleProxyEnv(
   const cliName = positionals[0];
   if (cliName === undefined || positionals.length > 1) {
     throw new Error(
-      "Usage: toolkit llm proxy env <cli> [--format sh|fish|powershell|json]",
+      "Usage: toolkit llm proxy env <cli> [--format sh|fish|powershell|json] [--launch-id <id>] [--terminal-id <id>] [--agent-key <key>]",
     );
   }
+  const env = deps.env ?? Bun.env;
   const paths =
-    deps.paths ??
-    resolveGatewayProxyPaths({ platform: deps.platform, env: deps.env });
+    deps.paths ?? resolveGatewayProxyPaths({ platform: deps.platform, env });
   const effective = await resolveEffectiveGatewayProxy({
     paths,
-    env: deps.env,
+    env,
   });
   if (!effective.enabled) {
     if (format === "json") writeOut("{}");
@@ -141,6 +145,11 @@ async function handleProxyEnv(
   }
   const vars = buildGatewayProxyEnv(parsedCli.data, {
     proxyUrl: effective.proxyUrl,
+    callerHost: deps.callerHost,
+    launchId: values["launch-id"],
+    terminalId: values["terminal-id"],
+    agentKey: values["agent-key"],
+    env,
     paths,
   });
   writeOut(formatGatewayProxyEnv(vars, format));

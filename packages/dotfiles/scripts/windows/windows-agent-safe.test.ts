@@ -92,6 +92,32 @@ test("Windows fish Muse wrapper resolves muse-bin-<version>.exe from .muse-versi
   expect(fish).toContain("muse-bin-$muse_version.exe");
 });
 
+test("Windows PowerShell and fish launchers generate AGENT_LAUNCH_ID before calling toolkit llm proxy env", async () => {
+  const powershell = await Bun.file(profile).text();
+  const psLaunchIdx = powershell.indexOf("$set['AGENT_LAUNCH_ID'] = $launchId");
+  const psProxyIdx = powershell.indexOf("llm proxy env $Name --format json");
+  expect(psLaunchIdx).toBeGreaterThan(-1);
+  expect(psProxyIdx).toBeGreaterThan(psLaunchIdx);
+  expect(powershell.slice(psLaunchIdx, psProxyIdx + 80)).toContain(
+    "'--launch-id', $launchId",
+  );
+  expect(powershell.slice(psLaunchIdx, psProxyIdx + 80)).toContain(
+    "'--terminal-id', $terminal",
+  );
+
+  const fish = await Bun.file(fishConfig).text();
+  const fishExec = fish.slice(fish.indexOf("function __agent_exec"));
+  const fishLaunchIdx = fishExec.indexOf("set -l launch");
+  const fishProxyIdx = fishExec.indexOf(
+    "command toolkit llm proxy env $proxy_args",
+  );
+  expect(fishLaunchIdx).toBeGreaterThan(-1);
+  expect(fishProxyIdx).toBeGreaterThan(fishLaunchIdx);
+  const fishProxyBlock = fishExec.slice(fishLaunchIdx, fishProxyIdx + 60);
+  expect(fishProxyBlock).toContain('--launch-id "$launch"');
+  expect(fishProxyBlock).toContain('--terminal-id "$HC_TERMINAL_ID"');
+});
+
 const windowsFishExe = String.raw`C:\msys64\usr\bin\fish.exe`;
 const hasWindowsFish =
   process.platform === "win32" && (await Bun.file(windowsFishExe).exists());

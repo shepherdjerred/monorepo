@@ -3,6 +3,7 @@ import { chmod, mkdir, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { withGatewayProxyAuth } from "./proxy-auth.ts";
 
 export const DEFAULT_GATEWAY_PROXY_URL =
   "http://llm-proxy.tailnet-1a49.ts.net:8080";
@@ -257,6 +258,10 @@ export function buildGatewayProxyEnv(
   cli: GatewayProxyCliName,
   options: {
     readonly proxyUrl?: string | undefined;
+    readonly callerHost?: string | undefined;
+    readonly launchId?: string | undefined;
+    readonly terminalId?: string | undefined;
+    readonly agentKey?: string | undefined;
     readonly noProxy?: string | undefined;
     readonly paths?: GatewayProxyPaths | undefined;
     readonly homeDir?: string | undefined;
@@ -271,9 +276,18 @@ export function buildGatewayProxyEnv(
       platform: options.platform,
       env: options.env,
     });
-  const proxyUrl = HttpUrlSchema.parse(
+  const baseProxyUrl = HttpUrlSchema.parse(
     options.proxyUrl ?? DEFAULT_GATEWAY_PROXY_URL,
   );
+  const proxyUrl = withGatewayProxyAuth(baseProxyUrl, {
+    cli,
+    callerHost: options.callerHost,
+    launchId:
+      nonEmpty(options.launchId) ?? nonEmpty(options.env?.["AGENT_LAUNCH_ID"]),
+    terminalId:
+      nonEmpty(options.terminalId) ?? nonEmpty(options.env?.["HC_TERMINAL_ID"]),
+    agentKey: nonEmpty(options.agentKey),
+  });
   const noProxy = options.noProxy ?? GATEWAY_NO_PROXY;
   const result: Record<string, string> = {
     HTTPS_PROXY: proxyUrl,

@@ -10,6 +10,11 @@ import {
   type ProxyCommandRunner,
 } from "#lib/llm/proxy-ca.ts";
 import {
+  buildProxyAuthPassword,
+  gatewayCallerHost,
+  withGatewayProxyAuth,
+} from "#lib/llm/proxy-auth.ts";
+import {
   buildGatewayProxyEnv,
   DEFAULT_GATEWAY_ADMIN_URL,
   DEFAULT_GATEWAY_PROXY_URL,
@@ -101,15 +106,21 @@ describe("buildGatewayProxyEnv", () => {
     platform: "linux",
   });
 
-  it("emits proxy and NODE_EXTRA_CA_CERTS for claude", () => {
+  it("emits proxy with host:x fallback and NODE_EXTRA_CA_CERTS for claude", () => {
     expect(DEFAULT_GATEWAY_PROXY_URL).toBe(
       "http://llm-proxy.tailnet-1a49.ts.net:8080",
     );
-    expect(buildGatewayProxyEnv("claude", { paths: posixPaths })).toEqual({
-      HTTPS_PROXY: DEFAULT_GATEWAY_PROXY_URL,
-      https_proxy: DEFAULT_GATEWAY_PROXY_URL,
-      HTTP_PROXY: DEFAULT_GATEWAY_PROXY_URL,
-      http_proxy: DEFAULT_GATEWAY_PROXY_URL,
+    const tagged = "http://macbook:x@llm-proxy.tailnet-1a49.ts.net:8080";
+    expect(
+      buildGatewayProxyEnv("claude", {
+        paths: posixPaths,
+        callerHost: "macbook",
+      }),
+    ).toEqual({
+      HTTPS_PROXY: tagged,
+      https_proxy: tagged,
+      HTTP_PROXY: tagged,
+      http_proxy: tagged,
       NO_PROXY: GATEWAY_NO_PROXY,
       no_proxy: GATEWAY_NO_PROXY,
       NODE_EXTRA_CA_CERTS: "/home/dev/.toolkit/llm-gateway/ca.pem",
@@ -120,8 +131,9 @@ describe("buildGatewayProxyEnv", () => {
     const env = buildGatewayProxyEnv("codex", {
       paths: posixPaths,
       proxyUrl: "http://127.0.0.1:9090",
+      callerHost: "karpathy",
     });
-    expect(env["HTTPS_PROXY"]).toBe("http://127.0.0.1:9090");
+    expect(env["HTTPS_PROXY"]).toBe("http://karpathy:x@127.0.0.1:9090");
     expect(env["CODEX_CA_CERTIFICATE"]).toBe(
       "/home/dev/.toolkit/llm-gateway/ca.pem",
     );
@@ -193,7 +205,10 @@ describe("gateway proxy JSON and the Windows profile", () => {
   });
 
   it("emits case-variant proxy keys and the profile parses them with -AsHashTable", async () => {
-    const env = buildGatewayProxyEnv("muse", { paths: posixPaths });
+    const env = buildGatewayProxyEnv("muse", {
+      paths: posixPaths,
+      callerHost: "desktop",
+    });
     const parsed = z
       .record(z.string(), z.string())
       .parse(JSON.parse(formatGatewayProxyEnv(env, "json")));
@@ -202,20 +217,26 @@ describe("gateway proxy JSON and the Windows profile", () => {
       "HTTP_PROXY/http_proxy",
       "NO_PROXY/no_proxy",
     ]);
-    expect(parsed["https_proxy"]).toBe(DEFAULT_GATEWAY_PROXY_URL);
+    expect(parsed["https_proxy"]).toBe(
+      "http://desktop:x@llm-proxy.tailnet-1a49.ts.net:8080",
+    );
     expect(parsed["SSL_CERT_FILE"]).toBe(posixPaths.caBundle);
     expect(parsed["REQUESTS_CA_BUNDLE"]).toBe(posixPaths.caBundle);
 
     const profile = await Bun.file(WINDOWS_PROFILE_URL).text();
+    const launchAssign = profile.indexOf("$set['AGENT_LAUNCH_ID'] = $launchId");
     const start = profile.indexOf("llm proxy env $Name --format json");
     const end = profile.indexOf("$saved = @{}", start);
-    expect(start).toBeGreaterThanOrEqual(0);
+    expect(launchAssign).toBeGreaterThanOrEqual(0);
+    expect(start).toBeGreaterThan(launchAssign);
     expect(end).toBeGreaterThan(start);
     const block = profile
-      .slice(start, end)
+      .slice(launchAssign, end)
       .split(/\r?\n/u)
       .filter((line) => !line.trimStart().startsWith("#"))
       .join("\n");
+    expect(block).toContain("'--launch-id', $launchId");
+    expect(block).toContain("'--terminal-id', $terminal");
     expect(block).toContain("ConvertFrom-Json -AsHashTable");
     expect(block).not.toMatch(/ConvertFrom-Json(?! -AsHashTable)/u);
   });
@@ -224,7 +245,10 @@ describe("gateway proxy JSON and the Windows profile", () => {
     "PowerShell ConvertFrom-Json",
     () => {
       it("rejects those keys unless -AsHashTable is set", async () => {
-        const env = buildGatewayProxyEnv("muse", { paths: posixPaths });
+        const env = buildGatewayProxyEnv("muse", {
+          paths: posixPaths,
+          callerHost: "desktop",
+        });
         const json = formatGatewayProxyEnv(env, "json");
         const dir = await makeTempHome();
         const jsonPath = path.join(dir, "proxy.json");
@@ -279,8 +303,8 @@ describe("gateway proxy JSON and the Windows profile", () => {
           })
           .parse(JSON.parse(proc.stdout.toString()));
         expect(merged).toEqual({
-          HTTPS_PROXY: DEFAULT_GATEWAY_PROXY_URL,
-          HTTP_PROXY: DEFAULT_GATEWAY_PROXY_URL,
+          HTTPS_PROXY: "http://desktop:x@llm-proxy.tailnet-1a49.ts.net:8080",
+          HTTP_PROXY: "http://desktop:x@llm-proxy.tailnet-1a49.ts.net:8080",
           NO_PROXY: GATEWAY_NO_PROXY,
           SSL_CERT_FILE: posixPaths.caBundle,
           REQUESTS_CA_BUNDLE: posixPaths.caBundle,
@@ -411,6 +435,35 @@ describe("syncGatewayCa", () => {
   });
 });
 
+function createCliTestDeps(
+  env: Record<string, string>,
+  extra: { readonly callerHost?: string } = {},
+) {
+  const paths = resolveGatewayProxyPaths({ env });
+  const out: string[] = [];
+  const err: string[] = [];
+  return {
+    paths,
+    out,
+    err,
+    deps: {
+      paths,
+      env,
+      ...extra,
+      platform: "linux" as const,
+      fetchImpl: async () =>
+        new Response(SAMPLE_GATEWAY_CA_PEM, { status: 200 }),
+      readFileText: async () => SAMPLE_ROOT_PEM,
+      stdout: (line: string) => {
+        out.push(line);
+      },
+      stderr: (line: string) => {
+        err.push(line);
+      },
+    },
+  };
+}
+
 describe("config enable/disable/status and CLI handler", () => {
   it("roundtrips enable, status, disable, and env override in isolated HOME/USERPROFILE", async () => {
     const home = await makeTempHome();
@@ -455,24 +508,10 @@ describe("config enable/disable/status and CLI handler", () => {
 
   it("drives toolkit llm proxy CLI verbs end-to-end", async () => {
     const home = await makeTempHome();
-    const env = { HOME: home, USERPROFILE: home };
-    const paths = resolveGatewayProxyPaths({ env });
-    const out: string[] = [];
-    const err: string[] = [];
-    const deps = {
-      paths,
-      env,
-      platform: "linux" as const,
-      fetchImpl: async () =>
-        new Response(SAMPLE_GATEWAY_CA_PEM, { status: 200 }),
-      readFileText: async () => SAMPLE_ROOT_PEM,
-      stdout: (line: string) => {
-        out.push(line);
-      },
-      stderr: (line: string) => {
-        err.push(line);
-      },
-    };
+    const { paths, out, err, deps } = createCliTestDeps({
+      HOME: home,
+      USERPROFILE: home,
+    });
 
     await handleLlmCommand("proxy", ["env", "claude", "--format", "sh"], deps);
     expect(out).toEqual([]);
@@ -518,5 +557,216 @@ describe("config enable/disable/status and CLI handler", () => {
     out.length = 0;
     await handleLlmCommand("proxy", ["disable"], deps);
     expect(out.join("\n")).toContain("Disabled LLM gateway proxy");
+  });
+});
+
+/**
+ * Mirrors `packages/llm-gateway/src/attribution.rs::extract_caller_identity_from_proxy_auth`
+ * after a standard HTTP client decodes URL userinfo and sends `Proxy-Authorization: Basic ...`.
+ */
+function parseV1TokensLikeGateway(rest: string): {
+  launchId: string | null;
+  hcTerminal: string | null;
+  agentKey: string | null;
+} {
+  let launchId: string | null = null;
+  let hcTerminal: string | null = null;
+  let agentKey: string | null = null;
+  for (const token of rest.split(".")) {
+    const eq = token.indexOf("=");
+    if (eq === -1) continue;
+    const key = token.slice(0, eq);
+    const value = decodeURIComponent(token.slice(eq + 1));
+    if (key === "lid" && value.length <= 128 && /^[\w.:-]+$/u.test(value)) {
+      launchId = value;
+    } else if (
+      key === "tid" &&
+      value.length <= 64 &&
+      /^[\w/:-]+$/u.test(value)
+    ) {
+      hcTerminal = value;
+    } else if (
+      key === "ak" &&
+      value.length <= 160 &&
+      /^[\w.:-]+$/u.test(value)
+    ) {
+      agentKey = value;
+    }
+  }
+  return { launchId, hcTerminal, agentKey };
+}
+
+function parseProxyUrlLikeGateway(proxyUrl: string): {
+  readonly host: string;
+  readonly launchId: string | null;
+  readonly hcTerminal: string | null;
+  readonly agentKey: string | null;
+  readonly v1Payload: string;
+} {
+  const url = new URL(proxyUrl);
+  const user = decodeURIComponent(url.username);
+  const pass = decodeURIComponent(url.password);
+  const header = `Basic ${Buffer.from(`${user}:${pass}`, "utf8").toString("base64")}`;
+  const decoded = Buffer.from(header.slice("Basic ".length), "base64").toString(
+    "utf8",
+  );
+  const colon = decoded.indexOf(":");
+  const host = (colon === -1 ? decoded : decoded.slice(0, colon)).trim();
+  const v1Payload = colon === -1 ? "" : decoded.slice(colon + 1).trim();
+  const parsed = v1Payload.startsWith("v1.")
+    ? parseV1TokensLikeGateway(v1Payload.slice(3))
+    : { launchId: null, hcTerminal: null, agentKey: null };
+  return { host, ...parsed, v1Payload };
+}
+
+describe("Proxy-Authorization v1 attribution", () => {
+  const posixPaths = resolveGatewayProxyPaths({
+    homeDir: "/home/dev",
+    platform: "linux",
+  });
+
+  it("round-trips launchId, terminalId, and agentKey through llm-gateway attribution rules", () => {
+    const env = buildGatewayProxyEnv("agy", {
+      paths: posixPaths,
+      callerHost: "macbook",
+      launchId: "bb646fad-ef36-4ede-b4e0-f60a2d5383e6",
+      terminalId: "karpathy/t16w",
+      agentKey: "antigravity:7aff7171.sub-1",
+    });
+    const parsed = parseProxyUrlLikeGateway(env["HTTPS_PROXY"] ?? "");
+    expect(parsed).toEqual({
+      host: "macbook",
+      launchId: "bb646fad-ef36-4ede-b4e0-f60a2d5383e6",
+      hcTerminal: "karpathy/t16w",
+      agentKey: "antigravity:7aff7171.sub-1",
+      v1Payload:
+        "v1.lid=bb646fad-ef36-4ede-b4e0-f60a2d5383e6.tid=karpathy/t16w.ak=antigravity:7aff7171%2Esub-1.cli=agy",
+    });
+    expect(env["https_proxy"]).toBe(env["HTTPS_PROXY"]);
+    expect(env["HTTP_PROXY"]).toBe(env["HTTPS_PROXY"]);
+    expect(env["http_proxy"]).toBe(env["HTTPS_PROXY"]);
+  });
+
+  it("preserves existing username in proxyUrl while rewriting password for v1 attribution", () => {
+    const tagged = withGatewayProxyAuth(
+      "http://custom-host:x@llm-proxy.tailnet-1a49.ts.net:8080",
+      {
+        cli: "claude",
+        callerHost: "ignored-host",
+        launchId: "launch-1",
+        terminalId: "t9",
+      },
+    );
+    expect(parseProxyUrlLikeGateway(tagged)).toEqual({
+      host: "custom-host",
+      launchId: "launch-1",
+      hcTerminal: "t9",
+      agentKey: null,
+      v1Payload: "v1.lid=launch-1.tid=t9.cli=claude",
+    });
+  });
+
+  it("falls back to x and preserves custom credentials when no attribution tokens are passed", () => {
+    expect(buildProxyAuthPassword("claude")).toBe("x");
+    expect(
+      withGatewayProxyAuth("http://custom-host:secret@proxy.internal:8080", {
+        cli: "claude",
+      }),
+    ).toBe("http://custom-host:secret@proxy.internal:8080");
+    expect(gatewayCallerHost("MacBook-Pro.local")).toBe("macbook-pro");
+  });
+
+  it("drops invalid or overlong attribution tokens safely without dropping host", () => {
+    const env = buildGatewayProxyEnv("codex", {
+      paths: posixPaths,
+      callerHost: "karpathy",
+      launchId: "a".repeat(129),
+      terminalId: "bad$term",
+      agentKey: "codex:valid-key",
+    });
+    expect(parseProxyUrlLikeGateway(env["HTTPS_PROXY"] ?? "")).toEqual({
+      host: "karpathy",
+      launchId: null,
+      hcTerminal: null,
+      agentKey: "codex:valid-key",
+      v1Payload: "v1.ak=codex:valid-key.cli=codex",
+    });
+
+    const allBad = buildGatewayProxyEnv("codex", {
+      paths: posixPaths,
+      callerHost: "karpathy",
+      launchId: "has space",
+      terminalId: "bad$term",
+      agentKey: "slash/invalid",
+    });
+    expect(parseProxyUrlLikeGateway(allBad["HTTPS_PROXY"] ?? "")).toEqual({
+      host: "karpathy",
+      launchId: null,
+      hcTerminal: null,
+      agentKey: null,
+      v1Payload: "x",
+    });
+  });
+
+  it("accepts CLI flags and env fallbacks in toolkit llm proxy env", async () => {
+    const home = await makeTempHome();
+    const { out, deps } = createCliTestDeps(
+      {
+        HOME: home,
+        USERPROFILE: home,
+        AGENT_LAUNCH_ID: "env-launch-1",
+        HC_TERMINAL_ID: "t4a",
+      },
+      { callerHost: "macbook" },
+    );
+
+    await handleLlmCommand("proxy", ["enable"], deps);
+    await handleLlmCommand("proxy", ["sync-ca"], deps);
+
+    out.length = 0;
+    await handleLlmCommand(
+      "proxy",
+      ["env", "claude", "--format", "json"],
+      deps,
+    );
+    const fromEnv = z
+      .record(z.string(), z.string())
+      .parse(JSON.parse(out.join("\n")));
+    expect(parseProxyUrlLikeGateway(fromEnv["HTTPS_PROXY"] ?? "")).toEqual({
+      host: "macbook",
+      launchId: "env-launch-1",
+      hcTerminal: "t4a",
+      agentKey: null,
+      v1Payload: "v1.lid=env-launch-1.tid=t4a.cli=claude",
+    });
+
+    out.length = 0;
+    await handleLlmCommand(
+      "proxy",
+      [
+        "env",
+        "claude",
+        "--format",
+        "json",
+        "--launch-id",
+        "flag-launch-2",
+        "--terminal-id",
+        "t9b",
+        "--agent-key",
+        "claude-code:sess-9",
+      ],
+      deps,
+    );
+    const fromFlags = z
+      .record(z.string(), z.string())
+      .parse(JSON.parse(out.join("\n")));
+    expect(parseProxyUrlLikeGateway(fromFlags["HTTPS_PROXY"] ?? "")).toEqual({
+      host: "macbook",
+      launchId: "flag-launch-2",
+      hcTerminal: "t9b",
+      agentKey: "claude-code:sess-9",
+      v1Payload:
+        "v1.lid=flag-launch-2.tid=t9b.ak=claude-code:sess-9.cli=claude",
+    });
   });
 });
