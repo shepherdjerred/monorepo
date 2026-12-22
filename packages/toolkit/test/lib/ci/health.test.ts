@@ -173,4 +173,30 @@ test("PR health is HEALTHY without a standalone PR Woodpecker pipeline when rule
   expect(
     pending.checks.find((check) => check.name === "CI Status")?.status,
   ).toBe("PENDING");
+
+  // Killed legacy PR pipeline is treated as absent under Merge-Train-First.
+  input.snapshot.checks[1] = {
+    name: "ci/code-review",
+    state: "pass",
+    url: null,
+    appId: null,
+  };
+  input.snapshot.pipeline = {
+    number: 99,
+    commit: input.pr.headRefOid,
+    status: "killed",
+    workflows: [{ name: "verify", state: "killed" }],
+  };
+  const afterKilled = buildPrHealthReport({
+    ...input,
+    ciPipeline: input.snapshot.pipeline,
+    githubChecks: [
+      { name: "ci/merge-conflict", state: "SUCCESS", bucket: "pass" },
+      { name: "ci/code-review", state: "SUCCESS", bucket: "pass" },
+    ],
+  });
+  expect(afterKilled.overallStatus).toBe("HEALTHY");
+  expect(
+    afterKilled.checks.find((check) => check.name === "CI Status")?.status,
+  ).toBe("HEALTHY");
 });

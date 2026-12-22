@@ -1,5 +1,6 @@
 import { workflowStatus } from "./status.ts";
 import {
+  effectivePrPipeline,
   evaluateReadiness,
   pipelineState,
   requiredChecks,
@@ -295,13 +296,11 @@ function evidenceCiHealth(evidence: PrHealthEvidence): HealthCheck {
     evidence.ciPipeline,
   );
   if (evidence.snapshot === undefined) return report;
+  const effectivePipeline = effectivePrPipeline(evidence.snapshot);
   const trainFirstNoPipeline =
-    !requiresPrWoodpecker(evidence.snapshot) &&
-    evidence.snapshot.pipeline === null;
+    !requiresPrWoodpecker(evidence.snapshot) && effectivePipeline === null;
   const states = [
-    ...(trainFirstNoPipeline
-      ? []
-      : [pipelineState(evidence.snapshot.pipeline)]),
+    ...(trainFirstNoPipeline ? [] : [pipelineState(effectivePipeline)]),
     ...requiredChecks(evidence.snapshot).map((check) => check.state),
   ];
   const statuses = states.map((state): HealthStatus => {
