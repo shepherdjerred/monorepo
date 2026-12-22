@@ -78,7 +78,8 @@ describe("formatToolkitVersion", () => {
     expect(formatToolkitVersion("0.1.0", STAMP)).toBe(
       "toolkit 0.1.0 (a1b2c3d, built 2026-11-08T23:19:00.000Z)",
     );
-    expect(TOOLKIT_BUILD_INPUT_PATHS).toHaveLength(10);
+    expect(TOOLKIT_BUILD_INPUT_PATHS).toHaveLength(11);
+    expect(TOOLKIT_BUILD_INPUT_PATHS).toContain("packages/browser");
   });
 });
 

@@ -16,6 +16,13 @@ export const SUBCOMMAND_HANDLERS = new Map<
       ),
   ],
   [
+    "browser",
+    () =>
+      import("./commands/browser/handler.ts").then(
+        (m) => m.handleBrowserCommand,
+      ),
+  ],
+  [
     "forum",
     () => import("./handlers/forum.ts").then((m) => m.handleForumCommand),
   ],

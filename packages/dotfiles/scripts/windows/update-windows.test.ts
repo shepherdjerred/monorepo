@@ -411,7 +411,7 @@ GitHub CLI GitHub.cli 2.93.0  2.106.1 winget
   expect(ranCommands.some((c) => c.executable.endsWith("claude.exe"))).toBe(
     false,
   );
-  // Toolkit rebuild runs.
+  // Toolkit rebuild and browser runtime/extension upgrade run.
   expect(ranCommands).toContainEqual({
     executable: "bun",
     args: ["run", "install:local"],
@@ -420,6 +420,10 @@ GitHub CLI GitHub.cli 2.93.0  2.106.1 winget
       "packages",
       "toolkit",
     ),
+  });
+  expect(ranCommands).toContainEqual({
+    executable: String.raw`C:\Users\Jerred\.local\bin\toolkit.exe`,
+    args: ["browser", "upgrade"],
   });
   // WSL is opt-in and skipped by default.
   expect(ranCommands.some((c) => c.executable === "wsl")).toBe(false);

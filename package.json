@@ -122,6 +122,7 @@
     "packages/astro-opengraph-images",
     "packages/better-skill-capped",
     "packages/better-skill-capped-manifest",
+    "packages/browser",
     "packages/charts",
     "packages/ci-cache",
     "packages/code-review",

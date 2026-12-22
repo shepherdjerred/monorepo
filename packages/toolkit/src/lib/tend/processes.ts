@@ -106,6 +106,7 @@ function collectLeaseProtectedPids(
       item.lease.kind === "process" ||
       item.lease.kind === "temporal" ||
       item.lease.kind === "cloudflared" ||
+      item.lease.kind === "browser" ||
       item.lease.kind === "pinchtab"
     ) {
       const targetPid = Number(item.lease.target);

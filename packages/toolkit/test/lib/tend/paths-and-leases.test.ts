@@ -457,4 +457,48 @@ describe("PinchTab lease teardown", () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it("closes orphaned browser tabs before revoking browser sessions during sweepLeases", async () => {
+    const rootDir = await makeTempTendDir();
+    const paths = resolveTendPaths({ tendDir: rootDir });
+    const nowMs = 1_760_000_000_000;
+    const reapedTargets: string[] = [];
+
+    await acquireLease({
+      id: "browser-session-expired",
+      kind: "browser",
+      target: "ses_browser_1",
+      ownerPid: 7777,
+      processStart: "Mon Nov 15 08:00:00 2026",
+      ttl: "5m",
+      nowMs: nowMs - 600_000,
+      paths,
+    });
+    await acquireLease({
+      id: "browser-tab-dead-owner",
+      kind: "browser",
+      target: "tab_browser_1",
+      ownerPid: 7777,
+      processStart: "Mon Nov 15 08:00:00 2026",
+      ttl: "1h",
+      nowMs,
+      paths,
+    });
+
+    const swept = await sweepLeases({
+      paths,
+      nowMs,
+      processes: new Map(),
+      apply: true,
+      reapBrowser: (target) => {
+        reapedTargets.push(target);
+        return Promise.resolve({ ok: true });
+      },
+    });
+    expect(
+      swept.sweep.actions.filter((a) => a.status === "removed"),
+    ).toHaveLength(2);
+    expect(reapedTargets).toEqual(["tab_browser_1", "ses_browser_1"]);
+    expect(await listLeases({ paths })).toEqual([]);
+  });
 });

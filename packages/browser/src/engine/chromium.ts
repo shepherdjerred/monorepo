@@ -1,0 +1,338 @@
+import { access, readdir } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {
+  type Browser,
+  type BrowserContext,
+  chromium,
+  type Frame,
+  type Locator,
+  type Page,
+} from "patchright-core";
+import type {
+  BrowserEngineAdapter,
+  ContextOptions,
+  PersistentLaunchOptions,
+  PoolLaunchOptions,
+  ResolvedBrowserBinary,
+} from "./adapter.ts";
+
+async function isExecutable(filePath: string): Promise<boolean> {
+  try {
+    await access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function probeChromiumVersion(
+  executablePath: string,
+): Promise<string | null> {
+  try {
+    const proc = Bun.spawn([executablePath, "--version"], {
+      stdout: "pipe",
+      stderr: "pipe",
+      windowsHide: true,
+    });
+    const out = await new Response(proc.stdout).text();
+    await proc.exited;
+    const match = /(\d+\.\d+\.\d+\.\d+)/u.exec(out);
+    return match?.[1] ?? (out.trim() || null);
+  } catch {
+    return null;
+  }
+}
+
+async function findPlaywrightCacheChrome(
+  cacheDir: string,
+): Promise<string | null> {
+  let entries: string[];
+  try {
+    entries = await readdir(cacheDir);
+  } catch {
+    return null;
+  }
+  const chromiumDirs = entries
+    .filter((entry) => entry.startsWith("chromium-"))
+    .sort((a, b) => b.localeCompare(a));
+  for (const dir of chromiumDirs) {
+    const candidates = [
+      path.join(cacheDir, dir, "chrome-linux64", "chrome"),
+      path.join(cacheDir, dir, "chrome-linux-arm64", "chrome"),
+      path.join(cacheDir, dir, "chrome-linux", "chrome"),
+      path.join(
+        cacheDir,
+        dir,
+        "chrome-mac-arm64",
+        "Google Chrome for Testing.app",
+        "Contents",
+        "MacOS",
+        "Google Chrome for Testing",
+      ),
+      path.join(
+        cacheDir,
+        dir,
+        "chrome-mac",
+        "Google Chrome for Testing.app",
+        "Contents",
+        "MacOS",
+        "Google Chrome for Testing",
+      ),
+      path.join(cacheDir, dir, "chrome-win64", "chrome.exe"),
+      path.join(cacheDir, dir, "chrome-win", "chrome.exe"),
+    ];
+    for (const candidate of candidates) {
+      if (await isExecutable(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+function relativeCftBinaryPath(): string {
+  const cftPlatform =
+    process.platform === "darwin"
+      ? process.arch === "arm64"
+        ? "mac-arm64"
+        : "mac-x64"
+      : process.platform === "win32"
+        ? "win64"
+        : "linux64";
+
+  if (process.platform === "darwin") {
+    return path.join(
+      `chrome-${cftPlatform}`,
+      "Google Chrome for Testing.app",
+      "Contents",
+      "MacOS",
+      "Google Chrome for Testing",
+    );
+  }
+  if (process.platform === "win32") {
+    return path.join(`chrome-${cftPlatform}`, "chrome.exe");
+  }
+  return path.join(`chrome-${cftPlatform}`, "chrome");
+}
+
+function collectDirectCandidates(
+  browsersDir: string,
+  home: string,
+  env: Readonly<Record<string, string | undefined>>,
+): string[] {
+  const rel = relativeCftBinaryPath();
+  const list = [path.join(browsersDir, rel)];
+  if (process.platform === "darwin") {
+    list.push(
+      path.join(
+        home,
+        "Library",
+        "Application Support",
+        "pinchtab",
+        "browsers",
+        rel,
+      ),
+    );
+  }
+  const localAppData = env["LOCALAPPDATA"];
+  if (localAppData !== undefined && process.platform === "win32") {
+    list.push(path.join(localAppData, "pinchtab", "browsers", rel));
+  }
+  return list;
+}
+
+function collectPlaywrightCacheDirs(
+  home: string,
+  env: Readonly<Record<string, string | undefined>>,
+): string[] {
+  const raw = [
+    env["PLAYWRIGHT_BROWSERS_PATH"],
+    "/ms-playwright",
+    path.join(home, "Library", "Caches", "ms-playwright"),
+    path.join(home, ".cache", "ms-playwright"),
+    env["LOCALAPPDATA"] === undefined
+      ? undefined
+      : path.join(env["LOCALAPPDATA"], "ms-playwright"),
+  ];
+  const dirs: string[] = [];
+  for (const item of raw) {
+    if (item !== undefined && item.length > 0) {
+      dirs.push(item);
+    }
+  }
+  return dirs;
+}
+
+export async function findChromeForTesting(
+  browsersDir: string,
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): Promise<string | null> {
+  const explicit = env["BROWSER_EXECUTABLE_PATH"]?.trim();
+  if (
+    explicit !== undefined &&
+    explicit.length > 0 &&
+    (await isExecutable(explicit))
+  ) {
+    return explicit;
+  }
+
+  const home = os.homedir();
+  for (const candidate of collectDirectCandidates(browsersDir, home, env)) {
+    if (await isExecutable(candidate)) return candidate;
+  }
+
+  for (const cacheDir of collectPlaywrightCacheDirs(home, env)) {
+    const found = await findPlaywrightCacheChrome(cacheDir);
+    if (found !== null) return found;
+  }
+
+  try {
+    const patchrightDefault = chromium.executablePath();
+    if (await isExecutable(patchrightDefault)) return patchrightDefault;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function buildStealthUserAgent(version: string | null): string {
+  const major = version?.split(".")[0] ?? "145";
+  const platformToken =
+    process.platform === "darwin"
+      ? "Macintosh; Intel Mac OS X 10_15_7"
+      : process.platform === "win32"
+        ? "Windows NT 10.0; Win64; x64"
+        : "X11; Linux x86_64";
+  return `Mozilla/5.0 (${platformToken}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+}
+
+function isRunningInContainer(): boolean {
+  return process.platform === "linux" && Bun.env["BROWSER_NO_SANDBOX"] === "1";
+}
+
+function baseChromiumArgs(headlessNew: boolean): string[] {
+  const args = [
+    "--disable-blink-features=AutomationControlled",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-background-networking",
+    "--disable-sync",
+    "--disable-dev-shm-usage",
+  ];
+  if (headlessNew) {
+    args.push("--headless=new");
+  }
+  if (isRunningInContainer()) {
+    args.push("--no-sandbox", "--disable-setuid-sandbox");
+  }
+  return args;
+}
+
+export class ChromiumAdapter implements BrowserEngineAdapter {
+  readonly kind = "chromium" as const;
+  readonly supportsExtensions = true;
+  readonly supportsNetworkIntercept = true;
+  readonly supportsStealth = true;
+
+  private cachedVersion: string | null = null;
+
+  detectBinary = async (
+    browsersDir: string,
+  ): Promise<ResolvedBrowserBinary> => {
+    const executablePath = await findChromeForTesting(browsersDir);
+    if (executablePath === null) {
+      return { executablePath: null, version: null };
+    }
+    const version = await probeChromiumVersion(executablePath);
+    this.cachedVersion = version;
+    return { executablePath, version };
+  };
+
+  launchSharedBrowser = async (
+    options: PoolLaunchOptions,
+  ): Promise<Browser> => {
+    const args = baseChromiumArgs(options.headless);
+    return chromium.launch({
+      ...(options.executablePath === undefined
+        ? {}
+        : { executablePath: options.executablePath }),
+      headless: options.headless,
+      args,
+    });
+  };
+
+  createIsolatedContext = async (
+    browser: Browser,
+    options: ContextOptions,
+  ): Promise<BrowserContext> => {
+    const userAgent =
+      options.userAgentOverride ?? buildStealthUserAgent(this.cachedVersion);
+    return browser.newContext({
+      userAgent,
+      viewport: options.viewport ?? { width: 1440, height: 900 },
+      ...(options.colorScheme === undefined
+        ? {}
+        : { colorScheme: options.colorScheme }),
+      ...(options.recordVideoDir === undefined
+        ? {}
+        : {
+            recordVideo: {
+              dir: options.recordVideoDir,
+              size: options.viewport ?? { width: 1280, height: 720 },
+            },
+          }),
+    });
+  };
+
+  launchPersistentContext = async (
+    options: PersistentLaunchOptions,
+  ): Promise<BrowserContext> => {
+    const useHeadlessNew = options.headless && options.useXvfb !== true;
+    const args = baseChromiumArgs(useHeadlessNew);
+    if (options.extensionDirs.length > 0) {
+      const joined = options.extensionDirs.join(",");
+      args.push(
+        `--disable-extensions-except=${joined}`,
+        `--load-extension=${joined}`,
+      );
+    }
+    const userAgent =
+      options.userAgentOverride ?? buildStealthUserAgent(this.cachedVersion);
+    return chromium.launchPersistentContext(options.profileDir, {
+      ...(options.executablePath === undefined
+        ? {}
+        : { executablePath: options.executablePath }),
+      headless: false,
+      args,
+      userAgent,
+      viewport: options.viewport ?? { width: 1280, height: 720 },
+      ...(options.colorScheme === undefined
+        ? {}
+        : { colorScheme: options.colorScheme }),
+      ...(options.recordVideoDir === undefined
+        ? {}
+        : {
+            recordVideo: {
+              dir: options.recordVideoDir,
+              size: options.viewport ?? { width: 1280, height: 720 },
+            },
+          }),
+    });
+  };
+
+  resolveLocator = (
+    target: Page | Frame,
+    input: {
+      readonly ref?: string | undefined;
+      readonly selector?: string | undefined;
+    },
+  ): Locator => {
+    if (input.ref !== undefined) {
+      const normalized = input.ref.replace(/^@/u, "").trim();
+      return target.locator(`aria-ref=${normalized}`);
+    }
+    if (input.selector !== undefined) {
+      return target.locator(input.selector);
+    }
+    throw new Error("Either ref or selector is required to locate an element");
+  };
+}

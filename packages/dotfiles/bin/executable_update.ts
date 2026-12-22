@@ -67,6 +67,7 @@ const parallelCommands: Command[] = [
   { executable: "fish", args: ["-c", "fisher update"] },
   { executable: "fish", args: ["-c", "fish_update_completions"] },
   { executable: "nvim", args: ["--headless", "+Lazy! sync", "+qa"] },
+  { executable: "toolkit", args: ["browser", "upgrade"] },
 ];
 
 // Sequential command chains (each array runs in order)
