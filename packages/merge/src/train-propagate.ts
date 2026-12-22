@@ -178,7 +178,7 @@ export async function propagateProgress(
         pipelineUrl: outcome.pipelineUrl,
         reason:
           outcome.kind === "verified"
-            ? `Verified in Merge Train ${saved.id}; awaiting main green to land`
+            ? `Verified in Merge Train ${saved.id}; awaiting main verification to land`
             : outcome.reason,
       },
       { actor: worker, event: "train-progress" },

@@ -16,6 +16,7 @@ import {
   awaitNativeMerge,
   type SingleEntryOutcome,
 } from "./train-land-stack.ts";
+import { mainVerificationReady } from "./train-main-gate.ts";
 import { readMemberMergedCommits } from "./train-reconcile.ts";
 
 export type TrainLandIO = TrainGitApi & {
@@ -223,13 +224,10 @@ async function landSingleEntry(
   };
 }
 
-/** Mode B2 lander: lands all verified train members sequentially via native
- * GitHub merge-async while holding the single-writer lock. */
-export async function landTrain(
+function checkMainLandingGate(
   work: MergeTrainWork,
-  io: TrainLandIO,
-): Promise<MergeTrainOutcome> {
-  const main = await io.mainStatus();
+  main: MainStatus,
+): MergeTrainOutcome | null {
   if (main.headSha !== work.baseSha) {
     return {
       kind: "stale-base",
@@ -237,13 +235,19 @@ export async function landTrain(
       reason: `Main moved to ${main.headSha.slice(0, 10)} before landing; re-assembling automatically.`,
     };
   }
-  const allowRedMain = work.incidentId !== undefined && main.state === "red";
-  if (!allowRedMain && main.state !== "green") {
-    return {
-      kind: "pending",
-      reason: `Main is ${main.state}. Holding Merge Train landing until main is green.`,
-    };
-  }
+  if (work.incidentId !== undefined && main.state === "red") return null;
+  const gate = mainVerificationReady(main);
+  return gate.ready ? null : { kind: "pending", reason: gate.reason };
+}
+
+/** Mode B2 lander: lands all verified train members sequentially via native
+ * GitHub merge-async while holding the single-writer lock. */
+export async function landTrain(
+  work: MergeTrainWork,
+  io: TrainLandIO,
+): Promise<MergeTrainOutcome> {
+  const blocked = checkMainLandingGate(work, await io.mainStatus());
+  if (blocked !== null) return blocked;
 
   const sleep = io.sleep ?? ((ms: number) => pause(ms));
   const active = work.members.filter((member) => member.status === "included");

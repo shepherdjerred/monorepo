@@ -253,7 +253,8 @@ function applyPendingOrVerified(
   return {
     ...status,
     state: "ready",
-    reason: "Combined train verification passed; awaiting main green to land",
+    reason:
+      "Combined train verification passed; awaiting main verification to land",
     ...(outcome.pipelineUrl === undefined
       ? {}
       : { pipelineUrl: outcome.pipelineUrl }),

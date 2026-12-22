@@ -453,8 +453,8 @@ describe("merge-train-settings", () => {
     );
     const decodedSettings: unknown = {
       coalesceWindowSeconds: 600,
-      maxBatchSize: 15,
-      maxPrsPerTrain: 15,
+      maxBatchSize: 30,
+      maxPrsPerTrain: 30,
       speculativeOverlap: true,
       trainFirst: true,
     };
@@ -462,8 +462,8 @@ describe("merge-train-settings", () => {
       flagValueSchema("merge-train-settings").parse(decodedSettings),
     ).toEqual({
       coalesceWindowSeconds: 600,
-      maxBatchSize: 15,
-      maxPrsPerTrain: 15,
+      maxBatchSize: 30,
+      maxPrsPerTrain: 30,
       speculativeOverlap: true,
       trainFirst: true,
     });
@@ -483,8 +483,12 @@ describe("merge-train-settings", () => {
       "/maxBatchSize",
     ],
     [
-      '{"coalesceWindowSeconds":60,"maxBatchSize":16,"speculativeOverlap":true}',
+      '{"coalesceWindowSeconds":60,"maxBatchSize":31,"speculativeOverlap":true}',
       "/maxBatchSize",
+    ],
+    [
+      '{"coalesceWindowSeconds":60,"maxBatchSize":6,"maxPrsPerTrain":31,"speculativeOverlap":true}',
+      "/maxPrsPerTrain",
     ],
     [
       '{"coalesceWindowSeconds":60,"maxBatchSize":6,"speculativeOverlap":"yes"}',

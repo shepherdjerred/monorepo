@@ -737,3 +737,147 @@ describe("merge train atomic stack native merge-async landing (AI-2018)", () => 
     expect(declinedPut).toHaveBeenCalledTimes(1);
   });
 });
+
+function makePendingMainStatus(
+  workflows: { name: string; state: string; started?: number }[],
+  commit = BASE,
+) {
+  return {
+    headSha: BASE,
+    latest: {
+      number: 999,
+      commit,
+      status: "running",
+      workflows,
+    },
+    lastVerdict: {
+      number: 998,
+      commit: NEW_BASE,
+      status: "success",
+      workflows: [{ name: "verify", state: "success" }],
+    },
+    state: "pending" as const,
+    url: "https://woodpecker.sjer.red/repos/1/pipeline/999",
+  };
+}
+
+describe("merge train verification-only main landing gate", () => {
+  const singleWork = trainWork({
+    kind: "land",
+    branchName: "merge-train/MT-7-a1",
+    trainSha: TRAIN_SHA,
+    members: [
+      {
+        batchId: "MB-1",
+        members: [{ pr: 101, headSha: HEAD1 }],
+        status: "included",
+        expectedTreeSha: TREE1,
+        githubRequestId: null,
+        landedCommits: [],
+      },
+    ],
+  });
+
+  test("lands immediately when main verification workflows pass and publication is running", async () => {
+    const routes = new Map<string, unknown>([
+      [pullPath(101), openPull(101, HEAD1)],
+    ]);
+    const put = vi.fn(async () =>
+      recordMergedPr(routes, {
+        pr: 101,
+        head: HEAD1,
+        mergedSha: LANDED1,
+        treeSha: TREE1,
+        parentSha: BASE,
+      }),
+    );
+    const { io } = makeTrainIO({
+      mainStatus: vi.fn(async () =>
+        makePendingMainStatus([
+          { name: "verify", state: "success" },
+          { name: "alert-dashboard-sqlite", state: "success" },
+          { name: "docker-e2e", state: "success" },
+          { name: "playwright-e2e", state: "success" },
+          { name: "playwright-media-e2e", state: "success" },
+          { name: "resume-build", state: "success" },
+          { name: "catalog-reconcile", state: "success" },
+          { name: "images", state: "running", started: 1000 },
+          { name: "sites", state: "pending" },
+          { name: "delivery-publish", state: "pending" },
+        ]),
+      ),
+      put,
+      read: vi.fn(async (path: string) => {
+        const value = routes.get(path);
+        if (value === undefined) throw new Error("Unexpected read " + path);
+        return value;
+      }),
+    });
+
+    expect(await runMergeTrainWork(singleWork, io)).toMatchObject({
+      kind: "landed",
+      memberResults: [
+        { batchId: "MB-1", status: "landed", commits: [LANDED1] },
+      ],
+    });
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  test("holds landing while verify or any non-publication workflow is still pending, before publication starts, or on commit mismatch/failure", async () => {
+    const cases: {
+      label: string;
+      workflows: { name: string; state: string; started?: number }[];
+      commit?: string;
+    }[] = [
+      {
+        label: "verify still running",
+        workflows: [
+          { name: "verify", state: "running" },
+          { name: "images", state: "pending" },
+        ],
+      },
+      {
+        label: "playwright-e2e still running",
+        workflows: [
+          { name: "verify", state: "success" },
+          { name: "playwright-e2e", state: "running" },
+          { name: "images", state: "running", started: 1000 },
+        ],
+      },
+      {
+        label: "publication handoff not started yet",
+        workflows: [
+          { name: "verify", state: "success" },
+          { name: "images", state: "pending" },
+          { name: "delivery-publish", state: "pending" },
+        ],
+      },
+      {
+        label: "publication workflow failed",
+        workflows: [
+          { name: "verify", state: "success" },
+          { name: "images", state: "failure" },
+        ],
+      },
+      {
+        label: "latest pipeline commit lags headSha",
+        workflows: [
+          { name: "verify", state: "success" },
+          { name: "images", state: "running", started: 1000 },
+        ],
+        commit: NEW_BASE,
+      },
+    ];
+
+    for (const testCase of cases) {
+      const { io } = makeTrainIO({
+        mainStatus: vi.fn(async () =>
+          makePendingMainStatus(testCase.workflows, testCase.commit),
+        ),
+      });
+      const result = await runMergeTrainWork(singleWork, io);
+      expect(result, testCase.label).toMatchObject({ kind: "pending" });
+      expect(io.put, testCase.label).not.toHaveBeenCalled();
+    }
+  });
+});
