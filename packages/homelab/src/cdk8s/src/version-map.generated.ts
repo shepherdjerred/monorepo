@@ -102,6 +102,8 @@ export const VersionMapSchema = z
     "temporalio/server": z.string(),
     "temporalio/ui": z.string(),
     "temporalio/admin-tools": z.string(),
+    "herdr/herdr-core-linux-x86_64": z.string(),
+    "herdr/herdr-core-linux-aarch64": z.string(),
   })
   .catchall(z.string());
 

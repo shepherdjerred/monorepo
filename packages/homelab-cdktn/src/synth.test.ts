@@ -180,6 +180,7 @@ describe("tailscale", () => {
     // Derived from the platform model's tags and tailnet services: a model
     // edit that changes who may assign a tag shows here.
     expect(TAILNET_POLICY.tagOwners).toEqual({
+      "tag:agents-dispatcher": ["autogroup:admin", "tag:k8s-operator"],
       "tag:ci": ["autogroup:admin"],
       "tag:delivery": ["autogroup:admin", "tag:k8s-operator"],
       "tag:iot": ["autogroup:admin"],

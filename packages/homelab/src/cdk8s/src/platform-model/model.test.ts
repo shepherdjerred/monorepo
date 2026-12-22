@@ -112,6 +112,7 @@ describe("platform model", () => {
     // workload's tag, and a tag no service carries.
     expect(owners["tag:k8s"]).toEqual(["operator"]);
     expect(owners["tag:delivery"]).toEqual(["admins", "operator"]);
+    expect(owners["tag:agents-dispatcher"]).toEqual(["admins", "operator"]);
     expect(owners["tag:k8s-operator"]).toEqual(["admins"]);
     expect(owners["tag:server"]).toEqual(["admins"]);
   });

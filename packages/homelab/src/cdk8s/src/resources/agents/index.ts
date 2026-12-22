@@ -1,11 +1,18 @@
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
-import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
+import {
+  Cpu,
+  DeploymentStrategy,
+  EnvValue,
+  type ISecret,
+  Secret,
+} from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
   AGENTS_ENDPOINT,
   LLM_GATEWAY_ENDPOINT,
+  TRACKER_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   prismaMigrateInitContainer,
@@ -18,18 +25,24 @@ import {
   seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
+import { userspaceTailscaleSidecar } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/tailscale-sidecar.ts";
 import {
+  blackboxProbeIngressRule,
   dnsEgressRule,
   errorsEgress,
+  externalHttpsEgressRule,
+  kubernetesApiEgressRule,
   nsPeer,
   otlpEgress,
-  blackboxProbeIngressRule,
   prometheusIngressRule,
   seaweedfsEgress,
+  tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { tailnetTags } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { LLM_GATEWAY_VAULT_ITEM_ID } from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/index.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { AGENTS_TAILSCALE_STATE_SECRET, createAgentsRbac } from "./rbac.ts";
 
 /**
  * Activation gate. While it is false the chart publishes an inactive marker
@@ -41,6 +54,7 @@ export const AGENTS_ACTIVE = true;
 
 const AGENTS_UID = 1000;
 const INGRESS_ID = "agents-ingress";
+const TAILSCALE_SOCKS5_ADDR = "127.0.0.1:1055";
 
 /**
  * Database environment with `DB_USER` and `DB_PASSWORD` declared ahead of
@@ -56,11 +70,59 @@ function agentsDatabaseEnv(
   return { ...credentials, AGENTS_DATABASE_URL: url };
 }
 
+function buildTailscaleSidecarContainer(
+  authSecret: ISecret,
+  expectedHost: string,
+  tags: string,
+) {
+  return userspaceTailscaleSidecar({
+    uid: AGENTS_UID,
+    authSecret,
+    hostname: expectedHost,
+    kubeSecretName: AGENTS_TAILSCALE_STATE_SECRET,
+    tags,
+    extraArgs: `--advertise-tags=${tags} --accept-routes=false`,
+    extraEnv: {
+      TS_SOCKS5_SERVER: EnvValue.fromValue(TAILSCALE_SOCKS5_ADDR),
+    },
+  });
+}
+
+function agentsAppEgress(database: SingleAppDatabase) {
+  return [
+    dnsEgressRule(),
+    database.egress,
+    otlpEgress(),
+    errorsEgress(),
+    seaweedfsEgress(),
+    {
+      to: [nsPeer("llm-gateway")],
+      ports: [LLM_GATEWAY_ENDPOINT.tcp()],
+    },
+    {
+      to: [
+        {
+          ...nsPeer("tracker"),
+          podSelector: { matchLabels: { app: "tracker" } },
+        },
+      ],
+      ports: [TRACKER_ENDPOINT.tcp()],
+    },
+    kubernetesApiEgressRule(),
+    externalHttpsEgressRule(),
+    { to: [{ ipBlock: { cidr: "0.0.0.0/0" } }], ports: [tcp(80)] },
+    { to: [{ ipBlock: { cidr: "0.0.0.0/0" } }], ports: [{ protocol: "UDP" }] },
+  ];
+}
+
 export function createAgentsDeployment(
   chart: Chart,
   database: SingleAppDatabase,
 ) {
   const agentsHost = tailnetService("agents");
+  const dispatcherHost = tailnetService("agents-dispatcher");
+  const dispatcherTags = tailnetTags(dispatcherHost);
+  const serviceAccount = createAgentsRbac(chart);
   const securityContext = restrictedContainer(AGENTS_UID);
   const dbEnv = agentsDatabaseEnv(database);
   const service = new FirstPartyWebService(chart, "agents-web-service", {
@@ -75,7 +137,8 @@ export function createAgentsDeployment(
       metadata: { labels: { app: AGENTS_ENDPOINT.app } },
       strategy: DeploymentStrategy.recreate(),
       securityContext: { fsGroup: AGENTS_UID },
-      automountServiceAccountToken: false,
+      serviceAccount,
+      automountServiceAccountToken: true,
     },
     containers: () => {
       const item = onePasswordSecret(chart, "agents-1p", "agents");
@@ -96,6 +159,17 @@ export function createAgentsDeployment(
         "agents-s3-secret",
         s3Item.name,
       );
+      const tsAuthItem = onePasswordSecret(
+        chart,
+        "tailscale-auth-key-onepassword",
+        "mboftvs4fyptyqvg3anrfjy6vu",
+        { name: "tailscale-auth-key" },
+      );
+      const tsAuthSecret = Secret.fromSecretName(
+        chart,
+        "tailscale-auth-key",
+        tsAuthItem.name,
+      );
       const credential = (key: string) =>
         EnvValue.fromSecretValue({ secret, key });
       return {
@@ -113,6 +187,8 @@ export function createAgentsDeployment(
             cpu: { request: Cpu.millis(250), limit: Cpu.millis(1500) },
             memory: { request: Size.mebibytes(256), limit: Size.gibibytes(1) },
           },
+          // Operator-enrolled SSH worker key secret mount can be wired once
+          // the corresponding 1Password item is created and snapshotted.
           envVariables: {
             ...dbEnv,
             ...bunServerEnv(AGENTS_ENDPOINT.port),
@@ -128,6 +204,8 @@ export function createAgentsDeployment(
             AGENTS_DEVICE_TOKEN: credential("AGENTS_DEVICE_TOKEN"),
             AGENTS_SERVICE_TOKEN: credential("AGENTS_SERVICE_TOKEN"),
             AGENTS_SCHEDULER_TOKEN: credential("AGENTS_SCHEDULER_TOKEN"),
+            TRACKER_API_URL: EnvValue.fromValue(TRACKER_ENDPOINT.url),
+            TAILSCALE_SOCKS5_PROXY: EnvValue.fromValue(TAILSCALE_SOCKS5_ADDR),
             LLM_GATEWAY_ADMIN_URL: EnvValue.fromValue(LLM_GATEWAY_ENDPOINT.url),
             LLM_GATEWAY_ADMIN_TOKEN: EnvValue.fromSecretValue({
               secret: gatewaySecret,
@@ -139,6 +217,13 @@ export function createAgentsDeployment(
             ...otelEnv("agents"),
           },
         },
+        sidecars: [
+          buildTailscaleSidecarContainer(
+            tsAuthSecret,
+            dispatcherHost.host,
+            dispatcherTags,
+          ),
+        ],
       };
     },
     serviceName: AGENTS_ENDPOINT.service,
@@ -195,17 +280,7 @@ export function createAgentsDeployment(
             ports: [AGENTS_ENDPOINT.tcp()],
           },
         ],
-        egress: [
-          dnsEgressRule(),
-          database.egress,
-          otlpEgress(),
-          errorsEgress(),
-          seaweedfsEgress(),
-          {
-            to: [nsPeer("llm-gateway")],
-            ports: [LLM_GATEWAY_ENDPOINT.tcp()],
-          },
-        ],
+        egress: agentsAppEgress(database),
       },
     ],
   });

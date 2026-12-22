@@ -534,6 +534,8 @@ test("leaves only catalog entries without a usable datasource unmanaged", async 
     "minecraft/archive-upgrader",
     "itzg/minecraft-server-java17-archive",
     "woodpecker-ci/plugin-git",
+    "herdr/herdr-core-linux-x86_64",
+    "herdr/herdr-core-linux-aarch64",
   ]);
   for (const entry of unmanaged) {
     expect(entry.notes?.length, entry.name).toBeGreaterThan(0);

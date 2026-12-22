@@ -129,6 +129,10 @@ export function createTrackerDeployment(
                 ...nsPeer("temporal"),
                 podSelector: { matchLabels: { component: "infra-worker" } },
               },
+              {
+                ...nsPeer("agents"),
+                podSelector: { matchLabels: { app: "agents" } },
+              },
             ],
             ports: [TRACKER_ENDPOINT.tcp()],
           },

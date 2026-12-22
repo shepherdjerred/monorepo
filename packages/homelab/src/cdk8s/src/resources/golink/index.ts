@@ -1,12 +1,11 @@
 import type { Chart } from "cdk8s";
-import { Duration, Size } from "cdk8s";
+import { Size } from "cdk8s";
 import {
   ConfigMap,
   Cpu,
   DeploymentStrategy,
   EnvValue,
   type ISecret,
-  Probe,
   Secret,
   Volume,
 } from "cdk8s-plus-31";
@@ -21,8 +20,8 @@ import {
   FirstPartyWebService,
   type FirstPartyInitContainer,
   type FirstPartyServerContainer,
-  type FirstPartySidecarContainer,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
+import { userspaceTailscaleSidecar } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/tailscale-sidecar.ts";
 import {
   dnsEgressRule,
   externalHttpsEgressRule,
@@ -35,9 +34,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { tailnetTags } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
-import versions, {
-  requireFirstPartyImage,
-} from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { requireFirstPartyImage } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { createGolinkRbac, GOLINK_TAILSCALE_STATE_SECRET } from "./rbac.ts";
 import {
@@ -48,7 +45,6 @@ import {
 export const GOLINK_FIRST_PARTY_ACTIVE = true;
 
 const GOLINK_HTTP_PORT = GOLINK_ENDPOINT.port;
-const TAILSCALE_HEALTH_PORT = 9002;
 const GOLINK_UID = 1000;
 
 const CURATED_MANUAL_SEED_JSON = JSON.stringify([
@@ -187,54 +183,17 @@ function buildTailscaleSidecarContainer(
   authSecret: ISecret,
   expectedHost: string,
   tags: string,
-): FirstPartySidecarContainer {
-  const oauthSecretRef = ["$(TS_OAUTH_CLIENT_", "SECRET)"].join("");
-  return {
-    name: "tailscale",
-    image: `ghcr.io/tailscale/tailscale:${versions["tailscale/tailscale"]}`,
-    securityContext: restrictedContainer(GOLINK_UID),
-    resources: golinkContainerResources({
-      cpuRequestMillis: 25,
-      cpuLimitMillis: 250,
-      memoryRequestMib: 64,
-      memoryLimitMib: 256,
-    }),
-    ports: [{ name: "ts-health", number: TAILSCALE_HEALTH_PORT }],
-    startup: Probe.fromHttpGet("/healthz", {
-      port: TAILSCALE_HEALTH_PORT,
-      periodSeconds: Duration.seconds(5),
-      failureThreshold: 36,
-    }),
-    readiness: Probe.fromHttpGet("/healthz", {
-      port: TAILSCALE_HEALTH_PORT,
-      periodSeconds: Duration.seconds(10),
-      failureThreshold: 3,
-    }),
-    envVariables: {
-      HOME: EnvValue.fromValue("/tmp"),
-      XDG_CACHE_HOME: EnvValue.fromValue("/tmp"),
-      TS_USERSPACE: EnvValue.fromValue("true"),
-      TS_AUTH_ONCE: EnvValue.fromValue("true"),
-      TS_HOSTNAME: EnvValue.fromValue(expectedHost),
-      TS_KUBE_SECRET: EnvValue.fromValue(GOLINK_TAILSCALE_STATE_SECRET),
-      TS_SOCKET: EnvValue.fromValue("/tmp/tailscaled.sock"),
-      TS_STATE_DIR: EnvValue.fromValue("/tmp/ts-state"),
+) {
+  return userspaceTailscaleSidecar({
+    uid: GOLINK_UID,
+    authSecret,
+    hostname: expectedHost,
+    kubeSecretName: GOLINK_TAILSCALE_STATE_SECRET,
+    tags,
+    extraEnv: {
       TS_SERVE_CONFIG: EnvValue.fromValue("/etc/tailscale/serve.json"),
-      TS_ADVERTISE_TAGS: EnvValue.fromValue(tags),
-      TS_EXTRA_ARGS: EnvValue.fromValue(`--advertise-tags=${tags}`),
-      TS_ENABLE_HEALTH_CHECK: EnvValue.fromValue("true"),
-      TS_LOCAL_ADDR_PORT: EnvValue.fromValue(
-        `0.0.0.0:${String(TAILSCALE_HEALTH_PORT)}`,
-      ),
-      TS_OAUTH_CLIENT_SECRET: EnvValue.fromSecretValue({
-        secret: authSecret,
-        key: "client_secret",
-      }),
-      TS_AUTHKEY: EnvValue.fromValue(
-        `${oauthSecretRef}?ephemeral=false&preauthorized=true`,
-      ),
     },
-  };
+  });
 }
 
 export function createFirstPartyGolinkDeployment(

@@ -450,6 +450,12 @@ spec:
           podSelector:
             matchLabels:
               component: infra-worker
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agents
+          podSelector:
+            matchLabels:
+              app: agents
       ports:
         - port: 7351
           protocol: TCP
