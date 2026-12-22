@@ -978,4 +978,58 @@ describe("verifyTrain transient infra-error retry", () => {
       pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/905",
     });
   });
+
+  test("fails early and cancels remaining workflows when a running train already has a failed workflow", async () => {
+    const cancelTrainPipeline = vi.fn(() => Promise.resolve());
+    const { io } = makeTrainIO({
+      cancelTrainPipeline,
+      trainPipeline: vi.fn(async () => ({
+        url: "https://woodpecker.sjer.red/repos/1/pipeline/906",
+        pipeline: {
+          number: 906,
+          commit: TRAIN_SHA,
+          status: "running",
+          workflows: [
+            { name: "verify", state: "failure" },
+            { name: "scout-design-audit-app", state: "running" },
+          ],
+        },
+      })),
+    });
+    expect(await runMergeTrainWork(verifyWork, io)).toMatchObject({
+      kind: "ci-failed",
+      reason: "Merge Train CI #906 failed early (verify)",
+      pipelineUrl: "https://woodpecker.sjer.red/repos/1/pipeline/906",
+    });
+    expect(cancelTrainPipeline).toHaveBeenCalledWith(
+      "merge-train/MT-7-a1",
+      TRAIN_SHA,
+    );
+
+    const redCancel = vi.fn(() => Promise.resolve());
+    const redMain = makeTrainIO({
+      cancelTrainPipeline: redCancel,
+      mainStatus: vi.fn(async () => ({
+        headSha: BASE,
+        latest: null,
+        lastVerdict: null,
+        state: "red" as const,
+        url: null,
+      })),
+      trainPipeline: vi.fn(async () => ({
+        url: "https://woodpecker.sjer.red/repos/1/pipeline/907",
+        pipeline: {
+          number: 907,
+          commit: TRAIN_SHA,
+          status: "running",
+          workflows: [{ name: "verify", state: "failure" }],
+        },
+      })),
+    });
+    expect(await runMergeTrainWork(verifyWork, redMain.io)).toMatchObject({
+      kind: "pending",
+      reason: expect.stringContaining("Main is red"),
+    });
+    expect(redCancel).not.toHaveBeenCalled();
+  });
 });

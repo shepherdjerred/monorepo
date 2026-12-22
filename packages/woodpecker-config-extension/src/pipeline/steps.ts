@@ -170,6 +170,12 @@ export type PipelineInputs = {
    * always reserve the full graph tier unless narrowed explicitly.
    */
   readonly verifyResources?: ResourceTier;
+  /**
+   * Fail fast on the first broken Turbo task during multi-PR Merge Train
+   * verification so bisection starts in seconds instead of running remaining
+   * suites to completion.
+   */
+  readonly verifyFailFast?: boolean;
 };
 
 export function buildPipelineSteps({
@@ -182,6 +188,7 @@ export function buildPipelineSteps({
   imageReleaseBase = "",
   imageReleasePipeline,
   verifyResources = TURBO_VERIFY_TIER,
+  verifyFailFast = false,
 }: PipelineInputs): CiStep[] {
   const sharedEnvironment = {
     CI_CHANGED_BASE: changedBase,
@@ -209,6 +216,7 @@ export function buildPipelineSteps({
         ...SCCACHE_WEBDAV_ENVIRONMENT,
         ...TEST_ENGINE_INGEST_ENVIRONMENT,
         CI_CHANGED_BASE: verifyBase,
+        ...(verifyFailFast ? { CI_VERIFY_FAIL_FAST: "1" } : {}),
       },
       // A first run in a new trust domain must rebuild every cache entry rather
       // than accepting unsigned output from the former shared cache. Keep the

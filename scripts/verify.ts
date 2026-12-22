@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises";
 import nodePath from "node:path";
 import { z } from "zod";
 import { rootCheckEnvironment } from "./ci/root-check-inputs.ts";
-import { VERIFY_TASKS } from "./verify-tasks.ts";
+import { VERIFY_TASKS, verifyContinueFlag } from "./verify-tasks.ts";
 
 /**
  * Turbo slots and the Vitest worker cap per suite; scripts/verify-extended.ts
@@ -329,7 +329,7 @@ export async function main(
       "turbo",
       "run",
       ...VERIFY_TASKS,
-      "--continue",
+      ...verifyContinueFlag(forwardedArgs, environment),
       // The CI verify pod has a 12-CPU limit. Most tasks are short lint,
       // typecheck and root checks that queued behind long test suites at
       // three slots, so Turbo runs six. Vitest workers are what oversubscribe

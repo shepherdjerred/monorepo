@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { parse } from "yaml";
+import { z } from "zod";
 import { MERGE_RELEASE } from "@shepherdjerred/ops-model/merge-release.ts";
 import { createApp } from "#src/app.ts";
 import {
@@ -914,5 +915,42 @@ describe("Merge-Train-First PR skip mode", () => {
     for (const secret of RELEASE_ONLY_SECRETS) {
       expect(allYaml, secret).not.toContain(secret);
     }
+    const VerifyEnvSchema = z.object({
+      steps: z.array(
+        z.object({
+          environment: z.record(z.string(), z.string()).optional(),
+        }),
+      ),
+    });
+    const multiVerify = VerifyEnvSchema.parse(
+      parse(workflowData(configs, "verify") ?? ""),
+    );
+    expect(multiVerify.steps[0]?.environment?.["CI_VERIFY_FAIL_FAST"]).toBe(
+      "1",
+    );
+
+    const singleHarness = createTrainApp(
+      createGitHubMock({
+        message: trainMessage({
+          members: [{ pr: 6101, headSha: PR1_SHA }],
+        }),
+        pulls: [{ number: 6101, headSha: PR1_SHA, author: "shepherdjerred" }],
+        changedFiles: ["packages/toolkit/src/handlers/pr.ts"],
+      }),
+      { mergeTrainFirstEnabled: true, ramWorkspace: true },
+    );
+    const singleResponse = await singleHarness.app.request(
+      await signedRequest(),
+    );
+    expect(singleResponse.status).toBe(200);
+    const singleConfigs = ConfigResponseSchema.parse(
+      await singleResponse.json(),
+    ).configs;
+    const singleVerify = VerifyEnvSchema.parse(
+      parse(workflowData(singleConfigs, "verify") ?? ""),
+    );
+    expect(
+      singleVerify.steps[0]?.environment?.["CI_VERIFY_FAIL_FAST"],
+    ).toBeUndefined();
   });
 });

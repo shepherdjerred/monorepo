@@ -65,3 +65,19 @@ export const VERIFY_TASKS = [
   "lint:swift",
   "check:caddyfile",
 ] as const;
+
+export function verifyContinueFlag(
+  forwardedArgs: readonly string[],
+  environment: Readonly<Record<string, string | undefined>>,
+): readonly string[] {
+  const hasOverride = forwardedArgs.some(
+    (argument) =>
+      argument === "--continue" || argument.startsWith("--continue="),
+  );
+  if (hasOverride) return [];
+  return [
+    environment["CI_VERIFY_FAIL_FAST"] === "1"
+      ? "--continue=never"
+      : "--continue",
+  ];
+}
