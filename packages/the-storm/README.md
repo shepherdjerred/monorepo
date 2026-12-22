@@ -58,17 +58,25 @@ the trust boundary.
 
 ## Player-facing copy
 
-Each plugin module keeps its Minecraft and Discord messages in
+`core` and each plugin module keep their Minecraft and Discord messages in
+`plugin/core/src/main/resources/copy/core.yml` and
 `plugin/modules/<module>/src/main/resources/copy/<module>.yml`.
-`GenerateCopy` turns the YAML keys into typed `domain.<Module>Copy` methods at
-build time. Use `core.text.MiniCopy` for messages that contain MiniMessage
-formatting, and pass values through the generated methods rather than keeping
-visible text in Java. The architecture test rejects unused catalog keys and
-inline literals in direct message sends.
+`GenerateCopy` turns the YAML keys into typed `domain.<Module>Copy` (and
+`core.domain.CoreCopy`) methods at build time. Use `core.text.MiniCopy` for
+messages that contain MiniMessage formatting, and pass values through the
+generated methods rather than keeping visible text in Java.
+
+`CopyCatalogTest` enforces these guardrails across `core` and every module:
+every catalog key must be referenced in its project, and inline player-facing
+string literals are rejected in direct sends (`sendMessage`, `sendActionBar`,
+`HouseStyle.{info,success,error}`), `createInventory` titles, Brigadier
+`LiteralMessage` tooltips, Discord DMs (`notifyPlayer`, `dmNotify`), `PerkMeta`
+display names/descriptions, and non-logger `Component.text` English prose.
 
 Run `bun run --cwd packages/the-storm copy:export` from the repository root to
-review all module catalogs in one output. Add `-- --summary` for a file and
-line count, or `-- --include-content` to include server-owned YAML copy.
+review all plugin copy catalogs (`core.yml` and every module catalog) in one
+output. Add `-- --summary` for a file and line count, or `-- --include-content`
+to include server-owned YAML copy.
 
 ## Content admission and evidence
 

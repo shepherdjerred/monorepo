@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.upgrade.CarePackagePerk;
 import com.shepherdjerred.thestorm.arena.domain.upgrade.CarePackageState;
 import com.shepherdjerred.thestorm.arena.domain.upgrade.CarePackageTier;
@@ -71,12 +72,7 @@ final class CarePackages {
         .getWorld()
         .spawnParticle(Particle.HEART, Places.at(player).add(0, 1.4, 0), 14, 0.5, 0.4, 0.5, 0.05);
     Texts.info(
-        player,
-        "Boss Heart Container! +1 Max Heart ("
-            + (int) (state.targetMaxHealth() / 2)
-            + " hearts), full heal, and +1 Care Package reroll (wave "
-            + wave
-            + ").");
+        player, ArenaCopy.carePackageHeartContainer((int) (state.targetMaxHealth() / 2), wave));
   }
 
   /**
@@ -93,11 +89,9 @@ final class CarePackages {
         .spawnParticle(
             Particle.TOTEM_OF_UNDYING, Places.at(player).add(0, 1.2, 0), 18, 0.5, 0.5, 0.5, 0.1);
     var prompt =
-        Component.text(
-                draft.tier().title() + " Care Package ready! Right-click your crate or ",
-                NamedTextColor.WHITE)
+        Component.text(ArenaCopy.carePackageReadyPrefix(draft.tier().title()), NamedTextColor.WHITE)
             .append(
-                Component.text("[Open Draft]", NamedTextColor.GOLD)
+                Component.text(ArenaCopy.carePackageOpenDraftButton(), NamedTextColor.GOLD)
                     .decorate(TextDecoration.BOLD)
                     .clickEvent(ClickEvent.runCommand("/arena pick")));
     Texts.info(player, prompt);
@@ -107,7 +101,7 @@ final class CarePackages {
   boolean open(Player player) {
     var state = states.get(player.getUniqueId());
     if (state == null || state.current().isEmpty()) {
-      Texts.info(player, "You have no Care Package ready to open right now.");
+      Texts.info(player, ArenaCopy.carePackageNoneReady());
       return false;
     }
     menu.open(player, state.current().orElseThrow(), state);
@@ -133,7 +127,7 @@ final class CarePackages {
             .getWorld()
             .playSound(Places.at(player), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.2f);
       } else {
-        Texts.info(player, "No rerolls remaining — defeat a boss to earn another.");
+        Texts.info(player, ArenaCopy.carePackageNoRerolls());
       }
       return;
     }
@@ -191,7 +185,7 @@ final class CarePackages {
           .spawnParticle(
               Particle.END_ROD, Places.at(player).add(0, 1.2, 0), 16, 0.4, 0.5, 0.4, 0.05);
     }
-    Texts.info(player, "Claimed " + perk.title() + ": " + perk.description());
+    Texts.info(player, ArenaCopy.carePackageClaimed(perk.title(), perk.description()));
   }
 
   private static double maxHealth(Player player) {
@@ -210,12 +204,12 @@ final class CarePackages {
     keys.tagCarePackage(stack);
     stack.editMeta(meta -> {
       meta.displayName(
-          Component.text(tier.title() + " Care Package", NamedTextColor.GOLD)
+          Component.text(ArenaCopy.carePackageBadgeTitle(tier.title()), NamedTextColor.GOLD)
               .decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)
               .decoration(TextDecoration.BOLD, TextDecoration.State.TRUE));
       meta.lore(
           List.of(
-              Component.text("Right-click to choose 1 of 3 perks.", NamedTextColor.GRAY)
+              Component.text(ArenaCopy.carePackageCrateLore(), NamedTextColor.GRAY)
                   .decoration(TextDecoration.ITALIC, TextDecoration.State.FALSE)));
       meta.setEnchantmentGlintOverride(true);
     });
