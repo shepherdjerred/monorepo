@@ -17,6 +17,8 @@ commands:
         does: "Choose your class. Also: c, kit."
       - syntax: "/arena ready"
         does: "Ready up for the next round. Also: r."
+      - syntax: "/arena pick"
+        does: "Open your pending Care Package draft. Also: package, upgrade."
       - syntax: "/arena leave"
         does: "Leave the arena. Also: l."
       - syntax: "/arena spec [arena]"

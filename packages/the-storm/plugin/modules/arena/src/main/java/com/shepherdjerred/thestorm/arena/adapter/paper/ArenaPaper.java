@@ -257,6 +257,7 @@ public final class ArenaPaper {
             new PlayerListener(context, arenas, commands, guard),
             guard,
             new WorldListener(arenas, keys),
+            new CarePackageListener(arenas, keys),
             new CompassNavigation(arenas, module.plugin()),
             new SurvivalListener(arenas));
     listeners.forEach(

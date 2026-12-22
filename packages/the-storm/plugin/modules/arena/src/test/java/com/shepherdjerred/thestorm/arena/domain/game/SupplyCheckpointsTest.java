@@ -25,12 +25,20 @@ final class SupplyCheckpointsTest {
         assertThat(cleared)
             .contains(
                 new GameEffect.Upgrade(Samples.ALICE, "knight", 6),
-                new GameEffect.Upgrade(Samples.BOB, "knight", 6));
+                new GameEffect.Upgrade(Samples.BOB, "knight", 6),
+                new GameEffect.GrantCarePackage(Samples.ALICE, 5, false),
+                new GameEffect.GrantCarePackage(Samples.BOB, 5, false));
         assertThat(play.tick(1, 0)).isEmpty();
         play.tick(4, 0);
       } else {
         var next = play.tick(5, 0);
         if (wave == 10) {
+          assertThat(cleared)
+              .contains(
+                  new GameEffect.GrantHeartContainer(Samples.ALICE, 10),
+                  new GameEffect.GrantHeartContainer(Samples.BOB, 10),
+                  new GameEffect.GrantCarePackage(Samples.ALICE, 10, true),
+                  new GameEffect.GrantCarePackage(Samples.BOB, 10, true));
           assertThat(cleared.stream().filter(GameEffect.Upgrade.class::isInstance)).isEmpty();
           assertThat(next.stream().filter(GameEffect.Upgrade.class::isInstance)).hasSize(2);
         }

@@ -35,7 +35,6 @@ import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.SulfurCube;
 import org.bukkit.entity.Wolf;
-import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -61,7 +60,7 @@ final class ArenaWorld {
     return goal == null ? OptionalDouble.empty() : OptionalDouble.of(goal.progress());
   }
 
-  private final Map<UUID, List<Wolf>> wolves = new HashMap<>();
+  private final ArenaWolves wolves;
   private @Nullable BossFight boss;
   private boolean prepared;
   private boolean preloading;
@@ -97,6 +96,7 @@ final class ArenaWorld {
     this.definition = definition;
     this.world = world;
     this.parts = parts;
+    this.wolves = new ArenaWolves(world, parts.keys(), definition.id());
   }
 
   World world() {
@@ -105,6 +105,10 @@ final class ArenaWorld {
 
   ArenaDefinition definition() {
     return definition;
+  }
+
+  Keys keys() {
+    return parts.keys();
   }
 
   com.shepherdjerred.thestorm.core.hud.BossBarTracker bossBars() {
@@ -426,15 +430,11 @@ final class ArenaWorld {
   }
 
   boolean isFriendlyWolf(Entity entity) {
-    return wolves.values().stream().anyMatch(pack -> pack.contains(entity));
+    return wolves.owns(entity);
   }
 
   int companions() {
-    return (int)
-        wolves.values().stream()
-            .flatMap(List::stream)
-            .filter(w -> w.isValid() && !w.isDead())
-            .count();
+    return wolves.aliveCount();
   }
 
   /** Arena mobs alive now, riders and boss included. */
@@ -557,35 +557,19 @@ final class ArenaWorld {
   }
 
   void spawnWolves(Player owner, int count) {
-    var pack = new ArrayList<Wolf>();
-    for (var i = 0; i < count; i++) {
-      pack.add(
-          world.spawn(
-              Places.at(owner),
-              Wolf.class,
-              wolf -> {
-                wolf.setTamed(true);
-                wolf.setOwner(owner);
-                wolf.setPersistent(false);
-                parts.keys().tag(wolf, definition.id());
-              },
-              SpawnReason.CUSTOM));
-    }
-    wolves.merge(
-        owner.getUniqueId(),
-        pack,
-        (old, added) -> {
-          var all = new ArrayList<>(old);
-          all.addAll(added);
-          return all;
-        });
+    wolves.spawnPack(owner, count);
+  }
+
+  Wolf spawnTemporaryWolf(Player owner, Location at) {
+    return wolves.spawnTemporary(owner, contains(at) ? at : Places.at(owner));
+  }
+
+  void removeTemporaryWolf(Wolf wolf) {
+    wolves.removeOne(wolf);
   }
 
   void removeWolves(UUID owner) {
-    var pack = wolves.remove(owner);
-    if (pack != null) {
-      pack.forEach(Entity::remove);
-    }
+    wolves.removeOwner(owner);
   }
 
   /** Removes every mob, the boss and all wolves, empties the chests and lets the chunks go. */
@@ -595,7 +579,6 @@ final class ArenaWorld {
     mobs.clear();
     brains.clear();
     cubeGoals.clear();
-    wolves.values().forEach(pack -> pack.forEach(Entity::remove));
     wolves.clear();
     for (var entity : world.getEntities()) {
       if (owns(entity)) {

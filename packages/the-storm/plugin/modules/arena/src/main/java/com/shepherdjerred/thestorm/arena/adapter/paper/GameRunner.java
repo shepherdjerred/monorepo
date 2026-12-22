@@ -15,7 +15,6 @@ import com.shepherdjerred.thestorm.arena.domain.game.Notice;
 import com.shepherdjerred.thestorm.arena.domain.game.NoticeKind;
 import com.shepherdjerred.thestorm.arena.domain.game.Phase;
 import com.shepherdjerred.thestorm.arena.domain.kit.ClassBook;
-import com.shepherdjerred.thestorm.arena.domain.kit.GearProgression;
 import com.shepherdjerred.thestorm.arena.domain.kit.ItemSpec;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
@@ -32,13 +31,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import java.util.stream.Stream;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.Damageable;
-import org.bukkit.potion.PotionEffect;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -52,6 +47,8 @@ final class GameRunner implements ArenaRunner {
   private final Set<UUID> awaitingRespawn = new HashSet<>();
   private final ArrayDeque<GameEvent> waiting = new ArrayDeque<>();
   private final ColosseumPursuit pursuit = new ColosseumPursuit();
+  private final CarePackages carePackages;
+  private final KitOutfitter outfitter;
   private ArenaGame game;
   private @Nullable UUID match;
   private boolean applying;
@@ -89,7 +86,18 @@ final class GameRunner implements ArenaRunner {
   GameRunner(ArenaWorld world, Services services, ArenaGame game) {
     this.world = world;
     this.services = services;
+    this.carePackages = new CarePackages(world, services.context(), world.keys());
+    this.outfitter = new KitOutfitter(services.classes(), services.items());
     this.game = game;
+  }
+
+  CarePackages carePackages() {
+    return carePackages;
+  }
+
+  @Override
+  public boolean menu(UUID player, org.bukkit.inventory.Inventory inventory) {
+    return isFighter(player) && carePackages.ownsMenu(player, inventory);
   }
 
   @Override
@@ -245,6 +253,7 @@ final class GameRunner implements ArenaRunner {
       world.think(fighters);
       pursuit.tick(world, fighters, services.context().time().instant());
       world.tickBoss(services.context().time().instant(), fighters, online(audience()));
+      carePackages.tick(fighters);
     }
     keepInside();
     if (game.phase().running()) {
@@ -316,6 +325,7 @@ final class GameRunner implements ArenaRunner {
   @Override
   public void respawned(Player player) {
     if (awaitingRespawn.remove(player.getUniqueId())) {
+      carePackages.leave(player.getUniqueId());
       services.snapshots().restore(player);
     }
   }
@@ -323,6 +333,7 @@ final class GameRunner implements ArenaRunner {
   /** The player quit while waiting to respawn: their snapshot is restored when they return. */
   @Override
   public void quitWhileDead(UUID player) {
+    carePackages.leave(player);
     awaitingRespawn.remove(player);
   }
 
@@ -369,17 +380,26 @@ final class GameRunner implements ArenaRunner {
                 player.teleport(Places.location(world.world(), world.definition().spectator()));
               });
       case GameEffect.Equip equip ->
-          withPlayer(equip.player(), player -> equip(player, equip.kit()));
+          withPlayer(equip.player(), player -> outfitter.equip(player, equip.kit()));
       case GameEffect.Upgrade upgrade ->
-          withPlayer(upgrade.player(), player -> upgrade(player, upgrade.kit(), upgrade.wave()));
+          withPlayer(
+              upgrade.player(), player -> outfitter.upgrade(player, upgrade.kit(), upgrade.wave()));
       case GameEffect.RestockChests _ -> {
         world.restock();
         online(game.fighters().stream().map(Member::id).toList())
             .forEach(player -> Texts.info(player, ArenaCopy.gameChestsRestocked()));
       }
+      case GameEffect.GrantHeartContainer heart ->
+          withPlayer(
+              heart.player(), player -> carePackages.grantHeartContainer(player, heart.wave()));
+      case GameEffect.GrantCarePackage drop ->
+          withPlayer(
+              drop.player(),
+              player -> carePackages.grantCarePackage(player, drop.wave(), drop.boss()));
       case GameEffect.SendToArena send -> withPlayer(send.player(), player -> send(player, send));
       case GameEffect.Restore restore -> restore(restore.player());
       case GameEffect.RestoreAfterRespawn restore -> {
+        carePackages.leave(restore.player());
         world.removeWolves(restore.player());
         awaitingRespawn.add(restore.player());
       }
@@ -433,6 +453,7 @@ final class GameRunner implements ArenaRunner {
                               services.context().time().instant())),
                   "record " + record.name() + "'s best wave");
       case GameEffect.ResetArena _ -> {
+        carePackages.reset();
         pursuit.reset();
         world.reset();
       }
@@ -483,79 +504,6 @@ final class GameRunner implements ArenaRunner {
             });
   }
 
-  private void equip(Player player, String kit) {
-    var arenaClass = services.classes().require(kit);
-    PlayerStates.wipe(player, GameMode.SURVIVAL);
-    var inventory = player.getInventory();
-    for (var index = 0; index < arenaClass.items().size(); index++) {
-      var spec = GearProgression.at(arenaClass.items().get(index), 1);
-      var stack =
-          GearProgression.equipment(spec)
-              ? services.items().classGear(spec, kit + ":" + index)
-              : services.items().arenaItem(spec);
-      spec.slot()
-          .ifPresentOrElse(
-              slot -> inventory.setItem(MobFactory.slot(slot), stack),
-              () -> inventory.addItem(stack));
-    }
-    arenaClass
-        .effects()
-        .forEach((key, amplifier) ->
-            player.addPotionEffect(
-                new PotionEffect(
-                    ItemFactory.effect(key).orElseThrow(),
-                    PotionEffect.INFINITE_DURATION,
-                    amplifier)));
-  }
-
-  private void upgrade(Player player, String kit, int wave) {
-    var inventory = player.getInventory();
-    var specs = services.classes().require(kit).items();
-    for (var index = 0; index < specs.size(); index++) {
-      var spec = specs.get(index);
-      if (!GearProgression.equipment(spec)) {
-        continue;
-      }
-      upgradeGear(player, spec, kit + ":" + index, wave);
-    }
-    // Repair looted equipment too, and retain the player's chosen equipment and consumables.
-    for (var slot = 0; slot < inventory.getSize(); slot++) {
-      var stack = inventory.getItem(slot);
-      if (stack != null && services.items().isArenaItem(stack)) {
-        stack.editMeta(Damageable.class, meta -> meta.setDamage(0));
-      }
-    }
-    var stacks =
-        services.classes().require(kit).upgrade().stream()
-            .map(services.items()::arenaItem)
-            .toArray(ItemStack[]::new);
-    player.getInventory().addItem(stacks);
-    Texts.info(player, ArenaCopy.gameKitUpgraded(wave));
-  }
-
-  private void upgradeGear(Player player, ItemSpec spec, String gearId, int wave) {
-    var inventory = player.getInventory();
-    var replacement = services.items().classGear(GearProgression.at(spec, wave), gearId);
-    var found = false;
-    for (var slot = 0; slot < inventory.getSize(); slot++) {
-      var current = inventory.getItem(slot);
-      if (current != null && services.items().isClassGear(current, gearId)) {
-        inventory.setItem(slot, replacement.clone());
-        found = true;
-      }
-    }
-    if (!found) {
-      spec.slot()
-          .ifPresentOrElse(
-              slot -> {
-                if (inventory.getItem(MobFactory.slot(slot)).isEmpty()) {
-                  inventory.setItem(MobFactory.slot(slot), replacement);
-                }
-              },
-              () -> inventory.addItem(replacement));
-    }
-  }
-
   private void send(Player player, GameEffect.SendToArena send) {
     player.teleport(
         Places.location(world.world(), world.definition().playerSpawns().get(send.spawn())));
@@ -566,6 +514,7 @@ final class GameRunner implements ArenaRunner {
   }
 
   private void restore(UUID id) {
+    carePackages.leave(id);
     world.removeWolves(id);
     awaitingRespawn.remove(id);
     var player = services.context().server().getPlayer(id);
@@ -611,8 +560,6 @@ final class GameRunner implements ArenaRunner {
 
   /** Every item spec this runner may hand out, for building at enable. */
   static List<ItemSpec> specs(ClassBook classes) {
-    return classes.classes().values().stream()
-        .flatMap(c -> Stream.concat(GearProgression.templates(c).stream(), c.upgrade().stream()))
-        .toList();
+    return KitOutfitter.specs(classes);
   }
 }

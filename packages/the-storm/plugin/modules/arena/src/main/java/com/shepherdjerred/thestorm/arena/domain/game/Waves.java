@@ -180,19 +180,37 @@ final class Waves {
   private static void cleared(Draft draft, int wave, Instant now) {
     draft.announce(Notice.of(NoticeKind.WAVE_CLEARED, "wave", wave));
     reward(draft, wave, now);
-    if (wave < draft.setup.table().finalWave() && wave % 5 == 0) {
-      draft.effect(new GameEffect.RestockChests());
-      // Post-boss UPGRADE waves already refill kits; do not grant them twice.
-      if (draft.setup.table().kind(wave + 1) != WaveKind.UPGRADE) {
-        for (var fighter : draft.fighters()) {
-          draft.effect(new GameEffect.Upgrade(fighter.id(), fighter.kit(), wave + 1));
-        }
-      }
+    if (wave < draft.setup.table().finalWave()) {
+      grantCheckpoints(draft, wave);
     }
     if (wave == draft.setup.table().finalWave()) {
       victory(draft, wave);
     } else {
       draft.phase = new Intermission(wave + 1, now.plus(draft.setup.timing().between()));
+    }
+  }
+
+  private static void grantCheckpoints(Draft draft, int wave) {
+    var bossWave = draft.setup.table().kind(wave) == WaveKind.BOSS;
+    if (bossWave) {
+      draft
+          .fighters()
+          .forEach(fighter -> draft.effect(new GameEffect.GrantHeartContainer(fighter.id(), wave)));
+    }
+    if (wave % 5 != 0) {
+      return;
+    }
+    draft.effect(new GameEffect.RestockChests());
+    draft
+        .fighters()
+        .forEach(
+            fighter -> draft.effect(new GameEffect.GrantCarePackage(fighter.id(), wave, bossWave)));
+    // Post-boss UPGRADE waves already refill kits; do not grant them twice.
+    if (draft.setup.table().kind(wave + 1) != WaveKind.UPGRADE) {
+      draft
+          .fighters()
+          .forEach(fighter ->
+              draft.effect(new GameEffect.Upgrade(fighter.id(), fighter.kit(), wave + 1)));
     }
   }
 
