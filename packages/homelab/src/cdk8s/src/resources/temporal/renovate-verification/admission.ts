@@ -63,7 +63,7 @@ function notTerminatingGcCleanup(immutableContentUnchanged: string) {
   return [
     {
       name: "not-terminating-gc-cleanup",
-      expression: `!(request.operation == 'UPDATE' && request.subResource == '' && has(object.metadata.deletionTimestamp) && has(oldObject.metadata.deletionTimestamp) && ${immutableContentUnchanged} && ${noFinalizersAdded})`,
+      expression: `!(request.operation == 'UPDATE' && (!has(request.subResource) || request.subResource == '') && has(object.metadata.deletionTimestamp) && has(oldObject.metadata.deletionTimestamp) && ${immutableContentUnchanged} && ${noFinalizersAdded})`,
     },
   ];
 }

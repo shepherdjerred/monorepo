@@ -241,7 +241,7 @@ describe("Renovate native verification terminating GC cleanup", () => {
     const noFinalizersAdded =
       "(!has(object.metadata.finalizers) || object.metadata.finalizers.all(f, has(oldObject.metadata.finalizers) && f in oldObject.metadata.finalizers))";
     const terminatingPrefix =
-      "request.operation == 'UPDATE' && request.subResource == '' && has(object.metadata.deletionTimestamp) && has(oldObject.metadata.deletionTimestamp)";
+      "request.operation == 'UPDATE' && (!has(request.subResource) || request.subResource == '') && has(object.metadata.deletionTimestamp) && has(oldObject.metadata.deletionTimestamp)";
 
     const expectedConditions = [
       [
