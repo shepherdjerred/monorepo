@@ -40,20 +40,20 @@ final class PerkRegistrar {
             formatter));
   }
 
-  static String pct(double fraction, String suffix) {
-    return String.format(Locale.ROOT, "%.1f%% %s", fraction * 100.0, suffix);
+  static String pct(double fraction) {
+    return String.format(Locale.ROOT, "%.1f", fraction * 100.0);
   }
 
-  static String plusPct(double fraction, String suffix) {
-    return String.format(Locale.ROOT, "+%.1f%% %s", fraction * 100.0, suffix);
+  static String mult(double multiplier) {
+    return String.format(Locale.ROOT, "%.2f", multiplier);
   }
 
-  static String mult(double multiplier, String suffix) {
-    return String.format(Locale.ROOT, "%.2fx %s", multiplier, suffix);
+  static String val(double value) {
+    return String.format(Locale.ROOT, "%.2f", value);
   }
 
-  static String plusVal(double value, String suffix) {
-    return String.format(Locale.ROOT, "+%.2f %s", value, suffix);
+  static String dec1(double value) {
+    return String.format(Locale.ROOT, "%.1f", value);
   }
 
   record Entry(PerkDefinition definition, IntFunction<String> formatter) {}

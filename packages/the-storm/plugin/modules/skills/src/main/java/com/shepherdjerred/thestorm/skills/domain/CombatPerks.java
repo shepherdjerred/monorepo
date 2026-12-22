@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.skills.domain;
 
+import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.dec1;
 import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.pct;
-import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.plusPct;
 
 /** Perk definitions for the five Combat skills. */
 final class CombatPerks {
@@ -23,67 +23,71 @@ final class CombatPerks {
         25,
         new PerkMeta(
             "swords_bleed",
-            "Rupture Bleed",
-            "Sword strikes can inflict bleeding damage over time."),
+            SkillsCopy.perkSwordsBleedName(),
+            SkillsCopy.perkSwordsBleedDescription()),
         lv ->
-            String.format(
-                "%s (%d ticks)",
-                pct(SkillPerks.bleedChance(lv), "bleed"), SkillPerks.bleedTicks(lv)));
+            SkillsCopy.perkSwordsBleedEffect(
+                pct(SkillPerks.bleedChance(lv)), SkillPerks.bleedTicks(lv)));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "swords_counter",
-            "Counter Attack",
-            "Chance to reflect part of incoming melee damage back at attackers."),
-        lv -> pct(lv / 5000.0, "counter chance"));
+            SkillsCopy.perkSwordsCounterName(),
+            SkillsCopy.perkSwordsCounterDescription()),
+        lv -> SkillsCopy.perkSwordsCounterEffect(pct(lv / 5000.0)));
     reg.constant(
         s,
         400,
         new PerkMeta(
             "swords_blade_mastery",
-            "Blade Mastery",
-            "Passive bonus melee damage with swords against mobs."),
-        lv -> plusPct(SkillPerks.combatDamageMultiplier(lv) - 1.0, "sword damage"));
+            SkillsCopy.perkSwordsBladeMasteryName(),
+            SkillsCopy.perkSwordsBladeMasteryDescription()),
+        lv ->
+            SkillsCopy.perkSwordsBladeMasteryEffect(
+                pct(SkillPerks.combatDamageMultiplier(lv) - 1.0)));
     reg.spec1(
         s,
-        new PerkMeta("swords_spec1_duelist", "Duelist", "Increases single-target sword damage."),
-        lv -> plusPct(0.04 + lv / 12_500.0, "single-target damage"));
+        new PerkMeta(
+            "swords_spec1_duelist",
+            SkillsCopy.perkSwordsSpec1DuelistName(),
+            SkillsCopy.perkSwordsSpec1DuelistDescription()),
+        lv -> SkillsCopy.perkSwordsSpec1DuelistEffect(pct(0.04 + lv / 12_500.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "swords_spec1_reaper",
-            "Reaper",
-            "Extends bleed duration and increases bleed trigger rate."),
-        lv -> String.format("+2 ticks, %s", plusPct(0.05, "bleed chance")));
+            SkillsCopy.perkSwordsSpec1ReaperName(),
+            SkillsCopy.perkSwordsSpec1ReaperDescription()),
+        lv -> SkillsCopy.perkSwordsSpec1ReaperEffect(pct(0.05)));
     reg.spec1(
         s,
         new PerkMeta(
             "swords_spec1_riposte",
-            "Riposte",
-            "Raises counter-attack probability and reflected damage."),
-        lv -> plusPct(0.08 + lv / 10_000.0, "counter chance"));
+            SkillsCopy.perkSwordsSpec1RiposteName(),
+            SkillsCopy.perkSwordsSpec1RiposteDescription()),
+        lv -> SkillsCopy.perkSwordsSpec1RiposteEffect(pct(0.08 + lv / 10_000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "swords_spec2_executioner",
-            "Executioner",
-            "Deals bonus damage to foes below 35% health."),
-        lv -> plusPct(0.12 + lv / 8000.0, "execute damage"));
+            SkillsCopy.perkSwordsSpec2ExecutionerName(),
+            SkillsCopy.perkSwordsSpec2ExecutionerDescription()),
+        lv -> SkillsCopy.perkSwordsSpec2ExecutionerEffect(pct(0.12 + lv / 8000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "swords_spec2_flurry",
-            "Blade Flurry",
-            "Sweeping sword strikes cleave additional damage to nearby foes."),
-        lv -> plusPct(0.10 + lv / 10_000.0, "cleave damage"));
+            SkillsCopy.perkSwordsSpec2FlurryName(),
+            SkillsCopy.perkSwordsSpec2FlurryDescription()),
+        lv -> SkillsCopy.perkSwordsSpec2FlurryEffect(pct(0.10 + lv / 10_000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "swords_spec2_vanguard",
-            "Vanguard",
-            "Successful counter-attacks grant brief Resistance I."),
-        lv -> String.format("Resistance I (%ds)", 2 + lv / 500));
+            SkillsCopy.perkSwordsSpec2VanguardName(),
+            SkillsCopy.perkSwordsSpec2VanguardDescription()),
+        lv -> SkillsCopy.perkSwordsSpec2VanguardEffect(2 + lv / 500));
   }
 
   private static void registerAxes(PerkRegistrar reg) {
@@ -93,59 +97,68 @@ final class CombatPerks {
         25,
         new PerkMeta(
             "axes_critical",
-            "Critical Strikes",
-            "Chance for axe swings to land heavy critical hits."),
-        lv -> pct(SkillPerks.critChance(lv), "crit chance"));
+            SkillsCopy.perkAxesCriticalName(),
+            SkillsCopy.perkAxesCriticalDescription()),
+        lv -> SkillsCopy.perkAxesCriticalEffect(pct(SkillPerks.critChance(lv))));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "axes_armor_impact",
-            "Armor Impact",
-            "Axe blows deal bonus damage against armored foes."),
-        lv -> plusPct(lv / 5000.0, "armor shred"));
+            SkillsCopy.perkAxesArmorImpactName(),
+            SkillsCopy.perkAxesArmorImpactDescription()),
+        lv -> SkillsCopy.perkAxesArmorImpactEffect(pct(lv / 5000.0)));
     reg.constant(
         s,
         400,
         new PerkMeta(
-            "axes_heavy_cleave", "Heavy Cleave", "Passive axe damage scaling against mobs."),
-        lv -> plusPct(SkillPerks.combatDamageMultiplier(lv) - 1.0, "axe damage"));
+            "axes_heavy_cleave",
+            SkillsCopy.perkAxesHeavyCleaveName(),
+            SkillsCopy.perkAxesHeavyCleaveDescription()),
+        lv ->
+            SkillsCopy.perkAxesHeavyCleaveEffect(pct(SkillPerks.combatDamageMultiplier(lv) - 1.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "axes_spec1_breaker",
-            "Shield Breaker",
-            "Amplifies shield disable duration and armor penetration."),
-        lv -> plusPct(0.10 + lv / 8000.0, "armor impact"));
+            SkillsCopy.perkAxesSpec1BreakerName(),
+            SkillsCopy.perkAxesSpec1BreakerDescription()),
+        lv -> SkillsCopy.perkAxesSpec1BreakerEffect(pct(0.10 + lv / 8000.0)));
     reg.spec1(
         s,
         new PerkMeta(
-            "axes_spec1_berserker", "Berserker", "Increases critical strike chance with axes."),
-        lv -> plusPct(0.06 + lv / 10_000.0, "crit chance"));
+            "axes_spec1_berserker",
+            SkillsCopy.perkAxesSpec1BerserkerName(),
+            SkillsCopy.perkAxesSpec1BerserkerDescription()),
+        lv -> SkillsCopy.perkAxesSpec1BerserkerEffect(pct(0.06 + lv / 10_000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "axes_spec1_cleaver",
-            "Cleaver",
-            "Deals splash damage to enemies adjacent to the primary target."),
-        lv -> pct(0.20 + lv / 5000.0, "splash damage"));
+            SkillsCopy.perkAxesSpec1CleaverName(),
+            SkillsCopy.perkAxesSpec1CleaverDescription()),
+        lv -> SkillsCopy.perkAxesSpec1CleaverEffect(pct(0.20 + lv / 5000.0)));
     reg.spec2(
         s,
         new PerkMeta(
-            "axes_spec2_juggernaut", "Juggernaut", "Increases critical hit damage multiplier."),
-        lv -> plusPct(0.20 + lv / 5000.0, "crit damage"));
+            "axes_spec2_juggernaut",
+            SkillsCopy.perkAxesSpec2JuggernautName(),
+            SkillsCopy.perkAxesSpec2JuggernautDescription()),
+        lv -> SkillsCopy.perkAxesSpec2JuggernautEffect(pct(0.20 + lv / 5000.0)));
     reg.spec2(
         s,
         new PerkMeta(
-            "axes_spec2_sunder", "Sunder", "Critical strikes briefly weaken target defense."),
-        lv -> String.format("Weakness I (%ds)", 3 + lv / 300));
+            "axes_spec2_sunder",
+            SkillsCopy.perkAxesSpec2SunderName(),
+            SkillsCopy.perkAxesSpec2SunderDescription()),
+        lv -> SkillsCopy.perkAxesSpec2SunderEffect(3 + lv / 300));
     reg.spec2(
         s,
         new PerkMeta(
             "axes_spec2_warlord",
-            "Warlord",
-            "Restores a small amount of health on mob kills with an axe."),
-        lv -> String.format("+%.1f HP on kill", 1.0 + lv / 500.0));
+            SkillsCopy.perkAxesSpec2WarlordName(),
+            SkillsCopy.perkAxesSpec2WarlordDescription()),
+        lv -> SkillsCopy.perkAxesSpec2WarlordEffect(dec1(1.0 + lv / 500.0)));
   }
 
   private static void registerArchery(PerkRegistrar reg) {
@@ -154,60 +167,70 @@ final class CombatPerks {
         s,
         25,
         new PerkMeta(
-            "archery_skill_shot", "Skill Shot", "Increases bow and crossbow damage against mobs."),
-        lv -> plusPct(SkillPerks.combatDamageMultiplier(lv) - 1.0, "arrow damage"));
+            "archery_skill_shot",
+            SkillsCopy.perkArcherySkillShotName(),
+            SkillsCopy.perkArcherySkillShotDescription()),
+        lv ->
+            SkillsCopy.perkArcherySkillShotEffect(
+                pct(SkillPerks.combatDamageMultiplier(lv) - 1.0)));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "archery_arrow_retrieval",
-            "Arrow Retrieval",
-            "Chance to recover arrows from defeated targets."),
-        lv -> pct(SkillPerks.arrowRetrievalChance(lv), "retrieval chance"));
+            SkillsCopy.perkArcheryArrowRetrievalName(),
+            SkillsCopy.perkArcheryArrowRetrievalDescription()),
+        lv -> SkillsCopy.perkArcheryArrowRetrievalEffect(pct(SkillPerks.arrowRetrievalChance(lv))));
     reg.constant(
         s,
         400,
         new PerkMeta(
             "archery_daze",
-            "Concussive Shot",
-            "Chance to briefly slow and stagger struck targets."),
-        lv -> pct(lv / 5000.0, "daze chance"));
+            SkillsCopy.perkArcheryDazeName(),
+            SkillsCopy.perkArcheryDazeDescription()),
+        lv -> SkillsCopy.perkArcheryDazeEffect(pct(lv / 5000.0)));
     reg.spec1(
         s,
         new PerkMeta(
-            "archery_spec1_sniper", "Sniper", "Deals bonus arrow damage at long distances."),
-        lv -> plusPct(0.08 + lv / 8000.0, "long-range damage"));
+            "archery_spec1_sniper",
+            SkillsCopy.perkArcherySpec1SniperName(),
+            SkillsCopy.perkArcherySpec1SniperDescription()),
+        lv -> SkillsCopy.perkArcherySpec1SniperEffect(pct(0.08 + lv / 8000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "archery_spec1_ranger",
-            "Ranger",
-            "Boosts arrow retrieval and grants brief Speed after landing hits."),
-        lv -> plusPct(0.12 + lv / 8000.0, "arrow retrieval"));
+            SkillsCopy.perkArcherySpec1RangerName(),
+            SkillsCopy.perkArcherySpec1RangerDescription()),
+        lv -> SkillsCopy.perkArcherySpec1RangerEffect(pct(0.12 + lv / 8000.0)));
     reg.spec1(
         s,
         new PerkMeta(
-            "archery_spec1_marksman", "Marksman", "Increases critical arrow strike chance."),
-        lv -> pct(SkillPerks.critChance(lv), "arrow crit chance"));
+            "archery_spec1_marksman",
+            SkillsCopy.perkArcherySpec1MarksmanName(),
+            SkillsCopy.perkArcherySpec1MarksmanDescription()),
+        lv -> SkillsCopy.perkArcherySpec1MarksmanEffect(pct(SkillPerks.critChance(lv))));
     reg.spec2(
         s,
         new PerkMeta(
             "archery_spec2_piercing",
-            "Piercing Volley",
-            "Fully drawn shots pierce through an additional foe."),
-        lv -> "+1 arrow pierce");
+            SkillsCopy.perkArcherySpec2PiercingName(),
+            SkillsCopy.perkArcherySpec2PiercingDescription()),
+        lv -> SkillsCopy.perkArcherySpec2PiercingEffect());
     reg.spec2(
         s,
         new PerkMeta(
-            "archery_spec2_deadeye", "Deadeye", "Amplifies critical arrow damage multiplier."),
-        lv -> plusPct(0.18 + lv / 6000.0, "crit damage"));
+            "archery_spec2_deadeye",
+            SkillsCopy.perkArcherySpec2DeadeyeName(),
+            SkillsCopy.perkArcherySpec2DeadeyeDescription()),
+        lv -> SkillsCopy.perkArcherySpec2DeadeyeEffect(pct(0.18 + lv / 6000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "archery_spec2_trapper",
-            "Trapper",
-            "Struck targets glow and take bonus follow-up damage."),
-        lv -> String.format("Marked (%ds)", 4 + lv / 250));
+            SkillsCopy.perkArcherySpec2TrapperName(),
+            SkillsCopy.perkArcherySpec2TrapperDescription()),
+        lv -> SkillsCopy.perkArcherySpec2TrapperEffect(4 + lv / 250));
   }
 
   private static void registerUnarmed(PerkRegistrar reg) {
@@ -215,61 +238,69 @@ final class CombatPerks {
     reg.constant(
         s,
         25,
-        new PerkMeta("unarmed_iron_arm", "Iron Arm", "Increases bare-handed strike damage."),
-        lv -> String.format("+%.1f fist damage", 1.0 + lv / 250.0));
+        new PerkMeta(
+            "unarmed_iron_arm",
+            SkillsCopy.perkUnarmedIronArmName(),
+            SkillsCopy.perkUnarmedIronArmDescription()),
+        lv -> SkillsCopy.perkUnarmedIronArmEffect(dec1(1.0 + lv / 250.0)));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "unarmed_arrow_deflect",
-            "Arrow Deflect",
-            "Chance to swat away incoming arrows while bare-handed."),
-        lv -> pct(lv / 4000.0, "deflect chance"));
+            SkillsCopy.perkUnarmedArrowDeflectName(),
+            SkillsCopy.perkUnarmedArrowDeflectDescription()),
+        lv -> SkillsCopy.perkUnarmedArrowDeflectEffect(pct(lv / 4000.0)));
     reg.constant(
         s,
         400,
         new PerkMeta(
             "unarmed_iron_grip",
-            "Iron Grip",
-            "Increases knockback resistance and bare-handed stagger."),
-        lv -> plusPct(lv / 4000.0, "stagger force"));
+            SkillsCopy.perkUnarmedIronGripName(),
+            SkillsCopy.perkUnarmedIronGripDescription()),
+        lv -> SkillsCopy.perkUnarmedIronGripEffect(pct(lv / 4000.0)));
     reg.spec1(
         s,
         new PerkMeta(
-            "unarmed_spec1_brawler", "Brawler", "Further amplifies bare-handed combat damage."),
-        lv -> plusPct(0.08 + lv / 8000.0, "unarmed damage"));
+            "unarmed_spec1_brawler",
+            SkillsCopy.perkUnarmedSpec1BrawlerName(),
+            SkillsCopy.perkUnarmedSpec1BrawlerDescription()),
+        lv -> SkillsCopy.perkUnarmedSpec1BrawlerEffect(pct(0.08 + lv / 8000.0)));
     reg.spec1(
         s,
-        new PerkMeta("unarmed_spec1_monk", "Monk", "Increases arrow deflect and dodge synergy."),
-        lv -> plusPct(0.08 + lv / 8000.0, "deflect & dodge"));
+        new PerkMeta(
+            "unarmed_spec1_monk",
+            SkillsCopy.perkUnarmedSpec1MonkName(),
+            SkillsCopy.perkUnarmedSpec1MonkDescription()),
+        lv -> SkillsCopy.perkUnarmedSpec1MonkEffect(pct(0.08 + lv / 8000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "unarmed_spec1_grappler",
-            "Grappler",
-            "Adds bonus knockback and slow on consecutive hits."),
-        lv -> plusPct(0.15 + lv / 5000.0, "knockback"));
+            SkillsCopy.perkUnarmedSpec1GrapplerName(),
+            SkillsCopy.perkUnarmedSpec1GrapplerDescription()),
+        lv -> SkillsCopy.perkUnarmedSpec1GrapplerEffect(pct(0.15 + lv / 5000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "unarmed_spec2_shockwave",
-            "Shockwave Palm",
-            "Heavy bare-handed hits release a short shockwave."),
-        lv -> String.format("%.1fm shockwave", 2.5 + lv / 500.0));
+            SkillsCopy.perkUnarmedSpec2ShockwaveName(),
+            SkillsCopy.perkUnarmedSpec2ShockwaveDescription()),
+        lv -> SkillsCopy.perkUnarmedSpec2ShockwaveEffect(dec1(2.5 + lv / 500.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "unarmed_spec2_unbreakable",
-            "Unbreakable",
-            "Landing a combo grants brief Absorption hearts."),
-        lv -> String.format("Absorption I (%ds)", 3 + lv / 300));
+            SkillsCopy.perkUnarmedSpec2UnbreakableName(),
+            SkillsCopy.perkUnarmedSpec2UnbreakableDescription()),
+        lv -> SkillsCopy.perkUnarmedSpec2UnbreakableEffect(3 + lv / 300));
     reg.spec2(
         s,
         new PerkMeta(
             "unarmed_spec2_tempest",
-            "Tempest Fists",
-            "Grants brief Haste during bare-handed combat."),
-        lv -> String.format("Haste I (%ds)", 3 + lv / 250));
+            SkillsCopy.perkUnarmedSpec2TempestName(),
+            SkillsCopy.perkUnarmedSpec2TempestDescription()),
+        lv -> SkillsCopy.perkUnarmedSpec2TempestEffect(3 + lv / 250));
   }
 
   private static void registerTaming(PerkRegistrar reg) {
@@ -277,61 +308,66 @@ final class CombatPerks {
     reg.constant(
         s,
         25,
-        new PerkMeta("taming_gore", "Gore", "Tamed wolves can inflict bleed on targets they bite."),
-        lv -> pct(SkillPerks.bleedChance(lv), "companion bleed"));
+        new PerkMeta(
+            "taming_gore", SkillsCopy.perkTamingGoreName(), SkillsCopy.perkTamingGoreDescription()),
+        lv -> SkillsCopy.perkTamingGoreEffect(pct(SkillPerks.bleedChance(lv))));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "taming_thick_fur",
-            "Thick Fur",
-            "Reduces fire and environmental damage taken by tamed companions."),
-        lv -> pct(0.15 + lv / 4000.0, "pet mitigation"));
+            SkillsCopy.perkTamingThickFurName(),
+            SkillsCopy.perkTamingThickFurDescription()),
+        lv -> SkillsCopy.perkTamingThickFurEffect(pct(0.15 + lv / 4000.0)));
     reg.constant(
         s,
         400,
         new PerkMeta(
-            "taming_holy_hound", "Holy Hound", "Companions resist poison and wither effects."),
-        lv -> pct(0.25 + lv / 2000.0, "status resist"));
+            "taming_holy_hound",
+            SkillsCopy.perkTamingHolyHoundName(),
+            SkillsCopy.perkTamingHolyHoundDescription()),
+        lv -> SkillsCopy.perkTamingHolyHoundEffect(pct(0.25 + lv / 2000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "taming_spec1_pack_leader",
-            "Pack Leader",
-            "Increases melee damage dealt by tamed companions."),
-        lv -> plusPct(0.08 + lv / 8000.0, "pet damage"));
+            SkillsCopy.perkTamingSpec1PackLeaderName(),
+            SkillsCopy.perkTamingSpec1PackLeaderDescription()),
+        lv -> SkillsCopy.perkTamingSpec1PackLeaderEffect(pct(0.08 + lv / 8000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "taming_spec1_beast_warden",
-            "Beast Warden",
-            "Further reduces all damage taken by nearby companions."),
-        lv -> plusPct(0.10 + lv / 8000.0, "pet damage reduction"));
+            SkillsCopy.perkTamingSpec1BeastWardenName(),
+            SkillsCopy.perkTamingSpec1BeastWardenDescription()),
+        lv -> SkillsCopy.perkTamingSpec1BeastWardenEffect(pct(0.10 + lv / 8000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "taming_spec1_houndmaster",
-            "Houndmaster",
-            "Companions regenerate health faster out of combat."),
-        lv -> plusPct(0.20 + lv / 4000.0, "pet regen"));
+            SkillsCopy.perkTamingSpec1HoundmasterName(),
+            SkillsCopy.perkTamingSpec1HoundmasterDescription()),
+        lv -> SkillsCopy.perkTamingSpec1HoundmasterEffect(pct(0.20 + lv / 4000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "taming_spec2_alpha",
-            "Alpha Bond",
-            "Shares Speed and Strength buffs with nearby tamed pets."),
-        lv -> String.format("%dm bond radius", 10 + lv / 100));
+            SkillsCopy.perkTamingSpec2AlphaName(),
+            SkillsCopy.perkTamingSpec2AlphaDescription()),
+        lv -> SkillsCopy.perkTamingSpec2AlphaEffect(10 + lv / 100));
     reg.spec2(
         s,
         new PerkMeta(
             "taming_spec2_immortal_pack",
-            "Guardian Spirit",
-            "Companions survive a fatal blow with 2 hearts on a cooldown."),
-        lv -> String.format("%ds pet save CD", Math.max(60, 180 - lv / 10)));
+            SkillsCopy.perkTamingSpec2ImmortalPackName(),
+            SkillsCopy.perkTamingSpec2ImmortalPackDescription()),
+        lv -> SkillsCopy.perkTamingSpec2ImmortalPackEffect(Math.max(60, 180 - lv / 10)));
     reg.spec2(
         s,
         new PerkMeta(
-            "taming_spec2_apex", "Apex Fang", "Companions gain critical strike chance on attacks."),
-        lv -> pct(SkillPerks.critChance(lv), "pet crit chance"));
+            "taming_spec2_apex",
+            SkillsCopy.perkTamingSpec2ApexName(),
+            SkillsCopy.perkTamingSpec2ApexDescription()),
+        lv -> SkillsCopy.perkTamingSpec2ApexEffect(pct(SkillPerks.critChance(lv))));
   }
 }

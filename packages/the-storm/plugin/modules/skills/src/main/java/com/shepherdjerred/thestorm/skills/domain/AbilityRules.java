@@ -25,10 +25,11 @@ public final class AbilityRules {
 
   static {
     var list = new ArrayList<ActiveAbility>();
-    registerGathering(list);
-    registerCombat(list);
-    registerCraftUtility(list);
-    registerAdventureArcane(list);
+    var reg = new Registrar(list);
+    registerGathering(reg);
+    registerCombat(reg);
+    registerCraftUtility(reg);
+    registerAdventureArcane(reg);
 
     var bySkillMutable = new EnumMap<Skill, List<ActiveAbility>>(Skill.class);
     var byIdMutable = new LinkedHashMap<String, ActiveAbility>(list.size());
@@ -107,404 +108,295 @@ public final class AbilityRules {
     return Optional.empty();
   }
 
-  private static void add(List<ActiveAbility> list, Skill skill, int unlockLevel, PerkMeta meta) {
-    list.add(new ActiveAbility(skill, unlockLevel, meta));
+  private record Registrar(List<ActiveAbility> list) {
+    void tier1(Skill skill, String id, String name, String description) {
+      list.add(new ActiveAbility(skill, TIER_1_UNLOCK, new PerkMeta(id, name, description)));
+    }
+
+    void tier2(Skill skill, String id, String name, String description) {
+      list.add(new ActiveAbility(skill, TIER_2_UNLOCK, new PerkMeta(id, name, description)));
+    }
+
+    void tier3(Skill skill, String id, String name, String description) {
+      list.add(new ActiveAbility(skill, TIER_3_UNLOCK, new PerkMeta(id, name, description)));
+    }
   }
 
-  private static void registerGathering(List<ActiveAbility> list) {
-    add(
-        list,
+  private static void registerGathering(Registrar reg) {
+    reg.tier1(
         Skill.MINING,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "super_breaker",
-            "Super Breaker",
-            "Surge of Haste and boosted double-drop chance while mining."));
-    add(
-        list,
+        "super_breaker",
+        SkillsCopy.abilitySuperBreakerName(),
+        SkillsCopy.abilitySuperBreakerDescription());
+    reg.tier2(
         Skill.MINING,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "vein_pulse",
-            "Vein Pulse",
-            "Breaks connected ore blocks in the same vein with one swing."));
-    add(
-        list,
+        "vein_pulse",
+        SkillsCopy.abilityVeinPulseName(),
+        SkillsCopy.abilityVeinPulseDescription());
+    reg.tier3(
         Skill.MINING,
-        TIER_3_UNLOCK,
-        new PerkMeta(
-            "blast_quarry", "Blast Quarry", "Clears a 3x3 mining face with protected ore drops."));
+        "blast_quarry",
+        SkillsCopy.abilityBlastQuarryName(),
+        SkillsCopy.abilityBlastQuarryDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.WOODCUTTING,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "tree_feller", "Tree Feller", "Fells an entire natural tree trunk in a single burst."));
-    add(
-        list,
+        "tree_feller",
+        SkillsCopy.abilityTreeFellerName(),
+        SkillsCopy.abilityTreeFellerDescription());
+    reg.tier2(
         Skill.WOODCUTTING,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "timber_rush",
-            "Timber Rush",
-            "Grants rapid Haste and bonus log drops while chopping."));
-    add(
-        list,
+        "timber_rush",
+        SkillsCopy.abilityTimberRushName(),
+        SkillsCopy.abilityTimberRushDescription());
+    reg.tier3(
         Skill.WOODCUTTING,
-        TIER_3_UNLOCK,
-        new PerkMeta(
-            "forest_bounty",
-            "Forest Bounty",
-            "Doubles wood, sapling, and apple yields and auto-replants."));
+        "forest_bounty",
+        SkillsCopy.abilityForestBountyName(),
+        SkillsCopy.abilityForestBountyDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.EXCAVATION,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "giga_drill",
-            "Giga Drill Breaker",
-            "Massive Haste and boosted treasure discovery while digging."));
-    add(
-        list,
+        "giga_drill",
+        SkillsCopy.abilityGigaDrillName(),
+        SkillsCopy.abilityGigaDrillDescription());
+    reg.tier2(
         Skill.EXCAVATION,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "earth_sieve", "Earth Sieve", "Dramatically raises material and book treasure rolls."));
-    add(
-        list,
+        "earth_sieve",
+        SkillsCopy.abilityEarthSieveName(),
+        SkillsCopy.abilityEarthSieveDescription());
+    reg.tier3(
         Skill.EXCAVATION,
-        TIER_3_UNLOCK,
-        new PerkMeta(
-            "archaeology_surge",
-            "Archaeology Surge",
-            "Boosts rare scroll and Storm Shard excavation tables."));
+        "archaeology_surge",
+        SkillsCopy.abilityArchaeologySurgeName(),
+        SkillsCopy.abilityArchaeologySurgeDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.HERBALISM,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "green_terra", "Green Terra", "Triples crop drop chance and enriches nearby soil."));
-    add(
-        list,
+        "green_terra",
+        SkillsCopy.abilityGreenTerraName(),
+        SkillsCopy.abilityGreenTerraDescription());
+    reg.tier2(
         Skill.HERBALISM,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "verdant_bloom", "Verdant Bloom", "Pulses growth across nearby crops and saplings."));
-    add(
-        list,
+        "verdant_bloom",
+        SkillsCopy.abilityVerdantBloomName(),
+        SkillsCopy.abilityVerdantBloomDescription());
+    reg.tier3(
         Skill.HERBALISM,
-        TIER_3_UNLOCK,
-        new PerkMeta(
-            "harvest_scythe",
-            "Harvest Scythe",
-            "Reaps and replants mature crops in a wide radius."));
+        "harvest_scythe",
+        SkillsCopy.abilityHarvestScytheName(),
+        SkillsCopy.abilityHarvestScytheDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.FISHING,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "masters_cast",
-            "Master's Cast",
-            "Accelerates bite speed and boosts fishing treasure odds."));
-    add(
-        list,
+        "masters_cast",
+        SkillsCopy.abilityMastersCastName(),
+        SkillsCopy.abilityMastersCastDescription());
+    reg.tier2(
         Skill.FISHING,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "deep_trawl", "Deep Trawl", "Grants chance for double catches and bonus ocean loot."));
-    add(
-        list,
+        "deep_trawl",
+        SkillsCopy.abilityDeepTrawlName(),
+        SkillsCopy.abilityDeepTrawlDescription());
+    reg.tier3(
         Skill.FISHING,
-        TIER_3_UNLOCK,
-        new PerkMeta(
-            "storm_lure",
-            "Storm Lure",
-            "Attracts rare scrolls, enchanted books, and Storm Shards."));
+        "storm_lure",
+        SkillsCopy.abilityStormLureName(),
+        SkillsCopy.abilityStormLureDescription());
   }
 
-  private static void registerCombat(List<ActiveAbility> list) {
-    add(
-        list,
+  private static void registerCombat(Registrar reg) {
+    reg.tier1(
         Skill.SWORDS,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "serrated_strikes",
-            "Serrated Strikes",
-            "Sword hits cleave nearby foes and apply guaranteed bleed."));
-    add(
-        list,
+        "serrated_strikes",
+        SkillsCopy.abilitySerratedStrikesName(),
+        SkillsCopy.abilitySerratedStrikesDescription());
+    reg.tier2(
         Skill.SWORDS,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "whirlwind",
-            "Whirlwind",
-            "Spinning slash damages and knocks back surrounding enemies."));
-    add(
-        list,
+        "whirlwind",
+        SkillsCopy.abilityWhirlwindName(),
+        SkillsCopy.abilityWhirlwindDescription());
+    reg.tier3(
         Skill.SWORDS,
-        TIER_3_UNLOCK,
-        new PerkMeta(
-            "duelists_focus",
-            "Duelist's Focus",
-            "Empowers single-target strikes with heightened crit and counter."));
+        "duelists_focus",
+        SkillsCopy.abilityDuelistsFocusName(),
+        SkillsCopy.abilityDuelistsFocusDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.AXES,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "skull_splitter",
-            "Skull Splitter",
-            "Axe swings deal splash damage around the struck target."));
-    add(
-        list,
+        "skull_splitter",
+        SkillsCopy.abilitySkullSplitterName(),
+        SkillsCopy.abilitySkullSplitterDescription());
+    reg.tier2(
         Skill.AXES,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "berserk_cleave", "Berserk Cleave", "Boosts critical chance and heavy armor impact."));
-    add(
-        list,
+        "berserk_cleave",
+        SkillsCopy.abilityBerserkCleaveName(),
+        SkillsCopy.abilityBerserkCleaveDescription());
+    reg.tier3(
         Skill.AXES,
-        TIER_3_UNLOCK,
-        new PerkMeta(
-            "titan_slam",
-            "Titan Slam",
-            "Crushing overhead blow that staggers and sunders nearby foes."));
+        "titan_slam",
+        SkillsCopy.abilityTitanSlamName(),
+        SkillsCopy.abilityTitanSlamDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.ARCHERY,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "focus_shot", "Focus Shot", "Empowers arrows with higher velocity and bonus damage."));
-    add(
-        list,
+        "focus_shot",
+        SkillsCopy.abilityFocusShotName(),
+        SkillsCopy.abilityFocusShotDescription());
+    reg.tier2(
         Skill.ARCHERY,
-        TIER_2_UNLOCK,
-        new PerkMeta("volley", "Volley", "Looses a rapid spread of bonus arrows on full draw."));
-    add(
-        list,
+        "volley",
+        SkillsCopy.abilityVolleyName(),
+        SkillsCopy.abilityVolleyDescription());
+    reg.tier3(
         Skill.ARCHERY,
-        TIER_3_UNLOCK,
-        new PerkMeta(
-            "hunters_mark",
-            "Hunter's Mark",
-            "Marks struck targets to take amplified ranged damage."));
+        "hunters_mark",
+        SkillsCopy.abilityHuntersMarkName(),
+        SkillsCopy.abilityHuntersMarkDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.UNARMED,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "berserk", "Berserk", "Boosts bare-handed damage and instantly breaks soft blocks."));
-    add(
-        list,
+        "berserk",
+        SkillsCopy.abilityBerserkName(),
+        SkillsCopy.abilityBerserkDescription());
+    reg.tier2(
         Skill.UNARMED,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "iron_palm", "Iron Palm", "Heavy palm strikes launch foes back with shockwave force."));
-    add(
-        list,
+        "iron_palm",
+        SkillsCopy.abilityIronPalmName(),
+        SkillsCopy.abilityIronPalmDescription());
+    reg.tier3(
         Skill.UNARMED,
-        TIER_3_UNLOCK,
-        new PerkMeta(
-            "wind_fist", "Wind Fist", "Rapid flurry granting Haste, Speed, and arrow deflection."));
+        "wind_fist",
+        SkillsCopy.abilityWindFistName(),
+        SkillsCopy.abilityWindFistDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.TAMING,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "call_of_the_wild",
-            "Call of the Wild",
-            "Rallies nearby tamed companions with Speed and Strength."));
-    add(
-        list,
+        "call_of_the_wild",
+        SkillsCopy.abilityCallOfTheWildName(),
+        SkillsCopy.abilityCallOfTheWildDescription());
+    reg.tier2(
         Skill.TAMING,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "pack_frenzy",
-            "Pack Frenzy",
-            "Companions attack faster and inflict guaranteed Gore bleed."));
-    add(
-        list,
+        "pack_frenzy",
+        SkillsCopy.abilityPackFrenzyName(),
+        SkillsCopy.abilityPackFrenzyDescription());
+    reg.tier3(
         Skill.TAMING,
-        TIER_3_UNLOCK,
-        new PerkMeta(
-            "guardian_howl",
-            "Guardian Howl",
-            "Shields tamed companions with Resistance and Regeneration."));
+        "guardian_howl",
+        SkillsCopy.abilityGuardianHowlName(),
+        SkillsCopy.abilityGuardianHowlDescription());
   }
 
-  private static void registerCraftUtility(List<ActiveAbility> list) {
-    add(
-        list,
+  private static void registerCraftUtility(Registrar reg) {
+    reg.tier1(
         Skill.REPAIR,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "field_mend",
-            "Field Mend",
-            "Boosts durability restored and Arcane Forging chance on repair."));
-    add(
-        list,
+        "field_mend",
+        SkillsCopy.abilityFieldMendName(),
+        SkillsCopy.abilityFieldMendDescription());
+    reg.tier2(
         Skill.REPAIR,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "master_temper",
-            "Master Temper",
-            "Grants temporary unbreaking protection to repaired gear."));
+        "master_temper",
+        SkillsCopy.abilityMasterTemperName(),
+        SkillsCopy.abilityMasterTemperDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.ALCHEMY,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "alchemists_surge",
-            "Alchemist's Surge",
-            "Supercharges nearby brewing stand speed and bonus yield."));
-    add(
-        list,
+        "alchemists_surge",
+        SkillsCopy.abilityAlchemistsSurgeName(),
+        SkillsCopy.abilityAlchemistsSurgeDescription());
+    reg.tier2(
         Skill.ALCHEMY,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "elixir_infusion",
-            "Elixir Infusion",
-            "Extends duration and potency of potions brewed during the surge."));
+        "elixir_infusion",
+        SkillsCopy.abilityElixirInfusionName(),
+        SkillsCopy.abilityElixirInfusionDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.SMELTING,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "kiln_overdrive",
-            "Kiln Overdrive",
-            "Accelerates furnace smelting speed and fuel efficiency."));
-    add(
-        list,
+        "kiln_overdrive",
+        SkillsCopy.abilityKilnOverdriveName(),
+        SkillsCopy.abilityKilnOverdriveDescription());
+    reg.tier2(
         Skill.SMELTING,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "molten_fortune",
-            "Molten Fortune",
-            "Significantly boosts Second Smelt and bonus nugget rolls."));
+        "molten_fortune",
+        SkillsCopy.abilityMoltenFortuneName(),
+        SkillsCopy.abilityMoltenFortuneDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.SALVAGE,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "precision_strip",
-            "Precision Strip",
-            "Boosts Arcane Salvage enchanted book extraction chance."));
-    add(
-        list,
+        "precision_strip",
+        SkillsCopy.abilityPrecisionStripName(),
+        SkillsCopy.abilityPrecisionStripDescription());
+    reg.tier2(
         Skill.SALVAGE,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "scrappers_rush",
-            "Scrapper's Rush",
-            "Maximizes material recovery ratio from salvaged items."));
+        "scrappers_rush",
+        SkillsCopy.abilityScrappersRushName(),
+        SkillsCopy.abilityScrappersRushDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.COOKING,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "chefs_rush", "Chef's Rush", "Speeds up smokers and boosts double-serving chances."));
-    add(
-        list,
+        "chefs_rush",
+        SkillsCopy.abilityChefsRushName(),
+        SkillsCopy.abilityChefsRushDescription());
+    reg.tier2(
         Skill.COOKING,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "grand_feast",
-            "Grand Feast",
-            "Nourishes nearby allies with bonus saturation and brief Regen."));
+        "grand_feast",
+        SkillsCopy.abilityGrandFeastName(),
+        SkillsCopy.abilityGrandFeastDescription());
   }
 
-  private static void registerAdventureArcane(List<ActiveAbility> list) {
-    add(
-        list,
+  private static void registerAdventureArcane(Registrar reg) {
+    reg.tier1(
         Skill.ACROBATICS,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "wind_dash", "Wind Dash", "Burst of forward momentum with boosted dodge chance."));
-    add(
-        list,
+        "wind_dash",
+        SkillsCopy.abilityWindDashName(),
+        SkillsCopy.abilityWindDashDescription());
+    reg.tier2(
         Skill.ACROBATICS,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "cloud_step",
-            "Cloud Step",
-            "Grants Slow Falling and Jump Boost for agile aerial movement."));
+        "cloud_step",
+        SkillsCopy.abilityCloudStepName(),
+        SkillsCopy.abilityCloudStepDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.ARCANA,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "arcane_echo", "Arcane Echo", "Amplifies spell scroll effects and XP attunement."));
-    add(
-        list,
+        "arcane_echo",
+        SkillsCopy.abilityArcaneEchoName(),
+        SkillsCopy.abilityArcaneEchoDescription());
+    reg.tier2(
         Skill.ARCANA,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "enchanters_insight",
-            "Enchanter's Insight",
-            "Raises lapis refund, level refund, and overcharge chances."));
+        "enchanters_insight",
+        SkillsCopy.abilityEnchantersInsightName(),
+        SkillsCopy.abilityEnchantersInsightDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.EXPLORATION,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "pathfinders_stride",
-            "Pathfinder's Stride",
-            "Grants Speed and reduced hunger drain across open terrain."));
-    add(
-        list,
+        "pathfinders_stride",
+        SkillsCopy.abilityPathfindersStrideName(),
+        SkillsCopy.abilityPathfindersStrideDescription());
+    reg.tier2(
         Skill.EXPLORATION,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "treasure_sense",
-            "Treasure Sense",
-            "Boosts chest Luck and highlights nearby unopened containers."));
+        "treasure_sense",
+        SkillsCopy.abilityTreasureSenseName(),
+        SkillsCopy.abilityTreasureSenseDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.SEAFARING,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "tidal_surge",
-            "Tidal Surge",
-            "Grants Dolphin's Grace and accelerated boat propulsion."));
-    add(
-        list,
+        "tidal_surge",
+        SkillsCopy.abilityTidalSurgeName(),
+        SkillsCopy.abilityTidalSurgeDescription());
+    reg.tier2(
         Skill.SEAFARING,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "abyssal_breath",
-            "Abyssal Breath",
-            "Grants Water Breathing and underwater Night Vision."));
+        "abyssal_breath",
+        SkillsCopy.abilityAbyssalBreathName(),
+        SkillsCopy.abilityAbyssalBreathDescription());
 
-    add(
-        list,
+    reg.tier1(
         Skill.TRADING,
-        TIER_1_UNLOCK,
-        new PerkMeta(
-            "merchant_charm",
-            "Merchant's Charm",
-            "Temporarily boosts villager trade discounts and barter luck."));
-    add(
-        list,
+        "merchant_charm",
+        SkillsCopy.abilityMerchantCharmName(),
+        SkillsCopy.abilityMerchantCharmDescription());
+    reg.tier2(
         Skill.TRADING,
-        TIER_2_UNLOCK,
-        new PerkMeta(
-            "gilded_bargain",
-            "Gilded Bargain",
-            "Grants bonus emerald rebates and extra items on trades."));
+        "gilded_bargain",
+        SkillsCopy.abilityGildedBargainName(),
+        SkillsCopy.abilityGildedBargainDescription());
   }
 }

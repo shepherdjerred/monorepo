@@ -249,11 +249,8 @@ final class SkillLeaderboardView {
             SkillsCopy.menuLeaderboardTownPower(town.totalPowerLevel()), NamedTextColor.GOLD));
     lore.add(
         MenuItems.line(
-            String.format(
-                Locale.ROOT,
-                "Members: %d • Avg: %.1f",
-                town.memberCount(),
-                town.averagePowerLevel()),
+            SkillsCopy.menuLeaderboardTownMembers(
+                town.memberCount(), String.format(Locale.ROOT, "%.1f", town.averagePowerLevel())),
             NamedTextColor.GRAY));
     town.topSkill()
         .ifPresent(top ->

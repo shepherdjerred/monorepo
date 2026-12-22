@@ -301,14 +301,12 @@ final class SkillsCommands {
                     var town = towns.get(i);
                     sender.sendMessage(
                         Component.text(
-                            String.format(
-                                Locale.ROOT,
-                                "  %d. %s — %d power (%d members, avg %.1f)",
+                            SkillsCopy.commandTownRankingsEntry(
                                 i + 1,
                                 town.townName(),
                                 town.totalPowerLevel(),
                                 town.memberCount(),
-                                town.averagePowerLevel()),
+                                String.format(Locale.ROOT, "%.1f", town.averagePowerLevel())),
                             NamedTextColor.GRAY));
                   }
                 },
@@ -347,13 +345,11 @@ final class SkillsCommands {
                           .orElseGet(SkillsCopy::commandTownTopSkillNone);
                   sender.sendMessage(
                       SkillSay.info(
-                          String.format(
-                              Locale.ROOT,
-                              "%s — Total Power: %d • Members: %d • Avg: %.1f • Top Skill: %s",
+                          SkillsCopy.commandTownSummary(
                               town.townName(),
                               town.totalPowerLevel(),
                               town.memberCount(),
-                              town.averagePowerLevel(),
+                              String.format(Locale.ROOT, "%.1f", town.averagePowerLevel()),
                               topSkillText)));
                 },
                 runtime.context().scheduler().mainThread());

@@ -2,8 +2,7 @@ package com.shepherdjerred.thestorm.skills.domain;
 
 import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.mult;
 import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.pct;
-import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.plusPct;
-import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.plusVal;
+import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.val;
 
 /** Perk definitions for the five Craft and Utility skills. */
 final class CraftUtilityPerks {
@@ -24,64 +23,69 @@ final class CraftUtilityPerks {
         s,
         25,
         new PerkMeta(
-            "repair_mastery", "Repair Mastery", "Restores more durability per repair ingredient."),
-        lv -> String.format("%d%% base durability", 25 + lv / 40));
+            "repair_mastery",
+            SkillsCopy.perkRepairMasteryName(),
+            SkillsCopy.perkRepairMasteryDescription()),
+        lv -> SkillsCopy.perkRepairMasteryEffect(25 + lv / 40));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "repair_super_repair",
-            "Super Repair",
-            "Chance to double durability restored on an anvil repair."),
-        lv -> pct(lv / 4000.0, "super repair chance"));
+            SkillsCopy.perkRepairSuperRepairName(),
+            SkillsCopy.perkRepairSuperRepairDescription()),
+        lv -> SkillsCopy.perkRepairSuperRepairEffect(pct(lv / 4000.0)));
     reg.constant(
         s,
         400,
         new PerkMeta(
             "repair_arcane_forging",
-            "Arcane Forging",
-            "Chance to preserve enchantments when repairing gear."),
-        lv -> pct(SkillPerks.arcaneForgingKeepChance(lv), "enchant keep chance"));
+            SkillsCopy.perkRepairArcaneForgingName(),
+            SkillsCopy.perkRepairArcaneForgingDescription()),
+        lv ->
+            SkillsCopy.perkRepairArcaneForgingEffect(pct(SkillPerks.arcaneForgingKeepChance(lv))));
     reg.spec1(
         s,
         new PerkMeta(
-            "repair_spec1_armorsmith", "Armorsmith", "Restores extra durability on armor pieces."),
-        lv -> plusPct(0.12 + lv / 6000.0, "armor repair"));
+            "repair_spec1_armorsmith",
+            SkillsCopy.perkRepairSpec1ArmorsmithName(),
+            SkillsCopy.perkRepairSpec1ArmorsmithDescription()),
+        lv -> SkillsCopy.perkRepairSpec1ArmorsmithEffect(pct(0.12 + lv / 6000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "repair_spec1_weaponsmith",
-            "Weaponsmith",
-            "Restores extra durability on weapons and tools."),
-        lv -> plusPct(0.12 + lv / 6000.0, "weapon/tool repair"));
+            SkillsCopy.perkRepairSpec1WeaponsmithName(),
+            SkillsCopy.perkRepairSpec1WeaponsmithDescription()),
+        lv -> SkillsCopy.perkRepairSpec1WeaponsmithEffect(pct(0.12 + lv / 6000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "repair_spec1_thrifty",
-            "Thrifty Smith",
-            "Chance to not consume the repair ingredient."),
-        lv -> pct(0.08 + lv / 8000.0, "material save chance"));
+            SkillsCopy.perkRepairSpec1ThriftyName(),
+            SkillsCopy.perkRepairSpec1ThriftyDescription()),
+        lv -> SkillsCopy.perkRepairSpec1ThriftyEffect(pct(0.08 + lv / 8000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "repair_spec2_storm_smith",
-            "Storm Smith",
-            "Unlocks Storm-tier item repair and boosts Arcane Forging."),
-        lv -> plusPct(0.15 + lv / 5000.0, "Storm enchant keep"));
+            SkillsCopy.perkRepairSpec2StormSmithName(),
+            SkillsCopy.perkRepairSpec2StormSmithDescription()),
+        lv -> SkillsCopy.perkRepairSpec2StormSmithEffect(pct(0.15 + lv / 5000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "repair_spec2_tempering",
-            "Master Tempering",
-            "Repaired gear resists durability loss for its next uses."),
-        lv -> String.format("%d tempered uses", 15 + lv / 25));
+            SkillsCopy.perkRepairSpec2TemperingName(),
+            SkillsCopy.perkRepairSpec2TemperingDescription()),
+        lv -> SkillsCopy.perkRepairSpec2TemperingEffect(15 + lv / 25));
     reg.spec2(
         s,
         new PerkMeta(
             "repair_spec2_runeforged",
-            "Runeforged",
-            "Prevents enchantment level downgrades on successful Arcane Forging."),
-        lv -> "Zero enchant downgrade");
+            SkillsCopy.perkRepairSpec2RuneforgedName(),
+            SkillsCopy.perkRepairSpec2RuneforgedDescription()),
+        lv -> SkillsCopy.perkRepairSpec2RuneforgedEffect());
   }
 
   private static void registerAlchemy(PerkRegistrar reg) {
@@ -90,58 +94,68 @@ final class CraftUtilityPerks {
         s,
         25,
         new PerkMeta(
-            "alchemy_catalysis", "Catalysis", "Accelerates brewing stands you interact with."),
-        lv -> mult(SkillPerks.brewingSpeedMultiplier(lv), "brew speed"));
+            "alchemy_catalysis",
+            SkillsCopy.perkAlchemyCatalysisName(),
+            SkillsCopy.perkAlchemyCatalysisDescription()),
+        lv -> SkillsCopy.perkAlchemyCatalysisEffect(mult(SkillPerks.brewingSpeedMultiplier(lv))));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "alchemy_concoctions",
-            "Concoctions",
-            "Unlocks extended potion recipes and bonus brew XP."),
-        lv -> plusPct(lv / 4000.0, "alchemy XP"));
+            SkillsCopy.perkAlchemyConcoctionsName(),
+            SkillsCopy.perkAlchemyConcoctionsDescription()),
+        lv -> SkillsCopy.perkAlchemyConcoctionsEffect(pct(lv / 4000.0)));
     reg.constant(
         s,
         400,
         new PerkMeta(
-            "alchemy_potency", "Elixir Potency", "Increases duration of brewed positive potions."),
-        lv -> plusPct(lv / 5000.0, "potion duration"));
+            "alchemy_potency",
+            SkillsCopy.perkAlchemyPotencyName(),
+            SkillsCopy.perkAlchemyPotencyDescription()),
+        lv -> SkillsCopy.perkAlchemyPotencyEffect(pct(lv / 5000.0)));
     reg.spec1(
         s,
         new PerkMeta(
-            "alchemy_spec1_brewer", "Swift Brewer", "Further increases brewing stand speed."),
-        lv -> plusPct(0.25 + lv / 4000.0, "brew speed"));
+            "alchemy_spec1_brewer",
+            SkillsCopy.perkAlchemySpec1BrewerName(),
+            SkillsCopy.perkAlchemySpec1BrewerDescription()),
+        lv -> SkillsCopy.perkAlchemySpec1BrewerEffect(pct(0.25 + lv / 4000.0)));
     reg.spec1(
         s,
         new PerkMeta(
-            "alchemy_spec1_distiller", "Distiller", "Chance to brew an extra potion bottle."),
-        lv -> pct(0.08 + lv / 8000.0, "extra bottle chance"));
+            "alchemy_spec1_distiller",
+            SkillsCopy.perkAlchemySpec1DistillerName(),
+            SkillsCopy.perkAlchemySpec1DistillerDescription()),
+        lv -> SkillsCopy.perkAlchemySpec1DistillerEffect(pct(0.08 + lv / 8000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "alchemy_spec1_herbal_mix",
-            "Herbal Alchemist",
-            "Extends positive potion durations further."),
-        lv -> plusPct(0.15 + lv / 5000.0, "duration"));
+            SkillsCopy.perkAlchemySpec1HerbalMixName(),
+            SkillsCopy.perkAlchemySpec1HerbalMixDescription()),
+        lv -> SkillsCopy.perkAlchemySpec1HerbalMixEffect(pct(0.15 + lv / 5000.0)));
     reg.spec2(
         s,
         new PerkMeta(
-            "alchemy_spec2_transmuter", "Transmuter", "Chance to refund rare brewing reagents."),
-        lv -> pct(0.10 + lv / 8000.0, "reagent save chance"));
+            "alchemy_spec2_transmuter",
+            SkillsCopy.perkAlchemySpec2TransmuterName(),
+            SkillsCopy.perkAlchemySpec2TransmuterDescription()),
+        lv -> SkillsCopy.perkAlchemySpec2TransmuterEffect(pct(0.10 + lv / 8000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "alchemy_spec2_splash_master",
-            "Splash Master",
-            "Widens splash and lingering potion effective radius."),
-        lv -> plusPct(0.20 + lv / 5000.0, "splash radius"));
+            SkillsCopy.perkAlchemySpec2SplashMasterName(),
+            SkillsCopy.perkAlchemySpec2SplashMasterDescription()),
+        lv -> SkillsCopy.perkAlchemySpec2SplashMasterEffect(pct(0.20 + lv / 5000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "alchemy_spec2_philosopher",
-            "Philosopher",
-            "Chance to upgrade brewed potions to extended potency."),
-        lv -> pct(0.08 + lv / 8000.0, "potency upgrade"));
+            SkillsCopy.perkAlchemySpec2PhilosopherName(),
+            SkillsCopy.perkAlchemySpec2PhilosopherDescription()),
+        lv -> SkillsCopy.perkAlchemySpec2PhilosopherEffect(pct(0.08 + lv / 8000.0)));
   }
 
   private static void registerSmelting(PerkRegistrar reg) {
@@ -151,67 +165,67 @@ final class CraftUtilityPerks {
         25,
         new PerkMeta(
             "smelting_fuel_efficiency",
-            "Fuel Efficiency",
-            "Extends fuel burn duration in furnaces you load."),
-        lv -> plusPct(lv / 2000.0, "fuel duration"));
+            SkillsCopy.perkSmeltingFuelEfficiencyName(),
+            SkillsCopy.perkSmeltingFuelEfficiencyDescription()),
+        lv -> SkillsCopy.perkSmeltingFuelEfficiencyEffect(pct(lv / 2000.0)));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "smelting_second_smelt",
-            "Second Smelt",
-            "Chance to yield an extra ingot or refined item."),
-        lv -> pct(SkillPerks.doubleSmeltChance(lv), "double smelt chance"));
+            SkillsCopy.perkSmeltingSecondSmeltName(),
+            SkillsCopy.perkSmeltingSecondSmeltDescription()),
+        lv -> SkillsCopy.perkSmeltingSecondSmeltEffect(pct(SkillPerks.doubleSmeltChance(lv))));
     reg.constant(
         s,
         400,
         new PerkMeta(
             "smelting_flux_mining",
-            "Flux Refining",
-            "Chance to auto-smelt raw ores directly when refining."),
-        lv -> pct(SkillPerks.autoSmeltChance(lv), "auto-smelt chance"));
+            SkillsCopy.perkSmeltingFluxMiningName(),
+            SkillsCopy.perkSmeltingFluxMiningDescription()),
+        lv -> SkillsCopy.perkSmeltingFluxMiningEffect(pct(SkillPerks.autoSmeltChance(lv))));
     reg.spec1(
         s,
         new PerkMeta(
             "smelting_spec1_foundry",
-            "Foundryman",
-            "Boosts Second Smelt double output probability."),
-        lv -> plusPct(0.06 + lv / 10_000.0, "double smelt"));
+            SkillsCopy.perkSmeltingSpec1FoundryName(),
+            SkillsCopy.perkSmeltingSpec1FoundryDescription()),
+        lv -> SkillsCopy.perkSmeltingSpec1FoundryEffect(pct(0.06 + lv / 10_000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "smelting_spec1_stoker",
-            "Stoker",
-            "Significantly extends coal, blaze, and lava fuel burn time."),
-        lv -> plusPct(0.20 + lv / 4000.0, "fuel burn time"));
+            SkillsCopy.perkSmeltingSpec1StokerName(),
+            SkillsCopy.perkSmeltingSpec1StokerDescription()),
+        lv -> SkillsCopy.perkSmeltingSpec1StokerEffect(pct(0.20 + lv / 4000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "smelting_spec1_refiner",
-            "Refiner",
-            "Grants bonus XP orbs when collecting smelted output."),
-        lv -> plusPct(0.20 + lv / 4000.0, "furnace XP"));
+            SkillsCopy.perkSmeltingSpec1RefinerName(),
+            SkillsCopy.perkSmeltingSpec1RefinerDescription()),
+        lv -> SkillsCopy.perkSmeltingSpec1RefinerEffect(pct(0.20 + lv / 4000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "smelting_spec2_blast_master",
-            "Blast Master",
-            "Accelerates furnace and blast furnace cook speed."),
-        lv -> plusPct(0.25 + lv / 4000.0, "smelt speed"));
+            SkillsCopy.perkSmeltingSpec2BlastMasterName(),
+            SkillsCopy.perkSmeltingSpec2BlastMasterDescription()),
+        lv -> SkillsCopy.perkSmeltingSpec2BlastMasterEffect(pct(0.25 + lv / 4000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "smelting_spec2_slag_recovery",
-            "Slag Recovery",
-            "Chance to recover bonus iron or gold nuggets from ore."),
-        lv -> pct(0.12 + lv / 6000.0, "bonus nugget chance"));
+            SkillsCopy.perkSmeltingSpec2SlagRecoveryName(),
+            SkillsCopy.perkSmeltingSpec2SlagRecoveryDescription()),
+        lv -> SkillsCopy.perkSmeltingSpec2SlagRecoveryEffect(pct(0.12 + lv / 6000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "smelting_spec2_volcanic",
-            "Volcanic Kiln",
-            "Chance for triple output on smelted ingots."),
-        lv -> pct(0.05 + lv / 12_500.0, "triple ingot chance"));
+            SkillsCopy.perkSmeltingSpec2VolcanicName(),
+            SkillsCopy.perkSmeltingSpec2VolcanicDescription()),
+        lv -> SkillsCopy.perkSmeltingSpec2VolcanicEffect(pct(0.05 + lv / 12_500.0)));
   }
 
   private static void registerSalvage(PerkRegistrar reg) {
@@ -221,70 +235,71 @@ final class CraftUtilityPerks {
         25,
         new PerkMeta(
             "salvage_advanced",
-            "Advanced Salvage",
-            "Improves material recovery ratio from damaged tools and armor."),
-        lv -> pct(SkillPerks.salvageYieldMultiplier(lv), "yield ratio"));
+            SkillsCopy.perkSalvageAdvancedName(),
+            SkillsCopy.perkSalvageAdvancedDescription()),
+        lv -> SkillsCopy.perkSalvageAdvancedEffect(pct(SkillPerks.salvageYieldMultiplier(lv))));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "salvage_arcane",
-            "Arcane Salvage",
-            "Chance to extract enchantments onto a book when salvaging."),
-        lv -> pct(SkillPerks.arcaneSalvageChance(lv), "book extract chance"));
+            SkillsCopy.perkSalvageArcaneName(),
+            SkillsCopy.perkSalvageArcaneDescription()),
+        lv -> SkillsCopy.perkSalvageArcaneEffect(pct(SkillPerks.arcaneSalvageChance(lv))));
     reg.constant(
         s,
         400,
         new PerkMeta(
             "salvage_storm_craft",
-            "Storm Reclamation",
-            "Prepares you to reclaim high-tier and Storm-infused gear at Lv 500."),
+            SkillsCopy.perkSalvageStormCraftName(),
+            SkillsCopy.perkSalvageStormCraftDescription()),
         lv ->
             lv >= SalvageRules.STORM_SALVAGE_MIN_LEVEL
-                ? "Storm salvage unlocked"
-                : "Unlocks Lv 500");
+                ? SkillsCopy.perkSalvageStormCraftEffectUnlocked()
+                : SkillsCopy.perkSalvageStormCraftEffectLocked(
+                    SalvageRules.STORM_SALVAGE_MIN_LEVEL));
     reg.spec1(
         s,
         new PerkMeta(
             "salvage_spec1_scrapper",
-            "Scrapper",
-            "Boosts base material recovery from salvaged gear."),
-        lv -> plusPct(0.10 + lv / 8000.0, "material yield"));
+            SkillsCopy.perkSalvageSpec1ScrapperName(),
+            SkillsCopy.perkSalvageSpec1ScrapperDescription()),
+        lv -> SkillsCopy.perkSalvageSpec1ScrapperEffect(pct(0.10 + lv / 8000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "salvage_spec1_disenchanter",
-            "Disenchanter",
-            "Increases Arcane Salvage enchanted book extraction chance."),
-        lv -> plusPct(0.10 + lv / 8000.0, "book extract chance"));
+            SkillsCopy.perkSalvageSpec1DisenchanterName(),
+            SkillsCopy.perkSalvageSpec1DisenchanterDescription()),
+        lv -> SkillsCopy.perkSalvageSpec1DisenchanterEffect(pct(0.10 + lv / 8000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "salvage_spec1_appraiser",
-            "Appraiser",
-            "Grants bonus nuggets and XP when salvaging gear."),
-        lv -> plusPct(0.15 + lv / 5000.0, "salvage XP"));
+            SkillsCopy.perkSalvageSpec1AppraiserName(),
+            SkillsCopy.perkSalvageSpec1AppraiserDescription()),
+        lv -> SkillsCopy.perkSalvageSpec1AppraiserEffect(pct(0.15 + lv / 5000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "salvage_spec2_storm_reclaim",
-            "Storm Reclaimer",
-            "Chance to recover a Storm Shard when salvaging Storm-tier items."),
-        lv -> pct(0.10 + lv / 8000.0, "Storm Shard chance"));
+            SkillsCopy.perkSalvageSpec2StormReclaimName(),
+            SkillsCopy.perkSalvageSpec2StormReclaimDescription()),
+        lv -> SkillsCopy.perkSalvageSpec2StormReclaimEffect(pct(0.10 + lv / 8000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "salvage_spec2_perfect_strip",
-            "Perfect Strip",
-            "Can extract up to two enchantments onto one book."),
-        lv -> pct(0.15 + lv / 6000.0, "dual extract chance"));
+            SkillsCopy.perkSalvageSpec2PerfectStripName(),
+            SkillsCopy.perkSalvageSpec2PerfectStripDescription()),
+        lv -> SkillsCopy.perkSalvageSpec2PerfectStripEffect(pct(0.15 + lv / 6000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "salvage_spec2_forge_cycle",
-            "Forge Cycle",
-            "Chance to recover full-value ingots even from low-durability gear."),
-        lv -> pct(0.10 + lv / 8000.0, "full-yield chance"));
+            SkillsCopy.perkSalvageSpec2ForgeCycleName(),
+            SkillsCopy.perkSalvageSpec2ForgeCycleDescription()),
+        lv -> SkillsCopy.perkSalvageSpec2ForgeCycleEffect(pct(0.10 + lv / 8000.0)));
   }
 
   private static void registerCooking(PerkRegistrar reg) {
@@ -294,64 +309,68 @@ final class CraftUtilityPerks {
         25,
         new PerkMeta(
             "cooking_hearty_meals",
-            "Hearty Meals",
-            "Cooked food grants extra saturation when eaten."),
-        lv -> plusVal(SkillPerks.cookingSaturationBonus(lv), "saturation"));
+            SkillsCopy.perkCookingHeartyMealsName(),
+            SkillsCopy.perkCookingHeartyMealsDescription()),
+        lv -> SkillsCopy.perkCookingHeartyMealsEffect(val(SkillPerks.cookingSaturationBonus(lv))));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "cooking_double_servings",
-            "Double Servings",
-            "Chance to cook an extra portion in smokers and campfires."),
-        lv -> pct(SkillPerks.extraDropChance(lv), "extra serving chance"));
+            SkillsCopy.perkCookingDoubleServingsName(),
+            SkillsCopy.perkCookingDoubleServingsDescription()),
+        lv -> SkillsCopy.perkCookingDoubleServingsEffect(pct(SkillPerks.extraDropChance(lv))));
     reg.constant(
         s,
         400,
         new PerkMeta(
-            "cooking_gourmet", "Gourmet Finish", "Smoker and campfire cooking finishes faster."),
-        lv -> plusPct(lv / 4000.0, "cook speed"));
+            "cooking_gourmet",
+            SkillsCopy.perkCookingGourmetName(),
+            SkillsCopy.perkCookingGourmetDescription()),
+        lv -> SkillsCopy.perkCookingGourmetEffect(pct(lv / 4000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "cooking_spec1_baker",
-            "Baker",
-            "Further boosts saturation on bread, pies, and pastries."),
-        lv -> plusVal(1.0 + SkillPerks.cookingSaturationBonus(lv) * 0.5, "saturation"));
+            SkillsCopy.perkCookingSpec1BakerName(),
+            SkillsCopy.perkCookingSpec1BakerDescription()),
+        lv ->
+            SkillsCopy.perkCookingSpec1BakerEffect(
+                val(1.0 + SkillPerks.cookingSaturationBonus(lv) * 0.5)));
     reg.spec1(
         s,
         new PerkMeta(
             "cooking_spec1_roastmaster",
-            "Roastmaster",
-            "Raises extra serving chance on cooked meats and fish."),
-        lv -> plusPct(0.08 + lv / 8000.0, "meat serving chance"));
+            SkillsCopy.perkCookingSpec1RoastmasterName(),
+            SkillsCopy.perkCookingSpec1RoastmasterDescription()),
+        lv -> SkillsCopy.perkCookingSpec1RoastmasterEffect(pct(0.08 + lv / 8000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "cooking_spec1_provisioner",
-            "Provisioner",
-            "Chance to refund raw food ingredients when crafting meals."),
-        lv -> pct(0.10 + lv / 8000.0, "ingredient save"));
+            SkillsCopy.perkCookingSpec1ProvisionerName(),
+            SkillsCopy.perkCookingSpec1ProvisionerDescription()),
+        lv -> SkillsCopy.perkCookingSpec1ProvisionerEffect(pct(0.10 + lv / 8000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "cooking_spec2_feast_chef",
-            "Feast Chef",
-            "Eating a cooked meal shares saturation with nearby allies."),
-        lv -> String.format("%dm share radius", 6 + lv / 200));
+            SkillsCopy.perkCookingSpec2FeastChefName(),
+            SkillsCopy.perkCookingSpec2FeastChefDescription()),
+        lv -> SkillsCopy.perkCookingSpec2FeastChefEffect(6 + lv / 200));
     reg.spec2(
         s,
         new PerkMeta(
             "cooking_spec2_energizing",
-            "Energizing Meal",
-            "Eating cooked food grants brief Speed I."),
-        lv -> String.format("Speed I (%ds)", 4 + lv / 200));
+            SkillsCopy.perkCookingSpec2EnergizingName(),
+            SkillsCopy.perkCookingSpec2EnergizingDescription()),
+        lv -> SkillsCopy.perkCookingSpec2EnergizingEffect(4 + lv / 200));
     reg.spec2(
         s,
         new PerkMeta(
             "cooking_spec2_iron_stomach",
-            "Iron Stomach",
-            "Clears Hunger and Nausea when eating cooked food."),
-        lv -> "Cleanses Hunger & Nausea");
+            SkillsCopy.perkCookingSpec2IronStomachName(),
+            SkillsCopy.perkCookingSpec2IronStomachDescription()),
+        lv -> SkillsCopy.perkCookingSpec2IronStomachEffect());
   }
 }

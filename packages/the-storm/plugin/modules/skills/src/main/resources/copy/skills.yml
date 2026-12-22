@@ -16,6 +16,19 @@ tier:
   master: "Master"
   grandmaster: "Grandmaster"
 
+perk_kind:
+  constant: "Constant Passive"
+  specialization_1: "Specialization I"
+  specialization_2: "Specialization II"
+
+milestone:
+  skill_title: "{tier} {noun}"
+  power_title: "Power Level {level}"
+
+economy:
+  crystal_singular: "{amount} crystal"
+  crystal_plural: "{amount} crystals"
+
 skill:
   mining_title: "Miner"
   mining_summary: "Extract ores and rare stones from the depths."
@@ -76,8 +89,10 @@ command:
   skill_leaderboard_entry: "  {rank}. {player} — Lv {level}"
   town_rankings_unavailable: "Town rankings are currently unavailable."
   town_rankings_header: "Town power level rankings"
+  town_rankings_entry: "  {rank}. {town} — {power} power ({members} members, avg {avg})"
   town_not_in_town: "You are not currently in a town."
   town_top_skill_none: "None yet"
+  town_summary: "{town} — Total Power: {power} • Members: {members} • Avg: {avg} • Top Skill: {top_skill}"
   already_enabled: "Skills are already on."
   already_disabled: "Skills are already off."
   settings_save_failed: "Could not save your skills setting."
@@ -109,6 +124,156 @@ ability:
   bossbar: "{ability} ({seconds}s)"
   wore_off: "{ability} wore off"
   on_cooldown: "{skill} ability on cooldown ({seconds}s)"
+  super_breaker:
+    name: "Super Breaker"
+    description: "Surge of Haste and boosted double-drop chance while mining."
+  vein_pulse:
+    name: "Vein Pulse"
+    description: "Breaks connected ore blocks in the same vein with one swing."
+  blast_quarry:
+    name: "Blast Quarry"
+    description: "Clears a 3x3 mining face with protected ore drops."
+  tree_feller:
+    name: "Tree Feller"
+    description: "Fells an entire natural tree trunk in a single burst."
+  timber_rush:
+    name: "Timber Rush"
+    description: "Grants rapid Haste and bonus log drops while chopping."
+  forest_bounty:
+    name: "Forest Bounty"
+    description: "Doubles wood, sapling, and apple yields and auto-replants."
+  giga_drill:
+    name: "Giga Drill Breaker"
+    description: "Massive Haste and boosted treasure discovery while digging."
+  earth_sieve:
+    name: "Earth Sieve"
+    description: "Dramatically raises material and book treasure rolls."
+  archaeology_surge:
+    name: "Archaeology Surge"
+    description: "Boosts rare scroll and Storm Shard excavation tables."
+  green_terra:
+    name: "Green Terra"
+    description: "Triples crop drop chance and enriches nearby soil."
+  verdant_bloom:
+    name: "Verdant Bloom"
+    description: "Pulses growth across nearby crops and saplings."
+  harvest_scythe:
+    name: "Harvest Scythe"
+    description: "Reaps and replants mature crops in a wide radius."
+  masters_cast:
+    name: "Master's Cast"
+    description: "Accelerates bite speed and boosts fishing treasure odds."
+  deep_trawl:
+    name: "Deep Trawl"
+    description: "Grants chance for double catches and bonus ocean loot."
+  storm_lure:
+    name: "Storm Lure"
+    description: "Attracts rare scrolls, enchanted books, and Storm Shards."
+  serrated_strikes:
+    name: "Serrated Strikes"
+    description: "Sword hits cleave nearby foes and apply guaranteed bleed."
+  whirlwind:
+    name: "Whirlwind"
+    description: "Spinning slash damages and knocks back surrounding enemies."
+  duelists_focus:
+    name: "Duelist's Focus"
+    description: "Empowers single-target strikes with heightened crit and counter."
+  skull_splitter:
+    name: "Skull Splitter"
+    description: "Axe swings deal splash damage around the struck target."
+  berserk_cleave:
+    name: "Berserk Cleave"
+    description: "Boosts critical chance and heavy armor impact."
+  titan_slam:
+    name: "Titan Slam"
+    description: "Crushing overhead blow that staggers and sunders nearby foes."
+  focus_shot:
+    name: "Focus Shot"
+    description: "Empowers arrows with higher velocity and bonus damage."
+  volley:
+    name: "Volley"
+    description: "Looses a rapid spread of bonus arrows on full draw."
+  hunters_mark:
+    name: "Hunter's Mark"
+    description: "Marks struck targets to take amplified ranged damage."
+  berserk:
+    name: "Berserk"
+    description: "Boosts bare-handed damage and instantly breaks soft blocks."
+  iron_palm:
+    name: "Iron Palm"
+    description: "Heavy palm strikes launch foes back with shockwave force."
+  wind_fist:
+    name: "Wind Fist"
+    description: "Rapid flurry granting Haste, Speed, and arrow deflection."
+  call_of_the_wild:
+    name: "Call of the Wild"
+    description: "Rallies nearby tamed companions with Speed and Strength."
+  pack_frenzy:
+    name: "Pack Frenzy"
+    description: "Companions attack faster and inflict guaranteed Gore bleed."
+  guardian_howl:
+    name: "Guardian Howl"
+    description: "Shields tamed companions with Resistance and Regeneration."
+  field_mend:
+    name: "Field Mend"
+    description: "Boosts durability restored and Arcane Forging chance on repair."
+  master_temper:
+    name: "Master Temper"
+    description: "Grants temporary unbreaking protection to repaired gear."
+  alchemists_surge:
+    name: "Alchemist's Surge"
+    description: "Supercharges nearby brewing stand speed and bonus yield."
+  elixir_infusion:
+    name: "Elixir Infusion"
+    description: "Extends duration and potency of potions brewed during the surge."
+  kiln_overdrive:
+    name: "Kiln Overdrive"
+    description: "Accelerates furnace smelting speed and fuel efficiency."
+  molten_fortune:
+    name: "Molten Fortune"
+    description: "Significantly boosts Second Smelt and bonus nugget rolls."
+  precision_strip:
+    name: "Precision Strip"
+    description: "Boosts Arcane Salvage enchanted book extraction chance."
+  scrappers_rush:
+    name: "Scrapper's Rush"
+    description: "Maximizes material recovery ratio from salvaged items."
+  chefs_rush:
+    name: "Chef's Rush"
+    description: "Speeds up smokers and boosts double-serving chances."
+  grand_feast:
+    name: "Grand Feast"
+    description: "Nourishes nearby allies with bonus saturation and brief Regen."
+  wind_dash:
+    name: "Wind Dash"
+    description: "Burst of forward momentum with boosted dodge chance."
+  cloud_step:
+    name: "Cloud Step"
+    description: "Grants Slow Falling and Jump Boost for agile aerial movement."
+  arcane_echo:
+    name: "Arcane Echo"
+    description: "Amplifies spell scroll effects and XP attunement."
+  enchanters_insight:
+    name: "Enchanter's Insight"
+    description: "Raises lapis refund, level refund, and overcharge chances."
+  pathfinders_stride:
+    name: "Pathfinder's Stride"
+    description: "Grants Speed and reduced hunger drain across open terrain."
+  treasure_sense:
+    name: "Treasure Sense"
+    description: "Boosts chest Luck and highlights nearby unopened containers."
+  tidal_surge:
+    name: "Tidal Surge"
+    description: "Grants Dolphin's Grace and accelerated boat propulsion."
+  abyssal_breath:
+    name: "Abyssal Breath"
+    description: "Grants Water Breathing and underwater Night Vision."
+  merchant_charm:
+    name: "Merchant's Charm"
+    description: "Temporarily boosts villager trade discounts and barter luck."
+  gilded_bargain:
+    name: "Gilded Bargain"
+    description: "Grants bonus emerald rebates and extra items on trades."
 
 relic:
   spell_scroll: "Ancient Spell Scroll"
@@ -183,12 +348,17 @@ menu:
   prefs_skills_toggle_lore: "Click to toggle, or use /skills enable|disable"
   prefs_toggle_title: "{label}: {state}"
   prefs_toggle_lore: "Click to toggle"
+  detail_title: "{skill} • Lv {level}"
   detail_equipped_ability: "Equipped active ability: {ability}"
   detail_equipped_spec: "Equipped specialization: {perk}"
   detail_loadout_save_failed: "Could not save skill loadout."
   detail_xp_to_next: "{current} / {next} XP to next"
   detail_max_level: "Maximum level reached!"
   detail_header_title: "{skill} ({noun})"
+  detail_xp_rate: "XP Rate: {rate}x"
+  detail_xp_factor_mult: "  {factor}: {rate}x"
+  detail_xp_factor_pct: "  {factor}: +{percent}%"
+  detail_xp_boost: "  {boost}: {rate}x"
   detail_abilities_title: "Active Abilities"
   detail_abilities_lore: "Click an unlocked ability to equip"
   detail_equipped: "Equipped"
@@ -221,6 +391,7 @@ menu:
   leaderboard_entry_power: "Power Level: {level}"
   leaderboard_entry_skill: "{skill} Level: {level}"
   leaderboard_town_power: "Total Power: {power}"
+  leaderboard_town_members: "Members: {members} • Avg: {avg}"
   leaderboard_town_top_skill: "Top Skill: {skill}"
   gifts_load_failed: "Could not load milestone gifts."
   gifts_title_screen: "Skills • Milestone Gifts"
@@ -236,6 +407,730 @@ menu:
   gifts_claim_failed: "Could not claim milestone gift."
   gifts_already_claimed: "This milestone gift was already claimed."
   gifts_claimed_cash: " ({crystals})"
+  gifts_crystals_fallback: "{amount} crystals"
   gifts_claimed: "Claimed {title} gift{cash}!"
   gifts_need_space: "You need at least {slots} empty inventory slots to claim {title}."
   gifts_deliver_failed: "Could not deliver milestone gift. Try again."
+
+perk:
+  mining_double_drops:
+    name: "Double Drops"
+    description: "Chance to yield an extra natural drop from mined ores and stone."
+    effect: "{value}% extra drop chance"
+  mining_blast_mining:
+    name: "Blast Mining"
+    description: "Increases ore recovery from TNT explosions while mining."
+    effect: "+{value}% blast ore yield"
+  mining_deep_vein:
+    name: "Deep Vein Mastery"
+    description: "Grants bonus XP and rare gem luck when mining below Y=0."
+    effect: "+{value}% deep ore bonus"
+  mining_spec1_prospecting:
+    name: "Prospector"
+    description: "Boosts extra drop chance on precious ores."
+    effect: "+{value}% ore drop chance"
+  mining_spec1_tunneling:
+    name: "Tunneler"
+    description: "Grants periodic Haste while mining stone and deepslate."
+    effect: "Haste I ({seconds}s)"
+  mining_spec1_quarry:
+    name: "Quarryman"
+    description: "Increases XP and drops from stone, terracotta, and basalt."
+    effect: "+{value}% quarry yield"
+  mining_spec2_autosmelt:
+    name: "Thermal Pick"
+    description: "Chance to automatically smelt raw ore drops as you mine."
+    effect: "{value}% auto-smelt chance"
+  mining_spec2_delicate:
+    name: "Delicate Extraction"
+    description: "Chance to recover bonus gems and crystalline drops."
+    effect: "{value}% bonus gem chance"
+  mining_spec2_seismic:
+    name: "Seismic Resonance"
+    description: "Extends vein pulse reach and amplifies blast quarry yield."
+    effect: "+{blocks} vein blocks"
+  woodcutting_double_drops:
+    name: "Double Timber"
+    description: "Chance to yield an extra log when chopping natural trees."
+    effect: "{value}% extra log chance"
+  woodcutting_leaf_blower:
+    name: "Leaf Blower"
+    description: "Instantly clears leaves struck with an axe."
+    effect: "Instant leaf clearing"
+  woodcutting_forest_steward:
+    name: "Forest Steward"
+    description: "Automatically replants matching saplings when felling trees."
+    effect: "{value}% auto-replant chance"
+  woodcutting_spec1_sawyer:
+    name: "Sawyer"
+    description: "Increases bonus log drops from all wood types."
+    effect: "+{value}% log drop chance"
+  woodcutting_spec1_arborist:
+    name: "Arborist"
+    description: "Increases apple, sapling, and stick drops from foliage."
+    effect: "+{value}% foliage bonus"
+  woodcutting_spec1_feller:
+    name: "Swift Feller"
+    description: "Grants brief Haste after chopping natural logs."
+    effect: "Haste I ({seconds}s)"
+  woodcutting_spec2_heartwood:
+    name: "Heartwood"
+    description: "Chance for triple log drops from mature trunks."
+    effect: "{value}% triple drop chance"
+  woodcutting_spec2_charcoal:
+    name: "Kiln Axe"
+    description: "Chance to drop ready-made charcoal from chopped logs."
+    effect: "{value}% charcoal chance"
+  woodcutting_spec2_canopy:
+    name: "Canopy Striker"
+    description: "Expands Tree Feller reach across dense canopies."
+    effect: "+{blocks} tree blocks"
+  excavation_treasure_hunter:
+    name: "Treasure Hunter"
+    description: "Uncover buried materials, books, and relics while digging."
+    effect: "{value}% treasure chance"
+  excavation_double_drops:
+    name: "Rich Soil"
+    description: "Chance to yield extra clay, sand, gravel, and soil."
+    effect: "{value}% extra drop chance"
+  excavation_relic_sense:
+    name: "Relic Sense"
+    description: "Improves odds of rolling rare scrolls and Storm Shards."
+    effect: "+{value}% rare relic weight"
+  excavation_spec1_prospector:
+    name: "Placer Miner"
+    description: "Increases material treasure discovery from sand and gravel."
+    effect: "+{value}% material treasure"
+  excavation_spec1_archaeologist:
+    name: "Archaeologist"
+    description: "Boosts enchanted book and spell scroll discovery."
+    effect: "+{value}% scroll & book weight"
+  excavation_spec1_dredger:
+    name: "Dredger"
+    description: "Grants extra clay, mud, and soul sand yields."
+    effect: "+{value}% dredge yield"
+  excavation_spec2_storm_seeker:
+    name: "Storm Seeker"
+    description: "Significantly boosts Storm Shard discovery while digging."
+    effect: "+{value}% Storm Shard weight"
+  excavation_spec2_giga_yield:
+    name: "Earthshaker"
+    description: "Doubles treasure rolls while an Excavation active is running."
+    effect: "2.0x active treasure rolls"
+  excavation_spec2_sifter:
+    name: "Master Sifter"
+    description: "Chance to trigger a second treasure roll on rare blocks."
+    effect: "{value}% bonus roll chance"
+  herbalism_green_thumb:
+    name: "Green Thumb"
+    description: "Automatically replants harvested crops at stage 0."
+    effect: "{value}% replant chance"
+  herbalism_double_drops:
+    name: "Bountiful Harvest"
+    description: "Chance to yield extra crops, berries, and herbs."
+    effect: "{value}% extra crop chance"
+  herbalism_shroom_thumb:
+    name: "Shroom Thumb"
+    description: "Bonus yield from mushrooms, nether wart, and chorus flora."
+    effect: "+{value}% rare flora yield"
+  herbalism_spec1_agronomist:
+    name: "Agronomist"
+    description: "Replanted crops start partially grown."
+    effect: "+{stages} growth stage"
+  herbalism_spec1_botanist:
+    name: "Botanist"
+    description: "Increases drops from flowers, vines, and nether wart."
+    effect: "+{value}% botanical yield"
+  herbalism_spec1_forager:
+    name: "Forager"
+    description: "Harvested produce restores extra hunger and saturation."
+    effect: "+{value} saturation"
+  herbalism_spec2_verdant_aura:
+    name: "Verdant Aura"
+    description: "Chance to bone-meal nearby crops on harvest."
+    effect: "{value}% growth pulse chance"
+  herbalism_spec2_golden_crop:
+    name: "Golden Harvest"
+    description: "Chance to harvest golden carrots, melons, or apples."
+    effect: "{value}% golden crop chance"
+  herbalism_spec2_blossom:
+    name: "Perennial Bloom"
+    description: "Chance for triple drops from fully mature crops."
+    effect: "{value}% triple drop chance"
+  fishing_treasure_hunter:
+    name: "Treasure Hunter"
+    description: "Reel in sunken materials and bonus treasure from open water."
+    effect: "{value}% treasure chance"
+  fishing_magic_hunter:
+    name: "Magic Hunter"
+    description: "Unlocks enchanted books and spell scrolls on the fishing table."
+    effect: "+{value}% magic loot chance"
+  fishing_master_angler:
+    name: "Master Angler"
+    description: "Reduces wait time between bites, especially in rain."
+    effect: "+{value}% bite speed"
+  fishing_spec1_trawler:
+    name: "Trawler"
+    description: "Chance to reel in double fish and ocean catches."
+    effect: "{value}% double catch chance"
+  fishing_spec1_salvager:
+    name: "Sunken Salvager"
+    description: "Raises enchanted book and material treasure weight."
+    effect: "+{value}% treasure weight"
+  fishing_spec1_quick_cast:
+    name: "Quick Cast"
+    description: "Further accelerates fishing bobber bite times."
+    effect: "+{value}% bite speed"
+  fishing_spec2_storm_angler:
+    name: "Storm Angler"
+    description: "Boosts Storm Shard and spell scroll catches during storms."
+    effect: "+{value}% storm treasure"
+  fishing_spec2_deep_sea:
+    name: "Deep Sea"
+    description: "Extra XP and rare loot when fishing in ocean biomes."
+    effect: "+{value}% ocean bonus"
+  fishing_spec2_leviathan:
+    name: "Leviathan Hook"
+    description: "Chance to haul a double treasure roll on rare bites."
+    effect: "{value}% double treasure chance"
+  swords_bleed:
+    name: "Rupture Bleed"
+    description: "Sword strikes can inflict bleeding damage over time."
+    effect: "{chance}% bleed ({ticks} ticks)"
+  swords_counter:
+    name: "Counter Attack"
+    description: "Chance to reflect part of incoming melee damage back at attackers."
+    effect: "{value}% counter chance"
+  swords_blade_mastery:
+    name: "Blade Mastery"
+    description: "Passive bonus melee damage with swords against mobs."
+    effect: "+{value}% sword damage"
+  swords_spec1_duelist:
+    name: "Duelist"
+    description: "Increases single-target sword damage."
+    effect: "+{value}% single-target damage"
+  swords_spec1_reaper:
+    name: "Reaper"
+    description: "Extends bleed duration and increases bleed trigger rate."
+    effect: "+2 ticks, +{value}% bleed chance"
+  swords_spec1_riposte:
+    name: "Riposte"
+    description: "Raises counter-attack probability and reflected damage."
+    effect: "+{value}% counter chance"
+  swords_spec2_executioner:
+    name: "Executioner"
+    description: "Deals bonus damage to foes below 35% health."
+    effect: "+{value}% execute damage"
+  swords_spec2_flurry:
+    name: "Blade Flurry"
+    description: "Sweeping sword strikes cleave additional damage to nearby foes."
+    effect: "+{value}% cleave damage"
+  swords_spec2_vanguard:
+    name: "Vanguard"
+    description: "Successful counter-attacks grant brief Resistance I."
+    effect: "Resistance I ({seconds}s)"
+  axes_critical:
+    name: "Critical Strikes"
+    description: "Chance for axe swings to land heavy critical hits."
+    effect: "{value}% crit chance"
+  axes_armor_impact:
+    name: "Armor Impact"
+    description: "Axe blows deal bonus damage against armored foes."
+    effect: "+{value}% armor shred"
+  axes_heavy_cleave:
+    name: "Heavy Cleave"
+    description: "Passive axe damage scaling against mobs."
+    effect: "+{value}% axe damage"
+  axes_spec1_breaker:
+    name: "Shield Breaker"
+    description: "Amplifies shield disable duration and armor penetration."
+    effect: "+{value}% armor impact"
+  axes_spec1_berserker:
+    name: "Berserker"
+    description: "Increases critical strike chance with axes."
+    effect: "+{value}% crit chance"
+  axes_spec1_cleaver:
+    name: "Cleaver"
+    description: "Deals splash damage to enemies adjacent to the primary target."
+    effect: "{value}% splash damage"
+  axes_spec2_juggernaut:
+    name: "Juggernaut"
+    description: "Increases critical hit damage multiplier."
+    effect: "+{value}% crit damage"
+  axes_spec2_sunder:
+    name: "Sunder"
+    description: "Critical strikes briefly weaken target defense."
+    effect: "Weakness I ({seconds}s)"
+  axes_spec2_warlord:
+    name: "Warlord"
+    description: "Restores a small amount of health on mob kills with an axe."
+    effect: "+{hp} HP on kill"
+  archery_skill_shot:
+    name: "Skill Shot"
+    description: "Increases bow and crossbow damage against mobs."
+    effect: "+{value}% arrow damage"
+  archery_arrow_retrieval:
+    name: "Arrow Retrieval"
+    description: "Chance to recover arrows from defeated targets."
+    effect: "{value}% retrieval chance"
+  archery_daze:
+    name: "Concussive Shot"
+    description: "Chance to briefly slow and stagger struck targets."
+    effect: "{value}% daze chance"
+  archery_spec1_sniper:
+    name: "Sniper"
+    description: "Deals bonus arrow damage at long distances."
+    effect: "+{value}% long-range damage"
+  archery_spec1_ranger:
+    name: "Ranger"
+    description: "Boosts arrow retrieval and grants brief Speed after landing hits."
+    effect: "+{value}% arrow retrieval"
+  archery_spec1_marksman:
+    name: "Marksman"
+    description: "Increases critical arrow strike chance."
+    effect: "{value}% arrow crit chance"
+  archery_spec2_piercing:
+    name: "Piercing Volley"
+    description: "Fully drawn shots pierce through an additional foe."
+    effect: "+1 arrow pierce"
+  archery_spec2_deadeye:
+    name: "Deadeye"
+    description: "Amplifies critical arrow damage multiplier."
+    effect: "+{value}% crit damage"
+  archery_spec2_trapper:
+    name: "Trapper"
+    description: "Struck targets glow and take bonus follow-up damage."
+    effect: "Marked ({seconds}s)"
+  unarmed_iron_arm:
+    name: "Iron Arm"
+    description: "Increases bare-handed strike damage."
+    effect: "+{damage} fist damage"
+  unarmed_arrow_deflect:
+    name: "Arrow Deflect"
+    description: "Chance to swat away incoming arrows while bare-handed."
+    effect: "{value}% deflect chance"
+  unarmed_iron_grip:
+    name: "Iron Grip"
+    description: "Increases knockback resistance and bare-handed stagger."
+    effect: "+{value}% stagger force"
+  unarmed_spec1_brawler:
+    name: "Brawler"
+    description: "Further amplifies bare-handed combat damage."
+    effect: "+{value}% unarmed damage"
+  unarmed_spec1_monk:
+    name: "Monk"
+    description: "Increases arrow deflect and dodge synergy."
+    effect: "+{value}% deflect & dodge"
+  unarmed_spec1_grappler:
+    name: "Grappler"
+    description: "Adds bonus knockback and slow on consecutive hits."
+    effect: "+{value}% knockback"
+  unarmed_spec2_shockwave:
+    name: "Shockwave Palm"
+    description: "Heavy bare-handed hits release a short shockwave."
+    effect: "{radius}m shockwave"
+  unarmed_spec2_unbreakable:
+    name: "Unbreakable"
+    description: "Landing a combo grants brief Absorption hearts."
+    effect: "Absorption I ({seconds}s)"
+  unarmed_spec2_tempest:
+    name: "Tempest Fists"
+    description: "Grants brief Haste during bare-handed combat."
+    effect: "Haste I ({seconds}s)"
+  taming_gore:
+    name: "Gore"
+    description: "Tamed wolves can inflict bleed on targets they bite."
+    effect: "{value}% companion bleed"
+  taming_thick_fur:
+    name: "Thick Fur"
+    description: "Reduces fire and environmental damage taken by tamed companions."
+    effect: "{value}% pet mitigation"
+  taming_holy_hound:
+    name: "Holy Hound"
+    description: "Companions resist poison and wither effects."
+    effect: "{value}% status resist"
+  taming_spec1_pack_leader:
+    name: "Pack Leader"
+    description: "Increases melee damage dealt by tamed companions."
+    effect: "+{value}% pet damage"
+  taming_spec1_beast_warden:
+    name: "Beast Warden"
+    description: "Further reduces all damage taken by nearby companions."
+    effect: "+{value}% pet damage reduction"
+  taming_spec1_houndmaster:
+    name: "Houndmaster"
+    description: "Companions regenerate health faster out of combat."
+    effect: "+{value}% pet regen"
+  taming_spec2_alpha:
+    name: "Alpha Bond"
+    description: "Shares Speed and Strength buffs with nearby tamed pets."
+    effect: "{radius}m bond radius"
+  taming_spec2_immortal_pack:
+    name: "Guardian Spirit"
+    description: "Companions survive a fatal blow with 2 hearts on a cooldown."
+    effect: "{seconds}s pet save CD"
+  taming_spec2_apex:
+    name: "Apex Fang"
+    description: "Companions gain critical strike chance on attacks."
+    effect: "{value}% pet crit chance"
+  repair_mastery:
+    name: "Repair Mastery"
+    description: "Restores more durability per repair ingredient."
+    effect: "{percent}% base durability"
+  repair_super_repair:
+    name: "Super Repair"
+    description: "Chance to double durability restored on an anvil repair."
+    effect: "{value}% super repair chance"
+  repair_arcane_forging:
+    name: "Arcane Forging"
+    description: "Chance to preserve enchantments when repairing gear."
+    effect: "{value}% enchant keep chance"
+  repair_spec1_armorsmith:
+    name: "Armorsmith"
+    description: "Restores extra durability on armor pieces."
+    effect: "+{value}% armor repair"
+  repair_spec1_weaponsmith:
+    name: "Weaponsmith"
+    description: "Restores extra durability on weapons and tools."
+    effect: "+{value}% weapon/tool repair"
+  repair_spec1_thrifty:
+    name: "Thrifty Smith"
+    description: "Chance to not consume the repair ingredient."
+    effect: "{value}% material save chance"
+  repair_spec2_storm_smith:
+    name: "Storm Smith"
+    description: "Unlocks Storm-tier item repair and boosts Arcane Forging."
+    effect: "+{value}% Storm enchant keep"
+  repair_spec2_tempering:
+    name: "Master Tempering"
+    description: "Repaired gear resists durability loss for its next uses."
+    effect: "{uses} tempered uses"
+  repair_spec2_runeforged:
+    name: "Runeforged"
+    description: "Prevents enchantment level downgrades on successful Arcane Forging."
+    effect: "Zero enchant downgrade"
+  alchemy_catalysis:
+    name: "Catalysis"
+    description: "Accelerates brewing stands you interact with."
+    effect: "{value}x brew speed"
+  alchemy_concoctions:
+    name: "Concoctions"
+    description: "Unlocks extended potion recipes and bonus brew XP."
+    effect: "+{value}% alchemy XP"
+  alchemy_potency:
+    name: "Elixir Potency"
+    description: "Increases duration of brewed positive potions."
+    effect: "+{value}% potion duration"
+  alchemy_spec1_brewer:
+    name: "Swift Brewer"
+    description: "Further increases brewing stand speed."
+    effect: "+{value}% brew speed"
+  alchemy_spec1_distiller:
+    name: "Distiller"
+    description: "Chance to brew an extra potion bottle."
+    effect: "{value}% extra bottle chance"
+  alchemy_spec1_herbal_mix:
+    name: "Herbal Alchemist"
+    description: "Extends positive potion durations further."
+    effect: "+{value}% duration"
+  alchemy_spec2_transmuter:
+    name: "Transmuter"
+    description: "Chance to refund rare brewing reagents."
+    effect: "{value}% reagent save chance"
+  alchemy_spec2_splash_master:
+    name: "Splash Master"
+    description: "Widens splash and lingering potion effective radius."
+    effect: "+{value}% splash radius"
+  alchemy_spec2_philosopher:
+    name: "Philosopher"
+    description: "Chance to upgrade brewed potions to extended potency."
+    effect: "{value}% potency upgrade"
+  smelting_fuel_efficiency:
+    name: "Fuel Efficiency"
+    description: "Extends fuel burn duration in furnaces you load."
+    effect: "+{value}% fuel duration"
+  smelting_second_smelt:
+    name: "Second Smelt"
+    description: "Chance to yield an extra ingot or refined item."
+    effect: "{value}% double smelt chance"
+  smelting_flux_mining:
+    name: "Flux Refining"
+    description: "Chance to auto-smelt raw ores directly when refining."
+    effect: "{value}% auto-smelt chance"
+  smelting_spec1_foundry:
+    name: "Foundryman"
+    description: "Boosts Second Smelt double output probability."
+    effect: "+{value}% double smelt"
+  smelting_spec1_stoker:
+    name: "Stoker"
+    description: "Significantly extends coal, blaze, and lava fuel burn time."
+    effect: "+{value}% fuel burn time"
+  smelting_spec1_refiner:
+    name: "Refiner"
+    description: "Grants bonus XP orbs when collecting smelted output."
+    effect: "+{value}% furnace XP"
+  smelting_spec2_blast_master:
+    name: "Blast Master"
+    description: "Accelerates furnace and blast furnace cook speed."
+    effect: "+{value}% smelt speed"
+  smelting_spec2_slag_recovery:
+    name: "Slag Recovery"
+    description: "Chance to recover bonus iron or gold nuggets from ore."
+    effect: "{value}% bonus nugget chance"
+  smelting_spec2_volcanic:
+    name: "Volcanic Kiln"
+    description: "Chance for triple output on smelted ingots."
+    effect: "{value}% triple ingot chance"
+  salvage_advanced:
+    name: "Advanced Salvage"
+    description: "Improves material recovery ratio from damaged tools and armor."
+    effect: "{value}% yield ratio"
+  salvage_arcane:
+    name: "Arcane Salvage"
+    description: "Chance to extract enchantments onto a book when salvaging."
+    effect: "{value}% book extract chance"
+  salvage_storm_craft:
+    name: "Storm Reclamation"
+    description: "Prepares you to reclaim high-tier and Storm-infused gear at Lv 500."
+    effect_unlocked: "Storm salvage unlocked"
+    effect_locked: "Unlocks Lv {level}"
+  salvage_spec1_scrapper:
+    name: "Scrapper"
+    description: "Boosts base material recovery from salvaged gear."
+    effect: "+{value}% material yield"
+  salvage_spec1_disenchanter:
+    name: "Disenchanter"
+    description: "Increases Arcane Salvage enchanted book extraction chance."
+    effect: "+{value}% book extract chance"
+  salvage_spec1_appraiser:
+    name: "Appraiser"
+    description: "Grants bonus nuggets and XP when salvaging gear."
+    effect: "+{value}% salvage XP"
+  salvage_spec2_storm_reclaim:
+    name: "Storm Reclaimer"
+    description: "Chance to recover a Storm Shard when salvaging Storm-tier items."
+    effect: "{value}% Storm Shard chance"
+  salvage_spec2_perfect_strip:
+    name: "Perfect Strip"
+    description: "Can extract up to two enchantments onto one book."
+    effect: "{value}% dual extract chance"
+  salvage_spec2_forge_cycle:
+    name: "Forge Cycle"
+    description: "Chance to recover full-value ingots even from low-durability gear."
+    effect: "{value}% full-yield chance"
+  cooking_hearty_meals:
+    name: "Hearty Meals"
+    description: "Cooked food grants extra saturation when eaten."
+    effect: "+{value} saturation"
+  cooking_double_servings:
+    name: "Double Servings"
+    description: "Chance to cook an extra portion in smokers and campfires."
+    effect: "{value}% extra serving chance"
+  cooking_gourmet:
+    name: "Gourmet Finish"
+    description: "Smoker and campfire cooking finishes faster."
+    effect: "+{value}% cook speed"
+  cooking_spec1_baker:
+    name: "Baker"
+    description: "Further boosts saturation on bread, pies, and pastries."
+    effect: "+{value} saturation"
+  cooking_spec1_roastmaster:
+    name: "Roastmaster"
+    description: "Raises extra serving chance on cooked meats and fish."
+    effect: "+{value}% meat serving chance"
+  cooking_spec1_provisioner:
+    name: "Provisioner"
+    description: "Chance to refund raw food ingredients when crafting meals."
+    effect: "{value}% ingredient save"
+  cooking_spec2_feast_chef:
+    name: "Feast Chef"
+    description: "Eating a cooked meal shares saturation with nearby allies."
+    effect: "{radius}m share radius"
+  cooking_spec2_energizing:
+    name: "Energizing Meal"
+    description: "Eating cooked food grants brief Speed I."
+    effect: "Speed I ({seconds}s)"
+  cooking_spec2_iron_stomach:
+    name: "Iron Stomach"
+    description: "Clears Hunger and Nausea when eating cooked food."
+    effect: "Cleanses Hunger & Nausea"
+  acrobatics_roll:
+    name: "Graceful Roll"
+    description: "Chance to roll on landing, reducing fall damage."
+    effect: "{roll}% roll, {mitigation}% less fall dmg"
+  acrobatics_dodge:
+    name: "Dodge"
+    description: "Chance to halve incoming combat damage."
+    effect: "{value}% dodge chance"
+  acrobatics_feather_step:
+    name: "Feather Step"
+    description: "Reduces sprint hunger exhaustion while moving."
+    effect: "{value}% less sprint drain"
+  acrobatics_spec1_tumbler:
+    name: "Tumbler"
+    description: "Boosts graceful roll chance and fall mitigation."
+    effect: "+{value}% roll chance"
+  acrobatics_spec1_evader:
+    name: "Evader"
+    description: "Increases combat dodge probability."
+    effect: "+{value}% dodge chance"
+  acrobatics_spec1_sprinter:
+    name: "Sprinter"
+    description: "Grants higher sprint efficiency and brief step speed."
+    effect: "+{value}% sprint efficiency"
+  acrobatics_spec2_shadow_step:
+    name: "Shadow Step"
+    description: "Dodging an attack grants a brief Speed II burst."
+    effect: "Speed II ({seconds}s)"
+  acrobatics_spec2_cat_fall:
+    name: "Cat Fall"
+    description: "A successful graceful roll prevents lethal fall damage."
+    effect: "Survives lethal falls on roll"
+  acrobatics_spec2_windrunner:
+    name: "Windrunner"
+    description: "Grants Jump Boost I while Wind Dash or Cloud Step is active."
+    effect: "Jump Boost I on active"
+  arcana_xp_attunement:
+    name: "XP Attunement"
+    description: "Increases experience gained from enchanting and disenchanting."
+    effect: "+{value}% arcane XP"
+  arcana_lapis_saver:
+    name: "Lapis Saver"
+    description: "Chance to refund lapis lazuli used at an enchanting table."
+    effect: "{value}% lapis refund chance"
+  arcana_scroll_resonance:
+    name: "Scroll Resonance"
+    description: "Enhances spell scroll potency and cooldown recovery."
+    effect: "+{value}% scroll potency"
+  arcana_spec1_enchanter:
+    name: "Enchanter"
+    description: "Chance to refund 1 experience level after enchanting."
+    effect: "{value}% level refund chance"
+  arcana_spec1_scribe:
+    name: "Scribe"
+    description: "Boosts spell scroll effectiveness and duration."
+    effect: "+{value}% scroll power"
+  arcana_spec1_channeler:
+    name: "Channeler"
+    description: "Increases XP orb drops from grindstones and enchanting."
+    effect: "+{value}% orb bonus"
+  arcana_spec2_overcharge:
+    name: "Overcharge"
+    description: "Chance for a freshly applied enchantment to gain +1 level."
+    effect: "{value}% overcharge chance"
+  arcana_spec2_leyline:
+    name: "Leyline Conduit"
+    description: "Reduces active ability cooldowns across all skills."
+    effect: "{value}% cooldown reduction"
+  arcana_spec2_archmage:
+    name: "Archmage"
+    description: "Chance to cast a spell scroll without consuming it."
+    effect: "{value}% scroll preserve chance"
+  exploration_trailblazer:
+    name: "Trailblazer"
+    description: "Awards bonus XP when charting new biomes and structures."
+    effect: "+{value}% discovery XP"
+  exploration_loot_luck:
+    name: "Wayfarer's Luck"
+    description: "Adds passive Luck when opening unexplored loot chests."
+    effect: "+{value} Luck"
+  exploration_cartographer:
+    name: "Cartographer"
+    description: "Reveals nearby unopened chests during Treasure Sense."
+    effect: "{radius}m sense radius"
+  exploration_spec1_scout:
+    name: "Scout"
+    description: "Increases overland movement speed on paths and grass."
+    effect: "+{value}% travel speed"
+  exploration_spec1_delver:
+    name: "Delver"
+    description: "Further increases Luck in dungeons, ruins, and vaults."
+    effect: "+{value} dungeon Luck"
+  exploration_spec1_nomad:
+    name: "Nomad"
+    description: "Reduces hunger drain while exploring far from home."
+    effect: "{value}% less travel hunger"
+  exploration_spec2_relic_hunter:
+    name: "Relic Hunter"
+    description: "Raises Storm Shard and rare loot chances in chests."
+    effect: "+{value}% rare chest weight"
+  exploration_spec2_waystone:
+    name: "Waystone Sense"
+    description: "Grants a burst of regeneration upon discovering a new structure."
+    effect: "Regen I ({seconds}s)"
+  exploration_spec2_horizon:
+    name: "Horizon Stride"
+    description: "Grants brief Night Vision when activating Exploration abilities."
+    effect: "Night Vision ({seconds}s)"
+  seafaring_lung_capacity:
+    name: "Deep Breath"
+    description: "Extends underwater air supply while diving."
+    effect: "{value}x air supply"
+  seafaring_current_rider:
+    name: "Current Rider"
+    description: "Increases swimming and boat travel speed."
+    effect: "{value}x water speed"
+  seafaring_ocean_grace:
+    name: "Ocean's Grace"
+    description: "Reduces underwater mining penalty."
+    effect: "+{value}% underwater mining"
+  seafaring_spec1_helmsman:
+    name: "Helmsman"
+    description: "Further boosts boat speed across open water."
+    effect: "+{value}% boat speed"
+  seafaring_spec1_diver:
+    name: "Pearl Diver"
+    description: "Boosts underwater air and sea-floor gathering drops."
+    effect: "+{value}% dive air & drops"
+  seafaring_spec1_corsair:
+    name: "Corsair"
+    description: "Deals bonus damage against drowned, guardians, and aquatic mobs."
+    effect: "+{value}% aquatic damage"
+  seafaring_spec2_abyssal:
+    name: "Abyssal Sight"
+    description: "Grants underwater Night Vision and Dolphin's Grace bursts."
+    effect: "Underwater Night Vision"
+  seafaring_spec2_tempest_sail:
+    name: "Tempest Sail"
+    description: "Accelerates water speed further during rain and thunderstorms."
+    effect: "+{value}% storm water speed"
+  seafaring_spec2_tidecaller:
+    name: "Tidecaller"
+    description: "Amplifies trident damage and riptide propulsion."
+    effect: "+{value}% trident power"
+  trading_haggler:
+    name: "Haggler"
+    description: "Reduces emerald costs on villager trades."
+    effect: "{value}% emerald discount"
+  trading_barter_bonus:
+    name: "Barter Bonus"
+    description: "Chance to receive an extra item from villager trades and piglin barters."
+    effect: "{value}% bonus item chance"
+  trading_guild_favor:
+    name: "Guild Favor"
+    description: "Increases XP earned from trading and hero-of-the-village synergy."
+    effect: "+{value}% trading XP"
+  trading_spec1_broker:
+    name: "Broker"
+    description: "Deepens villager emerald discounts."
+    effect: "+{value}% extra discount"
+  trading_spec1_appraiser:
+    name: "Appraiser"
+    description: "Boosts trading XP and wandering trader bonus offers."
+    effect: "+{value}% trade XP"
+  trading_spec1_caravan:
+    name: "Caravaner"
+    description: "Increases chance for bonus items on trade completion."
+    effect: "+{value}% bonus item chance"
+  trading_spec2_magnate:
+    name: "Magnate"
+    description: "Grants deeper discounts on Master-level villager trades."
+    effect: "+{value}% master trade discount"
+  trading_spec2_golden_touch:
+    name: "Golden Touch"
+    description: "Chance to receive an emerald rebate on completed trades."
+    effect: "{value}% emerald rebate chance"
+  trading_spec2_patron:
+    name: "Patron"
+    description: "Boosts villager reputation gain and restock responsiveness."
+    effect: "+{value}% reputation gain"
