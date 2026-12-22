@@ -75,6 +75,74 @@ export async function rejectUnstagedContentV1(
     .object({ torrent: z.object({ progress: z.literal(1) }) })
     .safeParse(attempt.torrent?.observation);
   if (!observation.success) return false;
+  await commitMeasuredRejection(tx, attempt, error, {
+    restoreServing: false,
+    budget,
+  });
+  return true;
+}
+
+function unstagedRejectionEligible(
+  attempt: Prisma.AcquisitionAttemptGetPayload<{
+    include: { release: true; torrent: true };
+  }>,
+  error: MeasuredContentRejection,
+) {
+  const captured = z
+    .object({ profileId: z.string(), profileVersion: z.int().nonnegative() })
+    .safeParse(attempt.failure);
+  return (
+    attempt.filePlan === null &&
+    ["downloading", "validating"].includes(attempt.state) &&
+    attempt.torrent?.owned === true &&
+    attempt.releaseId === error.evidence.releaseId &&
+    attempt.mediaIds.includes(error.evidence.mediaId) &&
+    captured.success &&
+    captured.data.profileId === error.evidence.profileId &&
+    captured.data.profileVersion === error.evidence.profileVersion &&
+    attempt.release.sourceEvidence !== null
+  );
+}
+
+/** Reject a staged (not yet published) upgrade candidate when replacement track
+ * verification fails during promotion, restoring availability to `available`
+ * for items that already have a current published serving asset. */
+export async function rejectStagedContentV1(
+  tx: Prisma.TransactionClient,
+  attemptId: string,
+  error: MeasuredContentRejection,
+  budget?: PublicationAuthorityReadBudget,
+) {
+  budget?.consume(3);
+  const attempt = await tx.acquisitionAttempt.findUniqueOrThrow({
+    where: { id: attemptId },
+    include: { release: true, torrent: true },
+  });
+  if (
+    attempt.state !== "validating" ||
+    attempt.releaseId !== error.evidence.releaseId ||
+    !attempt.mediaIds.includes(error.evidence.mediaId)
+  )
+    return false;
+  await commitMeasuredRejection(tx, attempt, error, {
+    restoreServing: true,
+    budget,
+  });
+  return true;
+}
+
+async function commitMeasuredRejection(
+  tx: Prisma.TransactionClient,
+  attempt: Prisma.AcquisitionAttemptGetPayload<{
+    include: { release: true; torrent: true };
+  }>,
+  error: MeasuredContentRejection,
+  options: {
+    restoreServing: boolean;
+    budget: PublicationAuthorityReadBudget | undefined;
+  },
+) {
+  const { restoreServing, budget } = options;
   const rejection = {
     ...error.evidence,
     releaseDigest: candidateDigest(attempt.release),
@@ -109,10 +177,35 @@ export async function rejectUnstagedContentV1(
   });
   for (const mediaId of attempt.mediaIds) {
     budget?.consume(1);
-    const target = await tx.mediaIntent.findUniqueOrThrow({
+    if (restoreServing) {
+      const serving = await tx.assetCoverage.findFirst({
+        where: {
+          mediaId,
+          edition: attempt.edition,
+          current: true,
+          asset: { state: "published", owned: true },
+        },
+      });
+      if (serving !== null) {
+        await tx.mediaItem.updateMany({
+          where: { id: mediaId, availability: "downloading" },
+          data: { availability: "available" },
+        });
+        await tx.mediaIntent.updateMany({
+          where: {
+            mediaId,
+            edition: attempt.edition,
+            availability: "downloading",
+          },
+          data: { availability: "available" },
+        });
+      }
+    }
+    const target = await tx.mediaIntent.findUnique({
       where: { mediaId_edition: { mediaId, edition: attempt.edition } },
     });
     if (
+      target === null ||
       !target.desiredPresence ||
       !target.monitoring ||
       target.intentionallyRemovedAt !== null ||
@@ -141,27 +234,4 @@ export async function rejectUnstagedContentV1(
       },
     });
   }
-  return true;
-}
-
-function unstagedRejectionEligible(
-  attempt: Prisma.AcquisitionAttemptGetPayload<{
-    include: { release: true; torrent: true };
-  }>,
-  error: MeasuredContentRejection,
-) {
-  const captured = z
-    .object({ profileId: z.string(), profileVersion: z.int().nonnegative() })
-    .safeParse(attempt.failure);
-  return (
-    attempt.filePlan === null &&
-    ["downloading", "validating"].includes(attempt.state) &&
-    attempt.torrent?.owned === true &&
-    attempt.releaseId === error.evidence.releaseId &&
-    attempt.mediaIds.includes(error.evidence.mediaId) &&
-    captured.success &&
-    captured.data.profileId === error.evidence.profileId &&
-    captured.data.profileVersion === error.evidence.profileVersion &&
-    attempt.release.sourceEvidence !== null
-  );
 }

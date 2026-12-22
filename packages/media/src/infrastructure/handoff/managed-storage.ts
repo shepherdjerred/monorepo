@@ -9,7 +9,10 @@ import {
 } from "./files-replacement.ts";
 import { CanonicalMountEvidenceSchema } from "#shared/canonical-storage.ts";
 import { refreshNativeStorageAuthorities } from "#infrastructure/native-recovery/storage-refresh.ts";
-import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import {
+  LEGACY_OBSERVER_CONFIG,
+  MAX_STORAGE_AUTHORITY_LIFETIME_MS,
+} from "#integrations/legacy-observer/config.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { isManagedStorage } from "./runtime-proof.ts";
 import { revokeObservedStorage } from "./storage.ts";
@@ -18,6 +21,27 @@ import { z } from "zod";
 function observationFailure(interruption: unknown, hasProof: boolean) {
   if (interruption instanceof LegacyObservationError) return interruption.code;
   return hasProof ? "storage_identity_changed" : "invalid_or_missing_proof";
+}
+
+function hasUnexpiredManagedLease(
+  current: readonly {
+    evidence: unknown;
+    recoveryEpoch: number;
+    revokedAt: Date | null;
+    expiresAt: Date;
+  }[],
+  recoveryEpoch: number,
+): boolean {
+  return (
+    current.length === 2 &&
+    current.every(
+      (row) =>
+        isManagedStorage(row.evidence) &&
+        row.recoveryEpoch === recoveryEpoch &&
+        row.revokedAt === null &&
+        row.expiresAt.getTime() > Date.now(),
+    )
+  );
 }
 
 /** A fresh installation observes its own ready file worker, independently of old apps. */
@@ -64,7 +88,7 @@ export async function refreshManagedStorage(
       Date.parse(observed.capturedAt) <= now &&
       Date.parse(observed.expiresAt) > now &&
       Date.parse(observed.expiresAt) - Date.parse(observed.capturedAt) <=
-        120_000 &&
+        MAX_STORAGE_AUTHORITY_LIFETIME_MS &&
       observed.configurationDigest === snapshotHash(LEGACY_OBSERVER_CONFIG)
     )
       proof = observed;
@@ -118,6 +142,13 @@ export async function refreshManagedStorage(
             reason: observationFailure(interruption, proof !== null),
           }),
         );
+      // Preserve unexpired active lease on transient observation failures.
+      if (
+        proof === null &&
+        plan === null &&
+        hasUnexpiredManagedLease(current, runtime.recoveryEpoch)
+      )
+        return;
       await revokeObservedStorage(tx, {
         where: { rootPath: { in: ["/data/movies", "/data/tv"] } },
         revokeRuntime: runtime.mode === "active",

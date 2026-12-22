@@ -6,7 +6,10 @@ import {
   coversWriters,
   type QuiescenceEvidence,
 } from "#shared/legacy-observer.ts";
-import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import {
+  LEGACY_OBSERVER_CONFIG,
+  MAX_STORAGE_AUTHORITY_LIFETIME_MS,
+} from "#integrations/legacy-observer/config.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 
 export function assertObservationFresh(proof: {
@@ -20,7 +23,7 @@ export function assertObservationFresh(proof: {
   if (
     captured > now ||
     expires <= now ||
-    expires - captured > 120_000 ||
+    expires - captured > MAX_STORAGE_AUTHORITY_LIFETIME_MS ||
     proof.configurationDigest !== snapshotHash(LEGACY_OBSERVER_CONFIG)
   )
     throw new Error(

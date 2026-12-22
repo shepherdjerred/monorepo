@@ -47,7 +47,7 @@ beforeEach(async () => {
   });
 });
 
-test("a transient Kubernetes read preserves managed automation, but a second failure revokes it", async () => {
+test("transient Kubernetes read failures preserve an unexpired lease, while an expired lease revokes it", async () => {
   const db = cluster.database;
   const fixture = canonicalFixture();
   let failures = 0;
@@ -69,6 +69,20 @@ test("a transient Kubernetes read preserves managed automation, but a second fai
     await db.applicationEvent.count({ where: { kind: "owner_health" } }),
   ).toBe(0);
 
+  // Repeated transient failures while the 15-minute lease is still unexpired
+  // keep managed automation active (AI-2014).
+  failures = 2;
+  await refreshManagedStorage(db, observer);
+  expect(failures).toBe(0);
+  expect(await runtimeAuthority(db)).toEqual({ active: true, epoch: 0 });
+  expect(
+    await db.applicationEvent.count({ where: { kind: "owner_health" } }),
+  ).toBe(0);
+
+  // Once the lease actually expires, a failed refresh revokes authority.
+  await db.mediaStorageAuthority.updateMany({
+    data: { expiresAt: new Date(Date.now() - 1000) },
+  });
   failures = 2;
   await refreshManagedStorage(db, observer);
   expect(failures).toBe(0);
@@ -234,12 +248,12 @@ test("changed storage identity revokes active runtime instead of approving the r
   expect(root.revokedAt).not.toBeNull();
 });
 
-test("same storage can be reattested after an observation outage and explicitly restarted", async () => {
+test("transient observation outage preserves an unexpired active lease, while expired outage revokes and can be reattested", async () => {
   const db = cluster.database;
   const original = mounts();
   original.capturedAt = new Date(Date.now() - 5000).toISOString();
   original.expiresAt = new Date(
-    Date.parse(original.capturedAt) + 90_000,
+    Date.parse(original.capturedAt) + 900_000,
   ).toISOString();
   await refreshManagedStorage(db, {
     observeCanonicalMounts: async () => original,
@@ -247,6 +261,21 @@ test("same storage can be reattested after an observation outage and explicitly 
   await db.$transaction((tx) =>
     setManagedRuntime(tx, { mode: "active", expectedVersion: 0 }),
   );
+  // Transient outage while the 15m lease is still fresh must NOT trip observe mode (AI-2014).
+  await refreshManagedStorage(db, {
+    observeCanonicalMounts: () =>
+      Promise.reject(new Error("Observer temporarily unavailable")),
+  });
+  const activeAfterOutage = await runtimeAuthority(db);
+  expect(activeAfterOutage.active).toBe(true);
+  const authorityAfterOutage =
+    await db.mediaStorageAuthority.findFirstOrThrow();
+  expect(authorityAfterOutage.revokedAt).toBeNull();
+
+  // Once the lease actually expires, a failed observation revokes and requires reattestation.
+  await db.mediaStorageAuthority.updateMany({
+    data: { expiresAt: new Date(Date.now() - 1000) },
+  });
   await refreshManagedStorage(db, {
     observeCanonicalMounts: () =>
       Promise.reject(new Error("Observer temporarily unavailable")),

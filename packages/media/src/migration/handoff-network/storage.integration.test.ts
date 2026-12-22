@@ -95,6 +95,18 @@ test.each(["pvc", "subpath", "unavailable"])(
       }
       return result;
     };
+    if (mode === "unavailable") {
+      // Transient outage while unexpired preserves active runtime (AI-2014).
+      await refreshStorageAuthorities(context.db, context.observer);
+      expect(
+        await context.db.mediaRuntimeState.findUniqueOrThrow({
+          where: { id: "singleton" },
+        }),
+      ).toMatchObject({ mode: "active", ownershipConfirmed: true });
+      await context.db.mediaStorageAuthority.updateMany({
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+    }
     await refreshStorageAuthorities(context.db, context.observer);
     const roots = await context.db.mediaStorageAuthority.findMany();
     expect(

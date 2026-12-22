@@ -1,4 +1,5 @@
 import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
+import { MAX_STORAGE_AUTHORITY_LIFETIME_MS } from "#integrations/legacy-observer/config.ts";
 import {
   seedingObservation,
   removeVerifiedSeedingTorrent,
@@ -380,9 +381,7 @@ async function removeNativeSourceV1(
   const writer = await readRuntimeProof(tx);
   const roots = await tx.mediaStorageAuthority.findMany({
     where: {
-      rootPath: {
-        in: descriptor.scope.storageRoots.map((root) => root.rootPath),
-      },
+      rootPath: { in: descriptor.scope.storageRoots.map((r) => r.rootPath) },
     },
   });
   budget.consume(1 + roots.length);
@@ -395,7 +394,8 @@ async function removeNativeSourceV1(
         root.revokedAt !== null ||
         root.observedAt.getTime() > now ||
         root.expiresAt.getTime() <= now ||
-        root.expiresAt.getTime() - root.observedAt.getTime() > 120_000,
+        root.expiresAt.getTime() - root.observedAt.getTime() >
+          MAX_STORAGE_AUTHORITY_LIFETIME_MS,
     )
   )
     return protect("source_dependencies_changed");

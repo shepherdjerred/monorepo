@@ -1,7 +1,10 @@
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
 import type { PlexClient } from "#integrations/plex.ts";
-import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import {
+  LEGACY_OBSERVER_CONFIG,
+  MAX_STORAGE_AUTHORITY_LIFETIME_MS,
+} from "#integrations/legacy-observer/config.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { QuiescenceEvidenceSchema } from "#shared/legacy-observer.ts";
 import type { PlaybackHandoffEvidence } from "#shared/household/playback.ts";
@@ -78,7 +81,8 @@ export function playbackHandoffReady(
       currentRuntime.recoveryEpoch !== runtime.recoveryEpoch ||
       lease.observedAt.getTime() > now ||
       lease.expiresAt.getTime() <= now ||
-      lease.expiresAt.getTime() - lease.observedAt.getTime() > 120_000
+      lease.expiresAt.getTime() - lease.observedAt.getTime() >
+        MAX_STORAGE_AUTHORITY_LIFETIME_MS
     )
       throw new MediaError(
         "playback_handoff_proof_expired",

@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 const Hash = z.string().regex(/^[a-f0-9]{64}$/u);
+export const BitmapSubtitleCodecSchema = z.enum([
+  "hdmv_pgs_subtitle",
+  "dvd_subtitle",
+  "dvb_subtitle",
+]);
 export const EmbeddedStreamFactsV2Schema = z.strictObject({
   schemaVersion: z.literal(2),
   assetId: z.uuid(),
@@ -27,6 +32,23 @@ export const EmbeddedStreamFactsV2Schema = z.strictObject({
         new Set(rows.map((row) => row.streamIndex)).size === rows.length,
       "Embedded stream indices must be distinct",
     ),
+  bitmapStreams: z
+    .array(
+      z.strictObject({
+        streamIndex: z.int().nonnegative(),
+        codec: BitmapSubtitleCodecSchema,
+        language: z.enum(["en", "zh-Hans"]),
+        forced: z.boolean().nullable(),
+        hearingImpaired: z.boolean().nullable(),
+      }),
+    )
+    .max(100)
+    .refine(
+      (rows) =>
+        new Set(rows.map((row) => row.streamIndex)).size === rows.length,
+      "Embedded bitmap stream indices must be distinct",
+    )
+    .optional(),
 });
 export const EmbeddedStreamSourceV2Schema = z.strictObject({
   schemaVersion: z.literal(2),

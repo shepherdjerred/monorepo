@@ -1,4 +1,5 @@
 import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
+import { MAX_STORAGE_AUTHORITY_LIFETIME_MS } from "#integrations/legacy-observer/config.ts";
 import { z } from "zod";
 import { FileGuardError, type Transaction } from "#automation/files/types.ts";
 import { storedFilePath } from "#automation/files/paths/locations.ts";
@@ -41,7 +42,8 @@ export async function publicationAuthorityDeadline(
     storage.recoveryEpoch !== input.recoveryEpoch ||
     storage.observedAt.getTime() > timestamp ||
     storage.expiresAt.getTime() <= timestamp ||
-    storage.expiresAt.getTime() - storage.observedAt.getTime() > 120_000 ||
+    storage.expiresAt.getTime() - storage.observedAt.getTime() >
+      MAX_STORAGE_AUTHORITY_LIFETIME_MS ||
     lease.revokedAt !== null ||
     lease.recoveryEpoch !== input.recoveryEpoch ||
     lease.observedAt.getTime() > timestamp ||

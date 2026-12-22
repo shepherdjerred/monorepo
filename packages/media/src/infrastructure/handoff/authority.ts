@@ -1,6 +1,9 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
-import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import {
+  LEGACY_OBSERVER_CONFIG,
+  MAX_STORAGE_AUTHORITY_LIFETIME_MS,
+} from "#integrations/legacy-observer/config.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 import {
@@ -57,7 +60,8 @@ export async function runtimeAuthority(
             snapshotHash(LEGACY_OBSERVER_CONFIG.legacyDeployments))) &&
       lease.observedAt.getTime() <= now &&
       lease.expiresAt.getTime() > now &&
-      lease.expiresAt.getTime() - lease.observedAt.getTime() <= 120_000,
+      lease.expiresAt.getTime() - lease.observedAt.getTime() <=
+        MAX_STORAGE_AUTHORITY_LIFETIME_MS,
   };
 }
 

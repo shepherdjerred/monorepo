@@ -27,6 +27,20 @@ export const ItemSchema = z.object({
   decisionId: z.string().optional(),
 });
 
+/** Video publication notifications fire before sidecar subtitles finish
+ * downloading; subtitles_ready delivers separately once sidecars install. */
+export function playbackReadyForNotification(
+  kind: string,
+  playback: Awaited<ReturnType<typeof managedRequestPlayback>>,
+): boolean {
+  if (playback === null || playback.ready) return true;
+  return (
+    kind !== "subtitles_ready" &&
+    playback.status === "tracks_missing" &&
+    playback.missing === "subtitles"
+  );
+}
+
 export async function publishedItemCurrent(
   tx: Prisma.TransactionClient,
   kind: string,
@@ -73,7 +87,7 @@ export async function publishedItemCurrent(
     subtitleLanguages: item.subtitleLanguages ?? [],
     originalLanguage: originalLanguageForMedia(coverage.media),
   });
-  if (playback?.ready === false) return false;
+  if (!playbackReadyForNotification(kind, playback)) return false;
   return (
     kind !== "subtitles_ready" ||
     subtitleCurrent(tx, item, epoch, coverage.asset)

@@ -12,7 +12,6 @@ import { createSonarrDeployment } from "@shepherdjerred/homelab/cdk8s/src/resour
 import { createProwlarrDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/torrents/prowlarr.ts";
 import { createMaintainerrDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/torrents/maintainerr.ts";
 import { createRecyclarrDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/torrents/recyclarr.ts";
-import { createWhisperbridgeDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/torrents/whisperbridge.ts";
 import { createStreambotDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/streambot/streambot.ts";
 import { STREAMBOT_WEB_PUBLIC_ORIGIN } from "@shepherdjerred/homelab/cdk8s/src/resources/streambot/web.ts";
 import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
@@ -94,7 +93,6 @@ export async function createMediaChart(app: App, applicationImage?: string) {
   createProwlarrDeployment(chart);
   createMaintainerrDeployment(chart);
   await createRecyclarrDeployment(chart);
-  createWhisperbridgeDeployment(chart);
 
   // streambot (packages/streambot) lives here so it can read-only mount the movies/tv libraries.
   createStreambotDeployment(

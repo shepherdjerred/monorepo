@@ -1,6 +1,7 @@
 import type { Database } from "#infrastructure/database.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { queueOwnerHealth } from "#infrastructure/notifications/owner-health.ts";
+import { MAX_STORAGE_AUTHORITY_LIFETIME_MS } from "#integrations/legacy-observer/config.ts";
 import { runtimeAuthority } from "./authority.ts";
 
 /** Caller holds the runtime UPDATE lock and selects the exact affected roots. */
@@ -52,7 +53,8 @@ export async function requireStorageAuthority(
     authority.workerPodUid !== workerPodUid ||
     authority.observedAt.getTime() > timestamp ||
     authority.expiresAt.getTime() <= timestamp ||
-    authority.expiresAt.getTime() - authority.observedAt.getTime() > 120_000
+    authority.expiresAt.getTime() - authority.observedAt.getTime() >
+      MAX_STORAGE_AUTHORITY_LIFETIME_MS
   )
     throw new Error(
       "Media storage authority is absent, stale, or belongs to another executor",

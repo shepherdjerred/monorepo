@@ -165,7 +165,7 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
       ...nativeCompensationFileActivities,
       ...plexExclusionFileWorkerActivities,
     },
-    maxConcurrentActivityTaskExecutions: 1,
+    maxConcurrentActivityTaskExecutions: 4,
   },
   {
     kind: "activity",

@@ -1,3 +1,4 @@
+import { MAX_STORAGE_AUTHORITY_LIFETIME_MS } from "#integrations/legacy-observer/config.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { PlexBindingLockScope } from "#shared/plex-binding/expected.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -79,7 +80,8 @@ export async function assertCompensationStorageRootsFresh(
         root.recoveryEpoch !== recoveryEpoch ||
         root.observedAt.getTime() > now ||
         root.expiresAt.getTime() <= now ||
-        root.expiresAt.getTime() - root.observedAt.getTime() > 120_000,
+        root.expiresAt.getTime() - root.observedAt.getTime() >
+          MAX_STORAGE_AUTHORITY_LIFETIME_MS,
     ) ||
     extraInvalid?.(now) === true
   )

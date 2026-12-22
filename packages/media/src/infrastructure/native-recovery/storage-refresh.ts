@@ -11,11 +11,65 @@ import {
   CanonicalMountEvidenceSchema,
 } from "#shared/canonical-storage.ts";
 import { QuiescenceEvidenceSchema } from "#shared/legacy-observer.ts";
-import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import {
+  LEGACY_OBSERVER_CONFIG,
+  MAX_STORAGE_AUTHORITY_LIFETIME_MS,
+} from "#integrations/legacy-observer/config.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { revokeObservedStorage } from "#infrastructure/handoff/storage.ts";
 import { assertNativeStorageRoots } from "./storage-provenance.ts";
+
+function hasUnexpiredNativeLease(
+  current: readonly MediaStorageAuthority[],
+  observerFailed: boolean,
+  proof: unknown,
+  approved: unknown,
+): boolean {
+  return (
+    observerFailed &&
+    proof === null &&
+    approved !== null &&
+    current.length === 2 &&
+    current.every(
+      (row) => row.revokedAt === null && row.expiresAt.getTime() > Date.now(),
+    )
+  );
+}
+
+async function updateNativeStorageRows(
+  tx: Prisma.TransactionClient,
+  current: readonly MediaStorageAuthority[],
+  proof: ReturnType<typeof CanonicalMountEvidenceSchema.parse>,
+  approved: ReturnType<typeof NativeStorageAuthoritySchema.parse>,
+): Promise<void> {
+  const managed = approved.approvedRoots.every(
+    (root) => root.receipt.kind === "managed",
+  );
+  for (const row of current) {
+    if (row.observedAt > new Date(proof.capturedAt)) continue;
+    const mount = proof.mounts.find(
+      (candidate) => candidate.root === row.rootPath,
+    );
+    if (mount === undefined) throw new Error("Native canonical root missing");
+    await tx.mediaStorageAuthority.update({
+      where: { rootPath: row.rootPath },
+      data: {
+        workerPodUid: mount.podUid,
+        evidence: {
+          schemaVersion: 1,
+          kind: "native_restore",
+          approvedRoots: approved.approvedRoots,
+          mounts: proof,
+        },
+        observedAt: new Date(proof.capturedAt),
+        expiresAt: new Date(proof.expiresAt),
+        ...(managed ? { revokedAt: null } : {}),
+        version: { increment: 1 },
+      },
+    });
+  }
+}
 
 export async function refreshNativeStorageAuthorities(input: {
   db: Database;
@@ -31,6 +85,7 @@ export async function refreshNativeStorageAuthorities(input: {
   > | null = null;
   let prior: ReturnType<typeof NativeStorageAuthoritySchema.parse> | null =
     null;
+  let observerFailed = false;
   try {
     const parsed = input.rows.map((row) =>
       NativeStorageAuthoritySchema.parse(row.evidence),
@@ -53,9 +108,13 @@ export async function refreshNativeStorageAuthorities(input: {
       throw new Error("Native storage root provenance incomplete");
     prior = first;
     await assertNativeStorageRoots(input.db, prior.approvedRoots);
-    observation = CanonicalMountEvidenceSchema.parse(
-      await input.observer.observeCanonicalMounts(),
-    );
+    try {
+      observation = CanonicalMountEvidenceSchema.parse(
+        await input.observer.observeCanonicalMounts(),
+      );
+    } catch {
+      observerFailed = true;
+    }
   } catch {
     // Unreadable or changed authority fails closed; raw external errors are never persisted.
   }
@@ -91,6 +150,8 @@ export async function refreshNativeStorageAuthorities(input: {
     await tx.$queryRaw`SELECT id FROM "LegacyWriterLease" WHERE id = 'singleton' FOR SHARE`;
     const valid = await verifyRenewal(tx, { proof, approved });
     if (!valid || proof === null || approved === null) {
+      if (hasUnexpiredNativeLease(current, observerFailed, proof, approved))
+        return;
       await revokeObservedStorage(tx, {
         where: { recoveryEpoch: runtime.recoveryEpoch },
         revokeRuntime: true,
@@ -98,33 +159,7 @@ export async function refreshNativeStorageAuthorities(input: {
       });
       return;
     }
-    for (const row of current) {
-      if (row.observedAt > new Date(proof.capturedAt)) continue;
-      const mount = proof.mounts.find(
-        (candidate) => candidate.root === row.rootPath,
-      );
-      if (mount === undefined) throw new Error("Native canonical root missing");
-      await tx.mediaStorageAuthority.update({
-        where: { rootPath: row.rootPath },
-        data: {
-          workerPodUid: mount.podUid,
-          evidence: {
-            schemaVersion: 1,
-            kind: "native_restore",
-            approvedRoots: approved.approvedRoots,
-            mounts: proof,
-          },
-          observedAt: new Date(proof.capturedAt),
-          expiresAt: new Date(proof.expiresAt),
-          ...(approved.approvedRoots.every(
-            (root) => root.receipt.kind === "managed",
-          )
-            ? { revokedAt: null }
-            : {}),
-          version: { increment: 1 },
-        },
-      });
-    }
+    await updateNativeStorageRows(tx, current, proof, approved);
   });
 }
 async function verifyRenewal(
@@ -173,7 +208,7 @@ function fresh(
   return (
     captured <= now &&
     expires > now &&
-    expires - captured <= 120_000 &&
+    expires - captured <= MAX_STORAGE_AUTHORITY_LIFETIME_MS &&
     proof.configurationDigest === snapshotHash(LEGACY_OBSERVER_CONFIG)
   );
 }

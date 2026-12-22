@@ -8,8 +8,7 @@ import {
 /**
  * The pod ports of the media namespace's apps that call each other: Sonarr,
  * Radarr and Prowlarr sync indexers and grab through qBittorrent; Bazarr reads
- * Sonarr and Radarr and transcribes through whisperbridge; Seerr, Maintainerr
- * and Tautulli read Plex and the *arr apps.
+ * Sonarr and Radarr; Seerr, Maintainerr and Tautulli read Plex and the *arr apps.
  */
 const MEDIA_PEER_PORTS = [
   8989, // Sonarr
@@ -19,7 +18,6 @@ const MEDIA_PEER_PORTS = [
   32_400, // Plex
   5055, // Seerr
   8181, // Tautulli
-  9000, // whisperbridge
 ] as const;
 
 /**

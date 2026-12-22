@@ -23,6 +23,10 @@ import {
   type MovieEditionScope,
 } from "#shared/movie-editions/registry.ts";
 import { planEmbeddedStreamFacts } from "./subtitle-lifecycle/embedded-facts.ts";
+import {
+  embeddedLanguage,
+  usableSubtitleStream,
+} from "./subtitle-lifecycle/stream-eligibility.ts";
 import { currentSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
 import { currentMovieSubtitlePolicies } from "#infrastructure/movie-editions/subtitle-policy.ts";
 import { canonicalLanguage } from "#domain/quality-guide/language.ts";
@@ -131,25 +135,9 @@ export async function stageEmbedded(input: {
   return { subtitles, rejectedStreams };
 }
 
-function embeddedLanguage(language = ""): "en" | "zh-Hans" | null {
-  if (canonicalLanguage(language) === "en") return "en";
-  return ["zh", "zho", "chi", "zh-Hans", "zh-CN"].includes(language)
-    ? "zh-Hans"
-    : null;
-}
-
 function extractableStream(stream: MediaProbe["streams"][number]): boolean {
   return (
-    stream.codec_type === "subtitle" &&
-    stream.disposition?.comment !== 1 &&
-    !/\b(?:commentary|commentaries|signs(?: and songs)? only)\b/iu.test(
-      stream.tags?.title ?? "",
-    ) &&
-    !(
-      stream.disposition?.forced !== 1 &&
-      /\bforced\b/iu.test(stream.tags?.title ?? "")
-    ) &&
-    embeddedLanguage(stream.tags?.language) !== null &&
+    usableSubtitleStream(stream) &&
     ["subrip", "ass", "ssa", "webvtt", "mov_text", "text"].includes(
       stream.codec_name ?? "",
     )

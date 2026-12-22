@@ -1,4 +1,7 @@
-import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import {
+  LEGACY_OBSERVER_CONFIG,
+  MAX_STORAGE_AUTHORITY_LIFETIME_MS,
+} from "#integrations/legacy-observer/config.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 
 type WriterLease = {
@@ -22,7 +25,8 @@ export function retiredWriterExpiry(
       snapshotHash(LEGACY_OBSERVER_CONFIG.legacyDeployments) ||
     lease.observedAt.getTime() > now ||
     lease.expiresAt.getTime() <= now ||
-    lease.expiresAt.getTime() - lease.observedAt.getTime() > 120_000
+    lease.expiresAt.getTime() - lease.observedAt.getTime() >
+      MAX_STORAGE_AUTHORITY_LIFETIME_MS
     ? null
     : lease.expiresAt.getTime();
 }
