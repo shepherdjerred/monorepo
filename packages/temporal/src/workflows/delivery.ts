@@ -46,6 +46,15 @@ const observation = proxyActivities<DeliveryActivities>({
     maximumInterval: "30 seconds",
   },
 });
+const housekeepingObservation = proxyActivities<DeliveryActivities>({
+  taskQueue: TASK_QUEUES.DELIVERY,
+  startToCloseTimeout: "3 minutes",
+  retry: {
+    maximumAttempts: 2,
+    initialInterval: "10 seconds",
+    maximumInterval: "30 seconds",
+  },
+});
 const jobs = proxyActivities<DeliveryActivities>({
   taskQueue: TASK_QUEUES.DELIVERY,
   startToCloseTimeout: "135 minutes",
@@ -267,17 +276,36 @@ async function settleModelAcceptance(
   await metadata.settleDeliveryModel(deploymentId);
 }
 
-/** Every observation runs whatever dispatch did; failures surface after it. */
-async function observeAcceptedSelections(): Promise<unknown[]> {
+/** Every observation runs independently; failures surface after all complete. */
+async function observeAcceptedSelections(
+  proxy: Pick<
+    DeliveryActivities,
+    "observeDeliveryMonitors" | "observeDeliveryDrift" | "removeDeliveryTargets"
+  >,
+): Promise<unknown[]> {
   const outcomes = await Promise.allSettled([
-    observation.observeDeliveryMonitors(),
-    observation.observeDeliveryDrift(),
-    observation.removeDeliveryTargets(),
+    proxy.observeDeliveryMonitors(),
+    proxy.observeDeliveryDrift(),
+    proxy.removeDeliveryTargets(),
   ]);
   const failures: unknown[] = [];
   for (const outcome of outcomes)
     if (outcome.status === "rejected") failures.push(outcome.reason);
   return failures;
+}
+
+/**
+ * Periodic Delivery housekeeping: monitors, self-heal drift, removed targets,
+ * drained-host retirement proposals, and settled-Job reaping. Runs on its own
+ * schedule so slow observations or reaping cannot block critical dispatch.
+ */
+export async function deliveryHousekeepingWorkflow(): Promise<void> {
+  const failures = [
+    ...(await observeAcceptedSelections(housekeepingObservation)),
+    ...(await proposeDrainedRetirements()),
+    ...(await reapSettledJobs()),
+  ];
+  if (failures.length > 0) throw failures[0];
 }
 
 export async function deliveryDispatchWorkflow() {
@@ -303,14 +331,16 @@ export async function deliveryDispatchWorkflow() {
     qualified.status === "fulfilled"
       ? await Promise.allSettled([qualification.reconcileQualifiedReferences()])
       : [];
-  // Once per tick: monitors and self-heal drift are observed and removed
-  // environments' Applications are deleted (4.19, T4, 4.10).
+  // Pre-split dispatch ticks ran housekeeping inline; new ticks delegate it to
+  // deliveryHousekeepingWorkflow on its own schedule.
   deprecatePatch("delivery-dispatch-model-v1");
-  const tickFailures = [
-    ...(await observeAcceptedSelections()),
-    ...(await proposeDrainedRetirements()),
-    ...(await reapSettledJobs()),
-  ];
+  const tickFailures = patched("split-delivery-housekeeping-v1")
+    ? []
+    : [
+        ...(await observeAcceptedSelections(observation)),
+        ...(await proposeDrainedRetirements()),
+        ...(await reapSettledJobs()),
+      ];
   for (const result of [
     dispatched,
     qualified,

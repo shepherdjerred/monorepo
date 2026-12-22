@@ -386,18 +386,18 @@ export const discordAgentChatWorkflow = agentChat.discordAgentChatWorkflow;
 export const httpAgentChatWorkflow = agentChat.httpAgentChatWorkflow;
 import * as codeReviewCoordinator from "./ci/code-review-coordinator.ts";
 import * as prCodeReview from "./ci/pr-code-review.ts";
-export const codeReviewCoordinatorWorkflow =
-  codeReviewCoordinator.codeReviewCoordinatorWorkflow;
-export const prCodeReviewWorkflow = prCodeReview.prCodeReviewWorkflow;
 import * as delivery from "./delivery.ts";
 export const {
+  codeReviewCoordinatorWorkflow,
+  prCodeReviewWorkflow,
   deliveryDeploymentWorkflow,
   deliveryDispatchWorkflow,
+  deliveryHousekeepingWorkflow,
   deliveryWorkerRecoveryWorkflow,
   deliveryForumBaselineWorkflow,
   deliveryPlatformRecoveryWorkflow,
   deliveryHandoffWorkflow,
-} = { ...delivery };
+} = { ...codeReviewCoordinator, ...prCodeReview, ...delivery };
 import * as analyticsWorkflows from "./infra/analytics.ts";
 import * as streambot from "./streambot/streambot.ts";
 export const {

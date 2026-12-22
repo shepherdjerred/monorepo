@@ -8,6 +8,10 @@ import { WORKFLOW_TASK_POLLER_BEHAVIOR } from "./shared/infra/worker-options.ts"
 import type { TemporalBootstrap } from "./shared/infra/temporal-bootstrap.ts";
 import type { QueueWorkerDefinition } from "./worker-config.ts";
 import { activityErrorInterceptor } from "./observability/activity-errors.ts";
+import {
+  slotWatchdog,
+  type SlotWatchdog,
+} from "./observability/watchdog/slot-watchdog.ts";
 
 type TemporalWorkerTracing = ReturnType<typeof createTemporalWorkerTracing>;
 
@@ -18,6 +22,7 @@ export type CreateQueueWorkerOptions = {
   readonly domainTaggingInterceptorPath: string;
   readonly bootstrap: TemporalBootstrap;
   readonly temporalTracing: TemporalWorkerTracing | undefined;
+  readonly slotWatchdog?: SlotWatchdog;
 };
 
 export async function createQueueWorker(
@@ -72,6 +77,12 @@ export async function createQueueWorker(
           }),
     });
   }
+  const watchdog = options.slotWatchdog ?? slotWatchdog;
+  const slotWatchdogInterceptor = watchdog.registerWorker({
+    workerRole: definition.role,
+    taskQueue: definition.taskQueue,
+    maxConcurrent: definition.maxConcurrentActivityTaskExecutions ?? 0,
+  });
   return await Worker.create({
     connection,
     namespace,
@@ -82,6 +93,7 @@ export async function createQueueWorker(
     taskQueue: definition.taskQueue,
     interceptors: {
       activity: [
+        slotWatchdogInterceptor,
         activityErrorInterceptor,
         ...(temporalTracing?.activity ?? []),
       ],

@@ -39,6 +39,7 @@ describe("workflow bundle", () => {
       "httpAgentChatWorkflow",
       "deliveryDeploymentWorkflow",
       "deliveryDispatchWorkflow",
+      "deliveryHousekeepingWorkflow",
       "reportStormPromotion",
       "reportStormPromotionAcceptance",
       "scanStormWeeklyNews",

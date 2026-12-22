@@ -174,11 +174,36 @@ describe("central Workflow schedule routing", () => {
 describe("central schedule routing", () => {
   test("Delivery bootstrap installs an explicitly paused dedicated dispatch Schedule", () => {
     const schedule = findScheduleById("delivery-dispatch");
-    expect(schedule.namespace).toBe("prod");
-    expect(schedule.taskQueue).toBe(TASK_QUEUES.DELIVERY_WORKFLOWS);
+    expect(schedule).toMatchObject({
+      namespace: "prod",
+      workflowType: "deliveryDispatchWorkflow",
+      timing: { kind: "interval", every: "1 minute" },
+      taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
+      overlap: ScheduleOverlapPolicy.SKIP,
+      workflowExecutionTimeout: "3 minutes",
+      catchupWindow: "5 minutes",
+    });
     expect(buildScheduleState(schedule, {}, undefined, false)).toEqual({
       paused: true,
       note: "Awaiting Delivery service activation, executor credentials and compatible Workflow workers",
+    });
+  });
+
+  test("Delivery housekeeping runs on its own dedicated Schedule isolated from dispatch", () => {
+    const schedule = findScheduleById("delivery-housekeeping");
+    expect(schedule).toMatchObject({
+      namespace: "prod",
+      workflowType: "deliveryHousekeepingWorkflow",
+      args: [],
+      timing: { kind: "interval", every: "1 minute" },
+      taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
+      overlap: ScheduleOverlapPolicy.SKIP,
+      workflowExecutionTimeout: "5 minutes",
+      catchupWindow: "5 minutes",
+    });
+    expect(schedule.memo.length).toBeGreaterThan(0);
+    expect(buildScheduleState(schedule, {}, undefined, false)).toEqual({
+      paused: false,
     });
   });
   it.each([
@@ -675,6 +700,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "reportStormPromotion",
   "publishStormWeeklyNews",
   "deliveryDispatchWorkflow",
+  "deliveryHousekeepingWorkflow",
   "maintainStormForumWorkflow",
   "fetchSkillCappedManifest",
   "runFeedsRefreshWorkflow",
