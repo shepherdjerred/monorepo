@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { expect, test } from "vitest";
 import { DeliveryClientError } from "../../../packages/delivery/src/shared/client-error.ts";
 import { ArtifactVersionSchema } from "../../../packages/delivery/src/shared/artifact-contract.ts";
@@ -9,6 +10,7 @@ import {
 } from "../../../scripts/lib/image-pin-catalog.ts";
 import { publicationOwners } from "../../../packages/ops-model/src/delivery-catalog/publication-owners.ts";
 import {
+  RETAINABLE_IMAGE_CONCURRENCY,
   currentPipelineNumber,
   readRetainableImages,
 } from "./live-version-catalog.ts";
@@ -205,4 +207,47 @@ test("retained images are looked up under their Delivery catalog owners", async 
   expect(queried.some((entry) => entry.includes("discord-plays-"))).toBe(false);
   expect(imageIdentity("redlib").serviceId).toBe("redlib");
   expect(imageIdentity("golink").serviceId).toBe("golink");
+});
+
+test("retainable image lookups cap in-flight Delivery concurrency", async () => {
+  const owners = publicationOwners();
+  const activeTargets = CANONICAL_IMAGE_TARGETS.filter((name) =>
+    owners.imageActive(name),
+  );
+  let inFlight = 0;
+  let peakInFlight = 0;
+  const inventory = await readRetainableImages(
+    async (query) => {
+      inFlight += 1;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      await delay(5);
+      inFlight -= 1;
+      return original(query.component.slice("image:".length));
+    },
+    43,
+    owners,
+  );
+  expect(peakInFlight).toBeGreaterThan(1);
+  expect(peakInFlight).toBeLessThanOrEqual(RETAINABLE_IMAGE_CONCURRENCY);
+  expect([...inventory.keys()]).toEqual(activeTargets);
+});
+
+test("retainable image lookups stop claiming new targets after a worker fails", async () => {
+  const owners = publicationOwners();
+  let started = 0;
+  await expect(
+    readRetainableImages(
+      async (query) => {
+        started += 1;
+        if (started === 1)
+          throw new DeliveryClientError(500, "INTERNAL", "boom");
+        await delay(10);
+        return original(query.component.slice("image:".length));
+      },
+      43,
+      owners,
+    ),
+  ).rejects.toThrow("boom");
+  await delay(25);
+  expect(started).toBeLessThanOrEqual(RETAINABLE_IMAGE_CONCURRENCY);
 });

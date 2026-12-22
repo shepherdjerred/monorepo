@@ -34,6 +34,7 @@ import {
   fetchChartMuseumRelease,
   type ChartMuseumRelease,
 } from "./helm-chartmuseum-inventory.ts";
+import { mapWithConcurrency } from "./bounded-map.ts";
 
 const BUILD_REVISION_RE = /^2\.0\.0-[1-9]\d*$/u;
 
@@ -401,36 +402,34 @@ export async function deliveryChartBase(
  * never registered are never a base; only this same producer's own archive (a
  * retry) is compared directly.
  */
+export const PLANNING_BASE_CONCURRENCY = 6;
+
 export async function planningBases(
   inputs: readonly ChartInput[],
   options: ChartPlanningOptions,
 ): Promise<ReadonlyMap<string, ChartPlanningBase>> {
   const bases = new Map<string, ChartPlanningBase>();
   if (options.dryRun) return bases;
-  const entries = await Promise.all(
-    inputs.map(async (input) => {
+  const { client, pipelineNumber, owners } = options;
+  const entries = await mapWithConcurrency(
+    inputs,
+    PLANNING_BASE_CONCURRENCY,
+    async (input) => {
       const latest = options.inventory.get(input.name);
-      if (!options.deliveryCatalog)
+      if (!options.deliveryCatalog || latest?.version === options.version)
         return [
           input.name,
           latest === undefined ? undefined : await options.archive(input.name),
         ] as const;
-      if (latest?.version === options.version)
-        return [input.name, await options.archive(input.name)] as const;
-      if (options.client === undefined || options.pipelineNumber === undefined)
+      if (client === undefined || pipelineNumber === undefined)
         throw new Error(
           "Delivery catalog planning requires a Delivery client and this CI pipeline",
         );
       return [
         input.name,
-        await deliveryChartBase(
-          options.client,
-          input.name,
-          options.pipelineNumber,
-          options.owners,
-        ),
+        await deliveryChartBase(client, input.name, pipelineNumber, owners),
       ] as const;
-    }),
+    },
   );
   for (const [name, base] of entries)
     if (base !== undefined) bases.set(name, base);
