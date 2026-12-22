@@ -15,8 +15,14 @@ Clone the monorepo to `~/Git/monorepo`, then from PowerShell:
 
 It installs Git, PowerShell 7, chezmoi, MSYS2 and noctty with winget, installs
 fish into MSYS2, turns on Developer Mode and Win32 long paths
-(`LongPathsEnabled = 1`), applies this source, installs the Fisher plugins, and
-installs the Ubuntu WSL distro. Re-running it is safe.
+(`LongPathsEnabled = 1`), clears Windows OpenSSH's `EnforceRedirectionTrust`
+IFEO flag (`MitigationOptions` byte 18 bit `0x10` on `sshd.exe`) so Bun's
+isolated-linker symlinks do not fail with Win32 Error 448
+(`ERROR_UNTRUSTED_MOUNT_POINT`) over SSH, applies this source, installs the
+Fisher plugins, and installs the Ubuntu WSL distro. Re-running it is safe.
+`run_after_reconcile-sshd-redirection-guard.ps1.tmpl` checks that registry flag
+on every `chezmoi apply` (clearing it automatically when elevated or warning
+without a UAC prompt if a Windows Update restores it).
 
 ## Agent skills
 

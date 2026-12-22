@@ -16,6 +16,13 @@ Host desktop
   ServerAliveCountMax 3
 {{- end }}
 
+# Macs on the tailnet use Tailscale SSH, which is already authenticated by
+# WireGuard node keys and tailnet ACLs. accept-new records a peer's host key on
+# first non-interactive contact (BatchMode=yes) while still rejecting later key
+# changes. Keep desktop excluded so its pinned OpenSSH host key stays strict.
+Host macbook karpathy jobs *.tailnet-1a49.ts.net !desktop.tailnet-1a49.ts.net
+  StrictHostKeyChecking accept-new
+
 Host *
   # macOS's /etc/ssh/crypto.conf prepends classical ecdh-sha2-nistp256 to the
   # KEX list. This file is parsed first and ssh keeps the first value, so
