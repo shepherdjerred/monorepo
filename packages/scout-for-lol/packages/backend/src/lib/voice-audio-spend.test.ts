@@ -93,7 +93,7 @@ describe("voice-audio-spend", () => {
     const pcm16k = new Float32Array(3200);
     const result = await transcribeHeld({
       ownerId: OWNER,
-      apiKey: "sk-test",
+      credential: { apiKey: "sk-test" },
       pcm16k,
       runId: RUN_ID,
       signal: new AbortController().signal,
@@ -123,7 +123,7 @@ describe("voice-audio-spend", () => {
   test("transcribeHeld defers settlement until settle() is called once when deferSettle is true", async () => {
     const result = await transcribeHeld({
       ownerId: OWNER,
-      apiKey: "sk-test",
+      credential: { apiKey: "sk-test" },
       pcm16k: new Float32Array(1600),
       durationMs: 100,
       deferSettle: true,
@@ -148,7 +148,7 @@ describe("voice-audio-spend", () => {
 
     const result = await transcribeHeld({
       ownerId: OWNER,
-      apiKey: "sk-test",
+      credential: { apiKey: "sk-test" },
       pcm16k: new Float32Array(1600),
       signal: new AbortController().signal,
     });
@@ -162,7 +162,7 @@ describe("voice-audio-spend", () => {
     mocks.transcribeVoiceQuestion.mockRejectedValueOnce(new Error("HTTP 500"));
     const failed = await transcribeHeld({
       ownerId: OWNER,
-      apiKey: "sk-test",
+      credential: { apiKey: "sk-test" },
       pcm16k: new Float32Array(1600),
       signal: new AbortController().signal,
     });
@@ -177,7 +177,7 @@ describe("voice-audio-spend", () => {
     );
     const quota = await transcribeHeld({
       ownerId: OWNER,
-      apiKey: "sk-test",
+      credential: { apiKey: "sk-test" },
       pcm16k: new Float32Array(1600),
       signal: new AbortController().signal,
     });
@@ -194,7 +194,7 @@ describe("voice-audio-spend", () => {
     });
     const aborted = await transcribeHeld({
       ownerId: OWNER,
-      apiKey: "sk-test",
+      credential: { apiKey: "sk-test" },
       pcm16k: new Float32Array(1600),
       signal: controller.signal,
     });
@@ -215,7 +215,7 @@ describe("voice-audio-spend", () => {
 
     const result = await speakHeld({
       ownerId: OWNER,
-      apiKey: "sk-test",
+      credential: { apiKey: "sk-test" },
       runId: RUN_ID,
       text,
       signal: new AbortController().signal,
@@ -239,7 +239,7 @@ describe("voice-audio-spend", () => {
     mocks.reserveExploreAudio.mockRejectedValueOnce(new ExploreBudgetError());
     const budgeted = await speakHeld({
       ownerId: OWNER,
-      apiKey: "sk-test",
+      credential: { apiKey: "sk-test" },
       text: "Hello",
       signal: new AbortController().signal,
     });
@@ -249,7 +249,7 @@ describe("voice-audio-spend", () => {
     mocks.synthesizeVoiceAnswer.mockRejectedValueOnce(new Error("HTTP 500"));
     const failed = await speakHeld({
       ownerId: OWNER,
-      apiKey: "sk-test",
+      credential: { apiKey: "sk-test" },
       text: "Hello",
       signal: new AbortController().signal,
     });
@@ -260,5 +260,34 @@ describe("voice-audio-spend", () => {
     });
     expect(mocks.releaseExploreAudio).toHaveBeenCalledTimes(1);
     expect(mocks.settleExploreAudio).not.toHaveBeenCalled();
+  });
+});
+
+describe("voice-audio-spend provider endpoint", () => {
+  test("the gateway endpoint and caller header reach both provider calls", async () => {
+    const credential = {
+      apiKey: "scout-virtual-key",
+      baseUrl: "http://llm-gateway.test:7480/openai",
+      headers: { "X-LLM-Caller": "scout-beta-voice" },
+    };
+    await transcribeHeld({
+      ownerId: OWNER,
+      credential,
+      pcm16k: new Float32Array(1600),
+      signal: new AbortController().signal,
+    });
+    await speakHeld({
+      ownerId: OWNER,
+      credential,
+      text: "Ahri wins.",
+      signal: new AbortController().signal,
+    });
+
+    expect(mocks.transcribeVoiceQuestion).toHaveBeenCalledWith(
+      expect.objectContaining(credential),
+    );
+    expect(mocks.synthesizeVoiceAnswer).toHaveBeenCalledWith(
+      expect.objectContaining(credential),
+    );
   });
 });

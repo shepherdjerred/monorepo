@@ -185,7 +185,7 @@ beforeEach(() => {
     },
     spokenContent: null,
   });
-  mocks.voiceCredential.mockResolvedValue("sk-test-voice");
+  mocks.voiceCredential.mockResolvedValue({ apiKey: "sk-test-voice" });
   mocks.reserveAudio.mockImplementation(
     (input: { model: string; audioMs: number }) =>
       Promise.resolve({ id: "hold", model: input.model, amount: 1 }),

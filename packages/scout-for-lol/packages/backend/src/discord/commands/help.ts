@@ -1,3 +1,4 @@
+import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import configuration from "#src/configuration.ts";
 import { isPolicyEnabled, type FlagName } from "#src/configuration/flags.ts";
 import type { CommandReply } from "#src/discord/commands/define-command.ts";
@@ -90,9 +91,11 @@ const flagGatedCommands: {
     entry: '`/scout join` · `/scout leave` — "Hey Scout" voice questions',
     // Not an activation gate — `voice_assistant_enabled` owns that. This only
     // avoids advertising a command that would answer "not configured in this
-    // deployment": without a Realtime credential the join cannot be served, so
-    // listing it would be a promise this pod cannot keep.
+    // deployment": without a gateway virtual key or a voice credential the
+    // join cannot be served, so listing it would be a promise this pod cannot
+    // keep.
     deploymentGate: () =>
+      providerCredentialsFromEnv().gateway !== undefined ||
       configuration.voiceAssistant.openAiApiKey !== undefined,
   },
 ];

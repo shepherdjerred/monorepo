@@ -152,7 +152,7 @@ function harness(
   const session = new ScoutVoiceSession({
     guildId: DiscordGuildIdSchema.parse("100000000000000001"),
     models: fakeLocalVoiceModels(),
-    openAiApiKey: "test-key",
+    credential: { apiKey: "test-key" },
     createAssistantAudio: input.createAssistantAudio ?? (() => sink),
     resolveUserProfile: () =>
       Promise.resolve({ username: "speaker", avatar: null }),

@@ -88,7 +88,7 @@ type VoiceUserProfile = { username: string; avatar: string | null };
 export type ScoutVoiceSessionOptions = {
   readonly guildId: DiscordGuildId;
   readonly models: LocalVoiceModels;
-  readonly openAiApiKey: string;
+  readonly credential: Parameters<typeof transcribeHeld>[0]["credential"];
   readonly createAssistantAudio: () => AssistantAudioSink;
   readonly resolveUserProfile: (userId: string) => Promise<VoiceUserProfile>;
   readonly feedbackClips?: SpokenFeedbackClips;
@@ -231,7 +231,7 @@ export class ScoutVoiceSession {
   ): Promise<boolean> {
     const spoken = await speakHeld({
       ownerId: DiscordAccountIdSchema.parse(speaker.userId),
-      apiKey: this.options.openAiApiKey,
+      credential: this.options.credential,
       runId,
       text,
       signal,
@@ -310,7 +310,7 @@ export class ScoutVoiceSession {
     const ownerId = DiscordAccountIdSchema.parse(turn.userId);
     const transcribed = await transcribeHeld({
       ownerId,
-      apiKey: this.options.openAiApiKey,
+      credential: this.options.credential,
       pcm16k: turn.pcm16k,
       signal: transaction.signal,
       timeoutMs: this.options.audioRequestTimeoutMs,
