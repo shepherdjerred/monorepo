@@ -194,6 +194,11 @@
       "inputs": [
         "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/storm-theme/assets/brand/windmill.png",
+        "$TURBO_ROOT$/packages/storm-theme/assets/brand/spawn-town.png",
+        "$TURBO_ROOT$/packages/storm-forum/assets/history/attachment-127.png",
+        "$TURBO_ROOT$/packages/storm-forum/assets/history/attachment-128.png",
+        "$TURBO_ROOT$/packages/storm-forum/assets/history/attachment-135.jpg",
         "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
         "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
         "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
@@ -245,6 +250,11 @@
       "inputs": [
         "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/storm-theme/assets/brand/windmill.png",
+        "$TURBO_ROOT$/packages/storm-theme/assets/brand/spawn-town.png",
+        "$TURBO_ROOT$/packages/storm-forum/assets/history/attachment-127.png",
+        "$TURBO_ROOT$/packages/storm-forum/assets/history/attachment-128.png",
+        "$TURBO_ROOT$/packages/storm-forum/assets/history/attachment-135.jpg",
         "$TURBO_ROOT$/packages/mc-harness/src/protocol/evidence-contract.json",
         "$TURBO_ROOT$/packages/storm-brain/contracts/**",
         "contracts/**",

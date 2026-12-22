@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["bun"],
+    "jsx": "react-jsx",
     "noEmit": true
   },
   "include": [
@@ -10,6 +11,8 @@
     "tools/**/*.ts",
     "tests/**/*.ts",
     "playtests/**/*.ts",
+    "promotion/**/*.ts",
+    "promotion/**/*.tsx",
     "vitest.e2e.config.ts",
     "vitest.full.config.ts",
     "vitest.startup.config.ts",
