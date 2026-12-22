@@ -201,7 +201,7 @@ const ORPHAN_PR_AGENT = "claude-code:pr-owner";
 function agentRecord(
   overrides: Partial<AgentRecord> & Pick<AgentRecord, "id" | "key" | "name">,
 ): AgentRecord {
-  return { ...SAMPLE_AGENT, ...overrides };
+  return { ...SAMPLE_AGENT, metadata: {}, ...overrides };
 }
 
 function ownershipLink(input: {
@@ -308,6 +308,7 @@ const EMPTY_OWNERSHIP = {
   agent: { ...SAMPLE_AGENT, status: "stale" },
   root: {
     ...SAMPLE_AGENT,
+    metadata: {},
     status: "stale",
     name: "Stale Root",
   },
