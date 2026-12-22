@@ -10,6 +10,7 @@ import {
   inspectInstalledExtensions,
   loadExtensionManifest,
 } from "#engine/extensions.ts";
+import { BrowserPolicyError } from "#security/policy.ts";
 
 export class BrowserEnvironment {
   binaryPath: string | null = null;
@@ -44,12 +45,37 @@ export class BrowserEnvironment {
     readonly dirs: string[];
     readonly ids: string[];
   }> {
-    if (!want || !this.adapter.supportsExtensions) return { dirs: [], ids: [] };
-    if (this.cachedExtensions.length === 0) await this.refresh();
-    const installed = this.cachedExtensions.filter((ext) => ext.installed);
+    if (!want) return { dirs: [], ids: [] };
+    if (!this.adapter.supportsExtensions) {
+      throw new BrowserPolicyError(
+        "BAD_REQUEST",
+        "Browser extensions were requested, but the active engine does not support extensions",
+      );
+    }
+    if (
+      this.cachedExtensions.length === 0 ||
+      this.cachedExtensions.some((ext) => !ext.installed)
+    ) {
+      await this.refresh();
+    }
+    if (this.cachedExtensions.length === 0) {
+      throw new BrowserPolicyError(
+        "BAD_REQUEST",
+        "Browser extensions were requested, but no extensions manifest was loaded; run `toolkit browser setup`",
+      );
+    }
+    const missing = this.cachedExtensions
+      .filter((ext) => !ext.installed)
+      .map((ext) => ext.id);
+    if (missing.length > 0) {
+      throw new BrowserPolicyError(
+        "BAD_REQUEST",
+        `Requested browser extensions are not installed (${missing.join(", ")}); run \`toolkit browser setup\``,
+      );
+    }
     return {
-      dirs: installed.map((e) => e.path),
-      ids: installed.map((e) => e.id),
+      dirs: this.cachedExtensions.map((e) => e.path),
+      ids: this.cachedExtensions.map((e) => e.id),
     };
   }
 }

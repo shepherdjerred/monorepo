@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { Browser } from "patchright-core";
 import type { BrowserEvent } from "#contract/fleet-schemas.ts";
@@ -13,16 +13,19 @@ import {
 } from "#contract/schemas.ts";
 import type { BrowserEngineAdapter } from "#engine/adapter.ts";
 import {
-  DEFAULT_PROFILE_IDLE_TTL_SECONDS,
-  DEFAULT_SESSION_TTL_SECONDS,
-} from "#protocol/paths.ts";
-import {
   assertAllowedProfile,
   assertScopeCapability,
   type BrowserCapability,
   BrowserPolicyError,
 } from "#security/policy.ts";
-import { formatSessionInfo, launchEphemeralContext } from "./session-launch.ts";
+import {
+  assertScopeOwnsSession,
+  buildEphemeralSessionRecord,
+  cleanupSessionRecord,
+  formatSessionInfo,
+  launchEphemeralContext,
+  launchPersistentProfileSession,
+} from "./session-launch.ts";
 import {
   bestEffort,
   BrowserNotFoundError,
@@ -55,6 +58,12 @@ export type PoolRuntimeConfig = {
 export class SessionPool {
   readonly sessions = new Map<string, ManagedSession>();
   readonly profileSessions = new Map<string, string>();
+  private readonly pendingProfileStarts = new Map<
+    string,
+    Promise<SessionInfo>
+  >();
+  private inFlightEphemeral = 0;
+  private inFlightPersistent = 0;
   private sharedBrowser: Browser | null = null;
   private sharedBrowserPending: Promise<Browser> | null = null;
 
@@ -97,17 +106,39 @@ export class SessionPool {
     return count;
   }
 
+  private reserveSlot(
+    mode: "ephemeral-pool" | "persistent-profile",
+  ): () => void {
+    const isPersistent = mode === "persistent-profile";
+    const cap = isPersistent
+      ? this.cfg.maxPersistentBrowsers
+      : this.cfg.maxEphemeralContexts;
+    const inFlight = isPersistent
+      ? this.inFlightPersistent
+      : this.inFlightEphemeral;
+    if (this.countByMode(mode) + inFlight >= cap) {
+      throw new BrowserPolicyError(
+        "FORBIDDEN",
+        `${isPersistent ? "Persistent browser" : "Ephemeral context"} cap (${String(cap)}) reached`,
+      );
+    }
+    if (isPersistent) this.inFlightPersistent += 1;
+    else this.inFlightEphemeral += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (isPersistent) this.inFlightPersistent -= 1;
+      else this.inFlightEphemeral -= 1;
+    };
+  }
+
   getOwnedSession(scope: ScopeName, sessionId: string): ManagedSession {
     const session = this.sessions.get(sessionId);
     if (session === undefined) {
       throw new BrowserNotFoundError(`Session "${sessionId}" not found`);
     }
-    if (scope !== "local" && scope !== "hub" && session.scope !== scope) {
-      throw new BrowserPolicyError(
-        "FORBIDDEN",
-        `Scope "${scope}" cannot access session "${sessionId}"`,
-      );
-    }
+    assertScopeOwnsSession(scope, session, "access");
     return session;
   }
 
@@ -121,32 +152,19 @@ export class SessionPool {
     return out;
   }
 
-  private async cleanupRecord(sessionId: string): Promise<void> {
-    const session = this.sessions.get(sessionId);
-    if (session === undefined) return;
-    this.sessions.delete(sessionId);
-    if (
-      session.profileName !== null &&
-      this.profileSessions.get(session.profileName) === sessionId
-    ) {
-      this.profileSessions.delete(session.profileName);
-    }
-    for (const tabId of session.tabIds) this.cfg.tabs.delete(tabId);
-    if (session.tempProfileDir !== null) {
-      const dir = session.tempProfileDir;
-      await bestEffort(() => rm(dir, { recursive: true, force: true }));
-    }
+  private cleanupRecord(sessionId: string): Promise<void> {
+    return cleanupSessionRecord({
+      sessionId,
+      sessions: this.sessions,
+      profileSessions: this.profileSessions,
+      tabs: this.cfg.tabs,
+    });
   }
 
   async revokeSession(scope: ScopeName, sessionId: string): Promise<boolean> {
     const session = this.sessions.get(sessionId);
     if (session === undefined) return false;
-    if (scope !== "local" && scope !== "hub" && session.scope !== scope) {
-      throw new BrowserPolicyError(
-        "FORBIDDEN",
-        `Scope "${scope}" cannot revoke session "${sessionId}"`,
-      );
-    }
+    assertScopeOwnsSession(scope, session, "revoke");
     await this.cleanupRecord(sessionId);
     await bestEffort(() => session.context.close());
     this.cfg.recordEvent({
@@ -183,59 +201,91 @@ export class SessionPool {
       });
     }
 
+    const targetMode =
+      input.extensions || input.headed
+        ? "persistent-profile"
+        : "ephemeral-pool";
+    const releaseSlot = this.reserveSlot(targetMode);
     const sessionId = `ses_${randomUUID().slice(0, 12)}`;
-    const recordVideoDir = input.recordVideo
-      ? path.join(this.cfg.recordingsDir, sessionId)
-      : undefined;
-    if (recordVideoDir !== undefined) {
-      await mkdir(recordVideoDir, { recursive: true });
+    try {
+      const recordVideoDir = input.recordVideo
+        ? path.join(this.cfg.recordingsDir, sessionId)
+        : undefined;
+      if (recordVideoDir !== undefined) {
+        await mkdir(recordVideoDir, { recursive: true });
+      }
+      const launched = await launchEphemeralContext({
+        sessionId,
+        input,
+        recordVideoDir,
+        adapter: this.cfg.adapter,
+        useXvfbForStealth: this.cfg.useXvfbForStealth,
+        ensureSharedBrowser: () => this.ensureSharedBrowser(),
+        getBinaryPath: this.cfg.getBinaryPath,
+        getExtensionDirs: this.cfg.getExtensionDirs,
+      });
+      const session = buildEphemeralSessionRecord({
+        sessionId,
+        scope,
+        input,
+        launched,
+        recordVideoDir,
+      });
+      this.sessions.set(sessionId, session);
+      launched.context.on("close", () => {
+        void this.cleanupRecord(sessionId);
+      });
+      this.cfg.recordEvent({
+        kind: "session_created",
+        sessionId,
+        profileName: null,
+        agentId: session.agentId,
+        url: null,
+        detail: `Created ${launched.mode} session (${scope})`,
+      });
+      return formatSessionInfo(session);
+    } finally {
+      releaseSlot();
     }
-    const launched = await launchEphemeralContext({
-      sessionId,
-      input,
-      recordVideoDir,
-      adapter: this.cfg.adapter,
-      useXvfbForStealth: this.cfg.useXvfbForStealth,
-      maxEphemeralContexts: this.cfg.maxEphemeralContexts,
-      maxPersistentBrowsers: this.cfg.maxPersistentBrowsers,
-      countByMode: (mode) => this.countByMode(mode),
-      ensureSharedBrowser: () => this.ensureSharedBrowser(),
-      getBinaryPath: this.cfg.getBinaryPath,
-      getExtensionDirs: this.cfg.getExtensionDirs,
-    });
-    const now = Date.now();
-    const session: ManagedSession = {
-      id: sessionId,
-      agentId: input.agentId ?? null,
-      worktree: input.worktree ?? null,
-      scope,
-      engine: input.engine,
-      mode: launched.mode,
-      profileName: null,
-      headed: input.headed,
-      humanize: input.humanize,
-      extensionsLoaded: launched.extensionsLoaded,
-      context: launched.context,
-      tempProfileDir: launched.tempProfileDir,
-      recordVideoDir: recordVideoDir ?? null,
-      tabIds: new Set<string>(),
-      createdAt: new Date(now).toISOString(),
-      lastActiveAt: now,
-      ttlMs: (input.ttlSeconds ?? DEFAULT_SESSION_TTL_SECONDS) * 1000,
-    };
-    this.sessions.set(sessionId, session);
-    launched.context.on("close", () => {
-      void this.cleanupRecord(sessionId);
-    });
-    this.cfg.recordEvent({
-      kind: "session_created",
-      sessionId,
-      profileName: null,
-      agentId: session.agentId,
-      url: null,
-      detail: `Created ${launched.mode} session (${scope})`,
-    });
-    return formatSessionInfo(session);
+  }
+
+  private async launchProfileLocked(
+    scope: ScopeName,
+    name: string,
+    input: StartProfileInput,
+    releaseSlot: () => void,
+  ): Promise<SessionInfo> {
+    try {
+      const sessionId = `ses_${randomUUID().slice(0, 12)}`;
+      const session = await launchPersistentProfileSession({
+        sessionId,
+        scope,
+        name,
+        input,
+        profilesDir: this.cfg.profilesDir,
+        adapter: this.cfg.adapter,
+        useXvfbForStealth: this.cfg.useXvfbForStealth,
+        getBinaryPath: this.cfg.getBinaryPath,
+        getExtensionDirs: this.cfg.getExtensionDirs,
+      });
+      this.sessions.set(sessionId, session);
+      this.profileSessions.set(name, sessionId);
+      session.context.on("close", () => {
+        void this.cleanupRecord(sessionId);
+      });
+      this.cfg.recordEvent({
+        kind: "profile_started",
+        sessionId,
+        profileName: name,
+        agentId: session.agentId,
+        url: null,
+        detail: `Started profile "${name}"`,
+      });
+      return formatSessionInfo(session);
+    } finally {
+      this.pendingProfileStarts.delete(name);
+      releaseSlot();
+    }
   }
 
   async startProfile(
@@ -256,63 +306,14 @@ export class SessionPool {
       }
       this.profileSessions.delete(name);
     }
-    if (
-      this.countByMode("persistent-profile") >= this.cfg.maxPersistentBrowsers
-    ) {
-      throw new BrowserPolicyError(
-        "FORBIDDEN",
-        `Persistent browser cap (${String(this.cfg.maxPersistentBrowsers)}) reached`,
-      );
+    const pending = this.pendingProfileStarts.get(name);
+    if (pending !== undefined) {
+      return pending;
     }
-    const profileDir = path.join(this.cfg.profilesDir, name);
-    await mkdir(profileDir, { recursive: true });
-    const [binaryPath, ext] = await Promise.all([
-      this.cfg.getBinaryPath(),
-      this.cfg.getExtensionDirs(input.extensions),
-    ]);
-    const sessionId = `ses_${randomUUID().slice(0, 12)}`;
-    const context = await this.cfg.adapter.launchPersistentContext({
-      profileDir,
-      ...(binaryPath === null ? {} : { executablePath: binaryPath }),
-      headless: !input.headed,
-      useXvfb: !input.headed && this.cfg.useXvfbForStealth,
-      extensionDirs: ext.dirs,
-      viewport: input.viewport,
-    });
-    const now = Date.now();
-    const session: ManagedSession = {
-      id: sessionId,
-      agentId: input.agentId ?? null,
-      worktree: null,
-      scope,
-      engine: "chromium",
-      mode: "persistent-profile",
-      profileName: name,
-      headed: input.headed,
-      humanize: input.humanize,
-      extensionsLoaded: ext.ids,
-      context,
-      tempProfileDir: null,
-      recordVideoDir: null,
-      tabIds: new Set<string>(),
-      createdAt: new Date(now).toISOString(),
-      lastActiveAt: now,
-      ttlMs: DEFAULT_PROFILE_IDLE_TTL_SECONDS * 1000,
-    };
-    this.sessions.set(sessionId, session);
-    this.profileSessions.set(name, sessionId);
-    context.on("close", () => {
-      void this.cleanupRecord(sessionId);
-    });
-    this.cfg.recordEvent({
-      kind: "profile_started",
-      sessionId,
-      profileName: name,
-      agentId: session.agentId,
-      url: null,
-      detail: `Started profile "${name}"`,
-    });
-    return formatSessionInfo(session);
+    const releaseSlot = this.reserveSlot("persistent-profile");
+    const promise = this.launchProfileLocked(scope, name, input, releaseSlot);
+    this.pendingProfileStarts.set(name, promise);
+    return promise;
   }
 
   async stopProfile(scope: ScopeName, rawName: string): Promise<boolean> {

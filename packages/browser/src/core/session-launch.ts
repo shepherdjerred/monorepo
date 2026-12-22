@@ -1,11 +1,84 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Browser, BrowserContext } from "patchright-core";
-import type { CreateSessionInput, SessionInfo } from "#contract/schemas.ts";
+import type {
+  CreateSessionInput,
+  ScopeName,
+  SessionInfo,
+  StartProfileInput,
+} from "#contract/schemas.ts";
 import type { BrowserEngineAdapter } from "#engine/adapter.ts";
+import {
+  DEFAULT_PROFILE_IDLE_TTL_SECONDS,
+  DEFAULT_SESSION_TTL_SECONDS,
+} from "#protocol/paths.ts";
 import { BrowserPolicyError } from "#security/policy.ts";
-import type { ManagedSession } from "./types.ts";
+import { bestEffort, type ManagedSession, type ManagedTab } from "./types.ts";
+
+export function assertScopeOwnsSession(
+  scope: ScopeName,
+  session: ManagedSession,
+  action: "access" | "revoke",
+): void {
+  if (scope !== "local" && scope !== "hub" && session.scope !== scope) {
+    throw new BrowserPolicyError(
+      "FORBIDDEN",
+      `Scope "${scope}" cannot ${action} session "${session.id}"`,
+    );
+  }
+}
+
+export async function cleanupSessionRecord(options: {
+  readonly sessionId: string;
+  readonly sessions: Map<string, ManagedSession>;
+  readonly profileSessions: Map<string, string>;
+  readonly tabs: Map<string, ManagedTab>;
+}): Promise<void> {
+  const session = options.sessions.get(options.sessionId);
+  if (session === undefined) return;
+  options.sessions.delete(options.sessionId);
+  if (
+    session.profileName !== null &&
+    options.profileSessions.get(session.profileName) === options.sessionId
+  ) {
+    options.profileSessions.delete(session.profileName);
+  }
+  for (const tabId of session.tabIds) options.tabs.delete(tabId);
+  if (session.tempProfileDir !== null) {
+    const dir = session.tempProfileDir;
+    await bestEffort(() => rm(dir, { recursive: true, force: true }));
+  }
+}
+
+export function buildEphemeralSessionRecord(options: {
+  readonly sessionId: string;
+  readonly scope: ScopeName;
+  readonly input: CreateSessionInput;
+  readonly launched: LaunchedContextResult;
+  readonly recordVideoDir: string | undefined;
+}): ManagedSession {
+  const now = Date.now();
+  return {
+    id: options.sessionId,
+    agentId: options.input.agentId ?? null,
+    worktree: options.input.worktree ?? null,
+    scope: options.scope,
+    engine: options.input.engine,
+    mode: options.launched.mode,
+    profileName: null,
+    headed: options.input.headed,
+    humanize: options.input.humanize,
+    extensionsLoaded: options.launched.extensionsLoaded,
+    context: options.launched.context,
+    tempProfileDir: options.launched.tempProfileDir,
+    recordVideoDir: options.recordVideoDir ?? null,
+    tabIds: new Set<string>(),
+    createdAt: new Date(now).toISOString(),
+    lastActiveAt: now,
+    ttlMs: (options.input.ttlSeconds ?? DEFAULT_SESSION_TTL_SECONDS) * 1000,
+  };
+}
 
 export function formatSessionInfo(s: ManagedSession): SessionInfo {
   return {
@@ -38,11 +111,6 @@ export async function launchEphemeralContext(options: {
   readonly recordVideoDir: string | undefined;
   readonly adapter: BrowserEngineAdapter;
   readonly useXvfbForStealth: boolean;
-  readonly maxEphemeralContexts: number;
-  readonly maxPersistentBrowsers: number;
-  readonly countByMode: (
-    mode: "ephemeral-pool" | "persistent-profile",
-  ) => number;
   readonly ensureSharedBrowser: () => Promise<Browser>;
   readonly getBinaryPath: () => Promise<string | null>;
   readonly getExtensionDirs: (want: boolean) => Promise<{
@@ -52,14 +120,6 @@ export async function launchEphemeralContext(options: {
 }): Promise<LaunchedContextResult> {
   const { input } = options;
   if (input.extensions || input.headed) {
-    if (
-      options.countByMode("persistent-profile") >= options.maxPersistentBrowsers
-    ) {
-      throw new BrowserPolicyError(
-        "FORBIDDEN",
-        `Persistent browser cap (${String(options.maxPersistentBrowsers)}) reached`,
-      );
-    }
     const [binaryPath, ext] = await Promise.all([
       options.getBinaryPath(),
       options.getExtensionDirs(input.extensions),
@@ -87,12 +147,6 @@ export async function launchEphemeralContext(options: {
     };
   }
 
-  if (options.countByMode("ephemeral-pool") >= options.maxEphemeralContexts) {
-    throw new BrowserPolicyError(
-      "FORBIDDEN",
-      `Ephemeral context cap (${String(options.maxEphemeralContexts)}) reached`,
-    );
-  }
   const browser = await options.ensureSharedBrowser();
   const context = await options.adapter.createIsolatedContext(browser, {
     viewport: input.viewport,
@@ -104,5 +158,55 @@ export async function launchEphemeralContext(options: {
     mode: "ephemeral-pool",
     tempProfileDir: null,
     extensionsLoaded: [],
+  };
+}
+
+export async function launchPersistentProfileSession(options: {
+  readonly sessionId: string;
+  readonly scope: ScopeName;
+  readonly name: string;
+  readonly input: StartProfileInput;
+  readonly profilesDir: string;
+  readonly adapter: BrowserEngineAdapter;
+  readonly useXvfbForStealth: boolean;
+  readonly getBinaryPath: () => Promise<string | null>;
+  readonly getExtensionDirs: (want: boolean) => Promise<{
+    readonly dirs: string[];
+    readonly ids: string[];
+  }>;
+}): Promise<ManagedSession> {
+  const profileDir = path.join(options.profilesDir, options.name);
+  await mkdir(profileDir, { recursive: true });
+  const [binaryPath, ext] = await Promise.all([
+    options.getBinaryPath(),
+    options.getExtensionDirs(options.input.extensions),
+  ]);
+  const context = await options.adapter.launchPersistentContext({
+    profileDir,
+    ...(binaryPath === null ? {} : { executablePath: binaryPath }),
+    headless: !options.input.headed,
+    useXvfb: !options.input.headed && options.useXvfbForStealth,
+    extensionDirs: ext.dirs,
+    viewport: options.input.viewport,
+  });
+  const now = Date.now();
+  return {
+    id: options.sessionId,
+    agentId: options.input.agentId ?? null,
+    worktree: null,
+    scope: options.scope,
+    engine: "chromium",
+    mode: "persistent-profile",
+    profileName: options.name,
+    headed: options.input.headed,
+    humanize: options.input.humanize,
+    extensionsLoaded: ext.ids,
+    context,
+    tempProfileDir: null,
+    recordVideoDir: null,
+    tabIds: new Set<string>(),
+    createdAt: new Date(now).toISOString(),
+    lastActiveAt: now,
+    ttlMs: DEFAULT_PROFILE_IDLE_TTL_SECONDS * 1000,
   };
 }
