@@ -918,6 +918,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "temporal-owner-wakeup-enabled",
+      "owner": "platform",
+      "namespace": "temporal",
+      "source": "agents",
+      "purpose": "Emit deduplicated owner wakeup notifications from Temporal PR conflict and delivery-sync checks to Hub Agent Inbox (Temporal's side of agent-owner-wakeup-enabled, FM-1108).",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "woodpecker-source-incremental-enabled",
       "owner": "platform",
       "namespace": "woodpecker",
@@ -3978,6 +3990,30 @@
       "purpose": "JSON operational settings for autonomous Merge Train coalescing window, max batch/PR size, speculative overlap, and Merge-Train-First mode in Hub Merge Queue (FM-1088).",
       "type": "variant",
       "default": "{\"coalesceWindowSeconds\":60,\"maxBatchSize\":6,\"maxPrsPerTrain\":15,\"speculativeOverlap\":true,\"trainFirst\":false}",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "merge-train-flake-retry-enabled",
+      "owner": "alert-dashboard",
+      "namespace": "alert-dashboard",
+      "source": "merge",
+      "purpose": "Automatically retry a single-batch Merge Train once when only a browser/audit lane disjoint from the PR's changed files fails (FM-1108).",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "agent-owner-wakeup-enabled",
+      "owner": "alert-dashboard",
+      "namespace": "alert-dashboard",
+      "source": "agents",
+      "purpose": "Accept and deliver deduplicated owner wakeup notifications for PR conflicts, merge needs-action events, and ready-but-unqueued PRs in Hub Agents (FM-1108).",
+      "type": "boolean",
+      "default": true,
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []

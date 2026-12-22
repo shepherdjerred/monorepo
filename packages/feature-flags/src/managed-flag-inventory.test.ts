@@ -1040,6 +1040,24 @@ describe("Autonomous Merge Train flags", () => {
       trainFirst: false,
     });
 
+    for (const [key, source] of [
+      ["merge-train-flake-retry-enabled", "merge"],
+      ["agent-owner-wakeup-enabled", "agents"],
+    ] as const) {
+      const flag = prodFlags.find((candidate) => candidate.key === key);
+      if (flag?.type !== "boolean") {
+        throw new Error(`${key} missing in alert-dashboard/prod`);
+      }
+      expect(flag).toMatchObject({
+        owner: "alert-dashboard",
+        namespace: "alert-dashboard",
+        source,
+        type: "boolean",
+        default: true,
+      });
+      expect(managedBooleanDefault(key, "prod")).toBe(true);
+    }
+
     const woodpeckerProd = materializeManagedNamespaceEnvironment(
       managedFlagInventory,
       "prod",
@@ -1060,5 +1078,24 @@ describe("Autonomous Merge Train flags", () => {
         issue: "AI-2022",
       }),
     ]);
+
+    const temporalProd = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "prod",
+      "temporal",
+    );
+    const temporalWakeup = temporalProd.find(
+      (candidate) => candidate.key === "temporal-owner-wakeup-enabled",
+    );
+    if (temporalWakeup?.type !== "boolean") {
+      throw new Error("temporal-owner-wakeup-enabled missing in temporal/prod");
+    }
+    expect(temporalWakeup).toMatchObject({
+      owner: "platform",
+      namespace: "temporal",
+      source: "agents",
+      type: "boolean",
+      default: true,
+    });
   });
 });

@@ -318,6 +318,7 @@ export const TEMPORAL_BOOLEAN_FLAG_KEYS = [
   "ci-workspace-seed-refresh-enabled",
   "ci-workspace-golden-refresh-enabled",
   "ci-workspace-golden-ram-enabled",
+  "temporal-owner-wakeup-enabled",
   "temporal-daily-report-notifications-enabled",
   "temporal-agent-chat-photon-enabled",
   "temporal-call-graph-tracing",
@@ -372,6 +373,8 @@ export const ALERT_DASHBOARD_BOOLEAN_FLAG_KEYS = [
   "alert-dashboard-daily-digest-quiet-clear",
   "alert-dashboard-ci-jobs-enabled",
   "merge-train-enabled",
+  "merge-train-flake-retry-enabled",
+  "agent-owner-wakeup-enabled",
 ] as const;
 
 export type AlertDashboardBooleanFlagKey =
