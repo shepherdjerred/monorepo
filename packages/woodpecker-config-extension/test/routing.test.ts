@@ -214,7 +214,8 @@ describe("pr-light agent pool routing", () => {
       "pr-dryrun": "pr",
       "scout-design-audit-public": "pr",
       "scout-design-audit-docs": "pr",
-      "scout-design-audit-app": "pr",
+      "scout-design-audit-app-1": "pr",
+      "scout-design-audit-app-2": "pr",
       "draft-preflight": "pr-light",
     });
   });

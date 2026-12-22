@@ -51,10 +51,11 @@ register the release. Each has its own diagnostic artifact.
 The Scout design audit is outside both: `src/pipeline/lanes/scout-design-audit.ts`
 runs its own servers and seeded backend from the same image. A pull request
 touching a Scout surface (or the design system, the audit, or the boot) emits
-`scout-design-audit-public`, `-docs` and `-app` for the surfaces it reaches, each
-checking that surface's golden routes on Chromium desktop and mobile. The nightly
-extended request emits `scout-design-audit-nightly`, the complete 934-case matrix
-in 16 shards, and Temporal requires it green. Neither lane writes a golden.
+`scout-design-audit-public`, `-docs`, and two parallel app shards (`-app-1`,
+`-app-2`) for the surfaces it reaches, each checking that surface's golden
+routes on Chromium desktop and mobile. The nightly extended request emits
+`scout-design-audit-nightly`, the complete 934-case matrix in 16 shards, and
+Temporal requires it green. Neither lane writes a golden.
 
 Playwright image-promotion pull requests and manual browser benchmarks keep a
 single workflow that runs the full selection. Historical main revisions that

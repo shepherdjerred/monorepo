@@ -29,11 +29,12 @@ function auditKeys(changedFiles: string[], event = "pull_request") {
 describe("pull-request design audit", () => {
   const steps = scoutDesignAuditPullRequestSteps(TEST_IMAGES);
 
-  test("is one workflow per surface in the pinned browser image", () => {
+  test("is one workflow per light surface and two shards for app in the pinned browser image", () => {
     expect(steps.map((step) => step.key)).toEqual([
       "scout-design-audit-public",
       "scout-design-audit-docs",
-      "scout-design-audit-app",
+      "scout-design-audit-app-1",
+      "scout-design-audit-app-2",
     ]);
     for (const step of steps) {
       expect(step.image).toBe(TEST_IMAGES.playwright);
@@ -45,15 +46,25 @@ describe("pull-request design audit", () => {
     }
   });
 
-  test("checks only that surface's golden routes, unsharded, without touching goldens", () => {
+  test("checks only that surface's golden routes without touching goldens", () => {
     for (const step of steps) {
-      const surface = step.key.replace("scout-design-audit-", "");
+      const match = /^scout-design-audit-(public|docs|app)(?:-(\d+))?$/u.exec(
+        step.key,
+      );
+      const surface = match?.[1];
+      const shard = match?.[2];
       const audit = step.commands.find((command) =>
         command.includes("test:e2e:ci"),
       );
-      expect(audit).toContain(`SCOUT_DESIGN_AUDIT_SURFACES=${surface} `);
+      expect(audit).toContain(`SCOUT_DESIGN_AUDIT_SURFACES=${surface ?? ""} `);
       expect(audit).toContain("SCOUT_DESIGN_AUDIT_GOLDEN_ONLY=true");
-      expect(audit).toContain("SCOUT_DESIGN_AUDIT_SHARD_COUNT=1");
+      if (shard === undefined) {
+        expect(audit).toContain("SCOUT_DESIGN_AUDIT_SHARD_COUNT=1");
+        expect(audit).not.toContain("SCOUT_DESIGN_AUDIT_SHARDS=");
+      } else {
+        expect(audit).toContain("SCOUT_DESIGN_AUDIT_SHARD_COUNT=2");
+        expect(audit).toContain(`SCOUT_DESIGN_AUDIT_SHARDS=${shard}-${shard}`);
+      }
       expect(audit).toContain("SCOUT_DESIGN_AUDIT_PROJECTS=");
       expect(audit).toContain("chromium-desktop,chromium-mobile");
       expect(step.commands).toContain(
@@ -129,7 +140,11 @@ describe("pull-request design audit", () => {
     ],
   ])("%s selects %j", (file, surfaces) => {
     expect(auditKeys([file])).toEqual(
-      surfaces.map((surface) => `scout-design-audit-${surface}`),
+      surfaces.flatMap((surface) =>
+        surface === "app"
+          ? ["scout-design-audit-app-1", "scout-design-audit-app-2"]
+          : [`scout-design-audit-${surface}`],
+      ),
     );
   });
 
@@ -142,7 +157,8 @@ describe("pull-request design audit", () => {
     const all = [
       "scout-design-audit-public",
       "scout-design-audit-docs",
-      "scout-design-audit-app",
+      "scout-design-audit-app-1",
+      "scout-design-audit-app-2",
     ];
     expect(
       auditKeys([
