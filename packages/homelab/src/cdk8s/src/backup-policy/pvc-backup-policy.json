@@ -645,7 +645,13 @@
     "namespace": "flags",
     "name": "flags-data",
     "backup": "enabled",
-    "reason": "Flags SQLite documents"
+    "reason": "Flags SQLite source volume retained read-only for PostgreSQL cutover until post-cutover cleanup"
+  },
+  {
+    "namespace": "flags",
+    "name": "pgdata-flags-postgresql-0",
+    "backup": "enabled",
+    "reason": "Flags PostgreSQL database (deployment documents, flag values, and audit history)"
   },
   {
     "namespace": "storm-account",

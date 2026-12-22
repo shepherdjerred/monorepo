@@ -14,7 +14,14 @@ import {
   KubeRoleBinding,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
+import {
+  prismaMigrateInitContainer,
+  type SingleAppDatabase,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import {
+  FirstPartyWebService,
+  type FirstPartyInitContainer,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
   kubernetesApiEgressRule,
@@ -42,6 +49,8 @@ export const FLAGS_ACTIVE = true;
 const FLAGS_HTTP_PORT = FLAGS_MANAGEMENT_ENDPOINT.port;
 const FLAGS_EVALUATION_PORT = FLAGS_EVALUATION_ENDPOINT.port;
 const FLAGS_ITEM_ID = "dzcroze2qcoibfz3illceozbea";
+const FLAGS_DATA_PATH = "/var/lib/flags";
+const FLAGS_SQLITE_PATH = `${FLAGS_DATA_PATH}/flags.sqlite`;
 
 /**
  * Namespaces allowed to evaluate flags over the credentialless evaluation port.
@@ -107,15 +116,41 @@ function createFlagsDrainObserver(chart: Chart, account: ServiceAccount) {
 }
 
 /**
- * Flags is one pod on a SQLite file, and every first-party consumer evaluates
- * through it, so a release must never leave the Service without a ready
- * endpoint:
+ * Copies the legacy SQLite file into PostgreSQL and verifies row and read-path
+ * parity before the server starts. The source volume is mounted read-only; any
+ * failed gate keeps the pod from starting and leaves SQLite untouched. Once
+ * PostgreSQL holds the cutover marker, the importer exits without writing.
+ */
+function buildFlagsSqliteImportContainer(
+  dbEnv: Record<string, EnvValue>,
+): FirstPartyInitContainer {
+  return {
+    name: "sqlite-import",
+    image: firstPartyImageRecipe("flags"),
+    command: [
+      "bun",
+      "src/migration/import-sqlite.ts",
+      "--from",
+      FLAGS_SQLITE_PATH,
+      "--cutover",
+    ],
+    securityContext: restrictedContainer(1000),
+    resources: {
+      cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },
+      memory: { request: Size.mebibytes(128), limit: Size.mebibytes(512) },
+    },
+    envVariables: { ...dbEnv, HOME: EnvValue.fromValue("/tmp") },
+  };
+}
+
+/**
+ * Every first-party consumer evaluates through Flags, so a release must never
+ * leave the Service without a ready endpoint:
  *
  * - RollingUpdate starts the incoming pod beside the outgoing one and deletes
- *   the outgoing pod only once the incoming one is ready. Both mount the same
- *   ZFS dataset on torvalds (the storage classes set `shared: "yes"`) and open
- *   the same SQLite file; the store takes the write lock before each write
- *   and re-reads the revision on each read, so the overlap is consistent.
+ *   the outgoing pod only once the incoming one is ready. Both share the
+ *   `flags-postgresql` database with row-level `FOR UPDATE` locks and
+ *   per-revision cache checks, so overlapping pods stay consistent.
  * - Readiness is the evaluation listener's `/readyz`, the port consumers
  *   use, and it fails while the process drains.
  * - On SIGTERM the pod keeps serving until its EndpointSlice shows another
@@ -126,7 +161,10 @@ function createFlagsDrainObserver(chart: Chart, account: ServiceAccount) {
  * node drain and would block it, as the postgres-operator's did (see
  * `postgres-operator.ts`).
  */
-export function createFlagsDeployment(chart: Chart) {
+export function createFlagsDeployment(
+  chart: Chart,
+  database: SingleAppDatabase,
+) {
   const flagsTailnet = tailnetService("flags");
   const webService = new FirstPartyWebService(chart, "flags-web-service", {
     name: "flags",
@@ -159,6 +197,14 @@ export function createFlagsDeployment(chart: Chart) {
         authItem.name,
       );
       return {
+        init: [
+          prismaMigrateInitContainer({
+            image: firstPartyImageRecipe("flags"),
+            securityContext: restrictedContainer(1000),
+            dbEnv: database.env,
+          }),
+          buildFlagsSqliteImportContainer(database.env),
+        ],
         server: {
           image: firstPartyImageRecipe("flags"),
           securityContext: restrictedContainer(1000),
@@ -167,6 +213,7 @@ export function createFlagsDeployment(chart: Chart) {
             memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
           },
           envVariables: {
+            ...database.env,
             // Bun writes runtime state under $HOME; the root filesystem is
             // read-only, so HOME points at the writable emptyDir.
             HOME: EnvValue.fromValue("/tmp"),
@@ -179,9 +226,6 @@ export function createFlagsDeployment(chart: Chart) {
             FLAGS_POD_NAME: EnvValue.fromFieldRef(EnvFieldPaths.POD_NAME),
             BUGSINK_DSN: EnvValue.fromValue(
               `http://17e7d46b1f724a7797dd3f2f4bb12353@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/26`,
-            ),
-            FLAGS_DATABASE_PATH: EnvValue.fromValue(
-              "/var/lib/flags/flags.sqlite",
             ),
             FLAGS_PUBLIC_ORIGIN: EnvValue.fromValue(flagsTailnet.origin),
             FLAGS_OPERATOR_LOGINS: EnvValue.fromValue(
@@ -198,10 +242,13 @@ export function createFlagsDeployment(chart: Chart) {
         },
       };
     },
+    // The SQLite file the cutover import reads; kept read-only until step 2
+    // removes it after live parity and Velero backup verification pass.
     data: {
       id: "flags-data",
       storage: Size.gibibytes(1),
-      path: "/var/lib/flags",
+      path: FLAGS_DATA_PATH,
+      readOnly: true,
     },
     serviceName: "flags",
     tailscale: {
@@ -246,6 +293,7 @@ export function createFlagsDeployment(chart: Chart) {
         egress: [
           dnsEgressRule(),
           kubernetesApiEgressRule(),
+          database.egress,
           {
             to: [ERRORS_INGEST_ENDPOINT.peer()],
             ports: [ERRORS_INGEST_ENDPOINT.tcp()],

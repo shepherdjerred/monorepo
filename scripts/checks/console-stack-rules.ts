@@ -344,8 +344,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
   ),
   // Mail: raw SQLite.
   ...entries("mail", "missing", PRISMA, DATABASE),
-  // Flags: raw SQLite.
-  ...entries("flags", "missing", PRISMA, DATABASE),
-  // Feeds, Artifacts, Go link, Charts, and CI cache are on the standard stack:
+  // Feeds, Flags, Artifacts, Go link, Charts, and CI cache are on the standard stack:
   // nothing left to allowlist for them.
 ];

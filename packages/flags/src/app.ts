@@ -8,58 +8,54 @@ import {
 import {
   CREDENTIALLESS_MESSAGE,
   flagsEvaluationRouter,
-  FlagsEvaluateInputSchema,
 } from "@shepherdjerred/feature-flags/flags-evaluation-router.ts";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
-import { Hono, type Env } from "hono";
-import { HTTPException } from "hono/http-exception";
-import { ZodError } from "zod";
-import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
-import type { FlagValueKeyIssue } from "@shepherdjerred/feature-flags/flag-write-validation.ts";
-import {
-  flagsIdentity,
-  parseTrustedProxyBlockList,
-  principalOf,
-  type FlagsAuthConfig,
-} from "./auth.ts";
-import {
-  ApplyBodySchema,
-  CreateMissingBodySchema,
-  RetireBodySchema,
-} from "./schema.ts";
-import {
-  evaluationContext,
-  readEvaluation,
-  readSnapshot,
-} from "./evaluation.ts";
-import { drainMiddleware, type FlagsDrain } from "./drain.ts";
-import {
-  classifyFlagsRoute,
-  createFlagsMetrics,
-  type FlagsMetrics,
-  type FlagsSurface,
-} from "./metrics.ts";
-import type { FlagStore } from "./store.ts";
-import { diffView, flagsRouter } from "./trpc-router.ts";
-import {
-  createFlagsUsageTracker,
-  usageView,
-  type FlagsUsageTracker,
-} from "./usage.ts";
+import { Hono } from "hono";
 import {
   actorFor,
   FLAGS_ACTOR_HEADER,
   registerAuditRoutes,
   type FlagsManagementEnv,
 } from "./audit-routes.ts";
+import {
+  flagsIdentity,
+  parseTrustedProxyBlockList,
+  principalOf,
+  type FlagsAuthConfig,
+} from "./auth.ts";
+import { drainMiddleware, type FlagsDrain } from "./drain.ts";
+import {
+  attachErrorHandler,
+  attachRequestMetrics,
+  deploymentId,
+  evaluationContext,
+  readBody,
+  registerEvaluationRoutes,
+  writeFailure,
+} from "./evaluation.ts";
+import { createFlagsMetrics, type FlagsMetrics } from "./metrics.ts";
+import {
+  toFlagsRepository,
+  type FlagsRepository,
+  type FlagsStoreInput,
+} from "./repository.ts";
+import {
+  ApplyBodySchema,
+  CreateMissingBodySchema,
+  RetireBodySchema,
+} from "./schema.ts";
+import { diffView, flagsRouter } from "./trpc-router.ts";
+import {
+  createFlagsUsageTracker,
+  usageView,
+  type FlagsUsageTracker,
+} from "./usage.ts";
 
 const SNAPSHOT = /^\/v1\/deployments\/[^/]+\/[^/]+\/snapshot$/u;
 const CREDENTIALLESS_REJECTION = { error: CREDENTIALLESS_MESSAGE } as const;
-/** REST's ETag, `"<revision>"`; anything else never matches. */
-const ETAG = /^"(0|[1-9]\d*)"$/u;
 
 export type FlagsEvaluationAppDependencies = {
-  readonly store: FlagStore;
+  readonly store: FlagsStoreInput;
   readonly metrics?: FlagsMetrics;
   /** Records consumer snapshot fetches and evaluations; shared with management. */
   readonly usage?: FlagsUsageTracker;
@@ -68,7 +64,7 @@ export type FlagsEvaluationAppDependencies = {
 };
 
 export type FlagsAppDependencies = {
-  readonly store: FlagStore;
+  readonly store: FlagsStoreInput;
   readonly auth: FlagsAuthConfig;
   /** Built operator client. Absent in tests and before `vite build`. */
   readonly clientRoot?: string;
@@ -84,126 +80,6 @@ export type FlagsAppDependencies = {
   readonly drain?: FlagsDrain;
 };
 
-function deploymentId(catalog: string, stage: string): string {
-  return `${catalog}/${stage}`;
-}
-
-function etag(revision: number): string {
-  return `"${String(revision)}"`;
-}
-
-/** The revision an `If-None-Match` names, when it is one of our ETags. */
-function knownRevisionOf(header: string | undefined): number | undefined {
-  const match = header === undefined ? null : ETAG.exec(header);
-  return match?.[1] === undefined ? undefined : Number(match[1]);
-}
-
-async function readBody(request: Request): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch {
-    throw new HTTPException(400, { message: "request body is not JSON" });
-  }
-}
-
-function attachErrorHandler<E extends Env>(app: Hono<E>): void {
-  app.onError((error, c) => {
-    if (error instanceof HTTPException) {
-      return c.json({ error: error.message }, error.status);
-    }
-    if (error instanceof ZodError) {
-      return c.json({ error: "invalid request" }, 400);
-    }
-    reportConsoleError(error);
-    console.error(
-      JSON.stringify({
-        level: "error",
-        message: "flags request failed",
-        service: "flags",
-        error: error instanceof Error ? error.message : "unknown error",
-      }),
-    );
-    return c.json({ error: "internal error" }, 500);
-  });
-}
-
-/**
- * Snapshot and evaluate routes, on the handlers tRPC shares
- * (`evaluation.ts`). `usage` is passed only by the evaluation app.
- */
-function registerEvaluationRoutes<E extends Env>(
-  app: Hono<E>,
-  store: FlagStore,
-  usage?: FlagsUsageTracker,
-): void {
-  app.get("/v1/deployments/:catalog/:stage/snapshot", (c) => {
-    const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
-    const read = readSnapshot(
-      store,
-      id,
-      knownRevisionOf(c.req.header("if-none-match")),
-      usage,
-    );
-    switch (read.kind) {
-      case "unknown-deployment": {
-        return c.json({ error: "unknown deployment" }, 404);
-      }
-      case "not-modified": {
-        c.header("ETag", etag(read.revision));
-        return c.body(null, 304);
-      }
-      case "snapshot": {
-        c.header("ETag", etag(read.revision));
-        return c.json({
-          deployment: read.deployment,
-          revision: read.revision,
-          flags: read.flags,
-        });
-      }
-    }
-  });
-
-  app.post("/v1/evaluate", async (c) => {
-    // The same input schema as tRPC's `evaluation.evaluate`.
-    const body = FlagsEvaluateInputSchema.parse(await readBody(c.req.raw));
-    const evaluated = readEvaluation(store, body, usage);
-    switch (evaluated.kind) {
-      case "unknown-deployment": {
-        return c.json({ error: "unknown deployment" }, 404);
-      }
-      case "missing": {
-        return c.json({ error: "FLAG_NOT_FOUND" }, 404);
-      }
-      case "type-mismatch":
-      case "invalid": {
-        return c.json({ error: evaluated.message }, 400);
-      }
-      case "value": {
-        return c.json({ enabled: evaluated.value });
-      }
-    }
-  });
-}
-
-/** Counts REST requests; tRPC procedures count themselves (`evaluation.ts`). */
-function attachRequestMetrics<E extends Env>(
-  app: Hono<E>,
-  path: string,
-  metrics: FlagsMetrics,
-  surface: FlagsSurface,
-): void {
-  app.use(path, async (c, next) => {
-    await next();
-    if (c.req.path === "/trpc" || c.req.path.startsWith("/trpc/")) return;
-    metrics.recordRequest(
-      surface,
-      "rest",
-      classifyFlagsRoute(surface, c.req.path),
-      c.res.status,
-    );
-  });
-}
-
 /**
  * Credentialless evaluation surface for the dedicated in-cluster port. Serves
  * health and readiness, snapshots, and boolean evaluation only, over REST (`/v1`) and tRPC
@@ -211,15 +87,17 @@ function attachRequestMetrics<E extends Env>(
  * static UI assets, and operator headers are not mounted here.
  */
 export function createFlagsEvaluationApp({
-  store,
-  metrics = createFlagsMetrics(store),
+  store: storeInput,
+  metrics,
   usage = createFlagsUsageTracker(),
   drain,
 }: FlagsEvaluationAppDependencies) {
+  const store = toFlagsRepository(storeInput);
+  const resolvedMetrics = metrics ?? createFlagsMetrics(store);
   const app = new Hono();
   attachErrorHandler(app);
   app.use("*", drainMiddleware(drain));
-  attachRequestMetrics(app, "*", metrics, "evaluation");
+  attachRequestMetrics(app, "*", resolvedMetrics, "evaluation");
   app.get("/healthz", (c) => c.text("ok"));
   // The kubelet's readiness probe: this listener is what consumers need, and
   // a draining process leaves the Service before it stops.
@@ -247,7 +125,7 @@ export function createFlagsEvaluationApp({
           store,
           request: c.req.raw,
           surface: "evaluation",
-          metrics,
+          metrics: resolvedMetrics,
           usage,
         }),
       }),
@@ -263,7 +141,7 @@ export function createFlagsEvaluationApp({
  * handler keeps the `{ error }` bodies and 400s callers parse.
  */
 function createRestApi(
-  store: FlagStore,
+  store: FlagsRepository,
   usage: FlagsUsageTracker,
   metrics: FlagsMetrics,
 ): Hono<FlagsManagementEnv> {
@@ -298,15 +176,17 @@ function createRestApi(
     return next();
   });
 
-  app.get("/v1/deployments", (c) => c.json({ deployments: store.list() }));
+  app.get("/v1/deployments", async (c) =>
+    c.json({ deployments: await store.list() }),
+  );
 
-  app.get("/v1/usage", (c) => c.json(usageView(usage, store)));
+  app.get("/v1/usage", async (c) => c.json(await usageView(usage, store)));
 
-  app.get("/v1/diff", (c) => c.json(diffView(store)));
+  app.get("/v1/diff", async (c) => c.json(await diffView(store)));
 
-  app.get("/v1/deployments/:catalog/:stage", (c) => {
+  app.get("/v1/deployments/:catalog/:stage", async (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
-    const document = store.document(id);
+    const document = await store.document(id);
     return document === undefined
       ? c.json({ error: "unknown deployment" }, 404)
       : c.json(document);
@@ -314,12 +194,12 @@ function createRestApi(
 
   registerEvaluationRoutes(app, store);
 
-  app.get("/v1/deployments/:catalog/:stage/flags/:key", (c) => {
+  app.get("/v1/deployments/:catalog/:stage/flags/:key", async (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
-    const found = store.flag(id, c.req.param("key"));
+    const found = await store.flag(id, c.req.param("key"));
     if (found === undefined) {
       return c.json(
-        store.revision(id) === undefined
+        (await store.revision(id)) === undefined
           ? { error: "unknown deployment" }
           : { error: "FLAG_NOT_FOUND" },
         404,
@@ -331,7 +211,7 @@ function createRestApi(
   app.post("/v1/deployments/:catalog/:stage/apply", async (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
     const body = ApplyBodySchema.parse(await readBody(c.req.raw));
-    const result = store.apply(
+    const result = await store.apply(
       id,
       body.expectedRevision,
       body.flags,
@@ -345,7 +225,7 @@ function createRestApi(
   app.post("/v1/deployments/:catalog/:stage/create-missing", async (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
     const body = CreateMissingBodySchema.parse(await readBody(c.req.raw));
-    const result = store.createMissing(id, body.flags, actorFor(c));
+    const result = await store.createMissing(id, body.flags, actorFor(c));
     return result.ok
       ? c.json({ revision: result.revision, created: result.created })
       : writeFailure(c, result.failure);
@@ -354,7 +234,7 @@ function createRestApi(
   app.post("/v1/deployments/:catalog/:stage/retire", async (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
     const body = RetireBodySchema.parse(await readBody(c.req.raw));
-    const result = store.retire(
+    const result = await store.retire(
       id,
       body.expectedRevision,
       body.keys,
@@ -385,7 +265,7 @@ export function createFlagsServer(
   if (typeof dependencies.auth.trustedProxyAddresses !== "function") {
     parseTrustedProxyBlockList(dependencies.auth.trustedProxyAddresses);
   }
-  const { store } = dependencies;
+  const store = toFlagsRepository(dependencies.store);
   const metrics = dependencies.metrics ?? createFlagsMetrics(store);
   const usage = dependencies.usage ?? createFlagsUsageTracker();
   const rest = createRestApi(store, usage, metrics);
@@ -437,36 +317,4 @@ export function createFlagsServer(
       ? {}
       : { onShutdown: dependencies.onShutdown }),
   });
-}
-
-function writeFailure(
-  c: { json: (body: unknown, status?: number) => Response },
-  failure:
-    | {
-        kind: "conflict";
-        document: { revision: number; flags: readonly FlagValue[] };
-      }
-    | { kind: "unknown-deployment" }
-    | { kind: "duplicate-key"; key: string }
-    | { kind: "invalid-values"; issues: readonly FlagValueKeyIssue[] },
-): Response {
-  if (failure.kind === "invalid-values") {
-    return c.json(
-      { error: "invalid flag values", issues: failure.issues },
-      400,
-    );
-  }
-  if (failure.kind === "conflict") {
-    return c.json(
-      {
-        error: "revision conflict",
-        revision: failure.document.revision,
-        flags: failure.document.flags,
-      },
-      409,
-    );
-  }
-  return failure.kind === "duplicate-key"
-    ? c.json({ error: `duplicate flag key: ${failure.key}` }, 400)
-    : c.json({ error: "unknown deployment" }, 404);
 }

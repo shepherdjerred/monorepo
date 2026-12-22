@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
+import { parseAuditBody, validateHistoryLimit } from "./store-shared.ts";
 
 /**
  * Who made a write. A human is the verified tailnet login; a machine is the
@@ -26,8 +27,6 @@ export type FlagAuditEntry = {
   readonly after: unknown;
 };
 
-export const HISTORY_PAGE_LIMIT = 100;
-
 type AuditRow = {
   readonly id: number;
   readonly at: number;
@@ -47,10 +46,6 @@ const AUDIT_COLUMNS = `flag_audit.id AS id, flag_audit.at AS at,
   flag_audit.actor_id AS actor_id, flag_audit.revision_after AS revision_after,
   flag_audit.before_body AS before_body, flag_audit.after_body AS after_body`;
 
-function parseBody(body: string | null): unknown {
-  return body === null ? null : JSON.parse(body);
-}
-
 function toEntry(row: AuditRow): FlagAuditEntry {
   return {
     id: row.id,
@@ -60,8 +55,8 @@ function toEntry(row: AuditRow): FlagAuditEntry {
     action: row.action,
     actor: { kind: row.actor_kind, id: row.actor_id },
     revisionAfter: row.revision_after,
-    before: parseBody(row.before_body),
-    after: parseBody(row.after_body),
+    before: parseAuditBody(row.before_body),
+    after: parseAuditBody(row.after_body),
   };
 }
 
@@ -126,13 +121,7 @@ export class FlagAuditLog {
     readonly entries: readonly FlagAuditEntry[];
     readonly nextBefore: number | null;
   } {
-    if (
-      !Number.isSafeInteger(page.limit) ||
-      page.limit < 1 ||
-      page.limit > HISTORY_PAGE_LIMIT
-    ) {
-      throw new Error(`history limit ${String(page.limit)} is out of range`);
-    }
+    validateHistoryLimit(page.limit);
     const rows = this.db
       .query<AuditRow, [string, string, number, number]>(
         `SELECT ${AUDIT_COLUMNS} FROM flag_audit

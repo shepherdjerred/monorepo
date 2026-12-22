@@ -1,0 +1,76 @@
+// Flags' PostgreSQL schema. It mirrors, column for column, the SQLite model
+// the service started on, so the one-shot cutover import copies every row
+// unchanged. Audit timestamps stay integer epoch milliseconds (`BIGINT`)
+// because the SQLite schema and audit history contract use those units.
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  runtime      = "bun"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum FlagAuditAction {
+  create
+  update
+  retire
+
+  @@map("flag_audit_action")
+}
+
+enum FlagsActorKind {
+  human
+  machine
+  system
+
+  @@map("flags_actor_kind")
+}
+
+model Deployment {
+  id           String      @id
+  revision     Int
+  flags        Flag[]
+  auditEntries FlagAudit[]
+
+  @@map("deployment")
+}
+
+model Flag {
+  deploymentId String     @map("deployment_id")
+  key          String
+  body         String
+  deployment   Deployment @relation(fields: [deploymentId], references: [id], onDelete: Restrict)
+
+  @@id([deploymentId, key])
+  @@map("flag")
+}
+
+/// Append-only audit log of flag writes. No foreign key to `flag`: retire
+/// deletes the live flag row and keeps its audit history.
+model FlagAudit {
+  id            Int             @id @default(autoincrement())
+  at            BigInt
+  deploymentId  String          @map("deployment_id")
+  deployment    Deployment      @relation(fields: [deploymentId], references: [id], onDelete: Restrict)
+  key           String
+  action        FlagAuditAction
+  actorKind     FlagsActorKind  @map("actor_kind")
+  actorId       String          @map("actor_id")
+  revisionAfter Int             @map("revision_after")
+  beforeBody    String?         @map("before_body")
+  afterBody     String?         @map("after_body")
+
+  @@index([deploymentId, key, id], map: "flag_audit_key")
+  @@map("flag_audit")
+}
+
+/// Key/value metadata: holds `audit_started_at` and the `storage_cutover` marker.
+model StoreMeta {
+  name  String @id
+  value String
+
+  @@map("store_meta")
+}
