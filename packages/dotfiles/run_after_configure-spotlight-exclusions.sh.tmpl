@@ -2,6 +2,25 @@
 #!/bin/bash
 set -euo pipefail
 
+{{ if ne .profile "workstation" -}}
+# Headless agent-host (karpathy) and assistant-host (jobs) Macs do not use
+# desktop Spotlight search. Disable Spotlight indexing across all volumes so
+# mds / mds_stores do not burn CPU and SSD writes indexing worktrees, caches,
+# and synced libraries.
+#
+# Uses a single non-interactive `sudo -n` call so unattended `chezmoi apply`
+# never blocks on a password prompt; when sudo is unavailable, print the
+# one-time command for the operator instead of failing the apply.
+if spotlight_status=$(mdutil -s / 2>&1) && [[ "$spotlight_status" == *"Indexing disabled."* ]]; then
+    exit 0
+fi
+
+if sudo_error=$(sudo -n mdutil -a -i off 2>&1); then
+    echo "spotlight: disabled indexing on all volumes ({{ .profile }})"
+else
+    echo "spotlight: skipped disabling indexing (${sudo_error:-sudo unavailable}); run 'sudo mdutil -a -i off'" >&2
+fi
+{{ else -}}
 # Place `.metadata_never_index` markers so Spotlight skips the high-churn,
 # high-count directories listed in .chezmoidata/spotlight.yaml. See that file
 # for why each entry is there.
@@ -68,4 +87,5 @@ if [ ! -e {{ . | quote }}/.metadata_never_index ]; then
     fi
 fi
 {{ end -}}
+{{- end -}}
 {{- end -}}

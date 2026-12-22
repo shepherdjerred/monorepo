@@ -8,7 +8,9 @@
 # clock.
 #
 # A `.metadata_never_index` file in a directory excludes that entire subtree.
-# `run_after_configure-spotlight-exclusions.sh.tmpl` places the markers.
+# `run_after_configure-spotlight-exclusions.sh.tmpl` places these markers on
+# `workstation` Macs; on headless `agent-host` and `assistant-host` profiles it
+# disables Spotlight globally via `mdutil -a -i off` instead.
 #
 # Paths are relative to $HOME. A directory that does not exist is skipped, so
 # listing a tool you have not installed yet is free — the marker appears on the
