@@ -20,6 +20,7 @@ const DIAGNOSTIC_WORKFLOWS = [
   "playwright-apps-e2e",
   "playwright-media-e2e",
   "alert-dashboard-sqlite",
+  "docker-e2e",
   "verify-extended",
   "verify-coverage-nightly",
   "verify-browser-coverage-nightly",
