@@ -152,7 +152,7 @@ export function modelPatterns(ids: Iterable<string>): {
   };
 }
 
-function cliAliasUpgrade(
+export function cliAliasUpgrade(
   model: string,
   before: string,
   upgrades: Readonly<Record<string, Upgrade>>,
@@ -298,96 +298,4 @@ export function dynamicModelUses(filePath: string, content: string): Finding[] {
     });
   }
   return findings;
-}
-
-export function classifyFinding(input: {
-  ctx: ScanContext;
-  filePath: string;
-  line: number;
-  model: string;
-  matchIndex: number;
-  before: string;
-  historicalReference: boolean;
-  editableOffset: number | undefined;
-}): { finding: Finding; replacement?: Replacement } | undefined {
-  const { ctx, filePath, line, model, matchIndex, before } = input;
-  const upgrade = Object.hasOwn(ctx.upgrades, model)
-    ? ctx.upgrades[model]
-    : undefined;
-  const alias =
-    upgrade === undefined && !ctx.catalog.has(model)
-      ? cliAliasUpgrade(model, before, ctx.upgrades)
-      : undefined;
-  const pin = ctx.pins.get(`${filePath}\0${model}`);
-  const base = {
-    path: filePath,
-    line,
-    model,
-    ...(upgrade === undefined ? {} : { replacement: upgrade.to }),
-  };
-
-  if (input.historicalReference) {
-    return {
-      finding: {
-        ...base,
-        kind: "historical",
-        reason:
-          "Reference in docs, comments, fixtures, generated data or historical files.",
-      },
-    };
-  }
-  if (pin !== undefined && pin.expiresAt > ctx.date) {
-    return {
-      finding: {
-        ...base,
-        kind: "pinned",
-        reason: `Pinned until ${pin.expiresAt}: ${pin.reason}`,
-      },
-    };
-  }
-  if (alias !== undefined) {
-    return {
-      finding: {
-        ...base,
-        kind: "review-usage",
-        replacement: alias.to,
-        reason:
-          "The CLI model ID encodes reasoning effort. Verify the harness-specific alias for the successor.",
-      },
-    };
-  }
-  if (!ctx.catalog.has(model)) {
-    return {
-      finding: {
-        ...base,
-        kind: "uncataloged-id",
-        reason:
-          "Model ID is absent from the shared catalog; verify its route and metadata.",
-      },
-    };
-  }
-  if (
-    upgrade !== undefined &&
-    upgrade.canEdit &&
-    matchIndex === input.editableOffset &&
-    model.startsWith("gpt-") &&
-    /^gpt-[a-z0-9.-]+$/u.test(upgrade.to)
-  ) {
-    return {
-      finding: { ...base, kind: "upgrade", reason: upgrade.reason },
-      replacement: { offset: matchIndex, old: model, next: upgrade.to },
-    };
-  }
-  if (upgrade !== undefined) {
-    return {
-      finding: {
-        ...base,
-        kind: "review-usage",
-        reason: upgrade.canEdit
-          ? "Verify the caller, constraints and coupled references before migrating this use."
-          : upgrade.reason,
-      },
-    };
-  }
-  return undefined;
 }

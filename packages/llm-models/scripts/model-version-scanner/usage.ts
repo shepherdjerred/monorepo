@@ -1,9 +1,9 @@
 import { constants, open, realpath } from "node:fs/promises";
 import path from "node:path";
+import { classifyFinding } from "./usage-classify.ts";
 import {
   builtInCodexSettings,
   catalogPath,
-  classifyFinding,
   cliModelContext,
   codexDefaultPath,
   codexModelOffset,
