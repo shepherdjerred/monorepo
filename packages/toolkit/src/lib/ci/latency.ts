@@ -40,7 +40,14 @@ function phaseKind(workflow: string, step: string): string {
   if (step === "clone") return "checkout";
   if (step === "bootstrap") return "bootstrap";
   if (workflow.includes("review")) return "review";
-  if (["verify", "playwright-e2e", "playwright-media-e2e"].includes(workflow))
+  if (
+    [
+      "verify",
+      "playwright-e2e",
+      "playwright-apps-e2e",
+      "playwright-media-e2e",
+    ].includes(workflow)
+  )
     return "verification";
   if (["images", "helm-push", "publish", "github-release"].includes(workflow))
     return "publication";

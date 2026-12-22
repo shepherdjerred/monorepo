@@ -17,6 +17,7 @@ const commit = "a".repeat(40);
 test("defaults to the full runner and refuses invalid partition flags", () => {
   expect(parsePlaywrightPartition([])).toBe("all");
   expect(parsePlaywrightPartition(["--partition", "primary"])).toBe("primary");
+  expect(parsePlaywrightPartition(["--partition", "apps"])).toBe("apps");
   expect(parsePlaywrightPartition(["--partition", "media"])).toBe("media");
   for (const args of [
     ["--partition"],
@@ -25,7 +26,7 @@ test("defaults to the full runner and refuses invalid partition flags", () => {
     ["primary"],
   ]) {
     expect(() => parsePlaywrightPartition(args)).toThrow(
-      "Usage: run-playwright.ts [--partition primary|media]",
+      "Usage: run-playwright.ts [--partition primary|apps|media]",
     );
   }
 });
@@ -33,18 +34,23 @@ test("defaults to the full runner and refuses invalid partition flags", () => {
 test("partitions the entire fail-open selection once and preserves its rationale", () => {
   const selection = allPlaywrightTargets("changed-file base unavailable");
   const primary = partitionPlaywrightSelection(selection, "primary");
+  const apps = partitionPlaywrightSelection(selection, "apps");
   const media = partitionPlaywrightSelection(selection, "media");
 
   expect(partitionPlaywrightSelection(selection, "all")).toBe(selection);
+  expect(apps.targets.map((target) => target.package)).toEqual([
+    "@shepherdjerred/tracker",
+    "@shepherdjerred/artifacts",
+  ]);
   expect(media.targets.map((target) => target.package)).toEqual([
     "@shepherdjerred/media",
   ]);
   const full = selection.targets.map((target) => target.package).sort();
-  const split = [...primary.targets, ...media.targets]
+  const split = [...primary.targets, ...apps.targets, ...media.targets]
     .map((target) => target.package)
     .sort();
   expect(split).toEqual(full);
-  for (const lane of [primary, media]) {
+  for (const lane of [primary, apps, media]) {
     expect(lane.mode).toBe("all");
     expect(lane.globalReason).toBe(selection.globalReason);
     expect(lane.reasons).toEqual(

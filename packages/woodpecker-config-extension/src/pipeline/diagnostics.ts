@@ -4,6 +4,7 @@ import { shellQuote } from "#src/pipeline/emit.ts";
 export type DiagnosticWorkflow =
   | "verify"
   | "playwright-e2e"
+  | "playwright-apps-e2e"
   | "playwright-media-e2e"
   | "alert-dashboard-sqlite"
   | "docker-e2e"

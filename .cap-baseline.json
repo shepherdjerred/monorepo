@@ -2231,7 +2231,7 @@
     "scripts/checks/site-health/check-site-health-sources.ts": 472,
     "scripts/checks/site-health/site-health-policy.ts": 496,
     "scripts/checks/web/check-react-suspense.ts": 447,
-    "scripts/ci/merge-guard/impact-model.ts": 500,
+    "scripts/ci/merge-guard/impact-model.ts": 498,
     "scripts/ci/merge-guard/measure-merge-guard-impact.ts": 424,
     "scripts/ci/run-ci-test.ts": 500,
     "scripts/e2e-affected.ts": 430,

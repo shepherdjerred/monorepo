@@ -105,18 +105,16 @@ function parsePrNumberFromRef(ref: string | undefined): number | null {
   return match?.[1] === undefined ? null : Number.parseInt(match[1], 10);
 }
 
-const verificationWorkflows = new Set([
-  "verify",
-  "playwright-e2e",
-  "playwright-media-e2e",
-]);
+function isVerificationWorkflow(name: string): boolean {
+  return name === "verify" || /^playwright-(?:apps-|media-)?e2e$/u.test(name);
+}
 
 function isVerifyFailure(pipeline: WoodpeckerPipelineItem): boolean {
   return pipeline.workflows.length === 0
     ? pipeline.status === "failure" || pipeline.status === "error"
     : pipeline.workflows.some(
         (wf) =>
-          verificationWorkflows.has(wf.name) &&
+          isVerificationWorkflow(wf.name) &&
           ["failure", "error", "killed", "declined"].includes(
             wf.state.toLowerCase(),
           ),
@@ -131,7 +129,7 @@ function isVerifySuccess(pipeline: WoodpeckerPipelineItem): boolean {
     return pipeline.status.toLowerCase() === "success";
   }
   const verifyWorkflows = pipeline.workflows.filter((wf) =>
-    verificationWorkflows.has(wf.name),
+    isVerificationWorkflow(wf.name),
   );
   return verifyWorkflows.length === 0
     ? pipeline.status.toLowerCase() === "success"

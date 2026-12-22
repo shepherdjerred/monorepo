@@ -26,6 +26,7 @@ test("only credentialed verification, smoke, and browser lanes publish task diag
   for (const key of [
     "verify",
     "playwright-e2e",
+    "playwright-apps-e2e",
     "playwright-media-e2e",
     "alert-dashboard-sqlite",
     "docker-e2e",
