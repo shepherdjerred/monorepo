@@ -1,5 +1,5 @@
 import path from "node:path";
-import { IdpiBlockModeSchema, type ScopeName } from "#contract/schemas.ts";
+import type { ScopeName } from "#contract/schemas.ts";
 import { BrowserManager } from "#core/manager.ts";
 import { EXTENSIONS_MANIFEST_REL } from "#protocol/paths.ts";
 import { createBearerScopeResolver, createBrowserApp } from "./app.ts";
@@ -13,6 +13,12 @@ const SCOPE_ENV_VARS: readonly (readonly [string, ScopeName])[] = [
   ["BROWSER_TOKEN_DEVICE", "device"],
   ["BROWSER_TOKEN_LOCAL", "local"],
 ];
+
+const DEFAULT_CLUSTER_IDPI_MODE = "untrusted-external" as const;
+const DEFAULT_CLUSTER_USE_XVFB = true;
+const DEFAULT_CLUSTER_MAX_EPHEMERAL_CONTEXTS = 16;
+const DEFAULT_CLUSTER_MAX_PERSISTENT_BROWSERS = 4;
+const REAP_MIN_INTERVAL_MS = 60_000;
 
 export function loadClusterTokens(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
@@ -28,8 +34,11 @@ export function loadClusterTokens(
 }
 
 export async function startClusterServer(): Promise<void> {
-  const port = Number(Bun.env["PORT"] ?? "7490");
-  const bind = Bun.env["BROWSER_BIND"] ?? "0.0.0.0";
+  const rawPort = Number(Bun.env["PORT"] ?? "7490");
+  if (!Number.isInteger(rawPort) || rawPort < 1 || rawPort > 65_535) {
+    throw new Error(`Invalid PORT: ${String(Bun.env["PORT"])}`);
+  }
+  const bind = Bun.env["HOST"] ?? Bun.env["BROWSER_BIND"] ?? "0.0.0.0";
   const dataDir = Bun.env["BROWSER_DATA_DIR"] ?? "/data";
   const extensionsDir =
     Bun.env["BROWSER_EXTENSIONS_DIR"] ?? "/opt/browser-extensions";
@@ -52,12 +61,6 @@ export async function startClusterServer(): Promise<void> {
     );
   }
 
-  const parsedMode = IdpiBlockModeSchema.safeParse(
-    Bun.env["BROWSER_IDPI_MODE"],
-  );
-  const idpiMode = parsedMode.success ? parsedMode.data : "untrusted-external";
-  const useXvfbForStealth = Bun.env["BROWSER_XVFB_ENABLED"] !== "0";
-
   const manager = new BrowserManager({
     host: Bun.env["BROWSER_HOST_NAME"] ?? "cluster-browser",
     hostKind: "cluster",
@@ -66,10 +69,10 @@ export async function startClusterServer(): Promise<void> {
     browsersDir,
     recordingsDir: path.join(dataDir, "recordings"),
     extensionsManifestPath: manifestPath,
-    idpiMode,
-    useXvfbForStealth,
-    maxEphemeralContexts: Number(Bun.env["BROWSER_MAX_CONTEXTS"] ?? "16"),
-    maxPersistentBrowsers: Number(Bun.env["BROWSER_MAX_PERSISTENT"] ?? "4"),
+    idpiMode: DEFAULT_CLUSTER_IDPI_MODE,
+    useXvfbForStealth: DEFAULT_CLUSTER_USE_XVFB,
+    maxEphemeralContexts: DEFAULT_CLUSTER_MAX_EPHEMERAL_CONTEXTS,
+    maxPersistentBrowsers: DEFAULT_CLUSTER_MAX_PERSISTENT_BROWSERS,
   });
   await manager.init();
 
@@ -78,18 +81,21 @@ export async function startClusterServer(): Promise<void> {
     resolveScope: createBearerScopeResolver(tokens),
   });
 
-  const reaper = setInterval(() => {
-    void manager.reapExpired();
-  }, 60_000);
-
+  let lastReapAt = Date.now();
   const server = Bun.serve({
     hostname: bind,
-    port,
-    fetch: (request) => app.fetch(request),
+    port: rawPort,
+    fetch: (request) => {
+      const now = Date.now();
+      if (now - lastReapAt >= REAP_MIN_INTERVAL_MS) {
+        lastReapAt = now;
+        void manager.reapExpired();
+      }
+      return app.fetch(request);
+    },
   });
 
   const shutdown = async (): Promise<void> => {
-    clearInterval(reaper);
     await server.stop(true);
     await manager.shutdown();
     process.exit(0);
