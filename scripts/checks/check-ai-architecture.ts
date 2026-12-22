@@ -11,6 +11,7 @@ import { run } from "../lib/run.ts";
 import {
   isProviderCredentialWiringLine,
   isProviderAdminEndpointLine,
+  PROVIDER_CREDENTIAL_WIRING_PATHS,
 } from "./ai/provider-credential-wiring.ts";
 
 const RootPackageSchema = z.object({
@@ -151,28 +152,6 @@ const HOMELAB_PLATFORM_METADATA_PATHS = new Set([
 // provider credential is read. Its chokepoint property is what makes catalog
 // cost accounting and capability validation reliable for every consumer.
 const LLM_RUNTIME_ROOT = "packages/llm-runtime/";
-
-// Deployment manifests and bootstrap surfaces that hand each workload its own
-// per-app, per-environment provider credential. Anthropic is federated in
-// production, so these hold OpenAI and Gemini keys only.
-const PROVIDER_CREDENTIAL_WIRING_PATHS = new Set([
-  "ci/scripts/images/smoke-app-in-image.ts",
-  // The Storm brain has one manually provisioned OpenAI key in its dedicated
-  // 1Password item; this is deployment wiring, not application inference.
-  "packages/homelab/src/cdk8s/src/resources/storm-brain/index.ts",
-  // Wires the per-workload Gemini key and Anthropic federation identifiers
-  // that the operator-applied OpenTofu stacks write to 1Password.
-  "packages/homelab/src/cdk8s/src/misc/llm-provider-credentials.ts",
-  "packages/homelab/src/cdk8s/src/resources/temporal/workers/operations-workers.ts",
-  "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker.ts",
-  "packages/scout-for-lol/dev-web.env.tpl",
-  // Justin hands its project key to the Codex SDK inside the agent container.
-  "packages/justin-principal-engineer/src/container-entry.ts",
-  "packages/justin-principal-engineer/src/host/docker.ts",
-  // Operator CLIs document the key they read through providerCredentialsFromEnv.
-  "packages/monarch/scripts/match-emails.ts",
-  "packages/temporal/scripts/glitter/run-glitter-context-refresh-local.ts",
-]);
 
 // Codex SDK runs and the release refiner authenticate with their own OpenAI
 // project key. The Codex SDK takes the key directly, not through llm-runtime.

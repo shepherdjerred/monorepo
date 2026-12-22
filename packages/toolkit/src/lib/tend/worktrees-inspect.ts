@@ -1,7 +1,6 @@
 import path from "node:path";
 import {
   canonicalizeExistingPath,
-  formatDurationCompact,
   isPathInside,
   normalizeHostPath,
 } from "./paths.ts";
@@ -13,7 +12,8 @@ import type {
 } from "./types.ts";
 import {
   computeWorktreeLastActivityMs,
-  readCheapWorktreeMtimesMs,
+  evaluateRecentCheapActivity,
+  readCommitEpochMs,
 } from "./worktrees/activity.ts";
 import {
   countCommitsAhead,
@@ -304,21 +304,7 @@ async function gatherWorkFacts(options: {
   const [status, commitEpochMs, aheadOfDefault, dotGitModules, gitDirModules] =
     await Promise.all([
       readWorktreeStatus(wt.path, ctx.runner, "all"),
-      options.knownCommitEpochMs === undefined
-        ? ctx
-            .runner(["git", "log", "-1", "--format=%ct"], {
-              cwd: wt.path,
-              timeoutMs: 3000,
-            })
-            .then((logRes) => {
-              const rawEpoch = Number(logRes.stdout.trim());
-              return logRes.exitCode === 0 &&
-                Number.isFinite(rawEpoch) &&
-                rawEpoch > 0
-                ? rawEpoch * 1000
-                : 0;
-            })
-        : Promise.resolve(options.knownCommitEpochMs),
+      readCommitEpochMs(wt.path, ctx.runner, options.knownCommitEpochMs),
       countCommitsAhead(wt.path, `origin/${defaultBranch}..HEAD`, ctx.runner),
       fileOrDirExists(path.join(wt.path, ".gitmodules")),
       fileOrDirExists(path.join(gitDir, "modules")),
@@ -428,29 +414,18 @@ export async function inspectWorktree(
       ...(gitDir === null ? {} : { gitDir }),
     };
   }
-  const knownCheapMtimeMs = await readCheapWorktreeMtimesMs({
-    wtPath: wt.path,
-    gitDir,
-  });
-  const knownCommitEpochMs = ctx.commitEpochsBySha?.get(wt.headSha);
-  const cheapActivityMs = Math.max(knownCheapMtimeMs, knownCommitEpochMs ?? 0);
-  if (
-    facts.prState !== "unknown" &&
-    cheapActivityMs > 0 &&
-    Math.max(0, ctx.nowMs - cheapActivityMs) < ctx.worktreeMinAgeMs
-  ) {
-    const idleMs = Math.max(0, ctx.nowMs - cheapActivityMs);
-    return {
-      decision: {
-        action: "keep",
-        category: "recent activity",
-        reason: `last activity ${formatDurationCompact(idleMs)} ago (under ${formatDurationCompact(ctx.worktreeMinAgeMs)})`,
-        preserve: [],
-        deleteBranch: "none",
-        unlock: false,
-      },
+  const { knownCheapMtimeMs, knownCommitEpochMs, recentDecision } =
+    await evaluateRecentCheapActivity({
+      wtPath: wt.path,
       gitDir,
-    };
+      headSha: wt.headSha,
+      commitEpochsBySha: ctx.commitEpochsBySha,
+      prState: facts.prState,
+      nowMs: ctx.nowMs,
+      minAgeMs: ctx.worktreeMinAgeMs,
+    });
+  if (recentDecision !== null) {
+    return { decision: recentDecision, gitDir };
   }
   const work = await gatherWorkFacts({
     wt,

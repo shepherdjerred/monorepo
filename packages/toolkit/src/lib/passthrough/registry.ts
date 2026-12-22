@@ -1,6 +1,5 @@
 import { isAgentEnvironment } from "#lib/tracker/actor.ts";
 import {
-  hasTemporalHomelabProfile,
   TEMPORAL_HOMELAB_ADDRESS,
   TEMPORAL_HOMELAB_NAMESPACE,
   TEMPORAL_HOMELAB_TLS,
@@ -77,22 +76,12 @@ export function createPassthroughRegistry(
       "temporal",
       {
         executable: "temporal",
-        defaultArgs: [
-          {
-            args: ["--profile", "homelab"],
-            overrideFlags: ["--profile", "--address"],
-            overrideEnvironment: ["TEMPORAL_ADDRESS"],
-            skipWhenFirstArgumentIs: ["--help", "-h", "--version", "-v"],
-            whenEnvironment: (env) => hasTemporalHomelabProfile(env),
-          },
-        ],
         defaultEnvironment: [
           {
             name: "TEMPORAL_ADDRESS",
             value: TEMPORAL_HOMELAB_ADDRESS,
             overrideFlags: ["--profile", "--address"],
             skipWhenFirstArgumentIs: ["--help", "-h", "--version", "-v"],
-            whenEnvironment: (env) => !hasTemporalHomelabProfile(env),
           },
           {
             name: "TEMPORAL_NAMESPACE",
@@ -100,7 +89,6 @@ export function createPassthroughRegistry(
             overrideFlags: ["--profile", "--address", "--namespace", "-n"],
             overrideEnvironment: ["TEMPORAL_ADDRESS"],
             skipWhenFirstArgumentIs: ["--help", "-h", "--version", "-v"],
-            whenEnvironment: (env) => !hasTemporalHomelabProfile(env),
           },
           {
             name: "TEMPORAL_TLS",
@@ -108,7 +96,6 @@ export function createPassthroughRegistry(
             overrideFlags: ["--profile", "--address", "--tls"],
             overrideEnvironment: ["TEMPORAL_ADDRESS"],
             skipWhenFirstArgumentIs: ["--help", "-h", "--version", "-v"],
-            whenEnvironment: (env) => !hasTemporalHomelabProfile(env),
           },
         ],
       },

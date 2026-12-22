@@ -477,21 +477,11 @@ export async function sweepWorktrees(
     ...(onWorktreeRemoved === undefined ? {} : { onWorktreeRemoved }),
   });
 
-  const repoSweeps = options.apply
-    ? await (async () => {
-        const results: RepoSweepResult[] = [];
-        for (const repoPath of repos) {
-          results.push(
-            await sweepRepositoryWorktrees(makeRepoContext(repoPath)),
-          );
-        }
-        return results;
-      })()
-    : await Promise.all(
-        repos.map((repoPath) =>
-          sweepRepositoryWorktrees(makeRepoContext(repoPath)),
-        ),
-      );
+  const repoSweeps = await mapWithConcurrency(
+    repos,
+    options.apply ? 1 : Math.max(1, repos.length),
+    (repoPath) => sweepRepositoryWorktrees(makeRepoContext(repoPath)),
+  );
 
   for (const repoSweep of repoSweeps) {
     inspectedCount += repoSweep.inspected;

@@ -1,6 +1,11 @@
 import { lstat, stat } from "node:fs/promises";
 import path from "node:path";
+import { formatDurationCompact } from "#lib/tend/paths.ts";
 import type { CommandRunner } from "#lib/tend/types.ts";
+import type {
+  WorktreeDecision,
+  WorktreePrState,
+} from "#lib/tend/worktrees-policy.ts";
 
 export async function mtimeMsIfExists(targetPath: string): Promise<number> {
   try {
@@ -94,6 +99,65 @@ export async function readCheapWorktreeMtimesMs(options: {
   return Math.max(wtMtime, dotGitMtime, headMtime, headLogMtime);
 }
 
+export async function readCommitEpochMs(
+  wtPath: string,
+  runner: CommandRunner,
+  knownCommitEpochMs?: number,
+): Promise<number> {
+  if (knownCommitEpochMs !== undefined) {
+    return knownCommitEpochMs;
+  }
+  const logRes = await runner(["git", "log", "-1", "--format=%ct"], {
+    cwd: wtPath,
+    timeoutMs: 3000,
+  });
+  const rawEpoch = Number(logRes.stdout.trim());
+  return logRes.exitCode === 0 && Number.isFinite(rawEpoch) && rawEpoch > 0
+    ? rawEpoch * 1000
+    : 0;
+}
+
+export async function evaluateRecentCheapActivity(options: {
+  readonly wtPath: string;
+  readonly gitDir: string;
+  readonly headSha: string;
+  readonly commitEpochsBySha: ReadonlyMap<string, number> | undefined;
+  readonly prState: WorktreePrState;
+  readonly nowMs: number;
+  readonly minAgeMs: number;
+}): Promise<{
+  readonly knownCheapMtimeMs: number;
+  readonly knownCommitEpochMs: number | undefined;
+  readonly recentDecision: WorktreeDecision | null;
+}> {
+  const knownCheapMtimeMs = await readCheapWorktreeMtimesMs({
+    wtPath: options.wtPath,
+    gitDir: options.gitDir,
+  });
+  const knownCommitEpochMs = options.commitEpochsBySha?.get(options.headSha);
+  const cheapActivityMs = Math.max(knownCheapMtimeMs, knownCommitEpochMs ?? 0);
+  if (
+    options.prState !== "unknown" &&
+    cheapActivityMs > 0 &&
+    Math.max(0, options.nowMs - cheapActivityMs) < options.minAgeMs
+  ) {
+    const idleMs = Math.max(0, options.nowMs - cheapActivityMs);
+    return {
+      knownCheapMtimeMs,
+      knownCommitEpochMs,
+      recentDecision: {
+        action: "keep",
+        category: "recent activity",
+        reason: `last activity ${formatDurationCompact(idleMs)} ago (under ${formatDurationCompact(options.minAgeMs)})`,
+        preserve: [],
+        deleteBranch: "none",
+        unlock: false,
+      },
+    };
+  }
+  return { knownCheapMtimeMs, knownCommitEpochMs, recentDecision: null };
+}
+
 /**
  * Newest sign of work in a worktree. The index is deliberately not a signal:
  * an ordinary `git status` rewrites it, so it says when the tree was last
@@ -118,21 +182,11 @@ export async function computeWorktreeLastActivityMs(options: {
         })
       : Promise.resolve(options.knownCheapMtimeMs),
     newestChangedPathMtimeMs(options.wtPath, options.changedPaths ?? []),
-    options.knownCommitEpochMs === undefined
-      ? options
-          .runner(["git", "log", "-1", "--format=%ct"], {
-            cwd: options.wtPath,
-            timeoutMs: 3000,
-          })
-          .then((logRes) => {
-            const rawEpoch = Number(logRes.stdout.trim());
-            return logRes.exitCode === 0 &&
-              Number.isFinite(rawEpoch) &&
-              rawEpoch > 0
-              ? rawEpoch * 1000
-              : 0;
-          })
-      : Promise.resolve(options.knownCommitEpochMs),
+    readCommitEpochMs(
+      options.wtPath,
+      options.runner,
+      options.knownCommitEpochMs,
+    ),
   ]);
   return {
     lastActivityMs: Math.max(cheapMtime, changedMtime, commitEpochMs),

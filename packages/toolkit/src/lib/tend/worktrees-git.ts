@@ -201,6 +201,28 @@ const IN_PROGRESS_GIT_FILES = [
   "BISECT_LOG",
 ] as const;
 
+async function readDotGitFilePointer(wtPath: string): Promise<string | null> {
+  const dotGitPath = path.join(wtPath, ".git");
+  try {
+    const info = await lstat(dotGitPath);
+    if (!info.isFile()) {
+      return null;
+    }
+    const content = await readFile(dotGitPath, "utf8");
+    const firstLine = content.split(/\r?\n/u)[0]?.trim() ?? "";
+    if (!firstLine.startsWith("gitdir:")) {
+      return null;
+    }
+    const rawDir = firstLine.slice("gitdir:".length).trim();
+    if (rawDir.length === 0) {
+      return null;
+    }
+    return path.isAbsolute(rawDir) ? rawDir : path.resolve(wtPath, rawDir);
+  } catch {
+    return null;
+  }
+}
+
 export async function resolveWorktreeGitDir(
   wtPath: string,
   runner: CommandRunner,
@@ -208,23 +230,9 @@ export async function resolveWorktreeGitDir(
   // Fast path: a linked worktree's `.git` is a small text file containing
   // `gitdir: <path>`. Reading it avoids spawning a `git` subprocess per
   // worktree (hundreds of milliseconds each on Windows).
-  const dotGitPath = path.join(wtPath, ".git");
-  try {
-    const info = await lstat(dotGitPath);
-    if (info.isFile()) {
-      const content = await readFile(dotGitPath, "utf8");
-      const firstLine = content.split(/\r?\n/u)[0]?.trim() ?? "";
-      if (firstLine.startsWith("gitdir:")) {
-        const rawDir = firstLine.slice("gitdir:".length).trim();
-        if (rawDir.length > 0) {
-          return path.isAbsolute(rawDir)
-            ? rawDir
-            : path.resolve(wtPath, rawDir);
-        }
-      }
-    }
-  } catch {
-    // Fall back to `git rev-parse --git-dir` when `.git` is absent or synthetic.
+  const pointer = await readDotGitFilePointer(wtPath);
+  if (pointer !== null) {
+    return pointer;
   }
   const res = await runner(["git", "rev-parse", "--git-dir"], {
     cwd: wtPath,

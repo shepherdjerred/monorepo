@@ -18,9 +18,6 @@ export type DefaultEnvironment = {
   readonly overrideEnvironment?: readonly string[] | undefined;
   readonly skipWhenFirstArgumentIs?: readonly string[] | undefined;
   readonly whenArgs?: ((args: readonly string[]) => boolean) | undefined;
-  readonly whenEnvironment?:
-    | ((env: Record<string, string | undefined>) => boolean)
-    | undefined;
 };
 
 /** Expose a brokered credential to the vendor CLI under its own spelling. */

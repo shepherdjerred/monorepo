@@ -248,3 +248,71 @@ export function createPsqlSharedAdapter(
     },
   };
 }
+
+export function postmasterBinExecutable(
+  args: string | undefined,
+  binary: string,
+): string {
+  if (args === undefined) {
+    return binary;
+  }
+  const firstToken = args.trim().split(/\s+/u)[0] ?? "";
+  return firstToken.startsWith("/") && firstToken.endsWith("/postgres")
+    ? path.join(path.dirname(firstToken), binary)
+    : binary;
+}
+
+function collectProbeUsers(): string[] {
+  const users = new Set<string>();
+  try {
+    const username = os.userInfo().username;
+    if (username.length > 0) {
+      users.add(username);
+    }
+  } catch {
+    // Ignore unavailable OS user info.
+  }
+  for (const role of ["media", "tracker", "delivery", "postgres", "scout"]) {
+    users.add(role);
+  }
+  return [...users];
+}
+
+export async function probeClusterClientConnections(
+  port: number | undefined,
+  psqlBin: string,
+  runner: CommandRunner,
+): Promise<number | null> {
+  if (port === undefined) {
+    return 0;
+  }
+  const sql =
+    "SELECT count(*)::int FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND backend_type = 'client backend'";
+  for (const user of collectProbeUsers()) {
+    const res = await runner(
+      [
+        psqlBin,
+        "--no-psqlrc",
+        "-X",
+        "-A",
+        "-t",
+        "-h",
+        "127.0.0.1",
+        "-p",
+        String(port),
+        "-U",
+        user,
+        "-d",
+        "postgres",
+        "-c",
+        sql,
+      ],
+      { timeoutMs: 2000 },
+    );
+    const trimmed = res.stdout.trim();
+    if (res.exitCode === 0 && /^\d+$/u.test(trimmed)) {
+      return Number(trimmed);
+    }
+  }
+  return null;
+}

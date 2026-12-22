@@ -5,13 +5,13 @@ import {
   isPathProtected,
   isUnderProtectedPrefix,
 } from "./paths.ts";
+import { defaultCommandRunner, defaultTcpPortProbe } from "./process-probe.ts";
+import { classifyReplayDemoProcess } from "./processes/replay-demo.ts";
 import {
-  defaultCommandRunner,
-  defaultTcpPortProbe,
-  isProcessAliveByKillZero,
-  readSingleProcessStart,
-} from "./process-probe.ts";
-import { processStartsMatch } from "./process-start.ts";
+  createDefaultSignaler,
+  terminateVerifiedProcess,
+  type ProcessSignaler,
+} from "./processes/signal.ts";
 import type {
   ClassifiedLease,
   CommandRunner,
@@ -28,27 +28,6 @@ const ORPHAN_PROCESS_MIN_AGE_SECONDS = 15 * 60;
 const StormBootstrapSchema = z.looseObject({
   socket: z.string().min(1).optional(),
 });
-
-export type ProcessSignaler = {
-  readonly kill: (pid: number, signal: "SIGTERM" | "SIGKILL") => void;
-  readonly isAlive: (pid: number) => boolean;
-  readonly readStart: (pid: number) => Promise<string | undefined>;
-  readonly sleep: (ms: number) => Promise<void>;
-};
-
-function createDefaultSignaler(
-  runner: CommandRunner,
-  platform: NodeJS.Platform,
-): ProcessSignaler {
-  return {
-    kill: (pid, signal) => {
-      process.kill(pid, signal);
-    },
-    isAlive: isProcessAliveByKillZero,
-    readStart: (pid) => readSingleProcessStart(pid, { runner, platform }),
-    sleep: (ms) => Bun.sleep(ms),
-  };
-}
 
 export function hasLiveMcHarnessDaemon(
   processes: ReadonlyMap<number, OsProcessEntry>,
@@ -104,41 +83,6 @@ function parseStormSessionPath(args: string): string | null {
   return match?.[1] ?? null;
 }
 
-const BUN_EXECUTABLE_PATTERN = /(?:^|[\s"'\\/])bun(?:\.exe)?(?:[\s"']|$)/iu;
-const REPLAY_DEMO_SCRIPT_PATTERN =
-  /(?:^|[\s"'\\/])(?:e2e[\\/]serve-demo|[\w-]*(?:replay[-_]?demo|serve[-_]?replay|replay[-_]?server|demo[-_]?server)[\w-]*)\.(?:ts|tsx|js|mjs)\b/iu;
-
-function parseReplayDemoPort(args: string): number | null {
-  const patterns = [
-    /(?:--port|-p)(?:=|\s+)(\d{2,5})\b/iu,
-    /(?:127\.0\.0\.1|localhost):(\d{2,5})\b/iu,
-    /(?:serve-demo|replay[-_]?demo|serve[-_]?replay|replay[-_]?server|demo[-_]?server)[\w-]*\.(?:ts|tsx|js|mjs)["']?\s+(\d{2,5})\b/iu,
-  ];
-  for (const pattern of patterns) {
-    const match = pattern.exec(args);
-    if (match?.[1] !== undefined) {
-      const port = Number(match[1]);
-      if (Number.isInteger(port) && port >= 1024 && port <= 65_535) {
-        return port;
-      }
-    }
-  }
-  return null;
-}
-
-export function matchReplayDemoProcess(
-  proc: OsProcessEntry,
-): { readonly port: number | null } | null {
-  const hay = `${proc.command} ${proc.args}`;
-  if (!BUN_EXECUTABLE_PATTERN.test(hay)) {
-    return null;
-  }
-  if (!REPLAY_DEMO_SCRIPT_PATTERN.test(proc.args)) {
-    return null;
-  }
-  return { port: parseReplayDemoPort(proc.args) };
-}
-
 function isOrphanParent(
   proc: OsProcessEntry,
   processes: ReadonlyMap<number, OsProcessEntry>,
@@ -171,28 +115,6 @@ function collectLeaseProtectedPids(
     }
   }
   return protectedPids;
-}
-
-async function classifyReplayDemoProcess(
-  proc: OsProcessEntry,
-  probePort: TcpPortProbe,
-): Promise<{ readonly kind: string; readonly reason: string } | null> {
-  const replayDemo = matchReplayDemoProcess(proc);
-  if (replayDemo === null) {
-    return null;
-  }
-  const listening =
-    replayDemo.port !== null && (await probePort("127.0.0.1", replayDemo.port));
-  const portDetail =
-    replayDemo.port === null
-      ? ""
-      : listening
-        ? `, listening on 127.0.0.1:${String(replayDemo.port)}`
-        : `, port ${String(replayDemo.port)}`;
-  return {
-    kind: "bun-replay-demo",
-    reason: `orphaned Bun replay demo server (PPID=${String(proc.ppid)}, age ${formatDurationCompact(proc.elapsedSeconds * 1000)}${portDetail})`,
-  };
 }
 
 async function classifyOrphanProcess(options: {
@@ -262,65 +184,6 @@ async function classifyOrphanProcess(options: {
   }
 
   return classifyReplayDemoProcess(proc, options.probePort);
-}
-
-function trySendSignal(
-  pid: number,
-  signal: "SIGTERM" | "SIGKILL",
-  signaler: ProcessSignaler,
-): { readonly ok: boolean; readonly detail?: string | undefined } {
-  try {
-    signaler.kill(pid, signal);
-    return { ok: true };
-  } catch (error: unknown) {
-    if (!signaler.isAlive(pid)) {
-      return { ok: true };
-    }
-    return {
-      ok: false,
-      detail: error instanceof Error ? error.message : String(error),
-    };
-  }
-}
-
-async function waitForExit(
-  pid: number,
-  signaler: ProcessSignaler,
-): Promise<boolean> {
-  for (let step = 0; step < 10; step += 1) {
-    if (!signaler.isAlive(pid)) {
-      return true;
-    }
-    await signaler.sleep(200);
-  }
-  return !signaler.isAlive(pid);
-}
-
-async function terminateVerifiedProcess(
-  proc: OsProcessEntry,
-  signaler: ProcessSignaler,
-): Promise<{ readonly ok: boolean; readonly detail?: string | undefined }> {
-  const currentStart = await signaler.readStart(proc.pid);
-  if (currentStart === undefined) {
-    return { ok: true, detail: "already exited" };
-  }
-  if (!processStartsMatch(currentStart, proc.processStart)) {
-    return {
-      ok: false,
-      detail: `refused signal: pid ${String(proc.pid)} start time changed`,
-    };
-  }
-
-  const termOutcome = trySendSignal(proc.pid, "SIGTERM", signaler);
-  if (!termOutcome.ok || (await waitForExit(proc.pid, signaler))) {
-    return termOutcome;
-  }
-
-  const recheckStart = await signaler.readStart(proc.pid);
-  return recheckStart !== undefined &&
-    processStartsMatch(recheckStart, proc.processStart)
-    ? trySendSignal(proc.pid, "SIGKILL", signaler)
-    : { ok: true };
 }
 
 function isEligibleOrphanProcess(options: {
