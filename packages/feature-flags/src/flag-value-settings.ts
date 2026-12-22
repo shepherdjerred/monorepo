@@ -122,8 +122,8 @@ export const MailSettingsSchema = z.strictObject({
 /** Autonomous Merge Train operational settings for Hub Merge Queue (`alert-dashboard/prod`, FM-1088). */
 export const MergeTrainSettingsSchema = z.strictObject({
   coalesceWindowSeconds: z.number().int().min(0).max(600),
-  maxBatchSize: z.number().int().min(2).max(15),
-  maxPrsPerTrain: z.number().int().min(2).max(15).default(15),
+  maxBatchSize: z.number().int().min(2).max(30),
+  maxPrsPerTrain: z.number().int().min(2).max(30).default(15),
   speculativeOverlap: z.boolean(),
   trainFirst: z.boolean().default(false),
 });

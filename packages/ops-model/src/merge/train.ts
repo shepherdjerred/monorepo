@@ -47,8 +47,9 @@ export function formatTrainCommitMessage(input: {
   return `merge-train(${input.id}): verify ${String(count)} PR(s) onto ${shortBase}\n\n${trailers.join("\n")}`;
 }
 
+const MAX_TRAIN_MEMBERS = 30;
 const trainCoalesceWindow = z.number().int().min(0).max(600);
-const trainBatchBound = z.number().int().min(2).max(15);
+const trainBatchBound = z.number().int().min(2).max(MAX_TRAIN_MEMBERS);
 
 export const MergeTrainConfigSchema = z.strictObject({
   enabled: z.boolean(),
@@ -118,7 +119,7 @@ export const MergeTrainStatusSchema = z.strictObject({
   branchName: z.string().min(1).max(200).nullable(),
   trainSha: sha.nullable(),
   parentTrainId: MergeTrainIdSchema.nullable(),
-  members: z.array(MergeTrainMemberSchema).min(1).max(15),
+  members: z.array(MergeTrainMemberSchema).min(1).max(MAX_TRAIN_MEMBERS),
   pipelineUrl: z.url({ protocol: /^https$/u }).optional(),
   ci: z
     .strictObject({ startedAt: z.iso.datetime(), finishedAt: z.iso.datetime() })
@@ -157,7 +158,7 @@ export const MergeTrainWorkSchema = z.strictObject({
   baseSha: sha,
   branchName: z.string().min(1).max(200).nullable(),
   trainSha: sha.nullable(),
-  members: z.array(MergeTrainMemberSchema).min(1).max(15),
+  members: z.array(MergeTrainMemberSchema).min(1).max(MAX_TRAIN_MEMBERS),
   landedAt: z.iso.datetime().optional(),
 });
 export type MergeTrainWork = z.infer<typeof MergeTrainWorkSchema>;
@@ -198,12 +199,15 @@ export const MergeTrainOutcomeSchema = z.discriminatedUnion("kind", [
     baseSha: sha,
     branchName: z.string().min(1).max(200),
     trainSha: sha,
-    included: z.array(MergeTrainAssembledMemberSchema).min(1).max(15),
-    evicted: z.array(MergeTrainEvictionSchema).max(15),
+    included: z
+      .array(MergeTrainAssembledMemberSchema)
+      .min(1)
+      .max(MAX_TRAIN_MEMBERS),
+    evicted: z.array(MergeTrainEvictionSchema).max(MAX_TRAIN_MEMBERS),
   }),
   z.strictObject({
     kind: z.literal("all-evicted"),
-    evicted: z.array(MergeTrainEvictionSchema).min(1).max(15),
+    evicted: z.array(MergeTrainEvictionSchema).min(1).max(MAX_TRAIN_MEMBERS),
     reason,
   }),
   z.strictObject({
@@ -240,18 +244,27 @@ export const MergeTrainOutcomeSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("landed"),
     reason,
-    memberResults: z.array(MergeTrainMemberLandResultSchema).min(1).max(15),
+    memberResults: z
+      .array(MergeTrainMemberLandResultSchema)
+      .min(1)
+      .max(MAX_TRAIN_MEMBERS),
     mainPipeline: MergeMainPipelineSchema.optional(),
   }),
   z.strictObject({
     kind: z.literal("merged"),
-    memberResults: z.array(MergeTrainMemberLandResultSchema).min(1).max(15),
+    memberResults: z
+      .array(MergeTrainMemberLandResultSchema)
+      .min(1)
+      .max(MAX_TRAIN_MEMBERS),
     mainPipeline: MergeMainPipelineSchema,
   }),
   z.strictObject({
     kind: z.literal("unknown"),
     reason,
-    memberResults: z.array(MergeTrainMemberLandResultSchema).max(15).optional(),
+    memberResults: z
+      .array(MergeTrainMemberLandResultSchema)
+      .max(MAX_TRAIN_MEMBERS)
+      .optional(),
   }),
   z.strictObject({
     kind: z.literal("cleaned"),

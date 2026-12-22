@@ -374,12 +374,12 @@
           "minimum": 0,
           "maximum": 600
         },
-        "maxBatchSize": { "type": "integer", "minimum": 2, "maximum": 15 },
+        "maxBatchSize": { "type": "integer", "minimum": 2, "maximum": 30 },
         "maxPrsPerTrain": {
           "default": 15,
           "type": "integer",
           "minimum": 2,
-          "maximum": 15
+          "maximum": 30
         },
         "speculativeOverlap": { "type": "boolean" },
         "trainFirst": { "default": false, "type": "boolean" }

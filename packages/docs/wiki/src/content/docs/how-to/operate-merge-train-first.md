@@ -19,11 +19,11 @@ All three keys are declared in
 and `merge-train-settings` is validated against `MergeTrainSettingsSchema` in
 [`flag-value-settings.ts`](packages/feature-flags/src/flag-value-settings.ts).
 
-| Flag                                   | Deployment             | Type           | Effect                                                                                                                                                                                                                                   |
-| -------------------------------------- | ---------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `merge-train-enabled`                  | `alert-dashboard/prod` | boolean        | Enables autonomous Merge Train coalescing, `merge-train/*` assembly, speculative overlap, and sequential landing in Hub.                                                                                                                 |
-| `merge-train-settings`                 | `alert-dashboard/prod` | variant (JSON) | Tunes `coalesceWindowSeconds` (`0–600`), `maxBatchSize` (`2–15`, default `6`, target up to `8` batches), `maxPrsPerTrain` (`2–15`, default `15`), `speculativeOverlap`, and `trainFirst` (`true` skips per-PR CI wait during preflight). |
-| `woodpecker-merge-train-first-enabled` | `woodpecker/prod`      | boolean        | Skips standalone heavy per-PR `verify` for trusted ready PRs so full CI runs once per coalesced train on `merge-train/*`. Drafts keep `draft-preflight`.                                                                                 |
+| Flag                                   | Deployment             | Type           | Effect                                                                                                                                                                                                         |
+| -------------------------------------- | ---------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `merge-train-enabled`                  | `alert-dashboard/prod` | boolean        | Enables autonomous Merge Train coalescing, `merge-train/*` assembly, speculative overlap, and sequential landing in Hub.                                                                                       |
+| `merge-train-settings`                 | `alert-dashboard/prod` | variant (JSON) | Tunes `coalesceWindowSeconds` (`0–600`), `maxBatchSize` (`2–30`, default `6`), `maxPrsPerTrain` (`2–30`, default `15`), `speculativeOverlap`, and `trainFirst` (`true` skips per-PR CI wait during preflight). |
+| `woodpecker-merge-train-first-enabled` | `woodpecker/prod`      | boolean        | Skips standalone heavy per-PR `verify` for trusted ready PRs so full CI runs once per coalesced train on `merge-train/*`. Drafts keep `draft-preflight`.                                                       |
 
 ## 1. Inspect live flag state and active trains
 
