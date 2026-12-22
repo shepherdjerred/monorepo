@@ -1,6 +1,8 @@
 import { App, Chart } from "cdk8s";
 import { expect, test } from "vitest";
+import { z } from "zod";
 import { imageRefreshJobManifest } from "@shepherdjerred/ops-model/image-refresh-job.ts";
+import { createBuildkitdDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/buildkitd.ts";
 import {
   createImageRefreshBoundary,
   imageRefreshBuildkitIngress,
@@ -146,4 +148,78 @@ test("pod template metadata rule admits Kueue labels and workload annotation onl
   expect(expression).toContain(
     "size(object.spec.template.metadata.labels) == 8",
   );
+});
+
+test("image-refresh egress NetworkPolicy matches rendered buildkitd pod labels on port 1234", () => {
+  const refreshChart = new Chart(new App(), "refresh-netpol", {
+    namespace: "temporal",
+  });
+  createImageRefreshBoundary(refreshChart, {
+    runnerImage,
+    registryItemId: "a".repeat(26),
+    pullItemId: "b".repeat(26),
+  });
+  const buildkitChart = new Chart(new App(), "buildkitd", {
+    namespace: "buildkitd",
+  });
+  createBuildkitdDeployment(buildkitChart, { imageRefreshEnabled: true });
+
+  const buildkitDeployment = z
+    .object({
+      spec: z.object({
+        template: z.object({
+          metadata: z.object({
+            labels: z.record(z.string(), z.string()),
+          }),
+        }),
+      }),
+    })
+    .parse(buildkitChart.toJson().find((o) => o.kind === "Deployment"));
+  const buildkitPodLabels = buildkitDeployment.spec.template.metadata.labels;
+
+  const netpol = z
+    .object({
+      spec: z.object({
+        egress: z.array(
+          z.object({
+            ports: z
+              .array(z.object({ port: z.number(), protocol: z.string() }))
+              .optional(),
+            to: z
+              .array(
+                z.object({
+                  namespaceSelector: z
+                    .object({
+                      matchLabels: z.record(z.string(), z.string()).optional(),
+                    })
+                    .optional(),
+                  podSelector: z
+                    .object({
+                      matchLabels: z.record(z.string(), z.string()).optional(),
+                    })
+                    .optional(),
+                }),
+              )
+              .optional(),
+          }),
+        ),
+      }),
+    })
+    .parse(refreshChart.toJson().find((o) => o.kind === "NetworkPolicy"));
+
+  const buildkitRule = netpol.spec.egress.find((rule) =>
+    rule.ports?.some((p) => p.port === 1234 && p.protocol === "TCP"),
+  );
+  expect(buildkitRule).toBeDefined();
+  const buildkitPeer = buildkitRule?.to?.find(
+    (peer) =>
+      peer.namespaceSelector?.matchLabels?.["kubernetes.io/metadata.name"] ===
+      "buildkitd",
+  );
+  expect(buildkitPeer).toBeDefined();
+  for (const [key, value] of Object.entries(
+    buildkitPeer?.podSelector?.matchLabels ?? {},
+  )) {
+    expect(buildkitPodLabels[key]).toBe(value);
+  }
 });
