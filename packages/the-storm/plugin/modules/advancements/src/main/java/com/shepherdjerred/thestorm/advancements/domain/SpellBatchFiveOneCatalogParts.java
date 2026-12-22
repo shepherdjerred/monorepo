@@ -301,5 +301,19 @@ final class SpellBatchFiveOneCatalogParts {
             AdvancementsCopy.spellsDashTitle(),
             AdvancementsCopy.spellsDashDescription(),
             "minecraft:feather"));
+    spell(
+        out,
+        "snowglobe",
+        new Copy(
+            AdvancementsCopy.spellsSnowglobeTitle(),
+            AdvancementsCopy.spellsSnowglobeDescription(),
+            "minecraft:snowball"));
+    spell(
+        out,
+        "hearthglow",
+        new Copy(
+            AdvancementsCopy.spellsHearthglowTitle(),
+            AdvancementsCopy.spellsHearthglowDescription(),
+            "minecraft:lantern"));
   }
 }

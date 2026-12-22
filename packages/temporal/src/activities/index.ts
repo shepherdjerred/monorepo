@@ -59,6 +59,7 @@ import { renovateDeltaActivities } from "./ops/renovate-delta/renovate-delta.ts"
 import { renovateAutomationActivities } from "./renovate/index.ts";
 import { stormPlotActivities } from "./homelab/storm-plots.ts";
 import { stormFountainActivities } from "./homelab/storm-seasonal-fountain.ts";
+import { stormSeasonalWorldActivities } from "./homelab/storm-seasonal-world.ts";
 import { stormSeasonalBroadcastActivities } from "./homelab/storm-seasonal-broadcast.ts";
 import { stormSeasonalAnnouncementActivities } from "./infra/storm-seasonal-announcements.ts";
 import { rwfRecordingArchiveActivities } from "./homelab/rwf/recording-archive.ts";
@@ -139,6 +140,7 @@ export const infraActivities = {
 export const stormWorkerActivities = {
   ...stormPlotActivities,
   ...stormFountainActivities,
+  ...stormSeasonalWorldActivities,
   ...stormSeasonalBroadcastActivities,
   ...rwfRecordingArchiveActivities,
 };

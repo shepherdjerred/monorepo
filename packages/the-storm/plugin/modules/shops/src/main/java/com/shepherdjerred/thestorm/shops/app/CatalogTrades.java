@@ -95,9 +95,9 @@ public final class CatalogTrades {
     return limits.maxLots();
   }
 
-  /** Whether {@code catalog} is open now: always, or while its seasonal event runs. */
+  /** Whether {@code catalog} is open now: always, or while its seasonal shop window is open. */
   public boolean open(Catalog catalog) {
-    return catalog.season().map(limits.seasons()::isActive).orElse(true);
+    return catalog.season().map(limits.seasons()::isShopOpen).orElse(true);
   }
 
   /** Seasonal catalogs currently available to players. */

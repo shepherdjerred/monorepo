@@ -29,6 +29,10 @@ describe("client router and API URL builders", () => {
       kind: "progression",
       tab: "shards",
     });
+    expect(parseRoute("/progression", "?tab=seasonal")).toEqual({
+      kind: "progression",
+      tab: "seasonal",
+    });
     expect(parseRoute("/progression", "?tab=unknown")).toEqual({
       kind: "progression",
       tab: "advancements",
@@ -199,6 +203,9 @@ describe("staff filters, domain hrefs, and titles", () => {
     );
     expect(buildRouteHref({ kind: "progression", tab: "skills" })).toBe(
       "/progression?tab=skills",
+    );
+    expect(buildRouteHref({ kind: "progression", tab: "seasonal" })).toBe(
+      "/progression?tab=seasonal",
     );
     expect(buildRouteHref({ kind: "economy", tab: "market" })).toBe("/economy");
     expect(buildRouteHref({ kind: "economy", tab: "towns" })).toBe(

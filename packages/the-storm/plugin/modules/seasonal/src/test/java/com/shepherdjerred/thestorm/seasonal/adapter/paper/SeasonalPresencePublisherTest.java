@@ -38,9 +38,9 @@ final class SeasonalPresencePublisherTest {
     publisher.refresh();
     var vigil = port.current().orElseThrow();
     var plain = PlainTextComponentSerializer.plainText();
-    assertThat(plain.serialize(vigil.motd())).contains("The Winter Vigil is here!");
+    assertThat(plain.serialize(vigil.motd())).contains("Winter Vigil is live!");
     assertThat(plain.serialize(vigil.tab())).contains("Winter Vigil");
-    assertThat(plain.serialize(vigil.joinBanner())).contains("/seasonal");
+    assertThat(plain.serialize(vigil.joinBanner())).contains("/vigil");
     assertThat(changes).containsExactly(Optional.of(vigil));
 
     display.set(false);

@@ -23,6 +23,7 @@ import {
   RwfMatchDetailResponseSchema,
   ServerHealthResponseSchema,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import { SeasonalOverviewResponseSchema } from "@shepherdjerred/storm-stats/shared/seasonal-contracts.ts";
 import { PvpOverviewResponseSchema } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import {
   ADVANCEMENT_NAMESPACES,
@@ -57,6 +58,13 @@ import {
   WorldHealthSnapshotSchema,
   type ServerHealthSnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import {
+  SeasonalActiveEventSnapshotSchema,
+  SeasonalActivitySnapshotSchema,
+  SeasonalSnapshotSchema,
+  SeasonalStandingSnapshotSchema,
+  SeasonalUpcomingEventSnapshotSchema,
+} from "@shepherdjerred/storm-stats/shared/ingest-seasonal-schemas.ts";
 import {
   AdvancementUnlockedEventSchema,
   ArenaRunCompletedEventSchema,
@@ -252,6 +260,21 @@ test("schemaVersion 3 Zod schemas match contracts/ingest-v1.json 1-to-1", () => 
   expect(Object.keys(RwfMapSnapshotSchema.shape)).toEqual(
     INGEST_CONTRACT.rwfMapFields,
   );
+  expect(Object.keys(SeasonalSnapshotSchema.shape)).toEqual(
+    INGEST_CONTRACT.seasonalSnapshotFields,
+  );
+  expect(Object.keys(SeasonalActiveEventSnapshotSchema.shape)).toEqual(
+    INGEST_CONTRACT.seasonalActiveEventFields,
+  );
+  expect(Object.keys(SeasonalUpcomingEventSnapshotSchema.shape)).toEqual(
+    INGEST_CONTRACT.seasonalUpcomingEventFields,
+  );
+  expect(Object.keys(SeasonalActivitySnapshotSchema.shape)).toEqual(
+    INGEST_CONTRACT.seasonalActivityFields,
+  );
+  expect(Object.keys(SeasonalStandingSnapshotSchema.shape)).toEqual(
+    INGEST_CONTRACT.seasonalStandingFields,
+  );
 });
 
 test("all v3 domain endpoints, enriched overview/pvp/player endpoints, and publicEnabled gate work on seeded data", async () => {
@@ -291,6 +314,16 @@ test("all v3 domain endpoints, enriched overview/pvp/player endpoints, and publi
     expect(prog.questLeaders.length).toBeGreaterThan(10);
     expect(prog.vanillaLeaders.blocksMined.length).toBe(15);
     expect(prog.vanillaLeaders.elytraKm.length).toBe(15);
+
+    // Seasonal events
+    const seasonal = SeasonalOverviewResponseSchema.parse(
+      await requestJson(publicApp, "/api/v1/seasonal"),
+    );
+    expect(seasonal.snapshot).not.toBeNull();
+    expect(seasonal.snapshot?.timeZone).toBe("America/Los_Angeles");
+    expect(seasonal.snapshot?.activeEvents).toHaveLength(1);
+    expect(seasonal.snapshot?.activeEvents[0]?.activities).toHaveLength(3);
+    expect(seasonal.snapshot?.upcomingEvents).toHaveLength(1);
 
     // Economy
     const econ = EconomyOverviewResponseSchema.parse(
@@ -406,6 +439,7 @@ test("all v3 domain endpoints, enriched overview/pvp/player endpoints, and publi
     setPublicEnabled(false);
     for (const endpoint of [
       "/api/v1/progression",
+      "/api/v1/seasonal",
       "/api/v1/economy",
       "/api/v1/minigames",
       `/api/v1/minigames/rwf/matches/${firstMatchId}`,
@@ -1018,4 +1052,102 @@ test("adds kick cause and context to legacy connection_bounces and keeps old-sha
     { player_name: "Legacy", kick_cause: null, context_json: null },
   ]);
   db.close();
+});
+
+test("seasonal domain snapshot is optional for backward compatibility and persists with skin hashes", () => {
+  const store = StormStatsStore.open(":memory:");
+  try {
+    expect(store.getSeasonalOverview(FIXED_NOW).snapshot).toBeNull();
+
+    // Older plugin snapshot omitting `seasonal` parses and ingests cleanly.
+    const legacyBatch = IngestBatchSchema.parse({
+      schemaVersion: 3,
+      batchId: "cdcdcdcd-cdcd-4000-8000-000000000001",
+      serverName: "The Storm",
+      sentAt: "2026-12-01T12:00:00Z",
+      events: [],
+      playerSnapshots: [],
+      serverSnapshot: null,
+      domainSnapshots: {
+        capturedAt: "2026-12-01T12:00:00Z",
+        shopMarket: null,
+        creativePlots: [],
+        stargateNetworks: [],
+        rwfBots: [],
+        rwfMaps: [],
+      },
+    });
+    store.ingestBatch(legacyBatch);
+    expect(store.getSeasonalOverview(FIXED_NOW).snapshot).toBeNull();
+
+    const playerUuid = "12345678-1234-4123-8123-1234567890ab";
+    const seasonalBatch = IngestBatchSchema.parse({
+      schemaVersion: 3,
+      batchId: "cdcdcdcd-cdcd-4000-8000-000000000002",
+      serverName: "The Storm",
+      sentAt: "2026-12-02T12:00:00Z",
+      events: [],
+      playerSnapshots: [],
+      serverSnapshot: null,
+      domainSnapshots: {
+        capturedAt: "2026-12-02T12:00:00Z",
+        shopMarket: null,
+        creativePlots: [],
+        stargateNetworks: [],
+        rwfBots: [],
+        rwfMaps: [],
+        seasonal: {
+          timeZone: "America/Los_Angeles",
+          activeEvents: [
+            {
+              id: "winterfest",
+              title: "Winterfest",
+              theme: "snowfall",
+              currency: "snowflakes",
+              firstDay: "2026-12-01",
+              lastDay: "2026-12-31",
+              inGracePeriod: true,
+              activities: [
+                {
+                  id: "goal-1",
+                  name: "Snowball Drive",
+                  kind: "goal",
+                  total: 1200,
+                  target: 5000,
+                  participants: 6,
+                  leaders: [{ uuid: playerUuid, name: "Alice", value: 450 }],
+                },
+              ],
+            },
+          ],
+          upcomingEvents: [
+            {
+              id: "spring-bloom",
+              title: "Spring Bloom",
+              firstDay: "2027-03-20",
+              lastDay: "2027-04-05",
+            },
+          ],
+        },
+      },
+    });
+    store.ingestBatch(seasonalBatch);
+
+    const overview = SeasonalOverviewResponseSchema.parse(
+      store.getSeasonalOverview(FIXED_NOW),
+    );
+    expect(overview.snapshot?.capturedAt).toBe("2026-12-02T12:00:00.000Z");
+    expect(overview.snapshot?.activeEvents[0]?.inGracePeriod).toBe(true);
+    expect(
+      overview.snapshot?.activeEvents[0]?.activities[0]?.leaders[0],
+    ).toEqual({
+      uuid: playerUuid,
+      name: "Alice",
+      value: 450,
+      skinHash: null,
+    });
+    expect(overview.snapshot?.upcomingEvents[0]?.id).toBe("spring-bloom");
+  } finally {
+    store.close();
+  }
 });

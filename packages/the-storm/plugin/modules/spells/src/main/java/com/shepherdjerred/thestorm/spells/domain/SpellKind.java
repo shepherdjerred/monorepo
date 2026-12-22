@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.spells.domain;
 
+import com.shepherdjerred.thestorm.spells.domain.config.SeasonalSpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import java.util.Arrays;
 import java.util.Locale;
@@ -149,7 +150,10 @@ public enum SpellKind {
   BRIDGE(SpellSettings.TemporaryRun.class),
   WORKBENCH(SpellSettings.None.class),
   WHISTLE(SpellSettings.Range.class),
-  DASH(SpellSettings.Range.class);
+  DASH(SpellSettings.Range.class),
+  // Winter Vigil
+  SNOWGLOBE(SeasonalSpellSettings.Snowglobe.class),
+  HEARTHGLOW(SeasonalSpellSettings.Hearthglow.class);
 
   private final Class<? extends SpellSettings> settingsType;
 

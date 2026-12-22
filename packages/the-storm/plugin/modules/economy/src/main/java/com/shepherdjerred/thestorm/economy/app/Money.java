@@ -29,9 +29,9 @@ public record Money(CurrencyId currency, long amount) {
     return new Money(CurrencyId.SND_CREDITS, amount);
   }
 
-  /** Festival Tokens (FT), the seasonal events' currency. */
-  public static Money festivalTokens(long amount) {
-    return new Money(CurrencyId.FESTIVAL_TOKENS, amount);
+  /** Vigil Embers (VE), Winter Vigil's seasonal currency. */
+  public static Money vigilEmbers(long amount) {
+    return new Money(CurrencyId.VIGIL_EMBERS, amount);
   }
 
   public static Money zero(CurrencyId currency) {

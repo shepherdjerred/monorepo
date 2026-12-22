@@ -5,19 +5,29 @@ description: Find out how to join The Storm’s seasonal activities, track your 
 
 import SeasonalEventTable from "../../../components/SeasonalEventTable.astro";
 
-Use `/seasonal` to see what’s running, what’s next, and your progress.
+Use `/seasonal` (or `/vigil` during Winter Vigil) to see what’s running, what’s next, and your progress.
 
-[Browse the monthly event calendar](/calendar/) to see each day in context.
+[Browse the monthly event calendar](/calendar/) to see each day in context, and check [stats.ts-mc.net](https://stats.ts-mc.net/) for live seasonal leaderboards.
 
 <SeasonalEventTable />
 
-- Right-click a participating door near Spawn. Stormnight doors can be visited once a day. Winter Vigil opens one advent door each day, and each gives one gift per player.
-- Right-click floating collectibles to record a find. Use `/seasonal top <activity>` for hunt and contest standings.
+- Right-click a participating door near Spawn. Stormnight doors can be visited once a day. Winter Vigil opens one advent door each day, and each gives one gift per player; use `/vigil doors` for directional clues, and look for glowing in-world markers on unlocked doors.
+- Right-click floating collectibles to record a find. Use `/seasonal top <activity>` for hunt, goal, and contest standings (for example, `/vigil top light_the_vigil`).
 - Contribute to a community goal to fill its boss bar. Reach the minimum contribution to earn a share of each milestone reward.
 
-Festival Tokens carry over between events and can be spent at seasonal shops. During Winter Vigil, open `/shop winter-vigil`. Use `/title list` to see the event titles you’ve unlocked.
+Each seasonal event uses its own currency (for example, **Vigil Embers** for Winter Vigil) spent at that event’s seasonal shop. After an event ends, its shop stays open for a **2-day post-event grace window** so you can spend any remaining currency before unspent balances expire. During Winter Vigil, open `/shop winter-vigil`. Use `/title list` to see the event titles you’ve unlocked.
 
 Find all 12 Stormnight jack-o'-lanterns or all 15 Winter Vigil presents to earn a commemorative title for that event and year. The title remains available after the event; equip it with `/title`. You must finish the hunt after commemorative titles become available to earn one.
+
+## Winter Vigil
+
+Winter Vigil runs December 24 through January 1, with a 2-day shop grace window (January 2–3) to spend remaining **Vigil Embers**.
+
+- **Commands**: Use `/vigil` as a shortcut for `/seasonal`, `/vigil doors` for Advent door clues, and `/vigil top light_the_vigil` for Light the Vigil standings.
+- **Quests**: Follow the three-part Winter Vigil quest line and return each day for the repeatable daily errand, _Stoking the Vigil_, to earn Vigil Embers and unlock exclusive rewards.
+- **Exclusive spells**: Learn **Snowglobe** from the Winter Vigil Market (`/shop winter-vigil`), **Hearthglow** from the Winter Vigil quest line, and **Frostbolt** by finding ten lost presents. See [Spells](/progression/spells/).
+- **Holiday items**: Collect interactive Winter Vigil keepsakes including **Spiced Winter Cocoa**, **Everfrost Bell**, **Vigil Keepsake Lantern**, and the **Everlasting Snowball**.
+- **Snowy Spawn and the Vigil Lantern**: During Winter Vigil, Spawn Town’s central fountain swaps to the **Vigil Lantern**, and Spawn dresses up in winter snow and festive decorations before thawing automatically after Deep Freeze.
 
 <div>
   <storm-media data-manifest="/media/stormnight-door/media.json">

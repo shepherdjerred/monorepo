@@ -6,8 +6,11 @@ import type {
   EconomySummarySnapshot,
   ServerHealthSnapshot,
   ShopMarketSnapshot,
-  StargateNetworkSnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import {
+  buildDemoSeasonalSnapshot,
+  DEMO_STARGATE_NETWORKS,
+} from "./domains-seasonal.ts";
 import type { IngestBatch } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import {
   DAY_MS,
@@ -326,51 +329,14 @@ export function buildDemoDomainSnapshots(
     },
   ];
 
-  const stargateNetworks: StargateNetworkSnapshot[] = [
-    {
-      name: "central",
-      kind: "public",
-      ownerName: null,
-      townName: null,
-      gateCount: 14,
-    },
-    {
-      name: "altaria-express",
-      kind: "town",
-      ownerName: "Jerred",
-      townName: "Altaria",
-      gateCount: 6,
-    },
-    {
-      name: "karthil-skyline",
-      kind: "town",
-      ownerName: "AetherialKite",
-      townName: "Karthil",
-      gateCount: 5,
-    },
-    {
-      name: "frost-circuit",
-      kind: "town",
-      ownerName: "ValkyrieFrost",
-      townName: "Frost Falls",
-      gateCount: 4,
-    },
-    {
-      name: "nether-rail",
-      kind: "private",
-      ownerName: "NetherNomad",
-      townName: null,
-      gateCount: 3,
-    },
-  ];
-
   return {
     capturedAt,
     shopMarket,
     creativePlots,
-    stargateNetworks,
+    stargateNetworks: [...DEMO_STARGATE_NETWORKS],
     rwfBots: [...DEMO_RWF_BOT_SPECS],
     rwfMaps: [...DEMO_RWF_MAPS],
+    seasonal: buildDemoSeasonalSnapshot(pick),
   };
 }
 

@@ -57,9 +57,7 @@ const { broadcastStormSeasonal } =
 
 async function publish(announcement: SeasonalAnnouncement) {
   const { eventId, year, kind, forum } = announcement;
-  const [discord, inGame, forumPost] = await Promise.allSettled([
-    publishStormSeasonalDiscord(announcement),
-    broadcastStormSeasonal({ eventId, kind }),
+  const [forumPost] = await Promise.allSettled([
     forum === null
       ? Promise.resolve(null)
       : publishForumAnnouncement({
@@ -69,6 +67,16 @@ async function publish(announcement: SeasonalAnnouncement) {
           title: forum.title,
           message: forum.body,
         }),
+  ]);
+  const forumUrl =
+    forumPost.status === "fulfilled" && forumPost.value !== null
+      ? forumPost.value.url
+      : undefined;
+  const [discord, inGame] = await Promise.allSettled([
+    publishStormSeasonalDiscord(
+      forumUrl === undefined ? announcement : { ...announcement, forumUrl },
+    ),
+    broadcastStormSeasonal({ eventId, kind }),
   ]);
   log.info("Storm seasonal announcement delivery", {
     eventId,

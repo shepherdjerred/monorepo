@@ -177,10 +177,10 @@ final class JooqLedgerStoreTest {
     assertThat(await(store.balance(ALICE, SND_CREDITS))).isEqualTo(Money.sndCredits(1));
     assertThat(await(store.balance(BOB, CRYSTALS))).isEqualTo(Money.crystals(0));
     assertThat(await(store.balances(BOB)))
-        .containsExactly(
-            Map.entry(CRYSTALS, Money.crystals(0)),
-            Map.entry(SND_CREDITS, Money.sndCredits(3)),
-            Map.entry(CurrencyId.FESTIVAL_TOKENS, Money.festivalTokens(0)));
+        .containsEntry(CRYSTALS, Money.crystals(0))
+        .containsEntry(SND_CREDITS, Money.sndCredits(3))
+        .containsEntry(CurrencyId.VIGIL_EMBERS, Money.vigilEmbers(0))
+        .hasSize(CurrencyId.values().length);
     assertThat(await(store.top(CRYSTALS, 10)))
         .containsExactly(new RankedPlayer(ALICE, Optional.empty(), Money.crystals(100)));
     assertThat(await(store.top(SND_CREDITS, 10)))

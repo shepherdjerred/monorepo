@@ -156,7 +156,20 @@ final class DoorVisitsTest {
                   List.of(new Door(1, 0, 0, "OAK_DOOR")),
                   doors.outcomes()));
     }
-    return new SeasonEvent(id, "Event", "halloween", first, last, COPY, "", "", 0, activities);
+    return new SeasonEvent(
+        id,
+        "Event",
+        "halloween",
+        "lantern_sweets",
+        first,
+        last,
+        2,
+        "",
+        COPY,
+        "",
+        "",
+        0,
+        activities);
   }
 
   private DoorVisits visits(SeasonEvent event, String now, boolean live) {
@@ -178,7 +191,8 @@ final class DoorVisitsTest {
             time,
             RandomGenerator.getDefault(),
             logger,
-            new com.shepherdjerred.thestorm.core.world.SealedWorlds());
+            new com.shepherdjerred.thestorm.core.world.SealedWorlds(),
+            com.shepherdjerred.thestorm.core.analytics.ProductAnalytics.disabled());
     var giver =
         new RewardGiver(
             new RewardGiver.Ports(

@@ -9,6 +9,6 @@ John at the Town Blacksmith buys ingots. Reynold buys supplies such as coal and 
 
 `/shop` shows your chest-shop count and limit. Use `/shop <catalog>` to open a seasonal market while its event is active.
 
-During Winter Vigil, use `/shop winter-vigil` or talk to the Vigil Keeper at the blue market stall in Spawn. The market accepts Festival Tokens.
+During Winter Vigil, use `/shop winter-vigil` or talk to the Vigil Keeper at the blue market stall in Spawn. The market accepts **Vigil Embers** for exclusive Winter Vigil rewards—including the `Snowglobe` spellbook, holiday items, and seasonal titles—and stays open through a **2-day grace period (January 2–3)** after the event ends so you can spend remaining Vigil Embers before unspent balances expire.
 
 Diamonds trade through player shops. The economy uses **100 crystals per diamond** as a benchmark, and each player shop sets its own prices. Use `/shop` to check your own chest-shop count and limit. [Player shops](/trading/shops/)

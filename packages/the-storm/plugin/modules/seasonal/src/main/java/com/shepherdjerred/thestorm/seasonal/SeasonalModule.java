@@ -9,7 +9,9 @@ import com.shepherdjerred.thestorm.discord.app.SeasonalEvent;
 import com.shepherdjerred.thestorm.seasonal.adapter.db.JooqSeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.adapter.paper.SeasonalPaper;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalCalendar;
+import com.shepherdjerred.thestorm.seasonal.app.SeasonalStatsRead;
 import com.shepherdjerred.thestorm.seasonal.config.SeasonalYaml;
+import com.shepherdjerred.thestorm.seasonal.config.WorldOverlayFiles;
 import com.shepherdjerred.thestorm.seasonal.domain.FountainLayout;
 import com.shepherdjerred.thestorm.seasonal.domain.FountainProtocol;
 import java.time.format.DateTimeFormatter;
@@ -49,12 +51,14 @@ public final class SeasonalModule implements StormModule {
     context.services().require(PlayerResetRegistry.class).register(id(), store::reset);
     var layout = context.loadConfig("winter-vigil-fountain.json", FountainLayout.class);
     var protocol = context.loadConfig("fountain-reconcile.json", FountainProtocol.class);
-    var content = new SeasonalPaper.Content(config, layout, protocol);
+    var overlays = WorldOverlayFiles.loadDirectory(context.dataDirectory().resolve("overlays"));
+    var content = new SeasonalPaper.Content(config, layout, protocol, overlays);
     var started = SeasonalPaper.start(context, content, store);
     paper = started;
     var calendar = started.calendar();
     integrations = SeasonalIntegrations.start(context.services(), config, calendar);
     context.services().provide(SeasonalCalendar.class, calendar);
+    context.services().provide(SeasonalStatsRead.class, started.statsRead());
     context
         .services()
         .provide(

@@ -743,6 +743,12 @@ spells:
   dash:
     title: "Dash"
     description: "Cast Dash."
+  snowglobe:
+    title: "Snowglobe"
+    description: "Cast Snowglobe."
+  hearthglow:
+    title: "Hearthglow"
+    description: "Cast Hearthglow."
 
 arena:
   root:

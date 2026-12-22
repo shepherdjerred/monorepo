@@ -8,6 +8,7 @@ import {
   NonNegativeMsSchema,
   PlayerUuidSchema,
 } from "./contract.ts";
+import { SeasonalSnapshotSchema } from "./ingest-seasonal-schemas.ts";
 import {
   simulationCapFields,
   simulationSampleFields,
@@ -399,5 +400,6 @@ export const DomainSnapshotsSchema = z.strictObject({
   stargateNetworks: z.array(StargateNetworkSnapshotSchema).max(200).nullable(),
   rwfBots: z.array(RwfBotSnapshotSchema).max(100).nullable(),
   rwfMaps: z.array(RwfMapSnapshotSchema).max(100).nullable(),
+  seasonal: SeasonalSnapshotSchema.nullish(),
 });
 export type DomainSnapshots = z.infer<typeof DomainSnapshotsSchema>;

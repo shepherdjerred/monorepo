@@ -37,7 +37,10 @@ public interface ProductAnalytics {
     RWF_JOINED("search_and_destroy", "joined"),
     RWF_STARTED("search_and_destroy", "match_started"),
     RWF_COMPLETED("search_and_destroy", "match_completed"),
-    RWF_LEFT("search_and_destroy", "left");
+    RWF_LEFT("search_and_destroy", "left"),
+    SEASONAL_OVERVIEW_OPENED("seasonal", "overview_opened"),
+    SEASONAL_DOORS_OPENED("seasonal", "doors_opened"),
+    SEASONAL_TOP_OPENED("seasonal", "top_opened");
 
     private final String feature;
     private final String action;
@@ -81,7 +84,19 @@ public interface ProductAnalytics {
     /** A random teleport search failed before landing. */
     RTP_FAILED("rtp_failed"),
     /** A human changed worlds, with the world buckets, cause, declared route and any anomaly. */
-    WORLD_CHANGED("world_changed");
+    WORLD_CHANGED("world_changed"),
+    /** A human opened an Advent / seasonal calendar door. */
+    SEASONAL_DOOR_OPENED("seasonal_door_opened"),
+    /** A human found a hidden seasonal hunt item (such as a Lost Present). */
+    SEASONAL_HUNT_FOUND("seasonal_hunt_found"),
+    /** A human contributed to a seasonal community goal. */
+    SEASONAL_GOAL_CONTRIBUTED("seasonal_goal_contributed"),
+    /** A human bought an item or special offer from a seasonal shop. */
+    SEASONAL_SHOP_PURCHASED("seasonal_shop_purchased"),
+    /** A human activated an interactive seasonal keepsake item. */
+    SEASONAL_ITEM_USED("seasonal_item_used"),
+    /** Unspent seasonal currency expired after an event's post-event grace window ended. */
+    SEASONAL_CURRENCY_EXPIRED("seasonal_currency_expired");
 
     private final String eventName;
 

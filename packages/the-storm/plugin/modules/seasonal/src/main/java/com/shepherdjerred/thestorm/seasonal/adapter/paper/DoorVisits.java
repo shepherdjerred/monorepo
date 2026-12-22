@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.domain.Activity;
 import com.shepherdjerred.thestorm.seasonal.domain.DoorRules;
@@ -8,6 +9,8 @@ import com.shepherdjerred.thestorm.seasonal.domain.Outcome;
 import com.shepherdjerred.thestorm.seasonal.domain.SeasonalCopy;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -22,6 +25,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Main-world spawn doors: opening an authored door during its event records the visit and grants
@@ -31,11 +35,17 @@ final class DoorVisits implements Listener {
 
   private final SeasonalRuntime runtime;
   private final Deliveries deliveries;
+  private final @Nullable DoorDisplays displays;
   private final Set<String> inFlight = new HashSet<>();
 
-  DoorVisits(SeasonalRuntime runtime, Deliveries deliveries) {
+  DoorVisits(SeasonalRuntime runtime, Deliveries deliveries, @Nullable DoorDisplays displays) {
     this.runtime = runtime;
     this.deliveries = deliveries;
+    this.displays = displays;
+  }
+
+  DoorVisits(SeasonalRuntime runtime, Deliveries deliveries) {
+    this(runtime, deliveries, null);
   }
 
   /** Fails at enable when content names a door material the server does not know. */
@@ -109,6 +119,7 @@ final class DoorVisits implements Listener {
     if (!inFlight.add(key)) {
       return;
     }
+    var period = DoorRules.period(schedule, today);
     var outcome = DoorRules.draw(activity.outcomes(), runtime.random());
     var visit =
         new SeasonalStore.DoorVisit(
@@ -116,7 +127,7 @@ final class DoorVisits implements Listener {
             player.getUniqueId(),
             schedule,
             door,
-            DoorRules.period(schedule, today),
+            period,
             List.of(outcome.reward()),
             runtime.time().instant());
     var _ =
@@ -131,20 +142,27 @@ final class DoorVisits implements Listener {
                     return;
                   }
                   if (player.isOnline()) {
-                    answer(player, active, outcome, status);
+                    answer(
+                        player,
+                        new DoorAnswer(active, new DoorTarget(door, period), outcome, status));
                   }
                 },
                 runtime.scheduler().mainThread());
   }
 
-  private void answer(
-      Player player,
+  private record DoorTarget(int door, String period) {}
+
+  private record DoorAnswer(
       SeasonalRuntime.Active<Activity.Doors> active,
+      DoorTarget target,
       Outcome outcome,
-      DoorRules.Status status) {
+      DoorRules.Status status) {}
+
+  private void answer(Player player, DoorAnswer reply) {
+    var active = reply.active();
     var title = active.title();
     var schedule = active.activity().schedule();
-    switch (status) {
+    switch (reply.status()) {
       case ALREADY_VISITED ->
           SeasonalText.info(
               player,
@@ -154,9 +172,26 @@ final class DoorVisits implements Listener {
                   : SeasonalCopy.doorAlreadyVisited());
       case DAILY_LIMIT -> SeasonalText.info(player, title, SeasonalCopy.doorDailyLimit());
       case GRANTED -> {
+        if (displays != null) {
+          displays.markOpened(player, active.ref(), reply.target().period(), reply.target().door());
+        }
+        runtime
+            .analytics()
+            .game(
+                player.getUniqueId(),
+                ProductAnalytics.GameEvent.SEASONAL_DOOR_OPENED,
+                Map.of(
+                    "event",
+                    active.ref().eventId(),
+                    "activity",
+                    active.activity().id(),
+                    "door",
+                    reply.target().door() + 1,
+                    "kind",
+                    reply.outcome().kind().name().toLowerCase(Locale.ROOT)));
         player.sendMessage(
             Component.text(
-                outcome.kind() == Outcome.Kind.TRICK
+                reply.outcome().kind() == Outcome.Kind.TRICK
                     ? SeasonalCopy.doorTrick(title)
                     : SeasonalCopy.doorTreat(title),
                 NamedTextColor.GOLD));

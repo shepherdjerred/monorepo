@@ -158,8 +158,17 @@ final class Deliveries {
     giver.give(player, items);
     var label =
         runtime.config().event(claim.eventId()).map(SeasonEvent::title).orElseGet(claim::eventId);
+    var currency =
+        runtime
+            .config()
+            .event(claim.eventId())
+            .map(event ->
+                com.shepherdjerred.thestorm.economy.app.CurrencyId.fromKey(event.currency()));
     SeasonalText.success(
-        player, label, SeasonalCopy.rewardReceived(SeasonalText.describe(claim.rewards())));
+        player,
+        label,
+        SeasonalCopy.rewardReceived(
+            SeasonalText.describe(claim.rewards(), currency, giver.formatter())));
   }
 
   private void release(UUID id, SeasonalStore.Claim claim) {

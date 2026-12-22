@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.config.StrictYaml;
 import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -18,9 +19,26 @@ final class EconomyConfigTest {
 
   private static final Currency CRYSTAL = new Currency("crystal", "crystals", "CR");
   private static final Currency CREDIT = new Currency("Credit", "Credits", "RC");
-  private static final Currency TOKEN = new Currency("Festival Token", "Festival Tokens", "FT");
-  private static final Map<String, Currency> ALL =
-      Map.of("crystals", CRYSTAL, "snd_credits", CREDIT, "festival_tokens", TOKEN);
+  private static final Map<String, Currency> ALL = allCurrencies();
+
+  private static Map<String, Currency> allCurrencies() {
+    var map = new LinkedHashMap<String, Currency>();
+    map.put("crystals", CRYSTAL);
+    map.put("snd_credits", CREDIT);
+    map.put("vigil_embers", new Currency("Vigil Ember", "Vigil Embers", "VE"));
+    map.put("frost_marks", new Currency("Frost Mark", "Frost Marks", "FM"));
+    map.put("heart_charms", new Currency("Heart Charm", "Heart Charms", "HC"));
+    map.put("lucky_clovers", new Currency("Lucky Clover", "Lucky Clovers", "LC"));
+    map.put("thaw_blossoms", new Currency("Thaw Blossom", "Thaw Blossoms", "TB"));
+    map.put("bloom_petals", new Currency("Bloom Petal", "Bloom Petals", "BP"));
+    map.put("sun_motes", new Currency("Sun Mote", "Sun Motes", "SM"));
+    map.put("skyfire_sparks", new Currency("Skyfire Spark", "Skyfire Sparks", "SS"));
+    map.put("tide_pearls", new Currency("Tide Pearl", "Tide Pearls", "TP"));
+    map.put("harvest_sheaves", new Currency("Harvest Sheaf", "Harvest Sheaves", "HS"));
+    map.put("lantern_sweets", new Currency("Lantern Sweet", "Lantern Sweets", "LS"));
+    map.put("hearth_crumbs", new Currency("Hearth Crumb", "Hearth Crumbs", "HK"));
+    return Map.copyOf(map);
+  }
 
   private static final String VALID =
       """
@@ -33,10 +51,54 @@ final class EconomyConfigTest {
           singular: Credit
           plural: Credits
           symbol: RC
-        festival_tokens:
-          singular: Festival Token
-          plural: Festival Tokens
-          symbol: FT
+        vigil_embers:
+          singular: Vigil Ember
+          plural: Vigil Embers
+          symbol: VE
+        frost_marks:
+          singular: Frost Mark
+          plural: Frost Marks
+          symbol: FM
+        heart_charms:
+          singular: Heart Charm
+          plural: Heart Charms
+          symbol: HC
+        lucky_clovers:
+          singular: Lucky Clover
+          plural: Lucky Clovers
+          symbol: LC
+        thaw_blossoms:
+          singular: Thaw Blossom
+          plural: Thaw Blossoms
+          symbol: TB
+        bloom_petals:
+          singular: Bloom Petal
+          plural: Bloom Petals
+          symbol: BP
+        sun_motes:
+          singular: Sun Mote
+          plural: Sun Motes
+          symbol: SM
+        skyfire_sparks:
+          singular: Skyfire Spark
+          plural: Skyfire Sparks
+          symbol: SS
+        tide_pearls:
+          singular: Tide Pearl
+          plural: Tide Pearls
+          symbol: TP
+        harvest_sheaves:
+          singular: Harvest Sheaf
+          plural: Harvest Sheaves
+          symbol: HS
+        lantern_sweets:
+          singular: Lantern Sweet
+          plural: Lantern Sweets
+          symbol: LS
+        hearth_crumbs:
+          singular: Hearth Crumb
+          plural: Hearth Crumbs
+          symbol: HK
       startingBalance: 500
       baltopSize: 10
       """;
@@ -48,7 +110,7 @@ final class EconomyConfigTest {
     assertThat(config.startingCrystals()).isEqualTo(Money.crystals(100));
     assertThat(config.format().currency(CurrencyId.SND_CREDITS)).isEqualTo(CREDIT);
     assertThat(config.format().symbol(Money.sndCredits(3))).isEqualTo("3 RC");
-    assertThat(config.format().words(Money.festivalTokens(5))).isEqualTo("5 Festival Tokens");
+    assertThat(config.format().words(Money.vigilEmbers(5))).isEqualTo("5 Vigil Embers");
   }
 
   @Test
@@ -79,19 +141,9 @@ final class EconomyConfigTest {
     assertThatThrownBy(() -> new EconomyConfig(Map.of("crystals", CRYSTAL), 500, 10))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("snd_credits");
-    assertThatThrownBy(() ->
-            new EconomyConfig(
-                Map.of(
-                    "crystals",
-                    CRYSTAL,
-                    "snd_credits",
-                    CREDIT,
-                    "festival_tokens",
-                    TOKEN,
-                    "shards",
-                    CRYSTAL),
-                500,
-                10))
+    var extra = new LinkedHashMap<>(ALL);
+    extra.put("shards", CRYSTAL);
+    assertThatThrownBy(() -> new EconomyConfig(extra, 500, 10))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("shards");
   }

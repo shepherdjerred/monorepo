@@ -13,7 +13,18 @@ public final class ShopCurrencies {
   public static CurrencyId of(ShopCurrency currency) {
     return switch (currency) {
       case CRYSTALS -> CurrencyId.CRYSTALS;
-      case FESTIVAL_TOKENS -> CurrencyId.FESTIVAL_TOKENS;
+      case VIGIL_EMBERS -> CurrencyId.VIGIL_EMBERS;
+      case FROST_MARKS -> CurrencyId.FROST_MARKS;
+      case HEART_CHARMS -> CurrencyId.HEART_CHARMS;
+      case LUCKY_CLOVERS -> CurrencyId.LUCKY_CLOVERS;
+      case THAW_BLOSSOMS -> CurrencyId.THAW_BLOSSOMS;
+      case BLOOM_PETALS -> CurrencyId.BLOOM_PETALS;
+      case SUN_MOTES -> CurrencyId.SUN_MOTES;
+      case SKYFIRE_SPARKS -> CurrencyId.SKYFIRE_SPARKS;
+      case TIDE_PEARLS -> CurrencyId.TIDE_PEARLS;
+      case HARVEST_SHEAVES -> CurrencyId.HARVEST_SHEAVES;
+      case LANTERN_SWEETS -> CurrencyId.LANTERN_SWEETS;
+      case HEARTH_CRUMBS -> CurrencyId.HEARTH_CRUMBS;
     };
   }
 
@@ -30,7 +41,18 @@ public final class ShopCurrencies {
   public static ShopCurrency from(CurrencyId currency) {
     return switch (currency) {
       case CRYSTALS -> ShopCurrency.CRYSTALS;
-      case FESTIVAL_TOKENS -> ShopCurrency.FESTIVAL_TOKENS;
+      case VIGIL_EMBERS -> ShopCurrency.VIGIL_EMBERS;
+      case FROST_MARKS -> ShopCurrency.FROST_MARKS;
+      case HEART_CHARMS -> ShopCurrency.HEART_CHARMS;
+      case LUCKY_CLOVERS -> ShopCurrency.LUCKY_CLOVERS;
+      case THAW_BLOSSOMS -> ShopCurrency.THAW_BLOSSOMS;
+      case BLOOM_PETALS -> ShopCurrency.BLOOM_PETALS;
+      case SUN_MOTES -> ShopCurrency.SUN_MOTES;
+      case SKYFIRE_SPARKS -> ShopCurrency.SKYFIRE_SPARKS;
+      case TIDE_PEARLS -> ShopCurrency.TIDE_PEARLS;
+      case HARVEST_SHEAVES -> ShopCurrency.HARVEST_SHEAVES;
+      case LANTERN_SWEETS -> ShopCurrency.LANTERN_SWEETS;
+      case HEARTH_CRUMBS -> ShopCurrency.HEARTH_CRUMBS;
       case SND_CREDITS ->
           throw new IllegalArgumentException("shops never trade in " + currency.key());
     };

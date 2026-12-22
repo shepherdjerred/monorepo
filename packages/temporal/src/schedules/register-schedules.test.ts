@@ -459,7 +459,6 @@ test("external account monitoring polls every 6 hours on the shared Workflow que
 
 test.each([
   "ci-maintenance-dispatch",
-  "the-storm-seasonal-calendar",
   "the-storm-rwf-recording-archive",
   "artifacts-cleanup",
   "hub-retention-purge",
@@ -795,6 +794,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runMiningWorldResetWorkflow",
   "runStormPlotReconciliationWorkflow",
   "runStormFountainReconciliationWorkflow",
+  "runStormSeasonalWorldReconciliationWorkflow",
   "stormSeasonalCalendar",
   "runRwfRecordingArchiveWorkflow",
   // Awaits a single pruneScoutImages activity (list+delete). No workflow-level

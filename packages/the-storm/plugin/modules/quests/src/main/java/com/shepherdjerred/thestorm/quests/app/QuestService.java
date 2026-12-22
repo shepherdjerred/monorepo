@@ -1145,20 +1145,18 @@ public final class QuestService
       return;
     }
     var effect = pending.get(index);
-    if (effect.status() == Status.IN_DOUBT && effect.action() instanceof Action.Crystals) {
-      // The economy ledger owns this stable effect ID; transferOnce can safely confirm or retry.
-      deliverClaimed(player, pending, index);
-      return;
-    }
     if (effect.status() == Status.IN_DOUBT) {
-      wiring
-          .logger()
-          .error(
-              "Quest action {} for player {} is IN_DOUBT; inspect and reconcile before replay",
-              effect.id(),
-              player);
-      wiring.world().send(player, Notices.error(QuestsCopy.noticeRewardReviewBlocked()));
-      finishDelivery(player);
+      if (effect.action() instanceof Action.Crystals
+          || effect.action() instanceof Action.Currency) {
+        deliverClaimed(player, pending, index);
+      } else {
+        wiring
+            .logger()
+            .error(
+                "Quest action {} for {} is IN_DOUBT; reconcile before replay", effect.id(), player);
+        wiring.world().send(player, Notices.error(QuestsCopy.noticeRewardReviewBlocked()));
+        finishDelivery(player);
+      }
       return;
     }
     var _ =

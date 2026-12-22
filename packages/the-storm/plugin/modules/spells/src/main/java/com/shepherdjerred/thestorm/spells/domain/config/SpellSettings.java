@@ -4,14 +4,10 @@ import com.shepherdjerred.thestorm.spells.domain.temporary.PassableBlocks;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Each spell's own numbers, under {@code settings:} in its entry. Ranges are in blocks, durations
- * in seconds (Dawn and Dusk: minutes), damage in half-hearts, velocities in blocks per tick.
- *
- * <p>Each {@link com.shepherdjerred.thestorm.spells.domain.SpellKind} names the record its entry
- * parses into. A record shared by several spells keeps one meaning for every field.
- */
+/** Each spell's tuning numbers under {@code settings:}; ranges in blocks, durations in seconds. */
 public sealed interface SpellSettings {
+
+  non-sealed interface Extension extends SpellSettings {}
 
   /**
    * Block names the spell places as temporary blocks, by field name. The adapter checks at enable

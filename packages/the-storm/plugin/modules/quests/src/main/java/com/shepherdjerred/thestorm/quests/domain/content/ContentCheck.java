@@ -269,7 +269,7 @@ public final class ContentCheck {
       }
       case Action.Marker(var npc, _) -> npc(npc);
       case Action.Custom(var hook, _) -> hook(hook);
-      case Action.Crystals _, Action.Points _ -> {
+      case Action.Crystals _, Action.Currency _, Action.Points _ -> {
         // Budgeted per quest.
       }
     }

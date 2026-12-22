@@ -147,10 +147,10 @@ final class SndCurrencyUpgradeTest {
       assertThat(ledger.balance(account, CurrencyId.SND_CREDITS).join())
           .isEqualTo(Money.sndCredits(10));
       assertThat(ledger.balance(account, CurrencyId.CRYSTALS).join()).isEqualTo(Money.crystals(4));
-      assertThat(ledger.balance(account, CurrencyId.FESTIVAL_TOKENS).join())
-          .isEqualTo(Money.festivalTokens(12));
+      assertThat(ledger.balance(account, CurrencyId.VIGIL_EMBERS).join())
+          .isEqualTo(Money.vigilEmbers(12));
       assertThat(ledger.receiptFor(festivalKey).join().orElseThrow().amount())
-          .isEqualTo(Money.festivalTokens(12));
+          .isEqualTo(Money.vigilEmbers(12));
       assertThat(
               ledger
                   .transferOnce(

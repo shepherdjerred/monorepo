@@ -11,6 +11,7 @@ dependencies {
   implementation(project(":shards"))
   implementation(project(":mobs"))
   implementation(project(":quests"))
+  implementation(project(":shops"))
   implementation(project(":skills"))
   implementation(project(":titles"))
 }

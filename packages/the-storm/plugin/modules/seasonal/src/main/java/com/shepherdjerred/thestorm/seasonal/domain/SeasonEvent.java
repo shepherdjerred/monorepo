@@ -1,28 +1,38 @@
 package com.shepherdjerred.thestorm.seasonal.domain;
 
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
- * One annual event: its window in the configured time zone, the storm-theme catalog theme it wears,
- * what it says, and what players can do while it runs.
+ * One annual event: its window in the configured time zone, optional post-event shop grace days,
+ * optional command alias, the storm-theme catalog theme it wears, what it says, and what players
+ * can do while it runs.
  */
 public record SeasonEvent(
     String id,
     String title,
     String theme,
+    String currency,
     String firstDay,
     String lastDay,
+    int shopGraceDays,
+    String commandAlias,
     EventCopy copy,
     String completionHunt,
     String completionGoal,
     long completionContribution,
     List<Activity> activities) {
 
+  private static final int MAX_GRACE_DAYS = 14;
+  private static final int MAX_EXPIRY_LOOKBACK_DAYS = 60;
+
   public SeasonEvent {
-    java.util.Objects.requireNonNull(completionHunt, "completionHunt");
-    java.util.Objects.requireNonNull(completionGoal, "completionGoal");
+    Objects.requireNonNull(commandAlias, "commandAlias");
+    Objects.requireNonNull(completionHunt, "completionHunt");
+    Objects.requireNonNull(completionGoal, "completionGoal");
     if (!id.matches("[a-z][a-z0-9_]{0,31}")) {
       throw new IllegalArgumentException("invalid seasonal event id: " + id);
     }
@@ -31,6 +41,17 @@ public record SeasonEvent(
     }
     if (!theme.matches("[a-z][a-z0-9_-]{0,31}")) {
       throw new IllegalArgumentException("invalid storm-theme id: " + theme);
+    }
+    if (currency == null || !currency.matches("[a-z][a-z0-9_]{0,31}")) {
+      throw new IllegalArgumentException("invalid seasonal currency: " + currency);
+    }
+    if (shopGraceDays < 0 || shopGraceDays > MAX_GRACE_DAYS) {
+      throw new IllegalArgumentException(
+          "shopGraceDays must be 0.." + MAX_GRACE_DAYS + ": " + shopGraceDays);
+    }
+    if (!commandAlias.isEmpty()
+        && (!commandAlias.matches("[a-z][a-z0-9_]{0,31}") || commandAlias.equals("seasonal"))) {
+      throw new IllegalArgumentException("invalid seasonal commandAlias: " + commandAlias);
     }
     var window = AnnualWindow.parse(firstDay, lastDay);
     activities = List.copyOf(activities);
@@ -67,6 +88,38 @@ public record SeasonEvent(
 
   public AnnualWindow window() {
     return AnnualWindow.parse(firstDay, lastDay);
+  }
+
+  /** Whether the seasonal shop & shopkeeper stay open on {@code day} (active or grace window). */
+  public boolean isShopOpenOn(LocalDate day) {
+    return window().containing(id, day).isPresent() || gracePeriodOn(day).isPresent();
+  }
+
+  /** The ended occurrence currently in its post-event shop grace window on {@code day}, if any. */
+  public Optional<Occurrence> gracePeriodOn(LocalDate day) {
+    if (shopGraceDays <= 0 || window().containing(id, day).isPresent()) {
+      return Optional.empty();
+    }
+    var latest = window().latestEndedBefore(id, day);
+    return !day.isAfter(latest.last().plusDays(shopGraceDays))
+        ? Optional.of(latest)
+        : Optional.empty();
+  }
+
+  /**
+   * The most recent ended occurrence whose shop grace window has closed on {@code day} (within the
+   * recent lookback window so currency expiry sweeps cleanly without touching distant years).
+   */
+  public Optional<Occurrence> expiredGraceOn(LocalDate day) {
+    if (window().containing(id, day).isPresent()) {
+      return Optional.empty();
+    }
+    var latest = window().latestEndedBefore(id, day);
+    var expiryDay = latest.last().plusDays(shopGraceDays + 1L);
+    if (day.isBefore(expiryDay) || day.isAfter(expiryDay.plusDays(MAX_EXPIRY_LOOKBACK_DAYS))) {
+      return Optional.empty();
+    }
+    return Optional.of(latest);
   }
 
   public Optional<Activity> activity(String activityId) {

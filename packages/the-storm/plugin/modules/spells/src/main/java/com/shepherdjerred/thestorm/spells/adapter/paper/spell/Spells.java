@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.config.SeasonalSpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.config.Spellbook;
 import java.util.Arrays;
@@ -167,6 +168,9 @@ public final class Spells {
     table.put(SpellKind.WORKBENCH, plain(Workbench::new));
     table.put(SpellKind.WHISTLE, with(SpellSettings.Range.class, Whistle::new));
     table.put(SpellKind.DASH, with(SpellSettings.Range.class, Dash::new));
+    // Winter Vigil
+    table.put(SpellKind.SNOWGLOBE, with(SeasonalSpellSettings.Snowglobe.class, Snowglobe::new));
+    table.put(SpellKind.HEARTHGLOW, with(SeasonalSpellSettings.Hearthglow.class, Hearthglow::new));
     return table;
   }
 

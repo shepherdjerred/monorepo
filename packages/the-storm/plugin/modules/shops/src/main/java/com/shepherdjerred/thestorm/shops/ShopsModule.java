@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.shops.adapter.db.JooqShopStore;
 import com.shepherdjerred.thestorm.shops.adapter.paper.ShopsPaper;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
+import com.shepherdjerred.thestorm.shops.app.ShopSpecialOffers;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
 import com.shepherdjerred.thestorm.shops.app.ShutdownDrain;
 import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
@@ -53,6 +54,13 @@ public final class ShopsModule implements StormModule {
     var config = context.loadConfig("shops.yml", ShopsConfig.class);
     var catalogs =
         CatalogDirectory.load(context.dataDirectory().resolve("shops"), ShopsPaper::isItem);
+    var specialOffers = new ShopSpecialOffers();
+    specialOffers.recordCatalogKeys(
+        catalogs.stream()
+            .flatMap(catalog -> catalog.entries().stream())
+            .map(entry -> entry.itemKey())
+            .toList());
+    context.services().provide(ShopSpecialOffers.class, specialOffers);
     context.database().migrate(id(), ShopsModule.class.getClassLoader());
     var store = new JooqShopStore(context.database());
     context

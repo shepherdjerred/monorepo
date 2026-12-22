@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.shops.app.CatalogTrades;
 import com.shepherdjerred.thestorm.shops.app.Customer;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.app.ShopCurrencies;
+import com.shepherdjerred.thestorm.shops.app.ShopSpecialOffers;
 import com.shepherdjerred.thestorm.shops.app.ShopTexts;
 import com.shepherdjerred.thestorm.shops.app.TradeOutcome;
 import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
@@ -24,6 +25,7 @@ import io.papermc.paper.registry.data.dialog.type.DialogType;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -58,11 +60,13 @@ final class DialogServerShops implements ServerShops {
 
   private final CatalogTrades trades;
   private final Replies replies;
+  private final ShopSpecialOffers specialOffers;
   private final Scheduler scheduler;
   private final int maxDistance;
   private final ProductAnalytics analytics;
 
-  record Controls(Scheduler scheduler, ProductAnalytics analytics) {}
+  record Controls(
+      Scheduler scheduler, ProductAnalytics analytics, ShopSpecialOffers specialOffers) {}
 
   /**
    * @param maxDistance how far, in blocks, a player may be from where the shop was opened
@@ -70,6 +74,7 @@ final class DialogServerShops implements ServerShops {
   DialogServerShops(CatalogTrades trades, Replies replies, Controls controls, int maxDistance) {
     this.trades = trades;
     this.replies = replies;
+    this.specialOffers = controls.specialOffers();
     this.scheduler = controls.scheduler();
     this.analytics = controls.analytics();
     this.maxDistance = maxDistance;
@@ -123,7 +128,7 @@ final class DialogServerShops implements ServerShops {
     var buttons =
         catalog.entries().stream()
             .map(entry ->
-                ActionButton.builder(Component.text(ShopTexts.entryLabel(entry)))
+                ActionButton.builder(Component.text(entryLabel(entry)))
                     .tooltip(Component.text(texts(catalog).entryPrices(entry)))
                     .width(BUTTON_WIDTH)
                     .action(onClick(visit, player -> showEntry(player, visit, entry)))
@@ -163,17 +168,30 @@ final class DialogServerShops implements ServerShops {
   private record Allowances(OptionalInt buy, OptionalInt sell) {}
 
   private Dialog entryDialog(Visit visit, CatalogEntry entry, Allowances allowances) {
-    var material = material(entry);
-    var name = ItemNames.pretty(entry.itemKey());
+    var special =
+        entry.specialOffer()
+            ? Optional.of(specialOffer(entry))
+            : Optional.<ShopSpecialOffers.Offer>empty();
+    var name =
+        special
+            .map(ShopSpecialOffers.Offer::displayName)
+            .orElseGet(() -> ItemNames.pretty(entry.itemKey()));
+    var icon =
+        special
+            .map(offer -> offer.icon(entry.quantity()))
+            .orElseGet(() -> {
+              var material = material(entry);
+              return ItemStack.of(material, Math.min(entry.quantity(), material.getMaxStackSize()));
+            });
+    var singleLot = special.map(ShopSpecialOffers.Offer::singleLot).orElse(false);
     var body = new ArrayList<DialogBody>();
     body.add(
-        DialogBody.item(
-                ItemStack.of(material, Math.min(entry.quantity(), material.getMaxStackSize())))
-            .description(DialogBody.plainMessage(Component.text(ShopTexts.entryLabel(entry))))
+        DialogBody.item(icon)
+            .description(DialogBody.plainMessage(Component.text(entryLabel(entry))))
             .build());
     body.add(DialogBody.plainMessage(Component.text(details(visit.catalog(), entry, allowances))));
     var inputs = new ArrayList<DialogInput>();
-    if (trades.maxLots() > 1) {
+    if (!singleLot && trades.maxLots() > 1) {
       inputs.add(
           DialogInput.numberRange(
                   LOTS,
@@ -185,8 +203,12 @@ final class DialogServerShops implements ServerShops {
               .build());
     }
     var buttons = new ArrayList<ActionButton>(2);
-    entry.buy().ifPresent(price -> buttons.add(tradeButton(visit, entry, Direction.BUY)));
-    entry.sell().ifPresent(price -> buttons.add(tradeButton(visit, entry, Direction.SELL)));
+    entry
+        .buy()
+        .ifPresent(price -> buttons.add(tradeButton(visit, entry, Direction.BUY, singleLot)));
+    entry
+        .sell()
+        .ifPresent(price -> buttons.add(tradeButton(visit, entry, Direction.SELL, singleLot)));
     return Dialog.create(factory ->
         factory
             .empty()
@@ -209,9 +231,7 @@ final class DialogServerShops implements ServerShops {
 
   private String details(Catalog catalog, CatalogEntry entry, Allowances allowances) {
     var lines = new ArrayList<String>();
-    lines.add(
-        ShopsCopy.dialogEntryDetails(
-            texts(catalog).entryPrices(entry), ShopTexts.entryLabel(entry)));
+    lines.add(ShopsCopy.dialogEntryDetails(texts(catalog).entryPrices(entry), entryLabel(entry)));
     if (entry.buy().isPresent()) {
       allowances.buy().ifPresent(left -> lines.add(ShopsCopy.dialogBuyRemaining(left)));
     }
@@ -221,7 +241,8 @@ final class DialogServerShops implements ServerShops {
     return String.join("\n", lines);
   }
 
-  private ActionButton tradeButton(Visit visit, CatalogEntry entry, Direction direction) {
+  private ActionButton tradeButton(
+      Visit visit, CatalogEntry entry, Direction direction, boolean singleLot) {
     var label =
         switch (direction) {
           case BUY -> ShopsCopy.dialogBuyButton();
@@ -232,14 +253,19 @@ final class DialogServerShops implements ServerShops {
         .tooltip(
             Component.text(
                 ShopsCopy.dialogTradeTooltip(
-                    label, ShopTexts.entryLabel(entry), texts(visit.catalog()).words(price))))
+                    label, entryLabel(entry), texts(visit.catalog()).words(price))))
         .action(
             DialogAction.customClick(
                 (view, audience) ->
                     onPlayer(
                         audience,
                         visit,
-                        player -> trade(player, new Pick(visit, entry), direction, lots(view))),
+                        player ->
+                            trade(
+                                player,
+                                new Pick(visit, entry),
+                                direction,
+                                singleLot ? Optional.of(1) : lots(view))),
                 ONCE))
         .build();
   }
@@ -264,28 +290,76 @@ final class DialogServerShops implements ServerShops {
    */
   private record Pick(Visit visit, CatalogEntry entry) {}
 
+  private record TradeOrder(Direction direction, int lots) {}
+
+  private record TradeLabel(String itemName, String goods) {}
+
+  private record TradePlan(
+      Pick pick,
+      TradeOrder order,
+      com.shepherdjerred.thestorm.shops.app.Holdings customerHoldings,
+      TradeLabel label) {}
+
   private void trade(Player player, Pick pick, Direction direction, Optional<Integer> lots) {
-    var catalog = pick.visit().catalog();
     var entry = pick.entry();
     if (lots.isEmpty()) {
       player.sendMessage(Replies.error(ShopsCopy.dialogInvalidLots(trades.maxLots())));
       return;
     }
+    if (entry.specialOffer()) {
+      var offer = specialOffer(entry);
+      if (offer.singleLot() && lots.orElseThrow() != 1) {
+        player.sendMessage(Replies.error(ShopsCopy.dialogInvalidLots(1)));
+        return;
+      }
+      replies.whenDone(
+          offer.checkEligibility(player.getUniqueId()),
+          player.getUniqueId(),
+          refusal -> {
+            if (!player.isOnline()) {
+              return;
+            }
+            if (refusal.isPresent()) {
+              player.sendMessage(Replies.error(refusal.orElseThrow()));
+              return;
+            }
+            executeTrade(
+                player,
+                new TradePlan(
+                    pick,
+                    new TradeOrder(direction, lots.orElseThrow()),
+                    offer.customerHoldings(player),
+                    new TradeLabel(
+                        offer.displayName(),
+                        entryGoods(entry, lots.orElseThrow(), offer.displayName()))));
+          });
+      return;
+    }
     var material = material(entry);
-    var order =
-        new CatalogTrades.Order(
-            catalog,
-            entry,
-            direction,
-            lots.orElseThrow(),
-            customer(player),
+    executeTrade(
+        player,
+        new TradePlan(
+            pick,
+            new TradeOrder(direction, lots.orElseThrow()),
             InventoryHoldings.ofPlayer(
                 player.getServer(),
                 player.getUniqueId(),
                 ItemStack.of(material),
-                ShopBlocks.locationOf(player)));
-    var itemName = ItemNames.pretty(entry.itemKey());
-    var goods = ShopTexts.goods(entry.quantity() * lots.orElseThrow(), entry.itemKey());
+                ShopBlocks.locationOf(player)),
+            new TradeLabel(
+                ItemNames.pretty(entry.itemKey()),
+                ShopTexts.goods(entry.quantity() * lots.orElseThrow(), entry.itemKey()))));
+  }
+
+  private void executeTrade(Player player, TradePlan plan) {
+    var pick = plan.pick();
+    var catalog = pick.visit().catalog();
+    var entry = pick.entry();
+    var direction = plan.order().direction();
+    var lots = plan.order().lots();
+    var order =
+        new CatalogTrades.Order(
+            catalog, entry, direction, lots, customer(player), plan.customerHoldings());
     replies.whenDone(
         trades.trade(order),
         player.getUniqueId(),
@@ -296,18 +370,57 @@ final class DialogServerShops implements ServerShops {
               texts,
               new Replies.Outcome(
                   outcome,
-                  itemName,
-                  paid -> texts.completed(direction, goods, paid, catalog.name())));
-          if (outcome instanceof TradeOutcome.Completed)
+                  plan.label().itemName(),
+                  paid -> texts.completed(direction, plan.label().goods(), paid, catalog.name())));
+          if (outcome instanceof TradeOutcome.Completed(var receipt)) {
             analytics.interaction(
                 player.getUniqueId(),
                 direction == Direction.BUY
                     ? ProductAnalytics.Action.SHOP_BOUGHT
                     : ProductAnalytics.Action.SHOP_SOLD);
+            if (catalog.season().isPresent() && direction == Direction.BUY) {
+              analytics.game(
+                  player.getUniqueId(),
+                  ProductAnalytics.GameEvent.SEASONAL_SHOP_PURCHASED,
+                  Map.of(
+                      "event",
+                      catalog.season().orElseThrow(),
+                      "catalog",
+                      catalog.id(),
+                      "item",
+                      entry.itemKey(),
+                      "quantity",
+                      entry.quantity() * lots,
+                      "cost",
+                      receipt.amount().amount(),
+                      "currency",
+                      ShopCurrencies.of(catalog.currency()).key()));
+            }
+          }
           if (player.isOnline() && near(player, pick.visit())) {
             showEntry(player, pick.visit(), entry);
           }
         });
+  }
+
+  private String entryLabel(CatalogEntry entry) {
+    if (!entry.specialOffer()) {
+      return ShopTexts.entryLabel(entry);
+    }
+    var name = specialOffer(entry).displayName();
+    return entry.quantity() == 1 ? name : ShopsCopy.tradeGoods(entry.quantity(), name);
+  }
+
+  private static String entryGoods(CatalogEntry entry, int lots, String displayName) {
+    var total = Math.multiplyExact(entry.quantity(), lots);
+    return total == 1 ? displayName : ShopsCopy.tradeGoods(total, displayName);
+  }
+
+  private ShopSpecialOffers.Offer specialOffer(CatalogEntry entry) {
+    return specialOffers
+        .resolve(entry.itemKey())
+        .orElseThrow(
+            () -> new IllegalStateException("unresolved special shop offer: " + entry.itemKey()));
   }
 
   /** A button action that runs once, on the main thread, for the player who clicked. */

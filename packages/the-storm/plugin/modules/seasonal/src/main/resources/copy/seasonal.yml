@@ -7,6 +7,27 @@ door:
   locked: "This door is still shut tight. It opens on {date}."
   trick: "{title}: A trick!"
   treat: "{title}: A treat!"
+  list_header: "{activity} ({opened}/{total} opened):"
+  list_opened: "✓ Day {day} — {label} (Opened)"
+  list_ready: "★ Day {day} — {label}: {hint}"
+  list_locked: "🔒 Day {day} — Opens {date} ({label})"
+  list_daily_opened: "✓ {label} (Visited today)"
+  list_daily_ready: "★ {label}: {hint}"
+  none_active: "No event with doors is running right now."
+  display_ready: "★ {label} ★"
+  display_subtitle: "Click to open!"
+grace:
+  join_notice: "{title} has ended, but you still have {balance}! Spend them at /shop {catalog} or with the shopkeeper before {expires}."
+  shop_open: "{title} shop stays open through {last} to spend remaining currency."
+item:
+  cocoa_used: "You sip Spiced Winter Cocoa — warmth fills your bones!"
+  bell_used: "The Everfrost Bell chimes clearly, lifting spirits nearby!"
+  bell_heard: "{player}'s Everfrost Bell chimes nearby — you feel invigorated!"
+  lantern_used: "Your Vigil Keepsake Lantern casts a warm hearthlight around you!"
+  cooldown: "Wait {seconds}s before using {item} again."
+offer:
+  already_owned_title: "You already own the {title} title."
+  already_learned_spell: "You have already learned the {spell} spell."
 hunt:
   found: "You found one of the {hunt}! {finds}/{total} found."
   already_found: "You already found this one. {finds}/{total} found."

@@ -122,8 +122,34 @@ public final class TradeEngine {
           deal);
     }
     deal.shop().holdings().remove(deal.quantity());
-    deal.customer().holdings().add(deal.quantity());
-    return completedFuture(new TradeOutcome.Completed(receipt));
+    var delivery = ledger(() -> deal.customer().holdings().addAsync(deal.quantity()));
+    return delivery
+        .handleAsync(
+            (refusal, error) -> {
+              if (error != null) {
+                return Optional.of(
+                    error.getMessage() == null ? error.toString() : error.getMessage());
+              }
+              return refusal == null ? Optional.<String>empty() : refusal;
+            },
+            mainThread)
+        .thenComposeAsync(
+            failure -> {
+              if (failure.isEmpty()) {
+                return completedFuture(new TradeOutcome.Completed(receipt));
+              }
+              deal.shop().holdings().addOrDrop(deal.quantity());
+              return refund(
+                  receipt,
+                  new Refund(
+                      deal.reason(),
+                      new TradeProblem.ShopClosed(failure.orElseThrow()),
+                      () -> {},
+                      Optional.empty()),
+                  trail,
+                  deal);
+            },
+            mainThread);
   }
 
   private CompletableFuture<TradeOutcome> sell(Deal deal, LedgerTrail trail) {

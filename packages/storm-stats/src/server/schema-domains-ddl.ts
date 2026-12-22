@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { initializeSeasonalSchema } from "./queries/seasonal.ts";
 import { initializeTravelSchema } from "./schema-travel.ts";
 
 const DOMAIN_SCHEMA_DDL = `
@@ -407,13 +408,11 @@ export function initializeDomainSchema(db: Database): void {
     db.run(DOMAIN_SCHEMA_DDL);
     if (rebuilt) {
       db.run(
-        `INSERT INTO creative_plots
-           SELECT plot_x, plot_z, owner_uuid, owner_name, name, description,
-                  biome, world_x, world_z, avg_rating, rating_count, trusted_count
-           FROM creative_plots_biome_notnull;`,
+        "INSERT INTO creative_plots SELECT plot_x, plot_z, owner_uuid, owner_name, name, description, biome, world_x, world_z, avg_rating, rating_count, trusted_count FROM creative_plots_biome_notnull;",
       );
       db.run("DROP TABLE creative_plots_biome_notnull;");
     }
+    initializeSeasonalSchema(db);
     initializeTravelSchema(db);
   })();
 }

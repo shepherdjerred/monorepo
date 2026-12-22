@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.Money;
+import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -13,15 +14,18 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 final class MoneyFormatTest {
 
-  static final MoneyFormat FORMAT =
-      new MoneyFormat(
-          Map.of(
-              CurrencyId.CRYSTALS,
-              new Currency("crystal", "crystals", "CR"),
-              CurrencyId.SND_CREDITS,
-              new Currency("Credit", "Credits", "RC"),
-              CurrencyId.FESTIVAL_TOKENS,
-              new Currency("Festival Token", "Festival Tokens", "FT")));
+  static final MoneyFormat FORMAT = new MoneyFormat(allNames());
+
+  private static Map<CurrencyId, Currency> allNames() {
+    var names = new EnumMap<CurrencyId, Currency>(CurrencyId.class);
+    names.put(CurrencyId.CRYSTALS, new Currency("crystal", "crystals", "CR"));
+    names.put(CurrencyId.SND_CREDITS, new Currency("Credit", "Credits", "RC"));
+    names.put(CurrencyId.VIGIL_EMBERS, new Currency("Vigil Ember", "Vigil Embers", "VE"));
+    for (var currency : CurrencyId.values()) {
+      names.putIfAbsent(currency, new Currency(currency.key(), currency.key() + "s", "T"));
+    }
+    return names;
+  }
 
   @CsvSource(
       delimiter = '|',
@@ -54,8 +58,8 @@ final class MoneyFormatTest {
     assertThat(FORMAT.words(Money.sndCredits(3))).isEqualTo("3 Credits");
     assertThat(FORMAT.symbol(Money.sndCredits(3000))).isEqualTo("3,000 RC");
     assertThat(FORMAT.currency(CurrencyId.SND_CREDITS).plural()).isEqualTo("Credits");
-    assertThat(FORMAT.words(Money.festivalTokens(2))).isEqualTo("2 Festival Tokens");
-    assertThat(FORMAT.symbol(Money.festivalTokens(2))).isEqualTo("2 FT");
+    assertThat(FORMAT.words(Money.vigilEmbers(2))).isEqualTo("2 Vigil Embers");
+    assertThat(FORMAT.symbol(Money.vigilEmbers(2))).isEqualTo("2 VE");
   }
 
   @Test

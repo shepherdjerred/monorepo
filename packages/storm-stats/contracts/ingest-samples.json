@@ -393,7 +393,76 @@
           "totalArms": 5,
           "totalDefuses": 3
         }
-      ]
+      ],
+      "seasonal": {
+        "timeZone": "America/Los_Angeles",
+        "activeEvents": [
+          {
+            "id": "winterfest",
+            "title": "Winterfest",
+            "theme": "snowfall",
+            "currency": "snowflakes",
+            "firstDay": "2026-12-01",
+            "lastDay": "2026-12-31",
+            "inGracePeriod": false,
+            "activities": [
+              {
+                "id": "snowball-drive",
+                "name": "Snowball Drive",
+                "kind": "goal",
+                "total": 3250,
+                "target": 5000,
+                "participants": 14,
+                "leaders": [
+                  {
+                    "uuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+                    "name": "Alice",
+                    "value": 620
+                  }
+                ]
+              },
+              {
+                "id": "advent-doors",
+                "name": "Advent Calendar",
+                "kind": "doors",
+                "total": 88,
+                "target": 24,
+                "participants": 12,
+                "leaders": [
+                  {
+                    "uuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+                    "name": "Alice",
+                    "value": 9
+                  }
+                ]
+              },
+              {
+                "id": "present-hunt",
+                "name": "Present Hunt",
+                "kind": "hunt",
+                "total": 54,
+                "target": 12,
+                "participants": 10,
+                "leaders": [
+                  {
+                    "uuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+                    "name": "Alice",
+                    "value": 12
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "upcomingEvents": [
+          {
+            "id": "spring-bloom",
+            "title": "Spring Bloom",
+            "firstDay": "2027-03-20",
+            "lastDay": "2027-04-05"
+          }
+        ]
+      }
     }
   },
   "sparse": {
@@ -693,7 +762,8 @@
         }
       ],
       "rwfBots": [],
-      "rwfMaps": []
+      "rwfMaps": [],
+      "seasonal": null
     }
   }
 }

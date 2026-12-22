@@ -24,12 +24,18 @@ public record CatalogEntry(
   /** The most items one catalog trade may move: a full player inventory of 64-stacks. */
   public static final int MAX_QUANTITY = 36 * 64;
 
-  private static final Pattern ITEM_KEY = Pattern.compile("(?:minecraft:)?[a-z0-9_]+");
+  private static final Pattern ITEM_KEY =
+      Pattern.compile("(?:minecraft:)?[a-z0-9_]+|storm:[a-z0-9_]+(?::[a-z0-9_-]+)?");
 
   public CatalogEntry {
     if (!ITEM_KEY.matcher(item).matches()) {
       throw new IllegalArgumentException(
-          "item must be a lowercase item key like coal or minecraft:coal, not \"" + item + "\"");
+          "item must be a lowercase item key like coal, minecraft:coal, or storm:<offer>, not \""
+              + item
+              + "\"");
+    }
+    if (item.startsWith("storm:") && sell.isPresent()) {
+      throw new IllegalArgumentException("special shop offers are buy-only: \"" + item + "\"");
     }
     if (quantity < 1 || quantity > MAX_QUANTITY) {
       throw new IllegalArgumentException("quantity must be 1.." + MAX_QUANTITY + ": " + quantity);
@@ -49,7 +55,12 @@ public record CatalogEntry(
     }
   }
 
-  /** The item key without its namespace: {@code coal}. */
+  /** Whether this entry is a special non-vanilla shop offer (e.g. {@code storm:shard}). */
+  public boolean specialOffer() {
+    return item.startsWith("storm:");
+  }
+
+  /** The item key without its {@code minecraft:} namespace: {@code coal} or {@code storm:shard}. */
   public String itemKey() {
     return keyOf(item);
   }

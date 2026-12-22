@@ -41,8 +41,7 @@ final class IngestContractTest {
 
   @Test
   void wireEnumsLimitsAndRecordsMatchCanonicalContract() throws IOException {
-    var contractPath = resolveContractPath();
-    var contract = JSON.readTree(Files.readString(contractPath));
+    var contract = JSON.readTree(Files.readString(resolveContractPath()));
 
     assertThat(StatsWire.SCHEMA_VERSION).isEqualTo(contract.required("schemaVersion").asInt());
     assertThat(StatsWire.MAX_EVENTS_PER_BATCH)
@@ -619,7 +618,8 @@ final class IngestContractTest {
             List.of(creativePlot),
             List.of(stargate),
             List.of(rwfBot),
-            List.of(rwfMap));
+            List.of(rwfMap),
+            null);
     assertJsonKeysMatch(contract.required("shopMarketItemFields"), marketItem);
     assertJsonKeysMatch(contract.required("shopMerchantFields"), merchant);
     assertJsonKeysMatch(contract.required("shopMarketFields"), shopMarket);

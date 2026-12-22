@@ -42,6 +42,8 @@ final class EffectRunner {
       case Action.Take(var item, var amount) ->
           CompletableFuture.completedFuture(world.take(player, item, amount));
       case Action.Crystals(var amount) -> pay(effect, quest, amount);
+      case Action.Currency(var currency, var amount) ->
+          payCurrency(effect, quest, currency, amount);
       case Action.Grant(var node) -> grant(node, "");
       case Action.Title(var id) -> title(quest, id);
       case Action.Spell(var id) ->
@@ -80,31 +82,45 @@ final class EffectRunner {
   }
 
   private CompletableFuture<Boolean> pay(UUID effect, String quest, long amount) {
-    return wiring
-        .rewards()
-        .pay(effect, player, amount, "quest:" + quest)
-        .handleAsync(
-            (result, failure) -> {
-              if (failure != null) {
-                wiring.logger().error("Paying {} for quest {} failed", player, quest, failure);
-                wiring.world().send(player, Notices.error(QuestsCopy.noticeCrystalsFailed()));
-                return false;
-              }
-              return switch (result) {
-                case Result.Ok<String, String>(var words) -> {
-                  wiring
-                      .world()
-                      .send(player, Notices.success(QuestsCopy.noticeCrystalsGained(words)));
-                  yield true;
-                }
-                case Result.Err<String, String>(var why) -> {
-                  wiring.logger().error("Quest {} reward for {}: {}", quest, player, why);
-                  wiring.world().send(player, Notices.error(QuestsCopy.noticeCrystalsFailed()));
-                  yield false;
-                }
-              };
-            },
-            wiring.mainThread());
+    return settlePayment(quest, wiring.rewards().pay(effect, player, amount, "quest:" + quest));
+  }
+
+  private CompletableFuture<Boolean> payCurrency(
+      UUID effect, String quest, String currency, long amount) {
+    return settlePayment(
+        quest,
+        wiring
+            .rewards()
+            .payCurrency(
+                new Rewards.CurrencyPayment(
+                    effect,
+                    player,
+                    new Rewards.CurrencyAmount(currency, amount),
+                    "quest:" + quest)));
+  }
+
+  private CompletableFuture<Boolean> settlePayment(
+      String quest, CompletableFuture<Result<String, String>> payment) {
+    return payment.handleAsync(
+        (result, failure) -> {
+          if (failure != null) {
+            wiring.logger().error("Paying {} for quest {} failed", player, quest, failure);
+            wiring.world().send(player, Notices.error(QuestsCopy.noticeCrystalsFailed()));
+            return false;
+          }
+          return switch (result) {
+            case Result.Ok<String, String>(var words) -> {
+              wiring.world().send(player, Notices.success(QuestsCopy.noticeCrystalsGained(words)));
+              yield true;
+            }
+            case Result.Err<String, String>(var why) -> {
+              wiring.logger().error("Quest {} reward for {}: {}", quest, player, why);
+              wiring.world().send(player, Notices.error(QuestsCopy.noticeCrystalsFailed()));
+              yield false;
+            }
+          };
+        },
+        wiring.mainThread());
   }
 
   private CompletableFuture<Boolean> grant(String permission, String message) {

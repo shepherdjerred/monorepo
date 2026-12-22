@@ -1,7 +1,7 @@
 id: heartstorm
 name: Heartstorm Gift Stall
-greeting: Spend Festival Tokens on flowers and gifts for someone in town.
-currency: FESTIVAL_TOKENS
+greeting: Spend Heart Charms on flowers and gifts for someone in town.
+currency: HEART_CHARMS
 availability: season:heartstorm
 entries:
   - { item: poppy, quantity: 4, buy: 2, sell: null, dailyLimit: 16 }

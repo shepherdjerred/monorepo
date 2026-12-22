@@ -14,6 +14,36 @@ import { stormSeasonalAnnouncementsEnabled } from "#config/storm-seasonal-announ
 const Snowflake = z.string().regex(/^\d{17,20}$/);
 const Destination = z.object({ announcementsChannelId: Snowflake });
 const DiscordReceipt = z.object({ id: Snowflake, channel_id: Snowflake });
+const DISCORD_CONTENT_LIMIT = 2000;
+
+export type StormSeasonalDiscordAnnouncement = Pick<
+  SeasonalAnnouncement,
+  "eventId" | "year" | "kind" | "discord"
+> & {
+  readonly discordImages?: readonly string[];
+  readonly images?: readonly string[];
+  readonly forumUrl?: string;
+};
+
+function formatDiscordContent(text: string, forumUrl?: string): string {
+  const trimmedUrl = forumUrl?.trim();
+  if (
+    trimmedUrl === undefined ||
+    trimmedUrl === "" ||
+    text.includes(trimmedUrl)
+  ) {
+    return text.slice(0, DISCORD_CONTENT_LIMIT);
+  }
+  const suffix = `\n\nFull details: ${trimmedUrl}`;
+  if (text.length + suffix.length <= DISCORD_CONTENT_LIMIT) {
+    return `${text}${suffix}`;
+  }
+  const maxBaseLength = Math.max(0, DISCORD_CONTENT_LIMIT - suffix.length - 1);
+  return `${text.slice(0, maxBaseLength).trimEnd()}…${suffix}`.slice(
+    0,
+    DISCORD_CONTENT_LIMIT,
+  );
+}
 
 export async function planStormSeasonalAnnouncements(day: string) {
   const date = z.iso.date().safeParse(day);
@@ -69,10 +99,7 @@ async function prepareStormSeasonalAnnouncements(scheduledAt: string) {
 }
 
 export async function sendStormSeasonalDiscord(
-  announcement: Pick<
-    SeasonalAnnouncement,
-    "eventId" | "year" | "kind" | "discord"
-  >,
+  announcement: StormSeasonalDiscordAnnouncement,
   channel: string,
   token: string,
   fetchMessage: (
@@ -88,6 +115,16 @@ export async function sendStormSeasonalDiscord(
     )
     .digest("base64url")
     .slice(0, 25);
+  const images = announcement.images ?? announcement.discordImages ?? [];
+  const payload = {
+    content: formatDiscordContent(announcement.discord, announcement.forumUrl),
+    nonce,
+    enforce_nonce: true,
+    allowed_mentions: { parse: [] },
+    ...(images.length > 0
+      ? { embeds: images.map((url) => ({ image: { url } })) }
+      : {}),
+  };
   const response = await fetchMessage(
     `https://discord.com/api/v10/channels/${Snowflake.parse(channel)}/messages`,
     {
@@ -96,12 +133,7 @@ export async function sendStormSeasonalDiscord(
         Authorization: `Bot ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        content: announcement.discord,
-        nonce,
-        enforce_nonce: true,
-        allowed_mentions: { parse: [] },
-      }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(15_000),
     },
   );
@@ -125,7 +157,9 @@ export async function sendStormSeasonalDiscord(
 export const stormSeasonalAnnouncementActivities = {
   planStormSeasonalAnnouncements,
   prepareStormSeasonalAnnouncements,
-  publishStormSeasonalDiscord: async (announcement: SeasonalAnnouncement) => {
+  publishStormSeasonalDiscord: async (
+    announcement: SeasonalAnnouncement & { readonly forumUrl?: string },
+  ) => {
     const { channel, token } = discordDestination();
     return sendStormSeasonalDiscord(announcement, channel, token);
   },

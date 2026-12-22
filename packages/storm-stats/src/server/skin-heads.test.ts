@@ -618,6 +618,7 @@ describe("API rows carry skinHash", () => {
         "/api/v1/pvp",
         "/api/v1/gameplay",
         "/api/v1/progression",
+        "/api/v1/seasonal",
         "/api/v1/economy",
         "/api/v1/minigames",
       ];

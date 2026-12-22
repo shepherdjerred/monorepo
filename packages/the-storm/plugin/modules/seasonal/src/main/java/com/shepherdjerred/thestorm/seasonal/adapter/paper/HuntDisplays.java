@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
 import com.destroystokyo.paper.profile.ProfileProperty;
+import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.domain.Activity;
 import com.shepherdjerred.thestorm.seasonal.domain.ActivityRef;
@@ -293,6 +294,22 @@ final class HuntDisplays implements Listener {
     }
     player.playSound(player, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
     SeasonalText.success(player, title, SeasonalCopy.huntFound(name, result.finds(), total));
+    runtime
+        .analytics()
+        .game(
+            player.getUniqueId(),
+            ProductAnalytics.GameEvent.SEASONAL_HUNT_FOUND,
+            Map.of(
+                "event",
+                hunt.ref().eventId(),
+                "activity",
+                hunt.activity().id(),
+                "item",
+                spot.item().id(),
+                "finds",
+                result.finds(),
+                "total",
+                total));
     contributions.record(player.getUniqueId(), new Signal.HuntFound(), hunt.ref().eventId());
     for (var tier : result.reached()) {
       SeasonalText.success(player, title, SeasonalCopy.huntTier(tier.finds(), name));

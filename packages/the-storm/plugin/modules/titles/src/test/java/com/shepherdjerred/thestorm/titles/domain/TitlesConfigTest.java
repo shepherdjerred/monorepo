@@ -24,6 +24,8 @@ final class TitlesConfigTest {
             "scientist",
             "city-guard",
             "vigil_keeper",
+            "hearthbearer",
+            "solstice_watch",
             "frost_angler",
             "heartfinder",
             "cloverkeeper",

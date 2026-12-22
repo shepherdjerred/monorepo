@@ -20,9 +20,18 @@ public record SeasonalConfig(String mainWorld, String timeZone, List<SeasonEvent
       throw new IllegalArgumentException("at least one seasonal event is required");
     }
     var ids = new HashSet<String>();
+    var currencies = new HashSet<String>();
+    var aliases = new HashSet<String>();
     for (var event : events) {
       if (!ids.add(event.id())) {
         throw new IllegalArgumentException("duplicate seasonal event: " + event.id());
+      }
+      if (!currencies.add(event.currency())) {
+        throw new IllegalArgumentException("duplicate seasonal currency: " + event.currency());
+      }
+      if (!event.commandAlias().isEmpty() && !aliases.add(event.commandAlias())) {
+        throw new IllegalArgumentException(
+            "duplicate seasonal commandAlias: " + event.commandAlias());
       }
     }
   }
@@ -44,6 +53,13 @@ public record SeasonalConfig(String mainWorld, String timeZone, List<SeasonEvent
                 .containing(event.id(), day)
                 .map(found -> new Running(event, found))
                 .stream())
+        .toList();
+  }
+
+  /** The events currently in their post-event shop grace window on {@code day}. */
+  public List<Running> inGracePeriodOn(LocalDate day) {
+    return events.stream()
+        .flatMap(event -> event.gracePeriodOn(day).map(found -> new Running(event, found)).stream())
         .toList();
   }
 

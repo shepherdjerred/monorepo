@@ -8,7 +8,7 @@ dialogues:
     start: greet
     nodes:
       greet:
-        text: Welcome to the Winter Vigil. Spend your Festival Tokens on something to keep the night bright.
+        text: Welcome to the Winter Vigil! Spend your Vigil Embers on rare winter keepsakes, or help me keep the lanterns burning through the longest nights.
         next: none
         options:
           - label: Browse the Winter Vigil Shop
@@ -18,7 +18,7 @@ dialogues:
 npcs:
   winter-vigil:
     name: Vigil Keeper
-    description: Trades Festival Tokens beside the Vigil lantern
+    description: Trades Vigil Embers and offers Winter Vigil errands
     skin: vanilla:wide/efe
     home:
       world: minecraft:overworld
@@ -28,7 +28,7 @@ npcs:
       yaw: 0.0
       pitch: 0.0
     pose: standing
-    roles: [shopkeeper]
+    roles: [shopkeeper, quest-giver]
     schedule: none
     dialogue: winter-vigil
     trainer: none

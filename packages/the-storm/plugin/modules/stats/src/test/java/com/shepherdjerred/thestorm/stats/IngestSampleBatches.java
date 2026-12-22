@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.stats;
 
+import com.shepherdjerred.thestorm.stats.app.SeasonalWire;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import java.util.List;
 import java.util.Map;
@@ -122,7 +123,33 @@ final class IngestSampleBatches {
                 new StatsWire.StargateNetworkSnapshot("north", "town", "Alice", "Rivermouth", 3)),
             List.of(
                 new StatsWire.RwfBotSnapshot("brawler", "Brawler", 10, 6, 40, 12, 3, 2, 27.5, 4.1)),
-            List.of(new StatsWire.RwfMapSnapshot("dust", 5, 3, 2, 0, 240_000L, 40, 5, 3))));
+            List.of(new StatsWire.RwfMapSnapshot("dust", 5, 3, 2, 0, 240_000L, 40, 5, 3)),
+            sampleSeasonal()));
+  }
+
+  private static SeasonalWire.Snapshot sampleSeasonal() {
+    return new SeasonalWire.Snapshot(
+        "America/Los_Angeles",
+        List.of(
+            new SeasonalWire.ActiveEventSnapshot(
+                new SeasonalWire.EventHeader("winterfest", "Winterfest", "snowfall", "snowflakes"),
+                new SeasonalWire.EventWindow("2026-12-01", "2026-12-31", false),
+                List.of(
+                    new SeasonalWire.ActivitySnapshot(
+                        new SeasonalWire.ActivityHeader("snowball-drive", "Snowball Drive", "goal"),
+                        new SeasonalWire.ActivityTotals(3_250L, 5_000L, 14),
+                        List.of(new SeasonalWire.Standing(ALICE, "Alice", 620L))),
+                    new SeasonalWire.ActivitySnapshot(
+                        new SeasonalWire.ActivityHeader("advent-doors", "Advent Calendar", "doors"),
+                        new SeasonalWire.ActivityTotals(88L, 24L, 12),
+                        List.of(new SeasonalWire.Standing(ALICE, "Alice", 9L))),
+                    new SeasonalWire.ActivitySnapshot(
+                        new SeasonalWire.ActivityHeader("present-hunt", "Present Hunt", "hunt"),
+                        new SeasonalWire.ActivityTotals(54L, 12L, 10),
+                        List.of(new SeasonalWire.Standing(ALICE, "Alice", 12L)))))),
+        List.of(
+            new SeasonalWire.UpcomingEventSnapshot(
+                "spring-bloom", "Spring Bloom", "2027-03-20", "2027-04-05")));
   }
 
   private static StatsWire.IngestBatch sparse() {
@@ -166,7 +193,8 @@ final class IngestSampleBatches {
                     0, 0, BOB, "Bob", null, null, "minecraft:plains", -47, -47, 0.0, 0, 0)),
             List.of(new StatsWire.StargateNetworkSnapshot("wild", "public", null, null, 0)),
             List.of(),
-            List.of()));
+            List.of(),
+            null));
   }
 
   /** A player with every nested section; {@code populated} also fills each nullable string. */

@@ -11,6 +11,7 @@ import {
 } from "@shepherdjerred/feature-flags/observability.ts";
 import {
   PROTECTION_DENIALS_API_PATH,
+  SEASONAL_API_PATH,
   STAFF_UNEXPECTED_WORLD_CHANGES_API_PATH,
   WORLD_CHANGES_API_PATH,
 } from "@shepherdjerred/storm-stats/shared/routes.ts";
@@ -34,6 +35,7 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/api/v1/pvp",
   "/api/v1/gameplay",
   "/api/v1/progression",
+  SEASONAL_API_PATH,
   "/api/v1/economy",
   "/api/v1/minigames",
   "/api/v1/server-health",

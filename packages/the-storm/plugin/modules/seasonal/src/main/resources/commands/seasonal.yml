@@ -1,7 +1,7 @@
 # The seasonal broadcast subcommand is reserved for the server console.
 commands:
   - name: seasonal
-    aliases: [calendar, cal, events]
+    aliases: [calendar, cal, events, vigil]
     category: progression
     page: progression
     audience: player
@@ -9,6 +9,8 @@ commands:
     usage:
       - syntax: "/seasonal"
         does: "See the calendar and your progress in active events."
+      - syntax: "/seasonal doors"
+        does: "List every active event door, its unlock status, and a landmark clue."
       - syntax: "/seasonal top <activity>"
         does: "Show the leaderboard for an active hunt, goal, or contest."
       - syntax: "/seasonal deliver"

@@ -366,6 +366,12 @@ describe("CI maintenance activity routing", () => {
     expect(queueActivities("infra", TASK_QUEUES.INFRA)).toContain(
       "publishCiWorkspaceGoldenSnapshot",
     );
+    expect(queueActivities("infra", TASK_QUEUES.MINING_RESET)).toEqual(
+      expect.arrayContaining([
+        "reconcileStormFountain",
+        "reconcileStormSeasonalWorld",
+      ]),
+    );
   });
 });
 

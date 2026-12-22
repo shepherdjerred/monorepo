@@ -14,6 +14,26 @@ public interface Rewards {
   CompletableFuture<Result<String, String>> pay(
       UUID effect, UUID player, long crystals, String reason);
 
+  /** Currency key and quantity for a quest payout. */
+  record CurrencyAmount(String currencyKey, long amount) {}
+
+  /** One currency reward payment request. */
+  record CurrencyPayment(UUID effect, UUID player, CurrencyAmount value, String reason) {
+    public String currencyKey() {
+      return value.currencyKey();
+    }
+
+    public long amount() {
+      return value.amount();
+    }
+  }
+
+  /** Pays {@code payment.amount()} of {@code payment.currencyKey()} from the server. */
+  default CompletableFuture<Result<String, String>> payCurrency(CurrencyPayment payment) {
+    return CompletableFuture.completedFuture(
+        Result.err("currency rewards are not wired: " + payment.currencyKey()));
+  }
+
   /** Grants {@code permission} permanently. */
   CompletableFuture<Void> grant(UUID player, String permission);
 }

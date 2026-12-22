@@ -2269,3 +2269,42 @@ spells:
       model: minecraft:feather
     fx: { particle: CLOUD, sound: entity.breeze.slide }
     settings: { range: 5 }
+
+  # ---- Winter Vigil
+  snowglobe:
+    enabled: true
+    tier: 2
+    learned: true
+    reagents: { REDSTONE: 15, SNOWBALL: 8, GLOWSTONE_DUST: 2 }
+    cooldownSeconds: 45
+    cooldownGroup: snowglobe
+    look:
+      name: "<light_purple>Snowglobe"
+      lore:
+        [
+          "<gray>A shimmering dome of falling snow",
+          "<gray>chills monsters and mends allies inside.",
+        ]
+      model: minecraft:snowball
+    fx: { particle: SNOWFLAKE, sound: block.amethyst_block.chime }
+    settings:
+      { radius: 8, durationSeconds: 12, slownessAmplifier: 1, regenSeconds: 6 }
+
+  hearthglow:
+    enabled: true
+    tier: 2
+    learned: true
+    reagents: { REDSTONE: 15, GLOWSTONE_DUST: 4, COAL: 2 }
+    cooldownSeconds: 90
+    cooldownGroup: hearthglow
+    look:
+      name: "<light_purple>Hearthglow"
+      lore:
+        [
+          "<gray>Summon a warm Vigil Wisp that lights",
+          "<gray>the dark, thaws allies and wards foes.",
+        ]
+      model: minecraft:lantern
+    fx: { particle: FLAME, sound: block.campfire.crackle }
+    settings:
+      { radius: 6, durationSeconds: 45, regenSeconds: 2, pushStrength: 0.45 }

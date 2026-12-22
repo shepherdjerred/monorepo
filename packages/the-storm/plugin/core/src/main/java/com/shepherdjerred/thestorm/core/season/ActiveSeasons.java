@@ -44,6 +44,14 @@ public final class ActiveSeasons {
 
     /** Whether {@code eventId}, one of {@link #eventIds()}, is running right now. */
     boolean isActive(String eventId);
+
+    /**
+     * Whether {@code eventId}'s seasonal shop and shopkeeper remain open right now (the event
+     * window plus any post-event grace days so players can spend remaining event currency).
+     */
+    default boolean isShopOpen(String eventId) {
+      return isActive(eventId);
+    }
   }
 
   private final Map<String, Set<String>> references = new ConcurrentHashMap<>();
@@ -127,6 +135,23 @@ public final class ActiveSeasons {
       throw new IllegalArgumentException("unknown seasonal event: " + eventId);
     }
     return current.isActive(eventId);
+  }
+
+  /**
+   * Whether {@code eventId}'s seasonal shop and shopkeeper remain open (event window plus any
+   * post-event grace days). Always false while no calendar is registered.
+   *
+   * @throws IllegalArgumentException if a registered calendar does not define {@code eventId}
+   */
+  public boolean isShopOpen(String eventId) {
+    var current = calendar;
+    if (current == null) {
+      return false;
+    }
+    if (!current.eventIds().contains(eventId)) {
+      throw new IllegalArgumentException("unknown seasonal event: " + eventId);
+    }
+    return current.isShopOpen(eventId);
   }
 
   /** Whether the seasonal module has registered its calendar. */

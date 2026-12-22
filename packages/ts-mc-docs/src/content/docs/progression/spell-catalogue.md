@@ -49,42 +49,44 @@ Allies are you, members of your town and creatures you have tamed. Spell summons
 
 ## Tier II
 
-| ID            | Effect                                                               |
-| ------------- | -------------------------------------------------------------------- |
-| `phase`       | Step through a wall.                                                 |
-| `wall`        | Raise a temporary wall where you look.                               |
-| `geyser`      | Lift and damage a target with water.                                 |
-| `stealth`     | Fade from sight until the effect ends or you attack.                 |
-| `farm`        | Advance nearby crop growth.                                          |
-| `forcepush`   | Push nearby targets away.                                            |
-| `disarm`      | Knock an item from a target's hand.                                  |
-| `shadowstep`  | Move behind a target.                                                |
-| `divine`      | Sense nearby diamond ore.                                            |
-| `enderpocket` | Open your ender chest anywhere.                                      |
-| `ember`       | Throw a bolt of fire that burns a target; it never ignites blocks.   |
-| `frostbolt`   | Throw a bolt of frost that slows a target and ices still water.      |
-| `swap`        | Trade places with a target.                                          |
-| `quake`       | Damage nearby targets and bounce them into the air.                  |
-| `pillar`      | Raise a temporary stone pillar that launches whatever stands on it.  |
-| `charm`       | Make a monster fight other monsters for you for a while.             |
-| `fear`        | Make nearby monsters flee; creepers stop fusing.                     |
-| `rally`       | Give you and nearby allies speed and strength.                       |
-| `transfuse`   | Give some of your health to another player.                          |
-| `harvest`     | Reap and replant nearby ripe crops into your inventory.              |
-| `dome`        | Shelter inside a temporary glass dome.                               |
-| `stairway`    | Raise temporary stone steps ahead of you.                            |
-| `echo`        | Return to where you stood a few seconds ago.                         |
-| `levitate`    | Make a target float upward briefly.                                  |
-| `thornskin`   | Hurt whatever hits you in melee for a while.                         |
-| `frostwalk`   | Freeze still water under your feet into temporary ice as you walk.   |
-| `hex`         | Make a target take more damage from every source.                    |
-| `mist`        | Blind others in a fog bank that hides you while you stay inside.     |
-| `spores`      | Leave a cloud that poisons creatures where you look.                 |
-| `pixie`       | Shrink to half size for a while.                                     |
-| `skyhook`     | Yank yourself toward the block you look at.                          |
-| `wallcrawl`   | Climb walls like a spider; sneak to cling.                           |
-| `surge`       | Launch the way you look; only in water or rain.                      |
-| `tether`      | Chain a target where it stands; stray too far and it is yanked back. |
+| ID            | Effect                                                                            |
+| ------------- | --------------------------------------------------------------------------------- |
+| `phase`       | Step through a wall.                                                              |
+| `wall`        | Raise a temporary wall where you look.                                            |
+| `geyser`      | Lift and damage a target with water.                                              |
+| `stealth`     | Fade from sight until the effect ends or you attack.                              |
+| `farm`        | Advance nearby crop growth.                                                       |
+| `forcepush`   | Push nearby targets away.                                                         |
+| `disarm`      | Knock an item from a target's hand.                                               |
+| `shadowstep`  | Move behind a target.                                                             |
+| `divine`      | Sense nearby diamond ore.                                                         |
+| `enderpocket` | Open your ender chest anywhere.                                                   |
+| `ember`       | Throw a bolt of fire that burns a target; it never ignites blocks.                |
+| `frostbolt`   | Throw a bolt of frost that slows a target and ices still water.                   |
+| `swap`        | Trade places with a target.                                                       |
+| `quake`       | Damage nearby targets and bounce them into the air.                               |
+| `pillar`      | Raise a temporary stone pillar that launches whatever stands on it.               |
+| `charm`       | Make a monster fight other monsters for you for a while.                          |
+| `fear`        | Make nearby monsters flee; creepers stop fusing.                                  |
+| `rally`       | Give you and nearby allies speed and strength.                                    |
+| `transfuse`   | Give some of your health to another player.                                       |
+| `harvest`     | Reap and replant nearby ripe crops into your inventory.                           |
+| `dome`        | Shelter inside a temporary glass dome.                                            |
+| `stairway`    | Raise temporary stone steps ahead of you.                                         |
+| `echo`        | Return to where you stood a few seconds ago.                                      |
+| `levitate`    | Make a target float upward briefly.                                               |
+| `thornskin`   | Hurt whatever hits you in melee for a while.                                      |
+| `frostwalk`   | Freeze still water under your feet into temporary ice as you walk.                |
+| `hex`         | Make a target take more damage from every source.                                 |
+| `mist`        | Blind others in a fog bank that hides you while you stay inside.                  |
+| `spores`      | Leave a cloud that poisons creatures where you look.                              |
+| `pixie`       | Shrink to half size for a while.                                                  |
+| `skyhook`     | Yank yourself toward the block you look at.                                       |
+| `wallcrawl`   | Climb walls like a spider; sneak to cling.                                        |
+| `surge`       | Launch the way you look; only in water or rain.                                   |
+| `tether`      | Chain a target where it stands; stray too far and it is yanked back.              |
+| `snowglobe`   | Surround yourself with a snowy dome that chills monsters and mends allies inside. |
+| `hearthglow`  | Summon a warm Vigil Wisp that lights the dark, thaws allies and wards foes.       |
 
 ## Tier III
 

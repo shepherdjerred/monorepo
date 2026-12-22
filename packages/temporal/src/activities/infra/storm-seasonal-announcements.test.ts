@@ -1,5 +1,6 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import {
   sendStormSeasonalDiscord,
   stormSeasonalAnnouncementActivities,
@@ -45,6 +46,7 @@ describe("seasonal Discord delivery", () => {
     await expect(
       stormSeasonalAnnouncementActivities.publishStormSeasonalDiscord({
         ...announcement,
+        discordImages: [],
         inGame: "The Winter Vigil has begun!",
         forum: null,
       }),
@@ -96,5 +98,73 @@ describe("seasonal Discord delivery", () => {
         Promise.resolve(new Response(null, { status })),
       ),
     ).rejects.toMatchObject({ nonRetryable });
+  });
+
+  it("appends the forum link and attaches image embeds when provided", async () => {
+    const send = vi.fn((_url: string, _request: RequestInit) =>
+      Promise.resolve(Response.json({ id: messageId, channel_id: channel })),
+    );
+    const forumUrl = "https://ts-mc.net/threads/winter-vigil.42/";
+    const images = [
+      "https://ts-mc.net/media/winter-vigil/snowy-spawn.webp",
+      "https://ts-mc.net/media/winter-vigil/vigil-lantern.webp",
+    ];
+    await expect(
+      sendStormSeasonalDiscord(
+        { ...announcement, forumUrl, images },
+        channel,
+        "fixture",
+        send,
+      ),
+    ).resolves.toBe(messageId);
+    const body = send.mock.calls[0]?.[1].body;
+    if (typeof body !== "string")
+      throw new TypeError("Expected a JSON request body");
+    expect(JSON.parse(body)).toMatchObject({
+      content: `${announcement.discord}\n\nFull details: ${forumUrl}`,
+      embeds: images.map((url) => ({ image: { url } })),
+    });
+  });
+
+  it("does not duplicate an existing forum URL and keeps content within 2000 characters", async () => {
+    const send = vi.fn((_url: string, _request: RequestInit) =>
+      Promise.resolve(Response.json({ id: messageId, channel_id: channel })),
+    );
+    const forumUrl = "https://ts-mc.net/threads/winter-vigil.42/";
+    await sendStormSeasonalDiscord(
+      {
+        ...announcement,
+        discord: `Winter Vigil is live! Read more at ${forumUrl}`,
+        forumUrl,
+      },
+      channel,
+      "fixture",
+      send,
+    );
+    const firstBody = send.mock.calls[0]?.[1].body;
+    if (typeof firstBody !== "string")
+      throw new TypeError("Expected a JSON request body");
+    expect(JSON.parse(firstBody)).toMatchObject({
+      content: `Winter Vigil is live! Read more at ${forumUrl}`,
+    });
+
+    await sendStormSeasonalDiscord(
+      {
+        ...announcement,
+        discord: "a".repeat(1995),
+        forumUrl,
+      },
+      channel,
+      "fixture",
+      send,
+    );
+    const secondBody = send.mock.calls[1]?.[1].body;
+    if (typeof secondBody !== "string")
+      throw new TypeError("Expected a JSON request body");
+    const parsed = z
+      .object({ content: z.string() })
+      .parse(JSON.parse(secondBody));
+    expect(parsed.content.length).toBeLessThanOrEqual(2000);
+    expect(parsed.content.endsWith(`\n\nFull details: ${forumUrl}`)).toBe(true);
   });
 });
