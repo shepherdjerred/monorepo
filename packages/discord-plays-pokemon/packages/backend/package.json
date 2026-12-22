@@ -12,7 +12,7 @@
   },
   "scripts": {
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "watch": "bun node_modules/@typescript/native/bin/tsc --watch",
+    "watch": "bunx --no-install @typescript/native --watch",
     "lint": "oxlint-run . && check-architecture",
     "lint:fix": "oxlint-run . --fix",
     "test": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run --exclude src/emulator/emulator-symbols.integration.test.ts --exclude src/emulator/audio/audio-fingerprint.test.ts",

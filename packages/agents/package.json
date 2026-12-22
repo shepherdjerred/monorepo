@@ -26,7 +26,7 @@
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
-    "typecheck": "bun node_modules/@typescript/native/bin/tsc --noEmit",
+    "typecheck": "bunx --no-install @typescript/native --noEmit",
     "check:architecture": "check-architecture",
     "lint": "oxlint-run . --max-warnings=0 && bun run check:architecture"
   },

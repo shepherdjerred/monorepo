@@ -21,6 +21,7 @@
  * a workspace, so its manifests never reach the lockfile.
  */
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const dependencyFields = [
   "dependencies",
@@ -200,7 +201,7 @@ async function workspaceDirectories(
       cwd: root,
       onlyFiles: true,
     })) {
-      directories.add(path.dirname(match));
+      directories.add(path.dirname(match).replaceAll("\\", "/"));
     }
   }
   return [...directories].sort();
@@ -231,7 +232,10 @@ export async function collectErrors(root: string): Promise<string[]> {
 }
 
 if (import.meta.main) {
-  const root = new URL("../../..", import.meta.url).pathname;
+  const root = fileURLToPath(new URL("../../..", import.meta.url)).replace(
+    /[/\\]$/,
+    "",
+  );
   const errors = await collectErrors(root);
   if (errors.length > 0) {
     console.error("check-floating-deps: FAIL");

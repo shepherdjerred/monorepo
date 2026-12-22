@@ -14,6 +14,7 @@
  * and so does a listed deviation that no longer exists: the migration PR that
  * removes a deviation removes its entry in the same change.
  */
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import {
   ALLOWLIST,
@@ -243,7 +244,10 @@ export async function collect(root: string): Promise<{
 }
 
 if (import.meta.main) {
-  const root = new URL("../..", import.meta.url).pathname;
+  const root = fileURLToPath(new URL("../..", import.meta.url)).replace(
+    /[/\\]$/,
+    "",
+  );
   const { deviations, problems } = await collect(root);
   const report = compare(
     deviations,

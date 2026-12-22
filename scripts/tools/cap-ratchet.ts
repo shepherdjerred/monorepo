@@ -19,6 +19,8 @@
  * Test files keep the preset's own test caps and are not measured here.
  */
 
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { run } from "../lib/run.ts";
@@ -285,39 +287,54 @@ export type ProbeOptions = {
 export async function runProbe(options: ProbeOptions): Promise<ProbeReport> {
   const config = options.config ?? capProbeConfig();
   const ignores = options.ignorePatterns ?? CAP_IGNORE_PATTERNS;
-  const subprocess = Bun.spawn(
-    [
-      options.oxlint,
-      "-c",
-      "/dev/stdin",
-      "-f",
-      "json",
-      ...ignores.map((pattern) => `--ignore-pattern=${pattern}`),
-      ...(options.lintTargets ?? CAP_LINT_TARGETS),
-    ],
-    {
-      cwd: options.cwd,
-      stdin: new Blob([JSON.stringify(config)]),
-      stdout: "pipe",
-      stderr: "pipe",
-      windowsHide: true,
-    },
-  );
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(subprocess.stdout).text(),
-    new Response(subprocess.stderr).text(),
-    subprocess.exited,
-  ]);
-  const report = parseProbeOutput(stdout, stderr, exitCode);
-  const expectedRules = Object.values(config.rules).filter(
-    ([severity]) => severity !== "off",
-  ).length;
-  if (report.number_of_rules !== expectedRules) {
-    throw new Error(
-      `cap-ratchet: oxlint loaded ${String(report.number_of_rules)} rules, expected ${String(expectedRules)}`,
+  const useTempConfig = process.platform === "win32";
+  const tempDir = useTempConfig
+    ? await mkdtemp(path.join(os.tmpdir(), "cap-ratchet-"))
+    : undefined;
+  const configArg =
+    tempDir === undefined ? "/dev/stdin" : path.join(tempDir, "oxlint.json");
+  try {
+    if (tempDir !== undefined) {
+      await Bun.write(configArg, JSON.stringify(config));
+    }
+    const subprocess = Bun.spawn(
+      [
+        options.oxlint,
+        "-c",
+        configArg,
+        "-f",
+        "json",
+        ...ignores.map((pattern) => `--ignore-pattern=${pattern}`),
+        ...(options.lintTargets ?? CAP_LINT_TARGETS),
+      ],
+      {
+        cwd: options.cwd,
+        stdin: useTempConfig ? "ignore" : new Blob([JSON.stringify(config)]),
+        stdout: "pipe",
+        stderr: "pipe",
+        windowsHide: true,
+      },
     );
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(subprocess.stdout).text(),
+      new Response(subprocess.stderr).text(),
+      subprocess.exited,
+    ]);
+    const report = parseProbeOutput(stdout, stderr, exitCode);
+    const expectedRules = Object.values(config.rules).filter(
+      ([severity]) => severity !== "off",
+    ).length;
+    if (report.number_of_rules !== expectedRules) {
+      throw new Error(
+        `cap-ratchet: oxlint loaded ${String(report.number_of_rules)} rules, expected ${String(expectedRules)}`,
+      );
+    }
+    return report;
+  } finally {
+    if (tempDir !== undefined) {
+      await rm(tempDir, { recursive: true, force: true });
+    }
   }
-  return report;
 }
 
 function parseProbeOutput(

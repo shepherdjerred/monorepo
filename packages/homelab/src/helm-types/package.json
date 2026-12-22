@@ -23,7 +23,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "bun node_modules/@typescript/native/bin/tsc -p tsconfig.build.json",
+    "build": "bunx --no-install @typescript/native -p tsconfig.build.json",
     "test": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run",
     "test:cli": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run src/cli.test.ts",
     "lint": "oxlint-run .",

@@ -51,6 +51,7 @@
         "scripts/check-managed-flags.test.ts",
         "scripts/spell-advancements.test.ts",
         "scripts/pmd-ratchet.test.ts",
+        "scripts/run-python.test.ts",
         "scripts/legacy-roster"
       ]
     },
