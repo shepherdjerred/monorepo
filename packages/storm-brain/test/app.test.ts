@@ -305,7 +305,13 @@ describe("storm-brain app", () => {
     });
     const billed = await app.request("/v1/classify", post(classifyBody));
     expect(billed.status).toBe(502);
-    expect(reports).toEqual(["classify"]);
+    expect(reports).toEqual([]);
+    expect(
+      await counter(metrics, "storm_brain_requests_total", {
+        flow: "classify",
+        outcome: "upstream_error",
+      }),
+    ).toBe(1);
     expect(
       await counter(metrics, "storm_brain_cost_micros_total", {
         flow: "classify",
@@ -314,6 +320,7 @@ describe("storm-brain app", () => {
 
     const unbilled = await app.request("/v1/triage", post(triageBody));
     expect(unbilled.status).toBe(502);
+    expect(reports).toEqual([]);
     expect(
       await counter(metrics, "storm_brain_cost_micros_total", {
         flow: "triage",

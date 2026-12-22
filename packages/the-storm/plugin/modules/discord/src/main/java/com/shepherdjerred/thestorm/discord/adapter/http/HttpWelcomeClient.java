@@ -80,10 +80,12 @@ public final class HttpWelcomeClient implements WelcomeClient, AutoCloseable {
     return http.sendAsync(call, HttpResponse.BodyHandlers.ofString())
         .handle((response, failure) -> {
           if (failure != null) {
-            throw new IllegalStateException("storm-brain welcome call failed", failure);
+            throw new WelcomeClient.UpstreamException(
+                "storm-brain welcome call failed", WelcomeClient.UpstreamException.unwrap(failure));
           }
           if (response.statusCode() != 200) {
-            throw new IllegalStateException(
+            throw new WelcomeClient.UpstreamException(
+                response.statusCode(),
                 "storm-brain welcome returned HTTP "
                     + response.statusCode()
                     + ": "

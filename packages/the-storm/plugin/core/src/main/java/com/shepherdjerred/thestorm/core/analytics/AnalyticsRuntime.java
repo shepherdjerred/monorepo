@@ -114,7 +114,21 @@ public final class AnalyticsRuntime implements ProductAnalytics, AutoCloseable {
   private void observe(CompletableFuture<?> future, String operation) {
     var _ =
         future.whenComplete((done, failure) -> {
-          if (failure != null) logger.error("Product analytics could not {}", operation, failure);
+          if (failure != null) {
+            reportFailure(operation, failure);
+          }
         });
+  }
+
+  void reportFailure(String operation, Throwable failure) {
+    if (AnalyticsTransportException.isExpectedUpstream(failure)) {
+      logger.warn(
+          "Product analytics could not {} ({})",
+          operation,
+          AnalyticsTransportException.describe(failure));
+      return;
+    }
+    logger.error(
+        "Product analytics could not {}", operation, AnalyticsTransportException.unwrap(failure));
   }
 }

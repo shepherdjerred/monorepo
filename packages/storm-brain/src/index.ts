@@ -1,22 +1,17 @@
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import * as Sentry from "@sentry/bun";
 import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
-import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
 import { flagValueKind } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import { createBrainApp, createBrainLogger } from "./app.ts";
 import { createBrain } from "./brain.ts";
 import { loadBrainConfig } from "./config.ts";
+import { createBrainErrorOptions } from "./error-reporting.ts";
 import { initBrainFlags, shutdownBrainFlags } from "./flags.ts";
 import { createBrainMetrics, createMetricsHandler } from "./metrics.ts";
 
 const logger = createBrainLogger();
 const tracing = initServerTracing({ serviceName: "storm-brain" });
-Sentry.init(
-  privateServerErrorOptions(
-    Bun.env["ENVIRONMENT"] ?? "production",
-    "Storm brain error (details redacted)",
-  ),
-);
+Sentry.init(createBrainErrorOptions(Bun.env["ENVIRONMENT"] ?? "production"));
 const metrics = createBrainMetrics();
 await initBrainFlags((message) => {
   logger.warn(`Feature flags failed to initialize: ${message}`);

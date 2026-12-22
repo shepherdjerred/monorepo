@@ -76,7 +76,9 @@ public final class TheStormPlugin extends JavaPlugin {
   public void onEnable() {
     try {
       errors =
-          StormErrors.start(StormErrors.resolveDsn(System::getenv), getPluginMeta().getVersion());
+          StormErrors.start(
+              StormErrors.resolveDsn(System::getenv),
+              StormErrors.resolveRelease(System::getenv, getPluginMeta().getVersion()));
     } catch (RuntimeException | LinkageError error) {
       getComponentLogger().warn("Error reporting failed to start", error);
     }

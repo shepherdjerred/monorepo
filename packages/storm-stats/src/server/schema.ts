@@ -188,11 +188,6 @@ export type ServerStateRow = {
 };
 
 const SCHEMA_DDL = `
-PRAGMA journal_mode = WAL;
-PRAGMA synchronous = NORMAL;
-PRAGMA foreign_keys = ON;
-PRAGMA busy_timeout = 5000;
-
 CREATE TABLE IF NOT EXISTS processed_events (
   event_id TEXT PRIMARY KEY,
   event_type TEXT NOT NULL,

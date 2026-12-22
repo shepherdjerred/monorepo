@@ -71,8 +71,8 @@ export async function importStormForumErrors(stage: Stage): Promise<void> {
   if (await Bun.file(MAINTENANCE_MARKER).exists()) return;
   try {
     await importForumErrors({ stage, dsn: Bun.env["BUGSINK_DSN"] });
-  } catch {
-    throw new Error("Forum error import failed; will retry");
+  } catch (error) {
+    throw new Error("Forum error import failed; will retry", { cause: error });
   }
 }
 

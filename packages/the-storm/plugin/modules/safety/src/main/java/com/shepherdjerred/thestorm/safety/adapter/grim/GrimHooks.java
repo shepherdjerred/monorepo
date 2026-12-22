@@ -19,6 +19,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.permissions.PermissionAttachment;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 /** Public Grim API only. Recording is unconditional; correction rollout never disables tracking. */
 public final class GrimHooks implements Listener, AutoCloseable {
@@ -130,23 +132,32 @@ public final class GrimHooks implements Listener, AutoCloseable {
             .whenCompleteAsync(
                 (enabled, failure) -> {
                   if (!player.isOnline()) return;
-                  if (failure != null) {
-                    var cause = FlagProviderUnavailableException.unwrap(failure);
-                    var inner = cause.getCause();
-                    var reported = inner == null ? cause : inner;
-                    var detail =
-                        reported.getClass().getSimpleName()
-                            + (reported.getMessage() == null ? "" : ": " + reported.getMessage());
-                    context
-                        .logger()
-                        .error(
-                            "Anticheat correction rollout unavailable; retaining detection only ({})",
-                            detail,
-                            cause);
-                    apply(player, false);
-                  } else apply(player, Boolean.TRUE.equals(enabled));
+                  apply(player, resolveCorrections(context.logger(), enabled, failure));
                 },
                 context.scheduler().mainThread());
+  }
+
+  static boolean resolveCorrections(
+      Logger logger, @Nullable Boolean enabled, @Nullable Throwable failure) {
+    if (failure == null) {
+      return Boolean.TRUE.equals(enabled);
+    }
+    var cause = FlagProviderUnavailableException.unwrap(failure);
+    var inner = cause.getCause();
+    var reported = inner == null ? cause : inner;
+    var detail =
+        reported.getClass().getSimpleName()
+            + (reported.getMessage() == null ? "" : ": " + reported.getMessage());
+    if (cause instanceof FlagProviderUnavailableException) {
+      logger.warn(
+          "Anticheat correction rollout unavailable; retaining detection only ({})", detail);
+    } else {
+      logger.error(
+          "Anticheat correction rollout evaluation failed; retaining detection only ({})",
+          detail,
+          cause);
+    }
+    return false;
   }
 
   private void apply(Player player, boolean enabled) {

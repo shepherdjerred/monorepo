@@ -293,7 +293,7 @@ public final class HostPresenceService {
                 (response, failure) -> {
                   if (failure != null) {
                     welcomeInFlight.remove(playerId);
-                    logger.error("Generating LLM welcome failed for {}", playerName, failure);
+                    WelcomeClient.UpstreamException.logFailure(logger, playerName, failure);
                     if (!stopping
                         && game.isPlayerOnline(playerId)
                         && hostPresence.isActiveFor(config.hostUuid())) {

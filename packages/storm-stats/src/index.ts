@@ -1,14 +1,11 @@
+import { createStormStatsErrorOptions } from "./server/error-reporting.ts";
 import { startStormStatsServer } from "./server/index.ts";
 import * as Sentry from "@sentry/bun";
 import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
-import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
 
 const tracing = initServerTracing({ serviceName: "storm-stats" });
 Sentry.init(
-  privateServerErrorOptions(
-    Bun.env["ENVIRONMENT"] ?? "production",
-    "Storm stats error (details redacted)",
-  ),
+  createStormStatsErrorOptions(Bun.env["ENVIRONMENT"] ?? "production"),
 );
 
 const running = await startStormStatsServer();
