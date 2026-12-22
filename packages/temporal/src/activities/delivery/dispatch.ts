@@ -1,3 +1,4 @@
+import type { Client } from "@temporalio/client";
 import {
   WorkflowExecutionAlreadyStartedError,
   WorkflowIdReusePolicy,
@@ -10,10 +11,25 @@ import {
   deliverySuccessorWorkflowId,
   deliveryWorkflowId,
 } from "@shepherdjerred/delivery/contract";
-import { createTemporalClient } from "#client";
+import { withBoundedTemporalClient } from "#client";
 import { deliveryRequest } from "#lib/delivery/client.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { qualifyPendingBuilds } from "./qualification-sweep.ts";
+
+/** Strictly below `metadata`'s 2-minute `startToCloseTimeout` so stalled gRPC RPCs always release worker slots. */
+const DISPATCH_TEMPORAL_DEADLINE_MS = 90_000;
+
+const MonitoredDeploymentSchema = z.object({
+  id: z.string(),
+  status: z.string(),
+  workflowId: z.string(),
+  submitted: z.boolean(),
+  ownerWorkflowId: z.string().nullable(),
+  handoff: z.boolean(),
+});
+
+type MonitoredDeployment = z.infer<typeof MonitoredDeploymentSchema>;
+type PendingDeployment = z.infer<typeof DeploymentSchema>;
 
 const closedStatus = z.enum([
   "COMPLETED",
@@ -81,7 +97,7 @@ export async function reconcileQualifiedReferences() {
   );
 }
 
-type TemporalClient = Awaited<ReturnType<typeof createTemporalClient>>;
+type TemporalClient = Client;
 
 /** The Workflow type behind each executor identity a deployment may have. */
 function ownerWorkflowType(deploymentId: string, workflowId: string) {
@@ -131,23 +147,11 @@ async function repairHandoff(client: TemporalClient, deploymentId: string) {
   await reportClosed(deploymentId, successor, observed.status.name);
 }
 
-async function repairSubmitted(client: TemporalClient) {
-  const monitor = await deliveryRequest(
-    "dispatch/monitor",
-    z.object({
-      deployments: z.array(
-        z.object({
-          id: z.string(),
-          status: z.string(),
-          workflowId: z.string(),
-          submitted: z.boolean(),
-          ownerWorkflowId: z.string().nullable(),
-          handoff: z.boolean(),
-        }),
-      ),
-    }),
-  );
-  for (const deployment of monitor.deployments) {
+async function repairSubmitted(
+  client: TemporalClient,
+  deployments: readonly MonitoredDeployment[],
+) {
+  for (const deployment of deployments) {
     // The outgoing executor closes by design after a handoff (D8).
     if (deployment.handoff) {
       await repairHandoff(client, deployment.id);
@@ -191,17 +195,16 @@ async function reconcileAdmission(): Promise<boolean> {
   return true;
 }
 
-/** An outbox row remains pending until a stable Workflow identity exists. */
-export async function dispatchPendingDeliveries() {
-  const client = await createTemporalClient("prod");
-  await repairSubmitted(client);
-  if (!(await reconcileAdmission())) return { submitted: 0 };
-  const pending = await deliveryRequest(
-    "dispatch/pending",
-    z.object({ deployments: z.array(DeploymentSchema) }),
-  );
+function remainingDeadlineMs(deadlineAt: number): number {
+  return Math.max(1000, deadlineAt - Date.now());
+}
+
+async function submitPendingDeployments(
+  client: TemporalClient,
+  deployments: readonly PendingDeployment[],
+): Promise<number> {
   let submitted = 0;
-  for (const deployment of pending.deployments) {
+  for (const deployment of deployments) {
     const workflowId = deliveryWorkflowId(deployment.id);
     try {
       await client.workflow.start("deliveryDeploymentWorkflow", {
@@ -229,5 +232,36 @@ export async function dispatchPendingDeliveries() {
     );
     submitted += 1;
   }
+  return submitted;
+}
+
+/** An outbox row remains pending until a stable Workflow identity exists. */
+export async function dispatchPendingDeliveries() {
+  const deadlineAt = Date.now() + DISPATCH_TEMPORAL_DEADLINE_MS;
+  const monitor = await deliveryRequest(
+    "dispatch/monitor",
+    z.object({ deployments: z.array(MonitoredDeploymentSchema) }),
+  );
+  if (monitor.deployments.length > 0) {
+    await withBoundedTemporalClient(
+      "prod",
+      remainingDeadlineMs(deadlineAt),
+      async (client) => {
+        await repairSubmitted(client, monitor.deployments);
+      },
+    );
+  }
+  if (!(await reconcileAdmission())) return { submitted: 0 };
+  const pending = await deliveryRequest(
+    "dispatch/pending",
+    z.object({ deployments: z.array(DeploymentSchema) }),
+  );
+  if (pending.deployments.length === 0) return { submitted: 0 };
+  const submitted = await withBoundedTemporalClient(
+    "prod",
+    remainingDeadlineMs(deadlineAt),
+    async (client) =>
+      await submitPendingDeployments(client, pending.deployments),
+  );
   return { submitted };
 }

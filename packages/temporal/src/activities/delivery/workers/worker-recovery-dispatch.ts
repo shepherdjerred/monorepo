@@ -1,3 +1,4 @@
+import type { Client } from "@temporalio/client";
 import {
   WorkflowExecutionAlreadyStartedError,
   WorkflowIdReusePolicy,
@@ -5,12 +6,15 @@ import {
 } from "@temporalio/common";
 import { z } from "zod";
 import type { WorkerRecoveryIntent } from "@shepherdjerred/delivery/contract";
-import { createTemporalClient } from "#client";
+import { withBoundedTemporalClient } from "#client";
 import { deliveryRequest } from "#lib/delivery/client.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
+/** Strictly below `metadata`'s 2-minute `startToCloseTimeout` so stalled gRPC RPCs always release worker slots. */
+const DISPATCH_TEMPORAL_DEADLINE_MS = 90_000;
+
 async function ensureRecoveryWorkflow(
-  client: Awaited<ReturnType<typeof createTemporalClient>>,
+  client: Client,
   intent: Pick<WorkerRecoveryIntent, "id" | "workflowId" | "submittedAt">,
   workflowType:
     | "deliveryWorkerRecoveryWorkflow"
@@ -66,30 +70,36 @@ export async function dispatchRecoveryIntents(input: {
       ),
     }),
   );
-  const client = await createTemporalClient("prod");
-  for (const intent of pending.intents) {
-    const existing = await ensureRecoveryWorkflow(
-      client,
-      intent,
-      input.workflowType,
-    );
-    if (existing !== undefined && existing.type !== input.workflowType)
-      throw new Error("Recovery identity belongs to another Workflow type");
-    if (existing !== undefined && existing.status.name !== "RUNNING") {
-      await deliveryRequest(
-        `${input.path}/${encodeURIComponent(intent.id)}/fail`,
-        z.unknown(),
-        {
-          message:
-            "Native intent Workflow closed without independently verified completion",
-        },
-      );
-      continue;
-    }
-    await deliveryRequest(
-      `${input.path}/${encodeURIComponent(intent.id)}/submitted`,
-      z.unknown(),
-      { workflowId: intent.workflowId },
-    );
-  }
+  if (pending.intents.length === 0) return;
+  await withBoundedTemporalClient(
+    "prod",
+    DISPATCH_TEMPORAL_DEADLINE_MS,
+    async (client) => {
+      for (const intent of pending.intents) {
+        const existing = await ensureRecoveryWorkflow(
+          client,
+          intent,
+          input.workflowType,
+        );
+        if (existing !== undefined && existing.type !== input.workflowType)
+          throw new Error("Recovery identity belongs to another Workflow type");
+        if (existing !== undefined && existing.status.name !== "RUNNING") {
+          await deliveryRequest(
+            `${input.path}/${encodeURIComponent(intent.id)}/fail`,
+            z.unknown(),
+            {
+              message:
+                "Native intent Workflow closed without independently verified completion",
+            },
+          );
+          continue;
+        }
+        await deliveryRequest(
+          `${input.path}/${encodeURIComponent(intent.id)}/submitted`,
+          z.unknown(),
+          { workflowId: intent.workflowId },
+        );
+      }
+    },
+  );
 }

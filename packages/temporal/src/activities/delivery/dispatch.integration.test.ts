@@ -27,8 +27,8 @@ const temporal = vi.hoisted(() => ({
   })),
   handles: Array.of<string>(),
 }));
-vi.mock("#client", () => ({
-  createTemporalClient: async () => ({
+vi.mock("#client", () => {
+  const client = {
     workflow: {
       start: temporal.start,
       getHandle: (workflowId: string) => {
@@ -36,8 +36,16 @@ vi.mock("#client", () => ({
         return { describe: async () => await temporal.describe(workflowId) };
       },
     },
-  }),
-}));
+  };
+  return {
+    createTemporalClient: async () => client,
+    withBoundedTemporalClient: async (
+      _namespace: string,
+      _deadlineMs: number,
+      operation: (value: typeof client) => Promise<unknown>,
+    ) => await operation(client),
+  };
+});
 import { dispatchPendingDeliveries } from "./dispatch.ts";
 import { dispatchDeliveryWorkerRecoveries } from "./workers/worker-recovery-dispatch.ts";
 
