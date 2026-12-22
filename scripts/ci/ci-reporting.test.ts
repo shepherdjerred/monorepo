@@ -631,8 +631,6 @@ describe("CI reporting manifest", () => {
           "src/workflows/media/",
           "--exclude",
           "src/workflows/media/retention.test.ts",
-          "--exclude",
-          "src/workflows/media/movie-editions/retention.test.ts",
         ],
       },
       {
@@ -669,10 +667,7 @@ describe("CI reporting manifest", () => {
       tier: "extended",
       runtime: "node",
       runtimeReason: temporalRuntimeReason,
-      args: [
-        "src/workflows/media/retention.test.ts",
-        "src/workflows/media/movie-editions/retention.test.ts",
-      ],
+      args: ["src/workflows/media/retention.test.ts"],
     });
     expect(scoutTemporal?.steps.at(-1)).toEqual({
       runner: "vitest",

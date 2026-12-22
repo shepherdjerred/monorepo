@@ -220,32 +220,32 @@ model PlexBinding {
 }
 
 model MediaUser {
-  id                           String                       @id @default(uuid())
-  plexAccountId                String                       @unique
-  displayName                  String
-  role                         UserRole                     @default(member)
-  restricted                   Boolean                      @default(false)
-  version                      Int                          @default(0)
-  email                        String?
-  emailVerifiedAt              DateTime?
-  discordId                    String?                      @unique
-  createdAt                    DateTime                     @default(now())
-  updatedAt                    DateTime                     @updatedAt
-  sessions                     MediaSession[]
-  credentials                  Credential[]
-  requests                     MediaRequest[]
-  holds                        RetentionHold[]
-  watchStates                  WatchState[]
-  watchSummaries               UserWatchSummary[]
-  idempotencyRecords           IdempotencyRecord[]
-  notifications                NotificationDelivery[]
-  notificationPreference       NotificationPreference?
-  emailVerifications           EmailVerification[]
-  discordLinks                 DiscordLink[]
-  plexIdentity                 PlexIdentityMapping?
-  subtitlePolicyVersions       MediaSubtitlePolicyVersion[]
-  reportedIssues               MediaIssue[]
-  issueEvents                  MediaIssueEvent[]
+  id                     String                       @id @default(uuid())
+  plexAccountId          String                       @unique
+  displayName            String
+  role                   UserRole                     @default(member)
+  restricted             Boolean                      @default(false)
+  version                Int                          @default(0)
+  email                  String?
+  emailVerifiedAt        DateTime?
+  discordId              String?                      @unique
+  createdAt              DateTime                     @default(now())
+  updatedAt              DateTime                     @updatedAt
+  sessions               MediaSession[]
+  credentials            Credential[]
+  requests               MediaRequest[]
+  holds                  RetentionHold[]
+  watchStates            WatchState[]
+  watchSummaries         UserWatchSummary[]
+  idempotencyRecords     IdempotencyRecord[]
+  notifications          NotificationDelivery[]
+  notificationPreference NotificationPreference?
+  emailVerifications     EmailVerification[]
+  discordLinks           DiscordLink[]
+  plexIdentity           PlexIdentityMapping?
+  subtitlePolicyVersions MediaSubtitlePolicyVersion[]
+  reportedIssues         MediaIssue[]
+  issueEvents            MediaIssueEvent[]
 }
 
 model PlexIdentityMapping {
@@ -379,40 +379,40 @@ model MediaItem {
 }
 
 model MediaRequest {
-  completionRequiredAfter    DateTime?
-  keepingPolicy              KeepingPolicy        @default(temporary)
-  interestState              RequestInterestState @default(following)
-  interestRevision           Int                  @default(0)
-  interestRenewedAt          DateTime             @default(now())
-  usableUnwatchedSince       DateTime?
-  lastMeaningfulProgressAt   DateTime?
-  interestNoticeEventId      String?
-  interestNoticeRevision     Int?
-  interestNoticeAcceptedAt   DateTime?
-  interestNoticeViewedAt     DateTime?
-  interestReleasedAt         DateTime?
-  interestReleaseReason      String?
-  id                         String               @id @default(uuid())
-  userId                     String
-  user                       MediaUser            @relation(fields: [userId], references: [id])
-  mediaId                    String
-  media                      MediaItem            @relation(fields: [mediaId], references: [id])
-  edition                    String               @default("default")
-  variant                    String?
-  target                     MediaIntent          @relation(fields: [mediaId, edition], references: [mediaId, edition], onDelete: Restrict)
-  active                     Boolean              @default(true)
-  direct                     Boolean              @default(true)
-  excluded                   Boolean              @default(false)
-  coverageCompletedAt        DateTime?
-  subtitleLanguages          String[]             @default([])
-  includeFutureEpisodes      Boolean              @default(false)
-  includeSpecials            Boolean              @default(false)
-  sponsorRequestId           String?
-  version                    Int                  @default(0)
-  createdAt                  DateTime             @default(now())
-  updatedAt                  DateTime             @updatedAt
-  coverageSources            RequestCoverage[]    @relation("CoveredRequest")
-  expandedCoverage           RequestCoverage[]    @relation("RootRequest")
+  completionRequiredAfter  DateTime?
+  keepingPolicy            KeepingPolicy        @default(temporary)
+  interestState            RequestInterestState @default(following)
+  interestRevision         Int                  @default(0)
+  interestRenewedAt        DateTime             @default(now())
+  usableUnwatchedSince     DateTime?
+  lastMeaningfulProgressAt DateTime?
+  interestNoticeEventId    String?
+  interestNoticeRevision   Int?
+  interestNoticeAcceptedAt DateTime?
+  interestNoticeViewedAt   DateTime?
+  interestReleasedAt       DateTime?
+  interestReleaseReason    String?
+  id                       String               @id @default(uuid())
+  userId                   String
+  user                     MediaUser            @relation(fields: [userId], references: [id])
+  mediaId                  String
+  media                    MediaItem            @relation(fields: [mediaId], references: [id])
+  edition                  String               @default("default")
+  variant                  String?
+  target                   MediaIntent          @relation(fields: [mediaId, edition], references: [mediaId, edition], onDelete: Restrict)
+  active                   Boolean              @default(true)
+  direct                   Boolean              @default(true)
+  excluded                 Boolean              @default(false)
+  coverageCompletedAt      DateTime?
+  subtitleLanguages        String[]             @default([])
+  includeFutureEpisodes    Boolean              @default(false)
+  includeSpecials          Boolean              @default(false)
+  sponsorRequestId         String?
+  version                  Int                  @default(0)
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime             @updatedAt
+  coverageSources          RequestCoverage[]    @relation("CoveredRequest")
+  expandedCoverage         RequestCoverage[]    @relation("RootRequest")
 
   @@unique([userId, mediaId, edition])
   @@unique([id, edition])
@@ -458,11 +458,11 @@ model QualityProfileDefault {
 }
 
 model QualityProfileVersion {
-  profileId        String
-  profile          QualityProfile           @relation(fields: [profileId], references: [id])
-  version          Int
-  rules            Json
-  createdAt        DateTime                 @default(now())
+  profileId String
+  profile   QualityProfile @relation(fields: [profileId], references: [id])
+  version   Int
+  rules     Json
+  createdAt DateTime       @default(now())
 
   @@id([profileId, version])
 }
@@ -502,7 +502,7 @@ model MediaIntent {
 }
 
 model ReleaseCandidate {
-  id                  String                   @id @default(uuid())
+  id                  String               @id @default(uuid())
   providerId          String
   providerReleaseId   String
   title               String
@@ -510,10 +510,10 @@ model ReleaseCandidate {
   evaluation          Json
   encryptedSource     String?
   mediaIds            String[]
-  searchedForMediaIds String[]                 @default([])
+  searchedForMediaIds String[]             @default([])
   sourceEvidence      Json?
   availability        Json?
-  createdAt           DateTime                 @default(now())
+  createdAt           DateTime             @default(now())
   attempts            AcquisitionAttempt[]
 
   @@unique([providerId, providerReleaseId])
@@ -573,28 +573,28 @@ model MediaRuntimeState {
 }
 
 model AcquisitionAttempt {
-  transferRecovery           TransferRecovery?
-  publicationTransition      MediaPublicationTransition?
-  edition                    String                      @default("default")
-  variant                    String?
-  id                         String                      @id @default(uuid())
-  releaseId                  String
-  release                    ReleaseCandidate            @relation(fields: [releaseId], references: [id])
-  sponsorRequestId           String?
-  mediaIds                   String[]
-  generations                Json
-  state                      String
-  torrentId                  String?
-  torrent                    Torrent?                    @relation(fields: [torrentId], references: [id])
-  operationId                String                      @unique
-  coordinatorOperationId     String?
-  failure                    Json?
-  filePlan                   Json?
-  identityEvidence           Json?
-  recoveryEpoch              Int                         @default(0)
-  createdAt                  DateTime                    @default(now())
-  updatedAt                  DateTime                    @updatedAt
-  reservations               AcquisitionReservation[]
+  transferRecovery       TransferRecovery?
+  publicationTransition  MediaPublicationTransition?
+  edition                String                      @default("default")
+  variant                String?
+  id                     String                      @id @default(uuid())
+  releaseId              String
+  release                ReleaseCandidate            @relation(fields: [releaseId], references: [id])
+  sponsorRequestId       String?
+  mediaIds               String[]
+  generations            Json
+  state                  String
+  torrentId              String?
+  torrent                Torrent?                    @relation(fields: [torrentId], references: [id])
+  operationId            String                      @unique
+  coordinatorOperationId String?
+  failure                Json?
+  filePlan               Json?
+  identityEvidence       Json?
+  recoveryEpoch          Int                         @default(0)
+  createdAt              DateTime                    @default(now())
+  updatedAt              DateTime                    @updatedAt
+  reservations           AcquisitionReservation[]
 
   @@unique([id, edition])
 }
@@ -644,48 +644,48 @@ model Torrent {
 }
 
 model LibraryAsset {
-  plexBindings         PlexBinding[]
-  edition              String                    @default("default")
-  editionRootId        String?
-  variant              String?
-  plexEditionLabel     String?
-  upgradeLocked        Boolean                   @default(false)
-  ownershipEpoch       Int                       @default(-1)
-  plexPublishedAt      DateTime?
-  supersededByAssetId  String?
-  rollbackExpiresAt    DateTime?
-  upgradeCleanups      UpgradeCleanup[]
-  id                   String                    @id @default(uuid())
-  path                 String                    @unique
-  sourcePath           String?
-  torrentId            String?
-  torrent              Torrent?                  @relation(fields: [torrentId], references: [id])
-  sizeBytes            BigInt
-  checksum             String?
-  properties           Json
-  owned                Boolean                   @default(false)
-  version              Int                       @default(0)
-  state                String
-  createdAt            DateTime                  @default(now())
-  coverage             AssetCoverage[]
-  subtitles            SubtitleAsset[]
+  plexBindings        PlexBinding[]
+  edition             String           @default("default")
+  editionRootId       String?
+  variant             String?
+  plexEditionLabel    String?
+  upgradeLocked       Boolean          @default(false)
+  ownershipEpoch      Int              @default(-1)
+  plexPublishedAt     DateTime?
+  supersededByAssetId String?
+  rollbackExpiresAt   DateTime?
+  upgradeCleanups     UpgradeCleanup[]
+  id                  String           @id @default(uuid())
+  path                String           @unique
+  sourcePath          String?
+  torrentId           String?
+  torrent             Torrent?         @relation(fields: [torrentId], references: [id])
+  sizeBytes           BigInt
+  checksum            String?
+  properties          Json
+  owned               Boolean          @default(false)
+  version             Int              @default(0)
+  state               String
+  createdAt           DateTime         @default(now())
+  coverage            AssetCoverage[]
+  subtitles           SubtitleAsset[]
 
   @@unique([id, edition])
   @@index([supersededByAssetId])
 }
 
 model UpgradeCleanup {
-  id                         String                             @id @default(uuid())
-  assetId                    String
-  asset                      LibraryAsset                       @relation(fields: [assetId], references: [id], onDelete: Restrict)
-  successorAssetId           String
-  recoveryEpoch              Int
-  expiresAt                  DateTime
-  state                      String                             @default("pending")
-  manifest                   Json?
-  version                    Int                                @default(0)
-  createdAt                  DateTime                           @default(now())
-  updatedAt                  DateTime                           @updatedAt
+  id               String       @id @default(uuid())
+  assetId          String
+  asset            LibraryAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  successorAssetId String
+  recoveryEpoch    Int
+  expiresAt        DateTime
+  state            String       @default("pending")
+  manifest         Json?
+  version          Int          @default(0)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
 
   @@unique([assetId, successorAssetId])
   @@index([state, expiresAt])
@@ -706,28 +706,28 @@ model AssetCoverage {
 }
 
 model SubtitleAsset {
-  id                     String                @id @default(uuid())
-  assetId                String
-  asset                  LibraryAsset          @relation(fields: [assetId], references: [id])
-  language               String
-  providerId             String
-  provenance             Json
-  matchingEvidence       Json
-  content                Bytes?
-  path                   String?
-  state                  String
-  ownershipEpoch         Int                   @default(-1)
-  qualityStatus          String                @default("unverified")
-  storageKind            String                @default("unknown")
-  checksum               String?
-  videoChecksum          String?
-  videoVersion           Int?
-  forced                 Boolean?
-  hearingImpaired        Boolean?
-  streamIndex            Int?
-  codec                  String?
-  version                Int                   @default(0)
-  createdAt              DateTime              @default(now())
+  id               String       @id @default(uuid())
+  assetId          String
+  asset            LibraryAsset @relation(fields: [assetId], references: [id])
+  language         String
+  providerId       String
+  provenance       Json
+  matchingEvidence Json
+  content          Bytes?
+  path             String?
+  state            String
+  ownershipEpoch   Int          @default(-1)
+  qualityStatus    String       @default("unverified")
+  storageKind      String       @default("unknown")
+  checksum         String?
+  videoChecksum    String?
+  videoVersion     Int?
+  forced           Boolean?
+  hearingImpaired  Boolean?
+  streamIndex      Int?
+  codec            String?
+  version          Int          @default(0)
+  createdAt        DateTime     @default(now())
 
   @@index([assetId, ownershipEpoch, state])
 }
@@ -794,11 +794,11 @@ model RetentionHold {
 }
 
 model RetentionDecision {
-  id                String                   @id @default(uuid())
+  id                String      @id @default(uuid())
   mediaId           String
-  media             MediaItem                @relation(fields: [mediaId], references: [id])
-  edition           String                   @default("default")
-  target            MediaIntent              @relation(fields: [mediaId, edition], references: [mediaId, edition], onDelete: Restrict)
+  media             MediaItem   @relation(fields: [mediaId], references: [id])
+  edition           String      @default("default")
+  target            MediaIntent @relation(fields: [mediaId, edition], references: [mediaId, edition], onDelete: Restrict)
   generation        Int
   state             String
   evidence          Json
@@ -807,25 +807,25 @@ model RetentionDecision {
   quarantinedAt     DateTime?
   purgeAfter        DateTime?
   manifest          Json?
-  version           Int                      @default(0)
-  createdAt         DateTime                 @default(now())
-  updatedAt         DateTime                 @updatedAt
+  version           Int         @default(0)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
 
   @@index([mediaId, edition, state])
 }
 
 model Operation {
-  id                                  String                                      @id @default(uuid())
-  idempotencyKey                      String?                                     @unique
-  userId                              String?
-  kind                                String
-  targetId                            String?
-  payload                             Json
-  status                              OperationStatus                             @default(queued)
-  result                              Json?
-  createdAt                           DateTime                                    @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
-  updatedAt                           DateTime                                    @updatedAt
-  outbox                              OutboxCommand?
+  id             String          @id @default(uuid())
+  idempotencyKey String?         @unique
+  userId         String?
+  kind           String
+  targetId       String?
+  payload        Json
+  status         OperationStatus @default(queued)
+  result         Json?
+  createdAt      DateTime        @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
+  updatedAt      DateTime        @updatedAt
+  outbox         OutboxCommand?
 }
 
 model OutboxCommand {

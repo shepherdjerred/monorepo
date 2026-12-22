@@ -38,8 +38,9 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/media /app/packages/media
-# Notifications send through the mail client (`@shepherdjerred/mail/sender`).
-COPY --parents packages/config packages/feature-flags packages/console-server/src packages/bugsink-config packages/mail/src/sender packages/mail/src/shared ./
+# Notifications send through the mail client (`@shepherdjerred/mail/sender`) and
+# variant matching calls `@shepherdjerred/llm-runtime` through `llm-gateway`.
+COPY --parents packages/config packages/feature-flags packages/console-server/src packages/bugsink-config packages/mail/src/sender packages/mail/src/shared packages/llm-runtime packages/llm-models packages/llm-observability packages/agent-identity packages/s3-signed-request ./
 WORKDIR /app/packages/media
 RUN bunx --no-install --trust prisma generate \
     && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"

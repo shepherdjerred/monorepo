@@ -1023,7 +1023,7 @@
       "ignore playwright-report/**": "legacy: unreviewed",
       "ignore test-results/**": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ src/migration/regex-process.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ src/automation/resolved-evidence/regex-process.ts": "Uses node:child_process for the long-lived .NET RegexOracle stdio bridge"
     },
     "packages/monarch/oxlint.config.ts": {
       "ignore scripts/**": "legacy: unreviewed",
@@ -1632,5 +1632,5 @@
       "off no-console @ *": "legacy: unreviewed"
     }
   },
-  "config-suppressions-unreviewed": 679
+  "config-suppressions-unreviewed": 678
 }
