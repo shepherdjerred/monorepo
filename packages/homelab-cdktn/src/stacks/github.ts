@@ -155,8 +155,11 @@ export class GithubStack extends HomelabStack {
     ruleset.importFrom("monorepo:11098884");
   }
 
-  /** Only the update restriction has an App exception. The separate main
-   * ruleset still requires a PR and all checks for this installation. */
+  /** Exempt the exclusive Merge App from the update-only writer lock so
+   * GitHub's native stacked-PR `merge-async` API (which rejects explicit
+   * `bypass_rules: true` requests) can land verified stacks atomically. The
+   * separate `main` ruleset grants zero bypass to the App and still enforces
+   * PR-only squash merges, linear history, and all required status checks. */
   private addWriterRuleset(monorepo: Repository, appId: number) {
     new RepositoryRuleset(this, "monorepo_merge_writer", {
       name: MERGE_WRITER_RULESET,
@@ -169,7 +172,7 @@ export class GithubStack extends HomelabStack {
         {
           actorId: appId,
           actorType: "Integration",
-          bypassMode: "pull_request",
+          bypassMode: "exempt",
         },
         adminRecovery,
       ],

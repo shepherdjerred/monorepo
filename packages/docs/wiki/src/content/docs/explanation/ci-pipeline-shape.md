@@ -246,9 +246,11 @@ flowchart LR
   standalone PR `verify` without letting the App bypass review, conflict, or
   history rules.
 - **`merge-writer` (`monorepo_merge_writer`)** blocks updates to `main` for
-  everyone except the `shepherdjerred-merge` App (PR-only) and repository
-  admins. Making the App the exclusive writer to `main` is what guarantees
-  every landed pull request passed train verification first.
+  everyone except the `shepherdjerred-merge` App (`bypass_mode: "exempt"`, so
+  GitHub's native stacked-PR `merge-async` API can land verified stacks without
+  `bypass_rules: true` while `monorepo_main` retains zero App bypass) and
+  repository admins (PR-only). Making the App the exclusive writer to `main` is
+  what guarantees every landed pull request passed train verification first.
 - **`merge-train-refs` (`monorepo_merge_train_refs`)** restricts creation,
   update, and deletion of `refs/heads/merge-train/*` and
   `refs/heads/merge-train-staging/*` to the Merge App and repository admins.

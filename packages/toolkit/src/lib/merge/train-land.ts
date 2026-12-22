@@ -14,7 +14,6 @@ import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
 import { deleteBranchRef, type TrainGitApi } from "./train-assemble.ts";
 import {
   awaitNativeMerge,
-  landStackBottomUp,
   type SingleEntryOutcome,
 } from "./train-land-stack.ts";
 import { readMemberMergedCommits } from "./train-reconcile.ts";
@@ -148,15 +147,17 @@ async function landSingleEntry(
       githubRequestId: null,
     };
   }
-  if (entry.members.length > 1) {
-    return landStackBottomUp(entry, parentSha, io, sleep);
-  }
-  const submitted = await submitNativeMerge(top, io.put, async () => {
-    const readback = await readMemberMergedCommits(entry, parentSha, io);
-    return readback === null
-      ? { kind: "unknown", reason: "Could not verify merged commit chain" }
-      : { kind: "merged", commits: readback.commits };
-  });
+  const submitted = await submitNativeMerge(
+    top,
+    io.put,
+    async () => {
+      const readback = await readMemberMergedCommits(entry, parentSha, io);
+      return readback === null
+        ? { kind: "unknown", reason: "Could not verify merged commit chain" }
+        : { kind: "merged", commits: readback.commits };
+    },
+    { bypassRules: entry.members.length === 1 },
+  );
   if (submitted.kind === "needs-action") {
     return {
       kind: "needs_action",

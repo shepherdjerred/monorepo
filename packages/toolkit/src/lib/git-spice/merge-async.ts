@@ -9,6 +9,11 @@ import { pullPath, type GitHubRead } from "./merge-stack.ts";
 const requestId = z.uuid();
 const errorBody = z.object({
   message: z.string().optional(),
+  details: z
+    .object({
+      message: z.string().optional(),
+    })
+    .optional(),
   errors: z
     .array(
       z.union([
@@ -28,7 +33,7 @@ const pending = z.object({
     merge_method: z.literal("squash"),
     merge_action: z.literal("direct_merge"),
     expected_head_sha: z.string(),
-    bypass_rules: z.literal(true).optional(),
+    bypass_rules: z.boolean().optional(),
   }),
 });
 const complete = z.object({
@@ -45,6 +50,12 @@ function cleanDetail(text: string): string {
   return sanitizeText(text).replaceAll(/\s+/gu, " ").trim().slice(0, 400);
 }
 
+function errorItemText(
+  item: string | { message?: string | undefined; code?: string | undefined },
+): string {
+  return typeof item === "string" ? item : (item.message ?? item.code ?? "");
+}
+
 function parseJsonDeclineDetail(raw: string): string | null {
   let json: unknown;
   try {
@@ -54,21 +65,17 @@ function parseJsonDeclineDetail(raw: string): string | null {
   }
   const parsed = errorBody.safeParse(json);
   if (!parsed.success) return null;
-  const parts: string[] = [];
-  if (parsed.data.message !== undefined && parsed.data.message !== "") {
-    parts.push(parsed.data.message);
-  }
-  for (const item of parsed.data.errors ?? []) {
-    const text =
-      typeof item === "string" ? item : (item.message ?? item.code ?? "");
-    if (text !== "") parts.push(text);
-  }
-  return parts.length > 0 ? cleanDetail(parts.join("; ")) : null;
+  const parts = new Set(
+    [
+      parsed.data.message,
+      parsed.data.details?.message,
+      ...(parsed.data.errors ?? []).map((item) => errorItemText(item)),
+    ].flatMap((text) => (text === undefined || text === "" ? [] : [text])),
+  );
+  return parts.size > 0 ? cleanDetail([...parts].join("; ")) : null;
 }
 
-export async function readDeclineDetail(
-  response: Response,
-): Promise<string | null> {
+async function readDeclineDetail(response: Response): Promise<string | null> {
   let raw: string;
   try {
     raw = await response.text();
@@ -86,11 +93,16 @@ export async function submitNativeMerge(
   top: MergeMember,
   put: PutMerge,
   confirm: (sha: string) => Promise<MergeOutcome>,
+  options?: { readonly bypassRules?: boolean },
 ): Promise<MergeOutcome> {
   const uncertain: MergeOutcome = {
     kind: "unknown",
     reason: "Unconfirmed GitHub dispatch. Reconciling read-only.",
   };
+  // GitHub's stacked-PR merge-async API rejects rule bypasses (`bypass_rules:
+  // true`), so multi-PR stacks omit `bypass_rules` and rely on the Merge App's
+  // `exempt` mode on `merge-writer` (while `main` keeps zero App bypass).
+  const includeBypass = options?.bypassRules ?? true;
   try {
     const response = await put(
       `${pullPath(top.pr)}/merge-async`,
@@ -98,11 +110,7 @@ export async function submitNativeMerge(
         sha: top.headSha,
         merge_method: "squash",
         merge_action: "direct_merge",
-        // Required so GitHub applies the App's explicit PR-only bypass on the
-        // separate merge-writer ruleset (type: "update"). The main ruleset
-        // does not list this App as a bypass actor, so required checks and
-        // squash-only PR rules remain enforced by GitHub.
-        bypass_rules: true,
+        ...(includeBypass ? { bypass_rules: true } : {}),
       }),
     );
     // Only explicit rejections of this PUT prove no work was accepted.
