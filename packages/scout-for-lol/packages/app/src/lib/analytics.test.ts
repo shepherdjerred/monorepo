@@ -760,4 +760,33 @@ describe("navigation capture", () => {
       transport: "sendBeacon",
     });
   });
+
+  test("snapshots pre-login anonymous distinct id on login_click and clears it after identify", () => {
+    const storageMap = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => storageMap.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storageMap.set(key, value);
+      },
+      removeItem: (key: string) => {
+        storageMap.delete(key);
+      },
+    };
+    const originalSessionStorage = Reflect.get(globalThis, "sessionStorage");
+    const originalLocalStorage = Reflect.get(globalThis, "localStorage");
+    Reflect.set(globalThis, "sessionStorage", storage);
+    Reflect.set(globalThis, "localStorage", storage);
+    try {
+      installClient();
+      const click = fakeClick({ metaKey: true });
+      trackOutboundClick(click, "login_click", "/api/auth/discord/start");
+      expect(storageMap.get("scout_pre_login_aid")).toBe("anonymous-0");
+
+      identifyUser(ANALYTICS_USER_ID);
+      expect(storageMap.get("scout_pre_login_aid")).toBeUndefined();
+    } finally {
+      Reflect.set(globalThis, "sessionStorage", originalSessionStorage);
+      Reflect.set(globalThis, "localStorage", originalLocalStorage);
+    }
+  });
 });

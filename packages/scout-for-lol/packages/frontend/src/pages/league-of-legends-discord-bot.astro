@@ -1,0 +1,289 @@
+---
+import Layout from "#src/layouts/Layout.astro";
+import Navbar from "#src/components/layout/Navbar.astro";
+import Footer from "#src/components/layout/Footer.astro";
+import Hero from "#src/components/marketing/Hero.astro";
+import SectionHeader from "#src/components/layout/SectionHeader.astro";
+import FeatureGrid from "#src/components/marketing/FeatureGrid.astro";
+import FeatureCard from "#src/components/marketing/FeatureCard.astro";
+import GalleryItem from "#src/components/marketing/GalleryItem.astro";
+import ProcessStep from "#src/components/marketing/ProcessStep.astro";
+import FaqSection from "#src/components/marketing/FaqSection.astro";
+import CTA from "#src/components/marketing/CTA.astro";
+import { buildFaqPageSchema } from "#src/lib/faq-schema.ts";
+import { getGeneratedScoutShowcaseAssetSrc } from "#src/data/scout-showcase.ts";
+import { loadShowcaseVariantManifest } from "#src/data/scout-showcase-variant-manifest.ts";
+import { showcaseSrcSet } from "#src/data/scout-showcase-variants.ts";
+import {
+  APP_LOGIN_URL,
+  GET_STARTED_CLICK_EVENT,
+} from "#src/lib/marketing-constants.ts";
+
+const postmatchImg = getGeneratedScoutShowcaseAssetSrc(
+  "ranked-solo-1-postmatch",
+);
+const prematchImg = getGeneratedScoutShowcaseAssetSrc("classic-prematch");
+const showcaseVariants = loadShowcaseVariantManifest();
+const postmatchSrcSet = showcaseSrcSet(
+  showcaseVariants,
+  "ranked-solo-1-postmatch",
+);
+const prematchSrcSet = showcaseSrcSet(showcaseVariants, "classic-prematch");
+
+const riotRegions = [
+  { code: "EUW", label: "Europe West" },
+  { code: "EUNE", label: "Europe Nordic & East" },
+  { code: "NA", label: "North America" },
+  { code: "KR", label: "Korea" },
+  { code: "BR", label: "Brazil" },
+  { code: "LAS", label: "Latin America South" },
+  { code: "LAN", label: "Latin America North" },
+  { code: "OCE", label: "Oceania" },
+  { code: "JP", label: "Japan" },
+  { code: "SG", label: "Southeast Asia" },
+  { code: "RU", label: "Russia" },
+] as const;
+
+const faqs = [
+  {
+    question:
+      "How does Scout notify my Discord server when friends play League of Legends?",
+    answer:
+      "Scout watches the League accounts you choose automatically. When a friend enters a match, Scout posts a pre-match card with champions, roles, and ranks. When the game ends, Scout posts a post-match scoreboard with KDA, damage, gold, CS, items, and LP changes.",
+  },
+  {
+    question: "How fast is setup for a whole friend group?",
+    answer:
+      "Just add Scout to your server and enter one Riot ID. Scout automatically suggests the friends you play with most so you can add your whole squad in a few clicks without typing every Riot ID by hand.",
+  },
+  {
+    question: "Can I filter queues to track Ranked or Clash and exclude ARAM?",
+    answer:
+      "Yes. You can track only Ranked Solo/Duo, Ranked Flex, and Clash, exclude ARAM or rotating modes, or send Ranked and ARAM recaps to separate Discord channels.",
+  },
+  {
+    question: "Which League of Legends regions does Scout support?",
+    answer:
+      "Scout supports all 11 Riot regions out of the box: EUW, EUNE, NA, KR, BR, LAS, LAN, OCE, JP, SG, and RU — including international Riot IDs across Korean, Japanese, Cyrillic, and accented scripts.",
+  },
+  {
+    question: "Does Scout post weekly recaps and leaderboards?",
+    answer:
+      "Yes. Turn on recurring weekly Discord recaps summarizing server win rates, climbs, and champion picks, or run ranked climb and games-played competitions with automatic leaderboard updates.",
+  },
+  {
+    question: "Is Scout free, and can players opt out of tracking?",
+    answer:
+      "Scout is free to add and run on your Discord server. Any player can also opt their Riot account out of tracking through Scout’s privacy settings.",
+  },
+] as const;
+
+const faqSchema = buildFaqPageSchema(faqs);
+---
+
+<Layout
+  title="League of Legends Discord Bot · Automatic Match Recaps | Scout for LoL"
+  description="Automated League of Legends Discord bot for friend groups. Live pre-match and post-match cards, automatic friend discovery, queue filters, weekly recaps, and all 11 Riot regions."
+  jsonLd={faqSchema}
+>
+  <div class="bg-scout-surface">
+    <Navbar />
+    <main>
+      <Hero
+        title="League match recaps in Discord."
+        subtitle="Automatic pre-match alerts, post-match scoreboards, queue filters, and weekly recaps for your friend group."
+        imageSrc={postmatchImg}
+        imageSrcSet={postmatchSrcSet}
+        showGradient={true}
+        size="home"
+        ctaButtons={[
+          {
+            text: "Add to Discord",
+            href: APP_LOGIN_URL,
+            variant: "primary",
+            trackingEvent: GET_STARTED_CLICK_EVENT,
+            trackingLocation: "discord_bot_hero",
+          },
+          {
+            text: "Compare with Zoe",
+            href: "/compare/zoe-alternative/",
+            variant: "secondary",
+          },
+        ]}
+      />
+
+      <!-- 11-Region Support Band -->
+      <section
+        aria-labelledby="regions-heading"
+        class="border-y border-scout-border bg-scout-raised py-8"
+      >
+        <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 lg:flex-row lg:px-8">
+          <p id="regions-heading" class="text-sm font-medium text-scout-ink">
+            All 11 Riot regions supported
+          </p>
+          <ul class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs font-mono text-scout-subtle">
+            {riotRegions.map((region) => (
+              <li>
+                <span class="font-semibold text-scout-brand">
+                  {region.code}
+                </span>{" "}
+                <span class="sr-only">{region.label}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <!-- Core Capabilities -->
+      <section aria-labelledby="bot-features-heading" class="py-20 sm:py-28">
+        <div class="mx-auto max-w-7xl px-6 lg:px-8">
+          <SectionHeader
+            id="bot-features-heading"
+            badge="LoL Match Notifications for Discord"
+            title="Everything a League server needs, without noisy spam"
+            subtitle="Designed for real friend groups: clear visual recaps, exact queue control, and fast setup from the web or Discord."
+          />
+          <FeatureGrid>
+            <FeatureCard
+              icon="heroicons:bell-alert"
+              title="Automatic Pre-Match & Post-Match Cards"
+              description="See live loading-screen alerts as soon as friends queue in, followed by clean post-match scoreboards with KDA, damage, gold, items, and LP deltas."
+            />
+            <FeatureCard
+              icon="heroicons:user-plus"
+              title="Automatic Friend Discovery"
+              description="Add one Riot ID and Scout automatically finds the friends you play with most so your whole squad is tracked in a few clicks."
+            />
+            <FeatureCard
+              icon="heroicons:funnel"
+              title="Queue Filtering & Channel Routing"
+              description="Track Ranked Solo/Duo, Ranked Flex, and Clash while excluding ARAM — or route each queue type to its own Discord channel."
+            />
+            <FeatureCard
+              icon="heroicons:calendar-days"
+              title="Weekly Recaps & Scheduled Reports"
+              description="Send recurring weekly Discord summaries highlighting LP climbs, win streaks, champion pools, surrender rates, and squad stats."
+            />
+            <FeatureCard
+              icon="heroicons:trophy"
+              title="Competitions & Multi-Account Profiles"
+              description="Link smurfs and alt accounts under one player profile, run season or weekend climb competitions, and compare performance over time."
+            />
+            <FeatureCard
+              icon="heroicons:sparkles"
+              title="Explore & /scout ask Q&A"
+              description="Ask natural-language questions about your server’s recorded games with /scout ask in Discord or continue digging in the web Explore view."
+            />
+          </FeatureGrid>
+        </div>
+      </section>
+
+      <!-- Live & Post-Match Visuals -->
+      <section
+        aria-labelledby="previews-heading"
+        class="bg-scout-raised py-20 sm:py-28"
+      >
+        <div class="mx-auto max-w-7xl px-6 lg:px-8">
+          <div class="mx-auto max-w-2xl text-center">
+            <p class="text-xs font-semibold uppercase tracking-wider text-scout-brand">
+              Visual Match Cards
+            </p>
+            <h2
+              id="previews-heading"
+              class="mt-2 text-pretty text-3xl font-semibold tracking-tight text-scout-ink sm:text-4xl"
+            >
+              Pre-match hype and post-match receipts in one channel
+            </h2>
+            <p class="mt-4 text-base text-scout-subtle">
+              Every card is rendered as a crisp image built for Discord desktop
+              and mobile, so nobody has to click out to a third-party stats site
+              just to see who carried.
+            </p>
+          </div>
+
+          <div class="mx-auto mt-14 grid max-w-6xl grid-cols-1 gap-10 lg:grid-cols-2">
+            <GalleryItem
+              imageSrc={prematchImg}
+              imageSrcSet={prematchSrcSet}
+              imageAlt="Scout pre-match Discord card showing both teams, champions, summoner spells, and player ranks before the game finishes"
+              caption="Pre-match card: know when friends load into a game with full matchups and ranks."
+            />
+            <GalleryItem
+              imageSrc={postmatchImg}
+              imageSrcSet={postmatchSrcSet}
+              imageAlt="Scout post-match Discord scoreboard card with team results, KDA, damage, gold, items, and rank progress"
+              caption="Post-match card: full scoreboard, builds, damage bars, and LP movement right in Discord."
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick Setup -->
+      <section aria-labelledby="setup-heading" class="py-20 sm:py-28">
+        <div class="mx-auto max-w-7xl px-6 lg:px-8">
+          <div class="mx-auto max-w-2xl text-center">
+            <p class="text-xs font-semibold uppercase tracking-wider text-scout-brand">
+              Quick Setup
+            </p>
+            <h2
+              id="setup-heading"
+              class="mt-2 text-pretty text-3xl font-semibold tracking-tight text-scout-ink sm:text-4xl"
+            >
+              Start tracking your friends in three steps
+            </h2>
+          </div>
+
+          <div class="mx-auto mt-16 max-w-5xl">
+            <div class="grid grid-cols-1 gap-x-8 gap-y-12 lg:grid-cols-3">
+              <ProcessStep number={1} title="Add Scout to Discord">
+                <p class="text-scout-subtle">
+                  Pick the server where Scout should post match recaps.
+                </p>
+              </ProcessStep>
+              <ProcessStep number={2} title="Find your squad automatically">
+                <p class="text-scout-subtle">
+                  Enter one Riot ID and pick the friends you want Scout to
+                  track.
+                </p>
+              </ProcessStep>
+              <ProcessStep number={3} title="Tune queues & weekly recaps">
+                <p class="text-scout-subtle">
+                  Keep Ranked or Clash, skip ARAM if you want, and turn on
+                  weekly recaps in one click.
+                </p>
+              </ProcessStep>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <FaqSection
+        id="discord-bot-faq-heading"
+        heading="Frequently asked questions"
+        faqs={faqs}
+        surface="raised"
+      />
+
+      <CTA
+        variant="indigo"
+        title="Bring automatic League match recaps to your Discord"
+        description="Set up pre-match alerts, post-match scoreboards, queue filters, and weekly summaries in a few clicks — across all 11 Riot regions."
+        buttons={[
+          {
+            text: "Get Started",
+            href: APP_LOGIN_URL,
+            variant: "primary",
+            trackingEvent: GET_STARTED_CLICK_EVENT,
+            trackingLocation: "discord_bot_final_cta",
+          },
+          {
+            text: "See Scout vs Zoe",
+            href: "/compare/zoe-alternative/",
+            variant: "secondary",
+          },
+        ]}
+      />
+    </main>
+    <Footer />
+  </div>
+</Layout>

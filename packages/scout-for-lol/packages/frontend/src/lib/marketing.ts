@@ -12,6 +12,10 @@ export const CtaLocationSchema = z.enum([
   "getting-started",
   "docs",
   "whatsnew",
+  "discord_bot_hero",
+  "discord_bot_final_cta",
+  "zoe_compare_hero",
+  "zoe_compare_final_cta",
 ]);
 
 export type CtaLocation = z.infer<typeof CtaLocationSchema>;

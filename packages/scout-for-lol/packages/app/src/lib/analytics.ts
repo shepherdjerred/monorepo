@@ -1,12 +1,25 @@
 import { createAnalyticsBrowserClient } from "@shepherdjerred/analytics-client/browser";
-import type { CaptureOptions } from "@shepherdjerred/analytics-client/shared";
-import { z } from "zod";
 import {
   ANALYTICS_EVENT_NAMES,
   type AnalyticsProps,
   type ScoutAnalyticsEvent,
 } from "#src/lib/analytics-events.ts";
 import { normalizePath } from "#src/lib/analytics-path.ts";
+import {
+  ANALYTICS_BASENAME,
+  analyticsPageUrl,
+  buildBrowserAnalyticsClientOptions,
+  currentAnalyticsEventUrl,
+  parseMutationEventName,
+  prepareLoginClickAttribution,
+  readAnalyticsConfig,
+  resolveMutationOutcomeProps,
+  wrapBrowserAnalyticsClient,
+  type AnalyticsClient,
+  type AnalyticsEventProperties,
+} from "#src/lib/analytics-browser-setup.ts";
+import { clearEntryAttribution } from "#src/lib/entry-attribution.ts";
+import { clearPreLoginAnonDistinctId } from "#src/lib/entry-attribution-storage.ts";
 
 /**
  * Product analytics for the Scout SPA, backed by our first-party ingest service.
@@ -18,74 +31,12 @@ import { normalizePath } from "#src/lib/analytics-path.ts";
  * `identify` then binds that id to the signed-in user. Do Not Track and Global
  * Privacy Control are honoured, so opted-out browsers send nothing at all.
  */
-const OptionalEnvSchema = z.object({
-  VITE_ANALYTICS_PROJECT_TOKEN: z.string().optional(),
-  VITE_ANALYTICS_INGEST_HOST: z.string().optional(),
-  VITE_ANALYTICS_SITE_KEY: z.string().optional(),
-  VITE_ANALYTICS_SITE_DOMAIN: z.string().optional(),
-  VITE_ANALYTICS_CAPTURE_FRICTION: z.string().optional(),
-});
-const RequiredEnvSchema = z.object({
-  VITE_ANALYTICS_PROJECT_TOKEN: z.string().regex(/^sjw_[A-Za-z0-9]+$/),
-  VITE_ANALYTICS_INGEST_HOST: z.literal("https://t.sjer.red"),
-  VITE_ANALYTICS_SITE_KEY: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  VITE_ANALYTICS_SITE_DOMAIN: z.string().min(1),
-  VITE_ANALYTICS_CAPTURE_FRICTION: z.enum(["true", "false"]),
-});
-
 export type AnalyticsConfig = {
   projectToken: string;
   ingestHost: "https://t.sjer.red";
   siteKey: string;
   siteDomain: string;
   captureFriction: boolean;
-};
-
-function readConfig(): AnalyticsConfig | undefined {
-  const optional = OptionalEnvSchema.parse(import.meta.env);
-  if (Object.values(optional).every((value) => value === undefined)) {
-    return undefined;
-  }
-  const env = RequiredEnvSchema.parse(optional);
-  return {
-    projectToken: env.VITE_ANALYTICS_PROJECT_TOKEN,
-    ingestHost: env.VITE_ANALYTICS_INGEST_HOST,
-    siteKey: env.VITE_ANALYTICS_SITE_KEY,
-    siteDomain: env.VITE_ANALYTICS_SITE_DOMAIN,
-    captureFriction: env.VITE_ANALYTICS_CAPTURE_FRICTION === "true",
-  };
-}
-
-const BASENAME = "/app";
-
-type AnalyticsEventProperties = Record<string, string | number | boolean>;
-type CaptureEvent = (
-  event: string,
-  properties?: AnalyticsEventProperties,
-  options?: CaptureOptions,
-) => void;
-
-/**
- * The analytics client surface this module uses, injected as one object so
- * identity calls are as testable as captures — see `setAnalyticsForTesting`.
- */
-type AnalyticsClient = {
-  capture: CaptureEvent;
-  identify: (distinctId: string) => void;
-  reset: () => void;
-  /** Whether the client currently holds an identified (not anonymous) person. */
-  isIdentified: () => boolean;
-  /** The distinct id the client currently holds, identified or anonymous. */
-  getDistinctId: () => string;
-  /** The current sliding session id, if initialized. */
-  getSessionId?: () => string;
-  /** Lift the opt-out the client is initialised with. */
-  optInCapturing: () => void;
-  /** Close the gate, overriding any opt-in. */
-  optOutCapturing: () => void;
-  register: (properties: AnalyticsEventProperties) => void;
-  registerForSession: (properties: AnalyticsEventProperties) => void;
-  unregisterForSession: (property: string) => void;
 };
 
 /** Super property carrying the active Discord guild. */
@@ -97,7 +48,7 @@ const GUILD_PROPERTY = "guild_id";
 // a restored tab. A module variable is always empty on the next page load
 // while storage still holds the previous person, and every identity bug in
 // this file has been some version of those two disagreeing.
-let config = readConfig();
+let config: AnalyticsConfig | undefined = readAnalyticsConfig();
 let client: AnalyticsClient | undefined;
 let initialized = false;
 
@@ -156,55 +107,14 @@ export function initAnalytics(): void {
   if (typeof document === "undefined") return;
   initialized = true;
   const activeConfig = config;
-  const browserClient = createAnalyticsBrowserClient({
-    siteKey: activeConfig.siteKey,
-    writeToken: activeConfig.projectToken,
-    ingestHost: activeConfig.ingestHost,
-    allowedHosts: [activeConfig.siteDomain],
-    initialProperties: {
-      site_key: activeConfig.siteKey,
-      site_hostname: activeConfig.siteDomain,
-    },
-    ...analyticsPrivacySettings(activeConfig),
-    beforeSend(event) {
-      const currentUrl: unknown = event.properties["$current_url"];
-      if (typeof currentUrl === "string") {
-        const location = normalizedEventLocation(activeConfig, currentUrl);
-        event.properties["$current_url"] = location.url;
-        event.properties["$pathname"] = location.pathname;
-      }
-      return event;
-    },
-  });
-  client = {
-    capture: (event, properties, options) => {
-      browserClient.capture(event, properties, options);
-    },
-    identify: (distinctId) => {
-      browserClient.identify(distinctId);
-    },
-    reset: () => {
-      browserClient.reset();
-    },
-    isIdentified: () => browserClient.isIdentified(),
-    getDistinctId: () => browserClient.getDistinctId(),
-    getSessionId: () => browserClient.getSessionId(),
-    optInCapturing: () => {
-      browserClient.optInCapturing();
-    },
-    optOutCapturing: () => {
-      browserClient.optOutCapturing();
-    },
-    register: (properties) => {
-      browserClient.register(properties);
-    },
-    registerForSession: (properties) => {
-      browserClient.registerForSession(properties);
-    },
-    unregisterForSession: (property) => {
-      browserClient.unregisterForSession(property);
-    },
-  };
+  client = wrapBrowserAnalyticsClient(
+    createAnalyticsBrowserClient(
+      buildBrowserAnalyticsClientOptions(
+        activeConfig,
+        analyticsPrivacySettings(activeConfig),
+      ),
+    ),
+  );
   // `registerForSession` survives a full-page navigation in the same tab.
   // React never gets to run the previous workspace's cleanup in that case, so
   // clear the old guild before any context-free route can reopen capture.
@@ -242,10 +152,15 @@ export function identifyUser(analyticsUserId: string): void {
   const activeClient = client;
   if (activeClient === undefined) return;
   if (activeClient.isIdentified()) {
-    if (activeClient.getDistinctId() === analyticsUserId) return;
+    if (activeClient.getDistinctId() === analyticsUserId) {
+      clearPreLoginAnonDistinctId();
+      return;
+    }
+    clearPreLoginAnonDistinctId();
     resetPersistedIdentity(activeClient);
   }
   activeClient.identify(analyticsUserId);
+  clearPreLoginAnonDistinctId();
 }
 
 /**
@@ -256,6 +171,8 @@ export function identifyUser(analyticsUserId: string): void {
 export function resetIdentity(): void {
   const activeClient = client;
   if (activeClient?.isIdentified() === true) {
+    clearPreLoginAnonDistinctId();
+    clearEntryAttribution();
     resetPersistedIdentity(activeClient);
   }
 }
@@ -351,34 +268,6 @@ export function stopAnalyticsCapture(): void {
   client.optOutCapturing();
 }
 
-function pageUrl(siteDomain: string, normalizedPath: string): string {
-  return `https://${siteDomain}${BASENAME}${normalizedPath}`;
-}
-
-function normalizedEventLocation(
-  activeConfig: AnalyticsConfig,
-  url: string,
-): { url: string; pathname: string } {
-  const parsed = new URL(url);
-  const path = parsed.pathname.startsWith(BASENAME)
-    ? parsed.pathname.slice(BASENAME.length) || "/"
-    : parsed.pathname;
-  const normalizedPath = normalizePath(path);
-  return {
-    url: pageUrl(activeConfig.siteDomain, normalizedPath),
-    pathname: `${BASENAME}${normalizedPath}`,
-  };
-}
-
-function currentEventUrl(): string | undefined {
-  if (config === undefined || typeof document === "undefined") return undefined;
-  const raw = globalThis.location.pathname;
-  const path = raw.startsWith(BASENAME)
-    ? raw.slice(BASENAME.length) || "/"
-    : raw;
-  return pageUrl(config.siteDomain, normalizePath(path));
-}
-
 function analyticsReady(): boolean {
   return config !== undefined && client !== undefined;
 }
@@ -388,8 +277,8 @@ export function trackPageview(path: string): void {
   if (config === undefined || client === undefined) return;
   const normalizedPath = normalizePath(path);
   const properties: AnalyticsEventProperties = {
-    $current_url: pageUrl(config.siteDomain, normalizedPath),
-    $pathname: `${BASENAME}${normalizedPath}`,
+    $current_url: analyticsPageUrl(config.siteDomain, normalizedPath),
+    $pathname: `${ANALYTICS_BASENAME}${normalizedPath}`,
     $host: config.siteDomain,
     site_key: config.siteKey,
     site_hostname: config.siteDomain,
@@ -402,7 +291,7 @@ function eventProperties(
   props?: AnalyticsProps,
 ): AnalyticsEventProperties | undefined {
   if (config === undefined) return undefined;
-  const url = currentEventUrl();
+  const url = currentAnalyticsEventUrl(config.siteDomain);
   return {
     ...props,
     ...(url === undefined ? {} : { $current_url: url }),
@@ -457,6 +346,9 @@ export function trackOutboundClick(
   href: string,
   props?: AnalyticsProps,
 ): void {
+  if (event === "login_click") {
+    prepareLoginClickAttribution(client);
+  }
   if (
     !analyticsReady() ||
     clickEvent.defaultPrevented ||
@@ -491,41 +383,13 @@ export function analyticsMeta(event: ScoutAnalyticsEvent): {
   return { analyticsEvent: event };
 }
 
-const MutationMetaSchema = z.object({
-  analyticsEvent: z.string().optional(),
-});
-const ResultKindSchema = z.object({ kind: z.string() });
-const AddedFailedSchema = z.object({ added: z.number(), failed: z.number() });
-
 /** Track a known React Query mutation result with a bounded outcome property. */
 export function trackMutationMeta(
   meta: unknown,
   outcome: "success" | "error",
   data?: unknown,
 ): void {
-  const parsed = MutationMetaSchema.safeParse(meta);
-  if (!parsed.success) return;
-  const event = parsed.data.analyticsEvent;
-  if (event === undefined || !ANALYTICS_EVENT_NAMES.has(event)) return;
-  if (outcome === "success") {
-    const bulkResult = AddedFailedSchema.safeParse(data);
-    if (bulkResult.success) {
-      const result = bulkResult.data;
-      emit(event, {
-        outcome:
-          result.failed === 0
-            ? "success"
-            : result.added === 0
-              ? "error"
-              : "partial",
-      });
-      return;
-    }
-    const result = ResultKindSchema.safeParse(data);
-    if (result.success) {
-      emit(event, { kind: result.data.kind });
-      return;
-    }
-  }
-  emit(event, { outcome });
+  const event = parseMutationEventName(meta, ANALYTICS_EVENT_NAMES);
+  if (event === undefined) return;
+  emit(event, resolveMutationOutcomeProps(outcome, data));
 }

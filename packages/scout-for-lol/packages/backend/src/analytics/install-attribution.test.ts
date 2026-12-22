@@ -280,6 +280,69 @@ describe("completeInstallAttribution", () => {
   });
 });
 
+describe("completeInstallAttribution entry attribution", () => {
+  test("emits sanitized first-touch entry attribution (ChatGPT / Google / UTMs) on guild_install_attributed", async () => {
+    await seedInstall();
+    const token = await mint();
+    const { analytics, capture } = createAnalyticsFixture();
+    await completeInstallAttribution(
+      {
+        state: token,
+        guildId: SERVER_ID,
+        discordId: INSTALLER,
+        touch: {
+          observedAt: T0.getTime(),
+          entryReferrerDomain: "https://chatgpt.com/c/private-thread",
+          utmSource: "ChatGPT",
+          utmMedium: "ai_search",
+          utmCampaign: "spring_launch",
+        },
+      },
+      { db: prisma, analytics, now: T_PLUS_5M },
+    );
+    expect(capture).toHaveBeenCalledWith(expect.anything(), {
+      event: "guild_install_attributed",
+      properties: {
+        attribution_surface: "guild_picker",
+        attribution_timing: "after_gateway",
+        entry_referrer_domain: "chatgpt.com",
+        utm_source: "chatgpt",
+        utm_medium: "ai_search",
+        utm_campaign: "spring_launch",
+      },
+    });
+  });
+
+  test("strips discord.com referrers and PII tokens while still completing install attribution", async () => {
+    await seedInstall();
+    const token = await mint();
+    const { analytics, capture } = createAnalyticsFixture();
+    const result = await completeInstallAttribution(
+      {
+        state: token,
+        guildId: SERVER_ID,
+        discordId: INSTALLER,
+        touch: {
+          observedAt: T0.getTime(),
+          entryReferrerDomain: "https://discord.com/oauth2/authorize",
+          utmSource: "player@example.com",
+          utmMedium: "organic",
+        },
+      },
+      { db: prisma, analytics, now: T_PLUS_5M },
+    );
+    expect(result.outcome).toBe("attributed");
+    expect(capture).toHaveBeenCalledWith(expect.anything(), {
+      event: "guild_install_attributed",
+      properties: {
+        attribution_surface: "guild_picker",
+        attribution_timing: "after_gateway",
+        utm_medium: "organic",
+      },
+    });
+  });
+});
+
 async function consumePending(token: string) {
   const { analytics } = createAnalyticsFixture();
   await completeInstallAttribution(

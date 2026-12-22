@@ -8,9 +8,13 @@ type Props = {
   description: string;
   image?: string | undefined;
   noindex?: boolean | undefined;
+  jsonLd?:
+    | Record<string, unknown>
+    | readonly Record<string, unknown>[]
+    | undefined;
 };
 
-const { title, description, image, noindex } = Astro.props;
+const { title, description, image, noindex, jsonLd } = Astro.props;
 const analyticsProjectToken =
   typeof import.meta.env["PUBLIC_ANALYTICS_PROJECT_TOKEN"] === "string"
     ? import.meta.env["PUBLIC_ANALYTICS_PROJECT_TOKEN"]
@@ -41,6 +45,7 @@ const analyticsCaptureFriction =
       description={description}
       image={image}
       noindex={noindex}
+      jsonLd={jsonLd}
     />
     <script is:inline src="/assets/scout/brand/theme-bootstrap.js"></script>
     <script
