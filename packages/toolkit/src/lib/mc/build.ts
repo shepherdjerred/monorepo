@@ -91,7 +91,7 @@ export async function withRecordedBuild<T>(
 /** Copies a schematic into the build's schematics/ dir (content-addressed). */
 async function storeSchematic(dir: string, bytes: Uint8Array): Promise<string> {
   const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
-  const relative = path.join(
+  const relative = path.posix.join(
     BUILD_FILES.schematicsDir,
     `manual-${digest}.schem`,
   );

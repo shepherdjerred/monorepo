@@ -7,7 +7,8 @@ import {
 } from "#lib/pinchtab-cli/client.ts";
 import type { PinchtabClientOptions } from "#lib/pinchtab-cli/http.ts";
 import { parseDurationMs, resolveTendPaths, type TendPaths } from "./paths.ts";
-import { processStartsMatch, readSingleProcessStart } from "./process-probe.ts";
+import { readSingleProcessStart } from "./process-probe.ts";
+import { processStartsMatch } from "./process-start.ts";
 import {
   type ClassifiedLease,
   type CommandRunner,

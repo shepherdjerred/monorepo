@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseProcessStartMs } from "#lib/tend/process-probe.ts";
+import { parseProcessStartMs } from "#lib/tend/process-start.ts";
 import {
   classifyWorktreeLock,
   decideWorktree,

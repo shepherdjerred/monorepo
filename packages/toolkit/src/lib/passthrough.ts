@@ -168,6 +168,32 @@ function resolveDefaultEnvironmentValue(
   return typeof entry.value === "function" ? entry.value(env) : entry.value;
 }
 
+function shouldApplyDefaultEnvironment(
+  entry: DefaultEnvironment,
+  args: readonly string[],
+  environment: Record<string, string | undefined>,
+  env: Record<string, string | undefined>,
+): boolean {
+  if (entry.whenArgs !== undefined && !entry.whenArgs(args)) return false;
+  if (
+    entry.whenEnvironment !== undefined &&
+    !entry.whenEnvironment(environment)
+  ) {
+    return false;
+  }
+  const skippedForRootFlag =
+    args[0] !== undefined &&
+    (entry.skipWhenFirstArgumentIs ?? []).includes(args[0]);
+  if (skippedForRootFlag) return false;
+  const overriddenByEnvironment = (entry.overrideEnvironment ?? []).some(
+    (name) => hasEnvironmentValue(environment, name),
+  );
+  if (overriddenByEnvironment) return false;
+  const overriddenByFlag =
+    entry.overrideFlags !== undefined && hasFlag(args, entry.overrideFlags);
+  return !overriddenByFlag && !hasEnvironmentValue(env, entry.name);
+}
+
 function applySpecEnvironment(
   spec: PassthroughSpec,
   command: string,
@@ -180,10 +206,7 @@ function applySpecEnvironment(
     delete env["ARGOCD_AUTH_TOKEN"];
   }
   for (const entry of spec.defaultEnvironment ?? []) {
-    if (entry.whenArgs !== undefined && !entry.whenArgs(args)) continue;
-    const overriddenByFlag =
-      entry.overrideFlags !== undefined && hasFlag(args, entry.overrideFlags);
-    if (!overriddenByFlag && !hasEnvironmentValue(env, entry.name)) {
+    if (shouldApplyDefaultEnvironment(entry, args, environment, env)) {
       env[entry.name] = resolveDefaultEnvironmentValue(entry, env);
     }
   }
@@ -258,7 +281,7 @@ export function trustedSearchPath(
       (entry) =>
         path.isAbsolute(entry) &&
         !isShimDirectoryEntry(entry, blocked) &&
-        !entry.split(path.sep).includes("node_modules"),
+        !entry.split(/[/\\]/u).includes("node_modules"),
     )
     .join(path.delimiter);
 }

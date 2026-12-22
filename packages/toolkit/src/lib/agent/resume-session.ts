@@ -346,7 +346,7 @@ function readAgySummaryRows(file: string): AgySummaryRow[] {
       )
       .all();
   } finally {
-    db.close();
+    db.close(true);
   }
 }
 

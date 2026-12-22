@@ -14,6 +14,7 @@ export const PINCHTAB_HTTP_TIMEOUT_MS = 30_000;
 export type PinchtabClientOptions = {
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   readonly homeDir?: string | undefined;
+  readonly platform?: NodeJS.Platform | undefined;
   readonly fetchImpl?: typeof fetch | undefined;
   readonly timeoutMs?: number | undefined;
 };
@@ -56,52 +57,123 @@ export function tabRoute(tabId: string, suffix: string): string {
 function candidateConfigPaths(
   env: Readonly<Record<string, string | undefined>>,
   homeDir: string,
+  platform: NodeJS.Platform,
 ): readonly { readonly path: string; readonly explicit: boolean }[] {
   const explicit = nonEmpty(env["PINCHTAB_CONFIG"]);
-  return explicit === undefined
-    ? [
-        {
-          path: path.join(
-            homeDir,
-            "Library/Application Support/pinchtab/config.json",
-          ),
-          explicit: false,
-        },
-        { path: path.join(homeDir, ".pinchtab/config.json"), explicit: false },
-      ]
-    : [{ path: explicit, explicit: true }];
+  if (explicit !== undefined) {
+    return [{ path: explicit, explicit: true }];
+  }
+  const candidates: { readonly path: string; readonly explicit: boolean }[] =
+    [];
+  const appData = nonEmpty(env["APPDATA"]);
+  if (platform === "win32" || appData !== undefined) {
+    const winBase = appData ?? path.join(homeDir, "AppData", "Roaming");
+    candidates.push({
+      path: path.join(winBase, "pinchtab", "config.json"),
+      explicit: false,
+    });
+  }
+  const xdgConfigHome = nonEmpty(env["XDG_CONFIG_HOME"]);
+  if (platform === "linux" || xdgConfigHome !== undefined) {
+    const linuxBase = xdgConfigHome ?? path.join(homeDir, ".config");
+    candidates.push({
+      path: path.join(linuxBase, "pinchtab", "config.json"),
+      explicit: false,
+    });
+  }
+  candidates.push(
+    {
+      path: path.join(
+        homeDir,
+        "Library",
+        "Application Support",
+        "pinchtab",
+        "config.json",
+      ),
+      explicit: false,
+    },
+    { path: path.join(homeDir, ".pinchtab", "config.json"), explicit: false },
+  );
+  return candidates;
+}
+
+function resolveHomeDir(
+  options: PinchtabClientOptions,
+  env: Readonly<Record<string, string | undefined>>,
+  platform: NodeJS.Platform,
+): string {
+  if (options.homeDir !== undefined) {
+    return options.homeDir;
+  }
+  const fromEnv =
+    platform === "win32"
+      ? (nonEmpty(env["USERPROFILE"]) ?? nonEmpty(env["HOME"]))
+      : nonEmpty(env["HOME"]);
+  return fromEnv ?? os.homedir();
+}
+
+async function readPinchtabConfigFile(candidate: {
+  readonly path: string;
+  readonly explicit: boolean;
+}): Promise<
+  | { readonly found: false; readonly configError?: string }
+  | {
+      readonly found: true;
+      readonly filePort?: string | undefined;
+      readonly fileToken?: string | undefined;
+      readonly configError?: string;
+    }
+> {
+  const file = Bun.file(candidate.path);
+  if (!(await file.exists())) {
+    return candidate.explicit
+      ? {
+          found: false,
+          configError: `PINCHTAB_CONFIG file not found: ${candidate.path}`,
+        }
+      : { found: false };
+  }
+  try {
+    const parsed = PinchtabConfigFileSchema.parse(
+      JSON.parse(await file.text()),
+    );
+    const rawPort = parsed.server?.port;
+    return {
+      found: true,
+      filePort: rawPort === undefined ? undefined : nonEmpty(String(rawPort)),
+      fileToken: nonEmpty(parsed.server?.token),
+    };
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    return {
+      found: true,
+      configError: `Invalid PinchTab config at ${candidate.path}: ${msg}`,
+    };
+  }
 }
 
 export async function resolvePinchtabConnection(
   options: PinchtabClientOptions = {},
 ): Promise<PinchtabConnection> {
   const env = options.env ?? Bun.env;
-  const homeDir = options.homeDir ?? nonEmpty(env["HOME"]) ?? os.homedir();
+  const platform = options.platform ?? process.platform;
+  const homeDir = resolveHomeDir(options, env, platform);
   let filePort: string | undefined;
   let fileToken: string | undefined;
   let configError: string | undefined;
 
-  for (const candidate of candidateConfigPaths(env, homeDir)) {
-    const file = Bun.file(candidate.path);
-    if (!(await file.exists())) {
-      if (candidate.explicit) {
-        configError = `PINCHTAB_CONFIG file not found: ${candidate.path}`;
+  for (const candidate of candidateConfigPaths(env, homeDir, platform)) {
+    const read = await readPinchtabConfigFile(candidate);
+    if (!read.found) {
+      if (read.configError !== undefined) {
+        configError = read.configError;
       }
       continue;
     }
-    try {
-      const parsed = PinchtabConfigFileSchema.parse(
-        JSON.parse(await file.text()),
-      );
-      const rawPort = parsed.server?.port;
-      filePort = rawPort === undefined ? undefined : nonEmpty(String(rawPort));
-      fileToken = nonEmpty(parsed.server?.token);
-      break;
-    } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : String(error);
-      configError = `Invalid PinchTab config at ${candidate.path}: ${msg}`;
-      break;
-    }
+    filePort = read.filePort;
+    fileToken = read.fileToken;
+    configError = read.configError;
+    break;
   }
 
   const serverOverride = nonEmpty(env["PINCHTAB_SERVER"]);

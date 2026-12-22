@@ -20,8 +20,8 @@ export function registerTempDirs(): TempDirTracker {
       await rm(dir, {
         recursive: true,
         force: true,
-        maxRetries: 5,
-        retryDelay: 50,
+        maxRetries: 15,
+        retryDelay: 100,
       });
     }
   });
@@ -39,12 +39,20 @@ export function registerTempDirs(): TempDirTracker {
   ): Promise<Record<string, string | undefined>> => {
     const binDir = await makeTempDir("toolkit-gs-shim-bin-");
     const shimSource = path.join(import.meta.dirname, "git-spice-shim.ts");
-    const wrapperPath = path.join(binDir, "git-spice");
-    await Bun.write(
-      wrapperPath,
-      `#!/bin/sh\nexec "${process.execPath}" "${shimSource}" "$@"\n`,
-    );
-    await chmod(wrapperPath, 0o755);
+    if (process.platform === "win32") {
+      const cmdWrapper = path.join(binDir, "git-spice.cmd");
+      await Bun.write(
+        cmdWrapper,
+        `@echo off\r\n"${process.execPath}" "${shimSource}" %*\r\n`,
+      );
+    } else {
+      const wrapperPath = path.join(binDir, "git-spice");
+      await Bun.write(
+        wrapperPath,
+        `#!/bin/sh\nexec "${process.execPath}" "${shimSource}" "$@"\n`,
+      );
+      await chmod(wrapperPath, 0o755);
+    }
     const existingPath = baseEnv["PATH"] ?? "";
     return {
       ...baseEnv,

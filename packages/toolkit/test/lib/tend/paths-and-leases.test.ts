@@ -27,10 +27,10 @@ import {
   parseLsofCwdOutput,
   parsePosixPsOutput,
   parseWindowsCimOutput,
-  processStartsMatch,
   readSingleProcessStart,
   snapshotOsProcesses,
 } from "#lib/tend/process-probe.ts";
+import { processStartsMatch } from "#lib/tend/process-start.ts";
 import type { OsProcessEntry } from "#lib/tend/types.ts";
 
 const tempDirs: string[] = [];
@@ -68,13 +68,18 @@ describe("paths and duration utilities", () => {
     const overridden = resolveTendPaths({
       env: { TOOLKIT_TEND_DIR: "/custom/tend-state", HOME: "/Users/alice" },
     });
-    expect(overridden.rootDir).toBe("/custom/tend-state");
-    expect(overridden.leasesDir).toBe("/custom/tend-state/leases");
+    const expectedOverrideRoot = path.resolve("/custom/tend-state");
+    expect(overridden.rootDir).toBe(expectedOverrideRoot);
+    expect(overridden.leasesDir).toBe(
+      path.join(expectedOverrideRoot, "leases"),
+    );
 
     const fallback = resolveTendPaths({
       env: { HOME: "/Users/alice" },
     });
-    expect(fallback.rootDir).toBe("/Users/alice/.toolkit/tend");
+    expect(fallback.rootDir).toBe(
+      path.join("/Users/alice", ".toolkit", "tend"),
+    );
   });
 
   it("normalizes macOS /tmp symlinks and Windows drive paths", () => {

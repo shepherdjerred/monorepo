@@ -42,7 +42,7 @@ import {
   type TendActionOutcome,
   type TendCandidate,
 } from "./types.ts";
-import { discoverGitRepositories } from "./worktrees.ts";
+import { discoverGitRepositories } from "./worktrees/discover.ts";
 import {
   directoryExists,
   isMidGitOperation,
@@ -346,7 +346,7 @@ function dedupeContext(
     deviceOf: options.deviceOf ?? directoryDevice,
     unsupportedDevices: new Map(),
     blobSizes: new Map(),
-    currentUid: process.getuid?.() ?? -1,
+    currentUid: process.getuid?.() ?? 0,
     probes: options.probes ?? SYSTEM_FILE_PROBES,
     dryRunOpenFiles: {},
   };

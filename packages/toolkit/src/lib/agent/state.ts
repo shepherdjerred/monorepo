@@ -27,7 +27,7 @@ export function defaultAgentReporterPaths(
     plansFile: path.join(root, "plans.json"),
     daemonStateFile: path.join(root, "daemon-state.json"),
     logsDir: path.join(root, "logs"),
-    launchAgent: path.join(
+    launchAgent: path.posix.join(
       home,
       "Library",
       "LaunchAgents",

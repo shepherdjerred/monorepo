@@ -7,9 +7,9 @@ import {
 } from "./paths.ts";
 import {
   isProcessAliveByKillZero,
-  processStartsMatch,
   readSingleProcessStart,
 } from "./process-probe.ts";
+import { processStartsMatch } from "./process-start.ts";
 import type { CommandRunner } from "./types.ts";
 
 /** Another applied run holds the lock and its owner is alive. */

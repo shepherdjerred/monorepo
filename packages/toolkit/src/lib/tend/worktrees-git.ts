@@ -1,4 +1,4 @@
-import { lstat, stat } from "node:fs/promises";
+import { lstat, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import type { CommandRunner } from "./types.ts";
@@ -175,15 +175,6 @@ export function parsePullRequestList(
   return map;
 }
 
-export async function mtimeMsIfExists(targetPath: string): Promise<number> {
-  try {
-    const info = await stat(targetPath);
-    return info.mtimeMs;
-  } catch {
-    return 0;
-  }
-}
-
 export async function directoryExists(targetPath: string): Promise<boolean> {
   try {
     const info = await stat(targetPath);
@@ -214,6 +205,27 @@ export async function resolveWorktreeGitDir(
   wtPath: string,
   runner: CommandRunner,
 ): Promise<string | null> {
+  // Fast path: a linked worktree's `.git` is a small text file containing
+  // `gitdir: <path>`. Reading it avoids spawning a `git` subprocess per
+  // worktree (hundreds of milliseconds each on Windows).
+  const dotGitPath = path.join(wtPath, ".git");
+  try {
+    const info = await lstat(dotGitPath);
+    if (info.isFile()) {
+      const content = await readFile(dotGitPath, "utf8");
+      const firstLine = content.split(/\r?\n/u)[0]?.trim() ?? "";
+      if (firstLine.startsWith("gitdir:")) {
+        const rawDir = firstLine.slice("gitdir:".length).trim();
+        if (rawDir.length > 0) {
+          return path.isAbsolute(rawDir)
+            ? rawDir
+            : path.resolve(wtPath, rawDir);
+        }
+      }
+    }
+  } catch {
+    // Fall back to `git rev-parse --git-dir` when `.git` is absent or synthetic.
+  }
   const res = await runner(["git", "rev-parse", "--git-dir"], {
     cwd: wtPath,
     timeoutMs: 3000,
@@ -232,87 +244,6 @@ export async function isMidGitOperation(gitDir: string): Promise<boolean> {
     }
   }
   return false;
-}
-
-async function nearestExistingAncestorMtimeMs(
-  wtPath: string,
-  missingPath: string,
-): Promise<number> {
-  let dir = path.dirname(missingPath);
-  while (dir.length > wtPath.length && dir.startsWith(wtPath)) {
-    const mtimeMs = await mtimeMsIfExists(dir);
-    if (mtimeMs > 0) {
-      return mtimeMs;
-    }
-    dir = path.dirname(dir);
-  }
-  return mtimeMsIfExists(wtPath);
-}
-
-async function newestChangedPathMtimeMs(
-  wtPath: string,
-  relativePaths: readonly string[],
-): Promise<number> {
-  let newest = 0;
-  for (const relativePath of relativePaths) {
-    const target = path.join(wtPath, relativePath);
-    try {
-      const info = await lstat(target);
-      newest = Math.max(newest, info.mtimeMs);
-    } catch {
-      // A deleted path: the nearest directory that still exists records
-      // when, since removing an entry moves its directory's mtime.
-      newest = Math.max(
-        newest,
-        await nearestExistingAncestorMtimeMs(wtPath, target),
-      );
-    }
-  }
-  return newest;
-}
-
-/**
- * Newest sign of work in a worktree. The index is deliberately not a signal:
- * an ordinary `git status` rewrites it, so it says when the tree was last
- * looked at, not when it was last worked in.
- */
-export async function computeWorktreeLastActivityMs(options: {
-  readonly wtPath: string;
-  readonly gitDir: string;
-  readonly runner: CommandRunner;
-  readonly changedPaths?: readonly string[] | undefined;
-}): Promise<{
-  readonly lastActivityMs: number;
-  readonly commitEpochMs: number;
-}> {
-  const [wtMtime, dotGitMtime, headMtime, headLogMtime, changedMtime, logRes] =
-    await Promise.all([
-      mtimeMsIfExists(options.wtPath),
-      mtimeMsIfExists(path.join(options.wtPath, ".git")),
-      mtimeMsIfExists(path.join(options.gitDir, "HEAD")),
-      mtimeMsIfExists(path.join(options.gitDir, "logs", "HEAD")),
-      newestChangedPathMtimeMs(options.wtPath, options.changedPaths ?? []),
-      options.runner(["git", "log", "-1", "--format=%ct"], {
-        cwd: options.wtPath,
-        timeoutMs: 3000,
-      }),
-    ]);
-  const rawEpoch = Number(logRes.stdout.trim());
-  const commitEpochMs =
-    logRes.exitCode === 0 && Number.isFinite(rawEpoch) && rawEpoch > 0
-      ? rawEpoch * 1000
-      : 0;
-  return {
-    lastActivityMs: Math.max(
-      wtMtime,
-      dotGitMtime,
-      headMtime,
-      headLogMtime,
-      changedMtime,
-      commitEpochMs,
-    ),
-    commitEpochMs,
-  };
 }
 
 export async function resolveDefaultBranch(

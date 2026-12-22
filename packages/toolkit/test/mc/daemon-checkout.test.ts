@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { daemonCheckoutMismatch } from "#lib/mc/client.ts";
 
@@ -9,8 +10,8 @@ describe("mc daemon checkout", () => {
 
   test("names both paths and does not describe stopping the other daemon as the next step from here", () => {
     const message = daemonCheckoutMismatch("/other/worktree", "/this/checkout");
-    expect(message).toContain("/other/worktree");
-    expect(message).toContain("/this/checkout");
+    expect(message).toContain(path.resolve("/other/worktree"));
+    expect(message).toContain(path.resolve("/this/checkout"));
     expect(message).toContain("will not stop");
   });
 });

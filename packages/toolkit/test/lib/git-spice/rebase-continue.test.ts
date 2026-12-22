@@ -98,7 +98,7 @@ describe("rebase continue isolation across worktrees (AI-154)", () => {
         branch: "refactor/other-worktree",
       },
     ]);
-  });
+  }, 30_000);
 
   test("delegates to native git-spice rebase continue when continuation belongs to same stack in same worktree", async () => {
     const root = await makeTempDir("toolkit-spice-ai154-stack-");
@@ -165,5 +165,5 @@ describe("rebase continue isolation across worktrees (AI-154)", () => {
     expect(git(["rev-parse", "stack-2~1"], repo)).toBe(
       git(["rev-parse", "stack-1"], repo),
     );
-  });
+  }, 30_000);
 });

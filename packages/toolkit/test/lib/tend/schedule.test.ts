@@ -115,7 +115,7 @@ describe("tend LaunchAgent", () => {
       env: { TOOLKIT_TEND_DIR: "/tmp/tend-state" },
     });
     const spec = tendLaunchAgent(overridden, HOME);
-    expect(spec.logsDir).toBe(path.join("/tmp/tend-state", "logs"));
+    expect(spec.logsDir).toBe(path.posix.join("/tmp/tend-state", "logs"));
     // launchd passes nothing on from the installing shell, so the job is
     // told where its lock, leases and events live.
     expect(spec.environment).toMatchObject({

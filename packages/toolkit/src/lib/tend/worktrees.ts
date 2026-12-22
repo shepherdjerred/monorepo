@@ -1,4 +1,3 @@
-import { readdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { normalizeMachineId } from "@shepherdjerred/agent-identity/detect";
@@ -29,7 +28,11 @@ import {
   pruneRepoWorktreeMetadataAndDirs,
 } from "./worktrees-apply.ts";
 import {
-  fileOrDirExists,
+  discoverGitRepositories,
+  mapWithConcurrency,
+} from "./worktrees/discover.ts";
+import { batchReadCommitEpochs } from "./worktrees/activity.ts";
+import {
   parsePorcelainWorktrees,
   resolveDefaultBranch,
   withoutInheritedGitContext,
@@ -43,38 +46,6 @@ import {
   type WorktreeInspection,
 } from "./worktrees-inspect.ts";
 import type { WorktreeDecision } from "./worktrees-policy.ts";
-
-export async function discoverGitRepositories(options: {
-  readonly gitDirs: readonly string[];
-  readonly platform: NodeJS.Platform;
-}): Promise<string[]> {
-  const seenCanonical = new Set<string>();
-  const repos: string[] = [];
-
-  for (const rootDir of options.gitDirs) {
-    let entries: string[];
-    try {
-      entries = await readdir(rootDir);
-    } catch {
-      continue;
-    }
-    for (const entry of entries.sort((a, b) => a.localeCompare(b))) {
-      const candidate = path.join(rootDir, entry);
-      if (!(await fileOrDirExists(path.join(candidate, ".git")))) {
-        continue;
-      }
-      const canonical = await canonicalizeExistingPath(
-        candidate,
-        options.platform,
-      );
-      if (!seenCanonical.has(canonical)) {
-        seenCanonical.add(canonical);
-        repos.push(candidate);
-      }
-    }
-  }
-  return repos;
-}
 
 export type SweepWorktreesOptions = {
   readonly liveness: LivenessSnapshot;
@@ -217,6 +188,7 @@ async function actOnCandidate(
     decision,
     runner: ctx.runner,
     nowMs: ctx.nowMs,
+    platform: ctx.platform,
   });
   if (outcome.status === "removed" && ctx.onWorktreeRemoved !== undefined) {
     await ctx.onWorktreeRemoved(wt.path).catch(() => {
@@ -301,6 +273,8 @@ async function confirmPrunedMetadata(
   }
 }
 
+const WORKTREE_INSPECT_CONCURRENCY = 16;
+
 async function sweepRepositoryWorktrees(
   ctx: RepoSweepContext,
 ): Promise<RepoSweepResult> {
@@ -345,10 +319,27 @@ async function sweepRepositoryWorktrees(
     return { ...result, inspected: nonMain.length };
   }
 
-  const prs = await fetchRepoPullRequests(ctx, nonMain, result.warnings);
+  const [prs, commitEpochsBySha] = await Promise.all([
+    fetchRepoPullRequests(ctx, nonMain, result.warnings),
+    batchReadCommitEpochs(
+      ctx.repoPath,
+      nonMain.map((wt) => wt.headSha),
+      ctx.runner,
+    ),
+  ]);
+  const repoCtx: RepoSweepContext = { ...ctx, commitEpochsBySha };
 
-  for (const wt of nonMain) {
-    const inspection = await inspectWorktree(wt, defaultBranch, prs, ctx);
+  const inspections = await mapWithConcurrency(
+    nonMain,
+    WORKTREE_INSPECT_CONCURRENCY,
+    (wt) => inspectWorktree(wt, defaultBranch, prs, repoCtx),
+  );
+
+  for (const [index, wt] of nonMain.entries()) {
+    const inspection = inspections[index];
+    if (inspection === undefined) {
+      continue;
+    }
     const { decision } = inspection;
     if (decision.action === "keep") {
       result.decisions.push({
@@ -467,25 +458,42 @@ export async function sweepWorktrees(
 
   const onWorktreeRemoved = buildWorktreeRemovedHook(options);
 
-  for (const repoPath of repos) {
-    const repoSweep = await sweepRepositoryWorktrees({
-      repoPath,
-      holds,
-      platform: options.liveness.platform,
-      runner,
-      apply: options.apply,
-      worktreeMinAgeMs: options.worktreeMinAgeMs ?? DEFAULT_WORKTREE_MIN_AGE_MS,
-      checkPullRequests: options.checkPullRequests ?? true,
-      includeClosedPrs: options.includeClosedPrs ?? false,
-      nowMs: options.nowMs ?? Date.now(),
-      homeDir,
-      isPidAlive: (pid) => processes.has(pid) || probePid(pid),
-      processStartOf: (pid) => processes.get(pid)?.processStart,
-      readProcessStart: (pid) =>
-        readSingleProcessStart(pid, { runner, platform }),
-      listLiveTerminals,
-      ...(onWorktreeRemoved === undefined ? {} : { onWorktreeRemoved }),
-    });
+  const makeRepoContext = (repoPath: string): RepoSweepContext => ({
+    repoPath,
+    holds,
+    platform: options.liveness.platform,
+    runner,
+    apply: options.apply,
+    worktreeMinAgeMs: options.worktreeMinAgeMs ?? DEFAULT_WORKTREE_MIN_AGE_MS,
+    checkPullRequests: options.checkPullRequests ?? true,
+    includeClosedPrs: options.includeClosedPrs ?? false,
+    nowMs: options.nowMs ?? Date.now(),
+    homeDir,
+    isPidAlive: (pid) => processes.has(pid) || probePid(pid),
+    processStartOf: (pid) => processes.get(pid)?.processStart,
+    readProcessStart: (pid) =>
+      readSingleProcessStart(pid, { runner, platform }),
+    listLiveTerminals,
+    ...(onWorktreeRemoved === undefined ? {} : { onWorktreeRemoved }),
+  });
+
+  const repoSweeps = options.apply
+    ? await (async () => {
+        const results: RepoSweepResult[] = [];
+        for (const repoPath of repos) {
+          results.push(
+            await sweepRepositoryWorktrees(makeRepoContext(repoPath)),
+          );
+        }
+        return results;
+      })()
+    : await Promise.all(
+        repos.map((repoPath) =>
+          sweepRepositoryWorktrees(makeRepoContext(repoPath)),
+        ),
+      );
+
+  for (const repoSweep of repoSweeps) {
     inspectedCount += repoSweep.inspected;
     candidates.push(...repoSweep.candidates);
     actions.push(...repoSweep.actions);

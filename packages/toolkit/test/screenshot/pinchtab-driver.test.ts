@@ -11,6 +11,11 @@ import os from "node:os";
 import nodePath from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { createPinchtabHttpClient } from "#lib/pinchtab-cli/client.ts";
+import {
+  ensurePinchtabDaemon,
+  windowsScheduledTaskInspectArgv,
+  windowsScheduledTaskStartArgv,
+} from "#lib/pinchtab-cli/daemon.ts";
 import { resolvePinchtabConnection } from "#lib/pinchtab-cli/http.ts";
 import {
   assertAuthRouteReachable,
@@ -288,6 +293,24 @@ describe("PinchTab direct HTTP REST client", () => {
       baseUrl: "http://127.0.0.1:9999",
       token: "env-override-token",
     });
+
+    const appDataDir = nodePath.join(homeDir, "AppData", "Roaming");
+    const winPinchtabDir = nodePath.join(appDataDir, "pinchtab");
+    await mkdir(winPinchtabDir, { recursive: true });
+    await writeFile(
+      nodePath.join(winPinchtabDir, "config.json"),
+      JSON.stringify({ server: { port: "9904", token: "win-appdata-token" } }),
+    );
+    expect(
+      await resolvePinchtabConnection({
+        env: { APPDATA: appDataDir },
+        homeDir,
+        platform: "win32",
+      }),
+    ).toEqual({
+      baseUrl: "http://127.0.0.1:9904",
+      token: "win-appdata-token",
+    });
   });
 
   test("drives full captureScreenshot lifecycle over HTTP REST without spawning pinchtab CLI", async () => {
@@ -419,5 +442,102 @@ describe("PinchTab direct HTTP REST client", () => {
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+});
+
+describe("PinchTab managed daemon startup (AI-1564)", () => {
+  test("starts Windows Scheduled Task or falls back to pinchtab server", async () => {
+    // 1. Already running: no commands invoked.
+    const commands1: (readonly string[])[] = [];
+    const already = await ensurePinchtabDaemon({
+      platform: "win32",
+      checkHealth: () => Promise.resolve({ success: true, data: "ok" }),
+      runCommand: (argv) => {
+        commands1.push(argv);
+        return Promise.resolve({ exitCode: 0, stdout: "", stderr: "" });
+      },
+    });
+    expect(already).toEqual({ started: false, method: "already-running" });
+    expect(commands1).toEqual([]);
+
+    // 2. Windows Scheduled Task exists and is Ready -> Start-ScheduledTask.
+    let healthCalls = 0;
+    const commands2: (readonly string[])[] = [];
+    const viaTask = await ensurePinchtabDaemon({
+      platform: "win32",
+      pollIntervalMs: 1,
+      timeoutMs: 500,
+      sleep: () => Promise.resolve(),
+      checkHealth: () => {
+        healthCalls += 1;
+        return Promise.resolve(
+          healthCalls >= 2
+            ? { success: true, data: "ok" }
+            : { success: false, error: "connection refused" },
+        );
+      },
+      runCommand: (argv) => {
+        commands2.push(argv);
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: argv.join(" ").includes("Get-ScheduledTask") ? "Ready\n" : "",
+          stderr: "",
+        });
+      },
+    });
+    expect(viaTask).toEqual({ started: true, method: "scheduled-task" });
+    expect(commands2).toEqual([
+      windowsScheduledTaskInspectArgv("PinchTab"),
+      windowsScheduledTaskStartArgv("PinchTab"),
+    ]);
+
+    // 3. Windows Scheduled Task absent -> detached `pinchtab server`.
+    const spawnCalls: { executable: string; args: readonly string[] }[] = [];
+    let healthCalls3 = 0;
+    const viaSpawn = await ensurePinchtabDaemon({
+      platform: "win32",
+      pollIntervalMs: 1,
+      timeoutMs: 500,
+      sleep: () => Promise.resolve(),
+      checkHealth: () => {
+        healthCalls3 += 1;
+        return Promise.resolve(
+          healthCalls3 >= 2
+            ? { success: true, data: "ok" }
+            : { success: false, error: "connection refused" },
+        );
+      },
+      runCommand: () =>
+        Promise.resolve({ exitCode: 0, stdout: "", stderr: "" }),
+      spawnDetached: (executable, args) => {
+        spawnCalls.push({ executable, args });
+      },
+    });
+    expect(viaSpawn).toEqual({ started: true, method: "server-spawn" });
+    expect(spawnCalls).toEqual([{ executable: "pinchtab", args: ["server"] }]);
+
+    // 4. macOS/Linux -> `pinchtab daemon start`.
+    const commands4: (readonly string[])[] = [];
+    let healthCalls4 = 0;
+    const viaUnix = await ensurePinchtabDaemon({
+      platform: "darwin",
+      pollIntervalMs: 1,
+      timeoutMs: 500,
+      sleep: () => Promise.resolve(),
+      checkHealth: () => {
+        healthCalls4 += 1;
+        return Promise.resolve(
+          healthCalls4 >= 2
+            ? { success: true, data: "ok" }
+            : { success: false, error: "connection refused" },
+        );
+      },
+      runCommand: (argv) => {
+        commands4.push(argv);
+        return Promise.resolve({ exitCode: 0, stdout: "", stderr: "" });
+      },
+    });
+    expect(viaUnix).toEqual({ started: true, method: "daemon-start" });
+    expect(commands4).toEqual([["pinchtab", "daemon", "start"]]);
   });
 });

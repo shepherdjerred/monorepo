@@ -3,7 +3,15 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CommandRunner } from "#lib/tend/types.ts";
+import { normalizeHostPath } from "#lib/tend/paths.ts";
 import { sweepWorktrees } from "#lib/tend/worktrees.ts";
+
+function sameHostPath(left: string, right: string): boolean {
+  return (
+    normalizeHostPath(left, process.platform) ===
+    normalizeHostPath(right, process.platform)
+  );
+}
 import { directoryExists } from "#lib/tend/worktrees-git.ts";
 import {
   rescueRefName,
@@ -300,7 +308,9 @@ describe("sweepWorktrees --apply with real git", () => {
 
       expect(result.warnings).toEqual([]);
       const actionFor = (name: string) =>
-        result.actions.find((action) => action.candidate.target === at(name));
+        result.actions.find((action) =>
+          sameHostPath(action.candidate.target, at(name)),
+        );
       expect(result.actions).toHaveLength(3);
       for (const name of ["dirty", "detached", "merged"]) {
         expect(actionFor(name)?.status).toBe("removed");
@@ -308,8 +318,13 @@ describe("sweepWorktrees --apply with real git", () => {
       expect(
         result.decisions
           ?.filter((decision) => decision.action === "keep")
-          .map((decision) => [decision.target, decision.category]),
-      ).toEqual([[at("held"), "protected path"]]);
+          .map((decision) => [
+            normalizeHostPath(decision.target, process.platform),
+            decision.category,
+          ]),
+      ).toEqual([
+        [normalizeHostPath(at("held"), process.platform), "protected path"],
+      ]);
       for (const name of ["dirty", "detached", "merged"]) {
         expect(await directoryExists(at(name))).toBe(false);
       }
@@ -475,9 +490,14 @@ describe("sweepWorktrees and submodules with real git", () => {
       const result = await fx.sweep();
 
       expect(result.actions).toEqual([]);
-      expect(result.decisions).toEqual([
+      expect(
+        result.decisions?.map((d) => ({
+          ...d,
+          target: normalizeHostPath(d.target, process.platform),
+        })),
+      ).toEqual([
         expect.objectContaining({
-          target: wt,
+          target: normalizeHostPath(wt, process.platform),
           action: "keep",
           category: "contains a submodule",
         }),
@@ -505,7 +525,7 @@ describe("sweepWorktrees and changes during the sweep, with real git", () => {
       let saved = false;
       // An editor saves a file the moment the rescue ref has been written.
       const editing = runnerWith(async (argv, cwd) => {
-        if (!saved && cwd === wt && argv.includes("update-ref")) {
+        if (!saved && sameHostPath(cwd, wt) && argv.includes("update-ref")) {
           saved = true;
           await write(wt, "tracked.txt", "v3, saved after the snapshot\n");
         }
@@ -545,7 +565,7 @@ describe("sweepWorktrees and changes during the sweep, with real git", () => {
       let committed = false;
       // Someone commits right after the sweep has read the worktree.
       const committing = runnerWith(async (argv, cwd) => {
-        if (!committed && cwd === wt && argv.includes("status")) {
+        if (!committed && sameHostPath(cwd, wt) && argv.includes("status")) {
           committed = true;
           await write(wt, "late.txt", "late commit\n");
           await git(wt, "add", "-A");
@@ -666,8 +686,8 @@ describe("sweepWorktrees branch deletion with real git", () => {
 
       expect(checkedOut).toBe(true);
       expect(result.actions[0]?.status).toBe("removed");
-      expect(result.actions[0]?.detail).toBe(
-        `branch feat/squashed kept (checked out in ${elsewhere})`,
+      expect((result.actions[0]?.detail ?? "").replaceAll("\\", "/")).toBe(
+        `branch feat/squashed kept (checked out in ${elsewhere.replaceAll("\\", "/")})`,
       );
       expect(await git(fx.repo, "rev-parse", "feat/squashed")).toBe(tip);
       // The other checkout is still on a branch that exists.

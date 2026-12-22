@@ -3,6 +3,7 @@ import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { withDaemonStartLock } from "@shepherdjerred/unix-socket-daemon";
 import { discordDaemonEnvironment } from "#lib/discord/auth.ts";
+import { workstationSecretEnrollment } from "#lib/windows-secret-store.ts";
 import {
   attachRunningDaemon,
   cleanDeadDaemonFiles,
@@ -29,12 +30,26 @@ export const DISCORD_DAEMON_MARKER = "discord serve";
 const START_LOCK_PATH = `${SOCKET_PATH}.lock`;
 const STARTUP_TIMEOUT_MS = 60_000;
 
-const MISSING_TOKEN_MESSAGE = [
-  "toolkit could not resolve DISCORD_BOT_TOKEN or DISCORD_USER_TOKEN (env, ~/.toolkit/config.toml [credentials], macOS Keychain).",
-  "Enroll each token in the Keychain, then retry:",
-  "swift scripts/onepassword/enroll-workstation-secret.swift --service monorepo-workstation-discord-bot-token --ref op://Personal/ytv272dyktkeipt347f2yf5kue/BOT_TOKEN",
-  "swift scripts/onepassword/enroll-workstation-secret.swift --service monorepo-workstation-discord-user-token --ref op://Personal/sskm6skq3mwnyqnhrmqwji6dne/TOKEN",
-].join("\n");
+export function formatMissingDiscordTokenMessage(
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const storeName =
+    platform === "win32" ? "Windows DPAPI secret store" : "macOS Keychain";
+  return [
+    `toolkit could not resolve DISCORD_BOT_TOKEN or DISCORD_USER_TOKEN (env, ~/.toolkit/config.toml [credentials], ${storeName}).`,
+    `Enroll each token in the ${storeName}, then retry:`,
+    workstationSecretEnrollment(
+      "monorepo-workstation-discord-bot-token",
+      "op://Personal/ytv272dyktkeipt347f2yf5kue/BOT_TOKEN",
+      platform,
+    ),
+    workstationSecretEnrollment(
+      "monorepo-workstation-discord-user-token",
+      "op://Personal/sskm6skq3mwnyqnhrmqwji6dne/TOKEN",
+      platform,
+    ),
+  ].join("\n");
+}
 
 export function readDiscordDaemonState(): Promise<DaemonState | null> {
   return readDaemonStateFile(STATE_PATH, (raw) => {
@@ -60,7 +75,10 @@ export function hasAutoStartDiscordTokens(
 // the entry script; in the compiled binary, process.execPath IS the toolkit
 // binary and re-invoking it directly is correct.
 function serveArgv(passwordLogin: boolean, userOnly: boolean): string[] {
-  const isCompiled = !path.basename(process.execPath).startsWith("bun");
+  const isCompiled = !path
+    .basename(process.execPath)
+    .toLowerCase()
+    .startsWith("bun");
   const argv = isCompiled
     ? [process.execPath, "discord", "serve"]
     : [process.execPath, "run", Bun.main, "discord", "serve"];
@@ -95,7 +113,7 @@ function assertDaemonCredentials(
     (botToken == null || botToken.length === 0) &&
     (userToken == null || userToken.length === 0)
   ) {
-    throw new Error(MISSING_TOKEN_MESSAGE);
+    throw new Error(formatMissingDiscordTokenMessage());
   }
 }
 

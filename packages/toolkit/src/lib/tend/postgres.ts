@@ -8,15 +8,17 @@ import {
   isUnderProtectedPrefix,
 } from "./paths.ts";
 import {
-  createPsqlSharedAdapter,
   isOwnerDeadOnThisHost,
   isPostgresServerProcess,
   parseClusterOwnerPidFile,
   readPostmasterInfo,
   resolveVerifiedPostmasterPid,
-  type SharedPostgresAdapter,
   sweepSharedPostgresDatabases,
 } from "./postgres-databases.ts";
+import {
+  createPsqlSharedAdapter,
+  type SharedPostgresAdapter,
+} from "./postgres/psql.ts";
 import { defaultCommandRunner, defaultTcpPortProbe } from "./process-probe.ts";
 import type {
   CommandRunner,
@@ -452,7 +454,10 @@ export async function sweepPostgres(
 
   if (isListening) {
     const adapter =
-      options.sharedAdapter ?? createPsqlSharedAdapter(sharedPort, runner);
+      options.sharedAdapter ??
+      createPsqlSharedAdapter(sharedPort, runner, {
+        platform: options.liveness.platform,
+      });
     inspectedCount += await sweepSharedPostgresDatabases({
       adapter,
       sharedPort,

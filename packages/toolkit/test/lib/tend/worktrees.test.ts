@@ -2,7 +2,10 @@ import { mkdir, mkdtemp, rm, utimes } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_WORKTREE_MIN_AGE_MS } from "#lib/tend/paths.ts";
+import {
+  DEFAULT_WORKTREE_MIN_AGE_MS,
+  normalizeHostPath,
+} from "#lib/tend/paths.ts";
 import type {
   CommandExecResult,
   LivenessSnapshot,
@@ -10,6 +13,7 @@ import type {
   SurfaceSweepResult,
 } from "#lib/tend/types.ts";
 import { sweepWorktrees } from "#lib/tend/worktrees.ts";
+import { discoverGitRepositories } from "#lib/tend/worktrees/discover.ts";
 import {
   directoryExists,
   parsePorcelainWorktrees,
@@ -74,6 +78,7 @@ async function runSweep(
     /** What `hc ls --json` reports when asked again before a removal. */
     readonly hcTerminalCwds?: ((repo: RepoFixture) => string[]) | null;
     readonly processes?: LivenessSnapshot["processes"];
+    readonly platform?: NodeJS.Platform;
   } = {},
 ): Promise<SweepHarness> {
   const root = await makeTempDir();
@@ -82,6 +87,7 @@ async function runSweep(
   const recorded: RecordedCommand[] = [];
   const result = await sweepWorktrees({
     liveness: makeLiveness({
+      ...(options.platform === undefined ? {} : { platform: options.platform }),
       hcAvailable: options.hcAvailable ?? true,
       protectedPaths: new Set(options.protectedPaths?.(repo)),
       processes: options.processes ?? new Map(),
@@ -409,12 +415,24 @@ function claudeProcess(processStart: string): OsProcessEntry {
   };
 }
 
-/** `ps -o lstart=` answering with one start time, whatever the pid. */
+/** `ps -o lstart=` (POSIX) or PowerShell CIM (win32) answering with one start time. */
 function processStartNow(start: string): MockRunnerOptions["override"] {
-  return (command) =>
-    command.argv[0] === "ps"
-      ? { exitCode: 0, stdout: `${start}\n`, stderr: "" }
-      : undefined;
+  return (command) => {
+    if (command.argv[0] === "ps") {
+      return { exitCode: 0, stdout: `${start}\n`, stderr: "" };
+    }
+    if (
+      command.argv[0] === "powershell" &&
+      command.argv.join(" ").includes("Win32_Process")
+    ) {
+      return {
+        exitCode: 0,
+        stdout: JSON.stringify({ CreationDate: start }),
+        stderr: "",
+      };
+    }
+    return;
+  };
 }
 
 describe("sweepWorktrees lock and liveness rechecks", () => {
@@ -450,6 +468,7 @@ describe("sweepWorktrees lock and liveness rechecks", () => {
     const { keepCategory, result, recorded } = await runSweep(
       [{ name: "agent", ageDays: 30, lock: LIVE_AGENT_LOCK }],
       {
+        platform: "darwin",
         processes: new Map([[4242, claudeProcess("Mon Nov 16 08:00:00 2026")]]),
         override: processStartNow("Thu Nov 20 10:11:12 2026"),
       },
@@ -459,6 +478,73 @@ describe("sweepWorktrees lock and liveness rechecks", () => {
     expect(recorded.filter((command) => command.argv[0] === "ps")).toEqual([
       expect.objectContaining({ argv: ["ps", "-o", "lstart=", "-p", "4242"] }),
     ]);
+  });
+
+  it("treats timed-out Windows worktree removal (exit 143) as removed when directory and metadata are gone (AI-944)", async () => {
+    let removedOnDisk = false;
+    const { repo, result } = await runSweep([{ name: "huge", ageDays: 10 }], {
+      platform: "win32",
+      override: (command) => {
+        if (
+          command.argv[0] === "git" &&
+          command.argv[1] === "worktree" &&
+          command.argv[2] === "remove"
+        ) {
+          // Simulate NTFS deletion finishing right as timeout SIGTERM fires (exit 143).
+          const targetPath = command.argv.at(-1) ?? "";
+          if (targetPath.length > 0) {
+            removedOnDisk = true;
+            Bun.spawnSync(
+              [
+                process.execPath,
+                "-e",
+                `import { rmSync } from "node:fs"; rmSync(${JSON.stringify(targetPath)}, { recursive: true, force: true });`,
+              ],
+              { windowsHide: true },
+            );
+          }
+          return { exitCode: 143, stdout: "", stderr: "", timedOut: true };
+        }
+        if (
+          removedOnDisk &&
+          command.argv[0] === "git" &&
+          command.argv[1] === "worktree" &&
+          command.argv[2] === "list"
+        ) {
+          return {
+            exitCode: 0,
+            stdout: `worktree ${command.cwd}\nHEAD aaaaaaaa\nbranch refs/heads/main\n`,
+            stderr: "",
+          };
+        }
+        return;
+      },
+    });
+    expect(removedOnDisk).toBe(true);
+    expect(result.actions).toEqual([
+      expect.objectContaining({
+        status: "removed",
+        candidate: expect.objectContaining({ target: repo.pathOf("huge") }),
+      }),
+    ]);
+  });
+
+  it("skips linked worktrees (with .git files) during repository discovery", async () => {
+    const root = await makeTempDir();
+    const mainRepo = path.join(root, "monorepo");
+    const linkedCheckout = path.join(root, "monorepo-linked-wt");
+    await mkdir(path.join(mainRepo, ".git"), { recursive: true });
+    await mkdir(linkedCheckout, { recursive: true });
+    await Bun.write(
+      path.join(linkedCheckout, ".git"),
+      `gitdir: ${path.join(mainRepo, ".git", "worktrees", "linked")}\n`,
+    );
+
+    const discovered = await discoverGitRepositories({
+      gitDirs: [root],
+      platform: process.platform,
+    });
+    expect(discovered).toEqual([mainRepo]);
   });
 
   it("asks Herdr again before each removal and skips a worktree a terminal has entered", async () => {
@@ -481,7 +567,9 @@ describe("sweepWorktrees lock and liveness rechecks", () => {
     expect(result.actions[0]?.detail).toContain(
       "live Herdr terminal appeared during the sweep: ",
     );
-    expect(result.actions[0]?.detail).toContain("entered/packages/app");
+    expect(
+      normalizeHostPath(result.actions[0]?.detail ?? "", process.platform),
+    ).toContain("entered/packages/app");
     expect(keepCategory("entered")).toBe("live Herdr terminal");
     expect(recorded.filter((command) => command.argv[0] === "hc")).toEqual([
       expect.objectContaining({ argv: ["hc", "ls", "--json"] }),

@@ -1,9 +1,15 @@
 import { readdir, rm, rmdir } from "node:fs/promises";
 import path from "node:path";
-import { canonicalizeExistingPath, isPathInside } from "./paths.ts";
+import {
+  canonicalizeExistingPath,
+  isPathInside,
+  normalizeHostPath,
+} from "./paths.ts";
 import type { CommandRunner } from "./types.ts";
 import {
+  directoryExists,
   isGitPathTooLongDeletionError,
+  parsePorcelainWorktrees,
   type WorktreePorcelainEntry,
 } from "./worktrees-git.ts";
 import type { RepoSweepContext } from "./worktrees-inspect.ts";
@@ -31,19 +37,85 @@ async function isWorktreeClean(
   return status.kind === "clean";
 }
 
+const WORKTREE_REMOVE_TIMEOUT_POSIX_MS = 600_000;
+const WORKTREE_REMOVE_TIMEOUT_WIN32_MS = 900_000;
+
+async function confirmRemovalCompletedAfterTimeout(options: {
+  readonly repoPath: string;
+  readonly wtPath: string;
+  readonly runner: CommandRunner;
+  readonly platform: NodeJS.Platform;
+}): Promise<boolean> {
+  if (await directoryExists(options.wtPath)) {
+    return false;
+  }
+  const normalizedTarget = normalizeHostPath(options.wtPath, options.platform);
+  const checkListed = async (): Promise<"gone" | "prunable" | "present"> => {
+    const listRes = await options.runner(
+      ["git", "worktree", "list", "--porcelain"],
+      { cwd: options.repoPath, timeoutMs: 5000 },
+    );
+    if (listRes.exitCode !== 0) {
+      return "present";
+    }
+    const match = parsePorcelainWorktrees(listRes.stdout).find(
+      (entry) =>
+        normalizeHostPath(entry.path, options.platform) === normalizedTarget,
+    );
+    if (match === undefined) {
+      return "gone";
+    }
+    return match.prunable ? "prunable" : "present";
+  };
+
+  const state = await checkListed();
+  if (state === "gone") {
+    return true;
+  }
+  if (state === "prunable") {
+    await options.runner(["git", "worktree", "prune"], {
+      cwd: options.repoPath,
+      timeoutMs: 5000,
+    });
+    return (await checkListed()) === "gone";
+  }
+  return false;
+}
+
 async function removeWorktreeDirectory(options: {
   readonly repoPath: string;
   readonly wtPath: string;
   /** Uncommitted work is already in a rescue ref. */
   readonly snapshotted: boolean;
   readonly runner: CommandRunner;
+  readonly platform: NodeJS.Platform;
 }): Promise<RemovalResult> {
-  const { repoPath, wtPath, snapshotted, runner } = options;
+  const { repoPath, wtPath, snapshotted, runner, platform } = options;
+  const timeoutMs =
+    platform === "win32"
+      ? WORKTREE_REMOVE_TIMEOUT_WIN32_MS
+      : WORKTREE_REMOVE_TIMEOUT_POSIX_MS;
   const rmRes = await runner(
     ["git", "worktree", "remove", ...(snapshotted ? ["--force"] : []), wtPath],
-    { cwd: repoPath, timeoutMs: 600_000 },
+    { cwd: repoPath, timeoutMs },
   );
   if (rmRes.exitCode === 0) {
+    return { ok: true };
+  }
+  // On Windows, deleting a large node_modules tree can finish right as the
+  // timeout signal (SIGTERM -> 143 or 124) arrives. Re-check disk + git
+  // metadata before reporting a false failure (AI-944).
+  const mayHaveTimedOut =
+    rmRes.timedOut === true || rmRes.exitCode === 143 || rmRes.exitCode === 124;
+  if (
+    mayHaveTimedOut &&
+    (await confirmRemovalCompletedAfterTimeout({
+      repoPath,
+      wtPath,
+      runner,
+      platform,
+    }))
+  ) {
     return { ok: true };
   }
   // Git cannot unlink over-long paths. Deleting the tree directly is safe
@@ -257,8 +329,10 @@ export async function applyWorktreeRemoval(options: {
   readonly decision: WorktreeDecision;
   readonly runner: CommandRunner;
   readonly nowMs: number;
+  readonly platform?: NodeJS.Platform | undefined;
 }): Promise<WorktreeRemovalOutcome> {
   const { repoPath, wt, decision, runner } = options;
+  const platform = options.platform ?? process.platform;
   const target: RemovalTarget = { wt, gitDir: options.gitDir, runner };
   const stale = await changedSinceInspection(target);
   if (stale !== null) {
@@ -300,6 +374,7 @@ export async function applyWorktreeRemoval(options: {
     wtPath: wt.path,
     snapshotted: decision.preserve.includes("dirty-snapshot"),
     runner,
+    platform,
   });
   if (!removed.ok) {
     return {

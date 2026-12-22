@@ -418,7 +418,7 @@ export async function collectLivenessSnapshot(
       extraAliases: options.hostAliases,
       runner,
     });
-  const [hcResult, processes] = await Promise.all([
+  const [hcResult, processes, forumState] = await Promise.all([
     collectHcTerminals({
       runner,
       homeDir,
@@ -428,6 +428,14 @@ export async function collectLivenessSnapshot(
     options.processesOverride === undefined
       ? snapshotOsProcesses({ runner, platform, nowMs })
       : Promise.resolve(new Map(options.processesOverride)),
+    resolveForumNoticeState({
+      fetchForumNotices: options.fetchForumNotices,
+      offline: options.offline === true,
+      localAliases: localHostAliases,
+      platform,
+      nowMs,
+      warnings,
+    }),
   ]);
   const herdrActivePaths = await collectHerdrActiveWorktrees({
     homeDir,
@@ -440,14 +448,6 @@ export async function collectLivenessSnapshot(
       processCwds.add(proc.cwd);
     }
   }
-  const forumState = await resolveForumNoticeState({
-    fetchForumNotices: options.fetchForumNotices,
-    offline: options.offline === true,
-    localAliases: localHostAliases,
-    platform,
-    nowMs,
-    warnings,
-  });
   const protectedPaths = mergeProtectedPaths(hcResult.terminals, [
     processCwds,
     herdrActivePaths,

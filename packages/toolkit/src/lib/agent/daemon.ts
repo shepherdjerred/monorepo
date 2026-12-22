@@ -90,7 +90,7 @@ export function agentDaemonLaunchAgent(
     logsDir: paths.logsDir,
     keepAlive: true,
     environment: {
-      PATH: `${path.join(paths.home, ".local", "bin")}:${HOMEBREW_JOB_PATH}`,
+      PATH: `${path.posix.join(paths.home, ".local", "bin")}:${HOMEBREW_JOB_PATH}`,
     },
   };
 }
