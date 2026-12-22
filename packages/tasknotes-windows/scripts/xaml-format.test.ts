@@ -76,6 +76,27 @@ describe("xaml-format gate", () => {
     expect(result.output).toContain("0 of 1 files pass format check");
   }, 120_000);
 
+  test("checks and writes repository LF line endings", async () => {
+    const crlfDirectory = path.join(fixtures, "crlf");
+    await mkdir(crlfDirectory);
+    const target = path.join(crlfDirectory, "LineEndings.xaml");
+    const expected = await readFile(formattedSource, "utf8");
+    const crlf = expected.replaceAll("\n", "\r\n");
+    await writeFile(target, crlf);
+
+    const rejected = await runGate("--source-root", crlfDirectory);
+    expect(rejected.exitCode).toBe(1);
+    expect(await readFile(target, "utf8")).toBe(crlf);
+
+    const formatted = await runScript([
+      "scripts/xaml-format.ts",
+      "--source-root",
+      crlfDirectory,
+    ]);
+    expect(formatted.exitCode, formatted.output).toBe(0);
+    expect(await readFile(target, "utf8")).toBe(expected);
+  }, 120_000);
+
   test("fails when no XAML files are found", async () => {
     const result = await runGate("--source-root", emptyDirectory);
     expect(result.exitCode).not.toBe(0);
@@ -90,7 +111,7 @@ describe("xaml-format gate", () => {
 
   test("the real sources are formatted", async () => {
     const result = await runGate();
-    expect(result.exitCode).toBe(0);
+    expect(result.exitCode, result.output).toBe(0);
     expect(result.output).toContain("10 of 10 files pass format check");
   }, 120_000);
 });

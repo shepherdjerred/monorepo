@@ -244,7 +244,8 @@ describe("prepared-notice production input verification", () => {
     const runGate = async () => {
       const command = Bun.spawn(
         [
-          "dotnet",
+          process.execPath,
+          path.join(import.meta.dir, "dotnet.ts"),
           "msbuild",
           gateProject,
           "-target:VerifyPreparedFacetNotices",

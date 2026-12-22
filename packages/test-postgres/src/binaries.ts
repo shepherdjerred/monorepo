@@ -1,17 +1,7 @@
 import path from "node:path";
+import type { CommandRunner, RunResult, SyncStdioOptions } from "./stdio.ts";
 
 export const POSTGRES_MAJOR = 18;
-
-export type RunResult = {
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-};
-
-export type CommandRunner = (
-  argv: readonly string[],
-  env?: Readonly<Record<string, string>>,
-) => RunResult;
 
 export function sanitizedEnv(
   overrides?: Readonly<Record<string, string | undefined>>,
@@ -28,7 +18,7 @@ export function sanitizedEnv(
 
 export function runCommandSync(
   argv: readonly string[],
-  options?: {
+  options?: SyncStdioOptions & {
     readonly cwd?: string | undefined;
     readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   },
@@ -36,14 +26,15 @@ export function runCommandSync(
   const result = Bun.spawnSync([...argv], {
     ...(options?.cwd === undefined ? {} : { cwd: options.cwd }),
     env: sanitizedEnv(options?.env),
-    stdout: "pipe",
-    stderr: "pipe",
+    ...(options?.stdin === undefined ? {} : { stdin: options.stdin }),
+    stdout: options?.stdout ?? "pipe",
+    stderr: options?.stderr ?? "pipe",
     windowsHide: true,
   });
   return {
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout === undefined ? "" : result.stdout.toString(),
+    stderr: result.stderr === undefined ? "" : result.stderr.toString(),
   };
 }
 

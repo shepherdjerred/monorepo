@@ -27,7 +27,7 @@
  * binaries for a host run must be installed locally (`bunx playwright install`).
  */
 
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp } from "node:fs/promises";
 import path from "node:path";
 import { ciImageDefinition } from "../ci/scripts/images/build-ci-image-core.ts";
 import {
@@ -36,6 +36,16 @@ import {
   type PlaywrightSelection,
 } from "../ci/scripts/selection/playwright-targets.ts";
 import { loadWorkspaces } from "../ci/scripts/selectors/select-image-targets-workspaces.ts";
+import {
+  checkDockerTransport,
+  formatDockerTransportError,
+} from "./lib/preflight/desktop-preflight.ts";
+import { assertDockerDiskSpace } from "./lib/preflight/docker-disk-preflight.ts";
+import {
+  finishLinuxRun,
+  linuxCloneCommands,
+  linuxScratchRoot,
+} from "./lib/preflight/e2e-linux.ts";
 
 const RUNNER = "ci/scripts/selection/run-playwright.ts";
 const SCOUT_AUDIT = "packages/scout-for-lol/packages/design-audit";
@@ -115,8 +125,8 @@ export function e2eAffectedEnvironment(
     ...environment,
     CI: "true",
     CI_CHANGED_BASE: changedBase,
-    // The runner installs through ci/scripts/bun-install.sh, which refuses to
-    // guess between the in-cluster shared cache and a local one.
+    // The runner handles local installs in TypeScript and refuses to guess
+    // between the in-cluster shared cache and a local one.
     BUN_INSTALL_LOCK_MODE: "local",
     BUN_CACHE_LOCK_FILE: undefined,
     // A parent CI pipeline must not turn this into a push or manual build.
@@ -191,13 +201,17 @@ export function dockerRunArguments(options: {
   readonly image: string;
   readonly cloneDir: string;
   readonly changedBase: string;
-  /** The host user, who must own what the container leaves in the clone. */
-  readonly hostUser: { readonly uid: number; readonly gid: number };
+  /** The host user, who must own what the container leaves in the clone (POSIX hosts). */
+  readonly hostUser?: { readonly uid: number; readonly gid: number };
   readonly scoutGoldens?: Readonly<Record<string, string | undefined>>;
 }): string[] {
-  const { uid, gid } = options.hostUser;
-  if (!Number.isInteger(uid) || !Number.isInteger(gid) || uid < 0 || gid < 0)
-    throw new Error("the host uid and gid must be non-negative integers");
+  let chownTrap = "";
+  if (options.hostUser !== undefined) {
+    const { uid, gid } = options.hostUser;
+    if (!Number.isInteger(uid) || !Number.isInteger(gid) || uid < 0 || gid < 0)
+      throw new Error("the host uid and gid must be non-negative integers");
+    chownTrap = `trap 'chown -R ${uid.toString()}:${gid.toString()} /workspace' EXIT; `;
+  }
   const browserCommand =
     options.scoutGoldens === undefined
       ? `bun --no-install ${RUNNER}`
@@ -206,6 +220,7 @@ export function dockerRunArguments(options: {
     "run",
     "--rm",
     "--init",
+    "--shm-size=1g",
     // The CI image is published for linux/amd64 only, and CI's baselines are
     // amd64: Apple silicon hosts run it emulated.
     "--platform",
@@ -225,8 +240,8 @@ export function dockerRunArguments(options: {
       ? []
       : scoutGoldenEnvironment(options.scoutGoldens)),
     // The container runs as root (the image is built for that), so the clone
-    // would fill with root-owned files that the host user cannot delete; the
-    // script below hands it back to the host user on every exit.
+    // would fill with root-owned files that the host user cannot delete; on
+    // POSIX hosts the trap below hands it back to the host user on every exit.
     ...env("GIT_CONFIG_COUNT", "1"),
     ...env("GIT_CONFIG_KEY_0", "safe.directory"),
     ...env("GIT_CONFIG_VALUE_0", "/workspace"),
@@ -235,42 +250,8 @@ export function dockerRunArguments(options: {
     "-euo",
     "pipefail",
     "-c",
-    `trap 'chown -R ${uid.toString()}:${gid.toString()} /workspace' EXIT; MISE_TOOLCHAIN_SCOPE=postgres . ci/scripts/toolchain.sh && ${browserCommand}`,
+    `${chownTrap}MISE_TOOLCHAIN_SCOPE=postgres . ci/scripts/toolchain.sh && ${browserCommand}`,
   ];
-}
-
-/**
- * The outcome of a `--linux` run once the container has exited. The test
- * result alone decides the exit code: removing the scratch clone is
- * housekeeping, so a failure there is a warning that names the path, never a
- * test failure.
- */
-export async function finishLinuxRun(
-  status: number,
-  cloneDir: string,
-  remove: (directory: string) => Promise<void> = (directory) =>
-    rm(directory, { recursive: true, force: true }),
-): Promise<{ status: number; messages: string[] }> {
-  if (status !== 0) {
-    return {
-      status,
-      messages: [
-        `Browser E2E (linux) failed; the clone with test results and JUnit reports is kept at ${cloneDir}`,
-      ],
-    };
-  }
-  try {
-    await remove(cloneDir);
-    return { status, messages: [] };
-  } catch (error: unknown) {
-    const reason = error instanceof Error ? error.message : String(error);
-    return {
-      status,
-      messages: [
-        `warning: the tests passed, but the scratch clone could not be removed (${reason}); delete ${cloneDir} by hand`,
-      ],
-    };
-  }
 }
 
 async function capture(
@@ -407,45 +388,38 @@ async function runInLinuxImage(
   changedBase: string,
   scoutGoldens?: Readonly<Record<string, string | undefined>>,
 ): Promise<number> {
-  let dockerFailure: string | null = null;
-  try {
-    const docker = await capture([
-      "docker",
-      "version",
-      "--format",
-      "{{.Server.Version}}",
-    ]);
-    if (docker.exitCode !== 0) dockerFailure = docker.stderr.trim();
-  } catch {
-    dockerFailure = "docker is not installed";
+  const dockerTransport = await checkDockerTransport();
+  if (dockerTransport.status !== "ready") {
+    throw new Error(formatDockerTransportError(dockerTransport));
   }
-  if (dockerFailure !== null) {
-    throw new Error(
-      `--linux needs Docker, and \`docker version\` failed: ${dockerFailure}`,
-    );
-  }
+  const scratchRoot = linuxScratchRoot();
+  await assertDockerDiskSpace({ scratchPath: scratchRoot });
   const image = pinnedPlaywrightImage(
     await Bun.file(path.join(REPO_ROOT, "ci/ci-playwright/DIGEST")).text(),
   );
   const { stdout: headOutput } = await capture(["git", "rev-parse", "HEAD"]);
   const head = headOutput.trim();
-  // A clean clone of HEAD: the host's node_modules hold macOS binaries, and a
+  // A clean clone of HEAD: the host's node_modules hold host binaries, and a
   // bind-mounted checkout would have the container's install overwrite them.
-  const scratchRoot = path.join(REPO_ROOT, ".turbo", "e2e-affected-linux");
   await mkdir(scratchRoot, { recursive: true });
   const cloneDir = await mkdtemp(path.join(scratchRoot, "clone-"));
-  for (const command of [
-    ["git", "clone", "--quiet", "--no-checkout", REPO_ROOT, cloneDir],
-    ["git", "-C", cloneDir, "checkout", "--quiet", "--detach", head],
-  ]) {
+  for (const command of linuxCloneCommands({
+    repoRoot: REPO_ROOT,
+    cloneDir,
+    head,
+  })) {
     const result = await capture(command);
     if (result.exitCode !== 0)
       throw new Error(`${command.join(" ")} failed: ${result.stderr.trim()}`);
   }
   console.log(`Browser E2E (linux): ${image}`);
-  const { getuid, getgid } = process;
-  if (getuid === undefined || getgid === undefined)
-    throw new Error("--linux needs a POSIX host to map file ownership");
+  let hostUser: { readonly uid: number; readonly gid: number } | undefined;
+  if (process.platform !== "win32") {
+    const { getuid, getgid } = process;
+    if (getuid === undefined || getgid === undefined)
+      throw new Error("--linux needs a POSIX host to map file ownership");
+    hostUser = { uid: getuid.call(process), gid: getgid.call(process) };
+  }
   const container = await stream(
     [
       "docker",
@@ -453,7 +427,7 @@ async function runInLinuxImage(
         image,
         cloneDir,
         changedBase,
-        hostUser: { uid: getuid.call(process), gid: getgid.call(process) },
+        ...(hostUser === undefined ? {} : { hostUser }),
         ...(scoutGoldens === undefined ? {} : { scoutGoldens }),
       }),
     ],

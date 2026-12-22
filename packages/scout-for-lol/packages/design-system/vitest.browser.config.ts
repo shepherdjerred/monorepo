@@ -6,5 +6,9 @@ import { scoutBrowserTestConfig } from "./src/storybook/browser-config.ts";
 export default scoutBrowserTestConfig({
   packageName: packageJson.name,
   plugins: [scoutAssetsPlugin()],
-  provider: playwright(),
+  provider: playwright({
+    launchOptions: {
+      args: ["--disable-dev-shm-usage"],
+    },
+  }),
 });

@@ -70,12 +70,12 @@ describe("cross-platform synchronous migration hashing and version reads", () =>
       { isRoot: false, platform: "win32" },
     );
     expect(roots).toEqual([
-      path.join(
+      path.win32.join(
         String.raw`C:\Users\Jerred\AppData\Local`,
         "monorepo-test-pg",
         "18",
       ),
-      path.join(
+      path.win32.join(
         String.raw`C:\Users\Jerred`,
         ".cache",
         "monorepo-test-pg",

@@ -19,17 +19,21 @@ import {
   partitionPlaywrightSelection,
   type PlaywrightPartition,
 } from "./playwright-partition.ts";
+import { runPlaywrightInstall } from "./playwright-install.ts";
 
 const REPORT_PATH = "playwright-selection-report.json";
 
 type TaskCache = Record<string, string>;
 
-async function run(command: readonly string[]): Promise<number> {
+async function run(
+  command: readonly string[],
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): Promise<number> {
   const child = Bun.spawn([...command], {
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
-    env: Bun.env,
+    env,
     windowsHide: true,
   });
   return child.exited;
@@ -229,11 +233,7 @@ async function installPlaywrightDependencies(
   if (selectedPackages.some((name) => name.startsWith("@scout-for-lol/"))) {
     installFilters.add("scout-for-lol");
   }
-  return run([
-    "ci/scripts/bun-install.sh",
-    "--frozen-lockfile",
-    ...[...installFilters].flatMap((name) => ["--filter", name]),
-  ]);
+  return runPlaywrightInstall(installFilters);
 }
 
 async function assertExecutedBrowserReports(

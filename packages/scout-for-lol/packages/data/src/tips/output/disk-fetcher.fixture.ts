@@ -21,7 +21,7 @@ export const diskTipsFetcher: ChampionTipsFetcher = async (url) => {
     GENERATED,
     decodeURIComponent(url.slice(prefix.length)),
   );
-  if (!file.startsWith(`${GENERATED}/`)) {
+  if (!file.startsWith(`${GENERATED}${path.sep}`)) {
     return new Response("Not found", { status: 404 });
   }
   try {

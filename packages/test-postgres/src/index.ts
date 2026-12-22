@@ -4,12 +4,14 @@ import * as migrated from "./migrated.ts";
 import * as owner from "./owner.ts";
 import * as postmaster from "./postmaster.ts";
 import * as server from "./server.ts";
+import type * as stdio from "./stdio.ts";
 import * as sweep from "./sweep.ts";
 import * as templates from "./templates.ts";
 
-export type CommandRunner = binaries.CommandRunner;
+export type CommandRunner = stdio.CommandRunner;
 export type DiscoveredPostgresBinaries = binaries.DiscoveredPostgresBinaries;
-export type RunResult = binaries.RunResult;
+export type RunResult = stdio.RunResult;
+export type SyncStdio = stdio.SyncStdio;
 
 export type DatabaseOwner = owner.DatabaseOwner;
 export type OwnerProcessState = owner.OwnerProcessState;
