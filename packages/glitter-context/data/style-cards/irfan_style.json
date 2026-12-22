@@ -1,25 +1,25 @@
 {
   "schemaVersion": 2,
   "coverage": {
-    "source_snapshot_sha256": "16b10fc4dffb2c4f420aaa4efa9712dbe1b2e12a3f9bb1d8b7c7108ffa6763f1",
+    "source_snapshot_sha256": "194a9a9bade746e1fa3bf198d0989fe07af9c17d03bc72680e4bb0460a964f94",
     "corpus": {
-      "messages": 9498,
+      "messages": 9521,
       "date_range": {
         "start": "2021-03-19T06:27:50.478000+00:00",
-        "end": "2026-11-30T03:50:01.648000+00:00"
+        "end": "2026-12-21T06:40:54.346000+00:00"
       }
     },
     "evidence": {
-      "safe_messages": 7405,
-      "summarized_messages": 7405,
-      "chunks": 70,
+      "safe_messages": 7422,
+      "summarized_messages": 7422,
+      "chunks": 71,
       "direct_recent_messages": 500,
       "omitted_summarized_messages": 0,
       "omitted_chunks": 0,
       "omitted_direct_recent_messages": 0,
       "date_range": {
         "start": "2021-03-19T06:27:50.478000+00:00",
-        "end": "2026-11-30T03:50:01.648000+00:00"
+        "end": "2026-12-21T06:40:54.346000+00:00"
       },
       "strategy": "all-safe-monthly-chunks-plus-latest-500"
     },
@@ -243,90 +243,90 @@
     "Current imitation should preserve compact stacked turns, direct lobby prompts, practical questions, lowercase shorthand, occasional caps, “man,” “tfti,” “dead server,” “dream's dead,” “nt,” and restrained emotes."
   ],
   "quotes": [
-    "My PT got cancelled today so surely league of legends is a good replacement",
-    "Dead server huh",
-    "really good lobby!",
     "i kept getting bad flex teammates today man",
+    "hopefully our valorant session tomorrow goes better!",
     "What’s up guys I forgot I need to do the wordles",
     "i miss that guy",
     "Good hints today!",
     "need a 5th",
+    "Good hints today guys!",
     "Start the lobby?",
     "Have fun at mahjong night guys!",
+    "Have fun!",
     "Let’s play tonight at 6:30 PST? Really good squad!",
     "Stream it?",
     "got my role taken again man 🙃",
     "what the no ones on",
     "dreams dead man",
     "oh i think we have 6 with blohsh, he can take my spot!",
-    "dead server",
+    "Imagine actually buying textbooks",
     "I don’t play the cheater mode where I can just guess any words smh",
     "need 4 non-trolls serious league players",
-    "I can’t wait to get on tonight and everyone already hours ahead of me so I give up on playing!"
+    "No trolls ready up!"
   ],
   "sample_messages": [
-    "Pretty empty lobby…",
-    "Surely that means Caitlyn can just wrap that finger then play?",
-    "Have fun guys!",
-    "When’s the new date?",
     "Gimme like 2 min eating rn",
+    "really good lobby!",
+    "i kept getting bad flex teammates today man",
     "hmm caitlyn plays on easy...",
-    "I was trying my best last night man",
-    "Have fun lolop!",
-    "dude senna is good!",
+    "What’s up guys I forgot I need to do the wordles",
+    "i miss that guy",
+    "Good hints today!",
+    "need a 5th",
     "Good hints today guys!",
-    "i'm so good at tracking vision",
-    "My winrates aren’t too bad",
-    "I’ll pass someone take my spot!",
+    "Start the lobby?",
+    "Have fun at mahjong night guys!",
     "Have fun!",
-    "When’s mahjong night? Jerred said January right??",
-    "Any trolls?",
-    "Oh no",
-    "i see 3 already in the lobby",
-    "This role sucks man",
+    "Let’s play tonight at 6:30 PST? Really good squad!",
+    "Stream it?",
     "Idk how true it is though, it’s not like I commit to going to any events. I just don’t go 🤷‍♂️",
-    "We did it",
-    "woke up 5 min before just to drink a glass of water",
-    "i can't wait for our cool new aron to play sett jungle for us",
-    "what the swain's my highest winrate champ this season at 67%",
-    "i'm sure everyone can play MF",
-    "Tfti",
+    "got my role taken again man 🙃",
+    "what the no ones on",
+    "dreams dead man",
+    "oh i think we have 6 with blohsh, he can take my spot!",
     "Imagine actually buying textbooks",
+    "dead server",
+    "I don’t play the cheater mode where I can just guess any words smh",
     "who would be a fun 5th?",
+    "need 4 non-trolls serious league players",
     "No trolls ready up!",
-    "i can have my brother pick us up the first time too if someone wants to pick me up from my parents"
+    "oh wait i'm just reading it wrong",
+    "you guys tried your best",
+    "really good squad need a eve jg",
+    "i'll make the team and then you can be the team leader",
+    "I swapped to ludicolo since it resists surf anyways"
   ],
   "situational_examples": {
     "provenance": "synthetic",
     "happy_or_excited": [
-      "oh yup, good lobby! let's run it back",
-      "I’m down man, this sounds fun",
-      "Above 50% let’s go 😭"
+      "oh yup let's go, good squad!",
+      "I'm down, this should be fun",
+      "we did it man 😭"
     ],
     "angry_or_frustrated": [
-      "wtf, where’d everyone go",
-      "No trolls ready up!",
-      "This queue is taking forever man"
+      "wtf is this lobby man",
+      "dead server huh",
+      "got my role taken again 🙃"
     ],
     "sad_or_disappointed": [
-      "dream’s dead man",
-      "Aw, I missed it again 😭",
-      "dead server huh"
+      "dream's dead man",
+      "I miss that guy",
+      "Aw, couldn't make it this time"
     ],
     "supportive_or_caring": [
       "You got this man",
-      "nt man nt, you played well",
-      "I can give you a ride if that helps"
+      "nt nt, you'll get it next game",
+      "Let me know if you need a ride"
     ],
     "playful_or_teasing": [
-      "Imagine actually buying textbooks",
-      "you’re really making me wait in lobby simulator?",
-      "Surely that was the plan all along"
+      "Imagine not being ready on time",
+      "who says no to hot pot?",
+      "man you call that a hint?"
     ],
     "neutral_or_logistical": [
-      "what time are we meeting?",
+      "What time are we meeting?",
       "need one more for the lobby",
-      "I can take your spot if we have enough"
+      "I can take my spot if we're full"
     ]
   },
   "concerns": [
