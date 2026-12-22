@@ -10,12 +10,40 @@ import {
   classifyActivityFailure,
   sanitizeActivityFailureTags,
 } from "./activity-reports/failure-tags.ts";
+import { HA_ENTITY_NOT_FOUND_ERROR_TYPE } from "#shared/infra/ha-errors.ts";
+
+const UNBOUNDED_RETRY_REPORT_ATTEMPT = 3;
+const EXPECTED_HANDLED_APPLICATION_FAILURE_TYPES: ReadonlySet<string> = new Set(
+  [HA_ENTITY_NOT_FOUND_ERROR_TYPE],
+);
 
 const activityCapture = new AsyncLocalStorage<Set<unknown>>();
 type ReportActivityError = (
   message: string,
   tags: Record<string, string>,
 ) => void;
+
+function isExpectedHandledFailure(error: unknown): boolean {
+  return (
+    error instanceof ApplicationFailure &&
+    error.type !== null &&
+    error.type !== undefined &&
+    EXPECTED_HANDLED_APPLICATION_FAILURE_TYPES.has(error.type)
+  );
+}
+
+function shouldReportAttempt(
+  info: { attempt: number; maximumAttempts?: number | undefined },
+  error: unknown,
+): boolean {
+  if (error instanceof ApplicationFailure && error.nonRetryable === true) {
+    return true;
+  }
+  if (info.maximumAttempts !== undefined && info.maximumAttempts > 0) {
+    return info.attempt >= info.maximumAttempts;
+  }
+  return info.attempt === UNBOUNDED_RETRY_REPORT_ATTEMPT;
+}
 
 export function markActivityReported(error: unknown): void {
   activityCapture.getStore()?.add(error);
@@ -77,12 +105,8 @@ export async function reportActivityFailure(
     } catch (error: unknown) {
       if (
         !wasReported(error) &&
-        (info.attempt === 1 ||
-          (info.maximumAttempts !== undefined &&
-            info.maximumAttempts > 0 &&
-            info.attempt >= info.maximumAttempts) ||
-          (error instanceof ApplicationFailure &&
-            error.nonRetryable === true)) &&
+        !isExpectedHandledFailure(error) &&
+        shouldReportAttempt(info, error) &&
         !(error instanceof CancelledFailure) &&
         !(error instanceof CompleteAsyncError)
       ) {

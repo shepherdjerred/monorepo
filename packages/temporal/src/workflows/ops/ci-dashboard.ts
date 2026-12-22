@@ -7,7 +7,7 @@ const { collectAndPublishCiDashboard } =
     taskQueue: TASK_QUEUES.OPS,
     startToCloseTimeout: "60 seconds",
     scheduleToCloseTimeout: "65 seconds",
-    retry: { maximumAttempts: 1 },
+    retry: { maximumAttempts: 2, initialInterval: "5 seconds" },
   });
 
 const { refreshCiDashboardTimings } = proxyActivities<OpsCiDashboardActivities>(

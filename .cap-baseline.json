@@ -564,7 +564,6 @@
     "packages/temporal/src/activities/maintenance/link-rot/link-rot-remediation.ts#verifyLinkRotRemediation": 17,
     "packages/temporal/src/activities/maintenance/main-vuln-scan-report.ts#buildMainVulnScanReport": 18,
     "packages/temporal/src/activities/maintenance/workflow-failure/workflow-failure-watch.ts#advanceRecoveryCheckpoint": 19,
-    "packages/temporal/src/activities/maintenance/workflow-failure/workflow-task-failure-history.ts#extractWorkflowTaskFailureFromHistory": 16,
     "packages/temporal/src/activities/ops/ai/provider-spend.ts#projectSpendSignal": 16,
     "packages/temporal/src/activities/ops/alerts.ts#alertGroupSignal": 16,
     "packages/temporal/src/activities/ops/ci-dashboard/collect.ts#jobsSample": 19,

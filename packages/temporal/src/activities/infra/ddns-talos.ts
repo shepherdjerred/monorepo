@@ -1,3 +1,4 @@
+import { PROD_NODE_INTERNAL_IP } from "homelab/src/node-addresses.ts";
 import { z } from "zod/v4";
 import { splitJsonDocuments } from "#activities/ops/talos.ts";
 
@@ -22,7 +23,15 @@ const Ipv6Cidr = z.cidrv6();
 
 async function readTalos(resource: string): Promise<unknown[]> {
   const child = Bun.spawn(
-    ["talosctl", "--nodes", "torvalds", "get", resource, "-o", "json"],
+    [
+      "talosctl",
+      "--nodes",
+      PROD_NODE_INTERNAL_IP,
+      "get",
+      resource,
+      "-o",
+      "json",
+    ],
     { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const timeout = setTimeout(() => {

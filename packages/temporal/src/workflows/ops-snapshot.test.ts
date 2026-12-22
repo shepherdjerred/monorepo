@@ -227,4 +227,28 @@ describe("Hub CI scheduled workflows", () => {
     },
     60_000,
   );
+
+  test("runOpsCiDashboard retries a transient publish failure once", async () => {
+    const environment = getEnvironment();
+    let calls = 0;
+    await runWorkflowWithActivityWorker(environment, {
+      activityTaskQueue: TASK_QUEUES.OPS,
+      workflowPath,
+      activities: {
+        collectAndPublishCiDashboard: () => {
+          calls += 1;
+          if (calls === 1) {
+            throw new Error("Hub restarting (503)");
+          }
+        },
+      },
+      execute: () =>
+        environment.client.workflow.execute(runOpsCiDashboard, {
+          args: [],
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+          workflowId: `test-hub-ci-retry-${crypto.randomUUID()}`,
+        }),
+    });
+    expect(calls).toBe(2);
+  }, 60_000);
 });
