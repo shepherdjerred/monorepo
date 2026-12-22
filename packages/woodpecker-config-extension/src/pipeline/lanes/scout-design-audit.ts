@@ -110,6 +110,7 @@ const SURFACES = [
       `${SCOUT}/packages/frontend/**`,
       "packages/astro-opengraph-images/**",
     ],
+    shards: 1,
   },
   {
     surface: "docs",
@@ -118,38 +119,55 @@ const SURFACES = [
       `${SCOUT}/packages/docs-site/**`,
       "packages/astro-opengraph-images/**",
     ],
+    shards: 1,
   },
   {
     surface: "app",
     label: "Scout design audit (app)",
     inputs: [`${SCOUT}/packages/app/**`],
+    // The app surface runs ~152 golden cases sequentially on one Playwright
+    // worker (10-19m unsharded); splitting into two parallel shards keeps it
+    // off the Merge Train critical path.
+    shards: 2,
   },
 ] as const;
 
 /**
- * The pull-request subset: one workflow per touched surface. Public and docs
- * start the session backend for their `/trpc` proxy. Each workflow checks its
- * committed goldens.
+ * The pull-request subset: one workflow per touched surface (or parallel shards
+ * for the larger app surface). Public and docs start the session backend for
+ * their `/trpc` proxy. Each workflow checks its committed goldens.
  */
 export function scoutDesignAuditPullRequestSteps(images: CiImages): CiStep[] {
-  return SURFACES.map(({ surface, label, inputs }) => ({
-    key: `scout-design-audit-${surface}`,
-    label,
-    image: images.playwright,
-    events: ["pull_request"],
-    commands: designAuditCommands({
-      SCOUT_DESIGN_AUDIT_SURFACES: surface,
-      SCOUT_DESIGN_AUDIT_GOLDEN_ONLY: "true",
-      SCOUT_DESIGN_AUDIT_PROJECTS: "chromium-desktop,chromium-mobile",
-      // One unsharded pass; the surface's golden routes are a small subset.
-      SCOUT_DESIGN_AUDIT_SHARD_COUNT: "1",
+  return SURFACES.flatMap(({ surface, label, inputs, shards }) =>
+    Array.from({ length: shards }, (_, index) => {
+      const shard = index + 1;
+      const sharded = shards > 1;
+      return {
+        key: sharded
+          ? `scout-design-audit-${surface}-${String(shard)}`
+          : `scout-design-audit-${surface}`,
+        label: sharded
+          ? `${label} (${String(shard)}/${String(shards)})`
+          : label,
+        image: images.playwright,
+        events: ["pull_request"],
+        commands: designAuditCommands({
+          SCOUT_DESIGN_AUDIT_SURFACES: surface,
+          SCOUT_DESIGN_AUDIT_GOLDEN_ONLY: "true",
+          SCOUT_DESIGN_AUDIT_PROJECTS: "chromium-desktop,chromium-mobile",
+          SCOUT_DESIGN_AUDIT_SHARD_COUNT: String(shards),
+          ...(sharded
+            ? { SCOUT_DESIGN_AUDIT_SHARDS: `${String(shard)}-${String(shard)}` }
+            : {}),
+        }),
+        timeoutMinutes: 45,
+        resources: BROWSER_TIER,
+        volumes: AUDIT_VOLUMES,
+        secrets: AUDIT_SECRETS,
+        changed: { include: [...SHARED_INPUTS, ...inputs] },
+      };
     }),
-    timeoutMinutes: 45,
-    resources: BROWSER_TIER,
-    volumes: AUDIT_VOLUMES,
-    secrets: AUDIT_SECRETS,
-    changed: { include: [...SHARED_INPUTS, ...inputs] },
-  }));
+  );
 }
 
 /**

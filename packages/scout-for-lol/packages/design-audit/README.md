@@ -69,13 +69,13 @@ Woodpecker runs the audit in the pinned `ci-playwright` image
 
 - `scout-design-audit-nightly` runs `test:e2e:ci` for the whole matrix as a
   workflow of the nightly extended request on main. A failure fails the request.
-- `scout-design-audit-public`, `-docs` and `-app` run on pull requests that
-  touch a surface or its shared dependencies. The seeded backend and its boot,
-  shared data, the design system, this package (including goldens), and the
-  Playwright image select all three. Each workflow checks its surface's
-  `@golden` routes on Chromium desktop and mobile. The public and docs
-  workflows proxy session requests to the seeded backend. The app workflow
-  also starts the SPA.
+- `scout-design-audit-public`, `-docs`, and two parallel app shards (`-app-1`,
+  `-app-2`) run on pull requests that touch a surface or its shared
+  dependencies. The seeded backend and its boot, shared data, the design
+  system, this package (including goldens), and the Playwright image select all
+  surfaces. Each workflow checks its surface's `@golden` routes on Chromium
+  desktop and mobile. The public and docs workflows proxy session requests to
+  the seeded backend. The app workflows also start the SPA.
 
 `SCOUT_DESIGN_AUDIT_SURFACES`, `SCOUT_DESIGN_AUDIT_GOLDEN_ONLY`,
 `SCOUT_DESIGN_AUDIT_PROJECTS` and `SCOUT_DESIGN_AUDIT_SHARD_COUNT` narrow
