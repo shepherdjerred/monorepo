@@ -54,12 +54,24 @@ function isFetchCallee(expr: ts.Expression): boolean {
   );
 }
 
-function isConnectionConnectCallee(expr: ts.Expression): boolean {
-  return (
-    ts.isPropertyAccessExpression(expr) &&
+function isConnectionConnectCallee(
+  expr: ts.Expression,
+  temporalSdkNamespaces: ReadonlySet<string>,
+): boolean {
+  if (!ts.isPropertyAccessExpression(expr) || expr.name.text !== "connect") {
+    return false;
+  }
+  if (
     ts.isIdentifier(expr.expression) &&
-    expr.expression.text === "Connection" &&
-    expr.name.text === "connect"
+    expr.expression.text === "Connection"
+  ) {
+    return true;
+  }
+  return (
+    ts.isPropertyAccessExpression(expr.expression) &&
+    ts.isIdentifier(expr.expression.expression) &&
+    temporalSdkNamespaces.has(expr.expression.expression.text) &&
+    expr.expression.name.text === "Connection"
   );
 }
 
@@ -89,13 +101,11 @@ function spreadCarriesSignal(expr: ts.Expression): boolean {
   }
   if (ts.isConditionalExpression(inner)) {
     return (
-      spreadCarriesSignal(inner.whenTrue) ||
+      spreadCarriesSignal(inner.whenTrue) &&
       spreadCarriesSignal(inner.whenFalse)
     );
   }
-  // Spreading an identifier or property expression like `...init` or `...options`
-  // forwards a caller-supplied RequestInit in a pass-through wrapper.
-  return !ts.isLiteralExpression(inner);
+  return false;
 }
 
 function checkFetchCall(
@@ -129,11 +139,69 @@ function checkFetchCall(
   return undefined;
 }
 
+function collectClientNamespaceImports(sf: ts.SourceFile): {
+  clientNamespaces: Set<string>;
+  temporalSdkNamespaces: Set<string>;
+} {
+  const clientNamespaces = new Set<string>();
+  const temporalSdkNamespaces = new Set<string>();
+  for (const stmt of sf.statements) {
+    if (
+      !ts.isImportDeclaration(stmt) ||
+      !ts.isStringLiteral(stmt.moduleSpecifier)
+    ) {
+      continue;
+    }
+    const bindings = stmt.importClause?.namedBindings;
+    if (bindings === undefined || !ts.isNamespaceImport(bindings)) continue;
+    if (stmt.moduleSpecifier.text === "#client") {
+      clientNamespaces.add(bindings.name.text);
+    } else if (stmt.moduleSpecifier.text === "@temporalio/client") {
+      temporalSdkNamespaces.add(bindings.name.text);
+    }
+  }
+  return { clientNamespaces, temporalSdkNamespaces };
+}
+
+function checkCallExpression(
+  node: ts.CallExpression,
+  file: string,
+  sf: ts.SourceFile,
+  temporalSdkNamespaces: ReadonlySet<string>,
+): ActivityReliabilityViolation | undefined {
+  if (isConnectionConnectCallee(node.expression, temporalSdkNamespaces)) {
+    return {
+      file,
+      line: lineNumber(sf, node),
+      rule: "activity-shared-temporal-client",
+      detail:
+        "Activity calls Connection.connect(); use withBoundedTemporalClient or withBoundedTemporalReadClient instead",
+    };
+  }
+  if (
+    ts.isIdentifier(node.expression) &&
+    FORBIDDEN_ACTIVITY_CLIENT_EXPORTS.has(node.expression.text)
+  ) {
+    return {
+      file,
+      line: lineNumber(sf, node),
+      rule: "activity-shared-temporal-client",
+      detail: `Activity calls ${node.expression.text}(); use withBoundedTemporalClient or withBoundedTemporalReadClient instead`,
+    };
+  }
+  if (isFetchCallee(node.expression)) {
+    return checkFetchCall(node, file, sf);
+  }
+  return undefined;
+}
+
 function checkActivitySource(
   file: string,
   source: string,
 ): ActivityReliabilityViolation[] {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const { clientNamespaces, temporalSdkNamespaces } =
+    collectClientNamespaceImports(sf);
   const violations: ActivityReliabilityViolation[] = [];
 
   const visit = (node: ts.Node): void => {
@@ -150,29 +218,26 @@ function checkActivitySource(
         rule: "activity-shared-temporal-client",
         detail: `Activity imports ${name}; use withBoundedTemporalClient or withBoundedTemporalReadClient instead`,
       });
+    } else if (
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      clientNamespaces.has(node.expression.text) &&
+      FORBIDDEN_ACTIVITY_CLIENT_EXPORTS.has(node.name.text)
+    ) {
+      violations.push({
+        file,
+        line: lineNumber(sf, node),
+        rule: "activity-shared-temporal-client",
+        detail: `Activity accesses ${node.expression.text}.${node.name.text}; use withBoundedTemporalClient or withBoundedTemporalReadClient instead`,
+      });
     } else if (ts.isCallExpression(node)) {
-      if (isConnectionConnectCallee(node.expression)) {
-        violations.push({
-          file,
-          line: lineNumber(sf, node),
-          rule: "activity-shared-temporal-client",
-          detail:
-            "Activity calls Connection.connect(); use withBoundedTemporalClient or withBoundedTemporalReadClient instead",
-        });
-      } else if (
-        ts.isIdentifier(node.expression) &&
-        FORBIDDEN_ACTIVITY_CLIENT_EXPORTS.has(node.expression.text)
-      ) {
-        violations.push({
-          file,
-          line: lineNumber(sf, node),
-          rule: "activity-shared-temporal-client",
-          detail: `Activity calls ${node.expression.text}(); use withBoundedTemporalClient or withBoundedTemporalReadClient instead`,
-        });
-      } else if (isFetchCallee(node.expression)) {
-        const fetchViolation = checkFetchCall(node, file, sf);
-        if (fetchViolation !== undefined) violations.push(fetchViolation);
-      }
+      const callViolation = checkCallExpression(
+        node,
+        file,
+        sf,
+        temporalSdkNamespaces,
+      );
+      if (callViolation !== undefined) violations.push(callViolation);
     }
     ts.forEachChild(node, visit);
   };

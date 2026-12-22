@@ -62,7 +62,7 @@ function extractDurationLiteral(
     return ms === undefined ? undefined : { raw: expr.text, ms };
   }
   if (ts.isNumericLiteral(expr)) {
-    const ms = Number(expr.text);
+    const ms = Number(expr.text.replaceAll("_", ""));
     return Number.isFinite(ms) ? { raw: ms, ms } : undefined;
   }
   return undefined;
@@ -157,6 +157,25 @@ function addTopLevelFunctions(
   }
 }
 
+function isDeclarationOrPropertyName(node: ts.Identifier): boolean {
+  const parent = node.parent;
+  if (
+    (ts.isVariableDeclaration(parent) ||
+      ts.isParameter(parent) ||
+      ts.isFunctionDeclaration(parent) ||
+      ts.isFunctionExpression(parent) ||
+      ts.isBindingElement(parent)) &&
+    parent.name === node
+  ) {
+    return true;
+  }
+  return (
+    (ts.isPropertyAssignment(parent) ||
+      ts.isPropertyAccessExpression(parent)) &&
+    parent.name === node
+  );
+}
+
 function collectUsedIdentifiersInWorkflow(
   sf: ts.SourceFile,
   symbol: string,
@@ -171,7 +190,7 @@ function collectUsedIdentifiersInWorkflow(
     const fn = functions.get(name);
     if (fn === undefined) return;
     const walk = (node: ts.Node): void => {
-      if (ts.isIdentifier(node)) {
+      if (ts.isIdentifier(node) && !isDeclarationOrPropertyName(node)) {
         used.add(node.text);
         if (functions.has(node.text)) walkFunction(node.text);
       }

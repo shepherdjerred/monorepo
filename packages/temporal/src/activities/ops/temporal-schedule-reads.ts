@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Client } from "@temporalio/client";
+import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import { withBoundedTemporalReadClient } from "#client";
 import type { TemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 
@@ -121,4 +122,16 @@ export async function withScopedTemporalRead<T>(input: {
     },
     input.signal === undefined ? {} : { signal: input.signal },
   );
+}
+
+/** Trusts the projected Kubernetes service-account CA and bounds every call. */
+export function createServiceAccountFetch(
+  serviceAccountDir: string,
+  fallbackTimeoutMs = 30_000,
+): Fetch {
+  return async (input, init) => {
+    const ca = await Bun.file(`${serviceAccountDir}/ca.crt`).text();
+    const signal = init?.signal ?? AbortSignal.timeout(fallbackTimeoutMs);
+    return await fetch(input, { ...init, signal, tls: { ca } });
+  };
 }
