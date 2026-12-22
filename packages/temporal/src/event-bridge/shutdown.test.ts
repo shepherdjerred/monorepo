@@ -125,6 +125,7 @@ describe("event bridge shutdown drain", () => {
         syncRoborock: async () => {
           syncRoborockCalls += 1;
         },
+        syncHueSync: noopAsync,
         signalClimate: noopAsync,
         signalChristmasTree: noopAsync,
       });
@@ -187,6 +188,7 @@ describe("event bridge shutdown drain", () => {
         onStateChanged: noopAsync,
         syncPetCare: noopAsync,
         syncRoborock: noopAsync,
+        syncHueSync: noopAsync,
         signalClimate: noopAsync,
         signalChristmasTree: noopAsync,
       });
