@@ -434,7 +434,12 @@ describe("root script test inputs", () => {
     const ScriptsTurboSchema = z.object({
       tasks: z.record(
         z.string(),
-        z.object({ inputs: z.array(z.string()).optional() }).loose(),
+        z
+          .object({
+            dependsOn: z.array(z.string()).optional(),
+            inputs: z.array(z.string()).optional(),
+          })
+          .loose(),
       ),
     });
     const config = ScriptsTurboSchema.parse(
@@ -442,7 +447,8 @@ describe("root script test inputs", () => {
         await Bun.file(path.join(repositoryRoot, "scripts/turbo.json")).text(),
       ),
     );
-    for (const task of ["test", "test:ci"]) {
+    const ciTasks = config.tasks["test:ci"]?.dependsOn ?? ["test:ci"];
+    for (const task of ["test", ...ciTasks]) {
       expect(config.tasks[task]?.inputs, task).toContain(
         `$TURBO_ROOT$/packages/**/${WORKSPACE_TESTS_FILE}`,
       );

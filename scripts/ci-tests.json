@@ -4,11 +4,27 @@
   "steps": [
     {
       "runner": "vitest",
-      "args": [".", "../ci/scripts"]
+      "name": "checks",
+      "group": "checks",
+      "args": ["checks", "tools"]
+    },
+    {
+      "runner": "vitest",
+      "name": "ci",
+      "group": "ci",
+      "args": [
+        ".",
+        "../ci/scripts",
+        "--exclude",
+        "checks/**",
+        "--exclude",
+        "tools/**"
+      ]
     },
     {
       "runner": "command",
       "name": "toolchain-shell",
+      "group": "ci",
       "command": ["bash", "../ci/scripts/toolchain.test.sh"]
     }
   ]

@@ -4,6 +4,7 @@ import type { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker, type WorkerOptions } from "@temporalio/worker";
 import type { RamPoolTrimObservation } from "#shared/ci-ram/ci-ram-pool-trim.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 type Activities = NonNullable<WorkerOptions["activities"]>;
 
@@ -21,7 +22,7 @@ export async function withMaintenanceWorkers<T>(
   const workflows = await Worker.create({
     connection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath: options.workflowsPath,
+    workflowBundle: await workflowBundleFor(options.workflowsPath),
     // No sticky cache, so the next worker picks the execution up at once.
     maxCachedWorkflows: 0,
   });

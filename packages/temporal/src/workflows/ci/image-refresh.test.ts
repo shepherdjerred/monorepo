@@ -6,12 +6,16 @@ import { imageRefreshJobManifest } from "@shepherdjerred/ops-model/image-refresh
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { IMAGE_REFRESH_SCHEDULE } from "#schedules/ci/image-refresh-schedule.ts";
 import { CI_SCHEDULES } from "#schedules/ci/definition.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
-function workflowWorkerFor(env: TestWorkflowEnvironment) {
+const IMAGE_REFRESH_WORKFLOWS = new URL("image-refresh.ts", import.meta.url)
+  .pathname;
+
+async function workflowWorkerFor(env: TestWorkflowEnvironment) {
   return Worker.create({
     connection: env.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath: new URL("image-refresh.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(IMAGE_REFRESH_WORKFLOWS),
   });
 }
 function activityWorkerFor(
@@ -213,7 +217,7 @@ test("lost Job create response is read back, bound before admission, and replays
     expect(creates).toBe(1);
     expect(order).toEqual(["readback", "bind", "admit"]);
     await Worker.runReplayHistory(
-      { workflowsPath },
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
       await env.client.workflow.getHandle(workflowId).fetchHistory(),
     );
   } finally {
