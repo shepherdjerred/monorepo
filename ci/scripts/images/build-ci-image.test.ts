@@ -125,6 +125,15 @@ test("verifier producer fingerprints its public key and rebuilds its secret laye
   const dockerfile = await Bun.file(
     new URL("../../ci-image/Dockerfile", import.meta.url),
   ).text();
+  expect(dockerfile).toContain(
+    "COPY ci/ci-image/image-refresh-verifier.mjs /opt/image-refresh/verifier.mjs",
+  );
+  expect(dockerfile).toContain(
+    "COPY ci/ci-image/image-refresh-run.sh /opt/image-refresh/run.sh",
+  );
+  expect(dockerfile).toContain(
+    "COPY ci/ci-image/image-refresh-run.mjs /opt/image-refresh/run.mjs",
+  );
   expect(dockerfile).toContain("ARG IMAGE_REFRESH_INPUT_FINGERPRINT");
   expect(dockerfile).toContain('test -n "$IMAGE_REFRESH_INPUT_FINGERPRINT"');
 });
