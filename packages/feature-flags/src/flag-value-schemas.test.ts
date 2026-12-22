@@ -93,9 +93,9 @@ describe("flagValueSchemas", () => {
   });
 
   test("decodes each encoding to a typed value", () => {
-    const environments: string[] = decodeVariantValue(
-      "delivery-enabled-environments",
-      '["delivery/prod"]',
+    const logins: string[] = decodeVariantValue(
+      "delivery-operator-logins",
+      '["operator@example.com"]',
     );
     const lease: number = decodeVariantValue("delivery-lease-seconds", "900");
     const mode: "observe" | "enforce" = decodeVariantValue(
@@ -103,7 +103,7 @@ describe("flagValueSchemas", () => {
       "enforce",
     );
     const mail = decodeVariantValue("mail-settings", "{}");
-    expect(environments).toEqual(["delivery/prod"]);
+    expect(logins).toEqual(["operator@example.com"]);
     expect(lease).toBe(900);
     expect(mode).toBe("enforce");
     expect(mail).toEqual({
@@ -194,8 +194,8 @@ describe("flagValueSchemas", () => {
     ["delivery-lease-seconds", "9e999", ""],
     ["delivery-lease-seconds", "0x10", ""],
     ["delivery-executor-concurrency", "4.5", ""],
-    ["delivery-enabled-environments", "delivery/prod", ""],
-    ["delivery-enabled-environments", '["ok",""]', "/1"],
+    ["delivery-operator-logins", "operator@example.com", ""],
+    ["delivery-operator-logins", '["ok",""]', "/1"],
     ["media-shared-discord-channel-id", "general", ""],
     ["media-email-sender", "not-an-email", ""],
     ["storm-forum-season", "monsoon", ""],
@@ -291,11 +291,13 @@ describe("flagValueSchema", () => {
   });
 
   test("json keys accept JSON text and decoded defaults like StringListSchema", () => {
-    const schema = flagValueSchema("delivery-enabled-environments");
+    const schema = flagValueSchema("delivery-operator-logins");
     expect(schema.parse("[]")).toEqual([]);
-    expect(schema.parse('["delivery/prod"]')).toEqual(["delivery/prod"]);
-    const decodedList: unknown = ["delivery/prod"];
-    expect(schema.parse(decodedList)).toEqual(["delivery/prod"]);
+    expect(schema.parse('["operator@example.com"]')).toEqual([
+      "operator@example.com",
+    ]);
+    const decodedList: unknown = ["operator@example.com"];
+    expect(schema.parse(decodedList)).toEqual(["operator@example.com"]);
     expect(schema.safeParse("not json").success).toBe(false);
     expect(schema.safeParse('[""]').success).toBe(false);
   });
@@ -317,7 +319,7 @@ describe("flagValueKind and encodings", () => {
       );
     }
     expect(flagValueKind("delivery-lease-seconds")).toBe("number");
-    expect(flagValueKind("delivery-enabled-environments")).toBe("string");
+    expect(flagValueKind("delivery-operator-logins")).toBe("string");
   });
 
   test("every key exports a draft 2020-12 JSON Schema", () => {

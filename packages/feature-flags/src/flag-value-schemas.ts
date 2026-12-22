@@ -65,7 +65,6 @@ const PlexSectionIdSchema = z.string().regex(/^[1-9]\d*$/u);
  */
 export const flagValueSchemas = {
   // delivery (`delivery/src/infrastructure/config.ts`)
-  "delivery-enabled-environments": variantJson(NonEmptyStringListSchema),
   "delivery-enrichment-sources": variantJson(NonEmptyStringListSchema),
   "delivery-operator-logins": variantJson(NonEmptyStringListSchema),
   "delivery-executor-concurrency": variantNumber(
@@ -395,7 +394,7 @@ export function validateVariantValue(
  * keys; a number or decimal string for `number` keys; JSON text or an
  * already-decoded value for `json` keys — and outputs the validated decoded
  * value, so `schema: StringListSchema` becomes
- * `schema: flagValueSchema("delivery-enabled-environments")` unchanged.
+ * `schema: flagValueSchema("delivery-operator-logins")` unchanged.
  */
 export function flagValueSchema<K extends ManagedVariantFlagKey>(
   key: K,
