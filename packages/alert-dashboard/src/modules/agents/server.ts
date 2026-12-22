@@ -49,6 +49,7 @@ const ALLOWED_READ_PROCEDURES: ReadonlySet<string> = new Set([
   "plans.list",
   "priorities.list",
   "wakeups.list",
+  "dispatch.status",
 ]);
 
 const WAKEUP_PROCEDURES: ReadonlySet<string> = new Set(["wakeups.list"]);

@@ -14,6 +14,7 @@
     "./pr-ownership-clusters": "./src/pr-ownership-clusters.ts",
     "./wakeup-contract": "./src/wakeup-contract.ts",
     "./vitals-contract": "./src/vitals-contract.ts",
+    "./dispatch-contract": "./src/dispatch-contract.ts",
     "./detect": "./src/detect.ts",
     "./client": "./src/client.ts",
     "./testing": "./src/testing.ts"

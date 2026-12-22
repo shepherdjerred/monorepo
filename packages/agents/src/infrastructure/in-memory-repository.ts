@@ -359,7 +359,6 @@ export class InMemoryAgentsRepository implements AgentsRepository {
   };
   countByStatus = () =>
     Promise.resolve(countStoredAgentsByStatus(this.#agentsByKey.values()));
-
   upsertLinks = (
     input: UpsertAgentLinksExpandedInput,
     now: Date,
@@ -411,26 +410,25 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       ),
     });
 
-  #forAgent<T>(
-    agentKey: AgentKey | undefined,
-    read: (id: string | undefined) => T[],
-  ): Promise<T[]> {
-    if (agentKey === undefined) return Promise.resolve(read(undefined));
-    const agent = this.#agentsByKey.get(agentKey);
-    return Promise.resolve(agent === undefined ? [] : read(agent.id));
+  #forAgent<T>(key: AgentKey | undefined, read: (id?: string) => T[]) {
+    const agent = key === undefined ? undefined : this.#agentsByKey.get(key);
+    return Promise.resolve(
+      key !== undefined && agent === undefined ? [] : read(agent?.id),
+    );
   }
   listWorktrees = (input: ListWorktreesInput) =>
     this.#forAgent(input.agentKey, (id) =>
       filterInMemoryWorktrees(this.#worktrees.values(), id, input),
     );
   upsertPlan = (input: UpsertPlanRecordInput, now: Date) => {
-    const envelope = AgentEnvelopeSchema.parse(
-      buildPlanFallbackEnvelope(input),
-    );
+    const env = AgentEnvelopeSchema.parse(buildPlanFallbackEnvelope(input));
     const agent =
       this.#agentsByKey.get(input.agentKey) ??
-      this.#upsertAgentInternal({ envelope, status: "ended", observedAt: now })
-        .stored;
+      this.#upsertAgentInternal({
+        envelope: env,
+        status: "ended",
+        observedAt: now,
+      }).stored;
     const key = `${agent.id}\u0000${input.sourcePath}`;
     const plan = buildPlanRecord(agent, input, this.#plans.get(key), now);
     this.#plans.set(key, plan);
@@ -467,6 +465,8 @@ export class InMemoryAgentsRepository implements AgentsRepository {
   ackWakeup = this.#wakeups.ack;
   listWakeups = this.#wakeups.list;
   listWorkerVitals = () => Promise.resolve(this.#workerVitals.list());
+  touchWorkerDispatchedAt = (id: string, at: Date) =>
+    this.#workerVitals.touchDispatchedAt(id, at);
   ping = () => Promise.resolve(true);
   close = () => Promise.resolve();
 }

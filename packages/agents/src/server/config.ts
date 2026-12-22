@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { RuntimeWorkerConfig } from "#domain/execution-runtime.ts";
+import { parseRuntimeWorkersEnv } from "#infrastructure/runtime/herdr-runtime.ts";
 
 export type BearerScope = "hub" | "device" | "service" | "scheduler";
 
@@ -24,6 +26,14 @@ export type S3ArchiveConfig = {
   readonly region: string;
 };
 
+export type DispatchServerConfig = {
+  readonly enabled: boolean;
+  readonly autoIntakeEnabled: boolean;
+  readonly workers: readonly RuntimeWorkerConfig[];
+  readonly tailscaleSocks5Proxy: string | undefined;
+  readonly trackerApiUrl: string | undefined;
+};
+
 export const DEFAULT_HUB_PUBLIC_ORIGIN = "https://hub.tailnet-1a49.ts.net";
 
 export type AgentsServerConfig = {
@@ -36,6 +46,7 @@ export type AgentsServerConfig = {
   readonly hubPublicOrigin: string;
   readonly llmGateway: LlmGatewayConfig | undefined;
   readonly s3Archive: S3ArchiveConfig | undefined;
+  readonly dispatch: DispatchServerConfig;
 };
 
 const nonEmpty = z
@@ -64,6 +75,13 @@ const RawEnvSchema = z.object({
   AWS_SECRET_ACCESS_KEY: nonEmpty,
   LLM_ARCHIVE_S3_BUCKET: nonEmpty,
   AWS_REGION: nonEmpty,
+  AGENTS_DISPATCHER_ENABLED: z.enum(["true", "false", "1", "0"]).optional(),
+  AGENTS_DISPATCHER_AUTO_INTAKE_ENABLED: z
+    .enum(["true", "false", "1", "0"])
+    .optional(),
+  HERDR_RUNTIME_WORKERS: nonEmpty,
+  TAILSCALE_SOCKS5_PROXY: nonEmpty,
+  TRACKER_API_URL: z.url().optional(),
 });
 
 type ParsedEnv = z.infer<typeof RawEnvSchema>;
@@ -150,6 +168,27 @@ function parseS3Archive(parsed: ParsedEnv): S3ArchiveConfig | undefined {
   };
 }
 
+function parseBooleanFlag(
+  value: "true" | "false" | "1" | "0" | undefined,
+  defaultValue: boolean,
+): boolean {
+  if (value === undefined) return defaultValue;
+  return value === "true" || value === "1";
+}
+
+function parseDispatchConfig(parsed: ParsedEnv): DispatchServerConfig {
+  return {
+    enabled: parseBooleanFlag(parsed.AGENTS_DISPATCHER_ENABLED, true),
+    autoIntakeEnabled: parseBooleanFlag(
+      parsed.AGENTS_DISPATCHER_AUTO_INTAKE_ENABLED,
+      false,
+    ),
+    workers: parseRuntimeWorkersEnv(parsed.HERDR_RUNTIME_WORKERS),
+    tailscaleSocks5Proxy: parsed.TAILSCALE_SOCKS5_PROXY,
+    trackerApiUrl: parsed.TRACKER_API_URL?.replace(/\/+$/u, ""),
+  };
+}
+
 export function loadAgentsConfig(
   rawEnv: Readonly<Record<string, string | undefined>>,
   options?: { readonly fixtureMode?: boolean },
@@ -175,5 +214,6 @@ export function loadAgentsConfig(
     ).replace(/\/+$/u, ""),
     llmGateway: parseLlmGateway(parsed),
     s3Archive: parseS3Archive(parsed),
+    dispatch: parseDispatchConfig(parsed),
   };
 }

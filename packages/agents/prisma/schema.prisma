@@ -222,3 +222,37 @@ model WorkerVitals {
 
   @@map("worker_vitals")
 }
+
+model AgentAssignment {
+  id                String    @id @default(uuid()) @db.Uuid
+  issueIdentifier   String    @map("issue_identifier")
+  issueTitle        String?   @map("issue_title")
+  issueDescription  String?   @map("issue_description")
+  issueEffort       String?   @map("issue_effort")
+  issueKind         String?   @map("issue_kind")
+  issueLabels       String[]  @default([]) @map("issue_labels")
+  status            String    @default("queued")
+  requestedProvider String    @default("auto") @map("requested_provider")
+  provider          String?
+  requestedWorker   String?   @map("requested_worker")
+  workerMachine     String?   @map("worker_machine")
+  runtimeKind       String    @default("herdr") @map("runtime_kind")
+  sessionRef        String?   @map("session_ref")
+  workspaceRef      String?   @map("workspace_ref")
+  branch            String?
+  prNumber          Int?      @map("pr_number")
+  prUrl             String?   @map("pr_url")
+  resourceLocks     String[]  @default([]) @map("resource_locks")
+  questionSummary   String?   @map("question_summary")
+  lastError         String?   @map("last_error")
+  note              String?
+  requestedBy       String?   @map("requested_by")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  dispatchedAt      DateTime? @map("dispatched_at") @db.Timestamptz(6)
+  completedAt       DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@index([issueIdentifier, createdAt])
+  @@map("agent_assignments")
+}

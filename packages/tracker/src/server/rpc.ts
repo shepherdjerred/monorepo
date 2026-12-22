@@ -6,6 +6,7 @@ import type { Forum } from "#infrastructure/forum.ts";
 import type { Collaboration } from "#infrastructure/collaboration.ts";
 import type { Catalog } from "#infrastructure/catalog.ts";
 import type { Attachments } from "#infrastructure/attachments.ts";
+import type { TrackerDispatchClient } from "#infrastructure/agents-dispatch.ts";
 import type { LiveMessage } from "#shared/live-updates.ts";
 import { MutationSchema } from "#shared/schema.ts";
 
@@ -16,6 +17,7 @@ export type RouterContext = {
   collaboration: Collaboration;
   catalog: Catalog;
   attachments: Attachments;
+  dispatch?: TrackerDispatchClient | undefined;
   requestId: string;
   liveUpdatesEnabled: () => Promise<boolean>;
   /** Shared live-change stream for the `events.live` subscription. */

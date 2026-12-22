@@ -4,6 +4,7 @@ import {
   activityProcedure as activity,
   liveEventsProcedure,
 } from "./events-route.ts";
+import { dispatchRouter } from "./dispatch-router.ts";
 import { forumRouter } from "./forum-router.ts";
 import {
   actorSummarySelect,
@@ -51,6 +52,7 @@ const stateInput = MutationSchema.extend({
 });
 
 export const appRouter = t.router({
+  dispatch: dispatchRouter,
   forum: forumRouter,
   maintenance: t.router({
     cleanupStaged: mutation.mutation(({ ctx, input }) =>

@@ -405,4 +405,46 @@
       transition: none;
     }
   }
+
+  .hub-dispatch-strip {
+    display: grid;
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-2) var(--ui-gutter);
+    border-block-end: 1px solid var(--ui-line);
+    background: var(--ui-panel);
+  }
+  .hub-dispatch-row,
+  .hub-dispatch-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2);
+    min-inline-size: 0;
+  }
+  .hub-dispatch-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .hub-dispatch-label {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-strong);
+    min-inline-size: 4.5rem;
+  }
+  .hub-dispatch-card {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-1);
+    padding: 3px var(--ui-space-2);
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-head);
+    font-size: var(--ui-text-sm);
+  }
+  .hub-dispatch-worker-name {
+    color: var(--ui-ink);
+    font-weight: var(--ui-weight-strong);
+  }
 }

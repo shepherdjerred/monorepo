@@ -10,6 +10,7 @@ import {
 } from "@shepherdjerred/test-postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Prisma, type PrismaClient } from "#generated/prisma/client.ts";
+import { createPrismaAssignmentsStore } from "#infrastructure/dispatch/prisma-assignments.ts";
 import { createPrismaAgentsRepository } from "#infrastructure/prisma-repository.ts";
 import type { AgentsRepository } from "#infrastructure/repository.ts";
 
@@ -36,6 +37,7 @@ async function clean(): Promise<void> {
   await db().$executeRaw`
     TRUNCATE
       agent_wakeups,
+      agent_assignments,
       agent_snapshots,
       agent_plans,
       agent_links,
@@ -912,5 +914,110 @@ describe("PostgreSQL AgentsRepository — initiator and WorkerVitals", () => {
       observedAt: t2.toISOString(),
       lastDispatchedAt: dispatchedAt.toISOString(),
     });
+
+    const t3 = new Date(T0.getTime() + 15_000);
+    await repo.touchWorkerDispatchedAt("karpathy", t3);
+    const touchedVitals = await repo.listWorkerVitals();
+    expect(touchedVitals[0]?.lastDispatchedAt).toBe(t3.toISOString());
+  });
+});
+
+describe("PostgreSQL PrismaAssignmentsStore — partial unique index and lifecycle", () => {
+  it("enforces single active assignment per issue under concurrent enqueue and allows re-enqueue after terminal states", async () => {
+    await clean();
+    const store = createPrismaAssignmentsStore(db());
+
+    const concurrent = await Promise.all(
+      Array.from({ length: 8 }, (_, index) =>
+        store.enqueue(
+          {
+            issueIdentifier: "AI-777",
+            issueTitle: `Attempt ${String(index)}`,
+            issueDescription: "Concurrent enqueue test",
+            issueEffort: "m",
+            issueLabels: ["backend"],
+            provider: "auto",
+            resourceLocks: ["test-postgres"],
+            note: "race check",
+          },
+          "herdr",
+          T0,
+        ),
+      ),
+    );
+    expect(concurrent.filter((result) => result.created)).toHaveLength(1);
+    expect(new Set(concurrent.map((result) => result.assignment.id)).size).toBe(
+      1,
+    );
+
+    const firstId = concurrent[0]?.assignment.id;
+    expect(firstId).toBeDefined();
+    if (firstId === undefined) throw new Error("expected assignment id");
+
+    const dup = await store.enqueue(
+      { issueIdentifier: "AI-777", provider: "auto" },
+      "herdr",
+      new Date(T0.getTime() + 1000),
+    );
+    expect(dup.created).toBe(false);
+    expect(dup.assignment.id).toBe(firstId);
+
+    const cancelled = await store.cancel(
+      firstId,
+      "operator cancelled",
+      new Date(T0.getTime() + 2000),
+    );
+    expect(cancelled?.status).toBe("cancelled");
+
+    const second = await store.enqueue(
+      { issueIdentifier: "AI-777", issueTitle: "Retry 1", provider: "codex" },
+      "herdr",
+      new Date(T0.getTime() + 3000),
+    );
+    expect(second.created).toBe(true);
+    expect(second.assignment.id).not.toBe(firstId);
+
+    await store.update(
+      second.assignment.id,
+      {
+        status: "failed",
+        lastError: "worker crashed",
+        completedAt: new Date(T0.getTime() + 4000),
+      },
+      new Date(T0.getTime() + 4000),
+    );
+
+    const third = await store.enqueue(
+      { issueIdentifier: "AI-777", issueTitle: "Retry 2", provider: "auto" },
+      "herdr",
+      new Date(T0.getTime() + 5000),
+    );
+    expect(third.created).toBe(true);
+
+    await store.update(
+      third.assignment.id,
+      {
+        status: "completed",
+        prNumber: 9001,
+        prUrl: "https://github.com/shepherdjerred/monorepo/pull/9001",
+        completedAt: new Date(T0.getTime() + 6000),
+      },
+      new Date(T0.getTime() + 6000),
+    );
+
+    const fourth = await store.enqueue(
+      { issueIdentifier: "AI-777", issueTitle: "Follow-up", provider: "auto" },
+      "herdr",
+      new Date(T0.getTime() + 7000),
+    );
+    expect(fourth.created).toBe(true);
+
+    const byIssues = await store.getActiveByIssues(["AI-777", "AI-999"]);
+    expect(byIssues["AI-777"]?.id).toBe(fourth.assignment.id);
+    expect(byIssues["AI-999"]).toBeUndefined();
+
+    const history = await store.listByIssue("AI-777");
+    expect(history).toHaveLength(4);
+    expect(history[0]?.id).toBe(fourth.assignment.id);
   });
 });

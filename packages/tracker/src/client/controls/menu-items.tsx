@@ -1,4 +1,5 @@
 import {
+  Bot,
   CalendarClock,
   CalendarDays,
   CalendarX2,
@@ -20,6 +21,7 @@ import {
   Submenu,
 } from "@shepherdjerred/console-ui";
 import type { BootstrapData, Issue } from "#client/data/api.ts";
+import { sendIssuesToAgent } from "#client/dispatch/api.ts";
 import { bulkLabelChange } from "#client/data/bulk-changes.ts";
 import { currentActor } from "#client/data/identity.ts";
 import { shortcutKeys } from "#client/shell/shortcuts.ts";
@@ -366,6 +368,14 @@ export function PropertyMenus({
             </MenuItem>
           ))}
       </Submenu>
+      <MenuItem
+        icon={Bot}
+        onSelect={() => {
+          void sendIssuesToAgent(identifiers);
+        }}
+      >
+        Send to Agent
+      </MenuItem>
     </>
   );
 }

@@ -25,6 +25,8 @@ import { isPlainClick } from "#client/shell/route.ts";
 import { pickDue } from "#client/controls/issue-actions.ts";
 import { RowDue } from "#client/due/due-chip.tsx";
 import { SubIssueBadge } from "#client/hierarchy/progress.tsx";
+import { AgentRowPill } from "#client/dispatch/agent-row-pill.tsx";
+import type { AgentAssignment } from "@shepherdjerred/agent-identity/dispatch-contract";
 import type { RowProperty } from "#client/views/display-options.ts";
 import type { GroupHeader } from "#client/views/grouping.ts";
 
@@ -34,6 +36,7 @@ export type RowOptions = {
   kinds: readonly PickerOption[];
   efforts: readonly PickerOption[];
   hidden: ReadonlySet<RowProperty>;
+  assignments?: Readonly<Record<string, AgentAssignment>>;
 };
 
 type Placement = {
@@ -208,7 +211,10 @@ export function IssueRowItem({
             </span>
           )}
         </span>
-        <span className="issue-row-title">{issue.title}</span>
+        <span className="issue-row-subject">
+          <span className="issue-row-title">{issue.title}</span>
+          <AgentRowPill assignment={options.assignments?.[issue.identifier]} />
+        </span>
       </RouterLink>
       <IssueRowMeta issue={issue} options={options} onFocus={actions.focus} />
     </li>
