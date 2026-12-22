@@ -66,7 +66,9 @@ function parseJsonDeclineDetail(raw: string): string | null {
   return parts.length > 0 ? cleanDetail(parts.join("; ")) : null;
 }
 
-async function readDeclineDetail(response: Response): Promise<string | null> {
+export async function readDeclineDetail(
+  response: Response,
+): Promise<string | null> {
   let raw: string;
   try {
     raw = await response.text();

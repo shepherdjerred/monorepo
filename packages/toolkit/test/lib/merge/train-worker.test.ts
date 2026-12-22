@@ -156,6 +156,7 @@ function recordMergedPr(
     treeSha: string;
     parentSha: string;
     asyncUuid?: string;
+    directRest?: boolean;
   },
 ): Response {
   routes.set(pullPath(entry.pr), {
@@ -169,6 +170,12 @@ function recordMergedPr(
     tree: { sha: entry.treeSha },
     parents: [{ sha: entry.parentSha }],
   });
+  if (entry.directRest === true) {
+    return Response.json(
+      { sha: entry.mergedSha, merged: true, message: "Merged" },
+      { status: 200 },
+    );
+  }
   if (entry.asyncUuid !== undefined) {
     routes.set(`${pullPath(entry.pr)}/merge-async/${entry.asyncUuid}`, {
       status: "merged",
@@ -634,8 +641,8 @@ describe("merge train red-main guards and recovery", () => {
   });
 });
 
-describe("merge train atomic stack bottom-up fallback (AI-2018)", () => {
-  test("falls back to bottom-up sequential landing on HTTP 400/422, skips fallback on 403, and returns unknown on partial failure", async () => {
+describe("merge train atomic stack bottom-up REST landing (AI-2018)", () => {
+  test("lands multi-PR stacks bottom-up via standard REST PUT /merge, retargets child PRs, stops on 403, and returns unknown on partial failure", async () => {
     const stackWork = trainWork({
       kind: "land",
       branchName: "merge-train/MT-7-a1",
@@ -671,16 +678,10 @@ describe("merge train atomic stack bottom-up fallback (AI-2018)", () => {
     let pull102ReadsAfterMerge = 0;
     let pr102Attempts = 0;
     const putOrder: string[] = [];
+    const patchCalls: string[] = [];
     const put = vi.fn(async (path: string) => {
       putOrder.push(path);
-      if (pr102Attempts === 0 && path === `${pullPath(102)}/merge-async`) {
-        pr102Attempts += 1;
-        return Response.json(
-          { message: "Stack merge not supported for this base" },
-          { status: 400 },
-        );
-      }
-      if (path === `${pullPath(101)}/merge-async`) {
+      if (path === `${pullPath(101)}/merge`) {
         pr101Merged = true;
         return recordMergedPr(routes, {
           pr: 101,
@@ -688,14 +689,14 @@ describe("merge train atomic stack bottom-up fallback (AI-2018)", () => {
           mergedSha: LANDED1,
           treeSha: TREE1,
           parentSha: BASE,
-          asyncUuid: UUID,
+          directRest: true,
         });
       }
-      if (pr102Attempts === 1 && path === `${pullPath(102)}/merge-async`) {
+      if (pr102Attempts === 0 && path === `${pullPath(102)}/merge`) {
         pr102Attempts += 1;
         return Response.json(
-          { message: "Base branch was modified" },
-          { status: 422 },
+          { message: "Pull Request is not mergeable" },
+          { status: 405 },
         );
       }
       pr102Merged = true;
@@ -705,20 +706,30 @@ describe("merge train atomic stack bottom-up fallback (AI-2018)", () => {
         mergedSha: LANDED2,
         treeSha: TREE2,
         parentSha: LANDED1,
+        directRest: true,
       });
     });
+    const send = vi.fn(
+      async (path: string, init: { method: string; body?: string }) => {
+        if (init.method === "PATCH") {
+          patchCalls.push(path);
+          if (path === pullPath(102)) {
+            routes.set(pullPath(102), openPull(102, HEAD2));
+          }
+          return Response.json({}, { status: 200 });
+        }
+        return new Response(null, { status: 204 });
+      },
+    );
     const read = vi.fn(async (path: string) => {
       if (pr101Merged && !pr102Merged && path === pullPath(102)) {
         pull102ReadsAfterMerge += 1;
-        if (pull102ReadsAfterMerge >= 2) {
-          routes.set(pullPath(102), openPull(102, HEAD2));
-        }
       }
       const value = routes.get(path);
       if (value === undefined) throw new Error("Unexpected read " + path);
       return value;
     });
-    const { io } = makeTrainIO({ put, read });
+    const { io } = makeTrainIO({ put, read, send });
     const result = await runMergeTrainWork(stackWork, io);
     expect(result).toMatchObject({
       kind: "landed",
@@ -730,17 +741,21 @@ describe("merge train atomic stack bottom-up fallback (AI-2018)", () => {
         },
       ],
     });
+    expect(patchCalls).toEqual([pullPath(102)]);
+    expect(pull102ReadsAfterMerge).toBeGreaterThanOrEqual(2);
     expect(putOrder).toEqual([
-      `${pullPath(102)}/merge-async`,
-      `${pullPath(101)}/merge-async`,
-      `${pullPath(102)}/merge-async`,
-      `${pullPath(102)}/merge-async`,
+      `${pullPath(101)}/merge`,
+      `${pullPath(102)}/merge`,
+      `${pullPath(102)}/merge`,
     ]);
 
     const forbiddenPut = vi.fn(async () =>
       Response.json({ message: "Forbidden" }, { status: 403 }),
     );
-    const forbidden = makeTrainIO({ put: forbiddenPut });
+    const forbidden = makeTrainIO({
+      put: forbiddenPut,
+      read: vi.fn(async () => openPull(101, HEAD1)),
+    });
     expect(await runMergeTrainWork(stackWork, forbidden.io)).toMatchObject({
       kind: "landed",
       memberResults: [{ batchId: "MB-10", status: "needs_action" }],
@@ -752,9 +767,9 @@ describe("merge train atomic stack bottom-up fallback (AI-2018)", () => {
       [pullPath(102), openPull(102, HEAD2)],
     ]);
     const partialPut = vi.fn(async (path: string) => {
-      if (path === `${pullPath(101)}/merge-async`) {
+      if (path === `${pullPath(101)}/merge`) {
         return Response.json(
-          { status: "merged", details: { sha: LANDED1 } },
+          { sha: LANDED1, merged: true, message: "Merged" },
           { status: 200 },
         );
       }
@@ -772,5 +787,33 @@ describe("merge train atomic stack bottom-up fallback (AI-2018)", () => {
       kind: "unknown",
       reason: expect.stringContaining("Partial stack landing after PR #101"),
     });
+
+    // Refuses to merge a child PR whose base never retargets to main.
+    const stuckRoutes = new Map<string, unknown>([
+      [pullPath(101), openPull(101, HEAD1)],
+      [pullPath(102), stackedPull102],
+    ]);
+    const stuckPut = vi.fn(async (path: string) => {
+      if (path === `${pullPath(101)}/merge`) {
+        return Response.json(
+          { sha: LANDED1, merged: true, message: "Merged" },
+          { status: 200 },
+        );
+      }
+      throw new Error("Should never PUT /merge when child base != main");
+    });
+    const stuck = makeTrainIO({
+      put: stuckPut,
+      read: vi.fn(async (path: string) => {
+        const value = stuckRoutes.get(path);
+        if (value === undefined) throw new Error("Unexpected read " + path);
+        return value;
+      }),
+    });
+    expect(await runMergeTrainWork(stackWork, stuck.io)).toMatchObject({
+      kind: "unknown",
+      reason: expect.stringContaining("did not retarget to main"),
+    });
+    expect(stuckPut).toHaveBeenCalledTimes(1);
   });
 });

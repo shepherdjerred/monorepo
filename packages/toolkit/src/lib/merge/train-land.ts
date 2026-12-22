@@ -14,7 +14,6 @@ import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
 import { deleteBranchRef, type TrainGitApi } from "./train-assemble.ts";
 import {
   awaitNativeMerge,
-  isStackMergeDecline,
   landStackBottomUp,
   type SingleEntryOutcome,
 } from "./train-land-stack.ts";
@@ -149,6 +148,9 @@ async function landSingleEntry(
       githubRequestId: null,
     };
   }
+  if (entry.members.length > 1) {
+    return landStackBottomUp(entry, parentSha, io, sleep);
+  }
   const submitted = await submitNativeMerge(top, io.put, async () => {
     const readback = await readMemberMergedCommits(entry, parentSha, io);
     return readback === null
@@ -156,9 +158,6 @@ async function landSingleEntry(
       : { kind: "merged", commits: readback.commits };
   });
   if (submitted.kind === "needs-action") {
-    if (entry.members.length > 1 && isStackMergeDecline(submitted.reason)) {
-      return landStackBottomUp(entry, parentSha, io, sleep);
-    }
     return {
       kind: "needs_action",
       reason: submitted.reason,
