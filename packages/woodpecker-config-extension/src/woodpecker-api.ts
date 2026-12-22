@@ -1,3 +1,8 @@
+import {
+  fetchUpstream,
+  readUpstreamJson,
+  upstreamStatusError,
+} from "#src/errors.ts";
 import type { FetchLike } from "#src/http.ts";
 import { z } from "zod";
 
@@ -74,15 +79,27 @@ async function getJson(
   options: WoodpeckerApiOptions,
 ): Promise<unknown> {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const response = await fetchImpl(url, {
-    headers: { authorization: `Bearer ${options.token}` },
-  });
+  const response = await fetchUpstream(
+    "woodpecker",
+    "could not list Woodpecker pipelines",
+    () =>
+      fetchImpl(url, {
+        signal: AbortSignal.timeout(10_000),
+        headers: { authorization: `Bearer ${options.token}` },
+      }),
+  );
   if (!response.ok) {
-    throw new Error(
+    throw upstreamStatusError(
+      "woodpecker",
+      response,
       `could not list Woodpecker pipelines (${response.status.toString()})`,
     );
   }
-  return response.json();
+  return readUpstreamJson(
+    "woodpecker",
+    response,
+    "could not parse Woodpecker pipeline response",
+  );
 }
 
 function pipelinesUrl(repoId: number, options: WoodpeckerApiOptions): URL {
@@ -199,26 +216,13 @@ export async function lastSuccessfulCommit(
   branch: string,
   options: WoodpeckerApiOptions,
 ): Promise<string | undefined> {
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const url = new URL(
-    `/api/repos/${repoId.toString()}/pipelines`,
-    options.baseUrl,
-  );
+  const url = pipelinesUrl(repoId, options);
   url.searchParams.set("branch", branch);
   url.searchParams.set("status", "success");
   url.searchParams.set("event", "push");
   url.searchParams.set("perPage", "1");
 
-  const response = await fetchImpl(url, {
-    headers: { authorization: `Bearer ${options.token}` },
-  });
-  if (!response.ok) {
-    throw new Error(
-      `could not list Woodpecker pipelines (${response.status.toString()})`,
-    );
-  }
-
-  const parsed = PipelineListSchema.safeParse(await response.json());
+  const parsed = PipelineListSchema.safeParse(await getJson(url, options));
   if (!parsed.success) {
     throw new Error("unexpected Woodpecker pipeline list shape");
   }

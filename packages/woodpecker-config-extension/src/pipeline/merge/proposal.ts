@@ -15,11 +15,14 @@ import {
   cacheTrustDomain,
   type CacheTrustDomain,
 } from "#src/pipeline/cache-trust-domain.ts";
-import type { StackSelection } from "#src/github-stack.ts";
 import {
   MergeTrainRejectedError,
-  type MergeTrainSelection,
-} from "#src/merge-train.ts";
+  StackSelectionRejectedError,
+  StackSelectionSupersededError,
+} from "#src/errors.ts";
+import { parsePullRequestNumber } from "#src/github-approval.ts";
+import type { StackSelection } from "#src/github-stack.ts";
+import type { MergeTrainSelection } from "#src/merge-train.ts";
 import {
   isMergeTrainRef,
   isMergeTrainStagingRef,
@@ -61,6 +64,20 @@ async function resolveChangedFiles({
     : compare(`shepherdjerred/${repoName}`, changedBase, pipeline.commit);
 }
 
+function shouldResolveStack(
+  proposal: boolean,
+  credentiallessHead: boolean,
+  pipeline: Pipeline,
+  defaultBranch: string,
+): boolean {
+  return (
+    proposal &&
+    !credentiallessHead &&
+    pipeline.branch !== defaultBranch &&
+    parsePullRequestNumber(pipeline) !== undefined
+  );
+}
+
 async function pipelineAccess(
   pipeline: Pipeline,
   defaultBranch: string,
@@ -70,7 +87,7 @@ async function pipelineAccess(
   if (pipeline.event === "push" && isMergeTrainRef(pipeline)) {
     const mergeTrain = await options.mergeTrainSelection?.(pipeline);
     if (mergeTrain === undefined) {
-      throw new Error("merge-train selection is unavailable");
+      throw new MergeTrainRejectedError("merge-train selection is unavailable");
     }
     const credentialless = mergeTrain.credentialless;
     const trustDomain: CacheTrustDomain =
@@ -83,10 +100,14 @@ async function pipelineAccess(
     pipeline,
     options.automationHeadApproved,
   );
-  const stack =
-    proposal && !credentiallessHead && pipeline.branch !== defaultBranch
-      ? await options.stackSelection?.(pipeline)
-      : undefined;
+  const stack = shouldResolveStack(
+    proposal,
+    credentiallessHead,
+    pipeline,
+    defaultBranch,
+  )
+    ? await options.stackSelection?.(pipeline)
+    : undefined;
   const credentialless = credentiallessHead || stack?.credentialless === true;
   const trustDomain: CacheTrustDomain =
     stack?.isolatedCache === true
@@ -126,9 +147,33 @@ export async function resolveAccessOrReject(
       options,
     );
   } catch (error) {
-    if (error instanceof MergeTrainRejectedError) {
+    if (error instanceof StackSelectionSupersededError) {
       console.warn(
-        `refused merge-train pipeline for ${repo.name}: ${error.message}`,
+        JSON.stringify({
+          component: "ci-config-extension",
+          event: "stack_selection_superseded",
+          repo: repo.name,
+          pipeline: pipeline.number,
+          branch: pipeline.branch,
+          commit: pipeline.commit,
+          message: error.message,
+        }),
+      );
+      return context.json({ configs: [] }, 200);
+    }
+    if (
+      error instanceof MergeTrainRejectedError ||
+      error instanceof StackSelectionRejectedError
+    ) {
+      console.warn(
+        JSON.stringify({
+          component: "ci-config-extension",
+          event: "pipeline_rejected",
+          repo: repo.name,
+          pipeline: pipeline.number,
+          error: error.name,
+          message: error.message,
+        }),
       );
       return context.json({ error: error.message }, 403);
     }

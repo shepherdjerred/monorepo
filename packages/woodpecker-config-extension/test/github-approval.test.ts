@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
+import { UpstreamLookupError } from "#src/errors.ts";
 import {
   hasExactHeadApproval,
+  parsePullRequestNumber,
   pullRequestNumber,
 } from "#src/github-approval.ts";
 import { PipelineSchema } from "#src/schemas.ts";
@@ -32,6 +34,10 @@ function reviews(body: unknown) {
 
 describe("hosted automation approval", () => {
   test("parses pull-request head and merge refs", () => {
+    expect(parsePullRequestNumber(pipeline())).toBe(42);
+    expect(parsePullRequestNumber(pipeline({ ref: "refs/heads/main" }))).toBe(
+      undefined,
+    );
     expect(pullRequestNumber(pipeline())).toBe(42);
     expect(pullRequestNumber(pipeline({ ref: "refs/pull/42/merge" }))).toBe(42);
     expect(() =>
@@ -152,7 +158,23 @@ describe("hosted automation approval", () => {
         token: "read-only",
         fetchImpl: async () => new Response("", { status: 503 }),
       }),
+    ).rejects.toThrow(UpstreamLookupError);
+    await expect(
+      hasExactHeadApproval(pipeline(), {
+        repo: "shepherdjerred/monorepo",
+        reviewer: "shepherdjerred",
+        token: "read-only",
+        fetchImpl: async () => new Response("", { status: 503 }),
+      }),
     ).rejects.toThrow("review lookup failed (503)");
+    await expect(
+      hasExactHeadApproval(pipeline(), {
+        repo: "shepherdjerred/monorepo",
+        reviewer: "shepherdjerred",
+        token: "read-only",
+        fetchImpl: () => Promise.reject(new TypeError("socket closed")),
+      }),
+    ).rejects.toThrow(UpstreamLookupError);
   });
 
   test("bounds the GitHub review request", async () => {

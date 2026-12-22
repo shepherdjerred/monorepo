@@ -76,7 +76,7 @@ export type AppOptions = {
   /** Verifies a merge-train push commit and its open member PRs. */
   readonly mergeTrainSelection?: (
     pipeline: Pipeline,
-  ) => Promise<MergeTrainSelection>;
+  ) => Promise<MergeTrainSelection | undefined>;
   /** Checks an exact automation proposal head against forge review state. */
   readonly automationHeadApproved?: (pipeline: Pipeline) => Promise<boolean>;
   /** Best-effort capacity cleanup; never substitutes for current-head gates. */

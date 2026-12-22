@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
+import { UpstreamLookupError } from "#src/errors.ts";
 import {
   lastCommitWithSuccessfulWorkflows,
   lastPipelineWithSuccessfulWorkflows,
@@ -54,14 +55,34 @@ describe("last successful commit", () => {
     expect(commit).toBeUndefined();
   });
 
-  test("fails loudly on an API error", async () => {
+  test("fails loudly on an API error with UpstreamLookupError for transient failures", async () => {
+    const serverError = await lastSuccessfulCommit(7, "main", {
+      baseUrl: "https://woodpecker.example.com",
+      token: "t",
+      fetchImpl: async () => new Response("", { status: 500 }),
+    }).catch((error: unknown) => error);
+    expect(serverError).toBeInstanceOf(UpstreamLookupError);
+    expect(serverError).toMatchObject({
+      service: "woodpecker",
+      status: 500,
+      message: "could not list Woodpecker pipelines (500)",
+    });
+
     await expect(
       lastSuccessfulCommit(7, "main", {
         baseUrl: "https://woodpecker.example.com",
         token: "t",
-        fetchImpl: async () => new Response("", { status: 500 }),
+        fetchImpl: () => Promise.reject(new TypeError("Unable to connect")),
       }),
-    ).rejects.toThrow(/could not list Woodpecker pipelines \(500\)/u);
+    ).rejects.toThrow(UpstreamLookupError);
+
+    const authError = await lastSuccessfulCommit(7, "main", {
+      baseUrl: "https://woodpecker.example.com",
+      token: "t",
+      fetchImpl: async () => new Response("", { status: 401 }),
+    }).catch((error: unknown) => error);
+    expect(authError).toBeInstanceOf(Error);
+    expect(authError).not.toBeInstanceOf(UpstreamLookupError);
   });
 });
 
@@ -301,5 +322,21 @@ describe("last commit with successful workflows", () => {
       "/api/repos/7/pipelines",
       "/api/repos/7/pipelines/468",
     ]);
+  });
+
+  test("translates Woodpecker 503 and network errors to UpstreamLookupError", async () => {
+    await expect(
+      lastPipelineWithSuccessfulWorkflows(7, "main", ["verify"], {
+        ...options,
+        fetchImpl: async () => new Response("", { status: 503 }),
+      }),
+    ).rejects.toThrow(UpstreamLookupError);
+
+    await expect(
+      lastPipelineWithSuccessfulWorkflows(7, "main", ["verify"], {
+        ...options,
+        fetchImpl: () => Promise.reject(new TypeError("connection reset")),
+      }),
+    ).rejects.toThrow(UpstreamLookupError);
   });
 });

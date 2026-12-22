@@ -1,3 +1,4 @@
+import { fetchUpstream, upstreamStatusError } from "#src/errors.ts";
 import type { FetchLike } from "#src/http.ts";
 import { createHash, createPublicKey, type KeyObject } from "node:crypto";
 import { createVerifier, httpbis } from "http-message-signatures";
@@ -71,9 +72,18 @@ export async function fetchPublicKey(
   serverUrl: string,
   fetchImpl: FetchLike = fetch,
 ): Promise<KeyObject> {
-  const response = await fetchImpl(`${serverUrl}${PUBLIC_KEY_PATH}`);
+  const response = await fetchUpstream(
+    "woodpecker",
+    "could not fetch Woodpecker signing key",
+    () =>
+      fetchImpl(`${serverUrl}${PUBLIC_KEY_PATH}`, {
+        signal: AbortSignal.timeout(10_000),
+      }),
+  );
   if (!response.ok) {
-    throw new Error(
+    throw upstreamStatusError(
+      "woodpecker",
+      response,
       `could not fetch Woodpecker signing key (${response.status.toString()})`,
     );
   }

@@ -1,5 +1,12 @@
 import { z } from "zod";
+import {
+  fetchUpstream,
+  readUpstreamJson,
+  upstreamStatusError,
+} from "#src/errors.ts";
 import type { Pipeline } from "#src/schemas.ts";
+
+const PR_REF_RE = /^refs\/pull\/(?<number>[1-9]\d*)\/(?:head|merge)$/u;
 
 const REVIEW_PAGE_SIZE = 100;
 const MAX_REVIEW_PAGES = 10;
@@ -29,15 +36,18 @@ export type GitHubApprovalOptions = {
   ) => Promise<Response>;
 };
 
-export function pullRequestNumber(pipeline: Pipeline): number {
-  const match = /^refs\/pull\/(?<number>[1-9]\d*)\/(?:head|merge)$/u.exec(
-    pipeline.ref,
-  );
+export function parsePullRequestNumber(pipeline: Pipeline): number | undefined {
+  const match = PR_REF_RE.exec(pipeline.ref);
   const value = match?.groups?.["number"];
+  return value === undefined ? undefined : Number(value);
+}
+
+export function pullRequestNumber(pipeline: Pipeline): number {
+  const value = parsePullRequestNumber(pipeline);
   if (value === undefined) {
     throw new Error("hosted automation pipeline has no pull request ref");
   }
-  return Number(value);
+  return value;
 }
 
 /**
@@ -61,20 +71,29 @@ export async function hasExactHeadApproval(
     );
     url.searchParams.set("per_page", REVIEW_PAGE_SIZE.toString());
     url.searchParams.set("page", page.toString());
-    const response = await fetchImpl(url, {
-      signal: AbortSignal.timeout(10_000),
-      headers: {
-        accept: "application/vnd.github+json",
-        authorization: `Bearer ${options.token}`,
-        "x-github-api-version": "2022-11-28",
-      },
-    });
+    const response = await fetchUpstream(
+      "github",
+      "GitHub review lookup failed",
+      () =>
+        fetchImpl(url, {
+          signal: AbortSignal.timeout(10_000),
+          headers: {
+            accept: "application/vnd.github+json",
+            authorization: `Bearer ${options.token}`,
+            "x-github-api-version": "2022-11-28",
+          },
+        }),
+    );
     if (!response.ok) {
-      throw new Error(
+      throw upstreamStatusError(
+        "github",
+        response,
         `GitHub review lookup failed (${response.status.toString()})`,
       );
     }
-    const pageReviews = ReviewsSchema.parse(await response.json());
+    const pageReviews = ReviewsSchema.parse(
+      await readUpstreamJson("github", response, "GitHub review lookup failed"),
+    );
     reviews.push(...pageReviews);
     if (pageReviews.length < REVIEW_PAGE_SIZE) break;
     if (page === MAX_REVIEW_PAGES) {

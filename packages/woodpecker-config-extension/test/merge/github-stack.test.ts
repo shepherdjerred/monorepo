@@ -1,4 +1,9 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import {
+  StackSelectionRejectedError,
+  StackSelectionSupersededError,
+  UpstreamLookupError,
+} from "#src/errors.ts";
 import { stackSelection } from "#src/github-stack.ts";
 import { PipelineSchema } from "#src/schemas.ts";
 import { stackBaseCommands } from "#src/pipeline/merge/stack.ts";
@@ -120,7 +125,13 @@ describe("native stack selection", () => {
   test("rejects stale heads, forged chain commands and untrusted ancestors", async () => {
     await expect(
       stackSelection({ ...pipeline, commit: parent }, "fixture", github()),
+    ).rejects.toThrow(StackSelectionSupersededError);
+    await expect(
+      stackSelection({ ...pipeline, commit: parent }, "fixture", github()),
     ).rejects.toThrow("do not match");
+    await expect(
+      stackSelection(pipeline, "fixture", github({ author: "outsider" })),
+    ).rejects.toThrow(StackSelectionRejectedError);
     await expect(
       stackSelection(pipeline, "fixture", github({ author: "outsider" })),
     ).rejects.toThrow("Untrusted");
@@ -239,5 +250,111 @@ describe("native stack selection", () => {
       const result = await stackSelection(pipeline, "fixture", github(options));
       expect(result?.paths).toBeUndefined();
     }
+  });
+});
+
+describe("native stack selection races and upstream errors", () => {
+  test("returns undefined cleanly when stackSelection receives a non-PR ref", async () => {
+    const fetchSpy = vi.fn();
+    await expect(
+      stackSelection(
+        { ...pipeline, ref: "refs/heads/feature" },
+        "fixture",
+        fetchSpy,
+      ),
+    ).resolves.toBeUndefined();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  test("treats mid-restack MergeStackChangedError on non-main branch as superseded", async () => {
+    const baseHandler = github();
+    await expect(
+      stackSelection(pipeline, "fixture", (input) => {
+        const path = new URL(input instanceof Request ? input.url : input)
+          .pathname;
+        if (path.endsWith("/stacks/3")) {
+          return Promise.resolve(
+            Response.json({
+              number: 3,
+              open: true,
+              base: branch("main", "d".repeat(40)),
+              pull_requests: [
+                {
+                  number: 11,
+                  head: branch("parent", parent),
+                  base: branch("main", "d".repeat(40)),
+                  user: { login: "shepherdjerred" },
+                  state: "open",
+                  merged_at: null,
+                },
+                {
+                  number: 12,
+                  head: branch("top", top),
+                  base: branch("parent", "f".repeat(40)),
+                  user: { login: "shepherdjerred" },
+                  state: "open",
+                  merged_at: null,
+                },
+              ],
+            }),
+          );
+        }
+        return baseHandler(input);
+      }),
+    ).rejects.toThrow(StackSelectionSupersededError);
+  });
+
+  test("treats stack 404 mid-lookup on non-main branch as superseded", async () => {
+    const baseHandler = github();
+    await expect(
+      stackSelection(pipeline, "fixture", (input) => {
+        const path = new URL(input instanceof Request ? input.url : input)
+          .pathname;
+        if (path.endsWith("/stacks/3")) {
+          return Promise.resolve(new Response("not found", { status: 404 }));
+        }
+        return baseHandler(input);
+      }),
+    ).rejects.toThrow(StackSelectionSupersededError);
+  });
+
+  test("translates transient GitHub 5xx, 429, and network failures to UpstreamLookupError", async () => {
+    await expect(
+      stackSelection(
+        pipeline,
+        "fixture",
+        async () => new Response("bad gateway", { status: 502 }),
+      ),
+    ).rejects.toThrow(UpstreamLookupError);
+    await expect(
+      stackSelection(
+        pipeline,
+        "fixture",
+        async () =>
+          new Response("rate limited", {
+            status: 429,
+            headers: { "retry-after": "30" },
+          }),
+      ),
+    ).rejects.toThrow(UpstreamLookupError);
+    await expect(
+      stackSelection(pipeline, "fixture", () =>
+        Promise.reject(new TypeError("network reset")),
+      ),
+    ).rejects.toThrow(UpstreamLookupError);
+
+    // Non-transient 401 auth failure remains a plain Error, not UpstreamLookupError.
+    let authError: unknown;
+    try {
+      await stackSelection(
+        pipeline,
+        "fixture",
+        async () => new Response("unauthorized", { status: 401 }),
+      );
+    } catch (error: unknown) {
+      authError = error;
+    }
+    expect(authError).toBeInstanceOf(Error);
+    expect(authError).not.toBeInstanceOf(UpstreamLookupError);
   });
 });

@@ -13,6 +13,7 @@
 
 import { z } from "zod";
 
+import { fetchUpstream, upstreamStatusError } from "#src/errors.ts";
 import type { FetchLike } from "#src/http.ts";
 
 const CATALOG_PATH = "packages/version-catalog/src/catalog.json";
@@ -72,9 +73,18 @@ export function createRawFetcher(
   fetchImpl: FetchLike = fetch,
 ): ImageFetcher {
   return async (path, commit) => {
-    const response = await fetchImpl(rawUrl(repoSlug, commit, path));
+    const response = await fetchUpstream(
+      "github",
+      `could not read ${path} at ${commit}`,
+      () =>
+        fetchImpl(rawUrl(repoSlug, commit, path), {
+          signal: AbortSignal.timeout(10_000),
+        }),
+    );
     if (!response.ok) {
-      throw new Error(
+      throw upstreamStatusError(
+        "github",
+        response,
         `could not read ${path} at ${commit} (${response.status.toString()})`,
       );
     }
