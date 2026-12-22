@@ -1359,7 +1359,7 @@
     "packages/agents/src/infrastructure/prisma-repository.ts": 455,
     "packages/alert-dashboard/e2e/kit-overlays.spec.ts": 446,
     "packages/alert-dashboard/e2e/ops.spec.ts": 490,
-    "packages/alert-dashboard/e2e/server.ts": 407,
+    "packages/alert-dashboard/e2e/server.ts": 403,
     "packages/alert-dashboard/e2e/shell.spec.ts": 430,
     "packages/alert-dashboard/src/application/ops-digest-service.ts": 461,
     "packages/alert-dashboard/src/application/reports/report-service.ts": 493,
