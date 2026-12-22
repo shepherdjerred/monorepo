@@ -18,6 +18,7 @@ test("names the catalog's first-party owners and does not register apps", () => 
   expect(owners.chart("velero-companion")).toBe("velero");
   expect(owners.chart("storm-forum-beta")).toBe("storm-forum");
   expect(owners.chart("apps")).toBeUndefined();
+  expect(owners.chart("media-app")).toBeUndefined();
   expect(owners.image("woodpecker-config-extension")).toBe("woodpecker");
   expect(owners.owns("sjer-red")).toBe(true);
   expect(owners.owns("tofu-cloudflare")).toBe(true);
