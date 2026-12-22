@@ -749,3 +749,70 @@ test("requeues pairwise-conflict evictions into the next train instead of needs-
   expect(assemble2?.kind).toBe("assemble");
   expect(assemble2?.members.map((m) => m.batchId)).toEqual([b2.id]);
 });
+
+test("internal bot-retry endpoint retries an evicted single-PR batch once and enforces strict cap of 1", async () => {
+  const fx = await setup();
+  const submitted = await fx.submitPr(401);
+  const work = await fx.claimBatch();
+  if (!work) throw new Error("Expected batch work");
+  const blocked = await fx.reportBatch(work, {
+    kind: "needs-action",
+    reason: `PR #401 at ${submitted.members[0]?.headSha ?? ""} needs parent ${baseSha}.`,
+    affectedPr: 401,
+  });
+  expect(blocked.state).toBe("needs-action");
+  expect(blocked.attempt).toBe(1);
+
+  // Worker can inspect the batch read-only before deciding to rebase.
+  const batchRes = await fx.app.request(`${internal}/batches/${submitted.id}`, {
+    headers: auth,
+  });
+  expect(batchRes.status).toBe(200);
+  expect(MergeStatusSchema.parse(await batchRes.json())).toMatchObject({
+    id: submitted.id,
+    attempt: 1,
+    state: "needs-action",
+  });
+
+  const previousHeadSha = submitted.members[0]?.headSha ?? "";
+  const updatedHeadSha = "9".repeat(40);
+  const retryRes = await fx.post(
+    `${internal}/bot-retry`,
+    {
+      requestId: uuid(),
+      id: submitted.id,
+      pr: 401,
+      previousHeadSha,
+      headSha: updatedHeadSha,
+    },
+    auth,
+  );
+  expect(retryRes.status).toBe(200);
+  expect(MergeStatusSchema.parse(await retryRes.json())).toMatchObject({
+    id: submitted.id,
+    attempt: 2,
+    state: "queued",
+    members: [{ pr: 401, headSha: updatedHeadSha }],
+  });
+
+  // Fail attempt 2 and verify a second bot-retry is strictly rejected (409).
+  const work2 = await fx.claimBatch();
+  if (!work2) throw new Error("Expected second batch work");
+  await fx.reportBatch(work2, {
+    kind: "needs-action",
+    reason: `PR #401 at ${updatedHeadSha} needs parent ${baseSha}.`,
+    affectedPr: 401,
+  });
+  const secondRetryRes = await fx.post(
+    `${internal}/bot-retry`,
+    {
+      requestId: uuid(),
+      id: submitted.id,
+      pr: 401,
+      previousHeadSha: updatedHeadSha,
+      headSha: "8".repeat(40),
+    },
+    auth,
+  );
+  expect(secondRetryRes.status).toBe(409);
+});

@@ -1,6 +1,7 @@
 import { SQL } from "bun";
 import { z } from "zod";
 import type {
+  MergeBotRetry,
   MergeClaim,
   MergeMutation,
   MergeProducer,
@@ -145,6 +146,53 @@ export class MergeStore {
           actor,
           event: operation,
         });
+      },
+    );
+  }
+
+  botRetry(input: MergeBotRetry) {
+    return this.command(
+      input.requestId,
+      { operation: "bot-retry", input },
+      async (sql) => {
+        const { status } = await load(sql, input.id);
+        if (
+          status.state !== "needs-action" ||
+          status.mode !== "single" ||
+          status.members.length !== 1 ||
+          status.incidentId !== undefined ||
+          status.trainId !== undefined
+        ) {
+          throw new MergeError(
+            "Only an unqueued single routine blocked batch is eligible for bot auto-rebase",
+          );
+        }
+        const member = status.members[0];
+        if (
+          member?.pr !== input.pr ||
+          member.headSha !== input.previousHeadSha
+        ) {
+          throw new MergeError("Bot auto-rebase target head mismatch");
+        }
+        if (status.attempt !== 1) {
+          throw new MergeError("Bot auto-rebase is capped at one retry");
+        }
+        const prior = await sql<unknown[]>`
+          SELECT 1 FROM merge_events
+          WHERE batch_id = ${status.id} AND event = 'bot-auto-rebase'
+          LIMIT 1`;
+        if (prior.length > 0) {
+          throw new MergeError("Bot auto-rebase already attempted for batch");
+        }
+        return persistBatch(
+          sql,
+          mutate(status, "retry", {
+            requestId: input.requestId,
+            expectedAttempt: 1,
+            members: [{ pr: input.pr, headSha: input.headSha }],
+          }),
+          { actor: "merge-worker", event: "bot-auto-rebase" },
+        );
       },
     );
   }

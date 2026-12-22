@@ -66,6 +66,14 @@ export const MergeMutationSchema = z.strictObject({
   members: members.optional(),
 });
 export type MergeMutation = z.infer<typeof MergeMutationSchema>;
+export const MergeBotRetrySchema = z.strictObject({
+  requestId,
+  id: MergeIdSchema,
+  pr: positive,
+  previousHeadSha: sha,
+  headSha: sha,
+});
+export type MergeBotRetry = z.infer<typeof MergeBotRetrySchema>;
 
 export const MergePreparedSchema = z.strictObject({
   baseSha: sha,

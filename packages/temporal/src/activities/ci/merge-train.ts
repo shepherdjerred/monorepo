@@ -18,6 +18,7 @@ import {
 } from "#lib/github-app-token.ts";
 import { z } from "zod";
 import { observeMergeMain } from "./merge-main.ts";
+import { maybeAutoRebaseEvictedTrainMembers } from "./merge-bot-rebase.ts";
 import {
   MergeWorkerCredentialsSchema,
   postMergeHub,
@@ -45,6 +46,8 @@ export type MergeTrainDeps = {
   release?: MergeRelease;
   execute?: TrainAdapter;
   verifyPolicy?: typeof verifyMergePolicy;
+  attemptedHeadShas?: Set<string>;
+  sleep?: (ms: number) => Promise<void>;
 };
 
 const executeTrain: TrainAdapter = async (work, env, signal) =>
@@ -287,6 +290,11 @@ export async function recordMergeTrainResultImpl(
       "Unexpected Merge train identity",
       "MergeResultMismatch",
     );
+  }
+  try {
+    await maybeAutoRebaseEvictedTrainMembers(status, result.outcome, deps);
+  } catch {
+    deps.signal.throwIfAborted();
   }
   return { id: status.id, state: status.state };
 }

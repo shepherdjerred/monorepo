@@ -20,6 +20,7 @@ import {
 import type { MergeTrainResult } from "@shepherdjerred/ops-model/merge-train.ts";
 import { z } from "zod";
 import { observeMergeMain } from "./merge-main.ts";
+import { tryAutoRebaseEvictedBotBatch } from "./merge-bot-rebase.ts";
 import {
   claimAndRunMergeTrainImpl,
   recordMergeTrainResultImpl,
@@ -51,6 +52,8 @@ type MergeDeps = {
   release?: MergeRelease;
   execute?: Adapter;
   verifyPolicy?: typeof verifyMergePolicy;
+  attemptedHeadShas?: Set<string>;
+  sleep?: (ms: number) => Promise<void>;
 };
 
 const execute: Adapter = async (work, env, signal) =>
@@ -254,6 +257,16 @@ export async function recordMergeResultImpl(
       "Unexpected Merge batch identity",
       "MergeResultMismatch",
     );
+  if (status.state === "needs-action") {
+    try {
+      const rebased = await tryAutoRebaseEvictedBotBatch(status, deps);
+      if (rebased.retried) {
+        return { id: rebased.status.id, state: rebased.status.state };
+      }
+    } catch {
+      deps.signal.throwIfAborted();
+    }
+  }
   return { id: status.id, state: status.state };
 }
 

@@ -14,18 +14,21 @@ import { forumNativeObservation as observer } from "@shepherdjerred/ops-model/fo
 import { ociImageConfigurations } from "@shepherdjerred/ops-model/oci-image-configurations.ts";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
 import { z } from "zod";
-import {
-  assertNoOtherForumWriter,
-  forumImageProvesRelease,
-  forumRecoveryChild,
-  forumJobFingerprint,
-  originalForumRecoveryJob,
-} from "#lib/delivery/content-recovery/forum-jobs.ts";
+import { forumImageProvesRelease } from "#lib/delivery/content-recovery/forum-jobs.ts";
 import {
   contentNativeReader,
   proveContentNativeJobs,
 } from "#lib/delivery/content-recovery/native-proof.ts";
+import { forumReleaseId } from "#lib/delivery/forum.ts";
 import type { RolloutCommandRunner } from "#lib/worker-deployment-proofs.ts";
+import {
+  loadOriginalOrVerifyReaped,
+  parseForumReceipts,
+  requireForumRepairSpec,
+  requireNoActiveForumWriters,
+  verifyAbsentOrReapedForumJob,
+  type CandidateJobOutcome,
+} from "./content-delivery-recovery-forum-prior-argo.ts";
 
 const Digest = z.string().regex(/^sha256:[a-f0-9]{64}$/u);
 const Namespace = z.enum(observer.namespaces);
@@ -36,6 +39,8 @@ type ForumNativeRelease = {
   namespace: z.infer<typeof Namespace>;
   image: ArtifactVersion;
   bundle: ArtifactVersion;
+  job?: string;
+  argoCandidateJob?: CandidateJobOutcome;
 };
 
 export function forumRuntimeImageMatches(
@@ -162,46 +167,6 @@ async function requireOriginalNeverStarted(
     );
 }
 
-async function requireNoForumWriters(
-  core: CoreV1Api,
-  current: ForumNativeRelease,
-) {
-  const writers = await core.listNamespacedPod({
-    namespace: current.namespace,
-    labelSelector: "app=storm-forum,component=release",
-    limit: 1000,
-  });
-  if ((writers.metadata?._continue ?? "") !== "")
-    throw new Error("Forum writer history exceeds its inspection bound");
-  assertNoOtherForumWriter(writers.items, "");
-}
-
-async function requireRepairSpec(input: {
-  read: ReturnType<typeof contentNativeReader>;
-  checked: Awaited<ReturnType<typeof originalForumRecoveryJob>>;
-  intentId: string;
-  receipt: Receipt;
-}) {
-  const { read, checked, intentId, receipt } = input;
-  const child = forumRecoveryChild({
-    ...checked,
-    intentId,
-    action: "repair",
-    attempt: 1,
-  });
-  const actual = await read.job(receipt.namespace, receipt.name);
-  if (
-    child.metadata?.name !== receipt.name ||
-    child.metadata.namespace !== receipt.namespace ||
-    canonicalJson(child.metadata.annotations) !==
-      canonicalJson(actual.metadata?.annotations) ||
-    forumJobFingerprint(child) !== receipt.specFingerprint
-  )
-    throw new Error(
-      "Forum repair did not run the exact original with the plain recovery ABI",
-    );
-}
-
 async function requireRepairMissingJournal(
   core: CoreV1Api,
   repaired: V1Pod,
@@ -230,21 +195,34 @@ export async function requireForumPreMigration(
 ): Promise<V1Pod | undefined> {
   const read = contentNativeReader(config);
   const core = config.makeApiClient(CoreV1Api);
-  const historical = context.recoveryHistory.filter(
-    ({ id }) => id !== context.intent.id,
-  );
-  const receipts = context.intent.nativeReceipts;
-  const [original, repair] = receipts;
-  if (
-    original?.action !== "original" ||
-    receipts.length > 2 ||
-    (repair !== undefined && repair.action !== "repair") ||
-    historical.some(({ nativeReceipts }) => nativeReceipts.length > 0)
-  )
-    throw new Error(
-      "Forum prior recovery requires an unambiguous original and at most one unacknowledged repair",
-    );
-  const checked = await originalForumRecoveryJob(context, config, command);
+  const { receipts, original, repair } = parseForumReceipts(context);
+  const candidateJobName =
+    current.job ??
+    `storm-forum-release-${forumReleaseId(context.deployment.deployment.id)}`;
+  if (original === undefined) {
+    await verifyAbsentOrReapedForumJob({
+      context,
+      namespace: current.namespace,
+      candidateJobName,
+      read,
+      core,
+      argoCandidateJob: current.argoCandidateJob,
+    });
+    return undefined;
+  }
+  const checked = await loadOriginalOrVerifyReaped({
+    context,
+    namespace: current.namespace,
+    candidateJobName,
+    original: original.receipt,
+    hasRepair: repair !== undefined,
+    config,
+    command,
+    read,
+    core,
+    argoCandidateJob: current.argoCandidateJob,
+  });
+  if (checked === undefined) return undefined;
   if (canonicalJson(checked.receipt) !== canonicalJson(original.receipt))
     throw new Error(
       "Forum original writer differs from its immutable native receipt",
@@ -259,9 +237,9 @@ export async function requireForumPreMigration(
     );
   const initial = await requireFailedPod(read, original.receipt);
   await requireOriginalNeverStarted(core, initial, current);
-  await requireNoForumWriters(core, current);
+  await requireNoActiveForumWriters(core, current.namespace);
   if (repair === undefined) return undefined;
-  await requireRepairSpec({
+  await requireForumRepairSpec({
     read,
     checked,
     intentId: context.intent.id,

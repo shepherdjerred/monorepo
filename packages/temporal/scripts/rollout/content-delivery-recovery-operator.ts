@@ -57,6 +57,7 @@ import {
   type ContentAction,
   type ContentOperatorAction,
 } from "#lib/delivery/content-recovery/request.ts";
+import { checkpointOriginalForumReceipt } from "./content-delivery-recovery-forum-prior-argo.ts";
 import { inspectForumPrior } from "./content-delivery-recovery-forum-prior.ts";
 
 /** The Forum's candidate web Deployment runs the frozen image (4.15). */
@@ -352,14 +353,12 @@ export async function recoverContentWithOperator(
     paused,
     original: async (context) => {
       if (context.intent.targetKind === "forum") {
-        const original = await originalForumRecoveryJob(
+        await checkpointOriginalForumReceipt({
+          base,
+          action,
           context,
-          runtime.kubernetes,
-          runtime.command,
-        );
-        await deliveryRequest(`${base}/native`, z.unknown(), {
-          action: "original",
-          receipt: original.receipt,
+          kubernetes: runtime.kubernetes,
+          command: runtime.command,
         });
       }
       for (const stage of context.deployment.stages.filter(

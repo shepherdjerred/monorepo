@@ -17,7 +17,7 @@ export type GitHubAppTokenDeps = {
   readonly sleep?: (ms: number) => Promise<void>;
   readonly permissions?:
     | Readonly<Record<string, "read">>
-    | { readonly contents: "write"; readonly pull_requests: "read" };
+    | { readonly contents: "write"; readonly pull_requests: "read" | "write" };
   readonly repositories?: readonly string[];
 };
 

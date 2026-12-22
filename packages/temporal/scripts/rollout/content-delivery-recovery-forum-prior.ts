@@ -17,12 +17,10 @@ import {
 import { forumNativeObservation as observer } from "@shepherdjerred/ops-model/forum/native-observation.ts";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
 import { z } from "zod";
-import { argoApplicationRequest } from "#lib/delivery/argo-client.ts";
 import { forumReleaseId } from "#lib/delivery/forum.ts";
 import { renderApplication } from "#lib/delivery/model/application.ts";
-import { requireRenderedSource } from "#lib/delivery/model/application-proof.ts";
-import { deliveryOperationId } from "#lib/delivery/selection.ts";
 import type { RolloutCommandRunner } from "#lib/worker-deployment-proofs.ts";
+import { verifyForumPriorArgo } from "./content-delivery-recovery-forum-prior-argo.ts";
 import {
   forumRuntimeImageMatches,
   requireForumPreMigration,
@@ -68,73 +66,6 @@ function frozenForum(detail: DeploymentDetail) {
 }
 
 type FrozenForum = ReturnType<typeof frozenForum>;
-const ArgoHistory = z.object({
-  metadata: z.object({ uid: z.string().min(1) }),
-  operation: z.null().optional(),
-  status: z.object({
-    history: z.array(
-      z.object({ id: z.int(), revision: z.string(), source: z.json() }),
-    ),
-    operationState: z.object({
-      phase: z.literal("Failed"),
-      operation: z.object({
-        info: z.array(z.object({ name: z.string(), value: z.string() })),
-      }),
-      syncResult: z.object({
-        revision: z.string(),
-        resources: z.array(
-          z.object({
-            kind: z.string(),
-            namespace: z.string().optional(),
-            name: z.string(),
-            hookPhase: z.string().optional(),
-          }),
-        ),
-      }),
-    }),
-  }),
-});
-
-async function verifyArgo(
-  current: FrozenForum,
-  prior: FrozenForum,
-  deploymentId: string,
-) {
-  const raw = await argoApplicationRequest(current.namespace);
-  requireRenderedSource(raw, current.application);
-  const observed = ArgoHistory.parse(raw);
-  const state = observed.status.operationState;
-  const requests = state.operation.info.filter(
-    ({ name }) => name === "ci.sjer.red/request-id",
-  );
-  const operations = state.operation.info.filter(
-    ({ name }) => name === "ci.sjer.red/operation-id",
-  );
-  const last = observed.status.history.at(-1);
-  if (
-    requests.length !== 1 ||
-    requests[0]?.value !== deliveryOperationId(deploymentId) ||
-    operations.length !== 1 ||
-    state.syncResult.revision !== current.application.revision ||
-    !state.syncResult.resources.some(
-      (resource) =>
-        resource.kind === "Job" &&
-        resource.namespace === current.namespace &&
-        resource.name === current.job &&
-        resource.hookPhase === "Failed",
-    ) ||
-    last?.revision !== prior.application.revision ||
-    canonicalJson(last.source) !== canonicalJson(prior.application.source)
-  )
-    throw new Error(
-      "Forum Argo history differs from the exact failed and previously accepted releases",
-    );
-  return {
-    uid: observed.metadata.uid,
-    priorHistoryId: last.id,
-    operation: z.uuid().parse(operations[0]?.value),
-  };
-}
 
 function requireAcceptedReceipt(detail: DeploymentDetail, prior: FrozenForum) {
   const stage = detail.stages.find(({ key }) => key === "step-forum-bundle");
@@ -335,14 +266,18 @@ export async function inspectForumPrior(
   command: RolloutCommandRunner,
 ): Promise<{ observedAt: string }> {
   const { failed, current, accepted } = requirePriorSelection(context, prior);
-  const repaired = await requireForumPreMigration(
-    context,
+  const argo = await verifyForumPriorArgo(
     current,
-    config,
-    command,
+    accepted,
+    failed.deployment.id,
   );
-  const [argo, web] = await Promise.all([
-    verifyArgo(current, accepted, failed.deployment.id),
+  const [repaired, web] = await Promise.all([
+    requireForumPreMigration(
+      context,
+      { ...current, argoCandidateJob: argo.candidateJobOutcome },
+      config,
+      command,
+    ),
     readServingForum(config, accepted),
   ]);
   if (repaired !== undefined)
@@ -381,8 +316,9 @@ export async function inspectForumPrior(
       );
   }
   if (
-    canonicalJson(await verifyArgo(current, accepted, failed.deployment.id)) !==
-    canonicalJson(argo)
+    canonicalJson(
+      await verifyForumPriorArgo(current, accepted, failed.deployment.id),
+    ) !== canonicalJson(argo)
   )
     throw new Error(
       "Forum Argo operation or prior history changed during native readback",

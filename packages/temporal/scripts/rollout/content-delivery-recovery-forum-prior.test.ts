@@ -28,6 +28,7 @@ import { digest } from "#lib/delivery/model/testing.ts";
 import { model } from "#lib/k8s-model.ts";
 import { deliveryOperationId } from "#lib/delivery/selection.ts";
 import { inspectForumPrior } from "./content-delivery-recovery-forum-prior.ts";
+import { checkpointOriginalForumReceipt } from "./content-delivery-recovery-forum-prior-argo.ts";
 import {
   requireForumPreMigration,
   requireSameForumAssemblyLayers,
@@ -478,6 +479,12 @@ function priorAcceptance(origin: string) {
 function currentArgo(
   failed: DeploymentDetail,
   selection: ReturnType<typeof priorAcceptance>,
+  resources?: {
+    kind: string;
+    namespace?: string;
+    name: string;
+    hookPhase?: string;
+  }[],
 ) {
   const rendered = renderApplication(failed, selection.recipe);
   return {
@@ -508,7 +515,7 @@ function currentArgo(
         },
         syncResult: {
           revision: rendered.revision,
-          resources: [
+          resources: resources ?? [
             {
               kind: "Job",
               namespace,
@@ -717,3 +724,273 @@ test.each([
     }
   },
 );
+
+function priorContextFixture(origin: string, withOriginalReceipt = false) {
+  const selection = priorAcceptance(origin);
+  const { prior } = selection;
+  const failed = forumDeployment(forumRecipe);
+  failed.deployment.status = "failed";
+  failed.deployment.recoveryRequired = true;
+  failed.environment.id = failed.deployment.environmentId;
+  failed.environment.acceptedDeploymentId = prior.deployment.id;
+  failed.environment.acceptedVersionSetRevisionId = prior.versionSet.id;
+  const candidateJobName = `storm-forum-release-${forumReleaseId(failed.deployment.id)}`;
+  const original = failedRelease();
+  if (original.metadata !== undefined) {
+    original.metadata.name = candidateJobName;
+  }
+  const context = ContentRecoveryContextSchema.parse({
+    intent: {
+      id: intentId,
+      deploymentId: failed.deployment.id,
+      requestedBy: "operator",
+      reason: "Observe prior state after preflight or TTL-reaped Job (AI-1870)",
+      expectedEnvironmentGeneration: 1,
+      snapshotFingerprint: "a".repeat(64),
+      status: "pending",
+      message: null,
+      createdAt: failed.deployment.createdAt,
+      finishedAt: null,
+      targetKind: "forum",
+      nativeReceipts: withOriginalReceipt
+        ? [
+            {
+              action: "original",
+              receipt: {
+                ...jobReceipt(original),
+                requestId: failed.deployment.id,
+              },
+            },
+          ]
+        : [],
+      dispatchBarrier: {
+        adapter: "control-plane-dispatch-barrier/v1",
+        deploymentUID: "producer",
+        priorReplicas: 1,
+        templateFingerprint: "a".repeat(64),
+        podUIDs: ["producer-pod"],
+        replicaSetUIDs: ["producer-rs"],
+      },
+    },
+    deployment: failed,
+    priorDeployment: prior,
+    expectedSettlements: { desired: "a".repeat(64), prior: "b".repeat(64) },
+    recoveryHistory: [],
+  });
+  return { context, failed, prior, selection, candidateJobName, original };
+}
+
+function healthyForumExec() {
+  return async () => ({
+    stdout: JSON.stringify({
+      schemaVersion: 1,
+      state: "installed",
+      xenforoVersion: bundleVersion,
+      bundleSha256: bundleHash,
+      maintenance: false,
+      releaseLock: false,
+    }),
+    stderr: "",
+  });
+}
+
+function useAbsentJobKubeFixture(
+  override?: (url: URL) => Response | undefined,
+) {
+  return useKubernetesFixture((request) => {
+    const url = new URL(request.url);
+    const priorRes = priorKubernetesResource(url, false);
+    if (priorRes !== undefined) return priorRes;
+    const custom = override?.(url);
+    if (custom !== undefined) return custom;
+    if (url.pathname.endsWith("/pods")) return Response.json({ items: [] });
+    return new Response("Not Found", { status: 404 });
+  });
+}
+
+test("accepts preflight / non-Job sync failure when no candidate Job exists and prior runtime matches (AI-1870)", async () => {
+  const kube = useAbsentJobKubeFixture();
+  try {
+    const { context, failed, prior, selection } = priorContextFixture(
+      kube.origin,
+    );
+    vi.mocked(argoApplicationRequest).mockResolvedValue(
+      currentArgo(failed, selection, [
+        {
+          kind: "Certificate",
+          namespace,
+          name: "storm-forum-smtp-ca",
+        },
+      ]),
+    );
+    await expect(
+      inspectForumPrior(context, prior, kube.config, healthyForumExec()),
+    ).resolves.toEqual({ observedAt: expect.any(String) });
+  } finally {
+    await kube.stop();
+  }
+});
+
+test.each([
+  { scenario: "without prior original receipt", withOriginalReceipt: false },
+  { scenario: "with checkpointed original receipt", withOriginalReceipt: true },
+] as const)(
+  "accepts TTL-reaped failed candidate Job (K8s 404) $scenario when Argo proves Failed hookPhase (AI-1870)",
+  async ({ withOriginalReceipt }) => {
+    const kube = useAbsentJobKubeFixture();
+    try {
+      const { context, failed, prior, selection } = priorContextFixture(
+        kube.origin,
+        withOriginalReceipt,
+      );
+      vi.mocked(forumJobs.originalForumRecoveryJob).mockRejectedValue(
+        Object.assign(new Error("NotFound"), { code: 404 }),
+      );
+      vi.mocked(argoApplicationRequest).mockResolvedValue(
+        currentArgo(failed, selection),
+      );
+      await expect(
+        inspectForumPrior(context, prior, kube.config, healthyForumExec()),
+      ).resolves.toEqual({ observedAt: expect.any(String) });
+    } finally {
+      await kube.stop();
+    }
+  },
+);
+
+test.each([
+  {
+    scenario: "Argo candidate Job hookPhase Running",
+    resources: (jobName: string) => [
+      { kind: "Job", namespace, name: jobName, hookPhase: "Running" },
+    ],
+  },
+  {
+    scenario: "Argo candidate Job hookPhase Succeeded",
+    resources: (jobName: string) => [
+      { kind: "Job", namespace, name: jobName, hookPhase: "Succeeded" },
+    ],
+  },
+  {
+    scenario: "Argo mismatched Job name",
+    resources: () => [
+      {
+        kind: "Job",
+        namespace,
+        name: "storm-forum-release-unexpected",
+        hookPhase: "Failed",
+      },
+    ],
+  },
+] as const)(
+  "rejects Forum prior recovery on $scenario",
+  async ({ resources }) => {
+    const kube = useAbsentJobKubeFixture();
+    try {
+      const { context, failed, prior, selection, candidateJobName } =
+        priorContextFixture(kube.origin);
+      vi.mocked(argoApplicationRequest).mockResolvedValue(
+        currentArgo(failed, selection, resources(candidateJobName)),
+      );
+      await expect(
+        inspectForumPrior(context, prior, kube.config, healthyForumExec()),
+      ).rejects.toThrow("Forum Argo history differs");
+    } finally {
+      await kube.stop();
+    }
+  },
+);
+
+test("rejects preflight/reaped prior recovery when candidate Job still exists in Kubernetes", async () => {
+  let candidateJobName = "";
+  const activeJob = model(k8s.V1Job, {
+    metadata: model(k8s.V1ObjectMeta, { namespace, name: "placeholder" }),
+    status: model(k8s.V1JobStatus, { active: 1 }),
+  });
+  const kube = useAbsentJobKubeFixture((url) =>
+    url.pathname.endsWith(`/jobs/${candidateJobName}`)
+      ? Response.json(activeJob)
+      : undefined,
+  );
+  try {
+    const built = priorContextFixture(kube.origin);
+    candidateJobName = built.candidateJobName;
+    if (activeJob.metadata !== undefined) {
+      activeJob.metadata.name = candidateJobName;
+    }
+    vi.mocked(argoApplicationRequest).mockResolvedValue(
+      currentArgo(built.failed, built.selection, [
+        { kind: "Certificate", namespace, name: "storm-forum-smtp-ca" },
+      ]),
+    );
+    await expect(
+      inspectForumPrior(
+        built.context,
+        built.prior,
+        kube.config,
+        healthyForumExec(),
+      ),
+    ).rejects.toThrow("still exists in Kubernetes");
+  } finally {
+    await kube.stop();
+  }
+});
+
+test("rejects preflight/reaped prior recovery when an active Forum writer Pod is still running", async () => {
+  const kube = useAbsentJobKubeFixture((url) =>
+    url.pathname.endsWith("/pods") &&
+    url.searchParams.get("labelSelector") ===
+      "app=storm-forum,component=release"
+      ? Response.json({
+          items: [
+            {
+              metadata: { namespace, name: "live-release-pod" },
+              status: { phase: "Running" },
+            },
+          ],
+        })
+      : undefined,
+  );
+  try {
+    const { context, failed, prior, selection } = priorContextFixture(
+      kube.origin,
+    );
+    vi.mocked(argoApplicationRequest).mockResolvedValue(
+      currentArgo(failed, selection),
+    );
+    await expect(
+      inspectForumPrior(context, prior, kube.config, healthyForumExec()),
+    ).rejects.toThrow("remains live");
+  } finally {
+    await kube.stop();
+  }
+});
+
+test("checkpointOriginalForumReceipt allows 404 only for inspect-prior and still fails for repair", async () => {
+  const { context, config, stop } = receiptsFixture("original");
+  try {
+    vi.mocked(forumJobs.originalForumRecoveryJob).mockRejectedValue(
+      Object.assign(new Error("NotFound"), { code: 404 }),
+    );
+    await expect(
+      checkpointOriginalForumReceipt({
+        base: "content-recovery/test",
+        action: "inspect-prior",
+        context,
+        kubernetes: config,
+        command: async () => ({ stdout: "", stderr: "" }),
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      checkpointOriginalForumReceipt({
+        base: "content-recovery/test",
+        action: "repair",
+        context,
+        kubernetes: config,
+        command: async () => ({ stdout: "", stderr: "" }),
+      }),
+    ).rejects.toThrow("NotFound");
+  } finally {
+    await stop();
+  }
+});
