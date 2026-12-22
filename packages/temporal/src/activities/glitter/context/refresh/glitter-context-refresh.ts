@@ -20,6 +20,7 @@ import {
 import { log } from "#observability/log.ts";
 import { parsePorcelainPaths } from "#shared/porcelain.ts";
 import { rootInstallWithoutHooks } from "#activities/bot-clone.ts";
+import { validateRefreshClone } from "./glitter-context-refresh-validate.ts";
 import { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
 import { discardFormattingOnlyChanges } from "#activities/scout/scout-generated-preflight.ts";
 import {
@@ -145,21 +146,6 @@ async function changedFileProposalChecksum(
       }),
     ),
   );
-}
-
-async function validateRefreshClone(repoDir: string): Promise<void> {
-  const packageDir = `${repoDir}/${PACKAGE_PATH}`;
-  await runCommand(["bun", "run", "scripts/generate.ts"], { cwd: packageDir });
-  await runCommand(
-    ["bunx", "oxfmt", "--write", "data", "src/generated-data.ts"],
-    {
-      cwd: packageDir,
-    },
-  );
-  await runCommand(["bun", "run", "typecheck"], { cwd: packageDir });
-  await runCommand(["bun", "run", "test"], { cwd: packageDir });
-  await runCommand(["bun", "run", "lint"], { cwd: packageDir });
-  await runCommand(["bun", "run", "build"], { cwd: packageDir });
 }
 
 async function refreshCandidateStyleCard(input: {

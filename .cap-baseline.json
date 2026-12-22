@@ -2028,7 +2028,7 @@
     "packages/temporal/src/activities/discord-archive/discord-archive.ts": 431,
     "packages/temporal/src/activities/glitter/context/audit/glitter-context-audit.ts": 419,
     "packages/temporal/src/activities/glitter/context/refresh/glitter-context-refresh-cache.ts": 466,
-    "packages/temporal/src/activities/glitter/context/refresh/glitter-context-refresh.ts": 497,
+    "packages/temporal/src/activities/glitter/context/refresh/glitter-context-refresh.ts": 483,
     "packages/temporal/src/activities/glitter/corpus/glitter-corpus-seed.ts": 464,
     "packages/temporal/src/activities/homelab/velero-orphan-audit.ts": 500,
     "packages/temporal/src/activities/infra/ddns.ts": 443,
