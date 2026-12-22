@@ -11,7 +11,7 @@ import {
   Volume,
 } from "cdk8s-plus-31";
 import { createTemporalDomainWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/domain-worker.ts";
-import { createLegacyObserverAccount } from "./legacy-observer.ts";
+import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   MEDIA_APPLICATION_LABEL,
   MEDIA_PUBLIC_ORIGIN,
@@ -59,8 +59,6 @@ export function createMediaActivityWorkers(
     name: "media-network",
     deploymentName: "media-media-network",
     metricsServiceName: "media-media-network-metrics-service",
-    serviceAccount: createLegacyObserverAccount(chart),
-    automountServiceAccountToken: true,
     component: "media-network",
     featureFlagsEnabled: false,
     podLabels: { [MEDIA_APPLICATION_LABEL]: "true" },
@@ -110,6 +108,7 @@ export function createMediaActivityWorkers(
       }),
       PUBLIC_ORIGIN: EnvValue.fromValue(MEDIA_PUBLIC_ORIGIN),
       QBITTORRENT_DOWNLOAD_ROOT: EnvValue.fromValue("/downloads"),
+      ...llmGatewayEnvVars(props.bootstrap, "media-network"),
     },
   });
   const files = createTemporalDomainWorker(chart, {

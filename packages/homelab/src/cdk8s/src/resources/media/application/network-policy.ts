@@ -16,6 +16,7 @@ import {
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { MEDIA_APPLICATION_LABEL } from "./environment.ts";
 import {
+  LLM_GATEWAY_ENDPOINT,
   MAIL_API_ENDPOINT,
   PINCHTAB_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
@@ -59,6 +60,10 @@ export function createMediaApplicationNetworkPolicies(
           ],
           ports: [tcp(7233)],
         },
+        {
+          to: [LLM_GATEWAY_ENDPOINT.peer()],
+          ports: [LLM_GATEWAY_ENDPOINT.tcp()],
+        },
       ],
     },
   });
@@ -89,8 +94,6 @@ export function createMediaApplicationNetworkPolicies(
             ? []
             : [
                 externalHttpsEgressRule(),
-                // Kubernetes API endpoint; namespace-scoped read-only SA grants bound access.
-                { ports: [tcp(6443)] },
                 // Existing Plex uses a CDK-generated pod selector; the namespace and port bound this access.
                 { to: [{ podSelector: {} }], ports: [tcp(32_400)] },
                 {
@@ -106,6 +109,10 @@ export function createMediaApplicationNetworkPolicies(
                 {
                   to: [MAIL_API_ENDPOINT.peer()],
                   ports: [MAIL_API_ENDPOINT.tcp()],
+                },
+                {
+                  to: [LLM_GATEWAY_ENDPOINT.peer()],
+                  ports: [LLM_GATEWAY_ENDPOINT.tcp()],
                 },
               ]),
         ],
