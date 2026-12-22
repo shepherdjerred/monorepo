@@ -4,7 +4,9 @@ import {
   RedditOutreachReasonSchema,
   type RedditOutreachPost,
 } from "@shepherdjerred/ops-model/promotion/reddit-outreach.ts";
+import { trpcClient } from "#client/trpc.ts";
 import { redditOutreachReasonLabels } from "./reddit-outreach-reasons.ts";
+import { usePromotionTransport } from "./transport.tsx";
 import { LinkOut } from "./ui.tsx";
 
 const resultLabels = {
@@ -30,10 +32,17 @@ function formatReason(reason: string) {
 }
 
 export function OutreachRunPosts({ runId }: { runId: string }) {
+  const transport = usePromotionTransport();
   const query = useInfiniteQuery({
-    queryKey: ["promotion", "reddit-posts", runId],
+    queryKey: ["promotion", "reddit-posts", transport, runId],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
+      if (transport === "trpc") {
+        return trpcClient.promotion.redditPosts.query(
+          { runId, offset: pageParam },
+          { signal },
+        );
+      }
       const params = new URLSearchParams({ runId, offset: String(pageParam) });
       const response = await fetch(`/api/v1/promotion/reddit-posts?${params}`, {
         signal,

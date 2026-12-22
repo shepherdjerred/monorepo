@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { CiDashboardSample } from "@shepherdjerred/ops-model/ci-dashboard.ts";
 import { publishCiDashboardPayload } from "./activities.ts";
 
 const BASE_CONFIG = {
@@ -6,24 +7,41 @@ const BASE_CONFIG = {
   token: "test-token",
 };
 
+const SAMPLE: CiDashboardSample = {
+  sampledAt: "2026-12-16T00:00:00.000Z",
+  queue: null,
+  admission: null,
+  jobs: null,
+};
+
+const TARGET = {
+  procedure: "ci.ingestSample" as const,
+  payload: SAMPLE,
+};
+
+function okTrpcResponse(): Response {
+  return Response.json({ result: { data: { stored: true } } });
+}
+
 describe("publishCiDashboardPayload", () => {
-  test("retries once after a transient timeout and succeeds", async () => {
+  test("retries once after a transient timeout and succeeds over tRPC", async () => {
     const controller = new AbortController();
     let calls = 0;
+    const urls: string[] = [];
     const sleeps: number[] = [];
 
     await publishCiDashboardPayload(
       { ...BASE_CONFIG, signal: controller.signal },
-      "/internal/v1/ops/ci",
-      { ok: true },
+      TARGET,
       {
-        fetchImpl: async () => {
+        fetchImpl: async (url) => {
           calls += 1;
+          urls.push(url.pathname);
           await Promise.resolve();
           if (calls === 1) {
             throw new DOMException("The operation timed out.", "TimeoutError");
           }
-          return new Response(null, { status: 204 });
+          return okTrpcResponse();
         },
         sleep: async (ms) => {
           sleeps.push(ms);
@@ -34,6 +52,7 @@ describe("publishCiDashboardPayload", () => {
     );
 
     expect(calls).toBe(2);
+    expect(urls).toEqual(["/trpc/ci.ingestSample", "/trpc/ci.ingestSample"]);
     expect(sleeps).toEqual([25]);
   });
 
@@ -43,13 +62,14 @@ describe("publishCiDashboardPayload", () => {
 
     await publishCiDashboardPayload(
       { ...BASE_CONFIG, signal: controller.signal },
-      "/internal/v1/ops/ci",
-      { ok: true },
+      TARGET,
       {
         fetchImpl: async () => {
           calls += 1;
           await Promise.resolve();
-          return new Response(null, { status: calls === 1 ? 503 : 200 });
+          return calls === 1
+            ? new Response("unavailable", { status: 503 })
+            : okTrpcResponse();
         },
         sleep: async () => {
           await Promise.resolve();
@@ -67,13 +87,21 @@ describe("publishCiDashboardPayload", () => {
     await expect(
       publishCiDashboardPayload(
         { ...BASE_CONFIG, signal: controller.signal },
-        "/internal/v1/ops/ci",
-        { ok: true },
+        TARGET,
         {
           fetchImpl: async () => {
             calls += 1;
             await Promise.resolve();
-            return new Response(null, { status: 400 });
+            return Response.json(
+              {
+                error: {
+                  message: "Invalid sample",
+                  code: -32_600,
+                  data: { code: "BAD_REQUEST", httpStatus: 400 },
+                },
+              },
+              { status: 400 },
+            );
           },
           sleep: async () => {
             await Promise.resolve();
@@ -81,7 +109,7 @@ describe("publishCiDashboardPayload", () => {
         },
       ),
     ).rejects.toThrow(
-      "Hub CI collector POST /internal/v1/ops/ci returned HTTP 400",
+      "Hub CI collector tRPC ci.ingestSample returned HTTP 400",
     );
 
     expect(calls).toBe(1);
@@ -94,8 +122,7 @@ describe("publishCiDashboardPayload", () => {
     await expect(
       publishCiDashboardPayload(
         { ...BASE_CONFIG, signal: controller.signal },
-        "/internal/v1/ops/ci",
-        { ok: true },
+        TARGET,
         {
           fetchImpl: async () => {
             calls += 1;

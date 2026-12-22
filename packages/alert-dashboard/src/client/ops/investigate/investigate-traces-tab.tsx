@@ -9,62 +9,17 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { PlayIcon } from "lucide-react";
 import { useState } from "react";
-import { z } from "zod";
 
-const TracesResponseSchema = z.object({
-  query: z.string(),
-  fromMs: z.number(),
-  toMs: z.number(),
-  truncated: z.boolean(),
-  traces: z.array(
-    z.object({
-      traceId: z.string(),
-      rootServiceName: z.string(),
-      rootTraceName: z.string(),
-      startedAtMs: z.number(),
-      durationMs: z.number(),
-      spanCount: z.number().nullable(),
-      errorCount: z.number(),
-    }),
-  ),
-  grafanaExploreUrl: z.string(),
-});
+import { trpcClient, useTRPC } from "#client/trpc.ts";
+import type {
+  InvestigateTraceDetailResponse,
+  InvestigateTracesResponse,
+} from "#shared/investigate-schema";
 
-const TraceDetailResponseSchema = z.object({
-  traceId: z.string(),
-  totalDurationMs: z.number(),
-  spans: z.array(
-    z.object({
-      spanId: z.string(),
-      parentSpanId: z.string().nullable(),
-      name: z.string(),
-      service: z.string(),
-      scopeName: z.string().nullable().optional(),
-      depth: z.number(),
-      offsetMs: z.number(),
-      durationMs: z.number(),
-      status: z.enum(["ok", "error", "unset"]),
-      statusMessage: z.string().nullable().optional(),
-      attributes: z.record(z.string(), z.unknown()).optional(),
-      resourceAttributes: z.record(z.string(), z.unknown()).optional(),
-      events: z
-        .array(
-          z.object({
-            name: z.string(),
-            timestampMs: z.number(),
-            attributes: z.record(z.string(), z.unknown()).optional(),
-          }),
-        )
-        .optional(),
-    }),
-  ),
-  grafanaExploreUrl: z.string(),
-});
-
-type TraceSummary = z.infer<typeof TracesResponseSchema>["traces"][number];
+type TraceSummary = InvestigateTracesResponse["traces"][number];
 
 function toTraceSpans(
-  raw: z.infer<typeof TraceDetailResponseSchema>["spans"],
+  raw: InvestigateTraceDetailResponse["spans"],
 ): readonly TraceSpan[] {
   return raw.map((span) => ({
     spanId: span.spanId,
@@ -102,22 +57,16 @@ function TraceWaterfallPane({
 }: {
   readonly activeTraceId: string | null;
 }): React.JSX.Element {
-  const detailQuery = useQuery({
-    queryKey: ["investigate-trace-detail", activeTraceId],
-    enabled: activeTraceId !== null,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      if (activeTraceId === null) throw new Error("Missing traceId");
-      const response = await globalThis.fetch(
-        `/api/v1/investigate/traces/${encodeURIComponent(activeTraceId)}`,
-        { headers: { accept: "application/json" }, signal },
-      );
-      if (!response.ok) {
-        throw new Error(`Trace fetch failed (HTTP ${String(response.status)})`);
-      }
-      return TraceDetailResponseSchema.parse(await response.json());
-    },
-  });
+  const trpc = useTRPC();
+  const detailQuery = useQuery(
+    trpc.investigate.traceById.queryOptions(
+      { traceId: activeTraceId ?? "0000000000000000" },
+      {
+        enabled: activeTraceId !== null,
+        retry: false,
+      },
+    ),
+  );
 
   if (detailQuery.isPending) {
     return <State kind="loading">Loading trace waterfall…</State>;
@@ -174,6 +123,30 @@ function TraceList({
   );
 }
 
+function buildTracesInput(params: {
+  readonly range: MetricChartRange;
+  readonly traceStatus: "all" | "ok" | "error";
+  readonly submittedTrace: string;
+  readonly serviceId: string | undefined;
+  readonly minDurationMs: string;
+}) {
+  const trimmedTrace = params.submittedTrace.trim();
+  const parsedMin = Number(params.minDurationMs);
+  return {
+    fromMs: params.range.fromMs,
+    toMs: params.range.toMs,
+    status: params.traceStatus,
+    limit: 40,
+    ...(trimmedTrace === "" ? {} : { query: trimmedTrace }),
+    ...(params.serviceId !== undefined && params.serviceId !== ""
+      ? { service: params.serviceId }
+      : {}),
+    ...(params.minDurationMs.trim() !== "" && parsedMin > 0
+      ? { minDurationMs: Math.round(parsedMin) }
+      : {}),
+  };
+}
+
 export function InvestigateTracesTab({
   serviceId,
   range,
@@ -191,50 +164,27 @@ export function InvestigateTracesTab({
   readonly onSubmitTrace: (value: string) => void;
   readonly onResolvedQuery: (query: string) => void;
 }): React.JSX.Element {
+  const trpc = useTRPC();
   const [traceStatus, setTraceStatus] = useState<"all" | "ok" | "error">("all");
   const [minDurationMs, setMinDurationMs] = useState("");
   const [selectedTraceId, setSelectedTraceId] = useState<string | null>(null);
 
+  const tracesInput = buildTracesInput({
+    range,
+    traceStatus,
+    submittedTrace,
+    serviceId,
+    minDurationMs,
+  });
   const tracesQuery = useQuery({
-    queryKey: [
-      "investigate-traces",
-      serviceId ?? "",
-      submittedTrace,
-      traceStatus,
-      minDurationMs,
-      range.fromMs,
-      range.toMs,
-    ],
+    queryKey: trpc.investigate.traces.queryKey(tracesInput),
     retry: false,
     queryFn: async ({ signal }) => {
-      const params = new URLSearchParams({
-        fromMs: String(range.fromMs),
-        toMs: String(range.toMs),
-        status: traceStatus,
-        limit: "40",
+      const result = await trpcClient.investigate.traces.query(tracesInput, {
+        signal,
       });
-      if (submittedTrace.trim() !== "") {
-        params.set("query", submittedTrace.trim());
-      }
-      if (serviceId !== undefined && serviceId !== "") {
-        params.set("service", serviceId);
-      }
-      const parsedMin = Number(minDurationMs);
-      if (minDurationMs.trim() !== "" && parsedMin > 0) {
-        params.set("minDurationMs", String(Math.round(parsedMin)));
-      }
-      const response = await globalThis.fetch(
-        `/api/v1/investigate/traces?${params.toString()}`,
-        { headers: { accept: "application/json" }, signal },
-      );
-      if (!response.ok) {
-        throw new Error(
-          `Traces query failed (HTTP ${String(response.status)})`,
-        );
-      }
-      const parsed = TracesResponseSchema.parse(await response.json());
-      onResolvedQuery(parsed.query);
-      return parsed;
+      onResolvedQuery(result.query);
+      return result;
     },
   });
 

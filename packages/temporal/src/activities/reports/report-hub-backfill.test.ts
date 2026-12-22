@@ -236,7 +236,9 @@ test("reconstructs sent states, skipped observations, semantic mailboxes, and ig
           JSON.parse(typeof init.body === "string" ? init.body : "{}"),
         );
         ingested.push(...parsed.items);
-        return Response.json({ ok: true });
+        return Response.json({
+          result: { data: { accepted: parsed.items.length } },
+        });
       },
     },
   });
@@ -335,7 +337,9 @@ test("paginates bounded runs via checkpoint cursors and becomes a no-op once com
       for (const item of parsed.items) {
         pushedIds.push(item.report.reportRunId);
       }
-      return Response.json({ ok: true });
+      return Response.json({
+        result: { data: { accepted: parsed.items.length } },
+      });
     },
   };
 
@@ -414,7 +418,7 @@ test("isolates Hub errors without throwing or advancing the checkpoint cursor", 
     env: HUB_ENV,
     fetchImpl: async () =>
       hubHealthy
-        ? Response.json({ ok: true })
+        ? Response.json({ result: { data: { accepted: 1 } } })
         : new Response("Hub down", { status: 502 }),
   };
 

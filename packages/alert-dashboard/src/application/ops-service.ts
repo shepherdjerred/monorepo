@@ -14,6 +14,7 @@ import {
 import {
   parseOpsIngest,
   SnapshotResponseSchema,
+  type OpsIngest,
   type Snapshot,
   type SnapshotResponse,
 } from "@shepherdjerred/ops-model/snapshot.ts";
@@ -109,6 +110,11 @@ export class OpsService {
   /** Validate and store one collector delivery; prunes old snapshots and changes. */
   async ingest(rawBody: string): Promise<StoreOpsSnapshotResult> {
     const body = parseOpsIngest(JsonTextSchema.parse(rawBody));
+    return this.ingestParsed(body);
+  }
+
+  /** Store an already-validated collector delivery; prunes old snapshots and changes. */
+  async ingestParsed(body: OpsIngest): Promise<StoreOpsSnapshotResult> {
     return this.#repository.storeSnapshot({
       snapshot: body.snapshot,
       generatedAtNs: instantNs(body.snapshot.generatedAt),

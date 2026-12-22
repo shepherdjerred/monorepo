@@ -5,7 +5,6 @@ import { z } from "zod";
 
 export const MAX_RANGE_MS = 30 * 24 * 60 * 60 * 1000;
 export const MAX_LOG_LINES = 500;
-export const MAX_TRACES = 100;
 
 const LokiStreamsPayloadSchema = z.object({
   data: LokiStreamsDataSchema,
@@ -341,4 +340,54 @@ export function metricSeriesName(
     return entries.map(([key, val]) => `${key}="${val}"`).join(", ");
   }
   return metric["__name__"] ?? `series ${String(index + 1)}`;
+}
+
+export class QuerySemaphore {
+  readonly #max: number;
+  #active = 0;
+  readonly #waiters: (() => void)[] = [];
+
+  constructor(max: number) {
+    this.#max = max;
+  }
+
+  async run<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.#active >= this.#max) {
+      await new Promise<void>((resolve) => {
+        this.#waiters.push(resolve);
+      });
+    }
+    this.#active += 1;
+    try {
+      return await fn();
+    } finally {
+      this.#active -= 1;
+      const next = this.#waiters.shift();
+      if (next !== undefined) next();
+    }
+  }
+}
+
+export function cloneWaterfallSpans(
+  spans: ReturnType<typeof normalizeOtlpTraceToWaterfall>["spans"],
+) {
+  return spans.map((span) => ({
+    spanId: span.spanId,
+    parentSpanId: span.parentSpanId,
+    name: span.name,
+    service: span.service,
+    scopeName: span.scopeName,
+    depth: span.depth,
+    offsetMs: span.offsetMs,
+    durationMs: span.durationMs,
+    status: span.status,
+    statusMessage: span.statusMessage,
+    attributes: { ...span.attributes },
+    resourceAttributes: { ...span.resourceAttributes },
+    events: span.events.map((event) => ({
+      name: event.name,
+      timestampMs: event.timestampMs,
+      attributes: { ...event.attributes },
+    })),
+  }));
 }

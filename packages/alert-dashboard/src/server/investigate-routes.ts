@@ -2,7 +2,6 @@ import { Temporal } from "@js-temporal/polyfill";
 import type { TempoClient } from "@shepherdjerred/ops-clients/tempo.ts";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import type { Context, Hono } from "hono";
-import { z } from "zod";
 
 import type { SeriesPort } from "#application/ports";
 import {
@@ -11,16 +10,29 @@ import {
   grafanaExploreTracesUrl,
   type GrafanaDatasourceUids,
 } from "#domain/ops-links";
+import {
+  InvestigateLogsInputSchema,
+  InvestigateMetricsInputSchema,
+  InvestigateTraceIdSchema,
+  InvestigateTracesInputSchema,
+  type InvestigateLogsInput,
+  type InvestigateLogsResponse,
+  type InvestigateMetricsInput,
+  type InvestigateMetricsResponse,
+  type InvestigateTraceDetailResponse,
+  type InvestigateTracesInput,
+  type InvestigateTracesResponse,
+} from "#shared/investigate-schema";
 import { toContractDate } from "#shared/time";
 import {
-  MAX_LOG_LINES,
-  MAX_TRACES,
   buildDefaultLogQl,
   buildGeneralTraceQl,
   buildPresetPromQl,
+  cloneWaterfallSpans,
   metricSeriesName,
   normalizeLokiStreamsPayload,
   normalizeOtlpTraceToWaterfall,
+  QuerySemaphore,
   resolveBoundedRange,
   resolveNamespaces,
 } from "./investigate-helpers.ts";
@@ -58,124 +70,295 @@ export type InvestigateRoutesOptions = {
   readonly nowMs?: (() => number) | undefined;
 };
 
-const MetricsQuerySchema = z.object({
-  query: z.string().trim().min(1).max(2000).optional(),
-  preset: z.enum(["cpu", "memory", "restarts", "errors"]).optional(),
-  service: z.string().trim().max(120).optional(),
-  namespace: z.string().trim().max(120).optional(),
-  fromMs: z.coerce.number().optional(),
-  toMs: z.coerce.number().optional(),
-});
+export type InvestigateErrorStatus = 400 | 401 | 403 | 404 | 503;
 
-const LogsQuerySchema = z.object({
-  query: z.string().trim().min(1).max(2000).optional(),
-  service: z.string().trim().max(120).optional(),
-  namespace: z.string().trim().max(120).optional(),
-  search: z.string().trim().max(400).optional(),
-  fromMs: z.coerce.number().optional(),
-  toMs: z.coerce.number().optional(),
-  limit: z.coerce.number().int().min(1).max(MAX_LOG_LINES).default(200),
-  direction: z.enum(["backward", "forward"]).default("backward"),
-});
-
-const TracesQuerySchema = z.object({
-  query: z.string().trim().min(1).max(2000).optional(),
-  service: z.string().trim().max(120).optional(),
-  status: z.enum(["all", "ok", "error"]).default("all"),
-  minDurationMs: z.coerce.number().min(0).max(600_000).optional(),
-  fromMs: z.coerce.number().optional(),
-  toMs: z.coerce.number().optional(),
-  limit: z.coerce.number().int().min(1).max(MAX_TRACES).default(40),
-});
-
-const TraceIdParamSchema = z
-  .string()
-  .regex(/^(?:[0-9a-f]{16}|[0-9a-f]{32})$/iu, "Invalid trace ID");
-
-class QuerySemaphore {
-  readonly #max: number;
-  #active = 0;
-  readonly #waiters: (() => void)[] = [];
-
-  constructor(max: number) {
-    this.#max = max;
-  }
-
-  async run<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.#active >= this.#max) {
-      await new Promise<void>((resolve) => {
-        this.#waiters.push(resolve);
-      });
-    }
-    this.#active += 1;
-    try {
-      return await fn();
-    } finally {
-      this.#active -= 1;
-      const next = this.#waiters.shift();
-      if (next !== undefined) next();
-    }
+export class InvestigateError extends Error {
+  constructor(
+    readonly status: InvestigateErrorStatus,
+    message: string,
+  ) {
+    super(message);
+    this.name = "InvestigateError";
   }
 }
 
-async function authorizeInvestigate(
-  context: Context,
-  verifyOperator: InvestigateOperatorVerifier | undefined,
-): Promise<Response | null> {
-  if (verifyOperator === undefined) {
-    return context.json({ error: "Investigation is not configured" }, 503);
-  }
-  const result = await verifyOperator(context.req.raw);
-  if ("error" in result) {
-    return context.json({ error: result.error }, result.status);
-  }
-  return null;
-}
+export type InvestigateHandlers = {
+  readonly metrics: (
+    input: InvestigateMetricsInput,
+    request: Request,
+    signal?: AbortSignal,
+  ) => Promise<InvestigateMetricsResponse>;
+  readonly logs: (
+    input: InvestigateLogsInput,
+    request: Request,
+    signal?: AbortSignal,
+  ) => Promise<InvestigateLogsResponse>;
+  readonly traces: (
+    input: InvestigateTracesInput,
+    request: Request,
+  ) => Promise<InvestigateTracesResponse>;
+  readonly traceById: (
+    traceId: string,
+    request: Request,
+  ) => Promise<InvestigateTraceDetailResponse>;
+};
 
-async function prepareScopedQuery<
-  T extends {
-    readonly fromMs?: number | undefined;
-    readonly toMs?: number | undefined;
-    readonly service?: string | undefined;
-    readonly namespace?: string | undefined;
-  },
->(params: {
-  readonly context: Context;
-  readonly verifyOperator: InvestigateOperatorVerifier | undefined;
-  readonly configured: boolean;
-  readonly unavailableMessage: string;
-  readonly schema: z.ZodType<T>;
+type InvestigateRuntime = {
+  readonly options: InvestigateRoutesOptions;
+  readonly semaphore: QuerySemaphore;
   readonly services: ServiceIndex;
+  readonly uids: GrafanaDatasourceUids;
   readonly nowMs: () => number;
-}): Promise<
-  | { readonly response: Response }
-  | {
-      readonly parsed: T;
-      readonly range: { readonly fromMs: number; readonly toMs: number };
-      readonly namespaces: readonly string[];
+};
+
+async function assertAuthorized(
+  request: Request,
+  verifyOperator: InvestigateOperatorVerifier | undefined,
+): Promise<void> {
+  if (verifyOperator === undefined) {
+    throw new InvestigateError(503, "Investigation is not configured");
+  }
+  const result = await verifyOperator(request);
+  if ("error" in result) {
+    throw new InvestigateError(result.status, result.error);
+  }
+}
+
+function requireBoundedRange(
+  fromMs: number | undefined,
+  toMs: number | undefined,
+  nowMs: number,
+): { readonly fromMs: number; readonly toMs: number } {
+  const range = resolveBoundedRange(fromMs, toMs, nowMs);
+  if ("error" in range) throw new InvestigateError(400, range.error);
+  return range;
+}
+
+async function respondJson(
+  context: Context,
+  load: () => Promise<unknown>,
+): Promise<Response> {
+  try {
+    return context.json(await load());
+  } catch (error) {
+    if (error instanceof InvestigateError) {
+      return context.json({ error: error.message }, error.status);
     }
-> {
-  const denied = await authorizeInvestigate(
-    params.context,
-    params.verifyOperator,
+    throw error;
+  }
+}
+
+async function runMetrics(
+  runtime: InvestigateRuntime,
+  input: InvestigateMetricsInput,
+  request: Request,
+  signal?: AbortSignal,
+): Promise<InvestigateMetricsResponse> {
+  await assertAuthorized(request, runtime.options.verifyOperator);
+  const seriesPort = runtime.options.series;
+  if (seriesPort === undefined) {
+    throw new InvestigateError(503, "Prometheus is not configured");
+  }
+  const parsed = InvestigateMetricsInputSchema.parse(input);
+  const range = requireBoundedRange(
+    parsed.fromMs,
+    parsed.toMs,
+    runtime.nowMs(),
   );
-  if (denied !== null) return { response: denied };
-  if (!params.configured) {
-    return {
-      response: params.context.json({ error: params.unavailableMessage }, 503),
-    };
-  }
-  const parsed = params.schema.parse(params.context.req.query());
-  const range = resolveBoundedRange(parsed.fromMs, parsed.toMs, params.nowMs());
-  if ("error" in range) {
-    return { response: params.context.json({ error: range.error }, 400) };
-  }
   const namespaces = resolveNamespaces(
-    params.services,
+    runtime.services,
     parsed.service,
     parsed.namespace,
   );
-  return { parsed, range, namespaces };
+  const expr =
+    parsed.query ?? buildPresetPromQl(parsed.preset ?? "cpu", namespaces);
+  const spanSeconds = Math.max(
+    1,
+    Math.ceil((range.toMs - range.fromMs) / 1000),
+  );
+  const stepSeconds = Math.max(15, Math.ceil(spanSeconds / 240));
+  const raw = await runtime.semaphore.run(() =>
+    seriesPort.range(
+      {
+        promql: expr,
+        startSeconds: Math.floor(range.fromMs / 1000),
+        endSeconds: Math.ceil(range.toMs / 1000),
+        stepSeconds,
+      },
+      signal,
+    ),
+  );
+  return {
+    query: expr,
+    fromMs: range.fromMs,
+    toMs: range.toMs,
+    stepSeconds,
+    series: raw.map((entry, idx) => ({
+      name: metricSeriesName(entry.metric, idx),
+      points: entry.points.map(([ts, val]): [number, number | null] => [
+        ts,
+        val,
+      ]),
+    })),
+    grafanaExploreUrl: grafanaExploreMetricsUrl({
+      expr,
+      prometheusUid: runtime.uids.prometheus,
+      range,
+    }),
+  };
+}
+
+async function runLogs(
+  runtime: InvestigateRuntime,
+  input: InvestigateLogsInput,
+  request: Request,
+  signal?: AbortSignal,
+): Promise<InvestigateLogsResponse> {
+  await assertAuthorized(request, runtime.options.verifyOperator);
+  const lokiPort = runtime.options.loki;
+  if (lokiPort === undefined) {
+    throw new InvestigateError(503, "Loki proxy is not configured");
+  }
+  const parsed = InvestigateLogsInputSchema.parse(input);
+  const range = requireBoundedRange(
+    parsed.fromMs,
+    parsed.toMs,
+    runtime.nowMs(),
+  );
+  const namespaces = resolveNamespaces(
+    runtime.services,
+    parsed.service,
+    parsed.namespace,
+  );
+  const baseExpr = parsed.query ?? buildDefaultLogQl(namespaces, undefined);
+  const expr =
+    parsed.search === undefined || parsed.search === ""
+      ? baseExpr
+      : `${baseExpr} |= ${JSON.stringify(parsed.search)}`;
+  const raw = await runtime.semaphore.run(() =>
+    lokiPort.queryLokiRange({
+      query: expr,
+      fromMs: range.fromMs,
+      toMs: range.toMs,
+      limit: parsed.limit,
+      direction: parsed.direction,
+      ...(signal === undefined ? {} : { signal }),
+    }),
+  );
+  return {
+    query: expr,
+    fromMs: range.fromMs,
+    toMs: range.toMs,
+    entries: normalizeLokiStreamsPayload(raw),
+    grafanaExploreUrl: grafanaExploreLogsUrl({
+      expr,
+      lokiUid: runtime.uids.loki,
+      range,
+    }),
+  };
+}
+
+function requireTempo(runtime: InvestigateRuntime): InvestigateTempoPort {
+  if (runtime.options.tempo === undefined || runtime.options.tempo === null) {
+    throw new InvestigateError(503, "Tempo is not configured");
+  }
+  return runtime.options.tempo;
+}
+
+async function runTraces(
+  runtime: InvestigateRuntime,
+  input: InvestigateTracesInput,
+  request: Request,
+): Promise<InvestigateTracesResponse> {
+  await assertAuthorized(request, runtime.options.verifyOperator);
+  const tempo = requireTempo(runtime);
+  const parsed = InvestigateTracesInputSchema.parse(input);
+  const range = requireBoundedRange(
+    parsed.fromMs,
+    parsed.toMs,
+    runtime.nowMs(),
+  );
+  const traceQl = buildGeneralTraceQl(parsed);
+  const result = await runtime.semaphore.run(() =>
+    tempo.search({
+      query: traceQl,
+      start: toContractDate(
+        Temporal.Instant.fromEpochMilliseconds(range.fromMs),
+      ),
+      end: toContractDate(Temporal.Instant.fromEpochMilliseconds(range.toMs)),
+      limit: parsed.limit,
+    }),
+  );
+  return {
+    query: traceQl,
+    fromMs: range.fromMs,
+    toMs: range.toMs,
+    truncated: result.truncated,
+    traces: result.traces.map((trace) => ({
+      traceId: trace.traceId,
+      rootServiceName: trace.rootServiceName ?? "unknown",
+      rootTraceName: trace.rootTraceName ?? trace.traceId.slice(0, 12),
+      startedAtMs: trace.startedAt.getTime(),
+      durationMs: trace.durationMs,
+      spanCount: trace.spanCount ?? null,
+      errorCount: trace.errorCount ?? 0,
+    })),
+    grafanaExploreUrl: grafanaExploreTracesUrl({
+      query: traceQl,
+      tempoUid: runtime.uids.tempo,
+      range,
+    }),
+  };
+}
+
+async function runTraceById(
+  runtime: InvestigateRuntime,
+  rawTraceId: string,
+  request: Request,
+): Promise<InvestigateTraceDetailResponse> {
+  await assertAuthorized(request, runtime.options.verifyOperator);
+  const tempo = requireTempo(runtime);
+  const traceId = InvestigateTraceIdSchema.parse(rawTraceId);
+  const rawTrace = await runtime.semaphore.run(() => tempo.getTrace(traceId));
+  if (rawTrace === null) {
+    throw new InvestigateError(404, "Trace not found");
+  }
+  const waterfall = normalizeOtlpTraceToWaterfall(rawTrace);
+  return {
+    traceId: waterfall.traceId,
+    totalDurationMs: waterfall.totalDurationMs,
+    spans: cloneWaterfallSpans(waterfall.spans),
+    grafanaExploreUrl: grafanaExploreTracesUrl({
+      query: traceId,
+      tempoUid: runtime.uids.tempo,
+    }),
+  };
+}
+
+export function createInvestigateHandlers(
+  options: InvestigateRoutesOptions,
+): InvestigateHandlers {
+  const runtime: InvestigateRuntime = {
+    options,
+    semaphore: new QuerySemaphore(
+      options.maxConcurrency ?? DEFAULT_CONCURRENCY,
+    ),
+    services: options.services ?? new ServiceIndex(),
+    uids: options.grafanaUids ?? {
+      prometheus: "prometheus",
+      loki: "loki",
+      tempo: "tempo",
+    },
+    nowMs: options.nowMs ?? (() => Temporal.Now.instant().epochMilliseconds),
+  };
+  return {
+    metrics: (input, request, signal) =>
+      runMetrics(runtime, input, request, signal),
+    logs: (input, request, signal) => runLogs(runtime, input, request, signal),
+    traces: (input, request) => runTraces(runtime, input, request),
+    traceById: (rawTraceId, request) =>
+      runTraceById(runtime, rawTraceId, request),
+  };
 }
 
 /**
@@ -186,197 +369,34 @@ async function prepareScopedQuery<
 export function registerInvestigateRoutes(
   app: Hono,
   options: InvestigateRoutesOptions,
+  handlers: InvestigateHandlers = createInvestigateHandlers(options),
 ): void {
-  const semaphore = new QuerySemaphore(
-    options.maxConcurrency ?? DEFAULT_CONCURRENCY,
-  );
-  const services = options.services ?? new ServiceIndex();
-  const uids: GrafanaDatasourceUids = options.grafanaUids ?? {
-    prometheus: "prometheus",
-    loki: "loki",
-    tempo: "tempo",
-  };
-  const nowMs =
-    options.nowMs ?? (() => Temporal.Now.instant().epochMilliseconds);
-
-  app.get("/api/v1/investigate/metrics", async (context) => {
-    const prepared = await prepareScopedQuery({
-      context,
-      verifyOperator: options.verifyOperator,
-      configured: options.series !== undefined,
-      unavailableMessage: "Prometheus is not configured",
-      schema: MetricsQuerySchema,
-      services,
-      nowMs,
-    });
-    if ("response" in prepared) return prepared.response;
-    const seriesPort = options.series;
-    if (seriesPort === undefined) {
-      return context.json({ error: "Prometheus is not configured" }, 503);
-    }
-
-    const { parsed, range, namespaces } = prepared;
-    const expr =
-      parsed.query ?? buildPresetPromQl(parsed.preset ?? "cpu", namespaces);
-    const spanSeconds = Math.max(
-      1,
-      Math.ceil((range.toMs - range.fromMs) / 1000),
-    );
-    const stepSeconds = Math.max(15, Math.ceil(spanSeconds / 240));
-
-    const raw = await semaphore.run(() =>
-      seriesPort.range(
-        {
-          promql: expr,
-          startSeconds: Math.floor(range.fromMs / 1000),
-          endSeconds: Math.ceil(range.toMs / 1000),
-          stepSeconds,
-        },
+  app.get("/api/v1/investigate/metrics", (context) =>
+    respondJson(context, () =>
+      handlers.metrics(
+        context.req.query(),
+        context.req.raw,
         context.req.raw.signal,
       ),
-    );
-
-    const series = raw.map((entry, idx) => ({
-      name: metricSeriesName(entry.metric, idx),
-      points: entry.points,
-    }));
-
-    return context.json({
-      query: expr,
-      fromMs: range.fromMs,
-      toMs: range.toMs,
-      stepSeconds,
-      series,
-      grafanaExploreUrl: grafanaExploreMetricsUrl({
-        expr,
-        prometheusUid: uids.prometheus,
-        range,
-      }),
-    });
-  });
-
-  app.get("/api/v1/investigate/logs", async (context) => {
-    const prepared = await prepareScopedQuery({
-      context,
-      verifyOperator: options.verifyOperator,
-      configured: options.loki !== undefined,
-      unavailableMessage: "Loki proxy is not configured",
-      schema: LogsQuerySchema,
-      services,
-      nowMs,
-    });
-    if ("response" in prepared) return prepared.response;
-    const lokiPort = options.loki;
-    if (lokiPort === undefined) {
-      return context.json({ error: "Loki proxy is not configured" }, 503);
-    }
-
-    const { parsed, range, namespaces } = prepared;
-    const baseExpr = parsed.query ?? buildDefaultLogQl(namespaces, undefined);
-    const expr =
-      parsed.search === undefined || parsed.search === ""
-        ? baseExpr
-        : `${baseExpr} |= ${JSON.stringify(parsed.search)}`;
-
-    const raw = await semaphore.run(() =>
-      lokiPort.queryLokiRange({
-        query: expr,
-        fromMs: range.fromMs,
-        toMs: range.toMs,
-        limit: parsed.limit,
-        direction: parsed.direction,
-        signal: context.req.raw.signal,
-      }),
-    );
-
-    const entries = normalizeLokiStreamsPayload(raw);
-    return context.json({
-      query: expr,
-      fromMs: range.fromMs,
-      toMs: range.toMs,
-      entries,
-      grafanaExploreUrl: grafanaExploreLogsUrl({
-        expr,
-        lokiUid: uids.loki,
-        range,
-      }),
-    });
-  });
-
-  app.get("/api/v1/investigate/traces", async (context) => {
-    const denied = await authorizeInvestigate(context, options.verifyOperator);
-    if (denied !== null) return denied;
-    if (options.tempo === undefined || options.tempo === null) {
-      return context.json({ error: "Tempo is not configured" }, 503);
-    }
-
-    const parsed = TracesQuerySchema.parse(context.req.query());
-    const range = resolveBoundedRange(parsed.fromMs, parsed.toMs, nowMs());
-    if ("error" in range) {
-      return context.json({ error: range.error }, 400);
-    }
-
-    const traceQl = buildGeneralTraceQl({
-      query: parsed.query,
-      service: parsed.service,
-      status: parsed.status,
-      minDurationMs: parsed.minDurationMs,
-    });
-    const tempo = options.tempo;
-
-    const result = await semaphore.run(() =>
-      tempo.search({
-        query: traceQl,
-        start: toContractDate(
-          Temporal.Instant.fromEpochMilliseconds(range.fromMs),
-        ),
-        end: toContractDate(Temporal.Instant.fromEpochMilliseconds(range.toMs)),
-        limit: parsed.limit,
-      }),
-    );
-
-    return context.json({
-      query: traceQl,
-      fromMs: range.fromMs,
-      toMs: range.toMs,
-      truncated: result.truncated,
-      traces: result.traces.map((trace) => ({
-        traceId: trace.traceId,
-        rootServiceName: trace.rootServiceName ?? "unknown",
-        rootTraceName: trace.rootTraceName ?? trace.traceId.slice(0, 12),
-        startedAtMs: trace.startedAt.getTime(),
-        durationMs: trace.durationMs,
-        spanCount: trace.spanCount ?? null,
-        errorCount: trace.errorCount ?? 0,
-      })),
-      grafanaExploreUrl: grafanaExploreTracesUrl({
-        query: traceQl,
-        tempoUid: uids.tempo,
-        range,
-      }),
-    });
-  });
-
-  app.get("/api/v1/investigate/traces/:traceId", async (context) => {
-    const denied = await authorizeInvestigate(context, options.verifyOperator);
-    if (denied !== null) return denied;
-    if (options.tempo === undefined || options.tempo === null) {
-      return context.json({ error: "Tempo is not configured" }, 503);
-    }
-
-    const traceId = TraceIdParamSchema.parse(context.req.param("traceId"));
-    const tempo = options.tempo;
-    const rawTrace = await semaphore.run(() => tempo.getTrace(traceId));
-    if (rawTrace === null) {
-      return context.json({ error: "Trace not found" }, 404);
-    }
-    const waterfall = normalizeOtlpTraceToWaterfall(rawTrace);
-    return context.json({
-      ...waterfall,
-      grafanaExploreUrl: grafanaExploreTracesUrl({
-        query: traceId,
-        tempoUid: uids.tempo,
-      }),
-    });
-  });
+    ),
+  );
+  app.get("/api/v1/investigate/logs", (context) =>
+    respondJson(context, () =>
+      handlers.logs(
+        context.req.query(),
+        context.req.raw,
+        context.req.raw.signal,
+      ),
+    ),
+  );
+  app.get("/api/v1/investigate/traces", (context) =>
+    respondJson(context, () =>
+      handlers.traces(context.req.query(), context.req.raw),
+    ),
+  );
+  app.get("/api/v1/investigate/traces/:traceId", (context) =>
+    respondJson(context, () =>
+      handlers.traceById(context.req.param("traceId"), context.req.raw),
+    ),
+  );
 }

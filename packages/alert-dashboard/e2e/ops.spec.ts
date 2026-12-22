@@ -4,7 +4,7 @@ import {
 } from "@shepherdjerred/ops-model/tool-links.ts";
 import { expect, test, type Locator } from "@playwright/test";
 
-import { figure } from "./helpers.ts";
+import { figure, routeTrpcProcedure } from "./helpers.ts";
 import { DigestReportSchema } from "#shared/ops-schema";
 
 /** How far down the page an element starts, in px. */
@@ -314,7 +314,7 @@ test("review draws its charts while the report is still loading", async ({
   page,
 }) => {
   const held = Promise.withResolvers<null>();
-  await page.route("**/api/v1/ops/review*", async (route) => {
+  await page.route("**/trpc/ops.review*", async (route) => {
     await held.promise;
     await route.continue();
   });
@@ -335,22 +335,18 @@ test("review draws its charts while the report is still loading", async ({
 test("a long change timeline shows fifteen changes until it is expanded", async ({
   page,
 }) => {
-  await page.route("**/api/v1/ops/review*", async (route) => {
-    const response = await route.fetch();
-    const report = DigestReportSchema.parse(await response.json());
+  await routeTrpcProcedure(page, "ops.review", async ({ fetchUpstream }) => {
+    const report = DigestReportSchema.parse(await fetchUpstream());
     const [first] = report.changes;
     if (first === undefined) throw new Error("the fixture has no changes");
-    await route.fulfill({
-      response,
-      json: {
-        ...report,
-        changes: Array.from({ length: 40 }, (_, index) => ({
-          ...first,
-          id: `change-${String(index)}`,
-          title: `Change ${String(index + 1)}`,
-        })),
-      },
-    });
+    return {
+      ...report,
+      changes: Array.from({ length: 40 }, (_, index) => ({
+        ...first,
+        id: `change-${String(index)}`,
+        title: `Change ${String(index + 1)}`,
+      })),
+    };
   });
   await page.goto("/review");
   const changes = page.getByRole("region", { name: "Changes" });

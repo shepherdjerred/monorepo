@@ -1,20 +1,17 @@
 import { Context, log } from "@temporalio/activity";
-import {
-  bearer,
-  fetchJson,
-  UpstreamError,
-} from "@shepherdjerred/ops-clients/http.ts";
+import { UpstreamError } from "@shepherdjerred/ops-clients/http.ts";
 import { PrometheusClient } from "@shepherdjerred/ops-clients/prometheus.ts";
 import { WoodpeckerClient } from "@shepherdjerred/ops-clients/woodpecker.ts";
 import {
   CiDashboardSampleSchema,
   CiTimingHistorySchema,
+  type CiDashboardSample,
+  type CiTimingHistory,
 } from "@shepherdjerred/ops-model/ci-dashboard.ts";
+import { createHubTrpcClient, extractTrpcHttpStatus } from "#lib/hub-client.ts";
 import { collectCiDashboard } from "./collect.ts";
 import { collectCiTimingHistory } from "./history.ts";
 
-const CI_PATH = "/internal/v1/ops/ci";
-const TIMINGS_PATH = "/internal/v1/ops/ci/timings";
 const PUBLISH_TIMEOUT_MS = 15_000;
 const PUBLISH_MAX_ATTEMPTS = 2;
 const PUBLISH_RETRY_DELAY_MS = 1000;
@@ -72,57 +69,64 @@ export type PublishOptions = {
 
 class NonRetryablePublishError extends Error {}
 
-type PublishAttemptContext = {
-  config: PublishConfig;
-  url: URL;
-  path: string;
-  body: string;
-  options: Required<PublishOptions>;
-};
+export type CiPublishTarget =
+  | {
+      readonly procedure: "ci.ingestSample";
+      readonly payload: CiDashboardSample;
+    }
+  | {
+      readonly procedure: "ci.storeTimings";
+      readonly payload: CiTimingHistory;
+    };
 
 async function publishAttempt(
-  context: PublishAttemptContext,
+  config: PublishConfig,
+  target: CiPublishTarget,
+  options: Required<PublishOptions>,
   attempt: number,
 ): Promise<void> {
-  const { config, url, path, body, options } = context;
   config.signal.throwIfAborted();
+  let lastStatus: number | undefined;
+  const hubClient = createHubTrpcClient({
+    baseUrl: config.dashboardUrl,
+    token: config.token,
+    timeoutMs: options.timeoutMs,
+    signal: config.signal,
+    fetchImpl: async (input, init) => {
+      const url =
+        input instanceof URL
+          ? input
+          : new URL(typeof input === "string" ? input : input.url);
+      const response = await options.fetchImpl(url, init ?? {});
+      lastStatus = response.status;
+      return response;
+    },
+  });
   try {
-    const response = await options.fetchImpl(url, {
-      method: "POST",
-      headers: { ...bearer(config.token), "content-type": "application/json" },
-      body,
-      signal: AbortSignal.any([
-        config.signal,
-        AbortSignal.timeout(options.timeoutMs),
-      ]),
-    });
-    await response.body?.cancel();
-    if (response.ok) {
-      return;
-    }
-    const message = `Hub CI collector POST ${path} returned HTTP ${String(response.status)}`;
-    if (response.status < 500) {
-      throw new NonRetryablePublishError(message);
-    }
-    throw new Error(message);
+    await (target.procedure === "ci.ingestSample"
+      ? hubClient.ci.ingestSample.mutate(target.payload)
+      : hubClient.ci.storeTimings.mutate(target.payload));
+    return;
   } catch (error) {
-    if (
-      error instanceof NonRetryablePublishError ||
-      config.signal.aborted ||
-      attempt >= options.maxAttempts
-    ) {
+    const status = lastStatus ?? extractTrpcHttpStatus(error);
+    if (status !== undefined && status >= 400 && status < 500) {
+      throw new NonRetryablePublishError(
+        `Hub CI collector tRPC ${target.procedure} returned HTTP ${String(status)}`,
+        { cause: error },
+      );
+    }
+    if (config.signal.aborted || attempt >= options.maxAttempts) {
       throw error;
     }
   }
   await options.sleep(options.retryDelayMs);
   config.signal.throwIfAborted();
-  await publishAttempt(context, attempt + 1);
+  await publishAttempt(config, target, options, attempt + 1);
 }
 
 export async function publishCiDashboardPayload(
   config: PublishConfig,
-  path: string,
-  sample: unknown,
+  target: CiPublishTarget,
   options: PublishOptions = {},
 ): Promise<void> {
   const resolved: Required<PublishOptions> = {
@@ -132,24 +136,7 @@ export async function publishCiDashboardPayload(
     maxAttempts: options.maxAttempts ?? PUBLISH_MAX_ATTEMPTS,
     retryDelayMs: options.retryDelayMs ?? PUBLISH_RETRY_DELAY_MS,
   };
-  await publishAttempt(
-    {
-      config,
-      url: new URL(path, config.dashboardUrl),
-      path,
-      body: JSON.stringify(sample),
-      options: resolved,
-    },
-    1,
-  );
-}
-
-async function publish(
-  config: ReturnType<typeof runtime>,
-  path: string,
-  sample: unknown,
-): Promise<void> {
-  await publishCiDashboardPayload(config, path, sample);
+  await publishAttempt(config, target, resolved, 1);
 }
 
 export const opsCiDashboardActivities = {
@@ -164,21 +151,22 @@ export const opsCiDashboardActivities = {
       signal: AbortSignal.any([config.signal, AbortSignal.timeout(27_000)]),
       onFailure,
     });
-    await publish(config, CI_PATH, CiDashboardSampleSchema.parse(sample));
+    await publishCiDashboardPayload(config, {
+      procedure: "ci.ingestSample",
+      payload: CiDashboardSampleSchema.parse(sample),
+    });
   },
 
   async refreshCiDashboardTimings(): Promise<void> {
     const config = runtime();
-    const previous = await fetchJson(
-      fetch,
-      {
-        upstream: "Hub CI timings",
-        url: new URL(TIMINGS_PATH, config.dashboardUrl),
-        init: { headers: bearer(config.token) },
-        signal: config.signal,
-        timeoutMs: 8000,
-      },
-      CiTimingHistorySchema.nullable(),
+    const hubClient = createHubTrpcClient({
+      baseUrl: config.dashboardUrl,
+      token: config.token,
+      timeoutMs: 8000,
+      signal: config.signal,
+    });
+    const previous = CiTimingHistorySchema.nullable().parse(
+      await hubClient.ci.getTimings.query(),
     );
     const history = await collectCiTimingHistory({
       ...config,
@@ -187,7 +175,10 @@ export const opsCiDashboardActivities = {
       signal: AbortSignal.any([config.signal, AbortSignal.timeout(75_000)]),
       onFailure,
     });
-    await publish(config, TIMINGS_PATH, CiTimingHistorySchema.parse(history));
+    await publishCiDashboardPayload(config, {
+      procedure: "ci.storeTimings",
+      payload: CiTimingHistorySchema.parse(history),
+    });
   },
 };
 

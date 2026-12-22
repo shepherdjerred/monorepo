@@ -8,6 +8,12 @@ export default {
     dedupe: ["react", "react-dom", "react-router"],
   },
   optimizeDeps: {
-    include: ["react", "react-dom", "react-dom/client", "uplot"],
+    include: [
+      "react",
+      "react-dom",
+      "react-dom/client",
+      "uplot",
+      "@shepherdjerred/console-client > @sentry/browser",
+    ],
   },
 };

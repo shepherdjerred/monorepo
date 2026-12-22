@@ -221,6 +221,11 @@ export const PreviewsSchema = z.object({
   tempo: PreviewResultSchema,
 });
 
+export const RetentionPurgeResultSchema = z.object({
+  webhookDeliveries: z.number().int().nonnegative(),
+  snapshotRuns: z.number().int().nonnegative(),
+});
+
 export type AlertmanagerWebhook = z.infer<typeof AlertmanagerWebhookSchema>;
 export type AlertmanagerSnapshotAlert = z.infer<
   typeof AlertmanagerSnapshotAlertSchema

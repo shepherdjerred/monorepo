@@ -16,12 +16,13 @@ export function Changes(): React.JSX.Element | null {
     void queryClient.invalidateQueries({ queryKey: reportsKeys.all });
   };
   useSubscription(
-    trpc.changes.subscriptionOptions(undefined, {
+    trpc.events.live.subscriptionOptions(undefined, {
       onData: (change) => {
         // A new snapshot refreshes the ops views; report ingests refresh the
         // reports explorer; alert/email changes refresh the ledger views.
         if (change.reason === "ops") {
           void queryClient.invalidateQueries({ queryKey: opsKeys.snapshot() });
+          void queryClient.invalidateQueries({ queryKey: opsKeys.facets() });
           void queryClient.invalidateQueries({
             queryKey: [...opsKeys.all, "changes"],
           });

@@ -33,4 +33,32 @@ describe("Prometheus metrics", () => {
       "alert_dashboard_oldest_pending_email_timestamp_seconds 1754674400",
     );
   });
+
+  it("renders HTTP request duration histograms with bounded labels for REST deletion gates", () => {
+    const metrics = new Metrics();
+    metrics.observe("alert_dashboard_http_request_duration_seconds", 0.04, {
+      method: "GET",
+      route: "/api/v1/ops/snapshot",
+      status: "200",
+    });
+    metrics.increment("alert_dashboard_trpc_requests_total", {
+      procedure: "ops.snapshot",
+      type: "query",
+      result: "ok",
+    });
+
+    const rendered = metrics.render();
+    expect(rendered).toContain(
+      "# TYPE alert_dashboard_http_request_duration_seconds histogram",
+    );
+    expect(rendered).toContain(
+      'alert_dashboard_http_request_duration_seconds_count{method="GET",route="/api/v1/ops/snapshot",status="200"} 1',
+    );
+    expect(rendered).toContain(
+      'alert_dashboard_http_request_duration_seconds_bucket{le="0.05",method="GET",route="/api/v1/ops/snapshot",status="200"} 1',
+    );
+    expect(rendered).toContain(
+      'alert_dashboard_trpc_requests_total{procedure="ops.snapshot",result="ok",type="query"} 1',
+    );
+  });
 });

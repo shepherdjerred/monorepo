@@ -3092,6 +3092,7 @@
       },
       "devDependencies": {
         "@scout-for-lol/data": "workspace:*",
+        "@shepherdjerred/alert-dashboard": "workspace:*",
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/feeds": "workspace:*",
         "@shepherdjerred/flags": "workspace:*",

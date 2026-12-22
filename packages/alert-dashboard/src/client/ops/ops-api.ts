@@ -3,34 +3,32 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { z } from "zod";
-import { CiDashboardResponseSchema } from "@shepherdjerred/ops-model/ci-dashboard.ts";
+import { TRPCClientError } from "@trpc/client";
+import { z } from "zod";
 import type { DigestKind } from "@shepherdjerred/ops-model/digest.ts";
 import {
   FACET_SCHEMAS,
   type FacetByKey,
   type FacetKey,
 } from "@shepherdjerred/ops-model/facets.ts";
-import { SnapshotResponseSchema } from "@shepherdjerred/ops-model/snapshot.ts";
 
-import {
-  CursorResponseSchema,
-  DigestReportSchema,
-  OpsErrorSchema,
-  OpsFacetsResponseSchema,
-  opsFacetResponseSchema,
-  SeriesResponseSchema,
-  ServiceDetailSchema,
-  type CursorResponse,
-  type OpsError,
-  type OpsFacetResponse,
-  type SeriesPresetId,
-  type SeriesRange,
+import { trpcClient, useTRPC } from "#client/trpc.ts";
+import type {
+  CursorResponse,
+  OpsError,
+  OpsFacetResponse,
+  SeriesPresetId,
+  SeriesRange,
 } from "#shared/ops-schema";
 
 const FACET_SCHEMA_BY_KEY: {
   readonly [K in FacetKey]: z.ZodType<FacetByKey[K]>;
 } = FACET_SCHEMAS;
+
+const TrpcOpsErrorDataSchema = z.object({
+  code: z.string().optional(),
+  opsCode: z.string().optional(),
+});
 
 /** A typed failure from the ops API, carrying its machine-readable code. */
 export class OpsApiError extends Error {
@@ -44,30 +42,29 @@ export class OpsApiError extends Error {
   }
 }
 
-async function request<T extends z.ZodType>(
-  path: string,
-  schema: T,
-  init?: RequestInit,
-): Promise<z.infer<T>> {
-  const headers = new Headers(init?.headers);
-  headers.set("accept", "application/json");
-  const response = await fetch(path, { ...init, headers });
-  const body: unknown = await response.json();
-  if (!response.ok) {
-    const typed = OpsErrorSchema.safeParse(body);
-    throw typed.success
-      ? new OpsApiError(response.status, typed.data.code, typed.data.error)
-      : new OpsApiError(
-          response.status,
-          "http_error",
-          `Request failed with HTTP ${String(response.status)}`,
-        );
-  }
-  return schema.parse(body);
+function trpcOpsErrorData(error: unknown) {
+  if (!(error instanceof TRPCClientError)) return;
+  const data: unknown = error.data;
+  return TrpcOpsErrorDataSchema.safeParse(data).data;
 }
 
 export function isSnapshotUnavailable(error: unknown): boolean {
-  return error instanceof OpsApiError && error.code === "snapshot_unavailable";
+  if (error instanceof OpsApiError && error.code === "snapshot_unavailable") {
+    return true;
+  }
+  const data = trpcOpsErrorData(error);
+  return (
+    data?.opsCode === "snapshot_unavailable" ||
+    data?.code === "SERVICE_UNAVAILABLE"
+  );
+}
+
+export function isServiceNotFound(error: unknown): boolean {
+  if (error instanceof OpsApiError && error.code === "service_not_found") {
+    return true;
+  }
+  const data = trpcOpsErrorData(error);
+  return data?.opsCode === "service_not_found" || data?.code === "NOT_FOUND";
 }
 
 const REFRESH_MS = 60_000;
@@ -84,9 +81,8 @@ export function snapshotQuery() {
   return queryOptions({
     queryKey: opsKeys.snapshot(),
     queryFn: ({ signal }) =>
-      request(
-        "/api/v1/ops/snapshot?consumer=web&includeExperiments=1",
-        SnapshotResponseSchema,
+      trpcClient.ops.snapshot.query(
+        { consumer: "web", includeExperiments: true },
         { signal },
       ),
     refetchInterval: REFRESH_MS,
@@ -96,28 +92,25 @@ export function snapshotQuery() {
 export function facetsQuery() {
   return queryOptions({
     queryKey: opsKeys.facets(),
-    queryFn: ({ signal }) =>
-      request("/api/v1/ops/facets", OpsFacetsResponseSchema, { signal }),
+    queryFn: ({ signal }) => trpcClient.ops.facets.query(undefined, { signal }),
     refetchInterval: REFRESH_MS,
   });
 }
 
 export function facetQuery<K extends FacetKey>(key: K) {
-  const ResponseSchema = opsFacetResponseSchema(key);
   return queryOptions({
     queryKey: opsKeys.facet(key),
     queryFn: async ({ signal }): Promise<OpsFacetResponse<K>> => {
-      const parsed = await request(
-        `/api/v1/ops/facets/${encodeURIComponent(key)}`,
-        ResponseSchema,
-        { signal },
-      );
+      const response = await trpcClient.ops.facet.query({ key }, { signal });
       return {
-        ...parsed,
+        key,
+        generatedAt: response.generatedAt,
+        receivedAt: response.receivedAt,
+        stale: response.stale,
         data:
-          parsed.data === null
+          response.data === null
             ? null
-            : FACET_SCHEMA_BY_KEY[key].parse(parsed.data),
+            : FACET_SCHEMA_BY_KEY[key].parse(response.data),
       };
     },
     refetchInterval: REFRESH_MS,
@@ -128,11 +121,7 @@ export function serviceQuery(id: string) {
   return queryOptions({
     queryKey: [...opsKeys.all, "service", id] as const,
     queryFn: ({ signal }) =>
-      request(
-        `/api/v1/ops/services/${encodeURIComponent(id)}`,
-        ServiceDetailSchema,
-        { signal },
-      ),
+      trpcClient.ops.serviceDetail.query({ id }, { signal }),
     refetchInterval: REFRESH_MS,
   });
 }
@@ -140,8 +129,7 @@ export function serviceQuery(id: string) {
 export function ciDashboardQuery() {
   return queryOptions({
     queryKey: [...opsKeys.all, "ci"] as const,
-    queryFn: ({ signal }) =>
-      request("/api/v1/ops/ci", CiDashboardResponseSchema, { signal }),
+    queryFn: ({ signal }) => trpcClient.ci.get.query(undefined, { signal }),
     staleTime: 30_000,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
@@ -153,19 +141,20 @@ export function seriesQuery(
   range: SeriesRange,
   target?: string,
 ) {
-  const params = new URLSearchParams({ preset, range });
-  if (target !== undefined) {
-    params.set("target", target);
-  }
   return queryOptions({
     queryKey:
       target === undefined
         ? ([...opsKeys.all, "series", preset, range] as const)
         : ([...opsKeys.all, "series", preset, range, target] as const),
     queryFn: ({ signal }) =>
-      request(`/api/v1/ops/series?${params.toString()}`, SeriesResponseSchema, {
-        signal,
-      }),
+      trpcClient.ops.series.query(
+        {
+          preset,
+          range,
+          ...(target === undefined ? {} : { target }),
+        },
+        { signal },
+      ),
     staleTime: REFRESH_MS,
     refetchInterval: 5 * REFRESH_MS,
   });
@@ -174,25 +163,30 @@ export function seriesQuery(
 export function reviewQuery(kind: DigestKind) {
   return queryOptions({
     queryKey: [...opsKeys.all, "review", kind] as const,
-    queryFn: ({ signal }) =>
-      request(`/api/v1/ops/review?kind=${kind}`, DigestReportSchema, {
-        signal,
-      }),
+    queryFn: ({ signal }) => trpcClient.ops.review.query({ kind }, { signal }),
     refetchInterval: 5 * REFRESH_MS,
   });
 }
 
 /** "Mark all seen": the web cursor becomes exactly the given signal ids. */
 export function useMarkSeen() {
+  const trpc = useTRPC();
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (seenSignalIds: readonly string[]): Promise<CursorResponse> =>
-      request("/api/v1/ops/cursor", CursorResponseSchema, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ consumer: "web", seenSignalIds }),
+  const mutation = useMutation(
+    trpc.ops.putCursor.mutationOptions({
+      onSuccess: () =>
+        queryClient.invalidateQueries({ queryKey: opsKeys.snapshot() }),
+    }),
+  );
+  return {
+    ...mutation,
+    mutate: (seenSignalIds: readonly string[]): void => {
+      mutation.mutate({ consumer: "web", seenSignalIds: [...seenSignalIds] });
+    },
+    mutateAsync: (seenSignalIds: readonly string[]): Promise<CursorResponse> =>
+      mutation.mutateAsync({
+        consumer: "web",
+        seenSignalIds: [...seenSignalIds],
       }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: opsKeys.snapshot() }),
-  });
+  };
 }

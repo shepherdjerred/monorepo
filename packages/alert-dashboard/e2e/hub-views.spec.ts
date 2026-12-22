@@ -8,6 +8,7 @@ import {
   expectPagesFitViewport,
   gotoLoadedPage,
   PHONE,
+  routeTrpcProcedure,
   violations,
 } from "./helpers.ts";
 
@@ -57,34 +58,26 @@ test("/renovate shows scan health, release-note evidence, and dependency history
 test("/renovate preserves saved summaries with unverified coverage", async ({
   page,
 }) => {
-  await page.route("**/api/v1/ops/facets/renovate", async (route) => {
-    const response = await route.fetch();
+  await routeTrpcProcedure(page, "ops.facet", async ({ fetchUpstream }) => {
     const facet = opsFacetResponseSchema("renovate").parse(
-      await response.json(),
+      await fetchUpstream(),
     );
     const data = facet.data;
     const hono = data?.enrichmentByCandidate?.["Hono"]?.[0];
-    if (data == null || hono?.delta === undefined) {
+    if (data == null || hono?.delta === undefined)
       throw new Error("Missing Hono evidence");
-    }
-    await route.fulfill({
-      response,
-      json: {
-        ...facet,
-        data: {
-          ...data,
-          enrichmentByCandidate: {
-            ...data.enrichmentByCandidate,
-            Hono: [
-              {
-                ...hono,
-                delta: { ...hono.delta, evidenceComplete: undefined },
-              },
-            ],
-          },
+    return {
+      ...facet,
+      data: {
+        ...data,
+        enrichmentByCandidate: {
+          ...data.enrichmentByCandidate,
+          Hono: [
+            { ...hono, delta: { ...hono.delta, evidenceComplete: undefined } },
+          ],
         },
       },
-    });
+    };
   });
 
   await page.goto("/renovate?expand=Hono");
