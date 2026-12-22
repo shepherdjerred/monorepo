@@ -440,6 +440,38 @@ export class SeaweedfsStack extends HomelabStack {
       ],
     });
 
+    this.declareCiAndOpsBuckets();
+
+    // Every other bucket the model declares: static sites without hashed
+    // assets, and application storage with nothing to add here.
+    for (const name of declaredBuckets())
+      if (!this.buckets.has(name)) this.bucket(name);
+
+    const site = TerraformIterator.fromMap(
+      Token.asAnyMap("${local.static_site_immutable_prefixes}"),
+    );
+    new DataResource(this, "static_site_asset_lifecycle", {
+      forEach: site,
+      // Ensure the bucket exists before configuring its lifecycle.
+      dependsOn: this.bucketsNamed(Object.keys(immutablePrefixes)),
+      ...rerunOnChange({
+        bucket: site.key,
+        endpoint_url: STATE_ENDPOINT,
+        // Re-runs the provisioner whenever the prefix set or TTL changes.
+        rules:
+          '${jsonencode({ Rules = [for idx, prefix in each.value : { ID = "expire-old-hashed-${idx}", Status = "Enabled", Filter = { Prefix = prefix }, Expiration = { Days = 90 } }] })}',
+      }),
+      provisioners: [
+        this.deploy([
+          ...PUT_LIFECYCLE,
+          "  --lifecycle-configuration '${self.input.rules}'",
+        ]),
+      ],
+    });
+  }
+
+  /** CI, observability, delivery, and OpenTofu state buckets. */
+  private declareCiAndOpsBuckets(): void {
     // Build-scoped CI handoff and artifact store. Steps pass values to later
     // steps in the same pipeline as `<pipeline number>/<key>.json`, and
     // directory trees under `artifacts/`; see scripts/lib/ci/ci-handoff.ts
@@ -487,6 +519,16 @@ export class SeaweedfsStack extends HomelabStack {
       rules: [{ days: 180, rule: "expire-test-engine-runs", prefix: "runs/" }],
     });
 
+    // Grafana Tempo vParquet5 distributed trace blocks. Moves compacted trace
+    // blocks off Tempo's local NVMe PVC onto SeaweedFS S3 so the local PVC
+    // holds only the WAL and metrics-generator state. Excluded from Backblaze
+    // backup (`SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS`) and not protected (trace
+    // telemetry is disposable). No S3 lifecycle expiry rule: Tempo's compactor
+    // owns `block_retention` (168h) and maintains long-lived bucket metadata
+    // (`tempo_cluster_seed.json`, tenant index) that a bucket-wide expiry rule
+    // would delete out from under Tempo.
+    this.bucket("tempo-traces");
+
     // Immutable deployment artifacts outlive the producing CI pipeline. No
     // age-based lifecycle: active environment pins and retained rollback
     // revisions own retention. Provision this bucket before enabling archive
@@ -496,33 +538,6 @@ export class SeaweedfsStack extends HomelabStack {
 
     // OpenTofu state backend for all modules.
     this.bucket(STATE_BUCKET, { protected: true });
-
-    // Every other bucket the model declares: static sites without hashed
-    // assets, and application storage with nothing to add here.
-    for (const name of declaredBuckets())
-      if (!this.buckets.has(name)) this.bucket(name);
-
-    const site = TerraformIterator.fromMap(
-      Token.asAnyMap("${local.static_site_immutable_prefixes}"),
-    );
-    new DataResource(this, "static_site_asset_lifecycle", {
-      forEach: site,
-      // Ensure the bucket exists before configuring its lifecycle.
-      dependsOn: this.bucketsNamed(Object.keys(immutablePrefixes)),
-      ...rerunOnChange({
-        bucket: site.key,
-        endpoint_url: STATE_ENDPOINT,
-        // Re-runs the provisioner whenever the prefix set or TTL changes.
-        rules:
-          '${jsonencode({ Rules = [for idx, prefix in each.value : { ID = "expire-old-hashed-${idx}", Status = "Enabled", Filter = { Prefix = prefix }, Expiration = { Days = 90 } }] })}',
-      }),
-      provisioners: [
-        this.deploy([
-          ...PUT_LIFECYCLE,
-          "  --lifecycle-configuration '${self.input.rules}'",
-        ]),
-      ],
-    });
   }
 
   /**

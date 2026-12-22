@@ -701,6 +701,11 @@
       "purpose": "Off-pod Storm Forum backup archive"
     },
     {
+      "bucket": "tempo-traces",
+      "owner": "tempo",
+      "purpose": "Grafana Tempo vParquet5 distributed trace blocks (compactor-managed retention; excluded from Backblaze backup)"
+    },
+    {
       "bucket": "test-engine",
       "owner": "woodpecker-ci",
       "purpose": "CI JUnit XML and coverage uploads under runs/ (180d expiry)"
