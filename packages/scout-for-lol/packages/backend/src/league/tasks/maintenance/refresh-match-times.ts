@@ -11,7 +11,6 @@ import { backfillLastMatchTime } from "#src/league/api/backfill-match-history.ts
 import {
   LeagueAccountSchema,
   LeaguePuuidSchema,
-  type PlayerConfigEntry,
 } from "@scout-for-lol/data/index.ts";
 import { createLogger } from "#src/logger.ts";
 
@@ -53,8 +52,10 @@ export async function refreshMatchTimes(): Promise<void> {
       lastProcessedMatchId: null,
       OR: [{ lastMatchTime: null }, { lastMatchTime: { lt: staleThreshold } }],
     },
-    include: {
-      player: true,
+    distinct: ["puuid"],
+    select: {
+      puuid: true,
+      region: true,
     },
     orderBy: [
       // Prioritize null lastMatchTime first
@@ -87,30 +88,24 @@ export async function refreshMatchTimes(): Promise<void> {
     );
 
     for (const account of batch) {
+      const puuid = LeaguePuuidSchema.parse(account.puuid);
       try {
         const leagueAccount = LeagueAccountSchema.parse({
           puuid: account.puuid,
           region: account.region,
         });
 
-        const playerConfig: PlayerConfigEntry = {
-          alias: account.player.alias,
-          league: { leagueAccount },
-          discordAccount: { id: account.player.discordId ?? undefined },
-        };
-
-        const puuid = LeaguePuuidSchema.parse(account.puuid);
-        const result = await backfillLastMatchTime(playerConfig, puuid);
+        const result = await backfillLastMatchTime(leagueAccount, puuid);
 
         if (result) {
-          logger.info(`  ✅ ${account.player.alias}: ${result.toISOString()}`);
+          logger.info(`  ✅ ${puuid}: ${result.toISOString()}`);
           refreshed++;
         } else {
-          logger.info(`  ⚠️  ${account.player.alias}: No match history found`);
+          logger.info(`  ⚠️  ${puuid}: No match history found`);
           noMatches++;
         }
       } catch (error) {
-        logger.error(`  ❌ ${account.player.alias}: Failed`, error);
+        logger.error(`  ❌ ${puuid}: Failed`, error);
         failed++;
       }
 

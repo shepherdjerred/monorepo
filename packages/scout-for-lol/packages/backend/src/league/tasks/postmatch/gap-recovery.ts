@@ -1,8 +1,6 @@
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
-import type {
-  RiotMatchId,
-  PlayerConfigEntry,
-} from "@scout-for-lol/data/index.ts";
+import type { RiotMatchId } from "@scout-for-lol/data/index.ts";
+import type { MatchHistoryTarget } from "#src/league/api/match-history.ts";
 import { getLastSuccessfulPollAt } from "#src/league/tasks/recovery/app-state.ts";
 import { fetchMatchIdsForTimeRange } from "#src/league/tasks/recovery/backfill-to-s3.ts";
 import { createLogger } from "#src/logger.ts";
@@ -37,7 +35,7 @@ export function recoveryStartAt(input: {
  * Discord (most recent) and backfill (rest, oldest first) buckets.
  */
 export async function recoverMissedMatches(input: {
-  player: PlayerConfigEntry;
+  player: MatchHistoryTarget;
   fallbackMatchIds: RiotMatchId[];
   requiredForActiveDare: boolean;
   lastProcessedMatchId: RiotMatchId | null;
@@ -50,7 +48,11 @@ export async function recoverMissedMatches(input: {
     lastProcessedMatchId,
     lastProcessedMatchTime,
   } = input;
-  const puuid = player.league.leagueAccount.puuid;
+  const puuid =
+    "puuid" in player ? player.puuid : player.league.leagueAccount.puuid;
+  const region =
+    "region" in player ? player.region : player.league.leagueAccount.region;
+  const label = "alias" in player ? player.alias : puuid;
   const lastPollAt = await getLastSuccessfulPollAt();
 
   const recoveryStart = recoveryStartAt({
@@ -72,12 +74,12 @@ export async function recoverMissedMatches(input: {
   const endEpoch = Math.floor(Date.now() / 1000);
 
   logger.info(
-    `[${player.alias}] 🔄 Gap detected, fetching all missed matches since ${recoveryStart.toISOString()}`,
+    `[${label}] 🔄 Gap detected, fetching all missed matches since ${recoveryStart.toISOString()}`,
   );
 
   const allMissedMatchIds = await fetchMatchIdsForTimeRange({
     puuid,
-    region: player.league.leagueAccount.region,
+    region,
     startTimeEpochSeconds: startEpoch,
     endTimeEpochSeconds: endEpoch,
     requireComplete: requiredForActiveDare,
@@ -94,7 +96,7 @@ export async function recoverMissedMatches(input: {
     // through silent backfill so the cursor advances and we stop detecting a
     // gap every minute.
     logger.info(
-      `[${player.alias}] 🛑 No matches in time window; sending fallback to silent backfill to advance cursor`,
+      `[${label}] 🛑 No matches in time window; sending fallback to silent backfill to advance cursor`,
     );
     return {
       discordMatchIds: [],
@@ -108,7 +110,7 @@ export async function recoverMissedMatches(input: {
   const backfillMatchIds = missedMatchIds.slice(1).reverse();
 
   logger.info(
-    `[${player.alias}] 📦 ${discordMatchIds.length.toString()} match(es) for Discord, ${backfillMatchIds.length.toString()} for backfill`,
+    `[${label}] 📦 ${discordMatchIds.length.toString()} match(es) for Discord, ${backfillMatchIds.length.toString()} for backfill`,
   );
 
   return { discordMatchIds, backfillMatchIds };

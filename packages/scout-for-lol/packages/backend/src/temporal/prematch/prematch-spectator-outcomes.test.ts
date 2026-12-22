@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
+  DiscordGuildIdSchema,
   LeaguePuuidSchema,
   PlayerConfigEntrySchema,
   type RawCurrentGameInfo,
@@ -21,6 +22,7 @@ const PUUID = LeaguePuuidSchema.parse("p".repeat(78));
 const mocks = vi.hoisted(() => ({
   getActiveGame: vi.fn(),
   getAccountsWithState: vi.fn(),
+  getPollableRiotAccounts: vi.fn(),
   captureException: vi.fn(),
 }));
 
@@ -36,6 +38,7 @@ vi.mock("#src/database/index.ts", () => ({
 }));
 vi.mock("#src/database/player-accounts.ts", () => ({
   getAccountsWithState: mocks.getAccountsWithState,
+  getPollableRiotAccounts: mocks.getPollableRiotAccounts,
 }));
 const { resolveScoutPrematchContext } =
   await import("#src/temporal/prematch/prematch-context.ts");
@@ -48,6 +51,16 @@ const GAME_REF = ScoutPrematchGameRefSchema.parse({
   platform: "NA1",
   gameId: "9101",
 });
+
+function pollableAccount() {
+  return {
+    puuid: PUUID,
+    region: "AMERICA_NORTH" as const,
+    serverIds: [DiscordGuildIdSchema.parse("123456789012345678")],
+    lastMatchTime: new Date(),
+    lastCheckedAt: undefined,
+  };
+}
 
 function trackedAccount() {
   return {
@@ -153,7 +166,7 @@ describe("the V2 capture's spectator read", () => {
       CircuitBreaker.prototype,
       "recordFailure",
     );
-    mocks.getAccountsWithState.mockResolvedValue([trackedAccount()]);
+    mocks.getPollableRiotAccounts.mockResolvedValue([pollableAccount()]);
     mocks.getActiveGame.mockResolvedValue({
       kind: "unavailable",
       upstream: true,

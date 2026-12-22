@@ -1,5 +1,4 @@
 import * as Sentry from "@sentry/bun";
-import type { PlayerConfigEntry } from "@scout-for-lol/data";
 import { MAX_PLAYERS_PER_RUN } from "@scout-for-lol/data/polling-config.ts";
 import {
   RiotMatchIdSchema,
@@ -22,8 +21,9 @@ import {
   type ScoutPrematchGameRef,
 } from "@scout-for-lol/temporal/pipeline-contracts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import type { PollableRiotAccount } from "#src/database/tenancy/scope.ts";
 import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
-import { getAccountsWithState } from "#src/database/player-accounts.ts";
+import { getPollableRiotAccounts } from "#src/database/player-accounts.ts";
 import { listIntentsForMatch } from "#src/database/durable/intent-repository.ts";
 import type { MatchNotificationIntentRecord } from "#src/database/durable/intent-row.ts";
 import { getActiveServerIds } from "#src/discord/utils/guild-membership.ts";
@@ -84,9 +84,10 @@ type PrematchProbe =
   | { kind: "idle" }
   | { kind: "unreadable" };
 
-async function probeAccount(config: PlayerConfigEntry): Promise<PrematchProbe> {
-  const puuid = config.league.leagueAccount.puuid;
-  const region = config.league.leagueAccount.region;
+async function probeAccount(
+  account: PollableRiotAccount,
+): Promise<PrematchProbe> {
+  const { puuid, region } = account;
   try {
     const spectator = await getActiveGame(puuid, region);
     if (spectator.kind === "unavailable") {
@@ -163,7 +164,7 @@ function compareByLastCheckedAt(
  * with all three — the next poll covers what is left.
  */
 export async function discoverPrematchGames(): Promise<ScoutPrematchScanResult> {
-  const accounts = await getAccountsWithState(
+  const accounts = await getPollableRiotAccounts(
     unscopedPrisma,
     getActiveServerIds(),
   );
@@ -179,7 +180,7 @@ export async function discoverPrematchGames(): Promise<ScoutPrematchScanResult> 
   const TIME_BUDGET_MS = 60_000;
   const games = new Map<string, ScoutPrematchGameRef>();
   let sawEveryPolledAccount = true;
-  for (const { config } of polled) {
+  for (const account of polled) {
     if (Date.now() - startTime > TIME_BUDGET_MS) {
       sawEveryPolledAccount = false;
       break;
@@ -188,7 +189,7 @@ export async function discoverPrematchGames(): Promise<ScoutPrematchScanResult> 
       sawEveryPolledAccount = false;
       continue;
     }
-    const probe = await probeAccount(config);
+    const probe = await probeAccount(account);
     prematchDetectionsTotal.inc({ status: probe.kind });
     if (probe.kind === "unreadable") {
       sawEveryPolledAccount = false;

@@ -1,12 +1,11 @@
 import { riotClient } from "#src/league/api/api.ts";
-import {
-  type PlayerConfigEntry,
-  type LeaguePuuid,
-  platformToRegionalRoute,
-} from "@scout-for-lol/data";
+import { type LeaguePuuid, platformToRegionalRoute } from "@scout-for-lol/data";
 import { z } from "zod";
 import { updateLastMatchTime } from "#src/database/account-cursors.ts";
-import { getRecentMatchIds } from "#src/league/api/match-history.ts";
+import {
+  getRecentMatchIds,
+  type MatchHistoryTarget,
+} from "#src/league/api/match-history.ts";
 import { createLogger } from "#src/logger.ts";
 import { withTimeout } from "#src/utils/timeout.ts";
 
@@ -24,12 +23,14 @@ const logger = createLogger("api-backfill-match-history");
  * @returns The timestamp of the most recent match, or undefined if no matches found
  */
 export async function backfillLastMatchTime(
-  player: PlayerConfigEntry,
+  player: MatchHistoryTarget,
   puuid: LeaguePuuid,
 ): Promise<Date | undefined> {
-  const playerAlias = player.alias;
-  const playerPuuid = player.league.leagueAccount.puuid;
-  const playerRegion = player.league.leagueAccount.region;
+  const playerPuuid =
+    "puuid" in player ? player.puuid : player.league.leagueAccount.puuid;
+  const playerRegion =
+    "region" in player ? player.region : player.league.leagueAccount.region;
+  const playerAlias = "alias" in player ? player.alias : playerPuuid;
 
   logger.info(
     `🔄 Backfilling match history for ${playerAlias} (${playerPuuid})`,

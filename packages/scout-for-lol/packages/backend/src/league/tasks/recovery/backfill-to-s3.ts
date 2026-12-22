@@ -1,6 +1,7 @@
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import { riotClient } from "#src/league/api/api.ts";
-import { getAccountsWithState } from "#src/database/player-accounts.ts";
+import { getPollableRiotAccounts } from "#src/database/player-accounts.ts";
+import type { PollableRiotAccount } from "#src/database/tenancy/scope.ts";
 import { fetchMatchData } from "#src/league/tasks/postmatch/match-data-fetcher.ts";
 import {
   RiotMatchIdSchema,
@@ -121,6 +122,62 @@ export async function fetchMatchIdsForTimeRange(
   return allMatchIds;
 }
 
+async function collectBackfillMatches(
+  accounts: readonly PollableRiotAccount[],
+  startTimeEpochSeconds: number,
+  endTimeEpochSeconds: number,
+): Promise<{
+  uniqueMatchIds: Set<RiotMatchId>;
+  matchPuuids: Map<RiotMatchId, Set<LeaguePuuid>>;
+  matchRegion: Map<RiotMatchId, Region>;
+  accountsProcessed: number;
+}> {
+  const uniqueMatchIds = new Set<RiotMatchId>();
+  const matchPuuids = new Map<RiotMatchId, Set<LeaguePuuid>>();
+  const matchRegion = new Map<RiotMatchId, Region>();
+  let accountsProcessed = 0;
+
+  for (const account of accounts) {
+    const { puuid, region } = account;
+    logger.info(`[${puuid}] Fetching match history for backfill period`);
+
+    try {
+      const matchIds = await fetchMatchIdsForTimeRange({
+        puuid,
+        region,
+        startTimeEpochSeconds,
+        endTimeEpochSeconds,
+      });
+
+      logger.info(
+        `[${puuid}] Found ${matchIds.length.toString()} matches in backfill window`,
+      );
+
+      for (const matchId of matchIds) {
+        uniqueMatchIds.add(matchId);
+        matchRegion.set(matchId, matchRegion.get(matchId) ?? region);
+        const existing = matchPuuids.get(matchId) ?? new Set<LeaguePuuid>();
+        existing.add(puuid);
+        matchPuuids.set(matchId, existing);
+      }
+
+      accountsProcessed += 1;
+    } catch (error) {
+      logger.error(
+        `[${puuid}] Error fetching match history for backfill:`,
+        error,
+      );
+      Sentry.captureException(error, {
+        tags: { source: "backfill-account", puuid },
+      });
+    }
+
+    await sleep(DELAY_BETWEEN_ACCOUNTS_MS);
+  }
+
+  return { uniqueMatchIds, matchPuuids, matchRegion, accountsProcessed };
+}
+
 export async function backfillMatchesToS3(
   startTime: Date,
   endTime: Date,
@@ -139,9 +196,9 @@ export async function backfillMatchesToS3(
     `Starting S3 backfill from ${startTime.toISOString()} to ${endTime.toISOString()}`,
   );
 
-  const accountsWithState = await getAccountsWithState();
+  const accounts = await getPollableRiotAccounts();
   logger.info(
-    `Found ${accountsWithState.length.toString()} accounts to check for backfill`,
+    `Found ${accounts.length.toString()} accounts to check for backfill`,
   );
 
   const startTimeEpochSeconds = Math.floor(startTime.getTime() / 1000);
@@ -156,51 +213,13 @@ export async function backfillMatchesToS3(
     return result;
   }
 
-  // Collect all unique match IDs across all accounts
-  const uniqueMatchIds = new Set<RiotMatchId>();
-  // Track which accounts each match belongs to (for alias metadata)
-  const matchAccountAliases = new Map<RiotMatchId, string[]>();
-
-  for (const { config: account } of accountsWithState) {
-    const puuid = account.league.leagueAccount.puuid;
-    const region = account.league.leagueAccount.region;
-
-    logger.info(
-      `[${account.alias}] Fetching match history for backfill period`,
+  const { uniqueMatchIds, matchPuuids, matchRegion, accountsProcessed } =
+    await collectBackfillMatches(
+      accounts,
+      startTimeEpochSeconds,
+      endTimeEpochSeconds,
     );
-
-    try {
-      const matchIds = await fetchMatchIdsForTimeRange({
-        puuid,
-        region,
-        startTimeEpochSeconds,
-        endTimeEpochSeconds,
-      });
-
-      logger.info(
-        `[${account.alias}] Found ${matchIds.length.toString()} matches in backfill window`,
-      );
-
-      for (const matchId of matchIds) {
-        uniqueMatchIds.add(matchId);
-        const existing = matchAccountAliases.get(matchId) ?? [];
-        existing.push(account.alias);
-        matchAccountAliases.set(matchId, existing);
-      }
-
-      result.accountsProcessed += 1;
-    } catch (error) {
-      logger.error(
-        `[${account.alias}] Error fetching match history for backfill:`,
-        error,
-      );
-      Sentry.captureException(error, {
-        tags: { source: "backfill-account", alias: account.alias },
-      });
-    }
-
-    await sleep(DELAY_BETWEEN_ACCOUNTS_MS);
-  }
+  result.accountsProcessed = accountsProcessed;
 
   result.totalMatchesFound = uniqueMatchIds.size;
   logger.info(
@@ -210,20 +229,16 @@ export async function backfillMatchesToS3(
   // Fetch and save each match to S3
   for (const matchId of uniqueMatchIds) {
     try {
-      // Use region from the first account that had this match
-      const aliases = matchAccountAliases.get(matchId) ?? [];
-      const accountForRegion = accountsWithState.find((a) =>
-        aliases.includes(a.config.alias),
-      );
+      const region = matchRegion.get(matchId);
+      const trackedPuuids = [...(matchPuuids.get(matchId) ?? [])];
 
-      if (!accountForRegion) {
-        logger.warn(`No account found for match ${matchId}, skipping`);
+      if (!region) {
+        logger.warn(`No region found for match ${matchId}, skipping`);
         result.totalMatchesFailed += 1;
         backfillMatchesTotal.inc({ status: "skipped" });
         continue;
       }
 
-      const region = accountForRegion.config.league.leagueAccount.region;
       const matchData = await fetchMatchData(
         matchId,
         region,
@@ -247,7 +262,7 @@ export async function backfillMatchesToS3(
       await recordMatchForReportStore({
         match: matchData,
         source: "recovery_backfill",
-        trackedPlayerAliases: aliases,
+        trackedPlayerAliases: trackedPuuids,
       });
       result.totalMatchesSaved += 1;
       backfillMatchesTotal.inc({ status: "saved" });
@@ -268,7 +283,7 @@ export async function backfillMatchesToS3(
   }
 
   if (
-    result.accountsProcessed === accountsWithState.length &&
+    result.accountsProcessed === accounts.length &&
     result.totalMatchesFailed === 0
   ) {
     result.completeThrough = new Date(endTimeEpochSeconds * 1000);

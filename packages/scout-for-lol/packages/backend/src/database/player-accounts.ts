@@ -10,6 +10,7 @@ import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import {
   createGuildTrackedRoster,
   type GuildTrackedRoster,
+  type PollableRiotAccount,
 } from "#src/database/tenancy/scope.ts";
 import {
   unscopedPrisma,
@@ -172,6 +173,90 @@ export async function getGuildAccountConfigs(
     guildId,
     accounts.map((account) => account.config),
   );
+}
+
+/**
+ * Return every tracked Riot account deduplicated by PUUID for global polling,
+ * prematch discovery, and S3 backfill.
+ *
+ * Intentionally carries NO guild-private `alias` or `playerId`: each entry
+ * contains only the global Riot identity (`puuid`, `region`), the sorted
+ * `serverIds` tracking it, and merged polling cursor timestamps (earliest
+ * `lastCheckedAt` so polling never starves, latest `lastMatchTime`).
+ */
+export async function getPollableRiotAccounts(
+  prismaClient: Pick<UnscopedPrismaClient, "account"> = unscopedPrisma,
+  activeServerIds?: ReadonlySet<string>,
+): Promise<PollableRiotAccount[]> {
+  const rows = await prismaClient.account.findMany({
+    ...(activeServerIds
+      ? { where: { serverId: { in: [...activeServerIds] } } }
+      : {}),
+    select: {
+      puuid: true,
+      region: true,
+      serverId: true,
+      lastMatchTime: true,
+      lastCheckedAt: true,
+    },
+    orderBy: [{ puuid: "asc" }, { serverId: "asc" }, { id: "asc" }],
+  });
+
+  const byPuuid = new Map<
+    LeaguePuuid,
+    {
+      puuid: LeaguePuuid;
+      region: PollableRiotAccount["region"];
+      serverIds: Set<DiscordGuildId>;
+      lastMatchTime: Date | undefined;
+      lastCheckedAt: Date | undefined;
+    }
+  >();
+
+  for (const row of rows) {
+    const leagueAccount = LeagueAccountSchema.parse({
+      puuid: row.puuid,
+      region: row.region,
+    });
+    const existing = byPuuid.get(leagueAccount.puuid);
+    const rowLastMatch = row.lastMatchTime ?? undefined;
+    const rowLastChecked = row.lastCheckedAt ?? undefined;
+    if (existing === undefined) {
+      byPuuid.set(leagueAccount.puuid, {
+        puuid: leagueAccount.puuid,
+        region: leagueAccount.region,
+        serverIds: new Set([row.serverId]),
+        lastMatchTime: rowLastMatch,
+        lastCheckedAt: rowLastChecked,
+      });
+      continue;
+    }
+    existing.serverIds.add(row.serverId);
+    if (
+      rowLastMatch !== undefined &&
+      (existing.lastMatchTime === undefined ||
+        rowLastMatch.getTime() > existing.lastMatchTime.getTime())
+    ) {
+      existing.lastMatchTime = rowLastMatch;
+    }
+    if (
+      rowLastChecked === undefined ||
+      (existing.lastCheckedAt !== undefined &&
+        rowLastChecked.getTime() < existing.lastCheckedAt.getTime())
+    ) {
+      existing.lastCheckedAt = rowLastChecked;
+    }
+  }
+
+  return [...byPuuid.values()].map((entry) => ({
+    puuid: entry.puuid,
+    region: entry.region,
+    serverIds: [...entry.serverIds].toSorted((left, right) =>
+      left.localeCompare(right),
+    ),
+    lastMatchTime: entry.lastMatchTime,
+    lastCheckedAt: entry.lastCheckedAt,
+  }));
 }
 
 /**

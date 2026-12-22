@@ -1,21 +1,16 @@
 import {
   DARE_MAX_ELIGIBLE_GAMES,
   DareTargetBindingSchema,
+  type DiscordGuildId,
 } from "@scout-for-lol/data";
-import type { PlayerConfigEntry } from "@scout-for-lol/data";
+import type { PollableRiotAccount } from "#src/database/tenancy/scope.ts";
 import { shouldCheckPlayer } from "#src/utils/polling-intervals.ts";
 
-export type MatchPollAccount = {
-  config: PlayerConfigEntry;
-  lastMatchTime: Date | undefined;
-  lastCheckedAt: Date | undefined;
-};
-
-function puuidOf(account: MatchPollAccount): string {
-  return account.config.league.leagueAccount.puuid;
+function puuidOf(account: PollableRiotAccount): string {
+  return account.puuid;
 }
 
-function checkedAtValue(account: MatchPollAccount): number {
+function checkedAtValue(account: PollableRiotAccount): number {
   return account.lastCheckedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
 }
 
@@ -24,18 +19,22 @@ export function matchHistoryReadCount(requiredForActiveDare: boolean): number {
 }
 
 function uniquePollAccounts(
-  accounts: readonly MatchPollAccount[],
-): MatchPollAccount[] {
-  const byPuuid = new Map<string, MatchPollAccount>();
+  accounts: readonly PollableRiotAccount[],
+): PollableRiotAccount[] {
+  const byPuuid = new Map<string, PollableRiotAccount>();
   for (const account of accounts) {
     const puuid = puuidOf(account);
     const previous = byPuuid.get(puuid);
-    if (
-      previous === undefined ||
-      checkedAtValue(account) < checkedAtValue(previous)
-    ) {
+    if (previous === undefined) {
       byPuuid.set(puuid, account);
+      continue;
     }
+    const mergedServerIds = [
+      ...new Set([...previous.serverIds, ...account.serverIds]),
+    ].toSorted((left, right) => left.localeCompare(right));
+    const preferred =
+      checkedAtValue(account) < checkedAtValue(previous) ? account : previous;
+    byPuuid.set(puuid, { ...preferred, serverIds: mergedServerIds });
   }
   return [...byPuuid.values()];
 }
@@ -53,24 +52,39 @@ export function activeDareTargetPuuids(
   return result;
 }
 
+/**
+ * Determine which required Dare target PUUIDs are no longer tracked.
+ *
+ * When `serverId` is provided, availability is evaluated strictly within that
+ * Discord guild (`account.serverIds.includes(serverId)`) so untracking a target
+ * in Guild A voids Guild A's Dare even if Guild B still tracks the same PUUID.
+ */
 export function unavailableRequiredPuuids(input: {
-  accounts: readonly MatchPollAccount[];
+  accounts: readonly PollableRiotAccount[];
   requiredPuuids: ReadonlySet<string>;
+  serverId?: DiscordGuildId | undefined;
 }): string[] {
+  const unique = uniquePollAccounts(input.accounts);
   const availablePuuids = new Set(
-    uniquePollAccounts(input.accounts).map((account) => puuidOf(account)),
+    unique
+      .filter((account) =>
+        input.serverId === undefined
+          ? true
+          : account.serverIds.includes(input.serverId),
+      )
+      .map((account) => puuidOf(account)),
   );
   return [...input.requiredPuuids]
     .filter((puuid) => !availablePuuids.has(puuid))
-    .toSorted();
+    .toSorted((left, right) => left.localeCompare(right));
 }
 
 export function selectMatchPollAccounts(input: {
-  accounts: readonly MatchPollAccount[];
+  accounts: readonly PollableRiotAccount[];
   requiredPuuids: ReadonlySet<string>;
   currentTime: Date;
   ordinaryLimit: number;
-}): MatchPollAccount[] {
+}): PollableRiotAccount[] {
   const accounts = uniquePollAccounts(input.accounts);
   const required = accounts
     .filter((account) => input.requiredPuuids.has(puuidOf(account)))

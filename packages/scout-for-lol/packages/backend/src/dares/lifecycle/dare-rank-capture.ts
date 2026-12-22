@@ -12,10 +12,12 @@ import {
   DareContractSchema,
   rankForQueue,
   resolveQueueTypeFromGame,
+  type LeaguePuuid,
   type Player,
   type PlayerConfigEntry,
   type Rank,
   type Ranks,
+  type Region,
   type CanonicalMatch,
   canonicalMatchTournamentCode,
 } from "@scout-for-lol/data";
@@ -91,6 +93,25 @@ function rankRequiredPuuidsFromContracts(
   return required;
 }
 
+function groupTrackedPlayersByPuuid(
+  trackedPlayers: readonly PlayerConfigEntry[],
+): Map<LeaguePuuid, { region: Region; configs: PlayerConfigEntry[] }> {
+  const byPuuid = new Map<
+    LeaguePuuid,
+    { region: Region; configs: PlayerConfigEntry[] }
+  >();
+  for (const config of trackedPlayers) {
+    const { puuid, region } = config.league.leagueAccount;
+    const existing = byPuuid.get(puuid);
+    if (existing) {
+      existing.configs.push(config);
+    } else {
+      byPuuid.set(puuid, { region, configs: [config] });
+    }
+  }
+  return byPuuid;
+}
+
 /**
  * Capture the post-game rank before Dare evidence is allowed to advance. A
  * Riot failure is cursor-blocking only for accounts required by an active
@@ -128,19 +149,22 @@ export async function capturePostmatchRanksForDares(
     { before: Rank | undefined; after: Rank | undefined }
   >();
   const players: Player[] = [];
-  for (const config of input.trackedPlayers) {
-    const { puuid, region } = config.league.leagueAccount;
+  for (const [puuid, { region, configs }] of groupTrackedPlayersByPuuid(
+    input.trackedPlayers,
+  )) {
     const lookup = await dependencies.getRank(puuid, region);
     if (lookup.status === "error") {
       if (required.has(puuid)) {
         throw new Error(
-          `Rank capture required by an active Dare failed for ${config.alias}.`,
+          `Rank capture required by an active Dare failed for ${puuid}.`,
         );
       }
-      players.push({
-        config,
-        ranks: { solo: undefined, flex: undefined, ranked5s: undefined },
-      });
+      for (const config of configs) {
+        players.push({
+          config,
+          ranks: { solo: undefined, flex: undefined, ranked5s: undefined },
+        });
+      }
       continue;
     }
     const current = rankForQueue(lookup.ranks, queue);
@@ -167,7 +191,9 @@ export async function capturePostmatchRanksForDares(
       update: { ...storedRanks(lookup.ranks), fetchedAt: capturedAt },
     });
     changes.set(puuid, { before: previous, after: current });
-    players.push({ config, ranks: lookup.ranks });
+    for (const config of configs) {
+      players.push({ config, ranks: lookup.ranks });
+    }
   }
   return { players, changes };
 }

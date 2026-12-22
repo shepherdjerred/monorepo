@@ -1,8 +1,4 @@
-import type {
-  RiotMatchId,
-  PlayerConfigEntry,
-  Region,
-} from "@scout-for-lol/data/index.ts";
+import type { RiotMatchId, Region } from "@scout-for-lol/data/index.ts";
 import type { PlayerWithMatchIds } from "#src/league/tasks/postmatch/match-history-collection.ts";
 
 /** One completed match discovery found, and the account that surfaced it. */
@@ -18,7 +14,6 @@ export type DiscoveredMatchIntent = {
 export type MatchDiscovery = {
   complete: boolean;
   intents: DiscoveredMatchIntent[];
-  allPlayerConfigs: PlayerConfigEntry[];
   evidenceWatermark: Date;
 };
 
@@ -85,22 +80,22 @@ export function deduplicateMatchIntents(
   playersWithMatches: PlayerWithMatchIds[],
 ): DiscoveredMatchIntent[] {
   const intents = new Map<RiotMatchId, DiscoveredMatchIntent>();
-  for (const { player, backfillMatchIds } of playersWithMatches) {
+  for (const { account, backfillMatchIds } of playersWithMatches) {
     for (const matchId of backfillMatchIds) {
       intents.set(matchId, {
         matchId,
-        sourcePuuid: player.league.leagueAccount.puuid,
-        region: player.league.leagueAccount.region,
+        sourcePuuid: account.puuid,
+        region: account.region,
         delivery: "silent-backfill",
       });
     }
   }
-  for (const { player, matchIds } of playersWithMatches) {
+  for (const { account, matchIds } of playersWithMatches) {
     for (const matchId of matchIds) {
       intents.set(matchId, {
         matchId,
-        sourcePuuid: player.league.leagueAccount.puuid,
-        region: player.league.leagueAccount.region,
+        sourcePuuid: account.puuid,
+        region: account.region,
         delivery: "live",
       });
     }
