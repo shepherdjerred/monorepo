@@ -114,7 +114,13 @@ async function handleRunningTrainPipeline(
       pipelineUrl: url,
     };
   }
-  await cleanupStaleTrain(work, io);
+  if (work.branchName !== null && work.trainSha !== null) {
+    try {
+      await io.cancelTrainPipeline?.(work.branchName, work.trainSha);
+    } catch {
+      // Best-effort cancellation; bisection proceeds even if Woodpecker stop fails.
+    }
+  }
   return {
     kind: "ci-failed",
     reason: `Merge Train CI #${String(pipeline.number)} failed early (${earlyFailures.join(", ")})`,
