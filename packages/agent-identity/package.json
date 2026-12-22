@@ -9,6 +9,9 @@
     "./schema": "./src/schema.ts",
     "./registry-contract": "./src/registry-contract.ts",
     "./ownership-contract": "./src/ownership-contract.ts",
+    "./pr-ownership": "./src/pr-ownership.ts",
+    "./pr-ownership-contract": "./src/pr-ownership-contract.ts",
+    "./pr-ownership-clusters": "./src/pr-ownership-clusters.ts",
     "./detect": "./src/detect.ts",
     "./client": "./src/client.ts",
     "./testing": "./src/testing.ts"

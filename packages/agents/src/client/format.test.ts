@@ -9,6 +9,7 @@ import {
   buildSendCommand,
   countProfileLinks,
   describeSnapshotChanges,
+  formatMachineGroupLabel,
   groupAgentLinks,
   machineGroupOf,
   prioritySeverity,
@@ -233,6 +234,22 @@ describe("format helpers", () => {
       plans: 1,
     });
     expect(machineGroupOf(COORDINATOR_AGENT)).toBe("macbook");
+    expect(
+      machineGroupOf({
+        ...COORDINATOR_AGENT,
+        hostname: "Jerred-Desktop",
+        machineId: "jerred-desktop",
+      }),
+    ).toBe("desktop");
+    expect(formatMachineGroupLabel("desktop")).toBe("Desktop");
+    expect(
+      machineGroupOf({
+        ...COORDINATOR_AGENT,
+        hostname: "jobs",
+        machineId: "jobs",
+      }),
+    ).toBe("jobs");
+    expect(formatMachineGroupLabel("jobs")).toBe("Jobs");
     expect(buildReachCommand(COORDINATOR_AGENT)).toBe(
       "toolkit agent reach claude-code:sess-macbook-registry-01",
     );

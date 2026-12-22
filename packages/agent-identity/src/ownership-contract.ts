@@ -3,9 +3,11 @@ import {
   AgentLinkSchema,
   AgentRecordSchema,
   AgentWorktreeSchema,
+  LinkWithAgentSchema,
 } from "./registry-contract.ts";
 import {
   AgentKeySchema,
+  AgentLinkKindSchema,
   AgentStatusSchema,
   AgentUsageSummarySchema,
   type AgentLinkKind,
@@ -91,3 +93,16 @@ export const AgentOrphansOutputSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 export type AgentOrphansOutput = z.infer<typeof AgentOrphansOutputSchema>;
+
+export const LinksByKindInputSchema = z.strictObject({
+  kind: AgentLinkKindSchema,
+  refIds: z.array(z.string().trim().min(1).max(500)).max(500).optional(),
+  updatedAfter: z.iso.datetime().optional(),
+  limit: z.number().int().min(1).max(1000).default(500),
+});
+export type LinksByKindInput = z.input<typeof LinksByKindInputSchema>;
+
+export const LinksByKindOutputSchema = z.object({
+  items: z.array(LinkWithAgentSchema),
+});
+export type LinksByKindOutput = z.infer<typeof LinksByKindOutputSchema>;

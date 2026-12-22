@@ -654,5 +654,22 @@ describe("PostgreSQL AgentsRepository — HerdrPriority persistence", () => {
       where: { coreId_terminalId: { coreId: "karpathy", terminalId: "t16w" } },
     });
     expect(afterHeartbeat.agentId).toBe(second?.id);
+
+    const prLinksByKind = await repo.listLinksByKind({
+      kind: "pr",
+      refIds: ["PR#100"],
+      limit: 20,
+    });
+    expect(prLinksByKind.items.map((item) => item.refId)).toEqual([
+      "shepherdjerred/monorepo#100",
+    ]);
+    const prLinksByShortRef = await repo.findLinksByRef({
+      kind: "pr",
+      refId: "PR#100",
+      includeDerived: false,
+    });
+    expect(prLinksByShortRef.links.map((item) => item.refId)).toEqual([
+      "shepherdjerred/monorepo#100",
+    ]);
   });
 });

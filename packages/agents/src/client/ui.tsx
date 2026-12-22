@@ -25,12 +25,11 @@ import {
 import {
   AGENT_STATUS_LABEL,
   machineGroupOf,
+  PREFERRED_MACHINE_ORDER,
   readAgentWorktreeMeta,
   statusSeverity,
   worktreeSeverity,
 } from "#client/format.ts";
-
-const PREFERRED_MACHINE_ORDER = ["macbook", "karpathy", "cluster"];
 
 export function groupAgentsByMachine(items: readonly AgentRecord[]): readonly {
   readonly group: string;

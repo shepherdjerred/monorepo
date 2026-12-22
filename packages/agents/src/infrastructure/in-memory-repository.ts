@@ -15,6 +15,7 @@ import {
   type EndAgentInput,
   type HeartbeatBatchInput,
   type HeartbeatBatchOutput,
+  type LinksByKindInput,
   type LinksByRefInput,
   type ListAgentsInput,
   type ListPlansInput,
@@ -59,6 +60,7 @@ import {
 import {
   countStoredAgentsByStatus,
   findInMemoryLinksByRef,
+  listInMemoryLinksByKind,
   listInMemoryAgents,
   toAgentRecord,
   type StoredAgent,
@@ -317,20 +319,22 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       }),
     );
 
-  getAgentOwnership = (key: AgentKey) =>
-    Promise.resolve(ownershipFromMemory(this.#snapshotState(), key));
-  listSubtreeAgents = (rootKey: AgentKey) =>
-    Promise.resolve(subtreeAgentsFromMemory(this.#snapshotState(), rootKey));
-  listOrphans = (input: AgentOrphansInput) =>
-    Promise.resolve(orphansFromMemory(this.#snapshotState(), input));
+  getAgentOwnership = (k: AgentKey) =>
+    Promise.resolve(ownershipFromMemory(this.#snapshotState(), k));
+  listSubtreeAgents = (k: AgentKey) =>
+    Promise.resolve(subtreeAgentsFromMemory(this.#snapshotState(), k));
+  listOrphans = (i: AgentOrphansInput) =>
+    Promise.resolve(orphansFromMemory(this.#snapshotState(), i));
   listAgentKeys = () =>
-    Promise.resolve([...this.#agentsByKey.values()].map((agent) => agent.key));
-  listAgents = (input: ListAgentsInput) =>
-    Promise.resolve(listInMemoryAgents(this.#snapshotState(), input));
-  resolveTarget = (target: string) =>
-    Promise.resolve(resolveInMemoryTarget(this.#snapshotState(), target));
-  findLinksByRef = (input: LinksByRefInput) =>
-    Promise.resolve(findInMemoryLinksByRef(this.#snapshotState(), input));
+    Promise.resolve([...this.#agentsByKey.values()].map((a) => a.key));
+  listAgents = (i: ListAgentsInput) =>
+    Promise.resolve(listInMemoryAgents(this.#snapshotState(), i));
+  resolveTarget = (t: string) =>
+    Promise.resolve(resolveInMemoryTarget(this.#snapshotState(), t));
+  findLinksByRef = (i: LinksByRefInput) =>
+    Promise.resolve(findInMemoryLinksByRef(this.#snapshotState(), i));
+  listLinksByKind = (i: LinksByKindInput) =>
+    Promise.resolve(listInMemoryLinksByKind(this.#snapshotState(), i));
   searchEntities = (options: {
     readonly query: string;
     readonly includeHistorical: boolean;
@@ -413,20 +417,18 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       ),
     });
 
-  #lookupAgentFilter(agentKey: AgentKey | undefined) {
-    if (agentKey === undefined) return { missing: false, agentId: undefined };
+  #forAgent<T>(
+    agentKey: AgentKey | undefined,
+    read: (id: string | undefined) => T[],
+  ): Promise<T[]> {
+    if (agentKey === undefined) return Promise.resolve(read(undefined));
     const agent = this.#agentsByKey.get(agentKey);
-    return { missing: agent === undefined, agentId: agent?.id };
+    return Promise.resolve(agent === undefined ? [] : read(agent.id));
   }
-
-  listWorktrees = (input: ListWorktreesInput) => {
-    const { missing, agentId } = this.#lookupAgentFilter(input.agentKey);
-    return Promise.resolve(
-      missing
-        ? []
-        : filterInMemoryWorktrees(this.#worktrees.values(), agentId, input),
+  listWorktrees = (input: ListWorktreesInput) =>
+    this.#forAgent(input.agentKey, (id) =>
+      filterInMemoryWorktrees(this.#worktrees.values(), id, input),
     );
-  };
   upsertPlan = (input: UpsertPlanRecordInput, now: Date) => {
     const envelope = AgentEnvelopeSchema.parse(
       buildPlanFallbackEnvelope(input),
@@ -440,7 +442,6 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     this.#plans.set(key, plan);
     return Promise.resolve(plan);
   };
-
   findPlanById = (id: string) =>
     Promise.resolve([...this.#plans.values()].find((p) => p.id === id) ?? null);
   findPlanByAgentAndPath = (agentKey: AgentKey, sourcePath: string) => {
@@ -451,12 +452,10 @@ export class InMemoryAgentsRepository implements AgentsRepository {
         : (this.#plans.get(`${id}\u0000${sourcePath}`) ?? null),
     );
   };
-  listPlans = (input: ListPlansInput) => {
-    const { missing, agentId } = this.#lookupAgentFilter(input.agentKey);
-    return Promise.resolve(
-      missing ? [] : filterInMemoryPlans(this.#plans.values(), agentId, input),
+  listPlans = (input: ListPlansInput) =>
+    this.#forAgent(input.agentKey, (id) =>
+      filterInMemoryPlans(this.#plans.values(), id, input),
     );
-  };
   getHerdrPriority = (c: string, t: string) =>
     Promise.resolve(this.#priorities.getPriority(c, t));
   getHerdrPriorityAgentId = (c: string, t: string) =>

@@ -53,8 +53,8 @@ import {
   toWorktree,
 } from "#infrastructure/prisma-mapping.ts";
 import { createPrismaPlanQueries } from "#infrastructure/prisma-plan-queries.ts";
+import { createPrismaLinkQueries } from "#infrastructure/links/prisma-links.ts";
 import {
-  findPrismaLinksByRef,
   listPrismaAgents,
   resolvePrismaTarget,
   searchPrismaEntities,
@@ -71,12 +71,10 @@ import {
 export function createPrismaAgentsRepository(
   prisma: PrismaClient,
 ): AgentsRepository {
-  const priorities = createPrismaPriorityOperations(prisma);
-  const planQueries = createPrismaPlanQueries(prisma);
-
   return {
-    ...priorities,
-    ...planQueries,
+    ...createPrismaPriorityOperations(prisma),
+    ...createPrismaPlanQueries(prisma),
+    ...createPrismaLinkQueries(prisma),
 
     async registerAgent(
       input: RegisterAgentExpandedInput,
@@ -267,8 +265,6 @@ export function createPrismaAgentsRepository(
         return { agentKey: agent.key, links };
       });
     },
-
-    findLinksByRef: (input) => findPrismaLinksByRef(prisma, input),
 
     async reportWorktree(
       input: AgentWorktreeReport,

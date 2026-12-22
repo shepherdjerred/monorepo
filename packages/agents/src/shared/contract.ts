@@ -119,6 +119,10 @@ export {
   type AgentOrphansInput,
   AgentOrphansOutputSchema,
   type AgentOrphansOutput,
+  LinksByKindInputSchema,
+  type LinksByKindInput,
+  LinksByKindOutputSchema,
+  type LinksByKindOutput,
 } from "@shepherdjerred/agent-identity/ownership-contract";
 export * from "#shared/priority-contract.ts";
 

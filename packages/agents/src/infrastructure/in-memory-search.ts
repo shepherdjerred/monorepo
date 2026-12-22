@@ -1,3 +1,4 @@
+import { pullRequestRefCandidates } from "@shepherdjerred/agent-identity/pr-ownership-contract";
 import {
   AgentMetadataSchema,
   AgentRecordSchema,
@@ -10,6 +11,8 @@ import {
   type AgentStatus,
   type AgentWorktree,
   type HerdrPriorityLevel,
+  type LinksByKindInput,
+  type LinksByKindOutput,
   type LinksByRefInput,
   type LinksByRefOutput,
   type LinkWithAgent,
@@ -281,10 +284,21 @@ export function findInMemoryLinksByRef(
   input: LinksByRefInput,
 ): LinksByRefOutput {
   const { kind } = input;
+  const candidateSet =
+    kind === "pr"
+      ? new Set(
+          pullRequestRefCandidates(input.refId).map((c) => c.toLowerCase()),
+        )
+      : null;
   const direct: LinkWithAgent[] = [];
   const directIds = new Set<string>();
   for (const link of state.links.values()) {
-    if (link.kind !== kind || link.refId !== input.refId) continue;
+    if (link.kind !== kind) continue;
+    const matched =
+      candidateSet === null
+        ? link.refId === input.refId
+        : candidateSet.has(link.refId.toLowerCase());
+    if (!matched) continue;
     const agent = state.agentsById.get(link.agentId);
     if (agent === undefined) continue;
     direct.push({ ...link, agent: toAgentRecord(agent) });
@@ -295,6 +309,53 @@ export function findInMemoryLinksByRef(
       ? collectDerivedLinks(state, directIds)
       : [];
   return { links: direct, derivedLinks };
+}
+
+function buildInMemoryRefFilter(
+  kind: LinksByKindInput["kind"],
+  refIds: readonly string[] | undefined,
+): ReadonlySet<string> | null {
+  if (refIds === undefined || refIds.length === 0) return null;
+  if (kind !== "pr") return new Set(refIds);
+  const expanded = new Set<string>();
+  for (const ref of refIds) {
+    for (const candidate of pullRequestRefCandidates(ref)) {
+      expanded.add(candidate.toLowerCase());
+    }
+  }
+  return expanded;
+}
+
+function matchesKindFilter(
+  link: AgentLink,
+  input: LinksByKindInput,
+  refFilter: ReadonlySet<string> | null,
+): boolean {
+  if (link.kind !== input.kind) return false;
+  if (input.updatedAfter !== undefined && link.updatedAt < input.updatedAfter) {
+    return false;
+  }
+  if (refFilter === null) return true;
+  const key = input.kind === "pr" ? link.refId.toLowerCase() : link.refId;
+  return refFilter.has(key);
+}
+
+export function listInMemoryLinksByKind(
+  state: InMemorySnapshotState,
+  input: LinksByKindInput,
+): LinksByKindOutput {
+  const limit = input.limit ?? 500;
+  const refFilter = buildInMemoryRefFilter(input.kind, input.refIds);
+  const items: LinkWithAgent[] = [];
+  for (const link of state.links.values()) {
+    if (!matchesKindFilter(link, input, refFilter)) continue;
+    const agent = state.agentsById.get(link.agentId);
+    if (agent !== undefined) {
+      items.push({ ...link, agent: toAgentRecord(agent) });
+    }
+  }
+  items.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  return { items: items.slice(0, limit) };
 }
 
 export function countStoredAgentsByStatus(
