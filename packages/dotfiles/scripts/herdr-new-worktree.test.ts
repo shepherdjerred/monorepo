@@ -754,7 +754,7 @@ test("the detached toolkit starter reports a missing toolkit instead of failing"
 test("resolveNamingKey uses the OS workstation secret store without calling 1Password", async () => {
   let opCalls = 0;
   const key = await resolveNamingKey({
-    service: "monorepo-workstation-herdr-naming-openai-key",
+    service: "monorepo-workstation-herdr-naming-llm-gateway-key",
     ref: "op://vault/item/credential",
     readStore: () => Promise.resolve("  sk-from-dpapi\n"),
     readOnePassword: () => {
@@ -768,7 +768,7 @@ test("resolveNamingKey uses the OS workstation secret store without calling 1Pas
 
 test("resolveNamingKey falls back to 1Password when not enrolled and surfaces store errors", async () => {
   const fallback = await resolveNamingKey({
-    service: "monorepo-workstation-herdr-naming-openai-key",
+    service: "monorepo-workstation-herdr-naming-llm-gateway-key",
     ref: "op://vault/item/credential",
     readStore: () => Promise.resolve(null),
     readOnePassword: () => Promise.resolve("sk-from-op\n"),
@@ -777,7 +777,7 @@ test("resolveNamingKey falls back to 1Password when not enrolled and surfaces st
 
   await expect(
     resolveNamingKey({
-      service: "monorepo-workstation-herdr-naming-openai-key",
+      service: "monorepo-workstation-herdr-naming-llm-gateway-key",
       ref: "op://vault/item/credential",
       readStore: () => Promise.reject(new Error("Windows DPAPI: corrupt blob")),
       readOnePassword: () => Promise.resolve("sk-from-op"),

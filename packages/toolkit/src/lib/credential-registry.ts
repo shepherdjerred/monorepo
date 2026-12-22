@@ -21,7 +21,7 @@ export type CredentialSpec = {
 };
 
 export const PRIVATE_VAULT_REF = "op://63lcesgoblzbpkdr4koye66rei";
-const HOMELAB_VAULT_REF = "op://v64ocnykdqju4ui6j6pua56xw4";
+export const HOMELAB_VAULT_REF = "op://v64ocnykdqju4ui6j6pua56xw4";
 const HOMELAB_ADMIN_VAULT_REF = "op://yx6je6mgj2oiss6z5bm42h3cxy";
 const KUBECONFIG_ITEM_ID = "qbowip7zr7cggo5p5tam7g6rxe";
 const TALOSCONFIG_ITEM = "talosconfig";
@@ -186,11 +186,11 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       service: "monorepo-workstation-discord-bot-token",
     },
   },
-  HERDR_NAMING_OPENAI_API_KEY: {
-    description: "OpenAI API key for Herdr worktree and session naming",
+  HERDR_NAMING_LLM_GATEWAY_API_KEY: {
+    description: "Gateway virtual key for Herdr worktree and session naming",
     source: {
       kind: "keychain",
-      service: "monorepo-workstation-herdr-naming-openai-key",
+      service: "monorepo-workstation-herdr-naming-llm-gateway-key",
     },
   },
   OPENAI_API_KEY: {

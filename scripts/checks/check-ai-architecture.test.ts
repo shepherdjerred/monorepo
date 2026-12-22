@@ -329,24 +329,24 @@ describe("AI architecture compatibility exceptions", () => {
             'OPENAI_BASE_URL: "https://api.groq.com/openai/v1"',
           ].join("\n"),
         },
+      ]),
+    ).toEqual([]);
+  });
+
+  test("rejects a direct provider endpoint in the Herdr worktree naming module", () => {
+    expect(
+      findAiArchitectureViolations([
         {
           path: "packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/naming.js",
           contents:
             'export const RESPONSES_URL = "https://api.openai.com/v1/responses";',
         },
-      ]),
-    ).toEqual([]);
-  });
-
-  test("allows the provider endpoint only in the Herdr worktree naming module", () => {
-    expect(
-      findAiArchitectureViolations([
         {
           path: "packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/main.js",
           contents: 'fetch("https://api.openai.com/v1/responses")',
         },
       ]).map((violation) => violation.rule),
-    ).toEqual(["direct-provider-endpoint"]);
+    ).toEqual(["direct-provider-endpoint", "direct-provider-endpoint"]);
   });
 
   test("allows subscription authentication only for the Pokémon Codex goal workload", () => {
