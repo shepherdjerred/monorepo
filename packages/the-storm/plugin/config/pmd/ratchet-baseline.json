@@ -173,7 +173,6 @@
     "modules/shops/src/main/java/com/shepherdjerred/thestorm/shops/ShopsModule.java": 1,
     "modules/shops/src/main/java/com/shepherdjerred/thestorm/shops/adapter/content/HistoricalShopCatalog.java": 1,
     "modules/shops/src/main/java/com/shepherdjerred/thestorm/shops/adapter/paper/ShopsPaper.java": 1,
-    "modules/skills/src/main/java/com/shepherdjerred/thestorm/skills/domain/AbilityRules.java": 2,
     "modules/skills/src/test/java/com/shepherdjerred/thestorm/skills/adapter/integrations/ArcaneShardBridgeTest.java": 1,
     "modules/skills/src/test/java/com/shepherdjerred/thestorm/skills/adapter/integrations/CompetitiveBridgeTest.java": 1,
     "modules/skylands/src/main/java/com/shepherdjerred/thestorm/skylands/adapter/paper/NativeSkyConnectors.java": 1,

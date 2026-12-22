@@ -352,7 +352,7 @@ public final class MilestoneCatalog {
       Skill skill, int level, CelebrationTier tier, RewardPayout payout) {
     var skillTier = SkillTier.forLevel(level);
     String key = "skill:" + skill.id() + ":lv" + level;
-    String title = skillTier.displayName() + " " + skill.titleNoun();
+    String title = SkillsCopy.milestoneSkillTitle(skillTier.displayName(), skill.titleNoun());
     return new SkillEntry(level, new MilestoneReward(key, title, tier, payout));
   }
 
@@ -402,7 +402,7 @@ public final class MilestoneCatalog {
 
   private static PowerEntry powerEntry(int powerLevel, CelebrationTier tier, RewardPayout payout) {
     String key = "power:" + powerLevel;
-    String title = "Power Level " + powerLevel;
+    String title = SkillsCopy.milestonePowerTitle(powerLevel);
     return new PowerEntry(powerLevel, new MilestoneReward(key, title, tier, payout));
   }
 

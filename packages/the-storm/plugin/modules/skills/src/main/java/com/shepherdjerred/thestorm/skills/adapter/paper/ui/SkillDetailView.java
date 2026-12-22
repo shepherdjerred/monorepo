@@ -67,7 +67,8 @@ final class SkillDetailView {
     var holder = new SkillMenuHolder.Detail(skill, abilitySlots, spec1Slots, spec2Slots);
     var title =
         Component.text(
-            skill.displayName() + " • Lv " + level, SkillSay.categoryColor(skill.category()));
+            SkillsCopy.menuDetailTitle(skill.displayName(), level),
+            SkillSay.categoryColor(skill.category()));
     var inv = runtime.context().plugin().getServer().createInventory(holder, SIZE, title);
     holder.bind(inv);
 
@@ -205,18 +206,22 @@ final class SkillDetailView {
           var preview = multipliers.preview(player, skill);
           lore.add(
               MenuItems.line(
-                  String.format(Locale.ROOT, "XP Rate: %.2fx", preview.total()),
+                  SkillsCopy.menuDetailXpRate(String.format(Locale.ROOT, "%.2f", preview.total())),
                   NamedTextColor.AQUA));
           for (var entry : preview.factors().entrySet()) {
             String formatted =
                 entry.getKey().equals("arena")
-                    ? String.format(Locale.ROOT, "  %s: %.2fx", entry.getKey(), entry.getValue())
-                    : String.format(
-                        Locale.ROOT, "  %s: +%.0f%%", entry.getKey(), entry.getValue() * 100.0);
+                    ? SkillsCopy.menuDetailXpFactorMult(
+                        entry.getKey(), String.format(Locale.ROOT, "%.2f", entry.getValue()))
+                    : SkillsCopy.menuDetailXpFactorPct(
+                        entry.getKey(),
+                        String.format(Locale.ROOT, "%.0f", entry.getValue() * 100.0));
             lore.add(MenuItems.line(formatted, NamedTextColor.DARK_AQUA));
           }
           for (var boost : preview.boosts().entrySet()) {
-            var label = String.format(Locale.ROOT, "  %s: %.2fx", boost.getKey(), boost.getValue());
+            var label =
+                SkillsCopy.menuDetailXpBoost(
+                    boost.getKey(), String.format(Locale.ROOT, "%.2f", boost.getValue()));
             lore.add(MenuItems.line(label, NamedTextColor.DARK_AQUA));
           }
         });

@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Receipt;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
@@ -62,6 +63,8 @@ public final class EconomyBridge {
       return formatter.orElseThrow().words(Money.crystals(Math.max(0L, amount)));
     }
     long safe = Math.max(0L, amount);
-    return safe + (safe == 1L ? " crystal" : " crystals");
+    return safe == 1L
+        ? SkillsCopy.economyCrystalSingular(safe)
+        : SkillsCopy.economyCrystalPlural(safe);
   }
 }

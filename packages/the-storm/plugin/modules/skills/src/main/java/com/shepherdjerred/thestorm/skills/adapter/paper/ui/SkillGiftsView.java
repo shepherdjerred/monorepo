@@ -342,7 +342,7 @@ final class SkillGiftsView {
         .services()
         .find(EconomyBridge.class)
         .map(economy -> economy.format(amount))
-        .orElseGet(() -> amount + " crystals");
+        .orElseGet(() -> SkillsCopy.menuGiftsCrystalsFallback(amount));
   }
 
   static int countEmptyStorageSlots(Player player) {

@@ -2,8 +2,7 @@ package com.shepherdjerred.thestorm.skills.domain;
 
 import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.mult;
 import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.pct;
-import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.plusPct;
-import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.plusVal;
+import static com.shepherdjerred.thestorm.skills.domain.PerkRegistrar.val;
 
 /** Perk definitions for the five Adventure and Arcane skills. */
 final class AdventureArcanePerks {
@@ -24,64 +23,70 @@ final class AdventureArcanePerks {
         s,
         25,
         new PerkMeta(
-            "acrobatics_roll", "Graceful Roll", "Chance to roll on landing, reducing fall damage."),
+            "acrobatics_roll",
+            SkillsCopy.perkAcrobaticsRollName(),
+            SkillsCopy.perkAcrobaticsRollDescription()),
         lv ->
-            String.format(
-                "%s, %s fall dmg",
-                pct(SkillPerks.rollChance(lv), "roll"),
-                pct(1.0 - SkillPerks.fallDamageMultiplier(lv), "less")));
+            SkillsCopy.perkAcrobaticsRollEffect(
+                pct(SkillPerks.rollChance(lv)), pct(1.0 - SkillPerks.fallDamageMultiplier(lv))));
     reg.constant(
         s,
         100,
-        new PerkMeta("acrobatics_dodge", "Dodge", "Chance to halve incoming combat damage."),
-        lv -> pct(SkillPerks.dodgeChance(lv), "dodge chance"));
+        new PerkMeta(
+            "acrobatics_dodge",
+            SkillsCopy.perkAcrobaticsDodgeName(),
+            SkillsCopy.perkAcrobaticsDodgeDescription()),
+        lv -> SkillsCopy.perkAcrobaticsDodgeEffect(pct(SkillPerks.dodgeChance(lv))));
     reg.constant(
         s,
         400,
         new PerkMeta(
             "acrobatics_feather_step",
-            "Feather Step",
-            "Reduces sprint hunger exhaustion while moving."),
-        lv -> pct(lv / 4000.0, "less sprint drain"));
+            SkillsCopy.perkAcrobaticsFeatherStepName(),
+            SkillsCopy.perkAcrobaticsFeatherStepDescription()),
+        lv -> SkillsCopy.perkAcrobaticsFeatherStepEffect(pct(lv / 4000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "acrobatics_spec1_tumbler",
-            "Tumbler",
-            "Boosts graceful roll chance and fall mitigation."),
-        lv -> plusPct(0.10 + lv / 8000.0, "roll chance"));
+            SkillsCopy.perkAcrobaticsSpec1TumblerName(),
+            SkillsCopy.perkAcrobaticsSpec1TumblerDescription()),
+        lv -> SkillsCopy.perkAcrobaticsSpec1TumblerEffect(pct(0.10 + lv / 8000.0)));
     reg.spec1(
         s,
-        new PerkMeta("acrobatics_spec1_evader", "Evader", "Increases combat dodge probability."),
-        lv -> plusPct(0.05 + lv / 10_000.0, "dodge chance"));
+        new PerkMeta(
+            "acrobatics_spec1_evader",
+            SkillsCopy.perkAcrobaticsSpec1EvaderName(),
+            SkillsCopy.perkAcrobaticsSpec1EvaderDescription()),
+        lv -> SkillsCopy.perkAcrobaticsSpec1EvaderEffect(pct(0.05 + lv / 10_000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "acrobatics_spec1_sprinter",
-            "Sprinter",
-            "Grants higher sprint efficiency and brief step speed."),
-        lv -> plusPct(0.10 + lv / 8000.0, "sprint efficiency"));
+            SkillsCopy.perkAcrobaticsSpec1SprinterName(),
+            SkillsCopy.perkAcrobaticsSpec1SprinterDescription()),
+        lv -> SkillsCopy.perkAcrobaticsSpec1SprinterEffect(pct(0.10 + lv / 8000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "acrobatics_spec2_shadow_step",
-            "Shadow Step",
-            "Dodging an attack grants a brief Speed II burst."),
-        lv -> String.format("Speed II (%ds)", 2 + lv / 400));
+            SkillsCopy.perkAcrobaticsSpec2ShadowStepName(),
+            SkillsCopy.perkAcrobaticsSpec2ShadowStepDescription()),
+        lv -> SkillsCopy.perkAcrobaticsSpec2ShadowStepEffect(2 + lv / 400));
     reg.spec2(
         s,
         new PerkMeta(
             "acrobatics_spec2_cat_fall",
-            "Cat Fall",
-            "A successful graceful roll prevents lethal fall damage."),
-        lv -> "Survives lethal falls on roll");
+            SkillsCopy.perkAcrobaticsSpec2CatFallName(),
+            SkillsCopy.perkAcrobaticsSpec2CatFallDescription()),
+        lv -> SkillsCopy.perkAcrobaticsSpec2CatFallEffect());
     reg.spec2(
         s,
         new PerkMeta(
             "acrobatics_spec2_windrunner",
-            "Windrunner",
-            "Grants Jump Boost I while Wind Dash or Cloud Step is active."),
-        lv -> "Jump Boost I on active");
+            SkillsCopy.perkAcrobaticsSpec2WindrunnerName(),
+            SkillsCopy.perkAcrobaticsSpec2WindrunnerDescription()),
+        lv -> SkillsCopy.perkAcrobaticsSpec2WindrunnerEffect());
   }
 
   private static void registerArcana(PerkRegistrar reg) {
@@ -91,65 +96,67 @@ final class AdventureArcanePerks {
         25,
         new PerkMeta(
             "arcana_xp_attunement",
-            "XP Attunement",
-            "Increases experience gained from enchanting and disenchanting."),
-        lv -> plusPct(lv / 4000.0, "arcane XP"));
+            SkillsCopy.perkArcanaXpAttunementName(),
+            SkillsCopy.perkArcanaXpAttunementDescription()),
+        lv -> SkillsCopy.perkArcanaXpAttunementEffect(pct(lv / 4000.0)));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "arcana_lapis_saver",
-            "Lapis Saver",
-            "Chance to refund lapis lazuli used at an enchanting table."),
-        lv -> pct(lv / 2500.0, "lapis refund chance"));
+            SkillsCopy.perkArcanaLapisSaverName(),
+            SkillsCopy.perkArcanaLapisSaverDescription()),
+        lv -> SkillsCopy.perkArcanaLapisSaverEffect(pct(lv / 2500.0)));
     reg.constant(
         s,
         400,
         new PerkMeta(
             "arcana_scroll_resonance",
-            "Scroll Resonance",
-            "Enhances spell scroll potency and cooldown recovery."),
-        lv -> plusPct(lv / 5000.0, "scroll potency"));
+            SkillsCopy.perkArcanaScrollResonanceName(),
+            SkillsCopy.perkArcanaScrollResonanceDescription()),
+        lv -> SkillsCopy.perkArcanaScrollResonanceEffect(pct(lv / 5000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "arcana_spec1_enchanter",
-            "Enchanter",
-            "Chance to refund 1 experience level after enchanting."),
-        lv -> pct(0.10 + lv / 6000.0, "level refund chance"));
+            SkillsCopy.perkArcanaSpec1EnchanterName(),
+            SkillsCopy.perkArcanaSpec1EnchanterDescription()),
+        lv -> SkillsCopy.perkArcanaSpec1EnchanterEffect(pct(0.10 + lv / 6000.0)));
     reg.spec1(
         s,
         new PerkMeta(
-            "arcana_spec1_scribe", "Scribe", "Boosts spell scroll effectiveness and duration."),
-        lv -> plusPct(0.12 + lv / 6000.0, "scroll power"));
+            "arcana_spec1_scribe",
+            SkillsCopy.perkArcanaSpec1ScribeName(),
+            SkillsCopy.perkArcanaSpec1ScribeDescription()),
+        lv -> SkillsCopy.perkArcanaSpec1ScribeEffect(pct(0.12 + lv / 6000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "arcana_spec1_channeler",
-            "Channeler",
-            "Increases XP orb drops from grindstones and enchanting."),
-        lv -> plusPct(0.15 + lv / 5000.0, "orb bonus"));
+            SkillsCopy.perkArcanaSpec1ChannelerName(),
+            SkillsCopy.perkArcanaSpec1ChannelerDescription()),
+        lv -> SkillsCopy.perkArcanaSpec1ChannelerEffect(pct(0.15 + lv / 5000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "arcana_spec2_overcharge",
-            "Overcharge",
-            "Chance for a freshly applied enchantment to gain +1 level."),
-        lv -> pct(0.05 + lv / 12_500.0, "overcharge chance"));
+            SkillsCopy.perkArcanaSpec2OverchargeName(),
+            SkillsCopy.perkArcanaSpec2OverchargeDescription()),
+        lv -> SkillsCopy.perkArcanaSpec2OverchargeEffect(pct(0.05 + lv / 12_500.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "arcana_spec2_leyline",
-            "Leyline Conduit",
-            "Reduces active ability cooldowns across all skills."),
-        lv -> pct(0.08 + lv / 10_000.0, "cooldown reduction"));
+            SkillsCopy.perkArcanaSpec2LeylineName(),
+            SkillsCopy.perkArcanaSpec2LeylineDescription()),
+        lv -> SkillsCopy.perkArcanaSpec2LeylineEffect(pct(0.08 + lv / 10_000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "arcana_spec2_archmage",
-            "Archmage",
-            "Chance to cast a spell scroll without consuming it."),
-        lv -> pct(0.08 + lv / 8000.0, "scroll preserve chance"));
+            SkillsCopy.perkArcanaSpec2ArchmageName(),
+            SkillsCopy.perkArcanaSpec2ArchmageDescription()),
+        lv -> SkillsCopy.perkArcanaSpec2ArchmageEffect(pct(0.08 + lv / 8000.0)));
   }
 
   private static void registerExploration(PerkRegistrar reg) {
@@ -159,67 +166,69 @@ final class AdventureArcanePerks {
         25,
         new PerkMeta(
             "exploration_trailblazer",
-            "Trailblazer",
-            "Awards bonus XP when charting new biomes and structures."),
-        lv -> plusPct(lv / 4000.0, "discovery XP"));
+            SkillsCopy.perkExplorationTrailblazerName(),
+            SkillsCopy.perkExplorationTrailblazerDescription()),
+        lv -> SkillsCopy.perkExplorationTrailblazerEffect(pct(lv / 4000.0)));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "exploration_loot_luck",
-            "Wayfarer's Luck",
-            "Adds passive Luck when opening unexplored loot chests."),
-        lv -> plusVal(SkillPerks.explorationLuckBonus(lv), "Luck"));
+            SkillsCopy.perkExplorationLootLuckName(),
+            SkillsCopy.perkExplorationLootLuckDescription()),
+        lv -> SkillsCopy.perkExplorationLootLuckEffect(val(SkillPerks.explorationLuckBonus(lv))));
     reg.constant(
         s,
         400,
         new PerkMeta(
             "exploration_cartographer",
-            "Cartographer",
-            "Reveals nearby unopened chests during Treasure Sense."),
-        lv -> String.format("%dm sense radius", 12 + lv / 100));
+            SkillsCopy.perkExplorationCartographerName(),
+            SkillsCopy.perkExplorationCartographerDescription()),
+        lv -> SkillsCopy.perkExplorationCartographerEffect(12 + lv / 100));
     reg.spec1(
         s,
         new PerkMeta(
             "exploration_spec1_scout",
-            "Scout",
-            "Increases overland movement speed on paths and grass."),
-        lv -> plusPct(0.04 + lv / 12_500.0, "travel speed"));
+            SkillsCopy.perkExplorationSpec1ScoutName(),
+            SkillsCopy.perkExplorationSpec1ScoutDescription()),
+        lv -> SkillsCopy.perkExplorationSpec1ScoutEffect(pct(0.04 + lv / 12_500.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "exploration_spec1_delver",
-            "Delver",
-            "Further increases Luck in dungeons, ruins, and vaults."),
-        lv -> plusVal(0.5 + SkillPerks.explorationLuckBonus(lv) * 0.5, "dungeon Luck"));
+            SkillsCopy.perkExplorationSpec1DelverName(),
+            SkillsCopy.perkExplorationSpec1DelverDescription()),
+        lv ->
+            SkillsCopy.perkExplorationSpec1DelverEffect(
+                val(0.5 + SkillPerks.explorationLuckBonus(lv) * 0.5)));
     reg.spec1(
         s,
         new PerkMeta(
             "exploration_spec1_nomad",
-            "Nomad",
-            "Reduces hunger drain while exploring far from home."),
-        lv -> pct(0.12 + lv / 6000.0, "less travel hunger"));
+            SkillsCopy.perkExplorationSpec1NomadName(),
+            SkillsCopy.perkExplorationSpec1NomadDescription()),
+        lv -> SkillsCopy.perkExplorationSpec1NomadEffect(pct(0.12 + lv / 6000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "exploration_spec2_relic_hunter",
-            "Relic Hunter",
-            "Raises Storm Shard and rare loot chances in chests."),
-        lv -> plusPct(0.15 + lv / 5000.0, "rare chest weight"));
+            SkillsCopy.perkExplorationSpec2RelicHunterName(),
+            SkillsCopy.perkExplorationSpec2RelicHunterDescription()),
+        lv -> SkillsCopy.perkExplorationSpec2RelicHunterEffect(pct(0.15 + lv / 5000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "exploration_spec2_waystone",
-            "Waystone Sense",
-            "Grants a burst of regeneration upon discovering a new structure."),
-        lv -> String.format("Regen I (%ds)", 5 + lv / 200));
+            SkillsCopy.perkExplorationSpec2WaystoneName(),
+            SkillsCopy.perkExplorationSpec2WaystoneDescription()),
+        lv -> SkillsCopy.perkExplorationSpec2WaystoneEffect(5 + lv / 200));
     reg.spec2(
         s,
         new PerkMeta(
             "exploration_spec2_horizon",
-            "Horizon Stride",
-            "Grants brief Night Vision when activating Exploration abilities."),
-        lv -> String.format("Night Vision (%ds)", 15 + lv / 50));
+            SkillsCopy.perkExplorationSpec2HorizonName(),
+            SkillsCopy.perkExplorationSpec2HorizonDescription()),
+        lv -> SkillsCopy.perkExplorationSpec2HorizonEffect(15 + lv / 50));
   }
 
   private static void registerSeafaring(PerkRegistrar reg) {
@@ -229,63 +238,71 @@ final class AdventureArcanePerks {
         25,
         new PerkMeta(
             "seafaring_lung_capacity",
-            "Deep Breath",
-            "Extends underwater air supply while diving."),
-        lv -> mult(SkillPerks.seafaringBreathMultiplier(lv), "air supply"));
+            SkillsCopy.perkSeafaringLungCapacityName(),
+            SkillsCopy.perkSeafaringLungCapacityDescription()),
+        lv ->
+            SkillsCopy.perkSeafaringLungCapacityEffect(
+                mult(SkillPerks.seafaringBreathMultiplier(lv))));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "seafaring_current_rider",
-            "Current Rider",
-            "Increases swimming and boat travel speed."),
-        lv -> mult(SkillPerks.seafaringSpeedMultiplier(lv), "water speed"));
+            SkillsCopy.perkSeafaringCurrentRiderName(),
+            SkillsCopy.perkSeafaringCurrentRiderDescription()),
+        lv ->
+            SkillsCopy.perkSeafaringCurrentRiderEffect(
+                mult(SkillPerks.seafaringSpeedMultiplier(lv))));
     reg.constant(
         s,
         400,
         new PerkMeta(
-            "seafaring_ocean_grace", "Ocean's Grace", "Reduces underwater mining penalty."),
-        lv -> plusPct(lv / 4000.0, "underwater mining"));
+            "seafaring_ocean_grace",
+            SkillsCopy.perkSeafaringOceanGraceName(),
+            SkillsCopy.perkSeafaringOceanGraceDescription()),
+        lv -> SkillsCopy.perkSeafaringOceanGraceEffect(pct(lv / 4000.0)));
     reg.spec1(
         s,
         new PerkMeta(
-            "seafaring_spec1_helmsman", "Helmsman", "Further boosts boat speed across open water."),
-        lv -> plusPct(0.08 + lv / 8000.0, "boat speed"));
+            "seafaring_spec1_helmsman",
+            SkillsCopy.perkSeafaringSpec1HelmsmanName(),
+            SkillsCopy.perkSeafaringSpec1HelmsmanDescription()),
+        lv -> SkillsCopy.perkSeafaringSpec1HelmsmanEffect(pct(0.08 + lv / 8000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "seafaring_spec1_diver",
-            "Pearl Diver",
-            "Boosts underwater air and sea-floor gathering drops."),
-        lv -> plusPct(0.15 + lv / 5000.0, "dive air & drops"));
+            SkillsCopy.perkSeafaringSpec1DiverName(),
+            SkillsCopy.perkSeafaringSpec1DiverDescription()),
+        lv -> SkillsCopy.perkSeafaringSpec1DiverEffect(pct(0.15 + lv / 5000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "seafaring_spec1_corsair",
-            "Corsair",
-            "Deals bonus damage against drowned, guardians, and aquatic mobs."),
-        lv -> plusPct(0.10 + lv / 8000.0, "aquatic damage"));
+            SkillsCopy.perkSeafaringSpec1CorsairName(),
+            SkillsCopy.perkSeafaringSpec1CorsairDescription()),
+        lv -> SkillsCopy.perkSeafaringSpec1CorsairEffect(pct(0.10 + lv / 8000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "seafaring_spec2_abyssal",
-            "Abyssal Sight",
-            "Grants underwater Night Vision and Dolphin's Grace bursts."),
-        lv -> "Underwater Night Vision");
+            SkillsCopy.perkSeafaringSpec2AbyssalName(),
+            SkillsCopy.perkSeafaringSpec2AbyssalDescription()),
+        lv -> SkillsCopy.perkSeafaringSpec2AbyssalEffect());
     reg.spec2(
         s,
         new PerkMeta(
             "seafaring_spec2_tempest_sail",
-            "Tempest Sail",
-            "Accelerates water speed further during rain and thunderstorms."),
-        lv -> plusPct(0.12 + lv / 6000.0, "storm water speed"));
+            SkillsCopy.perkSeafaringSpec2TempestSailName(),
+            SkillsCopy.perkSeafaringSpec2TempestSailDescription()),
+        lv -> SkillsCopy.perkSeafaringSpec2TempestSailEffect(pct(0.12 + lv / 6000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "seafaring_spec2_tidecaller",
-            "Tidecaller",
-            "Amplifies trident damage and riptide propulsion."),
-        lv -> plusPct(0.12 + lv / 6000.0, "trident power"));
+            SkillsCopy.perkSeafaringSpec2TidecallerName(),
+            SkillsCopy.perkSeafaringSpec2TidecallerDescription()),
+        lv -> SkillsCopy.perkSeafaringSpec2TidecallerEffect(pct(0.12 + lv / 6000.0)));
   }
 
   private static void registerTrading(PerkRegistrar reg) {
@@ -293,62 +310,69 @@ final class AdventureArcanePerks {
     reg.constant(
         s,
         25,
-        new PerkMeta("trading_haggler", "Haggler", "Reduces emerald costs on villager trades."),
-        lv -> pct(SkillPerks.tradingDiscountFraction(lv), "emerald discount"));
+        new PerkMeta(
+            "trading_haggler",
+            SkillsCopy.perkTradingHagglerName(),
+            SkillsCopy.perkTradingHagglerDescription()),
+        lv -> SkillsCopy.perkTradingHagglerEffect(pct(SkillPerks.tradingDiscountFraction(lv))));
     reg.constant(
         s,
         100,
         new PerkMeta(
             "trading_barter_bonus",
-            "Barter Bonus",
-            "Chance to receive an extra item from villager trades and piglin barters."),
-        lv -> pct(SkillPerks.tradingBarterBonusChance(lv), "bonus item chance"));
+            SkillsCopy.perkTradingBarterBonusName(),
+            SkillsCopy.perkTradingBarterBonusDescription()),
+        lv ->
+            SkillsCopy.perkTradingBarterBonusEffect(pct(SkillPerks.tradingBarterBonusChance(lv))));
     reg.constant(
         s,
         400,
         new PerkMeta(
             "trading_guild_favor",
-            "Guild Favor",
-            "Increases XP earned from trading and hero-of-the-village synergy."),
-        lv -> plusPct(lv / 4000.0, "trading XP"));
+            SkillsCopy.perkTradingGuildFavorName(),
+            SkillsCopy.perkTradingGuildFavorDescription()),
+        lv -> SkillsCopy.perkTradingGuildFavorEffect(pct(lv / 4000.0)));
     reg.spec1(
         s,
-        new PerkMeta("trading_spec1_broker", "Broker", "Deepens villager emerald discounts."),
-        lv -> plusPct(0.05 + lv / 10_000.0, "extra discount"));
+        new PerkMeta(
+            "trading_spec1_broker",
+            SkillsCopy.perkTradingSpec1BrokerName(),
+            SkillsCopy.perkTradingSpec1BrokerDescription()),
+        lv -> SkillsCopy.perkTradingSpec1BrokerEffect(pct(0.05 + lv / 10_000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "trading_spec1_appraiser",
-            "Appraiser",
-            "Boosts trading XP and wandering trader bonus offers."),
-        lv -> plusPct(0.15 + lv / 5000.0, "trade XP"));
+            SkillsCopy.perkTradingSpec1AppraiserName(),
+            SkillsCopy.perkTradingSpec1AppraiserDescription()),
+        lv -> SkillsCopy.perkTradingSpec1AppraiserEffect(pct(0.15 + lv / 5000.0)));
     reg.spec1(
         s,
         new PerkMeta(
             "trading_spec1_caravan",
-            "Caravaner",
-            "Increases chance for bonus items on trade completion."),
-        lv -> plusPct(0.08 + lv / 8000.0, "bonus item chance"));
+            SkillsCopy.perkTradingSpec1CaravanName(),
+            SkillsCopy.perkTradingSpec1CaravanDescription()),
+        lv -> SkillsCopy.perkTradingSpec1CaravanEffect(pct(0.08 + lv / 8000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "trading_spec2_magnate",
-            "Magnate",
-            "Grants deeper discounts on Master-level villager trades."),
-        lv -> plusPct(0.10 + lv / 8000.0, "master trade discount"));
+            SkillsCopy.perkTradingSpec2MagnateName(),
+            SkillsCopy.perkTradingSpec2MagnateDescription()),
+        lv -> SkillsCopy.perkTradingSpec2MagnateEffect(pct(0.10 + lv / 8000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "trading_spec2_golden_touch",
-            "Golden Touch",
-            "Chance to receive an emerald rebate on completed trades."),
-        lv -> pct(0.10 + lv / 8000.0, "emerald rebate chance"));
+            SkillsCopy.perkTradingSpec2GoldenTouchName(),
+            SkillsCopy.perkTradingSpec2GoldenTouchDescription()),
+        lv -> SkillsCopy.perkTradingSpec2GoldenTouchEffect(pct(0.10 + lv / 8000.0)));
     reg.spec2(
         s,
         new PerkMeta(
             "trading_spec2_patron",
-            "Patron",
-            "Boosts villager reputation gain and restock responsiveness."),
-        lv -> plusPct(0.20 + lv / 4000.0, "reputation gain"));
+            SkillsCopy.perkTradingSpec2PatronName(),
+            SkillsCopy.perkTradingSpec2PatronDescription()),
+        lv -> SkillsCopy.perkTradingSpec2PatronEffect(pct(0.20 + lv / 4000.0)));
   }
 }

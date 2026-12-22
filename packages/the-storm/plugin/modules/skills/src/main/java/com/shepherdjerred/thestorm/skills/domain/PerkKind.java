@@ -4,9 +4,9 @@ package com.shepherdjerred.thestorm.skills.domain;
  * Category of a skill perk: always-active constant passive or mutually exclusive specialization.
  */
 public enum PerkKind {
-  CONSTANT(25, "Constant Passive"),
-  SPECIALIZATION_1(150, "Specialization I"),
-  SPECIALIZATION_2(500, "Specialization II");
+  CONSTANT(25, SkillsCopy.perkKindConstant()),
+  SPECIALIZATION_1(150, SkillsCopy.perkKindSpecialization1()),
+  SPECIALIZATION_2(500, SkillsCopy.perkKindSpecialization2());
 
   private final int defaultUnlockLevel;
   private final String displayName;
