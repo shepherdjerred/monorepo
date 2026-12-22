@@ -113,6 +113,7 @@ tasks.withType<Pmd>().configureEach {
 // tasks that ignore failures; the ratchet script is their gate.
 sourceSets.configureEach {
   val sourceSet = this
+  val pluginRootDir = rootProject.projectDir
   tasks.register<Pmd>("pmdRatchet${sourceSet.name.replaceFirstChar(Char::uppercaseChar)}") {
     group = "verification"
     description = "Reports ratchet.xml findings in the ${sourceSet.name} source set."
@@ -127,6 +128,8 @@ sourceSets.configureEach {
       xml.outputLocation = layout.buildDirectory.file("reports/pmd-ratchet/${sourceSet.name}.xml")
       html.required = false
     }
+    val reportFile = reports.xml.outputLocation.get().asFile
+    doLast(RelativizePmdReport(pluginRootDir, reportFile))
   }
 }
 
