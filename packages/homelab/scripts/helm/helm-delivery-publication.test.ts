@@ -1146,3 +1146,19 @@ test("planningBases stops starting new Delivery lookups after a worker fails", a
   await delay(25);
   expect(started).toBeLessThanOrEqual(PLANNING_BASE_CONCURRENCY);
 });
+
+test("every chart directory under src/cdk8s/helm resolves cleanly through publicationOwners", async () => {
+  const helmRoot = path.resolve(import.meta.dirname, "../../src/cdk8s/helm");
+  const entries = await readdir(helmRoot, { withFileTypes: true });
+  const chartNames: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const chartYaml = path.join(helmRoot, entry.name, "Chart.yaml");
+    if (await Bun.file(chartYaml).exists()) chartNames.push(entry.name);
+  }
+  expect(chartNames.length).toBeGreaterThan(0);
+  const owners = publicationOwners();
+  for (const chartName of chartNames) {
+    expect(() => owners.chart(chartName)).not.toThrow();
+  }
+});
