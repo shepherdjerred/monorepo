@@ -14,6 +14,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import {
   collectTaskDiagnostics,
   TaskDiagnosticsSchema,
+  TURBO_SUMMARY_MAX_BYTES,
   TurboDiagnosticSchema,
   sanitizeTurboInputs,
 } from "./task-diagnostics.ts";
@@ -216,7 +217,7 @@ test("rejects oversized summaries before parsing or allocating their payload", a
   const root = await repository();
   const file = path.join(root, ".turbo/runs/oversized.json");
   await Bun.write(file, "{}");
-  await truncate(file, 128 * 1024 * 1024 + 1);
+  await truncate(file, TURBO_SUMMARY_MAX_BYTES + 1);
   await expect(
     collectTaskDiagnostics(identity, new Set(), root),
   ).rejects.toThrow("Diagnostic input exceeds its size limit");

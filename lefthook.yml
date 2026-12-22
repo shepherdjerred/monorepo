@@ -52,6 +52,66 @@ pre-commit:
                 - name: check-suppressions
                   run: bun scripts/checks/check-suppressions.ts
 
+                - name: check-config-suppressions
+                  run: bun scripts/checks/config-suppressions/index.ts
+
+                - name: cap-ratchet
+                  glob: "{packages/**/*.{ts,tsx},scripts/**/*.{ts,tsx},ci/**/*.{ts,tsx},vitest.config.ts,.cap-baseline.json}"
+                  run: bun scripts/tools/cap-ratchet.ts
+
+                - name: check-language-coverage
+                  run: bun scripts/checks/language-coverage/index.ts
+
+                - name: check-ai-architecture
+                  glob: "{package.json,packages/**/*,scripts/**/*,ci/**/*}"
+                  exclude:
+                    - "packages/docs/**"
+                    - "packages/dotfiles/dot_agents/skills/**"
+                    - "**/node_modules/**"
+                    - "**/dist/**"
+                  run: bun scripts/checks/check-ai-architecture.ts
+
+                - name: check-console-stack
+                  run: bun scripts/checks/check-console-stack.ts
+
+                - name: check-floating-deps
+                  glob: "**/package.json"
+                  run: bun scripts/checks/deps/check-floating-deps.ts
+
+                - name: check-patched-deps
+                  glob: "{package.json,patches/**}"
+                  run: bun scripts/checks/deps/check-patched-deps.ts
+
+                - name: check-ci-env
+                  glob: "{ci/**,scripts/**,packages/woodpecker-config-extension/**,packages/temporal/**}"
+                  run: bun scripts/checks/ci/check-ci-env.ts
+
+                - name: check-ci-admission-budget
+                  glob: "{packages/woodpecker-config-extension/**,packages/homelab/**,scripts/checks/ci/**}"
+                  run: bun scripts/checks/ci/check-ci-admission-budget.ts
+
+                - name: check-script-migrations
+                  glob: "{scripts/**,package.json}"
+                  run: bun scripts/checks/check-script-migrations.ts
+
+                - name: compliance-check
+                  run: bun scripts/checks/compliance-check.ts
+
+                - name: react-version-sync
+                  glob: "**/package.json"
+                  run: bun scripts/checks/deps/check-react-version-sync.ts
+
+                - name: toolchain-version-sync
+                  glob: "{.mise.toml,mise.lock,packages/version-catalog/**}"
+                  run: bun scripts/checks/deps/check-toolchain-version-sync.ts
+
+                - name: mise-lock-sync
+                  glob: "{.mise.toml,mise.lock}"
+                  run: bun scripts/checks/deps/check-mise-lock-sync.ts
+
+                - name: guard-migration
+                  run: bun scripts/checks/guard-no-package-exclusions.ts
+
                 - name: service-registration
                   glob: "{packages/delivery/registrations/v2/**/{recipe,configuration}.json,packages/ops-model/catalog-document.json,packages/version-catalog/src/image-registry.json,ci/scripts/images/image-targets.ts,docker-bake.json,scripts/checks/service-registration-exemptions.json}"
                   run: bun scripts/checks/service-registration.ts

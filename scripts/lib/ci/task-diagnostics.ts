@@ -252,6 +252,13 @@ async function readBoundedJson(
   return file.json();
 }
 
+/**
+ * Upper bound for a single `.turbo/runs/*.json` summary before allowlist
+ * stripping. The measured full 128-package / 563-task graph reached ~189 MiB
+ * because Turbo repeats every task's input file hashes.
+ */
+export const TURBO_SUMMARY_MAX_BYTES = 512 * 1024 * 1024;
+
 export async function collectTaskDiagnostics(
   identity: Omit<
     TaskDiagnostics,
@@ -268,11 +275,10 @@ export async function collectTaskDiagnostics(
       .map(async (name) =>
         TurboDiagnosticSchema.parse(
           sanitizeTurboInputs(
-            // Full-repository summaries repeat each task's input hashes. The
-            // measured graph is about 60 MiB before this allowlist strips inputs.
+            // Full-repository summaries repeat each task's input hashes.
             await readBoundedJson(
               path.join(root, ".turbo/runs", name),
-              128 * 1024 * 1024,
+              TURBO_SUMMARY_MAX_BYTES,
             ),
           ),
         ),
