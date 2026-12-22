@@ -3,8 +3,8 @@ import { parse } from "yaml";
 import { z } from "zod";
 import { MERGE_RELEASE } from "@shepherdjerred/ops-model/merge-release.ts";
 import { createApp } from "#src/app.ts";
+import { MergeTrainRejectedError } from "#src/errors.ts";
 import {
-  MergeTrainRejectedError,
   mergeTrainSelection,
   parseTrainCommitTrailers,
 } from "#src/merge-train.ts";

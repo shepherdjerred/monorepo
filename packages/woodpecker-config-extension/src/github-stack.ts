@@ -9,8 +9,15 @@ import {
   requiresPrHeadApproval,
 } from "#src/authorization.ts";
 import {
+  fetchUpstream,
+  readUpstreamJson,
+  StackSelectionRejectedError,
+  StackSelectionSupersededError,
+  upstreamStatusError,
+} from "#src/errors.ts";
+import {
   hasExactHeadApproval,
-  pullRequestNumber,
+  parsePullRequestNumber,
 } from "#src/github-approval.ts";
 import { changedFilesSince } from "#src/github-compare.ts";
 import type { FetchLike } from "#src/http.ts";
@@ -67,6 +74,18 @@ async function retryReadMergeStack(
   return null;
 }
 
+async function isUnstackedToMain(
+  pr: number,
+  read: (path: string) => Promise<unknown>,
+): Promise<boolean> {
+  const live = unstackedPull.safeParse(
+    await read(`/repos/${repository}/pulls/${String(pr)}`),
+  );
+  return (
+    live.success && live.data.base.ref === "main" && live.data.stack == null
+  );
+}
+
 async function resolveRegisteredStack(
   pr: number,
   pipeline: Pipeline,
@@ -83,66 +102,60 @@ async function resolveRegisteredStack(
     }
     return stack;
   } catch (error: unknown) {
+    if (!(error instanceof MergeStackChangedError)) throw error;
     // A PR unstacked back onto main mid-webhook can transiently trip
     // MergeStackChangedError while its live metadata already targets main.
-    if (error instanceof MergeStackChangedError && pipeline.branch === "main") {
-      const live = unstackedPull.safeParse(
-        await read(`/repos/${repository}/pulls/${String(pr)}`),
-      );
-      if (
-        live.success &&
-        live.data.base.ref === "main" &&
-        live.data.stack == null
-      ) {
-        return null;
-      }
+    if (pipeline.branch === "main" && (await isUnstackedToMain(pr, read))) {
+      return null;
     }
-    throw error;
+    // Any other mid-restack inconsistency means this webhook observed a
+    // changing stack; treat it as superseded rather than HTTP 500.
+    throw new StackSelectionSupersededError(error.message, { cause: error });
   }
 }
 
-/** The signed pipeline identifies the current actor and head. Only GitHub's
- * registered, same-repository chain can establish a cumulative comparison. */
-export async function stackSelection(
-  pipeline: Pipeline,
-  token: string,
-  request: FetchLike = fetch,
-  options: StackSelectionOptions = {},
-): Promise<StackSelection | undefined> {
-  const pr = pullRequestNumber(pipeline);
-  const authenticated: FetchLike = (url) =>
-    request(url, {
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-      headers: {
-        accept: "application/vnd.github+json",
-        authorization: "Bearer " + token,
-        "X-GitHub-Api-Version": "2026-03-10",
-      },
-    });
-  async function read(path: string): Promise<unknown> {
-    const res = await authenticated("https://api.github.com" + path);
-    if (!res.ok)
-      throw new Error(
+function createStackReader(authenticated: FetchLike) {
+  return async (path: string): Promise<unknown> => {
+    const res = await fetchUpstream(
+      "github",
+      "GitHub stack lookup failed",
+      () => authenticated("https://api.github.com" + path),
+    );
+    if (!res.ok) {
+      if (res.status === 404 && /\/stacks\/\d+$/u.test(path)) {
+        throw new MergeStackChangedError(
+          "GitHub stack disappeared during lookup",
+        );
+      }
+      throw upstreamStatusError(
+        "github",
+        res,
         "GitHub stack lookup failed with HTTP " + String(res.status),
       );
-    return res.json();
-  }
-  const stack = await resolveRegisteredStack(pr, pipeline, read, options);
-  if (stack?.trunk !== "main") return;
-  const index = stack.members.findIndex((member) => member.pr === pr);
-  const current = stack.members[index];
-  if (
-    current === undefined ||
-    !matchesPipeline(pipeline, current) ||
-    stack.members.length > 15
-  ) {
-    throw new Error("GitHub stack and signed PR head do not match");
-  }
+    }
+    return readUpstreamJson("github", res, "GitHub stack lookup failed");
+  };
+}
+
+async function evaluateStackAncestors(
+  pipeline: Pipeline,
+  ancestors: readonly {
+    readonly pr: number;
+    readonly author: string;
+    readonly headSha: string;
+    readonly headRef: string;
+    readonly baseRef: string;
+  }[],
+  token: string,
+  request: FetchLike,
+): Promise<{
+  readonly credentialless: boolean;
+  readonly isolatedCache: boolean;
+}> {
   // A trusted top PR cannot launder a hosted automation ancestor into a
   // credentialed build. Apply its exact-head approval policy independently.
   let isolatedCache = false;
-  for (const member of stack.members.slice(0, index)) {
+  for (const member of ancestors) {
     const inherited: Pipeline = {
       ...pipeline,
       author: member.author,
@@ -153,7 +166,9 @@ export async function stackSelection(
       refspec: member.headRef + ":" + member.baseRef,
     };
     const auth = authorizePipeline(inherited);
-    if (!auth.allowed) throw new Error("Untrusted GitHub stack member");
+    if (!auth.allowed) {
+      throw new StackSelectionRejectedError("Untrusted GitHub stack member");
+    }
     if (
       cacheTrustDomain({
         proposal: true,
@@ -161,8 +176,9 @@ export async function stackSelection(
         authorization: auth,
         pipeline: inherited,
       }) === "pull-request"
-    )
+    ) {
       isolatedCache = true;
+    }
     if (
       requiresPrHeadApproval(inherited, auth.actorClass) &&
       !(await hasExactHeadApproval(inherited, {
@@ -171,11 +187,61 @@ export async function stackSelection(
         reviewer: "shepherdjerred",
         fetchImpl: request,
       }))
-    )
-      return { credentialless: true };
+    ) {
+      return { credentialless: true, isolatedCache };
+    }
   }
-  if (index !== stack.members.length - 1)
-    return { credentialless: false, isolatedCache };
+  return { credentialless: false, isolatedCache };
+}
+
+/** The signed pipeline identifies the current actor and head. Only GitHub's
+ * registered, same-repository chain can establish a cumulative comparison. */
+export async function stackSelection(
+  pipeline: Pipeline,
+  token: string,
+  request: FetchLike = fetch,
+  options: StackSelectionOptions = {},
+): Promise<StackSelection | undefined> {
+  const pr = parsePullRequestNumber(pipeline);
+  if (pr === undefined) return;
+  const authenticated: FetchLike = (url) =>
+    request(url, {
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+      headers: {
+        accept: "application/vnd.github+json",
+        authorization: "Bearer " + token,
+        "X-GitHub-Api-Version": "2026-03-10",
+      },
+    });
+  const read = createStackReader(authenticated);
+  const stack = await resolveRegisteredStack(pr, pipeline, read, options);
+  if (stack?.trunk !== "main") return;
+  const index = stack.members.findIndex((member) => member.pr === pr);
+  const current = stack.members[index];
+  if (current === undefined || !matchesPipeline(pipeline, current)) {
+    throw new StackSelectionSupersededError(
+      "GitHub stack and signed PR head do not match",
+    );
+  }
+  if (stack.members.length > 15) {
+    throw new StackSelectionRejectedError(
+      "GitHub stack exceeds maximum size of 15 members",
+    );
+  }
+  const ancestorTrust = await evaluateStackAncestors(
+    pipeline,
+    stack.members.slice(0, index),
+    token,
+    request,
+  );
+  if (ancestorTrust.credentialless) return { credentialless: true };
+  if (index !== stack.members.length - 1) {
+    return {
+      credentialless: false,
+      isolatedCache: ancestorTrust.isolatedCache,
+    };
+  }
   // Stack metadata records a historical base. Bind the cumulative check to
   // today's main tip, with ancestry independently checked in the checkout.
   const base = main.parse(
@@ -189,7 +255,7 @@ export async function stackSelection(
   );
   return {
     credentialless: false,
-    isolatedCache,
+    isolatedCache: ancestorTrust.isolatedCache,
     verification: {
       base,
       members: stack.members.map(({ pr: number, headSha }) => ({

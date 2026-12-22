@@ -3,6 +3,12 @@ import {
   type MergeRelease,
 } from "@shepherdjerred/ops-model/merge-release.ts";
 import { z } from "zod";
+import {
+  fetchUpstream,
+  MergeTrainRejectedError,
+  readUpstreamJson,
+  upstreamStatusError,
+} from "#src/errors.ts";
 import type { FetchLike } from "#src/http.ts";
 import { parseMergeTrainBranch } from "#src/pipeline/merge/train-ref.ts";
 import type { Pipeline } from "#src/schemas.ts";
@@ -25,13 +31,6 @@ const GitCommitSchema = z.object({
   message: z.string(),
   parents: z.array(z.object({ sha: z.string().regex(SHA_RE) })),
 });
-
-export class MergeTrainRejectedError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "MergeTrainRejectedError";
-  }
-}
 
 export type MergeTrainMember = {
   readonly pr: number;
@@ -181,18 +180,28 @@ async function readGitHubJson(
   path: string,
   label: string,
 ): Promise<unknown> {
-  const response = await authenticated(`https://api.github.com${path}`);
+  const response = await fetchUpstream(
+    "github",
+    `GitHub merge-train ${label} lookup failed`,
+    () => authenticated(`https://api.github.com${path}`),
+  );
   if (response.status === 404 || response.status === 422) {
     throw new MergeTrainRejectedError(
       `Merge-train ${label} not found (HTTP ${String(response.status)})`,
     );
   }
   if (!response.ok) {
-    throw new Error(
+    throw upstreamStatusError(
+      "github",
+      response,
       `GitHub merge-train ${label} lookup failed with HTTP ${String(response.status)}`,
     );
   }
-  return response.json();
+  return readUpstreamJson(
+    "github",
+    response,
+    `GitHub merge-train ${label} lookup failed`,
+  );
 }
 
 function assertMergeTrainPush(
