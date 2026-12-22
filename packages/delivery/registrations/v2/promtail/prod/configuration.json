@@ -1,7 +1,7 @@
 {
-  "id": "promtail/prod/1",
+  "id": "promtail/prod/2",
   "content": {
-    "helm.valuesObject": "{\"config\":{\"clients\":[{\"url\":\"http://loki-gateway.loki/loki/api/v1/push\"}]},\"resources\":{\"requests\":{\"cpu\":\"100m\",\"memory\":\"256Mi\"}},\"tolerations\":[{\"effect\":\"NoSchedule\",\"key\":\"ci\",\"operator\":\"Equal\",\"value\":\"only\"}]}"
+    "helm.valuesObject": "{\"config\":{\"clients\":[{\"url\":\"http://loki-gateway.loki/loki/api/v1/push\"}],\"snippets\":{\"pipelineStages\":[{\"cri\":{}},{\"match\":{\"action\":\"drop\",\"drop_counter_reason\":\"kube_network_policies_noise\",\"selector\":\"{namespace=\\\"kube-system\\\", container=\\\"kube-network-policies\\\"} !~ \\\"Packet denied by|Evaluating packet|Pod has limited all|^[EW][0-9]{4} \\\"\"}}]}},\"resources\":{\"requests\":{\"cpu\":\"100m\",\"memory\":\"256Mi\"}},\"tolerations\":[{\"effect\":\"NoSchedule\",\"key\":\"ci\",\"operator\":\"Equal\",\"value\":\"only\"}]}"
   },
   "forwardOnly": []
 }

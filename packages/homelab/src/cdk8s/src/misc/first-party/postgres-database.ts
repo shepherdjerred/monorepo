@@ -17,6 +17,7 @@ import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/reso
 import {
   createSingleAppPostgreSQL,
   singleAppDatabaseName,
+  type SingleAppPostgreSQLResources,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/single-app-postgresql.ts";
 
 const PG_PROTOCOL = "postgresql";
@@ -52,6 +53,8 @@ type SingleAppDatabaseOptions = {
       /** Render the cluster in this chart with the owner's role flags. */
       provision: true;
       userFlags: PostgresqlSpecUsers[];
+      postgresqlParameters?: Readonly<Record<string, string>>;
+      resources?: SingleAppPostgreSQLResources;
     }
   | {
       /** Connect to a cluster another chart owns. */
@@ -124,7 +127,16 @@ export function singleAppDatabase(
   const { app, envPrefix = "" } = options;
   const clusterName = `${app}-postgresql`;
   if (options.provision)
-    createSingleAppPostgreSQL(chart, { app, userFlags: options.userFlags });
+    createSingleAppPostgreSQL(chart, {
+      app,
+      userFlags: options.userFlags,
+      ...(options.postgresqlParameters === undefined
+        ? {}
+        : { postgresqlParameters: options.postgresqlParameters }),
+      ...(options.resources === undefined
+        ? {}
+        : { resources: options.resources }),
+    });
   const credentials = Secret.fromSecretName(
     chart,
     `${clusterName}-credentials`,

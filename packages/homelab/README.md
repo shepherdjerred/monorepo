@@ -426,6 +426,10 @@ kubectl exec pod/shell -n maintenance -- \
 - `scripts/zfs-nvme-lz4.ts` moves those older datasets to lz4 in place through
   their `ZFSVolume` resources. It is a dry run unless given `--apply`. See
   [Enable lz4 on existing NVMe volumes](../docs/wiki/src/content/docs/how-to/enable-lz4-on-nvme-volumes.md).
+- `zfs-ssd-pg` sets `compression: lz4` and `recordsize: 16k` for new PostgreSQL
+  datasets. `scripts/zfs-pg-recordsize.ts` lowers `recordsize` to `16k` on
+  existing production PostgreSQL datasets on `torvalds/zfspv-pool-nvme` through
+  their `ZFSVolume` resources (dry run unless given `--apply`).
 - If a pool drive is replaced, update its serial in `NVME_POOL_DRIVES`
   (`src/cdk8s/src/resources/monitoring/monitoring/rules/storage/nvme.ts`), which
   maps pools to drives for the write-budget and amplification recordings.

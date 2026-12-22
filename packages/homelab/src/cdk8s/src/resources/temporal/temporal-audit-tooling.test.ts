@@ -622,11 +622,11 @@ describe("Temporal operations worker isolation", () => {
       requests: { cpu: "500m", memory: "2176Mi" },
     });
     expect(repo.spec.template.spec.containers[0]?.resources).toEqual({
-      limits: { cpu: "1500m", memory: "4096Mi" },
+      limits: { cpu: "1500m", memory: "6144Mi" },
       requests: { cpu: "250m", memory: "288Mi" },
     });
     expect(scout.spec.template.spec.containers[0]?.resources).toEqual({
-      limits: { cpu: "1500m", memory: "4096Mi" },
+      limits: { cpu: "1500m", memory: "6144Mi" },
       requests: { cpu: "250m", memory: "512Mi" },
     });
 

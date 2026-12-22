@@ -137,8 +137,12 @@ export function createTemporalPostgreSQLDatabase(chart: Chart) {
         version: PostgresqlSpecPostgresqlVersion.VALUE_18,
         parameters: {
           max_connections: "100",
-          shared_buffers: "128MB",
-          effective_cache_size: "512MB",
+          // Temporal holds ~67 GB across temporal + temporal_visibility and
+          // writes ~80 GB/day logical; 1GB shared_buffers keeps hot pages
+          // resident between 15-minute checkpoints instead of evicting dirty
+          // pages early onto ZFS.
+          shared_buffers: "1GB",
+          effective_cache_size: "3GB",
           maintenance_work_mem: "32MB",
           checkpoint_completion_target: "0.9",
           wal_buffers: "8MB",
@@ -148,7 +152,7 @@ export function createTemporalPostgreSQLDatabase(chart: Chart) {
           work_mem: "4MB",
           min_wal_size: "512MB",
           // Shared ZFS WAL settings; see zfs-wal-parameters.ts. Temporal is
-          // the heaviest writer (~56 GB/day of logical writes), so it gets
+          // the heaviest writer (~80 GB/day of logical writes), so it gets
           // twice the shared cap to keep checkpoints on the 15-minute timeout.
           ...ZFS_WAL_PARAMETERS,
           max_wal_size: "8GB",
@@ -179,17 +183,15 @@ export function createTemporalPostgreSQLDatabase(chart: Chart) {
         temporal_visibility: "temporal",
       },
       resources: {
-        // Shared buffers are only part of PostgreSQL's memory. Connections,
-        // concurrent query workspaces, WAL, and Patroni need separate headroom.
-        // The request is the measured p95 working set (451Mi over 7d,
-        // 2026-10-31) plus a margin; the limit keeps the burst headroom.
+        // 1GB shared_buffers plus connections, query workspaces, WAL, and
+        // Patroni headroom (torvalds has >20 GiB available RAM).
         requests: {
           cpu: "50m",
-          memory: "512Mi",
+          memory: "1536Mi",
         },
         limits: {
           cpu: "250m",
-          memory: "2Gi",
+          memory: "3Gi",
         },
       },
       patroni: {

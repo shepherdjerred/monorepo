@@ -53,6 +53,7 @@ spec:
       random_page_cost: "1.1"
       shared_buffers: 128MB
       wal_buffers: 8MB
+      wal_compression: lz4
       wal_init_zero: off
       wal_recycle: off
       work_mem: 4MB
@@ -158,6 +159,7 @@ spec:
       random_page_cost: "1.1"
       shared_buffers: 128MB
       wal_buffers: 8MB
+      wal_compression: lz4
       wal_init_zero: off
       wal_recycle: off
       work_mem: 4MB
@@ -263,6 +265,7 @@ spec:
       random_page_cost: "1.1"
       shared_buffers: 128MB
       wal_buffers: 8MB
+      wal_compression: lz4
       wal_init_zero: off
       wal_recycle: off
       work_mem: 4MB

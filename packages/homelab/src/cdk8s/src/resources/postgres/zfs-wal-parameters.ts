@@ -22,8 +22,11 @@
  *   recycled file anyway, so the PostgreSQL docs recommend creating a new
  *   file instead on COW filesystems.
  * - `checkpoint_timeout = 15min` and a larger `max_wal_size`: fewer
- *   checkpoints mean each hot page is flushed (and its 128k record rewritten)
+ *   checkpoints mean each hot page is flushed (and its ZFS record rewritten)
  *   less often. Crash recovery replays at most ~15 minutes of WAL.
+ * - `wal_compression = lz4`: PostgreSQL 18 supports native LZ4 WAL compression,
+ *   which is faster and compresses better than the default `pglz` before WAL
+ *   records ever hit ZFS.
  *
  * Archiving is untouched: Spilo's `archive_command` is `/bin/true` (no WAL-E
  * or WAL-G target), so it consumes no WAL and keeps nothing on disk.
@@ -39,6 +42,7 @@ export const ZFS_WAL_PARAMETERS = {
   full_page_writes: "off",
   wal_init_zero: "off",
   wal_recycle: "off",
+  wal_compression: "lz4",
   checkpoint_timeout: "15min",
   // A soft cap: it triggers a checkpoint, it does not reserve space. Raise it
   // per cluster when a heavier writer would otherwise checkpoint on volume

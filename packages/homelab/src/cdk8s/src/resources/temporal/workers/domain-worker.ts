@@ -1,9 +1,11 @@
-import type { Chart, Size } from "cdk8s";
+import type { Chart } from "cdk8s";
+import { Size } from "cdk8s";
 import {
   Capability,
   type Cpu,
   Deployment,
   DeploymentStrategy,
+  EmptyDirMedium,
   type EnvValue,
   Pods,
   SeccompProfileType,
@@ -25,6 +27,16 @@ import {
 } from "./error-reporting.ts";
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
 import { TEMPORAL_SDK_METRICS_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
+
+/**
+ * Memory budget for workers that mount `/tmp` on a 2 GiB memory-backed
+ * `emptyDir` (`medium: Memory`). 6 GiB limit covers measured peak RSS (7d:
+ * repo-worker 3.50 GiB, scout-worker 2.43 GiB) plus the 2 GiB tmpfs ceiling.
+ */
+export const RAM_TMP = {
+  memoryLimit: Size.gibibytes(6),
+  tmpSizeLimitInMemory: Size.gibibytes(2),
+} as const;
 
 export type TemporalDomainWorkerProps = {
   name: string;
@@ -57,7 +69,35 @@ export type TemporalDomainWorkerProps = {
    * keeping the worker non-root (UID/GID 1000) and dropping `ALL` capabilities.
    */
   sandboxSeccompProfile?: string;
+  /**
+   * Mount `/tmp` on a size-bounded memory-backed `emptyDir` (`medium: Memory`)
+   * so scratch writes stay in RAM instead of wearing the host NVMe pool.
+   * Callers setting this must size `memoryLimit` to include this tmpfs budget.
+   */
+  tmpSizeLimitInMemory?: Size;
 };
+
+function createTmpVolume(
+  chart: Chart,
+  props: Pick<
+    TemporalDomainWorkerProps,
+    "name" | "component" | "tmpSizeLimitInMemory"
+  >,
+): Volume {
+  const options =
+    props.tmpSizeLimitInMemory === undefined
+      ? undefined
+      : {
+          medium: EmptyDirMedium.MEMORY,
+          sizeLimit: props.tmpSizeLimitInMemory,
+        };
+  return Volume.fromEmptyDir(
+    chart,
+    `${props.name}-tmp`,
+    `${props.component}-tmp`,
+    options,
+  );
+}
 
 export function createTemporalDomainWorker(
   chart: Chart,
@@ -162,10 +202,7 @@ export function createTemporalDomainWorker(
       },
     }),
   );
-  container.mount(
-    "/tmp",
-    Volume.fromEmptyDir(chart, `${props.name}-tmp`, `${props.component}-tmp`),
-  );
+  container.mount("/tmp", createTmpVolume(chart, props));
   for (const mount of props.volumeMounts ?? []) {
     container.mount(mount.path, mount.volume, { readOnly: mount.readOnly });
   }

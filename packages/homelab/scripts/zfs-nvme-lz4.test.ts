@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
+import { planLz4 } from "./zfs-nvme-lz4.ts";
 import {
   datasetName,
   parseArguments,
   parseZfsGet,
-  planLz4,
   type ZfsVolume,
-} from "./zfs-nvme-lz4.ts";
+} from "./zfs-openebs.ts";
 
 function volume(
   name: string,

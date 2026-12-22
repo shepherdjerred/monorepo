@@ -4174,7 +4174,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "promtail/prod/1",
-      "configurationRevisionId": "promtail/prod/1"
+      "configurationRevisionId": "promtail/prod/2"
     },
     {
       "id": "woodpecker/prod",

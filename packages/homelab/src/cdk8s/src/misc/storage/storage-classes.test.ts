@@ -10,6 +10,7 @@ import {
   MC_CAPTURE_STORAGE_CLASS,
   NVME_STORAGE_CLASS,
   NVME_STORAGE_CLASS_LZ4,
+  NVME_STORAGE_CLASS_PG,
   SATA_STORAGE_CLASS,
   ZFS_SELINUX_MOUNT_OPTIONS,
 } from "./storage-classes.ts";
@@ -19,6 +20,7 @@ const StorageClassSchema = z.object({
   metadata: z.object({ name: z.string() }),
   provisioner: z.string(),
   mountOptions: z.array(z.string()).optional(),
+  parameters: z.record(z.string(), z.string()).optional(),
 });
 
 describe("ZFS StorageClasses", () => {
@@ -40,6 +42,7 @@ describe("ZFS StorageClasses", () => {
         MC_CAPTURE_STORAGE_CLASS,
         NVME_STORAGE_CLASS,
         NVME_STORAGE_CLASS_LZ4,
+        NVME_STORAGE_CLASS_PG,
         SATA_STORAGE_CLASS,
       ].toSorted(),
     );
@@ -48,5 +51,14 @@ describe("ZFS StorageClasses", () => {
       expect(sc.provisioner).toBe("zfs.csi.openebs.io");
       expect(sc.mountOptions).toEqual(ZFS_SELINUX_MOUNT_OPTIONS);
     }
+
+    const pgClass = classes.find(
+      (sc) => sc.metadata.name === NVME_STORAGE_CLASS_PG,
+    );
+    expect(pgClass?.parameters).toMatchObject({
+      poolname: "zfspv-pool-nvme",
+      compression: "lz4",
+      recordsize: "16k",
+    });
   });
 });

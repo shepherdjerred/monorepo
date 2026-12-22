@@ -11,6 +11,16 @@ const SeccompProfileSchema = z.object({
   localhostProfile: z.string().optional(),
 });
 
+const VolumeSchema = z.looseObject({
+  name: z.string(),
+  emptyDir: z
+    .looseObject({
+      medium: z.string().optional(),
+      sizeLimit: z.string().optional(),
+    })
+    .optional(),
+});
+
 const DeploymentSpecSchema = z.looseObject({
   template: z.object({
     spec: z.looseObject({
@@ -23,9 +33,23 @@ const DeploymentSpecSchema = z.looseObject({
         .optional(),
       initContainers: z.array(z.unknown()).optional(),
       tolerations: z.array(z.unknown()).optional(),
+      volumes: z.array(VolumeSchema).optional(),
       containers: z.array(
         z.looseObject({
           name: z.string(),
+          resources: z
+            .looseObject({
+              limits: z.record(z.string(), z.string()).optional(),
+            })
+            .optional(),
+          volumeMounts: z
+            .array(
+              z.looseObject({
+                mountPath: z.string(),
+                name: z.string(),
+              }),
+            )
+            .optional(),
           env: z.array(
             z.looseObject({
               name: z.string(),
@@ -119,5 +143,49 @@ describe("Temporal repo worker Codex remediation sandbox", () => {
         otherWorker,
       ).toBeUndefined();
     }
+  });
+
+  test("mounts memory-backed 2Gi /tmp on repo and scout workers with 6Gi memory limits", () => {
+    const synthesized = synthesizeTemporalResources(
+      ".test-synth-temporal-tmp-memory",
+    );
+
+    for (const [deploymentName, volumeName] of [
+      ["temporal-temporal-repo-worker", "repo-worker-tmp"],
+      ["temporal-temporal-scout-worker", "scout-worker-tmp"],
+    ] as const) {
+      const deployment = DeploymentSpecSchema.parse(
+        findTemporalResource(synthesized, "Deployment", deploymentName).spec,
+      );
+      const tmpVolume = deployment.template.spec.volumes?.find(
+        (volume) => volume.name === volumeName,
+      );
+      expect(tmpVolume?.emptyDir, deploymentName).toEqual({
+        medium: "Memory",
+        sizeLimit: "2048Mi",
+      });
+      expect(
+        deployment.template.spec.containers[0]?.resources?.limits?.["memory"],
+        deploymentName,
+      ).toBe("6144Mi");
+      expect(
+        deployment.template.spec.containers[0]?.volumeMounts?.some(
+          (mount) => mount.mountPath === "/tmp" && mount.name === volumeName,
+        ),
+        deploymentName,
+      ).toBe(true);
+    }
+
+    const infra = DeploymentSpecSchema.parse(
+      findTemporalResource(
+        synthesized,
+        "Deployment",
+        "temporal-temporal-infra-worker",
+      ).spec,
+    );
+    const infraTmp = infra.template.spec.volumes?.find(
+      (volume) => volume.name === "infra-worker-tmp",
+    );
+    expect(infraTmp?.emptyDir).toEqual({});
   });
 });
