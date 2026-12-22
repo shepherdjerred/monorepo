@@ -25,6 +25,8 @@ export type AppOptions = {
   readonly ingestToken?: string | undefined;
   /** Optional runtime gate controlling ingest endpoints. */
   readonly ingestEnabled?: () => Promise<boolean>;
+  /** Maximum concurrent `POST /api/ingest/run` operations; defaults to 4. */
+  readonly maxConcurrentIngests?: number | undefined;
   /** Port used when creating a full `ConsoleServer`; defaults to `0`. */
   readonly port?: number;
   /** Hostname used when creating a full `ConsoleServer`; defaults to `"0.0.0.0"`. */
@@ -42,6 +44,7 @@ export function createTestEngineServer({
   ready,
   ingestToken,
   ingestEnabled,
+  maxConcurrentIngests,
   port = 0,
   hostname = "0.0.0.0",
 }: AppOptions): ConsoleServer {
@@ -75,7 +78,11 @@ export function createTestEngineServer({
       });
       app.post(
         "/api/ingest/run",
-        createIngestRunHandler({ repository, ingestToken }),
+        createIngestRunHandler({
+          repository,
+          ingestToken,
+          maxConcurrentIngests,
+        }),
       );
       app.post(
         "/api/ingest/eval",

@@ -3,6 +3,7 @@ import {
   type PrismaClient,
   type TestCase,
 } from "#generated/prisma/client.ts";
+import { TRANSACTION_OPTIONS } from "./db.ts";
 import { sumCoverageTotals } from "./repository-coverage.ts";
 import {
   normalizeEvalCaseFields,
@@ -85,8 +86,10 @@ function parseTimestampMs(value: Date | string): number {
   return ms;
 }
 
+type RawSqlClient = Pick<PrismaClient, "$queryRaw" | "$executeRaw">;
+
 async function selectExistingTestCases(
-  tx: Prisma.TransactionClient,
+  db: RawSqlClient,
   cases: readonly KeyedTestCase[],
 ): Promise<ExistingTestCaseRow[]> {
   const existing: ExistingTestCaseRow[] = [];
@@ -95,7 +98,7 @@ async function selectExistingTestCases(
       ({ testCase }) =>
         Prisma.sql`(${testCase.workspace}::text, ${testCase.suiteName}::text, ${testCase.caseName}::text)`,
     );
-    const rows = await tx.$queryRaw<ExistingTestCaseRow[]>(Prisma.sql`
+    const rows = await db.$queryRaw<ExistingTestCaseRow[]>(Prisma.sql`
       SELECT
         tc.id,
         tc.workspace,
@@ -114,7 +117,7 @@ async function selectExistingTestCases(
 }
 
 async function insertMissingTestCases(
-  tx: Prisma.TransactionClient,
+  db: RawSqlClient,
   cases: readonly KeyedTestCase[],
   startedAt: Date,
 ): Promise<TestCaseKeyRow[]> {
@@ -125,7 +128,7 @@ async function insertMissingTestCases(
         Prisma.sql`(${crypto.randomUUID()}, ${testCase.workspace}, ${testCase.suiteName}, ${testCase.caseName},
           ${testCase.filePath ?? null}, ${testCase.runner}, ${startedAt}, ${startedAt})`,
     );
-    const rows = await tx.$queryRaw<TestCaseKeyRow[]>(Prisma.sql`
+    const rows = await db.$queryRaw<TestCaseKeyRow[]>(Prisma.sql`
       INSERT INTO test_cases (id, workspace, suite_name, case_name, file_path, runner,
         first_seen_at, last_seen_at)
       VALUES ${Prisma.join(values)}
@@ -138,7 +141,7 @@ async function insertMissingTestCases(
 }
 
 async function refreshStaleLastSeenAt(
-  tx: Prisma.TransactionClient,
+  db: RawSqlClient,
   input: {
     readonly staleIds: readonly string[];
     readonly startedAt: Date;
@@ -153,7 +156,7 @@ async function refreshStaleLastSeenAt(
   // never deadlock across chunks or physical heap scan orders.
   const orderedIds = [...input.staleIds].sort(compareCodeUnits);
   for (const idChunk of chunkItems(orderedIds, INGEST_CHUNK_SIZE)) {
-    await tx.$executeRaw(Prisma.sql`
+    await db.$executeRaw(Prisma.sql`
       WITH locked AS (
         SELECT id
         FROM test_cases
@@ -188,7 +191,7 @@ function recordExistingTestCases(
 }
 
 async function syncTestCases(
-  tx: Prisma.TransactionClient,
+  db: RawSqlClient,
   sortedCases: readonly KeyedTestCase[],
   startedAt: Date,
 ): Promise<Map<string, string>> {
@@ -203,13 +206,13 @@ async function syncTestCases(
   const staleIds = new Set<string>();
   const state = { refreshThresholdMs, caseIdByKey, staleIds };
 
-  const existingRows = await selectExistingTestCases(tx, sortedCases);
+  const existingRows = await selectExistingTestCases(db, sortedCases);
   recordExistingTestCases(existingRows, state);
 
   const missingCases = sortedCases.filter(({ key }) => !caseIdByKey.has(key));
   if (missingCases.length > 0) {
     const insertedRows = await insertMissingTestCases(
-      tx,
+      db,
       missingCases,
       startedAt,
     );
@@ -221,12 +224,12 @@ async function syncTestCases(
       ({ key }) => !caseIdByKey.has(key),
     );
     if (unresolvedCases.length > 0) {
-      const concurrentRows = await selectExistingTestCases(tx, unresolvedCases);
+      const concurrentRows = await selectExistingTestCases(db, unresolvedCases);
       recordExistingTestCases(concurrentRows, state);
     }
   }
 
-  await refreshStaleLastSeenAt(tx, {
+  await refreshStaleLastSeenAt(db, {
     staleIds: [...staleIds],
     startedAt,
     refreshThreshold,
@@ -297,70 +300,70 @@ export async function ingestRunInPrisma(
     ingestedAt: now,
   };
 
-  return prisma.$transaction(
-    async (tx) => {
-      const [inserted] = await tx.testRun.createManyAndReturn({
-        data: { ...runKey, ...runFields },
-        skipDuplicates: true,
+  // Sync idempotent test_cases rows before opening the interactive transaction
+  // so test_runs/test_executions transactions hold connections and locks briefly.
+  const caseIdByKey = await syncTestCases(prisma, sortedCases, startedAt);
+
+  return prisma.$transaction(async (tx) => {
+    const [inserted] = await tx.testRun.createManyAndReturn({
+      data: { ...runKey, ...runFields },
+      skipDuplicates: true,
+      select: { id: true },
+    });
+    // Updating the existing row locks it until its replacement data commits.
+    const run =
+      inserted ??
+      (await tx.testRun.update({
+        where: { pipelineNumber_workflow: runKey },
+        data: runFields,
         select: { id: true },
-      });
-      // Updating the existing row locks it until its replacement data commits.
-      const run =
-        inserted ??
-        (await tx.testRun.update({
-          where: { pipelineNumber_workflow: runKey },
-          data: runFields,
-          select: { id: true },
-        }));
+      }));
 
-      await tx.testExecution.deleteMany({ where: { runId: run.id } });
-      const caseIdByKey = await syncTestCases(tx, sortedCases, startedAt);
-      await insertChunkedExecutions(tx, {
-        runId: run.id,
-        testCases: payload.testCases,
-        caseIdByKey,
-        startedAt,
-      });
+    await tx.testExecution.deleteMany({ where: { runId: run.id } });
+    await insertChunkedExecutions(tx, {
+      runId: run.id,
+      testCases: payload.testCases,
+      caseIdByKey,
+      startedAt,
+    });
 
-      let coverageWorkspacesIngested = 0;
-      if (payload.coverage !== undefined) {
-        await tx.coverageRun.deleteMany({ where: { runId: run.id } });
-        if (payload.coverage.length > 0) {
-          const totals = sumCoverageTotals(payload.coverage);
-          await tx.coverageRun.create({
-            data: {
-              runId: run.id,
-              scope: coverageScope,
-              ...totals,
-              createdAt: startedAt,
-              workspaces: {
-                create: payload.coverage.map((item) => ({
-                  workspace: item.workspace,
-                  format: item.format,
-                  linesTotal: item.linesTotal,
-                  linesCovered: item.linesCovered,
-                  functionsTotal: item.functionsTotal,
-                  functionsCovered: item.functionsCovered,
-                  branchesTotal: item.branchesTotal,
-                  branchesCovered: item.branchesCovered,
-                  s3Key: item.s3Key ?? null,
-                })),
-              },
+    let coverageWorkspacesIngested = 0;
+    if (payload.coverage !== undefined) {
+      await tx.coverageRun.deleteMany({ where: { runId: run.id } });
+      if (payload.coverage.length > 0) {
+        const totals = sumCoverageTotals(payload.coverage);
+        await tx.coverageRun.create({
+          data: {
+            runId: run.id,
+            scope: coverageScope,
+            ...totals,
+            createdAt: startedAt,
+            workspaces: {
+              create: payload.coverage.map((item) => ({
+                workspace: item.workspace,
+                format: item.format,
+                linesTotal: item.linesTotal,
+                linesCovered: item.linesCovered,
+                functionsTotal: item.functionsTotal,
+                functionsCovered: item.functionsCovered,
+                branchesTotal: item.branchesTotal,
+                branchesCovered: item.branchesCovered,
+                s3Key: item.s3Key ?? null,
+              })),
             },
-          });
-          coverageWorkspacesIngested = payload.coverage.length;
-        }
+          },
+        });
+        coverageWorkspacesIngested = payload.coverage.length;
       }
+    }
 
-      return {
-        runId: run.id,
-        created: inserted !== undefined,
-        testCasesIngested: payload.testCases.length,
-        coverageWorkspacesIngested,
-      };
-    },
-    { timeout: 60_000, maxWait: 10_000 },
-  );
+    return {
+      runId: run.id,
+      created: inserted !== undefined,
+      testCasesIngested: payload.testCases.length,
+      coverageWorkspacesIngested,
+    };
+  }, TRANSACTION_OPTIONS);
 }
 
 export async function ingestEvalInPrisma(

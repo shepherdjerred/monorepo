@@ -186,6 +186,21 @@ async function assertParityWithInMemory(
 }
 
 describe("test-engine PostgreSQL integration", () => {
+  it("applies the test_executions(created_at) index migration", async () => {
+    if (handle === undefined) {
+      throw new Error("Test database handle was not initialized");
+    }
+    const rawRows: unknown = await handle.prisma.$queryRaw`
+      SELECT indexname
+      FROM pg_indexes
+      WHERE schemaname = 'public'
+        AND tablename = 'test_executions'
+        AND indexname = 'test_executions_created_at_idx'
+    `;
+    const rows = z.array(z.object({ indexname: z.string() })).parse(rawRows);
+    expect(rows).toHaveLength(1);
+  });
+
   it("ingests runs idempotently and answers overview, flakes, slowest, coverage, and run detail queries", async () => {
     if (handle === undefined) {
       throw new Error("Test database handle was not initialized");

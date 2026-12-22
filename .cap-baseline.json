@@ -1037,7 +1037,7 @@
     "packages/agents/src/client/format.ts": 407,
     "packages/agents/src/client/ui.tsx": 475,
     "packages/agents/src/infrastructure/in-memory-repository.ts": 474,
-    "packages/agents/src/infrastructure/prisma-repository.ts": 455,
+    "packages/agents/src/infrastructure/prisma-repository.ts": 428,
     "packages/alert-dashboard/e2e/kit-overlays.spec.ts": 446,
     "packages/alert-dashboard/e2e/ops.spec.ts": 490,
     "packages/alert-dashboard/e2e/server.ts": 401,
@@ -1855,7 +1855,7 @@
     "vitest.config.ts": 458
   },
   "max-lines-per-function": {
-    "packages/agents/src/infrastructure/prisma-repository.ts#createPrismaAgentsRepository": 367,
+    "packages/agents/src/infrastructure/prisma-repository.ts#createPrismaAgentsRepository": 338,
     "packages/alert-dashboard/src/client/alert-detail-page.tsx#AlertDetailContent": 238,
     "packages/alert-dashboard/src/client/ops/new-service/new-service-page.tsx#NewServicePage": 373,
     "packages/alert-dashboard/src/client/ops/pages/code-review-page.tsx#CodeReviewBody": 237,

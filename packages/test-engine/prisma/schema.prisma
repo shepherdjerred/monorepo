@@ -66,6 +66,7 @@ model TestExecution {
 
   @@index([testCaseId, createdAt])
   @@index([runId, status])
+  @@index([createdAt])
   @@map("test_executions")
 }
 
