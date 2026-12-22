@@ -212,6 +212,12 @@ test("an activated service renders HA workload, Postgres, 1Password secrets, CA 
                 matchLabels: { "kubernetes.io/metadata.name": "tailscale" },
               },
             },
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "temporal" },
+              },
+              podSelector: { matchLabels: { component: "agent-worker" } },
+            },
           ],
           ports: [{ port: 8080, protocol: "TCP" }],
         },

@@ -93,6 +93,7 @@ function input(resumeWorkspacePath: string | null = "/work/session") {
       GEMINI_API_KEY: "must-not-forward",
       GOOGLE_GENERATIVE_AI_API_KEY: "must-not-forward",
       GROQ_API_KEY: "must-not-forward",
+      LLM_GATEWAY_API_KEY: "must-not-forward",
       OPENAI_API_KEY: "must-not-forward",
       OPENAI_API_KEY_SCOUT_SEASON_REFRESH: "must-not-forward-scoped",
       XAI_API_KEY: "must-not-forward",
@@ -285,6 +286,7 @@ describe("runClaudeAgentTurn resume and workspace handling", () => {
                 { name: "GEMINI_API_KEY", mode: "deny" },
                 { name: "GOOGLE_GENERATIVE_AI_API_KEY", mode: "deny" },
                 { name: "GROQ_API_KEY", mode: "deny" },
+                { name: "LLM_GATEWAY_API_KEY", mode: "deny" },
                 { name: "OPENAI_API_KEY", mode: "deny" },
                 ...Object.values(OPENAI_WORKLOAD_CREDENTIALS).map((name) => ({
                   name,

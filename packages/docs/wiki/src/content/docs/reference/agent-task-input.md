@@ -152,16 +152,16 @@ report evidence.
 The native SDK runtime receives an allowlisted environment rather than
 inheriting the worker environment.
 
-| Input                                       | State in the SDK runtime                                 |
-| ------------------------------------------- | -------------------------------------------------------- |
-| Service-scoped OpenAI project key           | present; it is the SDK's only inference credential       |
-| Other provider credentials                  | absent, including subscription credentials               |
-| Public GitHub repository credential         | absent; the throwaway clone is unauthenticated           |
-| `HOME`                                      | the throwaway workdir, not the worker image home         |
-| Prometheus and alert-dashboard URLs         | present without API credentials                          |
-| Kubernetes service address and mounted SA   | address present; owner-only token unreadable by provider |
-| Mail, S3, GitHub App, and ingress secrets   | absent; delivery executes on the reports worker queue    |
-| ArgoCD, Grafana, Woodpecker, HA, Cloudflare | absent                                                   |
+| Input                                       | State in the SDK runtime                                                                                                                                                       |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| LLM gateway virtual key                     | present on gateway-configured workers; without a gateway, `codexApiAuth` (`packages/temporal/src/lib/agent-runner/llm-gateway-route.ts`) falls back to the workload OpenAI key |
+| Other provider credentials                  | absent, including subscription credentials                                                                                                                                     |
+| Public GitHub repository credential         | absent; the throwaway clone is unauthenticated                                                                                                                                 |
+| `HOME`                                      | the throwaway workdir, not the worker image home                                                                                                                               |
+| Prometheus and alert-dashboard URLs         | present without API credentials                                                                                                                                                |
+| Kubernetes service address and mounted SA   | address present; owner-only token unreadable by provider                                                                                                                       |
+| Mail, S3, GitHub App, and ingress secrets   | absent; delivery executes on the reports worker queue                                                                                                                          |
+| ArgoCD, Grafana, Woodpecker, HA, Cloudflare | absent                                                                                                                                                                         |
 
 The trusted, source-controlled agent is the exception. The Scout season refresh
 does inherit the worker's operational credentials, because its prompt is code

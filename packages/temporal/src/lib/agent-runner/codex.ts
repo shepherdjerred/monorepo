@@ -37,6 +37,7 @@ import {
 import { providerSubprocessUid } from "#shared/agent/agent-subprocess-identity.ts";
 import { isProviderCredentialKey } from "#shared/agent/provider-credentials.ts";
 import { codexLauncherPath, providerPathOverride } from "./codex-launcher.ts";
+import { codexCredentialInput } from "./llm-gateway-route.ts";
 import { codexScopedPermissions } from "./codex-permissions/policy.ts";
 import {
   codexToolOptions,
@@ -95,7 +96,7 @@ async function prepareCodex(
   const childEnvironment = Object.fromEntries(
     Object.entries(input.env).filter(([key]) => !isProviderCredentialKey(key)),
   );
-  if (input.auth.kind === "openai-api-key") {
+  if (input.auth.kind !== "chatgpt-subscription") {
     const providerHome = await prepareCodexApiKeyHome({
       environment: childEnvironment,
       providerUid,
@@ -103,12 +104,9 @@ async function prepareCodex(
     });
     try {
       const codexConfig = createCodexConfig({
-        apiKey: input.auth.apiKey,
+        ...codexCredentialInput(input.auth),
         modelId: input.model,
-        env: {
-          ...childEnvironment,
-          ...providerHome.environment,
-        },
+        env: { ...childEnvironment, ...providerHome.environment },
       });
       const providerPath = await providerPathOverride(input);
       return {

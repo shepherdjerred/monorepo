@@ -3,6 +3,7 @@ import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod/v4";
 import { runAgentTurn } from "#lib/agent-runner/run.ts";
+import { withClaudeLlmProxy } from "#lib/agent-runner/llm-gateway-route.ts";
 import {
   AgentChatTurnResultSchema,
   AGENT_CHAT_PROVIDER_EXECUTION_TIMEOUT_MS,
@@ -74,11 +75,11 @@ function sessionPaths(
     workspacePath: path.join(root, "workspace"),
   };
 }
-function providerEnvironment(input: {
+async function providerEnvironment(input: {
   provider: "claude" | "codex";
   sessionHome: string;
   sourceEnv: Readonly<Record<string, string | undefined>>;
-}): Record<string, string> {
+}): Promise<Record<string, string>> {
   const environment = envForEvidenceCollector(
     path.join(input.sessionHome, "home"),
     input.sourceEnv,
@@ -87,7 +88,7 @@ function providerEnvironment(input: {
   if (input.provider === "codex") {
     environment["CODEX_HOME"] = path.join(input.sessionHome, "codex-home");
   }
-  return environment;
+  return await withClaudeLlmProxy(input.provider, environment, input.sourceEnv);
 }
 async function prepareProviderRuntime(input: {
   provider: "claude" | "codex";
@@ -255,7 +256,7 @@ export async function runAgentChatTurnWithDependencies(
       });
     }
 
-    const env = providerEnvironment({
+    const env = await providerEnvironment({
       provider: input.config.provider,
       sessionHome: paths.sessionHome,
       sourceEnv: dependencies.sourceEnv,
@@ -341,9 +342,7 @@ export async function runAgentChatTurnWithDependencies(
             ...common,
             ...(input.providerSessionId === undefined
               ? {}
-              : {
-                  resumeWorkspacePath: paths.workspacePath,
-                }),
+              : { resumeWorkspacePath: paths.workspacePath }),
             auth: {
               kind: "claude-subscription",
               oauthToken: requiredEnvironment(
