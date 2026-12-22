@@ -46,14 +46,17 @@ describe("Delivery settled Job reaper", () => {
       },
     });
     try {
-      const workflowId = `dispatch-job-reaper-${crypto.randomUUID()}`;
+      const workflowId = `housekeeping-job-reaper-${crypto.randomUUID()}`;
       await workflows.runUntil(
         activities.runUntil(
           platform.runUntil(
-            environment.client.workflow.execute("deliveryDispatchWorkflow", {
-              workflowId,
-              taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-            }),
+            environment.client.workflow.execute(
+              "deliveryHousekeepingWorkflow",
+              {
+                workflowId,
+                taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
+              },
+            ),
           ),
         ),
       );
@@ -81,6 +84,27 @@ describe("Delivery settled Job reaper", () => {
         ),
         workflowType: "deliveryDispatchWorkflow",
         workflowId: `dispatch-before-job-reaper-${crypto.randomUUID()}`,
+        activities: {
+          ...quietDispatchActivities(),
+          qualifyDeliveryBuilds: () => Promise.resolve(),
+          dispatchPendingDeliveries: () => ({ submitted: 0 }),
+        },
+      });
+    } finally {
+      await environment.teardown();
+    }
+  }, 60_000);
+
+  it("replays a pre-split dispatch tick that ran observations, retirement, and Job reaping inline", async () => {
+    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    try {
+      await replayFixture(environment, {
+        fixture: new URL(
+          "replay-fixtures/delivery-dispatch-before-housekeeping-split.ts",
+          import.meta.url,
+        ),
+        workflowType: "deliveryDispatchWorkflow",
+        workflowId: `dispatch-before-housekeeping-split-${crypto.randomUUID()}`,
         activities: {
           ...quietDispatchActivities(),
           qualifyDeliveryBuilds: () => Promise.resolve(),

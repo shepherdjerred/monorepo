@@ -244,13 +244,11 @@ describe("Delivery model step executor (T3)", () => {
     expect(calls).toEqual(["lease", "step-sync", "finish:failed"]);
   }, 60_000);
 
-  it("every dispatch tick observes monitors and drift and removes targets", async () => {
+  it("every housekeeping tick observes monitors and drift and removes targets", async () => {
     const environment = getEnvironment();
     const observed: string[] = [];
     const tick = {
       ...quietDispatchActivities(),
-      qualifyDeliveryBuilds: () => Promise.resolve(),
-      dispatchPendingDeliveries: () => ({ submitted: 0 }),
       observeDeliveryMonitors: () => {
         observed.push("monitors");
         return { observed: 1 };
@@ -268,15 +266,17 @@ describe("Delivery model step executor (T3)", () => {
       environment,
       tick,
     );
+    const workflowId = `housekeeping-monitor-${crypto.randomUUID()}`;
     await workflows.runUntil(
       activities.runUntil(
-        environment.client.workflow.execute("deliveryDispatchWorkflow", {
-          workflowId: `dispatch-monitor-${crypto.randomUUID()}`,
+        environment.client.workflow.execute("deliveryHousekeepingWorkflow", {
+          workflowId,
           taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
         }),
       ),
     );
     expect(observed.toSorted()).toEqual(["drift", "monitors", "removals"]);
+    await replayDelivery(environment, workflowId);
   }, 60_000);
 
   it("runs Tofu steps on the platform queue and waits there for the plan approval", async () => {

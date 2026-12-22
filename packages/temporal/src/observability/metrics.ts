@@ -529,7 +529,7 @@ const jsonLog = createStructuredLogger("observability.metrics");
  * serves the application Prometheus registry at `/metrics`. Returns the
  * resolved port so callers can log it.
  */
-export function startMetricsServer(): number {
+export function startMetricsServer(healthz?: () => Response): number {
   if (server !== undefined) {
     throw new Error("Application metrics server already started");
   }
@@ -552,13 +552,13 @@ export function startMetricsServer(): number {
         });
       }
       return url.pathname === "/healthz"
-        ? new Response("ok\n", { status: 200 })
+        ? (healthz?.() ?? new Response("ok\n", { status: 200 }))
         : new Response("not found\n", { status: 404 });
     },
   });
 
   jsonLog("info", "Application metrics server started", { port });
-  return port;
+  return server.port ?? port;
 }
 
 export async function stopMetricsServer(): Promise<void> {

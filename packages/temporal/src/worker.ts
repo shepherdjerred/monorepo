@@ -18,6 +18,7 @@ import {
   startMetricsServer,
   stopMetricsServer,
 } from "./observability/metrics.ts";
+import { slotWatchdog } from "./observability/watchdog/slot-watchdog.ts";
 // Emit worker boot logs to stdout and the tracing provider when enabled.
 import { log as jsonLog } from "./observability/log.ts";
 import {
@@ -368,6 +369,15 @@ async function main(): Promise<void> {
     "lib/workflow-domain-interceptor.ts",
     import.meta.url,
   ).pathname;
+  const workerOptions = {
+    connection,
+    workflowsPath,
+    workflowUiInterceptorPath,
+    domainTaggingInterceptorPath,
+    bootstrap,
+    temporalTracing,
+    slotWatchdog,
+  };
   const workers: Worker[] = [];
   for (const definition of roleContract.workers) {
     const namespaces = workerNamespaces({
@@ -376,19 +386,9 @@ async function main(): Promise<void> {
       activeNamespace: namespace,
     });
     for (const workerNamespace of namespaces) {
-      const worker = await createQueueWorker(
-        definition,
-        {
-          connection,
-          workflowsPath,
-          workflowUiInterceptorPath,
-          domainTaggingInterceptorPath,
-          bootstrap,
-          temporalTracing,
-        },
-        workerNamespace,
+      workers.push(
+        await createQueueWorker(definition, workerOptions, workerNamespace),
       );
-      workers.push(worker);
       jsonLog("info", "Worker created", {
         namespace: workerNamespace,
         workerKind: definition.kind,
@@ -420,7 +420,7 @@ async function main(): Promise<void> {
   // The event-loop-backed health endpoint starts only after every worker in
   // this role has been created and all role-specific startup has completed.
   const promotionStatus = await startPromotionStatus(role);
-  startMetricsServer();
+  startMetricsServer(() => slotWatchdog.healthzResponse());
 
   let shutdownStarted = false;
   let finishControlLifecycle: (() => void) | undefined;

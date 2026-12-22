@@ -313,13 +313,11 @@ describe("Delivery admission wait rollover", () => {
   }, 180_000);
 });
 
-describe("Delivery automatic retirement", () => {
-  it("a new dispatch tick proposes drained hosts after its observations and replays", async () => {
+describe("Delivery automatic retirement and housekeeping split", () => {
+  it("housekeeping proposes drained hosts after its observations and replays", async () => {
     const environment = getEnvironment();
     const calls: string[] = [];
     const { workflows, activities } = await createDeliveryWorkers(environment, {
-      qualifyDeliveryBuilds: () => Promise.resolve(),
-      dispatchPendingDeliveries: () => ({ submitted: 0 }),
       ...quietDispatchActivities(),
       observeDeliveryMonitors: () => {
         calls.push("observe");
@@ -330,10 +328,10 @@ describe("Delivery automatic retirement", () => {
         return { requested: [], skipped: [] };
       },
     });
-    const workflowId = `dispatch-auto-retire-${crypto.randomUUID()}`;
+    const workflowId = `housekeeping-auto-retire-${crypto.randomUUID()}`;
     await workflows.runUntil(
       activities.runUntil(
-        environment.client.workflow.execute("deliveryDispatchWorkflow", {
+        environment.client.workflow.execute("deliveryHousekeepingWorkflow", {
           workflowId,
           taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
         }),
@@ -350,16 +348,15 @@ describe("Delivery automatic retirement", () => {
     );
   }, 60_000);
 
-  it("a failed proposal fails the tick only after dispatch ran", async () => {
+  it("a failed retirement proposal fails housekeeping only after observations ran", async () => {
     const environment = getEnvironment();
-    let dispatched = false;
+    let observed = false;
     const { workflows, activities } = await createDeliveryWorkers(environment, {
-      qualifyDeliveryBuilds: () => Promise.resolve(),
-      dispatchPendingDeliveries: () => {
-        dispatched = true;
-        return { submitted: 0 };
-      },
       ...quietDispatchActivities(),
+      observeDeliveryMonitors: () => {
+        observed = true;
+        return { observed: 0 };
+      },
       retireDrainedWorkerHosts: () => {
         throw ApplicationFailure.nonRetryable(
           "Delivery refused",
@@ -370,14 +367,69 @@ describe("Delivery automatic retirement", () => {
     await expect(
       workflows.runUntil(
         activities.runUntil(
-          environment.client.workflow.execute("deliveryDispatchWorkflow", {
-            workflowId: `dispatch-auto-retire-failure-${crypto.randomUUID()}`,
+          environment.client.workflow.execute("deliveryHousekeepingWorkflow", {
+            workflowId: `housekeeping-auto-retire-failure-${crypto.randomUUID()}`,
             taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
           }),
         ),
       ),
     ).rejects.toThrow();
-    expect(dispatched).toBe(true);
+    expect(observed).toBe(true);
+  }, 60_000);
+
+  it("critical dispatch skips housekeeping activities on new ticks and replays", async () => {
+    const environment = getEnvironment();
+    const housekeepingCalls: string[] = [];
+    const { workflows, activities } = await createDeliveryWorkers(environment, {
+      qualifyDeliveryBuilds: () => Promise.resolve(),
+      dispatchPendingDeliveries: () => ({ submitted: 2 }),
+      ...quietDispatchActivities(),
+      observeDeliveryMonitors: () => {
+        housekeepingCalls.push("monitors");
+        return { observed: 0 };
+      },
+      observeDeliveryDrift: () => {
+        housekeepingCalls.push("drift");
+        return { recorded: 0 };
+      },
+      removeDeliveryTargets: () => {
+        housekeepingCalls.push("removals");
+        return { removed: 0 };
+      },
+      retireDrainedWorkerHosts: () => {
+        housekeepingCalls.push("retire");
+        return { requested: [], skipped: [] };
+      },
+      reapSettledDeliveryWorkerJobs: () => {
+        housekeepingCalls.push("reap");
+        return {
+          namespace: "delivery-worker-jobs",
+          scanned: 0,
+          candidates: 0,
+          deleted: [],
+          skippedUnsettled: 0,
+        };
+      },
+    });
+    const workflowId = `dispatch-split-${crypto.randomUUID()}`;
+    const result = await workflows.runUntil(
+      activities.runUntil(
+        environment.client.workflow.execute("deliveryDispatchWorkflow", {
+          workflowId,
+          taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
+        }),
+      ),
+    );
+    expect(result).toEqual({ submitted: 2 });
+    expect(housekeepingCalls).toEqual([]);
+    await Worker.runReplayHistory(
+      {
+        workflowBundle: await workflowBundleFor(
+          new URL("delivery.ts", import.meta.url).pathname,
+        ),
+      },
+      await environment.client.workflow.getHandle(workflowId).fetchHistory(),
+    );
   }, 60_000);
 });
 
