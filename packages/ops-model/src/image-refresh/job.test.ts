@@ -165,3 +165,178 @@ test("accepts Kubernetes defaults but rejects extra policy and injected pod fiel
     /policy/u,
   );
 });
+
+class FakeV1Job {
+  constructor(value: Record<string, unknown>) {
+    Object.assign(this, value);
+  }
+  modelType() {
+    return "V1Job";
+  }
+}
+class FakeV1ObjectMeta {
+  constructor(value: Record<string, unknown>) {
+    Object.assign(this, value);
+  }
+  modelType() {
+    return "V1ObjectMeta";
+  }
+}
+class FakeV1JobSpec {
+  constructor(value: Record<string, unknown>) {
+    Object.assign(this, value);
+  }
+  modelType() {
+    return "V1JobSpec";
+  }
+}
+class FakeV1PodTemplateSpec {
+  constructor(value: Record<string, unknown>) {
+    Object.assign(this, value);
+  }
+  modelType() {
+    return "V1PodTemplateSpec";
+  }
+}
+class FakeV1PodSpec {
+  constructor(value: Record<string, unknown>) {
+    Object.assign(this, value);
+  }
+  modelType() {
+    return "V1PodSpec";
+  }
+}
+
+test("accepts nested Kubernetes client class instances across V1Job and pod specs", () => {
+  const plain = job();
+  const wrapped = new FakeV1Job({
+    ...plain,
+    metadata: new FakeV1ObjectMeta(plain.metadata),
+    spec: new FakeV1JobSpec({
+      ...plain.spec,
+      template: new FakeV1PodTemplateSpec({
+        metadata: new FakeV1ObjectMeta(plain.spec.template.metadata),
+        spec: new FakeV1PodSpec(plain.spec.template.spec),
+      }),
+    }),
+  });
+  expect(wrapped.modelType()).toBe("V1Job");
+  expect(() =>
+    assertImageRefreshJob(wrapped, request, "job-uid"),
+  ).not.toThrow();
+});
+
+test("accepts default podReplacementPolicy TerminatingOrFailed and rejects Failed", () => {
+  const defaultPolicy = job();
+  Object.assign(defaultPolicy.spec, {
+    podReplacementPolicy: "TerminatingOrFailed",
+  });
+  expect(() =>
+    assertImageRefreshJob(defaultPolicy, request, "job-uid"),
+  ).not.toThrow();
+
+  const failedPolicy = job();
+  Object.assign(failedPolicy.spec, { podReplacementPolicy: "Failed" });
+  expect(() => assertImageRefreshJob(failedPolicy, request, "job-uid")).toThrow(
+    /execution policy differs/u,
+  );
+});
+
+function kueueAdmittedJob() {
+  const admitted = job();
+  Object.assign(admitted.metadata.labels, {
+    "kueue.x-k8s.io/queue-name": "delivery",
+  });
+  admitted.spec.suspend = false;
+  Object.assign(admitted.spec.template.metadata, {
+    annotations: {
+      "kueue.x-k8s.io/workload": `job-${admitted.metadata.name}-0d6d9`,
+    },
+    labels: {
+      ...admitted.spec.template.metadata.labels,
+      "kueue.x-k8s.io/cluster-queue-name": "delivery",
+      "kueue.x-k8s.io/local-queue-name": "delivery",
+      "kueue.x-k8s.io/podset": "main",
+    },
+  });
+  return admitted;
+}
+
+test("accepts Kueue admission pod metadata only when queued and validates every value", () => {
+  expect(() =>
+    assertImageRefreshJob(kueueAdmittedJob(), request, "job-uid"),
+  ).not.toThrow();
+
+  const unqueuedWithAnnotations = job();
+  Object.assign(unqueuedWithAnnotations.spec.template.metadata, {
+    annotations: {
+      "kueue.x-k8s.io/workload": `job-${unqueuedWithAnnotations.metadata.name}-0d6d9`,
+    },
+  });
+  expect(() =>
+    assertImageRefreshJob(unqueuedWithAnnotations, request, "job-uid"),
+  ).toThrow(/unexpected pod metadata/u);
+
+  const unqueuedWithLabels = job();
+  Object.assign(unqueuedWithLabels.spec.template.metadata.labels, {
+    "kueue.x-k8s.io/cluster-queue-name": "delivery",
+    "kueue.x-k8s.io/local-queue-name": "delivery",
+    "kueue.x-k8s.io/podset": "main",
+  });
+  expect(() =>
+    assertImageRefreshJob(unqueuedWithLabels, request, "job-uid"),
+  ).toThrow(/unexpected pod metadata/u);
+
+  const extraAnnotation = kueueAdmittedJob();
+  Object.assign(extraAnnotation.spec.template.metadata, {
+    annotations: {
+      "kueue.x-k8s.io/workload": `job-${extraAnnotation.metadata.name}-0d6d9`,
+      "example.com/injected": "true",
+    },
+  });
+  expect(() =>
+    assertImageRefreshJob(extraAnnotation, request, "job-uid"),
+  ).toThrow(/unexpected pod metadata/u);
+
+  const wrongWorkload = kueueAdmittedJob();
+  Object.assign(wrongWorkload.spec.template.metadata, {
+    annotations: { "kueue.x-k8s.io/workload": "job-other-0d6d9" },
+  });
+  expect(() =>
+    assertImageRefreshJob(wrongWorkload, request, "job-uid"),
+  ).toThrow(/pod identity/u);
+
+  const emptySuffixWorkload = kueueAdmittedJob();
+  Object.assign(emptySuffixWorkload.spec.template.metadata, {
+    annotations: {
+      "kueue.x-k8s.io/workload": `job-${emptySuffixWorkload.metadata.name}-`,
+    },
+  });
+  expect(() =>
+    assertImageRefreshJob(emptySuffixWorkload, request, "job-uid"),
+  ).toThrow(/pod identity/u);
+
+  const emptyClusterQueue = kueueAdmittedJob();
+  Object.assign(emptyClusterQueue.spec.template.metadata.labels, {
+    "kueue.x-k8s.io/cluster-queue-name": "",
+  });
+  expect(() =>
+    assertImageRefreshJob(emptyClusterQueue, request, "job-uid"),
+  ).toThrow(/pod identity/u);
+
+  const wrongLocalQueue = kueueAdmittedJob();
+  Object.assign(wrongLocalQueue.spec.template.metadata.labels, {
+    "kueue.x-k8s.io/local-queue-name": "other",
+  });
+  expect(() =>
+    assertImageRefreshJob(wrongLocalQueue, request, "job-uid"),
+  ).toThrow(/pod identity/u);
+
+  const wrongPodset = kueueAdmittedJob();
+  Object.assign(wrongPodset.spec.template.metadata.labels, {
+    "kueue.x-k8s.io/podset": "worker",
+  });
+  expect(() => assertImageRefreshJob(wrongPodset, request, "job-uid")).toThrow(
+    /pod identity/u,
+  );
+});
