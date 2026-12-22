@@ -128,6 +128,11 @@ func (p *asuswrtProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewDHCPStaticLeaseResource,
 		NewWirelessNetworkResource,
 		NewPortForwardResource,
+		NewIPv6Resource,
+		NewWANResource,
+		NewLANResource,
+		NewFirewallResource,
+		NewAdminResource,
 	}
 }
 

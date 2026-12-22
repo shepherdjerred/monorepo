@@ -13,14 +13,19 @@ See [AGENTS.md](AGENTS.md) for contributor/agent workflow notes.
 
 ## Resources and data sources
 
-| Type                        | Kind        | Manages                                         |
-| --------------------------- | ----------- | ----------------------------------------------- |
-| `asuswrt_system`            | resource    | Hostname, timezone, NTP servers                 |
-| `asuswrt_dhcp_static_lease` | resource    | Static DHCP leases (packed NVRAM format)        |
-| `asuswrt_wireless_network`  | resource    | Per-band WiFi settings (SSID, auth, channel, …) |
-| `asuswrt_port_forward`      | resource    | Port forwarding rules (packed NVRAM format)     |
-| `asuswrt_nvram`             | resource    | Generic NVRAM key/value (escape hatch)          |
-| `asuswrt_nvram`             | data source | Read-only NVRAM lookup                          |
+| Type                        | Kind        | Manages                                                              |
+| --------------------------- | ----------- | -------------------------------------------------------------------- |
+| `asuswrt_system`            | resource    | Hostname, timezone, NTP servers                                      |
+| `asuswrt_ipv6`              | resource    | IPv6 mode, 6rd tunnel (border relay, prefix, MTU/TTL), RA, firewall  |
+| `asuswrt_wan`               | resource    | WAN proto, MTU, NAT, UPnP, upstream DNS, DoT/DNSSEC, dual-WAN        |
+| `asuswrt_lan`               | resource    | LAN addressing, STP, DHCP server pool, lease duration, query logging |
+| `asuswrt_firewall`          | resource    | SPI firewall, DoS, logging, ping, port-forward toggle, DMZ, ALGs     |
+| `asuswrt_admin`             | resource    | Web UI, SSH/Telnet, JFFS, WPS, Samba/FTP/DLNA, DDNS, logging, QoS    |
+| `asuswrt_dhcp_static_lease` | resource    | Static DHCP leases (packed NVRAM format)                             |
+| `asuswrt_wireless_network`  | resource    | Per-band (`wl{b}`) or SDN/guest subunit (`wl{b}.{s}`) WiFi & radio   |
+| `asuswrt_port_forward`      | resource    | Port forwarding rules (packed NVRAM format)                          |
+| `asuswrt_nvram`             | resource    | Generic NVRAM key/value (escape hatch)                               |
+| `asuswrt_nvram`             | data source | Read-only NVRAM lookup                                               |
 
 ## Provider configuration
 

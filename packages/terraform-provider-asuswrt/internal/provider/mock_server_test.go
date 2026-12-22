@@ -12,8 +12,9 @@ import (
 
 // mockRouter simulates an Asuswrt-Merlin router HTTP API for acceptance tests.
 type mockRouter struct {
-	mu    sync.Mutex
-	nvram map[string]string
+	mu       sync.Mutex
+	nvram    map[string]string
+	services []string
 }
 
 func newMockRouter() *mockRouter {
@@ -73,6 +74,9 @@ func (m *mockRouter) handler(t *testing.T) http.Handler {
 			return
 		}
 		m.mu.Lock()
+		if svc := r.PostForm.Get("rc_service"); svc != "" {
+			m.services = append(m.services, svc)
+		}
 		for k, vals := range r.PostForm {
 			if k == "action_mode" || k == "rc_service" {
 				continue

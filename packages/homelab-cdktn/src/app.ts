@@ -9,7 +9,7 @@ import { AppleStack } from "#src/stacks/apple.ts";
 import { ApplicationSecretsStack } from "#src/stacks/application-secrets.ts";
 import { ArgocdStack } from "#src/stacks/argocd.ts";
 import { ArrStack } from "#src/stacks/arr.ts";
-import { AsuswrtStack } from "#src/stacks/asuswrt.ts";
+import { AsuswrtStack } from "#src/stacks/asuswrt/index.ts";
 import { BackblazeStack } from "#src/stacks/backblaze.ts";
 import { CloudflareTokensStack } from "#src/stacks/cloudflare-tokens.ts";
 import { CloudflareStack } from "#src/stacks/cloudflare/index.ts";
