@@ -71,10 +71,123 @@ function attribute(tag: string, name: string): string {
   return decodeXml(match[1]);
 }
 
+const PLUGIN_DIR_MARKER = "/packages/the-storm/plugin/";
+const CLIENT_DIR_MARKER = "/packages/the-storm/client/";
+const WINDOWS_ABSOLUTE_PATH = /^[A-Za-z]:[/\\]/u;
+
+function isAbsolutePath(filePath: string): boolean {
+  return (
+    path.isAbsolute(filePath) ||
+    WINDOWS_ABSOLUTE_PATH.test(filePath) ||
+    filePath.startsWith(String.raw`\\`)
+  );
+}
+
+function isValidRelativePath(normalized: string): boolean {
+  if (
+    normalized === "" ||
+    normalized === "." ||
+    normalized === ".." ||
+    isAbsolutePath(normalized) ||
+    normalized.startsWith("/")
+  ) {
+    return false;
+  }
+  if (!normalized.startsWith("../")) {
+    return true;
+  }
+  // `:dist:pmdRatchetE2e` compiles the shared wire codec from `../client/src/main/java/...`.
+  return (
+    normalized.startsWith("../client/") &&
+    normalized.length > "../client/".length
+  );
+}
+
+function stripWorktreeMarker(slashPath: string): string | undefined {
+  const normalized = path.posix.normalize(slashPath);
+  const pluginIndex = normalized.lastIndexOf(PLUGIN_DIR_MARKER);
+  if (pluginIndex !== -1) {
+    const candidate = path.posix.normalize(
+      normalized.slice(pluginIndex + PLUGIN_DIR_MARKER.length),
+    );
+    if (
+      candidate !== "" &&
+      candidate !== "." &&
+      candidate !== ".." &&
+      !candidate.startsWith("../") &&
+      !candidate.startsWith("/")
+    ) {
+      return candidate;
+    }
+  }
+  const clientIndex = normalized.lastIndexOf(CLIENT_DIR_MARKER);
+  if (clientIndex !== -1) {
+    const rest = path.posix.normalize(
+      normalized.slice(clientIndex + CLIENT_DIR_MARKER.length),
+    );
+    if (
+      rest !== "" &&
+      rest !== "." &&
+      rest !== ".." &&
+      !rest.startsWith("../") &&
+      !rest.startsWith("/")
+    ) {
+      return `../client/${rest}`;
+    }
+  }
+  return undefined;
+}
+
+function relativeToPluginDir(
+  slashRaw: string,
+  slashPluginDir: string,
+): string | undefined {
+  if (slashRaw.startsWith("/") && slashPluginDir.startsWith("/")) {
+    return path.posix.relative(slashPluginDir, slashRaw);
+  }
+  if (
+    WINDOWS_ABSOLUTE_PATH.test(slashRaw) &&
+    WINDOWS_ABSOLUTE_PATH.test(slashPluginDir) &&
+    slashRaw.slice(0, 2).toLowerCase() ===
+      slashPluginDir.slice(0, 2).toLowerCase()
+  ) {
+    return path.posix.relative(slashPluginDir.slice(2), slashRaw.slice(2));
+  }
+  return undefined;
+}
+
+function normalizeReportPath(raw: string, pluginDir: string): string {
+  const slashRaw = raw.replaceAll("\\", "/");
+  if (!isAbsolutePath(raw)) {
+    const normalized = path.posix.normalize(slashRaw);
+    if (isValidRelativePath(normalized)) {
+      return normalized;
+    }
+    throw new Error(
+      `PMD report path escapes ${pluginDir}: ${raw} (normalized: ${normalized})`,
+    );
+  }
+
+  const slashPluginDir = pluginDir.replaceAll("\\", "/");
+  const relative = relativeToPluginDir(slashRaw, slashPluginDir);
+  if (relative !== undefined && isValidRelativePath(relative)) {
+    return relative;
+  }
+
+  const fromMarker = stripWorktreeMarker(slashRaw);
+  if (fromMarker !== undefined && isValidRelativePath(fromMarker)) {
+    return fromMarker;
+  }
+
+  throw new Error(`PMD report path is outside ${pluginDir}: ${raw}`);
+}
+
 /**
  * Add one PMD XML report's findings to `counts`. File paths become relative
- * to `pluginDir`. A configuration error means a rule did not run, so it
- * throws rather than letting the rule's count fall to zero.
+ * to `pluginDir` (accepting already-relativized paths, local absolute paths,
+ * and foreign-worktree paths restored from Gradle's build cache). A
+ * configuration error means a rule did not run, so it throws rather than
+ * letting the rule's count fall to zero.
  */
 export function addReport(
   counts: RatchetCounts,
@@ -85,12 +198,10 @@ export function addReport(
   if (configError !== null) {
     throw new Error(`PMD configuration error: ${configError[0]}`);
   }
-  const relative = (file: string): string =>
-    path.relative(pluginDir, file).split(path.sep).join("/");
   for (const fileMatch of xml.matchAll(
     /<file\s+name="([^"]*)">([\s\S]*?)<\/file>/gu,
   )) {
-    const file = relative(decodeXml(fileMatch[1] ?? ""));
+    const file = normalizeReportPath(decodeXml(fileMatch[1] ?? ""), pluginDir);
     for (const violation of (fileMatch[2] ?? "").matchAll(
       /<violation\b[^>]*>/gu,
     )) {
@@ -101,7 +212,7 @@ export function addReport(
     increment(
       counts,
       PROCESSING_ERROR,
-      relative(attribute(error[0], "filename")),
+      normalizeReportPath(attribute(error[0], "filename"), pluginDir),
     );
   }
 }
