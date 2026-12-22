@@ -3,10 +3,13 @@ import { expect, test } from "vitest";
 import { imageRefreshJobManifest } from "@shepherdjerred/ops-model/image-refresh-job.ts";
 import {
   createImageRefreshBoundary,
-  defaultedImageRefreshPodSpec,
   imageRefreshBuildkitIngress,
-  imageRefreshPodSpecExpression,
 } from "./image-refresh-boundary.ts";
+import {
+  defaultedImageRefreshPodSpec,
+  imageRefreshPodSpecExpression,
+  imageRefreshPodTemplateMetadataExpression,
+} from "./image-refresh-policy.ts";
 
 const runnerImage = `docker.io/shepherdjerred/ci-base@sha256:${"a".repeat(64)}`;
 const intentId = "11111111-1111-4111-8111-111111111111";
@@ -59,6 +62,12 @@ test("protected boundary requires exact qualified image and registered credentia
   const json = JSON.stringify(guard);
   expect(json).toContain("dyn(object.spec.template.spec) ==");
   expect(json).toContain("object.spec.template == oldObject.spec.template");
+  expect(json).toContain(
+    "object.spec.template.spec == oldObject.spec.template.spec",
+  );
+  expect(json).toContain(
+    "(!has(request.subResource) || request.subResource == '')",
+  );
   expect(json).toContain("/opt/image-refresh/verifier.mjs");
   expect(json).toContain("/opt/image-refresh/run.sh");
   expect(json).toContain(runnerImage);
@@ -112,4 +121,29 @@ test("admission compares the complete defaulted spec with the only variable boun
     },
   });
   expect(forged).not.toEqual(expected);
+});
+
+test("pod template metadata rule admits Kueue labels and workload annotation only once queued", () => {
+  const expression = imageRefreshPodTemplateMetadataExpression();
+  expect(expression).toContain(
+    "object.metadata.labels['kueue.x-k8s.io/queue-name'] == 'delivery'",
+  );
+  expect(expression).toContain(
+    "object.spec.template.metadata.labels['kueue.x-k8s.io/cluster-queue-name'] == 'woodpecker'",
+  );
+  expect(expression).toContain(
+    "object.spec.template.metadata.labels['kueue.x-k8s.io/local-queue-name'] == 'delivery'",
+  );
+  expect(expression).toContain(
+    "object.spec.template.metadata.labels['kueue.x-k8s.io/podset'] == 'main'",
+  );
+  expect(expression).toContain(
+    "object.spec.template.metadata.annotations['kueue.x-k8s.io/workload'].startsWith('job-' + object.metadata.name + '-')",
+  );
+  expect(expression).toContain(
+    "size(object.spec.template.metadata.labels) == 5",
+  );
+  expect(expression).toContain(
+    "size(object.spec.template.metadata.labels) == 8",
+  );
 });

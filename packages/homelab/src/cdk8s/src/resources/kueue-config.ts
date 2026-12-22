@@ -18,6 +18,7 @@ import {
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
 import { MC_SANDBOX_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/mc-sandbox/constants.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
+import { IMAGE_REFRESH_NAMESPACE } from "@shepherdjerred/ops-model/image-refresh-job.ts";
 
 /** The CI ClusterQueue. Its name is what the queue alerts and dashboards select. */
 export const CI_CLUSTER_QUEUE = "woodpecker";
@@ -290,6 +291,7 @@ function createClusterQueue(
                     WOODPECKER_CI_NAMESPACE,
                     "delivery-worker-jobs",
                     "delivery-platform-jobs",
+                    IMAGE_REFRESH_NAMESPACE,
                     // Minecraft qualification runs share the CI node's budget.
                     ...(transition ? [MC_SANDBOX_NAMESPACE] : []),
                   ],
