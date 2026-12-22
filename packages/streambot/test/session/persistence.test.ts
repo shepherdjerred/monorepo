@@ -95,6 +95,20 @@ describe("persistence round-trip", () => {
     expect(entries.some((name) => name.endsWith(".tmp"))).toBe(false);
   });
 
+  test("concurrent saveState calls on the same path never race on a shared temp file", async () => {
+    const file = await tempFile();
+    await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        saveState(file, makeState({ savedAt: 1000 + index })),
+      ),
+    );
+    const loaded = await loadState(file, 3600, 1020);
+    expect(loaded).not.toBeNull();
+    expect(loaded?.savedAt).toBeGreaterThanOrEqual(1000);
+    const entries = await readdir(path.dirname(file));
+    expect(entries.some((name) => name.endsWith(".tmp"))).toBe(false);
+  });
+
   test("saveState creates the directory if missing", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "streambot-state-"));
     dirs.push(dir);

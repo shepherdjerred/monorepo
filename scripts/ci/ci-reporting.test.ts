@@ -502,6 +502,39 @@ const HOMELAB_VITEST_ARGS = [
   "scripts/check-docker-images.test.ts",
 ] as const;
 
+async function assertCdk8sTestCiGroups(): Promise<void> {
+  const cdk8sTurbo = z
+    .object({
+      tasks: z.record(
+        z.string(),
+        z.object({
+          dependsOn: z.array(z.string()).optional(),
+          env: z.array(z.string()).optional(),
+          inputs: z.array(z.string()).optional(),
+        }),
+      ),
+    })
+    .parse(
+      Bun.JSONC.parse(
+        await Bun.file(
+          path.join(repositoryRoot, "packages/homelab/src/cdk8s/turbo.json"),
+        ).text(),
+      ),
+    );
+  const groups = cdk8sTurbo.tasks["test:ci"]?.dependsOn ?? [];
+  expect(groups.length).toBeGreaterThanOrEqual(3);
+  for (const groupTask of groups) {
+    expect(groupTask).toMatch(/^test:ci:/u);
+    expect(cdk8sTurbo.tasks[groupTask]?.dependsOn).toEqual([
+      "build",
+      "^build",
+      "generate",
+    ]);
+    expect(cdk8sTurbo.tasks[groupTask]?.env).toContain("NODE_ENV");
+    expect(cdk8sTurbo.tasks[groupTask]?.inputs?.length).toBeGreaterThan(0);
+  }
+}
+
 describe("CI reporting manifest", () => {
   test("covers every declared test script without placeholder passes", async () => {
     const manifest = await loadTestManifest(repositoryRoot);
@@ -692,12 +725,7 @@ describe("CI reporting manifest", () => {
       '"//#script-coverage": {\n      "dependsOn": ["//#check-script-migrations"],\n      "cache": false,',
     );
 
-    const cdk8sTurbo = await Bun.file(
-      path.join(repositoryRoot, "packages/homelab/src/cdk8s/turbo.json"),
-    ).text();
-    expect(cdk8sTurbo).toContain(
-      '"test:ci": {\n      "dependsOn": ["build", "^build", "generate"],\n      "env": ["NODE_ENV"],\n      "inputs": [',
-    );
+    await assertCdk8sTestCiGroups();
   });
 
   test("test:ci preserves package-specific test hashing inputs", async () => {

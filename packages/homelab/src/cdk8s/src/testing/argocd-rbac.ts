@@ -201,7 +201,7 @@ export async function argoRbacAllows(query: ArgoRbacQuery): Promise<boolean> {
     ],
     {
       env: { PATH: path.dirname(executable), HOME: query.home },
-      timeout: 4000,
+      timeout: 10_000,
       killSignal: "SIGKILL",
       stdout: "pipe",
       stderr: "pipe",
