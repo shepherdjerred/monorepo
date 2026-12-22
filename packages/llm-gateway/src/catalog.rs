@@ -1,7 +1,7 @@
-use crate::types::{GatewayError, NormalizedUsage, Provider};
+use crate::types::{CostBasis, GatewayError, NormalizedUsage, Provider};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
@@ -37,6 +37,12 @@ pub struct TextPricing {
     pub cache_write: Option<f64>,
     pub cache_write_by_ttl: Option<CacheWriteByTtl>,
     pub output: f64,
+    /// USD per 1M audio input tokens (Realtime models).
+    pub audio_input: Option<f64>,
+    /// USD per 1M cached audio input tokens (Realtime models).
+    pub cached_audio_input: Option<f64>,
+    /// USD per 1M audio output tokens (Realtime models).
+    pub audio_output: Option<f64>,
     pub long_context_surcharge: Option<LongContextSurcharge>,
     pub service_tier_multipliers: Option<HashMap<String, f64>>,
     pub server_tool_pricing: Option<ServerToolPricing>,
@@ -45,7 +51,7 @@ pub struct TextPricing {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "modality", rename_all = "lowercase")]
 pub enum ModelPricing {
-    Text(TextPricing),
+    Text(Box<TextPricing>),
     Image {
         #[serde(flatten)]
         _extra: serde_json::Value,
@@ -69,6 +75,7 @@ pub struct ModelEntry {
     pub status: String,
     #[serde(default)]
     pub pricing_only: Option<bool>,
+    pub pricing_aliases: Option<Vec<String>>,
     pub pricing: ModelPricing,
     #[serde(default)]
     pub pricing_periods: Option<Vec<PricingPeriod>>,
@@ -77,6 +84,23 @@ pub struct ModelEntry {
 #[derive(Debug, Clone)]
 pub struct ModelCatalog {
     entries: HashMap<String, ModelEntry>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PricedCost<'a> {
+    pub usd: f64,
+    pub basis: CostBasis,
+    pub basis_model: Option<&'a str>,
+}
+
+impl<'a> PricedCost<'a> {
+    pub(crate) fn with_api_equivalent_model(mut self, model: &'a str) -> Self {
+        if self.basis == CostBasis::Catalog {
+            self.basis = CostBasis::ApiEquivalent;
+            self.basis_model = Some(model);
+        }
+        self
+    }
 }
 
 impl ModelCatalog {
@@ -92,6 +116,25 @@ impl ModelCatalog {
             .map_err(|err| GatewayError::Config(format!("invalid catalog JSON: {err}")))?;
         if entries.is_empty() {
             return Err(GatewayError::Config("catalog JSON is empty".to_owned()));
+        }
+        let mut ids: HashSet<_> = entries.keys().map(String::as_str).collect();
+        for (id, entry) in &entries {
+            if id != &entry.id {
+                return Err(GatewayError::Config(format!(
+                    "catalog key {id:?} does not match model ID {:?}",
+                    entry.id
+                )));
+            }
+            if let Some(aliases) = &entry.pricing_aliases
+                && (aliases.is_empty()
+                    || aliases
+                        .iter()
+                        .any(|alias| alias.is_empty() || !ids.insert(alias)))
+            {
+                return Err(GatewayError::Config(format!(
+                    "invalid or duplicate pricing aliases for {id}"
+                )));
+            }
         }
         Ok(Self { entries })
     }
@@ -109,6 +152,17 @@ impl ModelCatalog {
     #[must_use]
     pub fn get(&self, model_id: &str) -> Option<&ModelEntry> {
         self.entries.get(model_id)
+    }
+
+    pub(crate) fn pricing_entry(&self, model_id: &str) -> Option<&ModelEntry> {
+        self.get(model_id).or_else(|| {
+            self.entries.values().find(|entry| {
+                entry
+                    .pricing_aliases
+                    .as_ref()
+                    .is_some_and(|aliases| aliases.iter().any(|alias| alias == model_id))
+            })
+        })
     }
 
     #[must_use]
@@ -139,6 +193,26 @@ impl ModelCatalog {
         &entry.pricing
     }
 
+    pub(crate) fn price_usage(
+        &self,
+        model_id: &str,
+        usage: &NormalizedUsage,
+        at: DateTime<Utc>,
+    ) -> Option<PricedCost<'_>> {
+        let basis = if usage.provider_reported_cost_usd.is_some() {
+            CostBasis::ProviderReported
+        } else if usage.has_priceable_usage() {
+            CostBasis::Catalog
+        } else {
+            return None;
+        };
+        Some(PricedCost {
+            usd: self.compute_cost_usd(model_id, usage, at)?,
+            basis,
+            basis_model: None,
+        })
+    }
+
     #[must_use]
     pub fn compute_cost_usd(
         &self,
@@ -149,7 +223,7 @@ impl ModelCatalog {
         if let Some(reported) = usage.provider_reported_cost_usd {
             return Some(reported);
         }
-        let entry = self.entries.get(model_id)?;
+        let entry = self.pricing_entry(model_id)?;
         let pricing = match self.resolve_pricing(entry, at) {
             ModelPricing::Text(text) => text,
             ModelPricing::Image { .. } => return None,
@@ -174,7 +248,14 @@ impl ModelCatalog {
             .cache_read
             .or(pricing.cached_input)
             .unwrap_or(pricing.input);
-        let cached_input_price = pricing.cached_input.unwrap_or(pricing.input);
+        let cached_input_price = pricing
+            .cached_input
+            .or_else(|| {
+                (entry.provider == Provider::Google)
+                    .then_some(pricing.cache_read)
+                    .flatten()
+            })
+            .unwrap_or(pricing.input);
         let flat_write = pricing.cache_write.unwrap_or(pricing.input);
 
         let (write_tokens, write_cost) =
@@ -200,7 +281,17 @@ impl ModelCatalog {
                 )
             };
 
-        let uncached_input = usage.input_tokens.saturating_sub(usage.cached_input_tokens);
+        let audio = AudioCost::compute(pricing, usage)?;
+        // Audio tokens are subsets of the input/output totals and carry their own rates, so the
+        // text rates apply only to what remains.
+        let text_input = usage.input_tokens.saturating_sub(usage.audio_input_tokens);
+        let text_cached_input = usage
+            .cached_input_tokens
+            .saturating_sub(usage.cached_audio_input_tokens);
+        let text_output = usage
+            .output_tokens
+            .saturating_sub(usage.audio_output_tokens);
+        let uncached_input = text_input.saturating_sub(text_cached_input);
         let billed_input_tokens = usage.input_tokens + usage.cache_read_tokens + write_tokens;
 
         let (input_mult, output_mult) = match &pricing.long_context_surcharge {
@@ -211,13 +302,49 @@ impl ModelCatalog {
         };
 
         let token_cost = ((uncached_input as f64) * pricing.input
-            + (usage.cached_input_tokens as f64) * cached_input_price
+            + (text_cached_input as f64) * cached_input_price
             + (usage.cache_read_tokens as f64) * cache_read_price
-            + write_cost)
+            + write_cost
+            + audio.input)
             * input_mult
-            + (usage.output_tokens as f64) * pricing.output * output_mult;
+            + ((text_output as f64) * pricing.output + audio.output) * output_mult;
 
         Some((token_cost / 1_000_000.0 + tool_cost) * tier_multiplier)
+    }
+}
+
+/// Unscaled (per-1M) audio token cost for a turn.
+struct AudioCost {
+    input: f64,
+    output: f64,
+}
+
+impl AudioCost {
+    /// Returns `None` when the turn reports audio tokens the model has no audio rate for, so the
+    /// turn is left unpriced rather than billed at a text rate.
+    fn compute(pricing: &TextPricing, usage: &NormalizedUsage) -> Option<Self> {
+        let cached_audio = usage
+            .cached_audio_input_tokens
+            .min(usage.audio_input_tokens);
+        let uncached_audio = usage.audio_input_tokens - cached_audio;
+        // Each rate is required only when the turn has tokens billed at it.
+        let uncached_rate = if uncached_audio == 0 {
+            0.0
+        } else {
+            pricing.audio_input?
+        };
+        let cached_rate = if cached_audio == 0 {
+            0.0
+        } else {
+            pricing.cached_audio_input?
+        };
+        let input = (uncached_audio as f64) * uncached_rate + (cached_audio as f64) * cached_rate;
+        let output = if usage.audio_output_tokens == 0 {
+            0.0
+        } else {
+            (usage.audio_output_tokens as f64) * pricing.audio_output?
+        };
+        Some(Self { input, output })
     }
 }
 
@@ -243,6 +370,34 @@ mod tests {
         let val = cost.unwrap_or_default();
         // 800 * 0.1 + 200 * 0.01 + 500 * 0.5 = 80 + 2 + 250 = 332 / 1e6 = 0.000332
         assert!((val - 0.000332).abs() < 1e-12);
+        Ok(())
+    }
+
+    #[test]
+    fn all_cached_audio_needs_only_the_cached_audio_rate() -> Result<(), GatewayError> {
+        let pricing: TextPricing = serde_json::from_value(serde_json::json!({
+            "input": 4.0,
+            "cachedInput": 0.4,
+            "output": 24.0,
+            "cachedAudioInput": 0.4,
+        }))
+        .map_err(|e| GatewayError::Internal(e.to_string()))?;
+        let usage = NormalizedUsage {
+            input_tokens: 100,
+            cached_input_tokens: 100,
+            audio_input_tokens: 100,
+            cached_audio_input_tokens: 100,
+            ..Default::default()
+        };
+        let audio = AudioCost::compute(&pricing, &usage);
+        assert!(
+            audio.is_some_and(|cost| (cost.input - 40.0).abs() < 1e-9 && cost.output.abs() < 1e-12)
+        );
+        let uncached = NormalizedUsage {
+            cached_audio_input_tokens: 0,
+            ..usage
+        };
+        assert!(AudioCost::compute(&pricing, &uncached).is_none());
         Ok(())
     }
 }

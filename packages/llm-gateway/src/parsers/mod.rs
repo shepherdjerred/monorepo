@@ -1,12 +1,15 @@
 pub mod agy;
+pub(crate) mod agy_quota;
 pub mod claude;
 pub mod codex;
 pub mod grok;
 pub mod muse;
 
+use crate::catalog::{ModelCatalog, PricedCost};
 use crate::tls::strip_port;
 use crate::types::{
-    BillingMode, CallerContext, CapturedTurn, NormalizedUsage, Provider, QuotaSnapshot,
+    AgyQuotaResponse, BillingMode, CallerContext, CapturedTurn, NormalizedUsage, Provider,
+    QuotaSnapshot,
 };
 use chrono::{DateTime, TimeZone, Utc};
 use flate2::read::GzDecoder;
@@ -23,6 +26,8 @@ const MAX_DECOMPRESSED_BYTES: usize = 8 * 1024 * 1024;
 pub struct ParsedExchange {
     pub turn: Option<CapturedTurn>,
     pub quotas: Vec<QuotaSnapshot>,
+    #[serde(skip)]
+    pub agy_quota_response: Option<AgyQuotaResponse>,
 }
 
 /// Borrowed HTTP request/response pair passed to provider parsers.
@@ -86,6 +91,57 @@ pub fn parse_http_exchange(exchange: &HttpExchange<'_>) -> ParsedExchange {
         "api.meta.ai" => muse::parse_http(exchange),
         _ => ParsedExchange::default(),
     }
+}
+
+/// Shadow catalog cost for a captured subscription turn. Antigravity names models with a
+/// thinking-level suffix (`claude-opus-5-5-medium`) the catalog does not carry, so a Google turn
+/// that misses on its raw name is priced as its base model.
+#[must_use]
+pub fn price_captured_turn(catalog: &ModelCatalog, turn: &CapturedTurn) -> Option<f64> {
+    crate::pricing::price_subscription_turn(catalog, turn).map(|price| price.usd)
+}
+
+pub(crate) fn price_subscription_usage<'a>(
+    catalog: &'a ModelCatalog,
+    provider: Provider,
+    model: &str,
+    usage: &NormalizedUsage,
+    at: DateTime<Utc>,
+) -> Option<PricedCost<'a>> {
+    if provider == Provider::Meta && model == "muse-wonder-1.0-contributor" {
+        // Meta publishes a Standard API rate for Wonder and no Contributor API rate.
+        let basis_model = "muse-wonder-1.0";
+        return catalog
+            .price_usage(basis_model, usage, at)
+            .map(|price| price.with_api_equivalent_model(basis_model));
+    }
+    let model = if provider == Provider::Google {
+        model.strip_prefix("models/").unwrap_or(model)
+    } else {
+        model
+    };
+    if provider == Provider::Google
+        && let Some(entry) = catalog.pricing_entry(model)
+        && entry.provider == Provider::Google
+        && entry.pricing_aliases.is_some()
+    {
+        return catalog
+            .price_usage(&entry.id, usage, at)
+            .map(|price| price.with_api_equivalent_model(&entry.id));
+    }
+    catalog.price_usage(model, usage, at).or_else(|| {
+        let base = agy::catalog_model_id(model);
+        if provider == Provider::Google
+            && base != model
+            && catalog
+                .get(base)
+                .is_some_and(|entry| entry.pricing_aliases.is_none())
+        {
+            catalog.price_usage(base, usage, at)
+        } else {
+            None
+        }
+    })
 }
 
 /// Dispatch an intercepted WebSocket exchange to the matching provider parser.
@@ -362,6 +418,8 @@ pub(crate) fn build_subscription_turn(input: SubscriptionTurnInput<'_>) -> Captu
         duration_ms: duration_ms_between(input.started_at, input.ended_at),
         usage: input.usage,
         catalog_cost_usd: None,
+        cost_basis: None,
+        cost_basis_model: None,
         request_headers: sanitize_headers(input.request_headers),
         response_headers: sanitize_headers(input.response_headers),
         request_body: input.request_body,

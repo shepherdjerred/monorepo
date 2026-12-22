@@ -1,5 +1,6 @@
+use crate::db::u64_to_i64;
 use crate::types::{
-    BillingMode, GatewayError, Provider, SpendEventRecord, TraceArchiveRow, TraceQuery,
+    BillingMode, CostBasis, GatewayError, Provider, SpendEventRecord, TraceArchiveRow, TraceQuery,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -77,13 +78,10 @@ fn parse_billing_mode(raw: &str) -> Result<BillingMode, GatewayError> {
     }
 }
 
-fn u64_to_i64(val: u64) -> i64 {
-    i64::try_from(val).unwrap_or(i64::MAX)
-}
-
 pub(crate) fn row_to_trace(row: &PgRow) -> Result<TraceArchiveRow, GatewayError> {
     let billing_mode_raw: String = decode_col(row, "billing_mode")?;
     let provider_raw: String = decode_col(row, "provider")?;
+    let cost_basis_raw: Option<String> = decode_col(row, "cost_basis")?;
 
     Ok(TraceArchiveRow {
         trace_id: decode_col(row, "trace_id")?,
@@ -108,6 +106,11 @@ pub(crate) fn row_to_trace(row: &PgRow) -> Result<TraceArchiveRow, GatewayError>
         input_tokens: decode_col(row, "input_tokens")?,
         output_tokens: decode_col(row, "output_tokens")?,
         cost_usd: decode_col(row, "cost_usd")?,
+        cost_basis: cost_basis_raw
+            .as_deref()
+            .map(CostBasis::parse_stored)
+            .transpose()?,
+        cost_basis_model: decode_col(row, "cost_basis_model")?,
         status_code: decode_col(row, "status_code")?,
         started_at: decode_col(row, "started_at")?,
     })
@@ -121,7 +124,8 @@ pub(crate) async fn query_traces_pg(
         "SELECT trace_id, span_id, parent_span_id, billing_mode, provider, model, caller, \
          host, session_id, launch_id, hc_terminal, agent_key, subject_kind, subject_id, \
          archive_bucket, archive_key, sha256, compressed_bytes, uncompressed_bytes, \
-         input_tokens, output_tokens, cost_usd, status_code, started_at \
+         input_tokens, output_tokens, cost_usd, cost_basis, cost_basis_model, \
+         status_code, started_at \
          FROM trace_archive_index WHERE 1=1",
     );
 

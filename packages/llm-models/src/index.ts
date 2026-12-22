@@ -14,6 +14,9 @@ import catalogJson from "./catalog.json" with { type: "json" };
 import {
   computeDecisionUsageCost,
   computeTextUsageCost,
+  getPricingEntry,
+  hasNonOverlappingPricingPeriods,
+  hasUniquePricingAliases,
   resolvePricingForEntry,
 } from "./pricing.ts";
 
@@ -69,6 +72,15 @@ export const TextPricingSchema = z.strictObject({
   cachedInput: z.number().nonnegative().optional(),
   cacheRead: z.number().nonnegative().optional(),
   cacheWrite: z.number().nonnegative().optional(),
+  /**
+   * Audio token prices, for models that bill audio separately from text
+   * (OpenAI Realtime). Audio tokens are a subset of the turn's input/output
+   * totals; the text prices apply to the remainder. A turn that reports audio
+   * tokens against a model with no audio price is not priced.
+   */
+  audioInput: z.number().nonnegative().optional(),
+  cachedAudioInput: z.number().nonnegative().optional(),
+  audioOutput: z.number().nonnegative().optional(),
   /**
    * Per-TTL cache-write prices, where the provider charges by bucket. Takes
    * precedence over the flat `cacheWrite` for tokens whose TTL is known;
@@ -154,7 +166,7 @@ export type PricingPeriod = z.infer<typeof PricingPeriodSchema>;
 
 export const ModelCapabilitiesSchema = z.strictObject({
   inputModalities: z.array(z.enum(["text", "image", "audio", "video"])),
-  outputModalities: z.array(z.enum(["text", "image", "embedding"])),
+  outputModalities: z.array(z.enum(["text", "image", "audio", "embedding"])),
   tools: z.boolean(),
   structuredOutputs: z.boolean(),
   webSearch: z.boolean(),
@@ -252,6 +264,8 @@ export const ModelEntrySchema = z
      * `true` or absent; there is no meaningful `false`.
      */
     pricingOnly: z.literal(true).optional(),
+    /** Additional model IDs that share this entry's prices and have no routes. */
+    pricingAliases: z.array(z.string().min(1)).nonempty().optional(),
     displayName: z.string().min(1),
     description: z.string().optional(),
     pricing: ModelPricingSchema,
@@ -326,34 +340,9 @@ export const ModelEntrySchema = z
       ),
     { error: "pricingPeriods modality must match entry.pricing.modality" },
   )
-  .refine(
-    (entry) => {
-      const periods = entry.pricingPeriods;
-      if (periods === undefined || periods.length < 2) return true;
-      const intervals = periods
-        .map(
-          (period) =>
-            [
-              period.effectiveFrom === undefined
-                ? Number.NEGATIVE_INFINITY
-                : Date.parse(period.effectiveFrom),
-              period.effectiveUntil === undefined
-                ? Number.POSITIVE_INFINITY
-                : Date.parse(period.effectiveUntil),
-            ] as const,
-        )
-        .toSorted((a, b) => a[0] - b[0]);
-      for (let i = 1; i < intervals.length; i++) {
-        const prev = intervals[i - 1];
-        const curr = intervals[i];
-        if (prev !== undefined && curr !== undefined && curr[0] < prev[1]) {
-          return false;
-        }
-      }
-      return true;
-    },
-    { error: "pricingPeriods intervals must not overlap" },
-  );
+  .refine(hasNonOverlappingPricingPeriods, {
+    error: "pricingPeriods intervals must not overlap",
+  });
 export type ModelEntry = z.infer<typeof ModelEntrySchema>;
 
 export const CatalogSchema = z
@@ -363,7 +352,10 @@ export const CatalogSchema = z
     {
       error: "catalog key must equal entry.id",
     },
-  );
+  )
+  .refine(hasUniquePricingAliases, {
+    error: "pricing aliases must be unique and cannot shadow model IDs",
+  });
 export type Catalog = z.infer<typeof CatalogSchema>;
 
 /** The validated catalog, keyed by model id. Throws at import time if `catalog.json` is malformed. */
@@ -402,7 +394,7 @@ export function getPricing(
   id: string,
   at?: Date | string,
 ): ModelPricing | undefined {
-  const entry = MODELS[id];
+  const entry = getPricingEntry(MODELS, id);
   return entry === undefined ? undefined : resolvePricingForEntry(entry, at);
 }
 
@@ -516,6 +508,12 @@ export type TextUsage = {
   cacheWriteTokens?: number;
   /** Anthropic `usage.cache_creation`, split by TTL bucket (authoritative over `cacheWriteTokens`). */
   cacheWriteTokensByTtl?: Partial<Record<CacheTtl, number>>;
+  /** Audio input tokens (a subset of `inputTokens`), billed at `audioInput`. */
+  audioInputTokens?: number;
+  /** Cached audio input tokens (a subset of `audioInputTokens` and `cachedInputTokens`). */
+  cachedAudioInputTokens?: number;
+  /** Audio output tokens (a subset of `outputTokens`), billed at `audioOutput`. */
+  audioOutputTokens?: number;
   /** The tier the provider reports the turn ran under. Absent means `standard`. */
   serviceTier?: ServiceTier;
   /** Server-side tool invocations, billed per request rather than per token. */

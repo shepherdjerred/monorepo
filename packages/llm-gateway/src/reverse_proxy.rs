@@ -1,11 +1,13 @@
-use crate::attribution::{NewSpendEvent, build_spend_event};
 use crate::auth;
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::policy::PolicyEngine;
 use crate::types::{
-    BillingMode, CallerContext, CapturedTurn, GatewayError, GatewayStore, NormalizedUsage,
-    Provider, TelemetrySink,
+    BillingMode, CallerContext, CapturedTurn, CostBasis, GatewayError, GatewayStore,
+    NormalizedUsage, Provider, TelemetrySink,
+};
+use crate::usage::{
+    accumulate_usage, extract_usage_from_value, finalize_total_tokens, merge_usage_json,
 };
 use axum::Router;
 use axum::body::{Body, Bytes};
@@ -332,10 +334,14 @@ async fn handle_realtime_ws(
     key: &crate::types::VirtualKeyRecord,
     meta: RealtimeSessionMeta,
 ) -> Response {
-    let requested_model = query_param(parts.uri.query(), "model");
+    let Some(requested_model) = query_param(parts.uri.query(), "model") else {
+        return error_response(&GatewayError::BadRequest(
+            "realtime sessions require a ?model= query parameter".to_owned(),
+        ));
+    };
     if let Err(err) = state
         .policy
-        .evaluate_request(key, Provider::Openai, requested_model.as_deref(), 0)
+        .evaluate_request(key, Provider::Openai, Some(&requested_model), 0)
         .await
     {
         if matches!(
@@ -393,12 +399,11 @@ async fn handle_realtime_ws(
         }
     };
 
-    let effective_model = requested_model.unwrap_or_else(|| "gpt-realtime".to_owned());
     let captured_req_headers = sanitize_headers_for_capture(&parts.headers);
     let bridge_ctx = RealtimeBridgeContext {
         state,
         meta,
-        model: effective_model,
+        model: requested_model,
         request_headers: captured_req_headers,
     };
 
@@ -479,34 +484,14 @@ async fn bridge_realtime_websocket(
     let ended_at = Utc::now();
     let duration_ms = u64::try_from(timer.elapsed().as_millis()).unwrap_or(u64::MAX);
     let model_for_cost = response_model.as_deref().unwrap_or(&model);
-    let cost_usd = state
+    let price = state
         .catalog
-        .compute_cost_usd(model_for_cost, &total_usage, ended_at)
-        .or_else(|| {
-            state
-                .catalog
-                .compute_cost_usd(&model, &total_usage, ended_at)
-        });
-
-    let spend_event = build_spend_event(NewSpendEvent {
-        caller: &caller,
-        trace_id: Some(trace_id.clone()),
-        billing_mode: BillingMode::Api,
-        provider: Provider::Openai,
-        model: model_for_cost.to_owned(),
-        usage: total_usage.clone(),
-        cost_usd: cost_usd.unwrap_or(0.0),
-        status_code: 101,
-        duration_ms,
-        created_at: ended_at,
-    });
-    if let Err(err) = state.store.record_spend(spend_event).await {
-        tracing::error!(error = %err, "failed to record realtime ws spend event");
-    }
-
-    state
-        .telemetry
-        .record_turn(CapturedTurn {
+        .price_usage(model_for_cost, &total_usage, ended_at)
+        .or_else(|| state.catalog.price_usage(&model, &total_usage, ended_at));
+    record_api_turn(
+        state.store.as_ref(),
+        state.telemetry.as_ref(),
+        CapturedTurn {
             trace_id,
             span_id,
             parent_span_id: caller.parent_span_id.clone(),
@@ -520,15 +505,18 @@ async fn bridge_realtime_websocket(
             status_code: 101,
             duration_ms,
             usage: total_usage,
-            catalog_cost_usd: cost_usd,
+            catalog_cost_usd: price.map(|p| p.usd),
+            cost_basis: Some(price.map_or(CostBasis::Unknown, |p| p.basis)),
+            cost_basis_model: None,
             request_headers,
             response_headers: HashMap::new(),
             request_body: Value::Null,
             response_body: Value::Null,
             started_at,
             ended_at,
-        })
-        .await;
+        },
+    )
+    .await;
 }
 
 fn axum_to_tungstenite(msg: AxumWsMessage) -> Option<TungsteniteMessage> {
@@ -658,30 +646,14 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
     );
 
     let model_for_cost = response_model.as_deref().unwrap_or(&ctx.model);
-    let catalog_cost_usd = ctx
+    let price = ctx
         .catalog
-        .compute_cost_usd(model_for_cost, &usage, ended_at)
-        .or_else(|| ctx.catalog.compute_cost_usd(&ctx.model, &usage, ended_at));
-
-    let spend_event = build_spend_event(NewSpendEvent {
-        caller: &ctx.caller,
-        trace_id: Some(ctx.trace_id.clone()),
-        billing_mode: BillingMode::Api,
-        provider: ctx.provider,
-        model: model_for_cost.to_owned(),
-        usage: usage.clone(),
-        cost_usd: catalog_cost_usd.unwrap_or(0.0),
-        status_code: ctx.status_code,
-        duration_ms,
-        created_at: ended_at,
-    });
-
-    if let Err(err) = ctx.store.record_spend(spend_event).await {
-        tracing::error!(error = %err, "failed to record spend event");
-    }
-
-    ctx.telemetry
-        .record_turn(CapturedTurn {
+        .price_usage(model_for_cost, &usage, ended_at)
+        .or_else(|| ctx.catalog.price_usage(&ctx.model, &usage, ended_at));
+    record_api_turn(
+        ctx.store.as_ref(),
+        ctx.telemetry.as_ref(),
+        CapturedTurn {
             trace_id: ctx.trace_id,
             span_id: ctx.span_id,
             parent_span_id: ctx.caller.parent_span_id.clone(),
@@ -695,15 +667,30 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
             status_code: ctx.status_code,
             duration_ms,
             usage,
-            catalog_cost_usd,
+            catalog_cost_usd: price.map(|p| p.usd),
+            cost_basis: Some(price.map_or(CostBasis::Unknown, |p| p.basis)),
+            cost_basis_model: None,
             request_headers: ctx.request_headers,
             response_headers: ctx.response_headers,
             request_body: ctx.request_body,
             response_body,
             started_at: ctx.started_at,
             ended_at,
-        })
-        .await;
+        },
+    )
+    .await;
+}
+
+async fn record_api_turn(
+    store: &dyn GatewayStore,
+    telemetry: &dyn TelemetrySink,
+    turn: CapturedTurn,
+) {
+    let model = turn.response_model.as_deref().unwrap_or(&turn.model);
+    if let Err(err) = store.record_spend(turn.spend_event(model)).await {
+        tracing::error!(error = %err, operation = %turn.operation, "failed to record spend event");
+    }
+    telemetry.record_turn(turn).await;
 }
 
 fn decode_body_bytes(raw: &[u8], content_encoding: Option<&str>) -> Vec<u8> {
@@ -804,151 +791,6 @@ fn extract_model_name(val: &Value) -> Option<String> {
         .or_else(|| val.pointer("/response/model").and_then(Value::as_str))
         .or_else(|| val.pointer("/message/model").and_then(Value::as_str))
         .map(ToOwned::to_owned)
-}
-
-fn extract_usage_from_value(usage: &mut NormalizedUsage, val: &Value) {
-    if let Some(u) = val.get("usage") {
-        merge_usage_json(usage, u);
-    }
-    if let Some(u) = val.pointer("/x_groq/usage") {
-        merge_usage_json(usage, u);
-    }
-    if let Some(u) = val.pointer("/response/usage") {
-        merge_usage_json(usage, u);
-    }
-    if let Some(u) = val.pointer("/message/usage") {
-        merge_usage_json(usage, u);
-    }
-    if let Some(u) = val.get("usageMetadata") {
-        merge_usage_json(usage, u);
-    }
-}
-
-fn merge_usage_json(usage: &mut NormalizedUsage, val: &Value) {
-    if let Some(v) = val.get("input_tokens").and_then(Value::as_u64) {
-        usage.input_tokens = usage.input_tokens.max(v);
-    } else if let Some(v) = val.get("prompt_tokens").and_then(Value::as_u64) {
-        usage.input_tokens = usage.input_tokens.max(v);
-    } else if let Some(v) = val.get("promptTokenCount").and_then(Value::as_u64) {
-        usage.input_tokens = usage.input_tokens.max(v);
-    }
-
-    if let Some(v) = val.get("cached_input_tokens").and_then(Value::as_u64) {
-        usage.cached_input_tokens = usage.cached_input_tokens.max(v);
-    } else if let Some(v) = val
-        .pointer("/prompt_tokens_details/cached_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.cached_input_tokens = usage.cached_input_tokens.max(v);
-    } else if let Some(v) = val
-        .pointer("/input_tokens_details/cached_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.cached_input_tokens = usage.cached_input_tokens.max(v);
-    } else if let Some(v) = val.get("cachedContentTokenCount").and_then(Value::as_u64) {
-        usage.cached_input_tokens = usage.cached_input_tokens.max(v);
-    }
-
-    if let Some(v) = val.get("cache_read_tokens").and_then(Value::as_u64) {
-        usage.cache_read_tokens = usage.cache_read_tokens.max(v);
-    } else if let Some(v) = val.get("cache_read_input_tokens").and_then(Value::as_u64) {
-        usage.cache_read_tokens = usage.cache_read_tokens.max(v);
-    }
-
-    if let Some(v) = val.get("cache_write_tokens").and_then(Value::as_u64) {
-        usage.cache_write_tokens = usage.cache_write_tokens.max(v);
-    } else if let Some(v) = val
-        .get("cache_creation_input_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.cache_write_tokens = usage.cache_write_tokens.max(v);
-    }
-
-    if let Some(v) = val
-        .pointer("/cache_creation/ephemeral_5m_input_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.cache_write_5m_tokens = usage.cache_write_5m_tokens.max(v);
-    }
-    if let Some(v) = val
-        .pointer("/cache_creation/ephemeral_1h_input_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.cache_write_1h_tokens = usage.cache_write_1h_tokens.max(v);
-    }
-
-    if let Some(v) = val.get("output_tokens").and_then(Value::as_u64) {
-        usage.output_tokens = usage.output_tokens.max(v);
-    } else if let Some(v) = val.get("completion_tokens").and_then(Value::as_u64) {
-        usage.output_tokens = usage.output_tokens.max(v);
-    } else if let Some(v) = val.get("candidatesTokenCount").and_then(Value::as_u64) {
-        usage.output_tokens = usage.output_tokens.max(v);
-    }
-
-    if let Some(v) = val.get("reasoning_tokens").and_then(Value::as_u64) {
-        usage.reasoning_tokens = usage.reasoning_tokens.max(v);
-    } else if let Some(v) = val
-        .pointer("/completion_tokens_details/reasoning_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.reasoning_tokens = usage.reasoning_tokens.max(v);
-    } else if let Some(v) = val
-        .pointer("/output_tokens_details/reasoning_tokens")
-        .and_then(Value::as_u64)
-    {
-        usage.reasoning_tokens = usage.reasoning_tokens.max(v);
-    } else if let Some(v) = val.get("thoughtsTokenCount").and_then(Value::as_u64) {
-        usage.reasoning_tokens = usage.reasoning_tokens.max(v);
-    }
-
-    if let Some(v) = val.get("total_tokens").and_then(Value::as_u64) {
-        usage.total_tokens = usage.total_tokens.max(v);
-    } else if let Some(v) = val.get("totalTokenCount").and_then(Value::as_u64) {
-        usage.total_tokens = usage.total_tokens.max(v);
-    }
-
-    if let Some(tier) = val.get("service_tier").and_then(Value::as_str) {
-        usage.service_tier = Some(tier.to_owned());
-    }
-    if let Some(ws) = val
-        .pointer("/server_tool_use/web_search_requests")
-        .and_then(Value::as_u64)
-    {
-        usage.web_search_requests = usage.web_search_requests.max(ws);
-    }
-    if let Some(cost) = val.get("cost").and_then(Value::as_f64) {
-        usage.provider_reported_cost_usd = Some(cost);
-    }
-}
-
-fn finalize_total_tokens(usage: &mut NormalizedUsage) {
-    if usage.total_tokens == 0 {
-        usage.total_tokens = usage
-            .input_tokens
-            .saturating_add(usage.cache_read_tokens)
-            .saturating_add(usage.cache_write_tokens)
-            .saturating_add(usage.output_tokens);
-    }
-}
-
-fn accumulate_usage(acc: &mut NormalizedUsage, add: &NormalizedUsage) {
-    acc.input_tokens = acc.input_tokens.saturating_add(add.input_tokens);
-    acc.cached_input_tokens = acc
-        .cached_input_tokens
-        .saturating_add(add.cached_input_tokens);
-    acc.cache_read_tokens = acc.cache_read_tokens.saturating_add(add.cache_read_tokens);
-    acc.cache_write_tokens = acc
-        .cache_write_tokens
-        .saturating_add(add.cache_write_tokens);
-    acc.cache_write_5m_tokens = acc
-        .cache_write_5m_tokens
-        .saturating_add(add.cache_write_5m_tokens);
-    acc.cache_write_1h_tokens = acc
-        .cache_write_1h_tokens
-        .saturating_add(add.cache_write_1h_tokens);
-    acc.output_tokens = acc.output_tokens.saturating_add(add.output_tokens);
-    acc.reasoning_tokens = acc.reasoning_tokens.saturating_add(add.reasoning_tokens);
-    acc.total_tokens = acc.total_tokens.saturating_add(add.total_tokens);
 }
 
 fn parse_request_json(headers: &HeaderMap, bytes: &[u8]) -> (Option<Value>, Option<String>) {
@@ -1304,6 +1146,7 @@ pub fn error_response(err: &GatewayError) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::attribution::{NewSpendEvent, build_spend_event};
     use crate::auth::generate_virtual_key;
     use crate::config::{UpstreamKeys, UpstreamUrls};
     use crate::db::MemoryStore;
@@ -1594,6 +1437,7 @@ mod tests {
                 model: "gpt-5".to_owned(),
                 usage: NormalizedUsage::default(),
                 cost_usd: 1.5,
+                cost_basis: None,
                 status_code: 200,
                 duration_ms: 10,
                 created_at: Utc::now(),

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  CatalogSchema,
   MODELS,
   ModelEntrySchema,
   PricingOnlyModelError,
@@ -24,6 +25,26 @@ import {
 describe("catalog integrity", () => {
   test("loads and validates (import would throw otherwise)", () => {
     expect(allModelIds().length).toBeGreaterThan(0);
+  });
+
+  test("pricing aliases cannot shadow canonical IDs or another alias", () => {
+    const neon = getModel("gemini-4-neon");
+    const hydrogen = getModel("gemini-4-hydrogen");
+    if (neon === undefined || hydrogen === undefined) {
+      throw new Error("Gemini catalog models missing");
+    }
+    expect(
+      CatalogSchema.safeParse({
+        [neon.id]: { ...neon, pricingAliases: [hydrogen.id] },
+        [hydrogen.id]: hydrogen,
+      }).success,
+    ).toBe(false);
+    expect(
+      CatalogSchema.safeParse({
+        [neon.id]: { ...neon, pricingAliases: ["gemini-test-alias"] },
+        [hydrogen.id]: { ...hydrogen, pricingAliases: ["gemini-test-alias"] },
+      }).success,
+    ).toBe(false);
   });
 
   test("every key equals its entry.id", () => {
@@ -645,6 +666,26 @@ describe("Gemini 4 family", () => {
     ).toBeCloseTo(18.15, 6);
   });
 
+  test("Antigravity effort aliases use canonical rates and discounted cached prompt tokens", () => {
+    const at = "2026-12-20T00:00:00Z";
+    const usage = {
+      at,
+      inputTokens: 100,
+      cachedInputTokens: 40,
+      outputTokens: 40,
+    };
+    for (const [alias, canonical, usd] of [
+      ["gemini-4-hydrogen-medium", "gemini-4-hydrogen", 0.000393],
+      ["gemini-4-neon-high", "gemini-4-neon", 0.000786],
+      ["gemini-4-carbon-low", "gemini-4-carbon", 0.001048],
+    ] as const) {
+      expect(getPricing(alias, at)).toEqual(getPricing(canonical, at));
+      expect(getNativeRoute(alias)).toBeUndefined();
+      expect(costForTextUsage(alias, usage)).toBeCloseTo(usd, 12);
+    }
+    expect(costForTextUsage("gemini-4-carbon-xhigh", usage)).toBeUndefined();
+  });
+
   test("gemini-4-hydrogen prices at $1.50/$7.50/$0.075 and adds $1.875 cache write on 2027-01-12", () => {
     expect(getModel("gemini-4-hydrogen")).toMatchObject({
       provider: "google",
@@ -916,5 +957,87 @@ describe("OpenAI Decisions endpoint and pricing", () => {
     expect(
       costForDecisionUsage("gemini-2.5-flash-image", { inputTokens: 1000 }),
     ).toBeUndefined();
+  });
+});
+
+describe("Realtime audio pricing", () => {
+  test("gpt-realtime-2.1 is priced but never routed through llm-runtime", () => {
+    expect(getModel("gpt-realtime-2.1")).toMatchObject({
+      provider: "openai",
+      pricingOnly: true,
+      routes: {},
+    });
+    expect(() => requireNativeRoute("gpt-realtime-2.1")).toThrow(
+      PricingOnlyModelError,
+    );
+  });
+
+  test("audio tokens bill at the audio rates and text at the remainder", () => {
+    // 1,000 input = 800 audio (100 cached) + 200 text (50 cached);
+    // 500 output = 400 audio + 100 text. OpenAI per 1M: text $4 / $0.40 / $24,
+    // audio $32 / $0.40 / $64.
+    expect(
+      costForTextUsage("gpt-realtime-2.1", {
+        inputTokens: 1000,
+        cachedInputTokens: 150,
+        audioInputTokens: 800,
+        cachedAudioInputTokens: 100,
+        outputTokens: 500,
+        audioOutputTokens: 400,
+      }),
+    ).toBeCloseTo((600 + 20 + 22_400 + 40 + 2400 + 25_600) * 1e-6, 12);
+  });
+
+  test("an all-cached audio turn needs only the cached audio rate", () => {
+    const realtime = getModel("gpt-realtime-2.1");
+    if (realtime?.pricing.modality !== "text") {
+      throw new Error("gpt-realtime-2.1 must have text pricing");
+    }
+    const { audioInput: _audioInput, ...pricing } = realtime.pricing;
+    const custom = ModelEntrySchema.parse({ ...realtime, pricing });
+    expect(
+      costForTextUsageInCatalog({ [custom.id]: custom }, custom.id, {
+        inputTokens: 100,
+        cachedInputTokens: 100,
+        audioInputTokens: 100,
+        cachedAudioInputTokens: 100,
+        outputTokens: 0,
+      }),
+    ).toBeCloseTo(100 * 0.4e-6, 12);
+  });
+
+  test("audio tokens on a model with no audio price are not priced", () => {
+    expect(
+      costForTextUsage("gpt-6-luna", {
+        inputTokens: 100,
+        audioInputTokens: 10,
+        outputTokens: 10,
+      }),
+    ).toBeUndefined();
+  });
+
+  test("prices gpt-6.3-astra and gemini-3.5-flash-lite at published standard rates", () => {
+    // gpt-6.3-astra: $8/1M input, $0.40/1M cachedInput, $40/1M output.
+    expect(
+      costForTextUsage("gpt-6.3-astra", {
+        inputTokens: 1000,
+        cachedInputTokens: 500,
+        outputTokens: 200,
+      }),
+    ).toBeCloseTo((500 * 8 + 500 * 0.4 + 200 * 40) * 1e-6, 12);
+
+    // gemini-3.5-flash-lite: pricingOnly, $0.30/1M input, $0.03/1M cacheRead, $2.50/1M output.
+    expect(getModel("gemini-3.5-flash-lite")).toMatchObject({
+      provider: "google",
+      pricingOnly: true,
+      routes: {},
+    });
+    expect(
+      costForTextUsage("gemini-3.5-flash-lite", {
+        inputTokens: 1000,
+        cacheReadTokens: 400,
+        outputTokens: 200,
+      }),
+    ).toBeCloseTo((1000 * 0.3 + 400 * 0.03 + 200 * 2.5) * 1e-6, 12);
   });
 });

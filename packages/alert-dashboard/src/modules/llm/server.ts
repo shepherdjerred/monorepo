@@ -15,6 +15,7 @@ import {
   AliasSlugSchema,
   BudgetsQuerySchema,
   CreateVirtualKeyInputSchema,
+  DailySpendQuerySchema,
   SetPriorityRequestSchema,
   SpendQuerySchema,
   ToggleKeyRequestSchema,
@@ -319,6 +320,12 @@ export function createLlmGatewayServerModule(
         path: "/spend",
         upstreamPath: "/admin/v1/spend",
         schema: SpendQuerySchema,
+        runtime,
+      });
+      registerQueryGet(routes, {
+        path: "/spend/daily",
+        upstreamPath: "/admin/v1/spend/daily",
+        schema: DailySpendQuerySchema,
         runtime,
       });
     },

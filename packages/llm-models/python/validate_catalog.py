@@ -63,6 +63,10 @@ class TextPricing(BaseModel):
     cacheRead: float | None = Field(default=None, ge=0)
     cacheWrite: float | None = Field(default=None, ge=0)
     cacheWriteByTtl: CacheWriteByTtl | None = None
+    # USD per 1M audio tokens, for models that bill audio separately (OpenAI Realtime).
+    audioInput: float | None = Field(default=None, ge=0)
+    cachedAudioInput: float | None = Field(default=None, ge=0)
+    audioOutput: float | None = Field(default=None, ge=0)
     serviceTierMultipliers: ServiceTierMultipliers | None = None
     serverToolPricing: ServerToolPricing | None = None
     longContextSurcharge: LongContextSurcharge | None = None
@@ -105,7 +109,7 @@ class PricingPeriod(BaseModel):
 class Capabilities(BaseModel):
     model_config = {"extra": "forbid"}
     inputModalities: list[Literal["text", "image", "audio", "video"]]
-    outputModalities: list[Literal["text", "image", "embedding"]]
+    outputModalities: list[Literal["text", "image", "audio", "embedding"]]
     tools: bool
     structuredOutputs: bool
     webSearch: bool
@@ -201,6 +205,7 @@ class ModelEntry(BaseModel):
     provider: Literal["openai", "anthropic", "google", "moonshot", "xai", "meta"]
     # Priced but never called: no routes, and the runtime refuses it.
     pricingOnly: Literal[True] | None = None
+    pricingAliases: list[Annotated[str, Field(min_length=1)]] | None = Field(default=None, min_length=1)
     displayName: str = Field(min_length=1)
     description: str | None = None
     pricing: Pricing
@@ -243,12 +248,17 @@ CatalogAdapter = TypeAdapter(dict[str, ModelEntry])
 
 
 def load_catalog(path: Path = CATALOG_PATH) -> dict[str, ModelEntry]:
-    """Load and validate the catalog. Raises on malformed data or key/id mismatch."""
+    """Load and validate the catalog, including pricing-alias uniqueness."""
     raw = json.loads(path.read_text(encoding="utf-8"))
     catalog = CatalogAdapter.validate_python(raw)
+    ids = set(catalog)
     for key, entry in catalog.items():
         if key != entry.id:
             raise ValueError(f"catalog key {key!r} != entry.id {entry.id!r}")
+        for alias in entry.pricingAliases or []:
+            if alias in ids:
+                raise ValueError(f"pricing alias {alias!r} duplicates a model ID or alias")
+            ids.add(alias)
     return catalog
 
 

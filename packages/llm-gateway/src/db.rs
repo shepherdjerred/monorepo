@@ -1,3 +1,6 @@
+use crate::db_ledger::{
+    UPSERT_TRACE_ARCHIVE_SQL, insert_spend_event, unpriced_request_count_sql, upsert_trace_archive,
+};
 use crate::db_usage::{
     SessionUsageQuery, SessionUsageSummary, query_traces_mem, query_traces_pg,
     summarize_session_usage_mem, summarize_session_usage_pg,
@@ -73,27 +76,35 @@ impl MigrationSource<'static> for EmbeddedMigrations {
         >,
     > {
         Box::pin(async move {
-            Ok(vec![
-                Migration::new(
-                    1,
-                    Cow::Borrowed("init"),
-                    MigrationType::Simple,
-                    Cow::Borrowed(include_str!("../migrations/0001_init.sql")),
-                    false,
-                ),
-                Migration::new(
+            Ok([
+                (1, "init", include_str!("../migrations/0001_init.sql")),
+                (
                     2,
-                    Cow::Borrowed("agent_attribution"),
-                    MigrationType::Simple,
-                    Cow::Borrowed(include_str!("../migrations/0002_agent_attribution.sql")),
-                    false,
+                    "agent_attribution",
+                    include_str!("../migrations/0002_agent_attribution.sql"),
                 ),
-            ])
+                (
+                    3,
+                    "cost basis",
+                    include_str!("../migrations/0003_cost_basis.sql"),
+                ),
+            ]
+            .into_iter()
+            .map(|(version, description, sql)| {
+                Migration::new(
+                    version,
+                    Cow::Borrowed(description),
+                    MigrationType::Simple,
+                    Cow::Borrowed(sql),
+                    false,
+                )
+            })
+            .collect())
         })
     }
 }
 
-fn map_sqlx_err(context: &str, err: sqlx::Error) -> GatewayError {
+pub(crate) fn map_sqlx_err(context: &str, err: sqlx::Error) -> GatewayError {
     if let sqlx::Error::Database(ref db_err) = err {
         if db_err.code().as_deref() == Some("23505") {
             return GatewayError::BadRequest(format!("{context}: duplicate record: {db_err}"));
@@ -107,7 +118,7 @@ fn map_sqlx_err(context: &str, err: sqlx::Error) -> GatewayError {
     GatewayError::Storage(format!("{context}: {err}"))
 }
 
-fn u64_to_i64(val: u64) -> i64 {
+pub(crate) fn u64_to_i64(val: u64) -> i64 {
     i64::try_from(val).unwrap_or(i64::MAX)
 }
 
@@ -411,40 +422,10 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn record_spend(&self, event: SpendEventRecord) -> Result<(), GatewayError> {
-        sqlx::query(
-            "INSERT INTO spend_events \
-             (id, virtual_key_id, caller, host, billing_mode, provider, model, \
-              input_tokens, cached_input_tokens, cache_read_tokens, cache_write_tokens, \
-              output_tokens, reasoning_tokens, cost_usd, status_code, duration_ms, created_at, \
-              launch_id, hc_terminal, agent_key, session_id, trace_id) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, \
-                     $18, $19, $20, $21, $22)",
-        )
-        .bind(event.id)
-        .bind(event.virtual_key_id)
-        .bind(event.caller)
-        .bind(event.host)
-        .bind(event.billing_mode.as_str())
-        .bind(event.provider.as_str())
-        .bind(event.model)
-        .bind(u64_to_i64(event.usage.input_tokens))
-        .bind(u64_to_i64(event.usage.cached_input_tokens))
-        .bind(u64_to_i64(event.usage.cache_read_tokens))
-        .bind(u64_to_i64(event.usage.cache_write_tokens))
-        .bind(u64_to_i64(event.usage.output_tokens))
-        .bind(u64_to_i64(event.usage.reasoning_tokens))
-        .bind(event.cost_usd)
-        .bind(i32::from(event.status_code))
-        .bind(u64_to_i64(event.duration_ms))
-        .bind(event.created_at)
-        .bind(event.launch_id)
-        .bind(event.hc_terminal)
-        .bind(event.agent_key)
-        .bind(event.session_id)
-        .bind(event.trace_id)
-        .execute(&self.pool)
-        .await
-        .map_err(|err| map_sqlx_err("record_spend", err))?;
+        insert_spend_event(&event, false)
+            .execute(&self.pool)
+            .await
+            .map_err(|err| map_sqlx_err("record_spend", err))?;
 
         Ok(())
     }
@@ -453,17 +434,18 @@ impl GatewayStore for PostgresStore {
         &self,
         since: DateTime<Utc>,
     ) -> Result<Vec<SpendSummaryRow>, GatewayError> {
-        let rows = sqlx::query(
+        let rows = sqlx::query(concat!(
             "SELECT caller, provider, billing_mode, \
              COALESCE(SUM(cost_usd), 0.0)::DOUBLE PRECISION AS total_cost_usd, \
              COALESCE(SUM(input_tokens), 0)::BIGINT AS total_input_tokens, \
              COALESCE(SUM(output_tokens), 0)::BIGINT AS total_output_tokens, \
-             COUNT(*)::BIGINT AS request_count \
-             FROM spend_events \
+             COUNT(*)::BIGINT AS request_count, ",
+            unpriced_request_count_sql!(),
+            " FROM spend_events \
              WHERE created_at >= $1 \
              GROUP BY caller, provider, billing_mode \
              ORDER BY total_cost_usd DESC",
-        )
+        ))
         .bind(since)
         .fetch_all(&self.pool)
         .await
@@ -471,28 +453,30 @@ impl GatewayStore for PostgresStore {
 
         rows.iter()
             .map(|row| {
+                let decode = |column, err| GatewayError::Storage(format!("decode {column}: {err}"));
                 Ok(SpendSummaryRow {
-                    caller: row
-                        .try_get("caller")
-                        .map_err(|err| GatewayError::Storage(format!("decode caller: {err}")))?,
+                    caller: row.try_get("caller").map_err(|err| decode("caller", err))?,
                     provider: row
                         .try_get("provider")
-                        .map_err(|err| GatewayError::Storage(format!("decode provider: {err}")))?,
-                    billing_mode: row.try_get("billing_mode").map_err(|err| {
-                        GatewayError::Storage(format!("decode billing_mode: {err}"))
-                    })?,
-                    total_cost_usd: row.try_get("total_cost_usd").map_err(|err| {
-                        GatewayError::Storage(format!("decode total_cost_usd: {err}"))
-                    })?,
-                    total_input_tokens: row.try_get("total_input_tokens").map_err(|err| {
-                        GatewayError::Storage(format!("decode total_input_tokens: {err}"))
-                    })?,
-                    total_output_tokens: row.try_get("total_output_tokens").map_err(|err| {
-                        GatewayError::Storage(format!("decode total_output_tokens: {err}"))
-                    })?,
-                    request_count: row.try_get("request_count").map_err(|err| {
-                        GatewayError::Storage(format!("decode request_count: {err}"))
-                    })?,
+                        .map_err(|err| decode("provider", err))?,
+                    billing_mode: row
+                        .try_get("billing_mode")
+                        .map_err(|err| decode("billing_mode", err))?,
+                    total_cost_usd: row
+                        .try_get("total_cost_usd")
+                        .map_err(|err| decode("total_cost_usd", err))?,
+                    total_input_tokens: row
+                        .try_get("total_input_tokens")
+                        .map_err(|err| decode("total_input_tokens", err))?,
+                    total_output_tokens: row
+                        .try_get("total_output_tokens")
+                        .map_err(|err| decode("total_output_tokens", err))?,
+                    request_count: row
+                        .try_get("request_count")
+                        .map_err(|err| decode("request_count", err))?,
+                    unpriced_request_count: row
+                        .try_get("unpriced_request_count")
+                        .map_err(|err| decode("unpriced_request_count", err))?,
                 })
             })
             .collect()
@@ -604,50 +588,7 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn upsert_quota_snapshot(&self, snapshot: QuotaSnapshot) -> Result<(), GatewayError> {
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|err| map_sqlx_err("upsert_quota_snapshot begin", err))?;
-
-        for window in &snapshot.windows {
-            sqlx::query(
-                "INSERT INTO subscription_quotas \
-                 (provider, account_key, window_id, window_label, window_kind, used_percent, \
-                  resets_at, plan_tier, credits_balance, source_cli, host, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
-                 ON CONFLICT (provider, account_key, window_id) DO UPDATE \
-                 SET window_label = EXCLUDED.window_label, \
-                     window_kind = EXCLUDED.window_kind, \
-                     used_percent = EXCLUDED.used_percent, \
-                     resets_at = EXCLUDED.resets_at, \
-                     plan_tier = EXCLUDED.plan_tier, \
-                     credits_balance = EXCLUDED.credits_balance, \
-                     source_cli = EXCLUDED.source_cli, \
-                     host = EXCLUDED.host, \
-                     updated_at = EXCLUDED.updated_at",
-            )
-            .bind(snapshot.provider.as_str())
-            .bind(&snapshot.account_key)
-            .bind(&window.window_id)
-            .bind(&window.window_label)
-            .bind(&window.window_kind)
-            .bind(window.used_percent)
-            .bind(window.resets_at)
-            .bind(&snapshot.plan_tier)
-            .bind(&snapshot.credits_balance)
-            .bind(&snapshot.source_cli)
-            .bind(&snapshot.host)
-            .bind(snapshot.captured_at)
-            .execute(&mut *tx)
-            .await
-            .map_err(|err| map_sqlx_err("upsert_quota_snapshot", err))?;
-        }
-
-        tx.commit()
-            .await
-            .map_err(|err| map_sqlx_err("upsert_quota_snapshot commit", err))?;
-        Ok(())
+        crate::db_ledger::upsert_pg_quota_snapshot(&self.pool, snapshot).await
     }
 
     async fn list_quotas(&self) -> Result<Vec<QuotaSnapshot>, GatewayError> {
@@ -791,55 +732,10 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn record_trace_archive(&self, row: TraceArchiveRow) -> Result<(), GatewayError> {
-        sqlx::query(
-            "INSERT INTO trace_archive_index \
-             (trace_id, span_id, parent_span_id, billing_mode, provider, model, caller, host, \
-              session_id, launch_id, hc_terminal, agent_key, subject_kind, subject_id, \
-              archive_bucket, archive_key, sha256, compressed_bytes, uncompressed_bytes, \
-              input_tokens, output_tokens, cost_usd, status_code, started_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, \
-                     $17, $18, $19, $20, $21, $22, $23, $24) \
-             ON CONFLICT (trace_id, span_id) DO UPDATE \
-             SET launch_id = COALESCE(EXCLUDED.launch_id, trace_archive_index.launch_id), \
-                 hc_terminal = COALESCE(EXCLUDED.hc_terminal, trace_archive_index.hc_terminal), \
-                 agent_key = COALESCE(EXCLUDED.agent_key, trace_archive_index.agent_key), \
-                 archive_bucket = EXCLUDED.archive_bucket, \
-                 archive_key = EXCLUDED.archive_key, \
-                 sha256 = EXCLUDED.sha256, \
-                 compressed_bytes = EXCLUDED.compressed_bytes, \
-                 uncompressed_bytes = EXCLUDED.uncompressed_bytes, \
-                 input_tokens = EXCLUDED.input_tokens, \
-                 output_tokens = EXCLUDED.output_tokens, \
-                 cost_usd = EXCLUDED.cost_usd, \
-                 status_code = EXCLUDED.status_code",
-        )
-        .bind(row.trace_id)
-        .bind(row.span_id)
-        .bind(row.parent_span_id)
-        .bind(row.billing_mode.as_str())
-        .bind(row.provider.as_str())
-        .bind(row.model)
-        .bind(row.caller)
-        .bind(row.host)
-        .bind(row.session_id)
-        .bind(row.launch_id)
-        .bind(row.hc_terminal)
-        .bind(row.agent_key)
-        .bind(row.subject_kind)
-        .bind(row.subject_id)
-        .bind(row.archive_bucket)
-        .bind(row.archive_key)
-        .bind(row.sha256)
-        .bind(row.compressed_bytes)
-        .bind(row.uncompressed_bytes)
-        .bind(row.input_tokens)
-        .bind(row.output_tokens)
-        .bind(row.cost_usd)
-        .bind(row.status_code)
-        .bind(row.started_at)
-        .execute(&self.pool)
-        .await
-        .map_err(|err| map_sqlx_err("record_trace_archive", err))?;
+        upsert_trace_archive(UPSERT_TRACE_ARCHIVE_SQL, &row)
+            .execute(&self.pool)
+            .await
+            .map_err(|err| map_sqlx_err("record_trace_archive", err))?;
 
         Ok(())
     }
@@ -850,21 +746,21 @@ impl GatewayStore for PostgresStore {
 }
 
 #[derive(Debug, Default)]
-struct MemoryState {
+pub(crate) struct MemoryState {
     virtual_keys: HashMap<Uuid, VirtualKeyRecord>,
     budgets: HashMap<(Uuid, String), BudgetPolicy>,
-    spend_events: Vec<SpendEventRecord>,
+    pub(crate) spend_events: Vec<SpendEventRecord>,
     aliases: HashMap<String, ModelAlias>,
     kill_switches: HashMap<(String, String), KillSwitch>,
     quotas: HashMap<(String, String), QuotaSnapshot>,
     priorities: HashMap<String, ProviderPriority>,
-    traces: HashMap<(String, String), TraceArchiveRow>,
+    pub(crate) traces: HashMap<(String, String), TraceArchiveRow>,
 }
 
 /// Thread-safe in-memory [`GatewayStore`] for unit/integration tests and local `--smoke` mode.
 #[derive(Debug, Default)]
 pub struct MemoryStore {
-    state: RwLock<MemoryState>,
+    pub(crate) state: RwLock<MemoryState>,
 }
 
 impl MemoryStore {
@@ -1037,6 +933,7 @@ impl GatewayStore for MemoryStore {
                 total_input_tokens: 0,
                 total_output_tokens: 0,
                 request_count: 0,
+                unpriced_request_count: 0,
             });
             entry.total_cost_usd += ev.cost_usd;
             entry.total_input_tokens = entry
@@ -1046,6 +943,7 @@ impl GatewayStore for MemoryStore {
                 .total_output_tokens
                 .saturating_add(u64_to_i64(ev.usage.output_tokens));
             entry.request_count = entry.request_count.saturating_add(1);
+            entry.unpriced_request_count += i64::from(ev.is_unpriced());
         }
 
         let mut rows: Vec<SpendSummaryRow> = grouped.into_values().collect();
@@ -1131,8 +1029,12 @@ impl GatewayStore for MemoryStore {
                 ) {
                     existing.source_cli = snapshot.source_cli;
                     existing.host = snapshot.host;
-                    existing.plan_tier = snapshot.plan_tier;
-                    existing.credits_balance = snapshot.credits_balance;
+                    if snapshot.plan_tier.is_some() {
+                        existing.plan_tier = snapshot.plan_tier;
+                    }
+                    if snapshot.credits_balance.is_some() {
+                        existing.credits_balance = snapshot.credits_balance;
+                    }
                     existing.captured_at = snapshot.captured_at;
                 }
                 for w in snapshot.windows {
@@ -1259,6 +1161,7 @@ mod tests {
                     ..Default::default()
                 },
                 cost_usd: 3.25,
+                cost_basis: None,
                 status_code: 200,
                 duration_ms: 120,
                 created_at: now,
@@ -1355,6 +1258,8 @@ mod tests {
                 input_tokens: 10,
                 output_tokens: 20,
                 cost_usd: 0.01,
+                cost_basis: None,
+                cost_basis_model: None,
                 status_code: 200,
                 started_at: now,
             })

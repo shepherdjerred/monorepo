@@ -1,4 +1,6 @@
 use crate::db_usage::{SessionUsageQuery, SessionUsageSummary};
+pub use crate::parsers::agy_quota::{AgyQuotaResponse, AgyQuotaRpc, AgyQuotaShape, AgyQuotaStatus};
+pub use crate::pricing::{CostBasis, DailySpendRow, SpendSummaryRow};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -100,6 +102,15 @@ pub struct NormalizedUsage {
     pub service_tier: Option<String>,
     pub web_search_requests: u64,
     pub provider_reported_cost_usd: Option<f64>,
+    /// Audio input tokens (a subset of `input_tokens`), billed at the audio input rate.
+    #[serde(default)]
+    pub audio_input_tokens: u64,
+    /// Cached audio input tokens (a subset of both `audio_input_tokens` and `cached_input_tokens`).
+    #[serde(default)]
+    pub cached_audio_input_tokens: u64,
+    /// Audio output tokens (a subset of `output_tokens`), billed at the audio output rate.
+    #[serde(default)]
+    pub audio_output_tokens: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -163,6 +174,10 @@ pub struct CapturedTurn {
     pub duration_ms: u64,
     pub usage: NormalizedUsage,
     pub catalog_cost_usd: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_basis: Option<CostBasis>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_basis_model: Option<String>,
     pub request_headers: HashMap<String, String>,
     pub response_headers: HashMap<String, String>,
     pub request_body: serde_json::Value,
@@ -240,6 +255,8 @@ pub struct SpendEventRecord {
     pub model: String,
     pub usage: NormalizedUsage,
     pub cost_usd: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_basis: Option<CostBasis>,
     pub status_code: u16,
     pub duration_ms: u64,
     pub created_at: DateTime<Utc>,
@@ -335,6 +352,10 @@ pub struct TraceArchiveRow {
     pub input_tokens: i64,
     pub output_tokens: i64,
     pub cost_usd: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_basis: Option<CostBasis>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_basis_model: Option<String>,
     pub status_code: i32,
     pub started_at: DateTime<Utc>,
 }
@@ -391,15 +412,15 @@ pub struct CreateVirtualKeyInput {
     pub tpm_limit: Option<i32>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SpendSummaryRow {
-    pub caller: String,
-    pub provider: String,
-    pub billing_mode: String,
-    pub total_cost_usd: f64,
-    pub total_input_tokens: i64,
-    pub total_output_tokens: i64,
-    pub request_count: i64,
+/// Counts returned by [`GatewayStore::import_legacy_traces`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TraceImportOutcome {
+    /// Rows whose `(trace_id, span_id)` was not yet indexed.
+    pub inserted_traces: u64,
+    /// Identities already present and left untouched, under the legacy response field name.
+    pub updated_traces: u64,
+    /// Spend events written for newly inserted rows.
+    pub inserted_spend_events: u64,
 }
 
 #[async_trait]
@@ -454,9 +475,24 @@ pub trait GatewayStore: Send + Sync {
     async fn query_traces(&self, query: TraceQuery) -> Result<Vec<TraceArchiveRow>, GatewayError>;
 }
 
+/// Spend reporting and legacy import for the admin API.
+#[async_trait]
+pub trait SpendLedger: Send + Sync {
+    async fn daily_spend(
+        &self,
+        since: DateTime<Utc>,
+        until: DateTime<Utc>,
+    ) -> Result<Vec<DailySpendRow>, GatewayError>;
+    async fn import_legacy_traces(
+        &self,
+        rows: Vec<(TraceArchiveRow, SpendEventRecord)>,
+    ) -> Result<TraceImportOutcome, GatewayError>;
+}
+
 #[async_trait]
 pub trait TelemetrySink: Send + Sync {
     async fn record_turn(&self, turn: CapturedTurn);
     async fn record_quota(&self, snapshot: QuotaSnapshot);
+    fn record_agy_quota_response(&self, _response: AgyQuotaResponse) {}
     async fn record_budget_rejected(&self, caller: &str, provider: Provider, reason: &str);
 }

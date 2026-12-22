@@ -43,6 +43,13 @@
           "description": "A model this repository prices but never calls. It declares no routes and the runtime refuses to resolve it.",
           "const": true
         },
+        "pricingAliases": {
+          "description": "Additional model identifiers for pricing only. They do not define routes.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
         "displayName": {
           "type": "string",
           "minLength": 1
@@ -188,7 +195,7 @@
             "outputModalities": {
               "type": "array",
               "items": {
-                "enum": ["text", "image", "embedding"]
+                "enum": ["text", "image", "audio", "embedding"]
               }
             },
             "tools": {
@@ -253,6 +260,21 @@
               "minimum": 0
             },
             "cacheWrite": {
+              "type": "number",
+              "minimum": 0
+            },
+            "audioInput": {
+              "description": "USD per 1M audio input tokens, for models that bill audio separately (OpenAI Realtime).",
+              "type": "number",
+              "minimum": 0
+            },
+            "cachedAudioInput": {
+              "description": "USD per 1M cached audio input tokens.",
+              "type": "number",
+              "minimum": 0
+            },
+            "audioOutput": {
+              "description": "USD per 1M audio output tokens.",
               "type": "number",
               "minimum": 0
             },

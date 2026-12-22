@@ -1,9 +1,12 @@
+use super::agy_quota::{FLAT_QUOTA_FIELDS, classify_quota_shape, classify_quota_status};
 use crate::parsers::{
     HttpExchange, ParsedExchange, SubscriptionTurnInput, build_subscription_turn, header_ci,
     is_sse_response, maybe_decompress_body, parse_json_or_null, parse_sse_json_events,
     parse_timestamp_value, sse_events_to_json_array, strip_query,
 };
-use crate::types::{NormalizedUsage, Provider, QuotaSnapshot, QuotaWindow};
+use crate::types::{
+    AgyQuotaResponse, AgyQuotaRpc, NormalizedUsage, Provider, QuotaSnapshot, QuotaWindow,
+};
 use chrono::Utc;
 use std::collections::HashSet;
 
@@ -14,20 +17,37 @@ pub fn parse_http(exchange: &HttpExchange<'_>) -> ParsedExchange {
     let mut parsed = ParsedExchange::default();
     let path = strip_query(exchange.path);
 
-    if path.ends_with(":streamGenerateContent") || path.ends_with(":generateContent") {
-        parsed.turn = parse_generate_content(exchange, path);
-    } else if path.ends_with(":retrieveUserQuotaSummary") || path.ends_with(":retrieveUserQuota") {
-        let resp_bytes = maybe_decompress_body(exchange.response_headers, exchange.response_body);
-        let json = parse_json_or_null(&resp_bytes);
-        if let Some(q) = parse_quota_summary(&json, exchange.caller_host, exchange.ended_at) {
-            parsed.quotas.push(q);
+    let rpc = match path.rsplit_once(':').map(|(_, rpc)| rpc) {
+        Some("streamGenerateContent" | "generateContent") => {
+            parsed.turn = parse_generate_content(exchange, path);
+            return parsed;
         }
-    } else if path.ends_with(":loadCodeAssist") {
-        let resp_bytes = maybe_decompress_body(exchange.response_headers, exchange.response_body);
-        let json = parse_json_or_null(&resp_bytes);
-        if let Some(q) = parse_load_code_assist(&json, exchange.caller_host, exchange.ended_at) {
-            parsed.quotas.push(q);
+        Some("retrieveUserQuotaSummary") => AgyQuotaRpc::RetrieveUserQuotaSummary,
+        Some("retrieveUserQuota") => AgyQuotaRpc::RetrieveUserQuota,
+        Some("loadCodeAssist") => AgyQuotaRpc::LoadCodeAssist,
+        Some("fetchAvailableModels") => AgyQuotaRpc::FetchAvailableModels,
+        _ => return parsed,
+    };
+
+    let resp_bytes = maybe_decompress_body(exchange.response_headers, exchange.response_body);
+    let json = parse_json_or_null(&resp_bytes);
+    parsed.agy_quota_response = Some(AgyQuotaResponse {
+        rpc,
+        status: classify_quota_status(exchange.status_code),
+        shape: classify_quota_shape(&json, resp_bytes.is_empty()),
+    });
+
+    let quota = match rpc {
+        AgyQuotaRpc::RetrieveUserQuota | AgyQuotaRpc::RetrieveUserQuotaSummary => {
+            parse_quota_summary(&json, exchange.caller_host, exchange.ended_at)
         }
+        AgyQuotaRpc::LoadCodeAssist => {
+            parse_load_code_assist(&json, exchange.caller_host, exchange.ended_at)
+        }
+        AgyQuotaRpc::FetchAvailableModels => None,
+    };
+    if let Some(quota) = quota {
+        parsed.quotas.push(quota);
     }
 
     parsed
@@ -106,6 +126,20 @@ fn parse_generate_content(
     }))
 }
 
+/// Thinking-level suffixes Antigravity appends to model ids (`claude-opus-5-5-medium`,
+/// `gemini-4-neon-high`); the pricing catalog keys the base model.
+const THINKING_LEVEL_SUFFIXES: [&str; 6] =
+    ["-minimal", "-low", "-medium", "-high", "-xhigh", "-max"];
+
+/// The catalog id for an Antigravity model name: the name without its thinking-level suffix.
+#[must_use]
+pub fn catalog_model_id(model: &str) -> &str {
+    THINKING_LEVEL_SUFFIXES
+        .iter()
+        .find_map(|suffix| model.strip_suffix(suffix))
+        .unwrap_or(model)
+}
+
 fn strip_models_prefix(raw: &str) -> &str {
     raw.strip_prefix("models/").unwrap_or(raw)
 }
@@ -152,6 +186,7 @@ fn extract_gemini_usage(um: &serde_json::Value) -> NormalizedUsage {
         service_tier: None,
         web_search_requests: 0,
         provider_reported_cost_usd: None,
+        ..NormalizedUsage::default()
     }
 }
 
@@ -207,7 +242,10 @@ fn collect_agy_buckets(root: &serde_json::Value) -> Option<Vec<AgyBucket<'_>>> {
         }
         let mut out = Vec::new();
         for group in groups {
-            let name = group.get("name").and_then(|v| v.as_str());
+            let name = group
+                .get("name")
+                .or_else(|| group.get("displayName"))
+                .and_then(|v| v.as_str());
             let items = group.get("buckets").and_then(|v| v.as_array())?;
             if items.is_empty() {
                 return None;
@@ -222,7 +260,7 @@ fn collect_agy_buckets(root: &serde_json::Value) -> Option<Vec<AgyBucket<'_>>> {
         return Some(out);
     }
 
-    for key in ["buckets", "quotaBuckets", "windows", "quotas"] {
+    for key in FLAT_QUOTA_FIELDS {
         if let Some(items) = root.get(key).and_then(|v| v.as_array())
             && !items.is_empty()
         {
@@ -235,6 +273,8 @@ fn collect_agy_buckets(root: &serde_json::Value) -> Option<Vec<AgyBucket<'_>>> {
                             .or_else(|| item.get("model"))
                             .or_else(|| item.get("modelId"))
                             .or_else(|| item.get("group"))
+                            .or_else(|| item.get("bucketId"))
+                            .or_else(|| item.get("id"))
                             .and_then(|v| v.as_str()),
                         item,
                     })
@@ -272,6 +312,8 @@ fn resolve_agy_pool(hint: Option<&str>, item: &serde_json::Value) -> Option<&'st
         .or_else(|| item.get("model"))
         .or_else(|| item.get("modelId"))
         .or_else(|| item.get("group"))
+        .or_else(|| item.get("bucketId"))
+        .or_else(|| item.get("id"))
         .and_then(|v| v.as_str());
     let hinted = hint.and_then(classify_agy_pool);
     let named = explicit.and_then(classify_agy_pool);
@@ -287,11 +329,15 @@ fn classify_agy_pool(raw: &str) -> Option<&'static str> {
     let lower = raw.to_ascii_lowercase();
     let gemini = lower.contains("gemini")
         || lower == "1p"
+        || lower.starts_with("1p-")
+        || lower.starts_with("1p_")
         || lower.contains("first-party")
         || lower.contains("first_party");
     let third = lower.contains("claude")
         || lower.contains("gpt")
         || lower == "3p"
+        || lower.starts_with("3p-")
+        || lower.starts_with("3p_")
         || lower.contains("third-party")
         || lower.contains("third_party");
     match (gemini, third) {

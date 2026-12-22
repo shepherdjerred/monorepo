@@ -34,6 +34,7 @@ fn sample_spend(f: SpendFixture<'_>) -> SpendEventRecord {
             ..Default::default()
         },
         cost_usd: 0.75,
+        cost_basis: None,
         status_code: 200,
         duration_ms: 500,
         created_at: f.created_at,
@@ -175,6 +176,8 @@ async fn memory_store_query_traces_filters_by_attribution_and_since() -> Result<
         input_tokens: 10,
         output_tokens: 20,
         cost_usd: 0.01,
+        cost_basis: None,
+        cost_basis_model: None,
         status_code: 200,
         started_at: started,
     };

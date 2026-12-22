@@ -1,12 +1,12 @@
+use crate::attribution::apply_proxy_caller_identity;
 pub use crate::attribution::{ProxyCallerIdentity, extract_caller_identity_from_proxy_auth};
-use crate::attribution::{apply_proxy_caller_identity, spend_event_from_turn};
 use crate::catalog::ModelCatalog;
 use crate::parsers::{
     HttpExchange, ParsedExchange, WsDirection, WsExchange, WsFrame, parse_http_exchange,
     parse_ws_exchange,
 };
 use crate::tls::{CertAuthority, is_intercepted_host, strip_port};
-use crate::types::{GatewayError, GatewayStore, QuotaSnapshot, TelemetrySink};
+use crate::types::{GatewayError, GatewayStore, TelemetrySink};
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use futures_util::{SinkExt, StreamExt};
@@ -213,6 +213,11 @@ async fn handle_client_connection(
     };
 
     if !is_intercepted_host(&req.bare_host) {
+        tracing::info!(
+            host = %req.bare_host,
+            caller = %req.caller_identity.host,
+            "blind CONNECT tunnel"
+        );
         let mut upstream = connect_upstream_tcp(&state, &req.bare_host, req.port).await?;
         let _ = tokio::io::copy_bidirectional(&mut client_stream, &mut upstream).await;
         return Ok(());
@@ -1002,28 +1007,23 @@ async fn emit_parsed_exchange(
 ) {
     if let Some(mut turn) = parsed.turn.take() {
         apply_proxy_caller_identity(&mut turn, caller_identity);
-        if turn.catalog_cost_usd.is_none()
-            && let Some(catalog) = &state.catalog
-        {
-            turn.catalog_cost_usd =
-                catalog.compute_cost_usd(&turn.model, &turn.usage, turn.ended_at);
-        }
-        let spend_event = spend_event_from_turn(&turn);
+        turn.price_subscription(state.catalog.as_deref());
+        let spend_event = turn.spend_event(&turn.model);
         state.telemetry.record_turn(turn).await;
         if let Err(err) = state.store.record_spend(spend_event).await {
             tracing::warn!(error = %err, "failed to record proxy spend event");
         }
     }
 
-    for quota in parsed.quotas {
-        emit_quota_snapshot(state, quota).await;
+    if let Some(response) = parsed.agy_quota_response {
+        state.telemetry.record_agy_quota_response(response);
     }
-}
 
-async fn emit_quota_snapshot(state: &ConnectProxyState, snapshot: QuotaSnapshot) {
-    state.telemetry.record_quota(snapshot.clone()).await;
-    if let Err(err) = state.store.upsert_quota_snapshot(snapshot).await {
-        tracing::warn!(error = %err, "failed to persist proxy quota snapshot");
+    for snapshot in parsed.quotas {
+        state.telemetry.record_quota(snapshot.clone()).await;
+        if let Err(err) = state.store.upsert_quota_snapshot(snapshot).await {
+            tracing::warn!(error = %err, "failed to persist proxy quota snapshot");
+        }
     }
 }
 
@@ -1114,8 +1114,8 @@ mod tests {
     use crate::tls::INTERCEPTED_HOSTS;
     use crate::types::{
         BudgetPeriod, BudgetPolicy, CapturedTurn, CreateVirtualKeyInput, KillSwitch,
-        KillSwitchScope, ModelAlias, Provider, ProviderPriority, SpendEventRecord, SpendSummaryRow,
-        TraceArchiveRow, TraceQuery, VirtualKeyRecord,
+        KillSwitchScope, ModelAlias, Provider, ProviderPriority, QuotaSnapshot, SpendEventRecord,
+        SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
     };
     use async_trait::async_trait;
     use rcgen::{CertificateParams, DnType, KeyPair};

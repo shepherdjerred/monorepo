@@ -243,10 +243,14 @@ impl OtlpTraceExporter {
             attributes.push(KeyValue::string("llm.subject.kind", &subject.kind));
             attributes.push(KeyValue::string("llm.subject.id", &subject.id));
         }
-        if let Some(cost_usd) = turn
-            .catalog_cost_usd
-            .or(turn.usage.provider_reported_cost_usd)
-        {
+        attributes.push(KeyValue::string(
+            "llm.cost_basis",
+            turn.effective_cost_basis().as_str(),
+        ));
+        if let Some(model) = &turn.cost_basis_model {
+            attributes.push(KeyValue::string("llm.cost_basis_model", model));
+        }
+        if let Some(cost_usd) = turn.cost_usd() {
             attributes.push(KeyValue::double("llm.cost_usd", cost_usd));
         }
         if let Some(archive_ref) = archive {
@@ -258,16 +262,10 @@ impl OtlpTraceExporter {
         let start_nanos = timestamp_to_unix_nanos(turn.started_at);
         let end_nanos = timestamp_to_unix_nanos(turn.ended_at).max(start_nanos);
 
-        let status = if turn.status_code < 400 {
-            OtlpStatus {
-                code: 1,
-                message: None,
-            }
-        } else {
-            OtlpStatus {
-                code: 2,
-                message: Some(format!("HTTP {}", turn.status_code)),
-            }
+        let is_error = turn.status_code >= 400;
+        let status = OtlpStatus {
+            code: if is_error { 2 } else { 1 },
+            message: is_error.then(|| format!("HTTP {}", turn.status_code)),
         };
 
         let request = ExportTraceServiceRequest {
@@ -505,6 +503,8 @@ mod tests {
                 ..Default::default()
             },
             catalog_cost_usd: Some(0.0045),
+            cost_basis: None,
+            cost_basis_model: None,
             request_headers: HashMap::new(),
             response_headers: HashMap::new(),
             request_body: json!({

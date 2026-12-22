@@ -6,7 +6,12 @@ by [catalog.schema.json](catalog.schema.json) (JSON Schema 2020-12) and
 validated at runtime by Zod in TypeScript and Pydantic in Python.
 
 Units: text and image-input token prices are **USD per 1,000,000 tokens**;
-image-output prices are **USD per image**. Each entry carries provider
+image-output prices are **USD per image**. A text model that bills audio
+separately (OpenAI Realtime, e.g. `gpt-realtime-2.1`) also carries
+`audioInput`, `cachedAudioInput` and `audioOutput` per 1M audio tokens; audio
+tokens are a subset of the turn's input/output totals and the text prices apply
+to the remainder, and a turn reporting audio tokens against a model with no
+audio price is not priced. Each entry carries provider
 (`openai` | `anthropic` | `google` | `moonshot` | `xai` | `meta`),
 display name, pricing (text or image modality, including cache pricing),
 capabilities (temperature/top-p support, effort tiers, adaptive thinking),
@@ -16,7 +21,8 @@ An entry's `provider` is who made and bills the model; its `routes.native`
 provider is the transport `llm-runtime` calls, and only `openai`, `anthropic`,
 and `google` are transports. A model the repo prices but never calls, such as
 Moonshot's `kimi-k3.1-pro`, xAI's `grok-4.7` or Meta's `muse-wonder-1.0` whose usage local coding agents
-log, is marked `"pricingOnly": true`. It declares no routes (the schema rejects
+log, or `gpt-realtime-2.1`, which streambot reaches over the Realtime
+WebSocket rather than through `llm-runtime`, is marked `"pricingOnly": true`. It declares no routes (the schema rejects
 one that does), `requireNativeRoute` refuses it with `PricingOnlyModelError`,
 and route lookups never resolve to it, so the runtime cannot call it. Every
 other `current` or `preview` entry must declare a native route.

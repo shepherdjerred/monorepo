@@ -517,6 +517,36 @@
       }
     }
   },
+  "gpt-realtime-2.1": {
+    "id": "gpt-realtime-2.1",
+    "provider": "openai",
+    "pricingOnly": true,
+    "displayName": "GPT-Realtime 2.1",
+    "description": "Speech-to-speech reasoning model behind streambot's Realtime voice turns. Reached over the Realtime WebSocket (directly or through llm-gateway), never through llm-runtime, so it is priced but declares no route.",
+    "pricing": {
+      "modality": "text",
+      "input": 4,
+      "cachedInput": 0.4,
+      "output": 24,
+      "audioInput": 32,
+      "cachedAudioInput": 0.4,
+      "audioOutput": 64
+    },
+    "contextWindow": 128000,
+    "capabilities": {
+      "inputModalities": ["text", "image", "audio"],
+      "outputModalities": ["text", "audio"],
+      "tools": true,
+      "structuredOutputs": false,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": false,
+      "supportsTopP": false,
+      "maxTokens": 32000
+    },
+    "status": "current",
+    "routes": {}
+  },
   "text-embedding-3-small": {
     "id": "text-embedding-3-small",
     "provider": "openai",
@@ -1303,7 +1333,12 @@
     "id": "gemini-4-carbon",
     "provider": "google",
     "displayName": "Gemini 4 Carbon",
-    "description": "Google's most capable reasoning model for complex software engineering. Standard pricing ($4/$20/$0.20 per 1M effective 2026-12-01; introductory $2/$10/$0.10 through 2026-11-30). `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-carbon.",
+    "description": "Google's most capable reasoning model for complex software engineering. Standard pricing ($4/$20/$0.20 per 1M effective 2026-12-01; introductory $2/$10/$0.10 through 2026-11-30). `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-carbon. Effort slugs from https://antigravity.google/docs/cli/headless/#select-a-model-effort-or-agent.",
+    "pricingAliases": [
+      "gemini-4-carbon-high",
+      "gemini-4-carbon-medium",
+      "gemini-4-carbon-low"
+    ],
     "pricing": {
       "modality": "text",
       "input": 4,
@@ -1347,7 +1382,13 @@
     "id": "gemini-4-neon",
     "provider": "google",
     "displayName": "Gemini 4 Neon",
-    "description": "Google Gemini 4 Neon reasoning model ($3/$15/$0.15 per 1M tokens). `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-neon.",
+    "description": "Google Gemini 4 Neon reasoning model ($3/$15/$0.15 per 1M tokens). `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-neon. Effort slugs from https://antigravity.google/docs/cli/headless/#select-a-model-effort-or-agent.",
+    "pricingAliases": [
+      "gemini-4-neon-xhigh",
+      "gemini-4-neon-high",
+      "gemini-4-neon-medium",
+      "gemini-4-neon-low"
+    ],
     "pricing": {
       "modality": "text",
       "input": 3,
@@ -1379,7 +1420,13 @@
     "id": "gemini-4-hydrogen",
     "provider": "google",
     "displayName": "Gemini 4 Hydrogen",
-    "description": "Google Gemini 4 Hydrogen fast reasoning model ($1.50/$7.50/$0.075 per 1M tokens; explicit $1.875 cache write effective 2027-01-12). Prices from https://aistudio.google.com/docs/pricing#gemini-4-hydrogen.",
+    "description": "Google Gemini 4 Hydrogen fast reasoning model ($1.50/$7.50/$0.075 per 1M tokens; explicit $1.875 cache write effective 2027-01-12). Prices from https://aistudio.google.com/docs/pricing#gemini-4-hydrogen. Effort slugs from https://antigravity.google/docs/cli/headless/#select-a-model-effort-or-agent.",
+    "pricingAliases": [
+      "gemini-4-hydrogen-xhigh",
+      "gemini-4-hydrogen-high",
+      "gemini-4-hydrogen-medium",
+      "gemini-4-hydrogen-low"
+    ],
     "pricing": {
       "modality": "text",
       "input": 1.5,
@@ -1604,6 +1651,79 @@
       "supportsTopP": false,
       "maxTokens": 128000,
       "effortTiers": ["minimal", "low", "medium", "high", "xhigh", "max"]
+    },
+    "status": "current",
+    "routes": {}
+  },
+  "gpt-6.3-astra": {
+    "id": "gpt-6.3-astra",
+    "provider": "openai",
+    "displayName": "GPT-6.3 Astra",
+    "description": "OpenAI flagship reasoning model. API limits, supported tools, and standard pricing from https://developers.openai.com/api/docs/models/gpt-6.3-astra (30-minute cache-write rate).",
+    "pricing": {
+      "modality": "text",
+      "input": 8,
+      "cachedInput": 0.4,
+      "cacheWrite": 10,
+      "output": 40,
+      "serviceTierMultipliers": {
+        "priority": 2,
+        "batch": 0.5
+      },
+      "longContextSurcharge": {
+        "thresholdInputTokens": 272000,
+        "inputMultiplier": 2,
+        "outputMultiplier": 1.5
+      }
+    },
+    "contextWindow": 1050000,
+    "capabilities": {
+      "inputModalities": ["text", "image", "audio"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": true,
+      "reasoning": true,
+      "supportsTemperature": false,
+      "supportsTopP": false,
+      "maxTokens": 128000,
+      "effortTiers": ["low", "medium", "high", "xhigh", "max"]
+    },
+    "status": "current",
+    "routes": {
+      "native": {
+        "provider": "openai",
+        "modelId": "gpt-6.3-astra",
+        "endpoint": "language"
+      },
+      "codexSdk": {
+        "modelId": "gpt-6.3-astra"
+      }
+    }
+  },
+  "gemini-3.5-flash-lite": {
+    "id": "gemini-3.5-flash-lite",
+    "provider": "google",
+    "pricingOnly": true,
+    "displayName": "Gemini 3.5 Flash-Lite",
+    "description": "Google Gemini 3.5 Flash-Lite, priced for Antigravity subscription turns using standard API rates from https://aistudio.google.com/docs/pricing ($0.30 input / $0.03 cacheRead / $2.50 output per 1M); never routed directly from this repo.",
+    "pricing": {
+      "modality": "text",
+      "input": 0.3,
+      "output": 2.5,
+      "cacheRead": 0.03
+    },
+    "contextWindow": 1048576,
+    "capabilities": {
+      "inputModalities": ["text", "image", "audio", "video"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": true,
+      "supportsTopP": true,
+      "maxTokens": 65536
     },
     "status": "current",
     "routes": {}

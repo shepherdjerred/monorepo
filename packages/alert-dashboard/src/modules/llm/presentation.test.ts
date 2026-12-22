@@ -14,6 +14,7 @@ import {
   summarizeSpendMetrics,
 } from "./presentation.ts";
 import type {
+  DailySpendRow,
   KillSwitch,
   ProviderPriority,
   QuotaSnapshot,
@@ -343,13 +344,42 @@ describe("computeRecommendedHarness edge cases", () => {
       }),
     ];
 
+    const dailyRows: DailySpendRow[] = [
+      {
+        day: "2026-12-15",
+        provider: "openai",
+        billing_mode: "api",
+        cost_usd: 1.25,
+        input_tokens: 1000,
+        output_tokens: 100,
+        request_count: 1,
+      },
+      {
+        day: "2026-12-15",
+        provider: "anthropic",
+        billing_mode: "subscription",
+        cost_usd: 0,
+        input_tokens: 1_000_000,
+        output_tokens: 0,
+        request_count: 1,
+      },
+      {
+        day: "2026-12-16",
+        provider: "openai",
+        billing_mode: "api",
+        cost_usd: 2.5,
+        input_tokens: 1000,
+        output_tokens: 100,
+        request_count: 1,
+      },
+    ];
     const summary = summarizeSpendMetrics(spendRows, traces);
     expect(summary.apiCashUsd).toBeCloseTo(14.82);
     expect(summary.subEquivUsd).toBeCloseTo(3);
     expect(summary.totalRequests).toBe(192);
     expect(summary.activeWorkloads).toBe(2);
 
-    const series = buildDailySpendSeries(traces);
+    const series = buildDailySpendSeries(dailyRows);
     expect(series).toHaveLength(2);
     expect(series[0]?.name).toBe("API Cash Spend");
     expect(series[1]?.name).toBe("Subscription Equiv Value");

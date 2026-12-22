@@ -1,21 +1,25 @@
+use crate::admin_reports::{
+    TRACE_IMPORT_BODY_LIMIT_BYTES, daily_spend, import_traces, summarize_spend,
+};
 use crate::admin_usage;
 pub use crate::admin_usage::{SessionUsageQueryParams, TraceQueryParams};
 use crate::auth;
+use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::parsers::grok::parse_grok_usage_body;
 use crate::reverse_proxy::error_response;
 use crate::types::{
     BudgetPeriod, CreateVirtualKeyInput, GatewayError, GatewayStore, KillSwitchScope, ModelAlias,
-    Provider, QuotaSnapshot, VirtualKeyRecord,
+    Provider, QuotaSnapshot, SpendLedger, VirtualKeyRecord,
 };
-use axum::extract::{Path, Query, Request, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::StatusCode;
 use axum::http::header::CONTENT_TYPE;
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use chrono::{DateTime, Duration, Utc};
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::Arc;
@@ -26,16 +30,25 @@ use uuid::Uuid;
 pub struct AdminState {
     pub config: Arc<GatewayConfig>,
     pub store: Arc<dyn GatewayStore>,
+    pub ledger: Arc<dyn SpendLedger>,
+    pub catalog: Arc<ModelCatalog>,
     pub ca_cert_pem: Option<String>,
 }
 
 impl AdminState {
-    /// Construct [`AdminState`] from configuration and store.
+    /// Construct [`AdminState`]; `catalog` prices imported legacy traces.
     #[must_use]
-    pub fn new(config: Arc<GatewayConfig>, store: Arc<dyn GatewayStore>) -> Self {
+    pub fn new(
+        config: Arc<GatewayConfig>,
+        store: Arc<dyn GatewayStore>,
+        ledger: Arc<dyn SpendLedger>,
+        catalog: Arc<ModelCatalog>,
+    ) -> Self {
         Self {
             config,
             store,
+            ledger,
+            catalog,
             ca_cert_pem: None,
         }
     }
@@ -97,11 +110,6 @@ pub struct SetPriorityRequest {
     pub priority: i32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct SpendQueryParams {
-    pub since: Option<DateTime<Utc>>,
-}
-
 /// Build the Axum router containing `/healthz`, `/readyz`, and bearer-protected `/admin/v1/*` routes.
 pub fn router(state: Arc<AdminState>) -> Router {
     let admin_routes = Router::new()
@@ -131,7 +139,12 @@ pub fn router(state: Arc<AdminState>) -> Router {
             get(list_priorities).post(set_priority).put(set_priority),
         )
         .route("/traces", get(admin_usage::query_traces))
+        .route(
+            "/traces/import",
+            post(import_traces).layer(DefaultBodyLimit::max(TRACE_IMPORT_BODY_LIMIT_BYTES)),
+        )
         .route("/spend", get(summarize_spend))
+        .route("/spend/daily", get(daily_spend))
         .route("/usage/sessions", get(admin_usage::summarize_session_usage))
         .layer(middleware::from_fn_with_state(
             state.clone(),
@@ -426,23 +439,9 @@ async fn set_priority(
     }
 }
 
-async fn summarize_spend(
-    State(state): State<Arc<AdminState>>,
-    Query(params): Query<SpendQueryParams>,
-) -> Response {
-    let since = params
-        .since
-        .unwrap_or_else(|| Utc::now() - Duration::hours(24));
-    match state.store.summarize_spend(since).await {
-        Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
-        Err(err) => error_response(&err),
-    }
-}
-
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    use crate::config::{UpstreamKeys, UpstreamUrls};
     use crate::db::MemoryStore;
     use crate::types::{
         BudgetPolicy, KillSwitch, ProviderPriority, SpendSummaryRow, TraceArchiveRow,
@@ -450,38 +449,24 @@ mod tests {
     use std::path::PathBuf;
     use tokio::net::TcpListener;
 
-    fn test_admin_config() -> GatewayConfig {
-        GatewayConfig {
-            host: "127.0.0.1".to_owned(),
-            port: 0,
-            proxy_host: "127.0.0.1".to_owned(),
-            proxy_port: 0,
-            database_url: None,
-            catalog_path: PathBuf::from("catalog.json"),
-            admin_token: Some("super-secret-admin".to_owned()),
-            otlp_endpoint: None,
-            seaweedfs_endpoint: None,
-            seaweedfs_bucket: "llm-archive".to_owned(),
-            seaweedfs_access_key: None,
-            seaweedfs_secret_key: None,
-            seaweedfs_region: "us-east-1".to_owned(),
-            ca_cert_path: None,
-            ca_key_path: None,
-            upstream_urls: UpstreamUrls::default(),
-            upstream_keys: UpstreamKeys {
-                openai: None,
-                anthropic: None,
-                google: None,
-                groq: None,
-            },
-            service_name: "llm-gateway-admin-test".to_owned(),
-        }
+    pub(crate) fn test_admin_config() -> GatewayConfig {
+        GatewayConfig::test_default("super-secret-admin", "llm-gateway-admin-test")
+    }
+
+    pub(crate) fn test_catalog() -> Result<Arc<ModelCatalog>, GatewayError> {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json");
+        Ok(Arc::new(ModelCatalog::from_file(&path)?))
     }
 
     #[tokio::test]
     async fn health_ready_and_admin_crud_endpoints() -> Result<(), Box<dyn std::error::Error>> {
         let store = Arc::new(MemoryStore::new());
-        let state = Arc::new(AdminState::new(Arc::new(test_admin_config()), store));
+        let state = Arc::new(AdminState::new(
+            Arc::new(test_admin_config()),
+            store.clone(),
+            store,
+            test_catalog()?,
+        ));
         let app = router(state);
 
         let listener = TcpListener::bind("127.0.0.1:0").await?;
@@ -628,8 +613,13 @@ mod tests {
         let store = Arc::new(MemoryStore::new());
         let sample_pem = "-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n";
         let state = Arc::new(
-            AdminState::new(Arc::new(test_admin_config()), store)
-                .with_ca_cert_pem(sample_pem.to_owned()),
+            AdminState::new(
+                Arc::new(test_admin_config()),
+                store.clone(),
+                store,
+                test_catalog()?,
+            )
+            .with_ca_cert_pem(sample_pem.to_owned()),
         );
         let app = router(state);
 
@@ -651,7 +641,12 @@ mod tests {
     #[tokio::test]
     async fn grok_usage_body_records_the_weekly_plan() -> Result<(), Box<dyn std::error::Error>> {
         let store = Arc::new(MemoryStore::new());
-        let state = Arc::new(AdminState::new(Arc::new(test_admin_config()), store));
+        let state = Arc::new(AdminState::new(
+            Arc::new(test_admin_config()),
+            store.clone(),
+            store,
+            test_catalog()?,
+        ));
         let app = router(state);
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let addr = listener.local_addr()?;

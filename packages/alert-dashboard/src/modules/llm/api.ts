@@ -9,6 +9,7 @@ import { z } from "zod";
 import {
   BudgetPolicySchema,
   CreateVirtualKeyResponseSchema,
+  DailySpendRowSchema,
   KillSwitchSchema,
   ModelAliasSchema,
   ProviderPrioritySchema,
@@ -20,6 +21,7 @@ import {
   TracePayloadHydrationSchema,
   VirtualKeyRecordSchema,
   type CreateVirtualKeyInput,
+  type DailySpendQuery,
   type SetPriorityRequest,
   type SpendQuery,
   type ToggleKeyRequest,
@@ -143,6 +145,13 @@ export const llmQueryKeys = {
     [...llmQueryKeys.all, "trace-payload", traceId, archiveKey ?? ""] as const,
   spend: (params?: SpendQuery) =>
     [...llmQueryKeys.all, "spend", params?.since ?? ""] as const,
+  dailySpend: (params?: DailySpendQuery) =>
+    [
+      ...llmQueryKeys.all,
+      "spend-daily",
+      params?.since ?? "",
+      params?.until ?? "",
+    ] as const,
 };
 
 const REFRESH_MS = 30_000;
@@ -252,6 +261,25 @@ export function llmSpendQuery(params?: SpendQuery) {
     queryKey: llmQueryKeys.spend(params),
     queryFn: ({ signal }) =>
       fetchLlmJson(`/spend${suffix}`, z.array(SpendSummaryRowSchema), signal),
+    retry: false,
+    refetchInterval: REFRESH_MS,
+  });
+}
+
+/** Server-side daily rollup of every spend event; the gateway defaults to the last 30 days. */
+export function llmDailySpendQuery(params?: DailySpendQuery) {
+  const search = new URLSearchParams();
+  if (params?.since !== undefined) search.set("since", params.since);
+  if (params?.until !== undefined) search.set("until", params.until);
+  const suffix = search.size === 0 ? "" : `?${search.toString()}`;
+  return queryOptions({
+    queryKey: llmQueryKeys.dailySpend(params),
+    queryFn: ({ signal }) =>
+      fetchLlmJson(
+        `/spend/daily${suffix}`,
+        z.array(DailySpendRowSchema),
+        signal,
+      ),
     retry: false,
     refetchInterval: REFRESH_MS,
   });

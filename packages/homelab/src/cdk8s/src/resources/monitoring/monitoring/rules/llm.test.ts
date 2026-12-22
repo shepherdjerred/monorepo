@@ -215,7 +215,7 @@ test("covers llm-gateway recording and alert rules using exact metrics from metr
       (match) => match[1] ?? "",
     ),
   );
-  expect(registeredBases.size).toBe(7);
+  expect(registeredBases.size).toBe(8);
 
   const queriedMetrics = new Set(
     rules.flatMap((rule) => {
