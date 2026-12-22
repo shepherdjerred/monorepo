@@ -1,7 +1,6 @@
 import type { Database } from "bun:sqlite";
 
 import type {
-  Prisma,
   PrismaClient,
   SqliteCutoverState,
 } from "#generated/prisma/client/index.js";
@@ -34,154 +33,208 @@ import {
 
 export const HUB_CUTOVER_STATE_KEY = "hub_sqlite_cutover";
 
-const BATCH_SIZE = 250;
-const COPY_TRANSACTION_OPTIONS = {
-  maxWait: 60_000,
-  timeout: 10 * 60_000,
-} as const;
+const COMPACT_BATCH_SIZE = 250;
+const BLOB_BATCH_SIZE = 25;
 
-async function insertInBatches<T>(
-  rows: readonly T[],
-  insertBatch: (batch: T[]) => Promise<unknown>,
-): Promise<number> {
-  for (let offset = 0; offset < rows.length; offset += BATCH_SIZE) {
-    const batch = rows.slice(offset, offset + BATCH_SIZE);
-    await insertBatch([...batch]);
-  }
-  return rows.length;
-}
-
-function selectAll(db: Database, table: string): Record<string, unknown>[] {
+/**
+ * Streams a SQLite table via `query.iterate()` and flushes fixed-size batches
+ * to PostgreSQL so multi-gigabyte legacy databases stay within constant heap.
+ */
+async function streamTableInBatches<T>(options: {
+  readonly db: Database;
+  readonly table: string;
+  readonly batchSize: number;
+  readonly mapRow: (row: Record<string, unknown>) => T;
+  readonly insertBatch: (batch: T[]) => Promise<unknown>;
+}): Promise<number> {
+  const { db, table, batchSize, mapRow, insertBatch } = options;
   if (!sqliteTableExists(db, table)) {
     throw new Error(`Expected SQLite table "${table}" does not exist`);
   }
-  return db
-    .query(`SELECT * FROM "${table}"`)
-    .all()
-    .map((raw) => asRawRecord(raw));
+  let batch: T[] = [];
+  let total = 0;
+  for (const raw of db.query(`SELECT * FROM "${table}"`).iterate()) {
+    batch.push(mapRow(asRawRecord(raw)));
+    if (batch.length >= batchSize) {
+      await insertBatch(batch);
+      total += batch.length;
+      batch = [];
+    }
+  }
+  if (batch.length > 0) {
+    await insertBatch(batch);
+    total += batch.length;
+  }
+  return total;
 }
 
-async function clearTargetTables(tx: Prisma.TransactionClient): Promise<void> {
-  await tx.webhookDeliveryOccurrence.deleteMany();
-  await tx.alertOccurrenceLabel.deleteMany();
-  await tx.alertEvent.deleteMany();
-  await tx.homeAssistantOutbox.deleteMany();
-  await tx.emailOutbox.deleteMany();
-  await tx.webhookDelivery.deleteMany();
-  await tx.snapshotRun.deleteMany();
-  await tx.alertOccurrence.deleteMany();
-  await tx.opsSnapshot.deleteMany();
-  await tx.changeEvent.deleteMany();
-  await tx.viewerCursor.deleteMany();
-  await tx.digestRun.deleteMany();
-  await tx.reportRun.deleteMany();
-  await tx.opsFacet.deleteMany();
-  await tx.archivedSpan.deleteMany();
-  await tx.archivedTrace.deleteMany();
-  await tx.archiveWatermark.deleteMany();
+async function clearTargetTables(prisma: PrismaClient): Promise<void> {
+  await prisma.webhookDeliveryOccurrence.deleteMany();
+  await prisma.alertOccurrenceLabel.deleteMany();
+  await prisma.alertEvent.deleteMany();
+  await prisma.homeAssistantOutbox.deleteMany();
+  await prisma.emailOutbox.deleteMany();
+  await prisma.webhookDelivery.deleteMany();
+  await prisma.snapshotRun.deleteMany();
+  await prisma.alertOccurrence.deleteMany();
+  await prisma.opsSnapshot.deleteMany();
+  await prisma.changeEvent.deleteMany();
+  await prisma.viewerCursor.deleteMany();
+  await prisma.digestRun.deleteMany();
+  await prisma.reportRun.deleteMany();
+  await prisma.opsFacet.deleteMany();
+  await prisma.archivedSpan.deleteMany();
+  await prisma.archivedTrace.deleteMany();
+  await prisma.archiveWatermark.deleteMany();
 }
 
 async function copyAlertTables(
-  tx: Prisma.TransactionClient,
+  prisma: PrismaClient,
   db: Database,
   counts: Record<string, number>,
 ): Promise<void> {
-  counts["AlertOccurrence"] = await insertInBatches(
-    selectAll(db, "AlertOccurrence").map((row) => mapAlertOccurrenceRow(row)),
-    (data) => tx.alertOccurrence.createMany({ data }),
-  );
-  counts["AlertEvent"] = await insertInBatches(
-    selectAll(db, "AlertEvent").map((row) => mapAlertEventRow(row)),
-    (data) => tx.alertEvent.createMany({ data }),
-  );
-  counts["WebhookDelivery"] = await insertInBatches(
-    selectAll(db, "WebhookDelivery").map((row) => mapWebhookDeliveryRow(row)),
-    (data) => tx.webhookDelivery.createMany({ data }),
-  );
-  counts["AlertOccurrenceLabel"] = await insertInBatches(
-    selectAll(db, "AlertOccurrenceLabel").map((row) =>
-      mapAlertOccurrenceLabelRow(row),
-    ),
-    (data) => tx.alertOccurrenceLabel.createMany({ data }),
-  );
-  counts["WebhookDeliveryOccurrence"] = await insertInBatches(
-    selectAll(db, "WebhookDeliveryOccurrence").map((row) =>
-      mapWebhookDeliveryOccurrenceRow(row),
-    ),
-    (data) => tx.webhookDeliveryOccurrence.createMany({ data }),
-  );
-  counts["SnapshotRun"] = await insertInBatches(
-    selectAll(db, "SnapshotRun").map((row) => mapSnapshotRunRow(row)),
-    (data) => tx.snapshotRun.createMany({ data }),
-  );
-  counts["EmailOutbox"] = await insertInBatches(
-    selectAll(db, "EmailOutbox").map((row) => mapEmailOutboxRow(row)),
-    (data) => tx.emailOutbox.createMany({ data }),
-  );
-  counts["HomeAssistantOutbox"] = await insertInBatches(
-    selectAll(db, "HomeAssistantOutbox").map((row) =>
-      mapHomeAssistantOutboxRow(row),
-    ),
-    (data) => tx.homeAssistantOutbox.createMany({ data }),
-  );
+  counts["AlertOccurrence"] = await streamTableInBatches({
+    db,
+    table: "AlertOccurrence",
+    batchSize: COMPACT_BATCH_SIZE,
+    mapRow: mapAlertOccurrenceRow,
+    insertBatch: (data) => prisma.alertOccurrence.createMany({ data }),
+  });
+  counts["AlertEvent"] = await streamTableInBatches({
+    db,
+    table: "AlertEvent",
+    batchSize: COMPACT_BATCH_SIZE,
+    mapRow: mapAlertEventRow,
+    insertBatch: (data) => prisma.alertEvent.createMany({ data }),
+  });
+  counts["WebhookDelivery"] = await streamTableInBatches({
+    db,
+    table: "WebhookDelivery",
+    batchSize: BLOB_BATCH_SIZE,
+    mapRow: mapWebhookDeliveryRow,
+    insertBatch: (data) => prisma.webhookDelivery.createMany({ data }),
+  });
+  counts["AlertOccurrenceLabel"] = await streamTableInBatches({
+    db,
+    table: "AlertOccurrenceLabel",
+    batchSize: COMPACT_BATCH_SIZE,
+    mapRow: mapAlertOccurrenceLabelRow,
+    insertBatch: (data) => prisma.alertOccurrenceLabel.createMany({ data }),
+  });
+  counts["WebhookDeliveryOccurrence"] = await streamTableInBatches({
+    db,
+    table: "WebhookDeliveryOccurrence",
+    batchSize: COMPACT_BATCH_SIZE,
+    mapRow: mapWebhookDeliveryOccurrenceRow,
+    insertBatch: (data) =>
+      prisma.webhookDeliveryOccurrence.createMany({ data }),
+  });
+  counts["SnapshotRun"] = await streamTableInBatches({
+    db,
+    table: "SnapshotRun",
+    batchSize: COMPACT_BATCH_SIZE,
+    mapRow: mapSnapshotRunRow,
+    insertBatch: (data) => prisma.snapshotRun.createMany({ data }),
+  });
+  counts["EmailOutbox"] = await streamTableInBatches({
+    db,
+    table: "EmailOutbox",
+    batchSize: BLOB_BATCH_SIZE,
+    mapRow: mapEmailOutboxRow,
+    insertBatch: (data) => prisma.emailOutbox.createMany({ data }),
+  });
+  counts["HomeAssistantOutbox"] = await streamTableInBatches({
+    db,
+    table: "HomeAssistantOutbox",
+    batchSize: COMPACT_BATCH_SIZE,
+    mapRow: mapHomeAssistantOutboxRow,
+    insertBatch: (data) => prisma.homeAssistantOutbox.createMany({ data }),
+  });
 }
 
 async function copyOpsAndReportTables(
-  tx: Prisma.TransactionClient,
+  prisma: PrismaClient,
   db: Database,
   counts: Record<string, number>,
 ): Promise<void> {
-  counts["OpsSnapshot"] = await insertInBatches(
-    selectAll(db, "OpsSnapshot").map((row) => mapOpsSnapshotRow(row)),
-    (data) => tx.opsSnapshot.createMany({ data }),
-  );
-  counts["ChangeEvent"] = await insertInBatches(
-    selectAll(db, "ChangeEvent").map((row) => mapChangeEventRow(row)),
-    (data) => tx.changeEvent.createMany({ data }),
-  );
-  counts["ViewerCursor"] = await insertInBatches(
-    selectAll(db, "ViewerCursor").map((row) => mapViewerCursorRow(row)),
-    (data) => tx.viewerCursor.createMany({ data }),
-  );
-  counts["DigestRun"] = await insertInBatches(
-    selectAll(db, "DigestRun").map((row) => mapDigestRunRow(row)),
-    (data) => tx.digestRun.createMany({ data }),
-  );
-  counts["ReportRun"] = await insertInBatches(
-    selectAll(db, "ReportRun").map((row) => mapReportRunRow(row)),
-    (data) => tx.reportRun.createMany({ data }),
-  );
-  counts["OpsFacet"] = await insertInBatches(
-    selectAll(db, "OpsFacet").map((row) => mapOpsFacetRow(row)),
-    (data) => tx.opsFacet.createMany({ data }),
-  );
+  counts["OpsSnapshot"] = await streamTableInBatches({
+    db,
+    table: "OpsSnapshot",
+    batchSize: BLOB_BATCH_SIZE,
+    mapRow: mapOpsSnapshotRow,
+    insertBatch: (data) => prisma.opsSnapshot.createMany({ data }),
+  });
+  counts["ChangeEvent"] = await streamTableInBatches({
+    db,
+    table: "ChangeEvent",
+    batchSize: COMPACT_BATCH_SIZE,
+    mapRow: mapChangeEventRow,
+    insertBatch: (data) => prisma.changeEvent.createMany({ data }),
+  });
+  counts["ViewerCursor"] = await streamTableInBatches({
+    db,
+    table: "ViewerCursor",
+    batchSize: COMPACT_BATCH_SIZE,
+    mapRow: mapViewerCursorRow,
+    insertBatch: (data) => prisma.viewerCursor.createMany({ data }),
+  });
+  counts["DigestRun"] = await streamTableInBatches({
+    db,
+    table: "DigestRun",
+    batchSize: BLOB_BATCH_SIZE,
+    mapRow: mapDigestRunRow,
+    insertBatch: (data) => prisma.digestRun.createMany({ data }),
+  });
+  counts["ReportRun"] = await streamTableInBatches({
+    db,
+    table: "ReportRun",
+    batchSize: BLOB_BATCH_SIZE,
+    mapRow: mapReportRunRow,
+    insertBatch: (data) => prisma.reportRun.createMany({ data }),
+  });
+  counts["OpsFacet"] = await streamTableInBatches({
+    db,
+    table: "OpsFacet",
+    batchSize: BLOB_BATCH_SIZE,
+    mapRow: mapOpsFacetRow,
+    insertBatch: (data) => prisma.opsFacet.createMany({ data }),
+  });
 }
 
 async function copyTraceTables(
-  tx: Prisma.TransactionClient,
+  prisma: PrismaClient,
   db: Database,
   counts: Record<string, number>,
 ): Promise<void> {
-  counts["archived_spans"] = await insertInBatches(
-    selectAll(db, "archived_spans").map((row) => mapArchivedSpanRow(row)),
-    (data) => tx.archivedSpan.createMany({ data }),
-  );
-  counts["archived_traces"] = await insertInBatches(
-    selectAll(db, "archived_traces").map((row) => mapArchivedTraceRow(row)),
-    (data) => tx.archivedTrace.createMany({ data }),
-  );
-  counts["archive_watermarks"] = await insertInBatches(
-    selectAll(db, "archive_watermarks").map((row) =>
-      mapArchiveWatermarkRow(row),
-    ),
-    (data) => tx.archiveWatermark.createMany({ data }),
-  );
+  counts["archived_spans"] = await streamTableInBatches({
+    db,
+    table: "archived_spans",
+    batchSize: COMPACT_BATCH_SIZE,
+    mapRow: mapArchivedSpanRow,
+    insertBatch: (data) => prisma.archivedSpan.createMany({ data }),
+  });
+  counts["archived_traces"] = await streamTableInBatches({
+    db,
+    table: "archived_traces",
+    batchSize: COMPACT_BATCH_SIZE,
+    mapRow: mapArchivedTraceRow,
+    insertBatch: (data) => prisma.archivedTrace.createMany({ data }),
+  });
+  counts["archive_watermarks"] = await streamTableInBatches({
+    db,
+    table: "archive_watermarks",
+    batchSize: COMPACT_BATCH_SIZE,
+    mapRow: mapArchiveWatermarkRow,
+    insertBatch: (data) => prisma.archiveWatermark.createMany({ data }),
+  });
 }
 
 /**
- * Copies every row from the staged SQLite ledger and trace index snapshots into
- * PostgreSQL in one transaction, preserving exact IDs, nanosecond timestamps,
- * JSON payloads, and trace rollups.
+ * Streams every row from the staged SQLite ledger and trace index snapshots
+ * into PostgreSQL in bounded batches, preserving exact IDs, nanosecond
+ * timestamps, JSON payloads, and trace rollups. Safe to retry: target tables
+ * are cleared before copying and the cutover marker is written only after
+ * parity verification succeeds.
  */
 export async function copySqliteToPostgres(
   prisma: PrismaClient,
@@ -191,16 +244,14 @@ export async function copySqliteToPostgres(
   },
 ): Promise<HubTableCounts> {
   const counts = emptyTableCounts();
-  await prisma.$transaction(async (tx) => {
-    await clearTargetTables(tx);
-    if (snapshots.ledger !== null) {
-      await copyAlertTables(tx, snapshots.ledger.db, counts);
-      await copyOpsAndReportTables(tx, snapshots.ledger.db, counts);
-    }
-    if (snapshots.traces !== null) {
-      await copyTraceTables(tx, snapshots.traces.db, counts);
-    }
-  }, COPY_TRANSACTION_OPTIONS);
+  await clearTargetTables(prisma);
+  if (snapshots.ledger !== null) {
+    await copyAlertTables(prisma, snapshots.ledger.db, counts);
+    await copyOpsAndReportTables(prisma, snapshots.ledger.db, counts);
+  }
+  if (snapshots.traces !== null) {
+    await copyTraceTables(prisma, snapshots.traces.db, counts);
+  }
   return counts;
 }
 

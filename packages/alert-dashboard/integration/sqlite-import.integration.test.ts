@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Temporal } from "@js-temporal/polyfill";
@@ -8,7 +8,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { toReportRunScalarFields } from "#application/reports/report-mappers";
 import { runHubSqliteCutover } from "#infrastructure/migration/sqlite-import";
-import { stageAndOpenSqlite } from "#infrastructure/migration/sqlite-staging";
+import {
+  cleanupStaleStagingDirs,
+  stageAndOpenSqlite,
+} from "#infrastructure/migration/sqlite-staging";
 import { verifySqliteImportParity } from "#infrastructure/migration/verify-sqlite-import";
 import { FIXTURE_OPS_FACETS } from "#test-fixtures/ops-facets";
 import { fixtureOpsIngest } from "#test-fixtures/ops-snapshot";
@@ -751,5 +754,23 @@ describe("Hub SQLite -> PostgreSQL 18 cutover importer and parity verifier", () 
       tracesPath: "/tmp/hub-definitely-missing-traces.db",
     });
     expect(repeat.action).toBe("skipped_already_completed");
+  });
+
+  it("cleans up stale hub-sqlite-import-* staging dirs without touching sibling entries", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "hub-cleanup-test-"));
+    try {
+      await mkdir(path.join(root, "hub-sqlite-import-old1"));
+      await mkdir(path.join(root, "hub-sqlite-import-old2"));
+      await mkdir(path.join(root, "keep-other-dir"));
+      await Bun.write(path.join(root, "hub-sqlite-import-file"), "keep");
+
+      const removed = await cleanupStaleStagingDirs(root);
+      expect(removed).toBe(2);
+      const entries = await readdir(root);
+      const remaining = entries.toSorted();
+      expect(remaining).toEqual(["hub-sqlite-import-file", "keep-other-dir"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });
