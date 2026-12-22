@@ -126,6 +126,24 @@ describe("bundleLocationIssues", () => {
     },
   );
 
+  test.runIf(process.platform === "win32")(
+    "rejects a Windows directory whose ACL grants access to other local users",
+    async () => {
+      const parent = await temporaryDir();
+      const dir = path.join(parent, "run-shared");
+      await createBundleDirectory(dir);
+      const grant = Bun.spawnSync(
+        ["icacls", dir, "/grant", "*S-1-5-32-545:(OI)(CI)(RX)"],
+        { stdout: "pipe", stderr: "pipe", windowsHide: true },
+      );
+      expect(grant.exitCode).toBe(0);
+      const issues = await bundleLocationIssues(dir);
+      expect(issues).toEqual([
+        expect.stringContaining("grants Windows ACL access to unexpected"),
+      ]);
+    },
+  );
+
   test("rejects a location inside a git checkout", async () => {
     const parent = await temporaryDir();
     await mkdir(path.join(parent, ".git"));

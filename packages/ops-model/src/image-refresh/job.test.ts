@@ -20,6 +20,10 @@ function toPosixPath(filePath: string): string {
   return filePath.replaceAll("\\", "/");
 }
 
+function quoteBashPath(filePath: string): string {
+  return `'${toPosixPath(filePath).replaceAll("'", String.raw`'\''`)}'`;
+}
+
 const request = {
   intentId: "c0c988d5-1111-4111-8111-111111111111",
   runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"a".repeat(64)}`,
@@ -50,9 +54,9 @@ test("refresh runner completes its bootstrap without a GitHub token", async () =
       "utf8",
     );
     const script = source
-      .replaceAll("/usr/local/bin/image-refresh-bun", toPosixPath(fakeBun))
-      .replaceAll("/workspace", toPosixPath(workspace))
-      .replaceAll("/opt/mise", toPosixPath(mise));
+      .replaceAll("/usr/local/bin/image-refresh-bun", quoteBashPath(fakeBun))
+      .replaceAll("/workspace", quoteBashPath(workspace))
+      .replaceAll("/opt/mise", quoteBashPath(mise));
     const scriptFile = path.join(directory, "run.sh");
     await writeFile(scriptFile, script);
     const {
