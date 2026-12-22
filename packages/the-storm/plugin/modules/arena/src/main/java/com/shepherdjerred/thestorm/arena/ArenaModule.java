@@ -21,6 +21,7 @@ import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
 import com.shepherdjerred.thestorm.arena.app.RewardPayer;
 import com.shepherdjerred.thestorm.arena.app.store.ArenaStatsRead;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.arena.ArenaDefinition;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalMapContent;
@@ -189,7 +190,8 @@ public final class ArenaModule implements StormModule {
                   arena.id(), arena.world(), point.x(), point.y(), point.z(), arena.name());
             })
             .toList();
-    liveMap = LiveMapPoints.start(context, "thestorm-arenas", "Arenas", () -> points);
+    liveMap =
+        LiveMapPoints.start(context, "thestorm-arenas", ArenaCopy.mapSetLabel(), () -> points);
   }
 
   @Override

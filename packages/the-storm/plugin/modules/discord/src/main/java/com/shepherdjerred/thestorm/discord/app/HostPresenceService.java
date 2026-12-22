@@ -263,7 +263,7 @@ public final class HostPresenceService {
       trackWatch(join.playerId(), join.playerName(), existingWatch.orElseThrow());
       if (hostPresence.isActiveFor(config.hostUuid())) {
         gateway.dm(
-            owner, "_" + DiscordText.forDiscord(join.playerName()) + " rejoined the server_");
+            owner, DiscordCopy.hostPresenceRejoined(DiscordText.forDiscord(join.playerName())));
       }
     }
   }
@@ -299,12 +299,8 @@ public final class HostPresenceService {
                         && hostPresence.isActiveFor(config.hostUuid())) {
                       gateway.dmNotify(
                           owner,
-                          "**"
-                              + DiscordText.forDiscord(playerName)
-                              + "** just joined The Storm (auto-welcome failed — reply here to"
-                              + " welcome them in Global as "
-                              + config.playerName()
-                              + ").");
+                          DiscordCopy.hostPresenceWelcomeFailed(
+                              DiscordText.forDiscord(playerName), config.playerName()));
                     }
                     return;
                   }
@@ -357,13 +353,10 @@ public final class HostPresenceService {
             });
     gateway.dmNotify(
         owner,
-        "**"
-            + DiscordText.forDiscord(playerName)
-            + "** just joined The Storm! Welcomed in Global as "
-            + config.playerName()
-            + ":\n> "
-            + DiscordText.forDiscord(cleaned)
-            + "\n_Reply here to chat in Global (`!away` / `!back` / `!auto` / `!status`)._");
+        DiscordCopy.hostPresenceWelcomed(
+            DiscordText.forDiscord(playerName),
+            config.playerName(),
+            DiscordText.forDiscord(cleaned)));
   }
 
   /** Handles a human player quitting on the main thread. */
@@ -379,7 +372,7 @@ public final class HostPresenceService {
     if (hostPresence.isActiveFor(config.hostUuid())
         && HostWatchPolicy.isWatched(Optional.ofNullable(activeWatches.get(playerId)), now)) {
       lastWatchedLeave.set(playerName);
-      gateway.dm(owner, "_" + DiscordText.forDiscord(playerName) + " left the server_");
+      gateway.dm(owner, DiscordCopy.hostPresenceLeft(DiscordText.forDiscord(playerName)));
     }
   }
 
@@ -409,10 +402,8 @@ public final class HostPresenceService {
     extendWatch(playerId, playerName, now, watched);
     gateway.dmNotify(
         owner,
-        "**[Global] "
-            + DiscordText.forDiscord(playerName)
-            + "**: "
-            + DiscordText.forDiscord(line.text()));
+        DiscordCopy.hostPresenceForwardedGlobal(
+            DiscordText.forDiscord(playerName), DiscordText.forDiscord(line.text())));
   }
 
   /** Handles in-game {@code /msg XiguaJerred} while virtual presence is active. */
@@ -426,12 +417,10 @@ public final class HostPresenceService {
     extendWatch(message.senderId(), message.senderName(), now, watched);
     gateway.dmNotify(
         owner,
-        "**[DM -> "
-            + config.playerName()
-            + "] "
-            + DiscordText.forDiscord(message.senderName())
-            + "**: "
-            + DiscordText.forDiscord(message.text()));
+        DiscordCopy.hostPresenceForwardedDm(
+            config.playerName(),
+            DiscordText.forDiscord(message.senderName()),
+            DiscordText.forDiscord(message.text())));
   }
 
   /** Handles a private DM sent to the Discord bot. Only the configured host user is accepted. */

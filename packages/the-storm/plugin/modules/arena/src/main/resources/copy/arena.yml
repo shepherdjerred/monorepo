@@ -73,6 +73,14 @@ announce:
   action_watch: "Watch"
   action_join_next: "Join next"
 
+discovery:
+  waiting: "Waiting for players"
+  status_line: "{phase} · {count} players"
+  status_line_progress: "{phase} · {count} players · {progress}"
+
+map:
+  set_label: "Arenas"
+
 boss:
   enraged: "{boss} is enraged! Spells come faster."
   warning_line: "{boss}: {warning}"

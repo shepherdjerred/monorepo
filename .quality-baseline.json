@@ -314,7 +314,7 @@
     "packages/the-storm/plugin/modules/creative/src/main/java/com/shepherdjerred/thestorm/creative/adapter/paper/CreativePlots.java": 1177,
     "packages/the-storm/plugin/modules/creative/src/main/java/com/shepherdjerred/thestorm/creative/adapter/paper/PlotGuard.java": 550,
     "packages/the-storm/plugin/modules/discord/src/main/java/com/shepherdjerred/thestorm/discord/app/DiscordRelay.java": 980,
-    "packages/the-storm/plugin/modules/discord/src/main/java/com/shepherdjerred/thestorm/discord/app/HostPresenceService.java": 603,
+    "packages/the-storm/plugin/modules/discord/src/main/java/com/shepherdjerred/thestorm/discord/app/HostPresenceService.java": 592,
     "packages/the-storm/plugin/modules/discord/src/test/java/com/shepherdjerred/thestorm/discord/app/DiscordRelayTest.java": 893,
     "packages/the-storm/plugin/modules/essentials/src/main/java/com/shepherdjerred/thestorm/essentials/adapter/paper/ModerationCommands.java": 555,
     "packages/the-storm/plugin/modules/essentials/src/main/java/com/shepherdjerred/thestorm/essentials/adapter/paper/StaffCommands.java": 506,

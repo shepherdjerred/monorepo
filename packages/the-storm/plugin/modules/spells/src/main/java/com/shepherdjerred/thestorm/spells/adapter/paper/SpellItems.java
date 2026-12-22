@@ -104,10 +104,8 @@ final class SpellItems implements SpellScrolls {
     var item = scrollOf(spell, amount);
     item.unsetData(DataComponentTypes.USE_COOLDOWN);
     item.setData(DataComponentTypes.ITEM_MODEL, Key.key("minecraft:enchanted_book"));
-    item.setData(DataComponentTypes.ITEM_NAME, Component.text("Spellbook: " + spell.id()));
-    item.setData(
-        DataComponentTypes.LORE,
-        ItemLore.lore(List.of(label("Read to learn this spell permanently"))));
+    item.setData(DataComponentTypes.ITEM_NAME, Component.text(SpellsCopy.itemBookName(spell.id())));
+    item.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(label(SpellsCopy.itemBookLore()))));
     item.editPersistentDataContainer(pdc -> pdc.set(formKey, PersistentDataType.STRING, BOOK));
     return item;
   }

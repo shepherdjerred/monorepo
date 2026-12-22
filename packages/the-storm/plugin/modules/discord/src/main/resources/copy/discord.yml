@@ -55,6 +55,7 @@ relay:
   post_links: "\n[LiveMap]({map}) · [Stats]({stats})"
   staff_warning_shown_now: "shown to them now"
   staff_warning_shown_later: "offline; shown when they next join"
+  town_invited_dm: "You were invited to {town}. Use `/town accept` in game and select the town."
 
 slash:
   list_description: "Who is online on The Storm"
@@ -105,6 +106,7 @@ mail:
   recipient_disabled: "Letters are not available for that player."
   arrived: "A letter from {sender} arrived. /mail"
   sent: "Letter sent to {recipient}."
+  new_mail_dm: "You have new mail in The Storm. Open `/mail` in game."
 
 host_presence:
   forced_off: "Host presence forced **OFF** (`!back` to force on, `!auto` for {start}-{end} {tz})."
@@ -119,3 +121,9 @@ host_presence:
   status_summary: "Host presence: **{state}** | mode: `{mode}` | flag: `{flag}` | schedule: `{start}-{end} {tz}`\nOnline humans ({onlineCount}): {onlineNames}\nWatched players ({watchedCount}): {watchedNames}"
   left_recently: " ({player} left recently)"
   nobody_online: "Nobody is online right now{note} — message not sent. Use `/mail` in Discord if you want to leave them a note."
+  rejoined: "_{player} rejoined the server_"
+  welcome_failed: "**{player}** just joined The Storm (auto-welcome failed — reply here to welcome them in Global as {host})."
+  welcomed: "**{player}** just joined The Storm! Welcomed in Global as {host}:\n> {message}\n_Reply here to chat in Global (`!away` / `!back` / `!auto` / `!status`)._"
+  left: "_{player} left the server_"
+  forwarded_global: "**[Global] {player}**: {message}"
+  forwarded_dm: "**[DM -> {host}] {player}**: {message}"

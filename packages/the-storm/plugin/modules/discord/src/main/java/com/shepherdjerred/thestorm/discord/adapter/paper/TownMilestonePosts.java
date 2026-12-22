@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.discord.app.DmCategory;
 import com.shepherdjerred.thestorm.discord.app.PublicLinks;
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import com.shepherdjerred.thestorm.towns.app.TownMilestones;
 import com.shepherdjerred.thestorm.towns.app.TownRead;
 import net.kyori.adventure.text.Component;
@@ -49,9 +50,7 @@ public final class TownMilestonePosts {
             relay.notifyPlayer(
                 invitee,
                 DmCategory.TOWN_INVITES,
-                "You were invited to "
-                    + DiscordRelay.escape(town)
-                    + ". Use `/town accept` in game and select the town.");
+                DiscordCopy.relayTownInvitedDm(DiscordRelay.escape(town)));
       }
     } catch (RuntimeException e) {
       logger.error(Component.text("discord: posting a town milestone failed"), e);

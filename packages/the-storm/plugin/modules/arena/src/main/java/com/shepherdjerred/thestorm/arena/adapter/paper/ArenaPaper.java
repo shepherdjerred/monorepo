@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.arena.app.RewardPayer;
 import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
 import com.shepherdjerred.thestorm.arena.app.store.RewardStore;
 import com.shepherdjerred.thestorm.arena.app.store.SurvivalProgress;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.arena.ArenaBundle;
 import com.shepherdjerred.thestorm.arena.domain.arena.ArenaDefinition;
 import com.shepherdjerred.thestorm.arena.domain.game.ArenaGame;
@@ -287,13 +288,14 @@ public final class ArenaPaper {
     var status =
         runner
             .publicGame()
-            .map(game ->
-                game.phase().name().toLowerCase(java.util.Locale.ROOT)
-                    + " · "
-                    + game.players().size()
-                    + " players"
-                    + (game.progress().isEmpty() ? "" : " · " + game.progress()))
-            .orElse("Waiting for players");
+            .map(game -> {
+              var phase = game.phase().name().toLowerCase(java.util.Locale.ROOT);
+              return game.progress().isEmpty()
+                  ? ArenaCopy.discoveryStatusLine(phase, game.players().size())
+                  : ArenaCopy.discoveryStatusLineProgress(
+                      phase, game.players().size(), game.progress());
+            })
+            .orElseGet(ArenaCopy::discoveryWaiting);
     return new com.shepherdjerred.thestorm.core.status.GameDiscovery.Game(
         "arena:" + runner.id(),
         runner.world().definition().name(),

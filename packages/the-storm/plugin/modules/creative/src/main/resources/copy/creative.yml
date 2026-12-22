@@ -27,6 +27,7 @@ session:
   return_world_unloaded: "The world you came from is not loaded, so you stay in creative."
   belongings_back: "Your survival belongings are back."
   entered: "You are in Creative. Nothing you pick up here comes back. Type /creative leave (or /spawn) to go back."
+  exit_hint: "Type /creative leave to go back."
   title_subtitle: "/creative leave to return"
   save_failed_returned: "Creative could not save your belongings, so they were returned."
   refusal_already: "You are already in creative. /creative leave returns your survival belongings."

@@ -6,6 +6,7 @@ import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.core.domain.CoreCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -40,8 +41,9 @@ public final class PlayerNameSuggestions {
     ONLINE_AND_OFFLINE_FRIENDS
   }
 
-  private static final LiteralMessage FRIEND = new LiteralMessage("Friend");
-  private static final LiteralMessage OFFLINE_FRIEND = new LiteralMessage("Friend (offline)");
+  private static final LiteralMessage FRIEND = new LiteralMessage(CoreCopy.suggestionsFriend());
+  private static final LiteralMessage OFFLINE_FRIEND =
+      new LiteralMessage(CoreCopy.suggestionsOfflineFriend());
 
   private final Server server;
   private final Optional<Friends> friends;
