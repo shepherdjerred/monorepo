@@ -27,8 +27,11 @@ func (o *reportedObjectStore) ObjectExists(bucket, key string) (exists bool, err
 	return o.AgeObjectStore.ObjectExists(bucket, key)
 }
 
+// GetObject suppresses expected missing-object NotFound errors from Errors
+// reporting because Velero routinely probes optional backup metadata objects,
+// while still returning the NotFound error intact to Velero.
 func (o *reportedObjectStore) GetObject(bucket, key string) (reader io.ReadCloser, err error) {
-	defer er.Observe("object.get", &err)
+	defer er.ObserveAllowNotFound("object.get", &err)
 	reader, err = o.AgeObjectStore.GetObject(bucket, key)
 	if err == nil {
 		reader = &reportedReader{ReadCloser: reader}

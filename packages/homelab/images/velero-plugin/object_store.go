@@ -7,6 +7,7 @@ import (
 	"io"
 	"time"
 
+	er "github.com/openebs/velero-plugin/pkg/errorreporting"
 	"github.com/sirupsen/logrus"
 	"gocloud.dev/blob"
 	"gocloud.dev/gcerrors"
@@ -98,6 +99,14 @@ type decryptedObject struct {
 	object *blob.Reader
 }
 
+func (d *decryptedObject) Read(p []byte) (int, error) {
+	n, err := d.Reader.Read(p)
+	if err != nil && err != io.EOF {
+		return n, er.WithClass(err, er.ClassDecrypt)
+	}
+	return n, err
+}
+
 func (d *decryptedObject) Close() error { return d.object.Close() }
 
 // GetObject returns key's plaintext. Reading to EOF authenticates the whole
@@ -114,7 +123,7 @@ func (o *AgeObjectStore) GetObject(bucket, key string) (io.ReadCloser, error) {
 	plain, err := o.conn.age.decrypt(object)
 	if err != nil {
 		_ = object.Close()
-		return nil, fmt.Errorf("%s: %w", key, err)
+		return nil, er.WithClass(fmt.Errorf("%s: %w", key, err), er.ClassDecrypt)
 	}
 	return &decryptedObject{plain, object}, nil
 }
