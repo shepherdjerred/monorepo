@@ -12,11 +12,15 @@ import {
   listDayArchiveKeys,
   type ProviderTarget,
 } from "#activities/ops/llm-archive/llm-archive-s3.ts";
+import {
+  isLegacyV1Service,
+  normalizeLegacyRowForGateway,
+} from "./gateway-backfill-normalize.ts";
 
 const ARCHIVE_BUCKET = "llm-archive";
 const LEGACY_PREFIX = "llm";
-const BATCH_SIZE = 100;
-const GATEWAY_IMPORT_URL =
+const BATCH_SIZE = 250;
+const DEFAULT_GATEWAY_IMPORT_URL =
   "https://llm-gateway.tailnet-1a49.ts.net/admin/v1/traces/import";
 
 const importCounts = z.object({
@@ -39,6 +43,15 @@ function parseDate(value: string | undefined, name: string): string {
     throw new Error(`--${name} requires a valid UTC date`);
   }
   return value.replaceAll("-", "/");
+}
+
+function parseConcurrency(raw: string | undefined): number {
+  if (raw === undefined) return DOWNLOAD_CONCURRENCY;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 1 || parsed > 128) {
+    throw new Error("--concurrency must be an integer between 1 and 128");
+  }
+  return parsed;
 }
 
 async function readRow(
@@ -65,12 +78,12 @@ async function readRow(
   });
   if (row === null) {
     throw new Error(
-      "A listed legacy archive object does not contain a valid span",
+      `A listed legacy archive object does not contain a valid span: ${s3Key}`,
     );
   }
 
   return {
-    ...row,
+    ...normalizeLegacyRowForGateway(row),
     sha256: createHash("sha256").update(compressedBytes).digest("hex"),
   };
 }
@@ -79,10 +92,11 @@ async function readBatch(
   s3: LlmArchiveS3Sender,
   target: ProviderTarget,
   keys: readonly string[],
+  concurrency: number,
 ) {
   const rows: Awaited<ReturnType<typeof readRow>>[] = [];
-  for (let offset = 0; offset < keys.length; offset += DOWNLOAD_CONCURRENCY) {
-    const chunk = keys.slice(offset, offset + DOWNLOAD_CONCURRENCY);
+  for (let offset = 0; offset < keys.length; offset += concurrency) {
+    const chunk = keys.slice(offset, offset + concurrency);
     rows.push(
       ...(await Promise.all(chunk.map((key) => readRow(s3, target, key)))),
     );
@@ -91,10 +105,11 @@ async function readBatch(
 }
 
 async function postBatch(
+  importUrl: string,
   token: string,
   rows: Awaited<ReturnType<typeof readBatch>>,
 ) {
-  const response = await fetch(GATEWAY_IMPORT_URL, {
+  const response = await fetch(importUrl, {
     method: "POST",
     headers: {
       authorization: `Bearer ${token}`,
@@ -102,11 +117,13 @@ async function postBatch(
     },
     body: JSON.stringify({ archiveBucket: ARCHIVE_BUCKET, rows }),
     redirect: "error",
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(60_000),
   });
   if (!response.ok) {
+    const detailText = await response.text();
+    const detail = detailText.slice(0, 400);
     throw new Error(
-      `Gateway trace import returned HTTP ${String(response.status)}`,
+      `Gateway trace import returned HTTP ${String(response.status)}: ${detail}`,
     );
   }
   const counts = importCounts.parse(await response.json());
@@ -122,13 +139,15 @@ const { values } = parseArgs({
   options: {
     from: { type: "string" },
     through: { type: "string" },
+    service: { type: "string" },
+    concurrency: { type: "string" },
     apply: { type: "boolean" },
     help: { type: "boolean" },
   },
 });
 if (values.help === true) {
   process.stdout.write(
-    "gateway-backfill --from YYYY-MM-DD --through YYYY-MM-DD [--apply]\n",
+    "gateway-backfill --from YYYY-MM-DD --through YYYY-MM-DD [--service NAME] [--concurrency N] [--apply]\n",
   );
   process.exit(0);
 }
@@ -138,7 +157,14 @@ const through = parseDate(values.through, "through");
 if (from > through) {
   throw new Error("--from must be on or before --through");
 }
+const concurrency = parseConcurrency(values.concurrency);
+const serviceFilter = values.service?.trim();
 const apply = values.apply === true;
+const rawImportUrl = Bun.env["LLM_GATEWAY_IMPORT_URL"]?.trim();
+const importUrl =
+  rawImportUrl !== undefined && rawImportUrl !== ""
+    ? rawImportUrl
+    : DEFAULT_GATEWAY_IMPORT_URL;
 const token = apply ? Bun.env["LLM_GATEWAY_ADMIN_TOKEN"]?.trim() : undefined;
 if (apply && (token === undefined || token === "")) {
   throw new Error("LLM_GATEWAY_ADMIN_TOKEN is required for --apply");
@@ -156,7 +182,9 @@ async function processTargetDay(options: {
   s3: LlmArchiveS3Sender;
   target: ProviderTarget;
   day: string;
+  importUrl: string;
   token: string | undefined;
+  concurrency: number;
   totals: BackfillTotals;
   manifest: ReturnType<typeof createHash>;
 }) {
@@ -169,13 +197,18 @@ async function processTargetDay(options: {
       limit: BATCH_SIZE,
       startAfterKey,
     });
-    const rows = await readBatch(options.s3, options.target, page.keys);
+    const rows = await readBatch(
+      options.s3,
+      options.target,
+      page.keys,
+      options.concurrency,
+    );
     for (const row of rows) {
       options.manifest.update(row.s3Key).update("\0").update(row.sha256);
     }
     options.totals.sourceRows += rows.length;
     if (options.token !== undefined && rows.length > 0) {
-      const counts = await postBatch(options.token, rows);
+      const counts = await postBatch(options.importUrl, options.token, rows);
       options.totals.insertedTraces += counts.inserted_traces;
       options.totals.updatedTraces += counts.updated_traces;
       options.totals.insertedSpendEvents += counts.inserted_spend_events;
@@ -204,6 +237,14 @@ for (const target of await enumerateProviderTargets(
   ARCHIVE_BUCKET,
   LEGACY_PREFIX,
 )) {
+  if (!isLegacyV1Service(target.service)) continue;
+  if (
+    serviceFilter !== undefined &&
+    serviceFilter !== "" &&
+    target.service !== serviceFilter
+  ) {
+    continue;
+  }
   const days = await enumerateDateKeys(
     s3,
     ARCHIVE_BUCKET,
@@ -212,7 +253,16 @@ for (const target of await enumerateProviderTargets(
   );
   for (const day of days) {
     if (day > through) break;
-    await processTargetDay({ s3, target, day, token, totals, manifest });
+    await processTargetDay({
+      s3,
+      target,
+      day,
+      importUrl,
+      token,
+      concurrency,
+      totals,
+      manifest,
+    });
   }
 }
 process.stdout.write(
@@ -220,6 +270,7 @@ process.stdout.write(
     mode: apply ? "apply" : "dry-run",
     from: values.from,
     through: values.through,
+    service: serviceFilter ?? null,
     ...totals,
     unpricedRows: token === undefined ? null : totals.unpricedRows,
     manifestSha256: manifest.digest("hex"),
