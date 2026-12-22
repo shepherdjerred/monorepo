@@ -1,8 +1,11 @@
 /*
- * Inter is bundled through Fontsource. Berkeley Mono ships from `./fonts`;
- * the relative URLs let each app's bundler emit the files as hashed assets.
+ * Inter, EB Garamond and Crimson Pro are bundled through Fontsource.
+ * Berkeley Mono ships from `./fonts`; the relative URLs let each app's
+ * bundler emit the files as hashed assets.
  */
 @import "@fontsource-variable/inter" layer(ui.tokens);
+@import "@fontsource-variable/eb-garamond" layer(ui.tokens);
+@import "@fontsource-variable/crimson-pro" layer(ui.tokens);
 
 @layer ui.tokens {
   @font-face {
@@ -22,6 +25,12 @@
     --ui-font-sans:
       "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
       sans-serif;
+    --ui-font-display:
+      "EB Garamond Variable", "EB Garamond", Palatino, "Palatino Linotype",
+      Georgia, serif;
+    --ui-font-serif:
+      "Crimson Pro Variable", "Crimson Pro", Palatino, "Palatino Linotype",
+      "Book Antiqua", Georgia, serif;
     --ui-font-mono: "Berkeley Mono", ui-monospace, "SF Mono", Menlo, monospace;
   }
 }

@@ -19,6 +19,39 @@ export const SYSTEM_ACTOR = {
 } as const;
 export const CLEANUP_EVENT = "maintenance.cleanup";
 
+async function queryMaintenanceGauges(deps: Deps) {
+  const settle = await deps.settings.value("feedbackSettleSeconds");
+  const [undelivered, oldest, cleanup] = await Promise.all([
+    deps.db.$queryRaw<{ n: number }[]>`
+      SELECT COUNT(*)::int AS "n" FROM "Comment" c
+      JOIN "Thread" t ON t."id" = c."threadId" AND t."state" = 'open'
+      JOIN "Board" b ON b."id" = t."boardId" AND b."archivedAt" IS NULL AND b."expiredAt" IS NULL
+      JOIN "Actor" a ON a."id" = c."authorId" AND a."kind" = 'human'
+      LEFT JOIN "Delivery" d ON d."commentId" = c."id"
+      WHERE d."commentId" IS NULL
+        AND c."updatedAt" <= ${new Date(deps.now().getTime() - settle * 1000)}`,
+    deps.db.$queryRaw<{ seconds: number | null }[]>`
+      SELECT EXTRACT(EPOCH FROM (${deps.now()} - MIN(c."createdAt")))::float AS "seconds"
+      FROM "Comment" c
+      JOIN "Thread" t ON t."id" = c."threadId" AND t."state" = 'open'
+      JOIN "Board" b ON b."id" = t."boardId" AND b."archivedAt" IS NULL AND b."expiredAt" IS NULL
+      JOIN "Actor" a ON a."id" = c."authorId" AND a."kind" = 'human'
+      LEFT JOIN "Delivery" d ON d."commentId" = c."id"
+      WHERE d."commentId" IS NULL OR d."handledAt" IS NULL`,
+    deps.db.event.findFirst({
+      where: { kind: CLEANUP_EVENT },
+      orderBy: { seq: "desc" },
+      select: { occurredAt: true },
+    }),
+  ]);
+  return {
+    undeliveredComments: undelivered[0]?.n ?? 0,
+    oldestUnhandledSeconds: oldest[0]?.seconds ?? 0,
+    cleanupLastSuccessSeconds:
+      cleanup === null ? 0 : Math.floor(cleanup.occurredAt.getTime() / 1000),
+  };
+}
+
 export function createMaintenance(deps: Deps) {
   const { db } = deps;
   /** Where the next orphan sweep resumes; null starts over. */
@@ -266,37 +299,6 @@ export function createMaintenance(deps: Deps) {
     },
 
     /** Gauges for `/metrics`: backlog of feedback and the last good cleanup. */
-    async gauges() {
-      const settle = await deps.settings.value("feedbackSettleSeconds");
-      const [undelivered, oldest, cleanup] = await Promise.all([
-        db.$queryRaw<{ n: number }[]>`
-          SELECT COUNT(*)::int AS "n" FROM "Comment" c
-          JOIN "Thread" t ON t."id" = c."threadId" AND t."state" = 'open'
-          JOIN "Actor" a ON a."id" = c."authorId" AND a."kind" = 'human'
-          LEFT JOIN "Delivery" d ON d."commentId" = c."id"
-          WHERE d."commentId" IS NULL
-            AND c."updatedAt" <= ${new Date(deps.now().getTime() - settle * 1000)}`,
-        db.$queryRaw<{ seconds: number | null }[]>`
-          SELECT EXTRACT(EPOCH FROM (${deps.now()} - MIN(c."createdAt")))::float AS "seconds"
-          FROM "Comment" c
-          JOIN "Thread" t ON t."id" = c."threadId" AND t."state" = 'open'
-          JOIN "Actor" a ON a."id" = c."authorId" AND a."kind" = 'human'
-          LEFT JOIN "Delivery" d ON d."commentId" = c."id"
-          WHERE d."commentId" IS NULL OR d."handledAt" IS NULL`,
-        db.event.findFirst({
-          where: { kind: CLEANUP_EVENT },
-          orderBy: { seq: "desc" },
-          select: { occurredAt: true },
-        }),
-      ]);
-      return {
-        undeliveredComments: undelivered[0]?.n ?? 0,
-        oldestUnhandledSeconds: oldest[0]?.seconds ?? 0,
-        cleanupLastSuccessSeconds:
-          cleanup === null
-            ? 0
-            : Math.floor(cleanup.occurredAt.getTime() / 1000),
-      };
-    },
+    gauges: () => queryMaintenanceGauges(deps),
   };
 }

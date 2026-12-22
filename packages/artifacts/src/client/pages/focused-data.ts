@@ -22,6 +22,48 @@ function shortLabelFor(title: string, index: number): string {
   return match?.[1] ?? String(index + 1);
 }
 
+function buildSiblings(
+  boardData: Parameters<typeof frameModels>[0] | undefined,
+): readonly BoardSibling[] {
+  if (boardData === undefined) return [];
+  const orderedFrames = readingOrder(frameModels(boardData));
+  const seen = new Set<string>();
+  const ordered: { readonly id: string; readonly title: string }[] = [];
+  for (const frame of orderedFrames) {
+    seen.add(frame.id);
+    ordered.push({ id: frame.id, title: frame.summary.title });
+  }
+  for (const item of boardData.artifacts) {
+    if (!seen.has(item.id)) {
+      ordered.push({ id: item.id, title: item.title });
+    }
+  }
+  return ordered.map((item, index) => ({
+    id: item.id,
+    title: item.title,
+    shortLabel: shortLabelFor(item.title, index),
+  }));
+}
+
+function selectShownVersion(
+  sorted: readonly VersionSummary[],
+  requestedVersion: number,
+  currentVersion: VersionSummary | null | undefined,
+): VersionSummary | undefined {
+  if (!Number.isNaN(requestedVersion)) {
+    const match = sorted.find(
+      (candidate) => candidate.number === requestedVersion,
+    );
+    if (match !== undefined) return match;
+  }
+  const currentId = currentVersion?.id;
+  return (
+    sorted.find((candidate) => candidate.id === currentId) ??
+    currentVersion ??
+    sorted[0]
+  );
+}
+
 /**
  * Everything the focused view reads: the artifact, its versions newest first,
  * the version the `?v=` parameter selects (the current one by default), that
@@ -42,11 +84,11 @@ export function useFocusedData(artifactId: string, requestedVersion: number) {
     () => [...(versions.data ?? [])].sort((a, b) => b.number - a.number),
     [versions.data],
   );
-  const currentId = artifact.data?.currentVersion?.id;
-  const shown: VersionSummary | undefined =
-    sorted.find((candidate) => candidate.number === requestedVersion) ??
-    sorted.find((candidate) => candidate.id === currentId) ??
-    sorted[0];
+  const shown = selectShownVersion(
+    sorted,
+    requestedVersion,
+    artifact.data?.currentVersion,
+  );
   const isCurrent =
     shown !== undefined && shown.id === artifact.data?.current?.id;
   const other = useVersion(isCurrent ? undefined : shown?.id);
@@ -60,27 +102,7 @@ export function useFocusedData(artifactId: string, requestedVersion: number) {
     [threads.data],
   );
 
-  const siblings = useMemo<readonly BoardSibling[]>(() => {
-    if (board.data === undefined) return [];
-    const orderedFrames = readingOrder(frameModels(board.data));
-    const seen = new Set<string>();
-    const ordered: { readonly id: string; readonly title: string }[] = [];
-    for (const frame of orderedFrames) {
-      seen.add(frame.id);
-      ordered.push({ id: frame.id, title: frame.summary.title });
-    }
-    for (const item of board.data.artifacts) {
-      if (!seen.has(item.id)) {
-        ordered.push({ id: item.id, title: item.title });
-      }
-    }
-    return ordered.map((item, index) => ({
-      id: item.id,
-      title: item.title,
-      shortLabel: shortLabelFor(item.title, index),
-    }));
-  }, [board.data]);
-
+  const siblings = useMemo(() => buildSiblings(board.data), [board.data]);
   const siblingIndex = useMemo(
     () => siblings.findIndex((sibling) => sibling.id === artifactId),
     [siblings, artifactId],

@@ -20,6 +20,41 @@ export function clampUnit(value: number): number {
   return clamp(value, 0, 1);
 }
 
+export type ZoomView = {
+  readonly scale: number;
+  readonly x: number;
+  readonly y: number;
+};
+
+/**
+ * Zoom around a client point so the point under the cursor stays stationary.
+ * `origin` is the viewport box center before transform; when `snapHomeAtMin`
+ * is true, hitting `minScale` resets translation back to `{ x: 0, y: 0 }`.
+ */
+export function zoomViewAt(
+  view: ZoomView,
+  options: {
+    readonly factor: number;
+    readonly cursor: Point;
+    readonly origin: Point;
+    readonly minScale: number;
+    readonly maxScale: number;
+    readonly snapHomeAtMin?: boolean;
+  },
+): ZoomView {
+  const { factor, cursor, origin, minScale, maxScale, snapHomeAtMin } = options;
+  const scale = clamp(view.scale * factor, minScale, maxScale);
+  if (snapHomeAtMin === true && scale === minScale) {
+    return { scale: minScale, x: 0, y: 0 };
+  }
+  const ratio = scale / view.scale;
+  return {
+    scale,
+    x: cursor.x - origin.x - (cursor.x - origin.x - view.x) * ratio,
+    y: cursor.y - origin.y - (cursor.y - origin.y - view.y) * ratio,
+  };
+}
+
 export function contains(rect: Rect, point: Point): boolean {
   return (
     point.x >= rect.left &&

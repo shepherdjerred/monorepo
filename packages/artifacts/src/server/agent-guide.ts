@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ALLOWED_CDN_ORIGINS } from "#shared/contract.ts";
 
 /** Bumped whenever the guide changes in a way an agent must re-read. */
-export const GUIDE_VERSION = 2;
+export const GUIDE_VERSION = 3;
 
 export const GUIDE_REFERENCES = [
   "publishing",
@@ -73,9 +73,20 @@ toolkit artifacts publish <path...> [--board <slug>] [--title T] [--note-file F]
   stay on those versions and show as "on v1".
 - \`--note-file\` is a short markdown note shown with the version: what changed, what to look at.
 - \`--viewport WxH\` fixes the size an HTML page is shown at. Set it for every UI concept.
-- The kind follows the entry file: html, site, image, video, pdf, markdown (renders fenced
-  \`\`\`mermaid blocks inline), cast (\`.cast\`), mermaid (\`.mmd\`), or file (a download).
+- The kind follows the entry file: html, site, image, video, pdf, markdown (renders LessWrong-style
+  editorial serif prose, GitHub \`> [!IMPORTANT]\` and \`:::\` admonitions, syntax-highlighted code,
+  KaTeX math, and zoomable inline \`\`\`mermaid blocks), cast (\`.cast\`), mermaid (\`.mmd\`), or file
+  (syntax-highlighted preview for text/source files <= 1 MiB, download otherwise).
 - Re-running the same publish resends only the missing files.
+
+## Visual Craft & Medium Selection
+
+- Publish plans, RFCs, architecture specs, postmortems and reports as **Markdown** (which now
+  typesets automatically in formal editorial serif with diagrams, callouts, math and syntax
+  highlighting) or **Typst PDF** — never as dark-mode HTML card grids.
+- Reserve HTML/site artifacts for genuine UI mockups, interactive prototypes and data dashboards.
+- For Mermaid blocks, avoid bare semicolons (\`;\`) in \`sequenceDiagram\`, quote node labels
+  containing parentheses or brackets (\`A["Label (info)"]\`), and verify the diagram compiles cleanly.
 
 Limits: ${mib(limits.maxFileBytes)} per file, ${mib(limits.maxVersionBytes)} per version, ${String(limits.maxFiles)} files per version.
 Paths must be relative, with no \`..\`, no backslashes and no leading underscore.
@@ -93,6 +104,10 @@ one board, side by side. If Jerred asks for a specific number, publish that numb
   for desktop).
 - Keep concepts different in kind, not in colour. Say in the note what each one bets on.
 - Make each concept self-contained and viewable on its own: no shared state between them.
+- Default HTML UI concepts to a clean, calm light editorial surface (unless dark mode is the
+  explicit subject), a restrained neutral palette with at most 1–2 muted accents, real serif/sans/mono
+  typography, and zero AI-slop clichés (no neon glowing borders, rainbow category stripes, emoji-pill
+  badges, or dark dashboard card grids for text proposals).
 - When Jerred picks one, stop branching and publish the next version of that one (\`--version-of <id>\`).
 `;
 }

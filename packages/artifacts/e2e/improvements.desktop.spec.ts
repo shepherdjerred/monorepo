@@ -4,13 +4,11 @@
  * and collapsible resolved threads, persistent comment mode, scroll
  * preservation + delta flash on live updates, and Markdown Patience diffing.
  */
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { expect, test } from "@playwright/test";
 import {
   agentApi,
   commentWithMode,
+  createTempFixtureDir,
   enterCommentMode,
   openFocused,
   resetAndSeed,
@@ -18,22 +16,20 @@ import {
 import { publishFixture, type SeededBoards } from "./seed.ts";
 
 let seeded: SeededBoards;
-let scratchDir: string;
+let tempDir: Awaited<ReturnType<typeof createTempFixtureDir>>;
 
 test.beforeAll(async ({ baseURL }) => {
   test.setTimeout(120_000);
   seeded = await resetAndSeed(baseURL);
-  scratchDir = await mkdtemp(path.join(tmpdir(), "artifacts-e2e-"));
+  tempDir = await createTempFixtureDir("artifacts-e2e-");
 });
 
 test.afterAll(async () => {
-  await rm(scratchDir, { recursive: true, force: true });
+  await tempDir.cleanup();
 });
 
 async function writeTempFile(name: string, content: string): Promise<string> {
-  const filePath = path.join(scratchDir, name);
-  await Bun.write(filePath, content);
-  return filePath;
+  return await tempDir.write(name, content);
 }
 
 test.describe("artifacts iteration improvements @desktop", () => {

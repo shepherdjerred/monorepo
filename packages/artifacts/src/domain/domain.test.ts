@@ -481,6 +481,32 @@ describe("board operations", () => {
     ]);
     expect(next.launch).toEqual({ view: "focused" });
   });
+  it("auto-focuses on the first frame and flips back to canvas on the second or when a note is added", () => {
+    const first = applyBoardOps(EMPTY_BOARD_INDEX, [
+      { op: "placeFrame", artifactId: A, w: 1200, h: 800 },
+    ]);
+    expect(first.launch).toEqual({ view: "focused", artifactId: A });
+    const second = applyBoardOps(first, [
+      { op: "placeFrame", artifactId: B, w: 1200, h: 800 },
+    ]);
+    expect(second.launch).toEqual({ view: "canvas" });
+    const note = {
+      type: "sticky",
+      page: 0,
+      x: 10,
+      y: 20,
+      w: 180,
+      h: 120,
+      text: "Check layout",
+    } as const;
+    const withNote = applyBoardOps(first, [{ op: "putNote", id: "n1", note }]);
+    expect(withNote.launch).toEqual({ view: "canvas" });
+    const batched = applyBoardOps(EMPTY_BOARD_INDEX, [
+      { op: "placeFrame", artifactId: A, w: 1200, h: 800 },
+      { op: "putNote", id: "n1", note },
+    ]);
+    expect(batched.launch).toEqual({ view: "canvas" });
+  });
 });
 
 describe("mermaid fit", () => {

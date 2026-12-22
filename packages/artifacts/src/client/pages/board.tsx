@@ -1,9 +1,9 @@
 import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { ButtonLink, HeaderBar, State } from "@shepherdjerred/console-ui";
 import { ListIcon } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { RouterLink, useRouteSearch } from "@shepherdjerred/console-client";
-import { Navigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { useCreateThread } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { useBoard, useBoardThreads } from "#client/data/queries.ts";
@@ -32,6 +32,7 @@ import { boardSearch, slugOf } from "#client/search.ts";
 export function BoardPage(): React.JSX.Element {
   const slug = slugOf(useParams({ strict: false }));
   const { view } = useRouteSearch(boardSearch);
+  const navigate = useNavigate();
   useLiveUpdates(slug);
   const board = useBoard(slug);
   const threads = useBoardThreads(slug);
@@ -78,6 +79,31 @@ export function BoardPage(): React.JSX.Element {
     [pins],
   );
 
+  // A board launched on one artifact (or holding a single artifact with no
+  // canvas notes) opens focused by default; `?view=canvas` forces the canvas.
+  const redirectTarget = useMemo(() => {
+    if (view === "canvas" || board.data === undefined) return null;
+    const { launch, notes } = board.data.index;
+    const hasNotes = Object.keys(notes).length > 0;
+    if (hasNotes) return null;
+    if (launch.view === "focused" && launch.artifactId !== undefined) {
+      return launch.artifactId;
+    }
+    if (frames.length === 1) {
+      return frames[0]?.id ?? null;
+    }
+    return null;
+  }, [board.data, frames, view]);
+
+  useEffect(() => {
+    if (redirectTarget === null) return;
+    void navigate({
+      to: "/a/$artifactId",
+      params: { artifactId: redirectTarget },
+      replace: true,
+    });
+  }, [navigate, redirectTarget]);
+
   if (board.isError)
     return (
       <main id="content" tabIndex={-1}>
@@ -94,22 +120,13 @@ export function BoardPage(): React.JSX.Element {
         </State>
       </main>
     );
-  if (board.data === undefined)
+  if (redirectTarget !== null || board.data === undefined)
     return (
       <main id="content" tabIndex={-1}>
         <HeaderBar title="Board" />
         <State kind="loading">Loading…</State>
       </main>
     );
-
-  // A board launched on one artifact opens on it; `?view=canvas` shows the canvas.
-  const { launch } = board.data.index;
-  if (
-    view !== "canvas" &&
-    launch.view === "focused" &&
-    launch.artifactId !== undefined
-  )
-    return <Navigate replace to={`/a/${launch.artifactId}`} />;
 
   return (
     <main

@@ -149,7 +149,7 @@
     "packages/alert-dashboard/src/styles/reports.css": 620,
     "packages/arcade/packages/frontend/src/style.css": 1324,
     "packages/artifacts/src/client/styles/canvas.css": 524,
-    "packages/artifacts/src/client/styles/viewers.css": 784,
+    "packages/artifacts/src/client/styles/viewers.css": 683,
     "packages/charts/src/storage.rs": 594,
     "packages/charts/tests/http_integration_test.rs": 595,
     "packages/ci-cache/src/store.rs": 1292,

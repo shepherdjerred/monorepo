@@ -1,10 +1,11 @@
 import { Button, State } from "@shepherdjerred/console-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  clamp,
   contains,
   denormalizeInRect,
   normalizeInRect,
+  zoomViewAt,
+  type ZoomView,
 } from "#client/lib/geometry.ts";
 import {
   contentFileUrl,
@@ -15,28 +16,26 @@ import { useAdapterRegistration } from "./use-adapter-registration.ts";
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 8;
-
-type View = { readonly scale: number; readonly x: number; readonly y: number };
-const HOME: View = { scale: 1, x: 0, y: 0 };
+const HOME: ZoomView = { scale: 1, x: 0, y: 0 };
 
 /**
  * Zoom around a client point: the point under the cursor stays under it.
  * `origin` is the image box's center before any transform.
  */
 export function zoomAt(
-  view: View,
+  view: ZoomView,
   factor: number,
   cursor: { x: number; y: number },
   origin: { x: number; y: number },
-): View {
-  const scale = clamp(view.scale * factor, MIN_ZOOM, MAX_ZOOM);
-  if (scale === MIN_ZOOM) return HOME;
-  const ratio = scale / view.scale;
-  return {
-    scale,
-    x: cursor.x - origin.x - (cursor.x - origin.x - view.x) * ratio,
-    y: cursor.y - origin.y - (cursor.y - origin.y - view.y) * ratio,
-  };
+): ZoomView {
+  return zoomViewAt(view, {
+    factor,
+    cursor,
+    origin,
+    minScale: MIN_ZOOM,
+    maxScale: MAX_ZOOM,
+    snapHomeAtMin: true,
+  });
 }
 
 export function ImageViewer({
@@ -48,7 +47,7 @@ export function ImageViewer({
 }: ViewerProps): React.JSX.Element {
   const imageRef = useRef<HTMLImageElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>(HOME);
+  const [view, setView] = useState<ZoomView>(HOME);
   const viewRef = useRef(view);
   viewRef.current = view;
   const src = contentFileUrl(version, version.entryPath);

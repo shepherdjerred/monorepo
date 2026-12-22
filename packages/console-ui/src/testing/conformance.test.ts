@@ -16,6 +16,8 @@ describe("scanStylesheet", () => {
       :root { --ui-bg: #fff; --app-tint: rgb(0 0 0 / 0.1); }
       .app-title { font-family: Georgia, serif; color: white; }
       .app-mono { font: 12px var(--ui-font-mono); background: var(--ui-panel); }
+      .app-serif { font-family: var(--ui-font-serif); }
+      .app-display { font-family: var(--ui-font-display); }
       .app-quote::before { content: "#abc"; }
     `);
     expect(Object.fromEntries(found)).toEqual({

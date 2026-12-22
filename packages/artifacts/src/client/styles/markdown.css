@@ -1,0 +1,424 @@
+/*
+ * LessWrong-inspired editorial Markdown viewer, hover-reveal TOC rail,
+ * admonitions, Shiki code blocks, Mermaid figure & lightbox, and source file
+ * previews. Every rule lives inside `@layer ui.app` and draws colours and type
+ * exclusively from `@shepherdjerred/console-ui` tokens.
+ */
+@layer ui.app {
+  /* ── Markdown scroll container & reading column ────────────────────────── */
+  .ar-md-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    container-type: inline-size;
+  }
+
+  .ar-md-scroll {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    background: var(--ui-panel);
+  }
+
+  .ar-md-shell {
+    position: relative;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 40px 24px 96px;
+  }
+
+  .ar-md {
+    max-width: 682px;
+    margin: 0 auto;
+    color: var(--ui-ink);
+    font-family: var(--ui-font-serif);
+    font-size: 1.1375rem;
+    line-height: 1.43;
+    overflow-wrap: break-word;
+  }
+
+  /* ── Hover-reveal left vertical progress-line TOC rail ─────────────────── */
+  .ar-md-toc {
+    display: none;
+  }
+
+  @container (width > 1120px) {
+    .ar-md-toc {
+      position: fixed;
+      top: calc(var(--ar-inset-top, 56px) + 32px);
+      left: 18px;
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      width: 236px;
+      max-height: calc(100dvh - 140px);
+      overflow-y: auto;
+      padding: 8px 10px 8px 0;
+      border-radius: var(--ui-radius-md);
+      font-family: var(--ui-font-sans);
+    }
+
+    .ar-md-toc:hover,
+    .ar-md-toc:focus-within {
+      background: color-mix(in srgb, var(--ui-panel) 94%, transparent);
+    }
+  }
+
+  .ar-md-toc-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ar-md-toc-link {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    width: 100%;
+    padding: 4px 6px 4px 0;
+    border: 0;
+    border-radius: var(--ui-radius-xs);
+    background: transparent;
+    color: var(--ui-muted);
+    font-family: var(--ui-font-sans);
+    font-size: 0.82rem;
+    line-height: 1.36;
+    text-align: left;
+    cursor: pointer;
+    transition: color 140ms ease;
+  }
+
+  .ar-md-toc-l3 .ar-md-toc-link {
+    font-size: 0.77rem;
+  }
+
+  .ar-md-toc-l3 .ar-md-toc-label {
+    padding-left: 10px;
+  }
+
+  .ar-md-toc-rail {
+    flex: 0 0 2px;
+    margin: 2px 0;
+    border-radius: var(--ui-radius-xs);
+    background: var(--ui-btn-edge);
+    transition: background-color 140ms ease;
+  }
+
+  .ar-md-toc-active .ar-md-toc-rail {
+    background: var(--ui-ink);
+  }
+
+  .ar-md-toc-active .ar-md-toc-link {
+    color: var(--ui-ink);
+    font-weight: 500;
+  }
+
+  .ar-md-toc-link:hover {
+    color: var(--ui-accent);
+  }
+
+  .ar-md-toc-label {
+    opacity: 0;
+    transform: translateX(-4px);
+    transition:
+      opacity 160ms ease,
+      transform 160ms ease;
+    pointer-events: none;
+  }
+
+  .ar-md-toc:hover .ar-md-toc-label,
+  .ar-md-toc:focus-within .ar-md-toc-label,
+  .ar-md-toc-pinned .ar-md-toc-label {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  .ar-md-toc-pin {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    align-self: flex-start;
+    margin: 8px 0 0 14px;
+    padding: 3px 7px;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-panel);
+    color: var(--ui-muted);
+    font-family: var(--ui-font-sans);
+    font-size: 0.7rem;
+    cursor: pointer;
+    opacity: 0;
+    transition:
+      opacity 160ms ease,
+      color 120ms ease,
+      border-color 120ms ease;
+  }
+
+  .ar-md-toc:hover .ar-md-toc-pin,
+  .ar-md-toc:focus-within .ar-md-toc-pin,
+  .ar-md-toc-pinned .ar-md-toc-pin {
+    opacity: 1;
+  }
+
+  .ar-md-toc-pin:hover,
+  .ar-md-toc-pin[aria-pressed="true"] {
+    border-color: var(--ui-accent);
+    color: var(--ui-accent);
+  }
+
+  /* ── Headings (unbolded classical display serif matching LessWrong) ─────── */
+  .ar-md h1,
+  .ar-md h2,
+  .ar-md h3 {
+    font-family: var(--ui-font-display);
+    font-weight: 400;
+    text-wrap: balance;
+    scroll-margin-top: 24px;
+  }
+
+  .ar-md h1 {
+    margin: 0 0 0.75em;
+    color: var(--ui-ink);
+    font-size: 2.45rem;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+
+  .ar-md h1:not(:first-child) {
+    margin-top: 1.4em;
+    font-size: 2.05rem;
+  }
+
+  .ar-md h2 {
+    margin: 1.65em 0 0.55em;
+    color: var(--ui-ink-2);
+    font-size: 1.625rem;
+    line-height: 1.21;
+  }
+
+  .ar-md h3 {
+    margin: 1.35em 0 0.45em;
+    color: var(--ui-muted);
+    font-size: 1.3rem;
+    line-height: 1.24;
+  }
+
+  .ar-md h4 {
+    margin: 1.15em 0 0.35em;
+    color: var(--ui-ink);
+    font-family: var(--ui-font-serif);
+    font-size: 1.1375rem;
+    font-weight: 600;
+    line-height: 1.43;
+  }
+
+  .ar-md h5,
+  .ar-md h6 {
+    margin: 1em 0 0.3em;
+    color: var(--ui-ink-2);
+    font-family: var(--ui-font-sans);
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  @container (width <= 640px) {
+    .ar-md-shell {
+      padding: 24px 16px 72px;
+    }
+
+    .ar-md {
+      font-size: 1.05rem;
+      line-height: 1.5;
+    }
+
+    .ar-md h1 {
+      font-size: 1.85rem;
+    }
+
+    .ar-md h2 {
+      font-size: 1.42rem;
+    }
+
+    .ar-md h3 {
+      font-size: 1.18rem;
+    }
+  }
+
+  /* ── Prose, lists, links, blockquotes, rules ───────────────────────────── */
+  .ar-md p {
+    margin: 0 0 1em;
+    text-wrap: pretty;
+  }
+
+  .ar-md ul,
+  .ar-md ol {
+    margin: 0 0 1em;
+    padding-left: 1.45em;
+  }
+
+  .ar-md li {
+    margin-bottom: 0.36em;
+  }
+
+  .ar-md li > p:last-child {
+    margin-bottom: 0;
+  }
+
+  .ar-md a {
+    color: var(--ui-accent);
+    text-decoration: none;
+    text-underline-offset: 2px;
+  }
+
+  .ar-md a:hover {
+    text-decoration: underline;
+  }
+
+  .ar-md hr {
+    margin: 2em 0;
+    border: 0;
+    border-top: 1px solid var(--ui-line);
+  }
+
+  .ar-md blockquote {
+    margin: 1.15em 0;
+    padding: 0.6em 0 0.6em 1.1em;
+    border-left: 3px solid var(--ui-line);
+    color: var(--ui-ink-2);
+    text-wrap: pretty;
+  }
+
+  .ar-md blockquote > :last-child {
+    margin-bottom: 0;
+  }
+
+  .ar-md :not(pre) > code {
+    padding: 0.12em 0.32em;
+    border-radius: var(--ui-radius-xs);
+    background: var(--ui-head);
+    font-family: var(--ui-font-mono);
+    font-size: 0.74em;
+    line-height: 1.4;
+  }
+
+  .ar-md img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1.25em auto;
+    border-radius: var(--ui-radius-sm);
+  }
+
+  .ar-md-zoomable-img[data-zoomable="true"] {
+    cursor: zoom-in;
+  }
+
+  /* ── Admonitions (quiet editorial bar + semantic icon & label) ─────────── */
+  .ar-callout {
+    margin: 1.25em 0;
+    padding: 12px 16px 12px 18px;
+    border-left: 3px solid var(--ar-callout-accent, var(--ui-sev-info));
+    border-radius: 0 var(--ui-radius-sm) var(--ui-radius-sm) 0;
+    background: var(--ar-callout-bg, var(--ui-sev-info-soft));
+  }
+
+  .ar-callout[data-callout="note"] {
+    --ar-callout-accent: var(--ui-sev-info);
+    --ar-callout-text: var(--ui-sev-info-text);
+    --ar-callout-bg: var(--ui-sev-info-soft);
+  }
+
+  .ar-callout[data-callout="tip"] {
+    --ar-callout-accent: var(--ui-accent);
+    --ar-callout-text: var(--ui-sev-ok-text);
+    --ar-callout-bg: var(--ui-sev-ok-soft);
+  }
+
+  .ar-callout[data-callout="important"] {
+    --ar-callout-accent: var(--ui-sev-info-text);
+    --ar-callout-text: var(--ui-sev-info-text);
+    --ar-callout-bg: var(--ui-sev-info-soft);
+  }
+
+  .ar-callout[data-callout="warning"] {
+    --ar-callout-accent: var(--ui-sev-warning);
+    --ar-callout-text: var(--ui-sev-warning-text);
+    --ar-callout-bg: var(--ui-sev-warning-soft);
+  }
+
+  .ar-callout[data-callout="caution"] {
+    --ar-callout-accent: var(--ui-sev-error);
+    --ar-callout-text: var(--ui-sev-error-text);
+    --ar-callout-bg: var(--ui-sev-error-soft);
+  }
+
+  .ar-callout-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 6px;
+    color: var(--ar-callout-text, var(--ui-sev-info-text));
+    font-family: var(--ui-font-sans);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .ar-callout-body {
+    font-size: 0.94em;
+    line-height: 1.46;
+  }
+
+  .ar-callout-body > :last-child {
+    margin-bottom: 0;
+  }
+
+  /* ── Scholarly tables (booktabs-inspired hairlines + tabular numerals) ─── */
+  .ar-md-table-wrap {
+    margin: 1.45em 0;
+    overflow-x: auto;
+  }
+
+  .ar-md table {
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+    border-top: 1.5px solid var(--ui-btn-edge);
+    border-bottom: 1.5px solid var(--ui-btn-edge);
+    font-size: 0.97rem;
+    line-height: 1.48;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ar-md thead th {
+    padding: 9px 11px;
+    border-bottom: 1px solid var(--ui-btn-edge);
+    background: var(--ui-head);
+    color: var(--ui-muted);
+    font-family: var(--ui-font-sans);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+
+  .ar-md td {
+    padding: 9px 11px;
+    border-bottom: 1px solid var(--ui-line-soft);
+    vertical-align: top;
+  }
+
+  .ar-md tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}

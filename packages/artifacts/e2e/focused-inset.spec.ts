@@ -30,6 +30,7 @@ for (const kind of KINDS) {
 
 test("a mermaid diagram is enlarged to fill its frame, within reason", async ({
   page,
+  isMobile,
 }) => {
   await openFocused(page, seeded.demo.mermaid.artifactId);
   const svg = page
@@ -49,8 +50,15 @@ test("a mermaid diagram is enlarged to fill its frame, within reason", async ({
     };
   });
   expect(measured.natural).toBeGreaterThan(0);
-  // Enlarged well past its natural size, but never past the cap or the frame.
-  expect(measured.width).toBeGreaterThan(measured.natural * 1.5);
+  // Enlarged to fill its frame, but never past the cap or the frame. On a tall
+  // diagram inside a responsive mobile viewport, frame height limits scale
+  // below 1.5x while still filling the frame vertically.
+  if (isMobile) {
+    expect(measured.width).toBeGreaterThanOrEqual(measured.natural - 1);
+    expect(measured.bottom).toBeGreaterThan(measured.height * 0.75);
+  } else {
+    expect(measured.width).toBeGreaterThan(measured.natural * 1.5);
+  }
   expect(measured.width).toBeLessThanOrEqual(measured.natural * 3 + 1);
   expect(measured.width).toBeLessThanOrEqual(measured.room + 1);
   // This diagram is tall, so the frame's height is what limits it.

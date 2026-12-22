@@ -23,7 +23,7 @@ export const CONFORMANCE_RULES = {
     "Colours come only from `var(--ui-*)` tokens: no hex, rgb()/hsl()/oklch() or white/black.",
   "token-redefinition": "Apps never redefine a `--ui-*` token.",
   "font-family":
-    "Type faces come only from `var(--ui-font-sans)` and `var(--ui-font-mono)`.",
+    "Type faces come only from `var(--ui-font-sans)`, `var(--ui-font-serif)`, `var(--ui-font-display)` and `var(--ui-font-mono)`.",
   "shared-class-patch":
     "No rule may style a `.ui-*` class: change console-ui instead of patching it.",
   "local-copy":
@@ -134,7 +134,8 @@ const INLINE_TYPOGRAPHY =
 const CUSTOM_THEME_KEY =
   /\bcreateThemeStore\(\s*(?!\)|undefined\b|["']ops-theme["']|THEME_STORAGE_KEY\b)/g;
 
-const TOKEN_FONT = /^(?:var\(--ui-font-(?:sans|mono)\)|inherit|initial|unset)$/;
+const TOKEN_FONT =
+  /^(?:var\(--ui-font-(?:sans|serif|display|mono)\)|inherit|initial|unset)$/;
 
 function isLocalCopy(name: string): boolean {
   return (
@@ -149,9 +150,8 @@ function count(pattern: RegExp, text: string): number {
 
 function fontViolation(property: string, value: string): boolean {
   const usesToken = TOKEN_FONT.test(value);
-  return property === "font-family"
-    ? !usesToken
-    : property === "font" && !value.includes("var(--ui-font-") && !usesToken;
+  if (property === "font-family") return !usesToken;
+  return property === "font" && !value.includes("var(--ui-font-") && !usesToken;
 }
 
 type Counter = (rule: ConformanceRule, amount?: number) => void;
@@ -472,9 +472,7 @@ export async function scanConformance(
   );
 }
 
-function key(rule: string, file: string): string {
-  return `${rule} ${file}`;
-}
+const key = (rule: string, file: string): string => `${rule} ${file}`;
 
 /**
  * Compares the scan with the allowlist and returns one message per
