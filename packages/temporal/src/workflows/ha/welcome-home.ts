@@ -39,7 +39,7 @@ async function turnOnLivingRoomAdaptiveLights(): Promise<void> {
     getEntityStateUnchecked(TV_ENTERTAINMENT_SENSOR),
     getEntitiesInDomain("light"),
   ]);
-  const hueSyncActive = tvSyncState.state === "on";
+  const skipTvStrips = tvSyncState.state !== "off";
   const availableLightIds = new Set(
     lightStates
       .filter(
@@ -48,7 +48,7 @@ async function turnOnLivingRoomAdaptiveLights(): Promise<void> {
       .map((light) => light.entity_id),
   );
 
-  for (const group of roomAdaptiveGroups("living_room", hueSyncActive)) {
+  for (const group of roomAdaptiveGroups("living_room", skipTvStrips)) {
     const entityIds = group.lights.filter((light) =>
       availableLightIds.has(light),
     );

@@ -48,9 +48,13 @@ async function readStateOrUndefined(
   }
 }
 
-async function isHueSyncActive(rest: HueRestLike): Promise<boolean> {
+type HueSyncState = "on" | "off" | "unknown";
+
+async function readHueSyncState(rest: HueRestLike): Promise<HueSyncState> {
   const state = await readStateOrUndefined(rest, TV_ENTERTAINMENT_SENSOR);
-  return state?.state === "on";
+  if (state?.state === "on") return "on";
+  if (state?.state === "off") return "off";
+  return "unknown";
 }
 
 async function readAvailableLightStates(
@@ -229,8 +233,9 @@ async function applyHueSyncState(
 export async function syncHueSyncAdaptiveLighting(
   rest: HueRestLike,
 ): Promise<void> {
-  const syncActive = await isHueSyncActive(rest);
-  await applyHueSyncState(rest, syncActive);
+  const syncState = await readHueSyncState(rest);
+  if (syncState === "unknown") return;
+  await applyHueSyncState(rest, syncState === "on");
 }
 
 async function executeButtonAction(
@@ -239,9 +244,11 @@ async function executeButtonAction(
   eventType: string,
   steps: number | undefined,
 ): Promise<void> {
-  const hueSyncActive =
-    action.room === "living_room" ? await isHueSyncActive(rest) : false;
-  const groups = roomAdaptiveGroups(action.room, hueSyncActive);
+  const skipTvStrips =
+    action.room === "living_room"
+      ? (await readHueSyncState(rest)) !== "off"
+      : false;
+  const groups = roomAdaptiveGroups(action.room, skipTvStrips);
 
   if (action.kind === "rotary") {
     const delta = rotaryBrightnessDelta(eventType, steps);
@@ -327,7 +334,7 @@ export async function handleHueLightingStateChanged(
   if (entityId === TV_ENTERTAINMENT_SENSOR) {
     if (newState === "on") {
       await applyHueSyncState(rest, true);
-    } else if (oldState === "on" && newState === "off") {
+    } else if (newState === "off" && oldState !== "off") {
       await applyHueSyncState(rest, false);
     }
     return true;

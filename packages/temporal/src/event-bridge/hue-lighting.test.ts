@@ -65,6 +65,37 @@ describe("rotaryBrightnessDelta", () => {
   });
 });
 
+function expectedTvAmbianceResumeCalls(litLights: readonly string[]) {
+  return [
+    {
+      domain: "switch",
+      service: "turn_on",
+      data: { entity_id: ADAPTIVE_LIGHTING_SWITCHES.tvAmbiance },
+    },
+    {
+      domain: "adaptive_lighting",
+      service: "set_manual_control",
+      data: {
+        entity_id: ADAPTIVE_LIGHTING_SWITCHES.tvAmbiance,
+        lights: [...LIVING_ROOM_TV_LIGHTS],
+        manual_control: false,
+      },
+    },
+    {
+      domain: "adaptive_lighting",
+      service: "apply",
+      data: {
+        entity_id: ADAPTIVE_LIGHTING_SWITCHES.tvAmbiance,
+        lights: [...litLights],
+        turn_on_lights: false,
+        adapt_brightness: true,
+        adapt_color: true,
+        transition: 2,
+      },
+    },
+  ];
+}
+
 describe("Hue Sync adaptive lighting coordination", () => {
   test("pauses TV Ambiance when Hue Sync starts and resumes + applies on stop", async () => {
     const { rest, calls } = createMockRest({
@@ -95,34 +126,9 @@ describe("Hue Sync adaptive lighting coordination", () => {
       oldState: "on",
       newState: "off",
     });
-    expect(calls).toEqual([
-      {
-        domain: "switch",
-        service: "turn_on",
-        data: { entity_id: ADAPTIVE_LIGHTING_SWITCHES.tvAmbiance },
-      },
-      {
-        domain: "adaptive_lighting",
-        service: "set_manual_control",
-        data: {
-          entity_id: ADAPTIVE_LIGHTING_SWITCHES.tvAmbiance,
-          lights: [...LIVING_ROOM_TV_LIGHTS],
-          manual_control: false,
-        },
-      },
-      {
-        domain: "adaptive_lighting",
-        service: "apply",
-        data: {
-          entity_id: ADAPTIVE_LIGHTING_SWITCHES.tvAmbiance,
-          lights: ["light.hue_play_gradient_lightstrip_1"],
-          turn_on_lights: false,
-          adapt_brightness: true,
-          adapt_color: true,
-          transition: 2,
-        },
-      },
-    ]);
+    expect(calls).toEqual(
+      expectedTvAmbianceResumeCalls(["light.hue_play_gradient_lightstrip_1"]),
+    );
   });
 
   test("syncs TV Ambiance state on bridge startup/reconnect", async () => {
@@ -135,6 +141,71 @@ describe("Hue Sync adaptive lighting coordination", () => {
         domain: "switch",
         service: "turn_off",
         data: { entity_id: ADAPTIVE_LIGHTING_SWITCHES.tvAmbiance },
+      },
+    ]);
+  });
+
+  test("resumes TV Ambiance when Hue Sync recovers from unavailable to off", async () => {
+    const { rest, calls } = createMockRest({
+      "light.hue_play_gradient_lightstrip_1": entity(
+        "light.hue_play_gradient_lightstrip_1",
+        "on",
+      ),
+      "light.light_strip": entity("light.light_strip", "off"),
+    });
+
+    await handleHueLightingStateChanged(rest, {
+      entityId: TV_ENTERTAINMENT_SENSOR,
+      oldState: "unavailable",
+      newState: "off",
+    });
+
+    expect(calls).toEqual(
+      expectedTvAmbianceResumeCalls(["light.hue_play_gradient_lightstrip_1"]),
+    );
+  });
+
+  test("preserves TV strips when Hue Sync state is indeterminate on startup or button press", async () => {
+    const { rest, calls } = createMockRest({
+      [TV_ENTERTAINMENT_SENSOR]: entity(TV_ENTERTAINMENT_SENSOR, "unavailable"),
+      "light.signe_lamp": entity("light.signe_lamp", "off"),
+      "light.hue_play_gradient_lightstrip_1": entity(
+        "light.hue_play_gradient_lightstrip_1",
+        "on",
+      ),
+    });
+
+    await syncHueSyncAdaptiveLighting(rest);
+    expect(calls).toEqual([]);
+
+    await handleHueLightingStateChanged(rest, {
+      entityId: "event.living_room_dial_button_1",
+      oldState: "2026-12-22T21:59:00.000+00:00",
+      newState: "2026-12-22T22:00:00.000+00:00",
+      newAttributes: { event_type: "short_release" },
+    });
+
+    expect(calls).toEqual([
+      {
+        domain: "adaptive_lighting",
+        service: "set_manual_control",
+        data: {
+          entity_id: ADAPTIVE_LIGHTING_SWITCHES.indoors,
+          lights: ["light.signe_lamp"],
+          manual_control: false,
+        },
+      },
+      {
+        domain: "adaptive_lighting",
+        service: "apply",
+        data: {
+          entity_id: ADAPTIVE_LIGHTING_SWITCHES.indoors,
+          lights: ["light.signe_lamp"],
+          turn_on_lights: true,
+          adapt_brightness: true,
+          adapt_color: true,
+          transition: 1,
+        },
       },
     ]);
   });
