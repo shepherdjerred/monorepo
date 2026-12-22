@@ -121,20 +121,29 @@ final class WorldListener implements Listener {
     }
   }
 
-  /** Fighters hit the Creaking's heart to break it. */
+  /** Fighters hit a boss's Creaking Heart or interactive structure block (Obelisk/Resonator). */
   @EventHandler(priority = EventPriority.HIGH)
   void onHeartHit(BlockDamageEvent event) {
     var pos = Places.pos(event.getBlock());
     for (var runner : arenas.all()) {
       var boss = runner.world().boss();
-      if (boss.isPresent()
-          && runner.world().contains(event.getBlock().getLocation())
-          && boss.orElseThrow().isHeart(pos)
-          && runner.isFighter(event.getPlayer().getUniqueId())) {
+      if (boss.isEmpty()
+          || !runner.world().contains(event.getBlock().getLocation())
+          || !runner.isFighter(event.getPlayer().getUniqueId())) {
+        continue;
+      }
+      var active = boss.orElseThrow();
+      if (active.isHeart(pos)) {
         event.setCancelled(true);
-        if (boss.orElseThrow().hitHeart()) {
-          runner.announce(Notice.of(NoticeKind.HEART_BROKEN, "boss", boss.orElseThrow().name()));
+        if (active.hitHeart()) {
+          runner.announce(Notice.of(NoticeKind.HEART_BROKEN, "boss", active.name()));
         }
+        return;
+      }
+      var fighters = onlineFighters(runner);
+      if (active.hitStructure(
+          pos, event.getPlayer(), fighters, runner.world().context().time().instant())) {
+        event.setCancelled(true);
         return;
       }
     }
@@ -333,10 +342,21 @@ final class WorldListener implements Listener {
     }
   }
 
-  /** A boss guarded by its heart takes no damage but from its heart breaking. */
+  /** A boss guarded by its heart takes no damage; updraft launches prevent fall damage. */
   @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
   void onDamage(EntityDamageEvent event) {
     var entity = event.getEntity();
+    if (entity instanceof Player player && event.getCause() == EntityDamageEvent.DamageCause.FALL) {
+      arenas
+          .of(player.getUniqueId())
+          .flatMap(runner -> runner.world().boss())
+          .filter(boss ->
+              boss.isFallImmune(
+                  player.getUniqueId(),
+                  arenas.of(player.getUniqueId()).orElseThrow().world().context().time().instant()))
+          .ifPresent(_ -> event.setCancelled(true));
+      return;
+    }
     var arena = keys.arenaOf(entity);
     if (arena.isEmpty()) {
       return;
@@ -348,7 +368,9 @@ final class WorldListener implements Listener {
         .ifPresent(boss -> event.setCancelled(true));
   }
 
-  /** Fighters can hurt only their own arena's hostile mobs, even with TNT or arrows. */
+  /**
+   * Fighters can hurt only their own arena's hostile mobs (or boss mirages), even with TNT/arrows.
+   */
   @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
   void onFriendlyFire(EntityDamageByEntityEvent event) {
     var attacker = responsible(event.getDamager());
@@ -358,13 +380,7 @@ final class WorldListener implements Listener {
     var victim = event.getEntity();
     var runner = arenas.of(attacker.orElseThrow().getUniqueId());
     if (runner.isPresent()) {
-      var world = runner.orElseThrow().world();
-      var arenaId = runner.orElseThrow().id();
-      if (!runner.orElseThrow().isFighter(attacker.orElseThrow().getUniqueId())
-          || !world.isWaveMob(victim)
-          || keys.arenaOf(victim).filter(arenaId::equals).isEmpty()) {
-        event.setCancelled(true);
-      }
+      handleFighterAttack(event, runner.orElseThrow(), attacker.orElseThrow());
       return;
     }
     var victimArena =
@@ -374,6 +390,48 @@ final class WorldListener implements Listener {
     if (victimArena.isPresent()) {
       event.setCancelled(true);
     }
+  }
+
+  private void handleFighterAttack(
+      EntityDamageByEntityEvent event, ArenaRunner active, Player attacker) {
+    var victim = event.getEntity();
+    var world = active.world();
+    var boss = world.boss();
+    var mirage = boss.filter(b -> b.isMirage(victim)).isPresent();
+    if (!active.isFighter(attacker.getUniqueId())
+        || (!world.isWaveMob(victim) && !mirage)
+        || keys.arenaOf(victim).filter(active.id()::equals).isEmpty()) {
+      event.setCancelled(true);
+      return;
+    }
+    if (mirage && victim instanceof org.bukkit.entity.LivingEntity clone) {
+      event.setCancelled(true);
+      boss.orElseThrow().popMirage(clone, attacker);
+      return;
+    }
+    if (boss.filter(b -> b.entity().equals(victim)).isPresent()) {
+      var decision =
+          boss.orElseThrow()
+              .onDamaged(
+                  attacker,
+                  event.getDamager() instanceof Player,
+                  onlineFighters(active),
+                  world.context().time().instant());
+      if (decision.cancel()) {
+        event.setCancelled(true);
+      } else if (decision.multiplier() != 1.0) {
+        event.setDamage(event.getDamage() * decision.multiplier());
+      }
+    }
+  }
+
+  private static List<Player> onlineFighters(ArenaRunner runner) {
+    var server = runner.world().context().server();
+    return runner.members().stream()
+        .filter(member -> runner.isFighter(member.id()))
+        .map(member -> server.getPlayer(member.id()))
+        .filter(java.util.Objects::nonNull)
+        .toList();
   }
 
   private static Optional<Player> responsible(Entity damager) {

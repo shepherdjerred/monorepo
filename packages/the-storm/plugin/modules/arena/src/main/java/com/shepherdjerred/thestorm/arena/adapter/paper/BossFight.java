@@ -48,6 +48,7 @@ final class BossFight {
   private final BossOrder order;
   private final ArenaWorld arena;
   private final BossBar bar;
+  private final BossMechanics mechanics;
   private final Set<UUID> viewers = new HashSet<>();
   private AbilityClock clock;
   private Optional<HeartState> heart;
@@ -64,6 +65,7 @@ final class BossFight {
     this.entity = entity;
     this.order = order;
     this.arena = arena;
+    this.mechanics = new BossMechanics(entity, order, arena);
     this.bar =
         BossBar.bossBar(
             Component.text(order.boss().name()),
@@ -106,6 +108,11 @@ final class BossFight {
     if (!alive()) {
       return;
     }
+    var damageScale = order.damage() * (enraged ? 1.2 : 1.0);
+    mechanics.tick(now, fighters, heart.map(_ -> arena.mobSpawnBlock(heartSpot)), damageScale);
+    if (mechanics.isStunned(now)) {
+      return;
+    }
     var maximum = entity.getAttribute(Attribute.MAX_HEALTH);
     if (!enraged && maximum != null && entity.getHealth() <= maximum.getValue() * 0.4) {
       enraged = true;
@@ -126,7 +133,7 @@ final class BossFight {
       var pending = cast.orElseThrow();
       mark(pending);
       if (!now.isBefore(pending.resolvesAt())) {
-        use(pending.ability(), fighters, pending.origin());
+        use(pending.ability(), fighters, pending.origin(), now);
         cast = Optional.empty();
       }
     } else if (!queued.isEmpty()) {
@@ -177,15 +184,19 @@ final class BossFight {
     viewers.addAll(current);
   }
 
-  private void use(AbilitySpec ability, Collection<Player> fighters, Point origin) {
+  private void use(AbilitySpec ability, Collection<Player> fighters, Point origin, Instant now) {
     var positions = positions(fighters);
     switch (ability.type()) {
-      case LIGHTNING_AURA ->
-          Targets.within(origin, positions, ability.radius())
-              .forEach(id -> strike(player(fighters, id), ability.power()));
-      case CHAIN_LIGHTNING ->
-          Targets.chain(origin, positions, ability.radius(), ability.count())
-              .forEach(id -> strike(player(fighters, id), ability.power()));
+      case LIGHTNING_AURA -> {
+        Targets.within(origin, positions, ability.radius())
+            .forEach(id -> strike(player(fighters, id), ability.power()));
+        mechanics.onLightningCast(fighters, now);
+      }
+      case CHAIN_LIGHTNING -> {
+        Targets.chain(origin, positions, ability.radius(), ability.count())
+            .forEach(id -> strike(player(fighters, id), ability.power()));
+        mechanics.onLightningCast(fighters, now);
+      }
       case DISORIENT ->
           Targets.within(origin, positions, ability.radius())
               .forEach(id -> disorient(player(fighters, id), ability.power()));
@@ -202,7 +213,37 @@ final class BossFight {
           Targets.within(origin, positions, ability.radius())
               .forEach(id -> breakShield(player(fighters, id), ability.power()));
       case HEART -> moveHeart();
+      case SOLAR_OBELISKS,
+          GALE_BARRIER,
+          HALL_OF_MIRRORS,
+          ROOT_SNARE,
+          STORM_CONDUITS,
+          PILLAR_CHARGE,
+          SHOCKWAVE_RINGS,
+          SCULK_RESONANCE ->
+          mechanics.trigger(ability, fighters, origin, now);
     }
+  }
+
+  boolean hitStructure(BlockPos pos, Player hitter, Collection<Player> fighters, Instant now) {
+    return mechanics.hitStructure(pos, hitter, fighters, now);
+  }
+
+  BossMechanics.DamageDecision onDamaged(
+      Player attacker, boolean melee, Collection<Player> fighters, Instant now) {
+    return mechanics.onBossDamaged(attacker, melee, fighters, now);
+  }
+
+  boolean isMirage(org.bukkit.entity.Entity candidate) {
+    return mechanics.isMirage(candidate);
+  }
+
+  void popMirage(LivingEntity mirage, Player attacker) {
+    mechanics.popMirage(mirage, attacker);
+  }
+
+  boolean isFallImmune(UUID player, Instant now) {
+    return mechanics.isFallImmune(player, now);
   }
 
   private static Map<UUID, Point> positions(Collection<Player> fighters) {
@@ -292,10 +333,11 @@ final class BossFight {
     }
   }
 
-  /** Ends the fight: the bar disappears and the heart block is put back. */
+  /** Ends the fight: the bar disappears, hazards clear and any temporary blocks are put back. */
   void end() {
     viewers.forEach(this::hide);
     viewers.clear();
+    mechanics.end();
     removeHeart();
     heart = Optional.empty();
   }

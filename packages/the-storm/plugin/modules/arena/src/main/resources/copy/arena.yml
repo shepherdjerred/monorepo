@@ -83,6 +83,14 @@ boss:
   warn_knockback_slam: "Ground slam — leave the marked circle!"
   warn_shield_break: "Shield shatter — leave the marked circle!"
   warn_heart: "The heart is moving!"
+  warn_solar_obelisks: "Solar Obelisks raised — smash both glowing pillars to stun!"
+  warn_gale_barrier: "Gale Barrier active — ride an Updraft Geyser or shoot it to shatter!"
+  warn_hall_of_mirrors: "Hall of Mirrors — strike the real Hexmaster to stop Hex Ruin!"
+  warn_root_snare: "Root Snare — jump to dodge the creeping vines!"
+  warn_storm_conduits: "Storm Conduits planted — bait Gorrak's lightning into a conduit to overload him!"
+  warn_pillar_charge: "Bull Charge locking on — bait The Ravager into a pillar or wall!"
+  warn_shockwave_rings: "Seismic Shockwaves — jump over the expanding rings!"
+  warn_sculk_resonance: "Sculk Resonance — shatter a glowing resonator and sidestep the Sonic Corridor!"
 
 discord:
   activity_wave: "{arena}: wave {wave}"

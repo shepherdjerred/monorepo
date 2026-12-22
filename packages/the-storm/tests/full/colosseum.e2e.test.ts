@@ -154,6 +154,81 @@ describe("Colosseum chest access on real Paper", () => {
   }, 120_000);
 });
 
+async function verifyWaveSix(bot: Bot, rcon: RconClient) {
+  await waitUntil("iron class weapon", () =>
+    bot.inventory.items().some((i) => i.name === "iron_sword"),
+  );
+  await waitUntil(
+    "wave 5 care package crate delivered",
+    () => bot.inventory.items().some((i) => i.name === "chest"),
+    10_000,
+  );
+  expect(
+    await rcon.command(`data get entity ${bot.username} equipment.chest.id`),
+  ).toContain("minecraft:iron_chestplate");
+  for (const chest of chests)
+    expect(await rcon.command(`data get block ${chest} Items`)).toContain(
+      "minecraft:",
+    );
+  expect(
+    await rcon.command(`data get block ${chests[0]} Items[{Slot:26b}].id`),
+  ).toContain("minecraft:copper_ingot");
+  // Simulate damaged cache armor using the same Paper arena-item tag.
+  await rcon.command(
+    `item replace entity ${bot.username} armor.chest with minecraft:diamond_chestplate[minecraft:custom_data={PublicBukkitValues:{"thestorm:arena_item":1b}},minecraft:damage=150]`,
+  );
+  expect(
+    await rcon.command(
+      `data get entity ${bot.username} equipment.chest.components."minecraft:damage"`,
+    ),
+  ).toContain("150");
+}
+
+async function verifyWaveTenBoss(bot: Bot, rcon: RconClient) {
+  const health = await rcon.command(
+    "attribute @e[type=minecraft:parched,x=164,y=30,z=-60,dx=126,dy=70,dz=124,limit=1] minecraft:max_health get",
+  );
+  expect(health).toContain("234");
+  const warning = waitForMessage(
+    bot,
+    /The Parched King: Solar Obelisks raised/u,
+    20_000,
+  );
+  await warning;
+  const phase = waitForMessage(bot, /The Parched King is enraged/u);
+  await rcon.command(
+    "damage @e[type=minecraft:parched,x=164,y=30,z=-60,dx=126,dy=70,dz=124,limit=1] 185 minecraft:generic",
+  );
+  await phase;
+  // Its summon spell is telegraphed too, before scaled reinforcements arrive.
+  const adds = waitForMessage(bot, /Reinforcements incoming/u, 30_000);
+  await adds;
+  await waitUntil(
+    "telegraphed boss reinforcements arrive",
+    () =>
+      Object.values(bot.entities).filter((e) => e.name === "bogged").length >=
+      3,
+    10_000,
+  );
+  expect(
+    Object.values(bot.entities).filter((e) => e.name === "bogged").length,
+  ).toBeGreaterThanOrEqual(3);
+}
+
+async function verifyWaveEleven(bot: Bot, rcon: RconClient) {
+  expect(
+    await rcon.command(`attribute ${bot.username} minecraft:max_health get`),
+  ).toContain("22");
+  expect(
+    await rcon.command(`data get entity ${bot.username} equipment.chest.id`),
+  ).toContain("minecraft:diamond_chestplate");
+  expect(
+    await rcon.command(
+      `execute if items entity ${bot.username} armor.chest minecraft:diamond_chestplate[minecraft:damage=0] run data get entity ${bot.username} equipment.chest.id`,
+    ),
+  ).toContain("minecraft:diamond_chestplate");
+}
+
 describe("Colosseum on real Paper", () => {
   test("distant zombies pursue a fighter across the arena floor", async ({
     bot,
@@ -246,77 +321,9 @@ describe("Colosseum on real Paper", () => {
       for (;;) {
         const current = wave;
         if (current >= 16) break;
-        if (current === 6) {
-          await waitUntil("iron class weapon", () =>
-            bot.inventory.items().some((i) => i.name === "iron_sword"),
-          );
-          expect(
-            await rcon.command(
-              `data get entity ${bot.username} equipment.chest.id`,
-            ),
-          ).toContain("minecraft:iron_chestplate");
-          for (const chest of chests)
-            expect(
-              await rcon.command(`data get block ${chest} Items`),
-            ).toContain("minecraft:");
-          expect(
-            await rcon.command(
-              `data get block ${chests[0]} Items[{Slot:26b}].id`,
-            ),
-          ).toContain("minecraft:copper_ingot");
-          // Simulate damaged cache armor using the same Paper arena-item tag.
-          await rcon.command(
-            `item replace entity ${bot.username} armor.chest with minecraft:diamond_chestplate[minecraft:custom_data={PublicBukkitValues:{"thestorm:arena_item":1b}},minecraft:damage=150]`,
-          );
-          expect(
-            await rcon.command(
-              `data get entity ${bot.username} equipment.chest.components."minecraft:damage"`,
-            ),
-          ).toContain("150");
-        }
-        if (current === 11) {
-          expect(
-            await rcon.command(
-              `data get entity ${bot.username} equipment.chest.id`,
-            ),
-          ).toContain("minecraft:diamond_chestplate");
-          expect(
-            await rcon.command(
-              `execute if items entity ${bot.username} armor.chest minecraft:diamond_chestplate[minecraft:damage=0] run data get entity ${bot.username} equipment.chest.id`,
-            ),
-          ).toContain("minecraft:diamond_chestplate");
-        }
-        if (current === 10) {
-          const health = await rcon.command(
-            "attribute @e[type=minecraft:parched,x=164,y=30,z=-60,dx=126,dy=70,dz=124,limit=1] minecraft:max_health get",
-          );
-          expect(health).toContain("234");
-          const warning = waitForMessage(
-            bot,
-            /The Parched King: Ground slam/u,
-            20_000,
-          );
-          await warning;
-          const phase = waitForMessage(bot, /The Parched King is enraged/u);
-          await rcon.command(
-            "damage @e[type=minecraft:parched,x=164,y=30,z=-60,dx=126,dy=70,dz=124,limit=1] 160 minecraft:generic",
-          );
-          await phase;
-          // Its summon spell is telegraphed too, before scaled reinforcements arrive.
-          const adds = waitForMessage(bot, /Reinforcements incoming/u, 30_000);
-          await adds;
-          await waitUntil(
-            "telegraphed boss reinforcements arrive",
-            () =>
-              Object.values(bot.entities).filter((e) => e.name === "bogged")
-                .length >= 3,
-            10_000,
-          );
-          expect(
-            Object.values(bot.entities).filter((e) => e.name === "bogged")
-              .length,
-          ).toBeGreaterThanOrEqual(3);
-        }
+        if (current === 6) await verifyWaveSix(bot, rcon);
+        if (current === 10) await verifyWaveTenBoss(bot, rcon);
+        if (current === 11) await verifyWaveEleven(bot, rcon);
         await rcon.command(`kill ${enemies}`);
         await waitUntil("next wave", () => wave > current, 15_000).catch(
           async (error: unknown) => {
@@ -347,6 +354,11 @@ describe("Colosseum on real Paper", () => {
     } finally {
       bot.off("messagestr", onMessage);
       await rcon.command("arena stop colosseum");
+      expect(
+        await rcon.command(
+          `attribute ${bot.username} minecraft:max_health get`,
+        ),
+      ).toContain("20");
       await rcon.command("difficulty peaceful");
     }
   }, 240_000);

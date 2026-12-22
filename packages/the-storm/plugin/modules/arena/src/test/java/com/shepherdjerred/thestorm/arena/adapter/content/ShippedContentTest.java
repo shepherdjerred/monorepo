@@ -281,4 +281,25 @@ final class ShippedContentTest {
       }
     }
   }
+
+  @Test
+  void everyBossHasItsOwnSignatureMechanic() {
+    var expected =
+        java.util.Map.of(
+            "parched-king", AbilityType.SOLAR_OBELISKS,
+            "gale-sovereign", AbilityType.GALE_BARRIER,
+            "hexmaster", AbilityType.HALL_OF_MIRRORS,
+            "heartwood", AbilityType.ROOT_SNARE,
+            "warlord", AbilityType.STORM_CONDUITS,
+            "ravager", AbilityType.PILLAR_CHARGE,
+            "colossus", AbilityType.SHOCKWAVE_RINGS,
+            "warden", AbilityType.SCULK_RESONANCE);
+    for (var entry : expected.entrySet()) {
+      var boss = requireNonNull(content.waves().bosses().get(entry.getKey()));
+      assertThat(boss.abilities())
+          .as("boss %s must carry signature mechanic %s", entry.getKey(), entry.getValue())
+          .extracting(a -> a.type())
+          .contains(entry.getValue());
+    }
+  }
 }

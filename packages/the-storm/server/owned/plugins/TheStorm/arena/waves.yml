@@ -515,34 +515,34 @@ bosses:
     health: 130
     bar: YELLOW
     abilities:
+      - type: SOLAR_OBELISKS
+        cooldown: PT12S
+        radius: 12
+        power: 4
+        count: 2
+        summon: null
       - type: SUMMON_ADDS
-        cooldown: PT20S
+        cooldown: PT22S
         radius: 0
         power: 0
         count: 2
         summon: bogged
-      - type: KNOCKBACK_SLAM
-        cooldown: PT12S
-        radius: 4
-        power: 1.0
-        count: 0
-        summon: null
   gale-sovereign:
     mob: gale-sovereign
     name: The Gale Sovereign
     health: 180
     bar: WHITE
     abilities:
-      - type: KNOCKBACK_SLAM
-        cooldown: PT10S
-        radius: 5
-        power: 1.4
-        count: 0
-        summon: null
-      - type: DISORIENT
+      - type: GALE_BARRIER
         cooldown: PT18S
         radius: 6
-        power: 3
+        power: 5
+        count: 3
+        summon: null
+      - type: KNOCKBACK_SLAM
+        cooldown: PT12S
+        radius: 5
+        power: 1.4
         count: 0
         summon: null
   hexmaster:
@@ -551,24 +551,18 @@ bosses:
     health: 210
     bar: PURPLE
     abilities:
-      - type: LIGHTNING_AURA
-        cooldown: PT15S
-        radius: 6
-        power: 4
-        count: 0
+      - type: HALL_OF_MIRRORS
+        cooldown: PT20S
+        radius: 8
+        power: 6
+        count: 2
         summon: null
       - type: SUMMON_ADDS
-        cooldown: PT25S
+        cooldown: PT24S
         radius: 0
         power: 0
         count: 1
         summon: vindicator
-      - type: DISORIENT
-        cooldown: PT20S
-        radius: 5
-        power: 3
-        count: 0
-        summon: null
   heartwood:
     mob: heartwood
     name: Heartwood
@@ -582,10 +576,10 @@ bosses:
         power: 0.25
         count: 5
         summon: null
-      - type: DISORIENT
-        cooldown: PT20S
-        radius: 4
-        power: 2
+      - type: ROOT_SNARE
+        cooldown: PT14S
+        radius: 8
+        power: 3
         count: 0
         summon: null
   warlord:
@@ -594,6 +588,12 @@ bosses:
     health: 300
     bar: RED
     abilities:
+      - type: STORM_CONDUITS
+        cooldown: PT20S
+        radius: 5
+        power: 4
+        count: 2
+        summon: null
       - type: LIGHTNING_AURA
         cooldown: PT16S
         radius: 5
@@ -612,32 +612,26 @@ bosses:
         power: 3
         count: 0
         summon: null
-      - type: SHIELD_BREAK
-        cooldown: PT15S
-        radius: 5
-        power: 5
-        count: 0
-        summon: null
   ravager:
     mob: ravager
     name: The Ravager
     health: 380
     bar: RED
     abilities:
-      - type: KNOCKBACK_SLAM
-        cooldown: PT10S
-        radius: 5
-        power: 1.8
+      - type: PILLAR_CHARGE
+        cooldown: PT14S
+        radius: 16
+        power: 4
         count: 0
         summon: null
       - type: SHIELD_BREAK
-        cooldown: PT14S
+        cooldown: PT16S
         radius: 5
         power: 6
         count: 0
         summon: null
       - type: SUMMON_ADDS
-        cooldown: PT30S
+        cooldown: PT28S
         radius: 0
         power: 0
         count: 2
@@ -648,44 +642,38 @@ bosses:
     health: 450
     bar: BLUE
     abilities:
-      - type: KNOCKBACK_SLAM
-        cooldown: PT9S
-        radius: 6
-        power: 1.5
-        count: 0
+      - type: SHOCKWAVE_RINGS
+        cooldown: PT14S
+        radius: 14
+        power: 5
+        count: 2
         summon: null
       - type: SUMMON_ADDS
-        cooldown: PT20S
+        cooldown: PT22S
         radius: 0
         power: 0
         count: 3
         summon: zombie
-      - type: CHAIN_LIGHTNING
-        cooldown: PT20S
-        radius: 10
-        power: 5
-        count: 3
-        summon: null
   warden:
     mob: warden
     name: The Warden
     health: 500
     bar: PURPLE
     abilities:
+      - type: SCULK_RESONANCE
+        cooldown: PT18S
+        radius: 16
+        power: 7
+        count: 2
+        summon: null
       - type: SHIELD_BREAK
-        cooldown: PT12S
+        cooldown: PT14S
         radius: 6
         power: 5
         count: 0
         summon: null
-      - type: DISORIENT
-        cooldown: PT20S
-        radius: 8
-        power: 3
-        count: 0
-        summon: null
       - type: KNOCKBACK_SLAM
-        cooldown: PT15S
+        cooldown: PT16S
         radius: 5
         power: 1.5
         count: 0
