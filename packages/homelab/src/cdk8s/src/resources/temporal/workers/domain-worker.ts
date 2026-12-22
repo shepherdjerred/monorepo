@@ -42,6 +42,8 @@ export type TemporalDomainWorkerProps = {
   name: string;
   /** Stable native identity for a reviewed resource API contract; other workers retain CDK names. */
   deploymentName?: string;
+  /** Explicit metadata.name for the SDK metrics Service; without it cdk8s derives `<chart>-<name>-metrics-service`. */
+  metricsServiceName?: string;
   component: string;
   syncWave?: number;
   podLabels?: Record<string, string>;
@@ -96,6 +98,18 @@ function createTmpVolume(
     `${props.name}-tmp`,
     `${props.component}-tmp`,
     options,
+  );
+}
+
+function workerMetricsServiceName(
+  chart: Chart,
+  props: TemporalDomainWorkerProps,
+): string | undefined {
+  return (
+    props.metricsServiceName ??
+    (chart.node.id === "temporal-workers"
+      ? `temporal-${props.name}-metrics-service`
+      : undefined)
   );
 }
 
@@ -211,12 +225,11 @@ export function createTemporalDomainWorker(
     labels: { component: props.component },
   });
   const sdkMetricsComponent = `${props.component}-sdk-metrics`;
+  const metricsServiceName = workerMetricsServiceName(chart, props);
   new Service(chart, `${props.name}-metrics-service`, {
     selector,
     metadata: {
-      ...(chart.node.id === "temporal-workers"
-        ? { name: `temporal-${props.name}-metrics-service` }
-        : {}),
+      ...(metricsServiceName === undefined ? {} : { name: metricsServiceName }),
       labels: { component: sdkMetricsComponent },
     },
     ports: [{ port: TEMPORAL_SDK_METRICS_PORT, name: "metrics" }],

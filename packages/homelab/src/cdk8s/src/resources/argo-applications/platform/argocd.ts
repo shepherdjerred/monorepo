@@ -171,7 +171,7 @@ export function createArgoCdResources(chart: Chart): void {
       {
         apiGroups: ["argoproj.io"],
         resources: ["applications"],
-        resourceNames: ["media"],
+        resourceNames: ["media", "media-app"],
         verbs: ["get"],
       },
     ],

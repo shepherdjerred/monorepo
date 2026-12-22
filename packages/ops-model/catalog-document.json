@@ -582,6 +582,10 @@
         "grafanaDashboards": ["streambot", "streambot-voice"]
       },
       "legacy": {
+        "rootReleaseExclusions": {
+          "media-app": "inactive"
+        },
+        "charts": ["media-app"],
         "deploy": [
           {
             "name": "default",
@@ -3472,7 +3476,7 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "streambot/prod/10",
+      "recipeRevisionId": "streambot/prod/11",
       "configurationRevisionId": "streambot/prod/1"
     },
     {
@@ -5976,11 +5980,6 @@
     {
       "dependent": "streambot/prod",
       "prerequisite": "openebs/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "streambot/prod",
-      "prerequisite": "postgres-operator/prod",
       "rule": "any-accepted"
     },
     {

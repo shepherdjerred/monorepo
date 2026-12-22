@@ -27,6 +27,7 @@ export function createUnifiedMediaApplication(
     chart,
     "media-config",
     "rmutlb6qv2h7pkasbhpxbpdhie",
+    { name: "media-media-config" },
   );
   const bootstrap = Secret.fromSecretName(
     chart,
@@ -38,7 +39,9 @@ export function createUnifiedMediaApplication(
     "media-application-discord",
     "media-streambot-config",
   );
-  const mailItem = onePasswordSecret(chart, "media-mail", "media-mail");
+  const mailItem = onePasswordSecret(chart, "media-mail", "media-mail", {
+    name: "media-media-mail",
+  });
   const mail = Secret.fromSecretName(
     chart,
     "media-application-mail",

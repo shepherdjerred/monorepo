@@ -6,6 +6,7 @@ import { createStarlightKarmaBotChart } from "./cdk8s-charts/starlight-karma-bot
 import { createRedlibChart } from "./cdk8s-charts/media/redlib.ts";
 import { createCloudflareTunnelChart } from "./cdk8s-charts/platform/cloudflare-tunnel.ts";
 import { createMediaChart } from "./cdk8s-charts/media/media.ts";
+import { createMediaAppChart } from "./cdk8s-charts/media/media-app.ts";
 import { createHomeChart } from "./cdk8s-charts/home.ts";
 import { createSyncthingChart } from "./cdk8s-charts/media/syncthing.ts";
 import { createGolinkChart } from "./cdk8s-charts/platform/golink.ts";
@@ -116,7 +117,9 @@ export async function setupCharts(
   createCloudflareTunnelChart(app);
 
   // Torvalds namespace charts (separate apps for easier future migration)
-  await createMediaChart(app, firstPartyImageRecipe("media"));
+  // Prepare `media-app` before `media` so `chart:media` retains `dockerhub-pull-media`.
+  createMediaAppChart(app, firstPartyImageRecipe("media"));
+  await createMediaChart(app);
   await createHomeChart(app);
   createSyncthingChart(app);
   createGolinkChart(app, { image: firstPartyImageRecipe("golink") });

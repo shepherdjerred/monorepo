@@ -1,0 +1,6 @@
+apiVersion: v2
+name: media-app
+description: Unified Media Application (API, workers, PostgreSQL)
+type: application
+version: "$version"
+appVersion: "$appVersion"

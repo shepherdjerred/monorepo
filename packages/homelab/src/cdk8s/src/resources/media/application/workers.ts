@@ -1,14 +1,13 @@
 import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { MAIL_API_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import type { Chart } from "cdk8s";
-import { Size } from "cdk8s";
+import { ApiObject, type Chart, JsonPatch, Size } from "cdk8s";
 import {
   Cpu,
   EnvValue,
   EnvFieldPaths,
+  type IPersistentVolumeClaim,
   type ISecret,
-  type PersistentVolumeClaim,
   Volume,
 } from "cdk8s-plus-31";
 import { createTemporalDomainWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/domain-worker.ts";
@@ -22,10 +21,18 @@ import { telemetryEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 
 export type MediaApplicationClaims = {
-  movies: PersistentVolumeClaim;
-  tv: PersistentVolumeClaim;
-  downloads: PersistentVolumeClaim;
+  movies: IPersistentVolumeClaim;
+  tv: IPersistentVolumeClaim;
+  downloads: IPersistentVolumeClaim;
 };
+
+/**
+ * Preserves the immutable Deployment `spec.selector.matchLabels` from when
+ * these workers lived in `Chart("media")`, so `Chart("media-app")` adopts
+ * them in place without recreation.
+ */
+const MEDIA_NETWORK_METADATA_ADDR = "media-media-network-c8f41f41";
+const MEDIA_FILES_METADATA_ADDR = "media-media-files-c8cf6dd0";
 
 export function createMediaActivityWorkers(
   chart: Chart,
@@ -50,6 +57,8 @@ export function createMediaActivityWorkers(
   };
   const network = createTemporalDomainWorker(chart, {
     name: "media-network",
+    deploymentName: "media-media-network",
+    metricsServiceName: "media-media-network-metrics-service",
     serviceAccount: createLegacyObserverAccount(chart),
     automountServiceAccountToken: true,
     component: "media-network",
@@ -105,6 +114,8 @@ export function createMediaActivityWorkers(
   });
   const files = createTemporalDomainWorker(chart, {
     name: "media-files",
+    deploymentName: "media-media-files",
+    metricsServiceName: "media-media-files-metrics-service",
     component: "media-files",
     featureFlagsEnabled: false,
     podLabels: { [MEDIA_APPLICATION_LABEL]: "true" },
@@ -158,5 +169,25 @@ export function createMediaActivityWorkers(
       },
     ],
   });
+  ApiObject.of(network).addJsonPatch(
+    JsonPatch.replace(
+      "/spec/selector/matchLabels/cdk8s.io~1metadata.addr",
+      MEDIA_NETWORK_METADATA_ADDR,
+    ),
+    JsonPatch.replace(
+      "/spec/template/metadata/labels/cdk8s.io~1metadata.addr",
+      MEDIA_NETWORK_METADATA_ADDR,
+    ),
+  );
+  ApiObject.of(files).addJsonPatch(
+    JsonPatch.replace(
+      "/spec/selector/matchLabels/cdk8s.io~1metadata.addr",
+      MEDIA_FILES_METADATA_ADDR,
+    ),
+    JsonPatch.replace(
+      "/spec/template/metadata/labels/cdk8s.io~1metadata.addr",
+      MEDIA_FILES_METADATA_ADDR,
+    ),
+  );
   return { network, files };
 }
