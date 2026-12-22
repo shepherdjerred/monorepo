@@ -1,6 +1,9 @@
 import type { CiImages } from "#src/images.ts";
 import { mergeProducerGrants } from "#src/pipeline/merge/producer.ts";
-import { MEDIA_BROWSER_WORKFLOW } from "#src/pipeline/lanes/playwright.ts";
+import {
+  APPS_BROWSER_WORKFLOW,
+  MEDIA_BROWSER_WORKFLOW,
+} from "#src/pipeline/lanes/playwright.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { VERIFY_TIER } from "#src/pipeline/tiers.ts";
 import {
@@ -244,6 +247,7 @@ export function siteSteps(images: CiImages): CiStep[] {
       dependsOn: [
         "verify",
         "playwright-e2e",
+        APPS_BROWSER_WORKFLOW,
         MEDIA_BROWSER_WORKFLOW,
         "resume-build",
         "scout-site-archives",

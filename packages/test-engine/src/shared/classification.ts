@@ -36,7 +36,11 @@ export function deriveTestClass(workflow: string): TestClass {
   if (workflow === "verify-browser-coverage-nightly") {
     return "browser";
   }
-  if (workflow === "playwright-e2e" || workflow === "playwright-media-e2e") {
+  if (
+    workflow === "playwright-e2e" ||
+    workflow === "playwright-apps-e2e" ||
+    workflow === "playwright-media-e2e"
+  ) {
     return "e2e";
   }
   if (

@@ -17,6 +17,7 @@ type Identity = Omit<
 const DIAGNOSTIC_WORKFLOWS = [
   "verify",
   "playwright-e2e",
+  "playwright-apps-e2e",
   "playwright-media-e2e",
   "alert-dashboard-sqlite",
   "docker-e2e",
@@ -40,7 +41,11 @@ export async function prepareDiagnostics(
   workflow: Identity["workflow"],
   root: string,
 ): Promise<Set<string>> {
-  if (workflow === "playwright-e2e" || workflow === "playwright-media-e2e") {
+  if (
+    workflow === "playwright-e2e" ||
+    workflow === "playwright-apps-e2e" ||
+    workflow === "playwright-media-e2e"
+  ) {
     await rm(path.join(root, "playwright-selection-report.json"), {
       force: true,
     });

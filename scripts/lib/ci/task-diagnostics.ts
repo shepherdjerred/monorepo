@@ -91,7 +91,7 @@ const BrowserSelectionSchema = z.object({
     .regex(/^[a-f\d]{40}$/u)
     .nullable(),
   mode: z.enum(["all", "selected"]),
-  partition: z.enum(["all", "primary", "media"]).optional(),
+  partition: z.enum(["all", "primary", "apps", "media"]).optional(),
   targets: z.array(z.object({ package: Name, cache: Name })),
 });
 
@@ -138,6 +138,7 @@ export const TaskDiagnosticsSchema = z.object({
   workflow: z.enum([
     "verify",
     "playwright-e2e",
+    "playwright-apps-e2e",
     "playwright-media-e2e",
     "alert-dashboard-sqlite",
     "docker-e2e",
@@ -281,6 +282,7 @@ export async function collectTaskDiagnostics(
   const selectionFile = Bun.file(selectionPath);
   const isBrowserWorkflow =
     identity.workflow === "playwright-e2e" ||
+    identity.workflow === "playwright-apps-e2e" ||
     identity.workflow === "playwright-media-e2e";
   const browserSelection =
     isBrowserWorkflow && (await selectionFile.exists())

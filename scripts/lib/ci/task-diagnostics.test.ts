@@ -253,7 +253,11 @@ test("browser selection strips exception text, paths and arbitrary metadata", as
   expect(JSON.stringify(report)).not.toContain("sentinel");
 });
 
-test.each(["playwright-e2e", "playwright-media-e2e"] as const)(
+test.each([
+  "playwright-e2e",
+  "playwright-apps-e2e",
+  "playwright-media-e2e",
+] as const)(
   "%s removes stale browser selection and accepts fresh reports on coarse clocks",
   async (workflow) => {
     const root = await repository();
@@ -585,6 +589,7 @@ test.each([
   { exitCode: 0, workflow: "verify" },
   { exitCode: 42, workflow: "verify-extended" },
   { exitCode: 0, workflow: "playwright-e2e", partition: "primary" },
+  { exitCode: 0, workflow: "playwright-apps-e2e", partition: "apps" },
   { exitCode: 42, workflow: "playwright-media-e2e", partition: "media" },
 ])(
   "collects in a fresh process after the child installs dependencies and exits $exitCode ($workflow)",

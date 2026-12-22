@@ -84,9 +84,11 @@ function summarizeExactPush(
   const allLanesSettled = workflows.every(
     ({ state }) => workflowStatus(state) === "HEALTHY" || state === "skipped",
   );
-  const required = workflows.some(({ name }) => name === "playwright-media-e2e")
-    ? [...REQUIRED_WORKFLOWS, "playwright-media-e2e"]
-    : REQUIRED_WORKFLOWS;
+  const optionalBrowserLanes = [
+    "playwright-apps-e2e",
+    "playwright-media-e2e",
+  ].filter((name) => workflows.some((lane) => lane.name === name));
+  const required = [...REQUIRED_WORKFLOWS, ...optionalBrowserLanes];
   const incompleteWorkflows = required.filter(
     (name) =>
       !workflows.some((lane) => lane.name === name && lane.state === "success"),

@@ -640,11 +640,16 @@ describe("browser workflow selection", () => {
   test("playwright can start alongside verify and uses the browser image", () => {
     const steps = buildPipelineSteps({ images: IMAGES, changedBase: "x" });
     const playwright = steps.find((s) => s.key === "playwright-e2e");
+    const apps = steps.find((s) => s.key === "playwright-apps-e2e");
     const media = steps.find((s) => s.key === "playwright-media-e2e");
-    if (playwright === undefined || media === undefined)
-      throw new Error("Both browser workflows are required");
+    if (playwright === undefined || apps === undefined || media === undefined)
+      throw new Error("All three browser workflows are required");
     expect(playwright?.dependsOn).toBeUndefined();
     expect(playwright?.image).toBe(IMAGES.playwright);
+    expect(apps.dependsOn).toBeUndefined();
+    expect(apps.image).toBe(IMAGES.playwright);
+    expect(apps.timeoutMinutes).toBe(playwright.timeoutMinutes);
+    expect(apps.commands.join("\n")).toContain("--partition apps");
     expect(media.dependsOn).toBeUndefined();
     expect(media.image).toBe(IMAGES.playwright);
     expect(media.timeoutMinutes).toBe(playwright.timeoutMinutes);
@@ -652,6 +657,9 @@ describe("browser workflow selection", () => {
     expect(playwright.commands.join("\n")).toContain("--partition primary");
     for (const archive of ["sjer-red-dist", "wiki-dist"]) {
       expect(playwright.commands.join("\n")).toContain(
+        `ci-artifact.ts put ${archive}`,
+      );
+      expect(apps.commands.join("\n")).not.toContain(
         `ci-artifact.ts put ${archive}`,
       );
       expect(media.commands.join("\n")).not.toContain(
@@ -667,19 +675,25 @@ describe("browser workflow selection", () => {
     const pr = keysFor(["packages/sjer.red/src/pages/index.astro"]);
     expect(pr).toContain("verify");
     expect(pr).not.toContain("playwright-e2e");
+    expect(pr).not.toContain("playwright-apps-e2e");
     expect(pr).not.toContain("playwright-media-e2e");
     const main = keysFor(["packages/sjer.red/src/pages/index.astro"], "main");
     expect(main).toEqual(
       expect.arrayContaining([
         "verify",
         "playwright-e2e",
+        "playwright-apps-e2e",
         "playwright-media-e2e",
         "sites",
       ]),
     );
     // sites ships the bundles playwright-e2e publishes.
     expect(steps.find((s) => s.key === "sites")?.dependsOn).toEqual(
-      expect.arrayContaining(["playwright-e2e", "playwright-media-e2e"]),
+      expect.arrayContaining([
+        "playwright-e2e",
+        "playwright-apps-e2e",
+        "playwright-media-e2e",
+      ]),
     );
     for (const files of [
       ["packages/media/playwright.config.ts"],
@@ -689,6 +703,7 @@ describe("browser workflow selection", () => {
       expect(keysFor(files, "main")).toEqual(
         expect.arrayContaining([
           "playwright-e2e",
+          "playwright-apps-e2e",
           "playwright-media-e2e",
           "sites",
         ]),
@@ -707,6 +722,7 @@ describe("browser workflow selection", () => {
       "bun.lock",
     ];
     expect(keysFor(promotion)).toContain("playwright-e2e");
+    expect(keysFor(promotion)).not.toContain("playwright-apps-e2e");
     expect(keysFor(promotion)).not.toContain("playwright-media-e2e");
     // The digest and state files alone are enough: every promotion rewrites them.
     expect(keysFor(["ci/ci-playwright/DIGEST"])).toContain("playwright-e2e");

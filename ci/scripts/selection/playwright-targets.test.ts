@@ -168,30 +168,42 @@ describe("Playwright target selection", () => {
     {
       changed: ["packages/delivery/src/client/app.tsx"],
       primary: ["@shepherdjerred/delivery", "@shepherdjerred/console-audit"],
+      apps: [],
+      media: [],
+    },
+    {
+      changed: ["packages/artifacts/src/client/app.tsx"],
+      primary: ["@shepherdjerred/console-audit"],
+      apps: ["@shepherdjerred/artifacts"],
       media: [],
     },
     {
       changed: ["packages/media/src/client/library/page.tsx"],
       primary: [],
+      apps: [],
       media: ["@shepherdjerred/media"],
     },
-    { changed: ["README.md"], primary: [], media: [] },
+    { changed: ["README.md"], primary: [], apps: [], media: [] },
   ])(
     "filters a path selection with possible empty lanes for $changed",
-    async ({ changed, primary, media }) => {
+    async ({ changed, primary, apps, media }) => {
       const selected = await selectPlaywrightTargets(changed, ".", workspaces);
       const primarySelection = partitionPlaywrightSelection(
         selected,
         "primary",
       );
+      const appsSelection = partitionPlaywrightSelection(selected, "apps");
       const mediaSelection = partitionPlaywrightSelection(selected, "media");
 
       expect(packages(primarySelection)).toEqual(primary);
+      expect(packages(appsSelection)).toEqual(apps);
       expect(packages(mediaSelection)).toEqual(media);
       expect(primarySelection.mode).toBe("selected");
+      expect(appsSelection.mode).toBe("selected");
       expect(mediaSelection.mode).toBe("selected");
       expect({
         ...primarySelection.reasons,
+        ...appsSelection.reasons,
         ...mediaSelection.reasons,
       }).toEqual(selected.reasons);
     },

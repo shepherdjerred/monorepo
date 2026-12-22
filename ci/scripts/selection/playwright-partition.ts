@@ -1,8 +1,12 @@
 import type { PlaywrightSelection } from "./playwright-targets.ts";
 
 const MEDIA_PACKAGE = "@shepherdjerred/media";
+const APPS_PACKAGES = new Set([
+  "@shepherdjerred/artifacts",
+  "@shepherdjerred/tracker",
+]);
 
-export type PlaywrightPartition = "all" | "primary" | "media";
+export type PlaywrightPartition = "all" | "primary" | "apps" | "media";
 
 export function parsePlaywrightPartition(
   args: readonly string[],
@@ -12,11 +16,20 @@ export function parsePlaywrightPartition(
   if (
     option === "--partition" &&
     args.length === 2 &&
-    (partition === "primary" || partition === "media")
+    (partition === "primary" || partition === "apps" || partition === "media")
   ) {
     return partition;
   }
-  throw new Error("Usage: run-playwright.ts [--partition primary|media]");
+  throw new Error("Usage: run-playwright.ts [--partition primary|apps|media]");
+}
+
+function matchesPartition(
+  packageName: string,
+  partition: Exclude<PlaywrightPartition, "all">,
+): boolean {
+  if (partition === "media") return packageName === MEDIA_PACKAGE;
+  if (partition === "apps") return APPS_PACKAGES.has(packageName);
+  return packageName !== MEDIA_PACKAGE && !APPS_PACKAGES.has(packageName);
 }
 
 export function partitionPlaywrightSelection(
@@ -24,9 +37,8 @@ export function partitionPlaywrightSelection(
   partition: PlaywrightPartition,
 ): PlaywrightSelection {
   if (partition === "all") return selection;
-  const isMediaPartition = partition === "media";
-  const targets = selection.targets.filter(
-    (target) => (target.package === MEDIA_PACKAGE) === isMediaPartition,
+  const targets = selection.targets.filter((target) =>
+    matchesPartition(target.package, partition),
   );
   return {
     ...selection,
