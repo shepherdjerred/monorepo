@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
 import {
+  BACKEND_VERSION_QUERY_OPTIONS,
   buildInfo,
   isContractMismatch,
   shortArchiveIdentity,
-  VersionResponseSchema,
   type BuildInfo,
   type VersionResponse,
 } from "#src/lib/build-info.ts";
@@ -16,26 +16,12 @@ function mismatchKey(appContractHash: string, backendContractHash: string) {
   return `${appContractHash}:${backendContractHash}`;
 }
 
-async function fetchBackendVersion(): Promise<VersionResponse> {
-  const response = await fetch("/api/version", { credentials: "include" });
-  if (!response.ok) {
-    throw new Error(`GET /api/version failed: ${response.status.toString()}`);
-  }
-  const body: unknown = await response.json();
-  return VersionResponseSchema.parse(body);
-}
-
 /**
  * The deployed backend's identity. One query key shared by this chip and the
  * footer's release line, so both read one GET /api/version fetch.
  */
 export function useBackendVersion() {
-  return useQuery({
-    queryKey: ["backend-version"],
-    queryFn: fetchBackendVersion,
-    staleTime: 5 * 60 * 1000,
-    retry: false,
-  });
+  return useQuery(BACKEND_VERSION_QUERY_OPTIONS);
 }
 
 /**

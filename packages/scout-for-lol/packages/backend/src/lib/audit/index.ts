@@ -100,3 +100,46 @@ export async function recordAudit(
     throw error;
   }
 }
+
+export async function listGuildAuditLog(
+  input: {
+    guildId: DiscordGuildId;
+    limit: number;
+    cursor?: number | undefined;
+  },
+  db: Db,
+) {
+  const rows = await db.auditLog.findMany({
+    where: { serverId: input.guildId },
+    // `id desc` is the stable tiebreaker for cursor pagination.
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: input.limit + 1,
+    ...(input.cursor === undefined
+      ? {}
+      : { cursor: { id: input.cursor }, skip: 1 }),
+  });
+  const page = rows.slice(0, input.limit);
+  const hasMore = rows.length > input.limit;
+  const items = page.map((r) => {
+    // AuditLog.payload is a free-form JSON string. Old / malformed rows must
+    // not break the whole list — fall back to a synthetic object.
+    let payload: unknown;
+    try {
+      payload = JSON.parse(r.payload);
+    } catch {
+      payload = { _parseError: true, raw: r.payload.slice(0, 200) };
+    }
+    const actionResult = AuditActionSchema.safeParse(r.action);
+    return {
+      id: r.id,
+      createdAt: r.createdAt,
+      actorDiscordId: r.actorDiscordId,
+      action: actionResult.success ? actionResult.data : r.action,
+      targetChannelId: r.targetChannelId,
+      targetPlayerId: r.targetPlayerId,
+      targetAccountId: r.targetAccountId,
+      payload,
+    };
+  });
+  return { items, nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null };
+}

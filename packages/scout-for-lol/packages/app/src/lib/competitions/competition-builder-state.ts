@@ -53,16 +53,26 @@ export function competitionBuilderReducer(
   };
 }
 
+/**
+ * Pre-selected starter when opening `/competitions/new` without an explicit
+ * scenario query: always valid (30-day fixed dates, all queues) so creation
+ * works in 1-2 clicks without fighting empty required fields.
+ */
+export const DEFAULT_COMPETITION_SCENARIO_ID = "games-sprint";
+
 export function initialCompetitionBuilderState(options: {
   /** No channel picked yet is the empty string, as the select reports it. */
   channelId: DiscordChannelId | "";
   timezone: string;
   now?: Date;
   scenarioId?: string;
+  /** Whether the caller holds `competitions:invite` (required for `SERVER_WIDE`). */
+  canInvite?: boolean;
 }): CompetitionBuilderState {
   const base: CompetitionBuilderState = {
     ...EMPTY_STATE,
     channelId: options.channelId,
+    visibility: options.canInvite === false ? "OPEN" : "SERVER_WIDE",
     analysisTimezone: options.timezone,
     initialPlayerIds: [],
     scheduledUpdates: {
@@ -79,7 +89,8 @@ export function initialCompetitionBuilderState(options: {
     seasons: getAllSeasons(),
   });
   const scenario = scenarios.find(
-    (candidate) => candidate.id === (options.scenarioId ?? "blank"),
+    (candidate) =>
+      candidate.id === (options.scenarioId ?? DEFAULT_COMPETITION_SCENARIO_ID),
   );
   return scenario === undefined
     ? base

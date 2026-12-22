@@ -8,6 +8,7 @@ import {
   DiscordAccountIdSchema,
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
+  QueueTypeSchema,
   RegionSchema,
   RiotIdSchema,
   SubscriptionFilterSpecSchema,
@@ -42,14 +43,23 @@ export type SetSubscriptionFiltersInput = z.infer<
 
 export const SetChannelFiltersInputSchema = z.object({
   guildId: DiscordGuildIdSchema,
-  channelId: DiscordChannelIdSchema,
-  // null clears filters for every subscription in the channel.
+  // When omitted, applies the filter to every subscription in the guild.
+  channelId: DiscordChannelIdSchema.optional(),
+  // null clears filters for every matching subscription.
   filters: SubscriptionFilterSpecSchema.nullable(),
   actorDiscordId: DiscordAccountIdSchema,
 });
 export type SetChannelFiltersInput = z.infer<
   typeof SetChannelFiltersInputSchema
 >;
+
+export const ExcludeQueuesInputSchema = z.object({
+  guildId: DiscordGuildIdSchema,
+  channelId: DiscordChannelIdSchema.optional(),
+  excludedQueues: z.array(QueueTypeSchema).min(1),
+  actorDiscordId: DiscordAccountIdSchema,
+});
+export type ExcludeQueuesInput = z.infer<typeof ExcludeQueuesInputSchema>;
 
 export const SetSubscriptionMutedInputSchema = z.object({
   guildId: DiscordGuildIdSchema,
@@ -179,6 +189,15 @@ export type SetSubscriptionFiltersResult =
 
 export type SetChannelFiltersResult =
   | { kind: "updated"; count: number }
+  | { kind: "internal-error"; message: string };
+
+export type ExcludeQueuesResult =
+  | {
+      kind: "updated";
+      updatedCount: number;
+      unchangedCount: number;
+      skippedCount: number;
+    }
   | { kind: "internal-error"; message: string };
 
 export type SetSubscriptionMutedResult =

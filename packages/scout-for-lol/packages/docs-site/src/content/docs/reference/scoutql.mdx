@@ -15,6 +15,12 @@ import {
   REPORT_MAX_ROWS_LIMIT,
 } from "@scout-for-lol/data/model/reports/report.ts";
 
+:::tip[You don't need to write ScoutQL by hand]
+Scout automatically generates and updates queries from 1-click report presets
+and [Explore](/docs/tutorials/first-explore-conversation/) AI. This reference
+documents how Scout's query engine works under the hood.
+:::
+
 ScoutQL is the language reports and Explore are written in. It is a bounded
 subset of [DuckDB](https://duckdb.org/docs/stable/sql/introduction) SQL over
 Scout's match data, plus a trailing `RENDER` clause and four Scout-specific

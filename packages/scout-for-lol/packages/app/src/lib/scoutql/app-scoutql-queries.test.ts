@@ -1,10 +1,12 @@
 import { DiscordChannelIdSchema } from "@scout-for-lol/data";
 import { describe, expect, test } from "vitest";
 import { compileScoutQl } from "@scout-for-lol/data/model/scoutql/parse/compile.ts";
+import { formatScoutQl } from "@scout-for-lol/data/model/scoutql/editor/format.ts";
 import { lintScoutQl } from "@scout-for-lol/data/model/scoutql/editor/lint.ts";
 import { SCOUTQL_IDIOMS } from "@scout-for-lol/data/model/scoutql/editor/scoutql-idioms.ts";
 import { SCOUTQL_PRESETS } from "@scout-for-lol/data/model/scoutql/editor/presets.ts";
 import { REPORT_EXAMPLES } from "#src/lib/onboarding/onboarding-examples.ts";
+import { FEATURED_REPORT_PRESETS } from "#src/components/report/report-common-presets.tsx";
 import { STARTER_REPORT_QUERY } from "#src/components/report/report-form-fields.tsx";
 import {
   SCOUTQL_SHAPE_EXAMPLE,
@@ -39,6 +41,21 @@ function expectRunnable(query: string): void {
 }
 
 describe("queries the app authors", () => {
+  test("every featured report preset compiles, lints clean, and is canonically formatted", () => {
+    expect(FEATURED_REPORT_PRESETS.map((preset) => preset.title)).toEqual([
+      "Weekly Server Recap",
+      "KDA Leaders",
+      "Most Games Played",
+      "Inting / Most Deaths Board",
+      "Most-Played Champions",
+    ]);
+    for (const preset of FEATURED_REPORT_PRESETS) {
+      expectRunnable(preset.query);
+      expect(lintScoutQl(preset.query)).toEqual([]);
+      expect(formatScoutQl(preset.query)).toBe(preset.query);
+    }
+  });
+
   test("the starter query runs", () => {
     expectRunnable(STARTER_REPORT_QUERY);
   });
