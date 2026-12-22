@@ -60,7 +60,12 @@ export const DEBT: Readonly<Record<RuleId, ReadonlySet<string>>> = {
    * cluster-consumed scoped credentials are linked by title and operator-only
    * credentials declare `consumer: "external"`.
    */
-  scopedCredentialsWithoutKubernetesReference: new Set(),
+  scopedCredentialsWithoutKubernetesReference: new Set([
+    // Staged retirement: Scout pods now route Anthropic through llm-gateway;
+    // keep the federation items in tofu until pods roll over and the stack retires them.
+    "llm-anthropic-federation-scout-beta",
+    "llm-anthropic-federation-scout-prod",
+  ]),
 
   bucketConsumersNotRendered: new Set(),
   bucketEnvironmentWithoutDefinition: new Set(),
