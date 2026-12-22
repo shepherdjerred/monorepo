@@ -1,4 +1,7 @@
-import { PrometheusRule } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
+import {
+  PrometheusRule,
+  type PrometheusRuleSpecGroups,
+} from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import type { Chart } from "cdk8s";
 import { getHomeAssistantRuleGroups } from "./rules/homeassistant.ts";
 import { getVeleroRuleGroups } from "./rules/storage/velero.ts";
@@ -30,6 +33,7 @@ import { getStreambotRuleGroups } from "./rules/streambot.ts";
 import { getMediaRuleGroups } from "./rules/media/automation.ts";
 import { getDiscordPlaysGoalRuleGroups } from "./rules/discord-plays-goal.ts";
 import { getAlertDashboardRuleGroups } from "./rules/alert-dashboard.ts";
+import { getMergeRuleGroups } from "./rules/merge/merge.ts";
 import { getFlagsRuleGroups } from "./rules/flags.ts";
 import { getLlmRuleGroups } from "./rules/llm.ts";
 import { getExternalAccountRuleGroups } from "./rules/external-accounts/index.ts";
@@ -43,6 +47,22 @@ import { createNetworkPolicyEnforcementMonitoring } from "@shepherdjerred/homela
 import { createObservabilityScrapers } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/observability-scrapers.ts";
 import { getAlertingControlRuleGroups } from "./rules/platform/alerting-control.ts";
 import { getGlitterLauncherReleaseRuleGroups } from "./rules/glitter-boys-launcher.ts";
+
+function addPrometheusRule(
+  chart: Chart,
+  name: string,
+  namespace: string,
+  groups: PrometheusRuleSpecGroups[],
+): void {
+  new PrometheusRule(chart, name, {
+    metadata: {
+      name,
+      namespace,
+      labels: { release: "prometheus" },
+    },
+    spec: { groups },
+  });
+}
 
 export function createPrometheusMonitoring(chart: Chart) {
   createWoodpeckerMonitoring(chart);
@@ -229,284 +249,163 @@ export function createPrometheusMonitoring(chart: Chart) {
     },
   });
 
-  new PrometheusRule(chart, "prometheus-alert-dashboard-rules", {
-    metadata: {
-      name: "prometheus-alert-dashboard-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getAlertDashboardRuleGroups(),
-    },
-  });
-
-  new PrometheusRule(chart, "prometheus-flags-rules", {
-    metadata: {
-      name: "prometheus-flags-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getFlagsRuleGroups(),
-    },
-  });
-
-  new PrometheusRule(chart, "prometheus-errors-rules", {
-    metadata: {
-      name: "prometheus-errors-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getErrorsRuleGroups(),
-    },
-  });
+  addPrometheusRule(
+    chart,
+    "prometheus-alert-dashboard-rules",
+    "prometheus",
+    getAlertDashboardRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-merge-rules",
+    "prometheus",
+    getMergeRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-flags-rules",
+    "prometheus",
+    getFlagsRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-errors-rules",
+    "prometheus",
+    getErrorsRuleGroups(),
+  );
 
   // Create SeaweedFS rules (volume-slot exhaustion + volume PVC disk)
-  new PrometheusRule(chart, "prometheus-seaweedfs-rules", {
-    metadata: {
-      name: "prometheus-seaweedfs-rules",
-      namespace: "seaweedfs",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getSeaweedfsRuleGroups(),
-    },
-  });
-
-  // Create cluster PKI rules
-  new PrometheusRule(chart, "prometheus-cluster-pki-rules", {
-    metadata: {
-      name: "prometheus-cluster-pki-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getClusterPkiRuleGroups(),
-    },
-  });
-
-  // Create Mail rules
-  new PrometheusRule(chart, "prometheus-mail-rules", {
-    metadata: {
-      name: "prometheus-mail-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getMailRuleGroups(),
-    },
-  });
-
-  // Create Artifacts rules
-  new PrometheusRule(chart, "prometheus-artifacts-rules", {
-    metadata: {
-      name: "prometheus-artifacts-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getArtifactsRuleGroups(),
-    },
-  });
-
-  // Create Scout rules
-  new PrometheusRule(chart, "prometheus-scout-rules", {
-    metadata: {
-      name: "prometheus-scout-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getScoutRuleGroups(),
-    },
-  });
-
-  // Create TaskNotes rules
-  new PrometheusRule(chart, "prometheus-tasknotes-rules", {
-    metadata: {
-      name: "prometheus-tasknotes-rules",
-      namespace: "tasknotes",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getTasknotesRuleGroups(),
-    },
-  });
-
-  // Create Cluster Hygiene rules
-  new PrometheusRule(chart, "prometheus-cluster-hygiene-rules", {
-    metadata: {
-      name: "prometheus-cluster-hygiene-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getClusterHygieneRuleGroups(),
-    },
-  });
-
-  // Create Etcd Custom rules
-  new PrometheusRule(chart, "prometheus-etcd-custom-rules", {
-    metadata: {
-      name: "prometheus-etcd-custom-rules",
-      namespace: "kube-system",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getEtcdCustomRuleGroups(),
-    },
-  });
-
-  // Create ZFS Maintenance rules
-  new PrometheusRule(chart, "prometheus-zfs-maintenance-rules", {
-    metadata: {
-      name: "prometheus-zfs-maintenance-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getZfsMaintenanceRuleGroups(),
-    },
-  });
-
-  // Create Temporal rules
-  new PrometheusRule(chart, "prometheus-temporal-rules", {
-    metadata: {
-      name: "prometheus-temporal-rules",
-      namespace: "temporal",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getTemporalRuleGroups(),
-    },
-  });
-
+  addPrometheusRule(
+    chart,
+    "prometheus-seaweedfs-rules",
+    "seaweedfs",
+    getSeaweedfsRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-cluster-pki-rules",
+    "prometheus",
+    getClusterPkiRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-mail-rules",
+    "prometheus",
+    getMailRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-artifacts-rules",
+    "prometheus",
+    getArtifactsRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-scout-rules",
+    "prometheus",
+    getScoutRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-tasknotes-rules",
+    "tasknotes",
+    getTasknotesRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-cluster-hygiene-rules",
+    "prometheus",
+    getClusterHygieneRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-etcd-custom-rules",
+    "kube-system",
+    getEtcdCustomRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-zfs-maintenance-rules",
+    "prometheus",
+    getZfsMaintenanceRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-temporal-rules",
+    "temporal",
+    getTemporalRuleGroups(),
+  );
   // Streambot pipeline-health rules (encoder progress, producer/consumer rate mismatch,
   // JS-heap queue accumulation, late-frame send-path signals — authored 2026-06-14 after
   // the 1 s freeze incident).
-  new PrometheusRule(chart, "prometheus-streambot-rules", {
-    metadata: {
-      name: "prometheus-streambot-rules",
-      namespace: "media",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getStreambotRuleGroups(),
-    },
-  });
-
+  addPrometheusRule(
+    chart,
+    "prometheus-streambot-rules",
+    "media",
+    getStreambotRuleGroups(),
+  );
   // Arcade's Emerald goal-agent harness alerts (stuck goal past the hard
   // runtime cap, paid goal running with the Go-Live stream down).
-  new PrometheusRule(chart, "prometheus-arcade-goal-rules", {
-    metadata: {
-      name: "prometheus-arcade-goal-rules",
-      namespace: "arcade",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getDiscordPlaysGoalRuleGroups(),
-    },
-  });
-
-  new PrometheusRule(chart, "prometheus-llm-rules", {
-    metadata: {
-      name: "prometheus-llm-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getLlmRuleGroups(),
-    },
-  });
-
-  new PrometheusRule(chart, "prometheus-pq-key-exchange-rules", {
-    metadata: {
-      name: "prometheus-pq-key-exchange-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getPqKeyExchangeRuleGroups(),
-    },
-  });
-
-  new PrometheusRule(chart, "prometheus-site-health-rules", {
-    metadata: {
-      name: "prometheus-site-health-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getSiteHealthRuleGroups(),
-    },
-  });
-
-  new PrometheusRule(chart, "prometheus-apple-asc-rules", {
-    metadata: {
-      name: "prometheus-apple-asc-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getAppleAscRuleGroups(),
-    },
-  });
-
-  new PrometheusRule(chart, "prometheus-web-insights-rules", {
-    metadata: {
-      name: "prometheus-web-insights-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getWebInsightsRuleGroups(),
-    },
-  });
-
-  new PrometheusRule(chart, "prometheus-ops-snapshot-rules", {
-    metadata: {
-      name: "prometheus-ops-snapshot-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getOpsSnapshotRuleGroups(),
-    },
-  });
-
-  new PrometheusRule(chart, "prometheus-storm-brain-rules", {
-    metadata: {
-      name: "prometheus-storm-brain-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getStormBrainRuleGroups(),
-    },
-  });
-
+  addPrometheusRule(
+    chart,
+    "prometheus-arcade-goal-rules",
+    "arcade",
+    getDiscordPlaysGoalRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-llm-rules",
+    "prometheus",
+    getLlmRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-pq-key-exchange-rules",
+    "prometheus",
+    getPqKeyExchangeRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-site-health-rules",
+    "prometheus",
+    getSiteHealthRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-apple-asc-rules",
+    "prometheus",
+    getAppleAscRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-web-insights-rules",
+    "prometheus",
+    getWebInsightsRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-ops-snapshot-rules",
+    "prometheus",
+    getOpsSnapshotRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-storm-brain-rules",
+    "prometheus",
+    getStormBrainRuleGroups(),
+  );
   // The Storm game health, scraped by the ServiceMonitor that
   // createMinecraftTsmcResources renders in minecraft-tsmc.
-  new PrometheusRule(chart, "prometheus-minecraft-tsmc-rules", {
-    metadata: {
-      name: "prometheus-minecraft-tsmc-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getMinecraftTsmcRuleGroups(),
-    },
-  });
-
-  new PrometheusRule(chart, "prometheus-external-accounts-rules", {
-    metadata: {
-      name: "prometheus-external-accounts-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getExternalAccountRuleGroups(),
-    },
-  });
+  addPrometheusRule(
+    chart,
+    "prometheus-minecraft-tsmc-rules",
+    "prometheus",
+    getMinecraftTsmcRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-external-accounts-rules",
+    "prometheus",
+    getExternalAccountRuleGroups(),
+  );
 }

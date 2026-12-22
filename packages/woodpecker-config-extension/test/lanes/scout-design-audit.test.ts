@@ -74,19 +74,33 @@ describe("pull-request design audit", () => {
     }
   });
 
-  test("builds the workspaces the boot imports before it starts", () => {
+  test("builds the workspaces the boot imports before it starts and quiets build spam unless preparation fails", () => {
     for (const step of steps) {
       const commands = step.commands;
+      const tempLog = commands.findIndex((command) =>
+        command.includes('prepare_log="$(mktemp'),
+      );
       const prerequisites = commands.findIndex((command) =>
-        command.endsWith("/scripts/prepare-ci.ts"),
+        command.includes("/scripts/prepare-ci.ts"),
+      );
+      const failureDump = commands.findIndex((command) =>
+        command.includes(
+          'if [ "$prepare_status" -ne 0 ]; then cat "$prepare_log"',
+        ),
       );
       const audit = commands.findIndex((command) =>
         command.includes("test:e2e:ci"),
       );
-      expect(prerequisites).toBeGreaterThan(
+      expect(tempLog).toBeGreaterThan(
         commands.findIndex((command) => command.includes("toolchain.sh")),
       );
-      expect(prerequisites).toBeLessThan(audit);
+      expect(prerequisites).toBeGreaterThan(tempLog);
+      expect(commands[prerequisites]).toContain('>"$prepare_log" 2>&1');
+      expect(commands[prerequisites]).toContain("|| prepare_status=$?");
+      expect(failureDump).toBeGreaterThan(prerequisites);
+      expect(commands[failureDump]).toContain('exit "$prepare_status"');
+      expect(failureDump).toBeLessThan(audit);
+      expect(commands).toContain('rm -f "$prepare_log"');
     }
   });
 

@@ -174,6 +174,7 @@ const prometheusRules: readonly [namespace: string, name: string][] = [
   ["s3-static-sites", "static-sites"],
   ["prometheus", "service-probes"],
   ["prometheus", "alert-dashboard"],
+  ["prometheus", "merge"],
   ["prometheus", "flags"],
   ["prometheus", "errors"],
   ["seaweedfs", "seaweedfs"],

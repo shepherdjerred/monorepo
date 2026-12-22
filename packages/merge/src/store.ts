@@ -24,6 +24,7 @@ import {
   type CheckIncident,
 } from "./batch-ops.ts";
 import { MergeError, mutate } from "./scheduler.ts";
+import { readMergeMetricsSnapshot } from "./metrics.ts";
 import {
   fromRow,
   load,
@@ -39,6 +40,7 @@ import {
 } from "./train-store.ts";
 
 type ReadTrainConfig = () => Promise<MergeTrainConfig>;
+type ReadMainCiRed = () => Promise<boolean>;
 
 // Serialize queue mutations, never GitHub traffic. The reservation PK and
 // single-writer index independently enforce the two exclusion constraints.
@@ -107,16 +109,19 @@ export class MergeStore {
   readonly database: SQL;
   private readonly broker: MergeChangeBroker;
   private readonly readTrainConfig: ReadTrainConfig;
+  private readonly readMainCiRed: ReadMainCiRed;
 
   constructor(
     databaseUrl: string,
     private readonly active: CheckIncident,
     readTrainConfig: ReadTrainConfig = () =>
       Promise.resolve(DEFAULT_MERGE_TRAIN_CONFIG),
+    readMainCiRed: ReadMainCiRed = () => Promise.resolve(false),
   ) {
     this.database = new SQL(databaseUrl);
     this.broker = new MergeChangeBroker(databaseUrl);
     this.readTrainConfig = readTrainConfig;
+    this.readMainCiRed = readMainCiRed;
   }
 
   async close() {
@@ -303,6 +308,10 @@ export class MergeStore {
   async getTrain(id: string) {
     const { status } = await loadTrain(this.database, id);
     return status;
+  }
+
+  metricsSnapshot() {
+    return readMergeMetricsSnapshot(this.database, this.readMainCiRed);
   }
 
   async trainClaim(input: MergeClaim) {

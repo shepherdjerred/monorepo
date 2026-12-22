@@ -4132,7 +4132,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "prometheus/prod/2",
-      "configurationRevisionId": "prometheus/prod/20"
+      "configurationRevisionId": "prometheus/prod/21"
     },
     {
       "id": "prometheus-adapter/prod",

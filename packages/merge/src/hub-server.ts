@@ -19,6 +19,7 @@ import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { MergeError } from "./scheduler.ts";
+import { renderMergeMetrics } from "./metrics.ts";
 import { MergeStore } from "./store.ts";
 import { readTiming } from "./timing.ts";
 
@@ -35,6 +36,7 @@ export type MergeServerOptions = {
       >)
     | undefined;
   activeIncident?: (id: string, pr: number) => Promise<boolean>;
+  mainCiRed?: () => Promise<boolean>;
   trainConfig?: () => Promise<MergeTrainConfig>;
 };
 
@@ -270,6 +272,7 @@ export function createMergeHubServer(options: MergeServerOptions) {
     options.databaseUrl,
     options.activeIncident ?? (() => Promise.resolve(false)),
     options.trainConfig,
+    options.mainCiRed,
   );
   return {
     id: "merge",
@@ -284,6 +287,7 @@ export function createMergeHubServer(options: MergeServerOptions) {
         return false;
       }
     },
+    metrics: async () => renderMergeMetrics(await store.metricsSnapshot()),
     close: () => store.close(),
   };
 }

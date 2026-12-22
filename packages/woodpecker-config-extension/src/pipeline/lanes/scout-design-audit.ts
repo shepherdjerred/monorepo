@@ -60,7 +60,15 @@ export function designAuditCommands(
   return [
     // The seeded session backend boots a local PostgreSQL cluster.
     "MISE_TOOLCHAIN_SCOPE=postgres . ci/scripts/toolchain.sh",
-    `bun --no-install ${AUDIT_PACKAGE}/scripts/prepare-ci.ts`,
+    // Capture pre-audit install and Vite/design-system prerequisite build output
+    // to a temp log and print it only on failure so verbose build logs never
+    // crowd Playwright's test output past Woodpecker's 5,641-line log cap.
+    'prepare_log="$(mktemp /tmp/scout-design-audit-prepare.XXXXXX)"',
+    "prepare_status=0",
+    `bun --no-install ${AUDIT_PACKAGE}/scripts/prepare-ci.ts >"$prepare_log" 2>&1 || prepare_status=$?`,
+    'if [ "$prepare_status" -ne 0 ]; then cat "$prepare_log"; rm -f "$prepare_log"; exit "$prepare_status"; fi',
+    'echo "scout-design-audit: prerequisites ready ($(wc -l < "$prepare_log" | tr -d " ") lines suppressed)"',
+    'rm -f "$prepare_log"',
     // Playwright configs use CI=true for the JUnit reporter and one worker;
     // Woodpecker supplies CI=woodpecker by default.
     "export CI=true SCOUT_DESIGN_AUDIT_UPDATE_GOLDENS=",

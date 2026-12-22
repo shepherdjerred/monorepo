@@ -280,6 +280,7 @@ test("trains parses without a batch ID, calls Hub /trains, and formats train + b
         id: "MT-7",
         attempt: 1,
         revision: 2,
+        flakeRetries: 0,
         incidentId: "INC-5",
         state: "verifying" as const,
         baseSha: "b".repeat(40),

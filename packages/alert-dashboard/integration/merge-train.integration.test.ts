@@ -72,6 +72,7 @@ async function setup(
     maxPrsPerTrain: 15,
     speculativeOverlap: true,
     trainFirst: false,
+    flakeRetryEnabled: true,
     ...configOverrides,
   };
   const { app, module, post } = mountMergeTestApp({

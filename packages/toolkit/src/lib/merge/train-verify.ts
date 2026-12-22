@@ -1,0 +1,117 @@
+import type {
+  MergeTrainOutcome,
+  MergeTrainWork,
+} from "@shepherdjerred/ops-model/merge-train.ts";
+import type { MainStatus } from "#lib/ci/main.ts";
+import type { GitHubRead } from "#lib/git-spice/merge-stack.ts";
+import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
+import {
+  disjointLaneFlakeRetryReason,
+  enrichSingleBatchFailureReason,
+} from "./train-diagnostics.ts";
+
+const MAX_INFRA_RETRY_ATTEMPTS = 3;
+
+function isTransientTrainInfraFailure(pipeline: WoodpeckerPipeline): boolean {
+  const hasWorkflowFailure = pipeline.workflows.some(
+    (workflow) => workflow.state === "failure" || workflow.state === "error",
+  );
+  if (hasWorkflowFailure) return false;
+  return (
+    pipeline.status === "killed" ||
+    pipeline.status === "canceled" ||
+    (pipeline.status === "error" && pipeline.workflows.length === 0)
+  );
+}
+
+export function pipelineCiWindow(pipeline: WoodpeckerPipeline) {
+  const { started, finished } = pipeline;
+  if (
+    started === undefined ||
+    finished === undefined ||
+    started <= 0 ||
+    finished < started
+  )
+    return;
+  return {
+    startedAt: new Date(started * 1000).toISOString(),
+    finishedAt: new Date(finished * 1000).toISOString(),
+  };
+}
+
+export async function resolveFailedTrainPipeline(
+  work: MergeTrainWork,
+  found: { readonly pipeline: WoodpeckerPipeline; readonly url: string },
+  currentMain: string,
+  deps: {
+    readonly mainStatus: () => Promise<MainStatus>;
+    readonly read: GitHubRead;
+    readonly cleanupStale: () => Promise<void>;
+    readonly deleteTrainBranch: () => Promise<void>;
+    readonly failingStepSummary?:
+      | ((pipeline: WoodpeckerPipeline) => Promise<string | null>)
+      | undefined;
+  },
+): Promise<MergeTrainOutcome> {
+  const { pipeline, url } = found;
+  const ci = pipelineCiWindow(pipeline);
+  const configError =
+    pipeline.status === "error" && pipeline.workflows.length === 0;
+  if (
+    isTransientTrainInfraFailure(pipeline) &&
+    work.attempt < MAX_INFRA_RETRY_ATTEMPTS
+  ) {
+    await deps.cleanupStale();
+    return {
+      kind: "stale-base",
+      newBaseSha: currentMain,
+      ...(configError ? { configError: true } : {}),
+      reason: `Merge Train CI #${String(pipeline.number)} ended with transient status ${pipeline.status} before any workflow failed; re-assembling automatically (attempt ${String(work.attempt + 1)}/${String(MAX_INFRA_RETRY_ATTEMPTS)}).`,
+    };
+  }
+  const main = await deps.mainStatus();
+  if (main.state === "red" && work.incidentId === undefined) {
+    return {
+      kind: "pending",
+      reason:
+        "Main is red; holding train verification instead of bisecting clean PRs.",
+      pipelineUrl: url,
+    };
+  }
+  const flakeRetryReason = await disjointLaneFlakeRetryReason(
+    work,
+    pipeline,
+    deps.read,
+  );
+  if (flakeRetryReason !== null) {
+    await deps.cleanupStale();
+    return {
+      kind: "stale-base",
+      newBaseSha: currentMain,
+      flakeRetry: true,
+      reason: flakeRetryReason,
+    };
+  }
+  const failedNames = pipeline.workflows
+    .filter((workflow) => workflow.state !== "success")
+    .map((workflow) => workflow.name)
+    .slice(0, 5);
+  const summary =
+    failedNames.length > 0
+      ? failedNames.join(", ")
+      : `status ${pipeline.status}`;
+  const baseReason = `Merge Train CI #${String(pipeline.number)} failed (${summary})`;
+  await deps.deleteTrainBranch();
+  return {
+    kind: "ci-failed",
+    reason: await enrichSingleBatchFailureReason(
+      work,
+      baseReason,
+      pipeline,
+      deps.failingStepSummary,
+    ),
+    pipelineUrl: url,
+    ci,
+    ...(configError ? { configError: true } : {}),
+  };
+}

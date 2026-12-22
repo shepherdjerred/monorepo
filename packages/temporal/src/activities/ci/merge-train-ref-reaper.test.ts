@@ -31,6 +31,7 @@ function train(
     id,
     attempt: 1,
     revision: 2,
+    flakeRetries: 0,
     state: "merged",
     baseSha: BASE_SHA,
     branchName: `merge-train/${id}-a1`,

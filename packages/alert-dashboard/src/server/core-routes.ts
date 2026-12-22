@@ -8,6 +8,7 @@ import type { OpsService } from "#application/ops-service";
 import { hasBearer } from "#server/bearer";
 import type { ChangeBus } from "#server/change-bus";
 import type { Metrics } from "#server/metrics";
+import type { ServerModule } from "#server/platform/module";
 import {
   AlertDetailInputSchema,
   AlertListInputSchema,
@@ -25,6 +26,7 @@ export type CoreRoutesOptions = {
   readonly webhookToken: string;
   readonly opsIngestToken: string;
   readonly onWebhookIngested?: (() => void) | undefined;
+  readonly modules?: readonly ServerModule[] | undefined;
 };
 
 const LabelFilterSchema = z
@@ -112,7 +114,29 @@ export function registerCoreRoutes(
               1_000_000_000n,
           ),
     );
-    return context.text(options.metrics.render(), 200, {
+    const moduleMetrics = await Promise.all(
+      (options.modules ?? []).map(async (module) => {
+        if (module.metrics === undefined) return "";
+        try {
+          return await module.metrics();
+        } catch (error) {
+          console.warn(
+            JSON.stringify({
+              level: "warn",
+              message: "module_metrics_failed",
+              module: module.id,
+              error: error instanceof Error ? error.message : String(error),
+            }),
+          );
+          return "";
+        }
+      }),
+    );
+    const rendered = [
+      options.metrics.render(),
+      ...moduleMetrics.filter((chunk) => chunk.trim().length > 0),
+    ].join("");
+    return context.text(rendered, 200, {
       "Content-Type": "text/plain; version=0.0.4",
     });
   });
