@@ -37,11 +37,14 @@ export async function stormServerReady(command: Command): Promise<boolean> {
   return server.spec.replicas > 0 && (server.status?.readyReplicas ?? 0) > 0;
 }
 
-export function stormRcon(
+/** ANSI SGR sequences rcon-cli appends to console output (e.g. trailing reset). */
+const ANSI_SGR = new RegExp(`${String.fromCodePoint(0x1b)}\\[[0-9;]*m`, "gu");
+
+export async function stormRcon(
   command: Command,
   instruction: string,
 ): Promise<string> {
-  return run(command, [
+  const output = await run(command, [
     "--request-timeout=15s",
     "-n",
     "minecraft-tsmc",
@@ -53,6 +56,7 @@ export function stormRcon(
     "rcon-cli",
     instruction,
   ]);
+  return output.replaceAll(ANSI_SGR, "");
 }
 
 export async function kubectl(

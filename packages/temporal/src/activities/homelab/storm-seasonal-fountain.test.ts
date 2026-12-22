@@ -40,7 +40,11 @@ describe("The Storm fountain reconciliation activity", () => {
   test.each(["UNCHANGED", "PLACED", "RESTORED", "DEFERRED", "DRIFT", "PAUSED"])(
     "returns Paper's %s receipt",
     async (state) => {
-      const command = fixture(1, 1, `SEASONAL_FOUNTAIN ${state}\r\n`);
+      const command = fixture(
+        1,
+        1,
+        `SEASONAL_FOUNTAIN ${state}\r\n${String.fromCodePoint(0x1b)}[0m\n`,
+      );
       await expect(reconcileStormFountainWithCommand(command)).resolves.toBe(
         state,
       );

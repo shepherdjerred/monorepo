@@ -47,7 +47,10 @@ describe("reconcileStormSeasonalWorldWithCommand", () => {
       "DRIFT",
       "PAUSED",
     ] as const) {
-      const run = stubKubectl(readyJson, `SEASONAL_WORLD ${receipt}\n`);
+      const run = stubKubectl(
+        readyJson,
+        `SEASONAL_WORLD ${receipt}\n${String.fromCodePoint(0x1b)}[0m\n`,
+      );
       expect(await reconcileStormSeasonalWorldWithCommand(run)).toBe(receipt);
       expect(run).toHaveBeenCalledTimes(2);
       expect(run.mock.calls[1]?.[0]).toContain("seasonal reconcile-world");
