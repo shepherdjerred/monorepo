@@ -88,7 +88,7 @@ async function reviewEntry(
             (c) => c.startMs <= timestamp * 1000 && c.endMs > timestamp * 1000,
           );
     const height = Math.round((640 * m.height) / m.width);
-    await sharp(input)
+    await sharp(await Bun.file(input).bytes())
       .resize(640, height)
       .composite([{ input: Buffer.from(overlaySvg(cues, 640, height, 16)) }])
       .png()
@@ -152,7 +152,7 @@ export async function reviewCatalog(
         top: Math.floor(index / 2) * tileHeight,
       });
       layers.push({
-        input: await sharp(path.join(output, card.file))
+        input: await sharp(await Bun.file(path.join(output, card.file)).bytes())
           .resize(640, 360, { fit: "contain" })
           .toBuffer(),
         left: (index % 2) * 640,

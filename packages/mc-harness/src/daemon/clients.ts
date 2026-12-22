@@ -3,7 +3,6 @@ import {
   chmod,
   copyFile,
   constants,
-  lstat,
   mkdir,
   mkdtemp,
   rm,
@@ -16,24 +15,19 @@ import {
   ClientStateSchema,
   type ClientSummary,
 } from "#protocol/client.ts";
-import { ClientRefusedError } from "#protocol/client-socket.ts";
+import {
+  ClientRefusedError,
+  isControlSocketPresent,
+} from "#protocol/client-socket.ts";
 import { clientRequest } from "./client-socket.ts";
 import { DaemonError } from "./http.ts";
 import { AUTOMATED_CLIENT_OPTIONS_TXT, stageAndLaunchPrism } from "./prism.ts";
 import { stopPrism } from "./prism-process.ts";
 import { prismLauncher } from "./prism-launcher.ts";
-
-async function ignoreError(action: Promise<unknown>): Promise<void> {
-  try {
-    await action;
-  } catch {
-    // Best-effort teardown.
-  }
-}
-
 import type { ClientBootstrap, ClientLauncher } from "./client-launch.ts";
 import {
   assertConnectedClientName,
+  ignoreError,
   stopManagedClientSession,
   type ManagedClientSession,
 } from "./client-session.ts";
@@ -47,8 +41,7 @@ const CaptureResultSchema = z.object({ path: z.string() });
 
 async function isSocket(file: string): Promise<boolean> {
   try {
-    const info = await lstat(file);
-    return info.isSocket();
+    return await isControlSocketPresent(file);
   } catch {
     return false;
   }
@@ -97,14 +90,12 @@ export class ClientManager {
     if (existing !== undefined || this.starting.has(name)) {
       throw new DaemonError(`Client ${name} is already running`, 409);
     }
-    if (
-      game.host !== "127.0.0.1" &&
-      !(
-        target === "live" &&
+    const isAllowedEndpoint =
+      game.host === "127.0.0.1" ||
+      (target === "live" &&
         game.host === "mc.ts-mc.net" &&
-        game.port === 30_000
-      )
-    ) {
+        game.port === 30_000);
+    if (!isAllowedEndpoint) {
       throw new DaemonError(
         `Sandbox ${target} has no loopback game endpoint (${game.host}); the client joins 127.0.0.1 only`,
         409,
@@ -296,8 +287,16 @@ export class ClientManager {
   private async reapOnExit(session: Session): Promise<void> {
     const child = session.child;
     if (child === undefined) return;
-    const code = await child.exited;
-    await this.ended(session, code);
+    try {
+      const code = await child.exited;
+      await this.ended(session, code);
+    } catch (error) {
+      this.options.log("client exit cleanup failed", {
+        name: session.summary.name,
+        error: describe(error),
+      });
+      await ignoreError(this.ended(session, child.exitCode()));
+    }
   }
 
   private async waitUntilJoined(

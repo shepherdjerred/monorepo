@@ -3,7 +3,6 @@ import {
   access,
   copyFile,
   cp,
-  lstat,
   mkdir,
   open,
   readFile,
@@ -14,7 +13,9 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { isControlSocketPresent } from "#protocol/client-socket.ts";
 import { CLIENT_PROJECT } from "#protocol/paths.ts";
+import { isProcessRunningByName } from "#protocol/process-lookup.ts";
 
 const INSTANCE = "StormControl";
 const MARKER = "storm-control-owned";
@@ -239,17 +240,6 @@ function isMemoryCheckFailedLine(line: string): boolean {
   );
 }
 
-async function isSocketFile(socketPath: string): Promise<boolean> {
-  try {
-    const info = await lstat(socketPath);
-    return info.isSocket();
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT")
-      return false;
-    throw error;
-  }
-}
-
 /**
  * Watches `PrismLauncher-0.log` from `offset` so a stalled macOS
  * `EnsureAvailableMemory` modal dialog fails fast with an actionable prompt
@@ -326,7 +316,7 @@ export async function watchPrismMemoryPrompt(options: {
   );
   const pollMs = options.pollMs ?? 100;
   while (!options.signal.aborted) {
-    if (await isSocketFile(options.socketPath)) {
+    if (await isControlSocketPresent(options.socketPath)) {
       break;
     }
     await monitor.poll();
@@ -390,12 +380,7 @@ export async function stageAndLaunchPrism(options: {
   const instanceName = prismControlInstanceName(options.name);
   const instanceDir = path.join(prismRoot, "instances", instanceName);
   const prismLog = path.join(prismRoot, "logs/PrismLauncher-0.log");
-  const running =
-    Bun.spawnSync(["pgrep", "-x", "prismlauncher"], {
-      stdout: "ignore",
-      stderr: "ignore",
-      windowsHide: true,
-    }).exitCode === 0;
+  const running = isProcessRunningByName("prismlauncher");
   const logInfo =
     running && (await exists(prismLog)) ? await stat(prismLog) : undefined;
   const offset = logInfo?.size ?? 0;

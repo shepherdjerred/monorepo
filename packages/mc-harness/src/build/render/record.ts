@@ -7,6 +7,7 @@ import { lintGrid } from "@shepherdjerred/mc-build/lint/lint.ts";
 import { loadRegistry } from "@shepherdjerred/mc-build/registry/registry.ts";
 import type { BlockPos } from "#protocol/bridge.ts";
 import { BUILD_FILES, type RenderSidecar } from "#protocol/build.ts";
+import { toPosixPath } from "#protocol/local-path.ts";
 import { iterationOf } from "#build/build-log.ts";
 import { writeSidecar, type RenderProvenance } from "#build/sidecar.ts";
 import type { BuildWorkspace } from "#build/workspace.ts";
@@ -50,7 +51,7 @@ export async function recordRender(
   );
   const lint = lintGrid(grid, { registry });
   const { journal, programText } = input.provenance;
-  const programCopy = path.join(
+  const programCopy = path.posix.join(
     BUILD_FILES.rendersDir,
     `${input.name}.build.ts`,
   );
@@ -88,7 +89,7 @@ export function relativeFiles(
   return Object.fromEntries(
     Object.entries(files).map(([key, file]) => [
       key,
-      path.relative(workspace.dir, file),
+      toPosixPath(path.relative(workspace.dir, file)),
     ]),
   );
 }

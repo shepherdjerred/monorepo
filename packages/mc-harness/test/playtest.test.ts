@@ -343,9 +343,9 @@ describe("profiles and staging", () => {
       "TheStormFixtures.jar",
       "TheStorm",
       "Citizens",
-      path.join("TheStorm", "config.yml"),
+      path.posix.join("TheStorm", "config.yml"),
       "TheStormMechanicsE2E.jar",
-      path.join("TheStormMechanicsE2E", "mechanics.yml"),
+      path.posix.join("TheStormMechanicsE2E", "mechanics.yml"),
     ]);
   });
 
@@ -362,7 +362,9 @@ describe("profiles and staging", () => {
       const imageConfig = image.staged[0];
       expect(imageConfig?.kind).toBe("storm-config");
       if (imageConfig?.kind === "storm-config") {
-        expect(imageConfig.target).toBe(path.join("TheStorm", "config.yml"));
+        expect(imageConfig.target).toBe(
+          path.posix.join("TheStorm", "config.yml"),
+        );
         expect(imageConfig.modules).toContain("safety");
         expect(imageConfig.modules).not.toContain("rwf");
         expect(imageConfig.modules).not.toContain("rwfbots");

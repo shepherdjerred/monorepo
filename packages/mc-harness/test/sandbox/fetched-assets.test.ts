@@ -19,11 +19,13 @@ let manifest: string;
 /** A command that writes `content` to `file`, standing in for the real fetch. */
 function writes(file: string, content: string): string[] {
   return [
-    "bun",
+    process.execPath,
     "-e",
     `await Bun.write(${JSON.stringify(file)}, ${JSON.stringify(content)})`,
   ];
 }
+
+const failingFetch = [process.execPath, "-e", "process.exit(1)"];
 
 beforeEach(async () => {
   repo = await mkdtemp(path.join(tmpdir(), "mc-fetched-assets-"));
@@ -67,14 +69,14 @@ describe("fetched assets", () => {
     await ensureAssets({ manifest, fetch: writes(file, mesh), cwd: repo });
     expect(await Bun.file(file).text()).toBe(mesh);
     // Present and exact: a fetch that would fail is never started.
-    await ensureAssets({ manifest, fetch: ["false"], cwd: repo });
+    await ensureAssets({ manifest, fetch: failingFetch, cwd: repo });
   });
 
   it("fails when the fetch fails or leaves an asset wrong", async () => {
     const file = path.join(repo, "owned", "rwf", "lobby", "nav.sndnav");
     await expect(
-      ensureAssets({ manifest, fetch: ["false"], cwd: repo }),
-    ).rejects.toThrow(/false failed \(1\)/u);
+      ensureAssets({ manifest, fetch: failingFetch, cwd: repo }),
+    ).rejects.toThrow(/failed \(1\)/u);
     await expect(
       ensureAssets({ manifest, fetch: writes(file, "other"), cwd: repo }),
     ).rejects.toThrow(/left 1 of .* missing or altered: lobby\/nav\.sndnav/u);
@@ -108,7 +110,7 @@ describe("fetched assets", () => {
         kind: "repo-dir",
         source: "owned",
         target: "Owned",
-        assets: { manifest: "owned/rwf/absent.json", fetch: ["false"] },
+        assets: { manifest: "owned/rwf/absent.json", fetch: failingFetch },
       },
     ]);
     expect(

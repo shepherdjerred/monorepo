@@ -1,6 +1,7 @@
 import path from "node:path";
-import { mkdir, lstat } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { z } from "zod";
+import { isControlSocketPresent } from "#protocol/client-socket.ts";
 import { CACHE_DIR, MC_DIR, SOCKET_PATH } from "#protocol/paths.ts";
 import { ShutdownResponseSchema, StatusResponseSchema } from "#protocol/ipc.ts";
 import { CaptureTransport } from "#src/capture/transport.ts";
@@ -22,17 +23,6 @@ const RequestSchema = z.strictObject({
   shot: z.string().optional(),
   rolloutSnapshot: hash.nullable().optional(),
 });
-
-async function socketExists() {
-  try {
-    const stat = await lstat(SOCKET_PATH);
-    return stat.isSocket();
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT")
-      return false;
-    throw error;
-  }
-}
 
 /** An owned daemon from the recorded checkout, isolated from every interactive session. */
 export async function captureWorker(file: string): Promise<void> {
@@ -81,7 +71,7 @@ export async function captureWorker(file: string): Promise<void> {
         throw new Error(`Capture daemon exited; inspect ${logPath}`);
       if (performance.now() > deadline)
         throw new Error(`Capture daemon startup timed out; inspect ${logPath}`);
-      if (await socketExists()) {
+      if (await isControlSocketPresent(SOCKET_PATH)) {
         const status = await control.request(
           StatusResponseSchema,
           "GET",

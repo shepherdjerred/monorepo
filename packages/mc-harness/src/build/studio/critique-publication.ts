@@ -10,6 +10,7 @@ import {
   type JudgeRubric,
   type JudgeRecord,
 } from "#protocol/build.ts";
+import { toPosixPath } from "#protocol/local-path.ts";
 import { BuildWorkspace } from "#build/workspace.ts";
 import { writeJudgeRecord } from "#build/judge.ts";
 import { publishFiles } from "#build/file-transaction.ts";
@@ -67,7 +68,7 @@ export async function publishCritique(
       throw error;
     }
     const recordFile = await writeJudgeRecord(dir, verdict);
-    const record = path.relative(dir, recordFile);
+    const record = toPosixPath(path.relative(dir, recordFile));
     await prepareCritiqueBundle(pending, input, record);
   }
   // An incomplete or damaged bundle fails loudly rather than paying again.

@@ -128,7 +128,7 @@ async function validateFiles(media: PublicMedia, publicRoot: string) {
     const file = `media/${media.name}/${name}`;
     const target = await publicFile(publicRoot, file);
     if (name.endsWith(".webp")) {
-      const image = await sharp(target).metadata();
+      const image = await sharp(await Bun.file(target).bytes()).metadata();
       if (image.width !== media.width || image.height !== media.height)
         throw new Error(`${file}: Image dimensions differ`);
     } else if (name.endsWith(".mp4")) {

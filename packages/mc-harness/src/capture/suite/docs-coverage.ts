@@ -1,4 +1,5 @@
 import path from "node:path";
+import { toPosixPath } from "#protocol/local-path.ts";
 import type { CaptureSuite } from "./define.ts";
 
 async function missingReferences(publicRoot: string, docsRoot: string) {
@@ -33,15 +34,17 @@ export async function docsCoverage(
   const missing: string[] = [];
   let media = 0,
     legacy = 0;
-  for await (const file of new Bun.Glob("media/*/media.json").scan(
+  for await (const rawFile of new Bun.Glob("media/*/media.json").scan(
     publicRoot,
   )) {
+    const file = toPosixPath(rawFile);
     media++;
-    const name = path.basename(path.dirname(file));
+    const name = path.posix.basename(path.posix.dirname(file));
     if (!shots.has(name)) missing.push(`/${file}`);
   }
   for (const pattern of ["screenshots/*.webp", "demos/*.mp4"]) {
-    for await (const file of new Bun.Glob(pattern).scan(publicRoot)) {
+    for await (const rawFile of new Bun.Glob(pattern).scan(publicRoot)) {
+      const file = toPosixPath(rawFile);
       legacy++;
       if (!aliases.has(`/${file}`)) missing.push(`/${file}`);
     }

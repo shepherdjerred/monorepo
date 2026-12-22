@@ -266,7 +266,7 @@ async function scoreVisual(
   assertTexturesPresent(renderer, `critique sheet (${options.rubric})`);
   const image = await encodePng(judgeSheet);
   const sheetHash = createHash("sha256").update(image).digest("hex");
-  const sheet = path.join(
+  const sheet = path.posix.join(
     BUILD_FILES.judgeDir,
     `critique-${stamp}-${sheetHash}.png`,
   );
@@ -385,7 +385,7 @@ export async function critiqueBuild(
               program: review,
             });
 
-      const gridFile = path.join(
+      const gridFile = path.posix.join(
         BUILD_FILES.judgeDir,
         "grids",
         `${randomUUID()}.schem`,

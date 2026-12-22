@@ -244,7 +244,7 @@ function stormDevProfile(
       {
         kind: "storm-config",
         source: path.join(STORM_PATHS.ownedConfigDir, "config.yml"),
-        target: path.join("TheStorm", "config.yml"),
+        target: path.posix.join("TheStorm", "config.yml"),
         modules: STORM_DEV_WITH_CREATIVE,
       },
       {
@@ -256,7 +256,7 @@ function stormDevProfile(
       {
         kind: "repo-file",
         source: path.join(STORM_PATHS.ownedConfigDir, "mechanics.yml"),
-        target: path.join("TheStormMechanicsE2E", "mechanics.yml"),
+        target: path.posix.join("TheStormMechanicsE2E", "mechanics.yml"),
       },
     ],
     pluginMount: "directory",
@@ -310,7 +310,7 @@ function stormImageProfile(
       {
         kind: "storm-config",
         source: path.join(STORM_PATHS.ownedConfigDir, "config.yml"),
-        target: path.join("TheStorm", "config.yml"),
+        target: path.posix.join("TheStorm", "config.yml"),
         modules: imageConfig.enabledModules,
         moduleKeys: imageConfig.moduleKeys,
       },

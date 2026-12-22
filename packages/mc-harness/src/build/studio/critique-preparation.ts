@@ -18,8 +18,9 @@ const artifact = z
   .string()
   .refine(
     (file) =>
-      !path.isAbsolute(file) &&
-      path.normalize(file) === file &&
+      !file.includes("\\") &&
+      !path.posix.isAbsolute(file) &&
+      path.posix.normalize(file) === file &&
       (file.startsWith("judge/") || file.startsWith("renders/")),
   );
 export const PreparedCritique = z.strictObject({
@@ -45,7 +46,8 @@ export async function prepareCritiqueBundle(
     record === undefined ? await stagedFiles(pending.dir) : [record];
   const records = candidates.filter(
     (file) =>
-      path.dirname(file) === BUILD_FILES.judgeDir && file.endsWith(".json"),
+      path.posix.dirname(file) === BUILD_FILES.judgeDir &&
+      file.endsWith(".json"),
   );
   const [file] = records;
   if (file === undefined || records.length !== 1)
@@ -93,7 +95,7 @@ export async function prepareCritiqueBundle(
       },
     });
     artifacts.push(
-      path.join(BUILD_FILES.rendersDir, `${input.sidecar.name}.json`),
+      path.posix.join(BUILD_FILES.rendersDir, `${input.sidecar.name}.json`),
     );
   }
   const files: Record<string, string> = {};

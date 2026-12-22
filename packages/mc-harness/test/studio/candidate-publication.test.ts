@@ -25,7 +25,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       return original.appendFile(...args);
     },
     rename: async (...args: Parameters<typeof original.rename>) => {
-      const from = String(args[0]);
+      const from = String(args[0]).replaceAll("\\", "/");
       if (
         from.includes(".candidate-") &&
         ((failure.kind === "journal-install" &&

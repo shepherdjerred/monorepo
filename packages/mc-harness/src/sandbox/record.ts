@@ -102,6 +102,27 @@ export function toSummary(record: SandboxRecord): SandboxSummary {
   });
 }
 
+/** Retries transient Windows rename locking (`EPERM`/`EBUSY`/`EACCES`) under concurrent reads. */
+async function replaceFile(temporary: string, file: string): Promise<void> {
+  const maxAttempts = process.platform === "win32" ? 15 : 1;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await rename(temporary, file);
+      return;
+    } catch (error) {
+      const code =
+        error instanceof Error && "code" in error ? error.code : undefined;
+      if (
+        attempt >= maxAttempts ||
+        (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES")
+      ) {
+        throw error;
+      }
+      await Bun.sleep(10 * attempt);
+    }
+  }
+}
+
 /** Persists sandbox records under one directory per sandbox. */
 export class SandboxStore {
   constructor(private readonly root = SANDBOXES_DIR) {}
@@ -121,7 +142,7 @@ export class SandboxStore {
         JSON.stringify(SandboxRecordSchema.parse(record)),
         { mode: 0o600, flag: "wx" },
       );
-      await rename(temporary, file);
+      await replaceFile(temporary, file);
     } finally {
       await rm(temporary, { force: true });
     }

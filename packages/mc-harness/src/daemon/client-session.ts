@@ -13,7 +13,7 @@ export type ManagedClientSession = {
   cleanup?: () => Promise<void>;
 };
 
-async function ignoreError(action: Promise<unknown>): Promise<void> {
+export async function ignoreError(action: Promise<unknown>): Promise<void> {
   try {
     await action;
   } catch {

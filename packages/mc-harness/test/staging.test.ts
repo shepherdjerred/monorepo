@@ -89,14 +89,27 @@ describe("stageSandboxFiles", () => {
     }
     // Docker bind-mounts this tree at /plugins; the itzg image syncs it as
     // uid 1000, so every directory needs o+rx and every file o+r.
-    expect(await mode(pluginsDir)).toBe(0o755);
-    expect(await mode(path.join(pluginsDir, "Plugin"))).toBe(0o755);
-    expect((await mode(path.join(pluginsDir, "Plugin.jar"))) & 0o004).toBe(
-      0o004,
-    );
-    expect(
-      (await mode(path.join(pluginsDir, "Plugin", "config.yml"))) & 0o004,
-    ).toBe(0o004);
+    if (process.platform === "win32") {
+      const pluginsInfo = await stat(pluginsDir);
+      const subInfo = await stat(path.join(pluginsDir, "Plugin"));
+      expect(pluginsInfo.isDirectory()).toBe(true);
+      expect(subInfo.isDirectory()).toBe(true);
+      expect(await Bun.file(path.join(pluginsDir, "Plugin.jar")).text()).toBe(
+        "jar",
+      );
+      expect(
+        await Bun.file(path.join(pluginsDir, "Plugin", "config.yml")).text(),
+      ).toBe("a: 1\n");
+    } else {
+      expect(await mode(pluginsDir)).toBe(0o755);
+      expect(await mode(path.join(pluginsDir, "Plugin"))).toBe(0o755);
+      expect((await mode(path.join(pluginsDir, "Plugin.jar"))) & 0o004).toBe(
+        0o004,
+      );
+      expect(
+        (await mode(path.join(pluginsDir, "Plugin", "config.yml"))) & 0o004,
+      ).toBe(0o004);
+    }
   });
 
   it("serializes concurrent shared-cache downloads so parallel callers download once without torn writes", async () => {

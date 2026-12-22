@@ -22,3 +22,8 @@ export const AbsoluteLocalPathSchema = z
     (value) => isAbsoluteLocalPath(value),
     "must be an absolute local path",
   );
+
+/** Normalizes relative paths to POSIX `/` separators for schemas, manifests, and URLs. */
+export function toPosixPath(value: string): string {
+  return value.replaceAll("\\", "/");
+}

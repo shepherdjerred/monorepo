@@ -190,7 +190,12 @@ it("keeps complete private records visible during concurrent endpoint updates", 
     const metadata = await stat(
       path.join(f.store.dir(record.id), "record.json"),
     );
-    expect(metadata.mode & 0o777).toBe(0o600);
+    if (process.platform === "win32") {
+      expect(metadata.isFile()).toBe(true);
+      expect(metadata.size).toBeGreaterThan(0);
+    } else {
+      expect(metadata.mode & 0o777).toBe(0o600);
+    }
   } finally {
     await f.cleanup();
   }

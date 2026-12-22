@@ -15,6 +15,7 @@ import {
   Renderer,
 } from "@shepherdjerred/mc-build/render/index.ts";
 import type { BuildManifest, Candidate, JudgeRubric } from "#protocol/build.ts";
+import { toPosixPath } from "#protocol/local-path.ts";
 import { withPublicationLock } from "#protocol/publication-lock.ts";
 import { withKnockoutLock } from "./knockout-lock.ts";
 import {
@@ -174,6 +175,9 @@ async function bout(
   },
 ): Promise<{ result: Bout; outcomes: OutcomeInput[] }> {
   const { incumbent, challenger } = pair;
+  const baseDir = path.resolve(dir);
+  const incumbentSheet = sheetOf(pair.sheets, incumbent);
+  const challengerSheet = sheetOf(pair.sheets, challenger);
   const { record: verdict, file } = await boutVerdict(
     new BuildWorkspace(dir),
     {
@@ -184,28 +188,19 @@ async function bout(
         model: options.model,
         rubric: options.rubric,
         judge: judgeFingerprint(options.rubric),
-        a: path.relative(
-          path.resolve(dir),
-          sheetOf(pair.sheets, incumbent).file,
-        ),
-        b: path.relative(
-          path.resolve(dir),
-          sheetOf(pair.sheets, challenger).file,
-        ),
+        a: toPosixPath(path.relative(baseDir, incumbentSheet.file)),
+        b: toPosixPath(path.relative(baseDir, challengerSheet.file)),
         grids: {
           a: scoreOf(options.scores, incumbent).gridHash,
           b: scoreOf(options.scores, challenger).gridHash,
         },
-        hashes: {
-          a: sheetOf(pair.sheets, incumbent).hash,
-          b: sheetOf(pair.sheets, challenger).hash,
-        },
+        hashes: { a: incumbentSheet.hash, b: challengerSheet.hash },
       },
     },
     () =>
       judgePair(
-        sheetOf(pair.sheets, incumbent),
-        sheetOf(pair.sheets, challenger),
+        incumbentSheet,
+        challengerSheet,
         options.ask ?? llmJudge(options.model, options.rubric),
         options.model,
       ),
