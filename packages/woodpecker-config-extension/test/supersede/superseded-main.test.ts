@@ -83,6 +83,7 @@ function createSupersedeHarness(options: {
   pipelines: readonly MockPipeline[];
   compareStatus?: (base: string, head: string) => string;
   onDetailRead?: (pipeline: MockPipeline, readCount: number) => MockPipeline;
+  onCancel?: (number: number) => number;
 }) {
   const canceledCalls: number[] = [];
   const detailReadCounts = new Map<number, number>();
@@ -94,8 +95,10 @@ function createSupersedeHarness(options: {
     const method = init?.method ?? "GET";
     const cancelMatch = /\/pipelines\/(\d+)\/cancel$/u.exec(url.pathname)?.[1];
     if (method === "POST" && cancelMatch !== undefined) {
-      canceledCalls.push(Number(cancelMatch));
-      return Promise.resolve(new Response(null, { status: 204 }));
+      const num = Number(cancelMatch);
+      canceledCalls.push(num);
+      const status = options.onCancel?.(num) ?? 204;
+      return Promise.resolve(new Response(null, { status }));
     }
     const detailMatch = /\/pipelines\/(\d+)$/u.exec(url.pathname)?.[1];
     if (detailMatch !== undefined) {
@@ -388,9 +391,19 @@ describe("rapid merge-train burst supersession", () => {
     expect(boundaryResult.keptPipelines).toEqual([]);
   });
 
-  test("handles Go null started/workflows fields and created status during rapid bursts", async () => {
+  test("handles Go null started/workflows fields, skips non-cancelable created records, and continues past per-candidate cancel errors", async () => {
     const baseCreated = 1_790_000_000;
     const pipelines: MockPipeline[] = [
+      {
+        number: 212,
+        commit: sha(212),
+        ref: "refs/heads/main",
+        branch: "main",
+        event: "push",
+        status: "created",
+        created: baseCreated - 99_999,
+        workflows: null,
+      },
       {
         number: 401,
         commit: sha(401),
@@ -410,7 +423,7 @@ describe("rapid merge-train burst supersession", () => {
         ref: "refs/heads/main",
         branch: "main",
         event: "push",
-        status: "created",
+        status: "pending",
         created: baseCreated + 10,
         workflows: null,
       },
@@ -419,6 +432,17 @@ describe("rapid merge-train burst supersession", () => {
     const result = await harness.run(403, sha(403), baseCreated + 25);
     expect(result.canceledPipelines).toEqual([401, 402]);
     expect(result.keptPipelines).toEqual([]);
+
+    // One candidate returning HTTP 400 on /cancel does not abort later candidates.
+    const partial = createSupersedeHarness({
+      pipelines: [
+        makeMainPipeline(410, "pending", [], baseCreated),
+        makeMainPipeline(411, "pending", [], baseCreated + 5),
+      ],
+      onCancel: (num) => (num === 410 ? 400 : 200),
+    });
+    const partialResult = await partial.run(412, sha(412), baseCreated + 15);
+    expect(partialResult.canceledPipelines).toEqual([411]);
   });
 
   test("still protects >120s-old running pipelines, publishing pipelines, and non-ahead bursts", async () => {

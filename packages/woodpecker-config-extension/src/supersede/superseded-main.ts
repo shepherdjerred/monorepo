@@ -181,8 +181,7 @@ async function revalidateAndCancel(input: {
   ) {
     throw new Error("Main supersession identity changed during revalidation");
   }
-  if (!["created", "pending", "running"].includes(fresh.status))
-    return "settled";
+  if (!["pending", "running"].includes(fresh.status)) return "settled";
   if (hasStartedPublicationWorkflow(fresh.workflows)) return "publishing";
   if (
     needProtectedRunner &&
@@ -199,7 +198,7 @@ async function revalidateAndCancel(input: {
     if (
       after.number !== fresh.number ||
       after.commit !== fresh.commit ||
-      ["created", "pending", "running"].includes(after.status)
+      ["pending", "running"].includes(after.status)
     ) {
       throw error;
     }
@@ -295,14 +294,22 @@ export async function cancelSupersededMain(
       keptPipelines.push({ number: candidate.number, reason: "not-ahead" });
       continue;
     }
-    const outcome = await revalidateAndCancel({
-      api,
-      prefix,
-      candidate,
-      defaultBranch,
-      needProtectedRunner: protectedProgressCount === 0,
-      currentCreated: current.created,
-    });
+    let outcome: Awaited<ReturnType<typeof revalidateAndCancel>>;
+    try {
+      outcome = await revalidateAndCancel({
+        api,
+        prefix,
+        candidate,
+        defaultBranch,
+        needProtectedRunner: protectedProgressCount === 0,
+        currentCreated: current.created,
+      });
+    } catch (error) {
+      console.warn(
+        `Main supersession skipped pipeline #${candidate.number.toString()}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      continue;
+    }
     if (outcome === "canceled") {
       canceledPipelines.push(candidate.number);
     } else if (outcome !== "settled") {
