@@ -90,4 +90,37 @@ describe("consumerPlayer.profileSummary lane", () => {
     });
     expect(summary.lane).toEqual({ status: "unavailable" });
   });
+
+  test("returns zero lane games when the filtered queue has no matches", async () => {
+    profileFeature.enable(guildId);
+    const { viewer } = await seedGroup();
+    await writeLobbies(groupGames());
+    await deriveTestLaneResults(lakeDir);
+
+    const summary = await expectOneLakeSlot(
+      async () =>
+        await caller().consumerPlayer.profileSummary({
+          playerId: viewer.id,
+          queues: ["aram"],
+        }),
+    );
+    expect(summary.recentForm).toBeNull();
+    expect(summary.lane).toEqual({ status: "available", games: 0, ahead: 0 });
+  });
+
+  test("stays unavailable when the filtered queue has no matches and lane_results are absent", async () => {
+    profileFeature.enable(guildId);
+    const { viewer } = await seedGroup();
+    await writeLobbies(groupGames());
+
+    const summary = await expectOneLakeSlot(
+      async () =>
+        await caller().consumerPlayer.profileSummary({
+          playerId: viewer.id,
+          queues: ["aram"],
+        }),
+    );
+    expect(summary.recentForm).toBeNull();
+    expect(summary.lane).toEqual({ status: "unavailable" });
+  });
 });

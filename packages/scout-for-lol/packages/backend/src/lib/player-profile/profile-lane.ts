@@ -39,6 +39,11 @@ export async function readProfileLane(
   page: LakePage,
   options: { puuids: readonly string[]; matchIds: readonly RiotMatchId[] },
 ): Promise<ProfileLane> {
+  if (options.puuids.length === 0 || options.matchIds.length === 0) {
+    return page.files.laneResultsParquet.length === 0
+      ? { status: "unavailable" }
+      : { status: "available", ...emptyAheadAt15() };
+  }
   const read = await readLaneResultsOnPage(page, {
     sql: "puuid IN (SELECT unnest(?)) AND match_id IN (SELECT unnest(?))",
     params: [listParam([...options.puuids]), listParam([...options.matchIds])],
