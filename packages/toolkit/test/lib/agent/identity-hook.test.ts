@@ -160,6 +160,11 @@ describe("runIdentityHook", () => {
         HC_TERMINAL_ID: "t42",
         AGENT_EFFORT: "high",
         AGENT_HARNESS_VERSION: "2.1.5",
+        HERDR_SPACE_ID: "sp-42",
+        HERDR_SPACE_NAME: "monorepo",
+        HERDR_TAB_ID: "tb-42",
+        HERDR_TAB_NAME: "main",
+        HERDR_PANE_ID: "p-42",
       },
       {
         event: "start",
@@ -185,9 +190,23 @@ describe("runIdentityHook", () => {
       effort: "high",
       hcTerminal: "t42",
       machineId: "macbook",
+      herdrSpace: "sp-42",
+      herdrSpaceName: "monorepo",
+      herdrTab: "tb-42",
+      herdrTabName: "main",
+      herdrPane: "p-42",
     });
     expect(registered).toHaveLength(1);
-    expect(registered[0]?.agent.key).toBe("claude-code:sess-99");
+    expect(registered[0]?.agent).toMatchObject({
+      key: "claude-code:sess-99",
+      metadata: {
+        herdrSpace: "sp-42",
+        herdrSpaceName: "monorepo",
+        herdrTab: "tb-42",
+        herdrTabName: "main",
+        herdrPane: "p-42",
+      },
+    });
 
     // End event removes local session state and emits agents.end
     await runIdentityHook(

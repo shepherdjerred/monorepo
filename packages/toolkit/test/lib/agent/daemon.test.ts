@@ -15,6 +15,7 @@ import {
 } from "#lib/agent/herdr.ts";
 import {
   defaultAgentReporterPaths,
+  writeDaemonState,
   writeLocalSessionRecord,
   writePrivateJson,
 } from "#lib/agent/state.ts";
@@ -94,27 +95,27 @@ describe("runAgentDaemonOnce", () => {
 
     const liveTerminalsTick1: HerdrTerminal[] = [
       {
-        address: "karpathy/t1",
+        address: "t1",
         bare: "t1",
-        machine: "karpathy",
+        machine: null,
         app: "claude",
         state: "working",
         cwd: "/Users/tester/.herdr/worktrees/monorepo/feat-a",
         where: null,
       },
       {
-        address: "karpathy/t2",
+        address: "t2",
         bare: "t2",
-        machine: "karpathy",
+        machine: null,
         app: "codex",
         state: "blocked",
         cwd: "/Users/tester/repo",
         where: null,
       },
       {
-        address: "karpathy/t3",
+        address: "t3",
         bare: "t3",
-        machine: "karpathy",
+        machine: null,
         app: "zsh",
         state: "idle",
         cwd: "/Users/tester",
@@ -124,7 +125,7 @@ describe("runAgentDaemonOnce", () => {
 
     const locations = new Map<string, HerdrLocation>([
       [
-        "karpathy/t1",
+        "t1",
         {
           spaceId: "karpathy/sp-1",
           spaceName: "monorepo",
@@ -236,32 +237,29 @@ describe("runAgentDaemonOnce", () => {
   });
 });
 
-test("retires a registered agent only when its terminal is confirmed as a bare shell", async () => {
+test("retires a registered local agent only when its terminal is confirmed as a bare shell", async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), "agent-daemon-recovery-"));
   tempDirs.push(home);
   const paths = defaultAgentReporterPaths(home);
-  const address = "karpathy/t1";
+  const address = "t1";
   const agentKey = "claude-code:prior";
   await writeLocalSessionRecord(paths.sessionsDir, "t1", {
     agentKey,
     harness: "claude-code",
     sessionId: "prior",
     hcTerminal: "t1",
-    hcAddress: address,
     herdrCoreId: "karpathy",
     cwd: home,
   });
 
   const batches: HeartbeatBatchInput[] = [];
-  let coreState = "connected";
-  let visible = true;
   let agent = "claude";
   let shellArgs = ["-l"];
   const herdr = new HerdrClient(async ([bin, command]) => {
     const terminal = { address, agent, state: "live", cwd: home };
     const contents = {
-      machines: [{ name: "karpathy", state: coreState }],
-      terminals: visible ? [terminal] : [],
+      machines: [{ name: "desktop", state: "connected" }],
+      terminals: [terminal],
     };
     const facts = {
       ...terminal,
@@ -271,13 +269,6 @@ test("retires a registered agent only when its terminal is confirmed as a bare s
       foreground: { pid: 7, argv: ["/opt/homebrew/bin/fish"], name: "fish" },
     };
     if (bin === "herdr-app") return { exitCode: 0, stdout: "{}", stderr: "" };
-    if (command === "get") {
-      return {
-        exitCode: 2,
-        stdout: "",
-        stderr: '{"error":{"kind":"unavailable"}}',
-      };
-    }
     if (command === "connect") {
       return {
         exitCode: 0,
@@ -289,6 +280,8 @@ test("retires a registered agent only when its terminal is confirmed as a bare s
   });
   const deps = {
     paths,
+    hostname: "karpathy.local",
+    machineId: "karpathy",
     gitProbe: null,
     herdr,
     client: {
@@ -305,16 +298,6 @@ test("retires a registered agent only when its terminal is confirmed as a bare s
   const initial = await runAgentDaemonOnce(deps);
   expect(initial.entriesSent).toBe(1);
 
-  coreState = "disconnected";
-  visible = false;
-  const disconnected = await runAgentDaemonOnce(deps);
-  expect(disconnected.batchResult).toBeNull();
-
-  coreState = "connected";
-  const timedOut = await runAgentDaemonOnce(deps);
-  expect(timedOut.batchResult).toBeNull();
-
-  visible = true;
   agent = "fish";
   shellArgs = ["-lic", "run-wrapper"];
   const wrapper = await runAgentDaemonOnce(deps);
@@ -337,6 +320,110 @@ test("retires a registered agent only when its terminal is confirmed as a bare s
   });
   const next = await runAgentDaemonOnce(deps);
   expect(next.batchResult).toBeNull();
+});
+
+test("skips remote peer terminals, ignores legacy remote snapshots, and falls back to Herdr labels", async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), "agent-daemon-labels-"));
+  tempDirs.push(home);
+  const paths = defaultAgentReporterPaths(home);
+
+  await writeDaemonState(paths.daemonStateFile, {
+    updatedAt: "2026-12-20T00:00:00.000Z",
+    liveTerminals: [
+      {
+        herdrCoreId: "karpathy",
+        hcTerminal: "t184",
+        hcAddress: "karpathy/t184",
+        agentKey: "codex:karpathy-t184",
+      },
+    ],
+  });
+
+  const batches: HeartbeatBatchInput[] = [];
+  const report = await runAgentDaemonOnce({
+    paths,
+    hostname: "macbook.local",
+    machineId: "macbook",
+    platform: "darwin",
+    now: () => new Date("2026-12-20T01:00:00.000Z"),
+    gitProbe: null,
+    herdr: {
+      list: async () => ({
+        machines: ["karpathy", "desktop"],
+        terminals: [
+          {
+            address: "t16v",
+            bare: "t16v",
+            machine: null,
+            app: "antigravity",
+            state: "working",
+            cwd: "/Users/jerred/repo",
+            where: null,
+            labels: {
+              "sj.usage.launch": "launch-agy-1",
+              "herdr.agent-name": "Renovate Takeover",
+              "herdr.space": "sp-fallback",
+              "herdr.tab": "tb-fallback",
+            },
+          },
+          {
+            address: "karpathy/t184",
+            bare: "t184",
+            machine: "karpathy",
+            app: "codex",
+            state: "working",
+            cwd: "/home/jerred/repo",
+            where: null,
+          },
+          {
+            address: "desktop/t16d",
+            bare: "t16d",
+            machine: "desktop",
+            app: "claude",
+            state: "idle",
+            cwd: "C:/repo",
+            where: null,
+          },
+        ],
+      }),
+      bareShells: async () => new Set<string>(),
+      locations: async () => new Map(),
+    },
+    client: {
+      heartbeatBatch: async (input: HeartbeatBatchInput) => {
+        batches.push(input);
+        return {
+          processed: input.entries.length,
+          endedKeys: [],
+          snapshotsRecorded: input.entries.length,
+        };
+      },
+    },
+  });
+
+  expect(report.terminalsScanned).toBe(1);
+  expect(report.entriesSent).toBe(1);
+  expect(report.vanishedCount).toBe(0);
+  expect(batches).toHaveLength(1);
+  expect(batches[0]?.vanishedTerminals).toBeUndefined();
+  expect(batches[0]?.entries).toHaveLength(1);
+  expect(batches[0]?.entries[0]).toMatchObject({
+    agent: {
+      key: "antigravity:macbook-t16v",
+      name: "Renovate Takeover",
+      metadata: {
+        harness: "antigravity",
+        hostname: "macbook.local",
+        machineId: "macbook",
+        herdrCoreId: "macbook",
+        hcTerminal: "t16v",
+        hcAddress: "t16v",
+        launchId: "launch-agy-1",
+        herdrSpace: "sp-fallback",
+        herdrTab: "tb-fallback",
+      },
+    },
+  });
 });
 
 describe("heartbeat parentKey", () => {
@@ -415,8 +502,8 @@ async function parentHeartbeat(home: string) {
       list: async () => ({
         machines: ["karpathy"],
         terminals: [
-          listedTerminal("karpathy/t1", "claude"),
-          { ...listedTerminal("karpathy/t9", "claude"), parent: "t1" },
+          listedTerminal("t1", "claude"),
+          { ...listedTerminal("t9", "claude"), parent: "t1" },
         ],
       }),
       bareShells: async () => new Set<string>(),
@@ -438,11 +525,12 @@ async function parentHeartbeat(home: string) {
 }
 
 function listedTerminal(address: string, app: string): HerdrTerminal {
-  const bare = address.slice(address.lastIndexOf("/") + 1);
+  const slash = address.indexOf("/");
+  const bare = slash === -1 ? address : address.slice(slash + 1);
   return {
     address,
     bare,
-    machine: address.slice(0, address.indexOf("/")),
+    machine: slash === -1 ? null : address.slice(0, slash),
     app,
     state: "working",
     cwd: "/repo",
@@ -450,22 +538,22 @@ function listedTerminal(address: string, app: string): HerdrTerminal {
   };
 }
 
-test("hc ls terminals gain parent from terminal.list", async () => {
+test("hc ls terminals gain parent and labels from terminal.list", async () => {
   const client = new HerdrClient(async (args) => {
     if (args[1] === "ls") {
       return {
         exitCode: 0,
         stdout: JSON.stringify({
-          machines: [{ name: "macbook", state: "connected" }],
+          machines: [{ name: "karpathy", state: "connected" }],
           terminals: [
             {
-              address: "macbook/t1",
+              address: "t1",
               agent: "claude",
               cwd: "/repo",
               state: "working",
             },
             {
-              address: "macbook/t9",
+              address: "t9",
               agent: "claude",
               cwd: "/child",
               state: "working",
@@ -482,18 +570,27 @@ test("hc ls terminals gain parent from terminal.list", async () => {
         result: {
           terminals: [
             {
-              address: "macbook/t1",
+              address: "t1",
               argv: ["claude"],
               created_ms: 1,
               state: "live",
               parent: null,
+              labels: {
+                "sj.usage.launch": "launch-t1",
+                "herdr.agent-name": "Primary",
+                "herdr.space": "sp-1",
+                "herdr.tab": "tb-1",
+              },
             },
             {
-              address: "macbook/t9",
+              address: "t9",
               argv: ["claude"],
               created_ms: 2,
               state: "live",
               parent: "t1",
+              labels: {
+                "agent.task": "Child task",
+              },
             },
           ],
         },
@@ -505,7 +602,16 @@ test("hc ls terminals gain parent from terminal.list", async () => {
   expect(listed.terminals.find((item) => item.bare === "t9")?.parent).toBe(
     "t1",
   );
+  expect(listed.terminals.find((item) => item.bare === "t9")?.labels).toEqual({
+    "agent.task": "Child task",
+  });
   expect(
     listed.terminals.find((item) => item.bare === "t1")?.parent,
   ).toBeUndefined();
+  expect(listed.terminals.find((item) => item.bare === "t1")?.labels).toEqual({
+    "sj.usage.launch": "launch-t1",
+    "herdr.agent-name": "Primary",
+    "herdr.space": "sp-1",
+    "herdr.tab": "tb-1",
+  });
 });

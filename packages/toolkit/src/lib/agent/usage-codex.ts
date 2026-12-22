@@ -13,6 +13,7 @@ import {
   CodexUsageSummarySchema,
   type CodexUsageSummary,
 } from "./usage-codex-events.ts";
+import { isLiveDescendantPid } from "./usage-launch.ts";
 import type { AgentUsage, AgentUsageInput } from "./usage-types.ts";
 
 const CodexRestartBindingSchema = z.object({
@@ -42,13 +43,27 @@ const catalogFingerprint = pricingCatalogFingerprint();
 
 type ThreadBinding = { sessionId: string; rollout?: string | undefined };
 
+export function matchesRestartBindingPid(
+  recordPid: number,
+  input: Pick<AgentUsageInput, "foregroundPid" | "pid" | "processes">,
+): boolean {
+  return (
+    recordPid === input.foregroundPid ||
+    isLiveDescendantPid(
+      recordPid,
+      [input.foregroundPid, input.pid],
+      input.processes,
+    )
+  );
+}
+
 /** Existing Mac sessions have a process-start fingerprint recorded by the theme hook. */
 async function readRestartBinding(
   input: AgentUsageInput,
 ): Promise<ThreadBinding | undefined> {
   if (
     process.platform !== "darwin" ||
-    input.foregroundPid === undefined ||
+    (input.foregroundPid === undefined && input.pid === undefined) ||
     input.createdMs === undefined
   )
     return undefined;
@@ -60,8 +75,9 @@ async function readRestartBinding(
     CodexRestartBindingSchema,
   );
   if (
-    record?.pid !== input.foregroundPid ||
-    record.created !== input.createdMs
+    record === undefined ||
+    record.created !== input.createdMs ||
+    !matchesRestartBindingPid(record.pid, input)
   ) {
     return undefined;
   }

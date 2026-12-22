@@ -162,6 +162,11 @@ const TerminalNotFoundSchema = z.object({
   error: z.object({ kind: z.literal("not_found") }),
 });
 
+type TerminalExtra = {
+  readonly parent?: string | undefined;
+  readonly labels?: Readonly<Record<string, string>> | undefined;
+};
+
 export type HerdrTerminal = {
   address: string;
   bare: string;
@@ -172,6 +177,8 @@ export type HerdrTerminal = {
   where: string | null;
   /** Bare id of the terminal that started this one, from `terminal.list`. */
   parent?: string | undefined;
+  /** Terminal labels from `terminal.list` (e.g. `sj.usage.launch`, `herdr.agent-name`). */
+  labels?: Readonly<Record<string, string>> | undefined;
 };
 export type HerdrLocation = {
   spaceId: string;
@@ -227,7 +234,7 @@ export class HerdrClient {
         cause: error,
       });
     }
-    const parents = await this.terminalParents();
+    const extras = await this.terminalExtras();
     return {
       machines: (parsed.machines ?? []).map((m) => m.name),
       connectedMachines: (parsed.machines ?? [])
@@ -236,7 +243,7 @@ export class HerdrClient {
       terminals: parsed.terminals.map((t) => {
         const { app, state } = statusOf(t.status);
         const bare = bareOf(t.address);
-        const parent = parents.get(t.address);
+        const extra = extras.get(t.address);
         return {
           address: t.address,
           bare,
@@ -245,23 +252,35 @@ export class HerdrClient {
           state,
           cwd: t.cwd ?? null,
           where: t.where ?? null,
-          ...(parent === undefined ? {} : { parent }),
+          ...(extra?.parent === undefined ? {} : { parent: extra.parent }),
+          ...(extra?.labels === undefined ? {} : { labels: extra.labels }),
         };
       }),
     };
   }
 
-  /** `hc ls` drops `parent`. `terminal.list` keeps the starter terminal id. */
-  private async terminalParents(): Promise<Map<string, string>> {
+  /** `hc ls` drops `parent` and `labels`. `terminal.list` delivers both in one round trip. */
+  private async terminalExtras(): Promise<Map<string, TerminalExtra>> {
     try {
       const facts = await listTerminalFacts(this.run);
-      const parents = new Map<string, string>();
+      const extras = new Map<string, TerminalExtra>();
       for (const fact of facts) {
-        const parent = fact.parent?.trim();
-        if (parent === undefined || parent.length === 0) continue;
-        parents.set(fact.address, parent);
+        const trimmed = fact.parent?.trim() ?? "";
+        const parent = trimmed.length > 0 ? trimmed : undefined;
+        const labels =
+          fact.labels !== undefined &&
+          fact.labels !== null &&
+          Object.keys(fact.labels).length > 0
+            ? fact.labels
+            : undefined;
+        if (parent !== undefined || labels !== undefined) {
+          extras.set(fact.address, {
+            ...(parent === undefined ? {} : { parent }),
+            ...(labels === undefined ? {} : { labels }),
+          });
+        }
       }
-      return parents;
+      return extras;
     } catch {
       return new Map();
     }

@@ -28,6 +28,14 @@ export const AgentUsageSchema = z.object({
 export type AgentUsage = z.infer<typeof AgentUsageSchema>;
 export type AgentUsageLimit = z.infer<typeof AgentUsageLimitSchema>;
 
+export type ProcessTreeEntry = {
+  readonly pid: number;
+  readonly ppid: number;
+  readonly pgid: number;
+};
+
+export type ProcessTreeSnapshot = ReadonlyMap<number, ProcessTreeEntry>;
+
 export type AgentUsageInput = {
   provider: string;
   id: string;
@@ -40,4 +48,5 @@ export type AgentUsageInput = {
   createdMs?: number | undefined;
   pid?: number | undefined;
   foregroundPid?: number | undefined;
+  processes?: ProcessTreeSnapshot | undefined;
 };

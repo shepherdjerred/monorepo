@@ -13,7 +13,7 @@ import type {
   DiscoverHit,
 } from "@shepherdjerred/agent-identity/registry-contract";
 
-function renderTable(rows: readonly (readonly string[])[]): string {
+export function renderTable(rows: readonly (readonly string[])[]): string {
   const widths = rows[0]?.map((_cell, col) =>
     Math.max(...rows.map((row) => (row[col] ?? "").length)),
   );

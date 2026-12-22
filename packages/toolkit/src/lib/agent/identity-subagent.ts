@@ -57,7 +57,7 @@ export type IdentityDispatch =
 export type SubagentHookClient = Pick<AgentsClient, "register" | "end"> &
   Partial<Pick<AgentsClient, "reportWorktree">>;
 
-function nonEmpty(value: string | null | undefined): string | undefined {
+export function nonEmpty(value: string | null | undefined): string | undefined {
   if (value === undefined || value === null) return undefined;
   const trimmed = value.trim();
   return trimmed.length === 0 ? undefined : trimmed;
@@ -73,7 +73,7 @@ export function compactRecord(
   return result;
 }
 
-function tryMachineId(host: string): string | undefined {
+export function tryMachineId(host: string): string | undefined {
   try {
     return normalizeMachineId(host);
   } catch {
@@ -187,6 +187,20 @@ async function parentThreadIdFromSpawnEdges(
   }
 }
 
+export function herdrLocationEnvFields(
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
+  return compactRecord({
+    herdrSpace: nonEmpty(env["HERDR_SPACE_ID"]) ?? nonEmpty(env["HC_SPACE_ID"]),
+    herdrSpaceName:
+      nonEmpty(env["HERDR_SPACE_NAME"]) ?? nonEmpty(env["HC_SPACE_NAME"]),
+    herdrTab: nonEmpty(env["HERDR_TAB_ID"]) ?? nonEmpty(env["HC_TAB_ID"]),
+    herdrTabName:
+      nonEmpty(env["HERDR_TAB_NAME"]) ?? nonEmpty(env["HC_TAB_NAME"]),
+    herdrPane: nonEmpty(env["HERDR_PANE_ID"]) ?? nonEmpty(env["HC_PANE_ID"]),
+  });
+}
+
 function herdrFields(
   env: Readonly<Record<string, string | undefined>>,
   host: string,
@@ -197,13 +211,7 @@ function herdrFields(
     herdrCoreId: nonEmpty(env["HERDR_CORE_ID"]) ?? nonEmpty(env["HC_CORE_ID"]),
     hcTerminal: nonEmpty(env["HC_TERMINAL_ID"]),
     hcAddress: nonEmpty(env["HC_ADDRESS"]),
-    herdrSpace: nonEmpty(env["HERDR_SPACE_ID"]) ?? nonEmpty(env["HC_SPACE_ID"]),
-    herdrSpaceName:
-      nonEmpty(env["HERDR_SPACE_NAME"]) ?? nonEmpty(env["HC_SPACE_NAME"]),
-    herdrTab: nonEmpty(env["HERDR_TAB_ID"]) ?? nonEmpty(env["HC_TAB_ID"]),
-    herdrTabName:
-      nonEmpty(env["HERDR_TAB_NAME"]) ?? nonEmpty(env["HC_TAB_NAME"]),
-    herdrPane: nonEmpty(env["HERDR_PANE_ID"]) ?? nonEmpty(env["HC_PANE_ID"]),
+    ...herdrLocationEnvFields(env),
   });
 }
 
@@ -251,7 +259,18 @@ async function childWorktreePath(input: {
   return childTop;
 }
 
+type SubagentHarness = "claude-code" | "cursor" | "codex";
 type SubagentPayload = z.infer<typeof SubagentPayloadSchema>;
+type SubagentContext = {
+  readonly client: SubagentHookClient;
+  readonly harness: SubagentHarness;
+  readonly childKey: string;
+  readonly parsed: SubagentPayload;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly sessionsDir: string;
+  readonly copied: Record<string, string>;
+  readonly nowIso: string;
+};
 
 async function endSubagent(
   client: SubagentHookClient,
@@ -273,60 +292,52 @@ async function endSubagent(
   }
 }
 
-async function subagentParentKey(input: {
-  readonly harness: "claude-code" | "cursor" | "codex";
-  readonly parsed: SubagentPayload;
-  readonly environment: Readonly<Record<string, string | undefined>>;
-}): Promise<string | undefined> {
-  if (input.harness === "claude-code") {
-    return `claude-code:${input.parsed.session_id}`;
+async function subagentParentKey(
+  ctx: Pick<SubagentContext, "harness" | "parsed" | "environment">,
+): Promise<string | undefined> {
+  if (ctx.harness === "claude-code") {
+    return `claude-code:${ctx.parsed.session_id}`;
   }
-  if (input.harness !== "codex") return undefined;
+  if (ctx.harness !== "codex") return undefined;
   return codexParentKey({
-    childThreadId: input.parsed.agent_id,
+    childThreadId: ctx.parsed.agent_id,
     transcriptPath:
-      nonEmpty(input.parsed.transcript_path) ??
-      nonEmpty(input.parsed.agent_transcript_path),
-    home: nonEmpty(input.environment["HOME"]) ?? os.homedir(),
-    hookParentThreadId: nonEmpty(input.parsed.parent_thread_id),
+      nonEmpty(ctx.parsed.transcript_path) ??
+      nonEmpty(ctx.parsed.agent_transcript_path),
+    home: nonEmpty(ctx.environment["HOME"]) ?? os.homedir(),
+    hookParentThreadId: nonEmpty(ctx.parsed.parent_thread_id),
   });
 }
 
-async function registerSubagent(input: {
-  readonly client: SubagentHookClient;
-  readonly harness: "claude-code" | "cursor" | "codex";
-  readonly childKey: string;
-  readonly parsed: SubagentPayload;
-  readonly parentKey: string | undefined;
-  readonly copied: Record<string, string>;
-  readonly nowIso: string;
-}): Promise<void> {
-  const name =
-    nonEmpty(input.parsed.agent_type)?.slice(0, 200) ?? input.harness;
+async function registerSubagent(
+  ctx: SubagentContext,
+  parentKey: string | undefined,
+): Promise<void> {
+  const name = nonEmpty(ctx.parsed.agent_type)?.slice(0, 200) ?? ctx.harness;
   try {
-    await input.client.register(
+    await ctx.client.register(
       {
         agent: {
-          key: input.childKey,
+          key: ctx.childKey,
           kind: "agent",
           name,
           metadata: {
-            harness: input.harness,
-            sessionId: input.parsed.agent_id,
+            harness: ctx.harness,
+            sessionId: ctx.parsed.agent_id,
             ...compactRecord({
-              parentKey: input.parentKey,
-              model: nonEmpty(input.parsed.model),
-              cwd: nonEmpty(input.parsed.cwd),
+              parentKey,
+              model: nonEmpty(ctx.parsed.model),
+              cwd: nonEmpty(ctx.parsed.cwd),
               sessionFile:
-                nonEmpty(input.parsed.agent_transcript_path) ??
-                nonEmpty(input.parsed.transcript_path),
-              ...input.copied,
+                nonEmpty(ctx.parsed.agent_transcript_path) ??
+                nonEmpty(ctx.parsed.transcript_path),
+              ...ctx.copied,
             }),
           },
         },
         status: "active",
-        source: `identity-hook:${input.harness}`,
-        observedAt: input.nowIso,
+        source: `identity-hook:${ctx.harness}`,
+        observedAt: ctx.nowIso,
       },
       { timeoutMs: 2000 },
     );
@@ -335,46 +346,37 @@ async function registerSubagent(input: {
   }
 }
 
-async function reportChildWorktree(input: {
-  readonly client: SubagentHookClient;
-  readonly harness: "claude-code" | "cursor" | "codex";
-  readonly childKey: string;
-  readonly parsed: SubagentPayload;
-  readonly environment: Readonly<Record<string, string | undefined>>;
-  readonly sessionsDir: string;
-  readonly copied: Record<string, string>;
-  readonly nowIso: string;
-}): Promise<void> {
-  const machineId = input.copied["machineId"];
-  if (machineId === undefined || input.client.reportWorktree === undefined) {
+async function reportChildWorktree(ctx: SubagentContext): Promise<void> {
+  const machineId = ctx.copied["machineId"];
+  if (machineId === undefined || ctx.client.reportWorktree === undefined) {
     return;
   }
   const worktreePath = await childWorktreePath({
-    sessionsDir: input.sessionsDir,
-    env: input.environment,
-    harness: input.harness,
-    parentSessionId: input.parsed.session_id,
-    childCwd: input.parsed.cwd,
+    sessionsDir: ctx.sessionsDir,
+    env: ctx.environment,
+    harness: ctx.harness,
+    parentSessionId: ctx.parsed.session_id,
+    childCwd: ctx.parsed.cwd,
   });
   if (worktreePath === undefined) return;
-  const hostname = input.copied["hostname"];
+  const hostname = ctx.copied["hostname"];
   const report: AgentWorktreeReport = {
     machineId,
     path: worktreePath,
-    agentKey: input.childKey,
+    agentKey: ctx.childKey,
     createdByAgent: true,
-    observedAt: input.nowIso,
+    observedAt: ctx.nowIso,
     ...(hostname === undefined ? {} : { hostname }),
   };
   try {
-    await input.client.reportWorktree(report, { timeoutMs: 2000 });
+    await ctx.client.reportWorktree(report, { timeoutMs: 2000 });
   } catch {
     // Best-effort: the child registration stands without the worktree.
   }
 }
 
 export async function runSubagentIdentity(input: {
-  readonly harness: "claude-code" | "cursor" | "codex";
+  readonly harness: SubagentHarness;
   readonly kind: "subagent-start" | "subagent-stop";
   readonly payload: unknown;
   readonly environment: Readonly<Record<string, string | undefined>>;
@@ -392,29 +394,17 @@ export async function runSubagentIdentity(input: {
     return {};
   }
   if (input.client === null) return {};
-  const copied = herdrFields(input.environment, input.hostname);
-  await registerSubagent({
-    client: input.client,
-    harness: input.harness,
-    childKey,
-    parsed,
-    parentKey: await subagentParentKey({
-      harness: input.harness,
-      parsed,
-      environment: input.environment,
-    }),
-    copied,
-    nowIso: input.nowIso,
-  });
-  await reportChildWorktree({
+  const ctx: SubagentContext = {
     client: input.client,
     harness: input.harness,
     childKey,
     parsed,
     environment: input.environment,
     sessionsDir: input.sessionsDir,
-    copied,
+    copied: herdrFields(input.environment, input.hostname),
     nowIso: input.nowIso,
-  });
+  };
+  await registerSubagent(ctx, await subagentParentKey(ctx));
+  await reportChildWorktree(ctx);
   return {};
 }

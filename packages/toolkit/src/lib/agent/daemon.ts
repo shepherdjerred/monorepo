@@ -17,6 +17,7 @@ import {
   buildHeartbeatEntry,
   buildWorktreePayload,
   CodexRestartIdentitySchema,
+  isLocalHerdrTerminal,
   matchSessionForTerminal,
   matchWorktreeForTerminal,
   normalizeCodexIdentities,
@@ -49,10 +50,8 @@ export type GitWorktreeProbe = (cwd: string) => Promise<ProbedWorktree | null>;
 export type AgentDaemonClient = Pick<AgentsClient, "heartbeatBatch">;
 
 export type AgentDaemonDeps = {
-  readonly herdr: Pick<
-    HerdrClient,
-    "list" | "locations" | "bareShells" | "terminalEnded"
-  >;
+  readonly herdr: Pick<HerdrClient, "list" | "locations" | "bareShells"> &
+    Partial<Pick<HerdrClient, "terminalEnded">>;
   readonly client: AgentDaemonClient;
   readonly paths?: AgentReporterPaths | undefined;
   readonly hostname?: string | undefined;
@@ -204,62 +203,35 @@ async function collectEntries(params: {
   return { entries, liveSnapshots };
 }
 
-async function reconcileTerminals(params: {
+function reconcileTerminals(params: {
   readonly previous: readonly DaemonTerminalSnapshot[];
   readonly liveSnapshots: readonly DaemonTerminalSnapshot[];
   readonly terminals: readonly HerdrTerminal[];
   readonly bareShells: ReadonlySet<string>;
-  readonly connectedMachines: readonly string[];
-  readonly terminalEnded: (address: string) => Promise<boolean>;
 }) {
-  const { previous, liveSnapshots, terminals, bareShells, connectedMachines } =
-    params;
+  const { previous, liveSnapshots, terminals, bareShells } = params;
   const observed = new Set(terminals.map((terminal) => terminal.address));
   const reported = new Set(liveSnapshots.map((snapshot) => snapshot.hcAddress));
   const nextSnapshots = [...liveSnapshots];
   const vanishedTerminals: VanishedTerminal[] = [];
-  // terminal.list can omit a timed-out peer while its line still appears connected.
-  const endedRemote = await Promise.all(
-    previous
-      .filter(({ hcAddress }) => {
-        const slash = hcAddress.lastIndexOf("/");
-        return (
-          slash !== -1 &&
-          !observed.has(hcAddress) &&
-          connectedMachines.includes(hcAddress.slice(0, slash))
-        );
-      })
-      .map(async ({ hcAddress }) => ({
-        hcAddress,
-        ended: await params.terminalEnded(hcAddress),
-      })),
-  );
-  const endedAddresses = new Set(
-    endedRemote.filter(({ ended }) => ended).map(({ hcAddress }) => hcAddress),
-  );
   for (const { hcAddress, hcTerminal, herdrCoreId, agentKey } of previous) {
-    if (reported.has(hcAddress)) continue;
-    const slash = hcAddress.lastIndexOf("/");
-    const connected =
-      slash === -1 || connectedMachines.includes(hcAddress.slice(0, slash));
-    if (connected && agentKey !== undefined && bareShells.has(hcAddress)) {
+    // Ignore legacy remote-peer entries; each peer runs its own agent-reporter.
+    if (hcAddress.includes("/") || reported.has(hcAddress)) continue;
+    if (agentKey !== undefined && bareShells.has(hcAddress)) {
       vanishedTerminals.push({
         herdrCoreId,
         hcTerminal,
         recoveredAgentKey: agentKey,
         reason: RECOVERED_SHELL_EXIT_REASON,
       });
-    } else if (
-      endedAddresses.has(hcAddress) ||
-      (slash === -1 && !observed.has(hcAddress))
-    ) {
+    } else if (observed.has(hcAddress)) {
+      nextSnapshots.push({ hcAddress, hcTerminal, herdrCoreId, agentKey });
+    } else {
       vanishedTerminals.push({
         herdrCoreId,
         hcTerminal,
         reason: "terminal_vanished",
       });
-    } else {
-      nextSnapshots.push({ hcAddress, hcTerminal, herdrCoreId, agentKey });
     }
   }
   return { vanishedTerminals, nextSnapshots };
@@ -278,7 +250,7 @@ export async function runAgentDaemonOnce(
   const warnings: string[] = [];
 
   const [
-    { terminals, connectedMachines = [] },
+    { terminals: listedTerminals },
     locations,
     rawSessions,
     rawCodex,
@@ -295,6 +267,10 @@ export async function runAgentDaemonOnce(
     readJsonDirectory(paths.worktreesDir, LocalWorktreeRecordSchema),
     readDaemonState(paths.daemonStateFile),
   ]);
+
+  const terminals = listedTerminals.filter((terminal) =>
+    isLocalHerdrTerminal(terminal),
+  );
 
   let bareShells = new Set<string>();
   if (terminals.some((terminal) => isShellProgram(terminal.app))) {
@@ -320,13 +296,11 @@ export async function runAgentDaemonOnce(
     observedAt,
   });
 
-  const { vanishedTerminals, nextSnapshots } = await reconcileTerminals({
+  const { vanishedTerminals, nextSnapshots } = reconcileTerminals({
     previous: previous?.liveTerminals ?? [],
     liveSnapshots,
     terminals,
     bareShells,
-    connectedMachines,
-    terminalEnded: (address) => deps.herdr.terminalEnded(address),
   });
 
   let batchResult: HeartbeatBatchOutput | null = null;
