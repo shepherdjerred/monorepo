@@ -90,7 +90,9 @@ export function createLlmTipModel(
   modelId: string,
   options: { reasoningEffort?: "low" | "medium" | "high" } = {},
 ): TipModel {
-  const credentials = providerCredentialsFromEnv();
+  const credentials = providerCredentialsFromEnv(Bun.env, {
+    caller: "scout-data",
+  });
   requireCredentialsFor(modelId, credentials);
   const { provider } = requireNativeRoute(modelId, "language");
   const runtime = createLlmRuntime({

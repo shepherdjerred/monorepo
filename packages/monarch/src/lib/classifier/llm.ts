@@ -19,7 +19,7 @@ let webSearchEnabled = false;
 
 export function initLlm(model?: string): void {
   runtime = createLlmRuntime({
-    credentials: providerCredentialsFromEnv(),
+    credentials: providerCredentialsFromEnv(Bun.env, { caller: "monarch" }),
     service: "monarch",
     appName: "Monarch Transaction Classifier",
   });

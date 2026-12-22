@@ -94,6 +94,7 @@ test("CI mirrors minimal publication/handoff items and retains no deployment pro
       "ci-gradle-build-cache-credentials",
       "ci-npm-credentials",
       "ci-release-openai-credentials",
+      "ci-release-llm-gateway-credentials",
       "ci-chartmuseum-basic-auth",
       "ci-test-engine-credentials",
       "merge-submit-ci-image-pin",

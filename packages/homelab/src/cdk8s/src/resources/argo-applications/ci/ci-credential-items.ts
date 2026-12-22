@@ -34,6 +34,11 @@ export const CI_CREDENTIAL_ITEMS = [
     secretName: "ci-release-openai-credentials",
     itemId: "2r6nqphyvaegtnbjgcg4avff3m",
   },
+  // The release refiner's llm-gateway virtual key (`ci-release-refiner`).
+  {
+    secretName: "ci-release-llm-gateway-credentials",
+    itemId: "ok5jtcwiepufovl727idznvbyq",
+  },
   {
     secretName: "ci-chartmuseum-basic-auth",
     itemId: "wwoism5fsvmbisv4ef47yxqy2i",

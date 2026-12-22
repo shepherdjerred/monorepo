@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LLM_CALLER_HEADER, resolveGatewayOrThrow } from "./gateway.ts";
+import { gatewayAttributionHeaders, resolveGatewayOrThrow } from "./gateway.ts";
 import type { ProviderCredentials, RuntimeFetch } from "./types.ts";
 
 const OPENAI_TRANSCRIPTIONS_URL =
@@ -48,7 +48,7 @@ export function createAudioTranscription(options: AudioTranscriptionOptions) {
     (gateway === undefined
       ? OPENAI_TRANSCRIPTIONS_URL
       : `${gateway.url}/openai/v1/audio/transcriptions`);
-  const caller = gateway?.caller;
+  const attribution = gatewayAttributionHeaders(gateway);
   const fetcher: RuntimeFetch =
     options.fetcher ?? ((input, init) => globalThis.fetch(input, init));
 
@@ -65,7 +65,7 @@ export function createAudioTranscription(options: AudioTranscriptionOptions) {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
-        ...(caller === undefined ? {} : { [LLM_CALLER_HEADER]: caller }),
+        ...attribution,
       },
       body: formData,
       ...(input.signal === undefined ? {} : { signal: input.signal }),

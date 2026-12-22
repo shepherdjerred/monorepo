@@ -109,6 +109,8 @@ export type GatewayCredentials = {
   readonly url: string;
   readonly apiKey: string;
   readonly caller?: string | undefined;
+  /** Machine the call comes from, sent as `X-LLM-Host` (gateway `caller_host`). */
+  readonly host?: string | undefined;
 };
 
 export type ProviderCredentials = {

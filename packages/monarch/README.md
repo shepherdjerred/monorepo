@@ -1,13 +1,21 @@
 # Monarch
 
-AI-powered transaction categorizer for [Monarch Money](https://www.monarchmoney.com/). Fetches transactions via the Monarch API, enriches them with data from external sources (Amazon, Venmo, Bilt/Conservice, USAA, Seattle City Light, Apple receipts, Costco, Workday payslips, Schwab equity awards), classifies them with stable catalog models called directly on their provider, and optionally applies the changes back. The full pipeline design lives in [ARCHITECTURE.md](ARCHITECTURE.md).
+AI-powered transaction categorizer for [Monarch Money](https://www.monarchmoney.com/). Fetches transactions via the Monarch API, enriches them with data from external sources (Amazon, Venmo, Bilt/Conservice, USAA, Seattle City Light, Apple receipts, Costco, Workday payslips, Schwab equity awards), classifies them with stable catalog models called through the homelab `llm-gateway`, and optionally applies the changes back. The full pipeline design lives in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Setup
 
-Set the following environment variables:
+Model calls go through `llm-gateway` with the developer virtual key (required,
+except for `--notes-only` and `--derived-only`). Start any model-calling
+command through toolkit, which supplies `LLM_GATEWAY_URL`,
+`LLM_GATEWAY_API_KEY` and `LLM_GATEWAY_HOST` for that one process; Monarch
+reports itself as caller `monarch`:
 
-- Credentials for the provider your `--model` routes to (required, except for `--notes-only` and `--derived-only`): `OPENAI_API_KEY` for GPT models, `ANTHROPIC_API_KEY` for Claude
-- `CONSERVICE_COOKIES` (optional) -- fallback for `--conservice-cookies`
+```bash
+toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST -- \
+  bun run src/index.ts
+```
+
+Also optional: `CONSERVICE_COOKIES`, the fallback for `--conservice-cookies`.
 
 Authenticate to Monarch with a browser session:
 
@@ -21,7 +29,7 @@ This writes `.monarch-session.json` after login. The session file contains cooki
 ## Usage
 
 ```bash
-# Basic dry run
+# Basic dry run (prefix model-calling runs with the toolkit run line above)
 bun run src/index.ts
 
 # With verbose output and sampling
@@ -140,8 +148,9 @@ date/amount, Costco and payroll rebuild from every PDF present).
 
 Credentials for a run: Monarch via `bun run login`, Amazon auto-login from
 the `Amazon` item in 1Password (manual login in the headed browser also
-works and is saved), and the model key from the `OpenAI API Key` item in
-1Password injected with `op run` — never pasted or written to disk.
+works and is saved), and the llm-gateway developer key injected by
+`toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST` —
+never pasted or written to disk.
 
 ## Full grooming run
 
@@ -160,8 +169,8 @@ the whole job:
    inconsistent-merchant flags (only cross-group flags are real signal).
 4. Vendor notes: `bun run src/index.ts --notes-only --apply` (Amazon,
    Apple, Costco, loan and other document-derived breakdowns).
-5. Email notes: `OPENAI_API_KEY='op://Private/OpenAI API Key/credential'
-   op run -- bun run scripts/match-emails.ts --apply --notes-only`.
+5. Email notes: `toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST --
+   bun run scripts/match-emails.ts --apply --notes-only`.
    Judgments checkpoint to the vault, so re-runs only judge new or
    changed shortlists. `--notes-only` keeps email-suggested category
    changes out; review those separately before ever applying them.
@@ -204,7 +213,7 @@ into tier-1 defaults.
   `--apply`, after writing a vault backup) delete duplicate transactions
   created when an account re-link backfills history an earlier connection
   already synced.
-- `OPENAI_API_KEY=... bun run scripts/match-emails.ts [--apply] [--limit N]
+- `toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST -- bun run scripts/match-emails.ts [--apply] [--limit N]
   [--rebuild-index]` -- match MailMate emails to transactions via the shared
   email index (`src/lib/mail/`): a DuckDB date-window join plus token-affinity
   scoring shortlists candidate emails per transaction, the model judges each

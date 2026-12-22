@@ -422,6 +422,54 @@ describe("turbo remote cache credentials", () => {
   });
 });
 
+function mcBuildCredentials(...rest: string[]): readonly string[] {
+  return requiredCredentialsFor("mc", rest[0], {}, rest);
+}
+
+describe("llm-gateway developer credentials", () => {
+  test("pairs the developer virtual key with the gateway URL and machine id", async () => {
+    const homelabVault = "op://v64ocnykdqju4ui6j6pua56xw4";
+    expect(CREDENTIAL_REGISTRY["LLM_GATEWAY_API_KEY"]?.source).toEqual({
+      kind: "op",
+      ref: `${homelabVault}/developer-llm-gateway/LLM_GATEWAY_API_KEY`,
+    });
+    const calls: string[][] = [];
+    const values = await resolveCredentialValues(
+      ["LLM_GATEWAY_URL", "LLM_GATEWAY_HOST"],
+      {
+        run: stubRun(() => ({ exit: 1, stdout: "", stderr: "" }), calls),
+        configPath: await configPath(null),
+      },
+    );
+    expect(values["LLM_GATEWAY_URL"]).toBe(
+      "https://llm-gateway.tailnet-1a49.ts.net",
+    );
+    expect(values["LLM_GATEWAY_HOST"]).toMatch(/^[a-z0-9][a-z0-9-]*$/u);
+    // Locally derived values never touch 1Password or the Keychain.
+    expect(calls).toEqual([]);
+  });
+
+  test("gives mc build's model-calling verbs gateway access", () => {
+    const gateway = [
+      "LLM_GATEWAY_URL",
+      "LLM_GATEWAY_API_KEY",
+      "LLM_GATEWAY_HOST",
+    ];
+    expect(mcBuildCredentials("build", "judge", "a.png", "b.png")).toEqual(
+      gateway,
+    );
+    expect(mcBuildCredentials("build", "critique", "dir")).toEqual(gateway);
+    expect(mcBuildCredentials("build", "candidate", "dir", "knockout")).toEqual(
+      gateway,
+    );
+    expect(
+      mcBuildCredentials("build", "critique", "dir", "--scores", "a=1"),
+    ).toEqual([]);
+    expect(mcBuildCredentials("build", "render", "dir")).toEqual([]);
+    expect(mcBuildCredentials("sandbox", "create")).toEqual([]);
+  });
+});
+
 describe("web insights command credentials", () => {
   test("maps insights and audit commands to their expected credentials", () => {
     expect(requiredCredentialsFor("audit", undefined, {})).toEqual([]);

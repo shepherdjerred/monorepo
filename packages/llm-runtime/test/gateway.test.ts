@@ -144,6 +144,27 @@ describe("createLlmRuntime gateway routing", () => {
     expect(calls[1]?.headers.get("x-llm-caller")).toBe("scout-worker");
   });
 
+  test("sends X-LLM-Host when gateway.host is provided", async () => {
+    const { calls, fetcher } = captureFetcher(() =>
+      openaiResponsesOk("with host"),
+    );
+    const llm = createLlmRuntime({
+      credentials: { gateway: { ...GATEWAY, host: "jerred-desktop" } },
+      service: "gateway-test",
+      appName: "Gateway Test",
+      fetch: fetcher,
+    });
+
+    await generateText({
+      model: llm.languageModel("gpt-5.6-luna"),
+      prompt: "hi",
+      ...llm.callOptions({ workload: "test.gateway.host" }),
+    });
+
+    expect(calls[0]?.headers.get("x-llm-caller")).toBe("scout-worker");
+    expect(calls[0]?.headers.get("x-llm-host")).toBe("jerred-desktop");
+  });
+
   test("omits X-LLM-Caller when gateway.caller is not provided", async () => {
     const { calls, fetcher } = captureFetcher(() =>
       openaiResponsesOk("no caller"),
@@ -167,6 +188,7 @@ describe("createLlmRuntime gateway routing", () => {
     });
 
     expect(calls[0]?.headers.has("x-llm-caller")).toBe(false);
+    expect(calls[0]?.headers.has("x-llm-host")).toBe(false);
   });
 
   test("routes Anthropic through /anthropic/v1 and bypasses OAuth federation", async () => {
