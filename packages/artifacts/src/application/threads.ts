@@ -9,7 +9,7 @@ import type { Audit, Caller, Deps } from "./types.ts";
 
 const ARTIFACT_ANCHORS = new Set(["frame", "doc", "page", "time"]);
 
-async function addComment(
+export async function addComment(
   tx: Tx,
   thread: { id: string; boardId: string; artifactId: string | null },
   input: { body: string; settle: number; now: Date },

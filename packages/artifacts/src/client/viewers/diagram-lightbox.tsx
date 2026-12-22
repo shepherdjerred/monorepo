@@ -1,6 +1,7 @@
 import { MinusIcon, PlusIcon, RotateCcwIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { zoomViewAt, type ZoomView } from "#client/lib/geometry.ts";
+import { useModalDialog } from "#client/lib/modal-dialog.ts";
 
 export type LightboxContent =
   | { readonly kind: "svg"; readonly html: string; readonly title: string }
@@ -43,19 +44,6 @@ export function parseSafeSvg(svgMarkup: string): SVGSVGElement | null {
     }
   }
   return svg;
-}
-
-function isOutsideRect(
-  rect: DOMRect,
-  clientX: number,
-  clientY: number,
-): boolean {
-  return (
-    clientX < rect.left ||
-    clientX > rect.right ||
-    clientY < rect.top ||
-    clientY > rect.bottom
-  );
 }
 
 function LightboxToolbar({
@@ -126,48 +114,6 @@ function LightboxToolbar({
     </div>
   );
 }
-
-function useLightboxBackdropDismiss(
-  dialogRef: React.RefObject<HTMLDialogElement | null>,
-) {
-  const backdropDownRef = useRef(false);
-
-  function onPointerDown(event: React.PointerEvent<HTMLDialogElement>): void {
-    if ("closedBy" in HTMLDialogElement.prototype) return;
-    const dialog = dialogRef.current;
-    if (dialog === null || event.target !== dialog) {
-      backdropDownRef.current = false;
-      return;
-    }
-    backdropDownRef.current = isOutsideRect(
-      dialog.getBoundingClientRect(),
-      event.clientX,
-      event.clientY,
-    );
-  }
-
-  function onPointerUp(event: React.PointerEvent<HTMLDialogElement>): void {
-    if ("closedBy" in HTMLDialogElement.prototype || !backdropDownRef.current) {
-      backdropDownRef.current = false;
-      return;
-    }
-    backdropDownRef.current = false;
-    const dialog = dialogRef.current;
-    if (
-      dialog !== null &&
-      isOutsideRect(
-        dialog.getBoundingClientRect(),
-        event.clientX,
-        event.clientY,
-      )
-    ) {
-      dialog.close();
-    }
-  }
-
-  return { onPointerDown, onPointerUp };
-}
-
 /**
  * Native `<dialog>` zoom/pan lightbox for inline Mermaid diagrams and inline
  * Markdown images. Uses `closedby="any"` with a pointer-bounds fallback for
@@ -179,22 +125,11 @@ export function DiagramLightbox({
   onClose,
 }: DiagramLightboxProps): React.JSX.Element {
   const titleId = useId();
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const isOpen = content !== null;
+  const { dialogRef, onPointerDown, onPointerUp } = useModalDialog(isOpen);
   const stageRef = useRef<HTMLDivElement>(null);
   const svgHostRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<ZoomView>(INITIAL_VIEW);
-  const backdrop = useLightboxBackdropDismiss(dialogRef);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog === null) return;
-    dialog.setAttribute("closedby", "any");
-    if (content === null) {
-      if (dialog.open) dialog.close();
-    } else if (!dialog.open) {
-      dialog.showModal();
-    }
-  }, [content]);
 
   useEffect(() => {
     const host = svgHostRef.current;
@@ -288,8 +223,8 @@ export function DiagramLightbox({
         onClose();
       }}
       onKeyDown={handleDialogKeyDown}
-      onPointerDown={backdrop.onPointerDown}
-      onPointerUp={backdrop.onPointerUp}
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
     >
       {content === null ? null : (
         <>

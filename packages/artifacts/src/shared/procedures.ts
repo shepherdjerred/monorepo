@@ -16,6 +16,7 @@ import {
   ThreadStateSchema,
   ViewportSchema,
 } from "./contract.ts";
+import { StateObjectSchema } from "./state.ts";
 
 const Timestamp = z.iso.datetime();
 const Id = z.uuid();
@@ -242,6 +243,45 @@ export const CommentEditInputSchema = z.strictObject({
 });
 
 export const CommentRefInputSchema = z.strictObject({ commentId: Id });
+
+// ── Artifact state (persisted reviewer form/decision inputs) ────────────────
+
+export const ArtifactStateViewSchema = z.strictObject({
+  artifactId: Id,
+  data: StateObjectSchema,
+  revision: z.number().int().min(1),
+  versionId: Id.nullable(),
+  updatedBy: ActorRefSchema,
+  updatedAt: Timestamp,
+  submittedAt: Timestamp.nullable(),
+  submittedRev: z.number().int().min(1).nullable(),
+  submissionThreadId: Id.nullable(),
+});
+export type ArtifactStateView = z.infer<typeof ArtifactStateViewSchema>;
+
+export const StateGetInputSchema = z.strictObject({ artifactId: Id });
+
+export const StateSaveInputSchema = z.strictObject({
+  artifactId: Id,
+  mode: z.enum(["replace", "patch"]).default("patch"),
+  data: StateObjectSchema,
+  versionId: Id.optional(),
+  expectedRevision: z.number().int().min(1).optional(),
+});
+
+export const StateResetInputSchema = z.strictObject({ artifactId: Id });
+
+export const StateSubmitInputSchema = z.strictObject({
+  artifactId: Id,
+  versionId: Id.optional(),
+  summary: z.string().trim().max(2000).optional(),
+});
+
+export const StateSubmitOutputSchema = z.strictObject({
+  state: ArtifactStateViewSchema,
+  thread: ThreadViewSchema,
+});
+export type StateSubmitOutput = z.infer<typeof StateSubmitOutputSchema>;
 
 // ── Feedback ────────────────────────────────────────────────────────────────
 

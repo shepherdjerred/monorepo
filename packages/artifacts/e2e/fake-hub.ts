@@ -182,3 +182,41 @@ export function addWaiter(store: Store, waiter: Waiter): () => void {
     if (store.waiters.delete(waiter)) announceWaiter(store, waiter, entityId);
   };
 }
+
+/** Mirrors the server subscription: `resync` first, then every change in scope. */
+export async function* liveEventsStream(
+  store: Store,
+  slug: string | null,
+  signal: AbortSignal | undefined,
+): AsyncGenerator<LiveMessage> {
+  const queue: LiveMessage[] = [];
+  let wake: (() => void) | undefined;
+  const unsubscribe = subscribe(store, {
+    board: slug,
+    send: (message) => {
+      queue.push(message);
+      wake?.();
+    },
+  });
+  const stop = (): void => wake?.();
+  signal?.addEventListener("abort", stop, { once: true });
+  try {
+    const resync: LiveMessage = { type: "resync" };
+    yield resync;
+    for (;;) {
+      if (signal?.aborted === true) break;
+      const next = queue.shift();
+      if (next !== undefined) {
+        yield next;
+        continue;
+      }
+      await new Promise<void>((resolve) => {
+        wake = resolve;
+      });
+      wake = undefined;
+    }
+  } finally {
+    unsubscribe();
+    signal?.removeEventListener("abort", stop);
+  }
+}

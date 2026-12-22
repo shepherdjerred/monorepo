@@ -8,6 +8,7 @@ import {
   ArtifactListInputSchema,
   ArtifactRefInputSchema,
   ArtifactRenameInputSchema,
+  ArtifactStateViewSchema,
   ArtifactSummarySchema,
   BoardApplyOpsInputSchema,
   BoardArchiveInputSchema,
@@ -33,6 +34,11 @@ import {
   LiveEventsInputSchema,
   MaintenanceCleanupOutputSchema,
   RotateTokenOutputSchema,
+  StateGetInputSchema,
+  StateResetInputSchema,
+  StateSaveInputSchema,
+  StateSubmitInputSchema,
+  StateSubmitOutputSchema,
   ThreadCreateInputSchema,
   ThreadListInputSchema,
   ThreadRefInputSchema,
@@ -149,6 +155,31 @@ const versionsRouter = t.router({
     .output(RotateTokenOutputSchema)
     .mutation(({ ctx, input }) =>
       ctx.services.artifacts.rotateToken(input.id, ctx.caller, ctx.requestId),
+    ),
+});
+
+const stateRouter = t.router({
+  get: procedure
+    .input(StateGetInputSchema)
+    .output(ArtifactStateViewSchema.nullable())
+    .query(({ ctx, input }) => ctx.services.state.get(input.artifactId)),
+  save: mutation
+    .input(StateSaveInputSchema)
+    .output(ArtifactStateViewSchema)
+    .mutation(({ ctx, input }) =>
+      ctx.services.state.save(input, ctx.caller, ctx.requestId),
+    ),
+  reset: mutation
+    .input(StateResetInputSchema)
+    .output(Ok)
+    .mutation(({ ctx, input }) =>
+      ctx.services.state.reset(input.artifactId, ctx.caller, ctx.requestId),
+    ),
+  submit: mutation
+    .input(StateSubmitInputSchema)
+    .output(StateSubmitOutputSchema)
+    .mutation(({ ctx, input }) =>
+      ctx.services.state.submit(input, ctx.caller, ctx.requestId),
     ),
 });
 
@@ -275,6 +306,7 @@ const maintenanceRouter = t.router({
 export const appRouter = t.router({
   boards: boardsRouter,
   artifacts: artifactsRouter,
+  state: stateRouter,
   versions: versionsRouter,
   threads: threadsRouter,
   feedback: feedbackRouter,

@@ -21,11 +21,22 @@ Publish the real file, never pasted content.
 | Screenshot or mockup     | `.png` `.jpg` `.webp` `.svg`     | image          |
 | Recording                | `.mp4` `.webm` `.mov`            | video          |
 | Terminal session         | `.cast`                          | cast player    |
-| Diagram                  | the `.mmd` source                | rendered Mermaid |
-| Notes                    | `.md`                            | markdown       |
-| Anything else            | the file                         | download card  |
+| Diagram                  | the `.mmd` source                | rendered Mermaid (editorial + zoom) |
+| Plans, RFCs, reports     | `.md`                            | editorial serif markdown (admonitions, Shiki, KaTeX, Mermaid, `decision` blocks) |
+| Source/text (`<= 1 MiB`) | `.ts` `.py` `.sql` `.json` etc.  | syntax-highlighted preview |
+| Binary / large files     | the file                         | download card  |
 
 Kind follows the entry file; `--kind` overrides it.
+
+## Visual craft & medium selection
+
+- Publish plans, RFCs, architecture specs, postmortems, and reports as
+  **Markdown** or **Typst PDF** — never as dark-mode HTML card grids.
+- Reserve HTML/site artifacts for genuine UI mockups, interactive prototypes,
+  and data dashboards.
+- For Mermaid blocks, avoid bare semicolons (`;`) in `sequenceDiagram`, quote
+  node labels with parentheses/brackets (`A["Label (info)"]`), and inspect the
+  rendered output.
 
 ## Boards, versions, notes
 
@@ -58,8 +69,12 @@ The page runs in a sandboxed frame with an opaque origin and a strict CSP.
 - Hash routing only (`#/page`). `pushState` to another path breaks relative loads
   and reloads as 404. Multi-page sites with relative links are fine.
 - No `localStorage`, `sessionStorage`, `indexedDB`, cookies, or service workers;
-  they throw or do nothing. Keep state in memory or the hash.
-- `alert`, `confirm`, `prompt` do nothing. No popups, forms, or navigating away.
+  they throw or do nothing. Use `<form data-artifacts-state>`,
+  `window.artifacts.state`, or Markdown ```` ```decision ```` blocks to persist
+  reviewer inputs (`64 KiB` cap, depth `<= 8`, human-only writes, host-confirmed
+  submission).
+- `alert`, `confirm`, `prompt` do nothing. No popups, external form posts, or
+  navigating away.
 - The only network is the artifact's own files (`fetch('./data.json')`).
   No other origin, WebSocket, or beacon.
 - Bundle images, fonts, and scripts, or load scripts, styles, and fonts from the

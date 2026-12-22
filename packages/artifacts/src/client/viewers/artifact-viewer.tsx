@@ -14,6 +14,7 @@ import type {
   ReviewState,
   ViewerArtifact,
   ViewerMode,
+  ViewerStateBridge,
 } from "./types.ts";
 import { VideoViewer } from "./video-viewer.tsx";
 
@@ -47,6 +48,7 @@ export type ArtifactViewerProps = {
   readonly active?: boolean;
   readonly onActiveChange?: (active: boolean) => void;
   readonly review?: ReviewState | null;
+  readonly state?: ViewerStateBridge | null | undefined;
   readonly preset?: PresetId;
   /** Called whenever the view inside the stage changed (scroll, resize, load). */
   readonly onViewChange?: (() => void) | undefined;
@@ -70,6 +72,7 @@ export function ArtifactViewer({
   active = false,
   onActiveChange,
   review = null,
+  state = null,
   preset = "desktop",
   adapterRef,
   onViewChange: onViewChanged,
@@ -95,6 +98,7 @@ export function ArtifactViewer({
     active,
     onActiveChange: onActiveChange ?? noop,
     review,
+    state,
     adapterRef: adapter,
     onViewChange,
     onHostInput,

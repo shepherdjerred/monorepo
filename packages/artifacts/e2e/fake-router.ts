@@ -8,7 +8,6 @@ import { z } from "zod";
 import {
   BoardIndexSchema,
   FeedbackClaimResponseSchema,
-  type LiveMessage,
 } from "#shared/contract.ts";
 import * as procedures from "#shared/procedures.ts";
 import { procedure, t } from "./fake-trpc.ts";
@@ -31,7 +30,8 @@ import {
   summarizeBoard,
   summarizeVersion,
 } from "./fake-boards.ts";
-import { emitChange, subscribe } from "./fake-hub.ts";
+import { emitChange, liveEventsStream } from "./fake-hub.ts";
+import { getState, resetState, saveState, submitState } from "./fake-state.ts";
 import {
   ackFeedback,
   claimFeedback,
@@ -256,6 +256,27 @@ export function createFakeRouter(store: Store) {
       }),
   });
 
+  const state = t.router({
+    get: procedure
+      .input(procedures.StateGetInputSchema)
+      .output(procedures.ArtifactStateViewSchema.nullable())
+      .query(({ input }) => getState(store, input.artifactId)),
+    save: procedure
+      .input(procedures.StateSaveInputSchema)
+      .output(procedures.ArtifactStateViewSchema)
+      .mutation(({ input }) => saveState(store, currentActor(), input)),
+    reset: procedure
+      .input(procedures.StateResetInputSchema)
+      .output(Ok)
+      .mutation(({ input }) =>
+        resetState(store, currentActor(), input.artifactId),
+      ),
+    submit: procedure
+      .input(procedures.StateSubmitInputSchema)
+      .output(procedures.StateSubmitOutputSchema)
+      .mutation(({ input }) => submitState(store, currentActor(), input)),
+  });
+
   const threads = t.router({
     list: procedure
       .input(procedures.ThreadListInputSchema)
@@ -381,36 +402,7 @@ export function createFakeRouter(store: Store) {
             code: "NOT_FOUND",
             message: "Board not found",
           });
-        const queue: LiveMessage[] = [];
-        let wake: (() => void) | undefined;
-        const unsubscribe = subscribe(store, {
-          board: slug,
-          send: (message) => {
-            queue.push(message);
-            wake?.();
-          },
-        });
-        const stop = (): void => wake?.();
-        signal?.addEventListener("abort", stop, { once: true });
-        try {
-          const resync: LiveMessage = { type: "resync" };
-          yield resync;
-          for (;;) {
-            if (signal?.aborted === true) break;
-            const next = queue.shift();
-            if (next !== undefined) {
-              yield next;
-              continue;
-            }
-            await new Promise<void>((resolve) => {
-              wake = resolve;
-            });
-            wake = undefined;
-          }
-        } finally {
-          unsubscribe();
-          signal?.removeEventListener("abort", stop);
-        }
+        yield* liveEventsStream(store, slug, signal);
       }),
   });
 
@@ -438,6 +430,7 @@ export function createFakeRouter(store: Store) {
   return t.router({
     boards,
     artifacts,
+    state,
     versions,
     threads,
     feedback,

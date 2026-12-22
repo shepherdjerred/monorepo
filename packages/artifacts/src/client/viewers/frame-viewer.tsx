@@ -16,17 +16,10 @@ import {
   framePixelsToClient,
   contains,
   denormalizeInRect,
-  type DocState,
   type Point,
 } from "#client/lib/geometry.ts";
-import { nextDocState } from "./doc-state.ts";
-import {
-  createBridgeHost,
-  docAnchorFromPoint,
-  type BridgeHost,
-  type FrameMessage,
-  type FrameMode,
-} from "./bridge-protocol.ts";
+import { docAnchorFromPoint, type FrameMode } from "./bridge-protocol.ts";
+import { useFrameBridge } from "./frame/use-frame-bridge.ts";
 import {
   contentFileUrl,
   type AnchorAdapter,
@@ -60,7 +53,6 @@ export function presetSize(
     };
   }
   const base = PRESET_SIZES[preset];
-  // A published viewport of the same width keeps its own height.
   return published?.width === base.width
     ? { width: base.width, height: published.height }
     : base;
@@ -80,48 +72,6 @@ export function frameScale(
   return Math.min(1, byWidth, byHeight);
 }
 
-/** The client point of a position the frame reported in its own (unscaled) pixels. */
-function frameClientPoint(
-  frame: HTMLIFrameElement | null,
-  at: { readonly x: number; readonly y: number },
-): Point | null {
-  if (frame === null) return null;
-  const rect = frame.getBoundingClientRect();
-  const width = frame.offsetWidth;
-  const scale = width > 0 ? rect.width / width : 1;
-  return { x: rect.left + at.x * scale, y: rect.top + at.y * scale };
-}
-
-/**
- * The page did not keep this input: the canvas camera takes it. The point is
- * the frame's own client pixels (rounded by the browser); pins never depend on
- * it.
- */
-function forwardHostInput(
-  frame: HTMLIFrameElement | null,
-  forward: ViewerProps["onHostInput"],
-  message: Extract<FrameMessage, { t: "wheel" | "gesture" }>,
-): void {
-  const client = frameClientPoint(frame, message);
-  if (client === null || forward === undefined) return;
-  forward(
-    message.t === "wheel"
-      ? {
-          type: "wheel",
-          dx: message.dx,
-          dy: message.dy,
-          ctrl: message.ctrl,
-          client,
-        }
-      : { type: "gesture", scale: message.scale, client },
-  );
-}
-
-/**
- * Which controls the frame draws: the activate button while inert, and the Exit
- * chip while active. On the canvas, the Exit chip is part of the unscaled
- * overlay and a node never offers activation.
- */
 function frameChrome(
   mode: FrameMode,
   active: boolean,
@@ -160,6 +110,7 @@ export function FrameViewer({
   active,
   onActiveChange,
   review,
+  state,
   adapterRef,
   onViewChange,
   onHostInput,
@@ -167,29 +118,12 @@ export function FrameViewer({
 }: ViewerProps): React.JSX.Element {
   const [containerRef, container] = useContainerSize();
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const bridgeRef = useRef<BridgeHost | null>(null);
-  const [doc, setDoc] = useState<DocState | null>(null);
-  const docRef = useRef<DocState | null>(null);
-  const probes = useRef(
-    new Map<number, (point: Extract<FrameMessage, { t: "point" }>) => void>(),
-  );
   const probeId = useRef(0);
-  // A ref, so a new callback from the canvas never rebuilds the bridge.
-  const hostInput = useRef(onHostInput);
-  hostInput.current = onHostInput;
 
   const size = presetSize(preset, version.viewport, container);
-  const scale = frameScale(
-    size,
-    container,
-    preset === "responsive" ? "width" : mode === "node" ? "width" : "both",
-  );
-  const frameMode: FrameMode = active ? mode : "inert";
-  const modeRef = useRef({ mode: frameMode, scale });
-  modeRef.current = { mode: frameMode, scale };
+  const fit = preset === "responsive" || mode === "node" ? "width" : "both";
+  const scale = frameScale(size, container, fit);
 
-  // A Mermaid entry is source text; the content host renders the diagram only
-  // for the bare token prefix.
   const src =
     artifact.kind === "mermaid"
       ? version.contentUrl
@@ -198,69 +132,19 @@ export function FrameViewer({
     version.contentUrl === null ? "/" : new URL(version.contentUrl).pathname;
   const commenting = review?.commentMode === true;
 
-  useEffect(() => {
-    const frame = frameRef.current;
-    if (frame === null) return;
-    const host = createBridgeHost(frame, () => modeRef.current, {
-      onMessage(message) {
-        const next = nextDocState(docRef.current, message, {
-          entryPath: version.entryPath,
-          prefixPathname,
-        });
-        if (next !== null) {
-          docRef.current = next;
-          setDoc(next);
-          onViewChange();
-          return;
-        }
-        switch (message.t) {
-          case "key":
-            // The page owns the keyboard; replay the key where its handlers listen.
-            document.dispatchEvent(
-              new KeyboardEvent("keydown", { key: message.k, bubbles: true }),
-            );
-            break;
-          case "point":
-            probes.current.get(message.id)?.(message);
-            break;
-          case "error":
-            console.warn(
-              `Artifact "${artifact.title}" reported an error`,
-              message.message,
-            );
-            break;
-          case "wheel":
-          case "gesture":
-            forwardHostInput(frameRef.current, hostInput.current, message);
-            break;
-          case "drawn":
-          case "scroll":
-          case "nav":
-            break;
-        }
-      },
-    });
-    bridgeRef.current = host;
-    const onWindowMessage = (event: MessageEvent): void => {
-      host.handleWindowMessage(event);
-    };
-    window.addEventListener("message", onWindowMessage);
-    return () => {
-      window.removeEventListener("message", onWindowMessage);
-      host.dispose();
-      bridgeRef.current = null;
-    };
-  }, [
-    artifact.title,
-    version.entryPath,
-    version.id,
+  const { bridgeRef, doc, docRef, probesRef } = useFrameBridge({
+    frameRef,
+    artifactTitle: artifact.title,
+    versionId: version.id,
+    entryPath: version.entryPath,
     prefixPathname,
+    mode,
+    active,
+    scale,
+    state,
     onViewChange,
-  ]);
-
-  useEffect(() => {
-    bridgeRef.current?.send({ ab: 1, t: "mode", mode: frameMode });
-  }, [frameMode]);
+    onHostInput,
+  });
 
   const adapter = useMemo<AnchorAdapter>(() => {
     function measure() {
@@ -324,13 +208,13 @@ export function FrameViewer({
         return new Promise((resolve) => {
           const done = (anchor: ReturnType<typeof localAnchor>): void => {
             clearTimeout(timer);
-            probes.current.delete(id);
+            probesRef.current.delete(id);
             resolve(anchor);
           };
           const timer = setTimeout(() => {
             done(localAnchor(point));
           }, PROBE_TIMEOUT_MS);
-          probes.current.set(id, (answer) => {
+          probesRef.current.set(id, (answer) => {
             done(
               docAnchorFromPoint(
                 answer,
@@ -358,7 +242,7 @@ export function FrameViewer({
       },
       approximate: (anchor) => anchor.type === "frame",
     };
-  }, [version.entryPath]);
+  }, [bridgeRef, docRef, probesRef, version.entryPath]);
 
   useAdapterRegistration(adapterRef, adapter, onViewChange);
 
@@ -377,7 +261,7 @@ export function FrameViewer({
   const connected = doc !== null;
   const chrome = frameChrome(mode, active);
   const wrapperStyle =
-    preset === "responsive" || mode === "node"
+    fit === "width"
       ? { width: "100%", height: "100%" }
       : { width: size.width * scale, height: size.height * scale };
 
@@ -411,7 +295,6 @@ export function FrameViewer({
             className="ar-frame-catcher"
             data-testid="comment-catcher"
             onWheel={(event) => {
-              // The frame is not interactive here, so the page scrolls it.
               const current = docRef.current;
               if (current === null) return;
               bridgeRef.current?.send({

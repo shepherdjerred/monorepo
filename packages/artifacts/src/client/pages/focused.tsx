@@ -1,6 +1,9 @@
 import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { HeaderBar, State } from "@shepherdjerred/console-ui";
-import type { ThreadView } from "@shepherdjerred/artifacts/procedures";
+import type {
+  ThreadView,
+  VersionSummary,
+} from "@shepherdjerred/artifacts/procedures";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   useRouteSearch,
@@ -12,7 +15,6 @@ import { useCreateThread, useSetResolved } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { pinsOf } from "#client/lib/pins.ts";
 import { Composer } from "#client/threads/composer.tsx";
-import { requestReply } from "#client/threads/reply-event.ts";
 import {
   filterThreads,
   ThreadList,
@@ -20,8 +22,10 @@ import {
   useThreadFilter,
 } from "#client/threads/thread-panel.tsx";
 import type { AnchorAdapter, PresetId } from "#client/viewers/types.ts";
-import { useFocusedData, type BoardSibling } from "./focused-data.ts";
+import { useFocusedData } from "./focused-data.ts";
 import { FocusedStage } from "./focused-stage.tsx";
+import { useFocusedArtifactState } from "./focused-state.ts";
+import { FocusedStateFooter, FocusedStateModal } from "./state-bar.tsx";
 import {
   defaultPreset,
   FocusedNav,
@@ -35,110 +39,95 @@ import {
   usePanelInset,
   usePanelState,
 } from "#client/shell/panel-state.ts";
-import { useReviewKeys } from "./focused-shortcuts.ts";
+import { useFocusedShortcuts } from "./focused-shortcuts.ts";
 import type { Placement } from "./placement-composer.tsx";
 
 const FRAME_KINDS = new Set(["html", "site", "mermaid"]);
 
-function nextSiblingId(
-  siblings: readonly BoardSibling[],
-  siblingIndex: number,
-  direction: 1 | -1,
-): string | null {
-  if (siblings.length <= 1 || siblingIndex < 0) return null;
-  const target =
-    siblings[(siblingIndex + direction + siblings.length) % siblings.length];
-  return target?.id ?? null;
+function FocusedStatusPage({
+  title,
+  kind,
+  message,
+}: {
+  readonly title: string;
+  readonly kind: "error" | "loading";
+  readonly message: string;
+}): React.JSX.Element {
+  return (
+    <main id="content" tabIndex={-1}>
+      <HeaderBar title={title} />
+      <State kind={kind}>{message}</State>
+    </main>
+  );
 }
 
-function useFocusedShortcuts(options: {
-  readonly framed: boolean;
-  readonly active: boolean;
-  readonly commentMode: boolean;
-  readonly placing: boolean;
+function FocusedComments({
+  panel,
+  artifactId,
+  shown,
+  latest,
+  all,
+  numbered,
+  filter,
+  onFilter,
+  selectedId,
+  onSelect,
+  onViewVersion,
+  pending,
+  onGeneralComment,
+}: {
+  readonly panel: ReturnType<typeof usePanelState>;
+  readonly artifactId: string;
+  readonly shown: VersionSummary;
+  readonly latest: number;
   readonly all: readonly ThreadView[];
-  readonly visible: readonly ThreadView[];
+  readonly numbered: ReadonlyMap<string, number>;
+  readonly filter: ReturnType<typeof useThreadFilter>[0];
+  readonly onFilter: ReturnType<typeof useThreadFilter>[1];
   readonly selectedId: string | null;
-  readonly sorted: ReturnType<typeof useFocusedData>["sorted"];
-  readonly shown: ReturnType<typeof useFocusedData>["shown"];
-  readonly siblings: readonly BoardSibling[];
-  readonly siblingIndex: number;
-  readonly canDiff: boolean;
-  readonly select: (threadId: string) => void;
-  readonly showVersion: (number: number) => void;
-  readonly selectSibling: (id: string) => void;
-  readonly setActive: (active: boolean) => void;
-  readonly setCommentMode: React.Dispatch<React.SetStateAction<boolean>>;
-  readonly setDiffMode: React.Dispatch<React.SetStateAction<boolean>>;
-  readonly cancelPlacement: () => void;
-  readonly resolve: ReturnType<typeof useSetResolved>;
-}): void {
-  const {
-    framed,
-    active,
-    commentMode,
-    placing,
-    all,
-    visible,
-    selectedId,
-    sorted,
-    shown,
-    siblings,
-    siblingIndex,
-    canDiff,
-    select,
-    showVersion,
-    selectSibling,
-    setActive,
-    setCommentMode,
-    setDiffMode,
-    cancelPlacement,
-    resolve,
-  } = options;
-
-  useReviewKeys({
-    framed,
-    active,
-    commentMode,
-    placing,
-    selected: all.find((thread) => thread.id === selectedId),
-    toggleCommentMode: () => {
-      setCommentMode((value) => !value);
-      setActive(false);
-    },
-    setActive,
-    setCommentMode,
-    cancelPlacement,
-    step: (direction) => {
-      const at = visible.findIndex((thread) => thread.id === selectedId);
-      const next = visible[(at + direction + visible.length) % visible.length];
-      if (next !== undefined) select(next.id);
-    },
-    version: (direction) => {
-      const at = sorted.findIndex((candidate) => candidate.id === shown?.id);
-      const next = sorted[at - direction];
-      if (next !== undefined) showVersion(next.number);
-    },
-    sibling:
-      siblings.length > 1
-        ? (direction) => {
-            const nextId = nextSiblingId(siblings, siblingIndex, direction);
-            if (nextId !== null) selectSibling(nextId);
-          }
-        : undefined,
-    toggleDiff: canDiff
-      ? () => {
-          setDiffMode((on) => !on);
+  readonly onSelect: (id: string) => void;
+  readonly onViewVersion: (number: number) => void;
+  readonly pending: boolean;
+  readonly onGeneralComment: (body: string) => void;
+}): React.JSX.Element {
+  const openCount = all.filter((thread) => thread.state === "open").length;
+  return (
+    <CommentsPanel
+      state={panel}
+      scope={{ artifactId }}
+      openCount={openCount}
+      header={
+        <>
+          <VersionMeta shown={shown} />
+          <WaitingHeader scope={{ type: "artifact", artifactId }} />
+        </>
+      }
+      footer={
+        <Composer
+          label="General comment"
+          pending={pending}
+          onSubmit={onGeneralComment}
+        />
+      }
+    >
+      <ThreadList
+        threads={all}
+        filter={filter}
+        onFilter={onFilter}
+        selectedId={selectedId}
+        onSelect={onSelect}
+        currentVersion={latest}
+        viewedVersion={shown.number}
+        indexOf={(thread) => numbered.get(thread.id) ?? null}
+        onViewVersion={onViewVersion}
+        empty={
+          filter === "open"
+            ? "No open threads. Press C and click to comment."
+            : "No threads here."
         }
-      : undefined,
-    replyTo: requestReply,
-    toggleResolved: (thread) => {
-      resolve.mutate({
-        threadId: thread.id,
-        resolved: thread.state === "open",
-      });
-    },
-  });
+      />
+    </CommentsPanel>
+  );
 }
 
 export function FocusedPage(): React.JSX.Element {
@@ -152,7 +141,7 @@ export function FocusedPage(): React.JSX.Element {
 
   const [filter, setFilter] = useThreadFilter();
   const [commentMode, setCommentMode] = useState(false);
-  const [active, setActive] = useState(false);
+  const [active, setActive] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const [presetChoice, setPreset] = useState<PresetId | null>(null);
@@ -170,12 +159,12 @@ export function FocusedPage(): React.JSX.Element {
   const { expand } = panel;
 
   const [prevArtifactId, setPrevArtifactId] = useState(artifactId);
-
   if (artifactId !== prevArtifactId) {
     setPrevArtifactId(artifactId);
     setPlacement(null);
     setDiffMode(false);
     setDiffBaseNumber(undefined);
+    setActive(!commentMode);
   }
 
   const numbered = useMemo(
@@ -197,7 +186,6 @@ export function FocusedPage(): React.JSX.Element {
       setSelectedId(threadId);
       const thread = all.find((candidate) => candidate.id === threadId);
       if (thread !== undefined) adapterRef.current?.reveal?.(thread.anchor);
-      // A pin, J/K or a new comment opens the panel on the thread.
       expand();
       requestAnimationFrame(() => {
         document
@@ -231,6 +219,16 @@ export function FocusedPage(): React.JSX.Element {
   const framed = kind !== undefined && FRAME_KINDS.has(kind);
   const canDiff = kind === "markdown" && sorted.length >= 2;
 
+  const artifactState = useFocusedArtifactState({
+    artifactId,
+    versionId: shown?.id,
+    onSubmittedThread: (threadId) => {
+      setSelectedId(threadId);
+      expand();
+      setFilter("open");
+    },
+  });
+
   useFocusedShortcuts({
     framed,
     active,
@@ -256,21 +254,20 @@ export function FocusedPage(): React.JSX.Element {
     resolve,
   });
 
-  // Keep the focused main element mounted while the query settles.
-  if (artifact.isError)
+  if (artifact.isError) {
     return (
-      <main id="content" tabIndex={-1}>
-        <HeaderBar title="Artifact not found" />
-        <State kind="error">{artifact.error.message}</State>
-      </main>
+      <FocusedStatusPage
+        title="Artifact not found"
+        kind="error"
+        message={artifact.error.message}
+      />
     );
-  if (shown === undefined || artifact.data === undefined)
+  }
+  if (shown === undefined || artifact.data === undefined) {
     return (
-      <main id="content" tabIndex={-1}>
-        <HeaderBar title="Artifact" />
-        <State kind="loading">Loading…</State>
-      </main>
+      <FocusedStatusPage title="Artifact" kind="loading" message="Loading…" />
     );
+  }
 
   const detail = artifact.data;
   const latest = sorted[0]?.number ?? shown.number;
@@ -296,7 +293,6 @@ export function FocusedPage(): React.JSX.Element {
     );
   }
 
-  const openCount = all.filter((thread) => thread.state === "open").length;
   const preset = presetChoice ?? defaultPreset(shown.viewport);
   const openDiffFrom = canDiff
     ? (baseNumber: number) => {
@@ -330,6 +326,10 @@ export function FocusedPage(): React.JSX.Element {
         onActiveChange={setActive}
         preset={preset}
         adapterRef={adapterRef}
+        state={artifactState.bridge}
+        footer={
+          <FocusedStateFooter state={artifactState} diffMode={diffMode} />
+        }
         review={{
           commentMode,
           pins,
@@ -376,51 +376,30 @@ export function FocusedPage(): React.JSX.Element {
         currentArtifactId={detail.id}
         onSelectSibling={selectSibling}
       />
-      <CommentsPanel
-        state={panel}
-        scope={{ artifactId: detail.id }}
-        openCount={openCount}
-        header={
-          <>
-            <VersionMeta shown={shown} />
-            <WaitingHeader
-              scope={{ type: "artifact", artifactId: detail.id }}
-            />
-          </>
-        }
-        footer={
-          <Composer
-            label="General comment"
-            pending={create.isPending}
-            onSubmit={(body) => {
-              create.mutate({
-                board: detail.boardSlug,
-                artifactId: detail.id,
-                versionId: shown.id,
-                anchor: { type: "general" },
-                body,
-              });
-            }}
-          />
-        }
-      >
-        <ThreadList
-          threads={all}
-          filter={filter}
-          onFilter={setFilter}
-          selectedId={selectedId}
-          onSelect={select}
-          currentVersion={latest}
-          viewedVersion={shown.number}
-          indexOf={(thread) => numbered.get(thread.id) ?? null}
-          onViewVersion={showVersion}
-          empty={
-            filter === "open"
-              ? "No open threads. Press C and click to comment."
-              : "No threads here."
-          }
-        />
-      </CommentsPanel>
+      <FocusedComments
+        panel={panel}
+        artifactId={detail.id}
+        shown={shown}
+        latest={latest}
+        all={all}
+        numbered={numbered}
+        filter={filter}
+        onFilter={setFilter}
+        selectedId={selectedId}
+        onSelect={select}
+        onViewVersion={showVersion}
+        pending={create.isPending}
+        onGeneralComment={(body) => {
+          create.mutate({
+            board: detail.boardSlug,
+            artifactId: detail.id,
+            versionId: shown.id,
+            anchor: { type: "general" },
+            body,
+          });
+        }}
+      />
+      <FocusedStateModal state={artifactState} />
     </main>
   );
 }

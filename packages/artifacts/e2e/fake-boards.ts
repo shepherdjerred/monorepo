@@ -301,6 +301,7 @@ export function deleteArtifact(store: Store, artifact: ArtifactRec): void {
   }
   for (const [id, thread] of store.threads)
     if (thread.artifactId === artifact.id) store.threads.delete(id);
+  store.states.delete(artifact.id);
   store.artifacts.delete(artifact.id);
   if (board === undefined) return;
   const index = applyBoardOps(structuredClone(board.index), [

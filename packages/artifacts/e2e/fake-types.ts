@@ -16,6 +16,7 @@ import {
   type ThreadState,
   type Viewport,
 } from "#shared/contract.ts";
+import type { StateObject } from "#shared/state.ts";
 
 export type FakeServiceOptions = {
   /** How long a human comment settles before an agent can claim it. Default 10 s. */
@@ -126,12 +127,25 @@ export type Waiter = {
   readonly send: (message: LiveMessage) => void;
 };
 
+export type ArtifactStateRec = {
+  readonly artifactId: string;
+  data: StateObject;
+  revision: number;
+  versionId: string | null;
+  updatedBy: ActorRef;
+  updatedAt: number;
+  submittedAt: number | null;
+  submittedRev: number | null;
+  submissionThreadId: string | null;
+};
+
 export type Store = {
   readonly options: ResolvedOptions;
   origins: Origins | null;
   seq: number;
   boards: Map<string, BoardRec>;
   artifacts: Map<string, ArtifactRec>;
+  states: Map<string, ArtifactStateRec>;
   versions: Map<string, VersionRec>;
   /** Content token to version id. */
   tokens: Map<string, string>;
@@ -161,6 +175,7 @@ export function emptyData(): Pick<
   | "seq"
   | "boards"
   | "artifacts"
+  | "states"
   | "versions"
   | "tokens"
   | "blobs"
@@ -173,6 +188,7 @@ export function emptyData(): Pick<
     seq: 0,
     boards: new Map(),
     artifacts: new Map(),
+    states: new Map(),
     versions: new Map(),
     tokens: new Map(),
     blobs: new Map(),

@@ -320,3 +320,132 @@ describe("bridge viewer lifecycle events", () => {
     ]);
   });
 });
+
+describe("bridge state form synchronization", () => {
+  class FakeBaseElement {
+    closestForm: FakeForm | null = null;
+    closest(selector: string): FakeForm | null {
+      return selector === "form[data-artifacts-state]"
+        ? this.closestForm
+        : null;
+    }
+  }
+  class FakeInput extends FakeBaseElement {
+    type = "text";
+    disabled = false;
+    checked = false;
+    valueAsNumber = Number.NaN;
+    constructor(
+      readonly name: string,
+      public value: string,
+    ) {
+      super();
+    }
+  }
+  class FakeForm extends FakeBaseElement {
+    resetCount = 0;
+    dataset: Record<string, string> = {};
+    constructor(readonly elements: FakeInput[]) {
+      super();
+      this.closestForm = this;
+      for (const el of elements) el.closestForm = this;
+    }
+    reset(): void {
+      this.resetCount += 1;
+      for (const el of this.elements) el.value = "";
+    }
+  }
+
+  function bootWithForms(forms: FakeForm[]) {
+    const frame = createFrame();
+    const documentWithForms = {
+      ...frame.document,
+      activeElement: null,
+      querySelectorAll: (selector: string) =>
+        selector === "form[data-artifacts-state]" ? forms : [],
+    };
+    const timers: (() => void)[] = [];
+    const context = vm.createContext({
+      window: frame.window,
+      document: documentWithForms,
+      parent: frame.parent,
+      location: { pathname: "/_t/token/index.html", search: "", hash: "" },
+      requestAnimationFrame: (callback: () => void) => {
+        callback();
+      },
+      setTimeout: (callback: () => void) => {
+        timers.push(callback);
+        return timers.length;
+      },
+      clearTimeout: () => {
+        /* noop */
+      },
+      Element: FakeBaseElement,
+      HTMLElement: FakeElement,
+      HTMLFormElement: FakeForm,
+      HTMLInputElement: FakeInput,
+      HTMLTextAreaElement: FakeElement,
+      HTMLSelectElement: FakeElement,
+      structuredClone,
+      scrollX: frame.window.scrollX,
+      addEventListener: frame.window.addEventListener,
+    });
+    vm.runInContext(source, context);
+    return {
+      frame,
+      flushTimers: () => {
+        const pending = timers.splice(0);
+        for (const fn of pending) fn();
+      },
+    };
+  }
+
+  it("does not reset pre-filled or early-entered forms before hydration, and resets after persisted state clears", () => {
+    const input = new FakeInput("decision", "prefilled");
+    const form = new FakeForm([input]);
+    const { frame } = bootWithForms([form]);
+
+    init(frame, "focus");
+    expect(form.resetCount).toBe(0);
+    expect(input.value).toBe("prefilled");
+
+    // Initial empty state snapshot (revision 0) still preserves early input.
+    frame.fromHost({ t: "state", data: {}, revision: 0, submittedRev: null });
+    expect(form.resetCount).toBe(0);
+    expect(input.value).toBe("prefilled");
+
+    // Persisted snapshot hydrates, then subsequent empty reset snapshot calls form.reset().
+    frame.fromHost({
+      t: "state",
+      data: { decision: "keep" },
+      revision: 1,
+      submittedRev: null,
+    });
+    expect(input.value).toBe("keep");
+    frame.fromHost({ t: "state", data: {}, revision: 0, submittedRev: null });
+    expect(form.resetCount).toBe(1);
+    expect(input.value).toBe("");
+  });
+
+  it("merges pending edits across multiple forms edited within the debounce window", () => {
+    const firstInput = new FakeInput("first", "alpha");
+    const secondInput = new FakeInput("second", "beta");
+    const formOne = new FakeForm([firstInput]);
+    const formTwo = new FakeForm([secondInput]);
+    const { frame, flushTimers } = bootWithForms([formOne, formTwo]);
+
+    init(frame, "focus");
+    frame.emit("input", { target: firstInput });
+    frame.emit("input", { target: secondInput });
+    flushTimers();
+
+    const stateSets = frame.toHost.filter((msg) => typeOf(msg) === "stateSet");
+    expect(stateSets).toEqual([
+      {
+        t: "stateSet",
+        mode: "patch",
+        data: { first: "alpha", second: "beta" },
+      },
+    ]);
+  });
+});
