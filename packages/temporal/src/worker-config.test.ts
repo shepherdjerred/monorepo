@@ -287,6 +287,10 @@ describe("Ops activity isolation", () => {
       "refreshHomelabCrdImports",
     );
     expect(activityNamesFor("infra")).not.toContain("collectOpsKubernetes");
+    expect(activityNamesFor("infra")).not.toContain("runCiBudgetAudit");
+    expect(queueActivities("infra", TASK_QUEUES.OPS)).toContain(
+      "runCiBudgetAudit",
+    );
     expect(activityNamesFor("infra")).toContain("syncAnalyticsPinterest");
     expect(activityNamesFor("infra")).toContain("runAnalyticsMaintenance");
     expect(activityNamesFor("infra")).toContain("syncStormDiscordInvites");

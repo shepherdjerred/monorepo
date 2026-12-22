@@ -158,6 +158,7 @@ import { runExternalAccountMonitoring as _runExternalAccountMonitoring } from ".
 import * as opsSnapshot from "./ops-snapshot.ts";
 import * as agentDeliverySync from "./ops/agent-delivery-sync.ts";
 import * as opsCiDashboard from "./ops/ci-dashboard.ts";
+import * as ciBudgetAudit from "./ops/ci-budget-audit.ts";
 import { runAnthropicBatchReconciliation as _runAnthropicBatchReconciliation } from "./ops/reconcile-anthropic-batches.ts";
 import { runRenovateDeltaEnrichment as _runRenovateDeltaEnrichment } from "./ops/renovate-delta-enrichment.ts";
 import * as renovate from "./ops/renovate-automation.ts";
@@ -231,12 +232,10 @@ export const reconcileRoborock = haReconcilers.reconcileRoborock;
 export const petCareAlerts = (s: PetCareAlertsState = {}) => _petCareAlerts(s);
 export const runLitterRobotMetricsPoll = () => _runLitterRobotMetricsPoll();
 export const runVacuumIfNotHome = (): Promise<void> => _runVacuumIfNotHome();
-export async function motionLight(room: MotionLightRoom): Promise<void> {
-  return _motionLight(room);
-}
-export async function sleepMusic(input?: SleepAutomationInput): Promise<void> {
-  return _sleepMusic(input);
-}
+export const motionLight = (room: MotionLightRoom): Promise<void> =>
+  _motionLight(room);
+export const sleepMusic = (input?: SleepAutomationInput): Promise<void> =>
+  _sleepMusic(input);
 export async function sleepAc(input?: SleepAutomationInput): Promise<void> {
   return _sleepAc(input);
 }
@@ -371,6 +370,7 @@ export const runAgentDeliverySync = () =>
   agentDeliverySync.runAgentDeliverySync();
 export const runOpsCiDashboard = opsCiDashboard.runOpsCiDashboard;
 export const runOpsCiDashboardTimings = opsCiDashboard.runOpsCiDashboardTimings;
+export const runCiBudgetAuditWorkflow = ciBudgetAudit.runCiBudgetAuditWorkflow;
 export const runRenovateDeltaEnrichment = () => _runRenovateDeltaEnrichment();
 export const runDailyRenovateRanking = renovate.runDailyRenovateRanking;
 export const runRenovateBundleDispatch = renovate.runRenovateBundleDispatch;

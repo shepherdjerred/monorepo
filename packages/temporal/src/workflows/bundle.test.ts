@@ -25,6 +25,7 @@ describe("workflow bundle", () => {
       "runTrackerAttachmentCleanup",
       "runHubRetentionPurge",
       "runMergeTick",
+      "runCiBudgetAuditWorkflow",
       "runStarlightKarmaRecap",
       "runSeaweedfsLifecycleEnforcer",
       "runArtifactsCleanup",

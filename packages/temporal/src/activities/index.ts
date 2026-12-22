@@ -54,6 +54,7 @@ import { externalAccountActivities } from "./agent/external-accounts.ts";
 import { opsActivities } from "./ops/ops-activities.ts";
 import { agentDeliverySyncActivities } from "./ops/agents/delivery-sync.ts";
 import { opsCiDashboardActivities } from "./ops/ci-dashboard/activities.ts";
+import { ciBudgetAuditActivities } from "./ops/ci-budget-audit/activities.ts";
 import { anthropicBatchReconciliationActivities } from "./ops/llm/reconcile-anthropic-batches.ts";
 import { renovateDeltaActivities } from "./ops/renovate-delta/renovate-delta.ts";
 import { renovateAutomationActivities } from "./renovate/index.ts";
@@ -148,6 +149,7 @@ export const stormWorkerActivities = {
 export const opsWorkerActivities = {
   ...opsActivities,
   ...opsCiDashboardActivities,
+  ...ciBudgetAuditActivities,
   ...renovateDeltaActivities,
   ...ciMaintenanceHealthActivities,
 };

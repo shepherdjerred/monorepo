@@ -1292,6 +1292,16 @@ Woodpecker queue, monorepo jobs, and Kueue admission every minute.
 15 minutes. Both skip overlaps and publish through Hub's Ops ingest boundary.
 The Woodpecker queue API requires an administrator credential on the worker.
 
+The weekly `ci-budget-audit-weekly` schedule (`runCiBudgetAuditWorkflow`,
+Mondays at 08:00 Pacific, SKIP overlap, initially paused until 100% candidate
+traffic) runs `runCiBudgetAudit` on `TASK_QUEUES.OPS` (`infra` worker). It
+evaluates five trailing 7-day CI health budgets across SeaweedFS verify
+diagnostics (`ci-handoff/*/diagnostics-verify.json`), Woodpecker workflow
+timings and bounded step logs, and Merge Train throughput/waste, and
+idempotently creates or upvotes+comments deduplicated `[ci-budget]` `AI`
+Tracker improvement issues (`ci-verification` project) only when a budget is
+breached.
+
 The work collector reads Tracker through the credentialless `TRACKER_URL`
 bootstrap endpoint and builds issue links from `TRACKER_PUBLIC_URL`, which the
 browser can reach. New Workflow histories use the `ops-tracker-source` patch

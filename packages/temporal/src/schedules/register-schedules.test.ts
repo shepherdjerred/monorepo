@@ -686,6 +686,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runOpsSnapshot",
   "runOpsCiDashboard",
   "runOpsCiDashboardTimings",
+  "runCiBudgetAuditWorkflow",
   // Awaits a single triggerOpsDigest Activity; the dashboard renders and
   // sends. No workflow-level sleeps.
   "runOpsDigest",
