@@ -17,8 +17,22 @@ import {
 } from "#shared/infra/vacuum-evidence.ts";
 import { readHaCredentials } from "#lib/ha/env.ts";
 import { christmasTreeConfig } from "#config/christmas-tree.ts";
+import { withBoundedTemporalClient } from "#client";
+import {
+  CHRISTMAS_PLAYLIST_MEMO_KEY,
+  RECENT_CHRISTMAS_PLAYLIST_SCAN_LIMIT,
+} from "#shared/infra/christmas-music.ts";
+import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 
 const HA_REQUEST_TIMEOUT_MS = 25_000;
+const VISIBILITY_LIST_TIMEOUT_MS = 10_000;
+
+export function extractChristmasPlaylistFromMemo(
+  memo: Record<string, unknown> | undefined,
+): string | undefined {
+  const value = memo?.[CHRISTMAS_PLAYLIST_MEMO_KEY];
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
 
 function haRequestSignal(): AbortSignal {
   return AbortSignal.any([
@@ -234,5 +248,32 @@ export const haActivities = {
   async isChristmasTreeEnabled(): Promise<boolean> {
     const config = await christmasTreeConfig();
     return config.enabled;
+  },
+
+  async getRecentChristmasPlaylists(
+    limit: number = RECENT_CHRISTMAS_PLAYLIST_SCAN_LIMIT,
+  ): Promise<string[]> {
+    const namespace = parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]);
+    return withBoundedTemporalClient(
+      namespace,
+      VISIBILITY_LIST_TIMEOUT_MS,
+      async (client) => {
+        const recent: string[] = [];
+        let scanned = 0;
+        for await (const execution of client.workflow.list({
+          query:
+            'WorkflowType = "welcomeHome" AND ExecutionStatus = "Completed"',
+          pageSize: limit,
+        })) {
+          scanned += 1;
+          const url = extractChristmasPlaylistFromMemo(execution.memo);
+          if (url !== undefined) {
+            recent.push(url);
+          }
+          if (scanned >= limit) break;
+        }
+        return recent;
+      },
+    );
   },
 };

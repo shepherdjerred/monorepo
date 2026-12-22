@@ -140,6 +140,10 @@ export async function isChristmasTreeEnabled(): Promise<boolean> {
   return readActivities.isChristmasTreeEnabled();
 }
 
+export async function getRecentChristmasPlaylists(): Promise<string[]> {
+  return readActivities.getRecentChristmasPlaylists();
+}
+
 export async function callService<
   D extends Domain<HaSchema>,
   V extends Service<HaSchema, D>,
@@ -448,19 +452,4 @@ export async function anyoneHome(): Promise<boolean> {
     ),
   );
   return states.some((person) => person.state === "home");
-}
-
-export async function volumeUpBy(
-  entityId: string,
-  steps: number,
-  delayBetweenSeconds: number,
-): Promise<void> {
-  for (let i = 0; i < steps; i += 1) {
-    await callServiceUnchecked("media_player", "volume_up", {
-      entity_id: entityId,
-    });
-    if (i < steps - 1) {
-      await sleep(delayBetweenSeconds * 1000);
-    }
-  }
 }

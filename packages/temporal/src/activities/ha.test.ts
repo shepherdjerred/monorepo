@@ -6,7 +6,7 @@ import {
   HA_ENTITY_NOT_FOUND_ERROR_TYPE,
   HA_OPTIONAL_MEDIA_PLAYER_ERROR_TYPE,
 } from "#shared/infra/ha-errors.ts";
-import { haActivities } from "./ha.ts";
+import { extractChristmasPlaylistFromMemo, haActivities } from "./ha.ts";
 
 let originalUrl: string | undefined;
 let originalToken: string | undefined;
@@ -251,5 +251,21 @@ describe("haActivities", () => {
         }),
       ),
     ).rejects.toBeInstanceOf(HaApiError);
+  });
+
+  it("extracts Christmas playlist URLs from workflow memos", () => {
+    expect(
+      extractChristmasPlaylistFromMemo({
+        christmasPlaylist:
+          "https://music.apple.com/us/playlist/cozy-christmas/pl.9bd1ebf3dc9149dd8a3fe41b2ff22a16",
+      }),
+    ).toBe(
+      "https://music.apple.com/us/playlist/cozy-christmas/pl.9bd1ebf3dc9149dd8a3fe41b2ff22a16",
+    );
+    expect(extractChristmasPlaylistFromMemo({ christmasPlaylist: "" })).toBe(
+      undefined,
+    );
+    expect(extractChristmasPlaylistFromMemo({})).toBe(undefined);
+    expect(extractChristmasPlaylistFromMemo(undefined)).toBe(undefined);
   });
 });

@@ -27,13 +27,13 @@ state cancels a pending hold and preserves an active incident.
 
 ## Presence routines
 
-| Routine                    | Trigger                                 | Settle             | Presence guard                                | Actions                                                                           |
-| -------------------------- | --------------------------------------- | ------------------ | --------------------------------------------- | --------------------------------------------------------------------------------- |
-| `welcome-home`             | any arrival                             | 90 s               | first arrival to empty house for the greeting | greeting, dock running vacuums, living-room scene, entry lights after sunset      |
-| `leaving-home`             | last departure                          | 90 s               | house must be empty                           | notification, all lights off with per-light verification, vacuum run              |
-| `reconcile-lock`           | every presence edge                     | rolling 90 s       | reads live occupancy                          | deadbolt, only when current ≠ desired                                             |
-| `reconcile-climate`        | every presence edge                     | rolling 90 s       | reads live occupancy                          | bedroom and living-room heat for the current clock                                |
-| `reconcile-christmas-tree` | presence edge or tree light `on -> off` | 90 s / 2 s (`off`) | reads live occupancy + feature flag           | keeps `light.festavia_string_lights_1` on 24/7 with shuffled Hue scenes when home |
+| Routine                    | Trigger                                 | Settle             | Presence guard                                | Actions                                                                                           |
+| -------------------------- | --------------------------------------- | ------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `welcome-home`             | any arrival                             | 90 s               | first arrival to empty house for the greeting | greeting, dock running vacuums, living-room scene, entry lights after sunset, seasonal music      |
+| `leaving-home`             | last departure                          | 90 s               | house must be empty                           | notification, pause playing media players, all lights off with per-light verification, vacuum run |
+| `reconcile-lock`           | every presence edge                     | rolling 90 s       | reads live occupancy                          | deadbolt, only when current ≠ desired                                                             |
+| `reconcile-climate`        | every presence edge                     | rolling 90 s       | reads live occupancy                          | bedroom and living-room heat for the current clock                                                |
+| `reconcile-christmas-tree` | presence edge or tree light `on -> off` | 90 s / 2 s (`off`) | reads live occupancy + feature flag           | keeps `light.festavia_string_lights_1` on 24/7 with shuffled Hue scenes when home                 |
 
 "Away" depends on the routine. Source:
 [`presence.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/shared/infra/presence.ts).
@@ -55,7 +55,14 @@ and shuffles across dynamic Hue scenes (`hue.activate_scene` with
 `dynamic: true` on `scene.christmas_tree_jolly`,
 `scene.christmas_tree_nutcracker`, and `scene.christmas_tree_under_the_tree`)
 plus Bright warm white (`2732 K`, 100% brightness) whenever it turns the tree
-back on.
+back on. When `home-christmas-tree-enabled` is on, `welcome-home` (first
+arrival to an empty house between `07:00` and `22:00` Pacific, when no media
+player is already playing) also groups all available indoor Sonos speakers at
+8% volume and starts a recency-weighted random Apple Music holiday playlist
+(zero back-to-back repeats, strongly favoring unplayed playlists, using recent
+`welcomeHome` workflow memos) with shuffle enabled. On departure,
+`leaving-home` pauses every currently playing `media_player` (deduplicating
+grouped Sonos followers to pause only the coordinator).
 
 ## Good morning
 
