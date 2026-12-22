@@ -93,11 +93,8 @@ function isGroupedSpeaker(player: EntityState): boolean {
   return Array.isArray(groupMembers) && groupMembers.length > 1;
 }
 
-function isLivingRoomTvActive(player: EntityState): boolean {
-  return (
-    player.entity_id === "media_player.living_room" &&
-    player.attributes["source"] === "TV"
-  );
+function isTvInputActive(player: EntityState): boolean {
+  return player.attributes["source"] === "TV";
 }
 
 /**
@@ -139,7 +136,7 @@ export function planChristmasArrivalMusic(
     const state = playersById.get(entityId);
     if (state === undefined) continue;
     if (UNAVAILABLE_STATES.has(state.state.trim().toLowerCase())) continue;
-    if (isLivingRoomTvActive(state)) continue;
+    if (isTvInputActive(state)) continue;
     speakers.push(entityId);
     if (isGroupedSpeaker(state)) {
       speakersToUnjoin.push(entityId);
