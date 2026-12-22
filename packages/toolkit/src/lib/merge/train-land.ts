@@ -31,6 +31,20 @@ export type TrainLandIO = TrainGitApi & {
   sleep?: (ms: number) => Promise<void>;
 };
 
+const MAX_INFRA_RETRY_ATTEMPTS = 3;
+
+function isTransientTrainInfraFailure(pipeline: WoodpeckerPipeline): boolean {
+  const hasWorkflowFailure = pipeline.workflows.some(
+    (workflow) => workflow.state === "failure" || workflow.state === "error",
+  );
+  if (hasWorkflowFailure) return false;
+  return (
+    pipeline.status === "killed" ||
+    pipeline.status === "canceled" ||
+    (pipeline.status === "error" && pipeline.workflows.length === 0)
+  );
+}
+
 function pipelineCiWindow(pipeline: WoodpeckerPipeline) {
   const { started, finished } = pipeline;
   if (
@@ -108,6 +122,17 @@ export async function verifyTrain(
   );
   if (complete && pipeline.status === "success") {
     return { kind: "verified", pipelineUrl: url, ci };
+  }
+  if (
+    isTransientTrainInfraFailure(pipeline) &&
+    work.attempt < MAX_INFRA_RETRY_ATTEMPTS
+  ) {
+    await cleanupStaleTrain(work, io);
+    return {
+      kind: "stale-base",
+      newBaseSha: currentMain,
+      reason: `Merge Train CI #${String(pipeline.number)} ended with transient status ${pipeline.status} before any workflow failed; re-assembling automatically (attempt ${String(work.attempt + 1)}/${String(MAX_INFRA_RETRY_ATTEMPTS)}).`,
+    };
   }
   const main = await io.mainStatus();
   if (main.state === "red" && work.incidentId === undefined) {

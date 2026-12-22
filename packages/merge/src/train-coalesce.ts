@@ -12,7 +12,7 @@ import { fromRow } from "./read.ts";
 import type { PersistBatchFn } from "./train-propagate.ts";
 
 const worker = "merge-worker";
-const MAX_TRAIN_PRS = 15;
+const MAX_TRAIN_PRS = 30;
 
 export type CreateTrainFn = (
   sql: SQL,
