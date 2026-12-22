@@ -69,3 +69,7 @@ directly after deployment:
 toolkit analytics events --site scout-prod --event guild_installed --guild <guildId> --limit 20
 toolkit analytics events --site streambot --distinct-id <id> --limit 20 --json
 ```
+
+For live Pinterest Ads account inspection and campaign/Pin management (spend,
+targeting, creatives, conversion tags, and the $10/day budget cap), use the
+`pinterest-ads` skill (`toolkit pinterest`).

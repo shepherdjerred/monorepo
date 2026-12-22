@@ -1,3 +1,4 @@
+import { PINTEREST_CREDENTIALS } from "#lib/pinterest/credential-specs.ts";
 import { AGENT_SHARE_CREDENTIALS } from "#lib/s3/credential-specs.ts";
 import { LIVE_TOKEN_OP_REF } from "@shepherdjerred/mc-harness/protocol/live.ts";
 
@@ -142,6 +143,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       ref: `${HOMELAB_VAULT_REF}/${LLM_GATEWAY_ITEM_ID}/ADMIN_TOKEN`,
     },
   },
+  ...PINTEREST_CREDENTIALS,
   GRAFANA_API_KEY: {
     description: "Grafana API key",
     source: {

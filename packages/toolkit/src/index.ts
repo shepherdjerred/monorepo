@@ -19,169 +19,10 @@ import {
   isWoodpeckerPipelineLsJson,
   isWoodpeckerPipelineShowJson,
 } from "#lib/woodpecker/pipeline-ls.ts";
+import { SUBCOMMAND_HANDLERS } from "./subcommand-handlers.ts";
 import { printUsage } from "./usage.ts";
 
 const TOOLKIT_VERSION = "0.1.0";
-
-type SubcommandHandler = (
-  subcommand: string | undefined,
-  args: string[],
-) => Promise<void>;
-
-/** Workflow commands dispatched as `<command> <subcommand> [args...]`. */
-const SUBCOMMAND_HANDLERS = new Map<string, () => Promise<SubcommandHandler>>([
-  [
-    "artifacts",
-    () =>
-      import("./commands/artifacts/handler.ts").then(
-        (m) => m.handleArtifactsCommand,
-      ),
-  ],
-  [
-    "forum",
-    () => import("./handlers/forum.ts").then((m) => m.handleForumCommand),
-  ],
-  [
-    "incident",
-    () =>
-      import("./handlers/incident/index.ts").then(
-        (m) => m.handleIncidentCommand,
-      ),
-  ],
-  [
-    "security",
-    () =>
-      import("./commands/security/handler.ts").then(
-        (m) => m.handleSecurityCommand,
-      ),
-  ],
-  [
-    "promotion",
-    () =>
-      import("./handlers/promotion.ts").then((m) => m.handlePromotionCommand),
-  ],
-  [
-    "tracker",
-    () => import("./handlers/tracker.ts").then((m) => m.handleTrackerCommand),
-  ],
-  [
-    "experiments",
-    () =>
-      import("./handlers/experiments/index.ts").then(
-        (m) => m.handleExperimentsCommand,
-      ),
-  ],
-  [
-    "agent",
-    () => import("./commands/agent.ts").then((m) => m.handleAgentCommand),
-  ],
-  [
-    "check",
-    () => import("./handlers/check/index.ts").then((m) => m.handleCheckCommand),
-  ],
-  ["ci", () => import("./handlers/ci.ts").then((m) => m.handleCiCommand)],
-  [
-    "merge",
-    () => import("./handlers/merge.ts").then((m) => m.handleMergeCommand),
-  ],
-  [
-    "deploy",
-    () => import("./handlers/deploy.ts").then((m) => m.handleDeployCommand),
-  ],
-  [
-    "service",
-    () =>
-      import("./handlers/service/index.ts").then((m) => m.handleServiceCommand),
-  ],
-  [
-    "alerts",
-    () => import("./handlers/alerts.ts").then((m) => m.handleAlertsCommand),
-  ],
-  ["ops", () => import("./handlers/ops.ts").then((m) => m.handleOpsCommand)],
-  [
-    "scout",
-    () => import("./handlers/scout.ts").then((m) => m.handleScoutCommand),
-  ],
-  [
-    "errors",
-    () =>
-      import("./handlers/errors/index.ts").then((m) => m.handleErrorsCommand),
-  ],
-  [
-    "analytics",
-    () =>
-      import("./handlers/analytics/index.ts").then(
-        (m) => m.handleAnalyticsCommand,
-      ),
-  ],
-  [
-    "flags",
-    () => import("./handlers/flags/index.ts").then((m) => m.handleFlagsCommand),
-  ],
-  [
-    "discord",
-    () => import("./handlers/discord.ts").then((m) => m.handleDiscordCommand),
-  ],
-  ["mc", () => import("./handlers/mc.ts").then((m) => m.handleMcCommand)],
-  [
-    "share",
-    () =>
-      import("./commands/share/handler.ts").then((m) => m.handleShareCommand),
-  ],
-  [
-    "gsc",
-    () =>
-      import("./handlers/web-insights/gsc.ts").then((m) => m.handleGscCommand),
-  ],
-  [
-    "bing",
-    () =>
-      import("./handlers/web-insights/bing.ts").then(
-        (m) => m.handleBingCommand,
-      ),
-  ],
-  [
-    "edge",
-    () =>
-      import("./handlers/web-insights/edge.ts").then(
-        (m) => m.handleEdgeCommand,
-      ),
-  ],
-  [
-    "perf",
-    () =>
-      import("./handlers/web-insights/perf.ts").then(
-        (m) => m.handlePerfCommand,
-      ),
-  ],
-  [
-    "seo",
-    () =>
-      import("./handlers/web-insights/seo.ts").then((m) => m.handleSeoCommand),
-  ],
-  [
-    "insights",
-    () =>
-      import("./handlers/web-insights/insights.ts").then(
-        (m) => m.handleInsightsCommand,
-      ),
-  ],
-  [
-    "tend",
-    async () => {
-      const mod = await import("./commands/tend/tend.ts");
-      return mod.handleTendCommand;
-    },
-  ],
-  [
-    "expose",
-    async () => {
-      const mod = await import("./commands/tend/expose.ts");
-      return mod.handleExposeCommand;
-    },
-  ],
-  ["llm", () => import("./commands/llm.ts").then((m) => m.handleLlmCommand)],
-]);
 
 /**
  * Brokered credentials resolve into Bun.env just in time; passthrough
@@ -203,6 +44,7 @@ async function resolveCommandCredentials(
       "deploy",
       "pr",
       "gsc",
+      "pinterest",
       "bing",
       "edge",
       "perf",

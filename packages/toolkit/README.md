@@ -2473,6 +2473,30 @@ toolkit audit sjer-red --preset both --min-score performance=90,accessibility=95
 toolkit audit https://sjer.red/ --skip-site-health [--json]
 ```
 
+## Pinterest Ads (`toolkit pinterest`)
+
+`toolkit pinterest` provides full read/write access to Pinterest API v5 (`api.pinterest.com/v5`, or `api-sandbox.pinterest.com/v5` with `--sandbox`) using credentials brokered from the Homelab 1Password item `pinterest-ads-api` (`PINTEREST_CLIENT_ID`, `PINTEREST_CLIENT_SECRET`, `PINTEREST_REFRESH_TOKEN`, and/or `PINTEREST_ACCESS_TOKEN`). The default ad account is `549768245877` (overridable via `--account` or `PINTEREST_AD_ACCOUNT_ID`).
+
+Campaign and ad-group writes enforce a **$10.00/day combined active daily budget cap** across all `ACTIVE` campaigns and `ACTIVE` `DAILY` ad groups (and refuse activating uncapped entities); every write command supports `--dry-run`.
+
+```bash
+toolkit pinterest auth --save-op
+toolkit pinterest accounts
+toolkit pinterest budget
+toolkit pinterest overview --since 30d
+toolkit pinterest campaigns [list|create|update|pause|enable]
+toolkit pinterest ad-groups [list --targeting|create|update|pause|enable]
+toolkit pinterest ads [list --with-pins|create|update|pause|enable]
+toolkit pinterest pin [get|create --board <id> --image <path.png>|update|delete]
+toolkit pinterest boards [list|pins <boardId>|create|update]
+toolkit pinterest analytics --level ad --since 14d --granularity TOTAL
+toolkit pinterest targeting --level account --by PLACEMENT,AGE_BUCKET,GENDER --since 30d
+toolkit pinterest audiences [list|create|update]
+toolkit pinterest tags
+toolkit pinterest keywords --parent <id>
+toolkit pinterest api <GET|POST|PATCH|DELETE> <v5-path> [--file <json>|--input-json <json>]
+```
+
 ## LLM gateway proxy (`toolkit llm proxy`)
 
 `toolkit llm proxy` manages opt-in routing of coding-agent CLIs (`claude`, `codex`, `grok`, `agy`, `muse`, `kimi`) through the homelab LLM gateway forward proxy and syncs its CA certificate cross-platform (macOS, Linux, Windows). It requires no credentials.
