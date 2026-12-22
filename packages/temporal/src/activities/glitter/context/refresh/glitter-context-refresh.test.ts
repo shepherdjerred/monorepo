@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { GlitterContextRefreshInputSchema } from "./glitter-context-refresh.ts";
+import { validateRefreshClone } from "./glitter-context-refresh-validate.ts";
 import { shouldFailRefreshRun } from "./glitter-context-refresh-state.ts";
 import {
   glitterContextProposalChecksum,
@@ -96,5 +97,48 @@ describe("Glitter refresh run outcome", () => {
     expect(shouldFailRefreshRun({ candidateCount: 0, refreshedCount: 0 })).toBe(
       false,
     );
+  });
+});
+
+describe("Glitter refresh clone validation", () => {
+  test("runs package checks via turbo from the repo root so workspace deps build first", async () => {
+    const calls: { args: readonly string[]; cwd: string | undefined }[] = [];
+    await validateRefreshClone("/tmp/glitter-clone", (args, options) => {
+      calls.push({ args, cwd: options?.cwd });
+      return Promise.resolve("");
+    });
+
+    expect(calls).toEqual([
+      {
+        args: ["bun", "run", "scripts/generate.ts"],
+        cwd: "/tmp/glitter-clone/packages/glitter-context",
+      },
+      {
+        args: [
+          "bunx",
+          "--no-install",
+          "oxfmt",
+          "--write",
+          "data",
+          "src/generated-data.ts",
+        ],
+        cwd: "/tmp/glitter-clone/packages/glitter-context",
+      },
+      {
+        args: [
+          "bunx",
+          "--no-install",
+          "turbo",
+          "run",
+          "typecheck",
+          "test",
+          "lint",
+          "build",
+          "--concurrency=1",
+          "--filter=@shepherdjerred/glitter-context",
+        ],
+        cwd: "/tmp/glitter-clone",
+      },
+    ]);
   });
 });
