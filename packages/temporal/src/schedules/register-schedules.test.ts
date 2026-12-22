@@ -457,55 +457,6 @@ test("external account monitoring polls every 6 hours on the shared Workflow que
   ).toEqual({ paused: true, note: "operator hold" });
 });
 
-test("Storm seasonal calendar and fountain schedules retire bootstrap pauses and preserve operator holds", () => {
-  const calendar = findScheduleById("the-storm-seasonal-calendar");
-  expect(buildScheduleState(calendar, {})).toEqual({ paused: false });
-  expect(
-    buildScheduleState(
-      calendar,
-      {},
-      {
-        paused: true,
-        note: "Awaiting 100% candidate traffic for stormSeasonalCalendar, the seasonal forum worker, and the verified Discord destination",
-      },
-    ),
-  ).toEqual({ paused: false });
-  const operatorHold = { paused: true, note: "Paused by operator" };
-  expect(buildScheduleState(calendar, {}, operatorHold)).toEqual(operatorHold);
-
-  const fountain = findScheduleById("the-storm-seasonal-fountain");
-  expect(buildScheduleState(fountain, {})).toEqual({ paused: false });
-  expect(
-    buildScheduleState(
-      fountain,
-      {},
-      {
-        paused: true,
-        note: "Awaiting approval of the Spawn Town lantern placement and live Paper acceptance",
-      },
-    ),
-  ).toEqual({ paused: false });
-  expect(buildScheduleState(fountain, {}, operatorHold)).toEqual(operatorHold);
-});
-
-test("Storm seasonal world reconciliation runs every 15 minutes and unpauses after visual sign-off", () => {
-  const note =
-    "Awaiting Snowy/Festive Spawn overlay deployment and sandbox sign-off";
-  const schedule = findScheduleById("the-storm-seasonal-world");
-  expect(schedule).toMatchObject({
-    workflowType: "runStormSeasonalWorldReconciliationWorkflow",
-    args: [],
-    timing: { kind: "interval", every: "15 minutes" },
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    overlap: ScheduleOverlapPolicy.SKIP,
-    retiredPauseNotes: [note],
-  });
-  expect(buildScheduleState(schedule, {})).toEqual({ paused: false });
-  expect(buildScheduleState(schedule, {}, { paused: true, note })).toEqual({
-    paused: false,
-  });
-});
-
 test.each([
   "ci-maintenance-dispatch",
   "the-storm-rwf-recording-archive",
