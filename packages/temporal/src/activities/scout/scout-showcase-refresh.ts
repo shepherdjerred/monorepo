@@ -1,5 +1,4 @@
 import { Context } from "@temporalio/activity";
-import { simpleGit } from "simple-git";
 import { z } from "zod/v4";
 import {
   createGitHubAppInstallationToken,
@@ -7,7 +6,10 @@ import {
 } from "#lib/github-app-token.ts";
 import { OpenPrListItemSchema } from "#activities/data-dragon/data-dragon-pr.ts";
 import { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
-import { installScoutWorkspace } from "#activities/bot-clone.ts";
+import {
+  installScoutWorkspace,
+  withTemporaryMonorepoClone,
+} from "#activities/bot-clone.ts";
 import { discardFormattingOnlyChanges } from "./scout-generated-preflight.ts";
 import {
   ShowcaseAssetFileSchema,
@@ -180,9 +182,6 @@ export const scoutShowcaseRefreshActivities = {
    */
   async refreshScoutShowcase(): Promise<ScoutShowcaseRefreshResult> {
     const start = Date.now();
-    const id = crypto.randomUUID();
-    const tempDir = `/tmp/scout-showcase-refresh-${id}`;
-    const repoDir = `${tempDir}/monorepo`;
 
     // Heartbeat every 10s while the long subprocesses (clone, installs, the
     // S3 downloads + discord-screenshot renders) run. Pairs with the
@@ -203,161 +202,161 @@ export const scoutShowcaseRefreshActivities = {
       }
 
       const { token: githubToken } = await createGitHubAppInstallationToken();
-      await runCommand(["mkdir", "-p", tempDir], { cwd: "/tmp" });
-      await simpleGit().clone(REPO_URL, repoDir, [
-        "--branch",
-        MAIN_BRANCH,
-        "--single-branch",
-        "--depth",
-        "1",
-      ]);
-
-      // Installs the root workspace once without hooks, then builds the shared
-      // producers Scout imports (see bot-clone.ts).
-      await installScoutWorkspace(repoDir);
-
-      await runCommand(
-        [
-          "bun",
-          "run",
-          "scripts/generate-marketing-showcase.ts",
-          "--manifest",
-          `${repoDir}/${MANIFEST_PATH}`,
-          "--out",
-          `${repoDir}/${PNG_OUT_DIR}`,
-          "--asset-index",
-          `${repoDir}/${SHOWCASE_ASSET_INDEX_PATH}`,
-          "--bucket",
-          BUCKET,
-        ],
+      return await withTemporaryMonorepoClone(
         {
-          cwd: `${repoDir}/${BACKEND_ROOT}`,
-          // createS3Client() uses the AWS SDK default chain + forcePathStyle;
-          // the worker's SeaweedFS endpoint arrives via AWS_ENDPOINT_URL_S3
-          // (SDK v3 honors it natively). Mirrors the lane-priors env wiring.
-          env: { AWS_ENDPOINT_URL_S3: s3Endpoint },
+          prefix: "scout-showcase-refresh-",
+          repoUrl: REPO_URL,
+          branch: MAIN_BRANCH,
+        },
+        async ({ tempDir, repoDir }) => {
+          // Installs the root workspace once without hooks, then builds the shared
+          // producers Scout imports (see bot-clone.ts).
+          await installScoutWorkspace(repoDir);
+
+          await runCommand(
+            [
+              "bun",
+              "run",
+              "scripts/generate-marketing-showcase.ts",
+              "--manifest",
+              `${repoDir}/${MANIFEST_PATH}`,
+              "--out",
+              `${repoDir}/${PNG_OUT_DIR}`,
+              "--asset-index",
+              `${repoDir}/${SHOWCASE_ASSET_INDEX_PATH}`,
+              "--bucket",
+              BUCKET,
+            ],
+            {
+              cwd: `${repoDir}/${BACKEND_ROOT}`,
+              // createS3Client() uses the AWS SDK default chain + forcePathStyle;
+              // the worker's SeaweedFS endpoint arrives via AWS_ENDPOINT_URL_S3
+              // (SDK v3 honors it natively). Mirrors the lane-priors env wiring.
+              env: { AWS_ENDPOINT_URL_S3: s3Endpoint },
+            },
+          );
+
+          let files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
+          await discardFormattingOnlyChanges({
+            repoDir,
+            changedFiles: files,
+            component: "scout-showcase-refresh",
+          });
+          await discardShowcaseImageNoise({
+            repoDir,
+            changedFiles: files,
+            assetIndexPath: `${repoDir}/${SHOWCASE_ASSET_INDEX_PATH}`,
+            component: "scout-showcase-refresh",
+          });
+          files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
+          if (files.length === 0) {
+            return {
+              changedFiles: [],
+              contentHash: undefined,
+              branchName: undefined,
+              commitHash: undefined,
+              prUrl: undefined,
+              outcome: "no-diff",
+            };
+          }
+
+          // The generator stamps generatedAt on every run; a timestamp-only diff
+          // means the S3 sources and rendered composites are unchanged.
+          if (files.length === 1 && files[0] === SHOWCASE_ASSET_INDEX_PATH) {
+            const diff = await getUnifiedDiff(repoDir, [
+              SHOWCASE_ASSET_INDEX_PATH,
+            ]);
+            if (isGeneratedAtOnlyDiff(diff)) {
+              return {
+                changedFiles: [],
+                contentHash: undefined,
+                branchName: undefined,
+                commitHash: undefined,
+                prUrl: undefined,
+                outcome: "timestamp-only-no-pr",
+              };
+            }
+          }
+
+          const contentHash = await showcaseContentHash(repoDir, files);
+          const branch = showcaseBranchName(contentHash);
+          const existingPr = await findExistingShowcasePr({
+            repoDir,
+            repoSlug: REPO_SLUG,
+            mainBranch: MAIN_BRANCH,
+            branch,
+            token: githubToken,
+          });
+          if (existingPr !== undefined) {
+            const outcome =
+              existingPr.state === "open"
+                ? "pr-already-open"
+                : "pr-already-closed";
+            console.warn(
+              JSON.stringify({
+                level: "info",
+                msg: "Skipped scout showcase PR creation for existing content hash",
+                component: "scout-showcase-refresh",
+                contentHash,
+                branch,
+                prState: existingPr.state,
+                prUrl: existingPr.url,
+              }),
+            );
+            return {
+              changedFiles: files,
+              contentHash,
+              branchName: branch,
+              commitHash: undefined,
+              prUrl: existingPr.url,
+              outcome,
+            };
+          }
+
+          const title =
+            "chore(scout-for-lol): refresh marketing showcase assets";
+          const body = [
+            "Automated marketing-showcase refresh from Temporal",
+            "(`scout-showcase-refresh-weekly`).",
+            "",
+            "Regenerated the committed showcase PNGs + asset index from the",
+            "curated manifest against the scout-prod bucket — usually after a",
+            "report-renderer change or a manifest re-curation. Review the image",
+            "diffs visually before merging.",
+            "",
+            `Content hash: ${contentHash}`,
+            `Changed files: ${String(files.length)}`,
+            "",
+            ...files.slice(0, 30).map((f) => `- ${f}`),
+            files.length > 30 ? `- …and ${String(files.length - 30)} more` : "",
+          ]
+            .filter((line) => line !== "")
+            .join("\n");
+
+          const { commitHash, prUrl } = await openSeasonRefreshPr({
+            repoDir,
+            tempDir,
+            branch,
+            title,
+            body,
+            files: GENERATED_PATHS,
+            ghToken: githubToken,
+            repoSlug: REPO_SLUG,
+            mainBranch: MAIN_BRANCH,
+          });
+
+          return {
+            changedFiles: files,
+            contentHash,
+            branchName: branch,
+            commitHash,
+            prUrl,
+            outcome: "pr-created",
+          };
         },
       );
-
-      let files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
-      await discardFormattingOnlyChanges({
-        repoDir,
-        changedFiles: files,
-        component: "scout-showcase-refresh",
-      });
-      await discardShowcaseImageNoise({
-        repoDir,
-        changedFiles: files,
-        assetIndexPath: `${repoDir}/${SHOWCASE_ASSET_INDEX_PATH}`,
-        component: "scout-showcase-refresh",
-      });
-      files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
-      if (files.length === 0) {
-        return {
-          changedFiles: [],
-          contentHash: undefined,
-          branchName: undefined,
-          commitHash: undefined,
-          prUrl: undefined,
-          outcome: "no-diff",
-        };
-      }
-
-      // The generator stamps generatedAt on every run; a timestamp-only diff
-      // means the S3 sources and rendered composites are unchanged.
-      if (files.length === 1 && files[0] === SHOWCASE_ASSET_INDEX_PATH) {
-        const diff = await getUnifiedDiff(repoDir, [SHOWCASE_ASSET_INDEX_PATH]);
-        if (isGeneratedAtOnlyDiff(diff)) {
-          return {
-            changedFiles: [],
-            contentHash: undefined,
-            branchName: undefined,
-            commitHash: undefined,
-            prUrl: undefined,
-            outcome: "timestamp-only-no-pr",
-          };
-        }
-      }
-
-      const contentHash = await showcaseContentHash(repoDir, files);
-      const branch = showcaseBranchName(contentHash);
-      const existingPr = await findExistingShowcasePr({
-        repoDir,
-        repoSlug: REPO_SLUG,
-        mainBranch: MAIN_BRANCH,
-        branch,
-        token: githubToken,
-      });
-      if (existingPr !== undefined) {
-        const outcome =
-          existingPr.state === "open" ? "pr-already-open" : "pr-already-closed";
-        console.warn(
-          JSON.stringify({
-            level: "info",
-            msg: "Skipped scout showcase PR creation for existing content hash",
-            component: "scout-showcase-refresh",
-            contentHash,
-            branch,
-            prState: existingPr.state,
-            prUrl: existingPr.url,
-          }),
-        );
-        return {
-          changedFiles: files,
-          contentHash,
-          branchName: branch,
-          commitHash: undefined,
-          prUrl: existingPr.url,
-          outcome,
-        };
-      }
-
-      const title = "chore(scout-for-lol): refresh marketing showcase assets";
-      const body = [
-        "Automated marketing-showcase refresh from Temporal",
-        "(`scout-showcase-refresh-weekly`).",
-        "",
-        "Regenerated the committed showcase PNGs + asset index from the",
-        "curated manifest against the scout-prod bucket — usually after a",
-        "report-renderer change or a manifest re-curation. Review the image",
-        "diffs visually before merging.",
-        "",
-        `Content hash: ${contentHash}`,
-        `Changed files: ${String(files.length)}`,
-        "",
-        ...files.slice(0, 30).map((f) => `- ${f}`),
-        files.length > 30 ? `- …and ${String(files.length - 30)} more` : "",
-      ]
-        .filter((line) => line !== "")
-        .join("\n");
-
-      const { commitHash, prUrl } = await openSeasonRefreshPr({
-        repoDir,
-        tempDir,
-        branch,
-        title,
-        body,
-        files: GENERATED_PATHS,
-        ghToken: githubToken,
-        repoSlug: REPO_SLUG,
-        mainBranch: MAIN_BRANCH,
-      });
-
-      return {
-        changedFiles: files,
-        contentHash,
-        branchName: branch,
-        commitHash,
-        prUrl,
-        outcome: "pr-created",
-      };
     } finally {
       clearInterval(heartbeat);
-      try {
-        await runCommand(["rm", "-rf", tempDir], { cwd: "/tmp" });
-      } catch {
-        // best-effort cleanup
-      }
     }
   },
 };

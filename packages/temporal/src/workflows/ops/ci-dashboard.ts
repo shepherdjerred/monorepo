@@ -14,8 +14,8 @@ const { refreshCiDashboardTimings } = proxyActivities<OpsCiDashboardActivities>(
   {
     taskQueue: TASK_QUEUES.OPS,
     startToCloseTimeout: "120 seconds",
-    scheduleToCloseTimeout: "130 seconds",
-    retry: { maximumAttempts: 1 },
+    scheduleToCloseTimeout: "170 seconds",
+    retry: { maximumAttempts: 2, initialInterval: "5 seconds" },
   },
 );
 

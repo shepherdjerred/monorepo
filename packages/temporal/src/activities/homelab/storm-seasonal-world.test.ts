@@ -57,7 +57,7 @@ describe("reconcileStormSeasonalWorldWithCommand", () => {
     }
   });
 
-  test("throws on unexpected or malformed RCON responses", async () => {
+  test("throws on unexpected or malformed RCON responses with a bounded sanitized excerpt", async () => {
     const readyJson = JSON.stringify({
       spec: { replicas: 1 },
       status: { readyReplicas: 1 },
@@ -71,5 +71,35 @@ describe("reconcileStormSeasonalWorldWithCommand", () => {
         reconcileStormSeasonalWorldWithCommand(stubKubectl(readyJson, bad)),
       ).rejects.toThrow();
     }
+
+    await expect(
+      reconcileStormSeasonalWorldWithCommand(
+        stubKubectl(
+          readyJson,
+          `  Unknown\n\tcommand\r\n${String.fromCodePoint(0x1b)}[31mfor seasonal${String.fromCodePoint(0x1b)}[0m  `,
+        ),
+      ),
+    ).rejects.toThrow(
+      "The Storm returned a mismatched seasonal world reconciliation response: Unknown command for seasonal",
+    );
+
+    await expect(
+      reconcileStormSeasonalWorldWithCommand(stubKubectl(readyJson, "   \n\t")),
+    ).rejects.toThrow(
+      "The Storm returned a mismatched seasonal world reconciliation response: (empty)",
+    );
+
+    const longResponse = `ERR ${"x".repeat(300)}`;
+    const err = await reconcileStormSeasonalWorldWithCommand(
+      stubKubectl(readyJson, longResponse),
+    ).catch((error: unknown) => error);
+    expect(err).toBeInstanceOf(Error);
+    const message = err instanceof Error ? err.message : "";
+    const excerpt = message.replace(
+      "The Storm returned a mismatched seasonal world reconciliation response: ",
+      "",
+    );
+    expect(excerpt.length).toBe(200);
+    expect(excerpt.endsWith("...")).toBe(true);
   });
 });

@@ -1,8 +1,15 @@
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { runCommand } from "./data-dragon/data-dragon-shell.ts";
 import {
+  cleanupOrphanedBotCloneTempDirs,
+  cloneMonorepoForAutomation,
   installScoutWorkspace,
   isTransientInstallError,
   withInstallRetry,
+  withTemporaryMonorepoClone,
   type BotCloneCommandRunner,
 } from "./bot-clone.ts";
 
@@ -143,4 +150,181 @@ describe("Scout activity setup ownership", () => {
       expect(scoutInstallCalls).toHaveLength(1);
     });
   }
+});
+
+async function exists(targetPath: string): Promise<boolean> {
+  try {
+    await stat(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const TEST_GIT_ENV = {
+  GIT_AUTHOR_NAME: "Test User",
+  GIT_AUTHOR_EMAIL: "test@example.com",
+  GIT_COMMITTER_NAME: "Test User",
+  GIT_COMMITTER_EMAIL: "test@example.com",
+} as const;
+
+async function runGit(args: readonly string[], cwd: string): Promise<string> {
+  return await runCommand(["git", ...args], { cwd, env: TEST_GIT_ENV });
+}
+
+describe("cloneMonorepoForAutomation and withTemporaryMonorepoClone", () => {
+  test("clones shallow blobless sparse checkout excluding sandbox/", async () => {
+    const calls: RecordedCommand[] = [];
+    const commandRunner: BotCloneCommandRunner = (command, options) => {
+      calls.push({ command, options });
+      return Promise.resolve("");
+    };
+
+    await cloneMonorepoForAutomation({
+      repoUrl: "https://github.com/shepherdjerred/monorepo.git",
+      repoDir: REPO_DIR,
+      branch: "main",
+      commandRunner,
+    });
+
+    expect(calls).toEqual([
+      {
+        command: [
+          "git",
+          "clone",
+          "--depth",
+          "1",
+          "--filter=blob:none",
+          "--single-branch",
+          "--no-checkout",
+          "--branch",
+          "main",
+          "--",
+          "https://github.com/shepherdjerred/monorepo.git",
+          REPO_DIR,
+        ],
+        options: { cwd: "/tmp/scout-refresh-test" },
+      },
+      {
+        command: [
+          "git",
+          "sparse-checkout",
+          "set",
+          "--no-cone",
+          "/*",
+          "!/sandbox/",
+        ],
+        options: { cwd: REPO_DIR },
+      },
+      {
+        command: ["git", "checkout"],
+        options: { cwd: REPO_DIR },
+      },
+    ]);
+  });
+
+  test("excludes sandbox/ from real checkout and removes tempDir on success and error", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "bot-clone-sparse-test-"));
+    try {
+      const bareDir = path.join(root, "remote.git");
+      const seedDir = path.join(root, "seed");
+      const cloneRoot = path.join(root, "clones");
+      await mkdir(cloneRoot, { recursive: true });
+
+      await runGit(["init", "--bare", "--initial-branch=main", bareDir], root);
+      await runGit(["config", "uploadpack.allowFilter", "true"], bareDir);
+      await runGit(["init", "--initial-branch=main", seedDir], root);
+      await mkdir(path.join(seedDir, "sandbox"), { recursive: true });
+      await mkdir(path.join(seedDir, "packages/app"), { recursive: true });
+      await writeFile(
+        path.join(seedDir, "sandbox/notebook.ipynb"),
+        "large notebook\n",
+      );
+      await writeFile(
+        path.join(seedDir, "packages/app/index.ts"),
+        "export const ok = true;\n",
+      );
+      await writeFile(path.join(seedDir, "package.json"), '{"name":"test"}\n');
+      await runGit(["add", "."], seedDir);
+      await runGit(["commit", "-m", "initial"], seedDir);
+      await runGit(["remote", "add", "origin", bareDir], seedDir);
+      await runGit(["push", "-u", "origin", "main"], seedDir);
+
+      let capturedTempDir = "";
+      const result = await withTemporaryMonorepoClone(
+        {
+          prefix: "dpp-data-refresh-",
+          rootDir: cloneRoot,
+          repoUrl: `file://${bareDir}`,
+          branch: "main",
+        },
+        async ({ tempDir, repoDir }) => {
+          capturedTempDir = tempDir;
+          expect(await exists(path.join(repoDir, "package.json"))).toBe(true);
+          expect(
+            await exists(path.join(repoDir, "packages/app/index.ts")),
+          ).toBe(true);
+          expect(await exists(path.join(repoDir, "sandbox"))).toBe(false);
+          expect(await runGit(["status", "--porcelain"], repoDir)).toBe("");
+          return "done";
+        },
+      );
+
+      expect(result).toBe("done");
+      expect(capturedTempDir).not.toBe("");
+      expect(await exists(capturedTempDir)).toBe(false);
+
+      let failedTempDir = "";
+      await expect(
+        withTemporaryMonorepoClone(
+          {
+            prefix: "renovate-ranking-",
+            rootDir: cloneRoot,
+            repoDirName: "repo",
+            repoUrl: `file://${bareDir}`,
+            branch: "main",
+          },
+          async ({ tempDir }) => {
+            failedTempDir = tempDir;
+            await Promise.resolve();
+            throw new Error("simulated activity failure");
+          },
+        ),
+      ).rejects.toThrow("simulated activity failure");
+
+      expect(failedTempDir).not.toBe("");
+      expect(await exists(failedTempDir)).toBe(false);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("cleanupOrphanedBotCloneTempDirs", () => {
+  test("removes known bot-clone prefix directories while keeping unrelated entries", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "bot-clone-orphan-test-"));
+    try {
+      const orphanA = path.join(root, "dpp-data-refresh-deadbeef");
+      const orphanB = path.join(root, "scout-queue-windows-1234");
+      const unrelatedDir = path.join(root, "keep-me-dir");
+      const unrelatedFile = path.join(root, "dpp-data-refresh-file.txt");
+      await mkdir(orphanA, { recursive: true });
+      await mkdir(orphanB, { recursive: true });
+      await mkdir(unrelatedDir, { recursive: true });
+      await writeFile(path.join(orphanA, "stale.txt"), "stale");
+      await writeFile(unrelatedFile, "not a dir");
+
+      const removed = await cleanupOrphanedBotCloneTempDirs(root);
+      expect(removed.toSorted()).toEqual([
+        "dpp-data-refresh-deadbeef",
+        "scout-queue-windows-1234",
+      ]);
+      expect(await exists(orphanA)).toBe(false);
+      expect(await exists(orphanB)).toBe(false);
+      expect(await exists(unrelatedDir)).toBe(true);
+      expect(await exists(unrelatedFile)).toBe(true);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });

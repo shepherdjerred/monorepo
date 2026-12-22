@@ -17,7 +17,10 @@ import {
   ReportEnvelopeV1Schema,
   type ReportEnvelopeV1,
 } from "#shared/reports/report.ts";
-import { REPORT_SEND_CLAIM_TAKEOVER_MS } from "#shared/reports/report-delivery-policy.ts";
+import {
+  REPORT_DELIVERY_ACTIVITY_RETRY,
+  REPORT_SEND_CLAIM_TAKEOVER_MS,
+} from "#shared/reports/report-delivery-policy.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runWorkflowWithActivityWorker } from "./test-support.ts";
 
@@ -224,7 +227,9 @@ test.each(workflowCases)(
             }),
         }),
       ).rejects.toThrow();
-      expect(attempted).toHaveLength(3);
+      expect(attempted).toHaveLength(
+        REPORT_DELIVERY_ACTIVITY_RETRY.maximumAttempts,
+      );
       expect(attempted.every((report) => report.execution !== "failed")).toBe(
         true,
       );

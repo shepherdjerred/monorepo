@@ -388,6 +388,74 @@ describe("github-proxy NOT_FOUND, retries, and configuration", () => {
     expect(mergeExit).toBe(0);
     expect(mergeWarnings[0]).toContain("stale/missing-pr");
   }, 25_000);
+
+  test("handles GraphQL error entries with path: null while still stripping NOT_FOUND nodes", async () => {
+    const proxy = startGitHubProxy({
+      upstreamBaseUrl: "https://upstream.example",
+      retryDelaysMs: [1, 1],
+      fetchImpl: async () =>
+        Response.json({
+          data: {
+            nodes: [null, { state: "OPEN", headRefOid: "abc" }],
+          },
+          errors: [
+            {
+              type: "NOT_FOUND",
+              path: ["nodes", 0],
+              message:
+                "Could not resolve to a node with the global id of 'PR_missing'.",
+            },
+            {
+              type: "FORBIDDEN",
+              path: null,
+              message: "Resource not accessible by integration",
+            },
+          ],
+        }),
+    });
+
+    try {
+      const response = await fetch(`${proxy.url}/graphql`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query:
+            "query($ids:[ID!]!){nodes(ids:$ids){... on PullRequest{state,headRefOid}}}",
+          variables: { ids: ["PR_missing", "PR_ok"] },
+        }),
+      });
+      expect(response.status).toBe(200);
+      expect(proxy.state.batchFailed).toBe(true);
+      expect([...proxy.state.missingGqlIds]).toEqual(["PR_missing"]);
+      const payload = z
+        .object({
+          data: z.object({
+            nodes: z.array(z.object({ state: z.string() })),
+          }),
+          errors: z.array(
+            z.object({
+              type: z.string().optional(),
+              path: z
+                .array(z.union([z.string(), z.number()]))
+                .nullable()
+                .optional(),
+              message: z.string().optional(),
+            }),
+          ),
+        })
+        .parse(await response.json());
+      expect(payload.errors).toEqual([
+        {
+          type: "FORBIDDEN",
+          path: null,
+          message: "Resource not accessible by integration",
+        },
+      ]);
+      expect(payload.data.nodes[0]?.state).toBe("OPEN");
+    } finally {
+      await proxy.stop();
+    }
+  });
 });
 
 describe("github-proxy retries and configuration", () => {

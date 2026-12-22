@@ -1,6 +1,7 @@
 import { z } from "zod";
 import protocol from "@shepherdjerred/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json" with { type: "json" };
 import {
+  formatStormRconExcerpt,
   kubectl,
   stormRcon,
   stormServerReady,
@@ -36,7 +37,7 @@ export async function reconcileStormFountainWithCommand(
   const [prefix, state, ...unexpected] = response.trim().split(/\s+/);
   if (prefix !== Protocol.prefix || unexpected.length > 0) {
     throw new Error(
-      "The Storm returned a mismatched fountain reconciliation response",
+      `The Storm returned a mismatched fountain reconciliation response: ${formatStormRconExcerpt(response)}`,
     );
   }
   return State.parse(state);

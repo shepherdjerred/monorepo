@@ -1,6 +1,30 @@
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import path from "node:path";
 import { runCommand } from "./data-dragon/data-dragon-shell.ts";
 
 export type BotCloneCommandRunner = typeof runCommand;
+
+export const DEFAULT_MONOREPO_URL =
+  "https://github.com/shepherdjerred/monorepo.git";
+export const DEFAULT_MONOREPO_BRANCH = "main";
+export const MONOREPO_SPARSE_CHECKOUT_PATTERNS = ["/*", "!/sandbox/"] as const;
+
+export const BOT_CLONE_TEMP_DIR_PREFIXES = [
+  "dpp-data-refresh-",
+  "renovate-ranking-",
+  "scout-queue-windows-",
+  "scout-showcase-refresh-",
+  "scout-data-dragon-",
+  "scout-lane-priors-",
+  "scout-champion-meta-",
+  "scout-tip-refresh-",
+  "scout-season-refresh-",
+  "llm-catalog-refresh-",
+  "crd-imports-refresh-",
+  "schedule-rehearsal-",
+  "glitter-context-audit-",
+  "glitter-context-refresh-",
+] as const;
 
 // Mirrors scripts/lib/transient.ts's TRANSIENT_ERROR_PATTERN, kept in sync by
 // hand: that package (@shepherdjerred/root-scripts) has no `exports` map and
@@ -234,4 +258,151 @@ export async function cleanupBotCloneTempDir(
   } catch {
     // best-effort cleanup
   }
+}
+
+export type CloneMonorepoForAutomationOptions = {
+  readonly repoUrl?: string;
+  readonly repoDir: string;
+  readonly branch?: string;
+  readonly cwd?: string;
+  readonly commandRunner?: BotCloneCommandRunner;
+};
+
+/**
+ * Shallow blobless sparse-clone of the monorepo excluding `sandbox/` (~249 MiB
+ * of notebooks/data), avoiding `/tmp` RAM-backed emptyDir ENOSPC during
+ * scheduled automation runs.
+ */
+export async function cloneMonorepoForAutomation(
+  options: CloneMonorepoForAutomationOptions,
+): Promise<void> {
+  const repoUrl = options.repoUrl ?? DEFAULT_MONOREPO_URL;
+  const branch = options.branch ?? DEFAULT_MONOREPO_BRANCH;
+  const runner = options.commandRunner ?? runCommand;
+  const parentDir = options.cwd ?? path.dirname(options.repoDir);
+
+  await runner(
+    [
+      "git",
+      "clone",
+      "--depth",
+      "1",
+      "--filter=blob:none",
+      "--single-branch",
+      "--no-checkout",
+      "--branch",
+      branch,
+      "--",
+      repoUrl,
+      options.repoDir,
+    ],
+    { cwd: parentDir },
+  );
+  await runner(
+    [
+      "git",
+      "sparse-checkout",
+      "set",
+      "--no-cone",
+      ...MONOREPO_SPARSE_CHECKOUT_PATTERNS,
+    ],
+    { cwd: options.repoDir },
+  );
+  await runner(["git", "checkout"], { cwd: options.repoDir });
+}
+
+export type TemporaryMonorepoCloneOptions = {
+  readonly prefix: string;
+  readonly rootDir?: string;
+  readonly repoDirName?: string;
+  readonly repoUrl?: string;
+  readonly branch?: string;
+  readonly commandRunner?: BotCloneCommandRunner;
+  readonly createCommandRunner?: (tempDir: string) => BotCloneCommandRunner;
+  readonly onBeforeClone?: (context: {
+    readonly tempDir: string;
+    readonly repoDir: string;
+  }) => void | Promise<void>;
+};
+
+export type TemporaryMonorepoCloneContext = {
+  readonly tempDir: string;
+  readonly repoDir: string;
+  readonly commandRunner: BotCloneCommandRunner;
+};
+
+/**
+ * Allocate an isolated temporary directory under `rootDir` (default `/tmp`),
+ * perform a shallow blobless sparse-clone excluding `sandbox/`, run `callback`,
+ * and guarantee recursive removal of `tempDir` in `finally`.
+ */
+export async function withTemporaryMonorepoClone<T>(
+  options: TemporaryMonorepoCloneOptions,
+  callback: (context: TemporaryMonorepoCloneContext) => Promise<T>,
+): Promise<T> {
+  const rootDir = options.rootDir ?? "/tmp";
+  const normalizedPrefix = options.prefix.endsWith("-")
+    ? options.prefix
+    : `${options.prefix}-`;
+  const tempDir = await mkdtemp(path.join(rootDir, normalizedPrefix));
+  const repoDir = path.join(tempDir, options.repoDirName ?? "monorepo");
+  const commandRunner =
+    options.createCommandRunner?.(tempDir) ??
+    options.commandRunner ??
+    runCommand;
+
+  try {
+    await options.onBeforeClone?.({ tempDir, repoDir });
+    await cloneMonorepoForAutomation({
+      ...(options.repoUrl === undefined ? {} : { repoUrl: options.repoUrl }),
+      ...(options.branch === undefined ? {} : { branch: options.branch }),
+      repoDir,
+      cwd: tempDir,
+      commandRunner,
+    });
+    return await callback({ tempDir, repoDir, commandRunner });
+  } finally {
+    try {
+      await rm(tempDir, { recursive: true, force: true });
+    } catch {
+      // best-effort cleanup
+    }
+  }
+}
+
+/**
+ * Best-effort startup sweep of orphaned bot-clone directories left behind in
+ * `/tmp` when a worker container restarts inside the same pod (Kubernetes
+ * `emptyDir` survives container restarts/OOMKills).
+ */
+export async function cleanupOrphanedBotCloneTempDirs(
+  rootDir = "/tmp",
+  prefixes: readonly string[] = BOT_CLONE_TEMP_DIR_PREFIXES,
+): Promise<string[]> {
+  let entries;
+  try {
+    entries = await readdir(rootDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  const removed: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+    if (!prefixes.some((prefix) => entry.name.startsWith(prefix))) {
+      continue;
+    }
+    try {
+      await rm(path.join(rootDir, entry.name), {
+        recursive: true,
+        force: true,
+      });
+      removed.push(entry.name);
+    } catch {
+      // best-effort startup cleanup
+    }
+  }
+  return removed;
 }

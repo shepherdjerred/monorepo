@@ -1,4 +1,3 @@
-import { simpleGit } from "simple-git";
 import {
   createGeneratedPr,
   ensureGeneratedPrAutoMerge,
@@ -10,7 +9,10 @@ import {
   type GitStatusEntry,
 } from "#activities/data-dragon/data-dragon-diff.ts";
 import { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
-import { disarmGitHooks } from "#activities/bot-clone.ts";
+import {
+  cloneMonorepoForAutomation,
+  disarmGitHooks,
+} from "#activities/bot-clone.ts";
 import {
   fetchGeneratedRemoteBranch,
   pushOwnedGeneratedCommit,
@@ -36,7 +38,7 @@ export type GeneratedGitEnv = {
   GIT_TERMINAL_PROMPT: "0";
 };
 
-/** Shallow-clone main into `repoDir`; returns the env git needs to push. */
+/** Shallow sparse-clone main into `repoDir`; returns the env git needs to push. */
 export async function cloneMainForGeneratedRefresh(input: {
   tempDir: string;
   repoDir: string;
@@ -44,13 +46,12 @@ export async function cloneMainForGeneratedRefresh(input: {
 }): Promise<GeneratedGitEnv> {
   await runCommand(["mkdir", "-p", input.tempDir], { cwd: "/tmp" });
   const askpass = await writeGitAskpass(input.tempDir);
-  await simpleGit().clone(GENERATED_REPO_URL, input.repoDir, [
-    "--branch",
-    GENERATED_MAIN_BRANCH,
-    "--single-branch",
-    "--depth",
-    "1",
-  ]);
+  await cloneMonorepoForAutomation({
+    repoUrl: GENERATED_REPO_URL,
+    repoDir: input.repoDir,
+    branch: GENERATED_MAIN_BRANCH,
+    cwd: input.tempDir,
+  });
   return {
     GH_TOKEN: input.githubToken,
     GIT_ASKPASS: askpass,

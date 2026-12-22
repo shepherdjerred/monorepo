@@ -39,6 +39,28 @@ export async function stormServerReady(command: Command): Promise<boolean> {
 
 /** ANSI SGR sequences rcon-cli appends to console output (e.g. trailing reset). */
 const ANSI_SGR = new RegExp(`${String.fromCodePoint(0x1b)}\\[[0-9;]*m`, "gu");
+const CONTROL_CHARS = /\p{Cc}/gu;
+
+/**
+ * Bounded, whitespace-collapsed excerpt of an RCON response for mismatch
+ * diagnostics (strips ANSI SGR and control bytes, caps at `maxLength`).
+ */
+export function formatStormRconExcerpt(
+  response: string,
+  maxLength = 200,
+): string {
+  const cleaned = response
+    .replaceAll(ANSI_SGR, "")
+    .replaceAll(CONTROL_CHARS, " ")
+    .replaceAll(/\s+/gu, " ")
+    .trim();
+  if (cleaned.length === 0) {
+    return "(empty)";
+  }
+  return cleaned.length <= maxLength
+    ? cleaned
+    : `${cleaned.slice(0, Math.max(0, maxLength - 3))}...`;
+}
 
 export async function stormRcon(
   command: Command,

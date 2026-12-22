@@ -135,8 +135,8 @@ describe("agent task report delivery delegation", () => {
   });
 
   test("budgets the outer activity beyond the complete delegated retry window", () => {
-    // Three two-minute attempts plus the 90s and capped 120s retry delays.
-    expect(REPORT_DELIVERY_WORKFLOW_BUDGET_MS).toBe(570_000);
+    // Four two-minute attempts plus the 90s and two capped 120s retry delays.
+    expect(REPORT_DELIVERY_WORKFLOW_BUDGET_MS).toBe(810_000);
     expect(AGENT_REPORT_DELIVERY_START_TO_CLOSE_MS).toBeGreaterThan(
       REPORT_DELIVERY_WORKFLOW_BUDGET_MS,
     );

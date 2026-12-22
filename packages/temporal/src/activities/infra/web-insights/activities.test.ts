@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   generateEphemeralRsaKeyPair,
   makeUrlMockFetch,
@@ -365,5 +365,45 @@ describe("collectAllWebInsights (skip and error handling)", () => {
     expect(await readGaugeValues(webInsightsLastRunTimestamp)).toEqual([
       { labels: { source: "bing" }, value: 1_700_000_000 },
     ]);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  test("prefers CLOUDFLARE_WEB_INSIGHTS_API_TOKEN over CLOUDFLARE_API_TOKEN when reading env", async () => {
+    vi.stubEnv("GSC_SERVICE_ACCOUNT_JSON", "");
+    vi.stubEnv("BING_WEBMASTER_API_KEY", "");
+    vi.stubEnv("GOOGLE_WEB_INSIGHTS_API_KEY", "");
+    vi.stubEnv("CLOUDFLARE_API_TOKEN", "legacy-cf-token");
+    vi.stubEnv(
+      "CLOUDFLARE_WEB_INSIGHTS_API_TOKEN",
+      "dedicated-web-insights-token",
+    );
+
+    const seenAuth: string[] = [];
+    const baseFetch = createHealthyWebInsightsFetch();
+    const fetchImpl = makeUrlMockFetch(async (url, init) => {
+      const auth = new Headers(init?.headers).get("Authorization");
+      if (auth !== null) {
+        seenAuth.push(auth);
+      }
+      return await baseFetch(url, init);
+    });
+
+    const report = await collectAllWebInsights({
+      ...SINGLE_SITE_TARGETS,
+      fetchImpl,
+      now: FIXED_NOW,
+    });
+    expect(report.sources.find((s) => s.source === "cloudflare")?.status).toBe(
+      "ok",
+    );
+    expect(seenAuth.length).toBeGreaterThan(0);
+    expect(
+      seenAuth.every(
+        (header) => header === "Bearer dedicated-web-insights-token",
+      ),
+    ).toBe(true);
   });
 });

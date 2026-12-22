@@ -1,6 +1,18 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { PROD_NODE_INTERNAL_IP } from "homelab/src/node-addresses.ts";
 import { readNodeIpv6, selectNodeIpv6 } from "./ddns-talos.ts";
+
+const BARE_TALOS_NODE_PATTERN =
+  /--(?:nodes|endpoints)(?:=|\s+|["'`]\s*,\s*["'`])(torvalds|liskov)(?=["'`]|(?![.\w-]))/gu;
+
+function findBareTalosNodeReferences(source: string): string[] {
+  if (!source.includes("talosctl")) {
+    return [];
+  }
+  return [...source.matchAll(BARE_TALOS_NODE_PATTERN)].map((match) => match[0]);
+}
 
 const address = (ip: string, flags = "permanent", linkName = "eno1") => ({
   spec: { address: ip, family: "inet6", linkName, flags },
@@ -116,5 +128,51 @@ describe("readNodeIpv6", () => {
         "json",
       ],
     ]);
+  });
+});
+
+describe("talosctl no-bare-node conformance", () => {
+  test("detects bare torvalds/liskov node flags while permitting IPs and tailnet FQDNs", () => {
+    expect(
+      findBareTalosNodeReferences(
+        'Bun.spawn(["talosctl", "--nodes", "torvalds", "get", "addresses"])',
+      ),
+    ).toEqual(['--nodes", "torvalds']);
+    expect(
+      findBareTalosNodeReferences(
+        'Bun.spawn(["talosctl", "--endpoints=liskov", "health"])',
+      ),
+    ).toEqual(["--endpoints=liskov"]);
+    expect(
+      findBareTalosNodeReferences(
+        'Bun.spawn(["talosctl", "--nodes", "torvalds.tailnet-1a49.ts.net", "health"])',
+      ),
+    ).toEqual([]);
+    expect(
+      findBareTalosNodeReferences(
+        'Bun.spawn(["talosctl", "--nodes", PROD_NODE_INTERNAL_IP, "get", "routes"])',
+      ),
+    ).toEqual([]);
+  });
+
+  test("no talosctl invocation in packages/temporal/src/ passes bare torvalds or liskov", async () => {
+    const srcRoot = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "../..",
+    );
+    const glob = new Bun.Glob("**/*.ts");
+    const violations: string[] = [];
+
+    for await (const relPath of glob.scan(srcRoot)) {
+      if (relPath.endsWith(".test.ts") || relPath.endsWith(".spec.ts")) {
+        continue;
+      }
+      const source = await Bun.file(path.join(srcRoot, relPath)).text();
+      for (const match of findBareTalosNodeReferences(source)) {
+        violations.push(`${relPath}: ${match}`);
+      }
+    }
+
+    expect(violations).toEqual([]);
   });
 });

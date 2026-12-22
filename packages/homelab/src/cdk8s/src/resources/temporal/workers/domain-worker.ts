@@ -28,13 +28,13 @@ import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/sr
 import { TEMPORAL_SDK_METRICS_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 
 /**
- * Memory budget for workers that mount `/tmp` on a 2 GiB memory-backed
- * `emptyDir` (`medium: Memory`). 6 GiB limit covers measured peak RSS (7d:
- * repo-worker 3.50 GiB, scout-worker 2.43 GiB) plus the 2 GiB tmpfs ceiling.
+ * Memory budget for workers that mount `/tmp` on a 4 GiB memory-backed
+ * `emptyDir` (`medium: Memory`). 8 GiB limit covers measured peak RSS (7d:
+ * repo-worker 3.50 GiB, scout-worker 2.43 GiB) plus the 4 GiB tmpfs ceiling.
  */
 export const RAM_TMP = {
-  memoryLimit: Size.gibibytes(6),
-  tmpSizeLimitInMemory: Size.gibibytes(2),
+  memoryLimit: Size.gibibytes(8),
+  tmpSizeLimitInMemory: Size.gibibytes(4),
 } as const;
 
 export type TemporalDomainWorkerProps = {

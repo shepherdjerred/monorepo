@@ -14,7 +14,7 @@ export const REPORT_DELIVERY_ACTIVITY_START_TO_CLOSE_MS = 2 * MINUTE_MS;
 // attempt after takeover: the first retry can be contended, then the final
 // retry settles the abandoned family and per-run claims.
 export const REPORT_DELIVERY_ACTIVITY_RETRY = {
-  maximumAttempts: 3,
+  maximumAttempts: 4,
   initialInterval: 90 * SECOND_MS,
   backoffCoefficient: 2,
   maximumInterval: 2 * MINUTE_MS,
@@ -102,4 +102,4 @@ export const REPORT_DELIVERY_WORKFLOW_BUDGET_MS =
 // Includes Temporal workflow start/result propagation margin beyond the full
 // delegated retry budget. Both replay-compatible and current email activities
 // use this bound because both synchronously await core delivery.
-export const AGENT_REPORT_DELIVERY_START_TO_CLOSE_MS = 10 * MINUTE_MS;
+export const AGENT_REPORT_DELIVERY_START_TO_CLOSE_MS = 14 * MINUTE_MS;

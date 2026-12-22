@@ -145,7 +145,7 @@ describe("Temporal repo worker Codex remediation sandbox", () => {
     }
   });
 
-  test("mounts memory-backed 2Gi /tmp on repo and scout workers with 6Gi memory limits", () => {
+  test("mounts memory-backed 4Gi /tmp on repo and scout workers with 8Gi memory limits", () => {
     const synthesized = synthesizeTemporalResources(
       ".test-synth-temporal-tmp-memory",
     );
@@ -162,12 +162,12 @@ describe("Temporal repo worker Codex remediation sandbox", () => {
       );
       expect(tmpVolume?.emptyDir, deploymentName).toEqual({
         medium: "Memory",
-        sizeLimit: "2048Mi",
+        sizeLimit: "4096Mi",
       });
       expect(
         deployment.template.spec.containers[0]?.resources?.limits?.["memory"],
         deploymentName,
-      ).toBe("6144Mi");
+      ).toBe("8192Mi");
       expect(
         deployment.template.spec.containers[0]?.volumeMounts?.some(
           (mount) => mount.mountPath === "/tmp" && mount.name === volumeName,
